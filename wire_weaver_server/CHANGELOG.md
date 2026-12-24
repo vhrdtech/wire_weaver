@@ -4,6 +4,7 @@
 
 ### Features
 
+- `Pumps` and `LocalPumps`: `add_reliable`, `add_reliable_batched`, `on_sideband` and `status` serve reliable streams with their window (SRV-115).
 - A mount forwarder's replies carry the caller's connection in their `Route` (TR-28).
 - `batch` module, `Pumps::add_batched`, `add_positioned_batched`, `Serves::batch_limits`: batched streams served from a local trait (CLT-89).
 - `Server::tag`, `Connection::server`: a host tags each server; every call it serves carries the tag in `CallContext::server` (SRV-100).
@@ -27,6 +28,9 @@
 
 ### Fixes
 
+- Credit sink items and a stream's Ack, Query and Resend no longer wait behind a running call (SRV-116).
+- A served reliable stream stops at its window until the client's Ack; it sent without end before (SRV-115).
+- A pump's item over the client's message length is told as lost, no longer dropped in silence (SRV-115).
 - A server frees a connection's memory when it ends; it was kept until the server's shutdown (SRV-114).
 - An idle connection held six buffers of the message limit, 100 MB at 16 MiB; buffers now follow the messages (SRV-107).
 - Connection ids come from one counter of the process, from 1: two servers no longer share ids, nor with `ConnectionId::LOCAL` (SRV-100).

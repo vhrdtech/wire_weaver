@@ -4,6 +4,7 @@ use std::collections::VecDeque;
 use std::future::{Future, pending, poll_fn};
 use std::ops::Deref;
 use std::pin::{Pin, pin};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::task::Poll;
 use std::time::Duration;
 
@@ -153,6 +154,41 @@ struct Queued {
     forwarded: Option<Peer>,
     /// Who a trusted mount forwarder's hook ran the request for (SRV-95).
     principal: Option<Principal>,
+    /// How it runs, as its backend says.
+    turn: Turn,
+}
+
+/// How a request runs among the others of its connection.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Turn {
+    /// Alone, once everything before it is done; it holds everything after it (D4).
+    Alone,
+    /// A shared call or read: side by side with the others (SRV-65).
+    Shared,
+    /// A word about an open stream or credit sink: beside the shared ones, one at a time (SRV-116).
+    Beside,
+}
+
+impl Turn {
+    /// How `B` runs `request`.
+    fn of<B: Backend>(request: &[u8]) -> Turn {
+        if B::is_shared(request) {
+            Turn::Shared
+        } else if B::runs_beside(request) {
+            Turn::Beside
+        } else {
+            Turn::Alone
+        }
+    }
+}
+
+/// Where in `pending` the request to start next is, by the turns of the queued ones in the order they came, `None`
+/// while there is none. A shared request without `room` is passed over by the ones that run beside it; one that
+/// runs alone holds all that came after it.
+fn next_to_start(turns: impl Iterator<Item = Turn>, room: bool) -> Option<usize> {
+    turns
+        .take_while(|turn| *turn != Turn::Alone)
+        .position(|turn| room || turn == Turn::Beside)
 }
 
 impl Queued {
@@ -167,6 +203,7 @@ impl Queued {
             trace: None,
             forwarded: None,
             principal: None,
+            turn: Turn::Alone,
         };
         let Ok(head) = Request::from_ww_bytes(request) else {
             return Ok(queued);
@@ -289,6 +326,8 @@ struct Conn<'a, Tx, Rx, C, S> {
     link_scratch: GrowBuffer,
     /// Requests read and not started yet, oldest first.
     pending: VecDeque<Queued>,
+    /// How the connection's backend runs a request.
+    turn_of: fn(&[u8]) -> Turn,
     /// The requests that run, by seq, to cancel them (SRV-47); those without a seq can't be named.
     running: Vec<(u32, AbortHandle)>,
     /// The `ww_client_server` wire version of the client, from link setup: which error kinds it reads.
@@ -453,7 +492,10 @@ impl<Tx: MessageTx, Rx: MessageRx, C: Clock, S: PumpSetOps> Conn<'_, Tx, Rx, C, 
                     now,
                     self.forwarder,
                 ) {
-                    Ok(queued) => self.pending.push_back(queued),
+                    Ok(mut queued) => {
+                        queued.turn = (self.turn_of)(&queued.request);
+                        self.pending.push_back(queued);
+                    }
                     Err(seq) => cancel = Some(seq),
                 },
                 Some(Received::Loopback { repeat, seq, data }) => {
@@ -966,6 +1008,7 @@ pub(crate) async fn run<M: MakeBackend>(
         clock,
         link_scratch: GrowBuffer::new(buffer_len_max),
         pending: VecDeque::new(),
+        turn_of: Turn::of::<M::Backend>,
         running: Vec::new(),
         client_model: None,
         outbox: &outbox,
@@ -989,7 +1032,10 @@ pub(crate) async fn run<M: MakeBackend>(
     if !conn.set_up().await {
         return;
     }
-    outbox.set_message_len_max(conn.link.agreed_max_message_len());
+    let message_len_max = conn.link.agreed_max_message_len();
+    outbox.set_message_len_max(message_len_max);
+    // a pump's event over the client's limit fails as it is serialized: a batch is split, an item told as lost
+    conn.pump_buffer = GrowBuffer::new(buffer_len_max.min(message_len_max));
     conn.client_model = conn
         .link
         .peer_version()
@@ -1000,7 +1046,7 @@ pub(crate) async fn run<M: MakeBackend>(
         server: checks.server,
         client: conn.link.peer_meta().cloned().unwrap_or_default(),
         client_version: conn.link.peer_version().cloned(),
-        message_len_max: conn.link.agreed_max_message_len(),
+        message_len_max,
         pumps: handle,
     };
     let origin = info.origin();
@@ -1026,7 +1072,7 @@ async fn serve<Tx: MessageTx, Rx: MessageRx, C: Clock + Clone, S: PumpSetOps, B:
         if conn
             .pending
             .front()
-            .is_some_and(|queued| B::is_shared(&queued.request))
+            .is_some_and(|queued| queued.turn != Turn::Alone)
         {
             if !conn
                 .run_shared(backend, medium, origin, authorization)
@@ -1102,6 +1148,10 @@ impl<Tx: MessageTx, Rx: MessageRx, C: Clock + Clone, S: PumpSetOps> Conn<'_, Tx,
     /// Run the shared requests first in line side by side, and each one that comes while they run, until none
     /// runs. A request that runs alone waits for the shared ones before it and holds those after it (D4), since it
     /// is started only once this returns. False when the connection ended first.
+    ///
+    /// What the client says about an open stream or credit sink goes on beside them, one request at a time
+    /// (SRV-116): it holds what came after it, like a request that runs alone, and waits for no call. So a client
+    /// has at most one more request served at once than `calls_max`, whatever the hook takes to answer.
     async fn run_shared<B: Backend>(
         &mut self,
         backend: &B,
@@ -1110,15 +1160,18 @@ impl<Tx: MessageTx, Rx: MessageRx, C: Clock + Clone, S: PumpSetOps> Conn<'_, Tx,
         authorization: Option<&Authorization>,
     ) -> bool {
         let (outbox, life) = (self.outbox, self.life);
+        // another request that runs beside the calls waits for it
+        let beside = AtomicBool::new(false);
         let mut running = FuturesUnordered::new();
         loop {
-            while running.len() < self.limits.calls_max
-                && self
-                    .pending
-                    .front()
-                    .is_some_and(|queued| B::is_shared(&queued.request))
+            while !beside.load(Ordering::Relaxed)
+                && let Some(at) = next_to_start(
+                    self.pending.iter().map(|queued| queued.turn),
+                    running.len() < self.limits.calls_max,
+                )
             {
-                let queued = self.pending.pop_front().expect("checked above");
+                let queued = self.pending.remove(at).expect("found above");
+                let turn = queued.turn;
                 let Some(verdict) = self.admit(&queued, origin, authorization).await else {
                     continue;
                 };
@@ -1133,7 +1186,16 @@ impl<Tx: MessageTx, Rx: MessageRx, C: Clock + Clone, S: PumpSetOps> Conn<'_, Tx,
                     move |work| shared(backend, medium, outbox, work, counted),
                     (bounds.seq, bounds.priority),
                 );
-                running.push(bounded(run, bounds));
+                let run = bounded(run, bounds);
+                beside.store(turn == Turn::Beside, Ordering::Relaxed);
+                let beside = &beside;
+                running.push(async move {
+                    let finished = run.await;
+                    if turn == Turn::Beside {
+                        beside.store(false, Ordering::Relaxed);
+                    }
+                    finished
+                });
             }
             if running.is_empty() {
                 return true;
@@ -1264,6 +1326,18 @@ mod tests {
         ip: ww_client_server::forwarded::IpBytes::V4([192, 168, 1, 20]),
         port: ww_client_server::forwarded::Port(5555),
     };
+
+    #[test]
+    fn a_request_beside_the_calls_passes_calls_without_room_but_none_that_runs_alone() {
+        use Turn::{Alone, Beside, Shared};
+        let next = |turns: &[Turn], room| next_to_start(turns.iter().copied(), room);
+        assert_eq!(next(&[Shared, Beside], true), Some(0));
+        assert_eq!(next(&[Shared, Shared, Beside], false), Some(2));
+        assert_eq!(next(&[Shared, Alone, Beside], false), None);
+        assert_eq!(next(&[Alone, Shared], true), None);
+        assert_eq!(next(&[Shared], false), None);
+        assert_eq!(next(&[], true), None);
+    }
 
     #[test]
     fn a_trusted_forwarder_names_the_client() {

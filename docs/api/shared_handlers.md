@@ -39,12 +39,17 @@ With a model, the server gets a second entry beside `process_request_bytes`:
 | `process_request_bytes(&mut self, ..)`      | every request  | everything, shared items included, alone             |
 | `process_shared_bytes(&self, ..)`           | shared ones    | calls, reads, multi calls and multi reads of shared items |
 | `is_shared(bytes) -> bool`                  | request bytes  | which of the two entries a request goes to           |
+| `runs_beside(bytes) -> bool`                | request bytes  | whether the shared entry takes a request of an open stream or sink beside the calls |
 | `reply_room(bytes, limit) -> usize`         | request bytes  | how long a `scratch` the request needs              |
 
 `is_shared` takes no `self`: a runtime asks it while an exclusive [[request]] holds the server. It says yes to a `Call`,
 `Read`, `MultiCall` or `MultiRead` of a shared item, on an absolute or a [[global trait path]]. It never says yes to a
 request with `seq` 0. The shared entry answers anything else with `OperationNotSupported` at the request site
 `err_seq::REQUEST_NOT_SHARED`.
+
+`runs_beside` says yes only in a server made with [`serve_trait`](../advanced/serve_trait.md): to the items of a credit
+sink, and to the Ack, Query and Resend of a counted or reliable stream. The runtime gives such requests to the shared
+entry one at a time, in the order they came. In any other server it says no to every request.
 
 `reply_room` lets a host runtime keep a short `scratch` for each connection at any message limit. A server with
 `no_alloc = false` sends a longer reply from a buffer of its own. It asks for the whole limit for a multi request and a

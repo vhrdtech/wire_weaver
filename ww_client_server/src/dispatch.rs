@@ -18,7 +18,8 @@ use crate::builder::ErrorBuilder;
 use crate::builder::{EventBuilder, EventKindBuilder};
 use crate::stream::StreamOpened;
 use crate::{
-    Error, ErrorKind, ErrorKindDiscriminants, Request, ResourceIndex, StreamSideband, err_seq,
+    Error, ErrorKind, ErrorKindDiscriminants, Request, RequestKind, ResourceIndex, StreamSideband,
+    err_seq,
 };
 use core::marker::PhantomData;
 use wire_weaver::shrink_wrap::{
@@ -46,6 +47,54 @@ pub enum WrAction {
     Whole,
     /// Not even the error fits into the writer: the server returns this error and sends nothing.
     Failed(ShrinkWrapError),
+}
+
+/// What a request asks of an item that may answer it through the `&self` handlers: the generated `is_shared` and
+/// `runs_beside` walk its path with it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum SharedAsk {
+    /// `Call`, `MultiCall`: a method.
+    Call,
+    /// `Read`, `MultiRead`: a readable property.
+    Read,
+    /// `SinkWrite`, `SinkWriteUnits`: a credit sink takes an item (SRV-116).
+    SinkItem,
+    /// `Ack`, `Resend`: a counted or reliable stream (SRV-116).
+    StreamAck,
+    /// `Query`: such a stream or a credit sink (SRV-116).
+    Query,
+}
+
+impl SharedAsk {
+    /// What `kind` asks; `None` for a request that only the `&mut self` handlers answer.
+    pub fn of(kind: &RequestKind<'_>) -> Option<SharedAsk> {
+        match kind {
+            RequestKind::Call { .. } => Some(SharedAsk::Call),
+            RequestKind::Read => Some(SharedAsk::Read),
+            #[cfg(feature = "multi")]
+            RequestKind::MultiCall { .. } => Some(SharedAsk::Call),
+            #[cfg(feature = "multi")]
+            RequestKind::MultiRead { .. } => Some(SharedAsk::Read),
+            #[cfg(feature = "streams")]
+            RequestKind::SinkWrite { .. } | RequestKind::SinkWriteUnits { .. } => {
+                Some(SharedAsk::SinkItem)
+            }
+            #[cfg(feature = "streams")]
+            RequestKind::StreamSideband {
+                sideband: StreamSideband::Ack { .. } | StreamSideband::Resend { .. },
+            } => Some(SharedAsk::StreamAck),
+            #[cfg(feature = "streams")]
+            RequestKind::StreamSideband {
+                sideband: StreamSideband::Query { .. },
+            } => Some(SharedAsk::Query),
+            _ => None,
+        }
+    }
+
+    /// Whether it is a call or a read, which run side by side; anything else runs beside them, one at a time.
+    pub fn is_call_or_read(self) -> bool {
+        matches!(self, SharedAsk::Call | SharedAsk::Read)
+    }
 }
 
 /// What a level needs to know about the request it handles besides the path ahead: passed down by reference.

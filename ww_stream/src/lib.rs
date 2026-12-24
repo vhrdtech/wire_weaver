@@ -43,6 +43,8 @@ pub mod totals;
 #[cfg(feature = "streams")]
 pub mod tx;
 pub mod wake;
+#[cfg(feature = "streams")]
+pub mod window;
 
 pub use ww_client_server::stream::{
     HeadExt, StoreStatus, StreamCursor, StreamHead, StreamOpened, StreamStatus,

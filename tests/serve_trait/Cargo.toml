@@ -34,8 +34,10 @@ im_promise = { workspace = true, features = ["test-support"] }
 tests_common.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "test-util"] }
 wire_weaver = { workspace = true, features = ["json"] }
-wire_weaver_client = { workspace = true, features = ["clock_sync", "in_process", "usb"] }
+wire_weaver_client = { workspace = true, features = ["clock_sync", "hub", "in_process", "usb"] }
 wire_weaver_server = { workspace = true, features = ["in_process"] }
+ww_hub.workspace = true
+ww_local_socket.workspace = true
 ww_self = { workspace = true, features = ["std"] }
 
 [lints]

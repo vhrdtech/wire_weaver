@@ -26,7 +26,9 @@ use crate::transform::CratePaths;
 use proc_macro2::{Ident, Literal, Span, TokenStream};
 use quote::quote;
 use syn::Path;
-use ww_self::{ApiItemKindOwned, ApiItemOwned, ApiLevelOwned, Delivery, Multiplicity, TypeOwned};
+use ww_self::{
+    ApiItemKindOwned, ApiItemOwned, ApiLevelOwned, Delivery, Multiplicity, StreamFnRef, TypeOwned,
+};
 
 /// What [gen_serve_trait] needs besides the API.
 pub struct ServeTraitConfig<'a> {
@@ -294,6 +296,10 @@ pub fn gen_serve_trait(
                 #server::is_shared(data)
             }
 
+            fn runs_beside(data: &[u8]) -> bool {
+                #server::runs_beside(data)
+            }
+
             fn reply_room(data: &[u8], limit: usize) -> usize {
                 #server::reply_room(data, limit)
             }
@@ -432,7 +438,7 @@ fn handler(
                     f,
                     resume,
                     cx_ty,
-                    stream.return_ty,
+                    stream,
                     batched.as_ref(),
                 )
             }
@@ -655,18 +661,21 @@ fn max_age_arg(batched: Option<&Batched>) -> TokenStream {
 
 /// The handlers of a counted or reliable stream (CLT-77) returning `return_ty` on its open: the open calls the trait's
 /// `<name>`, the resume its `<name>_resume`, each answering with the session the items start with and adding them as
-/// the connection's positioned pump; a `Resend` asks `<name>_resume` again from where the host wants; the close
-/// removes the pump, the status reads where it is. A `batched` stream's items go out in batches (CLT-89), sealed
-/// by the max age its open or resume got, a `Resend`'s by the pump's.
+/// the connection's positioned pump, a reliable stream's within its host's window (SRV-115); a `Resend` asks
+/// `<name>_resume` again from where the host wants; the close removes the pump, the status reads where it is. A
+/// `batched` stream's items go out in batches (CLT-89), sealed by the max age its open or resume got, a `Resend`'s by
+/// the pump's.
 fn positioned_handlers(
     api_bundle: &CodegenBundle,
     level: &LevelForwards<'_>,
     f: &LocalFn,
     resume: &LocalFn,
     cx_ty: &TokenStream,
-    return_ty: Option<&TypeOwned>,
+    stream: StreamFnRef<'_>,
     batched: Option<&Batched>,
 ) -> TokenStream {
+    let return_ty = stream.return_ty;
+    let is_reliable = stream.delivery == Delivery::Reliable;
     let item = &level.local.level.items[f.item];
     let own = f.index.is_some();
     let pump_id = pump_id(level, f, own);
@@ -685,26 +694,59 @@ fn positioned_handlers(
     let chain = level.chain_def(own);
     let service = quote! { wire_weaver_server::Serves::service(self) };
     let pumps = quote! { wire_weaver_server::Serves::pumps(self) };
-    let end_event = quote! {
-        Some(move |buf: &mut [u8]| {
-            #ser
-                .#end(#own_index ww_client_server::StreamSideband::Close, buf)
-                .map(<[u8]>::len)
-        })
+    // what `add` of an open or a resume starts, and the last argument: a counted stream's end event, or every
+    // sideband of a reliable one, whose pump sends the `Query` too
+    let (start, sidebands) = if is_reliable {
+        (
+            quote! { let start = #pump_id; },
+            quote! {
+                move |sideband: &ww_client_server::StreamSideband, buf: &mut [u8]| {
+                    #ser.#end(#own_index *sideband, buf).map(<[u8]>::len)
+                }
+            },
+        )
+    } else {
+        (
+            quote! {},
+            quote! {
+                Some(move |buf: &mut [u8]| {
+                    #ser
+                        .#end(#own_index ww_client_server::StreamSideband::Close, buf)
+                        .map(<[u8]>::len)
+                })
+            },
+        )
+    };
+    let start_arg = if is_reliable {
+        quote! { start }
+    } else {
+        pump_id.clone()
     };
     // the items after their session, as the connection's pump; their end closes the client's stream
     let add = match batched {
-        None => quote! {
-            let ser = #ser;
-            #pumps.add_positioned(
-                #pump_id,
-                &session,
-                items,
-                move |head, item, buf| ser.#item_ident(#own_index head, item, buf).map(<[u8]>::len),
-                #end_event,
-            );
-        },
+        None => {
+            let add = if is_reliable {
+                quote! { add_reliable }
+            } else {
+                quote! { add_positioned }
+            };
+            quote! {
+                let ser = #ser;
+                #pumps.#add(
+                    #start_arg,
+                    &session,
+                    items,
+                    move |head, item, buf| ser.#item_ident(#own_index head, item, buf).map(<[u8]>::len),
+                    #sidebands,
+                );
+            }
+        }
         Some(batched) => {
+            let add = if is_reliable {
+                quote! { add_reliable_batched }
+            } else {
+                quote! { add_positioned_batched }
+            };
             let batch = Ident::new(&format!("{}_batch", item.ident), Span::call_site());
             let items = match &batched.time {
                 Some(tm) => quote! { wire_weaver_server::batch::timed_items::<_, #tm, _>(items) },
@@ -712,15 +754,30 @@ fn positioned_handlers(
             };
             quote! {
                 let ser = #ser;
-                #pumps.add_positioned_batched(
-                    #pump_id,
+                #pumps.#add(
+                    #start_arg,
                     &session,
                     #items,
                     seal,
                     move |head, items, buf| ser.#batch(#own_index head, items, buf).map(<[u8]>::len),
-                    #end_event,
+                    #sidebands,
                 );
             }
+        }
+    };
+    // where a `Resend` resumes; a reliable stream's `Ack` moves its window on
+    let resend = if is_reliable {
+        quote! {
+            let start = #pumps.on_sideband(&#pump_id, &sideband)?;
+            let cursor = start.cursor();
+        }
+    } else {
+        quote! {
+            // the host wants the items from `from` again: from the implementation, in the same session
+            let ww_client_server::StreamSideband::Resend { from, .. } = sideband else {
+                return None;
+            };
+            let cursor = #pumps.position(&#pump_id)?.resend_from(from.0);
         }
     };
     // the seal of an open's or a resume's batches: the max age granted to the host
@@ -739,6 +796,7 @@ fn positioned_handlers(
     let started = |answer: TokenStream| {
         quote! {{
             #grant_seal
+            #start
             match wire_weaver_server::positioned::first_session(items).await {
                 Ok((session, items)) => {
                     #add
@@ -828,16 +886,12 @@ fn positioned_handlers(
         }
 
         async fn #sideband(
-            &mut self,
+            &self,
             cx: #cx_ty,
             #chain
             sideband: ww_client_server::StreamSideband,
         ) -> Option<ww_client_server::StreamSideband> {
-            // the host wants the items from `from` again: from the implementation, in the same session
-            let ww_client_server::StreamSideband::Resend { from, .. } = sideband else {
-                return None;
-            };
-            let cursor = #pumps.position(&#pump_id)?.resend_from(from.0);
+            #resend
             #resend_seal
             let resumed = { #resend_reach #resend_call };
             if let Ok(items) = resumed
@@ -849,7 +903,7 @@ fn positioned_handlers(
         }
 
         async fn #status(&mut self, _cx: #cx_ty, #chain) -> ww_client_server::stream::StreamStatus {
-            wire_weaver_server::positioned::status(#pumps.position(&#pump_id))
+            #pumps.status(&#pump_id)
         }
     }
 }
@@ -928,7 +982,7 @@ fn sink_handlers(
     let credit_fn = credit.then(|| {
         let credit_fn = Ident::new(&format!("credit_{name}"), Span::call_site());
         quote! {
-            fn #credit_fn(&mut self, #chain) -> wire_weaver_server::sink::SinkCreditHandle<#item_ty> {
+            fn #credit_fn(&self, #chain) -> wire_weaver_server::sink::SinkCreditHandle<#item_ty> {
                 self.#session_fn(#chain_arg).credit()
             }
         }
@@ -959,14 +1013,14 @@ fn sink_handlers(
             );
         }
 
-        async fn #write_fn(&mut self, cx: #cx_ty, #chain #value_def) {
+        async fn #write_fn(&self, cx: #cx_ty, #chain #value_def) {
             let session = self.#session_fn(#chain_arg);
             #start_on_write
             session.write(#to_item).await;
         }
 
         async fn #sideband_fn(
-            &mut self,
+            &self,
             cx: #cx_ty,
             #chain
             sideband: ww_client_server::StreamSideband,

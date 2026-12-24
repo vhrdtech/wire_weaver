@@ -130,6 +130,8 @@ pub(crate) struct Batches<S, W, F, E> {
     sealed: bool,
     /// The item that didn't continue the sealed batch: the next one's first.
     carry: Option<(Option<StreamHead>, W)>,
+    /// The live run starts here: a batch of the backfill run ends before it.
+    live_from: Option<u64>,
     ser: F,
     /// Sent once after the items ended.
     end: Option<E>,
@@ -145,9 +147,16 @@ impl<S, W, F, E> Batches<S, W, F, E> {
             opened: None,
             sealed: false,
             carry: None,
+            live_from: None,
             ser,
             end,
         }
+    }
+
+    /// No batch goes on across `live_from`, where the live run starts after a backfill run.
+    pub(crate) fn split_at(mut self, live_from: Option<u64>) -> Self {
+        self.live_from = live_from;
+        self
     }
 
     /// When the open batch is due by age, None without one or once it is sealed.
@@ -171,12 +180,13 @@ impl<S, W, F, E> Batches<S, W, F, E> {
     }
 
     /// Whether an item with `head` continues the open batch: always on a plain stream; on a positioned one the next
-    /// position, one unit, nothing lost and no clock restart before it.
+    /// position in the same run, one unit, nothing lost and no clock restart before it.
     fn continues(&self, head: Option<&StreamHead>) -> bool {
         match (&self.head, head) {
             (None, None) => true,
             (Some(first), Some(next)) => {
                 next.pos == first.pos + self.batch.len() as u64
+                    && Some(next.pos) != self.live_from
                     && next.units == 1
                     && next.lost.is_none()
                     && next.ext.is_none()

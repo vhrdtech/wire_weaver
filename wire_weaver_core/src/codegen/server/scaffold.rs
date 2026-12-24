@@ -490,6 +490,7 @@ impl Scaffold<'_> {
             if is_array {
                 let receiver = if (Receivers {
                     model: &self.receiver_model,
+                    beside: false,
                 })
                 .valid_indices_shared(
                     self.api_bundle,

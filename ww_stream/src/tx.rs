@@ -8,9 +8,12 @@
 //! sends two runs: the live run from the newest event on, and the backlog (backfill run) with what the live run
 //! leaves of the link.
 
+pub use crate::window::{DEFAULT_INITIAL_GRANT, DEFAULT_QUERY_INTERVAL_MS};
+
 use crate::counters::{Counting, StreamCnt, TxStats};
 use crate::sched::{Priority, StreamReady};
 use crate::store::{PushError, StreamStore};
+use crate::window::{Window, WindowChange};
 use crate::{HeadExt, Opened, ResumeError, Run, StreamCursor, StreamHead};
 use wire_weaver::shrink_wrap::{UVlq32, UVlq64};
 use ww_client_server::StreamSideband;
@@ -192,121 +195,6 @@ impl Counted {
     }
 }
 
-/// Grant a [Reliable] stream starts with, before the host's first `Ack`.
-pub const DEFAULT_INITIAL_GRANT: u64 = 4096;
-/// How long a [Reliable] stream with data in flight waits for an `Ack` before it asks with a `Query`.
-pub const DEFAULT_QUERY_INTERVAL_MS: u64 = 200;
-
-/// Events sent and not acknowledged yet, `(pos, end, bytes)` each, in position order. When more than `K` are in
-/// flight, the two neighbours with the fewest bytes are merged: acknowledgements and resends then act on the merged
-/// range, a little later or a little more, never wrong.
-#[derive(Debug, Clone)]
-struct Flight<const K: usize> {
-    entries: [(u64, u64, u64); K],
-    len: usize,
-}
-
-impl<const K: usize> Flight<K> {
-    const fn new() -> Self {
-        Flight {
-            entries: [(0, 0, 0); K],
-            len: 0,
-        }
-    }
-
-    fn bytes(&self) -> u64 {
-        self.entries[..self.len].iter().map(|e| e.2).sum()
-    }
-
-    fn push(&mut self, pos: u64, end: u64, bytes: u64) {
-        if K == 0 {
-            return;
-        }
-        if self.len == K {
-            if K == 1 {
-                let e = &mut self.entries[0];
-                *e = (e.0, end, e.2 + bytes);
-                return;
-            }
-            let i = (0..K - 1)
-                .min_by_key(|&i| self.entries[i].2 + self.entries[i + 1].2)
-                .unwrap_or(0);
-            let next = self.entries[i + 1];
-            self.entries[i].1 = next.1;
-            self.entries[i].2 += next.2;
-            self.entries.copy_within(i + 2..K, i + 1);
-            self.len -= 1;
-        }
-        self.entries[self.len] = (pos, end, bytes);
-        self.len += 1;
-    }
-
-    /// Everything that ends at or before `have` arrived: drop it, return its bytes.
-    fn ack(&mut self, have: u64) -> u64 {
-        let n = self.entries[..self.len]
-            .iter()
-            .take_while(|e| e.1 <= have)
-            .count();
-        let bytes = self.entries[..n].iter().map(|e| e.2).sum();
-        self.entries.copy_within(n..self.len, 0);
-        self.len -= n;
-        bytes
-    }
-
-    /// Send again from `from`: drop what starts at or after it; returns where sending resumes (the start of a merged
-    /// entry `from` falls into).
-    fn rewind(&mut self, from: u64) -> u64 {
-        let mut resume = from;
-        while self.len > 0 {
-            let (pos, end, _) = self.entries[self.len - 1];
-            if pos >= from || end > from {
-                resume = resume.min(pos);
-                self.len -= 1;
-            } else {
-                break;
-            }
-        }
-        resume
-    }
-
-    fn clear(&mut self) {
-        self.len = 0;
-    }
-}
-
-/// Sending state of one run.
-#[derive(Debug, Clone)]
-struct RunTx<const K: usize> {
-    /// Next position to send from (read the store there)
-    next: u64,
-    /// Every unit before it was acknowledged
-    acked: u64,
-    /// Highest end sent so far, what is below it is a resend
-    high: u64,
-    flight: Flight<K>,
-}
-
-impl<const K: usize> RunTx<K> {
-    const fn at(pos: u64) -> Self {
-        RunTx {
-            next: pos,
-            acked: pos,
-            high: pos,
-            flight: Flight::new(),
-        }
-    }
-}
-
-#[derive(Debug, Clone)]
-struct Backfill<const K: usize> {
-    run: RunTx<K>,
-    /// The live run's start: the backfill run ends right before it
-    end: u64,
-    /// The rest of the backlog was dropped from the store (drop oldest): the run ends once what was sent is
-    /// acknowledged
-    tail_gone: bool,
-}
-
 /// What [Reliable::push] did with an event.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Pushed {
@@ -342,27 +230,18 @@ pub struct Outgoing<'b> {
 pub struct Reliable<S, const K: usize = 16> {
     store: S,
     session: Option<u32>,
-    attached: bool,
     /// Position of the next unit, the lost ones included
     next: u64,
     pending_lost: u64,
     pending_ext: Option<HeadExt>,
-    live: RunTx<K>,
-    backfill: Option<Backfill<K>>,
+    window: Window<K>,
     /// Released from the store up to here
     released: u64,
     /// The store's `dropped_units` when last looked at
     store_dropped: u64,
     /// Position of the newest event stored and where the previous one ended (`pos - lost`)
     newest_stored: Option<(u64, u64)>,
-    grant: u64,
-    initial_grant: u64,
     priority: Priority,
-    query_interval_ms: u64,
-    last_heard_ms: Option<u64>,
-    last_query_ms: Option<u64>,
-    /// Tell the host with a `Query` right away (the backfill run ended early)
-    query_now: bool,
     counting: Counting,
 }
 
@@ -372,22 +251,14 @@ impl<S: StreamStore, const K: usize> Reliable<S, K> {
         Reliable {
             store,
             session: None,
-            attached: false,
             next: 0,
             pending_lost: 0,
             pending_ext: None,
-            live: RunTx::at(0),
-            backfill: None,
+            window: Window::new(),
             released: 0,
             store_dropped: 0,
             newest_stored: None,
-            grant: DEFAULT_INITIAL_GRANT,
-            initial_grant: DEFAULT_INITIAL_GRANT,
             priority: Priority::Normal,
-            query_interval_ms: DEFAULT_QUERY_INTERVAL_MS,
-            last_heard_ms: None,
-            last_query_ms: None,
-            query_now: false,
             counting: Counting::new(),
         }
     }
@@ -400,13 +271,13 @@ impl<S: StreamStore, const K: usize> Reliable<S, K> {
 
     /// Bytes in flight allowed before the host's first `Ack` ([DEFAULT_INITIAL_GRANT]).
     pub const fn initial_grant(mut self, bytes: u64) -> Self {
-        self.initial_grant = bytes;
+        self.window.set_initial_grant(bytes);
         self
     }
 
     /// How long to wait for an `Ack` with data in flight before sending a `Query` ([DEFAULT_QUERY_INTERVAL_MS]).
     pub const fn query_interval_ms(mut self, ms: u64) -> Self {
-        self.query_interval_ms = ms;
+        self.window.set_query_interval_ms(ms);
         self
     }
 
@@ -437,7 +308,7 @@ impl<S: StreamStore, const K: usize> Reliable<S, K> {
 
     /// A host has the stream open.
     pub fn is_attached(&self) -> bool {
-        self.attached
+        self.window.is_attached()
     }
 
     /// Position of the next unit.
@@ -447,12 +318,12 @@ impl<S: StreamStore, const K: usize> Reliable<S, K> {
 
     /// A backfill run is going on.
     pub fn is_backfilling(&self) -> bool {
-        self.backfill.is_some()
+        self.window.is_backfilling()
     }
 
     /// Bytes sent and not acknowledged, both runs.
     pub fn in_flight(&self) -> u64 {
-        self.live.flight.bytes() + self.backfill.as_ref().map_or(0, |b| b.run.flight.bytes())
+        self.window.in_flight()
     }
 
     /// Continue the session a persistent store holds (after a reboot): session and position from the store. Does
@@ -473,21 +344,19 @@ impl<S: StreamStore, const K: usize> Reliable<S, K> {
     pub async fn start_session(&mut self, session: u32) -> Result<(), S::Error> {
         self.store.reset(session).await?;
         self.session = Some(session);
-        self.attached = false;
         self.next = 0;
         self.pending_lost = 0;
         self.released = 0;
         self.store_dropped = 0;
         self.newest_stored = None;
-        self.live = RunTx::at(0);
-        self.backfill = None;
+        self.window.restart();
         Ok(())
     }
 
     /// The host opened the stream (its function returned `Ok`): a new session, positions from 0.
     pub async fn open(&mut self, session: u32) -> Result<Opened, S::Error> {
         self.start_session(session).await?;
-        self.attach(0, None);
+        self.window.attach(0, None);
         Ok(Opened {
             session,
             oldest: 0,
@@ -524,7 +393,7 @@ impl<S: StreamStore, const K: usize> Reliable<S, K> {
         };
         let backfill_from = state.oldest.map(|oldest| oldest.max(from));
         let resume_from = backfill_from.filter(|&b| b < live_from);
-        self.attach(live_from, resume_from);
+        self.window.attach(live_from, resume_from);
         Ok(Opened {
             session,
             oldest: state.oldest.unwrap_or(live_from),
@@ -533,26 +402,10 @@ impl<S: StreamStore, const K: usize> Reliable<S, K> {
         })
     }
 
-    fn attach(&mut self, live_from: u64, backfill_from: Option<u64>) {
-        self.attached = true;
-        self.live = RunTx::at(live_from);
-        self.backfill = backfill_from.map(|from| Backfill {
-            run: RunTx::at(from),
-            end: live_from,
-            tail_gone: false,
-        });
-        self.query_now = false;
-        self.grant = self.initial_grant;
-        self.last_heard_ms = None;
-        self.last_query_ms = None;
-    }
-
     /// The host closed the stream or the link went down: nothing is sent, events stay in the store (unless
     /// acknowledged) for a resume.
     pub fn detach(&mut self) {
-        self.attached = false;
-        self.live.flight.clear();
-        self.backfill = None;
+        self.window.detach();
     }
 
     /// The producer dropped `units` before they reached the stream (its own ring overflowed): they go into the
@@ -620,27 +473,20 @@ impl<S: StreamStore, const K: usize> Reliable<S, K> {
         self.counting.add(StreamCnt::LostNoHost, units);
     }
 
-    fn credit_left(&self) -> bool {
-        self.in_flight() < self.grant
-    }
-
     /// What this stream could send now, for the [Scheduler](crate::sched::Scheduler).
     pub fn ready(&self) -> StreamReady {
-        let credit = self.attached && self.credit_left();
+        let credit = self.window.has_credit();
         let state = self.store.state();
-        // the newest event is at or after `next`, or holds it (a resend from inside it); not `state.next`, which
+        let from = self.window.live_next();
+        // the newest event is at or after `from`, or holds it (a resend from inside it); not `state.next`, which
         // goes past it when units were lost after it
-        let live_ready = state.newest.is_some_and(|n| n >= self.live.next)
-            || state.newest_end.is_some_and(|end| end > self.live.next);
+        let live_ready = state.newest.is_some_and(|n| n >= from)
+            || state.newest_end.is_some_and(|end| end > from);
         StreamReady {
             priority: self.priority,
             live: credit && live_ready,
-            backfill: credit
-                // also when the store has nothing there: next_event finds out the backlog is gone
-                && self
-                    .backfill
-                    .as_ref()
-                    .is_some_and(|b| b.run.next < b.end && !b.tail_gone),
+            // also when the store has nothing there: next_event finds out the backlog is gone
+            backfill: credit && self.window.to_send(Run::Backfill).is_some(),
         }
     }
 
@@ -654,52 +500,31 @@ impl<S: StreamStore, const K: usize> Reliable<S, K> {
         run: Run,
         buf: &'b mut [u8],
     ) -> Result<Option<Outgoing<'b>>, S::Error> {
-        if !self.attached || !self.credit_left() {
+        if !self.window.has_credit() {
             return Ok(None);
         }
-        let (from, end) = match run {
-            Run::Live => (self.live.next, u64::MAX),
-            Run::Backfill => match &self.backfill {
-                Some(b) if b.run.next < b.end && !b.tail_gone => (b.run.next, b.end),
-                _ => return Ok(None),
-            },
+        let Some((from, end)) = self.window.to_send(run) else {
+            return Ok(None);
         };
-        let Some(event) = self.store.read(from, buf).await? else {
-            if let (Run::Backfill, Some(b)) = (run, &mut self.backfill) {
-                b.tail_gone = true;
-                let acked = b.run.acked;
-                self.ack_backfill(acked);
+        let event = self.store.read(from, buf).await?;
+        // nothing before the run's end: the rest of the backlog is gone (dropped oldest)
+        let Some(event) = event.filter(|event| event.head.pos < end) else {
+            if run == Run::Backfill {
+                let change = self.window.backfill_gone();
+                self.count(change);
                 // the run may have ended: the live run's acknowledgements free the store now
                 self.release_acked().await?;
             }
             return Ok(None);
         };
-        let state = match run {
-            Run::Live => &mut self.live,
-            Run::Backfill => {
-                let backfill = self.backfill.as_mut().expect("checked above");
-                if event.head.pos >= end {
-                    // the rest of the backlog is gone (dropped oldest): the run ends once what was sent arrived
-                    backfill.tail_gone = true;
-                    let acked = backfill.run.acked;
-                    self.ack_backfill(acked);
-                    self.release_acked().await?;
-                    return Ok(None);
-                }
-                &mut backfill.run
-            }
-        };
         let mut head = event.head;
-        // an event that holds `next` (a resend or a resume from inside it) goes whole with its own position, the
+        // an event that holds `from` (a resend or a resume from inside it) goes whole with its own position, the
         // host drops the units it has
-        let skipped = head.pos.saturating_sub(state.next);
+        let skipped = head.pos.saturating_sub(from);
         head.lost = (skipped > 0).then_some(skipped);
-        let resend = head.end() <= state.high;
-        state
-            .flight
-            .push(head.pos, head.end(), event.item.len() as u64);
-        state.next = head.end();
-        state.high = state.high.max(state.next);
+        let resend = self
+            .window
+            .sent(run, head.pos, head.end(), event.item.len() as u64);
         self.counting.add(
             if resend {
                 StreamCnt::Resent
@@ -736,75 +561,30 @@ impl<S: StreamStore, const K: usize> Reliable<S, K> {
         sideband: &StreamSideband,
         now_ms: Option<u64>,
     ) -> Result<(), S::Error> {
-        if !self.attached {
+        if !self.window.is_attached() {
             return Ok(());
         }
-        match *sideband {
-            StreamSideband::Ack {
-                have,
-                backfill,
-                grant,
-            } => {
-                self.last_heard_ms = now_ms;
-                self.last_query_ms = None;
-                if !self.ack_live(have.0) {
-                    return Ok(());
-                }
-                match (backfill, &self.backfill) {
-                    (Some(b), Some(_)) => self.ack_backfill(b.0),
-                    // the host still waits for a backfill run that ended here: tell it
-                    (Some(_), None) => self.query_now = true,
-                    // the host has no backfill run (any more): it got all of it
-                    (None, Some(b)) if b.run.next >= b.end => {
-                        let end = b.end;
-                        self.ack_backfill(end);
-                    }
-                    _ => {}
-                }
-                self.grant = grant.get().0 as u64;
-            }
-            StreamSideband::Resend { from, grant } => {
-                self.last_heard_ms = now_ms;
-                self.last_query_ms = None;
-                self.counting.add(StreamCnt::ResendRequests, 1);
-                let from = from.0;
-                // not an acknowledgement: in AckMode::Explicit the host may have received more than its user code
-                // confirmed, what is before `from` stays in the store until an `Ack` frees it. Never back before
-                // what was acknowledged; when `from` is inside an event, next_event sends the event that holds it
-                match &mut self.backfill {
-                    Some(b) if from < b.end => {
-                        if from < b.run.acked || from > b.run.high {
-                            self.counting.add(StreamCnt::Overruns, 1);
-                            self.query_now = true;
-                            return Ok(());
-                        }
-                        b.run.next = b.run.flight.rewind(from).max(b.run.acked);
-                        b.tail_gone = false;
-                    }
-                    _ => {
-                        if from < self.live.acked || from > self.live.high {
-                            // the host is out of step (the backfill run it asks for ended here): tell it
-                            self.counting.add(StreamCnt::Overruns, 1);
-                            self.query_now = true;
-                            return Ok(());
-                        }
-                        self.live.next = self.live.flight.rewind(from).max(self.live.acked);
-                    }
-                }
-                self.grant = grant.get().0 as u64;
-            }
-            _ => return Ok(()),
+        if matches!(sideband, StreamSideband::Resend { .. }) {
+            self.counting.add(StreamCnt::ResendRequests, 1);
         }
+        let change = self.window.on_sideband(sideband, now_ms);
+        self.count(change);
         self.release_acked().await
+    }
+
+    fn count(&mut self, change: WindowChange) {
+        if change.acked > 0 {
+            self.counting.add(StreamCnt::Acked, change.acked);
+        }
+        if change.is_overrun {
+            self.counting.add(StreamCnt::Overruns, 1);
+        }
     }
 
     /// Free the store up to what is acknowledged: the backfill run's position while there is one, else the live
     /// run's.
     async fn release_acked(&mut self) -> Result<(), S::Error> {
-        let release = match &self.backfill {
-            Some(b) => b.run.acked,
-            None => self.live.acked,
-        };
+        let release = self.window.acked();
         if release > self.released {
             self.store.release(release).await?;
             self.released = release;
@@ -812,83 +592,18 @@ impl<S: StreamStore, const K: usize> Reliable<S, K> {
         Ok(())
     }
 
-    /// Returns false for an acknowledgement beyond what was sent (ignored, counted as an overrun).
-    ///
-    /// What was sent goes up to `high`: after a go-back (a late `Resend` on a reordering link) `next` may be
-    /// below what the host has, sending goes on after what it acknowledges.
-    fn ack_live(&mut self, have: u64) -> bool {
-        if have > self.live.high {
-            self.counting.add(StreamCnt::Overruns, 1);
-            return false;
-        }
-        if have > self.live.acked {
-            let bytes = self.live.flight.ack(have);
-            self.counting.add(StreamCnt::Acked, bytes);
-            self.live.acked = have;
-            self.live.next = self.live.next.max(have);
-        }
-        true
-    }
-
-    fn ack_backfill(&mut self, have: u64) {
-        let Some(b) = &mut self.backfill else {
-            return;
-        };
-        if have > b.run.high {
-            self.counting.add(StreamCnt::Overruns, 1);
-            return;
-        }
-        if have > b.run.acked {
-            let bytes = b.run.flight.ack(have);
-            self.counting.add(StreamCnt::Acked, bytes);
-            b.run.acked = have;
-            b.run.next = b.run.next.max(have);
-        }
-        if b.run.acked >= b.end {
-            self.backfill = None;
-        } else if b.tail_gone && b.run.acked >= b.run.next {
-            self.backfill = None;
-            self.query_now = true;
-        }
-    }
-
     /// A `Query` to send when events are in flight and the host was silent for the query interval (once per
     /// interval), or right away when the backfill run ended early because the store dropped the rest of the
     /// backlog (its `backfill` is `None` then, the host reports the rest as lost).
     pub fn poll_query(&mut self, now_ms: u64) -> Option<StreamSideband> {
-        if !self.attached {
-            return None;
-        }
-        if core::mem::take(&mut self.query_now) {
-            self.last_query_ms = Some(now_ms);
-            return Some(self.query());
-        }
-        if self.in_flight() == 0 {
-            return None;
-        }
-        let since = *self.last_heard_ms.get_or_insert(now_ms);
-        let last = self.last_query_ms.unwrap_or(since);
-        if now_ms.saturating_sub(last) < self.query_interval_ms
-            || now_ms.saturating_sub(since) < self.query_interval_ms
-        {
-            return None;
-        }
-        self.last_query_ms = Some(now_ms);
-        Some(self.query())
-    }
-
-    fn query(&self) -> StreamSideband {
-        StreamSideband::Query {
-            sent: UVlq64(self.live.next),
-            backfill: self.backfill.as_ref().map(|b| UVlq64(b.run.next)),
-        }
+        self.window.poll_query(now_ms)
     }
 
     /// State for a read on the stream.
     pub fn status(&self) -> StreamStatus {
         let state = self.store.state();
         StreamStatus {
-            open: self.attached,
+            open: self.window.is_attached(),
             session: self.session.map(UVlq32),
             next: UVlq64(self.next),
             oldest: state.oldest.map(UVlq64),
@@ -907,11 +622,7 @@ impl<S: StreamStore, const K: usize> Reliable<S, K> {
     pub fn acked_cursor(&self) -> Option<StreamCursor> {
         Some(StreamCursor {
             session: UVlq32(self.session?),
-            pos: UVlq64(
-                self.backfill
-                    .as_ref()
-                    .map_or(self.live.acked, |b| b.run.acked),
-            ),
+            pos: UVlq64(self.window.acked()),
         })
     }
 }
@@ -920,12 +631,10 @@ impl<S: StreamStore, const K: usize> Reliable<S, K> {
 impl<S: StreamStore, const K: usize> Reliable<S, K> {
     pub(crate) fn debug_state(&self) -> std::string::String {
         std::format!(
-            "live {:?} backfill {:?} next {} released {} grant {} store {:?}",
-            self.live,
-            self.backfill,
+            "window {:?} next {} released {} store {:?}",
+            self.window,
             self.next,
             self.released,
-            self.grant,
             self.store.state()
         )
     }

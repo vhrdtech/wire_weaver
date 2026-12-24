@@ -12,7 +12,8 @@
 //! ```
 //!
 //! A connection's requests start in the order they came. Shared calls and reads (`receiver_model`) run side by
-//! side, everything else runs alone behind them. While handlers run, the connection keeps reading, answers pings and
+//! side, everything else runs alone behind them; items of a credit sink and the Ack, Query and Resend of a stream
+//! of a `serve_trait` server run beside the calls, one at a time. While handlers run, the connection keeps reading, answers pings and
 //! sends the events handlers queue, so a slow handler holds up its own connection's requests only.
 //!
 //! Listeners: `in_process` (feature `in_process`) for clients of the same process; [byte_stream] for any byte
@@ -50,6 +51,7 @@ pub mod opened;
 mod outbox;
 pub mod positioned;
 mod pump;
+pub mod reliable;
 mod server;
 mod serves;
 pub mod sink;

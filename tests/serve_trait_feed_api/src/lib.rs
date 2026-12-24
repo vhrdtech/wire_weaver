@@ -2,6 +2,8 @@
 //! and a job's progress, counted and reliable streams whose items come with positions and resume from a cursor.
 use ww_api::prelude::*;
 
+pub mod flood;
+
 #[ww_api_root]
 #[effect(edit)]
 pub trait FeedApi {

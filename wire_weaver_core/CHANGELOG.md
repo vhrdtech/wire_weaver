@@ -4,10 +4,12 @@
 
 - `client = "embedded_bus"`: the requests of a bus node to roles, groups and nodes, without an allocator (CLT-130).
 - An async `client = "embedded"` has methods that open streams, observe properties and open sinks (CLT-127, CLT-128, CLT-129).
+- Generated servers have `runs_beside`; a `serve_trait` one takes credit items, Ack, Query and Resend through `&self` (SRV-116).
 - `load_type_inlined`: the bundle of what one struct or enum reaches, every definition in-line (EVO-114).
 
 ### Fixes
 
+- A `serve_trait` server's reliable streams take Ack, Query and Resend as a device does (SRV-115).
 - A generated client's `new()`, `config()`, `attachment()` and a level accessor get a doc; `disconnect()`'s was garbled (TEST-47).
 
 ### Changed

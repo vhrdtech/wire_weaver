@@ -32,7 +32,8 @@ pub struct Limits {
     /// `ErrorKind::Overloaded` and its handler never runs, so the client may send it again later.
     pub requests_max: usize,
     /// Shared requests (`receiver_model`, SRV-65) of one connection that run at once, side by side. Further ones
-    /// wait in the connection's queue until one is done.
+    /// wait in the connection's queue until one is done. Requests of an open stream or sink that run beside the
+    /// calls (SRV-116) don't count: one of them runs at a time.
     pub calls_max: usize,
     /// Requests of one connection read and waiting for their turn. At the limit the connection stops reading, so
     /// the client's transport pushes back.

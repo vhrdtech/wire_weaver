@@ -8,7 +8,9 @@
 //!
 //! A shared item's method handler or getter takes `&self`, as does the `valid_indices_*` of every array on its path.
 //! The server then also gets `process_shared_bytes(&self, ..)`, the dispatch of shared calls and reads, and
-//! `is_shared(bytes)`, which tells a runtime which of the two entries a request goes to.
+//! `is_shared(bytes)`, which tells a runtime which of the two entries a request goes to. In a `serve_trait` server
+//! `runs_beside(bytes)` names what else the shared entry takes: items of credit sinks, and Ack, Query and Resend of
+//! counted and reliable streams (SRV-116).
 use crate::pattern_model::{PatternKind, PatternModel, PatternModelItem};
 
 /// Which items are shared, by item path.

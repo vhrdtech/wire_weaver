@@ -22,7 +22,7 @@ std = [
 # counted and reliable streams and credit sinks (tx, rx, sink, codec): their wire messages are behind
 # ww_client_server's `streams` too, so a firmware with only plain streams and observe doesn't carry them
 streams = ["ww_client_server/streams"]
-# sink::SinkTx, the host side of credit sinks
+# sink::VecStore, copies on the heap of what a credit sink sent
 alloc = []
 # typed per-stream instance counters (cnt::Counters<StreamCnt>)
 cnt = ["dep:cnt"]

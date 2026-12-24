@@ -1,11 +1,9 @@
-//! Host side of a credit sink.
+//! The sending side of a credit sink.
 
-extern crate alloc;
-
-use super::{MAX_WINDOW, extend_pos, wire_pos};
+#[cfg(any(feature = "alloc", test))]
+use super::VecStore;
+use super::{MAX_WINDOW, SinkItem, SinkStore, extend_pos, wire_pos};
 use crate::{Opened, StreamCursor};
-use alloc::collections::VecDeque;
-use alloc::vec::Vec;
 use wire_weaver::shrink_wrap::{UVlq32, UVlq64};
 use ww_client_server::StreamSideband;
 
@@ -40,7 +38,28 @@ pub enum SinkDue {
     Stalled,
 }
 
-/// A write to send, see [SinkTx::try_new] and [SinkTx::next_resend]: the fields of
+/// A write to send, see [SinkTx::next_new] and [SinkTx::next_again]: its bytes are in the store.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SinkSend {
+    /// Which item of the store, 0 is the oldest one.
+    pub at: usize,
+    /// The item.
+    pub item: SinkItem,
+}
+
+impl SinkSend {
+    /// Units as they go on the wire, None for one.
+    pub fn wire_units(&self) -> Option<UVlq64> {
+        (self.item.units != 1).then_some(UVlq64(self.item.units.into()))
+    }
+
+    /// Position as it goes on the wire, modulo [POS_MODULUS](super::POS_MODULUS).
+    pub const fn wire_pos(&self) -> UVlq32 {
+        UVlq32(wire_pos(self.item.pos))
+    }
+}
+
+/// A write to send with its bytes, see [SinkTx::try_new] and [SinkTx::next_resend]: the fields of
 /// a write to the sink, [RequestKind::sink_write](ww_client_server::RequestKind::sink_write).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SinkWriteOut<'a> {
@@ -86,29 +105,20 @@ pub enum SinkSideband {
     Other,
 }
 
-#[derive(Debug)]
-struct Unacked {
-    pos: u64,
-    units: u64,
-    data: Vec<u8>,
-}
-
-impl Unacked {
-    fn end(&self) -> u64 {
-        self.pos + self.units
-    }
-}
-
 /// Flow control state of one credit sink on the host, the sender.
 ///
 /// Sans-IO: the host runtime opens with the cursor it returns, sends the writes it hands out, feeds it the device's
 /// answers and sideband, and calls [Self::due] when nothing came for [Self::wait_ms]. Time is in milliseconds of
 /// any monotonic clock.
 ///
-/// It keeps a copy of every item the device hasn't acknowledged, for a resend (go-back-N) and for a resume after a
-/// reconnect: at most one grant of bytes, at most [MAX_WINDOW] units.
+/// Its store `S` has every item the device hasn't acknowledged, for a resend (go-back-N) and for a resume after a
+/// reconnect: at most one grant of bytes, at most [MAX_WINDOW] units. On a PC that is a [VecStore], a copy of each;
+/// see [SinkStore] for firmware.
 #[derive(Debug)]
-pub struct SinkTx {
+pub struct SinkTx<
+    #[cfg(any(feature = "alloc", test))] S = VecStore,
+    #[cfg(not(any(feature = "alloc", test)))] S,
+> {
     pub config: SinkConfig,
     /// Session of the host, Some from the open to a close
     session: Option<u32>,
@@ -126,8 +136,8 @@ pub struct SinkTx {
     /// than this can never be sent. At most [MAX_WINDOW].
     window: u32,
     /// Items from `acked` to `sent`
-    unacked: VecDeque<Unacked>,
-    /// Bytes of `unacked`
+    store: S,
+    /// Bytes of the items in `store`
     unacked_bytes: u64,
     /// Send everything in `unacked` from this position on again
     resend_from: Option<u64>,
@@ -135,8 +145,42 @@ pub struct SinkTx {
     last_query: u64,
 }
 
+#[cfg(any(feature = "alloc", test))]
 impl SinkTx {
-    pub fn new(config: SinkConfig) -> Self {
+    /// A sink that isn't open, with copies of its items on the heap.
+    pub const fn new(config: SinkConfig) -> Self {
+        Self::with_store(config, VecStore::new())
+    }
+
+    /// Next item to send again after a `Resend` or a resume, if there is credit for it.
+    pub fn next_resend(&mut self) -> Option<SinkWriteOut<'_>> {
+        let send = self.next_again()?;
+        Some(self.write_out(send))
+    }
+
+    /// A new item of `units` units, if all of it fits into the credit left; None when the caller has to wait
+    /// (resends go first, see [Self::next_resend]).
+    pub fn try_new(
+        &mut self,
+        data: &[u8],
+        units: u64,
+    ) -> Result<Option<SinkWriteOut<'_>>, SinkTxError> {
+        let send = self.next_new(data, units)?;
+        Ok(send.map(|send| self.write_out(send)))
+    }
+
+    fn write_out(&self, send: SinkSend) -> SinkWriteOut<'_> {
+        SinkWriteOut {
+            units: send.wire_units(),
+            pos: send.wire_pos(),
+            data: self.store.data(send.at),
+        }
+    }
+}
+
+impl<S> SinkTx<S> {
+    /// A sink that isn't open, with its items in `store`, an empty one.
+    pub const fn with_store(config: SinkConfig, store: S) -> Self {
         SinkTx {
             config,
             session: None,
@@ -146,7 +190,7 @@ impl SinkTx {
             acked_bytes: 0,
             limit_bytes: 0,
             window: 0,
-            unacked: VecDeque::new(),
+            store,
             unacked_bytes: 0,
             resend_from: None,
             last_progress: 0,
@@ -154,6 +198,18 @@ impl SinkTx {
         }
     }
 
+    /// Where the items are.
+    pub const fn store(&self) -> &S {
+        &self.store
+    }
+
+    /// Where the items are, e.g. to read the bytes of a [SinkSend].
+    pub const fn store_mut(&mut self) -> &mut S {
+        &mut self.store
+    }
+}
+
+impl<S: SinkStore> SinkTx<S> {
     /// Session of the host, Some from the open to a close (also while the link is down).
     pub fn session(&self) -> Option<u32> {
         self.session
@@ -197,14 +253,18 @@ impl SinkTx {
     /// [Self::open] with the session starting at position `start`, for tests of long sessions with the device's
     /// [SinkCredit::open_at](super::SinkCredit::open_at).
     pub fn open_at(&mut self, session: u32, start: u64, now_ms: u64) -> StreamCursor {
-        *self = SinkTx {
-            session: Some(session),
-            sent: start,
-            acked: start,
-            last_progress: now_ms,
-            last_query: now_ms,
-            ..SinkTx::new(self.config)
-        };
+        self.store.clear();
+        self.session = Some(session);
+        self.synced = false;
+        self.sent = start;
+        self.acked = start;
+        self.acked_bytes = 0;
+        self.limit_bytes = 0;
+        self.window = 0;
+        self.unacked_bytes = 0;
+        self.resend_from = None;
+        self.last_progress = now_ms;
+        self.last_query = now_ms;
         StreamCursor {
             session: UVlq32(session),
             pos: UVlq64(start),
@@ -254,7 +314,7 @@ impl SinkTx {
             return Err(SinkOpenError::SessionLost { device_at, acked });
         }
         if device_at > self.sent {
-            if !self.unacked.is_empty() {
+            if self.store.item(0).is_some() {
                 let sent = self.sent;
                 self.closed();
                 return Err(SinkOpenError::Ahead { device_at, sent });
@@ -291,15 +351,15 @@ impl SinkTx {
         if have <= self.acked {
             return false;
         }
-        if have != self.sent && !self.unacked.iter().any(|u| u.end() == have) {
+        if have != self.sent && !self.items().any(|item| item.end() == have) {
             return false;
         }
-        while let Some(front) = self.unacked.front() {
-            if front.end() > have {
+        while let Some(oldest) = self.store.item(0) {
+            if oldest.end() > have {
                 break;
             }
-            let len = front.data.len() as u64;
-            self.unacked.pop_front();
+            let len = u64::from(oldest.len);
+            self.store.pop();
             self.unacked_bytes -= len;
             self.acked_bytes += len;
         }
@@ -362,79 +422,78 @@ impl SinkTx {
         SinkSideband::Credit
     }
 
-    /// Bytes in flight in front of the item at `idx` of `unacked`.
-    fn bytes_before(&self, idx: usize) -> u64 {
-        self.unacked
-            .iter()
-            .take(idx)
-            .map(|u| u.data.len() as u64)
-            .sum()
+    /// The items that aren't acknowledged, oldest first.
+    fn items(&self) -> impl Iterator<Item = SinkItem> {
+        (0..).map_while(|at| self.store.item(at))
     }
 
     /// Next item to send again after a `Resend` or a resume, if there is credit for it.
-    pub fn next_resend(&mut self) -> Option<SinkWriteOut<'_>> {
+    pub fn next_again(&mut self) -> Option<SinkSend> {
         let from = self.resend_from?;
         if !self.synced {
             return None;
         }
-        let Some(idx) = self.unacked.iter().position(|u| u.end() > from) else {
+        // bytes in flight up to the end of the item
+        let mut end_bytes = self.acked_bytes;
+        let found = self.items().enumerate().find(|(_, item)| {
+            end_bytes += u64::from(item.len);
+            item.end() > from
+        });
+        let Some((at, item)) = found else {
             self.resend_from = None;
             return None;
         };
-        let end_bytes =
-            self.acked_bytes + self.bytes_before(idx) + self.unacked[idx].data.len() as u64;
         if end_bytes > self.limit_bytes {
             return None;
         }
-        self.resend_from = if idx + 1 < self.unacked.len() {
-            Some(self.unacked[idx].end())
-        } else {
-            None
-        };
-        let u = &self.unacked[idx];
-        Some(write_out(u.pos, u.units, &u.data))
+        self.resend_from = self.store.item(at + 1).map(|next| next.pos);
+        Some(SinkSend { at, item })
     }
 
-    /// A new item of `units` units, if all of it fits into the credit left; None when the caller has to wait
-    /// (resends go first, see [Self::next_resend]).
-    pub fn try_new(
+    /// A new item of `units` units, if all of it fits into the credit left and the store has room; None when the
+    /// caller has to wait (resends go first, see [Self::next_again]).
+    pub fn next_new(
         &mut self,
-        data: &[u8],
+        new: S::New<'_>,
         units: u64,
-    ) -> Result<Option<SinkWriteOut<'_>>, SinkTxError> {
-        if units == 0 || units > MAX_WINDOW as u64 {
+    ) -> Result<Option<SinkSend>, SinkTxError> {
+        let max = u64::from(MAX_WINDOW);
+        let Some(item_units) = u32::try_from(units)
+            .ok()
+            .filter(|_| 0 < units && units <= max)
+        else {
             return Err(SinkTxError::BadUnits { units });
-        }
+        };
         // no grant seen yet: the device's Ack follows the answer to the open
         if !self.synced || self.window == 0 || self.resend_from.is_some() {
             return Ok(None);
         }
-        let len = data.len();
-        if len > self.window as usize {
+        let len = self.store.len_of(&new);
+        let Some(item_len) = u32::try_from(len).ok().filter(|len| *len <= self.window) else {
             return Err(SinkTxError::ItemTooBig {
                 len,
                 buffer: self.window,
             });
-        }
-        if self.acked_bytes + self.unacked_bytes + len as u64 > self.limit_bytes {
+        };
+        if self.acked_bytes + self.unacked_bytes + u64::from(item_len) > self.limit_bytes {
             return Ok(None);
         }
-        if self.sent + units - self.acked > MAX_WINDOW as u64 {
+        if self.sent + units - self.acked > max || !self.store.has_room(len) {
             return Ok(None);
         }
-        let pos = self.sent;
-        self.unacked.push_back(Unacked {
-            pos,
-            units,
-            data: data.to_vec(),
-        });
-        self.unacked_bytes += len as u64;
+        let item = SinkItem {
+            pos: self.sent,
+            units: item_units,
+            len: item_len,
+        };
+        let at = self.items().count();
+        self.store.push(item, new);
+        self.unacked_bytes += u64::from(item_len);
         self.sent += units;
-        let u = self.unacked.back().expect("just pushed");
-        Ok(Some(write_out(u.pos, u.units, &u.data)))
+        Ok(Some(SinkSend { at, item }))
     }
 
-    /// Items are waiting to be sent again (after a resume or a `Resend`), see [Self::next_resend].
+    /// Items are waiting to be sent again (after a resume or a `Resend`), see [Self::next_again].
     pub fn resending(&self) -> bool {
         self.resend_from.is_some()
     }
@@ -480,13 +539,5 @@ impl SinkTx {
             Some(stall) => query.min((self.last_progress + stall).saturating_sub(now_ms)),
             None => query,
         }
-    }
-}
-
-fn write_out(pos: u64, units: u64, data: &[u8]) -> SinkWriteOut<'_> {
-    SinkWriteOut {
-        units: (units != 1).then_some(UVlq64(units)),
-        pos: UVlq32(wire_pos(pos)),
-        data,
     }
 }

@@ -5,7 +5,7 @@
 //! | | |
 //! |---|---|
 //! | [SinkCredit] | device, the receiver: accepts writes in order, grants bytes of its buffer, asks for lost writes |
-//! | [SinkTx] | host, the sender: keeps a copy of what isn't acknowledged, never sends beyond the grant, go-back-N (`alloc`) |
+//! | [SinkTx] | host, the sender: keeps what isn't acknowledged in a [SinkStore], never sends beyond the grant, go-back-N |
 //!
 //! **Positions count units**, which the sender names for each item: 1 per item by default, the bytes of its payload
 //! for a byte sink (a UART's tx), so a [StreamCursor] means something to user code and a restarted host knows where
@@ -36,12 +36,16 @@
 //! [StreamSideband::Resend]: ww_client_server::StreamSideband::Resend
 
 mod credit;
-#[cfg(any(feature = "alloc", test))]
+mod store;
 mod tx;
 
 pub use credit::{SinkCredit, SinkCreditError, SinkVerdict};
 #[cfg(any(feature = "alloc", test))]
-pub use tx::{SinkConfig, SinkDue, SinkOpenError, SinkSideband, SinkTx, SinkTxError, SinkWriteOut};
+pub use store::VecStore;
+pub use store::{SinkItem, SinkStore};
+pub use tx::{
+    SinkConfig, SinkDue, SinkOpenError, SinkSend, SinkSideband, SinkTx, SinkTxError, SinkWriteOut,
+};
 
 #[allow(unused_imports, reason = "the import is used by doc links")]
 use crate::StreamCursor;

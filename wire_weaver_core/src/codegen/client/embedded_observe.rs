@@ -39,13 +39,11 @@ pub(super) fn methods(method: &Method, ident: &Ident, ty: &TypeOwned) -> TokenSt
     let since = method.since();
     let this = &method.receiver.this;
     let index = method.item.id.0;
-    let property = quote! {
-        ww_device::client::observe::Property {
-            index: #index,
-            is_batched: #is_batched,
-            slots: observed_slots,
-        }
-    };
+    let new = Ident::new(
+        if is_batched { "batched" } else { "new" },
+        Span::call_site(),
+    );
+    let property = quote! { ww_device::client::observe::Property::#new(#index, observed_slots) };
     let name = format_ident!("observe_{ident}");
     let samples = is_batched.then(|| {
         let name = format_ident!("sample_{ident}");

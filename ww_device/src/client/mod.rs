@@ -28,47 +28,17 @@ mod call;
 )]
 mod client;
 mod error;
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "the bodies of CLT-127, CLT-128 and CLT-129 use the rest"
-    )
-)]
 mod lend;
 mod links;
-#[expect(
-    dead_code,
-    reason = "the bodies of CLT-127, CLT-128 and CLT-129 use the rest"
-)]
 pub mod observe;
 mod pool;
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "the bodies of CLT-127, CLT-128 and CLT-129 use the rest"
-    )
-)]
 mod ring;
-#[expect(
-    dead_code,
-    reason = "the bodies of CLT-127, CLT-128 and CLT-129 use the rest"
-)]
 mod route;
 mod session;
 #[cfg(feature = "client-streams")]
-#[expect(
-    dead_code,
-    reason = "the bodies of CLT-127, CLT-128 and CLT-129 use the rest"
-)]
 pub mod sink;
 mod slot;
 #[cfg(feature = "client-streams")]
-#[expect(
-    dead_code,
-    reason = "the bodies of CLT-127, CLT-128 and CLT-129 use the rest"
-)]
 pub mod stream;
 
 #[cfg(feature = "chorus")]

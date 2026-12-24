@@ -67,6 +67,8 @@ pub enum Do {
     LoseRx(u64),
     /// Puts this many samples into the store of `samples`; they count up.
     Samples(u32),
+    /// Loses this many samples before they are stored.
+    LoseSamples(u64),
     /// Takes these samples of `current`, 1 ms apart.
     Current(Vec<Reading>),
     Mode(Mode),
@@ -192,6 +194,10 @@ impl Board {
                         .await
                         .expect("a sample fits");
                 }
+                Ok(())
+            }
+            Do::LoseSamples(units) => {
+                self.samples_stream.lost(units);
                 Ok(())
             }
             Do::Current(values) => {
@@ -503,7 +509,9 @@ pub async fn serve<Tx, Rx, C>(
     let todo = board.handle.todo.clone();
     loop {
         let now = time.now();
-        board.poll(now, &mut server.sink()).await;
+        if server.is_up() {
+            board.poll(now, &mut server.sink()).await;
+        }
         let tick = Instant::from_micros(now.as_micros() + TICK.get());
         match select(server.wait_until(Some(tick)), todo.take()).await {
             Either::First(ready) => {

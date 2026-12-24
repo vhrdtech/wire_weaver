@@ -94,6 +94,8 @@ pub(super) enum End {
     Own,
     /// The board ended it.
     Closed,
+    /// The board doesn't have it anymore: the loop opens it again, its task isn't told.
+    Again,
 }
 
 /// Why a route gives nothing more. Its static can be opened again.
@@ -121,7 +123,8 @@ impl From<End> for RouteError {
             End::Common(error) => Self::Refused(CallError::Common(error)),
             End::Refused(refusal) => Self::Refused(CallError::Refused(refusal)),
             End::Own => Self::Own,
-            End::Closed => Self::Closed,
+            // `Again` never reaches a task
+            End::Closed | End::Again => Self::Closed,
         }
     }
 }
@@ -831,11 +834,16 @@ pub(super) mod run {
             },
             Err(failure) => End::Failed(failure),
         };
-        close(*route, turn, end);
+        close(*route, now, turn, end);
     }
 
-    fn close(route: &dyn Route, turn: u32, end: End) {
+    fn close(route: &dyn Route, now: u64, turn: u32, end: End) {
         let door = route.door();
+        if end == End::Again {
+            route.lost(true);
+            door.set_stage(Stage::Due(now));
+            return;
+        }
         // the board forgot the route already where it refused or ended it
         let is_known = matches!(end, End::Failed(_)) && door.opening().stage == Stage::Open;
         door.set_stage(if is_known {
@@ -865,7 +873,7 @@ pub(super) mod run {
                 continue;
             }
             if let Err(RouteEnd(end)) = route.receive(now, &mut event.clone()) {
-                close(*route, opening.turn, end);
+                close(*route, now, opening.turn, end);
             }
             // a level's observed properties share its path
             if event.kind != RoutedKind::Update {

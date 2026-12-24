@@ -45,6 +45,19 @@ impl Marks {
         (read >= total).then_some((0, true))
     }
 
+    /// The free bytes: behind the newest record, then at the start. `true`: a record there comes after the wrap.
+    fn free(&mut self, capacity: usize) -> [(Range<usize>, bool); 2] {
+        if self.count == 0 {
+            (self.read, self.write, self.wrap) = (0, 0, 0);
+        }
+        let (read, write) = (usize::from(self.read), usize::from(self.write));
+        if self.wrap != 0 {
+            [(write..read, false), (0..0, true)]
+        } else {
+            [(write..capacity, false), (0..read, true)]
+        }
+    }
+
     /// The reader comes to the start when it is through with the end.
     fn follow_wrap(&mut self) {
         if self.wrap != 0 && self.read == self.wrap {
@@ -202,7 +215,53 @@ impl Writer<'_> {
             unsafe { ptr::copy_nonoverlapping(part.as_ptr(), place, part.len()) };
             to = range.end;
         }
-        ring.with(|marks| {
+        self.commit(epoch, to, is_wrapped)
+    }
+
+    /// Adds a record that `write` puts into the free bytes; it says how long it is, or `None` when it doesn't fit.
+    pub(super) fn push_with(
+        &mut self,
+        epoch: u16,
+        write: &mut dyn FnMut(&mut [u8]) -> Option<usize>,
+    ) -> Pushed {
+        let ring = self.ring;
+        let capacity = ring.capacity();
+        let free = ring
+            .with(|marks| (marks.epoch == epoch).then(|| (marks.count == 0, marks.free(capacity))));
+        let Some((is_empty, areas)) = free else {
+            return Pushed::Stale;
+        };
+        for (area, is_wrapped) in areas {
+            let content = area.start + RECORD_HEAD_LEN;
+            if content > area.end {
+                continue;
+            }
+            let Some(at) = ring.at(&area) else {
+                continue;
+            };
+            // SAFETY: `at` checked the range. `Marks::free` found it free: no record is there, so the reader has no
+            // reference to it, and this is the only writer. The bytes are initialized since `RecordRing::new`.
+            let bytes = unsafe { core::slice::from_raw_parts_mut(at, area.len()) };
+            let (head, rest) = bytes.split_at_mut(RECORD_HEAD_LEN);
+            let Some(len) = write(rest).filter(|len| *len <= rest.len()) else {
+                continue;
+            };
+            let Ok(len_head) = u16::try_from(len) else {
+                continue;
+            };
+            head.copy_from_slice(&len_head.to_le_bytes());
+            return self.commit(epoch, content + len, is_wrapped);
+        }
+        if is_empty {
+            Pushed::TooLong
+        } else {
+            Pushed::Full
+        }
+    }
+
+    /// Hands the record that ends at `to` to the reader of `epoch`.
+    fn commit(&self, epoch: u16, to: usize, is_wrapped: bool) -> Pushed {
+        self.ring.with(|marks| {
             if marks.epoch != epoch {
                 return Pushed::Stale;
             }

@@ -270,7 +270,8 @@ impl RxDispatcher {
     /// Tell the forward sink that the request with `tag` won't be answered.
     pub fn forward_failed(&mut self, tag: u64, error: Error) {
         if let Some(sink) = &mut self.forward_sink {
-            sink.forward(Forwarded::Failed { tag, error });
+            // the device sent nothing: no bound of its
+            _ = sink.forward(Forwarded::Failed { tag, error });
         }
     }
 
@@ -281,7 +282,9 @@ impl RxDispatcher {
         };
         let seq = event.seq.0;
         if seq == 0 {
-            sink.forward(Forwarded::Event(msg_bytes.to_vec()));
+            if let Err(overrun) = sink.forward(Forwarded::Event(msg_bytes.to_vec())) {
+                self.overrun = Some(overrun);
+            }
             return true;
         }
         let Some(Waiter::Forward(tag)) = self.requests.get_mut(seq) else {
@@ -302,11 +305,14 @@ impl RxDispatcher {
                 | EventKind::PropertyUpdate { .. }
                 | EventKind::Queued { .. })
         );
-        sink.forward(Forwarded::Reply {
+        let forwarded = sink.forward(Forwarded::Reply {
             tag,
             event: msg_bytes.to_vec(),
             last,
         });
+        if let Err(overrun) = forwarded {
+            self.overrun = Some(overrun);
+        }
         if last {
             self.requests.answer(seq);
             self.free(seq);

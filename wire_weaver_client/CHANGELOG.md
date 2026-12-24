@@ -3,6 +3,7 @@
 ### Breaking
 
 - `BusTime::is_leader` and `leader` were `is_master` and `master` (STD-51).
+- `internal::ForwardSink::forward` returns `Result<(), Overrun>`: an `Err` ends the link (SRV-113).
 - `Error` has a variant `DeviceOverrun(Overrun)`: add it where you match every variant (CLT-126).
 - `ApiInfo` has a `board` field, from a USB device's API id or the hub: add it where you build one (SRV-112).
 - The event loop takes answers on Data2 only, and ignores what other hosts send; older devices are refused (EVO-113).
@@ -146,6 +147,7 @@
 
 ### Features
 
+- `GapReason::DeviceOverrun` tells a program that its device flooded the host; `Overrun` gains `HubFlood` (SRV-113).
 - `ClientConfig::uart_port` and `uart_stream` (feature `uart`): a device on a serial line, at a `BaudRate` (TR-7).
 - `CanBus` works on a node that is also a server: messages of its peers' clients are left alone (EVO-113).
 - `CanBus::open_shared` shares a CAN bus through the hub when one runs; `CanBus::over_hub` names the hub (CBUS-22).

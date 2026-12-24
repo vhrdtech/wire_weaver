@@ -8,6 +8,7 @@
 
 ### Features
 
+- `DISCONNECT_OVERRUN`: the disconnect reason of a tunnel whose device sent more than the hub holds (SRV-113).
 - `DISCONNECT_MOVED`: the disconnect reason of a tunnel whose program took the device into its own process (CLT-97).
 - `Answer::parse` reads a preamble answer from bytes without IO, for readers whose wait may be dropped (SRV-78).
 - WebSocket framing `ws` (feature `ws`): `Upgrade`, `refuse`, `WsReader`, `WsWriter`, and `ws::medium` with `device` (TR-19).

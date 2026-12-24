@@ -11,6 +11,7 @@ use crate::client::observe::ObserveRouteHook;
 use crate::client::positioned::Shared;
 use crate::client::prepared_stream_open::{StreamOpenResult, is_open};
 use crate::client::sink::SinkLink;
+use crate::error::Overrun;
 use crate::{
     SeqTy,
     device_info::ConnectionInfo,
@@ -342,10 +343,16 @@ impl Adopted {
 }
 
 /// Takes what the event loop forwards ([Command::ForwardSink]). Called on the event loop's receive task as each
-/// message comes in, so it must not block: route the message, or hand it to a channel (`UnboundedSender<Forwarded>`
-/// is one). Dropped when the event loop ends.
+/// message comes in, so it must not block: route the message, or hand it to a queue with a bound. Dropped when the
+/// event loop ends.
 pub trait ForwardSink: Send {
-    fn forward(&mut self, forwarded: Forwarded);
+    /// An error ends the device's link: the device sent more than the sink keeps. For [Forwarded::Failed], which the
+    /// device didn't send, it is ignored.
+    fn forward(&mut self, forwarded: Forwarded) -> Result<(), Overrun>;
+
+    /// The device went past a bound, of this sink or of the client's own (CLT-126): its link ends, and the sink is
+    /// dropped soon. Does nothing unless overridden.
+    fn overrun(&mut self, _: &Overrun) {}
 
     /// The [Command::Forward] with `tag` goes out with the device seq `seq`: its [Forwarded::Reply]s and
     /// [Forwarded::Failed] carry the same tag. Called once per forwarded request that expects an answer, as it is
@@ -353,9 +360,11 @@ pub trait ForwardSink: Send {
     fn sent(&mut self, _tag: u64, _seq: SeqTy) {}
 }
 
+#[cfg(test)]
 impl ForwardSink for mpsc::UnboundedSender<Forwarded> {
-    fn forward(&mut self, forwarded: Forwarded) {
+    fn forward(&mut self, forwarded: Forwarded) -> Result<(), Overrun> {
         _ = self.send(forwarded);
+        Ok(())
     }
 }
 

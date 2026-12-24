@@ -24,7 +24,9 @@ use wire_weaver_client::ww_client_server::observe::{
 };
 use wire_weaver_client::ww_client_server::{Priority, Request, RequestKindOwned, StreamSideband};
 use wire_weaver_client::ww_self::ApiBundleOwned;
-use wire_weaver_client::{ClientConfig, ClientKind, ClientMeta, Commander, UsbDevice, WwClient};
+use wire_weaver_client::{
+    ClientConfig, ClientKind, ClientMeta, Commander, Overrun, UsbDevice, WwClient,
+};
 use ww_byte_stream::Status;
 use ww_device::ww_link::Kind;
 
@@ -32,6 +34,7 @@ use crate::Hub;
 use crate::bus::NodeHold;
 use crate::claims::{self, Target};
 use crate::envelope::{self, Op, Unsolicited};
+use crate::forwards::{self, Fetched, ForwardRx, ForwardTx};
 use crate::tunnel::{Closing, DeviceLinkInfo, TunnelQueue};
 use ww_client_server::target::{self, Access, Place, Unplaced};
 
@@ -44,6 +47,10 @@ const LEND_CLOSE_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// How long a live move back (CLT-98) waits for the tunnel to forward what its program wrote before it paused.
 const GIVE_BACK_READ_TIMEOUT: Duration = Duration::from_secs(5);
+
+/// Asks of one client that wait for another client's answer (introspection, the open of one stream): as many as
+/// `wire_weaver_client` lets wait itself. A client with more loses its tunnel (SRV-113).
+const WAITING_MAX: usize = 1024;
 
 /// The hub itself as the requester of an introspection fetch (for claims): no tunnel has this id.
 const HUB_ITSELF: u32 = u32::MAX;
@@ -367,8 +374,8 @@ pub(crate) async fn adopt(
 }
 
 /// The [Router] for a device's event loop, the tunnels it routes to, and what it passes to the device's task.
-fn wiring() -> (Router, Arc<Routes>, mpsc::UnboundedReceiver<Forwarded>) {
-    let (sink_tx, sink) = mpsc::unbounded_channel();
+fn wiring() -> (Router, Arc<Routes>, ForwardRx) {
+    let (sink_tx, sink) = forwards::queue();
     let routes = Arc::new(Routes::default());
     let router = Router {
         routes: routes.clone(),
@@ -385,7 +392,7 @@ async fn start(
     slot: Slot,
     cmd: Commander,
     routes: Arc<Routes>,
-    sink: mpsc::UnboundedReceiver<Forwarded>,
+    sink: ForwardRx,
     init: impl FnOnce(&mut State),
 ) -> Option<DeviceHandle> {
     info!(
@@ -406,7 +413,6 @@ async fn start(
         bundle_waiters: vec![],
         key: key.to_string(),
         resolver: hub.resolver,
-        loopback_owner: None,
         keep: false,
         stamp: 0,
         routes,
@@ -446,6 +452,10 @@ struct Routes {
     tunnels: std::sync::Mutex<BTreeMap<u32, Arc<TunnelQueue>>>,
     /// The client whose loopback messages went out last, 0 for none
     loopback_owner: std::sync::atomic::AtomicU32,
+    /// Echoes that client asked for and didn't get yet: the device's others go nowhere (SRV-113)
+    loopback_owed: std::sync::atomic::AtomicU64,
+    /// The device went past a bound: the tunnels hear it as the reason
+    overrun: std::sync::atomic::AtomicBool,
     /// The device's capture (SRV-64): told which client each forwarded request is, as it goes out
     capture: std::sync::RwLock<Option<Arc<dyn crate::HostCapture>>>,
     /// While captured: the client and seq of requests forwarded with a counted tag (stream opens, introspection),
@@ -456,6 +466,25 @@ struct Routes {
 impl Routes {
     fn queue(&self, tunnel: u32) -> Option<Arc<TunnelQueue>> {
         self.tunnels.locked().get(&tunnel).cloned()
+    }
+
+    /// Client `id` asks the device for `repeat` echoes, in place of whoever asked before.
+    fn loopback_asked(&self, id: u32, repeat: u32) {
+        if self.loopback_owner.swap(id, Ordering::Relaxed) != id {
+            self.loopback_owed.store(0, Ordering::Relaxed);
+        }
+        self.loopback_owed
+            .fetch_add(u64::from(repeat), Ordering::Relaxed);
+    }
+
+    /// The queue the next echo of the device goes to, if a client waits for one.
+    fn loopback_queue(&self) -> Option<Arc<TunnelQueue>> {
+        self.loopback_owed
+            .try_update(Ordering::Relaxed, Ordering::Relaxed, |owed| {
+                owed.checked_sub(1)
+            })
+            .ok()?;
+        self.queue(self.loopback_owner.load(Ordering::Relaxed))
     }
 
     fn tagged(&self) -> std::sync::MutexGuard<'_, HashMap<u64, (u32, u32)>> {
@@ -479,7 +508,7 @@ pub(crate) fn is_current(
 /// device's task. Dropped with the event loop, which ends the task's channel: the device is gone.
 struct Router {
     routes: Arc<Routes>,
-    task: mpsc::UnboundedSender<Forwarded>,
+    task: ForwardTx,
 }
 
 impl ForwardSink for Router {
@@ -508,7 +537,11 @@ impl ForwardSink for Router {
         let _ = crate::captures::host("client_map", || capture.client_map(map));
     }
 
-    fn forward(&mut self, forwarded: Forwarded) {
+    fn overrun(&mut self, _: &Overrun) {
+        self.routes.overrun.store(true, Ordering::Relaxed);
+    }
+
+    fn forward(&mut self, forwarded: Forwarded) -> Result<(), Overrun> {
         match forwarded {
             Forwarded::Reply { tag, event, .. } if tag & DIRECT != 0 => {
                 let (tunnel, seq) = (((tag >> 32) as u32) & 0x7FFF_FFFF, tag as u32);
@@ -521,13 +554,13 @@ impl ForwardSink for Router {
             // the client times out on its own
             Forwarded::Failed { tag, .. } if tag & DIRECT != 0 => {}
             Forwarded::Loopback(payload) => {
-                let owner = self.routes.loopback_owner.load(Ordering::Relaxed);
-                if let Some(queue) = self.routes.queue(owner) {
+                if let Some(queue) = self.routes.loopback_queue() {
                     queue.push(Kind::DeviceLoopback, payload);
                 }
             }
-            other => _ = self.task.send(other),
+            other => return self.task.push(other),
         }
+        Ok(())
     }
 }
 
@@ -640,7 +673,7 @@ enum Introspect {
     /// and clients that wait. A client asks with seq 0 and takes the stream data at the root path, which carries the
     /// request's seq.
     Fetching {
-        events: Vec<Vec<u8>>,
+        events: Fetched,
         request: Vec<u8>,
         requester: (u32, u32),
         waiting: Vec<(u32, u32)>,
@@ -665,8 +698,6 @@ struct State {
     key: String,
     /// [HubConfig::resolver](crate::HubConfig::resolver), to decode the introspection data with
     resolver: &'static wire_weaver_client::snapshots::Resolver,
-    /// The client whose loopback messages went out last gets the echoes
-    loopback_owner: Option<u32>,
     /// `Registry::take`: no linger
     keep: bool,
     /// Orders observe settings
@@ -814,8 +845,7 @@ impl Device {
         last: bool,
     ) -> Result<(), ()> {
         let mut state = self.state.lock().await;
-        state.loopback_owner = Some(id);
-        state.routes.loopback_owner.store(id, Ordering::Relaxed);
+        state.routes.loopback_asked(id, repeat);
         state.send(Command::ForwardLoopback { repeat, seq, data })?;
         self.send_out(&mut state, false).await?;
         self.flush_if(last).await
@@ -856,11 +886,13 @@ impl Task {
     async fn run(
         self,
         mut rx: mpsc::UnboundedReceiver<ToDevice>,
-        mut sink: mpsc::UnboundedReceiver<Forwarded>,
+        mut sink: ForwardRx,
         slot: Slot,
         tx: mpsc::UnboundedSender<ToDevice>,
     ) {
         drop(tx);
+        // read without the state's lock: a request that the device doesn't take holds it
+        let routes = self.device.state.lock().await.routes.clone();
         let mut idle_since = Some(Instant::now());
         // the slot no longer names this task
         let mut released = false;
@@ -924,7 +956,11 @@ impl Task {
                 fwd = sink.recv() => match fwd {
                     Some(fwd) => {
                         let mut state = self.device.state.lock().await;
-                        state.on_forwarded(fwd);
+                        if let Err(overrun) = state.on_forwarded(fwd) {
+                            warn!("ww hub: {}: the device {overrun}, closing it", self.key);
+                            routes.overrun.store(true, Ordering::Relaxed);
+                            break;
+                        }
                         if self.device.send_out(&mut state, true).await.is_err() {
                             break;
                         }
@@ -954,14 +990,23 @@ impl Task {
             }
         }
         // the device is gone, or closed: tunnels that joined meanwhile learn it too
+        let overrun = routes.overrun.load(Ordering::Relaxed);
         if !released {
             let mut guard = slot.lock().await;
+            if overrun {
+                // the hub's own bound: the event loop still runs
+                // spirit-level: allow(lock-held-across) the slot is held until the device is closed, so the next tunnel opens it anew; the wait has a timeout
+                self.let_go().await;
+            }
             *guard = None;
             rx.close();
         }
         let why = match given {
             Some(_) => Some(Closing::Moved),
-            None => lend.as_ref().map(|(_, why)| *why),
+            None => match &lend {
+                Some((_, why)) => Some(*why),
+                None => overrun.then_some(Closing::Overrun),
+            },
         };
         // answers the event loop routed before it gave the link: the program reads them before the tunnel's end
         let in_flight = match &given {
@@ -985,7 +1030,7 @@ impl Task {
                 _ => {}
             }
         }
-        for queue in self.device.state.lock().await.tunnels.values() {
+        for queue in routes.tunnels.locked().values() {
             close(queue);
         }
         if let Some((done, _, gave)) = given {
@@ -1011,13 +1056,16 @@ impl Task {
     /// its tunnel's end, and gives which of `forwards` are tunnel `tunnel`'s.
     async fn routed(
         &self,
-        sink: &mut mpsc::UnboundedReceiver<Forwarded>,
+        sink: &mut ForwardRx,
         tunnel: u32,
         forwards: &[(u32, u64)],
     ) -> Vec<ww_hub_api::SeqMap> {
         let mut state = self.device.state.lock().await;
-        while let Ok(fwd) = sink.try_recv() {
-            state.on_forwarded(fwd);
+        while let Some(fwd) = sink.try_recv() {
+            // no introspection data is on its way (`give_back`), all that can go past a bound here
+            if state.on_forwarded(fwd).is_err() {
+                break;
+            }
         }
         state.in_flight_of(tunnel, forwards)
     }
@@ -1068,10 +1116,15 @@ impl Task {
     async fn let_go(&self) {
         let (cmd, closed) =
             Command::disconnect_and_exit(wire_weaver::DisconnectReason::RequestByUser);
-        if self.device.cmd.send(cmd).await.is_ok()
-            && tokio::time::timeout(LEND_CLOSE_TIMEOUT, closed)
-                .await
-                .is_err()
+        // a device that reads nothing may leave no room for the command either
+        let closing = async {
+            if self.device.cmd.send(cmd).await.is_ok() {
+                _ = closed.await;
+            }
+        };
+        if tokio::time::timeout(LEND_CLOSE_TIMEOUT, closing)
+            .await
+            .is_err()
         {
             warn!(
                 "ww hub: {} not closed within {LEND_CLOSE_TIMEOUT:?}",
@@ -1129,7 +1182,7 @@ impl State {
                             .unwrap_or_default();
                     // asked with seq 0: the data comes as stream data at the root path, to nobody's tunnel
                     self.introspect = Introspect::Fetching {
-                        events: vec![],
+                        events: Fetched::default(),
                         request: request.clone(),
                         requester: (HUB_ITSELF, 0),
                         waiting: vec![],
@@ -1250,12 +1303,16 @@ impl State {
                     Ok(())
                 }
                 Introspect::Fetching { waiting, .. } => {
-                    waiting.push((id, seq));
+                    if waiting.iter().filter(|(t, _)| *t == id).count() < WAITING_MAX {
+                        waiting.push((id, seq));
+                    } else {
+                        self.cut(id);
+                    }
                     Ok(())
                 }
                 Introspect::None => {
                     self.introspect = Introspect::Fetching {
-                        events: vec![],
+                        events: Fetched::default(),
                         request: rest.to_vec(),
                         requester: (id, seq),
                         waiting: vec![],
@@ -1285,7 +1342,11 @@ impl State {
             );
         }
         if stream.opening {
-            stream.waiting.push((id, bytes));
+            if stream.waiting.iter().filter(|(t, _)| *t == id).count() < WAITING_MAX {
+                stream.waiting.push((id, bytes));
+            } else {
+                self.cut(id);
+            }
             return Ok(());
         }
         if !stream.subs.contains(&id) {
@@ -1337,6 +1398,13 @@ impl State {
         }
     }
 
+    /// Client `id` asked more than the hub keeps waiting.
+    fn cut(&self, id: u32) {
+        if let Some(queue) = self.tunnels.get(&id) {
+            queue.cut("too many of its requests wait for one answer");
+        }
+    }
+
     fn answer_written(&self, id: u32, seq: u32) {
         if seq != 0
             && let Some(queue) = self.tunnels.get(&id)
@@ -1376,10 +1444,12 @@ impl State {
     fn leave(&mut self, id: u32) -> Result<(), ()> {
         self.tunnels.remove(&id);
         self.routes.tunnels.locked().remove(&id);
-        if self.loopback_owner == Some(id) {
-            self.loopback_owner = None;
-            self.routes.loopback_owner.store(0, Ordering::Relaxed);
-        }
+        _ = self.routes.loopback_owner.compare_exchange(
+            id,
+            0,
+            Ordering::Relaxed,
+            Ordering::Relaxed,
+        );
         let mut close = vec![];
         self.streams.retain(|path, stream| {
             stream.subs.retain(|t| *t != id);
@@ -1441,20 +1511,18 @@ impl State {
         Ok(())
     }
 
-    fn on_forwarded(&mut self, fwd: Forwarded) {
+    /// An error when the device sent more than the hub keeps of it.
+    fn on_forwarded(&mut self, fwd: Forwarded) -> Result<(), Overrun> {
         match fwd {
-            Forwarded::Reply { tag, event, last } => self.reply(tag, event, last),
-            Forwarded::Event(event) => self.fan_out(event),
-            Forwarded::Loopback(payload) => {
-                if let Some(queue) = self.loopback_owner.and_then(|t| self.tunnels.get(&t)) {
-                    queue.push(Kind::DeviceLoopback, payload);
-                }
-            }
+            Forwarded::Reply { tag, event, last } => return self.reply(tag, event, last),
+            Forwarded::Event(event) => return self.fan_out(event),
+            // the router's
+            Forwarded::Loopback(_) => {}
             Forwarded::Failed { tag, error } => {
                 // a request that failed before it went out was never mapped
                 self.routes.tagged().remove(&tag);
                 let Some(pending) = self.pending.remove(&tag) else {
-                    return;
+                    return Ok(());
                 };
                 debug!(
                     "ww hub: request of tunnel {} failed: {error}",
@@ -1468,6 +1536,7 @@ impl State {
                 }
             }
         }
+        Ok(())
     }
 
     /// Which of `forwards` (device seq, tag), the event loop's requests in flight, are tunnel `tunnel`'s, by the
@@ -1492,26 +1561,26 @@ impl State {
             .collect()
     }
 
-    fn reply(&mut self, tag: u64, event: Vec<u8>, last: bool) {
+    fn reply(&mut self, tag: u64, event: Vec<u8>, last: bool) -> Result<(), Overrun> {
         let Some(pending) = self.pending.get(&tag) else {
-            return;
+            return Ok(());
         };
         let (tunnel, seq) = (pending.tunnel, pending.seq);
         let introspect = matches!(pending.purpose, Purpose::Introspect);
         let Some((_, rest)) = envelope::split_seq(&event) else {
-            return;
+            return Ok(());
         };
+        if introspect && let Introspect::Fetching { events, .. } = &mut self.introspect {
+            events.push(rest)?;
+        }
         if let Some(queue) = self.tunnels.get(&tunnel) {
             queue.push(Kind::Data2, envelope::with_seq(seq, rest));
         }
-        if introspect && let Introspect::Fetching { events, .. } = &mut self.introspect {
-            events.push(rest.to_vec());
-        }
         if !last {
-            return;
+            return Ok(());
         }
         let Some(pending) = self.pending.remove(&tag) else {
-            return;
+            return Ok(());
         };
         match pending.purpose {
             Purpose::Plain => {}
@@ -1521,6 +1590,7 @@ impl State {
             }
             Purpose::Introspect => self.introspected(Some(())),
         }
+        Ok(())
     }
 
     /// The device answered a stream open of `tunnel` (`None`: with an error, or not at all).
@@ -1563,6 +1633,7 @@ impl State {
         };
         match done {
             Some(()) => {
+                let events = events.into_events();
                 for (t, seq) in &waiting {
                     if let Some(queue) = self.tunnels.get(t) {
                         for e in &events {
@@ -1580,7 +1651,7 @@ impl State {
                 let mut waiting = waiting.into_iter();
                 if let Some((t, seq)) = waiting.next() {
                     self.introspect = Introspect::Fetching {
-                        events: vec![],
+                        events: Fetched::default(),
                         request: request.clone(),
                         requester: (t, seq),
                         waiting: waiting.collect(),
@@ -1597,7 +1668,7 @@ impl State {
     }
 
     /// An event nobody asked for (seq 0): to the clients of its stream or observed level, to all when none is known.
-    fn fan_out(&mut self, event: Vec<u8>) {
+    fn fan_out(&mut self, event: Vec<u8>) -> Result<(), Overrun> {
         let class = envelope::classify_event(&event);
         // introspection data asked for with seq 0, at the root path
         if let Introspect::Fetching {
@@ -1607,7 +1678,7 @@ impl State {
             && path.is_empty()
         {
             if let Some((_, rest)) = envelope::split_seq(&event) {
-                events.push(rest.to_vec());
+                events.push(rest)?;
             }
             if let Some(queue) = self.tunnels.get(&requester.0) {
                 queue.push(Kind::Data2, event);
@@ -1615,7 +1686,7 @@ impl State {
             if matches!(class, Unsolicited::Sideband { .. }) {
                 self.introspected(Some(()));
             }
-            return;
+            return Ok(());
         }
         let (targets, data): (Option<Vec<u32>>, bool) = match class {
             Unsolicited::Data(path) => (self.streams.get(&path).map(|s| s.subs.clone()), true),
@@ -1660,6 +1731,7 @@ impl State {
                 }
             }
         }
+        Ok(())
     }
 }
 
@@ -1744,6 +1816,9 @@ mod tests {
 }
 
 #[cfg(test)]
+mod bounds_tests;
+
+#[cfg(test)]
 mod capture_tests {
     use super::*;
 
@@ -1769,7 +1844,7 @@ mod capture_tests {
         fn discard(&self) {}
     }
 
-    fn state() -> State {
+    pub(super) fn state() -> State {
         State {
             tunnels: BTreeMap::new(),
             next_tag: 1,
@@ -1781,7 +1856,6 @@ mod capture_tests {
             bundle_waiters: vec![],
             key: "dev".into(),
             resolver: wire_weaver_client::snapshots::Resolver::global(),
-            loopback_owner: None,
             keep: false,
             stamp: 0,
             routes: Default::default(),
@@ -1828,10 +1902,12 @@ mod capture_tests {
     fn a_failed_request_leaves_no_map() {
         let mut state = state();
         state.routes.tagged().insert(7, (1, 2));
-        state.on_forwarded(Forwarded::Failed {
-            tag: 7,
-            error: wire_weaver_client::Error::Timeout,
-        });
+        state
+            .on_forwarded(Forwarded::Failed {
+                tag: 7,
+                error: wire_weaver_client::Error::Timeout,
+            })
+            .unwrap();
         assert!(state.routes.tagged().is_empty());
     }
 }

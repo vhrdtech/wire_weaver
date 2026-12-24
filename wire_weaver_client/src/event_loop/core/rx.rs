@@ -478,7 +478,8 @@ impl RxCore {
                     payload.extend_from_slice(&repeat.to_le_bytes());
                     payload.extend_from_slice(&seq.to_le_bytes());
                     payload.extend_from_slice(data);
-                    sink.forward(crate::event_loop::command::Forwarded::Loopback(payload));
+                    let echo = crate::event_loop::command::Forwarded::Loopback(payload);
+                    sink.forward(echo).map_err(|o| self.overrun(o))?;
                 } else if self.loopback.on_answer().map_err(|o| self.overrun(o))? {
                     self.output.push_back(RxOutput::ToTx(ToTx::Loopback {
                         seq,
@@ -494,6 +495,9 @@ impl RxCore {
 
     /// The device went past a bound: its link ends with this error.
     fn overrun(&mut self, overrun: Overrun) -> anyhow::Error {
+        if let Some(sink) = &mut self.dispatcher.forward_sink {
+            sink.overrun(&overrun);
+        }
         let error = Error::DeviceOverrun(overrun);
         self.events.error(&error.to_string());
         anyhow!(error)

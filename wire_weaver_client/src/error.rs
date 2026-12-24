@@ -25,6 +25,9 @@ pub enum Overrun {
     /// Answers to a running loopback test that it didn't ask for, more than the test's whole window.
     #[error("sent more than {limit} loopback answers the running test didn't ask for")]
     Loopback { limit: u32 },
+    /// Answers and sidebands for the ww hub's clients filled the queue between the device's link and the hub (SRV-113).
+    #[error("sent more than {limit} bytes ahead of the ww hub that can't be dropped")]
+    HubFlood { limit: usize },
 }
 
 #[derive(thiserror::Error, Debug)]

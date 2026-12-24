@@ -437,6 +437,12 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   (`api_id::with_board`, `api_id::Board`); hosts read `ApiInfo::board`, the hub's `DeviceEntry::board`, `ww list`,
   `ww info` and Python's `list_devices()`. Older hosts skip the field. The LAN announcement has no such field, as it
   has no label or short name. [Docs](docs/advanced/usb_inside.md#the-devices-identity-in-strings).
+- ✅ **SRV-113 The hub's memory is bounded** — every queue of the hub that a device or a client fills has a bound: the
+  largest introspection data a client takes, and 1 MiB of stream data. Data a slow client leaves is dropped and counted.
+  A device past a bound loses its link with the hub, and each of its programs hears `GapReason::DeviceOverrun`. A client
+  that leaves its answers unread, or has over 1024 requests waiting for one answer, loses its own tunnel only. Loopback
+  echoes nobody asked for are dropped. Pointers: `ww_hub` (`forwards`, `TunnelQueue::cut`, `device::bounds_tests`),
+  `ForwardSink`.
 - ✅ **SRV-6 Media**: USB (embassy), RTT, WebSocket and UDP (both also on `embassy-net`).
 - ✅ **SRV-7 UDP device medium** — `ww_device::udp` sends one frame per datagram over any datagram socket
   (`docs/transport/udp.md`). With one session, another host takes over by starting link setup. Several hosts: TR-28.
@@ -1485,7 +1491,7 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   `Error::DeviceOverrun`, which names what the device did. So do introspection data past the largest bundle, a reliable
   stream past its window, and loopback answers past a running test's window. Repeated `Queued`, `Query` and `Close`
   cost one entry each, observers and counted streams drop past the same event bound. A slow reader keeps its link.
-  The hub's queues are not bounded yet. Tested in `event_loop::core::tests::device_overrun`.
+  The hub's queues: SRV-113. Tested in `event_loop::core::tests::device_overrun`.
 - ✅ **CLT-106 Link setup logs a slow device once** · `v0.5.x` — the hellos resent while a device is slow, and its
   answers to them, are logged at debug level. One warning names the device once it is a second late; a failed link
   setup is an error naming it. A hello of another session, as from a device that restarted, is still a warning.

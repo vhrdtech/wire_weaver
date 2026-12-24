@@ -8118,6 +8118,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#embedding-the-bundle-of-one-type" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Embedding the bundle of one type
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#the-crates-wire-version" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -15186,6 +15197,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#embedding-the-bundle-of-one-type" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Embedding the bundle of one type
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#the-crates-wire-version" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -15557,13 +15579,24 @@ cannot make this bundle (see <a href="../../api/traits/#reading-source-from-a-bu
 <p>A definition that cannot be put back is a compile error that names it. That happens when the crate's source has no
 definition with the signature the bundle names. <code>source_bundle!(root = "wire_v2::Thermo")</code> makes the bundle of one root
 of a crate with several.</p>
+<h2 id="embedding-the-bundle-of-one-type">Embedding the bundle of one type<a class="headerlink" href="#embedding-the-bundle-of-one-type" title="Permanent link">&para;</a></h2>
+<p>A program that lets another one show and edit its settings sends a description of one struct, not of a whole crate.
+The macro <code>type_bundle!(..)</code>, also in <code>ww_api</code>'s prelude, is an expression that gives the bundle of one struct or enum:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="sd">/// What [settings::Text] is, for a program that shows and edits its values without this crate.</span>
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="k">pub</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="no">TEXT_MODEL</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;</span><span class="p">[</span><span class="kt">u8</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="fm">type_bundle!</span><span class="p">(</span><span class="k">crate</span><span class="p">::</span><span class="n">settings</span><span class="p">::</span><span class="nc">Text</span><span class="p">);</span>
+</span></code></pre></div>
+<p>The bytes hold only the definitions that the type reaches, all in-line and with their docs. The path starts at the crate
+root. A type of another crate, or one with type or const parameters, is a compile error. The root of the bundle has no
+items, and its name is the type's name. <code>ApiBundleOwned::described_type</code> of <code>ww_self</code> finds the type by it. The reader
+first checks the bundle and fills in generic types with <code>ww_self::generics::prepare</code>, as for any bundle from outside. It
+then takes values apart with <code>ValueOwned</code>, or reads and writes them as JSON and TOML with the <code>Codec</code> of <code>ww_json</code>.</p>
 <h2 id="the-crates-wire-version">The crate's wire version<a class="headerlink" href="#the-crates-wire-version" title="Permanent link">&para;</a></h2>
 <p>A writer that stores a crate's values names the crate's wire version beside them, as a tape's <code>TypeRef::wire</code> does.
 The call <code>source_bundle!()</code> also defines <code>SOURCE_WIRE</code>: the wire version that <code>ww api check</code> reads from the crate's
 <code>Cargo.toml</code>, or <code>None</code> when the crate declares none. A crate without <code>source_bundle!()</code>, such as one that embeds its
 saved snapshot, reads the same line with <code>wire_version!()</code>:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="c1">// the line `[package.metadata.wire_weaver] wire` in this package&#39;s Cargo.toml declares</span>
-</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="k">const</span><span class="w"> </span><span class="no">WIRE</span><span class="p">:</span><span class="w"> </span><span class="nc">WireVersion</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ww_api</span><span class="p">::</span><span class="fm">wire_version!</span><span class="p">();</span>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="c1">// the line `[package.metadata.wire_weaver] wire` in this package&#39;s Cargo.toml declares</span>
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="k">const</span><span class="w"> </span><span class="no">WIRE</span><span class="p">:</span><span class="w"> </span><span class="nc">WireVersion</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ww_api</span><span class="p">::</span><span class="fm">wire_version!</span><span class="p">();</span>
 </span></code></pre></div>
 <p>The two replace a hand-written <code>VERSION</code> constant, which could name another line than the one the checker reads.
 <code>wire_version!()</code> refuses a crate that declares no line: the call is a compile error that says what to add.
@@ -15614,8 +15647,8 @@ source that has it wins.</p>
    crate version and signature only, and a value of it is opaque (below).</li>
 </ol>
 <p><code>ww api fetch CRATE VERSION</code> walks the chain by hand and says where it found the snapshot:</p>
-<div class="language-console highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="gp">$ </span><span class="nf">ww</span><span class="w"> </span><span class="nt">api</span><span class="w"> </span><span class="nt">fetch</span><span class="w"> </span>ww_adc<span class="w"> </span><span class="m">0</span>.3.0
-</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="go">ww_adc 0.3.0: embedded in ww</span>
+<div class="language-console highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="gp">$ </span><span class="nf">ww</span><span class="w"> </span><span class="nt">api</span><span class="w"> </span><span class="nt">fetch</span><span class="w"> </span>ww_adc<span class="w"> </span><span class="m">0</span>.3.0
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="go">ww_adc 0.3.0: embedded in ww</span>
 </span></code></pre></div>
 <h2 id="what-is-trusted">What is trusted<a class="headerlink" href="#what-is-trusted" title="Permanent link">&para;</a></h2>
 <p>A device's reference is the anchor. A host puts back a definition from any source only when the <a aria-describedby="vz-card-term-shape-signature-d1bbbe" class="vz-ref vz-term" data-vz-card="vz-card-term-shape-signature-d1bbbe" href="/glossary/#term-shape-signature">shape signature</a>
@@ -15650,7 +15683,7 @@ model, <code>ww_self::VERSION</code>. This is not a <a aria-describedby="vz-card
 change to a field, a variant, or a type the model takes from exact_units or ww_base moves it. Every reader checks it
 first.</p>
 <p>A reader refuses a file of another format and names the fix, re-saving it with the current tool:</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>saved in model format 0.3.0, this tool reads 0.4.0: re-save it (`ww api save` in the crate at the commit of that version)
+<div class="language-text highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>saved in model format 0.3.0, this tool reads 0.4.0: re-save it (`ww api save` in the crate at the commit of that version)
 </span></code></pre></div>
 <p>No reader reads old formats: you re-save a stored snapshot when the format moves. The test <code>model_format_frozen</code> of
 <code>ww_snapshots</code> keeps the model's shape with its format in <code>ww_snapshots/tests/model_format.txt</code>. It fails when the
@@ -15658,10 +15691,10 @@ model changes without a new <code>ww_self::VERSION</code>. After the bump, <code
 ww_snapshots model_format</code> records the new shape.</p>
 <h2 id="sources-and-offline-use">Sources and offline use<a class="headerlink" href="#sources-and-offline-use" title="Permanent link">&para;</a></h2>
 <p><code>~/.wire_weaver/sources.toml</code> says what a fetch may do. A missing file means crates.io only.</p>
-<div class="language-toml highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="n">offline</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="w">                      </span><span class="c1"># no fetch at all; WW_OFFLINE=1 does the same for one run</span>
-</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>
-</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="k">[repositories]</span>
-</span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="n">my_api</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">url</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;https://github.com/owner/my_api&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">ref</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;main&quot;</span><span class="w"> </span><span class="p">}</span><span class="w">   </span><span class="c1"># a crate not on crates.io</span>
+<div class="language-toml highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="n">offline</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="w">                      </span><span class="c1"># no fetch at all; WW_OFFLINE=1 does the same for one run</span>
+</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>
+</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="k">[repositories]</span>
+</span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="n">my_api</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">url</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;https://github.com/owner/my_api&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">ref</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;main&quot;</span><span class="w"> </span><span class="p">}</span><span class="w">   </span><span class="c1"># a crate not on crates.io</span>
 </span></code></pre></div>
 <p>A fetch takes a repository's archive at <code>ref</code>, or at the default branch when <code>ref</code> is absent. Old versions' files
 never leave a crate's <code>api_snapshots/</code>, so the default branch has every version's <a aria-describedby="vz-card-term-snapshot-dc071b" class="vz-ref vz-term" data-vz-card="vz-card-term-snapshot-dc071b" href="/glossary/#term-snapshot">snapshot</a>. A fetch reaches only
@@ -15678,12 +15711,12 @@ client's cache (<code>tests_common::api!</code>), as described in <a href="../..
 <p>An application that must work offline embeds the <a aria-describedby="vz-card-term-snapshot-dc071b" class="vz-ref vz-term" data-vz-card="vz-card-term-snapshot-dc071b" href="/glossary/#term-snapshot">snapshots</a> when it compiles. The macro <code>ww_api::snapshot_set!()</code>
 reads them from the crates of the build's <code>Cargo.lock</code> and gives a <code>ww_snapshots::Set</code>. The application registers the
 set before it talks to a device:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="k">static</span><span class="w"> </span><span class="no">SNAPSHOTS</span><span class="p">:</span><span class="w"> </span><span class="nc">Set</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ww_api</span><span class="p">::</span><span class="fm">snapshot_set!</span><span class="p">();</span>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="k">static</span><span class="w"> </span><span class="no">SNAPSHOTS</span><span class="p">:</span><span class="w"> </span><span class="nc">Set</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ww_api</span><span class="p">::</span><span class="fm">snapshot_set!</span><span class="p">();</span>
 </span></code></pre></div>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="w">    </span><span class="n">ww_snapshots</span><span class="p">::</span><span class="nf">embed</span><span class="p">(</span><span class="o">&amp;</span><span class="no">SNAPSHOTS</span><span class="p">);</span>
-</span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="w">    </span><span class="c1">// ...</span>
-</span><span id="__span-8-4"><a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="p">}</span>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="w">    </span><span class="n">ww_snapshots</span><span class="p">::</span><span class="nf">embed</span><span class="p">(</span><span class="o">&amp;</span><span class="no">SNAPSHOTS</span><span class="p">);</span>
+</span><span id="__span-9-3"><a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="w">    </span><span class="c1">// ...</span>
+</span><span id="__span-9-4"><a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a><span class="p">}</span>
 </span></code></pre></div>
 <p>The macro embeds every crate the lock names that has an <code>api_snapshots/</code> directory. It includes the
 <a aria-describedby="vz-card-term-superseded-definition-44ad63" class="vz-ref vz-term" data-vz-card="vz-card-term-superseded-definition-44ad63" href="/glossary/#term-superseded-definition">superseded definitions</a> and checks each file when the crate compiles. The calling crate depends on <code>ww_snapshots</code>,
@@ -15701,7 +15734,7 @@ saved into a crate already in the set is seen at the next compile.</p>
 then unknown, so nothing after it in the same message decodes either. The <a aria-describedby="vz-card-term-dynamic-client-a10b5b" class="vz-ref vz-term" data-vz-card="vz-card-term-dynamic-client-a10b5b" href="/glossary/#term-dynamic-client">dynamic client</a> then yields one opaque
 value for the <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a>, return value or <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> item. It holds the crate, its version, the type's name, the
 signature and the raw bytes (<code>ww_self::Value::Opaque</code>). <code>ww</code> prints it with the fix:</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>&lt;opaque my_api::Status 0.3.0 0x0a1f...: no snapshot of my_api 0.3.0, see `ww api fetch`&gt;
+<div class="language-text highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>&lt;opaque my_api::Status 0.3.0 0x0a1f...: no snapshot of my_api 0.3.0, see `ww api fetch`&gt;
 </span></code></pre></div>
 <p>Python gets a <code>ww.Opaque</code> object with the same fields. The <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> refuses to send a value of such a type, with the
 same message. A device never sends an opaque value: it exists on the host only.</p>
@@ -15805,7 +15838,7 @@ same message. A device never sends an opaque value: it exists on the host only.<
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798097902">wire_weaver 0.20.0 · db28a41 · built 2026-12-24 07:38 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798103165">wire_weaver 0.20.1 · 9cd05bc · built 2026-12-24 09:06 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

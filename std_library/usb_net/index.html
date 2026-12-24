@@ -14914,6 +14914,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#try-an-app-that-is-not-published" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Try an app that is not published
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#where-to-go-next" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -15091,6 +15102,15 @@ until that client closes it or its link goes down. The firmware keeps this rule 
 at first. Put them in a <code>ConstStaticCell</code>, and they take no flash, never pass through the stack, and can live in a RAM
 region that the startup code only clears. <code>Metadata</code> is separate because it does not start as zeros.</p>
 <p>Every error and every dropped packet has a counter. <a href="../ww_counters/"><code>ww_counters</code></a> shows how to read them.</p>
+<h2 id="try-an-app-that-is-not-published">Try an app that is not published<a class="headerlink" href="#try-an-app-that-is-not-published" title="Permanent link">&para;</a></h2>
+<p>The start page loads the web app from <code>https://scopewright.vhrd.tech</code>. To test a build of the app on a device before it
+is published, build dev firmware with <code>WW_DEV_APP_SITE</code> set to the server that has it, for example
+<code>WW_DEV_APP_SITE=http://10.1.2.2:8000 cargo build</code>. The value is the scheme, the host, and the port, without a path. It
+replaces the site in the page, in its content security policy, and in the check of the WebSocket's <code>Origin</code>.</p>
+<p>The server must allow the page's origin with cross-origin resource sharing (CORS) headers. In Chromium, open the page
+with <code>/?here</code>, or it redirects to the site.</p>
+<p>Whoever serves that site controls the device through its API. A release build therefore stops with an error while the
+variable is set.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../bus_slave/">Being an <abbr title="Inter-Integrated Circuit bus">I2C</abbr> or <abbr title="Serial Peripheral Interface">SPI</abbr> slave</a> describes the other device-side helper of this library.</li>
@@ -15150,7 +15170,7 @@ region that the startup code only clears. <code>Metadata</code> is separate beca
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798097902">wire_weaver 0.20.0 · db28a41 · built 2026-12-24 07:38 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798103165">wire_weaver 0.20.1 · 9cd05bc · built 2026-12-24 09:06 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -1470,6 +1470,10 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   program on its own pipes computes on its only thread for minutes and keeps its link; its end closes the pipes, and
   each request has its own timeout. A device sets its side by `LinkConfig::peer_timeout`. Pointers: `ww_client_core`
   (`LinkRx::set_peer_timeout`), `event_loop::core::tests::silence_never_ends_a_link_without_a_peer_timeout`.
+- ✅ **CLT-124 One deadline for all of link setup** · `v0.5.x` — the link setup timeout runs from the first hello until the
+  device says it is ready. A device that answers the hello and then sends nothing fails the connect at that deadline,
+  also without a peer timeout (CLT-123). Pointers: `ww_client_core` (`LinkTx::device_info`),
+  `event_loop::core::tests::a_device_that_never_gets_ready_fails_link_setup`.
 - ✅ **CLT-106 Link setup logs a slow device once** · `v0.5.x` — the hellos resent while a device is slow, and its
   answers to them, are logged at debug level. One warning names the device once it is a second late; a failed link
   setup is an error naming it. A hello of another session, as from a device that restarted, is still a warning.

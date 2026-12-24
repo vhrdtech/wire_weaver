@@ -1289,7 +1289,7 @@ impl ClientConfig {
         c
     }
 
-    /// How long to wait for a device to answer during link setup (the first request after the medium is open),
+    /// How long link setup may take from the first request after the medium is open to the device being ready,
     /// before failing with [Error::LinkSetupTimeout](crate::Error::LinkSetupTimeout). The request is re-sent with
     /// growing pauses in between, derived from this one value.
     ///

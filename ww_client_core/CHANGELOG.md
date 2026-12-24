@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixes
+
+- A device that never says it is ready ends link setup at the deadline, whatever the peer timeout (CLT-124).
+
 ### Features
 
 - `LinkRx::set_peer_timeout`: how long a device may be silent, `None` for no limit; `PEER_TIMEOUT` is public (CLT-123).

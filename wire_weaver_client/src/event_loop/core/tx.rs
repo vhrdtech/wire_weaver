@@ -725,7 +725,7 @@ impl TxCore {
     /// them.
     pub fn poll_timeout(&self) -> Option<Instant> {
         match self.phase {
-            Phase::Hello => self.link.poll_timeout(),
+            Phase::Hello | Phase::LinkSetup => self.link.poll_timeout(),
             Phase::Up => [
                 self.link.poll_timeout(),
                 self.loopback.as_ref().map(|t| t.poll_timeout()),
@@ -734,9 +734,7 @@ impl TxCore {
             .into_iter()
             .flatten()
             .min(),
-            Phase::Idle | Phase::Exited | Phase::Connecting | Phase::LinkSetup | Phase::Paused => {
-                None
-            }
+            Phase::Idle | Phase::Exited | Phase::Connecting | Phase::Paused => None,
         }
     }
 
@@ -1376,7 +1374,7 @@ impl TxCore {
 
     fn on_timer(&mut self, now: Instant) -> anyhow::Result<Flow> {
         match self.phase {
-            Phase::Hello => self.drive_link(now)?,
+            Phase::Hello | Phase::LinkSetup => self.drive_link(now)?,
             Phase::Up => {
                 if let Some(test) = self.loopback.as_mut()
                     && is_due(Some(test.poll_timeout()), now)
@@ -1389,7 +1387,7 @@ impl TxCore {
                 }
                 self.drive_link(now)?;
             }
-            Phase::Idle | Phase::Exited | Phase::Connecting | Phase::LinkSetup | Phase::Paused => {}
+            Phase::Idle | Phase::Exited | Phase::Connecting | Phase::Paused => {}
         }
         Ok(Flow::Continue)
     }
@@ -1548,7 +1546,7 @@ impl TxCore {
             Ok(Timed::Ping) => trace!("sending ping"),
             Err(SetupTimeout) => {
                 error!(
-                    "{}: exiting, because link setup got no answer within {timeout:?}",
+                    "{}: exiting, because link setup wasn't done within {timeout:?}",
                     self.device
                 );
                 return Err(Error::LinkSetupTimeout);

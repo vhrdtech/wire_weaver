@@ -4209,6 +4209,8 @@
       
         
       
+        
+      
     
     
     
@@ -4676,6 +4678,33 @@
     
   
   Bulk transfer to many nodes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../board_calls_board/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  One board calls another
 
     
   </span>
@@ -15266,6 +15295,9 @@ run depends on the item, as the <code>receiver_model</code> of the <a aria-descr
 <li>Everything else runs alone: <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a> writes, <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> opens and closes, <a aria-describedby="vz-card-term-sink-50c49c" class="vz-ref vz-term" data-vz-card="vz-card-term-sink-50c49c" href="/glossary/#term-sink">sinks</a>, <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observing</a>, and every item that the
   model leaves exclusive. Such a request waits until the shared requests before it have finished, and the requests
   after it wait until it has finished. A write followed by a read is therefore never reordered.</li>
+<li>In a server made with <a href="../serve_trait/"><code>serve_trait</code></a>, three kinds of requests run beside the calls: the items of a
+  <a aria-describedby="vz-card-term-credit-sink-fc62b9" class="vz-ref vz-term" data-vz-card="vz-card-term-credit-sink-fc62b9" href="/glossary/#term-credit-sink">credit sink</a>, and the Ack, Query and Resend of a counted or reliable stream. They are taken one at a time, in
+  their order, and also while <code>calls_max</code> calls run. They still wait for an earlier request that runs alone.</li>
 </ul>
 <p>The job queue's <code>receiver_model = "queued|whoami|paused=shared"</code> makes <code>queued</code>, <code>whoami</code> and the read of <code>paused</code>
 shared. Its <code>submit</code>, <code>cancel</code>, <code>hold</code>, <code>release</code> and <code>clear</code> run alone, so two jobs a <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> submits keep their
@@ -15383,7 +15415,7 @@ disconnected. Each <a aria-describedby="vz-card-term-backend-65c035" class="vz-r
 <ul>
 <li><a href="../service_pushing/">Sending without being asked</a>: <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">streams</a>, <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observed</a> <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">properties</a> and what a <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> leaves behind.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-event-58fc8b" role="tooltip"><strong>event</strong>: A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-common-error-bbbb9e" role="tooltip"><strong>common error</strong>: One of the errors every device shares, such as <code>Busy</code>, <code>InUse</code> or <code>WrongState</code>: any item can return it without an error type of its own.</div><div class="vz-card vz-card-term" id="vz-card-term-resource-987f7e" role="tooltip"><strong>resource</strong>: Anything a host addresses by path in an API: a method, property, stream, sink, constant or nested trait.</div><div class="vz-card vz-card-term" id="vz-card-term-listener-6be23a" role="tooltip"><strong>listener</strong>: The source of a service's connections on the PC: in process, TCP, a local socket, UDP or byte streams the program hands in; it gives each connection its peer.</div><div class="vz-card vz-card-term" id="vz-card-term-medium-e1bd6c" role="tooltip"><strong>medium</strong>: The part of a transport that moves the bytes: USB endpoints, RTT ring buffers, a TCP connection or UDP datagrams.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-hub-e79e06" role="tooltip"><strong>hub</strong>: The per-user process that holds the links to devices and shares them between several programs on one PC.</div><div class="vz-card vz-card-term" id="vz-card-term-transport-6f77b0" role="tooltip"><strong>transport</strong>: The medium that carries a device's packets: USB, UDP, WebSocket, RTT or a byte stream such as a serial line.</div><div class="vz-card vz-card-term" id="vz-card-term-backend-65c035" role="tooltip"><strong>backend</strong>: What serves a mount slot: another process reached over a byte stream, or a module loaded into the firmware.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-sink-50c49c" role="tooltip"><strong>sink</strong>: An item of an API trait that carries a flow of data from the host into the device.</div><div class="vz-card vz-card-term" id="vz-card-term-observe-c0590e" role="tooltip"><strong>observe</strong>: To ask a device once for a property's updates, which it then sends on its own at the chosen rate, instead of being polled.</div></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-event-58fc8b" role="tooltip"><strong>event</strong>: A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-common-error-bbbb9e" role="tooltip"><strong>common error</strong>: One of the errors every device shares, such as <code>Busy</code>, <code>InUse</code> or <code>WrongState</code>: any item can return it without an error type of its own.</div><div class="vz-card vz-card-term" id="vz-card-term-resource-987f7e" role="tooltip"><strong>resource</strong>: Anything a host addresses by path in an API: a method, property, stream, sink, constant or nested trait.</div><div class="vz-card vz-card-term" id="vz-card-term-listener-6be23a" role="tooltip"><strong>listener</strong>: The source of a service's connections on the PC: in process, TCP, a local socket, UDP or byte streams the program hands in; it gives each connection its peer.</div><div class="vz-card vz-card-term" id="vz-card-term-medium-e1bd6c" role="tooltip"><strong>medium</strong>: The part of a transport that moves the bytes: USB endpoints, RTT ring buffers, a TCP connection or UDP datagrams.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-hub-e79e06" role="tooltip"><strong>hub</strong>: The per-user process that holds the links to devices and shares them between several programs on one PC.</div><div class="vz-card vz-card-term" id="vz-card-term-transport-6f77b0" role="tooltip"><strong>transport</strong>: The medium that carries a device's packets: USB, UDP, WebSocket, RTT or a byte stream such as a serial line.</div><div class="vz-card vz-card-term" id="vz-card-term-backend-65c035" role="tooltip"><strong>backend</strong>: What serves a mount slot: another process reached over a byte stream, or a module loaded into the firmware.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-sink-50c49c" role="tooltip"><strong>sink</strong>: An item of an API trait that carries a flow of data from the host into the device.</div><div class="vz-card vz-card-term" id="vz-card-term-observe-c0590e" role="tooltip"><strong>observe</strong>: To ask a device once for a property's updates, which it then sends on its own at the chosen rate, instead of being polled.</div><div class="vz-card vz-card-term" id="vz-card-term-credit-sink-fc62b9" role="tooltip"><strong>credit sink</strong>: A sink with flow control: the device grants credit, and the host sends no more than the credit allows.</div></div>
 
 
 
@@ -15476,7 +15508,7 @@ disconnected. Each <a aria-describedby="vz-card-term-backend-65c035" class="vz-r
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798103165">wire_weaver 0.20.1 · 9cd05bc · built 2026-12-24 09:06 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798138949">wire_weaver 0.21.0 · 2c7fbf9 · built 2026-12-24 19:02 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

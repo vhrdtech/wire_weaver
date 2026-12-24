@@ -4204,6 +4204,8 @@
       
         
       
+        
+      
     
     
     
@@ -4668,6 +4670,33 @@
     
   
   Bulk transfer to many nodes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./advanced/board_calls_board/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  One board calls another
 
     
   </span>
@@ -14959,7 +14988,8 @@
 <img alt="WireWeaver logo" src="assets/wire_weaver_logo-dark.svg#only-dark" width="420" /></p>
 <p>WireWeaver is a set of Rust crates for the API between a device and a computer. You describe what the device offers
 as one Rust trait. From it, WireWeaver generates the code for both ends.
-The <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> runs in the device's firmware, and a program on the computer calls the <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a>. The two ends exchange bytes in <a aria-describedby="vz-card-term-shrinkwrap-07fd93" class="vz-ref vz-term" data-vz-card="vz-card-term-shrinkwrap-07fd93" href="/glossary/#term-shrinkwrap">ShrinkWrap</a>, a dense
+The <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> runs in the device's firmware, and a program on the computer calls the <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a>. Another board can
+<a href="advanced/board_calls_board/">call it too</a>. The two ends exchange bytes in <a aria-describedby="vz-card-term-shrinkwrap-07fd93" class="vz-ref vz-term" data-vz-card="vz-card-term-shrinkwrap-07fd93" href="/glossary/#term-shrinkwrap">ShrinkWrap</a>, a dense
 <a aria-describedby="vz-card-term-wire-format-36be4a" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-format-36be4a" href="/glossary/#term-wire-format">wire format</a> of its own.</p>
 <div style="text-align:center">
 <p><a class="md-button md-button--primary" href="intro/first_look/">A first look</a>
@@ -15043,11 +15073,9 @@ controller, a lab instrument or a board on a test bench. It assumes that the fir
 <ul>
 <li><strong>APIs written in other languages.</strong> The API is a Rust trait. A C program can read and write the <a aria-describedby="vz-card-term-wire-format-36be4a" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-format-36be4a" href="/glossary/#term-wire-format">wire format</a>, and
   Python can call any device, but neither can declare an API.</li>
-<li><strong>Streams between two devices.</strong> Firmware can call another device, as the
-  <a href="https://github.com/vhrdtech/wire_weaver/tree/master/examples/boot_loader">bootloader example</a> does, also while it
-  serves: nodes on a <abbr title="Controller Area Network">CAN</abbr> bus can call each other. The <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> for firmware doesn't have streams and observed
-  properties yet (<code>CLT-14</code> in
-  <a href="https://github.com/vhrdtech/wire_weaver/blob/master/FEATURES.md"><code>FEATURES.md</code></a>).</li>
+<li><strong>Streams between two devices without an async executor.</strong> Firmware can call another device, and nodes on a <abbr title="Controller Area Network">CAN</abbr> bus
+  can <a href="advanced/board_calls_board/">call each other</a>. The blocking <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> for firmware only makes calls. Streams,
+  observed properties, and sinks need the async one.</li>
 <li><strong>Data that any tool must read without its type.</strong> <a aria-describedby="vz-card-term-shrinkwrap-07fd93" class="vz-ref vz-term" data-vz-card="vz-card-term-shrinkwrap-07fd93" href="/glossary/#term-shrinkwrap">ShrinkWrap</a> stores no field names, so a reader needs the type.
   JSON or <abbr title="Concise Binary Object Representation">CBOR</abbr> suit data that strangers read.</li>
 <li><strong>A stable 1.0.</strong> The crates and the wire format can still change between releases. Each change that breaks
@@ -15137,7 +15165,7 @@ controller, a lab instrument or a board on a test bench. It assumes that the fir
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798103165">wire_weaver 0.20.1 · 9cd05bc · built 2026-12-24 09:06 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798138949">wire_weaver 0.21.0 · 2c7fbf9 · built 2026-12-24 19:02 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

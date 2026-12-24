@@ -4209,6 +4209,8 @@
       
         
       
+        
+      
     
     
     
@@ -4676,6 +4678,33 @@
     
   
   Bulk transfer to many nodes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/board_calls_board/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  One board calls another
 
     
   </span>
@@ -8729,10 +8758,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#who-the-master-is" class="md-nav__link">
+  <a href="#who-the-leader-is" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Who the master is
+        Who the leader is
       </span>
     </span>
   </a>
@@ -15543,10 +15572,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#who-the-master-is" class="md-nav__link">
+  <a href="#who-the-leader-is" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Who the master is
+        Who the leader is
       </span>
     </span>
   </a>
@@ -16451,8 +16480,8 @@ events about bit rates tell the firmware what to do with its <abbr title="Contro
 changes. A node whose clock is not locked refuses to stage a switch, and a node whose clock is no longer locked at
 that time drops it.</p>
 <p>The node reads discovery messages with the same small reader as its other bus requests, so the whole message
-envelope is not decoded. On a Cortex-M0+ at <code>fw-z</code>, discovery adds about 6.2 <abbr title="kilobyte">KB</abbr> of flash and 272 bytes of static
-memory to the joint board of <a href="../../api/chorus/#what-it-costs">Chorus</a>. A heartbeat costs about 2,500 instructions.</p>
+envelope is not decoded. On a Cortex-M0+ at <code>fw-z</code>, discovery adds about 6.1 <abbr title="kilobyte">KB</abbr> of flash and 280 bytes of static
+memory to the joint board of <a href="../../api/chorus/#what-it-costs">Chorus</a>. A heartbeat costs about 2,600 instructions.</p>
 <p>Discovery reads every message before the node does, so each step of the board costs about 900 instructions more.
 The figures below come from the same program as those of Chorus, with discovery added:</p>
 <div class="language-console highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="go">with discovery:</span>
@@ -16461,20 +16490,20 @@ The figures below come from the same program as those of Chorus, with discovery 
 </span><span id="__span-10-4"><a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a><span class="go">static memory, Node, four requests at a time       520 B</span>
 </span><span id="__span-10-5"><a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a><span class="go">static memory, the session of a host               312 B</span>
 </span><span id="__span-10-6"><a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a><span class="go">through the link:                               instr.   stack</span>
-</span><span id="__span-10-7"><a id="__codelineno-10-7" name="__codelineno-10-7" href="#__codelineno-10-7"></a><span class="go">call to all, no reply                             7950    2448 B</span>
-</span><span id="__span-10-8"><a id="__codelineno-10-8" name="__codelineno-10-8" href="#__codelineno-10-8"></a><span class="go">call to the board, reply                          9990    2448 B</span>
-</span><span id="__span-10-9"><a id="__codelineno-10-9" name="__codelineno-10-9" href="#__codelineno-10-9"></a><span class="go">read to all, reply                                9777    2448 B</span>
-</span><span id="__span-10-10"><a id="__codelineno-10-10" name="__codelineno-10-10" href="#__codelineno-10-10"></a><span class="go">read to all of a role it lacks                    3359    2088 B</span>
-</span><span id="__span-10-11"><a id="__codelineno-10-11" name="__codelineno-10-11" href="#__codelineno-10-11"></a><span class="go">read to the board of a role it lacks              4477    2088 B</span>
-</span><span id="__span-10-12"><a id="__codelineno-10-12" name="__codelineno-10-12" href="#__codelineno-10-12"></a><span class="go">sync, nothing staged                             11361    2448 B</span>
-</span><span id="__span-10-13"><a id="__codelineno-10-13" name="__codelineno-10-13" href="#__codelineno-10-13"></a><span class="go">write to each of its leg, staged                  7742    2448 B</span>
-</span><span id="__span-10-14"><a id="__codelineno-10-14" name="__codelineno-10-14" href="#__codelineno-10-14"></a><span class="go">sync of one property                             11546    2448 B</span>
-</span><span id="__span-10-15"><a id="__codelineno-10-15" name="__codelineno-10-15" href="#__codelineno-10-15"></a><span class="go">call at a time, arrives                          10056    2224 B</span>
-</span><span id="__span-10-16"><a id="__codelineno-10-16" name="__codelineno-10-16" href="#__codelineno-10-16"></a><span class="go">call at a time, runs                              4854    2448 B</span>
-</span><span id="__span-10-17"><a id="__codelineno-10-17" name="__codelineno-10-17" href="#__codelineno-10-17"></a><span class="go">wait, nothing to do                                423    1608 B</span>
-</span><span id="__span-10-18"><a id="__codelineno-10-18" name="__codelineno-10-18" href="#__codelineno-10-18"></a><span class="go">heartbeat                                         2576    2160 B</span>
-</span><span id="__span-10-19"><a id="__codelineno-10-19" name="__codelineno-10-19" href="#__codelineno-10-19"></a><span class="go">roll call, the node waits                         2914    2088 B</span>
-</span><span id="__span-10-20"><a id="__codelineno-10-20" name="__codelineno-10-20" href="#__codelineno-10-20"></a><span class="go">roll call, the node answers                      16883    2280 B</span>
+</span><span id="__span-10-7"><a id="__codelineno-10-7" name="__codelineno-10-7" href="#__codelineno-10-7"></a><span class="go">call to all, no reply                             7962    2456 B</span>
+</span><span id="__span-10-8"><a id="__codelineno-10-8" name="__codelineno-10-8" href="#__codelineno-10-8"></a><span class="go">call to the board, reply                         10001    2456 B</span>
+</span><span id="__span-10-9"><a id="__codelineno-10-9" name="__codelineno-10-9" href="#__codelineno-10-9"></a><span class="go">read to all, reply                                9789    2456 B</span>
+</span><span id="__span-10-10"><a id="__codelineno-10-10" name="__codelineno-10-10" href="#__codelineno-10-10"></a><span class="go">read to all of a role it lacks                    3382    2096 B</span>
+</span><span id="__span-10-11"><a id="__codelineno-10-11" name="__codelineno-10-11" href="#__codelineno-10-11"></a><span class="go">read to the board of a role it lacks              4499    2096 B</span>
+</span><span id="__span-10-12"><a id="__codelineno-10-12" name="__codelineno-10-12" href="#__codelineno-10-12"></a><span class="go">sync, nothing staged                             11363    2456 B</span>
+</span><span id="__span-10-13"><a id="__codelineno-10-13" name="__codelineno-10-13" href="#__codelineno-10-13"></a><span class="go">write to each of its leg, staged                  7754    2456 B</span>
+</span><span id="__span-10-14"><a id="__codelineno-10-14" name="__codelineno-10-14" href="#__codelineno-10-14"></a><span class="go">sync of one property                             11548    2456 B</span>
+</span><span id="__span-10-15"><a id="__codelineno-10-15" name="__codelineno-10-15" href="#__codelineno-10-15"></a><span class="go">call at a time, arrives                          10071    2232 B</span>
+</span><span id="__span-10-16"><a id="__codelineno-10-16" name="__codelineno-10-16" href="#__codelineno-10-16"></a><span class="go">call at a time, runs                              4862    2456 B</span>
+</span><span id="__span-10-17"><a id="__codelineno-10-17" name="__codelineno-10-17" href="#__codelineno-10-17"></a><span class="go">wait, nothing to do                                447    1616 B</span>
+</span><span id="__span-10-18"><a id="__codelineno-10-18" name="__codelineno-10-18" href="#__codelineno-10-18"></a><span class="go">heartbeat                                         2594    2168 B</span>
+</span><span id="__span-10-19"><a id="__codelineno-10-19" name="__codelineno-10-19" href="#__codelineno-10-19"></a><span class="go">roll call, the node waits                         2934    2096 B</span>
+</span><span id="__span-10-20"><a id="__codelineno-10-20" name="__codelineno-10-20" href="#__codelineno-10-20"></a><span class="go">roll call, the node answers                      16901    2288 B</span>
 </span></code></pre></div>
 <h3 id="discovery-host-side">Host side<a class="headerlink" href="#discovery-host-side" title="Permanent link">&para;</a></h3>
 <p><code>wire_weaver_client::can::discovery::BusDiscovery</code> runs discovery on a <code>CanBus</code>, from the host's own node id:</p>
@@ -16522,8 +16551,8 @@ the same as any sender can call a node's methods. A security review of discovery
 <h2 id="the-time-of-the-bus">The time of the bus<a class="headerlink" href="#the-time-of-the-bus" title="Permanent link">&para;</a></h2>
 <p>Requests at a shared time and the switch of a bus's bit rate need every node to have the same time. A host can give
 the time to one node over its <a aria-describedby="vz-card-term-link-session-73b3fb" class="vz-ref vz-term" data-vz-card="vz-card-term-link-session-73b3fb" href="/glossary/#term-link-session">link session</a>, but then it needs a session with every node. On the bus, one sender
-gives the time to all nodes at once, without a session (CBUS-5). That sender is the time master.</p>
-<p>The master sends a <code>TimeSync</code> message to every node, four times a second by default. The message goes out at the most
+gives the time to all nodes at once, without a session (CBUS-5). That sender is the time leader.</p>
+<p>The leader sends a <code>TimeSync</code> message to every node, four times a second by default. The message goes out at the most
 urgent priority, in one classic frame:</p>
 <table>
 <thead>
@@ -16542,23 +16571,23 @@ urgent priority, in one classic frame:</p>
 <tr>
 <td><code>seq</code></td>
 <td>4</td>
-<td>A count of the master's syncs</td>
+<td>A count of the leader's syncs</td>
 </tr>
 <tr>
 <td><code>quality</code></td>
 <td>4</td>
-<td>How good the master's clock is; lower is better</td>
+<td>How good the leader's clock is; lower is better</td>
 </tr>
 <tr>
 <td><code>prev</code></td>
 <td>52</td>
-<td><abbr title="Coordinated Universal Time">UTC</abbr> in µs when the sync before this one started on the wire, or 0 when the master doesn't know it</td>
+<td><abbr title="Coordinated Universal Time">UTC</abbr> in µs when the sync before this one started on the wire, or 0 when the leader doesn't know it</td>
 </tr>
 </tbody>
 </table>
 <p>A sync can't hold its own time, because the sender doesn't know when the bus becomes free. So each sync tells the time
-of the one before. The <abbr title="Controller Area Network">CAN</abbr> controllers of the master and of every node note when the start of a frame passed. A node
-that hears two syncs in a row therefore has a pair of times for the first one: the master's and its own. No time in
+of the one before. The <abbr title="Controller Area Network">CAN</abbr> controllers of the leader and of every node note when the start of a frame passed. A node
+that hears two syncs in a row therefore has a pair of times for the first one: the leader's and its own. No time in
 the pair was read by software, so interrupts and queues don't add to the error.</p>
 <p>A node keeps the last 16 pairs and fits a line through them, with the same estimator the host uses for a device
 (<code>ww_clock_fit</code>), in integers. The line gives the node the offset of its clock and the rate of its crystal. A lost sync
@@ -16566,8 +16595,8 @@ costs one or two pairs. A pair that lies more than 50 µs from the line is dropp
 new line.</p>
 <p>On the simulated bus, nodes whose crystals are off by up to 50 ppm stay within 3 µs of <abbr title="Coordinated Universal Time">UTC</abbr>. The precision on hardware
 is not measured yet (CBUS-6).</p>
-<h3 id="who-the-master-is">Who the master is<a class="headerlink" href="#who-the-master-is" title="Permanent link">&para;</a></h3>
-<p>Any node whose controller stamps what it sends can be the master, and so can the host. The one with the best clock is:</p>
+<h3 id="who-the-leader-is">Who the leader is<a class="headerlink" href="#who-the-leader-is" title="Permanent link">&para;</a></h3>
+<p>Any node whose controller stamps what it sends can be the leader, and so can the host. The one with the best clock is:</p>
 <table>
 <thead>
 <tr>
@@ -16578,7 +16607,7 @@ is not measured yet (CBUS-6).</p>
 <tbody>
 <tr>
 <td>0</td>
-<td>Of the node or host that is set to be the master, see below</td>
+<td>Of the node or host that is set to be the leader, see below</td>
 </tr>
 <tr>
 <td>2</td>
@@ -16589,7 +16618,7 @@ is not measured yet (CBUS-6).</p>
 <td>Given by a PC: the host itself, or a node that a host steers</td>
 </tr>
 <tr>
-<td>One more than its master's</td>
+<td>One more than its leader's</td>
 <td>A node that followed the bus</td>
 </tr>
 <tr>
@@ -16603,26 +16632,26 @@ clocks of the same quality, the board with the lowest hash of its unique id is t
 heartbeat tells the hash. A board that sends no heartbeat comes after those that do, by its node id, and so does
 the host.</p>
 <ul>
-<li><strong>The master leaves.</strong> The nodes notice after 3 seconds of silence. The best one sends its first sync at most
-  3.32 seconds after the last one of the old master (<code>time::TAKEOVER</code>). It goes on with the time of the bus and with
+<li><strong>The leader leaves.</strong> The nodes notice after 3 seconds of silence. The best one sends its first sync at most
+  3.32 seconds after the last one of the old leader (<code>time::TAKEOVER</code>). It goes on with the time of the bus and with
   the rate it learned, so the time doesn't jump. A node that never had the time sends nothing.</li>
-<li><strong>Two masters hear each other</strong>, for example when the two halves of a split bus are joined again. The worse one stops
+<li><strong>Two leaders hear each other</strong>, for example when the two halves of a split bus are joined again. The worse one stops
   as soon as it knows that it is the worse one. For two clocks of the same quality that is after the next heartbeat of
   the other, within a second.</li>
-<li><strong>A better clock appears.</strong> Its node takes over after its clock was better than the master's for 5 seconds
-  (<code>time::HOLD</code>). A clock of the same quality never takes over from a master.</li>
+<li><strong>A better clock appears.</strong> Its node takes over after its clock was better than the leader's for 5 seconds
+  (<code>time::HOLD</code>). A clock of the same quality never takes over from a leader.</li>
 <li><strong>A clock comes and goes</strong>, such as a sync line with a loose contact. If a node took over and lost its clock again
-  within a minute, it waits twice as long the next time, up to 80 seconds. After a minute as the master, it is 5 seconds
+  within a minute, it waits twice as long the next time, up to 80 seconds. After a minute as the leader, it is 5 seconds
   again.</li>
-<li><strong>The master loses its sync line or its PC</strong>, but stays on the bus. It counts as good as before for 10 seconds, and
+<li><strong>The leader loses its sync line or its PC</strong>, but stays on the bus. It counts as good as before for 10 seconds, and
   then as the worst clock. A node that a PC steers, for example, takes over 5 seconds later. A node that carries on the
-  time of a master that left does the same. If no better clock is there, it goes on with the time.</li>
+  time of a leader that left does the same. If no better clock is there, it goes on with the time.</li>
 </ul>
-<p>An installation can also choose the master itself:</p>
+<p>An installation can also choose the leader itself:</p>
 <table>
 <thead>
 <tr>
-<th><code>Mastership</code></th>
+<th><code>Leadership</code></th>
 <th>What the node or host does</th>
 </tr>
 </thead>
@@ -16633,7 +16662,7 @@ the host.</p>
 </tr>
 <tr>
 <td><code>Explicit</code></td>
-<td>It is the master while it has a time from a sync line or from a PC, before all others</td>
+<td>It is the leader while it has a time from a sync line or from a PC, before all others</td>
 </tr>
 <tr>
 <td><code>Never</code></td>
@@ -16641,8 +16670,8 @@ the host.</p>
 </tr>
 </tbody>
 </table>
-<p>A node sets it with <code>NodeTime::set_mastership</code>, and the host with <code>BusTimeConfig::mastership</code>. If the explicit master
-leaves, the others go on without it. Two explicit masters on a bus are settled like any two clocks of one quality.</p>
+<p>A node sets it with <code>NodeTime::set_leadership</code>, and the host with <code>BusTimeConfig::leadership</code>. If the explicit leader
+leaves, the others go on without it. Two explicit leaders on a bus are settled like any two clocks of one quality.</p>
 <p>A firmware's clock should therefore count as on its source for <code>time::HOLDOVER</code> after the last point, before it reports
 <code>TimeSource::Free</code>. It keeps its time after that too.</p>
 <h3 id="on-a-node_1">On a node<a class="headerlink" href="#on-a-node_1" title="Permanent link">&para;</a></h3>
@@ -16663,10 +16692,10 @@ static, like the node's:</p>
 <p>The second argument is the shared clock of the firmware, the one it serves as <code>ww_timebase::Clock</code> and gives to
 <code>with_chorus</code>. It implements <code>BusClock</code>: where its time comes from, what the shared time of its line is at a time
 since boot, and how to take a new point of the line. The clock has to slew to the point, because the line of a new
-master may be far from the time it shows. <code>ww_chorus::time::SlewClock</code> does this: it goes to a new line with 0.5 % of its
+leader may be far from the time it shows. <code>ww_chorus::time::SlewClock</code> does this: it goes to a new line with 0.5 % of its
 rate, so 1 ms takes 0.2 seconds, and its time neither jumps nor runs backwards. Only an offset of more than
 128 ms is set at once.
-A master that still slews sends the time it goes to, <code>line_at</code>, so the nodes don't learn the rate of its slew.</p>
+A leader that still slews sends the time it goes to, <code>line_at</code>, so the nodes don't learn the rate of its slew.</p>
 <p>A <code>&amp;Cell&lt;SlewClock&gt;</code> is a <code>BusClock</code> as it is. This one, from a test, keeps it in an <code>Rc</code>:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-13-1"><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="k">impl</span><span class="w"> </span><span class="nc">BusClock</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="nc">Shared</span><span class="w"> </span><span class="p">{</span>
 </span><span id="__span-13-2"><a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">source</span><span class="p">(</span><span class="o">&amp;</span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">now</span><span class="p">:</span><span class="w"> </span><span class="nc">DeviceMicros</span><span class="o">&lt;</span><span class="kt">u64</span><span class="o">&gt;</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nb">Option</span><span class="o">&lt;</span><span class="nc">TimeSource</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
@@ -16687,13 +16716,13 @@ A master that still slews sends the time it goes to, <code>line_at</code>, so th
 <p>A clock that is on a sync line ignores <code>steer</code> and reports <code>TimeSource::Line</code>. A clock that has both the bus and a host
 takes the bus, unless the point's <code>quality</code> is worse than a host's. A clock that a host steers reports
 <code>TimeSource::Host</code>. <code>SlewClock</code> reports <code>TimeSource::Free</code> 10 seconds after its last point. The shared clock's
-<code>SyncSource</code> is <code>Bus</code> while it follows the master.</p>
+<code>SyncSource</code> is <code>Bus</code> while it follows the leader.</p>
 <p>The <abbr title="Controller Area Network">CAN</abbr> driver has to give the timestamps:</p>
 <ul>
 <li><code>CanRxFrame::stamp</code> is when the frame started on the wire, on the clock of the server. A node without it knows who
-  the master is and can't follow it.</li>
+  the leader is and can't follow it.</li>
 <li><code>CanTx::send</code> gets a mark with a sync. <code>CanTx::take_tx_stamp</code> later returns that mark and when its frame started. A
-  driver that has this returns true from <code>CanTx::stamps_tx</code>. A node without it follows and is never the master.
+  driver that has this returns true from <code>CanTx::stamps_tx</code>. A node without it follows and is never the leader.
   <code>BlockingCanTx</code> of the blocking server has the same three methods.</li>
 </ul>
 <p>A 16-bit counter at 1 MHz wraps every 65 ms. <code>ww_device::can::instant_of</code> turns its value into the server's time, if
@@ -16701,41 +16730,41 @@ the driver reads the frame before the counter wraps. On the STM32G0 and STM32H7,
 received and sent frames after <code>McanCan::with_timestamps</code>. It takes a function that reads the server's clock and TIM3
 together. The firmware runs TIM3 at 1 MHz over all 16 bits and selects it with <code>TimestampSource::FromTIM3</code> in the
 configuration of the <code>canzone</code> driver. The STM32H7 also needs a <abbr title="transmit">TX</abbr> event <abbr title="first in, first out">FIFO</abbr> in its message RAM layout. Without one,
-the node follows and is never the master.</p>
+the node follows and is never the leader.</p>
 <p>A signal takes about 5 ns for each metre of cable. At 100 m that is half a microsecond, and <code>NodeTime::set_delay</code>
-takes it off for a node far from the master.</p>
+takes it off for a node far from the leader.</p>
 <h3 id="what-it-costs_1">What it costs<a class="headerlink" href="#what-it-costs_1" title="Permanent link">&para;</a></h3>
-<p>At <code>fw-z</code>, the bus's time adds about 9.2 <abbr title="kilobyte">KB</abbr> of flash and 664 bytes of static memory to the joint board. A sync that
-steers the clock costs about 31,000 instructions, and the other steps cost about 300 more than without it:</p>
+<p>At <code>fw-z</code>, the bus's time adds about 10.9 <abbr title="kilobyte">KB</abbr> of flash and 856 bytes of static memory to the joint board. A sync that
+steers the clock costs about 33,000 instructions, and the other steps cost about 300 more than without it:</p>
 <div class="language-console highlight"><pre><span></span><code><span id="__span-14-1"><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="go">with the bus&#39;s time:</span>
 </span><span id="__span-14-2"><a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a><span class="go">static memory, Node                                136 B</span>
 </span><span id="__span-14-3"><a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a><span class="go">static memory, Node, four requests at a time       520 B</span>
 </span><span id="__span-14-4"><a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a><span class="go">static memory, the session of a host               312 B</span>
 </span><span id="__span-14-5"><a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a><span class="go">static memory, NodeTime                            856 B</span>
 </span><span id="__span-14-6"><a id="__codelineno-14-6" name="__codelineno-14-6" href="#__codelineno-14-6"></a><span class="go">through the link:                               instr.   stack</span>
-</span><span id="__span-14-7"><a id="__codelineno-14-7" name="__codelineno-14-7" href="#__codelineno-14-7"></a><span class="go">call to all, no reply                             7226    2344 B</span>
-</span><span id="__span-14-8"><a id="__codelineno-14-8" name="__codelineno-14-8" href="#__codelineno-14-8"></a><span class="go">call to the board, reply                          9184    2344 B</span>
-</span><span id="__span-14-9"><a id="__codelineno-14-9" name="__codelineno-14-9" href="#__codelineno-14-9"></a><span class="go">read to all, reply                                9029    2344 B</span>
-</span><span id="__span-14-10"><a id="__codelineno-14-10" name="__codelineno-14-10" href="#__codelineno-14-10"></a><span class="go">read to all of a role it lacks                    2651    1944 B</span>
-</span><span id="__span-14-11"><a id="__codelineno-14-11" name="__codelineno-14-11" href="#__codelineno-14-11"></a><span class="go">read to the board of a role it lacks              3734    1984 B</span>
-</span><span id="__span-14-12"><a id="__codelineno-14-12" name="__codelineno-14-12" href="#__codelineno-14-12"></a><span class="go">sync, nothing staged                             10865    2344 B</span>
-</span><span id="__span-14-13"><a id="__codelineno-14-13" name="__codelineno-14-13" href="#__codelineno-14-13"></a><span class="go">write to each of its leg, staged                  7276    2344 B</span>
-</span><span id="__span-14-14"><a id="__codelineno-14-14" name="__codelineno-14-14" href="#__codelineno-14-14"></a><span class="go">sync of one property                             11050    2344 B</span>
-</span><span id="__span-14-15"><a id="__codelineno-14-15" name="__codelineno-14-15" href="#__codelineno-14-15"></a><span class="go">call at a time, arrives                           8881    2120 B</span>
-</span><span id="__span-14-16"><a id="__codelineno-14-16" name="__codelineno-14-16" href="#__codelineno-14-16"></a><span class="go">call at a time, runs                              4683    2344 B</span>
-</span><span id="__span-14-17"><a id="__codelineno-14-17" name="__codelineno-14-17" href="#__codelineno-14-17"></a><span class="go">wait, nothing to do                                420    1600 B</span>
-</span><span id="__span-14-18"><a id="__codelineno-14-18" name="__codelineno-14-18" href="#__codelineno-14-18"></a><span class="go">time sync, the first                              2728    2052 B</span>
-</span><span id="__span-14-19"><a id="__codelineno-14-19" name="__codelineno-14-19" href="#__codelineno-14-19"></a><span class="go">time sync, steers the clock                      32569    2576 B</span>
-</span><span id="__span-14-20"><a id="__codelineno-14-20" name="__codelineno-14-20" href="#__codelineno-14-20"></a><span class="go">time sync, sent as the master                     6003    2112 B</span>
+</span><span id="__span-14-7"><a id="__codelineno-14-7" name="__codelineno-14-7" href="#__codelineno-14-7"></a><span class="go">call to all, no reply                             7237    2360 B</span>
+</span><span id="__span-14-8"><a id="__codelineno-14-8" name="__codelineno-14-8" href="#__codelineno-14-8"></a><span class="go">call to the board, reply                          9194    2360 B</span>
+</span><span id="__span-14-9"><a id="__codelineno-14-9" name="__codelineno-14-9" href="#__codelineno-14-9"></a><span class="go">read to all, reply                                9040    2360 B</span>
+</span><span id="__span-14-10"><a id="__codelineno-14-10" name="__codelineno-14-10" href="#__codelineno-14-10"></a><span class="go">read to all of a role it lacks                    2671    1960 B</span>
+</span><span id="__span-14-11"><a id="__codelineno-14-11" name="__codelineno-14-11" href="#__codelineno-14-11"></a><span class="go">read to the board of a role it lacks              3755    2000 B</span>
+</span><span id="__span-14-12"><a id="__codelineno-14-12" name="__codelineno-14-12" href="#__codelineno-14-12"></a><span class="go">sync, nothing staged                             10868    2360 B</span>
+</span><span id="__span-14-13"><a id="__codelineno-14-13" name="__codelineno-14-13" href="#__codelineno-14-13"></a><span class="go">write to each of its leg, staged                  7286    2360 B</span>
+</span><span id="__span-14-14"><a id="__codelineno-14-14" name="__codelineno-14-14" href="#__codelineno-14-14"></a><span class="go">sync of one property                             11053    2360 B</span>
+</span><span id="__span-14-15"><a id="__codelineno-14-15" name="__codelineno-14-15" href="#__codelineno-14-15"></a><span class="go">call at a time, arrives                           8893    2136 B</span>
+</span><span id="__span-14-16"><a id="__codelineno-14-16" name="__codelineno-14-16" href="#__codelineno-14-16"></a><span class="go">call at a time, runs                              4695    2360 B</span>
+</span><span id="__span-14-17"><a id="__codelineno-14-17" name="__codelineno-14-17" href="#__codelineno-14-17"></a><span class="go">wait, nothing to do                                447    1616 B</span>
+</span><span id="__span-14-18"><a id="__codelineno-14-18" name="__codelineno-14-18" href="#__codelineno-14-18"></a><span class="go">time sync, the first                              2745    2068 B</span>
+</span><span id="__span-14-19"><a id="__codelineno-14-19" name="__codelineno-14-19" href="#__codelineno-14-19"></a><span class="go">time sync, steers the clock                      32587    2592 B</span>
+</span><span id="__span-14-20"><a id="__codelineno-14-20" name="__codelineno-14-20" href="#__codelineno-14-20"></a><span class="go">time sync, sent as the leader                     6021    2128 B</span>
 </span></code></pre></div>
 <h3 id="on-the-host">On the host<a class="headerlink" href="#on-the-host" title="Permanent link">&para;</a></h3>
-<p><code>wire_weaver_client::can::time::BusTime</code> makes the host a master of a <code>CanBus</code>:</p>
+<p><code>wire_weaver_client::can::time::BusTime</code> makes the host a leader of a <code>CanBus</code>:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-15-1"><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">time</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">BusTime</span><span class="p">::</span><span class="nf">start</span><span class="p">(</span><span class="o">&amp;</span><span class="n">can</span><span class="p">).</span><span class="nf">expect</span><span class="p">(</span><span class="s">&quot;it has timestamps&quot;</span><span class="p">);</span>
 </span></code></pre></div>
 <p>It needs an interface with timestamps: <code>CanInterface::stamps_tx</code>, <code>send_marked</code>, and <code>take_tx_stamp</code>, whose time is
 <abbr title="Coordinated Universal Time">UTC</abbr>. SocketCAN and gs_usb interfaces don't give it, and <code>BusTime::start</code> returns an error there. A host with such an
 interface steers one node over its session, and that node gives the time to the bus.</p>
-<p>The host leaves the bus to a node on a sync line, unless <code>BusTime::start_with</code> makes it the explicit master. It doesn't take its own time from the bus.</p>
+<p>The host leaves the bus to a node on a sync line, unless <code>BusTime::start_with</code> makes it the explicit leader. It doesn't take its own time from the bus.</p>
 <h2 id="can-fd"><abbr title="Controller Area Network">CAN</abbr> <abbr title="flexible data rate, as in CAN FD">FD</abbr><a class="headerlink" href="#can-fd" title="Permanent link">&para;</a></h2>
 <p>On a <abbr title="Controller Area Network">CAN</abbr> <abbr title="flexible data rate, as in CAN FD">FD</abbr> bus, <code>CanSink</code>, <code>CanSource</code>, and the host's <code>CanBus</code> take the packed form, <code>ww_link::CanFdFraming</code>. The
 host picks it with <code>CanBusConfig::format</code>, and a bus opened by name takes it when its interface has <abbr title="Controller Area Network">CAN</abbr> <abbr title="flexible data rate, as in CAN FD">FD</abbr>. A frame
@@ -16898,7 +16927,7 @@ covers what the simulation leaves out:</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798103165">wire_weaver 0.20.1 · 9cd05bc · built 2026-12-24 09:06 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798138949">wire_weaver 0.21.0 · 2c7fbf9 · built 2026-12-24 19:02 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

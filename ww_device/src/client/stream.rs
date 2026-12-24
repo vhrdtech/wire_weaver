@@ -17,10 +17,11 @@
 //! # What is in the ring
 //!
 //! A record per thing the task is told, in the order it happened: the board's answer to the open, an item, a gap. The
-//! first byte says which. A counted or reliable item has its position and units in front, for the acknowledgement.
+//! first byte says which. A reliable item has its position and units in front, for the acknowledgement.
 //!
 //! A full ring drops the newest item and counts it; the count goes into the ring as a gap, in front of the next item
-//! that fits. A reliable stream loses none: the ring is its window, and an item without room is asked for again.
+//! that fits. A reliable stream loses none: the ring is its window, and an item without room is asked for again once
+//! the task took all the others.
 
 use core::cell::Cell;
 use core::future::poll_fn;
@@ -31,18 +32,20 @@ use critical_section::Mutex;
 use wire_weaver::Priority;
 use wire_weaver::shrink_wrap::tail_bytes::TailBytes;
 use wire_weaver::shrink_wrap::{self, BufReader, DeserializeShrinkWrap};
+use ww_client_core::Time;
 use ww_client_server::builder::{RequestWriter, StreamKind};
 use ww_client_server::request::RequestInfo;
-use ww_client_server::stream::{StreamCursor, StreamOpened};
+use ww_client_server::stream::{StreamCursor, StreamHead, StreamOpened};
 use ww_client_server::util::{Routed, RoutedKind};
 use ww_client_server::ww_si::Bytes;
 use ww_client_server::{ResourceIndex, StreamSideband};
 use ww_link::WireVersion;
-use ww_stream::rx::{Cause, Delivery, Receiver};
+use ww_stream::Run;
+use ww_stream::rx::{Cause, Delivery, Gaps, Receiver, Verdict};
 
 use super::error::Failure;
 use super::lend::LendCell;
-use super::ring::{Pushed, Reader, RecordRing, Writer};
+use super::ring::{Pushed, RECORD_HEAD_LEN, Reader, RecordRing, Writer};
 use super::route::{ArgsCell, Door, End, Place, RouteEnd, RouteMessage, RoutePath, Ticket, sealed};
 use super::{Caller, Route, RouteError};
 
@@ -75,7 +78,7 @@ pub trait StreamDelivery: sealed::Sealed + Sync + 'static {
         opened: &StreamOpened<'_>,
         is_new: bool,
         records: &mut Records<'_>,
-    );
+    ) -> Result<(), RouteEnd>;
 
     /// An event of the open stream. Events of a kind it doesn't have are left alone.
     #[doc(hidden)]
@@ -85,13 +88,19 @@ pub trait StreamDelivery: sealed::Sealed + Sync + 'static {
         records: &mut Records<'_>,
     ) -> Result<(), RouteEnd>;
 
-    /// What to tell the board now, at `now_ms`. `done`: up to where the task is done with the items.
+    /// What to tell the board now, at `now_ms`. `done`: up to where the task is done with the items. `is_empty`: the
+    /// ring has none left.
     #[doc(hidden)]
-    fn poll(state: &mut Self::State, now_ms: u64, done: &Done) -> Option<StreamSideband>;
+    fn poll(
+        state: &mut Self::State,
+        now_ms: u64,
+        done: &Done,
+        is_empty: bool,
+    ) -> Option<StreamSideband>;
 
-    /// When [poll](Self::poll) has something to say, in ms.
+    /// When [poll](Self::poll) has something to do, in ms, 0 for now. It isn't 0 anymore after a few calls of it.
     #[doc(hidden)]
-    fn poll_at(state: &Self::State, done: &Done) -> Option<u64>;
+    fn poll_at(state: &Self::State, done: &Done, is_empty: bool) -> Option<u64>;
 }
 
 /// Items without a position. What the ring had no room for is counted, what was lost on the way isn't noticed.
@@ -118,13 +127,16 @@ impl StreamDelivery for PlainStream {
         None
     }
 
-    fn opened((): &mut (), _opened: &StreamOpened<'_>, is_new: bool, records: &mut Records<'_>) {
+    fn opened(
+        (): &mut (),
+        _opened: &StreamOpened<'_>,
+        is_new: bool,
+        records: &mut Records<'_>,
+    ) -> Result<(), RouteEnd> {
         if !is_new {
-            records.gap(Missed {
-                units: None,
-                by: MissedBy::Link,
-            });
+            records.gap(Missed::UNKNOWN);
         }
+        Ok(())
     }
 
     fn receive(
@@ -139,11 +151,16 @@ impl StreamDelivery for PlainStream {
         Ok(())
     }
 
-    fn poll((): &mut (), _now_ms: u64, _done: &Done) -> Option<StreamSideband> {
+    fn poll(
+        (): &mut (),
+        _now_ms: u64,
+        _done: &Done,
+        _is_empty: bool,
+    ) -> Option<StreamSideband> {
         None
     }
 
-    fn poll_at((): &(), _done: &Done) -> Option<u64> {
+    fn poll_at((): &(), _done: &Done, _is_empty: bool) -> Option<u64> {
         None
     }
 }
@@ -152,72 +169,215 @@ impl StreamDelivery for CountedStream {
     type State = Receiver;
     const STATE: Receiver = Receiver::new(Delivery::Counted);
 
-    fn resume(_state: &mut Receiver, _is_new: bool, _ring: usize) -> Option<StreamCursor> {
-        todo!("CLT-127")
+    fn resume(state: &mut Receiver, is_new: bool, _ring: usize) -> Option<StreamCursor> {
+        if is_new { None } else { state.cursor() }
     }
 
     fn opened(
-        _state: &mut Receiver,
-        _opened: &StreamOpened<'_>,
-        _is_new: bool,
-        _records: &mut Records<'_>,
-    ) {
-        todo!("CLT-127")
+        state: &mut Receiver,
+        opened: &StreamOpened<'_>,
+        is_new: bool,
+        records: &mut Records<'_>,
+    ) -> Result<(), RouteEnd> {
+        receiver_opened(state, opened, is_new, records)
     }
 
     /// An item without room is a gap of its units, by [MissedBy::Ring].
     fn receive(
-        _state: &mut Receiver,
-        _event: &mut Routed<'_>,
-        _records: &mut Records<'_>,
+        state: &mut Receiver,
+        event: &mut Routed<'_>,
+        records: &mut Records<'_>,
     ) -> Result<(), RouteEnd> {
-        todo!("CLT-127")
+        if event.kind != RoutedKind::Item {
+            return Ok(());
+        }
+        let (head, units, data) = read_item(event)?;
+        if let Verdict::Accept { gaps, .. } = state.on_item(&head) {
+            records.gaps(&gaps);
+            records.item(None, data, units);
+        }
+        Ok(())
     }
 
-    fn poll(_state: &mut Receiver, _now_ms: u64, _done: &Done) -> Option<StreamSideband> {
+    fn poll(
+        _state: &mut Receiver,
+        _now_ms: u64,
+        _done: &Done,
+        _is_empty: bool,
+    ) -> Option<StreamSideband> {
         None
     }
 
-    fn poll_at(_state: &Receiver, _done: &Done) -> Option<u64> {
+    fn poll_at(_state: &Receiver, _done: &Done, _is_empty: bool) -> Option<u64> {
         None
     }
 }
 
-impl StreamDelivery for ReliableStream {
-    type State = Receiver;
-    /// The window is set when the stream is opened: half of the ring's bytes.
-    const STATE: Receiver = Receiver::new(Delivery::Reliable);
+/// What the loop keeps to receive a [ReliableStream].
+#[doc(hidden)]
+pub struct Reliable {
+    rx: Receiver,
+    /// Where the live run started when the stream was opened the last time.
+    live_from: u64,
+    /// What `rx` knows of the task.
+    told: Done,
+    /// Behind the last item without room, of the live run and of the backlog; 0 for none.
+    refused: [u64; 2],
+}
 
-    fn resume(_state: &mut Receiver, _is_new: bool, _ring: usize) -> Option<StreamCursor> {
-        todo!("CLT-127")
+impl StreamDelivery for ReliableStream {
+    type State = Reliable;
+    /// The window is set when the stream is opened: half of the ring's bytes.
+    const STATE: Reliable = Reliable {
+        rx: Receiver::new(Delivery::Reliable),
+        live_from: 0,
+        told: Done::NONE,
+        refused: [0; 2],
+    };
+
+    fn resume(state: &mut Reliable, is_new: bool, ring: usize) -> Option<StreamCursor> {
+        state.refused = [0; 2];
+        if is_new {
+            state.told = Done::NONE;
+            state
+                .rx
+                .set_window(u32::try_from(ring / 2).unwrap_or(u32::MAX));
+            return None;
+        }
+        // What waits in the ring isn't lost with the link, so the board needn't send it again. Of the backlog first:
+        // the position in front of the live run is its end.
+        state.rx.ack(state.live_from);
+        state.rx.ack(state.rx.live_expect());
+        state.rx.cursor()
     }
 
     fn opened(
-        _state: &mut Receiver,
-        _opened: &StreamOpened<'_>,
-        _is_new: bool,
-        _records: &mut Records<'_>,
-    ) {
-        todo!("CLT-127")
+        state: &mut Reliable,
+        opened: &StreamOpened<'_>,
+        is_new: bool,
+        records: &mut Records<'_>,
+    ) -> Result<(), RouteEnd> {
+        receiver_opened(&mut state.rx, opened, is_new, records)?;
+        state.live_from = opened.live_from.0;
+        Ok(())
     }
 
     /// Asks [Records::has_room] before [Receiver::on_item]: an item without room was never there, and is sent again.
     fn receive(
-        _state: &mut Receiver,
-        _event: &mut Routed<'_>,
-        _records: &mut Records<'_>,
+        state: &mut Reliable,
+        event: &mut Routed<'_>,
+        records: &mut Records<'_>,
     ) -> Result<(), RouteEnd> {
-        todo!("CLT-127")
+        if event.kind == RoutedKind::Sideband {
+            if let StreamSideband::Query { sent, backfill } = event.rest.read()? {
+                let gaps = state.rx.on_query(sent.0, backfill.map(|sent| sent.0));
+                records.gaps(&gaps);
+            }
+            return Ok(());
+        }
+        if event.kind != RoutedKind::Item {
+            return Ok(());
+        }
+        let (head, units, data) = read_item(event)?;
+        // one that never fits is told in its place: the board would wait for its acknowledgement for good
+        let fitting = Some(data).filter(|data| records.can_hold(data.len()));
+        if !records.has_room(fitting.map_or(0, <[u8]>::len)) {
+            let is_backlog = state.rx.is_backfilling() && head.pos < state.live_from;
+            let [live, backlog] = &mut state.refused;
+            let refused = if is_backlog { backlog } else { live };
+            *refused = head.end().max(*refused);
+            return Ok(());
+        }
+        match state.rx.on_item(&head) {
+            // `skip` is 0: the stream is never resumed from inside an item
+            Verdict::Accept { run, gaps, .. } => {
+                records.gaps(&gaps);
+                let at = Position {
+                    pos: head.pos,
+                    units,
+                    run,
+                };
+                match fitting {
+                    Some(data) => records.item(Some(at), data, units),
+                    None => records.too_long(at),
+                }
+            }
+            Verdict::Had { gaps, .. } => records.gaps(&gaps),
+            Verdict::Duplicate | Verdict::Late | Verdict::OutOfOrder | Verdict::NotOpen => {}
+        }
+        Ok(())
     }
 
     /// Tells [Receiver::delivered] what `done` says is new, then [Receiver::poll].
-    fn poll(_state: &mut Receiver, _now_ms: u64, _done: &Done) -> Option<StreamSideband> {
-        todo!("CLT-127")
+    fn poll(
+        state: &mut Reliable,
+        now_ms: u64,
+        done: &Done,
+        is_empty: bool,
+    ) -> Option<StreamSideband> {
+        if *done != state.told {
+            let mut bytes = done.bytes.wrapping_sub(state.told.bytes) as usize;
+            for at in done.at.iter().flatten() {
+                // both may be from before the link was lost: `rx` never goes back, nor beyond what it has
+                state.rx.delivered(&at.head(), core::mem::take(&mut bytes));
+            }
+            state.told = *done;
+        }
+        if is_empty && state.refused != [0; 2] {
+            // as if the board had asked: `rx` has it send what is missing up to there
+            let [live, backlog] = core::mem::take(&mut state.refused);
+            let backlog = state.rx.is_backfilling().then_some(backlog);
+            state.rx.on_query(live, backlog);
+        }
+        state.rx.poll(now_ms)
     }
 
-    fn poll_at(_state: &Receiver, _done: &Done) -> Option<u64> {
-        todo!("CLT-127")
+    fn poll_at(state: &Reliable, done: &Done, is_empty: bool) -> Option<u64> {
+        if *done != state.told || (is_empty && state.refused != [0; 2]) {
+            return Some(0);
+        }
+        state.rx.poll_at()
     }
+}
+
+/// The board has a counted or reliable stream open: `rx` goes on there, and what is lost goes into the ring.
+#[inline(never)]
+fn receiver_opened(
+    rx: &mut Receiver,
+    opened: &StreamOpened<'_>,
+    is_new: bool,
+    records: &mut Records<'_>,
+) -> Result<(), RouteEnd> {
+    let opened = ww_stream::Opened::from_wire(opened);
+    if opened.live_from.max(opened.resume_from.unwrap_or(0)) > StreamHead::MAX_POS {
+        return Err(malformed());
+    }
+    let cursor = if is_new { None } else { rx.cursor() };
+    let (gaps, ended) = rx.opened(cursor, &opened);
+    if ended.is_some() {
+        // nobody knows how far the session before went
+        records.gap(Missed::UNKNOWN);
+    } else {
+        records.gaps(&gaps);
+    }
+    Ok(())
+}
+
+/// The head of an item, its units and its bytes. [StreamHead::end] of the head doesn't overflow.
+#[inline(never)]
+fn read_item<'i>(event: &mut Routed<'i>) -> Result<(StreamHead, u32, &'i [u8]), RouteEnd> {
+    let head: StreamHead = event.rest.read()?;
+    let data: TailBytes<'i> = event.rest.read()?;
+    let end = head.pos.checked_add(head.units);
+    let units = u32::try_from(head.units).ok();
+    match (end, units) {
+        (Some(end), Some(units)) if end <= StreamHead::MAX_POS => Ok((head, units, data.0)),
+        _ => Err(malformed()),
+    }
+}
+
+fn malformed() -> RouteEnd {
+    RouteEnd(End::Failed(Failure::Malformed))
 }
 
 /// What a record of the ring is: its first byte. The rest is little endian.
@@ -228,11 +388,11 @@ enum Tag {
     Opened,
     /// An item without a position.
     Item,
-    /// An item behind its position (`u64`) and units (`u32`).
+    /// An item behind its [Position].
     ItemAt,
     /// Who lost how much: [Missed] as a `u8` and a `u32`.
     Gap,
-    /// An item was longer than the ring.
+    /// An item was longer than the ring; of a reliable stream its [Position].
     TooLong,
 }
 
@@ -253,17 +413,59 @@ impl Tag {
     }
 }
 
-/// Bytes of an item's position and units in front of it.
+/// Bytes of a [Position] in front of an item.
 const POSITION_LEN: usize = 12;
+/// Bytes of a [Tag::Gap] in the ring.
+const GAP_LEN: usize = RECORD_HEAD_LEN + 6;
 /// A gap of an unknown length: no gap is that long.
 const UNKNOWN: u32 = u32::MAX;
 
-/// Where an item is in a counted or reliable stream.
+/// Where an item is in a reliable stream.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 #[doc(hidden)]
 pub struct Position {
-    pub(super) pos: u64,
-    pub(super) units: u32,
+    /// At most [StreamHead::MAX_POS].
+    pos: u64,
+    units: u32,
+    run: Run,
+}
+
+impl Position {
+    /// In the bytes of `pos`: the item is of the backlog.
+    const BACKLOG: u64 = 1 << 63;
+
+    fn to_bytes(self) -> [u8; POSITION_LEN] {
+        let run = match self.run {
+            Run::Live => 0,
+            Run::Backfill => Self::BACKLOG,
+        };
+        let mut bytes = [0; POSITION_LEN];
+        let (pos, units) = bytes.split_at_mut(8);
+        pos.copy_from_slice(&(self.pos | run).to_le_bytes());
+        units.copy_from_slice(&self.units.to_le_bytes());
+        bytes
+    }
+
+    fn from_bytes(bytes: &[u8; POSITION_LEN]) -> Self {
+        let [a, b, c, d, e, f, g, h, units @ ..] = *bytes;
+        let pos = u64::from_le_bytes([a, b, c, d, e, f, g, h]);
+        Self {
+            pos: pos & !Self::BACKLOG,
+            units: u32::from_le_bytes(units),
+            run: if pos & Self::BACKLOG == 0 {
+                Run::Live
+            } else {
+                Run::Backfill
+            },
+        }
+    }
+
+    fn head(&self) -> StreamHead {
+        StreamHead {
+            units: self.units.into(),
+            ..StreamHead::at(self.pos)
+        }
+    }
 }
 
 /// The loop's side of the ring: puts items into it, and what is missing in front of them.
@@ -288,37 +490,69 @@ struct Pending {
 }
 
 impl Records<'_> {
-    /// Whether an item of `len` bytes with a position fits now.
-    #[expect(dead_code, reason = "the reliable stream of CLT-127 asks")]
-    pub(super) fn has_room(&self, len: usize) -> bool {
-        self.pending.dropped == 0
-            && self.pending.gap.is_none()
-            && len + POSITION_LEN < self.ring.room()
+    /// Whether an item of `len` bytes with a position, and a gap in front of it, ever fit.
+    fn can_hold(&self, len: usize) -> bool {
+        RECORD_HEAD_LEN + 1 + POSITION_LEN + len + GAP_LEN <= self.ring.capacity()
+    }
+
+    /// Whether an item of `len` bytes with a position, and a gap in front of it, fit now.
+    fn has_room(&mut self, len: usize) -> bool {
+        self.tell_missing() && 1 + POSITION_LEN + len + GAP_LEN <= self.ring.room()
     }
 
     /// Adds an item, behind what is missing before it. Without room it is dropped, and its units are counted.
-    pub(super) fn item(&mut self, at: Option<Position>, data: &[u8], units: u32) {
+    fn item(&mut self, at: Option<Position>, data: &[u8], units: u32) {
         let is_told = self.tell_missing();
         let pushed = match at {
             _ if !is_told => Pushed::Full,
             None => self.push(Tag::Item, &[data]),
-            Some(at) => {
-                let (pos, units) = (at.pos.to_le_bytes(), at.units.to_le_bytes());
-                self.push(Tag::ItemAt, &[&pos, &units, data])
-            }
+            Some(at) => self.push(Tag::ItemAt, &[&at.to_bytes(), data]),
         };
         let is_dropped = match pushed {
             Pushed::Stored | Pushed::Stale => false,
-            Pushed::TooLong => self.push(Tag::TooLong, &[]) != Pushed::Stored,
+            Pushed::TooLong => self.push(Tag::TooLong, &[]) == Pushed::Full,
             Pushed::Full => true,
         };
         if is_dropped {
-            self.pending.dropped = self.pending.dropped.saturating_add(units).min(UNKNOWN - 1);
+            let dropped = self.pending.dropped.saturating_add(units);
+            self.pending.dropped = dropped.min(UNKNOWN - 1);
+        }
+    }
+
+    /// Says that the item at `at` never fits. [has_room](Self::has_room) said that there is room for this.
+    fn too_long(&mut self, at: Position) {
+        self.push(Tag::TooLong, &[&at.to_bytes()]);
+    }
+
+    /// Adds the gaps that were found at once, those with one cause as one.
+    fn gaps(&mut self, gaps: &Gaps) {
+        let mut last: Option<(Cause, u64)> = None;
+        for gap in gaps.iter() {
+            last = match last {
+                Some((cause, units)) if cause == gap.cause => {
+                    Some((cause, units.saturating_add(gap.units)))
+                }
+                other => {
+                    self.lost(other);
+                    Some((gap.cause, gap.units))
+                }
+            };
+        }
+        self.lost(last);
+    }
+
+    fn lost(&mut self, lost: Option<(Cause, u64)>) {
+        if let Some((cause, units)) = lost {
+            let units = u32::try_from(units).unwrap_or(UNKNOWN);
+            self.gap(Missed {
+                units: Some(units.min(UNKNOWN - 1)),
+                by: cause.into(),
+            });
         }
     }
 
     /// Adds a gap. Without room it waits for the next item; one that waits already is told as one of unknown length.
-    pub(super) fn gap(&mut self, missed: Missed) {
+    fn gap(&mut self, missed: Missed) {
         if self.tell_missing() && self.push_gap(missed) {
             return;
         }
@@ -357,7 +591,7 @@ impl Records<'_> {
 
     fn push(&mut self, tag: Tag, parts: &[&[u8]]) -> Pushed {
         let tag = [tag as u8];
-        let mut all: [&[u8]; 4] = [&tag, &[], &[], &[]];
+        let mut all: [&[u8]; 3] = [&tag, &[], &[]];
         for (to, part) in all.iter_mut().skip(1).zip(parts) {
             *to = part;
         }
@@ -367,19 +601,23 @@ impl Records<'_> {
 
 /// What the task is done with since the stream was opened: a reliable stream acknowledges it.
 #[doc(hidden)]
-#[derive(Copy, Clone, Debug)]
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub struct Done {
-    /// The newest item it is done with, `None` before the first one.
-    pub(super) at: Option<Position>,
+    /// The newest item it is done with, of the live run and of the backlog: after a reconnect both come at once.
+    at: [Option<Position>; 2],
     /// Bytes of all of them, wraps.
-    pub(super) bytes: u32,
+    bytes: u32,
 }
 
 impl Done {
-    const NONE: Self = Self { at: None, bytes: 0 };
+    const NONE: Self = Self {
+        at: [None; 2],
+        bytes: 0,
+    };
 }
 
-/// A stream to read, for a `static`: items wait in `BYTES` bytes for the task, each with up to 24 more in front.
+/// A stream to read, for a `static`: items wait in `BYTES` bytes for the task, each with up to 24 more in front. The
+/// board has at most half of `BYTES` of a reliable stream's items on their way.
 /// `ARGS` bytes hold the arguments, which are sent again after a reconnect.
 ///
 /// - Its loop has it in its list: [PeerLink::with_routes](super::PeerLink::with_routes).
@@ -409,6 +647,12 @@ impl<S: StreamOf, const BYTES: usize, const ARGS: usize> Stream<S, BYTES, ARGS> 
         reason = "a static is made by a const fn, which a `Default` can't be"
     )]
     pub const fn new() -> Self {
+        const {
+            assert!(
+                BYTES >= RECORD_HEAD_LEN + 1 + POSITION_LEN + GAP_LEN,
+                "a ring has room for a gap and the position of an item"
+            );
+        };
         Self {
             door: Door::new(),
             args: ArgsCell::new(),
@@ -428,6 +672,17 @@ impl<S: StreamOf, const BYTES: usize, const ARGS: usize> Stream<S, BYTES, ARGS> 
 
     fn done(&self) -> Done {
         critical_section::with(|cs| self.done.borrow(cs).get())
+    }
+
+    fn is_empty(&self) -> bool {
+        let ring: &RecordRing = &self.records;
+        ring.len() == 0
+    }
+
+    /// When the loop has something to do for it, in ms, 0 for now.
+    fn poll_at(&self) -> Option<u64> {
+        let state = self.state.lend()?;
+        S::Delivery::poll_at(&state.delivery, &self.done(), self.is_empty())
     }
 
     /// Runs `f` with the state of the loop and the writing side of the ring, which the loop alone takes.
@@ -503,8 +758,7 @@ impl<S: StreamOf, const BYTES: usize, const ARGS: usize> Route for Stream<S, BYT
             if S::VALUE_IS_RESULT && !result.is_empty() && is_err(result) {
                 return Err(RouteEnd(End::Own));
             }
-            S::Delivery::opened(delivery, &opened, is_new, records);
-            Ok(())
+            S::Delivery::opened(delivery, &opened, is_new, records)
         })
         .unwrap_or(Ok(()))
     }
@@ -544,9 +798,10 @@ impl<S: StreamOf, const BYTES: usize, const ARGS: usize> Route for Stream<S, BYT
         received.unwrap_or(Ok(()))
     }
 
-    /// Only an acknowledgement, which [poll_timeout](Route::poll_timeout) names.
+    /// The task took something, or the board waits for an answer. An acknowledgement that can wait is named by
+    /// [poll_timeout](Route::poll_timeout): the loop asks this one whenever a task woke it, and that one after it.
     fn has_work(&self) -> bool {
-        false
+        self.poll_at() == Some(0)
     }
 
     fn next<'r>(
@@ -557,7 +812,10 @@ impl<S: StreamOf, const BYTES: usize, const ARGS: usize> Route for Stream<S, BYT
         scratch: &mut [u8],
     ) -> Option<RouteMessage<'r>> {
         let mut state = self.state.lend()?;
-        let sideband = S::Delivery::poll(&mut state.delivery, now / 1000, &self.done())?;
+        // the loop asks a little early: not yet due here, it would ask again at once
+        let now_ms = now.latest_due() / 1000;
+        let sideband =
+            S::Delivery::poll(&mut state.delivery, now_ms, &self.done(), self.is_empty())?;
         let len_max = len_max.min(scratch.len());
         let out = scratch.get_mut(..len_max)?;
         let len = write_stream(out, 0, path, &StreamKind::Sideband(sideband), &[]).ok()?;
@@ -565,9 +823,7 @@ impl<S: StreamOf, const BYTES: usize, const ARGS: usize> Route for Stream<S, BYT
     }
 
     fn poll_timeout(&self) -> Option<u64> {
-        let state = self.state.lend()?;
-        let at = S::Delivery::poll_at(&state.delivery, &self.done())?;
-        Some(at.saturating_mul(1000))
+        Some(self.poll_at()?.saturating_mul(1000))
     }
 }
 
@@ -591,8 +847,8 @@ pub(super) fn write_stream(
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct Missed {
-    /// How many units, items of a plain stream; `None` when nobody can know: a plain stream was open again after the
-    /// link was lost.
+    /// How many units, items of a plain stream; `None` when nobody can know: the link was lost, and the stream is a
+    /// plain one, or the board started it anew.
     pub units: Option<u32>,
     /// Who lost them.
     pub by: MissedBy,
@@ -625,6 +881,12 @@ impl From<Cause> for MissedBy {
 }
 
 impl Missed {
+    /// The link was lost, and nobody knows what the board sent meanwhile.
+    const UNKNOWN: Self = Self {
+        units: None,
+        by: MissedBy::Link,
+    };
+
     /// From the content of a [Tag::Gap].
     fn read(record: &[u8]) -> Option<Self> {
         const ALL: [MissedBy; 4] = [
@@ -768,29 +1030,32 @@ impl<'p, S: StreamOf> StreamReader<'p, S> {
 
     /// The task is done with the item it had.
     fn leave_taken(&mut self) {
-        if !core::mem::take(&mut self.is_taken) {
-            return;
+        if core::mem::take(&mut self.is_taken) {
+            self.leave();
         }
+    }
+
+    /// Drops the oldest record. The loop acknowledges it if it has a position.
+    fn leave(&mut self) {
         let item = self.oldest().and_then(|(tag, rest)| {
             let (at, item) = rest.split_first_chunk::<POSITION_LEN>()?;
-            let (pos, units) = at.split_first_chunk::<8>()?;
-            (tag == Tag::ItemAt).then_some((
-                Position {
-                    pos: u64::from_le_bytes(*pos),
-                    units: u32::from_le_bytes(units.try_into().ok()?),
-                },
-                item.len(),
-            ))
+            matches!(tag, Tag::ItemAt | Tag::TooLong)
+                .then(|| (Position::from_bytes(at), item.len()))
         });
         self.records.pop();
         if let Some((at, len)) = item {
             critical_section::with(|cs| {
-                let done = self.done.borrow(cs);
-                let bytes = done.get().bytes.wrapping_add(len as u32);
-                done.set(Done {
-                    at: Some(at),
-                    bytes,
-                });
+                let cell = self.done.borrow(cs);
+                let mut done = cell.get();
+                let [live, backlog] = &mut done.at;
+                let newest = match at.run {
+                    Run::Live => live,
+                    Run::Backfill => backlog,
+                };
+                *newest = Some(at);
+                // a ring is shorter than 64 KB
+                done.bytes = done.bytes.wrapping_add(len as u32);
+                cell.set(done);
             });
             self.ticket.wake_loop();
         }
@@ -811,7 +1076,7 @@ impl<'p, S: StreamOf> StreamReader<'p, S> {
             Tag::Gap => Err(Missed::read(rest).map_or(StreamError::Malformed, StreamError::Missed)),
             Tag::TooLong => Err(StreamError::Malformed),
         };
-        self.records.pop();
+        self.leave();
         gap
     }
 
@@ -859,5 +1124,20 @@ impl<'p, C> Caller<'p, C> {
             is_skipped: false,
             stream: PhantomData,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_position_keeps_its_run() {
+        for run in [Run::Live, Run::Backfill] {
+            for (pos, units) in [(0, 0), (1 << 33, 7), (StreamHead::MAX_POS, u32::MAX)] {
+                let at = Position { pos, units, run };
+                assert_eq!(Position::from_bytes(&at.to_bytes()), at);
+            }
+        }
     }
 }

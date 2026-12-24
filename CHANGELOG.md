@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- A server frees the memory of each connection that ended, not only at its shutdown (SRV-114). See `wire_weaver_server`.
 - The USB API id names the device's board, `b=b135b`; hosts, the hub and `ww list` show it (SRV-112). See `wire_weaver`.
 - A device sends its own API crate's definitions whole; a root can leave them out (INT-31). See `wire_weaver_core`.
 

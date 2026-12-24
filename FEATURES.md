@@ -802,6 +802,12 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   `ww_device/src/tests.rs` (`a_busy_server_does_not_hold_up_the_flush_of_another`).
   Portwright (B153A, 23 Dec 2026), calls over WebSocket beside `ww usb-loopback`: 154 of 154 answered, 66 to 114 ms
   while the device sends, 348 ms at most; up to 1.8 s before.
+- ✅ **SRV-114 An ended connection leaves nothing behind** — `Server` kept a waker of every connection it ever served
+  until its shutdown, and a waker keeps the memory of its task: a server that ran long grew with each client that came
+  and went, and searched the whole list at each poll. A connection now holds a watch on the server's stage and takes
+  its waker along when it ends. `MountCell` drops the senders of ended `presence_changes` streams when a new one
+  opens, not only at the next mount. Pointers: `wire_weaver_server/src/lifecycle.rs` (`Watch`),
+  `wire_weaver/src/slot.rs`, `tests/connection_memory` (`ended_connections_hold_nothing`).
 - 💡 **SRV-41 Fewer wakes on the hub path** — The tunnel costs two extra process wakes per message (client, hub, client).
   16 B round trips over USB FS are 15 % (portwright) and 23 % (b200) fewer than direct on an idle PC (median of 7
   rounds), and 3.5 % and 12.6 % fewer under load. The hub's own USB round trip equals direct (480 µs against 510-600

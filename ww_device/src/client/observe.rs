@@ -38,9 +38,9 @@ use ww_client_server::observe::{
 use ww_client_server::util::{Routed, RoutedKind};
 use ww_client_server::ww_si::{Bytes, Count, Micros, Second, units};
 use ww_link::WireVersion;
+use ww_stream::batch::MAX_BATCH;
 
 use super::error::Failure;
-use super::lend::LendCell;
 use super::ring::{Pushed, RECORD_HEAD_LEN, Reader, RecordRing, Writer};
 use super::route::{Door, End, RouteEnd, RouteMessage, RoutePath, Ticket, sealed};
 use super::{Caller, Route, RouteError};
@@ -103,6 +103,20 @@ fn read_value<T: Observable>(
     slots.read_slot::<T>(index)
 }
 
+/// The samples of a batch, whose number the board says: decoding them takes time, not bytes.
+///
+/// # Errors
+///
+/// When there are more than a board can have in one.
+fn checked<'i, T: SeriesColumns<'i>>(
+    samples: Series<'i, T>,
+) -> Result<Series<'i, T>, shrink_wrap::Error> {
+    if samples.len() > MAX_BATCH {
+        return Err(shrink_wrap::Error::MalformedSeries);
+    }
+    Ok(samples)
+}
+
 /// Of a batch the last sample.
 fn read_newest<T: Observable + for<'i> SeriesColumns<'i> + 'static>(
     slots: &mut OptionAnyVecIter<'_>,
@@ -111,7 +125,7 @@ fn read_newest<T: Observable + for<'i> SeriesColumns<'i> + 'static>(
     match slots.read_slot::<Batched<'_, T>>(index)? {
         None => Ok(None),
         Some(Batched::One(value)) => Ok(Some(value)),
-        Some(Batched::Samples(samples)) => samples.try_iter().last().transpose(),
+        Some(Batched::Samples(samples)) => checked(samples)?.try_iter().last().transpose(),
     }
 }
 
@@ -283,11 +297,19 @@ impl<'i> Update<'i> {
 /// After a lost link the loop asks for it again, and the board sends its value then. Until then the value here can be
 /// old, see [Watch::is_open]. A task that opens it again starts without a value: it never gets the one that the task
 /// before left.
+///
+/// With [ObserveMode::OnChange] a change that is lost on the way isn't sent again: the value stays old until the next
+/// change. [ObserveMode::OnChangeOrBeat] sends it again after its `max`.
+///
+/// A value is copied in critical sections, so `T` is at most 256 bytes.
 pub struct Observed<T> {
     door: Door,
     asking: Asking<T>,
     value: Mutex<RefCell<Newest<T>>>,
 }
+
+/// Bytes of the largest `T` of an [Observed].
+const VALUE_SIZE_MAX: usize = 256;
 
 /// The value of an [Observed].
 struct Newest<T> {
@@ -296,7 +318,7 @@ struct Newest<T> {
     is_seen: bool,
     /// Changes with every task that opens the route.
     epoch: u16,
-    /// The epoch that the board has it open for: a value for the task before is dropped.
+    /// The epoch that the board was asked for: a value for the task before is dropped.
     opened: u16,
 }
 
@@ -307,6 +329,12 @@ impl<T> Observed<T> {
         reason = "a static is made by a const fn, which a `Default` can't be"
     )]
     pub const fn new() -> Self {
+        const {
+            assert!(
+                size_of::<T>() <= VALUE_SIZE_MAX,
+                "an observed value has at most 256 bytes"
+            );
+        };
         Self {
             door: Door::new(),
             asking: Asking::new(),
@@ -385,15 +413,16 @@ impl<T: Observable> Route for Observed<T> {
         path: &[ResourceIndex],
         out: &mut [u8],
     ) -> Result<usize, shrink_wrap::Error> {
+        // here and first: the next task can come before the answer, or before the next line
+        critical_section::with(|cs| {
+            let mut newest = self.value.borrow_ref_mut(cs);
+            newest.opened = newest.epoch;
+        });
         self.asking.write_open(seq, path, out)
     }
 
     /// `value` is an `ObserveGranted`: a refusal of this index ends the route.
     fn opened(&self, _now: u64, value: &[u8]) -> Result<(), RouteEnd> {
-        critical_section::with(|cs| {
-            let mut newest = self.value.borrow_ref_mut(cs);
-            newest.opened = newest.epoch;
-        });
         self.asking.opened(value)
     }
 
@@ -524,30 +553,65 @@ impl<T: Observable> Watch<'_, T> {
 const SAMPLE_LEN_MAX: usize = 64;
 
 /// Every sample of a property declared `+batched`, for a `static`: they wait in `BYTES` bytes for the task, each with
-/// its time and 3 bytes more. A full ring drops the newest samples and counts them.
+/// its time and 3 bytes more. A full ring drops the newest samples and counts them. The next one that fits says how
+/// many are missing in front of it, in 4 bytes more; a task that took all samples hears of them at once.
 ///
 /// Used as an [Observed], with [ObserveMode::Samples]. After a lost link the loop asks for them again. Samples that
 /// were lost on the way or taken without a link are not counted: their times show the gap.
 ///
-/// A sample is at most 64 bytes long, with its time, and fits into the ring. A longer one ends the route with
-/// [CallError::TooLong].
+/// A sample is at most 64 bytes long, with its time, and fits into the ring with these 7 bytes. A longer one ends the
+/// route with [CallError::TooLong].
 ///
 /// [CallError::TooLong]: super::CallError::TooLong
 pub struct Samples<T, const BYTES: usize> {
     door: Door,
     asking: Asking<T>,
-    /// A record per sample: its time and value, or how many are missing here.
+    /// A record per sample: its time and value, and how many are missing in front of it.
     records: RecordRing<[u8; BYTES]>,
-    /// Of the loop.
-    state: LendCell<SampleState>,
+    dropped: Dropped,
+    /// Of the loop: the epoch of the reader that the board was asked for.
+    asked_for: Mutex<Cell<u16>>,
 }
 
-/// What the loop keeps of [Samples].
-struct SampleState {
-    /// Of the reader the board has it open for.
-    epoch: u16,
-    /// Samples dropped since the last record.
-    missed: u32,
+/// Samples dropped since the last record of the ring, for the reader of an epoch.
+///
+/// They wait for the next sample, or for a task that took all. Records of their own would take the room that a sample
+/// needs, and a slow task would get no sample anymore.
+struct Dropped(Mutex<Cell<(u16, u32)>>);
+
+impl Dropped {
+    const fn new() -> Self {
+        Self(Mutex::new(Cell::new((0, 0))))
+    }
+
+    /// None yet, for the new reader of `epoch`.
+    fn restart(&self, epoch: u16) {
+        critical_section::with(|cs| self.0.borrow(cs).set((epoch, 0)));
+    }
+
+    /// Counts `more`, unless their reader is gone.
+    fn add(&self, epoch: u16, more: u32) {
+        critical_section::with(|cs| {
+            let cell = self.0.borrow(cs);
+            let (of, count) = cell.get();
+            if of == epoch {
+                cell.set((of, count.saturating_add(more)));
+            }
+        });
+    }
+
+    /// The count, which whoever takes it tells.
+    fn take(&self, epoch: u16) -> u32 {
+        critical_section::with(|cs| {
+            let cell = self.0.borrow(cs);
+            let (of, count) = cell.get();
+            if of != epoch {
+                return 0;
+            }
+            cell.set((of, 0));
+            count
+        })
+    }
 }
 
 impl<T, const BYTES: usize> Samples<T, BYTES> {
@@ -557,14 +621,18 @@ impl<T, const BYTES: usize> Samples<T, BYTES> {
         reason = "a static is made by a const fn, which a `Default` can't be"
     )]
     pub const fn new() -> Self {
+        const {
+            assert!(
+                BYTES > RECORD_HEAD_LEN + 1 + GAP_LEN,
+                "a ring has room for a sample behind a gap"
+            );
+        };
         Self {
             door: Door::new(),
             asking: Asking::new(),
             records: RecordRing::new(),
-            state: LendCell::new(SampleState {
-                epoch: 0,
-                missed: 0,
-            }),
+            dropped: Dropped::new(),
+            asked_for: Mutex::new(Cell::new(0)),
         }
     }
 }
@@ -575,48 +643,43 @@ impl<T, const BYTES: usize> Samples<T, BYTES> {
 enum Tag {
     /// The serialized time and value of a sample.
     Sample,
-    /// How many samples are missing here, a `u32` in little endian.
-    Missed,
+    /// The same, behind how many samples are missing in front of it.
+    AfterGap,
 }
+
+/// Bytes of the count in a [Tag::AfterGap], a `u32` in little endian.
+const GAP_LEN: usize = 4;
 
 /// The loop's side of the ring of [Samples].
 struct Records<'r> {
     writer: Writer<'r>,
-    state: &'r mut SampleState,
+    dropped: &'r Dropped,
+    /// Of the reader that the board was asked for.
+    epoch: u16,
     /// Bytes of the longest sample.
     len_max: usize,
 }
 
 impl Records<'_> {
-    fn push(&mut self, tag: Tag, content: &[u8]) -> Pushed {
-        self.writer.push(self.state.epoch, &[&[tag as u8], content])
+    /// Counts samples that were dropped.
+    fn missed(&self, count: u32) {
+        self.dropped.add(self.epoch, count);
     }
 
-    /// Adds `count` samples that the board dropped.
-    fn missed(&mut self, count: u32) {
-        self.state.missed = self.state.missed.saturating_add(count);
-        self.tell_missed();
-    }
-
-    /// Whether everything missing is in the ring.
-    fn tell_missed(&mut self) -> bool {
-        let missed = self.state.missed;
-        let is_told = missed == 0 || self.push(Tag::Missed, &missed.to_le_bytes()) != Pushed::Full;
-        if is_told {
-            self.state.missed = 0;
-        }
-        is_told
-    }
-
-    /// Adds a serialized sample, behind what is missing before it. Without room it is dropped and counted.
+    /// Adds a serialized sample, with what is missing in front of it. Without room it is dropped and counted.
     fn sample(&mut self, sample: &[u8]) -> Pushed {
-        let pushed = if self.tell_missed() {
-            self.push(Tag::Sample, sample)
+        // taken first: a task on a higher priority would tell it once more
+        let missed = self.dropped.take(self.epoch);
+        let gap: [u8; GAP_LEN] = missed.to_le_bytes();
+        let pushed = if missed == 0 {
+            self.writer
+                .push(self.epoch, &[&[Tag::Sample as u8], sample])
         } else {
-            Pushed::Full
+            self.writer
+                .push(self.epoch, &[&[Tag::AfterGap as u8], &gap, sample])
         };
-        if pushed == Pushed::Full {
-            self.state.missed = self.state.missed.saturating_add(1);
+        if pushed != Pushed::Stored {
+            self.missed(missed.saturating_add(1));
         }
         pushed
     }
@@ -626,12 +689,12 @@ impl Records<'_> {
         &mut self,
         t: Option<Second>,
         value: &T,
-    ) -> Result<(), RouteEnd> {
+    ) -> Result<Pushed, RouteEnd> {
         let mut buf = [0; SAMPLE_LEN_MAX];
         // it was just read, so the one thing that can fail is the room for it
         let pushed = match write_sample(&mut buf, t, value) {
-            Ok(sample) => self.sample(sample),
-            Err(_) => Pushed::TooLong,
+            Ok(sample) if sample.len() <= self.len_max => self.sample(sample),
+            _ => Pushed::TooLong,
         };
         if pushed == Pushed::TooLong {
             return Err(RouteEnd(End::Failed(Failure::TooLong {
@@ -639,7 +702,7 @@ impl Records<'_> {
                 max: Bytes::new(u32::try_from(self.len_max).unwrap_or(u32::MAX)),
             })));
         }
-        Ok(())
+        Ok(pushed)
     }
 }
 
@@ -668,14 +731,13 @@ impl<T: Observable + for<'i> SeriesColumns<'i>, const BYTES: usize> Route for Sa
         path: &[ResourceIndex],
         out: &mut [u8],
     ) -> Result<usize, shrink_wrap::Error> {
+        // as of an [Observed]
+        let ring: &RecordRing = &self.records;
+        critical_section::with(|cs| self.asked_for.borrow(cs).set(ring.epoch()));
         self.asking.write_open(seq, path, out)
     }
 
     fn opened(&self, _now: u64, value: &[u8]) -> Result<(), RouteEnd> {
-        let ring: &RecordRing = &self.records;
-        if let Some(mut state) = self.state.lend() {
-            state.epoch = ring.epoch();
-        }
         self.asking.opened(value)
     }
 
@@ -687,12 +749,8 @@ impl<T: Observable + for<'i> SeriesColumns<'i>, const BYTES: usize> Route for Sa
         self.asking.write_close(path, out)
     }
 
-    /// The samples in the ring stay for the task.
-    fn lost(&self, is_kept: bool) {
-        if !is_kept && let Some(mut state) = self.state.lend() {
-            state.missed = 0;
-        }
-    }
+    /// The samples in the ring stay for the task, and what is missing behind them. The loop has nothing to forget.
+    fn lost(&self, _is_kept: bool) {}
 
     /// Splits a batch into samples with their times, from the update's `sample_times`; a batch with another number of
     /// times than samples is malformed. The board's `missed` counts too.
@@ -706,13 +764,14 @@ impl<T: Observable + for<'i> SeriesColumns<'i>, const BYTES: usize> Route for Sa
         (property.slots)(&mut update.slots, property.index)?;
         let batch = update.slots.read_slot::<Batched<'_, T>>(property.index)?;
         let ring: &RecordRing = &self.records;
-        let (Some(mut state), Some(writer)) = (self.state.lend(), ring.writer()) else {
+        let Some(writer) = ring.writer() else {
             return Ok(());
         };
         let mut records = Records {
             writer,
-            state: &mut state,
-            len_max: SAMPLE_LEN_MAX.min(BYTES.saturating_sub(RECORD_HEAD_LEN + 1)),
+            dropped: &self.dropped,
+            epoch: critical_section::with(|cs| self.asked_for.borrow(cs).get()),
+            len_max: SAMPLE_LEN_MAX.min(BYTES.saturating_sub(RECORD_HEAD_LEN + 1 + GAP_LEN)),
         };
         records.missed(update.missed);
         let added = add(&mut records, batch, update.t, update.times);
@@ -739,7 +798,7 @@ impl<T: Observable + for<'i> SeriesColumns<'i>, const BYTES: usize> Route for Sa
     }
 }
 
-/// Puts the samples of `batch` into the ring.
+/// Puts the samples of `batch` into the ring, up to the first one without room: the rest is only counted.
 fn add<'i, T: Observable + SeriesColumns<'i>>(
     records: &mut Records<'_>,
     batch: Option<Batched<'i, T>>,
@@ -748,14 +807,20 @@ fn add<'i, T: Observable + SeriesColumns<'i>>(
 ) -> Result<(), RouteEnd> {
     let samples = match batch {
         None => return Ok(()),
-        Some(Batched::One(value)) => return records.value(t, &value),
-        Some(Batched::Samples(samples)) => samples,
+        Some(Batched::One(value)) => return records.value(t, &value).map(|_pushed| ()),
+        Some(Batched::Samples(samples)) => checked(samples)?,
     };
     let times = times
         .filter(|times| times.len() == samples.len())
         .ok_or(shrink_wrap::Error::MalformedSeries)?;
+    // at most `MAX_BATCH`
+    let mut left = samples.len() as u32;
     for (value, t) in samples.try_iter().zip(times.try_iter()) {
-        records.value(Some(t?), &value?)?;
+        left = left.saturating_sub(1);
+        if records.value(Some(t?), &value?)? != Pushed::Stored {
+            records.missed(left);
+            break;
+        }
     }
     Ok(())
 }
@@ -773,7 +838,8 @@ pub struct Sample<T> {
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum SampleError {
-    /// This many samples are missing here, dropped by the full ring or by the board. The next call goes on after them.
+    /// This many samples are missing here, dropped by the full ring or by the board. The next call goes on after
+    /// them.
     ///
     /// The board counts per level: what it dropped of the level's other observed properties is in it too.
     Missed(u32),
@@ -787,22 +853,28 @@ pub struct SampleReader<'p, T> {
     records: Reader<'p>,
     ticket: Ticket<'p>,
     refused: &'p Mutex<Cell<Option<ObserveRefused>>>,
+    dropped: &'p Dropped,
+    /// Of this reader.
+    epoch: u16,
+    /// Whether the task knows what is missing in front of the oldest record.
+    is_gap_told: bool,
     sample: PhantomData<fn() -> T>,
 }
 
-/// Reads a record of the ring; the loop wrote it.
-fn read_record<T: Observable>(
-    record: &[u8],
-) -> Result<Result<Sample<T>, SampleError>, shrink_wrap::Error> {
+/// Reads a record of the ring, which the loop wrote: how many samples are missing in front of it, and the sample.
+fn read_record<T: Observable>(record: &[u8]) -> Result<(u32, Sample<T>), shrink_wrap::Error> {
     let mut rd = BufReader::new(record);
-    if rd.read_u8()? == Tag::Missed as u8 {
-        return Ok(Err(SampleError::Missed(rd.read_u32()?)));
-    }
-    // the content was serialized by itself
-    let mut rd = BufReader::new(record.get(1..).unwrap_or(&[]));
+    let is_after_gap = rd.read_u8()? == Tag::AfterGap as u8;
+    let (missed, head_len) = if is_after_gap {
+        (rd.read_u32()?, 1 + GAP_LEN)
+    } else {
+        (0, 1)
+    };
+    // the sample was serialized by itself
+    let mut rd = BufReader::new(record.get(head_len..).unwrap_or(&[]));
     let t = rd.read()?;
     let value = rd.read()?;
-    Ok(Ok(Sample { value, t }))
+    Ok((missed, Sample { value, t }))
 }
 
 impl<T: Observable> SampleReader<'_, T> {
@@ -819,13 +891,35 @@ impl<T: Observable> SampleReader<'_, T> {
             if let Some(record) = self.records.record(0) {
                 return Poll::Ready(Ok(read_record(record)));
             }
-            end.map_or(Poll::Pending, |end| Poll::Ready(Err(end)))
+            let missed = self.missed_at_end();
+            if missed > 0 {
+                return Poll::Ready(Err(SampleError::Missed(missed)));
+            }
+            end.map_or(Poll::Pending, |end| {
+                Poll::Ready(Err(SampleError::Ended(ended(end, self.refused))))
+            })
         })
-        .await
-        .map_err(|end| SampleError::Ended(ended(end, self.refused)))?;
+        .await?;
+        if let Ok((missed @ 1.., _)) = read
+            && !self.is_gap_told
+        {
+            self.is_gap_told = true;
+            return Err(SampleError::Missed(missed));
+        }
+        self.is_gap_told = false;
         self.records.pop();
-        // a value that doesn't read what it wrote
-        read.unwrap_or(Err(SampleError::Missed(1)))
+        // a value that doesn't read what it wrote is a missing one
+        read.map_or(Err(SampleError::Missed(1)), |(_, sample)| Ok(sample))
+    }
+
+    /// Takes the count of what is missing behind the last sample, 0 while there is one: that one comes first.
+    fn missed_at_end(&self) -> u32 {
+        critical_section::with(|_cs| {
+            if self.records.record(0).is_some() {
+                return 0;
+            }
+            self.dropped.take(self.epoch)
+        })
     }
 
     /// Whether the board sends them: `false` before its answer, and while there is no link.
@@ -882,17 +976,22 @@ impl<'p, C> Caller<'p, C> {
             .door
             .open(self.pool, RoutePath::new(path), since, || {
                 let mut records = ring.reader().ok_or(RouteError::InUse)?;
-                records.restart();
+                let epoch = records.restart();
+                samples.dropped.restart(epoch);
                 samples
                     .asking
                     .ask(property, ObserveMode::Samples { every, max_age });
-                reader = Some(records);
+                reader = Some((records, epoch));
                 Ok(())
             })?;
+        let (records, epoch) = reader.ok_or(RouteError::InUse)?;
         Ok(SampleReader {
-            records: reader.ok_or(RouteError::InUse)?,
+            records,
             ticket,
             refused: &samples.asking.refused,
+            dropped: &samples.dropped,
+            epoch,
+            is_gap_told: false,
             sample: PhantomData,
         })
     }

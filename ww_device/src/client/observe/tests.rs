@@ -238,17 +238,127 @@ fn a_full_ring_counts_what_it_drops() {
         assert!(run::receive(&list, 0, &update(None, None, &one)));
     };
     (0..SENT).for_each(send);
-    let mut kept = 0;
-    while let Some(read) = now(reader.next()) {
-        assert_eq!(read.map(|sample| sample.value), Ok(kept));
-        kept += 1;
-    }
+    let (kept, missed) = take_all(&mut reader);
     assert!((1..SENT).contains(&kept), "{kept} samples fit");
+    assert_eq!(missed, u32::from(SENT - kept));
     send(SENT);
-    let missed = SampleError::Missed(u32::from(SENT - kept));
-    assert_eq!(now(reader.next()), Some(Err(missed)));
     let next = now(reader.next()).unwrap();
     assert_eq!(next.map(|sample| sample.value), Ok(SENT));
+}
+
+/// Reads samples that count up from 0: how many there are, and how many are missing behind them.
+fn take_all(reader: &mut SampleReader<'_, u16>) -> (u16, u32) {
+    let mut kept = 0;
+    let mut missed = 0;
+    while let Some(read) = now(reader.next()) {
+        match read {
+            Ok(sample) if missed == 0 => {
+                assert_eq!(sample.value, kept);
+                kept += 1;
+            }
+            Err(SampleError::Missed(count)) if missed == 0 => missed = count,
+            other => panic!("{other:?} behind {missed} missing ones"),
+        }
+    }
+    (kept, missed)
+}
+
+#[test]
+fn a_batch_longer_than_the_ring_is_counted_to_its_end() {
+    let values: Vec<u16> = (0..30).collect();
+    let batch = slot(&Batched::Samples(Series::new(&values)));
+    let (pool, samples) = (Pool1::with_clock(NoClock), Samples::<u16, 32>::new());
+    let list: [&dyn Route; 1] = [&samples];
+    let _routes = Routes::new(pool.shared(), &list);
+    let mut reader = sample(&pool, &samples);
+    answer(&list, &[]);
+    run::receive(&list, 0, &update(None, Some(&times(30)), &batch));
+    let (kept, missed) = take_all(&mut reader);
+    assert!((1..30).contains(&kept), "{kept} samples fit");
+    assert_eq!(u32::from(kept) + missed, 30);
+}
+
+#[test]
+fn a_batch_longer_than_any_board_makes_is_malformed() {
+    for (len, wanted) in [(MAX_BATCH, Ok(5)), (MAX_BATCH + 1, Err(malformed()))] {
+        let (pool, observed) = (Pool1::with_clock(NoClock), Observed::<u16>::new());
+        let list: [&dyn Route; 1] = [&observed];
+        let _routes = Routes::new(pool.shared(), &list);
+        let property = Property::batched(0, no_slots);
+        let path = resource_path(LEVEL);
+        let opened = pool.caller().observe(&observed, path, None, property, MODE);
+        let mut watch = opened.unwrap();
+        answer(&list, &[]);
+        // a column of one value takes a few bytes, whatever its length
+        let values = std::vec![5u16; len];
+        let batch = slot(&Batched::Samples(Series::new(&values)));
+        run::receive(&list, 0, &update(None, None, &batch));
+        assert_eq!(now(watch.changed()), Some(wanted), "{len} samples");
+    }
+}
+
+#[test]
+fn what_is_missing_at_the_end_is_told_before_it() {
+    let (pool, samples) = (Pool1::with_clock(NoClock), Samples::<u16, 32>::new());
+    let list: [&dyn Route; 1] = [&samples];
+    let _routes = Routes::new(pool.shared(), &list);
+    let mut reader = sample(&pool, &samples);
+    answer(&list, &[]);
+    run::receive(&list, 0, &update(Some(4), None, &[]));
+    // no slot of this property, then one that is cut off
+    let whole = slot(&Batched::One(0x1234u16));
+    run::receive(&list, 0, &update(None, None, &whole[..1]));
+    assert_eq!(now(reader.next()), Some(Err(SampleError::Missed(4))));
+    let ended = SampleError::Ended(malformed());
+    assert_eq!(now(reader.next()), Some(Err(ended)));
+}
+
+#[test]
+fn a_new_reader_does_not_hear_what_the_one_before_missed() {
+    let (pool, samples) = (Pool1::with_clock(NoClock), Samples::<u16, 32>::new());
+    let list: [&dyn Route; 1] = [&samples];
+    let _routes = Routes::new(pool.shared(), &list);
+    let first = sample(&pool, &samples);
+    answer(&list, &[]);
+    run::receive(&list, 0, &update(Some(4), None, &[]));
+    drop(first);
+    let mut second = sample(&pool, &samples);
+    // on its way when the first one was dropped
+    run::receive(&list, 0, &update(Some(5), None, &[]));
+    assert_eq!(now(second.next()), None);
+    answer(&list, &[]);
+    run::receive(&list, 0, &update(None, None, &slot(&Batched::One(1u16))));
+    let next = now(second.next()).unwrap();
+    assert_eq!(next.map(|sample| sample.value), Ok(1));
+}
+
+#[test]
+fn a_slow_task_gets_samples_and_every_gap_between_them() {
+    let (pool, samples) = (Pool1::with_clock(NoClock), Samples::<u16, 32>::new());
+    let list: [&dyn Route; 1] = [&samples];
+    let _routes = Routes::new(pool.shared(), &list);
+    let mut reader = sample(&pool, &samples);
+    answer(&list, &[]);
+    let (mut next, mut taken) = (0, 0);
+    for value in 0..200u16 {
+        let one = slot(&Batched::One(value));
+        run::receive(&list, 0, &update(None, None, &one));
+        // one look at the ring for four samples
+        if value % 4 != 3 {
+            continue;
+        }
+        match now(reader.next()) {
+            Some(Ok(sample)) => {
+                assert_eq!(sample.value, next, "a sample without its gap");
+                next += 1;
+                taken += 1;
+            }
+            Some(Err(SampleError::Missed(missed))) => next += missed as u16,
+            other => panic!("{other:?}"),
+        }
+    }
+    // a gap and a sample in turn
+    assert!(taken >= 20, "{taken} samples in 50 looks");
 }
 
 #[test]

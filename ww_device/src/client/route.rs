@@ -449,8 +449,13 @@ pub trait Route: Sync + sealed::Sealed {
         out: &mut [u8],
     ) -> Result<usize, shrink_wrap::Error>;
 
-    /// The route isn't open anymore. `is_kept`: the same task still wants it, so it will be opened again and goes on
-    /// where it was; else the next one starts anew.
+    /// The route isn't open anymore. `is_kept`: the same ticket still wants it, so it will be opened again and goes on
+    /// where it was; else the next one starts anew. `false` may come more than once.
+    ///
+    /// By then the next ticket can have the static already: a task drops a route and opens it again, with other
+    /// arguments, values or first items, before the loop saw either. So the `prepare` of [Door::open] makes new what
+    /// the task and the loop share, and this resets only the loop's own state. It never clears a ring, a value or the
+    /// arguments, and what the loop still writes for the old ticket must not reach the new one.
     #[doc(hidden)]
     fn lost(&self, is_kept: bool);
 
@@ -645,13 +650,19 @@ pub(super) mod run {
             }
             if door.opening().stage == Stage::Closed && wish.is_wanted {
                 match check(wish.since) {
-                    Ok(()) => critical_section::with(|cs| {
-                        door.opening.borrow(cs).set(Opening {
-                            stage: Stage::Due(now),
-                            turn: wish.turn,
-                            path: wish.path,
+                    Ok(()) => {
+                        // another ticket's place was kept when the link was lost
+                        if wish.turn != opening.turn {
+                            route.lost(false);
+                        }
+                        critical_section::with(|cs| {
+                            door.opening.borrow(cs).set(Opening {
+                                stage: Stage::Due(now),
+                                turn: wish.turn,
+                                path: wish.path,
+                            });
                         });
-                    }),
+                    }
                     Err(failure) => door.finish(wish.turn, End::Failed(failure)),
                 }
             }
@@ -761,8 +772,9 @@ pub(super) mod run {
         scratch: &mut [u8],
     ) -> Option<RouteMessage<'p>> {
         list.iter().find_map(|route| {
-            let opening = route.door().opening();
-            if opening.stage != Stage::Open {
+            let (wish, opening) = (route.door().wish(), route.door().opening());
+            // what a new ticket has to say waits for its own open
+            if opening.stage != Stage::Open || wish.turn != opening.turn {
                 return None;
             }
             route.next(now, opening.path.as_slice(), len_max, scratch)

@@ -38,7 +38,11 @@ enum Did {
     Close,
     Lost { is_kept: bool },
     Received(u8),
+    Next,
 }
+
+/// Before the first open of a ticket.
+const NEW: Did = Did::Lost { is_kept: false };
 
 /// A route whose events are one byte; 0 is malformed.
 struct Fake {
@@ -121,6 +125,7 @@ impl Route for Fake {
         _len_max: usize,
         _scratch: &mut [u8],
     ) -> Option<RouteMessage<'r>> {
+        self.note(Did::Next);
         None
     }
 
@@ -188,7 +193,8 @@ fn a_route_is_opened_read_and_closed() {
     assert!(ticket.is_open() && !run::has_changed(&list));
     assert!(run::receive(&list, 0, &event([2, 300], 7)));
     assert!(!run::receive(&list, 0, &event([2, 301], 8)));
-    assert_eq!(fake.did(), [Did::Open(SEQ), Did::Opened, Did::Received(7)]);
+    let did = [NEW, Did::Open(SEQ), Did::Opened, Did::Received(7)];
+    assert_eq!(fake.did(), did);
 
     drop(ticket);
     assert!(run::has_changed(&list));
@@ -212,6 +218,37 @@ fn it_is_opened_again_after_a_lost_link() {
     assert!(ticket.is_open());
     let reopened = [Did::Lost { is_kept: true }, Did::Open(SEQ), Did::Opened];
     assert_eq!(fake.did(), reopened);
+}
+
+#[test]
+fn another_ticket_starts_anew_after_a_lost_link() {
+    let (pool, fake) = (Pool1::with_clock(NoClock), Fake::new());
+    let list: [&dyn Route; 1] = [&fake];
+    let _routes = Routes::new(pool.shared(), &list);
+    let first = open(&fake, &pool).unwrap();
+    agree(&list);
+    run::lost(&list);
+    fake.did();
+    drop(first);
+    let _second = open(&fake, &pool).unwrap();
+    agree(&list);
+    assert_eq!(fake.did(), [NEW, Did::Open(SEQ), Did::Opened]);
+}
+
+#[test]
+fn a_new_ticket_says_nothing_under_the_open_of_the_old_one() {
+    let (pool, fake) = (Pool1::with_clock(NoClock), Fake::new());
+    let list: [&dyn Route; 1] = [&fake];
+    let _routes = Routes::new(pool.shared(), &list);
+    let first = open(&fake, &pool).unwrap();
+    agree(&list);
+    fake.did();
+    assert!(run::next(&list, 0, 32, &mut [0; 32]).is_none());
+    assert_eq!(fake.did(), [Did::Next]);
+    drop(first);
+    let _second = open(&fake, &pool).unwrap();
+    assert!(run::next(&list, 0, 32, &mut [0; 32]).is_none());
+    assert_eq!(fake.did(), []);
 }
 
 #[test]

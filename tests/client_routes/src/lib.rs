@@ -10,6 +10,8 @@ mod harness;
 #[cfg(test)]
 mod observe;
 #[cfg(test)]
+mod reopen;
+#[cfg(test)]
 mod sinks;
 #[cfg(test)]
 mod streams;

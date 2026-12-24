@@ -11,6 +11,9 @@
 //! `TraitNotFound`, and the client finds the trait in its introspection data and asks again with the absolute path.
 
 #[cfg(test)]
+mod generations;
+
+#[cfg(test)]
 mod tests {
     use global_boot_api::{BootState, BootTarget};
     use std::sync::{Arc, RwLock};
@@ -438,8 +441,8 @@ mod tests {
             .expect("a client of another wire line must not connect");
         assert!(
             // another wire line (EVO-25), named both ways
-            matches!(e.downcast_ref::<Error>(), Some(Error::ConnectFailed { reason, .. })
-                if reason.contains("at wire w1.0") && reason.contains("at wire w2.0")),
+            matches!(e.downcast_ref::<Error>(), Some(e @ Error::IncompatibleDeviceProtocol { .. })
+                if e.to_string().contains("at wire w1.0") && e.to_string().contains("at wire w2.0")),
             "{e:?}"
         );
     }

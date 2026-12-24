@@ -174,9 +174,14 @@ mod tests {
             .await
             .err()
             .expect("a host on another wire line must not connect");
-            let Some(Error::ConnectFailed { reason, .. }) = e.downcast_ref::<Error>() else {
-                panic!("{e:?}");
-            };
+            assert!(
+                matches!(
+                    e.downcast_ref::<Error>(),
+                    Some(Error::IncompatibleDeviceProtocol { .. })
+                ),
+                "{e:?}"
+            );
+            let reason = e.to_string();
             assert!(
                 reason.contains(&format!("at wire {wire}"))
                     && reason.contains("at wire w2.4")

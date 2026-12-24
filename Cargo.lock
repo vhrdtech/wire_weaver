@@ -1312,7 +1312,9 @@ dependencies = [
  "wire_weaver",
  "wire_weaver_client",
  "ww_client_server",
+ "ww_device",
  "ww_global",
+ "ww_link",
 ]
 
 [[package]]

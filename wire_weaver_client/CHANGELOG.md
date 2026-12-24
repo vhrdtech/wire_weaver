@@ -2,6 +2,7 @@
 
 ### Breaking
 
+- A device refused for what it speaks fails connect with `Incompatible..` or `UnknownPeerFormat`, not `ConnectFailed`; `Error::is_incompatible` tells (CLT-122).
 - The event loop takes answers on Data2 only, and ignores what other hosts send; older devices are refused (EVO-113).
 - `DiscoveryEvent` gains `PublishMissed` and `PublishResumed` (CBUS-10).
 - `BusTime::start_with` takes a `BusTimeConfig`, with the period and the host's `Mastership` (STD-51).

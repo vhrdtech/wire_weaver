@@ -69,7 +69,7 @@ pub(crate) struct RxCore {
     /// [ToRx::Relink]: link setup with the hub that adopted the device, the dispatcher is connected already
     relinking: bool,
     /// Why this rx exited: a [ToRx::TransportUp] queued before tx learned of it gets this answer
-    exited: Option<String>,
+    exited: Option<Ended>,
 }
 
 /// [ToRx::TakenBack]: the ww hub's link to the device goes on here (CLT-98).
@@ -271,9 +271,9 @@ impl RxCore {
                 keep_streams_on_loss,
             } => {
                 self.connected_tx = connected_tx;
-                if let Some(why) = &self.exited {
+                if let Some(ended) = &self.exited {
                     // the medium ended before tx said it was up: rx exited, nobody else answers this connect
-                    let e = anyhow!("{why}");
+                    let e = ended.error();
                     self.answer_connect(Err(e));
                     return;
                 }
@@ -580,14 +580,11 @@ impl RxCore {
         if self.link.is_up() {
             self.dispatcher.handle_msg(DispatcherMessage::Disconnected);
         }
-        let why = match &result {
-            Ok(r) => format!("the event loop exited: {r:?}"),
-            Err(e) => format!("{e}"),
-        };
+        let ended = Ended::of(&result);
         if result.is_err() {
-            self.answer_connect(Err(anyhow!("{why}")));
+            self.answer_connect(Err(ended.error()));
         }
-        self.exited = Some(why);
+        self.exited = Some(ended);
         self.link.stop();
         // freed seqs don't matter anymore, tx clears in-flight on exit
         self.dispatcher.take_freed();
@@ -606,6 +603,35 @@ impl RxCore {
                 .push_back(RxOutput::ToTx(ToTx::PeerGone(result)));
         }
         self.output.push_back(RxOutput::Exit);
+    }
+}
+
+/// How the event loop ended, for a connect that waits: `result` itself goes on to tx.
+struct Ended {
+    why: String,
+    /// The device speaks what this host doesn't: a program tells which side to update (CLT-122).
+    refusal: Option<Error>,
+}
+
+impl Ended {
+    fn of(result: &anyhow::Result<EventLoopExitReason>) -> Self {
+        match result {
+            Ok(r) => Ended {
+                why: format!("the event loop exited: {r:?}"),
+                refusal: None,
+            },
+            Err(e) => Ended {
+                why: e.to_string(),
+                refusal: e.downcast_ref().and_then(Error::incompatible),
+            },
+        }
+    }
+
+    fn error(&self) -> anyhow::Error {
+        match self.refusal.as_ref().and_then(Error::incompatible) {
+            Some(refusal) => anyhow!(refusal),
+            None => anyhow!("{}", self.why),
+        }
     }
 }
 

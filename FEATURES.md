@@ -1461,6 +1461,10 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
 - ✅ **CLT-121 In-process device behind any transport** · `v0.5.x` — `in_process::RawHost` is the host's end of an
   in-process device, message by message. A test serves a device of its own process to a client elsewhere with it, such
   as a mock behind a WebSocket for a browser. Tested in `in_process::tests::a_raw_host_moves_messages_as_they_are`.
+- ✅ **CLT-122 Version refusals stay typed** · `v0.5.x` — a device refused for what it speaks fails connect with the
+  refusal itself: `IncompatibleGeneration`, `IncompatibleLinkVersion`, `IncompatibleDeviceProtocol` or
+  `UnknownPeerFormat`, not a `ConnectFailed` with its text. `Error::is_incompatible` tells them from failures worth
+  another try. Tested in `tests/cross_version` (`generations`), `tests/wire_line` and `tests/thermo`.
 - ✅ **CLT-106 Link setup logs a slow device once** · `v0.5.x` — the hellos resent while a device is slow, and its
   answers to them, are logged at debug level. One warning names the device once it is a second late; a failed link
   setup is an error naming it. A hello of another session, as from a device that restarted, is still a warning.

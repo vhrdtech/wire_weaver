@@ -244,11 +244,14 @@ async fn a_fourth_line_is_refused() {
         .await
         .err()
         .expect("no client of that line");
-        let Some(wire_weaver_client::Error::ConnectFailed { reason, .. }) =
-            e.downcast_ref::<wire_weaver_client::Error>()
-        else {
-            panic!("{e:?}");
-        };
+        assert!(
+            matches!(
+                e.downcast_ref::<wire_weaver_client::Error>(),
+                Some(wire_weaver_client::Error::IncompatibleDeviceProtocol { .. })
+            ),
+            "{e:?}"
+        );
+        let reason = e.to_string();
         assert!(
             reason.contains(&format!("is at wire w{line}.0"))
                 && reason.contains("this host's clients at wires w3.0, w2.1, w1.2")

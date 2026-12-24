@@ -235,6 +235,49 @@ pub enum Error {
 }
 
 impl Error {
+    /// Link setup refused the device for what it speaks: another version of the link, of the layers under it or of
+    /// the API, or a format this host doesn't know. One side has to be updated, trying again changes nothing.
+    pub fn is_incompatible(&self) -> bool {
+        self.incompatible().is_some()
+    }
+
+    /// Such a refusal once more: the event loop ends with it, and the connect waiting for the link gets it too.
+    pub(crate) fn incompatible(&self) -> Option<Error> {
+        Some(match self {
+            Error::IncompatibleLinkVersion { device, host } => Error::IncompatibleLinkVersion {
+                device: device.clone(),
+                host: host.clone(),
+            },
+            Error::IncompatibleGeneration {
+                layer,
+                device,
+                host,
+            } => Error::IncompatibleGeneration {
+                layer,
+                device: *device,
+                host: *host,
+            },
+            Error::IncompatibleDeviceProtocol {
+                device,
+                device_wire,
+                host,
+                host_wire,
+                host_other_wires,
+            } => Error::IncompatibleDeviceProtocol {
+                device: device.clone(),
+                device_wire: *device_wire,
+                host: host.clone(),
+                host_wire: *host_wire,
+                host_other_wires: host_other_wires.clone(),
+            },
+            Error::UnknownPeerFormat { kind, bytes } => Error::UnknownPeerFormat {
+                kind: *kind,
+                bytes: bytes.clone(),
+            },
+            _ => return None,
+        })
+    }
+
     /// A ww hub that lent the device to another program (SRV-32): it comes back, wait and try again.
     pub fn is_lent(&self) -> bool {
         matches!(self, Error::HubRefused { status, .. } if *status == crate::connection_event::STATUS_LENT)

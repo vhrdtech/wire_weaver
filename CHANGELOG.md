@@ -11,6 +11,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- **Breaking:** a connect refused over versions keeps its typed error (CLT-122). See `wire_weaver_client`.
+
 ## [0.20.0] - 2026-12-24
 
 - A device can be reached over a serial line (TR-7). See `ww_framer`, `ww_device` and `wire_weaver_client`.

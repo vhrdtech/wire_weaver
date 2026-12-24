@@ -1939,8 +1939,14 @@ fn not_found(config: &ValidatedConfig, unmatched: Vec<crate::DeviceInfo>) -> Err
     .into()
 }
 
-// Event loop is already started for this device, so there is no point in trying other ones
+/// Event loop is already started for this device, so there is no point in trying other ones. A device that speaks
+/// another version is told as it is: a program shows which side to update.
 fn connect_failed(device: Box<crate::DeviceInfo>, e: Error) -> Error {
+    if e.downcast_ref::<crate::Error>()
+        .is_some_and(crate::Error::is_incompatible)
+    {
+        return e;
+    }
     crate::Error::ConnectFailed {
         device,
         reason: format!("{e:#}"),

@@ -1,5 +1,9 @@
 ## Unreleased
 
+### Fixes
+
+- `MountCell` drops ended `presence_changes` streams when a new one opens, not only at the next mount (SRV-114).
+
 ### Breaking
 
 - `SlotView::write` returns `Written`: a typed refusal is `Ok(Written::Refused)`, no longer an `Err` (CLT-114).

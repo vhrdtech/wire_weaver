@@ -4,6 +4,7 @@
 
 ### Changed
 
+- A server no longer links the decoder of a device's messages: 0.7 KB less flash at `opt-level = "z"` (CLT-14).
 - Async `Server` answers a long loopback batch over several `handle` calls, so servers beside it get turns (SRV-110).
 - Mount event closures are `FnMut`, as `EventOut::send_with` takes them (SRV-107).
 

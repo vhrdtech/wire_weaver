@@ -21,7 +21,8 @@ use core::time::Duration;
 
 use ww_link::{
     ApiHashPair, CompactVersion, DeviceInfo, DisconnectReason, FullVersion, Generations, Hello,
-    ImageFacts, Kind, Message, PEER_TIMEOUT_MS, PING_INTERVAL_MS, Role, WireVersion,
+    ImageFacts, Kind, LinkSetup, Message, PEER_TIMEOUT_MS, PING_INTERVAL_MS, Role, WireVersion,
+    payload,
 };
 
 use wire_weaver::{ConnectionId, NodeId, Peer};
@@ -349,37 +350,32 @@ impl<K> Session<K> {
         kind: u8,
         payload: &'m [u8],
     ) -> Option<Received<'m>> {
-        let msg = match Message::decode(kind, payload) {
-            Ok(msg) => msg,
-            Err(ww_link::Error::Malformed(Kind::Hello)) => {
-                // a host from before the hello (its setup token alone) still understands this refusal
-                warn!("host without a hello, refusing: incompatible link version");
-                self.go_idle(DownReason::NewSession);
-                self.pending.disconnect = Some(DisconnectReason::IncompatibleVersion);
-                return None;
-            }
-            Err(e) => {
-                // unknown kind from a newer host or a leftover from a previous session
-                warn!("ignoring link message: {:?}", e);
-                return None;
-            }
+        let Some(kind) = Kind::from_repr(kind) else {
+            warn!("ignoring a link message of the unknown kind {}", kind);
+            return None;
         };
-        match msg {
-            Message::Data { channel: 0, bytes } => {
+        // each kind is decoded where it is handled: moving a message of any kind around costs flash
+        match kind {
+            Kind::Data0 => {
                 if self.phase != Phase::Up {
                     warn!("data before link is up, ignoring");
                     return None;
                 }
-                if bytes.is_empty() {
+                if payload.is_empty() {
                     return None;
                 }
-                return Some(Received::Data(bytes));
+                return Some(Received::Data(payload));
             }
-            Message::Data { channel, .. } => {
-                warn!("ignoring data on unused channel {}", channel);
-            }
-            Message::Nop | Message::Ping => {}
-            Message::Hello(hello) => {
+            Kind::Data1 => warn!("ignoring data on unused channel 1"),
+            Kind::Nop | Kind::Ping => {}
+            Kind::Hello => {
+                let Ok(hello) = payload::hello(payload) else {
+                    // a host from before the hello (its setup token alone) still understands this refusal
+                    warn!("host without a hello, refusing: incompatible link version");
+                    self.go_idle(DownReason::NewSession);
+                    self.pending.disconnect = Some(DisconnectReason::IncompatibleVersion);
+                    return None;
+                };
                 if self.phase == Phase::Up {
                     warn!("link setup while link is up, previous host session did not disconnect");
                     self.go_idle(DownReason::NewSession);
@@ -409,68 +405,18 @@ impl<K> Session<K> {
                     ),
                 }
             }
-            Message::LinkSetup(setup)
-                if setup.token != self.token || setup.token == 0 || !self.generations_match =>
-            {
-                if setup.token == 0 || setup.token == self.token {
-                    // a host without a hello, or one whose generations differ and that goes on anyway
-                    warn!("host without a matching hello, refusing: incompatible link version");
-                    self.go_idle(DownReason::NewSession);
-                    self.pending.disconnect = Some(DisconnectReason::IncompatibleVersion);
-                } else {
-                    // from a previous host session, the current one sent its own hello since
-                    debug!("ignoring LinkSetup with a stale token");
-                }
+            Kind::LinkSetup => {
+                let Ok(setup) = payload::link_setup(payload) else {
+                    warn!("ignoring a malformed LinkSetup");
+                    return None;
+                };
+                self.link_setup(config, now, &setup);
             }
-            Message::LinkSetup(setup) => {
-                // a host without generated client code works with the API dynamically, via introspection; any other
-                // host must be of this API and on this device's wire line (EVO-25), whatever its crate version
-                let dynamic_host = setup.host_user_version.crate_id.is_empty();
-                let ours = config.user_api_wire;
-                let compatible = dynamic_host
-                    || (setup.host_user_version.crate_id == config.user_api_version.crate_id
-                        && setup
-                            .host_user_wire
-                            .zip(ours)
-                            .is_some_and(|(theirs, ours)| theirs.same_line(&ours)));
-                if compatible {
-                    info!(
-                        "host connected: {:?} {:?}",
-                        setup.host_user_version, setup.host_user_wire
-                    );
-                    self.remote_max_message_len = setup.host_max_message_len;
-                    // filled in place: a `PeerMeta` built and moved in is a 136-byte copy
-                    match &setup.client_meta {
-                        Some(meta) => self.peer_meta.get_or_insert_default().set_from_wire(meta),
-                        None => self.peer_meta = None,
-                    }
-                    self.peer_version = Some(PeerVersion::from_wire(
-                        &setup.host_user_version,
-                        setup.host_user_wire,
-                        setup.host_model_wire,
-                    ));
-                    self.pending.link_ready = true;
-                    if self.phase != Phase::Up {
-                        self.phase = Phase::Up;
-                        self.event = Some((self.connection, LinkEvent::Up));
-                        self.next_ping_at = Some(now + config.ping_interval);
-                    }
-                } else {
-                    match setup.host_user_wire {
-                        Some(theirs) => warn!(
-                            "host of {:?} on {:?} tried to connect, this device is on {:?}",
-                            setup.host_user_version, theirs, ours
-                        ),
-                        None => warn!(
-                            "host without a wire version tried to connect, this device is on {:?}: {:?}",
-                            ours, setup.host_user_version
-                        ),
-                    }
-                    self.go_idle(DownReason::NewSession);
-                    self.pending.disconnect = Some(DisconnectReason::IncompatibleVersion);
-                }
-            }
-            Message::Disconnect { reason, .. } => {
+            Kind::Disconnect => {
+                let Ok((_, reason)) = payload::disconnect(payload) else {
+                    warn!("ignoring a malformed Disconnect");
+                    return None;
+                };
                 if self.phase == Phase::Up {
                     info!("host disconnected: {:?}", reason);
                     self.go_idle(DownReason::Disconnect(reason));
@@ -479,23 +425,89 @@ impl<K> Session<K> {
                     debug!("ignoring Disconnect while not connected");
                 }
             }
-            Message::Loopback { repeat, seq, data } => {
+            Kind::Loopback => {
+                let Ok((repeat, seq, data)) = payload::loopback(kind, payload) else {
+                    warn!("ignoring a malformed Loopback");
+                    return None;
+                };
                 if self.phase == Phase::Up {
                     return Some(Received::Loopback { repeat, seq, data });
                 }
             }
-            Message::GetStats => {
+            Kind::GetStats => {
                 // TODO(SRV-11): link statistics
             }
-            Message::DeviceInfo(_)
-            | Message::LinkReady { .. }
-            | Message::Stats(_)
-            | Message::DevicePing
-            | Message::DeviceLoopback { .. } => {
+            Kind::Data2
+            | Kind::DeviceInfo
+            | Kind::LinkReady
+            | Kind::Stats
+            | Kind::DevicePing
+            | Kind::DeviceLoopback => {
                 debug!("ignoring a message to a host");
             }
         }
         None
+    }
+
+    fn link_setup(&mut self, config: &LinkConfig<'_>, now: Instant, setup: &LinkSetup<'_>) {
+        if setup.token != self.token || setup.token == 0 || !self.generations_match {
+            if setup.token == 0 || setup.token == self.token {
+                // a host without a hello, or one whose generations differ and that goes on anyway
+                warn!("host without a matching hello, refusing: incompatible link version");
+                self.go_idle(DownReason::NewSession);
+                self.pending.disconnect = Some(DisconnectReason::IncompatibleVersion);
+            } else {
+                // from a previous host session, the current one sent its own hello since
+                debug!("ignoring LinkSetup with a stale token");
+            }
+            return;
+        }
+        // a host without generated client code works with the API dynamically, via introspection; any other
+        // host must be of this API and on this device's wire line (EVO-25), whatever its crate version
+        let dynamic_host = setup.host_user_version.crate_id.is_empty();
+        let ours = config.user_api_wire;
+        let compatible = dynamic_host
+            || (setup.host_user_version.crate_id == config.user_api_version.crate_id
+                && setup
+                    .host_user_wire
+                    .zip(ours)
+                    .is_some_and(|(theirs, ours)| theirs.same_line(&ours)));
+        if compatible {
+            info!(
+                "host connected: {:?} {:?}",
+                setup.host_user_version, setup.host_user_wire
+            );
+            self.remote_max_message_len = setup.host_max_message_len;
+            // filled in place: a `PeerMeta` built and moved in is a 136-byte copy
+            match &setup.client_meta {
+                Some(meta) => self.peer_meta.get_or_insert_default().set_from_wire(meta),
+                None => self.peer_meta = None,
+            }
+            self.peer_version = Some(PeerVersion::from_wire(
+                &setup.host_user_version,
+                setup.host_user_wire,
+                setup.host_model_wire,
+            ));
+            self.pending.link_ready = true;
+            if self.phase != Phase::Up {
+                self.phase = Phase::Up;
+                self.event = Some((self.connection, LinkEvent::Up));
+                self.next_ping_at = Some(now + config.ping_interval);
+            }
+        } else {
+            match setup.host_user_wire {
+                Some(theirs) => warn!(
+                    "host of {:?} on {:?} tried to connect, this device is on {:?}",
+                    setup.host_user_version, theirs, ours
+                ),
+                None => warn!(
+                    "host without a wire version tried to connect, this device is on {:?}: {:?}",
+                    ours, setup.host_user_version
+                ),
+            }
+            self.go_idle(DownReason::NewSession);
+            self.pending.disconnect = Some(DisconnectReason::IncompatibleVersion);
+        }
     }
 
     fn handle_timeout(&mut self, config: &LinkConfig<'_>, now: Instant) {

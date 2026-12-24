@@ -22,6 +22,7 @@ pub use wire_weaver::DisconnectReason;
 
 pub mod can;
 pub mod hello;
+pub mod payload;
 pub mod uart;
 pub use can::{CanFdFraming, CanForm, CanFraming, CanId};
 pub use hello::{Generations, Hello, Role};
@@ -627,44 +628,36 @@ impl<'i> Message<'i> {
     }
 
     /// Decode a message returned by the framer.
+    ///
+    /// Firmware is one side of its link: with [Kind::from_repr] and [payload] it links only what the other one sends.
     pub fn decode(user_kind: u8, payload: &'i [u8]) -> Result<Self, Error> {
         let kind = Kind::from_repr(user_kind).ok_or(Error::UnknownKind(user_kind))?;
-        let mut rd = BufReader::new(payload);
-        let malformed = |_| Error::Malformed(kind);
         Ok(match kind {
             Kind::Data0 | Kind::Data1 | Kind::Data2 => Message::Data {
                 channel: user_kind,
                 bytes: payload,
             },
             Kind::Nop => Message::Nop,
-            Kind::Hello => {
-                Message::Hello(Hello::from_bytes(payload).map_err(|_| Error::Malformed(kind))?)
-            }
-            Kind::DeviceInfo => {
-                Message::DeviceInfo(DeviceInfo::des_shrink_wrap(&mut rd).map_err(malformed)?)
-            }
-            Kind::LinkSetup => {
-                Message::LinkSetup(LinkSetup::des_shrink_wrap(&mut rd).map_err(malformed)?)
-            }
+            Kind::Hello => Message::Hello(payload::hello(payload)?),
+            Kind::DeviceInfo => Message::DeviceInfo(payload::device_info(payload)?),
+            Kind::LinkSetup => Message::LinkSetup(payload::link_setup(payload)?),
             Kind::LinkReady => Message::LinkReady {
-                token: read_token(&mut rd).map_err(malformed)?,
+                token: payload::link_ready(payload)?,
             },
             Kind::Ping => Message::Ping,
             Kind::GetStats => Message::GetStats,
             Kind::Stats => Message::Stats(payload),
             Kind::Loopback => {
-                let (repeat, seq, data) = read_loopback(&mut rd).map_err(malformed)?;
+                let (repeat, seq, data) = payload::loopback(kind, payload)?;
                 Message::Loopback { repeat, seq, data }
             }
             Kind::Disconnect => {
-                let reason = DisconnectReason::des_shrink_wrap(&mut rd).map_err(malformed)?;
-                let from = Role::from_byte(rd.read_u8().map_err(malformed)?)
-                    .ok_or(Error::Malformed(kind))?;
+                let (from, reason) = payload::disconnect(payload)?;
                 Message::Disconnect { from, reason }
             }
             Kind::DevicePing => Message::DevicePing,
             Kind::DeviceLoopback => {
-                let (repeat, seq, data) = read_loopback(&mut rd).map_err(malformed)?;
+                let (repeat, seq, data) = payload::loopback(kind, payload)?;
                 Message::DeviceLoopback { repeat, seq, data }
             }
         })
@@ -679,45 +672,35 @@ impl<'i> Message<'i> {
         'i: 's,
     {
         let kind = self.kind() as u8;
+        match self {
+            Message::LinkSetup(setup) => {
+                return Ok((kind, payload::write_link_setup(setup, scratch)?));
+            }
+            Message::Disconnect { from, reason } => {
+                return Ok((kind, payload::write_disconnect(*from, *reason, scratch)?));
+            }
+            _ => {}
+        }
         let mut wr = BufWriter::new(scratch);
         let too_small = |_| Error::ScratchTooSmall;
         match self {
             Message::Data { bytes, .. } => return Ok((kind, bytes)),
             Message::Stats(bytes) => return Ok((kind, bytes)),
             Message::Nop | Message::Ping | Message::DevicePing | Message::GetStats => {}
+            // written above
+            Message::LinkSetup(_) | Message::Disconnect { .. } => {}
             Message::Hello(hello) => wr.write_raw_slice(&hello.to_bytes()).map_err(too_small)?,
             Message::LinkReady { token } => wr.write_u64(*token).map_err(too_small)?,
             Message::DeviceInfo(info) => info.ser_shrink_wrap(&mut wr).map_err(too_small)?,
-            Message::LinkSetup(setup) => setup.ser_shrink_wrap(&mut wr).map_err(too_small)?,
             Message::Loopback { repeat, seq, data }
             | Message::DeviceLoopback { repeat, seq, data } => {
                 wr.write_u32(*repeat).map_err(too_small)?;
                 wr.write_u32(*seq).map_err(too_small)?;
                 wr.write_raw_slice(data).map_err(too_small)?;
             }
-            Message::Disconnect { from, reason } => {
-                reason.ser_shrink_wrap(&mut wr).map_err(too_small)?;
-                wr.write_raw_slice(&[from.byte()]).map_err(too_small)?;
-            }
         }
         Ok((kind, wr.finish_and_take().map_err(too_small)?))
     }
-}
-
-/// The payload of [Kind::Loopback] and [Kind::DeviceLoopback]: `repeat`, `seq` and the test data.
-fn read_loopback<'i>(rd: &mut BufReader<'i>) -> Result<(u32, u32, &'i [u8]), shrink_wrap::Error> {
-    let repeat = rd.read_u32()?;
-    let seq = rd.read_u32()?;
-    let data = rd.read_raw_slice(rd.bytes_left())?;
-    Ok((repeat, seq, data))
-}
-
-/// A token: 8 bytes little endian, or 0 when there are none (a peer built before tokens existed).
-fn read_token(rd: &mut BufReader<'_>) -> Result<u64, shrink_wrap::Error> {
-    if rd.bytes_left() == 0 {
-        return Ok(0);
-    }
-    rd.read_u64()
 }
 
 #[cfg(test)]
@@ -783,6 +766,7 @@ mod tests {
         assert_eq!(read.token, 7);
         assert_eq!(read.image_facts, ImageFacts::default());
         assert_eq!(read.rx_frames, 0);
+        assert_brief(bytes);
 
         let mut scratch = [0u8; 256];
         let new = DeviceInfo {
@@ -797,7 +781,7 @@ mod tests {
                 no_observe_samples: true,
             },
             user_api_wire: Some(WireVersion::new(2, 3)),
-            request_context: false,
+            request_context: true,
             rx_frames: 3,
         };
         let mut wr = BufWriter::new(&mut scratch);
@@ -813,6 +797,31 @@ mod tests {
         let mut rd = BufReader::new(bytes);
         let read = DeviceInfoBeforeFacts::des_shrink_wrap(&mut rd).unwrap();
         assert_eq!(read.token, 7);
+        assert_brief(bytes);
+    }
+
+    /// [payload::device_brief] reads what [payload::device_info] does, and takes every message that does.
+    fn assert_brief(bytes: &[u8]) {
+        let info = payload::device_info(bytes).unwrap();
+        let brief = payload::device_brief(bytes).unwrap();
+        assert!(brief.dev_link_version == info.dev_link_version);
+        assert!(brief.user_api_version == info.user_api_version);
+        assert_eq!(brief.dev_max_message_len, info.dev_max_message_len);
+        assert_eq!(
+            brief.packet_accumulation_time_us,
+            info.packet_accumulation_time_us
+        );
+        assert_eq!(brief.token, info.token);
+        assert_eq!(brief.user_api_wire, info.user_api_wire);
+        assert_eq!(brief.request_context, info.request_context);
+        assert_eq!(brief.rx_frames, info.rx_frames);
+        for len in 0..bytes.len() {
+            let cut = &bytes[..len];
+            assert!(
+                payload::device_brief(cut).is_ok() || payload::device_info(cut).is_err(),
+                "the first {len} bytes"
+            );
+        }
     }
 
     #[test]

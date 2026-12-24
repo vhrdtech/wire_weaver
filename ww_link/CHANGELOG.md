@@ -8,6 +8,8 @@
 
 ### Features
 
+- `payload`: each kind's payload read and written by itself, so firmware links only the kinds it needs (CLT-14).
+- `payload::DeviceBrief`: the fields of `DeviceInfo` a client in firmware needs, the others left unread (CLT-14).
 - `UartFraming` and the frame lengths of a serial line, `UART_HOST_FRAME_LEN_MAX` and `UART_DEVICE_FRAME_LEN_MAX` (TR-7).
 - `hello::uart`: the frozen hello of a serial line, one packet without the frame prefix (TR-7).
 - `sender_of`: whether a host or a device sent a message, from its kind and payload (EVO-113).

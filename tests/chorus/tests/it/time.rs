@@ -306,7 +306,7 @@ async fn boards_without_a_session_act_and_switch_bit_rates_at_one_time() {
         let time = BusTime::start(&can).expect("it has timestamps");
         // --8<-- [end:host]
         bus.sleep(Duration::from_secs(6)).await;
-        assert!(time.is_master());
+        assert!(time.is_leader());
         for _ in 0..40 {
             bus.sleep(Duration::from_millis(97)).await;
             let worst = worst(&bus, &boards);
@@ -364,7 +364,7 @@ async fn a_board_gives_the_time_on_when_the_host_goes() {
         drop(host);
         bus.sleep(Duration::from_secs(10)).await;
         let one = Some(NodeId(UNib32(1)));
-        assert_eq!(boards[0].follows.get(), None, "the master");
+        assert_eq!(boards[0].follows.get(), None, "the leader");
         assert_eq!(boards[1].follows.get(), one);
         assert_eq!(boards[2].follows.get(), one);
         // UTC as the first board's crystal keeps it, and the boards agree
@@ -374,9 +374,9 @@ async fn a_board_gives_the_time_on_when_the_host_goes() {
 
         let host = BusTime::start(&can).expect("it has timestamps");
         bus.sleep(Duration::from_secs(4)).await;
-        assert!(!host.is_master(), "better, but not for long enough");
+        assert!(!host.is_leader(), "better, but not for long enough");
         bus.sleep(Duration::from_secs(4)).await;
-        assert!(host.is_master(), "its clock is better");
+        assert!(host.is_leader(), "its clock is better");
         assert!(worst(&bus, &boards) <= 3);
     })
     .await;

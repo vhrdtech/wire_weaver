@@ -474,7 +474,7 @@ impl<
 > Server<'a, Tx, Rx, C, M, N, Q, Chorus<'a, F, GROUPS, SYNCS, BYTES, AT, D>>
 {
     /// Takes part in the bus's time (CBUS-5) with `time`, a `static` of the firmware, and `clock`, the shared clock it
-    /// serves as `ww_timebase::Clock`: the node steers it by the time master's syncs, and is the master itself when its
+    /// serves as `ww_timebase::Clock`: the node steers it by the time leader's syncs, and is the leader itself when its
     /// clock is the best on the bus and its CAN driver stamps what it sends
     /// ([CanTx::stamps_tx](crate::can::CanTx::stamps_tx)).
     pub fn with_time<B: ww_chorus::time::BusClock>(

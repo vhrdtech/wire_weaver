@@ -16,13 +16,48 @@ use ww_client_core::{Dropped, LinkRx, Received, Refused};
 use ww_link::DisconnectReason;
 
 use super::{GENERATIONS, ToRx, ToTx, compact_to_full};
-use crate::Error;
 use crate::SeqTy;
 use crate::client::prepared_connection::spans;
 use crate::device_info::{ConnectionInfo, DeviceApiInfo};
 use crate::event_loop::command::EventLoopExitReason;
 use crate::event_loop::rx_dispatcher::{DispatcherCommand, DispatcherMessage, RxDispatcher};
 use crate::tap::LinkEvents;
+use crate::{Error, Overrun};
+
+/// The answers a loopback test asked the device for (CLT-126).
+#[derive(Default)]
+struct LoopbackAnswers {
+    /// A test runs: answers it has on the way at most
+    window: Option<u32>,
+    /// Asked for over the link's life and not received: lost ones, and ones that come after their test, stay in it
+    asked: u64,
+    /// Received while the test runs without being asked for
+    unasked: u32,
+}
+
+impl LoopbackAnswers {
+    fn on_test(&mut self, window: Option<u32>) {
+        self.window = window;
+        self.unasked = 0;
+    }
+
+    /// Whether the test is told of an answer that came. One it didn't ask for is ignored, up to a window of them: a
+    /// device may still answer an earlier program's test. Past that the device makes them up.
+    fn on_answer(&mut self) -> Result<bool, Overrun> {
+        let is_asked = self.asked > 0;
+        self.asked = self.asked.saturating_sub(1);
+        let Some(window) = self.window else {
+            return Ok(false);
+        };
+        if !is_asked {
+            self.unasked += 1;
+            if self.unasked > window {
+                return Err(Overrun::Loopback { limit: window });
+            }
+        }
+        Ok(is_asked)
+    }
+}
 
 /// A device sending Data1 in a loop warns once per this many messages.
 const OTHER_CHANNEL_WARN_EVERY: u32 = 256;
@@ -62,6 +97,9 @@ pub(crate) struct RxCore {
     device_api_info: Option<DeviceApiInfo>,
     /// Data1 messages dropped, the warning is printed for the first and every `OTHER_CHANNEL_WARN_EVERY`th
     other_channel_drops: u32,
+    loopback: LoopbackAnswers,
+    /// [ToTx::StreamAnswer]s that tx has yet to take
+    stream_answers: usize,
     /// See [Command::Connect](crate::event_loop::command::Command::Connect)`::keep_streams_on_loss`
     keep_streams_on_loss: bool,
     /// [ToRx::Disconnecting]: tx sent `Disconnect`
@@ -115,6 +153,8 @@ impl RxCore {
             host_max_message_len: crate::DEFAULT_MAX_MESSAGE_LEN,
             device_api_info: None,
             other_channel_drops: 0,
+            loopback: LoopbackAnswers::default(),
+            stream_answers: 0,
             keep_streams_on_loss: false,
             disconnecting: false,
             relinking: false,
@@ -166,7 +206,8 @@ impl RxCore {
 
     /// Earliest instant at which [RxInput::Timer] should be fed, None if nothing is scheduled.
     pub fn poll_timeout(&self) -> Option<Instant> {
-        let streams = match self.link.is_up() {
+        // while tx has yet to take the streams' last answers, it wakes rx by taking them
+        let streams = match self.link.is_up() && self.stream_answers == 0 {
             true => self.dispatcher.next_stream_poll_at(),
             false => None,
         };
@@ -254,6 +295,10 @@ impl RxCore {
                 self.dispatcher.expect_forward(now, seq, tag, timeout)
             }
             ToRx::ForwardSink(tx) => self.dispatcher.forward_sink = Some(tx),
+            // new ones are made with the rest of what follows every input
+            ToRx::StreamAnswerTaken => self.stream_answers = self.stream_answers.saturating_sub(1),
+            ToRx::LoopbackTest(window) => self.loopback.on_test(window),
+            ToRx::LoopbackAsked(count) => self.loopback.asked += u64::from(count),
             // reaped with the rest of what follows every input
             ToRx::CallerGone => {}
             ToRx::ForwardFailed { tag, error } => self.dispatcher.forward_failed(tag, error),
@@ -381,9 +426,13 @@ impl RxCore {
         trace!("rx: {received:?}");
         match received {
             Received::Alive => {}
-            Received::Data(bytes) => self
-                .dispatcher
-                .handle_msg(DispatcherMessage::MessageBytes(bytes)),
+            Received::Data(bytes) => {
+                self.dispatcher
+                    .handle_msg(DispatcherMessage::MessageBytes(bytes));
+                if let Some(overrun) = self.dispatcher.overrun.take() {
+                    return Err(self.overrun(overrun));
+                }
+            }
             Received::Disconnected(reason) => {
                 self.events
                     .disconnected(&format!("remote: {reason:?}"), false);
@@ -429,9 +478,9 @@ impl RxCore {
                     payload.extend_from_slice(&repeat.to_le_bytes());
                     payload.extend_from_slice(&seq.to_le_bytes());
                     payload.extend_from_slice(data);
-                    sink.forward(crate::event_loop::command::Forwarded::Loopback(payload));
-                } else {
-                    // tx ignores it when no test is running
+                    let echo = crate::event_loop::command::Forwarded::Loopback(payload);
+                    sink.forward(echo).map_err(|o| self.overrun(o))?;
+                } else if self.loopback.on_answer().map_err(|o| self.overrun(o))? {
                     self.output.push_back(RxOutput::ToTx(ToTx::Loopback {
                         seq,
                         len: data.len(),
@@ -442,6 +491,16 @@ impl RxCore {
             Received::Dropped(dropped) => self.on_dropped(dropped),
         }
         Ok(None)
+    }
+
+    /// The device went past a bound: its link ends with this error.
+    fn overrun(&mut self, overrun: Overrun) -> anyhow::Error {
+        if let Some(sink) = &mut self.dispatcher.forward_sink {
+            sink.overrun(&overrun);
+        }
+        let error = Error::DeviceOverrun(overrun);
+        self.events.error(&error.to_string());
+        anyhow!(error)
     }
 
     fn on_dropped(&mut self, dropped: Dropped) {
@@ -554,8 +613,12 @@ impl RxCore {
             }));
         }
         if self.link.is_up() {
-            for bytes in self.dispatcher.poll_streams(now) {
-                self.output.push_back(RxOutput::ToTx(ToTx::Send(bytes)));
+            if self.stream_answers == 0 {
+                for bytes in self.dispatcher.poll_streams(now) {
+                    self.stream_answers += 1;
+                    self.output
+                        .push_back(RxOutput::ToTx(ToTx::StreamAnswer(bytes)));
+                }
             }
             self.dispatcher.reap_dropped(now);
             for bytes in self.dispatcher.take_cancels() {

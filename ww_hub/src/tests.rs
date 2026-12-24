@@ -5,14 +5,14 @@ use ww_byte_stream::{Answer, Preamble, Status, Target};
 
 use super::*;
 
-fn runtime_dir(name: &str) -> PathBuf {
+pub(crate) fn runtime_dir(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("ww-hub-test-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }
 
-fn config(dir: &Path, idle_ms: u64) -> HubConfig {
+pub(crate) fn config(dir: &Path, idle_ms: u64) -> HubConfig {
     HubConfig {
         runtime_dir: dir.to_path_buf(),
         idle_exit: Duration::from_millis(idle_ms),

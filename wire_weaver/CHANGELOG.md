@@ -2,6 +2,7 @@
 
 ### Fixes
 
+- `MountCell` drops ended `presence_changes` streams when a new one opens, not only at the next mount (SRV-114).
 - `api_id::with_label` leaves out a label without room for one character, and stays within 126 characters (SRV-112).
 
 ### Breaking

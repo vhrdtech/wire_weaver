@@ -1,6 +1,9 @@
 //! Chorus, the bus API on ww_link's Data1: a [ChorusMessage] is a request to every node, a group or one node, a
 //! node's reply to one, or a node's own publication. The bus address (source, destination, priority) travels in the
 //! medium's own header, so the message carries none of it.
+//!
+//! This crate is about the bus alone. The calls, properties and streams between one host and one device are
+//! `ww_client_server`'s, on Data0 and Data2, on a bus as on any other medium.
 #![cfg_attr(not(feature = "std"), no_std)]
 #![doc = include_str!("../README.md")]
 
@@ -160,7 +163,7 @@ pub enum ChorusMessage<'i> {
     /// A node's heartbeat, once a second to All (CBUS-2): one classic CAN frame with its kind. A node in
     /// [ww_chorus_api::Mode::Initialization] without a node id sends none.
     Heartbeat(Heartbeat) = 10,
-    /// The bus's shared time, from its time master to All at the most urgent priority (CBUS-5): one classic CAN frame
+    /// The bus's shared time, from its time leader to All at the most urgent priority (CBUS-5): one classic CAN frame
     /// with its kind.
     TimeSync(TimeSync) = 11,
     /// A message of a bulk transfer: the same bytes for many nodes in chunks, and the nodes' reports ([bulk]).

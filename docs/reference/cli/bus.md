@@ -135,7 +135,7 @@ You name an item by a role or a group, and by its path in the trait of the role:
 | `--timed step` | The sync or write of that name runs [at a shared time](../../api/chorus.md#requests-at-a-shared-time), so its messages are longer |
 | `--publish joint.angle=50` | A message from each node that serves `joint`, 50 times a second |
 | `--heartbeat 1` | A heartbeat from each node, once a second by default |
-| `--time-sync 4` | The time master's messages, 4 a second by default, 0 without a master |
+| `--time-sync 4` | The time leader's messages, 4 a second by default, 0 without a leader |
 
 A role has as many nodes as its groups have members. For a role without groups, `--nodes imu=2` says how many there are.
 A board that serves two roles counts as two nodes, so give `--nodes-total` when there are such boards.

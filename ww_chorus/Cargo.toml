@@ -25,12 +25,14 @@ std = [
 ]
 
 [dependencies]
+# constants written with their unit, `fixed!(10 s)`; `q` is a proc-macro without dependencies, nothing of it in firmware
+exact_units = { workspace = true, features = ["q"] }
 wire_weaver.workspace = true
 # the bus roles of discovery and the heartbeat
 ww_chorus_api = { workspace = true, default-features = false }
 # the error a request gets at the item, and the resource indices of paths
 ww_client_server = { workspace = true, default-features = false }
-# the line a node fits through the time master's times
+# the line a node fits through the time leader's times
 ww_clock_fit.workspace = true
 # the shared time of `At`, the sync number, the indices of sync points, a clock's rate and the bytes of a bulk transfer
 ww_si = { workspace = true, features = ["time", "counting", "dimensionless", "information"] }

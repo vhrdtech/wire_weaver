@@ -42,6 +42,7 @@ The program hears about it from `Commander::connection_events()`, which a
 | `Lent` | the hub lent the device to another program |
 | `HandedToHub` | this program handed a device it held directly to the hub |
 | `MovedFromHub` | this program moved the device from the hub into its own process |
+| `DeviceOverrun(overrun)` | the device sent more than its host has room for; `None` when the hub ended the link over it |
 | `Disconnect(reason)` | the hub or the device ended the link for another reason |
 
 Measured on Linux (`tests/hub_reconnect`, `kill.rs`), with calls in flight all the time and a [[counted stream]] open,

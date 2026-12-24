@@ -396,7 +396,7 @@ mod node {
             Chorus {
                 node: self.node,
                 shared: self.shared,
-                // the first `handle` starts to listen for a time master
+                // the first `handle` starts to listen for a time leader
                 wake: Some(Instant::from_micros(0)),
                 discovery: self.discovery,
                 time: Timing { time, clock },
@@ -713,7 +713,7 @@ mod node {
         /// The key of messages to every node, `None` on a medium without one.
         fn every_node() -> Option<K>;
 
-        /// The id messages go out from, when the node can be the time master: `None` without an id, and from a driver
+        /// The id messages go out from, when the node can be the time leader: `None` without an id, and from a driver
         /// that doesn't stamp what it sends.
         fn time_source(&mut self) -> Option<wire_weaver::NodeId>;
 

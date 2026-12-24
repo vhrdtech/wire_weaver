@@ -1,6 +1,6 @@
 // ww_chorus_api 0.1.0 traits and types, saved by `ww api save`.
 // Do not edit, bump the crate version and save a new snapshot instead.
-// shrink_wrap sha256: f8c24e81087e59f8e785fad701db413ad00fd25fbe7ecd2cba2a99a09bc3a3ec
+// shrink_wrap sha256: df6a52ebfe06c6197c4e1044b4bc941bf8c4971a0c559b5cf9ccaa409a5c823b
 (magic: 2837124336, ww_self_version: (major: 0, minor: 17, patch: 0), root: (docs: [
     "Chorus\'s own bus roles (CBUS-2): how the nodes of a bus find each other and get their node ids.",
     "",
@@ -464,14 +464,14 @@
         (ident: None, default: None, since: None, ty: NumericAny(Base(U16)), docs: [], slot: None, series_opaque: false),
     ]), sparse: false, path: None, instance_of: None, extra: Some((transparent: true, marker: None)))), crate_idx: 0),
     InLine(ty: Struct((size: UnsizedFinalStructure, crate_idx: 0, docs: [
-        "How good a time master\'s time is, by where it comes from: lower is better. It is no measured error, so it doesn\'t",
-        "move with jitter, and the choice of the master stays steady.",
+        "How good a time leader\'s time is, by where it comes from: lower is better. It is no measured error, so it doesn\'t",
+        "move with jitter, and the choice of the leader stays steady.",
     ], ident: "TimeQuality", generics: [], fields: Unnamed([
         (ident: None, default: None, since: None, ty: NumericAny(Base(UB(4))), docs: [], slot: None, series_opaque: false),
     ]), sparse: false, path: None, instance_of: None, extra: Some((transparent: true, marker: None)))), crate_idx: 0),
     InLine(ty: Struct((size: Sized(size_bits: 0), crate_idx: 0, docs: [
-        "The bus\'s shared time (CBUS-5), from its time master to every node, in one classic CAN frame with the Chorus kind",
-        "before it (64 bits). Each carries the time at which the one before it started on the wire, which the master\'s",
+        "The bus\'s shared time (CBUS-5), from its time leader to every node, in one classic CAN frame with the Chorus kind",
+        "before it (64 bits). Each carries the time at which the one before it started on the wire, which the leader\'s",
         "controller measured.",
         "",
         "The field widths are set here alone, so that the frame stays one classic CAN frame.",
@@ -483,7 +483,7 @@
             "This sync\'s number.",
         ], slot: None, series_opaque: false),
         (ident: Some("quality"), default: None, since: None, ty: OutOfLine(type_idx: 28), docs: [
-            "How good the master\'s time is.",
+            "How good the leader\'s time is.",
         ], slot: None, series_opaque: false),
         (ident: Some("prev"), default: None, since: None, ty: Instance(type_idx: 5, args: [
             Type(OutOfLine(type_idx: 6)),
@@ -494,11 +494,11 @@
                 Type(OutOfLine(type_idx: 10)),
             ])),
         ]), docs: [
-            "UTC when the master\'s sync `seq - 1` started on the wire, 0 when the master doesn\'t know it. Lasts until 2112.",
+            "UTC when the leader\'s sync `seq - 1` started on the wire, 0 when the leader doesn\'t know it. Lasts until 2112.",
         ], slot: None, series_opaque: false),
     ]), sparse: false, path: None, instance_of: None, extra: None)), crate_idx: 0),
     InLine(ty: Struct((size: Unsized, crate_idx: 0, docs: [
-        "A [TimeSync](super::TimeSync) of a time master: `Seq<TimeSyncs, U4>` numbers them.",
+        "A [TimeSync](super::TimeSync) of a time leader: `Seq<TimeSyncs, U4>` numbers them.",
     ], ident: "TimeSyncs", generics: [], fields: Unit, sparse: false, path: Some([
         "units",
     ]), instance_of: None, extra: Some((transparent: false, marker: Some(Base((id: (crate_name: "ww_chorus_api", name: "TimeSyncs"), names: (symbol: "time sync", ascii: None, long: "time sync", plural: "time syncs", aliases: "", ucum: None, prefixes: r#None), dim: (system: (crate_name: "exact_units", name: "Si"), exps: [

@@ -27,7 +27,7 @@ pub mod units {
         pub struct Member = "member" (long "member"), base;
     }
     ww_si::unit! {
-        /// A [TimeSync](super::TimeSync) of a time master: `Seq<TimeSyncs, U4>` numbers them.
+        /// A [TimeSync](super::TimeSync) of a time leader: `Seq<TimeSyncs, U4>` numbers them.
         pub struct TimeSyncs = "time sync" (long "time sync"), base;
     }
 }
@@ -204,8 +204,8 @@ pub struct Heartbeat {
 }
 // --8<-- [end:heartbeat]
 
-/// How good a time master's time is, by where it comes from: lower is better. It is no measured error, so it doesn't
-/// move with jitter, and the choice of the master stays steady.
+/// How good a time leader's time is, by where it comes from: lower is better. It is no measured error, so it doesn't
+/// move with jitter, and the choice of the leader stays steady.
 #[derive_shrink_wrap(
     borrowed,
     owned(feature = "std"),
@@ -216,7 +216,7 @@ pub struct Heartbeat {
 pub struct TimeQuality(pub U4);
 
 impl TimeQuality {
-    /// Of the master that somebody chose by configuration, whatever its clock: before all others.
+    /// Of the leader that somebody chose by configuration, whatever its clock: before all others.
     pub const EXPLICIT: TimeQuality = TimeQuality::new(0);
     /// From a sync line (IRIG-B, PPS): µs to UTC.
     pub const LINE: TimeQuality = TimeQuality::new(2);
@@ -238,7 +238,7 @@ impl TimeQuality {
         self.0.value()
     }
 
-    /// The quality of a clock that follows a master of this one: one worse. After an [explicit](Self::EXPLICIT) one,
+    /// The quality of a clock that follows a leader of this one: one worse. After an [explicit](Self::EXPLICIT) one,
     /// which doesn't tell how good its clock is, one worse than [TimeQuality::HOST].
     #[must_use]
     pub const fn follower(self) -> Self {
@@ -249,11 +249,11 @@ impl TimeQuality {
     }
 }
 
-/// The number of a [TimeSync] of its master, wrapping after 16.
+/// The number of a [TimeSync] of its leader, wrapping after 16.
 pub type TimeSyncSeq = Seq<units::TimeSyncs, U4>;
 
-/// The bus's shared time (CBUS-5), from its time master to every node, in one classic CAN frame with the Chorus kind
-/// before it (64 bits). Each carries the time at which the one before it started on the wire, which the master's
+/// The bus's shared time (CBUS-5), from its time leader to every node, in one classic CAN frame with the Chorus kind
+/// before it (64 bits). Each carries the time at which the one before it started on the wire, which the leader's
 /// controller measured.
 ///
 /// The field widths are set here alone, so that the frame stays one classic CAN frame.
@@ -268,9 +268,9 @@ pub type TimeSyncSeq = Seq<units::TimeSyncs, U4>;
 pub struct TimeSync {
     /// This sync's number.
     pub seq: TimeSyncSeq,
-    /// How good the master's time is.
+    /// How good the leader's time is.
     pub quality: TimeQuality,
-    /// UTC when the master's sync `seq - 1` started on the wire, 0 when the master doesn't know it. Lasts until 2112.
+    /// UTC when the leader's sync `seq - 1` started on the wire, 0 when the leader doesn't know it. Lasts until 2112.
     pub prev: UnixMicros<U52>,
 }
 // --8<-- [end:time_sync]

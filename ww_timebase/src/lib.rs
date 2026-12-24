@@ -8,7 +8,7 @@
 //!
 //! Shared time is one timescale, UTC (STD-49), and each source of it is an estimate with an error bound. A device
 //! follows its best source ([SyncSource]): by default a locked sync line (IRIG-B, PPS: µs) before the time
-//! master of its bus (µs to the other nodes), before a host steering it over the API (`steer`: tens of µs to the host,
+//! leader of its bus (µs to the other nodes), before a host steering it over the API (`steer`: tens of µs to the host,
 //! whose UTC is as good as its NTP), before holdover on the last one, before running free; `set_sources` replaces that
 //! ranking with an explicit list. Switching from one source to another slews the shared clock instead of stepping it,
 //! and shows in `time_map` as a change of `source`.
@@ -156,7 +156,7 @@ pub enum SyncFormat {
     Pps,
 }
 
-/// Where a device's shared clock takes its time from, best first: a locked sync line, then the time master of
+/// Where a device's shared clock takes its time from, best first: a locked sync line, then the time leader of
 /// its bus, then a host steering it.
 /// See `SyncStatus::source`.
 #[derive_shrink_wrap(
@@ -170,7 +170,7 @@ pub enum SyncSource {
     Host,
     /// The sync line, as a slave locked to it.
     Line { format: SyncFormat },
-    /// The time master of the device's bus (Chorus's `TimeSync`). It goes before the host by default: the nodes of a
+    /// The time leader of the device's bus (Chorus's `TimeSync`). It goes before the host by default: the nodes of a
     /// bus agree with each other closer than each of them does with a PC.
     Bus,
 }

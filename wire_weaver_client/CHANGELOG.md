@@ -2,10 +2,13 @@
 
 ### Breaking
 
+- `BusTime::is_leader` and `leader` were `is_master` and `master` (STD-51).
+- `internal::ForwardSink::forward` returns `Result<(), Overrun>`: an `Err` ends the link (SRV-113).
+- `Error` has a variant `DeviceOverrun(Overrun)`: add it where you match every variant (CLT-126).
 - `ApiInfo` has a `board` field, from a USB device's API id or the hub: add it where you build one (SRV-112).
 - The event loop takes answers on Data2 only, and ignores what other hosts send; older devices are refused (EVO-113).
 - `DiscoveryEvent` gains `PublishMissed` and `PublishResumed` (CBUS-10).
-- `BusTime::start_with` takes a `BusTimeConfig`, with the period and the host's `Mastership` (STD-51).
+- `BusTime::start_with` takes a `BusTimeConfig`, with the period and the host's `Leadership` (STD-51).
 - `PathOp::Write` answers a typed refusal as `Ok` with `Result<(), E>` bytes: check `PathAnswer::into_written`, not only `Err` (CLT-114).
 - `CanOpener::new` takes a third argument, a `ListFn` naming its adapters; `can::bus_names` and `BusNameKind` are gone (TR-42).
 - `CanBus::open_named` and connecting fail with `can::UnknownBus` when the name opens nothing: closest name, list of buses (TR-42).
@@ -84,6 +87,9 @@
 
 ### Fixes
 
+- A device that floods sideband, introspection data, a reliable stream or loopback answers loses the link with `Error::DeviceOverrun` (CLT-126).
+- Data, updates and items without bytes count against a queue's bound, and are dropped and counted (CLT-126).
+- Loopback answers no test waits for are ignored, repeated `Queued`, `Query` and `Close` don't pile up (CLT-126).
 - A device refused for what it speaks fails connect with `Incompatible..` or `UnknownPeerFormat`, not `ConnectFailed`; `Error::is_incompatible` tells (CLT-122).
 - The link setup timeout covers the wait for a device to get ready: without a peer timeout it hung (CLT-124).
 - `can::discovery::listen` keeps what it hears right after the start: `BusDiscovery::start_with_events` (CBUS-4).
@@ -141,6 +147,7 @@
 
 ### Features
 
+- `GapReason::DeviceOverrun` tells a program that its device flooded the host; `Overrun` gains `HubFlood` (SRV-113).
 - `ClientConfig::uart_port` and `uart_stream` (feature `uart`): a device on a serial line, at a `BaudRate` (TR-7).
 - `CanBus` works on a node that is also a server: messages of its peers' clients are left alone (EVO-113).
 - `CanBus::open_shared` shares a CAN bus through the hub when one runs; `CanBus::over_hub` names the hub (CBUS-22).

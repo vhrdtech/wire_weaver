@@ -60,7 +60,7 @@ thumbv6m-none-eabi (Cortex-M0+), fw-z, use_async
   wait, nothing to do                                420    1600 B
   time sync, the first                              2728    2052 B
   time sync, steers the clock                      32569    2576 B
-  time sync, sent as the master                     6003    2112 B
+  time sync, sent as the leader                     6003    2112 B
 
 thumbv6m-none-eabi (Cortex-M0+), fw-3, use_async
   image with a link session, no node               52318 B
@@ -123,4 +123,4 @@ thumbv6m-none-eabi (Cortex-M0+), fw-3, use_async
   wait, nothing to do                                319    1476 B
   time sync, the first                              2225    2180 B
   time sync, steers the clock                      24560    2604 B
-  time sync, sent as the master                     5019    1872 B
+  time sync, sent as the leader                     5019    1872 B

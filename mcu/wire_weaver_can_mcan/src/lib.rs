@@ -17,7 +17,7 @@
 //!   [McanRx::take_rx_overflows]. Remote frames carry no data and are skipped.
 //! - **Time.** With [McanCan::with_timestamps] received frames carry the time they started, and [on_interrupt] reads
 //!   when each marked frame started from the TX event FIFO, for [CanTx::take_tx_stamp]: the node follows its bus's time
-//!   and can be its master.
+//!   and can be its leader.
 //! - **Changes while running.** [McanCan::reconfigure] takes the controller off the bus for a new node id's filters
 //!   or another bit rate, and back on it.
 //! - **Frames.** Classic or CAN FD, chosen once by [TxFormat]; received frames of both kinds are read.
@@ -192,7 +192,7 @@ impl McanCan {
     }
 
     /// Received frames carry the time they started ([CanRxFrame::stamp]), so the node can follow its bus's time
-    /// (CBUS-5). Marked frames are stamped too ([CanTx::take_tx_stamp]), so the node can be its master. On the H7 that
+    /// (CBUS-5). Marked frames are stamped too ([CanTx::take_tx_stamp]), so the node can be its leader. On the H7 that
     /// takes a TX event FIFO in the message RAM layout (4 elements are plenty), without one the node only follows.
     ///
     /// `counter` reads the server's clock and the controller's timestamp counter together, in one critical

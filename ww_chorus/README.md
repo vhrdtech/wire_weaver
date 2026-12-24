@@ -2,9 +2,18 @@
 
 > Chorus, the bus API on Data1: requests to all nodes, a group or one node, and their replies
 
-On a shared medium (CAN, RS-485, UDP multicast), every node keeps its point-to-point API on Data0 and
-Data2. Chorus adds what
-one link to one device cannot say:
+Chorus is only about the bus: what one node says to many, without a session. Everything between one host and one
+device, such as calls, properties, streams and firmware updates, goes over `ww_client_server`, on a bus too:
+
+| Data channel | Protocol | Carries |
+|---|---|---|
+| Data0 | `ww_client_server` | requests of a host to one device |
+| Data1 | Chorus | messages to all nodes, a group or one node, their replies, publications, discovery and the bus's time |
+| Data2 | `ww_client_server` | answers, events and stream items of one device |
+
+At equal priority, the lower channel goes first on CAN.
+
+On a shared medium (CAN, RS-485, UDP multicast), Chorus adds what one link to one device cannot say:
 
 - send to all nodes, or to a group;
 - send a value to each group member in one frame;

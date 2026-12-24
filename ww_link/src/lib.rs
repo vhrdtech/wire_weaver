@@ -293,16 +293,23 @@ pub const PEER_TIMEOUT_MS: u64 = 10_000;
 ///
 /// A kind says which side of a session sent the message, on every medium ([sender_of]): two peers that each serve
 /// and call hold a session both ways on one link, and a message of one never reads as a message of the other.
+///
+/// The three data kinds split the traffic between two protocols: `ww_client_server` (one host and one device in a
+/// session) has [Data0](Self::Data0) and [Data2](Self::Data2), Chorus (one node to many, no session) has
+/// [Data1](Self::Data1). Their order matters on CAN: the kind stands right after the priority in the identifier
+/// ([CanId]), and the lower one wins the bus. So of messages of one priority a request goes before a Chorus message,
+/// and a sync or a setpoint of Chorus goes before a device's answers and streams.
 #[repr(u8)]
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum Kind {
-    /// Requests: ww_client_server bytes from a host.
+    /// Requests: ww_client_server bytes from a host. The first data kind on CAN, so they go before what others send.
     Data0 = 0,
     /// Chorus, the bus API: a `ww_chorus::ChorusMessage`, outside of any session. A device without a Chorus node
-    /// drops it.
+    /// drops it. Before [Data2](Self::Data2) on CAN, so no stream delays the bus's time or a value for all nodes.
     Data1 = 1,
-    /// What a server sends: ww_client_server bytes from a device, its answers, events and stream items.
+    /// What a server sends: ww_client_server bytes from a device, its answers, events and stream items. The last data
+    /// kind on CAN: it is most of the traffic, and it can wait.
     Data2 = 2,
 
     /// Empty message sent right before link setup and forced out immediately.

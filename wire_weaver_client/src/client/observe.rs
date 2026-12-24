@@ -18,6 +18,7 @@ use crate::StreamError;
 use crate::client::device_time::DeviceTime;
 use crate::event_loop::command::Command;
 use crate::event_loop::commander::TransportCommander;
+use crate::event_loop::event_queue::events_max;
 use crate::event_loop::rx_dispatcher::ResponseReceiver;
 /// When the client received an update: std's `Instant`, in a browser page `web_time`'s, over the page's clock (CLT-56).
 pub use crate::rt::StdInstant as Instant;
@@ -328,8 +329,25 @@ enum QueueItem {
     Ended,
 }
 
-/// Queue of one observer, bounded in bytes of update data like a stream's (CLT-23): data that doesn't fit is
-/// dropped and reported once.
+impl QueueItem {
+    /// The device's data in it. A sample's time counts as the [Second] it is here, on the link it takes less.
+    fn bytes(&self) -> usize {
+        match self {
+            QueueItem::Update(u) => {
+                u.data.len() + u.sample_times.as_ref().map_or(0, |t| size_of_val(&t[..]))
+            }
+            _ => 0,
+        }
+    }
+}
+
+/// How many items the queue of an observer with this byte limit holds: each costs memory without data in it too.
+fn updates_max(limit: usize) -> usize {
+    events_max(limit, size_of::<QueueItem>() + size_of::<RawUpdate>())
+}
+
+/// Queue of one observer, bounded in bytes of update data like a stream's (CLT-23) and in items (CLT-126): an update
+/// that doesn't fit is dropped and reported once.
 struct Queue {
     inner: Mutex<QueueInner>,
     notify: tokio::sync::Notify,
@@ -369,11 +387,10 @@ impl Queue {
 
     fn push(&self, item: QueueItem) {
         let mut inner = self.lock();
-        let len = match &item {
-            QueueItem::Update(u) => u.data.len(),
-            _ => 0,
-        };
-        if len > 0 && inner.bytes + len > inner.limit {
+        let len = item.bytes();
+        let is_full =
+            inner.bytes + len > inner.limit || inner.items.len() >= updates_max(inner.limit);
+        if is_full && matches!(item, QueueItem::Update(_)) {
             inner.unreported += 1;
             inner.dropped_total += 1;
             return;
@@ -401,9 +418,7 @@ impl Queue {
 
     fn pop(inner: &mut QueueInner) -> Option<QueueItem> {
         let item = inner.items.pop_front()?;
-        if let QueueItem::Update(u) = &item {
-            inner.bytes -= u.data.len();
-        }
+        inner.bytes -= item.bytes();
         Some(item)
     }
 
@@ -1402,5 +1417,34 @@ mod tests {
         );
         let c = cfg(&[(0, on_change(30 * MS))], None);
         assert_eq!(ObserveConfig::merge([&c, &a]).entries[&0], samples(20 * MS));
+    }
+
+    /// Updates without data, and their samples' times, cost memory too (CLT-126): dropped and counted.
+    #[test]
+    fn queue_is_bounded_in_updates_and_sample_times() {
+        let update = |times: Option<usize>| {
+            QueueItem::Update(Arc::new(RawUpdate {
+                data: vec![],
+                t: None,
+                sample_times: times.map(|n| vec![Second::new(ww_si::Prefix::Micro, 0u32); n]),
+                missed: 0,
+                received: Instant::now(),
+            }))
+        };
+        let limit = 1024;
+        let max = updates_max(limit);
+        let queue = Queue::new(limit);
+        for _ in 0..max + 10 {
+            queue.push(update(None));
+        }
+        assert_eq!(queue.lock().items.len(), max);
+        assert_eq!(queue.lock().dropped_total, 10);
+
+        let queue = Queue::new(limit);
+        let times = limit / size_of::<Second>();
+        queue.push(update(Some(times)));
+        queue.push(update(Some(1)));
+        assert_eq!(queue.lock().items.len(), 1);
+        assert_eq!(queue.lock().dropped_total, 1);
     }
 }

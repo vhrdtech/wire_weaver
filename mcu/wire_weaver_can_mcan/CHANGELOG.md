@@ -9,7 +9,7 @@
 
 ### Features
 
-- `with_timestamps` stamps marked sent frames too: a node can be its bus's time master; `take_lost_tx_stamps` counts losses (CBUS-20).
+- `with_timestamps` stamps marked sent frames too: a node can be its bus's time leader; `take_lost_tx_stamps` counts losses (CBUS-20).
 - `McanCan::with_timestamps` stamps received frames by the FDCAN's counter, for the bus's time (CBUS-5).
 - `McanCan::reconfigure` sends the queued frames, then sets filters or bit timing for a new node id or bit rate (CBUS-2).
 - A frame waits at most `SEND_TIMEOUT` for the bus, so a node alone on it keeps serving its other links (TR-6).

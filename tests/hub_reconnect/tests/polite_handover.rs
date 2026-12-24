@@ -59,15 +59,28 @@ impl Holder {
 
     /// The first line starting with `prefix`, the lines before it skipped.
     fn wait_for(&mut self, prefix: &str) -> String {
+        let [line] = self.wait_for_each([prefix]);
+        line
+    }
+
+    /// The first line starting with each of `prefixes`, whichever comes first; other lines skipped.
+    fn wait_for_each<const N: usize>(&mut self, prefixes: [&str; N]) -> [String; N] {
         let deadline = Instant::now() + Duration::from_secs(10);
-        loop {
+        let mut found = [const { None }; N];
+        while let Some(missing) = found.iter().position(Option::is_none) {
             let left = deadline.saturating_duration_since(Instant::now());
-            match self.lines.recv_timeout(left) {
-                Ok(line) if line.starts_with(prefix) => return line,
-                Ok(_) => {}
-                Err(e) => panic!("the holder said no {prefix:?}: {e}"),
+            let line = match self.lines.recv_timeout(left) {
+                Ok(line) => line,
+                Err(e) => panic!("the holder said no {:?}: {e}", prefixes[missing]),
+            };
+            let of_line = |(slot, prefix): &(&mut Option<String>, &str)| {
+                slot.is_none() && line.starts_with(prefix)
+            };
+            if let Some((slot, _)) = found.iter_mut().zip(prefixes).find(of_line) {
+                *slot = Some(line);
             }
         }
+        found.map(|line| line.expect("each was found"))
     }
 }
 
@@ -131,12 +144,12 @@ async fn a_command_line_holder_hands_the_device_to_the_hub() {
     let (gap_us, resumed) = reconnected["reconnected ".len()..].split_once(' ').unwrap();
     let gap_us: u64 = gap_us.parse().unwrap();
     assert_eq!(resumed, "1", "the holder's stream goes on through the hub");
+    // the holder's next call can be answered before it hears of the new route
+    let [route, _] = holder.wait_for_each(["route ", "ok after reconnect"]);
     assert_eq!(
-        holder.wait_for("route "),
-        "route Hub Hub",
+        route, "route Hub Hub",
         "the reconnect changed the route (CLT-97)"
     );
-    holder.wait_for("ok after reconnect");
     // the release-and-reopen baseline for CLT-44's live link handover
     eprintln!(
         "polite handover: the asker connected in {connect:?}, the holder's gap was {:?}",

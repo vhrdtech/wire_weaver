@@ -2097,10 +2097,16 @@ version = "0.2.0"
 source = "git+https://github.com/romixlab/exact_units#5ea4d711f1565762df8382b39dfdfd74ce9110e8"
 dependencies = [
  "defmt 1.1.1",
+ "exact_units_macros",
  "libm",
  "serde",
  "shrink_wrap",
 ]
+
+[[package]]
+name = "exact_units_macros"
+version = "0.1.0"
+source = "git+https://github.com/romixlab/exact_units#5ea4d711f1565762df8382b39dfdfd74ce9110e8"
 
 [[package]]
 name = "fan_api"
@@ -6603,6 +6609,7 @@ dependencies = [
 name = "ww_chorus"
 version = "0.1.0"
 dependencies = [
+ "exact_units",
  "wire_weaver",
  "wire_weaver_evolution",
  "ww_chorus_api",

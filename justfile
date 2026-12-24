@@ -562,7 +562,7 @@ request-table-budget *args:
     cargo run -q --release -- --request-table {{ args }}
 
 # The client for firmware (CLT-14), blocking and async, on Cortex-M0+ at `fw-z` and `fw-3`: flash, and the instructions, stack and
-# memory of a call, under QEMU; `--qemu-host HOST` runs QEMU there
+# memory of a call, under QEMU; `--qemu-host HOST` runs QEMU there. Fails when a client is over its flash limit (`client.rs`)
 [working-directory('examples_mcu/fw_budget')]
 client-budget *args:
     cargo run -q --release -- --client {{ args }}

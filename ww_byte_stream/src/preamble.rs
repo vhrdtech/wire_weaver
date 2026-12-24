@@ -322,6 +322,10 @@ pub const DISCONNECT_LENT: u8 = 1;
 /// then, so the program opens it directly at once.
 pub const DISCONNECT_MOVED: u8 = 2;
 
+/// `DisconnectReason::Other(DISCONNECT_OVERRUN)`: the hub closes a device's tunnels with it when the device sent more
+/// than the hub keeps, and lost its link for it (SRV-113).
+pub const DISCONNECT_OVERRUN: u8 = 3;
+
 /// The hub's answer to a [Preamble].
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum Status {

@@ -3,7 +3,7 @@
 //!
 //! [Estimator] keeps the samples of a sliding window, picks those with the shortest round trips (their midpoint is
 //! closest to when the device read its clock) and fits a line through them. A host samples with round trips
-//! (`Clock::now()` calls); a node of a bus gets one-way pairs from the time master's hardware timestamps
+//! (`Clock::now()` calls); a node of a bus gets one-way pairs from the time leader's hardware timestamps
 //! ([Sample::one_way]).
 //!
 //! It takes time as numbers (nanoseconds), never reads a clock or sleeps, so tests drive it with simulated devices.

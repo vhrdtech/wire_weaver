@@ -1,10 +1,13 @@
 // ww_chorus 0.1.0 traits and types, saved by `ww api save`.
 // Do not edit, bump the crate version and save a new snapshot instead.
-// shrink_wrap sha256: 29834fce71bb423cb53b4d09d3539c977298fc45e1bae4ee4eb092b181719957
+// shrink_wrap sha256: 4472c3cbd186d5d41d2d6e8bc22bef295765f55f57a1ae50c145184e9ee5f51b
 (magic: 2837124336, ww_self_version: (major: 0, minor: 17, patch: 0), root: (docs: [
     "Chorus, the bus API on ww_link\'s Data1: a [ChorusMessage] is a request to every node, a group or one node, a",
     "node\'s reply to one, or a node\'s own publication. The bus address (source, destination, priority) travels in the",
     "medium\'s own header, so the message carries none of it.",
+    "",
+    "This crate is about the bus alone. The calls, properties and streams between one host and one device are",
+    "`ww_client_server`\'s, on Data0 and Data2, on a bus as on any other medium.",
 ], crate_idx: 0, trait_name: "ww_chorus", items: [], compact_id: None, meta: None), types: [
     SkippedFullVersion(crate_idx: 1, type_name: "Fixed", signature: [
         244,
@@ -445,7 +448,7 @@
             (ident: None, default: None, since: None, ty: OutOfLine(type_idx: 20), docs: [], slot: None, series_opaque: false),
         ]), discriminant: 10, since: None),
         (docs: [
-            "The bus\'s shared time, from its time master to All at the most urgent priority (CBUS-5): one classic CAN frame",
+            "The bus\'s shared time, from its time leader to All at the most urgent priority (CBUS-5): one classic CAN frame",
             "with its kind.",
         ], ident: "TimeSync", fields: Unnamed([
             (ident: None, default: None, since: None, ty: OutOfLine(type_idx: 21), docs: [], slot: None, series_opaque: false),
@@ -603,14 +606,14 @@
         91,
         86,
         141,
-        239,
-        162,
-        156,
-        4,
-        173,
-        219,
-        235,
-        57,
+        21,
+        154,
+        56,
+        243,
+        43,
+        43,
+        75,
+        67,
     ]),
     InLine(ty: Enum((size: UnsizedFinalStructure, repr: Nibble, crate_idx: 0, docs: [
         "One message of a bulk transfer, in a [ChorusMessage::Bulk](crate::ChorusMessage::Bulk).",

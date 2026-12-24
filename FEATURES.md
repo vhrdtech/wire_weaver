@@ -437,6 +437,12 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   (`api_id::with_board`, `api_id::Board`); hosts read `ApiInfo::board`, the hub's `DeviceEntry::board`, `ww list`,
   `ww info` and Python's `list_devices()`. Older hosts skip the field. The LAN announcement has no such field, as it
   has no label or short name. [Docs](docs/advanced/usb_inside.md#the-devices-identity-in-strings).
+- ✅ **SRV-113 The hub's memory is bounded** — every queue of the hub that a device or a client fills has a bound: the
+  largest introspection data a client takes, and 1 MiB of stream data. Data a slow client leaves is dropped and counted.
+  A device past a bound loses its link with the hub, and each of its programs hears `GapReason::DeviceOverrun`. A client
+  that leaves its answers unread, or has over 1024 requests waiting for one answer, loses its own tunnel only. Loopback
+  echoes nobody asked for are dropped. Pointers: `ww_hub` (`forwards`, `TunnelQueue::cut`, `device::bounds_tests`),
+  `ForwardSink`.
 - ✅ **SRV-6 Media**: USB (embassy), RTT, WebSocket and UDP (both also on `embassy-net`).
 - ✅ **SRV-7 UDP device medium** — `ww_device::udp` sends one frame per datagram over any datagram socket
   (`docs/transport/udp.md`). With one session, another host takes over by starting link setup. Several hosts: TR-28.
@@ -802,6 +808,12 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   `ww_device/src/tests.rs` (`a_busy_server_does_not_hold_up_the_flush_of_another`).
   Portwright (B153A, 23 Dec 2026), calls over WebSocket beside `ww usb-loopback`: 154 of 154 answered, 66 to 114 ms
   while the device sends, 348 ms at most; up to 1.8 s before.
+- ✅ **SRV-114 An ended connection leaves nothing behind** — `Server` kept a waker of every connection it ever served
+  until its shutdown, and a waker keeps the memory of its task: a server that ran long grew with each client that came
+  and went, and searched the whole list at each poll. A connection now holds a watch on the server's stage and takes
+  its waker along when it ends. `MountCell` drops the senders of ended `presence_changes` streams when a new one
+  opens, not only at the next mount. Pointers: `wire_weaver_server/src/lifecycle.rs` (`Watch`),
+  `wire_weaver/src/slot.rs`, `tests/connection_memory` (`ended_connections_hold_nothing`).
 - 💡 **SRV-41 Fewer wakes on the hub path** — The tunnel costs two extra process wakes per message (client, hub, client).
   16 B round trips over USB FS are 15 % (portwright) and 23 % (b200) fewer than direct on an idle PC (median of 7
   rounds), and 3.5 % and 12.6 % fewer under load. The hub's own USB round trip equals direct (480 µs against 510-600
@@ -1286,7 +1298,7 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   future: requests and answers lie in a `static` `Peer`, a dropped call frees its slot, `Client` is the loop of a board
   that only calls, and `Server::with_peers` that of one that is called too. Missing: streams, observed properties,
   sinks, keyed arrays and mounts. Pointers: `ww_device::client`, `tests/embedded_client`, `tests/board_peers`,
-  `examples/boot_loader`, `just client-budget`.
+  `examples/boot_loader`, `just client-budget`, which fails when a client outgrows its flash limit.
 - ✅ **CLT-15 Multi read/write/call** · `v0.5.x` — Servers with `multi_req = true` answer a multi read, call or
   write per index, and clients send one as a tuple, across an array's indices or through `DynResource`. Deferred
   methods inside a multi request are refused with `OperationNotSupported`. See `docs/api/multi_requests.md`,
@@ -1479,6 +1491,13 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   device says it is ready. A device that answers the hello and then sends nothing fails the connect at that deadline,
   also without a peer timeout (CLT-123). Pointers: `ww_client_core` (`LinkTx::device_info`),
   `event_loop::core::tests::a_device_that_never_gets_ready_fails_link_setup`.
+- ✅ **CLT-126 A device can't grow the client's memory** · `v0.5.x` — every queue a device's messages fill is bounded.
+  A plain stream's or sink's queue holds as many events as its byte limit (4 MiB at least) has room for at their fixed
+  size. Data takes half of the places at most and is dropped and counted; sideband alone filling all ends the link with
+  `Error::DeviceOverrun`, which names what the device did. So do introspection data past the largest bundle, a reliable
+  stream past its window, and loopback answers past a running test's window. Repeated `Queued`, `Query` and `Close`
+  cost one entry each, observers and counted streams drop past the same event bound. A slow reader keeps its link.
+  The hub's queues: SRV-113. Tested in `event_loop::core::tests::device_overrun`.
 - ✅ **CLT-106 Link setup logs a slow device once** · `v0.5.x` — the hellos resent while a device is slow, and its
   answers to them, are logged at debug level. One warning names the device once it is a second late; a failed link
   setup is an error naming it. A hello of another session, as from a device that restarted, is still a warning.
@@ -1887,15 +1906,15 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   Missing: a connection to a node through the hub on a real bus. Left out: a bit-rate switch through the hub, a load limit per
   program, an allocator table kept over hub restarts, another heartbeat period than 1 s.
   [Docs](docs/transport/can.md#several-programs-on-one-bus).
-- ✅ **CBUS-5 Bus time sync** — A time master (the host's interface or a node) sends `TimeSync` at the most urgent
+- ✅ **CBUS-5 Bus time sync** — A time leader (the host's interface or a node) sends `TimeSync` at the most urgent
   priority, 1 to 10 a second, each with the hardware time the one before started on the wire. Every node takes the
   controller's time of the start of frame and steers its shared clock with `ww_clock_fit`, the host's estimator in
-  integers. The best clock is the master and a standby takes over after 3 s, so requests at a shared time and
+  integers. The best clock is the leader and a standby takes over after 3 s, so requests at a shared time and
   bit-rate switches need no session with any node. `ww_chorus::time`, `ww_device` `Server::with_time`,
   `wire_weaver_client` `can::time::BusTime`; tests `tests/chorus` (`time`), `ww_chorus`. The precision on hardware is
   measured with CBUS-6. [Docs](docs/transport/can.md#the-time-of-the-bus).
 - 🚧 **CBUS-20 TX timestamps of the FDCAN driver** — After `McanCan::with_timestamps`, `wire_weaver_can_mcan` stamps the
-  frames it sends too, so a node can be the master of its bus's time. The interrupt reads the start of a marked frame
+  frames it sends too, so a node can be the leader of its bus's time. The interrupt reads the start of a marked frame
   from canzone's TX events; `McanCan::take_lost_tx_stamps` counts the lost ones. The H7 needs a TX event FIFO in its
   layout. Host tests of the queue (`just test-can-mcan`). Missing: a run on the boards, with CBUS-6.
 - 📋 **CBUS-6 Chorus on hardware** — Freeze, write-each, roll call and time sync on CAN nodes behind a USB-CAN
@@ -2923,15 +2942,15 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   sector to spare. A power cut during its erase loses every group; the window is the whole erase, 1 to 4 s on a 128 KiB
   sector (`docs/advanced/settings_flash.md#parts-with-big-sectors`). Only if a device needs it.
 - 💡 **STD-11 Register description registry** — WireWeaver for describing device registers.
-- 🧪 **STD-51 Automatic sync master election** — Boards that share a two-way link (CAN, Ethernet, USB through one host)
-  choose the master of their sync line themselves, PTP-BMCA style: the best source wins (a GPS or a host-steered board
-  with a good error bound), and the lowest serial breaks a tie. Not over IRIG-B or PPS: they are one-way, so the master
+- 🧪 **STD-51 Automatic sync leader election** — Boards that share a two-way link (CAN, Ethernet, USB through one host)
+  choose the leader of their sync line themselves, PTP-BMCA style: the best source wins (a GPS or a host-steered board
+  with a good error bound), and the lowest serial breaks a tie. Not over IRIG-B or PPS: they are one-way, so the leader
   is set explicitly with `configure_sync` (STD-49, `docs/std_library/ww_timebase.md#two-pcs-two-boards-one-line`).
-  Done for CAN on CBUS-5's `TimeSync` and heartbeat: `ww_chorus::time` with `Mastership`, a hold against flapping, a
+  Done for CAN on CBUS-5's `TimeSync` and heartbeat: `ww_chorus::time` with `Leadership`, a hold against flapping, a
   takeover within `TAKEOVER`, `HOLDOVER` for a clock whose source went, and `SlewClock`, which doesn't jump.
   The tie-break is the 16-bit hash of the unique id, which is all a heartbeat carries. Missing: the check
   of the workspace, a run on boards (CBUS-6), Ethernet and USB.
-  Tests: `ww_chorus` (`time`), `tests/chorus` (`time`). [Docs](docs/transport/can.md#who-the-master-is).
+  Tests: `ww_chorus` (`time`), `tests/chorus` (`time`). [Docs](docs/transport/can.md#who-the-leader-is).
 - ✅ **STD-99 Level rates on the wire** — The wire_weaver side of `exact_units` LVL-3 (was STD-97): the walker reads
   `counted(Base)` and `ln2` / `ln10` exponents (STD-95, LVL-3 piece 1), so `exact_units`' level-rate units (`Neper`,
   `Decibel`, `Loss<L>`, `Absorbance`, `DampingRatio`, `Metres100`, ...) reach `ww_si` and every API through its

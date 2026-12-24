@@ -1049,7 +1049,7 @@ impl Keeper {
                 GapReason::from_disconnect(*reason)
             }
             Ok(EventLoopExitReason::HandedToHub) => GapReason::HandedToHub,
-            Err(e) => GapReason::Lost(format!("{e:#}")),
+            Err(e) => GapReason::from_error(e),
             Ok(_) => {
                 if self.gap.is_none() {
                     self.state.send_replace(ConnectionState::Disconnected);

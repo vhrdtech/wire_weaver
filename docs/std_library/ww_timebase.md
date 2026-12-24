@@ -89,7 +89,7 @@ Shared time is UTC, whatever it comes from, and every source of it is an estimat
 follows its best source and only measures the others:
 
 1. a sync line it is locked to as a slave (IRIG-B, PPS): µs between the boards on the line;
-2. the time master of its CAN bus, whose frames both controllers stamp
+2. the time leader of its CAN bus, whose frames both controllers stamp
    ([the time of the bus](../transport/can.md#the-time-of-the-bus)): µs between the nodes of the bus. Against UTC it is
    as good as the master's own source;
 3. its host, steering it over the API (`steer`): tens of µs to the host over USB. Against UTC it is only as good as
@@ -170,7 +170,7 @@ You choose the master explicitly, with `configure_sync`. IRIG-B and PPS are one-
 anything, so boards can't hold an election over the line. A device detects and reports two masters on one line
 (`SyncState::Conflict`) but doesn't resolve them. An automatic choice like PTP's best master clock algorithm
 needs a two-way link between the boards: CAN, Ethernet or USB through one host. The boards
-of a [CAN bus](../transport/can.md#who-the-master-is) do this; Ethernet and USB don't have it yet (STD-51).
+of a [CAN bus](../transport/can.md#who-the-leader-is) do this; Ethernet and USB don't have it yet (STD-51).
 
 ### Steering from the host
 

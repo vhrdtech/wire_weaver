@@ -1,4 +1,4 @@
-//! The host as the time master of its bus (CBUS-5): [BusTime] sends `TimeSync` frames with the host's UTC, as long as no
+//! The host as the time leader of its bus (CBUS-5): [BusTime] sends `TimeSync` frames with the host's UTC, as long as no
 //! node has a better clock, and the nodes follow it without a connection to any of them. The rules are
 //! `ww_chorus::time`'s.
 //!
@@ -13,12 +13,12 @@ use wire_weaver::Priority;
 use wire_weaver::shrink_wrap::UNib32;
 use wire_weaver::shrink_wrap::prelude::*;
 use ww_chorus::ChorusMessage;
-use ww_chorus::time::{Candidate, PERIOD, TimeMaster};
+use ww_chorus::time::{Candidate, PERIOD, TimeLeader};
 use ww_chorus::ww_chorus_api::{NodeId, TimeQuality};
 use ww_si::Millis;
 use ww_si::origins::DeviceMicros;
 
-pub use ww_chorus::time::Mastership;
+pub use ww_chorus::time::Leadership;
 
 #[cfg(doc)]
 use super::CanInterface;
@@ -31,15 +31,15 @@ const SYNC_MAX: usize = 8;
 #[derive(Copy, Clone, Debug)]
 pub struct BusTimeConfig {
     period: Millis<u16>,
-    mastership: Mastership,
+    leadership: Leadership,
 }
 
 impl BusTimeConfig {
-    /// A sync each [PERIOD], and [Mastership::Auto].
+    /// A sync each [PERIOD], and [Leadership::Auto].
     pub const fn new() -> Self {
         BusTimeConfig {
             period: PERIOD,
-            mastership: Mastership::Auto,
+            leadership: Leadership::Auto,
         }
     }
 
@@ -50,10 +50,10 @@ impl BusTimeConfig {
         self
     }
 
-    /// Whether the host may be the time master. [Mastership::Explicit] puts it before a node on a sync line.
+    /// Whether the host may be the time leader. [Leadership::Explicit] puts it before a node on a sync line.
     #[must_use]
-    pub const fn mastership(mut self, mastership: Mastership) -> Self {
-        self.mastership = mastership;
+    pub const fn leadership(mut self, leadership: Leadership) -> Self {
+        self.leadership = leadership;
         self
     }
 }
@@ -67,7 +67,7 @@ impl Default for BusTimeConfig {
 /// The host's part in the time of a bus, see the [module docs](self). Dropping it stops its task, and a standby takes
 /// over within [TAKEOVER](ww_chorus::time::TAKEOVER).
 pub struct BusTime {
-    master: Arc<Mutex<TimeMaster>>,
+    leader: Arc<Mutex<TimeLeader>>,
     task: tokio::task::AbortHandle,
 }
 
@@ -78,8 +78,8 @@ impl Drop for BusTime {
 }
 
 impl BusTime {
-    /// Starts on `bus`, on the current tokio runtime: the host is a standby first, and the master after 3.2 s
-    /// without one, or once its clock was better than the master's for [HOLD](ww_chorus::time::HOLD).
+    /// Starts on `bus`, on the current tokio runtime: the host is a standby first, and the leader after 3.2 s
+    /// without one, or once its clock was better than the leader's for [HOLD](ww_chorus::time::HOLD).
     ///
     /// # Errors
     ///
@@ -115,27 +115,27 @@ impl BusTime {
                 bus.name()
             ));
         }
-        let master = Arc::new(Mutex::new(TimeMaster::new(config.period)));
-        let quality = config.mastership.quality(TimeQuality::HOST);
-        let task = tokio::spawn(run(bus.chorus(), master.clone(), quality)).abort_handle();
-        Ok(BusTime { master, task })
+        let leader = Arc::new(Mutex::new(TimeLeader::new(config.period)));
+        let quality = config.leadership.quality(TimeQuality::HOST);
+        let task = tokio::spawn(run(bus.chorus(), leader.clone(), quality)).abort_handle();
+        Ok(BusTime { leader, task })
     }
 
     /// Whether the host sends the bus's time now.
-    pub fn is_master(&self) -> bool {
-        self.master.lock().expect("not poisoned").is_master()
+    pub fn is_leader(&self) -> bool {
+        self.leader.lock().expect("not poisoned").is_leader()
     }
 
     /// The node that sends it, and how good its clock is; `None` while the host does or nobody is heard.
-    pub fn master(&self) -> Option<(NodeId, TimeQuality)> {
-        self.master.lock().expect("not poisoned").heard()
+    pub fn leader(&self) -> Option<(NodeId, TimeQuality)> {
+        self.leader.lock().expect("not poisoned").heard()
     }
 }
 
-/// The task: other masters' syncs in, the host's out.
-async fn run(mut port: ChorusPort, master: Arc<Mutex<TimeMaster>>, quality: Option<TimeQuality>) {
+/// The task: other leaders' syncs in, the host's out.
+async fn run(mut port: ChorusPort, leader: Arc<Mutex<TimeLeader>>, quality: Option<TimeQuality>) {
     let bus = port.bus().clone();
-    // it sends no heartbeat: of two masters as good, a board stays
+    // it sends no heartbeat: of two leaders as good, a board stays
     let own = Some(Candidate {
         node: NodeId(UNib32(u32::from(bus.own().get()))),
         uid_hash: None,
@@ -147,12 +147,12 @@ async fn run(mut port: ChorusPort, master: Arc<Mutex<TimeMaster>>, quality: Opti
     };
     loop {
         let (sync, wake_at) = {
-            let mut master = master.lock().expect("not poisoned");
+            let mut leader = leader.lock().expect("not poisoned");
             while let Some(stamp) = bus.shared.control.take_tx_stamp() {
-                master.started(stamp.mark, stamp.started);
+                leader.started(stamp.mark, stamp.started);
             }
-            let sync = master.poll(now(), own, quality);
-            (sync, master.poll_at(now()))
+            let sync = leader.poll(now(), own, quality);
+            (sync, leader.poll_at(now()))
         };
         if let Some(sync) = sync {
             let mark = sync.seq.get().value();
@@ -175,13 +175,13 @@ async fn run(mut port: ChorusPort, master: Arc<Mutex<TimeMaster>>, quality: Opti
                     continue;
                 };
                 let from = NodeId(UNib32(u32::from(from.get())));
-                let mut master = master.lock().expect("not poisoned");
+                let mut leader = leader.lock().expect("not poisoned");
                 match ChorusMessage::from_ww_bytes(&message.bytes) {
                     Ok(ChorusMessage::TimeSync(sync)) => {
-                        master.receive(now(), own, quality, from, &sync);
+                        leader.receive(now(), own, quality, from, &sync);
                     }
                     Ok(ChorusMessage::Heartbeat(heartbeat)) => {
-                        master.heartbeat(from, heartbeat.uid_hash);
+                        leader.heartbeat(from, heartbeat.uid_hash);
                     }
                     _ => {}
                 }

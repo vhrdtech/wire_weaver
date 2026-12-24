@@ -103,7 +103,7 @@ pub trait StreamDelivery: sealed::Sealed + Sync + 'static {
         is_empty: bool,
     ) -> Option<StreamSideband>;
 
-    /// When [poll](Self::poll) has something to do, in ms, 0 for now. It isn't 0 anymore after a few calls of it.
+    /// When [poll](Self::poll) has something to do, in ms, 0 for at once. It isn't 0 anymore after a few calls of it.
     #[doc(hidden)]
     fn poll_at(state: &Self::State, done: &Done, is_empty: bool) -> Option<u64>;
 }
@@ -810,7 +810,7 @@ impl<S: StreamOf, const BYTES: usize, const ARGS: usize> Stream<S, BYTES, ARGS> 
         ring.len() == 0
     }
 
-    /// When the loop has something to do for it, in ms, 0 for now.
+    /// When the loop has something to do for it, in ms, 0 for at once.
     fn poll_at(&self) -> Option<u64> {
         let state = self.state.lend()?;
         S::Delivery::poll_at(&state.delivery, &self.done(), self.is_empty())

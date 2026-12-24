@@ -12,9 +12,17 @@ slow-timeout = { period = "15s", terminate-after = 2 }
 [scripts.setup.test-home]
 command = { command-line = ".config/test-home.sh", relative-to = "workspace-root" }
 
+# The layer lint reads every workspace's dependencies: downloaded before its tests, not inside their time limit
+[scripts.setup.fetch-workspaces]
+command = { command-line = ".config/fetch-workspaces.sh", relative-to = "workspace-root" }
+
 [[profile.default.scripts]]
 filter = "all()"
 setup = "test-home"
+
+[[profile.default.scripts]]
+filter = "package(layers_lint)"
+setup = "fetch-workspaces"
 
 # The layer lint prints why it skipped ww_tools/ (no lock, or sources not fetched): shown on a pass too
 [[profile.default.overrides]]
@@ -29,6 +37,10 @@ fail-fast = false
 [[profile.ci.scripts]]
 filter = "all()"
 setup = "test-home"
+
+[[profile.ci.scripts]]
+filter = "package(layers_lint)"
+setup = "fetch-workspaces"
 
 # The layer lint prints why it skipped ww_tools/ (no lock, or sources not fetched): shown on a pass too
 [[profile.ci.overrides]]

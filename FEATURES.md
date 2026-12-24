@@ -1311,9 +1311,9 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   `collect` gives each node's answer, error or silence, and says how many answers had no place. A node's info is read
   once before its first answer counts, again after its API hash changed; one built for another line of the bus API is
   told apart. `Published` keeps the newest value each node publishes. All state is in a `static` `BusCaller`, sized by
-  const parameters. Done: all of it for the async server, tested with the robot of `tests/chorus`. Missing: more tests
-  (lost frames, late answers, a full table), a fuzz target, and measured flash and RAM. Left out: requests with a time,
-  repeated ones, and the blocking server (CLT-131). Pointers: `ww_device::chorus::caller`, `ww_chorus::caller`.
+  const parameters. Done: all of it for the async server, tested with the robot of `tests/chorus`, and a fuzz target.
+  Missing: more tests (lost frames, late answers, a full table), and measured flash and RAM. Left out: requests with a
+  time, repeated ones, and the blocking server (CLT-131). Pointers: `ww_device::chorus::caller`, `ww_chorus::caller`.
 - 📋 **CLT-131 Streams, sinks and bus calls on the blocking client** · `v0.5.x` — The blocking client of firmware opens
   no stream, observes nothing, opens no sink, and a node on `blocking::Server` can't ask others. Done means each works
   in a super loop without `async`, with the types of the async client.

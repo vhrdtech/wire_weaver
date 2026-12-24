@@ -11,6 +11,7 @@ cargo-fuzz = true
 [dependencies]
 libfuzzer-sys = "0.4"
 arbitrary = { version = "1", features = ["derive"] }
+ww_chorus = { path = "../ww_chorus" }
 ww_client_core = { path = "../ww_client_core" }
 ww_framer = { path = "../ww_framer", features = ["large", "very_large"] }
 ww_link = { path = "../ww_link", features = ["std"] }
@@ -63,6 +64,13 @@ bench = false
 [[bin]]
 name = "client-receive"
 path = "src/client_receive.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "bus-caller"
+path = "src/bus_caller.rs"
 test = false
 doc = false
 bench = false

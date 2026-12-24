@@ -611,10 +611,13 @@ impl<
     ///
     /// When the medium can't receive the messages of link setup, [crate::client::LINK_MESSAGE_LEN_MAX] bytes.
     #[cfg(feature = "client")]
-    pub fn with_peers<'p, const SLOTS: usize, const PEERS: usize>(
+    pub fn with_peers<'p, const SLOTS: usize, const PEERS: usize, R>(
         self,
-        peers: [crate::client::PeerLink<'p, Tx::Key, SLOTS>; PEERS],
-    ) -> ServerWithPeers<'a, 'p, Tx, Rx, C, M, N, Q, H, SLOTS, PEERS> {
+        peers: [crate::client::PeerLink<'p, Tx::Key, SLOTS, R>; PEERS],
+    ) -> ServerWithPeers<'a, 'p, Tx, Rx, C, M, N, Q, H, SLOTS, PEERS, R>
+    where
+        R: crate::client::RouteList<'p>,
+    {
         assert!(
             self.rx.max_message_len() >= crate::client::LINK_MESSAGE_LEN_MAX,
             "a server with peers receives the messages of link setup"
@@ -648,6 +651,7 @@ pub type ServerWithPeers<
     H,
     const SLOTS: usize,
     const PEERS: usize,
+    R = crate::client::NoRoutes,
 > = Server<
     'a,
     Tx,
@@ -657,7 +661,7 @@ pub type ServerWithPeers<
     N,
     Q,
     H,
-    crate::client::Peers<'p, <Tx as MessageTx>::Key, <Tx as MessageTx>::PeerState, SLOTS, PEERS>,
+    crate::client::Peers<'p, <Tx as MessageTx>::Key, <Tx as MessageTx>::PeerState, SLOTS, PEERS, R>,
 >;
 
 impl<

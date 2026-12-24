@@ -32,7 +32,7 @@ const PARKED_MAX: usize = 4;
 pub(super) struct WakerCell(Mutex<Cell<Option<Waker>>>);
 
 impl WakerCell {
-    const fn new() -> Self {
+    pub(super) const fn new() -> Self {
         Self(Mutex::new(Cell::new(None)))
     }
 

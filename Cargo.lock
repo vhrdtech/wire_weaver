@@ -6699,6 +6699,7 @@ dependencies = [
  "ww_global",
  "ww_link",
  "ww_self",
+ "ww_stream",
  "ww_tap",
  "ww_version",
 ]

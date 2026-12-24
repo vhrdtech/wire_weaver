@@ -13,6 +13,7 @@ use super::answer::cut;
 use super::call::SEQ_ROOM;
 use super::error::Failure;
 use super::pool::{LinkState, Pool, slots};
+use super::route::{NoRoutes, Outgoing, Route, RouteList, RouteMessage, Routes, run};
 use super::session::{Event, Session, write_seq};
 use super::slot::{Ended, Loaned, Seen};
 use super::{DisconnectCause, LinkConfig};
@@ -29,16 +30,56 @@ const ANSWER_KEPT: Millis<u32> = Millis::new(10_000);
 /// Which call waits for an answer.
 #[derive(Copy, Clone, Debug)]
 struct Waiter {
-    slot: u8,
+    /// The place of a slot, or from [Self::ROUTE] on one in the list of routes, `turn` then one of its door. A `bool`
+    /// beside it would cost calls without routes flash: it changes what an empty place of the table looks like.
+    place: u16,
     turn: u32,
+}
+
+impl Waiter {
+    const ROUTE: u16 = 0x100;
+
+    /// The place in the list of routes, of a request a route sent.
+    fn route(self) -> Option<u8> {
+        self.place
+            .checked_sub(Self::ROUTE)
+            .and_then(|nth| u8::try_from(nth).ok())
+    }
+}
+
+/// The pool of a loop. Dropping it ends every call, and lets another loop have the pool.
+struct Attached<'p>(&'p dyn Pool);
+
+impl Drop for Attached<'_> {
+    fn drop(&mut self) {
+        let shared = self.0.shared();
+        shared.set_link(LinkState::Down(Failure::NotConnected));
+        // no loop will forget a call that was leaked: the next one does at once
+        end_calls(self.0, DisconnectCause::Client, 0);
+        shared.set_loop(false);
+    }
+}
+
+fn end_calls(pool: &dyn Pool, cause: DisconnectCause, keep_until: u64) {
+    for slot in slots(pool) {
+        slot.end(
+            &pool.shared().wakers,
+            Ended::Disconnected(cause),
+            keep_until,
+        );
+    }
 }
 
 /// The loop's side of one [Peer](super::Peer): give it to [Client::new](super::Client::new) or
 /// [Server::with_peers](crate::Server::with_peers).
 ///
 /// It connects when the medium is up, and again after the link was lost. Dropping it ends every call.
-pub struct PeerLink<'p, K, const SLOTS: usize> {
-    pool: &'p dyn Pool,
+///
+/// `R` is its streams, observed properties and sinks: none unless [with_routes](Self::with_routes) gives them.
+pub struct PeerLink<'p, K, const SLOTS: usize, R = NoRoutes> {
+    /// First, so that the routes know no loop once a task sees that the link ended.
+    routes: R,
+    pool: Attached<'p>,
     key: K,
     session: Session<Waiter, SLOTS>,
     call_timeout: Millis<u32>,
@@ -62,7 +103,8 @@ impl<'p, K, const SLOTS: usize> PeerLink<'p, K, SLOTS> {
         let had_loop = pool.shared().set_loop(true);
         assert!(!had_loop, "a peer has one loop");
         Self {
-            pool,
+            routes: NoRoutes,
+            pool: Attached(pool),
             key,
             call_timeout: config.call_timeout(),
             // what the medium takes is known once it is up
@@ -75,6 +117,41 @@ impl<'p, K, const SLOTS: usize> PeerLink<'p, K, SLOTS> {
         }
     }
 
+    /// Keeps the streams, observed properties and sinks of `list` open on this board while tasks want them: `static`s,
+    /// each in one list. A task that opens one which isn't listed gets
+    /// [RouteError::NotListed](super::RouteError::NotListed).
+    ///
+    /// ```ignore
+    /// static TEMPS: Stream<Temperature, 256> = Stream::new();
+    /// static ANGLE: Observed<Angle> = Observed::new();
+    /// static ROUTES: [&dyn Route; 2] = [&TEMPS, &ANGLE];
+    ///
+    /// let link = THERMO.on_line(config).with_routes(&ROUTES);
+    /// ```
+    ///
+    /// Every board of one loop has a list then, `&[]` for one without any.
+    ///
+    /// # Panics
+    ///
+    /// When a route is in a list already, or when there are more than 255.
+    #[must_use]
+    pub fn with_routes(self, list: &'p [&'p dyn Route]) -> PeerLink<'p, K, SLOTS, Routes<'p>> {
+        PeerLink {
+            routes: Routes::new(self.pool.0.shared(), list),
+            pool: self.pool,
+            key: self.key,
+            session: self.session,
+            call_timeout: self.call_timeout,
+            in_flight_max: self.in_flight_max,
+            retry_after: self.retry_after,
+            retry_at: self.retry_at,
+            pending: self.pending,
+            is_new: self.is_new,
+        }
+    }
+}
+
+impl<'p, K, const SLOTS: usize, R: RouteList<'p>> PeerLink<'p, K, SLOTS, R> {
     /// How many requests are sent and wait for their answer at a time; more calls wait in their slots. A board of a
     /// bus has to have room for as many.
     #[must_use]
@@ -112,16 +189,16 @@ impl<'p, K, const SLOTS: usize> PeerLink<'p, K, SLOTS> {
             _ => (DisconnectCause::Client, Failure::NotConnected),
         };
         // first, so that a task that wakes finds no link
-        self.pool.shared().set_link(LinkState::Down(state));
-        self.end_calls(cause, now.after(Span::from_millis(ANSWER_KEPT)));
-        self.retry_at = Some(now.after(Span::from_millis(self.retry_after)));
-    }
-
-    fn end_calls(&self, cause: DisconnectCause, keep_until: u64) {
-        let wakers = &self.pool.shared().wakers;
-        for slot in slots(self.pool) {
-            slot.end(wakers, Ended::Disconnected(cause), keep_until);
+        self.pool.0.shared().set_link(LinkState::Down(state));
+        end_calls(
+            self.pool.0,
+            cause,
+            now.after(Span::from_millis(ANSWER_KEPT)),
+        );
+        if R::ROUTES {
+            run::lost(self.routes.list());
         }
+        self.retry_at = Some(now.after(Span::from_millis(self.retry_after)));
     }
 
     /// Reads a message of the board; `true` when it was for this side of the link.
@@ -134,17 +211,32 @@ impl<'p, K, const SLOTS: usize> PeerLink<'p, K, SLOTS> {
         }
         let was_up = self.session.is_up();
         match self.session.handle(now, kind, message) {
-            Ok(Event::Answer(waiter)) => self.answer(now, waiter, message),
+            Ok(Event::Answer(waiter)) => match waiter.route() {
+                Some(nth) if R::ROUTES => {
+                    run::answered(self.routes.list(), now, nth, waiter.turn, message);
+                }
+                _ => self.answer(now, waiter, message),
+            },
             Ok(Event::Nothing) => {
                 if !was_up && let Some(device) = self.session.device() {
-                    self.pool.shared().set_link(LinkState::Up {
+                    self.pool.0.shared().set_link(LinkState::Up {
                         device,
                         call_timeout: self.call_timeout,
                     });
                 }
+                if R::ROUTES
+                    && kind == Kind::Data0 as u8
+                    && self.session.is_up()
+                    && run::receive(self.routes.list(), now, message)
+                {
+                    return true;
+                }
                 // the board can have said that it runs a request later
                 for (deadline, waiter) in self.session.deadlines() {
-                    if let Some(slot) = self.pool.slot(waiter.slot.into()) {
+                    if R::ROUTES && waiter.route().is_some() {
+                        continue;
+                    }
+                    if let Some(slot) = self.pool.0.slot(waiter.place.into()) {
                         slot.extend(waiter.turn, deadline);
                     }
                 }
@@ -156,10 +248,11 @@ impl<'p, K, const SLOTS: usize> PeerLink<'p, K, SLOTS> {
 
     /// Puts an answer into the slot of its call.
     fn answer(&self, now: u64, waiter: Waiter, event: &[u8]) {
-        let wakers = &self.pool.shared().wakers;
+        let wakers = &self.pool.0.shared().wakers;
         let Some(mut loaned) = self
             .pool
-            .slot(waiter.slot.into())
+            .0
+            .slot(waiter.place.into())
             .and_then(|slot| slot.lend_for_answer(wakers, waiter.turn))
         else {
             debug!("dropped the answer to a call that was given up");
@@ -187,45 +280,67 @@ impl<'p, K, const SLOTS: usize> PeerLink<'p, K, SLOTS> {
         if let Err(failure) = self.session.handle_timeout(now) {
             self.ended(now, failure);
         }
-        let wakers = &self.pool.shared().wakers;
+        let wakers = &self.pool.0.shared().wakers;
         while let Some(waiter) = self.session.expire(now) {
-            if let Some(slot) = self.pool.slot(waiter.slot.into()) {
+            if R::ROUTES
+                && let Some(nth) = waiter.route()
+            {
+                run::timed_out(self.routes.list(), now, nth, waiter.turn);
+                continue;
+            }
+            if let Some(slot) = self.pool.0.slot(waiter.place.into()) {
                 slot.time_out(wakers, waiter.turn);
             }
         }
-        for slot in slots(self.pool) {
+        for slot in slots(self.pool.0) {
             slot.expire(wakers, now);
+        }
+        let mut has_work = false;
+        if R::ROUTES && self.session.is_up() {
+            let session = &self.session;
+            let check = |since| session.check(since);
+            has_work = run::advance(self.routes.list(), now, self.has_number(), &check);
         }
         self.abandon(now);
         if self.retry_at.is_some_and(|at| at.is_due(now)) {
             self.start(now);
         }
         self.pending = self.pending.take().or_else(|| self.session.poll_transmit());
-        self.pending.is_some() || self.ready().is_some()
+        has_work || self.pending.is_some() || self.ready().is_some()
     }
 
     /// Whether the call of a sent request was given up.
-    fn is_gone(&self, waiter: &Waiter) -> bool {
-        self.pool
-            .slot(waiter.slot.into())
-            .is_none_or(|slot| slot.look() != Seen::Waiting(waiter.turn))
+    #[inline(always)]
+    fn is_gone(pool: &dyn Pool, routes: &[&dyn Route], waiter: &Waiter) -> bool {
+        if R::ROUTES
+            && let Some(nth) = waiter.route()
+        {
+            return run::is_gone(routes, nth, waiter.turn);
+        }
+        let Some(slot) = pool.slot(waiter.place.into()) else {
+            return true;
+        };
+        slot.look() != Seen::Waiting(waiter.turn)
     }
 
     /// Holds back the numbers of calls that were given up.
     fn abandon(&mut self, now: u64) {
-        let pool = self.pool;
-        self.session.abandon(now, |waiter| {
-            pool.slot(waiter.slot.into())
-                .is_none_or(|slot| slot.look() != Seen::Waiting(waiter.turn))
-        });
+        let (pool, routes) = (self.pool.0, self.routes.list());
+        self.session
+            .abandon(now, |waiter| Self::is_gone(pool, routes, waiter));
+    }
+
+    /// Whether another request may wait for its answer.
+    fn has_number(&self) -> bool {
+        self.session.in_flight() < self.in_flight_max.min(SLOTS)
     }
 
     /// The slot and the turn of the oldest request that can go out.
     fn ready(&self) -> Option<(usize, u32)> {
-        if !self.session.is_up() || self.session.in_flight() >= self.in_flight_max.min(SLOTS) {
+        if !self.session.is_up() || !self.has_number() {
             return None;
         }
-        let ready = slots(self.pool).enumerate().filter_map(|(at, slot)| {
+        let ready = slots(self.pool.0).enumerate().filter_map(|(at, slot)| {
             let Seen::Ready(turn) = slot.look() else {
                 return None;
             };
@@ -243,26 +358,45 @@ impl<'p, K, const SLOTS: usize> PeerLink<'p, K, SLOTS> {
 
     /// Whether a task did something since [Self::advance].
     fn has_changed(&self) -> bool {
-        self.ready().is_some() || self.session.deadlines().any(|(_, w)| self.is_gone(w))
+        let (pool, routes) = (self.pool.0, self.routes.list());
+        let is_gone = |waiter: &Waiter| Self::is_gone(pool, routes, waiter);
+        self.ready().is_some()
+            || self.session.deadlines().any(|(_, w)| is_gone(w))
+            || (R::ROUTES && self.session.is_up() && run::has_changed(routes))
     }
 
     fn poll_timeout(&self) -> Option<u64> {
         let mut due = earliest(self.session.poll_timeout(), self.retry_at);
-        for slot in slots(self.pool) {
+        for slot in slots(self.pool.0) {
             due = earliest(due, slot.poll_timeout());
+        }
+        if R::ROUTES && self.session.is_up() {
+            due = earliest(
+                due,
+                run::poll_timeout(self.routes.list(), self.has_number()),
+            );
         }
         due
     }
 
     /// What to write next, until `None`.
-    fn next(&mut self, now: u64) -> Option<Next<'p>> {
+    fn next(&mut self, now: u64, scratch: &mut [u8]) -> Option<Next<'p, R::Message>> {
         if let Some(step) = self.pending.take().or_else(|| self.session.poll_transmit()) {
             return Some(Next::Link(step));
         }
+        if R::ROUTES
+            && let Some(message) = self.next_open(now, scratch)
+        {
+            return R::message(message).map(Next::Route);
+        }
         while let Some((at, turn)) = self.ready() {
-            let wakers = &self.pool.shared().wakers;
+            let wakers = &self.pool.0.shared().wakers;
             // given up since `ready` looked
-            let Some(mut request) = self.pool.slot(at).and_then(|slot| slot.lend(wakers, turn))
+            let Some(mut request) = self
+                .pool
+                .0
+                .slot(at)
+                .and_then(|slot| slot.lend(wakers, turn))
             else {
                 continue;
             };
@@ -275,7 +409,42 @@ impl<'p, K, const SLOTS: usize> PeerLink<'p, K, SLOTS> {
                 now.after(Span::from_millis(ANSWER_KEPT)),
             );
         }
+        if R::ROUTES && self.session.is_up() {
+            let len_max = self.len_max()?;
+            let message = run::next(self.routes.list(), now, len_max, scratch)?;
+            return R::message(message).map(Next::Route);
+        }
         None
+    }
+
+    /// The longest message the board takes.
+    fn len_max(&self) -> Option<usize> {
+        usize::try_from(self.session.device()?.message_len_max).ok()
+    }
+
+    /// Opens or closes a route: before the requests, since tasks that call all the time would leave no number.
+    fn next_open(&mut self, now: u64, scratch: &mut [u8]) -> Option<RouteMessage<'p>> {
+        let len_max = self.len_max()?;
+        let list = self.routes.list();
+        let seq = if self.has_number() && run::is_open_due(list, now) {
+            self.session.number(now)
+        } else {
+            None
+        };
+        let (message, asks) = run::next_open(list, now, seq, len_max, scratch)?;
+        if let (Some(seq), Some(run::Asks { nth, turn })) = (seq, asks) {
+            let waiter = Waiter {
+                place: Waiter::ROUTE + u16::from(nth),
+                turn,
+            };
+            let timeout = Span::from_millis(self.call_timeout);
+            if self.session.sent(now, seq, timeout, waiter).is_err() {
+                warn!("no room for the open of a route");
+                run::timed_out(list, now, nth, turn);
+                return None;
+            }
+        }
+        Some(message)
     }
 
     /// Writes the number of `request` in front of it, and has its call wait for the answer.
@@ -290,7 +459,7 @@ impl<'p, K, const SLOTS: usize> PeerLink<'p, K, SLOTS> {
             return None;
         }
         let waiter = Waiter {
-            slot: u8::try_from(slot).ok()?,
+            place: u8::try_from(slot).ok()?.into(),
             turn: request.turn(),
         };
         let timeout = request.deadline.since(now);
@@ -300,7 +469,7 @@ impl<'p, K, const SLOTS: usize> PeerLink<'p, K, SLOTS> {
     /// Writes one message.
     async fn write<Tx: MessageTx>(
         &mut self,
-        next: Next<'_>,
+        next: Next<'_, R::Message>,
         clock: &impl Clock,
         tx: &mut Tx,
         scratch: &mut [u8],
@@ -312,6 +481,7 @@ impl<'p, K, const SLOTS: usize> PeerLink<'p, K, SLOTS> {
                 Priority::NORMAL,
                 request.bytes().get(request.range.clone()).unwrap_or(&[]),
             ),
+            Next::Route(message) => (Kind::Data0 as u8, Priority::NORMAL, message.bytes(scratch)),
             Next::Link(Transmit::Flush) => return tx.flush().await,
             Next::Link(Transmit::Hello(hello)) => {
                 if core::mem::take(&mut self.is_new) {
@@ -325,8 +495,13 @@ impl<'p, K, const SLOTS: usize> PeerLink<'p, K, SLOTS> {
             },
         };
         let written = tx.write_message(kind, priority, message).await;
-        if let Next::Request(request) = next {
-            self.written(clock.now().as_micros(), request, written.is_ok());
+        match next {
+            Next::Request(request) => {
+                self.written(clock.now().as_micros(), request, written.is_ok());
+            }
+            // a medium that failed goes down, and the route with it
+            Next::Route(_) => self.session.flush(clock.now().as_micros()),
+            Next::Link(_) => {}
         }
         written
     }
@@ -345,36 +520,28 @@ impl<'p, K, const SLOTS: usize> PeerLink<'p, K, SLOTS> {
     }
 }
 
-impl<K, const SLOTS: usize> Drop for PeerLink<'_, K, SLOTS> {
-    fn drop(&mut self) {
-        let shared = self.pool.shared();
-        shared.set_link(LinkState::Down(Failure::NotConnected));
-        // no loop will forget a call that was leaked: the next one does at once
-        self.end_calls(DisconnectCause::Client, 0);
-        shared.set_loop(false);
-    }
-}
-
 /// What a link writes next.
-enum Next<'p> {
+enum Next<'p, M> {
     Link(Transmit),
     Request(Loaned<'p>),
+    /// Of a stream, an observed property or a sink; there is no such `M` without them.
+    Route(M),
 }
 
 /// Every board one loop calls: what [Server::with_peers](crate::Server::with_peers) makes of its array.
 ///
 /// `S` is what the transmitter keeps for each of them ([MessageTx::PeerState]).
-pub struct Peers<'p, K, S, const SLOTS: usize, const PEERS: usize> {
-    links: [PeerLink<'p, K, SLOTS>; PEERS],
+pub struct Peers<'p, K, S, const SLOTS: usize, const PEERS: usize, R = NoRoutes> {
+    links: [PeerLink<'p, K, SLOTS, R>; PEERS],
     states: [S; PEERS],
     is_transport_up: bool,
 }
 
-impl<'p, K, S: Copy + Default, const SLOTS: usize, const PEERS: usize>
-    Peers<'p, K, S, SLOTS, PEERS>
+impl<'p, K, S: Copy + Default, const SLOTS: usize, const PEERS: usize, R: RouteList<'p>>
+    Peers<'p, K, S, SLOTS, PEERS, R>
 {
     /// The boards of `links`, for [Server::init_with_peers](crate::Server::init_with_peers).
-    pub fn new(links: [PeerLink<'p, K, SLOTS>; PEERS]) -> Self {
+    pub fn new(links: [PeerLink<'p, K, SLOTS, R>; PEERS]) -> Self {
         Self {
             links,
             states: [S::default(); PEERS],
@@ -391,7 +558,7 @@ impl<'p, K, S: Copy + Default, const SLOTS: usize, const PEERS: usize>
     pub(super) fn poll_changed(&self, cx: &Context<'_>) -> Poll<()> {
         let mut has_changed = false;
         for link in &self.links {
-            link.pool.shared().wakers.driver.set(cx);
+            link.pool.0.shared().wakers.driver.set(cx);
             has_changed |= link.has_changed();
         }
         if has_changed {
@@ -405,10 +572,14 @@ impl<'p, K, S: Copy + Default, const SLOTS: usize, const PEERS: usize>
     const SWITCHES: bool = size_of::<K>() != 0;
 }
 
-impl<K, S, const SLOTS: usize, const PEERS: usize> Sealed for Peers<'_, K, S, SLOTS, PEERS> {}
+impl<K, S, const SLOTS: usize, const PEERS: usize, R> Sealed for Peers<'_, K, S, SLOTS, PEERS, R> {}
 
-impl<K: Copy + PartialEq, S: Copy + Default, const SLOTS: usize, const PEERS: usize> PeerCalls<K, S>
-    for Peers<'_, K, S, SLOTS, PEERS>
+impl<'p, K, S, const SLOTS: usize, const PEERS: usize, R> PeerCalls<K, S>
+    for Peers<'p, K, S, SLOTS, PEERS, R>
+where
+    K: Copy + PartialEq,
+    S: Copy + Default,
+    R: RouteList<'p>,
 {
     const CALLS: bool = true;
 
@@ -473,7 +644,7 @@ impl<K: Copy + PartialEq, S: Copy + Default, const SLOTS: usize, const PEERS: us
         mut served: Served<'_, K, S>,
     ) -> Result<(), Tx::Error> {
         for (link, state) in self.links.iter_mut().zip(&mut self.states) {
-            let mut next = link.next(clock.now().as_micros());
+            let mut next = link.next(clock.now().as_micros(), scratch);
             if next.is_none() {
                 continue;
             }
@@ -488,7 +659,7 @@ impl<K: Copy + PartialEq, S: Copy + Default, const SLOTS: usize, const PEERS: us
                 if written.is_err() {
                     break;
                 }
-                next = link.next(clock.now().as_micros());
+                next = link.next(clock.now().as_micros(), scratch);
             }
             if Self::SWITCHES {
                 *state = tx.switch_to(link.key, S::default());

@@ -1,9 +1,11 @@
-//! What a node reads of a [ChorusMessage](crate::ChorusMessage) and writes of a reply, the same bytes as the derived
-//! codec. That one covers every kind of message, target and error, about 3 KB on a Cortex-M0+ at opt-level `z`.
+//! What a node reads of a [ChorusMessage](crate::ChorusMessage) and writes of a reply, and the other way round for a
+//! node that asks others, the same bytes as the derived codec. That one covers every kind of message, target and error, about 3 KB on a Cortex-M0+ at opt-level `z`.
 
+use crate::SyncSeq;
 use wire_weaver::shrink_wrap::un::{U4, U52};
-use wire_weaver::shrink_wrap::{BufReader, BufWriter, Error};
-use ww_chorus_api::{Heartbeat, TimeQuality, TimeSync, TimeSyncSeq, UidHash};
+use wire_weaver::shrink_wrap::{BufReader, BufWriter, Error, RefVec};
+use ww_chorus_api::{ApiHashBits, Heartbeat, TimeQuality, TimeSync, TimeSyncSeq, UidHash};
+use ww_client_server::ResourceIndex;
 use ww_client_server::util::ErrorBytes;
 use ww_si::origins::UnixMicros;
 use ww_version::GlobalTypeId;
@@ -16,6 +18,8 @@ pub(crate) mod kind {
     pub(crate) const WRITE_EACH: u8 = 3;
     pub(crate) const SYNC: u8 = 4;
     pub(crate) const AT: u8 = 5;
+    pub(crate) const PUBLISH: u8 = 6;
+    pub(crate) const PUBLISH_PATH: u8 = 7;
     pub(crate) const VALUE: u8 = 8;
     pub(crate) const REFUSED: u8 = 9;
     pub(crate) const HEARTBEAT: u8 = 10;
@@ -82,6 +86,157 @@ pub(crate) fn call_item(
     wr.write_unib32(item)?;
     wr.write_raw_slice(args)?;
     Ok(wr.finish()?.len())
+}
+
+/// Writes the head of a request for an item, up to its arguments: `kind` is one of [kind]'s for an item, `to_group`
+/// leaves out the trait, which a group implies. The arguments follow from the next whole byte.
+pub(crate) fn item_head(
+    wr: &mut BufWriter<'_>,
+    kind: u8,
+    seq: u32,
+    gid: GlobalTypeId,
+    path: &[ResourceIndex],
+    to_group: bool,
+) -> Result<(), Error> {
+    wr.write_nib_masked(kind)?;
+    wr.write_unib32(seq)?;
+    let form = match (path, to_group) {
+        ([_], true) => target::GROUP_ITEM,
+        ([_], false) => target::ITEM,
+        (_, true) => target::GROUP_PATH,
+        (_, false) => target::PATH,
+    };
+    wr.write_nib_masked(form)?;
+    if !to_group {
+        wr.write_unib32(gid.id.0)?;
+    }
+    item_path(wr, path)?;
+    // a read has no data to follow
+    if kind != kind::READ {
+        wr.align_byte();
+    }
+    Ok(())
+}
+
+/// Writes the head of a publication of an item, up to its value, which follows from the next whole byte.
+pub(crate) fn publish_head(
+    wr: &mut BufWriter<'_>,
+    gid: GlobalTypeId,
+    path: &[ResourceIndex],
+) -> Result<(), Error> {
+    wr.write_nib_masked(match path {
+        [_] => kind::PUBLISH,
+        _ => kind::PUBLISH_PATH,
+    })?;
+    wr.write_unib32(gid.id.0)?;
+    item_path(wr, path)?;
+    wr.align_byte();
+    Ok(())
+}
+
+/// One item's index alone, or a path with its length in front.
+fn item_path(wr: &mut BufWriter<'_>, path: &[ResourceIndex]) -> Result<(), Error> {
+    match path {
+        [item] => wr.write(item),
+        path => wr.write(&RefVec::Slice { slice: path }),
+    }
+}
+
+/// Writes a [ChorusMessage::Sync](crate::ChorusMessage::Sync) and returns its length.
+pub(crate) fn sync(out: &mut [u8], seq: u32, point: u32, n: SyncSeq) -> Result<usize, Error> {
+    let mut wr = BufWriter::new(out);
+    wr.write_nib_masked(kind::SYNC)?;
+    wr.write_unib32(seq)?;
+    wr.write_unib32(point)?;
+    wr.write(&n)?;
+    Ok(wr.finish()?.len())
+}
+
+/// What a node that asks others takes from the bus.
+#[derive(Debug)]
+pub(crate) enum Heard<'i> {
+    /// An answer: the request ran.
+    Value { seq: u32, data: &'i [u8] },
+    /// An answer: it did not run, with [Refusal]'s number, or it failed with `error`.
+    Refused {
+        seq: u32,
+        why: u8,
+        error: Option<ErrorBytes<'i>>,
+    },
+    /// The first bits of the API hash in a node's heartbeat.
+    Alive(ApiHashBits),
+}
+
+/// What `message` says to a node that asks others, `None` for the rest: requests, syncs of the time, bulk transfers,
+/// publications, and anything malformed.
+pub(crate) fn heard(message: &[u8]) -> Option<Heard<'_>> {
+    let mut rd = BufReader::new(message);
+    match rd.read_nib_value().ok()? {
+        kind::VALUE => {
+            let seq = rd.read_unib32().ok()?;
+            rd.align_byte();
+            let data = rd.read_raw_slice(rd.bytes_left()).ok()?;
+            Some(Heard::Value { seq, data })
+        }
+        kind::REFUSED => {
+            let seq = rd.read_unib32().ok()?;
+            let why = rd.read_nib_value().ok()?;
+            let error = match why {
+                REQUEST => Some(ErrorBytes::read(&mut rd).ok()?),
+                _ => None,
+            };
+            Some(Heard::Refused { seq, why, error })
+        }
+        kind::HEARTBEAT => match message {
+            [_, _, _, _, _, _, lo, hi, ..] => {
+                Some(Heard::Alive(ApiHashBits(u16::from_le_bytes([*lo, *hi]))))
+            }
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// A publication: the item it is of, and its value.
+#[derive(Debug)]
+pub(crate) struct Published<'i> {
+    pub(crate) gid: GlobalTypeId,
+    /// The path's ids, the reader at the first.
+    path: BufReader<'i>,
+    path_len: usize,
+    pub(crate) data: &'i [u8],
+}
+
+impl Published<'_> {
+    /// Whether it is of the item at `path` in the trait.
+    pub(crate) fn is_at(&self, path: &[u32]) -> bool {
+        let mut rd = self.path;
+        self.path_len == path.len() && path.iter().all(|id| rd.read_unib32() == Ok(*id))
+    }
+}
+
+/// The publication in `message`, `None` for another message or a malformed one.
+pub(crate) fn published(message: &[u8]) -> Option<Published<'_>> {
+    let mut rd = BufReader::new(message);
+    let is_path = match rd.read_nib_value().ok()? {
+        kind::PUBLISH => false,
+        kind::PUBLISH_PATH => true,
+        _ => return None,
+    };
+    let gid = GlobalTypeId::new(rd.read_unib32().ok()?);
+    let path_len = if is_path { rd.read_rev_len().ok()? } else { 1 };
+    let path = rd;
+    for _ in 0..path_len {
+        rd.read_unib32().ok()?;
+    }
+    rd.align_byte();
+    let data = rd.read_raw_slice(rd.bytes_left()).ok()?;
+    Some(Published {
+        gid,
+        path,
+        path_len,
+        data,
+    })
 }
 
 /// The length of a [ChorusMessage::Heartbeat](crate::ChorusMessage::Heartbeat): one classic CAN frame.
@@ -191,12 +346,12 @@ fn refused_with(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{ChorusError, ChorusMessage, ChorusTarget, SyncPointIndex, SyncSeq};
+    use crate::{ChorusError, ChorusMessage, ChorusTarget, SyncPointIndex};
     use wire_weaver::shrink_wrap::{
-        RefBox, RefVec, SerializeShrinkWrap, UNib32, tail_bytes::TailBytes, un::U23,
+        RefBox, SerializeShrinkWrap, UNib32, tail_bytes::TailBytes, un::U23,
     };
-    use ww_chorus_api::{ApiHashBits, Health, Mode, UidHash, Uptime};
-    use ww_client_server::{ErrorKind, ResourceIndex};
+    use ww_chorus_api::{Health, Mode, UidHash, Uptime};
+    use ww_client_server::ErrorKind;
     use ww_si::origins::UnixMicros;
 
     const SEQS: [u32; 4] = [0, 7, 300, u32::MAX];
@@ -283,6 +438,124 @@ mod tests {
             }
         }
         assert!(request_head(&mut BufReader::new(&[])).is_err());
+    }
+
+    #[test]
+    fn written_requests_are_those_of_the_messages() {
+        let (item, deep) = ([ResourceIndex::new(UNib32(9))], [2, 700, 1]);
+        let deep = deep.map(|id| ResourceIndex::new(UNib32(id)));
+        let trait_gid = GlobalTypeId::new(517);
+        for seq in SEQS {
+            for args in [&[][..], &[1], &[1, 2, 3]] {
+                for (path, to_group) in [
+                    (&item[..], true),
+                    (&item, false),
+                    (&deep, true),
+                    (&deep, false),
+                ] {
+                    let slice = RefVec::Slice { slice: path };
+                    let target = match (path, to_group) {
+                        ([item], true) => ChorusTarget::GroupItem(*item),
+                        ([item], false) => ChorusTarget::Item {
+                            trait_gid,
+                            item: *item,
+                        },
+                        (_, true) => ChorusTarget::GroupPath(slice),
+                        (_, false) => ChorusTarget::Path {
+                            trait_gid,
+                            path: slice,
+                        },
+                    };
+                    let (seq32, data) = (UNib32(seq), TailBytes(args));
+                    let messages = [
+                        (
+                            kind::CALL,
+                            ChorusMessage::Call {
+                                seq: seq32,
+                                target: target.clone(),
+                                args: data,
+                            },
+                        ),
+                        (
+                            kind::WRITE,
+                            ChorusMessage::Write {
+                                seq: seq32,
+                                target: target.clone(),
+                                data,
+                            },
+                        ),
+                        (
+                            kind::WRITE_EACH,
+                            ChorusMessage::WriteEach {
+                                seq: seq32,
+                                target,
+                                values: data,
+                            },
+                        ),
+                    ];
+                    for (kind, message) in messages {
+                        let mut out = [0; 64];
+                        let mut wr = BufWriter::new(&mut out);
+                        item_head(&mut wr, kind, seq, trait_gid, path, to_group).unwrap();
+                        wr.write_raw_slice(args).unwrap();
+                        assert_eq!(wr.finish().unwrap(), bytes(&message), "{message:?}");
+                    }
+                }
+            }
+            let message = ChorusMessage::Sync {
+                seq: UNib32(seq),
+                point: SyncPointIndex::new(UNib32(12)),
+                n: SyncSeq::new(200),
+            };
+            let mut out = [0; 16];
+            let len = sync(&mut out, seq, 12, SyncSeq::new(200)).unwrap();
+            assert_eq!(out[..len], bytes(&message));
+        }
+    }
+
+    #[test]
+    fn publications_are_those_of_the_messages() {
+        let (item, deep) = ([ResourceIndex::new(UNib32(9))], [2, 700, 1]);
+        let deep = deep.map(|id| ResourceIndex::new(UNib32(id)));
+        let trait_gid = GlobalTypeId::new(517);
+        let data = TailBytes(&[1, 2, 3]);
+        let slice = RefVec::Slice { slice: &deep };
+        let messages = [
+            (
+                &item[..],
+                ChorusMessage::Publish {
+                    trait_gid,
+                    item: item[0],
+                    data,
+                },
+            ),
+            (
+                &deep,
+                ChorusMessage::PublishPath {
+                    trait_gid,
+                    path: slice,
+                    data,
+                },
+            ),
+        ];
+        for (path, message) in messages {
+            let mut out = [0; 64];
+            let mut wr = BufWriter::new(&mut out);
+            publish_head(&mut wr, trait_gid, path).unwrap();
+            wr.write_raw_slice(data.0).unwrap();
+            let expected = bytes(&message);
+            assert_eq!(wr.finish().unwrap(), expected);
+            let ids: Vec<u32> = path.iter().map(|id| id.get().0).collect();
+            let read = published(&expected).unwrap();
+            assert_eq!((read.gid, read.data), (trait_gid, data.0));
+            assert!(read.is_at(&ids));
+            assert!(!read.is_at(&ids[1..]));
+            for len in 0..expected.len() - data.0.len() {
+                // the length of a path stands at the end of a message, so a cut one has another, or none
+                let cut = published(&expected[..len]);
+                assert!(cut.is_none() || path.len() > 1, "cut to {len}");
+            }
+        }
     }
 
     #[test]

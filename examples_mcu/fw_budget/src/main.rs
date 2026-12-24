@@ -520,6 +520,19 @@ fn build_qemu_bin(dir: &Path, profile: &str, features: &str, target: &str) -> Re
 
 /// Bytes of the ELF that sit in flash: every allocated section that has contents (not `.bss`).
 pub fn flash_size(elf: &Path) -> Res<u64> {
+    allocated(elf, |s| s.kind() != object::SectionKind::UninitializedData)
+}
+
+/// Bytes of the ELF's statics: every allocated section that is written to. The stack is not in it.
+pub fn static_memory(elf: &Path) -> Res<u64> {
+    allocated(
+        elf,
+        |s| matches!(s.flags(), object::SectionFlags::Elf { sh_flags } if sh_flags & 1 != 0),
+    )
+}
+
+/// The size of the allocated sections that `counts`.
+fn allocated(elf: &Path, counts: impl Fn(&object::Section<'_, '_>) -> bool) -> Res<u64> {
     let data = std::fs::read(elf)?;
     let file = object::File::parse(&*data)?;
     Ok(file
@@ -527,7 +540,7 @@ pub fn flash_size(elf: &Path) -> Res<u64> {
         .filter(|s| {
             let alloc =
                 matches!(s.flags(), object::SectionFlags::Elf { sh_flags } if sh_flags & 2 != 0);
-            alloc && s.kind() != object::SectionKind::UninitializedData
+            alloc && counts(s)
         })
         .map(|s| s.size())
         .sum())

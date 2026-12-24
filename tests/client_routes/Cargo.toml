@@ -1,0 +1,26 @@
+[package]
+name = "client_routes"
+version = "0.1.0"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Tests streams, observed properties and sinks of the async client of firmware (CLT-127, CLT-128, CLT-129)"
+
+[dev-dependencies]
+board_sim.workspace = true
+client_routes_api = { workspace = true, features = ["std"] }
+critical-section = { workspace = true, features = ["std"] }
+embassy-futures.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "time", "test-util"] }
+wire_weaver.workspace = true
+ww_can_sim = { workspace = true, features = ["ww_device"] }
+ww_client_server.workspace = true
+ww_device = { workspace = true, features = ["client-streams"] }
+ww_si = { workspace = true, features = ["electrical", "time"] }
+ww_stream.workspace = true
+
+[lints]
+workspace = true

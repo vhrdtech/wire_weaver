@@ -1,11 +1,13 @@
 //! A call dropped or leaked at each point where it can wait.
 
+use std::time::Duration;
+
 use board_peers_api::Reading;
 use wire_weaver::prelude::*;
 use ww_device::client::Peer;
 
 use crate::line::{Called, Slots, connect};
-use crate::tasks::{SimClock, Task};
+use board_sim::tasks::{SimClock, Task};
 
 #[derive(Copy, Clone, Debug, PartialEq)]
 enum How {
@@ -48,7 +50,7 @@ fn give_up_at_each_step(how: How) {
             How::Leak => {
                 first.forget();
                 // nobody says that it was given up: its slot is free once its time is over, or its answer's
-                called.world.pass(11_100);
+                called.world.pass(Duration::from_millis(11_100));
             }
         }
         drop(text);
@@ -58,7 +60,7 @@ fn give_up_at_each_step(how: How) {
         let reply = reply.unwrap_or_else(|e| panic!("{how:?} after {steps} polls: {e:?}"));
         assert_eq!(*reply.get().unwrap(), "next from 7", "after {steps} polls");
         drop(reply);
-        called.world.pass(20);
+        called.world.pass(Duration::from_millis(20));
         let free = other.measure(Reading::new(3)).try_call();
         assert_eq!(called.world.run(free), Ok(Reading::new(3)));
         if is_done {
@@ -87,7 +89,7 @@ fn a_call_dropped_before_it_was_sent_never_is() {
     let mut call = Task::new(called.other.later(Reading::new(1)).call());
     call.step();
     drop(call);
-    called.world.pass(50);
+    called.world.pass(Duration::from_millis(50));
     assert!(called.later.try_take().is_none());
 }
 

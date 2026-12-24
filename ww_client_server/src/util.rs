@@ -116,6 +116,55 @@ pub fn read_queued(event: &[u8]) -> Option<(u32, Millis<u32>)> {
     Some((seq, Millis::new(wait)))
 }
 
+/// What a [Routed] event is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RoutedKind {
+    /// [EventKind::StreamData], followed by the data.
+    Data,
+    /// [EventKind::StreamSideband], followed by the [StreamSideband].
+    Sideband,
+    /// [EventKind::StreamItem], followed by its [StreamHead](crate::stream::StreamHead) and the data.
+    #[cfg(feature = "streams")]
+    Item,
+    /// [EventKind::PropertyUpdate], followed by its times, what was missed, and the values.
+    Update,
+}
+
+/// An event that answers no request, read as far as where it belongs: of a stream, a sink or an observed level.
+///
+/// The rest is read by whoever it belongs to: a client links only the kinds it takes.
+#[derive(Clone)]
+pub struct Routed<'i> {
+    /// Which kind of event.
+    pub kind: RoutedKind,
+    /// Of the stream or the sink, or of the trait level.
+    pub path: RefVec<'i, ResourceIndex>,
+    /// At the fields after the path.
+    pub rest: BufReader<'i>,
+}
+
+/// Where `event` belongs, `None` when it answers a request, is of a kind this build doesn't know, or is malformed.
+#[inline(never)]
+pub fn read_routed(event: &[u8]) -> Option<Routed<'_>> {
+    let mut rest = BufReader::new(event);
+    rest.read_uvlq32().ok()?;
+    if !rest.read_bool().ok()? {
+        return None;
+    }
+    let number = rest.read_nib_value().ok()?;
+    let kinds = [
+        (EventKindDiscriminants::StreamData, RoutedKind::Data),
+        (EventKindDiscriminants::StreamSideband, RoutedKind::Sideband),
+        #[cfg(feature = "streams")]
+        (EventKindDiscriminants::StreamItem, RoutedKind::Item),
+        (EventKindDiscriminants::PropertyUpdate, RoutedKind::Update),
+    ];
+    let mut kinds = kinds.into_iter();
+    let (_, kind) = kinds.find(|(of_wire, _)| of_wire.discriminant() == number)?;
+    let path = rest.read().ok()?;
+    Some(Routed { kind, path, rest })
+}
+
 /// Serialize an event carrying `error`.
 pub fn ser_err_event<'i>(
     scratch: &'i mut [u8],
@@ -213,6 +262,51 @@ mod tests {
         &[0xaa],
         &[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17],
     ];
+    #[test]
+    fn read_routed_finds_where_an_event_belongs() {
+        let path = crate::resource_path([2, 300]);
+        let refs = || RefVec::Slice { slice: &path };
+        let is_here = |found: &Routed<'_>| found.path.iter().map(Result::unwrap).eq(path);
+        let mut buf = [0; 128];
+        for data in DATA {
+            let kind = EventKind::StreamData {
+                path: refs(),
+                data: TailBytes(data),
+            };
+            let mut found = read_routed(whole(&mut buf, 0, Ok(kind))).unwrap();
+            assert_eq!(found.kind, RoutedKind::Data);
+            assert!(is_here(&found), "the path is the event's");
+            assert_eq!(found.rest.read::<TailBytes<'_>>().unwrap().0, data);
+
+            #[cfg(feature = "streams")]
+            {
+                let head = crate::stream::StreamHead::at(77_000);
+                let kind = EventKind::StreamItem {
+                    path: refs(),
+                    head,
+                    data: TailBytes(data),
+                };
+                let mut found = read_routed(whole(&mut buf, 0, Ok(kind))).unwrap();
+                assert_eq!(found.kind, RoutedKind::Item);
+                assert!(is_here(&found), "the path is the event's");
+                assert_eq!(found.rest.read(), Ok(head));
+                assert_eq!(found.rest.read::<TailBytes<'_>>().unwrap().0, data);
+            }
+        }
+        let kind = EventKind::StreamSideband {
+            path: refs(),
+            sideband: StreamSideband::User(UNib32(9)),
+        };
+        let mut found = read_routed(whole(&mut buf, 0, Ok(kind))).unwrap();
+        assert_eq!(found.kind, RoutedKind::Sideband);
+        assert_eq!(found.rest.read(), Ok(StreamSideband::User(UNib32(9))));
+
+        assert!(read_routed(whole(&mut buf, 5, Ok(EventKind::Written))).is_none());
+        let failed = WwError::new(1, ErrorKind::BadPath);
+        assert!(read_routed(whole(&mut buf, 5, Err(failed))).is_none());
+        assert!(read_routed(&[]).is_none(), "an empty message is no event");
+    }
+
     #[test]
     fn read_reply_reads_what_a_decode_does() {
         let mut buf = [0; 64];

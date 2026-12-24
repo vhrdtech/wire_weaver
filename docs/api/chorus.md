@@ -236,17 +236,17 @@ them.
 --8<-- "docs/generated/measured/chorus_commit.txt"
 
 ```console
---8<-- "docs/generated/measured/chorus.txt:2:23"
+--8<-- "docs/generated/measured/chorus.txt:2:27"
 ```
 
 ??? note "At `fw-3`"
 
     ```console
-    --8<-- "docs/generated/measured/chorus.txt:65:86"
+    --8<-- "docs/generated/measured/chorus.txt:69:94"
     ```
 
-At `fw-z`, the node adds about 3.5 KB of flash to a device that already serves link sessions. A device that serves
-the bus only is about 5.7 KB smaller than one that serves sessions only. A request for a role that the node lacks
+At `fw-z`, the node adds about 3.6 KB of flash to a device that already serves link sessions. A device that serves
+the bus only is about 4.2 KB smaller than one that serves sessions only. A request for a role that the node lacks
 costs a third of one that runs.
 
 The stack figures include the future of the async server, about 1.2 KB, because the measured program polls it from
@@ -338,6 +338,12 @@ them through a [connection to one node](../transport/can.md#host-side).
 
 The commands [`ww bus ls`, `watch`, `call`, and `assign`](../reference/cli/bus.md) do the same from a shell, without a
 program of your own.
+
+### A node that asks
+
+A node can ask the other nodes too, for example a controller board that runs the control loop of a robot. Its client
+comes from the same bus API, with `client = "embedded_bus"`, and has the same methods.
+[One board calls another](../advanced/board_calls_board.md#a-node-that-asks-the-others-of-its-bus) shows it.
 
 ## Discovery roles
 

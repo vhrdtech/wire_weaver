@@ -8,7 +8,7 @@ use ww_client_core::{
 use ww_client_server::ResourceIndex;
 use ww_client_server::builder::{PlainKind, RequestWriter};
 use ww_client_server::request::RequestForm;
-use ww_client_server::util::{Reply, read_queued, read_reply};
+use ww_client_server::util::{Reply, RoutedKind, read_queued, read_reply, read_routed};
 use ww_client_server::ww_si::{Bytes, Micros, Millis};
 use ww_link::payload::DeviceBrief;
 use ww_link::{DisconnectReason, FullVersion, Kind, LinkSetup, Role, WireVersion, payload};
@@ -307,6 +307,21 @@ impl<W, const SLOTS: usize> Session<W, SLOTS> {
                 debug!("dropped an answer to {}, never asked", seq);
                 Event::Nothing
             }
+        }
+    }
+
+    /// Who waits for the open of a stream or a sink that `event` answers with a sideband: what a handler can do. The event
+    /// is for the route too. Apart from [Self::answer], so that only a client with routes links this.
+    pub(super) fn sideband_answer(&mut self, event: &[u8]) -> Option<W> {
+        let Ok((seq, Reply::Other)) = read_reply(event) else {
+            return None;
+        };
+        if seq == 0 || read_routed(event)?.kind != RoutedKind::Sideband {
+            return None;
+        }
+        match self.requests.answer(seq) {
+            Answer::For(waiter) => Some(waiter),
+            Answer::Late | Answer::Unknown => None,
         }
     }
 

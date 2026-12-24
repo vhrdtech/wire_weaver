@@ -1,0 +1,21 @@
+[package]
+name = "board_sim"
+version = "0.1.0"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Harness of the tests of firmware clients: tasks and a clock without real time, a line that can be cut, a node on a simulated CAN bus"
+
+[dependencies]
+tokio = { workspace = true, features = ["time"] }
+wire_weaver.workspace = true
+ww_can_sim = { workspace = true, features = ["ww_device"] }
+ww_device.workspace = true
+ww_link.workspace = true
+ww_tap.workspace = true
+
+[lints]
+workspace = true

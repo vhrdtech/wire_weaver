@@ -77,3 +77,16 @@ fn uart_line() {
     assert!(damaged > 0, "the line damaged no packet");
     assert!(dropped > 0, "the decoder dropped nothing");
 }
+
+#[test]
+fn bus_caller() {
+    let mut seen = crate::bus::Seen::default();
+    for input in seeds("bus-caller").into_iter().chain(generated(GENERATED)) {
+        let one = crate::bus::receive(&input);
+        seen.sent += one.sent;
+        seen.answers += one.answers;
+        seen.overflow += one.overflow;
+    }
+    assert!(seen.sent > 0 && seen.answers > 0, "{seen:?}");
+    assert!(seen.overflow > 0, "no node was left out: {seen:?}");
+}

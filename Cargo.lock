@@ -488,6 +488,7 @@ name = "board_peers"
 version = "0.1.0"
 dependencies = [
  "board_peers_api",
+ "board_sim",
  "critical-section",
  "embassy-futures",
  "tokio",
@@ -495,7 +496,6 @@ dependencies = [
  "ww_can_sim",
  "ww_client_server",
  "ww_device",
- "ww_link",
  "ww_si",
 ]
 
@@ -505,6 +505,18 @@ version = "0.1.0"
 dependencies = [
  "ww_api",
  "ww_si",
+]
+
+[[package]]
+name = "board_sim"
+version = "0.1.0"
+dependencies = [
+ "tokio",
+ "wire_weaver",
+ "ww_can_sim",
+ "ww_device",
+ "ww_link",
+ "ww_tap",
 ]
 
 [[package]]
@@ -949,6 +961,31 @@ name = "client_docs_api"
 version = "0.1.0"
 dependencies = [
  "ww_api",
+]
+
+[[package]]
+name = "client_routes"
+version = "0.1.0"
+dependencies = [
+ "board_sim",
+ "client_routes_api",
+ "critical-section",
+ "embassy-futures",
+ "tokio",
+ "wire_weaver",
+ "ww_can_sim",
+ "ww_client_server",
+ "ww_device",
+ "ww_si",
+ "ww_stream",
+]
+
+[[package]]
+name = "client_routes_api"
+version = "0.1.0"
+dependencies = [
+ "ww_api",
+ "ww_si",
 ]
 
 [[package]]
@@ -6708,6 +6745,7 @@ dependencies = [
  "ww_global",
  "ww_link",
  "ww_self",
+ "ww_stream",
  "ww_tap",
  "ww_version",
 ]

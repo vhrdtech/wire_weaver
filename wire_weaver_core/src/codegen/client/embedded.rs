@@ -2,14 +2,16 @@
 //! of the level's `request` module (CLT-117): on `ww_device::client::blocking::Client`, or, for async firmware, on the
 //! slots of a `ww_device::client::Peer`. No `std`, no allocator.
 //!
-//! Streams, observed properties, sinks, keyed arrays and mounts have no method yet: only their requests are described.
+//! The async client's streams, observed properties and sinks have a file each: `embedded_stream.rs`,
+//! `embedded_observe.rs`, `embedded_sink.rs`. The blocking client has none of them yet (CLT-131). Keyed arrays and
+//! mounts have no method: only their requests are described.
 
 use proc_macro2::{Ident, Span, TokenStream};
 use quote::{format_ident, quote};
 use ww_self::errors::method_err_ty;
 use ww_self::{
-    ApiItemKindOwned, ApiItemOwned, ApiLevelOwned, ArgumentOwned, Multiplicity, PropertyAccess,
-    TypeOwned,
+    ApiItemKindOwned, ApiItemOwned, ApiLevelOwned, ArgumentOwned, FlowControl, Multiplicity,
+    PropertyAccess, TypeOwned,
 };
 use ww_version::WireVersion;
 
@@ -18,7 +20,9 @@ use crate::codegen::api_client::{
     GenClientConfigRaw, client_struct_name, error_list_doc, reaches_staged, trait_gid_paths,
 };
 use crate::codegen::api_common::args_struct_ident;
-use crate::codegen::client::request::{self, LevelPath, Requests, SlotLen};
+use crate::codegen::client::embedded_sink::SinkItem;
+use crate::codegen::client::request::{self, LevelMods, LevelPath, Requests, SlotLen};
+use crate::codegen::client::{embedded_observe, embedded_sink, embedded_stream};
 use crate::codegen::index_chain::IndexChain;
 use crate::codegen::ty_def::{TyPos, ty_def, ty_def_by_idx};
 use crate::codegen::util;
@@ -57,6 +61,7 @@ pub(crate) fn embedded_client(
     let requests = Requests {
         api_bundle,
         runtime: quote! { ww_device::client::ww_client_server },
+        level_mods: LevelMods::Trait,
     };
     let root_mod = util::mod_name(root, api_bundle);
     let path = LevelPath::new(IndexChain::new(), None);
@@ -67,6 +72,14 @@ pub(crate) fn embedded_client(
         Front::Async => (config.slot_len.or(Some(SlotLen::Auto)), quote! {}),
     };
     let len_consts = request::len_consts(&root_mod, slot_len);
+    // the statics of streams, observed properties and sinks name their types
+    let requests_use = match front {
+        Front::Blocking => quote! {},
+        Front::Async => quote! {
+            #[allow(unused_imports)]
+            pub use #root_mod::request;
+        },
+    };
     let (full_gid, ..) = trait_gid_paths(api_bundle, root);
     let wire = wire_version(wire);
     let link_doc = format!(
@@ -82,6 +95,7 @@ pub(crate) fn embedded_client(
         #level
         #[allow(unused_imports)]
         pub use #root_mod::#ident;
+        #requests_use
         #len_consts
         #message_len
 
@@ -122,9 +136,16 @@ fn message_len(root_mod: &Ident, slot_len: Option<SlotLen>) -> TokenStream {
     }
 }
 
-fn wire_version(wire: WireVersion) -> TokenStream {
+pub(super) fn wire_version(wire: WireVersion) -> TokenStream {
     let (line, revision) = (wire.line.0, wire.revision.0);
     quote! { wire_weaver::ww_version::WireVersion::new(#line, #revision) }
+}
+
+pub(super) fn optional_version(wire: Option<WireVersion>) -> TokenStream {
+    match wire.map(wire_version) {
+        Some(wire) => quote! { Some(#wire) },
+        None => quote! { None },
+    }
 }
 
 /// The module of a level: its requests, its client struct (`root` names the one of the API root) and the levels
@@ -155,17 +176,26 @@ fn level_client(
         lifetime,
     };
     let mut methods = vec![];
+    // what the methods need next to the client struct
+    let mut beside = vec![];
     let mut below = vec![];
+    if front == Front::Async {
+        beside.push(embedded_observe::slot_reader(api_bundle, level, path));
+    }
     for item in &level.items {
         let since = since.max(declared_since(api_bundle, level, item));
         let method = Method {
             cx,
+            level,
             item,
             path,
             since,
             receiver: &receiver,
         };
         methods.push(method.generate());
+        if front == Front::Async {
+            beside.push(method.beside());
+        }
         if matches!(item.kind, ApiItemKindOwned::Trait { .. }) {
             let level = item.get_as_level(api_bundle).expect("api level");
             below.push(level_client(
@@ -212,6 +242,7 @@ fn level_client(
 
             #requests
             #client
+            #(#beside)*
             #(#below)*
         }
     }
@@ -384,7 +415,7 @@ fn async_client_struct(
 }
 
 /// The revision `item` appeared in, when it is one of the root's wire version: only that one is known of the device.
-fn declared_since(
+pub(super) fn declared_since(
     api_bundle: &CodegenBundle,
     level: &ApiLevelOwned,
     item: &ApiItemOwned,
@@ -398,9 +429,9 @@ fn declared_since(
 }
 
 /// How the methods of a level's client take it.
-struct Receiver {
-    front: Front,
-    this: TokenStream,
+pub(super) struct Receiver {
+    pub(super) front: Front,
+    pub(super) this: TokenStream,
     /// How long a call borrows the connection.
     lifetime: TokenStream,
 }
@@ -436,10 +467,7 @@ impl Receiver {
             borrows_args,
             borrows_answer,
         } = request;
-        let since = match since.map(wire_version) {
-            Some(since) => quote! { Some(#since) },
-            None => quote! { None },
-        };
+        let since = optional_version(since);
         if self.front == Front::Blocking {
             return quote! {
                 #(#[doc = #docs])*
@@ -472,18 +500,19 @@ impl Receiver {
 }
 
 /// What of a request has a lifetime.
-struct Borrows {
-    args: bool,
-    answer: bool,
+pub(super) struct Borrows {
+    pub(super) args: bool,
+    pub(super) answer: bool,
 }
 
 /// The methods of one item.
-struct Method<'a, 'b> {
-    cx: &'a Requests<'a, 'b>,
-    item: &'a ApiItemOwned,
-    path: &'a LevelPath,
+pub(super) struct Method<'a, 'b> {
+    pub(super) cx: &'a Requests<'a, 'b>,
+    pub(super) level: &'a ApiLevelOwned,
+    pub(super) item: &'a ApiItemOwned,
+    pub(super) path: &'a LevelPath,
     since: Option<WireVersion>,
-    receiver: &'a Receiver,
+    pub(super) receiver: &'a Receiver,
 }
 
 impl Method<'_, '_> {
@@ -553,10 +582,19 @@ impl Method<'_, '_> {
                     let args = quote! { #ident };
                     methods.extend(self.request(&docs, &name, "Write", params, args, borrows));
                 }
+                methods.extend(embedded_observe::methods(self, &ident, ty));
                 methods
             }
             ApiItemKindOwned::Trait { .. } => self.level(&ident),
-            // not yet, see the module
+            ApiItemKindOwned::Stream { is_up: true, .. } | ApiItemKindOwned::StreamFn { .. } => {
+                let stream = item.kind.as_stream_fn().expect("a stream");
+                embedded_stream::methods(self, &ident, &stream)
+            }
+            ApiItemKindOwned::Stream { .. } | ApiItemKindOwned::FlowSink { .. } => {
+                let sink = self.sink().expect("a sink");
+                embedded_sink::methods(self, &ident, sink)
+            }
+            // this client has none, see the module
             _ => return quote! {},
         };
         let valid_indices = self.is_array().then(|| {
@@ -581,7 +619,38 @@ impl Method<'_, '_> {
         }
     }
 
-    fn is_lifetime(&self, ty: &TypeOwned) -> bool {
+    /// What the item needs beside the client struct of its level.
+    fn beside(&self) -> TokenStream {
+        let ident = Ident::new(&self.item.ident, Span::call_site());
+        if let Some(sink) = self.sink() {
+            return embedded_sink::sink_of(self.cx.api_bundle, &ident, sink);
+        }
+        match self.item.kind.as_stream_fn() {
+            Some(stream) => embedded_stream::stream_of(self.cx.api_bundle, &ident, &stream),
+            None => quote! {},
+        }
+    }
+
+    fn sink(&self) -> Option<SinkItem<'_>> {
+        match &self.item.kind {
+            ApiItemKindOwned::Stream { ty, is_up: false } => Some(SinkItem {
+                ty,
+                is_credit: false,
+            }),
+            ApiItemKindOwned::FlowSink { ty, flow } => Some(SinkItem {
+                ty,
+                is_credit: *flow == FlowControl::Credit,
+            }),
+            _ => None,
+        }
+    }
+
+    /// The revision the item appeared in, as the client's functions take it.
+    pub(super) fn since(&self) -> TokenStream {
+        optional_version(self.since)
+    }
+
+    pub(super) fn is_lifetime(&self, ty: &TypeOwned) -> bool {
         self.cx
             .api_bundle
             .is_lifetime(ty)
@@ -596,12 +665,12 @@ impl Method<'_, '_> {
         }
     }
 
-    fn is_array(&self) -> bool {
+    pub(super) fn is_array(&self) -> bool {
         self.item.multiplicity != Multiplicity::Flat
     }
 
     /// The parameter of an array's element, after `self`.
-    fn index_param(&self) -> TokenStream {
+    pub(super) fn index_param(&self) -> TokenStream {
         match &self.item.multiplicity {
             Multiplicity::Flat => quote! {},
             Multiplicity::Array {
@@ -619,6 +688,15 @@ impl Method<'_, '_> {
 
     /// The parameters of a call, after `self`, and the value it sends.
     fn args(&self, method: &Ident, args: &[ArgumentOwned]) -> (TokenStream, TokenStream) {
+        self.args_at(method, args, self.arg_pos())
+    }
+
+    pub(super) fn args_at(
+        &self,
+        method: &Ident,
+        args: &[ArgumentOwned],
+        pos: TyPos,
+    ) -> (TokenStream, TokenStream) {
         if args.is_empty() {
             return (quote! {}, quote! { () });
         }
@@ -627,8 +705,7 @@ impl Method<'_, '_> {
             .map(|arg| Ident::new(&arg.ident, Span::call_site()))
             .collect();
         let tys = args.iter().map(|arg| {
-            ty_def(self.cx.api_bundle, &arg.ty, false, self.arg_pos())
-                .expect("a type the walker resolved")
+            ty_def(self.cx.api_bundle, &arg.ty, false, pos).expect("a type the walker resolved")
         });
         let params = quote! { #(, #idents: #tys)* };
         // a `#[flatten]` argument is the args struct itself (EVO-22)
@@ -643,7 +720,7 @@ impl Method<'_, '_> {
     }
 
     /// The method `name` with the item's request `ty`.
-    fn request(
+    pub(super) fn request(
         &self,
         docs: &[String],
         name: &Ident,

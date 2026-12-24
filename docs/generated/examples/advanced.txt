@@ -68,7 +68,7 @@ Run it, from the repository root:
 cargo nextest run -p boot_loader
 ```
 
-Used in: [WireWeaver { .visually-hidden }](../index.md).
+Used in: [One board calls another](../advanced/board_calls_board.md).
 
 ## Door lock in process
 

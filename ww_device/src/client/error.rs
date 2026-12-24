@@ -60,7 +60,7 @@ pub enum CallError<'i, E, D = Infallible> {
 
 impl<E, D> CallError<'_, E, D> {
     /// The same error without what it borrows from the answer: the text of a common error. Its typed detail stays.
-    pub(super) fn into_static(self) -> CallError<'static, E, D> {
+    pub(crate) fn into_static(self) -> CallError<'static, E, D> {
         match self {
             Self::Common(error) => CallError::Common(without_text(error)),
             Self::Api(error) => CallError::Api(error),
@@ -140,7 +140,7 @@ impl Refusal {
 /// Every [CallError] that is not an answer: one type for the loop, whatever the call returns.
 #[derive(Copy, Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
-pub(super) enum Failure {
+pub(crate) enum Failure {
     Timeout,
     Disconnected(DisconnectCause),
     NotConnected,

@@ -47,6 +47,8 @@ chorus-discovery = ["chorus"]
 chorus-bus-time = ["chorus"]
 # qemu-flash-chorus-link with a queue for requests at a shared time in its node
 chorus-timed = ["chorus"]
+# qemu-flash-bus-caller with a task that asks other nodes (CLT-130); only for thumbv6m, which has a critical section here
+chorus-caller = ["chorus-discovery", "dep:critical-section"]
 # what qemu-flash-client and qemu-flash-async-client have in their image (CLT-14), see there
 client-none = []
 client-uart = []
@@ -56,6 +58,13 @@ client-calls8 = []
 client-calls16 = []
 # qemu-async-client and qemu-flash-async-client: only for thumbv6m, which has a critical section here
 client-async = ["dep:critical-section"]
+# qemu-flash-async-client as a client of client_routes_api, and one kind of route on top (CLT-127 to CLT-129)
+client-routes = ["client-async", "dep:client_routes_api"]
+client-route = ["client-routes", "ww_device/client-streams"]
+client-stream = ["client-route"]
+client-reliable = ["client-route"]
+client-observe = ["client-route"]
+client-sink = ["client-route"]
 
 [dependencies]
 cortex-m = "0.7"
@@ -92,6 +101,8 @@ ww_keyed = { git = "https://github.com/vhrdtech/ww_base", default-features = fal
 ww_device = { path = "../../ww_device", features = ["client"] }
 # the bootloader and its main board of qemu-client and qemu-flash-client (CLT-14)
 boot_api = { path = "../../examples/boot_api", default-features = false }
+# the board that qemu-flash-async-client follows (CLT-127)
+client_routes_api = { path = "../../tests/client_routes_api", default-features = false, optional = true }
 boot_loader = { path = "../../examples/boot_loader" }
 mount_backend_api = { path = "../../tests/mount_backend_api", default-features = false }
 # the server of qemu-staged and qemu-flash-staged-link (API-66)
@@ -557,6 +568,15 @@ bench = false
 [[bin]]
 name = "qemu-flash-chorus-link"
 path = "src/bin/flash_chorus_link.rs"
+test = false
+doctest = false
+bench = false
+
+# a node with 32 KB of flash that asks other nodes (CLT-130): `fw_budget --chorus`
+[[bin]]
+name = "qemu-flash-bus-caller"
+path = "src/bin/flash_bus_caller.rs"
+required-features = ["chorus-discovery"]
 test = false
 doctest = false
 bench = false

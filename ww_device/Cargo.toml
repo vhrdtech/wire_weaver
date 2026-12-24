@@ -48,6 +48,8 @@ timed = ["ww_client_server/timed"]
 chorus = ["dep:ww_chorus"]
 # the client for firmware: what `ww_codegen!(.., client = "embedded")` runs on (CLT-14)
 client = ["dep:critical-section", "dep:ww_client_core"]
+# streams and sinks of that client: positions, acknowledgements and credit (CLT-127, CLT-129)
+client-streams = ["client", "dep:ww_stream", "ww_client_server/streams", "ww_stream/streams"]
 # urgent events that pass a split message on CAN: `CanSink::with_urgent` takes a queue of them (TR-35)
 urgent = ["dep:embassy-sync"]
 # requests served by priority: `with_waiting` gives a server its queue (SRV-44)
@@ -80,6 +82,8 @@ ww_framer.workspace = true
 ww_global.workspace = true
 ww_link.workspace = true
 ww_self = { workspace = true, features = ["hash"] }
+# the state machines of the client's streams and sinks
+ww_stream = { workspace = true, optional = true }
 ww_tap.workspace = true
 
 [dev-dependencies]

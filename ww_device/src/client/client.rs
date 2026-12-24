@@ -7,6 +7,7 @@ use ww_client_server::ww_si::Millis;
 
 use super::LINK_MESSAGE_LEN_MAX;
 use super::links::{PeerLink, Peers};
+use super::route::{NoRoutes, RouteList};
 use crate::fmt::warn;
 use crate::peers::{PeerCalls, Served};
 use crate::server::Clock;
@@ -29,13 +30,22 @@ const IDLE: Millis<u32> = Millis::new(3_600_000);
 /// ```
 ///
 /// A board that is called too has them in its server instead: [Server::with_peers](crate::Server::with_peers).
-pub struct Client<'a, 'p, Tx: MessageTx, Rx, C, const SLOTS: usize, const PEERS: usize> {
+pub struct Client<
+    'a,
+    'p,
+    Tx: MessageTx,
+    Rx,
+    C,
+    const SLOTS: usize,
+    const PEERS: usize,
+    R = NoRoutes,
+> {
     tx: Tx,
     rx: Rx,
     clock: C,
     /// Messages of the links; the requests are in their slots.
     scratch: &'a mut [u8; LINK_MESSAGE_LEN_MAX],
-    peers: Peers<'p, Tx::Key, Tx::PeerState, SLOTS, PEERS>,
+    peers: Peers<'p, Tx::Key, Tx::PeerState, SLOTS, PEERS, R>,
     is_transport_up: bool,
 }
 
@@ -55,9 +65,10 @@ enum Seen {
     Work,
 }
 
-impl<'a, 'p, Tx, Rx, C, const SLOTS: usize, const PEERS: usize>
-    Client<'a, 'p, Tx, Rx, C, SLOTS, PEERS>
+impl<'a, 'p, Tx, Rx, C, const SLOTS: usize, const PEERS: usize, R>
+    Client<'a, 'p, Tx, Rx, C, SLOTS, PEERS, R>
 where
+    R: RouteList<'p>,
     Tx: MessageTx,
     Rx: MessageRx<Key = Tx::Key>,
     C: Clock,
@@ -72,7 +83,7 @@ where
         rx: Rx,
         clock: C,
         scratch: &'a mut [u8; LINK_MESSAGE_LEN_MAX],
-        peers: [PeerLink<'p, Tx::Key, SLOTS>; PEERS],
+        peers: [PeerLink<'p, Tx::Key, SLOTS, R>; PEERS],
     ) -> Self {
         assert!(
             rx.max_message_len() >= LINK_MESSAGE_LEN_MAX,

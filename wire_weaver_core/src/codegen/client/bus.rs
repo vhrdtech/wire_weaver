@@ -89,19 +89,19 @@ pub(crate) fn bus_client(
 }
 
 /// A role of the bus API.
-struct Role<'a> {
-    item: &'a ApiItemOwned,
-    level: &'a ApiLevelOwned,
+pub(super) struct Role<'a> {
+    pub(super) item: &'a ApiItemOwned,
+    pub(super) level: &'a ApiLevelOwned,
 }
 
 impl Role<'_> {
     /// The generated type, named after the trait.
-    fn ident(&self) -> Ident {
+    pub(super) fn ident(&self) -> Ident {
         ident(&self.level.trait_name)
     }
 }
 
-fn roles<'a>(api_bundle: &'a CodegenBundle) -> Result<Vec<Role<'a>>> {
+pub(super) fn roles<'a>(api_bundle: &'a CodegenBundle) -> Result<Vec<Role<'a>>> {
     let items = api_bundle.root.items.iter();
     let roles = items.filter(|item| matches!(item.kind, ApiItemKindOwned::Trait { .. }));
     roles
@@ -113,14 +113,14 @@ fn roles<'a>(api_bundle: &'a CodegenBundle) -> Result<Vec<Role<'a>>> {
 }
 
 /// The names of the types next to each other in the caller's module.
-struct Names {
-    client: Ident,
-    nodes: Ident,
-    syncs: Ident,
+pub(super) struct Names {
+    pub(super) client: Ident,
+    pub(super) nodes: Ident,
+    pub(super) syncs: Ident,
 }
 
 impl Names {
-    fn new(client: &Ident, roles: &[Role<'_>], bus: &BusApiOwned) -> Result<Self> {
+    pub(super) fn new(client: &Ident, roles: &[Role<'_>], bus: &BusApiOwned) -> Result<Self> {
         let names = Names {
             client: client.clone(),
             nodes: format_ident!("{client}Nodes"),
@@ -142,21 +142,21 @@ impl Names {
     }
 }
 
-fn ident(name: &str) -> Ident {
+pub(super) fn ident(name: &str) -> Ident {
     Ident::new(name, Span::call_site())
 }
 
 /// The function of an item. A `const` property is `BOARD_ID` in its trait.
-fn item_fn(item: &ApiItemOwned) -> Ident {
+pub(super) fn item_fn(item: &ApiItemOwned) -> Ident {
     ident(&item.ident.to_lowercase())
 }
 
 /// `Leg` of `group!(leg[4]: ..)`.
-fn group_name(group: &BusGroupOwned) -> Ident {
+pub(super) fn group_name(group: &BusGroupOwned) -> Ident {
     ident(&group.ident.to_case(Case::Pascal))
 }
 
-fn doc_attrs(docs: &[String], without: &str) -> TokenStream {
+pub(super) fn doc_attrs(docs: &[String], without: &str) -> TokenStream {
     if docs.iter().all(|line| line.trim().is_empty()) {
         return quote! { #[doc = #without] };
     }
@@ -164,7 +164,7 @@ fn doc_attrs(docs: &[String], without: &str) -> TokenStream {
 }
 
 /// The doc comment of a group or a sync point, kept as one text.
-fn text_doc(docs: &str, without: &str) -> TokenStream {
+pub(super) fn text_doc(docs: &str, without: &str) -> TokenStream {
     let lines: Vec<String> = docs.lines().map(str::to_owned).collect();
     doc_attrs(&lines, without)
 }
@@ -403,6 +403,32 @@ fn group_type(roles: &[Role<'_>], group: &BusGroupOwned, first: u32) -> Result<T
     let role = role
         .with_context(|| format!("group `{}` has no role", group.ident))?
         .ident();
+    let GroupIds { item, id, members } = group_struct(group, first)?;
+    let name = group_name(group);
+    Ok(quote! {
+        #item
+
+        impl wire_weaver_client::can::bus_client::BusGroup for #name {
+            type Role = #role;
+            const MEMBERS: u8 = #members;
+
+            fn id(&self) -> wire_weaver_client::can::bus_client::GroupId {
+                wire_weaver_client::can::bus_client::GroupId(#id)
+            }
+        }
+    })
+}
+
+/// The type of a `group!`, whichever client it is for.
+pub(super) struct GroupIds {
+    /// The struct, with a constructor when there are several groups.
+    pub(super) item: TokenStream,
+    /// The group's number on the bus, from `self`.
+    pub(super) id: TokenStream,
+    pub(super) members: u8,
+}
+
+pub(super) fn group_struct(group: &BusGroupOwned, first: u32) -> Result<GroupIds> {
     let too_many = || format!("group `{}` is too big", group.ident);
     let members = u8::try_from(group.members.0).with_context(too_many)?;
     let first = u8::try_from(first).with_context(too_many)?;
@@ -439,21 +465,13 @@ fn group_type(roles: &[Role<'_>], group: &BusGroupOwned, first: u32) -> Result<T
         };
         (ty, id)
     };
-    Ok(quote! {
+    let item = quote! {
         #docs
         #[allow(dead_code)]
         #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
         #ty
-
-        impl wire_weaver_client::can::bus_client::BusGroup for #name {
-            type Role = #role;
-            const MEMBERS: u8 = #members;
-
-            fn id(&self) -> wire_weaver_client::can::bus_client::GroupId {
-                wire_weaver_client::can::bus_client::GroupId(#id)
-            }
-        }
-    })
+    };
+    Ok(GroupIds { item, id, members })
 }
 
 /// `level` and those in it, once each, by the name of their module.

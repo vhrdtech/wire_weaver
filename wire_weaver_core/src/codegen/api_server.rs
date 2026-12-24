@@ -4183,6 +4183,11 @@ fn handle_stream(
                     RequestKind::StreamSideband { sideband: StreamSideband::Query { sent, .. } } => {
                         // answered here, the user's sideband handler doesn't see it
                         match #credit.on_query(sent.0) {
+                            // an answer without a number wouldn't reach the host
+                            Some(sideband) if request.seq.0 == 0 => {
+                                #send_sideband
+                                WrAction::Acknowledged
+                            }
                             Some(sideband) => {
                                 #reply_sideband
                             }

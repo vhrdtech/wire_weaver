@@ -466,14 +466,14 @@ changes. A node whose clock is not locked refuses to stage a switch, and a node 
 that time drops it.
 
 The node reads discovery messages with the same small reader as its other bus requests, so the whole message
-envelope is not decoded. On a Cortex-M0+ at `fw-z`, discovery adds about 6.2 KB of flash and 272 bytes of static
-memory to the joint board of [Chorus](../api/chorus.md#what-it-costs). A heartbeat costs about 2,500 instructions.
+envelope is not decoded. On a Cortex-M0+ at `fw-z`, discovery adds about 6.1 KB of flash and 280 bytes of static
+memory to the joint board of [Chorus](../api/chorus.md#what-it-costs). A heartbeat costs about 2,600 instructions.
 
 Discovery reads every message before the node does, so each step of the board costs about 900 instructions more.
 The figures below come from the same program as those of Chorus, with discovery added:
 
 ```console
---8<-- "docs/generated/measured/chorus.txt:24:43"
+--8<-- "docs/generated/measured/chorus.txt:28:47"
 ```
 
 ### Host side { #discovery-host-side }
@@ -646,11 +646,11 @@ takes it off for a node far from the leader.
 
 ### What it costs
 
-At `fw-z`, the bus's time adds about 9.2 KB of flash and 664 bytes of static memory to the joint board. A sync that
-steers the clock costs about 31,000 instructions, and the other steps cost about 300 more than without it:
+At `fw-z`, the bus's time adds about 10.9 KB of flash and 856 bytes of static memory to the joint board. A sync that
+steers the clock costs about 33,000 instructions, and the other steps cost about 300 more than without it:
 
 ```console
---8<-- "docs/generated/measured/chorus.txt:44:63"
+--8<-- "docs/generated/measured/chorus.txt:48:67"
 ```
 
 ### On the host

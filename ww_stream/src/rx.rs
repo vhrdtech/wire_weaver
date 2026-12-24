@@ -217,9 +217,11 @@ impl RxStats {
     fn count(&mut self, gaps: &Gaps) {
         for gap in gaps.iter() {
             match gap.cause {
-                Cause::Device => self.lost_device += gap.units,
-                Cause::Link => self.lost_link += gap.units,
-                Cause::Store | Cause::Host => self.lost_store += gap.units,
+                Cause::Device => self.lost_device = self.lost_device.saturating_add(gap.units),
+                Cause::Link => self.lost_link = self.lost_link.saturating_add(gap.units),
+                Cause::Store | Cause::Host => {
+                    self.lost_store = self.lost_store.saturating_add(gap.units)
+                }
             }
         }
     }
@@ -341,6 +343,11 @@ impl Receiver {
     pub const fn window(mut self, bytes: u32) -> Self {
         self.window = bytes;
         self
+    }
+
+    /// Changes the [window](Self::window) of a receiver in place.
+    pub const fn set_window(&mut self, bytes: u32) {
+        self.window = bytes;
     }
 
     pub const fn ack_mode(mut self, mode: AckMode) -> Self {
@@ -562,7 +569,7 @@ impl Receiver {
                 backfill_done,
             };
         }
-        self.stats.received += head.end() - had;
+        self.stats.received = self.stats.received.saturating_add(head.end() - had);
         Verdict::Accept {
             run,
             gaps,
@@ -573,7 +580,7 @@ impl Receiver {
 
     /// User code took the event with `head` (`bytes` of item): with [AckMode::OnReceive] it is acknowledged.
     pub fn delivered(&mut self, head: &StreamHead, bytes: usize) {
-        self.bytes_since_ack += bytes as u64;
+        self.bytes_since_ack = self.bytes_since_ack.saturating_add(bytes as u64);
         if self.bytes_since_ack >= self.window as u64 / 2 {
             self.ack_due = true;
         }
@@ -657,6 +664,30 @@ impl Receiver {
         }
         self.stats.count(&gaps);
         gaps
+    }
+
+    /// When [poll](Self::poll) has something to send, on its clock: 0 for at once, `None` while nothing is owed.
+    ///
+    /// For a loop that sleeps until then. In a backfill `poll` can return `None` once at that time: it noticed that
+    /// the run goes on, and the next call answers.
+    pub fn poll_at(&self) -> Option<u64> {
+        if self.session.is_none() || self.delivery == Delivery::Counted {
+            return None;
+        }
+        if self.ack_due {
+            return Some(0);
+        }
+        let after_ack = |wait: u64| self.last_ack_ms.map_or(0, |at| at + wait);
+        let backfill = self.backfill.as_ref().map(|b| b.run.acked);
+        let has_moved = (self.live.acked, backfill) != self.last_acked;
+        let resends = self.resend.iter().flatten();
+        let resend = resends
+            .map(|r| r.sent_ms.map_or(0, |at| at + self.resend_timeout_ms))
+            .min();
+        let ack = has_moved.then(|| after_ack(self.ack_interval_ms));
+        let stall = (self.is_backfilling() && self.last_ack_ms.is_some())
+            .then(|| after_ack(self.resend_timeout_ms));
+        [resend, ack, stall].into_iter().flatten().min()
     }
 
     /// Sideband to send now: a `Resend` (reliable, after a gap), or an `Ack` (reliable: after opening, every

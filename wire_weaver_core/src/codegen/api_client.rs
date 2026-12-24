@@ -4,9 +4,10 @@ use crate::codegen::CodegenBundle;
 use crate::codegen::api_common::args_structs;
 use crate::codegen::client::bus as client_bus;
 use crate::codegen::client::embedded;
+use crate::codegen::client::embedded_bus;
 use crate::codegen::client::observe as client_observe;
 pub use crate::codegen::client::request::SlotLen;
-use crate::codegen::client::request::{self, LevelPath, Requests};
+use crate::codegen::client::request::{self, LevelMods, LevelPath, Requests};
 use crate::codegen::index_chain::IndexChain;
 use crate::codegen::server::introspect::{IntrospectTs, introspect_prepare, track_files};
 use crate::codegen::ty_def::{TyPos, ty_def, ty_def_by_idx};
@@ -123,6 +124,10 @@ pub enum ClientModel {
     EmbeddedBlocking,
     /// The same for async firmware: each call a future, in the slots of a `ww_device::client::Peer`.
     EmbeddedAsync,
+    /// A client of a `#[chorus_bus]` root for a node, `client = "embedded_bus"` (CLT-130): the struct named by
+    /// `client_struct_path` (a plain identifier) is generated too, on a `ww_device::chorus::caller::BusCaller`. Its
+    /// surface is the one of [StdBusClient](Self::StdBusClient). No `std`, no allocator.
+    EmbeddedBus,
 }
 
 /// Determines which resource path will be used in generated client code
@@ -148,6 +153,12 @@ pub fn gen_client(
     if config.model == ClientModel::StdBusClient {
         return client_bus::bus_client(api_bundle, &config).unwrap_or_else(|e| {
             let msg = format!("client = \"bus_client\": {e:#}");
+            quote! { compile_error!(#msg); }
+        });
+    }
+    if config.model == ClientModel::EmbeddedBus {
+        return embedded_bus::embedded_bus_client(api_bundle, &config).unwrap_or_else(|e| {
+            let msg = format!("client = \"embedded_bus\": {e:#}");
             quote! { compile_error!(#msg); }
         });
     }
@@ -221,6 +232,7 @@ pub fn gen_client(
             requests: Requests {
                 api_bundle,
                 runtime: quote! { wire_weaver_client::ww_client_server },
+                level_mods: LevelMods::Trait,
             },
         },
         api_level,
@@ -263,6 +275,7 @@ fn requests_only(api_bundle: &CodegenBundle, config: &GenClientConfigRaw) -> Tok
     let requests = Requests {
         api_bundle,
         runtime: quote! { ww_client_server },
+        level_mods: LevelMods::Trait,
     };
     let levels = request::level_module(&requests, root, &LevelPath::new(IndexChain::new(), None));
     let len_consts = request::len_consts(&util::mod_name(root, api_bundle), config.slot_len);

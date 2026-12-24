@@ -145,6 +145,12 @@ pub trait BusRequests<K>: sealed::Sealed {
     /// When to ask for the [next](Self::next) one, on the server's own clock.
     fn wake(&self) -> Option<Instant>;
 
+    /// Ends with `other`, or once a task of this node has something to send.
+    #[inline(always)]
+    fn or_changed(&self, other: impl Future<Output = ()>) -> impl Future<Output = ()> {
+        other
+    }
+
     /// Forgets every request that waits: the medium is gone.
     fn clear(&mut self);
 }
@@ -295,6 +301,9 @@ pub use node::{
 mod bulk;
 #[cfg(feature = "chorus")]
 pub use bulk::{Bulking, Member};
+
+#[cfg(all(feature = "chorus", feature = "client"))]
+pub mod caller;
 
 #[cfg(feature = "chorus")]
 mod node {

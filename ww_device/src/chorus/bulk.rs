@@ -132,6 +132,10 @@ where
         self.chorus.wake()
     }
 
+    fn or_changed(&self, other: impl Future<Output = ()>) -> impl Future<Output = ()> {
+        self.chorus.or_changed(other)
+    }
+
     fn clear(&mut self) {
         self.chorus.clear();
     }

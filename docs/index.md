@@ -11,7 +11,8 @@ level: basic
 
 WireWeaver is a set of Rust crates for the API between a device and a computer. You describe what the device offers
 as one Rust trait. From it, WireWeaver generates the code for both ends.
-The [[server]] runs in the device's firmware, and a program on the computer calls the [[client]]. The two ends exchange bytes in [[ShrinkWrap]], a dense
+The [[server]] runs in the device's firmware, and a program on the computer calls the [[client]]. Another board can
+[call it too](advanced/board_calls_board.md). The two ends exchange bytes in [[ShrinkWrap]], a dense
 [[wire format]] of its own.
 
 <div style="text-align:center" markdown>
@@ -56,11 +57,9 @@ controller, a lab instrument or a board on a test bench. It assumes that the fir
 
 - **APIs written in other languages.** The API is a Rust trait. A C program can read and write the [[wire format]], and
   Python can call any device, but neither can declare an API.
-- **Streams between two devices.** Firmware can call another device, as the
-  [bootloader example](https://github.com/vhrdtech/wire_weaver/tree/master/examples/boot_loader) does, also while it
-  serves: nodes on a CAN bus can call each other. The [[client]] for firmware doesn't have streams and observed
-  properties yet (`CLT-14` in
-  [`FEATURES.md`](https://github.com/vhrdtech/wire_weaver/blob/master/FEATURES.md)).
+- **Streams between two devices without an async executor.** Firmware can call another device, and nodes on a CAN bus
+  can [call each other](advanced/board_calls_board.md). The blocking [[client]] for firmware only makes calls. Streams,
+  observed properties, and sinks need the async one.
 - **Data that any tool must read without its type.** [[ShrinkWrap]] stores no field names, so a reader needs the type.
   JSON or CBOR suit data that strangers read.
 - **A stable 1.0.** The crates and the wire format can still change between releases. Each change that breaks

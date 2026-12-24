@@ -616,6 +616,43 @@ impl<
     }
 }
 
+/// The address of whom a node asks (CLT-130).
+#[cfg(all(feature = "chorus", feature = "client"))]
+fn call_key(to: ww_chorus::caller::CallTo) -> Option<SourceId> {
+    use ww_chorus::caller::CallTo;
+    match to {
+        CallTo::All => SourceId::new(ALL),
+        CallTo::Group { id, .. } => {
+            let address = ww_link::can::FIRST_GROUP.checked_add(id.0)?;
+            (address <= ww_link::can::LAST_GROUP).then(|| SourceId::new(address))?
+        }
+        CallTo::Node(node) => CanNodeId::new(u8::try_from(node.0.0).ok()?).map(SourceId::Node),
+    }
+}
+
+/// A node that asks others (CLT-130) sends to every node, a group or one node.
+#[cfg(all(feature = "chorus", feature = "client"))]
+impl<D, F: CanForm, U: UrgentEvents> crate::chorus::caller::CallTx<SourceId> for CanSink<D, F, U> {
+    fn key_of(to: ww_chorus::caller::CallTo) -> Option<SourceId> {
+        call_key(to)
+    }
+}
+
+/// As its [CanSink] does.
+#[cfg(all(feature = "chorus", feature = "client"))]
+impl<
+    D: CanTx,
+    F: CanForm,
+    U: UrgentEvents,
+    T: ww_tap::Tap,
+    W: ww_framer::traits::FrameWriter<UserKind = u8, OutOfBand = OutOfBand<F>>,
+> crate::chorus::caller::CallTx<SourceId> for crate::FramedTx<'_, CanSink<D, F, U>, T, W>
+{
+    fn key_of(to: ww_chorus::caller::CallTo) -> Option<SourceId> {
+        call_key(to)
+    }
+}
+
 /// The bus's time (CBUS-5) goes out from a node with an id whose driver stamps what it sends.
 #[cfg(feature = "chorus")]
 fn time_source(source: SourceId, stamps: bool) -> Option<NodeId> {

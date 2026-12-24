@@ -23,6 +23,7 @@
 
 ### Features
 
+- `window` module: a reliable sender's window, grant and Query timing, for a sender without a store (SRV-115).
 - `batch::MaxAgeBounds`: the clamp of a host's max age ask, shared by `Batched` and served batched streams (CLT-89).
 - `observe::ObserveTable::is_observed`: whether a property's slot observes in any mode (CLT-58).
 - `totals::TotalsTx` and `TotalsRx` (API-70): both ends of a running-totals sink, `no_std`, with stats on merged and lost changes.

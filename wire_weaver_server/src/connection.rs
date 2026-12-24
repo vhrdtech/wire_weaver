@@ -989,7 +989,10 @@ pub(crate) async fn run<M: MakeBackend>(
     if !conn.set_up().await {
         return;
     }
-    outbox.set_message_len_max(conn.link.agreed_max_message_len());
+    let message_len_max = conn.link.agreed_max_message_len();
+    outbox.set_message_len_max(message_len_max);
+    // a pump's event over the client's limit fails as it is serialized: a batch is split, an item told as lost
+    conn.pump_buffer = GrowBuffer::new(buffer_len_max.min(message_len_max));
     conn.client_model = conn
         .link
         .peer_version()
@@ -1000,7 +1003,7 @@ pub(crate) async fn run<M: MakeBackend>(
         server: checks.server,
         client: conn.link.peer_meta().cloned().unwrap_or_default(),
         client_version: conn.link.peer_version().cloned(),
-        message_len_max: conn.link.agreed_max_message_len(),
+        message_len_max,
         pumps: handle,
     };
     let origin = info.origin();

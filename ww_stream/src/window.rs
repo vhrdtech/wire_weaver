@@ -347,6 +347,11 @@ impl<const K: usize> Window<K> {
         self.ack_backfill(acked)
     }
 
+    /// Tell the host where the sender is: the next [poll_query](Self::poll_query) has a `Query` at once.
+    pub fn ask_now(&mut self) {
+        self.query_now = true;
+    }
+
     /// The host's `Ack` or `Resend` at `now_ms`; other sideband commands change nothing.
     ///
     /// Without a time at hand (`None`) the host counts as heard at the next [poll_query](Self::poll_query).

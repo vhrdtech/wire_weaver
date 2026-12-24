@@ -38,7 +38,7 @@ It gives the same report as the local lock.
 | property write | `set_x(&mut self, ..)`, calls `write_x` |
 | stream | the open calls the trait's function and adds the `ItemStream` as the connection's pump; the close removes it |
 | sink | the first write or the open calls the trait's function with an `ItemSource` fed by the host's writes; the close ends it ([Sinks](#sinks)) |
-| counted or reliable stream | the open and the resume call `<name>` and `<name>_resume`, answer with the session of the first item and add the rest as the connection's pump, each item with the head its position makes; a `Resend` calls `<name>_resume` again; the status says where the pump is |
+| counted or reliable stream | the open and the resume call `<name>` and `<name>_resume`, answer with the session of the first item and add the rest as the connection's pump, each item with the head its position makes; a `Resend` calls `<name>_resume` again; the status says where the pump is. A reliable stream isn't polled while a window is on the way: the service waits for a slow reader |
 | observed property | `watch_x`, called when a host starts [[observing]]: adds `observe_x`'s stream as a watch of the connection's pumps ([Observing](#observing)) |
 | nested level | each of its handlers reaches the level through the accessors from the service, then calls the level's function |
 | array element | the element's index from the request, the array's index type through `TryFrom<u32>` |

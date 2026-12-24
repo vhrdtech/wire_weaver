@@ -50,6 +50,7 @@ pub mod opened;
 mod outbox;
 pub mod positioned;
 mod pump;
+pub mod reliable;
 mod server;
 mod serves;
 pub mod sink;

@@ -6,6 +6,7 @@
 
 ### Fixes
 
+- A `serve_trait` server's reliable streams take Ack, Query and Resend as a device does (SRV-115).
 - A generated client's `new()`, `config()`, `attachment()` and a level accessor get a doc; `disconnect()`'s was garbled (TEST-47).
 
 ### Changed

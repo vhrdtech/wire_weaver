@@ -22,13 +22,14 @@ use wire_weaver::grow::GrowBuffer;
 use wire_weaver::shrink_wrap::Error as ShrinkWrapError;
 use wire_weaver::stream::{Positioned, Session};
 use ww_client_server::StreamSideband;
-use ww_client_server::stream::StreamHead;
+use ww_client_server::stream::{StreamHead, StreamStatus};
 use ww_device::Instant;
 use ww_stream::sink::SinkCredit;
 
 use crate::batch::{BatchSeal, Batches};
 use crate::outbox::Outbox;
-use crate::positioned::{Heads, Position};
+use crate::positioned::{Heads, Position, status};
+use crate::reliable::{self, ReliableStart, Resend, Sending};
 use crate::sink::{SinkLimits, SinkPumpOf, SinkSession, SinkSource};
 use crate::sync::locked;
 
@@ -159,10 +160,37 @@ struct Inner<P: ?Sized, S: ?Sized> {
     /// The connection's sinks with a session or a credit, each a [SinkSession] of its item type; forgotten once
     /// idle.
     sinks: Vec<(PumpId, Box<S>)>,
-    /// Where each positioned pump is (CLT-77), kept after its items end until it is removed.
-    positions: Vec<(PumpId, Arc<Mutex<Position>>)>,
-    /// How each batched pump seals its batches (CLT-89), kept as long as its position.
-    seals: Vec<(PumpId, BatchSeal)>,
+    /// What a `Resend` and a status need of each positioned pump, kept after its items end until it is removed.
+    kept: Vec<(PumpId, Kept)>,
+}
+
+/// The state of a positioned pump (CLT-77) that outlives its items.
+#[derive(Clone)]
+pub(crate) struct Kept {
+    pub(crate) position: Arc<Mutex<Position>>,
+    /// How a batched pump seals its batches (CLT-89).
+    pub(crate) seal: Option<BatchSeal>,
+    /// The window of a reliable stream (SRV-115).
+    pub(crate) sending: Option<Arc<Mutex<Sending>>>,
+}
+
+impl Kept {
+    /// Of a pump without a window.
+    fn new(position: Arc<Mutex<Position>>, seal: Option<BatchSeal>) -> Self {
+        Kept {
+            position,
+            seal,
+            sending: None,
+        }
+    }
+
+    fn status(&self) -> StreamStatus {
+        let mut status = status(Some(*locked(&self.position)));
+        if let Some(sending) = &self.sending {
+            status.in_flight = locked(sending).in_flight();
+        }
+        status
+    }
 }
 
 impl<P: ?Sized, S: ?Sized> Default for Inner<P, S> {
@@ -174,8 +202,7 @@ impl<P: ?Sized, S: ?Sized> Default for Inner<P, S> {
             changed: Vec::new(),
             watcher: None,
             sinks: Vec::new(),
-            positions: Vec::new(),
-            seals: Vec::new(),
+            kept: Vec::new(),
         }
     }
 }
@@ -270,7 +297,7 @@ impl Pumps {
         });
         let mut inner = locked(&inner);
         inner.add(id.clone(), pump);
-        inner.positions.push((id, position));
+        inner.kept.push((id, Kept::new(position, None)));
     }
 
     /// Send the items of a plain batched stream from a local trait (CLT-89), packed into batches as `seal` says
@@ -341,21 +368,101 @@ impl Pumps {
         ));
         let mut inner = locked(&inner);
         inner.add(id.clone(), pump);
-        inner.seals.push((id.clone(), seal));
-        inner.positions.push((id, position));
+        inner.kept.push((id, Kept::new(position, Some(seal))));
+    }
+
+    /// Send the items of a reliable stream from a local trait within the window its host grants (SRV-115), as a
+    /// device does ([reliable](crate::reliable)): `start` is the pump's id for an open or a resume in `session`, or the
+    /// [Resend] that [on_sideband](Self::on_sideband) gave. `ser` serializes an item with its head, as for
+    /// [add_positioned](Self::add_positioned), `sideband` the stream's own events, a `Query` and the `Close` after
+    /// the last item (the generated `stream_data_ser().<name>_sideband(sideband, buf)`).
+    pub fn add_reliable<T, S, F, E>(
+        &self,
+        start: impl Into<ReliableStart>,
+        session: &Session,
+        items: S,
+        ser: F,
+        sideband: E,
+    ) where
+        T: 'static,
+        S: Stream<Item = Result<Positioned<T>, CallError>> + Unpin + Send + 'static,
+        F: FnMut(&StreamHead, &T, &mut [u8]) -> Result<usize, ShrinkWrapError> + Send + 'static,
+        E: FnMut(&StreamSideband, &mut [u8]) -> Result<usize, ShrinkWrapError>
+            + Clone
+            + Send
+            + 'static,
+    {
+        let Some(inner) = self.0.upgrade() else {
+            return;
+        };
+        let start = start.into();
+        if start.is_stale() {
+            return;
+        }
+        let (id, is_resent) = (start.id().clone(), start.is_resent());
+        let (pump, kept) = reliable::items(&start, session, items, ser, sideband);
+        locked(&inner).add_reliable(id, Box::new(pump), kept, is_resent);
+    }
+
+    /// Send the items of a reliable batched stream from a local trait within its host's window, as
+    /// [add_reliable](Self::add_reliable) does, packed into batches as `seal` says ([batch](crate::batch)); `ser`
+    /// serializes a batch with its head, as for [add_positioned_batched](Self::add_positioned_batched).
+    pub fn add_reliable_batched<W, S, F, E>(
+        &self,
+        start: impl Into<ReliableStart>,
+        session: &Session,
+        items: S,
+        seal: BatchSeal,
+        ser: F,
+        sideband: E,
+    ) where
+        W: Send + 'static,
+        S: Stream<Item = Result<Positioned<W>, CallError>> + Unpin + Send + 'static,
+        F: FnMut(&StreamHead, &[W], &mut [u8]) -> Result<usize, ShrinkWrapError> + Send + 'static,
+        E: FnMut(&StreamSideband, &mut [u8]) -> Result<usize, ShrinkWrapError>
+            + Clone
+            + Send
+            + 'static,
+    {
+        let Some(inner) = self.0.upgrade() else {
+            return;
+        };
+        let start = start.into();
+        if start.is_stale() {
+            return;
+        }
+        let (id, is_resent) = (start.id().clone(), start.is_resent());
+        let (pump, kept) = reliable::batches(&start, session, items, seal, ser, sideband);
+        locked(&inner).add_reliable(id, Box::new(pump), kept, is_resent);
+    }
+
+    /// The host's sideband for the reliable stream of pump `id`: an `Ack` moves its window on, a `Resend` gives where
+    /// the implementation is to resume, for [add_reliable](Self::add_reliable). None when there is nothing to resume.
+    pub fn on_sideband(&self, id: &PumpId, sideband: &StreamSideband) -> Option<Resend> {
+        let inner = self.0.upgrade()?;
+        let kept = locked(&inner).kept(id)?;
+        let resend = reliable::on_sideband(id, &kept, sideband);
+        locked(&inner).wake();
+        resend
+    }
+
+    /// The status of the positioned pump `id`, closed when there is none: where it is, and what a reliable stream has
+    /// in flight.
+    pub fn status(&self, id: &PumpId) -> StreamStatus {
+        let kept = self.0.upgrade().and_then(|inner| locked(&inner).kept(id));
+        kept.map_or_else(|| status(None), |kept| kept.status())
     }
 
     /// Where the positioned pump `id` is, None if there is none.
     pub fn position(&self, id: &PumpId) -> Option<Position> {
-        self.0
-            .upgrade()
-            .and_then(|inner| locked(&inner).position(id))
+        let kept = locked(&*self.0.upgrade()?).kept(id)?;
+        Some(*locked(&kept.position))
     }
 
     /// How the positioned batched pump `id` seals its batches (CLT-89), None if there is none: what a `Resend`'s
     /// new items are sealed by.
     pub fn seal(&self, id: &PumpId) -> Option<BatchSeal> {
-        self.0.upgrade().and_then(|inner| locked(&inner).seal(id))
+        locked(&*self.0.upgrade()?).kept(id)?.seal
     }
 
     /// The watches with an item since the last call, each once, in the order their first item came.
@@ -501,7 +608,7 @@ impl LocalPumps {
         });
         let mut inner = inner.borrow_mut();
         inner.add(id.clone(), pump);
-        inner.positions.push((id, position));
+        inner.kept.push((id, Kept::new(position, None)));
     }
 
     /// Send the items of a plain batched stream, as [Pumps::add_batched] does, from a stream that need not be
@@ -567,20 +674,92 @@ impl LocalPumps {
         ));
         let mut inner = inner.borrow_mut();
         inner.add(id.clone(), pump);
-        inner.seals.push((id.clone(), seal));
-        inner.positions.push((id, position));
+        inner.kept.push((id, Kept::new(position, Some(seal))));
+    }
+
+    /// Send the items of a reliable stream within its host's window, as [Pumps::add_reliable] does, from a stream that
+    /// need not be `Send`.
+    pub fn add_reliable<T, S, F, E>(
+        &self,
+        start: impl Into<ReliableStart>,
+        session: &Session,
+        items: S,
+        ser: F,
+        sideband: E,
+    ) where
+        T: 'static,
+        S: Stream<Item = Result<Positioned<T>, CallError>> + Unpin + 'static,
+        F: FnMut(&StreamHead, &T, &mut [u8]) -> Result<usize, ShrinkWrapError> + 'static,
+        E: FnMut(&StreamSideband, &mut [u8]) -> Result<usize, ShrinkWrapError> + Clone + 'static,
+    {
+        let Some(inner) = self.0.upgrade() else {
+            return;
+        };
+        let start = start.into();
+        if start.is_stale() {
+            return;
+        }
+        let (id, is_resent) = (start.id().clone(), start.is_resent());
+        let (pump, kept) = reliable::items(&start, session, items, ser, sideband);
+        inner
+            .borrow_mut()
+            .add_reliable(id, Box::new(pump), kept, is_resent);
+    }
+
+    /// Send the items of a reliable batched stream, as [Pumps::add_reliable_batched] does, from a stream that need
+    /// not be `Send`.
+    pub fn add_reliable_batched<W, S, F, E>(
+        &self,
+        start: impl Into<ReliableStart>,
+        session: &Session,
+        items: S,
+        seal: BatchSeal,
+        ser: F,
+        sideband: E,
+    ) where
+        W: 'static,
+        S: Stream<Item = Result<Positioned<W>, CallError>> + Unpin + 'static,
+        F: FnMut(&StreamHead, &[W], &mut [u8]) -> Result<usize, ShrinkWrapError> + 'static,
+        E: FnMut(&StreamSideband, &mut [u8]) -> Result<usize, ShrinkWrapError> + Clone + 'static,
+    {
+        let Some(inner) = self.0.upgrade() else {
+            return;
+        };
+        let start = start.into();
+        if start.is_stale() {
+            return;
+        }
+        let (id, is_resent) = (start.id().clone(), start.is_resent());
+        let (pump, kept) = reliable::batches(&start, session, items, seal, ser, sideband);
+        inner
+            .borrow_mut()
+            .add_reliable(id, Box::new(pump), kept, is_resent);
+    }
+
+    /// The host's sideband for the reliable stream of pump `id`, as [Pumps::on_sideband] takes it.
+    pub fn on_sideband(&self, id: &PumpId, sideband: &StreamSideband) -> Option<Resend> {
+        let inner = self.0.upgrade()?;
+        let kept = inner.borrow().kept(id)?;
+        let resend = reliable::on_sideband(id, &kept, sideband);
+        inner.borrow_mut().wake();
+        resend
+    }
+
+    /// The status of the positioned pump `id`, as [Pumps::status] says.
+    pub fn status(&self, id: &PumpId) -> StreamStatus {
+        let kept = self.0.upgrade().and_then(|inner| inner.borrow().kept(id));
+        kept.map_or_else(|| status(None), |kept| kept.status())
     }
 
     /// Where the positioned pump `id` is, as [Pumps::position] says.
     pub fn position(&self, id: &PumpId) -> Option<Position> {
-        self.0
-            .upgrade()
-            .and_then(|inner| inner.borrow().position(id))
+        let kept = self.0.upgrade()?.borrow().kept(id)?;
+        Some(*locked(&kept.position))
     }
 
     /// How the positioned batched pump `id` seals its batches, as [Pumps::seal] says.
     pub fn seal(&self, id: &PumpId) -> Option<BatchSeal> {
-        self.0.upgrade().and_then(|inner| inner.borrow().seal(id))
+        self.0.upgrade()?.borrow().kept(id)?.seal
     }
 
     /// The watches with an item since the last call, as [Pumps::take_changed] gives them.
@@ -713,22 +892,35 @@ impl<P: Pump + ?Sized, S: AnySink + ?Sized> Inner<P, S> {
         self.added.retain(|(i, _)| i != id);
         self.running.retain(|(i, _)| i != id);
         self.changed.retain(|i| i != id);
-        self.positions.retain(|(i, _)| i != id);
-        self.seals.retain(|(i, _)| i != id);
+        self.kept.retain(|(i, _)| i != id);
     }
 
-    fn seal(&self, id: &PumpId) -> Option<BatchSeal> {
-        self.seals
+    fn kept(&self, id: &PumpId) -> Option<Kept> {
+        self.kept
             .iter()
             .find(|(i, _)| i == id)
-            .map(|(_, seal)| *seal)
+            .map(|(_, kept)| kept.clone())
     }
 
-    fn position(&self, id: &PumpId) -> Option<Position> {
-        self.positions
-            .iter()
-            .find(|(i, _)| i == id)
-            .map(|(_, p)| *locked(p))
+    /// Add a reliable stream's pump. One made for a `Resend` keeps the stream's window; it is dropped when the
+    /// stream was closed or opened anew since.
+    fn add_reliable(&mut self, id: PumpId, pump: Box<P>, kept: Kept, is_resent: bool) {
+        let is_same = self.kept(&id).is_some_and(|now| {
+            let (now, new) = (now.sending.as_ref(), kept.sending.as_ref());
+            now.zip(new).is_some_and(|(now, new)| Arc::ptr_eq(now, new))
+        });
+        if is_resent && !is_same {
+            return;
+        }
+        self.add(id.clone(), pump);
+        self.kept.push((id, kept));
+    }
+
+    /// The connection polls its pumps again.
+    fn wake(&mut self) {
+        if let Some(waker) = self.connection.take() {
+            waker.wake();
+        }
     }
 
     fn poll_changed(&mut self, cx: &mut Context<'_>) -> Poll<()> {
@@ -746,9 +938,7 @@ impl<P: Pump + ?Sized, S: AnySink + ?Sized> Inner<P, S> {
         }
         let added = std::mem::take(&mut self.added);
         self.running.extend(added);
-        if let Some(waker) = self.connection.take() {
-            waker.wake();
-        }
+        self.wake();
     }
 
     fn poll_into(
@@ -792,11 +982,16 @@ impl<P: Pump + ?Sized, S: AnySink + ?Sized> Inner<P, S> {
         if ended {
             self.forget_idle_sinks();
         }
-        let wake = self
-            .running
-            .iter()
-            .filter_map(|(_, pump)| pump.wake())
-            .min();
+        // without room no pump is polled, and a wake that is due would come again and again
+        let wake = outbox
+            .has_room()
+            .then(|| {
+                self.running
+                    .iter()
+                    .filter_map(|(_, pump)| pump.wake())
+                    .min()
+            })
+            .flatten();
         Pumped { queued, wake }
     }
 
@@ -908,11 +1103,21 @@ pub(crate) trait Pump {
 type NoEnd = fn(&mut [u8]) -> Result<usize, ShrinkWrapError>;
 
 /// A pump's items, `S` a boxed stream of `T`: `None` once they ended.
-struct Items<S, F, E> {
+pub(crate) struct Items<S, F, E> {
     items: Option<S>,
     ser: F,
     /// Sent once after the items ended.
     end: Option<E>,
+}
+
+impl<S, F, E> Items<S, F, E> {
+    pub(crate) fn new(items: S, ser: F, end: Option<E>) -> Self {
+        Items {
+            items: Some(items),
+            ser,
+            end,
+        }
+    }
 }
 
 impl<S, T, F, E> Pump for Items<Pin<Box<S>>, F, E>

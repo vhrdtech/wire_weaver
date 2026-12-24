@@ -3,17 +3,20 @@
 //! - flash: `qemu-flash-chorus-link`, a joint board on CAN with a link session, against the same board with a node, with
 //!   a node that holds requests for their shared time, with a node and no session, with a node in discovery (CBUS-2),
 //!   and with one in the bus's time (CBUS-5);
+//! - flash and static memory: `qemu-flash-bus-caller`, a node in discovery without a session, against the same node with
+//!   a task that asks 14 others (CLT-130);
 //! - instructions and stack of each step of `qemu-chorus`, which fails when a reply or the board's state is wrong. The
 //!   Cortex-M0+ build runs on QEMU's Cortex-M3: the same instructions, though not the same cycles. It runs again with
 //!   discovery, which adds a heartbeat and a roll call to each run, and with the bus's time, which adds its syncs.
 
 use crate::steps::{TARGET, built, elf, steps};
-use crate::{Filter, Res};
+use crate::{Filter, Res, static_memory};
 use std::path::Path;
 
 const PROFILES: [&str; 2] = ["fw-z", "fw-3"];
 const LINK_BIN: &str = "qemu-flash-chorus-link";
 const RUN_BIN: &str = "qemu-chorus";
+const CALLER_BIN: &str = "qemu-flash-bus-caller";
 
 pub fn run(
     root: &Path,
@@ -44,6 +47,7 @@ pub fn run(
         ] {
             println!("  {what:<46} {bytes:>7} B");
         }
+        small_node(qemu_dir, profile)?;
         if qemu {
             built(qemu_dir, profile, RUN_BIN, "chorus")?;
             let elf = elf(qemu_dir, profile, RUN_BIN);
@@ -55,6 +59,30 @@ pub fn run(
             built(qemu_dir, profile, RUN_BIN, "chorus-bus-time")?;
             steps(root, &elf, qemu_host, "chorus: ok")?;
         }
+    }
+    Ok(())
+}
+
+/// What a node takes that asks others, and the same node without that.
+fn small_node(qemu_dir: &Path, profile: &str) -> Res<()> {
+    let sizes = |feature: &str| -> Res<[i64; 2]> {
+        let flash = built(qemu_dir, profile, CALLER_BIN, feature)?;
+        let memory = static_memory(&elf(qemu_dir, profile, CALLER_BIN))?;
+        Ok([flash, memory.try_into()?])
+    };
+    let [flash, memory] = sizes("chorus-discovery")?;
+    let [flash_asking, memory_asking] = sizes("chorus-caller")?;
+    println!("  {:<46} {:>9} {:>9}", "", "flash", "statics");
+    for (what, flash, memory) in [
+        ("image of a node in discovery, no session", flash, memory),
+        (
+            "a task that asks 14 nodes, with_caller",
+            flash_asking - flash,
+            memory_asking - memory,
+        ),
+        ("image of that node", flash_asking, memory_asking),
+    ] {
+        println!("  {what:<46} {flash:>7} B {memory:>7} B");
     }
     Ok(())
 }

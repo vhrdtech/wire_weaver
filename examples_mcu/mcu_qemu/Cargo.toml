@@ -47,6 +47,8 @@ chorus-discovery = ["chorus"]
 chorus-bus-time = ["chorus"]
 # qemu-flash-chorus-link with a queue for requests at a shared time in its node
 chorus-timed = ["chorus"]
+# qemu-flash-bus-caller with a task that asks other nodes (CLT-130); only for thumbv6m, which has a critical section here
+chorus-caller = ["chorus-discovery", "dep:critical-section"]
 # what qemu-flash-client and qemu-flash-async-client have in their image (CLT-14), see there
 client-none = []
 client-uart = []
@@ -557,6 +559,15 @@ bench = false
 [[bin]]
 name = "qemu-flash-chorus-link"
 path = "src/bin/flash_chorus_link.rs"
+test = false
+doctest = false
+bench = false
+
+# a node with 32 KB of flash that asks other nodes (CLT-130): `fw_budget --chorus`
+[[bin]]
+name = "qemu-flash-bus-caller"
+path = "src/bin/flash_bus_caller.rs"
+required-features = ["chorus-discovery"]
 test = false
 doctest = false
 bench = false

@@ -11,7 +11,7 @@ use embassy_futures::yield_now;
 use wire_weaver::shrink_wrap::{BufReader, DeserializeShrinkWrap};
 use ww_client_core::{Span, Time};
 use ww_client_server::ResourceIndex;
-use ww_client_server::request::RequestInfo;
+use ww_client_server::request::{RequestForm, RequestInfo};
 use ww_client_server::ww_si::Millis;
 use ww_link::WireVersion;
 
@@ -19,7 +19,7 @@ use super::CallError;
 use super::answer::{Returned, decode, returned};
 use super::error::Failure;
 use super::pool::{self, LinkState, Pool, Room};
-use super::session::{Request, write_request};
+use super::session::{Request, WriteArgs, write_request};
 use super::slot::{Claimed, Ended, Submitted};
 use crate::fmt::warn;
 use crate::server::Clock;
@@ -141,7 +141,7 @@ impl<'p, C: Clock> Caller<'p, C> {
         let timeout = timeout.unwrap_or(match self.pool.shared().link() {
             LinkState::Up { call_timeout, .. } => call_timeout,
             // such a call fails at once
-            LinkState::Down(_) => Millis::new(0),
+            LinkState::Never | LinkState::Down(_) => Millis::new(0),
         });
         self.now().after(Span::from_millis(timeout))
     }
@@ -154,6 +154,34 @@ impl<'p, C: Clock> Caller<'p, C> {
         self.wait_for(Some(deadline), || pool::claim(self.pool, since).transpose())
             .await
             .unwrap_or(Err(Failure::Timeout))
+    }
+
+    /// Waits for a slot, sends the request and waits for its answer.
+    ///
+    /// Every method of every API shares this future: one more method is a few hundred bytes smaller for it. It keeps a
+    /// reference to the arguments, hence their `Sync`: the future can be awaited in any task.
+    async fn exchange(
+        &self,
+        form: RequestForm,
+        path: &[ResourceIndex],
+        since: Option<WireVersion>,
+        args: &(dyn WriteArgs + Sync),
+        timeout: Option<Millis<u32>>,
+    ) -> Result<Answer<'p>, Failure> {
+        let deadline = self.deadline(timeout);
+        let room = self.claim(since, deadline).await?;
+        // no variable: the future would keep it, and it is not `Send`
+        let call = submit(
+            room,
+            &Request {
+                form,
+                path,
+                since,
+                args,
+            },
+            deadline,
+        )?;
+        self.answer(call).await
     }
 
     /// Waits for the end of a call.
@@ -267,26 +295,10 @@ impl<'p, R: RequestInfo, C: Clock, A, const N: usize> Call<'p, '_, R, C, A, N> {
         self
     }
 
-    /// Waits for a slot, sends the request and waits for its answer.
-    async fn run(self) -> Result<Answer<'p>, Failure> {
-        let caller = self.caller;
-        let deadline = caller.deadline(self.timeout);
-        let room = caller.claim(self.since, deadline).await?;
-        let call = self.submit(room, deadline)?;
-        caller.answer(call).await
-    }
-
-    /// [Self::run] when a slot is free.
-    async fn try_run(self) -> Result<Answer<'p>, Failure> {
-        let caller = self.caller;
-        let deadline = caller.deadline(self.timeout);
-        let room = pool::claim(caller.pool, self.since)?.ok_or(Failure::NoFreeSlot)?;
-        let call = self.submit(room, deadline)?;
-        caller.answer(call).await
-    }
-
-    /// Apart from the futures: they don't keep the arguments while they wait for the answer.
-    fn submit(self, room: Room<'p>, deadline: u64) -> Result<Submitted<'p>, Failure> {
+    /// Sends the request when a slot is free.
+    fn try_submit(&self) -> Result<Submitted<'p>, Failure> {
+        let deadline = self.caller.deadline(self.timeout);
+        let room = pool::claim(self.caller.pool, self.since)?.ok_or(Failure::NoFreeSlot)?;
         let request = Request {
             form: R::FORM,
             path: &self.path,
@@ -297,7 +309,7 @@ impl<'p, R: RequestInfo, C: Clock, A, const N: usize> Call<'p, '_, R, C, A, N> {
     }
 }
 
-impl<R: RequestInfo, C: Clock, const N: usize> Call<'_, '_, R, C, Owned, N>
+impl<'a, R: RequestInfo, C: Clock, const N: usize> Call<'_, 'a, R, C, Owned, N>
 where
     R::Detail: for<'i> DeserializeShrinkWrap<'i>,
 {
@@ -311,8 +323,13 @@ where
         R: for<'i> RequestInfo<Output<'i> = T, Error<'i> = E>,
         T: for<'i> DeserializeShrinkWrap<'i>,
         E: for<'i> DeserializeShrinkWrap<'i>,
+        R::Args<'a>: Sync,
     {
-        by_value::<R, T, E>(&self.run().await?)
+        let answer = self
+            .caller
+            .exchange(R::FORM, &self.path, self.since, &self.args, self.timeout)
+            .await?;
+        by_value::<R, T, E>(&answer)
     }
 
     /// [call](Self::call), but fails with [CallError::NoFreeSlot] at once when every slot is taken.
@@ -326,7 +343,8 @@ where
         T: for<'i> DeserializeShrinkWrap<'i>,
         E: for<'i> DeserializeShrinkWrap<'i>,
     {
-        by_value::<R, T, E>(&self.try_run().await?)
+        let answer = self.caller.answer(self.try_submit()?).await?;
+        by_value::<R, T, E>(&answer)
     }
 }
 
@@ -341,14 +359,21 @@ where
     decode(answer.returned()?, R::VALUE_IS_RESULT).map_err(CallError::into_static)
 }
 
-impl<'p, R: RequestInfo, C: Clock, const N: usize> Call<'p, '_, R, C, InSlot, N> {
+impl<'p, 'a, R: RequestInfo, C: Clock, const N: usize> Call<'p, 'a, R, C, InSlot, N> {
     /// Sends the request, once a slot is free, and waits for its answer, which stays in the slot: see [Reply].
     ///
     /// # Errors
     ///
     /// Why there is no answer. What the board answered, an error of its own included, is in [Reply::get].
-    pub async fn call(self) -> Result<Reply<'p, R>, CallError<'static, Infallible>> {
-        Ok(Reply::new(self.run().await?))
+    pub async fn call(self) -> Result<Reply<'p, R>, CallError<'static, Infallible>>
+    where
+        R::Args<'a>: Sync,
+    {
+        let answer = self
+            .caller
+            .exchange(R::FORM, &self.path, self.since, &self.args, self.timeout)
+            .await?;
+        Ok(Reply::new(answer))
     }
 
     /// [call](Self::call), but fails with [CallError::NoFreeSlot] at once when every slot is taken.
@@ -357,7 +382,8 @@ impl<'p, R: RequestInfo, C: Clock, const N: usize> Call<'p, '_, R, C, InSlot, N>
     ///
     /// See [call](Self::call).
     pub async fn try_call(self) -> Result<Reply<'p, R>, CallError<'static, Infallible>> {
-        Ok(Reply::new(self.try_run().await?))
+        let answer = self.caller.answer(self.try_submit()?).await?;
+        Ok(Reply::new(answer))
     }
 }
 

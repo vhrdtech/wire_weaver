@@ -119,8 +119,13 @@ pub(super) fn slots(pool: &dyn Pool) -> impl Iterator<Item = &Slot> {
 }
 
 /// The link to the board, as calls see it.
+///
+/// The first one is all zero: it keeps the bytes of a [Peer] out of flash, as the state of a slot does.
 #[derive(Copy, Clone, Debug)]
+#[repr(u8)]
 pub(super) enum LinkState {
+    /// There was none yet.
+    Never,
     /// There is none: what a call returns at once.
     Down(Failure),
     Up {
@@ -141,7 +146,7 @@ impl Shared {
     const fn new() -> Self {
         Self {
             wakers: Wakers::new(),
-            link: Mutex::new(Cell::new(LinkState::Down(Failure::NotConnected))),
+            link: Mutex::new(Cell::new(LinkState::Never)),
             last_turn: Mutex::new(Cell::new(0)),
             has_loop: Mutex::new(Cell::new(false)),
         }
@@ -185,6 +190,7 @@ pub(super) fn claim<'p>(
 ) -> Result<Option<Room<'p>>, Failure> {
     let shared = pool.shared();
     let device = match shared.link() {
+        LinkState::Never => return Err(Failure::NotConnected),
         LinkState::Down(failure) => return Err(failure),
         LinkState::Up { device, .. } => device,
     };
@@ -205,6 +211,7 @@ pub(super) fn is_any_sent(pool: &dyn Pool) -> bool {
 /// Why there is no link, for a task that asks between calls.
 pub(super) fn check(pool: &dyn Pool) -> Result<(), CallError<'static, core::convert::Infallible>> {
     match pool.shared().link() {
+        LinkState::Never => Err(Failure::NotConnected.into()),
         LinkState::Down(failure) => Err(failure.into()),
         LinkState::Up { .. } => Ok(()),
     }

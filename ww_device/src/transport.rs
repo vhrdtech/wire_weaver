@@ -541,26 +541,27 @@ impl<P: PacketSink, T: Tap, F: FrameWriter<UserKind = u8, OutOfBand = OutOfBand<
 
     async fn write_hello(&mut self, hello: &Hello) -> Result<(), Self::Error> {
         let mut buf = [0u8; HELLO_FRAME_MAX];
-        // a medium without a frozen frame, or packets too short for it (an 8 or 16 byte USB endpoint): framed
-        let len = match P::Framing::hello_frame(hello, &mut buf) {
-            Some(len) if len <= self.framer.buf().len() => len,
-            _ => {
-                self.write_message(Kind::Hello as u8, CONTROL_PRIORITY, &hello.to_bytes())
-                    .await?;
-                return self.flush().await;
-            }
-        };
-        // whatever the framer holds goes first, the hello is a packet of its own
+        let own =
+            P::Framing::hello_frame(hello, &mut buf).filter(|&n| n <= self.framer.buf().len());
+        if own.is_none() {
+            // a medium without a frozen frame, or packets too short for it (an 8 or 16 byte USB endpoint): framed
+            self.write_message(Kind::Hello as u8, CONTROL_PRIORITY, &hello.to_bytes())
+                .await?;
+        }
+        // whatever the framer holds goes first, also when the hello is a packet of its own
         self.send_frame().await?;
+        let Some(frame) = own.and_then(|len| buf.get(..len)) else {
+            return Ok(());
+        };
         if self.tap.wants_messages() {
             self.tap
                 .message(Dir::Tx, Kind::Hello as u8, &hello.to_bytes());
         }
         if self.tap.wants_frames() {
-            self.tap.frame(Dir::Tx, &buf[..len]);
+            self.tap.frame(Dir::Tx, frame);
         }
         self.sink
-            .write_packet(&buf[..len])
+            .write_packet(frame)
             .await
             .map_err(FramedError::Transport)
     }

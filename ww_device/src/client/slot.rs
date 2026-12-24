@@ -153,7 +153,10 @@ impl Ended {
     }
 }
 
-#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+/// A new slot is all zero, so that a `static` of them is in `.bss` and its bytes aren't in flash: hence the
+/// representation, with [State::Free] first.
+#[derive(Copy, Clone, Debug)]
+#[repr(u8)]
 enum State {
     Free,
     Caller,
@@ -236,6 +239,19 @@ impl After {
 }
 
 impl Meta {
+    fn is_free(&self) -> bool {
+        matches!(self.state.get(), State::Free)
+    }
+
+    /// What the loop sees of the slot.
+    fn seen(&self) -> Seen {
+        match self.state.get() {
+            State::Ready => Seen::Ready(self.turn.get()),
+            State::Waiting => Seen::Waiting(self.turn.get()),
+            _ => Seen::Nothing,
+        }
+    }
+
     /// Frees the slot.
     fn free(&self) -> After {
         self.state.set(State::Free);
@@ -286,7 +302,7 @@ impl Slot {
     /// Takes the slot for a call at its `turn`, `None` when it is in use.
     pub(super) fn claim<'p>(&'p self, wakers: &'p Wakers, turn: u32) -> Option<Claimed<'p>> {
         let is_claimed = self.with(|meta| {
-            let is_free = meta.state.get() == State::Free;
+            let is_free = meta.is_free();
             if is_free {
                 meta.state.set(State::Caller);
                 meta.turn.set(turn);
@@ -305,11 +321,7 @@ impl Slot {
 
     /// What the slot has for the loop.
     pub(super) fn look(&self) -> Seen {
-        self.with(|meta| match meta.state.get() {
-            State::Ready => Seen::Ready(meta.turn.get()),
-            State::Waiting => Seen::Waiting(meta.turn.get()),
-            _ => Seen::Nothing,
-        })
+        self.with(Meta::seen)
     }
 
     /// When the loop has to look at the slot at the latest: a request not sent by then is over, and a call nobody
@@ -332,7 +344,7 @@ impl Slot {
 
     /// Lends the bytes of the request that is ready at `turn` to the loop, which sends them.
     pub(super) fn lend<'p>(&'p self, wakers: &'p Wakers, turn: u32) -> Option<Loaned<'p>> {
-        self.loan(wakers, turn, State::Ready)
+        self.loan(wakers, turn, Seen::Ready(turn))
     }
 
     /// Lends the bytes for the answer to the request sent at `turn`.
@@ -341,12 +353,12 @@ impl Slot {
         wakers: &'p Wakers,
         turn: u32,
     ) -> Option<Loaned<'p>> {
-        self.loan(wakers, turn, State::Waiting)
+        self.loan(wakers, turn, Seen::Waiting(turn))
     }
 
-    fn loan<'p>(&'p self, wakers: &'p Wakers, turn: u32, from: State) -> Option<Loaned<'p>> {
+    fn loan<'p>(&'p self, wakers: &'p Wakers, turn: u32, from: Seen) -> Option<Loaned<'p>> {
         let lent = self.with(|meta| {
-            let is_lent = meta.state.get() == from && meta.turn.get() == turn;
+            let is_lent = meta.seen() == from;
             if is_lent {
                 meta.state.set(State::Loop {
                     is_abandoned: false,
@@ -369,7 +381,7 @@ impl Slot {
     /// The device runs the request later: the call waits until `deadline`.
     pub(super) fn extend(&self, turn: u32, deadline: u64) {
         self.with(|meta| {
-            if meta.state.get() == State::Waiting && meta.turn.get() == turn {
+            if meta.seen() == Seen::Waiting(turn) {
                 meta.deadline.set(deadline);
             }
         });
@@ -378,7 +390,7 @@ impl Slot {
     /// The request sent at `turn` got no answer in time.
     pub(super) fn time_out(&self, wakers: &Wakers, turn: u32) {
         let after = self.with(|meta| {
-            if meta.state.get() == State::Waiting && meta.turn.get() == turn {
+            if meta.seen() == Seen::Waiting(turn) {
                 meta.free()
             } else {
                 After::default()
@@ -452,7 +464,7 @@ impl<'p> Submitted<'p> {
         let place = self.place;
         let (old, ended, freed) = place.slot.with(|meta| {
             // the loop gave the call up at its deadline
-            if meta.turn.get() != place.turn || meta.state.get() == State::Free {
+            if meta.turn.get() != place.turn || meta.is_free() {
                 return (None, Some(Ended::Timeout), false);
             }
             match meta.state.get() {
@@ -483,7 +495,7 @@ impl<'p> Submitted<'p> {
     /// When the call is over, `None` once it is.
     pub(super) fn deadline(&self) -> Option<u64> {
         self.place.slot.with(|meta| {
-            let is_ours = meta.turn.get() == self.place.turn && meta.state.get() != State::Free;
+            let is_ours = meta.turn.get() == self.place.turn && !meta.is_free();
             is_ours.then(|| meta.deadline.get())
         })
     }

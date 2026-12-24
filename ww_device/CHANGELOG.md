@@ -4,6 +4,9 @@
 
 ### Changed
 
+- `client`: 1 to 5 KB less flash; an async method costs 0.4 KB, was 0.7 KB at `opt-level = "z"` (CLT-14).
+- The arguments of an async `client::Call` are `Sync`: its future keeps a reference to them (CLT-14).
+- A static `client::Peer` is in `.bss`: its bytes are no longer in flash (CLT-14).
 - A server no longer links the decoder of a device's messages: 0.7 KB less flash at `opt-level = "z"` (CLT-14).
 - Async `Server` answers a long loopback batch over several `handle` calls, so servers beside it get turns (SRV-110).
 - Mount event closures are `FnMut`, as `EventOut::send_with` takes them (SRV-107).

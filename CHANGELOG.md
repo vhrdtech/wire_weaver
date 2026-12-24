@@ -11,6 +11,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-24
+
 - Firmware that is a node of a Chorus bus asks other nodes, one or many at once (CLT-130). See `ww_device`.
 - Firmware's async client opens streams, observes properties and sends to sinks, without an allocator (CLT-127, CLT-128, CLT-129). See `ww_device`.
 - A long call no longer stops the credit sinks and reliable streams of its connection (SRV-116). See `wire_weaver_server`.

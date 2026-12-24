@@ -36,7 +36,7 @@ const WAIT_MAX: Millis<u32> = Millis::new(3_600_000);
 
 /// Makes calls to one board; copies of it work side by side, in any task.
 pub struct Caller<'p, C> {
-    pool: &'p dyn Pool,
+    pub(super) pool: &'p dyn Pool,
     clock: &'p C,
 }
 

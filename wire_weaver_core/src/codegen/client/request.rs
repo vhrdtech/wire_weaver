@@ -58,6 +58,11 @@ impl LevelPath {
         self.chain
     }
 
+    /// Whether the level is an element of an array, or below one.
+    pub(crate) fn is_in_array(&self) -> bool {
+        self.ids.contains(&u32::MAX)
+    }
+
     /// The path of `item`, a level itself.
     pub(crate) fn of_item(&self, item: &ApiItemOwned) -> Self {
         let path = self.with(item.id.0);
@@ -366,6 +371,16 @@ fn items(cx: &Requests, level: &ApiLevelOwned, path: &LevelPath, nested: usize) 
             _ => {
                 let (args_struct, of_kind) = item_requests(cx, item);
                 content.extend(args_struct);
+                if matches!(
+                    item.kind,
+                    ApiItemKindOwned::Stream { is_up: false, .. }
+                        | ApiItemKindOwned::FlowSink { .. }
+                ) {
+                    content.extend(quote! {
+                        /// Names the sink: a client says with it what the items are.
+                        pub struct Sink;
+                    });
+                }
                 requests.extend(of_kind.into_iter().map(|r| (r, of_item.request_path())));
             }
         }

@@ -826,6 +826,10 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   runs alone, each through the `Authorize` hook and `requests_max`. Opens, closes and plain sinks run alone as before.
   Pointers: `runs_beside` in `wire_weaver_core/src/codegen/server/shared.rs`, `Turn` in
   `wire_weaver_server/src/connection.rs`, `tests/serve_trait/src/beside_tests.rs`.
+- ✅ **SRV-117 An accumulation window of zero sends at once** — with `LinkConfig::accumulation_time` zero, what a turn of
+  the server wrote goes out in that turn. It started a timer that had run out already, and tokio's timer waits for its
+  next millisecond: 1.17 ms per call instead of 0.03. The client flushes the same way. Pointers:
+  `LinkTable::on_data_written`, `tests/host_server/src/tests/byte_streams.rs`.
 - 💡 **SRV-41 Fewer wakes on the hub path** — The tunnel costs two extra process wakes per message (client, hub, client).
   16 B round trips over USB FS are 15 % (portwright) and 23 % (b200) fewer than direct on an idle PC (median of 7
   rounds), and 3.5 % and 12.6 % fewer under load. The hub's own USB round trip equals direct (480 µs against 510-600

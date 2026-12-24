@@ -137,6 +137,47 @@ async fn streams_handed_in_are_served_until_their_sender_and_clients_are_gone() 
     soon("the server ends", &mut bench.served).await.unwrap();
 }
 
+/// An accumulation window of zero (SRV-117): what a turn wrote goes out with it, over a pipe that gathers messages.
+/// Neither end waits on a timer, which would move the paused clock.
+#[tokio::test(start_paused = true)]
+async fn a_window_of_zero_takes_no_time() {
+    let (sender, handed) = handed_in(1);
+    let opener = StreamOpener::new("duplex", move || {
+        let mut sender = sender.clone();
+        async move {
+            let (client, server) = tokio::io::duplex(MESSAGE_LEN_MAX);
+            sender
+                .serve_stream(server.compat(), Peer::Local)
+                .await
+                .map_err(|_| io::Error::other("the listener is gone"))?;
+            Ok(client.compat())
+        }
+    });
+    let mut link = counter::link();
+    link.accumulation_time = Duration::ZERO;
+    let listener = listen(handed, framing(), TokioClock::new());
+    tokio::spawn(async move {
+        let forever = std::future::pending::<()>();
+        Server::new(TokioClock::new())
+            .serve(link, listener, Counter::make, forever)
+            .await
+    });
+    tests_common::api!(counter::api_impl).seed();
+    let client =
+        CounterClient::config(move |c| c.stream(opener.clone()).resolver(tests_common::resolver()))
+            .connect()
+            .await
+            .expect("connects");
+    // a paused clock stands on a whole millisecond, where rounding up to the next one costs nothing
+    tokio::time::advance(Duration::from_micros(500)).await;
+    let start = tokio::time::Instant::now();
+    for _ in 0..100 {
+        let ticks = client.read_ticks().read().await.expect("answered");
+        assert_eq!(ticks.value, counter::TICKS);
+    }
+    assert_eq!(start.elapsed(), Duration::ZERO);
+}
+
 /// Connect to the counter at the WebSocket URL `url`.
 async fn counter_ws_client(url: String) -> anyhow::Result<CounterClient> {
     tests_common::api!(counter::api_impl).seed();

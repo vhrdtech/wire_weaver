@@ -11,6 +11,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- A link with an accumulation window of zero sends at once; a call took a millisecond more (SRV-117). See `ww_device`.
+
 ## [0.21.0] - 2026-12-24
 
 - Firmware that is a node of a Chorus bus asks other nodes, one or many at once (CLT-130). See `ww_device`.

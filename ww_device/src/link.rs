@@ -61,7 +61,7 @@ pub struct LinkConfig<'a> {
     /// 0 from [LinkConfig::new]: hosts don't limit themselves, for a medium with flow control.
     pub rx_frames: u8,
     /// Data messages are accumulated into one frame for this long before the frame is sent.
-    /// Host is told to use the same value.
+    /// Host is told to use the same value. Zero: what was written goes out at the next chance to send, no timer runs.
     pub accumulation_time: Duration,
     /// Ping is sent if nothing else was sent for this long.
     pub ping_interval: Duration,
@@ -1041,12 +1041,14 @@ impl<'a, K: Copy + PartialEq, const N: usize> LinkTable<'a, K, N> {
         self.sessions[Self::idx(slot)].on_flushed(&self.config, now);
     }
 
-    /// A data message was written into the framer for the session in `slot`, starts the accumulation window.
+    /// A data message was written into the framer for the session in `slot`, starts the accumulation window. A window
+    /// of zero ends with it: the next [Self::poll_transmit] flushes, without a timer.
     pub fn on_data_written(&mut self, slot: usize, now: Instant) {
         let s = &mut self.sessions[Self::idx(slot)];
         if s.unflushed_since.is_none() {
             s.unflushed_since = Some(now);
         }
+        s.pending.flush |= self.config.accumulation_time.is_zero();
     }
 
     /// Framer kind of the data messages a device sends.

@@ -87,6 +87,7 @@
 
 ### Fixes
 
+- `in_process::TokioClock` no longer waits for the next millisecond when the moment asked for has passed (SRV-117).
 - A device that floods sideband, introspection data, a reliable stream or loopback answers loses the link with `Error::DeviceOverrun` (CLT-126).
 - Data, updates and items without bytes count against a queue's bound, and are dropped and counted (CLT-126).
 - Loopback answers no test waits for are ignored, repeated `Queued`, `Query` and `Close` don't pile up (CLT-126).

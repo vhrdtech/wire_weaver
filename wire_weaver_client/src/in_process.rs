@@ -661,7 +661,10 @@ impl ww_device::Clock for TokioClock {
     }
 
     async fn wait_until(&self, at: ww_device::Instant) {
-        tokio::time::sleep_until(self.0 + Duration::from_micros(at.as_micros())).await
+        // tokio's timer counts whole milliseconds: it waits for the next one for a moment that passed, too
+        if self.now() < at {
+            tokio::time::sleep_until(self.0 + Duration::from_micros(at.as_micros())).await
+        }
     }
 }
 

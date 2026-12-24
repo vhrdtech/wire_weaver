@@ -349,6 +349,21 @@ fn data_accumulation_ping_and_peer_timeout() {
     assert_eq!(link.check_send(1), Err(SendError::NotConnected));
 }
 
+/// A window of zero (SRV-117): what was written is flushed at the next chance to send, no timer is due before the ping.
+#[test]
+fn a_window_of_zero_flushes_without_a_timer() {
+    let t0 = Instant::from_millis(100);
+    let mut config = config();
+    config.accumulation_time = Duration::ZERO;
+    let mut link = DeviceLink::new(config, 512);
+    connect(&mut link, t0);
+    let t1 = t0 + PING / 2;
+    link.on_data_written(t1);
+    link.on_data_written(t1);
+    assert_eq!(drain(&mut link, t1), [Tx::Flush]);
+    assert_eq!(link.poll_timeout(), Some(t1 + PING));
+}
+
 /// A flush with nothing to send leaves the ping timer alone: a node flushes before each message for the bus, and its
 /// host would wait up to twice as long for the next ping.
 #[test]

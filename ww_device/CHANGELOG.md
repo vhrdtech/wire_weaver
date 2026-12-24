@@ -93,6 +93,7 @@
 
 ### Fixes
 
+- With `LinkConfig::accumulation_time` zero a written message is flushed at the next transmit, without a timer (SRV-117).
 - A node without an id answers nothing and still runs requests to All and its groups, was answering anonymously (CBUS-2).
 - A node that loses or changes its id drops the waiting `At` requests to that id, was running them (CBUS-2).
 - A bus reply no longer delays the next ping of a link session with nothing to flush (CBUS-3).

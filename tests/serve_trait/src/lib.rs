@@ -345,6 +345,8 @@ mod alias_tests;
 #[cfg(test)]
 mod batched_tests;
 #[cfg(test)]
+mod beside_tests;
+#[cfg(test)]
 mod by_path_tests;
 #[cfg(test)]
 mod feed_tests;

@@ -22,6 +22,7 @@
 
 ### Features
 
+- `WireWeaverSharedApiBackend::runs_beside`: requests of open streams and sinks to serve beside calls; none by default (SRV-116).
 - `api_id::with_board` and `api_id::Board` put a board's number and revision, `b=b135b`, into the API id (SRV-112).
 - `promise::Valued`: the promise stream of an open that returns a plain value (CLT-57).
 - `PathAnswer::into_written`, `Written::error`, `by_path::write_error`: tell a done write from a typed refusal (CLT-114).

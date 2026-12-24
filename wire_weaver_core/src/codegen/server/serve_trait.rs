@@ -296,6 +296,10 @@ pub fn gen_serve_trait(
                 #server::is_shared(data)
             }
 
+            fn runs_beside(data: &[u8]) -> bool {
+                #server::runs_beside(data)
+            }
+
             fn reply_room(data: &[u8], limit: usize) -> usize {
                 #server::reply_room(data, limit)
             }
@@ -882,7 +886,7 @@ fn positioned_handlers(
         }
 
         async fn #sideband(
-            &mut self,
+            &self,
             cx: #cx_ty,
             #chain
             sideband: ww_client_server::StreamSideband,
@@ -978,7 +982,7 @@ fn sink_handlers(
     let credit_fn = credit.then(|| {
         let credit_fn = Ident::new(&format!("credit_{name}"), Span::call_site());
         quote! {
-            fn #credit_fn(&mut self, #chain) -> wire_weaver_server::sink::SinkCreditHandle<#item_ty> {
+            fn #credit_fn(&self, #chain) -> wire_weaver_server::sink::SinkCreditHandle<#item_ty> {
                 self.#session_fn(#chain_arg).credit()
             }
         }
@@ -1009,14 +1013,14 @@ fn sink_handlers(
             );
         }
 
-        async fn #write_fn(&mut self, cx: #cx_ty, #chain #value_def) {
+        async fn #write_fn(&self, cx: #cx_ty, #chain #value_def) {
             let session = self.#session_fn(#chain_arg);
             #start_on_write
             session.write(#to_item).await;
         }
 
         async fn #sideband_fn(
-            &mut self,
+            &self,
             cx: #cx_ty,
             #chain
             sideband: ww_client_server::StreamSideband,

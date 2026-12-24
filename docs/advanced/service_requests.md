@@ -20,6 +20,9 @@ run depends on the item, as the `receiver_model` of the [[server]] says
 - Everything else runs alone: [[property]] writes, [[stream]] opens and closes, [[sinks]], [[observing]], and every item that the
   model leaves exclusive. Such a request waits until the shared requests before it have finished, and the requests
   after it wait until it has finished. A write followed by a read is therefore never reordered.
+- In a server made with [`serve_trait`](serve_trait.md), three kinds of requests run beside the calls: the items of a
+  [[credit sink]], and the Ack, Query and Resend of a counted or reliable stream. They are taken one at a time, in
+  their order, and also while `calls_max` calls run. They still wait for an earlier request that runs alone.
 
 The job queue's `receiver_model = "queued|whoami|paused=shared"` makes `queued`, `whoami` and the read of `paused`
 shared. Its `submit`, `cancel`, `hold`, `release` and `clear` run alone, so two jobs a [[client]] submits keep their

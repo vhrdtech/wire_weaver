@@ -49,7 +49,9 @@ The rules that follow from it:
 
 - **Order.** Calls and reads take `&self`, so the [[requests]] of one [[connection]] run side by side, started in the order
   they came. Writes and [[stream]] opens run alone, after the requests before them finished ([The order of
-  requests](service_requests.md#the-order-of-requests)). A write followed by a read is never reordered.
+  requests](service_requests.md#the-order-of-requests)). A write followed by a read is never reordered. The items of
+  a [[credit sink]] and the Acks of a [[reliable stream]] don't wait for running calls, so data keeps flowing beside a slow
+  call.
 - **Who asked.** `cx.call()` is the request's `CallContext`: the [[peer]] the [[transport]] saw, the connection, the caller's
   trace and what is left of its deadline. The implementation decides by it as it does in the same process. The door
   lock's `unlock` therefore refuses a [[client]] on an IP address ([Deciding by the

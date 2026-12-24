@@ -1,13 +1,18 @@
-//! Reliable streams faster than their reader (SRV-115): [Service] implements [Flood] and [LocalFlood], its items
-//! made as they are taken and ready at once, without end. [server::Server] serves it with `Pumps`,
+//! Reliable streams faster than their reader (SRV-115), a credit sink and a slow call beside them (SRV-116):
+//! [Service] implements [Flood] and [LocalFlood], its items made as they are taken and ready at once, without end. [server::Server] serves it with `Pumps`,
 //! [server::LocalServer] with `LocalPumps`; [client::Client] reads them through the generated client.
 
 use futures_lite::{Stream, StreamExt, stream};
 use serve_trait_feed_api::flood::{BlockNumber, BlockOwned, Flood, LocalFlood, Reading};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
 use wire_weaver::CallContext;
-use wire_weaver::call::{Error, ItemStream, LocalItemStream, item_stream, local_item_stream};
+use wire_weaver::call::{
+    Error, ItemSource, ItemStream, LocalItemSource, LocalItemStream, item_stream,
+    local_item_stream, next_item,
+};
+use wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned;
 use wire_weaver::stream::{Cursor, Positioned, Run, Session};
 
 /// The session of both streams: each position always has the same item, so any resume goes on in it.
@@ -16,9 +21,13 @@ pub const SESSION: u32 = 9;
 /// Bytes of a block's data.
 pub const BLOCK_DATA_LEN: usize = 2048;
 
-/// Knows how far its streams were taken, across their resumes.
+/// How long the call `wait` takes.
+pub const WAIT: Duration = Duration::from_secs(60);
+
+/// Knows how far its streams were taken, across their resumes, and what was uploaded.
 #[derive(Default)]
 pub struct Service {
+    uploaded: Mutex<Vec<u8>>,
     blocks_end: Arc<AtomicU64>,
     readings_end: Arc<AtomicU64>,
 }
@@ -77,6 +86,16 @@ impl Service {
     pub fn readings_end(&self) -> u64 {
         self.readings_end.load(Ordering::Relaxed)
     }
+
+    /// The bytes uploaded so far, in the order they came.
+    pub fn uploaded(&self) -> Vec<u8> {
+        self.uploaded.lock().expect("not poisoned").clone()
+    }
+
+    fn take(&self, chunk: &TailBytesOwned) {
+        let mut uploaded = self.uploaded.lock().expect("not poisoned");
+        uploaded.extend_from_slice(&chunk.0);
+    }
 }
 
 impl Flood for Service {
@@ -109,6 +128,22 @@ impl Flood for Service {
     }
 
     async fn ping(&self, _cx: &CallContext) -> Result<(), Error> {
+        Ok(())
+    }
+
+    async fn wait(&self, _cx: &CallContext) -> Result<(), Error> {
+        tokio::time::sleep(WAIT).await;
+        Ok(())
+    }
+
+    async fn upload(
+        &self,
+        _cx: &CallContext,
+        mut items: ItemSource<TailBytesOwned>,
+    ) -> Result<(), Error> {
+        while let Some(chunk) = next_item(&mut items).await {
+            self.take(&chunk);
+        }
         Ok(())
     }
 }
@@ -159,13 +194,31 @@ impl LocalFlood for Service {
     async fn ping(&self, _cx: &CallContext) -> Result<(), Error> {
         Ok(())
     }
+
+    async fn wait(&self, _cx: &CallContext) -> Result<(), Error> {
+        tokio::time::sleep(WAIT).await;
+        Ok(())
+    }
+
+    async fn upload(
+        &self,
+        _cx: &CallContext,
+        mut items: LocalItemSource<TailBytesOwned>,
+    ) -> Result<(), Error> {
+        while let Some(chunk) = next_item(&mut items).await {
+            self.take(&chunk);
+        }
+        Ok(())
+    }
 }
 
 /// The servers of both forms: every handler generated.
 pub mod server {
     use super::Service;
     use std::sync::Arc;
-    use wire_weaver_server::{Backend, Connection, LocalConnection, LocalPumps, Pumps, Serves};
+    use wire_weaver_server::{
+        Backend, Connection, LocalConnection, LocalPumps, Pumps, Serves, ServesSinks,
+    };
 
     /// The longest message, the in-process listener's.
     pub const MESSAGE_LEN: usize = 4096;
@@ -199,6 +252,14 @@ pub mod server {
         }
     }
 
+    impl ServesSinks for Server {
+        type Handle = Arc<Service>;
+
+        fn service_handle(&self) -> Arc<Service> {
+            self.service.clone()
+        }
+    }
+
     impl Backend for Server {}
 
     /// One connection's server on one thread, its streams not `Send`.
@@ -227,6 +288,14 @@ pub mod server {
 
         fn pumps(&self) -> &LocalPumps {
             &self.pumps
+        }
+    }
+
+    impl ServesSinks for LocalServer {
+        type Handle = Arc<Service>;
+
+        fn service_handle(&self) -> Arc<Service> {
+            self.service.clone()
         }
     }
 

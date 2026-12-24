@@ -127,7 +127,8 @@ pub trait WireWeaverAsyncApiBackend {
 /// items (SRV-65, `ww_codegen!(.., receiver_model = "..")`) side by side. The runtime asks
 /// [is_shared](Self::is_shared) for each request and serves a shared one through
 /// [process_shared_bytes](Self::process_shared_bytes) with `&self`, while other shared ones are in flight; everything
-/// else goes through [process_exclusive_bytes](Self::process_exclusive_bytes) and runs alone.
+/// else goes through [process_exclusive_bytes](Self::process_exclusive_bytes) and runs alone, but for the ones that
+/// [runs_beside](Self::runs_beside) names.
 ///
 /// Usually forwards to the generated `is_shared`, `process_shared_from` and `process_request_from`. A server without a
 /// `receiver_model` implements it the same way: its `is_shared` says no to every request, so every request runs
@@ -148,6 +149,15 @@ pub trait WireWeaverSharedApiBackend: WireWeaverAsyncApiBackend {
     /// Whether the request in `data` goes to [process_shared_bytes](Self::process_shared_bytes). Takes no `self`, so
     /// the runtime can ask while an exclusive request holds the server.
     fn is_shared(data: &[u8]) -> bool;
+
+    /// Whether the request in `data` goes to [process_shared_bytes](Self::process_shared_bytes) though it is no call
+    /// or read (SRV-116): what the client says about an open stream or credit sink (an item, `Ack`, `Query`,
+    /// `Resend`), which waits for nothing. The runtime serves it beside the calls that run, one at a time and in the
+    /// order these requests came. Forwards to the generated `runs_beside`; none, the default: they run alone.
+    fn runs_beside(data: &[u8]) -> bool {
+        _ = data;
+        false
+    }
 
     /// How long a `scratch` the request in `data` needs, at most `limit`, the longest message the connection takes.
     /// Forwards to the generated `reply_room`: a `no_alloc = false` server sends a reply longer than its scratch

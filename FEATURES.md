@@ -820,6 +820,12 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   service's stream while a window is unacknowledged. An Ack wakes it, a Query finds a lost Ack, a Resend opens the
   service's stream again with a new window. Both forms, `Pumps` and `LocalPumps`, plain and batched. Pointers:
   `wire_weaver_server/src/reliable.rs`, `tests/serve_trait/src/flood_tests.rs`.
+- ✅ **SRV-116 Streams and sinks go on beside a call** — a connection ran only shared calls side by side, so the Ack,
+  Query and Resend of a reliable stream and the items of a credit sink waited behind a long call, and the data stopped.
+  A `serve_trait` server now takes them beside the calls: one at a time, in their order, after any earlier request that
+  runs alone, each through the `Authorize` hook and `requests_max`. Opens, closes and plain sinks run alone as before.
+  Pointers: `runs_beside` in `wire_weaver_core/src/codegen/server/shared.rs`, `Turn` in
+  `wire_weaver_server/src/connection.rs`, `tests/serve_trait/src/beside_tests.rs`.
 - 💡 **SRV-41 Fewer wakes on the hub path** — The tunnel costs two extra process wakes per message (client, hub, client).
   16 B round trips over USB FS are 15 % (portwright) and 23 % (b200) fewer than direct on an idle PC (median of 7
   rounds), and 3.5 % and 12.6 % fewer under load. The hub's own USB round trip equals direct (480 µs against 510-600

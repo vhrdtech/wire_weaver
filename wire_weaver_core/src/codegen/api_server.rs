@@ -317,6 +317,7 @@ pub fn gen_server(
     }
     let receivers = Receivers {
         model: &config.receiver_model,
+        beside: config.positioned_stream_handlers && config.use_async,
     };
     // SRV-65: without a receiver model the shared entries are stubs that serve nothing (`no_shared_entries`)
     let with_shared = !config.receiver_model.is_empty();
@@ -779,6 +780,12 @@ fn no_shared_entries(
             false
         }
 
+        /// Whether the request in `bytes` runs beside the calls (SRV-116): never, without a `receiver_model`.
+        #[allow(dead_code)]
+        pub fn runs_beside(_bytes: &[u8]) -> bool {
+            false
+        }
+
         /// The answer of the shared entries without a `receiver_model`: `OperationNotSupported` at
         /// `err_seq::REQUEST_NOT_SHARED`, nothing for a request without a `seq`.
         #[allow(dead_code)]
@@ -825,7 +832,7 @@ fn no_shared_entries(
 /// - `process_request_from(&mut self, origin, ..)`: the same with the connection's `CallContext` (peer, connection),
 ///   whose `seq` and `priority` are the request's.
 /// - `process_shared_bytes(&self, ..)`, `process_shared_from(&self, origin, ..)`: the calls and reads of shared
-///   items (SRV-65), for which `is_shared` says yes.
+///   items (SRV-65), for which `is_shared` says yes, and what `runs_beside` takes (SRV-116).
 fn entry_fn(parts: &EntryParts<'_>, shared: bool, from_origin: bool) -> TokenStream {
     let EntryParts {
         maybe_async,
@@ -892,8 +899,9 @@ fn entry_fn(parts: &EntryParts<'_>, shared: bool, from_origin: bool) -> TokenStr
     let shared_doc = if shared {
         quote! {
             /// Serves only the calls and reads of shared items (SRV-65, `receiver_model`), through `&self` handlers, so
-            /// several run side by side: call it for a request `is_shared` says yes to, `process_request_bytes`
-            /// otherwise. Anything else is answered with `OperationNotSupported` (`err_seq::REQUEST_NOT_SHARED`).
+            /// several run side by side, and what `runs_beside` takes: call it for a request one of them says yes
+            /// to, `process_request_bytes` otherwise. Anything else is answered with `OperationNotSupported`
+            /// (`err_seq::REQUEST_NOT_SHARED`).
         }
     } else {
         quote! {}
@@ -1878,7 +1886,8 @@ fn level_awaits(
     level_path: &mut Vec<String>,
     cx: &ApiServerCGContext<'_>,
 ) -> bool {
-    // the `&self` tree calls only the handlers of shared items, and has no stream or sink
+    // the `&self` tree calls only the handlers of shared items; of streams and sinks it has what runs beside the
+    // calls (SRV-116)
     let in_tree = |level_path: &[String], ident: &str, kind: &ApiItemKindOwned| {
         !cx.shared || cx.receivers.shared_as(level_path, ident, kind).is_some()
     };
@@ -1905,15 +1914,15 @@ fn level_awaits(
                     ..
                 } => false,
                 // a reliable stream's store is async
-                ApiItemKindOwned::StreamFn {
+                kind @ ApiItemKindOwned::StreamFn {
                     delivery: Delivery::Reliable,
                     ..
-                } => cx.use_async && !cx.shared,
+                } => cx.use_async && in_tree(level_path, &item.ident, kind),
                 // credit sideband events are sent from the dispatch
-                ApiItemKindOwned::FlowSink {
+                kind @ ApiItemKindOwned::FlowSink {
                     flow: FlowControl::Credit,
                     ..
-                } => cx.use_async && !cx.shared,
+                } => cx.use_async && in_tree(level_path, &item.ident, kind),
                 ApiItemKindOwned::Keys { .. } => {
                     keys_level_of(level, item).is_ok_and(|(keys, _)| {
                         level_path.push(item.ident.clone());
@@ -3683,7 +3692,7 @@ fn trait_served(on: bool, stream: &StreamFnRef<'_>) -> bool {
 /// the output for a plain stream), `resume_<name>` resumes it from the host's cursor, `close_<name>` and
 /// `sideband_<name>` as for a plain stream, `status_<name>` reads it. A batched stream's `max_age_<name>` grants the
 /// host's max age first, which the open and the resume get. No `stream_<name>()` state: the handlers keep the
-/// position.
+/// position. The `&self` tree has only the sideband, for what runs beside the calls (SRV-116).
 fn trait_served_dispatch(
     cx: &ApiServerCGContext<'_>,
     ident: &Ident,
@@ -3789,6 +3798,18 @@ fn trait_served_dispatch(
     let open_not_ready = not_ready(&es_open);
     let resume_not_ready = not_ready(&es_resume);
     let sideband = handler_sideband(cx, sideband_call);
+    if cx.shared {
+        let es = fixed_err_seq("REQUEST_NOT_SHARED");
+        return quote! {
+            match &request.kind {
+                RequestKind::StreamSideband {
+                    sideband: StreamSideband::Open | StreamSideband::Close,
+                } => { ww_err(wr, d, #es, ErrorKindDiscriminants::OperationNotSupported) }
+                #sideband
+                _ => { ww_err(wr, d, #es, ErrorKindDiscriminants::OperationNotSupported) }
+            }
+        };
+    }
     let ev_kind_builder = cx.prepare_event_kind_builder();
     let es_status = item_err_seq("stream", "STATUS");
     let status = if cx.no_alloc {
@@ -4130,31 +4151,8 @@ fn handle_stream(
                         },
                     )
                 };
-                quote! {
-                    // the host names the session (API-34): a new one at 0, or its own again after a reconnect
-                    RequestKind::StreamOpen { resume: Some(cursor), .. } => {
-                        let new_session = #credit.session() != Some(cursor.session.0);
-                        let opened = #credit.open(*cursor);
-                        if new_session {
-                            // user code sees where a session (one logical write) starts, as `Open`; not on a resume
-                            let sideband = StreamSideband::Open;
-                            let sideband = &sideband;
-                            #call_user_sideband
-                            if let Some(sideband) = r {
-                                #send_sideband
-                            }
-                        }
-                        // the grant: the host applies it once it has the answer
-                        if let Some(sideband) = #credit.take_ack() {
-                            #send_sideband
-                        }
-                        // the sink's buffer: a resumed host gets no grant of all of it while something is buffered
-                        let capacity = #credit.capacity();
-                        #reply_opened
-                    }
-                    RequestKind::StreamOpen { resume: None, .. } => {
-                        ww_err(wr, d, #es_open, ErrorKindDiscriminants::OperationNotSupported)
-                    }
+                // what a session's host says while it is open: also in the `&self` tree, beside the calls (SRV-116)
+                let in_session = quote! {
                     kind @ (RequestKind::SinkWrite { .. } | RequestKind::SinkWriteUnits { .. }) => {
                         #require_streams
                         let Some((units, pos, data)) = kind.as_sink_write() else {
@@ -4182,7 +4180,6 @@ fn handle_stream(
                         }
                         #reply_ack
                     }
-                    #refuse_unknown_sideband
                     RequestKind::StreamSideband { sideband: StreamSideband::Query { sent, .. } } => {
                         // answered here, the user's sideband handler doesn't see it
                         match #credit.on_query(sent.0) {
@@ -4192,20 +4189,52 @@ fn handle_stream(
                             None => WrAction::Acknowledged,
                         }
                     }
-                    RequestKind::StreamSideband { sideband } => {
-                        if matches!(sideband, StreamSideband::Close) {
-                            #credit.close();
+                };
+                if cx.shared {
+                    in_session
+                } else {
+                    quote! {
+                        // the host names the session (API-34): a new one at 0, or its own again after a reconnect
+                        RequestKind::StreamOpen { resume: Some(cursor), .. } => {
+                            let new_session = #credit.session() != Some(cursor.session.0);
+                            let opened = #credit.open(*cursor);
+                            if new_session {
+                                // user code sees where a session (one logical write) starts, as `Open`; not on a resume
+                                let sideband = StreamSideband::Open;
+                                let sideband = &sideband;
+                                #call_user_sideband
+                                if let Some(sideband) = r {
+                                    #send_sideband
+                                }
+                            }
+                            // the grant: the host applies it once it has the answer
+                            if let Some(sideband) = #credit.take_ack() {
+                                #send_sideband
+                            }
+                            // the sink's buffer: a resumed host gets no grant of all of it while something is buffered
+                            let capacity = #credit.capacity();
+                            #reply_opened
                         }
-                        #call_user_sideband
-                        // a re-grant if the handler freed something
-                        if let Some(sideband) = #credit.take_ack() {
-                            #send_sideband
+                        RequestKind::StreamOpen { resume: None, .. } => {
+                            ww_err(wr, d, #es_open, ErrorKindDiscriminants::OperationNotSupported)
                         }
-                        #match_user_sideband
-                    }
-                    RequestKind::Read => {
-                        let status: ww_client_server::stream::StreamStatus = #credit.status();
-                        #reply_status
+                        #refuse_unknown_sideband
+                        #in_session
+                        RequestKind::StreamSideband { sideband } => {
+                            if matches!(sideband, StreamSideband::Close) {
+                                #credit.close();
+                            }
+                            #call_user_sideband
+                            // a re-grant if the handler freed something
+                            if let Some(sideband) = #credit.take_ack() {
+                                #send_sideband
+                            }
+                            #match_user_sideband
+                        }
+                        RequestKind::Read => {
+                            let status: ww_client_server::stream::StreamStatus = #credit.status();
+                            #reply_status
+                        }
                     }
                 }
             }

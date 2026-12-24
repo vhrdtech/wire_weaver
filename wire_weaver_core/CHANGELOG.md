@@ -2,6 +2,7 @@
 
 ### Features
 
+- Generated servers have `runs_beside`; a `serve_trait` one takes credit items, Ack, Query and Resend through `&self` (SRV-116).
 - `load_type_inlined`: the bundle of what one struct or enum reaches, every definition in-line (EVO-114).
 
 ### Fixes

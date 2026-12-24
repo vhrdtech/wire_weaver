@@ -14,23 +14,31 @@ use wire_weaver_server::{Connection, Local, LocalConnection, Server};
 use ww_hub::{Bound, HubConfig};
 
 /// Long enough for everything that is on its way to arrive, on the paused clock.
-const SETTLED: Duration = Duration::from_secs(5);
+pub(crate) const SETTLED: Duration = Duration::from_secs(5);
 
 /// A window smaller than the default one.
-const SMALL_WINDOW: u32 = 64 * 1024;
+pub(crate) const SMALL_WINDOW: u32 = 64 * 1024;
 
 /// A window that fits what the hub queues for a client, so it drops nothing.
 const HUB_WINDOW: u32 = 512 * 1024;
 
-/// Serve `service` on `path` until the sender is dropped, through `Pumps`.
-fn serve(path: &str, service: &Arc<Service>) -> oneshot::Sender<()> {
+/// Sets up the server of a test: its limits, its hook.
+pub(crate) trait Setup:
+    FnOnce(Server<TokioClock>) -> Server<TokioClock> + Send + 'static
+{
+}
+
+impl<F: FnOnce(Server<TokioClock>) -> Server<TokioClock> + Send + 'static> Setup for F {}
+
+/// Serve `service` on `path` until the sender is dropped, through `Pumps`, by the server `set` up.
+fn serve(path: &str, service: &Arc<Service>, set: impl Setup) -> oneshot::Sender<()> {
     tests_common::api!(server::api_impl).seed();
     let listener = InProcessListener::new(path, server::MESSAGE_LEN);
     let (stop, stopped) = oneshot::channel::<()>();
     let service = service.clone();
     tokio::spawn(async move {
         let make = move |connection: &Connection| server::Server::new(service.clone(), connection);
-        Server::new(TokioClock::new())
+        set(Server::new(TokioClock::new()))
             .serve(server::link_config(), listener, make, async {
                 let _ = stopped.await;
             })
@@ -41,7 +49,7 @@ fn serve(path: &str, service: &Arc<Service>) -> oneshot::Sender<()> {
 }
 
 /// [serve] on this thread, through `LocalPumps`.
-fn serve_local(path: &str, service: &Arc<Service>) -> oneshot::Sender<()> {
+fn serve_local(path: &str, service: &Arc<Service>, set: impl Setup) -> oneshot::Sender<()> {
     tests_common::api!(server::api_impl).seed();
     let listener = InProcessListener::new(path, server::MESSAGE_LEN);
     let (stop, stopped) = oneshot::channel::<()>();
@@ -50,7 +58,7 @@ fn serve_local(path: &str, service: &Arc<Service>) -> oneshot::Sender<()> {
         let make = Local(move |connection: &LocalConnection| {
             server::LocalServer::new(service.clone(), connection)
         });
-        Server::new(TokioClock::new())
+        set(Server::new(TokioClock::new()))
             .serve(server::link_config(), listener, make, async {
                 let _ = stopped.await;
             })
@@ -149,19 +157,29 @@ async fn a_resume_starts_a_new_window(client: &Client, service: &Service) {
 
 /// Which pumps a test's server has.
 #[derive(Clone, Copy)]
-enum Form {
+pub(crate) enum Form {
     Send,
     Local,
 }
 
 /// Runs `test` with a client connected to a server of `form` on `path`.
 async fn flooded(form: Form, path: &str, test: impl AsyncFnOnce(&Client, &Service)) {
+    flooded_by(form, path, |server| server, test).await;
+}
+
+/// [flooded] by the server `set` up.
+pub(crate) async fn flooded_by(
+    form: Form,
+    path: &str,
+    set: impl Setup,
+    test: impl AsyncFnOnce(&Client, &Service),
+) {
     let here = LocalSet::new();
     let run = here.run_until(async {
         let service = Arc::new(Service::default());
         let _stop = match form {
-            Form::Send => serve(path, &service),
-            Form::Local => serve_local(path, &service),
+            Form::Send => serve(path, &service, set),
+            Form::Local => serve_local(path, &service, set),
         };
         test(&connected_at(path).await, &service).await;
     });
@@ -219,7 +237,7 @@ async fn a_resumed_stream_of_a_local_server_has_a_new_window() {
 async fn through_the_hub_the_service_waits_for_the_reader() {
     let path = "flood/hub";
     let service = Arc::new(Service::default());
-    let _stop = serve(path, &service);
+    let _stop = serve(path, &service, |server| server);
     let dir = std::env::temp_dir().join(format!("ww-flood-hub-{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("the hub's directory");
     let hub = Bound::bind(HubConfig {

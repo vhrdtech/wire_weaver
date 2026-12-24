@@ -1,5 +1,5 @@
-//! API of the window tests of `tests/serve_trait` (SRV-115), a root of its own: reliable streams whose items are
-//! ready faster than anybody reads them, and calls beside them. Its local traits are `Flood` and `LocalFlood`,
+//! API of the window tests of `tests/serve_trait` (SRV-115, SRV-116), a root of its own: reliable streams whose items
+//! are ready faster than anybody reads them, a credit sink, and calls beside them, quick and slow. Its local traits are `Flood` and `LocalFlood`,
 //! the same without `Send`.
 use ww_api::prelude::*;
 
@@ -14,6 +14,11 @@ pub trait FloodApi {
     fn readings();
     /// Answers at once
     fn ping();
+    /// Answers after a minute
+    fn wait();
+    /// Bytes, taken as fast as they come
+    #[credit]
+    sink!(upload: [u8]);
 }
 
 /// A block: its number and bytes that make it long.

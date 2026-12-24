@@ -28,6 +28,7 @@
 
 ### Fixes
 
+- Credit sink items and a stream's Ack, Query and Resend no longer wait behind a running call (SRV-116).
 - A served reliable stream stops at its window until the client's Ack; it sent without end before (SRV-115).
 - A pump's item over the client's message length is told as lost, no longer dropped in silence (SRV-115).
 - A server frees a connection's memory when it ends; it was kept until the server's shutdown (SRV-114).

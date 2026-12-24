@@ -1,6 +1,6 @@
 // ww_timebase 0.1.0 traits and types, saved by `ww api save`.
 // Do not edit, bump the crate version and save a new snapshot instead.
-// shrink_wrap sha256: 9184fa6a12d56f86e634267e11a13095d901110b68bd1584175b93aec8d54a88
+// shrink_wrap sha256: 7a039d4864ae67004e883743f81e9a4c63c49b7ac3040b0c67a3948e2415ee1e
 (magic: 2837124336, ww_self_version: (major: 0, minor: 17, patch: 0), root: (docs: [
     "Device time and synchronisation over WireWeaver.",
     "",
@@ -12,7 +12,7 @@
     "",
     "Shared time is one timescale, UTC (STD-49), and each source of it is an estimate with an error bound. A device",
     "follows its best source ([SyncSource]): by default a locked sync line (IRIG-B, PPS: µs) before the time",
-    "master of its bus (µs to the other nodes), before a host steering it over the API (`steer`: tens of µs to the host,",
+    "leader of its bus (µs to the other nodes), before a host steering it over the API (`steer`: tens of µs to the host,",
     "whose UTC is as good as its NTP), before holdover on the last one, before running free; `set_sources` replaces that",
     "ranking with an explicit list. Switching from one source to another slews the shared clock instead of stepping it,",
     "and shows in `time_map` as a change of `source`.",
@@ -247,7 +247,7 @@
         ], slot: None, series_opaque: false),
     ]), sparse: false, path: None, instance_of: None, extra: None)), crate_idx: 0),
     InLine(ty: Enum((size: Unsized, repr: UNib32, crate_idx: 0, docs: [
-        "Where a device\'s shared clock takes its time from, best first: a locked sync line, then the time master of",
+        "Where a device\'s shared clock takes its time from, best first: a locked sync line, then the time leader of",
         "its bus, then a host steering it.",
         "See `SyncStatus::source`.",
     ], ident: "SyncSource", generics: [], variants: [
@@ -260,7 +260,7 @@
             (ident: Some("format"), default: None, since: None, ty: OutOfLine(type_idx: 14), docs: [], slot: None, series_opaque: false),
         ]), discriminant: 1, since: None),
         (docs: [
-            "The time master of the device\'s bus (Chorus\'s `TimeSync`). It goes before the host by default: the nodes of a",
+            "The time leader of the device\'s bus (Chorus\'s `TimeSync`). It goes before the host by default: the nodes of a",
             "bus agree with each other closer than each of them does with a PC.",
         ], ident: "Bus", fields: Unit, discriminant: 2, since: None),
     ], path: None, instance_of: None, future_version: Some(Variant(ident: "Unknown", bits: None)))), crate_idx: 0),

@@ -20,12 +20,12 @@ const FRESH: u64 = 5_000_000;
 const PPB: i64 = 1_000_000_000;
 
 /// A shared clock that goes to each new line slowly, so that the time it shows neither jumps nor runs backwards when
-/// the bus gets another time master.
+/// the bus gets another time leader.
 ///
 /// A [BusClock] for a firmware that has none: in a `Cell`, which the clock closure of the server and the bus's time
 /// share by reference. A clock that is off by more than [STEP_FROM] is set at once.
 ///
-/// A sync line comes before the bus, and the bus before a host, but a host before a bus whose master's clock is worse
+/// A sync line comes before the bus, and the bus before a host, but a host before a bus whose leader's clock is worse
 /// than [TimeQuality::HOST]. A worse source is taken once the better one gave no point for 5 s.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub struct SlewClock {
@@ -46,7 +46,7 @@ impl SlewClock {
     }
 
     /// Takes a host's time before the bus's: for a board that a host steers and that is an
-    /// [Explicit](super::Mastership::Explicit) time master.
+    /// [Explicit](super::Leadership::Explicit) time leader.
     #[must_use]
     pub const fn host_first(mut self) -> Self {
         self.host_first = true;

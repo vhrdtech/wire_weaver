@@ -74,7 +74,7 @@ A `ChorusMessage` starts with its kind, one nibble, followed only by what that k
 | `Refused`     | node      | a reply: the request did not run, or failed, with a `ChorusError`          |
 | `Heartbeat`   | node      | a node's sign of life to All, for [discovery](#discovery-roles)            |
 | `Bulk`        | anyone    | a part of a [bulk transfer](bulk.md), or a node's report about one         |
-| `TimeSync`    | the time master | when its last `TimeSync` started, for [the time of the bus](../transport/can.md#the-time-of-the-bus) |
+| `TimeSync`    | the time leader | when its last `TimeSync` started, for [the time of the bus](../transport/can.md#the-time-of-the-bus) |
 
 A request carries a `seq`, the requester's id for it. With `seq` 0 no node replies. With any other value, every node
 that runs the request answers with `Value` or `Refused` of the same `seq`, sent to the requester alone. Replies are

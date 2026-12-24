@@ -1894,15 +1894,15 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   Missing: a connection to a node through the hub on a real bus. Left out: a bit-rate switch through the hub, a load limit per
   program, an allocator table kept over hub restarts, another heartbeat period than 1 s.
   [Docs](docs/transport/can.md#several-programs-on-one-bus).
-- ✅ **CBUS-5 Bus time sync** — A time master (the host's interface or a node) sends `TimeSync` at the most urgent
+- ✅ **CBUS-5 Bus time sync** — A time leader (the host's interface or a node) sends `TimeSync` at the most urgent
   priority, 1 to 10 a second, each with the hardware time the one before started on the wire. Every node takes the
   controller's time of the start of frame and steers its shared clock with `ww_clock_fit`, the host's estimator in
-  integers. The best clock is the master and a standby takes over after 3 s, so requests at a shared time and
+  integers. The best clock is the leader and a standby takes over after 3 s, so requests at a shared time and
   bit-rate switches need no session with any node. `ww_chorus::time`, `ww_device` `Server::with_time`,
   `wire_weaver_client` `can::time::BusTime`; tests `tests/chorus` (`time`), `ww_chorus`. The precision on hardware is
   measured with CBUS-6. [Docs](docs/transport/can.md#the-time-of-the-bus).
 - 🚧 **CBUS-20 TX timestamps of the FDCAN driver** — After `McanCan::with_timestamps`, `wire_weaver_can_mcan` stamps the
-  frames it sends too, so a node can be the master of its bus's time. The interrupt reads the start of a marked frame
+  frames it sends too, so a node can be the leader of its bus's time. The interrupt reads the start of a marked frame
   from canzone's TX events; `McanCan::take_lost_tx_stamps` counts the lost ones. The H7 needs a TX event FIFO in its
   layout. Host tests of the queue (`just test-can-mcan`). Missing: a run on the boards, with CBUS-6.
 - 📋 **CBUS-6 Chorus on hardware** — Freeze, write-each, roll call and time sync on CAN nodes behind a USB-CAN
@@ -2930,15 +2930,15 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   sector to spare. A power cut during its erase loses every group; the window is the whole erase, 1 to 4 s on a 128 KiB
   sector (`docs/advanced/settings_flash.md#parts-with-big-sectors`). Only if a device needs it.
 - 💡 **STD-11 Register description registry** — WireWeaver for describing device registers.
-- 🧪 **STD-51 Automatic sync master election** — Boards that share a two-way link (CAN, Ethernet, USB through one host)
-  choose the master of their sync line themselves, PTP-BMCA style: the best source wins (a GPS or a host-steered board
-  with a good error bound), and the lowest serial breaks a tie. Not over IRIG-B or PPS: they are one-way, so the master
+- 🧪 **STD-51 Automatic sync leader election** — Boards that share a two-way link (CAN, Ethernet, USB through one host)
+  choose the leader of their sync line themselves, PTP-BMCA style: the best source wins (a GPS or a host-steered board
+  with a good error bound), and the lowest serial breaks a tie. Not over IRIG-B or PPS: they are one-way, so the leader
   is set explicitly with `configure_sync` (STD-49, `docs/std_library/ww_timebase.md#two-pcs-two-boards-one-line`).
-  Done for CAN on CBUS-5's `TimeSync` and heartbeat: `ww_chorus::time` with `Mastership`, a hold against flapping, a
+  Done for CAN on CBUS-5's `TimeSync` and heartbeat: `ww_chorus::time` with `Leadership`, a hold against flapping, a
   takeover within `TAKEOVER`, `HOLDOVER` for a clock whose source went, and `SlewClock`, which doesn't jump.
   The tie-break is the 16-bit hash of the unique id, which is all a heartbeat carries. Missing: the check
   of the workspace, a run on boards (CBUS-6), Ethernet and USB.
-  Tests: `ww_chorus` (`time`), `tests/chorus` (`time`). [Docs](docs/transport/can.md#who-the-master-is).
+  Tests: `ww_chorus` (`time`), `tests/chorus` (`time`). [Docs](docs/transport/can.md#who-the-leader-is).
 - ✅ **STD-99 Level rates on the wire** — The wire_weaver side of `exact_units` LVL-3 (was STD-97): the walker reads
   `counted(Base)` and `ln2` / `ln10` exponents (STD-95, LVL-3 piece 1), so `exact_units`' level-rate units (`Neper`,
   `Decibel`, `Loss<L>`, `Absorbance`, `DampingRatio`, `Metres100`, ...) reach `ww_si` and every API through its

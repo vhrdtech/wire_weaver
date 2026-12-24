@@ -49,7 +49,7 @@ Options:
           [default: 1]
 
       --time-sync <HZ>
-          Time syncs a second, 0 for a bus without a time master
+          Time syncs a second, 0 for a bus without a time leader
 
           [default: 4]
 

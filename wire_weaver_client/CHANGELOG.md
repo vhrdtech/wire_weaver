@@ -2,11 +2,12 @@
 
 ### Breaking
 
+- `BusTime::is_leader` and `leader` were `is_master` and `master` (STD-51).
 - `Error` has a variant `DeviceOverrun(Overrun)`: add it where you match every variant (CLT-126).
 - `ApiInfo` has a `board` field, from a USB device's API id or the hub: add it where you build one (SRV-112).
 - The event loop takes answers on Data2 only, and ignores what other hosts send; older devices are refused (EVO-113).
 - `DiscoveryEvent` gains `PublishMissed` and `PublishResumed` (CBUS-10).
-- `BusTime::start_with` takes a `BusTimeConfig`, with the period and the host's `Mastership` (STD-51).
+- `BusTime::start_with` takes a `BusTimeConfig`, with the period and the host's `Leadership` (STD-51).
 - `PathOp::Write` answers a typed refusal as `Ok` with `Result<(), E>` bytes: check `PathAnswer::into_written`, not only `Err` (CLT-114).
 - `CanOpener::new` takes a third argument, a `ListFn` naming its adapters; `can::bus_names` and `BusNameKind` are gone (TR-42).
 - `CanBus::open_named` and connecting fail with `can::UnknownBus` when the name opens nothing: closest name, list of buses (TR-42).

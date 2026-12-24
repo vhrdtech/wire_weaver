@@ -70,7 +70,7 @@ pub trait CanTx {
     ) -> impl Future<Output = Result<(), Self::Error>>;
 
     /// Whether the driver can tell when a marked frame started on the wire. False by default: the node is then never
-    /// the time master of its bus (CBUS-5).
+    /// the time leader of its bus (CBUS-5).
     fn stamps_tx(&self) -> bool {
         false
     }

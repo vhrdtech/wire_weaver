@@ -10,7 +10,7 @@
 
 ### Features
 
-- `SyncSource::Bus`: a node's shared clock follows the time master of its bus, ranked between line and host (CBUS-5).
+- `SyncSource::Bus`: a node's shared clock follows the time leader of its bus, ranked between line and host (CBUS-5).
 
 ### Breaking
 

@@ -266,7 +266,7 @@ fn step(n: u8) -> ChorusMessage<'static> {
     }
 }
 
-/// The board hears a master, then takes over from it, twice.
+/// The board hears a leader, then takes over from it, twice.
 #[cfg(feature = "chorus-bus-time")]
 fn bus_time<H: BusRequests<SourceId> + BusMedium<SourceId, chorus_server::Tx, Rx>>(
     bench: &mut Bench<H>,
@@ -286,7 +286,7 @@ fn bus_time<H: BusRequests<SourceId> + BusMedium<SourceId, chorus_server::Tx, Rx
         bench.run = run;
         let start = (run as u64 + 1) * 60_000_000;
         set(start);
-        // the master of the run before sends one more
+        // the leader of the run before sends one more
         serve(&mut bench.server, bench.board);
         bench.reply();
         for n in 0..SYNCS {
@@ -307,7 +307,7 @@ fn bus_time<H: BusRequests<SourceId> + BusMedium<SourceId, chorus_server::Tx, Rx
         }
         // 3 s of silence and up to 0.32 s more
         set(start + SYNCS * PERIOD + 4_000_000);
-        bench.step("time sync, sent as the master", (Reply::TimeSync, state));
+        bench.step("time sync, sent as the leader", (Reply::TimeSync, state));
     }
 }
 

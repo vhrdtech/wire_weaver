@@ -353,7 +353,7 @@ impl<
 > Server<'a, P, M, Q, Chorus<'a, F, GROUPS, SYNCS, BYTES, AT, D>, S, N>
 {
     /// Takes part in the bus's time (CBUS-5) with `time`, a `static` of the firmware, and `clock`, the shared clock it
-    /// steers, as `Server::with_time` of the async server does. The node can be the time master when its CAN driver
+    /// steers, as `Server::with_time` of the async server does. The node can be the time leader when its CAN driver
     /// stamps what it sends ([BlockingCanTx::stamps_tx](crate::can::BlockingCanTx::stamps_tx)).
     pub fn with_time<B: ww_chorus::time::BusClock>(
         self,

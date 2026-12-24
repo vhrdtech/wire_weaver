@@ -527,21 +527,21 @@ the same as any sender can call a node's methods. A security review of discovery
 
 Requests at a shared time and the switch of a bus's bit rate need every node to have the same time. A host can give
 the time to one node over its [[link session]], but then it needs a session with every node. On the bus, one sender
-gives the time to all nodes at once, without a session (CBUS-5). That sender is the time master.
+gives the time to all nodes at once, without a session (CBUS-5). That sender is the time leader.
 
-The master sends a `TimeSync` message to every node, four times a second by default. The message goes out at the most
+The leader sends a `TimeSync` message to every node, four times a second by default. The message goes out at the most
 urgent priority, in one classic frame:
 
 | Field | Bits | What it holds |
 |---|---|---|
 | Kind | 4 | 11, `TimeSync` among the Chorus messages |
-| `seq` | 4 | A count of the master's syncs |
-| `quality` | 4 | How good the master's clock is; lower is better |
-| `prev` | 52 | UTC in µs when the sync before this one started on the wire, or 0 when the master doesn't know it |
+| `seq` | 4 | A count of the leader's syncs |
+| `quality` | 4 | How good the leader's clock is; lower is better |
+| `prev` | 52 | UTC in µs when the sync before this one started on the wire, or 0 when the leader doesn't know it |
 
 A sync can't hold its own time, because the sender doesn't know when the bus becomes free. So each sync tells the time
-of the one before. The CAN controllers of the master and of every node note when the start of a frame passed. A node
-that hears two syncs in a row therefore has a pair of times for the first one: the master's and its own. No time in
+of the one before. The CAN controllers of the leader and of every node note when the start of a frame passed. A node
+that hears two syncs in a row therefore has a pair of times for the first one: the leader's and its own. No time in
 the pair was read by software, so interrupts and queues don't add to the error.
 
 A node keeps the last 16 pairs and fits a line through them, with the same estimator the host uses for a device
@@ -552,16 +552,16 @@ new line.
 On the simulated bus, nodes whose crystals are off by up to 50 ppm stay within 3 µs of UTC. The precision on hardware
 is not measured yet (CBUS-6).
 
-### Who the master is
+### Who the leader is
 
-Any node whose controller stamps what it sends can be the master, and so can the host. The one with the best clock is:
+Any node whose controller stamps what it sends can be the leader, and so can the host. The one with the best clock is:
 
 | Quality | Clock |
 |---|---|
-| 0 | Of the node or host that is set to be the master, see below |
+| 0 | Of the node or host that is set to be the leader, see below |
 | 2 | On a sync line, such as IRIG-B or PPS |
 | 6 | Given by a PC: the host itself, or a node that a host steers |
-| One more than its master's | A node that followed the bus |
+| One more than its leader's | A node that followed the bus |
 | 15 | Without a source for 10 seconds (`time::HOLDOVER`) |
 
 The boards agree on it without a host, and no message is needed for it but the syncs and the heartbeats (STD-51). Among
@@ -569,31 +569,31 @@ clocks of the same quality, the board with the lowest hash of its unique id is t
 heartbeat tells the hash. A board that sends no heartbeat comes after those that do, by its node id, and so does
 the host.
 
-- **The master leaves.** The nodes notice after 3 seconds of silence. The best one sends its first sync at most
-  3.32 seconds after the last one of the old master (`time::TAKEOVER`). It goes on with the time of the bus and with
+- **The leader leaves.** The nodes notice after 3 seconds of silence. The best one sends its first sync at most
+  3.32 seconds after the last one of the old leader (`time::TAKEOVER`). It goes on with the time of the bus and with
   the rate it learned, so the time doesn't jump. A node that never had the time sends nothing.
-- **Two masters hear each other**, for example when the two halves of a split bus are joined again. The worse one stops
+- **Two leaders hear each other**, for example when the two halves of a split bus are joined again. The worse one stops
   as soon as it knows that it is the worse one. For two clocks of the same quality that is after the next heartbeat of
   the other, within a second.
-- **A better clock appears.** Its node takes over after its clock was better than the master's for 5 seconds
-  (`time::HOLD`). A clock of the same quality never takes over from a master.
+- **A better clock appears.** Its node takes over after its clock was better than the leader's for 5 seconds
+  (`time::HOLD`). A clock of the same quality never takes over from a leader.
 - **A clock comes and goes**, such as a sync line with a loose contact. If a node took over and lost its clock again
-  within a minute, it waits twice as long the next time, up to 80 seconds. After a minute as the master, it is 5 seconds
+  within a minute, it waits twice as long the next time, up to 80 seconds. After a minute as the leader, it is 5 seconds
   again.
-- **The master loses its sync line or its PC**, but stays on the bus. It counts as good as before for 10 seconds, and
+- **The leader loses its sync line or its PC**, but stays on the bus. It counts as good as before for 10 seconds, and
   then as the worst clock. A node that a PC steers, for example, takes over 5 seconds later. A node that carries on the
-  time of a master that left does the same. If no better clock is there, it goes on with the time.
+  time of a leader that left does the same. If no better clock is there, it goes on with the time.
 
-An installation can also choose the master itself:
+An installation can also choose the leader itself:
 
-| `Mastership` | What the node or host does |
+| `Leadership` | What the node or host does |
 |---|---|
 | `Auto` | It takes part as above. This is the default |
-| `Explicit` | It is the master while it has a time from a sync line or from a PC, before all others |
+| `Explicit` | It is the leader while it has a time from a sync line or from a PC, before all others |
 | `Never` | It only follows |
 
-A node sets it with `NodeTime::set_mastership`, and the host with `BusTimeConfig::mastership`. If the explicit master
-leaves, the others go on without it. Two explicit masters on a bus are settled like any two clocks of one quality.
+A node sets it with `NodeTime::set_leadership`, and the host with `BusTimeConfig::leadership`. If the explicit leader
+leaves, the others go on without it. Two explicit leaders on a bus are settled like any two clocks of one quality.
 
 A firmware's clock should therefore count as on its source for `time::HOLDOVER` after the last point, before it reports
 `TimeSource::Free`. It keeps its time after that too.
@@ -610,10 +610,10 @@ static, like the node's:
 The second argument is the shared clock of the firmware, the one it serves as `ww_timebase::Clock` and gives to
 `with_chorus`. It implements `BusClock`: where its time comes from, what the shared time of its line is at a time
 since boot, and how to take a new point of the line. The clock has to slew to the point, because the line of a new
-master may be far from the time it shows. `ww_chorus::time::SlewClock` does this: it goes to a new line with 0.5 % of its
+leader may be far from the time it shows. `ww_chorus::time::SlewClock` does this: it goes to a new line with 0.5 % of its
 rate, so 1 ms takes 0.2 seconds, and its time neither jumps nor runs backwards. Only an offset of more than
 128 ms is set at once.
-A master that still slews sends the time it goes to, `line_at`, so the nodes don't learn the rate of its slew.
+A leader that still slews sends the time it goes to, `line_at`, so the nodes don't learn the rate of its slew.
 
 A `&Cell<SlewClock>` is a `BusClock` as it is. This one, from a test, keeps it in an `Rc`:
 
@@ -624,14 +624,14 @@ A `&Cell<SlewClock>` is a `BusClock` as it is. This one, from a test, keeps it i
 A clock that is on a sync line ignores `steer` and reports `TimeSource::Line`. A clock that has both the bus and a host
 takes the bus, unless the point's `quality` is worse than a host's. A clock that a host steers reports
 `TimeSource::Host`. `SlewClock` reports `TimeSource::Free` 10 seconds after its last point. The shared clock's
-`SyncSource` is `Bus` while it follows the master.
+`SyncSource` is `Bus` while it follows the leader.
 
 The CAN driver has to give the timestamps:
 
 - `CanRxFrame::stamp` is when the frame started on the wire, on the clock of the server. A node without it knows who
-  the master is and can't follow it.
+  the leader is and can't follow it.
 - `CanTx::send` gets a mark with a sync. `CanTx::take_tx_stamp` later returns that mark and when its frame started. A
-  driver that has this returns true from `CanTx::stamps_tx`. A node without it follows and is never the master.
+  driver that has this returns true from `CanTx::stamps_tx`. A node without it follows and is never the leader.
   `BlockingCanTx` of the blocking server has the same three methods.
 
 A 16-bit counter at 1 MHz wraps every 65 ms. `ww_device::can::instant_of` turns its value into the server's time, if
@@ -639,10 +639,10 @@ the driver reads the frame before the counter wraps. On the STM32G0 and STM32H7,
 received and sent frames after `McanCan::with_timestamps`. It takes a function that reads the server's clock and TIM3
 together. The firmware runs TIM3 at 1 MHz over all 16 bits and selects it with `TimestampSource::FromTIM3` in the
 configuration of the `canzone` driver. The STM32H7 also needs a TX event FIFO in its message RAM layout. Without one,
-the node follows and is never the master.
+the node follows and is never the leader.
 
 A signal takes about 5 ns for each metre of cable. At 100 m that is half a microsecond, and `NodeTime::set_delay`
-takes it off for a node far from the master.
+takes it off for a node far from the leader.
 
 ### What it costs
 
@@ -655,7 +655,7 @@ steers the clock costs about 31,000 instructions, and the other steps cost about
 
 ### On the host
 
-`wire_weaver_client::can::time::BusTime` makes the host a master of a `CanBus`:
+`wire_weaver_client::can::time::BusTime` makes the host a leader of a `CanBus`:
 
 ```rust
 --8<-- "tests/chorus/tests/it/time.rs:host"
@@ -665,7 +665,7 @@ It needs an interface with timestamps: `CanInterface::stamps_tx`, `send_marked`,
 UTC. SocketCAN and gs_usb interfaces don't give it, and `BusTime::start` returns an error there. A host with such an
 interface steers one node over its session, and that node gives the time to the bus.
 
-The host leaves the bus to a node on a sync line, unless `BusTime::start_with` makes it the explicit master. It doesn't take its own time from the bus.
+The host leaves the bus to a node on a sync line, unless `BusTime::start_with` makes it the explicit leader. It doesn't take its own time from the bus.
 
 ## CAN FD
 

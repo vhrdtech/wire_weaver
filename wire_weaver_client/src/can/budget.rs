@@ -105,7 +105,7 @@ pub struct Traffic {
     pub sizes: Vec<(String, Bytes<u32>)>,
     /// Heartbeats of each node.
     pub heartbeat: Rate,
-    /// Time syncs of the bus's time master, 0 for a bus without one.
+    /// Time syncs of the bus's time leader, 0 for a bus without one.
     pub time_sync: Rate,
 }
 
@@ -132,7 +132,7 @@ impl Default for Traffic {
 pub enum MessageType {
     /// A node's sign of life.
     Heartbeat,
-    /// The time master's time.
+    /// The time leader's time.
     TimeSync,
     /// A sync of a sync point.
     Sync,

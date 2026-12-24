@@ -73,7 +73,7 @@ pub(super) struct BudgetArgs {
     #[arg(long, value_name = "HZ", value_parser = rate, default_value = "1")]
     heartbeat: Rate,
 
-    /// Time syncs a second, 0 for a bus without a time master
+    /// Time syncs a second, 0 for a bus without a time leader
     #[arg(long, value_name = "HZ", value_parser = rate, default_value = "4")]
     time_sync: Rate,
 

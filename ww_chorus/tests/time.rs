@@ -3,8 +3,8 @@
 use ww_chorus::ChorusMessage;
 use ww_chorus::discovery::Source;
 use ww_chorus::time::{
-    BusClock, Candidate, HOLD, Mastership, NodeTime, PERIOD, SlewClock, Steer, TAKEOVER,
-    TimeMaster, TimeSource,
+    BusClock, Candidate, HOLD, Leadership, NodeTime, PERIOD, SlewClock, Steer, TAKEOVER,
+    TimeLeader, TimeSource,
 };
 use ww_chorus::wire_weaver::prelude::*;
 use ww_chorus::wire_weaver::shrink_wrap::un::{U4, U23, U52};
@@ -83,8 +83,8 @@ impl Board {
         self
     }
 
-    fn with_mastership(mut self, mastership: Mastership) -> Self {
-        self.time.set_mastership(mastership);
+    fn with_leadership(mut self, leadership: Leadership) -> Self {
+        self.time.set_leadership(leadership);
         self
     }
 
@@ -279,9 +279,9 @@ impl Bus {
         }
     }
 
-    fn masters(&self) -> Vec<u8> {
+    fn leaders(&self) -> Vec<u8> {
         let on = self.boards.iter().filter(|board| board.on);
-        on.filter(|board| board.time.is_master())
+        on.filter(|board| board.time.is_leader())
             .map(|board| board.id)
             .collect()
     }
@@ -312,11 +312,11 @@ fn drifting_nodes_agree_within_two_microseconds() {
         Board::new(2, -40),
         Board::new(9, 100),
     ]);
-    // the master starts after 3.12 s of silence, a node has a line 1 s later
+    // the leader starts after 3.12 s of silence, a node has a line 1 s later
     bus.run(3.0);
-    assert!(bus.masters().is_empty());
+    assert!(bus.leaders().is_empty());
     bus.run(2.2);
-    assert_eq!(bus.masters(), [1]);
+    assert_eq!(bus.leaders(), [1]);
     assert_eq!(bus.boards[2].time.follows(), Some(node(1)));
     for _ in 0..200 {
         bus.run(0.1);
@@ -386,9 +386,9 @@ fn a_follower_carries_the_time_on_and_gives_it_back() {
     bus.run(10.0);
     bus.boards[0].on = false;
     bus.run(3.5);
-    assert_eq!(bus.masters(), [2]);
+    assert_eq!(bus.leaders(), [2]);
     bus.run(20.0);
-    assert_eq!(bus.masters(), [2]);
+    assert_eq!(bus.leaders(), [2]);
     assert_eq!(bus.boards[2].time.follows(), Some(node(2)));
     // the rate it knew holds the time, and the two agree
     assert!(bus.worst() <= 25, "{} µs", bus.worst());
@@ -398,16 +398,16 @@ fn a_follower_carries_the_time_on_and_gives_it_back() {
     bus.no_jumps = true;
     bus.boards[0] = Board::new(1, 0).with_time(TimeSource::Host, 0);
     bus.run(4.5);
-    assert_eq!(bus.masters(), [2]);
+    assert_eq!(bus.leaders(), [2]);
     bus.run(1.0);
-    assert_eq!(bus.masters(), [1]);
+    assert_eq!(bus.leaders(), [1]);
     bus.run(5.0);
     assert!(bus.worst() <= 3, "{} µs", bus.worst());
 }
 
 #[test]
 fn a_host_that_comes_back_steers_a_board_that_followed() {
-    // the master itself, and a board that follows it
+    // the leader itself, and a board that follows it
     for steered in [1, 2] {
         let mut bus = Bus::new(vec![
             Board::new(1, 0).with_time(TimeSource::Host, 0),
@@ -417,7 +417,7 @@ fn a_host_that_comes_back_steers_a_board_that_followed() {
         bus.run(10.0);
         bus.boards[0].on = false;
         bus.run(5.0);
-        assert_eq!(bus.masters(), [2]);
+        assert_eq!(bus.leaders(), [2]);
         bus.no_jumps = true;
         bus.boards[steered].own = Some((TimeSource::Host, 200));
         bus.run(2.0);
@@ -425,7 +425,7 @@ fn a_host_that_comes_back_steers_a_board_that_followed() {
         let source = board.clock.source(board.local(bus.t));
         assert_eq!(source, Some(TimeSource::Host));
         bus.run(8.0);
-        assert_eq!(bus.masters(), [bus.boards[steered].id]);
+        assert_eq!(bus.leaders(), [bus.boards[steered].id]);
         for board in &bus.boards[1..] {
             let off = board.off(bus.t);
             assert!((197..=203).contains(&off), "board {} {off} µs", board.id);
@@ -434,7 +434,7 @@ fn a_host_that_comes_back_steers_a_board_that_followed() {
 }
 
 #[test]
-fn a_stepped_master_is_followed_after_three_syncs() {
+fn a_stepped_leader_is_followed_after_three_syncs() {
     let mut bus = Bus::new(vec![
         Board::new(1, 0).with_time(TimeSource::Host, 0),
         Board::new(2, 50),
@@ -442,20 +442,20 @@ fn a_stepped_master_is_followed_after_three_syncs() {
     bus.run(10.0);
     bus.boards[0] = Board::new(1, 0).with_time(TimeSource::Host, 0);
     bus.boards[0].set_time(TimeSource::Host, 1_000_000);
-    // the same master restarted: it listens first, the other takes over, and gives the bus back
+    // the same leader restarted: it listens first, the other takes over, and gives the bus back
     bus.run(11.0);
-    assert_eq!(bus.masters(), [1]);
+    assert_eq!(bus.leaders(), [1]);
     let off = bus.boards[1].off(bus.t);
     assert!((999_997..=1_000_003).contains(&off), "{off} µs");
     // it steps while it sends
     bus.boards[0].set_time(TimeSource::Host, 0);
     bus.run(2.0);
-    assert_eq!(bus.masters(), [1]);
+    assert_eq!(bus.leaders(), [1]);
     assert!(bus.worst() <= 3, "{} µs", bus.worst());
 }
 
 #[test]
-fn a_master_that_slews_tells_the_line_it_goes_to() {
+fn a_leader_that_slews_tells_the_line_it_goes_to() {
     let mut bus = Bus::new(vec![
         Board::new(1, 0).with_time(TimeSource::Host, 0),
         Board::new(2, 50),
@@ -465,7 +465,7 @@ fn a_master_that_slews_tells_the_line_it_goes_to() {
     bus.no_jumps = true;
     bus.boards[1].own = Some((TimeSource::Line, 100_000));
     bus.run(7.0);
-    assert_eq!(bus.masters(), [2]);
+    assert_eq!(bus.leaders(), [2]);
     // a board that boots meanwhile
     bus.boards.push(Board::new(3, -30));
     bus.run(3.0);
@@ -483,7 +483,7 @@ fn a_master_that_slews_tells_the_line_it_goes_to() {
 
 #[test]
 fn a_wrong_rate_is_learned_again() {
-    // the master's time runs 0.5 % fast for 10 s, and then right
+    // the leader's time runs 0.5 % fast for 10 s, and then right
     let shared = |i: u64| EPOCH + i * 250_000 + i.min(40) * 1250;
     let local = |i: u64| DeviceMicros::from_raw(1_000_000 + i * 250_000);
     let mut time = NodeTime::new(PERIOD);
@@ -516,17 +516,17 @@ fn a_better_clock_takes_over_and_an_equal_one_waits() {
     ]);
     bus.boards[0].on = false;
     bus.run(4.0);
-    assert_eq!(bus.masters(), [2]);
+    assert_eq!(bus.leaders(), [2]);
     // a lower id with an equal clock
     bus.boards[0].on = true;
     bus.run(8.0);
-    assert_eq!(bus.masters(), [2]);
+    assert_eq!(bus.leaders(), [2]);
     // a sync line locks
     bus.boards[2] = Board::new(7, 5).with_time(TimeSource::Line, 0);
     bus.run(4.5);
-    assert_eq!(bus.masters(), [2]);
+    assert_eq!(bus.leaders(), [2]);
     bus.run(1.5);
-    assert_eq!(bus.masters(), [7]);
+    assert_eq!(bus.leaders(), [7]);
     assert_eq!(bus.boards[0].time.follows(), Some(node(7)));
 }
 
@@ -536,31 +536,31 @@ fn without_the_time_or_an_id_nobody_sends() {
     bus.run(10.0);
     assert_eq!(bus.syncs, 0);
 
-    let mut master = TimeMaster::new(PERIOD);
+    let mut leader = TimeLeader::new(PERIOD);
     let at = |s: u64| DeviceMicros::from_raw(s * 1_000_000);
     let host = Some(TimeQuality::HOST);
-    assert_eq!(master.poll(at(0), None, host), None);
-    assert_eq!(master.poll(at(10), None, host), None);
-    assert_eq!(master.poll_at(at(10)), at(11));
+    assert_eq!(leader.poll(at(0), None, host), None);
+    assert_eq!(leader.poll(at(10), None, host), None);
+    assert_eq!(leader.poll_at(at(10)), at(11));
     // its id comes: the bus was silent for long
-    let first = master
+    let first = leader
         .poll(at(10), Some(candidate(5)), host)
-        .expect("master");
+        .expect("leader");
     assert_eq!(first.prev.raw().value(), 0);
     // one sync late: its time isn't that of the sync before the next
-    master.started(first.seq.get().value() + 1, UnixMicros::from_raw(EPOCH));
-    let next = master
+    leader.started(first.seq.get().value() + 1, UnixMicros::from_raw(EPOCH));
+    let next = leader
         .poll(at(11), Some(candidate(5)), host)
-        .expect("master");
+        .expect("leader");
     assert_eq!(next.prev.raw().value(), 0);
-    master.started(next.seq.get().value(), UnixMicros::from_raw(EPOCH));
-    let next = master
+    leader.started(next.seq.get().value(), UnixMicros::from_raw(EPOCH));
+    let next = leader
         .poll(at(12), Some(candidate(5)), host)
-        .expect("master");
+        .expect("leader");
     assert_eq!(next.prev.raw().value(), EPOCH);
     // its id goes, and it is silent
-    assert_eq!(master.poll(at(13), None, host), None);
-    assert!(!master.is_master());
+    assert_eq!(leader.poll(at(13), None, host), None);
+    assert!(!leader.is_leader());
 }
 
 #[test]
@@ -572,18 +572,18 @@ fn a_period_is_ten_to_one_a_second() {
         (400, 400_000),
         (9999, 1_000_000),
     ] {
-        let mut master = TimeMaster::new(Millis::new(period));
+        let mut leader = TimeLeader::new(Millis::new(period));
         let own = Some(candidate(1));
-        master.poll(DeviceMicros::from_raw(0), own, quality);
+        leader.poll(DeviceMicros::from_raw(0), own, quality);
         let start = DeviceMicros::from_raw(3_121_000);
-        let first = master.poll(start, own, quality).expect("master");
-        master.started(first.seq.get().value(), UnixMicros::from_raw(EPOCH));
-        assert_eq!(master.poll_at(start).raw(), start.raw() + us);
+        let first = leader.poll(start, own, quality).expect("leader");
+        leader.started(first.seq.get().value(), UnixMicros::from_raw(EPOCH));
+        assert_eq!(leader.poll_at(start).raw(), start.raw() + us);
     }
 }
 
 #[test]
-fn the_lowest_unique_id_takes_over_in_time_when_the_master_leaves() {
+fn the_lowest_unique_id_takes_over_in_time_when_the_leader_leaves() {
     let mut bus = Bus::new(vec![
         Board::new(1, 0)
             .with_time(TimeSource::Host, 0)
@@ -593,18 +593,18 @@ fn the_lowest_unique_id_takes_over_in_time_when_the_master_leaves() {
         Board::new(4, 20).with_uid(0x8000),
     ]);
     bus.run(20.0);
-    assert_eq!(bus.masters(), [1]);
+    assert_eq!(bus.leaders(), [1]);
     bus.no_jumps = true;
     bus.boards[0].on = false;
     let left = bus.t;
-    while bus.masters().is_empty() {
+    while bus.leaders().is_empty() {
         bus.run(0.001);
     }
     let silent = (bus.t - left) / 1000;
     assert!(silent <= u64::from(TAKEOVER.get()), "{silent} µs");
-    assert_eq!(bus.masters(), [3]);
+    assert_eq!(bus.leaders(), [3]);
     bus.run(30.0);
-    assert_eq!(bus.masters(), [3]);
+    assert_eq!(bus.leaders(), [3]);
     let offs: Vec<_> = bus.boards[1..].iter().map(|b| b.off(bus.t)).collect();
     let apart = offs.iter().max().unwrap() - offs.iter().min().unwrap();
     assert!(apart <= 3, "{offs:?} µs");
@@ -613,15 +613,15 @@ fn the_lowest_unique_id_takes_over_in_time_when_the_master_leaves() {
 #[test]
 fn no_standby_waits_longer_than_stated() {
     let wait = |uid_hash, id: u8| {
-        let mut master = TimeMaster::new(PERIOD);
+        let mut leader = TimeLeader::new(PERIOD);
         let own = Some(Candidate {
             node: node(id),
             uid_hash,
         });
         let quality = Some(TimeQuality::WORST);
         let mut now = DeviceMicros::from_raw(0);
-        while master.poll(now, own, quality).is_none() {
-            now = master.poll_at(now);
+        while leader.poll(now, own, quality).is_none() {
+            now = leader.poll_at(now);
         }
         now.raw()
     };
@@ -632,7 +632,7 @@ fn no_standby_waits_longer_than_stated() {
 }
 
 #[test]
-fn two_masters_of_a_joined_bus_become_one_without_a_jump() {
+fn two_leaders_of_a_joined_bus_become_one_without_a_jump() {
     let mut bus = Bus::new(vec![
         Board::new(1, 10)
             .with_time(TimeSource::Host, 0)
@@ -645,7 +645,7 @@ fn two_masters_of_a_joined_bus_become_one_without_a_jump() {
     ]);
     bus.split = Some(vec![1, 3]);
     bus.run(12.0);
-    assert_eq!(bus.masters(), [1, 2]);
+    assert_eq!(bus.leaders(), [1, 2]);
     assert_eq!(bus.boards[2].time.follows(), Some(node(1)));
     assert_eq!(bus.boards[3].time.follows(), Some(node(2)));
     assert!(bus.boards[2].off(bus.t).abs() <= 3);
@@ -654,28 +654,28 @@ fn two_masters_of_a_joined_bus_become_one_without_a_jump() {
     bus.split = None;
     // the heartbeats tell which unique id is the lower one
     bus.run(1.5);
-    assert_eq!(bus.masters(), [2]);
+    assert_eq!(bus.leaders(), [2]);
     for i in [0, 2, 3] {
         assert_eq!(bus.boards[i].time.follows(), Some(node(2)));
     }
     bus.run(5.0);
-    assert_eq!(bus.masters(), [2]);
+    assert_eq!(bus.leaders(), [2]);
     for board in &bus.boards {
         let off = board.off(bus.t);
         assert!((297..=303).contains(&off), "board {} {off} µs", board.id);
     }
 
-    // split again: the part without a master gets one, and gives way to the better one
+    // split again: the part without a leader gets one, and gives way to the better one
     bus.split = Some(vec![1, 3]);
     bus.run(6.0);
-    assert_eq!(bus.masters(), [2, 3]);
+    assert_eq!(bus.leaders(), [2, 3]);
     bus.split = None;
     bus.run(1.0);
-    assert_eq!(bus.masters(), [2]);
+    assert_eq!(bus.leaders(), [2]);
 }
 
 #[test]
-fn a_clock_that_comes_and_goes_does_not_move_the_master() {
+fn a_clock_that_comes_and_goes_does_not_move_the_leader() {
     let mut bus = Bus::new(vec![
         Board::new(1, 5)
             .with_time(TimeSource::Host, 0)
@@ -684,7 +684,7 @@ fn a_clock_that_comes_and_goes_does_not_move_the_master() {
         Board::new(7, -5).with_uid(0x1000),
     ]);
     bus.run(10.0);
-    assert_eq!(bus.masters(), [1]);
+    assert_eq!(bus.leaders(), [1]);
     bus.no_jumps = true;
     let mut takeovers = 0;
     for _ in 0..12 {
@@ -694,26 +694,26 @@ fn a_clock_that_comes_and_goes_does_not_move_the_master() {
             if step == 60 {
                 bus.boards[2].own = None;
             }
-            let was = bus.boards[2].time.is_master();
+            let was = bus.boards[2].time.is_leader();
             bus.run(0.1);
-            takeovers += u32::from(!was && bus.boards[2].time.is_master());
+            takeovers += u32::from(!was && bus.boards[2].time.is_leader());
         }
-        assert_eq!(bus.masters(), [1]);
+        assert_eq!(bus.leaders(), [1]);
     }
     assert_eq!(takeovers, 2);
     // it stays: the next time it has to hold four times as long, from its first point a second later on
     bus.boards[2].own = Some((TimeSource::Line, 0));
     let hold = f64::from(HOLD.get()) / 1e6;
     bus.run(4.0 * hold + 0.5);
-    assert_eq!(bus.masters(), [1]);
+    assert_eq!(bus.leaders(), [1]);
     bus.run(1.0);
-    assert_eq!(bus.masters(), [7]);
+    assert_eq!(bus.leaders(), [7]);
 }
 
-/// Polls `master` each 100 ms from `from` to `to`, in ms, while node 9 sends syncs of `theirs`. Tells when it
-/// was master first.
+/// Polls `leader` each 100 ms from `from` to `to`, in ms, while node 9 sends syncs of `theirs`. Tells when it
+/// was leader first.
 fn hold_against(
-    master: &mut TimeMaster,
+    leader: &mut TimeLeader,
     (from, to): (u64, u64),
     quality: Option<TimeQuality>,
     theirs: Option<TimeQuality>,
@@ -728,10 +728,10 @@ fn hold_against(
                 quality: theirs,
                 prev: UnixMicros::from_raw(U52::new(0).unwrap()),
             };
-            master.receive(now, own, quality, node(9), &sync);
+            leader.receive(now, own, quality, node(9), &sync);
         }
-        master.poll(now, own, quality);
-        if master.is_master() {
+        leader.poll(now, own, quality);
+        if leader.is_leader() {
             first = first.or(Some(ms));
         }
     }
@@ -739,60 +739,60 @@ fn hold_against(
 }
 
 #[test]
-fn a_minute_as_the_master_makes_the_hold_short_again() {
+fn a_minute_as_the_leader_makes_the_hold_short_again() {
     let (line, host) = (Some(TimeQuality::LINE), Some(TimeQuality::HOST));
-    let mut master = TimeMaster::new(PERIOD);
+    let mut leader = TimeLeader::new(PERIOD);
     // it takes over and loses its clock soon after, twice
     assert_eq!(
-        hold_against(&mut master, (0, 6_000), line, host),
+        hold_against(&mut leader, (0, 6_000), line, host),
         Some(5_000)
     );
-    assert_eq!(hold_against(&mut master, (6_000, 7_000), None, host), None);
-    let first = hold_against(&mut master, (7_000, 18_000), line, host);
+    assert_eq!(hold_against(&mut leader, (6_000, 7_000), None, host), None);
+    let first = hold_against(&mut leader, (7_000, 18_000), line, host);
     assert_eq!(first, Some(17_000));
     assert_eq!(
-        hold_against(&mut master, (18_000, 19_000), None, host),
+        hold_against(&mut leader, (18_000, 19_000), None, host),
         None
     );
-    // the other master goes, and it is the master for longer than a minute
-    let first = hold_against(&mut master, (19_000, 90_000), line, None);
+    // the other leader goes, and it is the leader for longer than a minute
+    let first = hold_against(&mut leader, (19_000, 90_000), line, None);
     assert!(first.is_some_and(|first| first < 23_000), "{first:?}");
     assert_eq!(
-        hold_against(&mut master, (90_000, 91_000), None, host),
+        hold_against(&mut leader, (90_000, 91_000), None, host),
         None
     );
-    let first = hold_against(&mut master, (91_000, 100_000), line, host);
+    let first = hold_against(&mut leader, (91_000, 100_000), line, host);
     assert_eq!(first, Some(96_000));
 }
 
 #[test]
-fn a_master_that_gives_way_with_a_good_clock_keeps_its_hold() {
-    let mut master = TimeMaster::new(PERIOD);
+fn a_leader_that_gives_way_with_a_good_clock_keeps_its_hold() {
+    let mut leader = TimeLeader::new(PERIOD);
     let (host, worst) = (Some(TimeQuality::HOST), Some(TimeQuality::WORST));
-    let first = hold_against(&mut master, (0, 6_000), host, worst);
+    let first = hold_against(&mut leader, (0, 6_000), host, worst);
     assert_eq!(first, Some(5_000));
     let line = Some(TimeQuality::LINE);
-    assert_eq!(hold_against(&mut master, (6_000, 7_000), host, line), None);
-    let first = hold_against(&mut master, (7_000, 13_000), host, worst);
+    assert_eq!(hold_against(&mut leader, (6_000, 7_000), host, line), None);
+    let first = hold_against(&mut leader, (7_000, 13_000), host, worst);
     assert_eq!(first, Some(12_000));
 }
 
 #[test]
-fn a_master_whose_sync_line_goes_leaves_the_bus_to_a_host() {
+fn a_leader_whose_sync_line_goes_leaves_the_bus_to_a_host() {
     let mut bus = Bus::new(vec![
         Board::new(1, 5).with_time(TimeSource::Line, 0),
         Board::new(2, 20),
         Board::new(3, -5).with_time(TimeSource::Host, 0),
     ]);
     bus.run(10.0);
-    assert_eq!(bus.masters(), [1]);
+    assert_eq!(bus.leaders(), [1]);
     bus.no_jumps = true;
     bus.boards[0].own = None;
     // the holdover, and the hold of the host's board
     bus.run(15.0);
-    assert_eq!(bus.masters(), [1]);
+    assert_eq!(bus.leaders(), [1]);
     bus.run(2.5);
-    assert_eq!(bus.masters(), [3]);
+    assert_eq!(bus.leaders(), [3]);
 }
 
 #[test]
@@ -806,58 +806,58 @@ fn a_board_that_carries_the_time_of_a_sync_line_leaves_the_bus_to_a_host() {
     bus.no_jumps = true;
     bus.boards[0].on = false;
     bus.run(9.0);
-    assert_eq!(bus.masters(), [2]);
+    assert_eq!(bus.leaders(), [2]);
     bus.run(8.5);
-    assert_eq!(bus.masters(), [3]);
+    assert_eq!(bus.leaders(), [3]);
 }
 
 #[test]
-fn an_explicit_master_wins_and_one_set_to_never_stays_silent() {
+fn an_explicit_leader_wins_and_one_set_to_never_stays_silent() {
     let mut bus = Bus::new(vec![
         Board::new(1, 5).with_time(TimeSource::Line, 0),
         Board::new(5, -5)
             .with_time(TimeSource::Host, 200)
-            .with_mastership(Mastership::Explicit),
+            .with_leadership(Leadership::Explicit),
         Board::new(6, 0)
             .with_time(TimeSource::Line, 0)
-            .with_mastership(Mastership::Never),
+            .with_leadership(Leadership::Never),
     ]);
     bus.boards[1].on = false;
     bus.run(4.0);
-    assert_eq!(bus.masters(), [1]);
+    assert_eq!(bus.leaders(), [1]);
     bus.no_jumps = true;
     bus.boards[1].on = true;
     bus.run(4.5);
-    assert_eq!(bus.masters(), [1]);
+    assert_eq!(bus.leaders(), [1]);
     bus.run(1.0);
-    assert_eq!(bus.masters(), [5]);
+    assert_eq!(bus.leaders(), [5]);
     // it kept the time of its host
     assert!((198..=202).contains(&bus.boards[1].off(bus.t)));
 
     // it leaves: whoever is left goes on, but for the one that never may
     bus.boards[1].on = false;
     bus.run(4.0);
-    assert_eq!(bus.masters(), [1]);
+    assert_eq!(bus.leaders(), [1]);
     bus.boards[0].on = false;
     bus.run(10.0);
-    assert!(bus.masters().is_empty());
+    assert!(bus.leaders().is_empty());
 }
 
-/// A master that knows the unique ids `known`.
-fn master_of(own: Candidate, known: &[(u8, u16)]) -> TimeMaster {
-    let mut master = TimeMaster::new(PERIOD);
+/// A leader that knows the unique ids `known`.
+fn leader_of(own: Candidate, known: &[(u8, u16)]) -> TimeLeader {
+    let mut leader = TimeLeader::new(PERIOD);
     for (id, uid) in known {
-        master.heartbeat(node(*id), UidHash(*uid));
+        leader.heartbeat(node(*id), UidHash(*uid));
     }
     let quality = Some(TimeQuality::HOST);
-    master.poll(DeviceMicros::from_raw(0), Some(own), quality);
+    leader.poll(DeviceMicros::from_raw(0), Some(own), quality);
     let start = DeviceMicros::from_raw(5_000_000);
-    assert!(master.poll(start, Some(own), quality).is_some());
-    master
+    assert!(leader.poll(start, Some(own), quality).is_some());
+    leader
 }
 
 #[test]
-fn two_masters_never_both_stop() {
+fn two_leaders_never_both_stop() {
     let quality = TimeQuality::HOST;
     let now = DeviceMicros::from_raw(5_100_000);
     let sync = TimeSync {
@@ -880,14 +880,14 @@ fn two_masters_never_both_stop() {
                     .into_iter()
                     .collect()
             };
-            let mut one = master_of(of(a, uid_a), &known(b, uid_b, heard & 1 != 0));
-            let mut two = master_of(of(b, uid_b), &known(a, uid_a, heard & 2 != 0));
+            let mut one = leader_of(of(a, uid_a), &known(b, uid_b, heard & 1 != 0));
+            let mut two = leader_of(of(b, uid_b), &known(a, uid_a, heard & 2 != 0));
             one.receive(now, Some(of(a, uid_a)), Some(quality), node(b), &sync);
             two.receive(now, Some(of(b, uid_b)), Some(quality), node(a), &sync);
-            let masters = [one.is_master(), two.is_master()];
-            assert_ne!(masters, [false, false], "{uid_a:?} {uid_b:?} {heard}");
+            let leaders = [one.is_leader(), two.is_leader()];
+            assert_ne!(leaders, [false, false], "{uid_a:?} {uid_b:?} {heard}");
             if heard == 3 {
-                assert_ne!(masters, [true, true], "{uid_a:?} {uid_b:?}");
+                assert_ne!(leaders, [true, true], "{uid_a:?} {uid_b:?}");
             }
         }
     }

@@ -1,6 +1,8 @@
 //! `source_bundle!` on this crate (EVO-89): the embedded bytes against a walk of the same source, every definition
 //! in-line.
 
+mod type_bundle;
+
 use std::path::Path;
 use ww_snapshots::ww_self::hash::api_hash;
 use ww_snapshots::ww_self::{TypeLocationOwned, snapshot};

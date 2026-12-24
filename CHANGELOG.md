@@ -11,6 +11,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- `type_bundle!` embeds the bundle of one type, for a program that shows and edits its values (EVO-114). See `ww_api`.
+
 ## [0.20.0] - 2026-12-24
 
 - A device can be reached over a serial line (TR-7). See `ww_framer`, `ww_device` and `wire_weaver_client`.

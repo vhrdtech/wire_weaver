@@ -33,3 +33,26 @@ pub enum Level {
     /// High.
     High,
 }
+
+// --8<-- [start:type_bundle]
+/// What [settings::Text] is, for a program that shows and edits its values without this crate.
+pub const TEXT_MODEL: &[u8] = type_bundle!(crate::settings::Text);
+// --8<-- [end:type_bundle]
+/// What [Level] is: an enum that reaches nothing else.
+pub const LEVEL_MODEL: &[u8] = type_bundle!(crate::Level);
+
+/// Settings of a program that writes samples as text.
+pub mod settings {
+    use super::*;
+
+    /// How samples are written as text.
+    #[derive_shrink_wrap(borrowed, owned(feature = "std"), derive(Clone, Debug, PartialEq))]
+    pub struct Text<'i> {
+        /// Between two values.
+        pub separator: &'i str,
+        /// The time between two lines.
+        pub every: Millis<u32>,
+        /// The levels left out.
+        pub without: RefVec<'i, Level>,
+    }
+}

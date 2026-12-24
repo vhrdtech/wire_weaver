@@ -1,5 +1,9 @@
 ## Unreleased
 
+### Features
+
+- `type_bundle!(crate::path::Type)`, also in the prelude: the bundle of one struct or enum, all in-line (EVO-114).
+
 ### Documentation
 
 - A comment on every cargo feature (`std`, `defmt`, `serde`).

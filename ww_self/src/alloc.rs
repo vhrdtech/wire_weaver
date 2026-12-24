@@ -6,7 +6,7 @@ use crate::{
     Repr, TypeLocationOwned, TypeOwned,
 };
 use anyhow::{Result, anyhow, bail};
-use shrink_wrap::ElementSize;
+use shrink_wrap::{ElementSize, UNib32};
 use std::collections::HashSet;
 use ww_numeric::{NumericAnyTypeOwned, NumericBaseType};
 use ww_version::{FullVersionOwned, WireVersion};
@@ -318,6 +318,33 @@ impl ApiBundleOwned {
                 type_idx
             ))
         }
+    }
+
+    /// The struct or enum a bundle of one type describes, as `ww_api::type_bundle!(..)` makes it (EVO-114): a reference
+    /// that [ValueOwned](crate::ValueOwned) and `ww_json` take, and its definition. The root has no items and is named by
+    /// the type's qualified name in the bundle's own crate. `None`: the bundle describes an API or a whole crate.
+    /// Values are read after [prepare](crate::generics::prepare), which keeps the type's index.
+    pub fn described_type(&self) -> Option<(TypeOwned, &TypeOwned)> {
+        if !self.root.items.is_empty() {
+            return None;
+        }
+        let name = self.root.trait_name.as_str();
+        self.types.iter().enumerate().find_map(|(idx, location)| {
+            let TypeLocationOwned::InLine {
+                ty,
+                crate_idx: UNib32(0),
+            } = location
+            else {
+                return None;
+            };
+            let (qualified, generic) = match ty {
+                TypeOwned::Struct(s) => (s.qualified_name(), !s.generics.is_empty()),
+                TypeOwned::Enum(e) => (e.qualified_name(), !e.generics.is_empty()),
+                _ => return None,
+            };
+            let type_idx = UNib32(u32::try_from(idx).ok()?);
+            (qualified == name && !generic).then_some((TypeOwned::OutOfLine { type_idx }, ty))
+        })
     }
 
     pub fn crate_name(&self, crate_idx: u32) -> Result<&str> {

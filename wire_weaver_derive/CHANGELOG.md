@@ -12,6 +12,7 @@
 
 ### Features
 
+- `type_bundle!(crate::path::Type)`: an expression with the bundle of one struct or enum (EVO-114).
 - `client = "embedded"` with `use_async = true`: each call of firmware is a future, several at once (CLT-14).
 - `client = "embedded"` with `use_async = false`: a blocking client for firmware, on `ww_device::client` (CLT-14).
 - `client = "requests"`: an API's requests described without a client, `std` or an allocator (CLT-117).

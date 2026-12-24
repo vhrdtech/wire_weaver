@@ -2,7 +2,7 @@
 //! trait for rustdoc plus its `*_FULL_GID`/`*_COMPACT_GID`/`*_WIRE_VERSION` consts; `ww_codegen!`/`ww_impl!` re-parse
 //! the marked trait's source and emit server or client code; `full_version!`/`compact_version!` read a crate's own
 //! version at compile time; `own_snapshot!` embeds a crate's own saved snapshot, `source_bundle!` its bundle made from
-//! the source with every definition in-line, `snapshot_set!` the snapshots of every crate in the build's lock.
+//! the source with every definition in-line, `type_bundle!` that of one type, `snapshot_set!` the snapshots of every crate in the build's lock.
 use proc_macro::TokenStream;
 use syn::parse_macro_input;
 
@@ -11,6 +11,7 @@ mod own_snapshot;
 mod root_arg;
 mod snapshot_set;
 mod source_bundle;
+mod type_bundle;
 mod util;
 mod version;
 mod wire_version;
@@ -260,6 +261,23 @@ pub fn own_snapshot(item: TokenStream) -> TokenStream {
 #[proc_macro]
 pub fn source_bundle(item: TokenStream) -> TokenStream {
     source_bundle::source_bundle(item.into()).into()
+}
+
+/// The bundle of one struct or enum of the crate, as a `&'static [u8]` expression made from the source when the crate
+/// compiles (EVO-114): the shrink_wrap bytes of a `ww_self` bundle with only what the type reaches, every definition
+/// in-line, docs included.
+///
+/// ```ignore
+/// pub const TEXT_MODEL: &[u8] = ww_api::type_bundle!(crate::settings::Text);
+/// ```
+///
+/// For a program that gives another one a type to show and edit: its values are decoded, shown and written with these
+/// bytes alone. `ww_self::generics::prepare` checks them, `ww_self::ApiBundleOwned::described_type` finds the type, `ww_json::Codec` reads and writes its
+/// values as JSON and TOML. The crates whose definitions are put in are read as for [source_bundle!]. A path that is
+/// not from the crate root, a type of another crate and one with type or const parameters are compile errors.
+#[proc_macro]
+pub fn type_bundle(item: TokenStream) -> TokenStream {
+    type_bundle::type_bundle(item.into()).into()
 }
 
 /// The wire version the crate's `Cargo.toml` declares, as a `ww_version::WireVersion` expression read when the crate

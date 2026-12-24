@@ -38,6 +38,8 @@ pub(crate) enum MacroLoad {
         crate_path: PathBuf,
         root: Option<String>,
     },
+    /// [load_type_inlined](super::load_type_inlined) (`type_bundle!`).
+    InlinedType { crate_path: PathBuf, ty: String },
 }
 
 impl MacroLoad {

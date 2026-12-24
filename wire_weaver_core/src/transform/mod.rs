@@ -29,7 +29,7 @@ pub use crate_walker::{
     load_dep_with_paths, load_own_with_paths, load_with_hints, publishable,
 };
 pub use errors::{DetailError, ErrorListError};
-pub use inlined::load_crate_inlined;
+pub use inlined::{load_crate_inlined, load_type_inlined};
 pub use keyed::{KeyedMacroArgs, array_index_ty, keys_ident};
 pub use mount::MountMacroArgs;
 pub use moved_from::MovedFrom;

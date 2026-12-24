@@ -4,10 +4,11 @@
 //!   an image without it, and in a board that serves too; `qemu-flash-async-client`, a loop with a task that fetches
 //!   the image, alone and as a peer in an async server; what one more method costs; and the client itself, which is an image
 //!   that calls 8 methods without those methods and without the runtime: no bootloader and no task is in it;
+//! - flash of one stream, observed property or sink on top of an async client;
 //! - instructions, stack and memory of each step of `qemu-client` and `qemu-async-client`, which fail when an answer
 //!   is wrong. The Cortex-M0+ build runs on QEMU's Cortex-M3: the same instructions, though not the same cycles.
 //!
-//! Fails when a client is larger than its [Images::limits] (Roman, 24 Dec 2026): 3 % above the sizes of 0.20.1. They
+//! Fails when a client is larger than its [Images::limits]: 3 % above the sizes of 0.20.1. They
 //! are raised on purpose, in the change that adds the bytes (streams, sinks), never to get a run green.
 
 use crate::steps::{TARGET, built, elf, steps};
@@ -26,6 +27,14 @@ struct Images {
     feature: &'static str,
     /// The most flash of client and bootloader in bytes, one line per profile of [PROFILES]: alone, in a serving board.
     limits: [[i64; 2]; 2],
+    routes: &'static [RouteImage],
+}
+
+/// An image with one stream, observed property or sink.
+struct RouteImage {
+    what: &'static str,
+    feature: &'static str,
+    limits: [i64; 2],
 }
 
 const BLOCKING: Images = Images {
@@ -34,6 +43,7 @@ const BLOCKING: Images = Images {
     ok: "client: ok",
     feature: "",
     limits: [[20_700, 11_100], [30_200, 18_800]],
+    routes: &[],
 };
 const ASYNC: Images = Images {
     flash: "qemu-flash-async-client",
@@ -41,7 +51,33 @@ const ASYNC: Images = Images {
     ok: "async client: ok",
     feature: "client-async",
     limits: [[30_800, 19_200], [41_400, 27_600]],
+    routes: &ROUTES,
 };
+
+/// What the first route of each kind adds to an async client that has none, with the code that all kinds share, and the
+/// most it may per profile of [PROFILES].
+const ROUTES: [RouteImage; 4] = [
+    RouteImage {
+        what: "a plain stream",
+        feature: "client-stream",
+        limits: [11_800, 17_100],
+    },
+    RouteImage {
+        what: "a reliable stream",
+        feature: "client-reliable",
+        limits: [22_000, 35_400],
+    },
+    RouteImage {
+        what: "an observed property",
+        feature: "client-observe",
+        limits: [16_800, 24_100],
+    },
+    RouteImage {
+        what: "a credit sink from flash",
+        feature: "client-sink",
+        limits: [14_000, 19_300],
+    },
+];
 
 pub fn run(
     root: &Path,
@@ -103,7 +139,8 @@ pub fn run(
             println!("  {what:<46} {bytes:>7} B");
         }
         let at = PROFILES.iter().position(|p| *p == profile);
-        let limits = images.limits[at.ok_or("a profile without limits")?];
+        let at = at.ok_or("a profile without limits")?;
+        let limits = images.limits[at];
         let sizes = [
             ("alone", packets - none),
             ("in a serving board", both - server),
@@ -118,6 +155,20 @@ pub fn run(
                     "{name} client {place} at {profile}: {bytes} B, {} B over the limit of {limit} B",
                     bytes - limit
                 ));
+            }
+        }
+        if !images.routes.is_empty() {
+            let without = flash("client-routes")?;
+            for route in images.routes {
+                let (bytes, limit) = (flash(route.feature)? - without, route.limits[at]);
+                println!("  {:<46} {bytes:>7} B, limit {limit} B", route.what);
+                if bytes > limit {
+                    over.push(format!(
+                        "{} at {profile}: {bytes} B, {} B over the limit of {limit} B",
+                        route.what,
+                        bytes - limit
+                    ));
+                }
             }
         }
         if qemu {

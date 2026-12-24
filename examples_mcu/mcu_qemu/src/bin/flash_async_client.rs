@@ -6,7 +6,9 @@
 //! - `client-served`: a board that serves `boot_api`;
 //! - `client-server`: the same board with the client as a peer in its server;
 //! - `client-calls8`, `client-calls16`: every method of an API in place of the image, also with `client-server`: for
-//!   the flash of one more, and of the client without its calls.
+//!   the flash of one more, and of the client without its calls;
+//! - `client-routes`: another API with one call, and with one of `client-stream`, `client-reliable`, `client-observe`
+//!   and `client-sink` a task that has that open too (CLT-127, CLT-128, CLT-129).
 #![no_main]
 #![no_std]
 
@@ -204,7 +206,8 @@ mod board {
     feature = "client-none",
     feature = "client-served",
     feature = "client-calls8",
-    feature = "client-calls16"
+    feature = "client-calls16",
+    feature = "client-routes"
 )))]
 mod calling {
     use super::line::{Driver, token};
@@ -295,6 +298,100 @@ macro_rules! call_all {
 call_all!(Calls8: x0 x1 x2 x3 x4 x5 x6 x7);
 #[cfg(feature = "client-calls16")]
 call_all!(Calls16: x0 x1 x2 x3 x4 x5 x6 x7 x8 x9 x10 x11 x12 x13 x14 x15);
+
+/// A client of a board with streams, observed properties and sinks. Only what the features name is in the image.
+#[cfg(feature = "client-routes")]
+mod calling {
+    use super::line::{Driver, token};
+    use client_routes_api::Reading;
+    use core::hint::black_box;
+    use ww_device::client::Peer;
+    #[cfg(not(feature = "client-route"))]
+    use ww_device::client::PeerLink;
+    #[cfg(feature = "client-route")]
+    use ww_device::client::{PeerLink, Route, Routes};
+
+    mod client {
+        wire_weaver::ww_codegen!(
+            client_routes_api :: Routes for Thermo,
+            client = "embedded", use_async = true, slot_len = 128,
+        );
+    }
+    pub use client::SLOT_LEN;
+    #[cfg(all(feature = "client-route", not(feature = "client-observe")))]
+    use client::request;
+
+    static THERMO: Peer<4, { client::SLOT_LEN }, Driver> = Peer::with_clock(Driver);
+
+    #[cfg(not(feature = "client-route"))]
+    pub fn link() -> PeerLink<'static, (), 4> {
+        THERMO.on_line(client::link_config(token))
+    }
+
+    #[cfg(feature = "client-route")]
+    pub fn link() -> PeerLink<'static, (), 4, Routes<'static>> {
+        THERMO
+            .on_line(client::link_config(token))
+            .with_routes(&ROUTES)
+    }
+
+    #[cfg(feature = "client-stream")]
+    static ROUTE: ww_device::client::Stream<request::readings::Open, 256> =
+        ww_device::client::Stream::new();
+    #[cfg(feature = "client-reliable")]
+    static ROUTE: ww_device::client::Stream<request::samples::Open, 256> =
+        ww_device::client::Stream::new();
+    #[cfg(feature = "client-observe")]
+    static ROUTE: ww_device::client::Observed<i32> = ww_device::client::Observed::new();
+    #[cfg(feature = "client-sink")]
+    static ROUTE: ww_device::client::SinkFrom<
+        request::image::Sink,
+        fn(u64, &mut [u8]) -> usize,
+        64,
+    > = ww_device::client::SinkFrom::new(read_flash);
+    #[cfg(feature = "client-route")]
+    static ROUTES: [&dyn Route; 1] = [&ROUTE];
+
+    #[cfg(feature = "client-sink")]
+    fn read_flash(at: u64, out: &mut [u8]) -> usize {
+        black_box((at, out)).1.len()
+    }
+
+    /// The task that calls, and follows its route.
+    pub async fn task() {
+        let thermo = client::Thermo::new(&THERMO);
+        thermo.connected().await;
+        black_box(thermo.echo(Reading::new(1)).call().await.is_ok());
+        #[cfg(feature = "client-stream")]
+        if let Ok(mut readings) = thermo.readings(&ROUTE, ww_si::Millis::new(10)) {
+            while let Ok(reading) = readings.next().await {
+                black_box(reading);
+            }
+        }
+        #[cfg(feature = "client-reliable")]
+        if let Ok(mut samples) = thermo.samples(&ROUTE, ww_si::Millis::new(10)) {
+            while let Ok(sample) = samples.next().await {
+                black_box(sample.nth);
+            }
+        }
+        #[cfg(feature = "client-observe")]
+        {
+            use ww_client_server::observe::ObserveMode;
+            let mode = ObserveMode::OnChange {
+                min: ww_si::Micros::new(wire_weaver::shrink_wrap::nib32::UNib32(1000)),
+            };
+            if let Ok(mut position) = thermo.axis().observe_position(&ROUTE, mode) {
+                while let Ok(position) = position.changed().await {
+                    black_box(position);
+                }
+            }
+        }
+        #[cfg(feature = "client-sink")]
+        if let Ok(mut image) = thermo.image_from(&ROUTE) {
+            black_box(image.send_until(black_box(1000)).await.is_ok());
+        }
+    }
+}
 
 #[cfg(feature = "client-none")]
 fn run() {}

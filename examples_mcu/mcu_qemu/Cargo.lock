@@ -133,6 +133,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "client_routes_api"
+version = "0.1.0"
+dependencies = [
+ "ww_api",
+ "ww_si",
+]
+
+[[package]]
 name = "convert_case"
 version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -532,6 +540,7 @@ dependencies = [
  "bounded_api",
  "chorus_bus_api",
  "chorus_node_api",
+ "client_routes_api",
  "cortex-m",
  "cortex-m-rt",
  "cortex-m-semihosting",
@@ -1205,6 +1214,7 @@ dependencies = [
  "ww_global",
  "ww_link",
  "ww_self",
+ "ww_stream",
  "ww_tap",
 ]
 

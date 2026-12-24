@@ -225,7 +225,7 @@ impl<'p, K, const SLOTS: usize, R: RouteList<'p>> PeerLink<'p, K, SLOTS, R> {
                     });
                 }
                 if R::ROUTES
-                    && kind == Kind::Data0 as u8
+                    && kind == Kind::Data2 as u8
                     && self.session.is_up()
                     && run::receive(self.routes.list(), now, message)
                 {

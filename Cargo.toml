@@ -282,6 +282,7 @@ chorus = { version = "0.1.0", path = "./tests/chorus" }
 chorus_bus_api = { version = "0.1.0", path = "./tests/chorus_bus_api", default-features = false }
 chorus_node_api = { version = "0.1.0", path = "./tests/chorus_node_api" }
 client_docs_api = { version = "0.1.0", path = "./tests/client_docs_api", default-features = false }
+client_routes_api = { version = "0.1.0", path = "./tests/client_routes_api", default-features = false }
 common_detail = { version = "0.1.0", path = "./tests/common_detail" }
 common_detail_api = { version = "0.1.0", path = "./tests/common_detail_api" }
 common_error = { version = "0.1.0", path = "./tests/common_error" }

@@ -744,7 +744,9 @@ pub(crate) mod tests {
         ) -> (ApiBundleOwned, ApiBundleOwned, Vec<u8>, Vec<u8>) {
             let full = full();
             let resolver = resolver();
-            let sent = wire_weaver_core::transform::skip_known(&full, &resolver).unwrap();
+            let sent =
+                wire_weaver_core::transform::skip_known(&full, &resolver, Default::default())
+                    .unwrap();
             let mut older_full = full.clone();
             let idx = marker_idx(&older_full);
             let TypeLocationOwned::InLine {

@@ -673,16 +673,33 @@ impl std::fmt::Display for UnreadableDependencySnapshot {
 
 impl std::error::Error for UnreadableDependencySnapshot {}
 
+/// Whether [skip_known] leaves out the root API crate's own traits and types (INT-31),
+/// `#[ww_api_root(own_definitions = "..")]`.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum OwnDefinitions {
+    /// In-line, whether the crate has a snapshot or not: a host needs only the snapshots of shared crates.
+    #[default]
+    Sent,
+    /// Left out like any other crate's when the crate's snapshot has them: smaller, and a host without that snapshot
+    /// can't put them back.
+    LeftOut,
+}
+
 /// Bundle as sent by a device: traits and types known from the snapshots `resolver` finds (codegen: the walked
 /// crates' own `api_snapshots/`, [CratePaths::crate_dirs](super::CratePaths::crate_dirs)) are replaced with
 /// references to them, if they have the same definition (shape signature) as in the snapshot, docs aside: the
 /// reference carries the device's own docs signature, so a host still sees when they differ (EVO-69). Everything
-/// only used by them is dropped. The API root itself is kept in-line.
+/// only used by them is dropped. The API root itself is kept in-line, and with [OwnDefinitions::Sent] so is every other
+/// definition of its crate.
 ///
 /// A dependency whose snapshot file exists but cannot be read is never treated as having none: that would silently
 /// inline its whole API instead of leaving it out (EVO-82, the bug that bloated usb_io_fw's introspection data
 /// 50x and overflowed its flash with no error). Such a file fails with [UnreadableDependencySnapshot] instead.
-pub fn skip_known(bundle: &ApiBundleOwned, resolver: &Resolver) -> Result<ApiBundleOwned> {
+pub fn skip_known(
+    bundle: &ApiBundleOwned,
+    resolver: &Resolver,
+    own: OwnDefinitions,
+) -> Result<ApiBundleOwned> {
     let mut bundle = bundle.clone();
     skip(&mut bundle, |bundle, entry| {
         let (crate_idx, name) = match entry {
@@ -704,6 +721,9 @@ pub fn skip_known(bundle: &ApiBundleOwned, resolver: &Resolver) -> Result<ApiBun
                 _ => return Ok(None),
             },
         };
+        if own == OwnDefinitions::Sent && crate_idx == bundle.root.crate_idx.0 {
+            return Ok(None);
+        }
         let version = bundle.crate_version(crate_idx)?;
         let Some(snapshot) = resolver.snapshot(version) else {
             if let Some(error) = resolver.read_error(version) {
@@ -1930,7 +1950,7 @@ mod tests {
     fn known_definitions_are_left_out_and_put_back() {
         use shrink_wrap::SerializeShrinkWrapOwned;
         let (full, resolver) = walked("../tests/skipped_root_api");
-        let sent = skip_known(&full, &resolver).unwrap();
+        let sent = skip_known(&full, &resolver, OwnDefinitions::Sent).unwrap();
         assert!(
             sent.traits
                 .iter()
@@ -1949,6 +1969,80 @@ mod tests {
         assert_eq!(root_signature(&inlined), root_signature(&full));
     }
 
+    /// A device sends the root crate's own definitions although its snapshot has them (INT-31), so a host without that
+    /// snapshot has the whole API; left out on request, the host lacks them.
+    #[test]
+    fn own_definitions_are_sent_unless_left_out() {
+        let crate_path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/skipped_dep_api");
+        let (full, _hints, _unreasoned, paths) =
+            crate::load_with_hints(&crate_path, Some("Port".into()), false).unwrap();
+        assert_eq!(paths.own_definitions(), OwnDefinitions::Sent);
+        let device = Resolver::new().with_crate_dirs(paths.crate_dirs());
+        let own = full.crate_version(0).unwrap();
+        assert!(device.snapshot(own).is_some(), "the crate has a snapshot");
+        let shared: Vec<_> = paths
+            .crate_dirs()
+            .iter()
+            .filter(|dir| !dir.ends_with("skipped_dep_api"))
+            .cloned()
+            .collect();
+        assert_eq!(shared.len() + 1, paths.crate_dirs().len());
+
+        let own_left_out = |b: &ApiBundleOwned| {
+            b.types
+                .iter()
+                .filter(|l| {
+                    matches!(l, TypeLocationOwned::SkippedFullVersion { crate_idx, .. } if crate_idx.0 == 0)
+                })
+                .count()
+        };
+        let not_put_back = |sent: &ApiBundleOwned| {
+            let host = Resolver::new().with_crate_dirs(&shared);
+            let mut whole = sent.clone();
+            let missing = host.inline_skipped(&mut whole).not_inlined.len();
+            (missing, whole)
+        };
+
+        let sent = skip_known(&full, &device, OwnDefinitions::Sent).unwrap();
+        assert_eq!(own_left_out(&sent), 0);
+        assert!(
+            sent.types
+                .iter()
+                .any(|l| matches!(l, TypeLocationOwned::SkippedFullVersion { .. })),
+            "ww_si's are left out"
+        );
+        let (missing, whole) = not_put_back(&sent);
+        assert_eq!(missing, 0);
+        assert_eq!(root_signature(&whole), root_signature(&full));
+
+        let sent = skip_known(&full, &device, OwnDefinitions::LeftOut).unwrap();
+        assert!(own_left_out(&sent) > 0);
+        assert!(not_put_back(&sent).0 > 0);
+    }
+
+    /// The root's `own_definitions = "left_out"` reaches codegen through the walk's [CratePaths].
+    #[test]
+    fn own_definitions_of_the_root_attribute() {
+        let dir = std::env::temp_dir()
+            .join("ww_core_snapshot_tests")
+            .join(format!("own_definitions-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("src")).unwrap();
+        std::fs::write(
+            dir.join("Cargo.toml"),
+            "[package]\nname = \"api\"\nversion = \"0.1.0\"\nedition = \"2024\"\n\
+             [package.metadata.wire_weaver]\nwire = \"w1.0\"\n",
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("src/lib.rs"),
+            "#[ww_api_root(own_definitions = \"left_out\")]\npub trait Api {\n    property!(ro speed: u8);\n}\n",
+        )
+        .unwrap();
+        let (_, _, _, paths) = crate::load_with_hints(&dir, None, false).unwrap();
+        assert_eq!(paths.own_definitions(), OwnDefinitions::LeftOut);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
     /// A definition that differs from its snapshot (e.g., changed without a version bump) is kept in-line.
     #[test]
     fn changed_definition_is_kept_in_line() {
@@ -1957,7 +2051,7 @@ mod tests {
             panic!("expected an in-line trait");
         };
         level.items[0].ident.push_str("_renamed");
-        let sent = skip_known(&full, &resolver).unwrap();
+        let sent = skip_known(&full, &resolver, OwnDefinitions::Sent).unwrap();
         assert!(matches!(
             sent.traits[0],
             ApiLevelLocationOwned::InLine { .. }
@@ -1975,7 +2069,7 @@ mod tests {
         };
         let name = level.trait_name.clone();
         level.docs.push("changed".into());
-        let sent = skip_known(&full, &resolver).unwrap();
+        let sent = skip_known(&full, &resolver, OwnDefinitions::Sent).unwrap();
         let ApiLevelLocationOwned::SkippedFullVersion {
             signature,
             crate_idx,

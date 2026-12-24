@@ -17,6 +17,8 @@
 
 ### Breaking
 
+- `transform::skip_known` takes an `OwnDefinitions`: pass `OwnDefinitions::Sent` (INT-31).
+- Introspection data has the root API crate's definitions whole: it grows, and API hashes change (INT-31).
 - A local trait has a function for a stream whose open returns a plain value: implement it, and drop its hand-written handlers (CLT-57).
 - `GenClientConfig` and `GenClientConfigRaw` have a `slot_len`; the raw one's `client_struct_path` is an `Option` (CLT-117).
 - `ClientModel::Raw` and `ClientModel::no_alloc` are removed: the code they made never compiled (CLT-14).

@@ -1432,6 +1432,34 @@ pub(crate) mod tests {
         }
     }
 
+    /// `#[ww_api_root(own_definitions = "..")]` (INT-31): `"sent"` or `"left_out"`, once.
+    #[test]
+    fn root_args_own_definitions() {
+        use crate::transform::{OwnDefinitions, parse_root_args};
+        let parse = |s: &str| parse_root_args(s.parse().unwrap());
+        for (args, expected) in [
+            (r#"wire = "w1.0""#, None),
+            (r#"own_definitions = "sent""#, Some(OwnDefinitions::Sent)),
+            (
+                r#"own_definitions = "left_out", short_name = "pw""#,
+                Some(OwnDefinitions::LeftOut),
+            ),
+        ] {
+            assert_eq!(parse(args).unwrap().own_definitions, expected, "{args}");
+        }
+        for (args, error) in [
+            (r#"own_definitions = "skipped""#, r#"expected "sent""#),
+            ("own_definitions = true", "expected a string"),
+            (
+                r#"own_definitions = "sent", own_definitions = "sent""#,
+                "given twice",
+            ),
+        ] {
+            let e = parse(args).err().expect(args).to_string();
+            assert!(e.contains(error), "{args}: {e}");
+        }
+    }
+
     /// `#[ww_api_root(short_name = "pw")]` (API-81): a string of `a-z` and `0-9`, a letter first, into the bundle's
     /// `short_name`; refused when it is no short name or given twice.
     #[test]
@@ -1707,7 +1735,8 @@ pub(crate) mod tests {
         assert_eq!(full.ext_crates[crate_idx.0 as usize].crate_id, "ww_si");
 
         // sent by a device: Timed is known from ww_si's snapshot, left out and replaced by a signature
-        let sent = crate::transform::snapshot::skip_known(&full, &resolver).unwrap();
+        let sent =
+            crate::transform::snapshot::skip_known(&full, &resolver, Default::default()).unwrap();
         assert!(
             sent.types
                 .iter()

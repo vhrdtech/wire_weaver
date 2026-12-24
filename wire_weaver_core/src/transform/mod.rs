@@ -34,8 +34,8 @@ pub use keyed::{KeyedMacroArgs, array_index_ty, keys_ident};
 pub use mount::MountMacroArgs;
 pub use moved_from::MovedFrom;
 pub use snapshot::{
-    SourceNotes, UnreadableDependencySnapshot, load_crate, load_crate_with_notes, load_root,
-    load_root_with_notes, root_of_crate_snapshot, skip_known,
+    OwnDefinitions, SourceNotes, UnreadableDependencySnapshot, load_crate, load_crate_with_notes,
+    load_root, load_root_with_notes, root_of_crate_snapshot, skip_known,
 };
 pub use unit_hint::{UnitHint, UnreasonedSilence};
 pub use util::{RootArgs, parse_local_arg, parse_root_args};

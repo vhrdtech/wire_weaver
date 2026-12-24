@@ -7,11 +7,12 @@ use super::errors::DetailError;
 use super::macro_cache::{MacroLoad, load_in_macro};
 use super::markers::expand_marker_macros;
 use super::meta::{MetaSite, get_meta};
+use super::snapshot::OwnDefinitions;
 use super::stamps::{self, Reads};
 use super::ty::convert_ty;
 use super::util::{
-    UseLeaf, collect_docs, get_root_args, get_short_name_attr, get_wire_attr, use_tree_leaves,
-    use_tree_path_to,
+    UseLeaf, collect_docs, get_own_definitions_attr, get_root_args, get_short_name_attr,
+    get_wire_attr, use_tree_leaves, use_tree_path_to,
 };
 use anyhow::{Context, Result, anyhow};
 use cargo_toml::{Dependency, DepsSet, Inheritable, Manifest};
@@ -232,6 +233,8 @@ pub struct CratePaths {
     local_traits: BTreeMap<(String, String), String>,
     /// The directory of every crate the walk read, sorted: where their `api_snapshots/` are.
     crate_dirs: Vec<PathBuf>,
+    /// Whether introspection data has the root crate's own definitions (INT-31).
+    own_definitions: OwnDefinitions,
     /// Every crate generated code can name in every build of the generating crate: its normal dependencies and
     /// the crates they re-export, and the API's own crate.
     nameable: BTreeSet<String>,
@@ -300,7 +303,14 @@ impl CratePaths {
             .map(|(k, v)| (k.clone(), v.clone()))
             .collect();
         self.crate_dirs = scratch.crate_dirs();
+        self.own_definitions = scratch.own_definitions;
         self
+    }
+
+    /// What the introspection data has of the root API crate's own traits and types,
+    /// `#[ww_api_root(own_definitions = "..")]` (INT-31).
+    pub fn own_definitions(&self) -> OwnDefinitions {
+        self.own_definitions
     }
 
     /// The directory of every crate the walk read (the API crate and the dependencies its types and traits come
@@ -574,6 +584,7 @@ fn load_inner(
             let items = convert_api_items(item_trait, meta.as_ref(), &root_cx, scratch)?;
             let detail = root_detail(&item_trait.attrs, &root_cx, scratch)?;
             let short_name = get_short_name_attr(&item_trait.attrs, &root_cx)?;
+            scratch.own_definitions = get_own_definitions_attr(&item_trait.attrs, &root_cx)?;
             let bus = bus::convert_bus(item_trait, &items, &scratch.root_bundle.traits, &root_cx)?;
             Ok((
                 entry, root_cx, trait_name, wire, meta, items, detail, short_name, bus,
@@ -815,6 +826,8 @@ pub(crate) struct Scratch {
     /// The crate of the API root being loaded and the root's wire version: `#[since = "w1.5, w2.2"]` on an item of
     /// that crate takes the revision of the root's line (EVO-37).
     pub(crate) root: Option<(FullVersionOwned, Option<WireVersion>)>,
+    /// `#[ww_api_root(own_definitions = "..")]` of the API root being loaded (INT-31).
+    pub(crate) own_definitions: OwnDefinitions,
     /// Module of every trait converted, by crate and trait name ([CratePaths::trait_module]).
     pub(crate) trait_modules: BTreeMap<(String, String), Vec<String>>,
     /// Name of the local trait of every trait converted with `#[ww_trait(local = "..")]`, by crate and trait name

@@ -169,8 +169,9 @@ nothing was left out (`ww_self::signature`). A host that restores a definition f
 version bump. The [[client]] does the same when it compares its API with the API of a device. A skipped trait or type
 with the same crate version but another signature makes the [[resources]] that use it incompatible.
 
-A device leaves out of its [[introspection]] data the traits and types that the snapshots of its crates hold. It
-refers to them by crate version, name and signature, which makes the data much smaller. The data of
+A device leaves out of its [[introspection]] data the traits and types that the snapshots of its dependencies hold; its
+own API crate's are [sent whole](../../api/introspection.md#leaving-out-the-devices-own-definitions). It refers to
+the ones left out by crate version, name and signature, which makes the data much smaller. The data of
 `examples/all_gpio_api` in ww_stdlib shrinks from 4363 to 72 bytes.
 
 The code generator leaves a definition out only when the snapshots of the dependency hold exactly the same one. It

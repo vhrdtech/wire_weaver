@@ -1515,6 +1515,7 @@ fn connect_disconnect_methods(api_bundle: &CodegenBundle) -> TokenStream {
     } = introspect_prepare(
         api_bundle,
         api_bundle.crate_dirs(),
+        api_bundle.own_definitions(),
         true,
         crate::codegen::api_server::IntrospectCompression::None,
     );

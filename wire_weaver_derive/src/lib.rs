@@ -170,6 +170,10 @@ pub fn ww_trait(attr: TokenStream, item: TokenStream) -> TokenStream {
 /// `wire_weaver::Error<'_, E, Holder>`. It is an evolvable enum or struct without a lifetime parameter; with
 /// `display`, clients print its variant's doc line.
 ///
+/// `#[ww_api_root(own_definitions = "left_out")]` (INT-31) leaves the traits and types of this crate that its own
+/// `api_snapshots/` have out of the introspection data, for a device short of flash: a host without that snapshot
+/// shows holes in their place. The default, `"sent"`, leaves out only what other crates' snapshots have.
+///
 /// Next to `*_FULL_GID`, the trait gets a `*_WIRE_VERSION: ww_version::WireVersion` const.
 #[proc_macro_attribute]
 pub fn ww_api_root(attr: TokenStream, item: TokenStream) -> TokenStream {

@@ -1,4 +1,5 @@
 use super::crate_walker::{CrateContext, Scratch};
+use super::snapshot::OwnDefinitions;
 use anyhow::{Context, Result, anyhow};
 use proc_macro2::Ident;
 use semver::Version;
@@ -156,6 +157,16 @@ pub(crate) fn get_short_name_attr(
     Ok(get_root_args(attrs, current_crate)?.short_name)
 }
 
+/// `own_definitions = ".."` of `#[ww_api_root(..)]` (INT-31), the default without one.
+pub(crate) fn get_own_definitions_attr(
+    attrs: &[Attribute],
+    current_crate: &CrateContext,
+) -> Result<OwnDefinitions> {
+    Ok(get_root_args(attrs, current_crate)?
+        .own_definitions
+        .unwrap_or_default())
+}
+
 /// The arguments of `#[ww_api_root(..)]`, shared with the `ww_api_root` macro.
 #[derive(Default)]
 pub struct RootArgs {
@@ -166,10 +177,12 @@ pub struct RootArgs {
     pub detail: Option<syn::Type>,
     /// `short_name = "pw"`: the device's short product name (API-81), checked by [ww_self::short_name::check].
     pub short_name: Option<String>,
+    /// `own_definitions = "left_out"`: what the introspection data has of this crate's traits and types (INT-31).
+    pub own_definitions: Option<OwnDefinitions>,
 }
 
-const ROOT_ARGS: &str = "#[ww_api_root] takes `wire = \"w<line>.<revision>\"` (test crates), `detail = Type` (API-80) \
-                         and `short_name = \"pw\"` (API-81)";
+const ROOT_ARGS: &str = "#[ww_api_root] takes `wire = \"w<line>.<revision>\"` (test crates), `detail = Type` (API-80), \
+                         `short_name = \"pw\"` (API-81) and `own_definitions = \"left_out\"` (INT-31)";
 
 /// Parses the arguments of `#[ww_api_root(wire = "w2.3", detail = Holder, short_name = "pw")]`; refuses a detail type
 /// with a lifetime (borrowed and owned forms of a detail are the same type) and a text that is no short name.
@@ -177,8 +190,8 @@ pub fn parse_root_args(tokens: proc_macro2::TokenStream) -> syn::Result<RootArgs
     if tokens.is_empty() {
         return Err(syn::Error::new(
             proc_macro2::Span::call_site(),
-            "expected `wire = \"w<line>.<revision>\"`, `detail = Type` or `short_name = \"pw\"`; outside tests the \
-             wire version lives in Cargo.toml, `[package.metadata.wire_weaver] wire = \"w1.0\"` with a bare \
+            "expected `wire = \"w<line>.<revision>\"`, `detail = Type` `short_name = \"pw\"` or \
+             `own_definitions = \"left_out\"`; outside tests the wire version lives in Cargo.toml, `[package.metadata.wire_weaver] wire = \"w1.0\"` with a bare \
              `#[ww_api_root]` (EVO-31)",
         ));
     }
@@ -227,7 +240,27 @@ fn parse_root_args_inner(input: ParseStream) -> syn::Result<RootArgs> {
                 })?;
                 args.short_name = Some(name);
             }
-            "wire" | "detail" | "short_name" => {
+            "own_definitions" if args.own_definitions.is_none() => {
+                let lit_str: syn::LitStr = input.parse().map_err(|e| {
+                    syn::Error::new(
+                        e.span(),
+                        "expected a string: `own_definitions = \"left_out\"`",
+                    )
+                })?;
+                args.own_definitions = Some(match lit_str.value().as_str() {
+                    "sent" => OwnDefinitions::Sent,
+                    "left_out" => OwnDefinitions::LeftOut,
+                    other => {
+                        return Err(syn::Error::new_spanned(
+                            &lit_str,
+                            format!(
+                                "own_definitions = \"{other}\": expected \"sent\" (the default) or \"left_out\""
+                            ),
+                        ));
+                    }
+                });
+            }
+            "wire" | "detail" | "short_name" | "own_definitions" => {
                 return Err(syn::Error::new_spanned(
                     &name,
                     format!("`{name}` given twice"),

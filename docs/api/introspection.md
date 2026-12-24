@@ -35,9 +35,28 @@ compiles the device keeps them in the host's cache on that machine. On another m
 `api_snapshots/bundles/` directory of a crate, or from a program that knows the device's build and calls
 `wire_weaver_client::cache_introspection`, as the test harness (`tests_common::api!`) does.
 
-A device leaves out the traits and types that the API [[snapshots]] of `ww_stdlib` and the framework know. The client
-puts them back (`ww_snapshots`, [finding snapshots](../evolution/snapshots.md)). What is left is mostly the
-device's own API and its doc comments: on a real board the docs are the larger part.
+A device leaves out the traits and types of other crates that those crates' API [[snapshots]] have, such as the ones of
+`ww_stdlib` and the framework. The client puts them back (`ww_snapshots`, [finding
+snapshots](../evolution/snapshots.md)). The definitions of the root [[API crate]] itself are always sent, so a host
+needs no snapshot of a private API. On a real board, the doc comments are the larger part of them.
+
+### Leaving out the device's own definitions
+
+A board short of flash can leave out its own definitions too, with `#[ww_api_root(own_definitions = "left_out")]`.
+Codegen then leaves out each trait and type of the root crate that the crate's own snapshot has. Only a host with that
+snapshot, or with the bundle in its cache, can put them back. Any other host shows an API with holes. The default is
+`own_definitions = "sent"`. The argument is on the root, because the device and its generated clients must build the
+same bundle to have the same API hash.
+
+Most of the size is doc comments, and `introspect = "no_docs"` drops them while every host still gets the whole tree and
+its types. So try that first. The bundles of two real APIs, plain and with [LZ4](#compressed-introspection-data):
+
+| API | `introspect` | `"left_out"` | `"sent"` | `"left_out"`, LZ4 | `"sent"`, LZ4 |
+|---|---|---|---|---|---|
+| Portwright (30 traits, 289 types) | `"no_docs"` | 683 B | 13,877 B | 671 B | 9,235 B |
+| Portwright | `"with_docs"` | 2,914 B | 48,936 B | 2,344 B | 29,884 B |
+| A CAN adapter (20 traits, 199 types) | `"no_docs"` | 233 B | 1,700 B | 247 B | 1,516 B |
+| The CAN adapter | `"with_docs"` | 1,032 B | 8,807 B | 924 B | 6,049 B |
 
 ## API hashes and the cache
 

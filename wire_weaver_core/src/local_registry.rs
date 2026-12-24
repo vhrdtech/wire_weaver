@@ -141,7 +141,7 @@ mod tests {
         let crate_path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/skipped_root_api");
         let (full, _, _, paths) = crate::load_with_hints(&crate_path, None, false).unwrap();
         let resolver = Resolver::new().with_crate_dirs(paths.crate_dirs());
-        let sent = crate::transform::skip_known(&full, &resolver).unwrap();
+        let sent = crate::transform::skip_known(&full, &resolver, Default::default()).unwrap();
         let dir = std::env::temp_dir().join(format!(
             "ww_core_definition_cache_test-{}",
             std::process::id()

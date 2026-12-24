@@ -1,6 +1,7 @@
 use crate::codegen::api_server::IntrospectCompression;
 use crate::codegen::omit::Omissions;
 use crate::codegen::util::fixed_err_seq;
+use crate::transform::OwnDefinitions;
 use convert_case::{Case, Casing};
 use proc_macro2::{Ident, Span, TokenStream};
 use quote::quote;
@@ -37,6 +38,7 @@ pub(crate) fn introspect(
         } = introspect_prepare(
             &device_bundle,
             api_bundle.crate_dirs(),
+            api_bundle.own_definitions(),
             include_docs,
             compression,
         );
@@ -171,8 +173,8 @@ fn tracked_files(resolver: &ww_snapshots::Resolver) -> BTreeSet<PathBuf> {
 
 /// Introspection bytes and API hashes.
 ///
-/// Traits and types known from the walked crates' snapshots are left out ([crate::transform::skip_known]), both in
-/// what a device sends and in what a client embeds (a client puts them back at runtime). The API hash is calculated
+/// Traits and types of other crates known from the walked crates' snapshots are left out ([crate::transform::skip_known]),
+/// the root crate's own ones only with [OwnDefinitions::LeftOut] (INT-31), both in what a device sends and in what a client embeds (a client puts them back at runtime). The API hash is calculated
 /// over these bytes.
 ///
 /// With `compression` the bytes are compressed (`ww_self::compressed`) after the hashes are taken: a device's API
@@ -180,11 +182,12 @@ fn tracked_files(resolver: &ww_snapshots::Resolver) -> BTreeSet<PathBuf> {
 pub(crate) fn introspect_prepare(
     api_bundle: &ApiBundleOwned,
     crate_dirs: &[std::path::PathBuf],
+    own: OwnDefinitions,
     include_docs: bool,
     compression: IntrospectCompression,
 ) -> IntrospectTs {
     let resolver = ww_snapshots::Resolver::new().with_crate_dirs(crate_dirs);
-    let sent = match crate::transform::skip_known(api_bundle, &resolver) {
+    let sent = match crate::transform::skip_known(api_bundle, &resolver, own) {
         Ok(sent) => sent,
         // a dependency's snapshot file exists but cannot be read: never inline its whole API over this, stop the
         // build instead (EVO-82, the bug that silently bloated usb_io_fw's introspection data 50x)
@@ -320,7 +323,13 @@ mod tests {
 
         let crate_dirs = vec![dir.clone()];
         // panics: ww_si's snapshot exists but is unreadable, so this must refuse rather than inline it
-        introspect_prepare(&full, &crate_dirs, false, IntrospectCompression::None);
+        introspect_prepare(
+            &full,
+            &crate_dirs,
+            OwnDefinitions::Sent,
+            false,
+            IntrospectCompression::None,
+        );
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -359,6 +368,7 @@ mod tests {
         introspect_prepare(
             full,
             &[crate_dir.to_path_buf()],
+            OwnDefinitions::Sent,
             false,
             IntrospectCompression::None,
         )

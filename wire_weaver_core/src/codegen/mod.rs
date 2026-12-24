@@ -50,6 +50,11 @@ impl<'a> CodegenBundle<'a> {
         self.crate_paths.crate_dirs()
     }
 
+    /// Whether introspection data has the root crate's own traits and types (INT-31), of the root's attribute.
+    pub(crate) fn own_definitions(&self) -> crate::transform::OwnDefinitions {
+        self.crate_paths.own_definitions()
+    }
+
     /// Wire version of the API root, what link setup decides on (EVO-25). Codegen reads it only here, so where it is
     /// declared (the root's attribute today, the crate's `Cargo.toml` later) is the bundle's business alone.
     pub(crate) fn root_wire_version(&self) -> Option<ww_version::WireVersion> {

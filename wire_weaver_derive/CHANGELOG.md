@@ -12,6 +12,7 @@
 
 ### Features
 
+- `#[ww_api_root(own_definitions = "left_out")]` leaves the API crate's own definitions out of introspection data (INT-31).
 - `type_bundle!(crate::path::Type)`: an expression with the bundle of one struct or enum (EVO-114).
 - `client = "embedded"` with `use_async = true`: each call of firmware is a future, several at once (CLT-14).
 - `client = "embedded"` with `use_async = false`: a blocking client for firmware, on `ww_device::client` (CLT-14).

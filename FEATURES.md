@@ -2003,6 +2003,11 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   12 345 000 000 ns. Every text reads back into the same number; `Codec::type_schema` and its siblings describe the
   scaled form, marked `x-scaled`. Tests `ww_quantity` (`scaled`), `ww_json` (`quantities`, `schema`),
   `tests/conformance` (`json`); [JSON and TOML for any API](docs/api/json.md#scaled-output).
+- ✅ **INT-31 A device sends its own API crate's definitions whole** — Introspection data leaves out only what other
+  crates' snapshots have, so a host without a private API's snapshot sees the whole API. `#[ww_api_root(own_definitions
+  = "left_out")]` leaves the root crate's own out too, for a board short of flash. The format is unchanged.
+  [Docs](docs/api/introspection.md#leaving-out-the-devices-own-definitions); tests in `wire_weaver_core`
+  (`transform/snapshot.rs`).
 - 💡 **INT-7 `ww_self` strings compressed with a pre-shared dictionary** — Leaving snapshot-known traits and types out of
   introspection data partly covers this.
 - 💡 **INT-8 Model enums that tolerate newer variants** — The `ww_self` enums (`Type`, `ApiItemKind`, `Fields`, ...) and

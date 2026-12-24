@@ -42,9 +42,14 @@ mod ww_trait;
 ///       generating the struct after `for`: calls, property reads and writes over any packet line, each ending in
 ///       `.blocking_call()`. Also emits `MESSAGE_LEN` for its buffers and `link_config(token)`; needs `ww_device`'s
 ///       `client` feature. With `use_async = true` each call is a future (`.call().await`) in a slot of a
-///       `ww_device::client::Peer`, a `static`, and `SLOT_LEN` is emitted for it in place of `MESSAGE_LEN`. Streams,
-///       observed properties, sinks, keyed arrays and mounts have no method yet
-/// * slot_len = "auto" or a number - with any `client` but "sub_level" and "bus_client": emit `SLOT_LEN`, the bytes
+///       `ww_device::client::Peer`, a `static`, and `SLOT_LEN` is emitted for it in place of `MESSAGE_LEN`. The
+///       async client also has streams, observed properties and sinks, whose memory is a `static` too; the blocking one
+///       has none, and neither has keyed arrays and mounts
+///     * "embedded_bus" - the client of a `#[chorus_bus]` root for a node of that bus (CLT-130), generating the struct
+///       after `for` with the functions of "bus_client", and `REQUEST_LEN` and `ANSWER_LEN` for its
+///       `ww_device::chorus::caller::BusCaller`, a `static`; needs `use_async = true` and `ww_device`'s `chorus` and
+///       `client` features
+/// * slot_len = "auto" or a number - with any `client` but "sub_level", "bus_client" and "embedded_bus": emit `SLOT_LEN`, the bytes
 ///   of a slot for one request or its answer, without the text of a common error. "auto" computes it, a type without
 ///   a bound is then a compile error and the author gives the number. `MAX_LEN` is emitted without it too: the longest message with a common error's
 ///   text, `None` when unbounded.

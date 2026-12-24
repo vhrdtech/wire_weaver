@@ -21,7 +21,7 @@ use crate::codegen::api_client::{
 };
 use crate::codegen::api_common::args_struct_ident;
 use crate::codegen::client::embedded_sink::SinkItem;
-use crate::codegen::client::request::{self, LevelPath, Requests, SlotLen};
+use crate::codegen::client::request::{self, LevelMods, LevelPath, Requests, SlotLen};
 use crate::codegen::client::{embedded_observe, embedded_sink, embedded_stream};
 use crate::codegen::index_chain::IndexChain;
 use crate::codegen::ty_def::{TyPos, ty_def, ty_def_by_idx};
@@ -61,6 +61,7 @@ pub(crate) fn embedded_client(
     let requests = Requests {
         api_bundle,
         runtime: quote! { ww_device::client::ww_client_server },
+        level_mods: LevelMods::Trait,
     };
     let root_mod = util::mod_name(root, api_bundle);
     let path = LevelPath::new(IndexChain::new(), None);
@@ -135,12 +136,12 @@ fn message_len(root_mod: &Ident, slot_len: Option<SlotLen>) -> TokenStream {
     }
 }
 
-fn wire_version(wire: WireVersion) -> TokenStream {
+pub(super) fn wire_version(wire: WireVersion) -> TokenStream {
     let (line, revision) = (wire.line.0, wire.revision.0);
     quote! { wire_weaver::ww_version::WireVersion::new(#line, #revision) }
 }
 
-fn optional_version(wire: Option<WireVersion>) -> TokenStream {
+pub(super) fn optional_version(wire: Option<WireVersion>) -> TokenStream {
     match wire.map(wire_version) {
         Some(wire) => quote! { Some(#wire) },
         None => quote! { None },
@@ -414,7 +415,7 @@ fn async_client_struct(
 }
 
 /// The revision `item` appeared in, when it is one of the root's wire version: only that one is known of the device.
-fn declared_since(
+pub(super) fn declared_since(
     api_bundle: &CodegenBundle,
     level: &ApiLevelOwned,
     item: &ApiItemOwned,

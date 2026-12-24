@@ -259,12 +259,16 @@ fn api_inner(mut args: ApiArgs) -> Result<TokenStream, String> {
             "trait_client" => ClientModel::StdTraitClient,
             "sub_level" => ClientModel::StdSubLevelClient,
             "bus_client" => ClientModel::StdBusClient,
+            "embedded_bus" if args.ext.use_async => ClientModel::EmbeddedBus,
+            "embedded_bus" => {
+                return Err("client = \"embedded_bus\" is async, it needs use_async = true".into());
+            }
             "requests" => ClientModel::Requests,
             "embedded" if args.ext.use_async => ClientModel::EmbeddedAsync,
             "embedded" => ClientModel::EmbeddedBlocking,
             _ => {
                 return Err(format!(
-                    "client must be std_client, trait_client, sub_level, bus_client, requests or embedded, got: '{}'",
+                    "client must be std_client, trait_client, sub_level, bus_client, embedded_bus, requests or embedded, got: '{}'",
                     args.ext.client
                 ));
             }
@@ -289,7 +293,7 @@ fn api_inner(mut args: ApiArgs) -> Result<TokenStream, String> {
                     "impl_local_trait needs a client to implement it on, client = \"requests\" has none".into(),
                 );
             }
-            if model == ClientModel::StdBusClient {
+            if matches!(model, ClientModel::StdBusClient | ClientModel::EmbeddedBus) {
                 return Err(
                     "impl_local_trait: a call of a local trait has one answer, a bus client gets one per node".into(),
                 );

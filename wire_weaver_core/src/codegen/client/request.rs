@@ -33,6 +33,26 @@ pub(crate) struct Requests<'a, 'b> {
     pub(crate) api_bundle: &'a CodegenBundle<'b>,
     /// How the generated code names `ww_client_server`.
     pub(crate) runtime: TokenStream,
+    pub(crate) level_mods: LevelMods,
+}
+
+/// What the module of a level below the root is named after.
+#[derive(Copy, Clone, PartialEq)]
+pub(crate) enum LevelMods {
+    /// Its trait: `my_api_leds`.
+    Trait,
+    /// The item, in the module of the level that has it: `leds`.
+    Item,
+}
+
+impl Requests<'_, '_> {
+    /// The module of `level`, which is the one of `item`.
+    fn level_mod(&self, item: &ApiItemOwned, level: &ApiLevelOwned) -> Ident {
+        match self.level_mods {
+            LevelMods::Trait => util::mod_name(level, self.api_bundle),
+            LevelMods::Item => Ident::new(&item.ident.to_lowercase(), Span::call_site()),
+        }
+    }
 }
 
 /// The path of a level.
@@ -61,6 +81,11 @@ impl LevelPath {
     /// Whether the level is an element of an array, or below one.
     pub(crate) fn is_in_array(&self) -> bool {
         self.ids.contains(&u32::MAX)
+    }
+
+    /// Its ids, `None` when an index of an array is among them.
+    pub(crate) fn fixed_ids(&self) -> Option<&[u32]> {
+        (!self.is_in_array()).then_some(&self.ids)
     }
 
     /// The path of `item`, a level itself.
@@ -344,7 +369,7 @@ fn items(cx: &Requests, level: &ApiLevelOwned, path: &LevelPath, nested: usize) 
         match &item.kind {
             ApiItemKindOwned::Trait { .. } => {
                 let below = item.get_as_level(cx.api_bundle).expect("api level");
-                let below = util::mod_name(below, cx.api_bundle);
+                let below = cx.level_mod(item, below);
                 all.below.push(quote! { super::#below::request::LENGTHS });
                 content.extend(quote! {
                     // a static of a stream or a sink names its type from the root: `request::LEVEL::ITEM::Open`

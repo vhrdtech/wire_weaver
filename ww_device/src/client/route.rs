@@ -108,7 +108,7 @@ pub enum RouteError {
     /// The board refused it, or can't have it. Never `Timeout`, `Disconnected` or `NotConnected`: the loop opens a
     /// route again by itself. `Incompatible` and `Generation` stay until the board runs another firmware.
     Refused(CallError<'static, Infallible>),
-    /// The board's own error, in what [the open returned](super::StreamReader::opened).
+    /// The board's own error, in what the stream's open returned.
     Own,
     /// The board ended it, e.g. a stream that is complete.
     Closed,
@@ -231,8 +231,7 @@ impl Door {
             pool,
             turn: turn.ok_or(RouteError::InUse)?,
         };
-        let old = critical_section::with(|cs| self.end.borrow_ref_mut(cs).take());
-        drop(old);
+        critical_section::with(|cs| *self.end.borrow_ref_mut(cs) = None);
         prepare()?;
         self.change(|wish| wish.is_wanted = true);
         pool.shared().wakers.driver.wake();
@@ -421,8 +420,8 @@ impl Place<'_> {
 /// The loop's side of a stream, of an observed property or of a sink: what it asks of their statics.
 ///
 /// Every method but [door](Self::door) is called by the one loop of the board, never from two places at once. State of
-/// the loop goes into a [LendCell](super::lend::LendCell) of the static, which is free whenever the loop asks; what the task sees goes into
-/// a ring or a cell, followed by a [Door::wake]. `now` is in microseconds. No message of the board may panic it.
+/// the loop goes into a `LendCell` of the static, which is free whenever the loop asks; what the task sees goes into
+/// a ring or a cell, followed by a `Door::wake`. `now` is in microseconds. No message of the board may panic it.
 pub trait Route: Sync + sealed::Sealed {
     /// Where the task and the loop meet.
     #[doc(hidden)]

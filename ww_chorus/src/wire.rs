@@ -207,7 +207,7 @@ pub(crate) struct Published<'i> {
 impl Published<'_> {
     /// Whether it is of the item at `path` in the trait.
     pub(crate) fn is_at(&self, path: &[u32]) -> bool {
-        let mut rd = self.path.clone();
+        let mut rd = self.path;
         self.path_len == path.len() && path.iter().all(|id| rd.read_unib32() == Ok(*id))
     }
 }
@@ -222,7 +222,7 @@ pub(crate) fn published(message: &[u8]) -> Option<Published<'_>> {
     };
     let gid = GlobalTypeId::new(rd.read_unib32().ok()?);
     let path_len = if is_path { rd.read_rev_len().ok()? } else { 1 };
-    let path = rd.clone();
+    let path = rd;
     for _ in 0..path_len {
         rd.read_unib32().ok()?;
     }

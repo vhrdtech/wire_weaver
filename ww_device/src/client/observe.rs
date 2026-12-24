@@ -112,6 +112,8 @@ impl<T: Observable> Route for Observed<T> {
     }
 
     /// `StreamKind::Observe` to the level, with an `ObserveRequest` of one entry, `patch` and no budget.
+    /// Written in place (`RequestWriter::to_stream`, then `data().write(&request)`): `write_stream` copies its bytes as
+    /// they are and would lose the lengths of the request's lists.
     fn write_open(
         &self,
         _seq: u32,

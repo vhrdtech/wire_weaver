@@ -60,6 +60,7 @@ impl Drop for Attached<'_> {
     }
 }
 
+#[inline(never)]
 fn end_calls(pool: &dyn Pool, cause: DisconnectCause, keep_until: u64) {
     for slot in slots(pool) {
         slot.end(
@@ -179,6 +180,7 @@ impl<'p, K, const SLOTS: usize, R: RouteList<'p>> PeerLink<'p, K, SLOTS, R> {
     }
 
     /// The link ended: every call that waits is told, and a later one is refused.
+    #[inline(never)]
     fn ended(&mut self, now: u64, failure: Failure) {
         debug!("the link to a peer ended: {:?}", failure);
         let (cause, state) = match failure {

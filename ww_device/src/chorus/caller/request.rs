@@ -99,10 +99,13 @@ pub enum NodeError<E, D> {
 /// The answer of one node.
 pub type NodeResult<T, E, D> = Result<T, NodeError<E, D>>;
 
+/// A node and what it answered.
+type OfNode<T, E, D> = (NodeId, NodeResult<T, E, D>);
+
 /// The answers to one request, of `N` nodes at most.
 #[derive(Debug)]
 pub struct Collected<T, E, D, const N: usize> {
-    answers: [Option<(NodeId, NodeResult<T, E, D>)>; N],
+    answers: [Option<OfNode<T, E, D>>; N],
     /// Answers there was no place for.
     overflow: u16,
     /// Members of the group that no answer is known of.

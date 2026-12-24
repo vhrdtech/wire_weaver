@@ -184,6 +184,12 @@ impl<T> Clone for Mailbox<T> {
     }
 }
 
+impl<T> Default for Mailbox<T> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl<T> Mailbox<T> {
     pub fn new() -> Self {
         Self(Rc::new(RefCell::new((VecDeque::new(), None))))

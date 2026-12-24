@@ -93,7 +93,7 @@ pub(crate) fn embedded_bus_client(
     }
     let top = client_type(&names, &root.trait_name, wire, &roles, bus);
     let nodes = nodes_type(&names, &roles);
-    let syncs = syncs_type(&names, bus);
+    let syncs = syncs_type(&names, &roles, bus)?;
     let len_consts = len_consts(&lens);
     Ok(quote! {
         #[allow(unused_imports)]
@@ -265,31 +265,45 @@ fn nodes_type(names: &Names, roles: &[Role<'_>]) -> TokenStream {
     }
 }
 
-fn syncs_type(names: &Names, bus: &BusApiOwned) -> TokenStream {
+fn syncs_type(names: &Names, roles: &[Role<'_>], bus: &BusApiOwned) -> Result<TokenStream> {
     if bus.sync_points.is_empty() {
-        return quote! {};
+        return Ok(quote! {});
     }
     let syncs = &names.syncs;
     let doc = format!(" The sync points of the bus, from `{}`.", names.client);
     let item = scope_struct(&quote! { #[doc = #doc] }, syncs, &quote! {});
-    let fns = (0u32..).zip(&bus.sync_points).map(|(index, point)| {
+    let mut fns = vec![];
+    for (index, point) in (0u32..).zip(&bus.sync_points) {
+        // the roles with an item staged for it: only their nodes answer
+        let mut staged = 0_u16;
+        for item in &point.staged {
+            let role = roles.iter().position(|role| role.item.id == item.role);
+            let role = role.with_context(|| {
+                format!("sync point `{}` stages an item of no role", point.ident)
+            })?;
+            // more roles than bits: refused by the client's own check
+            staged |= u32::try_from(role)
+                .ok()
+                .and_then(|role| 1_u16.checked_shl(role))
+                .unwrap_or(0);
+        }
         let name = ident(&point.ident.to_lowercase());
         let docs = text_doc(&point.docs, &format!("The sync point `{}`.", point.ident));
-        quote! {
+        fns.push(quote! {
             #docs
             pub fn #name(self) -> ww_device::chorus::caller::BusSync<'p, C> {
-                self.scope.sync(#index)
+                self.scope.sync(#index, #staged)
             }
-        }
-    });
-    quote! {
+        });
+    }
+    Ok(quote! {
         #item
 
         #[allow(dead_code)]
         impl<'p, C> #syncs<'p, C> {
             #(#fns)*
         }
-    }
+    })
 }
 
 fn group_type(roles: &[Role<'_>], group: &BusGroupOwned, first: u32) -> Result<TokenStream> {
@@ -702,6 +716,7 @@ mod tests {
             "BusItem::new(ROLE.gid,&[3u32,0u32],",
             "RequestLens::of::<joint::limits::request::max::Write>(3usize)",
             "pubfnstep(self)->ww_device::chorus::caller::BusSync<'p,C>",
+            "self.scope.sync(0u32,1u16)",
             "implww_device::chorus::caller::BusGroupforSpine",
         ] {
             assert!(code.contains(part), "{part}: {code}");

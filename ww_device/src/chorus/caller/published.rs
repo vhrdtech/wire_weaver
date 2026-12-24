@@ -52,7 +52,8 @@ struct Values<T, const NODES: usize> {
 /// `with_caller`.
 ///
 /// A node takes a place with its first publication and keeps it. A value replaces the one before, read or not. One
-/// that can't be decoded, or of a node built for a bus API without the item, is dropped.
+/// that can't be decoded is dropped, as is one of a node known to be built for a bus API without the item: a node tells
+/// what it was built for when it is asked something.
 pub struct Published<T: 'static, const NODES: usize> {
     item: BusItem<T>,
     values: Mutex<RefCell<Values<T, NODES>>>,

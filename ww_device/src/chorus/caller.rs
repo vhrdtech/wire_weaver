@@ -306,12 +306,22 @@ where
         if !self.chorus.answers() {
             return None;
         }
-        let mut sent = None;
-        self.line.with(&mut |table| sent = table.poll_send(out));
-        let sent = sent?;
-        self.line.wakers().0.asking.wake();
+        let (mut sent, mut had_message) = (None, false);
+        self.line.with(&mut |table| {
+            had_message = table.has_message();
+            let message = table.poll_send(out);
+            sent = message.and_then(|message| Some((message, Tx::key_of(message.to)?)));
+            if message.is_some() && sent.is_none() {
+                table.no_address();
+            }
+        });
+        if had_message {
+            // also when it can't be sent
+            self.line.wakers().0.asking.wake();
+        }
+        let (sent, to) = sent?;
         Some(BusReply {
-            to: Tx::key_of(sent.to)?,
+            to,
             priority: sent.priority,
             message: out.get(..sent.len)?,
             mark: None,

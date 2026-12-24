@@ -364,6 +364,19 @@ const ANSWERS: Duration = Duration::from_millis(20);
 
 impl Host {
     pub(crate) fn new(bus: &Bus, id: u8) -> Self {
+        Self::with_source(bus, id, |source| source)
+    }
+
+    /// One that also hears what is sent to the groups.
+    pub(crate) fn member(bus: &Bus, id: u8) -> Self {
+        Self::with_source(bus, id, CanSource::with_groups)
+    }
+
+    fn with_source(
+        bus: &Bus,
+        id: u8,
+        change: impl FnOnce(CanSource<Driver, 64, 3>) -> CanSource<Driver, 64, 3>,
+    ) -> Self {
         let id = node_id(id);
         let sim = bus.attach(NodeConfig {
             rx_fifo_len: 32,
@@ -374,7 +387,7 @@ impl Host {
             transmitter: CanTransmitter::new(id),
             to: ALL,
         };
-        let source = CanSource::new(Driver::new(sim.clone()), id);
+        let source = change(CanSource::new(Driver::new(sim.clone()), id));
         Host {
             bus: bus.clone(),
             tx: FramedTx::new(sink, vec![0; 8].leak()),
@@ -395,6 +408,19 @@ impl Host {
 
     /// The messages that come in the next [ANSWERS], each with its sender.
     async fn answers(&mut self) -> Vec<(u8, ChorusMessageOwned)> {
+        let received = self.received().await.into_iter();
+        received.map(|(from, _, message)| (from, message)).collect()
+    }
+
+    /// The messages that come in the next [ANSWERS], as they are on the bus and read.
+    pub(crate) async fn raw_messages(&mut self) -> Vec<(Vec<u8>, ChorusMessageOwned)> {
+        let received = self.received().await.into_iter();
+        received
+            .map(|(_, bytes, message)| (bytes, message))
+            .collect()
+    }
+
+    async fn received(&mut self) -> Vec<(u8, Vec<u8>, ChorusMessageOwned)> {
         let mut answers = vec![];
         let bus = self.bus.clone();
         let end = bus.sleep(ANSWERS);
@@ -407,8 +433,9 @@ impl Host {
             }
             let (from, kind, message) = self.rx.message().unwrap();
             assert_eq!(kind, Kind::Data1 as u8);
+            let bytes = message.to_vec();
             let message = ChorusMessageOwned::from_ww_bytes_owned(message).unwrap();
-            answers.push((from.get(), message));
+            answers.push((from.get(), bytes, message));
             self.rx.consume();
         }
     }

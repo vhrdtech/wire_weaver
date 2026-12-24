@@ -47,6 +47,8 @@ pub enum AskError {
     TooManyValues,
     /// The bus API has more sync points than are numbered.
     SyncPoint,
+    /// The bus has no address for these nodes, or the server's buffer is shorter than the request.
+    Unsendable,
 }
 
 impl fmt::Display for AskError {
@@ -58,6 +60,7 @@ impl fmt::Display for AskError {
             Self::TooLong => "the request is longer than its place",
             Self::TooManyValues => "there are more values than members",
             Self::SyncPoint => "too many sync points",
+            Self::Unsendable => "no address for the nodes, or no room for the request",
         })
     }
 }
@@ -85,7 +88,7 @@ pub enum NodeError<E, D> {
     Failed(CallError<'static, E, D>),
     /// It did not run it, for a reason only a bus has: the discriminant of a `ww_chorus::ChorusError`.
     Refused(u8),
-    /// Its answer has this many bytes, more than the caller's `ANSWER_LEN`.
+    /// Its answer, a value or an error, has this many bytes, more than the caller's `ANSWER_LEN`.
     TooLong(u16),
     /// It was built for another line of the bus API, or a revision without the item.
     Incompatible(WireVersion),
@@ -287,10 +290,10 @@ impl<'p, C> BusScope<'p, C> {
         Self { to, ..self }
     }
 
-    /// A sync of the point `point`, to every node.
+    /// A sync of the point `point`, to every node; those of `roles` have something staged for it, a bit for each.
     #[doc(hidden)]
-    pub fn sync(self, point: u32) -> BusSync<'p, C> {
-        self.request(What::Sync(point), None, ())
+    pub fn sync(self, point: u32, roles: u16) -> BusSync<'p, C> {
+        self.request(What::Sync(point, roles), None, ())
     }
 
     /// The call `R` of the method at `path`, which exists since the revision `since`.
@@ -343,7 +346,7 @@ impl<'p, C> BusScope<'p, C> {
 pub type BusCall<'p, 'i, C, R, const LEN: usize> =
     BusRequest<'p, C, R, <R as RequestInfo>::Args<'i>, LEN>;
 
-/// A sync of a sync point. Every node answers it, also one that has nothing staged.
+/// A sync of a sync point. The nodes that serve an item staged for it answer, also when no value waits.
 pub type BusSync<'p, C> = BusRequest<'p, C, SyncRequest, (), 0>;
 
 /// The request of a [BusSync].
@@ -436,7 +439,7 @@ impl<'p, C, R, W: RequestInfo, const LEN: usize> BusProperty<'p, C, R, W, LEN> {
 #[derive(Clone, Copy)]
 enum What<const LEN: usize> {
     Item(CallKind, Role, [ResourceIndex; LEN]),
-    Sync(u32),
+    Sync(u32, u16),
     Publish(Role, [ResourceIndex; LEN]),
 }
 
@@ -502,7 +505,7 @@ impl<'p, C: Clock, R, A: Arguments, const LEN: usize> BusRequest<'p, C, R, A, LE
         let options = CallOptions {
             to: match self.what {
                 What::Item(..) => self.scope.to,
-                What::Sync(_) | What::Publish(..) => CallTo::All,
+                What::Sync(..) | What::Publish(..) => CallTo::All,
             },
             priority: self.priority,
             answers,
@@ -537,11 +540,12 @@ impl<'p, C: Clock, R, A: Arguments, const LEN: usize> BusRequest<'p, C, R, A, LE
             line.wakers().0.asking.set(cx);
             let mut is_done = false;
             line.with(&mut |table| {
-                is_done = if answers {
-                    table.is_complete(id)
-                } else {
-                    table.is_sent(id) || !table.has_loop()
-                };
+                is_done = table.is_unsendable(id)
+                    || if answers {
+                        table.is_complete(id)
+                    } else {
+                        table.is_sent(id) || !table.has_loop()
+                    };
             });
             if is_done {
                 Poll::Ready(())
@@ -550,10 +554,14 @@ impl<'p, C: Clock, R, A: Arguments, const LEN: usize> BusRequest<'p, C, R, A, LE
             }
         });
         select(done, clock.wait_until(at)).await;
-        let mut is_sent = false;
-        line.with(&mut |table| is_sent = table.is_sent(id));
+        let (mut is_sent, mut is_unsendable) = (false, false);
+        line.with(&mut |table| {
+            (is_sent, is_unsendable) = (table.is_sent(id), table.is_unsendable(id));
+        });
         if is_sent {
             Ok(asked)
+        } else if is_unsendable {
+            Err(AskError::Unsendable)
         } else {
             Err(not_sent(line))
         }
@@ -566,7 +574,10 @@ impl<'p, C: Clock, R, A: Arguments, const LEN: usize> BusRequest<'p, C, R, A, LE
                 role: *role,
                 path,
             },
-            What::Sync(point) => Request::Sync { point: *point },
+            What::Sync(point, roles) => Request::Sync {
+                point: *point,
+                roles: *roles,
+            },
             What::Publish(role, path) => Request::Publish { role: *role, path },
         };
         let mut begun = Err(BeginError::NoLoop);
@@ -613,12 +624,14 @@ where
             CallTo::Group { members, .. } => members,
             CallTo::Node(_) => 1,
         };
+        asked
+            .line
+            .with(&mut |table| collected.overflow = table.overflow());
         // each in its own critical section: decoding takes its time
         let (mut index, mut place) = (0, 0);
         loop {
             let mut next = None;
             asked.line.with(&mut |table| {
-                collected.overflow = table.overflow();
                 let answer = table.answer(asked.id, index);
                 next = answer.map(|(next, node, answer)| {
                     (next, node, node_result(answer, R::VALUE_IS_RESULT))
@@ -650,12 +663,9 @@ where
 {
     let returned = match answer {
         Answer::Value(value) => Returned::Value(value),
-        Answer::Failed {
-            err_seq,
-            kind: Some(kind),
-        } => failed(&ErrorBytes { err_seq, kind }).map_err(|e| NodeError::Failed(e.into()))?,
-        // the kind of the error is not known: what is known is that it failed in the node's code
-        Answer::Failed { kind: None, .. } => return Err(NodeError::TooLong(u16::MAX)),
+        Answer::Failed { err_seq, kind } => {
+            failed(&ErrorBytes { err_seq, kind }).map_err(|e| NodeError::Failed(e.into()))?
+        }
         Answer::Refused(why) => return Err(NodeError::Refused(why)),
         Answer::TooLong(len) => return Err(NodeError::TooLong(len)),
         Answer::Incompatible(wire) => return Err(NodeError::Incompatible(wire)),

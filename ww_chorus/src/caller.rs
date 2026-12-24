@@ -91,6 +91,8 @@ pub enum Request<'a> {
     Sync {
         /// The sync point's position in the bus API.
         point: u32,
+        /// The roles with an item staged for it, a bit for each [Role::index]: only their nodes answer.
+        roles: u16,
     },
     /// An update of this node's own item, to whoever listens. Never answered.
     Publish {
@@ -137,16 +139,16 @@ pub struct CallId(u16);
 pub enum Answer<'a> {
     /// It ran the request: the serialized value, empty for a method without one and for a write.
     Value(&'a [u8]),
-    /// It failed: the serialized `ww_client_server::ErrorKind`, `None` when it was longer than the place.
+    /// It failed: the serialized `ww_client_server::ErrorKind`.
     Failed {
         /// Which site of the node's code raised it.
         err_seq: u32,
         /// The error.
-        kind: Option<&'a [u8]>,
+        kind: &'a [u8],
     },
     /// The node did not run it, for a reason only a bus has: the discriminant of a [ChorusError](crate::ChorusError).
     Refused(u8),
-    /// Its value is longer than the place for an answer.
+    /// Its value or its error is longer than the place for an answer.
     TooLong(u16),
     /// It was built for another line of the bus API or an older revision than the item: what it said is dropped.
     Incompatible(WireVersion),
@@ -165,7 +167,6 @@ enum Said {
     Value,
     Failed {
         err_seq: u32,
-        is_whole: bool,
     },
     Refused(u8),
     TooLong,
@@ -179,6 +180,8 @@ enum Built {
     Unknown,
     /// Its info was asked for in the request under way.
     Asked,
+    /// It refused to tell in the request under way.
+    Untold,
     /// Of this line and revision, both cut to a byte.
     Known(u8, u8),
 }
@@ -194,6 +197,8 @@ struct Entry {
     roles: u16,
     /// The groups it answered in, by id.
     groups: u32,
+    /// It got other firmware since: `roles` and `groups` hold until it answers or the request under way ended.
+    is_changed: bool,
     said: Said,
     /// Bytes of its answer.
     len: u16,
@@ -206,6 +211,7 @@ impl Entry {
         built: Built::Unknown,
         roles: 0,
         groups: 0,
+        is_changed: false,
         said: Said::Nothing,
         len: 0,
     };
@@ -220,14 +226,31 @@ impl Entry {
     }
 
     fn is_answered(&self) -> bool {
-        !matches!(self.said, Said::Nothing) && self.is_known()
+        let is_settled = self.is_known() || self.built == Built::Untold;
+        !matches!(self.said, Said::Nothing) && is_settled
+    }
+
+    /// Nothing said to the next request yet.
+    fn rearm(&mut self) {
+        self.said = Said::Nothing;
+        if matches!(self.built, Built::Asked | Built::Untold) {
+            self.built = Built::Unknown;
+        }
+        self.forget_old();
+    }
+
+    /// What the firmware before did is not what the one of now does.
+    fn forget_old(&mut self) {
+        if self.is_changed {
+            (self.roles, self.groups, self.is_changed) = (0, 0, false);
+        }
     }
 
     /// Whether the node is known to be one of those `sent` went to.
     fn is_meant(&self, sent: &Sent) -> bool {
-        let in_role = |role: Option<u8>| role.is_none_or(|role| self.roles & role_bit(role) != 0);
+        let has_said = !matches!(self.said, Said::Nothing);
         match sent.to {
-            CallTo::All => self.node.is_some() && in_role(sent.role),
+            CallTo::All => self.node.is_some() && (has_said || self.roles & sent.roles != 0),
             CallTo::Group { id, .. } => self.groups & group_bit(id) != 0,
             CallTo::Node(node) => self.node.map(u32::from) == Some(node.0.0),
         }
@@ -252,6 +275,8 @@ enum Phase {
     Ready,
     /// Sent.
     Sent,
+    /// The medium has no address for its nodes, or the loop's buffer no room for it.
+    Unsendable,
 }
 
 /// What a request was, for its answers: also of the one before, whose late answers still tell about their nodes.
@@ -261,6 +286,10 @@ struct Sent {
     to: CallTo,
     /// `None` for a sync.
     role: Option<u8>,
+    /// The roles whose nodes answer, by bit.
+    roles: u16,
+    /// The sync point it numbers.
+    point: Option<u8>,
 }
 
 #[derive(Debug)]
@@ -400,22 +429,20 @@ impl CallTable<'_> {
             .write(request, options.to, on_wire, args)
             .map_err(BeginError::Unwritable)?;
         let len = len.ok_or(BeginError::SyncPoint)?;
-        let role = match request {
-            Request::Item { role, .. } => Some(role.index),
-            Request::Sync { .. } | Request::Publish { .. } => None,
+        let (role, roles, point) = match *request {
+            Request::Item { role, .. } => (Some(role.index), role_bit(role.index), None),
+            Request::Sync { point, roles } => (None, roles, u8::try_from(point).ok()),
+            Request::Publish { .. } => (None, 0, None),
         };
-        for entry in &mut *self.entries {
-            entry.said = Said::Nothing;
-            if entry.built == Built::Asked {
-                entry.built = Built::Unknown;
-            }
-        }
+        self.entries.iter_mut().for_each(Entry::rearm);
         let state = &mut *self.state;
         state.seq = seq;
         state.before = state.current.replace(Sent {
             seq,
             to: options.to,
             role,
+            roles,
+            point,
         });
         // checked by the store: a request is at most 65535 bytes long
         state.len = len as u16;
@@ -435,13 +462,12 @@ impl CallTable<'_> {
         seq: u32,
         args: &mut dyn FnMut(&mut BufWriter<'_>) -> Result<(), Error>,
     ) -> Result<Option<usize>, Error> {
-        if let Request::Sync { point } = *request {
+        if let Request::Sync { point, .. } = *request {
             let index = usize::try_from(point).ok();
-            let Some(n) = index.and_then(|index| self.state.syncs.get_mut(index)) else {
+            let Some(n) = index.and_then(|index| self.state.syncs.get(index)) else {
                 return Ok(None);
             };
             let len = wire::sync(self.request, seq, point, SyncSeq::new(*n))?;
-            *n = n.wrapping_add(1);
             return Ok(Some(len));
         }
         let mut wr = BufWriter::new(self.request);
@@ -460,7 +486,7 @@ impl CallTable<'_> {
     /// Whether [poll_send](Self::poll_send) has something to send.
     pub fn has_message(&self) -> bool {
         match self.state.phase {
-            Phase::Idle => false,
+            Phase::Idle | Phase::Unsendable => false,
             Phase::Ready => true,
             Phase::Sent => self.entries.iter().any(Entry::is_to_be_asked),
         }
@@ -472,7 +498,7 @@ impl CallTable<'_> {
         let is_it = |entry: &&Entry| entry.node.map(u32::from) == Some(node.0.0);
         match self.entries.iter().find(is_it)?.built {
             Built::Known(line, revision) => Some(WireVersion::new(line.into(), revision.into())),
-            Built::Unknown | Built::Asked => None,
+            Built::Unknown | Built::Asked | Built::Untold => None,
         }
     }
 
@@ -483,12 +509,17 @@ impl CallTable<'_> {
         let sent = state.current?;
         let priority = state.priority?;
         match state.phase {
-            Phase::Idle => None,
+            Phase::Idle | Phase::Unsendable => None,
             Phase::Ready => {
-                state.phase = Phase::Sent;
+                state.phase = Phase::Unsendable;
                 let message = self.request.get(..state.len.into())?;
-                // a message longer than the loop's buffer is not sent: the caller's deadline ends the request
                 out.get_mut(..message.len())?.copy_from_slice(message);
+                state.phase = Phase::Sent;
+                // the nodes count the numbers they miss: one that is not sent uses none
+                let point = sent.point.map(usize::from);
+                if let Some(n) = point.and_then(|point| state.syncs.get_mut(point)) {
+                    *n = n.wrapping_add(1);
+                }
                 Some(Outgoing {
                     to: sent.to,
                     priority,
@@ -514,6 +545,13 @@ impl CallTable<'_> {
         }
     }
 
+    /// The medium has no address for the request that [poll_send](Self::poll_send) gave last: it was not sent.
+    pub fn no_address(&mut self) {
+        if self.state.phase == Phase::Sent {
+            self.state.phase = Phase::Unsendable;
+        }
+    }
+
     /// Takes a message from `from`, a node with an id. `true` when the task that waits may go on.
     pub fn receive(&mut self, from: NodeId, message: &[u8]) -> bool {
         let Ok(node) = u16::try_from(from.0.0) else {
@@ -523,11 +561,8 @@ impl CallTable<'_> {
             Some(Heard::Value { seq, data }) => (seq, Said::Value, data),
             Some(Heard::Refused { seq, why, error }) => match error {
                 Some(error) => {
-                    let said = Said::Failed {
-                        err_seq: error.err_seq,
-                        is_whole: error.kind.len() <= self.answer_len,
-                    };
-                    (seq, said, error.kind)
+                    let err_seq = error.err_seq;
+                    (seq, Said::Failed { err_seq }, error.kind)
                 }
                 None => (seq, Said::Refused(why), &[][..]),
             },
@@ -538,7 +573,10 @@ impl CallTable<'_> {
             None => return false,
         };
         if seq % 2 == 1 {
-            return matches!(said, Said::Value) && self.info(node, bytes);
+            return match said {
+                Said::Value => self.info(node, bytes),
+                _ => self.untold(node),
+            };
         }
         let is_seq = |sent: &Option<Sent>| sent.filter(|sent| u32::from(sent.seq) == seq);
         let state = &mut *self.state;
@@ -553,6 +591,7 @@ impl CallTable<'_> {
             return false;
         };
         let entry = &mut self.entries[index];
+        entry.forget_old();
         // a node that is asked alone tells it doesn't have the role, others say nothing
         let has_role =
             !matches!(said, Said::Refused(why) if why == wire::Refusal::TraitNotHere as u8);
@@ -574,13 +613,13 @@ impl CallTable<'_> {
         entry.len = u16::try_from(bytes.len()).unwrap_or(u16::MAX);
         match place.get_mut(..bytes.len()) {
             Some(place) => place.copy_from_slice(bytes),
-            None if matches!(said, Said::Value) => entry.said = Said::TooLong,
-            None => {}
+            None => entry.said = Said::TooLong,
         }
         true
     }
 
-    /// The hash in a heartbeat: a node that got other firmware since is asked for its info again.
+    /// The hash in a heartbeat: a node that got other firmware since is asked for its info again. What it said to the
+    /// request under way was in the terms of the old one.
     fn alive(&mut self, node: u16, hash: ApiHashBits) {
         let entry = self
             .entries
@@ -590,11 +629,21 @@ impl CallTable<'_> {
             && entry.is_known()
             && entry.api_hash != hash
         {
-            *entry = Entry {
-                node: Some(node),
-                ..Entry::FREE
-            };
+            entry.built = Built::Unknown;
+            entry.said = Said::Nothing;
+            entry.is_changed = true;
         }
+    }
+
+    /// `node` refused to tell its info: `true` when its answer is settled with that.
+    fn untold(&mut self, node: u16) -> bool {
+        let mut entries = self.entries.iter_mut();
+        let asked = entries.find(|entry| entry.node == Some(node) && entry.built == Built::Asked);
+        let Some(entry) = asked else {
+            return false;
+        };
+        entry.built = Built::Untold;
+        true
     }
 
     /// The info of `node`; `true` when its answer counts from now on.
@@ -631,6 +680,11 @@ impl CallTable<'_> {
     /// Whether the request went out; also when it ended.
     pub fn is_sent(&self, id: CallId) -> bool {
         self.sent(id).is_none() || self.state.phase == Phase::Sent
+    }
+
+    /// Whether the request can't be sent, however long the task waits.
+    pub fn is_unsendable(&self, id: CallId) -> bool {
+        self.sent(id).is_some() && self.state.phase == Phase::Unsendable
     }
 
     /// Whether no more answers are waited for: every member of the group answered, the one node, or every node known to
@@ -674,14 +728,14 @@ impl CallTable<'_> {
         let bytes = bytes.get(..entry.len.into());
         let answer = match (entry.built, entry.said) {
             (_, Said::Nothing) => Answer::Missing,
-            (Built::Unknown | Built::Asked, _) => Answer::VersionUnknown,
+            (Built::Unknown | Built::Asked | Built::Untold, _) => Answer::VersionUnknown,
             (Built::Known(line, revision), _) if !self.is_compatible(line, revision) => {
                 Answer::Incompatible(WireVersion::new(line.into(), revision.into()))
             }
             (_, Said::Value) => Answer::Value(bytes.unwrap_or_default()),
-            (_, Said::Failed { err_seq, is_whole }) => Answer::Failed {
+            (_, Said::Failed { err_seq }) => Answer::Failed {
                 err_seq,
-                kind: bytes.filter(|_| is_whole),
+                kind: bytes.unwrap_or_default(),
             },
             (_, Said::Refused(why)) => Answer::Refused(why),
             (_, Said::TooLong) => Answer::TooLong(entry.len),

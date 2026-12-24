@@ -111,7 +111,10 @@ pub(crate) fn item_head(
         wr.write_unib32(gid.id.0)?;
     }
     item_path(wr, path)?;
-    wr.align_byte();
+    // a read has no data to follow
+    if kind != kind::READ {
+        wr.align_byte();
+    }
     Ok(())
 }
 

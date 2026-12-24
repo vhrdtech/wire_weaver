@@ -210,12 +210,12 @@ dispatch-golden-update:
     DISPATCH_GOLDEN=update cargo nextest run -p dispatch_golden corpus client_requests
 
 # Observe cells under miri: the ring's writer and reader on two threads over many interleavings (about a minute), and
-# the slots of the client for firmware (CLT-14): a dropped call, the loop and the caller on two threads;
+# the slots and rings of the client for firmware (CLT-14, CLT-127): a dropped call, the loop and the caller on two threads;
 # shrink_wrap's SeriesCells round trips run under miri in its own repository (`just miri` there)
 miri:
     cargo +nightly-2026-11-19 miri test -p ww_stream --features std --lib in_place
     MIRIFLAGS="-Zmiri-many-seeds=0..16" cargo +nightly-2026-11-19 miri test -p ww_stream --features std --lib cells_tests
-    MIRIFLAGS="-Zmiri-many-seeds=0..8" cargo +nightly-2026-11-19 miri test -p ww_device --features client --lib client::slot
+    MIRIFLAGS="-Zmiri-many-seeds=0..8" cargo +nightly-2026-11-19 miri test -p ww_device --features client-streams --lib -- client::slot client::ring client::lend
 
 # ww_settings power cuts at every step of every write and erase (release; `just test` samples them in debug)
 test-power-cut:
@@ -259,6 +259,9 @@ check-core:
     @cargo check -p ww_device --features=defmt,embassy-time,timed,chorus
     @cargo check -p ww_device --features=defmt,embassy-time,timed,chorus,urgent,waiting
     @cargo check -p ww_device --features=defmt,embassy-net,ws,udp
+    # firmware's client: its routes, and a bus node that asks others, on a core without compare-and-swap (CLT-127, CLT-130)
+    @cargo check -p ww_device -p ww_stream --features ww_device/client-streams,ww_device/embassy-time,ww_device/defmt,portable-atomic/critical-section --target thumbv6m-none-eabi
+    @cargo check -p ww_device --features client,chorus,embassy-time,defmt --target thumbv6m-none-eabi
     # the sensor packet example as the node's firmware builds it: no_std, no allocator
     @cargo check -p sensor_packet --no-default-features --target thumbv6m-none-eabi
 
@@ -611,6 +614,11 @@ test-fuzz-smoke:
 [working-directory('fuzz')]
 fuzz-client-receive:
     cargo +nightly-2026-11-19 fuzz run client-receive corpus/client-receive seeds/client-receive -- -max_len=1024
+
+# Fuzz what a bus node that asks others takes from them (CLT-130)
+[working-directory('fuzz')]
+fuzz-bus-caller:
+    cargo +nightly-2026-11-19 fuzz run bus-caller corpus/bus-caller seeds/bus-caller -- -max_len=1024
 
 # Fuzz the link setup hello (EVO-23)
 [working-directory('fuzz')]

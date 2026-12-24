@@ -270,6 +270,7 @@ blinky = { version = "0.1.0", path = "./examples/blinky" }
 blinky_api = { version = "0.1.0", path = "./examples/blinky_api" }
 blinky_api_evolved = { package = "blinky_api", version = "0.1.1", path = "./examples/blinky_api_evolved" }
 blinky_device = { version = "0.1.0", path = "./examples/blinky_device", default-features = false }
+board_peers_api = { version = "0.1.0", path = "./tests/board_peers_api", default-features = false }
 book_outputs = { version = "0.1.0", path = "./tests/book_outputs" }
 boot_api = { version = "0.1.0", path = "./examples/boot_api", default-features = false }
 bounded_api = { version = "0.1.0", path = "./tests/bounded_api" }

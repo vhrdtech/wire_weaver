@@ -68,6 +68,11 @@ impl LevelPath {
         }
     }
 
+    /// The path of an item without an index, or of an array itself.
+    pub(crate) fn of_id(&self) -> Self {
+        self.with(0)
+    }
+
     fn with(&self, id: u32) -> Self {
         let mut path = self.clone();
         path.ids.push(id);

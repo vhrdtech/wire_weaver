@@ -1277,9 +1277,11 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   buffers the caller gives. First users: a bootloader, and nodes on a CAN bus that call each other (TR-6, TR-28). Done:
   the description of the requests it is built on (CLT-117), the host side of a link and the request table, shared with
   the PC (CLT-118), and the blocking client, `client = "embedded", use_async = false`: calls, property reads and writes
-  over any `PacketSink`, UART included, with the bytes of the PC's client. Missing: the async client with a static pool,
-  clients inside `Server`, streams, observed properties, sinks, keyed arrays and mounts. Pointers: `ww_device::client`,
-  `tests/embedded_client`, `examples/boot_loader`, `just client-budget`.
+  over any `PacketSink`, UART included, with the bytes of the PC's client. With `use_async = true` each call is a
+  future: requests and answers lie in a `static` `Peer`, a dropped call frees its slot, `Client` is the loop of a board
+  that only calls, and `Server::with_peers` that of one that is called too. Missing: streams, observed properties,
+  sinks, keyed arrays and mounts. Pointers: `ww_device::client`, `tests/embedded_client`, `tests/board_peers`,
+  `examples/boot_loader`, `just client-budget`.
 - ✅ **CLT-15 Multi read/write/call** · `v0.5.x` — Servers with `multi_req = true` answer a multi read, call or
   write per index, and clients send one as a tuple, across an array's indices or through `DynResource`. Deferred
   methods inside a multi request are refused with `OperationNotSupported`. See `docs/api/multi_requests.md`,

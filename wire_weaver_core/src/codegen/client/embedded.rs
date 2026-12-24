@@ -1,5 +1,6 @@
 //! The client of firmware, `client = "embedded"` (CLT-14): a struct per trait level whose methods prepare a request
-//! of the level's `request` module (CLT-117) on `ww_device::client::blocking::Client`. No `std`, no allocator.
+//! of the level's `request` module (CLT-117): on `ww_device::client::blocking::Client`, or, for async firmware, on the
+//! slots of a `ww_device::client::Peer`. No `std`, no allocator.
 //!
 //! Streams, observed properties, sinks, keyed arrays and mounts have no method yet: only their requests are described.
 
@@ -8,6 +9,7 @@ use quote::{format_ident, quote};
 use ww_self::errors::method_err_ty;
 use ww_self::{
     ApiItemKindOwned, ApiItemOwned, ApiLevelOwned, ArgumentOwned, Multiplicity, PropertyAccess,
+    TypeOwned,
 };
 use ww_version::WireVersion;
 
@@ -21,10 +23,20 @@ use crate::codegen::index_chain::IndexChain;
 use crate::codegen::ty_def::{TyPos, ty_def, ty_def_by_idx};
 use crate::codegen::util;
 
+/// What the methods of a client return.
+#[derive(Copy, Clone, PartialEq)]
+pub(crate) enum Front {
+    /// A call of `ww_device::client::blocking`, which runs the link itself.
+    Blocking,
+    /// A future (`ww_device::client::Call`), which waits for the loop.
+    Async,
+}
+
 /// Generates the client struct named by `client_struct_path`, a plain identifier.
-pub(crate) fn blocking_client(
+pub(crate) fn embedded_client(
     api_bundle: &CodegenBundle,
     config: &GenClientConfigRaw,
+    front: Front,
 ) -> Result<TokenStream, String> {
     let ident = config
         .client_struct_path
@@ -48,9 +60,13 @@ pub(crate) fn blocking_client(
     };
     let root_mod = util::mod_name(root, api_bundle);
     let path = LevelPath::new(IndexChain::new(), None);
-    let level = level_client(&requests, root, &path, None, Some(ident));
-    let len_consts = request::len_consts(&root_mod, config.slot_len);
-    let message_len = message_len(&root_mod, config.slot_len);
+    let level = level_client(&requests, front, root, &path, None, Some(ident));
+    let (slot_len, message_len) = match front {
+        Front::Blocking => (config.slot_len, message_len(&root_mod, config.slot_len)),
+        // the author of a `Peer` needs it
+        Front::Async => (config.slot_len.or(Some(SlotLen::Auto)), quote! {}),
+    };
+    let len_consts = request::len_consts(&root_mod, slot_len);
     let (full_gid, ..) = trait_gid_paths(api_bundle, root);
     let wire = wire_version(wire);
     let link_doc = format!(
@@ -115,6 +131,7 @@ fn wire_version(wire: WireVersion) -> TokenStream {
 /// below. `since` is the wire version the level exists from.
 fn level_client(
     cx: &Requests,
+    front: Front,
     level: &ApiLevelOwned,
     path: &LevelPath,
     since: Option<WireVersion>,
@@ -125,15 +142,17 @@ fn level_client(
     let source_marker = util::source_marker(level, api_bundle);
     let requests = request::level_requests(cx, level, path);
     // the root is kept and borrowed by its calls, a level below is made for one call, whose answer outlives it
-    let receiver = match root {
-        Some(_) => Receiver {
-            this: quote! { &mut self },
-            lifetime: quote! { '_ },
-        },
-        None => Receiver {
-            this: quote! { self },
-            lifetime: quote! { 'c },
-        },
+    // an async one is copied: the connection is in a static
+    let (this, lifetime) = match (front, root) {
+        (Front::Blocking, Some(_)) => (quote! { &mut self }, quote! { '_ }),
+        (Front::Blocking, None) => (quote! { self }, quote! { 'c }),
+        (Front::Async, Some(_)) => (quote! { &self }, quote! { 'p }),
+        (Front::Async, None) => (quote! { self }, quote! { 'p }),
+    };
+    let receiver = Receiver {
+        front,
+        this,
+        lifetime,
     };
     let mut methods = vec![];
     let mut below = vec![];
@@ -149,28 +168,40 @@ fn level_client(
         methods.push(method.generate());
         if matches!(item.kind, ApiItemKindOwned::Trait { .. }) {
             let level = item.get_as_level(api_bundle).expect("api level");
-            below.push(level_client(cx, level, &path.of_item(item), since, None));
+            below.push(level_client(
+                cx,
+                front,
+                level,
+                &path.of_item(item),
+                since,
+                None,
+            ));
         }
     }
     if reaches_staged(api_bundle, level) {
         let commit = format_ident!("commit_staged");
-        let chain = path.call(&commit, "path", false);
+        let request = RequestFn {
+            name: &commit,
+            params: quote! {},
+            chain: path.call(&commit, "path", false),
+            path_len: path.of_id().chain().len(),
+            ty: quote! { request::commit_staged::Commit },
+            since,
+            args: quote! { () },
+            borrows_args: false,
+            borrows_answer: false,
+        };
         let docs = [
             " Commit: the device applies the `#[staged]` properties written here and in the levels below since the \
              last commit, in the order they are declared."
                 .to_string(),
         ];
-        methods.push(receiver.request(
-            &docs,
-            &commit,
-            quote! {},
-            chain,
-            &quote! { request::commit_staged::Commit },
-            since,
-            quote! { () },
-        ));
+        methods.push(receiver.request(&docs, request));
     }
-    let client = client_struct(level, &mod_name, path, root, &methods);
+    let client = match front {
+        Front::Blocking => client_struct(level, &mod_name, path, root, &methods),
+        Front::Async => async_client_struct(level, &mod_name, path, root, &methods),
+    };
     quote! {
         pub mod #mod_name {
             #source_marker
@@ -264,6 +295,94 @@ fn client_struct(
     }
 }
 
+/// [client_struct] of an async client: a copyable handle.
+fn async_client_struct(
+    level: &ApiLevelOwned,
+    mod_name: &Ident,
+    path: &LevelPath,
+    root: Option<&Ident>,
+    methods: &[TokenStream],
+) -> TokenStream {
+    let client = quote! { ww_device::client };
+    let trait_name = &level.trait_name;
+    let Some(ident) = root else {
+        let ident = client_struct_name(&mod_name.to_string());
+        let index_chain = path.chain().struct_field_def();
+        let doc = format!(" `{trait_name}` of the device.");
+        return quote! {
+            #[doc = #doc]
+            #[allow(dead_code)]
+            #[must_use]
+            pub struct #ident<'p, C> {
+                #index_chain
+                pub(super) client: #client::Caller<'p, C>,
+            }
+
+            impl<C> Copy for #ident<'_, C> {}
+
+            impl<C> Clone for #ident<'_, C> {
+                fn clone(&self) -> Self {
+                    *self
+                }
+            }
+
+            #[allow(dead_code, clippy::wrong_self_convention)]
+            impl<'p, C: ww_device::Clock> #ident<'p, C> {
+                #(#methods)*
+            }
+        };
+    };
+    let doc = format!(
+        " Client of `{trait_name}` on a `ww_device::client::Peer`, whose loop runs elsewhere. A copy of it works in \
+         any task, several calls at a time."
+    );
+    quote! {
+        #[doc = #doc]
+        #[allow(dead_code)]
+        pub struct #ident<'p, C = ww_device::EmbassyClock> {
+            client: #client::Caller<'p, C>,
+        }
+
+        impl<C> Copy for #ident<'_, C> {}
+
+        impl<C> Clone for #ident<'_, C> {
+            fn clone(&self) -> Self {
+                *self
+            }
+        }
+
+        #[allow(dead_code)]
+        impl<'p, C: ww_device::Clock + Sync> #ident<'p, C> {
+            /// A client of the board `peer`, whose slots hold [`SLOT_LEN`] bytes at least.
+            pub fn new<const SLOTS: usize, const BYTES: usize>(
+                peer: &'p #client::Peer<SLOTS, BYTES, C>,
+            ) -> Self {
+                const {
+                    assert!(
+                        BYTES >= SLOT_LEN,
+                        "the slots of the peer are too short for this API, give it SLOT_LEN"
+                    );
+                }
+                Self {
+                    client: peer.caller(),
+                }
+            }
+
+            /// Waits until the link is up. The loop connects by itself, and again after the link was lost.
+            pub async fn connected(&self) {
+                self.client.connected().await
+            }
+
+            /// The link to the board: whether it is up, and why not.
+            pub fn link(&self) -> #client::Caller<'p, C> {
+                self.client
+            }
+
+            #(#methods)*
+        }
+    }
+}
+
 /// The revision `item` appeared in, when it is one of the root's wire version: only that one is known of the device.
 fn declared_since(
     api_bundle: &CodegenBundle,
@@ -280,40 +399,82 @@ fn declared_since(
 
 /// How the methods of a level's client take it.
 struct Receiver {
+    front: Front,
     this: TokenStream,
     /// How long a call borrows the connection.
     lifetime: TokenStream,
 }
 
+/// A method that prepares a request.
+struct RequestFn<'a> {
+    name: &'a Ident,
+    /// After `self`.
+    params: TokenStream,
+    /// Makes `index_chain`, `path_len` long.
+    chain: TokenStream,
+    path_len: usize,
+    /// The request's type in the level's `request` module.
+    ty: TokenStream,
+    since: Option<WireVersion>,
+    args: TokenStream,
+    /// Whether the arguments or the answer have a lifetime.
+    borrows_args: bool,
+    borrows_answer: bool,
+}
+
 impl Receiver {
-    /// The method `name` that prepares the request `ty` to the path `chain` makes, with `args`.
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "the parts of one signature, a struct would only rename them"
-    )]
-    fn request(
-        &self,
-        docs: &[String],
-        name: &Ident,
-        params: TokenStream,
-        chain: TokenStream,
-        ty: &TokenStream,
-        since: Option<WireVersion>,
-        args: TokenStream,
-    ) -> TokenStream {
-        let Self { this, lifetime } = self;
+    fn request(&self, docs: &[String], request: RequestFn) -> TokenStream {
+        let Self { this, lifetime, .. } = self;
+        let RequestFn {
+            name,
+            params,
+            chain,
+            path_len,
+            ty,
+            since,
+            args,
+            borrows_args,
+            borrows_answer,
+        } = request;
         let since = match since.map(wire_version) {
             Some(since) => quote! { Some(#since) },
             None => quote! { None },
         };
+        if self.front == Front::Blocking {
+            return quote! {
+                #(#[doc = #docs])*
+                pub fn #name(#this #params) -> ww_device::client::blocking::Call<#lifetime, 'b, #ty, L, C> {
+                    #chain
+                    self.client.request::<#ty>(&index_chain, #since, &#args)
+                }
+            };
+        }
+        let (generics, of_args) = if borrows_args {
+            (quote! { <'i> }, quote! { 'i })
+        } else {
+            (quote! {}, quote! { 'static })
+        };
+        let answer = if borrows_answer {
+            quote! { ww_device::client::InSlot }
+        } else {
+            quote! { ww_device::client::Owned }
+        };
         quote! {
             #(#[doc = #docs])*
-            pub fn #name(#this #params) -> ww_device::client::blocking::Call<#lifetime, 'b, #ty, L, C> {
+            pub fn #name #generics(
+                #this #params
+            ) -> ww_device::client::Call<#lifetime, #of_args, #ty, C, #answer, #path_len> {
                 #chain
-                self.client.request::<#ty>(&index_chain, #since, &#args)
+                self.client.request(index_chain, #since, #args)
             }
         }
     }
+}
+
+/// What of a request has a lifetime.
+struct Borrows {
+    args: bool,
+    answer: bool,
 }
 
 /// The methods of one item.
@@ -340,8 +501,12 @@ impl Method<'_, '_> {
                     let err_ty = method_err_ty(return_ty.as_ref(), self.cx.api_bundle);
                     docs.extend(error_list_doc(errors, err_ty, self.cx.api_bundle));
                 }
+                let borrows = Borrows {
+                    args: args.iter().any(|arg| self.is_lifetime(&arg.ty)),
+                    answer: return_ty.as_ref().is_some_and(|ty| self.is_lifetime(ty)),
+                };
                 let (params, args) = self.args(&ident, args);
-                self.request(&docs, &ident, "Call", params, args)
+                self.request(&docs, &ident, "Call", params, args, borrows)
             }
             ApiItemKindOwned::Property {
                 access,
@@ -359,6 +524,10 @@ impl Method<'_, '_> {
                         "Read",
                         quote! {},
                         quote! { () },
+                        Borrows {
+                            args: false,
+                            answer: self.is_lifetime(ty),
+                        },
                     ));
                 }
                 if matches!(
@@ -374,10 +543,15 @@ impl Method<'_, '_> {
                         ));
                     }
                     let name = format_ident!("write_{ident}");
-                    let ty = ty_def(self.cx.api_bundle, ty, false, TyPos::Arg)
+                    let borrows = Borrows {
+                        args: self.is_lifetime(ty),
+                        answer: write_err_ty.as_ref().is_some_and(|ty| self.is_lifetime(ty)),
+                    };
+                    let ty = ty_def(self.cx.api_bundle, ty, false, self.arg_pos())
                         .expect("a type the walker resolved");
                     let params = quote! { , #ident: #ty };
-                    methods.extend(self.request(&docs, &name, "Write", params, quote! { #ident }));
+                    let args = quote! { #ident };
+                    methods.extend(self.request(&docs, &name, "Write", params, args, borrows));
                 }
                 methods
             }
@@ -388,19 +562,37 @@ impl Method<'_, '_> {
         let valid_indices = self.is_array().then(|| {
             let name = format_ident!("{ident}_valid_indices");
             let docs = [format!(" Reads which elements `{ident}` has.")];
-            self.receiver.request(
-                &docs,
-                &name,
-                quote! {},
-                self.path.call(&ident, "array_path", false),
-                &quote! { request::#ident::ValidIndices },
-                self.since,
-                quote! { () },
-            )
+            let request = RequestFn {
+                name: &name,
+                params: quote! {},
+                chain: self.path.call(&ident, "array_path", false),
+                path_len: self.path.of_id().chain().len(),
+                ty: quote! { request::#ident::ValidIndices },
+                since: self.since,
+                args: quote! { () },
+                borrows_args: false,
+                borrows_answer: true,
+            };
+            self.receiver.request(&docs, request)
         });
         quote! {
             #of_kind
             #valid_indices
+        }
+    }
+
+    fn is_lifetime(&self, ty: &TypeOwned) -> bool {
+        self.cx
+            .api_bundle
+            .is_lifetime(ty)
+            .expect("a type the walker resolved")
+    }
+
+    /// How arguments are named: a blocking call writes them at once, an async one keeps them, for `'i`.
+    fn arg_pos(&self) -> TyPos {
+        match self.receiver.front {
+            Front::Blocking => TyPos::Arg,
+            Front::Async => TyPos::Def,
         }
     }
 
@@ -435,7 +627,7 @@ impl Method<'_, '_> {
             .map(|arg| Ident::new(&arg.ident, Span::call_site()))
             .collect();
         let tys = args.iter().map(|arg| {
-            ty_def(self.cx.api_bundle, &arg.ty, false, TyPos::Arg)
+            ty_def(self.cx.api_bundle, &arg.ty, false, self.arg_pos())
                 .expect("a type the walker resolved")
         });
         let params = quote! { #(, #idents: #tys)* };
@@ -458,21 +650,25 @@ impl Method<'_, '_> {
         ty: &str,
         params: TokenStream,
         args: TokenStream,
+        borrows: Borrows,
     ) -> TokenStream {
         let (item, ty) = (
             Ident::new(&self.item.ident, Span::call_site()),
             Ident::new(ty, Span::call_site()),
         );
         let index = self.index_param();
-        self.receiver.request(
-            docs,
+        let request = RequestFn {
             name,
-            quote! { #index #params },
-            self.path.call(&item, "path", self.is_array()),
-            &quote! { request::#item::#ty },
-            self.since,
+            params: quote! { #index #params },
+            chain: self.path.call(&item, "path", self.is_array()),
+            path_len: self.path.of_item(self.item).chain().len(),
+            ty: quote! { request::#item::#ty },
+            since: self.since,
             args,
-        )
+            borrows_args: borrows.args,
+            borrows_answer: borrows.answer,
+        };
+        self.receiver.request(docs, request)
     }
 
     /// The method that gives the client of the level below.
@@ -493,16 +689,25 @@ impl Method<'_, '_> {
         };
         let index = self.index_param();
         let chain = self.path.call(ident, "path", self.is_array());
-        let Receiver { this, lifetime } = self.receiver;
+        let Receiver {
+            front,
+            this,
+            lifetime,
+        } = self.receiver;
         // the root owns the connection, a level below has it borrowed already
-        let connection = if self.path.chain().is_empty() {
+        let is_borrowed = *front == Front::Blocking && self.path.chain().is_empty();
+        let connection = if is_borrowed {
             quote! { &mut self.client }
         } else {
             quote! { self.client }
         };
+        let of_client = match front {
+            Front::Blocking => quote! { <#lifetime, 'b, L, C> },
+            Front::Async => quote! { <#lifetime, C> },
+        };
         quote! {
             #(#[doc = #docs])*
-            pub fn #ident(#this #index) -> #mod_name::#client<#lifetime, 'b, L, C> {
+            pub fn #ident(#this #index) -> #mod_name::#client #of_client {
                 #chain
                 #mod_name::#client {
                     index_chain,

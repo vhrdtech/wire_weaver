@@ -141,6 +141,15 @@ impl<T: Time, W, S: Storage<T, W>> Requests<T, W, S> {
         self.waiting.iter().map(|(seq, r)| (seq, &r.waiter))
     }
 
+    /// Who waits, each with when its time is over.
+    pub fn deadlines<'s>(&'s self) -> impl Iterator<Item = (T, &'s W)>
+    where
+        W: 's,
+        T: 's,
+    {
+        self.waiting.iter().map(|(_, r)| (r.deadline, &r.waiter))
+    }
+
     /// The answer to `seq` arrived.
     pub fn answer(&mut self, seq: u32) -> Answer<W> {
         if let Some(request) = self.waiting.remove(seq) {

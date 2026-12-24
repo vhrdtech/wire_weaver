@@ -29,7 +29,7 @@ use core::convert::Infallible;
 use core::marker::PhantomData;
 
 use wire_weaver::shrink_wrap::DeserializeShrinkWrap;
-use ww_client_core::Transmit;
+use ww_client_core::{Span, Transmit};
 use ww_client_server::ResourceIndex;
 use ww_client_server::request::RequestInfo;
 use ww_client_server::ww_si::Millis;
@@ -338,7 +338,9 @@ impl<'b, L: Line, C: Clock> Client<'b, L, C> {
     /// Sends the prepared request and runs the loop until its answer is the message ready in the framer.
     fn run(&mut self, request: Prepared, timeout: Millis<u32>) -> Result<(), Failure> {
         let now = self.port.now();
-        self.port.session.sent(now, request.seq, timeout, ())?;
+        self.port
+            .session
+            .sent(now, request.seq, Span::from_millis(timeout), ())?;
         self.port.write_request(now, request.len)?;
         loop {
             match self.step()? {

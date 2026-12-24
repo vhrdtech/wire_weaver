@@ -12,6 +12,7 @@
 
 ### Features
 
+- `client = "embedded"` with `use_async = true`: each call of firmware is a future, several at once (CLT-14).
 - `client = "embedded"` with `use_async = false`: a blocking client for firmware, on `ww_device::client` (CLT-14).
 - `client = "requests"`: an API's requests described without a client, `std` or an allocator (CLT-117).
 - Every client but `bus_client` has `MAX_LEN`; `slot_len = "auto"` or a number adds `SLOT_LEN` (CLT-117).

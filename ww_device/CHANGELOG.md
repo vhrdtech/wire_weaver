@@ -13,6 +13,8 @@
 
 ### Features
 
+- `client::Peer` and `client::Client`: the async client of firmware, its calls in a static pool, freed when dropped (CLT-14).
+- `Server::with_peers`: a board that serves calls other boards over the same medium (CLT-14).
 - `client::blocking` (feature `client`): the blocking client of firmware, over any packet line (CLT-14).
 - `uart::blocking_line`, `BlockingUartSource` and `BlockingRead` (feature `client`): that client over a UART driver (CLT-14).
 - `uart`: `uart_server`, `UartSink`, `UartSource` and `BlockingUartSink` serve a host over a UART driver (TR-7).

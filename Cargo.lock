@@ -484,6 +484,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "board_peers"
+version = "0.1.0"
+dependencies = [
+ "board_peers_api",
+ "critical-section",
+ "embassy-futures",
+ "tokio",
+ "wire_weaver",
+ "ww_can_sim",
+ "ww_client_server",
+ "ww_device",
+ "ww_link",
+ "ww_si",
+]
+
+[[package]]
+name = "board_peers_api"
+version = "0.1.0"
+dependencies = [
+ "ww_api",
+ "ww_si",
+]
+
+[[package]]
 name = "book_examples"
 version = "0.1.0"
 dependencies = [
@@ -6649,6 +6673,7 @@ dependencies = [
 name = "ww_device"
 version = "0.19.1"
 dependencies = [
+ "critical-section",
  "defmt 1.1.1",
  "edge-http",
  "edge-ws",

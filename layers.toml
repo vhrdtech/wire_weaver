@@ -97,6 +97,8 @@ consts = { layer = "runtime" }
 consts_api = { layer = "runtime", no_std = true }
 counted_stream_api = { layer = "runtime", no_std = true }
 credit_sink = { layer = "runtime" }
+board_peers = { layer = "runtime" }
+board_peers_api = { layer = "runtime", no_std = true }
 credit_sink_api = { layer = "runtime" }
 cross_version = { layer = "runtime" }
 cross_version_api = { layer = "runtime", no_std = true }

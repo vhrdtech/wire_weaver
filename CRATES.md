@@ -79,6 +79,8 @@ This page lists the crates of the root workspace. The first table links each pub
 | [`blinky_dyn_py`](examples/blinky_dyn_py) | runtime | Python scripts of the blinky example, with wire_weaver_py of this checkout as the `wire_weaver` module |
 | [`blinky_evolved`](examples/blinky_evolved) | runtime | The blinky example after a change: the new host, and firmware of both versions simulated on a PC |
 | [`blinky_py`](examples/blinky_py) | runtime | Python wheel of the blinky example client |
+| [`board_peers`](tests/board_peers) | runtime | Tests the async client of firmware (CLT-14): dropped calls, full slots, timeouts, lost links, and two boards that call each other on CAN |
+| [`board_peers_api`](tests/board_peers_api) | runtime | Test API of tests/board_peers: two boards that call each other, with a method answered later (CLT-14) |
 | [`book_examples`](tests/book_examples) | runtime | The examples catalogue of the book: its pages, and the checks that keep it complete |
 | [`book_outputs`](tests/book_outputs) | runtime | Golden outputs of the book's examples: a test writes what a reader would see into docs/generated/ and fails when the file is stale |
 | [`book_protocol`](tests/book_protocol) | runtime | Golden outputs of the Nomicon's protocol chapters: request and stream bytes, and a credit sink's exchange |

@@ -260,13 +260,7 @@ fn api_inner(mut args: ApiArgs) -> Result<TokenStream, String> {
             "sub_level" => ClientModel::StdSubLevelClient,
             "bus_client" => ClientModel::StdBusClient,
             "requests" => ClientModel::Requests,
-            "embedded" if args.ext.use_async => {
-                return Err(
-                    "client = \"embedded\" is blocking so far: set use_async = false, in a ww_codegen! of its own next \
-                     to an async server"
-                        .into(),
-                );
-            }
+            "embedded" if args.ext.use_async => ClientModel::EmbeddedAsync,
             "embedded" => ClientModel::EmbeddedBlocking,
             _ => {
                 return Err(format!(
@@ -300,9 +294,12 @@ fn api_inner(mut args: ApiArgs) -> Result<TokenStream, String> {
                     "impl_local_trait: a call of a local trait has one answer, a bus client gets one per node".into(),
                 );
             }
-            if model == ClientModel::EmbeddedBlocking {
+            if matches!(
+                model,
+                ClientModel::EmbeddedBlocking | ClientModel::EmbeddedAsync
+            ) {
                 return Err(
-                    "impl_local_trait: a local trait is async, client = \"embedded\" is blocking"
+                    "impl_local_trait: a local trait is of the std client, client = \"embedded\" has none"
                         .into(),
                 );
             }

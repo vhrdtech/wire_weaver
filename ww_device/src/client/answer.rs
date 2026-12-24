@@ -1,11 +1,12 @@
 //! What an answer says, for every front end. [returned] knows no type of the API, so a client links it once;
 //! [decode] is there once for each set of types, not once for each method.
 
-use wire_weaver::shrink_wrap::{BufReader, DeserializeShrinkWrap, SerializeShrinkWrap};
+use wire_weaver::CommonError;
+use wire_weaver::shrink_wrap::{BufReader, BufWriter, DeserializeShrinkWrap, SerializeShrinkWrap};
 use ww_client_server::ErrorKindDiscriminants;
 use ww_client_server::util::{Reply, read_reply};
 
-use super::error::Failure;
+use super::error::{Failure, without_text};
 use super::{CallError, Refusal};
 use crate::fmt::warn;
 
@@ -53,6 +54,21 @@ pub(super) fn returned(event: &[u8]) -> Result<Returned<'_>, Failure> {
             Err(Failure::Malformed)
         }
     }
+}
+
+/// What is kept of an answer longer than the slot it goes to: a common error without its text, as [Returned::Common]
+/// reads it. Gives its length in `buf`, `None` for any other answer.
+///
+/// A typed detail is counted in a slot's length, so an error that doesn't fit has a text.
+#[inline(never)]
+pub(super) fn cut(event: &[u8], buf: &mut [u8]) -> Option<usize> {
+    let Ok(Returned::Common(mut rd)) = returned(event) else {
+        return None;
+    };
+    let error: CommonError<'_> = rd.read().ok()?;
+    let mut wr = BufWriter::new(buf);
+    wr.write(&without_text(error)).ok()?;
+    Some(wr.finish_and_take().ok()?.len())
 }
 
 /// Decodes the values of an answer. `is_result`: the value is a whole `Result`.

@@ -1,0 +1,25 @@
+[package]
+name = "board_peers"
+version = "0.1.0"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Tests the async client of firmware (CLT-14): dropped calls, full slots, timeouts, lost links, and two boards that call each other on CAN"
+
+[dev-dependencies]
+board_peers_api = { workspace = true, features = ["std"] }
+critical-section = { workspace = true, features = ["std"] }
+embassy-futures.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "sync", "time", "test-util"] }
+wire_weaver.workspace = true
+ww_can_sim = { workspace = true, features = ["ww_device"] }
+ww_client_server.workspace = true
+ww_device = { workspace = true, features = ["client"] }
+ww_link.workspace = true
+ww_si = { workspace = true, features = ["electrical", "time"] }
+
+[lints]
+workspace = true

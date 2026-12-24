@@ -19,6 +19,7 @@ use crate::fmt::{debug, error, info, warn};
 use crate::link::{
     LinkConfig, LinkEvent, LinkTable, Received, SendError, SessionEvent, SessionKey, Transmit,
 };
+use crate::peers::{NoPeers, PeerCalls, Served, Turn};
 use crate::time::Instant;
 #[cfg(feature = "timed")]
 use crate::timed::Timed;
@@ -31,8 +32,7 @@ pub trait Clock {
     fn wait_until(&self, at: Instant) -> impl Future<Output = ()>;
 }
 
-/// [Clock] using embassy-time.
-#[cfg(feature = "embassy-time")]
+/// [Clock] using embassy-time, with the feature `embassy-time`.
 #[derive(Copy, Clone, Default)]
 pub struct EmbassyClock;
 
@@ -129,6 +129,8 @@ enum ReadyKind {
 ///
 /// On a bus, `with_chorus` (feature `chorus`) gives the server the device's Chorus node: requests on Data1 then run
 /// through the same backend, with no session. A device that serves nothing else has no sessions, `N = 0`.
+///
+/// `with_peers` (feature `client`) adds the boards this one calls itself, over the same medium.
 pub struct Server<
     'a,
     Tx: MessageTx,
@@ -138,6 +140,7 @@ pub struct Server<
     const N: usize = 1,
     Q = NoTimed,
     H = NoChorus,
+    P = NoPeers,
 > {
     link: LinkTable<'a, Rx::Key, N>,
     out: Out<Tx, N>,
@@ -152,6 +155,8 @@ pub struct Server<
     timed: Q,
     /// The Chorus node (CBUS-3)
     bus: H,
+    /// The boards this one calls (CLT-14)
+    peers: P,
 }
 
 impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock> Server<'a, Tx, Rx, C> {
@@ -178,6 +183,7 @@ impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock> Server<'a, Tx, Rx, C> {
             medium: (),
             timed: NoTimed,
             bus: NoChorus,
+            peers: NoPeers,
         }
     }
 }
@@ -199,6 +205,7 @@ impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock, M: Copy, Q: TimedRequests, H>
             medium: self.medium,
             timed: self.timed,
             bus: self.bus,
+            peers: self.peers,
         }
     }
 }
@@ -252,6 +259,32 @@ impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock, M: Copy, const N: usize, Q, H>
         timed: Q,
         bus: H,
     ) -> &'s mut Self {
+        let parts = (timed, bus, NoPeers);
+        Self::init_with_peers(slot, config, tx, rx, clock, scratch, medium, parts)
+    }
+}
+
+impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock, M: Copy, const N: usize, Q, H, P>
+    Server<'a, Tx, Rx, C, M, N, Q, H, P>
+{
+    /// [init_with](Server::init_with) with what `with_peers` adds: `timed`, `bus` and `peers` in `parts`, the last a
+    /// `client::Peers` or [NoPeers].
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "what the constructors take, written in place"
+    )]
+    #[inline(always)]
+    pub fn init_with_peers<'s>(
+        slot: &'s mut MaybeUninit<Self>,
+        config: LinkConfig<'a>,
+        tx: Tx,
+        rx: Rx,
+        clock: C,
+        scratch: (&'a mut [u8], &'a mut [u8]),
+        medium: M,
+        parts: (Q, H, P),
+    ) -> &'s mut Self {
+        let (timed, bus, peers) = parts;
         // every field is written below: a new one fails to compile here until it is
         let _ = |s: Self| {
             let Server {
@@ -264,6 +297,7 @@ impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock, M: Copy, const N: usize, Q, H>
                 medium: _,
                 timed: _,
                 bus: _,
+                peers: _,
             } = s;
         };
         let max_message_len = rx.max_message_len();
@@ -284,6 +318,7 @@ impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock, M: Copy, const N: usize, Q, H>
             addr_of_mut!((*at).medium).write(medium);
             addr_of_mut!((*at).timed).write(timed);
             addr_of_mut!((*at).bus).write(bus);
+            addr_of_mut!((*at).peers).write(peers);
             slot.assume_init_mut()
         }
     }
@@ -316,6 +351,7 @@ impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock, M: Copy, const N: usize, H>
             medium: self.medium,
             timed: Timed::new(queue, shared),
             bus: self.bus,
+            peers: self.peers,
         }
     }
 }
@@ -356,6 +392,7 @@ impl<'a, Tx: MessageTx, Rx: MessageRx, C: Clock, M: Copy, const N: usize, Q>
             medium: self.medium,
             timed: self.timed,
             bus: Chorus::new(node, shared),
+            peers: self.peers,
         }
     }
 }
@@ -414,6 +451,7 @@ impl<
             medium: self.medium,
             timed: self.timed,
             bus: self.bus.with_discovery(discovery),
+            peers: self.peers,
         }
     }
 }
@@ -463,6 +501,7 @@ impl<
             medium: self.medium,
             timed: self.timed,
             bus: self.bus.with_time(time, clock),
+            peers: self.peers,
         }
     }
 }
@@ -499,6 +538,7 @@ impl<
             medium: self.medium,
             timed: self.timed,
             bus: crate::chorus::Bulking::new(self.bus, receiver, writer),
+            peers: self.peers,
         }
     }
 }
@@ -534,6 +574,7 @@ impl<
             medium: self.medium,
             timed: crate::waiting::Waiting::new(queue, self.timed),
             bus: self.bus,
+            peers: self.peers,
         }
     }
 
@@ -549,9 +590,88 @@ impl<
             medium,
             timed: self.timed,
             bus: self.bus,
+            peers: self.peers,
         }
     }
 
+    /// Calls `peers` too, over the medium it serves: a [Peer](crate::client::Peer) each, `static`s of the firmware.
+    /// Comes last, after everything else is set.
+    ///
+    /// ```ignore
+    /// let mut server = server.with_peers([THERMO.at(NodeId::new(12), thermo_client::link_config(random_u64))]);
+    /// ```
+    ///
+    /// The server's loop then keeps their links and sends the requests of every task. A handler can't await a call,
+    /// for this loop would have to send it: make the method `deferred` and answer from a task.
+    ///
+    /// The other board can send while this one does, and the loop doesn't read meanwhile. On CAN the driver has to
+    /// keep the frames in an interrupt: those of one request and one answer for each request in flight.
+    ///
+    /// # Panics
+    ///
+    /// When the medium can't receive the messages of link setup, [crate::client::LINK_MESSAGE_LEN_MAX] bytes.
+    #[cfg(feature = "client")]
+    pub fn with_peers<'p, const SLOTS: usize, const PEERS: usize>(
+        self,
+        peers: [crate::client::PeerLink<'p, Tx::Key, SLOTS>; PEERS],
+    ) -> ServerWithPeers<'a, 'p, Tx, Rx, C, M, N, Q, H, SLOTS, PEERS> {
+        assert!(
+            self.rx.max_message_len() >= crate::client::LINK_MESSAGE_LEN_MAX,
+            "a server with peers receives the messages of link setup"
+        );
+        Server {
+            link: self.link,
+            out: self.out,
+            rx: self.rx,
+            clock: self.clock,
+            scratch: self.scratch,
+            event_scratch: self.event_scratch,
+            medium: self.medium,
+            timed: self.timed,
+            bus: self.bus,
+            peers: crate::client::Peers::new(peers),
+        }
+    }
+}
+
+/// A [Server] that calls `PEERS` boards itself, see [with_peers](Server::with_peers).
+#[cfg(feature = "client")]
+pub type ServerWithPeers<
+    'a,
+    'p,
+    Tx,
+    Rx,
+    C,
+    M,
+    const N: usize,
+    Q,
+    H,
+    const SLOTS: usize,
+    const PEERS: usize,
+> = Server<
+    'a,
+    Tx,
+    Rx,
+    C,
+    M,
+    N,
+    Q,
+    H,
+    crate::client::Peers<'p, <Tx as MessageTx>::Key, <Tx as MessageTx>::PeerState, SLOTS, PEERS>,
+>;
+
+impl<
+    'a,
+    Tx: MessageTx,
+    Rx: MessageRx,
+    C: Clock,
+    M: Copy,
+    const N: usize,
+    Q: TimedRequests,
+    H: BusRequests<Rx::Key>,
+    P: PeerCalls<Tx::Key, Tx::PeerState>,
+> Server<'a, Tx, Rx, C, M, N, Q, H, P>
+{
     pub fn medium(&self) -> M {
         self.medium
     }
@@ -568,6 +688,11 @@ impl<
     /// The server's Chorus node, given with `with_chorus`.
     pub fn bus_mut(&mut self) -> &mut H {
         &mut self.bus
+    }
+
+    /// The boards this one calls, given with `with_peers`.
+    pub fn peers(&self) -> &P {
+        &self.peers
     }
 
     pub fn tx_mut(&mut self) -> &mut Tx {
@@ -600,6 +725,10 @@ impl<
             }
         };
         if !self.link.is_transport_up() {
+            // a write outside of `handle` can have found out
+            if P::CALLS {
+                self.peers.transport_down(clock.now());
+            }
             return match select(self.rx.wait_connected(), due).await {
                 Either::First(()) => Ready(ReadyKind::TransportUp),
                 Either::Second(()) => Ready(ReadyKind::Due),
@@ -622,6 +751,13 @@ impl<
             timer_at = Some(at);
             kind = ReadyKind::Timed;
         }
+        if P::CALLS
+            && let Some(at) = self.peers.poll_timeout()
+            && timer_at.is_none_or(|first| at < first)
+        {
+            timer_at = Some(at);
+            kind = ReadyKind::Timed;
+        }
         let timer = async {
             match timer_at {
                 Some(at) => wait_until(clock, at).await,
@@ -637,6 +773,8 @@ impl<
                 pending().await
             }
         };
+        // a call that a task made is sent in the same round
+        let turn = self.peers.or_changed(turn);
         let urgent = self.out.tx.wait_urgent();
         match select4(self.rx.wait_message(), timer, turn, urgent).await {
             Either4::First(Ok(())) => Ready(ReadyKind::Message),
@@ -663,7 +801,8 @@ impl<
     const N: usize,
     Q: TimedRequests,
     H: BusRequests<Rx::Key> + BusMedium<Rx::Key, Tx, Rx>,
-> Server<'a, Tx, Rx, C, M, N, Q, H>
+    P: PeerCalls<Tx::Key, Tx::PeerState>,
+> Server<'a, Tx, Rx, C, M, N, Q, H, P>
 {
     /// Act on what [wait](Self::wait) returned: link setup, requests to the backend, pings, flushes.
     /// Returns a session's link state change, if any; the next one, if several sessions changed at once, comes
@@ -695,6 +834,7 @@ impl<
                 self.out.loopback_sent = 0;
                 self.link.on_transport_up(now);
                 self.bus.clear();
+                self.peers.transport_up(now, self.rx.max_message_len());
             }
             ReadyKind::TransportDown => {
                 warn!("receive failed, transport down");
@@ -729,6 +869,8 @@ impl<
                         bus_reply = reply.map(InScratch::new);
                     } else if H::SERVES && matches!(addressed.to, Destination::Group(_)) {
                         debug!("a message of kind {} to a group, dropped", kind);
+                    } else if P::CALLS && self.peers.receive(now, key, kind, message) {
+                        // of a board this one calls, for one of its calls
                     } else {
                         let sent = core::mem::take(&mut self.out.loopback_sent);
                         match self.link.handle_message(now, key, kind, message) {
@@ -881,7 +1023,7 @@ impl<
                 self.out.tx.set_session(slot, None);
             }
         }
-        self.drain_transmit().await;
+        P::finish(self).await;
         if Tx::URGENT {
             self.send_urgent().await;
         }
@@ -951,6 +1093,49 @@ impl<
         if self.link.is_transport_up() && self.out.tx.write_urgent().await.is_err() {
             warn!("write failed, transport down");
             self.link.on_transport_down();
+        }
+    }
+
+    /// Does what the links to the boards this one calls need, and sends the calls of the tasks.
+    async fn call_peers(&mut self) {
+        let now = self.clock.now();
+        if !self.link.is_transport_up() {
+            self.peers.transport_down(now);
+            return;
+        }
+        if !self.peers.advance(now) {
+            return;
+        }
+        // what a session's host is still to get goes first, then the transmit side sends to none, as in `send_reply`
+        let mut written = Ok(());
+        let from = match self.out.to {
+            Some((slot, _)) => Some(slot),
+            None => Out::<Tx, N>::ONE_HOST.then_some(0),
+        };
+        if let Some(slot) = from {
+            written = self.out.tx.flush().await;
+            if written.is_ok() {
+                self.link.on_flushed(slot, now);
+            }
+        }
+        if written.is_ok() {
+            if let Some((slot, host)) = self.out.to.take() {
+                self.out.peers[slot] = self.out.tx.switch_to(host, Tx::PeerState::default());
+            }
+            let keys = core::array::from_fn::<_, N, _>(|slot| self.link.key(slot));
+            let served = Served {
+                keys: &keys,
+                states: &mut self.out.peers,
+            };
+            written = self
+                .peers
+                .transmit(&self.clock, &mut self.out.tx, self.scratch, served)
+                .await;
+        }
+        if written.is_err() {
+            warn!("write failed, transport down");
+            self.link.on_transport_down();
+            self.peers.transport_down(self.clock.now());
         }
     }
 
@@ -1295,6 +1480,34 @@ async fn send_reply<Tx: MessageTx<Key = K>, C: Clock, K: Copy + PartialEq, const
     if written.is_err() {
         warn!("write failed, transport down");
         link.on_transport_down();
+    }
+}
+
+impl<
+    'a,
+    Tx: MessageTx<Key = Rx::Key>,
+    Rx: MessageRx<Key: SessionKey>,
+    C: Clock,
+    M: Copy,
+    const N: usize,
+    Q: TimedRequests,
+    H: BusRequests<Rx::Key> + BusMedium<Rx::Key, Tx, Rx>,
+    P: PeerCalls<Tx::Key, Tx::PeerState>,
+> Turn for Server<'a, Tx, Rx, C, M, N, Q, H, P>
+{
+    #[inline(always)]
+    fn drain(&mut self) -> impl Future<Output = ()> {
+        self.drain_transmit()
+    }
+
+    async fn urgent(&mut self) {
+        if Tx::URGENT {
+            self.send_urgent().await;
+        }
+    }
+
+    fn calls(&mut self) -> impl Future<Output = ()> {
+        PollOutOfLine(self.call_peers())
     }
 }
 

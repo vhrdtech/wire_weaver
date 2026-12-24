@@ -41,6 +41,7 @@ pub mod chorus;
 pub mod client;
 pub mod link;
 pub mod mount;
+pub mod peers;
 #[cfg(feature = "rtt")]
 pub mod rtt;
 pub mod server;
@@ -67,9 +68,7 @@ pub use link::{
     DeviceLink, DownReason, LinkConfig, LinkEvent, LinkTable, PeerMeta, PeerVersion, SendError,
     SessionEvent, SessionKey,
 };
-#[cfg(feature = "embassy-time")]
-pub use server::EmbassyClock;
-pub use server::{Clock, Ready, Server, Sink};
+pub use server::{Clock, EmbassyClock, Ready, Server, Sink};
 pub use time::Instant;
 pub use transport::{
     Addressed, Destination, FrameKey, FrameMeta, FramedRx, FramedTx, MessageRx, MessageTx,

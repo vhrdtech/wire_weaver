@@ -230,7 +230,7 @@ The codegen pipeline (read `wire_weaver_derive`, then `wire_weaver_core`):
   `GetResult`/`SetResult`. Generated server code is IO-free; transport is separate.
 - **`wire_weaver_client/`**: the `std` client runtime (event loop, `Commander`, the dynamic client); host
   transports (USB, RTT, WebSocket, UDP, local socket, in-process, hub) are `Transport` impls behind features
-  (`event_loop/transport.rs`). Firmware has a client of its own, `client = "embedded"` on `ww_device::client` (CLT-14), blocking only so far;
+  (`event_loop/transport.rs`). Firmware has a client of its own, `client = "embedded"` on `ww_device::client` (CLT-14), blocking and async;
   `client = "requests"` generates only the request description every client is built on, for firmware (CLT-117).
 - **`ww_quantity/`**: `ww_si` quantities known only from introspection data (`DynUnit`, `DynQuantity`, text input),
   for the dynamic client, `ww`, Python and `ww_json`; free of the client runtime (`tests/layers_lint`).

@@ -2,6 +2,7 @@
 
 use core::convert::Infallible;
 
+use wire_weaver::ww_api::ww_error::Detail;
 use wire_weaver::{CommonError, DisconnectReason, shrink_wrap};
 use ww_client_server::ErrorKindDiscriminants;
 use ww_client_server::ww_si::Bytes;
@@ -52,8 +53,56 @@ pub enum CallError<'i, E, D = Infallible> {
         /// The longest message that fits.
         max: Bytes<u32>,
     },
-    /// The answer isn't what this API says, or an argument is out of its range.
+    /// The answer isn't what this API says, or is longer than a slot whose `slot_len` was given by hand; or an argument
+    /// is out of its range.
     Malformed,
+}
+
+impl<E, D> CallError<'_, E, D> {
+    /// The same error without what it borrows from the answer: the text of a common error. Its typed detail stays.
+    pub(super) fn into_static(self) -> CallError<'static, E, D> {
+        match self {
+            Self::Common(error) => CallError::Common(without_text(error)),
+            Self::Api(error) => CallError::Api(error),
+            Self::Refused(refusal) => CallError::Refused(refusal),
+            Self::Timeout => CallError::Timeout,
+            Self::Disconnected(cause) => CallError::Disconnected(cause),
+            Self::NotConnected => CallError::NotConnected,
+            Self::Incompatible { ours, theirs } => CallError::Incompatible { ours, theirs },
+            Self::Generation(mismatch) => CallError::Generation(mismatch),
+            Self::NotInRevision { since } => CallError::NotInRevision { since },
+            Self::NoFreeSlot => CallError::NoFreeSlot,
+            Self::TooLong { len, max } => CallError::TooLong { len, max },
+            Self::Malformed => CallError::Malformed,
+        }
+    }
+}
+
+/// A common error with every text left empty.
+pub(super) fn without_text<D>(error: CommonError<'_, D>) -> CommonError<'static, D> {
+    let bare = |detail| match detail {
+        Detail::Typed(detail) => Detail::Typed(detail),
+        _ => Detail::text(""),
+    };
+    match error {
+        CommonError::Unsupported => CommonError::Unsupported,
+        CommonError::InvalidArgument { arg, reason } => CommonError::InvalidArgument {
+            arg,
+            reason: bare(reason),
+        },
+        CommonError::InUse { by } => CommonError::InUse { by: bare(by) },
+        CommonError::Busy => CommonError::Busy,
+        CommonError::WrongState { reason } => CommonError::WrongState {
+            reason: bare(reason),
+        },
+        CommonError::NoPower { rail } => CommonError::NoPower { rail: bare(rail) },
+        CommonError::Refused { reason } => CommonError::Refused {
+            reason: bare(reason),
+        },
+        CommonError::Timeout => CommonError::Timeout,
+        CommonError::Fault { code } => CommonError::Fault { code },
+        CommonError::Unknown(discriminant) => CommonError::Unknown(discriminant),
+    }
 }
 
 /// Why the link ended.
@@ -66,6 +115,8 @@ pub enum DisconnectCause {
     Silent,
     /// The line's driver failed.
     Line,
+    /// This side ended it: the loop was stopped, or the device sent something that can't be read.
+    Client,
 }
 
 /// A request refused by the device's generated code.

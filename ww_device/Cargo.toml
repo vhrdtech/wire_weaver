@@ -47,7 +47,7 @@ timed = ["ww_client_server/timed"]
 # the bus API on Data1: `with_chorus` gives a server its node (CBUS-3)
 chorus = ["dep:ww_chorus"]
 # the client for firmware: what `ww_codegen!(.., client = "embedded")` runs on (CLT-14)
-client = ["dep:ww_client_core"]
+client = ["dep:critical-section", "dep:ww_client_core"]
 # urgent events that pass a split message on CAN: `CanSink::with_urgent` takes a queue of them (TR-35)
 urgent = ["dep:embassy-sync"]
 # requests served by priority: `with_waiting` gives a server its queue (SRV-44)
@@ -56,6 +56,8 @@ waiting = []
 model = ["ww_self/std", "dep:ww_error", "ww_error/std"]
 
 [dependencies]
+# the slots of the async client
+critical-section = { workspace = true, optional = true }
 defmt = { workspace = true, optional = true }
 edge-http = { workspace = true, optional = true }
 edge-ws = { workspace = true, optional = true }

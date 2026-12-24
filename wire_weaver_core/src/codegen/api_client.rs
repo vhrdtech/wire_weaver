@@ -121,6 +121,8 @@ pub enum ClientModel {
     /// `client_struct_path` (a plain identifier) is generated too, over `ww_device::client::blocking`. No `std`, no
     /// allocator: calls, property reads and writes.
     EmbeddedBlocking,
+    /// The same for async firmware: each call a future, in the slots of a `ww_device::client::Peer`.
+    EmbeddedAsync,
 }
 
 /// Determines which resource path will be used in generated client code
@@ -153,8 +155,13 @@ pub fn gen_client(
     if config.model == ClientModel::Requests {
         return requests_only(api_bundle, &config);
     }
-    if config.model == ClientModel::EmbeddedBlocking {
-        return embedded::blocking_client(api_bundle, &config).unwrap_or_else(|e| {
+    let embedded = match config.model {
+        ClientModel::EmbeddedBlocking => Some(embedded::Front::Blocking),
+        ClientModel::EmbeddedAsync => Some(embedded::Front::Async),
+        _ => None,
+    };
+    if let Some(front) = embedded {
+        return embedded::embedded_client(api_bundle, &config, front).unwrap_or_else(|e| {
             let msg = format!("client = \"embedded\": {e}");
             quote! { compile_error!(#msg); }
         });

@@ -46,6 +46,10 @@ impl LinkConfig {
         }
     }
 
+    pub(super) const fn call_timeout(&self) -> Millis<u32> {
+        self.call_timeout
+    }
+
     /// How long a device has to answer the hello and to set the link up: 1 s unless changed.
     #[must_use]
     pub const fn with_setup_timeout(mut self, timeout: Millis<u32>) -> Self {
@@ -63,11 +67,21 @@ impl LinkConfig {
 
 /// What is known of the device since link setup.
 #[derive(Copy, Clone, Debug)]
-struct Peer {
+pub(super) struct Device {
     wire: WireVersion,
     /// The longest message both sides take.
-    message_len_max: u32,
+    pub(super) message_len_max: u32,
     accumulation: Micros<u16>,
+}
+
+impl Device {
+    /// Whether it has an item of the wire version `since`.
+    pub(super) fn check(&self, since: Option<WireVersion>) -> Result<(), Failure> {
+        match since {
+            Some(since) if since > self.wire => Err(Failure::NotInRevision { since }),
+            _ => Ok(()),
+        }
+    }
 }
 
 /// What a received message was.
@@ -116,7 +130,7 @@ pub(super) struct Session<W, const SLOTS: usize> {
     tx: LinkTx<u64>,
     requests: Requests<u64, W, Arrays<SLOTS>>,
     numbers: SeqNumbers,
-    peer: Option<Peer>,
+    device: Option<Device>,
     /// When link setup has to be done.
     setup_by: Option<u64>,
 }
@@ -130,7 +144,7 @@ impl<W, const SLOTS: usize> Session<W, SLOTS> {
             tx: LinkTx::new(),
             requests: Requests::default(),
             numbers: SeqNumbers::new(),
-            peer: None,
+            device: None,
             setup_by: None,
         }
     }
@@ -161,7 +175,7 @@ impl<W, const SLOTS: usize> Session<W, SLOTS> {
     /// The link is gone, and with it every request. A disconnect that waits is still sent.
     pub(super) fn stop(&mut self) {
         self.rx.stop();
-        self.peer = None;
+        self.device = None;
         self.setup_by = None;
         while self.requests.pop().is_some() {}
         while self.requests.pop_late().is_some() {}
@@ -193,7 +207,7 @@ impl<W, const SLOTS: usize> Session<W, SLOTS> {
         let received = self
             .rx
             .handle(now, kind, message, |info| match info.user_api_wire {
-                Some(wire) if same_line(&config.version, ours, &info) => Ok(Peer {
+                Some(wire) if same_line(&config.version, ours, &info) => Ok(Device {
                     wire,
                     message_len_max: info.dev_max_message_len.min(message_len_max),
                     accumulation: Micros::new(info.packet_accumulation_time_us),
@@ -202,9 +216,9 @@ impl<W, const SLOTS: usize> Session<W, SLOTS> {
             });
         match received {
             Ok(Received::Data(event)) => return Ok(self.answer(event)),
-            Ok(Received::DeviceInfo(peer)) => {
-                if self.tx.device_info(peer.accumulation) {
-                    self.peer = Some(peer);
+            Ok(Received::DeviceInfo(device)) => {
+                if self.tx.device_info(device.accumulation) {
+                    self.device = Some(device);
                 }
             }
             Ok(Received::LinkReady) => {
@@ -218,7 +232,7 @@ impl<W, const SLOTS: usize> Session<W, SLOTS> {
             }
             Ok(Received::Dropped(dropped)) => warn!("dropped: {:?}", dropped),
             Ok(Received::Disconnected(reason)) => {
-                let theirs = self.peer.map(|peer| peer.wire);
+                let theirs = self.device.map(|device| device.wire);
                 let is_refused =
                     !self.rx.is_up() && reason == DisconnectReason::IncompatibleVersion;
                 let lost = self.lost(DisconnectCause::Device(reason));
@@ -320,14 +334,17 @@ impl<W, const SLOTS: usize> Session<W, SLOTS> {
 
     /// Whether a request for an item of the wire version `since` can go out.
     pub(super) fn check(&self, since: Option<WireVersion>) -> Result<(), Failure> {
-        let peer = self
-            .peer
-            .filter(|_| self.is_up())
-            .ok_or(Failure::NotConnected)?;
-        match since {
-            Some(since) if since > peer.wire => Err(Failure::NotInRevision { since }),
-            _ => Ok(()),
-        }
+        self.device().ok_or(Failure::NotConnected)?.check(since)
+    }
+
+    /// The device, once the link is up.
+    pub(super) fn device(&self) -> Option<Device> {
+        self.device.filter(|_| self.is_up())
+    }
+
+    /// A free request number. It is in use once [Self::sent] says so.
+    pub(super) fn number(&mut self, now: u64) -> Option<u32> {
+        self.requests.next_seq(now, &mut self.numbers, SEQ_MAX)
     }
 
     /// Writes a request into `scratch` under a number of its own. It is sent once [Self::sent] says so.
@@ -337,65 +354,23 @@ impl<W, const SLOTS: usize> Session<W, SLOTS> {
         request: &Request<'_>,
         scratch: &mut [u8],
     ) -> Result<Prepared, Failure> {
-        let seq = self
-            .requests
-            .next_seq(now, &mut self.numbers, SEQ_MAX)
-            .ok_or(Failure::NoFreeSlot)?;
-        let kind = match request.form {
-            RequestForm::Write => PlainKind::Write(&[]),
-            RequestForm::Commit => PlainKind::Commit,
-            RequestForm::Read | RequestForm::ReadIndices => PlainKind::Read,
-            // the generator makes no others
-            _ => PlainKind::Call(&[]),
-        };
-        let written = RequestWriter::new(scratch, seq, Priority::NORMAL, request.path, kind)
-            .and_then(|mut writer| {
-                request.args.write(writer.data())?;
-                Ok(writer.finish()?.len())
-            });
-        let written = self.check_len(written);
-        written.map(|len| Prepared { seq, len })
-    }
-
-    /// The length of a request that both sides take.
-    fn check_len(&self, written: Result<usize, shrink_wrap::Error>) -> Result<usize, Failure> {
+        let seq = self.number(now).ok_or(Failure::NoFreeSlot)?;
         let max = self
-            .peer
-            .map_or(self.message_len_max, |peer| peer.message_len_max);
-        match written {
-            Ok(len) => match u32::try_from(len) {
-                Ok(long) if long > max => Err(Failure::TooLong {
-                    len: Some(Bytes::new(long)),
-                    max: Bytes::new(max),
-                }),
-                _ => Ok(len),
-            },
-            Err(
-                e @ (shrink_wrap::Error::SubtypeOutOfRange
-                | shrink_wrap::Error::EnumVariantDisabled),
-            ) => {
-                warn!("an argument can't be sent: {:?}", e);
-                Err(Failure::Malformed)
-            }
-            Err(_) => Err(Failure::TooLong {
-                len: None,
-                max: Bytes::new(max),
-            }),
-        }
+            .device
+            .map_or(self.message_len_max, |device| device.message_len_max);
+        let len = write_request(scratch, seq, request, max)?;
+        Ok(Prepared { seq, len })
     }
 
-    /// The request `seq` goes out now: `waiter` waits for its answer.
+    /// The request `seq` goes out now: `waiter` waits `timeout` for its answer.
     pub(super) fn sent(
         &mut self,
         now: u64,
         seq: u32,
-        timeout: Millis<u32>,
+        timeout: u32,
         waiter: W,
     ) -> Result<(), Failure> {
-        match self
-            .requests
-            .insert(now, seq, Span::from_millis(timeout), waiter)
-        {
+        match self.requests.insert(now, seq, timeout, waiter) {
             Ok(_) => Ok(()),
             Err(_) => Err(Failure::NoFreeSlot),
         }
@@ -441,5 +416,98 @@ impl<W, const SLOTS: usize> Session<W, SLOTS> {
                 None
             }
         }
+    }
+}
+
+/// What only the async client needs: its requests are given up while others go on.
+impl<W, const SLOTS: usize> Session<W, SLOTS> {
+    /// The longest message the client can receive, from the next link setup on.
+    pub(super) fn set_message_len_max(&mut self, len: usize) {
+        self.message_len_max = u32::try_from(len).unwrap_or(u32::MAX);
+    }
+
+    /// How many requests wait for an answer.
+    pub(super) fn in_flight(&self) -> usize {
+        self.requests.iter().count()
+    }
+
+    /// Every request that waits, with when its time is over.
+    pub(super) fn deadlines(&self) -> impl Iterator<Item = (u64, &W)> {
+        self.requests.deadlines()
+    }
+
+    /// Gives up every request whose waiter is gone: its number is held back.
+    pub(super) fn abandon(&mut self, now: u64, is_gone: impl Fn(&W) -> bool) {
+        while let Some(seq) = {
+            let mut gone = self.requests.iter().filter(|(_, waiter)| is_gone(waiter));
+            gone.next().map(|(seq, _)| seq)
+        } {
+            self.requests.abandon(now, seq);
+        }
+    }
+
+    /// When to call [Self::handle_timeout] and [Self::expire] at the latest.
+    pub(super) fn poll_timeout(&self) -> Option<u64> {
+        [
+            self.rx.poll_timeout(),
+            self.tx.poll_timeout(),
+            self.requests.poll_timeout(),
+            self.setup_by,
+        ]
+        .into_iter()
+        .flatten()
+        .min()
+    }
+}
+
+/// Writes the number `seq` so that it ends where `buf` does, and gives its first byte; `None` when it doesn't fit.
+pub(super) fn write_seq(buf: &mut [u8], seq: u32) -> Option<usize> {
+    let mut bytes = [0; 5];
+    let mut wr = BufWriter::new(&mut bytes);
+    wr.write_uvlq32(seq).ok()?;
+    let seq = wr.finish_and_take().ok()?;
+    let start = buf.len().checked_sub(seq.len())?;
+    buf.get_mut(start..)?.copy_from_slice(seq);
+    Some(start)
+}
+
+/// Writes a request with the number `seq` into `buf` and gives its length, at most `max`, what both sides take.
+pub(super) fn write_request(
+    buf: &mut [u8],
+    seq: u32,
+    request: &Request<'_>,
+    max: u32,
+) -> Result<usize, Failure> {
+    let kind = match request.form {
+        RequestForm::Write => PlainKind::Write(&[]),
+        RequestForm::Commit => PlainKind::Commit,
+        RequestForm::Read | RequestForm::ReadIndices => PlainKind::Read,
+        // the generator makes no others
+        _ => PlainKind::Call(&[]),
+    };
+    let written = RequestWriter::new(buf, seq, Priority::NORMAL, request.path, kind).and_then(
+        |mut writer| {
+            request.args.write(writer.data())?;
+            Ok(writer.finish()?.len())
+        },
+    );
+    match written {
+        Ok(len) => match u32::try_from(len) {
+            Ok(long) if long > max => Err(Failure::TooLong {
+                len: Some(Bytes::new(long)),
+                max: Bytes::new(max),
+            }),
+            _ => Ok(len),
+        },
+        Err(
+            e @ (shrink_wrap::Error::SubtypeOutOfRange | shrink_wrap::Error::EnumVariantDisabled),
+        ) => {
+            warn!("an argument can't be sent: {:?}", e);
+            Err(Failure::Malformed)
+        }
+        Err(_) => Err(Failure::TooLong {
+            len: None,
+            max: Bytes::new(max),
+        }),
     }
 }

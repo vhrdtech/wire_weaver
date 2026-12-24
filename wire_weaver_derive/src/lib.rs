@@ -40,7 +40,9 @@ mod ww_trait;
 ///     * "embedded" - with `use_async = false`: a client for firmware, without `std` or an allocator (CLT-14),
 ///       generating the struct after `for`: calls, property reads and writes over any packet line, each ending in
 ///       `.blocking_call()`. Also emits `MESSAGE_LEN` for its buffers and `link_config(token)`; needs `ww_device`'s
-///       `client` feature. Streams, observed properties, sinks, keyed arrays and mounts have no method yet
+///       `client` feature. With `use_async = true` each call is a future (`.call().await`) in a slot of a
+///       `ww_device::client::Peer`, a `static`, and `SLOT_LEN` is emitted for it in place of `MESSAGE_LEN`. Streams,
+///       observed properties, sinks, keyed arrays and mounts have no method yet
 /// * slot_len = "auto" or a number - with any `client` but "sub_level" and "bus_client": emit `SLOT_LEN`, the bytes
 ///   of a slot for one request or its answer, without the text of a common error. "auto" computes it, a type without
 ///   a bound is then a compile error and the author gives the number. `MAX_LEN` is emitted without it too: the longest message with a common error's

@@ -136,6 +136,21 @@ A definition that cannot be put back is a compile error that names it. That happ
 definition with the signature the bundle names. `source_bundle!(root = "wire_v2::Thermo")` makes the bundle of one root
 of a crate with several.
 
+## Embedding the bundle of one type
+
+A program that lets another one show and edit its settings sends a description of one struct, not of a whole crate.
+The macro `type_bundle!(..)`, also in `ww_api`'s prelude, is an expression that gives the bundle of one struct or enum:
+
+```rust
+--8<-- "tests/source_bundle_api/src/lib.rs:type_bundle"
+```
+
+The bytes hold only the definitions that the type reaches, all in-line and with their docs. The path starts at the crate
+root. A type of another crate, or one with type or const parameters, is a compile error. The root of the bundle has no
+items, and its name is the type's name. `ApiBundleOwned::described_type` of `ww_self` finds the type by it. The reader
+first checks the bundle and fills in generic types with `ww_self::generics::prepare`, as for any bundle from outside. It
+then takes values apart with `ValueOwned`, or reads and writes them as JSON and TOML with the `Codec` of `ww_json`.
+
 ## The crate's wire version
 
 A writer that stores a crate's values names the crate's wire version beside them, as a tape's `TypeRef::wire` does.

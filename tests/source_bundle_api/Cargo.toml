@@ -24,6 +24,7 @@ ww_si = { workspace = true, features = ["time"] }
 
 [dev-dependencies]
 wire_weaver_core.workspace = true
+ww_json.workspace = true
 ww_snapshots.workspace = true
 
 [lints]

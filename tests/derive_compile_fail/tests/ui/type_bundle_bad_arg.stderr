@@ -1,0 +1,5 @@
+error: type_bundle! takes the path of a struct or an enum of this crate from its root, without arguments: `crate::settings::Text`
+ --> tests/ui/type_bundle_bad_arg.rs:2:43
+  |
+2 | const MODEL: &[u8] = ww_api::type_bundle!(self::Text);
+  |                                           ^^^^^^^^^^

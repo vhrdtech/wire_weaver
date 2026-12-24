@@ -5,7 +5,7 @@ use super::{
         CrateCache, CrateContext, Load, Scratch, find_root, get_trait, root_detail, root_wire,
     },
     settings_group,
-    ty::{convert_named_def, is_phantom_data},
+    ty::{convert_named_def, convert_ty, is_phantom_data},
     util::{
         collect_docs, get_short_name_attr, get_wire_attr, use_tree_globs, use_tree_names,
         use_tree_path_to,
@@ -264,6 +264,57 @@ pub(crate) fn load_root_in(
     })?;
     let docs = collect_docs(&entry.lib_rs_ast.attrs);
     snapshot_bundle(scratch, docs, vec![item], wire, settings, false)
+}
+
+/// What one struct or enum of the crate reaches, `path` from the crate root (`settings::Text`), other crates'
+/// definitions left out as in a snapshot (EVO-114). The type itself is in `detail`, which keeps it and its index through
+/// what is done to the bundle, until [name_described_type] moves it to the root's name.
+pub(crate) fn load_type_in(
+    crate_path: &Path,
+    path: &str,
+    scratch: &mut Scratch,
+) -> Result<(ApiBundleOwned, SourceNotes)> {
+    let (ty, wire) = scratch.walk(|scratch| {
+        let entry = CrateContext::load_all_features(crate_path, scratch)?;
+        let named: syn::Type = syn::parse_str(&format!("crate::{path}"))
+            .map_err(|e| anyhow!("`crate::{path}` is not the path of a type: {e}"))?;
+        let ty = convert_ty(&named, &entry, scratch).with_context(|| format!("`crate::{path}`"))?;
+        let TypeOwned::OutOfLine { type_idx } = &ty else {
+            return Err(anyhow!(
+                "`crate::{path}` is not a struct or an enum without type and const parameters"
+            ));
+        };
+        let of_this_crate = matches!(
+            scratch.root_bundle.types.get(type_idx.0 as usize),
+            Some(TypeLocationOwned::InLine {
+                crate_idx: UNib32(0),
+                ..
+            })
+        );
+        if !of_this_crate {
+            return Err(anyhow!(
+                "`crate::{path}` is a type of another crate: make its bundle there"
+            ));
+        }
+        Ok((ty, entry.wire))
+    })?;
+    let root = (wire, Some(ty), None, None);
+    snapshot_bundle(scratch, vec![], vec![], root, vec![], false)
+}
+
+/// Names the root of a bundle of [load_type_in] after its type, the one `detail` refers to, and takes out what is not
+/// about it: `detail` itself and the crate's moved types.
+pub(crate) fn name_described_type(bundle: &mut ApiBundleOwned) -> Result<()> {
+    let Some(TypeOwned::OutOfLine { type_idx }) = bundle.detail.take() else {
+        return Err(anyhow!("internal: a bundle of one type without the type"));
+    };
+    bundle.root.trait_name = match bundle.get_ty(type_idx.0)? {
+        (TypeOwned::Struct(s), _) => s.qualified_name(),
+        (TypeOwned::Enum(e), _) => e.qualified_name(),
+        _ => return Err(anyhow!("internal: the described type is no definition")),
+    };
+    bundle.moved_types = None;
+    Ok(())
 }
 
 /// The part of a whole-crate snapshot ([load_crate]) that is the API root `trait_name`, laid out as [load_root]'s:

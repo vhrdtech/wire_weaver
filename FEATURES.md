@@ -2207,6 +2207,13 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   as a git dependency of another workspace. `root = ".."` picks one root of a crate with several. Docs
   [snapshots](docs/evolution/snapshots.md#embedding-a-bundle-made-from-the-source); tests `tests/source_bundle_api`,
   `wire_weaver_core` `inlined::tests`.
+- ✅ **EVO-114 The bundle of one type embedded** · `v0.5` — `type_bundle!(crate::settings::Text)` in `ww_api`'s prelude is
+  a `&'static [u8]` expression: a bundle with only what one struct or enum reaches, in-line and with docs, made from the
+  source as EVO-89's is. Its root names the type and has no items; `ApiBundleOwned::described_type` finds it, and
+  `ww_json` reads and writes the type's values with it alone. A path not from the crate root, a type of another crate
+  and one with parameters are compile errors. Docs
+  [snapshots](docs/evolution/snapshots.md#embedding-the-bundle-of-one-type); tests `tests/source_bundle_api`,
+  `wire_weaver_core` `inlined::tests`, `wire_weaver_derive` `type_bundle::tests`, `tests/derive_compile_fail`.
 - ✅ **EVO-90 Snapshot sets embedded in rustc** · `v0.5` — `ww_api::snapshot_set!()` gives an application the
   `ww_snapshots::Set` of every crate its build's `Cargo.lock` lists that has `api_snapshots/`, read and checked when
   it compiles, by the lock rustc's view of the build confirms. `siblings_of = ".."` adds the crates at the top of a

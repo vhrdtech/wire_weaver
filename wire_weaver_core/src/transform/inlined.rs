@@ -1,8 +1,9 @@
-//! A crate's bundle with every definition in-line: what `ww_api::source_bundle!()` embeds.
+//! A bundle with every definition in-line: a crate's, which `ww_api::source_bundle!()` embeds, and one type's, which
+//! `ww_api::type_bundle!(..)` embeds.
 
 use super::crate_walker::Scratch;
 use super::macro_cache::{MacroLoad, load_in_macro};
-use super::snapshot::{load_crate_in, load_root_in};
+use super::snapshot::{load_crate_in, load_root_in, load_type_in, name_described_type};
 use anyhow::{Result, anyhow};
 use std::path::{Path, PathBuf};
 use ww_self::ApiBundleOwned;
@@ -10,6 +11,17 @@ use ww_self::inline::inline_skipped;
 use ww_snapshots::cargo::CargoSources;
 use ww_snapshots::file;
 use ww_version::FullVersionOwned;
+
+/// What a bundle with every definition in-line is made of.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Of<'a> {
+    /// The whole crate.
+    Crate,
+    /// One API root of a crate with several: `wire_v2::Thermo`.
+    Root(&'a str),
+    /// One struct or enum of the crate: `settings::Text`.
+    Type(&'a str),
+}
 
 /// [load_crate](super::load_crate) of the crate at `crate_path`, or [load_root](super::load_root) of its API root
 /// `root`, with the definitions of other crates put back in-line ([ww_self::inline::inline_skipped]) from those
@@ -29,7 +41,25 @@ pub fn load_crate_inlined(crate_path: &Path, root: Option<&str>) -> Result<ApiBu
         root: root.map(str::to_owned),
     };
     load_in_macro(key, || {
-        load_inlined_with(crate_path, root, &CargoSources::default)
+        let of = root.map_or(Of::Crate, Of::Root);
+        load_inlined_with(crate_path, of, &CargoSources::default)
+    })
+}
+
+/// The bundle of one struct or enum of the crate at `crate_path`, named by its path from the crate root
+/// (`settings::Text`): what [ApiBundleOwned::described_type] reads (EVO-114).
+///
+/// Only the definitions the type reaches are in, all in-line and with their docs, as [load_crate_inlined] puts them
+/// back. The root has no items and no docs, its name is the type's qualified name. `wire` is the crate's wire version.
+///
+/// An error for a path that names no struct or enum, one with type or const parameters, or a type of another crate.
+pub fn load_type_inlined(crate_path: &Path, ty: &str) -> Result<ApiBundleOwned> {
+    let key = MacroLoad::InlinedType {
+        crate_path: MacroLoad::path(crate_path),
+        ty: ty.to_owned(),
+    };
+    load_in_macro(key, || {
+        load_inlined_with(crate_path, Of::Type(ty), &CargoSources::default)
     })
 }
 
@@ -37,14 +67,15 @@ pub fn load_crate_inlined(crate_path: &Path, root: Option<&str>) -> Result<ApiBu
 /// rustc build laid out on disk).
 pub(crate) fn load_inlined_with(
     crate_path: &Path,
-    root: Option<&str>,
+    of: Of<'_>,
     sources: &dyn Fn() -> CargoSources,
 ) -> Result<ApiBundleOwned> {
     let mut scratch = Scratch::default();
     scratch.sources = sources();
-    let (mut bundle, _notes) = match root {
-        None => load_crate_in(crate_path, &mut scratch)?,
-        Some(root) => load_root_in(crate_path, root, &mut scratch)?,
+    let (mut bundle, _notes) = match of {
+        Of::Crate => load_crate_in(crate_path, &mut scratch)?,
+        Of::Root(root) => load_root_in(crate_path, root, &mut scratch)?,
+        Of::Type(ty) => load_type_in(crate_path, ty, &mut scratch)?,
     };
     let mut lock = None;
     let mut walked: Vec<ApiBundleOwned> = vec![];
@@ -94,6 +125,9 @@ pub(crate) fn load_inlined_with(
             |v: &FullVersionOwned| walked.iter().find(|b| b.ext_crates.first() == Some(v));
         let left = inline_skipped(&mut bundle, &resolve);
         if left.is_empty() {
+            if let Of::Type(_) = of {
+                name_described_type(&mut bundle)?;
+            }
             return Ok(bundle);
         }
         // a crate not walked yet, or, for one walked, the crates it names: a definition of a walked crate is left
@@ -285,7 +319,7 @@ mod tests {
             sources.rustc = Some(build.clone());
             sources
         };
-        let bundle = load_inlined_with(&lib_host, None, &in_rustc);
+        let bundle = load_inlined_with(&lib_host, Of::Crate, &in_rustc);
         // outside a build, a crate no workspace at hand places goes by its own lock
         let by_own_lock = || {
             let mut sources = CargoSources::default();
@@ -293,7 +327,7 @@ mod tests {
             sources.workspace = Some(dir.clone());
             sources
         };
-        let own = load_inlined_with(&lib_host, None, &by_own_lock);
+        let own = load_inlined_with(&lib_host, Of::Crate, &by_own_lock);
         fs::remove_dir_all(&dir).unwrap();
 
         let bundle = bundle.unwrap();
@@ -353,5 +387,45 @@ mod tests {
             err.contains("`own`") && err.contains("source_bundle!"),
             "{err}"
         );
+    }
+
+    /// The bundle of one type of a crate on disk, or why there is none (EVO-114).
+    #[test]
+    fn a_type_that_can_not_be_described_is_refused() {
+        let dir = scratch_dir("inlined_type");
+        write(
+            &dir.join("Cargo.toml"),
+            "[package]\nname = \"types\"\nversion = \"0.1.0\"\nedition = \"2024\"\n\n[workspace]\n",
+        );
+        write(
+            &dir.join("src/lib.rs"),
+            "#[derive_shrink_wrap]\npub struct Plain { pub inner: inner::Deep }\n\
+             #[derive_shrink_wrap]\npub struct Other { pub a: u8 }\n\
+             #[derive_shrink_wrap]\npub struct List<T> { pub a: T }\n\
+             pub type Short = u8;\n\
+             pub mod inner {\n#[derive_shrink_wrap]\npub struct Deep { pub b: u16 }\n}\n",
+        );
+        let load = |ty: &str| load_type_inlined(&dir, ty);
+        let plain = load("Plain").unwrap();
+        assert_eq!(
+            (plain.types.len(), plain.root.trait_name.as_str()),
+            (2, "Plain")
+        );
+        assert_eq!(fields(&plain, "Deep"), ["b"]);
+        let deep = load("inner::Deep").unwrap();
+        assert_eq!(deep.root.trait_name, "inner::Deep");
+        assert!(deep.described_type().is_some());
+        for wrong in [
+            "Missing",
+            "List",
+            "List<u8>",
+            "Short",
+            "inner",
+            "not a path",
+        ] {
+            let e = format!("{:#}", load(wrong).expect_err(wrong));
+            assert!(e.contains(&format!("crate::{wrong}")), "{wrong}: {e}");
+        }
+        fs::remove_dir_all(&dir).unwrap();
     }
 }

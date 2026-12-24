@@ -6,6 +6,7 @@
 
 ### Features
 
+- `ApiBundleOwned::described_type`: the type a bundle of `ww_api::type_bundle!` describes (EVO-114).
 - `left_out`: what a canonical bundle leaves out (catch-alls, markers), kept beside it in a `.leftout` file (EVO-111).
 - Model format 0.17.0: `BusApi::liveliness` with `BusLiveliness`, the periods roles publish within (CBUS-10).
 - `expr::to_expr_with` and `PrintHook`: a tool writes some values its own way (CLT-103).

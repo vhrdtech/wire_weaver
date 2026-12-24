@@ -1,5 +1,9 @@
 ## Unreleased
 
+### Features
+
+- `load_type_inlined`: the bundle of what one struct or enum reaches, every definition in-line (EVO-114).
+
 ### Fixes
 
 - A generated client's `new()`, `config()`, `attachment()` and a level accessor get a doc; `disconnect()`'s was garbled (TEST-47).

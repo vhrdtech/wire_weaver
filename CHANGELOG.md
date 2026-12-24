@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- `ClientConfig::peer_timeout` sets how long a device may be silent, or turns the limit off (CLT-123). See `wire_weaver_client`.
 - A connect refused over versions keeps its typed error, no longer `ConnectFailed` (CLT-122). See `wire_weaver_client`.
 - `type_bundle!` embeds the bundle of one type, for a program that shows and edits its values (EVO-114). See `ww_api`.
 

@@ -28,7 +28,7 @@ mod time;
 mod tx;
 
 pub use requests::{Answer, Expired, LATE_ANSWER, Queued, Requests, Waiting};
-pub use rx::{DeviceAnswer, Dropped, LinkRx, Received, Refused, same_line};
+pub use rx::{DeviceAnswer, Dropped, LinkRx, PEER_TIMEOUT, Received, Refused, same_line};
 pub use seq::SeqNumbers;
 #[cfg(feature = "std")]
 pub use store::Maps;

@@ -189,6 +189,19 @@ fn silent_device_is_lost_after_ten_seconds() {
 }
 
 #[test]
+fn the_peer_timeout_is_a_setting_that_outlives_a_link() {
+    let mut p = Pair::connected();
+    p.rx.set_peer_timeout(None);
+    p.wait(3_600_000 * MS);
+    assert!(p.rx.poll_timeout().is_none() && !p.rx.is_peer_lost(p.now));
+    p.rx.stop();
+    p.rx.restore(p.now, 1, 0);
+    assert_eq!(p.rx.peer_timeout(), None);
+    p.rx.start(p.now, 2);
+    assert_eq!(p.rx.peer_timeout(), None);
+}
+
+#[test]
 fn written_messages_share_a_frame_until_the_window_ends() {
     let mut p = Pair::connected();
     p.tx.written(p.now);

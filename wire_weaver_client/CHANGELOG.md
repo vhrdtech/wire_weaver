@@ -42,6 +42,7 @@
 
 ### Added
 
+- `ClientConfig::peer_timeout` sets how long a device may be silent, or turns that limit off (CLT-123).
 - `DynResource::stream_with` opens a plain stream function with arguments and gives its result (CLT-23).
 - `DynResource::property_error` decodes an API's own error from a refused property read or write (TOOL-27).
 - `Observer::is_ended` and `DynObserver::is_ended`: whether the connection is gone (TOOL-27).

@@ -780,6 +780,7 @@ impl TxCore {
                 tap,
                 client_meta,
                 keep_streams_on_loss,
+                peer_timeout,
                 connected_tx,
                 failed_tx,
             } => {
@@ -837,6 +838,7 @@ impl TxCore {
                     connected_tx,
                     link,
                     keep_streams_on_loss,
+                    peer_timeout,
                 }));
             }
             Command::RegisterTracer { trace_event_tx } => match self.events.link() {

@@ -10,6 +10,7 @@ use strum::EnumDiscriminants;
 use wire_weaver::shrink_wrap::DeserializeShrinkWrapOwned;
 use ww_self::ApiBundleOwned;
 use ww_self::inline::FromCache;
+use ww_si::Millis;
 use ww_snapshots::Resolver;
 use ww_usb_id::{UsbId, UsbPath};
 use ww_version::{ApiHashPairOwned, FullVersionOwned, VersionOwned, WireVersion};
@@ -62,6 +63,8 @@ pub struct ClientConfig {
     stream_queue_bytes: Option<usize>,
     no_stream_compression: bool,
     link_setup_timeout: Option<Duration>,
+    /// [ClientConfig::peer_timeout]; None: the default, `Some(None)`: no limit
+    peer_timeout: Option<Option<Duration>>,
     tap: Option<crate::tap::TapSource>,
     client_meta: ClientMetaSetting,
     hub_mode: Option<HubMode>,
@@ -203,6 +206,8 @@ pub(crate) struct ValidatedConfig {
     pub(crate) stream_compression: bool,
     /// Milliseconds, saturating, see [ClientConfig::link_setup_timeout]
     pub(crate) link_setup_timeout_ms: Option<std::num::NonZeroU32>,
+    /// [ClientConfig::peer_timeout], saturating
+    pub(crate) peer_timeout: Option<Millis<u32>>,
     pub(crate) introspect_client: Option<ClientBundle>,
     /// [ClientConfig::speaks]: the introspection data of the lines after the first one
     pub(crate) other_introspect: Vec<(WireVersion, ClientBundle)>,
@@ -642,6 +647,14 @@ impl ClientConfig {
         if s.link_setup_timeout.is_some_and(|t| t.is_zero()) {
             bail!("link_setup_timeout must not be zero");
         }
+        let ping = Duration::from_millis(ww_link::PING_INTERVAL_MS);
+        if let Some(Some(t)) = s.peer_timeout
+            && t <= ping
+        {
+            bail!(
+                "peer_timeout must be longer than {ping:?}, the time between a device's pings, not {t:?}"
+            );
+        }
         if let Some(k) = &s.keep_trying {
             k.backoff.check()?;
         }
@@ -701,6 +714,12 @@ impl ClientConfig {
             link_setup_timeout_ms: s.link_setup_timeout.and_then(|t| {
                 std::num::NonZeroU32::new(u32::try_from(t.as_millis()).unwrap_or(u32::MAX))
             }),
+            peer_timeout: match s.peer_timeout {
+                None => Some(ww_client_core::PEER_TIMEOUT),
+                Some(timeout) => {
+                    timeout.map(|t| Millis::new(u32::try_from(t.as_millis()).unwrap_or(u32::MAX)))
+                }
+            },
             introspect_client,
             other_introspect,
             traits_only: s.traits_only,
@@ -1280,6 +1299,18 @@ impl ClientConfig {
     pub fn link_setup_timeout(self, timeout: Duration) -> Self {
         let mut c = self;
         c.link_setup_timeout = Some(timeout);
+        c
+    }
+
+    /// How long the device may send nothing before the link counts as lost (CLT-123), 10 s by default. A device pings
+    /// every 3 s, so the limit must be longer than that.
+    ///
+    /// `None` turns the limit off, for a program on its own pipes: one that computes on its only thread sends no pings,
+    /// and its end closes the pipes. Each request still has its own timeout. On a medium that can lose a device without
+    /// telling, such as UDP, a lost device is then never noticed.
+    pub fn peer_timeout(self, timeout: Option<Duration>) -> Self {
+        let mut c = self;
+        c.peer_timeout = Some(timeout);
         c
     }
 
@@ -1892,6 +1923,20 @@ mod tests {
                 .validate()
                 .is_err()
         );
+    }
+
+    #[test]
+    fn peer_timeout_override() {
+        let checked = |c: ClientConfig| c.validate().map(|f| f.peer_timeout);
+        let set = |t| checked(ClientConfig::new().peer_timeout(t));
+        assert_eq!(
+            checked(ClientConfig::new()).unwrap(),
+            Some(ww_client_core::PEER_TIMEOUT)
+        );
+        assert_eq!(set(None).unwrap(), None);
+        let minute = Duration::from_secs(60);
+        assert_eq!(set(Some(minute)).unwrap(), Some(Millis::new(60_000)));
+        assert!(set(Some(Duration::from_secs(3))).is_err(), "a ping's pause");
     }
 
     #[test]

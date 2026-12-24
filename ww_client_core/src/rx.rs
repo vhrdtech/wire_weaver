@@ -8,8 +8,8 @@ use ww_link::{CompactVersion, DeviceInfo, DisconnectReason, FullVersion, Kind, R
 use crate::time::{Span, Time};
 use crate::{GENERATIONS, host_hello};
 
-/// A device that sent nothing for this long is gone.
-const PEER_TIMEOUT: Millis<u32> = Millis::new(ww_link::PEER_TIMEOUT_MS as u32);
+/// A device that sent nothing for this long is gone, unless [LinkRx::set_peer_timeout] says otherwise.
+pub const PEER_TIMEOUT: Millis<u32> = Millis::new(ww_link::PEER_TIMEOUT_MS as u32);
 /// Messages that fail to decode, probably of an earlier session, before the link is given up.
 const MALFORMED_MAX: u8 = 10;
 
@@ -188,6 +188,8 @@ pub struct LinkRx<T: Time> {
     malformed_left: u8,
     token: u64,
     last_rx_at: Option<T>,
+    /// None: silence never ends the link
+    peer_timeout: Option<Millis<u32>>,
 }
 
 impl<T: Time> Default for LinkRx<T> {
@@ -204,7 +206,20 @@ impl<T: Time> LinkRx<T> {
             malformed_left: MALFORMED_MAX,
             token: 0,
             last_rx_at: None,
+            peer_timeout: Some(PEER_TIMEOUT),
         }
+    }
+
+    /// How long the device may send nothing before it counts as gone, [PEER_TIMEOUT] from [Self::new]. `None`: silence
+    /// never ends the link, for a medium that ends with its device. Kept by [Self::start], [Self::restore] and
+    /// [Self::stop].
+    pub const fn set_peer_timeout(&mut self, timeout: Option<Millis<u32>>) {
+        self.peer_timeout = timeout;
+    }
+
+    /// See [Self::set_peer_timeout].
+    pub const fn peer_timeout(&self) -> Option<Millis<u32>> {
+        self.peer_timeout
     }
 
     /// Expects the answers to the hello with `token`.
@@ -214,6 +229,7 @@ impl<T: Time> LinkRx<T> {
             malformed_left: MALFORMED_MAX,
             token,
             last_rx_at: Some(now),
+            peer_timeout: self.peer_timeout,
         };
     }
 
@@ -224,6 +240,7 @@ impl<T: Time> LinkRx<T> {
             malformed_left: MALFORMED_MAX,
             token,
             last_rx_at: Some(now.before(last_rx_ago)),
+            peer_timeout: self.peer_timeout,
         };
     }
 
@@ -244,11 +261,12 @@ impl<T: Time> LinkRx<T> {
             .map_or(T::Span::from_micros(Micros::new(0)), |at| now.since(at))
     }
 
-    /// When the device counts as gone, if nothing arrives until then.
+    /// When the device counts as gone, if nothing arrives until then. None without a link or a peer timeout.
     pub fn poll_timeout(&self) -> Option<T> {
+        let timeout = self.peer_timeout?;
         self.last_rx_at
             .filter(|_| self.is_up())
-            .map(|at| at.after(T::Span::from_millis(PEER_TIMEOUT)))
+            .map(|at| at.after(T::Span::from_millis(timeout)))
     }
 
     /// Whether the device was silent for the whole peer timeout: the link is lost.

@@ -4,6 +4,7 @@
 
 ### Features
 
+- `LinkRx::set_peer_timeout`: how long a device may be silent, `None` for no limit; `PEER_TIMEOUT` is public (CLT-123).
 - `LinkRx::handle` reads a device's info as `DeviceInfo` or as the shorter `DeviceBrief`, by `DeviceAnswer` (CLT-14).
 - `earliest`: the earlier of two points in time, for a caller with several timers (CLT-14).
 - `Requests::deadlines`: who waits, each with when its time is over (CLT-14).

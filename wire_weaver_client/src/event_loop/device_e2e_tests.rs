@@ -387,6 +387,7 @@ async fn connect_with_meta(
                 wire,
             )),
             keep_streams_on_loss: false,
+            peer_timeout: Some(ww_client_core::PEER_TIMEOUT),
             connected_tx: Some(connected_tx),
             failed_tx: None,
         })

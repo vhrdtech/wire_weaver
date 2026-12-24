@@ -19,7 +19,7 @@ use crate::harness::{on_can, on_line};
 
 type Readings = Stream<request::readings::Open, 64>;
 type Rx = Stream<request::rx::Open, 64>;
-/// Has room for about 11 samples; the board has at most 128 bytes of them on their way.
+/// Has room for about 11 samples; the board has at most 10 of them on their way once it sent one.
 type Samples = Stream<request::samples::Open, 256>;
 
 /// A cut that both sides notice.
@@ -32,6 +32,14 @@ fn sample(nth: u32) -> Sample {
         nth,
         value: Reading::new(nth as i16),
     }
+}
+
+/// Units that a full ring had no room for.
+fn dropped(units: u32) -> StreamError {
+    StreamError::Missed(Missed {
+        units: Some(units),
+        by: MissedBy::Ring,
+    })
 }
 
 fn missed<T>(units: u32, by: MissedBy) -> Result<T, StreamError> {
@@ -112,19 +120,38 @@ fn a_full_ring_drops_the_newest_and_counts() {
     }
     on.world.pass(Duration::from_millis(100));
     let mut kept = 0;
-    while let Some(value) = reader.try_next().unwrap() {
-        assert_eq!(value, Reading::new(kept));
+    // told when the ring is empty, also without an item behind it
+    let gap = loop {
+        match reader.try_next() {
+            Ok(value) => assert_eq!(value, Some(Reading::new(kept))),
+            Err(gap) => break gap,
+        }
         kept += 1;
-    }
-    assert!((5..SENT).contains(&kept), "{kept}");
-    on.board.ask(Do::Reading(Reading::new(SENT)));
-    let missed = Missed {
-        units: Some((SENT - kept) as u32),
-        by: MissedBy::Ring,
     };
-    let gap = on.world.run(reader.next());
-    assert_eq!(gap, Err(StreamError::Missed(missed)));
+    assert!((5..SENT).contains(&kept), "{kept}");
+    assert_eq!(gap, dropped((SENT - kept) as u32));
+    assert_eq!(reader.try_next(), Ok(None));
+    on.board.ask(Do::Reading(Reading::new(SENT)));
     assert_eq!(on.world.run(reader.next()), Ok(Reading::new(SENT)));
+
+    // the last ones have no room, and the board ends the stream
+    for n in 0..SENT {
+        on.board.ask(Do::Reading(Reading::new(n)));
+    }
+    on.board.ask(Do::EndReadings);
+    on.world.pass(Duration::from_millis(100));
+    let mut kept = 0;
+    let gap = loop {
+        match on.world.run(reader.next()) {
+            Ok(value) => assert_eq!(value, Reading::new(kept)),
+            Err(gap) => break gap,
+        }
+        kept += 1;
+    };
+    assert!((5..SENT).contains(&kept), "{kept}");
+    assert_eq!(gap, dropped((SENT - kept) as u32));
+    let end = on.world.run(reader.next());
+    assert_eq!(end, Err(StreamError::Ended(RouteError::Closed)));
 }
 
 #[tokio::test(start_paused = true)]
@@ -212,14 +239,16 @@ fn a_full_ring_counts_the_units_of_a_counted_stream() {
     }
     on.world.pass(CUT);
     let mut kept = 0;
-    while let Some(bytes) = reader.try_next().unwrap() {
-        assert_eq!(bytes.0, [kept; 4]);
+    let gap = loop {
+        match reader.try_next() {
+            Ok(bytes) => assert_eq!(bytes.unwrap().0, [kept; 4]),
+            Err(gap) => break gap,
+        }
         kept += 1;
-    }
+    };
     assert!((5..SENT).contains(&kept), "{kept}");
+    assert_eq!(gap, dropped(u32::from(SENT - kept) * 4));
     on.board.ask(Do::Rx(vec![SENT]));
-    let gap = next_rx(&mut on.world, &mut reader);
-    assert_eq!(gap, missed(u32::from(SENT - kept) * 4, MissedBy::Ring));
     assert_eq!(next_rx(&mut on.world, &mut reader), Ok(vec![SENT]));
 
     // longer than the ring: told, and the next one is there
@@ -352,7 +381,7 @@ fn a_reliable_stream_past_u32() {
 #[test]
 fn samples_longer_than_the_ring_are_told_and_acknowledged() {
     let clock = SimClock::default();
-    let samples = Stream::<request::samples::Open, 28>::new();
+    let samples = Stream::<request::samples::Open, 32>::new();
     let peer = Peer::with_clock(clock.clone());
     let routes: [&dyn Route; 1] = [&samples];
     let mut on = on_line(&peer, &routes, &clock, WIRE, Board::new());

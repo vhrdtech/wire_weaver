@@ -336,6 +336,7 @@ pub mod client {
 
 pub mod batched;
 pub mod feed;
+pub mod flood;
 pub mod levels;
 pub mod not_send;
 
@@ -347,6 +348,8 @@ mod batched_tests;
 mod by_path_tests;
 #[cfg(test)]
 mod feed_tests;
+#[cfg(test)]
+mod flood_tests;
 #[cfg(test)]
 mod levels_tests;
 #[cfg(test)]

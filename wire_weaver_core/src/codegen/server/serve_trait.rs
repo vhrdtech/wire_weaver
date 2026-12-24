@@ -657,9 +657,10 @@ fn max_age_arg(batched: Option<&Batched>) -> TokenStream {
 
 /// The handlers of a counted or reliable stream (CLT-77) returning `return_ty` on its open: the open calls the trait's
 /// `<name>`, the resume its `<name>_resume`, each answering with the session the items start with and adding them as
-/// the connection's positioned pump, a reliable stream's within its host's window (SRV-115); a `Resend` asks `<name>_resume` again from where the host wants; the close
-/// removes the pump, the status reads where it is. A `batched` stream's items go out in batches (CLT-89), sealed
-/// by the max age its open or resume got, a `Resend`'s by the pump's.
+/// the connection's positioned pump, a reliable stream's within its host's window (SRV-115); a `Resend` asks
+/// `<name>_resume` again from where the host wants; the close removes the pump, the status reads where it is. A
+/// `batched` stream's items go out in batches (CLT-89), sealed by the max age its open or resume got, a `Resend`'s by
+/// the pump's.
 fn positioned_handlers(
     api_bundle: &CodegenBundle,
     level: &LevelForwards<'_>,

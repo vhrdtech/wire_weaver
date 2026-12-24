@@ -2,6 +2,8 @@
 //! README.
 
 #[cfg(test)]
+mod book;
+#[cfg(test)]
 mod device;
 #[cfg(test)]
 mod fixture;

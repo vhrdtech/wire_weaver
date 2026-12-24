@@ -28,6 +28,7 @@ mod asking {
     use ww_device::{Clock, Instant};
     use ww_si::Millis;
 
+    // --8<-- [start:codegen]
     mod robot {
         use wire_weaver::prelude::*;
 
@@ -36,6 +37,7 @@ mod asking {
             client = "embedded_bus", no_alloc = true, use_async = true,
         );
     }
+    // --8<-- [end:codegen]
 
     /// The joints of the robot.
     const NODES: usize = 14;
@@ -65,6 +67,7 @@ mod asking {
         OpaqueClock,
     > = BusCaller::with_clock(OpaqueClock);
 
+    // --8<-- [start:task]
     /// The control loop of the robot: reads every angle, gives a leg its torques and applies them.
     pub async fn task() {
         let bus = robot::RobotBus::new(&CALLER);
@@ -85,6 +88,7 @@ mod asking {
             }
         }
     }
+    // --8<-- [end:task]
 }
 
 #[entry]

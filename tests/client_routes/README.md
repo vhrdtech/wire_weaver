@@ -11,3 +11,5 @@ use_async = true)`), against a board that serves `client_routes_api`. Time is si
 | `src/streams.rs` | streams (CLT-127) |
 | `src/observe.rs` | observed properties (CLT-128) |
 | `src/sinks.rs` | sinks (CLT-129) |
+| `src/reopen.rs` | a route dropped and opened again before the loop saw either |
+| `src/book.rs` | the code of the book page `docs/advanced/board_calls_board.md` |

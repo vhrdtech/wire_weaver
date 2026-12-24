@@ -594,7 +594,7 @@ impl Method<'_, '_> {
                 let sink = self.sink().expect("a sink");
                 embedded_sink::methods(self, &ident, sink)
             }
-            // not yet, see the module
+            // this client has none, see the module
             _ => return quote! {},
         };
         let valid_indices = self.is_array().then(|| {

@@ -176,6 +176,7 @@ nav = [
                     "api/multi_requests.md",
                     { "Chorus: one request to many nodes" = "api/chorus.md" },
                     { "Bulk transfer to many nodes" = "api/bulk.md" },
+                    "advanced/board_calls_board.md",
                     "advanced/staged.md",
                     { "Effects and the API model" = "api/metadata.md" },
                     "api/claims.md",

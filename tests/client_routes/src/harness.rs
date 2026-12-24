@@ -11,6 +11,7 @@ use ww_device::client::{Client, LINK_MESSAGE_LEN_MAX, Peer, Route};
 
 use crate::device::{Board, Handle, serve};
 
+// --8<-- [start:codegen]
 /// The generated client.
 pub mod client {
     wire_weaver::ww_codegen!(
@@ -22,6 +23,7 @@ pub use client::{SLOT_LEN, Thermo};
 
 /// The slots of a client whose clock is `C`.
 pub type Slots<C> = Peer<2, SLOT_LEN, C>;
+// --8<-- [end:codegen]
 
 /// Different for each call, as random bits are.
 fn token() -> u64 {
@@ -58,6 +60,7 @@ pub fn on_line<'a>(
     let of_client = clock.clone();
     world.spawn(async move {
         let (tx, rx) = caller.halves();
+        // --8<-- [start:loop]
         let mut scratch = [0; LINK_MESSAGE_LEN_MAX];
         let link = peer.on_line(client::link_config(token)).with_routes(routes);
         let mut client = Client::new(tx, rx, of_client, &mut scratch, [link]);
@@ -65,6 +68,7 @@ pub fn on_line<'a>(
             let ready = client.wait().await;
             client.handle(ready).await;
         }
+        // --8<-- [end:loop]
     });
     let thermo = Thermo::new(peer);
     world.run(thermo.connected());

@@ -1,0 +1,39 @@
+<svg class="vz-svg" viewBox="0 0 680 250" width="680" height="250" role="img" xmlns="http://www.w3.org/2000/svg">
+  <title>The parts of a client in firmware</title>
+  <desc>One board has two tasks on the left, one loop on the right, and statics between them. The task that calls puts its request into a slot, and the loop sends it. The loop puts the items of a stream into a ring, and the other task takes them. Only the loop talks to the other board, over the link.</desc>
+  <rect x="10.5" y="26" width="470" height="200" rx="4" class="faint"/>
+  <text x="246" y="18" text-anchor="middle" class="strong">this board</text>
+  <!-- the tasks -->
+  <rect x="26.5" y="56" width="110" height="44" rx="4" class="line"/>
+  <text x="81.5" y="82" text-anchor="middle">a task calls</text>
+  <rect x="26.5" y="150" width="110" height="44" rx="4" class="line"/>
+  <text x="81.5" y="176" text-anchor="middle">a task follows</text>
+  <!-- the statics -->
+  <rect x="194.5" y="56" width="120" height="44" rx="4" class="tint-blue"/>
+  <text x="254.5" y="76" text-anchor="middle" class="mono small">Peer</text>
+  <text x="254.5" y="92" text-anchor="middle" class="small soft">slots</text>
+  <rect x="194.5" y="150" width="120" height="44" rx="4" class="tint-blue"/>
+  <text x="254.5" y="170" text-anchor="middle" class="mono small">Stream</text>
+  <text x="254.5" y="186" text-anchor="middle" class="small soft">ring of items</text>
+  <text x="254.5" y="130" text-anchor="middle" class="small soft">statics</text>
+  <!-- the loop -->
+  <rect x="372.5" y="56" width="90" height="138" rx="4" class="line"/>
+  <text x="417.5" y="130" text-anchor="middle" class="strong">loop</text>
+  <!-- the other board -->
+  <rect x="560.5" y="56" width="110" height="138" rx="4" class="faint"/>
+  <text x="615.5" y="130" text-anchor="middle" class="strong">other board</text>
+  <!-- requests and answers -->
+  <path d="M145 78 H186" class="line"/>
+  <path d="M194 78 l-8 -4 v8 Z M137 78 l8 -4 v8 Z" class="line head"/>
+  <path d="M323 78 H364" class="line"/>
+  <path d="M372 78 l-8 -4 v8 Z M315 78 l8 -4 v8 Z" class="line head"/>
+  <!-- items -->
+  <path d="M372 172 H323" class="line"/>
+  <path d="M315 172 l8 -4 v8 Z" class="line head"/>
+  <path d="M194 172 H145" class="line"/>
+  <path d="M137 172 l8 -4 v8 Z" class="line head"/>
+  <!-- the link -->
+  <path d="M471 125 H552" class="accent-line"/>
+  <path d="M560 125 l-8 -4 v8 Z M463 125 l8 -4 v8 Z" class="accent-line head"/>
+  <text x="520" y="116" text-anchor="middle" class="accent small">link</text>
+</svg>

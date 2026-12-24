@@ -17,7 +17,10 @@
 
 ### Features
 
-- `client::Stream`: a plain stream in a static ring; a full ring drops the newest items and counts them (CLT-127).
+- `client::Stream`: plain, counted and reliable streams in a static ring; a full ring counts what it drops (CLT-127).
+- `client::Observed` keeps a property's newest value, `client::Samples` every sample; both open again after a reconnect (CLT-128).
+- `client::Sink` keeps unacknowledged items in a static ring, `client::SinkFrom` reads them again from flash (CLT-129).
+- `PeerLink::with_routes`: the loop's list of streams, properties and sinks; without it none of their code is linked (CLT-127).
 - `chorus::caller::BusCaller` with `Server::with_caller`: a node calls, reads, writes and hears other nodes (CLT-130).
 - `client::Peer` and `client::Client`: the async client of firmware, its calls in a static pool, freed when dropped (CLT-14).
 - `Server::with_peers`: a board that serves calls other boards over the same medium (CLT-14).

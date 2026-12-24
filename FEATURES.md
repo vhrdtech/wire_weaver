@@ -1290,30 +1290,31 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
 - 📋 **CLT-12 Stream receive timeout** · `v0.5` — A receive timeout on a stream, and a beat timeout between updates.
 - 🔍 **CLT-13 Typed attachments with `TraitMarker`** · `v0.5` — Trait attachments exist (`Attachment`,
   `examples/all_gpio`). Check whether a typed marker is still wanted.
-- 🚧 **CLT-127 Streams in firmware's client** · `v0.5.x` — The async `client = "embedded"` opens a stream into a `static`
-  `Stream`: a ring whose size is a const parameter. A full ring drops the newest item and counts it. A dropped reader
-  closes the stream. After a reconnect the loop opens the stream again by itself. Done: plain streams, with items split
-  over packets, refusals and lost frames. Missing: counted streams, which go on at their position after a reconnect and
-  say what was lost; reliable streams, whose window is the ring; a fuzz target for what a device sends. Pointers:
-  `ww_device::client::Stream`, `tests/client_routes`.
-- 🚧 **CLT-128 Observed properties in firmware's client** · `v0.5.x` — `observe_<property>` keeps the newest value in a
+- ✅ **CLT-127 Streams in firmware's client** · `v0.5.x` — The async `client = "embedded"` opens a stream into a `static`
+  `Stream`: a ring whose size is a const parameter. A full ring drops the newest item, and the reader hears at that
+  place how much is missing. A dropped reader closes the stream. After a reconnect the loop opens it again by itself:
+  a counted or reliable stream goes on at its position, or says what was lost. The ring is the window of a reliable
+  stream. For a board that always ends the stream, it is opened again once in 500 ms at most. Left out: batched items
+  (CLT-132) and the blocking client (CLT-131). See `docs/advanced/board_calls_board.md`, `ww_device::client::Stream`,
+  `tests/client_routes`, `just fuzz-client-routes`.
+- ✅ **CLT-128 Observed properties in firmware's client** · `v0.5.x` — `observe_<property>` keeps the newest value in a
   `static` `Observed` cell: a value the task did not take is replaced. A task waits for a change or reads the last
   value, which says whether the link is up. `sample_<property>` takes every sample, in batches, through a ring that drops
-  the newest and counts it. Both open again after a reconnect. Done: the types and the generated methods. Missing: their
-  bodies in `ww_device::client::observe`.
-- 🚧 **CLT-129 Credit sinks in firmware's client** · `v0.5.x` — A sink sends within the credit of the device and keeps
-  what is not acknowledged in a `SinkStore`: a `Vec` on a PC, a `static` ring in firmware, or a function that reads the
-  bytes again from flash, so that an image needs no copy in RAM. After a reconnect it goes on at the device's position.
-  Done: `SinkStore` with `VecStore` under `SinkTx`, the types and the generated methods. Missing: the ring, the reader
-  function and the task's side in `ww_device::client::sink`.
-- 🚧 **CLT-130 Node of a bus that calls others** · `v0.5.x` — `client = "embedded_bus"` generates what a node asks of
+  the newest and counts it. Both open again after a reconnect. See `docs/advanced/board_calls_board.md`,
+  `ww_device::client::observe`, `tests/client_routes`.
+- ✅ **CLT-129 Credit sinks in firmware's client** · `v0.5.x` — A sink sends within the credit of the device and keeps
+  what is not acknowledged in a `SinkStore`: a `Vec` on a PC, a `static` ring in firmware (`Sink`), or a function that
+  reads the bytes again from flash (`SinkFrom`), so that an image needs no copy in RAM. After a reconnect it goes on at
+  the device's position. A plain sink, which nothing acknowledges, can send its last item twice after a lost link. See
+  `docs/advanced/board_calls_board.md`, `ww_device::client::sink`, `tests/client_routes`.
+- ✅ **CLT-130 Node of a bus that calls others** · `v0.5.x` — `client = "embedded_bus"` generates what a node asks of
   others: a call, read, write or `write_each` to a role, a group or one node, a publication and a sync point.
   `collect` gives each node's answer, error or silence, and says how many answers had no place. A node's info is read
   once before its first answer counts, again after its API hash changed; one built for another line of the bus API is
   told apart. `Published` keeps the newest value each node publishes. All state is in a `static` `BusCaller`, sized by
-  const parameters. Done: all of it for the async server, tested with the robot of `tests/chorus`, and a fuzz target.
-  Missing: more tests (lost frames, late answers, a full table), and measured flash and RAM. Left out: requests with a
-  time, repeated ones, and the blocking server (CLT-131). Pointers: `ww_device::chorus::caller`, `ww_chorus::caller`.
+  const parameters. `Published` leaves out only nodes known to run another API. Left out: requests with a time,
+  repeated ones, and the blocking server (CLT-131). See `docs/advanced/board_calls_board.md`,
+  `ww_device::chorus::caller`, `ww_chorus::caller`, `tests/chorus`, `just fuzz-bus-caller`.
 - 📋 **CLT-131 Streams, sinks and bus calls on the blocking client** · `v0.5.x` — The blocking client of firmware opens
   no stream, observes nothing, opens no sink, and a node on `blocking::Server` can't ask others. Done means each works
   in a super loop without `async`, with the types of the async client.
@@ -1325,8 +1326,9 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   the PC (CLT-118), and the blocking client, `client = "embedded", use_async = false`: calls, property reads and writes
   over any `PacketSink`, UART included, with the bytes of the PC's client. With `use_async = true` each call is a
   future: requests and answers lie in a `static` `Peer`, a dropped call frees its slot, `Client` is the loop of a board
-  that only calls, and `Server::with_peers` that of one that is called too. Missing: the rest
-  of streams, observed properties, sinks and bus calls (CLT-127 to CLT-132), keyed arrays and mounts. Pointers: `ww_device::client`, `tests/embedded_client`, `tests/board_peers`,
+  that only calls, and `Server::with_peers` that of one that is called too. Streams, observed
+  properties, sinks and bus calls work in the async client (CLT-127 to CLT-130). Missing: these in the blocking client
+  (CLT-131), batched streams (CLT-132), keyed arrays and mounts. Pointers: `ww_device::client`, `tests/embedded_client`, `tests/board_peers`,
   `examples/boot_loader`, `just client-budget`, which fails when a client outgrows its flash limit.
 - ✅ **CLT-15 Multi read/write/call** · `v0.5.x` — Servers with `multi_req = true` answer a multi read, call or
   write per index, and clients send one as a tuple, across an array's indices or through `DynResource`. Deferred

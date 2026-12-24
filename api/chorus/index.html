@@ -8459,6 +8459,8 @@
       
         
       
+        
+      
     
     
     
@@ -8656,6 +8658,33 @@
     
   
   UDP in depth
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../transport/uart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  UART in depth
 
     
   </span>
@@ -15583,7 +15612,8 @@ one link to one device can't say. A host or a node can:</p>
 <li>stage writes that all nodes apply together at a sync, or act at a shared time;</li>
 <li>publish a value to whoever listens.</li>
 </ul>
-<p>Chorus messages travel on <code>ww_link</code>'s Data1 channel, beside the point-to-point requests of Data0. The crate
+<p>Chorus messages travel on <code>ww_link</code>'s Data1 channel, beside the point-to-point requests of Data0 and their replies on
+Data2. The crate
 <code>ww_chorus</code> holds the message envelope. The bus address, meaning the source, the destination and the priority,
 travels in the medium's own header: the <abbr title="Controller Area Network">CAN</abbr> ID on <abbr title="Controller Area Network">CAN</abbr>. A message carries none of it.</p>
 <h2 id="roles-are-traits-with-global-ids">Roles are traits with global ids<a class="headerlink" href="#roles-are-traits-with-global-ids" title="Permanent link">&para;</a></h2>
@@ -16352,7 +16382,7 @@ message with its nodes, role, item and values. The <code>ww_chorus_decode</code>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798027086">wire_weaver 0.19.1 · 9df9db7 · built 2026-12-23 11:58 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798097902">wire_weaver 0.20.0 · db28a41 · built 2026-12-24 07:38 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

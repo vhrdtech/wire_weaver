@@ -1506,6 +1506,34 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Connecting">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-program-on-this-pc" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A program on this PC
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#through-the-hub" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Through the hub
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1541,6 +1569,45 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         Values
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Values">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#calculating-with-quantities" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Calculating with quantities
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#columns-of-a-series" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Columns of a series
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#inside-another-extension-module" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Inside another extension module
       </span>
     </span>
   </a>
@@ -8316,6 +8383,8 @@
       
         
       
+        
+      
     
     
     
@@ -8510,6 +8579,33 @@
     
   
   UDP in depth
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../transport/uart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  UART in depth
 
     
   </span>
@@ -15041,6 +15137,34 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Connecting">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-program-on-this-pc" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A program on this PC
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#through-the-hub" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Through the hub
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -15076,6 +15200,45 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         Values
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Values">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#calculating-with-quantities" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Calculating with quantities
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#columns-of-a-series" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Columns of a series
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#inside-another-extension-module" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Inside another extension module
       </span>
     </span>
   </a>
@@ -15236,8 +15399,9 @@ Python objects and encodes them exactly as the generated Rust <a aria-describedb
 in full. The module is for debugging, quick tests and scripts: connect, look at what the device offers, call it. A
 typed Python package for one specific API wraps the generated Rust client instead, as the <code>blinky_py</code> example does
 (<a href="../examples/examples/">Examples</a>).</p>
-<p>Three <a aria-describedby="vz-card-term-transport-6f77b0" class="vz-ref vz-term" data-vz-card="vz-card-term-transport-6f77b0" href="/glossary/#term-transport">transports</a> are built in: <a href="../basic/usb/">USB</a>, <a href="../basic/rtt/"><abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr></a> over a <a aria-describedby="vz-card-term-debug-probe-d2ce83" class="vz-ref vz-term" data-vz-card="vz-card-term-debug-probe-d2ce83" href="/glossary/#term-debug-probe">debug probe</a> (probe-rs) and
-<a href="../basic/websocket/">WebSocket</a>. Everything is pure Rust, so the wheel needs no system libraries.</p>
+<p>Four <a aria-describedby="vz-card-term-transport-6f77b0" class="vz-ref vz-term" data-vz-card="vz-card-term-transport-6f77b0" href="/glossary/#term-transport">transports</a> are built in: <a href="../basic/usb/">USB</a>, <a href="../basic/rtt/"><abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr></a> over a <a aria-describedby="vz-card-term-debug-probe-d2ce83" class="vz-ref vz-term" data-vz-card="vz-card-term-debug-probe-d2ce83" href="/glossary/#term-debug-probe">debug probe</a> (probe-rs),
+<a href="../basic/websocket/">WebSocket</a>, and a <a aria-describedby="vz-card-term-local-socket-54782f" class="vz-ref vz-term" data-vz-card="vz-card-term-local-socket-54782f" href="/glossary/#term-local-socket">local socket</a> to a program on the same PC. Everything is pure Rust, so the
+wheel needs no system libraries.</p>
 <h2 id="installation">Installation<a class="headerlink" href="#installation" title="Permanent link">&para;</a></h2>
 <p><a href="https://www.maturin.rs">maturin</a> builds the wheel from a checkout of
 <a href="https://github.com/vhrdtech/ww_tools">vhrdtech/ww_tools</a>, which holds the wheel crate <code>wire_weaver_wheel</code>. The build
@@ -15273,8 +15437,8 @@ picks one, the prompt has it connected as <code>dev</code>:</p>
 </span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="n">dev</span>                                            <span class="c1"># resource tree with signatures and docs</span>
 </span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="n">dev</span><span class="o">.</span><span class="n">disconnect</span><span class="p">()</span>                               <span class="c1"># or `with ww.connect(...) as dev:`</span>
 </span></code></pre></div>
-<p><code>connect()</code> takes keyword arguments only. It connects to a USB device unless you give <code>rtt</code>, <code>websocket_url</code> or
-<code>hub_device</code>. Every filter that you give must match:</p>
+<p><code>connect()</code> takes keyword arguments only. It connects to a USB device unless you give <code>rtt</code>, <code>websocket_url</code>,
+<code>local_socket</code>, or <code>hub_device</code>. Every filter that you give must match:</p>
 <table>
 <thead>
 <tr>
@@ -15316,6 +15480,10 @@ picks one, the prompt has it connected as <code>dev</code>:</p>
 <td>the device at that WebSocket address, such as one simulated on this PC; the USB filters above don't apply</td>
 </tr>
 <tr>
+<td><code>local_socket="/run/user/1000/scope.sock"</code></td>
+<td>the program on this PC that serves its API at that path; the USB filters above don't apply</td>
+</tr>
+<tr>
 <td><code>hub_device="usb:c0de:cafe:0042"</code></td>
 <td>a device key straight through the ww hub, skipping enumeration and the filters above</td>
 </tr>
@@ -15334,6 +15502,15 @@ quick. It puts the definitions that the device leaves out back from the <a aria-
 another revision of an unpublished crate, it takes them from the <a href="../nomicon/model_cache/">definition cache</a>. Either
 way, the device's values decode without <code>load_api</code>. Without <code>rtt_elf</code>, attaching over <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> scans the target's RAM for
 the control block, as <a href="../basic/rtt/#connecting"><abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr></a> explains.</p>
+<h3 id="a-program-on-this-pc">A program on this PC<a class="headerlink" href="#a-program-on-this-pc" title="Permanent link">&para;</a></h3>
+<p>A desktop program can serve an API the way a device does, on a <a aria-describedby="vz-card-term-local-socket-54782f" class="vz-ref vz-term" data-vz-card="vz-card-term-local-socket-54782f" href="/glossary/#term-local-socket">local socket</a>: a Unix socket on Linux and macOS, a
+named pipe on Windows. <code>local_socket</code> takes its path, and everything after that works as over USB:</p>
+<div class="language-python highlight"><span class="filename">connecting to a program</span><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="n">scope</span> <span class="o">=</span> <span class="n">ww</span><span class="o">.</span><span class="n">connect</span><span class="p">(</span><span class="n">local_socket</span><span class="o">=</span><span class="s2">&quot;/run/user/1000/scope.sock&quot;</span><span class="p">)</span>
+</span></code></pre></div>
+<p>The connection stays open until you call <code>disconnect()</code>. When the program exits, a call that waits raises
+<code>ww.Disconnected</code>, and so does every later call. A <code>for</code> loop over a stream ends. The module doesn't reconnect by
+itself: call <code>connect()</code> again once the program is back. Several scripts can be connected to one program at a time.</p>
+<h3 id="through-the-hub">Through the hub<a class="headerlink" href="#through-the-hub" title="Permanent link">&para;</a></h3>
 <p><code>connect()</code> goes through the ww <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a> when the hub already holds the device, or when <code>WW_HUB</code> or the open counter
 say so. When no hub runs, the wheel's <code>python -m wire_weaver.hub</code> serves the device. <code>wire_weaver.hub()</code> is a
 <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> of the hub itself. A notebook kernel restart then reconnects at once, with the device still open, as
@@ -15341,46 +15518,58 @@ say so. When no hub runs, the wheel's <code>python -m wire_weaver.hub</code> ser
 <h2 id="using-the-api">Using the API<a class="headerlink" href="#using-the-api" title="Permanent link">&para;</a></h2>
 <p>Each <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resource</a> is an attribute. Its <code>repr()</code> shows the tree with signatures and the first doc line, and <code>dir()</code>
 lists the resources for tab completion. For the <code>Dynamic</code> trait from <code>tests/dynamic_api</code>:</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="o">&gt;&gt;&gt;</span> <span class="n">dev</span>
-</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="n">Dynamic</span>
-</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>  <span class="n">no_args</span><span class="p">()</span>
-</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>  <span class="n">add</span><span class="p">(</span><span class="n">a</span><span class="p">:</span> <span class="n">u32</span><span class="p">,</span> <span class="n">b</span><span class="p">:</span> <span class="n">i16</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">i64</span>
-</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>  <span class="n">echo</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">Everything</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Everything</span>
-</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a>  <span class="n">check</span><span class="p">(</span><span class="n">x</span><span class="p">:</span> <span class="n">Option</span><span class="o">&lt;</span><span class="n">u8</span><span class="o">&gt;</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Result</span><span class="o">&lt;</span><span class="n">u8</span><span class="p">,</span> <span class="n">CheckError</span><span class="o">&gt;</span>
-</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a>  <span class="n">rw</span> <span class="n">speed</span><span class="p">:</span> <span class="n">u16</span>
-</span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a>  <span class="n">rw</span> <span class="n">everything</span><span class="p">:</span> <span class="n">Everything</span>
-</span><span id="__span-3-9"><a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a>  <span class="n">rw</span> <span class="n">flagged</span><span class="p">:</span> <span class="n">Flagged</span>
-</span><span id="__span-3-10"><a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a>  <span class="n">channel</span><span class="p">[]:</span> <span class="n">Channel</span>
-</span><span id="__span-3-11"><a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a><span class="o">&gt;&gt;&gt;</span> <span class="n">dev</span><span class="o">.</span><span class="n">channel</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
-</span><span id="__span-3-12"><a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a><span class="n">channel</span><span class="p">[</span><span class="mi">0</span><span class="p">]:</span> <span class="n">Channel</span>
-</span><span id="__span-3-13"><a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a>  <span class="n">rw</span> <span class="n">gain</span><span class="p">:</span> <span class="n">f32</span>
-</span><span id="__span-3-14"><a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a>  <span class="nb">id</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">u32</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="o">&gt;&gt;&gt;</span> <span class="n">dev</span>
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="n">Dynamic</span>
+</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>  <span class="n">no_args</span><span class="p">()</span>
+</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>  <span class="n">add</span><span class="p">(</span><span class="n">a</span><span class="p">:</span> <span class="n">u32</span><span class="p">,</span> <span class="n">b</span><span class="p">:</span> <span class="n">i16</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">i64</span>
+</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a>  <span class="n">echo</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">Everything</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Everything</span>
+</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a>  <span class="n">check</span><span class="p">(</span><span class="n">x</span><span class="p">:</span> <span class="n">Option</span><span class="o">&lt;</span><span class="n">u8</span><span class="o">&gt;</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Result</span><span class="o">&lt;</span><span class="n">u8</span><span class="p">,</span> <span class="n">CheckError</span><span class="o">&gt;</span>
+</span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a>  <span class="n">rw</span> <span class="n">speed</span><span class="p">:</span> <span class="n">u16</span>
+</span><span id="__span-4-8"><a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a>  <span class="n">rw</span> <span class="n">everything</span><span class="p">:</span> <span class="n">Everything</span>
+</span><span id="__span-4-9"><a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a>  <span class="n">rw</span> <span class="n">flagged</span><span class="p">:</span> <span class="n">Flagged</span>
+</span><span id="__span-4-10"><a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a>  <span class="n">channel</span><span class="p">[]:</span> <span class="n">Channel</span>
+</span><span id="__span-4-11"><a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a><span class="o">&gt;&gt;&gt;</span> <span class="n">dev</span><span class="o">.</span><span class="n">channel</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+</span><span id="__span-4-12"><a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a><span class="n">channel</span><span class="p">[</span><span class="mi">0</span><span class="p">]:</span> <span class="n">Channel</span>
+</span><span id="__span-4-13"><a id="__codelineno-4-13" name="__codelineno-4-13" href="#__codelineno-4-13"></a>  <span class="n">rw</span> <span class="n">gain</span><span class="p">:</span> <span class="n">f32</span>
+</span><span id="__span-4-14"><a id="__codelineno-4-14" name="__codelineno-4-14" href="#__codelineno-4-14"></a>  <span class="nb">id</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">u32</span>
 </span></code></pre></div>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="n">dev</span><span class="o">.</span><span class="n">no_args</span><span class="p">()</span>
-</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="n">dev</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="mi">40</span><span class="p">,</span> <span class="n">b</span><span class="o">=-</span><span class="mi">2</span><span class="p">)</span>                      <span class="c1"># positional or keyword arguments</span>
-</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="n">dev</span><span class="o">.</span><span class="n">speed</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="mi">1500</span><span class="p">)</span>                  <span class="c1"># properties</span>
-</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="n">dev</span><span class="o">.</span><span class="n">speed</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="n">timeout</span><span class="o">=</span><span class="mi">5</span><span class="p">)</span>              <span class="c1"># timeout overrides the default for one request</span>
-</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="n">dev</span><span class="o">.</span><span class="n">channel</span><span class="o">.</span><span class="n">valid_indices</span><span class="p">()</span>            <span class="c1"># arrays: indices the device accepts, e.g. [0, 1, 2]</span>
-</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="n">dev</span><span class="o">.</span><span class="n">channel</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">gain</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="mf">0.5</span><span class="p">)</span>
-</span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a>
-</span><span id="__span-4-8"><a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="k">with</span> <span class="n">dev</span><span class="o">.</span><span class="n">samples</span> <span class="k">as</span> <span class="n">samples</span><span class="p">:</span>           <span class="c1"># stream from the device: open(), iterate or recv(), close()</span>
-</span><span id="__span-4-9"><a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a>    <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">samples</span><span class="p">:</span>
-</span><span id="__span-4-10"><a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a>        <span class="o">...</span>
-</span><span id="__span-4-11"><a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a><span class="n">dev</span><span class="o">.</span><span class="n">samples</span><span class="o">.</span><span class="n">recv</span><span class="p">(</span><span class="n">timeout</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>            <span class="c1"># after open(): next item, TimeoutError if none</span>
-</span><span id="__span-4-12"><a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a><span class="n">dev</span><span class="o">.</span><span class="n">samples</span><span class="o">.</span><span class="n">try_recv</span><span class="p">()</span>                 <span class="c1"># next item if one is already received, None otherwise</span>
-</span><span id="__span-4-13"><a id="__codelineno-4-13" name="__codelineno-4-13" href="#__codelineno-4-13"></a>
-</span><span id="__span-4-14"><a id="__codelineno-4-14" name="__codelineno-4-14" href="#__codelineno-4-14"></a><span class="k">with</span> <span class="n">dev</span><span class="o">.</span><span class="n">commands</span> <span class="k">as</span> <span class="n">sink</span><span class="p">:</span>             <span class="c1"># stream to the device (sink): open(), send(), close()</span>
-</span><span id="__span-4-15"><a id="__codelineno-4-15" name="__codelineno-4-15" href="#__codelineno-4-15"></a>    <span class="n">sink</span><span class="o">.</span><span class="n">send</span><span class="p">({</span><span class="s2">&quot;Move&quot;</span><span class="p">:</span> <span class="p">{</span><span class="s2">&quot;x&quot;</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span> <span class="s2">&quot;y&quot;</span><span class="p">:</span> <span class="mi">2</span><span class="p">}})</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="n">dev</span><span class="o">.</span><span class="n">no_args</span><span class="p">()</span>
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="n">dev</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="mi">40</span><span class="p">,</span> <span class="n">b</span><span class="o">=-</span><span class="mi">2</span><span class="p">)</span>                      <span class="c1"># positional or keyword arguments</span>
+</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="n">dev</span><span class="o">.</span><span class="n">speed</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="mi">1500</span><span class="p">)</span>                  <span class="c1"># properties</span>
+</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="n">dev</span><span class="o">.</span><span class="n">speed</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="n">timeout</span><span class="o">=</span><span class="mi">5</span><span class="p">)</span>              <span class="c1"># timeout overrides the default for one request</span>
+</span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="n">dev</span><span class="o">.</span><span class="n">channel</span><span class="o">.</span><span class="n">valid_indices</span><span class="p">()</span>            <span class="c1"># arrays: indices the device accepts, e.g. [0, 1, 2]</span>
+</span><span id="__span-5-6"><a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="n">dev</span><span class="o">.</span><span class="n">channel</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">gain</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="mf">0.5</span><span class="p">)</span>
+</span><span id="__span-5-7"><a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a>
+</span><span id="__span-5-8"><a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a><span class="k">with</span> <span class="n">dev</span><span class="o">.</span><span class="n">samples</span> <span class="k">as</span> <span class="n">samples</span><span class="p">:</span>           <span class="c1"># stream from the device: open(), iterate or recv(), close()</span>
+</span><span id="__span-5-9"><a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a>    <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">samples</span><span class="p">:</span>
+</span><span id="__span-5-10"><a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a>        <span class="o">...</span>
+</span><span id="__span-5-11"><a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a><span class="n">dev</span><span class="o">.</span><span class="n">samples</span><span class="o">.</span><span class="n">recv</span><span class="p">(</span><span class="n">timeout</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>            <span class="c1"># after open(): next item, TimeoutError if none</span>
+</span><span id="__span-5-12"><a id="__codelineno-5-12" name="__codelineno-5-12" href="#__codelineno-5-12"></a><span class="n">dev</span><span class="o">.</span><span class="n">burst</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="mi">4</span><span class="p">)</span>                      <span class="c1"># a stream function: its arguments, returns its result</span>
+</span><span id="__span-5-13"><a id="__codelineno-5-13" name="__codelineno-5-13" href="#__codelineno-5-13"></a><span class="n">dev</span><span class="o">.</span><span class="n">samples</span><span class="o">.</span><span class="n">try_recv</span><span class="p">()</span>                 <span class="c1"># next item if one is already received, None otherwise</span>
+</span><span id="__span-5-14"><a id="__codelineno-5-14" name="__codelineno-5-14" href="#__codelineno-5-14"></a>
+</span><span id="__span-5-15"><a id="__codelineno-5-15" name="__codelineno-5-15" href="#__codelineno-5-15"></a><span class="k">with</span> <span class="n">dev</span><span class="o">.</span><span class="n">commands</span> <span class="k">as</span> <span class="n">sink</span><span class="p">:</span>             <span class="c1"># stream to the device (sink): open(), send(), close()</span>
+</span><span id="__span-5-16"><a id="__codelineno-5-16" name="__codelineno-5-16" href="#__codelineno-5-16"></a>    <span class="n">sink</span><span class="o">.</span><span class="n">send</span><span class="p">({</span><span class="s2">&quot;Move&quot;</span><span class="p">:</span> <span class="p">{</span><span class="s2">&quot;x&quot;</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span> <span class="s2">&quot;y&quot;</span><span class="p">:</span> <span class="mi">2</span><span class="p">}})</span>
 </span></code></pre></div>
 <p>Every resource also has <code>doc</code>, its doc comment, and <code>path</code>, such as <code>channel[2].gain</code>. Every resource but a trait
 has <code>signature</code> too. Use <code>dev["name"]</code> for a resource named like one of the <code>Device</code> attributes (<code>api</code>, <code>info</code>,
 <code>disconnect</code>).</p>
+<p><code>describe()</code>, on the device and on each <a aria-describedby="vz-card-term-trait-level-ca4846" class="vz-ref vz-term" data-vz-card="vz-card-term-trait-level-ca4846" href="/glossary/#term-trait-level">trait level</a>, gives the API as plain data: dicts, lists, strings, and
+numbers that <code>json.dumps</code> takes. It holds the name, documentation, effects, and types of every item, with the unit of
+each quantity, and the definitions of the types they use. A script that writes a type stub (<code>.pyi</code>) for its editor
+reads it from there:</p>
+<div class="language-python highlight"><span class="filename">the methods of a device</span><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">dev</span><span class="o">.</span><span class="n">describe</span><span class="p">()[</span><span class="s2">&quot;items&quot;</span><span class="p">]:</span>
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>    <span class="k">if</span> <span class="n">item</span><span class="p">[</span><span class="s2">&quot;kind&quot;</span><span class="p">]</span> <span class="o">==</span> <span class="s2">&quot;method&quot;</span><span class="p">:</span>
+</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>        <span class="nb">print</span><span class="p">(</span><span class="n">item</span><span class="p">[</span><span class="s2">&quot;name&quot;</span><span class="p">],</span> <span class="p">[(</span><span class="n">a</span><span class="p">[</span><span class="s2">&quot;name&quot;</span><span class="p">],</span> <span class="n">a</span><span class="p">[</span><span class="s2">&quot;type&quot;</span><span class="p">][</span><span class="s2">&quot;kind&quot;</span><span class="p">])</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">item</span><span class="p">[</span><span class="s2">&quot;args&quot;</span><span class="p">]])</span>
+</span></code></pre></div>
 <p>Blocking calls release the <abbr title="Python's global interpreter lock">GIL</abbr>, and Ctrl+C interrupts a wait on a <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a>.</p>
 <h3 id="errors">Errors<a class="headerlink" href="#errors" title="Permanent link">&para;</a></h3>
 <ul>
 <li>A <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a> returning <code>Result&lt;T, E&gt;</code> returns <code>T</code>, or raises <code>ww.RemoteError</code> with <code>E</code> in its <code>value</code> attribute.</li>
 <li>A <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> without a reply raises <code>TimeoutError</code>.</li>
 <li><a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">Connection</a>, protocol and device errors raise <code>ww.WireWeaverError</code> (<code>RemoteError</code> is a subclass of it).</li>
+<li>A connection that is gone raises <code>ww.Disconnected</code>, a subclass of <code>WireWeaverError</code>: the other side closed it or
+  went away, or you called <code>disconnect()</code>. A <code>for</code> loop over a stream or an observer ends instead, and the next call
+  raises it.</li>
 <li>Values that don't fit the API types raise <code>TypeError</code> or <code>ValueError</code> before anything is sent, e.g.
   <code>add() argument 'a': -1 is out of range for u32</code>.</li>
 </ul>
@@ -15463,6 +15652,27 @@ has <code>signature</code> too. Use <code>dev["name"]</code> for a resource name
 </tr>
 </tbody>
 </table>
+<h3 id="calculating-with-quantities">Calculating with quantities<a class="headerlink" href="#calculating-with-quantities" title="Permanent link">&para;</a></h3>
+<p>A <code>ww.Quantity</code> calculates with its unit, by the rules of <a href="../std_library/exact_units/"><code>exact_units</code></a> in Rust:</p>
+<div class="language-python highlight"><span class="filename">a sum, a product, and a ratio</span><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="n">ww</span><span class="o">.</span><span class="n">Quantity</span><span class="p">(</span><span class="s2">&quot;3 V&quot;</span><span class="p">)</span> <span class="o">+</span> <span class="n">ww</span><span class="o">.</span><span class="n">Quantity</span><span class="p">(</span><span class="s2">&quot;300 mV&quot;</span><span class="p">)</span>      <span class="c1"># 3300 mV</span>
+</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="n">ww</span><span class="o">.</span><span class="n">Quantity</span><span class="p">(</span><span class="s2">&quot;2 V&quot;</span><span class="p">)</span> <span class="o">*</span> <span class="n">ww</span><span class="o">.</span><span class="n">Quantity</span><span class="p">(</span><span class="s2">&quot;3 A&quot;</span><span class="p">)</span>         <span class="c1"># 6 W</span>
+</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="n">ww</span><span class="o">.</span><span class="n">Quantity</span><span class="p">(</span><span class="s2">&quot;6 V&quot;</span><span class="p">)</span> <span class="o">/</span> <span class="n">ww</span><span class="o">.</span><span class="n">Quantity</span><span class="p">(</span><span class="s2">&quot;3 A&quot;</span><span class="p">)</span>         <span class="c1"># 2 Ω</span>
+</span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="n">ww</span><span class="o">.</span><span class="n">Quantity</span><span class="p">(</span><span class="s2">&quot;3 V&quot;</span><span class="p">)</span> <span class="o">+</span> <span class="n">ww</span><span class="o">.</span><span class="n">Quantity</span><span class="p">(</span><span class="s2">&quot;4 A&quot;</span><span class="p">)</span>         <span class="c1"># ValueError, it names both units</span>
+</span></code></pre></div>
+<ul>
+<li><code>+</code> and <code>-</code> take two quantities of one kind in any prefix. <code>*</code> and <code>/</code> also take a plain number.</li>
+<li>Whole numbers stay exact. A float makes the result a float.</li>
+<li><code>==</code> compares the values: 3300 mV equals 3.3 V, and both have the same <code>hash()</code>. Two kinds of quantity are never
+  equal, and <code>&lt;</code> between them raises <code>ValueError</code>.</li>
+<li>A temperature in °C is a <a aria-describedby="vz-card-term-point-7a3a56" class="vz-ref vz-term" data-vz-card="vz-card-term-point-7a3a56" href="/glossary/#term-point">point</a>. The difference of two is a quantity in kelvin, and a point plus such a
+  difference is a point. The sum of two points, or a point times a number, raises <code>ValueError</code>.</li>
+<li><code>float()</code> takes only a quantity without a unit, such as a ratio. For another one, <code>number</code> is its value in its own
+  unit, and dividing by a quantity gives it in the unit you choose: <code>float(q / ww.Quantity("1 mV"))</code>. <code>float(q)</code> of a
+  quantity with a unit raises <code>TypeError</code>, which names <code>q.number</code>.</li>
+</ul>
+<p>No numpy dtype carries a unit. An array of numbers times a quantity is an object array of quantities, slower than
+the numbers alone.</p>
+<h3 id="columns-of-a-series">Columns of a series<a class="headerlink" href="#columns-of-a-series" title="Permanent link">&para;</a></h3>
 <p>A <code>Series&lt;T&gt;</code> can also be read column by column, whether it is a <a aria-describedby="vz-card-term-method-add38b" class="vz-ref vz-term" data-vz-card="vz-card-term-method-add38b" href="/glossary/#term-method">method</a>'s return value, a <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a> or a
 <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> item. The <code>decode_columns(data)</code> of the method, property or stream gives a <code>dict</code> that maps each field
 path to a numpy array over all items. It imports numpy then, so install numpy next to <code>wire_weaver</code>. The paths
@@ -15476,17 +15686,41 @@ follow these rules:</p>
 <li>An <code>Option</code> adds no level to the path.</li>
 </ul>
 <p>Numbers and bools get their dtype. Other leaves, such as strings, lists and <code>#[series(opaque)]</code> fields, are object
-arrays. A leaf that some items don't have, in another variant or as <code>None</code>, is a masked array (<code>numpy.ma</code>).
+arrays. A leaf that some items don't have, in another variant or as <code>None</code>, is a masked array (<code>numpy.ma</code>).</p>
+<p>The column of a quantity holds its stored numbers, without the unit, under the path of the field and <code>.value</code>: a
+<code>level</code> in whole millivolts is an integer array <code>level.value</code>. Its unit and step are in the item's type in
+<code>describe()</code>. Multiply the column by one step to get quantities: <code>batch["level.value"] * ww.Quantity("1 mV")</code>.
 <a href="../serdes/series/#reading-it-without-the-type"><code>Series&lt;T&gt;</code></a> describes the format.</p>
+<h2 id="inside-another-extension-module">Inside another extension module<a class="headerlink" href="#inside-another-extension-module" title="Permanent link">&para;</a></h2>
+<p>A Python package written in Rust over a generated <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> can hold these classes in its own module. It depends on
+the library crate <code>wire_weaver_py</code> and calls <code>wire_weaver_py::register(m)</code> in its <code>#[pymodule]</code>:</p>
+<div class="language-rust highlight"><span class="filename">the dynamic tree of an open connection</span><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="sd">/// The same connection as a tree built from introspection data.</span>
+</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="k">fn</span><span class="w"> </span><span class="nf">tree</span><span class="p">(</span><span class="o">&amp;</span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="n">py</span><span class="p">:</span><span class="w"> </span><span class="nc">Python</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="o">&gt;</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">PyResult</span><span class="o">&lt;</span><span class="n">wire_weaver_py</span><span class="p">::</span><span class="nc">Device</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="w">    </span><span class="n">wire_weaver_py</span><span class="p">::</span><span class="nf">device</span><span class="p">(</span><span class="n">py</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="bp">self</span><span class="p">.</span><span class="n">client</span><span class="p">.</span><span class="n">cmd</span><span class="p">,</span><span class="w"> </span><span class="nb">None</span><span class="p">)</span>
+</span><span id="__span-8-4"><a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="p">}</span>
+</span></code></pre></div>
+<p><code>register</code> adds the classes and the exceptions. <code>runtime()</code> is the one tokio runtime to connect on, and <code>device()</code>
+shows an open connection as the dynamic tree, next to the generated client that holds it. <code>Quantity</code> converts from and
+to <code>ww_quantity::DynQuantity</code>. The crate <code>tests/python_native</code> is a complete small module.</p>
+<p>The module has its own copy of these classes, so its <code>Quantity</code> and the one of the <code>wire_weaver</code> wheel are two
+classes. A script can still mix them:</p>
+<ul>
+<li>They add, multiply, compare and hash like quantities of one class. The result has the class of the left one.</li>
+<li>Either can be written into a property or an argument of the other module.</li>
+<li><code>isinstance</code> tells them apart. A function of your module that takes either declares its argument as
+  <code>wire_weaver_py::AnyQuantity</code>.</li>
+<li>A unit or an origin that an API declares itself is known only to the module that read it. Using it with another
+  unit in the other module raises <code>ValueError</code>, so <code>convert()</code> it first.</li>
+</ul>
 <h2 id="log-files-wire_weaverlogring">Log files: <code>wire_weaver.logring</code><a class="headerlink" href="#log-files-wire_weaverlogring" title="Permanent link">&para;</a></h2>
 <p>The Python API of <a href="https://github.com/vhrdtech/logring">logring</a> is part of the wheel. It opens a card, a ring file,
 an image or a split file that a device's ring log wrote, and reads its <a aria-describedby="vz-card-term-track-bd345d" class="vz-ref vz-term" data-vz-card="vz-card-term-track-bd345d" href="/glossary/#term-track">tracks</a>. It is the same API as the
 <code>logring</code> wheel and <code>ww logring</code>.</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">wire_weaver</span><span class="w"> </span><span class="kn">import</span> <span class="n">logring</span>
-</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>
-</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="n">log</span> <span class="o">=</span> <span class="n">logring</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="s2">&quot;recording.wlr&quot;</span><span class="p">)</span>
-</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="p">[</span><span class="n">t</span><span class="o">.</span><span class="n">name</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">log</span><span class="o">.</span><span class="n">tracks</span><span class="p">()]</span>
-</span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="n">log</span><span class="o">.</span><span class="n">track</span><span class="p">(</span><span class="s2">&quot;sensor_0&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">to_pandas</span><span class="p">()</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">wire_weaver</span><span class="w"> </span><span class="kn">import</span> <span class="n">logring</span>
+</span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>
+</span><span id="__span-9-3"><a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="n">log</span> <span class="o">=</span> <span class="n">logring</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="s2">&quot;recording.wlr&quot;</span><span class="p">)</span>
+</span><span id="__span-9-4"><a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a><span class="p">[</span><span class="n">t</span><span class="o">.</span><span class="n">name</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">log</span><span class="o">.</span><span class="n">tracks</span><span class="p">()]</span>
+</span><span id="__span-9-5"><a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a><span class="n">log</span><span class="o">.</span><span class="n">track</span><span class="p">(</span><span class="s2">&quot;sensor_0&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">to_pandas</span><span class="p">()</span>
 </span></code></pre></div>
 <h2 id="more">More<a class="headerlink" href="#more" title="Permanent link">&para;</a></h2>
 <ul>
@@ -15498,7 +15732,7 @@ an image or a split file that a device's ring log wrote, and reads its <a aria-d
 </ul>
 <p>The Basic part goes on with <a href="../basic/units/">Numbers that know their unit</a>, which gives the numbers of an API their
 units.</p>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-dynamic-client-a10b5b" role="tooltip"><strong>dynamic client</strong>: A client that learns a device's API from its introspection data at run time, instead of from code generated at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-transport-6f77b0" role="tooltip"><strong>transport</strong>: The medium that carries a device's packets: USB, UDP, WebSocket, RTT or a byte stream such as a serial line.</div><div class="vz-card vz-card-term" id="vz-card-term-debug-probe-d2ce83" role="tooltip"><strong>debug probe</strong>: A small adapter between the PC and a microcontroller's debug pins, which flashes firmware and shows its log.</div><div class="vz-card vz-card-term" id="vz-card-term-snapshot-dc071b" role="tooltip"><strong>snapshot</strong>: A saved description of an API at one version, which the evolution checker compares a newer version with.</div><div class="vz-card vz-card-term" id="vz-card-term-hub-e79e06" role="tooltip"><strong>hub</strong>: The per-user process that holds the links to devices and shares them between several programs on one PC.</div><div class="vz-card vz-card-term" id="vz-card-term-resource-987f7e" role="tooltip"><strong>resource</strong>: Anything a host addresses by path in an API: a method, property, stream, sink, constant or nested trait.</div><div class="vz-card vz-card-term" id="vz-card-term-track-bd345d" role="tooltip"><strong>track</strong>: One stream that a recorder logs.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-gap-d5ef7d" role="tooltip"><strong>gap</strong>: A run of positions of a counted or reliable stream that the host did not receive, with its cause: the device, the link, the store or the host.</div><div class="vz-card vz-card-term" id="vz-card-term-cursor-7a458c" role="tooltip"><strong>cursor</strong>: A session and a position of a counted or reliable stream: everything before the position was received; the host resumes the stream from it.</div><div class="vz-card vz-card-term" id="vz-card-term-trait-level-ca4846" role="tooltip"><strong>trait level</strong>: The root trait of an API, or one trait nested in it with <code>ww_impl!</code>: what one observe request names and one update carries.</div></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-dynamic-client-a10b5b" role="tooltip"><strong>dynamic client</strong>: A client that learns a device's API from its introspection data at run time, instead of from code generated at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-transport-6f77b0" role="tooltip"><strong>transport</strong>: The medium that carries a device's packets: USB, UDP, WebSocket, RTT or a byte stream such as a serial line.</div><div class="vz-card vz-card-term" id="vz-card-term-debug-probe-d2ce83" role="tooltip"><strong>debug probe</strong>: A small adapter between the PC and a microcontroller's debug pins, which flashes firmware and shows its log.</div><div class="vz-card vz-card-term" id="vz-card-term-local-socket-54782f" role="tooltip"><strong>local socket</strong>: A connection between two processes on one PC: a Unix domain socket on Linux and macOS, a named pipe on Windows, open only to the user who made it.</div><div class="vz-card vz-card-term" id="vz-card-term-snapshot-dc071b" role="tooltip"><strong>snapshot</strong>: A saved description of an API at one version, which the evolution checker compares a newer version with.</div><div class="vz-card vz-card-term" id="vz-card-term-hub-e79e06" role="tooltip"><strong>hub</strong>: The per-user process that holds the links to devices and shares them between several programs on one PC.</div><div class="vz-card vz-card-term" id="vz-card-term-resource-987f7e" role="tooltip"><strong>resource</strong>: Anything a host addresses by path in an API: a method, property, stream, sink, constant or nested trait.</div><div class="vz-card vz-card-term" id="vz-card-term-trait-level-ca4846" role="tooltip"><strong>trait level</strong>: The root trait of an API, or one trait nested in it with <code>ww_impl!</code>: what one observe request names and one update carries.</div><div class="vz-card vz-card-term" id="vz-card-term-track-bd345d" role="tooltip"><strong>track</strong>: One stream that a recorder logs.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-point-7a3a56" role="tooltip"><strong>point</strong>: A reading on a scale with an origin, such as 21.5 °C: two points give an amount, a point and an amount give a point.</div><div class="vz-card vz-card-term" id="vz-card-term-gap-d5ef7d" role="tooltip"><strong>gap</strong>: A run of positions of a counted or reliable stream that the host did not receive, with its cause: the device, the link, the store or the host.</div><div class="vz-card vz-card-term" id="vz-card-term-cursor-7a458c" role="tooltip"><strong>cursor</strong>: A session and a position of a counted or reliable stream: everything before the position was received; the host resumes the stream from it.</div></div>
 
 
 
@@ -15591,7 +15825,7 @@ units.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798027086">wire_weaver 0.19.1 · 9df9db7 · built 2026-12-23 11:58 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798097902">wire_weaver 0.20.0 · db28a41 · built 2026-12-24 07:38 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -8325,6 +8325,8 @@
       
         
       
+        
+      
     
     
     
@@ -8519,6 +8521,33 @@
     
   
   UDP in depth
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../transport/uart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  UART in depth
 
     
   </span>
@@ -15347,7 +15376,7 @@ the host handles both with one <code>?</code>.</p>
 delivers whole packets with their boundaries: USB, UDP and WebSocket are of this kind. A byte <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a> delivers bytes
 without boundaries, so WireWeaver marks where each message starts and ends. <abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr>, the <a aria-describedby="vz-card-term-debug-probe-d2ce83" class="vz-ref vz-term" data-vz-card="vz-card-term-debug-probe-d2ce83" href="/glossary/#term-debug-probe">debug probe</a>'s channel, is a
 byte stream, and so are a TCP <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a> and the input and output of a command. A <abbr title="universal asynchronous receiver-transmitter">UART</abbr> is a byte stream that loses
-bytes, and WireWeaver does not support it yet.</p>
+bytes, so WireWeaver adds a checksum to each packet there.</p>
 <p>A <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> and a <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> on the same computer need no device between them. The in-process transport connects them
 inside one program, and a <a aria-describedby="vz-card-term-local-socket-54782f" class="vz-ref vz-term" data-vz-card="vz-card-term-local-socket-54782f" href="/glossary/#term-local-socket">local socket</a> connects two programs, as the <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a> does.</p>
 <p>Two layers sit between the API and every transport. The <a aria-describedby="vz-card-term-framer-641dfa" class="vz-ref vz-term" data-vz-card="vz-card-term-framer-641dfa" href="/glossary/#term-framer">framer</a> packs small messages into one packet and splits
@@ -15518,7 +15547,7 @@ The next chapter, <a href="../first_look/">A first look</a>, runs a small device
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798027086">wire_weaver 0.19.1 · 9df9db7 · built 2026-12-23 11:58 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798097902">wire_weaver 0.20.0 · db28a41 · built 2026-12-24 07:38 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -3177,6 +3177,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#requests-without-a-client" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Requests without a client
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#numbers-in-a-range" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -8262,6 +8273,8 @@
       
         
       
+        
+      
     
     
     
@@ -8459,6 +8472,33 @@
     
   
   UDP in depth
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../transport/uart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  UART in depth
 
     
   </span>
@@ -14999,6 +15039,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#requests-without-a-client" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Requests without a client
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#numbers-in-a-range" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -15327,6 +15378,49 @@ enough:</p>
 </span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="w">    </span><span class="nb">Some</span><span class="p">(</span><span class="n">len</span><span class="p">)</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">len</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="n">tests_common</span><span class="p">::</span><span class="no">MAX_MESSAGE_LEN</span>
 </span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="p">));</span>
 </span></code></pre></div>
+<h2 id="requests-without-a-client">Requests without a client<a class="headerlink" href="#requests-without-a-client" title="Permanent link">&para;</a></h2>
+<p>Firmware that calls another device can use the generated client for firmware, <code>client = "embedded"</code>. Firmware that has a
+link of its own can use the description of the requests alone, which needs neither the standard library nor an
+allocator:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="sd">/// The requests of the API alone (CLT-117). `unbounded` has no longest request, so the author gives the slot.</span>
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="k">mod</span><span class="w"> </span><span class="nn">requests</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">    </span><span class="n">wire_weaver</span><span class="p">::</span><span class="fm">ww_codegen!</span><span class="p">(</span><span class="n">bounded_api</span><span class="p">::</span><span class="nc">Bounded</span><span class="p">,</span><span class="w"> </span><span class="n">client</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">&quot;requests&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">slot_len</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">40</span><span class="p">);</span>
+</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="p">}</span>
+</span></code></pre></div>
+<p>Each item of the API gets a module with its path and a type per <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a>. The type implements <code>RequestInfo</code>, which
+names the types of the arguments and of the answer, and gives the longest request and the longest answer in bytes. The
+firmware writes a request with <code>ww_client_server::builder::write_request</code> and reads the answer with
+<code>ww_client_server::util::read_reply</code>.</p>
+<p>Two constants cover the whole API. They differ in one part of an answer, the text of a <a aria-describedby="vz-card-term-common-error-bbbb9e" class="vz-ref vz-term" data-vz-card="vz-card-term-common-error-bbbb9e" href="/glossary/#term-common-error">common error</a>, which can be
+64 bytes long:</p>
+<table>
+<thead>
+<tr>
+<th>Constant</th>
+<th>Type</th>
+<th>Text of a common error</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>MAX_LEN</code></td>
+<td><code>Option&lt;usize&gt;</code></td>
+<td>Counted</td>
+<td>Receive and reassembly buffers</td>
+</tr>
+<tr>
+<td><code>SLOT_LEN</code></td>
+<td><code>usize</code></td>
+<td>Left out</td>
+<td>A slot that holds one request and then its answer</td>
+</tr>
+</tbody>
+</table>
+<p>An error type of the API itself counts whole in both. Stream items, observe updates, and sink data are in neither.</p>
+<p><code>MAX_LEN</code> is <code>None</code> when a type of the API is unbounded. Every client but a bus client has it. <code>SLOT_LEN</code> appears with the
+<code>slot_len</code> argument. With <code>slot_len = "auto"</code> it is computed, and an unbounded type is a compile error. The API above has
+such a type, so its author gives the number of bytes.</p>
 <h2 id="numbers-in-a-range">Numbers in a range<a class="headerlink" href="#numbers-in-a-range" title="Permanent link">&para;</a></h2>
 <p>A number can have <a aria-describedby="vz-card-term-bounds-8337a2" class="vz-ref vz-term" data-vz-card="vz-card-term-bounds-8337a2" href="/glossary/#term-bounds">bounds</a> too. A <code>Fixed</code> has a bounds parameter, such as <code>Range&lt;0, 100&gt;</code>, and the bounds are checked
 when the number is decoded. A value that is out of range is refused before the <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a> runs, and a <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> refuses to
@@ -15334,7 +15428,7 @@ send it. The page <a href="../../std_library/units_in_the_model/">Numbers are ty
 fields of a struct, use <a href="../../serdes/derive_reference/#validate-path"><code>validate</code></a>.</p>
 <p>A bound caps how deep a list goes, but not how deep a type nests in itself. The next page,
 <a href="../recursive_types/">Recursive types</a>, covers types that contain themselves.</p>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-sink-50c49c" role="tooltip"><strong>sink</strong>: An item of an API trait that carries a flow of data from the host into the device.</div><div class="vz-card vz-card-term" id="vz-card-term-constant-c1b052" role="tooltip"><strong>constant</strong>: An item declared with <code>const</code> in an API trait: a value that stays the same while the firmware runs, which a host reads once per connection.</div><div class="vz-card vz-card-term" id="vz-card-term-dynamic-client-a10b5b" role="tooltip"><strong>dynamic client</strong>: A client that learns a device's API from its introspection data at run time, instead of from code generated at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-resource-987f7e" role="tooltip"><strong>resource</strong>: Anything a host addresses by path in an API: a method, property, stream, sink, constant or nested trait.</div><div class="vz-card vz-card-term" id="vz-card-term-array-5d90ba" role="tooltip"><strong>array</strong>: An item of an API trait marked <code>[]</code>, such as <code>channel[]</code>: one resource per index, with the valid indices decided by the device at run time.</div><div class="vz-card vz-card-term" id="vz-card-term-owned-4f2475" role="tooltip"><strong>owned</strong>: A type whose values hold their own data, copied out of the buffer they were read from; its borrowed twin points into the buffer.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-bounds-8337a2" role="tooltip"><strong>bounds</strong>: The smallest and largest value a number's type accepts, such as <code>Range&lt;1, 16&gt;</code>; checked whenever a value is built or decoded.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-format-36be4a" role="tooltip"><strong>wire format</strong>: The rules that turn a value into bytes and back, so that two programs agree on what the bytes mean.</div><div class="vz-card vz-card-term" id="vz-card-term-peer-57e854" role="tooltip"><strong>peer</strong>: Who is on the other end of a connection, as the transport saw it: the same process, a Unix user, a key or an address; never what the client says about itself.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-sink-50c49c" role="tooltip"><strong>sink</strong>: An item of an API trait that carries a flow of data from the host into the device.</div><div class="vz-card vz-card-term" id="vz-card-term-constant-c1b052" role="tooltip"><strong>constant</strong>: An item declared with <code>const</code> in an API trait: a value that stays the same while the firmware runs, which a host reads once per connection.</div><div class="vz-card vz-card-term" id="vz-card-term-dynamic-client-a10b5b" role="tooltip"><strong>dynamic client</strong>: A client that learns a device's API from its introspection data at run time, instead of from code generated at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-resource-987f7e" role="tooltip"><strong>resource</strong>: Anything a host addresses by path in an API: a method, property, stream, sink, constant or nested trait.</div><div class="vz-card vz-card-term" id="vz-card-term-array-5d90ba" role="tooltip"><strong>array</strong>: An item of an API trait marked <code>[]</code>, such as <code>channel[]</code>: one resource per index, with the valid indices decided by the device at run time.</div><div class="vz-card vz-card-term" id="vz-card-term-owned-4f2475" role="tooltip"><strong>owned</strong>: A type whose values hold their own data, copied out of the buffer they were read from; its borrowed twin points into the buffer.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-common-error-bbbb9e" role="tooltip"><strong>common error</strong>: One of the errors every device shares, such as <code>Busy</code>, <code>InUse</code> or <code>WrongState</code>: any item can return it without an error type of its own.</div><div class="vz-card vz-card-term" id="vz-card-term-bounds-8337a2" role="tooltip"><strong>bounds</strong>: The smallest and largest value a number's type accepts, such as <code>Range&lt;1, 16&gt;</code>; checked whenever a value is built or decoded.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-format-36be4a" role="tooltip"><strong>wire format</strong>: The rules that turn a value into bytes and back, so that two programs agree on what the bytes mean.</div><div class="vz-card vz-card-term" id="vz-card-term-peer-57e854" role="tooltip"><strong>peer</strong>: Who is on the other end of a connection, as the transport saw it: the same process, a Unix user, a key or an address; never what the client says about itself.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div></div>
 
 
 
@@ -15427,7 +15521,7 @@ fields of a struct, use <a href="../../serdes/derive_reference/#validate-path"><
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798027086">wire_weaver 0.19.1 · 9df9db7 · built 2026-12-23 11:58 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798097902">wire_weaver 0.20.0 · db28a41 · built 2026-12-24 07:38 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

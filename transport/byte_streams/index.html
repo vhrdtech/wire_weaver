@@ -8169,6 +8169,8 @@
       
         
       
+        
+      
     
     
     
@@ -8366,6 +8368,33 @@
     
   
   UDP in depth
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../uart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  UART in depth
 
     
   </span>
@@ -15105,6 +15134,8 @@
       
         
       
+        
+      
     
     
     
@@ -15209,8 +15240,8 @@ can serve several APIs, each a named service.</p>
 <h2 id="framing">Framing<a class="headerlink" href="#framing" title="Permanent link">&para;</a></h2>
 <p>Each message starts with its length, and the framing trusts the <a aria-describedby="vz-card-term-byte-stream-06275f" class="vz-ref vz-term" data-vz-card="vz-card-term-byte-stream-06275f" href="/glossary/#term-byte-stream">byte stream</a>. One lost or flipped byte leaves
 the reader out of sync, which ends the <a aria-describedby="vz-card-term-connection-9ebe4c" class="vz-ref vz-term" data-vz-card="vz-card-term-connection-9ebe4c" href="/glossary/#term-connection">connection</a>. That is right for TCP, pipes and <abbr title="a connection protocol on top of UDP">QUIC</abbr>. A lossy byte stream,
-such as a <abbr title="universal asynchronous receiver-transmitter">UART</abbr> or a radio link, needs a framing with resynchronization and a checksum. That would be <code>ww_framer</code> over
-the byte stream, a <a aria-describedby="vz-card-term-medium-e1bd6c" class="vz-ref vz-term" data-vz-card="vz-card-term-medium-e1bd6c" href="/glossary/#term-medium">medium</a> beside this one, not built yet.</p>
+such as a <abbr title="universal asynchronous receiver-transmitter">UART</abbr> or a radio link, needs a framing with resynchronization and a checksum. That is a <a aria-describedby="vz-card-term-medium-e1bd6c" class="vz-ref vz-term" data-vz-card="vz-card-term-medium-e1bd6c" href="/glossary/#term-medium">medium</a> of its
+own, see <a href="../uart/"><abbr title="universal asynchronous receiver-transmitter">UART</abbr></a>.</p>
 <p>On the <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a>, the framing is a parameter of the listener (<code>Framing</code>). <code>PreambleFraming</code> serves the
 <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">clients</a> above, and <code>WsFraming</code> serves <a href="../websocket/">WebSocket</a> clients on the same kind of source. Under WebSocket framing the URL's path
 names the API: <code>/</code> the default one, <code>/journal</code> the service <code>journal</code>.</p>
@@ -15314,7 +15345,7 @@ do what with <a href="../../advanced/service_access/">listener policies and an a
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798027086">wire_weaver 0.19.1 · 9df9db7 · built 2026-12-23 11:58 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798097902">wire_weaver 0.20.0 · db28a41 · built 2026-12-24 07:38 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

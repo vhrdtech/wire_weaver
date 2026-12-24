@@ -8141,6 +8141,8 @@
       
         
       
+        
+      
     
     
     
@@ -8335,6 +8337,33 @@
     
   
   UDP in depth
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../transport/uart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  UART in depth
 
     
   </span>
@@ -15364,7 +15393,8 @@ calling <code>to_ww_bytes()</code>.</p>
 <p>For a given path and argument type, <code>max_len::call_request</code> and <code>value_event</code> compute the largest a <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> or
 <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event</a> can get, or <code>None</code> when something in them has no bound. They back the generated
 <code>&lt;METHOD&gt;_REQUEST_MAX_LEN</code> and <code>&lt;METHOD&gt;_RESPONSE_MAX_LEN</code> constants, which a firmware uses to size its buffers
-ahead of time.</p>
+ahead of time. A generated client counts every request with the same functions, see
+<a href="../../advanced/bounded_values/#requests-without-a-client">Requests without a client</a>.</p>
 <h2 id="why-the-layout-is-so-small">Why the layout is so small<a class="headerlink" href="#why-the-layout-is-so-small" title="Permanent link">&para;</a></h2>
 <p><code>PathKind</code>, <code>RequestKind</code> and <code>EventKind</code> are <code>final_structure</code> with a one-nibble <a aria-describedby="vz-card-term-discriminant-72ef79" class="vz-ref vz-term" data-vz-card="vz-card-term-discriminant-72ef79" href="/glossary/#term-discriminant">discriminant</a>. A message is always
 the last thing written in a packet, so a discriminant never needs a length of its own. <code>StreamSideband</code> and
@@ -15464,7 +15494,7 @@ sides exchange and check it when a link is set up, independently of the version 
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798027086">wire_weaver 0.19.1 · 9df9db7 · built 2026-12-23 11:58 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798097902">wire_weaver 0.20.0 · db28a41 · built 2026-12-24 07:38 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

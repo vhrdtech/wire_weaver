@@ -8141,6 +8141,8 @@
       
         
       
+        
+      
     
     
     
@@ -8335,6 +8337,33 @@
     
   
   UDP in depth
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../transport/uart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  UART in depth
 
     
   </span>
@@ -15309,7 +15338,7 @@ none of them needs hardware. The <a href="../examples/">list of all examples</a>
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>cargo<span class="w"> </span>run<span class="w"> </span>-p<span class="w"> </span>blinky<span class="w"> </span>--example<span class="w"> </span>blinky_host
 </span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>just<span class="w"> </span>test-blinky-py
 </span></code></pre></div>
-<p>Used in: <a href="../../intro/first_look/">A first look</a>, <a href="../../basic/first_device/">A device on your PC</a>, <a href="../../basic/methods/">Methods</a>, <a href="../../basic/board/">On a real board</a>, <a href="../../basic/pico2/">On a Pico 2</a>, <a href="../../basic/command_line/">From the command line</a>, <a href="../../basic/python/">From Python</a>, <a href="../../api/folder_structure/">Folder structure</a>, <a href="../../python/">Python</a>, <a href="../../basic/websocket/">WebSocket</a>, <a href="../../basic/rtt/"><abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr></a>, <a href="../../basic/byte_streams/">Serial lines and other byte streams</a>, <a href="../../basic/changing_your_api/">Changing your API</a>, <a href="../../basic/your_own_project/">Your own project</a>, <a href="../../evolution/versions/">Versions and <code>#[since]</code></a>, <a href="../../evolution/checking_every_commit/">Checking every commit</a>, <a href="../../transport/usb/">USB in depth</a>, <a href="../../transport/rtt/"><abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> in depth</a>, <a href="../../transport/websocket/">WebSocket in depth</a>.</p>
+<p>Used in: <a href="../../intro/first_look/">A first look</a>, <a href="../../basic/first_device/">A device on your PC</a>, <a href="../../basic/methods/">Methods</a>, <a href="../../basic/board/">On a real board</a>, <a href="../../basic/pico2/">On a Pico 2</a>, <a href="../../basic/command_line/">From the command line</a>, <a href="../../basic/python/">From Python</a>, <a href="../../api/folder_structure/">Folder structure</a>, <a href="../../python/">Python</a>, <a href="../../basic/websocket/">WebSocket</a>, <a href="../../basic/rtt/"><abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr></a>, <a href="../../basic/byte_streams/">Serial lines and other byte streams</a>, <a href="../../basic/changing_your_api/">Changing your API</a>, <a href="../../basic/your_own_project/">Your own project</a>, <a href="../../evolution/versions/">Versions and <code>#[since]</code></a>, <a href="../../evolution/checking_every_commit/">Checking every commit</a>, <a href="../../transport/usb/">USB in depth</a>, <a href="../../transport/rtt/"><abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr> in depth</a>, <a href="../../transport/websocket/">WebSocket in depth</a>, <a href="../../transport/uart/"><abbr title="universal asynchronous receiver-transmitter">UART</abbr> in depth</a>.</p>
 <h2 id="blinky-after-a-change">Blinky after a change<a class="headerlink" href="#blinky-after-a-change" title="Permanent link">&para;</a></h2>
 <p>The blinky API with one method more: old hosts and old firmware keep working, and <code>ww api check</code> says why.</p>
 <p>Code: <a href="https://github.com/vhrdtech/wire_weaver/tree/master/examples/blinky_api_evolved"><code>examples/blinky_api_evolved</code></a>, <a href="https://github.com/vhrdtech/wire_weaver/tree/master/examples/blinky_evolved"><code>examples/blinky_evolved</code></a>.</p>
@@ -15358,7 +15387,7 @@ none of them needs hardware. The <a href="../examples/">list of all examples</a>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>cargo<span class="w"> </span>run<span class="w"> </span>-p<span class="w"> </span>uart<span class="w"> </span>--example<span class="w"> </span>uart_sim
 </span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>cargo<span class="w"> </span>run<span class="w"> </span>-p<span class="w"> </span>uart<span class="w"> </span>--example<span class="w"> </span>uart_bridge
 </span></code></pre></div>
-<p>Used in: <a href="../../std_library/uart_bridge/">A <abbr title="universal asynchronous receiver-transmitter">UART</abbr> bridge</a>.</p>
+<p>Used in: <a href="../../basic/byte_streams/">Serial lines and other byte streams</a>, <a href="../../std_library/uart_bridge/">A <abbr title="universal asynchronous receiver-transmitter">UART</abbr> bridge</a>, <a href="../../transport/uart/"><abbr title="universal asynchronous receiver-transmitter">UART</abbr> in depth</a>.</p>
 <h2 id="a-device-that-tells-about-itself">A device that tells about itself<a class="headerlink" href="#a-device-that-tells-about-itself" title="Permanent link">&para;</a></h2>
 <p>Firmware version, board information, unique ID and the <code>defmt</code> log, as every device offers them.</p>
 <p>Code: <a href="https://github.com/vhrdtech/ww_stdlib/tree/main/examples/node_api"><code>examples/node_api</code></a>, <a href="https://github.com/vhrdtech/ww_stdlib/tree/main/examples/node_device"><code>examples/node_device</code></a>, <a href="https://github.com/vhrdtech/ww_stdlib/tree/main/examples/node"><code>examples/node</code></a>, <a href="https://github.com/vhrdtech/ww_stdlib/tree/main/examples/defmt_log_api"><code>examples/defmt_log_api</code></a>, <a href="https://github.com/vhrdtech/ww_stdlib/tree/main/examples/defmt_log"><code>examples/defmt_log</code></a>.</p>
@@ -15460,7 +15489,7 @@ none of them needs hardware. The <a href="../examples/">list of all examples</a>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798027086">wire_weaver 0.19.1 · 9df9db7 · built 2026-12-23 11:58 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798097902">wire_weaver 0.20.0 · db28a41 · built 2026-12-24 07:38 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

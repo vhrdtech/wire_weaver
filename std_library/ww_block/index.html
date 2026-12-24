@@ -8141,6 +8141,8 @@
       
         
       
+        
+      
     
     
     
@@ -8335,6 +8337,33 @@
     
   
   UDP in depth
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../transport/uart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  UART in depth
 
     
   </span>
@@ -15457,9 +15486,9 @@
 <p>A host sizes its calls by <code>max_blocks</code>. A device with messages of 1 KiB takes one block of 512 bytes per call. A device with messages and buffers of 4 KiB takes eight.</p>
 <h2 id="reads-are-free">Reads are free<a class="headerlink" href="#reads-are-free" title="Permanent link">&para;</a></h2>
 <p><code>read</code>, <code>crc</code> and the bulk <code>read_runs</code> work at any time, also while the device writes the card itself, since the device serializes the bus. <code>crc(lba, count)</code> is the <abbr title="cyclic redundancy check">CRC</abbr>-32 of a range, computed on the device. A host thus checks what it wrote without reading it back over a slow link.</p>
-<p>The <abbr title="cyclic redundancy check">CRC</abbr> is <abbr title="cyclic redundancy check">CRC</abbr>-32/<abbr title="International Organization for Standardization">ISO</abbr>-HDLC, the one of zip and Ethernet. <code>ww_block::crc32</code> and <code>crc32_update</code> compute it on either side. An STM32 <abbr title="cyclic redundancy check">CRC</abbr> unit gives the same result with reflected input and output.</p>
+<p>The <abbr title="cyclic redundancy check">CRC</abbr> is <abbr title="cyclic redundancy check">CRC</abbr>-32/<abbr title="International Organization for Standardization">ISO</abbr>-<abbr title="High-Level Data Link Control, a framing for serial lines">HDLC</abbr>, the one of zip and Ethernet. <code>ww_block::crc32</code> and <code>crc32_update</code> compute it on either side. An STM32 <abbr title="cyclic redundancy check">CRC</abbr> unit gives the same result with reflected input and output.</p>
 <h3 id="crc-32-table-size"><abbr title="cyclic redundancy check">CRC</abbr>-32 table size<a class="headerlink" href="#crc-32-table-size" title="Permanent link">&para;</a></h3>
-<p><code>crc32</code> and <code>crc32_update</code> compute with <code>CRC32_ISO_HDLC</code> of <code>ww_crc</code>, the <abbr title="cyclic redundancy check">CRC</abbr> that the UDP framing of <code>ww_link</code> uses too. A firmware with both crates therefore links one table. A cargo feature of <code>ww_crc</code> picks the size of that table. All three choices give identical <abbr title="cyclic redundancy check">CRC</abbr>-32/<abbr title="International Organization for Standardization">ISO</abbr>-HDLC results. The tests of <code>ww_crc</code> and <code>ww_block</code> check them against a reference table at every length and split.</p>
+<p><code>crc32</code> and <code>crc32_update</code> compute with <code>CRC32_ISO_HDLC</code> of <code>ww_crc</code>, the <abbr title="cyclic redundancy check">CRC</abbr> that the UDP framing of <code>ww_link</code> uses too. A firmware with both crates therefore links one table. A cargo feature of <code>ww_crc</code> picks the size of that table. All three choices give identical <abbr title="cyclic redundancy check">CRC</abbr>-32/<abbr title="International Organization for Standardization">ISO</abbr>-<abbr title="High-Level Data Link Control, a framing for serial lines">HDLC</abbr> results. The tests of <code>ww_crc</code> and <code>ww_block</code> check them against a reference table at every length and split.</p>
 <table>
 <thead>
 <tr>
@@ -15654,7 +15683,7 @@
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798027086">wire_weaver 0.19.1 · 9df9db7 · built 2026-12-23 11:58 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798097902">wire_weaver 0.20.0 · db28a41 · built 2026-12-24 07:38 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

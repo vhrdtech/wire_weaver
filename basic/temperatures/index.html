@@ -8288,6 +8288,8 @@
       
         
       
+        
+      
     
     
     
@@ -8482,6 +8484,33 @@
     
   
   UDP in depth
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../transport/uart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  UART in depth
 
     
   </span>
@@ -15185,7 +15214,7 @@
 and adding two such readings means nothing. This chapter shows how the thermometer types its temperatures, how it
 numbers its samples, and how a host works out when each sample was taken. The compiler checks every sum on these
 types.</p>
-<p>The chapter continues the program <a aria-describedby="vz-card-file-examples-thermometer-examples-units-rs-dbff84" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-thermometer-examples-units-rs-dbff84" href="https://github.com/vhrdtech/wire_weaver/blob/9df9db78366edab98b71f39d074d1bd251ee55ea/examples/thermometer/examples/units.rs"><code>examples/thermometer/examples/units.rs</code></a> from
+<p>The chapter continues the program <a aria-describedby="vz-card-file-examples-thermometer-examples-units-rs-dbff84" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-thermometer-examples-units-rs-dbff84" href="https://github.com/vhrdtech/wire_weaver/blob/db28a41bfd334d9dcd2628f07b439ff0f4978374/examples/thermometer/examples/units.rs"><code>examples/thermometer/examples/units.rs</code></a> from
 <a href="../units/">Numbers that know their unit</a>, which needs no device.</p>
 <h2 id="a-temperature-is-a-point">A temperature is a point<a class="headerlink" href="#a-temperature-is-a-point" title="Permanent link">&para;</a></h2>
 <p>The thermometer's <a aria-describedby="vz-card-term-api-crate-9bbe34" class="vz-ref vz-term" data-vz-card="vz-card-term-api-crate-9bbe34" href="/glossary/#term-api-crate">API crate</a> names the type of a temperature <code>Temperature</code>:</p>
@@ -15358,10 +15387,10 @@ as its unit:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="n">sample</span> <span class="o">=</span> <span class="n">dev</span><span class="o">.</span><span class="n">read_once</span><span class="p">()</span>
 </span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="n">temp</span> <span class="o">=</span> <span class="n">sample</span><span class="p">[</span><span class="s2">&quot;temp&quot;</span><span class="p">]</span>
 </span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="nb">print</span><span class="p">(</span><span class="s2">&quot;symbol:&quot;</span><span class="p">,</span> <span class="n">temp</span><span class="o">.</span><span class="n">symbol</span><span class="p">,</span> <span class="s2">&quot;origin:&quot;</span><span class="p">,</span> <span class="n">temp</span><span class="o">.</span><span class="n">origin</span><span class="p">,</span> <span class="s2">&quot;unit:&quot;</span><span class="p">,</span> <span class="n">temp</span><span class="o">.</span><span class="n">unit</span><span class="p">)</span>
-</span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="c1"># float() reads it in °C, to_si() in kelvin</span>
-</span><span id="__span-7-5"><a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="nb">print</span><span class="p">(</span><span class="s2">&quot;K minus °C:&quot;</span><span class="p">,</span> <span class="nb">round</span><span class="p">(</span><span class="n">temp</span><span class="o">.</span><span class="n">to_si</span><span class="p">()</span> <span class="o">-</span> <span class="nb">float</span><span class="p">(</span><span class="n">temp</span><span class="p">),</span> <span class="mi">2</span><span class="p">))</span>
+</span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="c1"># number reads it in °C, to_si() in kelvin</span>
+</span><span id="__span-7-5"><a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="nb">print</span><span class="p">(</span><span class="s2">&quot;K minus °C:&quot;</span><span class="p">,</span> <span class="nb">round</span><span class="p">(</span><span class="n">temp</span><span class="o">.</span><span class="n">to_si</span><span class="p">()</span> <span class="o">-</span> <span class="n">temp</span><span class="o">.</span><span class="n">number</span><span class="p">,</span> <span class="mi">2</span><span class="p">))</span>
 </span></code></pre></div>
-<p><code>float(temp)</code> reads the temperature in degrees Celsius, the scale of its origin. <code>temp.to_si()</code> reads it in kelvin,
+<p><code>temp.number</code> reads the temperature in degrees Celsius, the scale of its origin. <code>temp.to_si()</code> reads it in kelvin,
 the unit of its <a aria-describedby="vz-card-term-step-d11a58" class="vz-ref vz-term" data-vz-card="vz-card-term-step-d11a58" href="/glossary/#term-step">steps</a>. The script's last two lines, in the output of the <a href="../units/#from-python">previous chapter</a>,
 show both.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
@@ -15370,7 +15399,7 @@ show both.</p>
 <li><a href="../../std_library/points/">Points and origins on the wire</a> covers <a aria-describedby="vz-card-term-origin-e7010c" class="vz-ref vz-term" data-vz-card="vz-card-term-origin-e7010c" href="/glossary/#term-origin">origins</a> of your own, such as a board's
   temperature register that reads 0 at 25 °C.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-examples-thermometer-examples-units-rs-dbff84" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/9df9db78366edab98b71f39d074d1bd251ee55ea/examples/thermometer/examples/units.rs">examples/thermometer/examples/units.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! The thermometer&#39;s numbers without a device: a rate with its unit and bounds, its bytes on the wire, temperatures</span>
+<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-examples-thermometer-examples-units-rs-dbff84" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/db28a41bfd334d9dcd2628f07b439ff0f4978374/examples/thermometer/examples/units.rs">examples/thermometer/examples/units.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! The thermometer&#39;s numbers without a device: a rate with its unit and bounds, its bytes on the wire, temperatures</span>
 <span class="sd">//! as points, sample numbers that wrap, and the time of a sample.</span>
 <span class="sd">//!</span>
 <span class="sd">//! `cargo run -p thermometer --example thermometer_units`</span>
@@ -15386,7 +15415,7 @@ show both.</p>
 
 <span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">io</span><span class="p">::</span><span class="nb">Result</span><span class="o">&lt;</span><span class="p">()</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">out</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">io</span><span class="p">::</span><span class="n">stdout</span><span class="p">();</span>
-</code></pre></div></div><div class="vz-card-more">123 more lines in the source</div><div class="vz-card-where">examples/thermometer/examples/units.rs:1-139</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/9df9db78366edab98b71f39d074d1bd251ee55ea/examples/thermometer/examples/units.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div><div class="vz-card vz-card-term" id="vz-card-term-point-7a3a56" role="tooltip"><strong>point</strong>: A reading on a scale with an origin, such as 21.5 °C: two points give an amount, a point and an amount give a point.</div><div class="vz-card vz-card-term" id="vz-card-term-step-d11a58" role="tooltip"><strong>step</strong>: The value of one count of a <code>Fixed</code> number's storage integer, such as 1 Hz or 0.01 K: the device's resolution.</div><div class="vz-card vz-card-term" id="vz-card-term-origin-e7010c" role="tooltip"><strong>origin</strong>: The place on a scale where a point counts zero, such as <code>Celsius</code> at 273.15 K; it exists only in the type.</div><div class="vz-card vz-card-term" id="vz-card-term-sequence-number-50e977" role="tooltip"><strong>sequence number</strong>: A number that counts up by one per item and wraps, compared across the wrap: <code>Seq&lt;Sample, u16&gt;</code>.</div><div class="vz-card vz-card-term" id="vz-card-term-timed-dc50ae" role="tooltip"><strong>Timed</strong>: A value together with the time it was taken: <code>Timed&lt;V, Tm&gt;</code>, whose time <code>t</code> is a point on a time scale.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div></div>
+</code></pre></div></div><div class="vz-card-more">123 more lines in the source</div><div class="vz-card-where">examples/thermometer/examples/units.rs:1-139</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/db28a41bfd334d9dcd2628f07b439ff0f4978374/examples/thermometer/examples/units.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div><div class="vz-card vz-card-term" id="vz-card-term-point-7a3a56" role="tooltip"><strong>point</strong>: A reading on a scale with an origin, such as 21.5 °C: two points give an amount, a point and an amount give a point.</div><div class="vz-card vz-card-term" id="vz-card-term-step-d11a58" role="tooltip"><strong>step</strong>: The value of one count of a <code>Fixed</code> number's storage integer, such as 1 Hz or 0.01 K: the device's resolution.</div><div class="vz-card vz-card-term" id="vz-card-term-origin-e7010c" role="tooltip"><strong>origin</strong>: The place on a scale where a point counts zero, such as <code>Celsius</code> at 273.15 K; it exists only in the type.</div><div class="vz-card vz-card-term" id="vz-card-term-sequence-number-50e977" role="tooltip"><strong>sequence number</strong>: A number that counts up by one per item and wraps, compared across the wrap: <code>Seq&lt;Sample, u16&gt;</code>.</div><div class="vz-card vz-card-term" id="vz-card-term-timed-dc50ae" role="tooltip"><strong>Timed</strong>: A value together with the time it was taken: <code>Timed&lt;V, Tm&gt;</code>, whose time <code>t</code> is a point on a time scale.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div></div>
 
 
 
@@ -15479,7 +15508,7 @@ show both.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798027086">wire_weaver 0.19.1 · 9df9db7 · built 2026-12-23 11:58 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798097902">wire_weaver 0.20.0 · db28a41 · built 2026-12-24 07:38 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

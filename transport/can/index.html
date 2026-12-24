@@ -16,7 +16,7 @@
       
       
       
-        <link rel="prev" href="../udp/">
+        <link rel="prev" href="../uart/">
       
       
         <link rel="next" href="../simulated_can/">
@@ -8169,6 +8169,8 @@
       
         
       
+        
+      
     
     
     
@@ -8366,6 +8368,33 @@
     
   
   UDP in depth
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../uart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  UART in depth
 
     
   </span>
@@ -15715,6 +15744,8 @@
       
         
       
+        
+      
     
     
     
@@ -15766,8 +15797,9 @@
 <h1 id="can"><abbr title="Controller Area Network">CAN</abbr><a class="headerlink" href="#can" title="Permanent link">&para;</a></h1>
 <p>A <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> on a PC reaches a <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> on one node of a <abbr title="Controller Area Network">CAN</abbr> or <abbr title="Controller Area Network">CAN</abbr> <abbr title="flexible data rate, as in CAN FD">FD</abbr> bus. It names the node by its <a aria-describedby="vz-card-term-node-id-0a8b03" class="vz-ref vz-term" data-vz-card="vz-card-term-node-id-0a8b03" href="/glossary/#term-node-id">node id</a>,
 the node's 7-bit address on the bus (TR-6). Requests and replies are the same <code>ww_client_server</code> messages as over USB,
-on the link's first data channel (Data0). The bus link of <code>ww_link</code> carries them in <abbr title="Controller Area Network">CAN</abbr> frames. Several hosts and nodes
-can share one bus, and so can other protocols such as Cyphal.</p>
+on the link's data channels: requests on Data0, and what the node sends on Data2. The bus link of <code>ww_link</code> carries them
+in <abbr title="Controller Area Network">CAN</abbr> frames. Several hosts and nodes can share one bus, and so can other protocols such as Cyphal. Two nodes can also
+call each other: <a href="../../advanced/link_layer/#who-sent-a-message">every message tells its direction</a>.</p>
 <p>Node ids run from 1 to 63. A host is node 63 unless it is configured otherwise, so that nodes can number from 1.</p>
 <h2 id="the-frames-of-a-call">The frames of a call<a class="headerlink" href="#the-frames-of-a-call" title="Permanent link">&para;</a></h2>
 <p>This is a call of a method with a <code>u16</code> argument, its reply, and one item of a counted stream of <code>u16</code>. The host
@@ -16817,7 +16849,7 @@ covers what the simulation leaves out:</p>
       <nav class="md-footer__inner md-grid" aria-label="Footer" >
         
           
-          <a href="../udp/" class="md-footer__link md-footer__link--prev" aria-label="Previous: UDP in depth">
+          <a href="../uart/" class="md-footer__link md-footer__link--prev" aria-label="Previous: UART in depth">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
@@ -16827,7 +16859,7 @@ covers what the simulation leaves out:</p>
                 Previous
               </span>
               <div class="md-ellipsis">
-                UDP in depth
+                UART in depth
               </div>
             </div>
           </a>
@@ -16866,7 +16898,7 @@ covers what the simulation leaves out:</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798027086">wire_weaver 0.19.1 · 9df9db7 · built 2026-12-23 11:58 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798097902">wire_weaver 0.20.0 · db28a41 · built 2026-12-24 07:38 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

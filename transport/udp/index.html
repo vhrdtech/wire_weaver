@@ -19,7 +19,7 @@
         <link rel="prev" href="../websocket/">
       
       
-        <link rel="next" href="../can/">
+        <link rel="next" href="../uart/">
       
       
         
@@ -8169,6 +8169,8 @@
       
         
       
+        
+      
     
     
     
@@ -8503,6 +8505,33 @@
   
 </nav>
       
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../uart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  UART in depth
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -15205,6 +15234,8 @@
       
         
       
+        
+      
     
     
     
@@ -15419,7 +15450,7 @@ device can run TCP. Send changes that add up (a pointer, a scroll wheel) as <a a
 <li>A one-byte <a aria-describedby="vz-card-term-frame-prefix-0cfbe9" class="vz-ref vz-term" data-vz-card="vz-card-term-frame-prefix-0cfbe9" href="/glossary/#term-frame-prefix">frame prefix</a> (<code>UdpPrefix</code>, <code>SeqPrefix</code>): the frame counter mod 16 and the session epoch mod 4
    (<a href="../../advanced/framer/#frame-prefix">frame prefix</a>).</li>
 <li>The messages, each with a <code>UdpHead</code> (<code>U2Head</code>) <a aria-describedby="vz-card-term-message-head-c67ae1" class="vz-ref vz-term" data-vz-card="vz-card-term-message-head-c67ae1" href="/glossary/#term-message-head">message head</a> and a <code>UdpChecksum</code> after it. The checksum is a
-   <abbr title="cyclic redundancy check">CRC</abbr>-32/<abbr title="International Organization for Standardization">ISO</abbr>-HDLC (the <abbr title="cyclic redundancy check">CRC</abbr>-32 of zip and Ethernet, <code>ww_crc</code>'s <code>CRC32_ISO_HDLC</code>). It covers the frame prefix, the
+   <abbr title="cyclic redundancy check">CRC</abbr>-32/<abbr title="International Organization for Standardization">ISO</abbr>-<abbr title="High-Level Data Link Control, a framing for serial lines">HDLC</abbr> (the <abbr title="cyclic redundancy check">CRC</abbr>-32 of zip and Ethernet, <code>ww_crc</code>'s <code>CRC32_ISO_HDLC</code>). It covers the frame prefix, the
    message head and the message.</li>
 <li><code>UdpTail</code>, which is empty.</li>
 </ol>
@@ -15494,13 +15525,13 @@ this size. The host accepts datagrams of any size, so the device picks its own f
         
         
           
-          <a href="../can/" class="md-footer__link md-footer__link--next" aria-label="Next: CAN">
+          <a href="../uart/" class="md-footer__link md-footer__link--next" aria-label="Next: UART in depth">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                CAN
+                UART in depth
               </div>
             </div>
             <div class="md-footer__button md-icon">
@@ -15526,7 +15557,7 @@ this size. The host accepts datagrams of any size, so the device picks its own f
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798027086">wire_weaver 0.19.1 · 9df9db7 · built 2026-12-23 11:58 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798097902">wire_weaver 0.20.0 · db28a41 · built 2026-12-24 07:38 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

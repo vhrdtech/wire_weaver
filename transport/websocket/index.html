@@ -8169,6 +8169,8 @@
       
         
       
+        
+      
     
     
     
@@ -8398,6 +8400,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Host side">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#from-a-browser-page" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        From a browser page
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -8479,6 +8498,33 @@
     
   
   UDP in depth
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../uart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  UART in depth
 
     
   </span>
@@ -14994,6 +15040,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Host side">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#from-a-browser-page" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        From a browser page
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -15171,6 +15234,8 @@
       
         
       
+        
+      
     
     
     
@@ -15238,18 +15303,30 @@ the serial number, therefore don't apply before connecting. The client supports 
 <p><code>websocket_urls([..])</code> gives several URLs, which the client opens at once; the first to answer wins (CLT-80).
 <code>connect_keep_trying()</code> makes a client that connects when the device comes up, and again whenever the link goes
 (<a href="../keep_trying/">keep-trying connections</a>).</p>
+<h3 id="from-a-browser-page">From a browser page<a class="headerlink" href="#from-a-browser-page" title="Permanent link">&para;</a></h3>
+<p>The same feature works on <code>wasm32-unknown-unknown</code>, over the page's own <code>WebSocket</code>:</p>
+<div class="language-toml highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">wire_weaver_client</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">version</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">&quot;0.19&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">default-features</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span><span class="w"> </span><span class="n">features</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;ws&quot;</span><span class="p">]</span><span class="w"> </span><span class="p">}</span>
+</span></code></pre></div>
+<p>A page has one thread, so use <code>connect().await</code>; <code>connect_blocking()</code> answers an error there. The browser limits the
+rest:</p>
+<ul>
+<li>A page loaded over <code>https://</code> may not open <code>ws://</code> to most addresses. Serve the page over <code>http://</code>.</li>
+<li>The browser doesn't tell a page why a connection was refused. A device that serves one client at a time and has one
+  already looks the same as one that is switched off.</li>
+<li>The browser slows the timers of a hidden tab down to about one tick a second. Received messages still arrive.</li>
+</ul>
 <h2 id="device-side">Device side<a class="headerlink" href="#device-side" title="Permanent link">&para;</a></h2>
 <p>The <code>ws</code> feature of <code>ww_device</code> is the device end. <code>ww_device::ws::WsTx</code> / <code>WsRx</code> implement <code>MessageTx</code> /
 <code>MessageRx</code> with the <a aria-describedby="vz-card-term-wire-format-36be4a" class="vz-ref vz-term" data-vz-card="vz-card-term-wire-format-36be4a" href="/glossary/#term-wire-format">wire format</a> described <a href="#wire-format">below</a>. They work on top of any TCP-like <code>ws::Socket</code>,
 which accepts one <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> at a time, reads and writes. They run the same <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> loop as over USB
 (<a href="../../advanced/link_sessions/#how-the-device-runs-a-session">how the device runs a session</a>). The <code>embassy-net</code>
 feature adds <code>EmbassyNetSocket</code> on an <code>embassy-net</code> TCP socket, and <code>ws_server()</code> puts it all together:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">socket</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">TcpSocket</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="n">stack</span><span class="p">,</span><span class="w"> </span><span class="n">rx_buf</span><span class="p">,</span><span class="w"> </span><span class="n">tx_buf</span><span class="p">);</span>
-</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="n">socket</span><span class="p">.</span><span class="nf">set_timeout</span><span class="p">(</span><span class="nb">Some</span><span class="p">(</span><span class="nc">Duration</span><span class="p">::</span><span class="nf">from_secs</span><span class="p">(</span><span class="mi">5</span><span class="p">)));</span>
-</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="n">socket</span><span class="p">.</span><span class="nf">set_keep_alive</span><span class="p">(</span><span class="nb">Some</span><span class="p">(</span><span class="nc">Duration</span><span class="p">::</span><span class="nf">from_secs</span><span class="p">(</span><span class="mi">2</span><span class="p">)));</span>
-</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="kd">let</span><span class="w"> </span><span class="n">conn</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="no">WS_CONNECTION</span><span class="p">.</span><span class="nf">init</span><span class="p">(</span><span class="nc">WsConnection</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="nc">EmbassyNetSocket</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="n">socket</span><span class="p">,</span><span class="w"> </span><span class="mi">8080</span><span class="p">)));</span>
-</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">server</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">ws_server</span><span class="p">(</span><span class="n">link_config</span><span class="p">,</span><span class="w"> </span><span class="n">conn</span><span class="p">,</span><span class="w"> </span><span class="nc">EmbassyClock</span><span class="p">,</span><span class="w"> </span><span class="no">WS_BUFFERS</span><span class="p">.</span><span class="nf">init</span><span class="p">(</span><span class="nc">WsBuffers</span><span class="p">::</span><span class="nf">new</span><span class="p">()));</span>
-</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="n">server</span><span class="p">.</span><span class="nf">run</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">state</span><span class="p">).</span><span class="k">await</span><span class="p">;</span>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">socket</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">TcpSocket</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="n">stack</span><span class="p">,</span><span class="w"> </span><span class="n">rx_buf</span><span class="p">,</span><span class="w"> </span><span class="n">tx_buf</span><span class="p">);</span>
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="n">socket</span><span class="p">.</span><span class="nf">set_timeout</span><span class="p">(</span><span class="nb">Some</span><span class="p">(</span><span class="nc">Duration</span><span class="p">::</span><span class="nf">from_secs</span><span class="p">(</span><span class="mi">5</span><span class="p">)));</span>
+</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="n">socket</span><span class="p">.</span><span class="nf">set_keep_alive</span><span class="p">(</span><span class="nb">Some</span><span class="p">(</span><span class="nc">Duration</span><span class="p">::</span><span class="nf">from_secs</span><span class="p">(</span><span class="mi">2</span><span class="p">)));</span>
+</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="kd">let</span><span class="w"> </span><span class="n">conn</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="no">WS_CONNECTION</span><span class="p">.</span><span class="nf">init</span><span class="p">(</span><span class="nc">WsConnection</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="nc">EmbassyNetSocket</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="n">socket</span><span class="p">,</span><span class="w"> </span><span class="mi">8080</span><span class="p">)));</span>
+</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">server</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nf">ws_server</span><span class="p">(</span><span class="n">link_config</span><span class="p">,</span><span class="w"> </span><span class="n">conn</span><span class="p">,</span><span class="w"> </span><span class="nc">EmbassyClock</span><span class="p">,</span><span class="w"> </span><span class="no">WS_BUFFERS</span><span class="p">.</span><span class="nf">init</span><span class="p">(</span><span class="nc">WsBuffers</span><span class="p">::</span><span class="nf">new</span><span class="p">()));</span>
+</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="n">server</span><span class="p">.</span><span class="nf">run</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">state</span><span class="p">).</span><span class="k">await</span><span class="p">;</span>
 </span></code></pre></div>
 <ul>
 <li>No allocation and no extra copies: the device receives and unmasks <a aria-describedby="vz-card-term-frame-0304cf" class="vz-ref vz-term" data-vz-card="vz-card-term-frame-0304cf" href="/glossary/#term-frame">frames</a> in place. It collects replies
@@ -15269,11 +15346,11 @@ feature adds <code>EmbassyNetSocket</code> on an <code>embassy-net</code> TCP so
 <p>On a PC, the <code>futures-io</code> feature (needs <code>std</code>) adds <code>IoSocket</code>. It is a <code>ws::Socket</code> whose clients come from any
 futures-io source, such as a tokio TCP listener's connections wrapped with <code>tokio_util::compat</code>
 (<code>examples/blinky/examples/ws_device.rs</code>):</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">incoming</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Box</span><span class="p">::</span><span class="nf">pin</span><span class="p">(</span><span class="n">futures_util</span><span class="p">::</span><span class="n">stream</span><span class="p">::</span><span class="nf">unfold</span><span class="p">(</span><span class="n">listener</span><span class="p">,</span><span class="w"> </span><span class="o">|</span><span class="n">listener</span><span class="o">|</span><span class="w"> </span><span class="k">async</span><span class="w"> </span><span class="k">move</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="p">(</span><span class="n">stream</span><span class="p">,</span><span class="w"> </span><span class="n">_</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">listener</span><span class="p">.</span><span class="nf">accept</span><span class="p">().</span><span class="k">await</span><span class="p">.</span><span class="nf">ok</span><span class="p">()</span><span class="o">?</span><span class="p">;</span>
-</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">    </span><span class="nb">Some</span><span class="p">((</span><span class="n">stream</span><span class="p">.</span><span class="nf">compat</span><span class="p">(),</span><span class="w"> </span><span class="n">listener</span><span class="p">))</span>
-</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="p">}));</span>
-</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="kd">let</span><span class="w"> </span><span class="n">conn</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">WsConnection</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="nc">IoSocket</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="n">incoming</span><span class="p">));</span>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">incoming</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Box</span><span class="p">::</span><span class="nf">pin</span><span class="p">(</span><span class="n">futures_util</span><span class="p">::</span><span class="n">stream</span><span class="p">::</span><span class="nf">unfold</span><span class="p">(</span><span class="n">listener</span><span class="p">,</span><span class="w"> </span><span class="o">|</span><span class="n">listener</span><span class="o">|</span><span class="w"> </span><span class="k">async</span><span class="w"> </span><span class="k">move</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="p">(</span><span class="n">stream</span><span class="p">,</span><span class="w"> </span><span class="n">_</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">listener</span><span class="p">.</span><span class="nf">accept</span><span class="p">().</span><span class="k">await</span><span class="p">.</span><span class="nf">ok</span><span class="p">()</span><span class="o">?</span><span class="p">;</span>
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">    </span><span class="nb">Some</span><span class="p">((</span><span class="n">stream</span><span class="p">.</span><span class="nf">compat</span><span class="p">(),</span><span class="w"> </span><span class="n">listener</span><span class="p">))</span>
+</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="p">}));</span>
+</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="kd">let</span><span class="w"> </span><span class="n">conn</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">WsConnection</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="nc">IoSocket</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="n">incoming</span><span class="p">));</span>
 </span></code></pre></div>
 <p>For a server on a PC with many clients at once and several APIs on one port, use <code>wire_weaver_server</code> with
 <code>WsFraming</code> (<a href="../byte_streams/">byte streams</a>).</p>
@@ -15286,20 +15363,20 @@ side. It serves the blinky API at <code>ws://192.168.7.1:8080/ww</code>. Run it 
 find it without a typed address: <code>avahi-browse -r _wireweaver._tcp</code> on Linux, <code>dns-sd -B _wireweaver._tcp</code> on macOS.
 The <code>ww_dns_sd</code> crate announces any server, on any async runtime or none. Its calls block for a moment (a message to
 the responder's thread or a D-Bus round trip) and return.</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="k">use</span><span class="w"> </span><span class="n">ww_dns_sd</span><span class="p">::{</span><span class="nc">Advertiser</span><span class="p">,</span><span class="w"> </span><span class="nc">InstanceId</span><span class="p">,</span><span class="w"> </span><span class="nc">InstanceName</span><span class="p">,</span><span class="w"> </span><span class="nc">ResponderChoice</span><span class="p">,</span><span class="w"> </span><span class="nc">ServiceRecord</span><span class="p">,</span><span class="w"> </span><span class="nc">Txt</span><span class="p">};</span>
-</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>
-</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="kd">let</span><span class="w"> </span><span class="n">txt</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Txt</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span>
-</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">    </span><span class="s">&quot;/ww&quot;</span><span class="p">,</span>
-</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="w">    </span><span class="o">&amp;</span><span class="n">my_api</span><span class="p">::</span><span class="no">MY_API_FULL_GID</span><span class="p">,</span>
-</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="w">    </span><span class="nb">Some</span><span class="p">(</span><span class="n">my_api</span><span class="p">::</span><span class="no">MY_API_WIRE_VERSION</span><span class="p">),</span>
-</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="w">    </span><span class="nc">InstanceId</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="s">&quot;tv-living-room&quot;</span><span class="p">)</span><span class="o">?</span><span class="p">,</span>
-</span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="p">)</span><span class="o">?</span><span class="p">;</span>
-</span><span id="__span-3-9"><a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="kd">let</span><span class="w"> </span><span class="n">record</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">ServiceRecord</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="nc">InstanceName</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="s">&quot;Living room TV&quot;</span><span class="p">)</span><span class="o">?</span><span class="p">,</span><span class="w"> </span><span class="n">port</span><span class="p">,</span><span class="w"> </span><span class="n">txt</span><span class="p">)</span>
-</span><span id="__span-3-10"><a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="w">    </span><span class="p">.</span><span class="nf">with_addresses</span><span class="p">(</span><span class="n">ww_dns_sd</span><span class="p">::</span><span class="nf">interface_addresses</span><span class="p">(</span><span class="nb">Some</span><span class="p">(</span><span class="s">&quot;eth0&quot;</span><span class="p">))</span><span class="o">?</span><span class="p">)</span><span class="o">?</span><span class="p">;</span>
-</span><span id="__span-3-11"><a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">advertiser</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Advertiser</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="n">ww_dns_sd</span><span class="p">::</span><span class="nf">start_responder</span><span class="p">(</span><span class="nc">ResponderChoice</span><span class="p">::</span><span class="nc">Auto</span><span class="p">)</span><span class="o">?</span><span class="p">,</span><span class="w"> </span><span class="n">record</span><span class="p">)</span><span class="o">?</span><span class="p">;</span>
-</span><span id="__span-3-12"><a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a><span class="c1">// later, when the interface&#39;s addresses changed (a new DHCP lease):</span>
-</span><span id="__span-3-13"><a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a><span class="n">advertiser</span><span class="p">.</span><span class="nf">set_addresses</span><span class="p">(</span><span class="n">ww_dns_sd</span><span class="p">::</span><span class="nf">interface_addresses</span><span class="p">(</span><span class="nb">Some</span><span class="p">(</span><span class="s">&quot;eth0&quot;</span><span class="p">))</span><span class="o">?</span><span class="p">)</span><span class="o">?</span><span class="p">;</span>
-</span><span id="__span-3-14"><a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a><span class="c1">// dropping the advertiser withdraws the record</span>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="k">use</span><span class="w"> </span><span class="n">ww_dns_sd</span><span class="p">::{</span><span class="nc">Advertiser</span><span class="p">,</span><span class="w"> </span><span class="nc">InstanceId</span><span class="p">,</span><span class="w"> </span><span class="nc">InstanceName</span><span class="p">,</span><span class="w"> </span><span class="nc">ResponderChoice</span><span class="p">,</span><span class="w"> </span><span class="nc">ServiceRecord</span><span class="p">,</span><span class="w"> </span><span class="nc">Txt</span><span class="p">};</span>
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>
+</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="kd">let</span><span class="w"> </span><span class="n">txt</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Txt</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span>
+</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="w">    </span><span class="s">&quot;/ww&quot;</span><span class="p">,</span>
+</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w">    </span><span class="o">&amp;</span><span class="n">my_api</span><span class="p">::</span><span class="no">MY_API_FULL_GID</span><span class="p">,</span>
+</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="w">    </span><span class="nb">Some</span><span class="p">(</span><span class="n">my_api</span><span class="p">::</span><span class="no">MY_API_WIRE_VERSION</span><span class="p">),</span>
+</span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="w">    </span><span class="nc">InstanceId</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="s">&quot;tv-living-room&quot;</span><span class="p">)</span><span class="o">?</span><span class="p">,</span>
+</span><span id="__span-4-8"><a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="p">)</span><span class="o">?</span><span class="p">;</span>
+</span><span id="__span-4-9"><a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="kd">let</span><span class="w"> </span><span class="n">record</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">ServiceRecord</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="nc">InstanceName</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="s">&quot;Living room TV&quot;</span><span class="p">)</span><span class="o">?</span><span class="p">,</span><span class="w"> </span><span class="n">port</span><span class="p">,</span><span class="w"> </span><span class="n">txt</span><span class="p">)</span>
+</span><span id="__span-4-10"><a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a><span class="w">    </span><span class="p">.</span><span class="nf">with_addresses</span><span class="p">(</span><span class="n">ww_dns_sd</span><span class="p">::</span><span class="nf">interface_addresses</span><span class="p">(</span><span class="nb">Some</span><span class="p">(</span><span class="s">&quot;eth0&quot;</span><span class="p">))</span><span class="o">?</span><span class="p">)</span><span class="o">?</span><span class="p">;</span>
+</span><span id="__span-4-11"><a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">advertiser</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Advertiser</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="n">ww_dns_sd</span><span class="p">::</span><span class="nf">start_responder</span><span class="p">(</span><span class="nc">ResponderChoice</span><span class="p">::</span><span class="nc">Auto</span><span class="p">)</span><span class="o">?</span><span class="p">,</span><span class="w"> </span><span class="n">record</span><span class="p">)</span><span class="o">?</span><span class="p">;</span>
+</span><span id="__span-4-12"><a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a><span class="c1">// later, when the interface&#39;s addresses changed (a new DHCP lease):</span>
+</span><span id="__span-4-13"><a id="__codelineno-4-13" name="__codelineno-4-13" href="#__codelineno-4-13"></a><span class="n">advertiser</span><span class="p">.</span><span class="nf">set_addresses</span><span class="p">(</span><span class="n">ww_dns_sd</span><span class="p">::</span><span class="nf">interface_addresses</span><span class="p">(</span><span class="nb">Some</span><span class="p">(</span><span class="s">&quot;eth0&quot;</span><span class="p">))</span><span class="o">?</span><span class="p">)</span><span class="o">?</span><span class="p">;</span>
+</span><span id="__span-4-14"><a id="__codelineno-4-14" name="__codelineno-4-14" href="#__codelineno-4-14"></a><span class="c1">// dropping the advertiser withdraws the record</span>
 </span></code></pre></div>
 <p>The announcement has the service type <code>_wireweaver._tcp</code> and these parts:</p>
 <table>
@@ -15389,21 +15466,21 @@ Each <code>FoundServer</code> has its instance name, port, path, <abbr title="a 
 <p><code>wire_weaver_client</code> re-exports it under its <code>dns_sd</code> feature (off by default). <code>discovery::urls</code> hands a
 <code>ClientConfig</code> a source of WebSocket URLs, which the <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> asks again at every connect and reconnect attempt. A
 keep-trying client therefore follows a server to its new address after a <abbr title="Dynamic Host Configuration Protocol">DHCP</abbr> change:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="k">use</span><span class="w"> </span><span class="n">wire_weaver_client</span><span class="p">::</span><span class="n">discovery</span><span class="p">::{</span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="nc">Discovery</span><span class="p">,</span><span class="w"> </span><span class="nc">Select</span><span class="p">};</span>
-</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>
-</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="kd">let</span><span class="w"> </span><span class="n">discovery</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Discovery</span><span class="p">::</span><span class="nf">start</span><span class="p">()</span><span class="o">?</span><span class="p">;</span>
-</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="n">discovery</span><span class="p">.</span><span class="nf">on_change</span><span class="p">(</span><span class="k">move</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="n">ctx</span><span class="p">.</span><span class="nf">request_repaint</span><span class="p">());</span><span class="w"> </span><span class="c1">// called from the browsing thread</span>
-</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="k">for</span><span class="w"> </span><span class="n">server</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="n">discovery</span><span class="p">.</span><span class="nf">servers</span><span class="p">().</span><span class="nf">iter</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">&quot;{} {:?} {:?}&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">server</span><span class="p">.</span><span class="nf">instance</span><span class="p">(),</span><span class="w"> </span><span class="n">server</span><span class="p">.</span><span class="nf">api</span><span class="p">(),</span><span class="w"> </span><span class="n">server</span><span class="p">.</span><span class="nf">addresses</span><span class="p">());</span>
-</span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="p">}</span>
-</span><span id="__span-4-8"><a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="kd">let</span><span class="w"> </span><span class="n">client</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">MyClient</span><span class="p">::</span><span class="nf">config</span><span class="p">(</span><span class="o">|</span><span class="n">c</span><span class="o">|</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-4-9"><a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="w">    </span><span class="n">c</span><span class="p">.</span><span class="nf">websocket_urls_from</span><span class="p">(</span><span class="n">discovery</span><span class="p">::</span><span class="nf">urls</span><span class="p">(</span>
-</span><span id="__span-4-10"><a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a><span class="w">        </span><span class="o">&amp;</span><span class="n">discovery</span><span class="p">,</span>
-</span><span id="__span-4-11"><a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a><span class="w">        </span><span class="nc">Select</span><span class="p">::</span><span class="nc">Name</span><span class="p">(</span><span class="s">&quot;Living room TV&quot;</span><span class="p">.</span><span class="nf">into</span><span class="p">()),</span>
-</span><span id="__span-4-12"><a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a><span class="w">        </span><span class="fm">vec!</span><span class="p">[</span><span class="s">&quot;ws://100.64.0.5:7590/ww&quot;</span><span class="p">.</span><span class="nf">into</span><span class="p">()],</span><span class="w"> </span><span class="c1">// tried after the found addresses: a saved or VPN address</span>
-</span><span id="__span-4-13"><a id="__codelineno-4-13" name="__codelineno-4-13" href="#__codelineno-4-13"></a><span class="w">    </span><span class="p">))</span>
-</span><span id="__span-4-14"><a id="__codelineno-4-14" name="__codelineno-4-14" href="#__codelineno-4-14"></a><span class="p">})</span>
-</span><span id="__span-4-15"><a id="__codelineno-4-15" name="__codelineno-4-15" href="#__codelineno-4-15"></a><span class="p">.</span><span class="nf">connect_keep_trying</span><span class="p">()</span><span class="o">?</span><span class="p">;</span>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="k">use</span><span class="w"> </span><span class="n">wire_weaver_client</span><span class="p">::</span><span class="n">discovery</span><span class="p">::{</span><span class="bp">self</span><span class="p">,</span><span class="w"> </span><span class="nc">Discovery</span><span class="p">,</span><span class="w"> </span><span class="nc">Select</span><span class="p">};</span>
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>
+</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="kd">let</span><span class="w"> </span><span class="n">discovery</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Discovery</span><span class="p">::</span><span class="nf">start</span><span class="p">()</span><span class="o">?</span><span class="p">;</span>
+</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="n">discovery</span><span class="p">.</span><span class="nf">on_change</span><span class="p">(</span><span class="k">move</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="n">ctx</span><span class="p">.</span><span class="nf">request_repaint</span><span class="p">());</span><span class="w"> </span><span class="c1">// called from the browsing thread</span>
+</span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="k">for</span><span class="w"> </span><span class="n">server</span><span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="n">discovery</span><span class="p">.</span><span class="nf">servers</span><span class="p">().</span><span class="nf">iter</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-5-6"><a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="w">    </span><span class="fm">println!</span><span class="p">(</span><span class="s">&quot;{} {:?} {:?}&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">server</span><span class="p">.</span><span class="nf">instance</span><span class="p">(),</span><span class="w"> </span><span class="n">server</span><span class="p">.</span><span class="nf">api</span><span class="p">(),</span><span class="w"> </span><span class="n">server</span><span class="p">.</span><span class="nf">addresses</span><span class="p">());</span>
+</span><span id="__span-5-7"><a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="p">}</span>
+</span><span id="__span-5-8"><a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a><span class="kd">let</span><span class="w"> </span><span class="n">client</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">MyClient</span><span class="p">::</span><span class="nf">config</span><span class="p">(</span><span class="o">|</span><span class="n">c</span><span class="o">|</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-5-9"><a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a><span class="w">    </span><span class="n">c</span><span class="p">.</span><span class="nf">websocket_urls_from</span><span class="p">(</span><span class="n">discovery</span><span class="p">::</span><span class="nf">urls</span><span class="p">(</span>
+</span><span id="__span-5-10"><a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a><span class="w">        </span><span class="o">&amp;</span><span class="n">discovery</span><span class="p">,</span>
+</span><span id="__span-5-11"><a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a><span class="w">        </span><span class="nc">Select</span><span class="p">::</span><span class="nc">Name</span><span class="p">(</span><span class="s">&quot;Living room TV&quot;</span><span class="p">.</span><span class="nf">into</span><span class="p">()),</span>
+</span><span id="__span-5-12"><a id="__codelineno-5-12" name="__codelineno-5-12" href="#__codelineno-5-12"></a><span class="w">        </span><span class="fm">vec!</span><span class="p">[</span><span class="s">&quot;ws://100.64.0.5:7590/ww&quot;</span><span class="p">.</span><span class="nf">into</span><span class="p">()],</span><span class="w"> </span><span class="c1">// tried after the found addresses: a saved or VPN address</span>
+</span><span id="__span-5-13"><a id="__codelineno-5-13" name="__codelineno-5-13" href="#__codelineno-5-13"></a><span class="w">    </span><span class="p">))</span>
+</span><span id="__span-5-14"><a id="__codelineno-5-14" name="__codelineno-5-14" href="#__codelineno-5-14"></a><span class="p">})</span>
+</span><span id="__span-5-15"><a id="__codelineno-5-15" name="__codelineno-5-15" href="#__codelineno-5-15"></a><span class="p">.</span><span class="nf">connect_keep_trying</span><span class="p">()</span><span class="o">?</span><span class="p">;</span>
 </span></code></pre></div>
 <p><code>Select</code> picks a server by instance name, by <abbr title="a DNS text record">TXT</abbr> <code>id</code> (stable across renames) or by <a aria-describedby="vz-card-term-api-crate-9bbe34" class="vz-ref vz-term" data-vz-card="vz-card-term-api-crate-9bbe34" href="/glossary/#term-api-crate">API crate</a>. Until the
 browser finds the server, an attempt has only the fallback URLs. Without fallback URLs it finds no device, and the
@@ -15429,7 +15506,7 @@ WebSocket transcripts this way (<code>1L-UPD-BULK</code>, <code>2R-APP-STEP</cod
 that the update gets through. The same holds for UDP, see <a href="../udp/#simulated-udp-in-tests">Simulated UDP in tests</a>.</p>
 <h2 id="wire-format">Wire format<a class="headerlink" href="#wire-format" title="Permanent link">&para;</a></h2>
 <p>Each <a href="../../advanced/link_layer/">ww_link</a> message is one binary WebSocket message:</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>| kind: u8 | payload ... |
+<div class="language-text highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>| kind: u8 | payload ... |
 </span></code></pre></div>
 <p><code>kind</code> is <code>ww_link::Kind</code>, and the payload is what the same message carries over other media. The hello keeps this
 form for good: kind <code>04</code> and its payload (<a href="../../advanced/link_sessions/#the-hello">the frozen hello</a>,
@@ -15535,7 +15612,7 @@ segment waits for its <abbr title="acknowledgement">ACK</abbr>. That would add u
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798027086">wire_weaver 0.19.1 · 9df9db7 · built 2026-12-23 11:58 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798097902">wire_weaver 0.20.0 · db28a41 · built 2026-12-24 07:38 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

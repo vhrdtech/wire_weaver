@@ -8260,6 +8260,8 @@
       
         
       
+        
+      
     
     
     
@@ -8457,6 +8459,33 @@
     
   
   UDP in depth
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../transport/uart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  UART in depth
 
     
   </span>
@@ -15251,8 +15280,8 @@
 <div class="language-python highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="n">sample</span> <span class="o">=</span> <span class="n">dev</span><span class="o">.</span><span class="n">read_once</span><span class="p">()</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="n">temp</span> <span class="o">=</span> <span class="n">sample</span><span class="p">[</span><span class="s2">&quot;temp&quot;</span><span class="p">]</span>
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="nb">print</span><span class="p">(</span><span class="s2">&quot;symbol:&quot;</span><span class="p">,</span> <span class="n">temp</span><span class="o">.</span><span class="n">symbol</span><span class="p">,</span> <span class="s2">&quot;origin:&quot;</span><span class="p">,</span> <span class="n">temp</span><span class="o">.</span><span class="n">origin</span><span class="p">,</span> <span class="s2">&quot;unit:&quot;</span><span class="p">,</span> <span class="n">temp</span><span class="o">.</span><span class="n">unit</span><span class="p">)</span>
-</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="c1"># float() reads it in °C, to_si() in kelvin</span>
-</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="nb">print</span><span class="p">(</span><span class="s2">&quot;K minus °C:&quot;</span><span class="p">,</span> <span class="nb">round</span><span class="p">(</span><span class="n">temp</span><span class="o">.</span><span class="n">to_si</span><span class="p">()</span> <span class="o">-</span> <span class="nb">float</span><span class="p">(</span><span class="n">temp</span><span class="p">),</span> <span class="mi">2</span><span class="p">))</span>
+</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="c1"># number reads it in °C, to_si() in kelvin</span>
+</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="nb">print</span><span class="p">(</span><span class="s2">&quot;K minus °C:&quot;</span><span class="p">,</span> <span class="nb">round</span><span class="p">(</span><span class="n">temp</span><span class="o">.</span><span class="n">to_si</span><span class="p">()</span> <span class="o">-</span> <span class="n">temp</span><span class="o">.</span><span class="n">number</span><span class="p">,</span> <span class="mi">2</span><span class="p">))</span>
 </span></code></pre></div>
 <p>The shown number is exact: the offset and <a aria-describedby="vz-card-term-step-d11a58" class="vz-ref vz-term" data-vz-card="vz-card-term-step-d11a58" href="/glossary/#term-step">step</a> are applied as ratios, not in plain <code>f64</code>. A format such as <code>{:.1}</code> rounds ties to even, as the typed <code>Point</code> does. An origin or scale from a newer version falls back to the <code>Fixed</code>'s own reading, never to a number under the wrong symbol.</p>
 <h2 id="writing-a-point">Writing a point<a class="headerlink" href="#writing-a-point" title="Permanent link">&para;</a></h2>
@@ -15350,7 +15379,7 @@
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798027086">wire_weaver 0.19.1 · 9df9db7 · built 2026-12-23 11:58 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798097902">wire_weaver 0.20.0 · db28a41 · built 2026-12-24 07:38 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

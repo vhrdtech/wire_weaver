@@ -8169,6 +8169,8 @@
       
         
       
+        
+      
     
     
     
@@ -8457,6 +8459,33 @@
     
   
   UDP in depth
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../uart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  UART in depth
 
     
   </span>
@@ -15127,6 +15156,8 @@
       
         
       
+        
+      
     
     
     
@@ -15223,6 +15254,12 @@ page lists the host features and device crates of every transport, and the stage
 <td><code>ww_device</code>, <code>can</code> module</td>
 </tr>
 <tr>
+<td><a href="../uart/"><abbr title="universal asynchronous receiver-transmitter">UART</abbr></a></td>
+<td>a board with no USB to spare, or one wired to a Linux board's <abbr title="universal asynchronous receiver-transmitter">UART</abbr></td>
+<td><code>uart</code></td>
+<td><code>ww_device</code>, <code>uart</code> module</td>
+</tr>
+<tr>
 <td>in-process</td>
 <td>tests and simulators: the device runs in the same process</td>
 <td><code>in_process</code></td>
@@ -15230,8 +15267,7 @@ page lists the host features and device crates of every transport, and the stage
 </tr>
 </tbody>
 </table>
-<p><abbr title="Inter-Integrated Circuit bus">I2C</abbr> and <abbr title="universal asynchronous receiver-transmitter">UART</abbr> as <a aria-describedby="vz-card-term-transport-6f77b0" class="vz-ref vz-term" data-vz-card="vz-card-term-transport-6f77b0" href="/glossary/#term-transport">transports</a> are planned (the <code>i2c</code> and <code>uart</code> features of <code>wire_weaver_client</code> are
-placeholders without code yet).</p>
+<p><abbr title="Inter-Integrated Circuit bus">I2C</abbr> as a <a aria-describedby="vz-card-term-transport-6f77b0" class="vz-ref vz-term" data-vz-card="vz-card-term-transport-6f77b0" href="/glossary/#term-transport">transport</a> is planned.</p>
 <h2 id="connecting">Connecting<a class="headerlink" href="#connecting" title="Permanent link">&para;</a></h2>
 <p>The <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> config names the <a aria-describedby="vz-card-term-medium-e1bd6c" class="vz-ref vz-term" data-vz-card="vz-card-term-medium-e1bd6c" href="/glossary/#term-medium">medium</a>; the rest of the code doesn't change:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">blinky</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Blinky</span><span class="p">::</span><span class="nf">new</span><span class="p">().</span><span class="nf">connect</span><span class="p">().</span><span class="k">await</span><span class="o">?</span><span class="p">;</span><span class="w">                                    </span><span class="c1">// USB, driver&#39;s default filter</span>
@@ -15402,7 +15438,7 @@ keeps the session alive with pings and ends it with a reason. It also runs the d
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798027086">wire_weaver 0.19.1 · 9df9db7 · built 2026-12-23 11:58 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798097902">wire_weaver 0.20.0 · db28a41 · built 2026-12-24 07:38 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

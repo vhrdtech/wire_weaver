@@ -8141,6 +8141,8 @@
       
         
       
+        
+      
     
     
     
@@ -8335,6 +8337,33 @@
     
   
   UDP in depth
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../transport/uart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  UART in depth
 
     
   </span>
@@ -15018,7 +15047,7 @@ table:</p>
 <li><code>rx_speed</code> sends from the device to the host: the device answers each <a aria-describedby="vz-card-term-request-c4982f" class="vz-ref vz-term" data-vz-card="vz-card-term-request-c4982f" href="/glossary/#term-request">request</a> with 64 messages, with at most 2
    requests in flight. Gaps in their numbering are lost messages.</li>
 </ol>
-<p>The <a aria-describedby="vz-card-term-link-layer-7204d7" class="vz-ref vz-term" data-vz-card="vz-card-term-link-layer-7204d7" href="/glossary/#term-link-layer">link layer</a> of the device answers (<code>Loopback</code> in <a href="../../../advanced/link_layer/">ww_link</a>). The command
+<p>The <a aria-describedby="vz-card-term-link-layer-7204d7" class="vz-ref vz-term" data-vz-card="vz-card-term-link-layer-7204d7" href="/glossary/#term-link-layer">link layer</a> of the device answers (<code>DeviceLoopback</code> in <a href="../../../advanced/link_layer/">ww_link</a>). The command
 therefore works with any device, whatever its API, without downloading its <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> data. It exits with an
 error when anything got lost or corrupted, or when the device stopped answering (3 timeouts in a row). The
 numbers above are the defaults of the tuning options, which you can lower for a slow <a aria-describedby="vz-card-term-transport-6f77b0" class="vz-ref vz-term" data-vz-card="vz-card-term-transport-6f77b0" href="/glossary/#term-transport">transport</a> or a device with
@@ -15183,7 +15212,7 @@ small buffers.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798027086">wire_weaver 0.19.1 · 9df9db7 · built 2026-12-23 11:58 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798097902">wire_weaver 0.20.0 · db28a41 · built 2026-12-24 07:38 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

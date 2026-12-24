@@ -8141,6 +8141,8 @@
       
         
       
+        
+      
     
     
     
@@ -8335,6 +8337,33 @@
     
   
   UDP in depth
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../transport/uart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  UART in depth
 
     
   </span>
@@ -13996,6 +14025,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#bootloader-that-calls-a-main-board" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Bootloader that calls a main board
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#door-lock-in-process" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -15067,6 +15107,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#bootloader-that-calls-a-main-board" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Bootloader that calls a main board
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#door-lock-in-process" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -15310,60 +15361,67 @@ place. The <a href="../examples/">list of all examples</a> holds the others.</p>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>cargo<span class="w"> </span>run<span class="w"> </span>-p<span class="w"> </span>console<span class="w"> </span>--example<span class="w"> </span>console_ratio
 </span></code></pre></div>
 <p>Used in: <a href="../../advanced/stream_compression/">Stream compression</a>.</p>
+<h2 id="bootloader-that-calls-a-main-board">Bootloader that calls a main board<a class="headerlink" href="#bootloader-that-calls-a-main-board" title="Permanent link">&para;</a></h2>
+<p>Firmware as the client: a bootloader without an allocator or an executor fetches an image over a serial line with noise.</p>
+<p>Code: <a href="https://github.com/vhrdtech/wire_weaver/tree/master/examples/boot_api"><code>examples/boot_api</code></a>, <a href="https://github.com/vhrdtech/wire_weaver/tree/master/examples/boot_loader"><code>examples/boot_loader</code></a>.</p>
+<p>Run it, from the repository root:</p>
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>cargo<span class="w"> </span>nextest<span class="w"> </span>run<span class="w"> </span>-p<span class="w"> </span>boot_loader
+</span></code></pre></div>
+<p>Used in: <a href="../../">WireWeaver { .visually-hidden }</a>.</p>
 <h2 id="door-lock-in-process">Door lock in process<a class="headerlink" href="#door-lock-in-process" title="Permanent link">&para;</a></h2>
 <p>One API used through a device with the generated client and, in the same process, by a plain struct, with one call site.</p>
 <p>Code: <a href="https://github.com/vhrdtech/wire_weaver/tree/master/examples/door_lock_api"><code>examples/door_lock_api</code></a>, <a href="https://github.com/vhrdtech/wire_weaver/tree/master/examples/door_lock"><code>examples/door_lock</code></a>.</p>
 <p>Run it, from the repository root:</p>
-<div class="language-sh highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>cargo<span class="w"> </span>nextest<span class="w"> </span>run<span class="w"> </span>-p<span class="w"> </span>door_lock
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>cargo<span class="w"> </span>nextest<span class="w"> </span>run<span class="w"> </span>-p<span class="w"> </span>door_lock
 </span></code></pre></div>
 <p>Used in: <a href="../../advanced/in_process/">The same API in process</a>, <a href="../../advanced/call_context/">Errors and who asked</a>, <a href="../../advanced/in_process_levels/">Levels and arrays in process</a>, <a href="../../advanced/service_access/">Who may call</a>, <a href="../../advanced/serve_trait/">Serving a trait</a>.</p>
 <h2 id="print-queue-service">Print queue service<a class="headerlink" href="#print-queue-service" title="Permanent link">&para;</a></h2>
 <p>A service on a PC with no device behind it, used by many programs at once, with access rules per connection.</p>
 <p>Code: <a href="https://github.com/vhrdtech/wire_weaver/tree/master/examples/job_queue_api"><code>examples/job_queue_api</code></a>, <a href="https://github.com/vhrdtech/wire_weaver/tree/master/examples/job_queue"><code>examples/job_queue</code></a>.</p>
 <p>Run it, from the repository root:</p>
-<div class="language-sh highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>cargo<span class="w"> </span>nextest<span class="w"> </span>run<span class="w"> </span>-p<span class="w"> </span>job_queue
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>cargo<span class="w"> </span>nextest<span class="w"> </span>run<span class="w"> </span>-p<span class="w"> </span>job_queue
 </span></code></pre></div>
 <p>Used in: <a href="../../advanced/pc_service/">A service on the PC</a>, <a href="../../advanced/service_listeners/">Where clients come from</a>, <a href="../../advanced/service_local_socket/">Programs on the same computer</a>, <a href="../../advanced/service_udp_calloop/">UDP and other event loops</a>, <a href="../../advanced/service_access/">Who may call</a>, <a href="../../advanced/service_requests/">Requests, limits and shutdown</a>, <a href="../../advanced/service_pushing/">Sending without being asked</a>.</p>
 <h2 id="media-box">Media box<a class="headerlink" href="#media-box" title="Permanent link">&para;</a></h2>
 <p>A <abbr title="television">TV</abbr> box whose home hub and apps are mounted from other processes at run time.</p>
 <p>Code: <a href="https://github.com/vhrdtech/wire_weaver/tree/master/examples/media_hub_api"><code>examples/media_hub_api</code></a>, <a href="https://github.com/vhrdtech/wire_weaver/tree/master/examples/media_box_api"><code>examples/media_box_api</code></a>, <a href="https://github.com/vhrdtech/wire_weaver/tree/master/examples/media_box"><code>examples/media_box</code></a>.</p>
 <p>Run it, from the repository root:</p>
-<div class="language-sh highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>cargo<span class="w"> </span>run<span class="w"> </span>-p<span class="w"> </span>media_box<span class="w"> </span>--example<span class="w"> </span>media_hub
-</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>cargo<span class="w"> </span>run<span class="w"> </span>-p<span class="w"> </span>media_box<span class="w"> </span>--example<span class="w"> </span>media_box
-</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>cargo<span class="w"> </span>run<span class="w"> </span>-p<span class="w"> </span>media_box<span class="w"> </span>--example<span class="w"> </span>media_box_client
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>cargo<span class="w"> </span>run<span class="w"> </span>-p<span class="w"> </span>media_box<span class="w"> </span>--example<span class="w"> </span>media_hub
+</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>cargo<span class="w"> </span>run<span class="w"> </span>-p<span class="w"> </span>media_box<span class="w"> </span>--example<span class="w"> </span>media_box
+</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a>cargo<span class="w"> </span>run<span class="w"> </span>-p<span class="w"> </span>media_box<span class="w"> </span>--example<span class="w"> </span>media_box_client
 </span></code></pre></div>
 <p>Used in: <a href="../../advanced/mounts/">Mounts</a>, <a href="../../advanced/mount_server/">Serving a slot</a>, <a href="../../advanced/mount_access/">Who calls through a slot</a>, <a href="../../advanced/mount_clients/">Clients of a slot</a>.</p>
 <h2 id="calculator-in-a-wasm-slot">Calculator in a wasm slot<a class="headerlink" href="#calculator-in-a-wasm-slot" title="Permanent link">&para;</a></h2>
 <p>A module compiled to WebAssembly, loaded into a firmware's mount slot at run time, called, and reloaded after a change of its API.</p>
 <p>Code: <a href="https://github.com/vhrdtech/wire_weaver/tree/master/examples/wasm_module_api"><code>examples/wasm_module_api</code></a>, <a href="https://github.com/vhrdtech/wire_weaver/tree/master/examples/wasm_module_api_evolved"><code>examples/wasm_module_api_evolved</code></a>, <a href="https://github.com/vhrdtech/wire_weaver/tree/master/examples/wasm_slot_api"><code>examples/wasm_slot_api</code></a>, <a href="https://github.com/vhrdtech/wire_weaver/tree/master/examples/wasm_slot"><code>examples/wasm_slot</code></a>, <a href="https://github.com/vhrdtech/wire_weaver/tree/master/examples_mcu/wasm_module"><code>examples_mcu/wasm_module</code></a>.</p>
 <p>Run it, from the repository root:</p>
-<div class="language-sh highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>just<span class="w"> </span>wasm-modules
-</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>just<span class="w"> </span>flash-wasm-slot
-</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a>just<span class="w"> </span>hw-wasm-slot
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>just<span class="w"> </span>wasm-modules
+</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>just<span class="w"> </span>flash-wasm-slot
+</span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>just<span class="w"> </span>hw-wasm-slot
 </span></code></pre></div>
 <p>Used in: <a href="../../advanced/modules/">Wasm modules</a>, <a href="../../advanced/module_checks/">What the slot checks</a>, <a href="../../advanced/wasm_slot/">Wasm in a slot</a>, <a href="../../advanced/module_cost/">Limits and cost</a>.</p>
 <h2 id="shared-bench-device">Shared bench device<a class="headerlink" href="#shared-bench-device" title="Permanent link">&para;</a></h2>
 <p>A test fixture used by several programs at once through the ww hub: a bit rate sweep claims one bus while a viewer and a Python monitor run beside it.</p>
 <p>Code: <a href="https://github.com/vhrdtech/wire_weaver/tree/master/examples/shared_bench_api"><code>examples/shared_bench_api</code></a>, <a href="https://github.com/vhrdtech/wire_weaver/tree/master/examples/shared_bench"><code>examples/shared_bench</code></a>, <a href="https://github.com/vhrdtech/wire_weaver/tree/master/examples/shared_bench_py"><code>examples/shared_bench_py</code></a>.</p>
 <p>Run it, from the repository root:</p>
-<div class="language-sh highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>cargo<span class="w"> </span>run<span class="w"> </span>-p<span class="w"> </span>shared_bench<span class="w"> </span>--example<span class="w"> </span>shared_bench_sim
-</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>cargo<span class="w"> </span>run<span class="w"> </span>-p<span class="w"> </span>shared_bench<span class="w"> </span>--example<span class="w"> </span>shared_bench_viewer
-</span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>just<span class="w"> </span>test-shared-bench-py
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>cargo<span class="w"> </span>run<span class="w"> </span>-p<span class="w"> </span>shared_bench<span class="w"> </span>--example<span class="w"> </span>shared_bench_sim
+</span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>cargo<span class="w"> </span>run<span class="w"> </span>-p<span class="w"> </span>shared_bench<span class="w"> </span>--example<span class="w"> </span>shared_bench_viewer
+</span><span id="__span-9-3"><a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a>just<span class="w"> </span>test-shared-bench-py
 </span></code></pre></div>
 <p>Used in: <a href="../../advanced/hub_sharing/">Sharing a device</a>, <a href="../../advanced/hub_reaching/">Reaching devices through the hub</a>, <a href="../../advanced/hub_python/">Python and notebooks</a>, <a href="../../advanced/hub_claims/">Claims</a>, <a href="../../advanced/hub_captures/">Captures and who holds a device</a>.</p>
 <h2 id="packet-dissector">Packet dissector<a class="headerlink" href="#packet-dissector" title="Permanent link">&para;</a></h2>
 <p>Arrays whose elements a host addresses by a key, the flow's protocol and endpoints, instead of an index.</p>
 <p>Code: <a href="https://github.com/vhrdtech/wire_weaver/tree/master/examples/dissector_api"><code>examples/dissector_api</code></a>, <a href="https://github.com/vhrdtech/wire_weaver/tree/master/examples/dissector"><code>examples/dissector</code></a>.</p>
 <p>Run it, from the repository root:</p>
-<div class="language-sh highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>cargo<span class="w"> </span>run<span class="w"> </span>-p<span class="w"> </span>dissector<span class="w"> </span>--example<span class="w"> </span>dissector_sim
-</span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>cargo<span class="w"> </span>run<span class="w"> </span>-p<span class="w"> </span>dissector<span class="w"> </span>--example<span class="w"> </span>dissector_flows
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>cargo<span class="w"> </span>run<span class="w"> </span>-p<span class="w"> </span>dissector<span class="w"> </span>--example<span class="w"> </span>dissector_sim
+</span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>cargo<span class="w"> </span>run<span class="w"> </span>-p<span class="w"> </span>dissector<span class="w"> </span>--example<span class="w"> </span>dissector_flows
 </span></code></pre></div>
 <p>Used in: <a href="../../api/keyed_arrays/">Keyed arrays</a>.</p>
 <h2 id="link-layer-and-framer-by-hand">Link layer and framer by hand<a class="headerlink" href="#link-layer-and-framer-by-hand" title="Permanent link">&para;</a></h2>
 <p>Link messages packed into packets and read back, the hello of each medium and the UDP frame prefix, with no device.</p>
 <p>Code: <a href="https://github.com/vhrdtech/wire_weaver/tree/master/examples/link_tour"><code>examples/link_tour</code></a>.</p>
 <p>Run it, from the repository root:</p>
-<div class="language-sh highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>cargo<span class="w"> </span>run<span class="w"> </span>-p<span class="w"> </span>link_tour<span class="w"> </span>--example<span class="w"> </span>link_tour
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>cargo<span class="w"> </span>run<span class="w"> </span>-p<span class="w"> </span>link_tour<span class="w"> </span>--example<span class="w"> </span>link_tour
 </span></code></pre></div>
 <p>Used in: <a href="../../transport/can/"><abbr title="Controller Area Network">CAN</abbr></a>, <a href="../../advanced/link_layer/">The link layer</a>, <a href="../../advanced/link_sessions/">Link sessions</a>, <a href="../../advanced/framer/">The framer</a>, <a href="../../nomicon/framer_head/">The framer's head</a>, <a href="../../nomicon/framer_small/">Small messages in one frame</a>, <a href="../../nomicon/framer_split/">A split message</a>, <a href="../../nomicon/framer_checksum/">Checksum and tail</a>, <a href="../../nomicon/framer_prefix/">The frame prefix</a>, <a href="../../nomicon/framer_can/">The framer on <abbr title="Controller Area Network">CAN</abbr></a>.</p>
 
@@ -15458,7 +15516,7 @@ place. The <a href="../examples/">list of all examples</a> holds the others.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798027086">wire_weaver 0.19.1 · 9df9db7 · built 2026-12-23 11:58 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798097902">wire_weaver 0.20.0 · db28a41 · built 2026-12-24 07:38 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -8277,6 +8277,8 @@
       
         
       
+        
+      
     
     
     
@@ -8471,6 +8473,33 @@
     
   
   UDP in depth
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../transport/uart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  UART in depth
 
     
   </span>
@@ -15165,7 +15194,7 @@
 are a pipe and the standard input and output of a command. WireWeaver runs over any such stream. A <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> opens it and talks to a <em>host
 <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a></em>, a program on a PC that serves one or several APIs.</p>
 <p>This is a <a aria-describedby="vz-card-term-transport-6f77b0" class="vz-ref vz-term" data-vz-card="vz-card-term-transport-6f77b0" href="/glossary/#term-transport">transport</a> for programs, not for boards. A board serves its API over <a href="../usb/">USB</a>, <a href="../udp/">UDP</a>,
-<a href="../websocket/">WebSocket</a> or <a href="../rtt/"><abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr></a>. This
+<a href="../websocket/">WebSocket</a>, <a href="../rtt/"><abbr title="Real-Time Transfer, SEGGER's debug-probe channel">RTT</abbr></a> or a <a href="../../transport/uart/">serial line</a>. This
 chapter shows how a client reaches such a server, and why a serial line is not a byte stream in this sense.</p>
 <h2 id="reaching-a-host-server">Reaching a host server<a class="headerlink" href="#reaching-a-host-server" title="Permanent link">&para;</a></h2>
 <p>The <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a>'s config has three byte-stream targets, and one option that chooses the API:</p>
@@ -15196,7 +15225,7 @@ chapter shows how a client reaches such a server, and why a serial line is not a
 </tbody>
 </table>
 <p>The three targets need the <code>byte_stream</code> feature of <code>wire_weaver_client</code>. The example
-<a aria-describedby="vz-card-file-examples-blinky-examples-byte-stream-rs-801393" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-blinky-examples-byte-stream-rs-801393" href="https://github.com/vhrdtech/wire_weaver/blob/9df9db78366edab98b71f39d074d1bd251ee55ea/examples/blinky/examples/byte_stream.rs"><code>examples/blinky/examples/byte_stream.rs</code></a> uses the first two. A TCP <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> is selected by its address:</p>
+<a aria-describedby="vz-card-file-examples-blinky-examples-byte-stream-rs-801393" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-blinky-examples-byte-stream-rs-801393" href="https://github.com/vhrdtech/wire_weaver/blob/db28a41bfd334d9dcd2628f07b439ff0f4978374/examples/blinky/examples/byte_stream.rs"><code>examples/blinky/examples/byte_stream.rs</code></a> uses the first two. A TCP <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a> is selected by its address:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nc">Blinky</span><span class="p">::</span><span class="nf">config</span><span class="p">(</span><span class="o">|</span><span class="n">c</span><span class="o">|</span><span class="w"> </span><span class="n">c</span><span class="p">.</span><span class="nf">tcp</span><span class="p">(</span><span class="n">addr</span><span class="p">.</span><span class="nf">clone</span><span class="p">()).</span><span class="nf">no_ww_usb</span><span class="p">())</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">    </span><span class="p">.</span><span class="nf">connect</span><span class="p">()</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">    </span><span class="p">.</span><span class="k">await</span><span class="o">?</span>
@@ -15257,10 +15286,16 @@ described in <a href="../../advanced/service_listeners/#byte-streams">Where clie
 <h2 id="why-a-serial-line-is-different">Why a serial line is different<a class="headerlink" href="#why-a-serial-line-is-different" title="Permanent link">&para;</a></h2>
 <p>A <abbr title="universal asynchronous receiver-transmitter">UART</abbr> looks like a byte <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a>, and it is not a reliable one. A noisy wire flips bits and drops bytes. A receiver
 that starts in the middle of a message can't tell where the next one begins.</p>
-<p>Such a line needs a framing that resynchronizes after an error and checks every <a aria-describedby="vz-card-term-frame-0304cf" class="vz-ref vz-term" data-vz-card="vz-card-term-frame-0304cf" href="/glossary/#term-frame">frame</a> with a checksum. WireWeaver's
-<code>ww_framer</code> has the framing, but there is no <abbr title="universal asynchronous receiver-transmitter">UART</abbr> <a aria-describedby="vz-card-term-medium-e1bd6c" class="vz-ref vz-term" data-vz-card="vz-card-term-medium-e1bd6c" href="/glossary/#term-medium">medium</a> that uses it yet. You can't connect a <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> to a board over
-a bare serial line today.</p>
-<p>What you can do today is bridge a <abbr title="universal asynchronous receiver-transmitter">UART</abbr> through an API. The <a aria-describedby="vz-card-term-standard-library-d195ad" class="vz-ref vz-term" data-vz-card="vz-card-term-standard-library-d195ad" href="/glossary/#term-standard-library">standard library</a>'s <a href="../../std_library/ww_uart/"><code>ww_uart</code></a>
+<p>Such a line needs a framing that resynchronizes after an error and checks every <a aria-describedby="vz-card-term-frame-0304cf" class="vz-ref vz-term" data-vz-card="vz-card-term-frame-0304cf" href="/glossary/#term-frame">frame</a> with a checksum. The <abbr title="universal asynchronous receiver-transmitter">UART</abbr>
+<a aria-describedby="vz-card-term-medium-e1bd6c" class="vz-ref vz-term" data-vz-card="vz-card-term-medium-e1bd6c" href="/glossary/#term-medium">medium</a> has it. A <a aria-describedby="vz-card-term-client-2728a9" class="vz-ref vz-term" data-vz-card="vz-card-term-client-2728a9" href="/glossary/#term-client">client</a> with the <code>uart</code> feature reaches a board over a serial port by its name and baud rate:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kd">let</span><span class="w"> </span><span class="n">baud</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">BaudRate</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="n">args</span><span class="p">.</span><span class="n">baud</span><span class="p">);</span>
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="kd">let</span><span class="w"> </span><span class="n">device</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">Blinky</span><span class="p">::</span><span class="nf">config</span><span class="p">(</span><span class="o">|</span><span class="n">c</span><span class="o">|</span><span class="w"> </span><span class="n">c</span><span class="p">.</span><span class="nf">uart_port</span><span class="p">(</span><span class="n">args</span><span class="p">.</span><span class="n">port</span><span class="p">.</span><span class="nf">clone</span><span class="p">(),</span><span class="w"> </span><span class="n">baud</span><span class="p">).</span><span class="nf">no_ww_usb</span><span class="p">())</span>
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">    </span><span class="p">.</span><span class="nf">connect</span><span class="p">()</span>
+</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">    </span><span class="p">.</span><span class="k">await</span><span class="o">?</span><span class="p">;</span>
+</span></code></pre></div>
+<p>A damaged packet is lost and not repeated, so the call that it carried times out. <a href="../../transport/uart/"><abbr title="universal asynchronous receiver-transmitter">UART</abbr> in
+depth</a> shows the device side and says when a <abbr title="universal asynchronous receiver-transmitter">UART</abbr> is the right choice.</p>
+<p>A <abbr title="universal asynchronous receiver-transmitter">UART</abbr> can also be what the API is about, and not the way to reach it. The <a aria-describedby="vz-card-term-standard-library-d195ad" class="vz-ref vz-term" data-vz-card="vz-card-term-standard-library-d195ad" href="/glossary/#term-standard-library">standard library</a>'s <a href="../../std_library/ww_uart/"><code>ww_uart</code></a>
 serves a board's serial port to the host through an API. It works over any of the <a aria-describedby="vz-card-term-transport-6f77b0" class="vz-ref vz-term" data-vz-card="vz-card-term-transport-6f77b0" href="/glossary/#term-transport">transports</a> above, and reaches a
 serial device that sits behind a board.</p>
 <h2 id="security">Security<a class="headerlink" href="#security" title="Permanent link">&para;</a></h2>
@@ -15271,7 +15306,7 @@ with <code>command()</code>.</p>
 <p><a href="../../transport/byte_streams/">Byte streams in depth</a> covers the framing options of the listener and what a <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a>
 learns about its peer.</p>
 <p>The next chapter, <a href="../connection_loss/">When the device goes away</a>, keeps a host connected through a reset.</p>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-transport-6f77b0" role="tooltip"><strong>transport</strong>: The medium that carries a device's packets: USB, UDP, WebSocket, RTT or a byte stream such as a serial line.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-blinky-examples-byte-stream-rs-801393" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/9df9db78366edab98b71f39d074d1bd251ee55ea/examples/blinky/examples/byte_stream.rs">examples/blinky/examples/byte_stream.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! Blinks a device served by a host server over a byte stream: TCP, or a command&#39;s stdin and stdout.</span>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-transport-6f77b0" role="tooltip"><strong>transport</strong>: The medium that carries a device's packets: USB, UDP, WebSocket, RTT or a byte stream such as a serial line.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-blinky-examples-byte-stream-rs-801393" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/db28a41bfd334d9dcd2628f07b439ff0f4978374/examples/blinky/examples/byte_stream.rs">examples/blinky/examples/byte_stream.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! Blinks a device served by a host server over a byte stream: TCP, or a command&#39;s stdin and stdout.</span>
 <span class="sd">//!</span>
 <span class="sd">//! `cargo run -p blinky --features byte_stream --example blinky_byte_stream -- tcp 10.0.0.7:7700`, or</span>
 <span class="sd">//! `-- command ssh nas blinky-service --stdio` to run the server through ssh.</span>
@@ -15287,7 +15322,7 @@ learns about its peer.</p>
 <span class="w">    </span><span class="sd">/// The service of the server to ask for; the server&#39;s default API when left out</span>
 <span class="w">    </span><span class="cp">#[arg(long, global = true)]</span>
 <span class="w">    </span><span class="n">service</span><span class="p">:</span><span class="w"> </span><span class="nb">Option</span><span class="o">&lt;</span><span class="nb">String</span><span class="o">&gt;</span><span class="p">,</span>
-</code></pre></div></div><div class="vz-card-more">38 more lines in the source</div><div class="vz-card-where">examples/blinky/examples/byte_stream.rs:1-54</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/9df9db78366edab98b71f39d074d1bd251ee55ea/examples/blinky/examples/byte_stream.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-frame-0304cf" role="tooltip"><strong>frame</strong>: The largest unit a medium moves in one piece, such as a USB packet or a datagram; the framer fills it with the heads and payloads of messages.</div><div class="vz-card vz-card-term" id="vz-card-term-medium-e1bd6c" role="tooltip"><strong>medium</strong>: The part of a transport that moves the bytes: USB endpoints, RTT ring buffers, a TCP connection or UDP datagrams.</div><div class="vz-card vz-card-term" id="vz-card-term-standard-library-d195ad" role="tooltip"><strong>standard library</strong>: Ready-made API traits and types for common device features (pins, buses, logs, firmware updates), reusable in any API.</div><div class="vz-card vz-card-term" id="vz-card-term-local-socket-54782f" role="tooltip"><strong>local socket</strong>: A connection between two processes on one PC: a Unix domain socket on Linux and macOS, a named pipe on Windows, open only to the user who made it.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div></div>
+</code></pre></div></div><div class="vz-card-more">38 more lines in the source</div><div class="vz-card-where">examples/blinky/examples/byte_stream.rs:1-54</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/db28a41bfd334d9dcd2628f07b439ff0f4978374/examples/blinky/examples/byte_stream.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-frame-0304cf" role="tooltip"><strong>frame</strong>: The largest unit a medium moves in one piece, such as a USB packet or a datagram; the framer fills it with the heads and payloads of messages.</div><div class="vz-card vz-card-term" id="vz-card-term-medium-e1bd6c" role="tooltip"><strong>medium</strong>: The part of a transport that moves the bytes: USB endpoints, RTT ring buffers, a TCP connection or UDP datagrams.</div><div class="vz-card vz-card-term" id="vz-card-term-standard-library-d195ad" role="tooltip"><strong>standard library</strong>: Ready-made API traits and types for common device features (pins, buses, logs, firmware updates), reusable in any API.</div><div class="vz-card vz-card-term" id="vz-card-term-local-socket-54782f" role="tooltip"><strong>local socket</strong>: A connection between two processes on one PC: a Unix domain socket on Linux and macOS, a named pipe on Windows, open only to the user who made it.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div></div>
 
 
 
@@ -15380,7 +15415,7 @@ learns about its peer.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798027086">wire_weaver 0.19.1 · 9df9db7 · built 2026-12-23 11:58 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798097902">wire_weaver 0.20.0 · db28a41 · built 2026-12-24 07:38 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

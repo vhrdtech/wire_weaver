@@ -15,7 +15,7 @@ use ww_client_server::ww_si::Bytes;
 
 use super::*;
 use crate::client::pool::Pool;
-use crate::client::route::run;
+use crate::client::route::{Round, run};
 use crate::client::{Peer, Routes};
 use crate::{Clock, Instant};
 
@@ -308,7 +308,15 @@ fn answer_open(list: &[&dyn Route], image: &ImageFrom, at_ms: u64, have: u64) {
 fn send_all(list: &[&dyn Route], at_ms: u64, len_max: usize) {
     let mut scratch = [0; 128];
     for _ in 0..100 {
-        if run::next(list, at_ms * US_PER_MS, len_max, &mut scratch).is_none() {
+        if run::next(
+            list,
+            &mut { Round::NEW },
+            at_ms * US_PER_MS,
+            len_max,
+            &mut scratch,
+        )
+        .is_none()
+        {
             return;
         }
     }

@@ -38,7 +38,6 @@ use ww_client_server::observe::{
 use ww_client_server::util::{Routed, RoutedKind};
 use ww_client_server::ww_si::{Bytes, Count, Micros, Second, units};
 use ww_link::WireVersion;
-use ww_stream::batch::MAX_BATCH;
 
 use super::error::Failure;
 use super::ring::{Pushed, RECORD_HEAD_LEN, Reader, RecordRing, Writer};
@@ -52,6 +51,9 @@ use super::{Caller, Route, RouteError};
 ///
 /// When a slot isn't of its type.
 pub type SlotReader = fn(&mut OptionAnyVecIter<'_>, until: u32) -> Result<(), shrink_wrap::Error>;
+
+/// Most samples of a batch, as `ww_stream::batch::MAX_BATCH`: a client without streams doesn't link that crate.
+const BATCH_LEN_MAX: usize = 8191;
 
 /// Takes the value out of the slot with this index, `None` when it is absent.
 type ValueReader<T> =
@@ -111,7 +113,7 @@ fn read_value<T: Observable>(
 fn checked<'i, T: SeriesColumns<'i>>(
     samples: Series<'i, T>,
 ) -> Result<Series<'i, T>, shrink_wrap::Error> {
-    if samples.len() > MAX_BATCH {
+    if samples.len() > BATCH_LEN_MAX {
         return Err(shrink_wrap::Error::MalformedSeries);
     }
     Ok(samples)
@@ -813,7 +815,7 @@ fn add<'i, T: Observable + SeriesColumns<'i>>(
     let times = times
         .filter(|times| times.len() == samples.len())
         .ok_or(shrink_wrap::Error::MalformedSeries)?;
-    // at most `MAX_BATCH`
+    // at most `BATCH_LEN_MAX`
     let mut left = samples.len() as u32;
     for (value, t) in samples.try_iter().zip(times.try_iter()) {
         left = left.saturating_sub(1);

@@ -280,7 +280,10 @@ fn a_batch_longer_than_the_ring_is_counted_to_its_end() {
 
 #[test]
 fn a_batch_longer_than_any_board_makes_is_malformed() {
-    for (len, wanted) in [(MAX_BATCH, Ok(5)), (MAX_BATCH + 1, Err(malformed()))] {
+    for (len, wanted) in [
+        (BATCH_LEN_MAX, Ok(5)),
+        (BATCH_LEN_MAX + 1, Err(malformed())),
+    ] {
         let (pool, observed) = (Pool1::with_clock(NoClock), Observed::<u16>::new());
         let list: [&dyn Route; 1] = [&observed];
         let _routes = Routes::new(pool.shared(), &list);
@@ -422,4 +425,10 @@ fn a_value_for_the_task_before_is_not_given_to_the_next_one() {
     answer(&list, &[]);
     run::receive(&list, 0, &update(None, None, &slot(&3u16)));
     assert_eq!(now(second.changed()), Some(Ok(3)));
+}
+
+#[cfg(feature = "client-streams")]
+#[test]
+fn a_batch_is_as_long_as_a_board_makes_it() {
+    assert_eq!(BATCH_LEN_MAX, ww_stream::batch::MAX_BATCH);
 }

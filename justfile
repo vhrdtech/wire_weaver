@@ -209,11 +209,13 @@ conformance-update:
 dispatch-golden-update:
     DISPATCH_GOLDEN=update cargo nextest run -p dispatch_golden corpus client_requests
 
-# Observe cells under miri: the ring's writer and reader on two threads over many interleavings (about a minute);
+# Observe cells under miri: the ring's writer and reader on two threads over many interleavings (about a minute), and
+# the slots of the client for firmware (CLT-14): a dropped call, the loop and the caller on two threads;
 # shrink_wrap's SeriesCells round trips run under miri in its own repository (`just miri` there)
 miri:
     cargo +nightly-2026-11-19 miri test -p ww_stream --features std --lib in_place
     MIRIFLAGS="-Zmiri-many-seeds=0..16" cargo +nightly-2026-11-19 miri test -p ww_stream --features std --lib cells_tests
+    MIRIFLAGS="-Zmiri-many-seeds=0..8" cargo +nightly-2026-11-19 miri test -p ww_device --features client --lib client::slot
 
 # ww_settings power cuts at every step of every write and erase (release; `just test` samples them in debug)
 test-power-cut:
@@ -305,6 +307,7 @@ check-examples-mcu-qemu:
     @cargo check --features streams
     @cargo check --features framer-keyed
     @cargo check --features timed
+    @cargo check --target thumbv6m-none-eabi --features client-async
 
 [working-directory('examples_mcu/nucleo_h743zi2')]
 check-examples-mcu-nucleo-h743zi2:
@@ -558,7 +561,7 @@ chorus-budget *args:
 request-table-budget *args:
     cargo run -q --release -- --request-table {{ args }}
 
-# The blocking client for firmware (CLT-14) on Cortex-M0+ at `fw-z` and `fw-3`: flash, and the instructions, stack and
+# The client for firmware (CLT-14), blocking and async, on Cortex-M0+ at `fw-z` and `fw-3`: flash, and the instructions, stack and
 # memory of a call, under QEMU; `--qemu-host HOST` runs QEMU there
 [working-directory('examples_mcu/fw_budget')]
 client-budget *args:

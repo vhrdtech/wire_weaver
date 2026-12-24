@@ -47,12 +47,15 @@ chorus-discovery = ["chorus"]
 chorus-bus-time = ["chorus"]
 # qemu-flash-chorus-link with a queue for requests at a shared time in its node
 chorus-timed = ["chorus"]
-# what qemu-flash-client has in its image (CLT-14), see there
+# what qemu-flash-client and qemu-flash-async-client have in their image (CLT-14), see there
 client-none = []
 client-uart = []
 client-server = []
+client-served = []
 client-calls8 = []
 client-calls16 = []
+# qemu-async-client and qemu-flash-async-client: only for thumbv6m, which has a critical section here
+client-async = ["dep:critical-section"]
 
 [dependencies]
 cortex-m = "0.7"
@@ -60,6 +63,7 @@ cortex-m-rt = "0.7"
 cortex-m-semihosting = "0.6"
 panic-semihosting = { version = "0.7", features = ["exit"] }
 static_cell = "2.1"
+critical-section = { version = "1.2", optional = true }
 
 wire_weaver = { path = "../../wire_weaver", default-features = false, features = ["defmt"] }
 ww_client_server = { path = "../../ww_client_server", default-features = false }
@@ -571,7 +575,7 @@ test = false
 doctest = false
 bench = false
 
-# the blocking client for firmware (CLT-14): `fw_budget --client` (`just client-budget`)
+# the client for firmware (CLT-14), blocking and async: `fw_budget --client` (`just client-budget`)
 [[bin]]
 name = "qemu-client"
 path = "src/bin/client.rs"
@@ -582,6 +586,22 @@ bench = false
 [[bin]]
 name = "qemu-flash-client"
 path = "src/bin/flash_client.rs"
+test = false
+doctest = false
+bench = false
+
+[[bin]]
+name = "qemu-async-client"
+path = "src/bin/async_client.rs"
+required-features = ["client-async"]
+test = false
+doctest = false
+bench = false
+
+[[bin]]
+name = "qemu-flash-async-client"
+path = "src/bin/flash_async_client.rs"
+required-features = ["client-async"]
 test = false
 doctest = false
 bench = false

@@ -10,7 +10,7 @@
 //! cargo run --release -- --staged [--qemu-host HOST]   # staged properties, a commit and the queue of requests at a time (API-66)
 //! cargo run --release -- --chorus [--qemu-host HOST]   # a Chorus node on CAN (CBUS-3)
 //! cargo run --release -- --request-table [--qemu-host HOST]   # a client's request table (CLT-118)
-//! cargo run --release -- --client [--qemu-host HOST]   # the blocking client for firmware (CLT-14)
+//! cargo run --release -- --client [--qemu-host HOST]   # the client for firmware (CLT-14)
 //! cargo run --release -- --guard                     # the no-float guard (TEST-33) alone: fails on a forbidden symbol
 //! cargo run --release -- --flash [--guard-report]    # the flash budget, then the guard (`--guard-report`: never fails)
 //! cargo run --release -- --queue-guard               # the event queue guard (SRV-66): fails on a part an async server doesn't use

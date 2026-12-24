@@ -530,6 +530,7 @@ dependencies = [
  "cortex-m-rt",
  "cortex-m-semihosting",
  "counted_stream_api",
+ "critical-section",
  "flash_budget_api",
  "foc_observe_api",
  "global_paths_api",
@@ -1186,6 +1187,7 @@ dependencies = [
 name = "ww_device"
 version = "0.19.1"
 dependencies = [
+ "critical-section",
  "embassy-futures",
  "shrink_wrap",
  "wire_weaver",

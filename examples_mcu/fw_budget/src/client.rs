@@ -1,18 +1,39 @@
-//! The blocking client for firmware (CLT-14) on Cortex-M0+ (`thumbv6m-none-eabi`) at `fw-z` and `fw-3`:
+//! The client for firmware (CLT-14), blocking and async, on Cortex-M0+ (`thumbv6m-none-eabi`) at `fw-z` and `fw-3`:
 //!
 //! - flash: `qemu-flash-client`, the bootloader of `examples/boot_loader` over packets and over a serial line, against
-//!   an image without it, and in a board that serves too; and what one more method costs;
-//! - instructions, stack and memory of each step of `qemu-client`, which fails when an answer is wrong. The Cortex-M0+
-//!   build runs on QEMU's Cortex-M3: the same instructions, though not the same cycles.
+//!   an image without it, and in a board that serves too; `qemu-flash-async-client`, a loop with a task that fetches
+//!   the image, alone and as a peer in an async server; and what one more method costs;
+//! - instructions, stack and memory of each step of `qemu-client` and `qemu-async-client`, which fail when an answer
+//!   is wrong. The Cortex-M0+ build runs on QEMU's Cortex-M3: the same instructions, though not the same cycles.
 
 use crate::steps::{TARGET, built, elf, steps};
 use crate::{Filter, Res};
 use std::path::Path;
 
 const PROFILES: [&str; 2] = ["fw-z", "fw-3"];
-const FLASH_BIN: &str = "qemu-flash-client";
-const SERVER_BIN: &str = "qemu-flash-staged-link";
-const RUN_BIN: &str = "qemu-client";
+
+/// The images of a front end.
+struct Images {
+    flash: &'static str,
+    run: &'static str,
+    /// What the bench prints at its end.
+    ok: &'static str,
+    /// The feature the images need.
+    feature: &'static str,
+}
+
+const BLOCKING: Images = Images {
+    flash: "qemu-flash-client",
+    run: "qemu-client",
+    ok: "client: ok",
+    feature: "",
+};
+const ASYNC: Images = Images {
+    flash: "qemu-flash-async-client",
+    run: "qemu-async-client",
+    ok: "async client: ok",
+    feature: "client-async",
+};
 
 pub fn run(
     root: &Path,
@@ -22,35 +43,53 @@ pub fn run(
     qemu: bool,
 ) -> Res<()> {
     for (profile, async_) in filter.pairs(&PROFILES) {
-        // there is no async client yet
-        if async_ {
-            continue;
-        }
-        println!("\n{TARGET} (Cortex-M0+), {profile}");
-        let none = built(qemu_dir, profile, FLASH_BIN, "client-none")?;
-        let uart = built(qemu_dir, profile, FLASH_BIN, "client-uart")?;
-        let server = built(qemu_dir, profile, SERVER_BIN, "")?;
-        let both = built(qemu_dir, profile, FLASH_BIN, "client-server")?;
-        let calls8 = built(qemu_dir, profile, FLASH_BIN, "client-calls8")?;
-        let calls16 = built(qemu_dir, profile, FLASH_BIN, "client-calls16")?;
+        let (name, images) = if async_ {
+            ("async", ASYNC)
+        } else {
+            ("blocking", BLOCKING)
+        };
+        println!("\n{TARGET} (Cortex-M0+), {profile}, {name}");
+        let flash = |feature: &str| {
+            let features = format!("{} {feature}", images.feature);
+            built(qemu_dir, profile, images.flash, features.trim())
+        };
+        let none = flash("client-none")?;
+        let server = if async_ {
+            flash("client-served")?
+        } else {
+            built(qemu_dir, profile, "qemu-flash-staged-link", "")?
+        };
+        let both = flash("client-server")?;
+        let calls8 = flash("client-calls8")?;
+        let calls16 = flash("client-calls16")?;
+        let uart = if async_ {
+            None
+        } else {
+            Some(flash("client-uart")?)
+        };
         // last, so that its ELF is there for `--attribute`
-        let packets = built(qemu_dir, profile, FLASH_BIN, "")?;
-        for (what, bytes) in [
+        let packets = flash("")?;
+        let mut rows = vec![
             ("image without a client: runtime and panic", none),
             ("image of the bootloader, over packets", packets),
-            ("image of the bootloader, over a UART", uart),
             ("client and bootloader, over packets", packets - none),
-            ("the UART framing", uart - packets),
+        ];
+        if let Some(uart) = uart {
+            rows.push(("image of the bootloader, over a UART", uart));
+            rows.push(("the UART framing", uart - packets));
+        }
+        rows.extend([
             ("image of a board that serves, link included", server),
             ("client and bootloader in that board", both - server),
             ("one more method", (calls16 - calls8) / 8),
-        ] {
+        ]);
+        for (what, bytes) in rows {
             println!("  {what:<46} {bytes:>7} B");
         }
         if qemu {
-            built(qemu_dir, profile, RUN_BIN, "")?;
-            let elf = elf(qemu_dir, profile, RUN_BIN);
-            steps(root, &elf, qemu_host, "client: ok")?;
+            built(qemu_dir, profile, images.run, images.feature)?;
+            let elf = elf(qemu_dir, profile, images.run);
+            steps(root, &elf, qemu_host, images.ok)?;
         }
     }
     Ok(())

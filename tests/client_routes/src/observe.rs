@@ -238,14 +238,16 @@ fn a_full_ring_drops_the_newest_samples_and_counts_them() {
         on.world.pass(UPDATED);
     }
     let mut kept = 0;
-    while let core::task::Poll::Ready(read) = poll_once(reader.next()) {
-        assert_eq!(read.map(|sample| sample.value), Ok(Reading::new(kept)));
+    let missed = loop {
+        match on.world.run(reader.next()) {
+            Ok(sample) => assert_eq!(sample.value, Reading::new(kept)),
+            Err(missed) => break missed,
+        }
         kept += 1;
-    }
+    };
     assert!((1..SENT).contains(&kept), "{kept} samples fit");
+    assert_eq!(missed, SampleError::Missed((SENT - kept) as u32));
     on.board.ask(batch(SENT));
-    let missed = SampleError::Missed((SENT - kept) as u32);
-    assert_eq!(on.world.run(reader.next()), Err(missed));
     let next = on.world.run(reader.next()).unwrap();
     assert_eq!(next.value, Reading::new(SENT));
 }

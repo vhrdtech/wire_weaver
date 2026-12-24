@@ -757,8 +757,8 @@ fn write_open(
     write_stream(out, seq, path, &kind, &[])
 }
 
-/// A sink to write, for a `static`: items wait in `BYTES` bytes until the board has them, each with 34
-/// bytes in front and one behind. `ITEMS` of them can be on their way, 0 is enough for a plain sink.
+/// A sink to write, for a `static`: items wait in `BYTES` bytes until the board has them, each with 34 bytes in front
+/// and one behind. `ITEMS` of them can be on their way, 0 is enough for a plain sink.
 ///
 /// - Its loop has it in its list: [PeerLink::with_routes](super::PeerLink::with_routes).
 /// - The generated method opens it, for one task at a time. Dropping the [SinkWriter] closes it; await

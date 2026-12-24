@@ -192,7 +192,8 @@ fn a_lost_acknowledgement() {
     on.world.pass(ms(100));
     on.line.set_cut(false);
     assert_eq!(on.world.run(writer.flush()), Ok(()));
-    assert_eq!(on.board.seen().image, [[1; 40], [2; 40]].concat());
+    let came: Vec<u8> = [[1; 40], [2; 40]].concat();
+    assert_eq!(on.board.seen().image, came, "nothing twice");
 }
 
 #[test]
@@ -260,7 +261,7 @@ fn a_credit_sink_starts_anew() {
     let mut writer = on.thermo.image(&image).unwrap();
     assert_eq!(on.world.run(writer.send(&TailBytes(&[4; 32]))), Ok(()));
     assert_eq!(on.world.run(writer.flush()), Ok(()));
-    let came = [[1; 32], [2; 32], [4; 32]].concat();
+    let came: Vec<u8> = [[1; 32], [2; 32], [4; 32]].concat();
     assert_eq!(on.board.seen().image, came, "nothing of the task before");
     assert_eq!(on.board.seen().opened, ["image", "image"]);
     assert_eq!(on.board.seen().closed, ["image"]);
@@ -289,7 +290,7 @@ fn a_credit_sink_starts_anew_while_the_link_is_down() {
     drop(first);
     on.line.set_cut(false);
     assert_eq!(on.world.run(writer.flush()), Ok(()));
-    let came = [[1; 32], [2; 32], [3; 32]].concat();
+    let came: Vec<u8> = [[1; 32], [2; 32], [3; 32]].concat();
     assert_eq!(on.board.seen().image, came, "the first item stays");
 }
 
@@ -322,7 +323,7 @@ fn a_plain_sink() {
     let routes: [&dyn Route; 1] = [&log];
     let mut on = on_line(&peer, &routes, &clock, WIRE, Board::new());
     let mut writer = on.thermo.log(&log).unwrap();
-    let items: Vec<Vec<u8>> = (0..20).map(|n| vec![n; n.into()]).collect();
+    let items: Vec<Vec<u8>> = (0..20u8).map(|n| vec![n; usize::from(n)]).collect();
     for item in &items {
         assert_eq!(on.world.run(writer.send(&TailBytes(item))), Ok(()));
     }

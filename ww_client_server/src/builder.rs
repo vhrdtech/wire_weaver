@@ -1,11 +1,15 @@
 use wire_weaver::Priority;
 use wire_weaver::shrink_wrap::{
-    BufWriter, Error,
+    BufWriter, Error, UNib32,
     buf_writer::{BufWriterState, RevPos, UnsizedBuilder},
     tail_bytes::TailBytes,
 };
 
-use crate::{ErrorKindDiscriminants, EventKindDiscriminants, ResourceIndex};
+#[cfg(feature = "streams")]
+use wire_weaver::shrink_wrap::{UVlq32, UVlq64};
+
+use crate::stream::StreamCursor;
+use crate::{ErrorKindDiscriminants, EventKindDiscriminants, ResourceIndex, StreamSideband};
 
 pub struct EventBuilder {
     result_flag: BufWriterState,
@@ -32,6 +36,35 @@ pub enum PlainKind<'i> {
     Write(&'i [u8]),
     /// [RequestKind::Commit](crate::RequestKind::Commit).
     Commit,
+}
+
+/// What [RequestWriter::to_stream] asks for: the requests of streams, observed properties and sinks, each with what
+/// follows as its data.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StreamKind {
+    /// [RequestKind::StreamOpen](crate::RequestKind::StreamOpen), with the serialized arguments as its data, none to
+    /// resume.
+    Open {
+        /// The session and position to continue at.
+        resume: Option<StreamCursor>,
+        /// How old a batch may get, for a batched stream.
+        max_age: Option<ww_si::Micros<UNib32>>,
+        /// The items as they are, not compressed.
+        raw: bool,
+    },
+    /// [RequestKind::StreamSideband](crate::RequestKind::StreamSideband), without data.
+    Sideband(StreamSideband),
+    /// [RequestKind::Observe](crate::RequestKind::Observe), with a whole
+    /// [ObserveRequest](crate::observe::ObserveRequest) written as its data.
+    Observe,
+    /// [RequestKind::SinkWrite](crate::RequestKind::SinkWrite), or its form with units, with the item as its data.
+    #[cfg(feature = "streams")]
+    SinkWrite {
+        /// Units of the item, `None` for one.
+        units: Option<UVlq64>,
+        /// Position of its first unit, modulo 2^28.
+        pos: UVlq32,
+    },
 }
 
 /// Write a request for the absolute path `path` into `buf`: the bytes of the [Request](crate::Request) without
@@ -118,6 +151,67 @@ impl<'b> RequestWriter<'b> {
         let mut wr = BufWriter::new(buf);
         write_head(&mut wr, seq, priority, path, discriminant)?;
         let has_data = matches!(kind, PlainKind::Call(_) | PlainKind::Write(_));
+        if has_data {
+            wr.align_byte();
+        }
+        let data_at = wr.rev_len_pos();
+        Ok(Self {
+            wr,
+            data_at,
+            has_data,
+        })
+    }
+
+    /// Starts a request to a stream, a trait level that is observed, or a sink.
+    ///
+    /// Apart from [new](Self::new): a client without streams doesn't link it.
+    ///
+    /// # Errors
+    ///
+    /// When it doesn't fit `buf`.
+    #[inline(never)]
+    pub fn to_stream(
+        buf: &'b mut [u8],
+        seq: u32,
+        priority: Priority,
+        path: &[ResourceIndex],
+        kind: &StreamKind,
+    ) -> Result<Self, Error> {
+        let discriminant = match kind {
+            StreamKind::Sideband(_) => 6,
+            StreamKind::Open { .. } => 8,
+            StreamKind::Observe => 9,
+            #[cfg(feature = "streams")]
+            StreamKind::SinkWrite { units: None, .. } => 10,
+            #[cfg(feature = "streams")]
+            StreamKind::SinkWrite { units: Some(_), .. } => 11,
+        };
+        let mut wr = BufWriter::new(buf);
+        write_head(&mut wr, seq, priority, path, discriminant)?;
+        let mut has_data = true;
+        match kind {
+            StreamKind::Open {
+                resume,
+                max_age,
+                raw,
+            } => {
+                wr.write(resume)?;
+                wr.write(max_age)?;
+                wr.write_bool(*raw)?;
+            }
+            StreamKind::Sideband(sideband) => {
+                wr.write(sideband)?;
+                has_data = false;
+            }
+            StreamKind::Observe => has_data = false,
+            #[cfg(feature = "streams")]
+            StreamKind::SinkWrite { units, pos } => {
+                if let Some(units) = units {
+                    wr.write(units)?;
+                }
+                wr.write(pos)?;
+            }
+        }
         if has_data {
             wr.align_byte();
         }
@@ -222,15 +316,21 @@ impl ErrorBuilder {
 mod tests {
     use wire_weaver::{
         Priority, derive_shrink_wrap,
-        shrink_wrap::{UVlq32, UVlq32Backfill, prelude::*, tail_bytes::TailBytes},
+        shrink_wrap::{
+            RefBox, UNib32, UVlq32, UVlq32Backfill, UVlq64, prelude::*, tail_bytes::TailBytes,
+        },
     };
 
     use crate::{
-        Error, ErrorKind, Event, EventKind, PathKind, Request, RequestKind,
+        Error, ErrorKind, Event, EventKind, PathKind, Request, RequestKind, ResourceIndex,
+        StreamSideband,
         builder::{
-            ErrorBuilder, EventBuilder, EventKindBuilder, PlainKind, RequestWriter, write_request,
+            ErrorBuilder, EventBuilder, EventKindBuilder, PlainKind, RequestWriter, StreamKind,
+            write_request,
         },
+        observe::{ObserveEntry, ObserveMode, ObserveRequest},
         resource_path,
+        stream::StreamCursor,
     };
 
     #[test]
@@ -405,6 +505,113 @@ mod tests {
                 assert_eq!(request.finish().unwrap(), expected, "{kind:?} {path:?}");
             }
         }
+    }
+
+    fn check_stream_kind(
+        kind: &StreamKind,
+        data: &impl SerializeShrinkWrap,
+        whole: RequestKind<'_>,
+    ) {
+        for path in [
+            &[][..],
+            &crate::resource_path([3]),
+            &crate::resource_path([1, 9, 300]),
+        ] {
+            for seq in [0, 5, 200] {
+                let mut expected = [0u8; 128];
+                let request = Request {
+                    seq: UVlq32Backfill(0),
+                    priority: Priority::NORMAL.to_wire(),
+                    context: Default::default(),
+                    path_kind: PathKind::Absolute {
+                        path: RefVec::Slice { slice: path },
+                    },
+                    kind: whole.clone(),
+                };
+                let len = request.to_ww_bytes(&mut expected).unwrap().len();
+                let expected = Request::set_seq(&mut expected[..len], seq).unwrap();
+                let mut buf = [0u8; 128];
+                let mut writer =
+                    RequestWriter::to_stream(&mut buf, seq, Priority::NORMAL, path, kind).unwrap();
+                writer.data().write(data).unwrap();
+                assert_eq!(writer.finish().unwrap(), expected, "{kind:?} at {path:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn stream_requests_are_the_requests() {
+        let cursor = StreamCursor {
+            session: UVlq32(300),
+            pos: UVlq64(1 << 40),
+        };
+        for resume in [None, Some(cursor)] {
+            for max_age in [None, Some(ww_si::Micros::new(UNib32(20_000)))] {
+                for raw in [false, true] {
+                    let args = &[7, 8, 9][..];
+                    let kind = StreamKind::Open {
+                        resume,
+                        max_age,
+                        raw,
+                    };
+                    let whole = RequestKind::StreamOpen {
+                        resume,
+                        max_age,
+                        raw,
+                        args: TailBytes(args),
+                    };
+                    check_stream_kind(&kind, &TailBytes(args), whole);
+                }
+            }
+        }
+        for sideband in [
+            StreamSideband::Open,
+            StreamSideband::Close,
+            StreamSideband::User(UNib32(77)),
+            #[cfg(feature = "streams")]
+            StreamSideband::Ack {
+                backfill: None,
+                have: UVlq64(9000),
+                grant: ww_si::Bytes::new(UVlq32(512)),
+            },
+        ] {
+            let whole = RequestKind::StreamSideband { sideband };
+            check_stream_kind(&StreamKind::Sideband(sideband), &(), whole);
+        }
+        #[cfg(feature = "streams")]
+        for units in [None, Some(3), Some(4096)] {
+            let kind = StreamKind::SinkWrite {
+                units: units.map(UVlq64),
+                pos: UVlq32(70_000),
+            };
+            let whole = RequestKind::sink_write(units.unwrap_or(1), 70_000, &[1, 2, 3]);
+            check_stream_kind(&kind, &TailBytes(&[1, 2, 3]), whole);
+        }
+    }
+
+    #[test]
+    fn observe_request_is_the_request() {
+        let entries = [
+            ObserveEntry {
+                index: ResourceIndex::new(UNib32(2)),
+                mode: ObserveMode::OnChange {
+                    min: ww_si::Micros::new(UNib32(1000)),
+                },
+            },
+            ObserveEntry {
+                index: ResourceIndex::new(UNib32(9)),
+                mode: ObserveMode::Off,
+            },
+        ];
+        let request = ObserveRequest {
+            entries: RefVec::Slice { slice: &entries },
+            patch: true,
+            budget: None,
+        };
+        let whole = RequestKind::Observe {
+            cfg: RefBox::new(&request),
+        };
+        check_stream_kind(&StreamKind::Observe, &request, whole);
     }
 
     #[test]

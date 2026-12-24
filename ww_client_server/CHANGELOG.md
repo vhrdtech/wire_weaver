@@ -11,6 +11,7 @@
 
 ### Features
 
+- `RequestWriter::to_stream` writes stream, observe and sink requests in place; `util::read_routed` finds an event's path (CLT-127).
 - `builder::RequestWriter` writes a request with its arguments in place; `util::read_queued` reads a `Queued` event (CLT-14).
 - `request::RequestInfo`: the types and longest messages of one request, implemented by generated code (CLT-117).
 - `max_len`: the lengths of trait paths, stream opens, observe requests and answers with errors (CLT-117).

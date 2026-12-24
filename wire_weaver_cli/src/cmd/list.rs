@@ -452,14 +452,18 @@ fn print_table(devices: &[ListedBoard]) {
     crate::cmd::hub::print_table(&header, rows);
 }
 
-/// The header and rows of the table: the STATE column only when a device isn't free, the ALSO column only when a board
-/// is reached in more than one way.
+/// The header and rows of the table: the BOARD column only when a device names its board (SRV-112), the STATE column only
+/// when one isn't free, the ALSO column only when a board is reached in more than one way.
 fn table(devices: &[ListedBoard]) -> (Vec<&'static str>, Vec<Vec<String>>) {
     let with_state = devices
         .iter()
         .any(|b| b.device.state != DeviceState::Present);
     let with_also = devices.iter().any(|b| !b.also.is_empty());
+    let with_board = devices.iter().any(|b| api_board(&b.device.info).is_some());
     let mut header = vec!["LOCATION", "PRODUCT", "SERIAL", "API", "HASH", "LABEL"];
+    if with_board {
+        header.push("BOARD");
+    }
     if with_state {
         header.push("STATE");
     }
@@ -470,6 +474,10 @@ fn table(devices: &[ListedBoard]) -> (Vec<&'static str>, Vec<Vec<String>>) {
         .iter()
         .map(|b| {
             let mut row = device_row(&b.device.info).to_vec();
+            if with_board {
+                let board = api_board(&b.device.info).unwrap_or_default();
+                row.push(escape(board).into_owned());
+            }
             if with_state {
                 row.push(state_text(&b.device.state));
             }
@@ -480,6 +488,11 @@ fn table(devices: &[ListedBoard]) -> (Vec<&'static str>, Vec<Vec<String>>) {
         })
         .collect();
     (header, rows)
+}
+
+/// Number and revision of the device's board as its API id names them, `b135b`.
+pub(crate) fn api_board(d: &DeviceInfo) -> Option<&str> {
+    d.api.as_ref()?.board.as_deref()
 }
 
 /// One table row of a device, `location`/`product`/`serials`/`label` escaped (TOOL-19).
@@ -664,6 +677,25 @@ mod tests {
         assert!(line.contains(" via=direct "), "{line}");
         assert!(!line.contains('\x1b'));
         assert!(!line.contains('\u{202e}'));
+    }
+
+    /// A device whose API id names its board (SRV-112) adds the BOARD column, empty for the others, and `board=` to its
+    /// plain line.
+    #[test]
+    fn table_shows_the_board_a_device_names() {
+        let mut named = device("Portwright", "left", DeviceState::Present);
+        let id = wire_weaver::api_id::parse("ww:portwright_api@0.2.0 n=pw b=b135b").unwrap();
+        named.info.api = Some((&id).into());
+        let (named, other) = (
+            board(named),
+            board(device("Widget", "", DeviceState::Present)),
+        );
+        let line = plain_line(&named);
+        assert!(line.contains(" short=pw board=b135b label="), "{line}");
+        let (header, rows) = table(&[named, other]);
+        assert_eq!(header.last(), Some(&"BOARD"));
+        assert_eq!(rows[0].last().map(String::as_str), Some("b135b"));
+        assert_eq!(rows[1].last().map(String::as_str), Some(""));
     }
 
     /// Free devices alone: no STATE column; one held device adds it, with who holds it.

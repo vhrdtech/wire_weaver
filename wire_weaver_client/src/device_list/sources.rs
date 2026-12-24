@@ -93,7 +93,7 @@ pub(super) async fn direct(list: &DeviceList) -> Result<Direct, ListError> {
         for s in discovery.servers().iter() {
             let mut d = entry(format!("lan:{}", s.instance()));
             d.info.product = s.instance().to_owned();
-            d.info.api = s.api().and_then(|api| merge::api_info(api, None, None));
+            d.info.api = s.api().and_then(|api| merge::api_info(api, None));
             d.urls = s.websocket_urls();
             if let Some(url) = d.urls.first() {
                 d.info.location.clone_from(url);
@@ -267,7 +267,11 @@ mod hub {
         d.info.api = e
             .api
             .as_deref()
-            .and_then(|api| merge::api_info(api, e.api_hash.as_deref(), e.short_name.as_deref()));
+            .and_then(|api| merge::api_info(api, e.api_hash.as_deref()));
+        if let Some(api) = &mut d.info.api {
+            api.short_name = e.short_name;
+            api.board = e.board;
+        }
         d
     }
 
@@ -336,9 +340,9 @@ mod hub {
     mod tests {
         use super::*;
 
-        /// A hub entry's short name lists with the device's API.
+        /// A hub entry's short name and board list with the device's API.
         #[test]
-        fn a_hub_entry_lists_with_its_short_name() {
+        fn a_hub_entry_lists_with_its_short_name_and_board() {
             let d = listed(DeviceEntryOwned {
                 key: "usb:c0de:cafe:A1".into(),
                 product: "Power board".into(),
@@ -350,9 +354,11 @@ mod hub {
                 label: None,
                 api_hash: Some("0a1b".into()),
                 short_name: Some("pw".into()),
+                board: Some("b135b".into()),
             });
             let api = d.info.api.expect("the entry names its API");
             assert_eq!(api.short_name.as_deref(), Some("pw"));
+            assert_eq!(api.board.as_deref(), Some("b135b"));
             assert_eq!(api.gid, "pw_api");
         }
     }

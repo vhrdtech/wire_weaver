@@ -100,6 +100,7 @@ mod tests {
                 version: semver::Version::parse(version).unwrap(),
                 signature: ww_version::ApiHashOwned { hash: vec![] },
                 short_name: None,
+                board: None,
             }),
             usb: Some(UsbDevice {
                 id: UsbId::new(0xc0de, 0xcafe),

@@ -432,6 +432,11 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
 - ✅ **SRV-4 User handlers called straight from the RX loop**, transport glue extracted into `ww_device`.
 - ✅ **SRV-5 Device descriptors**: serial, WireWeaver version, API id, version, hash and user label in the USB interface
   string.
+- ✅ **SRV-112 The board in the USB API id** — `b=b135b`, a board's number and revision, in the USB interface string, so a
+  host names a device's board before opening it. A firmware gives it at run time or in a constant
+  (`api_id::with_board`, `api_id::Board`); hosts read `ApiInfo::board`, the hub's `DeviceEntry::board`, `ww list`,
+  `ww info` and Python's `list_devices()`. Older hosts skip the field. The LAN announcement has no such field, as it
+  has no label or short name. [Docs](docs/advanced/usb_inside.md#the-devices-identity-in-strings).
 - ✅ **SRV-6 Media**: USB (embassy), RTT, WebSocket and UDP (both also on `embassy-net`).
 - ✅ **SRV-7 UDP device medium** — `ww_device::udp` sends one frame per datagram over any datagram socket
   (`docs/transport/udp.md`). With one session, another host takes over by starting link setup. Several hosts: TR-28.

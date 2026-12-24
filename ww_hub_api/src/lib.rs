@@ -365,6 +365,10 @@ pub struct DeviceEntry<'i> {
     /// doesn't say. Lower-case letters and digits only: apps name devices from it with a number, `pw0`.
     #[default = None]
     pub short_name: Option<&'i str>,
+    /// Number and revision of the device's board, `b135b` (SRV-112), from its USB API id; `None` if the device doesn't
+    /// say. Lower-case letters and digits only.
+    #[default = None]
+    pub board: Option<&'i str>,
 }
 
 /// See [DeviceEntry::state].

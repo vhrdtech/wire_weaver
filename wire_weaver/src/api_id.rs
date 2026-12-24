@@ -1,12 +1,14 @@
 //! API identity string: which API a device implements, readable without opening the device.
 //!
-//! Format: `ww:<crate>@<version> h=<hash>[ n=<short name>][ l=<label>]`, for example:
-//! `ww:blinky_api@0.1.0 h=042c28cc0c9da99b n=blinky l=Kitchen lamp`.
+//! Format: `ww:<crate>@<version> h=<hash>[ n=<short name>][ b=<board>][ l=<label>]`, for example:
+//! `ww:blinky_api@0.1.0 h=042c28cc0c9da99b n=blinky b=b135b l=Kitchen lamp`.
 //!
 //! * `<crate>@<version>` - API crate name and SemVer version (`FullVersion` of the API root).
 //! * `h=` - first 8 bytes of the API hash without docs (`ApiHashPair::no_docs`), lower-case hex.
 //! * `n=` - optional short product name of the API root (`#[ww_api_root(short_name = "pw")]`, API-81), lower-case
 //!   letters and digits ([ww_self::short_name::check]); [parse] drops one that breaks these rules.
+//! * `b=` - optional board the API runs on (SRV-112), its number and revision `b135b` ([Board]): up to
+//!   [BOARD_LEN_MAX] lower-case letters and digits, a letter first; [parse] drops one that breaks these rules.
 //! * `l=` - optional user label, always the last field, extends to the end of the string and may contain anything.
 //!
 //! Fields are separated by a single space, unknown `key=value` fields are ignored by [parse], so that more of them
@@ -14,7 +16,8 @@
 //!
 //! On USB this string is used as the WireWeaver interface string (iInterface), which operating systems read during
 //! enumeration and expose alongside manufacturer, product and serial strings. Server codegen emits it as the
-//! `API_ID` constant, see [api_id_string!](crate::api_id_string) to make one by hand and [with_label] to append a label.
+//! `API_ID` constant, see [api_id_string!](crate::api_id_string) to make one by hand, [with_board] to append the board
+//! and a label, and [with_label] for a label alone.
 
 use ww_version::{FullVersion, Version};
 
@@ -26,7 +29,8 @@ pub const HASH_LEN: usize = 8;
 const PREFIX: &[u8] = b"ww:";
 const HASH_KEY: &[u8] = b" h=";
 const SHORT_NAME_KEY: &[u8] = b" n=";
-const LABEL_KEY: &[u8] = b" l=";
+const BOARD_KEY: &str = " b=";
+const LABEL_KEY: &str = " l=";
 
 /// Parsed API identity string.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -37,6 +41,8 @@ pub struct ApiId<'i> {
     pub hash: Option<[u8; HASH_LEN]>,
     /// The device's short product name (API-81), checked with [ww_self::short_name::check].
     pub short_name: Option<&'i str>,
+    /// Number and revision of the device's board, `b135b` (SRV-112), checked as [Board] is.
+    pub board: Option<&'i str>,
     pub label: Option<&'i str>,
 }
 
@@ -141,38 +147,184 @@ pub const fn encode<const N: usize>(
     buf
 }
 
-/// Copies `api_id` and appends `label` to it (if not empty) into `buf`.
+/// Longest board text (number and revision), in bytes (one byte per character).
+pub const BOARD_LEN_MAX: usize = 16;
+
+/// A board's number and revision, `b135b`: which hardware an API runs on, for the string's `b=` field.
 ///
-/// Control characters in the label are replaced with spaces. Label is truncated if the result does not fit into
-/// `buf` or is longer than [USB_STRING_MAX_CHARS] UTF-16 code units. `api_id` is returned unchanged if `buf` is too
-/// short for it.
-pub fn with_label<'b>(api_id: &str, label: &str, buf: &'b mut [u8]) -> &'b str {
-    let label = label.trim();
-    let base_len = api_id.len() + LABEL_KEY.len();
-    if label.is_empty() || base_len > buf.len() {
-        let len = if api_id.len() <= buf.len() {
-            api_id.len()
-        } else {
-            0
-        };
-        buf[..len].copy_from_slice(&api_id.as_bytes()[..len]);
-        return core::str::from_utf8(&buf[..len]).unwrap_or_default();
-    }
-    buf[..api_id.len()].copy_from_slice(api_id.as_bytes());
-    buf[api_id.len()..base_len].copy_from_slice(LABEL_KEY);
-    let mut pos = base_len;
-    let mut utf16_len = api_id.encode_utf16().count() + LABEL_KEY.len();
-    for c in label.chars() {
-        let c = if c.is_control() { ' ' } else { c };
-        if pos + c.len_utf8() > buf.len() || utf16_len + c.len_utf16() > USB_STRING_MAX_CHARS {
-            break;
+/// Built from the two parts at run time (a revision read from resistor straps) or in const context:
+///
+/// ```
+/// use wire_weaver::api_id::Board;
+/// let read_from_straps = "B";
+/// assert_eq!(Board::new("B135", read_from_straps).unwrap().as_str(), "b135b");
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Board {
+    text: [u8; BOARD_LEN_MAX],
+    len: usize,
+}
+
+/// Why a number and a revision, or a `b=` field, are not a board.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BoardError {
+    /// No board number.
+    NoNumber,
+    /// No revision: straps that fit none, for example.
+    NoRevision,
+    /// Longer than [BOARD_LEN_MAX] bytes together.
+    TooLong,
+    /// Starts with a digit.
+    LeadingDigit,
+    /// A character other than an ASCII letter or digit at this byte offset of number and revision together.
+    Character { at: usize },
+}
+
+impl core::fmt::Display for BoardError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::NoNumber => write!(f, "a board has a number"),
+            Self::NoRevision => write!(f, "a board has a revision"),
+            Self::TooLong => write!(
+                f,
+                "a board's number and revision are at most {BOARD_LEN_MAX} characters"
+            ),
+            Self::LeadingDigit => write!(f, "a board's number starts with a letter"),
+            Self::Character { at } => write!(
+                f,
+                "a board's number and revision have letters and digits only: byte {at} is not one"
+            ),
         }
-        c.encode_utf8(&mut buf[pos..]);
-        pos += c.len_utf8();
-        utf16_len += c.len_utf16();
     }
-    // only whole chars were written
-    core::str::from_utf8(&buf[..pos]).unwrap_or_default()
+}
+
+impl core::error::Error for BoardError {}
+
+impl Board {
+    /// The board `number` (`B135`) of `revision` (`B`), upper-case letters turned into lower-case ones.
+    pub const fn new(number: &str, revision: &str) -> Result<Self, BoardError> {
+        if number.is_empty() {
+            return Err(BoardError::NoNumber);
+        }
+        if revision.is_empty() {
+            return Err(BoardError::NoRevision);
+        }
+        let len = number.len() + revision.len();
+        if len > BOARD_LEN_MAX {
+            return Err(BoardError::TooLong);
+        }
+        let mut text = [0u8; BOARD_LEN_MAX];
+        let pos = copy(&mut text, 0, number.as_bytes());
+        copy(&mut text, pos, revision.as_bytes());
+        text.make_ascii_lowercase();
+        match check_board(text.split_at(len).0) {
+            Ok(()) => Ok(Self { text, len }),
+            Err(e) => Err(e),
+        }
+    }
+
+    /// Number and revision, `b135b`.
+    pub const fn as_str(&self) -> &str {
+        match core::str::from_utf8(self.text.split_at(self.len).0) {
+            Ok(s) => s,
+            Err(_) => unreachable!(),
+        }
+    }
+}
+
+/// The rules of a `b=` field: 1 to [BOARD_LEN_MAX] of `a-z` and `0-9`, a letter first.
+const fn check_board(text: &[u8]) -> Result<(), BoardError> {
+    if text.is_empty() {
+        return Err(BoardError::NoNumber);
+    }
+    if text.len() > BOARD_LEN_MAX {
+        return Err(BoardError::TooLong);
+    }
+    if text[0].is_ascii_digit() {
+        return Err(BoardError::LeadingDigit);
+    }
+    let mut at = 0;
+    while at < text.len() {
+        if !matches!(text[at], b'a'..=b'z' | b'0'..=b'9') {
+            return Err(BoardError::Character { at });
+        }
+        at += 1;
+    }
+    Ok(())
+}
+
+/// Copies `api_id` and appends `label` to it (if not empty) into `buf`: [with_board] without a board.
+pub fn with_label<'b>(api_id: &str, label: &str, buf: &'b mut [u8]) -> &'b str {
+    with_board(api_id, None, label, buf)
+}
+
+/// Copies `api_id` and appends `board` and `label` (if not empty) to it into `buf`.
+///
+/// Both may be known at run time only: one firmware image runs on several revisions of a board. A firmware that can't
+/// tell its revision passes `None` ([Board::new]`(..).ok()`), and hosts see a device that doesn't name its board.
+///
+/// Control characters in the label are replaced with spaces. The label is truncated if the result does not fit into
+/// `buf` or is longer than [USB_STRING_MAX_CHARS] UTF-16 code units; the board never is: one without room after
+/// `api_id` is left out whole. The result is empty if `buf` is too short for `api_id`.
+pub fn with_board<'b>(
+    api_id: &str,
+    board: Option<Board>,
+    label: &str,
+    buf: &'b mut [u8],
+) -> &'b str {
+    let mut out = Appender {
+        buf,
+        len: 0,
+        utf16_left: usize::MAX,
+    };
+    if out.push(&[api_id]) {
+        out.utf16_left = USB_STRING_MAX_CHARS.saturating_sub(api_id.encode_utf16().count());
+        if let Some(board) = &board {
+            out.push(&[BOARD_KEY, board.as_str()]);
+        }
+        let mut chars = label
+            .trim()
+            .chars()
+            .map(|c| if c.is_control() { ' ' } else { c });
+        // the key goes with the first character: no empty label
+        if let Some(first) = chars.next()
+            && out.push(&[LABEL_KEY, first.encode_utf8(&mut [0; 4])])
+        {
+            for c in chars {
+                if !out.push(&[c.encode_utf8(&mut [0; 4])]) {
+                    break;
+                }
+            }
+        }
+    }
+    let Appender { buf, len, .. } = out;
+    // only whole strings were written
+    core::str::from_utf8(&buf[..len]).unwrap_or_default()
+}
+
+/// Writes strings one after another into `buf`, as long as they fit.
+struct Appender<'b> {
+    buf: &'b mut [u8],
+    len: usize,
+    /// UTF-16 code units that may still be written.
+    utf16_left: usize,
+}
+
+impl Appender<'_> {
+    /// Appends all `parts`, or nothing and returns `false` when they don't fit together.
+    fn push(&mut self, parts: &[&str]) -> bool {
+        let bytes: usize = parts.iter().map(|p| p.len()).sum();
+        let utf16: usize = parts.iter().map(|p| p.encode_utf16().count()).sum();
+        if bytes > self.buf.len() - self.len || utf16 > self.utf16_left {
+            return false;
+        }
+        for part in parts {
+            self.buf[self.len..self.len + part.len()].copy_from_slice(part.as_bytes());
+            self.len += part.len();
+        }
+        self.utf16_left -= utf16;
+        true
+    }
 }
 
 /// Parses API identity string, returns None if it is not one.
@@ -186,6 +338,7 @@ pub fn parse(s: &str) -> Option<ApiId<'_>> {
     let version = parse_version(version)?;
     let mut hash = None;
     let mut short_name = None;
+    let mut board = None;
     let mut label = None;
     while !fields.is_empty() {
         if let Some(l) = fields.strip_prefix("l=") {
@@ -197,6 +350,8 @@ pub fn parse(s: &str) -> Option<ApiId<'_>> {
             hash = parse_hash(h);
         } else if let Some(n) = field.strip_prefix("n=") {
             short_name = ww_self::short_name::check(n).is_ok().then_some(n);
+        } else if let Some(b) = field.strip_prefix("b=") {
+            board = check_board(b.as_bytes()).is_ok().then_some(b);
         }
         fields = rest;
     }
@@ -205,6 +360,7 @@ pub fn parse(s: &str) -> Option<ApiId<'_>> {
         version,
         hash,
         short_name,
+        board,
         label,
     })
 }
@@ -320,6 +476,7 @@ mod tests {
                 version: Version::new(0, 1, 0),
                 hash: Some(HASH),
                 short_name: None,
+                board: None,
                 label: None
             }
         );
@@ -398,6 +555,152 @@ mod tests {
             assert_eq!(parsed.short_name, None, "{bad}");
             assert_eq!(parsed.hash, Some(HASH));
         }
+    }
+
+    #[test]
+    fn board_from_number_and_revision() {
+        const B135B: Board = match Board::new("B135", "B") {
+            Ok(board) => board,
+            Err(_) => panic!("a board"),
+        };
+        assert_eq!(B135B.as_str(), "b135b");
+        assert_eq!(Board::new("b135", "a").unwrap().as_str(), "b135a");
+        assert_eq!(Board::new("B2401", "C2").unwrap().as_str(), "b2401c2");
+        let longest = "b".repeat(BOARD_LEN_MAX - 1);
+        assert_eq!(
+            Board::new(&longest, "a").unwrap().as_str().len(),
+            BOARD_LEN_MAX
+        );
+        assert_eq!(Board::new(&longest, "a1"), Err(BoardError::TooLong));
+        assert_eq!(Board::new("", "b"), Err(BoardError::NoNumber));
+        assert_eq!(Board::new("B135", ""), Err(BoardError::NoRevision));
+        assert_eq!(Board::new("135", "b"), Err(BoardError::LeadingDigit));
+        assert_eq!(
+            Board::new("B135", "-b"),
+            Err(BoardError::Character { at: 4 })
+        );
+        assert_eq!(
+            Board::new("B135", "é"),
+            Err(BoardError::Character { at: 4 })
+        );
+    }
+
+    #[test]
+    fn board_and_label() {
+        const API: FullVersion = FullVersion::new("portwright_api", Version::new(0, 2, 0));
+        const ID: &str = crate::api_id_string!(API, HASH, "pw");
+        let board = Board::new("B135", "B").ok();
+        let mut buf = [0u8; 128];
+        let s = with_board(ID, board, "bench b=b1a", &mut buf);
+        assert_eq!(
+            s,
+            "ww:portwright_api@0.2.0 h=042c28cc0c9da99b n=pw b=b135b l=bench b=b1a"
+        );
+        let parsed = parse(s).unwrap();
+        assert_eq!(parsed.short_name, Some("pw"));
+        assert_eq!(parsed.board, Some("b135b"));
+        assert_eq!(parsed.label, Some("bench b=b1a"));
+
+        let s = with_board(ID, board, " ", &mut buf);
+        assert_eq!(parse(s).unwrap().board, Some("b135b"));
+        assert_eq!(parse(s).unwrap().label, None);
+        assert_eq!(with_board(ID, None, "", &mut buf), ID);
+
+        // a device's string is untrusted: a board breaking the rules is dropped, the rest still reads
+        for bad in ["B135B", "b135-b", "135b", "", "abcdefghijklmnopq"] {
+            let id = format!("ww:a@1.2.3 n=pw b={bad} l=lbl");
+            let parsed = parse(&id).unwrap();
+            assert_eq!(parsed.board, None, "{bad}");
+            assert_eq!(parsed.short_name, Some("pw"));
+            assert_eq!(parsed.label, Some("lbl"));
+        }
+    }
+
+    /// What a firmware does that reads its revision from straps, the code of `docs/advanced/usb_inside.md`.
+    #[test]
+    fn revision_known_at_run_time() {
+        const API: FullVersion = FullVersion::new("portwright_api", Version::new(0, 2, 0));
+        const API_ID: &str = crate::api_id_string!(API, HASH, "pw");
+        fn interface_string<'b>(revision: &str, label: &str, buf: &'b mut [u8; 126]) -> &'b str {
+            // --8<-- [start:with_board]
+            // `None` when the straps fit no revision: hosts then see no board
+            let board = crate::api_id::Board::new("B135", revision).ok();
+            let api_id = crate::api_id::with_board(API_ID, board, label, buf);
+            // --8<-- [end:with_board]
+            api_id
+        }
+        let mut buf = [0; 126];
+        assert!(interface_string("B", "left", &mut buf).ends_with(" n=pw b=b135b l=left"));
+        assert!(interface_string("", "left", &mut buf).ends_with(" n=pw l=left"));
+    }
+
+    /// A full string cuts the label, never the board.
+    #[test]
+    fn board_is_never_cut() {
+        const API: FullVersion = FullVersion::new("blinky_api", Version::new(1, 0, 0));
+        const ID: &str = crate::api_id_string!(API, HASH);
+        let board = Board::new("B135", "B").ok();
+        let label = "ы".repeat(200);
+        let mut buf = [0u8; 512];
+        let s = with_board(ID, board, &label, &mut buf);
+        assert_eq!(s.encode_utf16().count(), USB_STRING_MAX_CHARS);
+        assert_eq!(parse(s).unwrap().board, Some("b135b"));
+
+        // an id that leaves room for the board and " l=" but no character, then for nothing
+        let with_board_len = " b=b135b".len();
+        for (room, has_board) in [
+            (with_board_len + LABEL_KEY.len(), true),
+            (with_board_len, true),
+            (with_board_len - 1, false),
+            (0, false),
+        ] {
+            let version = "@1.0.0";
+            let name = "a".repeat(USB_STRING_MAX_CHARS - room - "ww:".len() - version.len());
+            let id = format!("ww:{name}{version}");
+            let s = with_board(&id, board, "я", &mut buf);
+            assert!(s.encode_utf16().count() <= USB_STRING_MAX_CHARS, "{room}");
+            let parsed = parse(s).unwrap();
+            assert_eq!(parsed.crate_id, name);
+            assert_eq!(parsed.board.is_some(), has_board, "{room}");
+        }
+
+        // the same with a short buffer
+        let mut buf = [0u8; ID.len() + 8];
+        let s = with_board(ID, board, "lamp", &mut buf);
+        assert_eq!(s, format!("{ID} b=b135b"));
+        assert_eq!(with_board(ID, board, "lamp", &mut [0; 10]), "");
+    }
+
+    /// Hosts of 0.20 and before read a string with a board as they read one without: the field loop is their
+    /// `parse`'s, which skips what it doesn't know.
+    #[test]
+    fn older_hosts_skip_the_board() {
+        fn fields_0_20(mut fields: &str) -> (Option<&str>, Option<&str>, Option<&str>) {
+            let (mut hash, mut short_name, mut label) = (None, None, None);
+            while !fields.is_empty() {
+                if let Some(l) = fields.strip_prefix("l=") {
+                    label = Some(l);
+                    break;
+                }
+                let (field, rest) = fields.split_once(' ').unwrap_or((fields, ""));
+                if let Some(h) = field.strip_prefix("h=") {
+                    hash = Some(h);
+                } else if let Some(n) = field.strip_prefix("n=") {
+                    short_name = Some(n);
+                }
+                fields = rest;
+            }
+            (hash, short_name, label)
+        }
+        const API: FullVersion = FullVersion::new("portwright_api", Version::new(0, 2, 0));
+        const ID: &str = crate::api_id_string!(API, HASH, "pw");
+        let mut buf = [0u8; USB_STRING_MAX_CHARS];
+        let s = with_board(ID, Board::new("B135", "B").ok(), "Left bench", &mut buf);
+        let (_, fields) = s.split_once(' ').unwrap();
+        assert_eq!(
+            fields_0_20(fields),
+            (Some("042c28cc0c9da99b"), Some("pw"), Some("Left bench"))
+        );
     }
 
     #[test]

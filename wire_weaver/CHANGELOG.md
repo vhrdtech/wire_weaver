@@ -1,7 +1,12 @@
 ## Unreleased
 
+### Fixes
+
+- `api_id::with_label` leaves out a label without room for one character, and stays within 126 characters (SRV-112).
+
 ### Breaking
 
+- `api_id::ApiId` has a `board` field: add it where you build one by hand (SRV-112).
 - `SlotView::write` returns `Written`: a typed refusal is `Ok(Written::Refused)`, no longer an `Err` (CLT-114).
 - A hook is asked `Access::Read` of each observed property after `Access::Observe`; refusing it refuses observing (SRV-108).
 - `PathOp::Observe` and `PathAnswer::Observed` are new variants: add arms to exhaustive matches (CLT-111).
@@ -16,6 +21,7 @@
 
 ### Features
 
+- `api_id::with_board` and `api_id::Board` put a board's number and revision, `b=b135b`, into the API id (SRV-112).
 - `promise::Valued`: the promise stream of an open that returns a plain value (CLT-57).
 - `PathAnswer::into_written`, `Written::error`, `by_path::write_error`: tell a done write from a typed refusal (CLT-114).
 - `observe` module, `by_path::observable`, `level_at`, `SlotView::observe`: observe properties of a level by path (CLT-111).

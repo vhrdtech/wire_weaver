@@ -34,6 +34,8 @@ pub struct ApiInfo {
     pub signature: ApiHashOwned,
     /// The device's short product name (`pw`, API-81), `None` if the API declares none or the device doesn't say.
     pub short_name: Option<String>,
+    /// Number and revision of the board the device runs on (`b135b`, SRV-112), `None` if the device doesn't say.
+    pub board: Option<String>,
 }
 
 /// What an API identity string says ([wire_weaver::api_id]): a USB device's interface string.
@@ -60,6 +62,7 @@ impl From<&wire_weaver::api_id::ApiId<'_>> for ApiInfo {
                 hash: id.hash.map(|h| h.to_vec()).unwrap_or_default(),
             },
             short_name: id.short_name.map(str::to_owned),
+            board: id.board.map(str::to_owned),
         }
     }
 }
@@ -81,6 +84,9 @@ impl std::fmt::Display for DeviceInfo {
             }
             if let Some(short_name) = &api.short_name {
                 write!(f, " short={short_name}")?;
+            }
+            if let Some(board) = &api.board {
+                write!(f, " board={board}")?;
             }
         }
         if !self.user_label.is_empty() {

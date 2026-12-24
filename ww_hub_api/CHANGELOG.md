@@ -4,6 +4,7 @@
 
 ### Features
 
+- `DeviceEntry::board`: number and revision of a USB device's board; `None` from an older hub (SRV-112).
 - `Hub::buses`: list the CAN buses, attach to one, send Chorus messages and get what the bus carries (CBUS-22).
 - `Claims::give_live(key, written)` gives a device's live link back with its requests in flight, `GiveError::NotLive` otherwise (CLT-98).
 - `Claims::give(key)` lends a device to the caller's own program, refused with `GiveError::InUse` naming others (CLT-97).

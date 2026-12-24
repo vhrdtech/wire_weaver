@@ -23,8 +23,9 @@ Last reset Panic, crash data 2 boots old, boot 3 since cleared, ran 2.5 s
 The crate version in `API` is for display. The [`WireVersion`](../../std_library/ww_version.md), `wire w2.3`, is what
 link setup and `#[since]` decide on, and a device without a [[wire version]] omits the `(wire ..)` part. `Hello` lists
 the per-layer [[generations]] ([[framer]], link, [[ShrinkWrap|shrink_wrap]], API model) that this [[connection]] agreed
-on ([the hello](../../advanced/link_sessions.md#the-hello)). A part that the device does not implement says so, and the
-command still shows the rest. With `--format json`, each part is a `value`, `not_implemented` or `error`.
+on ([the hello](../../advanced/link_sessions.md#the-hello)). A `USB board` line, such as `b135b`, follows
+when the device's [USB strings](../../advanced/usb_inside.md#the-devices-identity-in-strings) name its board. A part
+that the device does not implement says so, and the command still shows the rest. With `--format json`, each part is a `value`, `not_implemented` or `error`.
 
 With the commands of the [[standard library]] linked into `ww`, `ww info` also reads a board that sits in its boot ROM, as
 [`ww board`](../../std_library/cli_board.md#ww-info-in-the-boot-rom) describes.

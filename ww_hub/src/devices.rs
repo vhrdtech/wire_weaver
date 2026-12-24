@@ -58,6 +58,7 @@ pub(crate) async fn entries(hub: &Hub) -> Vec<DeviceEntryOwned> {
                         label: None,
                         api_hash: None,
                         short_name: None,
+                        board: None,
                     },
                 );
             }
@@ -89,6 +90,7 @@ pub(crate) async fn entries(hub: &Hub) -> Vec<DeviceEntryOwned> {
                         label: None,
                         api_hash: None,
                         short_name: None,
+                        board: None,
                     },
                 );
             }
@@ -124,6 +126,7 @@ pub(crate) async fn entries(hub: &Hub) -> Vec<DeviceEntryOwned> {
                         label: None,
                         api_hash: None,
                         short_name: None,
+                        board: None,
                     },
                 );
             }
@@ -141,7 +144,7 @@ pub(crate) async fn entries(hub: &Hub) -> Vec<DeviceEntryOwned> {
 }
 
 /// The registry's entry of a USB device plugged in, not opened, by its key: what enumeration tells, with the API,
-/// its hash and short name from the WireWeaver interface string. `None` for a device without a USB location.
+/// its hash, short name and board from the WireWeaver interface string. `None` for a device without a USB location.
 fn usb_entry(d: &DeviceInfo) -> Option<(String, DeviceEntryOwned)> {
     let usb = d.usb.as_ref()?;
     let serial = d.serials.first().map(String::as_str).unwrap_or("");
@@ -164,6 +167,7 @@ fn usb_entry(d: &DeviceInfo) -> Option<(String, DeviceEntryOwned)> {
             .filter(|a| !a.signature.hash.is_empty())
             .map(|a| a.signature.to_string()),
         short_name: d.api.as_ref().and_then(|a| a.short_name.clone()),
+        board: d.api.as_ref().and_then(|a| a.board.clone()),
     };
     Some((key, entry))
 }
@@ -239,10 +243,10 @@ mod tests {
     use super::*;
     use wire_weaver_client::ApiInfo;
 
-    /// A device's interface string names its short name (API-81): the registry's entry carries it, with the API and
-    /// its hash, and a device whose string has none has none.
+    /// A device's interface string names its short name (API-81) and board (SRV-112): the registry's entry carries
+    /// them, with the API and its hash, and a device whose string has none has none.
     #[test]
-    fn usb_entry_carries_the_short_name() {
+    fn usb_entry_carries_the_short_name_and_board() {
         let device = |api_id: &str| DeviceInfo {
             location: "usb 3-1.2 c0de:cafe".into(),
             manufacturer: "Acme".into(),
@@ -254,15 +258,17 @@ mod tests {
                 .map(ApiInfo::from),
             usb: Some("usb:c0de:cafe:0B135A01".parse().unwrap()),
         };
-        let named = device("ww:portwright_api@0.2.0 h=042c28cc0c9da99b n=pw");
+        let named = device("ww:portwright_api@0.2.0 h=042c28cc0c9da99b n=pw b=b135b");
         let (key, entry) = usb_entry(&named).unwrap();
         assert_eq!(key, entry.key);
         assert_eq!(entry.short_name.as_deref(), Some("pw"));
+        assert_eq!(entry.board.as_deref(), Some("b135b"));
         assert_eq!(entry.api.as_deref(), Some("portwright_api@0.2.0"));
         assert_eq!(entry.api_hash.as_deref(), Some("042c28cc0c9da99b"));
         assert_eq!(entry.product, "Portwright");
 
         let unnamed = device("ww:portwright_api@0.2.0 h=042c28cc0c9da99b");
-        assert_eq!(usb_entry(&unnamed).unwrap().1.short_name, None);
+        let (_, entry) = usb_entry(&unnamed).unwrap();
+        assert_eq!((entry.short_name, entry.board), (None, None));
     }
 }

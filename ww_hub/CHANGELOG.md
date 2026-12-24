@@ -16,6 +16,7 @@
 
 ### Features
 
+- The registry names the board of a USB device whose API id does (SRV-112).
 - The hub shares a CAN bus between programs: it owns the interface, the allocator and the time (CBUS-22).
 - The registry keys a node of a shared CAN bus `can:<bus>:<unique id>`, kept when its node id changes (CBUS-22).
 - `serve_in_process` serves the hub's API to clients of the same process, for tests and simulators (CBUS-22).

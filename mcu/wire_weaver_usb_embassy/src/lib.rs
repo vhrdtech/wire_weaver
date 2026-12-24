@@ -101,7 +101,8 @@ impl<'d, D: Driver<'d>> WireWeaverClass<'d, D> {
     ///
     /// `api_id` is used as the interface string, so that hosts can see which API the device implements
     /// (and optionally its user label) without opening it. Use generated `API_ID` constant from the server module,
-    /// or [wire_weaver::api_id::with_label] to add a label to it. See [wire_weaver::api_id] for more details.
+    /// [wire_weaver::api_id::with_label] to add a label to it, or [wire_weaver::api_id::with_board] to
+    /// add the board too. See [wire_weaver::api_id] for more details.
     ///
     /// Control buffer passed to the [Builder] must be able to hold the longest string descriptor: `2 + 2 * chars`
     /// bytes plus one, 256 bytes is enough for any string.

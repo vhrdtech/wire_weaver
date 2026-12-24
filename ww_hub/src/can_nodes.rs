@@ -125,6 +125,7 @@ mod tests {
             label: None,
             api_hash: None,
             short_name: None,
+            board: None,
         };
         node.fill(&mut entry);
         assert_eq!(

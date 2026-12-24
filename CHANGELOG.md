@@ -11,6 +11,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- The USB API id names the device's board, `b=b135b`; hosts, the hub and `ww list` show it (SRV-112). See `wire_weaver`.
+
 ## [0.20.1] - 2026-12-24
 
 - The link setup timeout covers the wait for a device to get ready (CLT-124). See `wire_weaver_client`.

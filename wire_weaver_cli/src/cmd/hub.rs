@@ -611,6 +611,7 @@ mod tests {
             label: None,
             api_hash: None,
             short_name: None,
+            board: None,
         };
         assert_eq!(serial_cell(&entry("usb:c0de:cafe:A1", "A1")), "-");
         assert_eq!(serial_cell(&entry("can:vcan0:3", "1e0038")), "1e0038");

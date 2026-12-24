@@ -372,6 +372,7 @@ impl<U: SimUpdater> Bus for SimBus<U> {
                     version: semver::Version::new(0, 1, 0),
                     signature: wire_weaver_client::ww_version::ApiHashOwned { hash: vec![] },
                     short_name: None,
+                    board: None,
                 }),
                 usb: usb(APP_VID, APP_PID),
             }],

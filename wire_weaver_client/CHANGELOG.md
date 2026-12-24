@@ -2,6 +2,7 @@
 
 ### Breaking
 
+- `ApiInfo` has a `board` field, from a USB device's API id or the hub: add it where you build one (SRV-112).
 - The event loop takes answers on Data2 only, and ignores what other hosts send; older devices are refused (EVO-113).
 - `DiscoveryEvent` gains `PublishMissed` and `PublishResumed` (CBUS-10).
 - `BusTime::start_with` takes a `BusTimeConfig`, with the period and the host's `Mastership` (STD-51).

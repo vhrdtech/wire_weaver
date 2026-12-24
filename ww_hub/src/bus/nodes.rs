@@ -188,6 +188,7 @@ fn blank(key: String, state: DeviceStateOwned) -> DeviceEntryOwned {
         label: None,
         api_hash: None,
         short_name: None,
+        board: None,
     }
 }
 

@@ -23,6 +23,7 @@ connected to a device. On a Nucleo G0B1RE with the blinky firmware it prints:
   `HASH` is its signature. The [[wire version]] ([`w2.3`](../../std_library/ww_version.md)) is not in that descriptor, so
   `ww list` cannot show it without connecting. `ww info` does, once the link is set up.
 - `LABEL` is the user label that the firmware set, if any.
+- `BOARD` appears when a listed device names its board: the number and revision, such as `b135b`.
 - `ALSO` appears when the [hub](hub.md) has a listed board open as a [CAN node](../../transport/can.md) too. It has the
   node's key and state, for example `can:can0:3 open (hub)`. A board on USB and a CAN node are one row when they have
   the same serial number.

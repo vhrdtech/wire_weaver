@@ -7,6 +7,7 @@
 
 ### Features
 
+- `list_devices()` lines have `board=b135b` for a USB device that names its board (SRV-112).
 - `ww.Quantity` adds, subtracts, multiplies, divides, compares and hashes by the rules of `exact_units` (TOOL-46).
 - `connect(local_socket=PATH)` reaches a program on this PC over a Unix socket or a named pipe (TOOL-27).
 - `Disconnected`, a `WireWeaverError`, is raised once the connection is gone; loops over streams and observers end (TOOL-27).

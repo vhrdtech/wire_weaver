@@ -4,14 +4,15 @@
 
 use crate::device::Selection;
 use crate::registry::{BoxFuture, CommandDef, Connection, DeviceUse, GlobalFlags, Ran, Run};
+use crate::untrusted::escape;
 use anyhow::{Context, Result};
 use clap::{Args, FromArgMatches, ValueEnum};
 use serde::Serialize;
 use std::collections::BTreeMap;
-use wire_weaver_client::DynClient;
 use wire_weaver_client::ww_self::{
     ApiBundleOwned, ApiItemKindOwned, ApiLevelOwned, Effects, TRAIT_DEPTH_MAX,
 };
+use wire_weaver_client::{ClientConfig, DeviceInfo, DynClient};
 
 /// `--format` of the commands that print for people or for scripts.
 #[derive(Copy, Clone, Default, PartialEq, Eq, Debug, ValueEnum)]
@@ -76,15 +77,45 @@ struct ApiFacts {
     api_wire: Option<String>,
     /// Hello generations (EVO-23) this connection agreed on.
     generations: String,
+    /// Number and revision of the board as the USB API id names it (SRV-112), `None` when it doesn't or the device isn't
+    /// reached over USB.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    usb_board: Option<String>,
+}
+
+/// The board the API id of the one USB device `selection` fits names, read without opening it; `None` for a device
+/// reached another way.
+async fn usb_board(selection: &Selection) -> Option<String> {
+    let other_way = selection.rtt().is_some()
+        || selection.websocket().is_some()
+        || selection.can_bus().is_some();
+    if other_way {
+        return None;
+    }
+    match wire_weaver_client::list_usb_devices().await {
+        Ok(listed) => board_of_only(&listed, &selection.client_config()),
+        // extra information: connecting reports what is wrong with USB
+        Err(_) => None,
+    }
+}
+
+/// The board of the only device in `listed` that fits `config`: with several it is unknown which one gets connected.
+fn board_of_only(listed: &[DeviceInfo], config: &ClientConfig) -> Option<String> {
+    let mut fitting = listed.iter().filter(|d| config.matches(d));
+    match (fitting.next(), fitting.next()) {
+        (Some(only), None) => super::list::api_board(only).map(str::to_owned),
+        _ => None,
+    }
 }
 
 impl ApiFacts {
-    fn of(device: &DynClient) -> Self {
+    fn of(device: &DynClient, usb_board: Option<String>) -> Self {
         let info = device.device_api_info();
         ApiFacts {
             api: format!("{:?}", info.user_api_version),
             api_wire: info.user_api_wire.map(|w| w.to_string()),
             generations: info.generations.to_string(),
+            usb_board,
         }
     }
 
@@ -94,6 +125,9 @@ impl ApiFacts {
             None => format!("API        {}\n", self.api),
         };
         text += &format!("Hello      {}\n", self.generations);
+        if let Some(board) = &self.usb_board {
+            text += &format!("USB board  {}\n", escape(board));
+        }
         Section::new(text, self)
     }
 }
@@ -200,8 +234,9 @@ fn run(mut run: Run<'_>) -> BoxFuture<'_, Result<Ran>> {
                 return Ok(Ran::DONE);
             }
         }
+        let usb_board = usb_board(run.selection()).await;
         let device = run.connect().await?;
-        let mut sections = vec![ApiFacts::of(device).section()?];
+        let mut sections = vec![ApiFacts::of(device, usb_board).section()?];
         for ext in inventory::iter::<InfoExtension>() {
             sections.push((ext.device)(device).await?);
         }
@@ -233,6 +268,39 @@ inventory::submit! {
 mod tests {
     use super::*;
     use std::path::Path;
+
+    /// The board line is the USB API id's of the one device the selection fits, none when several fit or it names none.
+    #[test]
+    fn board_of_the_only_fitting_device() {
+        let device = |serial: &str, api_id: &str| DeviceInfo {
+            location: "usb 3-1.2 c0de:cafe".into(),
+            manufacturer: String::new(),
+            product: String::new(),
+            serials: vec![serial.into()],
+            user_label: String::new(),
+            api: wire_weaver::api_id::parse(api_id).as_ref().map(Into::into),
+            usb: None,
+        };
+        let listed = [
+            device("A1", "ww:portwright_api@0.2.0 b=b135b"),
+            device("A2", "ww:portwright_api@0.2.0"),
+        ];
+        let serial = |s: &str| ClientConfig::new().serial_eq(s.into());
+        let board = board_of_only(&listed, &serial("A1"));
+        assert_eq!(board.as_deref(), Some("b135b"));
+        assert_eq!(board_of_only(&listed, &serial("A2")), None);
+        assert_eq!(board_of_only(&listed, &ClientConfig::new()), None);
+
+        let facts = ApiFacts {
+            api: "portwright_api@0.2.0".into(),
+            api_wire: None,
+            generations: "framer=1".into(),
+            usb_board: board,
+        };
+        let section = facts.section().unwrap();
+        assert!(section.text.ends_with("\nUSB board  b135b\n"));
+        assert_eq!(section.json["usb_board"], "b135b");
+    }
 
     #[test]
     fn effects_list_what_changes_something() {

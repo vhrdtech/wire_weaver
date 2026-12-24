@@ -48,12 +48,13 @@ needs no `udev` rule either.
 | Manufacturer | The vendor's name. |
 | Product | A description, for example `Nucleo G0B1RE blinky`. |
 | Serial number | A number unique to the board, for example the MCU's unique id. |
-| WireWeaver interface | The API id: `ww:<crate>@<version> h=<hash>[ n=<short name>][ l=<label>]`. |
+| WireWeaver interface | The API id: `ww:<crate>@<version> h=<hash>[ n=<short name>][ b=<board>][ l=<label>]`. |
 
 An API id reads, for example, `ww:blinky_api@0.1.0 h=042c28cc0c9da99b l=Nucleo on the desk`. `h=` is the first
 8 bytes of the API's hash without its doc comments, the same hash that link setup compares. `n=` is the device's
 [[short name]], when its API root declares one ([The device's short name](../api/traits.md#the-devices-short-name)).
-A host drops a short name that breaks its rules. `l=` is the device's
+A host drops a short name that breaks its rules. `b=` is the board the firmware runs on, its number and revision, such
+as `b135b`: up to 16 lower-case letters and digits, a letter first, or a host drops it. `l=` is the device's
 [[label]], a name its owner gives it. The label is optional and always last, so it may hold any text, spaces
 included. A host ignores `key=value` fields it doesn't know, so a later version can add more.
 
@@ -69,6 +70,16 @@ firmware in [`examples_mcu/nucleo_g0b1re/src/bin/usb_blinky.rs`] does that befor
 ```rust
 --8<-- "examples_mcu/nucleo_g0b1re/src/bin/usb_blinky.rs:api_id"
 ```
+
+The revision of a board is often known at run time only, because one firmware image runs on several revisions and
+reads resistor straps. [`wire_weaver::api_id::with_board`] appends the board and the label together:
+
+```rust
+--8<-- "wire_weaver/src/api_id.rs:with_board"
+```
+
+[`wire_weaver::api_id::Board`] turns `B135` and `B` into `b135b`. A firmware for one revision can build it in a constant.
+When the string is full, the label is cut and the board stays whole.
 
 `API_ID_BUF` is a static buffer of 126 bytes, the most text a string descriptor holds, and `with_label` cuts a longer
 label to fit. The USB control buffer must hold the longest string descriptor, `2 + 2 × 126` bytes; the 256 bytes of

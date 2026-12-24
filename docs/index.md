@@ -56,8 +56,10 @@ controller, a lab instrument or a board on a test bench. It assumes that the fir
 
 - **APIs written in other languages.** The API is a Rust trait. A C program can read and write the [[wire format]], and
   Python can call any device, but neither can declare an API.
-- **Streams between two devices.** Firmware can call another device, also while it serves, for example nodes on a CAN bus
-  that call each other. The [[client]] for firmware doesn't have streams and observed properties yet (`CLT-14` in
+- **Streams between two devices.** Firmware can call another device, as the
+  [bootloader example](https://github.com/vhrdtech/wire_weaver/tree/master/examples/boot_loader) does, also while it
+  serves: nodes on a CAN bus can call each other. The [[client]] for firmware doesn't have streams and observed
+  properties yet (`CLT-14` in
   [`FEATURES.md`](https://github.com/vhrdtech/wire_weaver/blob/master/FEATURES.md)).
 - **Data that any tool must read without its type.** [[ShrinkWrap]] stores no field names, so a reader needs the type.
   JSON or CBOR suit data that strangers read.

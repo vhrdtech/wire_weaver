@@ -26,6 +26,10 @@ pub(crate) use sealed::Turn;
 
 /// What the transmit side keeps for the sessions a server serves: a board that is served and called has one frame
 /// counter for both.
+#[cfg_attr(
+    not(feature = "client"),
+    expect(dead_code, reason = "only a server with peers reads them")
+)]
 pub struct Served<'s, K, S> {
     /// The host of each session, `None` in a free slot.
     pub(crate) keys: &'s [Option<K>],

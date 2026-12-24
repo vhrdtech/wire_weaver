@@ -780,8 +780,9 @@ mod tests {
     }
 
     impl ForwardSink for FrontSink {
-        fn forward(&mut self, forwarded: Forwarded) {
+        fn forward(&mut self, forwarded: Forwarded) -> Result<(), wire_weaver_client::Overrun> {
             let _ = self.events.send(forwarded);
+            Ok(())
         }
 
         fn sent(&mut self, tag: u64, seq: u32) {

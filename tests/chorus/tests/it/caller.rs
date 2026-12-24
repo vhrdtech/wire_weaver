@@ -11,7 +11,7 @@ use tokio::task::{JoinHandle, LocalSet};
 use wire_weaver::shrink_wrap::{SerializeShrinkWrapOwned, UNib32};
 use wire_weaver_client::can::discovery::{BusDiscovery, DiscoveryConfig};
 use wire_weaver_client::can::{CanBus, CanBusConfig};
-use ww_can_sim::{BitRate, Bus, BusConfig, Driver, NodeConfig};
+use ww_can_sim::{BitRate, Bus, BusConfig, Driver, Fault, NodeConfig};
 use ww_chorus::ChorusMessageOwned;
 use ww_chorus::Node;
 use ww_chorus::discovery::KeptId;
@@ -249,6 +249,42 @@ async fn a_node_that_is_gone_is_missing_until_it_is_forgotten() {
         let before = sim.now();
         assert_eq!(angles(bus, WITHIN).await, [1]);
         assert!(sim.now() - before < Duration::from_millis(10));
+    };
+    LocalSet::new().run_until(scenario).await;
+}
+
+/// One node reads the angles of twelve joints, and one frame gets lost: the answer of a joint, or the request on its way
+/// to a joint. Only that joint is missing, and the next request finds it again.
+#[tokio::test(start_paused = true)]
+async fn a_lost_frame_costs_the_answer_of_one_node() {
+    let scenario = async {
+        let sim = joints().await;
+        let bus = asks(&sim, HOST, &[]);
+        assert_eq!(angles(bus, FIRST_WITHIN).await.len(), 12);
+        let joint_key = Arc::new(std::sync::Mutex::new(None));
+        for is_request in [false, true] {
+            let (mut asker, mut is_lost) = (None, false);
+            let key = joint_key.clone();
+            sim.set_faults(move |attempt| {
+                let mut joint = key.lock().unwrap();
+                let Some(asker) = asker else {
+                    // the first frame is the request
+                    asker = Some(attempt.sender);
+                    return joint.filter(|_| is_request).map(Fault::Overrun);
+                };
+                if is_request || is_lost || attempt.sender == asker {
+                    return None;
+                }
+                is_lost = true;
+                *joint = Some(attempt.sender);
+                Some(Fault::Overrun(asker))
+            });
+            let read = bus.all().joint().angle().read().collect::<NODES>(WITHIN);
+            let read = read.await.expect("it was sent");
+            sim.clear_faults();
+            assert_eq!((read.values().count(), read.missing().count()), (11, 1));
+            assert_eq!(angles(bus, WITHIN).await.len(), 12);
+        }
     };
     LocalSet::new().run_until(scenario).await;
 }

@@ -2,6 +2,7 @@
 
 use ww_client_core::{LinkRx, LinkTx, Received, Refused, SetupTimeout, Timed, Transmit, same_line};
 use ww_client_server::ww_si::Micros;
+use ww_link::payload::DeviceBrief;
 use ww_link::{DeviceInfo, FullVersion, Kind, Message, Role, WireVersion};
 use ww_version::{ApiHashPair, Version};
 
@@ -74,12 +75,41 @@ impl Pair {
 
     pub fn receive_bytes(&mut self, kind: u8, payload: &[u8]) -> String {
         let host = FullVersion::new("test", Version::new(0, 1, 0));
-        let received = self.rx.handle(self.now, kind, payload, |info| {
-            match same_line(&host, WireVersion::new(1, 0), &info) {
-                true => Ok(Micros::new(info.packet_accumulation_time_us)),
-                false => Err(info.user_api_wire),
-            }
-        });
+        let wire = WireVersion::new(1, 0);
+        let mut brief = self.rx.clone();
+        let received =
+            self.rx.handle(
+                self.now,
+                kind,
+                payload,
+                |info: &DeviceInfo<'_>| match same_line(
+                    &host,
+                    wire,
+                    &info.user_api_version,
+                    info.user_api_wire,
+                ) {
+                    true => Ok(Micros::new(info.packet_accumulation_time_us)),
+                    false => Err(info.user_api_wire),
+                },
+            );
+        // firmware reads less of it and comes to the same
+        let received_brief =
+            brief.handle(
+                self.now,
+                kind,
+                payload,
+                |info: &DeviceBrief<'_>| match same_line(
+                    &host,
+                    wire,
+                    &info.user_api_version,
+                    info.user_api_wire,
+                ) {
+                    true => Ok(Micros::new(info.packet_accumulation_time_us)),
+                    false => Err(info.user_api_wire),
+                },
+            );
+        assert_eq!(format!("{received_brief:?}"), format!("{received:?}"));
+        assert_eq!(format!("{brief:?}"), format!("{:?}", self.rx));
         match received {
             Ok(Received::DeviceInfo(window)) => {
                 assert!(self.tx.device_info(window), "a hello waited for it");

@@ -2,9 +2,8 @@
 
 use ww_client_server::ww_si::{Micros, Millis};
 use ww_link::hello::Mismatch;
-use ww_link::{
-    CompactVersion, DeviceInfo, DisconnectReason, FullVersion, Kind, Message, Role, WireVersion,
-};
+use ww_link::payload::{self, DeviceBrief};
+use ww_link::{CompactVersion, DeviceInfo, DisconnectReason, FullVersion, Kind, Role, WireVersion};
 
 use crate::time::{Span, Time};
 use crate::{GENERATIONS, host_hello};
@@ -13,6 +12,51 @@ use crate::{GENERATIONS, host_hello};
 const PEER_TIMEOUT: Millis<u32> = Millis::new(ww_link::PEER_TIMEOUT_MS as u32);
 /// Messages that fail to decode, probably of an earlier session, before the link is given up.
 const MALFORMED_MAX: u8 = 10;
+
+/// The answer to a hello, read as far as a host needs it.
+pub trait DeviceAnswer<'m>: Sized {
+    /// Reads the payload of a [Kind::DeviceInfo].
+    ///
+    /// # Errors
+    /// [ww_link::Error::Malformed].
+    fn read(payload: &'m [u8]) -> Result<Self, ww_link::Error>;
+
+    /// The device's version of the link.
+    fn link_version(&self) -> CompactVersion;
+
+    /// The token of the hello it answers.
+    fn token(&self) -> u64;
+}
+
+/// All of it, for a host that shows it or keeps it.
+impl<'m> DeviceAnswer<'m> for DeviceInfo<'m> {
+    fn read(payload: &'m [u8]) -> Result<Self, ww_link::Error> {
+        payload::device_info(payload)
+    }
+
+    fn link_version(&self) -> CompactVersion {
+        self.dev_link_version
+    }
+
+    fn token(&self) -> u64 {
+        self.token
+    }
+}
+
+/// What a client of one API needs, for firmware.
+impl<'m> DeviceAnswer<'m> for DeviceBrief<'m> {
+    fn read(payload: &'m [u8]) -> Result<Self, ww_link::Error> {
+        payload::device_brief(payload)
+    }
+
+    fn link_version(&self) -> CompactVersion {
+        self.dev_link_version
+    }
+
+    fn token(&self) -> u64 {
+        self.token
+    }
+}
 
 /// What a message was, from [LinkRx::handle].
 #[derive(Debug)]
@@ -26,7 +70,7 @@ pub enum Received<'m, I> {
     LinkReady,
     /// A `ww_client_server` event, never empty.
     Data(&'m [u8]),
-    /// The echo of a [Message::Loopback].
+    /// The echo of a [loopback message](ww_link::Message::Loopback).
     Loopback {
         /// As sent.
         repeat: u32,
@@ -215,88 +259,85 @@ impl<T: Time> LinkRx<T> {
     /// Reads one message, as the framer gave it.
     ///
     /// `accept` says whether this host talks to the device, by its API and wire version ([same_line] is the rule for a
-    /// host with one API), and takes what it needs of the `DeviceInfo`, which is too long to hand around.
+    /// host with one API), and takes what it needs of the [DeviceAnswer], which is too long to hand around.
     ///
     /// # Errors
     /// The two sides can't talk to each other: call [Self::stop].
-    pub fn handle<'m, I, R>(
+    pub fn handle<'m, D: DeviceAnswer<'m>, I, R>(
         &mut self,
         now: T,
         kind: u8,
-        payload: &'m [u8],
-        accept: impl FnOnce(DeviceInfo<'m>) -> Result<I, R>,
+        message: &'m [u8],
+        accept: impl FnOnce(&D) -> Result<I, R>,
     ) -> Result<Received<'m, I>, Refused<R>> {
         if self.state == State::Idle {
             return Ok(Received::Dropped(Dropped::NoLink));
         }
-        match ww_link::sender_of(kind, payload) {
+        match ww_link::sender_of(kind, message) {
             Some(Role::Device) => self.last_rx_at = Some(now),
             Some(Role::Host) => return Ok(Received::Dropped(Dropped::FromHost)),
             None => {}
         }
-        let message = match Message::decode(kind, payload) {
-            Ok(message) => message,
-            Err(e) => return self.undecodable(e),
+        let Some(kind) = Kind::from_repr(kind) else {
+            return Ok(Received::Dropped(Dropped::UnknownKind(kind)));
+        };
+        // each kind is decoded where it is handled: moving a [Message] of any kind around costs flash
+        let received = match kind {
+            Kind::Hello => match payload::hello(message) {
+                Ok(hello) => return self.device_hello(hello),
+                Err(_) => return self.undecodable(kind),
+            },
+            Kind::DeviceInfo => return self.device_info(message, accept),
+            Kind::Data2 if !self.is_up() => Received::Dropped(Dropped::Unexpected(kind)),
+            Kind::Data2 if message.is_empty() => Received::Dropped(Dropped::Empty),
+            Kind::Data2 => Received::Data(message),
+            Kind::Data1 => Received::Dropped(Dropped::OtherChannel(kind as u8)),
+            Kind::DevicePing | Kind::Nop => Received::Alive,
+            Kind::Disconnect => match payload::disconnect(message) {
+                Ok((_, reason)) => {
+                    if self.is_up() || reason == DisconnectReason::IncompatibleVersion {
+                        Received::Disconnected(reason)
+                    } else {
+                        Received::Dropped(Dropped::EarlyDisconnect(reason))
+                    }
+                }
+                Err(_) => return self.undecodable(kind),
+            },
+            Kind::LinkReady => match payload::link_ready(message) {
+                Ok(_) if self.state == State::Hello => Received::Alive,
+                Ok(token) => self.link_ready(token),
+                Err(_) => return self.undecodable(kind),
+            },
+            Kind::DeviceLoopback => match payload::loopback(kind, message) {
+                Ok((repeat, seq, data)) if self.is_up() => Received::Loopback { repeat, seq, data },
+                Ok(_) => Received::Dropped(Dropped::Unexpected(kind)),
+                Err(_) => return self.undecodable(kind),
+            },
+            Kind::Data0
+            | Kind::LinkSetup
+            | Kind::GetStats
+            | Kind::Stats
+            | Kind::Ping
+            | Kind::Loopback => Received::Dropped(Dropped::Unsupported(kind)),
         };
         if self.state == State::Hello {
-            return match message {
-                Message::Hello(hello) => self.device_hello(hello),
-                // it took the first 8 bytes of the hello for its token and echoes them
-                Message::DeviceInfo(info) if info.token == pre_hello_token(self.token) => {
-                    Err(Refused::BeforeHello(info.dev_link_version))
-                }
-                other => Ok(Received::Dropped(Dropped::EarlierSession(other.kind()))),
-            };
+            return Ok(Received::Dropped(Dropped::EarlierSession(kind)));
         }
-        match message {
-            Message::Data { channel, .. } if channel != Kind::Data2 as u8 => {
-                Ok(Received::Dropped(Dropped::OtherChannel(channel)))
-            }
-            Message::Data { .. } if !self.is_up() => {
-                Ok(Received::Dropped(Dropped::Unexpected(Kind::Data2)))
-            }
-            Message::Data { bytes: [], .. } => Ok(Received::Dropped(Dropped::Empty)),
-            Message::Data { bytes, .. } => Ok(Received::Data(bytes)),
-            Message::Disconnect { reason, .. }
-                if !self.is_up() && reason != DisconnectReason::IncompatibleVersion =>
-            {
-                Ok(Received::Dropped(Dropped::EarlyDisconnect(reason)))
-            }
-            Message::Disconnect { reason, .. } => Ok(Received::Disconnected(reason)),
-            Message::DevicePing | Message::Nop => Ok(Received::Alive),
-            Message::Hello(hello) => self.device_hello(hello),
-            Message::DeviceInfo(info) => self.device_info(info, accept),
-            Message::LinkReady { token } => Ok(self.link_ready(token)),
-            Message::DeviceLoopback { .. } if !self.is_up() => {
-                Ok(Received::Dropped(Dropped::Unexpected(Kind::DeviceLoopback)))
-            }
-            Message::DeviceLoopback { repeat, seq, data } => {
-                Ok(Received::Loopback { repeat, seq, data })
-            }
-            Message::LinkSetup(_)
-            | Message::GetStats
-            | Message::Stats(_)
-            | Message::Ping
-            | Message::Loopback { .. } => {
-                Ok(Received::Dropped(Dropped::Unsupported(message.kind())))
-            }
-        }
+        Ok(received)
     }
 
-    fn undecodable<'m, I, R>(&mut self, e: ww_link::Error) -> Result<Received<'m, I>, Refused<R>> {
-        match e {
-            ww_link::Error::UnknownKind(kind) => Ok(Received::Dropped(Dropped::UnknownKind(kind))),
-            // setup messages of this device's own session always decode
-            ww_link::Error::Malformed(kind @ (Kind::Hello | Kind::DeviceInfo)) if !self.is_up() => {
-                Err(Refused::UnknownFormat(kind))
+    fn undecodable<'m, I, R>(&mut self, kind: Kind) -> Result<Received<'m, I>, Refused<R>> {
+        // setup messages of this device's own session always decode
+        if matches!(kind, Kind::Hello | Kind::DeviceInfo) && !self.is_up() {
+            return Err(Refused::UnknownFormat(kind));
+        }
+        let e = ww_link::Error::Malformed(kind);
+        match self.malformed_left.checked_sub(1) {
+            Some(left) => {
+                self.malformed_left = left;
+                Ok(Received::Dropped(Dropped::Malformed(e)))
             }
-            e => match self.malformed_left.checked_sub(1) {
-                Some(left) => {
-                    self.malformed_left = left;
-                    Ok(Received::Dropped(Dropped::Malformed(e)))
-                }
-                None => Err(Refused::Malformed(e)),
-            },
+            None => Err(Refused::Malformed(e)),
         }
     }
 
@@ -322,12 +363,22 @@ impl<T: Time> LinkRx<T> {
         Ok(Received::Alive)
     }
 
-    fn device_info<'m, I, R>(
+    fn device_info<'m, D: DeviceAnswer<'m>, I, R>(
         &mut self,
-        info: DeviceInfo<'m>,
-        accept: impl FnOnce(DeviceInfo<'m>) -> Result<I, R>,
+        message: &'m [u8],
+        accept: impl FnOnce(&D) -> Result<I, R>,
     ) -> Result<Received<'m, I>, Refused<R>> {
-        let is_ours = info.token == self.token;
+        let Ok(info) = D::read(message) else {
+            return self.undecodable(Kind::DeviceInfo);
+        };
+        if self.state == State::Hello {
+            // it took the first 8 bytes of the hello for its token and echoes them
+            if info.token() == pre_hello_token(self.token) {
+                return Err(Refused::BeforeHello(info.link_version()));
+            }
+            return Ok(Received::Dropped(Dropped::EarlierSession(Kind::DeviceInfo)));
+        }
+        let is_ours = info.token() == self.token;
         if self.state != State::Info {
             return Ok(Received::Dropped(if is_ours {
                 Dropped::Repeated(Kind::DeviceInfo)
@@ -338,7 +389,7 @@ impl<T: Time> LinkRx<T> {
         if !is_ours {
             return Ok(Received::Dropped(Dropped::EarlierSession(Kind::DeviceInfo)));
         }
-        let taken = accept(info).map_err(Refused::Incompatible)?;
+        let taken = accept(&info).map_err(Refused::Incompatible)?;
         self.state = State::Ready;
         Ok(Received::DeviceInfo(taken))
     }
@@ -361,11 +412,13 @@ impl<T: Time> LinkRx<T> {
 
 /// Whether a device runs the API `host` on the wire line `wire`: the same line always talks, whatever the crate
 /// versions.
-pub fn same_line(host: &FullVersion<'_>, wire: WireVersion, device: &DeviceInfo<'_>) -> bool {
-    host.crate_id == device.user_api_version.crate_id
-        && device
-            .user_api_wire
-            .is_some_and(|theirs| wire.same_line(&theirs))
+pub fn same_line(
+    host: &FullVersion<'_>,
+    wire: WireVersion,
+    device: &FullVersion<'_>,
+    device_wire: Option<WireVersion>,
+) -> bool {
+    host.crate_id == device.crate_id && device_wire.is_some_and(|theirs| wire.same_line(&theirs))
 }
 
 /// The token a device from before the hello reads from the host's hello: its first 8 bytes.

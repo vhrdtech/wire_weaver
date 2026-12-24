@@ -4,7 +4,7 @@ use core::future::poll_fn;
 use core::task::{Context, Poll};
 
 use embassy_futures::select::select;
-use ww_client_core::{Span, Time, Transmit};
+use ww_client_core::{Span, Time, Transmit, earliest};
 use ww_client_server::ww_si::Millis;
 use ww_link::hello::Mismatch;
 use ww_link::{CONTROL_PRIORITY, Kind, Role, sender_of};
@@ -125,6 +125,7 @@ impl<'p, K, const SLOTS: usize> PeerLink<'p, K, SLOTS> {
     }
 
     /// Reads a message of the board; `true` when it was for this side of the link.
+    #[inline(never)]
     fn receive(&mut self, now: u64, kind: u8, message: &[u8]) -> bool {
         let sender = sender_of(kind, message);
         // a `Nop` says who is there, to both sides
@@ -181,6 +182,7 @@ impl<'p, K, const SLOTS: usize> PeerLink<'p, K, SLOTS> {
     }
 
     /// Does what is due. `true`: there is something to send.
+    #[inline(never)]
     fn advance(&mut self, now: u64) -> bool {
         if let Err(failure) = self.session.handle_timeout(now) {
             self.ended(now, failure);
@@ -245,11 +247,11 @@ impl<'p, K, const SLOTS: usize> PeerLink<'p, K, SLOTS> {
     }
 
     fn poll_timeout(&self) -> Option<u64> {
-        let of_slots = slots(self.pool).filter_map(|slot| slot.poll_timeout());
-        of_slots
-            .chain(self.session.poll_timeout())
-            .chain(self.retry_at)
-            .min()
+        let mut due = earliest(self.session.poll_timeout(), self.retry_at);
+        for slot in slots(self.pool) {
+            due = earliest(due, slot.poll_timeout());
+        }
+        due
     }
 
     /// What to write next, until `None`.
@@ -303,36 +305,43 @@ impl<'p, K, const SLOTS: usize> PeerLink<'p, K, SLOTS> {
         tx: &mut Tx,
         scratch: &mut [u8],
     ) -> Result<(), Tx::Error> {
-        match next {
-            Next::Request(request) => {
-                let message = request.bytes().get(request.range.clone()).unwrap_or(&[]);
-                let written = tx
-                    .write_message(Kind::Data0 as u8, Priority::NORMAL, message)
-                    .await;
-                let now = clock.now().as_micros();
-                if let Err(e) = written {
-                    let ended = Ended::Disconnected(DisconnectCause::Line);
-                    request.end(ended, 0, now.after(Span::from_millis(ANSWER_KEPT)));
-                    return Err(e);
-                }
-                if !request.sent() {
-                    self.abandon(now);
-                }
-                self.session.flush(now);
-                Ok(())
-            }
-            Next::Link(Transmit::Flush) => tx.flush().await,
+        // one place writes every message: the transmitter's code is there once for each
+        let (kind, priority, message) = match &next {
+            Next::Request(request) => (
+                Kind::Data0 as u8,
+                Priority::NORMAL,
+                request.bytes().get(request.range.clone()).unwrap_or(&[]),
+            ),
+            Next::Link(Transmit::Flush) => return tx.flush().await,
             Next::Link(Transmit::Hello(hello)) => {
                 if core::mem::take(&mut self.is_new) {
                     tx.new_session();
                 }
-                tx.write_hello(&hello).await
+                return tx.write_hello(hello).await;
             }
-            Next::Link(step) => match self.session.link_message(step, scratch) {
-                Some((kind, message)) => tx.write_message(kind, CONTROL_PRIORITY, message).await,
-                None => Ok(()),
+            Next::Link(step) => match self.session.link_message(*step, scratch) {
+                Some((kind, message)) => (kind, CONTROL_PRIORITY, message),
+                None => return Ok(()),
             },
+        };
+        let written = tx.write_message(kind, priority, message).await;
+        if let Next::Request(request) = next {
+            self.written(clock.now().as_micros(), request, written.is_ok());
         }
+        written
+    }
+
+    /// A request went out, or the medium failed.
+    fn written(&mut self, now: u64, request: Loaned<'_>, is_ok: bool) {
+        if !is_ok {
+            let ended = Ended::Disconnected(DisconnectCause::Line);
+            request.end(ended, 0, now.after(Span::from_millis(ANSWER_KEPT)));
+            return;
+        }
+        if !request.sent() {
+            self.abandon(now);
+        }
+        self.session.flush(now);
     }
 }
 

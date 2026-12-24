@@ -614,7 +614,7 @@ impl RxCore {
 /// versions; a host with clients of several lines takes a device on any of them (EVO-28).
 fn accept<'i>(
     client: Option<&crate::ClientApi>,
-    info: ww_link::DeviceInfo<'i>,
+    info: &ww_link::DeviceInfo<'i>,
 ) -> Result<Box<ww_link::DeviceInfo<'i>>, Box<ww_link::DeviceInfo<'i>>> {
     let is_known = client.is_none_or(|client| {
         client.is_dynamic()
@@ -623,7 +623,7 @@ fn accept<'i>(
                 .for_device(info.user_api_version.crate_id, info.user_api_wire)
                 .is_some()
     });
-    let info = Box::new(info);
+    let info = Box::new(info.clone());
     if is_known { Ok(info) } else { Err(info) }
 }
 

@@ -3,14 +3,15 @@
 use wire_weaver::shrink_wrap::{self, BufWriter, SerializeShrinkWrap};
 use ww_client_core::{
     Answer, Arrays, LinkRx, LinkTx, Queued, Received, Refused, Requests, SeqNumbers, Span, Time,
-    Timed, Transmit, same_line,
+    Timed, Transmit, earliest, same_line,
 };
 use ww_client_server::ResourceIndex;
 use ww_client_server::builder::{PlainKind, RequestWriter};
 use ww_client_server::request::RequestForm;
 use ww_client_server::util::{Reply, read_queued, read_reply};
 use ww_client_server::ww_si::{Bytes, Micros, Millis};
-use ww_link::{DisconnectReason, FullVersion, LinkSetup, Message, Role, WireVersion};
+use ww_link::payload::DeviceBrief;
+use ww_link::{DisconnectReason, FullVersion, Kind, LinkSetup, Role, WireVersion, payload};
 
 use super::error::{DisconnectCause, Failure};
 use crate::Priority;
@@ -206,13 +207,19 @@ impl<W, const SLOTS: usize> Session<W, SLOTS> {
         let message_len_max = self.message_len_max;
         let received = self
             .rx
-            .handle(now, kind, message, |info| match info.user_api_wire {
-                Some(wire) if same_line(&config.version, ours, &info) => Ok(Device {
-                    wire,
-                    message_len_max: info.dev_max_message_len.min(message_len_max),
-                    accumulation: Micros::new(info.packet_accumulation_time_us),
-                }),
-                theirs => Err(theirs),
+            .handle(now, kind, message, |info: &DeviceBrief<'_>| {
+                match info.user_api_wire {
+                    Some(wire)
+                        if same_line(&config.version, ours, &info.user_api_version, Some(wire)) =>
+                    {
+                        Ok(Device {
+                            wire,
+                            message_len_max: info.dev_max_message_len.min(message_len_max),
+                            accumulation: Micros::new(info.packet_accumulation_time_us),
+                        })
+                    }
+                    theirs => Err(theirs),
+                }
             });
         match received {
             Ok(Received::Data(event)) => return Ok(self.answer(event)),
@@ -392,25 +399,27 @@ impl<W, const SLOTS: usize> Session<W, SLOTS> {
         step: Transmit,
         scratch: &'s mut [u8],
     ) -> Option<(u8, &'s [u8])> {
-        let message = match step {
-            Transmit::Nop => Message::Nop,
-            Transmit::Ping => Message::Ping,
-            Transmit::Disconnect(reason) => Message::Disconnect {
-                from: Role::Host,
-                reason,
-            },
-            Transmit::LinkSetup { token } => Message::LinkSetup(LinkSetup {
-                host_user_version: self.config.version,
-                host_max_message_len: self.message_len_max,
-                token,
-                client_meta: None,
-                host_user_wire: Some(self.config.wire),
-                host_model_wire: Some(ww_client_server::WIRE_VERSION),
-            }),
+        // not through [ww_link::Message], which links the writer of every kind
+        let encoded = match step {
+            Transmit::Nop => Ok((Kind::Nop, &[][..])),
+            Transmit::Ping => Ok((Kind::Ping, &[][..])),
+            Transmit::Disconnect(reason) => payload::write_disconnect(Role::Host, reason, scratch)
+                .map(|bytes| (Kind::Disconnect, bytes)),
+            Transmit::LinkSetup { token } => {
+                let setup = LinkSetup {
+                    host_user_version: self.config.version,
+                    host_max_message_len: self.message_len_max,
+                    token,
+                    client_meta: None,
+                    host_user_wire: Some(self.config.wire),
+                    host_model_wire: Some(ww_client_server::WIRE_VERSION),
+                };
+                payload::write_link_setup(&setup, scratch).map(|bytes| (Kind::LinkSetup, bytes))
+            }
             Transmit::Hello(_) | Transmit::Flush => return None,
         };
-        match message.encode(scratch) {
-            Ok(encoded) => Some(encoded),
+        match encoded {
+            Ok((kind, bytes)) => Some((kind as u8, bytes)),
             Err(e) => {
                 warn!("a link message doesn't fit the buffer: {:?}", e);
                 None
@@ -448,15 +457,8 @@ impl<W, const SLOTS: usize> Session<W, SLOTS> {
 
     /// When to call [Self::handle_timeout] and [Self::expire] at the latest.
     pub(super) fn poll_timeout(&self) -> Option<u64> {
-        [
-            self.rx.poll_timeout(),
-            self.tx.poll_timeout(),
-            self.requests.poll_timeout(),
-            self.setup_by,
-        ]
-        .into_iter()
-        .flatten()
-        .min()
+        let link = earliest(self.rx.poll_timeout(), self.tx.poll_timeout());
+        earliest(earliest(link, self.setup_by), self.requests.poll_timeout())
     }
 }
 

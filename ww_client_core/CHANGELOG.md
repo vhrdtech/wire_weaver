@@ -4,6 +4,8 @@
 
 ### Features
 
+- `LinkRx::handle` reads a device's info as `DeviceInfo` or as the shorter `DeviceBrief`, by `DeviceAnswer` (CLT-14).
+- `earliest`: the earlier of two points in time, for a caller with several timers (CLT-14).
 - `Requests::deadlines`: who waits, each with when its time is over (CLT-14).
 - Feature `web`: a browser page's clock, `web_time::Instant`, as the time of a link (CLT-56).
 - `LinkTx` and `LinkRx`: the host side of a link for PC and firmware (CLT-118).

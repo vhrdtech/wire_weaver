@@ -45,6 +45,18 @@ pub trait Time: Copy + Ord + core::fmt::Debug {
     }
 }
 
+/// The earlier of two points in time, `None` when there is neither: when to look at two things.
+///
+/// Firmware takes several timers together with it, where chained iterators take more flash.
+#[inline]
+pub fn earliest<T: Time>(a: Option<T>, b: Option<T>) -> Option<T> {
+    match (a, b) {
+        (Some(a), Some(b)) if b < a => Some(b),
+        (None, b) => b,
+        (a, _) => a,
+    }
+}
+
 impl Span for Duration {
     fn from_millis(time: Millis<u32>) -> Self {
         Self::from_millis(time.get().into())
@@ -71,7 +83,8 @@ impl Time for u64 {
     type Span = u32;
 
     fn after(self, span: u32) -> Self {
-        self.saturating_add(span.into())
+        // the clock doesn't get to the end in half a million years, and saturating costs firmware 0.4 KB
+        self.wrapping_add(span.into())
     }
 
     fn before(self, span: u32) -> Self {
@@ -114,5 +127,19 @@ impl Time for web_time::Instant {
 
     fn since(self, earlier: Self) -> Duration {
         self.saturating_duration_since(earlier)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn earliest_of_two_timers() {
+        assert_eq!(earliest(Some(2_u64), Some(1)), Some(1));
+        assert_eq!(earliest(Some(1_u64), Some(2)), Some(1));
+        assert_eq!(earliest(None, Some(2_u64)), Some(2));
+        assert_eq!(earliest(Some(1_u64), None), Some(1));
+        assert_eq!(earliest::<u64>(None, None), None);
     }
 }

@@ -2,7 +2,7 @@
 
 use crate::seq::SeqNumbers;
 use crate::store::{SeqMap, Storage};
-use crate::time::{Span, Time};
+use crate::time::{Span, Time, earliest};
 use ww_client_server::ww_si::Millis;
 
 /// The number of a request nobody waits for anymore stays in use this long after it was sent, or until its own timeout
@@ -218,8 +218,14 @@ impl<T: Time, W, S: Storage<T, W>> Requests<T, W, S> {
 
     /// When to call [Self::expire] and [Self::release] at the latest.
     pub fn poll_timeout(&self) -> Option<T> {
-        let waiting = self.waiting.iter().map(|(_, request)| request.deadline);
-        waiting.chain(self.late.iter().map(|(_, at)| *at)).min()
+        let mut due = None;
+        for (_, request) in self.waiting.iter() {
+            due = earliest(due, Some(request.deadline));
+        }
+        for (_, free_at) in self.late.iter() {
+            due = earliest(due, Some(*free_at));
+        }
+        due
     }
 
     /// Takes one request out; until `None` at the end of the link, whose requests get no answer.

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Features
+
+- `rx::Receiver::poll_at`: when `poll` next has something to send, for a loop that sleeps (CLT-127).
+
 ### Changed
 
 - `SinkTx` keeps its items in a `SinkStore`, `VecStore` by default, and needs no allocator otherwise (CLT-129).

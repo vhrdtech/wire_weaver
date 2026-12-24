@@ -393,3 +393,35 @@ fn query_finds_tail_loss_and_dropped_backlog() {
     assert!(!rx.is_backfilling());
     assert_eq!(rx.stats().lost_store, 40);
 }
+
+/// The first time from `now` on that `rx` sends something, found by asking a copy at each millisecond.
+fn first_poll(rx: &Receiver, now: u64) -> Option<u64> {
+    (now..now + 5_000).find(|at| rx.clone().poll(*at).is_some())
+}
+
+#[test]
+fn poll_at_is_when_poll_has_something() {
+    let mut rx = Receiver::new(Delivery::Reliable);
+    assert_eq!(rx.poll_at(), None);
+    rx.opened(None, &fresh(1));
+    assert_eq!((rx.poll_at(), first_poll(&rx, 0)), (Some(0), Some(0)));
+    rx.poll(0);
+    assert_eq!((rx.poll_at(), first_poll(&rx, 0)), (None, None));
+
+    // something to acknowledge
+    rx.on_item(&head(0, 1, 0));
+    rx.delivered(&head(0, 1, 0), 1);
+    let ack = rx.poll_at();
+    assert!(ack > Some(0));
+    assert_eq!(ack, first_poll(&rx, 0));
+
+    // a gap is asked for at once, then again
+    rx.on_item(&head(5, 1, 0));
+    assert_eq!(rx.poll_at(), Some(0));
+    // the acknowledgement goes first
+    assert!(matches!(rx.poll(10), Some(StreamSideband::Ack { .. })));
+    assert!(matches!(rx.poll(10), Some(StreamSideband::Resend { .. })));
+    let next = rx.poll_at();
+    assert!(next > Some(10));
+    assert_eq!(next, first_poll(&rx, 10));
+}

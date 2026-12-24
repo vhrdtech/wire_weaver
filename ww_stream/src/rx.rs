@@ -659,6 +659,30 @@ impl Receiver {
         gaps
     }
 
+    /// When [poll](Self::poll) has something to send, on its clock: 0 for at once, `None` while nothing is owed.
+    ///
+    /// For a loop that sleeps until then. In a backfill `poll` can return `None` once at that time: it noticed that
+    /// the run goes on, and the next call answers.
+    pub fn poll_at(&self) -> Option<u64> {
+        if self.session.is_none() || self.delivery == Delivery::Counted {
+            return None;
+        }
+        if self.ack_due {
+            return Some(0);
+        }
+        let after_ack = |wait: u64| self.last_ack_ms.map_or(0, |at| at + wait);
+        let backfill = self.backfill.as_ref().map(|b| b.run.acked);
+        let has_moved = (self.live.acked, backfill) != self.last_acked;
+        let resends = self.resend.iter().flatten();
+        let resend = resends
+            .map(|r| r.sent_ms.map_or(0, |at| at + self.resend_timeout_ms))
+            .min();
+        let ack = has_moved.then(|| after_ack(self.ack_interval_ms));
+        let stall = (self.is_backfilling() && self.last_ack_ms.is_some())
+            .then(|| after_ack(self.resend_timeout_ms));
+        [resend, ack, stall].into_iter().flatten().min()
+    }
+
     /// Sideband to send now: a `Resend` (reliable, after a gap), or an `Ack` (reliable: after opening, every
     /// half window of bytes taken, at least every ack interval while acknowledgements move on, and when the device
     /// asked).

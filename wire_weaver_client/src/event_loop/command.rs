@@ -5,6 +5,7 @@ use std::time::Duration;
 use tokio::sync::{mpsc, oneshot};
 use wire_weaver::DisconnectReason;
 use ww_client_server::PathKindOwned;
+use ww_si::Millis;
 
 use crate::client::observe::ObserveRouteHook;
 use crate::client::positioned::Shared;
@@ -46,6 +47,9 @@ pub enum Command {
         /// `disconnect().keep_streams()`: set for a connection the client reconnects by itself (CLT-40, through the
         /// ww hub). A disconnect the client asks for still ends them.
         keep_streams_on_loss: bool,
+        /// How long the device may be silent, [ClientConfig::peer_timeout](crate::ClientConfig::peer_timeout). None: no
+        /// limit.
+        peer_timeout: Option<Millis<u32>>,
         /// Connection status sender.
         connected_tx: Option<oneshot::Sender<ConnectionInfo>>,
         /// Before exiting, event loop will return it's command receiver through this channel.

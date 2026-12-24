@@ -269,6 +269,7 @@ impl RxCore {
                 connected_tx,
                 link,
                 keep_streams_on_loss,
+                peer_timeout,
             } => {
                 self.connected_tx = connected_tx;
                 if let Some(why) = &self.exited {
@@ -279,6 +280,7 @@ impl RxCore {
                 }
                 self.events.set(link);
                 self.keep_streams_on_loss = keep_streams_on_loss;
+                self.link.set_peer_timeout(peer_timeout);
                 self.link.start(now, token);
                 self.client_version = Some(*client_version);
                 self.host_max_message_len = host_max_message_len;
@@ -347,10 +349,8 @@ impl RxCore {
         self.dispatcher.prune(now);
         self.forward_freed(now);
         if self.link.is_peer_lost(now) {
-            warn!(
-                "nothing received from device for {} ms, exiting",
-                ww_link::PEER_TIMEOUT_MS
-            );
+            let silent = self.link.last_rx_ago(now);
+            warn!("nothing received from device for {silent:?}, exiting");
             return Err(anyhow!(Error::NoPingFromDevice));
         }
         Ok(None)

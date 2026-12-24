@@ -1648,6 +1648,7 @@ async fn try_connect(
         tap: config.tap.clone(),
         client_meta: config.client_meta.clone(),
         keep_streams_on_loss,
+        peer_timeout: config.peer_timeout,
         connected_tx: Some(connected_tx),
         failed_tx: Some(residual_tx),
     });
@@ -1683,6 +1684,7 @@ fn try_connect_blocking(
             tap: config.tap.clone(),
             client_meta: config.client_meta.clone(),
             keep_streams_on_loss: false,
+            peer_timeout: config.peer_timeout,
             connected_tx: Some(connected_tx),
             failed_tx: None,
         })

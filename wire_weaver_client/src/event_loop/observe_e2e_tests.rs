@@ -241,6 +241,7 @@ async fn start_event_loop(
                 crate::event_loop::device_e2e_tests::WIRE,
             )),
             keep_streams_on_loss: false,
+            peer_timeout: Some(ww_client_core::PEER_TIMEOUT),
             connected_tx: Some(connected_tx),
             failed_tx: Some(residual_tx),
         })

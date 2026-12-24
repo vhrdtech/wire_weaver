@@ -1461,6 +1461,11 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
 - ✅ **CLT-121 In-process device behind any transport** · `v0.5.x` — `in_process::RawHost` is the host's end of an
   in-process device, message by message. A test serves a device of its own process to a client elsewhere with it, such
   as a mock behind a WebSocket for a browser. Tested in `in_process::tests::a_raw_host_moves_messages_as_they_are`.
+- ✅ **CLT-123 Peer timeout as a setting** · `v0.5.x` — `ClientConfig::peer_timeout` says how long a device may be silent
+  before its link counts as lost: 10 s by default, longer than the 3 s between its pings, or no limit. Without one, a
+  program on its own pipes computes on its only thread for minutes and keeps its link; its end closes the pipes, and
+  each request has its own timeout. A device sets its side by `LinkConfig::peer_timeout`. Pointers: `ww_client_core`
+  (`LinkRx::set_peer_timeout`), `event_loop::core::tests::silence_never_ends_a_link_without_a_peer_timeout`.
 - ✅ **CLT-106 Link setup logs a slow device once** · `v0.5.x` — the hellos resent while a device is slow, and its
   answers to them, are logged at debug level. One warning names the device once it is a second late; a failed link
   setup is an error naming it. A hello of another session, as from a device that restarted, is still a warning.

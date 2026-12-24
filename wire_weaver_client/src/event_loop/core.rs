@@ -55,6 +55,7 @@ use crate::event_loop::rx_dispatcher::{ResponseSender, StreamUpdateSender};
 use crate::event_loop::transport::{MessageRx, MessageTx, Transport};
 use crate::tap::ClientTap;
 use ww_client_server::PathKindOwned;
+use ww_si::Millis;
 use ww_tap::{Dir, Tap};
 
 #[cfg(feature = "hub")]
@@ -157,6 +158,8 @@ pub(crate) enum ToRx {
         link: crate::tap::ClientTap,
         /// See [Command::Connect]`::keep_streams_on_loss`
         keep_streams_on_loss: bool,
+        /// See [Command::Connect]`::peer_timeout`
+        peer_timeout: Option<Millis<u32>>,
     },
     /// The link goes on over a new medium, through the ww hub that adopted the device (CLT-44, [TxCore::relink]):
     /// expect link setup with this token, keeping the dispatcher (requests in flight, streams) as it is.
@@ -918,6 +921,7 @@ pub(crate) mod tests {
                 ww_version::WireVersion::new(1, 0),
             )),
             keep_streams_on_loss: false,
+            peer_timeout: Some(ww_client_core::PEER_TIMEOUT),
             connected_tx: Some(connected_tx),
             failed_tx: None,
         }
@@ -934,7 +938,13 @@ pub(crate) mod tests {
         request_context: bool,
     ) -> oneshot::Receiver<ConnectionInfo> {
         let (connected_tx, connected_rx) = oneshot::channel();
-        p.cmd(now, connect_cmd(connected_tx));
+        set_up(p, now, request_context, connect_cmd(connected_tx));
+        connected_rx
+    }
+
+    /// Link setup after `cmd`, a [Command::Connect].
+    fn set_up(p: &mut Pair, now: Instant, request_context: bool, cmd: Command) {
+        p.cmd(now, cmd);
         assert_eq!(p.connects, 1);
         assert!(p.take_sent().is_empty());
         assert_eq!(p.tx.poll_timeout(), None);
@@ -973,7 +983,6 @@ pub(crate) mod tests {
             },
         );
         assert!(p.take_sent().is_empty());
-        connected_rx
     }
 
     /// Before the device's hello with this session's token, everything is from a previous session and dropped. A
@@ -1477,6 +1486,25 @@ pub(crate) mod tests {
         assert!(matches!(p.tx_exit, Some(Err(_))));
     }
 
+    /// With the peer timeout off, a device that computes for minutes keeps its link, and its next answer counts.
+    #[test]
+    fn silence_never_ends_a_link_without_a_peer_timeout() {
+        let now = Instant::now();
+        let mut p = Pair::new();
+        let (connected_tx, mut connected_rx) = oneshot::channel();
+        let mut cmd = connect_cmd(connected_tx);
+        if let Command::Connect { peer_timeout, .. } = &mut cmd {
+            *peer_timeout = None;
+        }
+        set_up(&mut p, now, false, cmd);
+        connected_rx.try_recv().unwrap().result.unwrap();
+        assert_eq!(p.rx.poll_timeout(), None);
+        let now = now + 100 * PEER_TIMEOUT;
+        p.timers(now);
+        assert!(!p.rx_exited);
+        assert!(p.tx_exit.is_none());
+    }
+
     /// A StopAttempt with no attempt under way (left in the channel by a loop that exited by itself) is ignored; one
     /// during link setup ends the loop, keeping streams.
     #[test]
@@ -1815,6 +1843,7 @@ pub(crate) mod tests {
                 client_meta: None,
                 client_version: Box::new(crate::ClientApi::dynamic()),
                 keep_streams_on_loss: false,
+                peer_timeout: Some(ww_client_core::PEER_TIMEOUT),
                 connected_tx: Some(connected_tx),
                 failed_tx: None,
             },
@@ -2160,6 +2189,7 @@ pub(crate) mod tests {
                 client_meta: None,
                 client_version: Box::new(crate::ClientApi::dynamic()),
                 keep_streams_on_loss: false,
+                peer_timeout: Some(ww_client_core::PEER_TIMEOUT),
                 connected_tx: None,
                 failed_tx: None,
             },
@@ -2413,6 +2443,7 @@ pub(crate) mod tests {
                 client_meta: None,
                 client_version: Box::new(crate::ClientApi::dynamic()),
                 keep_streams_on_loss: false,
+                peer_timeout: Some(ww_client_core::PEER_TIMEOUT),
                 connected_tx,
                 failed_tx: None,
             },
@@ -2574,6 +2605,7 @@ pub(crate) mod tests {
                 client_meta: None,
                 client_version: Box::new(client),
                 keep_streams_on_loss: false,
+                peer_timeout: Some(ww_client_core::PEER_TIMEOUT),
                 connected_tx: Some(connected_tx),
                 failed_tx: None,
             },
@@ -2724,6 +2756,7 @@ pub(crate) mod tests {
                     connected_tx: None,
                     link,
                     keep_streams_on_loss: false,
+                    peer_timeout: Some(ww_client_core::PEER_TIMEOUT),
                 })
                 .unwrap();
 

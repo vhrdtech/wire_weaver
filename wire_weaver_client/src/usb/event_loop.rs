@@ -742,6 +742,7 @@ mod tests {
                     ww_version::WireVersion::new(1, 0),
                 )),
                 keep_streams_on_loss: false,
+                peer_timeout: Some(ww_client_core::PEER_TIMEOUT),
                 connected_tx: Some(connected_tx),
                 failed_tx: None,
             })
@@ -796,6 +797,7 @@ mod tests {
                 client_meta: None,
                 client_version: Box::new(crate::ClientApi::dynamic()),
                 keep_streams_on_loss: false,
+                peer_timeout: Some(ww_client_core::PEER_TIMEOUT),
                 connected_tx: Some(connected_tx),
                 failed_tx: None,
             })

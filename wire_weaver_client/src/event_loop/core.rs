@@ -972,8 +972,8 @@ pub(crate) mod tests {
         assert_eq!(setup.host_user_version.crate_id, "test");
         assert_eq!(
             p.tx.poll_timeout(),
-            None,
-            "no retries while waiting for LinkReady"
+            Some(now + Duration::from_secs(1)),
+            "no retries while waiting for LinkReady, but a deadline"
         );
 
         p.feed_from_device(
@@ -2448,6 +2448,22 @@ pub(crate) mod tests {
                 failed_tx: None,
             },
         );
+    }
+
+    #[test]
+    fn a_device_that_never_gets_ready_fails_link_setup() {
+        let mut p = Pair::new();
+        let now = Instant::now();
+        connect_until_link_setup(&mut p, now);
+        let deadline = now + Duration::from_secs(1);
+        assert_eq!(p.tx.poll_timeout(), Some(deadline));
+        p.timers(deadline);
+        let Some(Err(e)) = &p.tx_exit else {
+            panic!("link setup goes on")
+        };
+        let e = e.downcast_ref::<crate::Error>();
+        assert!(matches!(e, Some(crate::Error::LinkSetupTimeout)), "{e:?}");
+        assert!(p.rx_exited);
     }
 
     fn link_setup_retries_until_fail(

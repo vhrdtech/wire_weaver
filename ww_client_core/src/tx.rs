@@ -82,14 +82,14 @@ pub enum Timed<S> {
     Ping,
 }
 
-/// The device didn't answer the hello in time.
+/// The device didn't finish link setup in time.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct SetupTimeout;
 
 impl core::fmt::Display for SetupTimeout {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.write_str("the device didn't answer the hello in time")
+        f.write_str("the device didn't finish link setup in time")
     }
 }
 
@@ -109,8 +109,8 @@ enum State<T: Time> {
         /// When the first hello went out, until the device was reported as late.
         started: Option<T>,
     },
-    /// `LinkSetup` sent, waiting for `LinkReady`.
-    Setup,
+    /// `LinkSetup` sent, waiting for `LinkReady` until the hello's deadline.
+    Setup { deadline: T },
     /// Data flows.
     Up {
         ping_at: T,
@@ -179,7 +179,7 @@ impl<T: Time> LinkTx<T> {
         }
     }
 
-    /// Starts link setup over a medium that just opened.
+    /// Starts link setup over a medium that just opened, all of it done within `setup_timeout`.
     ///
     /// `token` tells this session from the ones before it: 64 random bits, which must differ between boots too.
     pub fn start(&mut self, now: T, token: u64, setup_timeout: T::Span) {
@@ -215,11 +215,11 @@ impl<T: Time> LinkTx<T> {
     ///
     /// `accumulation` is its `packet_accumulation_time_us`.
     pub fn device_info(&mut self, accumulation: Micros<u16>) -> bool {
-        if !matches!(self.state, State::Hello { .. }) {
+        let State::Hello { deadline, .. } = self.state else {
             return false;
-        }
+        };
         self.accumulation = accumulation;
-        self.state = State::Setup;
+        self.state = State::Setup { deadline };
         // a retry not written yet has its answer already
         self.steps = Steps::default();
         self.steps.add(Steps::LINK_SETUP | Steps::FLUSH);
@@ -228,7 +228,7 @@ impl<T: Time> LinkTx<T> {
 
     /// The device is ready: data flows from here. False when link setup wasn't that far.
     pub fn link_ready(&mut self, now: T) -> bool {
-        if !matches!(self.state, State::Setup) {
+        if !matches!(self.state, State::Setup { .. }) {
             return false;
         }
         self.state = Self::up(Self::next_ping(now));
@@ -294,7 +294,7 @@ impl<T: Time> LinkTx<T> {
     pub fn disconnect(&mut self, reason: DisconnectReason) {
         if matches!(
             self.state,
-            State::Hello { .. } | State::Setup | State::Up { .. }
+            State::Hello { .. } | State::Setup { .. } | State::Up { .. }
         ) {
             self.reason = reason;
             self.steps.add(Steps::DISCONNECT | Steps::FLUSH);
@@ -379,14 +379,15 @@ impl<T: Time> LinkTx<T> {
             State::Up { ping_at, .. } => {
                 Some(self.flush_due().map_or(ping_at, |due| due.min(ping_at)))
             }
-            State::Idle | State::Setup | State::Paused { .. } => None,
+            State::Setup { deadline } => Some(deadline),
+            State::Idle | State::Paused { .. } => None,
         }
     }
 
     /// Does what is due at `now`.
     ///
     /// # Errors
-    /// The device never answered the hello. The link is stopped.
+    /// The device never answered the hello, or never said that it is ready. The link is stopped.
     pub fn handle_timeout(&mut self, now: T) -> Result<Timed<T::Span>, SetupTimeout> {
         let is_flush_due = self.flush_due().is_some_and(|due| due.is_due(now));
         match &mut self.state {
@@ -412,6 +413,10 @@ impl<T: Time> LinkTx<T> {
                 *retry_at = now.after(*interval).min(*deadline);
                 self.say_hello();
                 Ok(Timed::HelloAgain { late })
+            }
+            State::Setup { deadline } if deadline.is_due(now) => {
+                self.stop();
+                Err(SetupTimeout)
             }
             State::Up { .. } if is_flush_due => {
                 self.flush(now);

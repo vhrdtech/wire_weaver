@@ -26,7 +26,7 @@ fn link_setup_then_pings() {
         p.sent(),
         [Transmit::LinkSetup { token: TOKEN }, Transmit::Flush]
     );
-    assert_eq!(p.next_timeout_in(), None, "LinkSetup is not sent again");
+    assert_eq!(p.next_timeout_in(), Some(SETUP_TIMEOUT), "until LinkReady");
     assert!(!p.rx.is_up());
     assert_eq!(p.receive(&Message::LinkReady { token: TOKEN }), "LinkReady");
     assert_eq!(p.sent(), []);
@@ -186,6 +186,26 @@ fn silent_device_is_lost_after_ten_seconds() {
     assert_eq!(p.rx.last_rx_ago(p.now), 1);
     p.wait(10_000 * MS);
     assert!(p.rx.is_peer_lost(p.now));
+}
+
+#[test]
+fn a_device_lost_before_it_is_ready_ends_link_setup() {
+    let mut p = Pair::new();
+    p.start();
+    p.wait(50 * MS);
+    p.sent();
+    assert_eq!(p.receive(&hello()), "Alive");
+    assert_eq!(p.receive(&device_info()), "DeviceInfo");
+    p.sent();
+    let left = SETUP_TIMEOUT - 50 * MS;
+    assert_eq!(
+        p.next_timeout_in(),
+        Some(left),
+        "one deadline for all of it"
+    );
+    p.wait(left);
+    assert_eq!(p.timeout(), Err(SetupTimeout));
+    assert_eq!(p.next_timeout_in(), None);
 }
 
 #[test]

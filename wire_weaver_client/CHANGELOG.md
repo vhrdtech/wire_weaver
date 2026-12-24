@@ -83,6 +83,7 @@
 
 ### Fixes
 
+- The link setup timeout covers the wait for a device to get ready: without a peer timeout it hung (CLT-124).
 - `can::discovery::listen` keeps what it hears right after the start: `BusDiscovery::start_with_events` (CBUS-4).
 - A newer device's definitions without a snapshot on the host are unknown, not missing: calls under them are sent (CLT-116).
 - One warning per connection names every definition not found, with its crate and version (CLT-116).

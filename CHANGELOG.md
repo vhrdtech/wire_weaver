@@ -12,7 +12,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 ## [Unreleased]
 
 - A long call no longer stops the credit sinks and reliable streams of its connection (SRV-116). See `wire_weaver_server`.
-- A reliable stream served from a local trait keeps the reader's window; a slow reader keeps its link (SRV-115). See `wire_weaver_server`.
+- A served reliable stream keeps the reader's window; a slow reader keeps its link (SRV-115). See `wire_weaver_server`.
 - The time master of a CAN bus is now its time leader, in names and docs (STD-51). See `ww_chorus`, `wire_weaver_client`.
 - A device or client that floods the hub loses its own link or tunnel, nobody else's (SRV-113). See `ww_hub`.
 - A device that floods its host loses the link with an error naming why (CLT-126). See `wire_weaver_client`.

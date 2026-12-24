@@ -13,6 +13,7 @@ libfuzzer-sys = "0.4"
 arbitrary = { version = "1", features = ["derive"] }
 ww_chorus = { path = "../ww_chorus" }
 ww_client_core = { path = "../ww_client_core" }
+ww_device = { path = "../ww_device", features = ["client-streams", "std"] }
 ww_framer = { path = "../ww_framer", features = ["large", "very_large"] }
 ww_link = { path = "../ww_link", features = ["std"] }
 ww_self = { path = "../ww_self" }
@@ -64,6 +65,13 @@ bench = false
 [[bin]]
 name = "client-receive"
 path = "src/client_receive.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "client-routes"
+path = "src/client_routes.rs"
 test = false
 doc = false
 bench = false

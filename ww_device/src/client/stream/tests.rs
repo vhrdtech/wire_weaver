@@ -2,7 +2,6 @@
 
 extern crate std;
 
-use core::pin::pin;
 use core::sync::atomic::{AtomicBool, Ordering};
 use core::task::{Context, Waker};
 use std::sync::Arc;
@@ -10,49 +9,17 @@ use std::task::Wake;
 use std::vec::Vec;
 
 use wire_weaver::shrink_wrap::{RefVec, SerializeShrinkWrap, UVlq32, UVlq64};
-use ww_client_server::request::{RequestForm, RequestPath};
 use ww_client_server::util::{
     ser_stream_data_bytes_event, ser_stream_sideband_event, ser_value_event,
 };
 use ww_client_server::{Event, EventKind, Request, RequestKind, resource_path};
 
 use super::*;
+use crate::client::check::Of;
 use crate::client::pool::Pool;
-use crate::client::route::run;
-use crate::client::{CallError, Peer, Routes};
-use crate::{Clock, Instant};
-
-struct NoClock;
-
-impl Clock for NoClock {
-    fn now(&self) -> Instant {
-        Instant::from_micros(0)
-    }
-
-    fn wait_until(&self, _at: Instant) -> impl Future<Output = ()> {
-        core::future::pending()
-    }
-}
-
-type Pool1 = Peer<1, 8, NoClock>;
-
-/// A stream of bytes, with one byte of arguments.
-struct Of<D>(PhantomData<fn() -> D>);
-
-impl<D: StreamDelivery> RequestInfo for Of<D> {
-    const RESOURCE: &'static str = "Test::bytes";
-    const FORM: RequestForm = RequestForm::StreamOpen;
-    const PATH: RequestPath<'static> = RequestPath::Absolute(&[]);
-    type Args<'i> = u8;
-    type Output<'i> = ();
-    type Error<'i> = core::convert::Infallible;
-    type Detail = core::convert::Infallible;
-}
-
-impl<D: StreamDelivery> StreamOf for Of<D> {
-    type Item<'i> = TailBytes<'i>;
-    type Delivery = D;
-}
+use crate::client::route::{Round, run};
+use crate::client::still::{NoClock, Pool1, now};
+use crate::client::{CallError, Routes};
 
 const SEQ: u32 = 5;
 const PATH: [u32; 1] = [2];
@@ -68,14 +35,6 @@ fn open<'p, D: StreamDelivery, const BYTES: usize>(
     pool.caller()
         .open_stream(stream, path, None, &args)
         .unwrap()
-}
-
-/// What `future` gives without waiting.
-fn now<T>(future: impl Future<Output = T>) -> Option<T> {
-    match pin!(future).poll(&mut Context::from_waker(Waker::noop())) {
-        Poll::Ready(result) => Some(result),
-        Poll::Pending => None,
-    }
 }
 
 /// The next item, `None` while there is nothing.
@@ -159,7 +118,8 @@ fn send_sideband(list: &[&dyn Route], sideband: StreamSideband) {
 fn told(list: &[&dyn Route], now: u64) -> Vec<StreamSideband> {
     let mut told = Vec::new();
     let mut scratch = [0; 64];
-    while let Some(message) = run::next(list, now, 64, &mut scratch) {
+    let mut round = Round::NEW;
+    while let Some(message) = run::next(list, &mut round, now, 64, &mut scratch) {
         let request = Request::from_ww_bytes(message.0.bytes(&scratch)).unwrap();
         let RequestKind::StreamSideband { sideband } = request.kind else {
             panic!("not a sideband message");

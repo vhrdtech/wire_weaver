@@ -615,6 +615,11 @@ test-fuzz-smoke:
 fuzz-client-receive:
     cargo +nightly-2026-11-19 fuzz run client-receive corpus/client-receive seeds/client-receive -- -max_len=1024
 
+# Fuzz what a board sends to the streams, observed properties and sinks of firmware's client (CLT-127)
+[working-directory('fuzz')]
+fuzz-client-routes:
+    cargo +nightly-2026-11-19 fuzz run client-routes -- -max_len=2048
+
 # Fuzz what a bus node that asks others takes from them (CLT-130)
 [working-directory('fuzz')]
 fuzz-bus-caller:

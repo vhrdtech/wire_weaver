@@ -3,8 +3,6 @@
 
 extern crate std;
 
-use core::pin::pin;
-use core::task::{Context, Waker};
 use std::vec::Vec;
 
 use wire_weaver::shrink_wrap::tail_bytes::TailBytes;
@@ -14,10 +12,10 @@ use ww_client_server::util::{ser_stream_sideband_event, ser_value_event};
 use ww_client_server::ww_si::Bytes;
 
 use super::*;
+use crate::client::Routes;
 use crate::client::pool::Pool;
 use crate::client::route::{Round, run};
-use crate::client::{Peer, Routes};
-use crate::{Clock, Instant};
+use crate::client::still::{NoClock, Pool1, now};
 
 const GRANT: u32 = 64;
 
@@ -250,20 +248,6 @@ fn only_records_of_older_openings_are_dropped() {
     assert_eq!(ring.len(), 1, "that of the new task stays");
 }
 
-struct NoClock;
-
-impl Clock for NoClock {
-    fn now(&self) -> Instant {
-        Instant::from_micros(0)
-    }
-
-    fn wait_until(&self, _at: Instant) -> impl Future<Output = ()> {
-        core::future::pending()
-    }
-}
-
-type Pool1 = Peer<1, 8, NoClock>;
-
 /// A sink of bytes with credit.
 struct Image;
 
@@ -282,14 +266,6 @@ fn image_from() -> ImageFrom {
 
 const SEQ: u32 = 5;
 const PATH: [u32; 1] = [2];
-
-/// What `future` gives without waiting.
-fn now<T>(future: impl Future<Output = T>) -> Option<T> {
-    match pin!(future).poll(&mut Context::from_waker(Waker::noop())) {
-        Poll::Ready(result) => Some(result),
-        Poll::Pending => None,
-    }
-}
 
 /// Sends the open that is due at `at_ms`; the board answers that it is at `have` in the session.
 fn answer_open(list: &[&dyn Route], image: &ImageFrom, at_ms: u64, have: u64) {

@@ -22,6 +22,10 @@
 mod answer;
 pub mod blocking;
 mod call;
+/// Whatever a board sends to open routes, for the unit tests and the `client-routes` fuzz target.
+#[cfg(all(feature = "client-streams", any(test, all(feature = "std", fuzzing))))]
+#[doc(hidden)]
+pub mod check;
 #[expect(
     clippy::module_inception,
     reason = "the loop is the client, its module is private"
@@ -38,6 +42,8 @@ mod session;
 #[cfg(feature = "client-streams")]
 pub mod sink;
 mod slot;
+#[cfg(any(test, all(feature = "std", feature = "client-streams", fuzzing)))]
+mod still;
 #[cfg(feature = "client-streams")]
 pub mod stream;
 

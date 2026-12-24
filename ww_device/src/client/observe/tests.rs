@@ -2,8 +2,6 @@
 
 extern crate std;
 
-use core::pin::pin;
-use core::task::{Context, Waker};
 use std::vec::Vec;
 
 use wire_weaver::shrink_wrap::UVlq32;
@@ -15,22 +13,8 @@ use ww_client_server::{Event, EventKind, resource_path};
 use super::*;
 use crate::client::pool::Pool;
 use crate::client::route::run;
-use crate::client::{CallError, Peer, Routes};
-use crate::{Clock, Instant};
-
-struct NoClock;
-
-impl Clock for NoClock {
-    fn now(&self) -> Instant {
-        Instant::from_micros(0)
-    }
-
-    fn wait_until(&self, _at: Instant) -> impl Future<Output = ()> {
-        core::future::pending()
-    }
-}
-
-type Pool1 = Peer<1, 8, NoClock>;
+use crate::client::still::{NoClock, Pool1, now};
+use crate::client::{CallError, Routes};
 
 const SEQ: u32 = 5;
 /// The level of the property.
@@ -64,14 +48,6 @@ where
     pool.caller()
         .sample(samples, path, None, property, NO_TIME, NO_TIME)
         .unwrap()
-}
-
-/// What `future` gives without waiting.
-fn now<T>(future: impl Future<Output = T>) -> Option<T> {
-    match pin!(future).poll(&mut Context::from_waker(Waker::noop())) {
-        Poll::Ready(result) => Some(result),
-        Poll::Pending => None,
-    }
 }
 
 /// Sends what is due; the board answers an open with `refused`.

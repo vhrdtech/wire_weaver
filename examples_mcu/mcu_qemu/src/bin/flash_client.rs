@@ -5,11 +5,13 @@
 //! - `client-uart`: the same over a serial line, with its framing;
 //! - `client-none`: an image without a client, what the runtime and a panic take;
 //! - `client-server`: the bootloader's client in a board that serves too, against `qemu-flash-staged-link`;
-//! - `client-calls8`, `client-calls16`: every method of an API, for the flash of one more.
+//! - `client-calls8`, `client-calls16`: every method of an API in place of the bootloader, also with `client-server`:
+//!   for the flash of one more, and of the client without its calls.
 #![no_main]
 #![no_std]
 
-extern crate panic_semihosting;
+#[path = "../quiet_panic.rs"]
+mod quiet_panic;
 
 #[cfg(feature = "client-server")]
 #[path = "../staged_server.rs"]

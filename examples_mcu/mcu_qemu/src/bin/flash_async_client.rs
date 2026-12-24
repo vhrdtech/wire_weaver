@@ -5,11 +5,13 @@
 //! - `client-none`: an image without a client, what the runtime and a panic take;
 //! - `client-served`: a board that serves `boot_api`;
 //! - `client-server`: the same board with the client as a peer in its server;
-//! - `client-calls8`, `client-calls16`: every method of an API, for the flash of one more.
+//! - `client-calls8`, `client-calls16`: every method of an API in place of the image, also with `client-server`: for
+//!   the flash of one more, and of the client without its calls.
 #![no_main]
 #![no_std]
 
-extern crate panic_semihosting;
+#[path = "../quiet_panic.rs"]
+mod quiet_panic;
 
 use cortex_m_rt::entry;
 
@@ -204,7 +206,7 @@ mod board {
     feature = "client-calls8",
     feature = "client-calls16"
 )))]
-mod fetch {
+mod calling {
     use super::line::{Driver, token};
     use core::hint::black_box;
     use ww_device::client::{CallError, Peer, PeerLink};
@@ -230,7 +232,7 @@ mod fetch {
     }
 
     /// The task that calls.
-    pub async fn image() {
+    pub async fn task() {
         let main = MainMcu::new(&MAIN);
         main.connected().await;
         let Ok(info) = main.info().call().await else {
@@ -255,55 +257,82 @@ mod fetch {
     }
 }
 
-/// The loop of a board that only calls, with buffers for messages of `LEN` bytes.
+/// A client that calls each of the named methods.
+#[cfg(any(feature = "client-calls8", feature = "client-calls16"))]
+macro_rules! call_all {
+    ($api:ident: $($method:ident)*) => {
+        mod calling {
+            use super::line::{Driver, token};
+            use ww_device::client::{Peer, PeerLink};
+
+            mod client {
+                wire_weaver::ww_codegen!(
+                    flash_budget_api :: $api for Board,
+                    client = "embedded", use_async = true, slot_len = 128,
+                );
+            }
+            #[cfg_attr(
+                feature = "client-server",
+                expect(unused_imports, reason = "the server has its own buffers")
+            )]
+            pub use client::SLOT_LEN;
+
+            static BOARD: Peer<4, { client::SLOT_LEN }, Driver> = Peer::with_clock(Driver);
+
+            pub fn link() -> PeerLink<'static, (), 4> {
+                BOARD.on_line(client::link_config(token))
+            }
+
+            /// The task that calls.
+            pub async fn task() {
+                let board = client::Board::new(&BOARD);
+                $(core::hint::black_box(board.$method().call().await.is_ok());)*
+            }
+        }
+    };
+}
+#[cfg(feature = "client-calls8")]
+call_all!(Calls8: x0 x1 x2 x3 x4 x5 x6 x7);
+#[cfg(feature = "client-calls16")]
+call_all!(Calls16: x0 x1 x2 x3 x4 x5 x6 x7 x8 x9 x10 x11 x12 x13 x14 x15);
+
+#[cfg(feature = "client-none")]
+fn run() {}
+
+/// A board that only calls.
 #[cfg(not(any(
     feature = "client-none",
     feature = "client-served",
     feature = "client-server"
 )))]
-macro_rules! call_loop {
-    ($link:expr, $len:expr) => {{
-        use line::{Driver, PACKET_LEN};
-        use static_cell::ConstStaticCell;
-        use ww_device::client::{Client, LINK_MESSAGE_LEN_MAX};
-        use ww_device::{FramedRx, FramedTx, RxBuffer};
-
-        static TX_FRAME: ConstStaticCell<[u8; PACKET_LEN]> = ConstStaticCell::new([0; PACKET_LEN]);
-        static RX: ConstStaticCell<RxBuffer<PACKET_LEN, { $len }>> =
-            ConstStaticCell::new(RxBuffer::new());
-        static SCRATCH: ConstStaticCell<[u8; LINK_MESSAGE_LEN_MAX]> =
-            ConstStaticCell::new([0; LINK_MESSAGE_LEN_MAX]);
-        let mut client = Client::new(
-            FramedTx::new(Driver, TX_FRAME.take()),
-            FramedRx::new(Driver, RX.take().assembly_buf(PACKET_LEN)),
-            Driver,
-            SCRATCH.take(),
-            [$link],
-        );
-        line::poll(client.run());
-    }};
-}
-
-#[cfg(feature = "client-none")]
-fn run() {}
-
-#[cfg(not(any(
-    feature = "client-none",
-    feature = "client-served",
-    feature = "client-server",
-    feature = "client-calls8",
-    feature = "client-calls16"
-)))]
 fn run() {
-    call_loop!(fetch::link(), fetch::SLOT_LEN);
-    line::poll(fetch::image());
+    use line::{Driver, PACKET_LEN};
+    use static_cell::ConstStaticCell;
+    use ww_device::client::{Client, LINK_MESSAGE_LEN_MAX};
+    use ww_device::{FramedRx, FramedTx, RxBuffer};
+
+    static TX_FRAME: ConstStaticCell<[u8; PACKET_LEN]> = ConstStaticCell::new([0; PACKET_LEN]);
+    static RX: ConstStaticCell<RxBuffer<PACKET_LEN, { calling::SLOT_LEN }>> =
+        ConstStaticCell::new(RxBuffer::new());
+    static SCRATCH: ConstStaticCell<[u8; LINK_MESSAGE_LEN_MAX]> =
+        ConstStaticCell::new([0; LINK_MESSAGE_LEN_MAX]);
+    let mut client = Client::new(
+        FramedTx::new(Driver, TX_FRAME.take()),
+        FramedRx::new(Driver, RX.take().assembly_buf(PACKET_LEN)),
+        Driver,
+        SCRATCH.take(),
+        [calling::link()],
+    );
+    line::poll(client.run());
+    line::poll(calling::task());
 }
 
+/// A board that serves.
 #[cfg(any(feature = "client-served", feature = "client-server"))]
 fn run() {
     let server = board::server();
     #[cfg(feature = "client-server")]
-    let server = server.with_peers([fetch::link()]);
+    let server = server.with_peers([calling::link()]);
     let mut server = server;
     line::poll(async {
         loop {
@@ -312,36 +341,8 @@ fn run() {
         }
     });
     #[cfg(feature = "client-server")]
-    line::poll(fetch::image());
+    line::poll(calling::task());
 }
-
-/// A client that calls each of the named methods.
-#[cfg(any(feature = "client-calls8", feature = "client-calls16"))]
-macro_rules! call_all {
-    ($api:ident: $($method:ident)*) => {
-        mod calls {
-            wire_weaver::ww_codegen!(
-                flash_budget_api :: $api for Board,
-                client = "embedded", use_async = true, slot_len = 128,
-            );
-        }
-
-        fn run() {
-            use ww_device::client::Peer;
-
-            static BOARD: Peer<4, { calls::SLOT_LEN }, line::Driver> = Peer::with_clock(line::Driver);
-            call_loop!(BOARD.on_line(calls::link_config(line::token)), calls::SLOT_LEN);
-            line::poll(async {
-                let board = calls::Board::new(&BOARD);
-                $(core::hint::black_box(board.$method().call().await.is_ok());)*
-            });
-        }
-    };
-}
-#[cfg(feature = "client-calls8")]
-call_all!(Calls8: x0 x1 x2 x3 x4 x5 x6 x7);
-#[cfg(feature = "client-calls16")]
-call_all!(Calls16: x0 x1 x2 x3 x4 x5 x6 x7 x8 x9 x10 x11 x12 x13 x14 x15);
 
 #[entry]
 fn main() -> ! {

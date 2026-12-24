@@ -4,7 +4,8 @@
 #![no_main]
 #![no_std]
 
-extern crate panic_semihosting;
+#[path = "../quiet_panic.rs"]
+mod quiet_panic;
 
 #[path = "../staged_server.rs"]
 #[expect(dead_code, reason = "what the packets did is only read in qemu-staged")]

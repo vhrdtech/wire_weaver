@@ -2,7 +2,8 @@
 //!
 //! - flash: `qemu-flash-client`, the bootloader of `examples/boot_loader` over packets and over a serial line, against
 //!   an image without it, and in a board that serves too; `qemu-flash-async-client`, a loop with a task that fetches
-//!   the image, alone and as a peer in an async server; and what one more method costs;
+//!   the image, alone and as a peer in an async server; what one more method costs; and the client itself, which is an image
+//!   that calls 8 methods without those methods and without the runtime: no bootloader and no task is in it;
 //! - instructions, stack and memory of each step of `qemu-client` and `qemu-async-client`, which fail when an answer
 //!   is wrong. The Cortex-M0+ build runs on QEMU's Cortex-M3: the same instructions, though not the same cycles.
 
@@ -62,6 +63,8 @@ pub fn run(
         let both = flash("client-server")?;
         let calls8 = flash("client-calls8")?;
         let calls16 = flash("client-calls16")?;
+        let served8 = flash("client-server client-calls8")?;
+        let served16 = flash("client-server client-calls16")?;
         let uart = if async_ {
             None
         } else {
@@ -81,6 +84,11 @@ pub fn run(
         rows.extend([
             ("image of a board that serves, link included", server),
             ("client and bootloader in that board", both - server),
+            ("the client itself, alone", 2 * calls8 - calls16 - none),
+            (
+                "the client itself, in that board",
+                2 * served8 - served16 - server,
+            ),
             ("one more method", (calls16 - calls8) / 8),
         ]);
         for (what, bytes) in rows {

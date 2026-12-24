@@ -191,6 +191,8 @@ enum Broken {
     SessionLost,
     Stalled,
     SourceEnded,
+    /// The board takes no message long enough for the sink's path and a byte.
+    TooLong,
 }
 
 /// How far a sink is, for its task and its loop: in items of a [Sink], in bytes of a [SinkFrom]. All zero at first.
@@ -373,6 +375,10 @@ struct Sender<const ITEMS: usize> {
     session: u32,
     /// Since when something waits for the board, in ms.
     waits_since: Option<u64>,
+    /// Since when the board closes the sink again and again, in ms, while the task waits and no unit is acknowledged.
+    closes_since: Option<u64>,
+    /// The board closed it, or answered from another session: [lost](Self::lost) comes for that, not for the link.
+    is_reopened: bool,
     /// When to ask the board where it is, while something waits.
     query_at: u64,
     /// Ask at once: the grant isn't known, or nothing else brings the acknowledgement that an item waits for.
@@ -401,6 +407,8 @@ impl<const ITEMS: usize> Sender<ITEMS> {
             opening: 0,
             session: 0,
             waits_since: None,
+            closes_since: None,
+            is_reopened: false,
             query_at: 0,
             asks: false,
             has_sent: false,
@@ -443,8 +451,9 @@ impl<const ITEMS: usize> Sender<ITEMS> {
         if is_ahead && self.tx.sent() == 0 {
             // the board had a session of this number before this side was reset: take another one
             self.tx.closed();
-            return Err(RouteEnd(End::Again));
+            return self.reopen(now_ms, progress);
         }
+        let acked = self.tx.acked();
         let result = if is_ahead {
             Err(SinkOpenError::Ahead {
                 device_at: opened.live_from,
@@ -455,6 +464,7 @@ impl<const ITEMS: usize> Sender<ITEMS> {
         };
         match result {
             Ok(_) => {
+                self.note_acked(acked);
                 // the grant can have come before this answer, when it was no use
                 self.asks = true;
                 self.heard(now_ms);
@@ -470,19 +480,50 @@ impl<const ITEMS: usize> Sender<ITEMS> {
     }
 
     /// An event of the open sink.
-    fn receive(&mut self, now_ms: u64, event: &Routed<'_>) -> Result<(), RouteEnd> {
+    fn receive(
+        &mut self,
+        now_ms: u64,
+        event: &Routed<'_>,
+        progress: &ProgressCell,
+    ) -> Result<(), RouteEnd> {
         if self.is_over || event.kind != RoutedKind::Sideband {
             return Ok(());
         }
         let sideband = event.rest.clone().read::<StreamSideband>()?;
+        let acked = self.tx.acked();
         match self.tx.on_sideband(&sideband, now_ms) {
             SinkSideband::Credit => {
+                self.note_acked(acked);
                 self.heard(now_ms);
                 Ok(())
             }
-            SinkSideband::DeviceClosed => Err(RouteEnd(End::Again)),
+            SinkSideband::DeviceClosed => self.reopen(now_ms, progress),
             SinkSideband::Other => Ok(()),
         }
+    }
+
+    /// The board has more than the `before` units: closing the sink didn't keep it from going on.
+    fn note_acked(&mut self, before: u64) {
+        if self.tx.acked() > before {
+            self.closes_since = None;
+        }
+    }
+
+    /// The board wants the sink opened again. One that does nothing else for too long, while the task waits, stalls
+    /// it: then it stays open until the task drops it.
+    fn reopen(&mut self, now_ms: u64, progress: &ProgressCell) -> Result<(), RouteEnd> {
+        let Progress { until, done, .. } = progress.get();
+        if until > done {
+            let since = *self.closes_since.get_or_insert(now_ms);
+            if Some(now_ms.saturating_sub(since)) >= TIMING.stall_timeout_ms {
+                self.give_up(progress, Broken::Stalled);
+                return Ok(());
+            }
+        } else {
+            self.closes_since = None;
+        }
+        self.is_reopened = true;
+        Err(RouteEnd(End::Again))
     }
 
     /// The board said where it is.
@@ -496,6 +537,10 @@ impl<const ITEMS: usize> Sender<ITEMS> {
     /// The sink isn't open anymore. Its session and what the board doesn't have yet stay if `is_kept`.
     fn lost(&mut self, is_kept: bool) {
         self.waits_since = None;
+        // only a lost link gives the board new time
+        if !(core::mem::take(&mut self.is_reopened) && is_kept) {
+            self.closes_since = None;
+        }
         self.asks = false;
         self.has_sent = false;
         self.is_stuck = false;
@@ -543,9 +588,12 @@ impl<const ITEMS: usize> Sender<ITEMS> {
     /// a waiting sink sends every second.
     fn has_stalled(&mut self, now_ms: u64) -> bool {
         let waited = |since| now_ms.saturating_sub(since);
-        // `SinkTx` counts from the last progress, also when nothing waited since
-        self.waits_since.map(waited) >= TIMING.stall_timeout_ms
-            && self.tx.due(now_ms) == Some(SinkDue::Stalled)
+        // `SinkTx` counts from the last progress, also when nothing waited since; and anew from each open
+        let is_stalled = self.waits_since.map(waited) >= TIMING.stall_timeout_ms
+            && self.tx.due(now_ms) == Some(SinkDue::Stalled);
+        let is_closing =
+            self.waits_since.is_some() && self.closes_since.map(waited) >= TIMING.stall_timeout_ms;
+        is_stalled || is_closing
     }
 
     /// Sent before, and to be sent again.
@@ -720,6 +768,7 @@ impl<const ITEMS: usize> Sender<ITEMS> {
         self.is_settled = true;
         if !waits {
             self.waits_since = None;
+            self.closes_since = None;
         } else if self.waits_since.is_none() {
             self.waits_since = Some(ask.now_ms);
             self.query_at = ask.now_ms.saturating_add(TIMING.query_interval_ms);
@@ -865,7 +914,13 @@ impl<S: SinkOf, const BYTES: usize, const ITEMS: usize> Route for Sink<S, BYTES,
     fn receive(&self, now: u64, event: &mut Routed<'_>) -> Result<(), RouteEnd> {
         if S::Flow::IS_CREDIT {
             return match self.sender.lend() {
-                Some(mut sender) => sender.receive(now / US_PER_MS, event),
+                Some(mut sender) => {
+                    let result = sender.receive(now / US_PER_MS, event, &self.progress);
+                    if sender.is_over {
+                        self.door.wake();
+                    }
+                    result
+                }
                 None => Ok(()),
             };
         }
@@ -986,7 +1041,8 @@ impl<S: SinkOf<Flow = CreditSink>, F, const BYTES: usize, const ITEMS: usize> se
 impl<S: SinkOf<Flow = CreditSink>, F: SinkSource, const BYTES: usize, const ITEMS: usize>
     SinkFrom<S, F, BYTES, ITEMS>
 {
-    /// The next piece of the data, again or for the first time. `Err`: the source has less than it should.
+    /// The next piece of the data, again or for the first time. `Err`: the source has less than it should, or no
+    /// message fits.
     fn next_piece<'r>(
         &'r self,
         sender: &mut Sender<ITEMS>,
@@ -997,7 +1053,7 @@ impl<S: SinkOf<Flow = CreditSink>, F: SinkSource, const BYTES: usize, const ITEM
         let send = match sender.again() {
             Some(send) => send,
             None if sender.is_stuck => return Ok(None),
-            None => match Self::new_piece(sender, until, ask) {
+            None => match Self::new_piece(sender, until, ask)? {
                 Some(send) => send,
                 None => return Ok(None),
             },
@@ -1005,9 +1061,8 @@ impl<S: SinkOf<Flow = CreditSink>, F: SinkSource, const BYTES: usize, const ITEM
         sender.has_sent = true;
         sender.is_settled = false;
         let len = send.item.len as usize;
-        let (Some(frame), Some(mut message)) =
-            (Frame::credit(ask.path, &send), self.message.lend())
-        else {
+        let frame = Frame::credit(ask.path, &send).ok_or(Broken::TooLong)?;
+        let Some(mut message) = self.message.lend() else {
             return Ok(None);
         };
         let end = SINK_HEAD_LEN + len;
@@ -1025,11 +1080,15 @@ impl<S: SinkOf<Flow = CreditSink>, F: SinkSource, const BYTES: usize, const ITEM
     }
 
     /// Takes the next bytes in front of `until`: as many as a message holds, but at most half of what the board can
-    /// have, so that one is on its way while it works on another.
-    fn new_piece(sender: &mut Sender<ITEMS>, until: u64, ask: &Ask<'_>) -> Option<SinkSend> {
+    /// have, so that one is on its way while it works on another. `Err`: no message fits.
+    fn new_piece(
+        sender: &mut Sender<ITEMS>,
+        until: u64,
+        ask: &Ask<'_>,
+    ) -> Result<Option<SinkSend>, Broken> {
         let left = until.saturating_sub(sender.tx.sent());
         if left == 0 {
-            return None;
+            return Ok(None);
         }
         let half = sender.tx.window().div_ceil(2);
         let most = u32::try_from(Self::DATA_LEN).unwrap_or(u32::MAX).min(half);
@@ -1042,8 +1101,12 @@ impl<S: SinkOf<Flow = CreditSink>, F: SinkSource, const BYTES: usize, const ITEM
                 len: most,
             },
         };
-        let around = Frame::credit(ask.path, &longest)?.len_with(0);
-        let len = ask.len_max.saturating_sub(around).min(most as usize);
+        let frame = Frame::credit(ask.path, &longest).ok_or(Broken::TooLong)?;
+        let room = ask.len_max.saturating_sub(frame.len_with(0));
+        if room == 0 {
+            return Err(Broken::TooLong);
+        }
+        let len = room.min(most as usize);
         let send = if len == 0 {
             None
         } else {
@@ -1053,7 +1116,7 @@ impl<S: SinkOf<Flow = CreditSink>, F: SinkSource, const BYTES: usize, const ITEM
         if send.is_none() {
             sender.wait(!sender.tx.store().has_room(len));
         }
-        send
+        Ok(send)
     }
 }
 
@@ -1099,7 +1162,13 @@ impl<S: SinkOf<Flow = CreditSink>, F: SinkSource, const BYTES: usize, const ITEM
 
     fn receive(&self, now: u64, event: &mut Routed<'_>) -> Result<(), RouteEnd> {
         match self.source.lend() {
-            Some(mut state) => state.0.receive(now / US_PER_MS, event),
+            Some(mut state) => {
+                let result = state.0.receive(now / US_PER_MS, event, &self.progress);
+                if state.0.is_over {
+                    self.door.wake();
+                }
+                result
+            }
             None => Ok(()),
         }
     }
@@ -1167,13 +1236,16 @@ pub enum SinkError {
     ///
     /// From [flush](SinkWriter::flush): an item sent before was longer than the board's buffer or its longest message,
     /// so it was left out. The board has the others.
+    ///
+    /// From [send_until](SinkFeed::send_until): the sink's path leaves no room for data in a message. Every further
+    /// call returns the same.
     TooLong,
     /// No units, or more than a board can grant.
     BadUnits,
     /// The board has another session: it restarted, or the sink was taken over. What it had is gone; open the sink
     /// again and start anew.
     SessionLost,
-    /// The board took nothing for as long as its buffer may be full.
+    /// The board took nothing for as long as its buffer may be full, or did nothing but close the sink for that long.
     Stalled,
     /// The source of a [SinkFrom] has less data than was to be sent.
     SourceEnded,
@@ -1196,6 +1268,7 @@ impl From<Broken> for SinkError {
             Broken::SessionLost => Self::SessionLost,
             Broken::Stalled => Self::Stalled,
             Broken::SourceEnded => Self::SourceEnded,
+            Broken::TooLong => Self::TooLong,
         }
     }
 }
@@ -1309,12 +1382,14 @@ impl<S: SinkOf> SinkWriter<'_, S> {
         self.ticket.wake_loop();
         poll_fn(|cx| {
             self.ticket.park(cx);
+            // the end before the progress: what the board has by then counts
+            let end = self.ticket.end();
             let progress = self.progress.get();
-            if let Some(end) = end_of(&progress, &self.ticket) {
-                return Poll::Ready(Err(end));
+            if let Some(why) = progress.broken {
+                return Poll::Ready(Err(why.into()));
             }
             if progress.done != progress.until {
-                return Poll::Pending;
+                return end.map_or(Poll::Pending, |end| Poll::Ready(Err(SinkError::Ended(end))));
             }
             if progress.is_too_long {
                 self.progress
@@ -1355,14 +1430,16 @@ impl SinkFeed<'_> {
         self.ticket.wake_loop();
         poll_fn(|cx| {
             self.ticket.park(cx);
+            // the end before the progress: what the board has by then counts
+            let ended = self.ticket.end();
             let progress = self.progress.get();
-            if let Some(end) = end_of(&progress, &self.ticket) {
-                return Poll::Ready(Err(end));
+            if let Some(why) = progress.broken {
+                return Poll::Ready(Err(why.into()));
             }
-            if progress.done < end {
-                return Poll::Pending;
+            if progress.done >= end {
+                return Poll::Ready(Ok(()));
             }
-            Poll::Ready(Ok(()))
+            ended.map_or(Poll::Pending, |end| Poll::Ready(Err(SinkError::Ended(end))))
         })
         .await
     }

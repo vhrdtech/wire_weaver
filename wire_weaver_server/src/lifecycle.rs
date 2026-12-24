@@ -1,6 +1,7 @@
 //! What the server shares with its connections: its stage (keep going, finish up, or stop now) and its load.
 
 use crate::sync::locked;
+use std::collections::HashMap;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU8, AtomicUsize, Ordering};
 use std::task::{Context, Waker};
@@ -20,11 +21,52 @@ pub(crate) enum Stage {
 /// The server's stage and load, shared with every connection.
 pub(crate) struct Lifecycle {
     stage: AtomicU8,
-    watchers: Mutex<Vec<Waker>>,
+    watchers: Mutex<Watchers>,
     /// Requests that run now, across all connections.
     running: AtomicUsize,
     /// What connections tell their clients when they disconnect for the shutdown.
     reason: Mutex<DisconnectReason>,
+}
+
+/// The connections' tasks to wake at the next stage, by the key of their [Watch].
+#[derive(Default)]
+struct Watchers {
+    wakers: HashMap<u64, Waker>,
+    /// The key of the next [Watch]: a `u64` never wraps here.
+    next_key: u64,
+}
+
+/// One connection's watch on the server's stage. Dropped with the connection, it takes its waker along: a waker keeps
+/// the whole memory of its task, also after the task ended (SRV-114).
+pub(crate) struct Watch<'a> {
+    life: &'a Lifecycle,
+    key: u64,
+}
+
+impl Watch<'_> {
+    /// The stage now; the task of `cx`, and only the one of the last call, is woken when it changes.
+    pub(crate) fn stage(&mut self, cx: &mut Context<'_>) -> Stage {
+        let waker = cx.waker();
+        let replaced = {
+            let mut watchers = locked(&self.life.watchers);
+            match watchers.wakers.get(&self.key) {
+                Some(known) if known.will_wake(waker) => None,
+                _ => watchers.wakers.insert(self.key, waker.clone()),
+            }
+        };
+        // outside the lock: a task that goes with its last waker may drop a watch
+        drop(replaced);
+        // after the waker is in place: a change from here on wakes it
+        self.life.stage()
+    }
+}
+
+impl Drop for Watch<'_> {
+    fn drop(&mut self) {
+        let waker = locked(&self.life.watchers).wakers.remove(&self.key);
+        // outside the lock, as in `stage`
+        drop(waker);
+    }
 }
 
 /// What a server's shutdown future completes with: the reason its connections give their clients. `()` is
@@ -76,13 +118,12 @@ impl Lifecycle {
             .map(|_| Running(&self.running))
     }
 
-    /// The stage now; the task of `cx` is woken when it changes.
-    pub(crate) fn watch(&self, cx: &mut Context<'_>) -> Stage {
+    /// A watch on the stage for one connection.
+    pub(crate) fn watch(&self) -> Watch<'_> {
         let mut watchers = locked(&self.watchers);
-        if !watchers.iter().any(|w| w.will_wake(cx.waker())) {
-            watchers.push(cx.waker().clone());
-        }
-        self.stage()
+        let key = watchers.next_key;
+        watchers.next_key += 1;
+        Watch { life: self, key }
     }
 
     pub(crate) fn stage(&self) -> Stage {
@@ -107,9 +148,87 @@ impl Lifecycle {
     /// Move on to `stage` and wake every connection.
     pub(crate) fn set(&self, stage: Stage) {
         self.stage.store(stage as u8, Ordering::Release);
-        let watchers = std::mem::take(&mut *locked(&self.watchers));
-        for waker in watchers {
-            waker.wake();
+        let wakers = std::mem::take(&mut locked(&self.watchers).wakers);
+        wakers.into_values().for_each(Waker::wake);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Arc;
+    use std::task::Wake;
+
+    /// A task that counts its wakes.
+    #[derive(Default)]
+    struct Task(AtomicUsize);
+
+    impl Wake for Task {
+        fn wake(self: Arc<Self>) {
+            self.0.fetch_add(1, Ordering::Relaxed);
+        }
+    }
+
+    impl Task {
+        fn wakes(&self) -> usize {
+            self.0.load(Ordering::Relaxed)
+        }
+    }
+
+    fn poll(watch: &mut Watch<'_>, task: &Arc<Task>) -> Stage {
+        watch.stage(&mut Context::from_waker(&Waker::from(task.clone())))
+    }
+
+    #[test]
+    fn an_ended_connection_leaves_no_waker() {
+        let life = Lifecycle::new();
+        let stays = Arc::new(Task::default());
+        let mut staying = life.watch();
+        assert_eq!(poll(&mut staying, &stays), Stage::Run);
+        for _ in 0..1000 {
+            let task = Arc::new(Task::default());
+            let mut watch = life.watch();
+            assert_eq!(poll(&mut watch, &task), Stage::Run);
+            assert_eq!(poll(&mut watch, &task), Stage::Run);
+            assert_eq!(locked(&life.watchers).wakers.len(), 2);
+            drop(watch);
+            assert_eq!(Arc::strong_count(&task), 1, "a waker of an ended task");
+        }
+        assert_eq!(locked(&life.watchers).wakers.len(), 1);
+    }
+
+    #[test]
+    fn a_moved_connection_keeps_only_its_new_waker() {
+        let life = Lifecycle::new();
+        let (old, new) = (Arc::new(Task::default()), Arc::new(Task::default()));
+        let mut watch = life.watch();
+        poll(&mut watch, &old);
+        poll(&mut watch, &new);
+        assert_eq!(Arc::strong_count(&old), 1, "a waker of the old task");
+        life.shut_down(DisconnectReason::Shutdown);
+        assert_eq!((old.wakes(), new.wakes()), (0, 1));
+    }
+
+    #[test]
+    fn every_live_connection_is_woken_at_each_stage() {
+        let life = Lifecycle::new();
+        let tasks: Vec<_> = (0..100).map(|_| Arc::new(Task::default())).collect();
+        let mut watches: Vec<_> = tasks.iter().map(|_| life.watch()).collect();
+        // others came and went between them
+        for _ in 0..10 {
+            poll(&mut life.watch(), &Arc::new(Task::default()));
+        }
+        for (n, stage) in [Stage::Run, Stage::Drain, Stage::Abort]
+            .into_iter()
+            .enumerate()
+        {
+            if stage != Stage::Run {
+                life.set(stage);
+            }
+            for (watch, task) in watches.iter_mut().zip(&tasks) {
+                assert_eq!(task.wakes(), n);
+                assert_eq!(poll(watch, task), stage);
+            }
         }
     }
 }

@@ -784,6 +784,12 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   everything else. `Sink::flush` (async and blocking) lets firmware send what waits now. Tests: `ww_device`
   `async_server::replies_flushed_by_priority`, `wire_weaver_client` `flush_e2e_tests`. To check on hardware: part of
   CLT-50's re-measure.
+- ✅ **SRV-114 An ended connection leaves nothing behind** — `Server` kept a waker of every connection it ever served
+  until its shutdown, and a waker keeps the memory of its task: a server that ran long grew with each client that came
+  and went, and searched the whole list at each poll. A connection now holds a watch on the server's stage and takes
+  its waker along when it ends. `MountCell` drops the senders of ended `presence_changes` streams when a new one
+  opens, not only at the next mount. Pointers: `wire_weaver_server/src/lifecycle.rs` (`Watch`),
+  `wire_weaver/src/slot.rs`, `tests/connection_memory` (`ended_connections_hold_nothing`).
 - 💡 **SRV-41 Fewer wakes on the hub path** — The tunnel costs two extra process wakes per message (client, hub, client).
   16 B round trips over USB FS are 15 % (portwright) and 23 % (b200) fewer than direct on an idle PC (median of 7
   rounds), and 3.5 % and 12.6 % fewer under load. The hub's own USB round trip equals direct (480 µs against 510-600

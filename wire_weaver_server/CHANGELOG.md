@@ -27,6 +27,7 @@
 
 ### Fixes
 
+- A server frees a connection's memory when it ends; it was kept until the server's shutdown (SRV-114).
 - An idle connection held six buffers of the message limit, 100 MB at 16 MiB; buffers now follow the messages (SRV-107).
 - Connection ids come from one counter of the process, from 1: two servers no longer share ids, nor with `ConnectionId::LOCAL` (SRV-100).
 - A mount slot's API is learned before its presence turns `Up`, so the hook never misses it (SRV-79).

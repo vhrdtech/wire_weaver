@@ -11,6 +11,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- A server frees the memory of each connection that ended, not only at its shutdown (SRV-114). See `wire_weaver_server`.
+
 ## [0.19.1] - 2026-12-23
 
 - An older client calls a newer device whose snapshots its host doesn't have (CLT-116). See `wire_weaver_client`.

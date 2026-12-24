@@ -30,6 +30,10 @@ const CONNECTIONS: usize = 50;
 const SERVER_BYTES_MAX: usize = 96 * 1024;
 /// The same of a client (CLT-109).
 const CLIENT_BYTES_MAX: usize = 256 * 1024;
+/// Connections that come and go one after the other.
+const PASSING: usize = 200;
+/// What the server may still hold for each connection that ended.
+const ENDED_BYTES_MAX: usize = 1024;
 /// How long a test waits before calling it a hang.
 const SOON: Duration = Duration::from_secs(20);
 
@@ -395,6 +399,37 @@ fn idle_connections_hold_little_at_a_high_limit() {
             client <= CLIENT_BYTES_MAX,
             "the client holds {client} bytes per connection"
         );
+    });
+}
+
+/// A connection that ended leaves none of its memory behind, however many came before (SRV-114).
+#[test]
+fn ended_connections_hold_nothing() {
+    let bench = Bench::start(SHORT_MESSAGE_LEN_MAX);
+    runtime().block_on(async {
+        // what the process sets up once isn't a connection's; it stays connected while the others pass
+        let first = bench.connect().await;
+        first.echo(len(1)).call().await.unwrap();
+        let before = SERVER.held();
+        for n in 0..PASSING {
+            let client = bench.connect().await;
+            assert_eq!(client.echo(len(n)).call().await.unwrap(), len(n));
+        }
+        // the server learns of the last ones' end in its own time
+        let held_max = (PASSING * ENDED_BYTES_MAX).cast_signed();
+        let start = std::time::Instant::now();
+        loop {
+            let held = SERVER.held() - before;
+            if held <= held_max {
+                break;
+            }
+            assert!(
+                start.elapsed() < SOON,
+                "the server holds {held} bytes after {PASSING} connections"
+            );
+            first.echo(len(1)).call().await.unwrap();
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
     });
 }
 

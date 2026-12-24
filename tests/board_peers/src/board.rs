@@ -13,7 +13,7 @@ use ww_device::peers::PeerCalls;
 use ww_device::timed::NoTimed;
 use ww_device::{Clock, MessageRx, MessageTx, Server};
 
-use crate::tasks::Mailbox;
+use board_sim::tasks::Mailbox;
 
 /// The generated client.
 pub mod client {

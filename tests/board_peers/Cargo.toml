@@ -11,6 +11,7 @@ description = "Tests the async client of firmware (CLT-14): dropped calls, full 
 
 [dev-dependencies]
 board_peers_api = { workspace = true, features = ["std"] }
+board_sim.workspace = true
 critical-section = { workspace = true, features = ["std"] }
 embassy-futures.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "sync", "time", "test-util"] }

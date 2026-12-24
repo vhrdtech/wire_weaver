@@ -5,7 +5,7 @@ use wire_weaver::ww_version::WireVersion;
 use ww_device::client::{CallError, Peer};
 
 use crate::line::{Slots, connect, start};
-use crate::tasks::{SimClock, Task};
+use board_sim::tasks::{SimClock, Task};
 
 #[test]
 fn a_call_without_a_link_fails_at_once() {

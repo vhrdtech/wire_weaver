@@ -8,7 +8,7 @@ use ww_si::Millis;
 use crate::board::small_client::{self, Small};
 use crate::board::{Board, Other};
 use crate::line::{Slots, both_ways, connect, start_with};
-use crate::tasks::{SimClock, Task, World};
+use board_sim::tasks::{SimClock, Task, World};
 
 fn volts(milli: u16) -> Reading {
     Reading::new(milli)

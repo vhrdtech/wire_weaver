@@ -488,6 +488,7 @@ name = "board_peers"
 version = "0.1.0"
 dependencies = [
  "board_peers_api",
+ "board_sim",
  "critical-section",
  "embassy-futures",
  "tokio",
@@ -505,6 +506,18 @@ version = "0.1.0"
 dependencies = [
  "ww_api",
  "ww_si",
+]
+
+[[package]]
+name = "board_sim"
+version = "0.1.0"
+dependencies = [
+ "tokio",
+ "wire_weaver",
+ "ww_can_sim",
+ "ww_device",
+ "ww_link",
+ "ww_tap",
 ]
 
 [[package]]

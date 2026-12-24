@@ -5,7 +5,7 @@ use wire_weaver::prelude::*;
 use ww_device::client::Peer;
 
 use crate::line::{Called, Slots, connect};
-use crate::tasks::{SimClock, Task};
+use board_sim::tasks::{SimClock, Task};
 
 #[derive(Copy, Clone, Debug, PartialEq)]
 enum How {

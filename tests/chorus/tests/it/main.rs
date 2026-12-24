@@ -3,6 +3,7 @@
 mod blocking;
 mod bulk;
 mod bus;
+mod caller;
 mod client;
 mod decode;
 mod hub;

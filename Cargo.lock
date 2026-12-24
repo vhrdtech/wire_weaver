@@ -6383,6 +6383,7 @@ dependencies = [
  "libc",
  "nusb",
  "probe-rs",
+ "proptest",
  "semver",
  "serialport",
  "sha2",

@@ -12,6 +12,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 ## [Unreleased]
 
 - A link with an accumulation window of zero sends at once; a call took a millisecond more (SRV-117). See `ww_device`.
+- A device flooding a reliable stream with tiny events no longer fills the host's memory (CLT-133). See `wire_weaver_client`.
 
 ## [0.21.0] - 2026-12-24
 

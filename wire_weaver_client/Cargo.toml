@@ -141,6 +141,7 @@ ww_usb_id = { workspace = true, features = ["std"] }
 ww_version = { workspace = true, features = ["std"] }
 
 [dev-dependencies]
+proptest.workspace = true
 tokio = { workspace = true, features = ["net", "rt-multi-thread", "test-util"] }
 tracing-subscriber.workspace = true
 trybuild.workspace = true

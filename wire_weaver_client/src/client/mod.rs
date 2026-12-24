@@ -21,6 +21,7 @@ pub mod prepared_read;
 pub mod prepared_stream_open;
 pub mod prepared_write;
 pub mod promise;
+mod run_queue;
 pub mod sink;
 pub mod slot_backend;
 pub mod stream;

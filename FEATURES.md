@@ -1545,6 +1545,10 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   stream past its window, and loopback answers past a running test's window. Repeated `Queued`, `Query` and `Close`
   cost one entry each, observers and counted streams drop past the same event bound. A slow reader keeps its link.
   The hub's queues: SRV-113. Tested in `event_loop::core::tests::device_overrun`.
+- ✅ **CLT-133 Tiny events of a reliable stream take little memory** — the window counts bytes of data, so an unread
+  stream could hold four million events of one byte, some 600 MiB. Events of up to 255 bytes are packed into chunks, two
+  bytes each besides the data when they follow one another. An honest device keeps its whole window. The memory of
+  the queue is limited too, to 16 times the window. Pointers: `client/run_queue.rs`, `MEMORY_PER_BYTE_MAX`.
 - ✅ **CLT-106 Link setup logs a slow device once** · `v0.5.x` — the hellos resent while a device is slow, and its
   answers to them, are logged at debug level. One warning names the device once it is a second late; a failed link
   setup is an error naming it. A hello of another session, as from a device that restarted, is still a warning.

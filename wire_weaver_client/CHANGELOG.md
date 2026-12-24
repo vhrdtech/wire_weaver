@@ -87,6 +87,7 @@
 
 ### Fixes
 
+- Small events waiting in a reliable stream take two bytes besides their data, and memory is limited too (CLT-133).
 - `in_process::TokioClock` no longer waits for the next millisecond when the moment asked for has passed (SRV-117).
 - A device that floods sideband, introspection data, a reliable stream or loopback answers loses the link with `Error::DeviceOverrun` (CLT-126).
 - Data, updates and items without bytes count against a queue's bound, and are dropped and counted (CLT-126).

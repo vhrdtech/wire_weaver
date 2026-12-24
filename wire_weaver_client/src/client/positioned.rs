@@ -20,6 +20,7 @@ use ww_stream::rx::{Gaps, Receiver, Verdict};
 use ww_stream::{Opened, StreamCursor, StreamHead};
 
 use crate::client::batch::{Batch, BatchItem, ItemTime, Unpacker};
+use crate::client::run_queue::{Entry, RunQueue};
 use crate::event_loop::commander::TransportCommander;
 use crate::event_loop::event_queue::events_max;
 use crate::{Error, Overrun, StreamError};
@@ -116,44 +117,6 @@ pub struct StreamStats {
     pub queued_bytes: usize,
 }
 
-/// Something queued for user code.
-#[derive(Debug)]
-enum Entry {
-    Item {
-        head: StreamHead,
-        /// Units at the start of the item the host had already (see [Verdict::Accept])
-        skip: u64,
-        run: Run,
-        bytes: Vec<u8>,
-    },
-    Gap(ww_stream::rx::Gap),
-    Resumed {
-        cursor: StreamCursor,
-        session: Session,
-    },
-    BackfillDone,
-    Disconnected,
-    Closed,
-}
-
-impl Entry {
-    fn bytes(&self) -> usize {
-        match self {
-            Entry::Item { bytes, .. } => bytes.len(),
-            _ => 0,
-        }
-    }
-
-    fn run(&self) -> Option<Run> {
-        match self {
-            Entry::Item { run, .. } => Some(*run),
-            Entry::Gap(gap) => Some(gap.run),
-            Entry::BackfillDone => Some(Run::Backfill),
-            _ => None,
-        }
-    }
-}
-
 fn run_index(run: Run) -> usize {
     match run {
         Run::Live => 0,
@@ -176,6 +139,19 @@ pub(crate) struct PositionedConfig {
     pub compression: bool,
 }
 
+/// Reliable: bytes of memory the queue may take for each byte of the window. An event of one byte with a device time
+/// takes some 14, so only a device that sends little but heads and gaps gets there.
+const MEMORY_PER_BYTE_MAX: usize = 16;
+
+/// What a stream's queue holds.
+#[derive(Debug, Clone, Copy, Default)]
+struct Held {
+    /// Of data
+    bytes: usize,
+    events: usize,
+    memory: usize,
+}
+
 /// Receiving state of one counted or reliable stream, shared between the event loop and the user's handles.
 pub(crate) struct Shared {
     inner: Mutex<Inner>,
@@ -187,12 +163,12 @@ pub(crate) struct Inner {
     pub(crate) path: Vec<ResourceIndex>,
     config: PositionedConfig,
     rx: Receiver,
-    /// Live and backfill run, with a sequence number each for the order they arrived in
-    queues: [VecDeque<(u64, Entry)>; 2],
+    /// Live and backfill run, their entries with a sequence number each for the order they arrived in
+    queues: [RunQueue; 2],
     next_seq: u64,
     queued_bytes: usize,
-    /// Reliable: what was queued at the last open or resume, bytes and events. The device's window starts anew then
-    at_open: (usize, usize),
+    /// Reliable: what was queued at the last open or resume. The device's window starts anew then
+    at_open: Held,
     /// Split into a live and a backfill half: events of no run go into both queues
     split: bool,
     /// Units dropped since the last item that fit, per run (counted streams), reported as one gap
@@ -233,10 +209,10 @@ impl Shared {
                 rx: Receiver::new(delivery)
                     .window(config.window)
                     .ack_mode(config.ack_mode),
-                queues: [VecDeque::new(), VecDeque::new()],
+                queues: [RunQueue::new(Run::Live), RunQueue::new(Run::Backfill)],
                 next_seq: 0,
                 queued_bytes: 0,
-                at_open: (0, 0),
+                at_open: Held::default(),
                 split: false,
                 host_gap: [None, None],
                 lost_host: 0,
@@ -317,12 +293,20 @@ impl Inner {
             self.push(Entry::Resumed { cursor, session });
         }
         self.push_gaps(&gaps);
-        self.at_open = (self.queued_bytes, self.queued());
+        self.at_open = self.held();
     }
 
     /// Events in the queue, of both runs.
     fn queued(&self) -> usize {
         self.queues.iter().map(|q| q.len()).sum()
+    }
+
+    fn held(&self) -> Held {
+        Held {
+            bytes: self.queued_bytes,
+            events: self.queued(),
+            memory: self.queues.iter().map(|q| q.memory()).sum(),
+        }
     }
 
     /// Counted: events the queue holds, each costs memory without an item in it too.
@@ -340,8 +324,13 @@ impl Inner {
     /// so an honest device's next event finds less than that queued.
     fn overrun(&self) -> Option<Overrun> {
         let max = self.window_max();
-        let is_over = self.queued_bytes >= self.at_open.0.saturating_add(max)
-            || self.queued() >= self.at_open.1.saturating_add(max);
+        let (held, at_open) = (self.held(), &self.at_open);
+        let is_over = held.bytes >= at_open.bytes.saturating_add(max)
+            || held.events >= at_open.events.saturating_add(max)
+            || held.memory
+                >= at_open
+                    .memory
+                    .saturating_add(max.saturating_mul(MEMORY_PER_BYTE_MAX));
         (self.is_reliable() && is_over).then(|| Overrun::ReliableWindow {
             path: self.path.iter().map(|p| p.get().0).collect(),
             window: max,
@@ -401,12 +390,9 @@ impl Inner {
                         );
                         self.push(Entry::Gap(gap));
                     }
-                    self.push(Entry::Item {
-                        head,
-                        skip,
-                        run,
-                        bytes: data.to_vec(),
-                    });
+                    let seq = self.take_seq();
+                    self.queued_bytes += data.len();
+                    self.queues[i].push_item(seq, head, skip, data);
                 }
                 if backfill_done {
                     self.push(Entry::BackfillDone);
@@ -556,12 +542,17 @@ impl Inner {
         }
     }
 
-    fn push(&mut self, entry: Entry) {
+    fn take_seq(&mut self) -> u64 {
         let seq = self.next_seq;
         self.next_seq += 1;
+        seq
+    }
+
+    fn push(&mut self, entry: Entry) {
+        let seq = self.take_seq();
         self.queued_bytes += entry.bytes();
         match entry.run() {
-            Some(run) => self.queues[run_index(run)].push_back((seq, entry)),
+            Some(run) => self.queues[run_index(run)].push(seq, entry),
             None if self.split => {
                 let copy = match &entry {
                     Entry::Resumed { cursor, session } => Entry::Resumed {
@@ -572,10 +563,10 @@ impl Inner {
                     Entry::Closed => Entry::Closed,
                     _ => unreachable!("events of a run"),
                 };
-                self.queues[1].push_back((seq, copy));
-                self.queues[0].push_back((seq, entry));
+                self.queues[1].push(seq, copy);
+                self.queues[0].push(seq, entry);
             }
-            None => self.queues[0].push_back((seq, entry)),
+            None => self.queues[0].push(seq, entry),
         }
     }
 
@@ -583,13 +574,13 @@ impl Inner {
     fn pop(&mut self, run: Option<Run>) -> Option<Entry> {
         let i = match run {
             Some(run) => run_index(run),
-            None => match (self.queues[0].front(), self.queues[1].front()) {
-                (Some((a, _)), Some((b, _))) => usize::from(b < a),
+            None => match (self.queues[0].front_seq(), self.queues[1].front_seq()) {
+                (Some(a), Some(b)) => usize::from(b < a),
                 (None, Some(_)) => 1,
                 _ => 0,
             },
         };
-        let (_, entry) = self.queues[i].pop_front()?;
+        let entry = self.queues[i].pop()?;
         self.queued_bytes -= entry.bytes();
         if let Entry::Item { head, bytes, .. } = &entry {
             self.rx.delivered(head, bytes.len());
@@ -1159,6 +1150,68 @@ mod tests {
         };
         assert_eq!((gap.at, gap.at + gap.units), (at, 2 * sent));
         assert_eq!(gap.cause, Cause::Host);
+    }
+
+    /// A reliable stream without a reader.
+    fn unread() -> Arc<Shared> {
+        let config = PositionedConfig {
+            delivery: ww_self::Delivery::Reliable,
+            ack_mode: AckMode::OnReceive,
+            window: DEFAULT_WINDOW,
+            queue_bytes: DEFAULT_STREAM_QUEUE_BYTES,
+            max_age_us: None,
+            compression: false,
+        };
+        let shared = Shared::new(vec![], config);
+        let opened = Opened {
+            session: 1,
+            oldest: 0,
+            live_from: 0,
+            resume_from: None,
+        };
+        shared.lock().opened(None, &opened, None);
+        shared
+    }
+
+    /// An honest device's events of one byte fill the window, in a small multiple of its memory (CLT-133).
+    #[test]
+    fn a_window_of_tiny_events_takes_little_memory() {
+        let shared = unread();
+        let mut inner = shared.lock();
+        let window = u64::from(DEFAULT_WINDOW);
+        for pos in 0..window {
+            inner
+                .on_item(StreamHead::at(pos), &[1])
+                .expect("within the window");
+        }
+        let held = inner.held();
+        assert_eq!(held.bytes, window as usize);
+        assert!(held.memory <= 4 * window as usize, "{held:?}");
+        let past = inner.on_item(StreamHead::at(window), &[1]);
+        assert!(matches!(past, Err(Overrun::ReliableWindow { .. })));
+    }
+
+    /// Events of one byte that each report a loss cost more than their data: the memory ends the link (CLT-133).
+    #[test]
+    fn a_flood_of_gaps_ends_at_the_memory_limit() {
+        let shared = unread();
+        let mut inner = shared.lock();
+        let limit = MEMORY_PER_BYTE_MAX * DEFAULT_WINDOW as usize;
+        let mut pos = 1;
+        let overrun = loop {
+            let head = StreamHead {
+                lost: Some(1),
+                ..StreamHead::at(pos)
+            };
+            if let Err(overrun) = inner.on_item(head, &[1]) {
+                break overrun;
+            }
+            pos += 2;
+        };
+        assert!(matches!(overrun, Overrun::ReliableWindow { .. }));
+        let held = inner.held();
+        assert!(held.memory < limit + 1024, "{held:?}");
+        assert!(held.bytes < DEFAULT_WINDOW as usize / 2, "{held:?}");
     }
 
     /// A device may repeat `Close` for as long as the handle lives.

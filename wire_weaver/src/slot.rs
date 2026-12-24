@@ -428,7 +428,8 @@ pub struct MountCell {
 #[derive(Default)]
 struct CellState {
     backend: Option<Arc<dyn MountBackend>>,
-    /// Streams of [MountBackend::presence_changes], sent each new backend; dropped streams' senders go on the next.
+    /// Streams of [MountBackend::presence_changes], sent each new backend; dropped streams' senders go when
+    /// one opens and on each new backend.
     watchers: Vec<UnboundedSender<Option<Arc<dyn MountBackend>>>>,
 }
 
@@ -506,6 +507,8 @@ impl MountBackend for MountCell {
     fn presence_changes(&self) -> ItemStream<MountPresenceOwned> {
         let (tx, changed) = futures_channel::mpsc::unbounded();
         let mut state = self.lock();
+        // a sender keeps the last waker of its stream, and with it the task that read it (SRV-114)
+        state.watchers.retain(|watcher| !watcher.is_closed());
         state.watchers.push(tx);
         Box::pin(CellChanges {
             changed,
@@ -635,6 +638,18 @@ mod tests {
             }
         }
         panic!("the request never finished");
+    }
+
+    #[test]
+    fn dropped_presence_streams_leave_the_cell() {
+        let cell = MountCell::new();
+        let kept = cell.presence_changes();
+        for _ in 0..100 {
+            drop(cell.presence_changes());
+        }
+        // the kept stream's and at most the last dropped one's
+        assert!(cell.lock().watchers.len() <= 2);
+        drop(kept);
     }
 
     #[test]

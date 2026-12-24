@@ -24,7 +24,7 @@ use ww_device::{
 
 use crate::authorize::Authorization;
 use crate::backend::Backend;
-use crate::lifecycle::{Lifecycle, Running, Stage};
+use crate::lifecycle::{Lifecycle, Running, Stage, Watch};
 use crate::mount::MountRoutes;
 use crate::outbox::{Outbox, OutboxSink};
 use crate::pump::{PumpSetOps, Pumps};
@@ -304,6 +304,8 @@ struct Conn<'a, Tx, Rx, C, S> {
     buffer_len_max: usize,
     limits: Limits,
     life: &'a Lifecycle,
+    /// Wakes this connection when the server's stage changes.
+    watch: Watch<'a>,
     /// The server's stage as this connection last saw it.
     stage: Stage,
     /// The server's hook, global paths into mount slots (SRV-78) and trusted forwarders.
@@ -350,13 +352,14 @@ impl<Tx: MessageTx, Rx: MessageRx, C: Clock, S: PumpSetOps> Conn<'_, Tx, Rx, C, 
                 None => pending().await,
             }
         });
-        let (outbox, life, known, pumps) = (self.outbox, self.life, self.stage, self.pumps);
+        let (outbox, known, pumps) = (self.outbox, self.stage, self.pumps);
+        let watch = &mut self.watch;
         let pump_buffer = &mut self.pump_buffer;
         // when a pump's open batch is due without another item, and the timer of that time
         let mut pump_wake = None;
         let mut pump_timer = pin!(None);
         poll_fn(|cx| {
-            let stage = life.watch(cx);
+            let stage = watch.stage(cx);
             if stage > known {
                 return Poll::Ready(Step::Stage(stage));
             }
@@ -972,6 +975,7 @@ pub(crate) async fn run<M: MakeBackend>(
         buffer_len_max,
         limits,
         life,
+        watch: life.watch(),
         stage: Stage::Run,
         checks: checks.clone(),
         forwarder,

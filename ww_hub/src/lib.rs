@@ -23,6 +23,7 @@ pub mod client;
 mod device;
 mod devices;
 mod envelope;
+mod forwards;
 mod locked;
 mod sync;
 mod tunnel;

@@ -3,7 +3,9 @@
 
 use super::*;
 use crate::client::positioned::{PositionedConfig, Shared};
-use crate::event_loop::command::{LoopbackParams, StreamOpenHook, TestProgress};
+use crate::event_loop::command::{
+    ForwardSink, Forwarded, LoopbackParams, StreamOpenHook, TestProgress,
+};
 use crate::event_loop::event_queue::event_queue;
 use crate::event_loop::event_queue::{EventReceiver, EventSender, bulk_queue, events_max};
 use crate::{AckMode, DEFAULT_STREAM_QUEUE_BYTES, DEFAULT_WINDOW, Overrun, RawStreamEvent};
@@ -293,4 +295,57 @@ async fn reliable_stream_past_its_window_ends_the_link() {
     p.settle(now);
     let path = vec![STREAM];
     assert_eq!(overrun(&mut p), Overrun::ReliableWindow { path, window });
+}
+
+/// A forward sink that takes two messages, and says what overrun it heard of.
+struct FullAfterTwo(u32, mpsc::UnboundedSender<Overrun>);
+
+impl ForwardSink for FullAfterTwo {
+    fn forward(&mut self, _: Forwarded) -> Result<(), Overrun> {
+        self.0 += 1;
+        match self.0 {
+            ..=2 => Ok(()),
+            _ => Err(Overrun::HubFlood { limit: 2 }),
+        }
+    }
+
+    fn overrun(&mut self, overrun: &Overrun) {
+        self.1.send(overrun.clone()).expect("the test listens");
+    }
+}
+
+/// The hub's side (SRV-113): the sink's bound ends the link, for each kind of message, and the sink hears it.
+#[tokio::test(start_paused = true)]
+async fn device_that_overruns_the_forward_sink_loses_the_link() {
+    let echo = |p: &mut Pair, now| {
+        let mut buf = [0; 64];
+        let echo = Message::DeviceLoopback {
+            repeat: 0,
+            seq: 1,
+            data: &[],
+        };
+        let (kind, message) = echo.encode(&mut buf).expect("fits");
+        p.rx.handle(now, RxInput::Message { kind, message });
+    };
+    let event = |p: &mut Pair, now| data(p, now, &[1]);
+    let sends: [fn(&mut Pair, Instant); 2] = [event, echo];
+    for send in sends {
+        let (mut p, now) = up();
+        let (heard_tx, mut heard) = mpsc::unbounded_channel();
+        let sink = Box::new(FullAfterTwo(0, heard_tx));
+        p.cmd(now, Command::ForwardSink { sink });
+        for _ in 0..2 {
+            send(&mut p, now);
+        }
+        p.settle(now);
+        assert!(!p.rx_exited, "within the bound");
+        send(&mut p, now);
+        p.settle(now);
+        let why = Overrun::HubFlood { limit: 2 };
+        assert_eq!(overrun(&mut p), why);
+        assert_eq!(heard.try_recv().ok(), Some(why.clone()));
+        let error = crate::Error::DeviceOverrun(why.clone()).into();
+        let gap = crate::GapReason::from_error(&error);
+        assert_eq!(gap, crate::GapReason::DeviceOverrun(Some(why)));
+    }
 }

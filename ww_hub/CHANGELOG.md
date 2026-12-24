@@ -4,6 +4,8 @@
 
 ### Fixes
 
+- A device that floods the hub loses its link, and its programs hear `GapReason::DeviceOverrun` (SRV-113).
+- A client that floods the hub or leaves its answers unread loses its own tunnel, not the device (SRV-113).
 - The hub hears a CAN node that joins right after it opened the bus (CBUS-22).
 - The hub closes its CAN buses before it lets go of their adapters, so an adapter gets its settings back (CBUS-22).
 - A CAN bus stays open for its nodes, and counts as closed only once its interface is let go (CBUS-22).

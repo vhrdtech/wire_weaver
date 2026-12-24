@@ -13,6 +13,7 @@ use tracing::{debug, info, warn};
 use wire_weaver::ww_version::{ApiHash, ApiHashPair, CompactVersion, GlobalTypeId};
 use wire_weaver_client::DeviceApiInfo;
 use wire_weaver_client::in_process::TokioClock;
+use wire_weaver_client::ww_self;
 use ww_byte_stream::{MessageReader, MessageWriter};
 use ww_device::link::{Received, Transmit};
 use ww_device::ww_link::{DisconnectReason, Kind, PEER_TIMEOUT_MS, PING_INTERVAL_MS};
@@ -27,6 +28,19 @@ use crate::device::{DeviceHandle, ToDevice};
 /// that doesn't read must not hold up the device or the other clients). Replies and sidebands are never dropped.
 pub(crate) const QUEUE_DATA_BYTES: usize = 1024 * 1024;
 
+/// Everything queued for one client that can't be dropped (replies, sidebands), as [cost] counts it: the introspection
+/// data of the largest API a device may have, and the data limit once more. A client that reads never gets there; one
+/// that doesn't, or asks on and on, loses its tunnel (SRV-113).
+pub(crate) const KEPT_BYTES_MAX: usize = ww_self::compressed::MAX_LEN + QUEUE_DATA_BYTES;
+
+/// Stream events queued for one client, however short they are: their places take no more than [QUEUE_DATA_BYTES].
+const QUEUE_DATA_EVENTS_MAX: usize = QUEUE_DATA_BYTES / size_of::<Item>();
+
+/// What a queued message takes: its bytes and its place in the queue.
+pub(crate) const fn cost(bytes: &[u8]) -> usize {
+    bytes.len() + size_of::<Item>()
+}
+
 /// A seq can grow from 1 to 5 bytes on the way to the device: a client is told the device takes this much less.
 const SEQ_GROWTH: usize = 4;
 
@@ -37,6 +51,8 @@ type Item = (u8, Vec<u8>, bool);
 pub(crate) struct TunnelQueue {
     inner: Mutex<QueueInner>,
     notify: Notify,
+    /// The tunnel ends now, see [TunnelQueue::cut]
+    cut: Notify,
     /// Messages read from the client and handed to the device so far, for a live move back (CLT-98)
     handed: tokio::sync::watch::Sender<u64>,
 }
@@ -45,7 +61,12 @@ pub(crate) struct TunnelQueue {
 struct QueueInner {
     items: VecDeque<Item>,
     data_bytes: usize,
+    data_events: usize,
+    /// The [cost] of the replies and sidebands queued
+    kept_bytes: usize,
     dropped: u64,
+    /// The client lost its tunnel, nothing is queued anymore
+    is_cut: bool,
     /// The device is gone: the client gets `Disconnect` once the items are out
     closed: bool,
     /// Why the device closed, when the `Disconnect` says so
@@ -57,23 +78,51 @@ impl TunnelQueue {
         Arc::new(TunnelQueue {
             inner: Mutex::new(QueueInner::default()),
             notify: Notify::new(),
+            cut: Notify::new(),
             handed: tokio::sync::watch::Sender::new(0),
         })
     }
 
-    /// An event the client waits for (a reply) or must not miss (a sideband): never dropped.
+    /// An event the client waits for (a reply) or must not miss (a sideband): never dropped. A client
+    /// [KEPT_BYTES_MAX] behind loses its tunnel.
     pub(crate) fn push(&self, kind: Kind, bytes: Vec<u8>) {
-        self.inner
-            .locked()
-            .items
-            .push_back((kind as u8, bytes, false));
+        let mut inner = self.inner.locked();
+        if inner.is_cut {
+            return;
+        }
+        inner.kept_bytes += cost(&bytes);
+        if inner.kept_bytes > KEPT_BYTES_MAX {
+            drop(inner);
+            return self.cut("it is behind with more answers than the hub keeps");
+        }
+        inner.items.push_back((kind as u8, bytes, false));
+        drop(inner);
         self.notify.notify_one();
+    }
+
+    /// Ends this client's tunnel without waiting for the client to read: what is queued is let go. The device and its
+    /// other clients go on.
+    pub(crate) fn cut(&self, why: &str) {
+        let mut inner = self.inner.locked();
+        if inner.is_cut {
+            return;
+        }
+        inner.is_cut = true;
+        inner.items = VecDeque::new();
+        drop(inner);
+        warn!("ww hub: a client loses its tunnel: {why}");
+        self.cut.notify_one();
     }
 
     /// Stream data or a property update: dropped when the client is [QUEUE_DATA_BYTES] behind.
     pub(crate) fn push_data(&self, bytes: Vec<u8>) {
         let mut inner = self.inner.locked();
-        if inner.data_bytes + bytes.len() > QUEUE_DATA_BYTES {
+        if inner.is_cut {
+            return;
+        }
+        if inner.data_bytes + bytes.len() > QUEUE_DATA_BYTES
+            || inner.data_events >= QUEUE_DATA_EVENTS_MAX
+        {
             inner.dropped += 1;
             if inner.dropped.is_power_of_two() {
                 warn!(
@@ -84,6 +133,7 @@ impl TunnelQueue {
             return;
         }
         inner.data_bytes += bytes.len();
+        inner.data_events += 1;
         inner.items.push_back((Kind::Data2 as u8, bytes, true));
         drop(inner);
         self.notify.notify_one();
@@ -114,26 +164,52 @@ impl TunnelQueue {
     }
 
     /// What is queued, and the reason to disconnect with once it is out if the device is gone.
-    fn take(&self) -> (Vec<Item>, Option<DisconnectReason>) {
+    pub(crate) fn take(&self) -> (Vec<Item>, Option<DisconnectReason>) {
         let mut inner = self.inner.locked();
         inner.data_bytes = 0;
+        inner.data_events = 0;
+        inner.kept_bytes = 0;
         let items = inner.items.drain(..).collect();
         let closed = inner.closed.then_some(match inner.why {
             Some(Closing::Lent) => DisconnectReason::Other(ww_byte_stream::DISCONNECT_LENT),
             Some(Closing::Moved) => DisconnectReason::Other(ww_byte_stream::DISCONNECT_MOVED),
+            Some(Closing::Overrun) => DisconnectReason::Other(ww_byte_stream::DISCONNECT_OVERRUN),
             None => DisconnectReason::RequestByUser,
         });
         (items, closed)
     }
 }
 
-/// Why the hub closes a device for one program, which its tunnels' `Disconnect` says.
+#[cfg(test)]
+impl TunnelQueue {
+    pub(crate) fn is_cut(&self) -> bool {
+        self.inner.locked().is_cut
+    }
+
+    pub(crate) fn is_empty(&self) -> bool {
+        self.inner.locked().items.is_empty()
+    }
+
+    /// Takes what comes until the device is closed: why it was.
+    pub(crate) async fn ended(&self) -> DisconnectReason {
+        loop {
+            if let (_, Some(why)) = self.take() {
+                return why;
+            }
+            self.notify.notified().await;
+        }
+    }
+}
+
+/// Why the hub closes a device, which its tunnels' `Disconnect` says.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Closing {
     /// Lent to a program outside the hub (SRV-32, `Claims::lend`)
     Lent,
     /// Moved into the process of the program behind the tunnels (CLT-97, `Claims::give`)
     Moved,
+    /// The device sent more than the hub keeps (SRV-113)
+    Overrun,
 }
 
 /// The device's link versions and hash, as its `DeviceInfo` says, for a client's link endpoint.
@@ -215,6 +291,7 @@ pub(crate) async fn serve(
     let mut writer = MessageWriter::new(tx);
     let mut scratch = vec![0u8; 512];
     let mut device_gone = false;
+    let mut is_cut = false;
     // what the device's task queued waits for the client's link: an adopted link's tunnel (CLT-44) has answers queued
     // before it connects
     let mut up = false;
@@ -278,6 +355,10 @@ pub(crate) async fn serve(
                 }
             },
             _ = timer => link.handle_timeout(clock.now()),
+            _ = queue.cut.notified() => {
+                is_cut = true;
+                break;
+            }
         }
         match link.poll_event() {
             Some(LinkEvent::Up) => {
@@ -302,11 +383,21 @@ pub(crate) async fn serve(
                 Transmit::Flush => {}
             }
         }
-        if writer.flush().await.is_err() || device_gone {
+        // a client that doesn't read holds the flush up
+        let flushed = tokio::select! {
+            flushed = writer.flush() => flushed,
+            _ = queue.cut.notified() => {
+                is_cut = true;
+                break;
+            }
+        };
+        if flushed.is_err() || device_gone {
             break;
         }
     }
-    let _ = writer.close().await;
+    if !is_cut {
+        let _ = writer.close().await;
+    }
     let dropped = queue.dropped();
     if dropped > 0 {
         info!(
@@ -350,5 +441,34 @@ mod tests {
             q.take().1,
             Some(DisconnectReason::Other(ww_byte_stream::DISCONNECT_MOVED))
         );
+    }
+
+    /// Events without data take their place in the queue: they are dropped too, and an answer still gets in.
+    #[test]
+    fn queue_bounds_events_without_data() {
+        let q = TunnelQueue::new();
+        for _ in 0..10 * QUEUE_DATA_EVENTS_MAX {
+            q.push_data(vec![]);
+        }
+        q.push(Kind::Data2, vec![2]);
+        assert_eq!(q.dropped(), 9 * QUEUE_DATA_EVENTS_MAX as u64);
+        assert_eq!(q.take().0.len(), QUEUE_DATA_EVENTS_MAX + 1);
+        assert!(!q.is_cut(), "a slow client keeps its tunnel");
+    }
+
+    /// The introspection data of the largest API, all at once, is within what a slow client may leave unread.
+    #[test]
+    fn queue_cuts_a_client_that_leaves_its_answers() {
+        let q = TunnelQueue::new();
+        q.push(Kind::Data2, vec![0; ww_self::compressed::MAX_LEN]);
+        assert!(!q.is_cut());
+        for _ in 0..2 {
+            q.push(Kind::Data2, vec![0; QUEUE_DATA_BYTES]);
+        }
+        assert!(q.is_cut());
+        q.push(Kind::Data2, vec![0]);
+        q.push_data(vec![0]);
+        assert!(q.is_empty(), "nothing is kept for it anymore");
+        assert_eq!(q.take().1, None, "the device goes on");
     }
 }

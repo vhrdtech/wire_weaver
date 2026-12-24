@@ -1,9 +1,9 @@
 use crate::event_loop::command::Command;
 use crate::event_loop::commander::TransportCommander;
-use crate::event_loop::event_queue::TryRecvError;
+use crate::event_loop::event_queue::{TryRecvError, events_max};
 use crate::event_loop::rx_dispatcher::{ResponseReceiver, StreamUpdateReceiver};
 use crate::rt::StdInstant as Instant;
-use crate::{Error, RawStreamEvent, StreamError};
+use crate::{DEFAULT_STREAM_QUEUE_BYTES, Error, RawStreamEvent, StreamError};
 use std::collections::VecDeque;
 use std::marker::PhantomData;
 use std::num::NonZeroU32;
@@ -949,7 +949,24 @@ impl<T> Sink<T> {
                 _ => {}
             }
         }
-        self.pending.push_back(ev);
+        keep_pending(&mut self.pending, ev);
+    }
+}
+
+/// Keep an event for the user. Sideband a user who only sends never takes is dropped past the bound of a plain
+/// stream's queue, and reported once (CLT-126).
+fn keep_pending(pending: &mut VecDeque<RawStreamEvent>, ev: RawStreamEvent) {
+    let max = events_max(DEFAULT_STREAM_QUEUE_BYTES, size_of::<RawStreamEvent>());
+    if !matches!(ev, RawStreamEvent::Sideband(_)) || pending.len() < max {
+        pending.push_back(ev);
+        return;
+    }
+    match pending.back_mut() {
+        Some(RawStreamEvent::Dropped { events, .. }) => *events += 1,
+        _ => pending.push_back(RawStreamEvent::Dropped {
+            events: 1,
+            bytes: 0,
+        }),
     }
 }
 
@@ -1078,5 +1095,27 @@ impl Sink<TailBytesOwned> {
     /// command queue is full.
     pub fn try_send_bytes(&mut self, bytes: &[u8]) -> Result<bool, StreamError> {
         self.try_send_raw(bytes, byte_units(bytes))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A user who only sends never takes the device's events.
+    #[test]
+    fn events_kept_for_the_user_are_bounded() {
+        let max = events_max(DEFAULT_STREAM_QUEUE_BYTES, size_of::<RawStreamEvent>());
+        let mut pending = VecDeque::new();
+        for _ in 0..max + 1000 {
+            let sync = RawStreamEvent::Sideband(StreamSideband::FrameSync);
+            keep_pending(&mut pending, sync);
+        }
+        assert_eq!(pending.len(), max + 1);
+        let dropped = RawStreamEvent::Dropped {
+            events: 1000,
+            bytes: 0,
+        };
+        assert_eq!(pending.back(), Some(&dropped));
     }
 }

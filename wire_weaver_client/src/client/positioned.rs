@@ -13,7 +13,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::Duration;
 use ww_client_server::ResourceIndex;
 
-use tracing::{debug, warn};
+use tracing::warn;
 use wire_weaver::shrink_wrap::DeserializeShrinkWrapOwned;
 use ww_client_server::{PathKindOwned, StreamSideband};
 use ww_stream::rx::{Gaps, Receiver, Verdict};
@@ -21,7 +21,8 @@ use ww_stream::{Opened, StreamCursor, StreamHead};
 
 use crate::client::batch::{Batch, BatchItem, ItemTime, Unpacker};
 use crate::event_loop::commander::TransportCommander;
-use crate::{Error, StreamError};
+use crate::event_loop::event_queue::events_max;
+use crate::{Error, Overrun, StreamError};
 
 pub use wire_weaver::stream::Session;
 pub use ww_si::Second;
@@ -190,6 +191,8 @@ pub(crate) struct Inner {
     queues: [VecDeque<(u64, Entry)>; 2],
     next_seq: u64,
     queued_bytes: usize,
+    /// Reliable: what was queued at the last open or resume, bytes and events. The device's window starts anew then
+    at_open: (usize, usize),
     /// Split into a live and a backfill half: events of no run go into both queues
     split: bool,
     /// Units dropped since the last item that fit, per run (counted streams), reported as one gap
@@ -233,6 +236,7 @@ impl Shared {
                 queues: [VecDeque::new(), VecDeque::new()],
                 next_seq: 0,
                 queued_bytes: 0,
+                at_open: (0, 0),
                 split: false,
                 host_gap: [None, None],
                 lost_host: 0,
@@ -313,10 +317,39 @@ impl Inner {
             self.push(Entry::Resumed { cursor, session });
         }
         self.push_gaps(&gaps);
+        self.at_open = (self.queued_bytes, self.queued());
     }
 
-    /// An event of this stream arrived.
-    pub(crate) fn on_item(&mut self, head: StreamHead, data: &[u8]) {
+    /// Events in the queue, of both runs.
+    fn queued(&self) -> usize {
+        self.queues.iter().map(|q| q.len()).sum()
+    }
+
+    /// Counted: events the queue holds, each costs memory without an item in it too.
+    fn entries_max(&self) -> usize {
+        events_max(self.config.queue_bytes, size_of::<(u64, Entry)>())
+    }
+
+    /// Reliable: what a device may send that hears no `Ack`, in bytes and in events (a byte each at least). Its first
+    /// grant is its own choice, up to [DEFAULT_WINDOW].
+    fn window_max(&self) -> usize {
+        self.config.window.max(DEFAULT_WINDOW) as usize
+    }
+
+    /// Reliable: the device sent on past its window. It sends an event only while less than the window is on the way,
+    /// so an honest device's next event finds less than that queued.
+    fn overrun(&self) -> Option<Overrun> {
+        let max = self.window_max();
+        let is_over = self.queued_bytes >= self.at_open.0.saturating_add(max)
+            || self.queued() >= self.at_open.1.saturating_add(max);
+        (self.is_reliable() && is_over).then(|| Overrun::ReliableWindow {
+            path: self.path.iter().map(|p| p.get().0).collect(),
+            window: max,
+        })
+    }
+
+    /// An event of this stream arrived. Err: the device sent more than the stream allows, its link ends.
+    pub(crate) fn on_item(&mut self, head: StreamHead, data: &[u8]) -> Result<(), Overrun> {
         match self.rx.on_item(&head) {
             Verdict::Accept {
                 run,
@@ -341,12 +374,16 @@ impl Inner {
                         if backfill_done {
                             self.push(Entry::BackfillDone);
                         }
-                        return;
+                        return Ok(());
                     }
                 };
                 self.flush_codec_gap(i);
-                let reliable = self.is_reliable();
-                if !reliable && self.queued_bytes + data.len() > self.config.queue_bytes {
+                if let Some(overrun) = self.overrun() {
+                    return Err(overrun);
+                }
+                let is_full = self.queued_bytes + data.len() > self.config.queue_bytes
+                    || self.queued() >= self.entries_max();
+                if !self.is_reliable() && is_full {
                     // plain drop-newest: reported as one gap once an item fits again
                     let gap = self.host_gap[i].get_or_insert(ww_stream::rx::Gap {
                         run,
@@ -357,10 +394,6 @@ impl Inner {
                     gap.units = head.end() - gap.at;
                     self.lost_host += head.units - skip;
                 } else {
-                    if self.queued_bytes + data.len() > self.config.queue_bytes {
-                        // a reliable device never has more in flight than the window
-                        debug!("reliable stream {:?}: queue above its window", self.path);
-                    }
                     if let Some(gap) = self.host_gap[i].take() {
                         warn!(
                             "stream {:?}: host queue full, dropped {} units at {}",
@@ -390,6 +423,7 @@ impl Inner {
             }
             Verdict::Duplicate | Verdict::Late | Verdict::OutOfOrder | Verdict::NotOpen => {}
         }
+        Ok(())
     }
 
     /// Sideband from the device.
@@ -399,7 +433,8 @@ impl Inner {
                 let gaps = self.rx.on_query(sent.0, backfill.map(|b| b.0));
                 self.push_gaps(&gaps);
             }
-            StreamSideband::Close => {
+            // once: a device may repeat it for as long as the handle lives
+            StreamSideband::Close if !self.device_closed => {
                 self.device_closed = true;
                 self.rx.close();
                 self.push(Entry::Closed);
@@ -510,6 +545,13 @@ impl Inner {
                 "stream {:?}: {} units lost at {} ({:?}, {:?} run)",
                 self.path, gap.units, gap.at, gap.cause, gap.run
             );
+            if !self.is_reliable() && self.queued() >= self.entries_max() {
+                // no place: part of the one gap reported once an item fits again
+                let host_gap = self.host_gap[run_index(gap.run)].get_or_insert(*gap);
+                host_gap.cause = Cause::Host;
+                host_gap.units = (gap.at + gap.units).saturating_sub(host_gap.at);
+                continue;
+            }
             self.push(Entry::Gap(*gap));
         }
     }
@@ -579,7 +621,7 @@ impl Inner {
             late: rx.late,
             out_of_order: rx.out_of_order,
             resend_requests: rx.resend_requests,
-            queued: self.queues.iter().map(|q| q.len()).sum(),
+            queued: self.queued(),
             queued_bytes: self.queued_bytes,
         }
     }
@@ -1010,13 +1052,13 @@ mod tests {
         };
         inner.opened(None, &opened(1), None);
         for pos in 0..100 {
-            inner.on_item(StreamHead::at(pos), &[0; 8]);
+            inner.on_item(StreamHead::at(pos), &[0; 8]).unwrap();
         }
         assert!(inner.host_gap[0].is_some());
         inner.disconnected(true);
         let cursor = inner.cursor();
         inner.opened(cursor, &opened(2), None);
-        inner.on_item(StreamHead::at(0), &[0; 8]);
+        inner.on_item(StreamHead::at(0), &[0; 8]).unwrap();
         let got = entries(&mut inner);
         assert!(got[2].contains("at: 2, units: 98, cause: Host"), "{got:?}");
         assert!(got[3].starts_with("Disconnected"), "{got:?}");
@@ -1053,7 +1095,7 @@ mod tests {
             if i == 10 {
                 continue; // lost on the link
             }
-            inner.on_item(head, &buf[..n]);
+            inner.on_item(head, &buf[..n]).unwrap();
         }
         let mut items = vec![];
         let mut gaps = vec![];
@@ -1081,5 +1123,52 @@ mod tests {
         let stats = inner.stats();
         assert_eq!(stats.lost_codec, at(first_back) - at(11));
         assert_eq!(stats.lost_link, len(10));
+    }
+
+    /// Items without data and gaps cost memory too (CLT-126): past the bound they are one gap of the host's.
+    #[test]
+    fn counted_queue_is_bounded_in_entries() {
+        let shared = counted(16);
+        let mut inner = shared.lock();
+        let opened = Opened {
+            session: 1,
+            oldest: 0,
+            live_from: 0,
+            resume_from: None,
+        };
+        inner.opened(None, &opened, None);
+        let max = inner.entries_max();
+        // every second unit is lost on the link: a gap and an item each
+        let sent = 2 * max as u64;
+        for i in 0..sent {
+            inner.on_item(StreamHead::at(2 * i + 1), &[]).unwrap();
+        }
+        assert_eq!(inner.queued(), max);
+        // read: what was dropped is one gap up to the last item sent, no unit is missing
+        let mut at = 0;
+        while let Some(entry) = inner.pop(None) {
+            at = match entry {
+                Entry::Item { head, .. } => head.end(),
+                Entry::Gap(gap) => gap.at + gap.units,
+                other => panic!("{other:?}"),
+            };
+        }
+        inner.flush_host_gaps();
+        let Some(Entry::Gap(gap)) = inner.pop(None) else {
+            panic!("a gap");
+        };
+        assert_eq!((gap.at, gap.at + gap.units), (at, 2 * sent));
+        assert_eq!(gap.cause, Cause::Host);
+    }
+
+    /// A device may repeat `Close` for as long as the handle lives.
+    #[test]
+    fn repeated_close_is_queued_once() {
+        let shared = counted(16);
+        let mut inner = shared.lock();
+        for _ in 0..1000 {
+            inner.on_sideband(StreamSideband::Close);
+        }
+        assert_eq!(entries(&mut inner), ["Closed"]);
     }
 }

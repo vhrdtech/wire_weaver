@@ -94,6 +94,7 @@ pub(crate) fn is_link_gone(e: &Error) -> bool {
             | Error::CmdTxDropped
             | Error::ExitRequested
             | Error::NoPingFromDevice
+            | Error::DeviceOverrun(_)
     )
 }
 

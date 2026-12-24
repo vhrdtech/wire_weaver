@@ -1319,6 +1319,13 @@ impl TxCore {
                     self.on_send_message(now, bytes, Waiter::NoReply, None);
                 }
             }
+            ToTx::StreamAnswer(bytes) => {
+                self.output
+                    .push_back(TxOutput::ToRx(ToRx::StreamAnswerTaken));
+                if self.phase == Phase::Up {
+                    self.on_send_message(now, bytes, Waiter::NoReply, None);
+                }
+            }
             ToTx::Loopback { seq, len, intact } => {
                 if let Some(test) = self.loopback.as_mut() {
                     test.on_echo(now, seq, len, intact);
@@ -1449,13 +1456,10 @@ impl TxCore {
         info!("starting loopback test: {duration:?} per stage, {message_len} bytes per message");
         // what was written so far goes out before the test
         self.flush(now);
-        self.loopback = Some(LoopbackTest::new(
-            now,
-            duration,
-            message_len,
-            params,
-            progress_tx,
-        ));
+        let test = LoopbackTest::new(now, duration, message_len, params, progress_tx);
+        self.output
+            .push_back(TxOutput::ToRx(ToRx::LoopbackTest(Some(test.window()))));
+        self.loopback = Some(test);
         _ = self.drive_loopback_test(now, Status::Running);
     }
 
@@ -1471,6 +1475,10 @@ impl TxCore {
         for o in outs {
             match o {
                 TestOut::Send { repeat, seq, data } => {
+                    if repeat > 0 {
+                        self.output
+                            .push_back(TxOutput::ToRx(ToRx::LoopbackAsked(repeat)));
+                    }
                     self.send(&Message::Loopback {
                         repeat,
                         seq,
@@ -1485,6 +1493,8 @@ impl TxCore {
             info!("loopback test finished");
             // drops progress_tx, which tells the user it is over
             self.loopback = None;
+            self.output
+                .push_back(TxOutput::ToRx(ToRx::LoopbackTest(None)));
             self.send_held(now);
         }
         Ok(())

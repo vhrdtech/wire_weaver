@@ -109,6 +109,12 @@ pub(crate) struct LoopbackTest {
 }
 
 impl LoopbackTest {
+    /// Answers the test has on the way at most, whatever its stage.
+    pub fn window(&self) -> u32 {
+        let batches = self.p.batches_in_flight.saturating_mul(self.p.rx_batch);
+        batches.max(self.p.markers_in_flight)
+    }
+
     /// `message_len` is the size of each link message (header and data), at least [LOOPBACK_HEADER_LEN].
     pub fn new(
         now: Instant,

@@ -2,6 +2,7 @@
 
 ### Fixes
 
+- A link that ended because the device flooded the host counts as gone, like a lost one (CLT-126).
 - A property read or write refused with the API's own error raises `RemoteError` with its `value` (TOOL-27).
 - A Python int or float for a quantity is written in the narrowest number type, `u8` first (INT-30).
 

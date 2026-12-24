@@ -11,6 +11,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- Firmware that is a node of a Chorus bus asks other nodes, one or many at once (CLT-130). See `ww_device`.
+- Firmware's async client receives plain streams without an allocator (CLT-127). See `ww_device`.
 - The time master of a CAN bus is now its time leader, in names and docs (STD-51). See `ww_chorus`, `wire_weaver_client`.
 - A device or client that floods the hub loses its own link or tunnel, nobody else's (SRV-113). See `ww_hub`.
 - A device that floods its host loses the link with an error naming why (CLT-126). See `wire_weaver_client`.

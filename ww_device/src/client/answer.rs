@@ -4,7 +4,7 @@
 use wire_weaver::CommonError;
 use wire_weaver::shrink_wrap::{BufReader, BufWriter, DeserializeShrinkWrap, SerializeShrinkWrap};
 use ww_client_server::ErrorKindDiscriminants;
-use ww_client_server::util::{Reply, read_reply};
+use ww_client_server::util::{ErrorBytes, Reply, read_reply};
 
 use super::error::{Failure, without_text};
 use super::{CallError, Refusal};
@@ -12,7 +12,7 @@ use crate::fmt::warn;
 
 /// An answer, its values not decoded yet.
 #[derive(Debug)]
-pub(super) enum Returned<'i> {
+pub(crate) enum Returned<'i> {
     /// The value, or a whole `Result` where the method returns one.
     Value(&'i [u8]),
     /// The API's own error of a write.
@@ -25,15 +25,23 @@ pub(super) enum Returned<'i> {
 
 /// Reads an answer up to its value.
 pub(super) fn returned(event: &[u8]) -> Result<Returned<'_>, Failure> {
+    match read_reply(event) {
+        Ok((_, Reply::Ran(value))) => Ok(Returned::Value(value)),
+        Ok((_, Reply::Failed(error))) => failed(&error),
+        Ok((_, Reply::Other)) => Err(Failure::Malformed),
+        Err(e) => {
+            warn!("malformed answer: {:?}", e);
+            Err(Failure::Malformed)
+        }
+    }
+}
+
+/// What a failed request's error is.
+pub(crate) fn failed<'i>(error: &ErrorBytes<'i>) -> Result<Returned<'i>, Failure> {
     let read = || {
-        let error = match read_reply(event)?.1 {
-            Reply::Ran(value) => return Ok(Some(Returned::Value(value))),
-            Reply::Failed(error) => error,
-            Reply::Other => return Ok(None),
-        };
         let mut rd = BufReader::new(error.kind);
         let kind = rd.read_u8()?;
-        Ok(Some(
+        Ok(
             if kind == ErrorKindDiscriminants::UserBytes.discriminant() {
                 Returned::Own(rd.read_bytes()?)
             } else if kind == ErrorKindDiscriminants::Common.discriminant() {
@@ -44,11 +52,10 @@ pub(super) fn returned(event: &[u8]) -> Result<Returned<'_>, Failure> {
                     err_seq: error.err_seq,
                 })
             },
-        ))
+        )
     };
     match read() {
-        Ok(Some(returned)) => Ok(returned),
-        Ok(None) => Err(Failure::Malformed),
+        Ok(returned) => Ok(returned),
         Err::<_, wire_weaver::shrink_wrap::Error>(e) => {
             warn!("malformed answer: {:?}", e);
             Err(Failure::Malformed)
@@ -72,7 +79,7 @@ pub(super) fn cut(event: &[u8], buf: &mut [u8]) -> Option<usize> {
 }
 
 /// Decodes the values of an answer. `is_result`: the value is a whole `Result`.
-pub(super) fn decode<'i, T, E, D>(
+pub(crate) fn decode<'i, T, E, D>(
     returned: Returned<'i>,
     is_result: bool,
 ) -> Result<T, CallError<'i, E, D>>

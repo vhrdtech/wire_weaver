@@ -541,6 +541,31 @@ impl<
             peers: self.peers,
         }
     }
+
+    /// Asks other nodes of the bus (CLT-130) for the tasks that use `line`, a [BusCaller](crate::chorus::caller::BusCaller),
+    /// and hears what others publish into `listeners`, each a [Published](crate::chorus::caller::Published). All are
+    /// `static`s of the firmware. Comes after [with_chorus](Self::with_chorus), `with_discovery` and `with_time`.
+    ///
+    /// `event_scratch` must hold the longest request.
+    #[cfg(feature = "client")]
+    pub fn with_caller(
+        self,
+        line: &'a dyn crate::chorus::caller::BusLine,
+        listeners: &'a [&'a dyn crate::chorus::caller::Listener],
+    ) -> Server<'a, Tx, Rx, C, M, N, Q, crate::chorus::caller::Calling<'a, H>> {
+        Server {
+            link: self.link,
+            out: self.out,
+            rx: self.rx,
+            clock: self.clock,
+            scratch: self.scratch,
+            event_scratch: self.event_scratch,
+            medium: self.medium,
+            timed: self.timed,
+            bus: crate::chorus::caller::Calling::new(self.bus, line, listeners),
+            peers: self.peers,
+        }
+    }
 }
 
 impl<
@@ -778,7 +803,7 @@ impl<
             }
         };
         // a call that a task made is sent in the same round
-        let turn = self.peers.or_changed(turn);
+        let turn = self.bus.or_changed(self.peers.or_changed(turn));
         let urgent = self.out.tx.wait_urgent();
         match select4(self.rx.wait_message(), timer, turn, urgent).await {
             Either4::First(Ok(())) => Ready(ReadyKind::Message),

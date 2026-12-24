@@ -150,7 +150,10 @@ pub enum Answer<'a> {
     TooLong(u16),
     /// It was built for another line of the bus API or an older revision than the item: what it said is dropped.
     Incompatible(WireVersion),
-    /// It answered nothing yet, or did not say yet which bus API it was built for.
+    /// It answered, but not which bus API it was built for: a node without discovery refuses that, or the messages
+    /// were lost. What it said is dropped.
+    VersionUnknown,
+    /// It answered nothing yet.
     Missing,
 }
 
@@ -209,6 +212,11 @@ impl Entry {
 
     fn is_known(&self) -> bool {
         matches!(self.built, Built::Known(..))
+    }
+
+    /// Whether its info is to be read: it answered, and what it was built for is not known.
+    fn is_to_be_asked(&self) -> bool {
+        self.built == Built::Unknown && !matches!(self.said, Said::Nothing)
     }
 
     fn is_answered(&self) -> bool {
@@ -449,6 +457,25 @@ impl CallTable<'_> {
         Ok(Some(wr.finish()?.len()))
     }
 
+    /// Whether [poll_send](Self::poll_send) has something to send.
+    pub fn has_message(&self) -> bool {
+        match self.state.phase {
+            Phase::Idle => false,
+            Phase::Ready => true,
+            Phase::Sent => self.entries.iter().any(Entry::is_to_be_asked),
+        }
+    }
+
+    /// The bus API version `node` was built for, `None` as long as it is not known. A line or revision past 255 reads
+    /// as 255.
+    pub fn wire_of(&self, node: NodeId) -> Option<WireVersion> {
+        let is_it = |entry: &&Entry| entry.node.map(u32::from) == Some(node.0.0);
+        match self.entries.iter().find(is_it)?.built {
+            Built::Known(line, revision) => Some(WireVersion::new(line.into(), revision.into())),
+            Built::Unknown | Built::Asked => None,
+        }
+    }
+
     /// The next message for the bus, written to `out`: the request, then a read of the info of each node that answered
     /// and is not known. `None` when there is nothing to send.
     pub fn poll_send(&mut self, out: &mut [u8]) -> Option<Outgoing> {
@@ -469,9 +496,8 @@ impl CallTable<'_> {
                 })
             }
             Phase::Sent => {
-                let unknown = self.entries.iter_mut().find(|entry| {
-                    entry.built == Built::Unknown && !matches!(entry.said, Said::Nothing)
-                })?;
+                let mut entries = self.entries.iter_mut();
+                let unknown = entries.find(|entry| entry.is_to_be_asked())?;
                 unknown.built = Built::Asked;
                 let node = NodeId(UNib32(unknown.node?.into()));
                 let info = [ResourceIndex::new(UNib32(args::bus_node::INFO))];
@@ -647,7 +673,8 @@ impl CallTable<'_> {
         let bytes = &self.answers[index * self.answer_len..][..self.answer_len];
         let bytes = bytes.get(..entry.len.into());
         let answer = match (entry.built, entry.said) {
-            (Built::Unknown | Built::Asked, _) | (_, Said::Nothing) => Answer::Missing,
+            (_, Said::Nothing) => Answer::Missing,
+            (Built::Unknown | Built::Asked, _) => Answer::VersionUnknown,
             (Built::Known(line, revision), _) if !self.is_compatible(line, revision) => {
                 Answer::Incompatible(WireVersion::new(line.into(), revision.into()))
             }

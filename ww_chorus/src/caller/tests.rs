@@ -78,7 +78,10 @@ fn a_node_counts_once_its_version_is_known() {
         assert!(table.receive(node(3), &value(seq, &[5, 6])));
         if round == 0 {
             assert!(!table.is_complete(id), "its version is not known");
-            assert_eq!(table.answer(id, 0), Some((1, node(3), Answer::Missing)));
+            assert_eq!(
+                table.answer(id, 0),
+                Some((1, node(3), Answer::VersionUnknown))
+            );
             let info_seq = sent_seq(&mut table);
             assert!(table.receive(node(3), &value(info_seq, &info(WireVersion::new(1, 2)))));
         }

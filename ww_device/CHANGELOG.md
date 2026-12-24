@@ -17,6 +17,8 @@
 
 ### Features
 
+- `client::Stream`: a plain stream in a static ring; a full ring drops the newest items and counts them (CLT-127).
+- `chorus::caller::BusCaller` with `Server::with_caller`: a node calls, reads, writes and hears other nodes (CLT-130).
 - `client::Peer` and `client::Client`: the async client of firmware, its calls in a static pool, freed when dropped (CLT-14).
 - `Server::with_peers`: a board that serves calls other boards over the same medium (CLT-14).
 - `client::blocking` (feature `client`): the blocking client of firmware, over any packet line (CLT-14).

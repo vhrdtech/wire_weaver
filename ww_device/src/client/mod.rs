@@ -71,6 +71,8 @@ mod slot;
 )]
 pub mod stream;
 
+#[cfg(feature = "chorus")]
+pub(crate) use answer::{Returned, decode, failed};
 pub use call::{Call, Caller, InSlot, Owned, Reply};
 pub use client::{Client, Ready};
 pub use error::{CallError, DisconnectCause, Refusal};
@@ -81,6 +83,8 @@ pub use route::{NoRoutes, PATH_LEN_MAX, Route, RouteError, RouteList, RoutePath,
 pub use session::LinkConfig;
 #[cfg(feature = "client-streams")]
 pub use sink::{Sink, SinkFrom};
+#[cfg(feature = "chorus")]
+pub(crate) use slot::{WakerCell, Wakers};
 #[cfg(feature = "client-streams")]
 pub use stream::Stream;
 /// What the generated code of a client is written with.

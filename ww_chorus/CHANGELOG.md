@@ -15,6 +15,10 @@
 - `ChorusMessage` gains `Bulk`: an exhaustive `match` needs an arm for it (CBUS-7).
 - `ChorusMessage::At` has its time `t` as a `UnixMicros<u64>`, was a `ww_si::Second`: other bytes (EVO-106).
 
+### Features
+
+- `caller::CallTable`: a node asks other nodes without IO or an allocator; its storage is the caller's (CLT-130).
+
 ### Fixes
 
 - A time leader of a minute waits `HOLD` again also after a takeover from a silent leader (STD-51).

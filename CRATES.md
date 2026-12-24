@@ -81,6 +81,7 @@ This page lists the crates of the root workspace. The first table links each pub
 | [`blinky_py`](examples/blinky_py) | runtime | Python wheel of the blinky example client |
 | [`board_peers`](tests/board_peers) | runtime | Tests the async client of firmware (CLT-14): dropped calls, full slots, timeouts, lost links, and two boards that call each other on CAN |
 | [`board_peers_api`](tests/board_peers_api) | runtime | Test API of tests/board_peers: two boards that call each other, with a method answered later (CLT-14) |
+| [`board_sim`](tests/board_sim) | runtime | Harness of the tests of firmware clients: tasks and a clock without real time, a line that can be cut, a node on a simulated CAN bus |
 | [`book_examples`](tests/book_examples) | runtime | The examples catalogue of the book: its pages, and the checks that keep it complete |
 | [`book_outputs`](tests/book_outputs) | runtime | Golden outputs of the book's examples: a test writes what a reader would see into docs/generated/ and fails when the file is stale |
 | [`book_protocol`](tests/book_protocol) | runtime | Golden outputs of the Nomicon's protocol chapters: request and stream bytes, and a credit sink's exchange |
@@ -102,6 +103,8 @@ This page lists the crates of the root workspace. The first table links each pub
 | [`chorus_node_api`](tests/chorus_node_api) | runtime | Test APIs of tests/chorus: a joint and a torso board on the bus of chorus_bus_api (CBUS-3) |
 | [`client_docs`](tests/client_docs) | runtime | deny(missing_docs) check that the generated std client has a doc on every public item (TEST-47) |
 | [`client_docs_api`](tests/client_docs_api) | runtime | Fixture for the generated std client's own doc comments (TEST-47): a root method and an undocumented nested level |
+| [`client_routes`](tests/client_routes) | runtime | Tests streams, observed properties and sinks of the async client of firmware (CLT-127, CLT-128, CLT-129) |
+| [`client_routes_api`](tests/client_routes_api) | runtime | Test API of tests/client_routes: every kind of stream, observed property and sink (CLT-127, CLT-128, CLT-129) |
 | [`common_detail`](tests/common_detail) | runtime | Tests typed common-error details (API-80) through a generated server and the generated client |
 | [`common_detail_api`](tests/common_detail_api) | runtime | A device's common-error detail type (API-80) and a mounted stand-in trait that refuses with it |
 | [`common_error`](tests/common_error) | runtime | Tests common errors (STD-16) through a generated server, the generated client and the dynamic client |

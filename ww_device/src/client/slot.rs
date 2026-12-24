@@ -29,15 +29,15 @@ use super::error::Failure;
 const PARKED_MAX: usize = 4;
 
 /// A place for the task to wake.
-pub(super) struct WakerCell(Mutex<Cell<Option<Waker>>>);
+pub(crate) struct WakerCell(Mutex<Cell<Option<Waker>>>);
 
 impl WakerCell {
-    pub(super) const fn new() -> Self {
+    pub(crate) const fn new() -> Self {
         Self(Mutex::new(Cell::new(None)))
     }
 
     /// Keeps the waker of `cx` in place of the one before.
-    pub(super) fn set(&self, cx: &Context<'_>) {
+    pub(crate) fn set(&self, cx: &Context<'_>) {
         let old = critical_section::with(|cs| replace_waker(self.0.borrow(cs), cx.waker()));
         // dropped out here: that can run a destructor
         drop(old);
@@ -55,7 +55,7 @@ impl WakerCell {
     }
 
     /// Says whether there was a task.
-    pub(super) fn wake(&self) -> bool {
+    pub(crate) fn wake(&self) -> bool {
         let waker = critical_section::with(|cs| self.0.borrow(cs).take());
         let is_task = waker.is_some();
         if let Some(waker) = waker {
@@ -80,9 +80,9 @@ fn replace_waker(cell: &Cell<Option<Waker>>, new: &Waker) -> Option<Waker> {
 }
 
 /// Who waits for something of a whole pool: its loop, and tasks without a slot.
-pub(super) struct Wakers {
+pub(crate) struct Wakers {
     /// The loop: a request is ready, or a call was given up.
-    pub(super) driver: WakerCell,
+    pub(crate) driver: WakerCell,
     /// Tasks that wait for a free slot or for the link.
     parked: [WakerCell; PARKED_MAX],
     /// One of them was woken for a slot, and no other task made way for it yet.
@@ -90,7 +90,7 @@ pub(super) struct Wakers {
 }
 
 impl Wakers {
-    pub(super) const fn new() -> Self {
+    pub(crate) const fn new() -> Self {
         Self {
             driver: WakerCell::new(),
             parked: [const { WakerCell::new() }; PARKED_MAX],
@@ -99,12 +99,12 @@ impl Wakers {
     }
 
     /// Wakes the task of `cx` when a slot gets free or the link changes. `false`: there is no room to remember it.
-    pub(super) fn park(&self, cx: &Context<'_>) -> bool {
+    pub(crate) fn park(&self, cx: &Context<'_>) -> bool {
         self.parked.iter().any(|cell| cell.set_if_empty(cx))
     }
 
     /// Wakes the tasks that wait; says whether there were any.
-    pub(super) fn wake_parked(&self) -> bool {
+    pub(crate) fn wake_parked(&self) -> bool {
         self.parked
             .iter()
             .fold(false, |any, cell| cell.wake() | any)

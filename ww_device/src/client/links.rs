@@ -226,12 +226,17 @@ impl<'p, K, const SLOTS: usize, R: RouteList<'p>> PeerLink<'p, K, SLOTS, R> {
                         call_timeout: self.call_timeout,
                     });
                 }
-                if R::ROUTES
-                    && kind == Kind::Data2 as u8
-                    && self.session.is_up()
-                    && run::receive(self.routes.list(), now, message)
-                {
-                    return true;
+                if R::ROUTES && kind == Kind::Data2 as u8 && self.session.is_up() {
+                    match self.session.sideband_answer(message) {
+                        Some(waiter) if let Some(nth) = waiter.route() => {
+                            run::answered(self.routes.list(), now, nth, waiter.turn, message);
+                        }
+                        Some(waiter) => self.answer(now, waiter, message),
+                        None => {}
+                    }
+                    if run::receive(self.routes.list(), now, message) {
+                        return true;
+                    }
                 }
                 // the board can have said that it runs a request later
                 for (deadline, waiter) in self.session.deadlines() {

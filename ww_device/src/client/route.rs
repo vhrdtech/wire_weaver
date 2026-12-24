@@ -914,7 +914,14 @@ pub(super) mod run {
             return;
         };
         let door = route.door();
-        let end = match returned(event) {
+        // a handler can answer the open of a plain stream or sink with a sideband of its own
+        let sideband = read_routed(event).is_some_and(|routed| routed.kind == RoutedKind::Sideband);
+        let answer = if sideband {
+            Ok(Returned::Value(&[]))
+        } else {
+            returned(event)
+        };
+        let end = match answer {
             Ok(Returned::Value(value)) => {
                 door.set_stage(Stage::Open);
                 match route.opened(now, value) {

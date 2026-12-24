@@ -408,7 +408,8 @@ impl Board {
         sideband: StreamSideband,
     ) -> Option<StreamSideband> {
         self.sink_sideband("log", sideband);
-        None
+        // its answer to the open is a sideband event
+        Some(sideband)
     }
 
     async fn write_log(&mut self, _cx: &mut Context<'_, impl EventOut>, data: &TailBytes<'_>) {

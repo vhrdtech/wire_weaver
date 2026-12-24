@@ -60,22 +60,22 @@ const ROUTES: [RouteImage; 4] = [
     RouteImage {
         what: "a plain stream",
         feature: "client-stream",
-        limits: [11_800, 17_100],
+        limits: [12_000, 17_500],
     },
     RouteImage {
         what: "a reliable stream",
         feature: "client-reliable",
-        limits: [22_000, 35_400],
+        limits: [22_300, 35_800],
     },
     RouteImage {
         what: "an observed property",
         feature: "client-observe",
-        limits: [16_800, 24_100],
+        limits: [17_000, 24_500],
     },
     RouteImage {
         what: "a credit sink from flash",
         feature: "client-sink",
-        limits: [14_000, 19_300],
+        limits: [14_200, 19_700],
     },
 ];
 

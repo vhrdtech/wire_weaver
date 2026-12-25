@@ -230,7 +230,7 @@ pub(super) const IDS: [u32; 2] = [101, 102];
 pub(super) struct Bench {
     pub(super) bound: crate::Bound,
     pub(super) device: DeviceHandle,
-    queues: [Arc<TunnelQueue>; 2],
+    pub(super) queues: [Arc<TunnelQueue>; 2],
     /// The requests that reached the device
     pub(super) seen: mpsc::UnboundedReceiver<Vec<u8>>,
 }

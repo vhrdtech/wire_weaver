@@ -24,6 +24,7 @@
 - A hold goes on through a handover, a restart and a new connection of its program (SRV-118).
 - A claim or a lend of a device that takes nothing meets its holds without waiting for the device (SRV-118).
 - A claim respects a hold with a long time after a handover: the hub asks the device for its terms (SRV-118).
+- A write that waits in the hub while the hold of its program ends is refused, not sent after the safe state (SRV-118).
 - The registry names the board of a USB device whose API id does (SRV-112).
 - The hub shares a CAN bus between programs: it owns the interface, the allocator and the time (CBUS-22).
 - The registry keys a node of a shared CAN bus `can:<bus>:<unique id>`, kept when its node id changes (CBUS-22).

@@ -18,6 +18,7 @@
 
 ### Features
 
+- `client`: `take_hold`, `feed_hold` and `end_hold` on both firmware clients, with feature `lifecycle` (SRV-118).
 - Feature `lifecycle`: `Holds` and `Server::with_lifecycle` answer and end holds; no safe state is entered yet (SRV-118).
 - `client::hold::Held`: when firmware feeds a hold it has on another board (SRV-118).
 - `client::Stream`: plain, counted and reliable streams in a static ring; a full ring counts what it drops (CLT-127).

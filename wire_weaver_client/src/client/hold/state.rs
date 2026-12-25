@@ -460,7 +460,7 @@ fn reaches(held: &[ResourceIndex], path: &[ResourceIndex], kind: &RequestKindOwn
 }
 
 /// Whether `is` holds for everything a request of `kind` to `path` acts on at or under `level`, which it
-/// [reaches](reaches).
+/// [reaches]. What holds for a place must hold for all under it.
 fn all_targets(
     level: &[ResourceIndex],
     path: &[ResourceIndex],
@@ -468,6 +468,10 @@ fn all_targets(
     is: impl Fn(&[ResourceIndex]) -> bool,
 ) -> bool {
     match kind {
+        // what holds for the path holds for all its items: a range may name billions of them
+        RequestKindOwned::MultiCall { .. } | RequestKindOwned::MultiWrite { .. } if is(path) => {
+            true
+        }
         RequestKindOwned::MultiCall {
             multi_idx,
             in_each_array_id,
@@ -657,6 +661,7 @@ mod tests {
             "its second one is beside the child"
         );
         assert!(!allowed(&[0], each(u32::MAX)));
+        assert!(allowed(&[0, 1], each(u32::MAX)), "answered without a walk");
 
         // a lost one inside the child decides there
         let inside = hold(&registry, &[0, 1, 0], long_ago());

@@ -159,7 +159,7 @@ An array has places for 4 elements unless `hold_elements` in the `ww_codegen!` c
 
 The device can't protect an element without a place, so it doesn't let anybody drive one. Such an element refuses a hold
 and every request that changes something, also a write to a property that needs no hold. Reading works. The error names
-the element and `hold_elements`. Where the length of the array is known at build time, too few places fail the build.
+the element and `hold_elements`. Where the API labels the elements, more labels than places fail the build.
 
 The server struct hands out the table's gate. The generated code asks it before it runs a handler, which is how a
 level without its required hold refuses a write, with the [[common error]] `WrongState` and the reason "needs a hold":
@@ -359,6 +359,9 @@ between a fault and an injury or a fire. It doesn't replace any of these:
 These faults are not covered:
 
 - **A firmware that hangs.** The code that ends the hold doesn't run either. A watchdog has to reset the device.
+- **A handler that takes longer than the hold time.** One server runs the handlers and ends the holds, so on a device
+  with one server the safe state waits until the handler returns. Keep handlers short: start long work, and answer it
+  later with a [deferred](../api/methods.md#deferred) method.
 - **A failed output stage.** The device writes "off" to a transistor that no longer opens.
 - **Wrong values from a program that is alive.** The signs of life arrive, so the device sees no reason to act.
 - **A main loop that hangs while the library gives the signs.** Give them from the loop itself to cover it.

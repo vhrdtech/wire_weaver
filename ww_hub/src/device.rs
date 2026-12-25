@@ -1504,6 +1504,7 @@ impl State {
             bytes: envelope::with_placeholder(rest),
             tag,
             timeout: FORWARD_TIMEOUT,
+            check: None,
         })
     }
 
@@ -1513,6 +1514,7 @@ impl State {
             bytes,
             tag: HUB_OWN,
             timeout: FORWARD_TIMEOUT,
+            check: None,
         })
     }
 

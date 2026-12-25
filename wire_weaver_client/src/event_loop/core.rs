@@ -1420,6 +1420,7 @@ pub(crate) mod tests {
             bytes,
             tag: ForwardTag::Unanswered(0),
             timeout: Duration::from_secs(1),
+            check: None,
         };
         p.cmd(now, forward(request(&[1])));
         assert_eq!(p.tx.poll_timeout(), Some(now + Duration::from_millis(1)));
@@ -1892,6 +1893,7 @@ pub(crate) mod tests {
                 bytes: request(&[0xAA]),
                 tag: ForwardTag::Answered(5),
                 timeout: Duration::from_secs(1),
+                check: None,
             },
         );
         assert_eq!(
@@ -1923,6 +1925,7 @@ pub(crate) mod tests {
                 bytes: request(&[0xAA]),
                 tag: ForwardTag::Answered(7),
                 timeout: Duration::from_secs(1),
+                check: None,
             },
         );
         let sent = p.take_sent();
@@ -1968,6 +1971,7 @@ pub(crate) mod tests {
                 bytes: request(&[0xBB]),
                 tag: ForwardTag::Unanswered(9),
                 timeout: Duration::from_secs(1),
+                check: None,
             },
         );
         assert_eq!(p.take_sent()[0].payload, [0, 0xBB]);
@@ -1983,6 +1987,7 @@ pub(crate) mod tests {
                 bytes: request(&[0xCC]),
                 tag: ForwardTag::Answered(8),
                 timeout: Duration::from_secs(1),
+                check: None,
             },
         );
         p.timers(now + Duration::from_secs(1));

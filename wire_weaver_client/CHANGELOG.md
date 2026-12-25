@@ -2,6 +2,7 @@
 
 ### Breaking
 
+- `internal::Command::Forward` has a `check`, asked when the request goes out: add `check: None` (SRV-118).
 - The tag of `internal::Command::Forward` is a `ForwardTag`: `Some(n)` is `Answered(n)`, a request without an answer `Unanswered(n)` (SRV-118).
 - `BusTime::is_leader` and `leader` were `is_master` and `master` (STD-51).
 - `internal::ForwardSink::forward` returns `Result<(), Overrun>`: an `Err` ends the link (SRV-113).

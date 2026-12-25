@@ -140,6 +140,8 @@ pub enum Command {
         tag: ForwardTag,
         /// The seq is freed after this long without the last answer (and the [Forwarded::Failed] goes to the sink)
         timeout: Duration,
+        /// Asked at the moment the request would go out, which may be long after this command; None: it always may
+        check: Option<ForwardCheck>,
     },
     /// The program behind the forwarded requests of these tags is gone: each [Command::Forward] with a tag in the
     /// range that wasn't sent yet is dropped, a [ForwardTag::Answered] one with [Forwarded::Failed] and
@@ -405,6 +407,10 @@ impl ForwardSink for mpsc::UnboundedSender<Forwarded> {
     }
 }
 
+/// Whether a [Command::Forward] may still go out, see [Command::Forward::check]. With an error the request is dropped,
+/// and an answered one gets it with [Forwarded::Failed]. It runs in the event loop: it must not block.
+pub type ForwardCheck = Box<dyn Fn() -> Result<(), crate::Error> + Send + Sync>;
+
 /// What the event loop hands to a [Command::ForwardSink].
 #[derive(Debug)]
 pub enum Forwarded {
@@ -420,8 +426,8 @@ pub enum Forwarded {
     Event(Vec<u8>),
     /// Payload of a `Loopback` link message from the device.
     Loopback(Vec<u8>),
-    /// The [Command::Forward] with `tag` got no (last) answer: not sent (too long for the device, malformed), timed
-    /// out or the link went down.
+    /// The [Command::Forward] with `tag` got no (last) answer: not sent (too long for the device, malformed, refused by
+    /// its [ForwardCheck]), timed out or the link went down.
     Failed { tag: u64, error: crate::Error },
 }
 

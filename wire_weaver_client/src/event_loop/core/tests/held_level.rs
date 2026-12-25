@@ -108,3 +108,57 @@ async fn a_write_that_waits_for_the_link_is_not_sent_after_the_loss() {
     assert_eq!(sent(&mut p), [12]);
     assert_lost(on);
 }
+
+/// A forwarded request asks its sender's check when it goes out, not when it is handed over (the ww hub's holds).
+#[test]
+fn a_forwarded_request_is_checked_when_it_goes_out() {
+    use crate::event_loop::command::{ForwardTag, Forwarded};
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let now = Instant::now();
+    let mut p = Pair::new();
+    connect(&mut p, now);
+    let mut forwarded = super::send_order::forward_sink(&mut p, now);
+    p.tx.max_seq = 1;
+    let _first = write(&mut p, now, 1, 10);
+    assert_eq!(sent(&mut p), [10]);
+
+    let over = Arc::new(AtomicBool::new(false));
+    let mut forward = |tag, value: u8| {
+        let over = over.clone();
+        let bytes = request_at(Priority::NORMAL, &[1, value]);
+        let timeout = Duration::from_secs(1);
+        let check = move || {
+            if over.load(Ordering::Relaxed) {
+                Err(crate::Error::User("the hold is over".into()))
+            } else {
+                Ok(())
+            }
+        };
+        p.cmd(
+            now,
+            Command::Forward {
+                bytes,
+                tag,
+                timeout,
+                check: Some(Box::new(check)),
+            },
+        );
+    };
+    forward(ForwardTag::Answered(1), 11);
+    forward(ForwardTag::Answered(2), 12);
+
+    // one goes out while the hold is open, the other one waits until it is over
+    reply(&mut p, now, 1, &[0]);
+    assert_eq!(p.take_sent().len(), 1);
+    over.store(true, Ordering::Relaxed);
+    reply(&mut p, now, 1, &[0]);
+    assert!(p.take_sent().is_empty());
+    let mut failed = vec![];
+    while let Ok(event) = forwarded.try_recv() {
+        if let Forwarded::Failed { tag, error } = event {
+            failed.push((tag, error.to_string()));
+        }
+    }
+    assert_eq!(failed.len(), 1, "{failed:?}");
+    assert_eq!(failed[0].0, 2);
+}

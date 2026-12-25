@@ -124,8 +124,11 @@ describes the API as it was at one version.
 ```
 
 The first line names the change: compatible. `needs` says which versions the change requires: wire `w1.1` and
-crate 0.1.1 or later. Both are already written in `Cargo.toml`, so the last line says that the versions are bumped
-enough. A change that needs more than you wrote fails the check and names the versions to write.
+crate 0.1.1 or later. Both are already written in `Cargo.toml`, so the checker says that the version is bumped enough.
+A change that needs more than you wrote fails the check and names the versions to write.
+
+The note at the end is a hint and doesn't fail the check. These methods switch an output, and the API doesn't say what
+the device does with it when the host is gone. [When the host goes away](../advanced/lifecycle.md) explains how to say it.
 
 The checker belongs in the API crate's tests, so that `cargo test` and CI run it on every change. The API crate
 takes it as a development dependency:

@@ -6,18 +6,28 @@ use tests_common::{Fate, TestDevice, TestProcessEventsAsync};
 use tokio::time::sleep;
 use wire_weaver::lifecycle::Levels;
 use wire_weaver::prelude::*;
-use wire_weaver::shrink_wrap::DeserializeShrinkWrap;
+use wire_weaver::shrink_wrap::{DeserializeShrinkWrap, RefVec, SerializeShrinkWrap};
 use wire_weaver_cli::cmd::hold::{hold_while, take};
 use wire_weaver_cli::cmd::lifecycle::{TestReport, show, test_level, text};
 use wire_weaver_client::{ClientConfig, DynClient, DynResource};
 use ww_client_server::hold::{HoldEvent, HoldOp};
-use ww_client_server::{Request, RequestKind};
+use ww_client_server::{PathKind, Request, RequestKind};
 use ww_device::lifecycle::HoldTable;
 
-/// [Server], and, when `broken`, a bridge that ignores being switched off.
+/// What is wrong with the bridge of a [Tested] motor.
+#[derive(Clone, Copy, PartialEq)]
+enum Bridge {
+    Good,
+    /// Ignores being switched off.
+    StaysOn,
+    /// Refuses to be switched on.
+    Refuses,
+}
+
+/// [Server] with this bridge.
 struct Tested {
     server: Server,
-    broken: bool,
+    bridge: Bridge,
 }
 
 impl TestProcessEventsAsync for Tested {
@@ -31,12 +41,26 @@ impl TestProcessEventsAsync for Tested {
         out: &mut impl EventOut,
         medium: (),
     ) -> Result<&'a [u8], ShrinkWrapError> {
-        // the only one byte of zero written here is `motor.enabled = false`
-        if self.broken
-            && let Ok(request) = Request::from_ww_bytes(bytes)
-            && matches!(request.kind, RequestKind::Write { ref data } if data.0 == [0])
+        // the only one byte written here is `motor.enabled`
+        if let Ok(mut request) = Request::from_ww_bytes(bytes)
+            && let RequestKind::Write { data } = &request.kind
         {
-            return Ok(&[]);
+            match (self.bridge, data.0) {
+                (Bridge::StaysOn, [0]) => return Ok(&[]),
+                (Bridge::Refuses, [_]) => {
+                    // no such property: any refusal will do
+                    request.path_kind = PathKind::Absolute {
+                        path: RefVec::Slice { slice: &[] },
+                    };
+                    let mut buf = [0; 64];
+                    let bytes = request.to_ww_bytes(&mut buf)?;
+                    return self
+                        .server
+                        .process_request_from(origin, bytes, scratch, out, medium)
+                        .await;
+                }
+                _ => {}
+            }
         }
         self.server
             .process_request_from(origin, bytes, scratch, out, medium)
@@ -52,10 +76,10 @@ impl TestProcessEventsAsync for Tested {
     }
 }
 
-async fn start(path: &str, broken: bool) -> (TestDevice, DynClient) {
+async fn start(path: &str, bridge: Bridge) -> (TestDevice, DynClient) {
     let server = Tested {
         server: Server::with_holds(),
-        broken,
+        bridge,
     };
     let device = tests_common::start_device_async_udp(
         path,
@@ -90,7 +114,7 @@ async fn run_test(client: &DynClient, level: &str, set: &[&str]) -> TestReport {
 #[tokio::test(start_paused = true)]
 async fn a_level_that_keeps_its_promise_passes() {
     local(async {
-        let (_device, client) = start("lifecycle-ww-pass", false).await;
+        let (_device, client) = start("lifecycle-ww-pass", Bridge::Good).await;
         let report = run_test(&client, "motor", &[]).await;
         assert!(report.passed, "{report:?}");
         assert_eq!(report.checks.len(), 1);
@@ -103,7 +127,7 @@ async fn a_level_that_keeps_its_promise_passes() {
 #[tokio::test(start_paused = true)]
 async fn a_broken_safe_value_fails() {
     local(async {
-        let (_device, client) = start("lifecycle-ww-broken", true).await;
+        let (_device, client) = start("lifecycle-ww-broken", Bridge::StaysOn).await;
         let report = run_test(&client, "motor", &[]).await;
         assert!(!report.passed, "{report:?}");
         assert_eq!(report.checks[0].found.as_deref(), Some("true"));
@@ -116,7 +140,7 @@ async fn a_broken_safe_value_fails() {
 #[tokio::test(start_paused = true)]
 async fn a_value_that_was_never_moved_proves_nothing() {
     local(async {
-        let (_device, client) = start("lifecycle-ww-set", false).await;
+        let (_device, client) = start("lifecycle-ww-set", Bridge::Good).await;
         let report = run_test(&client, "supply[0]", &[]).await;
         assert!(!report.passed, "{report:?}");
         let why = report.checks[0].why.clone().unwrap_or_default();
@@ -128,10 +152,24 @@ async fn a_value_that_was_never_moved_proves_nothing() {
     .await;
 }
 
+/// An output may need other values before it can be switched on: the error names the option for them.
+#[tokio::test(start_paused = true)]
+async fn an_output_that_refuses_to_switch_names_set() {
+    local(async {
+        let (_device, client) = start("lifecycle-ww-refuses", Bridge::Refuses).await;
+        let yes = &mut |_: &str| Ok(true);
+        let refused = test_level(&client, "motor", &[], yes, &mut |_| {}).await;
+        let error = format!("{:#}", refused.expect_err("refused"));
+        assert!(error.contains("motor.enabled"), "{error}");
+        assert!(error.contains("--set PROPERTY=VALUE"), "{error}");
+    })
+    .await;
+}
+
 #[tokio::test(start_paused = true)]
 async fn nothing_is_driven_without_a_yes() {
     local(async {
-        let (_device, client) = start("lifecycle-ww-no", false).await;
+        let (_device, client) = start("lifecycle-ww-no", Bridge::Good).await;
         let mut asked = String::new();
         let refused = test_level(
             &client,
@@ -157,7 +195,7 @@ async fn nothing_is_driven_without_a_yes() {
 #[tokio::test(start_paused = true)]
 async fn show_lists_every_level() {
     local(async {
-        let (_device, client) = start("lifecycle-ww-show", false).await;
+        let (_device, client) = start("lifecycle-ww-show", Bridge::Good).await;
         let views = show(&client, None).await.expect("show");
         let paths: Vec<&str> = views.iter().map(|v| v.path.as_str()).collect();
         assert_eq!(paths, ["motor", "supply[0]", "supply[1]", "led"]);
@@ -177,7 +215,7 @@ async fn show_lists_every_level() {
 #[tokio::test(start_paused = true)]
 async fn two_lost_signs_of_life_do_not_lose_the_hold() {
     local(async {
-        let (device, client) = start("lifecycle-ww-feeds", false).await;
+        let (device, client) = start("lifecycle-ww-feeds", Bridge::Good).await;
         let bundle = client
             .device_introspect()
             .expect("introspection")
@@ -225,7 +263,7 @@ async fn two_lost_signs_of_life_do_not_lose_the_hold() {
 
 /// How the hold of the motor ends after a program that runs for some hold times and exits with `code`.
 async fn hold_ends_with(path: &str, code: i32) -> HoldEvent {
-    let (_device, client) = start(path, false).await;
+    let (_device, client) = start(path, Bridge::Good).await;
     let bundle = client
         .device_introspect()
         .expect("introspection")

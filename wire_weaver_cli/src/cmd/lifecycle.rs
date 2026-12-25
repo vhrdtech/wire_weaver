@@ -754,7 +754,12 @@ pub async fn test_level(
                 property
                     .write(&cmd, &ValueOwned::Bool(!safe))
                     .await
-                    .with_context(|| format!("writing {}", property.path()))?;
+                    .with_context(|| {
+                        format!(
+                            "writing {}: if it needs other values first, give them with --set PROPERTY=VALUE",
+                            property.path()
+                        )
+                    })?;
                 hold.feed().send().await?;
                 if read_bytes(property, &cmd).await? == promise.value {
                     not_moved.push(property.path().to_owned());

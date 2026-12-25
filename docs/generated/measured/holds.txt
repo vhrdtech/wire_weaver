@@ -1,0 +1,26 @@
+
+thumbv6m-none-eabi (Cortex-M0+), fw-z, sync
+  no declaration, with the feature lifecycle         548 B       0 B
+  one level that can be held                       22260 B     336 B
+  each level more                                    335 B     232 B
+  room for 64 bytes of the holder's values           536 B      64 B
+
+thumbv6m-none-eabi (Cortex-M0+), fw-z, use_async
+  no declaration, with the feature lifecycle        1480 B       0 B
+  one level that can be held                       22992 B     328 B
+  each level more                                    270 B     232 B
+  room for 64 bytes of the holder's values           532 B      64 B
+
+thumbv6m-none-eabi (Cortex-M0+), fw-3, sync
+  no declaration, with the feature lifecycle         852 B       0 B
+  one level that can be held                       36592 B     336 B
+  each level more                                   1468 B     232 B
+  room for 64 bytes of the holder's values          1420 B      64 B
+
+thumbv6m-none-eabi (Cortex-M0+), fw-3, use_async
+  no declaration, with the feature lifecycle        1756 B       0 B
+  one level that can be held                       36904 B     328 B
+  each level more                                   1346 B     232 B
+  room for 64 bytes of the holder's values          1368 B      64 B
+
+  first column flash, second static memory

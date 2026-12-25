@@ -198,7 +198,8 @@ the same table to every link of the device, so that a hold taken over USB counts
 ```
 
 One table serves up to four async servers. The third parameter of `Holds` changes this number, and `with_lifecycle`
-panics for a server too many. Blocking servers don't count.
+panics for a server too many. Blocking servers don't count. Make the servers once at the start of the firmware, not one
+for each connection.
 
 The hold times run in the server's own loop, also when no host is connected and when the medium is down.
 
@@ -217,6 +218,10 @@ the link.
 A dropped message shows at the host. The answer to a call can be missing although the call ran, and a plain [[stream]]
 loses items. A [[reliable stream]] sends them again, and an [[observed]] property sends its newest value as soon as the
 link takes it.
+
+On a slow medium, the 100 ms can be used up early in a long ramp. The answers to other programs then stop until the ramp
+is over, those to their signs of life included, and their clients take their own holds for lost. Give the levels of such
+a device a hold time that is longer than the longest ramp.
 
 A `blocking::Server` can't give up a send by itself, so its `with_lifecycle` compiles only when the driver implements
 `LimitWait`, which has two methods:

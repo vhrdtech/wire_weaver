@@ -121,6 +121,9 @@ pub trait Senders {
     type Key: FrameKey<Session = Self::Host>;
     /// What its session is known by.
     type Host: SessionKey;
+
+    /// See [PacketSource::session_started](crate::transport::PacketSource::session_started).
+    fn session_started(&mut self, _sender: Self::Key) {}
 }
 
 impl Senders for () {
@@ -507,6 +510,7 @@ where
         // every packet is checked for a hello before the framer sees it, see `FramedRx`
         if let Some(hello) = P::Framing::find_hello(packet) {
             self.rx.restart(key);
+            self.source_mut().session_started(key);
             let kind = ww_link::Kind::Hello as u8;
             let hello = hello.to_bytes();
             return self
@@ -533,6 +537,10 @@ where
                 .core
                 .receive(now, host, addressed, kind, message, backend);
             event = change.or(event);
+            // a medium without a hello frame of its own (CAN) sends it as any other message
+            if kind == ww_link::Kind::Hello as u8 {
+                self.source_mut().session_started(key);
+            }
         }
         event
     }

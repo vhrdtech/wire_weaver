@@ -8,6 +8,7 @@
 
 ### Features
 
+- `CanReceiver::session_started` and `RxCounts::forget`: a new session forgets the frame counts of its sender (TR-6).
 - `payload`: each kind's payload read and written by itself, so firmware links only the kinds it needs (CLT-14).
 - `payload::DeviceBrief`: the fields of `DeviceInfo` a client in firmware needs, the others left unread (CLT-14).
 - `UartFraming` and the frame lengths of a serial line, `UART_HOST_FRAME_LEN_MAX` and `UART_DEVICE_FRAME_LEN_MAX` (TR-7).

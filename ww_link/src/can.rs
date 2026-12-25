@@ -474,6 +474,19 @@ impl<const SOURCES: usize, const LEVELS: usize> RxCounts<SOURCES, LEVELS> {
         *entry = heard;
         Some(sequence)
     }
+
+    /// Forgets the counts of `source` in every class but `kept`. Its next frame in each of them is no repeat and shows
+    /// no gap.
+    pub fn forget(&mut self, source: u8, kept: u8) {
+        let Some(classes) = self.last.get_mut(usize::from(source)) else {
+            return;
+        };
+        for (class, last) in classes.iter_mut().enumerate() {
+            if class != usize::from(kept) {
+                *last = UNHEARD;
+            }
+        }
+    }
 }
 
 /// What a bus link receiver counted, see [CanReceiver]. Wrap around at `u32::MAX`.
@@ -587,6 +600,12 @@ impl<const SOURCES: usize, const LEVELS: usize, F: CanForm> CanReceiver<SOURCES,
     /// Counts `frames` the controller lost ([CanStats::rx_lost]).
     pub fn count_rx_lost(&mut self, frames: u32) {
         self.stats.rx_lost = self.stats.rx_lost.wrapping_add(frames);
+    }
+
+    /// Forgets the counts of `sender`, whose hello just arrived: it may have started again since its last frame, and
+    /// its counts with it. The counts of the hello's own class stay, so a repeat of the hello is still dropped.
+    pub fn session_started(&mut self, sender: CanSender) {
+        self.counts.forget(sender.source.get(), sender.class);
     }
 
     /// Whether a frame of `id` from `source` is for this receiver, see the [type docs](Self).
@@ -820,6 +839,21 @@ mod tests {
         assert_eq!(check(1, 63), Some(Sequence::Gap));
         assert_eq!(check(1, 0), Some(Sequence::Next));
         assert_eq!(counts.check(4, level(0), 0), None);
+    }
+
+    #[test]
+    fn a_new_session_forgets_the_counts_of_its_sender() {
+        let mut counts = RxCounts::<4, 3>::new();
+        let hello_class = priority_class::<3>(level(2)).0;
+        for (source, level_) in [(1, 2), (1, 7), (2, 7)] {
+            assert_eq!(counts.check(source, level(level_), 9), Some(Sequence::Next));
+        }
+        counts.forget(1, hello_class);
+        assert_eq!(counts.check(1, level(7), 9), Some(Sequence::Next));
+        assert_eq!(counts.check(1, level(2), 9), Some(Sequence::Duplicate));
+        assert_eq!(counts.check(2, level(7), 9), Some(Sequence::Duplicate));
+        // a source past the table has no counts
+        counts.forget(4, hello_class);
     }
 
     #[test]

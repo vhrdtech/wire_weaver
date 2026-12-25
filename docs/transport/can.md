@@ -716,9 +716,10 @@ These limits remain:
 - A sender's counts run per priority level, across all destinations. After exactly 64 frames to other nodes at the
   same level, a frame's count matches the last one heard, and the frame is dropped as a repeat. A request it belongs
   to is answered by its timeout.
-- A host starts its counts at random, so that its first frame after a restart is rarely taken for a repeat of its
-  last one. A node starts its counts at 0 after a reset. If the host last heard 0 from it, the node's first frame is
-  dropped.
+- A [[link session]] starts with a message that makes the receiver forget the sender's old counts, so no request or
+  answer of a new session is taken for a repeat. Bus messages have no session. A host starts its counts at random, so
+  its first bus message after a restart is dropped about one time in 64. A node starts its counts at 0 after a reset.
+  If the others last heard 0 from it, its first bus message is dropped.
 
 ## What only hardware can check
 

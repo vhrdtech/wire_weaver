@@ -412,7 +412,7 @@ impl<L: blocking::Line, C: blocking::Clock> blocking::Client<'_, L, C> {
     }
 
     /// Sends a sign of life when one is due, and waits for its answer. A sign without one is no error while the hold
-    /// may still be open. Call it from the main loop, more often than every third of the hold time.
+    /// may still be open. Call it from the main loop, more often than every quarter of the hold time.
     ///
     /// # Errors
     ///

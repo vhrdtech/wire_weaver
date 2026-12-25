@@ -145,6 +145,12 @@ pub trait BlockingWrite {
     /// Writes all the bytes, or puts them where an interrupt or DMA sends them from. Should fail eventually when the
     /// other side holds the line with flow control.
     fn write_all(&mut self, bytes: &[u8]) -> Result<(), Self::Error>;
+
+    /// How long the next writes may block, see
+    /// [blocking::PacketSink::limit_wait](crate::blocking::PacketSink::limit_wait).
+    fn limit_wait(&mut self, limit: Option<core::time::Duration>) {
+        let _ = limit;
+    }
 }
 
 /// [blocking::PacketSink] over the transmitter of a serial line. Received bytes go through a [Decoder], each packet
@@ -178,6 +184,10 @@ impl<W> BlockingUartSink<W> {
 impl<W: BlockingWrite> blocking::PacketSink for BlockingUartSink<W> {
     type Error = W::Error;
     type Framing = UartFraming;
+
+    fn limit_wait(&mut self, limit: Option<core::time::Duration>) {
+        self.line.limit_wait(limit);
+    }
 
     fn write_packet(&mut self, packet: &[u8]) -> Result<(), W::Error> {
         let mut encoder = Encoder::new(packet);

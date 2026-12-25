@@ -15,6 +15,7 @@
 
 use crate::link::SessionKey;
 use crate::time::Instant;
+use crate::timed::Unanswered;
 use crate::transport::Addressed;
 use wire_weaver::{CallContext, ConnectionId, NodeId, Priority};
 
@@ -153,6 +154,24 @@ pub trait BusRequests<K>: sealed::Sealed {
 
     /// Forgets every request that waits: the medium is gone.
     fn clear(&mut self);
+
+    /// Takes out one request that waits for its time and that `gone` names by its bytes, `None` once none is left
+    /// (SRV-118).
+    #[inline(always)]
+    fn forget_if(&mut self, _gone: &dyn Fn(&[u8]) -> bool) -> Option<Unanswered> {
+        None
+    }
+
+    /// The reply for the bus in `event`, the answer to a request that [forget_if](Self::forget_if) took out.
+    #[inline(always)]
+    fn dropped<'b>(
+        &mut self,
+        _request: Unanswered,
+        _event: &[u8],
+        _out: &'b mut [u8],
+    ) -> Option<BusReply<'b, K>> {
+        None
+    }
 }
 
 /// Turns the event of a handler that answers a request of the bus later into its reply, sealed as [BusRequests] is.
@@ -312,6 +331,7 @@ mod node {
     };
     use crate::can::TxStamp;
     use crate::time::Instant;
+    use crate::timed::Unanswered;
     use crate::transport::{Addressed, Destination};
     use core::time::Duration;
     use wire_weaver::shrink_wrap::UNib32;
@@ -970,6 +990,30 @@ mod node {
         fn clear(&mut self) {
             self.node.clear();
             self.wake = None;
+        }
+
+        fn forget_if(&mut self, gone: &dyn Fn(&[u8]) -> bool) -> Option<Unanswered> {
+            let (connection, waiting) = self.node.forget_if(gone)?;
+            Some(Unanswered {
+                connection,
+                seq: waiting.seq,
+                priority: waiting.priority,
+            })
+        }
+
+        fn dropped<'b>(
+            &mut self,
+            request: Unanswered,
+            event: &[u8],
+            out: &'b mut [u8],
+        ) -> Option<BusReply<'b, K>> {
+            let to = requester(request.connection)?;
+            let message = translate(event, out)?;
+            self.reply(Answer {
+                to,
+                priority: request.priority,
+                message,
+            })
         }
     }
 

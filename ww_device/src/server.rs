@@ -62,6 +62,47 @@ async fn wait_until<C: Clock>(clock: &C, at: Instant) {
 /// turn costs some 0.2 ms on a Cortex-M0+ at 64 MHz: 2 % of this.
 const LOOPBACK_TURN: core::time::Duration = core::time::Duration::from_millis(10);
 
+/// How long a `write` may wait before the holds are asked again: another server can take one meanwhile.
+#[cfg(feature = "lifecycle")]
+const HOLDS_ASKED_AGAIN: core::time::Duration = crate::lifecycle::TAKE_OVER_AFTER;
+
+/// A `write` to the medium. It fails when a hold needs the server before the medium took it (SRV-118): a host that no
+/// longer reads can't hold up the safe state.
+#[cfg(feature = "lifecycle")]
+async fn in_time<K: Copy + PartialEq, C: Clock, E, const N: usize>(
+    link: &LinkTable<'_, K, N>,
+    clock: &C,
+    write: impl Future<Output = Result<(), E>>,
+) -> Result<(), Option<E>> {
+    if !link.has_holds() {
+        return write.await.map_err(Some);
+    }
+    let start = clock.now();
+    let mut write = core::pin::pin!(write);
+    loop {
+        let again = clock.now() + HOLDS_ASKED_AGAIN;
+        let end = link.write_end(start).map_or(again, |end| end.min(again));
+        if let Either::First(written) = select(write.as_mut(), wait_until(clock, end)).await {
+            return written.map_err(Some);
+        }
+        // asked again: another server can have got a sign of life since
+        if link.write_end(start).is_some_and(|end| end <= clock.now()) {
+            return Err(None);
+        }
+    }
+}
+
+/// A `write` to the medium.
+#[cfg(not(feature = "lifecycle"))]
+#[inline(always)]
+fn in_time<K, C, W: Future, const N: usize>(
+    _link: &LinkTable<'_, K, N>,
+    _clock: &C,
+    write: W,
+) -> W {
+    write
+}
+
 /// What [Server::wait] observed, to be passed to [Server::handle].
 #[must_use = "pass to Server::handle()"]
 #[derive(Debug)]
@@ -617,21 +658,27 @@ impl<
     /// isn't served. The safe state needs only the loop of [wait](Server::wait) and [handle](Server::handle), no
     /// session and no medium.
     ///
+    /// Every server with `holds` runs at one priority on one core: while a safe value is written the
+    /// [gate](crate::lifecycle::Holds::gate) is open for this write, and a server that preempts it there passes too.
+    ///
     /// Call [on_device_start](Server::on_device_start) before the loop.
     #[cfg(feature = "lifecycle")]
     pub fn with_lifecycle(
         self,
         holds: &'static dyn crate::lifecycle::HoldTable,
     ) -> Server<'a, Tx, Rx, C, M, N, crate::lifecycle::WithHolds<Q>, H> {
+        let timed = crate::lifecycle::WithHolds::new(holds, self.timed);
+        let mut link = self.link;
+        link.use_holds(holds, timed.link());
         Server {
-            link: self.link,
+            link,
             out: self.out,
             rx: self.rx,
             clock: self.clock,
             scratch: self.scratch,
             event_scratch: self.event_scratch,
             medium: self.medium,
-            timed: crate::lifecycle::WithHolds::new(holds, self.timed),
+            timed,
             bus: self.bus,
             peers: self.peers,
         }
@@ -991,16 +1038,35 @@ impl<
                 let sent = send_reply(&mut self.link, &mut self.out, &self.clock, reply);
                 PollOutOfLine(sent).await;
             }
+            if Q::HOLDS && !self.link.is_transport_up() {
+                // a write can have been given up for a hold that is over
+                self.timed.expire(self.clock.now(), false);
+            }
             // asked here, for a request of the bus borrows it while it runs
             let answers = self.bus.answers();
             let mut own = None;
             let step = if Q::HOLDS
-                && let Some((dropped, answer)) = self.timed.next_dropped(self.scratch)
+                && let Some(write) = self.timed.own_write(
+                    self.clock.now(),
+                    backend.levels(),
+                    H::split(self.scratch, answers).0,
+                ) {
+                // its request is in `scratch`, taken from there below
+                own = Some((write, self.timed.gate()));
+                Step::Run(None, CallContext::local(), &[])
+            } else if Q::HOLDS
+                && let Some((dropped, answer)) = self
+                    .timed
+                    .next_dropped(&mut |gone| self.bus.forget_if(gone), self.scratch)
             {
                 // it waited for a level whose hold ended: before anything else is kept or runs
                 match self.link.slot_of(dropped.connection) {
                     Some(slot) => Step::Answer(slot, dropped.priority, answer),
-                    None => continue,
+                    None => {
+                        let reply = self.bus.dropped(dropped, answer, self.event_scratch);
+                        bus_reply = reply.map(InScratch::new);
+                        continue;
+                    }
                 }
             } else if let Some((slot, key, request)) = request.take() {
                 let connection = self.link.connection(slot);
@@ -1021,16 +1087,6 @@ impl<
                     // a request's answer from the queue goes out as its reply would (CLT-50)
                     Some(answer) => Step::Answer(slot, crate::request_priority(request), answer),
                 }
-            } else if Q::HOLDS
-                && let Some(write) = self.timed.own_write(
-                    self.clock.now(),
-                    backend.levels(),
-                    H::split(self.scratch, answers).0,
-                )
-            {
-                // its request is in `scratch`, taken from there below
-                own = Some((write, self.timed.gate()));
-                Step::Run(None, CallContext::local(), &[])
             } else if matches!(ready.0, ReadyKind::Device) {
                 return None;
             } else if let Some(next) = self.bus.next(self.event_scratch) {
@@ -1230,7 +1286,11 @@ impl<
                 .tx
                 .set_session(slot, host.map(|host| (connection, host)));
         }
-        if self.link.is_transport_up() && self.out.tx.write_urgent().await.is_err() {
+        if !self.link.is_transport_up() {
+            return;
+        }
+        let write = self.out.tx.write_urgent();
+        if in_time(&self.link, &self.clock, write).await.is_err() {
             warn!("write failed, transport down");
             self.link.on_transport_down();
         }
@@ -1253,7 +1313,7 @@ impl<
             None => Out::<Tx, N>::ONE_HOST.then_some(0),
         };
         if let Some(slot) = from {
-            written = self.out.tx.flush().await;
+            written = in_time(&self.link, &self.clock, self.out.tx.flush()).await;
             if written.is_ok() {
                 self.link.on_flushed(slot, now);
             }
@@ -1267,10 +1327,10 @@ impl<
                 keys: &keys,
                 states: &mut self.out.peers,
             };
-            written = self
+            let calls = self
                 .peers
-                .transmit(&self.clock, &mut self.out.tx, self.scratch, served)
-                .await;
+                .transmit(&self.clock, &mut self.out.tx, self.scratch, served);
+            written = in_time(&self.link, &self.clock, calls).await;
         }
         if written.is_err() {
             warn!("write failed, transport down");
@@ -1289,11 +1349,11 @@ impl<
             let r = match t {
                 // flushed already if the transmit side went on to another host since
                 Transmit::Flush if !self.out.sends_to(&self.link, slot) => Ok(()),
-                Transmit::Flush => self.out.tx.flush().await,
+                Transmit::Flush => in_time(&self.link, &self.clock, self.out.tx.flush()).await,
                 t => {
                     let mut r = Ok(());
                     if let Some(from) = self.out.flush_before(&self.link, slot) {
-                        r = self.out.tx.flush().await;
+                        r = in_time(&self.link, &self.clock, self.out.tx.flush()).await;
                         if r.is_ok() {
                             self.link.on_flushed(from, now);
                         }
@@ -1306,12 +1366,14 @@ impl<
                                 Ok(())
                             }
                             Transmit::Message { kind, bytes } => {
-                                self.out
-                                    .tx
-                                    .write_message(kind, ww_link::CONTROL_PRIORITY, bytes)
-                                    .await
+                                let priority = ww_link::CONTROL_PRIORITY;
+                                let write = self.out.tx.write_message(kind, priority, bytes);
+                                in_time(&self.link, &self.clock, write).await
                             }
-                            Transmit::Hello(hello) => self.out.tx.write_hello(&hello).await,
+                            Transmit::Hello(hello) => {
+                                let write = self.out.tx.write_hello(&hello);
+                                in_time(&self.link, &self.clock, write).await
+                            }
                             Transmit::Flush => Ok(()),
                         };
                     }
@@ -1460,19 +1522,20 @@ impl<Tx: MessageTx<Key = K>, C: Clock, K: Copy + PartialEq, const N: usize, L>
             let now = self.clock.now();
             let mut written = Ok(());
             if let Some(from) = self.out.flush_before(self.link, slot) {
-                written = self.out.tx.flush().await;
+                written = in_time(self.link, self.clock, self.out.tx.flush()).await;
                 if written.is_ok() {
                     self.link.on_flushed(from, now);
                 }
             }
             if written.is_ok() {
                 self.out.switch(self.link, slot);
-                written = self.out.tx.write_message(kind, priority, message).await;
+                let write = self.out.tx.write_message(kind, priority, message);
+                written = in_time(self.link, self.clock, write).await;
             }
             if written.is_ok() {
                 self.link.on_data_written(slot, now);
                 if priority.is_urgent() {
-                    written = self.out.tx.flush().await;
+                    written = in_time(self.link, self.clock, self.out.tx.flush()).await;
                     if written.is_ok() {
                         self.link.on_flushed(slot, self.clock.now());
                     }
@@ -1489,7 +1552,7 @@ impl<Tx: MessageTx<Key = K>, C: Clock, K: Copy + PartialEq, const N: usize, L>
     }
 
     async fn flush_slot(&mut self, slot: usize) -> Result<(), SendError> {
-        match self.out.tx.flush().await {
+        match in_time(self.link, self.clock, self.out.tx.flush()).await {
             Ok(()) => {
                 self.link.on_flushed(slot, self.clock.now());
                 Ok(())
@@ -1594,7 +1657,7 @@ async fn send_reply<Tx: MessageTx<Key = K>, C: Clock, K: Copy + PartialEq, const
 ) {
     let mut written = Ok(());
     if let Some((slot, _)) = out.to {
-        written = out.tx.flush().await;
+        written = in_time(link, clock, out.tx.flush()).await;
         if written.is_ok() {
             link.on_flushed(slot, clock.now());
         }
@@ -1609,13 +1672,11 @@ async fn send_reply<Tx: MessageTx<Key = K>, C: Clock, K: Copy + PartialEq, const
             out.tx.mark(mark);
         }
         let kind = ww_link::Kind::Data1 as u8;
-        written = out
-            .tx
-            .write_message(kind, reply.priority, reply.message)
-            .await;
+        let write = out.tx.write_message(kind, reply.priority, reply.message);
+        written = in_time(link, clock, write).await;
     }
     if written.is_ok() {
-        written = out.tx.flush().await;
+        written = in_time(link, clock, out.tx.flush()).await;
     }
     if written.is_err() {
         warn!("write failed, transport down");

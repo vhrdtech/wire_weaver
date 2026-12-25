@@ -534,6 +534,41 @@ impl<const GROUPS: usize, const SYNCS: usize, const BYTES: usize, const AT: usiz
         self.held.forget_if(|on| on.0 & TO_NODE != 0);
     }
 
+    /// Take out one request that waits for its time and that `gone` names by its bytes, those the server would get, and
+    /// say who waits for its answer: the caller gives it. A sync point goes when `gone` names one of its commits, also
+    /// the rest of one that has begun. `None` once none is left.
+    pub fn forget_if(&mut self, gone: impl Fn(&[u8]) -> bool) -> Option<(ConnectionId, Waiting)> {
+        let table = self.table;
+        let names_commit = |point: u8, from: u8| {
+            let commits = table.sync_points.get(usize::from(point));
+            let commits = commits.and_then(|commits| commits.get(usize::from(from)..));
+            commits.unwrap_or_default().iter().any(|path| {
+                let mut buf = [0; BYTES];
+                // `new` checked that it fits
+                write_request(&mut buf, 0, Priority::LOWEST, path, PlainKind::Commit)
+                    .is_ok_and(|commit| gone(commit))
+            })
+        };
+        if let Work::Sync(point, next) = self.job.work
+            && next > 0
+            && names_commit(point, next)
+        {
+            let Job { from, priority, .. } = self.job;
+            let seq = core::mem::take(&mut self.job.seq);
+            self.job.work = Work::None;
+            return Some((self::connection(from), Waiting { seq, priority }));
+        }
+        if AT == 0 {
+            return None;
+        }
+        let (mut connection, waiting) = self.held.forget_where(|message| match message {
+            [point] => names_commit(*point, 0),
+            request => gone(request),
+        })?;
+        connection.0 &= !TO_NODE;
+        Some((connection, waiting))
+    }
+
     /// What the request of `kind` whose fields `rd` holds makes the node run, its request in the buffer.
     fn start(&mut self, to: Destination, kind: u8, rd: &mut BufReader<'_>) -> Result<Work, Stop> {
         if kind == kind::SYNC {

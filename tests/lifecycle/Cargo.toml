@@ -22,7 +22,8 @@ wire_weaver.workspace = true
 wire_weaver_cli.workspace = true
 wire_weaver_client = { workspace = true, features = ["hub", "in_process", "local_socket"] }
 ww_client_server = { workspace = true, features = ["lifecycle", "timed"] }
-ww_device = { workspace = true, features = ["lifecycle"] }
+ww_chorus = { workspace = true, features = ["std"] }
+ww_device = { workspace = true, features = ["chorus", "lifecycle"] }
 ww_hub.workspace = true
 ww_hub_api = { workspace = true, features = ["std"] }
 ww_local_socket.workspace = true

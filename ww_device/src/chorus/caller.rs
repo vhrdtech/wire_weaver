@@ -22,6 +22,7 @@ use super::{BusMedium, BusNext, BusReply, BusRequests, Member, NodeKey, sealed};
 use crate::client::{WakerCell, Wakers};
 use crate::server::EmbassyClock;
 use crate::time::Instant;
+use crate::timed::Unanswered;
 use crate::transport::Addressed;
 
 mod published;
@@ -269,6 +270,19 @@ impl<K: NodeKey, C: BusRequests<K>> BusRequests<K> for Calling<'_, C> {
 
     fn clear(&mut self) {
         self.chorus.clear();
+    }
+
+    fn forget_if(&mut self, gone: &dyn Fn(&[u8]) -> bool) -> Option<Unanswered> {
+        self.chorus.forget_if(gone)
+    }
+
+    fn dropped<'b>(
+        &mut self,
+        request: Unanswered,
+        event: &[u8],
+        out: &'b mut [u8],
+    ) -> Option<BusReply<'b, K>> {
+        self.chorus.dropped(request, event, out)
     }
 }
 

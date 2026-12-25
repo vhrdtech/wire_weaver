@@ -29,7 +29,7 @@ use ww_si::{Fixed, Millis};
 use crate::board::{api_impl, token};
 
 /// The generated client, async.
-mod remote {
+pub mod remote {
     wire_weaver::ww_codegen!(
         lifecycle_api :: Bench for Remote,
         client = "embedded", use_async = true,
@@ -92,7 +92,7 @@ const LEVELS: &[Level] = &[
 ];
 
 /// The board that is held: its server answers the holds, nothing else is asked of it.
-struct Held;
+pub struct Held;
 
 impl Levels for Held {
     fn levels(&self) -> &'static [Level] {
@@ -168,11 +168,11 @@ impl WireWeaverApiBackend for Held {
     }
 }
 
-fn new_holds() -> &'static Holds<PLACES> {
+pub fn new_holds() -> &'static Holds<PLACES> {
     Box::leak(Box::new(Holds::new()))
 }
 
-fn device_config() -> ww_device::LinkConfig<'static> {
+pub fn device_config() -> ww_device::LinkConfig<'static> {
     ww_device::LinkConfig::new(
         BENCH_FULL_GID,
         BENCH_WIRE_VERSION,

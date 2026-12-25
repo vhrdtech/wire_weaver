@@ -9,6 +9,8 @@ mod calls;
 #[cfg(test)]
 mod cancel;
 #[cfg(test)]
+mod hold_bytes;
+#[cfg(test)]
 mod hold_tests;
 #[cfg(test)]
 mod line;

@@ -113,6 +113,12 @@ fn by_trait() -> PathKindOwned {
     }
 }
 
+/// How many holds stand in the way of a claim once the PC slept for `slept`.
+fn standing_after(holds: &mut Holds, slept: Duration) -> usize {
+    holds.sleep_for_test(Arc::new(std::sync::Mutex::new(slept)));
+    holds.standing(|_| None).len()
+}
+
 /// `tunnel` takes the hold on level 4 and the device grants it.
 fn holding(tunnel: u32) -> Holds {
     let mut holds = Holds::default();
@@ -220,13 +226,10 @@ fn claims_see_the_holds() {
     let mut holds = Holds::default();
     let feed = hold(1, 5, HoldOpOwned::Feed { token: TOKEN });
     let fed = holds.sent(1, &feed).unwrap();
-    assert!(
-        holds.standing(Instant::now(), level).is_empty(),
-        "anybody can say so"
-    );
+    assert!(holds.standing(level).is_empty(), "anybody can say so");
     holds.sent(2, &hold(1, 4, take(HoldToken::from_random(1))));
     holds.answered(fed, &answer(1, &HoldState::Held), true);
-    let standing = holds.standing(Instant::now(), level);
+    let standing = holds.standing(level);
     let seen: Vec<_> = standing.iter().map(|h| (h.tunnel, &h.path)).collect();
     assert_eq!(seen, [(1, &Some(vec![5])), (2, &Some(vec![4]))]);
 }
@@ -234,12 +237,9 @@ fn claims_see_the_holds() {
 /// A program that stopped its signs of life but stays connected doesn't keep the level from the others for good.
 #[test]
 fn a_hold_that_ran_out_is_in_no_ones_way() {
-    let holds = holding(1);
-    let after = |ms| {
-        let now = Instant::now() + Duration::from_millis(ms);
-        holds.standing(now, |_| None).len()
-    };
-    assert_eq!((after(0), after(10_000)), (1, 0));
+    let mut holds = holding(1);
+    let mut after = |s| standing_after(&mut holds, Duration::from_secs(s));
+    assert_eq!((after(0), after(10)), (1, 0));
 }
 
 #[test]
@@ -371,13 +371,10 @@ fn a_hold_with_a_long_time_stands_between_its_signs() {
     let (_, terms_asked) = holds
         .answered(asked, &answer(1, &HoldState::Held), true)
         .expect("asks for the time");
-    let after = |holds: &Holds, s| {
-        let now = Instant::now() + Duration::from_secs(s);
-        holds.standing(now, |_| None).len()
-    };
-    assert_eq!(after(&holds, 3600), 1, "no answer yet");
+    let after = |holds: &mut Holds, s| standing_after(holds, Duration::from_secs(s));
+    assert_eq!(after(&mut holds, 3600), 1, "no answer yet");
     holds.answered(terms_asked, &answer(1, &terms(60_000)), true);
-    assert_eq!((after(&holds, 100), after(&holds, 121)), (1, 0));
+    assert_eq!((after(&mut holds, 100), after(&mut holds, 121)), (1, 0));
 }
 
 /// The old connection is read to its end after the new one has begun.
@@ -399,7 +396,7 @@ fn a_repeated_take_that_is_refused_loses_no_hold() {
     let asked = holds.sent(1, &hold(2, 4, take(TOKEN))).unwrap();
     holds.answered(asked, &refused(), true);
     assert_eq!(holds.list().len(), 1);
-    assert_eq!(holds.standing(Instant::now(), |_| None).len(), 1);
+    assert_eq!(holds.standing(|_| None).len(), 1);
     assert_eq!(left(&mut holds, 1).len(), 1);
 }
 

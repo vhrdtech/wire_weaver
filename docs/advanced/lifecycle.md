@@ -145,6 +145,9 @@ the time of the slowest one. A device grants no time below 10 ms.
 Through the hub the time stays the same, but a crash is noticed sooner. The hub sees the program's socket close and
 tells the device at once. It never gives a sign of life for a program, so a hub that hangs can't hide a crash.
 
+A call or write that waits in the hub while its hold ends is refused with `WrongState`, not sent after the safe values.
+After a handover the new hub knows only the longest time the level allows, so for a shorter hold it can notice this late.
+
 A sign of life and its answer cost this much on classic CAN and in a packet of USB:
 
 ```console

@@ -6,10 +6,9 @@
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use tokio::sync::oneshot;
-use tokio::time::Instant;
 use wire_weaver::shrink_wrap::{
     DeserializeShrinkWrap, SerializeShrinkWrapOwned, UNib32, UVlq32Backfill,
 };
@@ -28,8 +27,10 @@ use crate::Hub;
 use crate::device::ToDevice;
 use crate::locked::Locked;
 use crate::tunnel::TunnelQueue;
-use life::Life;
+pub(crate) use acts::Acts;
+use life::{HoldClock, Life, Over};
 
+mod acts;
 mod life;
 
 /// Holds remembered for one program; the oldest is forgotten for a new one, and ends by its time then.
@@ -52,6 +53,7 @@ pub(crate) struct Holds {
     lowest: BTreeMap<u32, Priority>,
     /// Tunnels a program with this token left for a newer one: what is still read from them takes no hold back
     past: Vec<(HoldToken, u32)>,
+    clock: HoldClock,
     /// The id the last one got
     last_id: u32,
 }
@@ -132,7 +134,7 @@ impl Holds {
             Some(token) => self.moved(token, tunnel),
             None => tunnel,
         };
-        let asked_at = Instant::now();
+        let asked_at = self.clock.now();
         let taken = |token, who: &str| Taken {
             id: 0,
             tunnel,
@@ -320,11 +322,8 @@ impl Holds {
 
     /// The holds no claim of another program goes over. One silent for longer than [SILENCE_MAX] isn't among them: the
     /// device ended it, and its program didn't ask since. `path_of` finds a level, `None` for one it can't place.
-    pub(crate) fn standing(
-        &self,
-        now: Instant,
-        path_of: impl Fn(&Place) -> Option<Vec<u32>>,
-    ) -> Vec<Standing> {
+    pub(crate) fn standing(&self, path_of: impl Fn(&Place) -> Option<Vec<u32>>) -> Vec<Standing> {
+        let now = self.clock.now();
         let lives = |held: &&Taken| {
             let time = held.time.unwrap_or_default().saturating_mul(2);
             let silence = now.saturating_duration_since(held.fed_at);
@@ -381,7 +380,7 @@ impl Holds {
     /// The device granted the hold `id` again. When the one before ran out meanwhile, the level went to its safe state
     /// in between: what waited since then goes with that one.
     fn renewed(&mut self, id: u32) {
-        let now = Instant::now();
+        let now = self.clock.now();
         let renewed = self.taken.iter_mut().find(|held| held.id == id);
         if let Some(held) = renewed.filter(|held| held.life.is_over(now)) {
             held.life.lose();
@@ -397,24 +396,37 @@ impl Holds {
         self.forget(id);
     }
 
-    /// What a call or write of `tunnel` with `seq` has to be asked as it goes out: whether the holds of its program on
-    /// the levels it `reaches` still live. `None`: there are none. One that is over already isn't asked about, for what
-    /// the program sends after a loss is a new command.
+    /// What a call or write of `tunnel` with `seq` has to be asked as it goes out: whether the innermost hold of its
+    /// program over each thing it `acts` on still lives. `None`: there is no hold over them. One that is over already
+    /// isn't asked about, for what the program sends after a loss is a new command. `path_of`: where a level is.
     pub(crate) fn check(
         &self,
-        tunnel: u32,
-        seq: u32,
+        (tunnel, seq): (u32, u32),
         queue: &Arc<TunnelQueue>,
-        reaches: impl Fn(Option<&Place>) -> bool,
+        acts: Acts,
+        path_of: impl Fn(&Place) -> Option<Vec<u32>>,
     ) -> Option<ForwardCheck> {
-        let now = Instant::now();
+        let now = self.clock.now();
         let own = self
             .taken
             .iter()
             .filter(|held| held.tunnel == tunnel || self.past.contains(&(held.token, tunnel)));
-        let reached = own.filter(|held| !held.life.is_over(now) && reaches(held.place.as_ref()));
-        let lives: Vec<Arc<Life>> = reached.map(|held| held.life.clone()).collect();
-        (!lives.is_empty()).then(|| life::check(lives, queue.clone(), seq))
+        let over = own.filter(|held| !held.life.is_over(now)).map(|held| Over {
+            level: held.place.as_ref().and_then(&path_of),
+            life: held.life.clone(),
+        });
+        // a level that can't be placed may be any
+        let reached =
+            over.filter(|over| over.level.as_ref().is_none_or(|level| acts.reaches(level)));
+        let holds: Vec<Over> = reached.collect();
+        (!holds.is_empty())
+            .then(|| life::check(acts, holds, self.clock.clone(), (queue.clone(), seq)))
+    }
+
+    /// Runs on a clock whose PC slept for what `slept` says.
+    #[cfg(test)]
+    pub(crate) fn sleep_for_test(&mut self, slept: Arc<std::sync::Mutex<Duration>>) {
+        self.clock = HoldClock::with_sleep(slept);
     }
 
     pub(crate) fn is_empty(&self) -> bool {

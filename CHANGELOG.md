@@ -11,6 +11,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+## [0.22.3] - 2026-12-25
+
 - CAN: about 1 of 64 new connections lost its first request, now none does (TR-6). See `ww_device`.
 
 ## [0.22.2] - 2026-12-25

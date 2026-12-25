@@ -4869,6 +4869,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#two-boards-on-a-real-bus" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Two boards on a real bus
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#what-comes-next" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -15211,6 +15222,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#two-boards-on-a-real-bus" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Two boards on a real bus
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#what-comes-next" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -15590,6 +15612,12 @@ handler answers later instead, and hands the question to a task:</p>
 </span><span id="__span-6-12"><a id="__codelineno-6-12" name="__codelineno-6-12" href="#__codelineno-6-12"></a><span class="w">    </span><span class="p">}</span>
 </span><span id="__span-6-13"><a id="__codelineno-6-13" name="__codelineno-6-13" href="#__codelineno-6-13"></a><span class="p">}</span>
 </span></code></pre></div>
+<p>Two boards can wait for each other this way. Suppose a method calls its caller back before it answers, and both boards
+call it. Each such call takes one of the requests in flight until its answer comes. When they take all of them on both
+boards, neither can call back, and the calls end with a timeout. A link has one request in flight by default. Allow
+more with <code>PeerLink::with_in_flight_max</code>, and make fewer calls of such methods at a time than that.</p>
+<p>On <abbr title="Controller Area Network">CAN</abbr>, the driver must also keep every frame that arrives while the loop sends. On an STM32 this is the <code>RxQueue</code> of
+<code>wire_weaver_can_mcan</code>. It needs room for the frames of one request and one answer for each request in flight.</p>
 <h2 id="following-streams-and-properties">Following streams and properties<a class="headerlink" href="#following-streams-and-properties" title="Permanent link">&para;</a></h2>
 <p>A <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term" data-vz-card="vz-card-term-stream-7f80be" href="/glossary/#term-stream">stream</a>, an observed property, and a <a aria-describedby="vz-card-term-sink-50c49c" class="vz-ref vz-term" data-vz-card="vz-card-term-sink-50c49c" href="/glossary/#term-sink">sink</a> stay open for a long time. Each one is a <code>static</code> that you
 declare, and the loop gets a list of them:</p>
@@ -15771,6 +15799,47 @@ WireWeaver makes a client larger than that.</p>
 </span></code></pre></div>
 <p>The rows from "a plain stream" to "a credit sink from flash" say what the first one of each kind adds to a client that
 only calls. Part of that is code that all kinds share, so a second kind costs less than its row says.</p>
+<h2 id="two-boards-on-a-real-bus">Two boards on a real bus<a class="headerlink" href="#two-boards-on-a-real-bus" title="Permanent link">&para;</a></h2>
+<p>Two boards called each other for an hour on a <abbr title="Controller Area Network">CAN</abbr> bus at 1 Mbit/s, each as fast as the answers came. One has an
+STM32G0B1 at 64 MHz, the other an STM32H725 at 520 MHz. On each board, three tasks shared two requests in flight, and a
+request or its answer carried up to 100 bytes. The boards answered more than 2.8 million requests. No answer was wrong,
+and no slot of a <code>Peer</code> stayed taken.</p>
+<table>
+<thead>
+<tr>
+<th>Calls from</th>
+<th>Calls per second</th>
+<th>Under 10 ms</th>
+<th>Under 20 ms</th>
+<th>Longest group</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The STM32G0B1</td>
+<td>336</td>
+<td>68 %</td>
+<td>99.6 %</td>
+<td>20 to 50 ms</td>
+</tr>
+<tr>
+<td>The STM32H725</td>
+<td>461</td>
+<td>91 %</td>
+<td>99.7 %</td>
+<td>20 to 50 ms</td>
+</tr>
+</tbody>
+</table>
+<p>The table is from five undisturbed minutes. Such a call waits for its turn on a full bus, so most of its time is the
+bus, not the processor. The loop of the STM32H725 used 24 % of its processor time.</p>
+<p>During the hour, the transceiver of one board was switched off for 0.3 s, 3 s, and 20 s, and that board was reset once.
+Some calls then ended with a timeout or a lost link. Each time, the loops connected again and the calls went on. In the
+undisturbed stretches between, no call timed out.</p>
+<p>In a second test, a terminator of the bus was switched off and on again during the calls, which damages the frames on
+the wire. After 15 short breaks no call had timed out, since the <abbr title="Controller Area Network">CAN</abbr> controllers send a damaged frame again by
+themselves. With the terminator off for longer, the calls stopped. They ran again 1.7 s after a break of 5 s.
+No answer was wrong in either test.</p>
 <h2 id="what-comes-next">What comes next<a class="headerlink" href="#what-comes-next" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../../api/streams/">Streams</a> explains what streams and sinks are, and how a board serves them.</li>
@@ -15870,7 +15939,7 @@ only calls. Part of that is code that all kinds share, so a second kind costs le
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798161229">wire_weaver 0.21.1 · cdbe75f · built 2026-12-25 01:13 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798188426">wire_weaver 0.22.0 · 6d408ff · built 2026-12-25 08:47 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

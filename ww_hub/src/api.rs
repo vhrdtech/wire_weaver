@@ -20,9 +20,10 @@ use wire_weaver_server::{Connection, Limits, Listener, PumpId, Pumps};
 use ww_hub_api::{
     AdoptErrorOwned, BusAddress, BusAttached, BusEntryOwned, BusErrorOwned, BusPart, BusPriority,
     CaptureErrorOwned, CaptureId, CaptureOptions, CapturePageOwned, ClaimEntryOwned,
-    ClaimErrorOwned, ClientEntryOwned, DeviceEntryOwned, GiveErrorOwned, GivenBackOwned,
-    HandoverError, HubInfoOwned, HubStatusOwned, MAX_WATCHES, Message, Pressure, RamMax,
-    ReleaseError, SaveInfoOwned, SyncEntryOwned, TakeErrorOwned, WatchId,
+    ClaimErrorOwned, ClientEntryOwned, DeviceEntryOwned, EndHoldErrorOwned, GiveErrorOwned,
+    GivenBackOwned, HandoverError, HoldEntryOwned, HoldId, HubInfoOwned, HubStatusOwned,
+    MAX_WATCHES, Message, Pressure, RamMax, ReleaseError, SaveInfoOwned, SyncEntryOwned,
+    TakeErrorOwned, WatchId,
 };
 
 use crate::Hub;
@@ -357,6 +358,31 @@ mod server {
         ) -> RpcResult<Vec<ClaimEntryOwned>> {
             let key = crate::bus::device_key(&self.hub, key);
             RpcResult::Ready(self.hub.claims_on(&key))
+        }
+
+        async fn holds_list(
+            &mut self,
+            _cx: &mut Context<'_, impl EventOut>,
+            key: String,
+        ) -> RpcResult<Vec<HoldEntryOwned>> {
+            let hub = self.hub.clone();
+            let key = crate::bus::device_key(&hub, key);
+            RpcResult::Ready(to_end(async move { hub.holds_on(&key).await }).await)
+        }
+
+        async fn holds_end(
+            &mut self,
+            _cx: &mut Context<'_, impl EventOut>,
+            key: String,
+            id: HoldId,
+        ) -> RpcResult<Result<(), wire_weaver::Error<'_, EndHoldErrorOwned>>> {
+            let hub = self.hub.clone();
+            let key = crate::bus::device_key(&hub, key);
+            RpcResult::Ready(
+                to_end(async move { hub.end_hold(&key, id).await })
+                    .await
+                    .map_err(Into::into),
+            )
         }
 
         async fn registry_events(&mut self, _cx: &mut Context<'_, impl EventOut>) -> RpcResult<()> {

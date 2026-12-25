@@ -839,6 +839,7 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
 - 🚧 **SRV-118 Holds on trait levels** — a program holds a level and gives signs of life; the device ends the hold when
   they stop. `ww_device`'s `Holds` takes, feeds, ends and describes holds, and the client, the hub and `ww lifecycle
   show` speak them. A client's `Hold` feeds itself, outlives a reconnect and says when it is lost, in Python too.
+  The hub drops a gone program's queued requests before it ends its hold, and lists and ends holders.
   Missing: the way to the safe state (steps, the holder's values, the declared ones), sessions with a
   hold that are never evicted, `with_lifecycle` of the blocking server, `ww hold`, `ww lifecycle
   test`, and the docs page. Pointers: `ww_client_server/src/hold.rs`, `ww_device/src/lifecycle.rs`, `tests/lifecycle`.

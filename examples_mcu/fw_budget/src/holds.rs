@@ -1,5 +1,6 @@
 //! Holds on trait levels (SRV-118), `qemu-flash-holds` built for Cortex-M0+ at `fw-z` and `fw-3`: flash and static
-//! memory of a server with one and with five levels that can be held, over the same server without a declaration.
+//! memory of a server with one and with five levels that can be held, over the same server without a declaration. Both
+//! the blocking and the async server.
 //!
 //! A firmware without a declaration leaves the feature `lifecycle` of `ww_device` off, so it has nothing of holds. The
 //! first row says what the feature adds when it is on and no level is declared.
@@ -22,12 +23,13 @@ struct Size {
 
 pub fn run(filter: &Filter, qemu_dir: &Path) -> Res<()> {
     for (profile, async_) in filter.pairs(&PROFILES) {
-        // the bench's server is the blocking one
-        if async_ {
-            continue;
-        }
-        println!("\n{TARGET} (Cortex-M0+), {profile}, sync");
-        let size = |features| size(qemu_dir, profile, features);
+        let (mode, server) = if async_ {
+            ("use_async", "holds-async")
+        } else {
+            ("sync", "")
+        };
+        println!("\n{TARGET} (Cortex-M0+), {profile}, {mode}");
+        let size = |features: &str| size(qemu_dir, profile, &format!("{server},{features}"));
         let none = size("")?;
         let unused = size("holds")?;
         println!(

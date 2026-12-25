@@ -1286,3 +1286,140 @@ fn element_tables_init_in_place() {
     );
     assert!(element_for(tables, &ww_client_server::resource_path([3])).is_some());
 }
+
+/// One poll whose update the link does not take: the slots it would have carried.
+fn poll_refused(table: &mut ObserveTable, desc: &LevelDesc<'_>, now: u64) -> Vec<usize> {
+    let mut due = vec![Due::EMPTY; table.len()];
+    let mut marks = vec![Mark::NONE; table.len()];
+    let plan = table.plan(now, &LIMITS, &mut due);
+    let mut sel = plan.selection(desc, 4, 1024, &mut marks);
+    for k in plan.edf() {
+        assert!(sel.offer(k, Some(4)), "budget for slot {k}");
+    }
+    let chosen = (0..table.len()).filter(|k| sel.is_chosen(*k)).collect();
+    table.commit(&plan, &sel, now, None);
+    chosen
+}
+
+/// The missed count the next update carries, without sending one.
+fn missed(table: &mut ObserveTable, now: u64) -> Option<u32> {
+    let mut due = vec![Due::EMPTY; table.len()];
+    table.plan(now, &LIMITS, &mut due).missed().map(|m| m.0)
+}
+
+/// An on-change value whose update was refused goes with the next one the link takes, once, in every mode that
+/// sends changes. Sent later by less than its `min` it is late, not missed.
+#[test]
+fn refused_change_goes_again() {
+    let or_beat = ObserveMode::OnChangeOrBeat {
+        min: Micros::new(UNib32(20_000)),
+        max: Micros::new(UNib32(3_600_000_000)),
+    };
+    for mode in [on_change(20_000), or_beat] {
+        let mut t = ObserveTable::<[Slot; 3]>::new();
+        apply(&mut t, &DESC, &[entry(1, mode)], false, None).unwrap();
+        assert_eq!(poll(&mut t, &DESC, 0, |_| 4).0, [0]);
+        let now = 1_000_000;
+        t.mark_changed(0);
+        assert_eq!(poll_refused(&mut t, &DESC, now), [0]);
+        assert_eq!(missed(&mut t, now + 10_000), None, "late, not missed");
+        assert_eq!(poll(&mut t, &DESC, now + 10_000, |_| 4).0, [0]);
+        // once
+        assert!(poll(&mut t, &DESC, now + 100_000, |_| 4).0.is_empty());
+    }
+}
+
+/// The first value after `Observe` is not lost with its update either.
+#[test]
+fn refused_first_value_goes_again() {
+    let mut t = ObserveTable::<[Slot; 3]>::new();
+    let modes = [entry(1, on_change(1_000)), entry(3, periodic(1_000_000))];
+    apply(&mut t, &DESC, &modes, false, None).unwrap();
+    assert_eq!(poll_refused(&mut t, &DESC, 0), [0, 1]);
+    assert_eq!(poll(&mut t, &DESC, 10_000, |_| 4).0, [0, 1]);
+    // the periodic one stays on its grid
+    assert!(poll(&mut t, &DESC, 999_999, |_| 4).0.is_empty());
+    assert_eq!(poll(&mut t, &DESC, 1_000_000, |_| 4).0, [1]);
+}
+
+/// Refused again and again: an on-change value counts as missed once, from its `min` on, a periodic one for every
+/// period it fell behind.
+#[test]
+fn refused_sends_are_counted_like_late_ones() {
+    let mut t = ObserveTable::<[Slot; 3]>::new();
+    apply(&mut t, &DESC, &[entry(1, on_change(25_000))], false, None).unwrap();
+    poll(&mut t, &DESC, 0, |_| 4);
+    t.mark_changed(0);
+    for (after, count) in [
+        (0, None),
+        (10, None),
+        (20, None),
+        (30, Some(1)),
+        (40, Some(1)),
+    ] {
+        let now = 1_000_000 + after * 1_000;
+        assert_eq!(poll_refused(&mut t, &DESC, now), [0]);
+        assert_eq!(missed(&mut t, now), count, "{after} ms after the first try");
+    }
+    assert_eq!(poll(&mut t, &DESC, 1_050_000, |_| 4).0, [0]);
+    assert_eq!(missed(&mut t, 1_050_000), None, "told");
+
+    let mut t = ObserveTable::<[Slot; 3]>::new();
+    apply(&mut t, &DESC, &[entry(1, periodic(10_000))], false, None).unwrap();
+    poll(&mut t, &DESC, 0, |_| 4);
+    for now in [10_000, 15_000, 20_000, 30_000] {
+        assert_eq!(poll_refused(&mut t, &DESC, now), [0]);
+    }
+    assert_eq!(missed(&mut t, 35_000), Some(2), "due at 10 and 20 ms");
+}
+
+/// After a refused update a loop that sleeps until `next_wake` pauses before each try, also when only a missed
+/// count waits; a taken one ends the pause.
+#[test]
+fn next_wake_pauses_after_a_refused_send() {
+    let mut t = ObserveTable::<[Slot; 3]>::new();
+    apply(&mut t, &DESC, &[entry(1, on_change(1_000))], false, None).unwrap();
+    poll(&mut t, &DESC, 0, |_| 4);
+    t.mark_changed(0);
+    let mut now = 1_000_000;
+    for _ in 0..10 {
+        assert_eq!(poll_refused(&mut t, &DESC, now), [0]);
+        let wake = t.next_wake(now, &|_| false);
+        assert_eq!(wake, Some(now + 10_000));
+        // another change in the pause doesn't shorten it
+        t.mark_changed(0);
+        assert_eq!(t.next_wake(now + 1, &|_| false), wake);
+        now += 10_000;
+    }
+    assert_eq!(poll(&mut t, &DESC, now, |_| 4).0, [0]);
+    assert_eq!(t.next_wake(now, &|_| false), None);
+    t.mark_changed(0);
+    assert_eq!(t.next_wake(now, &|_| false), Some(now + 1_000), "its `min`");
+
+    // the count alone
+    poll(&mut t, &DESC, now + 1_000, |_| 4);
+    now += 100_000;
+    t.add_missed(3);
+    assert_eq!(t.next_wake(now, &|_| false), Some(now));
+    assert!(poll_refused(&mut t, &DESC, now).is_empty());
+    assert_eq!(missed(&mut t, now), Some(3));
+    assert_eq!(t.next_wake(now, &|_| false), Some(now + 10_000));
+}
+
+/// A batch whose update was refused waits in the outbox and is due again: it counts nothing as missed.
+#[test]
+fn refused_batch_is_not_missed() {
+    let mut t = ObserveTable::<[Slot; 3]>::new();
+    apply(&mut t, &DESC_B, &[entry(3, samples(0, 5_000))], false, None).unwrap();
+    let mut due = [Due::EMPTY; 3];
+    let mut marks = [Mark::NONE; 3];
+    for now in [100, 10_100, 20_100] {
+        let plan = t.plan_with(now, &LIMITS, &|k| k == 1, &mut due);
+        assert_eq!(plan.edf().collect::<Vec<_>>(), [1]);
+        assert_eq!(plan.missed(), None);
+        let mut sel = plan.selection(&DESC_B, 4, 1024, &mut marks);
+        assert!(sel.offer_batch(&[1], 40));
+        t.commit(&plan, &sel, now, None);
+        assert_eq!(t.next_wake(now, &|k| k == 1), Some(now + 10_000));
+    }
+}

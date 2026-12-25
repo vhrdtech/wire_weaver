@@ -117,7 +117,8 @@ program connects separately have two tokens, so to the device they are two progr
 
 What the declaration means for the levels under it depends on whether they have one of their own:
 
-- A level with its own `#[lifecycle(..)]` or `#[safe(..)]` runs its own action. The children act before their parent.
+- A level with its own `#[lifecycle(..)]` or `#[safe(..)]` runs its own action. The children act before their parent. It
+  still needs the hold that its parent requires, unless it has a `hold = ..` of its own.
 - A level without a declaration takes over its parent's protection, but not its action. A hold that the parent
   requires is required there too, and writes there are refused while the parent is on its way to the safe state. The
   parent never writes a value of such a level, so its outputs stay as they are.
@@ -169,6 +170,8 @@ An array has places for 4 elements unless `hold_elements` in the `ww_codegen!` c
 The device can't protect an element without a place, so it doesn't let anybody drive one. Such an element refuses a hold
 and every request that changes something, also a write to a property that needs no hold. Reading works. The error names
 the element and `hold_elements`. Where the API labels the elements, more labels than places fail the build.
+
+Such an element gets no safe value at the start of the device either. The firmware itself has to start it switched off.
 
 The server struct hands out the table's gate. The generated code asks it before it runs a handler, which is how a
 level without its required hold refuses a write, with the [[common error]] `WrongState` and the reason "needs a hold":
@@ -318,7 +321,8 @@ outputs, stops the signs of life on purpose, and compares what the device did wi
 A program can also give the device values of its own for its loss, such as a lower voltage. The method is
 `hold.values(..)` in Rust and in Python. They are property writes at or under the held level, never calls, and the
 device checks them when they arrive. The device writes them after the steps and before the declared values, so the
-declared ones win.
+declared ones win. A property with the [effect](../basic/effects.md) `reset`, `unprotect` or `permanent` is refused
+there, because the device would write it without a person being asked.
 
 ## What happens at the end of a hold
 
@@ -345,7 +349,7 @@ With several programs on one device, these rules apply:
 | The holder takes a level above or under its own | Both holds stand, and each ends by itself. |
 | Another program writes to a held level | The device takes the write. Only a claim refuses it. |
 | Another program writes after the safe state | Taken where the hold is optional, refused where it is required. |
-| Any program calls a method with the effect `reset` | Refused while any hold is open, also to the holder: to restart or update the device, it ends its hold first. A call into a mount slot is not refused. |
+| Any program calls a method with the effect `reset` | Refused while any hold is open and until the last level has reached its safe state, also to the holder: to restart or update the device, it ends its hold first. |
 
 ## What a person may change
 
@@ -373,17 +377,20 @@ between a fault and an injury or a fire. It doesn't replace any of these:
 These faults are not covered:
 
 - **A firmware that hangs.** The code that ends the hold doesn't run either. A watchdog has to reset the device.
-- **A handler that takes longer than the hold time.** One server runs the handlers and ends the holds, so on a device
-  with one server the safe state waits until the handler returns. Keep handlers short: start long work, and answer it
-  later with a [deferred](../api/methods.md#deferred) method. A send that gets stuck is no such case: the device drops
-  that link and goes on.
+- **A handler that waits longer than the hold time.** The device never stops a handler. With one server, or with several
+  in one task, the safe state waits until the handler returns. Another server of the device takes over only where the
+  servers run in tasks of their own and don't share the backend by a lock. Keep handlers short: start long work, and
+  answer it later with a [deferred](../api/methods.md#deferred) method.
+- **A blocking driver that a stuck host holds up.** An async server gives up a send that would delay the safe state, and
+  drops the link. A `blocking::Server` can only tell its medium how long it may block (`limit_wait`), so a driver that
+  can block for long has to keep to that.
 - **What a handler has already taken.** Items in a buffer of the driver and a stream that it started go on. Stop them
   in the steps, or in the handler that gets the safe value.
 - **What is behind a [[mount slot]].** A hold doesn't reach the device that is mounted there: take a hold on that
-  device's own level. The parent also lets a stream in the slot open without a hold, and it doesn't refuse a call with
-  the effect `reset` into the slot while a hold is open.
+  device's own level. The parent also lets a stream in the slot open without a hold. It doesn't know the effects of the
+  mounted API, so a call that resets the mounted device is not refused because of a hold elsewhere.
 - **Arrays of a server that forwards to a [[local trait]].** Credit sinks under such an array stay open at the end of a
-  hold, and the safe values also go to elements that the device doesn't have.
+  hold. The steps and the safe values also run for elements that the device doesn't have.
 - **A failed output stage.** The device writes "off" to a transistor that no longer opens.
 - **Wrong values from a program that is alive.** The signs of life arrive, so the device sees no reason to act.
 - **A main loop that hangs while the library gives the signs.** Give them from the loop itself to cover it.

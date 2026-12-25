@@ -4775,7 +4775,7 @@ fn ser_framework_value(
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use ww_version::VersionOwned;
 
@@ -4828,6 +4828,14 @@ mod tests {
             .join("../tests")
             .join(api_crate);
         let bundle = crate::load(&crate_path, Some(root.into()), false).unwrap();
+        server_code_of(&bundle, None)
+    }
+
+    /// The code of a `no_alloc` async server of `bundle`, with this `hold_elements`.
+    pub(crate) fn server_code_of(
+        bundle: &ww_self::ApiBundleOwned,
+        hold_elements: Option<usize>,
+    ) -> String {
         let config = GenServerConfigRaw {
             no_alloc: true,
             use_async: true,
@@ -4846,7 +4854,7 @@ mod tests {
             observe_outbox: None,
             observe_elements: None,
             staged_elements: None,
-            hold_elements: None,
+            hold_elements,
             observe_cells: vec![],
             observe_samples: true,
             crate_paths: crate::transform::CratePaths::default(),
@@ -4857,7 +4865,7 @@ mod tests {
             positioned_stream_handlers: false,
             chorus: None,
         };
-        gen_server(&bundle, config).to_string()
+        gen_server(bundle, config).to_string()
     }
 
     /// A mount slot's reply is answered whole (SRV-66): a server without a slot carries no code for it, its `Whole`

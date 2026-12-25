@@ -1574,6 +1574,7 @@ name = "derive_compile_fail"
 version = "0.1.0"
 dependencies = [
  "bounded_api",
+ "lifecycle_api",
  "trybuild",
  "wire_weaver",
  "ww_api",

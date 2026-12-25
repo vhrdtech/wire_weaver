@@ -15,6 +15,7 @@ ww_settings.workspace = true
 
 [dev-dependencies]
 bounded_api = { workspace = true, features = ["std"] }
+lifecycle_api = { workspace = true, features = ["std"] }
 trybuild.workspace = true
 wire_weaver.workspace = true
 ww_client_server = { workspace = true, features = ["std"] }

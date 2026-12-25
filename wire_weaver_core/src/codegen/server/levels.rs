@@ -930,3 +930,113 @@ fn safe_arm(level: &Level) -> TokenStream {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::codegen::api_server::tests::server_code_of;
+    use crate::transform::api::tests::load_src;
+
+    /// The server of a root with `root` in it, beside a trait `Motor` with `motor`.
+    fn code(name: &str, root: &str, motor: &str, hold_elements: Option<usize>) -> String {
+        let src = format!(
+            "#[ww_api_root] #[effect(edit)] pub trait Api {{ {root} }}\n\
+             #[ww_trait] #[effect(actuate)] pub trait Motor {{ {motor} }}\n\
+             #[ww_trait] #[effect(actuate)] pub trait Rack {{ ww_impl!(motor[]: Motor); }}"
+        );
+        server_code_of(&load_src(name, &src).unwrap(), hold_elements)
+    }
+
+    const HELD: &str = "#[lifecycle(hold = required, time = \"1 s\")]";
+
+    /// The server is refused, and the message has each of `says`.
+    #[track_caller]
+    fn refused(code: &str, says: &[&str]) {
+        assert!(code.starts_with("compile_error !"), "{code}");
+        for part in says {
+            assert!(code.contains(part), "{part}: {code}");
+        }
+    }
+
+    #[test]
+    fn no_declaration_generates_nothing() {
+        let crate_path =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/flash_budget_api");
+        for root in [
+            "Floor", "BaseOnly", "Staged8", "Streams8", "Arrayed", "Keyed",
+        ] {
+            let bundle = crate::load(&crate_path, Some(root.into()), false).unwrap();
+            let code = server_code_of(&bundle, None);
+            assert!(!code.starts_with("compile_error"), "{root}: {code}");
+            for part in [
+                "wire_weaver :: lifecycle",
+                "__ww_require_lifecycle",
+                "lifecycle_gate",
+                "PLACES",
+                "ww_closed",
+                "ww_hold_refused",
+            ] {
+                assert!(!code.contains(part), "{root}: {part}");
+            }
+            assert_eq!(code, server_code_of(&bundle, Some(9)), "{root}");
+        }
+    }
+
+    #[test]
+    fn too_many_places_are_refused() {
+        let root = format!("{HELD} ww_impl!(motor[]: Motor); {HELD} ww_impl!(fan: Motor);");
+        let run = "fn run();";
+        let code = code("places", &root, run, Some(32));
+        refused(&code, &["33 places, 32 at most", "hold_elements", "now 32"]);
+        let code = self::code("places_fit", &root, run, Some(31));
+        assert!(
+            code.contains("pub const PLACES : usize = 32usize"),
+            "{code}"
+        );
+        // 4 without the argument
+        let code = self::code("places_default", &root, run, None);
+        assert!(code.contains("pub const PLACES : usize = 5usize"), "{code}");
+    }
+
+    #[test]
+    fn a_place_under_two_arrays_is_refused() {
+        let motor = "#[safe(false)] property!(rw on: bool);";
+        let code = code("two_arrays", "ww_impl!(rack[]: Rack);", motor, None);
+        refused(&code, &["`rack.motor`", "under two arrays"]);
+    }
+
+    #[test]
+    fn a_property_that_cannot_have_a_safe_value_is_refused() {
+        let root = "ww_impl!(motor: Motor);";
+        let array = "#[safe(false)] property!(rw on[]: bool);";
+        refused(
+            &code("safe_array", root, array, None),
+            &["`motor.on`", "is an array"],
+        );
+        let reset = "#[safe(false)] #[effect(reset)] property!(rw boot: bool);";
+        let code = code("safe_reset", root, reset, None);
+        refused(&code, &["`motor.boot`", "must not restart the device"]);
+    }
+
+    #[test]
+    fn what_changes_something_is_guarded() {
+        let run = "fn run(); property!(rw on: bool);";
+        let held = code(
+            "guarded",
+            &format!("{HELD} ww_impl!(motor: Motor);"),
+            run,
+            None,
+        );
+        // the call and the write, and the fn itself
+        assert_eq!(held.matches("ww_closed (").count(), 3, "{held}");
+        let none = "#[lifecycle(none = \"drives nothing\")] ww_impl!(motor: Motor);";
+        let none = code("not_guarded", none, run, None);
+        assert!(!none.contains("ww_closed"), "{none}");
+    }
+
+    #[test]
+    fn names_of_the_safe_values() {
+        let name = safe_const_name("Motor", "enabled", SafeEvent::GoingDown);
+        assert_eq!(name, "MOTOR_SAFE_ENABLED_GOING_DOWN");
+    }
+}

@@ -12,6 +12,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 ## [Unreleased]
 
 - Holds on trait levels: their declaration, requests and bookkeeping; no level enters its safe state yet (SRV-118, API-85).
+- Generated servers refuse actuating requests without a required hold and know their safe values (API-85). See `wire_weaver_core`.
 
 ## [0.22.3] - 2026-12-25
 

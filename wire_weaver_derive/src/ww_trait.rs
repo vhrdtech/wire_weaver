@@ -822,6 +822,39 @@ mod tests {
             .to_string()
     }
 
+    /// Each `#[safe(..)]` value becomes a const of the property's type, so that rustc checks type and bounds there.
+    #[test]
+    fn safe_values_are_typed_consts() {
+        let item = syn::parse_str(
+            r#"
+            trait Motor {
+                #[safe(false)]
+                property!(rw enabled: bool);
+                #[safe(lost = Voltage::bounded(0), closed = Voltage::bounded(500))]
+                property!(rw voltage: Voltage);
+                #[safe("")]
+                property!(wo label: &'i str);
+                property!(rw speed: u8);
+            }
+            "#,
+        )
+        .unwrap();
+        let expected = quote! {
+            #[doc = "Safe value of `enabled` of [Motor], from its `#[safe(..)]` (API-85)."]
+            pub const MOTOR_SAFE_ENABLED_LOST: bool = false;
+            #[doc = "Safe value of `voltage` of [Motor], from its `#[safe(..)]` (API-85)."]
+            pub const MOTOR_SAFE_VOLTAGE_LOST: Voltage = Voltage::bounded(0);
+            #[doc = "Safe value of `voltage` of [Motor], from its `#[safe(..)]` (API-85)."]
+            pub const MOTOR_SAFE_VOLTAGE_CLOSED: Voltage = Voltage::bounded(500);
+            #[doc = "Safe value of `label` of [Motor], from its `#[safe(..)]` (API-85)."]
+            pub const MOTOR_SAFE_LABEL_LOST: &'static str = "";
+        };
+        assert_eq!(
+            safe_consts(&item).unwrap().to_string(),
+            expected.to_string()
+        );
+    }
+
     #[test]
     fn docs_and_notes() {
         let out = doc_trait_of(

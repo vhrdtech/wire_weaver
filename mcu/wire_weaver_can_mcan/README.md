@@ -2,7 +2,9 @@
 
 This crate runs the CAN medium of `ww_device` on the FDCAN controllers of STM32 G0 and H7 parts. It uses the [canzone](https://github.com/romixlab/canzone) driver.
 
-`McanCan` owns the controller and lends out a transmit half and a receive half. The halves go into `ww_device::can::CanSink` and `ww_device::can::CanSource`, which carry WireWeaver messages in 29-bit identifier frames. Frames leave through the TX FIFO only, so they reach the bus in the order the firmware queued them. `set_filters` keeps the frames for other nodes out of the RX FIFO. A frame lost to a full RX FIFO is counted in the link statistics.
+`McanCan` owns the controller and lends out a transmit half and a receive half. The halves go into `ww_device::can::CanSink` and `ww_device::can::CanSource`, which carry WireWeaver messages in 29-bit identifier frames. Frames leave through the TX FIFO only, so they reach the bus in the order the firmware queued them. `set_filters` keeps the frames for other nodes out of the RX FIFO.
+
+The interrupt moves received frames into an `RxQueue`, a `static` of the firmware. The server reads nothing while it sends or runs a handler, and the controller of a G0 keeps only 3 frames, so the queue holds what the other nodes send meanwhile. `RxQueue<32>` holds 32 classic frames in 1 KB of RAM. Lost frames are counted in the link statistics.
 
 `McanCan::with_timestamps` stamps the frames with the time they started, so a node can follow its bus's time or be its leader. The firmware runs TIM3 at 1 MHz over all 16 bits, selects it with `TimestampSource::FromTIM3`, and passes a function that reads its clock and TIM3 in one critical section. On an H7, the message RAM layout needs a TX event FIFO for the leader, for example with 4 elements.
 

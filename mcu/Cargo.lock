@@ -87,6 +87,7 @@ dependencies = [
  "bitfield-struct",
  "critical-section",
  "defmt 1.1.1",
+ "embassy-sync",
  "exact_units",
  "portable-atomic",
  "static_cell",

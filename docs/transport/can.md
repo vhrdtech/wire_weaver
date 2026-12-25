@@ -213,8 +213,10 @@ the shared bus. The allocator's table starts empty when the hub starts.
 
 ### Requests in flight per node
 
-The bus has no flow control. A node drops frames once its receive FIFO is full, for example while it sends a long
-reply. The FIFO of an STM32G0 holds 3 frames. A request that loses a frame is answered only by its timeout.
+The bus has no flow control, and a node's server reads no frames while it sends a long reply or runs a [[handler]].
+The FIFO of an STM32G0 holds only 3 frames. The interrupt of `wire_weaver_can_mcan` therefore moves received frames into
+an `RxQueue`, a `static` whose size the firmware chooses. Frames are lost once the queue and the FIFO are both full. A
+request that loses a frame is answered only by its timeout.
 
 The node therefore tells each host how many frames of requests it has room for, in `LinkConfig::rx_frames`. The host
 counts the frames of its requests in flight and holds back a request that doesn't fit until an earlier one is
@@ -224,11 +226,11 @@ A held-back request keeps its timeout: the wait counts, and the node gets what i
 timed out or its caller went away. At most 1024 requests wait on a connection. The client refuses another one at once
 with `Error::TooManyWaiting`.
 
-When the caller of a request in flight goes away, the request may still lie in the FIFO. The host keeps its room taken
+When the caller of a request in flight goes away, the request may still wait in the node. The host keeps its room taken
 until the answer or the timeout.
 
-Set `rx_frames` to the frames that the FIFO holds, less one for a ping, divided by the number of hosts that talk to
-the node at once. The `can_blinky` firmware serves 2 hosts from a FIFO of 3 frames, so it sets 1. At 0, the default,
+Set `rx_frames` to the frames that the queue holds divided by the number of hosts that talk to the node at once, less
+one for a ping. The `can_blinky` firmware serves 2 hosts from a queue of 32 frames, so it sets 15. At 0, the default,
 hosts don't limit themselves.
 
 Two things are outside this count:
@@ -714,7 +716,7 @@ covers what the simulation leaves out:
 - A full RX FIFO sets `RF0L`, and `CanStats::rx_lost` counts it.
 - The bit timing: 1 Mbit/s from the 12 MHz crystal, with the sample point at 83 %, against other nodes.
 - Recovery from [[bus-off]].
-- The 3-frame RX FIFO at a CPU clock of 64 MHz, under a burst of back-to-back frames.
+- The interrupt that empties the 3-frame RX FIFO at a CPU clock of 64 MHz, under a burst of back-to-back frames.
 - The SocketCAN and gs_usb backends of the host, against B135. `just hw-vcan` runs the SocketCAN tests on a virtual
   interface, `vcan0`, which root adds first.
 - The precision of [the time of the bus](#the-time-of-the-bus), with a logic analyzer on two nodes.

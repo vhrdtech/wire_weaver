@@ -1837,6 +1837,10 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   without a reply are not counted. Open: the first check, and `can_blinky` on the board. See
   [Requests in flight per node](docs/transport/can.md#requests-in-flight-per-node), `wire_weaver_client`
   `can::tests::request_window`.
+- 🧪 **TR-45 Receive queue of the FDCAN driver** — The interrupt of `wire_weaver_can_mcan` moves received frames from the
+  controller into an `RxQueue`, a `static` whose size the firmware chooses, so a server that sends or runs a handler
+  loses none. Frames that find it full stay in the controller until there is room. Open: the check on two boards. See
+  [Requests in flight per node](docs/transport/can.md#requests-in-flight-per-node).
 - 🚧 **TR-7 UART** · `v0.5.x` — A host reaches a device over a serial line. `ww_framer::uart` makes packets of its
   bytes, COBS with a CRC-32, `ww_device::uart` serves one host, and `wire_weaver_client`'s `uart` feature opens a
   serial port. The hello has a frozen packet (`ww_link::hello::uart`), so a host that starts again connects at once.

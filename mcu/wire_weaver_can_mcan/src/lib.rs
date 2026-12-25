@@ -12,9 +12,10 @@
 //!   node the TX FIFO never empties. A frame that finds no room within the send timeout ([SEND_TIMEOUT], or
 //!   [McanCan::with_send_timeout]) fails with [Error::SendTimeout] and the waiting frames are dropped, so the server
 //!   goes on serving its other links.
-//! - **Receive.** Frames are read from RX FIFO 0, where canzone's default global filter puts every frame that matches
-//!   no filter; [set_filters] keeps out the frames for other nodes. A lost frame (IR.RF0L) is counted by
-//!   [McanRx::take_rx_overflows]. Remote frames carry no data and are skipped.
+//! - **Receive.** [on_interrupt] moves the frames of RX FIFO 0 into the firmware's [RxQueue], so none is lost while the
+//!   server sends or runs a handler. canzone's default global filter puts every frame that matches no filter there;
+//!   [set_filters] keeps out the frames for other nodes. A lost frame is counted by [McanRx::take_rx_overflows].
+//!   Remote frames carry no data and are skipped.
 //! - **Time.** With [McanCan::with_timestamps] received frames carry the time they started, and [on_interrupt] reads
 //!   when each marked frame started from the TX event FIFO, for [CanTx::take_tx_stamp]: the node follows its bus's time
 //!   and can be its leader.
@@ -23,6 +24,7 @@
 //! - **Frames.** Classic or CAN FD, chosen once by [TxFormat]; received frames of both kinds are read.
 #![no_std]
 
+mod received;
 mod stamps;
 
 use core::cell::RefCell;
@@ -39,7 +41,9 @@ use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
 use embassy_sync::waitqueue::AtomicWaker;
 use embassy_time::{Duration, with_timeout};
 use ww_device::Instant;
-use ww_device::can::{CanFilter, CanRx, CanRxFrame, CanTx, TxStamp, instant_of};
+use ww_device::can::{CanFilter, CanRx, CanRxFrame, CanTx, TxStamp};
+
+pub use received::RxQueue;
 
 /// Takes the extended frames `filters` accept into RX FIFO 0 and rejects every other frame in the controller, so that
 /// the node is not interrupted by the traffic of others. The filters written before are dropped.
@@ -133,9 +137,11 @@ fn wakers(instance: FdCanInstance) -> &'static Wakers {
 }
 
 /// Interrupt handler. Call it from both interrupt vectors of the instance instead of [canzone::on_interrupt]: it
-/// runs that, takes the stamps of the marked frames that went out, then wakes the instance's [McanTx] and [McanRx].
+/// runs that, takes the received frames and the stamps of the marked frames that went out, then wakes the instance's
+/// [McanTx] and [McanRx].
 pub fn on_interrupt(instance: FdCanInstance, line: InterruptLine) {
     canzone::on_interrupt(instance, line);
+    received::read_frames(instance);
     stamps::read_events(instance);
     let wakers = wakers(instance);
     wakers.tx.wake();
@@ -158,7 +164,6 @@ pub struct McanCan {
     instance: FdCanInstance,
     format: TxFormat,
     send_timeout: Duration,
-    counter: Option<Counter>,
 }
 
 /// See [McanCan::with_timestamps].
@@ -167,17 +172,23 @@ type Counter = fn() -> (Instant, u16);
 impl McanCan {
     /// Takes `can` and enables the interrupts the halves wait on: a new frame in RX FIFO 0 and a finished
     /// transmission. Both interrupt vectors of its instance must call [on_interrupt] and be unmasked in the NVIC.
-    pub fn new(mut can: FdCan<NormalOperationMode>, format: TxFormat) -> Self {
-        can.enable_interrupts(
-            Interrupts::rx_fifo_new_message(RxFifo::Fifo0).union(Interrupts::TX_COMPLETED),
-        );
+    ///
+    /// `rx_queue` is a `static` of the firmware, where received frames wait for the server.
+    pub fn new<const FRAMES: usize, const LEN: usize>(
+        mut can: FdCan<NormalOperationMode>,
+        format: TxFormat,
+        rx_queue: &'static mut RxQueue<FRAMES, LEN>,
+    ) -> Self {
         stamps::stop(can.instance());
+        // enables the interrupt of a new frame
+        let fifo = can.rx_fifo_receiver(RxFifo::Fifo0);
+        received::start(can.instance(), fifo, rx_queue);
+        can.enable_interrupts(Interrupts::TX_COMPLETED);
         Self {
             instance: can.instance(),
             can: Mutex::new(RefCell::new(State::Running(can))),
             format,
             send_timeout: SEND_TIMEOUT,
-            counter: None,
         }
     }
 
@@ -198,9 +209,10 @@ impl McanCan {
     /// `counter` reads the server's clock and the controller's timestamp counter together, in one critical
     /// section: a free running 16-bit timer at 1 MHz (TIM3 on STM32), which the firmware selects as the controller's
     /// timestamp source (`TSCC.TSS = 10`). The controller's own counter ticks in bit times, which CAN FD changes in the
-    /// middle of a frame. A frame must be read, and the interrupt served, within 65 ms.
+    /// middle of a frame. The interrupt must be served within 65 ms of a frame.
     #[must_use]
     pub fn with_timestamps(self, counter: fn() -> (Instant, u16)) -> Self {
+        received::set_counter(self.instance, counter);
         self.lock(|can| {
             if can.tx_event_capacity() > 0 {
                 stamps::start(can.instance(), can.tx_event_reader(), counter);
@@ -210,10 +222,7 @@ impl McanCan {
                 );
             }
         });
-        Self {
-            counter: Some(counter),
-            ..self
-        }
+        self
     }
 
     /// The transmit and receive halves, for [CanSink](ww_device::can::CanSink) and
@@ -265,6 +274,7 @@ impl McanCan {
             State::Taken => return Err(Error::OffBus),
         };
         let result = f(&mut can);
+        received::clear(self.instance);
         let back = match can.into_normal() {
             Ok(can) => {
                 put(State::Running(can));
@@ -356,7 +366,7 @@ impl CanTx for McanTx<'_> {
     }
 }
 
-/// The receive half: reads RX FIFO 0.
+/// The receive half: takes the frames out of the [RxQueue].
 pub struct McanRx<'a> {
     can: &'a McanCan,
 }
@@ -366,46 +376,28 @@ impl CanRx for McanRx<'_> {
 
     /// Waits for a data frame and copies its data into `buf`, which must hold the longest frame of the bus (8
     /// bytes, 64 with CAN FD); a shorter one fails with [canzone::Error::BufferTooSmall] and keeps the frame.
-    /// Cancel-safe: a frame is taken out of the FIFO only by the poll that returns it.
+    /// Cancel-safe: a frame is taken out of the queue only by the poll that returns it.
     async fn receive(&mut self, buf: &mut [u8]) -> Result<CanRxFrame, Error> {
-        let waker = &wakers(self.can.instance).rx;
+        let instance = self.can.instance;
         poll_fn(|cx| {
-            waker.register(cx.waker());
-            let read = self.can.lock(|can| {
-                loop {
-                    match can.receive_fifo(RxFifo::Fifo0, buf) {
-                        Ok(Some((header, _))) if header.rtr => continue,
-                        Ok(Some((header, len))) => {
-                            let (id, extended) = match header.id {
-                                Id::Standard(id) => (u32::from(id.as_raw()), false),
-                                Id::Extended(id) => (id.as_raw(), true),
-                            };
-                            let stamp = self.can.counter.map(|counter| {
-                                let (now, counter) = counter();
-                                instant_of(now, counter, header.timestamp)
-                            });
-                            return Poll::Ready(Ok(CanRxFrame {
-                                id,
-                                extended,
-                                len,
-                                stamp,
-                            }));
-                        }
-                        Ok(None) => return Poll::Pending,
-                        Err(e) => return Poll::Ready(Err(e.into())),
-                    }
-                }
-            });
-            // off the bus nothing comes in, `reconfigure` wakes this task when it is back
-            read.unwrap_or(Poll::Pending)
+            // before the look, so that a frame that comes in between still wakes this task
+            wakers(instance).rx.register(cx.waker());
+            match received::take(instance, buf) {
+                Ok(Some(frame)) => Poll::Ready(Ok(frame)),
+                Ok(None) => Poll::Pending,
+                Err(e) => Poll::Ready(Err(e.into())),
+            }
         })
         .await
     }
 
-    /// 1 when RX FIFO 0 lost a frame since the last call (IR.RF0L; the flag doesn't say how many), else 0.
+    /// The frames lost since the last call, with a full queue. A full RX FIFO 0 counts as one, since its flag (IR.RF0L)
+    /// doesn't say how many it lost.
     fn take_rx_overflows(&mut self) -> u32 {
-        self.can
-            .lock(|can| u32::from(can.take_rx_fifo_message_lost(RxFifo::Fifo0)))
-            .unwrap_or_default()
+        let is_fifo_lost = self
+            .can
+            .lock(|can| can.take_rx_fifo_message_lost(RxFifo::Fifo0))
+            .unwrap_or_default();
+        received::take_lost(self.can.instance).saturating_add(is_fifo_lost.into())
     }
 }

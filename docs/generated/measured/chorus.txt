@@ -1,134 +1,134 @@
 
 thumbv6m-none-eabi (Cortex-M0+), fw-z, use_async
-  image with a link session, no node               43718 B
-  the node, with_chorus                             3852 B
-  requests at a shared time in the node             1832 B
-  image with the node, no session                  39898 B
-  discovery in the node, with_discovery             6068 B
-  the bus's time in the node, with_time            10940 B
+  image with a link session, no node               43646 B
+  the node, with_chorus                             3596 B
+  requests at a shared time in the node             1792 B
+  image with the node, no session                  39378 B
+  discovery in the node, with_discovery             6128 B
+  the bus's time in the node, with_time            10848 B
                                                      flash   statics
-  image of a node in discovery, no session         38174 B    1824 B
-  a task that asks 14 nodes, with_caller           14304 B     896 B
-  image of that node                               52478 B    2720 B
+  image of a node in discovery, no session         38002 B    1824 B
+  a task that asks 14 nodes, with_caller           14128 B     896 B
+  image of that node                               52130 B    2720 B
   static memory, Node                                136 B
   static memory, Node, four requests at a time       520 B
   static memory, the session of a host               312 B
   through the link:                               instr.   stack
-  call to all, no reply                             7170    2352 B
-  call to the board, reply                          9131    2352 B
-  read to all, reply                                8972    2352 B
-  read to all of a role it lacks                    2536    1952 B
-  read to the board of a role it lacks              3618    1992 B
-  sync, nothing staged                             10871    2352 B
-  write to each of its leg, staged                  7206    2352 B
-  sync of one property                             11056    2352 B
-  call at a time, arrives                           8861    2128 B
-  call at a time, runs                              4605    2352 B
-  wait, nothing to do                                402    1664 B
+  call to all, no reply                             7062    2312 B
+  call to the board, reply                          9024    2312 B
+  read to all, reply                                8865    2312 B
+  read to all of a role it lacks                    2491    1912 B
+  read to the board of a role it lacks              3577    1952 B
+  sync, nothing staged                             10699    2312 B
+  write to each of its leg, staged                  7099    2312 B
+  sync of one property                             10884    2312 B
+  call at a time, arrives                           8813    2088 B
+  call at a time, runs                              4498    2312 B
+  wait, nothing to do                                399    1632 B
   with discovery:
   static memory, NodeDiscovery                       280 B
   static memory, Node                                136 B
   static memory, Node, four requests at a time       520 B
   static memory, the session of a host               312 B
   through the link:                               instr.   stack
-  call to all, no reply                             8156    2496 B
-  call to the board, reply                         10194    2496 B
-  read to all, reply                                9982    2496 B
-  read to all of a role it lacks                    3506    2136 B
-  read to the board of a role it lacks              4622    2136 B
-  sync, nothing staged                             11623    2496 B
-  write to each of its leg, staged                  7946    2496 B
-  sync of one property                             11808    2496 B
-  call at a time, arrives                          10245    2272 B
-  call at a time, runs                              5011    2496 B
-  wait, nothing to do                                462    1664 B
-  heartbeat                                         2671    2208 B
-  roll call, the node waits                         3059    2136 B
-  roll call, the node answers                      16979    2328 B
+  call to all, no reply                             8053    2448 B
+  call to the board, reply                         10093    2448 B
+  read to all, reply                                9881    2448 B
+  read to all of a role it lacks                    3470    2088 B
+  read to the board of a role it lacks              4587    2088 B
+  sync, nothing staged                             11457    2448 B
+  write to each of its leg, staged                  7844    2448 B
+  sync of one property                             11642    2448 B
+  call at a time, arrives                          10211    2224 B
+  call at a time, runs                              4904    2448 B
+  wait, nothing to do                                458    1632 B
+  heartbeat                                         2630    2160 B
+  roll call, the node waits                         3025    2088 B
+  roll call, the node answers                      16938    2280 B
   with the bus's time:
   static memory, Node                                136 B
   static memory, Node, four requests at a time       520 B
   static memory, the session of a host               312 B
   static memory, NodeTime                            856 B
   through the link:                               instr.   stack
-  call to all, no reply                             7429    2400 B
-  call to the board, reply                          9386    2400 B
-  read to all, reply                                9232    2400 B
-  read to all of a role it lacks                    2793    2000 B
-  read to the board of a role it lacks              3874    2040 B
-  sync, nothing staged                             11131    2400 B
-  write to each of its leg, staged                  7485    2400 B
-  sync of one property                             11316    2400 B
-  call at a time, arrives                           9080    2176 B
-  call at a time, runs                              4839    2400 B
-  wait, nothing to do                                464    1664 B
-  time sync, the first                              2875    2108 B
-  time sync, steers the clock                      32716    2632 B
-  time sync, sent as the leader                     6091    2168 B
+  call to all, no reply                             7326    2344 B
+  call to the board, reply                          9284    2344 B
+  read to all, reply                                9130    2344 B
+  read to all of a role it lacks                    2756    1944 B
+  read to the board of a role it lacks              3838    1984 B
+  sync, nothing staged                             10961    2344 B
+  write to each of its leg, staged                  7375    2344 B
+  sync of one property                             11146    2344 B
+  call at a time, arrives                           9032    2120 B
+  call at a time, runs                              4737    2344 B
+  wait, nothing to do                                460    1632 B
+  time sync, the first                              2831    2052 B
+  time sync, steers the clock                      32677    2576 B
+  time sync, sent as the leader                     6056    2112 B
 
 thumbv6m-none-eabi (Cortex-M0+), fw-3, use_async
-  image with a link session, no node               51650 B
-  the node, with_chorus                             6096 B
-  requests at a shared time in the node             2580 B
-  image with the node, no session                  48814 B
-  discovery in the node, with_discovery             9480 B
-  the bus's time in the node, with_time            18296 B
+  image with a link session, no node               51582 B
+  the node, with_chorus                             5952 B
+  requests at a shared time in the node             2424 B
+  image with the node, no session                  48574 B
+  discovery in the node, with_discovery             9244 B
+  the bus's time in the node, with_time            18196 B
                                                      flash   statics
-  image of a node in discovery, no session         50394 B    1824 B
-  a task that asks 14 nodes, with_caller           21572 B     896 B
-  image of that node                               71966 B    2720 B
+  image of a node in discovery, no session         50230 B    1824 B
+  a task that asks 14 nodes, with_caller           21468 B     896 B
+  image of that node                               71698 B    2720 B
   static memory, Node                                136 B
   static memory, Node, four requests at a time       520 B
   static memory, the session of a host               312 B
   through the link:                               instr.   stack
-  call to all, no reply                             5028    2240 B
-  call to the board, reply                          6353    2240 B
-  read to all, reply                                6245    2240 B
-  read to all of a role it lacks                    2039    2088 B
-  read to the board of a role it lacks              2829    2088 B
-  sync, nothing staged                              7226    2228 B
-  write to each of its leg, staged                  5011    2240 B
-  sync of one property                              7365    2228 B
-  call at a time, arrives                           6086    2240 B
-  call at a time, runs                              3129    2228 B
-  wait, nothing to do                                309    1536 B
+  call to all, no reply                             4957    2184 B
+  call to the board, reply                          6282    2184 B
+  read to all, reply                                6174    2184 B
+  read to all of a role it lacks                    2000    2032 B
+  read to the board of a role it lacks              2790    2032 B
+  sync, nothing staged                              7123    2172 B
+  write to each of its leg, staged                  4940    2184 B
+  sync of one property                              7262    2172 B
+  call at a time, arrives                           6044    2184 B
+  call at a time, runs                              3056    2172 B
+  wait, nothing to do                                307    1496 B
   with discovery:
   static memory, NodeDiscovery                       280 B
   static memory, Node                                136 B
   static memory, Node, four requests at a time       520 B
   static memory, the session of a host               312 B
   through the link:                               instr.   stack
-  call to all, no reply                             5885    2304 B
-  call to the board, reply                          7262    2304 B
-  read to all, reply                                7110    2304 B
-  read to all of a role it lacks                    2886    2152 B
-  read to the board of a role it lacks              3685    2152 B
-  sync, nothing staged                              7883    2236 B
-  write to each of its leg, staged                  5665    2304 B
-  sync of one property                              8022    2236 B
-  call at a time, arrives                           7218    2304 B
-  call at a time, runs                              3521    2236 B
-  wait, nothing to do                                360    1536 B
-  heartbeat                                         2254    2000 B
-  roll call, the node waits                         2460    1960 B
-  roll call, the node answers                      10698    2172 B
+  call to all, no reply                             5821    2256 B
+  call to the board, reply                          7198    2256 B
+  read to all, reply                                7046    2256 B
+  read to all of a role it lacks                    2855    2104 B
+  read to the board of a role it lacks              3655    2104 B
+  sync, nothing staged                              7788    2188 B
+  write to each of its leg, staged                  5601    2256 B
+  sync of one property                              7927    2188 B
+  call at a time, arrives                           7186    2256 B
+  call at a time, runs                              3456    2188 B
+  wait, nothing to do                                355    1496 B
+  heartbeat                                         2221    1952 B
+  roll call, the node waits                         2429    1912 B
+  roll call, the node answers                      10665    2124 B
   with the bus's time:
   static memory, Node                                136 B
   static memory, Node, four requests at a time       520 B
   static memory, the session of a host               312 B
   static memory, NodeTime                            856 B
   through the link:                               instr.   stack
-  call to all, no reply                             5276    2296 B
-  call to the board, reply                          6599    2296 B
-  read to all, reply                                6492    2296 B
-  read to all of a role it lacks                    2284    2144 B
-  read to the board of a role it lacks              3076    2144 B
-  sync, nothing staged                              7475    2260 B
-  write to each of its leg, staged                  5275    2296 B
-  sync of one property                              7614    2260 B
-  call at a time, arrives                           6324    2296 B
-  call at a time, runs                              3343    2260 B
-  wait, nothing to do                                363    1536 B
-  time sync, the first                              2351    2244 B
-  time sync, steers the clock                      24684    2668 B
-  time sync, sent as the leader                     5109    1936 B
+  call to all, no reply                             5213    2240 B
+  call to the board, reply                          6536    2240 B
+  read to all, reply                                6429    2240 B
+  read to all of a role it lacks                    2242    2088 B
+  read to the board of a role it lacks              3034    2088 B
+  sync, nothing staged                              7391    2204 B
+  write to each of its leg, staged                  5212    2240 B
+  sync of one property                              7530    2204 B
+  call at a time, arrives                           6282    2240 B
+  call at a time, runs                              3280    2204 B
+  wait, nothing to do                                358    1496 B
+  time sync, the first                              2309    2188 B
+  time sync, steers the clock                      24642    2612 B
+  time sync, sent as the leader                     5070    1880 B

@@ -153,6 +153,7 @@
 
 - `PreparedHold::take` gives a `Hold`: fed by the client on request, kept over a reconnect, lost when dropped (SRV-118).
 - Recorded, traced and logged messages show a hold's token as zeros; raw frames still hold it (SRV-118).
+- `PreparedHold::without_claim` takes a hold without the claim of a level with `#[claim]` (SRV-118).
 - The end of a hold never overtakes the program's own earlier calls and writes of a lower priority (SRV-118).
 - `Error::HoldLost`: calls and writes on a level whose hold is lost fail, with when and why (SRV-118).
 - `Commander::prepare_hold` and `DynResource::prepare_hold` take, feed, end and describe a hold on a level (SRV-118).

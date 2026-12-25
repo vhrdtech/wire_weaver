@@ -26,14 +26,14 @@ pub(super) struct Feeder {
 }
 
 impl Feeder {
-    /// Feeds the hold taken at `taken` until `stop` closes, the device says that it is over, or the connection's
+    /// Feeds the hold taken at `taken` until `stop` closes, the hold is lost for good, or the connection's
     /// last handle is gone.
     pub(super) async fn run(mut self, taken: StdInstant, mut stop: oneshot::Receiver<()>) {
         let mut feeding = Feeding::new(self.shared.time(), taken);
         if let Some(connection) = &mut self.connection {
             connection.mark_unchanged();
         }
-        while !self.shared.is_over() {
+        while self.shared.wants_signs() {
             let now = crate::rt::now();
             let mut wait = feeding.next().saturating_duration_since(now);
             if self.shared.check(now).is_err() {

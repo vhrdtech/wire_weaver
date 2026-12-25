@@ -481,7 +481,7 @@ impl Hold {
     ///
     /// [Error::HoldLost] with when and why.
     pub fn check(&self) -> Result<(), Error> {
-        let checked = self.shared.check(crate::rt::now());
+        let checked = self.shared.tell(crate::rt::now());
         checked.map_err(|e: HoldLost| Error::HoldLost(Box::new(e)))
     }
 
@@ -492,6 +492,9 @@ impl Hold {
     ///
     /// [Error::HoldLost] once the hold is lost, or the device's refusal.
     pub async fn alive(&self) -> Result<(), Error> {
+        if !self.shared.wants_signs() {
+            return self.check();
+        }
         let answer = sign(&self.ends.level, self.ends.token, &self.shared).await;
         self.after_sign(answer)
     }
@@ -502,6 +505,9 @@ impl Hold {
     ///
     /// As [alive](Self::alive).
     pub fn blocking_alive(&self) -> Result<(), Error> {
+        if !self.shared.wants_signs() {
+            return self.check();
+        }
         let (done, answer) = oneshot::channel();
         let (level, token) = (self.ends.level.clone(), self.ends.token);
         let shared = self.shared.clone();
@@ -517,10 +523,11 @@ impl Hold {
     }
 
     fn after_sign(&self, answer: Result<HoldStateOwned, Error>) -> Result<(), Error> {
+        // no answer is no loss yet: what is known decides
+        self.check()?;
         match answer {
             Err(e) if is_refusal(&e) => Err(e),
-            // no answer: what is known decides
-            _ => self.check(),
+            _ => Ok(()),
         }
     }
 

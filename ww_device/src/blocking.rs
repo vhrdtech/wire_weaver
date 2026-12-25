@@ -24,7 +24,6 @@
 //! [Server::timed_timeout].
 
 use core::ops::Range;
-use core::time::Duration;
 
 use wire_weaver::{
     BlockingMessageSink, CallContext, ConnectionId, EventBuffer, EventWriter, Peer, Priority,
@@ -102,9 +101,10 @@ pub trait PacketSink {
 /// [BlockingUartSink](crate::uart::BlockingUartSink). It has no default on purpose: a driver that can wait keeps the
 /// limit and fails a write that takes longer, one that never waits has an empty body and says why.
 pub trait LimitWait {
-    /// How long each write that follows may block, `None` for as long as the driver likes. The server calls it before
-    /// each packet.
-    fn limit_wait(&mut self, limit: Option<Duration>);
+    /// When a write that still waits has to fail, on the clock that the server's `now` is of, `None` for as long as the
+    /// driver likes. It counts for all packets that follow, until the server calls it again: before each of them, for
+    /// a hold can end sooner by then. A packet that needs no wait still goes out after `until`.
+    fn limit_wait(&mut self, until: Option<Instant>);
 }
 
 /// A blocking [PacketSink] of a medium that numbers its hosts: `K` is the key of one ([Senders::Host]). Each sink is
@@ -266,6 +266,9 @@ impl<'a, P: PacketSink, M: Copy, Q, H, S: Senders, const N: usize> Server<'a, P,
     /// The safe state needs [poll_timed](Self::poll_timed) at [timed_timeout](Self::timed_timeout), also while the
     /// medium is down. Call it only after everything that was received is fed in: a hold whose time is over ends
     /// there, and a sign of life that still waits would come too late.
+    ///
+    /// A handler that blocks holds up the safe state. Ask for [timed_timeout](Self::timed_timeout) again whenever the
+    /// loop comes around: another server of the device can have got a hold since.
     ///
     /// The sink says how it keeps a write from waiting too long, see [LimitWait].
     #[cfg(feature = "lifecycle")]
@@ -755,6 +758,11 @@ where
         backend: &mut B,
     ) -> Option<LinkEvent> {
         if Q::HOLDS {
+            if !self.link.is_transport_up() {
+                // a write was given up: a sign of life that arrived before still counts
+                self.timed
+                    .sign(kind, message, now, backend.levels(), self.scratch);
+            }
             self.answer_dropped(now);
         }
         // ends: each turn takes one out of the queue
@@ -938,7 +946,7 @@ struct Out<'a, P: PacketSink, K> {
     host: FrameCtx,
     /// [LimitWait::limit_wait] of the sink, once the server has holds.
     #[cfg(feature = "lifecycle")]
-    limit_wait: Option<fn(&mut P, Option<Duration>)>,
+    limit_wait: Option<fn(&mut P, Option<Instant>)>,
 }
 
 impl<'a, P: PacketSink, K> Out<'a, P, K> {
@@ -1285,6 +1293,7 @@ impl<'a, P: SwitchTo<K>, K: SessionKey> Ctx<'_, 'a, P, K> {
 
     fn send_message(&mut self, priority: Priority, message: &[u8]) -> Result<(), SendError> {
         self.link.check_send(message.len())?;
+        self.link.check_time(self.now)?;
         self.write_to_host(DeviceLink::data_kind(), priority, message)?;
         self.link.on_data_written(self.now);
         Ok(())
@@ -1293,7 +1302,7 @@ impl<'a, P: SwitchTo<K>, K: SessionKey> Ctx<'_, 'a, P, K> {
     /// Sends a node its reply at once, after flushing what the session's host is still to get. The bus has no
     /// session, so packets then go to none.
     fn send_reply(&mut self, reply: BusReply<'_, K>) {
-        if self.link.is_transport_up() {
+        if self.link.is_transport_up() && self.link.check_time(self.now).is_ok() {
             // a write that failed took the transport down
             _ = self.write_reply(reply);
         }
@@ -1402,15 +1411,14 @@ impl<'a, P: SwitchTo<K>, K: SessionKey> Ctx<'_, 'a, P, K> {
         Ok(())
     }
 
-    /// Tells the medium how long it may block before a hold needs the server (SRV-118).
+    /// Tells the medium until when it may block before a hold needs the server (SRV-118).
     #[inline(always)]
     fn limit_wait(&mut self) {
         #[cfg(feature = "lifecycle")]
         if let Some(limit_wait) = self.out.limit_wait
-            && let Some(end) = self.link.write_end(self.now)
+            && let Some((holds, link)) = self.link.holds()
         {
-            let limit = end.map(|end| end.saturating_duration_since(self.now));
-            limit_wait(&mut self.out.sink, limit);
+            limit_wait(&mut self.out.sink, holds.write_end(link, self.now).at);
         }
     }
 

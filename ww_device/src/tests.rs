@@ -750,7 +750,7 @@ impl blocking::PacketSink for &mut Packets {
 
 impl blocking::LimitWait for &mut Packets {
     /// Nothing to limit: a packet is copied to memory.
-    fn limit_wait(&mut self, _limit: Option<core::time::Duration>) {}
+    fn limit_wait(&mut self, _until: Option<crate::Instant>) {}
 }
 
 /// Host side: frames messages into packets and de-frames device packets
@@ -933,7 +933,7 @@ impl blocking::PacketSink for SharedPackets {
 
 impl blocking::LimitWait for SharedPackets {
     /// Nothing to limit: a packet is copied to memory.
-    fn limit_wait(&mut self, _limit: Option<core::time::Duration>) {}
+    fn limit_wait(&mut self, _until: Option<crate::Instant>) {}
 }
 
 /// A sync server's events go to a sink that need not be `Send` (SRV-66): compiling is the check, the rest shows the

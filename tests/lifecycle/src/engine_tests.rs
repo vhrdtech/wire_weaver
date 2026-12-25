@@ -1485,9 +1485,13 @@ fn steps_run_until_done_and_the_levels_take_nothing_else_meanwhile() {
     for path in [SPEED, BRIDGE_ON] {
         device.write(2, path, 9).refused_at(err_seq::HOLD_IN_USE);
     }
-    let error = device.take(2, MOTOR_AT, B, "other");
-    let error = error.refused_at(err_seq::HOLD_IN_USE);
-    assert!(error.contains("bench"), "{error}");
+    // to a program that was just lost, its own name would say nothing
+    for (host, token, who) in [(1, A, "bench"), (2, B, "other")] {
+        let error = device.take(host, MOTOR_AT, token, who);
+        let error = error.refused_at(err_seq::HOLD_IN_USE);
+        assert!(error.contains("the way to its safe state"), "{error}");
+        assert!(!error.contains("bench"), "{error}");
+    }
     let record = device.last(2, MOTOR_AT);
     assert_eq!(record.progress, HoldProgress::Acting);
     // the rest of the device goes on
@@ -1794,7 +1798,7 @@ impl blocking::PacketSink for NoSink {
 
 impl blocking::LimitWait for NoSink {
     /// Nothing to limit: packets are dropped at once.
-    fn limit_wait(&mut self, _limit: Option<core::time::Duration>) {}
+    fn limit_wait(&mut self, _until: Option<ww_device::Instant>) {}
 }
 
 pub(crate) type BlockingServer = blocking::Server<'static, NoSink, (), WithHolds<NoTimed>>;

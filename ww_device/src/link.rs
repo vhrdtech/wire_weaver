@@ -170,6 +170,8 @@ pub enum SendError {
     TooBig,
     /// Write failed, link is going down.
     Transport,
+    /// Dropped: the device brings a level to its safe state, and its messages took their time already (SRV-118).
+    NoTime,
 }
 
 /// Control messages waiting for [DeviceLink::poll_transmit]. A handful of flags instead of a queue,
@@ -949,18 +951,22 @@ impl<'a, K: Copy + PartialEq, const N: usize> LinkTable<'a, K, N> {
         self.holds = Some((holds, link));
     }
 
-    /// Whether holds can limit a write to the medium.
+    /// The holds that limit how long a write to the medium takes, and the server's number there.
     #[cfg(feature = "lifecycle")]
-    pub(crate) fn has_holds(&self) -> bool {
-        self.holds.is_some()
+    pub(crate) fn holds(&self) -> Option<(&'static dyn crate::lifecycle::HoldTable, u32)> {
+        self.holds
     }
 
-    /// When a write to the medium that began at `start` is given up, `None` without a limit: a host that no longer reads
-    /// can't hold up the safe state.
-    #[cfg(feature = "lifecycle")]
-    pub(crate) fn write_end(&self, start: Instant) -> Option<Instant> {
-        let (holds, link) = self.holds?;
-        holds.write_end(link, start)
+    /// Refuses a message that would hold up the safe state (SRV-118).
+    #[inline(always)]
+    pub(crate) fn check_time(&self, _now: Instant) -> Result<(), SendError> {
+        #[cfg(feature = "lifecycle")]
+        if let Some((holds, link)) = self.holds
+            && holds.write_end(link, _now).is_late
+        {
+            return Err(SendError::NoTime);
+        }
+        Ok(())
     }
 
     /// The slot for a message from `key`, see the [type docs](Self).
@@ -1170,10 +1176,16 @@ impl<'a, K: SessionKey> DeviceLink<'a, K> {
         self.0.use_holds(holds, link);
     }
 
-    /// See [LinkTable::write_end]. The outer `None`: no holds at all.
+    /// See [LinkTable::holds].
     #[cfg(feature = "lifecycle")]
-    pub(crate) fn write_end(&self, start: Instant) -> Option<Option<Instant>> {
-        self.0.has_holds().then(|| self.0.write_end(start))
+    pub(crate) fn holds(&self) -> Option<(&'static dyn crate::lifecycle::HoldTable, u32)> {
+        self.0.holds()
+    }
+
+    /// See [LinkTable::check_time].
+    #[inline(always)]
+    pub(crate) fn check_time(&self, now: Instant) -> Result<(), SendError> {
+        self.0.check_time(now)
     }
 
     /// The table of one session underneath.

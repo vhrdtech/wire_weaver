@@ -87,6 +87,30 @@ pub trait TimedRequests: sealed::Sealed {
     /// Ends the holds whose time is over. `received`: a message arrived, so a sign of life can still wait behind it.
     fn expire(&mut self, _now: Instant, _received: bool) {}
 
+    /// Takes a sign of life, or the end of a hold, out of a `message` of `kind` that arrived on a link that is down
+    /// since: a write was given up, and what arrived before that still counts.
+    fn sign(
+        &mut self,
+        _kind: u8,
+        _message: &[u8],
+        _now: Instant,
+        _levels: Option<&mut dyn Levels>,
+        _scratch: &mut [u8],
+    ) {
+    }
+
+    /// What [or_changed](Self::or_changed) compares with, read before [wake](Self::wake).
+    #[inline(always)]
+    fn changes(&self) -> u32 {
+        0
+    }
+
+    /// Ends with `other`, or once a hold changed on another server since `seen` was read.
+    #[inline(always)]
+    fn or_changed(&self, _seen: u32, other: impl Future<Output = ()>) -> impl Future<Output = ()> {
+        other
+    }
+
     /// Takes out one request that waited for a level whose hold ended, with its answer, `None` once none is left.
     /// Asked before anything that waits runs or a new request is kept. `bus` takes one out of those of the bus, as
     /// [forget_if](Self::forget_if) does of its own.

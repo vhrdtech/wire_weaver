@@ -229,6 +229,11 @@ During the hour, the transceiver of one board was switched off for 0.3 s, 3 s, a
 Some calls then ended with a timeout or a lost link. Each time, the loops connected again and the calls went on. In the
 undisturbed stretches between, no call timed out.
 
+In a second test, a terminator of the bus was switched off and on again during the calls, which damages the frames on
+the wire. After 15 short breaks no call had timed out, since the CAN controllers send a damaged frame again by
+themselves. With the terminator off for longer, the calls stopped. They ran again 1.7 s after a break of 5 s.
+No answer was wrong in either test.
+
 ## What comes next
 
 * [Streams](../api/streams.md) explains what streams and sinks are, and how a board serves them.

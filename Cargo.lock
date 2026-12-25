@@ -3129,6 +3129,7 @@ dependencies = [
  "wire_weaver",
  "wire_weaver_cli",
  "wire_weaver_client",
+ "ww_chorus",
  "ww_client_server",
  "ww_device",
  "ww_hub",

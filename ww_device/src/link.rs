@@ -721,6 +721,9 @@ pub struct LinkTable<'a, K, const N: usize> {
     transport_up: bool,
     /// The last [ConnectionId] given, see [LinkTable::connection].
     next_connection: u32,
+    /// The device's holds (SRV-118) and the server's number there, see [LinkTable::write_end].
+    #[cfg(feature = "lifecycle")]
+    holds: Option<(&'static dyn crate::lifecycle::HoldTable, u32)>,
     sessions: [Session<K>; N],
 }
 
@@ -737,6 +740,8 @@ impl<'a, K: Copy + PartialEq, const N: usize> LinkTable<'a, K, N> {
             },
             transport_up: false,
             next_connection: 0,
+            #[cfg(feature = "lifecycle")]
+            holds: None,
             sessions: [const { Session::new() }; N],
         }
     }
@@ -755,6 +760,8 @@ impl<'a, K: Copy + PartialEq, const N: usize> LinkTable<'a, K, N> {
                 max_message_len: _,
                 transport_up: _,
                 next_connection: _,
+                #[cfg(feature = "lifecycle")]
+                    holds: _,
                 sessions: _,
             } = s;
         };
@@ -767,6 +774,8 @@ impl<'a, K: Copy + PartialEq, const N: usize> LinkTable<'a, K, N> {
                 .write(max_message_len.min(u32::MAX as usize) as u32);
             addr_of_mut!((*at).transport_up).write(false);
             addr_of_mut!((*at).next_connection).write(0);
+            #[cfg(feature = "lifecycle")]
+            addr_of_mut!((*at).holds).write(None);
             let sessions = addr_of_mut!((*at).sessions).cast::<Session<K>>();
             for i in 0..N {
                 sessions.add(i).write(Session::new());
@@ -777,7 +786,11 @@ impl<'a, K: Copy + PartialEq, const N: usize> LinkTable<'a, K, N> {
 
     /// A table of `N2` sessions with this one's config and message limit, its sessions left behind.
     pub(crate) fn with_sessions<const N2: usize>(self) -> LinkTable<'a, K, N2> {
-        LinkTable::new(self.config, self.max_message_len as usize)
+        LinkTable {
+            #[cfg(feature = "lifecycle")]
+            holds: self.holds,
+            ..LinkTable::new(self.config, self.max_message_len as usize)
+        }
     }
 
     /// The index of the session in `slot`: 0 when the table holds one, so that a one-session firmware has no bounds
@@ -928,6 +941,26 @@ impl<'a, K: Copy + PartialEq, const N: usize> LinkTable<'a, K, N> {
     #[cfg(feature = "lifecycle")]
     pub(crate) fn set_holds(&mut self, slot: usize, holds: bool) {
         self.sessions[Self::idx(slot)].holds = holds;
+    }
+
+    /// From now on `holds` limit how long a write to the medium takes, `link` being the server's number there.
+    #[cfg(feature = "lifecycle")]
+    pub(crate) fn use_holds(&mut self, holds: &'static dyn crate::lifecycle::HoldTable, link: u32) {
+        self.holds = Some((holds, link));
+    }
+
+    /// Whether holds can limit a write to the medium.
+    #[cfg(feature = "lifecycle")]
+    pub(crate) fn has_holds(&self) -> bool {
+        self.holds.is_some()
+    }
+
+    /// When a write to the medium that began at `start` is given up, `None` without a limit: a host that no longer reads
+    /// can't hold up the safe state.
+    #[cfg(feature = "lifecycle")]
+    pub(crate) fn write_end(&self, start: Instant) -> Option<Instant> {
+        let (holds, link) = self.holds?;
+        holds.write_end(link, start)
     }
 
     /// The slot for a message from `key`, see the [type docs](Self).
@@ -1129,6 +1162,18 @@ impl<'a, K: SessionKey> DeviceLink<'a, K> {
     #[cfg(feature = "lifecycle")]
     pub(crate) fn set_holds(&mut self, holds: bool) {
         self.0.set_holds(0, holds);
+    }
+
+    /// See [LinkTable::use_holds].
+    #[cfg(feature = "lifecycle")]
+    pub(crate) fn use_holds(&mut self, holds: &'static dyn crate::lifecycle::HoldTable, link: u32) {
+        self.0.use_holds(holds, link);
+    }
+
+    /// See [LinkTable::write_end]. The outer `None`: no holds at all.
+    #[cfg(feature = "lifecycle")]
+    pub(crate) fn write_end(&self, start: Instant) -> Option<Option<Instant>> {
+        self.0.has_holds().then(|| self.0.write_end(start))
     }
 
     /// The table of one session underneath.

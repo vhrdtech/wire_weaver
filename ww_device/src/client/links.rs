@@ -352,14 +352,19 @@ impl<'p, K, const SLOTS: usize, R: RouteList<'p>> PeerLink<'p, K, SLOTS, R> {
 
     /// The slot and the turn of the oldest request that can go out.
     fn ready(&self) -> Option<(usize, u32)> {
-        if !self.session.is_up() || !self.has_number() {
+        if !self.session.is_up() {
             return None;
         }
+        let has_number = self.has_number();
         let ready = slots(self.pool.0).enumerate().filter_map(|(at, slot)| {
             let Seen::Ready(turn) = slot.look() else {
                 return None;
             };
-            Some((at, turn))
+            #[cfg(feature = "lifecycle")]
+            let goes = has_number || slot.jumps_queue();
+            #[cfg(not(feature = "lifecycle"))]
+            let goes = has_number;
+            goes.then_some((at, turn))
         });
         // turns wrap: the older one is less than half of them behind
         ready.reduce(|a, b| {

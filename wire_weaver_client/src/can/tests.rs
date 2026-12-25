@@ -369,6 +369,54 @@ async fn nodes_on_one_bus_have_an_event_loop_each() {
         .await
 }
 
+/// Each host sends one request, with the count of the request of the host before.
+#[tokio::test(start_paused = true)]
+async fn the_first_request_of_a_new_host_is_no_repeat() {
+    tokio::task::LocalSet::new()
+        .run_until(async {
+            let bus = Bus::new(BusConfig::classic(BitRate::M1));
+            let (_events, _dev) = start_device(bus.attach(NodeConfig::default()), node_id(1));
+            for round in 0..3u8 {
+                let (host, _) = attach_host("again", &bus);
+                let (cmd_tx, host_loop) = start_host(&host, node_id(1));
+                connect(&cmd_tx, (0, 3)).await.result.unwrap();
+                let reply = request(&cmd_tx, &[round; 4], Duration::from_secs(1)).await;
+                assert_eq!(reply.unwrap()[..4], [round; 4], "round {round}");
+                host_loop.abort();
+                host.close().await.unwrap();
+            }
+        })
+        .await
+}
+
+/// A device's counts start at 0 after each reset, which is where they stopped after 23 answers of 39 frames
+/// (897 frames, 14 * 64 + 1).
+#[tokio::test(start_paused = true)]
+async fn the_first_answer_after_a_reset_is_no_repeat() {
+    tokio::task::LocalSet::new()
+        .run_until(async {
+            let bus = Bus::new(BusConfig::classic(BitRate::M1));
+            let (host, _) = attach_host("resets", &bus);
+            for round in 0..4u8 {
+                let (_events, dev) = start_device(bus.attach(NodeConfig::default()), node_id(1));
+                let (cmd_tx, host_loop) = start_host(&host, node_id(1));
+                connect(&cmd_tx, (0, 3)).await.result.unwrap();
+                for i in 0..23 {
+                    let reply = request(&cmd_tx, &[i, round], Duration::from_secs(1)).await;
+                    assert_eq!(
+                        reply.unwrap()[..2],
+                        [i, round],
+                        "round {round}, request {i}"
+                    );
+                }
+                host_loop.abort();
+                dev.abort();
+                _ = dev.await;
+            }
+        })
+        .await
+}
+
 /// CAN's double reception: a frame whose last bit fails is sent again, and the receivers drop the repeat.
 #[tokio::test(start_paused = true)]
 async fn repeated_frames_are_dropped() {

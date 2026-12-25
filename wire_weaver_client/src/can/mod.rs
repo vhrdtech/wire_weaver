@@ -367,8 +367,8 @@ impl CanBusConfig {
         self
     }
 
-    /// The first transfer count of each priority level, instead of random ones. A node may take the first frame of a
-    /// host whose counts start where they stopped before for a repeat (tests).
+    /// The first transfer count of each priority level, instead of random ones. A node may take the first frame it
+    /// hears of a host outside a session for a repeat, when the counts start where they stopped before (tests).
     pub const fn first_counts(mut self, counts: [u8; PRIORITY_LEVELS]) -> Self {
         self.first_counts = Some(counts);
         self
@@ -1066,7 +1066,9 @@ async fn receive_frames<I: CanInterface, F: CanForm>(
         receiver.count_rx_lost(interface.take_rx_overflows());
         trace!("rx CAN {:08X}#{:02x?}", frame.id, frame.data());
         if let Some(delivery) = receiver.receive(frame.id, frame.extended, frame.data().len()) {
-            let source = delivery.sender.source;
+            let sender = delivery.sender;
+            let source = sender.source;
+            let mut has_hello = false;
             routes.record(source.get(), &frame);
             let max_message_len = routes.max_message_len(source.get());
             let assembly = assemblies
@@ -1077,6 +1079,7 @@ async fn receive_frames<I: CanInterface, F: CanForm>(
                 *assembly = Assembly::new(config.format, max_message_len);
             }
             assembly.take(delivery, &frame, |kind, message| {
+                has_hello |= kind == Kind::Hello as u8;
                 if kind == Kind::Data1 as u8 {
                     let id = CanId::from_raw(frame.id).expect("the receiver took it");
                     routes.publish(BusMessage {
@@ -1094,6 +1097,9 @@ async fn receive_frames<I: CanInterface, F: CanForm>(
                     routes.deliver(source.get(), kind, message);
                 }
             });
+            if has_hello {
+                receiver.session_started(sender);
+            }
         }
         *routes.stats.lock().expect("not poisoned") = receiver.stats();
     }

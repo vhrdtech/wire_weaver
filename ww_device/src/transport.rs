@@ -342,6 +342,10 @@ pub trait PacketSource {
         Addressed::DEVICE
     }
 
+    /// The hello of `sender` arrived, which starts a new session: a source that counts its senders' frames forgets
+    /// where they were. Does nothing by default.
+    fn session_started(&mut self, _sender: Self::Key) {}
+
     /// Wait until the medium is usable. Must be cancel-safe.
     fn wait_connected(&mut self) -> impl Future<Output = ()>;
 }
@@ -736,7 +740,11 @@ impl<
             // Consumes the previous message (if any) and tries to assemble the next one from what
             // is already staged, before reading more.
             self.framer.reassemble();
-            if self.framer.message().is_some() {
+            if let Some((key, kind, _)) = self.framer.keyed_message() {
+                // a medium without a hello frame of its own (CAN) sends it as any other message
+                if kind == Kind::Hello as u8 {
+                    self.source.session_started(key);
+                }
                 if self.tap.wants_messages()
                     && let Some((kind, message)) = self.framer.message()
                 {
@@ -770,6 +778,7 @@ impl<
             // of that host
             if let Some(hello) = P::Framing::find_hello(&self.framer.staging_buf()[..len]) {
                 self.framer.restart(key);
+                self.source.session_started(key);
                 let payload = hello.to_bytes();
                 if self.tap.wants_messages() {
                     self.tap.message(Dir::Rx, Kind::Hello as u8, &payload);

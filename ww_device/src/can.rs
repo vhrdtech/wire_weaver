@@ -507,6 +507,10 @@ impl<const SOURCES: usize, const LEVELS: usize, F: CanForm> blocking::Senders
 {
     type Key = CanSender;
     type Host = SourceId;
+
+    fn session_started(&mut self, sender: CanSender) {
+        self.receiver.session_started(sender);
+    }
 }
 
 impl<P, M, Q, H, const SOURCES: usize, const LEVELS: usize, F: CanForm, const N: usize>
@@ -558,6 +562,10 @@ impl<D: CanRx, const SOURCES: usize, const LEVELS: usize, F: CanForm> PacketSour
 
     fn addressed(&self) -> Addressed {
         self.addressed
+    }
+
+    fn session_started(&mut self, sender: CanSender) {
+        self.receiver.session_started(sender);
     }
 
     async fn wait_connected(&mut self) {}

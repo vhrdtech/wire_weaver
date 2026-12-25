@@ -38,7 +38,9 @@ use ww_device::{
     Server,
 };
 use ww_framer::can::CanHeadBits;
-use ww_link::can::{ALL, AnonymousId, CanId, CanNodeId, CanSender, CanTransmitter, FIRST_GROUP};
+use ww_link::can::{
+    ALL, AnonymousId, CanId, CanNodeId, CanSender, CanTransmitter, FIRST_GROUP, PRIORITY_LEVELS,
+};
 use ww_link::{CanFraming, Kind};
 use ww_si::Millis;
 use ww_si::origins::UnixMicros;
@@ -727,6 +729,36 @@ async fn a_session_and_the_bus_reach_the_same_board() {
         host.ask(ALL, step(0, 1)).await;
         let torque = client.joint().read_torque().read().await.unwrap();
         assert_eq!(torque, JointTorque::new(5));
+    })
+    .await;
+}
+
+/// A host started again asks with the count of the last request of the host before.
+#[tokio::test(start_paused = true)]
+async fn the_first_request_of_a_restarted_host_is_no_repeat() {
+    on_each(async |served| {
+        let robot = Robot::new(served);
+        for start in 0..2 {
+            let node = robot.bus.attach(NodeConfig {
+                rx_fifo_len: 32,
+                ..NodeConfig::default()
+            });
+            let name = format!("restarted {served:?} {start}");
+            let interface = HostInterface(node, Switches::default());
+            let config = CanBusConfig::new().first_counts([0; PRIORITY_LEVELS]);
+            let _can = CanBus::attach(&name, interface, config).expect("a new name");
+            let client =
+                Client::config(|c| c.can(&name, node_id(2)).resolver(tests_common::resolver()))
+                    .connect()
+                    .await
+                    .expect("connect");
+            let torque = client.joint().read_torque().read().await;
+            assert_eq!(
+                torque.expect("an answer"),
+                JointTorque::new(0),
+                "{served:?}, start {start}"
+            );
+        }
     })
     .await;
 }

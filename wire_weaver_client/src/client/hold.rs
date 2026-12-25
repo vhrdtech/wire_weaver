@@ -20,6 +20,7 @@ use std::time::Duration;
 use tokio::sync::{oneshot, watch};
 use wire_weaver::prelude::DeserializeShrinkWrapOwned;
 use wire_weaver::shrink_wrap::UNib32;
+use ww_client_core::FEEDS_PER_TIME;
 use ww_client_server::hold::{
     HeldWriteOwned, HoldDescriptionOwned, HoldEnd, HoldGranted, HoldOpOwned, HoldStateOwned,
     HoldToken, Millis, ValuesKeptOwned,
@@ -443,7 +444,7 @@ impl PreparedHold {
 
 /// A hold this program has on a level.
 ///
-/// It needs a sign of life every third of [time](Self::time): from the client with
+/// It needs a sign of life every quarter of [time](Self::time): from the client with
 /// [auto_feed](PreparedHold::auto_feed), else from the program, with [alive](Self::alive). It goes on over a new
 /// connection that comes within the time.
 ///
@@ -479,6 +480,12 @@ impl Hold {
         self.shared.time()
     }
 
+    /// How often a program that feeds the hold itself gives a sign of life, with [alive](Self::alive): often enough that
+    /// two in a row may be lost.
+    pub fn feed_every(&self) -> Duration {
+        Duration::from_millis(self.time().get().into()) / FEEDS_PER_TIME
+    }
+
     /// Whether the hold is open, as far as this program knows. Sends nothing.
     ///
     /// # Errors
@@ -489,8 +496,8 @@ impl Hold {
         checked.map_err(|e: HoldLost| Error::HoldLost(Box::new(e)))
     }
 
-    /// A sign of life, for the program's own loop: call it every third of [time](Self::time). It waits a third of the
-    /// time at most, and a lost message or link is no error while the hold may still be open.
+    /// A sign of life, for the program's own loop: call it every [feed_every](Self::feed_every). It waits as
+    /// long at most, and a lost message or link is no error while the hold may still be open.
     ///
     /// # Errors
     ///
@@ -608,13 +615,13 @@ impl Hold {
     }
 }
 
-/// One sign of life and its answer. It waits a third of the hold time, so that two may be lost.
+/// One sign of life and its answer. It waits until the next one is due, so that two may be lost.
 async fn sign(
     level: &Level,
     token: HoldToken,
     shared: &Arc<HoldShared>,
 ) -> Result<HoldStateOwned, Error> {
-    let wait = Duration::from_millis(shared.time().get().into()) / 3;
+    let wait = Duration::from_millis(shared.time().get().into()) / FEEDS_PER_TIME;
     let feed = level.urgent_feed(token, shared).with_timeout(wait);
     // the request's own timeout starts when it is sent, and it isn't while the link is set up
     crate::rt::timeout(wait, feed.send())

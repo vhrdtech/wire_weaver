@@ -497,6 +497,7 @@ dependencies = [
  "tokio",
  "wire_weaver",
  "ww_can_sim",
+ "ww_client_core",
  "ww_client_server",
  "ww_device",
  "ww_link",

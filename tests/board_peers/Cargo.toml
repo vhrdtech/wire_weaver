@@ -20,6 +20,7 @@ tests_common = { workspace = true, features = ["blocking_line"] }
 tokio = { workspace = true, features = ["macros", "rt", "sync", "time", "test-util"] }
 wire_weaver.workspace = true
 ww_can_sim = { workspace = true, features = ["ww_device"] }
+ww_client_core.workspace = true
 ww_client_server = { workspace = true, features = ["lifecycle"] }
 ww_device = { workspace = true, features = ["client", "lifecycle"] }
 ww_link.workspace = true

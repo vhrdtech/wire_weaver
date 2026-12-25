@@ -19,7 +19,6 @@ tests_common = { workspace = true, features = ["local_socket"] }
 wire_weaver = { workspace = true, features = ["std"] }
 ww_client_server = { workspace = true, features = ["lifecycle", "std"] }
 ww_device = { workspace = true, features = ["lifecycle"] }
-ww_si.workspace = true
 
 [lints]
 workspace = true

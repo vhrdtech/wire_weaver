@@ -144,7 +144,8 @@ jobs:
       - uses: taiki-e/install-action@cb21635faa06ceaf680d847699fdb2eecaf38b39 # v2.91.6
         with:
           tool: cargo-llvm-cov@0.9.4,cargo-nextest@0.9.151
-      - run: cargo llvm-cov nextest --workspace --profile ci --lcov --output-path lcov.info
+      # tests that kill a process on purpose can leave its profile cut off: only that file is left out
+      - run: cargo llvm-cov nextest --workspace --profile ci --failure-mode all --lcov --output-path lcov.info
       - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           files: lcov.info

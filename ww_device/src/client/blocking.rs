@@ -101,6 +101,10 @@ impl<S: LimitWait, R> LimitWait for Duplex<S, R> {
     fn limit_wait(&mut self, until: Option<Instant>) {
         self.sink.limit_wait(until);
     }
+
+    fn now(&self) -> Option<Instant> {
+        self.sink.now()
+    }
 }
 
 impl<S, R: PacketSource> PacketSource for Duplex<S, R> {

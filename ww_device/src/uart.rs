@@ -196,6 +196,10 @@ impl<W: blocking::LimitWait> blocking::LimitWait for BlockingUartSink<W> {
     fn limit_wait(&mut self, until: Option<Instant>) {
         self.line.limit_wait(until);
     }
+
+    fn now(&self) -> Option<Instant> {
+        self.line.now()
+    }
 }
 
 /// The receiver of a serial line for [BlockingUartSource].

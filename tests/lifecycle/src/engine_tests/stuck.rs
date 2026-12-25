@@ -235,6 +235,10 @@ impl blocking::LimitWait for LimitedSink {
     fn limit_wait(&mut self, until: Option<Instant>) {
         self.0.borrow_mut().push(until);
     }
+
+    fn now(&self) -> Option<Instant> {
+        None
+    }
 }
 
 #[test]
@@ -341,10 +345,34 @@ impl blocking::LimitWait for SlowHost {
     fn limit_wait(&mut self, until: Option<Instant>) {
         self.until = until;
     }
+
+    fn now(&self) -> Option<Instant> {
+        Some(Instant::from_millis(self.clock.0.get()))
+    }
 }
 
-/// The host stops reading while a program holds the motor: the time of the safe state.
-fn lost_behind<P: blocking::PacketSink + blocking::LimitWait>(sink: P, host: &SlowHost) -> u64 {
+type Blocking<P> = blocking::Server<'static, P, (), WithHolds<NoTimed>>;
+
+/// A blocking server gets `message` and sends what it has for it.
+fn arrives<P: blocking::PacketSink>(
+    server: &mut Blocking<P>,
+    message: &Message<'_>,
+    clock: &HandClock,
+    board: &mut Board,
+) {
+    let now = || Instant::from_millis(clock.0.get());
+    let mut buf = [0; 512];
+    let (kind, payload) = message.encode(&mut buf).unwrap();
+    server.on_message(now(), kind, payload, board);
+    server.poll(now() + std::time::Duration::from_millis(5));
+    server.poll_timed(now(), board);
+}
+
+/// A blocking server with a session whose program holds the motor.
+fn blocking_with_a_hold<P: blocking::PacketSink + blocking::LimitWait>(
+    sink: P,
+    clock: &HandClock,
+) -> (Blocking<P>, Board) {
     let holds = new_holds();
     let mut board = Board::new(holds.gate());
     let mut server = blocking::Server::new(
@@ -356,8 +384,7 @@ fn lost_behind<P: blocking::PacketSink + blocking::LimitWait>(sink: P, host: &Sl
         leak([0; 512]),
     )
     .with_lifecycle(holds);
-    let now = || Instant::from_millis(host.clock.0.get());
-    server.on_transport_up(now());
+    server.on_transport_up(Instant::from_millis(clock.0.get()));
     let setup = LinkSetup {
         host_user_version: lifecycle_api::BENCH_FULL_GID,
         host_max_message_len: 512,
@@ -367,28 +394,32 @@ fn lost_behind<P: blocking::PacketSink + blocking::LimitWait>(sink: P, host: &Sl
         host_model_wire: None,
     };
     let taken = hold(1, MOTOR_AT, &take(A, "bench"));
-    let echo = [0xA5; 400];
-    let data = |bytes| Message::Data { channel: 0, bytes };
-    let start = host.clock.0.get();
     for message in [
         Message::Hello(Hello::new(Role::Host, ww_client_server::GENERATION, 5)),
         Message::LinkSetup(setup),
-        data(&taken),
-        Message::Loopback {
-            repeat: 1,
-            seq: 0,
-            data: &echo,
+        Message::Data {
+            channel: 0,
+            bytes: &taken,
         },
     ] {
-        // only the last answer meets a host that no longer reads
-        host.is_stuck
-            .set(matches!(message, Message::Loopback { .. }));
-        let mut buf = [0; 512];
-        let (kind, payload) = message.encode(&mut buf).unwrap();
-        server.on_message(now(), kind, payload, &mut board);
-        server.poll(now() + std::time::Duration::from_millis(5));
-        server.poll_timed(now(), &mut board);
+        arrives(&mut server, &message, clock, &mut board);
     }
+    (server, board)
+}
+
+/// The host stops reading while a program holds the motor: the time of the safe state.
+fn lost_behind<P: blocking::PacketSink + blocking::LimitWait>(sink: P, host: &SlowHost) -> u64 {
+    let start = host.clock.0.get();
+    let (mut server, mut board) = blocking_with_a_hold(sink, &host.clock);
+    // only this answer meets a host that no longer reads
+    host.is_stuck.set(true);
+    let echo = Message::Loopback {
+        repeat: 1,
+        seq: 0,
+        data: &[0xA5; 400],
+    };
+    arrives(&mut server, &echo, &host.clock, &mut board);
+    let now = || Instant::from_millis(host.clock.0.get());
     while !board.log.iter().any(|line| line.starts_with("set")) {
         host.clock.advance(1);
         server.poll(now());
@@ -556,4 +587,216 @@ fn a_sleeping_server_learns_of_an_action_that_waits() {
         ready = finish(server.wait(), || clock.advance(1));
     }
     assert_eq!(clock.0.get() - start, 120);
+}
+
+/// Every step of a ramp of 2 s comes 5 ms late. This is no message's doing: another program gets the answers to its
+/// signs of life, and keeps its hold.
+#[test]
+fn late_steps_silence_nobody() {
+    let mut device = device();
+    device.connect(1);
+    device.connect(2);
+    device.take(1, MOTOR_AT, A, "bench").granted();
+    device.take(2, OUTPUT_AT, B, "other").granted();
+    let mut levels = LEVELS.to_vec();
+    levels[1].limit = Some(Millis::new(3000));
+    device.board.levels = levels.leak();
+    for _ in 0..200 {
+        device.board.steps.push_back(Step::Again(Millis::new(5)));
+    }
+    device.advance(400);
+    device.feed(2, OUTPUT_AT, B).state();
+    device.advance(100);
+    for sign in 0..200 {
+        // a step is due after 5 ms, and runs after 10
+        device.advance(10);
+        if sign % 10 == 0 {
+            assert_eq!(device.feed(2, OUTPUT_AT, B).state(), (true, None), "{sign}");
+        }
+    }
+    device.advance(100);
+    assert_eq!(device.board.writes(), MOTOR_LOST);
+    assert_eq!(device.feed(2, OUTPUT_AT, B).state(), (true, None));
+}
+
+/// "off" and then an end wait in the queue when a write is given up. "off" is not run, so the end is a loss: a program
+/// that leaves its level as it is, or closes it, believed it to be off.
+#[test]
+fn an_end_behind_a_dropped_write_is_a_loss() {
+    for how in [HoldEnd::Leave, HoldEnd::Closed, HoldEnd::Lost] {
+        let mut device = device();
+        device.connect(1);
+        device.take(1, MOTOR_AT, A, "bench").granted();
+        device.take(1, OUTPUT_AT, A, "bench").granted();
+        device.write(1, VOLTAGE, 9).ran();
+        device.board.take_log();
+        device.wire.borrow_mut().stuck = true;
+        device.push_request(1, &plain(99, SPEED, PlainKind::Read));
+        device.push_request(1, &write(100, VOLTAGE, 0));
+        let token = HoldToken::from_random(A);
+        device.push_request(1, &hold(101, OUTPUT_AT, &HoldOp::End { token, how }));
+        device.handle_slowly(10);
+        device.wire.borrow_mut().stuck = false;
+        device.run();
+        device.advance(5000);
+        let log = device.board.writes();
+        assert!(
+            log.contains(&"set [1, 0, 0]=0".to_string()),
+            "{how:?}: {log:?}"
+        );
+        device.connect(1);
+        assert_eq!(device.last(1, OUTPUT_AT).event, HoldEvent::Lost);
+    }
+}
+
+/// Counts how often a sleeping task was woken.
+struct Woken(std::sync::atomic::AtomicBool);
+
+impl std::task::Wake for Woken {
+    fn wake(self: std::sync::Arc<Self>) {
+        self.0.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
+}
+
+/// As many async servers as there are places for sleep side by side, each woken only by a change. One that is gone
+/// makes room.
+#[test]
+fn servers_that_sleep_do_not_wake_each_other() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let holds = new_holds();
+    let servers: Vec<_> = (0..ww_device::lifecycle::SERVERS_MAX)
+        .map(|_| {
+            let link = holds.join();
+            holds.wake_task_of(link);
+            (link, std::sync::Arc::new(Woken(AtomicBool::new(true))))
+        })
+        .collect();
+    let round = |seen| {
+        let mut polls = 0;
+        for (link, task) in &servers {
+            if task.0.swap(false, Ordering::Relaxed) {
+                polls += 1;
+                let waker = Waker::from(task.clone());
+                let mut cx = Context::from_waker(&waker);
+                assert!(holds.poll_changed(*link, seen, &mut cx).is_pending());
+            }
+        }
+        polls
+    };
+    let seen = holds.changes();
+    let polls: usize = (0..1000).map(|_| round(seen)).sum();
+    assert_eq!(polls, servers.len());
+    // a server without a task comes and goes: all of them look again, once
+    holds.leave(holds.join());
+    let polls: usize = (0..1000).map(|_| round(holds.changes())).sum();
+    assert_eq!(polls, servers.len());
+    holds.leave(servers[0].0);
+    holds.wake_task_of(holds.join());
+}
+
+#[test]
+#[should_panic(expected = "more async servers than `SERVERS` of `Holds`")]
+fn one_async_server_too_many_is_refused_at_the_start() {
+    let holds = new_holds();
+    for _ in 0..=ww_device::lifecycle::SERVERS_MAX {
+        holds.wake_task_of(holds.join());
+    }
+}
+
+/// Messages of 30 ms each around the end of a hold: together they delay the last safe value by 100 ms at most.
+#[test]
+fn messages_delay_the_safe_state_by_100_ms_in_all() {
+    let mut device = device();
+    device.connect(1);
+    device.connect(2);
+    device.take(1, MOTOR_AT, A, "bench").granted();
+    device.advance(499);
+    let end = device.clock.0.get() + 1;
+    {
+        let mut wire = device.wire.borrow_mut();
+        (wire.stuck, wire.each_waits) = (true, true);
+    }
+    for seq in 0..30 {
+        device.push_request(2, &plain(200 + seq, LED, PlainKind::Read));
+    }
+    device.clock.advance(1);
+    while !device.board.log.iter().any(|line| line == "set [0, 2]=1") {
+        let Poll::Ready(ready) = poll_once(device.server.wait()) else {
+            device.clock.advance(1);
+            continue;
+        };
+        let (clock, wire) = (device.clock.clone(), device.wire.clone());
+        let mut waited = 0;
+        finish(device.server.handle(ready, &mut device.board), || {
+            clock.advance(1);
+            waited += 1;
+            if waited % 30 == 0 {
+                wire.borrow_mut().stuck = false;
+            }
+        });
+    }
+    assert!(device.clock.0.get() - end <= 100);
+}
+
+/// A safe value's handler takes 120 ms, then the medium needs 1 ms for each message: the handler's time is not theirs.
+#[test]
+fn a_slow_safe_value_does_not_cost_the_link() {
+    let mut device = device();
+    device.connect(1);
+    device.connect(2);
+    device.take(1, MOTOR_AT, A, "bench").granted();
+    device.board.waits = true;
+    device.clock.advance(500);
+    let ready = device.ready();
+    {
+        let mut wire = device.wire.borrow_mut();
+        (wire.stuck, wire.each_waits) = (true, true);
+    }
+    device.push(2, &Message::Ping);
+    let (clock, wire) = (device.clock.clone(), device.wire.clone());
+    let mut first = true;
+    let mut pending = || {
+        clock.advance(if std::mem::take(&mut first) { 120 } else { 1 });
+        wire.borrow_mut().stuck = false;
+    };
+    finish(device.server.handle(ready, &mut device.board), &mut pending);
+    for _ in 0..20 {
+        if let Poll::Ready(ready) = poll_once(device.server.wait()) {
+            finish(device.server.handle(ready, &mut device.board), &mut pending);
+        }
+    }
+    assert_eq!(device.board.writes(), MOTOR_LOST);
+    assert!(device.server.link().is_transport_up());
+}
+
+/// The blocking server has no clock: its driver says how long the writes took. Those of 40 ms each use up the time of
+/// an action, then messages are dropped, and the link stays.
+#[test]
+fn a_slow_blocking_driver_uses_up_the_time_of_an_action() {
+    let host = SlowHost {
+        clock: HandClock::new(),
+        is_stuck: Rc::default(),
+        until: None,
+    };
+    let (mut server, mut board) = blocking_with_a_hold(host.clone(), &host.clock);
+    let now = || Instant::from_millis(host.clock.0.get());
+    board.steps.push_back(Step::Again(Millis::new(1)));
+    let (token, how) = (HoldToken::from_random(A), HoldEnd::Lost);
+    let ended = hold(2, MOTOR_AT, &HoldOp::End { token, how });
+    let ended = Message::Data {
+        channel: 0,
+        bytes: &ended,
+    };
+    arrives(&mut server, &ended, &host.clock, &mut board);
+    host.is_stuck.set(true);
+    let mut sent = vec![];
+    for _ in 0..4 {
+        sent.push(server.send(now(), &[1, 2, 3]));
+        server.poll(now() + std::time::Duration::from_millis(5));
+    }
+    let late = Err(ww_device::SendError::NoTime);
+    assert_eq!(sent, [Ok(()), Ok(()), late, late]);
+    assert!(server.link().is_transport_up());
+    server.poll_timed(now(), &mut board);
+    assert_eq!(board.writes(), MOTOR_LOST);
 }

@@ -88,7 +88,7 @@ pub trait TimedRequests: sealed::Sealed {
     fn expire(&mut self, _now: Instant, _received: bool) {}
 
     /// Takes a sign of life, or the end of a hold, out of a `message` of `kind` that arrived on a link that is down
-    /// since: a write was given up, and what arrived before that still counts.
+    /// since: a write was given up. The requests before it are not run, so every end counts as a loss.
     fn sign(
         &mut self,
         _kind: u8,

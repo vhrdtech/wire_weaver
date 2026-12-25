@@ -92,13 +92,16 @@ async fn in_time<K: Copy + PartialEq, C: Clock, E, const N: usize>(
                 None => pending().await,
             }
         };
-        let changed = poll_fn(|cx| holds.poll_changed(seen, cx));
+        let changed = poll_fn(|cx| holds.poll_changed(link, seen, cx));
         if let Either3::First(written) = select3(write.as_mut(), over, changed).await {
+            holds.sent(link, start, clock.now());
             return written.map_err(Some);
         }
         // asked again: another server can have got a sign of life since
         let end = holds.write_end(link, start).at;
-        if end.is_some_and(|end| end <= clock.now()) {
+        let now = clock.now();
+        if end.is_some_and(|end| end <= now) {
+            holds.sent(link, start, now);
             return Err(None);
         }
     }
@@ -680,12 +683,18 @@ impl<
     /// see "When a server is stuck" of [lifecycle](crate::lifecycle), also for the code.
     ///
     /// Call [on_device_start](Server::on_device_start) before the loop.
+    ///
+    /// # Panics
+    ///
+    /// When more async servers have `holds` than its `SERVERS`, 4 unless [Holds](crate::lifecycle::Holds) says
+    /// otherwise: one too many would never be woken for a hold.
     #[cfg(feature = "lifecycle")]
     pub fn with_lifecycle(
         self,
         holds: &'static dyn crate::lifecycle::HoldTable,
     ) -> Server<'a, Tx, Rx, C, M, N, crate::lifecycle::WithHolds<Q>, H> {
         let timed = crate::lifecycle::WithHolds::new(holds, self.timed);
+        holds.wake_task_of(timed.link());
         let mut link = self.link;
         link.use_holds(holds, timed.link());
         Server {

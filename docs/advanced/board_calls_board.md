@@ -210,6 +210,25 @@ The async client needs more flash, and a static `Peer`:
 The rows from "a plain stream" to "a credit sink from flash" say what the first one of each kind adds to a client that
 only calls. Part of that is code that all kinds share, so a second kind costs less than its row says.
 
+## Two boards on a real bus
+
+Two boards called each other for an hour on a CAN bus at 1 Mbit/s, each as fast as the answers came. One has an
+STM32G0B1 at 64 MHz, the other an STM32H725 at 520 MHz. On each board, three tasks shared two requests in flight, and a
+request or its answer carried up to 100 bytes. The boards answered more than 2.8 million requests. No answer was wrong,
+and no slot of a `Peer` stayed taken.
+
+| Calls from | Calls per second | Under 10 ms | Under 20 ms | Longest group |
+|---|---|---|---|---|
+| The STM32G0B1 | 336 | 68 % | 99.6 % | 20 to 50 ms |
+| The STM32H725 | 461 | 91 % | 99.7 % | 20 to 50 ms |
+
+The table is from five undisturbed minutes. Such a call waits for its turn on a full bus, so most of its time is the
+bus, not the processor. The loop of the STM32H725 used 24 % of its processor time.
+
+During the hour, the transceiver of one board was switched off for 0.3 s, 3 s, and 20 s, and that board was reset once.
+Some calls then ended with a timeout or a lost link. Each time, the loops connected again and the calls went on. In the
+undisturbed stretches between, no call timed out.
+
 ## What comes next
 
 * [Streams](../api/streams.md) explains what streams and sinks are, and how a board serves them.

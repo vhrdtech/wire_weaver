@@ -646,7 +646,7 @@ fn a_holders_own_value_lifts_no_protection() {
     let check = |id| rack.check(&[BAY, DOOR, id].map(UNib32), &bytes(&true));
     check(OPENED).unwrap();
     for id in [BYPASS, SEALED] {
-        assert!(matches!(check(id), Err(CheckError::NotWritable)), "{id}");
+        assert!(matches!(check(id), Err(CheckError::NotByItself)), "{id}");
     }
 }
 

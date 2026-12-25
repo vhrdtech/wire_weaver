@@ -245,6 +245,8 @@ pub struct SafeValue<'b> {
 pub enum CheckError {
     /// No writable property at this path.
     NotWritable,
+    /// The write has an effect the device must not cause by itself: `reset`, `unprotect` or `permanent`.
+    NotByItself,
     /// The bytes aren't a value of the property.
     Malformed(ShrinkWrapError),
 }

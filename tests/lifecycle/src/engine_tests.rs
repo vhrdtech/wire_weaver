@@ -51,6 +51,8 @@ const OUTPUT_AT: &[u32] = &[1, 0];
 const SPEED: &[u32] = &[0, 0];
 const BRAKE: &[u32] = &[0, 2];
 const BRIDGE_ON: &[u32] = &[0, 1, 0];
+/// Has the effect `unprotect`.
+const BYPASS: &[u32] = &[0, 6];
 const VOLTAGE: &[u32] = &[1, 0, 0];
 const LED: &[u32] = &[2, 0];
 /// A `#[staged]` one of the first output.
@@ -260,6 +262,9 @@ impl Levels for Board {
 
     fn check(&self, path: &[UNib32], value: &[u8]) -> Result<(), CheckError> {
         let path: Vec<_> = path.iter().map(|id| id.0).collect();
+        if path == BYPASS {
+            return Err(CheckError::NotByItself);
+        }
         if ![SPEED, BRAKE, BRIDGE_ON, VOLTAGE].contains(&path.as_slice()) {
             return Err(CheckError::NotWritable);
         }
@@ -1418,6 +1423,14 @@ fn own_values_are_checked_when_they_are_sent() {
             (3, err_seq::property::WRITE_DECODE)
         ]
     );
+
+    // the device must not write it by itself, and the host can say so
+    let kept = device.values(1, MOTOR_AT, A, &[(&[6], &[7])]).kept();
+    assert_eq!(kept.kept.get().0, 0);
+    let refused = kept.refused[0].error.to_string();
+    let reason = "has an effect the device can't cause by itself";
+    assert!(refused.contains(reason), "{refused}");
+    assert!(!refused.contains("no property of the level"), "{refused}");
 
     // more than the device has room for: the rest is counted
     let many = [(&[2_u32][..], &[7_u8][..]); 30];

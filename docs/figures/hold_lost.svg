@@ -33,5 +33,5 @@
   <!-- the output -->
   <path d="M110 222 H160 V204 H560 V222 H650" class="line"/>
   <text x="300" y="199" text-anchor="middle" class="small">on</text>
-  <text x="600" y="216" text-anchor="middle" class="small">off: the safe value</text>
+  <text x="568" y="216" class="small">off: safe value</text>
 </svg>

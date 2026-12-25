@@ -19,8 +19,8 @@
 //! # What an action does
 //!
 //! A hold covers its level and every declared level under it. A program has one token for all its holds: it may hold a
-//! level and another one over or under it, each with its own time. When a hold ends, each of them has an action, children before
-//! their parent:
+//! level and another one over or under it, each with its own time. The end of one leaves what the other covers under it
+//! as it is. When a hold ends, each other level it covers has an action, children before their parent:
 //!
 //! 1. what still waits for the level is dropped, on every server of the device: requests at a shared time or by
 //!    priority (each answered with an error), staged values, open sinks;
@@ -284,6 +284,15 @@ impl Path {
         Some(ids)
     }
 
+    /// The path of a place, `None` when it is longer than any level's.
+    fn to(spot: &Spot) -> Option<Self> {
+        let mut ids = Path::EMPTY;
+        for id in spot.path() {
+            ids.push(UNib32(id))?;
+        }
+        Some(ids)
+    }
+
     fn ids(&self) -> &[UNib32] {
         &self.ids[..self.len]
     }
@@ -415,6 +424,17 @@ impl<const BYTES: usize> Hold<BYTES> {
     }
 }
 
+/// A place in a set of them, as the gate keeps it.
+fn place_bit(place: Place) -> u32 {
+    const {
+        assert!(
+            PLACES_MAX <= u32::BITS as usize,
+            "a set has a bit for each place"
+        )
+    };
+    1 << place.number()
+}
+
 fn duration(time: Millis<u32>) -> Duration {
     Duration::from_millis(time.get().into())
 }
@@ -444,6 +464,19 @@ impl<const PLACES: usize, const BYTES: usize> Table<PLACES, BYTES> {
             .spots()
             .filter(|held| held.place != root.place && held.covers(spot));
         over.any(|held| self.hold(&held).is_some_and(|h| h.state == State::Open))
+    }
+
+    /// Whether an open hold on a level under `root` covers `path`, one of those in `ending` (a bit for each place)
+    /// aside: the end of `root` leaves it alone.
+    fn held_inside(&self, path: &[UNib32], root: &Spot, ending: u32) -> bool {
+        let mut inside = self.spots().filter(|held| {
+            held.place != root.place
+                && root.covers(held)
+                && ending & place_bit(held.place) == 0
+                && held.level.path.len() <= path.len()
+                && held.reaches(path)
+        });
+        inside.any(|held| self.hold(&held).is_some_and(|h| h.state == State::Open))
     }
 
     /// Calls `each` with the place whose turn it is in every action of `by`, until it returns false. Places of one
@@ -560,9 +593,17 @@ impl<const PLACES: usize, const BYTES: usize> Holds<PLACES, BYTES> {
         self.table.lock(|table| f(&mut table.borrow_mut()))
     }
 
-    /// Ends the hold of `root` and starts the action of every place it covers. A hold of the same program on a level
-    /// under it ends with it, unless the program leaves the outputs on.
-    fn end(&self, table: &mut Table<PLACES, BYTES>, root: &Spot, event: HoldEvent, now: Instant) {
+    /// Ends the hold of `root` and starts the action of every place it covers. What an open hold of the same program
+    /// under it covers stays held and doesn't act, unless that one is in `ending`: a bit for each place whose hold
+    /// ends at once with this one, in the same action.
+    fn end(
+        &self,
+        table: &mut Table<PLACES, BYTES>,
+        root: &Spot,
+        event: HoldEvent,
+        now: Instant,
+        ending: u32,
+    ) {
         let Some(held) = table.hold(root) else {
             return;
         };
@@ -574,7 +615,8 @@ impl<const PLACES: usize, const BYTES: usize> Holds<PLACES, BYTES> {
         for spot in table.spots().filter(|spot| root.covers(spot)) {
             // what another hold of the program covers is still held
             let beside = spot.place != root.place && table.held_beside(&spot, root);
-            if event == HoldEvent::Left && beside {
+            let inside = Path::to(&spot).is_none_or(|at| table.held_inside(at.ids(), root, ending));
+            if inside || event == HoldEvent::Left && beside {
                 continue;
             }
             let Some(hold) = table.hold_mut(&spot) else {
@@ -704,7 +746,7 @@ impl<const PLACES: usize, const BYTES: usize> Holds<PLACES, BYTES> {
             if event == HoldEvent::Left && must_stop {
                 return Answer::LeaveNotAllowed;
             }
-            self.end(table, &at.spot, event, at.now);
+            self.end(table, &at.spot, event, at.now, 0);
             Answer::State
         })
     }
@@ -1293,8 +1335,8 @@ impl<const PLACES: usize, const BYTES: usize> HoldTable for Holds<PLACES, BYTES>
 
     fn expire(&self, link: u32, now: Instant, received: bool) {
         self.lock(|table| {
-            // a level before those under it: both are over at once then, and each acts once
-            for spot in table.spots().rev() {
+            let mut ending = 0;
+            for spot in table.spots() {
                 let Some(hold) = table.hold_mut(&spot) else {
                     continue;
                 };
@@ -1306,8 +1348,15 @@ impl<const PLACES: usize, const BYTES: usize> HoldTable for Holds<PLACES, BYTES>
                     hold.late += 1;
                     continue;
                 }
-                warn!("no sign of life from a holder, its level goes to the safe state");
-                self.end(table, &spot, HoldEvent::Lost, now);
+                ending |= place_bit(spot.place);
+            }
+            // a level before those under it: over at once, they are one action, and each acts once
+            for spot in table.spots().rev() {
+                let open = table.hold(&spot).is_some_and(|h| h.state == State::Open);
+                if ending & place_bit(spot.place) != 0 && open {
+                    warn!("no sign of life from a holder, its level goes to the safe state");
+                    self.end(table, &spot, HoldEvent::Lost, now, ending);
+                }
             }
         });
     }
@@ -1438,7 +1487,12 @@ impl<const PLACES: usize, const BYTES: usize> HoldTable for Holds<PLACES, BYTES>
                     .is_some_and(|hold| hold.ended != 0 && ends.wrapping_sub(hold.ended) < new)
             });
             ended
-                .find(|spot| path.is_none_or(|path| spot.reaches(path.ids())))
+                .find(|spot| {
+                    path.is_none_or(|path| {
+                        // what another hold still covers goes on
+                        spot.reaches(path.ids()) && !table.held_inside(path.ids(), spot, 0)
+                    })
+                })
                 .map(|spot| spot.place)
         })
     }

@@ -120,6 +120,10 @@ impl PacketSink for Recorder {
 impl ww_device::blocking::LimitWait for Recorder {
     /// Nothing to limit: a packet is copied to memory.
     fn limit_wait(&mut self, _until: Option<ww_device::Instant>) {}
+
+    fn now(&self) -> Option<ww_device::Instant> {
+        None
+    }
 }
 
 /// The client's line and clock: the main board itself in the first run, its packets of that run in the others.
@@ -201,6 +205,10 @@ impl PacketSink for &Line {
 impl ww_device::blocking::LimitWait for &Line {
     /// Nothing to limit: the main board takes a packet in the same call.
     fn limit_wait(&mut self, _until: Option<ww_device::Instant>) {}
+
+    fn now(&self) -> Option<ww_device::Instant> {
+        None
+    }
 }
 
 impl PacketSource for &Line {

@@ -262,6 +262,10 @@ impl blocking::PacketSink for &'static mut Packets {
 impl blocking::LimitWait for &'static mut Packets {
     /// Nothing to limit: a packet is copied to memory.
     fn limit_wait(&mut self, _until: Option<ww_device::Instant>) {}
+
+    fn now(&self) -> Option<ww_device::Instant> {
+        None
+    }
 }
 
 /// The server on its link, before a queue is given to it.

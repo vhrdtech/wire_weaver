@@ -3,7 +3,7 @@ use std::vec::Vec;
 
 use wire_weaver::WireWeaverApiBackend;
 use wire_weaver::lifecycle::SafeValue;
-use ww_client_server::hold::write_hold;
+use ww_client_server::hold::{self as contract, write_hold};
 use ww_client_server::ww_si::Fixed;
 use ww_client_server::{Event as Answered, EventKind, resource_path};
 use ww_link::{FullVersion, Message};
@@ -187,4 +187,93 @@ fn a_holder_that_ends_its_hold_gets_its_requests_done_first() {
             assert_eq!(output.0, values, "{how:?}");
         });
     }
+}
+
+/// The answers written with errors as bytes are those of the contract's types, after the list was kept and read again.
+#[test]
+fn a_record_has_the_bytes_of_the_contract() {
+    let common = CommonError::Refused {
+        reason: Detail::text("too hot"),
+    };
+    let errors = [
+        Error::new(300, ErrorKind::Common(common)),
+        Error::new(5, ErrorKind::BadPath),
+        Error::response_ser_failed(crate::GENERIC_ERROR_SEQ),
+    ];
+    let path = [ResourceIndex::new(UNib32(2)), ResourceIndex::new(UNib32(9))];
+    let mut hold = Hold::<VALUES_LEN>::FREE;
+    hold.state = State::Ended;
+    hold.event = HoldEvent::Lost;
+    hold.progress = HoldProgress::Done;
+    hold.who[..5].copy_from_slice(b"bench");
+    hold.who_len = 5;
+    let mut kept = std::vec![];
+    for (error, declared) in errors.iter().zip([true, false, true]) {
+        let mut reply = [0; 64];
+        let reply = ser_err_event(&mut reply, OWN_SEQ, error.clone()).unwrap();
+        let Ok((_, Reply::Failed(error_bytes))) = read_reply(reply) else {
+            panic!("not an error");
+        };
+        hold.keep_failed(&FailedWrite {
+            path: RefVec::Slice { slice: &path },
+            declared,
+            error: RawError(error_bytes),
+        });
+        kept.push(contract::FailedWrite {
+            path: RefVec::Slice { slice: &path },
+            declared,
+            error: error.clone(),
+        });
+    }
+    assert_eq!(hold.failed_more, 0, "all three fit");
+    let record = || contract::HoldRecord {
+        event: HoldEvent::Lost,
+        who: "bench",
+        ago: Millis::new(UVlq32(700)),
+        progress: HoldProgress::Done,
+        failed: RefVec::Slice { slice: &kept },
+        more: ItemCount::new(UNib32(0)),
+    };
+    let now = Instant::from_micros(700_000);
+    let (mut ours, mut theirs) = ([0; 256], [0; 256]);
+    let states = [
+        (HoldState::Held, contract::HoldState::Held),
+        (HoldState::NotHeld, contract::HoldState::NotHeld),
+        (
+            HoldState::Ended {
+                record: hold.record(now),
+            },
+            contract::HoldState::Ended { record: record() },
+        ),
+    ];
+    for (own, contract) in states {
+        let own = own.to_ww_bytes(&mut ours).unwrap();
+        assert_eq!(own, contract.to_ww_bytes(&mut theirs).unwrap());
+    }
+    let terms = HoldTerms {
+        required: true,
+        keep_going: true,
+        time: Millis::new(UNib32(500)),
+        time_max: Millis::new(UNib32(900)),
+        without_host: WithoutHost::KeepGoing,
+    };
+    let values = [SafeWrite {
+        event: HoldEvent::Closed,
+        path: RefVec::Slice { slice: &path },
+        value: RefVec::Slice { slice: &[1, 2] },
+    }];
+    let own = HoldDescription {
+        terms: Some(terms),
+        holder: Some("bench"),
+        last: Some(hold.record(now)),
+        values: RefVec::Slice { slice: &values },
+    };
+    let theirs_too = contract::HoldDescription {
+        terms: Some(terms),
+        holder: Some("bench"),
+        last: Some(record()),
+        values: RefVec::Slice { slice: &values },
+    };
+    let own = own.to_ww_bytes(&mut ours).unwrap();
+    assert_eq!(own, theirs_too.to_ww_bytes(&mut theirs).unwrap());
 }

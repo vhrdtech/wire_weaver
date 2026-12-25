@@ -123,6 +123,7 @@ fn declared(place: Place, event: LevelEvent) -> &'static [(&'static [u32], u8)] 
 /// A device's server without a transport or an API: it notes what it is asked for.
 struct Board {
     gate: &'static Gate,
+    levels: &'static [Level],
     log: Vec<String>,
     /// What the motor's steps answer, [Step::Done] after the last
     steps: VecDeque<Step>,
@@ -138,6 +139,7 @@ impl Board {
     fn new(gate: &'static Gate) -> Self {
         Board {
             gate,
+            levels: LEVELS,
             log: vec![],
             steps: VecDeque::new(),
             refuses: None,
@@ -227,7 +229,7 @@ fn ids_of(request: &Request<'_>) -> Vec<u32> {
 
 impl Levels for Board {
     fn levels(&self) -> &'static [Level] {
-        LEVELS
+        self.levels
     }
 
     fn forget(&mut self, place: Place) {
@@ -354,6 +356,8 @@ struct Wire {
     up: bool,
     /// No host reads any more: a write waits
     stuck: bool,
+    /// It gets stuck again after each message
+    each_waits: bool,
     to_device: VecDeque<(u8, u8, Vec<u8>)>,
     to_hosts: Vec<(u8, u8, Vec<u8>)>,
 }
@@ -423,6 +427,7 @@ impl MessageTx for Tx {
         })
         .await;
         let mut wire = self.wire.borrow_mut();
+        wire.stuck = wire.each_waits;
         wire.to_hosts.push((self.to, kind, message.to_vec()));
         Ok(())
     }
@@ -1799,6 +1804,10 @@ impl blocking::PacketSink for NoSink {
 impl blocking::LimitWait for NoSink {
     /// Nothing to limit: packets are dropped at once.
     fn limit_wait(&mut self, _until: Option<ww_device::Instant>) {}
+
+    fn now(&self) -> Option<ww_device::Instant> {
+        None
+    }
 }
 
 pub(crate) type BlockingServer = blocking::Server<'static, NoSink, (), WithHolds<NoTimed>>;

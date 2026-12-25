@@ -384,6 +384,10 @@ impl<D: blocking::LimitWait, F: CanForm, U: UrgentEvents> blocking::LimitWait fo
     fn limit_wait(&mut self, until: Option<Instant>) {
         self.driver.limit_wait(until);
     }
+
+    fn now(&self) -> Option<Instant> {
+        self.driver.now()
+    }
 }
 
 impl<D: BlockingCanTx, F: CanForm, U: UrgentEvents> blocking::SwitchTo<SourceId>

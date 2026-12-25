@@ -281,6 +281,16 @@ impl PreparedHold {
         self
     }
 
+    /// Take the hold alone, without the claim of a level with `#[claim]`: for a program that holds the level while
+    /// another one works there, whose calls a claim would refuse.
+    pub fn without_claim(self) -> Self {
+        PreparedHold {
+            #[cfg(feature = "hub")]
+            claim: None,
+            ..self
+        }
+    }
+
     /// What the level does at each event, and who holds it. Takes nothing.
     pub fn describe(self) -> PreparedHoldOp<HoldDescriptionOwned> {
         PreparedHoldOp {

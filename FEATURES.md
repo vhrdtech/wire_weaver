@@ -838,11 +838,11 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   `LinkTable::on_data_written`, `tests/host_server/src/tests/byte_streams.rs`.
 - 🚧 **SRV-118 Holds on trait levels** — a program holds a level and gives signs of life; the device ends the hold when
   they stop. `ww_device`'s `Holds` takes, feeds, ends and describes holds, and the client, the hub and `ww lifecycle
-  show`, `ww lifecycle test` and `ww hold` speak them. A client's `Hold` feeds itself, outlives a reconnect and says
-  when it is lost, in Python too. The hub drops a gone program's queued requests before it ends its hold, and lists and
-  ends holders. Firmware clients hold too, but for the bus client (`embedded_bus`).
-  Missing: the way to the safe state (steps, the holder's values, the declared ones), sessions with a hold that are
-  never evicted, `with_lifecycle` of the blocking server.
+  show`, `ww lifecycle test` and `ww hold` speak them. A level whose hold ended drops what waits, runs its steps, and
+  writes the holder's and the declared values; a session with a hold is never evicted. A client's `Hold` feeds itself,
+  outlives a reconnect and says when it is lost, in Python too. The hub drops a gone program's queued requests before it
+  ends its hold, and lists and ends holders. Firmware clients hold too.
+  Missing: holds of the bus client (`embedded_bus`).
   Pointers: `ww_client_server/src/hold.rs`, `ww_device/src/lifecycle.rs`, `ww_device/src/client/hold.rs`,
   `tests/lifecycle`, `tests/board_peers`. Page and example: `docs/advanced/lifecycle.md`,
   `examples/bench_supply/examples/hold.rs`, `examples/bench_supply_py/hold.py`.

@@ -12,7 +12,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 ## [Unreleased]
 
 - Book: a page on holds and safe values, shown on the bench supply, whose channels can be held (SRV-118).
-- Holds on trait levels: their declaration, requests and bookkeeping; no level enters its safe state yet (SRV-118, API-85).
+- Holds on trait levels: a device brings its outputs to declared safe values when the holding program ends or is lost (SRV-118, API-85).
 - Generated servers refuse actuating requests without a required hold and know their safe values (API-85). See `wire_weaver_core`.
 - Rust, dynamic and Python clients take, feed and resume holds; a lost one is an error (SRV-118). See `wire_weaver_client`.
 - The hub ends the holds of a killed program at once, and a person can end a holder (SRV-118). See `ww_hub`.

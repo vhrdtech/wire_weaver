@@ -13,6 +13,7 @@ use ww_client_server::hold::{HoldEnd, HoldOp};
 use super::{By, HoldTable};
 use crate::link::earliest;
 use crate::timed::{ForgetIf, Next, OwnWrite, TimedRequests, Unanswered, sealed};
+
 /// A server's requests at a shared time or by priority `Q`, with the device's holds beside them, see
 /// `with_lifecycle`.
 ///
@@ -131,7 +132,7 @@ impl<Q: TimedRequests> TimedRequests for WithHolds<Q> {
         scratch: &'s mut [u8],
     ) -> Option<&'s [u8]> {
         self.holds
-            .arrived(request, self.link, connection, now, levels, scratch)
+            .arrived(request, self.link, Some(connection), now, levels, scratch)
     }
 
     fn expire(&mut self, now: Instant, received: bool) {
@@ -147,10 +148,9 @@ impl<Q: TimedRequests> TimedRequests for WithHolds<Q> {
         scratch: &mut [u8],
     ) {
         if let Some(HoldOp::Feed { .. } | HoldOp::End { .. }) = hold_op_in(kind, message) {
-            let nobody = ConnectionId::LOCAL;
             _ = self
                 .holds
-                .arrived(message, self.link, nobody, now, levels, scratch);
+                .arrived(message, self.link, None, now, levels, scratch);
         }
     }
 
@@ -159,9 +159,9 @@ impl<Q: TimedRequests> TimedRequests for WithHolds<Q> {
     }
 
     fn or_changed(&self, seen: u32, other: impl Future<Output = ()>) -> impl Future<Output = ()> {
-        let holds = self.holds;
+        let (holds, link) = (self.holds, self.link);
         async move {
-            select(other, poll_fn(|cx| holds.poll_changed(seen, cx))).await;
+            select(other, poll_fn(|cx| holds.poll_changed(link, seen, cx))).await;
         }
     }
 

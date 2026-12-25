@@ -43,6 +43,10 @@
 //! down, and the action goes on. While the server acts, all it sends may delay the action by [SENDS_MAX] together. A
 //! message that comes when half of this is used up is dropped, so a medium that takes 50 ms for one keeps its link.
 //!
+//! A session with a hold is never evicted for a new host. A program that comes back from a new address, as over UDP,
+//! needs a free session for it: while all are taken it waits until its old one ends, and can lose its hold meanwhile.
+//! Give the server one session more than it has programs.
+//!
 //! A handler is never stopped. While one waits for longer than a hold's time, another server of the device ends the
 //! hold [TAKE_OVER_AFTER] its time was over, and runs the whole action. For this the other server needs a task of its
 //! own and a backend of its own:
@@ -68,7 +72,7 @@ use core::task::{Context, Poll};
 use core::time::Duration;
 
 use embassy_sync::blocking_mutex::CriticalSectionMutex;
-use embassy_sync::waitqueue::MultiWakerRegistration;
+use embassy_sync::waitqueue::WakerRegistration;
 use wire_weaver::lifecycle::{
     CheckError, Event, Gate, GoingDown, HoldRule, Instant, Level, Levels, PLACES_MAX, Place,
     ResetCause, SAFE_PATH_LEN_MAX, Start, Step,
@@ -111,15 +115,15 @@ pub const VALUES_LEN: usize = 64;
 /// Bytes a device keeps of the errors of an action, for each place. What doesn't fit is only counted.
 pub const FAILED_LEN: usize = 48;
 
-/// How long everything a server sends may delay an action altogether: the outputs come first. What is sent while the
-/// steps wait anyway costs nothing.
+/// How long everything a server sends may delay an action altogether: the outputs come first. Only the time inside the
+/// writes counts, and of that only what is past the time of the next step. Late steps and slow handlers cost nothing.
 pub const SENDS_MAX: Duration = Duration::from_millis(100);
 
 /// What has to be left of [SENDS_MAX] for another message.
 const SEND_MIN: Duration = Duration::from_millis(SENDS_MAX.as_millis() as u64 / 2);
 
-/// Tasks with servers that sleep and are woken for a new hold. With more of them each wakes the others now and then.
-const TASKS_MAX: usize = 4;
+/// Async servers a device can have, unless [Holds] says otherwise: each sleeps in a task that a hold can wake.
+pub const SERVERS_MAX: usize = 4;
 
 /// How long another server of the device waits for the one a hold was taken on, before it ends the hold or goes on with
 /// the action itself.
@@ -147,14 +151,18 @@ const SAFE_STATE: &str = "the way to its safe state";
 const OWN_SEQ: u32 = 1;
 
 /// The holds of a device with `PLACES` places (`PLACES` of its generated server) and `BYTES` for the values of each
-/// holder, a `static` of the firmware.
-pub struct Holds<const PLACES: usize, const BYTES: usize = VALUES_LEN> {
+/// holder, a `static` of the firmware. `SERVERS` is how many async servers can have it, a blocking one takes no room.
+pub struct Holds<
+    const PLACES: usize,
+    const BYTES: usize = VALUES_LEN,
+    const SERVERS: usize = SERVERS_MAX,
+> {
     gate: Gate,
-    table: CriticalSectionMutex<RefCell<Table<PLACES, BYTES>>>,
+    table: CriticalSectionMutex<RefCell<Table<PLACES, BYTES, SERVERS>>>,
 }
 
 /// All zeros at first, so that it takes no flash.
-struct Table<const PLACES: usize, const BYTES: usize> {
+struct Table<const PLACES: usize, const BYTES: usize, const SERVERS: usize> {
     /// Of the generated server, `None` before the first request for a hold.
     levels: Option<&'static [Level]>,
     /// The last link number given to a server
@@ -165,7 +173,8 @@ struct Table<const PLACES: usize, const BYTES: usize> {
     closed: bool,
     /// Counts what can give a server something to do earlier than it knew when it began to wait
     changes: u32,
-    waiting: MultiWakerRegistration<TASKS_MAX>,
+    /// The task of each async server, by its link number, [NO_LINK] where none is
+    waiting: [(u32, WakerRegistration); SERVERS],
     holds: [Hold<BYTES>; PLACES],
 }
 
@@ -196,10 +205,11 @@ struct Hold<const BYTES: usize> {
     index: u8,
     /// When the first step ran
     since: Instant,
-    /// When the action goes on
+    /// When the action goes on. The same for all of its places
     wake: Instant,
-    /// When the action can't wait for a message any longer, see [SENDS_MAX]. The same for all of its places.
-    sends_end: Instant,
+    /// How long messages delayed the action so far, see [SENDS_MAX], also between the end of the hold and its start. The
+    /// same for all of its places.
+    sent: Duration,
     /// [Table::ends] when the action started, 0 before the first
     ended: u32,
     progress: HoldProgress,
@@ -432,7 +442,7 @@ impl<const BYTES: usize> Hold<BYTES> {
         index: 0,
         since: Instant::from_micros(0),
         wake: Instant::from_micros(0),
-        sends_end: Instant::from_micros(0),
+        sent: Duration::ZERO,
         ended: 0,
         progress: HoldProgress::Acting,
         writing: false,
@@ -493,14 +503,14 @@ impl<const BYTES: usize> Hold<BYTES> {
     }
 
     /// Starts the action of its place, a part of the one of `root`.
-    fn begin(&mut self, root: u8, ended: u32, now: Instant) {
+    fn begin(&mut self, root: u8, ended: u32, now: Instant, sent: Duration) {
         self.turn = Turn::Waits;
         self.root = root;
         self.phase = Phase::Forget;
         self.index = 0;
         self.since = now;
         self.wake = now;
-        self.sends_end = now + SENDS_MAX;
+        self.sent = sent;
         self.ended = ended;
         self.progress = HoldProgress::Acting;
         self.writing = false;
@@ -574,11 +584,13 @@ fn duration(time: Millis<u32>) -> Duration {
     Duration::from_millis(time.get().into())
 }
 
-impl<const PLACES: usize, const BYTES: usize> Table<PLACES, BYTES> {
+impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Table<PLACES, BYTES, SERVERS> {
     /// Wakes the servers that wait: they work out again when they have something to do.
     fn changed(&mut self) {
         self.changes = self.changes.wrapping_add(1);
-        self.waiting.wake();
+        for (_, task) in &mut self.waiting {
+            task.wake();
+        }
     }
 
     fn spots(&self) -> Spots {
@@ -708,13 +720,15 @@ impl<const PLACES: usize, const BYTES: usize> Table<PLACES, BYTES> {
     }
 }
 
-impl<const PLACES: usize, const BYTES: usize> Default for Holds<PLACES, BYTES> {
+impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Default
+    for Holds<PLACES, BYTES, SERVERS>
+{
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl<const PLACES: usize, const BYTES: usize> Holds<PLACES, BYTES> {
+impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Holds<PLACES, BYTES, SERVERS> {
     /// Nothing held.
     pub const fn new() -> Self {
         const { assert!(PLACES <= PLACES_MAX, "a gate has a bit for each place") };
@@ -726,7 +740,7 @@ impl<const PLACES: usize, const BYTES: usize> Holds<PLACES, BYTES> {
                 ends: 0,
                 closed: false,
                 changes: 0,
-                waiting: MultiWakerRegistration::new(),
+                waiting: [const { (NO_LINK, WakerRegistration::new()) }; SERVERS],
                 holds: [const { Hold::FREE }; PLACES],
             })),
         }
@@ -749,7 +763,7 @@ impl<const PLACES: usize, const BYTES: usize> Holds<PLACES, BYTES> {
         })
     }
 
-    fn lock<R>(&self, f: impl FnOnce(&mut Table<PLACES, BYTES>) -> R) -> R {
+    fn lock<R>(&self, f: impl FnOnce(&mut Table<PLACES, BYTES, SERVERS>) -> R) -> R {
         self.table.lock(|table| f(&mut table.borrow_mut()))
     }
 
@@ -758,7 +772,7 @@ impl<const PLACES: usize, const BYTES: usize> Holds<PLACES, BYTES> {
     /// ends at once with this one, in the same action.
     fn end(
         &self,
-        table: &mut Table<PLACES, BYTES>,
+        table: &mut Table<PLACES, BYTES, SERVERS>,
         root: &Spot,
         event: HoldEvent,
         now: Instant,
@@ -768,6 +782,7 @@ impl<const PLACES: usize, const BYTES: usize> Holds<PLACES, BYTES> {
             return;
         };
         let (token, mut link, who, who_len) = (held.token, held.link, held.who, held.who_len);
+        let sent = held.sent;
         let held_keeps = held.keeps(root.level, false);
         let root_number = root.place.number() as u8;
         table.ends = table.ends.wrapping_add(1);
@@ -811,7 +826,7 @@ impl<const PLACES: usize, const BYTES: usize> Holds<PLACES, BYTES> {
             hold.at = now;
             hold.clear_failed();
             if acts {
-                hold.begin(root_number, ended, now);
+                hold.begin(root_number, ended, now, sent);
                 self.gate.set_acting(spot.place, true);
             } else {
                 hold.progress = HoldProgress::Done;
@@ -823,9 +838,22 @@ impl<const PLACES: usize, const BYTES: usize> Holds<PLACES, BYTES> {
         table.changed();
     }
 
+    /// What messages have left of [SENDS_MAX] while a hold is over and its action has not begun.
+    fn overdue_left(&self, link: u32, now: Instant) -> Duration {
+        self.lock(|table| {
+            let mut left = SENDS_MAX;
+            for hold in &table.holds {
+                if hold.deadline_for(link).is_some_and(|end| end <= now) {
+                    left = left.min(SENDS_MAX.saturating_sub(hold.sent));
+                }
+            }
+            left
+        })
+    }
+
     /// Tells the gate whether a place is held. It is until its action is over: a request that would reset the device
     /// waits for the safe state.
-    fn mark_held(&self, table: &Table<PLACES, BYTES>, spot: &Spot) {
+    fn mark_held(&self, table: &Table<PLACES, BYTES, SERVERS>, spot: &Spot) {
         let acts = table.hold(spot).is_some_and(|hold| hold.turn != Turn::Idle);
         self.gate
             .set_held(spot.place, acts || table.holder_of(spot).is_some());
@@ -1123,13 +1151,10 @@ impl<const PLACES: usize, const BYTES: usize> Holds<PLACES, BYTES> {
                         let wake = (now + duration(after)).min(end);
                         hold.index = 1;
                         hold.since = since;
-                        hold.wake = wake;
-                        // the wait itself is free for messages: only what makes the next step late counts
-                        let sends_end = wake + hold.sends_end.saturating_duration_since(now);
                         let root = hold.root;
                         for hold in &mut table.holds {
-                            if hold.turn != Turn::Idle && hold.root == root {
-                                hold.sends_end = sends_end;
+                            if hold.turn == Turn::Waits && hold.root == root {
+                                hold.wake = wake;
                             }
                         }
                         table.changed();
@@ -1240,6 +1265,7 @@ struct Asked {
 impl Asked {
     /// `hold` got a sign of life.
     fn fed<const BYTES: usize>(&self, hold: &mut Hold<BYTES>) {
+        hold.sent = Duration::ZERO;
         hold.at = self.now;
         hold.link = self.link;
         hold.connection = self.connection;
@@ -1412,7 +1438,7 @@ pub trait HoldTable: Sync + private::Table {
         &self,
         request: &[u8],
         link: u32,
-        connection: ConnectionId,
+        connection: Option<ConnectionId>,
         now: Instant,
         levels: Option<&mut dyn Levels>,
         scratch: &'s mut [u8],
@@ -1425,12 +1451,22 @@ pub trait HoldTable: Sync + private::Table {
     /// When a write to the medium that `link` begins at `start` is given up.
     fn write_end(&self, link: u32, start: Instant) -> WriteEnd;
 
+    /// A server was inside a write from `start` to `end`: counts what this delays its actions, see [SENDS_MAX].
+    fn sent(&self, link: u32, start: Instant, end: Instant);
+
+    /// Gives the async server `link` a place for its waker.
+    ///
+    /// # Panics
+    ///
+    /// When more servers have one than `SERVERS` of [Holds].
+    fn wake_task_of(&self, link: u32);
+
     /// What a server that begins to wait takes to [poll_changed](Self::poll_changed), before it asks for
     /// [wake](Self::wake).
     fn changes(&self) -> u32;
 
     /// Ready once a hold was taken or ended, or an action went on, after `seen` was read.
-    fn poll_changed(&self, seen: u32, cx: &mut Context<'_>) -> Poll<()>;
+    fn poll_changed(&self, link: u32, seen: u32, cx: &mut Context<'_>) -> Poll<()>;
 
     /// Ends the holds of `link` whose time is over, and those of another server that doesn't. `received`: a message
     /// arrived, so more of them can wait, a sign of life too.
@@ -1478,10 +1514,15 @@ pub struct WriteEnd {
 
 mod private {
     pub trait Table {}
-    impl<const PLACES: usize, const BYTES: usize> Table for super::Holds<PLACES, BYTES> {}
+    impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Table
+        for super::Holds<PLACES, BYTES, SERVERS>
+    {
+    }
 }
 
-impl<const PLACES: usize, const BYTES: usize> HoldTable for Holds<PLACES, BYTES> {
+impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> HoldTable
+    for Holds<PLACES, BYTES, SERVERS>
+{
     fn join(&self) -> u32 {
         self.lock(|table| {
             table.links = table.links.wrapping_add(1).max(NO_LINK + 1);
@@ -1495,6 +1536,9 @@ impl<const PLACES: usize, const BYTES: usize> HoldTable for Holds<PLACES, BYTES>
                 hold.link = NO_LINK;
                 hold.writing = false;
             }
+            for (of, _) in table.waiting.iter_mut().filter(|(of, _)| *of == link) {
+                *of = NO_LINK;
+            }
             table.changed();
         });
     }
@@ -1503,7 +1547,7 @@ impl<const PLACES: usize, const BYTES: usize> HoldTable for Holds<PLACES, BYTES>
         &self,
         request: &[u8],
         link: u32,
-        connection: ConnectionId,
+        connection: Option<ConnectionId>,
         now: Instant,
         levels: Option<&mut dyn Levels>,
         scratch: &'s mut [u8],
@@ -1530,7 +1574,7 @@ impl<const PLACES: usize, const BYTES: usize> HoldTable for Holds<PLACES, BYTES>
             spot,
             now,
             link,
-            connection,
+            connection: connection.unwrap_or(ConnectionId::LOCAL),
         };
         let answer = match (op, &spot.level.hold) {
             (HoldOp::Describe, _) => return Some(sent(self.describe(&at, levels, scratch))),
@@ -1539,7 +1583,11 @@ impl<const PLACES: usize, const BYTES: usize> HoldTable for Holds<PLACES, BYTES>
                 self.take(&at, rule, token, time, who)
             }
             (HoldOp::Feed { token }, _) => self.feed(&at, token),
-            (HoldOp::End { token, how }, _) => self.finish(&at, token, how),
+            (HoldOp::End { token, how }, _) => {
+                // what its program sent before didn't run: the level is not as it believes
+                let how = connection.map_or(HoldEnd::Lost, |_| how);
+                self.finish(&at, token, how)
+            }
             (HoldOp::Values { token, writes }, _) => {
                 return Some(sent(self.keep_values(&at, token, &writes, levels, scratch)));
             }
@@ -1572,7 +1620,8 @@ impl<const PLACES: usize, const BYTES: usize> HoldTable for Holds<PLACES, BYTES>
             let mut end = None;
             for hold in &table.holds {
                 if hold.turn == Turn::Waits && (hold.root == DEVICE || hold.link == link) {
-                    end = earliest(end, Some(hold.sends_end));
+                    let left = SENDS_MAX.saturating_sub(hold.sent);
+                    end = earliest(end, Some(start.max(hold.wake) + left));
                 }
             }
             end
@@ -1581,7 +1630,7 @@ impl<const PLACES: usize, const BYTES: usize> HoldTable for Holds<PLACES, BYTES>
             Some(end) => end,
             None => match self.wake(By::Link(link)) {
                 // over already, but what arrived is still looked at: its answers have the same time
-                Some(over) if over <= start => over + SENDS_MAX,
+                Some(over) if over <= start => start + self.overdue_left(link, start),
                 at => return WriteEnd { at, is_late: false },
             },
         };
@@ -1591,16 +1640,47 @@ impl<const PLACES: usize, const BYTES: usize> HoldTable for Holds<PLACES, BYTES>
         }
     }
 
+    fn sent(&self, link: u32, start: Instant, end: Instant) {
+        self.lock(|table| {
+            for hold in &mut table.holds {
+                let due = if hold.turn == Turn::Waits && (hold.root == DEVICE || hold.link == link)
+                {
+                    // while the steps wait a message is free
+                    Some(hold.wake)
+                } else {
+                    hold.deadline_for(link)
+                };
+                if let Some(due) = due {
+                    hold.sent += end.saturating_duration_since(start.max(due));
+                }
+            }
+        });
+    }
+
+    fn wake_task_of(&self, link: u32) {
+        let has_place = self.lock(|table| {
+            let mut places = table.waiting.iter_mut();
+            let free = places.find(|(of, _)| *of == NO_LINK);
+            free.map(|(of, _)| *of = link).is_some()
+        });
+        assert!(has_place, "more async servers than `SERVERS` of `Holds`");
+    }
+
     fn changes(&self) -> u32 {
         self.lock(|table| table.changes)
     }
 
-    fn poll_changed(&self, seen: u32, cx: &mut Context<'_>) -> Poll<()> {
+    fn poll_changed(&self, link: u32, seen: u32, cx: &mut Context<'_>) -> Poll<()> {
         self.lock(|table| {
             if table.changes != seen {
                 return Poll::Ready(());
             }
-            table.waiting.register(cx.waker());
+            let mut tasks = table.waiting.iter_mut();
+            let own = tasks.find(|(of, _)| *of == link);
+            debug_assert!(own.is_some(), "`with_lifecycle` gave the server its place");
+            if let Some((_, task)) = own {
+                task.register(cx.waker());
+            }
             Poll::Pending
         })
     }
@@ -1667,7 +1747,7 @@ impl<const PLACES: usize, const BYTES: usize> HoldTable for Holds<PLACES, BYTES>
                 hold.at = now;
                 hold.values_len = 0;
                 hold.clear_failed();
-                hold.begin(DEVICE, ended, now);
+                hold.begin(DEVICE, ended, now, Duration::ZERO);
                 self.gate.set_held(spot.place, true);
                 self.gate.set_acting(spot.place, true);
             }

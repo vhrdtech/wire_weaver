@@ -105,6 +105,10 @@ pub trait LimitWait {
     /// driver likes. It counts for all packets that follow, until the server calls it again: before each of them, for
     /// a hold can end sooner by then. A packet that needs no wait still goes out after `until`.
     fn limit_wait(&mut self, until: Option<Instant>);
+
+    /// The time now on the same clock, asked before and after a write: what the writes take counts against
+    /// [SENDS_MAX](crate::lifecycle::SENDS_MAX). `None` for a driver that never waits.
+    fn now(&self) -> Option<Instant>;
 }
 
 /// A blocking [PacketSink] of a medium that numbers its hosts: `K` is the key of one ([Senders::Host]). Each sink is
@@ -285,7 +289,10 @@ impl<'a, P: PacketSink, M: Copy, Q, H, S: Senders, const N: usize> Server<'a, P,
         });
         let link = server.core.timed.link();
         server.core.link.use_holds(holds, link);
-        server.core.out.limit_wait = Some(P::limit_wait);
+        server.core.out.limit = Some(Limit {
+            wait: P::limit_wait,
+            now: P::now,
+        });
         server
     }
 
@@ -933,6 +940,13 @@ where
     }
 }
 
+/// The methods of [LimitWait], for a server whose sink need not have them without holds.
+#[cfg(feature = "lifecycle")]
+struct Limit<P> {
+    wait: fn(&mut P, Option<Instant>),
+    now: fn(&P) -> Option<Instant>,
+}
+
 /// The transmit side of a [Server], and the host it sends to.
 struct Out<'a, P: PacketSink, K> {
     framer: TxFramer<'a, P::Framing>,
@@ -944,9 +958,9 @@ struct Out<'a, P: PacketSink, K> {
     to: Option<K>,
     /// The frame count of the session, while packets go elsewhere.
     host: FrameCtx,
-    /// [LimitWait::limit_wait] of the sink, once the server has holds.
+    /// [LimitWait] of the sink, once the server has holds.
     #[cfg(feature = "lifecycle")]
-    limit_wait: Option<fn(&mut P, Option<Instant>)>,
+    limit: Option<Limit<P>>,
 }
 
 impl<'a, P: PacketSink, K> Out<'a, P, K> {
@@ -958,7 +972,7 @@ impl<'a, P: PacketSink, K> Out<'a, P, K> {
             to: None,
             host: FrameCtx::default(),
             #[cfg(feature = "lifecycle")]
-            limit_wait: None,
+            limit: None,
         }
     }
 }
@@ -1402,8 +1416,10 @@ impl<'a, P: SwitchTo<K>, K: SessionKey> Ctx<'_, 'a, P, K> {
             }
         };
         self.send_frame()?;
-        self.limit_wait();
-        if self.out.sink.write_packet(&buf[..len]).is_err() {
+        let start = self.limit_wait();
+        let written = self.out.sink.write_packet(&buf[..len]);
+        self.waited(start);
+        if written.is_err() {
             warn!("write failed, transport down");
             self.link.on_transport_down();
             return Err(SendError::Transport);
@@ -1411,20 +1427,38 @@ impl<'a, P: SwitchTo<K>, K: SessionKey> Ctx<'_, 'a, P, K> {
         Ok(())
     }
 
-    /// Tells the medium until when it may block before a hold needs the server (SRV-118).
+    /// Tells the medium until when it may block before a hold needs the server (SRV-118). What it returns goes to
+    /// [waited](Self::waited) after the write.
     #[inline(always)]
-    fn limit_wait(&mut self) {
+    fn limit_wait(&mut self) -> Option<Instant> {
         #[cfg(feature = "lifecycle")]
-        if let Some(limit_wait) = self.out.limit_wait
+        if let Some(limit) = &self.out.limit
             && let Some((holds, link)) = self.link.holds()
         {
-            limit_wait(&mut self.out.sink, holds.write_end(link, self.now).at);
+            let start = (limit.now)(&self.out.sink);
+            let end = holds.write_end(link, start.unwrap_or(self.now));
+            (limit.wait)(&mut self.out.sink, end.at);
+            return start;
+        }
+        None
+    }
+
+    /// The write that began at `_start` is over.
+    #[inline(always)]
+    fn waited(&mut self, _start: Option<Instant>) {
+        #[cfg(feature = "lifecycle")]
+        if let Some(start) = _start
+            && let Some(limit) = &self.out.limit
+            && let Some(end) = (limit.now)(&self.out.sink)
+            && let Some((holds, link)) = self.link.holds()
+        {
+            holds.sent(link, start, end);
         }
     }
 
     /// Returns false if there was nothing to send.
     fn send_frame(&mut self) -> Result<bool, SendError> {
-        self.limit_wait();
+        let start = self.limit_wait();
         let out = &mut *self.out;
         let Some((len, out_of_band)) = out.framer.flush_frame() else {
             return Ok(false);
@@ -1445,10 +1479,9 @@ impl<'a, P: SwitchTo<K>, K: SessionKey> Ctx<'_, 'a, P, K> {
         } else {
             Ok(())
         };
-        if ahead
-            .and_then(|()| out.sink.write_frame(frame, meta))
-            .is_err()
-        {
+        let written = ahead.and_then(|()| out.sink.write_frame(frame, meta));
+        self.waited(start);
+        if written.is_err() {
             warn!("write failed, transport down");
             self.link.on_transport_down();
             return Err(SendError::Transport);
@@ -1467,8 +1500,10 @@ impl<'a, P: SwitchTo<K>, K: SessionKey> Ctx<'_, 'a, P, K> {
             if !self.link.is_transport_up() {
                 return;
             }
-            self.limit_wait();
-            match self.out.sink.write_urgent(None) {
+            let start = self.limit_wait();
+            let written = self.out.sink.write_urgent(None);
+            self.waited(start);
+            match written {
                 Ok(true) => {}
                 Ok(false) => return,
                 Err(_) => {

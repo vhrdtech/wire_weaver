@@ -22,7 +22,7 @@ use crate::DEFAULT_MAX_MESSAGE_LEN;
 use crate::detail::{DetailRenderer, DetailRenderers};
 use crate::event_loop::DeviceHandle;
 use crate::event_loop::command::{
-    Adopted, Command, EventLoopExitReason, EventLoopResidual, HubMove, LoopbackParams,
+    Adopted, Command, EventLoopExitReason, EventLoopResidual, ForwardTag, HubMove, LoopbackParams,
     StreamOpenHook, TestProgress,
 };
 use crate::event_loop::rx_dispatcher::ResponseSender;
@@ -145,8 +145,8 @@ enum Waiter {
     NoReply,
     /// A client call, with its timeout and the caller's trace (SRV-47)
     Response(ResponseSender, Duration, Option<wire_weaver::TraceContext>),
-    /// [Command::Forward]: the forward sink, if it has a tag (seq 0 otherwise). The request goes out as it is.
-    Forward(Option<u64>, Duration),
+    /// [Command::Forward]: the forward sink, if it is answered (seq 0 otherwise). The request goes out as it is.
+    Forward(ForwardTag, Duration),
 }
 
 impl From<Option<(ResponseSender, Duration)>> for Waiter {
@@ -160,12 +160,15 @@ impl From<Option<(ResponseSender, Duration)>> for Waiter {
 
 impl Waiter {
     fn expects_reply(&self) -> bool {
-        matches!(self, Waiter::Response(..) | Waiter::Forward(Some(_), _))
+        matches!(
+            self,
+            Waiter::Response(..) | Waiter::Forward(ForwardTag::Answered(_), _)
+        )
     }
 
     /// A [Command::Forward] with a tag in `tags`.
     fn is_forward_of(&self, tags: &std::ops::RangeInclusive<u64>) -> bool {
-        matches!(self, Waiter::Forward(Some(tag), _) if tags.contains(tag))
+        matches!(self, Waiter::Forward(tag, _) if tags.contains(&tag.number()))
     }
 
     fn timeout(&self) -> Duration {
@@ -191,10 +194,10 @@ impl Waiter {
     fn fail(self, error: Error, output: &mut VecDeque<TxOutput>) {
         match self {
             Waiter::Response(done_tx, ..) => _ = done_tx.send(Err(error)),
-            Waiter::Forward(Some(tag), _) => {
+            Waiter::Forward(ForwardTag::Answered(tag), _) => {
                 output.push_back(TxOutput::ToRx(ToRx::ForwardFailed { tag, error }))
             }
-            Waiter::NoReply | Waiter::Forward(None, _) => {}
+            Waiter::NoReply | Waiter::Forward(ForwardTag::Unanswered(_), _) => {}
         }
     }
 }
@@ -1171,10 +1174,10 @@ impl TxCore {
                     detail,
                 }))
             }
-            Waiter::Forward(Some(tag), timeout) => self
+            Waiter::Forward(ForwardTag::Answered(tag), timeout) => self
                 .output
                 .push_back(TxOutput::ToRx(ToRx::ExpectForward { seq, tag, timeout })),
-            Waiter::NoReply | Waiter::Forward(None, _) => {}
+            Waiter::NoReply | Waiter::Forward(ForwardTag::Unanswered(_), _) => {}
         }
         self.output.push_back(TxOutput::Send {
             kind: ww_link::Kind::Data0 as u8,

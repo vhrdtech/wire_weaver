@@ -1,7 +1,7 @@
 //! The order in which waiting requests go out (CLT-52).
 
 use super::*;
-use crate::event_loop::command::{Forwarded, TestProgress};
+use crate::event_loop::command::{ForwardTag, Forwarded, TestProgress};
 use crate::event_loop::core::send_queue::OVERTAKES_MAX;
 
 pub(super) type Done = oneshot::Receiver<Result<Vec<u8>, crate::Error>>;
@@ -157,12 +157,12 @@ fn a_held_loopback_test_keeps_holding_requests() {
 const GONE: std::ops::RangeInclusive<u64> = 10..=19;
 const STAYS: u64 = 20;
 
-fn forward(p: &mut Pair, now: Instant, tag: u64, n: u8) {
+fn forward(p: &mut Pair, now: Instant, tag: ForwardTag, n: u8) {
     p.cmd(
         now,
         Command::Forward {
             bytes: request_at(Priority::NORMAL, &[1, n]),
-            tag: Some(tag),
+            tag,
             timeout: Duration::from_secs(1),
         },
     );
@@ -199,9 +199,9 @@ fn waiting_requests_of_a_gone_program_are_not_sent() {
     let now = Instant::now();
     let (mut p, _first) = busy(now);
     let mut sink = forward_sink(&mut p, now);
-    forward(&mut p, now, *GONE.start(), 1);
-    forward(&mut p, now, STAYS, 2);
-    forward(&mut p, now, *GONE.end(), 3);
+    forward(&mut p, now, ForwardTag::Answered(*GONE.start()), 1);
+    forward(&mut p, now, ForwardTag::Answered(STAYS), 2);
+    forward(&mut p, now, ForwardTag::Answered(*GONE.end()), 3);
     p.cmd(now, Command::ForwardGone { tags: GONE });
     let _end = send(&mut p, now, Priority::NORMAL, 4);
     assert_eq!(failed(&mut sink), [*GONE.start(), *GONE.end()]);
@@ -215,22 +215,42 @@ fn waiting_requests_of_a_gone_program_are_not_sent() {
     assert_eq!(failed(&mut sink), [] as [u64; 0]);
 }
 
+/// Holds back requests of both programs, answered or not, while one goes: only its answered one is reported.
+fn hold_back_a_gone_program(p: &mut Pair, now: Instant) {
+    let mut sink = forward_sink(p, now);
+    forward(p, now, ForwardTag::Answered(*GONE.start()), 1);
+    forward(p, now, ForwardTag::Unanswered(*GONE.end()), 2);
+    forward(p, now, ForwardTag::Unanswered(STAYS), 3);
+    forward(p, now, ForwardTag::Answered(STAYS), 4);
+    p.cmd(now, Command::ForwardGone { tags: GONE });
+    assert_eq!(failed(&mut sink), [*GONE.start()]);
+}
+
 #[test]
-fn held_requests_of_a_gone_program_are_not_sent() {
+fn requests_held_in_a_pause_go_with_their_program() {
     let now = Instant::now();
     let mut p = Pair::new();
     connect(&mut p, now);
-    let mut sink = forward_sink(&mut p, now);
     assert!(p.tx.pause(now), "the link is up");
-    forward(&mut p, now, *GONE.start(), 1);
-    forward(&mut p, now, STAYS, 2);
-    p.cmd(now, Command::ForwardGone { tags: GONE });
-    let _end = send(&mut p, now, Priority::NORMAL, 3);
-    assert_eq!(failed(&mut sink), [*GONE.start()]);
+    hold_back_a_gone_program(&mut p, now);
+    let _end = send(&mut p, now, Priority::NORMAL, 5);
 
     p.tx.resume(now);
     p.settle(now);
-    assert_eq!(sent(&mut p), [2, 3]);
+    assert_eq!(sent(&mut p), [3, 4, 5]);
+}
+
+#[test]
+fn requests_held_during_link_setup_go_with_their_program() {
+    let now = Instant::now();
+    let mut p = Pair::new();
+    connect_until_link_setup(&mut p, now);
+    hold_back_a_gone_program(&mut p, now);
+    let _end = send(&mut p, now, Priority::NORMAL, 5);
+
+    let token = p.tx.token();
+    p.feed_from_device(now, &Message::LinkReady { token });
+    assert_eq!(sent(&mut p), [3, 4, 5]);
 }
 
 /// A request the device has goes on: its answer still comes to the sink.
@@ -240,7 +260,7 @@ fn a_sent_request_of_a_gone_program_is_answered() {
     let mut p = Pair::new();
     connect(&mut p, now);
     let mut sink = forward_sink(&mut p, now);
-    forward(&mut p, now, *GONE.start(), 1);
+    forward(&mut p, now, ForwardTag::Answered(*GONE.start()), 1);
     assert_eq!(sent(&mut p), [1]);
     p.cmd(now, Command::ForwardGone { tags: GONE });
     reply(&mut p, now, 1, &[0]);

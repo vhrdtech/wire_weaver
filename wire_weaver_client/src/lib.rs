@@ -175,7 +175,7 @@ pub mod internal {
     #[cfg(feature = "hub")]
     pub use crate::event_loop::command::GaveBack;
     pub use crate::event_loop::command::{
-        Adopted, Command, ForwardSink, Forwarded, LoopbackParams, TestProgress,
+        Adopted, Command, ForwardSink, ForwardTag, Forwarded, LoopbackParams, TestProgress,
     };
     pub use crate::tracing::TraceEvent;
 }

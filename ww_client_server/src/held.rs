@@ -197,4 +197,16 @@ impl<const SLOTS: usize, const BYTES: usize> Held<SLOTS, BYTES> {
             slot.len = 0;
         }
     }
+
+    /// Take out one message that `gone` names by its bytes, and say who waits for its answer: the caller gives it.
+    /// `None` once none is left.
+    pub fn forget_where(
+        &mut self,
+        gone: impl Fn(&[u8]) -> bool,
+    ) -> Option<(ConnectionId, Waiting)> {
+        let mut slots = self.slots.iter_mut().filter(|slot| slot.len != 0);
+        let slot = slots.find(|slot| gone(&slot.bytes[..slot.len]))?;
+        slot.len = 0;
+        Some((slot.connection, slot.waiting))
+    }
 }

@@ -207,6 +207,12 @@ impl<const SLOTS: usize, const BYTES: usize> AtQueue<SLOTS, BYTES> {
     pub fn forget(&mut self, connection: ConnectionId) {
         self.held.forget(connection);
     }
+
+    /// Take out one request that `gone` names by its bytes, those the dispatcher would get, and say who waits for its
+    /// answer: the caller gives it. `None` once none is left.
+    pub fn forget_if(&mut self, gone: impl Fn(&[u8]) -> bool) -> Option<(ConnectionId, Waiting)> {
+        self.held.forget_where(gone)
+    }
 }
 
 /// Where the time of the [RequestKind::At] with `kind` starts in `request`: right before `kind`'s bytes. `None` when
@@ -406,6 +412,25 @@ mod tests {
         }
         assert_eq!(now, t);
         assert!(wakes < 6, "{wakes}");
+    }
+
+    #[test]
+    fn a_request_is_taken_out_by_its_bytes() {
+        let mut queue = AtQueue::<3, 32>::new();
+        for (seq, value) in [(1, 7), (2, 8), (3, 7)] {
+            let taken = queue.take(&at(seq, 100, &write(&[value])), C, || locked(0));
+            assert!(matches!(taken, Taken::Queued(..)), "{seq}");
+        }
+        let of_seven = |request: &[u8]| {
+            let request = Request::from_ww_bytes(request).unwrap().at_once().unwrap();
+            matches!(request.kind, RequestKind::Write { data } if data.0 == [7])
+        };
+        for seq in [1, 3] {
+            let (connection, waiting) = queue.forget_if(of_seven).expect("one is left");
+            assert_eq!((connection, waiting.seq), (C, seq));
+        }
+        assert!(queue.forget_if(of_seven).is_none());
+        assert!(!queue.is_empty(), "the other one still waits");
     }
 
     /// A dispatcher with no queue in front of it doesn't run a timed request early.

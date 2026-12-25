@@ -163,7 +163,7 @@ impl WireWeaverApiBackend for Held {
         scratch: &'a mut [u8],
     ) -> Result<&'a [u8], ShrinkWrapError> {
         let (holds, now) = (self.holds, self.now);
-        let answer = holds.arrived(data, ConnectionId::LOCAL, now, Some(self), scratch);
+        let answer = holds.arrived(data, 1, ConnectionId::LOCAL, now, Some(self), scratch);
         Ok(answer.unwrap_or(&[]))
     }
 

@@ -653,9 +653,9 @@ impl<Q: TimedRequests> Device<Q> {
 
     fn values(&mut self, host: u8, at: &[u32], token: u64, writes: &[(&[u32], &[u8])]) -> Answer {
         let paths: Vec<Vec<_>> = writes.iter().map(|(path, _)| indices(path)).collect();
-        let writes: Vec<_> = paths.iter().zip(writes);
-        let writes: Vec<_> = writes
-            .into_iter()
+        let writes: Vec<_> = paths
+            .iter()
+            .zip(writes)
             .map(|(path, (_, value))| HeldWrite {
                 path: RefVec::Slice { slice: path },
                 value: RefVec::Slice { slice: value },

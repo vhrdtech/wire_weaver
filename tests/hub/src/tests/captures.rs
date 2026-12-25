@@ -654,7 +654,7 @@ async fn a_capture_has_no_hold_token() {
         false
     });
     let path = resource_path([4]);
-    let hold = a.dev.cmd().prepare_hold(PathKind::absolute(&path), "bench");
+    let hold = a.dev.cmd.prepare_hold(PathKind::absolute(&path), "bench");
     // the device knows no holds
     assert!(hold.take().await.is_err());
     let token = seen.recv().await.expect("the device got it whole");

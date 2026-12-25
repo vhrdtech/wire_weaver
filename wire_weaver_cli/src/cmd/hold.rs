@@ -86,7 +86,8 @@ pub async fn take(
     who: &str,
     time: Option<u32>,
 ) -> Result<Hold> {
-    let mut hold = level.prepare_hold(cmd, who)?;
+    // the program that works on the level is another one, which a claim taken by `ww` would refuse
+    let mut hold = level.prepare_hold(cmd, who)?.without_claim();
     if let Some(ms) = time {
         hold = hold.time(Millis::new(ms));
     }

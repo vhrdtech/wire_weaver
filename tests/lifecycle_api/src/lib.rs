@@ -17,6 +17,7 @@ pub type Percent = Fixed<Ratio, Centi, u8, Range<0, 100>>;
 trait Bench {
     ww_impl!(motor: Motor);
     #[lifecycle(hold = optional, time = "2 s", keep_going = allowed)]
+    #[claim]
     ww_impl!(supply[]: Supply);
     #[lifecycle(none = "indication only")]
     ww_impl!(led: Led);

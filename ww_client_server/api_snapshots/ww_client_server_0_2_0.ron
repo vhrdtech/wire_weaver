@@ -1,6 +1,6 @@
 // ww_client_server 0.2.0 traits and types, saved by `ww api save`.
 // Do not edit, bump the crate version and save a new snapshot instead.
-// shrink_wrap sha256: 0fcb9c5c8eec58b2d25fdec2b7dccbdd3af78b39bdbfb5d31391c1c9a8ac034e
+// shrink_wrap sha256: 0ee4a0eddaa7b3655c449239811cae2dbb1a6ad37877d7984369ca0458496cc4
 (magic: 2837124336, ww_self_version: (major: 0, minor: 18, patch: 0), root: (docs: [
     "Client-server API model data types for both `no_std` and `std`: [`dispatch`]\'s request/response envelopes,",
     "[`observe`] for property change notifications, [`stream`] for reliable and counted streams, path and",
@@ -1071,13 +1071,13 @@
             ], slot: None, series_opaque: false),
         ]), discriminant: 14, since: None),
         (docs: [
-            "Take, feed or end a hold on the trait level at the path, or ask what the level does without its host",
-            "(SRV-118), see [hold]. Answered with [EventKind::Value] holding the type `op` names.",
+            "A kind past the last free number: 15 is the escape, new kinds go into [ExtendedKind] from now on.",
             "",
-            "`op` is decoded when it is read: the same bytes as a plain [hold::HoldOp]. A firmware without the feature",
-            "`lifecycle` reads the kind as [RequestKind::Unknown], one that serves no holds answers",
-            "[ErrorKind::OperationNotSupported].",
-        ], ident: "Hold", fields: Named([
+            "`op` is decoded when it is read: the same bytes as a plain [ExtendedKind]. A firmware without any of them (the",
+            "feature `lifecycle`) reads the kind as [RequestKind::Unknown] and has no code for it. The answer is the same",
+            "as to an unknown [ExtendedKind]: [ErrorKind::OperationNotSupported]. The first kind outside `lifecycle` widens",
+            "the `cfg` of this variant.",
+        ], ident: "Extended", fields: Named([
             (ident: Some("op"), default: None, since: None, ty: Box(OutOfLine(type_idx: 38)), docs: [], slot: None, series_opaque: false),
         ]), discriminant: 15, since: None),
     ], path: None, instance_of: None, future_version: Some(Variant(ident: "Unknown", bits: None)))), crate_idx: 0),
@@ -1175,55 +1175,22 @@
     ]), sparse: false, path: Some([
         "observe",
     ]), instance_of: None, extra: None)), crate_idx: 0),
-    InLine(ty: Enum((size: Unsized, repr: Nibble, crate_idx: 0, docs: [
-        "What a program asks of the hold on a level. Evolvable: a device refuses an operation it doesn\'t know.",
-    ], ident: "HoldOp", generics: [], variants: [
+    InLine(ty: Enum((size: Unsized, repr: UNib32, crate_idx: 0, docs: [
+        "A request kind that has no number in [RequestKind], whose 16 are all taken. Every new kind goes in here.",
+        "",
+        "A device answers one it doesn\'t know with [ErrorKind::OperationNotSupported](crate::ErrorKind), as it does an",
+        "unknown [RequestKind].",
+    ], ident: "ExtendedKind", generics: [], variants: [
         (docs: [
-            "Take the hold. Answered with [HoldGranted], or with [CommonError::InUse] and the holder\'s name while a hold",
-            "with another token is open at the level, above it or under it. Holds with the same token stand side by side. A",
-            "holder asking again for the same level gets its hold back, with the new time.",
-        ], ident: "Take", fields: Named([
-            (ident: Some("token"), default: None, since: None, ty: OutOfLine(type_idx: 46), docs: [], slot: None, series_opaque: false),
-            (ident: Some("time"), default: None, since: None, ty: Option(some_ty: Instance(type_idx: 0, args: [
-                Type(OutOfLine(type_idx: 13)),
-                Type(OutOfLine(type_idx: 6)),
-                Type(NumericAny(Base(UNib32))),
-                Type(OutOfLine(type_idx: 3)),
-            ])), docs: [
-                "How long the device waits for a sign of life. `None` takes the author\'s time. A shorter one is always",
-                "granted (from [HOLD_TIME_MIN]), a longer one is cut to the level\'s `time_max`, or to `time` without one.",
-            ], slot: None, series_opaque: false),
-            (ident: Some("who"), default: None, since: None, ty: String, docs: [
-                "Name of the program, shown to others. The device keeps [HOLDER_NAME_LEN_MAX] bytes.",
-            ], slot: None, series_opaque: false),
+            "Take, feed or end a hold on the trait level at the path, or ask what the level does without its host",
+            "(SRV-118), see [hold](crate::hold). Answered with [EventKind::Value](crate::EventKind::Value) holding the type",
+            "`op` names. A firmware that serves no holds answers",
+            "[ErrorKind::OperationNotSupported](crate::ErrorKind::OperationNotSupported).",
+        ], ident: "Hold", fields: Named([
+            (ident: Some("op"), default: None, since: None, ty: OutOfLine(type_idx: 46), docs: [], slot: None, series_opaque: false),
         ]), discriminant: 0, since: None),
-        (docs: [
-            "A sign of life. Answered with [HoldState].",
-        ], ident: "Feed", fields: Named([
-            (ident: Some("token"), default: None, since: None, ty: OutOfLine(type_idx: 46), docs: [], slot: None, series_opaque: false),
-        ]), discriminant: 1, since: None),
-        (docs: [
-            "Replace the holder\'s own values for the loss of the host: property writes at or under the level, never calls.",
-            "Answered with [ValuesKept]. An empty list takes them back.",
-            "",
-            "The device applies them in the order of the list, so a host that wants the last written undone first puts it",
-            "first. The declared safe values are written after them and win. Each value is encoded in the property\'s own",
-            "type, without a unit or a type beside it, and the device decodes it before it keeps it.",
-        ], ident: "Values", fields: Named([
-            (ident: Some("token"), default: None, since: None, ty: OutOfLine(type_idx: 46), docs: [], slot: None, series_opaque: false),
-            (ident: Some("writes"), default: None, since: None, ty: Vec(OutOfLine(type_idx: 47)), docs: [], slot: None, series_opaque: false),
-        ]), discriminant: 2, since: None),
-        (docs: [
-            "End the hold. Answered with [HoldState]. A hub sends [HoldEnd::Lost] for a program whose socket closed.",
-        ], ident: "End", fields: Named([
-            (ident: Some("token"), default: None, since: None, ty: OutOfLine(type_idx: 46), docs: [], slot: None, series_opaque: false),
-            (ident: Some("how"), default: None, since: None, ty: OutOfLine(type_idx: 48), docs: [], slot: None, series_opaque: false),
-        ]), discriminant: 3, since: None),
-        (docs: [
-            "What the level does at each event and who holds it. Answered with [HoldDescription], to anybody.",
-        ], ident: "Describe", fields: Unit, discriminant: 4, since: None),
     ], path: Some([
-        "hold",
+        "extended",
     ]), instance_of: None, future_version: Some(Variant(ident: "Unknown", bits: None)))), crate_idx: 0),
     InLine(ty: Struct((size: Unsized, crate_idx: 0, docs: [
         "A user id on the front\'s machine.",
@@ -1282,51 +1249,60 @@
         ]), docs: [
             "Resource index of the property within its trait level.",
         ], slot: None, series_opaque: false),
-        (ident: Some("mode"), default: None, since: None, ty: OutOfLine(type_idx: 49), docs: [], slot: None, series_opaque: false),
+        (ident: Some("mode"), default: None, since: None, ty: OutOfLine(type_idx: 47), docs: [], slot: None, series_opaque: false),
     ]), sparse: false, path: Some([
         "observe",
     ]), instance_of: None, extra: None)), crate_idx: 0),
-    InLine(ty: Struct((size: UnsizedFinalStructure, crate_idx: 0, docs: [
-        "The secret of one program for all its holds on a device: 64 random bits it drew. Who has it can feed and end them.",
+    InLine(ty: Enum((size: UnsizedFinalStructure, repr: Nibble, crate_idx: 0, docs: [
+        "What a program asks of the hold on a level. A device refuses an operation it doesn\'t know.",
         "",
-        "The device compares tokens to tell the holder from another program. The path of a request says which hold it is",
-        "about: a feed or an end is for the hold at that level alone.",
-        "",
-        "`Debug` doesn\'t show it. Never log it, print it or list it.",
-    ], ident: "HoldToken", generics: [], fields: Unnamed([
-        (ident: None, default: None, since: None, ty: NumericAny(Base(U64)), docs: [], slot: None, series_opaque: false),
-    ]), sparse: false, path: Some([
-        "hold",
-    ]), instance_of: None, extra: Some((transparent: true, marker: None)))), crate_idx: 0),
-    InLine(ty: Struct((size: Unsized, crate_idx: 0, docs: [
-        "One property write the device keeps for its holder.",
-    ], ident: "HeldWrite", generics: [], fields: Named([
-        (ident: Some("path"), default: None, since: None, ty: Vec(Instance(type_idx: 1, args: [
-            Type(OutOfLine(type_idx: 20)),
-            Type(NumericAny(Base(UNib32))),
-            Type(OutOfLine(type_idx: 3)),
-        ])), docs: [
-            "Path of the property, from the level that is held.",
-        ], slot: None, series_opaque: false),
-        (ident: Some("value"), default: None, since: None, ty: Vec(NumericAny(Base(U8))), docs: [
-            "The value, serialized as in a plain write.",
-        ], slot: None, series_opaque: false),
-    ]), sparse: false, path: Some([
-        "hold",
-    ]), instance_of: None, extra: None)), crate_idx: 0),
-    InLine(ty: Enum((size: Unsized, repr: Nibble, crate_idx: 0, docs: [
-        "How a hold ends.",
-    ], ident: "HoldEnd", generics: [], variants: [
+        "`final_structure`: it is the end of a request, whose own length bounds it. A new need is a new operation,",
+        "never a field of one that exists.",
+    ], ident: "HoldOp", generics: [], variants: [
         (docs: [
-            "The program is done and says so.",
-        ], ident: "Closed", fields: Unit, discriminant: 0, since: None),
+            "Take the hold. Answered with [HoldGranted], or with [CommonError::InUse] and the holder\'s name while a hold",
+            "with another token is open at the level, above it or under it. Holds with the same token stand side by side. A",
+            "holder asking again for the same level gets its hold back, with the new time.",
+        ], ident: "Take", fields: Named([
+            (ident: Some("token"), default: None, since: None, ty: OutOfLine(type_idx: 48), docs: [], slot: None, series_opaque: false),
+            (ident: Some("time"), default: None, since: None, ty: Option(some_ty: Instance(type_idx: 0, args: [
+                Type(OutOfLine(type_idx: 13)),
+                Type(OutOfLine(type_idx: 6)),
+                Type(NumericAny(Base(UNib32))),
+                Type(OutOfLine(type_idx: 3)),
+            ])), docs: [
+                "How long the device waits for a sign of life. `None` takes the author\'s time. A shorter one is always",
+                "granted (from [HOLD_TIME_MIN]), a longer one is cut to the level\'s `time_max`, or to `time` without one.",
+            ], slot: None, series_opaque: false),
+            (ident: Some("who"), default: None, since: None, ty: String, docs: [
+                "Name of the program, shown to others. The device keeps [HOLDER_NAME_LEN_MAX] bytes.",
+            ], slot: None, series_opaque: false),
+        ]), discriminant: 0, since: None),
         (docs: [
-            "The program is gone.",
-        ], ident: "Lost", fields: Unit, discriminant: 1, since: None),
+            "A sign of life. Answered with [HoldState].",
+        ], ident: "Feed", fields: Named([
+            (ident: Some("token"), default: None, since: None, ty: OutOfLine(type_idx: 48), docs: [], slot: None, series_opaque: false),
+        ]), discriminant: 1, since: None),
         (docs: [
-            "Keep the outputs as they are, nobody watches from here on. Refused at [HOLD_LEAVE](err_seq::HOLD_LEAVE) where",
-            "a hold is required and running without a host isn\'t allowed.",
-        ], ident: "Leave", fields: Unit, discriminant: 2, since: None),
+            "Replace the holder\'s own values for the loss of the host: property writes at or under the level, never calls.",
+            "Answered with [ValuesKept]. An empty list takes them back.",
+            "",
+            "The device applies them in the order of the list, so a host that wants the last written undone first puts it",
+            "first. The declared safe values are written after them and win. Each value is encoded in the property\'s own",
+            "type, without a unit or a type beside it, and the device decodes it before it keeps it.",
+        ], ident: "Values", fields: Named([
+            (ident: Some("token"), default: None, since: None, ty: OutOfLine(type_idx: 48), docs: [], slot: None, series_opaque: false),
+            (ident: Some("writes"), default: None, since: None, ty: Vec(OutOfLine(type_idx: 49)), docs: [], slot: None, series_opaque: false),
+        ]), discriminant: 2, since: None),
+        (docs: [
+            "End the hold. Answered with [HoldState]. A hub sends [HoldEnd::Lost] for a program whose socket closed.",
+        ], ident: "End", fields: Named([
+            (ident: Some("token"), default: None, since: None, ty: OutOfLine(type_idx: 48), docs: [], slot: None, series_opaque: false),
+            (ident: Some("how"), default: None, since: None, ty: OutOfLine(type_idx: 50), docs: [], slot: None, series_opaque: false),
+        ]), discriminant: 3, since: None),
+        (docs: [
+            "What the level does at each event and who holds it. Answered with [HoldDescription], to anybody.",
+        ], ident: "Describe", fields: Unit, discriminant: 4, since: None),
     ], path: Some([
         "hold",
     ]), instance_of: None, future_version: Some(Variant(ident: "Unknown", bits: None)))), crate_idx: 0),
@@ -1400,6 +1376,50 @@
     ], path: Some([
         "observe",
     ]), instance_of: None, future_version: Some(Variant(ident: "Unknown", bits: None)))), crate_idx: 0),
+    InLine(ty: Struct((size: UnsizedFinalStructure, crate_idx: 0, docs: [
+        "The secret of one program for all its holds on a device: 64 random bits it drew. Who has it can feed and end them.",
+        "",
+        "The device compares tokens to tell the holder from another program. The path of a request says which hold it is",
+        "about: a feed or an end is for the hold at that level alone.",
+        "",
+        "`Debug` doesn\'t show it. Never log it, print it or list it.",
+    ], ident: "HoldToken", generics: [], fields: Unnamed([
+        (ident: None, default: None, since: None, ty: NumericAny(Base(U64)), docs: [], slot: None, series_opaque: false),
+    ]), sparse: false, path: Some([
+        "hold",
+    ]), instance_of: None, extra: Some((transparent: true, marker: None)))), crate_idx: 0),
+    InLine(ty: Struct((size: Unsized, crate_idx: 0, docs: [
+        "One property write the device keeps for its holder.",
+    ], ident: "HeldWrite", generics: [], fields: Named([
+        (ident: Some("path"), default: None, since: None, ty: Vec(Instance(type_idx: 1, args: [
+            Type(OutOfLine(type_idx: 20)),
+            Type(NumericAny(Base(UNib32))),
+            Type(OutOfLine(type_idx: 3)),
+        ])), docs: [
+            "Path of the property, from the level that is held.",
+        ], slot: None, series_opaque: false),
+        (ident: Some("value"), default: None, since: None, ty: Vec(NumericAny(Base(U8))), docs: [
+            "The value, serialized as in a plain write.",
+        ], slot: None, series_opaque: false),
+    ]), sparse: false, path: Some([
+        "hold",
+    ]), instance_of: None, extra: None)), crate_idx: 0),
+    InLine(ty: Enum((size: Unsized, repr: Nibble, crate_idx: 0, docs: [
+        "How a hold ends.",
+    ], ident: "HoldEnd", generics: [], variants: [
+        (docs: [
+            "The program is done and says so.",
+        ], ident: "Closed", fields: Unit, discriminant: 0, since: None),
+        (docs: [
+            "The program is gone.",
+        ], ident: "Lost", fields: Unit, discriminant: 1, since: None),
+        (docs: [
+            "Keep the outputs as they are, nobody watches from here on. Refused at [HOLD_LEAVE](err_seq::HOLD_LEAVE) where",
+            "a hold is required and running without a host isn\'t allowed.",
+        ], ident: "Leave", fields: Unit, discriminant: 2, since: None),
+    ], path: Some([
+        "hold",
+    ]), instance_of: None, future_version: Some(Variant(ident: "Unknown", bits: None)))), crate_idx: 0),
     InLine(ty: Struct((size: Unsized, crate_idx: 0, docs: [
         "A safe value the device could not write.",
     ], ident: "FailedWrite", generics: [], fields: Named([
@@ -1422,16 +1442,16 @@
     InLine(ty: Struct((size: Unsized, crate_idx: 0, docs: [
         "Answer to [HoldOp::Describe].",
     ], ident: "HoldDescription", generics: [], fields: Named([
-        (ident: Some("terms"), default: None, since: None, ty: Option(some_ty: OutOfLine(type_idx: 52)), docs: [
+        (ident: Some("terms"), default: None, since: None, ty: Option(some_ty: OutOfLine(type_idx: 53)), docs: [
             "`None`: the level has safe values, but can\'t be held.",
         ], slot: None, series_opaque: false),
         (ident: Some("holder"), default: None, since: None, ty: Option(some_ty: String), docs: [
             "Name of the program that holds it now.",
         ], slot: None, series_opaque: false),
-        (ident: Some("last"), default: None, since: None, ty: Option(some_ty: OutOfLine(type_idx: 53)), docs: [
+        (ident: Some("last"), default: None, since: None, ty: Option(some_ty: OutOfLine(type_idx: 54)), docs: [
             "The last action since the device started, `None` before the first.",
         ], slot: None, series_opaque: false),
-        (ident: Some("values"), default: None, since: None, ty: Vec(OutOfLine(type_idx: 54)), docs: [
+        (ident: Some("values"), default: None, since: None, ty: Vec(OutOfLine(type_idx: 55)), docs: [
             "The declared values of the level itself, by event.",
         ], slot: None, series_opaque: false),
     ]), sparse: false, path: Some([
@@ -1462,7 +1482,7 @@
         ]), docs: [
             "The longest hold time a program can ask for.",
         ], slot: None, series_opaque: false),
-        (ident: Some("without_host"), default: None, since: None, ty: OutOfLine(type_idx: 55), docs: [
+        (ident: Some("without_host"), default: None, since: None, ty: OutOfLine(type_idx: 56), docs: [
             "What applies when the holder is lost.",
         ], slot: None, series_opaque: false),
     ]), sparse: false, path: Some([
@@ -1471,7 +1491,7 @@
     InLine(ty: Struct((size: Unsized, crate_idx: 0, docs: [
         "The last action of a level: when it happened, why, and which writes failed.",
     ], ident: "HoldRecord", generics: [], fields: Named([
-        (ident: Some("event"), default: None, since: None, ty: OutOfLine(type_idx: 56), docs: [], slot: None, series_opaque: false),
+        (ident: Some("event"), default: None, since: None, ty: OutOfLine(type_idx: 57), docs: [], slot: None, series_opaque: false),
         (ident: Some("who"), default: None, since: None, ty: String, docs: [
             "Name of the program that held the level, empty when none did.",
         ], slot: None, series_opaque: false),
@@ -1483,8 +1503,8 @@
         ]), docs: [
             "Time since the event.",
         ], slot: None, series_opaque: false),
-        (ident: Some("progress"), default: None, since: None, ty: OutOfLine(type_idx: 57), docs: [], slot: None, series_opaque: false),
-        (ident: Some("failed"), default: None, since: None, ty: Vec(OutOfLine(type_idx: 50)), docs: [
+        (ident: Some("progress"), default: None, since: None, ty: OutOfLine(type_idx: 58), docs: [], slot: None, series_opaque: false),
+        (ident: Some("failed"), default: None, since: None, ty: Vec(OutOfLine(type_idx: 51)), docs: [
             "The writes that failed, [HELD_ERRORS_MAX] at most, in the order they were tried.",
         ], slot: None, series_opaque: false),
         (ident: Some("more"), default: None, since: None, ty: Instance(type_idx: 0, args: [
@@ -1501,7 +1521,7 @@
     InLine(ty: Struct((size: Unsized, crate_idx: 0, docs: [
         "A safe value the API declares.",
     ], ident: "SafeWrite", generics: [], fields: Named([
-        (ident: Some("event"), default: None, since: None, ty: OutOfLine(type_idx: 56), docs: [
+        (ident: Some("event"), default: None, since: None, ty: OutOfLine(type_idx: 57), docs: [
             "The event it is written at, [HoldEvent::Left] never.",
         ], slot: None, series_opaque: false),
         (ident: Some("path"), default: None, since: None, ty: Vec(Instance(type_idx: 1, args: [
@@ -1591,7 +1611,7 @@
         (docs: [
             "The hold of this token ended: when, why and what the device did.",
         ], ident: "Ended", fields: Named([
-            (ident: Some("record"), default: None, since: None, ty: OutOfLine(type_idx: 53), docs: [], slot: None, series_opaque: false),
+            (ident: Some("record"), default: None, since: None, ty: OutOfLine(type_idx: 54), docs: [], slot: None, series_opaque: false),
         ]), discriminant: 1, since: None),
         (docs: [
             "The device knows no hold with this token: it never had one, restarted since, or another program took it.",
@@ -1627,7 +1647,7 @@
         ]), docs: [
             "Writes the device keeps now, the ones not listed in `refused`.",
         ], slot: None, series_opaque: false),
-        (ident: Some("refused"), default: None, since: None, ty: Vec(OutOfLine(type_idx: 60)), docs: [
+        (ident: Some("refused"), default: None, since: None, ty: Vec(OutOfLine(type_idx: 61)), docs: [
             "The writes it didn\'t keep, [HELD_ERRORS_MAX] at most, in the order of the list.",
         ], slot: None, series_opaque: false),
         (ident: Some("more"), default: None, since: None, ty: Instance(type_idx: 0, args: [
@@ -1649,7 +1669,7 @@
             "Every property of the level that is observed now (not `Off`), with its period clamped to what the device can",
             "do, in index order.",
         ], slot: None, series_opaque: false),
-        (ident: Some("refused"), default: None, since: None, ty: Vec(OutOfLine(type_idx: 63)), docs: [
+        (ident: Some("refused"), default: None, since: None, ty: Vec(OutOfLine(type_idx: 64)), docs: [
             "Entries of the request that were not applied, and why.",
         ], slot: None, series_opaque: false),
         (ident: Some("budget"), default: None, since: None, ty: Instance(type_idx: 0, args: [
@@ -1674,7 +1694,7 @@
             Type(NumericAny(Base(UNib32))),
             Type(OutOfLine(type_idx: 3)),
         ]), docs: [], slot: None, series_opaque: false),
-        (ident: Some("reason"), default: None, since: None, ty: OutOfLine(type_idx: 64), docs: [], slot: None, series_opaque: false),
+        (ident: Some("reason"), default: None, since: None, ty: OutOfLine(type_idx: 65), docs: [], slot: None, series_opaque: false),
     ]), sparse: false, path: Some([
         "observe",
     ]), instance_of: None, extra: None)), crate_idx: 0),
@@ -1800,7 +1820,7 @@
             "Batched streams (API-41): the most a batch waits on the device before it is sent, granted for the",
             "`max_age` of [StreamOpen](crate::RequestKind::StreamOpen); `None` for a stream that isn\'t batched.",
         ], slot: None, series_opaque: false),
-        (ident: Some("codec"), default: None, since: None, ty: Option(some_ty: OutOfLine(type_idx: 67)), docs: [
+        (ident: Some("codec"), default: None, since: None, ty: Option(some_ty: OutOfLine(type_idx: 68)), docs: [
             "Compressed streams (API-55): the codec the device compresses this session\'s events with, `None` for events",
             "sent as they are (the host asked for `raw`, or a stream that doesn\'t compress).",
         ], slot: None, series_opaque: false),
@@ -1836,7 +1856,7 @@
         ]), docs: [
             "Bytes sent and not acknowledged yet (reliable streams).",
         ], slot: None, series_opaque: false),
-        (ident: Some("store"), default: None, since: None, ty: Option(some_ty: OutOfLine(type_idx: 66)), docs: [
+        (ident: Some("store"), default: None, since: None, ty: Option(some_ty: OutOfLine(type_idx: 67)), docs: [
             "What the store holds, `None` without one (plain and counted streams).",
         ], slot: None, series_opaque: false),
     ]), sparse: false, path: Some([

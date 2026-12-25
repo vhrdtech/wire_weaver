@@ -629,14 +629,11 @@ async fn start_and_stop_tap_an_open_device() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_capture_has_no_hold_token() {
     use ww_client_server::hold::{HoldOp, HoldToken};
-    use ww_client_server::{PathKind, Request, RequestKind, resource_path};
+    use ww_client_server::{PathKind, Request, resource_path};
 
     let token_of = |bytes: &[u8]| -> Option<HoldToken> {
         let request = Request::from_ww_bytes(bytes).ok()?;
-        let RequestKind::Hold { op } = &request.kind else {
-            return None;
-        };
-        match op.read().ok()? {
+        match request.kind.hold()? {
             HoldOp::Take { token, .. } => Some(token),
             _ => None,
         }

@@ -16,7 +16,7 @@ use ww_client_server::hold::{
 };
 use ww_client_server::target::{self, Place};
 use ww_client_server::{
-    Event, EventKind, PathKindOwned, Priority, Request, RequestKind, RequestKindOwned, RequestOwned,
+    Event, EventKind, PathKindOwned, Priority, Request, RequestKindOwned, RequestOwned,
 };
 use ww_hub_api::{EndHoldErrorOwned, HoldEntryOwned, HoldId};
 use ww_si::origins::UnixMillis;
@@ -111,10 +111,7 @@ impl Holds {
         for held in self.taken.iter_mut().filter(|held| held.tunnel == tunnel) {
             held.lowest = held.lowest.min(priority);
         }
-        let RequestKind::Hold { op } = &request.kind else {
-            return None;
-        };
-        let op = op.read().ok()?;
+        let op = request.kind.hold()?;
         let path = request.path_kind.make_owned().ok()?;
         let level = path.to_ww_bytes_owned().ok()?;
         let place = target::target(bytes).ok().map(|target| target.place);
@@ -355,7 +352,7 @@ impl Taken {
             priority: priority.to_wire(),
             context: None,
             path_kind: self.path.clone(),
-            kind: RequestKindOwned::Hold { op: Box::new(op) },
+            kind: RequestKindOwned::from_hold(op),
         }
         .to_ww_bytes_owned()
         .ok()
@@ -373,10 +370,7 @@ pub(crate) struct Standing {
 
 /// The token a request about a hold carries.
 fn token_of(request: &Request<'_>) -> Option<HoldToken> {
-    let RequestKind::Hold { op } = &request.kind else {
-        return None;
-    };
-    match op.read().ok()? {
+    match request.kind.hold()? {
         HoldOp::Take { token, .. }
         | HoldOp::Feed { token }
         | HoldOp::Values { token, .. }
@@ -391,12 +385,9 @@ pub(crate) fn is_holders_own(request: &[u8]) -> bool {
     let Ok(request) = Request::from_ww_bytes(request) else {
         return false;
     };
-    let RequestKind::Hold { op } = &request.kind else {
-        return false;
-    };
     matches!(
-        op.read(),
-        Ok(HoldOp::Feed { .. } | HoldOp::Values { .. } | HoldOp::End { .. })
+        request.kind.hold(),
+        Some(HoldOp::Feed { .. } | HoldOp::Values { .. } | HoldOp::End { .. })
     )
 }
 

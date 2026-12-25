@@ -1,7 +1,7 @@
 //! Holds on a trait level (SRV-118): a program tells the device that it is in charge of a level, and the device takes
 //! the level to its safe state when that program goes away.
 //!
-//! [RequestKind::Hold](crate::RequestKind::Hold) carries a [HoldOp] to the path of a level the API declares with
+//! [ExtendedKind::Hold] carries a [HoldOp] to the path of a level the API declares with
 //! `#[lifecycle(hold = ..)]`. The holder draws a random [HoldToken] and names it in everything it asks later, so a
 //! hold belongs to the program and not to its connection: it goes on over a new one. The device counts the time since
 //! the last sign of life itself.
@@ -20,10 +20,8 @@ use ww_si::{Fixed, Index, prefix::One};
 #[cfg(feature = "std")]
 use crate::ErrorOwned;
 use crate::builder::{EventBuilder, EventKindBuilder, write_head};
+use crate::extended::{EXTENDED_DISCRIMINANT, ExtendedKind};
 use crate::{Error, ErrorKind, EventKindDiscriminants, ResourceIndex, err_seq};
-
-/// The wire discriminant of [RequestKind::Hold](crate::RequestKind::Hold).
-pub(crate) const HOLD_DISCRIMINANT: u32 = 15;
 
 /// Bytes a device keeps of a holder's name, a longer one is cut at a character.
 pub const HOLDER_NAME_LEN_MAX: usize = 16;
@@ -64,8 +62,11 @@ impl core::fmt::Debug for HoldToken {
     }
 }
 
-/// What a program asks of the hold on a level. Evolvable: a device refuses an operation it doesn't know.
-#[derive_shrink_wrap(owned(feature = "std"), derive(Debug, Clone), ww_repr = nib)]
+/// What a program asks of the hold on a level. A device refuses an operation it doesn't know.
+///
+/// `final_structure`: it is the end of a request, whose own length bounds it. A new need is a new operation,
+/// never a field of one that exists.
+#[derive_shrink_wrap(owned(feature = "std"), derive(Debug, Clone), final_structure, ww_repr = nib)]
 pub enum HoldOp<'i> {
     /// Take the hold. Answered with [HoldGranted], or with [CommonError::InUse] and the holder's name while a hold
     /// with another token is open at the level, above it or under it. Holds with the same token stand side by side. A
@@ -94,6 +95,9 @@ pub enum HoldOp<'i> {
     End { token: HoldToken, how: HoldEnd },
     /// What the level does at each event and who holds it. Answered with [HoldDescription], to anybody.
     Describe,
+    /// An operation of a newer version, with its discriminant.
+    #[future_version]
+    Unknown(u32),
 }
 
 /// How a hold ends.
@@ -330,7 +334,7 @@ pub fn holder_name(who: &str) -> &str {
     &who[..len]
 }
 
-/// Writes a [RequestKind::Hold](crate::RequestKind::Hold) for the level at the absolute `path` into `buf`: the bytes
+/// Writes a [ExtendedKind::Hold] for the level at the absolute `path` into `buf`: the bytes
 /// of the [Request](crate::Request), without linking its serializer.
 ///
 /// # Errors
@@ -344,8 +348,9 @@ pub fn write_hold<'b>(
     op: &HoldOp<'_>,
 ) -> Result<&'b [u8], ShrinkWrapError> {
     let mut wr = BufWriter::new(buf);
-    write_head(&mut wr, seq, priority, path, HOLD_DISCRIMINANT as u8)?;
-    wr.write(&RefBox::new(op))?;
+    write_head(&mut wr, seq, priority, path, EXTENDED_DISCRIMINANT as u8)?;
+    let op = ExtendedKind::Hold { op: op.clone() };
+    wr.write(&RefBox::new(&op))?;
     wr.finish_and_take()
 }
 
@@ -469,14 +474,15 @@ mod tests {
         for op in ops() {
             let bytes = op.to_ww_bytes_owned().unwrap();
             let op = HoldOp::from_ww_bytes(&bytes).unwrap();
+            let kind = ExtendedKind::Hold { op: op.clone() };
             let mut buf = [0; 128];
             let request = Request {
                 seq: UVlq32Backfill(0),
                 priority: Priority::NORMAL.to_wire(),
                 context: None,
                 path_kind: PathKind::absolute(&path),
-                kind: RequestKind::Hold {
-                    op: RefBox::new(&op),
+                kind: RequestKind::Extended {
+                    op: RefBox::new(&kind),
                 },
             };
             request.to_ww_bytes(&mut buf).unwrap();
@@ -488,11 +494,9 @@ mod tests {
                 expected.starts_with(written),
                 "{op:?}: {expected:02x?} {written:02x?}"
             );
-            let RequestKind::Hold { op: read } = read.kind else {
-                panic!("not a hold");
-            };
+            let read = read.kind.hold().unwrap();
             assert_eq!(
-                format!("{:?}", read.read().unwrap().make_owned().unwrap()),
+                format!("{:?}", read.make_owned().unwrap()),
                 format!("{:?}", op.make_owned().unwrap())
             );
         }

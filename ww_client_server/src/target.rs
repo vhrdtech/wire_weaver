@@ -9,6 +9,7 @@ use wire_weaver::shrink_wrap::{DeserializeShrinkWrap, RefVec};
 
 pub use wire_weaver::authorize::{Access, PayloadKind, Place, TraitRef};
 
+use crate::extended::ExtendedKind;
 use crate::hold::HoldOp;
 use crate::observe::ObserveMode;
 use crate::{PathKind, Request, RequestKind, ResourceIndex};
@@ -66,9 +67,13 @@ pub fn target(request: &[u8]) -> Result<Target<'_>, Unplaced> {
         // writes whatever was staged at or under the path
         RequestKind::Commit => (Access::Write, true, None),
         // a hold decides what is written at or under its level; what the level does is only a question
-        RequestKind::Hold { op } => match op.read().map_err(|_| Unplaced::Unreadable)? {
-            HoldOp::Describe => (Access::Read, true, None),
-            _ => (Access::Write, true, None),
+        RequestKind::Extended { op } => match op.read().map_err(|_| Unplaced::Unreadable)? {
+            ExtendedKind::Hold {
+                op: HoldOp::Describe,
+            } => (Access::Read, true, None),
+            ExtendedKind::Hold { .. } => (Access::Write, true, None),
+            // a kind of a newer version: nobody here knows what it reaches
+            ExtendedKind::Unknown(_) => return Err(Unplaced::NoResource),
         },
         RequestKind::Introspect => (Access::Introspect, false, None),
         // an `At` in an `At` is refused by every server
@@ -222,7 +227,7 @@ mod tests {
     #[test]
     fn a_hold_is_a_write_under_its_level() {
         use crate::hold::{HoldOpOwned, HoldToken};
-        let hold = |op| request(&[2], RequestKindOwned::Hold { op: Box::new(op) });
+        let hold = |op| request(&[2], RequestKindOwned::from_hold(op));
         let feed = HoldOpOwned::Feed {
             token: HoldToken::from_random(1),
         };

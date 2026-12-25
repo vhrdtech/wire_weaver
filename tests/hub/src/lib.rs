@@ -17,6 +17,7 @@ mod tests {
     use wire_weaver::prelude::*;
     use wire_weaver_client::internal::Command;
     use wire_weaver_client::{ClientConfig, Commander, WwClient};
+    use ww_client_server::extended::ExtendedKindOwned;
     use ww_client_server::{PathKindOwned, RequestKindOwned, RequestOwned};
     use ww_hub::{Bound, Exit, HubConfig, Shutdown};
 
@@ -543,36 +544,23 @@ mod tests {
         bench.stop().await;
     }
 
-    /// A request whose kind is a discriminant no `ww_client_server` has yet.
+    /// A request of a kind no `ww_client_server` has yet.
     fn unknown_kind_request() -> Vec<u8> {
-        let request = |kind| {
-            RequestOwned {
-                seq: wire_weaver::shrink_wrap::UVlq32Backfill(0),
-                priority: ww_client_server::Priority::NORMAL.to_wire(),
-                context: None,
-                path_kind: PathKindOwned::Absolute { path: vec![] },
-                kind,
-            }
-            .to_ww_bytes_owned()
-            .unwrap()
+        let kind = ExtendedKindOwned::Unknown(1000);
+        let bytes = RequestOwned {
+            seq: wire_weaver::shrink_wrap::UVlq32Backfill(0),
+            priority: ww_client_server::Priority::NORMAL.to_wire(),
+            context: None,
+            path_kind: PathKindOwned::Absolute { path: vec![] },
+            kind: RequestKindOwned::Extended { op: Box::new(kind) },
+        }
+        .to_ww_bytes_owned()
+        .unwrap();
+        let read = RequestOwned::from_ww_bytes_owned(&bytes).unwrap();
+        let RequestKindOwned::Extended { op } = read.kind else {
+            panic!("not the escape for new kinds");
         };
-        let (read, introspect) = (
-            request(RequestKindOwned::Read),
-            request(RequestKindOwned::Introspect),
-        );
-        assert_eq!(read.len(), introspect.len());
-        let mut bytes = read.clone();
-        let at = (0..read.len())
-            .find(|i| read[*i] != introspect[*i])
-            .unwrap();
-        // the kind is a nibble: set it to 15
-        let diff = read[at] ^ introspect[at];
-        bytes[at] |= if diff & 0xF0 != 0 { 0xF0 } else { 0x0F };
-        // a kind from a newer version reads as `Unknown` (SRV-60), nothing past it decoded
-        assert!(matches!(
-            RequestOwned::from_ww_bytes_owned(&bytes).map(|r| r.kind),
-            Ok(RequestKindOwned::Unknown(15))
-        ));
+        assert!(matches!(*op, ExtendedKindOwned::Unknown(1000)), "{op:?}");
         bytes
     }
 

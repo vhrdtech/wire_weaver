@@ -8,6 +8,8 @@
 pub mod builder;
 pub mod dispatch;
 pub mod err_seq;
+#[cfg(feature = "lifecycle")]
+pub mod extended;
 pub mod forwarded;
 pub mod held;
 #[cfg(feature = "lifecycle")]
@@ -158,7 +160,7 @@ pub const GENERATION: u8 = wire_weaver::shrink_wrap::generation_from_manifest!()
 /// client reads: the error kinds of [CONTEXT_SINCE] and later.
 pub const WIRE_VERSION: WireVersion = WireVersion::new(GENERATION as u32, 2);
 
-/// The wire version that added holds on trait levels (SRV-118): [RequestKind::Hold].
+/// The wire version that added holds on trait levels (SRV-118): [RequestKind::Extended] with `ExtendedKind::Hold`.
 pub const HOLD_SINCE: WireVersion = WireVersion::new(3, 2);
 
 /// The wire version that added staged and timed actions (API-66): [RequestKind::Commit], [RequestKind::At],
@@ -437,14 +439,16 @@ pub enum RequestKind<'i> {
         kind: RefBox<'i, RequestKind<'i>>,
     } = 14,
 
-    /// Take, feed or end a hold on the trait level at the path, or ask what the level does without its host
-    /// (SRV-118), see [hold]. Answered with [EventKind::Value] holding the type `op` names.
+    /// A kind past the last free number: 15 is the escape, new kinds go into [ExtendedKind] from now on.
     ///
-    /// `op` is decoded when it is read: the same bytes as a plain [hold::HoldOp]. A firmware without the feature
-    /// `lifecycle` reads the kind as [RequestKind::Unknown], one that serves no holds answers
-    /// [ErrorKind::OperationNotSupported].
+    /// `op` is decoded when it is read: the same bytes as a plain [ExtendedKind]. A firmware without any of them (the
+    /// feature `lifecycle`) reads the kind as [RequestKind::Unknown] and has no code for it. The answer is the same
+    /// as to an unknown [ExtendedKind]: [ErrorKind::OperationNotSupported]. The first kind outside `lifecycle` widens
+    /// the `cfg` of this variant.
     #[cfg(feature = "lifecycle")]
-    Hold { op: RefBox<'i, hold::HoldOp<'i>> } = 15,
+    Extended {
+        op: RefBox<'i, extended::ExtendedKind<'i>>,
+    } = 15,
     /// A request kind this build doesn't serve, with its discriminant: one from a newer version, or one compiled out
     /// (the multi requests without the `multi` feature, credit sink writes without `streams`). Nothing after the
     /// discriminant is read. The server answers [ErrorKind::OperationNotSupported].
@@ -1127,7 +1131,7 @@ impl RequestKind<'_> {
             #[cfg(feature = "timed")]
             RequestKind::At { .. } => EventKindDiscriminants::Queued,
             #[cfg(feature = "lifecycle")]
-            RequestKind::Hold { .. } => EventKindDiscriminants::Value,
+            RequestKind::Extended { .. } => EventKindDiscriminants::Value,
             // not answered: acknowledged by sideband, only an error comes back
             #[cfg(feature = "streams")]
             RequestKind::SinkWrite { .. } | RequestKind::SinkWriteUnits { .. } => {
@@ -1245,7 +1249,7 @@ impl RequestKind<'_> {
                     kind => kind.make_owned()?,
                 }),
             },
-            RequestKind::Hold { op } => RequestKindOwned::Hold {
+            RequestKind::Extended { op } => RequestKindOwned::Extended {
                 op: Box::new(op.read()?.make_owned()?),
             },
             RequestKind::Unknown(d) => RequestKindOwned::Unknown(*d),
@@ -1257,7 +1261,7 @@ impl RequestKind<'_> {
 impl<'i> Request<'i> {
     /// The request a dispatcher serves: a [RequestKind::At] for [AT_ONCE](timed::AT_ONCE) turned into what it does,
     /// any other into [RequestKind::Unknown], for nothing in front of the dispatcher keeps it until its time. A
-    /// [RequestKind::Hold] too: what serves holds stands in front of the dispatcher and answers it there. Without
+    /// [RequestKind::Extended] too: what serves holds stands in front of the dispatcher and answers it there. Without
     /// the features `timed` and `lifecycle` a plain copy.
     #[inline(always)]
     #[cfg_attr(
@@ -1273,8 +1277,8 @@ impl<'i> Request<'i> {
             };
         }
         #[cfg(feature = "lifecycle")]
-        if let RequestKind::Hold { .. } = &self.kind {
-            self.kind = RequestKind::Unknown(hold::HOLD_DISCRIMINANT);
+        if let RequestKind::Extended { .. } = &self.kind {
+            self.kind = RequestKind::Unknown(extended::EXTENDED_DISCRIMINANT);
         }
         Ok(self)
     }

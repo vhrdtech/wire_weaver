@@ -5,12 +5,13 @@ use std::ops::Range;
 
 use wire_weaver::prelude::DeserializeShrinkWrap;
 use wire_weaver::shrink_wrap::RefBox;
+use ww_client_server::extended::ExtendedKind;
 use ww_client_server::hold::{HoldOp, HoldToken};
 use ww_client_server::{Request, RequestKind};
 
 const TOKEN_LEN: usize = size_of::<u64>();
 
-/// The message `bytes` of `kind` as a recording or a log may have it: the token of a [RequestKind::Hold] is zeros,
+/// The message `bytes` of `kind` as a recording or a log may have it: the token of a hold is zeros,
 /// the rest is as it was. Only such a request is copied.
 pub(crate) fn without_token(kind: u8, bytes: &[u8]) -> Cow<'_, [u8]> {
     if kind != ww_link::Kind::Data0 as u8 {
@@ -26,8 +27,8 @@ pub(crate) fn without_token(kind: u8, bytes: &[u8]) -> Cow<'_, [u8]> {
     Cow::Owned(blanked)
 }
 
-/// Where the token is in `request`. For an operation this client can't read, a newer one or a damaged one, everything
-/// it says: a token may be anywhere in it.
+/// Where the token is in `request`. For a kind or an operation this client can't read, a newer one or a damaged one,
+/// everything it says: a token may be anywhere in it.
 fn secret(request: &[u8]) -> Option<Range<usize>> {
     let mut kind = Request::from_ww_bytes(request).ok()?.kind;
     // the multi requests carry calls, reads and writes only
@@ -35,26 +36,27 @@ fn secret(request: &[u8]) -> Option<Range<usize>> {
         let later = later.read().ok()?;
         kind = later;
     }
-    let RequestKind::Hold { op } = kind else {
+    let RequestKind::Extended { op } = kind else {
         return None;
     };
     let token = match op.read() {
-        Ok(
+        Ok(ExtendedKind::Hold { op }) => match op {
             HoldOp::Take { token, .. }
             | HoldOp::Feed { token }
             | HoldOp::Values { token, .. }
-            | HoldOp::End { token, .. },
-        ) => Some(token),
-        Ok(HoldOp::Describe) => return None,
-        Ok(HoldOp::Unknown(_)) | Err(_) => None,
+            | HoldOp::End { token, .. } => Some(token),
+            HoldOp::Describe => return None,
+            HoldOp::Unknown(_) => None,
+        },
+        Ok(ExtendedKind::Unknown(_)) | Err(_) => None,
     };
     let RefBox::Buf { buf } = op else {
         return None;
     };
     let cursors = buf.cursors_in(request)?;
-    // the operation's number is in its first byte, the lengths of the path are behind its last one
+    // it starts with two nibbles, the numbers of the kind and the operation; the lengths of the path are behind it
     let (first, end) = (cursors.front_bit / 8, cursors.back_nibble / 2);
-    let all = (first + 1).min(end)..end;
+    let all = (cursors.front_bit + 8).div_ceil(8).min(end)..end;
     let Some(token) = token else {
         return Some(all);
     };

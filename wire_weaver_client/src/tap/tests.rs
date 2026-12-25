@@ -138,6 +138,7 @@ mod tokens {
     use wire_weaver::Priority;
     use wire_weaver::prelude::{DeserializeShrinkWrap, SerializeShrinkWrap};
     use wire_weaver::shrink_wrap::{RefBox, UVlq32Backfill};
+    use ww_client_server::extended::ExtendedKind;
     use ww_client_server::hold::{HeldWrite, HoldEnd, HoldOp, HoldToken, Millis};
     use ww_client_server::{PathKind, Request, RequestKind, resource_path, timed};
 
@@ -159,8 +160,9 @@ mod tokens {
     }
 
     fn hold(op: &HoldOp<'_>) -> Vec<u8> {
-        let op = RefBox::new(op);
-        request(RequestKind::Hold { op })
+        let kind = ExtendedKind::Hold { op: op.clone() };
+        let op = RefBox::new(&kind);
+        request(RequestKind::Extended { op })
     }
 
     fn has_secret(bytes: &[u8]) -> bool {
@@ -222,11 +224,8 @@ mod tokens {
             let recorded = blanked(&hold(op));
             let read = Request::from_ww_bytes(&recorded).unwrap();
             assert_eq!(read.seq.0, 300);
-            let RequestKind::Hold { op: read } = read.kind else {
-                panic!("not a hold");
-            };
             // the debug form leaves the token out, all else is the same
-            let read = read.read().unwrap().make_owned().unwrap();
+            let read = read.kind.hold().unwrap().make_owned().unwrap();
             assert_eq!(
                 format!("{read:?}"),
                 format!("{:?}", op.make_owned().unwrap())
@@ -239,7 +238,8 @@ mod tokens {
         let op = HoldOp::Feed {
             token: HoldToken::from_random(SECRET),
         };
-        let kind = RequestKind::Hold {
+        let op = ExtendedKind::Hold { op };
+        let kind = RequestKind::Extended {
             op: RefBox::new(&op),
         };
         let recorded = blanked(&request(RequestKind::At {
@@ -249,7 +249,7 @@ mod tokens {
         let RequestKind::At { kind, .. } = Request::from_ww_bytes(&recorded).unwrap().kind else {
             panic!("not timed");
         };
-        assert!(matches!(kind.read().unwrap(), RequestKind::Hold { .. }));
+        assert!(kind.read().unwrap().hold().is_some());
     }
 
     #[test]
@@ -269,6 +269,21 @@ mod tokens {
         let recorded = recorded(&sent);
         assert!(!has_secret(&recorded), "{recorded:02x?}");
         assert!(Request::from_ww_bytes(&recorded).is_ok());
+    }
+
+    #[test]
+    fn a_kind_of_a_newer_client_is_left_out() {
+        let mut sent = hold(&HoldOp::Feed {
+            token: HoldToken::from_random(SECRET),
+        });
+        let token = sent.windows(8).position(|at| at == SECRET.to_le_bytes());
+        // the kind's number and the operation's share the byte in front of the token
+        let numbers = &mut sent[token.unwrap() - 1];
+        assert_eq!(*numbers, 0x01);
+        *numbers = 0x51;
+        let kind = Request::from_ww_bytes(&sent).unwrap().kind;
+        assert!(kind.hold().is_none(), "{kind:?}");
+        assert!(!has_secret(&recorded(&sent)));
     }
 
     #[test]

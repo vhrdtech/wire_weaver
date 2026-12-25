@@ -1196,7 +1196,7 @@ pub trait HoldTable: Sync + private::Table {
     /// The server `link` is gone: any other one takes over its holds.
     fn leave(&self, link: u32);
 
-    /// Answers a `RequestKind::Hold` that came on `connection` of `link`, `None` for any other request: the
+    /// Answers a request for a hold that came on `connection` of `link`, `None` for any other request: the
     /// dispatcher's. An answer is empty when none is expected.
     fn arrived<'s>(
         &self,
@@ -1279,12 +1279,10 @@ impl<const PLACES: usize, const BYTES: usize> HoldTable for Holds<PLACES, BYTES>
     ) -> Option<&'s [u8]> {
         // the dispatcher answers what doesn't decode
         let request = Request::from_ww_bytes(request).ok()?;
-        let RequestKind::Hold { op } = &request.kind else {
-            return None;
-        };
+        let op = request.kind.hold()?;
         let seq = request.seq.0;
         let refused = HoldRefusal::NotSupported;
-        let (Some(levels), Ok(op)) = (levels, op.read()) else {
+        let Some(levels) = levels else {
             return Some(sent(ser_err_event(scratch, seq, refused.error())));
         };
         let list = levels.levels();
@@ -1718,19 +1716,13 @@ fn hold_op_in(kind: u8, message: &[u8]) -> Option<bool> {
         return None;
     }
     let request = Request::from_ww_bytes(message).ok()?;
-    let RequestKind::Hold { op } = &request.kind else {
-        return None;
-    };
-    let ends = |op| {
-        matches!(
-            op,
-            HoldOp::End {
-                how: HoldEnd::Closed | HoldEnd::Leave,
-                ..
-            }
-        )
-    };
-    Some(op.read().is_ok_and(ends))
+    Some(matches!(
+        request.kind.hold()?,
+        HoldOp::End {
+            how: HoldEnd::Closed | HoldEnd::Leave,
+            ..
+        }
+    ))
 }
 
 /// Holds next to the queue of requests that wait for their turn, on the blocking server. The rest is in

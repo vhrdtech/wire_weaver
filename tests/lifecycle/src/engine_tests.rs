@@ -737,7 +737,7 @@ impl Answer {
     }
 
     #[track_caller]
-    fn shows_held(self) -> bool {
+    fn held(self) -> bool {
         self.state().0
     }
 
@@ -832,7 +832,7 @@ fn a_silent_holder_is_lost_when_its_time_is_over() {
     assert_eq!(device.values(1, MOTOR_AT, A, own).kept().kept.get().0, 2);
     for _ in 0..3 {
         device.advance(400);
-        assert!(device.feed(1, MOTOR_AT, A).shows_held());
+        assert!(device.feed(1, MOTOR_AT, A).held());
     }
     device.advance(499);
     assert!(device.board.take_log().is_empty());
@@ -997,9 +997,9 @@ fn a_holder_goes_on_with_its_hold_on_a_new_session() {
     // a goodbye without a word about the hold, then the program is back at another address
     device.disconnect(1);
     assert!(device.connect(3));
-    assert!(device.feed(3, MOTOR_AT, A).shows_held());
+    assert!(device.feed(3, MOTOR_AT, A).held());
     device.advance(400);
-    assert!(device.feed(3, MOTOR_AT, A).shows_held());
+    assert!(device.feed(3, MOTOR_AT, A).held());
     assert!(device.board.take_log().is_empty(), "nothing ran");
 }
 
@@ -1050,7 +1050,7 @@ fn a_viewer_that_leaves_changes_nothing() {
     device.board.take_log();
     device.disconnect(2);
     device.advance(400);
-    assert!(device.feed(1, MOTOR_AT, A).shows_held());
+    assert!(device.feed(1, MOTOR_AT, A).held());
     assert!(device.board.take_log().is_empty(), "the voltage stays too");
 }
 
@@ -1087,7 +1087,7 @@ fn another_program_writes_what_is_held_and_the_hold_stays() {
     device.take(1, MOTOR_AT, A, "bench").granted();
     device.write(2, SPEED, 3).ran();
     assert_eq!(device.board.take_log(), ["set [0, 0]=3"]);
-    assert!(device.feed(1, MOTOR_AT, A).shows_held());
+    assert!(device.feed(1, MOTOR_AT, A).held());
 }
 
 #[test]
@@ -1141,14 +1141,14 @@ fn one_program_holds_levels_over_and_under_each_other() {
     assert_eq!(device.take(1, BRIDGE_AT, A, "bench").granted(), 300);
     // the bridge has a time of its own: it is lost, and the motor goes on
     device.advance(200);
-    assert!(device.feed(1, MOTOR_AT, A).shows_held());
+    assert!(device.feed(1, MOTOR_AT, A).held());
     device.advance(100);
     assert_eq!(
         device.board.take_log(),
         ["forget 0", "set [0, 1, 0]=0"],
         "the bridge alone"
     );
-    assert!(device.feed(1, MOTOR_AT, A).shows_held());
+    assert!(device.feed(1, MOTOR_AT, A).held());
     assert_eq!(device.feed(1, BRIDGE_AT, A).ended_by(), HoldEvent::Lost);
     // still covered by the motor's hold
     device
@@ -1187,7 +1187,7 @@ fn the_end_of_an_outer_hold_leaves_the_one_inside_it() {
             assert!(device.board.gate.is_held(BRIDGE), "{how:?}");
             assert!(!device.board.gate.is_held(MOTOR), "{how:?}");
 
-            assert!(device.feed(1, BRIDGE_AT, A).shows_held());
+            assert!(device.feed(1, BRIDGE_AT, A).held());
             device.write(1, BRIDGE_ON, 3).ran();
             let error = device.take(2, MOTOR_AT, B, "other");
             error.refused_at(err_seq::HOLD_IN_USE);
@@ -1209,7 +1209,7 @@ fn an_outer_hold_that_runs_out_leaves_the_one_inside_it() {
     device.take(1, BRIDGE_AT, A, "bench").granted();
     for _ in 0..4 {
         device.advance(200);
-        assert!(device.feed(1, BRIDGE_AT, A).shows_held());
+        assert!(device.feed(1, BRIDGE_AT, A).held());
     }
     assert_eq!(device.board.writes(), MOTOR_LOST[1..]);
     assert!(device.board.gate.is_held(BRIDGE));
@@ -1321,7 +1321,7 @@ fn a_forged_hello_or_goodbye_ends_the_session_and_not_the_hold() {
     assert!(device.connect(1));
     device.advance(400);
     assert!(device.board.take_log().is_empty());
-    assert!(device.feed(1, MOTOR_AT, A).shows_held());
+    assert!(device.feed(1, MOTOR_AT, A).held());
 }
 
 #[test]
@@ -1334,11 +1334,11 @@ fn a_session_with_a_hold_is_never_put_out() {
     // the session heard from longest ago is the holder's: the viewer has to go
     device.advance(10);
     assert!(device.connect(3));
-    assert!(device.feed(1, MOTOR_AT, A).shows_held());
+    assert!(device.feed(1, MOTOR_AT, A).held());
     device.take(3, OUTPUT_AT, B, "other").granted();
     assert!(!device.connect(4), "every session has a hold");
-    assert!(device.feed(1, MOTOR_AT, A).shows_held());
-    assert!(device.feed(3, OUTPUT_AT, B).shows_held());
+    assert!(device.feed(1, MOTOR_AT, A).held());
+    assert!(device.feed(3, OUTPUT_AT, B).held());
 
     // no longer once the hold ended
     device.end(3, OUTPUT_AT, B, HoldEnd::Closed).state();
@@ -1358,7 +1358,7 @@ fn a_hold_ends_only_after_the_receive_queue_was_read() {
     }
     device.push_request(1, &hold(99, MOTOR_AT, &feed(A)));
     device.advance(600);
-    assert!(device.answer(1, 99).shows_held());
+    assert!(device.answer(1, 99).held());
     assert!(!device.board.take_log().contains(&"step Lost".into()));
 }
 

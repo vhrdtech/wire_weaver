@@ -111,8 +111,9 @@ knows, so no tool guesses a value.
 ### Levels under a level
 
 A hold covers its level and every level under it. A second program that asks for a level above or below a held one is
-refused with `InUse`, which names the holder. The program with the hold may take such a level too: it uses one secret
-number, its token, for all its holds on a device, and the device compares the tokens.
+refused with `InUse`, which names the holder. The program with the hold may take such a level too. The device tells
+programs apart by a secret number, the token, which a client draws once and uses for all its holds. Two clients that a
+program connects separately have two tokens, so to the device they are two programs: take all holds from one client.
 
 What the declaration means for the levels under it depends on whether they have one of their own:
 
@@ -287,6 +288,13 @@ python examples/bench_supply_py/hold.py
 The test [`examples/bench_supply_py/tests/test_hold.py`] does the same and then reads the output from a new
 connection.
 
+### From the command line
+
+[`ww hold`](../reference/cli/devices.md#ww-hold) runs any program under a hold, so a shell script is protected too.
+
+[`ww lifecycle test`](../reference/cli/devices.md#ww-lifecycle) tries the protection on a real device. It moves the
+outputs, stops the signs of life on purpose, and compares what the device did with what its API promises for `lost`.
+
 ### Values of the program itself
 
 A program can also give the device values of its own for its loss, such as a lower voltage. The method is
@@ -298,8 +306,9 @@ declared ones win.
 
 The device takes these steps in this order:
 
-1. It drops what the holder still has waiting, such as [[timed requests|timed request]] and values that wait for a
-   [[commit]]. A queued "on" can therefore not undo the safe state.
+1. It drops the writes and calls that still wait for the level, such as [[timed requests|timed request]] and values
+   that wait for a [[commit]], whichever program sent them. A dropped request is answered with `InUse`. A queued "on"
+   can therefore not undo the safe state.
 2. It goes through the levels, children before their parent. A motor ramps down before its supply goes off. A start
    runs the other way round.
 3. In each level it runs the steps, then writes the holder's own values, and then the declared values.

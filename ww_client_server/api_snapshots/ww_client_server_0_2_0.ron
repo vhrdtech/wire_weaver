@@ -1,6 +1,6 @@
 // ww_client_server 0.2.0 traits and types, saved by `ww api save`.
 // Do not edit, bump the crate version and save a new snapshot instead.
-// shrink_wrap sha256: dfac17fc6fd413913f1c64d119632fb9aa98f605c933e6c259b2ea0d3e452cd3
+// shrink_wrap sha256: 0fcb9c5c8eec58b2d25fdec2b7dccbdd3af78b39bdbfb5d31391c1c9a8ac034e
 (magic: 2837124336, ww_self_version: (major: 0, minor: 18, patch: 0), root: (docs: [
     "Client-server API model data types for both `no_std` and `std`: [`dispatch`]\'s request/response envelopes,",
     "[`observe`] for property change notifications, [`stream`] for reliable and counted streams, path and",
@@ -1179,8 +1179,9 @@
         "What a program asks of the hold on a level. Evolvable: a device refuses an operation it doesn\'t know.",
     ], ident: "HoldOp", generics: [], variants: [
         (docs: [
-            "Take the hold. Answered with [HoldGranted], or with [CommonError::InUse] and the holder\'s name while another",
-            "program has it. A holder asking again with its own token gets its hold back, with the new time.",
+            "Take the hold. Answered with [HoldGranted], or with [CommonError::InUse] and the holder\'s name while a hold",
+            "with another token is open at the level, above it or under it. Holds with the same token stand side by side. A",
+            "holder asking again for the same level gets its hold back, with the new time.",
         ], ident: "Take", fields: Named([
             (ident: Some("token"), default: None, since: None, ty: OutOfLine(type_idx: 46), docs: [], slot: None, series_opaque: false),
             (ident: Some("time"), default: None, since: None, ty: Option(some_ty: Instance(type_idx: 0, args: [
@@ -1286,7 +1287,10 @@
         "observe",
     ]), instance_of: None, extra: None)), crate_idx: 0),
     InLine(ty: Struct((size: UnsizedFinalStructure, crate_idx: 0, docs: [
-        "The secret of one hold: 64 random bits its holder drew. Who has it can feed and end the hold.",
+        "The secret of one program for all its holds on a device: 64 random bits it drew. Who has it can feed and end them.",
+        "",
+        "The device compares tokens to tell the holder from another program. The path of a request says which hold it is",
+        "about: a feed or an end is for the hold at that level alone.",
         "",
         "`Debug` doesn\'t show it. Never log it, print it or list it.",
     ], ident: "HoldToken", generics: [], fields: Unnamed([

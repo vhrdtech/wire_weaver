@@ -37,7 +37,10 @@ pub const HOLD_TIME_MIN: Millis<u32> = Millis::new(10);
 /// A count of writes or errors.
 pub type ItemCount = Fixed<Item, One, UNib32>;
 
-/// The secret of one hold: 64 random bits its holder drew. Who has it can feed and end the hold.
+/// The secret of one program for all its holds on a device: 64 random bits it drew. Who has it can feed and end them.
+///
+/// The device compares tokens to tell the holder from another program. The path of a request says which hold it is
+/// about: a feed or an end is for the hold at that level alone.
 ///
 /// `Debug` doesn't show it. Never log it, print it or list it.
 #[derive_shrink_wrap(
@@ -64,8 +67,9 @@ impl core::fmt::Debug for HoldToken {
 /// What a program asks of the hold on a level. Evolvable: a device refuses an operation it doesn't know.
 #[derive_shrink_wrap(owned(feature = "std"), derive(Debug, Clone), ww_repr = nib)]
 pub enum HoldOp<'i> {
-    /// Take the hold. Answered with [HoldGranted], or with [CommonError::InUse] and the holder's name while another
-    /// program has it. A holder asking again with its own token gets its hold back, with the new time.
+    /// Take the hold. Answered with [HoldGranted], or with [CommonError::InUse] and the holder's name while a hold
+    /// with another token is open at the level, above it or under it. Holds with the same token stand side by side. A
+    /// holder asking again for the same level gets its hold back, with the new time.
     Take {
         token: HoldToken,
         /// How long the device waits for a sign of life. `None` takes the author's time. A shorter one is always

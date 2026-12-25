@@ -214,6 +214,10 @@ While the server brings levels to their safe state, all its sends together may t
 pauses between steps don't count. When less than half of that time is left, the server drops further messages and keeps
 the link.
 
+A dropped message shows at the host. The answer to a call can be missing although the call ran, and a plain [[stream]]
+loses items. A [[reliable stream]] sends them again, and an [[observed]] property sends its newest value as soon as the
+link takes it.
+
 A `blocking::Server` can't give up a send by itself, so its `with_lifecycle` compiles only when the driver implements
 `LimitWait`, which has two methods:
 

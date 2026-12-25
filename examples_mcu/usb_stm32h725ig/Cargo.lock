@@ -108,7 +108,7 @@ dependencies = [
 name = "blinky_api"
 version = "0.1.0"
 dependencies = [
- "ww_api 0.22.1",
+ "ww_api 0.22.2",
  "ww_si",
 ]
 
@@ -883,7 +883,7 @@ checksum = "d45db016d36b838f563236e9193d0ee6ce38f3f68b6c94e914b4929c96bbb890"
 name = "flash_budget_api"
 version = "0.1.0"
 dependencies = [
- "ww_api 0.22.1",
+ "ww_api 0.22.2",
  "ww_keyed",
  "ww_si",
 ]
@@ -898,7 +898,7 @@ checksum = "3f9eec918d3f24069decb9af1554cad7c880e2da24a9afd88aca000531ab82c1"
 name = "foc_observe_api"
 version = "0.1.0"
 dependencies = [
- "ww_api 0.22.1",
+ "ww_api 0.22.2",
  "ww_si",
 ]
 
@@ -1203,7 +1203,7 @@ checksum = "05c8b63e8d9609db387f0324918f81d68fe27748f084ef092fb35954d0539a85"
 name = "power_stage_api"
 version = "0.1.0"
 dependencies = [
- "ww_api 0.22.1",
+ "ww_api 0.22.2",
  "ww_si",
 ]
 
@@ -1910,7 +1910,7 @@ dependencies = [
 name = "wasm_slot_api"
 version = "0.1.0"
 dependencies = [
- "ww_api 0.22.1",
+ "ww_api 0.22.2",
  "ww_si",
 ]
 
@@ -2017,14 +2017,14 @@ dependencies = [
 
 [[package]]
 name = "wire_weaver"
-version = "0.22.1"
+version = "0.22.2"
 dependencies = [
  "critical-section",
  "defmt 1.1.1",
  "embassy-sync",
  "exact_units",
  "shrink_wrap",
- "ww_api 0.22.1",
+ "ww_api 0.22.2",
  "ww_self 0.3.0",
  "ww_trace_context",
  "ww_version",
@@ -2055,7 +2055,7 @@ dependencies = [
 
 [[package]]
 name = "wire_weaver_core"
-version = "0.22.1"
+version = "0.22.2"
 dependencies = [
  "anyhow",
  "cargo_toml",
@@ -2071,7 +2071,7 @@ dependencies = [
  "ww_global",
  "ww_numeric",
  "ww_self 0.3.0",
- "ww_snapshots 0.22.1",
+ "ww_snapshots 0.22.2",
  "ww_version",
 ]
 
@@ -2096,7 +2096,7 @@ dependencies = [
 
 [[package]]
 name = "wire_weaver_derive"
-version = "0.22.1"
+version = "0.22.2"
 dependencies = [
  "anyhow",
  "cargo_toml",
@@ -2107,9 +2107,9 @@ dependencies = [
  "quote",
  "subprocess",
  "syn 3.0.3",
- "wire_weaver_core 0.22.1",
+ "wire_weaver_core 0.22.2",
  "ww_global",
- "ww_snapshots 0.22.1",
+ "ww_snapshots 0.22.2",
 ]
 
 [[package]]
@@ -2140,19 +2140,19 @@ dependencies = [
 
 [[package]]
 name = "ww_api"
-version = "0.22.1"
+version = "0.22.2"
 dependencies = [
  "defmt 1.1.1",
  "exact_units",
  "shrink_wrap",
- "wire_weaver_derive 0.22.1",
+ "wire_weaver_derive 0.22.2",
  "ww_error",
  "ww_version",
 ]
 
 [[package]]
 name = "ww_client_core"
-version = "0.22.1"
+version = "0.22.2"
 dependencies = [
  "defmt 1.1.1",
  "ww_client_server",
@@ -2179,7 +2179,7 @@ dependencies = [
 
 [[package]]
 name = "ww_device"
-version = "0.22.1"
+version = "0.22.2"
 dependencies = [
  "defmt 1.1.1",
  "embassy-futures",
@@ -2208,7 +2208,7 @@ dependencies = [
 
 [[package]]
 name = "ww_framer"
-version = "0.22.1"
+version = "0.22.2"
 dependencies = [
  "defmt 1.1.1",
  "shrink_wrap",
@@ -2245,7 +2245,7 @@ dependencies = [
 
 [[package]]
 name = "ww_link"
-version = "0.22.1"
+version = "0.22.2"
 dependencies = [
  "defmt 1.1.1",
  "shrink_wrap",
@@ -2343,7 +2343,7 @@ dependencies = [
 
 [[package]]
 name = "ww_snapshots"
-version = "0.22.1"
+version = "0.22.2"
 dependencies = [
  "anyhow",
  "elsa",
@@ -2361,7 +2361,7 @@ dependencies = [
 
 [[package]]
 name = "ww_stream"
-version = "0.22.1"
+version = "0.22.2"
 dependencies = [
  "atomic-waker",
  "portable-atomic",

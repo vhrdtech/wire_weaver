@@ -11,6 +11,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+## [0.22.2] - 2026-12-25
+
 - Split messages of some lengths are no longer lost on CAN FD (TR-34). See `ww_framer`.
 
 ## [0.22.1] - 2026-12-25

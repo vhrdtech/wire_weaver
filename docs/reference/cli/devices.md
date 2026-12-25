@@ -187,6 +187,10 @@ ww lifecycle show motor            # one level
 ww lifecycle show 'supply[1]'      # an element of an array, quoted for the shell
 ```
 
+```text title="ww lifecycle --help"
+--8<-- "docs/generated/cli/lifecycle.txt"
+```
+
 ```text title="ww lifecycle show --help"
 --8<-- "docs/generated/cli/lifecycle_show.txt"
 ```

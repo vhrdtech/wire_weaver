@@ -227,7 +227,8 @@ pub struct GenServerConfigRaw {
     pub global_paths: GlobalPaths,
     /// The valid indices of resource arrays come from `async fn valid_indices_..(&self, cx: &CallContext, ..) ->
     /// Result<ValidIndicesOwned, Failure>`, with the request's call context: what `serve_trait` generates from the
-    /// local traits (CLT-58). Needs `use_async`.
+    /// local traits (CLT-58). Needs `use_async`. The end of a hold (SRV-118) can't ask them, so such a server leaves
+    /// credit sinks under an array open then, and its safe values go to elements it may not have.
     pub async_valid_indices: bool,
     /// The `keys` stream of a `keyed!` array is opened, closed and given sideband by handlers, as a plain stream is
     /// (`<array>_keys`, `close_<array>_keys`, `sideband_<array>_keys`), instead of by the generated code alone: what
@@ -2593,7 +2594,8 @@ fn handle_mount(
     };
     mcx.ident_prefix = Some(prefixed.clone());
     mcx.level_path.push(mount.ident.clone());
-    // SRV-118: what a request does behind the slot isn't known here, so all but the reading kinds need the hold
+    // SRV-118: what a request does behind the slot isn't known here, so all but the reading kinds need the hold. A
+    // stream open counts as reading, whatever effect the module's API gives it, and so does a `reset` as any call
     let gate = &cx.gate;
     let gate = maybe_quote(
         !gate.is_empty(),
@@ -3536,6 +3538,8 @@ fn handle_stream_fn(
             batched,
         );
     }
+    // SRV-118: a stream may do more than read, `#[effect(actuate)]`
+    let gate = &cx.gate;
     let open = if cx.no_alloc && delivery == Delivery::Plain && !batched {
         // SRV-51: no session, so the whole answer is the shared path's
         let reply_open = if result_parts.is_some() {
@@ -3545,6 +3549,7 @@ fn handle_stream_fn(
         };
         quote! {
             RequestKind::StreamOpen { resume: None, #max_age_arg #raw_arg #maybe_args } => {
+                #gate
                 #args_des
                 #reply_open
             }
@@ -3552,6 +3557,7 @@ fn handle_stream_fn(
     } else if cx.no_alloc {
         quote! {
             RequestKind::StreamOpen { resume: None, #max_age_arg #raw_arg #maybe_args } => {
+                #gate
                 #args_des
                 match #open_call {
                     RpcResult::Ready(output) => {
@@ -3569,6 +3575,7 @@ fn handle_stream_fn(
     } else {
         quote! {
             RequestKind::StreamOpen { resume: None, #max_age_arg #raw_arg #maybe_args } => {
+                #gate
                 #args_des
                 match #open_call {
                     RpcResult::Ready(output) => {
@@ -3618,6 +3625,7 @@ fn handle_stream_fn(
         if codec_counted {
             quote! {
                 RequestKind::StreamOpen { resume: Some(cursor), raw, .. } => {
+                    #gate
                     let r = ww_stream::codec::CountedState::resume_session(#state, *cursor, *raw);
                     let (opened, codec) = match #resume_result {
                         Ok(v) => v,
@@ -3629,6 +3637,7 @@ fn handle_stream_fn(
         } else {
             quote! {
                 RequestKind::StreamOpen { resume: Some(cursor), #max_age_arg .. } => {
+                    #gate
                     #grant
                     let r = #state #inner .resume(*cursor)#store_await;
                     let opened = match #resume_result {
@@ -3779,6 +3788,7 @@ fn trait_served_dispatch(
         ser_output,
         closed_opened,
     } = open;
+    let gate = &cx.gate;
     let es_open = item_err_seq("stream", "OPEN");
     let es_resume = item_err_seq("stream", "RESUME");
     let es_ser = item_err_seq("stream", "OPENED");
@@ -3909,6 +3919,7 @@ fn trait_served_dispatch(
         return quote! {
             match &request.kind {
                 RequestKind::StreamOpen { resume: None, #max_age_arg #maybe_args } => {
+                    #gate
                     #args_des
                     #grant
                     match #open_call {
@@ -3929,6 +3940,7 @@ fn trait_served_dispatch(
     quote! {
         match &request.kind {
             RequestKind::StreamOpen { resume: None, #max_age_arg #maybe_args } => {
+                #gate
                 #args_des
                 #grant
                 match #open_call {
@@ -3946,6 +3958,7 @@ fn trait_served_dispatch(
                 }
             }
             RequestKind::StreamOpen { resume: Some(cursor), #max_age_arg .. } => {
+                #gate
                 let cursor = wire_weaver::stream::Cursor::from(*cursor);
                 #grant
                 match #resume_call {
@@ -3965,9 +3978,30 @@ fn trait_served_dispatch(
     }
 }
 
+/// The checks of holds (SRV-118) in front of a sideband handler. What ends or accounts for a session passes: `Close`,
+/// `Ack`, `Resend` and `Query`.
+fn sideband_gate(cx: &ApiServerCGContext<'_>) -> TokenStream {
+    let gate = &cx.gate;
+    maybe_quote(
+        !gate.is_empty(),
+        quote! {
+            if matches!(
+                sideband,
+                StreamSideband::Open
+                    | StreamSideband::FrameSync
+                    | StreamSideband::SizeHint(_)
+                    | StreamSideband::User(_)
+            ) {
+                #gate
+            }
+        },
+    )
+}
+
 /// The sideband of a stream answered by its `sideband_<name>` handler, `sideband_call`: a plain stream's, or a
 /// counted or reliable one's served from a local trait.
 fn handler_sideband(cx: &ApiServerCGContext<'_>, sideband_call: TokenStream) -> TokenStream {
+    let gate = sideband_gate(cx);
     let es_sb = item_err_seq("stream", "SIDEBAND");
     let ev_kind_builder = cx.prepare_event_kind_builder();
     let es_unknown = item_err_seq("", "KIND_NOT_TAKEN");
@@ -3982,6 +4016,7 @@ fn handler_sideband(cx: &ApiServerCGContext<'_>, sideband_call: TokenStream) -> 
         quote! {
             #unknown
             RequestKind::StreamSideband { sideband } => {
+                #gate
                 let answer: Option<StreamSideband> = #sideband_call;
                 ww_client_server::dispatch::reply_sideband(wr, d, answer)
             }
@@ -3990,6 +4025,7 @@ fn handler_sideband(cx: &ApiServerCGContext<'_>, sideband_call: TokenStream) -> 
         quote! {
             #unknown
             RequestKind::StreamSideband { sideband } => {
+                #gate
                 // user fn returns Option<StreamSideband>
                 match #sideband_call {
                     Some(sideband) => {
@@ -4085,6 +4121,7 @@ fn handle_stream(
     // streams (device out) are stream functions, see handle_stream_fn
     debug_assert!(!is_up);
     let gate = &cx.gate;
+    let sideband_gate = sideband_gate(cx);
     let specific_ops = {
         // sink (device in)
         // bytes with a max length: sent as is like without one, checked here
@@ -4158,6 +4195,7 @@ fn handle_stream(
                 }
                 #refuse_unknown_sideband
                 RequestKind::StreamSideband { sideband } => {
+                    #sideband_gate
                     #handle_sideband
                 }
             },
@@ -4271,6 +4309,7 @@ fn handle_stream(
                     quote! {
                         // the host names the session (API-34): a new one at 0, or its own again after a reconnect
                         RequestKind::StreamOpen { resume: Some(cursor), .. } => {
+                            #gate
                             let new_session = #credit.session() != Some(cursor.session.0);
                             let opened = #credit.open(*cursor);
                             if new_session {
@@ -4296,6 +4335,7 @@ fn handle_stream(
                         #refuse_unknown_sideband
                         #in_session
                         RequestKind::StreamSideband { sideband } => {
+                            #sideband_gate
                             if matches!(sideband, StreamSideband::Close) {
                                 #credit.close();
                             }

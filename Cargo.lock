@@ -6434,6 +6434,7 @@ dependencies = [
  "nusb",
  "probe-rs",
  "proptest",
+ "rustix",
  "semver",
  "serialport",
  "sha2",

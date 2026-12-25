@@ -34,7 +34,7 @@ impl Feeder {
             connection.mark_unchanged();
         }
         while self.shared.wants_signs() {
-            let now = crate::rt::now();
+            let now = super::clock::now();
             let mut wait = feeding.next().saturating_duration_since(now);
             if self.shared.check(now).is_err() {
                 wait = wait.max(AFTER_LOSS);
@@ -48,7 +48,7 @@ impl Feeder {
             if !self.sign() {
                 return;
             }
-            feeding.sent(crate::rt::now());
+            feeding.sent(super::clock::now());
         }
     }
 

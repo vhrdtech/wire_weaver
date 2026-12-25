@@ -3,6 +3,7 @@
 
 #[cfg(feature = "hub")]
 pub(crate) mod claim;
+mod clock;
 mod feeder;
 pub(crate) mod state;
 
@@ -60,7 +61,7 @@ impl<T: DeserializeShrinkWrapOwned + Debug> PreparedHoldOp<T> {
     /// The device's refusal, [Error::Common] or [Error::RemoteError], or the link's.
     pub async fn send(self) -> Result<T, Error> {
         let kind = RequestKindOwned::from_hold(self.op);
-        let sent = crate::rt::now();
+        let sent = clock::now();
         let answer = self
             .transport_cmd_tx
             .send_request(self.path_kind?, kind, self.timeout_override)
@@ -76,7 +77,7 @@ impl<T: DeserializeShrinkWrapOwned + Debug> PreparedHoldOp<T> {
     /// As [send](Self::send).
     pub fn blocking_send(self) -> Result<T, Error> {
         let kind = RequestKindOwned::from_hold(self.op);
-        let sent = crate::rt::now();
+        let sent = clock::now();
         let answer = self.transport_cmd_tx.send_request_blocking(
             self.path_kind?,
             kind,
@@ -387,7 +388,7 @@ impl PreparedHold {
         #[cfg(not(feature = "hub"))]
         let claim = None;
         let (taking, take) = self.request(place, claim)?;
-        let sent = crate::rt::now();
+        let sent = clock::now();
         let granted = match take.send().await {
             Ok(granted) => granted,
             Err(e) => return Err(taking.failed(e)),
@@ -415,7 +416,7 @@ impl PreparedHold {
         #[cfg(not(feature = "hub"))]
         let claim = None;
         let (taking, take) = self.request(place, claim)?;
-        let sent = crate::rt::now();
+        let sent = clock::now();
         let granted = match take.blocking_send() {
             Ok(granted) => granted,
             Err(e) => return Err(taking.failed(e)),
@@ -450,6 +451,8 @@ impl PreparedHold {
 ///
 /// Once it is lost, [alive](Self::alive), [check](Self::check) and every call and write at or under the level through
 /// this connection fail with [Error::HoldLost]; reads go on. Taking the level again opens it.
+/// Requests that wait to be sent then fail too. One that names its place by a global trait the client couldn't find in
+/// the device's API isn't refused, nor is any request after the loss of a hold taken by such a name.
 ///
 /// A program may hold a level and others above or under it: they are one program's to the device.
 ///
@@ -492,7 +495,7 @@ impl Hold {
     ///
     /// [Error::HoldLost] with when and why.
     pub fn check(&self) -> Result<(), Error> {
-        let checked = self.shared.tell(crate::rt::now());
+        let checked = self.shared.tell(clock::now());
         checked.map_err(|e: HoldLost| Error::HoldLost(Box::new(e)))
     }
 

@@ -750,6 +750,7 @@ pub(crate) mod tests {
     //! Both cores driven together through an in-test bridge, no runtime, hand-advanced time.
 
     mod device_overrun;
+    mod held_level;
     mod request_window;
     mod send_order;
 

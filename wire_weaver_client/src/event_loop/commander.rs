@@ -1676,6 +1676,11 @@ impl Commander {
         self.publish(facts);
     }
 
+    /// The holds the connection's event loop knows too.
+    pub(crate) fn set_holds(&mut self, holds: HoldRegistry) {
+        self.holds = holds;
+    }
+
     /// The device facts were learned from a device already (CLT-75).
     pub(crate) fn has_learned(&self) -> bool {
         self.facts().learned

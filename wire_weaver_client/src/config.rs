@@ -220,6 +220,9 @@ pub(crate) struct ValidatedConfig {
     /// Renderers of typed common-error details by API path (API-80): one per validated config, filled by the
     /// Commander and its mount views, read by the event loop.
     pub(crate) detail_renderers: Arc<crate::detail::DetailRenderers>,
+    /// The holds of the connection (SRV-118): one per validated config, the event loop asks it before it sends what
+    /// waited.
+    pub(crate) holds: crate::client::hold::state::HoldRegistry,
     /// [ClientConfig::tap], None: no tap
     pub(crate) tap: Option<crate::tap::TapSource>,
     /// [ClientConfig::client_meta], resolved; None for [ClientConfig::no_client_meta]
@@ -726,6 +729,7 @@ impl ClientConfig {
             resolver,
             global_paths: crate::global_paths::GlobalPaths::new(resolver),
             detail_renderers: Default::default(),
+            holds: Default::default(),
             tap: s.tap,
             client_meta: match &s.client_meta {
                 ClientMetaSetting::On(meta) => Some(Box::new(meta.resolve())),

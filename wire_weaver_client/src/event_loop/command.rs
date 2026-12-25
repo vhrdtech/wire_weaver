@@ -66,6 +66,9 @@ pub enum Command {
     /// Renderers of the connection's typed common-error details (API-80): the event loop picks a request's by its
     /// path, its common error carries it.
     DetailRenderers(Arc<crate::detail::DetailRenderers>),
+    /// The connection's holds: the event loop doesn't send a request that waited while the hold on its level was lost
+    /// (SRV-118).
+    Holds(crate::client::hold::state::HoldRegistry),
     /// The device the next [Command::Connect] reaches, as the log lines of its link setup name it. Sent before it on
     /// every connect; without it they name no device.
     Device(Box<str>),
@@ -278,6 +281,7 @@ impl Command {
             | Command::Adopt { .. }
             | Command::GlobalPaths(_)
             | Command::DetailRenderers(_)
+            | Command::Holds(_)
             | Command::Device(_)
             | Command::Route(_)
             | Command::MoveToHub { .. }

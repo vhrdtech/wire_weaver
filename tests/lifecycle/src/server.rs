@@ -93,6 +93,8 @@ impl Levels for Server {
         LEVELS
     }
 
+    fn forget(&mut self, _place: Place) {}
+
     fn step(&mut self, _place: Place, _event: Event, _now: Instant) -> Step {
         Step::Done
     }

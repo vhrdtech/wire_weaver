@@ -257,6 +257,10 @@ pub trait Levels {
     /// Every level with a declaration, in the order their actions run.
     fn levels(&self) -> &'static [Level];
 
+    /// Drops what waits at the level `place` and at the levels without a declaration under it, staged values and open
+    /// sinks, so that nothing of it is applied after the safe state. Called first for each place of an action.
+    fn forget(&mut self, place: Place);
+
     /// Runs one step of `place`: a method of its [Lifecycle], [Step::Done] for a level without steps.
     fn step(&mut self, place: Place, event: Event, now: Instant) -> Step;
 

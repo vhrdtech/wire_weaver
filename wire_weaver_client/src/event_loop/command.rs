@@ -128,16 +128,21 @@ pub enum Command {
 
     /// Send a request serialized elsewhere as it is (the ww hub forwards its clients' requests, SRV-29): `bytes` is a
     /// whole `ww_client_server::Request` whose seq is the [UVlq32Backfill](wire_weaver::shrink_wrap::UVlq32Backfill)
-    /// placeholder. With a `tag`, the request gets a seq and every event answering it goes to the
-    /// [Command::ForwardSink] as [Forwarded::Reply]; without one it goes out with seq 0, unanswered. Unlike
+    /// placeholder. The `tag` says whose it is and whether it gets a seq and its answers go to the
+    /// [Command::ForwardSink]. Unlike
     /// [Command::SendMessage], nothing is decoded or rewritten (no `GlobalFull` retry, API-20: the request's own
     /// client does that).
     Forward {
         bytes: Vec<u8>,
-        tag: Option<u64>,
+        tag: ForwardTag,
         /// The seq is freed after this long without the last answer (and the [Forwarded::Failed] goes to the sink)
         timeout: Duration,
     },
+    /// The program behind the forwarded requests of these tags is gone: each [Command::Forward] with a tag in the
+    /// range that wasn't sent yet is dropped, a [ForwardTag::Answered] one with [Forwarded::Failed] and
+    /// [Error::Disconnected](crate::Error::Disconnected). Sent ones go on. It keeps its place among the commands,
+    /// so a request queued after it leaves after all of this is decided.
+    ForwardGone { tags: std::ops::RangeInclusive<u64> },
     /// Where [Command::Forward] answers, events nobody asked for (seq 0: stream data, property updates) and loopback
     /// echoes go, raw, instead of to this client's own streams and observers.
     ForwardSink { sink: Box<dyn ForwardSink> },
@@ -188,6 +193,9 @@ pub enum Command {
     RegisterTracer {
         trace_event_tx: mpsc::UnboundedSender<TraceEvent>,
     },
+
+    /// Runs this on the event loop's runtime, connected or not: it starts a task there (a hold's feeder, SRV-118).
+    Run(Box<dyn FnOnce() + Send>),
 
     /// Report the link to a tap of `tap` from now on, or to none: what [ClientConfig::tap](crate::ClientConfig::tap)
     /// sets at connect, for a link that runs already (the hub taps a device only while a capture of it exists). The
@@ -253,10 +261,16 @@ impl Command {
                         "not connected".into(),
                     ))
             }
+            Command::Run(start) => {
+                if crate::rt::can_spawn().is_ok() {
+                    start();
+                }
+            }
             // dropped: a registration's sender closes, so its waiter sees the event loop gone
             Command::OnStreamEvent { .. }
             | Command::ObserveRoute { .. }
             | Command::Forward { .. }
+            | Command::ForwardGone { .. }
             | Command::ForwardSink { .. }
             | Command::ForwardLoopback { .. }
             | Command::ForwardFlush
@@ -271,6 +285,25 @@ impl Command {
             | Command::Ping
             | Command::RegisterTracer { .. }
             | Command::SetTap { .. } => {}
+        }
+    }
+}
+
+/// Names a [Command::Forward]: the number is its sender's, for [Command::ForwardGone] and the answers.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum ForwardTag {
+    /// The request gets a seq, and every event answering it goes to the [Command::ForwardSink] as
+    /// [Forwarded::Reply].
+    Answered(u64),
+    /// The request goes out with seq 0: it is never answered, and never reported as failed.
+    Unanswered(u64),
+}
+
+impl ForwardTag {
+    /// Its number, answered or not.
+    pub(crate) fn number(self) -> u64 {
+        match self {
+            ForwardTag::Answered(number) | ForwardTag::Unanswered(number) => number,
         }
     }
 }

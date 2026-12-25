@@ -5,6 +5,9 @@ use crate::PreparedCommit;
 use crate::PreparedDisconnect;
 use crate::PreparedHold;
 use crate::Stream;
+#[cfg(feature = "hub")]
+use crate::client::hold::claim::ClaimTarget;
+use crate::client::hold::state::HoldRegistry;
 use crate::client::keyed::KeyCaches;
 use crate::client::observe::{
     LevelRoute, LevelUpdate, MountedObserves, ObserveConfig, ObserveRegistry, Pending,
@@ -42,6 +45,7 @@ use wire_weaver::shrink_wrap::SerializeShrinkWrapOwned;
 use wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned;
 use ww_client_server::ResourceIndex;
 use ww_client_server::{PathKind, PathKindOwned, Priority, RequestKindOwned, StreamSideband};
+use ww_self::{ApiBundleOwned, ApiItemOwned};
 use ww_si::origins::UnixMicros;
 use ww_snapshots::Resolver;
 use ww_stream::StreamCursor;
@@ -100,6 +104,7 @@ pub struct Commander {
     /// Keys of keyed arrays the client learned (CLT-72), see [Commander::keyed].
     pub(crate) keys: KeyCaches,
     observes: ObserveRegistry,
+    holds: HoldRegistry,
     /// The registries of the mount views by their prefix, for the views of one slot share theirs
     mounted_observes: MountedObserves,
     /// The configuration and the stopped event loop's command channel, for [Commander::reconnect]; None for a
@@ -136,6 +141,8 @@ pub struct TransportCommander {
     pub(crate) keys: KeyCaches,
     /// Observed trait levels, see [Commander::prepare_observe]
     pub(crate) observes: ObserveRegistry,
+    /// The holds taken on this connection, which refuse calls and writes once they are lost (SRV-118).
+    pub(crate) holds: HoldRegistry,
     /// The caller's trace, sent with the requests' deadline to a device that reads request contexts (SRV-47); set
     /// by `with_call_context`.
     pub(crate) trace: Option<wire_weaver::TraceContext>,
@@ -159,6 +166,7 @@ pub(crate) struct WeakTransport {
     consts: ConstCache,
     keys: KeyCaches,
     observes: ObserveRegistry,
+    holds: HoldRegistry,
     root: Arc<[ResourceIndex]>,
     detail_renderers: Arc<DetailRenderers>,
     /// The runtime this connection's promises run on, shared by every clone (see [Commander::set_promise_runtime]).
@@ -176,6 +184,7 @@ impl WeakTransport {
             consts: self.consts.clone(),
             keys: self.keys.clone(),
             observes: self.observes.clone(),
+            holds: self.holds.clone(),
             trace: None,
             root: self.root.clone(),
             detail_renderers: self.detail_renderers.clone(),
@@ -212,6 +221,7 @@ pub(crate) struct WeakCommander {
     consts: ConstCache,
     keys: KeyCaches,
     observes: ObserveRegistry,
+    holds: HoldRegistry,
     mounted_observes: MountedObserves,
     #[cfg(feature = "clock_sync")]
     clock_sync: Option<Weak<crate::clock_sync::auto::Shared>>,
@@ -244,6 +254,7 @@ impl WeakCommander {
             consts: self.consts.clone(),
             keys: self.keys.clone(),
             observes: self.observes.clone(),
+            holds: self.holds.clone(),
             mounted_observes: self.mounted_observes.clone(),
             // the keeper holds the Reconnect itself
             reconnect: None,
@@ -401,6 +412,7 @@ impl Commander {
             consts: ConstCache::default(),
             keys: KeyCaches::default(),
             observes: ObserveRegistry::default(),
+            holds: HoldRegistry::default(),
             mounted_observes: MountedObserves::default(),
             reconnect: None,
             clones: Arc::new(AtomicBool::new(false)),
@@ -595,12 +607,79 @@ impl Commander {
     /// A hold (SRV-118) on the level at `path`, for the program named `who`: once taken, the device brings the level
     /// to its safe state when the signs of life stop.
     pub fn prepare_hold(&self, path: PathKind<'_>, who: &str) -> PreparedHold {
+        let path_kind = self.resolve_path(path);
+        let mut transport_cmd_tx = self.transport();
+        // a hold starts when it is asked for, `at` or not
+        transport_cmd_tx.at = None;
         PreparedHold {
-            transport_cmd_tx: self.transport(),
-            path_kind: self.resolve_path(path),
+            transport_cmd_tx,
+            level: path_kind
+                .as_ref()
+                .map_or_else(|_| String::new(), |path| self.level_name(path)),
+            #[cfg(feature = "hub")]
+            claim: path_kind
+                .as_ref()
+                .ok()
+                .and_then(|path| self.claim_target(path)),
+            path_kind,
             who: who.to_string(),
             time: None,
+            auto_feed: false,
+            connection: self.connection_state(),
         }
+    }
+
+    /// What `read` finds on the way from the API's root to the level at `path_kind`, `None` where the API isn't known.
+    fn on_the_way<T>(
+        &self,
+        path_kind: &PathKindOwned,
+        read: impl FnOnce(&ApiBundleOwned, &[(&ApiItemOwned, Option<u32>)]) -> T,
+    ) -> Option<T> {
+        let PathKindOwned::Absolute { path } = path_kind else {
+            return None;
+        };
+        let path = path.strip_prefix(self.prefix())?;
+        let path: Vec<u32> = path.iter().map(|n| n.get().0).collect();
+        let device = self.device_introspect();
+        // a trait client's own API starts at its trait
+        let client = self
+            .client_introspect
+            .as_ref()
+            .filter(|_| self.base_path.is_none());
+        let api = &device.as_ref().or(client)?.api_bundle;
+        Some(read(api, &api.item_chain(&path)?))
+    }
+
+    /// `supply[1]`, or the numbers of the path where the API isn't known.
+    fn level_name(&self, path_kind: &PathKindOwned) -> String {
+        let named = self.on_the_way(path_kind, |_, chain| {
+            let names = chain.iter().map(|(item, index)| match index {
+                Some(index) => format!("{}[{index}]", item.ident),
+                None => item.ident.clone(),
+            });
+            names.collect::<Vec<_>>().join(".")
+        });
+        match (named, path_kind) {
+            (Some(name), _) if name.is_empty() => "the whole device".into(),
+            (Some(name), _) => name,
+            (None, PathKindOwned::Absolute { path }) => {
+                let numbers = path.iter().map(|n| n.get().0.to_string());
+                format!("the level at /{}", numbers.collect::<Vec<_>>().join("/"))
+            }
+            (None, _) => "a trait named by its global id".into(),
+        }
+    }
+
+    /// The claim to take with a hold on the level at `path_kind`: where the level has `#[claim]`, for a connection that
+    /// may go through the ww hub.
+    #[cfg(feature = "hub")]
+    fn claim_target(&self, path_kind: &PathKindOwned) -> Option<ClaimTarget> {
+        self.reconnect.as_ref()?;
+        let PathKindOwned::Absolute { path } = path_kind else {
+            return None;
+        };
+        self.on_the_way(path_kind, |api, chain| chain.last()?.0.claim_mode(api))??;
+        Some(ClaimTarget::new(self.retry_handle(), path))
     }
 
     pub(crate) fn transport(&self) -> TransportCommander {
@@ -613,6 +692,7 @@ impl Commander {
             consts: self.consts.clone(),
             keys: self.keys.clone(),
             observes: self.observes.clone(),
+            holds: self.holds.clone(),
             trace: None,
             root: self.prefix.clone(),
             detail_renderers: self.detail_renderers.clone(),
@@ -1296,6 +1376,8 @@ impl Commander {
             consts: ConstCache::default(),
             keys: KeyCaches::default(),
             observes,
+            // the paths of its holds start with the slot's
+            holds: self.holds.clone(),
             mounted_observes: self.mounted_observes.clone(),
             // the link's Commander reconnects, the view learns the mounted API again
             reconnect: None,
@@ -1340,6 +1422,7 @@ impl Commander {
             consts: self.consts.clone(),
             keys: self.keys.clone(),
             observes: self.observes.clone(),
+            holds: self.holds.clone(),
             mounted_observes: self.mounted_observes.clone(),
             #[cfg(feature = "clock_sync")]
             clock_sync: self.clock_sync.as_ref().map(Arc::downgrade),
@@ -1966,6 +2049,7 @@ impl TransportCommander {
             consts: self.consts.clone(),
             keys: self.keys.clone(),
             observes: self.observes.clone(),
+            holds: self.holds.clone(),
             root: self.root.clone(),
             detail_renderers: self.detail_renderers.clone(),
             promises: self.promises.clone(),
@@ -2084,6 +2168,9 @@ impl TransportCommander {
 
     /// The bytes of a request of `kind` to `path_kind`, at this handle's priority. The event loop writes the seq.
     fn request(&self, path_kind: PathKindOwned, kind: RequestKindOwned) -> Result<Vec<u8>, Error> {
+        if let PathKindOwned::Absolute { path } = &path_kind {
+            self.holds.allow(path, &kind)?;
+        }
         let request = ww_client_server::RequestOwned {
             seq: UVlq32Backfill(0),
             priority: self.priority.to_wire(),
@@ -2189,6 +2276,19 @@ impl TransportCommander {
             bytes: self.request(path_kind, kind)?,
             done_tx: None,
             trace: None,
+        })
+    }
+
+    /// [Self::send_request_forget] where nothing can wait: an error when the command queue is full.
+    pub(crate) fn try_send_forget(
+        &self,
+        path_kind: PathKindOwned,
+        kind: RequestKindOwned,
+    ) -> Result<(), Error> {
+        let command = self.forget_command(path_kind, kind)?;
+        self.cmd_tx.try_send(command).map_err(|e| match e {
+            mpsc::error::TrySendError::Full(_) => Error::Other("the command queue is full".into()),
+            mpsc::error::TrySendError::Closed(_) => Error::EventLoopNotRunning,
         })
     }
 

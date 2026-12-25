@@ -1407,12 +1407,13 @@ pub(crate) mod tests {
     /// on `ForwardFlush`, or after 1 ms (or the device's longer window) when that doesn't come.
     #[test]
     fn forwarded_wait_for_forward_flush() {
+        use crate::event_loop::command::ForwardTag;
         let now = Instant::now();
         let mut p = Pair::new();
         let _connected_rx = connect(&mut p, now);
         let forward = |bytes| Command::Forward {
             bytes,
-            tag: None,
+            tag: ForwardTag::Unanswered(0),
             timeout: Duration::from_secs(1),
         };
         p.cmd(now, forward(request(&[1])));
@@ -1810,7 +1811,7 @@ pub(crate) mod tests {
     /// program's seqs reserved and their answers going to the forward sink.
     #[test]
     fn adopted_link_is_up_at_once() {
-        use crate::event_loop::command::{Adopted, Forwarded};
+        use crate::event_loop::command::{Adopted, ForwardTag, Forwarded};
         let now = Instant::now();
         let mut p = Pair::new();
         let (sink_tx, mut sink) = mpsc::unbounded_channel();
@@ -1884,7 +1885,7 @@ pub(crate) mod tests {
             now,
             Command::Forward {
                 bytes: request(&[0xAA]),
-                tag: Some(5),
+                tag: ForwardTag::Answered(5),
                 timeout: Duration::from_secs(1),
             },
         );
@@ -1900,7 +1901,7 @@ pub(crate) mod tests {
     /// 0 and loopback echoes as well.
     #[test]
     fn forward_raw_requests_and_events() {
-        use crate::event_loop::command::Forwarded;
+        use crate::event_loop::command::{ForwardTag, Forwarded};
         let now = Instant::now();
         let mut p = Pair::new();
         connect(&mut p, now);
@@ -1915,7 +1916,7 @@ pub(crate) mod tests {
             now,
             Command::Forward {
                 bytes: request(&[0xAA]),
-                tag: Some(7),
+                tag: ForwardTag::Answered(7),
                 timeout: Duration::from_secs(1),
             },
         );
@@ -1955,12 +1956,12 @@ pub(crate) mod tests {
         ));
         assert_eq!(p.tx.in_flight(), 0, "answered, seq freed");
 
-        // without a tag: seq 0, nothing expected
+        // unanswered: seq 0, nothing expected
         p.cmd(
             now,
             Command::Forward {
                 bytes: request(&[0xBB]),
-                tag: None,
+                tag: ForwardTag::Unanswered(9),
                 timeout: Duration::from_secs(1),
             },
         );
@@ -1975,7 +1976,7 @@ pub(crate) mod tests {
             now,
             Command::Forward {
                 bytes: request(&[0xCC]),
-                tag: Some(8),
+                tag: ForwardTag::Answered(8),
                 timeout: Duration::from_secs(1),
             },
         );

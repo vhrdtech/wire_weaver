@@ -24,7 +24,7 @@ use crate::client::prepared_stream_open::RawOpenResult;
 use crate::error_list;
 use crate::observe::{ObserveMode, PreparedObserve};
 use crate::{
-    AckMode, BatchItem, Commander, CreditConfig, Error, PositionedStream, PreparedCommit,
+    AckMode, BatchItem, Commander, CreditConfig, Error, Hold, PositionedStream, PreparedCommit,
     PreparedHold, PreparedRead, PreparedStreamOpen, RawStreamEvent, Sink, Stream, StreamCursor,
     StreamError, TypedStreamEvent,
 };
@@ -36,6 +36,7 @@ use wire_weaver::prelude::{DeserializeShrinkWrap, UNib32};
 use wire_weaver::shrink_wrap::BufReader;
 use wire_weaver::shrink_wrap::either_any_vec::EitherAnyVec;
 use wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned;
+use ww_client_server::hold::HeldWriteOwned;
 use ww_client_server::{
     ErrorKindOwned, ErrorOwned, MultiIndexOwned, PathKind, RequestKindOwned, ResourceIndex,
 };
@@ -606,6 +607,17 @@ impl DynResource {
     pub fn prepare_hold(&self, cmd: &Commander, who: &str) -> Result<PreparedHold, Error> {
         self.level()?;
         Ok(cmd.prepare_hold(self.path_kind()?, who))
+    }
+
+    /// This property's `value` for [Hold::values], under the level that is held.
+    pub fn held_write(
+        &self,
+        cmd: &Commander,
+        hold: &Hold,
+        value: &ValueOwned,
+    ) -> Result<HeldWriteOwned, Error> {
+        let bytes = self.encode_property(value)?;
+        hold.held_write(cmd.prepare_write::<Error>(self.path_kind()?, Ok(bytes), ""))
     }
 
     fn prepare_commit(&self, cmd: &Commander) -> Result<PreparedCommit, Error> {

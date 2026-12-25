@@ -2,6 +2,7 @@
 
 ### Features
 
+- A generated `std_client` has `hold(who)` on each level that declares a hold (SRV-118).
 - `#[lifecycle(..)]` and `#[safe(..)]` are parsed, checked and stored in the API model (API-85).
 - Servers of an API with `#[lifecycle(..)]` or `#[safe(..)]` get `PLACES`, `Levels` and the checks of holds (SRV-118).
 - `ww api scaffold` prints `HOLDS`, `lifecycle_gate` and the driver of each level with steps (SRV-118).

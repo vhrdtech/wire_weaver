@@ -2,6 +2,7 @@
 
 ### Breaking
 
+- The tag of `internal::Command::Forward` is a `ForwardTag`: `Some(n)` is `Answered(n)`, a request without an answer `Unanswered(n)` (SRV-118).
 - `BusTime::is_leader` and `leader` were `is_master` and `master` (STD-51).
 - `internal::ForwardSink::forward` returns `Result<(), Overrun>`: an `Err` ends the link (SRV-113).
 - `Error` has a variant `DeviceOverrun(Overrun)`: add it where you match every variant (CLT-126).
@@ -150,7 +151,10 @@
 
 ### Features
 
+- `PreparedHold::take` gives a `Hold`: fed by the client on request, kept over a reconnect, lost when dropped (SRV-118).
+- `Error::HoldLost`: calls and writes on a level whose hold is lost fail, with when and why (SRV-118).
 - `Commander::prepare_hold` and `DynResource::prepare_hold` take, feed, end and describe a hold on a level (SRV-118).
+- `Command::ForwardGone` drops the forwarded requests of a gone program that were not sent yet (SRV-118).
 - `GapReason::DeviceOverrun` tells a program that its device flooded the host; `Overrun` gains `HubFlood` (SRV-113).
 - `ClientConfig::uart_port` and `uart_stream` (feature `uart`): a device on a serial line, at a `BaudRate` (TR-7).
 - `CanBus` works on a node that is also a server: messages of its peers' clients are left alone (EVO-113).

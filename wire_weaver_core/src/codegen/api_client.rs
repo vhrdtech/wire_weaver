@@ -20,8 +20,8 @@ use syn::{LitStr, Path};
 use ww_self::errors::{COMMON_ENTRY, error_list_docs, fmt_error_list, method_err_ty};
 use ww_self::{
     ApiItemKindOwned, ApiItemOwned, ApiLevelOwned, ArgumentOwned, Batching, Delivery,
-    ErrorVariantOwned, FieldsOwned, FlowControl, Multiplicity, PropertyAccess, StreamFnRef,
-    TypeOwned,
+    ErrorVariantOwned, FieldsOwned, FlowControl, LifecycleDeclOwned, Multiplicity, PropertyAccess,
+    StreamFnRef, TypeOwned,
 };
 
 /// API client code generation configuration.
@@ -238,6 +238,7 @@ pub fn gen_client(
         api_level,
         &LevelPath::new(index_chain, from_trait),
         top,
+        api_level.meta.as_ref().and_then(|m| m.lifecycle.as_ref()),
     );
     let len_consts = request::len_consts(&util::mod_name(api_level, api_bundle), config.slot_len);
     quote! {
@@ -406,6 +407,7 @@ fn client_structs_recursive(
     api_level: &ApiLevelOwned,
     path: &LevelPath,
     top: Top,
+    lifecycle: Option<&LifecycleDeclOwned>,
 ) -> TokenStream {
     let api_bundle = ctx.api_bundle;
     let mut ts = TokenStream::new();
@@ -420,7 +422,17 @@ fn client_structs_recursive(
 
     let mod_name = util::mod_name(api_level, api_bundle);
     let client_struct_name = client_struct_name(&mod_name.to_string());
-    let methods = level_methods(ctx, api_level, path, observable);
+    let mut methods = level_methods(ctx, api_level, path, observable);
+    let index_chain = if matches!(top, Top::UserRoot(_)) {
+        quote! { vec![] }
+    } else {
+        quote! { self.index_chain.to_vec() }
+    };
+    let has_hold = lifecycle.is_some_and(|decl| decl.hold.is_some());
+    // an item of the API with that name wins: its level is held through `Commander::prepare_hold`
+    if has_hold && api_level.items.iter().all(|item| item.ident != "hold") {
+        methods.extend(hold_fn(ctx, &index_chain));
+    }
 
     let mut maybe_signature = quote! {};
     let mut maybe_doc = quote! {};
@@ -447,15 +459,11 @@ fn client_structs_recursive(
             level,
             &path.of_item(item),
             Top::Nested,
+            item.lifecycle(api_bundle),
         ));
     }
 
     let trait_name = LitStr::new(&api_level.trait_name, Span::call_site());
-    let index_chain = if matches!(top, Top::UserRoot(_)) {
-        quote! { vec![] }
-    } else {
-        quote! { self.index_chain.to_vec() }
-    };
     let (full, ..) = trait_gid_paths(api_bundle, api_level);
     let attachment = quote! {
         /// This level's trait attachment point: its device, resource path and trait, for a driver written
@@ -598,6 +606,20 @@ fn commit_fn(ctx: &Ctx, path: &LevelPath) -> TokenStream {
             #chain
             let path_kind = #path_kind;
             self.cmd.prepare_commit(path_kind)
+        }
+    }
+}
+
+/// `hold(who)` of a level with `#[lifecycle(hold = ..)]` (SRV-118).
+fn hold_fn(ctx: &Ctx, index_chain: &TokenStream) -> TokenStream {
+    let path_kind = &ctx.path_kind;
+    quote! {
+        /// A hold on this level for the program named `who`, taken with `take()`: from then on the device brings the
+        /// level to its safe state when this program is gone.
+        pub fn hold(&self, who: &str) -> wire_weaver_client::PreparedHold {
+            let index_chain = #index_chain;
+            let path_kind = #path_kind;
+            self.cmd.prepare_hold(path_kind, who)
         }
     }
 }

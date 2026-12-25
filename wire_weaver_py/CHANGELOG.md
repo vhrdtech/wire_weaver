@@ -8,6 +8,7 @@
 
 ### Features
 
+- `with node.hold(who):` holds a level: closed at a normal exit, lost at an exception; `HoldLost` at the next call (SRV-118).
 - `list_devices()` lines have `board=b135b` for a USB device that names its board (SRV-112).
 - `ww.Quantity` adds, subtracts, multiplies, divides, compares and hashes by the rules of `exact_units` (TOOL-46).
 - `connect(local_socket=PATH)` reaches a program on this PC over a Unix socket or a named pipe (TOOL-27).

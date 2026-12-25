@@ -5,6 +5,8 @@ mod generated_server;
 #[cfg(test)]
 mod generated_tests;
 #[cfg(test)]
+mod client_tests;
+#[cfg(test)]
 mod hold_tests;
 #[cfg(test)]
 mod server;

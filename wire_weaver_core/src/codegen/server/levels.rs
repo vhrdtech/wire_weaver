@@ -54,7 +54,7 @@ pub(crate) struct Lifecycle {
     levels: Vec<Level>,
     /// By the names of the trait items on the way. A level without an entry isn't guarded.
     guards: BTreeMap<Vec<String>, Guard>,
-    /// Properties a holder can send a value for.
+    /// Properties a write reaches, those a holder can't send a value for included.
     writable: Vec<Writable>,
 }
 
@@ -103,6 +103,8 @@ struct Staged {
 }
 
 struct Writable {
+    /// The device may write it by itself, so a holder can send a value for it.
+    by_itself: bool,
     path: Vec<Option<u32>>,
     ty: TypeOwned,
     cfg_attrs: TokenStream,
@@ -450,15 +452,25 @@ impl Lifecycle {
         api_bundle: &CodegenBundle,
         cx: &ApiServerCGContext<'_>,
     ) -> Vec<TokenStream> {
-        let mut by_type: Vec<(String, &TokenStream, TokenStream, Vec<TokenStream>)> = vec![];
+        type Arm<'a> = (
+            String,
+            &'a TokenStream,
+            Option<TokenStream>,
+            Vec<TokenStream>,
+        );
+        let mut by_type: Vec<Arm<'_>> = vec![];
         for property in &self.writable {
-            let ty = cx.value_ty(api_bundle, &property.ty, TyPos::Expr);
+            // the type of a value that is refused unread doesn't matter
+            let ty = property
+                .by_itself
+                .then(|| cx.value_ty(api_bundle, &property.ty, TyPos::Expr));
             let ids = property.path.iter().map(|id| match id {
                 Some(id) => quote! { UNib32(#id) },
                 None => quote! { _ },
             });
             let pattern = quote! { [#(#ids),*] };
-            let key = format!("{} {ty}", property.cfg_attrs);
+            let of = ty.as_ref().map(TokenStream::to_string);
+            let key = format!("{} {}", property.cfg_attrs, of.unwrap_or_default());
             match by_type.iter_mut().find(|(other, ..)| *other == key) {
                 Some((.., patterns)) => patterns.push(pattern),
                 None => by_type.push((key, &property.cfg_attrs, ty, vec![pattern])),
@@ -467,6 +479,12 @@ impl Lifecycle {
         by_type
             .iter()
             .map(|(_, cfg_attrs, ty, patterns)| {
+                let Some(ty) = ty else {
+                    return quote! {
+                        #cfg_attrs
+                        #(#patterns)|* => return Err(wire_weaver::lifecycle::CheckError::NotByItself),
+                    };
+                };
                 let des_value = cx.des_value(ty);
                 quote! {
                     #cfg_attrs
@@ -664,16 +682,13 @@ impl Walk<'_> {
                 }
                 // the device writes a holder's value by itself, past the person a tool would ask
                 let not_by_itself = [Effects::RESET, Effects::UNPROTECT, Effects::PERMANENT];
-                if !not_by_itself
-                    .iter()
-                    .any(|effect| item.effects().contains(*effect))
-                {
-                    self.writable.push(Writable {
-                        path: at.path.clone(),
-                        ty: ty.clone(),
-                        cfg_attrs,
-                    });
-                }
+                let effects = item.effects();
+                self.writable.push(Writable {
+                    by_itself: !not_by_itself.iter().any(|effect| effects.contains(*effect)),
+                    path: at.path.clone(),
+                    ty: ty.clone(),
+                    cfg_attrs,
+                });
             }
             ApiItemKindOwned::FlowSink {
                 flow: FlowControl::Credit,

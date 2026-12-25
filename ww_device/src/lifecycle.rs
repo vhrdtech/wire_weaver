@@ -51,6 +51,7 @@ use wire_weaver::shrink_wrap::{
     BufWriter, DeserializeShrinkWrap, Error as ShrinkWrapError, RefVec, RefVecBuilder,
     SerializeShrinkWrap, UNib32, UVlq32,
 };
+use wire_weaver::ww_api::ww_error::{CommonError, Detail};
 use wire_weaver::{ConnectionId, Priority};
 use ww_client_server::builder::{PlainKind, write_request};
 use ww_client_server::hold::{
@@ -1099,6 +1100,14 @@ fn check_value(
         .check(path.ids(), &write.value)
         .map_err(|refused| match refused {
             CheckError::NotWritable => no_path(),
+            CheckError::NotByItself => {
+                let reason = Detail::text("has an effect the device can't cause by itself");
+                // where a plain write is refused too
+                Error::new(
+                    err_seq::property::HANDLER,
+                    ErrorKind::Common(CommonError::Refused { reason }),
+                )
+            }
             CheckError::Malformed(_) => Error::new(
                 err_seq::property::WRITE_DECODE,
                 ErrorKind::PropertyDesFailed,

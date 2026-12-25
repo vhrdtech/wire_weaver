@@ -7,7 +7,7 @@ use wire_weaver::lifecycle::{Gate, Levels};
 use wire_weaver::prelude::*;
 use ww_device::lifecycle::{HoldTable, Holds};
 
-// spirit-level: allow(static-interior-mutability) the one device of this process, as firmware keeps its holds
+// the one device of this process, as firmware keeps its holds
 static HOLDS: Holds<{ api_impl::PLACES }> = Holds::new();
 
 #[derive(Default)]

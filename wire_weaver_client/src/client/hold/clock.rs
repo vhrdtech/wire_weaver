@@ -25,7 +25,7 @@ mod sleep {
 
     /// How long the PC slept since the first call.
     pub(super) fn slept() -> Duration {
-        // spirit-level: allow(static-interior-mutability) written once: the sleep before the first hold of the process
+        // written once: the sleep before the first hold of the process
         static BEFORE: OnceLock<Duration> = OnceLock::new();
         // the two clocks are read one after the other: never more than it slept, whatever comes between
         let before = *BEFORE.get_or_init(|| {

@@ -1,18 +1,18 @@
 
 thumbv6m-none-eabi, fw-z, sync: flash of the whole image (code, read-only data, vector table)
-  floor, one method                                13946 B
-  8 resources, two of each kind                    17190 B  (+3244 B, 405 B per resource)
+  floor, one method                                13962 B
+  8 resources, two of each kind                    17206 B  (+3244 B, 405 B per resource)
   one more call, no arguments or output               56 B
   one more call, an argument and an output            18 B
   one more property, read and write                  144 B
   one more stream                                    112 B
   one more call, argument and output types of its own      85 B
   one more property of MaxLen<&str, N>, a different N each (SW-72)     220 B
-  one more trait reached by a global path, introspection off (SRV-53)     116 B
+  one more trait reached by a global path, introspection off (SRV-53)     118 B
   mean of the four kinds of shared types              82 B
-  8 resources and 4 observed properties            30238 B
-  +batched, takes samples                          50238 B  (+20000 B)
-  +batched, observe_samples = false (SRV-56)       30310 B  (+72 B)
+  8 resources and 4 observed properties            30710 B
+  +batched, takes samples                          50538 B  (+19828 B)
+  +batched, observe_samples = false (SRV-56)       30766 B  (+56 B)
   one keyed! on an array (SRV-62)                    480 B
   observe: the Series codec (SRV-54): not linked
   observe_samples = false: batcher, outbox, Series (SRV-56): not linked
@@ -20,19 +20,19 @@ thumbv6m-none-eabi, fw-z, sync: flash of the whole image (code, read-only data, 
   global trait paths by name (SRV-53), introspection off: not linked
 
 thumbv6m-none-eabi, fw-z, use_async: flash of the whole image (code, read-only data, vector table)
-  floor, one method                                16278 B
-  8 resources, two of each kind                    19578 B  (+3300 B, 412 B per resource)
+  floor, one method                                16282 B
+  8 resources, two of each kind                    19582 B  (+3300 B, 412 B per resource)
   one more call, no arguments or output               59 B
   one more call, an argument and an output           -22 B
   one more property, read and write                  196 B
   one more stream                                     90 B
   one more call, argument and output types of its own      56 B
-  one more property of MaxLen<&str, N>, a different N each (SW-72)     313 B
-  one more trait reached by a global path, introspection off (SRV-53)      18 B
+  one more property of MaxLen<&str, N>, a different N each (SW-72)     312 B
+  one more trait reached by a global path, introspection off (SRV-53)      17 B
   mean of the four kinds of shared types              81 B
-  8 resources and 4 observed properties            33130 B
-  +batched, takes samples                          53318 B  (+20188 B)
-  +batched, observe_samples = false (SRV-56)       33202 B  (+72 B)
+  8 resources and 4 observed properties            33418 B
+  +batched, takes samples                          53430 B  (+20012 B)
+  +batched, observe_samples = false (SRV-56)       33478 B  (+60 B)
   one keyed! on an array (SRV-62)                    720 B
   observe: the Series codec (SRV-54): not linked
   observe_samples = false: batcher, outbox, Series (SRV-56): not linked
@@ -40,8 +40,8 @@ thumbv6m-none-eabi, fw-z, use_async: flash of the whole image (code, read-only d
   global trait paths by name (SRV-53), introspection off: not linked
 
 thumbv6m-none-eabi, fw-3, sync: flash of the whole image (code, read-only data, vector table)
-  floor, one method                                18550 B
-  8 resources, two of each kind                    22950 B  (+4400 B, 550 B per resource)
+  floor, one method                                18566 B
+  8 resources, two of each kind                    22962 B  (+4396 B, 549 B per resource)
   one more call, no arguments or output               84 B
   one more call, an argument and an output            -4 B
   one more property, read and write                  276 B
@@ -50,9 +50,9 @@ thumbv6m-none-eabi, fw-3, sync: flash of the whole image (code, read-only data, 
   one more property of MaxLen<&str, N>, a different N each (SW-72)     306 B
   one more trait reached by a global path, introspection off (SRV-53)     124 B
   mean of the four kinds of shared types             134 B
-  8 resources and 4 observed properties            41562 B
-  +batched, takes samples                          76586 B  (+35024 B)
-  +batched, observe_samples = false (SRV-56)       41558 B  (-4 B)
+  8 resources and 4 observed properties            41982 B
+  +batched, takes samples                          77254 B  (+35272 B)
+  +batched, observe_samples = false (SRV-56)       42062 B  (+80 B)
   one keyed! on an array (SRV-62)                    764 B
   observe: the Series codec (SRV-54): not linked
   observe_samples = false: batcher, outbox, Series (SRV-56): not linked
@@ -70,9 +70,9 @@ thumbv6m-none-eabi, fw-3, use_async: flash of the whole image (code, read-only d
   one more property of MaxLen<&str, N>, a different N each (SW-72)     431 B
   one more trait reached by a global path, introspection off (SRV-53)       6 B
   mean of the four kinds of shared types              92 B
-  8 resources and 4 observed properties            46126 B
-  +batched, takes samples                          81270 B  (+35144 B)
-  +batched, observe_samples = false (SRV-56)       46290 B  (+164 B)
+  8 resources and 4 observed properties            47014 B
+  +batched, takes samples                          81526 B  (+34512 B)
+  +batched, observe_samples = false (SRV-56)       47302 B  (+288 B)
   one keyed! on an array (SRV-62)                    632 B
   observe: the Series codec (SRV-54): not linked
   observe_samples = false: batcher, outbox, Series (SRV-56): not linked

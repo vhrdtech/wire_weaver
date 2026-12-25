@@ -19,6 +19,7 @@
 ### Features
 
 - A program that leaves the hub loses its holds on the device at once (SRV-118).
+- A claim or a lend is refused where another program has a hold; the holder's requests pass any claim (SRV-118).
 - Requests such a program still had queued are dropped before its hold ends (SRV-118).
 - A hold goes on through a handover, a restart and a new connection of its program (SRV-118).
 - The registry names the board of a USB device whose API id does (SRV-112).

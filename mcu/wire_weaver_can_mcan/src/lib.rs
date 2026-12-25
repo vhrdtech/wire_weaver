@@ -12,6 +12,10 @@
 //!   node the TX FIFO never empties. A frame that finds no room within the send timeout ([SEND_TIMEOUT], or
 //!   [McanCan::with_send_timeout]) fails with [Error::SendTimeout] and the waiting frames are dropped, so the server
 //!   goes on serving its other links.
+//! - **Bus-off.** A controller that made too many errors leaves the bus. The halves bring it back after a wait that
+//!   grows while the fault stays ([BusOffRecovery], [McanCan::with_bus_off_recovery]), so a short or a broken wire is
+//!   not met with constant attempts. Leave `automatic_bus_off_recovery` of canzone off: with it on, the interrupt
+//!   handler brings the controller back at once, each time.
 //! - **Receive.** [on_interrupt] moves the frames of RX FIFO 0 into the firmware's [RxQueue], so none is lost while the
 //!   server sends or runs a handler. canzone's default global filter puts every frame that matches no filter there;
 //!   [set_filters] keeps out the frames for other nodes. A lost frame is counted by [McanRx::take_rx_overflows].
@@ -24,12 +28,14 @@
 //! - **Frames.** Classic or CAN FD, chosen once by [TxFormat]; received frames of both kinds are read.
 #![no_std]
 
+mod bus_off;
 mod received;
 mod stamps;
 
 use core::cell::RefCell;
-use core::future::poll_fn;
-use core::task::Poll;
+use core::future::{Future, poll_fn};
+use core::pin::pin;
+use core::task::{Context, Poll};
 
 use canzone::pac::message_ram::FrameFormat;
 use canzone::{
@@ -39,10 +45,12 @@ use canzone::{
 use embassy_sync::blocking_mutex::Mutex;
 use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
 use embassy_sync::waitqueue::AtomicWaker;
-use embassy_time::{Duration, with_timeout};
+use embassy_time::{Duration, Timer, with_timeout};
 use ww_device::Instant;
 use ww_device::can::{CanFilter, CanRx, CanRxFrame, CanTx, TxStamp};
 
+use bus_off::Step;
+pub use bus_off::{BusOffRecovery, GOOD_AFTER};
 pub use received::RxQueue;
 
 /// Takes the extended frames `filters` accept into RX FIFO 0 and rejects every other frame in the controller, so that
@@ -164,14 +172,15 @@ pub struct McanCan {
     instance: FdCanInstance,
     format: TxFormat,
     send_timeout: Duration,
+    bus_off: Mutex<CriticalSectionRawMutex, RefCell<bus_off::Tracker>>,
 }
 
 /// See [McanCan::with_timestamps].
 type Counter = fn() -> (Instant, u16);
 
 impl McanCan {
-    /// Takes `can` and enables the interrupts the halves wait on: a new frame in RX FIFO 0 and a finished
-    /// transmission. Both interrupt vectors of its instance must call [on_interrupt] and be unmasked in the NVIC.
+    /// Takes `can` and enables the interrupts the halves wait on: a new frame in RX FIFO 0, a finished transmission,
+    /// and bus-off. Both interrupt vectors of its instance must call [on_interrupt] and be unmasked in the NVIC.
     ///
     /// `rx_queue` is a `static` of the firmware, where received frames wait for the server.
     pub fn new<const FRAMES: usize, const LEN: usize>(
@@ -183,12 +192,13 @@ impl McanCan {
         // enables the interrupt of a new frame
         let fifo = can.rx_fifo_receiver(RxFifo::Fifo0);
         received::start(can.instance(), fifo, rx_queue);
-        can.enable_interrupts(Interrupts::TX_COMPLETED);
+        can.enable_interrupts(Interrupts::TX_COMPLETED.union(Interrupts::BUS_OFF));
         Self {
             instance: can.instance(),
             can: Mutex::new(RefCell::new(State::Running(can))),
             format,
             send_timeout: SEND_TIMEOUT,
+            bus_off: Mutex::new(RefCell::new(bus_off::Tracker::new(BusOffRecovery::DEFAULT))),
         }
     }
 
@@ -198,6 +208,15 @@ impl McanCan {
     pub fn with_send_timeout(self, send_timeout: Duration) -> Self {
         Self {
             send_timeout,
+            ..self
+        }
+    }
+
+    /// How long the controller waits before it comes back from bus-off instead of [BusOffRecovery::DEFAULT].
+    #[must_use]
+    pub fn with_bus_off_recovery(self, recovery: BusOffRecovery) -> Self {
+        Self {
+            bus_off: Mutex::new(RefCell::new(bus_off::Tracker::new(recovery))),
             ..self
         }
     }
@@ -297,6 +316,32 @@ impl McanCan {
         received::take_peak(self.instance)
     }
 
+    /// How often the controller went bus-off since the last call. More than a few in a row: a short, a broken wire, or
+    /// a node with another bit rate.
+    pub fn take_bus_offs(&self) -> u32 {
+        self.bus_off.lock(|t| t.borrow_mut().take_count())
+    }
+
+    /// Brings the controller back from bus-off when its wait is over. Both halves call it with each poll, the bus-off
+    /// interrupt wakes them. The task of `cx` is woken again when the wait ends.
+    fn keep_on_bus(&self, cx: &mut Context<'_>) {
+        let Some(seen) = self.lock(|can| can.bus_off_state()) else {
+            return;
+        };
+        let now = embassy_time::Instant::now();
+        match self.bus_off.lock(|t| t.borrow_mut().step(seen, now)) {
+            Step::Nothing => {}
+            Step::WaitUntil(at) => {
+                // Only registers the waker with the timer queue: the next poll looks at the time itself.
+                let _ = pin!(Timer::at(at)).poll(cx);
+            }
+            Step::Recover => {
+                // On an error it reads as stopped with the next look, and waits again.
+                let _ = self.lock(|can| can.recover_from_bus_off());
+            }
+        }
+    }
+
     /// How many stamps of marked frames were lost since the last call: the interrupt came too late for the TX event FIFO
     /// (counted once per interrupt, the controller doesn't tell how many), or nobody took them.
     pub fn take_lost_tx_stamps(&self) -> u32 {
@@ -341,6 +386,7 @@ impl CanTx for McanTx<'_> {
         let queued = poll_fn(|cx| {
             // Registered before the check, so a transmission that finishes in between still wakes this task.
             waker.register(cx.waker());
+            self.can.keep_on_bus(cx);
             let sent = self.can.lock(|can| {
                 if can.tx_queue_is_full() {
                     return Poll::Pending;
@@ -388,6 +434,7 @@ impl CanRx for McanRx<'_> {
         poll_fn(|cx| {
             // before the look, so that a frame that comes in between still wakes this task
             wakers(instance).rx.register(cx.waker());
+            self.can.keep_on_bus(cx);
             match received::take(instance, buf) {
                 Ok(Some(frame)) => Poll::Ready(Ok(frame)),
                 Ok(None) => Poll::Pending,

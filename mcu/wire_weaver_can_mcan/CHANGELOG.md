@@ -10,6 +10,8 @@
 
 ### Features
 
+- After bus-off the driver waits 10 to 200 ms before it returns, longer while the fault stays: turn canzone's automatic recovery off (TR-46).
+- `McanCan::with_bus_off_recovery` sets other waits, `take_bus_offs` counts bus-offs (TR-46).
 - `McanCan::take_rx_queue_peak` tells how full the `RxQueue` got, to choose its size (TR-45).
 - `with_timestamps` stamps marked sent frames too: a node can be its bus's time leader; `take_lost_tx_stamps` counts losses (CBUS-20).
 - `McanCan::with_timestamps` stamps received frames by the FDCAN's counter, for the bus's time (CBUS-5).

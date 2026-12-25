@@ -1842,6 +1842,10 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   loses none. Frames that find it full stay in the controller until there is room. Checked on an
   STM32G0B1 for an hour ([two boards on a real bus](docs/advanced/board_calls_board.md#two-boards-on-a-real-bus)).
   See [Requests in flight per node](docs/transport/can.md#requests-in-flight-per-node).
+- ✅ **TR-46 Bus-off wait of the FDCAN driver** — After bus-off `wire_weaver_can_mcan` waits 10 ms, then twice as
+  long each time up to 200 ms, before it returns to the bus, and starts at 10 ms again after a second without a fault.
+  A firmware can set other waits. Checked with a shorted bus between two boards. See
+  [Bus-off](docs/transport/can.md#bus-off).
 - 🚧 **TR-7 UART** · `v0.5.x` — A host reaches a device over a serial line. `ww_framer::uart` makes packets of its
   bytes, COBS with a CRC-32, `ww_device::uart` serves one host, and `wire_weaver_client`'s `uart` feature opens a
   serial port. The hello has a frozen packet (`ww_link::hello::uart`), so a host that starts again connects at once.

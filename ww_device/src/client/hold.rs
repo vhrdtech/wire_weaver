@@ -24,7 +24,8 @@
 //!
 //! What can keep a sign from going out in time:
 //!
-//! * an answer that takes longer than half the hold time counts as lost;
+//! * an answer that takes longer than half the hold time counts as lost. A sign waits that long before the next one
+//!   goes out, so the hold survives one lost sign, not two in a row;
 //! * async: a sign is sent ahead of calls that wait for their answers, but it needs a free slot, so give the
 //!   [Peer](super::Peer) one slot more than the calls that run at once;
 //! * blocking: a call that runs gives no signs, so none may take as long as the hold time.
@@ -194,7 +195,8 @@ impl Held {
         self.lost(now).is_none()
     }
 
-    /// How long a sign of life waits for its answer. Half the time: a lost one still leaves room for the next.
+    /// How long a sign of life waits for its answer. Half the time, for slow lines: it leaves room for one more sign
+    /// after a lost one, not for two.
     fn answer_timeout(&self) -> Millis<u32> {
         Millis::new((self.time.get() / 2).max(1))
     }

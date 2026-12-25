@@ -143,8 +143,9 @@ trait Door {
     property!(rw sealed: bool);
 }
 
-/// One slot. It declares no effect: the safe value alone says that the power matters.
+/// One slot. Its effect needs no hold: the safe value alone says that the power matters.
 #[ww_trait]
+#[effect(edit)]
 trait Slot {
     /// Heater power
     #[safe(Percent::bounded(0))]

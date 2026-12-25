@@ -127,8 +127,8 @@ What the declaration means for the levels under it depends on whether they have 
 ## Choosing the hold time
 
 The device starts to act one hold time after the last sign of life. The output is off when the steps are done and the
-values are written. The time that the device waits in its sends can add 100 ms at most, and another server that takes over
-adds 100 ms. Start from what the output can do in that time, and then check that the [[medium]] can keep up.
+values are written. The time that the device waits in its sends can add 100 ms at most, and another server that takes
+over adds 100 ms. Start from what the output can do in that time, and then check that the [[medium]] can keep up.
 
 The client gives a sign every quarter of the hold time, so two in a row may get lost. For that, the hold time has to be
 at least four times the slowest round trip to the device and back.

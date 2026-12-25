@@ -330,7 +330,7 @@ pub struct TestDevice {
     #[cfg(feature = "local_socket")]
     usb_sim: Option<wire_weaver_client::usb_sim::UsbSimControl>,
     drop_requests: Arc<AtomicBool>,
-    filter: Arc<Mutex<Option<RequestFilter>>>,
+    filter: Filter,
     to_device: mpsc::UnboundedSender<Vec<u8>>,
     /// [TestDevice::slow_requests], µs
     slow: Arc<std::sync::atomic::AtomicU64>,
@@ -896,7 +896,7 @@ fn start_with<S: Process + Send + 'static>(
     let links_out = links.clone();
     #[cfg(feature = "local_socket")]
     let mut usb_sim = None;
-    let filter = Arc::new(Mutex::new(None));
+    let filter = Filter::default();
     let (to_device, from_test) = mpsc::unbounded_channel::<Vec<u8>>();
     let slow = Arc::new(std::sync::atomic::AtomicU64::new(0));
     let (hold, held_until) = watch::channel(false);
@@ -1048,6 +1048,11 @@ async fn serve<S: Process, Rx: ww_device::MessageRx<Key: ww_device::SessionKey>>
     from_test: mpsc::UnboundedReceiver<Vec<u8>>,
     links: Links,
 ) {
+    let rx = FilteredRx {
+        rx,
+        filter: backend.filter.clone(),
+        passed: false,
+    };
     let mut scratch = [0u8; MAX_MESSAGE_LEN];
     let mut event_scratch = [0u8; MAX_MESSAGE_LEN];
     let server = ww_device::Server::new(
@@ -1134,13 +1139,73 @@ async fn run<
     }
 }
 
+/// What [TestDevice::filter_requests] set.
+type Filter = Arc<Mutex<Option<RequestFilter>>>;
+
+/// The device's receive side behind the test's filter: in front of the server, which answers some requests (a hold)
+/// without asking the backend.
+struct FilteredRx<Rx> {
+    rx: Rx,
+    filter: Filter,
+    /// The filter let the current message through: it can be waited for again before it is consumed
+    passed: bool,
+}
+
+impl<Rx: ww_device::MessageRx> ww_device::MessageRx for FilteredRx<Rx> {
+    type Error = Rx::Error;
+    type Key = Rx::Key;
+
+    async fn wait_message(&mut self) -> Result<(), Self::Error> {
+        loop {
+            self.rx.wait_message().await?;
+            let dropped = !self.passed
+                && self.rx.message().is_some_and(|(_, kind, request)| {
+                    kind == ww_device::ww_link::Kind::Data0 as u8
+                        && self.filter.locked().as_mut().is_some_and(|f| f(request))
+                });
+            if !dropped {
+                self.passed = true;
+                return Ok(());
+            }
+            self.rx.consume();
+        }
+    }
+
+    fn message(&self) -> Option<(Self::Key, u8, &[u8])> {
+        self.rx.message()
+    }
+
+    fn addressed(&self) -> ww_device::Addressed {
+        self.rx.addressed()
+    }
+
+    fn consume(&mut self) {
+        self.passed = false;
+        self.rx.consume();
+    }
+
+    async fn wait_connected(&mut self) {
+        self.rx.wait_connected().await;
+    }
+
+    fn reset(&mut self) {
+        self.passed = false;
+        self.rx.reset();
+    }
+
+    fn max_message_len(&self) -> usize {
+        self.rx.max_message_len()
+    }
+}
+
 struct TestBackend<S> {
     server: S,
     slow: Arc<std::sync::atomic::AtomicU64>,
     hold: watch::Receiver<bool>,
     holding: watch::Sender<bool>,
     drop_requests: Arc<AtomicBool>,
-    filter: Arc<Mutex<Option<RequestFilter>>>,
+    /// For the receive side, see [FilteredRx]
+    filter: Filter,
     version: FullVersion<'static>,
 }
 
@@ -1168,11 +1233,6 @@ impl<S: Process> WireWeaverAsyncApiBackend for TestBackend<S> {
         let slow = self.slow.load(Ordering::Relaxed);
         if slow > 0 {
             tokio::time::sleep(std::time::Duration::from_micros(slow)).await;
-        }
-        if let Some(filter) = self.filter.locked().as_mut()
-            && filter(data)
-        {
-            return Ok(&[]);
         }
         self.server
             .process(origin, out, medium, data, scratch)

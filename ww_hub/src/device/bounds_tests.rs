@@ -239,7 +239,7 @@ impl Bench {
     /// With what tells the device to flood.
     pub(super) async fn new(name: &str) -> (Self, oneshot::Sender<()>) {
         let mut config = config(&runtime_dir(name), 60_000);
-        // the hub itself asks the device nothing
+        // the hub itself asks the device for its API only
         config.sync = false;
         let bound = crate::Bound::bind(config).unwrap().expect("no other hub");
         let (flood, told) = oneshot::channel();

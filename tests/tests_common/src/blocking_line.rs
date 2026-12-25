@@ -15,6 +15,8 @@ use ww_client_server::ww_si::Millis;
 use ww_client_server::{Event, EventKind};
 use ww_device::blocking::{PacketSink, Server};
 use ww_device::client::blocking::{Clock, Duplex, Line, PacketSource};
+use ww_device::lifecycle::{HoldTable, WithHolds};
+use ww_device::timed::{NoTimed, TimedRequests};
 use ww_device::uart::{
     BlockingRead, BlockingUartSink, BlockingUartSource, BlockingWrite, blocking_line,
 };
@@ -251,10 +253,10 @@ struct Held {
     event: Vec<u8>,
 }
 
-/// The device: the generated server `B` on the medium `M`.
-pub struct Device<M: Medium, B> {
+/// The device: the generated server `B` on the medium `M`, with holds when `Q` says so.
+pub struct Device<M: Medium, B, Q = NoTimed> {
     now: Instant,
-    server: Server<'static, M::Sink>,
+    server: Server<'static, M::Sink, (), Q>,
     medium: M,
     /// The generated server's state.
     pub backend: B,
@@ -273,7 +275,7 @@ pub struct Device<M: Medium, B> {
     pub links: Vec<LinkEvent>,
 }
 
-impl<M: Medium, B: WireWeaverApiBackend<Medium = ()>> Device<M, B> {
+impl<M: Medium, B: WireWeaverApiBackend<Medium = ()>, Q: TimedRequests> Device<M, B, Q> {
     /// Ends the link from the device's side.
     pub fn disconnect(&mut self, reason: DisconnectReason) {
         self.server.disconnect(self.now, reason);
@@ -313,7 +315,8 @@ impl<M: Medium, B: WireWeaverApiBackend<Medium = ()>> Device<M, B> {
                     .expect("an answer fits the device's frames");
             }
         }
-        self.links.extend(self.server.poll(now));
+        self.links
+            .extend(self.server.poll_timed(now, &mut self.backend));
     }
 }
 
@@ -381,9 +384,9 @@ impl<B: WireWeaverApiBackend<Medium = ()>> WireWeaverApiBackend for Intercept<'_
 }
 
 /// The simulation: the client's [Clock], which runs the [Device] while the client waits. Clones are the same one.
-pub struct Sim<M: Medium, B>(Rc<RefCell<Device<M, B>>>);
+pub struct Sim<M: Medium, B, Q = NoTimed>(Rc<RefCell<Device<M, B, Q>>>);
 
-impl<M: Medium, B> Clone for Sim<M, B> {
+impl<M: Medium, B, Q> Clone for Sim<M, B, Q> {
     fn clone(&self) -> Self {
         Self(self.0.clone())
     }
@@ -393,17 +396,45 @@ impl<M: Medium, B: WireWeaverApiBackend<Medium = ()>> Sim<M, B> {
     /// A device with power that serves `backend`.
     pub fn new(config: LinkConfig<'static>, backend: B) -> Self {
         let (to_device, to_host) = (Wire::default(), Wire::default());
-        // the server borrows its buffers, and a test's process is short
-        let rx: &'static mut RxBuffer<FRAME_LEN, MESSAGE_LEN> =
-            Box::leak(Box::new(RxBuffer::new()));
-        let mut server = Server::new(
-            config,
-            M::sink(to_host.clone()),
-            Box::leak(Box::new([0; FRAME_LEN])),
-            rx.assembly_buf(FRAME_LEN),
-            Box::leak(Box::new([0; MESSAGE_LEN])),
-            Box::leak(Box::new([0; MESSAGE_LEN])),
-        );
+        let server = server::<M>(config, to_host.clone());
+        Self::start(server, backend, to_device, to_host)
+    }
+}
+
+impl<M: Medium, B: WireWeaverApiBackend<Medium = ()>> Sim<M, B, WithHolds<NoTimed>> {
+    /// A device with power that serves `backend` and lets programs hold its levels with `holds`.
+    pub fn with_lifecycle(
+        config: LinkConfig<'static>,
+        backend: B,
+        holds: &'static dyn HoldTable,
+    ) -> Self {
+        let (to_device, to_host) = (Wire::default(), Wire::default());
+        let server = server::<M>(config, to_host.clone()).with_lifecycle(holds);
+        Self::start(server, backend, to_device, to_host)
+    }
+}
+
+/// The server of a [Device] that sends on `to_host`.
+fn server<M: Medium>(config: LinkConfig<'static>, to_host: Wire) -> Server<'static, M::Sink> {
+    // the server borrows its buffers, and a test's process is short
+    let rx: &'static mut RxBuffer<FRAME_LEN, MESSAGE_LEN> = Box::leak(Box::new(RxBuffer::new()));
+    Server::new(
+        config,
+        M::sink(to_host),
+        Box::leak(Box::new([0; FRAME_LEN])),
+        rx.assembly_buf(FRAME_LEN),
+        Box::leak(Box::new([0; MESSAGE_LEN])),
+        Box::leak(Box::new([0; MESSAGE_LEN])),
+    )
+}
+
+impl<M: Medium, B: WireWeaverApiBackend<Medium = ()>, Q: TimedRequests> Sim<M, B, Q> {
+    fn start(
+        mut server: Server<'static, M::Sink, (), Q>,
+        backend: B,
+        to_device: Wire,
+        to_host: Wire,
+    ) -> Self {
         let now = Instant::from_millis(10);
         server.on_transport_up(now);
         Self(Rc::new(RefCell::new(Device {
@@ -428,7 +459,7 @@ impl<M: Medium, B: WireWeaverApiBackend<Medium = ()>> Sim<M, B> {
     }
 
     /// The device, to look at it or to change what it does.
-    pub fn device(&self) -> std::cell::RefMut<'_, Device<M, B>> {
+    pub fn device(&self) -> std::cell::RefMut<'_, Device<M, B, Q>> {
         self.0.borrow_mut()
     }
 
@@ -446,7 +477,7 @@ impl<M: Medium, B: WireWeaverApiBackend<Medium = ()>> Sim<M, B> {
     }
 }
 
-impl<M: Medium, B: WireWeaverApiBackend<Medium = ()>> Clock for Sim<M, B> {
+impl<M: Medium, B: WireWeaverApiBackend<Medium = ()>, Q: TimedRequests> Clock for Sim<M, B, Q> {
     fn now(&self) -> Instant {
         self.0.borrow().now
     }

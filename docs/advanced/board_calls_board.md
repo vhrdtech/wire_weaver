@@ -231,7 +231,8 @@ undisturbed stretches between, no call timed out.
 
 In a second test, a terminator of the bus was switched off and on again during the calls, which damages the frames on
 the wire. After 15 short breaks no call had timed out, since the CAN controllers send a damaged frame again by
-themselves. With the terminator off for longer, the calls stopped. They ran again 1.7 s after a break of 5 s.
+themselves. With the terminator off for 0.1 s to 12 s, the calls stopped. The first frames came through 3 ms after
+it was back. After a break of 5 s the boards set up their link again, and the first new requests followed after 14 ms.
 No answer was wrong in either test.
 
 ## What comes next

@@ -126,8 +126,9 @@ What the declaration means for the levels under it depends on whether they have 
 
 ## Choosing the hold time
 
-The hold time is a promise: the output is off that long after the last sign of life, plus the time the steps take.
-Start from what the output can do in that time, and then check that the [[medium]] can keep up.
+The device starts to act one hold time after the last sign of life. The output is off when the steps are done and the
+values are written. What the device sends meanwhile can add 100 ms at most, and another server that takes over
+adds 100 ms. Start from what the output can do in that time, and then check that the [[medium]] can keep up.
 
 The client gives a sign every quarter of the hold time, so two in a row may get lost. For that, the hold time has to be
 at least four times the slowest round trip to the device and back.
@@ -195,10 +196,13 @@ the same table to every link of the device, so that a hold taken over USB counts
 
 The hold times run in the server's own loop, also when no host is connected and when the medium is down.
 
-A host that stops reading must not hold up the safe state. An async server gives up a send that would, and drops the
-link. A `blocking::Server` can't, so its `with_lifecycle` compiles only when the driver implements `LimitWait`. Its one
-method tells the driver how long a write may block. A driver that can wait has to fail a write that takes longer, and
-one that never waits leaves the method empty.
+A host that stops reading must not hold up the safe state. An async server gives up a send that still waits when a hold
+ends, and drops the link. While it brings levels to their safe state, all its sends together may take 100 ms. When less
+than half of that is left, it drops further messages and keeps the link.
+
+A `blocking::Server` can't give up a send by itself, so its `with_lifecycle` compiles only when the driver implements
+`LimitWait`. Its one method tells the driver the moment when a write that still waits has to fail. That moment counts
+for all packets together, until the server gives a new one. A driver that never waits leaves the method empty.
 
 The write of the safe value arrives in the ordinary handler of the property:
 
@@ -395,8 +399,9 @@ These faults are not covered:
 
 - **A firmware that hangs.** The code that ends the hold doesn't run either. A watchdog has to reset the device.
 - **A handler that waits longer than the hold time.** The device never stops a handler. With one server, or with several
-  in one task, the safe state waits until the handler returns. Another server of the device takes over only where the
-  servers run in tasks of their own and don't share the backend by a lock. Keep handlers short: start long work, and
+  in one task or behind one lock, the safe state waits until the handler returns. Another server of the device takes
+  over only where each server has a task and a backend of its own. What the backends share is then locked for a moment
+  only, never while a handler waits. Keep handlers short: start long work, and
   answer it later with a [deferred](../api/methods.md#deferred) method.
 - **A blocking driver that ignores its limit.** The author of the driver has to keep to it, as described
   [above](#in-the-firmware). The compiler only checks that the method is there.

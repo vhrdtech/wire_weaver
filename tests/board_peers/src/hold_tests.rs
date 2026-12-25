@@ -7,14 +7,13 @@ use board_sim::line::{End, Line};
 use board_sim::tasks::{Mailbox, SimClock, World};
 use embassy_futures::select::{Either3, select3};
 use lifecycle_api::{BENCH_FULL_GID, BENCH_WIRE_VERSION};
-use tests_common::blocking_line::{Packets, Reply, Sim};
+use tests_common::blocking_line::{Packets, Sim};
 use wire_weaver::lifecycle::{CheckError, Event, HoldRule, Level, Levels, Place, SafeValue, Step};
 use wire_weaver::prelude::*;
 use wire_weaver::shrink_wrap::{Error as ShrinkWrapError, UNib32};
 use wire_weaver::ww_version::FullVersion;
 use wire_weaver::{
-    BlockingEventQueue, CallContext, ConnectionId, EventQueue, WireWeaverApiBackend,
-    WireWeaverAsyncApiBackend,
+    BlockingEventQueue, CallContext, EventQueue, WireWeaverApiBackend, WireWeaverAsyncApiBackend,
 };
 use ww_client_server::hold::{
     HeldWrite, HoldDescription, HoldEnd, HoldEvent, HoldState, ser_answer,
@@ -23,7 +22,7 @@ use ww_client_server::{ErrorKindDiscriminants, Request, ResourceIndex, resource_
 use ww_device::client::blocking::{Buffers, Clock as _};
 use ww_device::client::hold::{DescribeError, HOLD_SLOT_LEN, Holder};
 use ww_device::client::{CallError, Client, LINK_MESSAGE_LEN_MAX, Peer};
-use ww_device::lifecycle::{HoldTable, Holds};
+use ww_device::lifecycle::Holds;
 use ww_device::{Clock, Instant, Server};
 use ww_si::{Fixed, Millis};
 
@@ -92,12 +91,8 @@ const LEVELS: &[Level] = &[
     },
 ];
 
-/// The board that is held: its holds are answered before a request reaches it.
-struct Held {
-    holds: &'static Holds<PLACES>,
-    /// The time the blocking simulation answers holds at
-    now: Instant,
-}
+/// The board that is held: its server answers the holds, nothing else is asked of it.
+struct Held;
 
 impl Levels for Held {
     fn levels(&self) -> &'static [Level] {
@@ -150,7 +145,6 @@ impl WireWeaverAsyncApiBackend for Held {
     }
 }
 
-// the blocking server has no holds of its own yet, so the backend answers them
 impl WireWeaverApiBackend for Held {
     type Medium = ();
 
@@ -159,16 +153,18 @@ impl WireWeaverApiBackend for Held {
         _origin: &CallContext,
         _out: &mut BlockingEventQueue<'_>,
         _medium: (),
-        data: &[u8],
-        scratch: &'a mut [u8],
+        _data: &[u8],
+        _scratch: &'a mut [u8],
     ) -> Result<&'a [u8], ShrinkWrapError> {
-        let (holds, now) = (self.holds, self.now);
-        let answer = holds.arrived(data, 1, ConnectionId::LOCAL, now, Some(self), scratch);
-        Ok(answer.unwrap_or(&[]))
+        Ok(&[])
     }
 
     fn version(&self) -> FullVersion<'_> {
         BENCH_FULL_GID
+    }
+
+    fn levels(&mut self) -> Option<&mut dyn Levels> {
+        Some(self)
     }
 }
 
@@ -191,10 +187,7 @@ async fn serve_held(end: End, clock: SimClock, holds: &'static Holds<PLACES>) {
     let (mut scratch, mut events) = ([0; 512], [0; 512]);
     let mut server = Server::new(device_config(), tx, rx, clock, &mut scratch, &mut events)
         .with_lifecycle(holds);
-    let mut board = Held {
-        holds,
-        now: Instant::from_micros(0),
-    };
+    let mut board = Held;
     loop {
         let ready = server.wait().await;
         server.handle(ready, &mut board).await;
@@ -340,11 +333,7 @@ fn a_hold_is_described_and_ended() {
 #[test]
 fn a_blocking_client_holds_a_level() {
     let holds = new_holds();
-    let backend = Held {
-        holds,
-        now: Instant::from_millis(10),
-    };
-    let world: Sim<Packets, Held> = Sim::new(device_config(), backend);
+    let world = Sim::<Packets, Held, _>::with_lifecycle(device_config(), Held, holds);
     let mut buffers = Buffers::<{ remote_blocking::MESSAGE_LEN }>::new();
     let mut remote = remote_blocking::Remote::connect(
         world.line(),
@@ -375,8 +364,9 @@ fn a_blocking_client_holds_a_level() {
 
     // a sign without an answer leaves the hold open, the next one may arrive
     world.pass(Duration::from_millis(170));
-    world.set_replies([Reply::Never]);
+    world.device().to_host.set_noise(|_| false);
     let fed = remote.link().feed_hold(&mut hold);
+    world.device().to_host.set_noise(|_| true);
     assert!(matches!(fed, Err(CallError::Timeout)), "{fed:?}");
     assert!(hold.is_open(world.now()));
 

@@ -15842,8 +15842,9 @@ themselves. With the terminator off for 0.1 s to 12 s, the calls stopped. The fi
 it was back. After a break of 5 s the boards set up their link again, and the first new requests followed after 14 ms.</p>
 <p>In a third test, a relay shorted the two wires of the bus for up to 2 s, with 120 Ω at each end. A short stops a
 controller that sends within a few milliseconds: it goes <a aria-describedby="vz-card-term-bus-off-dc46dd" class="vz-ref vz-term" data-vz-card="vz-card-term-bus-off-dc46dd" href="/glossary/#term-bus-off">bus-off</a> and stays off the bus until its firmware starts the recovery.
-The STM32G0B1 recovers at once, and the STM32H725 after 100 ms. The usual traffic was back 1 ms to 123 ms after the end
-of the short, however long the short was. No answer was wrong in any of the tests.</p>
+The STM32G0B1 waits <a href="../../transport/can/#bus-off">10 ms to 200 ms</a>, longer while the fault stays, and the STM32H725
+100 ms. The usual traffic was back within 195 ms after the end of the short, however long the short was. No answer was
+wrong in any of the tests.</p>
 <h2 id="what-comes-next">What comes next<a class="headerlink" href="#what-comes-next" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../../api/streams/">Streams</a> explains what streams and sinks are, and how a board serves them.</li>
@@ -15943,7 +15944,7 @@ of the short, however long the short was. No answer was wrong in any of the test
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798195578">wire_weaver 0.22.0 · 18aa6da · built 2026-12-25 10:46 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798200853">wire_weaver 0.22.1 · 0f861a6 · built 2026-12-25 12:14 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

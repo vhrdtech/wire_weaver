@@ -44,8 +44,7 @@ impl Program {
         let config = ClientConfig::new()
             .hub_device_at(socket, key)
             .resolver(tests_common::resolver())
-            .client_meta(ClientMeta::new().program(name.to_string()))
-            .traits_only();
+            .client_meta(ClientMeta::new().program(name.to_string()));
         PreparedConnection::<Program>::new(config)
             .connect()
             .await

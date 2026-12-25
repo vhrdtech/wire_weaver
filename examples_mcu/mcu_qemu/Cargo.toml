@@ -44,6 +44,8 @@ holds = ["ww_device/lifecycle"]
 holds-declared = ["holds"]
 holds-five = []
 holds-no-values = []
+# the async server instead of the blocking one
+holds-async = []
 # a Chorus node (CBUS-3): qemu-chorus needs it, qemu-flash-chorus-link is weighed without it and with it
 chorus = ["ww_device/chorus"]
 # qemu-flash-chorus-link without link sessions: a device that serves Chorus only

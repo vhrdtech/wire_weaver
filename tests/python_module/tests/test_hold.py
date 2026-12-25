@@ -1,6 +1,8 @@
 """`with node.hold(who)` against a device in another process (SRV-118). Its hold times are an hour, so that no test
 depends on how fast the PC is; a test that loses a hold asks for a short time and waits until it is lost."""
 
+import threading
+
 import pytest
 import wire_weaver as ww
 
@@ -68,6 +70,41 @@ def test_leave(bench):
         with pytest.raises(ww.RemoteError):
             hold.leave()
     assert last(bench.motor)["event"] == "Lost"
+
+
+@pytest.mark.parametrize("raises", [False, True])
+def test_the_end_stops_the_signs_while_another_thread_uses_the_hold(bench, raises):
+    inside, leave = threading.Event(), threading.Event()
+
+    class Slow:
+        """A value of the wrong type: the call that converts it is under way until it may name it in its error."""
+
+        def __repr__(self):
+            inside.set()
+            leave.wait()
+            return "Slow"
+
+    def use(hold):
+        with pytest.raises(TypeError, match="Slow"):
+            hold.values([(bench.motor.enabled, Slow())])
+
+    hold = bench.motor.hold("bench", time=0.2)
+    expected = ZeroDivisionError if raises else ww.WireWeaverError
+    with pytest.raises(expected):
+        with hold:
+            other = threading.Thread(target=use, args=(hold,))
+            other.start()
+            inside.wait()
+            if raises:
+                1 / 0
+    # the other thread is still in its call, and nothing feeds the hold
+    while bench.motor.hold("").describe()["holder"] is not None:
+        pass
+    assert last(bench.motor)["event"] == "Lost"
+    with pytest.raises(ww.WireWeaverError, match="not taken"):
+        hold.feed()
+    leave.set()
+    other.join()
 
 
 def test_misuse_is_refused(bench):

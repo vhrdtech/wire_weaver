@@ -19,6 +19,7 @@ use super::loopback::{LOOPBACK_HEADER_LEN, LoopbackTest, Status, TestOut};
 use super::send_queue::{SendQueue, waiting_priority};
 use super::{FullRetry, ToRx, ToTx, is_due};
 use crate::DEFAULT_MAX_MESSAGE_LEN;
+use crate::client::hold::state::HoldRegistry;
 use crate::detail::{DetailRenderer, DetailRenderers};
 use crate::event_loop::DeviceHandle;
 use crate::event_loop::command::{
@@ -251,6 +252,8 @@ pub(crate) struct TxCore {
     global_paths: Option<Arc<GlobalPaths>>,
     /// Renderers of typed common-error details by request path (API-80), from [Command::DetailRenderers].
     detail_renderers: Option<Arc<DetailRenderers>>,
+    /// The program's holds, from [Command::Holds]
+    holds: HoldRegistry,
 
     /// Messages sent while link setup is in progress, sent out once the link is up.
     /// RxCore reports the connection to the user before LinkReady reaches tx, so the first
@@ -396,6 +399,7 @@ impl TxCore {
             full_only: HashSet::new(),
             global_paths: None,
             detail_renderers: None,
+            holds: HoldRegistry::default(),
             held_until_up: SendQueue::default(),
             request_context: false,
             waiting: SendQueue::default(),
@@ -587,6 +591,13 @@ impl TxCore {
             let Some(next) = self.waiting.peek_mut() else {
                 return;
             };
+            if let Err(lost) = self.holds.allow_waiting(&next.message.0) {
+                debug!("not sent: {lost}");
+                if let Some(request) = self.waiting.pop() {
+                    request.message.1.fail(lost, &mut self.output);
+                }
+                continue;
+            }
             // the device and rx get what the wait left of it
             let left = next.deadline.saturating_duration_since(now);
             next.message.1.set_timeout(left);
@@ -894,6 +905,7 @@ impl TxCore {
             Command::Run(start) => start(),
             Command::GlobalPaths(paths) => self.global_paths = Some(paths),
             Command::DetailRenderers(renderers) => self.detail_renderers = Some(renderers),
+            Command::Holds(holds) => self.holds = holds,
             Command::Device(device) => self.device = device,
             Command::Route(route) => self.route = Some(route),
             #[cfg(feature = "hub")]
@@ -1078,6 +1090,11 @@ impl TxCore {
         if self.phase != Phase::Up {
             warn!("ignoring SendMessage while disconnected");
             done_tx.fail(Error::Disconnected, &mut self.output);
+            return;
+        }
+        if let Err(lost) = self.holds.allow_waiting(&bytes) {
+            debug!("not sent: {lost}");
+            done_tx.fail(lost, &mut self.output);
             return;
         }
         if !done_tx.expects_reply() {

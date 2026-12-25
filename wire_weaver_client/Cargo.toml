@@ -14,6 +14,7 @@ libc.workspace = true
 
 # a browser page: its clock, timers, event loop and WebSocket (CLT-56)
 [target.'cfg(target_arch = "wasm32")'.dependencies]
+getrandom = { workspace = true, features = ["wasm_js"] }
 gloo-timers.workspace = true
 js-sys.workspace = true
 wasm-bindgen.workspace = true
@@ -84,6 +85,7 @@ tokio-util = { workspace = true, optional = true }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 libc = { workspace = true, optional = true }
+rustix = { workspace = true, features = ["time"] } # the time a PC slept, for its holds
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { workspace = true, features = ["Win32_Foundation", "Win32_System_Diagnostics_ToolHelp"] }
@@ -94,6 +96,7 @@ either.workspace = true
 exact_units = { workspace = true, features = ["information"] }
 futures-lite.workspace = true
 futures-util = { workspace = true, features = ["sink", "std"], optional = true }
+getrandom.workspace = true # the token of a program's holds
 hex = { workspace = true, features = ["std"] }
 im_promise.workspace = true
 # the CAN interfaces other crates register (TR-38)

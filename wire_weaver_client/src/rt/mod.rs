@@ -36,6 +36,15 @@ pub(crate) fn entropy() -> u64 {
     std::process::id().into()
 }
 
+/// 64 bits nobody can guess, from the system's random source.
+///
+/// # Panics
+///
+/// When the system has none; std's hash maps don't work there either.
+pub(crate) fn random() -> u64 {
+    getrandom::u64().expect("the system has a random source, as std's hash maps need one")
+}
+
 /// The process id a holder or a client's name carries; a page has none.
 pub(crate) fn process_id() -> u32 {
     #[cfg(not(target_arch = "wasm32"))]

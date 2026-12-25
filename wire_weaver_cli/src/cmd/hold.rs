@@ -1,7 +1,7 @@
 //! `ww hold DEVICE LEVEL -- CMD`: runs a program under a hold on a trait level (SRV-118), so that the device goes to
 //! its safe state when the program fails or dies.
 
-use crate::cmd::lifecycle::connect;
+use crate::cmd::lifecycle::{connect, device_and_level};
 use crate::registry::{BoxFuture, CommandDef, Connection, GlobalFlags, Ran, Run};
 use crate::util::display_path;
 use anyhow::{Context, Result, anyhow};
@@ -17,12 +17,11 @@ use wire_weaver_client::{DynResource, Hold};
 
 #[derive(Args)]
 pub(crate) struct HoldArgs {
-    /// Serial number of the device, or its hub key (usb:VID:PID:SERIAL)
+    /// [DEVICE] LEVEL: the device's serial number or hub key (usb:VID:PID:SERIAL), left out when a flag, variable or
+    /// ww.toml selects it; then the path to a trait level that can be held, e.g. "motor" or "supply[0]"
+    #[arg(value_name = "TARGET", required = true, num_args = 1..=2)]
     #[arg(add = ArgValueCandidates::new(crate::complete::device_keys))]
-    device: String,
-    /// Path to a trait level that can be held, e.g. "motor" or "supply\[0\]"
-    #[arg(value_name = "LEVEL")]
-    path: String,
+    target: Vec<String>,
     /// Ask for this hold time in milliseconds instead of the author's; the device cuts it to what the level allows
     #[arg(long, value_name = "MS")]
     time: Option<u32>,
@@ -136,6 +135,7 @@ fn exit_code(status: std::process::ExitStatus) -> i32 {
 /// `ww hold`.
 fn command() -> clap::Command {
     HoldArgs::augment_args(clap::Command::new("hold"))
+        .override_usage("ww hold [OPTIONS] [DEVICE] LEVEL -- <COMMAND>...")
         .about("Run a program under a hold on a level: the device acts when the program fails or dies (SRV-118)")
         .long_about(
             "Run a program under a hold on a trait level (SRV-118).\n\n\
@@ -150,23 +150,24 @@ fn command() -> clap::Command {
 fn run(run: Run<'_>) -> BoxFuture<'_, Result<Ran>> {
     Box::pin(async move {
         let args = HoldArgs::from_arg_matches(&run.matches)?;
-        let device = connect(&run, &args.device).await?;
+        let (device, path) = device_and_level(&args.target)?;
+        let device = connect(&run, device).await?;
         let bundle = device
             .device_introspect()
             .ok_or_else(|| anyhow!("the device sent no introspection data: `ww hold` needs it"))?
             .api_bundle
             .clone();
         let walked = DynResource::root(bundle)
-            .walk_mounted(device.cmd(), &args.path)
+            .walk_mounted(device.cmd(), path)
             .await
-            .with_context(|| format!("'{}'", display_path(&args.path)))?;
+            .with_context(|| format!("'{}'", display_path(path)))?;
         let cmd = walked.cmd(device.cmd()).clone();
         let program = args.command.first().map(String::as_str).unwrap_or_default();
         let hold = take(&walked.resource, &cmd, holder(program), args.time).await?;
         let prefix = style("ww hold").bold();
         eprintln!(
             "{prefix} holds {} ({} ms)",
-            display_path(&args.path),
+            display_path(path),
             hold.time().get()
         );
         let code = hold_while(hold, run_program(&args.command), &mut |line| {

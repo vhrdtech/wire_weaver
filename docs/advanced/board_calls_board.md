@@ -237,8 +237,18 @@ it was back. After a break of 5 s the boards set up their link again, and the fi
 In a third test, a relay shorted the two wires of the bus for up to 2 s, with 120 Ω at each end. A short stops a
 controller that sends within a few milliseconds: it goes [[bus-off]] and stays off the bus until its firmware starts the recovery.
 The STM32G0B1 waits [10 ms to 200 ms](../transport/can.md#bus-off), longer while the fault stays, and the STM32H725
-100 ms. The usual traffic was back within 195 ms after the end of the short, however long the short was. No answer was
-wrong in any of the tests.
+100 ms. The usual traffic was back within 195 ms after the end of the short, however long the short was.
+
+In a fourth test, the boards used [CAN FD](../transport/can.md#can-fd), with 1 Mbit/s for the start of a frame and
+2 or 5 Mbit/s for its data. In one minute at each data rate, no call timed out, and every call took less than 50 ms.
+
+| Calls from | Classic CAN | CAN FD, 2 Mbit/s | CAN FD, 5 Mbit/s |
+|---|---|---|---|
+| The STM32G0B1, calls per second | 336 | 471 | 449 |
+| The STM32H725, calls per second | 461 | 631 | 657 |
+
+The faster data rate gives hardly more calls here. The messages are short, so other parts of a call take most of its
+time. No answer was wrong in any of the tests.
 
 ## What comes next
 

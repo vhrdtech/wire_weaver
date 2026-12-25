@@ -127,7 +127,7 @@ What the declaration means for the levels under it depends on whether they have 
 ## Choosing the hold time
 
 The device starts to act one hold time after the last sign of life. The output is off when the steps are done and the
-values are written. What the device sends meanwhile can add 100 ms at most, and another server that takes over
+values are written. The time that the device waits in its sends can add 100 ms at most, and another server that takes over
 adds 100 ms. Start from what the output can do in that time, and then check that the [[medium]] can keep up.
 
 The client gives a sign every quarter of the hold time, so two in a row may get lost. For that, the hold time has to be
@@ -197,15 +197,32 @@ the same table to every link of the device, so that a hold taken over USB counts
 --8<-- "examples/bench_supply/src/lib.rs:serve"
 ```
 
+One table serves up to four async servers. The third parameter of `Holds` changes this number, and `with_lifecycle`
+panics for a server too many. Blocking servers don't count.
+
 The hold times run in the server's own loop, also when no host is connected and when the medium is down.
 
+The device never ends a session with a hold to make room for a new host. A program that comes back from a new address,
+which is common over UDP, therefore needs a free session. While all of them are taken, it waits until its old one ends,
+and it can lose its hold meanwhile. Give the server one session more than it has programs.
+
 A host that stops reading must not hold up the safe state. An async server gives up a send that still waits when a hold
-ends, and drops the link. While it brings levels to their safe state, all its sends together may take 100 ms. When less
-than half of that is left, it drops further messages and keeps the link.
+ends, and drops the link. Requests that still wait on that link then don't run. A sign of life among them still counts,
+but every end counts as a loss, `Leave` included.
+
+While the server brings levels to their safe state, all its sends together may take 100 ms. Slow handlers and the
+pauses between steps don't count. When less than half of that time is left, the server drops further messages and keeps
+the link.
 
 A `blocking::Server` can't give up a send by itself, so its `with_lifecycle` compiles only when the driver implements
-`LimitWait`. Its one method tells the driver the moment when a write that still waits has to fail. That moment counts
-for all packets together, until the server gives a new one. A driver that never waits leaves the method empty.
+`LimitWait`, which has two methods:
+
+- `limit_wait` tells the driver the moment when a write that still waits has to fail. That moment counts for all packets
+  together, until the server gives a new one.
+- `now` returns the time on the driver's clock. The server asks for it before and after a write, to count what the write
+  took.
+
+A driver that never waits leaves `limit_wait` empty and returns `None` from `now`.
 
 The write of the safe value arrives in the ordinary handler of the property:
 
@@ -407,7 +424,7 @@ These faults are not covered:
   only, never while a handler waits. Keep handlers short: start long work, and
   answer it later with a [deferred](../api/methods.md#deferred) method.
 - **A blocking driver that ignores its limit.** The author of the driver has to keep to it, as described
-  [above](#in-the-firmware). The compiler only checks that the method is there.
+  [above](#in-the-firmware). The compiler only checks that the methods are there.
 - **What a handler has already taken.** Items in a buffer of the driver and a stream that it started go on. Stop them
   in the steps, or in the handler that gets the safe value.
 - **What is behind a [[mount slot]].** A hold doesn't reach the device that is mounted there: take a hold on that

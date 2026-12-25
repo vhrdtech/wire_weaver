@@ -103,8 +103,10 @@ impl Channel {
     }
 }
 
+// --8<-- [start:holds]
 /// Who holds which channel, with a place for each (`hold_elements`). A firmware keeps it in a `static`.
 pub type ChannelHolds = Holds<{ api_impl::PLACES }>;
+// --8<-- [end:holds]
 
 /// The bench supply: the server state the generated code dispatches to.
 pub struct Server {
@@ -439,6 +441,7 @@ where
     let mut server = Server::new();
     let conn = WsConnection::new(IoSocket::new(incoming));
     let mut buffers = Box::new(WsBuffers::<MAX_MESSAGE_LEN>::new());
+    // --8<-- [start:serve]
     let mut ww_server = ws_server(link_config(), &conn, TokioClock::new(), &mut buffers)
         .with_lifecycle(server.holds);
     let start = Start {
@@ -446,6 +449,7 @@ where
         was_held: false,
     };
     ww_server.on_device_start(start, &mut server).await;
+    // --8<-- [end:serve]
     let mut stop = core::pin::pin!(stop);
     loop {
         let ready = match select(ww_server.wait(), &mut stop).await {

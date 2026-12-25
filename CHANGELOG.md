@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- Book: a page on holds and safe values, shown on the bench supply, whose channels can be held (SRV-118).
 - Holds on trait levels: their declaration, requests and bookkeeping; no level enters its safe state yet (SRV-118, API-85).
 
 ## [0.22.3] - 2026-12-25

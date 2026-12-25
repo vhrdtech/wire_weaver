@@ -161,8 +161,12 @@ the generated constant `PLACES`:
 --8<-- "examples/bench_supply/src/bin/hub_device.rs:holds"
 ```
 
-An array has places for 4 elements unless `hold_elements` in the `ww_codegen!` call says otherwise. An element past
-them can't be held. A device has at most 32 places.
+An array has places for 4 elements unless `hold_elements` in the `ww_codegen!` call says otherwise. A device has at most
+32 places.
+
+The device can't protect an element without a place, so it doesn't let anybody drive one. Such an element refuses a hold
+and every request that changes something, also a write to a property that needs no hold. Reading works. The error names
+the element and `hold_elements`. Where the length of the array is known at build time, too few places fail the build.
 
 The server struct hands out the table's gate. The generated code asks it before it runs a handler, which is how a
 level without its required hold refuses a write, with the [[common error]] `WrongState` and the reason "needs a hold":

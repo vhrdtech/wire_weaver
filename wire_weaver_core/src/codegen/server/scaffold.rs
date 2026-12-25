@@ -4,6 +4,7 @@
 //! Handler names and signatures must stay in sync with `codegen/api_server.rs`.
 use crate::codegen::CodegenBundle;
 use crate::codegen::omit::{Omissions, Omit};
+use crate::codegen::server::levels::Lifecycle;
 use crate::codegen::server::shared::{Receivers, shareable_paths};
 use crate::codegen::ty_def::{TyPos, ty_def};
 use crate::codegen::util::dotted;
@@ -238,6 +239,9 @@ pub fn gen_server_scaffold(
         )?;
     }
 
+    let lifecycle = Lifecycle::collect(api_bundle, &s.omissions, None).map_err(|e| anyhow!(e))?;
+    lifecycle_accessors(&lifecycle, &mut s)?;
+
     let server = &config.server_struct;
     let medium = match &config.medium {
         Some(medium) => format!("medium = {medium:?},\n"),
@@ -271,6 +275,31 @@ pub fn gen_server_scaffold(
     };
     // a static ring per cells level: the control loop or interrupt keeps its writer
     let mut statics = String::new();
+    if lifecycle.is_enabled() {
+        writeln!(
+            statics,
+            "/// Holds of the device's levels (SRV-118), one table for all its servers: give it to each\n\
+             /// `ww_device::Server` with `with_lifecycle(&HOLDS)`, and answer `levels()` of the backend with this\n\
+             /// server. An array of levels has 4 places, `hold_elements = N` in `ww_codegen!` says otherwise.\n\
+             pub static HOLDS: ww_device::lifecycle::Holds<{{ api_impl::PLACES }}> =\n\
+             ww_device::lifecycle::Holds::new();\n"
+        )?;
+        for (name, _) in lifecycle.accessors() {
+            writeln!(
+                statics,
+                "/// The driver `{name}` hands out. No step may block or switch anything on.\n\
+                 pub struct {steps} {{}}\n\n\
+                 impl wire_weaver::lifecycle::Lifecycle for {steps} {{\n\
+                 fn on_host_lost(&mut self, _now: wire_weaver::lifecycle::Instant) -> \
+                 wire_weaver::lifecycle::Step {{\n\
+                 // TODO: one step of the ramp, `Step::Again` until it is over\n\
+                 wire_weaver::lifecycle::Step::Done\n\
+                 }}\n\
+                 }}\n",
+                steps = steps_ident(&name)
+            )?;
+        }
+    }
     if observe {
         writeln!(
             statics,
@@ -390,6 +419,55 @@ pub fn gen_server_scaffold(
         config.no_alloc, config.use_async
     )?;
     Ok(out)
+}
+
+/// What a server with levels that act without their host hands out (SRV-118): its gate, and the driver of each level
+/// with steps.
+fn lifecycle_accessors(lifecycle: &Lifecycle, s: &mut Scaffold<'_>) -> Result<()> {
+    if !lifecycle.is_enabled() {
+        return Ok(());
+    }
+    writeln!(
+        s.handlers,
+        "/// Which levels are held or on their way to the safe state: read before a handler that changes something.\n\
+         fn lifecycle_gate(&self) -> &wire_weaver::lifecycle::Gate {{\n\
+         HOLDS.gate()\n\
+         }}\n"
+    )?;
+    for (name, in_array) in lifecycle.accessors() {
+        let steps = steps_ident(&name);
+        let field = steps.to_case(Case::Snake);
+        let (index, body) = if in_array {
+            writeln!(
+                s.fields,
+                "// TODO: one {steps} per element\n// pub {field}: [{steps}; N],"
+            )?;
+            (
+                ", _index_chain: [ww_client_server::ResourceIndex; 1]",
+                "todo!(\"driver of the element {_index_chain:?}\")".to_string(),
+            )
+        } else {
+            writeln!(
+                s.fields,
+                "/// The driver that brings the level to its safe state\npub {field}: {steps},"
+            )?;
+            ("", format!("&mut self.{field}"))
+        };
+        writeln!(
+            s.handlers,
+            "/// The driver whose steps bring the level to its safe state.\n\
+             fn {name}(&mut self{index}) -> &mut {steps} {{\n\
+             {body}\n\
+             }}\n"
+        )?;
+    }
+    Ok(())
+}
+
+/// The scaffold's driver of the level with the accessor `motor_lifecycle`: `MotorSteps`.
+fn steps_ident(accessor: &str) -> String {
+    let level = accessor.strip_suffix("_lifecycle").unwrap_or(accessor);
+    format!("{level}_steps").to_case(Case::Pascal)
 }
 
 struct Scaffold<'a> {
@@ -1190,6 +1268,34 @@ mod tests {
             introspect: String::new(),
             introspect_compression: String::new(),
         }
+    }
+
+    /// A level with a declaration (SRV-118) brings the table of holds, the gate and a driver for its steps; an API
+    /// without one gets none of it.
+    #[test]
+    fn lifecycle_accessors() {
+        let load = |api: &str, root: &str| {
+            let crate_path = Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../tests")
+                .join(api);
+            let bundle = crate::load(&crate_path, Some(root.into()), false).unwrap();
+            gen_server_scaffold(&bundle, &config(&[]), &CratePaths::default()).unwrap()
+        };
+        let code = load("lifecycle_api", "Bench");
+        for expected in [
+            "pub static HOLDS: ww_device::lifecycle::Holds<{ api_impl::PLACES }>",
+            "fn lifecycle_gate(&self) -> &wire_weaver::lifecycle::Gate {\nHOLDS.gate()",
+            "pub motor_steps: MotorSteps,",
+            "fn motor_lifecycle(&mut self) -> &mut MotorSteps {\n&mut self.motor_steps",
+            "impl wire_weaver::lifecycle::Lifecycle for MotorSteps {",
+        ] {
+            assert!(code.contains(expected), "{expected}: {code}");
+        }
+        // the supply has a hold and no steps
+        assert!(!code.contains("supply_lifecycle"), "{code}");
+        syn::parse_file(&code).unwrap();
+        let without = load("properties_api", "Properties");
+        assert!(!without.contains("lifecycle"), "{without}");
     }
 
     /// `introspect` and `introspect_compression` (INT-16) go into the `ww_codegen!` call, left out when empty.

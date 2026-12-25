@@ -1,5 +1,6 @@
 //! What `wire_version!`, `source_bundle!`, `own_snapshot!` (EVO-91), `type_bundle!` (EVO-114),
-//! `#[derive(Settings)]` (EVO-99), `#[ww_api_root(..)]` (API-80) and `ww_codegen!(.., slot_len = "auto")` (CLT-117) refuse at compile time.
+//! `#[derive(Settings)]` (EVO-99), `#[ww_api_root(..)]` (API-80), `ww_codegen!(.., slot_len = "auto")` (CLT-117)
+//! and a server without the driver of a level's steps (SRV-118) refuse at compile time, and what a wrong `#[safe]` value says (API-85).
 //!
 //! trybuild builds each case in a project of its own, whose generated `Cargo.toml` has no
 //! `[package.metadata.wire_weaver]` and no crate source: it covers wrong arguments and a crate that declares no wire

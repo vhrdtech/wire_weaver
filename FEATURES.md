@@ -351,9 +351,10 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   crate changes the role's `crate::Trait` key.
 - 🚧 **API-85 Declared lifecycle of a level** — `#[lifecycle(hold = .., time = .., steps = ..)]` on a trait or a
   `ww_impl!` says how a level is held and brought to rest, `#[safe(..)]` on a property which value it takes then. Both
-  are in the API model, and `wire_weaver::lifecycle` has the traits. Missing: the generated `Levels`, accessors and
-  checks of required holds, the firmware that stays the same size without a declaration, and the evolution rule for a
-  hold that becomes required. Pointers: `wire_weaver_core/src/transform/lifecycle.rs`, `tests/lifecycle_api`.
+  are in the API model, and `wire_weaver::lifecycle` has the traits. The generated server has `Levels`, the accessors
+  and the checks of holds, and nothing without a declaration. Missing: the evolution rule for a
+  hold that becomes required. Pointers: `wire_weaver_core/src/transform/lifecycle.rs`, `tests/lifecycle_api`,
+  `wire_weaver_core/src/codegen/server/levels.rs`, `tests/lifecycle/src/generated_tests.rs`.
 - 📋 **API-83 `#[ww_trait(gid = N)]`** — A crate whose trait has a registered id must wait for a `ww_global` release
   before its codegen sees the id. Done looks like `#[ww_trait(gid = N)]` in the source, checked against the registry
   or the owner's block file (SRV-103) by `ww api check` and a test. The standard library keeps "code never carries the

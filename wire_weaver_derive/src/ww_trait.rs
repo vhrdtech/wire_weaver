@@ -1,18 +1,19 @@
 use convert_case::{Case, Casing};
-use proc_macro2::{Ident, Span, TokenStream, TokenTree};
+use proc_macro2::{Group, Ident, Span, TokenStream, TokenTree};
 use quote::{ToTokens, quote};
 use std::path::{Path, PathBuf};
+use syn::punctuated::Punctuated;
 use syn::spanned::Spanned;
 use syn::{
     Attribute, Error, Expr, FnArg, GenericArgument, ItemTrait, Lifetime, Lit, Meta, PathArguments,
-    PathSegment, ReturnType, TraitItem, Type, Visibility, parse2,
+    PathSegment, ReturnType, Token, TraitItem, Type, Visibility, parse2,
 };
-use wire_weaver_core::internal::ww_self::ApiBundleOwned;
 use wire_weaver_core::internal::ww_self::errors::error_list_docs;
+use wire_weaver_core::internal::ww_self::{ApiBundleOwned, SafeEvent};
 use wire_weaver_core::internal::{
     DetailError, ErrorListError, KeyedMacroArgs, MountMacroArgs, PropertyAccess, PropertyMacroArgs,
     StreamAndImplMacroArgs, WireVersion, array_index_ty, keys_ident, parse_local_arg,
-    parse_root_args,
+    parse_root_args, safe_const_name,
 };
 use wire_weaver_core::load;
 
@@ -105,6 +106,7 @@ fn ww_trait_inner(
 
     let doc_trait =
         doc_trait(&item_trait, Some(&api_bundle)).map_err(|e| Error::new(Span::call_site(), e))?;
+    let safe_consts = safe_consts(&item_trait)?;
     let full_gid = Ident::new(
         format!("{}_FULL_GID", item_trait.ident)
             .to_case(Case::Constant)
@@ -126,12 +128,78 @@ fn ww_trait_inner(
     let ww_version = crate::crate_paths::ww_version();
     let tokens = quote! {
         #doc_trait
+        #safe_consts
         #[doc = #full_gid_doc]
         pub const #full_gid: #ww_version::FullVersion = #ww_api::full_version!();
         #[doc = #compact_gid_doc]
         pub const #compact_gid: Option<#ww_version::CompactVersion> = #ww_api::compact_version!(#trait_ident);
     };
     Ok((tokens, api_bundle.wire))
+}
+
+/// A const for each value of the trait's `#[safe(..)]` (API-85), `MOTOR_SAFE_ENABLED_LOST: bool = false`, typed as the
+/// property: a value of another type or outside its bounds is an error here, at the value, and the server reads the
+/// consts. The walker checked the attributes' form already.
+fn safe_consts(item_trait: &ItemTrait) -> Result<TokenStream, Error> {
+    let trait_name = item_trait.ident.to_string();
+    let mut consts = TokenStream::new();
+    for item in &item_trait.items {
+        let TraitItem::Macro(item_macro) = item else {
+            continue;
+        };
+        let Some(safe) = item_macro.attrs.iter().find(|a| a.path().is_ident("safe")) else {
+            continue;
+        };
+        if !item_macro.mac.path.is_ident("property") {
+            continue;
+        }
+        let property: PropertyMacroArgs = parse2(item_macro.mac.tokens.clone())?;
+        let name = property.resource_name.to_string();
+        let ty = static_lifetimes(property.ty.to_token_stream());
+        for value in safe.parse_args_with(Punctuated::<Expr, Token![,]>::parse_terminated)? {
+            let (event, value) = match &value {
+                Expr::Assign(assign) => (
+                    assign.left.to_token_stream().to_string(),
+                    assign.right.as_ref(),
+                ),
+                value => ("lost".to_string(), value),
+            };
+            let Some((event, _)) = SafeEvent::NAMED.iter().find(|(_, named)| *named == event)
+            else {
+                continue;
+            };
+            let ident = Ident::new(&safe_const_name(&trait_name, &name, *event), value.span());
+            let doc = format!(
+                "Safe value of `{name}` of [{trait_name}], from its `#[safe(..)]` (API-85)."
+            );
+            consts.extend(quote! {
+                #[doc = #doc]
+                pub const #ident: #ty = #value;
+            });
+        }
+    }
+    Ok(consts)
+}
+
+/// `ty` with every named lifetime `'static`, as the type of a const.
+fn static_lifetimes(ty: TokenStream) -> TokenStream {
+    let mut after_quote = false;
+    ty.into_iter()
+        .map(|token| match token {
+            TokenTree::Ident(ident) if std::mem::take(&mut after_quote) => {
+                TokenTree::Ident(Ident::new("static", ident.span()))
+            }
+            TokenTree::Group(group) => {
+                let mut inner = Group::new(group.delimiter(), static_lifetimes(group.stream()));
+                inner.set_span(group.span());
+                TokenTree::Group(inner)
+            }
+            token => {
+                after_quote = matches!(&token, TokenTree::Punct(p) if p.as_char() == '\'');
+                token
+            }
+        })
+        .collect()
 }
 
 /// The API of the trait `ident` the macro is on. In a crate with several roots (EVO-37) two of them may share a name
@@ -752,6 +820,39 @@ mod tests {
         doc_trait(&syn::parse_str(src).unwrap(), None)
             .unwrap()
             .to_string()
+    }
+
+    /// Each `#[safe(..)]` value becomes a const of the property's type, so that rustc checks type and bounds there.
+    #[test]
+    fn safe_values_are_typed_consts() {
+        let item = syn::parse_str(
+            r#"
+            trait Motor {
+                #[safe(false)]
+                property!(rw enabled: bool);
+                #[safe(lost = Voltage::bounded(0), closed = Voltage::bounded(500))]
+                property!(rw voltage: Voltage);
+                #[safe("")]
+                property!(wo label: &'i str);
+                property!(rw speed: u8);
+            }
+            "#,
+        )
+        .unwrap();
+        let expected = quote! {
+            #[doc = "Safe value of `enabled` of [Motor], from its `#[safe(..)]` (API-85)."]
+            pub const MOTOR_SAFE_ENABLED_LOST: bool = false;
+            #[doc = "Safe value of `voltage` of [Motor], from its `#[safe(..)]` (API-85)."]
+            pub const MOTOR_SAFE_VOLTAGE_LOST: Voltage = Voltage::bounded(0);
+            #[doc = "Safe value of `voltage` of [Motor], from its `#[safe(..)]` (API-85)."]
+            pub const MOTOR_SAFE_VOLTAGE_CLOSED: Voltage = Voltage::bounded(500);
+            #[doc = "Safe value of `label` of [Motor], from its `#[safe(..)]` (API-85)."]
+            pub const MOTOR_SAFE_LABEL_LOST: &'static str = "";
+        };
+        assert_eq!(
+            safe_consts(&item).unwrap().to_string(),
+            expected.to_string()
+        );
     }
 
     #[test]

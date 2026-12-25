@@ -116,6 +116,28 @@ macro_rules! __ww_require_streams {
     };
 }
 
+/// Called by a server of an API whose levels can be held or have safe values (SRV-118): a compile error that says what
+/// to turn on when this crate is built without its `lifecycle` feature.
+#[cfg(feature = "lifecycle")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __ww_require_lifecycle {
+    () => {};
+}
+
+#[cfg(not(feature = "lifecycle"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __ww_require_lifecycle {
+    () => {
+        compile_error!(
+            "this API has `#[lifecycle(..)]` or `#[safe(..)]`, which needs the `lifecycle` feature of ww_client_server \
+             and ww_device: add `features = [\"lifecycle\"]` to the firmware's ww_device dependency (it turns on the \
+             other; hosts have it through `std`)"
+        );
+    };
+}
+
 /// Version of this protocol itself, exchanged and checked during the link setup phase with a remote device.
 pub const FULL_VERSION: FullVersion = full_version!();
 pub const COMPACT_VERSION: CompactVersion = CompactVersion::new(

@@ -41,6 +41,7 @@ pub mod prelude {
 }
 
 pub mod internal {
+    pub use crate::codegen::server::levels::safe_const_name;
     pub use crate::transform::{
         DetailError, ErrorListError, KeyedMacroArgs, MountMacroArgs, PropertyMacroArgs, RootArgs,
         StreamAndImplMacroArgs, array_index_ty, keys_ident, parse_local_arg, parse_root_args,

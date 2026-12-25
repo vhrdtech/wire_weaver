@@ -133,6 +133,9 @@ const DEVICE: u8 = u8::MAX;
 /// [Hold::link] of a hold whose server is gone: any other one runs its action.
 const NO_LINK: u32 = 0;
 
+/// What has a level while its action is on: the words the generated server refuses a write with.
+const SAFE_STATE: &str = "the way to its safe state";
+
 /// The seq of the holds' own writes: any but 0, so that they are answered.
 const OWN_SEQ: u32 = 1;
 
@@ -786,7 +789,7 @@ impl<const PLACES: usize, const BYTES: usize> Holds<PLACES, BYTES> {
     ) -> Answer {
         self.lock(|table| {
             if table.closed {
-                return Answer::InUse(at.spot.place);
+                return Answer::Acting;
             }
             for other in table.spots() {
                 if !(at.spot.covers(&other) || other.covers(&at.spot)) {
@@ -796,8 +799,10 @@ impl<const PLACES: usize, const BYTES: usize> Holds<PLACES, BYTES> {
                     continue;
                 };
                 // a program has one token for all its holds: those over and under each other both stand
-                let foreign = hold.state == State::Open && hold.token != token;
-                if hold.turn != Turn::Idle || foreign {
+                if hold.turn != Turn::Idle {
+                    return Answer::Acting;
+                }
+                if hold.state == State::Open && hold.token != token {
                     return Answer::InUse(other.place);
                 }
             }
@@ -883,9 +888,8 @@ impl<const PLACES: usize, const BYTES: usize> Holds<PLACES, BYTES> {
     ) -> Result<&'s [u8], ShrinkWrapError> {
         let refusal = self.lock(|table| match table.hold(&at.spot) {
             Some(hold) if hold.state == State::Open && hold.token == token => None,
-            Some(hold) if hold.state == State::Open || hold.turn != Turn::Idle => {
-                Some(Answer::InUse(at.spot.place))
-            }
+            Some(hold) if hold.turn != Turn::Idle => Some(Answer::Acting),
+            Some(hold) if hold.state == State::Open => Some(Answer::InUse(at.spot.place)),
             _ => Some(Answer::Required),
         });
         if let Some(refusal) = refusal {
@@ -1012,6 +1016,7 @@ impl<const PLACES: usize, const BYTES: usize> Holds<PLACES, BYTES> {
                 });
             }
             Answer::InUse(place) => return self.ser_in_use(place, seq, scratch),
+            Answer::Acting => HoldRefusal::InUse { by: SAFE_STATE },
             Answer::LeaveNotAllowed => HoldRefusal::LeaveNotAllowed,
             Answer::Required => HoldRefusal::Required,
             Answer::NotSupported => HoldRefusal::NotSupported,
@@ -1198,6 +1203,8 @@ enum Answer {
     NotHeld,
     /// By the one that has this place
     InUse(Place),
+    /// On its way to its safe state
+    Acting,
     LeaveNotAllowed,
     Required,
     NotSupported,

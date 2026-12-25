@@ -31,6 +31,7 @@
 - What a server sends delays a safe state by 100 ms at most; later messages are dropped with `SendError::NoTime` (SRV-118).
 - A server that sleeps is woken when another one takes or ends a hold (SRV-118).
 - A sign of life that arrived while a write went over the end of the hold still counts (SRV-118).
+- A hold asked for during a safe state is refused with "the way to its safe state", not the last holder's name (SRV-118).
 - `client::hold::Held`: when firmware feeds a hold it has on another board (SRV-118).
 - `client::Stream`: plain, counted and reliable streams in a static ring; a full ring counts what it drops (CLT-127).
 - `client::Observed` keeps a property's newest value, `client::Samples` every sample; both open again after a reconnect (CLT-128).

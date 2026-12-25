@@ -111,8 +111,9 @@ knows, so no tool guesses a value.
 ### Levels under a level
 
 A hold covers its level and every level under it. A second program that asks for a level above or below a held one is
-refused with `InUse`, which names the holder. The program with the hold may take such a level too: it uses one secret
-number, its token, for all its holds on a device, and the device compares the tokens.
+refused with `InUse`, which names the holder. The program with the hold may take such a level too. The device tells
+programs apart by a secret number, the token, which a client draws once and uses for all its holds. Two clients that a
+program connects separately have two tokens, so to the device they are two programs: take all holds from one client.
 
 What the declaration means for the levels under it depends on whether they have one of their own:
 
@@ -141,7 +142,14 @@ the time of the slowest one. A device grants no time below 10 ms.
 Through the hub the time stays the same, but a crash is noticed sooner. The hub sees the program's socket close and
 tells the device at once. It never gives a sign of life for a program, so a hub that hangs can't hide a crash.
 
-<!-- GAP(SRV-118): measured bytes of a sign of life and its answer, and the bus load on CAN at 100 ms and 2 s -->
+A sign of life and its answer cost this much on classic CAN and in a packet of USB:
+
+```console
+--8<-- "docs/generated/lifecycle/sign_of_life.txt"
+```
+
+A sign names the level by its path, so each further id in the path adds bytes to it. The load doubles at 500 kbit/s, and
+every held level has its own signs.
 
 ## In the firmware
 
@@ -153,8 +161,12 @@ the generated constant `PLACES`:
 --8<-- "examples/bench_supply/src/bin/hub_device.rs:holds"
 ```
 
-An array has places for 4 elements unless `hold_elements` in the `ww_codegen!` call says otherwise. An element past
-them can't be held. A device has at most 32 places.
+An array has places for 4 elements unless `hold_elements` in the `ww_codegen!` call says otherwise. A device has at most
+32 places.
+
+The device can't protect an element without a place, so it doesn't let anybody drive one. Such an element refuses a hold
+and every request that changes something, also a write to a property that needs no hold. Reading works. The error names
+the element and `hold_elements`. Where the length of the array is known at build time, too few places fail the build.
 
 The server struct hands out the table's gate. The generated code asks it before it runs a handler, which is how a
 level without its required hold refuses a write, with the [[common error]] `WrongState` and the reason "needs a hold":
@@ -287,6 +299,13 @@ python examples/bench_supply_py/hold.py
 The test [`examples/bench_supply_py/tests/test_hold.py`] does the same and then reads the output from a new
 connection.
 
+### From the command line
+
+[`ww hold`](../reference/cli/devices.md#ww-hold) runs any program under a hold, so a shell script is protected too.
+
+[`ww lifecycle test`](../reference/cli/devices.md#ww-lifecycle) tries the protection on a real device. It moves the
+outputs, stops the signs of life on purpose, and compares what the device did with what its API promises for `lost`.
+
 ### Values of the program itself
 
 A program can also give the device values of its own for its loss, such as a lower voltage. The method is
@@ -298,8 +317,9 @@ declared ones win.
 
 The device takes these steps in this order:
 
-1. It drops what the holder still has waiting, such as [[timed requests|timed request]] and values that wait for a
-   [[commit]]. A queued "on" can therefore not undo the safe state.
+1. It drops the writes and calls that still wait for the level, such as [[timed requests|timed request]] and values
+   that wait for a [[commit]], whichever program sent them. A dropped request is answered with `InUse`. A queued "on"
+   can therefore not undo the safe state.
 2. It goes through the levels, children before their parent. A motor ramps down before its supply goes off. A start
    runs the other way round.
 3. In each level it runs the steps, then writes the holder's own values, and then the declared values.
@@ -314,6 +334,7 @@ With several programs on one device, these rules apply:
 |---|---|
 | A viewer closes | Nothing happens. |
 | A second program asks for the hold | It gets `InUse` with the name of the holder. |
+| A person wants a program out | [`ww hub end-hold`](../reference/cli/hub.md#holds) ends a hold taken through the hub, and the device writes the `lost` values. The program may take the level again. |
 | The holder takes a level above or under its own | Both holds stand, and each ends by itself. |
 | Another program writes to a held level | The device takes the write. Only a claim refuses it. |
 | Another program writes after the safe state | Taken where the hold is optional, refused where it is required. |

@@ -8,6 +8,7 @@ pub(crate) mod elf;
 pub(crate) mod explain;
 pub mod hold;
 pub(crate) mod hub;
+pub mod hub_holds;
 pub mod info;
 pub mod introspect;
 pub mod lifecycle;

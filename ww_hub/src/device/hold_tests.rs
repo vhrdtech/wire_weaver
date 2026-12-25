@@ -445,3 +445,20 @@ async fn a_waiting_write_of_a_lost_hold_never_reaches_the_device() {
     let error = format!("{:?}", event.result.expect_err("refused"));
     assert!(error.contains("its hold ended"), "{error}");
 }
+
+/// The PC's own clock stands still while it sleeps, the device's hold time goes on: right after the wake-up nothing
+/// that waited since before goes out.
+#[tokio::test(start_paused = true)]
+async fn a_write_that_waited_while_the_pc_slept_is_refused() {
+    let (mut state, _queues) = two_clients();
+    let slept = Arc::new(Mutex::new(Duration::ZERO));
+    state.holds.locked().sleep_for_test(slept.clone());
+    hold_granted(&mut state);
+    state.request(1, write(7, LEVEL)).unwrap();
+    let on = goes_out(&mut state);
+    assert!(on());
+    *slept.locked() = Duration::from_millis(499);
+    assert!(on(), "a short sleep ends no hold");
+    *slept.locked() = Duration::from_secs(3600);
+    assert!(!on());
+}

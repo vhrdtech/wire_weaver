@@ -162,7 +162,7 @@ impl Target {
     }
 
     /// Whether the request reaches into the claimed resource at `claimed`.
-    pub(crate) fn reaches(&self, claimed: &[u32]) -> bool {
+    fn reaches(&self, claimed: &[u32]) -> bool {
         match self {
             Target::At(path) => path.starts_with(claimed),
             Target::Under(path) => path.starts_with(claimed) || claimed.starts_with(path),

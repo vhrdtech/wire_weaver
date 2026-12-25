@@ -37,7 +37,7 @@ use crate::bus::NodeHold;
 use crate::claims::{self, Target};
 use crate::envelope::{self, Op, Unsolicited};
 use crate::forwards::{self, Fetched, ForwardRx, ForwardTx};
-use crate::holds::{Asked, Held, Holds, Standing};
+use crate::holds::{Acts, Asked, Held, Holds, Standing};
 use crate::tunnel::{Closing, DeviceLinkInfo, TunnelQueue};
 use ww_client_server::target::{self, Access, Place, Unplaced};
 
@@ -787,7 +787,7 @@ impl Device {
         claim: impl FnOnce(&[Standing]) -> R,
     ) -> R {
         let holds = self.holds.locked();
-        claim(&holds.standing(Instant::now(), |place| path_of(place, bundle)))
+        claim(&holds.standing(|place| path_of(place, bundle)))
     }
 
     // spirit-level: allow(lock-held-across) the async state lock keeps requests in seq order into the event loop: seq is assigned and the request sent under one guard
@@ -1433,11 +1433,8 @@ impl State {
         if !matches!(access, Access::Call | Access::Write) {
             return None;
         }
-        // a level or a request that can't be placed may be any
-        holds.check(id, seq, queue, |level| {
-            let level = level.and_then(|level| path_of(level, bundle));
-            level.is_none_or(|level| target.reaches(&level))
-        })
+        let acts = Acts::of(bytes, path_of(&asked.place, bundle));
+        holds.check((id, seq), queue, acts, |level| path_of(level, bundle))
     }
 
     fn stream_open(&mut self, id: u32, seq: u32, bytes: Vec<u8>, path: Vec<u32>) -> Result<(), ()> {

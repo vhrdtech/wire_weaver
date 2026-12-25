@@ -22,6 +22,7 @@ use wire_weaver_client::ww_self::{
     ApiBundleOwned, ApiItemKindOwned, Effects, LifecycleDeclOwned, SafeEvent, ValueOwned,
 };
 use wire_weaver_client::{Commander, DynClient, DynResource, DynResourceKind, Error};
+use ww_plugin::Setting;
 
 /// The name `ww lifecycle` takes a hold by.
 const TEST_HOLDER: &str = "ww test";
@@ -50,7 +51,7 @@ pub(crate) enum LifecycleCommand {
     ///
     ///   ww lifecycle show motor --json
     Show {
-        /// Path to a trait level, e.g. "motor" or "supply\[0\]"
+        /// Path to a trait level, e.g. "motor" or "supply[0]"
         #[arg(value_name = "LEVEL")]
         path: Option<String>,
         /// Print JSON
@@ -67,14 +68,14 @@ pub(crate) enum LifecycleCommand {
     ///
     ///   ww lifecycle test 0B135A01 motor --set speed_target=100
     ///
-    ///   ww lifecycle test 0B135A01 "supply\[0\]" --set voltage=3300 --yes
+    ///   ww lifecycle test 0B135A01 "supply[0]" --set voltage=3300 --yes
+    #[command(override_usage = "ww lifecycle test [OPTIONS] [DEVICE] LEVEL")]
     Test {
-        /// Serial number of the device, or its hub key (usb:VID:PID:SERIAL)
+        /// [DEVICE] LEVEL: the device's serial number or hub key (usb:VID:PID:SERIAL), left out when a flag, variable
+        /// or ww.toml selects it; then the path to a trait level that can be held, e.g. "motor"
+        #[arg(value_name = "TARGET", required = true, num_args = 1..=2)]
         #[arg(add = ArgValueCandidates::new(crate::complete::device_keys))]
-        device: String,
-        /// Path to a trait level that can be held, e.g. "motor"
-        #[arg(value_name = "LEVEL")]
-        path: String,
+        target: Vec<String>,
         /// Write this value under the hold before the signs of life stop, as PROPERTY=VALUE from the level
         #[arg(long, value_name = "PROPERTY=VALUE")]
         set: Vec<String>,
@@ -836,20 +837,79 @@ fn terminal() -> Option<(std::io::BufReader<std::fs::File>, std::fs::File)> {
     Some((std::io::BufReader::new(input), output))
 }
 
+/// Settings that say which device is meant: a `ww` without DEVICE needs one of them, as it drives or holds it.
+const SELECTING: [&str; 10] = [
+    "serial",
+    "label",
+    "product",
+    "manufacturer",
+    "api",
+    "vid_pid",
+    "usb_path",
+    "rtt",
+    "websocket",
+    "can",
+];
+
+/// `[DEVICE] LEVEL` as typed.
+pub(crate) fn device_and_level(target: &[String]) -> Result<(Option<&str>, &str)> {
+    match target {
+        [level] => Ok((None, level)),
+        [device, level] => Ok((Some(device), level)),
+        _ => bail!("expected [DEVICE] LEVEL"),
+    }
+}
+
+/// The serial number in `device`, a serial number or a hub key.
+fn serial_of(device: &str) -> &str {
+    device.rsplit(':').next().unwrap_or(device)
+}
+
+/// Refuses a `device` next to a selection of another one, which would be ignored, and neither of both.
+fn check_target(device: Option<&str>, settings: &[Setting]) -> Result<()> {
+    let Some(device) = device else {
+        if settings.iter().any(|s| SELECTING.contains(&s.key)) {
+            return Ok(());
+        }
+        bail!(
+            "no device named: give DEVICE before LEVEL, or select one with --serial, --websocket, --can, --rtt or \
+             ww.toml"
+        );
+    };
+    let serial = serial_of(device).to_lowercase();
+    // an address takes no serial number; other filters narrow the selection together with DEVICE
+    let other = settings.iter().find(|s| match s.key {
+        "rtt" | "websocket" | "can" => true,
+        "serial" => !serial.contains(&s.value.to_lowercase()),
+        _ => false,
+    });
+    if let Some(other) = other {
+        bail!(
+            "DEVICE {device} and {} from {} select different devices: give one of them",
+            other.key,
+            other.source.describe(other.key)
+        );
+    }
+    Ok(())
+}
+
 /// Connects to the device named `device`, a serial number or a hub key (`usb:VID:PID:SERIAL`), narrowed by the
-/// global device flags.
-pub(crate) async fn connect(run: &Run<'_>, device: &str) -> Result<DynClient> {
+/// global device flags; without one to the device they select.
+pub(crate) async fn connect(run: &Run<'_>, device: Option<&str>) -> Result<DynClient> {
     let selection = run.selection();
     selection.check_connectable()?;
-    let serial = device.rsplit(':').next().unwrap_or(device);
-    let config = selection
-        .client_config()
-        .serial_eq(serial.to_owned())
-        .client_meta(run.meta.clone());
+    check_target(device, &selection.settings)?;
+    let mut config = selection.client_config().client_meta(run.meta.clone());
+    if let Some(device) = device {
+        config = config.serial_eq(serial_of(device).to_owned());
+    }
     let client = DynClient::from_config(config)
         .connect()
         .await
-        .with_context(|| format!("connecting to device {device}{}", selection.list_hint()))?;
+        .with_context(|| {
+            let name = device.unwrap_or("the selected one");
+            format!("connecting to device {name}{}", selection.list_hint())
+        })?;
     selection.check_connected(&client.device_api_info().user_api_version)?;
     Ok(client)
 }
@@ -885,16 +945,16 @@ fn run(run: Run<'_>) -> BoxFuture<'_, Result<Ran>> {
                 Ok(Ran::DONE)
             }
             LifecycleCommand::Test {
-                device,
-                path,
+                target,
                 set,
                 yes,
                 json,
             } => {
-                let client = connect(&run, &device).await?;
+                let (device, path) = device_and_level(&target)?;
+                let client = connect(&run, device).await?;
                 let report = test_level(
                     &client,
-                    &path,
+                    path,
                     &set,
                     &mut |question| confirmed(yes, question, terminal()),
                     &mut |line| eprintln!("{line}"),
@@ -970,6 +1030,24 @@ mod tests {
             assert!(shown.contains(expected), "{expected}: {shown}");
         }
         assert!(!shown.contains("\u{1b}[2J"), "{shown:?}");
+    }
+
+    #[test]
+    fn a_device_is_named_once() {
+        let set = |key, value: &str| Setting {
+            key,
+            value: value.into(),
+            source: ww_plugin::Source::Flag,
+        };
+        let target = ["motor".to_owned()];
+        assert_eq!(device_and_level(&target).unwrap(), (None, "motor"));
+        check_target(Some("usb:c0de:cafe:0B135A01"), &[set("serial", "0b135a")]).unwrap();
+        check_target(None, &[set("websocket", "ws://127.0.0.1/ww")]).unwrap();
+        let both = check_target(Some("sim"), &[set("websocket", "ws://127.0.0.1/ww")]);
+        let both = both.unwrap_err().to_string();
+        assert!(both.contains("--websocket"), "{both}");
+        assert!(check_target(Some("0B135A01"), &[set("serial", "FFFF")]).is_err());
+        assert!(check_target(None, &[set("timeout_ms", "100")]).is_err());
     }
 
     #[test]

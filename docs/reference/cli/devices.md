@@ -198,8 +198,12 @@ anything else needs `--set`.
 **It drives outputs.** It asks at a terminal first, and refuses without one unless `--yes` is given. The outputs are
 left in their safe state. The exit code is 1 when a promise is broken or could not be proven.
 
+`DEVICE` is the device's serial number or hub key. It is left out when a flag, a variable or `ww.toml` selects the
+device, and refused next to a selection of another one. The same holds for `ww hold`.
+
 ```sh
 ww lifecycle test 0B135A01 motor --set speed_target=100
+ww --websocket ws://127.0.0.1:8080/ww lifecycle test motor
 ```
 
 ```text title="ww lifecycle --help"
@@ -216,7 +220,7 @@ ww lifecycle test 0B135A01 motor --set speed_target=100
 
 ## `ww hold` { #ww-hold }
 
-`ww hold DEVICE LEVEL -- CMD` runs any program under a hold, so that a shell script or an old tool is protected too.
+`ww hold [DEVICE] LEVEL -- CMD` runs any program under a hold, so that a shell script or an old tool is protected too.
 `ww` gives the signs of life while the program runs. It ends the hold as closed when the program exits with code 0, and
 as lost otherwise, then exits with the program's code. When `ww` itself dies, the device acts after the hold time.
 

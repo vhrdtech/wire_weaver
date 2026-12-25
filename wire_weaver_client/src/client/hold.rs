@@ -451,7 +451,8 @@ impl PreparedHold {
 /// connection that comes within the time.
 ///
 /// Once it is lost, [alive](Self::alive), [check](Self::check) and every call and write at or under the level through
-/// this connection fail with [Error::HoldLost]; reads go on. Taking the level again opens it.
+/// this connection fail with [Error::HoldLost]; reads go on. Taking the level again opens it. A level under it that this
+/// program holds too stays open for as long as that hold stands.
 /// Requests that wait to be sent then fail too. One that names its place by a global trait the client couldn't find in
 /// the device's API isn't refused, nor is any request after the loss of a hold taken by such a name.
 ///

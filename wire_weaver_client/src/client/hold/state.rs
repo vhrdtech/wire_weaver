@@ -266,7 +266,7 @@ enum Entry {
 impl Default for HoldRegistry {
     fn default() -> Self {
         HoldRegistry(Arc::new(Program {
-            token: HoldToken::from_random(crate::adopt::random_id()),
+            token: HoldToken::from_random(crate::rt::random()),
             known: Mutex::default(),
             lowest: Mutex::new(Priority::HIGHEST),
         }))

@@ -195,6 +195,11 @@ the same table to every link of the device, so that a hold taken over USB counts
 
 The hold times run in the server's own loop, also when no host is connected and when the medium is down.
 
+A host that stops reading must not hold up the safe state. An async server gives up a send that would, and drops the
+link. A `blocking::Server` can't, so its `with_lifecycle` compiles only when the driver implements `LimitWait`. Its one
+method tells the driver how long a write may block. A driver that can wait has to fail a write that takes longer, and
+one that never waits leaves the method empty.
+
 The write of the safe value arrives in the ordinary handler of the property:
 
 ```rust
@@ -276,13 +281,21 @@ too, leave out `auto_feed()` and give the sign from the loop that does the work:
 
 `alive()` fails once the hold is lost. So does the next call or write at or under the level, with `Error::HoldLost`,
 which says when and why the hold ended. Reading still works. Nothing turns on again by itself: the program has to
-take a new hold and switch the output on.
+take a new hold and switch the output on. A call or write that still waits in the client when the hold is lost is not
+sent, and it fails with the same error.
 
 This refusal is a help to the program and no protection. It comes from the client that took the hold, as long as the
 program keeps the `Hold`, and only for calls and writes whose path the client knows. A request that names a trait by
 its global id goes out where the client doesn't know the device's API and so the path. The opening of a stream always
 goes out. The device decides about these: it refuses them where the hold is required, and takes them where it is
 optional.
+
+### A PC that sleeps
+
+A sleeping PC gives no signs of life, so the device ends the hold as lost and writes the safe values. After the wake-up,
+a client on Linux or Windows knows this at once and refuses calls and writes on the level. On macOS the client's clock
+leaves the sleep out, so it learns of the loss only from the first answer to a sign. A write before that answer still
+goes out: the device refuses it where the hold is required, and takes it where it is optional.
 
 ### From Python
 
@@ -382,9 +395,8 @@ These faults are not covered:
   in one task, the safe state waits until the handler returns. Another server of the device takes over only where the
   servers run in tasks of their own and don't share the backend by a lock. Keep handlers short: start long work, and
   answer it later with a [deferred](../api/methods.md#deferred) method.
-- **A blocking driver that a stuck host holds up.** An async server gives up a send that would delay the safe state, and
-  drops the link. A `blocking::Server` can only tell its medium how long it may block (`limit_wait`), so a driver that
-  can block for long has to keep to that.
+- **A blocking driver that ignores its limit.** The author of the driver has to keep to it, as described
+  [above](#in-the-firmware). The compiler only checks that the method is there.
 - **What a handler has already taken.** Items in a buffer of the driver and a stream that it started go on. Stop them
   in the steps, or in the handler that gets the safe value.
 - **What is behind a [[mount slot]].** A hold doesn't reach the device that is mounted there: take a hold on that

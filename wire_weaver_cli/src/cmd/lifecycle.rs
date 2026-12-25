@@ -97,7 +97,7 @@ pub struct LevelView {
     pub terms: Option<TermsView>,
     /// Name of the program that holds it.
     pub holder: Option<String>,
-    /// What is written at each event, in the order of [EVENTS].
+    /// What is written at each event: closed, lost, going down, start.
     pub events: Vec<EventView>,
     /// What the steps do and their limit, as the API says it.
     pub steps: Option<String>,

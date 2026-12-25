@@ -550,7 +550,8 @@ pub enum ClaimError<'i> {
     BadPath,
     /// The resource isn't marked `#[claim]` in the device's API
     NotClaimable,
-    /// Another program holds a claim on this resource
+    /// Another program holds a claim on this resource, or has a hold (SRV-118) at, above or under it: then `claim`
+    /// has id 0, the held level's path, and the program that holds it
     InUse { claim: ClaimEntry<'i> },
     /// Another program holds a claim on a resource above or below this one, or one sharing its pins or peripherals
     Overlap { claim: ClaimEntry<'i> },

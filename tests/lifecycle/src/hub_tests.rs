@@ -2,10 +2,12 @@
 //! whether the hub or the hold time ended a hold.
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use tests_common::TestDevice;
-use tokio::sync::mpsc;
+use tokio::sync::{broadcast, mpsc};
 use wire_weaver::shrink_wrap::{DeserializeShrinkWrapOwned, UNib32};
 use wire_weaver_client::hub::HubClient;
 use wire_weaver_client::{
@@ -42,8 +44,7 @@ impl Program {
         let config = ClientConfig::new()
             .hub_device_at(socket, key)
             .resolver(tests_common::resolver())
-            .client_meta(ClientMeta::new().program(name.to_string()))
-            .traits_only();
+            .client_meta(ClientMeta::new().program(name.to_string()));
         PreparedConnection::<Program>::new(config)
             .connect()
             .await
@@ -57,11 +58,15 @@ impl Program {
 }
 
 /// The hold requests that reached the device, as they came.
-struct Seen(mpsc::UnboundedReceiver<String>);
+struct Seen {
+    requests: mpsc::UnboundedReceiver<String>,
+    /// The device gets no hold request any more, they are only written down
+    deaf: Arc<AtomicBool>,
+}
 
 impl Seen {
     async fn next(&mut self) -> String {
-        tokio::time::timeout(HANG, self.0.recv())
+        tokio::time::timeout(HANG, self.requests.recv())
             .await
             .expect("a hold request in time")
             .expect("the device runs")
@@ -76,7 +81,12 @@ fn start_device(path: &str) -> (TestDevice, Seen) {
         lifecycle_api::BENCH_WIRE_VERSION,
         tests_common::api!(api_impl),
     );
-    let (tx, seen) = mpsc::unbounded_channel();
+    let (tx, requests) = mpsc::unbounded_channel();
+    let deaf = Arc::new(AtomicBool::new(false));
+    let seen = Seen {
+        requests,
+        deaf: deaf.clone(),
+    };
     device.filter_requests(move |bytes| {
         if let Ok(request) = RequestOwned::from_ww_bytes_owned(bytes)
             && let RequestKindOwned::Hold { op } = request.kind
@@ -89,10 +99,11 @@ fn start_device(path: &str) -> (TestDevice, Seen) {
             };
             // a test that is over doesn't look any more
             _ = tx.send(name);
+            return deaf.load(Ordering::Relaxed);
         }
         false
     });
-    (device, Seen(seen))
+    (device, seen)
 }
 
 fn hub_config(dir: &Path, version: &str) -> HubConfig {
@@ -159,11 +170,31 @@ impl Bench {
             .expect("connect to the hub API")
     }
 
+    /// Another hub takes the devices and the programs over.
+    async fn hand_over(&mut self) {
+        let next = Bound::take_over(hub_config(&self.dir, "9.0.0")).await;
+        let next = next.unwrap().expect("took over");
+        let shutdown = std::mem::replace(&mut self.shutdown, next.shutdown_handle());
+        drop(shutdown);
+        let old = std::mem::replace(&mut self.hub, tokio::spawn(next.run()));
+        assert_eq!(old.await.unwrap(), Exit::Handover);
+    }
+
     async fn stop(self) {
         self.shutdown.shutdown();
         self.hub.await.unwrap();
         let _ = std::fs::remove_dir_all(&self.dir);
     }
+}
+
+async fn reconnected(events: &mut broadcast::Receiver<ConnectionEvent>) {
+    let back = async {
+        while !matches!(
+            events.recv().await.expect("events open"),
+            ConnectionEvent::Reconnected { .. }
+        ) {}
+    };
+    tokio::time::timeout(HANG, back).await.expect("reconnected");
 }
 
 /// A program on a runtime of its own takes the hold and dies: its socket closes, and it says nothing before.
@@ -176,11 +207,11 @@ fn take_and_die(socket: String, key: String) {
             .unwrap();
         let program = runtime.block_on(async {
             let program = Program::connect(socket, key, "killed").await;
-            program.motor().take().await.expect("take the hold");
-            program
+            let hold = program.motor().take().await.expect("take the hold");
+            (program, hold)
         });
         runtime.shutdown_background();
-        // its drop would say goodbye to an event loop that is gone
+        // a dropped hold ends by itself: a killed program says nothing
         std::mem::forget(program);
     });
     program.join().expect("the program took the hold");
@@ -237,24 +268,50 @@ async fn a_handover_ends_no_hold() {
     let mut events = program.cmd.connection_events();
     let hold = program.motor().take().await.unwrap();
 
-    let next = Bound::take_over(hub_config(&bench.dir, "9.0.0")).await;
-    let next = next.unwrap().expect("took over");
-    let shutdown = std::mem::replace(&mut bench.shutdown, next.shutdown_handle());
-    drop(shutdown);
-    let old = std::mem::replace(&mut bench.hub, tokio::spawn(next.run()));
-    assert_eq!(old.await.unwrap(), Exit::Handover);
-
-    let back = async {
-        while !matches!(
-            events.recv().await.expect("events open"),
-            ConnectionEvent::Reconnected { .. }
-        ) {}
-    };
-    tokio::time::timeout(HANG, back).await.expect("reconnected");
+    bench.hand_over().await;
+    reconnected(&mut events).await;
+    // the next hub knows of no hold yet: a claim that comes first doesn't keep the holder out
+    let hub = bench.hub().await;
+    let claim = hub
+        .claims()
+        .claim(bench.key.clone(), vec![], "calibration".into(), None);
+    claim.call().await.unwrap();
     // the same hold through the next hub
     hold.feed().send().await.unwrap();
     assert_eq!(bench.seen.next().await, "take");
     assert_eq!(bench.seen.next().await, "feed", "no end before it");
+    bench.stop().await;
+}
+
+/// The next hub never saw the take: the sign of life tells it whose hold it is.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_program_killed_after_a_handover_loses_its_hold() {
+    let mut bench = Bench::start("later");
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(1)
+        .enable_all()
+        .build()
+        .unwrap();
+    let (socket, key) = (bench.socket(), bench.key.clone());
+    let program = runtime.spawn(async move {
+        let program = Program::connect(socket, key, "killed").await;
+        let hold = program.motor().take().await.expect("take the hold");
+        (program, hold)
+    });
+    let (program, hold) = program.await.unwrap();
+    assert_eq!(bench.seen.next().await, "take");
+    let mut events = program.cmd.connection_events();
+    // from here on the device answers no hold request: the hold time may be over, and no test asks the clock
+    bench.seen.deaf.store(true, Ordering::Relaxed);
+    bench.hand_over().await;
+    reconnected(&mut events).await;
+    let feed = hold.feed();
+    runtime.spawn(async move { feed.send().await });
+    assert_eq!(bench.seen.next().await, "feed", "through the next hub");
+    // a dropped hold ends by itself: a killed program says nothing
+    std::mem::forget((program, hold));
+    runtime.shutdown_background();
+    assert_eq!(bench.seen.next().await, "end Lost", "from the hub");
     bench.stop().await;
 }
 
@@ -288,6 +345,29 @@ async fn a_person_ends_a_holder() {
         let e = format!("{:?}", ended.expect_err("no such hold"));
         assert!(e.contains("UnknownHold"), "{e}");
     }
+    bench.stop().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_claim_never_goes_over_a_hold() {
+    let mut bench = Bench::start("over");
+    let program = bench.program("holder").await;
+    let hub = bench.hub().await;
+    let key = bench.key.clone();
+    let hold = program.motor().take().await.unwrap();
+    let claims = hub.claims();
+    let claim = || claims.claim(key.clone(), vec![], "calibration".into(), None);
+    let lend = claims.lend(key.clone(), "update".into(), None);
+    for refused in [claim().call().await, lend.call().await] {
+        let e = format!("{:?}", refused.expect_err("the program has a hold"));
+        assert!(e.contains("InUse") && e.contains("holder"), "{e}");
+    }
+    hold.feed().send().await.unwrap();
+    hold.end(HoldEnd::Closed).send().await.unwrap();
+    assert_eq!(bench.seen.next().await, "take");
+    assert_eq!(bench.seen.next().await, "feed", "the hold goes on");
+    assert_eq!(bench.seen.next().await, "end Closed");
+    claim().call().await.expect("nobody holds it any more");
     bench.stop().await;
 }
 

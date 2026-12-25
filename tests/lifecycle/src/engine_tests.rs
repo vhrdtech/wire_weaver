@@ -653,9 +653,9 @@ impl<Q: TimedRequests> Device<Q> {
 
     fn values(&mut self, host: u8, at: &[u32], token: u64, writes: &[(&[u32], &[u8])]) -> Answer {
         let paths: Vec<Vec<_>> = writes.iter().map(|(path, _)| indices(path)).collect();
-        let writes: Vec<_> = paths.iter().zip(writes);
-        let writes: Vec<_> = writes
-            .into_iter()
+        let writes: Vec<_> = paths
+            .iter()
+            .zip(writes)
             .map(|(path, (_, value))| HeldWrite {
                 path: RefVec::Slice { slice: path },
                 value: RefVec::Slice { slice: value },
@@ -768,13 +768,13 @@ fn plain(seq: u32, path: &[u32], kind: PlainKind<'_>) -> Vec<u8> {
     request.unwrap().to_vec()
 }
 
-fn hold(seq: u32, at: &[u32], op: &HoldOp<'_>) -> Vec<u8> {
+pub(crate) fn hold(seq: u32, at: &[u32], op: &HoldOp<'_>) -> Vec<u8> {
     let mut buf = [0; 256];
     let request = write_hold(&mut buf, seq, Priority::NORMAL, &indices(at), op);
     request.unwrap().to_vec()
 }
 
-fn take(token: u64, who: &str) -> HoldOp<'_> {
+pub(crate) fn take(token: u64, who: &str) -> HoldOp<'_> {
     HoldOp::Take {
         token: HoldToken::from_random(token),
         time: None,
@@ -1662,7 +1662,7 @@ fn another_server_acts_for_one_that_is_gone() {
 // The blocking server
 
 /// Takes every packet.
-struct NoSink;
+pub(crate) struct NoSink;
 
 impl blocking::PacketSink for NoSink {
     type Error = ();
@@ -1673,10 +1673,10 @@ impl blocking::PacketSink for NoSink {
     }
 }
 
-type BlockingServer = blocking::Server<'static, NoSink, (), WithHolds<NoTimed>>;
+pub(crate) type BlockingServer = blocking::Server<'static, NoSink, (), WithHolds<NoTimed>>;
 
-fn blocking_device() -> (BlockingServer, Board) {
-    let holds = new_holds();
+/// A blocking server with `holds`, whatever backend it is given.
+pub(crate) fn blocking_server(holds: &'static dyn HoldTable) -> BlockingServer {
     let server = blocking::Server::new(
         config(),
         NoSink,
@@ -1685,16 +1685,30 @@ fn blocking_device() -> (BlockingServer, Board) {
         leak([0; 512]),
         leak([0; 512]),
     );
-    (server.with_lifecycle(holds), Board::new(holds.gate()))
+    server.with_lifecycle(holds)
 }
 
-fn receive(server: &mut BlockingServer, board: &mut Board, ms: u64, message: &Message<'_>) {
+fn blocking_device() -> (BlockingServer, Board) {
+    let holds = new_holds();
+    (blocking_server(holds), Board::new(holds.gate()))
+}
+
+pub(crate) fn receive(
+    server: &mut BlockingServer,
+    board: &mut impl WireWeaverApiBackend<Medium = ()>,
+    ms: u64,
+    message: &Message<'_>,
+) {
     let mut buf = [0; 512];
     let (kind, payload) = message.encode(&mut buf).unwrap();
     server.on_message(Instant::from_millis(ms), kind, payload, board);
 }
 
-fn blocking_link_up(server: &mut BlockingServer, board: &mut Board, ms: u64) {
+pub(crate) fn blocking_link_up(
+    server: &mut BlockingServer,
+    board: &mut impl WireWeaverApiBackend<Medium = ()>,
+    ms: u64,
+) {
     server.on_transport_up(Instant::from_millis(ms));
     let hello = Hello::new(Role::Host, ww_client_server::GENERATION, 5);
     receive(server, board, ms, &Message::Hello(hello));

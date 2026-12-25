@@ -48,8 +48,8 @@ use wire_weaver::lifecycle::{
     ResetCause, SAFE_PATH_LEN_MAX, Start, Step,
 };
 use wire_weaver::shrink_wrap::{
-    BufWriter, DeserializeShrinkWrap, Error as ShrinkWrapError, RefVec, RefVecBuilder, UNib32,
-    UVlq32,
+    BufWriter, DeserializeShrinkWrap, Error as ShrinkWrapError, RefVec, RefVecBuilder,
+    SerializeShrinkWrap, UNib32, UVlq32,
 };
 use wire_weaver::{ConnectionId, Priority};
 use ww_client_server::builder::{PlainKind, write_request};
@@ -1102,7 +1102,7 @@ fn declared_values<'l>(
                 },
                 value: RefVec::Slice { slice: value.value },
             };
-            writes.push(&mut wr, &write)?;
+            writes.push_with(&mut wr, |wr| write.ser_shrink_wrap(wr))?;
         }
     }
     writes.finish(&mut wr)?;
@@ -1688,7 +1688,6 @@ mod tests {
 
     use wire_weaver::WireWeaverApiBackend;
     use wire_weaver::lifecycle::SafeValue;
-    use wire_weaver::shrink_wrap::SerializeShrinkWrap;
     use ww_client_server::hold::write_hold;
     use ww_client_server::ww_si::Fixed;
     use ww_client_server::{Event as Answered, EventKind, resource_path};

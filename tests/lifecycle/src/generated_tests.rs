@@ -1,6 +1,7 @@
-//! What `ww_codegen!` generates for levels with a declaration, on the server alone: no link and no holds behind it,
-//! the tests set the gate as `ww_device::lifecycle` does.
+//! What `ww_codegen!` generates for levels with a declaration. Most tests have the server alone and set the gate as
+//! `ww_device::lifecycle` does; the last ones put it behind a device's link and holds, on a clock set by hand.
 
+use crate::engine_tests::{BlockingServer, blocking_link_up, blocking_server, hold, receive, take};
 use crate::generated_server::{Machine, api_impl};
 use lifecycle_api::Percent;
 use wire_weaver::lifecycle::{
@@ -10,13 +11,15 @@ use wire_weaver::prelude::*;
 use wire_weaver::shrink_wrap::either_any_vec::EitherAnyVec;
 use wire_weaver::shrink_wrap::tail_bytes::TailBytes;
 use wire_weaver::shrink_wrap::{
-    BufReader, RefBox, SerializeShrinkWrap, UNib32, UVlq32, UVlq32Backfill,
+    BufReader, RefBox, SerializeShrinkWrap, UNib32, UVlq32, UVlq32Backfill, UVlq64,
 };
+use ww_client_server::stream::StreamCursor;
 use ww_client_server::timed::AT_ONCE;
 use ww_client_server::{
     ErrorOwned, EventKindOwned, EventOwned, MultiArgs, MultiIndex, PathKind, Priority, Request,
     RequestKind, err_seq, resource_path,
 };
+use ww_device::ww_link::Message;
 use ww_si::Millis;
 
 const MOTOR: u32 = 0;
@@ -433,4 +436,96 @@ fn a_step_runs_the_driver_of_its_level() {
     assert_eq!(m.step(place(MOTOR_PLACE), START, now), Step::Done);
     assert_eq!(m.step(place(AXIS_0_PLACE), Event::Lost, now), Step::Done);
     assert_eq!(m.ramp.speed, 10);
+}
+
+/// The machine behind a device's link and holds. The clock moves only when a test says so.
+struct Device {
+    server: BlockingServer,
+    machine: Machine,
+    now: u64,
+}
+
+impl Device {
+    fn new() -> Self {
+        let mut machine = Machine::new();
+        let mut server = blocking_server(machine.holds());
+        blocking_link_up(&mut server, &mut machine, 100);
+        Device {
+            server,
+            machine,
+            now: 100,
+        }
+    }
+
+    fn send(&mut self, bytes: &[u8]) {
+        let message = Message::Data { channel: 0, bytes };
+        receive(&mut self.server, &mut self.machine, self.now, &message);
+    }
+
+    fn take_axis(&mut self, index: u32, token: u64, who: &str) {
+        self.send(&hold(1, &[AXIS, index], &take(token, who)));
+        let place = place(AXIS_0_PLACE + index as u8);
+        assert!(self.machine.lifecycle_gate().is_held(place), "{who}");
+    }
+
+    /// Lets the hold time of the axes run out, without a sign of life.
+    fn lose_the_holder(&mut self) {
+        self.now += 1000;
+        let now = Instant::from_millis(self.now);
+        self.server.poll_timed(now, &mut self.machine);
+        assert!(!self.machine.lifecycle_gate().any_held());
+    }
+}
+
+/// The declared safe value goes to the handler of the staged property at once, what the lost program staged never.
+#[test]
+fn a_lost_holds_staged_value_is_never_applied() {
+    let mut d = Device::new();
+    d.take_axis(0, 1, "first");
+    let write = |value| {
+        let data = bytes(&percent(value));
+        let data = TailBytes(&data);
+        request([AXIS, 0, SPEED], RequestKind::Write { data })
+    };
+    let commit = request([], RequestKind::Commit);
+    // a commit under the hold does apply
+    d.send(&write(30));
+    d.send(&commit);
+    assert_eq!(d.machine.ran(), ["axis[0].speed 30"]);
+
+    d.send(&write(40));
+    d.lose_the_holder();
+    assert_eq!(d.machine.ran(), ["axis[0].speed 0"]);
+    d.send(&commit);
+    // the gate is open again for the next program: only the value's absence keeps the axis still
+    d.take_axis(0, 2, "second");
+    d.send(&commit);
+    assert!(d.machine.ran().is_empty());
+}
+
+#[test]
+fn a_lost_holds_late_sink_item_is_not_taken() {
+    let mut d = Device::new();
+    d.take_axis(0, 1, "first");
+    let open = RequestKind::StreamOpen {
+        resume: Some(StreamCursor {
+            session: UVlq32(1),
+            pos: UVlq64(0),
+        }),
+        max_age: None,
+        raw: false,
+        args: TailBytes(&[]),
+    };
+    d.send(&request([AXIS, 0, PLAN], open));
+    let item = |pos, data| request([AXIS, 0, PLAN], RequestKind::sink_write(1, pos, data));
+    d.send(&item(0, &[5]));
+    assert_eq!(d.machine.ran(), ["axis[0].plan [5]"]);
+
+    d.lose_the_holder();
+    assert_eq!(d.machine.ran(), ["axis[0].speed 0"]);
+    assert!(!d.machine.plan[0].is_open());
+    d.send(&item(1, &[6]));
+    d.take_axis(0, 2, "second");
+    d.send(&item(1, &[6]));
+    assert!(d.machine.ran().is_empty());
 }

@@ -2,6 +2,8 @@
 //! link, made by the [TapSource] of [ClientConfig::tap](crate::ClientConfig::tap); without one nothing is copied.
 //! `Command::RegisterTracer`'s [TraceEvent]s come from the same place. `ww_tap_decoder` (in the ww_tools repository)
 //! reads the tap's records back: it links frames to messages, pairs replies with requests and counts statistics.
+//!
+//! Messages come without the token of a hold (SRV-118), [Tap::frame]s are as they are on the wire.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -12,8 +14,11 @@ pub use ww_tap::{Dir, LinkEvent, Session, Tap};
 
 use crate::tracing::TraceEvent;
 
+mod blank;
 #[cfg(test)]
 mod tests;
+
+pub(crate) use blank::without_token;
 
 /// Makes the [Tap] of each link a client opens, [ClientConfig::tap](crate::ClientConfig::tap).
 #[derive(Clone)]
@@ -258,6 +263,7 @@ impl Tap for ClientTap {
     }
 
     fn message(&mut self, dir: Dir, kind: u8, bytes: &[u8]) {
+        let bytes = &*without_token(kind, bytes);
         let mut st = self.state();
         st.call(&self.0, |tap| {
             if tap.wants_messages() {

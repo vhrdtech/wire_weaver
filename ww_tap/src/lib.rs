@@ -32,6 +32,9 @@ pub enum Dir {
 /// Where a transport reports what crosses the link it serves; one per link, see the [crate docs](crate).
 pub trait Tap {
     /// Whether frames are wanted at all: a transport skips the work around [Tap::frame] when false.
+    ///
+    /// Frames are the raw bytes of the link: a recording of them holds the tokens of open holds (`HoldToken`), and who
+    /// reads it can feed or end such a hold while it is open. Messages come without them from a host's client.
     fn wants_frames(&self) -> bool {
         true
     }

@@ -395,7 +395,11 @@ async fn tx_task<T: Transport>(
                         warn!("Send without transport, dropping");
                         continue;
                     };
-                    trace!("tx msg kind={kind} len={}: {message:02x?}", message.len());
+                    trace!(
+                        "tx msg kind={kind} len={}: {:02x?}",
+                        message.len(),
+                        crate::tap::without_token(kind, &message)
+                    );
                     if tap.wants_messages() {
                         tap.message(Dir::Tx, kind, &message);
                     }

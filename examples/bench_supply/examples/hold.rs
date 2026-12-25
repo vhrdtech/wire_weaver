@@ -5,7 +5,6 @@
 //! `-- ws://ADDRESS:8081/ww` against another. Ctrl-C ends the hold in order.
 
 use std::io::Write;
-use std::time::Duration;
 
 use anyhow::Result;
 use bench_supply::BenchSupply;
@@ -55,12 +54,11 @@ pub async fn soak(device: &BenchSupply, rounds: usize, out: &mut impl Write) -> 
     let channel = device.channel(0);
     // --8<-- [start:feed]
     let hold = channel.hold("soak test").take().await?;
-    let pause = Duration::from_millis(hold.time().get().into()) / 3;
     for _ in 0..rounds {
         let measured = channel.read_measured().read().await?;
         writeln!(out, "{}", measured.voltage)?;
         hold.alive().await?;
-        tokio::time::sleep(pause).await;
+        tokio::time::sleep(hold.feed_every()).await;
     }
     hold.end(HoldEnd::Closed).send().await?;
     // --8<-- [end:feed]

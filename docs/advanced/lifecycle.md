@@ -280,8 +280,9 @@ take a new hold and switch the output on.
 
 This refusal is a help to the program and no protection. It comes from the client that took the hold, as long as the
 program keeps the `Hold`, and only for calls and writes whose path the client knows. A request that names a trait by
-its global id goes out, and so does the opening of a stream. The device decides about these: it refuses them where the
-hold is required, and takes them where it is optional.
+its global id goes out where the client doesn't know the device's API and so the path. The opening of a stream always
+goes out. The device decides about these: it refuses them where the hold is required, and takes them where it is
+optional.
 
 ### From Python
 

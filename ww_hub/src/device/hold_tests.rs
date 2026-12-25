@@ -143,7 +143,7 @@ fn a_stream_close_is_not_the_clients_own() {
 fn a_person_ends_a_holder() {
     let (mut state, _queues) = two_clients();
     hold_granted(&mut state);
-    let id = state.holds.list()[0].id;
+    let id = state.holds.locked().list()[0].id;
 
     let (done, mut ended) = oneshot::channel();
     state.on_message(ToDevice::EndHold { id, done }).unwrap();
@@ -158,7 +158,7 @@ fn a_person_ends_a_holder() {
         .on_forwarded(Forwarded::Reply { tag, event, last })
         .unwrap();
     assert_eq!(ended.try_recv().unwrap(), Ok(()));
-    assert!(state.holds.list().is_empty());
+    assert!(state.holds.locked().list().is_empty());
 
     let (done, mut ended) = oneshot::channel();
     state.on_message(ToDevice::EndHold { id, done }).unwrap();
@@ -170,7 +170,7 @@ fn a_person_ends_a_holder() {
 fn an_end_without_an_answer_is_told() {
     let (mut state, _queues) = two_clients();
     hold_granted(&mut state);
-    let id = state.holds.list()[0].id;
+    let id = state.holds.locked().list()[0].id;
     let (done, mut ended) = oneshot::channel();
     state.on_message(ToDevice::EndHold { id, done }).unwrap();
     let tag = answered_tag(&sent(&mut state)[0]);
@@ -180,7 +180,7 @@ fn an_end_without_an_answer_is_told() {
         .unwrap();
     let no_answer = Err(EndHoldErrorOwned::NoAnswer);
     assert_eq!(ended.try_recv().unwrap(), no_answer);
-    assert_eq!(state.holds.list().len(), 1, "it may be open still");
+    assert_eq!(state.holds.locked().list().len(), 1, "it may be open still");
 }
 
 /// Whether the hub itself asks for the device's API, as its clock sync does of each device it opens.
@@ -263,4 +263,63 @@ async fn a_hub_that_exits_ends_no_hold() {
     bench.leave(program).await;
     bench.request(viewer, write(1, VIEWERS)).await;
     assert_eq!(bench.written().await.1, Some(VIEWERS), "no end before");
+}
+
+/// A stream opened before the take still waits in the hub: it would go out after the end.
+#[test]
+fn a_queued_stream_open_is_dropped_too() {
+    let (mut state, _queues) = two_clients();
+    let kind = RequestKindOwned::StreamOpen {
+        resume: None,
+        max_age: None,
+        raw: false,
+        args: wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned(vec![]),
+    };
+    let open = envelope::request(&[PROPERTY], Priority::LOWEST, kind).unwrap();
+    let (_, rest) = envelope::split_seq(&open).unwrap();
+    state.request(1, envelope::with_seq(1, rest)).unwrap();
+    let tag = answered_tag(&sent(&mut state)[0]);
+    assert!(!direct_tags(1).contains(&tag), "the hub keeps count of it");
+    hold_granted(&mut state);
+    state.leave(1).unwrap();
+    let dropped = |command: &Command| match command {
+        Command::ForwardGone { tags } => tags.contains(&tag),
+        _ => false,
+    };
+    assert!(sent(&mut state).iter().any(dropped));
+}
+
+/// A request keeps the state while the device takes nothing: a claim or a lend doesn't wait for it.
+#[tokio::test]
+async fn a_claim_meets_the_holds_of_a_device_that_takes_nothing() {
+    let (mut bench, _flood) = Bench::new("hold_stuck").await;
+    let [program, _] = IDS;
+    bench.request(program, hold(1, LEVEL, take(TOKEN))).await;
+    assert_eq!(bench.written().await.1, None, "the take");
+    let device = &bench.device.device;
+    let _stuck = device.state.lock().await;
+    let seen = device.with_holds(None, |holds| holds.len());
+    assert_eq!(seen, 1);
+}
+
+/// The hub didn't hear the grant: it asks the device for the terms, once.
+#[test]
+fn the_time_of_a_hold_known_by_its_feed_is_asked() {
+    let (mut state, _queues) = two_clients();
+    let feed = || hold(1, LEVEL, HoldOpOwned::Feed { token: TOKEN });
+    let held = |state: &mut State| {
+        state.request(1, feed()).unwrap();
+        let tag = answered_tag(&sent(state)[0]);
+        let event = answer(1, &HoldState::Held);
+        let last = true;
+        state
+            .on_forwarded(Forwarded::Reply { tag, event, last })
+            .unwrap();
+        sent(state)
+    };
+    let asked = held(&mut state);
+    let request = Request::from_ww_bytes(forwarded(&asked[0]).0).unwrap();
+    let op = request.kind.hold().expect("about a hold");
+    assert!(matches!(op, ww_client_server::hold::HoldOp::Describe));
+    assert!(held(&mut state).is_empty(), "asked already");
 }

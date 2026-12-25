@@ -27,6 +27,7 @@
 
 use core::convert::Infallible;
 use core::marker::PhantomData;
+use core::time::Duration;
 
 use wire_weaver::shrink_wrap::DeserializeShrinkWrap;
 use ww_client_core::{Span, Transmit};
@@ -41,7 +42,7 @@ use super::answer::{Returned, decode, returned};
 use super::error::Failure;
 use super::session::{Event, Prepared, Request, Session};
 use super::{CallError, DisconnectCause, LINK_MESSAGE_LEN_MAX, LinkConfig};
-use crate::blocking::PacketSink;
+use crate::blocking::{LimitWait, PacketSink};
 use crate::fmt::{debug, warn};
 use crate::transport::{RxFramer, TxFramer};
 use crate::{FrameMeta, Instant, Priority, RxBuffer};
@@ -94,6 +95,12 @@ impl<S: PacketSink, R> PacketSink for Duplex<S, R> {
         meta: FrameMeta<OutOfBand<S::Framing>>,
     ) -> Result<(), S::Error> {
         self.sink.write_frame(frame, meta)
+    }
+}
+
+impl<S: LimitWait, R> LimitWait for Duplex<S, R> {
+    fn limit_wait(&mut self, limit: Option<Duration>) {
+        self.sink.limit_wait(limit);
     }
 }
 

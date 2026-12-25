@@ -24,6 +24,7 @@
 //! [Server::timed_timeout].
 
 use core::ops::Range;
+use core::time::Duration;
 
 use wire_weaver::{
     BlockingMessageSink, CallContext, ConnectionId, EventBuffer, EventWriter, Peer, Priority,
@@ -82,15 +83,6 @@ pub trait PacketSink {
     /// does not read, so that the device notices a host that is gone without disconnecting.
     fn write_packet(&mut self, packet: &[u8]) -> Result<(), Self::Error>;
 
-    /// How long the next packets may block, `None` for as long as the medium likes: a device with holds needs its loop
-    /// back in time for the safe state (SRV-118). Called before each packet by a server `with_lifecycle`.
-    ///
-    /// Nothing by default, for media that never block for long. One that can has to fail after `limit`: a host that no
-    /// longer reads holds up the safe state otherwise.
-    fn limit_wait(&mut self, limit: Option<core::time::Duration>) {
-        let _ = limit;
-    }
-
     /// Write one frame of the framer with what goes beside its bytes, in the medium's metadata (a CAN identifier).
     /// [write_packet](Self::write_packet) by default, for media without any.
     fn write_frame(
@@ -101,6 +93,18 @@ pub trait PacketSink {
         let _ = meta;
         self.write_packet(frame)
     }
+}
+
+/// A medium whose writes end in time, which `with_lifecycle` of the blocking [Server] asks for: a host that no longer
+/// reads must not hold up the safe state (SRV-118).
+///
+/// Implement it for the [PacketSink], or for the driver under a [CanSink](crate::can::CanSink) or
+/// [BlockingUartSink](crate::uart::BlockingUartSink). It has no default on purpose: a driver that can wait keeps the
+/// limit and fails a write that takes longer, one that never waits has an empty body and says why.
+pub trait LimitWait {
+    /// How long each write that follows may block, `None` for as long as the driver likes. The server calls it before
+    /// each packet.
+    fn limit_wait(&mut self, limit: Option<Duration>);
 }
 
 /// A blocking [PacketSink] of a medium that numbers its hosts: `K` is the key of one ([Senders::Host]). Each sink is
@@ -262,12 +266,15 @@ impl<'a, P: PacketSink, M: Copy, Q, H, S: Senders, const N: usize> Server<'a, P,
     /// The safe state needs [poll_timed](Self::poll_timed) at [timed_timeout](Self::timed_timeout), also while the
     /// medium is down. Call it only after everything that was received is fed in: a hold whose time is over ends
     /// there, and a sign of life that still waits would come too late.
+    ///
+    /// The sink says how it keeps a write from waiting too long, see [LimitWait].
     #[cfg(feature = "lifecycle")]
     pub fn with_lifecycle(
         self,
         holds: &'static dyn crate::lifecycle::HoldTable,
     ) -> Server<'a, P, M, crate::lifecycle::WithHolds<Q>, H, S, N>
     where
+        P: LimitWait,
         Q: TimedRequests,
     {
         let mut server = self.change(|medium, timed, bus| {
@@ -275,6 +282,7 @@ impl<'a, P: PacketSink, M: Copy, Q, H, S: Senders, const N: usize> Server<'a, P,
         });
         let link = server.core.timed.link();
         server.core.link.use_holds(holds, link);
+        server.core.out.limit_wait = Some(P::limit_wait);
         server
     }
 
@@ -928,6 +936,9 @@ struct Out<'a, P: PacketSink, K> {
     to: Option<K>,
     /// The frame count of the session, while packets go elsewhere.
     host: FrameCtx,
+    /// [LimitWait::limit_wait] of the sink, once the server has holds.
+    #[cfg(feature = "lifecycle")]
+    limit_wait: Option<fn(&mut P, Option<Duration>)>,
 }
 
 impl<'a, P: PacketSink, K> Out<'a, P, K> {
@@ -938,6 +949,8 @@ impl<'a, P: PacketSink, K> Out<'a, P, K> {
             sink,
             to: None,
             host: FrameCtx::default(),
+            #[cfg(feature = "lifecycle")]
+            limit_wait: None,
         }
     }
 }
@@ -1393,9 +1406,11 @@ impl<'a, P: SwitchTo<K>, K: SessionKey> Ctx<'_, 'a, P, K> {
     #[inline(always)]
     fn limit_wait(&mut self) {
         #[cfg(feature = "lifecycle")]
-        if let Some(end) = self.link.write_end(self.now) {
+        if let Some(limit_wait) = self.out.limit_wait
+            && let Some(end) = self.link.write_end(self.now)
+        {
             let limit = end.map(|end| end.saturating_duration_since(self.now));
-            self.out.sink.limit_wait(limit);
+            limit_wait(&mut self.out.sink, limit);
         }
     }
 

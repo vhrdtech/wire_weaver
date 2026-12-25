@@ -1,3 +1,5 @@
+use ww_device::uart::{BlockingUartSink, BlockingWrite};
+
 use super::*;
 
 /// Three media, the first host with a hold on the motor.
@@ -224,13 +226,15 @@ impl blocking::PacketSink for LimitedSink {
     type Error = ();
     type Framing = UsbFraming;
 
+    fn write_packet(&mut self, _packet: &[u8]) -> Result<(), ()> {
+        Ok(())
+    }
+}
+
+impl blocking::LimitWait for LimitedSink {
     fn limit_wait(&mut self, limit: Option<std::time::Duration>) {
         let limit = limit.map(|limit| limit.as_millis());
         self.0.borrow_mut().push(limit);
-    }
-
-    fn write_packet(&mut self, _packet: &[u8]) -> Result<(), ()> {
-        Ok(())
     }
 }
 
@@ -284,4 +288,112 @@ fn a_blocking_medium_knows_how_long_it_may_wait() {
         },
     );
     assert_eq!(send(200, &request(&ended), &mut board), Some(Some(20)));
+}
+
+/// The host of a blocking driver: when it no longer reads, a write waits for the limit and fails.
+#[derive(Clone)]
+struct SlowHost {
+    clock: HandClock,
+    is_stuck: Rc<Cell<bool>>,
+    limit: Option<std::time::Duration>,
+}
+
+impl SlowHost {
+    fn write(&self) -> Result<(), ()> {
+        if !self.is_stuck.get() {
+            return Ok(());
+        }
+        let limit = self.limit.expect("a write without a limit waits forever");
+        self.clock.advance(limit.as_millis() as u64);
+        Err(())
+    }
+}
+
+impl blocking::PacketSink for SlowHost {
+    type Error = ();
+    type Framing = UsbFraming;
+
+    fn write_packet(&mut self, _packet: &[u8]) -> Result<(), ()> {
+        self.write()
+    }
+}
+
+impl BlockingWrite for SlowHost {
+    type Error = ();
+
+    fn write_all(&mut self, _bytes: &[u8]) -> Result<(), ()> {
+        self.write()
+    }
+}
+
+impl blocking::LimitWait for SlowHost {
+    fn limit_wait(&mut self, limit: Option<std::time::Duration>) {
+        self.limit = limit;
+    }
+}
+
+/// The host stops reading while a program holds the motor: the time of the safe state.
+fn lost_behind<P: blocking::PacketSink + blocking::LimitWait>(sink: P, host: &SlowHost) -> u64 {
+    let holds = new_holds();
+    let mut board = Board::new(holds.gate());
+    let mut server = blocking::Server::new(
+        config(),
+        sink,
+        leak([0; 64]),
+        leak([0; 576]),
+        leak([0; 512]),
+        leak([0; 512]),
+    )
+    .with_lifecycle(holds);
+    let now = || Instant::from_millis(host.clock.0.get());
+    server.on_transport_up(now());
+    let setup = LinkSetup {
+        host_user_version: lifecycle_api::BENCH_FULL_GID,
+        host_max_message_len: 512,
+        token: 5,
+        client_meta: None,
+        host_user_wire: Some(lifecycle_api::BENCH_WIRE_VERSION),
+        host_model_wire: None,
+    };
+    let taken = hold(1, MOTOR_AT, &take(A, "bench"));
+    let read = plain(2, SPEED, PlainKind::Read);
+    let data = |bytes| Message::Data { channel: 0, bytes };
+    let start = host.clock.0.get();
+    for message in [
+        Message::Hello(Hello::new(Role::Host, ww_client_server::GENERATION, 5)),
+        Message::LinkSetup(setup),
+        data(&taken),
+        data(&read),
+    ] {
+        // only the last answer meets a host that no longer reads
+        host.is_stuck
+            .set(matches!(message, Message::Data { bytes, .. } if bytes == read));
+        let mut buf = [0; 512];
+        let (kind, payload) = message.encode(&mut buf).unwrap();
+        server.on_message(now(), kind, payload, &mut board);
+        server.poll(now() + std::time::Duration::from_millis(5));
+        server.poll_timed(now(), &mut board);
+    }
+    while !board.log.iter().any(|line| line.starts_with("set")) {
+        host.clock.advance(1);
+        server.poll(now());
+        server.poll_timed(now(), &mut board);
+    }
+    assert_eq!(board.writes(), MOTOR_LOST);
+    host.clock.0.get() - start
+}
+
+/// A blocking driver that waits for its host gives up in time for the safe state, also under a sink of this crate.
+#[test]
+fn a_blocking_driver_that_waits_does_not_hold_off_the_safe_state() {
+    let host = || SlowHost {
+        clock: HandClock::new(),
+        is_stuck: Rc::default(),
+        limit: None,
+    };
+    let packets = host();
+    assert_eq!(lost_behind(packets.clone(), &packets), 500);
+    let line = host();
+    let sink = BlockingUartSink::new(line.clone());
+    assert_eq!(lost_behind(sink, &line), 500);
 }

@@ -121,6 +121,11 @@ impl blocking::PacketSink for Wire {
     }
 }
 
+impl blocking::LimitWait for Wire {
+    /// Nothing to limit: the write is opaque and returns at once.
+    fn limit_wait(&mut self, _limit: Option<core::time::Duration>) {}
+}
+
 #[entry]
 fn main() -> ! {
     static TX_FRAME: ConstStaticCell<[u8; PACKET_LEN]> = ConstStaticCell::new([0; PACKET_LEN]);

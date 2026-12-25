@@ -90,12 +90,6 @@ pub trait BlockingCanTx {
     /// without a limit.
     fn send(&mut self, id: u32, data: &[u8], mark: Option<u8>) -> Result<(), Self::Error>;
 
-    /// How long the next writes may block, see
-    /// [blocking::PacketSink::limit_wait](crate::blocking::PacketSink::limit_wait).
-    fn limit_wait(&mut self, limit: Option<core::time::Duration>) {
-        let _ = limit;
-    }
-
     /// See [CanTx::stamps_tx].
     fn stamps_tx(&self) -> bool {
         false
@@ -376,10 +370,6 @@ impl<D: BlockingCanTx, F: CanForm, U: UrgentEvents> blocking::PacketSink for Can
         self.mark = Some(mark);
     }
 
-    fn limit_wait(&mut self, limit: Option<core::time::Duration>) {
-        self.driver.limit_wait(limit);
-    }
-
     fn write_packet(&mut self, packet: &[u8]) -> Result<(), D::Error> {
         blocking::PacketSink::write_frame(self, packet, Self::packet_meta())
     }
@@ -387,6 +377,12 @@ impl<D: BlockingCanTx, F: CanForm, U: UrgentEvents> blocking::PacketSink for Can
     fn write_frame(&mut self, frame: &[u8], meta: FrameMeta<OutOfBand<F>>) -> Result<(), D::Error> {
         let (id, mark) = self.identify(frame, meta);
         self.driver.send(id, frame, mark)
+    }
+}
+
+impl<D: blocking::LimitWait, F: CanForm, U: UrgentEvents> blocking::LimitWait for CanSink<D, F, U> {
+    fn limit_wait(&mut self, limit: Option<core::time::Duration>) {
+        self.driver.limit_wait(limit);
     }
 }
 

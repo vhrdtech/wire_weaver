@@ -25,7 +25,7 @@
 - A session that has a hold is never evicted for a new host (SRV-118).
 - A write that the host doesn't take is given up when a hold ends: the safe state no longer waits for it (SRV-118).
 - Another server of the device ends a hold 100 ms after its time, when the holder's server is busy (SRV-118).
-- `blocking::PacketSink::limit_wait`: how long the medium may block; also of `BlockingCanTx` and `BlockingWrite` (SRV-118).
+- `blocking::LimitWait`: a sink says how it ends a write in time; `with_lifecycle` of the blocking server needs it (SRV-118).
 - The end of a hold also drops what waits in a Chorus node, and what arrives during the steps (SRV-118).
 - `client::hold::Held`: when firmware feeds a hold it has on another board (SRV-118).
 - `client::Stream`: plain, counted and reliable streams in a static ring; a full ring counts what it drops (CLT-127).

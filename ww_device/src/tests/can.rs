@@ -194,6 +194,11 @@ impl BlockingCanTx for Driver {
     }
 }
 
+impl crate::blocking::LimitWait for Driver {
+    /// Nothing to limit: a frame is copied to memory.
+    fn limit_wait(&mut self, _limit: Option<core::time::Duration>) {}
+}
+
 impl CanRx for Driver {
     type Error = ();
 

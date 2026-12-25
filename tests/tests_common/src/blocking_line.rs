@@ -14,7 +14,7 @@ use wire_weaver::ww_version::FullVersion;
 use wire_weaver::{BlockingEventQueue, CallContext, WireWeaverApiBackend};
 use ww_client_server::ww_si::Millis;
 use ww_client_server::{Event, EventKind};
-use ww_device::blocking::{PacketSink, Server};
+use ww_device::blocking::{LimitWait, PacketSink, Server};
 use ww_device::client::blocking::{Clock, Duplex, Line, PacketSource};
 use ww_device::lifecycle::{HoldTable, WithHolds};
 use ww_device::timed::{NoTimed, TimedRequests};
@@ -86,7 +86,7 @@ impl Wire {
 /// What the line carries: [Packets] or the bytes of a [Uart].
 pub trait Medium: Default {
     /// How the device sends.
-    type Sink: PacketSink;
+    type Sink: PacketSink + LimitWait;
     /// The client's end.
     type Host: Line;
 
@@ -113,6 +113,11 @@ impl PacketSink for PacketEnd {
         assert!(packet.len() <= FRAME_LEN, "a packet fits the endpoint");
         self.0.push(packet)
     }
+}
+
+impl LimitWait for PacketEnd {
+    /// Nothing to limit: the wire takes any number of packets.
+    fn limit_wait(&mut self, _limit: Option<core::time::Duration>) {}
 }
 
 impl PacketSource for PacketEnd {
@@ -187,6 +192,11 @@ impl BlockingWrite for ByteEnd {
     fn write_all(&mut self, bytes: &[u8]) -> Result<(), LineCut> {
         self.wire.push(bytes)
     }
+}
+
+impl LimitWait for ByteEnd {
+    /// Nothing to limit: the wire takes any number of bytes.
+    fn limit_wait(&mut self, _limit: Option<core::time::Duration>) {}
 }
 
 impl BlockingRead for ByteEnd {

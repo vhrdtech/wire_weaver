@@ -117,6 +117,11 @@ impl PacketSink for Recorder {
     }
 }
 
+impl ww_device::blocking::LimitWait for Recorder {
+    /// Nothing to limit: a packet is copied to memory.
+    fn limit_wait(&mut self, _limit: Option<core::time::Duration>) {}
+}
+
 /// The client's line and clock: the main board itself in the first run, its packets of that run in the others.
 pub struct Line {
     server: RefCell<Server<'static, Recorder>>,
@@ -191,6 +196,11 @@ impl PacketSink for &Line {
         }
         Ok(())
     }
+}
+
+impl ww_device::blocking::LimitWait for &Line {
+    /// Nothing to limit: the main board takes a packet in the same call.
+    fn limit_wait(&mut self, _limit: Option<core::time::Duration>) {}
 }
 
 impl PacketSource for &Line {

@@ -43,6 +43,11 @@ mod line {
         }
     }
 
+    impl ww_device::blocking::LimitWait for Driver {
+        /// Nothing to limit: the write is opaque and returns at once.
+        fn limit_wait(&mut self, _limit: Option<core::time::Duration>) {}
+    }
+
     impl PacketSource for Driver {
         type Error = ();
 

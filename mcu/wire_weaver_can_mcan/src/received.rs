@@ -53,6 +53,8 @@ impl<const FRAMES: usize, const LEN: usize> Default for RxQueue<FRAMES, LEN> {
 
 /// An [RxQueue] of any size.
 pub(crate) trait Queue: Send {
+    /// The frames that wait.
+    fn len(&self) -> usize;
     fn is_full(&self) -> bool;
     /// Whether there was room for the frame, its data included.
     fn push(&mut self, head: CanRxFrame, data: &[u8]) -> bool;
@@ -63,6 +65,10 @@ pub(crate) trait Queue: Send {
 }
 
 impl<const FRAMES: usize, const LEN: usize> Queue for RxQueue<FRAMES, LEN> {
+    fn len(&self) -> usize {
+        self.frames.len()
+    }
+
     fn is_full(&self) -> bool {
         self.frames.is_full()
     }
@@ -99,6 +105,8 @@ struct Received {
     /// The clock to put the controller's timestamps on. `None` without timestamps.
     counter: Option<Counter>,
     lost: u32,
+    /// The most frames that waited at once.
+    peak: usize,
 }
 
 /// One per FDCAN instance (H7 has three). A static because the interrupt handler has nothing else to reach them
@@ -118,6 +126,7 @@ pub(crate) fn start(instance: FdCanInstance, fifo: RxFifoReceiver, queue: &'stat
         queue,
         counter: None,
         lost: 0,
+        peak: 0,
     };
     RECEIVED[instance as usize].lock(|r| r.replace(Some(received)));
 }
@@ -171,6 +180,14 @@ pub(crate) fn take_lost(instance: FdCanInstance) -> u32 {
     with(instance, |received| core::mem::take(&mut received.lost)).unwrap_or_default()
 }
 
+/// The most frames that waited at once since the last call.
+pub(crate) fn take_peak(instance: FdCanInstance) -> usize {
+    with(instance, |received| {
+        core::mem::replace(&mut received.peak, received.queue.len())
+    })
+    .unwrap_or_default()
+}
+
 impl Received {
     /// Reads until the controller has no more frames or the queue no more room. What stays in the controller is lost
     /// only when its own FIFO overflows, which it counts.
@@ -206,6 +223,7 @@ impl Received {
                 }
             }
         }
+        self.peak = self.peak.max(self.queue.len());
     }
 }
 

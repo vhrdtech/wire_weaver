@@ -155,6 +155,9 @@ impl<'p, K, const SLOTS: usize> PeerLink<'p, K, SLOTS> {
 impl<'p, K, const SLOTS: usize, R: RouteList<'p>> PeerLink<'p, K, SLOTS, R> {
     /// How many requests are sent and wait for their answer at a time; more calls wait in their slots. A board of a
     /// bus has to have room for as many.
+    ///
+    /// A call of a method that calls this board back takes its place until the answer comes. When two boards fill every
+    /// place with such calls to each other, neither can call back and all of them time out. Make fewer of them at a time.
     #[must_use]
     pub fn with_in_flight_max(mut self, requests: usize) -> Self {
         self.in_flight_max = requests;

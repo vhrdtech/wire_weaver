@@ -270,7 +270,7 @@ fn a_blocking_medium_knows_how_long_it_may_wait() {
         // what it sends waits for the accumulation window
         server.poll(now + std::time::Duration::from_millis(5));
         server.poll_timed(now, board);
-        limits.borrow_mut().drain(..).last()
+        limits.borrow_mut().drain(..).next_back()
     };
     send(100, &Message::Hello(hello), &mut board);
     let limit = send(100, &Message::LinkSetup(setup), &mut board);

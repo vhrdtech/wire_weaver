@@ -5,6 +5,7 @@
 //! The hub sees the tokens of the holds pass. They stay in [Taken]: no list, log line or error carries one.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 use std::time::Duration;
 
 use tokio::sync::oneshot;
@@ -12,6 +13,7 @@ use tokio::time::Instant;
 use wire_weaver::shrink_wrap::{
     DeserializeShrinkWrap, SerializeShrinkWrapOwned, UNib32, UVlq32Backfill,
 };
+use wire_weaver_client::internal::ForwardCheck;
 use ww_client_server::hold::{
     HoldDescription, HoldEnd, HoldGranted, HoldOp, HoldOpOwned, HoldState, HoldToken, holder_name,
 };
@@ -25,6 +27,10 @@ use ww_si::origins::UnixMillis;
 use crate::Hub;
 use crate::device::ToDevice;
 use crate::locked::Locked;
+use crate::tunnel::TunnelQueue;
+use life::Life;
+
+mod life;
 
 /// Holds remembered for one program; the oldest is forgotten for a new one, and ends by its time then.
 const HOLDS_PER_TUNNEL_MAX: usize = 64;
@@ -73,15 +79,17 @@ pub(crate) struct Taken {
     fed_at: Instant,
     /// Where the level is, `None` when the hub can't tell
     place: Option<Place>,
+    /// For the requests that wait in the hub
+    life: Arc<Life>,
     since: UnixMillis,
     fed: UnixMillis,
 }
 
 /// A request about a hold, to be matched with the device's answer.
 pub(crate) enum Asked {
-    /// With the hold it replaces, which goes on when the device refuses
-    Take(u32, Option<Box<Taken>>),
-    Feed(u32),
+    /// With when, and the hold it replaces, which goes on when the device refuses
+    Take(u32, Instant, Option<Box<Taken>>),
+    Feed(u32, Instant),
     /// The program ends it: forgotten already, and back when the device refuses
     End(Option<Box<Taken>>),
     /// The hub asks for the longest hold time of the level
@@ -124,6 +132,7 @@ impl Holds {
             Some(token) => self.moved(token, tunnel),
             None => tunnel,
         };
+        let asked_at = Instant::now();
         let taken = |token, who: &str| Taken {
             id: 0,
             tunnel,
@@ -134,8 +143,9 @@ impl Holds {
             open: false,
             standing: false,
             time: None,
-            fed_at: Instant::now(),
+            fed_at: asked_at,
             place: place.clone(),
+            life: Arc::default(),
             since: now(),
             fed: now(),
         };
@@ -148,17 +158,21 @@ impl Holds {
                 if let Some(before) = &before {
                     taken.since = before.since;
                     taken.time = before.time;
+                    if !before.life.is_over(asked_at) {
+                        taken.life = before.life.clone();
+                    }
                 }
-                Some(Asked::Take(self.note(taken), before.map(Box::new)))
+                let id = self.note(taken);
+                Some(Asked::Take(id, asked_at, before.map(Box::new)))
             }
             HoldOp::Feed { token } => {
                 let known = self.taken.iter_mut().find(|held| held.is(token, &level));
                 if let Some(held) = known {
                     held.fed = now();
-                    held.fed_at = Instant::now();
-                    return Some(Asked::Feed(held.id));
+                    held.fed_at = asked_at;
+                    return Some(Asked::Feed(held.id, asked_at));
                 }
-                Some(Asked::Feed(self.note(taken(token, ""))))
+                Some(Asked::Feed(self.note(taken(token, "")), asked_at))
             }
             HoldOp::End { token, .. } => {
                 Some(Asked::End(self.take_out(token, &level).map(Box::new)))
@@ -188,19 +202,22 @@ impl Holds {
             Some(Ok(HoldState::Ended { .. } | HoldState::NotHeld))
         );
         match asked {
-            Asked::Take(id, before) => match value {
+            Asked::Take(id, asked_at, before) => match value {
                 Ok(granted) => {
                     self.opened(id);
                     let time = HoldGranted::from_ww_bytes(granted).ok();
                     let time = time.map(|g| Duration::from_millis(g.time.get().0.into()));
+                    self.renewed(id);
                     self.timed(id, time);
+                    self.heard(id, asked_at);
                 }
                 Err(_) => self.refused(id, before),
             },
-            Asked::Feed(id) if ended => self.forget(id),
-            Asked::Feed(id) => {
+            Asked::Feed(id, _) if ended => self.lost(id),
+            Asked::Feed(id, asked_at) => {
                 if matches!(state, Some(Ok(HoldState::Held))) {
                     self.opened(id);
+                    self.heard(id, asked_at);
                     return self.ask_terms(id);
                 }
             }
@@ -217,7 +234,7 @@ impl Holds {
             }
             Asked::ByHub { id, done } => {
                 if ended {
-                    self.forget(id);
+                    self.lost(id);
                 }
                 let result = match value {
                     Ok(_) if ended => Ok(()),
@@ -234,7 +251,7 @@ impl Holds {
     /// No answer comes: the request never went out, or the device said nothing for long.
     pub(crate) fn unanswered(&mut self, asked: Asked, here: bool) {
         match asked {
-            Asked::Take(..) | Asked::Feed(_) => {}
+            Asked::Take(..) | Asked::Feed(..) => {}
             Asked::Terms(id) => self.timed(id, None),
             Asked::End(taken) => {
                 if here {
@@ -348,7 +365,60 @@ impl Holds {
     fn timed(&mut self, id: u32, time: Option<Duration>) {
         if let Some(held) = self.taken.iter_mut().find(|held| held.id == id) {
             held.time = Some(time.unwrap_or_default());
+            if let Some(time) = time {
+                held.life.timed(time);
+            }
         }
+    }
+
+    /// The device answered the sign of life that came through the hub at `asked_at`.
+    fn heard(&self, id: u32, asked_at: Instant) {
+        if let Some(held) = self.taken.iter().find(|held| held.id == id) {
+            held.life.heard(asked_at);
+        }
+    }
+
+    /// The device granted the hold `id` again. When the one before ran out meanwhile, the level went to its safe state
+    /// in between: what waited since then goes with that one.
+    fn renewed(&mut self, id: u32) {
+        let now = Instant::now();
+        let renewed = self.taken.iter_mut().find(|held| held.id == id);
+        if let Some(held) = renewed.filter(|held| held.life.is_over(now)) {
+            held.life.lose();
+            held.life = Arc::default();
+        }
+    }
+
+    /// The device ended the hold `id`.
+    fn lost(&mut self, id: u32) {
+        if let Some(held) = self.taken.iter().find(|held| held.id == id) {
+            held.life.lose();
+        }
+        self.forget(id);
+    }
+
+    /// What a call or write of `tunnel` with `seq` has to be asked as it goes out: whether the holds of its program on
+    /// the levels it `reaches` still live. `None`: there are none. One that is over already isn't asked about, for what
+    /// the program sends after a loss is a new command.
+    pub(crate) fn check(
+        &self,
+        tunnel: u32,
+        seq: u32,
+        queue: &Arc<TunnelQueue>,
+        reaches: impl Fn(Option<&Place>) -> bool,
+    ) -> Option<ForwardCheck> {
+        let now = Instant::now();
+        let own = self
+            .taken
+            .iter()
+            .filter(|held| held.tunnel == tunnel || self.past.contains(&(held.token, tunnel)));
+        let reached = own.filter(|held| !held.life.is_over(now) && reaches(held.place.as_ref()));
+        let lives: Vec<Arc<Life>> = reached.map(|held| held.life.clone()).collect();
+        (!lives.is_empty()).then(|| life::check(lives, queue.clone(), seq))
+    }
+
+    pub(crate) fn is_empty(&self) -> bool {
+        self.taken.is_empty()
     }
 
     /// The device refused to take the hold `id` again: the one `before` goes on, with the program that has it now.

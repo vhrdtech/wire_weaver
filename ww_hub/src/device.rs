@@ -18,7 +18,9 @@ use tokio::time::Instant;
 use tracing::{debug, info, warn};
 use wire_weaver::shrink_wrap::UNib32;
 use wire_weaver_client::adopt::{HandoverOwned, LinkResidualOwned};
-use wire_weaver_client::internal::{Adopted, Command, ForwardSink, ForwardTag, Forwarded};
+use wire_weaver_client::internal::{
+    Adopted, Command, ForwardCheck, ForwardSink, ForwardTag, Forwarded,
+};
 use wire_weaver_client::ww_client_server::observe::{
     Budget, ObserveEntry, ObserveMode, ObserveRequestOwned,
 };
@@ -767,6 +769,15 @@ fn path_of(place: &Place, bundle: Option<&ApiBundleOwned>) -> Option<Vec<u32>> {
     }
 }
 
+/// What a request to `place` reaches, `multi`: several resources under it.
+fn claims_target(place: &Place, multi: bool, bundle: Option<&ApiBundleOwned>) -> Target {
+    match (path_of(place, bundle), multi) {
+        (Some(path), false) => Target::At(path),
+        (Some(path), true) => Target::Under(path),
+        (None, _) => Target::Anywhere,
+    }
+}
+
 impl Device {
     /// Runs `claim` with the holds a claim has to respect (SRV-118). No request passes meanwhile, so a hold asked for
     /// at the same time comes before the claim or is refused by it.
@@ -855,12 +866,7 @@ impl Device {
                         Api::Decoding(decoding) => return Verdict::Decode(decoding),
                     },
                 };
-                let path = path_of(&place, bundle.as_deref());
-                let target = match (&path, multi) {
-                    (Some(p), false) => Target::At(p.clone()),
-                    (Some(p), true) => Target::Under(p.clone()),
-                    (None, _) => Target::Anywhere,
-                };
+                let target = claims_target(&place, multi, bundle.as_deref());
                 (target.access_seen(access, bundle.as_deref()), target)
             }
             // a newer envelope than this build: it can't be placed, so not past a claim
@@ -1318,6 +1324,10 @@ impl State {
         let Some((seq, rest)) = envelope::split_seq(&bytes) else {
             return Ok(());
         };
+        let check = match &asked {
+            Some(_) => None,
+            None => self.hold_check(id, seq, &bytes),
+        };
         let own = match asked {
             Some(asked) => Purpose::Hold(asked),
             None => Purpose::Plain,
@@ -1404,8 +1414,30 @@ impl State {
                     self.forward(id, seq, rest, Purpose::Introspect)
                 }
             },
-            Op::Other => self.forward(id, seq, rest, own),
+            Op::Other => self.forward_checked(id, seq, rest, own, check),
         }
+    }
+
+    /// Whether a call or write of client `id` may still go out when its turn comes, see [Holds::check].
+    fn hold_check(&self, id: u32, seq: u32, bytes: &[u8]) -> Option<ForwardCheck> {
+        let holds = self.holds.locked();
+        if holds.is_empty() {
+            return None;
+        }
+        let queue = self.tunnels.get(&id)?;
+        let asked = target::target(bytes).ok()?;
+        let bundle = self.api.get().cloned().flatten();
+        let bundle = bundle.as_deref();
+        let target = claims_target(&asked.place, asked.multi, bundle);
+        let access = target.access_seen(asked.access, bundle);
+        if !matches!(access, Access::Call | Access::Write) {
+            return None;
+        }
+        // a level or a request that can't be placed may be any
+        holds.check(id, seq, queue, |level| {
+            let level = level.and_then(|level| path_of(level, bundle));
+            level.is_none_or(|level| target.reaches(&level))
+        })
     }
 
     fn stream_open(&mut self, id: u32, seq: u32, bytes: Vec<u8>, path: Vec<u32>) -> Result<(), ()> {
@@ -1499,6 +1531,18 @@ impl State {
 
     /// Sends `rest` (a request after its seq) to the device; its answers come back with a tag that says whose.
     fn forward(&mut self, id: u32, seq: u32, rest: &[u8], purpose: Purpose) -> Result<(), ()> {
+        self.forward_checked(id, seq, rest, purpose, None)
+    }
+
+    /// [forward](Self::forward) for a request that `check` can still refuse as it goes out.
+    fn forward_checked(
+        &mut self,
+        id: u32,
+        seq: u32,
+        rest: &[u8],
+        purpose: Purpose,
+        check: Option<ForwardCheck>,
+    ) -> Result<(), ()> {
         let tag = match (seq, purpose) {
             // a hold its program ended is ended, also when the program leaves right after
             (0, Purpose::Shared | Purpose::Hold(Asked::End(_))) => HUB_OWN,
@@ -1526,7 +1570,7 @@ impl State {
             bytes: envelope::with_placeholder(rest),
             tag,
             timeout: FORWARD_TIMEOUT,
-            check: None,
+            check,
         })
     }
 
@@ -1547,7 +1591,7 @@ impl State {
             tags: direct_tags(id),
         })?;
         let goes = |p: &Pending| {
-            let hold = matches!(p.purpose, Purpose::Hold(Asked::Take(..) | Asked::Feed(_)));
+            let hold = matches!(p.purpose, Purpose::Hold(Asked::Take(..) | Asked::Feed(..)));
             p.tunnel == id && (hold || matches!(p.purpose, Purpose::StreamOpen(_)))
         };
         let tags = self.pending.iter().filter(|(_, p)| goes(p));

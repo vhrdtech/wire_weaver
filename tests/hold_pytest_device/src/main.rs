@@ -3,36 +3,12 @@
 
 use std::io::Write;
 use tests_common::TestProcessEventsAsync;
-use wire_weaver::lifecycle::{
-    CheckError, Event, HoldRule, Instant, Level, Levels, Place, SafeValue, Step,
-};
+use wire_weaver::lifecycle::{Gate, Levels};
 use wire_weaver::prelude::*;
-use wire_weaver::shrink_wrap::UNib32;
 use ww_device::lifecycle::{HoldTable, Holds};
-use ww_si::{Fixed, Millis};
-
-/// Places of [LEVELS].
-const PLACES: usize = 2;
 
 // spirit-level: allow(static-interior-mutability) the one device of this process, as firmware keeps its holds
-static HOLDS: Holds<PLACES> = Holds::new();
-
-const fn level(path: &'static [Option<u32>], number: u8, required: bool) -> Level {
-    Level {
-        path,
-        first: Place::new(number).expect("fewer places than a gate has bits"),
-        elements: Fixed::new(1),
-        hold: Some(HoldRule {
-            required,
-            keep_going: !required,
-            time: Millis::new(3_600_000),
-            time_max: Millis::new(3_600_000),
-        }),
-        limit: None,
-    }
-}
-
-const LEVELS: &[Level] = &[level(&[Some(0)], 0, true), level(&[Some(1)], 1, false)];
+static HOLDS: Holds<{ api_impl::PLACES }> = Holds::new();
 
 #[derive(Default)]
 struct Server {
@@ -41,34 +17,13 @@ struct Server {
 }
 
 impl Server {
+    fn lifecycle_gate(&self) -> &Gate {
+        HOLDS.gate()
+    }
+
     async fn changed_motor_enabled(&mut self, _cx: &mut Context<'_, impl EventOut>) {}
 
     async fn changed_output_on(&mut self, _cx: &mut Context<'_, impl EventOut>) {}
-}
-
-impl Levels for Server {
-    fn levels(&self) -> &'static [Level] {
-        LEVELS
-    }
-
-    fn step(&mut self, _place: Place, _event: Event, _now: Instant) -> Step {
-        Step::Done
-    }
-
-    fn safe_value<'b>(
-        &self,
-        _place: Place,
-        _event: Event,
-        _index: usize,
-        _path: &'b mut [UNib32],
-        _value: &'b mut [u8],
-    ) -> Result<Option<SafeValue<'b>>, ShrinkWrapError> {
-        Ok(None)
-    }
-
-    fn check(&self, _path: &[UNib32], _value: &[u8]) -> Result<(), CheckError> {
-        Err(CheckError::NotWritable)
-    }
 }
 
 mod api_impl {

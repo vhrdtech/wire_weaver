@@ -12,7 +12,6 @@ use crate::event_loop::commander::TransportCommander;
 use crate::rt::StdInstant;
 use crate::{Error, PreparedWrite, Promise};
 use feeder::Feeder;
-use im_promise::Spec;
 use state::{HoldLost, HoldShared, Place};
 use std::fmt::Debug;
 use std::marker::PhantomData;

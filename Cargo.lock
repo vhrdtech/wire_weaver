@@ -2498,7 +2498,6 @@ dependencies = [
  "wire_weaver",
  "ww_client_server",
  "ww_device",
- "ww_si",
 ]
 
 [[package]]

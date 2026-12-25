@@ -169,7 +169,7 @@ impl Holds {
             Ok(Err(e)) => Err(format!("{:?}", e.kind)),
             Err(e) => Err(format!("unreadable: {e:?}")),
         };
-        let state = value.as_ref().ok().map(|v| HoldState::from_ww_bytes(*v));
+        let state = value.as_ref().ok().map(|v| HoldState::from_ww_bytes(v));
         let ended = matches!(
             state,
             Some(Ok(HoldState::Ended { .. } | HoldState::NotHeld))

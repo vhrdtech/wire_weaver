@@ -1152,7 +1152,7 @@ impl<'a, P: SwitchTo<K>, K: SessionKey> Ctx<'_, 'a, P, K> {
                 }
             };
             let of_bus = call.reply_stays;
-            let own_len = own.map_or(0, |(write, _)| write.len);
+            let own_len = own.map_or(0, |(write, _)| write.request_len());
             let (own_request, reply) = scratch.reply.split_at_mut(own_len);
             let call = Call {
                 request: if own.is_some() {
@@ -1167,15 +1167,15 @@ impl<'a, P: SwitchTo<K>, K: SessionKey> Ctx<'_, 'a, P, K> {
                 event: &mut *scratch.event,
             };
             // closed levels take the holds' own writes, and nothing else runs in between
-            if let Some((_, Some(gate))) = own {
+            if let Some((_, gate)) = own {
                 gate.set_own(true);
             }
             let reply = self.serve::<B, Q, H>(call, backend, medium, parts, answers);
-            if let Some((_, Some(gate))) = own {
+            if let Some((_, gate)) = own {
                 gate.set_own(false);
             }
             if let Some((write, _)) = own {
-                let (request, rest) = scratch.reply.split_at(write.len);
+                let (request, rest) = scratch.reply.split_at(write.request_len());
                 timed.written(write, request, rest.get(reply).unwrap_or_default());
                 continue;
             }

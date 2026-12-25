@@ -12,8 +12,9 @@ use core::future::poll_fn;
 use embassy_futures::select::{Either, Either4, select, select4};
 
 #[cfg(feature = "lifecycle")]
+use crate::link::earliest;
+#[cfg(feature = "lifecycle")]
 use embassy_futures::select::{Either3, select3};
-use wire_weaver::lifecycle::Gate;
 use wire_weaver::{
     CallContext, ConnectionId, EventBuffer, EventWriter, MessageSink, Peer, Priority,
     SerializedEvent, WireWeaverAsyncApiBackend,
@@ -25,13 +26,12 @@ use crate::chorus::{BusMedium, BusNext, BusReply, BusRequests, InScratch, LaterR
 use crate::fmt::{debug, error, info, warn};
 use crate::link::{
     LinkConfig, LinkEvent, LinkTable, Received, SendError, SessionEvent, SessionKey, Transmit,
-    earliest,
 };
 use crate::peers::{NoPeers, PeerCalls, Served, Turn};
 use crate::time::Instant;
 #[cfg(feature = "timed")]
 use crate::timed::Timed;
-use crate::timed::{Next, NoTimed, TimedRequests};
+use crate::timed::{Next, NoTimed, OwnGate, TimedRequests};
 use crate::transport::{Destination, MessageRx, MessageTx};
 
 /// Time source and timer for [Server].
@@ -68,6 +68,7 @@ async fn wait_until<C: Clock>(clock: &C, at: Instant) {
 const LOOPBACK_TURN: core::time::Duration = core::time::Duration::from_millis(10);
 
 /// Messages looked at for a sign of life after a write was given up (SRV-118).
+#[cfg(feature = "lifecycle")]
 const SIGNS_MAX: u8 = 64;
 
 /// A `write` to the medium. It fails when a hold needs the server before the medium took it (SRV-118): a host that no
@@ -866,9 +867,14 @@ impl<
                 self.peers.transport_down(clock.now());
             }
             // a hold ends without the medium too (SRV-118)
+            #[cfg(feature = "lifecycle")]
             let holds = if Q::HOLDS { self.timed.wake() } else { None };
+            #[cfg(feature = "lifecycle")]
+            let first = earliest(at, holds);
+            #[cfg(not(feature = "lifecycle"))]
+            let first = at;
             let due = async {
-                match earliest(at, holds) {
+                match first {
                     Some(at) => wait_until(clock, at).await,
                     None => pending().await,
                 }
@@ -877,6 +883,7 @@ impl<
             return match select(self.rx.wait_connected(), due).await {
                 Either::First(()) => Ready(ReadyKind::TransportUp),
                 // one of the holds, or a change of them before `at` came
+                #[cfg(feature = "lifecycle")]
                 Either::Second(())
                     if Q::HOLDS
                         && at.is_none_or(|at| {
@@ -976,6 +983,7 @@ impl<
         backend: &mut B,
     ) -> Option<SessionEvent> {
         let now = self.clock.now();
+        #[cfg(feature = "lifecycle")]
         let was_up = self.link.is_transport_up();
         let mut request = None;
         // the bus's reply to send next, in `event_scratch`: one place sends them all, for its code is inlined
@@ -1066,9 +1074,11 @@ impl<
         }
         // the request that arrived, those of the bus, then the ones whose shared time came (API-66): through one
         // call of `process_request`, which this future then holds once
+        #[cfg(feature = "lifecycle")]
         let mut up = (was_up || self.link.is_transport_up())
             && !matches!(ready.0, ReadyKind::TransportDown | ReadyKind::Device);
         loop {
+            #[cfg(feature = "lifecycle")]
             if Q::HOLDS && up && !self.link.is_transport_up() {
                 // a write was given up, maybe for a hold whose sign of life is here already: look before it ends
                 up = false;
@@ -1193,12 +1203,12 @@ impl<
                 None => self.link.max_message_len(),
             };
             let (scratch, later) = H::split(self.scratch, answers);
-            let (own_request, scratch) =
-                scratch.split_at_mut(own.map_or(0, |(write, _)| write.len));
-            let request = if own.is_some() {
-                &*own_request
-            } else {
-                request
+            let (request, scratch) = match own {
+                Some((write, _)) => {
+                    let (own_request, scratch) = scratch.split_at_mut(write.request_len());
+                    (&*own_request, scratch)
+                }
+                None => (request, scratch),
             };
             let mut sink = Sink {
                 link: &mut self.link,
@@ -1219,7 +1229,7 @@ impl<
                 scratch,
             );
             let reply = PollOutOfLine(Own::<Q, _> {
-                gate: own.and_then(|(_, gate)| gate),
+                gate: own.map_or(OwnGate::default(), |(_, gate)| gate),
                 served,
                 holds: PhantomData,
             })
@@ -1229,7 +1239,7 @@ impl<
             if Q::HOLDS
                 && let Some((write, _)) = own
             {
-                let (request, rest) = self.scratch.split_at(write.len);
+                let (request, rest) = self.scratch.split_at(write.request_len());
                 let reply = rest.get(reply).unwrap_or_default();
                 self.timed.written(write, request, reply);
                 continue;
@@ -1283,6 +1293,7 @@ impl<
     }
 
     /// Takes the signs of life that the receive side still has, after the link went down.
+    #[cfg(feature = "lifecycle")]
     fn take_signs<B: WireWeaverAsyncApiBackend>(&mut self, backend: &mut B) {
         for _ in 0..SIGNS_MAX {
             let mut cx = core::task::Context::from_waker(core::task::Waker::noop());
@@ -1729,6 +1740,7 @@ async fn send_reply<Tx: MessageTx<Key = K>, C: Clock, K: Copy + PartialEq, const
     clock: &C,
     reply: BusReply<'_, K>,
 ) {
+    #[cfg(feature = "lifecycle")]
     if link.check_time(clock.now()).is_err() {
         return;
     }
@@ -1867,7 +1879,7 @@ impl<F: Future> Future for PollOutOfLine<F> {
 /// A request that is served, a write of the holds themselves with `gate`: closed levels take it (SRV-118). The gate is
 /// told at each poll and never in between, for other tasks run then.
 struct Own<Q, F> {
-    gate: Option<&'static Gate>,
+    gate: OwnGate,
     served: F,
     holds: PhantomData<fn() -> Q>,
 }
@@ -1880,13 +1892,13 @@ impl<Q: TimedRequests, F: Future> Future for Own<Q, F> {
         self: core::pin::Pin<&mut Self>,
         cx: &mut core::task::Context<'_>,
     ) -> core::task::Poll<F::Output> {
-        let gate = if Q::HOLDS { self.gate } else { None };
-        if let Some(gate) = gate {
+        let gate = self.gate;
+        if Q::HOLDS {
             gate.set_own(true);
         }
         // SAFETY: the field is pinned whenever `self` is, and never moved out
         let polled = unsafe { self.map_unchecked_mut(|s| &mut s.served) }.poll(cx);
-        if let Some(gate) = gate {
+        if Q::HOLDS {
             gate.set_own(false);
         }
         polled

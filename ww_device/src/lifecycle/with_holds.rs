@@ -5,14 +5,14 @@ use core::future::poll_fn;
 
 use embassy_futures::select::select;
 use wire_weaver::ConnectionId;
-use wire_weaver::lifecycle::{Event, Gate, Instant, Levels};
+use wire_weaver::lifecycle::{Event, Instant, Levels};
 use wire_weaver::shrink_wrap::DeserializeShrinkWrap;
 use ww_client_server::Request;
 use ww_client_server::hold::{HoldEnd, HoldOp};
 
 use super::{By, HoldTable};
 use crate::link::earliest;
-use crate::timed::{ForgetIf, Next, OwnWrite, TimedRequests, Unanswered, sealed};
+use crate::timed::{ForgetIf, Next, OwnGate, OwnWrite, TimedRequests, Unanswered, sealed};
 
 /// A server's requests at a shared time or by priority `Q`, with the device's holds beside them, see
 /// `with_lifecycle`.
@@ -227,8 +227,8 @@ impl<Q: TimedRequests> TimedRequests for WithHolds<Q> {
         self.holds.written(write, request, reply);
     }
 
-    fn gate(&self) -> Option<&'static Gate> {
-        Some(self.holds.gate())
+    fn gate(&self) -> OwnGate {
+        OwnGate(Some(self.holds.gate()))
     }
 
     fn holds_on(&self, connection: ConnectionId) -> bool {

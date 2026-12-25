@@ -4,7 +4,9 @@
 //! it: its dispatcher refuses such a request.
 
 use crate::time::Instant;
-use wire_weaver::lifecycle::{Event, Gate, Levels, Place};
+use wire_weaver::lifecycle::{Event, Levels};
+#[cfg(feature = "lifecycle")]
+use wire_weaver::lifecycle::{Gate, Place};
 use wire_weaver::{ConnectionId, Priority};
 
 /// What a server asks about requests that run later. Implemented by [NoTimed] and [Timed], sealed.
@@ -144,8 +146,8 @@ pub trait TimedRequests: sealed::Sealed {
     fn written(&mut self, _write: OwnWrite, _request: &[u8], _reply: &[u8]) {}
 
     /// What the generated server asks before a handler, open for the holds' own writes while they run.
-    fn gate(&self) -> Option<&'static Gate> {
-        None
+    fn gate(&self) -> OwnGate {
+        OwnGate::default()
     }
 
     /// Whether a hold was taken or fed last on `connection`.
@@ -169,22 +171,46 @@ pub struct Unanswered {
 }
 
 /// A write of the holds themselves, for the dispatcher.
+#[cfg(feature = "lifecycle")]
 #[derive(Clone, Copy, Debug)]
 pub struct OwnWrite {
     /// The place whose value it is.
-    #[cfg_attr(
-        not(feature = "lifecycle"),
-        expect(dead_code, reason = "read by the holds")
-    )]
     pub(crate) place: Place,
     /// Which action of the place it belongs to.
-    #[cfg_attr(
-        not(feature = "lifecycle"),
-        expect(dead_code, reason = "read by the holds")
-    )]
     pub(crate) ended: u32,
     /// Length of the request.
     pub(crate) len: usize,
+}
+
+/// There is none without the feature `lifecycle`: an `Option` of it takes no space in the future of a server.
+#[cfg(not(feature = "lifecycle"))]
+#[derive(Clone, Copy, Debug)]
+pub enum OwnWrite {}
+
+impl OwnWrite {
+    /// Length of the request.
+    pub(crate) fn request_len(self) -> usize {
+        #[cfg(feature = "lifecycle")]
+        return self.len;
+        #[cfg(not(feature = "lifecycle"))]
+        match self {}
+    }
+}
+
+/// What the generated server asks before a handler, for the holds' own writes to open. Nothing without the feature
+/// `lifecycle`.
+#[derive(Clone, Copy, Default)]
+pub struct OwnGate(#[cfg(feature = "lifecycle")] pub(crate) Option<&'static Gate>);
+
+impl OwnGate {
+    /// Whether an own write runs from now on.
+    #[inline(always)]
+    pub(crate) fn set_own(self, _on: bool) {
+        #[cfg(feature = "lifecycle")]
+        if let Some(gate) = self.0 {
+            gate.set_own(_on);
+        }
+    }
 }
 
 pub(crate) mod sealed {

@@ -138,6 +138,13 @@ pub enum Command {
         /// The seq is freed after this long without the last answer (and the [Forwarded::Failed] goes to the sink)
         timeout: Duration,
     },
+    /// The program behind the forwarded requests of these tags is gone: each [Command::Forward] with a tag in the
+    /// range that wasn't sent yet is dropped and answered [Forwarded::Failed] with
+    /// [Error::Disconnected](crate::Error::Disconnected). Sent ones go on. It keeps its place among the commands,
+    /// so a request queued after it leaves after all of this is decided.
+    ForwardGone {
+        tags: std::ops::RangeInclusive<u64>,
+    },
     /// Where [Command::Forward] answers, events nobody asked for (seq 0: stream data, property updates) and loopback
     /// echoes go, raw, instead of to this client's own streams and observers.
     ForwardSink { sink: Box<dyn ForwardSink> },
@@ -257,6 +264,7 @@ impl Command {
             Command::OnStreamEvent { .. }
             | Command::ObserveRoute { .. }
             | Command::Forward { .. }
+            | Command::ForwardGone { .. }
             | Command::ForwardSink { .. }
             | Command::ForwardLoopback { .. }
             | Command::ForwardFlush

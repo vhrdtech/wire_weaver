@@ -151,6 +151,7 @@
 ### Features
 
 - `Commander::prepare_hold` and `DynResource::prepare_hold` take, feed, end and describe a hold on a level (SRV-118).
+- `Command::ForwardGone` drops the forwarded requests of a gone program that were not sent yet (SRV-118).
 - `GapReason::DeviceOverrun` tells a program that its device flooded the host; `Overrun` gains `HubFlood` (SRV-113).
 - `ClientConfig::uart_port` and `uart_stream` (feature `uart`): a device on a serial line, at a `BaudRate` (TR-7).
 - `CanBus` works on a node that is also a server: messages of its peers' clients are left alone (EVO-113).

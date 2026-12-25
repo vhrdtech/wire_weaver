@@ -163,6 +163,11 @@ impl Waiter {
         matches!(self, Waiter::Response(..) | Waiter::Forward(Some(_), _))
     }
 
+    /// A [Command::Forward] with a tag in `tags`.
+    fn is_forward_of(&self, tags: &std::ops::RangeInclusive<u64>) -> bool {
+        matches!(self, Waiter::Forward(Some(tag), _) if tags.contains(tag))
+    }
+
     fn timeout(&self) -> Duration {
         match self {
             Waiter::NoReply => Duration::ZERO,
@@ -948,6 +953,21 @@ impl TxCore {
                 self.on_send_message(now, bytes, Waiter::Forward(tag, timeout), None);
                 // not sent (too long, not up): nothing waits
                 self.link.hold();
+            }
+            Command::ForwardGone { tags } => {
+                let waiting = self
+                    .waiting
+                    .extract(|request| request.message.1.is_forward_of(&tags))
+                    .into_iter()
+                    .map(|request| request.message);
+                let held = self
+                    .held_until_up
+                    .extract(|message| message.1.is_forward_of(&tags));
+                for (_, waiter, _) in waiting.chain(held) {
+                    waiter.fail(Error::Disconnected, &mut self.output);
+                }
+                // one of them may have held back others that fit
+                self.send_waiting(now);
             }
             Command::Adopt { adopted } => {
                 if self.phase == Phase::Idle {

@@ -120,6 +120,7 @@ mod tests {
             Command::SendMessage { bytes, .. } => bytes.last().expect("a number").to_string(),
             Command::CallerGone => "gone".into(),
             Command::Ping => "ping".into(),
+            Command::ForwardGone { .. } => "forward gone".into(),
             _ => "other".into(),
         }
     }
@@ -160,6 +161,18 @@ mod tests {
         drop(tx);
         let sent = all(&mut CommandQueue::default(), &mut rx).await;
         assert_eq!(sent, ["2", "1", "ping", "3"]);
+    }
+
+    /// What a gone program asked for reaches the core before the news, and an urgent request after it can't pass it.
+    #[tokio::test]
+    async fn a_gone_program_keeps_its_place() {
+        let (tx, mut rx) = mpsc::channel(16);
+        tx.try_send(message(Priority::LOWEST, 1)).unwrap();
+        tx.try_send(Command::ForwardGone { tags: 0..=9 }).unwrap();
+        tx.try_send(message(Priority::URGENT, 2)).unwrap();
+        drop(tx);
+        let sent = all(&mut CommandQueue::default(), &mut rx).await;
+        assert_eq!(sent, ["1", "forward gone", "2"]);
     }
 
     /// A caller that gave up is looked for once its request went out, and holds no urgent message back.

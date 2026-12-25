@@ -40,3 +40,56 @@ fn a_changed_declaration_is_reported() {
     let report = compare(&with, &with).unwrap();
     assert_eq!(report.change, Change::None, "{report:#?}");
 }
+
+const OPTIONAL: &str = "#[lifecycle(hold = optional, time = \"1 s\")]";
+const REQUIRED: &str = "#[lifecycle(hold = required, time = \"1 s\")]";
+
+fn report(old: (&str, &str), new: (&str, &str)) -> Report {
+    let old = load("0.1.0", &api(old.0, old.1));
+    let new = load("0.1.0", &api(new.0, new.1));
+    compare(&old, &new).unwrap()
+}
+
+fn breaks(report: &Report, expected: &str) {
+    assert_eq!(report.change, Change::Breaking, "{report:#?}");
+    assert!(
+        report.breaking.iter().any(|f| f.contains(expected)),
+        "{expected}: {report:#?}"
+    );
+}
+
+#[test]
+fn a_hold_that_became_required_is_breaking() {
+    breaks(
+        &report((OPTIONAL, ""), (REQUIRED, "")),
+        "hold became required",
+    );
+    breaks(&report(("", ""), (REQUIRED, "")), "hold became required");
+    let relaxed = report((REQUIRED, ""), (OPTIONAL, ""));
+    assert!(relaxed.breaking.is_empty(), "{relaxed:#?}");
+}
+
+#[test]
+fn a_removed_declaration_is_breaking() {
+    breaks(&report((OPTIONAL, ""), ("", "")), "removed");
+    breaks(
+        &report(("", "#[safe(false)]"), ("", "")),
+        "value removed for lost",
+    );
+    breaks(
+        &report(
+            ("", "#[safe(lost = false, start = false)]"),
+            ("", "#[safe(lost = false)]"),
+        ),
+        "value removed for start",
+    );
+    let changed = report(("", "#[safe(false)]"), ("", "#[safe(true)]"));
+    assert!(changed.breaking.is_empty(), "{changed:#?}");
+}
+
+#[test]
+fn a_silencing_none_is_no_protection_to_lose() {
+    let none = "#[lifecycle(none = \"indication only\")]";
+    let report = report((none, ""), ("", ""));
+    assert!(report.breaking.is_empty(), "{report:#?}");
+}

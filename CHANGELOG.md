@@ -15,6 +15,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 - Generated servers refuse actuating requests without a required hold and know their safe values (API-85). See `wire_weaver_core`.
 - Rust, dynamic and Python clients take, feed and resume holds; a lost one is an error (SRV-118). See `wire_weaver_client`.
 - The hub ends the holds of a killed program at once, and a person can end a holder (SRV-118). See `ww_hub`.
+- `ww` shows, holds and tests levels; removing a protection is breaking (SRV-118, API-85).
 
 ## [0.22.3] - 2026-12-25
 

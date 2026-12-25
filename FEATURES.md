@@ -352,8 +352,8 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
 - 🚧 **API-85 Declared lifecycle of a level** — `#[lifecycle(hold = .., time = .., steps = ..)]` on a trait or a
   `ww_impl!` says how a level is held and brought to rest, `#[safe(..)]` on a property which value it takes then. Both
   are in the API model, and `wire_weaver::lifecycle` has the traits. The generated server has `Levels`, the accessors
-  and the checks of holds, and nothing without a declaration. Missing: the evolution rule for a
-  hold that becomes required. Pointers: `wire_weaver_core/src/transform/lifecycle.rs`, `tests/lifecycle_api`,
+  and the checks of holds, and nothing without a declaration. `ww api check`, `ww api diff` and the evolution rules know
+  declarations. Pointers: `wire_weaver_core/src/transform/lifecycle.rs`, `tests/lifecycle_api`,
   `wire_weaver_core/src/codegen/server/levels.rs`, `tests/lifecycle/src/generated_tests.rs`.
 - 📋 **API-83 `#[ww_trait(gid = N)]`** — A crate whose trait has a registered id must wait for a `ww_global` release
   before its codegen sees the id. Done looks like `#[ww_trait(gid = N)]` in the source, checked against the registry
@@ -841,10 +841,11 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   show` speak them. A client's `Hold` feeds itself, outlives a reconnect and says when it is lost, in Python too.
   The hub drops a gone program's queued requests before it ends its hold, and lists and ends holders.
   Missing: the way to the safe state (steps, the holder's values, the declared ones), sessions with a
-  hold that are never evicted, `with_lifecycle` of the blocking server, `ww hold`, `ww lifecycle
-  test`, and the docs page. Pointers: `ww_client_server/src/hold.rs`, `ww_device/src/lifecycle.rs`, `tests/lifecycle`.
+  hold that are never evicted, `with_lifecycle` of the blocking server, and the
+  docs page. Pointers: `ww_client_server/src/hold.rs`, `ww_device/src/lifecycle.rs`, `tests/lifecycle`.
   Firmware client holds are in (`ww_device/src/client/hold.rs`, `tests/board_peers`).
   The bus client (`embedded_bus`) has no holds.
+  `ww hold` and `ww lifecycle show` and `test` are written in `wire_weaver_cli`.
 - 📋 **SRV-119 Holds into a mounted module** — a hold on a level of a module in a mount slot is refused as not
   supported: the holds stand in front of the dispatcher, which finds the module. Done: such a level can be held, and a
   module that leaves ends the hold.

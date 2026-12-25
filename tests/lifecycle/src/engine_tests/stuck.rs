@@ -108,7 +108,7 @@ fn a_write_is_not_given_up_for_a_hold_that_lives_on() {
     assert!(holder.board.writes().is_empty());
 }
 
-/// Between two steps the outputs come first: a write has a short limit of its own.
+/// All that is sent may delay an action by 100 ms, on top of the time its steps wait.
 #[test]
 fn a_stuck_write_does_not_hold_off_the_next_step() {
     let mut device = device();
@@ -120,7 +120,7 @@ fn a_stuck_write_does_not_hold_off_the_next_step() {
     assert_eq!(device.board.writes(), MOTOR_LOST[..1]);
     device.wire.borrow_mut().stuck = true;
     device.push_request(2, &plain(99, LED, PlainKind::Read));
-    assert_eq!(device.handle_slowly(1), 20);
+    assert_eq!(device.handle_slowly(1), 105);
     assert_eq!(device.board.writes(), MOTOR_LOST[1..]);
 }
 
@@ -146,7 +146,7 @@ fn a_stuck_host_does_not_hold_up_a_device_that_goes_down() {
         [&MOTOR_LOST[..], &["set [1, 0, 0]=0"][..]].concat()
     );
     let took = device.clock.0.get() - start;
-    assert!(took <= 50, "{took} ms");
+    assert!(took <= 110, "{took} ms");
 }
 
 /// A handler that waits is never stopped: another server ends the hold.
@@ -220,7 +220,7 @@ fn two_servers_keep_the_order_for_one_that_is_gone() {
 }
 
 /// Notes how long it may block.
-struct LimitedSink(Rc<RefCell<Vec<Option<u128>>>>);
+struct LimitedSink(Rc<RefCell<Vec<Option<Instant>>>>);
 
 impl blocking::PacketSink for LimitedSink {
     type Error = ();
@@ -232,9 +232,8 @@ impl blocking::PacketSink for LimitedSink {
 }
 
 impl blocking::LimitWait for LimitedSink {
-    fn limit_wait(&mut self, limit: Option<std::time::Duration>) {
-        let limit = limit.map(|limit| limit.as_millis());
-        self.0.borrow_mut().push(limit);
+    fn limit_wait(&mut self, until: Option<Instant>) {
+        self.0.borrow_mut().push(until);
     }
 }
 
@@ -277,7 +276,10 @@ fn a_blocking_medium_knows_how_long_it_may_wait() {
     assert_eq!(limit, Some(None), "no hold: as long as it likes");
     let request = |bytes| Message::Data { channel: 0, bytes };
     let taken = hold(1, MOTOR_AT, &take(A, "bench"));
-    assert_eq!(send(100, &request(&taken), &mut board), Some(Some(495)));
+    assert_eq!(
+        send(100, &request(&taken), &mut board),
+        Some(Some(Instant::from_millis(600)))
+    );
     board.steps.push_back(Step::Again(Millis::new(50)));
     let ended = hold(
         2,
@@ -287,15 +289,19 @@ fn a_blocking_medium_knows_how_long_it_may_wait() {
             how: HoldEnd::Lost,
         },
     );
-    assert_eq!(send(200, &request(&ended), &mut board), Some(Some(20)));
+    assert_eq!(
+        send(200, &request(&ended), &mut board),
+        Some(Some(Instant::from_millis(350)))
+    );
 }
 
-/// The host of a blocking driver: when it no longer reads, a write waits for the limit and fails.
+/// The host of a blocking driver: once it is stuck it takes a packet every 40 ms, and a write that waits longer than
+/// its limit fails.
 #[derive(Clone)]
 struct SlowHost {
     clock: HandClock,
     is_stuck: Rc<Cell<bool>>,
-    limit: Option<std::time::Duration>,
+    until: Option<Instant>,
 }
 
 impl SlowHost {
@@ -303,9 +309,14 @@ impl SlowHost {
         if !self.is_stuck.get() {
             return Ok(());
         }
-        let limit = self.limit.expect("a write without a limit waits forever");
-        self.clock.advance(limit.as_millis() as u64);
-        Err(())
+        let until = self.until.expect("a write that waits has a limit");
+        for _ in 0..40 {
+            if Instant::from_millis(self.clock.0.get()) >= until {
+                return Err(());
+            }
+            self.clock.advance(1);
+        }
+        Ok(())
     }
 }
 
@@ -327,8 +338,8 @@ impl BlockingWrite for SlowHost {
 }
 
 impl blocking::LimitWait for SlowHost {
-    fn limit_wait(&mut self, limit: Option<std::time::Duration>) {
-        self.limit = limit;
+    fn limit_wait(&mut self, until: Option<Instant>) {
+        self.until = until;
     }
 }
 
@@ -356,18 +367,22 @@ fn lost_behind<P: blocking::PacketSink + blocking::LimitWait>(sink: P, host: &Sl
         host_model_wire: None,
     };
     let taken = hold(1, MOTOR_AT, &take(A, "bench"));
-    let read = plain(2, SPEED, PlainKind::Read);
+    let echo = [0xA5; 400];
     let data = |bytes| Message::Data { channel: 0, bytes };
     let start = host.clock.0.get();
     for message in [
         Message::Hello(Hello::new(Role::Host, ww_client_server::GENERATION, 5)),
         Message::LinkSetup(setup),
         data(&taken),
-        data(&read),
+        Message::Loopback {
+            repeat: 1,
+            seq: 0,
+            data: &echo,
+        },
     ] {
         // only the last answer meets a host that no longer reads
         host.is_stuck
-            .set(matches!(message, Message::Data { bytes, .. } if bytes == read));
+            .set(matches!(message, Message::Loopback { .. }));
         let mut buf = [0; 512];
         let (kind, payload) = message.encode(&mut buf).unwrap();
         server.on_message(now(), kind, payload, &mut board);
@@ -383,17 +398,162 @@ fn lost_behind<P: blocking::PacketSink + blocking::LimitWait>(sink: P, host: &Sl
     host.clock.0.get() - start
 }
 
-/// A blocking driver that waits for its host gives up in time for the safe state, also under a sink of this crate.
+/// A blocking driver that waits for its host gives up in time for the safe state, also under a sink of this crate. A
+/// long message goes out in many packets, each of which the host takes in time: the limit is for all of them.
 #[test]
 fn a_blocking_driver_that_waits_does_not_hold_off_the_safe_state() {
     let host = || SlowHost {
         clock: HandClock::new(),
         is_stuck: Rc::default(),
-        limit: None,
+        until: None,
     };
     let packets = host();
     assert_eq!(lost_behind(packets.clone(), &packets), 500);
     let line = host();
     let sink = BlockingUartSink::new(line.clone());
     assert_eq!(lost_behind(sink, &line), 500);
+}
+
+/// The other server sleeps since before the hold was taken, its own medium has nobody.
+#[test]
+fn a_sleeping_server_learns_of_a_hold_taken_later() {
+    for medium_up in [false, true] {
+        let holds = new_holds();
+        let clock = HandClock::new();
+        let new = || {
+            let wire = SharedWire::default();
+            let server = bare_server(&wire, &clock).with_lifecycle(holds);
+            Device::new(server, Board::new(holds.gate()), wire, clock.clone())
+        };
+        let mut holder = new().on_the_medium();
+        let mut other = new();
+        if medium_up {
+            other = other.on_the_medium();
+        }
+        holder.connect(1);
+        let mut asleep = pin!(other.server.wait());
+        let mut cx = Context::from_waker(Waker::noop());
+        assert!(asleep.as_mut().poll(&mut cx).is_pending());
+        holder.take(1, MOTOR_AT, A, "bench").granted();
+        // the holder's server is in a handler that doesn't return
+        for _ in 0..600 {
+            clock.advance(100);
+            if asleep.as_mut().poll(&mut cx).is_ready() {
+                break;
+            }
+        }
+        let after = clock.0.get();
+        assert!(after <= 1600, "up {medium_up}: asleep until {after} ms");
+    }
+}
+
+/// A write that is only slow, 30 ms, while a level acts.
+#[test]
+fn a_slow_write_during_the_steps_keeps_the_link() {
+    let mut device = device();
+    device.connect(1);
+    device.connect(2);
+    device.take(1, MOTOR_AT, A, "bench").granted();
+    device.board.steps.push_back(Step::Again(Millis::new(90)));
+    device.advance(500);
+    device.wire.borrow_mut().stuck = true;
+    device.push_request(2, &plain(99, LED, PlainKind::Read));
+    let ready = device.ready();
+    let (clock, wire) = (device.clock.clone(), device.wire.clone());
+    let end = clock.0.get() + 30;
+    finish(device.server.handle(ready, &mut device.board), || {
+        clock.advance(1);
+        if clock.0.get() >= end {
+            wire.borrow_mut().stuck = false;
+        }
+    });
+    assert!(device.server.link().is_transport_up());
+}
+
+/// A sign of life is in the queue while a write of 40 ms goes over the end of the time.
+#[test]
+fn a_sign_that_arrived_counts_after_a_slow_write() {
+    let mut device = device();
+    device.connect(1);
+    device.take(1, MOTOR_AT, A, "bench").granted();
+    device.advance(480);
+    device.wire.borrow_mut().stuck = true;
+    device.push_request(1, &plain(99, SPEED, PlainKind::Read));
+    device.push_request(1, &hold(100, MOTOR_AT, &feed(A)));
+    let ready = device.ready();
+    let (clock, wire) = (device.clock.clone(), device.wire.clone());
+    let end = clock.0.get() + 40;
+    finish(device.server.handle(ready, &mut device.board), || {
+        clock.advance(1);
+        if clock.0.get() >= end {
+            wire.borrow_mut().stuck = false;
+        }
+    });
+    device.run();
+    assert_eq!(device.board.writes(), Vec::<String>::new());
+}
+
+/// Messages of 40 ms each while a level acts: the first two go out, the others are dropped, and the link stays.
+#[test]
+fn messages_over_the_time_of_an_action_are_dropped() {
+    let mut device = device();
+    device.connect(1);
+    device.connect(2);
+    device.take(1, MOTOR_AT, A, "bench").granted();
+    device.board.steps.push_back(Step::Again(Millis::new(1)));
+    device.advance(500);
+    let (clock, wire) = (device.clock.clone(), device.wire.clone());
+    let (mut sent, start) = (vec![], clock.0.get());
+    for _ in 0..4 {
+        wire.borrow_mut().stuck = true;
+        let end = clock.0.get() + 40;
+        sent.push(finish(device.server.send(&[1, 2, 3]), || {
+            clock.advance(1);
+            if clock.0.get() >= end {
+                wire.borrow_mut().stuck = false;
+            }
+        }));
+    }
+    let late = Err(ww_device::SendError::NoTime);
+    assert_eq!(sent, [Ok(()), Ok(()), late, late]);
+    assert_eq!(clock.0.get() - start, 80);
+    assert!(device.server.link().is_transport_up());
+    device.run();
+    assert_eq!(device.board.writes(), MOTOR_LOST);
+}
+
+/// A server that sleeps sees the end of a hold in time to go on with its action.
+#[test]
+fn a_sleeping_server_learns_of_an_action_that_waits() {
+    let [mut holder, other, _] = three_servers();
+    let Device {
+        mut server,
+        mut board,
+        clock,
+        ..
+    } = other;
+    let mut cx = Context::from_waker(Waker::noop());
+    holder.board.steps.push_back(Step::Again(Millis::new(20)));
+    let ready = {
+        let mut asleep = pin!(server.wait());
+        assert!(asleep.as_mut().poll(&mut cx).is_pending());
+        // its server doesn't come back after the first step
+        let (token, how) = (HoldToken::from_random(A), HoldEnd::Lost);
+        holder.push_request(1, &hold(100, MOTOR_AT, &HoldOp::End { token, how }));
+        holder.run();
+        asleep.as_mut().poll(&mut cx)
+    };
+    let Poll::Ready(mut ready) = ready else {
+        panic!("it was woken");
+    };
+    let start = clock.0.get();
+    loop {
+        finish(server.handle(ready, &mut board), || ());
+        if !board.writes().is_empty() {
+            break;
+        }
+        let clock = clock.clone();
+        ready = finish(server.wait(), || clock.advance(1));
+    }
+    assert_eq!(clock.0.get() - start, 120);
 }

@@ -7,7 +7,12 @@ use core::mem::MaybeUninit;
 use core::ops::Range;
 use core::ptr::addr_of_mut;
 
+#[cfg(feature = "lifecycle")]
+use core::future::poll_fn;
 use embassy_futures::select::{Either, Either4, select, select4};
+
+#[cfg(feature = "lifecycle")]
+use embassy_futures::select::{Either3, select3};
 use wire_weaver::lifecycle::Gate;
 use wire_weaver::{
     CallContext, ConnectionId, EventBuffer, EventWriter, MessageSink, Peer, Priority,
@@ -62,9 +67,8 @@ async fn wait_until<C: Clock>(clock: &C, at: Instant) {
 /// turn costs some 0.2 ms on a Cortex-M0+ at 64 MHz: 2 % of this.
 const LOOPBACK_TURN: core::time::Duration = core::time::Duration::from_millis(10);
 
-/// How long a `write` may wait before the holds are asked again: another server can take one meanwhile.
-#[cfg(feature = "lifecycle")]
-const HOLDS_ASKED_AGAIN: core::time::Duration = crate::lifecycle::TAKE_OVER_AFTER;
+/// Messages looked at for a sign of life after a write was given up (SRV-118).
+const SIGNS_MAX: u8 = 64;
 
 /// A `write` to the medium. It fails when a hold needs the server before the medium took it (SRV-118): a host that no
 /// longer reads can't hold up the safe state.
@@ -74,19 +78,27 @@ async fn in_time<K: Copy + PartialEq, C: Clock, E, const N: usize>(
     clock: &C,
     write: impl Future<Output = Result<(), E>>,
 ) -> Result<(), Option<E>> {
-    if !link.has_holds() {
+    let Some((holds, link)) = link.holds() else {
         return write.await.map_err(Some);
-    }
+    };
     let start = clock.now();
     let mut write = core::pin::pin!(write);
     loop {
-        let again = clock.now() + HOLDS_ASKED_AGAIN;
-        let end = link.write_end(start).map_or(again, |end| end.min(again));
-        if let Either::First(written) = select(write.as_mut(), wait_until(clock, end)).await {
+        let seen = holds.changes();
+        let end = holds.write_end(link, start).at;
+        let over = async {
+            match end {
+                Some(end) => wait_until(clock, end).await,
+                None => pending().await,
+            }
+        };
+        let changed = poll_fn(|cx| holds.poll_changed(seen, cx));
+        if let Either3::First(written) = select3(write.as_mut(), over, changed).await {
             return written.map_err(Some);
         }
         // asked again: another server can have got a sign of life since
-        if link.write_end(start).is_some_and(|end| end <= clock.now()) {
+        let end = holds.write_end(link, start).at;
+        if end.is_some_and(|end| end <= clock.now()) {
             return Err(None);
         }
     }
@@ -169,6 +181,8 @@ enum ReadyKind {
 ///
 /// A device with several media (e.g., USB and CAN) runs one server per medium, each tagged with
 /// [with_medium](Self::with_medium), and selects on all of their `wait()`s, passing the same backend to `handle()`.
+/// While a handler waits there, no server of the task goes on. Where levels can be held, [the safe state waits for it
+/// too](Self::with_lifecycle).
 ///
 /// On a medium several hosts share (a bus, UDP), one server serves up to `N` of them at once, see
 /// [with_sessions](Self::with_sessions) and [LinkTable]: a request's reply goes only to the session it came on (and
@@ -661,6 +675,10 @@ impl<
     /// Every server with `holds` runs at one priority on one core: while a safe value is written the
     /// [gate](crate::lifecycle::Holds::gate) is open for this write, and a server that preempts it there passes too.
     ///
+    /// A handler that waits holds up the safe state. Another server ends the hold instead, but only one in a task of
+    /// its own, with a backend of its own. Servers in one task, or that share a backend behind a lock, wait with it:
+    /// see "When a server is stuck" of [lifecycle](crate::lifecycle), also for the code.
+    ///
     /// Call [on_device_start](Server::on_device_start) before the loop.
     #[cfg(feature = "lifecycle")]
     pub fn with_lifecycle(
@@ -831,6 +849,8 @@ impl<
             return Ready(ReadyKind::Timeout);
         }
         let clock = &self.clock;
+        // read before the time of the next one: a change in between is not missed
+        let seen = self.timed.changes();
         if !self.link.is_transport_up() {
             // a write outside of `handle` can have found out
             if P::CALLS {
@@ -844,10 +864,15 @@ impl<
                     None => pending().await,
                 }
             };
+            let due = self.timed.or_changed(seen, due);
             return match select(self.rx.wait_connected(), due).await {
                 Either::First(()) => Ready(ReadyKind::TransportUp),
+                // one of the holds, or a change of them before `at` came
                 Either::Second(())
-                    if holds.is_some_and(|holds| at.is_none_or(|at| holds <= at)) =>
+                    if Q::HOLDS
+                        && at.is_none_or(|at| {
+                            holds.is_some_and(|holds| holds <= at) || clock.now() < at
+                        }) =>
                 {
                     Ready(ReadyKind::Timed)
                 }
@@ -895,6 +920,7 @@ impl<
         };
         // a call that a task made is sent in the same round
         let turn = self.bus.or_changed(self.peers.or_changed(turn));
+        let turn = self.timed.or_changed(seen, turn);
         let urgent = self.out.tx.wait_urgent();
         match select4(self.rx.wait_message(), timer, turn, urgent).await {
             Either4::First(Ok(())) => Ready(ReadyKind::Message),
@@ -941,6 +967,7 @@ impl<
         backend: &mut B,
     ) -> Option<SessionEvent> {
         let now = self.clock.now();
+        let was_up = self.link.is_transport_up();
         let mut request = None;
         // the bus's reply to send next, in `event_scratch`: one place sends them all, for its code is inlined
         let mut bus_reply = None;
@@ -1030,17 +1057,25 @@ impl<
         }
         // the request that arrived, those of the bus, then the ones whose shared time came (API-66): through one
         // call of `process_request`, which this future then holds once
+        let mut up = (was_up || self.link.is_transport_up())
+            && !matches!(ready.0, ReadyKind::TransportDown | ReadyKind::Device);
         loop {
+            if Q::HOLDS && up && !self.link.is_transport_up() {
+                // a write was given up, maybe for a hold whose sign of life is here already: look before it ends
+                up = false;
+                (request, bus_reply) = (None, None);
+                if core::mem::take(&mut received) {
+                    self.rx.consume();
+                }
+                self.take_signs(backend);
+                self.timed.expire(self.clock.now(), false);
+            }
             if H::SERVES
                 && let Some(reply) = bus_reply.take()
             {
                 let reply = reply.of(self.event_scratch);
                 let sent = send_reply(&mut self.link, &mut self.out, &self.clock, reply);
                 PollOutOfLine(sent).await;
-            }
-            if Q::HOLDS && !self.link.is_transport_up() {
-                // a write can have been given up for a hold that is over
-                self.timed.expire(self.clock.now(), false);
             }
             // asked here, for a request of the bus borrows it while it runs
             let answers = self.bus.answers();
@@ -1236,6 +1271,24 @@ impl<
         self.timed.rearm(self.clock.now());
         self.bus.rearm(self.clock.now());
         event
+    }
+
+    /// Takes the signs of life that the receive side still has, after the link went down.
+    fn take_signs<B: WireWeaverAsyncApiBackend>(&mut self, backend: &mut B) {
+        for _ in 0..SIGNS_MAX {
+            let mut cx = core::task::Context::from_waker(core::task::Waker::noop());
+            // the next `wait` registers its own waker
+            let arrived = core::pin::pin!(self.rx.wait_message()).poll(&mut cx);
+            if !matches!(arrived, core::task::Poll::Ready(Ok(()))) {
+                return;
+            }
+            if let Some((_, kind, message)) = self.rx.message() {
+                let now = self.clock.now();
+                self.timed
+                    .sign(kind, message, now, backend.levels(), self.scratch);
+            }
+            self.rx.consume();
+        }
     }
 
     /// Wait and handle forever, for devices that have nothing else to select on.
@@ -1512,14 +1565,15 @@ impl<Tx: MessageTx<Key = K>, C: Clock, K: Copy + PartialEq, const N: usize, L>
             {
                 continue;
             }
-            if let Err(e) = self.link.check_send(slot, message.len()) {
+            let now = self.clock.now();
+            let checked = self.link.check_send(slot, message.len());
+            if let Err(e) = checked.and_then(|()| self.link.check_time(now)) {
                 // sent to one at least, or why not
                 if result.is_err() {
                     result = Err(e);
                 }
                 continue;
             }
-            let now = self.clock.now();
             let mut written = Ok(());
             if let Some(from) = self.out.flush_before(self.link, slot) {
                 written = in_time(self.link, self.clock, self.out.tx.flush()).await;
@@ -1655,6 +1709,9 @@ async fn send_reply<Tx: MessageTx<Key = K>, C: Clock, K: Copy + PartialEq, const
     clock: &C,
     reply: BusReply<'_, K>,
 ) {
+    if link.check_time(clock.now()).is_err() {
+        return;
+    }
     let mut written = Ok(());
     if let Some((slot, _)) = out.to {
         written = in_time(link, clock, out.tx.flush()).await;

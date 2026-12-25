@@ -75,7 +75,7 @@ impl BlockingWrite for Line {
 
 impl crate::blocking::LimitWait for Line {
     /// Nothing to limit: the bytes are copied to memory.
-    fn limit_wait(&mut self, _limit: Option<core::time::Duration>) {}
+    fn limit_wait(&mut self, _until: Option<crate::Instant>) {}
 }
 
 /// The bytes of `frame` on the line.

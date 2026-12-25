@@ -381,8 +381,8 @@ impl<D: BlockingCanTx, F: CanForm, U: UrgentEvents> blocking::PacketSink for Can
 }
 
 impl<D: blocking::LimitWait, F: CanForm, U: UrgentEvents> blocking::LimitWait for CanSink<D, F, U> {
-    fn limit_wait(&mut self, limit: Option<core::time::Duration>) {
-        self.driver.limit_wait(limit);
+    fn limit_wait(&mut self, until: Option<Instant>) {
+        self.driver.limit_wait(until);
     }
 }
 

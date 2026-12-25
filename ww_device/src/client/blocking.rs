@@ -27,7 +27,6 @@
 
 use core::convert::Infallible;
 use core::marker::PhantomData;
-use core::time::Duration;
 
 use wire_weaver::shrink_wrap::DeserializeShrinkWrap;
 use ww_client_core::{Span, Transmit};
@@ -99,8 +98,8 @@ impl<S: PacketSink, R> PacketSink for Duplex<S, R> {
 }
 
 impl<S: LimitWait, R> LimitWait for Duplex<S, R> {
-    fn limit_wait(&mut self, limit: Option<Duration>) {
-        self.sink.limit_wait(limit);
+    fn limit_wait(&mut self, until: Option<Instant>) {
+        self.sink.limit_wait(until);
     }
 }
 

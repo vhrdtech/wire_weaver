@@ -33,25 +33,44 @@
 //!
 //! # When a hold ends
 //!
-//! At the end of its time, once the server found its receive queue empty: a sign of life that already arrived counts. A
-//! host that never stops sending can't put it off for longer than [LATE_MESSAGES_MAX] messages.
+//! At the end of its time, once the server found its receive queue empty: a sign of life that already arrived counts,
+//! also when a write to the medium went over the end. A host that never stops sending can't put it off for longer than
+//! [LATE_MESSAGES_MAX] messages.
 //!
 //! # When a server is stuck
 //!
-//! The host may stop reading. A write that waits for it is given up when a hold ends, and after [WRITE_MAX] while the
-//! server acts: the write fails, the transport is down, and the action goes on.
+//! The host may stop reading. A write that waits for it is given up when a hold ends: the write fails, the transport is
+//! down, and the action goes on. While the server acts, all it sends may delay the action by [SENDS_MAX] together. A
+//! message that comes when half of this is used up is dropped, so a medium that takes 50 ms for one keeps its link.
 //!
 //! A handler is never stopped. While one waits for longer than a hold's time, another server of the device ends the
-//! hold [TAKE_OVER_AFTER] its time was over, and runs the whole action. With one server the action waits for the
-//! handler.
+//! hold [TAKE_OVER_AFTER] its time was over, and runs the whole action. For this the other server needs a task of its
+//! own and a backend of its own:
+//!
+//! ```ignore
+//! // what both share is locked for a moment only, never while a handler waits
+//! struct Backend { shared: &'static Mutex<RefCell<State>>, server: ApiServer }
+//!
+//! #[embassy_executor::task]
+//! async fn usb(mut server: UsbServer, mut backend: Backend) -> ! { server.run(&mut backend).await }
+//! #[embassy_executor::task]
+//! async fn can(mut server: CanServer, mut backend: Backend) -> ! { server.run(&mut backend).await }
+//! ```
+//!
+//! Servers in one task, or that share one backend behind a lock, can't take over: a handler that waits stops them all.
+//! There, as with one server, the action waits for the handler, however long that takes.
 //!
 //! A server without holds ([NoTimed](crate::timed::NoTimed), the default) has no code for them: its dispatcher refuses
 //! a hold as a request it doesn't know.
 
 use core::cell::{Cell, RefCell};
+use core::future::poll_fn;
+use core::task::{Context, Poll};
 use core::time::Duration;
 
+use embassy_futures::select::select;
 use embassy_sync::blocking_mutex::CriticalSectionMutex;
+use embassy_sync::waitqueue::MultiWakerRegistration;
 use wire_weaver::lifecycle::{
     CheckError, Event, Gate, GoingDown, HoldRule, Instant, Level, Levels, PLACES_MAX, Place,
     ResetCause, SAFE_PATH_LEN_MAX, Start, Step,
@@ -85,8 +104,15 @@ pub const VALUES_LEN: usize = 64;
 /// Bytes a device keeps of the errors of an action, for each place. What doesn't fit is only counted.
 pub const FAILED_LEN: usize = 48;
 
-/// How long a write to the medium may take while the server brings a level to its safe state: the outputs come first.
-pub const WRITE_MAX: Duration = Duration::from_millis(20);
+/// How long everything a server sends may delay an action altogether: the outputs come first. What is sent while the
+/// steps wait anyway costs nothing.
+pub const SENDS_MAX: Duration = Duration::from_millis(100);
+
+/// What has to be left of [SENDS_MAX] for another message.
+const SEND_MIN: Duration = Duration::from_millis(SENDS_MAX.as_millis() as u64 / 2);
+
+/// Tasks with servers that sleep and are woken for a new hold. With more of them each wakes the others now and then.
+const TASKS_MAX: usize = 4;
 
 /// How long another server of the device waits for the one a hold was taken on, before it ends the hold or goes on with
 /// the action itself.
@@ -127,6 +153,9 @@ struct Table<const PLACES: usize, const BYTES: usize> {
     ends: u32,
     /// The device is going down: the levels stay closed after their action
     closed: bool,
+    /// Counts what can give a server something to do earlier than it knew when it began to wait
+    changes: u32,
+    waiting: MultiWakerRegistration<TASKS_MAX>,
     holds: [Hold<BYTES>; PLACES],
 }
 
@@ -159,6 +188,8 @@ struct Hold<const BYTES: usize> {
     since: Instant,
     /// When the action goes on
     wake: Instant,
+    /// When the action can't wait for a message any longer, see [SENDS_MAX]. The same for all of its places.
+    sends_end: Instant,
     /// [Table::ends] when the action started, 0 before the first
     ended: u32,
     progress: HoldProgress,
@@ -346,6 +377,7 @@ impl<const BYTES: usize> Hold<BYTES> {
         index: 0,
         since: Instant::from_micros(0),
         wake: Instant::from_micros(0),
+        sends_end: Instant::from_micros(0),
         ended: 0,
         progress: HoldProgress::Acting,
         writing: false,
@@ -413,6 +445,7 @@ impl<const BYTES: usize> Hold<BYTES> {
         self.index = 0;
         self.since = now;
         self.wake = now;
+        self.sends_end = now + SENDS_MAX;
         self.ended = ended;
         self.progress = HoldProgress::Acting;
         self.writing = false;
@@ -487,6 +520,12 @@ fn duration(time: Millis<u32>) -> Duration {
 }
 
 impl<const PLACES: usize, const BYTES: usize> Table<PLACES, BYTES> {
+    /// Wakes the servers that wait: they work out again when they have something to do.
+    fn changed(&mut self) {
+        self.changes = self.changes.wrapping_add(1);
+        self.waiting.wake();
+    }
+
     fn spots(&self) -> impl DoubleEndedIterator<Item = Spot> + use<PLACES, BYTES> {
         spots(self.levels.unwrap_or_default())
     }
@@ -631,6 +670,8 @@ impl<const PLACES: usize, const BYTES: usize> Holds<PLACES, BYTES> {
                 links: NO_LINK,
                 ends: 0,
                 closed: false,
+                changes: 0,
+                waiting: MultiWakerRegistration::new(),
                 holds: [const { Hold::FREE }; PLACES],
             })),
         }
@@ -724,6 +765,7 @@ impl<const PLACES: usize, const BYTES: usize> Holds<PLACES, BYTES> {
         for spot in table.spots().filter(|spot| root.covers(spot)) {
             self.mark_held(table, &spot);
         }
+        table.changed();
     }
 
     /// Tells the gate whether a place is held. It is until its action is over: a request that would reset the device
@@ -778,6 +820,7 @@ impl<const PLACES: usize, const BYTES: usize> Holds<PLACES, BYTES> {
             for spot in table.spots().filter(|spot| at.spot.covers(spot)) {
                 self.gate.set_held(spot.place, true);
             }
+            table.changed();
             Answer::Granted(granted)
         })
     }
@@ -1017,11 +1060,22 @@ impl<const PLACES: usize, const BYTES: usize> Holds<PLACES, BYTES> {
                 Step::Again(after) => {
                     let after = Millis::new(u32::from(after.get()).max(1));
                     self.lock(|table| {
-                        if let Some(hold) = table.acting(at.spot.place, at.ended) {
-                            hold.index = 1;
-                            hold.since = since;
-                            hold.wake = (now + duration(after)).min(end);
+                        let Some(hold) = table.acting(at.spot.place, at.ended) else {
+                            return;
+                        };
+                        let wake = (now + duration(after)).min(end);
+                        hold.index = 1;
+                        hold.since = since;
+                        hold.wake = wake;
+                        // the wait itself is free for messages: only what makes the next step late counts
+                        let sends_end = wake + hold.sends_end.saturating_duration_since(now);
+                        let root = hold.root;
+                        for hold in &mut table.holds {
+                            if hold.turn != Turn::Idle && hold.root == root {
+                                hold.sends_end = sends_end;
+                            }
                         }
+                        table.changed();
                     });
                     return;
                 }
@@ -1296,9 +1350,15 @@ pub trait HoldTable: Sync + private::Table {
     /// over.
     fn wake(&self, by: By) -> Option<Instant>;
 
-    /// When a write to the medium that `link` began at `start` is given up, `None` without a limit: once a hold needs the
-    /// server, and after [WRITE_MAX] while it acts.
-    fn write_end(&self, link: u32, start: Instant) -> Option<Instant>;
+    /// When a write to the medium that `link` begins at `start` is given up.
+    fn write_end(&self, link: u32, start: Instant) -> WriteEnd;
+
+    /// What a server that begins to wait takes to [poll_changed](Self::poll_changed), before it asks for
+    /// [wake](Self::wake).
+    fn changes(&self) -> u32;
+
+    /// Ready once a hold was taken or ended, or an action went on, after `seen` was read.
+    fn poll_changed(&self, seen: u32, cx: &mut Context<'_>) -> Poll<()>;
 
     /// Ends the holds of `link` whose time is over, and those of another server that doesn't. `received`: a message
     /// arrived, so more of them can wait, a sign of life too.
@@ -1335,6 +1395,15 @@ pub trait HoldTable: Sync + private::Table {
     fn gate(&self) -> &Gate;
 }
 
+/// How long a server may wait for its medium.
+#[derive(Clone, Copy, Debug)]
+pub struct WriteEnd {
+    /// When a hold needs the server, `None` without a limit.
+    pub at: Option<Instant>,
+    /// Too little time is left to begin another message.
+    pub is_late: bool,
+}
+
 mod private {
     pub trait Table {}
     impl<const PLACES: usize, const BYTES: usize> Table for super::Holds<PLACES, BYTES> {}
@@ -1354,6 +1423,7 @@ impl<const PLACES: usize, const BYTES: usize> HoldTable for Holds<PLACES, BYTES>
                 hold.link = NO_LINK;
                 hold.writing = false;
             }
+            table.changed();
         });
     }
 
@@ -1425,17 +1495,42 @@ impl<const PLACES: usize, const BYTES: usize> HoldTable for Holds<PLACES, BYTES>
         })
     }
 
-    fn write_end(&self, link: u32, start: Instant) -> Option<Instant> {
-        let acts = self.lock(|table| {
-            let mut holds = table.holds.iter();
-            holds.any(|h| h.turn == Turn::Waits && (h.root == DEVICE || h.link == link))
+    fn write_end(&self, link: u32, start: Instant) -> WriteEnd {
+        let acting = self.lock(|table| {
+            let mut end = None;
+            for hold in &table.holds {
+                if hold.turn == Turn::Waits && (hold.root == DEVICE || hold.link == link) {
+                    end = earliest(end, Some(hold.sends_end));
+                }
+            }
+            end
         });
-        let needed = if acts {
-            Some(start)
-        } else {
-            self.wake(By::Link(link))
+        let end = match acting {
+            Some(end) => end,
+            None => match self.wake(By::Link(link)) {
+                // over already, but what arrived is still looked at: its answers have the same time
+                Some(over) if over <= start => over + SENDS_MAX,
+                at => return WriteEnd { at, is_late: false },
+            },
         };
-        needed.map(|at| if at > start { at } else { start + WRITE_MAX })
+        WriteEnd {
+            at: Some(end),
+            is_late: end.saturating_duration_since(start) < SEND_MIN,
+        }
+    }
+
+    fn changes(&self) -> u32 {
+        self.lock(|table| table.changes)
+    }
+
+    fn poll_changed(&self, seen: u32, cx: &mut Context<'_>) -> Poll<()> {
+        self.lock(|table| {
+            if table.changes != seen {
+                return Poll::Ready(());
+            }
+            table.waiting.register(cx.waker());
+            Poll::Pending
+        })
     }
 
     fn expire(&self, link: u32, now: Instant, received: bool) {
@@ -1769,7 +1864,11 @@ impl<Q: TimedRequests> TimedRequests for WithHolds<Q> {
     /// program sent before.
     fn turn_before(&mut self, kind: u8, message: &[u8]) -> bool {
         match hold_op_in(kind, message) {
-            Some(ends) => ends && self.timed.waits(),
+            Some(HoldOp::End {
+                how: HoldEnd::Closed | HoldEnd::Leave,
+                ..
+            }) => self.timed.waits(),
+            Some(_) => false,
             None => self.timed.turn_before(kind, message),
         }
     }
@@ -1796,6 +1895,33 @@ impl<Q: TimedRequests> TimedRequests for WithHolds<Q> {
 
     fn expire(&mut self, now: Instant, received: bool) {
         self.holds.expire(self.link, now, received);
+    }
+
+    fn sign(
+        &mut self,
+        kind: u8,
+        message: &[u8],
+        now: Instant,
+        levels: Option<&mut dyn Levels>,
+        scratch: &mut [u8],
+    ) {
+        if let Some(HoldOp::Feed { .. } | HoldOp::End { .. }) = hold_op_in(kind, message) {
+            let nobody = ConnectionId::LOCAL;
+            _ = self
+                .holds
+                .arrived(message, self.link, nobody, now, levels, scratch);
+        }
+    }
+
+    fn changes(&self) -> u32 {
+        self.holds.changes()
+    }
+
+    fn or_changed(&self, seen: u32, other: impl Future<Output = ()>) -> impl Future<Output = ()> {
+        let holds = self.holds;
+        async move {
+            select(other, poll_fn(|cx| holds.poll_changed(seen, cx))).await;
+        }
     }
 
     fn next_dropped<'s>(
@@ -1869,19 +1995,12 @@ impl<Q: TimedRequests> TimedRequests for WithHolds<Q> {
     }
 }
 
-/// Whether a received message is a request for a hold: true when it ends one by the word of its holder.
-fn hold_op_in(kind: u8, message: &[u8]) -> Option<bool> {
+/// What a received message asks for, when it is a request for a hold.
+fn hold_op_in(kind: u8, message: &[u8]) -> Option<HoldOp<'_>> {
     if kind != ww_link::Kind::Data0 as u8 {
         return None;
     }
-    let request = Request::from_ww_bytes(message).ok()?;
-    Some(matches!(
-        request.kind.hold()?,
-        HoldOp::End {
-            how: HoldEnd::Closed | HoldEnd::Leave,
-            ..
-        }
-    ))
+    Request::from_ww_bytes(message).ok()?.kind.hold()
 }
 
 /// Holds next to the queue of requests that wait for their turn, on the blocking server. The rest is in

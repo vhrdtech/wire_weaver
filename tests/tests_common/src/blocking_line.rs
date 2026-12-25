@@ -117,7 +117,7 @@ impl PacketSink for PacketEnd {
 
 impl LimitWait for PacketEnd {
     /// Nothing to limit: the wire takes any number of packets.
-    fn limit_wait(&mut self, _limit: Option<core::time::Duration>) {}
+    fn limit_wait(&mut self, _until: Option<ww_device::Instant>) {}
 }
 
 impl PacketSource for PacketEnd {
@@ -196,7 +196,7 @@ impl BlockingWrite for ByteEnd {
 
 impl LimitWait for ByteEnd {
     /// Nothing to limit: the wire takes any number of bytes.
-    fn limit_wait(&mut self, _limit: Option<core::time::Duration>) {}
+    fn limit_wait(&mut self, _until: Option<ww_device::Instant>) {}
 }
 
 impl BlockingRead for ByteEnd {

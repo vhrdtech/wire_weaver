@@ -1781,7 +1781,7 @@ impl blocking::PacketSink for NoSink {
 
 impl blocking::LimitWait for NoSink {
     /// Nothing to limit: packets are dropped at once.
-    fn limit_wait(&mut self, _limit: Option<core::time::Duration>) {}
+    fn limit_wait(&mut self, _until: Option<ww_device::Instant>) {}
 }
 
 pub(crate) type BlockingServer = blocking::Server<'static, NoSink, (), WithHolds<NoTimed>>;

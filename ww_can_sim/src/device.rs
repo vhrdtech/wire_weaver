@@ -172,7 +172,7 @@ impl BlockingCanTx for Driver {
 
 impl ww_device::blocking::LimitWait for Driver {
     /// Nothing to limit: a full controller fails the write at once.
-    fn limit_wait(&mut self, _limit: Option<core::time::Duration>) {}
+    fn limit_wait(&mut self, _until: Option<ww_device::Instant>) {}
 }
 
 impl CanRx for Driver {

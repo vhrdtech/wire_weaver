@@ -546,7 +546,7 @@ impl<const GROUPS: usize, const SYNCS: usize, const BYTES: usize, const AT: usiz
                 let mut buf = [0; BYTES];
                 // `new` checked that it fits
                 write_request(&mut buf, 0, Priority::LOWEST, path, PlainKind::Commit)
-                    .is_ok_and(|commit| gone(commit))
+                    .is_ok_and(&gone)
             })
         };
         if let Work::Sync(point, next) = self.job.work

@@ -22,6 +22,8 @@
 //!   one when it was held back or left out for its `min` or longer (once until it is sent). Held back for less,
 //!   it is only late, so polling often doesn't inflate the count. A send skipped because the value could not be
 //!   read or serialized counts too. The count goes to the host in the next update's `missed`.
+//! - **Refused**: the properties of an update the link did not take stay due, and the next update carries their
+//!   newest values. They count as missed by the same rule. `next_wake` leaves the link 10 ms before the next try.
 //! - **Time**: `t` of an update is the device's microseconds as a `u32` (`Second { Micro, U32 }`, 5 bytes), it
 //!   wraps every 71.6 minutes; the host unwraps it.
 //! - **Every sample (API-39)**: a `+batched` property observed in `Samples` mode is due whenever its level's
@@ -61,6 +63,9 @@ const LEN_SLOT: usize = 6;
 
 /// Token bucket fractions per byte: tokens are kept in byte-microseconds.
 const SCALE: i64 = 1_000_000;
+
+/// Pause before an update the link did not take is tried again, see [ObserveTable::next_wake].
+const RETRY_AFTER: Micros<u32> = Micros::new(10_000);
 
 /// What the device allows observers, applied to every `Observe` request. Set by the firmware once.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -289,6 +294,9 @@ pub struct ObserveTable<S: ?Sized = [Slot]> {
     /// Any slot not `Off` (SRV-25): kept by `apply` and `reset`, the only places modes change, so the server task's
     /// `next_wake` after every wake reads a flag instead of walking the slots of every level (FW-40 on Portwright).
     active: bool,
+    /// The link did not take the last update (SRV-118): what it carried is still due, tried again after
+    /// [RETRY_AFTER].
+    refused: bool,
     slots: S,
 }
 
@@ -308,6 +316,7 @@ impl<const N: usize> ObserveTable<[Slot; N]> {
             missed: 0,
             need: 0,
             active: false,
+            refused: false,
             slots: [Slot::OFF; N],
         }
     }
@@ -324,6 +333,7 @@ impl<const N: usize> ObserveTable<[Slot; N]> {
                 missed: _,
                 need: _,
                 active: _,
+                refused: _,
                 slots: _,
             } = t;
         };
@@ -341,6 +351,7 @@ impl<const N: usize> ObserveTable<[Slot; N]> {
             core::ptr::addr_of_mut!((*at).missed).write(0);
             core::ptr::addr_of_mut!((*at).need).write(0);
             core::ptr::addr_of_mut!((*at).active).write(false);
+            core::ptr::addr_of_mut!((*at).refused).write(false);
             slot.assume_init_mut()
         }
     }
@@ -370,6 +381,7 @@ impl ObserveTable {
         self.missed = 0;
         self.need = 0;
         self.active = false;
+        self.refused = false;
     }
 
     /// Number of observable properties of the level.
@@ -486,6 +498,7 @@ impl ObserveTable {
         }
         // what was held back may not be due any more, a new budget fills at another rate
         self.need = 0;
+        self.refused = false;
         Ok(refused_len)
     }
 
@@ -697,8 +710,9 @@ impl ObserveTable {
     /// property becomes due (the periodic grid, `last + min` of a changed one, `last + max` of a beat, at once for
     /// one just observed, left out, or whose batch waits, `batch_waiting(k)` as for [plan_with]), and no earlier
     /// than its bucket has the bytes the level waits for ([hold](Self::hold), or what the last update held back
-    /// for). `None` while nothing is observed or nothing comes due without a change. A time at or before `now_us`
-    /// means now. A change ([mark_changed](Self::mark_changed), `ObserveSignal`) or a new batch can make it
+    /// for), nor than 10 ms after an update the link did not take, so a loop that sleeps until then doesn't spin.
+    /// `None` while nothing is observed or nothing comes due without a change. A time at or before `now_us` means
+    /// now. A change ([mark_changed](Self::mark_changed), `ObserveSignal`) or a new batch can make it
     /// earlier: ask again after one.
     ///
     /// [plan_with]: Self::plan_with
@@ -735,7 +749,12 @@ impl ObserveTable {
                 (d, a) => d.or(a),
             };
         }
-        let due = due?;
+        let mut due = due?;
+        if self.refused {
+            // `plan` filled the bucket at the poll that was refused
+            let tried = self.last_refill.unwrap_or(now_us);
+            due = due.max(tried.saturating_add(RETRY_AFTER.get() as u64));
+        }
         if self.need == 0 {
             return Some(due);
         }
@@ -762,8 +781,9 @@ impl ObserveTable {
     }
 
     /// After an update for `plan` with `sel`: `sent` is the length of the event as sent, None when it could not
-    /// be sent (the chosen properties count as missed then). Moves the chosen and dropped properties on and
-    /// counts the ones that slipped.
+    /// be sent. Moves the sent and dropped properties on and counts the ones that slipped. The chosen properties
+    /// of an update that was not sent are left out like those without budget: still due, so their newest values go
+    /// with the next update the link takes, and missed only once they are late by their `min` or a period.
     pub fn commit(
         &mut self,
         plan: &Plan<'_>,
@@ -772,22 +792,19 @@ impl ObserveTable {
         sent: Option<usize>,
     ) {
         self.need = sel.need.min(u32::MAX as usize) as u32;
-        match sent {
-            Some(len) => {
-                self.tokens = self.tokens.saturating_sub(len as i64 * SCALE);
-                self.missed = self.missed.saturating_sub(plan.missed);
-            }
-            None => {
-                let chosen = sel.marks.iter().filter(|m| m.is_chosen()).count() as u32;
-                self.missed = self.missed.saturating_add(chosen);
-            }
+        if let Some(len) = sent {
+            self.tokens = self.tokens.saturating_sub(len as i64 * SCALE);
+            self.missed = self.missed.saturating_sub(plan.missed);
         }
+        // an update with values, or a missed count alone, was refused; a level that held back or dropped all of its
+        // values tried nothing
+        self.refused = sent.is_none() && (!sel.is_empty() || plan.is_empty());
         for &Due { k, deadline, .. } in plan.due {
             let Some(slot) = self.slots.get_mut(k) else {
                 continue;
             };
             let mark = sel.marks.get(k).copied().unwrap_or(Mark::NONE);
-            if mark.is_chosen() || mark.is_dropped() {
+            if mark.is_dropped() || (mark.is_chosen() && sent.is_some()) {
                 if mark.is_dropped() {
                     self.missed = self.missed.saturating_add(1);
                 }
@@ -799,14 +816,16 @@ impl ObserveTable {
                     slot.next_due = slot.next_due.saturating_add(every as u64);
                 }
             } else {
-                slot.waiting.get_or_insert(deadline);
+                // a refused one was on time until now: its deadline may lie long before the change it carries
+                let since = if mark.is_chosen() { now_us } else { deadline };
+                slot.waiting.get_or_insert(since);
                 // late by its `min` or more: one missed send (a periodic one counts in `plan`, per whole period)
                 // samples left out wait in the outbox, which counts what it drops
                 let grace = match slot.mode {
                     Mode::OnChange { min } | Mode::OnChangeOrBeat { min, .. } => Some(min as u64),
                     Mode::Periodic { .. } | Mode::Samples { .. } | Mode::Off => None,
                 };
-                let late = now_us.saturating_sub(slot.waiting.unwrap_or(deadline));
+                let late = now_us.saturating_sub(slot.waiting.unwrap_or(since));
                 if !slot.slipped && grace.is_some_and(|g| late >= g) {
                     slot.slipped = true;
                     self.missed = self.missed.saturating_add(1);
@@ -1661,7 +1680,7 @@ impl<'b, 'r> WritePass<'b, 'r> {
 }
 
 /// After a [WritePass]: `Break` with the update (None when nothing goes out: nothing written, or a column of the
-/// batch that couldn't be written, the chosen ones counted as missed at the commit), `Continue` for another pass
+/// batch that couldn't be written, the chosen ones still due after the commit), `Continue` for another pass
 /// without the value that couldn't be written. At most one more pass per slot.
 pub fn end_pass(
     round: &mut Round<'_>,

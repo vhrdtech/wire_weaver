@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Fixes
+
+- Observed values of an update the link did not take go with the next one, counted as missed only when late (SRV-118).
+- `ObserveTable::next_wake` waits 10 ms after an update the link did not take, instead of returning now (SRV-118).
+
 ### Features
 
 - `rx::Receiver::poll_at`: when `poll` next has something to send, for a loop that sleeps (CLT-127).

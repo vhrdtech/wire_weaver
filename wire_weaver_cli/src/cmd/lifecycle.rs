@@ -844,7 +844,7 @@ pub async fn test_level(
 }
 
 /// `y` or `yes` typed at `terminal`, or `yes` given: whether to go on.
-fn confirmed<R: BufRead, W: Write>(
+pub(crate) fn confirmed<R: BufRead, W: Write>(
     yes: bool,
     question: &str,
     terminal: Option<(R, W)>,
@@ -853,7 +853,7 @@ fn confirmed<R: BufRead, W: Write>(
         return Ok(true);
     }
     let Some((mut input, mut output)) = terminal else {
-        bail!("no terminal to ask at: pass --yes to drive the outputs without asking");
+        bail!("no terminal to ask at: pass --yes to go on without asking");
     };
     write!(output, "{question} [y/N] ")?;
     output.flush()?;
@@ -863,7 +863,7 @@ fn confirmed<R: BufRead, W: Write>(
 }
 
 /// The controlling terminal, so that a pipe on stdin never answers.
-fn terminal() -> Option<(std::io::BufReader<std::fs::File>, std::fs::File)> {
+pub(crate) fn terminal() -> Option<(std::io::BufReader<std::fs::File>, std::fs::File)> {
     let (input, output) = if cfg!(windows) {
         ("CONIN$", "CONOUT$")
     } else {

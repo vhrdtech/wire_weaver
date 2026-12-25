@@ -97,7 +97,7 @@ pub fn write_request<'b>(
 
 /// Everything of a request up to its data. Inlined: [write_request] is the same code as if it stood there.
 #[inline(always)]
-fn write_head(
+pub(crate) fn write_head(
     wr: &mut BufWriter<'_>,
     seq: u32,
     priority: Priority,

@@ -11,7 +11,7 @@ license.workspace = true
 
 # `q` quits a live view (util::QuitKey)
 [target.'cfg(unix)'.dependencies]
-rustix.workspace = true
+rustix = { workspace = true, features = ["process"] }
 
 # `q` on Windows (util::QuitKey)
 [target.'cfg(windows)'.dependencies]

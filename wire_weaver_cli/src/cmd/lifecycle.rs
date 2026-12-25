@@ -203,18 +203,55 @@ fn level_decl(resource: &DynResource) -> Option<LifecycleDeclOwned> {
     }
 }
 
-/// The level `top` and every level under it, parents before their children, in API order.
-async fn levels_under(top: DynResource, cmd: &Commander) -> Result<Vec<Node>> {
+/// The held level whose hold covers what is under `resource`, itself covered by `covered_by`.
+fn covers_below(resource: &DynResource, covered_by: Option<String>) -> Option<String> {
+    let decl = level_decl(resource);
+    let has_safe = resource.children().iter().any(|item| item.safe().is_some());
+    match &decl {
+        Some(decl) if decl.hold.is_some() => Some(display_path(resource.path()).to_owned()),
+        _ if decl.is_some() || has_safe => None,
+        _ => covered_by,
+    }
+}
+
+/// The held level whose hold covers the level at `path` from above. `path` is one the API has.
+fn covered_above(root: DynResource, path: &str) -> Option<String> {
+    let mut resource = root;
+    let mut covered_by = None;
+    for segment in path.split('.').filter(|segment| !segment.is_empty()) {
+        covered_by = covers_below(&resource, covered_by);
+        let (name, index) = match segment.split_once('[') {
+            Some((name, index)) => (name, index.strip_suffix(']')?.parse().ok()),
+            None => (segment, None),
+        };
+        // a hold of the outer API doesn't reach into a mounted one
+        resource = resource.child(name).ok()?;
+        if let Some(index) = index {
+            resource = resource.index(index).ok()?;
+        }
+    }
+    covered_by
+}
+
+/// The level `top` and every level under it, parents before their children, in API order. `covered` is the held level
+/// above `top` whose hold covers it.
+async fn levels_under(
+    top: DynResource,
+    cmd: &Commander,
+    covered: Option<String>,
+) -> Result<Vec<Node>> {
     let mut found = vec![];
     let mut todo: Vec<(DynResource, Option<String>)> =
         if matches!(top.kind()?, DynResourceKind::Array(_)) {
             let indices = top.valid_indices(cmd).await?;
-            let elements = indices.iter().map(|index| Ok((top.index(index)?, None)));
+            let elements = indices
+                .iter()
+                .map(|index| Ok((top.index(index)?, covered.clone())));
             let mut elements = elements.collect::<Result<Vec<_>>>()?;
             elements.reverse();
             elements
         } else {
-            vec![(top, None)]
+            vec![(top, covered)]
         };
     while let Some((resource, covered_by)) = todo.pop() {
         let children = resource.children().to_vec();
@@ -225,11 +262,7 @@ async fn levels_under(top: DynResource, cmd: &Commander) -> Result<Vec<Node>> {
                 && item.effects().contains(Effects::ACTUATE)
         });
         let declares = decl.is_some() || has_safe;
-        let below = match &decl {
-            Some(decl) if decl.hold.is_some() => Some(display_path(resource.path()).to_owned()),
-            _ if declares => None,
-            _ => covered_by.clone(),
-        };
+        let below = covers_below(&resource, covered_by.clone());
         let mut under = vec![];
         for item in &children {
             if !matches!(item.kind, ApiItemKindOwned::Trait { .. }) {
@@ -426,7 +459,11 @@ async fn walk(device: &DynClient, path: &str) -> Result<(DynResource, Commander)
 pub async fn show(device: &DynClient, path: Option<&str>) -> Result<Vec<LevelView>> {
     let (top, cmd) = walk(device, path.unwrap_or_default()).await?;
     let mut views = vec![];
-    for node in levels_under(top, &cmd).await? {
+    let covered = device.device_introspect().and_then(|introspect| {
+        let root = DynResource::root(introspect.api_bundle.clone());
+        covered_above(root, path.unwrap_or_default())
+    });
+    for node in levels_under(top, &cmd, covered).await? {
         views.extend(view(&node, &cmd).await?);
     }
     Ok(views)
@@ -668,7 +705,7 @@ pub async fn test_level(
     if about.terms.is_none() {
         bail!("'{name}' can't be held: there is no protection to test");
     }
-    let nodes = levels_under(level.clone(), &cmd).await?;
+    let nodes = levels_under(level.clone(), &cmd, None).await?;
     let (promised, mut problems) = promises(&nodes, &cmd).await?;
     if promised.is_empty() && problems.is_empty() {
         bail!("'{name}': nothing to test, no value is declared for lost");
@@ -988,6 +1025,18 @@ inventory::submit! {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_level_shown_alone_is_still_covered_from_above() {
+        let api = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/lifecycle_api");
+        let bundle = wire_weaver_core::load(&api, Some("Machine".into()), false)
+            .expect("tests/lifecycle_api loads");
+        let root = DynResource::root(std::sync::Arc::new(bundle));
+        let above = |path| covered_above(root.clone(), path);
+        assert_eq!(above("axis[0].brake").as_deref(), Some("axis[0]"));
+        assert_eq!(above("axis[0]"), None);
+        assert_eq!(above(""), None);
+    }
 
     #[test]
     fn shows_terms_holder_and_failures() {

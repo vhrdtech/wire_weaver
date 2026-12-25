@@ -222,7 +222,8 @@ ww --websocket ws://127.0.0.1:8080/ww lifecycle test motor
 
 `ww hold [DEVICE] LEVEL -- CMD` runs any program under a hold, so that a shell script or an old tool is protected too.
 `ww` gives the signs of life while the program runs. It ends the hold as closed when the program exits with code 0, and
-as lost otherwise, then exits with the program's code. When `ww` itself dies, the device acts after the hold time.
+as lost otherwise, then exits with the program's code. SIGTERM and SIGHUP sent to `ww` are passed on to the
+program. When `ww` itself dies, the device acts after the hold time.
 
 ```sh
 ww hold 0B135A01 motor -- ./sweep.sh

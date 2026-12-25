@@ -2173,7 +2173,7 @@ impl TransportCommander {
         }
         let request = ww_client_server::RequestOwned {
             seq: UVlq32Backfill(0),
-            priority: self.priority.to_wire(),
+            priority: self.holds.priority(self.priority, &kind).to_wire(),
             context: None,
             path_kind,
             kind,

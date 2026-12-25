@@ -156,7 +156,7 @@
 - `PreparedHold::without_claim` takes a hold without the claim of a level with `#[claim]` (SRV-118).
 - The end of a hold never overtakes the program's own earlier calls and writes of a lower priority (SRV-118).
 - `Error::HoldLost`: calls and writes on a level whose hold is lost fail, also ones that wait to be sent (SRV-118).
-- `Hold::feed_every`: how often a program that feeds its hold itself gives a sign of life (SRV-118).
+- `Hold::feed_every`: how often a program gives its own signs of life; `stop_feeding` ends the client's (SRV-118).
 - `Commander::prepare_hold` and `DynResource::prepare_hold` take, feed, end and describe a hold on a level (SRV-118).
 - `Command::ForwardGone` drops the forwarded requests of a gone program that were not sent yet (SRV-118).
 - `GapReason::DeviceOverrun` tells a program that its device flooded the host; `Overrun` gains `HubFlood` (SRV-113).

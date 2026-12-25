@@ -10,13 +10,14 @@ pub(crate) mod state;
 use crate::connection_event::ConnectionState;
 use crate::event_loop::command::Command;
 use crate::event_loop::commander::TransportCommander;
+use crate::locked::Locked;
 use crate::rt::StdInstant;
 use crate::{Error, PreparedWrite, Promise};
 use feeder::Feeder;
 use state::{HoldLost, HoldShared, Place};
 use std::fmt::Debug;
 use std::marker::PhantomData;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::sync::{oneshot, watch};
 use wire_weaver::prelude::DeserializeShrinkWrapOwned;
@@ -235,18 +236,18 @@ impl Taking {
         let shared = Arc::new(HoldShared::new(path, self.name, time, sent));
         self.place.taken(shared.clone());
         self.ends.shared = Some(shared.clone());
-        let mut hold = Hold {
+        let hold = Hold {
             ends: self.ends,
             shared,
             place: self.place,
-            feeder: None,
+            feeder: Mutex::new(None),
             claim: self.claim,
         };
         if !self.auto_feed {
             return (hold, None);
         }
         let (stop, stopped) = oneshot::channel();
-        hold.feeder = Some(stop);
+        *hold.feeder.locked() = Some(stop);
         let feeder = Feeder {
             transport: hold.ends.level.transport_cmd_tx.downgrade(),
             path_kind: hold.ends.level.path_kind.clone(),
@@ -463,7 +464,7 @@ pub struct Hold {
     ends: EndOnDrop,
     place: Place,
     shared: Arc<HoldShared>,
-    feeder: Running,
+    feeder: Mutex<Running>,
     claim: Running,
 }
 
@@ -587,6 +588,12 @@ impl Hold {
             path: path.to_vec(),
             value: data.0,
         })
+    }
+
+    /// Stop the signs of life the client gives with [auto_feed](PreparedHold::auto_feed). The hold runs out, unless the
+    /// program feeds or ends it: for an owner that is done while another thread still uses the hold.
+    pub fn stop_feeding(&self) {
+        *self.feeder.locked() = None;
     }
 
     /// End the hold: [HoldEnd::Closed] when the program is done, [HoldEnd::Leave] to keep the outputs as they are.

@@ -1,0 +1,39 @@
+Try a level's protection: take its hold, drive its outputs, stop the signs of life, compare with the promise
+
+It drives outputs, so it asks at a terminal first and refuses without one unless --yes. Outputs that already have their
+safe value are moved away from it: a bool is inverted, anything else needs --set. The outputs are left in their safe
+state. Exit code 1 when a promise is broken or could not be proven.
+
+Examples:
+
+ww lifecycle test 0B135A01 motor --set speed_target=100
+
+ww lifecycle test 0B135A01 "supply[0]" --set voltage=3300 --yes
+
+Usage: ww lifecycle test [OPTIONS] [DEVICE] LEVEL
+
+Arguments:
+  <TARGET>...
+          [DEVICE] LEVEL: the device's serial number or hub key (usb:VID:PID:SERIAL), left out when a flag, variable or
+          ww.toml selects it; then the path to a trait level that can be held, e.g. "motor"
+
+Options:
+      --set <PROPERTY=VALUE>
+          Write this value under the hold before the signs of life stop, as PROPERTY=VALUE from the level
+
+  -y, --yes
+          Don't ask before driving the outputs
+
+      --json
+          Print JSON
+
+  -h, --help
+          Print help (see a summary with '-h')
+
+  -V, --version
+          Print version
+
+Device selection (flags > env variables > ww.toml): -s/--serial, -l/--label, -p/--product, --manufacturer, --api,
+--vid-pid, --usb-path, --rtt, --websocket, --can, --probe, --elf, --probe-speed-khz, --timeout-ms,
+--link-setup-timeout-ms, --config, --no-config
+Global flags: `-h` shows them with their help, `ww --help` in full.

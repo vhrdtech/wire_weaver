@@ -17,6 +17,7 @@ pub type Percent = Fixed<Ratio, Centi, u8, Range<0, 100>>;
 trait Bench {
     ww_impl!(motor: Motor);
     #[lifecycle(hold = optional, time = "2 s", keep_going = allowed)]
+    #[claim]
     ww_impl!(supply[]: Supply);
     #[lifecycle(none = "indication only")]
     ww_impl!(led: Led);
@@ -86,6 +87,9 @@ trait Axis {
     ww_impl!(brake: Brake);
     #[lifecycle(none = "indication only")]
     ww_impl!(lamp: Led);
+    /// Sweeps over the whole way while it is open.
+    #[effect(actuate)]
+    stream!(sweep: u8);
 }
 
 /// The brake of an axis.
@@ -106,4 +110,44 @@ trait Laser {
     property!(rw power: Percent);
     /// The head, when one is plugged in.
     mount!(head);
+}
+
+/// A rack: a hold over an array with more elements than places.
+#[ww_api_root]
+trait Rack {
+    #[lifecycle(hold = required, time = "1 s")]
+    ww_impl!(bay: Bay);
+}
+
+/// The slots of a rack.
+#[ww_trait]
+trait Bay {
+    ww_impl!(slot[]: Slot);
+    /// Names no hold of its own: the one the bay requires goes on.
+    #[lifecycle(steps = "lets the door swing shut", limit = "100 ms")]
+    ww_impl!(door: Door);
+}
+
+/// The door of a bay.
+#[ww_trait]
+trait Door {
+    /// Open
+    #[safe(false)]
+    #[effect(actuate)]
+    property!(rw open: bool);
+    /// Lets the heaters run with the door open
+    #[effect(unprotect)]
+    property!(rw bypass: bool);
+    /// Blows the fuse that locks the door for good
+    #[effect(permanent)]
+    property!(rw sealed: bool);
+}
+
+/// One slot. It declares no hold: the bay's covers it.
+#[ww_trait]
+#[effect(actuate)]
+trait Slot {
+    /// Heater power
+    #[safe(Percent::bounded(0))]
+    property!(rw power: Percent);
 }

@@ -118,6 +118,7 @@ futures-core = { version = "0.3", default-features = false, features = ["alloc"]
 futures-lite = { version = "2.6", default-features = false, features = ["std"] }
 futures-util = { version = "0.3", default-features = false }
 # a browser page's timers, exceptions, event loop, WebSocket and clock: only in a wasm32 build of the client (CLT-56)
+getrandom = { version = "0.4", default-features = false }
 gloo-timers = { version = "0.3", default-features = false }
 hex = { version = "0.4", default-features = false }
 hex-literal = { version = "1", default-features = false }

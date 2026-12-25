@@ -96,6 +96,29 @@ pub(crate) fn lost(request: &[u8]) -> (HoldToken, Priority) {
     }
 }
 
+/// The ends of `tunnel`'s holds, without the API of the device.
+fn left(holds: &mut Holds, tunnel: u32) -> Vec<Vec<u8>> {
+    holds.left(tunnel, |place| match place {
+        Place::Absolute(path) => Some(path.clone()),
+        Place::Trait(..) => None,
+    })
+}
+
+/// A level named by its trait, as a request has it.
+fn by_trait() -> PathKindOwned {
+    PathKindOwned::GlobalFull {
+        gid: ww_hub_api::HUB_FULL_GID.make_owned(),
+        trait_name: "Motor".into(),
+        path_from_trait: vec![],
+    }
+}
+
+/// How many holds stand in the way of a claim once the PC slept for `slept`.
+fn standing_after(holds: &mut Holds, slept: Duration) -> usize {
+    holds.sleep_for_test(Arc::new(std::sync::Mutex::new(slept)));
+    holds.standing(|_| None).len()
+}
+
 /// `tunnel` takes the hold on level 4 and the device grants it.
 fn holding(tunnel: u32) -> Holds {
     let mut holds = Holds::default();
@@ -110,12 +133,12 @@ fn a_program_that_left_loses_its_own_holds() {
     let mut holds = holding(1);
     holds.sent(1, &hold(2, 4, take(TOKEN)));
     holds.sent(2, &hold(1, 5, take(other)));
-    let ends = holds.left(1);
+    let ends = left(&mut holds, 1);
     assert_eq!(ends.len(), 1, "a take sent again is one hold");
     assert!(lost(&ends[0]) == (TOKEN, Priority::NORMAL));
-    let ends = holds.left(2);
+    let ends = left(&mut holds, 2);
     assert!(lost(&ends[0]).0 == other);
-    assert!(holds.left(2).is_empty());
+    assert!(left(&mut holds, 2).is_empty());
 }
 
 #[test]
@@ -123,10 +146,10 @@ fn a_hold_goes_on_through_a_new_connection() {
     let mut holds = holding(1);
     let asked = holds.sent(2, &hold(1, 4, HoldOpOwned::Feed { token: TOKEN }));
     holds.answered(asked.unwrap(), &answer(1, &HoldState::Held), true);
-    assert!(holds.left(1).is_empty(), "the program is still there");
+    assert!(left(&mut holds, 1).is_empty(), "the program is still there");
     let listed = holds.list();
     assert_eq!((listed[0].tunnel, listed[0].who.as_str()), (2, "bench"));
-    assert_eq!(holds.left(2).len(), 1);
+    assert_eq!(left(&mut holds, 2).len(), 1);
 }
 
 /// One token for all holds of a program: a level it feeds through a new connection takes the others along, and each
@@ -141,8 +164,8 @@ fn a_program_loses_all_its_levels_children_first() {
     let how = HoldEnd::Closed;
     holds.sent(1, &hold(4, 6, HoldOpOwned::End { token: TOKEN, how }));
     holds.sent(2, &hold(1, 4, HoldOpOwned::Feed { token: TOKEN }));
-    assert!(holds.left(1).is_empty(), "all of them moved");
-    let ends = holds.left(2);
+    assert!(left(&mut holds, 1).is_empty(), "all of them moved");
+    let ends = left(&mut holds, 2);
     let levels: Vec<Vec<u32>> = ends
         .iter()
         .map(|end| {
@@ -170,7 +193,7 @@ fn a_sign_of_life_makes_a_hold_known() {
     let asked = holds.sent(1, &feed).unwrap();
     holds.answered(asked, &answer(2, &HoldState::NotHeld), true);
     assert!(holds.list().is_empty());
-    assert!(holds.left(1).is_empty());
+    assert!(left(&mut holds, 1).is_empty());
 }
 
 #[test]
@@ -179,14 +202,18 @@ fn a_hold_the_program_ended_is_not_lost() {
     let mut holds = holding(1);
     let asked = holds.sent(1, &end(HoldEnd::Closed)).unwrap();
     // it leaves before the answer
-    assert!(holds.left(1).is_empty());
+    assert!(left(&mut holds, 1).is_empty());
     holds.answered(asked, &refused(), false);
-    assert!(holds.left(1).is_empty());
+    assert!(left(&mut holds, 1).is_empty());
 
     let mut holds = holding(1);
     let asked = holds.sent(1, &end(HoldEnd::Leave)).unwrap();
     holds.answered(asked, &refused(), true);
-    assert_eq!(holds.left(1).len(), 1, "the device keeps a hold it refused");
+    assert_eq!(
+        left(&mut holds, 1).len(),
+        1,
+        "the device keeps a hold it refused"
+    );
 }
 
 /// A claim of another program goes over no hold: not over one just asked for, nor over one only fed through this hub.
@@ -199,13 +226,10 @@ fn claims_see_the_holds() {
     let mut holds = Holds::default();
     let feed = hold(1, 5, HoldOpOwned::Feed { token: TOKEN });
     let fed = holds.sent(1, &feed).unwrap();
-    assert!(
-        holds.standing(Instant::now(), level).is_empty(),
-        "anybody can say so"
-    );
+    assert!(holds.standing(level).is_empty(), "anybody can say so");
     holds.sent(2, &hold(1, 4, take(HoldToken::from_random(1))));
     holds.answered(fed, &answer(1, &HoldState::Held), true);
-    let standing = holds.standing(Instant::now(), level);
+    let standing = holds.standing(level);
     let seen: Vec<_> = standing.iter().map(|h| (h.tunnel, &h.path)).collect();
     assert_eq!(seen, [(1, &Some(vec![5])), (2, &Some(vec![4]))]);
 }
@@ -213,12 +237,9 @@ fn claims_see_the_holds() {
 /// A program that stopped its signs of life but stays connected doesn't keep the level from the others for good.
 #[test]
 fn a_hold_that_ran_out_is_in_no_ones_way() {
-    let holds = holding(1);
-    let after = |ms| {
-        let now = Instant::now() + Duration::from_millis(ms);
-        holds.standing(now, |_| None).len()
-    };
-    assert_eq!((after(0), after(10_000)), (1, 0));
+    let mut holds = holding(1);
+    let mut after = |s| standing_after(&mut holds, Duration::from_secs(s));
+    assert_eq!((after(0), after(10)), (1, 0));
 }
 
 #[test]
@@ -253,7 +274,7 @@ fn a_refused_take_is_no_hold() {
     let mut holds = Holds::default();
     let asked = holds.sent(1, &hold(1, 4, take(TOKEN))).unwrap();
     holds.answered(asked, &refused(), true);
-    assert!(holds.left(1).is_empty());
+    assert!(left(&mut holds, 1).is_empty());
 }
 
 /// The device may serve its queue by priority: the end must not pass a request of the program.
@@ -262,24 +283,19 @@ fn the_end_passes_no_request_of_the_program() {
     let mut holds = holding(1);
     holds.sent(1, &write_at(2, 4, Priority::LOWEST));
     holds.sent(1, &write_at(3, 4, Priority::HIGHEST));
-    let ends = holds.left(1);
+    let ends = left(&mut holds, 1);
     assert!(lost(&ends[0]) == (TOKEN, Priority::LOWEST));
 }
 
 #[test]
 fn a_level_named_by_its_trait_ends_by_it() {
     let mut holds = Holds::default();
-    let path = PathKindOwned::GlobalFull {
-        gid: ww_hub_api::HUB_FULL_GID.make_owned(),
-        trait_name: "Motor".into(),
-        path_from_trait: vec![],
-    };
     let kind = RequestKindOwned::from_hold(take(TOKEN));
-    let request = send(1, Priority::NORMAL, path, kind);
+    let request = send(1, Priority::NORMAL, by_trait(), kind);
     let asked = holds.sent(1, &request).unwrap();
     holds.answered(asked, &granted(1), true);
     assert_eq!(holds.list()[0].path, None);
-    let ends = holds.left(1);
+    let ends = left(&mut holds, 1);
     let end = Request::from_ww_bytes(&ends[0]).unwrap();
     let PathKindOwned::GlobalFull { trait_name, .. } = end.path_kind.make_owned().unwrap() else {
         panic!("another path");
@@ -293,7 +309,7 @@ fn a_program_can_not_fill_the_hub() {
     for level in 0..100 {
         holds.sent(1, &hold(1, level, take(TOKEN)));
     }
-    assert_eq!(holds.left(1).len(), HOLDS_PER_TUNNEL_MAX);
+    assert_eq!(left(&mut holds, 1).len(), HOLDS_PER_TUNNEL_MAX);
 }
 
 #[test]
@@ -302,4 +318,94 @@ fn a_list_shows_no_token() {
     assert!(list.contains("bench"), "{list}");
     assert!(!list.contains("7340912655113"), "{list}");
     assert!(!list.contains("token"), "{list}");
+}
+
+/// A device acts on a level at its end: the supply above a motor must not go off before the motor's ramp.
+#[test]
+fn a_level_named_by_its_trait_ends_before_the_ones_above_it() {
+    let both = || {
+        let mut holds = holding(1);
+        let kind = RequestKindOwned::from_hold(take(TOKEN));
+        holds.sent(1, &send(2, Priority::NORMAL, by_trait(), kind));
+        assert!(holds.needs_api());
+        holds
+    };
+    let absolute = |end: &Vec<u8>| {
+        let request = Request::from_ww_bytes(end).unwrap();
+        matches!(
+            request.path_kind.make_owned(),
+            Ok(PathKindOwned::Absolute { .. })
+        )
+    };
+    let order = |ends: Vec<Vec<u8>>| ends.iter().map(absolute).collect::<Vec<_>>();
+    assert_eq!(
+        order(left(&mut both(), 1)),
+        [false, true],
+        "not known where"
+    );
+    let above = |place: &Place| match place {
+        Place::Absolute(path) => Some(path.clone()),
+        Place::Trait(..) => Some(vec![]),
+    };
+    assert_eq!(order(both().left(1, above)), [true, false], "over level 4");
+}
+
+/// After a handover the hub knows a hold by its signs of life, which can be further apart than [SILENCE_MAX].
+#[test]
+fn a_hold_with_a_long_time_stands_between_its_signs() {
+    let terms = |time_max| ww_client_server::hold::HoldDescription {
+        terms: Some(ww_client_server::hold::HoldTerms {
+            required: false,
+            keep_going: false,
+            time: Millis::new(UNib32(500)),
+            time_max: Millis::new(UNib32(time_max)),
+            without_host: ww_client_server::hold::WithoutHost::Stop,
+        }),
+        holder: None,
+        last: None,
+        values: wire_weaver::shrink_wrap::RefVec::Slice { slice: &[] },
+    };
+    let mut holds = Holds::default();
+    let feed = hold(1, 4, HoldOpOwned::Feed { token: TOKEN });
+    let asked = holds.sent(1, &feed).unwrap();
+    let (_, terms_asked) = holds
+        .answered(asked, &answer(1, &HoldState::Held), true)
+        .expect("asks for the time");
+    let after = |holds: &mut Holds, s| standing_after(holds, Duration::from_secs(s));
+    assert_eq!(after(&mut holds, 3600), 1, "no answer yet");
+    holds.answered(terms_asked, &answer(1, &terms(60_000)), true);
+    assert_eq!((after(&mut holds, 100), after(&mut holds, 121)), (1, 0));
+}
+
+/// The old connection is read to its end after the new one has begun.
+#[test]
+fn a_late_request_takes_no_hold_back() {
+    let feed = hold(1, 4, HoldOpOwned::Feed { token: TOKEN });
+    let mut holds = holding(1);
+    holds.sent(2, &feed);
+    holds.sent(1, &feed);
+    holds.sent(1, &hold(2, 5, take(TOKEN)));
+    assert!(left(&mut holds, 1).is_empty(), "the program lives");
+    assert_eq!(left(&mut holds, 2).len(), 2);
+}
+
+/// A level under it still acts: the device refuses the repeated take, and the hold goes on.
+#[test]
+fn a_repeated_take_that_is_refused_loses_no_hold() {
+    let mut holds = holding(1);
+    let asked = holds.sent(1, &hold(2, 4, take(TOKEN))).unwrap();
+    holds.answered(asked, &refused(), true);
+    assert_eq!(holds.list().len(), 1);
+    assert_eq!(holds.standing(|_| None).len(), 1);
+    assert_eq!(left(&mut holds, 1).len(), 1);
+}
+
+/// What the program sent before the take can still wait on the device.
+#[test]
+fn the_end_passes_no_request_from_before_the_take() {
+    let mut holds = Holds::default();
+    holds.sent(1, &write_at(1, 4, Priority::LOWEST));
+    holds.sent(1, &hold(2, 4, take(TOKEN)));
+    let ends = left(&mut holds, 1);
+    assert!(lost(&ends[0]) == (TOKEN, Priority::LOWEST));
 }

@@ -326,7 +326,7 @@ impl Node {
     /// lost.
     ///
     /// The module gives the signs of life in the background, for as long as the process runs. With `auto_feed=False`
-    /// the program gives them itself, `feed()` every third of the time, so that a script that hangs counts as lost too.
+    /// the program gives them itself, `feed()` every quarter of the time, so that a script that hangs counts as lost too.
     #[pyo3(signature = (who, *, time=None, auto_feed=true))]
     fn hold(&self, who: String, time: Option<f64>, auto_feed: bool) -> PyResult<Hold> {
         let conn = conn(&self.res, &self.conn)?.clone();

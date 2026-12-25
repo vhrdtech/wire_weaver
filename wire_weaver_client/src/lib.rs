@@ -172,11 +172,13 @@ pub use ww_tap;
 pub use ww_version;
 
 pub mod internal {
+    pub use crate::client::hold::clock::now as hold_now;
     pub use crate::device_info::ConnectionInfo;
     #[cfg(feature = "hub")]
     pub use crate::event_loop::command::GaveBack;
     pub use crate::event_loop::command::{
-        Adopted, Command, ForwardSink, ForwardTag, Forwarded, LoopbackParams, TestProgress,
+        Adopted, Command, ForwardCheck, ForwardSink, ForwardTag, Forwarded, LoopbackParams,
+        TestProgress,
     };
     pub use crate::tracing::TraceEvent;
 }

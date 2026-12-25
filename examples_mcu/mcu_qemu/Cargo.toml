@@ -38,10 +38,12 @@ framer-keyed = []
 # flash and dispatch budgets build without them, as a firmware with no shared clock does
 timed = ["ww_device/timed"]
 # holds on trait levels (SRV-118): qemu-flash-holds is weighed without the feature, with it and no declaration, and with
-# levels that can be held; `holds-five` has five levels instead of one
+# levels that can be held; `holds-five` has five levels instead of one,
+# `holds-no-values` no room for the holder's own values
 holds = ["ww_device/lifecycle"]
 holds-declared = ["holds"]
 holds-five = []
+holds-no-values = []
 # a Chorus node (CBUS-3): qemu-chorus needs it, qemu-flash-chorus-link is weighed without it and with it
 chorus = ["ww_device/chorus"]
 # qemu-flash-chorus-link without link sessions: a device that serves Chorus only

@@ -10,7 +10,7 @@ use wire_weaver::shrink_wrap::DeserializeShrinkWrap;
 use wire_weaver_cli::cmd::hold::{hold_while, take};
 use wire_weaver_cli::cmd::lifecycle::{TestReport, show, test_level, text};
 use wire_weaver_client::{ClientConfig, DynClient, DynResource};
-use ww_client_server::hold::HoldEvent;
+use ww_client_server::hold::{HoldEvent, HoldOp};
 use ww_client_server::{Request, RequestKind};
 use ww_device::lifecycle::HoldTable;
 
@@ -170,6 +170,55 @@ async fn show_lists_every_level() {
         ] {
             assert!(shown.contains(expected), "{expected}: {shown}");
         }
+    })
+    .await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn two_lost_signs_of_life_do_not_lose_the_hold() {
+    local(async {
+        let (device, client) = start("lifecycle-ww-feeds", false).await;
+        let bundle = client
+            .device_introspect()
+            .expect("introspection")
+            .api_bundle
+            .clone();
+        let walked = DynResource::root(bundle)
+            .walk_mounted(client.cmd(), "motor")
+            .await
+            .expect("motor");
+        let cmd = walked.cmd(client.cmd()).clone();
+        let hold = take(&walked.resource, &cmd, "program", None)
+            .await
+            .expect("take");
+        let mut to_lose = 2;
+        device.filter_requests(move |bytes| {
+            let feed = Request::from_ww_bytes(bytes)
+                .is_ok_and(|r| matches!(r.kind.hold(), Some(HoldOp::Feed { .. })));
+            let lost = feed && to_lose > 0;
+            to_lose -= u32::from(lost);
+            lost
+        });
+        // signs a whole hold time apart from the take would now be late, not at the same instant
+        sleep(Duration::from_millis(1)).await;
+        let program = async {
+            sleep(Duration::from_secs(5)).await;
+            Ok(0)
+        };
+        let mut notes = vec![];
+        hold_while(hold, program, &mut |line| notes.push(line.to_owned()))
+            .await
+            .expect("the program ran");
+        assert!(notes.is_empty(), "{notes:?}");
+        let about = walked
+            .resource
+            .prepare_hold(&cmd, "test")
+            .expect("a level")
+            .describe()
+            .send()
+            .await
+            .expect("describe");
+        assert_eq!(about.last.expect("ended").event, HoldEvent::Closed);
     })
     .await;
 }

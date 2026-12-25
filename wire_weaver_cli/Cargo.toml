@@ -9,10 +9,6 @@ repository.workspace = true
 homepage.workspace = true
 license.workspace = true
 
-# `q` quits a live view (util::QuitKey)
-[target.'cfg(unix)'.dependencies]
-rustix.workspace = true
-
 # `q` on Windows (util::QuitKey)
 [target.'cfg(windows)'.dependencies]
 crossterm.workspace = true
@@ -22,6 +18,10 @@ crossterm.workspace = true
 gs_usb = ["wire_weaver_client/gs_usb"]
 # `--can can0`: the SocketCAN interfaces of Linux
 socketcan = ["wire_weaver_client/socketcan"]
+
+# `q` quits a live view (util::QuitKey)
+[target.'cfg(unix)'.dependencies]
+rustix = { workspace = true, features = ["process"] }
 
 [dependencies]
 anyhow.workspace = true

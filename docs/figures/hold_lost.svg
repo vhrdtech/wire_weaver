@@ -1,4 +1,4 @@
-<svg class="vz-svg" viewBox="0 0 680 290" width="680" height="290" role="img" aria-label="A hold on a time axis: the program takes the hold, switches the output on and sends a sign of life every third of the hold time; the program is killed and the signs stop; one hold time after the last sign the device writes the declared safe value and the output goes off" xmlns="http://www.w3.org/2000/svg">
+<svg class="vz-svg" viewBox="0 0 680 290" width="680" height="290" role="img" aria-label="A hold on a time axis: the program takes the hold, switches the output on and sends a sign of life every quarter of the hold time; the program is killed and the signs stop; one hold time after the last sign the device writes the declared safe value and the output goes off" xmlns="http://www.w3.org/2000/svg">
   <!-- the lanes -->
   <rect x="16.5" y="40" width="648" height="56" rx="6" class="faint"/>
   <text x="30" y="72" class="strong">program</text>
@@ -15,13 +15,14 @@
   <path d="M370.5 30 V104" class="accent-line dash"/>
   <text x="370" y="22" text-anchor="middle" class="accent strong">killed</text>
   <!-- the take and the signs of life -->
-  <path d="M130.5 80 V142" class="line"/>
-  <path d="M130.5 150 l-4 -8 h8 Z" class="line head"/>
-  <text x="138" y="128" class="small">take</text>
-  <path d="M210.5 80 V142 M280.5 80 V142 M350.5 80 V142" class="line"/>
-  <path d="M210.5 150 l-4 -8 h8 Z M280.5 150 l-4 -8 h8 Z M350.5 150 l-4 -8 h8 Z" class="line head"/>
-  <text x="218" y="128" class="small">sign</text>
-  <text x="288" y="128" class="small">sign</text>
+  <path d="M140.5 80 V142" class="line"/>
+  <path d="M140.5 150 l-4 -8 h8 Z" class="line head"/>
+  <text x="148" y="128" class="small">take</text>
+  <path d="M193 80 V142 M245.5 80 V142 M298 80 V142 M350.5 80 V142" class="line"/>
+  <path d="M193 150 l-4 -8 h8 Z M245.5 150 l-4 -8 h8 Z M298 150 l-4 -8 h8 Z M350.5 150 l-4 -8 h8 Z" class="line head"/>
+  <text x="201" y="128" class="small">sign</text>
+  <text x="253" y="128" class="small">sign</text>
+  <text x="306" y="128" class="small">sign</text>
   <text x="358" y="128" class="small">last sign</text>
   <!-- the hold time -->
   <path d="M358 176 H552" class="accent-line"/>
@@ -32,5 +33,5 @@
   <!-- the output -->
   <path d="M110 222 H160 V204 H560 V222 H650" class="line"/>
   <text x="300" y="199" text-anchor="middle" class="small">on</text>
-  <text x="600" y="216" text-anchor="middle" class="small">off: the safe value</text>
+  <text x="568" y="216" class="small">off: safe value</text>
 </svg>

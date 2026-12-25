@@ -152,8 +152,13 @@ fn main() -> ! {
     );
     #[cfg(feature = "holds-declared")]
     let (mut server, mut board) = {
-        use ww_device::lifecycle::Holds;
-        static HOLDS: Holds<{ api_impl::PLACES }> = Holds::new();
+        use ww_device::lifecycle::{Holds, VALUES_LEN};
+        const BYTES: usize = if cfg!(feature = "holds-no-values") {
+            0
+        } else {
+            VALUES_LEN
+        };
+        static HOLDS: Holds<{ api_impl::PLACES }, BYTES> = Holds::new();
         (server.with_lifecycle(&HOLDS), Board { holds: &HOLDS })
     };
     #[cfg(not(feature = "holds-declared"))]

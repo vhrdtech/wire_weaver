@@ -43,7 +43,7 @@ impl Levels for Output {
     }
 
     fn safe_value<'b>(
-        &self,
+        &mut self,
         _place: Place,
         _event: Event,
         index: usize,

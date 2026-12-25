@@ -1676,6 +1676,11 @@ impl Commander {
         self.publish(facts);
     }
 
+    /// The holds the connection's event loop knows too.
+    pub(crate) fn set_holds(&mut self, holds: HoldRegistry) {
+        self.holds = holds;
+    }
+
     /// The device facts were learned from a device already (CLT-75).
     pub(crate) fn has_learned(&self) -> bool {
         self.facts().learned
@@ -2173,7 +2178,7 @@ impl TransportCommander {
         }
         let request = ww_client_server::RequestOwned {
             seq: UVlq32Backfill(0),
-            priority: self.priority.to_wire(),
+            priority: self.holds.priority(self.priority, &kind).to_wire(),
             context: None,
             path_kind,
             kind,

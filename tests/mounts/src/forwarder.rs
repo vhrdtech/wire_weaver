@@ -826,6 +826,7 @@ mod tests {
                 bytes,
                 tag: tag.map_or(ForwardTag::Unanswered(0), ForwardTag::Answered),
                 timeout: SOON,
+                check: None,
             })
             .await
             .unwrap();

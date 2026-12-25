@@ -68,19 +68,24 @@ impl Hold {
         })
     }
 
-    /// Ends a taken hold as `how`.
+    /// Lets go of a taken hold: no sign of life goes out from here on, also while another thread still uses it.
+    fn let_go(&self, py: Python<'_>) -> Option<Arc<wire_weaver_client::Hold>> {
+        let hold = self.taken.locked(py).take()?;
+        hold.stop_feeding();
+        Some(hold)
+    }
+
+    /// Ends a taken hold as `how`. One that another thread uses at this moment ends as lost instead: once that thread is
+    /// done, or its time ran out.
     fn end(&self, py: Python<'_>, how: HoldEnd) -> PyResult<()> {
-        let Some(hold) = self.taken.locked(py).take() else {
+        let Some(hold) = self.let_go(py) else {
             return Ok(());
         };
-        let hold = match Arc::try_unwrap(hold) {
-            Ok(hold) => hold,
-            Err(hold) => {
-                *self.taken.locked(py) = Some(hold);
-                return Err(WireWeaverError::new_err(
-                    "another thread uses the hold: let it finish, then end the hold",
-                ));
-            }
+        let Some(hold) = Arc::into_inner(hold) else {
+            return Err(WireWeaverError::new_err(format!(
+                "another thread used the hold on '{}' at its end, so it ends as lost: let that thread finish first",
+                self.res.path()
+            )));
         };
         let ended = py.detach(|| {
             hold.check()?;
@@ -145,7 +150,7 @@ impl Hold {
         Ok(seconds(self.held(py)?.time().get()))
     }
 
-    /// A sign of life, every third of `time` for a hold with `auto_feed=False`. Raises `HoldLost` once it is lost.
+    /// A sign of life, every quarter of `time` for a hold with `auto_feed=False`. Raises `HoldLost` once it is lost.
     fn feed(&self, py: Python<'_>) -> PyResult<()> {
         let hold = self.held(py)?;
         py.detach(move || hold.blocking_alive()).map_err(client_err)
@@ -251,9 +256,8 @@ impl Hold {
     fn __exit__(&self, py: Python<'_>, args: &Bound<'_, PyTuple>) -> PyResult<bool> {
         let raised = args.get_item(0).is_ok_and(|ty| !ty.is_none());
         if raised {
-            // dropped, it ends as lost; the guard of the lock is gone before that
-            let hold = self.taken.locked(py).take();
-            drop(hold);
+            // dropped, it ends as lost
+            drop(self.let_go(py));
         } else {
             self.close(py)?;
         }

@@ -111,12 +111,14 @@ knows, so no tool guesses a value.
 ### Levels under a level
 
 A hold covers its level and every level under it. A second program that asks for a level above or below a held one is
-refused with `InUse`, which names the holder. The program with the hold may take such a level too: it uses one secret
-number, its token, for all its holds on a device, and the device compares the tokens.
+refused with `InUse`, which names the holder. The program with the hold may take such a level too. The device tells
+programs apart by a secret number, the token, which a client draws once and uses for all its holds. Two clients that a
+program connects separately have two tokens, so to the device they are two programs: take all holds from one client.
 
 What the declaration means for the levels under it depends on whether they have one of their own:
 
-- A level with its own `#[lifecycle(..)]` or `#[safe(..)]` runs its own action. The children act before their parent.
+- A level with its own `#[lifecycle(..)]` or `#[safe(..)]` runs its own action. The children act before their parent. It
+  still needs the hold that its parent requires, unless it has a `hold = ..` of its own.
 - A level without a declaration takes over its parent's protection, but not its action. A hold that the parent
   requires is required there too, and writes there are refused while the parent is on its way to the safe state. The
   parent never writes a value of such a level, so its outputs stay as they are.
@@ -125,8 +127,10 @@ What the declaration means for the levels under it depends on whether they have 
 ## Choosing the hold time
 
 The hold time is a promise: the output is off that long after the last sign of life, plus the time the steps take.
-Start from what the output can do in that time, and then check that the [[medium]] can keep up. The client gives three
-signs in each hold time, so two may get lost.
+Start from what the output can do in that time, and then check that the [[medium]] can keep up.
+
+The client gives a sign every quarter of the hold time, so two in a row may get lost. For that, the hold time has to be
+at least four times the slowest round trip to the device and back.
 
 | Medium | Advice for the time | Why |
 |---|---|---|
@@ -141,7 +145,17 @@ the time of the slowest one. A device grants no time below 10 ms.
 Through the hub the time stays the same, but a crash is noticed sooner. The hub sees the program's socket close and
 tells the device at once. It never gives a sign of life for a program, so a hub that hangs can't hide a crash.
 
-<!-- GAP(SRV-118): measured bytes of a sign of life and its answer, and the bus load on CAN at 100 ms and 2 s -->
+A call or write that waits in the hub while its hold ends is refused with `WrongState`, not sent after the safe values.
+After a handover the new hub knows only the longest time the level allows, so for a shorter hold it can notice this late.
+
+A sign of life and its answer cost this much on classic CAN and in a packet of USB:
+
+```console
+--8<-- "docs/generated/lifecycle/sign_of_life.txt"
+```
+
+A sign names the level by its path, so each further id in the path adds bytes to it. The load doubles at 500 kbit/s, and
+every held level has its own signs.
 
 ## In the firmware
 
@@ -153,8 +167,14 @@ the generated constant `PLACES`:
 --8<-- "examples/bench_supply/src/bin/hub_device.rs:holds"
 ```
 
-An array has places for 4 elements unless `hold_elements` in the `ww_codegen!` call says otherwise. An element past
-them can't be held. A device has at most 32 places.
+An array has places for 4 elements unless `hold_elements` in the `ww_codegen!` call says otherwise. A device has at most
+32 places.
+
+The device can't protect an element without a place, so it doesn't let anybody drive one. Such an element refuses a hold
+and every request that changes something, also a write to a property that needs no hold. Reading works. The error names
+the element and `hold_elements`. Where the API labels the elements, more labels than places fail the build.
+
+Such an element gets no safe value at the start of the device either. The firmware itself has to start it switched off.
 
 The server struct hands out the table's gate. The generated code asks it before it runs a handler, which is how a
 level without its required hold refuses a write, with the [[common error]] `WrongState` and the reason "needs a hold":
@@ -177,6 +197,11 @@ the same table to every link of the device, so that a hold taken over USB counts
 ```
 
 The hold times run in the server's own loop, also when no host is connected and when the medium is down.
+
+A host that stops reading must not hold up the safe state. An async server gives up a send that would, and drops the
+link. A `blocking::Server` can't, so its `with_lifecycle` compiles only when the driver implements `LimitWait`. Its one
+method tells the driver how long a write may block. A driver that can wait has to fail a write that takes longer, and
+one that never waits leaves the method empty.
 
 The write of the safe value arrives in the ordinary handler of the property:
 
@@ -259,7 +284,24 @@ too, leave out `auto_feed()` and give the sign from the loop that does the work:
 
 `alive()` fails once the hold is lost. So does the next call or write at or under the level, with `Error::HoldLost`,
 which says when and why the hold ended. Reading still works. Nothing turns on again by itself: the program has to
-take a new hold and switch the output on.
+take a new hold and switch the output on. A call or write that still waits in the client when the hold is lost is not
+sent, and it fails with the same error.
+
+A program can hold a level and one under it, and lose only the upper hold. Calls and writes on the lower level then
+still go out. The rest of the upper level is refused until the program takes it again.
+
+This refusal is a help to the program and no protection. It comes from the client that took the hold, as long as the
+program keeps the `Hold`, and only for calls and writes whose path the client knows. A request that names a trait by
+its global id goes out where the client doesn't know the device's API and so the path. The opening of a stream always
+goes out. The device decides about these: it refuses them where the hold is required, and takes them where it is
+optional.
+
+### A PC that sleeps
+
+A sleeping PC gives no signs of life, so the device ends the hold as lost and writes the safe values. After the wake-up,
+a client on Linux or Windows knows this at once and refuses calls and writes on the level. On macOS the client's clock
+leaves the sleep out, so it learns of the loss only from the first answer to a sign. A write before that answer still
+goes out: the device refuses it where the hold is required, and takes it where it is optional.
 
 ### From Python
 
@@ -287,19 +329,28 @@ python examples/bench_supply_py/hold.py
 The test [`examples/bench_supply_py/tests/test_hold.py`] does the same and then reads the output from a new
 connection.
 
+### From the command line
+
+[`ww hold`](../reference/cli/devices.md#ww-hold) runs any program under a hold, so a shell script is protected too.
+
+[`ww lifecycle test`](../reference/cli/devices.md#ww-lifecycle) tries the protection on a real device. It moves the
+outputs, stops the signs of life on purpose, and compares what the device did with what its API promises for `lost`.
+
 ### Values of the program itself
 
 A program can also give the device values of its own for its loss, such as a lower voltage. The method is
 `hold.values(..)` in Rust and in Python. They are property writes at or under the held level, never calls, and the
 device checks them when they arrive. The device writes them after the steps and before the declared values, so the
-declared ones win.
+declared ones win. A property with the [effect](../basic/effects.md) `reset`, `unprotect` or `permanent` is refused
+there, because the device would write it without a person being asked.
 
 ## What happens at the end of a hold
 
 The device takes these steps in this order:
 
-1. It drops what the holder still has waiting, such as [[timed requests|timed request]] and values that wait for a
-   [[commit]]. A queued "on" can therefore not undo the safe state.
+1. It drops the writes and calls that still wait for the level, such as [[timed requests|timed request]] and values
+   that wait for a [[commit]], whichever program sent them. A dropped request is answered with `InUse`. A queued "on"
+   can therefore not undo the safe state. It also closes the open [[credit sinks]] of the level.
 2. It goes through the levels, children before their parent. A motor ramps down before its supply goes off. A start
    runs the other way round.
 3. In each level it runs the steps, then writes the holder's own values, and then the declared values.
@@ -314,10 +365,11 @@ With several programs on one device, these rules apply:
 |---|---|
 | A viewer closes | Nothing happens. |
 | A second program asks for the hold | It gets `InUse` with the name of the holder. |
+| A person wants a program out | [`ww hub end-hold`](../reference/cli/hub.md#holds) ends a hold taken through the hub, and the device writes the `lost` values. The program may take the level again. |
 | The holder takes a level above or under its own | Both holds stand, and each ends by itself. |
 | Another program writes to a held level | The device takes the write. Only a claim refuses it. |
 | Another program writes after the safe state | Taken where the hold is optional, refused where it is required. |
-| Any program calls a method with the effect `reset` | Refused while any hold is open, also to the holder: to restart or update the device, it ends its hold first. |
+| Any program calls a method with the effect `reset` | Refused while any hold is open and until the last level has reached its safe state, also to the holder: to restart or update the device, it ends its hold first. |
 
 ## What a person may change
 
@@ -345,6 +397,19 @@ between a fault and an injury or a fire. It doesn't replace any of these:
 These faults are not covered:
 
 - **A firmware that hangs.** The code that ends the hold doesn't run either. A watchdog has to reset the device.
+- **A handler that waits longer than the hold time.** The device never stops a handler. With one server, or with several
+  in one task, the safe state waits until the handler returns. Another server of the device takes over only where the
+  servers run in tasks of their own and don't share the backend by a lock. Keep handlers short: start long work, and
+  answer it later with a [deferred](../api/methods.md#deferred) method.
+- **A blocking driver that ignores its limit.** The author of the driver has to keep to it, as described
+  [above](#in-the-firmware). The compiler only checks that the method is there.
+- **What a handler has already taken.** Items in a buffer of the driver and a stream that it started go on. Stop them
+  in the steps, or in the handler that gets the safe value.
+- **What is behind a [[mount slot]].** A hold doesn't reach the device that is mounted there: take a hold on that
+  device's own level. The parent also lets a stream in the slot open without a hold. It doesn't know the effects of the
+  mounted API, so a call that resets the mounted device is not refused because of a hold elsewhere.
+- **Arrays of a server that forwards to a [[local trait]].** Credit sinks under such an array stay open at the end of a
+  hold. The steps and the safe values also run for elements that the device doesn't have.
 - **A failed output stage.** The device writes "off" to a transistor that no longer opens.
 - **Wrong values from a program that is alive.** The signs of life arrive, so the device sees no reason to act.
 - **A main loop that hangs while the library gives the signs.** Give them from the loop itself to cover it.

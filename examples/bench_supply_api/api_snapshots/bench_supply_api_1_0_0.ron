@@ -1,7 +1,7 @@
 // bench_supply_api 1.0.0 traits and types, saved by `ww api save`.
 // Do not edit, bump the crate version and save a new snapshot instead.
-// shrink_wrap sha256: 60083c1f5ba12bf7af46630dcc9c070bb7189f1bd6b92561f810aeb436943688
-(magic: 2837124336, ww_self_version: (major: 0, minor: 17, patch: 0), root: (docs: [
+// shrink_wrap sha256: b0922a4f3507f0d95ea80f28f8520d0c101cff88615889224e2a3eb1442b0bbd
+(magic: 2837124336, ww_self_version: (major: 0, minor: 18, patch: 0), root: (docs: [
     "API of the bench supply example device: a lab instrument with independent output channels, each with a",
     "voltage and current limit, and an output switch that refuses instead of overloading the load (EX-19).",
     "",
@@ -170,15 +170,16 @@
         "The bench supply.",
     ], crate_idx: 0, trait_name: "BenchSupply", items: [
         (id: 0, kind: Trait(trait_idx: 1, omitted: None), multiplicity: Array(index_type_idx: None), since: None, ident: "channel", docs: [
-            "The output channels, 0-based on the wire. A script claims one to drive it alone.",
+            "The output channels, 0-based on the wire. A script claims one to drive it alone, and holds one so that its",
+            "output goes off when the script is gone.",
         ], optional: None, meta: Some((claim: Some(Exclusive), shares: [], labels: [
             "CH1, left terminals",
             "CH2, right terminals",
-        ], effects: (0), track: None, staged: false)), identity: None),
+        ], effects: (0), track: None, staged: false, lifecycle: Some((hold: Some((required: false, keep_going: true, time: 2000, time_max: Some(10000))), steps: None, none: None)), safe: None)), identity: None),
         (id: 1, kind: Property(ty: String, access: Const, write_err_ty: None, errors: None, batched: None), multiplicity: Flat, since: None, ident: "SERIAL", docs: [
             "Serial number, read from the instrument at boot.",
         ], optional: None, meta: None, identity: None),
-    ], compact_id: None, meta: Some((claim: None, shares: [], labels: [], effects: (2), track: None, staged: false))), crate_idx: 0),
+    ], compact_id: None, meta: Some((claim: None, shares: [], labels: [], effects: (2), track: None, staged: false, lifecycle: None, safe: None))), crate_idx: 0),
     InLine(level: (docs: [
         "One output channel.",
     ], crate_idx: 0, trait_name: "Channel", items: [
@@ -192,7 +193,7 @@
             ])),
         ]), access: ReadWrite(observe: false), write_err_ty: None, errors: None, batched: None), multiplicity: Flat, since: None, ident: "voltage_limit", docs: [
             "Highest voltage the output may be set to.",
-        ], optional: None, meta: Some((claim: None, shares: [], labels: [], effects: (2), track: None, staged: false)), identity: None),
+        ], optional: None, meta: Some((claim: None, shares: [], labels: [], effects: (2), track: None, staged: false, lifecycle: None, safe: None)), identity: None),
         (id: 1, kind: Property(ty: Instance(type_idx: 0, args: [
             Type(OutOfLine(type_idx: 4)),
             Type(OutOfLine(type_idx: 2)),
@@ -204,7 +205,7 @@
         ]), access: ReadWrite(observe: false), write_err_ty: None, errors: None, batched: None), multiplicity: Flat, since: None, ident: "current_limit", docs: [
             "Highest current the output may draw; [set_output](Channel::set_output) refuses to turn the output on",
             "above it.",
-        ], optional: None, meta: Some((claim: None, shares: [], labels: [], effects: (2), track: None, staged: false)), identity: None),
+        ], optional: None, meta: Some((claim: None, shares: [], labels: [], effects: (2), track: None, staged: false, lifecycle: None, safe: None)), identity: None),
         (id: 2, kind: Property(ty: OutOfLine(type_idx: 5), access: ReadOnly(observe: true), write_err_ty: None, errors: None, batched: None), multiplicity: Flat, since: None, ident: "measured", docs: [
             "What the channel measures at its output terminals; zero while the output is off.",
         ], optional: None, meta: None, identity: None),
@@ -212,24 +213,24 @@
             (ident: "on", ty: Bool, default: None, flatten: false),
         ], return_ty: Some(Result(ok_ty: Tuple([]), err_ty: OutOfLine(type_idx: 6))), errors: None), multiplicity: Flat, since: None, ident: "set_output", docs: [
             "Turns the output on or off; refuses to turn it on, see [OutputError].",
-        ], optional: None, meta: Some((claim: None, shares: [], labels: [], effects: (64), track: None, staged: false)), identity: None),
-        (id: 4, kind: Property(ty: Bool, access: ReadOnly(observe: true), write_err_ty: None, errors: None, batched: None), multiplicity: Flat, since: None, ident: "output_on", docs: [
-            "Whether the output is on.",
-        ], optional: None, meta: None, identity: None),
+        ], optional: None, meta: Some((claim: None, shares: [], labels: [], effects: (64), track: None, staged: false, lifecycle: None, safe: None)), identity: None),
+        (id: 4, kind: Property(ty: Bool, access: ReadWrite(observe: true), write_err_ty: None, errors: None, batched: None), multiplicity: Flat, since: None, ident: "output_on", docs: [
+            "Whether the output is on. Writing it switches the output as [set_output](Channel::set_output) does.",
+        ], optional: None, meta: Some((claim: None, shares: [], labels: [], effects: (64), track: None, staged: false, lifecycle: None, safe: Some((lost: Some("false"), closed: None, going_down: None, start: Some("false"))))), identity: None),
         (id: 5, kind: Method(args: [
             (ident: "limits", ty: OutOfLine(type_idx: 7), default: None, flatten: true),
         ], return_ty: None, errors: None), multiplicity: Flat, since: None, ident: "set_limits", docs: [
             "Sets both limits in one call; refused with `WrongState` while the output is on.",
-        ], optional: None, meta: Some((claim: None, shares: [], labels: [], effects: (2), track: None, staged: false)), identity: None),
+        ], optional: None, meta: Some((claim: None, shares: [], labels: [], effects: (2), track: None, staged: false, lifecycle: None, safe: None)), identity: None),
         (id: 6, kind: Method(args: [
             (ident: "clear_limits", ty: Bool, default: Some("false"), flatten: false),
         ], return_ty: None, errors: None), multiplicity: Flat, since: None, ident: "reset", docs: [
             "Turns the output off. `clear_limits` also sets both limits back to 0.",
-        ], optional: None, meta: Some((claim: None, shares: [], labels: [], effects: (64), track: None, staged: false)), identity: None),
+        ], optional: None, meta: Some((claim: None, shares: [], labels: [], effects: (64), track: None, staged: false, lifecycle: None, safe: None)), identity: None),
         (id: 7, kind: Property(ty: OutOfLine(type_idx: 7), access: Const, write_err_ty: None, errors: None, batched: None), multiplicity: Flat, since: None, ident: "RATING", docs: [
             "The highest limits the channel\'s hardware takes.",
         ], optional: None, meta: None, identity: None),
-    ], compact_id: None, meta: Some((claim: None, shares: [], labels: [], effects: (2), track: None, staged: false))), crate_idx: 0),
+    ], compact_id: None, meta: Some((claim: None, shares: [], labels: [], effects: (2), track: None, staged: false, lifecycle: None, safe: None))), crate_idx: 0),
 ], ext_crates: [
     (crate_id: "bench_supply_api", version: (major: 1, minor: 0, patch: 0, pre: None, build: None)),
     (crate_id: "exact_units", version: (major: 0, minor: 2, patch: 0, pre: None, build: None)),

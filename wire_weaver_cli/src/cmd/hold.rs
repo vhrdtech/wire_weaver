@@ -10,10 +10,9 @@ use clap_complete::ArgValueCandidates;
 use console::style;
 use std::future::Future;
 use std::path::Path;
-use std::time::Duration;
 use tokio::time::MissedTickBehavior;
-use wire_weaver_client::ww_client_server::hold::{HoldEnd, HoldStateOwned, Millis};
-use wire_weaver_client::{DynResource, Hold};
+use wire_weaver_client::ww_client_server::hold::{HoldEnd, Millis};
+use wire_weaver_client::{DynResource, Error, Hold};
 
 #[derive(Args)]
 pub(crate) struct HoldArgs {
@@ -30,7 +29,7 @@ pub(crate) struct HoldArgs {
     command: Vec<String>,
 }
 
-/// Feeds `hold` every third of its time while `program` runs, then ends it: `Closed` when the program's exit code is
+/// Feeds `hold` as often as [Hold::feed_every] says while `program` runs, then ends it: `Closed` when the program's exit code is
 /// 0, `Lost` otherwise. `note` hears what the person should know. Gives the program's exit code.
 ///
 /// # Errors
@@ -41,8 +40,7 @@ pub async fn hold_while(
     program: impl Future<Output = Result<i32>>,
     note: &mut dyn FnMut(&str),
 ) -> Result<i32> {
-    let time = Duration::from_millis(hold.time().get().into());
-    let mut every = tokio::time::interval(time / 3);
+    let mut every = tokio::time::interval(hold.feed_every());
     every.set_missed_tick_behavior(MissedTickBehavior::Delay);
     let mut program = std::pin::pin!(program);
     let mut open = true;
@@ -50,11 +48,12 @@ pub async fn hold_while(
         tokio::select! {
             biased;
             code = &mut program => break code,
-            _ = every.tick(), if open => match hold.feed().with_timeout(time).send().await {
-                Ok(HoldStateOwned::Held) => {}
-                Ok(_) => {
+            // waits no longer than until the next one is due, so that after two lost signs the third is in time
+            _ = every.tick(), if open => match hold.alive().await {
+                Ok(()) => {}
+                Err(e @ Error::HoldLost(_)) => {
                     open = false;
-                    note("the hold ended, the device acted: the program runs on without protection");
+                    note(&format!("{e}: the program runs on without protection"));
                 }
                 Err(e) => note(&format!("a sign of life failed: {e}")),
             },
@@ -85,7 +84,8 @@ pub async fn take(
     who: &str,
     time: Option<u32>,
 ) -> Result<Hold> {
-    let mut hold = level.prepare_hold(cmd, who)?;
+    // the program that works on the level is another one, which a claim taken by `ww` would refuse
+    let mut hold = level.prepare_hold(cmd, who)?.without_claim();
     if let Some(ms) = time {
         hold = hold.time(Millis::new(ms));
     }
@@ -103,22 +103,56 @@ fn holder(program: &str) -> &str {
 }
 
 /// Runs `command` with this terminal and waits for it. Ctrl+C reaches it from the terminal (its process group, its
-/// console); this program only keeps running meanwhile, to end the hold after.
+/// console); this program only keeps running meanwhile, to end the hold after. SIGTERM and SIGHUP sent to this
+/// program are passed on to it, so that it doesn't run on without its hold.
 async fn run_program(command: &[String]) -> Result<i32> {
     let (program, args) = command.split_first().context("no command to run")?;
+    // before the program starts: none of them may end this one and leave it behind
+    #[cfg(unix)]
+    let (mut terminate, mut hangup) = {
+        use tokio::signal::unix::{SignalKind, signal};
+        (
+            signal(SignalKind::terminate())?,
+            signal(SignalKind::hangup())?,
+        )
+    };
     let mut child = std::process::Command::new(program)
         .args(args)
         .spawn()
         .with_context(|| format!("starting {program}"))?;
+    #[cfg(unix)]
+    let pid = i32::try_from(child.id())
+        .ok()
+        .and_then(rustix::process::Pid::from_raw);
     let wait = tokio::task::spawn_blocking(move || child.wait());
     tokio::pin!(wait);
     loop {
+        #[cfg(unix)]
+        let stop = async {
+            tokio::select! {
+                _ = terminate.recv() => rustix::process::Signal::TERM,
+                _ = hangup.recv() => rustix::process::Signal::HUP,
+            }
+        };
+        #[cfg(not(unix))]
+        let stop = std::future::pending::<()>();
         tokio::select! {
+            biased;
             status = &mut wait => {
                 return Ok(exit_code(status?.with_context(|| format!("waiting for {program}"))?));
             }
             // the program got it too and decides what it means
             _ = tokio::signal::ctrl_c() => {}
+            signal = stop => {
+                #[cfg(unix)]
+                if let Some(pid) = pid
+                    && let Err(e) = rustix::process::kill_process(pid, signal)
+                {
+                    tracing::debug!("the signal is not passed on: {e}");
+                }
+                #[cfg(not(unix))]
+                let () = signal;
+            }
         }
     }
 }
@@ -198,5 +232,17 @@ mod tests {
     fn a_holder_is_named_by_its_program() {
         assert_eq!(holder("/usr/bin/python3"), "python3");
         assert_eq!(holder("sweep.sh"), "sweep.sh");
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_signal_to_ww_reaches_the_program() {
+        for (name, number) in [("TERM", 15), ("HUP", 1)] {
+            // the program signals its parent, this process, and waits to be told
+            let script = format!("kill -{name} $PPID; exec sleep 600");
+            let command = ["sh".to_owned(), "-c".to_owned(), script];
+            let code = run_program(&command).await.expect("sh runs");
+            assert_eq!(code, 128 + number, "{name}");
+        }
     }
 }

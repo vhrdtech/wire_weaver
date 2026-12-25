@@ -2,12 +2,14 @@
 //! the checks in front of the handlers.
 //!
 //! A level has a place when it can be held, has steps or has a property with a safe value; `#[lifecycle(none = ..)]`
-//! on it takes that away. An array of levels has a place for each of its first `hold_elements` elements. Generated
-//! only for an API with such a level: any other server has no code and no data for it.
+//! on it takes that away. An array of levels has a place for each of its first `hold_elements` elements; one past them
+//! can't be brought to its safe state, so everything the checks cover is refused there. Generated only for an API with
+//! such a level: any other server has no code and no data for it.
 //!
 //! The checks cover every item that changes something at a level with a place, and at the levels under it that
 //! declare nothing themselves. They stand in the item's own arm, so single, multi, timed and `&self` requests all
-//! pass them; a commit of staged values and a mount slot's requests have their own.
+//! pass them; a commit of staged values and a mount slot's requests have their own. A stream passes them where it is
+//! opened or resumed, a sideband message unless it only ends or accounts for a session.
 
 use std::collections::BTreeMap;
 
@@ -52,7 +54,7 @@ pub(crate) struct Lifecycle {
     levels: Vec<Level>,
     /// By the names of the trait items on the way. A level without an entry isn't guarded.
     guards: BTreeMap<Vec<String>, Guard>,
-    /// Properties a holder can send a value for.
+    /// Properties a write reaches, those a holder can't send a value for included.
     writable: Vec<Writable>,
 }
 
@@ -101,6 +103,8 @@ struct Staged {
 }
 
 struct Writable {
+    /// The device may write it by itself, so a holder can send a value for it.
+    by_itself: bool,
     path: Vec<Option<u32>>,
     ty: TypeOwned,
     cfg_attrs: TokenStream,
@@ -122,6 +126,8 @@ struct At {
     names: Vec<String>,
     path: Vec<Option<u32>>,
     arrays: Vec<Ident>,
+    /// Elements of the innermost array as far as the API says, one label each.
+    labels: usize,
     cfg_attrs: TokenStream,
     guard: Option<Guard>,
 }
@@ -184,7 +190,7 @@ impl Lifecycle {
             gate.extend(quote! {
                 if self.lifecycle_gate().any_held() {
                     let refusal = ww_client_server::hold::HoldRefusal::InUse { by: "a hold" };
-                    return ww_hold_refused(wr, d, refusal);
+                    return ww_hold_refused(wr, d, WwClosed::Hold(refusal));
                 }
             });
         }
@@ -231,7 +237,10 @@ impl Lifecycle {
             .levels
             .iter()
             .map(|level| forget_arm(level, cx.async_valid_indices));
-        let safe = self.levels.iter().map(safe_arm);
+        let safe = self
+            .levels
+            .iter()
+            .map(|level| safe_arm(level, cx.async_valid_indices));
         let checks = self.check_arms(api_bundle, cx);
         quote! {
             ww_client_server::__ww_require_lifecycle!();
@@ -256,8 +265,15 @@ impl Lifecycle {
                 }
             }
 
-            /// Why a request that changes something may not run now, if so. An element past the places can't be
-            /// held, so nothing that needs a hold runs there.
+            /// Why a request that changes something may not run.
+            #[allow(dead_code)]
+            enum WwClosed {
+                Hold(ww_client_server::hold::HoldRefusal<'static>),
+                /// The element is past the places: nothing would bring it to its safe state.
+                NoPlace(u32),
+            }
+
+            /// Why a request that changes something may not run now, if so.
             #[allow(dead_code)]
             #[inline(never)]
             fn ww_closed(
@@ -266,22 +282,18 @@ impl Lifecycle {
                 elements: u8,
                 element: u32,
                 required: bool,
-            ) -> Option<ww_client_server::hold::HoldRefusal<'static>> {
+            ) -> Option<WwClosed> {
                 use ww_client_server::hold::HoldRefusal;
-                let closed = if element < u32::from(elements) {
-                    let place = wire_weaver::lifecycle::Place::new(first + element as u8)?;
-                    gate.check(place, required).err()?
-                } else if required {
-                    wire_weaver::lifecycle::Closed::NeedsHold
-                } else {
-                    return None;
-                };
-                Some(match closed {
+                if element >= u32::from(elements) {
+                    return Some(WwClosed::NoPlace(element));
+                }
+                let place = wire_weaver::lifecycle::Place::new(first + element as u8)?;
+                Some(WwClosed::Hold(match gate.check(place, required).err()? {
                     wire_weaver::lifecycle::Closed::NeedsHold => HoldRefusal::Required,
                     wire_weaver::lifecycle::Closed::Acting => {
                         HoldRefusal::InUse { by: "the way to its safe state" }
                     }
-                })
+                }))
             }
 
             #[allow(dead_code)]
@@ -290,9 +302,37 @@ impl Lifecycle {
             fn ww_hold_refused<const MULTI: bool>(
                 wr: &mut BufWriter<'_>,
                 d: &ww_client_server::dispatch::Dispatch<'_, MULTI>,
-                refusal: ww_client_server::hold::HoldRefusal<'_>,
+                closed: WwClosed,
             ) -> WrAction {
-                ww_client_server::dispatch::write_error_at(wr, &d.before, &refusal.error())
+                use wire_weaver::ww_api::ww_error::{CommonError, Detail};
+                use ww_client_server::{Error, ErrorKind};
+                let element = match closed {
+                    WwClosed::Hold(refusal) => {
+                        return ww_client_server::dispatch::write_error_at(wr, &d.before, &refusal.error());
+                    }
+                    WwClosed::NoPlace(element) => element,
+                };
+                // by hand: a firmware without `core::fmt` stays without it
+                const BEFORE: &[u8] = b"element ";
+                const AFTER: &[u8] = b" has no place, raise `hold_elements`";
+                const DIGITS_MAX: usize = 10;
+                let mut text = [0u8; BEFORE.len() + DIGITS_MAX + AFTER.len()];
+                let digits = element.checked_ilog10().map_or(1, |log| log as usize + 1);
+                let end = BEFORE.len() + digits;
+                text[..BEFORE.len()].copy_from_slice(BEFORE);
+                let mut rest = element;
+                for digit in text[BEFORE.len()..end].iter_mut().rev() {
+                    *digit = b'0' + (rest % 10) as u8;
+                    rest /= 10;
+                }
+                text[end..end + AFTER.len()].copy_from_slice(AFTER);
+                let reason = match core::str::from_utf8(&text[..end + AFTER.len()]) {
+                    Ok(text) => Detail::text(text),
+                    Err(_) => Detail::text("no place, raise `hold_elements`"),
+                };
+                let kind = ErrorKind::Common(CommonError::Refused { reason });
+                let error = Error::new(ww_client_server::err_seq::HOLD_LEVEL, kind);
+                ww_client_server::dispatch::write_error_at(wr, &d.before, &error)
             }
 
             /// One step of a driver.
@@ -373,7 +413,7 @@ impl Lifecycle {
 
                 #[allow(unused_imports, unused_variables, unused_mut, unused_assignments)]
                 fn safe_value<'b>(
-                    &self,
+                    &mut self,
                     place: wire_weaver::lifecycle::Place,
                     event: wire_weaver::lifecycle::Event,
                     index: usize,
@@ -412,15 +452,25 @@ impl Lifecycle {
         api_bundle: &CodegenBundle,
         cx: &ApiServerCGContext<'_>,
     ) -> Vec<TokenStream> {
-        let mut by_type: Vec<(String, &TokenStream, TokenStream, Vec<TokenStream>)> = vec![];
+        type Arm<'a> = (
+            String,
+            &'a TokenStream,
+            Option<TokenStream>,
+            Vec<TokenStream>,
+        );
+        let mut by_type: Vec<Arm<'_>> = vec![];
         for property in &self.writable {
-            let ty = cx.value_ty(api_bundle, &property.ty, TyPos::Expr);
+            // the type of a value that is refused unread doesn't matter
+            let ty = property
+                .by_itself
+                .then(|| cx.value_ty(api_bundle, &property.ty, TyPos::Expr));
             let ids = property.path.iter().map(|id| match id {
                 Some(id) => quote! { UNib32(#id) },
                 None => quote! { _ },
             });
             let pattern = quote! { [#(#ids),*] };
-            let key = format!("{} {ty}", property.cfg_attrs);
+            let of = ty.as_ref().map(TokenStream::to_string);
+            let key = format!("{} {}", property.cfg_attrs, of.unwrap_or_default());
             match by_type.iter_mut().find(|(other, ..)| *other == key) {
                 Some((.., patterns)) => patterns.push(pattern),
                 None => by_type.push((key, &property.cfg_attrs, ty, vec![pattern])),
@@ -429,6 +479,12 @@ impl Lifecycle {
         by_type
             .iter()
             .map(|(_, cfg_attrs, ty, patterns)| {
+                let Some(ty) = ty else {
+                    return quote! {
+                        #cfg_attrs
+                        #(#patterns)|* => return Err(wire_weaver::lifecycle::CheckError::NotByItself),
+                    };
+                };
                 let des_value = cx.des_value(ty);
                 quote! {
                     #cfg_attrs
@@ -470,6 +526,7 @@ impl Walk<'_> {
                 under
                     .arrays
                     .push(format_ident!("valid_indices_root{chain}_{array}"));
+                under.labels = item.meta.as_ref().map_or(0, |meta| meta.labels.len());
             }
             if let ApiItemKindOwned::Trait { .. } = item.kind {
                 under.names.push(item.ident.clone());
@@ -520,11 +577,21 @@ impl Walk<'_> {
         } else {
             self.elements
         };
+        if at.labels > elements {
+            return Err(format!(
+                "the level `{}` is an array of {} elements by its labels, and has {elements} places: the elements past \
+                 them could not be held and would refuse everything that changes something; set `hold_elements = {}` \
+                 in ww_codegen!",
+                at.names.join("."),
+                at.labels,
+                at.labels
+            ));
+        }
         let slot = self.levels.len();
-        // safe values alone say nothing of a hold: the parent's terms go on
-        let required = match (decl, at.guard) {
-            (None, Some(parent)) => parent.required,
-            _ => hold.as_ref().is_some_and(|hold| hold.required),
+        // steps, a limit and safe values say nothing of a hold: the parent's terms go on
+        let required = match &hold {
+            Some(hold) => hold.required,
+            None => at.guard.is_some_and(|parent| parent.required),
         };
         at.guard = Some(Guard {
             level: slot,
@@ -613,13 +680,15 @@ impl Walk<'_> {
                         cfg_attrs: cfg_attrs.clone(),
                     });
                 }
-                if !item.effects().contains(Effects::RESET) {
-                    self.writable.push(Writable {
-                        path: at.path.clone(),
-                        ty: ty.clone(),
-                        cfg_attrs,
-                    });
-                }
+                // the device writes a holder's value by itself, past the person a tool would ask
+                let not_by_itself = [Effects::RESET, Effects::UNPROTECT, Effects::PERMANENT];
+                let effects = item.effects();
+                self.writable.push(Writable {
+                    by_itself: !not_by_itself.iter().any(|effect| effects.contains(*effect)),
+                    path: at.path.clone(),
+                    ty: ty.clone(),
+                    cfg_attrs,
+                });
             }
             ApiItemKindOwned::FlowSink {
                 flow: FlowControl::Credit,
@@ -893,12 +962,13 @@ fn close_sink(sink: &Sink, known: usize) -> TokenStream {
 }
 
 /// The level's arm in `safe_value`: its values in API order, those without one for the event passed over.
-fn safe_arm(level: &Level) -> TokenStream {
+fn safe_arm(level: &Level, async_valid_indices: bool) -> TokenStream {
     if level.safe.is_empty() {
         return quote! {};
     }
     let cfg_attrs = &level.cfg_attrs;
     let (places, element) = places_pattern(level);
+    let absent = absent_element(level, async_valid_indices, &quote! { Ok(None) });
     let values = level.safe.iter().map(|safe| {
         let Safe {
             path,
@@ -926,6 +996,7 @@ fn safe_arm(level: &Level) -> TokenStream {
         #cfg_attrs
         #places => {
             #element
+            #absent
             #(#values)*
         }
     }
@@ -996,6 +1067,22 @@ mod tests {
         // 4 without the argument
         let code = self::code("places_default", &root, run, None);
         assert!(code.contains("pub const PLACES : usize = 5usize"), "{code}");
+    }
+
+    #[test]
+    fn more_labelled_elements_than_places_are_refused() {
+        let root = "#[label(\"A\", \"B\", \"C\")] ww_impl!(motor[]: Motor);";
+        let safe = "#[safe(false)] property!(rw on: bool);";
+        let code = code("labels", root, safe, Some(2));
+        refused(
+            &code,
+            &["`motor`", "3 elements", "2 places", "hold_elements = 3"],
+        );
+        let code = self::code("labels_fit", root, safe, Some(3));
+        assert!(code.contains("pub const PLACES : usize = 3usize"), "{code}");
+        // without places nothing is refused
+        let code = self::code("labels_free", root, "fn run();", Some(2));
+        assert!(!code.starts_with("compile_error"), "{code}");
     }
 
     #[test]

@@ -164,11 +164,12 @@ fn forward(p: &mut Pair, now: Instant, tag: ForwardTag, n: u8) {
             bytes: request_at(Priority::NORMAL, &[1, n]),
             tag,
             timeout: Duration::from_secs(1),
+            check: None,
         },
     );
 }
 
-fn forward_sink(p: &mut Pair, now: Instant) -> mpsc::UnboundedReceiver<Forwarded> {
+pub(super) fn forward_sink(p: &mut Pair, now: Instant) -> mpsc::UnboundedReceiver<Forwarded> {
     let (sink_tx, sink) = mpsc::unbounded_channel();
     let sink_tx = Box::new(sink_tx);
     p.cmd(now, Command::ForwardSink { sink: sink_tx });

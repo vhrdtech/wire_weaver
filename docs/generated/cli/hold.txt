@@ -1,0 +1,36 @@
+Run a program under a hold on a trait level (SRV-118).
+
+`ww` takes the hold, gives the signs of life while the program runs and ends the hold when it exits: closed with exit
+code 0, lost otherwise. It exits with the program's exit code. When `ww` itself dies, the device acts after the hold
+time.
+
+Examples:
+
+  ww hold 0B135A01 motor -- ./sweep.sh
+
+  ww hold 0B135A01 supply[0] --time 200 -- python3 measure.py
+
+Usage: ww hold [OPTIONS] [DEVICE] LEVEL -- <COMMAND>...
+
+Arguments:
+  <TARGET>...
+          [DEVICE] LEVEL: the device's serial number or hub key (usb:VID:PID:SERIAL), left out when a flag, variable or
+          ww.toml selects it; then the path to a trait level that can be held, e.g. "motor" or "supply[0]"
+
+  <COMMAND>...
+          The program and its arguments, after `--`
+
+Options:
+      --time <MS>
+          Ask for this hold time in milliseconds instead of the author's; the device cuts it to what the level allows
+
+  -h, --help
+          Print help (see a summary with '-h')
+
+  -V, --version
+          Print version
+
+Device selection (flags > env variables > ww.toml): -s/--serial, -l/--label, -p/--product, --manufacturer, --api,
+--vid-pid, --usb-path, --rtt, --websocket, --can, --probe, --elf, --probe-speed-khz, --timeout-ms,
+--link-setup-timeout-ms, --config, --no-config
+Global flags: `-h` shows them with their help, `ww --help` in full.

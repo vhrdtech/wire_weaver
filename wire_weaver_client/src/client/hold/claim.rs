@@ -159,3 +159,33 @@ impl Claimed {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ww_client_server::PathKind;
+    use ww_client_server::resource_path;
+
+    /// The first command of a program that takes a hold on a level with `#[claim]`.
+    async fn first_command(claims: bool) -> Command {
+        let (tx, mut commands) = tokio::sync::mpsc::channel(4);
+        let commander = crate::Commander::new(tx);
+        let path = resource_path([0]);
+        let mut hold = commander.prepare_hold(PathKind::absolute(&path), "bench");
+        hold.claim = Some(ClaimTarget::new(Weak::new(), &path));
+        if !claims {
+            hold = hold.without_claim();
+        }
+        tokio::select! {
+            _ = hold.take() => panic!("nobody answers"),
+            command = commands.recv() => command.expect("a command"),
+        }
+    }
+
+    #[tokio::test]
+    async fn a_hold_is_taken_with_its_claim_or_alone() {
+        assert!(matches!(first_command(true).await, Command::Run(_)));
+        let alone = first_command(false).await;
+        assert!(matches!(alone, Command::SendMessage { .. }), "the hold");
+    }
+}

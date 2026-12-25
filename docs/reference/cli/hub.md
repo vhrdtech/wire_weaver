@@ -87,6 +87,20 @@ text.
 --8<-- "docs/generated/cli/hub_lend.txt"
 ```
 
+## `holds` and `end-hold` { #holds }
+
+`ww hub holds` shows which program holds which level through the hub, and since when. When a person wants a program out,
+`ww hub end-hold DEVICE ID` ends its hold: the device takes the level to its safe state, as if the program were lost. It
+asks first; `--yes` answers for a script. The program hears it at its next sign of life and may take the level again.
+
+```text title="ww hub holds --help"
+--8<-- "docs/generated/cli/hub_holds.txt"
+```
+
+```text title="ww hub end-hold --help"
+--8<-- "docs/generated/cli/hub_end_hold.txt"
+```
+
 ## `keep`
 
 ```text title="ww hub keep --help"

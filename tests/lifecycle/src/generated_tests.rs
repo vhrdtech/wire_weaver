@@ -2,7 +2,7 @@
 //! `ww_device::lifecycle` does; the last ones put it behind a device's link and holds, on a clock set by hand.
 
 use crate::engine_tests::{BlockingServer, blocking_link_up, blocking_server, hold, receive, take};
-use crate::generated_server::{Machine, api_impl};
+use crate::generated_server::{Machine, Rack, api_impl, rack_impl};
 use lifecycle_api::Percent;
 use wire_weaver::lifecycle::{
     CheckError, Event, GoingDown, HoldRule, Instant, Levels, Place, ResetCause, Start, Step,
@@ -13,11 +13,12 @@ use wire_weaver::shrink_wrap::tail_bytes::TailBytes;
 use wire_weaver::shrink_wrap::{
     BufReader, RefBox, SerializeShrinkWrap, UNib32, UVlq32, UVlq32Backfill, UVlq64,
 };
+use wire_weaver::{CallContext, WireWeaverApiBackend};
 use ww_client_server::stream::StreamCursor;
 use ww_client_server::timed::AT_ONCE;
 use ww_client_server::{
     ErrorOwned, EventKindOwned, EventOwned, MultiArgs, MultiIndex, PathKind, Priority, Request,
-    RequestKind, err_seq, resource_path,
+    RequestKind, StreamSideband, err_seq, resource_path,
 };
 use ww_device::ww_link::Message;
 use ww_si::Millis;
@@ -32,6 +33,7 @@ const HOME: u32 = 3;
 const PLAN: u32 = 4;
 const BRAKE: u32 = 5;
 const LAMP: u32 = 6;
+const SWEEP: u32 = 7;
 const LASER: u32 = 2;
 const POWER: u32 = 0;
 const HEAD: u32 = 1;
@@ -82,12 +84,16 @@ const CALL: RequestKind<'static> = RequestKind::Call {
 };
 
 /// Serves `request`: its event, `None` when a mount slot sent it on.
-fn event(machine: &mut Machine, request: &[u8]) -> Option<EventOwned> {
+fn event(
+    server: &mut impl WireWeaverApiBackend<Medium = ()>,
+    request: &[u8],
+) -> Option<EventOwned> {
     let (mut scratch, mut events) = ([0; 256], [0; 256]);
     let events = BlockingEventBuffer::new_blocking(&mut events);
     let mut out = events.queue();
-    let reply = machine
-        .process_request_bytes(request, &mut scratch, &mut out, ())
+    let origin = CallContext::local();
+    let reply = server
+        .process_bytes(&origin, &mut out, (), request, &mut scratch)
         .unwrap();
     if reply.is_empty() {
         return None;
@@ -125,7 +131,7 @@ fn write<const N: usize>(
 }
 
 /// The safe values of a place: path and bytes of each.
-fn safe_values(machine: &Machine, number: u8, event: Event) -> Vec<(Vec<u32>, Vec<u8>)> {
+fn safe_values(machine: &mut Machine, number: u8, event: Event) -> Vec<(Vec<u32>, Vec<u8>)> {
     let mut values = vec![];
     loop {
         let (mut path, mut value) = ([UNib32(0); 8], [0; 16]);
@@ -196,10 +202,28 @@ fn a_required_level_takes_nothing_without_a_hold() {
     write(&mut m, [AXIS, 0, BRAKE, 0], &true).unwrap();
     let ran = ["axis[0].jog", "axis[0].home", "axis[0].brake.released true"];
     assert_eq!(m.ran(), ran);
-    // each element is held by itself, and one past the places never is
+    // each element is held by itself
     assert_eq!(serve(&mut m, [AXIS, 1, JOG], CALL), needs_hold);
-    assert_eq!(serve(&mut m, [AXIS, 2, JOG], CALL), needs_hold);
     assert!(m.ran().is_empty());
+}
+
+/// An axis without a place refuses what one on its way to the safe state refuses, and says how to change that.
+#[test]
+fn an_element_without_a_place_only_reads() {
+    let mut m = Machine::new();
+    let no_place = Err(err_seq::HOLD_LEVEL);
+    assert_eq!(serve(&mut m, [AXIS, 2, JOG], CALL), no_place);
+    assert_eq!(write(&mut m, [AXIS, 2, SPEED], &percent(5)), no_place);
+    assert_eq!(write(&mut m, [AXIS, 2, INVERTED], &true), no_place);
+    assert_eq!(serve(&mut m, [AXIS, 2, SWEEP], OPEN), no_place);
+    assert_eq!(serve(&mut m, [AXIS, 2, PLAN], open_sink()), no_place);
+    assert!(m.ran().is_empty());
+    serve(&mut m, [AXIS, 2, SPEED], RequestKind::Read).unwrap();
+
+    let refusal = event(&mut m, &request([AXIS, 2, JOG], CALL)).unwrap();
+    let e = format!("{:?}", refusal.result.unwrap_err());
+    let reason = "element 2 has no place, raise `hold_elements`";
+    assert!(e.contains(reason), "{e}");
 }
 
 #[test]
@@ -231,7 +255,7 @@ fn each_element_of_a_multi_request_passes_the_gate() {
         sites.push(item.map_err(|e| e.err_seq.0));
     }
     let needs_hold = Err(err_seq::HOLD_REQUIRED);
-    assert_eq!(sites, [Ok(()), needs_hold, needs_hold]);
+    assert_eq!(sites, [Ok(()), needs_hold, Err(err_seq::HOLD_LEVEL)]);
     assert_eq!(m.ran(), ["axis[0].jog"]);
 }
 
@@ -269,6 +293,61 @@ fn a_shared_handler_passes_the_gate() {
     m.lifecycle_gate().set_held(place(AXIS_0_PLACE), true);
     home().unwrap();
     assert_eq!(m.ran(), ["axis[0].home"]);
+}
+
+const OPEN: RequestKind<'static> = RequestKind::StreamOpen {
+    resume: None,
+    max_age: None,
+    raw: false,
+    args: TailBytes(&[]),
+};
+
+/// The open of a credit sink's session 1.
+fn open_sink() -> RequestKind<'static> {
+    RequestKind::StreamOpen {
+        resume: Some(StreamCursor {
+            session: UVlq32(1),
+            pos: UVlq64(0),
+        }),
+        max_age: None,
+        raw: false,
+        args: TailBytes(&[]),
+    }
+}
+
+/// A stream that actuates and a sink start nothing without the hold or while the level goes to its safe state. What
+/// ends one is taken.
+#[test]
+fn streams_and_sinks_open_only_under_the_hold() {
+    let mut m = Machine::new();
+    let user = || RequestKind::StreamSideband {
+        sideband: StreamSideband::User(UNib32(3)),
+    };
+    let close = || RequestKind::StreamSideband {
+        sideband: StreamSideband::Close,
+    };
+    let refuses_all = |m: &mut Machine, site: u32| {
+        assert_eq!(serve(m, [AXIS, 0, SWEEP], OPEN), Err(site));
+        assert_eq!(serve(m, [AXIS, 0, SWEEP], user()), Err(site));
+        assert_eq!(serve(m, [AXIS, 0, PLAN], open_sink()), Err(site));
+        assert_eq!(serve(m, [AXIS, 0, PLAN], user()), Err(site));
+        assert!(m.ran().is_empty());
+        assert!(!m.plan[0].is_open());
+    };
+    refuses_all(&mut m, err_seq::HOLD_REQUIRED);
+
+    m.lifecycle_gate().set_held(place(AXIS_0_PLACE), true);
+    serve(&mut m, [AXIS, 0, SWEEP], OPEN).unwrap();
+    serve(&mut m, [AXIS, 0, PLAN], open_sink()).unwrap();
+    assert_eq!(m.ran(), ["axis[0].sweep", "axis[0].plan Open"]);
+    m.forget(place(AXIS_0_PLACE));
+
+    m.lifecycle_gate().set_held(place(AXIS_0_PLACE), false);
+    m.lifecycle_gate().set_acting(place(AXIS_0_PLACE), true);
+    refuses_all(&mut m, err_seq::HOLD_IN_USE);
+    let _ = serve(&mut m, [AXIS, 0, SWEEP], close());
+    let _ = serve(&mut m, [AXIS, 0, PLAN], close());
+    assert_eq!(m.ran(), ["axis[0].sweep closed", "axis[0].plan Close"]);
 }
 
 #[test]
@@ -369,27 +448,37 @@ fn an_open_sink_is_closed_with_the_level() {
 
 #[test]
 fn each_event_has_its_safe_values() {
-    let m = Machine::new();
+    let mut m = Machine::new();
     let down = Event::GoingDown(GoingDown::Reboot);
     let off = [(vec![MOTOR, ENABLED], bytes(&false))];
     for event in [Event::Lost, Event::Closed, down, START] {
-        assert_eq!(safe_values(&m, MOTOR_PLACE, event), off, "{event:?}");
+        assert_eq!(safe_values(&mut m, MOTOR_PLACE, event), off, "{event:?}");
     }
     // the element's own index is in the path
     let speed = [(vec![AXIS, 1, SPEED], bytes(&percent(0)))];
-    assert_eq!(safe_values(&m, AXIS_1_PLACE, Event::Lost), speed);
+    assert_eq!(safe_values(&mut m, AXIS_1_PLACE, Event::Lost), speed);
 
     let power = |value| vec![(vec![LASER, POWER], bytes(&percent(value)))];
-    assert_eq!(safe_values(&m, LASER_PLACE, Event::Lost), power(0));
-    assert_eq!(safe_values(&m, LASER_PLACE, Event::Closed), power(10));
-    assert_eq!(safe_values(&m, LASER_PLACE, down), power(0));
+    assert_eq!(safe_values(&mut m, LASER_PLACE, Event::Lost), power(0));
+    assert_eq!(safe_values(&mut m, LASER_PLACE, Event::Closed), power(10));
+    assert_eq!(safe_values(&mut m, LASER_PLACE, down), power(0));
     // no `start`: nothing is written then
-    assert!(safe_values(&m, LASER_PLACE, START).is_empty());
+    assert!(safe_values(&mut m, LASER_PLACE, START).is_empty());
+}
+
+/// A place whose element the device doesn't have is passed over: a write there would only be noted as failed.
+#[test]
+fn an_absent_element_has_no_safe_value() {
+    let mut m = Machine::new();
+    assert_eq!(safe_values(&mut m, AXIS_1_PLACE, Event::Lost).len(), 1);
+    m.axes = 1;
+    assert!(safe_values(&mut m, AXIS_1_PLACE, Event::Lost).is_empty());
+    assert_eq!(safe_values(&mut m, AXIS_0_PLACE, Event::Lost).len(), 1);
 }
 
 #[test]
 fn a_buffer_too_small_for_a_safe_value_is_an_error() {
-    let m = Machine::new();
+    let mut m = Machine::new();
     let (mut path, mut value) = ([UNib32(0); 1], [0; 16]);
     let safe = m.safe_value(place(MOTOR_PLACE), Event::Lost, 0, &mut path, &mut value);
     assert!(safe.is_err());
@@ -507,19 +596,10 @@ fn a_lost_holds_staged_value_is_never_applied() {
 fn a_lost_holds_late_sink_item_is_not_taken() {
     let mut d = Device::new();
     d.take_axis(0, 1, "first");
-    let open = RequestKind::StreamOpen {
-        resume: Some(StreamCursor {
-            session: UVlq32(1),
-            pos: UVlq64(0),
-        }),
-        max_age: None,
-        raw: false,
-        args: TailBytes(&[]),
-    };
-    d.send(&request([AXIS, 0, PLAN], open));
+    d.send(&request([AXIS, 0, PLAN], open_sink()));
     let item = |pos, data| request([AXIS, 0, PLAN], RequestKind::sink_write(1, pos, data));
     d.send(&item(0, &[5]));
-    assert_eq!(d.machine.ran(), ["axis[0].plan [5]"]);
+    assert_eq!(d.machine.ran(), ["axis[0].plan Open", "axis[0].plan [5]"]);
 
     d.lose_the_holder();
     assert_eq!(d.machine.ran(), ["axis[0].speed 0"]);
@@ -528,4 +608,152 @@ fn a_lost_holds_late_sink_item_is_not_taken() {
     d.take_axis(0, 2, "second");
     d.send(&item(1, &[6]));
     assert!(d.machine.ran().is_empty());
+}
+
+const BAY: u32 = 0;
+const SLOT: u32 = 0;
+const DOOR: u32 = 1;
+/// Of a slot.
+const HEATER: u32 = 0;
+/// Of the door.
+const OPENED: u32 = 0;
+const BYPASS: u32 = 1;
+const SEALED: u32 = 2;
+
+/// Steps on a level say nothing of a hold, so the one its parent requires is required there too.
+#[test]
+fn a_level_with_steps_keeps_its_parents_terms() {
+    let mut rack = Rack::new(percent(0));
+    let open = |rack: &mut Rack| {
+        let data = bytes(&true);
+        let kind = RequestKind::Write {
+            data: TailBytes(&data),
+        };
+        answer(event(rack, &request([BAY, DOOR, OPENED], kind)))
+    };
+    assert_eq!(open(&mut rack), Err(err_seq::HOLD_REQUIRED));
+    assert!(!rack.door_open);
+    // slots 0 and 1, then the door
+    rack.lifecycle_gate().set_held(place(2), true);
+    open(&mut rack).unwrap();
+    assert!(rack.door_open);
+}
+
+/// The device writes a holder's value by itself, so it can't be one a person has to agree to.
+#[test]
+fn a_holders_own_value_lifts_no_protection() {
+    let rack = Rack::new(percent(0));
+    let check = |id| rack.check(&[BAY, DOOR, id].map(UNib32), &bytes(&true));
+    check(OPENED).unwrap();
+    for id in [BYPASS, SEALED] {
+        assert!(matches!(check(id), Err(CheckError::NotByItself)), "{id}");
+    }
+}
+
+/// A start brings every element with a place to its safe value. The one without can't be switched on afterwards.
+#[test]
+fn an_element_a_start_leaves_out_cannot_be_switched_on() {
+    let mut machine = Machine::new();
+    let mut server = blocking_server(machine.holds());
+    let Event::Start(start) = START else {
+        panic!("{START:?}");
+    };
+    server.on_device_start(Instant::from_millis(1), start, &mut machine);
+    let ran = machine.ran();
+    let is_set = |axis| ran.contains(&format!("axis[{axis}].speed 0"));
+    assert_eq!([0, 1, 2].map(is_set), [true, true, false], "{ran:?}");
+
+    let data = bytes(&percent(5));
+    let speed = RequestKind::Write {
+        data: TailBytes(&data),
+    };
+    for on in [
+        request([AXIS, 2, SPEED], speed),
+        request([AXIS, 2, JOG], CALL),
+    ] {
+        let refusal = event(&mut machine, &on).unwrap().result.unwrap_err();
+        assert_eq!(refusal.err_seq.0, err_seq::HOLD_LEVEL);
+        let e = format!("{refusal:?}");
+        let reason = "element 2 has no place, raise `hold_elements`";
+        assert!(e.contains(reason), "{e}");
+    }
+    assert!(machine.ran().is_empty());
+}
+
+/// The hold on the bay covers its slots with a place. The one without takes no write, so it needs no safe value.
+#[test]
+fn a_hold_over_an_array_leaves_out_elements_without_a_place() {
+    // two slots, the door, then the bay over them
+    assert_eq!(rack_impl::PLACES, 4);
+    let mut rack = Rack::new(percent(1));
+    let mut server = blocking_server(rack.holds);
+    blocking_link_up(&mut server, &mut rack, 100);
+    let set_all = |server: &mut BlockingServer, rack: &mut Rack| {
+        let data = bytes(&percent(50));
+        for slot in 0..3 {
+            let kind = RequestKind::Write {
+                data: TailBytes(&data),
+            };
+            let bytes = &request([BAY, SLOT, slot, HEATER], kind);
+            receive(server, rack, 100, &Message::Data { channel: 0, bytes });
+        }
+    };
+    set_all(&mut server, &mut rack);
+    assert_eq!(rack.power, [percent(1); 3], "nobody holds the bay");
+
+    let bytes = &hold(1, &[BAY], &take(1, "first"));
+    let message = Message::Data { channel: 0, bytes };
+    receive(&mut server, &mut rack, 100, &message);
+    set_all(&mut server, &mut rack);
+    assert_eq!(rack.power, [percent(50), percent(50), percent(1)]);
+
+    server.poll_timed(Instant::from_millis(1100), &mut rack);
+    assert_eq!(rack.power, [percent(0), percent(0), percent(1)]);
+    assert!(!rack.lifecycle_gate().any_held());
+}
+
+/// A restart in the middle of the ramp would leave the motor as it is: refused until the last step is done.
+#[test]
+fn a_reset_waits_for_the_last_step_of_the_safe_state() {
+    let mut d = Device::new();
+    let restart = request([RESTART], CALL);
+    d.machine.ramp.speed = 10;
+    d.send(&hold(1, &[MOTOR], &take(1, "first")));
+    assert!(d.machine.lifecycle_gate().is_held(place(MOTOR_PLACE)));
+
+    let poll = |d: &mut Device, ms| {
+        d.now += ms;
+        let now = Instant::from_millis(d.now);
+        d.server.poll_timed(now, &mut d.machine);
+    };
+    poll(&mut d, 500);
+    assert_eq!(d.machine.ramp.speed, 5, "one step done, one to go");
+    d.send(&restart);
+    assert!(d.machine.ran().is_empty());
+
+    poll(&mut d, 100);
+    assert_eq!(d.machine.ran(), ["motor.enabled false"]);
+    d.send(&restart);
+    assert_eq!(d.machine.ran(), ["restart"]);
+}
+
+/// The levels stay closed after the device said that it goes down, and the host of an update can still restart it.
+#[test]
+fn a_device_that_went_down_can_be_restarted() {
+    let mut d = Device::new();
+    let clock = std::cell::Cell::new(d.now);
+    let now = || Instant::from_millis(clock.replace(clock.get() + 1));
+    d.server
+        .on_going_down(GoingDown::Update, now, &mut d.machine);
+    d.now = clock.get();
+    d.machine.ran();
+    d.send(&request(
+        [MOTOR, ENABLED],
+        RequestKind::Write {
+            data: TailBytes(&[0x80]),
+        },
+    ));
+    assert!(d.machine.ran().is_empty(), "closed");
+    d.send(&request([RESTART], CALL));
+    assert_eq!(d.machine.ran(), ["restart"]);
 }

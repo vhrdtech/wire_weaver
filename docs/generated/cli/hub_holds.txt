@@ -1,0 +1,10 @@
+Who holds which level of a device through the hub (SRV-118), with the id `end-hold` takes
+
+Usage: ww hub holds [DEVICE]
+
+Arguments:
+  [DEVICE]  Only this device: its key (usb:VID:PID:SERIAL) or the serial number of a WireWeaver USB device
+
+Options:
+  -h, --help     Print help
+  -V, --version  Print version

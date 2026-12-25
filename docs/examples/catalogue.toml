@@ -86,11 +86,12 @@ outputs = ["thermometer"]
 [[example]]
 page = "basic"
 title = "Bench supply"
-shows = "A lab instrument with voltage and current limits per channel and an output switch that can refuse: errors a script can act on, constants, multi requests, JSON, and a pytest bench through the ww hub."
+shows = "A lab instrument with voltage and current limits per channel and an output switch that can refuse: errors a script can act on, constants, multi requests, JSON, a hold that switches the output off when its program is gone, and a pytest bench through the ww hub."
 dirs = ["examples/bench_supply_api", "examples/bench_supply", "examples/bench_supply_py"]
 run = [
     "cargo run -p bench_supply --example bench_supply_sim",
     "cargo run -p bench_supply --example bench_supply_bench",
+    "cargo run -p bench_supply --example bench_supply_hold",
     "just test-bench-supply-py",
 ]
 outputs = ["bench_supply"]

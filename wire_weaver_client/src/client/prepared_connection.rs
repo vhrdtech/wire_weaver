@@ -1635,6 +1635,9 @@ async fn try_connect(
     channel
         .unsent
         .push_back(Command::DetailRenderers(config.detail_renderers.clone()));
+    channel
+        .unsent
+        .push_back(Command::Holds(config.holds.clone()));
     if let Some(route) = &channel.route {
         channel.unsent.push_back(Command::Route(route.clone()));
     }
@@ -1672,6 +1675,9 @@ fn try_connect_blocking(
         .blocking_send(Command::DetailRenderers(config.detail_renderers.clone()))
         .map_err(|_| crate::Error::EventLoopNotRunning)?;
     cmd_tx
+        .blocking_send(Command::Holds(config.holds.clone()))
+        .map_err(|_| crate::Error::EventLoopNotRunning)?;
+    cmd_tx
         .blocking_send(Command::Device(device.into()))
         .map_err(|_| crate::Error::EventLoopNotRunning)?;
     cmd_tx
@@ -1705,6 +1711,7 @@ fn create_commander_inner(
     commander.traits_only = config.traits_only;
     commander.global_paths = config.global_paths.clone();
     commander.detail_renderers = config.detail_renderers.clone();
+    commander.set_holds(config.holds.clone());
     commander.resolver = config.resolver;
     commander.set_stream_queue_bytes(config.stream_queue_bytes);
     commander.set_stream_compression(config.stream_compression);

@@ -318,6 +318,12 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   the array's elements by a key instead of the index the device gave them, with `index_of`, `key[i]` and a `keys` stream
   of added and removed keys. It adds no request kind or wire format. Model and checks: `tests/keyed_api`, conformance
   `stdlib.keyed.*`; evolution and `ww api`: EVO-78; server: SRV-62; client: CLT-72. [Docs](docs/api/arrays.md).
+- ✅ **API-85 Declared lifecycle of a level** — `#[lifecycle(hold = .., time = .., steps = ..)]` on a trait or a
+  `ww_impl!` says how a level is held and brought to rest, `#[safe(..)]` on a property which value it takes then. Both
+  are in the API model, and `wire_weaver::lifecycle` has the traits. The generated server has `Levels`, the accessors
+  and the checks of holds, and nothing without a declaration. `ww api check`, `ww api diff` and the evolution rules know
+  declarations. Page: `docs/advanced/lifecycle.md`. Pointers: `wire_weaver_core/src/transform/lifecycle.rs`,
+  `tests/lifecycle_api`, `wire_weaver_core/src/codegen/server/levels.rs`, `tests/lifecycle/src/generated_tests.rs`.
 - ✅ **SRV-61 Global ids for our own traits** — The API traits of vhrdtech and romixlab projects and the framework's
   test fixtures take `ww_global` ids by hand, like the standard library's: up to 63 for traits sent in hot bus frames
   (one byte as `UNib32`), 64-511 for the others. The codegen looks the id up by crate and trait name, so a
@@ -349,12 +355,6 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   owner's own file listing the names, which codegen and `ww api check` read.
   First case: firmware made from cannify_micro_template. Its owner adds a bus role of their own, and renaming the
   crate changes the role's `crate::Trait` key.
-- 🚧 **API-85 Declared lifecycle of a level** — `#[lifecycle(hold = .., time = .., steps = ..)]` on a trait or a
-  `ww_impl!` says how a level is held and brought to rest, `#[safe(..)]` on a property which value it takes then. Both
-  are in the API model, and `wire_weaver::lifecycle` has the traits. The generated server has `Levels`, the accessors
-  and the checks of holds, and nothing without a declaration. `ww api check`, `ww api diff` and the evolution rules know
-  declarations. Pointers: `wire_weaver_core/src/transform/lifecycle.rs`, `tests/lifecycle_api`,
-  `wire_weaver_core/src/codegen/server/levels.rs`, `tests/lifecycle/src/generated_tests.rs`.
 - 📋 **API-83 `#[ww_trait(gid = N)]`** — A crate whose trait has a registered id must wait for a `ww_global` release
   before its codegen sees the id. Done looks like `#[ww_trait(gid = N)]` in the source, checked against the registry
   or the owner's block file (SRV-103) by `ww api check` and a test. The standard library keeps "code never carries the

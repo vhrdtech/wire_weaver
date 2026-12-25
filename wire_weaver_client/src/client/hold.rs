@@ -3,23 +3,26 @@
 
 #[cfg(feature = "hub")]
 pub(crate) mod claim;
+pub(crate) mod clock;
 mod feeder;
 pub(crate) mod state;
 
 use crate::connection_event::ConnectionState;
 use crate::event_loop::command::Command;
 use crate::event_loop::commander::TransportCommander;
+use crate::locked::Locked;
 use crate::rt::StdInstant;
 use crate::{Error, PreparedWrite, Promise};
 use feeder::Feeder;
 use state::{HoldLost, HoldShared, Place};
 use std::fmt::Debug;
 use std::marker::PhantomData;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::sync::{oneshot, watch};
 use wire_weaver::prelude::DeserializeShrinkWrapOwned;
 use wire_weaver::shrink_wrap::UNib32;
+use ww_client_core::FEEDS_PER_TIME;
 use ww_client_server::hold::{
     HeldWriteOwned, HoldDescriptionOwned, HoldEnd, HoldGranted, HoldOpOwned, HoldStateOwned,
     HoldToken, Millis, ValuesKeptOwned,
@@ -59,7 +62,7 @@ impl<T: DeserializeShrinkWrapOwned + Debug> PreparedHoldOp<T> {
     /// The device's refusal, [Error::Common] or [Error::RemoteError], or the link's.
     pub async fn send(self) -> Result<T, Error> {
         let kind = RequestKindOwned::from_hold(self.op);
-        let sent = crate::rt::now();
+        let sent = clock::now();
         let answer = self
             .transport_cmd_tx
             .send_request(self.path_kind?, kind, self.timeout_override)
@@ -75,7 +78,7 @@ impl<T: DeserializeShrinkWrapOwned + Debug> PreparedHoldOp<T> {
     /// As [send](Self::send).
     pub fn blocking_send(self) -> Result<T, Error> {
         let kind = RequestKindOwned::from_hold(self.op);
-        let sent = crate::rt::now();
+        let sent = clock::now();
         let answer = self.transport_cmd_tx.send_request_blocking(
             self.path_kind?,
             kind,
@@ -233,18 +236,18 @@ impl Taking {
         let shared = Arc::new(HoldShared::new(path, self.name, time, sent));
         self.place.taken(shared.clone());
         self.ends.shared = Some(shared.clone());
-        let mut hold = Hold {
+        let hold = Hold {
             ends: self.ends,
             shared,
             place: self.place,
-            feeder: None,
+            feeder: Mutex::new(None),
             claim: self.claim,
         };
         if !self.auto_feed {
             return (hold, None);
         }
         let (stop, stopped) = oneshot::channel();
-        hold.feeder = Some(stop);
+        *hold.feeder.locked() = Some(stop);
         let feeder = Feeder {
             transport: hold.ends.level.transport_cmd_tx.downgrade(),
             path_kind: hold.ends.level.path_kind.clone(),
@@ -279,6 +282,16 @@ impl PreparedHold {
     pub fn auto_feed(mut self) -> Self {
         self.auto_feed = true;
         self
+    }
+
+    /// Take the hold alone, without the claim of a level with `#[claim]`: for a program that holds the level while
+    /// another one works there, whose calls a claim would refuse.
+    pub fn without_claim(self) -> Self {
+        PreparedHold {
+            #[cfg(feature = "hub")]
+            claim: None,
+            ..self
+        }
     }
 
     /// What the level does at each event, and who holds it. Takes nothing.
@@ -376,7 +389,7 @@ impl PreparedHold {
         #[cfg(not(feature = "hub"))]
         let claim = None;
         let (taking, take) = self.request(place, claim)?;
-        let sent = crate::rt::now();
+        let sent = clock::now();
         let granted = match take.send().await {
             Ok(granted) => granted,
             Err(e) => return Err(taking.failed(e)),
@@ -404,7 +417,7 @@ impl PreparedHold {
         #[cfg(not(feature = "hub"))]
         let claim = None;
         let (taking, take) = self.request(place, claim)?;
-        let sent = crate::rt::now();
+        let sent = clock::now();
         let granted = match take.blocking_send() {
             Ok(granted) => granted,
             Err(e) => return Err(taking.failed(e)),
@@ -433,12 +446,15 @@ impl PreparedHold {
 
 /// A hold this program has on a level.
 ///
-/// It needs a sign of life every third of [time](Self::time): from the client with
+/// It needs a sign of life every quarter of [time](Self::time): from the client with
 /// [auto_feed](PreparedHold::auto_feed), else from the program, with [alive](Self::alive). It goes on over a new
 /// connection that comes within the time.
 ///
 /// Once it is lost, [alive](Self::alive), [check](Self::check) and every call and write at or under the level through
-/// this connection fail with [Error::HoldLost]; reads go on. Taking the level again opens it.
+/// this connection fail with [Error::HoldLost]; reads go on. Taking the level again opens it. A level under it that this
+/// program holds too stays open for as long as that hold stands.
+/// Requests that wait to be sent then fail too. One that names its place by a global trait the client couldn't find in
+/// the device's API isn't refused, nor is any request after the loss of a hold taken by such a name.
 ///
 /// A program may hold a level and others above or under it: they are one program's to the device.
 ///
@@ -449,7 +465,7 @@ pub struct Hold {
     ends: EndOnDrop,
     place: Place,
     shared: Arc<HoldShared>,
-    feeder: Running,
+    feeder: Mutex<Running>,
     claim: Running,
 }
 
@@ -469,18 +485,24 @@ impl Hold {
         self.shared.time()
     }
 
+    /// How often a program that feeds the hold itself gives a sign of life, with [alive](Self::alive): often enough that
+    /// two in a row may be lost.
+    pub fn feed_every(&self) -> Duration {
+        Duration::from_millis(self.time().get().into()) / FEEDS_PER_TIME
+    }
+
     /// Whether the hold is open, as far as this program knows. Sends nothing.
     ///
     /// # Errors
     ///
     /// [Error::HoldLost] with when and why.
     pub fn check(&self) -> Result<(), Error> {
-        let checked = self.shared.tell(crate::rt::now());
+        let checked = self.shared.tell(clock::now());
         checked.map_err(|e: HoldLost| Error::HoldLost(Box::new(e)))
     }
 
-    /// A sign of life, for the program's own loop: call it every third of [time](Self::time). It waits a third of the
-    /// time at most, and a lost message or link is no error while the hold may still be open.
+    /// A sign of life, for the program's own loop: call it every [feed_every](Self::feed_every). It waits as
+    /// long at most, and a lost message or link is no error while the hold may still be open.
     ///
     /// # Errors
     ///
@@ -569,6 +591,12 @@ impl Hold {
         })
     }
 
+    /// Stop the signs of life the client gives with [auto_feed](PreparedHold::auto_feed). The hold runs out, unless the
+    /// program feeds or ends it: for an owner that is done while another thread still uses the hold.
+    pub fn stop_feeding(&self) {
+        *self.feeder.locked() = None;
+    }
+
     /// End the hold: [HoldEnd::Closed] when the program is done, [HoldEnd::Leave] to keep the outputs as they are.
     ///
     /// Dropped before it is sent, or not answered, or refused (a level that must not run without a host refuses
@@ -598,13 +626,13 @@ impl Hold {
     }
 }
 
-/// One sign of life and its answer. It waits a third of the hold time, so that two may be lost.
+/// One sign of life and its answer. It waits until the next one is due, so that two may be lost.
 async fn sign(
     level: &Level,
     token: HoldToken,
     shared: &Arc<HoldShared>,
 ) -> Result<HoldStateOwned, Error> {
-    let wait = Duration::from_millis(shared.time().get().into()) / 3;
+    let wait = Duration::from_millis(shared.time().get().into()) / FEEDS_PER_TIME;
     let feed = level.urgent_feed(token, shared).with_timeout(wait);
     // the request's own timeout starts when it is sent, and it isn't while the link is set up
     crate::rt::timeout(wait, feed.send())

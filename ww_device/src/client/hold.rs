@@ -13,12 +13,22 @@
 //! // blocking: from the main loop, so a loop that hangs is noticed too
 //! let mut hold = link.take_hold(me, path, None)?;
 //! loop {
+//!     // an error says that the hold is gone and the other board went, or goes, to its safe state
 //!     link.feed_hold(&mut hold)?;
 //! }
 //! ```
 //!
-//! The hold is not tied to the link: it goes on over a new one, if a sign of life arrives within the hold time. A
-//! board that resets gives no more signs.
+//! The hold is not tied to the link: it goes on over a new one, if a sign of life arrives within the hold time. With
+//! a hold time near 500 ms, give the link a shorter pause between attempts than its 500 ms
+//! ([with_retry_after](super::PeerLink::with_retry_after)). A board that resets gives no more signs.
+//!
+//! What can keep a sign from going out in time:
+//!
+//! * a sign waits for its answer only until the next one is due, a quarter of the hold time: choose a hold time of
+//!   at least four times the slowest round trip;
+//! * async: a sign is sent ahead of calls that wait for their answers, but it needs a free slot, so give the
+//!   [Peer](super::Peer) one slot more than the calls that run at once;
+//! * blocking: a call that runs gives no signs, so none may take as long as the hold time.
 //!
 //! The slots of a [Peer](super::Peer) hold the requests and answers, [HOLD_SLOT_LEN] bytes are enough for them.
 //! An error with a text is returned without it by the async client, so the name of another holder comes from
@@ -32,8 +42,8 @@ use wire_weaver::shrink_wrap::{RefVec, UNib32};
 use ww_client_core::{Feeding, Time};
 use ww_client_server::ResourceIndex;
 use ww_client_server::hold::{
-    HeldWrite, HoldDescription, HoldEnd, HoldGranted, HoldOp, HoldState, HoldToken, ValuesKept,
-    holder_name, write_hold,
+    HeldWrite, HoldDescription, HoldEnd, HoldEvent, HoldGranted, HoldOp, HoldState, HoldToken,
+    ValuesKept, holder_name, write_hold,
 };
 use ww_client_server::request::hold as request;
 use ww_client_server::ww_si::{Bytes, Millis};
@@ -98,12 +108,29 @@ impl From<Failure> for DescribeError {
     }
 }
 
+/// Why a hold is over. The other board went, or goes, to the level's safe state, except after its own end with
+/// [HoldEnd::Leave].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HoldLost {
+    /// The board says that it ended.
+    Ended {
+        /// What ended it.
+        event: HoldEvent,
+        /// Writes of the safe state that failed; `describe_hold` lists them.
+        failed: u32,
+    },
+    /// The board knows no such hold: it restarted since, or another program took the level.
+    NotHeld,
+    /// No sign of life was answered within the hold time.
+    Silent,
+}
+
 /// A hold the other board granted.
 pub struct Held {
     token: HoldToken,
     time: Millis<u32>,
     feeding: Feeding<u64>,
-    is_open: bool,
+    lost: Option<HoldLost>,
 }
 
 impl Held {
@@ -114,7 +141,7 @@ impl Held {
             token,
             time,
             feeding: Feeding::new(time, taken.as_micros()),
-            is_open: true,
+            lost: None,
         }
     }
 
@@ -128,6 +155,12 @@ impl Held {
         Instant::from_micros(self.feeding.next().min(self.feeding.lost_at()))
     }
 
+    /// Why the hold is over, `None` while it is open as far as this board can know.
+    pub fn lost(&self, now: Instant) -> Option<HoldLost> {
+        let silent = self.feeding.lost_at().is_due(now.as_micros());
+        self.lost.or(silent.then_some(HoldLost::Silent))
+    }
+
     /// The sign of life to send now, `None` before it is due and once the hold is lost.
     pub fn feed(&mut self, now: Instant) -> Option<HoldOp<'static>> {
         let at = now.as_micros();
@@ -138,49 +171,54 @@ impl Held {
         Some(HoldOp::Feed { token: self.token })
     }
 
-    /// What the board answered to a sign of life.
+    /// What the board answered to a sign of life or an end.
     pub fn answered(&mut self, state: &HoldState<'_>) {
-        match state {
-            HoldState::Held => self.feeding.answered(),
-            HoldState::Ended { .. } | HoldState::NotHeld | HoldState::Unknown(_) => {
-                self.is_open = false;
+        let lost = match state {
+            HoldState::Held => {
+                self.feeding.answered();
+                return;
             }
-        }
+            HoldState::Ended { record } => {
+                let kept = u32::try_from(record.failed.iter().count()).unwrap_or(u32::MAX);
+                HoldLost::Ended {
+                    event: record.event,
+                    failed: kept.saturating_add(record.more.get().0),
+                }
+            }
+            HoldState::NotHeld | HoldState::Unknown(_) => HoldLost::NotHeld,
+        };
+        self.lost.get_or_insert(lost);
     }
 
     /// Whether the level is still held, as far as this board can know.
     pub fn is_open(&self, now: Instant) -> bool {
-        self.is_open && !self.feeding.lost_at().is_due(now.as_micros())
+        self.lost(now).is_none()
     }
 
-    /// How long a sign of life waits for its answer: the next one is due then.
-    fn answer_timeout(&self) -> Millis<u32> {
-        Millis::new((self.time.get() / 3).max(1))
+    /// How long the sign of life sent at `now` waits for its answer: until the next one is due, so lost ones leave
+    /// room for those after them.
+    fn answer_timeout(&self, now: Instant) -> Millis<u32> {
+        let wait = self.feeding.next().saturating_sub(now.as_micros()) / 1000;
+        Millis::new(u32::try_from(wait).unwrap_or(u32::MAX).max(1))
     }
 
-    /// Takes in how a sign of life ended. One without an answer changes nothing, for the next one may arrive.
+    /// Takes in how a sign of life or an end went. Only the board's word closes the hold: after an error the next
+    /// sign may arrive, and without answers the time runs out.
     fn fed<E, D>(&mut self, answer: &Result<HoldState<'_>, CallError<'_, E, D>>) {
-        match answer {
-            Ok(state) => self.answered(state),
-            Err(
-                CallError::Timeout
-                | CallError::NoFreeSlot
-                | CallError::Disconnected(_)
-                | CallError::NotConnected,
-            ) => {}
-            Err(_) => self.is_open = false,
+        if let Ok(state) = answer {
+            self.answered(state);
         }
     }
 
-    /// Takes in the answer to an end: a refused one leaves the hold open.
-    fn ended<E, D>(&mut self, answer: &Result<HoldState<'_>, CallError<'_, E, D>>) {
-        if matches!(answer, Ok(HoldState::Ended { .. } | HoldState::NotHeld)) {
-            self.is_open = false;
-        }
+    /// The loss at `now`, which then stays: a late answer doesn't open the hold again.
+    fn check(&mut self, now: Instant) -> Result<(), HoldLost> {
+        self.lost = self.lost(now);
+        self.lost.map_or(Ok(()), Err)
     }
 }
 
 /// A [Held] with the level it is on, `N` ids from the root.
+#[must_use = "dropping it sends no end: the other board holds the level until the hold time is over"]
 pub struct LevelHold<const N: usize> {
     path: [ResourceIndex; N],
     held: Held,
@@ -212,7 +250,12 @@ pub(super) fn write_request(
     max: u32,
 ) -> Result<usize, Failure> {
     let max_len = Bytes::new(max);
-    let len = write_hold(buf, seq, Priority::NORMAL, path, op)
+    // a sign of life and an end don't wait for the link's accumulation window
+    let priority = match op {
+        HoldOp::Feed { .. } | HoldOp::End { .. } => Priority::URGENT,
+        _ => Priority::NORMAL,
+    };
+    let len = write_hold(buf, seq, priority, path, op)
         .map_err(|_| Failure::TooLong {
             len: None,
             max: max_len,
@@ -232,8 +275,12 @@ impl<'p, C: Clock> Caller<'p, C> {
     ///
     /// # Errors
     ///
-    /// `InUse` while another program has it, [CallError::Refused] from a level without a hold and from a board that
-    /// knows none.
+    /// `InUse` while another program has it, and while the level is on its way to its safe state, also after an own
+    /// hold. [CallError::Refused] from a level without a hold and from a board that knows none.
+    ///
+    /// When the answer is lost, or this future is dropped after the request went out, the board may hold the level
+    /// with nobody feeding it: it goes to its safe state after the hold time. Taking it again with the same [Holder]
+    /// gets the hold back before that.
     pub async fn take_hold<const N: usize>(
         self,
         holder: Holder<'_>,
@@ -250,51 +297,39 @@ impl<'p, C: Clock> Caller<'p, C> {
         Ok(LevelHold { path, held })
     }
 
-    /// Sends a sign of life when one is due, `None` when none is. The answer says whether the hold is open, and
-    /// `hold` has taken it in.
+    /// Sends a sign of life when one is due, and waits for its answer. A sign without one is no error while the hold
+    /// may still be open.
     ///
     /// # Errors
     ///
-    /// Why there is no answer.
-    pub async fn feed_hold<const N: usize>(
-        self,
-        hold: &mut LevelHold<N>,
-    ) -> Result<Option<Reply<'p, request::State>>, CallError<'static, Infallible>> {
-        let Some(op) = hold.held.feed(self.clock().now()) else {
-            return Ok(None);
+    /// [HoldLost] once the hold is over, from then on for every call.
+    pub async fn feed_hold<const N: usize>(self, hold: &mut LevelHold<N>) -> Result<(), HoldLost> {
+        let now = self.clock().now();
+        hold.held.check(now)?;
+        let Some(op) = hold.held.feed(now) else {
+            return Ok(());
         };
-        let timeout = Some(hold.held.answer_timeout());
+        let timeout = Some(hold.held.answer_timeout(now));
         let answer = self
             .hold_exchange::<request::State>(&hold.path, &op, timeout)
             .await;
-        match answer {
-            Ok(reply) => {
-                hold.held.fed(&reply.get());
-                Ok(Some(reply))
-            }
-            Err(failure) => {
-                let error = CallError::from(failure);
-                hold.held.fed(&Err::<HoldState<'_>, _>(error.clone()));
-                Err(error)
-            }
+        if let Ok(reply) = answer {
+            hold.held.fed(&reply.get());
         }
+        hold.held.check(self.clock().now())
     }
 
-    /// Feeds `hold` until it is over: ended by the board, or without an answer for its time. Drop the future to stop
-    /// feeding, the board then ends the hold after its time.
-    pub async fn feed_while_held<const N: usize>(self, hold: &mut LevelHold<N>) {
+    /// Feeds `hold` until it is over, and says why. Drop the future to stop feeding, the board then ends the hold
+    /// after its time.
+    pub async fn feed_while_held<const N: usize>(self, hold: &mut LevelHold<N>) -> HoldLost {
         loop {
-            let now = self.clock().now();
-            if !hold.is_open(now) {
-                return;
+            if let Err(lost) = self.feed_hold(hold).await {
+                return lost;
             }
             let next = hold.next();
-            if next > now {
+            if next > self.clock().now() {
                 self.clock().wait_until(next).await;
-                continue;
             }
-            // an error is in `hold` already
-            _ = self.feed_hold(hold).await;
         }
     }
 
@@ -313,7 +348,7 @@ impl<'p, C: Clock> Caller<'p, C> {
         let reply = self
             .hold_exchange::<request::State>(&hold.path, &op, None)
             .await?;
-        hold.held.ended(&reply.get());
+        hold.held.fed(&reply.get());
         Ok(reply)
     }
 
@@ -357,8 +392,12 @@ impl<L: blocking::Line, C: blocking::Clock> blocking::Client<'_, L, C> {
     ///
     /// # Errors
     ///
-    /// `InUse` with the holder's name while another program has it, [CallError::Refused] from a level without a hold
-    /// and from a board that knows none.
+    /// `InUse` with the holder's name while another program has it, and while the level is on its way to its safe
+    /// state, also after an own hold. [CallError::Refused] from a level without a hold and from a board that knows
+    /// none.
+    ///
+    /// When the answer is lost, the board may hold the level with nobody feeding it: it goes to its safe state after
+    /// the hold time. Taking it again with the same [Holder] gets the hold back before that.
     pub fn take_hold<const N: usize>(
         &mut self,
         holder: Holder<'_>,
@@ -372,26 +411,26 @@ impl<L: blocking::Line, C: blocking::Clock> blocking::Client<'_, L, C> {
         Ok(LevelHold { path, held })
     }
 
-    /// Sends a sign of life when one is due, `None` when none is; `hold` takes the answer in. Call it from the main
-    /// loop, more often than every third of the hold time.
+    /// Sends a sign of life when one is due, and waits for its answer. A sign without one is no error while the hold
+    /// may still be open. Call it from the main loop, more often than every quarter of the hold time.
     ///
     /// # Errors
     ///
-    /// Why there is no answer.
-    pub fn feed_hold<const N: usize>(
-        &mut self,
-        hold: &mut LevelHold<N>,
-    ) -> Result<Option<HoldState<'_>>, CallError<'_, Infallible>> {
-        let Some(op) = hold.held.feed(self.time()) else {
-            return Ok(None);
+    /// [HoldLost] once the hold is over, from then on for every call.
+    pub fn feed_hold<const N: usize>(&mut self, hold: &mut LevelHold<N>) -> Result<(), HoldLost> {
+        let now = self.time();
+        hold.held.check(now)?;
+        let Some(op) = hold.held.feed(now) else {
+            return Ok(());
         };
-        let timeout = Some(hold.held.answer_timeout());
-        let state = match self.hold_exchange(&hold.path, &op, timeout) {
-            Ok(answer) => decode::<HoldState<'_>, Infallible, Infallible>(answer, false),
-            Err(failure) => Err(failure.into()),
-        };
-        hold.held.fed(&state);
-        state.map(Some)
+        let timeout = Some(hold.held.answer_timeout(now));
+        if let Ok(answer) = self.hold_exchange(&hold.path, &op, timeout) {
+            hold.held
+                .fed(&decode::<HoldState<'_>, Infallible, Infallible>(
+                    answer, false,
+                ));
+        }
+        hold.held.check(self.time())
     }
 
     /// Ends the hold. [HoldEnd::Leave] is refused where the level needs a hold, which then stays open.
@@ -407,7 +446,7 @@ impl<L: blocking::Line, C: blocking::Clock> blocking::Client<'_, L, C> {
         let token = hold.held.token;
         let answer = self.hold_exchange(&hold.path, &HoldOp::End { token, how }, None)?;
         let state = decode::<HoldState<'_>, Infallible, Infallible>(answer, false);
-        hold.held.ended(&state);
+        hold.held.fed(&state);
         state
     }
 
@@ -472,17 +511,26 @@ mod tests {
 
         let mut held = self::held();
         held.answered(&HoldState::NotHeld);
-        assert!(!held.is_open(at(1)));
+        assert_eq!(held.lost(at(1)), Some(HoldLost::NotHeld));
     }
 
     #[test]
-    fn a_sign_without_an_answer_leaves_the_hold_open() {
+    fn only_the_board_and_the_time_close_a_hold() {
         type Failed = Result<HoldState<'static>, CallError<'static, Infallible>>;
         let mut held = held();
         held.fed(&Failed::Err(CallError::Timeout));
         held.fed(&Failed::Err(CallError::NotConnected));
-        assert!(held.is_open(at(1)), "it can be fed over a new link");
         held.fed(&Failed::Err(CallError::Malformed));
-        assert!(!held.is_open(at(1)));
+        assert!(held.is_open(at(299)));
+        assert_eq!(held.check(at(300)), Err(HoldLost::Silent));
+        held.answered(&HoldState::Held);
+        assert_eq!(held.check(at(301)), Err(HoldLost::Silent), "it stays lost");
+    }
+
+    #[test]
+    fn an_answer_is_waited_for_until_the_next_sign() {
+        let mut held = held();
+        assert!(held.feed(at(75)).is_some(), "a quarter of the time");
+        assert_eq!(held.answer_timeout(at(75)), Millis::new(75));
     }
 }

@@ -4,9 +4,11 @@
 index_format = 1
 
 [files]
-"bench_supply_api_1_0_0.ron" = "496b937c8dfbaf26b33f3b1435f6478df0d8e029c9f2e679b6a2f49b9c1e32c3"
+"bench_supply_api_1_0_0.ron" = "ab0e18dd35526e89447f37c312a29ee2a915ae61a5819ef6faaa10fcb16346aa"
 "superseded/bench_supply_api_1_0_0-trait-BenchSupply-04dccda35f28cf38.leftout" = "59a8e05eb9fad248c0f0fd0717f4b4e9972621673bb13b40b7692d8ce69aa843"
 "superseded/bench_supply_api_1_0_0-trait-BenchSupply-04dccda35f28cf38.ww" = "04dccda35f28cf3838c824b4b62ca3f79f1a254884ef377e1daf5c700aedaaa4"
+"superseded/bench_supply_api_1_0_0-trait-BenchSupply-0eb42db7cbf685e0.leftout" = "1bae0a09387a2386d0e800aca42676dbc57baa31d52b21a9925df6ade96ea9b9"
+"superseded/bench_supply_api_1_0_0-trait-BenchSupply-0eb42db7cbf685e0.ww" = "0eb42db7cbf685e09f6440d7eb681cd3d2fb95a5f338780f67a3847c5ccd59c5"
 "superseded/bench_supply_api_1_0_0-trait-BenchSupply-4659ccb7ee449e29.leftout" = "59a8e05eb9fad248c0f0fd0717f4b4e9972621673bb13b40b7692d8ce69aa843"
 "superseded/bench_supply_api_1_0_0-trait-BenchSupply-4659ccb7ee449e29.ww" = "4659ccb7ee449e2999a134c9115d3ef59bebeaf25ed1ef9eda9cc3e640d50571"
 "superseded/bench_supply_api_1_0_0-trait-BenchSupply-494cd463bd3f6727.leftout" = "9e3bdba8cae3a0e8fb4abf73d358bc9fa75ef85f684478b77f3a65553018dac6"
@@ -21,6 +23,8 @@ index_format = 1
 "superseded/bench_supply_api_1_0_0-trait-BenchSupply-ae874509ae22a756.ww" = "ae874509ae22a7562bd35e4866e6867426465a2acb51f1a5d3553c1d8d012022"
 "superseded/bench_supply_api_1_0_0-trait-Channel-0f67fbde9e248296.leftout" = "2237378bf70c3b580e514b039f8be538b4757a3faea7541bff9ee57c6395dc96"
 "superseded/bench_supply_api_1_0_0-trait-Channel-0f67fbde9e248296.ww" = "0f67fbde9e24829697411f1fa6afda6b3659704eae3110447be271021e31636d"
+"superseded/bench_supply_api_1_0_0-trait-Channel-3be815e9d8c452c3.leftout" = "30130408a66fa5d90b468b84536f407f8fce5576d71e2780ca6a07150527ab96"
+"superseded/bench_supply_api_1_0_0-trait-Channel-3be815e9d8c452c3.ww" = "3be815e9d8c452c32a9d7c3381e2248a4edd02ac8be1d4bcfad938fb25f28394"
 "superseded/bench_supply_api_1_0_0-trait-Channel-a63280a3e5d2ff0b.leftout" = "d279f34c580eb0e95c702c5f5b09663d1f8d5218dbf66c5de804ad966d599a5b"
 "superseded/bench_supply_api_1_0_0-trait-Channel-a63280a3e5d2ff0b.ww" = "a63280a3e5d2ff0b42e42613e3539266a0b8ca2b30d0d272997c80e130547985"
 "superseded/bench_supply_api_1_0_0-trait-Channel-a722ffce7187e7cf.leftout" = "7e3260588cbacb1fe4d6d1b8a31ccf31af39fec5774ac3ff7cd9c5dea7736656"

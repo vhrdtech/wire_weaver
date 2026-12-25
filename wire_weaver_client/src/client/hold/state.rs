@@ -6,9 +6,12 @@ use crate::rt::StdInstant;
 use std::fmt::{Display, Formatter};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
+use wire_weaver::Priority;
 use wire_weaver::shrink_wrap::SerializeShrinkWrapOwned;
 use ww_client_core::Feeding;
-use ww_client_server::hold::{HoldEvent, HoldRecordOwned, HoldStateOwned, HoldToken, Millis};
+use ww_client_server::hold::{
+    HoldEvent, HoldOpOwned, HoldRecordOwned, HoldStateOwned, HoldToken, Millis,
+};
 use ww_client_server::{MultiIndexOwned, PathKindOwned, RequestKindOwned, ResourceIndex};
 
 /// A hold this program had and has no more: on which level, since when and why. See [Error::HoldLost].
@@ -237,6 +240,8 @@ struct Program {
     /// program.
     token: HoldToken,
     known: Mutex<Vec<Entry>>,
+    /// The lowest priority a call or write was sent with
+    lowest: Mutex<Priority>,
 }
 
 enum Entry {
@@ -251,6 +256,7 @@ impl Default for HoldRegistry {
         HoldRegistry(Arc::new(Program {
             token: HoldToken::from_random(crate::adopt::random_id()),
             known: Mutex::default(),
+            lowest: Mutex::new(Priority::HIGHEST),
         }))
     }
 }
@@ -325,6 +331,20 @@ impl HoldRegistry {
             path,
             hold: None,
         })
+    }
+
+    /// The priority a request of `kind` goes out with, when its sender asked for `asked`. The end of a hold passes no
+    /// call or write sent before it: one that still waits would run after the safe state.
+    pub(crate) fn priority(&self, asked: Priority, kind: &RequestKindOwned) -> Priority {
+        let mut lowest = self.0.lowest.locked();
+        if matches!(kind.hold(), Some(HoldOpOwned::End { .. })) {
+            return asked.min(*lowest);
+        }
+        // whatever acts on a level acts at or under the root
+        if reaches(&[], &[], kind) {
+            *lowest = asked.min(*lowest);
+        }
+        asked
     }
 
     /// Whether a request of `kind` to `path` may go out: a call or write that reaches a level whose hold was lost is
@@ -404,9 +424,11 @@ fn holds_index(indices: &MultiIndexOwned, index: &ResourceIndex) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use wire_weaver::shrink_wrap::UNib32;
+    use crate::event_loop::command::Command;
     use wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned;
-    use ww_client_server::{MultiArgsOwned, resource_path};
+    use wire_weaver::shrink_wrap::{DeserializeShrinkWrapOwned, UNib32};
+    use ww_client_server::hold::HoldEnd;
+    use ww_client_server::{MultiArgsOwned, RequestOwned, resource_path};
 
     const TIME: Millis<u32> = Millis::new(500);
 
@@ -528,6 +550,53 @@ mod tests {
         // silent, but the device still answers that it holds: the clock of the device decides
         hold.fed(taken + Duration::from_millis(800), &HoldStateOwned::Held);
         assert!(hold.check(taken + Duration::from_millis(900)).is_ok());
+    }
+
+    /// The next request in the queue: its priority, and whether it ends a hold.
+    fn queued(commands: &mut tokio::sync::mpsc::Receiver<Command>) -> (Priority, bool) {
+        let Ok(Command::SendMessage { bytes, .. }) = commands.try_recv() else {
+            panic!("no request is queued");
+        };
+        let request = RequestOwned::from_ww_bytes_owned(&bytes).unwrap();
+        let ends = matches!(request.kind.hold(), Some(HoldOpOwned::End { .. }));
+        (Priority::from_wire(request.priority), ends)
+    }
+
+    /// Requests go out by priority: an end that passes a write of the program would let it run after the safe state.
+    #[tokio::test(start_paused = true)]
+    async fn an_end_passes_no_write_sent_before_it() {
+        let (tx, mut commands) = tokio::sync::mpsc::channel(8);
+        let commander = crate::Commander::new(tx);
+        let mut handle = commander.transport();
+        let end = || {
+            RequestKindOwned::from_hold(HoldOpOwned::End {
+                token: HoldToken::from_random(1),
+                how: HoldEnd::Closed,
+            })
+        };
+        let normal = Priority::NORMAL;
+        handle.try_send_forget(at(&[0]), end()).unwrap();
+        assert_eq!(queued(&mut commands), (normal, true));
+
+        handle.priority = Priority::LOWEST;
+        // a read changes nothing on the device
+        handle
+            .try_send_forget(at(&[0, 0]), RequestKindOwned::Read)
+            .unwrap();
+        queued(&mut commands);
+        handle.priority = normal;
+        handle.try_send_forget(at(&[0]), end()).unwrap();
+        assert_eq!(queued(&mut commands), (normal, true));
+
+        // through another handle of the program
+        let mut other = commander.transport();
+        other.priority = Priority::LOWEST;
+        other.try_send_forget(at(&[0, 0]), write()).unwrap();
+        assert_eq!(queued(&mut commands), (Priority::LOWEST, false));
+        handle.try_send_forget(at(&[0]), end()).unwrap();
+        assert_eq!(queued(&mut commands), (Priority::LOWEST, true));
+        handle.try_send_forget(at(&[0, 0]), write()).unwrap();
+        assert_eq!(queued(&mut commands), (normal, false));
     }
 
     #[tokio::test(start_paused = true)]

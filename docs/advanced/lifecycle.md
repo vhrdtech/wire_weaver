@@ -145,7 +145,14 @@ the time of the slowest one. A device grants no time below 10 ms.
 Through the hub the time stays the same, but a crash is noticed sooner. The hub sees the program's socket close and
 tells the device at once. It never gives a sign of life for a program, so a hub that hangs can't hide a crash.
 
-<!-- GAP(SRV-118): measured bytes of a sign of life and its answer, and the bus load on CAN at 100 ms and 2 s -->
+A sign of life and its answer cost this much on classic CAN and in a packet of USB:
+
+```console
+--8<-- "docs/generated/lifecycle/sign_of_life.txt"
+```
+
+A sign names the level by its path, so each further id in the path adds bytes to it. The load doubles at 500 kbit/s, and
+every held level has its own signs.
 
 ## In the firmware
 

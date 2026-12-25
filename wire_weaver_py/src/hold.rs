@@ -145,7 +145,7 @@ impl Hold {
         Ok(seconds(self.held(py)?.time().get()))
     }
 
-    /// A sign of life, every third of `time` for a hold with `auto_feed=False`. Raises `HoldLost` once it is lost.
+    /// A sign of life, every quarter of `time` for a hold with `auto_feed=False`. Raises `HoldLost` once it is lost.
     fn feed(&self, py: Python<'_>) -> PyResult<()> {
         let hold = self.held(py)?;
         py.detach(move || hold.blocking_alive()).map_err(client_err)

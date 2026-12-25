@@ -349,6 +349,37 @@ async fn a_person_ends_a_holder() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn ww_hub_ends_a_hold_only_after_a_yes() {
+    use wire_weaver_cli::cmd::hub_holds::{end_hold, holds};
+    let mut bench = Bench::start("ww-end");
+    let program = bench.program("program").await;
+    let hub = bench.hub().await;
+    let key = bench.key.clone();
+    let config = || ClientConfig::new().resolver(tests_common::resolver());
+    let hold = program.motor().take().await.unwrap();
+
+    let held = holds(&hub, &config, Some(&key)).await.unwrap();
+    assert_eq!(held.len(), 1, "{held:?}");
+    assert_eq!(
+        (held[0].level.as_str(), held[0].holder()),
+        ("motor", "program".into())
+    );
+    let id = held[0].entry.id.0;
+
+    let refused = end_hold(&hub, &config, &key, id, &mut |_| Ok(false)).await;
+    let e = refused.expect_err("not confirmed").to_string();
+    assert!(e.contains("not confirmed"), "{e}");
+    end_hold(&hub, &config, &key, id, &mut |_| Ok(true))
+        .await
+        .unwrap();
+    assert_eq!(bench.seen.next().await, "take");
+    assert_eq!(bench.seen.next().await, "end Lost", "only after the yes");
+    let state = hold.feed().send().await.unwrap();
+    assert!(!matches!(state, HoldStateOwned::Held), "{state:?}");
+    bench.stop().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_claim_never_goes_over_a_hold() {
     let mut bench = Bench::start("over");
     let program = bench.program("holder").await;

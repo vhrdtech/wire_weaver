@@ -10,11 +10,14 @@ use clap::{FromArgMatches, Subcommand, ValueHint};
 use clap_complete::ArgValueCandidates;
 use console::{measure_text_width, style};
 use tracing::level_filters::LevelFilter;
+use wire_weaver_client::ClientConfig;
 use wire_weaver_client::holders::{self, DeviceRef, Holder};
 use wire_weaver_client::hub::hub_running;
 use ww_hub::client::HubClient;
 use ww_hub_api::{ClientEntryOwned, DeviceEntryOwned, DeviceStateOwned};
 
+use crate::cmd::hub_holds;
+use crate::cmd::lifecycle::{confirmed, terminal};
 use crate::complete;
 use crate::untrusted::escape;
 
@@ -58,6 +61,27 @@ pub(crate) enum HubCommand {
         #[arg(last = true, required = true, num_args = 1.., value_hint = ValueHint::CommandWithArguments)]
         command: Vec<String>,
     },
+    /// Who holds which level of a device through the hub (SRV-118), with the id `end-hold` takes
+    Holds {
+        /// Only this device: its key (usb:VID:PID:SERIAL) or the serial number of a WireWeaver USB device
+        #[arg(add = ArgValueCandidates::new(complete::device_keys))]
+        device: Option<String>,
+    },
+    /// End a program's hold on a level: the device takes the level to its safe state, as if the program were lost.
+    /// The program hears it and may take the level again. Asks before it does
+    ///
+    /// Example: ww hub end-hold 0B135A01 3
+    EndHold {
+        /// Device key as the hub lists it (usb:VID:PID:SERIAL), or the serial number of a WireWeaver USB device
+        #[arg(add = ArgValueCandidates::new(complete::device_keys))]
+        device: String,
+        /// The hold's id, as `ww hub holds` shows it
+        #[arg(add = ArgValueCandidates::new(hold_candidates))]
+        id: u32,
+        /// Don't ask before ending it
+        #[arg(short, long)]
+        yes: bool,
+    },
     /// Keep the hub (and what it holds open) up without programs for a while, for a bench: `30m`, `2h`, `1d`, plain
     /// seconds, `forever` until stopped, `off` back to the idle timeout
     Keep {
@@ -92,9 +116,94 @@ pub(crate) async fn hub(cmd: HubCommand) -> Result<()> {
         HubCommand::Stop => stop().await?,
         HubCommand::Who { device } => who(device.as_deref()).await?,
         HubCommand::Keep { duration } => keep(&duration).await?,
+        HubCommand::Holds { device } => list_holds(device.as_deref()).await?,
+        HubCommand::EndHold { device, id, yes } => end_hold(&device, id, yes).await?,
         HubCommand::Lend { device, command } => lend(&device, &command).await?,
     }
     Ok(())
+}
+
+async fn list_holds(device: Option<&str>) -> Result<()> {
+    let key = match device {
+        Some(device) => Some(device_key(device).await?),
+        None => None,
+    };
+    let hub = need_hub().await?;
+    let held = hub_holds::holds(&hub, &ClientConfig::new, key.as_deref()).await?;
+    if held.is_empty() {
+        eprintln!("no program holds a level through the hub");
+        return Ok(());
+    }
+    let ago = |ms: u64| format!("{} ago", fmt_secs(now_ms().saturating_sub(ms) / 1000));
+    print_table(
+        &["DEVICE", "ID", "LEVEL", "HELD BY", "PID", "SINCE", "FED"],
+        held.iter()
+            .map(|held| {
+                vec![
+                    escape(&held.key).into_owned(),
+                    held.entry.id.0.to_string(),
+                    held.level.clone(),
+                    held.holder(),
+                    match held.entry.client.pid {
+                        0 => String::new(),
+                        pid => pid.to_string(),
+                    },
+                    ago(held.entry.since.raw()),
+                    ago(held.entry.fed.raw()),
+                ]
+            })
+            .collect(),
+    );
+    Ok(())
+}
+
+async fn end_hold(device: &str, id: u32, yes: bool) -> Result<()> {
+    let key = device_key(device).await?;
+    let hub = need_hub().await?;
+    let held = hub_holds::end_hold(&hub, &ClientConfig::new, &key, id, &mut |question| {
+        confirmed(yes, question, terminal())
+    })
+    .await?;
+    eprintln!(
+        "{} ended the hold of {} on {}",
+        style("ww hub").bold(),
+        held.holder(),
+        held.level
+    );
+    Ok(())
+}
+
+/// The ids of the open holds, each with its device, level and holder; none when no hub answers.
+fn hold_candidates() -> Vec<clap_complete::CompletionCandidate> {
+    // a thread of its own: completion may or may not run inside a runtime
+    let listed = std::thread::spawn(|| {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .ok()?;
+        let listed = async {
+            let hub = connect_hub().await.ok()??;
+            hub_holds::holds(&hub, &ClientConfig::new, None).await.ok()
+        };
+        runtime.block_on(async {
+            tokio::time::timeout(Duration::from_secs(2), listed)
+                .await
+                .ok()?
+        })
+    });
+    let held = listed.join().ok().flatten().unwrap_or_default();
+    held.into_iter()
+        .map(|held| {
+            let help = format!(
+                "{} {}, held by {}",
+                escape(&held.key),
+                held.level,
+                held.holder()
+            );
+            clap_complete::CompletionCandidate::new(held.entry.id.0.to_string())
+                .help(Some(help.into()))
+        })
+        .collect()
 }
 
 /// Longest purpose a lend shows others: the command line, cut.

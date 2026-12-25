@@ -119,6 +119,30 @@ async fn the_client_feeds_by_itself() {
     .await;
 }
 
+/// The device ends a hold after 500 ms, and a sign goes out every 125 ms.
+#[tokio::test(start_paused = true)]
+async fn two_signs_lost_on_the_link_end_no_hold() {
+    local(async {
+        let (device, deaf) = start("lifecycle/two_lost");
+        let client = Client::connect(&device).await;
+        let hold = client.motor().hold("bench").auto_feed();
+        let hold = hold.take().await.unwrap();
+        assert_eq!(hold.feed_every(), 125 * MS);
+        for _ in 0..3 {
+            // the signs at 125 and 250 ms don't arrive, the one at 375 ms does
+            deaf.store(true, Ordering::Relaxed);
+            sleep(350 * MS).await;
+            deaf.store(false, Ordering::Relaxed);
+            sleep(150 * MS).await;
+            hold.check().unwrap();
+        }
+        let description = client.motor().hold("").describe().send().await.unwrap();
+        assert_eq!(description.holder.as_deref(), Some("bench"));
+        assert!(description.last.is_none(), "{description:?}");
+    })
+    .await;
+}
+
 #[tokio::test(start_paused = true)]
 async fn a_hold_goes_on_over_a_new_connection() {
     local(async {

@@ -4,8 +4,8 @@ use ww_client_server::hold::Millis;
 
 use crate::time::{Span, Time};
 
-/// Signs of life in one hold time: two may be lost.
-const FEEDS_PER_TIME: u32 = 3;
+/// Signs of life in one hold time. Two in a row may be lost: the third goes out with a part of the time left for it.
+pub const FEEDS_PER_TIME: u32 = 4;
 
 /// The times of one hold on the holder's own clock: the client's loop asks it what is due.
 #[derive(Clone, Copy, Debug)]
@@ -60,15 +60,16 @@ mod tests {
 
     #[test]
     fn two_signs_may_be_lost() {
-        let mut feeding = Feeding::new(Millis::new(300), 1_000_000_u64);
+        let mut feeding = Feeding::new(Millis::new(400), 1_000_000_u64);
         assert_eq!(feeding.next(), 1_100_000);
-        assert_eq!(feeding.lost_at(), 1_300_000);
-        feeding.sent(1_100_000);
-        assert_eq!((feeding.next(), feeding.lost_at()), (1_200_000, 1_300_000));
-        feeding.answered();
         assert_eq!(feeding.lost_at(), 1_400_000);
+        feeding.sent(1_100_000);
+        assert_eq!((feeding.next(), feeding.lost_at()), (1_200_000, 1_400_000));
+        feeding.answered();
+        assert_eq!(feeding.lost_at(), 1_500_000);
         feeding.sent(1_200_000);
         feeding.sent(1_300_000);
-        assert_eq!((feeding.next(), feeding.lost_at()), (1_400_000, 1_400_000));
+        // a quarter of the time is left for the third one
+        assert_eq!((feeding.next(), feeding.lost_at()), (1_400_000, 1_500_000));
     }
 }

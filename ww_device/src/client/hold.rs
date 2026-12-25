@@ -24,8 +24,8 @@
 //!
 //! What can keep a sign from going out in time:
 //!
-//! * an answer that takes longer than half the hold time counts as lost. A sign waits that long before the next one
-//!   goes out, so the hold survives one lost sign, not two in a row;
+//! * a sign waits for its answer only until the next one is due, a quarter of the hold time: choose a hold time of
+//!   at least four times the slowest round trip;
 //! * async: a sign is sent ahead of calls that wait for their answers, but it needs a free slot, so give the
 //!   [Peer](super::Peer) one slot more than the calls that run at once;
 //! * blocking: a call that runs gives no signs, so none may take as long as the hold time.
@@ -195,10 +195,11 @@ impl Held {
         self.lost(now).is_none()
     }
 
-    /// How long a sign of life waits for its answer. Half the time, for slow lines: it leaves room for one more sign
-    /// after a lost one, not for two.
-    fn answer_timeout(&self) -> Millis<u32> {
-        Millis::new((self.time.get() / 2).max(1))
+    /// How long the sign of life sent at `now` waits for its answer: until the next one is due, so lost ones leave
+    /// room for those after them.
+    fn answer_timeout(&self, now: Instant) -> Millis<u32> {
+        let wait = self.feeding.next().saturating_sub(now.as_micros()) / 1000;
+        Millis::new(u32::try_from(wait).unwrap_or(u32::MAX).max(1))
     }
 
     /// Takes in how a sign of life or an end went. Only the board's word closes the hold: after an error the next
@@ -308,7 +309,7 @@ impl<'p, C: Clock> Caller<'p, C> {
         let Some(op) = hold.held.feed(now) else {
             return Ok(());
         };
-        let timeout = Some(hold.held.answer_timeout());
+        let timeout = Some(hold.held.answer_timeout(now));
         let answer = self
             .hold_exchange::<request::State>(&hold.path, &op, timeout)
             .await;
@@ -422,7 +423,7 @@ impl<L: blocking::Line, C: blocking::Clock> blocking::Client<'_, L, C> {
         let Some(op) = hold.held.feed(now) else {
             return Ok(());
         };
-        let timeout = Some(hold.held.answer_timeout());
+        let timeout = Some(hold.held.answer_timeout(now));
         if let Ok(answer) = self.hold_exchange(&hold.path, &op, timeout) {
             hold.held
                 .fed(&decode::<HoldState<'_>, Infallible, Infallible>(
@@ -527,7 +528,9 @@ mod tests {
     }
 
     #[test]
-    fn an_answer_may_take_half_the_hold_time() {
-        assert_eq!(held().answer_timeout(), Millis::new(150));
+    fn an_answer_is_waited_for_until_the_next_sign() {
+        let mut held = held();
+        assert!(held.feed(at(75)).is_some(), "a quarter of the time");
+        assert_eq!(held.answer_timeout(at(75)), Millis::new(75));
     }
 }

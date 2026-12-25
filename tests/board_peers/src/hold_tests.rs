@@ -563,3 +563,30 @@ fn a_call_without_an_answer_does_not_hold_back_the_signs() {
         assert!(holds.gate().is_held(place(0)));
     });
 }
+
+#[test]
+fn two_signs_in_a_row_may_be_lost() {
+    let holds = new_holds();
+    let world = Sim::<Packets, Held, _>::with_lifecycle(device_config(), Held, holds);
+    let mut buffers = Buffers::<{ remote_blocking::MESSAGE_LEN }>::new();
+    let mut remote = remote_blocking::Remote::connect(
+        world.line(),
+        world.clone(),
+        remote_blocking::link_config(token),
+        &mut buffers,
+    )
+    .expect("connect");
+    let path = remote.motor().hold_path();
+    let me = Holder::new(7, "remote");
+    let mut hold = remote.link().take_hold(me, path, None).expect("taken");
+
+    world.pass(Duration::from_millis(170));
+    world.device().to_device.set_noise(|_| false);
+    assert_eq!(remote.link().feed_hold(&mut hold), Ok(()));
+    assert_eq!(remote.link().feed_hold(&mut hold), Ok(()));
+    world.device().to_device.set_noise(|_| true);
+    assert_eq!(remote.link().feed_hold(&mut hold), Ok(()));
+    world.pass(Duration::from_millis(300));
+    assert!(hold.is_open(world.now()), "the third sign was answered");
+    assert!(holds.gate().is_held(place(0)));
+}

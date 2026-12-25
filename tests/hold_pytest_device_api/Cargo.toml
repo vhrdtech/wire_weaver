@@ -1,0 +1,25 @@
+[package]
+name = "hold_pytest_device_api"
+version = "0.1.0"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Test API root for hold_pytest_device (SRV-118): levels with hold times that no test waits for"
+
+# Wire version of the API (EVO-31): link setup decides on its line, `#[since]` names its revisions
+[package.metadata.wire_weaver]
+wire = "w1.0"
+
+[features]
+default = ["std"]
+# default, unused here: this crate has no no_std gate and no owned/borrowed derive choice
+std = []
+
+[dependencies]
+ww_api = { workspace = true, features = ["std"] }
+
+[lints]
+workspace = true

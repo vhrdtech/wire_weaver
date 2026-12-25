@@ -154,6 +154,8 @@ This page lists the crates of the root workspace. The first table links each pub
 | [`global_fixture_api`](tests/global_fixture_api) | runtime | Test trait of TEST-31 (GlobalFull/GlobalCompact dispatch): used by tests/dispatch_golden instead of ww_user_info, a property with a const next to it, reached on a global path. |
 | [`global_ids`](tests/global_ids) | runtime | Checks the ww_global registry against this repository: framework traits have ids, registered traits exist (API-20, SRV-61). |
 | [`global_paths_api`](tests/global_paths_api) | runtime | Framework-only fixture for the global trait path dispatch bench (API-20, R10): a local trait at index 0 and ww_timebase::Clock (a real ww_global id) at index 1, used by examples_mcu/mcu_qemu qemu-global-paths |
+| [`hold_pytest_device`](tests/hold_pytest_device) | runtime | Serves a device with holds on a local socket for wire_weaver_py's pytest tests (SRV-118), no real hardware needed |
+| [`hold_pytest_device_api`](tests/hold_pytest_device_api) | runtime | Test API root for hold_pytest_device (SRV-118): levels with hold times that no test waits for |
 | [`host_server`](tests/host_server) | runtime | Tests of the host server (SRV-12): many clients on one API, calls side by side, pumps, limits, shutdown, byte streams (TR-19), UDP (SRV-69) |
 | [`host_server_api`](tests/host_server_api) | runtime | Test API of the host server (SRV-12), exercised by tests/host_server |
 | [`hub`](tests/hub) | runtime | Device tunnels through the ww hub (SRV-29): several clients of one in-process device, each through its own tunnel |

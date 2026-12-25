@@ -91,8 +91,21 @@ pub(crate) struct HoldShared {
 struct State {
     /// When the newest answered sign of life was sent: the device's time runs from there at the earliest.
     answered: StdInstant,
-    /// What the device said when it ended the hold.
+    /// The loss, once the device or the program was told of it: from then on the hold is never open again.
     lost: Option<HoldLost>,
+    signs: Signs,
+}
+
+/// What a sign of life is good for.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Signs {
+    /// It keeps the hold, or gets the device's record of the loss.
+    Wanted,
+    /// The program knows of the loss and the device still holds: a sign would only delay the safe state.
+    Harmful,
+    /// The hold is over on the device, or another one took its place: a sign or an end could only reach that one,
+    /// which has the same token.
+    Gone,
 }
 
 impl HoldShared {
@@ -110,6 +123,7 @@ impl HoldShared {
             state: Mutex::new(State {
                 answered: taken,
                 lost: None,
+                signs: Signs::Wanted,
             }),
         }
     }
@@ -137,6 +151,10 @@ impl HoldShared {
             HoldStateOwned::Held => {
                 let mut state = self.state.locked();
                 state.answered = state.answered.max(sent);
+                // the device counts from when a sign arrives, so it may hold for a moment longer than was told
+                if state.lost.is_some() && state.signs == Signs::Wanted {
+                    state.signs = Signs::Harmful;
+                }
                 return;
             }
             HoldStateOwned::Ended { record } => (
@@ -152,28 +170,48 @@ impl HoldShared {
             since: now.checked_sub(ago).unwrap_or(now),
             why,
         };
-        self.state.locked().lost.get_or_insert(lost);
+        let mut state = self.state.locked();
+        if state.signs != Signs::Gone {
+            // the device knows better than the clock here
+            state.lost = Some(lost);
+            state.signs = Signs::Gone;
+        }
     }
 
-    /// The hold is over for good: the device said so, or another one was asked for in its place. Feeding or ending it
-    /// would only reach that other one, which has the same token.
+    /// The hold is over for good: the device said so, or another one was asked for in its place.
     pub(crate) fn is_over(&self) -> bool {
-        self.state.locked().lost.is_some()
+        self.state.locked().signs == Signs::Gone
+    }
+
+    /// Whether another sign of life may go out.
+    pub(crate) fn wants_signs(&self) -> bool {
+        self.state.locked().signs == Signs::Wanted
     }
 
     /// Whether the hold is lost at `now`; then it stays lost, whatever the device answers to what is under way.
     fn give_up(&self, now: StdInstant) -> bool {
-        let Err(lost) = self.check(now) else {
-            return false;
-        };
-        self.state.locked().lost.get_or_insert(lost);
-        true
+        let lost = self.tell(now).is_err();
+        if lost {
+            self.state.locked().signs = Signs::Gone;
+        }
+        lost
+    }
+
+    /// [check](Self::check) for the program: a loss it is told of stays one, whatever the device answers later.
+    pub(crate) fn tell(&self, now: StdInstant) -> Result<(), HoldLost> {
+        let mut state = self.state.locked();
+        let checked = self.check_state(&state, now);
+        state.lost = checked.as_ref().err().cloned();
+        checked
     }
 
     /// Whether the hold is open at `now`, as far as this program can know: `Err` once the device ended it, or once it
     /// must have.
     pub(crate) fn check(&self, now: StdInstant) -> Result<(), HoldLost> {
-        let state = self.state.locked();
+        self.check_state(&self.state.locked(), now)
+    }
+
+    fn check_state(&self, state: &State, now: StdInstant) -> Result<(), HoldLost> {
         if let Some(lost) = &state.lost {
             return Err(lost.clone());
         }
@@ -304,7 +342,7 @@ impl HoldRegistry {
         let now = crate::rt::now();
         let mut lost = None;
         for hold in reached {
-            match hold.check(now) {
+            match hold.tell(now) {
                 Ok(()) => return Ok(()),
                 Err(e) => lost = Some(e),
             }
@@ -490,6 +528,24 @@ mod tests {
         // silent, but the device still answers that it holds: the clock of the device decides
         hold.fed(taken + Duration::from_millis(800), &HoldStateOwned::Held);
         assert!(hold.check(taken + Duration::from_millis(900)).is_ok());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_loss_the_program_was_told_of_stays() {
+        let hold = alone(long_ago());
+        let now = crate::rt::now();
+        assert!(hold.tell(now).is_err());
+        assert!(hold.wants_signs(), "the device may have a record");
+        // the device's clock runs a little behind
+        hold.fed(now, &HoldStateOwned::Held);
+        assert!(hold.tell(now).is_err() && hold.check(now).is_err());
+        assert!(!hold.wants_signs(), "it would be held on");
+        assert!(!hold.is_over(), "dropped, it still ends the hold");
+        // the device's word replaces the guess
+        hold.fed(now, &HoldStateOwned::NotHeld);
+        let lost = hold.tell(now).expect_err("lost");
+        assert!(matches!(lost.why(), HoldLoss::Unknown), "{lost:?}");
+        assert!(hold.is_over());
     }
 
     #[tokio::test(start_paused = true)]

@@ -1,4 +1,6 @@
 //! Framers of frame based media on the host, and what is logged of their frame prefix checks.
+//!
+//! The media log raw frames at `trace` level: the bytes of the wire, with the tokens of open holds in them (SRV-118).
 
 use tracing::{debug, trace};
 use wire_weaver::prelude::*;

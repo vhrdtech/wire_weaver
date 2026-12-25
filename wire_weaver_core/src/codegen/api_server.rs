@@ -4,6 +4,7 @@ use crate::codegen::CodegenBundle;
 use crate::codegen::index_chain::IndexChain;
 use crate::codegen::omit::{Omission, Omissions, Omit};
 use crate::codegen::server::chorus::chorus_items;
+use crate::codegen::server::levels::Lifecycle;
 use crate::codegen::server::observe::Observe;
 use crate::codegen::server::property::{apply_write, decode_write, user_err_arm};
 use crate::codegen::server::shared::{Receivers, is_shared_fns, shareable_paths};
@@ -74,6 +75,9 @@ pub struct GenServerConfig {
     /// Elements of each `#[staged]` property under resource arrays that wait for a commit at the same time (API-66),
     /// `staged_elements = K`; None: 4.
     pub staged_elements: Option<usize>,
+    /// Elements of each array of levels that can be held or brought to their safe state (SRV-118),
+    /// `hold_elements = K`; None: 4.
+    pub hold_elements: Option<usize>,
     /// Levels sampled through observe cells (API-50), by their `ObserveState` field (`root_foc`):
     /// `observe_cells = "root_foc, .."`. The others keep `<Level>Sampler::sample`.
     pub observe_cells: Vec<String>,
@@ -207,6 +211,9 @@ pub struct GenServerConfigRaw {
     /// Elements of each `#[staged]` property under resource arrays that wait for a commit at the same time (API-66),
     /// `staged_elements = K`; None: 4.
     pub staged_elements: Option<usize>,
+    /// Elements of each array of levels that can be held or brought to their safe state (SRV-118),
+    /// `hold_elements = K`; None: 4.
+    pub hold_elements: Option<usize>,
     /// Levels sampled through observe cells (API-50), by their `ObserveState` field (`root_foc`):
     /// `observe_cells = "root_foc, .."`. The others keep `<Level>Sampler::sample`.
     pub observe_cells: Vec<String>,
@@ -260,6 +267,7 @@ impl From<GenServerConfig> for GenServerConfigRaw {
             observe_outbox: config.observe_outbox,
             observe_elements: config.observe_elements,
             staged_elements: config.staged_elements,
+            hold_elements: config.hold_elements,
             observe_cells: config.observe_cells,
             observe_samples: config.observe_samples,
             crate_paths: config.crate_paths,
@@ -355,7 +363,13 @@ pub fn gen_server(
             &config.observe_cells,
         )
     };
+    let lifecycle = match Lifecycle::collect(api_bundle, &omissions, config.hold_elements) {
+        Ok(lifecycle) => lifecycle,
+        Err(e) => return quote! { compile_error!(#e); },
+    };
     let cx = ApiServerCGContext {
+        lifecycle: &lifecycle,
+        gate: quote! {},
         observable: observe.observable(),
         ident_prefix: None,
         level_path: vec![],
@@ -563,6 +577,7 @@ pub fn gen_server(
         is_shared_fns(api_bundle, &omissions, receivers, &arms)
     });
     let server_struct_path = config.server_struct_path;
+    let lifecycle_items = lifecycle.items(api_bundle, &cx, &server_struct_path);
     let multi = cx.multi_req;
     let maybe_multi_req = maybe_quote_cl(cx.multi_req, || {
         multi_req_handlers(&root_await, &cx.process_fn("root"), mounts)
@@ -696,6 +711,7 @@ pub fn gen_server(
 
         #observe_items
         #staged_items
+        #lifecycle_items
         #cells_errors
         #growable_reply_helpers
 
@@ -1774,6 +1790,11 @@ fn multi_req_handlers(
 
 #[derive(Clone)]
 pub(crate) struct ApiServerCGContext<'i> {
+    /// The levels that can be held or have safe values (SRV-118)
+    pub(crate) lifecycle: &'i Lifecycle,
+    /// What stands in front of the handler of the item being generated, when it changes something
+    /// ([Lifecycle::gate]); empty for a server without such a level
+    pub(crate) gate: TokenStream,
     /// Prefixed names of observable properties (SRV-18) whose successful write calls `mark_changed_<name>()`
     pub(crate) observable: BTreeSet<String>,
     pub(crate) ident_prefix: Option<String>,
@@ -1836,6 +1857,14 @@ impl<'i> ApiServerCGContext<'i> {
             || self
                 .receivers
                 .item_has_shared(api_bundle, level, item, &mut self.level_path.clone())
+    }
+
+    /// This context for `item` of its level, with the checks in front of its handler (SRV-118).
+    pub(crate) fn guarding(&self, item: &ApiItemOwned) -> Self {
+        ApiServerCGContext {
+            gate: self.lifecycle.gate(&self.level_path, item),
+            ..self.clone()
+        }
     }
 
     /// The call of a handler of item `ident` of this level, awaited if it's async (SRV-21).
@@ -2254,6 +2283,7 @@ fn level_matcher(
     cx: &ApiServerCGContext<'_>,
 ) -> TokenStream {
     let ident = Ident::new(&api_item.ident, Span::call_site());
+    let cx = &cx.guarding(api_item);
     match &api_item.kind {
         ApiItemKindOwned::Method {
             args, return_ty, ..
@@ -2390,6 +2420,8 @@ fn handle_keys(
         None => array.ident.clone(),
     });
     kcx.level_path.push(keys.ident.clone());
+    // looking a key up changes nothing
+    kcx.gate = quote! {};
     let mod_ident = keys_mod_name(parent_mod, keys);
     let valid_indices = Ident::new(
         &format!(
@@ -2561,6 +2593,23 @@ fn handle_mount(
     };
     mcx.ident_prefix = Some(prefixed.clone());
     mcx.level_path.push(mount.ident.clone());
+    // SRV-118: what a request does behind the slot isn't known here, so all but the reading kinds need the hold
+    let gate = &cx.gate;
+    let gate = maybe_quote(
+        !gate.is_empty(),
+        quote! {
+            if !matches!(
+                &request.kind,
+                RequestKind::Read
+                    | RequestKind::Introspect
+                    | RequestKind::Observe { .. }
+                    | RequestKind::StreamOpen { .. }
+                    | RequestKind::StreamSideband { .. }
+            ) {
+                #gate
+            }
+        },
+    );
     let presence = &slot.items[0];
     let presence_id = Lit::Int(LitInt::new(
         &format!("{}u32", ww_self::mount::PRESENCE),
@@ -2609,6 +2658,7 @@ fn handle_mount(
                         if d.in_multi {
                             return ww_err(wr, d, #es_multi, ErrorKindDiscriminants::OperationNotSupported);
                         }
+                        #gate
                         match #request_call {
                             ww_client_server::mount::MountAnswer::Unavailable => {
                                 ww_err(wr, d, #es_unavailable, ErrorKindDiscriminants::Unavailable)
@@ -2831,6 +2881,7 @@ fn handle_method(
     } else {
         quote! { args }
     };
+    let gate = &cx.gate;
 
     // a deferred method answers later with the request's seq, a multi request can't carry that yet: refused before
     // the handler runs (a handler that defers anyway is answered with the same error in multi_req_handlers)
@@ -2894,6 +2945,7 @@ fn handle_method(
         return quote! {
             match &request.kind {
                 RequestKind::Call { #maybe_args } => {
+                    #gate
                     #maybe_refuse_in_multi
                     #args_des
                     #reply
@@ -2929,6 +2981,7 @@ fn handle_method(
     quote! {
         match &request.kind {
             RequestKind::Call { #maybe_args } => {
+                #gate
                 #maybe_refuse_in_multi
                 #args_des
                 match #call {
@@ -3011,13 +3064,27 @@ fn handle_property(
         || {
             let decode = decode_write(cx, &enforce_ty);
             // API-66: the handler runs at the commit
-            let apply = if item.is_staged() {
-                stage_write(index_chain, &prefixed_ident)
-            } else {
-                apply_write(api_bundle, index_chain, cx, ident, user_error_ty.as_ref())
+            let apply = || apply_write(api_bundle, index_chain, cx, ident, user_error_ty.as_ref());
+            let stage = || stage_write(index_chain, &prefixed_ident);
+            let apply = match (item.is_staged(), cx.lifecycle.is_enabled()) {
+                (false, _) => apply(),
+                (true, false) => stage(),
+                // SRV-118: the holds' own write brings the output to its safe state, nobody commits it
+                (true, true) => {
+                    let (apply, stage) = (apply(), stage());
+                    quote! {
+                        if self.lifecycle_gate().is_own() {
+                            #apply
+                        } else {
+                            #stage
+                        }
+                    }
+                }
             };
+            let gate = &cx.gate;
             quote! {
                 RequestKind::Write { data } => {
+                    #gate
                     #decode
                     #apply
                 }
@@ -4017,6 +4084,7 @@ fn handle_stream(
     };
     // streams (device out) are stream functions, see handle_stream_fn
     debug_assert!(!is_up);
+    let gate = &cx.gate;
     let specific_ops = {
         // sink (device in)
         // bytes with a max length: sent as is like without one, checked here
@@ -4083,6 +4151,7 @@ fn handle_stream(
         match flow {
             None => quote! {
                 RequestKind::Write { data } => {
+                    #gate
                     #des_data
                     #write_call;
                     #reply_ack
@@ -4155,6 +4224,7 @@ fn handle_stream(
                 let in_session = quote! {
                     kind @ (RequestKind::SinkWrite { .. } | RequestKind::SinkWriteUnits { .. }) => {
                         #require_streams
+                        #gate
                         let Some((units, pos, data)) = kind.as_sink_write() else {
                             return ww_err(wr, d, #es_open, ErrorKindDiscriminants::OperationNotSupported);
                         };
@@ -4776,6 +4846,7 @@ mod tests {
             observe_outbox: None,
             observe_elements: None,
             staged_elements: None,
+            hold_elements: None,
             observe_cells: vec![],
             observe_samples: true,
             crate_paths: crate::transform::CratePaths::default(),

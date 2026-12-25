@@ -4,6 +4,7 @@
 //! Handler names and signatures must stay in sync with `codegen/api_server.rs`.
 use crate::codegen::CodegenBundle;
 use crate::codegen::omit::{Omissions, Omit};
+use crate::codegen::server::levels::Lifecycle;
 use crate::codegen::server::shared::{Receivers, shareable_paths};
 use crate::codegen::ty_def::{TyPos, ty_def};
 use crate::codegen::util::dotted;
@@ -238,6 +239,9 @@ pub fn gen_server_scaffold(
         )?;
     }
 
+    let lifecycle = Lifecycle::collect(api_bundle, &s.omissions, None).map_err(|e| anyhow!(e))?;
+    lifecycle_accessors(&lifecycle, &mut s.handlers)?;
+
     let server = &config.server_struct;
     let medium = match &config.medium {
         Some(medium) => format!("medium = {medium:?},\n"),
@@ -271,6 +275,16 @@ pub fn gen_server_scaffold(
     };
     // a static ring per cells level: the control loop or interrupt keeps its writer
     let mut statics = String::new();
+    if lifecycle.is_enabled() {
+        writeln!(
+            statics,
+            "/// Holds of the device's levels (SRV-118), one table for all its servers: give it to each\n\
+             /// `ww_device::Server` with `with_lifecycle(&HOLDS)`, and answer `levels()` of the backend with this\n\
+             /// server. An array of levels has 4 places, `hold_elements = N` in `ww_codegen!` says otherwise.\n\
+             pub static HOLDS: ww_device::lifecycle::Holds<{{ api_impl::PLACES }}> =\n\
+             ww_device::lifecycle::Holds::new();\n"
+        )?;
+    }
     if observe {
         writeln!(
             statics,
@@ -390,6 +404,37 @@ pub fn gen_server_scaffold(
         config.no_alloc, config.use_async
     )?;
     Ok(out)
+}
+
+/// What a server with levels that act without their host hands out (SRV-118): its gate, and the driver of each level
+/// with steps.
+fn lifecycle_accessors(lifecycle: &Lifecycle, handlers: &mut String) -> Result<()> {
+    if !lifecycle.is_enabled() {
+        return Ok(());
+    }
+    writeln!(
+        handlers,
+        "/// Which levels are held or on their way to the safe state: read before a handler that changes something.\n\
+         fn lifecycle_gate(&self) -> &wire_weaver::lifecycle::Gate {{\n\
+         HOLDS.gate()\n\
+         }}\n"
+    )?;
+    for (name, in_array) in lifecycle.accessors() {
+        let index = if in_array {
+            ", _index_chain: [ww_client_server::ResourceIndex; 1]"
+        } else {
+            ""
+        };
+        writeln!(
+            handlers,
+            "/// The driver whose steps bring the level to its safe state.\n\
+             fn {name}(&mut self{index}) -> &mut impl wire_weaver::lifecycle::Lifecycle {{\n\
+             // TODO: the field with the driver, which implements `Lifecycle`\n\
+             self\n\
+             }}\n"
+        )?;
+    }
+    Ok(())
 }
 
 struct Scaffold<'a> {

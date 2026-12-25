@@ -119,6 +119,11 @@ pub(crate) struct ImplExtArgs {
     #[darling(default)]
     pub(crate) staged_elements: usize,
 
+    /// Elements of each array of levels with a `#[lifecycle(..)]` or `#[safe(..)]` that can be held or brought to
+    /// their safe state (SRV-118), 0: the default (4). Elements past them can't be held.
+    #[darling(default)]
+    pub(crate) hold_elements: usize,
+
     /// Levels with `+batched` properties sampled through observe cells instead of `<Level>Sampler::sample`
     /// (API-50), by their `ObserveState` field: `observe_cells = "root_foc, root_control"`.
     #[darling(default)]

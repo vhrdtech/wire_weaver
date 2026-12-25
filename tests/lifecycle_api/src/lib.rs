@@ -2,12 +2,15 @@
 #![cfg_attr(not(feature = "std"), no_std)]
 
 use ww_api::prelude::*;
-use ww_si::prefix::Milli;
-use ww_si::units::Volt;
+use ww_si::prefix::{Centi, Milli};
+use ww_si::units::{Ratio, Volt};
 use ww_si::{Fixed, Range};
 
 /// An output voltage the supply can set.
 pub type Voltage = Fixed<Volt, Milli, u16, Range<0, 5000>>;
+
+/// Speed of an axis, power of a laser.
+pub type Percent = Fixed<Ratio, Centi, u8, Range<0, 100>>;
 
 /// A test bench.
 #[ww_api_root]
@@ -19,6 +22,7 @@ trait Bench {
     ww_impl!(led: Led);
 }
 
+// --8<-- [start:motor]
 /// Moves by itself, so it needs a hold.
 #[ww_trait]
 #[lifecycle(hold = required, time = "500 ms", time_max = "1 s", steps = "ramps the speed down", limit = "800 ms")]
@@ -28,13 +32,14 @@ trait Motor {
     #[safe(false)]
     property!(rw enabled: bool);
 }
+// --8<-- [end:motor]
 
 /// One output of a supply.
 #[ww_trait]
 #[effect(actuate)]
 trait Supply {
     /// Output voltage
-    #[safe(lost = Voltage::new(0), start = Voltage::new(0))]
+    #[safe(lost = Voltage::bounded(0), start = Voltage::bounded(0))]
     property!(rw voltage: Voltage);
 }
 
@@ -44,4 +49,61 @@ trait Supply {
 trait Led {
     /// On
     property!(rw on: bool);
+}
+
+/// A machine: every way into a handler that a hold can close.
+#[ww_api_root]
+#[effect(actuate)]
+trait Machine {
+    ww_impl!(motor: Motor);
+    #[lifecycle(hold = required, time = "1 s")]
+    ww_impl!(axis[]: Axis);
+    ww_impl!(laser: Laser);
+    /// Starts the firmware again.
+    #[effect(reset)]
+    fn restart();
+}
+
+/// One axis.
+#[ww_trait]
+#[effect(actuate)]
+trait Axis {
+    /// Speed, applied by a commit
+    #[safe(Percent::bounded(0))]
+    #[staged]
+    property!(rw speed: Percent);
+    /// Turns the scale round, moves nothing
+    #[effect(edit)]
+    property!(rw inverted: bool);
+    /// One step.
+    fn jog();
+    /// The way home.
+    fn home();
+    /// Points to go through
+    #[credit]
+    sink!(plan: [u8]);
+    /// Declares nothing itself: the axis' hold covers it.
+    ww_impl!(brake: Brake);
+    #[lifecycle(none = "indication only")]
+    ww_impl!(lamp: Led);
+}
+
+/// The brake of an axis.
+#[ww_trait]
+#[effect(actuate)]
+trait Brake {
+    /// Released
+    property!(rw released: bool);
+}
+
+/// A laser with a head that is an API of its own.
+#[ww_trait]
+#[lifecycle(hold = required, time = "1 s")]
+#[effect(actuate)]
+trait Laser {
+    /// Power, dimmed to a pilot beam when a program is done
+    #[safe(lost = Percent::bounded(0), closed = Percent::bounded(10))]
+    property!(rw power: Percent);
+    /// The head, when one is plugged in.
+    mount!(head);
 }

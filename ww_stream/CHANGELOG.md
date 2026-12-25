@@ -6,6 +6,7 @@
 
 - Observed values of an update the link did not take go with the next one, counted as missed only when late (SRV-118).
 - `ObserveTable::next_wake` waits 10 ms after an update the link did not take, instead of returning now (SRV-118).
+- `Window::poll_query` repeats a `Query` once per interval until the host is heard, also with nothing in flight (SRV-118).
 
 ### Features
 

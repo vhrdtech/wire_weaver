@@ -112,8 +112,13 @@ async fn one_program_holds_a_level() {
         let device = start("lifecycle/one", Server::with_holds());
         let a = Client::connect(&device).await;
         let hold = a.hold_motor("first").take().await.unwrap();
-        let e = refused_at(a.hold_motor("second").take().await, err_seq::HOLD_IN_USE);
+        // another program, while the first one's connection is gone: the device serves one at a time
+        a.cmd.disconnect().keep_streams().await.unwrap();
+        let b = Client::connect(&device).await;
+        let e = refused_at(b.hold_motor("second").take().await, err_seq::HOLD_IN_USE);
         assert!(e.contains("first"), "{e}");
+        b.cmd.disconnect().keep_streams().await.unwrap();
+        a.cmd.reconnect().await.unwrap();
         // each output is a place of its own
         let output = a.hold_output(0, "second").take().await.unwrap();
         a.hold_output(1, "third").take().await.unwrap();

@@ -34,7 +34,7 @@ fn under<const N: usize>(path: [u32; N]) -> PathKindOwned {
 
 /// A hold request to `level`.
 pub(crate) fn hold(seq: u32, level: u32, op: HoldOpOwned) -> Vec<u8> {
-    let kind = RequestKindOwned::Hold { op: Box::new(op) };
+    let kind = RequestKindOwned::from_hold(op);
     send(seq, Priority::NORMAL, at(level), kind)
 }
 
@@ -87,10 +87,7 @@ fn refused() -> Vec<u8> {
 pub(crate) fn lost(request: &[u8]) -> (HoldToken, Priority) {
     let priority = Request::peek_priority(request).unwrap();
     let request = Request::from_ww_bytes(request).unwrap();
-    let RequestKind::Hold { op } = &request.kind else {
-        panic!("not about a hold");
-    };
-    match op.read().unwrap() {
+    match request.kind.hold().expect("about a hold") {
         HoldOp::End {
             token,
             how: HoldEnd::Lost,
@@ -136,7 +133,7 @@ fn a_hold_goes_on_through_a_new_connection() {
 /// ends by itself.
 #[test]
 fn a_program_loses_all_its_levels_children_first() {
-    let kind = |op| RequestKindOwned::Hold { op: Box::new(op) };
+    let kind = |op| RequestKindOwned::from_hold(op);
     let mut holds = holding(1);
     let child = send(2, Priority::LOWEST, under([4, 0, 2]), kind(take(TOKEN)));
     holds.sent(1, &child);
@@ -277,8 +274,8 @@ fn a_level_named_by_its_trait_ends_by_it() {
         trait_name: "Motor".into(),
         path_from_trait: vec![],
     };
-    let op = Box::new(take(TOKEN));
-    let request = send(1, Priority::NORMAL, path, RequestKindOwned::Hold { op });
+    let kind = RequestKindOwned::from_hold(take(TOKEN));
+    let request = send(1, Priority::NORMAL, path, kind);
     let asked = holds.sent(1, &request).unwrap();
     holds.answered(asked, &granted(1), true);
     assert_eq!(holds.list()[0].path, None);

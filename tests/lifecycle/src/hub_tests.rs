@@ -15,7 +15,7 @@ use wire_weaver_client::{
     WwClient,
 };
 use ww_client_server::hold::{HoldEnd, HoldEvent, HoldOpOwned, HoldStateOwned};
-use ww_client_server::{PathKind, RequestKindOwned, RequestOwned, resource_path};
+use ww_client_server::{PathKind, RequestOwned, resource_path};
 use ww_hub::{Bound, Exit, HubConfig, Shutdown};
 use ww_hub_api::HoldId;
 
@@ -89,9 +89,9 @@ fn start_device(path: &str) -> (TestDevice, Seen) {
     };
     device.filter_requests(move |bytes| {
         if let Ok(request) = RequestOwned::from_ww_bytes_owned(bytes)
-            && let RequestKindOwned::Hold { op } = request.kind
+            && let Some(op) = request.kind.hold()
         {
-            let name = match *op {
+            let name = match op {
                 HoldOpOwned::Take { .. } => "take".to_string(),
                 HoldOpOwned::Feed { .. } => "feed".to_string(),
                 HoldOpOwned::End { how, .. } => format!("end {how:?}"),

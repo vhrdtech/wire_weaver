@@ -58,9 +58,7 @@ impl<T: DeserializeShrinkWrapOwned + Debug> PreparedHoldOp<T> {
     ///
     /// The device's refusal, [Error::Common] or [Error::RemoteError], or the link's.
     pub async fn send(self) -> Result<T, Error> {
-        let kind = RequestKindOwned::Hold {
-            op: Box::new(self.op),
-        };
+        let kind = RequestKindOwned::from_hold(self.op);
         let sent = crate::rt::now();
         let answer = self
             .transport_cmd_tx
@@ -76,9 +74,7 @@ impl<T: DeserializeShrinkWrapOwned + Debug> PreparedHoldOp<T> {
     ///
     /// As [send](Self::send).
     pub fn blocking_send(self) -> Result<T, Error> {
-        let kind = RequestKindOwned::Hold {
-            op: Box::new(self.op),
-        };
+        let kind = RequestKindOwned::from_hold(self.op);
         let sent = crate::rt::now();
         let answer = self.transport_cmd_tx.send_request_blocking(
             self.path_kind?,
@@ -205,12 +201,10 @@ impl Drop for EndOnDrop {
         if !self.armed || over {
             return;
         }
-        let kind = RequestKindOwned::Hold {
-            op: Box::new(HoldOpOwned::End {
-                token: self.token,
-                how: HoldEnd::Lost,
-            }),
-        };
+        let kind = RequestKindOwned::from_hold(HoldOpOwned::End {
+            token: self.token,
+            how: HoldEnd::Lost,
+        });
         // it can't wait here; where it doesn't go out, the device takes the program for lost once the time is over
         let path_kind = self.level.path_kind.clone();
         let sent = self.level.transport_cmd_tx.try_send_forget(path_kind, kind);

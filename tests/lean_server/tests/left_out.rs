@@ -127,8 +127,8 @@ fn a_server_without_a_declaration_has_no_holds() {
         0,
         "no state is generated for it"
     );
-    for hold in ["hold_take", "hold_feed"] {
-        let request = corpus(&format!("client_server.request.{hold}"));
+    for name in ["hold_take", "hold_feed", "extended_unknown"] {
+        let request = corpus(&format!("client_server.request.{name}"));
         let kind = Request::from_ww_bytes(&request).unwrap().kind;
         assert!(matches!(kind, RequestKind::Unknown(15)), "{LEAN}: {kind:?}");
     }

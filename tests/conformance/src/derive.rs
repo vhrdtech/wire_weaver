@@ -16,6 +16,7 @@ use wire_weaver::shrink_wrap::{
     UVlq32, UVlq64,
 };
 use ww_chorus as chorus;
+use ww_client_server::extended::ExtendedKindOwned;
 use ww_client_server::hold::{self, HoldOpOwned};
 use ww_client_server::{ErrorKindOwned, ErrorOwned};
 
@@ -1775,6 +1776,10 @@ pub fn table() -> Vec<Typed> {
         case_debug("client_server.request.hold_describe", || {
             hold_request(HoldOpOwned::Describe)
         }),
+        case_debug("client_server.request.extended_unknown", || {
+            let op = Box::new(ExtendedKindOwned::Unknown(1000));
+            staging_request(&[3], ww_client_server::RequestKindOwned::Extended { op })
+        }),
         case_debug("client_server.hold.granted", || hold::HoldGranted {
             time: hold_ms(500),
         }),
@@ -2460,8 +2465,7 @@ const HOLD_TOKEN: hold::HoldToken = hold::HoldToken::from_random(0x1122_3344_556
 
 /// A hold on the level `[3]` (SRV-118).
 fn hold_request(op: HoldOpOwned) -> ww_client_server::RequestOwned {
-    let op = Box::new(op);
-    staging_request(&[3], ww_client_server::RequestKindOwned::Hold { op })
+    staging_request(&[3], ww_client_server::RequestKindOwned::from_hold(op))
 }
 
 fn hold_path(path: &[u32]) -> Vec<ww_client_server::ResourceIndex> {

@@ -443,8 +443,9 @@ book-budgets:
     just detail-budget > docs/generated/measured/detail.txt
     git log -1 --format='commit %h of %cd' --date=format:'%-d %b %Y' > docs/generated/measured/detail_commit.txt
     just staged-budget > docs/generated/measured/staged.txt
-    just holds-budget > docs/generated/measured/holds.txt
     git log -1 --format='commit %h of %cd' --date=format:'%-d %b %Y' > docs/generated/measured/staged_commit.txt
+    just holds-budget > docs/generated/measured/holds.txt
+    git log -1 --format='commit %h of %cd' --date=format:'%-d %b %Y' > docs/generated/measured/holds_commit.txt
     just chorus-budget > docs/generated/measured/chorus.txt
     git log -1 --format='commit %h of %cd' --date=format:'%-d %b %Y' > docs/generated/measured/chorus_commit.txt
     just client-budget > docs/generated/measured/client.txt

@@ -6,7 +6,7 @@
 | [Blinky](basic.md#blinky) | The smallest device: an LED that a host turns on and off. One server serves a simulated device on a PC and the firmware of every board, reached over WebSocket, USB, UDP, RTT or a byte stream, from Rust and from Python. |
 | [Blinky after a change](basic.md#blinky-after-a-change) | The blinky API with one method more: old hosts and old firmware keep working, and `ww api check` says why. |
 | [Thermometer](basic.md#thermometer) | A sensor board: temperatures with units, a property, an observed value, a stream of samples, a sink of commands and channels. One server serves the simulated device and the firmware, and Rust and Python hosts talk to it. |
-| [Bench supply](basic.md#bench-supply) | A lab instrument with voltage and current limits per channel and an output switch that can refuse: errors a script can act on, constants, multi requests, JSON, and a pytest bench through the ww hub. |
+| [Bench supply](basic.md#bench-supply) | A lab instrument with voltage and current limits per channel and an output switch that can refuse: errors a script can act on, constants, multi requests, JSON, a hold that switches the output off when its program is gone, and a pytest bench through the ww hub. |
 | [Settings across a reboot](basic.md#settings-across-a-reboot) | Two properties kept in flash by `ww_settings`, on a simulated flash: the device writes a change once it settles and serves it again after a reboot. |
 | [GPIO expander](basic.md#gpio-expander) | Every pin of a board as a `ww_gpio` trait in an array, simulated on a PC and on a board. |
 | [UART bridge](basic.md#uart-bridge) | A serial port reached through USB, Ethernet or CAN: streams and sinks in both directions, with the standard library's `ww_uart`. |

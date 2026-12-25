@@ -13,6 +13,7 @@ use wire_weaver::shrink_wrap::tail_bytes::TailBytes;
 use wire_weaver::shrink_wrap::{
     BufReader, RefBox, SerializeShrinkWrap, UNib32, UVlq32, UVlq32Backfill, UVlq64,
 };
+use wire_weaver::{CallContext, WireWeaverApiBackend};
 use ww_client_server::stream::StreamCursor;
 use ww_client_server::timed::AT_ONCE;
 use ww_client_server::{
@@ -83,12 +84,16 @@ const CALL: RequestKind<'static> = RequestKind::Call {
 };
 
 /// Serves `request`: its event, `None` when a mount slot sent it on.
-fn event(machine: &mut Machine, request: &[u8]) -> Option<EventOwned> {
+fn event(
+    server: &mut impl WireWeaverApiBackend<Medium = ()>,
+    request: &[u8],
+) -> Option<EventOwned> {
     let (mut scratch, mut events) = ([0; 256], [0; 256]);
     let events = BlockingEventBuffer::new_blocking(&mut events);
     let mut out = events.queue();
-    let reply = machine
-        .process_request_bytes(request, &mut scratch, &mut out, ())
+    let origin = CallContext::local();
+    let reply = server
+        .process_bytes(&origin, &mut out, (), request, &mut scratch)
         .unwrap();
     if reply.is_empty() {
         return None;
@@ -605,14 +610,81 @@ fn a_lost_holds_late_sink_item_is_not_taken() {
     assert!(d.machine.ran().is_empty());
 }
 
+const BAY: u32 = 0;
+const SLOT: u32 = 0;
+const DOOR: u32 = 1;
+/// Of a slot.
+const HEATER: u32 = 0;
+/// Of the door.
+const OPENED: u32 = 0;
+const BYPASS: u32 = 1;
+const SEALED: u32 = 2;
+
+/// Steps on a level say nothing of a hold, so the one its parent requires is required there too.
+#[test]
+fn a_level_with_steps_keeps_its_parents_terms() {
+    let mut rack = Rack::new(percent(0));
+    let open = |rack: &mut Rack| {
+        let data = bytes(&true);
+        let kind = RequestKind::Write {
+            data: TailBytes(&data),
+        };
+        answer(event(rack, &request([BAY, DOOR, OPENED], kind)))
+    };
+    assert_eq!(open(&mut rack), Err(err_seq::HOLD_REQUIRED));
+    assert!(!rack.door_open);
+    // slots 0 and 1, then the door
+    rack.lifecycle_gate().set_held(place(2), true);
+    open(&mut rack).unwrap();
+    assert!(rack.door_open);
+}
+
+/// The device writes a holder's value by itself, so it can't be one a person has to agree to.
+#[test]
+fn a_holders_own_value_lifts_no_protection() {
+    let rack = Rack::new(percent(0));
+    let check = |id| rack.check(&[BAY, DOOR, id].map(UNib32), &bytes(&true));
+    check(OPENED).unwrap();
+    for id in [BYPASS, SEALED] {
+        assert!(matches!(check(id), Err(CheckError::NotWritable)), "{id}");
+    }
+}
+
+/// A start brings every element with a place to its safe value. The one without can't be switched on afterwards.
+#[test]
+fn an_element_a_start_leaves_out_cannot_be_switched_on() {
+    let mut machine = Machine::new();
+    let mut server = blocking_server(machine.holds());
+    let Event::Start(start) = START else {
+        panic!("{START:?}");
+    };
+    server.on_device_start(Instant::from_millis(1), start, &mut machine);
+    let ran = machine.ran();
+    let is_set = |axis| ran.contains(&format!("axis[{axis}].speed 0"));
+    assert_eq!([0, 1, 2].map(is_set), [true, true, false], "{ran:?}");
+
+    let data = bytes(&percent(5));
+    let speed = RequestKind::Write {
+        data: TailBytes(&data),
+    };
+    for on in [
+        request([AXIS, 2, SPEED], speed),
+        request([AXIS, 2, JOG], CALL),
+    ] {
+        let refusal = event(&mut machine, &on).unwrap().result.unwrap_err();
+        assert_eq!(refusal.err_seq.0, err_seq::HOLD_LEVEL);
+        let e = format!("{refusal:?}");
+        let reason = "element 2 has no place, raise `hold_elements`";
+        assert!(e.contains(reason), "{e}");
+    }
+    assert!(machine.ran().is_empty());
+}
+
 /// The hold on the bay covers its slots with a place. The one without takes no write, so it needs no safe value.
 #[test]
 fn a_hold_over_an_array_leaves_out_elements_without_a_place() {
-    const BAY: u32 = 0;
-    const SLOT: u32 = 0;
-    const POWER: u32 = 0;
-    // two slots, then the bay over them
-    assert_eq!(rack_impl::PLACES, 3);
+    // two slots, the door, then the bay over them
+    assert_eq!(rack_impl::PLACES, 4);
     let mut rack = Rack::new(percent(1));
     let mut server = blocking_server(rack.holds);
     blocking_link_up(&mut server, &mut rack, 100);
@@ -622,7 +694,7 @@ fn a_hold_over_an_array_leaves_out_elements_without_a_place() {
             let kind = RequestKind::Write {
                 data: TailBytes(&data),
             };
-            let bytes = &request([BAY, SLOT, slot, POWER], kind);
+            let bytes = &request([BAY, SLOT, slot, HEATER], kind);
             receive(server, rack, 100, &Message::Data { channel: 0, bytes });
         }
     };

@@ -122,6 +122,24 @@ trait Rack {
 #[ww_trait]
 trait Bay {
     ww_impl!(slot[]: Slot);
+    /// Names no hold of its own: the one the bay requires goes on.
+    #[lifecycle(steps = "lets the door swing shut", limit = "100 ms")]
+    ww_impl!(door: Door);
+}
+
+/// The door of a bay.
+#[ww_trait]
+trait Door {
+    /// Open
+    #[safe(false)]
+    #[effect(actuate)]
+    property!(rw open: bool);
+    /// Lets the heaters run with the door open
+    #[effect(unprotect)]
+    property!(rw bypass: bool);
+    /// Blows the fuse that locks the door for good
+    #[effect(permanent)]
+    property!(rw sealed: bool);
 }
 
 /// One slot. It declares no effect: the safe value alone says that the power matters.

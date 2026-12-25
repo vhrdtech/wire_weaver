@@ -345,6 +345,8 @@ pub const SLOTS: usize = 3;
 pub struct Rack {
     pub holds: &'static Holds<{ rack_impl::PLACES }>,
     pub power: [Percent; SLOTS],
+    pub door_open: bool,
+    door_steps: Ramp,
 }
 
 impl Rack {
@@ -353,6 +355,8 @@ impl Rack {
         Rack {
             holds: Box::leak(Box::new(Holds::new())),
             power: [power; SLOTS],
+            door_open: false,
+            door_steps: Ramp::default(),
         }
     }
 
@@ -380,6 +384,56 @@ impl Rack {
         index_chain: [ResourceIndex; 1],
     ) -> GetResult<Percent, CommonError<'_>> {
         Value(self.power[axis(index_chain) as usize])
+    }
+
+    fn bay_door_lifecycle(&mut self) -> &mut impl Lifecycle {
+        &mut self.door_steps
+    }
+
+    fn set_bay_door_open(
+        &mut self,
+        _cx: &mut Context<'_, impl BlockingEventOut>,
+        value: bool,
+    ) -> SetResult<CommonError<'_>> {
+        self.door_open = value;
+        Set
+    }
+
+    fn get_bay_door_open(
+        &mut self,
+        _cx: &mut Context<'_, impl BlockingEventOut>,
+    ) -> GetResult<bool, CommonError<'_>> {
+        Value(self.door_open)
+    }
+
+    fn set_bay_door_bypass(
+        &mut self,
+        _cx: &mut Context<'_, impl BlockingEventOut>,
+        _value: bool,
+    ) -> SetResult<CommonError<'_>> {
+        Set
+    }
+
+    fn get_bay_door_bypass(
+        &mut self,
+        _cx: &mut Context<'_, impl BlockingEventOut>,
+    ) -> GetResult<bool, CommonError<'_>> {
+        Value(false)
+    }
+
+    fn set_bay_door_sealed(
+        &mut self,
+        _cx: &mut Context<'_, impl BlockingEventOut>,
+        _value: bool,
+    ) -> SetResult<CommonError<'_>> {
+        Set
+    }
+
+    fn get_bay_door_sealed(
+        &mut self,
+        _cx: &mut Context<'_, impl BlockingEventOut>,
+    ) -> GetResult<bool, CommonError<'_>> {
+        Value(false)
     }
 }
 

@@ -9,6 +9,13 @@
 
 mod effects;
 pub use effects::Effects;
+mod lifecycle;
+/// For generated code.
+#[doc(hidden)]
+pub use exact_units;
+pub use lifecycle::{HoldDecl, LifecycleDecl, SafeDecl, SafeEvent, StepsDecl};
+#[cfg(feature = "std")]
+pub use lifecycle::{LifecycleDeclOwned, SafeDeclOwned, StepsDeclOwned};
 mod track;
 #[cfg(feature = "std")]
 pub use track::TrackOwned;
@@ -103,7 +110,7 @@ pub const MAGIC: u32 = 0xA91B_14F0;
 /// file or introspection data) was written in. Not the crate's version: it moves with every change of the model's
 /// shape (a field, a variant, a type of a dependency the model uses), which `ww_snapshots`' `model_format` test
 /// checks, and a snapshot file of another format is refused with the step that re-saves it.
-pub const VERSION: VersionTriplet = VersionTriplet::new(0, 17, 0);
+pub const VERSION: VersionTriplet = VersionTriplet::new(0, 18, 0);
 
 #[derive_shrink_wrap(
     owned(feature = "std"),
@@ -374,6 +381,13 @@ pub struct Meta<'i> {
     /// bytes of a write are the same, what it does is not, so two sides that differ in it are incompatible.
     #[default = false]
     pub staged: bool,
+    /// `#[lifecycle(..)]` (API-85) on a `ww_impl!` or a trait definition: how the level goes to its safe values, and
+    /// whether a program can hold it. One on the `ww_impl!` replaces its trait's, see [ApiItemOwned::lifecycle].
+    #[default = None]
+    pub lifecycle: Option<LifecycleDecl<'i>>,
+    /// `#[safe(..)]` (API-85) on a writable property: the values the device writes when its level goes there.
+    #[default = None]
+    pub safe: Option<SafeDecl<'i>>,
 }
 
 /// What a claim on a resource takes from other clients (SRV-34), `#[claim(exclusive | shared | observe)]`.

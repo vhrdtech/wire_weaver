@@ -1,7 +1,7 @@
 // array_vec_api 0.1.0 traits and types, saved by `ww api save`.
 // Do not edit, bump the crate version and save a new snapshot instead.
-// shrink_wrap sha256: 6d145f02fcab190bed9fe48f363dc1ba4015b63fc23757575e492d5701ddc7f0
-(magic: 2837124336, ww_self_version: (major: 0, minor: 17, patch: 0), root: (docs: [
+// shrink_wrap sha256: b3e6a925bc445aa137e3141fa4935b5fec1adab316df1b55789e64f3a4cca251
+(magic: 2837124336, ww_self_version: (major: 0, minor: 18, patch: 0), root: (docs: [
     "Owned no-alloc lists (`shrink_wrap::ArrayVec<T, N>`, EVO-103) of a struct and of a primitive: in struct fields,",
     "method arguments, return values and a property. Each is a `MaxLen<Vec<T>, N>` in the API model, the same bytes.",
 ], crate_idx: 0, trait_name: "array_vec_api", items: [
@@ -33,17 +33,17 @@
             (ident: "layer", ty: OutOfLine(type_idx: 0), default: None, flatten: false),
         ], return_ty: None, errors: None), multiplicity: Flat, since: None, ident: "set_layer", docs: [
             "Replaces the stored layer",
-        ], optional: None, meta: Some((claim: None, shares: [], labels: [], effects: (2), track: None, staged: false)), identity: None),
+        ], optional: None, meta: Some((claim: None, shares: [], labels: [], effects: (2), track: None, staged: false, lifecycle: None, safe: None)), identity: None),
         (id: 1, kind: Method(args: [], return_ty: Some(OutOfLine(type_idx: 0)), errors: None), multiplicity: Flat, since: None, ident: "layer", docs: [
             "The stored layer",
-        ], optional: None, meta: Some((claim: None, shares: [], labels: [], effects: (2), track: None, staged: false)), identity: None),
+        ], optional: None, meta: Some((claim: None, shares: [], labels: [], effects: (2), track: None, staged: false, lifecycle: None, safe: None)), identity: None),
         (id: 2, kind: Method(args: [
             (ident: "keys", ty: MaxLen(max_len: Fixed(4), ty: Vec(OutOfLine(type_idx: 1))), default: Some("Default::default()"), flatten: false),
         ], return_ty: Some(MaxLen(max_len: Fixed(4), ty: Vec(OutOfLine(type_idx: 1)))), errors: None), multiplicity: Flat, since: None, ident: "reverse", docs: [
             "Returns the keys in reverse order",
-        ], optional: None, meta: Some((claim: None, shares: [], labels: [], effects: (2), track: None, staged: false)), identity: None),
-        (id: 3, kind: Property(ty: MaxLen(max_len: Fixed(6), ty: Vec(NumericAny(Base(U8)))), access: ReadWrite(observe: false), write_err_ty: None, errors: None, batched: None), multiplicity: Flat, since: None, ident: "report", docs: [], optional: None, meta: Some((claim: None, shares: [], labels: [], effects: (2), track: None, staged: false)), identity: None),
-    ], compact_id: None, meta: Some((claim: None, shares: [], labels: [], effects: (2), track: None, staged: false))), crate_idx: 0),
+        ], optional: None, meta: Some((claim: None, shares: [], labels: [], effects: (2), track: None, staged: false, lifecycle: None, safe: None)), identity: None),
+        (id: 3, kind: Property(ty: MaxLen(max_len: Fixed(6), ty: Vec(NumericAny(Base(U8)))), access: ReadWrite(observe: false), write_err_ty: None, errors: None, batched: None), multiplicity: Flat, since: None, ident: "report", docs: [], optional: None, meta: Some((claim: None, shares: [], labels: [], effects: (2), track: None, staged: false, lifecycle: None, safe: None)), identity: None),
+    ], compact_id: None, meta: Some((claim: None, shares: [], labels: [], effects: (2), track: None, staged: false, lifecycle: None, safe: None))), crate_idx: 0),
 ], ext_crates: [
     (crate_id: "array_vec_api", version: (major: 0, minor: 1, patch: 0, pre: None, build: None)),
 ], root_omitted: None, wire: Some((line: 1, revision: 0)), ext_wire: Some([

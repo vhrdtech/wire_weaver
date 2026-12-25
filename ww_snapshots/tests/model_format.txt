@@ -1,4 +1,4 @@
-ww_self model format 0.17.0
+ww_self model format 0.18.0
 ApiBundleOwned: Struct(
     [
         Named {
@@ -1537,6 +1537,28 @@ GlobalTypeId: Struct(
         },
     ],
 )
+HoldDecl: Struct(
+    [
+        Named {
+            name: "required",
+            value: Bool,
+        },
+        Named {
+            name: "keep_going",
+            value: Bool,
+        },
+        Named {
+            name: "time",
+            value: U32,
+        },
+        Named {
+            name: "time_max",
+            value: Option(
+                U32,
+            ),
+        },
+    ],
+)
 IN: Enum(
     {
         0: Named {
@@ -1785,6 +1807,32 @@ Length: Enum(
         },
     },
 )
+LifecycleDeclOwned: Struct(
+    [
+        Named {
+            name: "hold",
+            value: Option(
+                TypeName(
+                    "HoldDecl",
+                ),
+            ),
+        },
+        Named {
+            name: "steps",
+            value: Option(
+                TypeName(
+                    "StepsDeclOwned",
+                ),
+            ),
+        },
+        Named {
+            name: "none",
+            value: Option(
+                Str,
+            ),
+        },
+    ],
+)
 MagnitudeParts: Struct(
     [
         Named {
@@ -2012,6 +2060,22 @@ MetaOwned: Struct(
         Named {
             name: "staged",
             value: Bool,
+        },
+        Named {
+            name: "lifecycle",
+            value: Option(
+                TypeName(
+                    "LifecycleDeclOwned",
+                ),
+            ),
+        },
+        Named {
+            name: "safe",
+            value: Option(
+                TypeName(
+                    "SafeDeclOwned",
+                ),
+            ),
         },
     ],
 )
@@ -2777,6 +2841,34 @@ Result: Enum(
         },
     },
 )
+SafeDeclOwned: Struct(
+    [
+        Named {
+            name: "lost",
+            value: Option(
+                Str,
+            ),
+        },
+        Named {
+            name: "closed",
+            value: Option(
+                Str,
+            ),
+        },
+        Named {
+            name: "going_down",
+            value: Option(
+                Str,
+            ),
+        },
+        Named {
+            name: "start",
+            value: Option(
+                Str,
+            ),
+        },
+    ],
+)
 ScaleDefOwned: Struct(
     [
         Named {
@@ -2873,6 +2965,18 @@ SharesOwned: Struct(
             value: Seq(
                 Str,
             ),
+        },
+    ],
+)
+StepsDeclOwned: Struct(
+    [
+        Named {
+            name: "what",
+            value: Str,
+        },
+        Named {
+            name: "limit",
+            value: U32,
         },
     ],
 )

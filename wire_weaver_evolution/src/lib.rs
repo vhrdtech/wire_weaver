@@ -61,6 +61,7 @@ mod check;
 pub mod compat;
 mod diff;
 mod layout;
+mod lifecycle;
 mod moved;
 #[cfg(feature = "source")]
 pub mod pins;
@@ -1404,6 +1405,7 @@ impl<'a> Checker<'a> {
         if old.labels != new.labels {
             self.compatible.push(format!("{path}: #[label] changed"));
         }
+        self.compare_lifecycle(path, old, new);
     }
 
     /// `#[optional]` / `#[optional(group)]` (API-16, API-54) is not on the wire, but a server leaves items out by name
@@ -2123,6 +2125,7 @@ mod tests {
     mod foreign_wrapper;
     mod in_place;
     mod keyed;
+    mod lifecycle;
     mod mount;
     mod moved_from;
     mod moved_type;

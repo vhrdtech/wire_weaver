@@ -38,9 +38,12 @@ impl Effects {
     pub const RESET: Effects = Effects(UNib32(1 << 7));
     /// `job`: starts work that outlives the call.
     pub const JOB: Effects = Effects(UNib32(1 << 8));
+    /// `unprotect`: weakens a protection (a level keeps its outputs without a host, a limit is lifted). A tool asks a
+    /// person for it, whatever else it allows a program.
+    pub const UNPROTECT: Effects = Effects(UNib32(1 << 9));
 
     /// Every effect this build knows, with its name as `#[effect(..)]` writes it, in bit order.
-    pub const NAMED: [(Effects, &'static str); 9] = [
+    pub const NAMED: [(Effects, &'static str); 10] = [
         (Effects::READ, "read"),
         (Effects::EDIT, "edit"),
         (Effects::PERSIST, "persist"),
@@ -50,6 +53,7 @@ impl Effects {
         (Effects::ACTUATE, "actuate"),
         (Effects::RESET, "reset"),
         (Effects::JOB, "job"),
+        (Effects::UNPROTECT, "unprotect"),
     ];
 
     const KNOWN: u32 = (1 << Effects::NAMED.len()) - 1;
@@ -117,7 +121,7 @@ impl core::ops::BitOr for Effects {
     }
 }
 
-/// As `#[effect(..)]` writes it: `edit, persist`; an unknown bit as `bit9`, an empty set as `none`.
+/// As `#[effect(..)]` writes it: `edit, persist`; an unknown bit as `bit12`, an empty set as `none`.
 impl core::fmt::Display for Effects {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         if self.is_empty() {

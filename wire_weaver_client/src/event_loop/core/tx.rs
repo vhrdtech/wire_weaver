@@ -891,6 +891,7 @@ impl TxCore {
                 self.disconnected_tx = disconnected_tx;
                 return Ok(Flow::Exit(EventLoopExitReason::DisconnectCommand));
             }
+            Command::Run(start) => start(),
             Command::GlobalPaths(paths) => self.global_paths = Some(paths),
             Command::DetailRenderers(renderers) => self.detail_renderers = Some(renderers),
             Command::Device(device) => self.device = device,

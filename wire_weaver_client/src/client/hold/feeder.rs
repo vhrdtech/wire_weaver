@@ -1,0 +1,95 @@
+//! The signs of life the client gives by itself, on the event loop's runtime.
+
+use super::Level;
+use super::state::HoldShared;
+use crate::connection_event::ConnectionState;
+use crate::event_loop::commander::WeakTransport;
+use crate::rt::StdInstant;
+use std::sync::Arc;
+use std::time::Duration;
+use tokio::sync::{oneshot, watch};
+use tracing::debug;
+use ww_client_core::Feeding;
+use ww_client_server::PathKindOwned;
+use ww_client_server::hold::HoldToken;
+
+/// Between two signs once the hold must be over: they still learn the device's record, or that it holds after all.
+const AFTER_LOSS: Duration = Duration::from_secs(1);
+
+pub(super) struct Feeder {
+    /// Doesn't keep the connection open
+    pub(super) transport: WeakTransport,
+    pub(super) path_kind: PathKindOwned,
+    pub(super) token: HoldToken,
+    pub(super) shared: Arc<HoldShared>,
+    pub(super) connection: Option<watch::Receiver<ConnectionState>>,
+}
+
+impl Feeder {
+    /// Feeds the hold taken at `taken` until `stop` closes, the device says that it is over, or the connection's
+    /// last handle is gone.
+    pub(super) async fn run(mut self, taken: StdInstant, mut stop: oneshot::Receiver<()>) {
+        let mut feeding = Feeding::new(self.shared.time(), taken);
+        if let Some(connection) = &mut self.connection {
+            connection.mark_unchanged();
+        }
+        while !self.shared.is_over() {
+            let now = crate::rt::now();
+            let mut wait = feeding.next().saturating_duration_since(now);
+            if self.shared.check(now).is_err() {
+                wait = wait.max(AFTER_LOSS);
+            }
+            tokio::select! {
+                _ = &mut stop => return,
+                () = crate::rt::sleep(wait) => {}
+                // what was sent on the old link is gone, and part of the time with it
+                () = connected_again(&mut self.connection) => {}
+            }
+            if !self.sign() {
+                return;
+            }
+            feeding.sent(crate::rt::now());
+        }
+    }
+
+    /// Sends one, on its own: the next one goes out in time also when this one is never answered. `false` when the
+    /// connection's last handle is gone.
+    fn sign(&self) -> bool {
+        let Some(transport_cmd_tx) = self.transport.upgrade() else {
+            return false;
+        };
+        // its answer counts for as long as the hold may last, and later only as news
+        let wait = Duration::from_millis(self.shared.time().get().into())
+            .max(transport_cmd_tx.default_timeout().min(AFTER_LOSS * 3));
+        let level = Level {
+            transport_cmd_tx,
+            path_kind: self.path_kind.clone(),
+        };
+        let feed = level.urgent_feed(self.token, &self.shared);
+        let feed = feed.with_timeout(wait);
+        crate::rt::spawn(async move {
+            match crate::rt::timeout(wait, feed.send()).await {
+                Ok(Ok(_)) => {}
+                Ok(Err(e)) => debug!("a sign of life failed: {e}"),
+                Err(_) => debug!("a sign of life got no answer in {wait:?}"),
+            }
+        });
+        true
+    }
+}
+
+/// Waits until the link is up anew. Never, where nothing reconnects it.
+async fn connected_again(connection: &mut Option<watch::Receiver<ConnectionState>>) {
+    if let Some(connection) = connection {
+        while connection.changed().await.is_ok() {
+            let up = matches!(
+                *connection.borrow_and_update(),
+                ConnectionState::Connected { .. }
+            );
+            if up {
+                return;
+            }
+        }
+    }
+    std::future::pending().await
+}

@@ -1,0 +1,510 @@
+//! What a connection knows of the holds taken on it, and which requests it refuses once one is lost.
+
+use crate::Error;
+use crate::locked::Locked;
+use crate::rt::StdInstant;
+use std::fmt::{Display, Formatter};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+use wire_weaver::shrink_wrap::SerializeShrinkWrapOwned;
+use ww_client_core::Feeding;
+use ww_client_server::hold::{HoldEvent, HoldRecordOwned, HoldStateOwned, HoldToken, Millis};
+use ww_client_server::{MultiIndexOwned, PathKindOwned, RequestKindOwned, ResourceIndex};
+
+/// A hold this program had and has no more: on which level, since when and why. See [Error::HoldLost].
+#[derive(Clone, Debug)]
+pub struct HoldLost {
+    level: String,
+    since: StdInstant,
+    why: HoldLoss,
+}
+
+/// Why a hold is lost.
+#[derive(Clone, Debug)]
+#[non_exhaustive]
+pub enum HoldLoss {
+    /// The device ended it, and says at which event, how far its action came and what failed.
+    Ended(HoldRecordOwned),
+    /// The device knows no such hold: it restarted since, or another program took the level.
+    Unknown,
+    /// No sign of life was answered within the hold time, so the device took the program for lost. Its record comes
+    /// with the next answer.
+    Silent {
+        /// The hold time that passed.
+        time: Millis<u32>,
+    },
+}
+
+impl HoldLost {
+    /// The level, by its name in the API: `supply[1]`.
+    pub fn level(&self) -> &str {
+        &self.level
+    }
+
+    /// Why.
+    pub fn why(&self) -> &HoldLoss {
+        &self.why
+    }
+
+    /// The time since the hold ended. For [HoldLoss::Unknown], since this program learned of it.
+    pub fn ago(&self) -> Duration {
+        crate::rt::now().saturating_duration_since(self.since)
+    }
+}
+
+impl Display for HoldLost {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        let ago = Duration::from_millis(self.ago().as_millis().try_into().unwrap_or(u64::MAX));
+        write!(f, "the hold on {} was lost {ago:?} ago: ", self.level)?;
+        match &self.why {
+            HoldLoss::Ended(record) => f.write_str(match record.event {
+                HoldEvent::Lost => "the device got no sign of life in time",
+                HoldEvent::Closed => "it was ended",
+                HoldEvent::Left => "it was ended, the outputs were left as they are",
+                HoldEvent::GoingDown => "the device was about to restart or to lose its power",
+                HoldEvent::Start => "the device started again",
+                HoldEvent::Unknown(_) => {
+                    "the device ended it for a reason this client doesn't know"
+                }
+            }),
+            HoldLoss::Unknown => f.write_str(
+                "the device knows no such hold, it restarted or another program took the level",
+            ),
+            HoldLoss::Silent { time } => {
+                write!(f, "no sign of life was answered within {} ms", time.get())
+            }
+        }
+    }
+}
+
+impl std::error::Error for HoldLost {}
+
+/// One hold, shared by its handle, what feeds it and the connection's [HoldRegistry].
+pub(crate) struct HoldShared {
+    path: PathKindOwned,
+    /// Its level for people.
+    level: String,
+    time: Millis<u32>,
+    state: Mutex<State>,
+}
+
+struct State {
+    /// When the newest answered sign of life was sent: the device's time runs from there at the earliest.
+    answered: StdInstant,
+    /// What the device said when it ended the hold.
+    lost: Option<HoldLost>,
+}
+
+impl HoldShared {
+    /// A hold granted for `time`, asked for at `taken`.
+    pub(crate) fn new(
+        path: PathKindOwned,
+        level: String,
+        time: Millis<u32>,
+        taken: StdInstant,
+    ) -> Self {
+        HoldShared {
+            path,
+            level,
+            time,
+            state: Mutex::new(State {
+                answered: taken,
+                lost: None,
+            }),
+        }
+    }
+
+    pub(crate) fn level(&self) -> &str {
+        &self.level
+    }
+
+    /// Its level as requests name it, `None` for one named by a global trait: only the device knows its place.
+    pub(crate) fn path(&self) -> Option<&[ResourceIndex]> {
+        match &self.path {
+            PathKindOwned::Absolute { path } => Some(path),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn time(&self) -> Millis<u32> {
+        self.time
+    }
+
+    /// The device answered the sign of life sent at `sent`.
+    pub(crate) fn fed(&self, sent: StdInstant, answer: &HoldStateOwned) {
+        let now = crate::rt::now();
+        let (why, ago) = match answer {
+            HoldStateOwned::Held => {
+                let mut state = self.state.locked();
+                state.answered = state.answered.max(sent);
+                return;
+            }
+            HoldStateOwned::Ended { record } => (
+                HoldLoss::Ended(record.clone()),
+                Duration::from_millis(record.ago.get().0.into()),
+            ),
+            HoldStateOwned::NotHeld => (HoldLoss::Unknown, Duration::ZERO),
+            // a newer device's: not an answer that keeps the hold
+            HoldStateOwned::Unknown(_) => return,
+        };
+        let lost = HoldLost {
+            level: self.level.clone(),
+            since: now.checked_sub(ago).unwrap_or(now),
+            why,
+        };
+        self.state.locked().lost.get_or_insert(lost);
+    }
+
+    /// The hold is over for good: the device said so, or another one was asked for in its place. Feeding or ending it
+    /// would only reach that other one, which has the same token.
+    pub(crate) fn is_over(&self) -> bool {
+        self.state.locked().lost.is_some()
+    }
+
+    /// Whether the hold is lost at `now`; then it stays lost, whatever the device answers to what is under way.
+    fn give_up(&self, now: StdInstant) -> bool {
+        let Err(lost) = self.check(now) else {
+            return false;
+        };
+        self.state.locked().lost.get_or_insert(lost);
+        true
+    }
+
+    /// Whether the hold is open at `now`, as far as this program can know: `Err` once the device ended it, or once it
+    /// must have.
+    pub(crate) fn check(&self, now: StdInstant) -> Result<(), HoldLost> {
+        let state = self.state.locked();
+        if let Some(lost) = &state.lost {
+            return Err(lost.clone());
+        }
+        let lost_at = Feeding::new(self.time, state.answered).lost_at();
+        if now < lost_at {
+            return Ok(());
+        }
+        Err(HoldLost {
+            level: self.level.clone(),
+            since: lost_at,
+            why: HoldLoss::Silent { time: self.time },
+        })
+    }
+}
+
+/// The holds of this program on a device: shared by its Commander's clones and mount views, and kept over a new
+/// connection.
+#[derive(Clone)]
+pub(crate) struct HoldRegistry(Arc<Program>);
+
+struct Program {
+    /// One for all the holds: by it the device knows that a level above or under a held one is taken by the same
+    /// program.
+    token: HoldToken,
+    known: Mutex<Vec<Entry>>,
+}
+
+enum Entry {
+    /// Asked for, not answered yet
+    Taking(PathKindOwned),
+    /// Taken, for as long as its handle lives
+    Taken(Arc<HoldShared>),
+}
+
+impl Default for HoldRegistry {
+    fn default() -> Self {
+        HoldRegistry(Arc::new(Program {
+            token: HoldToken::from_random(crate::adopt::random_id()),
+            known: Mutex::default(),
+        }))
+    }
+}
+
+/// The place of a hold in its [HoldRegistry]: from before it is asked for until its handle goes.
+pub(crate) struct Place {
+    registry: HoldRegistry,
+    path: PathKindOwned,
+    hold: Option<Arc<HoldShared>>,
+}
+
+impl Place {
+    /// The hold is taken.
+    pub(crate) fn taken(&mut self, hold: Arc<HoldShared>) {
+        let mut known = self.registry.0.known.locked();
+        known.retain(|entry| !matches!(entry, Entry::Taking(path) if same(path, &self.path)));
+        known.push(Entry::Taken(hold.clone()));
+        self.hold = Some(hold);
+    }
+}
+
+impl Drop for Place {
+    fn drop(&mut self) {
+        let mut known = self.registry.0.known.locked();
+        known.retain(|entry| match (entry, &self.hold) {
+            (Entry::Taken(other), Some(hold)) => !Arc::ptr_eq(other, hold),
+            (Entry::Taking(path), None) => !same(path, &self.path),
+            _ => true,
+        });
+    }
+}
+
+impl HoldRegistry {
+    /// The program's token on this device. Never logged.
+    pub(crate) fn token(&self) -> HoldToken {
+        self.0.token
+    }
+
+    /// Every hold taken and not dropped.
+    fn taken(&self) -> Vec<Arc<HoldShared>> {
+        let known = self.0.known.locked();
+        let taken = known.iter().filter_map(|entry| match entry {
+            Entry::Taken(hold) => Some(hold.clone()),
+            Entry::Taking(_) => None,
+        });
+        taken.collect()
+    }
+
+    /// Makes a place for a hold on the level at `path`, before it is asked for. One this program lost there is over for
+    /// good.
+    ///
+    /// # Errors
+    ///
+    /// When this program has the level already, or is taking it. A level above or under it is no error.
+    pub(crate) fn take(&self, path: PathKindOwned, level: &str) -> Result<Place, Error> {
+        let again = || Error::User(format!("this program has a hold on {level} already"));
+        let now = crate::rt::now();
+        for hold in self.taken().iter().filter(|hold| same(&hold.path, &path)) {
+            if !hold.give_up(now) {
+                return Err(again());
+            }
+        }
+        let mut known = self.0.known.locked();
+        let taking = |entry: &Entry| matches!(entry, Entry::Taking(other) if same(other, &path));
+        if known.iter().any(taking) {
+            return Err(again());
+        }
+        known.push(Entry::Taking(path.clone()));
+        drop(known);
+        Ok(Place {
+            registry: self.clone(),
+            path,
+            hold: None,
+        })
+    }
+
+    /// Whether a request of `kind` to `path` may go out: a call or write that reaches a level whose hold was lost is
+    /// refused, unless another hold taken since covers it.
+    pub(crate) fn allow(
+        &self,
+        path: &[ResourceIndex],
+        kind: &RequestKindOwned,
+    ) -> Result<(), Error> {
+        let mut reached = self.taken();
+        reached.retain(|hold| hold.path().is_some_and(|held| reaches(held, path, kind)));
+        if reached.is_empty() {
+            return Ok(());
+        }
+        let now = crate::rt::now();
+        let mut lost = None;
+        for hold in reached {
+            match hold.check(now) {
+                Ok(()) => return Ok(()),
+                Err(e) => lost = Some(e),
+            }
+        }
+        lost.map_or(Ok(()), |e| Err(Error::HoldLost(Box::new(e))))
+    }
+}
+
+/// Whether both name the same level the same way.
+fn same(a: &PathKindOwned, b: &PathKindOwned) -> bool {
+    if let (PathKindOwned::Absolute { path: a }, PathKindOwned::Absolute { path: b }) = (a, b) {
+        return a == b;
+    }
+    matches!((a.to_ww_bytes_owned(), b.to_ww_bytes_owned()), (Ok(a), Ok(b)) if a == b)
+}
+
+/// Whether a request of `kind` to `path` acts on something at or under the level `held`.
+fn reaches(held: &[ResourceIndex], path: &[ResourceIndex], kind: &RequestKindOwned) -> bool {
+    let several = |idx: &MultiIndexOwned, in_each: &Option<ResourceIndex>| {
+        // its items are at `path`, an index and, over an array of traits, the resource in each
+        path.starts_with(held)
+            || match held.strip_prefix(path) {
+                Some([index]) => holds_index(idx, index),
+                Some([index, id]) => in_each.as_ref() == Some(id) && holds_index(idx, index),
+                _ => false,
+            }
+    };
+    match kind {
+        RequestKindOwned::Call { .. }
+        | RequestKindOwned::Write { .. }
+        | RequestKindOwned::SinkWrite { .. }
+        | RequestKindOwned::SinkWriteUnits { .. } => path.starts_with(held),
+        RequestKindOwned::MultiCall {
+            multi_idx,
+            in_each_array_id,
+            ..
+        }
+        | RequestKindOwned::MultiWrite {
+            multi_idx,
+            in_each_array_id,
+            ..
+        } => several(multi_idx, in_each_array_id),
+        // applies what was staged at and under the path
+        RequestKindOwned::Commit => path.starts_with(held) || held.starts_with(path),
+        RequestKindOwned::At { kind, .. } => reaches(held, path, kind),
+        _ => false,
+    }
+}
+
+fn holds_index(indices: &MultiIndexOwned, index: &ResourceIndex) -> bool {
+    let number = index.get().0;
+    match indices {
+        MultiIndexOwned::Range(range) => (range.start.0..range.end.0).contains(&number),
+        MultiIndexOwned::List(list) => list.contains(index),
+        MultiIndexOwned::Mask32(mask) => mask.checked_shr(number).is_some_and(|m| m & 1 == 1),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use wire_weaver::shrink_wrap::UNib32;
+    use wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned;
+    use ww_client_server::{MultiArgsOwned, resource_path};
+
+    const TIME: Millis<u32> = Millis::new(500);
+
+    fn at(path: &[u32]) -> PathKindOwned {
+        let path = path.iter().map(|n| ResourceIndex::new(UNib32(*n)));
+        PathKindOwned::Absolute {
+            path: path.collect(),
+        }
+    }
+
+    fn hold(registry: &HoldRegistry, path: &[u32], taken: StdInstant) -> Place {
+        let mut place = registry.take(at(path), "supply[1]").expect("free");
+        let hold = HoldShared::new(at(path), "supply[1]".into(), TIME, taken);
+        place.taken(Arc::new(hold));
+        place
+    }
+
+    fn alone(taken: StdInstant) -> HoldShared {
+        HoldShared::new(at(&[0]), "motor".into(), TIME, taken)
+    }
+
+    fn write() -> RequestKindOwned {
+        RequestKindOwned::Write {
+            data: TailBytesOwned(vec![1]),
+        }
+    }
+
+    fn write_each(indices: MultiIndexOwned) -> RequestKindOwned {
+        RequestKindOwned::MultiWrite {
+            multi_idx: indices,
+            in_each_array_id: Some(resource_path([0])[0]),
+            multi_data: MultiArgsOwned::Same(vec![1]),
+        }
+    }
+
+    /// A time as far back that a hold taken then is over.
+    fn long_ago() -> StdInstant {
+        crate::rt::now()
+            .checked_sub(Duration::from_millis(600))
+            .expect("the clock reaches back that far")
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_lost_hold_refuses_what_acts_on_its_level() {
+        let registry = HoldRegistry::default();
+        let _lost = hold(&registry, &[1, 1], long_ago());
+        let refused = |path: &[ResourceIndex], kind| {
+            matches!(registry.allow(path, &kind), Err(Error::HoldLost(_)))
+        };
+        assert!(refused(&resource_path([1, 1, 0]), write()));
+        assert!(!refused(&resource_path([1, 0, 0]), write()));
+        assert!(!refused(&resource_path([1, 1, 0]), RequestKindOwned::Read));
+        assert!(refused(&[], RequestKindOwned::Commit));
+        assert!(!refused(&resource_path([0]), RequestKindOwned::Commit));
+
+        let supply = resource_path([1]);
+        let range =
+            |r: std::ops::Range<u32>| MultiIndexOwned::Range(UNib32(r.start)..UNib32(r.end));
+        assert!(refused(&supply, write_each(range(0..2))));
+        assert!(!refused(&supply, write_each(range(0..1))));
+        assert!(refused(&supply, write_each(MultiIndexOwned::Mask32(0b10))));
+        assert!(!refused(&supply, write_each(MultiIndexOwned::Mask32(0b01))));
+        let list = MultiIndexOwned::List(resource_path([3, 1]).to_vec());
+        assert!(refused(&supply, write_each(list)));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_hold_taken_again_opens_the_level() {
+        let registry = HoldRegistry::default();
+        let lost = hold(&registry, &[0], long_ago());
+        let path = resource_path([0, 0]);
+        assert!(registry.allow(&path, &write()).is_err());
+        let open = hold(&registry, &[0], crate::rt::now());
+        assert!(registry.allow(&path, &write()).is_ok());
+        drop(open);
+        assert!(registry.allow(&path, &write()).is_err());
+        drop(lost);
+        assert!(registry.allow(&path, &write()).is_ok());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_program_holds_a_level_once() {
+        let registry = HoldRegistry::default();
+        let now = crate::rt::now();
+        let taking = registry.take(at(&[1, 0]), "supply[0]").expect("free");
+        assert!(registry.take(at(&[1, 0]), "supply[0]").is_err());
+        drop(taking);
+        let open = hold(&registry, &[1, 0], now);
+        assert!(registry.take(at(&[1, 0]), "supply[0]").is_err());
+        // a level above and another element are places of their own
+        let _above = hold(&registry, &[], now);
+        let _beside = hold(&registry, &[1, 1], now);
+        drop(open);
+        assert!(registry.take(at(&[1, 0]), "supply[0]").is_ok());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_hold_taken_in_its_place_ends_a_lost_one_for_good() {
+        let registry = HoldRegistry::default();
+        let lost = hold(&registry, &[0], long_ago());
+        let _open = hold(&registry, &[0], crate::rt::now());
+        let lost = lost.hold.as_ref().expect("taken");
+        // the answer to a late sign of the lost one is about the new one
+        lost.fed(crate::rt::now(), &HoldStateOwned::Held);
+        assert!(lost.is_over());
+        assert!(lost.check(crate::rt::now()).is_err());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn an_answer_keeps_a_hold_from_when_it_was_asked() {
+        let taken = crate::rt::now();
+        let hold = alone(taken);
+        let sent = taken + Duration::from_millis(400);
+        hold.fed(sent, &HoldStateOwned::Held);
+        assert!(hold.check(taken + Duration::from_millis(899)).is_ok());
+        let lost = hold.check(taken + Duration::from_millis(900));
+        let lost = lost.expect_err("the time is over");
+        assert!(matches!(lost.why(), HoldLoss::Silent { time } if *time == TIME));
+        // silent, but the device still answers that it holds: the clock of the device decides
+        hold.fed(taken + Duration::from_millis(800), &HoldStateOwned::Held);
+        assert!(hold.check(taken + Duration::from_millis(900)).is_ok());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_lost_hold_says_when_and_why() {
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        let hold = alone(crate::rt::now());
+        hold.fed(crate::rt::now(), &HoldStateOwned::NotHeld);
+        tokio::time::sleep(Duration::from_millis(250)).await;
+        // what comes later doesn't open it again
+        hold.fed(crate::rt::now(), &HoldStateOwned::Held);
+        let lost = hold.check(crate::rt::now()).expect_err("not held");
+        assert_eq!(
+            lost.to_string(),
+            "the hold on motor was lost 250ms ago: the device knows no such hold, it restarted or another program \
+             took the level"
+        );
+    }
+}

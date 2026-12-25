@@ -1,0 +1,161 @@
+//! The claim that goes with a hold on a level with `#[claim]` (SRV-34): the claim says who else may write, the hold
+//! what happens when this program is gone. Claims live in the ww hub, so a direct link takes none.
+
+use super::run_on_loop;
+use crate::client::prepared_connection::Reconnect;
+use crate::connection_event::{ConnectionState, Route};
+use crate::event_loop::command::Command;
+use crate::hub::HubClient;
+use crate::{CallError, Error};
+use std::sync::Weak;
+use tokio::sync::oneshot;
+use tracing::{debug, warn};
+use wire_weaver::shrink_wrap::UNib32;
+use ww_client_server::ResourceIndex;
+use ww_error::{CommonErrorOwned, DetailOwned, RawCommonErrorOwned};
+use ww_hub_api::ClaimErrorOwned;
+
+/// The claim to take with a hold, at the level's place in the device's own API.
+pub(crate) struct ClaimTarget {
+    reconnect: Weak<Reconnect>,
+    path: Vec<UNib32>,
+}
+
+/// A claim being taken.
+pub(super) struct Claiming {
+    /// Starts it.
+    pub(super) start: Command,
+    /// Whether nobody else has the claim.
+    pub(super) taken: oneshot::Receiver<Result<(), Error>>,
+    /// The claim is released once this is dropped.
+    pub(super) held: oneshot::Sender<()>,
+}
+
+impl ClaimTarget {
+    pub(crate) fn new(reconnect: Weak<Reconnect>, path: &[ResourceIndex]) -> Self {
+        ClaimTarget {
+            reconnect,
+            path: path.iter().map(|n| n.get()).collect(),
+        }
+    }
+
+    /// Takes it for the program `who`.
+    pub(super) fn take(self, who: String) -> Claiming {
+        let (taken_tx, taken) = oneshot::channel();
+        let (held, released) = oneshot::channel();
+        Claiming {
+            start: run_on_loop(move || self.keep(who, taken_tx, released)),
+            taken,
+            held,
+        }
+    }
+
+    /// Holds the claim until `released` closes, and takes it again when the link reaches a hub anew: a new hub knows
+    /// no claims, and a direct link had none.
+    async fn keep(
+        self,
+        who: String,
+        taken: oneshot::Sender<Result<(), Error>>,
+        mut released: oneshot::Receiver<()>,
+    ) {
+        let Some(mut state) = self.reconnect.upgrade().map(|r| r.state.clone()) else {
+            _ = taken.send(Err(Error::Disconnected));
+            return;
+        };
+        let through_hub = is_through_hub(&state.borrow_and_update());
+        let mut held = None;
+        if through_hub {
+            match self.claim(&who).await {
+                Ok(claimed) => held = claimed,
+                Err(e) => {
+                    _ = taken.send(Err(e));
+                    return;
+                }
+            }
+        }
+        _ = taken.send(Ok(()));
+        loop {
+            tokio::select! {
+                _ = &mut released => break,
+                changed = state.changed() => if changed.is_err() { break },
+            }
+            let through_hub = is_through_hub(&state.borrow_and_update());
+            if !through_hub {
+                continue;
+            }
+            match self.claim(&who).await {
+                // the same hub gives this program a second one: the first goes once the second is there
+                Ok(Some(new)) => {
+                    if let Some(old) = held.replace(new) {
+                        old.release().await;
+                    }
+                }
+                Ok(None) => {}
+                Err(e) => warn!("the hold goes on without its claim: {e}"),
+            }
+        }
+        if let Some(claimed) = held {
+            claimed.release().await;
+        }
+    }
+
+    /// `Ok(None)`: the hub can't give one out, but nobody else has one either.
+    async fn claim(&self, who: &str) -> Result<Option<Claimed>, Error> {
+        let Some(reconnect) = self.reconnect.upgrade() else {
+            return Err(Error::Disconnected);
+        };
+        let Some(key) = reconnect.device_key() else {
+            return Ok(None);
+        };
+        let hub = match crate::device_move::connect_hub(reconnect.config()).await {
+            Ok(hub) => hub,
+            Err(e) => {
+                warn!("no claim with the hold: {e}");
+                return Ok(None);
+            }
+        };
+        let claim = hub
+            .claims()
+            .claim(key, self.path.clone(), who.to_owned(), None)
+            .call()
+            .await;
+        match claim {
+            Ok(id) => Ok(Some(Claimed { hub, id })),
+            Err(CallError::Device(
+                ClaimErrorOwned::InUse { claim } | ClaimErrorOwned::Overlap { claim },
+            )) => {
+                let by = DetailOwned::text(&crate::hub::describe_claim(&claim));
+                let in_use: RawCommonErrorOwned = CommonErrorOwned::InUse { by };
+                Err(Error::Common(in_use.into()))
+            }
+            Err(e) => {
+                warn!("no claim with the hold: {e:?}");
+                Ok(None)
+            }
+        }
+    }
+}
+
+fn is_through_hub(state: &ConnectionState) -> bool {
+    matches!(
+        state,
+        ConnectionState::Connected {
+            route: Route::Hub,
+            ..
+        }
+    )
+}
+
+struct Claimed {
+    hub: HubClient,
+    id: u32,
+}
+
+impl Claimed {
+    async fn release(self) {
+        if let Err(e) = self.hub.claims().release(self.id).call().await {
+            // the hub frees it once this program's last connection closes
+            debug!("the claim of a hold is not released: {e:?}");
+        }
+    }
+}

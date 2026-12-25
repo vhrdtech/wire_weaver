@@ -245,7 +245,7 @@ async fn give(config: &crate::config::ValidatedConfig, key: &str) -> Result<Give
 /// The hub the config reached it at, connected as the same client the tunnel is, so that the tunnel doesn't count as
 /// another program's.
 #[cfg(feature = "hub")]
-async fn connect_hub(
+pub(crate) async fn connect_hub(
     config: &crate::config::ValidatedConfig,
 ) -> Result<crate::hub::HubClient, MoveError> {
     use crate::config::ConfigPiece;

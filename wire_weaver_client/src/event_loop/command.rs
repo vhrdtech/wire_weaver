@@ -194,6 +194,9 @@ pub enum Command {
         trace_event_tx: mpsc::UnboundedSender<TraceEvent>,
     },
 
+    /// Runs this on the event loop's runtime, connected or not: it starts a task there (a hold's feeder, SRV-118).
+    Run(Box<dyn FnOnce() + Send>),
+
     /// Report the link to a tap of `tap` from now on, or to none: what [ClientConfig::tap](crate::ClientConfig::tap)
     /// sets at connect, for a link that runs already (the hub taps a device only while a capture of it exists). The
     /// new tap first gets the link's newest session and, once set up, [LinkEvent::LinkReady](ww_tap::LinkEvent); a
@@ -257,6 +260,11 @@ impl Command {
                     .send(crate::event_loop::live_back::DirectMove::NotLive(
                         "not connected".into(),
                     ))
+            }
+            Command::Run(start) => {
+                if crate::rt::can_spawn().is_ok() {
+                    start();
+                }
             }
             // dropped: a registration's sender closes, so its waiter sees the event loop gone
             Command::OnStreamEvent { .. }

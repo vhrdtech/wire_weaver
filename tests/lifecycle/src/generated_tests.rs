@@ -2,7 +2,7 @@
 //! `ww_device::lifecycle` does; the last ones put it behind a device's link and holds, on a clock set by hand.
 
 use crate::engine_tests::{BlockingServer, blocking_link_up, blocking_server, hold, receive, take};
-use crate::generated_server::{Machine, api_impl};
+use crate::generated_server::{Machine, Rack, api_impl, rack_impl};
 use lifecycle_api::Percent;
 use wire_weaver::lifecycle::{
     CheckError, Event, GoingDown, HoldRule, Instant, Levels, Place, ResetCause, Start, Step,
@@ -17,7 +17,7 @@ use ww_client_server::stream::StreamCursor;
 use ww_client_server::timed::AT_ONCE;
 use ww_client_server::{
     ErrorOwned, EventKindOwned, EventOwned, MultiArgs, MultiIndex, PathKind, Priority, Request,
-    RequestKind, err_seq, resource_path,
+    RequestKind, StreamSideband, err_seq, resource_path,
 };
 use ww_device::ww_link::Message;
 use ww_si::Millis;
@@ -32,6 +32,7 @@ const HOME: u32 = 3;
 const PLAN: u32 = 4;
 const BRAKE: u32 = 5;
 const LAMP: u32 = 6;
+const SWEEP: u32 = 7;
 const LASER: u32 = 2;
 const POWER: u32 = 0;
 const HEAD: u32 = 1;
@@ -196,10 +197,28 @@ fn a_required_level_takes_nothing_without_a_hold() {
     write(&mut m, [AXIS, 0, BRAKE, 0], &true).unwrap();
     let ran = ["axis[0].jog", "axis[0].home", "axis[0].brake.released true"];
     assert_eq!(m.ran(), ran);
-    // each element is held by itself, and one past the places never is
+    // each element is held by itself
     assert_eq!(serve(&mut m, [AXIS, 1, JOG], CALL), needs_hold);
-    assert_eq!(serve(&mut m, [AXIS, 2, JOG], CALL), needs_hold);
     assert!(m.ran().is_empty());
+}
+
+/// An axis without a place refuses what one on its way to the safe state refuses, and says how to change that.
+#[test]
+fn an_element_without_a_place_only_reads() {
+    let mut m = Machine::new();
+    let no_place = Err(err_seq::HOLD_LEVEL);
+    assert_eq!(serve(&mut m, [AXIS, 2, JOG], CALL), no_place);
+    assert_eq!(write(&mut m, [AXIS, 2, SPEED], &percent(5)), no_place);
+    assert_eq!(write(&mut m, [AXIS, 2, INVERTED], &true), no_place);
+    assert_eq!(serve(&mut m, [AXIS, 2, SWEEP], OPEN), no_place);
+    assert_eq!(serve(&mut m, [AXIS, 2, PLAN], open_sink()), no_place);
+    assert!(m.ran().is_empty());
+    serve(&mut m, [AXIS, 2, SPEED], RequestKind::Read).unwrap();
+
+    let refusal = event(&mut m, &request([AXIS, 2, JOG], CALL)).unwrap();
+    let e = format!("{:?}", refusal.result.unwrap_err());
+    let reason = "element 2 has no place, raise `hold_elements`";
+    assert!(e.contains(reason), "{e}");
 }
 
 #[test]
@@ -231,7 +250,7 @@ fn each_element_of_a_multi_request_passes_the_gate() {
         sites.push(item.map_err(|e| e.err_seq.0));
     }
     let needs_hold = Err(err_seq::HOLD_REQUIRED);
-    assert_eq!(sites, [Ok(()), needs_hold, needs_hold]);
+    assert_eq!(sites, [Ok(()), needs_hold, Err(err_seq::HOLD_LEVEL)]);
     assert_eq!(m.ran(), ["axis[0].jog"]);
 }
 
@@ -269,6 +288,61 @@ fn a_shared_handler_passes_the_gate() {
     m.lifecycle_gate().set_held(place(AXIS_0_PLACE), true);
     home().unwrap();
     assert_eq!(m.ran(), ["axis[0].home"]);
+}
+
+const OPEN: RequestKind<'static> = RequestKind::StreamOpen {
+    resume: None,
+    max_age: None,
+    raw: false,
+    args: TailBytes(&[]),
+};
+
+/// The open of a credit sink's session 1.
+fn open_sink() -> RequestKind<'static> {
+    RequestKind::StreamOpen {
+        resume: Some(StreamCursor {
+            session: UVlq32(1),
+            pos: UVlq64(0),
+        }),
+        max_age: None,
+        raw: false,
+        args: TailBytes(&[]),
+    }
+}
+
+/// A stream that actuates and a sink start nothing without the hold or while the level goes to its safe state. What
+/// ends one is taken.
+#[test]
+fn streams_and_sinks_open_only_under_the_hold() {
+    let mut m = Machine::new();
+    let user = || RequestKind::StreamSideband {
+        sideband: StreamSideband::User(UNib32(3)),
+    };
+    let close = || RequestKind::StreamSideband {
+        sideband: StreamSideband::Close,
+    };
+    let refuses_all = |m: &mut Machine, site: u32| {
+        assert_eq!(serve(m, [AXIS, 0, SWEEP], OPEN), Err(site));
+        assert_eq!(serve(m, [AXIS, 0, SWEEP], user()), Err(site));
+        assert_eq!(serve(m, [AXIS, 0, PLAN], open_sink()), Err(site));
+        assert_eq!(serve(m, [AXIS, 0, PLAN], user()), Err(site));
+        assert!(m.ran().is_empty());
+        assert!(!m.plan[0].is_open());
+    };
+    refuses_all(&mut m, err_seq::HOLD_REQUIRED);
+
+    m.lifecycle_gate().set_held(place(AXIS_0_PLACE), true);
+    serve(&mut m, [AXIS, 0, SWEEP], OPEN).unwrap();
+    serve(&mut m, [AXIS, 0, PLAN], open_sink()).unwrap();
+    assert_eq!(m.ran(), ["axis[0].sweep", "axis[0].plan Open"]);
+    m.forget(place(AXIS_0_PLACE));
+
+    m.lifecycle_gate().set_held(place(AXIS_0_PLACE), false);
+    m.lifecycle_gate().set_acting(place(AXIS_0_PLACE), true);
+    refuses_all(&mut m, err_seq::HOLD_IN_USE);
+    let _ = serve(&mut m, [AXIS, 0, SWEEP], close());
+    let _ = serve(&mut m, [AXIS, 0, PLAN], close());
+    assert_eq!(m.ran(), ["axis[0].sweep closed", "axis[0].plan Close"]);
 }
 
 #[test]
@@ -385,6 +459,16 @@ fn each_event_has_its_safe_values() {
     assert_eq!(safe_values(&m, LASER_PLACE, down), power(0));
     // no `start`: nothing is written then
     assert!(safe_values(&m, LASER_PLACE, START).is_empty());
+}
+
+/// A place whose element the device doesn't have is passed over: a write there would only be noted as failed.
+#[test]
+fn an_absent_element_has_no_safe_value() {
+    let mut m = Machine::new();
+    assert_eq!(safe_values(&m, AXIS_1_PLACE, Event::Lost).len(), 1);
+    m.axes = 1;
+    assert!(safe_values(&m, AXIS_1_PLACE, Event::Lost).is_empty());
+    assert_eq!(safe_values(&m, AXIS_0_PLACE, Event::Lost).len(), 1);
 }
 
 #[test]
@@ -507,19 +591,10 @@ fn a_lost_holds_staged_value_is_never_applied() {
 fn a_lost_holds_late_sink_item_is_not_taken() {
     let mut d = Device::new();
     d.take_axis(0, 1, "first");
-    let open = RequestKind::StreamOpen {
-        resume: Some(StreamCursor {
-            session: UVlq32(1),
-            pos: UVlq64(0),
-        }),
-        max_age: None,
-        raw: false,
-        args: TailBytes(&[]),
-    };
-    d.send(&request([AXIS, 0, PLAN], open));
+    d.send(&request([AXIS, 0, PLAN], open_sink()));
     let item = |pos, data| request([AXIS, 0, PLAN], RequestKind::sink_write(1, pos, data));
     d.send(&item(0, &[5]));
-    assert_eq!(d.machine.ran(), ["axis[0].plan [5]"]);
+    assert_eq!(d.machine.ran(), ["axis[0].plan Open", "axis[0].plan [5]"]);
 
     d.lose_the_holder();
     assert_eq!(d.machine.ran(), ["axis[0].speed 0"]);
@@ -528,4 +603,39 @@ fn a_lost_holds_late_sink_item_is_not_taken() {
     d.take_axis(0, 2, "second");
     d.send(&item(1, &[6]));
     assert!(d.machine.ran().is_empty());
+}
+
+/// The hold on the bay covers its slots with a place. The one without takes no write, so it needs no safe value.
+#[test]
+fn a_hold_over_an_array_leaves_out_elements_without_a_place() {
+    const BAY: u32 = 0;
+    const SLOT: u32 = 0;
+    const POWER: u32 = 0;
+    // two slots, then the bay over them
+    assert_eq!(rack_impl::PLACES, 3);
+    let mut rack = Rack::new(percent(1));
+    let mut server = blocking_server(rack.holds);
+    blocking_link_up(&mut server, &mut rack, 100);
+    let set_all = |server: &mut BlockingServer, rack: &mut Rack| {
+        let data = bytes(&percent(50));
+        for slot in 0..3 {
+            let kind = RequestKind::Write {
+                data: TailBytes(&data),
+            };
+            let bytes = &request([BAY, SLOT, slot, POWER], kind);
+            receive(server, rack, 100, &Message::Data { channel: 0, bytes });
+        }
+    };
+    set_all(&mut server, &mut rack);
+    assert_eq!(rack.power, [percent(1); 3], "nobody holds the bay");
+
+    let bytes = &hold(1, &[BAY], &take(1, "first"));
+    let message = Message::Data { channel: 0, bytes };
+    receive(&mut server, &mut rack, 100, &message);
+    set_all(&mut server, &mut rack);
+    assert_eq!(rack.power, [percent(50), percent(50), percent(1)]);
+
+    server.poll_timed(Instant::from_millis(1100), &mut rack);
+    assert_eq!(rack.power, [percent(0), percent(0), percent(1)]);
+    assert!(!rack.lifecycle_gate().any_held());
 }

@@ -86,6 +86,9 @@ trait Axis {
     ww_impl!(brake: Brake);
     #[lifecycle(none = "indication only")]
     ww_impl!(lamp: Led);
+    /// Sweeps over the whole way while it is open.
+    #[effect(actuate)]
+    stream!(sweep: u8);
 }
 
 /// The brake of an axis.
@@ -106,4 +109,25 @@ trait Laser {
     property!(rw power: Percent);
     /// The head, when one is plugged in.
     mount!(head);
+}
+
+/// A rack: a hold over an array with more elements than places.
+#[ww_api_root]
+trait Rack {
+    #[lifecycle(hold = required, time = "1 s")]
+    ww_impl!(bay: Bay);
+}
+
+/// The slots of a rack.
+#[ww_trait]
+trait Bay {
+    ww_impl!(slot[]: Slot);
+}
+
+/// One slot. It declares no effect: the safe value alone says that the power matters.
+#[ww_trait]
+trait Slot {
+    /// Heater power
+    #[safe(Percent::bounded(0))]
+    property!(rw power: Percent);
 }

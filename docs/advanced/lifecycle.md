@@ -472,8 +472,26 @@ the hold time instead of at once.
 A device whose API declares nothing has no code and no data for holds. With a declaration, the firmware has the table,
 the code that keeps it, and the declared values.
 
-<!-- GAP(SRV-118): measured flash and RAM of the holds, per level and for the holder's own values, and the 0 bytes of
-     an API without a declaration, from docs/generated/measured/ -->
+The numbers below come from Cortex-M0+ builds of `examples_mcu/mcu_qemu` (`thumbv6m-none-eabi`) at the firmware's profile
+`fw-z` (`opt-level = "z"`), for a `blocking::Server` and for an async one. Each row is the difference between two
+images: the first column is flash, the second static memory.
+
+--8<-- "docs/generated/measured/holds_commit.txt"
+
+```console
+--8<-- "docs/generated/measured/holds.txt:2:12"
+```
+
+??? note "At `fw-3`"
+
+    ```console
+    --8<-- "docs/generated/measured/holds.txt:14:24"
+    ```
+
+The first row is a firmware that has the feature `lifecycle` on and declares no level. Leave the feature off there, and
+it adds 0 bytes. The first level brings the code that keeps the table, takes the requests and runs the actions, so it
+costs by far the most. Set the second parameter of `Holds` to 0 to save the room for the holder's values. The device
+then refuses them.
 
 ## Where to go next
 

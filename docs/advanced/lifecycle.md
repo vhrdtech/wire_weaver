@@ -126,8 +126,10 @@ What the declaration means for the levels under it depends on whether they have 
 ## Choosing the hold time
 
 The hold time is a promise: the output is off that long after the last sign of life, plus the time the steps take.
-Start from what the output can do in that time, and then check that the [[medium]] can keep up. The client gives three
-signs in each hold time, so two may get lost.
+Start from what the output can do in that time, and then check that the [[medium]] can keep up.
+
+The client gives a sign every quarter of the hold time, so two in a row may get lost. For that, the hold time has to be
+at least four times the slowest round trip to the device and back.
 
 | Medium | Advice for the time | Why |
 |---|---|---|
@@ -273,6 +275,11 @@ too, leave out `auto_feed()` and give the sign from the loop that does the work:
 which says when and why the hold ended. Reading still works. Nothing turns on again by itself: the program has to
 take a new hold and switch the output on.
 
+This refusal is a help to the program and no protection. It comes from the client that took the hold, as long as the
+program keeps the `Hold`, and only for calls and writes whose path the client knows. A request that names a trait by
+its global id goes out, and so does the opening of a stream. The device decides about these: it refuses them where the
+hold is required, and takes them where it is optional.
+
 ### From Python
 
 In Python a hold is a `with` block. Leaving the block ends the hold in order, and an exception counts as a loss:
@@ -319,7 +326,7 @@ The device takes these steps in this order:
 
 1. It drops the writes and calls that still wait for the level, such as [[timed requests|timed request]] and values
    that wait for a [[commit]], whichever program sent them. A dropped request is answered with `InUse`. A queued "on"
-   can therefore not undo the safe state.
+   can therefore not undo the safe state. It also closes the open [[credit sinks]] of the level.
 2. It goes through the levels, children before their parent. A motor ramps down before its supply goes off. A start
    runs the other way round.
 3. In each level it runs the steps, then writes the holder's own values, and then the declared values.
@@ -338,7 +345,7 @@ With several programs on one device, these rules apply:
 | The holder takes a level above or under its own | Both holds stand, and each ends by itself. |
 | Another program writes to a held level | The device takes the write. Only a claim refuses it. |
 | Another program writes after the safe state | Taken where the hold is optional, refused where it is required. |
-| Any program calls a method with the effect `reset` | Refused while any hold is open, also to the holder: to restart or update the device, it ends its hold first. |
+| Any program calls a method with the effect `reset` | Refused while any hold is open, also to the holder: to restart or update the device, it ends its hold first. A call into a mount slot is not refused. |
 
 ## What a person may change
 
@@ -368,7 +375,15 @@ These faults are not covered:
 - **A firmware that hangs.** The code that ends the hold doesn't run either. A watchdog has to reset the device.
 - **A handler that takes longer than the hold time.** One server runs the handlers and ends the holds, so on a device
   with one server the safe state waits until the handler returns. Keep handlers short: start long work, and answer it
-  later with a [deferred](../api/methods.md#deferred) method.
+  later with a [deferred](../api/methods.md#deferred) method. A send that gets stuck is no such case: the device drops
+  that link and goes on.
+- **What a handler has already taken.** Items in a buffer of the driver and a stream that it started go on. Stop them
+  in the steps, or in the handler that gets the safe value.
+- **What is behind a [[mount slot]].** A hold doesn't reach the device that is mounted there: take a hold on that
+  device's own level. The parent also lets a stream in the slot open without a hold, and it doesn't refuse a call with
+  the effect `reset` into the slot while a hold is open.
+- **Arrays of a server that forwards to a [[local trait]].** Credit sinks under such an array stay open at the end of a
+  hold, and the safe values also go to elements that the device doesn't have.
 - **A failed output stage.** The device writes "off" to a transistor that no longer opens.
 - **Wrong values from a program that is alive.** The signs of life arrive, so the device sees no reason to act.
 - **A main loop that hangs while the library gives the signs.** Give them from the loop itself to cover it.

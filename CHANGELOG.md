@@ -11,6 +11,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- A CAN node on an STM32 waits before it returns from bus-off, longer while the fault stays (TR-46). See `wire_weaver_can_mcan`.
+
 ## [0.22.0] - 2026-12-25
 
 - A CAN node on an STM32 no longer loses requests while it sends or runs a handler (TR-45). See `wire_weaver_can_mcan`.

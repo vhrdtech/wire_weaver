@@ -240,6 +240,23 @@ Two things are outside this count:
 - A call that the node answers later, from a deferred [[handler]], takes its room until the answer comes. With a small
   `rx_frames`, such a call holds back the ones after it.
 
+## Bus-off
+
+A CAN controller counts the errors of the frames it sends. After too many of them it goes [[bus-off]]: it leaves the bus
+so that it can't disturb the other nodes. The usual causes are a short between the wires, a broken wire, and a node
+with another bit rate.
+
+The firmware decides when the controller returns. Returning at once is a poor choice while the fault is still there:
+the node then sends damaged frames without a pause, about 600 times per second in a test with a shorted bus.
+
+`wire_weaver_can_mcan` therefore waits. The first wait is 10 ms. Each further bus-off doubles it, up to 200 ms. After
+one second without a bus-off the next wait is 10 ms again. A short disturbance costs little time that way, and
+after a long one the node is back within about 200 ms. In a test with 18 shorts of up to 2 s, an STM32G0B1 went bus-off
+54 times with these waits, and about 4000 times when it returned at once.
+
+A firmware sets other waits with `McanCan::with_bus_off_recovery`, and reads how often the controller went bus-off with
+`McanCan::take_bus_offs`. A count that keeps growing points to the wiring.
+
 ## Discovery
 
 Discovery (CBUS-2) gives a bus plug-and-play node ids, a list of the nodes that are there, and a way to change the

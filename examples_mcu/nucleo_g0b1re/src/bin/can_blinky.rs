@@ -141,7 +141,6 @@ async fn main(_spawner: embassy_executor::Spawner) {
         &mut can,
         &[CanFilter::to_node(own), CanFilter::ALL]
     ));
-    can.set_automatic_bus_off_recovery(true);
     let can = unwrap!(can.into_normal().map_err(|(e, _)| e));
     let can = CAN.init(McanCan::new(can, TxFormat::Classic, RX_QUEUE.take()));
     // SAFETY: both handlers below only call the driver's interrupt handler

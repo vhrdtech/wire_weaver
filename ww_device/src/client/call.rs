@@ -287,6 +287,8 @@ fn submit_hold<'p>(
         .min(u32::try_from(buf.len()).unwrap_or(u32::MAX));
     let len = super::hold::write_request(buf, 1, path, op, max)?;
     let range: Range<usize> = SEQ_ROOM..SEQ_ROOM + len;
+    // a slow call must not hold back a sign of life
+    room.slot.jump_queue();
     Ok(room.slot.submit(&range, deadline))
 }
 

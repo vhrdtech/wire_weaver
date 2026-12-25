@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use board_sim::line::{End, Line};
 use board_sim::tasks::{Mailbox, SimClock, World};
-use embassy_futures::select::{Either3, select3};
+use embassy_futures::select::{Either, Either3, select, select3};
 use lifecycle_api::{BENCH_FULL_GID, BENCH_WIRE_VERSION};
 use tests_common::blocking_line::{Packets, Sim};
 use wire_weaver::lifecycle::{CheckError, Event, HoldRule, Level, Levels, Place, SafeValue, Step};
@@ -20,7 +20,7 @@ use ww_client_server::hold::{
 };
 use ww_client_server::{ErrorKindDiscriminants, Request, ResourceIndex, resource_path};
 use ww_device::client::blocking::{Buffers, Clock as _};
-use ww_device::client::hold::{DescribeError, HOLD_SLOT_LEN, Holder};
+use ww_device::client::hold::{DescribeError, HOLD_SLOT_LEN, HoldLost, Holder};
 use ww_device::client::{CallError, Client, LINK_MESSAGE_LEN_MAX, Peer};
 use ww_device::lifecycle::Holds;
 use ww_device::{Clock, Instant, Server};
@@ -319,7 +319,7 @@ fn a_hold_is_described_and_ended() {
 
         // an element of an array is a place of its own, a level without a hold has none
         let path = remote.supply(1).hold_path();
-        link.take_hold(me, path, None).await.expect("taken");
+        let _held = link.take_hold(me, path, None).await.expect("taken");
         assert!(holds.gate().is_held(place(2)));
         assert!(!holds.gate().is_held(place(1)));
         let led = link.take_hold(me, resource_path([2]), None).await;
@@ -347,11 +347,11 @@ fn a_blocking_client_holds_a_level() {
         .link()
         .take_hold(Holder::new(7, "remote"), path, None)
         .expect("taken");
-    assert!(matches!(remote.link().feed_hold(&mut hold), Ok(None)));
+    assert_eq!(remote.link().feed_hold(&mut hold), Ok(()), "not due");
 
     world.pass(Duration::from_millis(170));
     let fed = remote.link().feed_hold(&mut hold);
-    assert!(matches!(fed, Ok(Some(HoldState::Held))), "{fed:?}");
+    assert_eq!(fed, Ok(()));
 
     let other = remote
         .link()
@@ -367,8 +367,17 @@ fn a_blocking_client_holds_a_level() {
     world.device().to_host.set_noise(|_| false);
     let fed = remote.link().feed_hold(&mut hold);
     world.device().to_host.set_noise(|_| true);
-    assert!(matches!(fed, Err(CallError::Timeout)), "{fed:?}");
+    assert_eq!(fed, Ok(()), "no answer is no loss yet");
     assert!(hold.is_open(world.now()));
+
+    assert_eq!(remote.link().feed_hold(&mut hold), Ok(()), "the next one");
+
+    // a new link within the hold time
+    remote.link().disconnect();
+    remote.link().reconnect().expect("connected again");
+    world.pass(Duration::from_millis(170));
+    assert_eq!(remote.link().feed_hold(&mut hold), Ok(()));
+    assert!(holds.gate().is_held(place(0)));
 
     let state = remote.link().end_hold(&mut hold, HoldEnd::Closed);
     let Ok(HoldState::Ended { record }) = state else {
@@ -418,7 +427,8 @@ fn one_holder_holds_a_level_and_one_inside_it_another_gets_neither() {
         ));
         assert!(inner.is_open(now.now()));
         assert!(holds.gate().is_held(place(0)), "its own hold stays");
-        link.take_hold(other, output, None)
+        let _other = link
+            .take_hold(other, output, None)
             .await
             .expect("free again");
     });
@@ -479,5 +489,77 @@ fn a_description_longer_than_a_slot_says_so() {
         let path = remote.motor().hold_path();
         let described = remote.link().describe_hold(&path).await;
         assert!(matches!(described, Err(DescribeError::AnswerTooLong)));
+    });
+}
+
+/// A program that stops feeding, as one whose board resets, loses its hold and is told so.
+#[test]
+fn a_blocking_client_that_stops_feeding_loses_its_hold() {
+    let holds = new_holds();
+    let world = Sim::<Packets, Held, _>::with_lifecycle(device_config(), Held, holds);
+    let mut buffers = Buffers::<{ remote_blocking::MESSAGE_LEN }>::new();
+    let mut remote = remote_blocking::Remote::connect(
+        world.line(),
+        world.clone(),
+        remote_blocking::link_config(token),
+        &mut buffers,
+    )
+    .expect("connect");
+    let path = remote.motor().hold_path();
+    let me = Holder::new(7, "remote");
+    let mut hold = remote.link().take_hold(me, path, None).expect("taken");
+
+    world.pass(Duration::from_millis(600));
+    assert!(!holds.gate().is_held(place(0)));
+    assert_eq!(remote.link().feed_hold(&mut hold), Err(HoldLost::Silent));
+    assert_eq!(remote.link().feed_hold(&mut hold), Err(HoldLost::Silent));
+}
+
+#[test]
+fn a_call_without_an_answer_does_not_hold_back_the_signs() {
+    let holds = new_holds();
+    let clock = SimClock::default();
+    let peer: Peer<3, HOLD_SLOT_LEN, SimClock> = Peer::with_clock(clock.clone());
+    let mut world = World::new(&clock);
+    let [holder, held] = Line::default().ends();
+    world.spawn(serve_held(held, clock.clone(), holds));
+    let of_link = clock.clone();
+    let of_peer = &peer;
+    world.spawn(async move {
+        let (tx, rx) = holder.halves();
+        let mut scratch = [0; LINK_MESSAGE_LEN_MAX];
+        // room for one request at a time, as a node of a bus often has
+        let link = of_peer
+            .on_line(remote::link_config(token))
+            .with_in_flight_max(1);
+        let mut client = Client::new(tx, rx, of_link, &mut scratch, [link]);
+        client.run().await
+    });
+    let remote = remote::Remote::new(&peer);
+    let now = clock.clone();
+
+    world.run(async {
+        remote.connected().await;
+        let path = remote.motor().hold_path();
+        let me = Holder::new(7, "remote");
+        let mut hold = remote
+            .link()
+            .take_hold(me, path, None)
+            .await
+            .expect("taken");
+        // `Held` answers no request but those of holds
+        let slow = async {
+            _ = remote
+                .motor()
+                .read_enabled()
+                .with_timeout(Millis::new(1500))
+                .call()
+                .await;
+        };
+        let fed = remote.link().feed_while_held(&mut hold);
+        let over = select(fed, slow).await;
+        assert!(matches!(over, Either::Second(())), "the hold was lost");
+        assert!(hold.is_open(now.now()));
+        assert!(holds.gate().is_held(place(0)));
     });
 }

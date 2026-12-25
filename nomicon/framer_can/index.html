@@ -15496,6 +15496,10 @@ message with a two-byte length instead, <code>0x08 0x00</code>.</p>
 </span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>crc     97 32                 CRC-16/USB of the whole message
 </span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>padding 00                    to 32 bytes
 </span></code></pre></div>
+<p>Padding can also follow a <code>Start</code> or a <code>Continue</code>. Such a piece leaves at least one byte of its message for the <code>End</code>.
+When the rest of a message fits the frame and only the <abbr title="cyclic redundancy check">CRC</abbr>-16 behind it doesn't, the piece ends one or two bytes before
+the frame, and zero bytes fill it. The head has the number of message bytes that remain. If the frame has room for
+all of them, the piece carries all but the last one, and what follows is padding.</p>
 <p>The identifier's head bits repeat those of the frame's first piece: <code>Full</code> of channel 0 for the first frame, <code>End</code>
 of channel 2 for the second. As on classic <abbr title="Controller Area Network">CAN</abbr>, the receiver uses them to tell a message's
 first frame from one that continues it after a change of priority.</p>
@@ -15598,7 +15602,7 @@ therefore sends in request order (<abbr title="transmit FIFO priority, the bxCAN
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798200853">wire_weaver 0.22.1 · 0f861a6 · built 2026-12-25 12:14 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798205533">wire_weaver 0.22.2 · eb9ec74 · built 2026-12-25 13:32 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -15843,8 +15843,35 @@ it was back. After a break of 5 s the boards set up their link again, and the fi
 <p>In a third test, a relay shorted the two wires of the bus for up to 2 s, with 120 Ω at each end. A short stops a
 controller that sends within a few milliseconds: it goes <a aria-describedby="vz-card-term-bus-off-dc46dd" class="vz-ref vz-term" data-vz-card="vz-card-term-bus-off-dc46dd" href="/glossary/#term-bus-off">bus-off</a> and stays off the bus until its firmware starts the recovery.
 The STM32G0B1 waits <a href="../../transport/can/#bus-off">10 ms to 200 ms</a>, longer while the fault stays, and the STM32H725
-100 ms. The usual traffic was back within 195 ms after the end of the short, however long the short was. No answer was
-wrong in any of the tests.</p>
+100 ms. The usual traffic was back within 195 ms after the end of the short, however long the short was.</p>
+<p>In a fourth test, the boards used <a href="../../transport/can/#can-fd"><abbr title="Controller Area Network">CAN</abbr> <abbr title="flexible data rate, as in CAN FD">FD</abbr></a>, with 1 Mbit/s for the start of a frame and
+2 or 5 Mbit/s for its data. In one minute at each data rate, no call timed out, and every call took less than 50 ms.</p>
+<table>
+<thead>
+<tr>
+<th>Calls from</th>
+<th>Classic <abbr title="Controller Area Network">CAN</abbr></th>
+<th><abbr title="Controller Area Network">CAN</abbr> <abbr title="flexible data rate, as in CAN FD">FD</abbr>, 2 Mbit/s</th>
+<th><abbr title="Controller Area Network">CAN</abbr> <abbr title="flexible data rate, as in CAN FD">FD</abbr>, 5 Mbit/s</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The STM32G0B1, calls per second</td>
+<td>336</td>
+<td>471</td>
+<td>449</td>
+</tr>
+<tr>
+<td>The STM32H725, calls per second</td>
+<td>461</td>
+<td>631</td>
+<td>657</td>
+</tr>
+</tbody>
+</table>
+<p>The faster data rate gives hardly more calls here. The messages are short, so other parts of a call take most of its
+time. No answer was wrong in any of the tests.</p>
 <h2 id="what-comes-next">What comes next<a class="headerlink" href="#what-comes-next" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../../api/streams/">Streams</a> explains what streams and sinks are, and how a board serves them.</li>
@@ -15944,7 +15971,7 @@ wrong in any of the tests.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798200853">wire_weaver 0.22.1 · 0f861a6 · built 2026-12-25 12:14 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798205533">wire_weaver 0.22.2 · eb9ec74 · built 2026-12-25 13:32 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -30,7 +30,7 @@ mod time;
 mod tx;
 
 #[cfg(feature = "lifecycle")]
-pub use hold::Feeding;
+pub use hold::{FEEDS_PER_TIME, Feeding};
 pub use requests::{Answer, Expired, LATE_ANSWER, Queued, Requests, Waiting};
 pub use rx::{DeviceAnswer, Dropped, LinkRx, PEER_TIMEOUT, Received, Refused, same_line};
 pub use seq::SeqNumbers;

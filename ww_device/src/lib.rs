@@ -39,6 +39,8 @@ pub mod can;
 pub mod chorus;
 #[cfg(feature = "client")]
 pub mod client;
+#[cfg(feature = "lifecycle")]
+pub mod lifecycle;
 pub mod link;
 pub mod mount;
 pub mod peers;

@@ -251,6 +251,8 @@ This page lists the crates of the root workspace. The first table links each pub
 | [`source_bundle_api`](tests/source_bundle_api) | runtime | Plain wire types that embed their bundle made from the source, other crates' definitions in-line (EVO-89). |
 | [`source_bundle_mount_api`](tests/source_bundle_mount_api) | runtime | An API with a mount slot that embeds its bundle made from the source (EVO-93). |
 | [`source_wire_api`](tests/source_wire_api) | runtime | Plain wire types on a stable wire line whose source_bundle! states it as SOURCE_WIRE (EVO-91). |
+| [`lifecycle`](tests/lifecycle) | runtime | Tests of holds on trait levels and their safe values (API-85, SRV-118) over the simulated link |
+| [`lifecycle_api`](tests/lifecycle_api) | runtime | Test API of tests/lifecycle: levels that can be held, with safe values and steps (API-85, SRV-118) |
 | [`staged`](tests/staged) | runtime | Tests of staged properties and commits (API-66) over the simulated link |
 | [`staged_api`](tests/staged_api) | runtime | Test API of tests/staged: staged properties plain, bounded, fallible, in arrays and behind a cfg (API-66) |
 | [`standalone`](tests/standalone) | runtime | Host-side tests of standalone_api's types through a generated client, where the dependency isn't a wire_weaver API crate (API-60). |

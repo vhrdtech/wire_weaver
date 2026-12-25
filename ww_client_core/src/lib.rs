@@ -20,6 +20,8 @@
 #[cfg(feature = "std")]
 extern crate std;
 
+#[cfg(feature = "lifecycle")]
+mod hold;
 mod requests;
 mod rx;
 mod seq;
@@ -27,6 +29,8 @@ mod store;
 mod time;
 mod tx;
 
+#[cfg(feature = "lifecycle")]
+pub use hold::Feeding;
 pub use requests::{Answer, Expired, LATE_ANSWER, Queued, Requests, Waiting};
 pub use rx::{DeviceAnswer, Dropped, LinkRx, PEER_TIMEOUT, Received, Refused, same_line};
 pub use seq::SeqNumbers;

@@ -603,6 +603,28 @@ impl<
         }
     }
 
+    /// Lets programs hold levels of the API (SRV-118) with `holds`, a `static` of the firmware that every server of
+    /// the device gets. Comes after [with_timed](Server::with_timed) and `with_waiting`. The backend's
+    /// `levels()` has to hand out the generated server; without it every hold is refused.
+    #[cfg(feature = "lifecycle")]
+    pub fn with_lifecycle(
+        self,
+        holds: &'a dyn crate::lifecycle::HoldTable,
+    ) -> Server<'a, Tx, Rx, C, M, N, crate::lifecycle::WithHolds<'a, Q>, H> {
+        Server {
+            link: self.link,
+            out: self.out,
+            rx: self.rx,
+            clock: self.clock,
+            scratch: self.scratch,
+            event_scratch: self.event_scratch,
+            medium: self.medium,
+            timed: crate::lifecycle::WithHolds::new(holds, self.timed),
+            bus: self.bus,
+            peers: self.peers,
+        }
+    }
+
     /// Tag this server with a medium, it is passed to every handler in `wire_weaver::Context`.
     pub fn with_medium<M2: Copy>(self, medium: M2) -> Server<'a, Tx, Rx, C, M2, N, Q, H> {
         Server {
@@ -942,6 +964,25 @@ impl<
             let answers = self.bus.answers();
             let step = if let Some((slot, key, request)) = request.take() {
                 let connection = self.link.connection(slot);
+                #[cfg(feature = "lifecycle")]
+                if Q::HOLDS
+                    && let Some(answer) = self.timed.holds().and_then(|holds| {
+                        holds.arrived(request, connection, now, backend.levels(), self.scratch)
+                    })
+                {
+                    let priority = crate::request_priority(request);
+                    let kind = LinkTable::<Rx::Key, N>::data_kind();
+                    let mut sink = Sink {
+                        link: &mut self.link,
+                        out: &mut self.out,
+                        clock: &self.clock,
+                        later: NoChorus,
+                    };
+                    if !answer.is_empty() {
+                        _ = sink.send_to(Some(slot), kind, priority, answer).await;
+                    }
+                    continue;
+                }
                 match self.timed.arrived(request, connection, self.scratch) {
                     None if Q::TURNS && self.timed.keep(request, connection) => continue,
                     None => Step::session(slot, key.peer(), connection, request),

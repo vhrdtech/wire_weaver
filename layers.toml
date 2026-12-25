@@ -232,6 +232,8 @@ source_bundle_mount_api = { layer = "runtime", no_std = true }
 source_wire_api = { layer = "runtime", no_std = true }
 skipped_root_api = { layer = "runtime", no_std = true }
 snapshot_set = { layer = "runtime" }
+lifecycle = { layer = "runtime" }
+lifecycle_api = { layer = "runtime", no_std = true }
 staged = { layer = "runtime" }
 staged_api = { layer = "runtime", no_std = true }
 standalone = { layer = "runtime" }

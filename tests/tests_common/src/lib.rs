@@ -161,6 +161,17 @@ pub trait TestProcessEventsAsync {
         None
     }
 
+    /// The device's holds (SRV-118): with them, its link answers a program that takes one. `None`, the default: it
+    /// refuses them, as a device without does.
+    fn holds(&self) -> Option<&'static dyn ww_device::lifecycle::HoldTable> {
+        None
+    }
+
+    /// The server's levels, see `WireWeaverAsyncApiBackend::levels`. `None` by default.
+    fn levels(&mut self) -> Option<&mut dyn wire_weaver::lifecycle::Levels> {
+        None
+    }
+
     /// A global trait path into a module the server serves in process (SRV-82): see
     /// `WireWeaverAsyncApiBackend::global_into_mount`. `None` by default.
     fn global_into_mount<'b>(&self, request: &[u8], buf: &'b mut [u8]) -> Option<&'b [u8]> {
@@ -540,6 +551,14 @@ trait Process {
         None
     }
 
+    fn holds(&self) -> Option<&'static dyn ww_device::lifecycle::HoldTable> {
+        None
+    }
+
+    fn levels(&mut self) -> Option<&mut dyn wire_weaver::lifecycle::Levels> {
+        None
+    }
+
     fn global_into_mount<'b>(&self, request: &[u8], buf: &'b mut [u8]) -> Option<&'b [u8]> {
         _ = (request, buf);
         None
@@ -599,6 +618,14 @@ impl<S: TestProcessEventsAsync> Process for AsyncServer<S> {
 
     fn shared_clock(&self) -> Option<SharedClock> {
         self.0.shared_clock()
+    }
+
+    fn holds(&self) -> Option<&'static dyn ww_device::lifecycle::HoldTable> {
+        self.0.holds()
+    }
+
+    fn levels(&mut self) -> Option<&mut dyn wire_weaver::lifecycle::Levels> {
+        self.0.levels()
     }
 
     fn global_into_mount<'b>(&self, request: &[u8], buf: &'b mut [u8]) -> Option<&'b [u8]> {
@@ -1032,13 +1059,21 @@ async fn serve<S: Process, Rx: ww_device::MessageRx<Key: ww_device::SessionKey>>
         &mut event_scratch,
     )
     .with_medium(medium);
-    match backend.server.shared_clock() {
-        Some(shared) => {
+    match (backend.server.shared_clock(), backend.server.holds()) {
+        (None, Some(holds)) => {
+            run(server.with_lifecycle(holds), backend, from_test, links).await;
+        }
+        (Some(shared), Some(holds)) => {
+            let mut queue = AtQueue::<AT_SLOTS>::new();
+            let server = server.with_timed(&mut queue, || shared());
+            run(server.with_lifecycle(holds), backend, from_test, links).await;
+        }
+        (Some(shared), None) => {
             let mut queue = AtQueue::<AT_SLOTS>::new();
             let server = server.with_timed(&mut queue, || shared());
             run(server, backend, from_test, links).await;
         }
-        None => run(server, backend, from_test, links).await,
+        (None, None) => run(server, backend, from_test, links).await,
     }
 }
 
@@ -1150,6 +1185,10 @@ impl<S: Process> WireWeaverAsyncApiBackend for TestBackend<S> {
 
     fn global_into_mount<'b>(&self, request: &[u8], buf: &'b mut [u8]) -> Option<&'b [u8]> {
         self.server.global_into_mount(request, buf)
+    }
+
+    fn levels(&mut self) -> Option<&mut dyn wire_weaver::lifecycle::Levels> {
+        self.server.levels()
     }
 }
 

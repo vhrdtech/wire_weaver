@@ -661,19 +661,20 @@ async fn a_capture_has_no_hold_token() {
     let mut buf = [0; 8];
     let token = token.to_ww_bytes(&mut buf).unwrap();
 
-    let ring = cap.ring.lock().unwrap();
-    let sent = ring
-        .recs
-        .iter()
-        .filter(|rec| rec.stream == TapStream::TxMessages);
-    let sent: Vec<_> = sent.collect();
-    let takes = sent.iter().filter(|rec| token_of(&rec.item).is_some());
-    assert_eq!(takes.count(), 1, "the request is recorded");
-    let shown = sent
-        .iter()
-        .any(|rec| rec.item.windows(8).any(|bytes| bytes == token));
-    assert!(!shown, "a token in a recorded message");
-    drop(ring);
+    {
+        let ring = cap.ring.lock().unwrap();
+        let sent = ring
+            .recs
+            .iter()
+            .filter(|rec| rec.stream == TapStream::TxMessages);
+        let sent: Vec<_> = sent.collect();
+        let takes = sent.iter().filter(|rec| token_of(&rec.item).is_some());
+        assert_eq!(takes.count(), 1, "the request is recorded");
+        let shown = sent
+            .iter()
+            .any(|rec| rec.item.windows(8).any(|bytes| bytes == token));
+        assert!(!shown, "a token in a recorded message");
+    }
     bench.stop().await;
 }
 

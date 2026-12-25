@@ -386,7 +386,7 @@ mod tests {
 
     fn bench() -> ApiBundleOwned {
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/lifecycle_api");
-        wire_weaver_core::load(&path, None, false).expect("tests/lifecycle_api loads")
+        wire_weaver_core::load(&path, Some("Bench".into()), false).expect("tests/lifecycle_api loads")
     }
 
     #[test]

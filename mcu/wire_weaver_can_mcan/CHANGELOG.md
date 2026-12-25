@@ -4,6 +4,7 @@
 
 ### Breaking
 
+- `McanCan::new` takes an `RxQueue`: a node that sends or runs a handler loses no received frames; declare one as a `static` (TR-45).
 - The driver crate is `canzone` 0.4, was `mcan`: firmware names it `canzone` in Cargo.toml and in paths.
 - `McanCan::new` takes no `FdCanInstance`: drop the argument, the driver knows its instance (CBUS-3).
 

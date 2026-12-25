@@ -21,7 +21,7 @@ use embassy_stm32::rcc::mux::Fdcansel;
 use embassy_stm32::rcc::{Hse, HseMode, Pll, PllMul, PllPreDiv, PllRDiv, PllSource, Sysclk};
 use embassy_stm32::time::Hertz;
 use static_cell::{ConstStaticCell, StaticCell};
-use wire_weaver_can_mcan::{McanCan, McanRx, McanTx, TxFormat, set_filters};
+use wire_weaver_can_mcan::{McanCan, McanRx, McanTx, RxQueue, TxFormat, set_filters};
 use ww_device::can::{CanFilter, CanSink, CanSource};
 use ww_device::transport::RxFramer;
 use ww_device::ww_link::CanFraming;
@@ -38,6 +38,8 @@ const MAX_MESSAGE_LEN: usize = 512;
 const LEVELS: usize = 3;
 /// Node ids with a count table entry: every id, so that any host may connect (a host is node 63 by default).
 const SOURCES: usize = 64;
+/// Received frames that wait while the server sends or runs a handler, 32 bytes of RAM each.
+const RX_FRAMES: usize = 32;
 // --8<-- [end:sizes]
 
 /// The server's buffers, in place in a static (one class slot each, the assembly a slot per class plus a frame).
@@ -61,6 +63,7 @@ impl Buffers {
 
 static BUFFERS: ConstStaticCell<Buffers> = ConstStaticCell::new(Buffers::new());
 static CAN: StaticCell<McanCan> = StaticCell::new();
+static RX_QUEUE: ConstStaticCell<RxQueue<RX_FRAMES>> = ConstStaticCell::new(RxQueue::new());
 /// Hosts served at once, a session each.
 const HOSTS: usize = 2;
 type CanServer = Server<
@@ -93,8 +96,8 @@ impl Led for BoardLed {
     }
 }
 
-/// CPU at 64 MHz from the 12 MHz crystal: the RX FIFO holds 3 frames, a slow CPU loses a back to back burst. The
-/// FDCAN kernel clock is the crystal itself.
+/// CPU at 64 MHz from the 12 MHz crystal: the interrupt has to empty the RX FIFO of 3 frames before a back to back burst
+/// fills it. The FDCAN kernel clock is the crystal itself.
 fn clocks() -> embassy_stm32::Config {
     let mut config = embassy_stm32::Config::default();
     config.rcc.hse = Some(Hse {
@@ -132,7 +135,7 @@ async fn main(_spawner: embassy_executor::Spawner) {
     let mut can = unwrap!(can.into_config_mode());
     // 1 Mbit/s from 12 MHz: 12 tq (sync 1 + seg1 9 + seg2 2), sample point at 83 %
     can.set_nominal_bit_timing(unwrap!(NominalBitTiming::new(1, 9, 2, 2)));
-    // only frames for this node or for all nodes reach the 3-frame RX FIFO
+    // only frames for this node or for all nodes reach the RX FIFO
     let own = unwrap!(CanNodeId::new(NODE));
     unwrap!(set_filters(
         &mut can,
@@ -140,7 +143,7 @@ async fn main(_spawner: embassy_executor::Spawner) {
     ));
     can.set_automatic_bus_off_recovery(true);
     let can = unwrap!(can.into_normal().map_err(|(e, _)| e));
-    let can = CAN.init(McanCan::new(can, TxFormat::Classic));
+    let can = CAN.init(McanCan::new(can, TxFormat::Classic, RX_QUEUE.take()));
     // SAFETY: both handlers below only call the driver's interrupt handler
     unsafe {
         NVIC::unmask(embassy_stm32::pac::Interrupt::TIM16_FDCAN_IT0);
@@ -158,8 +161,8 @@ async fn main(_spawner: embassy_executor::Spawner) {
     );
     let tx = FramedTx::new(CanSink::new(tx, own), &mut buffers.tx_frame);
     let mut config = Blinky::link_config();
-    // the RX FIFO's 3 frames, less one for a ping, for 2 hosts: a request in flight each
-    config.rx_frames = 1;
+    // the queue's 32 frames, less a ping of each of the 2 hosts, for their requests in flight
+    config.rx_frames = 15;
     let server = Server::init(
         SERVER.uninit(),
         config,

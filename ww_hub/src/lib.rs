@@ -1478,6 +1478,12 @@ impl Hub {
         self.shutdown.send_replace(Some(Exit::Shutdown));
     }
 
+    /// Whether the hub is on its way out, by a handover or a shutdown: its programs go on through the next one.
+    pub(crate) fn is_exiting(&self) -> bool {
+        self.handing_over.load(std::sync::atomic::Ordering::Relaxed)
+            || self.shutdown.borrow().is_some()
+    }
+
     /// Why links close when the hub exits: a handover tells clients to reconnect to the next hub.
     pub(crate) fn closing_reason(&self) -> ww_device::ww_link::DisconnectReason {
         if self.handing_over.load(std::sync::atomic::Ordering::Relaxed) {

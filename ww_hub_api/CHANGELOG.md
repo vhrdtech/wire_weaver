@@ -4,6 +4,7 @@
 
 ### Features
 
+- `Hub::holds`: `list` shows who holds the levels of a device, `end` ends a hold as lost (SRV-118).
 - `DeviceEntry::board`: number and revision of a USB device's board; `None` from an older hub (SRV-112).
 - `Hub::buses`: list the CAN buses, attach to one, send Chorus messages and get what the bus carries (CBUS-22).
 - `Claims::give_live(key, written)` gives a device's live link back with its requests in flight, `GiveError::NotLive` otherwise (CLT-98).

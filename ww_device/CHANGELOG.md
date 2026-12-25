@@ -18,7 +18,11 @@
 
 ### Features
 
-- Feature `lifecycle`: `Holds` and `Server::with_lifecycle` answer and end holds; no safe state is entered yet (SRV-118).
+- `client`: `take_hold`, `feed_hold` and `end_hold` on both firmware clients, with feature `lifecycle` (SRV-118).
+- Feature `lifecycle`: `Holds` and `Server::with_lifecycle` answer and end holds, and bring a level to its safe state (SRV-118).
+- `on_device_start` and `on_going_down` write the declared values at a start and before a reset (SRV-118).
+- `blocking::Server::with_lifecycle`: holds on a blocking server; `poll_timed` ends them (SRV-118).
+- A session that has a hold is never evicted for a new host (SRV-118).
 - `client::hold::Held`: when firmware feeds a hold it has on another board (SRV-118).
 - `client::Stream`: plain, counted and reliable streams in a static ring; a full ring counts what it drops (CLT-127).
 - `client::Observed` keeps a property's newest value, `client::Samples` every sample; both open again after a reconnect (CLT-128).

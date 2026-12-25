@@ -491,6 +491,8 @@ dependencies = [
  "board_sim",
  "critical-section",
  "embassy-futures",
+ "lifecycle_api",
+ "tests_common",
  "tokio",
  "wire_weaver",
  "ww_can_sim",
@@ -1574,6 +1576,7 @@ name = "derive_compile_fail"
 version = "0.1.0"
 dependencies = [
  "bounded_api",
+ "lifecycle_api",
  "trybuild",
  "wire_weaver",
  "ww_api",
@@ -3125,10 +3128,15 @@ dependencies = [
  "tests_common",
  "tokio",
  "wire_weaver",
+ "wire_weaver_cli",
  "wire_weaver_client",
  "ww_client_server",
  "ww_device",
+ "ww_hub",
+ "ww_hub_api",
+ "ww_local_socket",
  "ww_si",
+ "ww_stream",
 ]
 
 [[package]]

@@ -178,6 +178,7 @@ nav = [
                     { "Bulk transfer to many nodes" = "api/bulk.md" },
                     "advanced/board_calls_board.md",
                     "advanced/staged.md",
+                    "advanced/lifecycle.md",
                     { "Effects and the API model" = "api/metadata.md" },
                     "api/claims.md",
                     "api/tracks.md",

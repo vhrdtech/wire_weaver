@@ -1,0 +1,234 @@
+//! A program that is gone with a hold open (SRV-118): what it had queued never reaches the device, the end of its hold
+//! does, and the other programs go on.
+
+use wire_weaver::shrink_wrap::DeserializeShrinkWrap;
+use wire_weaver_client::internal::LoopbackParams;
+use ww_client_server::hold::{HoldEnd, HoldOpOwned, HoldState};
+use ww_hub_api::EndHoldErrorOwned;
+
+use super::bounds_tests::{Bench, IDS, two_clients};
+use super::*;
+use crate::holds::tests::{TOKEN, answer, granted, hold, lost, take, write};
+
+/// The level the program holds.
+const LEVEL: u32 = 4;
+/// The properties the program and the viewer write.
+const PROPERTY: u32 = 5;
+const VIEWERS: u32 = 6;
+
+/// The commands for the event loop since the last call.
+fn sent(state: &mut State) -> Vec<Command> {
+    std::mem::take(&mut state.out)
+}
+
+#[track_caller]
+fn forwarded(command: &Command) -> (&[u8], ForwardTag) {
+    match command {
+        Command::Forward { bytes, tag, .. } => (bytes.as_slice(), *tag),
+        _ => panic!("not a forwarded request"),
+    }
+}
+
+#[track_caller]
+fn answered_tag(command: &Command) -> u64 {
+    match forwarded(command).1 {
+        ForwardTag::Answered(tag) => tag,
+        ForwardTag::Unanswered(_) => panic!("asked without an answer"),
+    }
+}
+
+/// Client 1 takes the hold and the device grants it.
+fn hold_granted(state: &mut State) {
+    state.request(1, hold(1, LEVEL, take(TOKEN))).unwrap();
+    let tag = answered_tag(&sent(state)[0]);
+    let event = granted(1);
+    let last = true;
+    state
+        .on_forwarded(Forwarded::Reply { tag, event, last })
+        .unwrap();
+}
+
+#[test]
+fn queued_requests_are_dropped_before_the_end() {
+    let (mut state, _queues) = two_clients();
+    state.request(1, hold(1, LEVEL, take(TOKEN))).unwrap();
+    state.request(1, write(2, PROPERTY)).unwrap();
+    state.request(1, write(0, PROPERTY)).unwrap();
+    state.request(2, write(2, PROPERTY)).unwrap();
+    let queued = sent(&mut state);
+    let tags: Vec<u64> = queued
+        .iter()
+        .map(|command| match forwarded(command).1 {
+            ForwardTag::Answered(tag) | ForwardTag::Unanswered(tag) => tag,
+        })
+        .collect();
+
+    state.leave(1).unwrap();
+    let left = sent(&mut state);
+    let (end, gone) = left.split_last().unwrap();
+    let is_gone = |tag: &u64| {
+        gone.iter().any(|command| match command {
+            Command::ForwardGone { tags } => tags.contains(tag),
+            _ => panic!("something else before the end"),
+        })
+    };
+    let dropped: Vec<bool> = tags.iter().map(is_gone).collect();
+    assert_eq!(dropped, [true, true, true, false], "only the program's own");
+    let (bytes, tag) = forwarded(end);
+    assert!(lost(bytes).0 == TOKEN);
+    assert_eq!(tag, HUB_OWN);
+}
+
+#[test]
+fn a_viewer_leaves_without_a_word() {
+    let (mut state, _queues) = two_clients();
+    hold_granted(&mut state);
+    state.leave(2).unwrap();
+    assert!(state.out.is_empty());
+}
+
+/// Its requests go out as before when it holds nothing any more, the end it asked for among them.
+#[test]
+fn a_program_that_ended_its_hold_leaves_without_a_word() {
+    let (mut state, _queues) = two_clients();
+    hold_granted(&mut state);
+    let how = HoldEnd::Closed;
+    let end = hold(0, LEVEL, HoldOpOwned::End { token: TOKEN, how });
+    state.request(1, end).unwrap();
+    assert_eq!(forwarded(&sent(&mut state)[0]).1, HUB_OWN);
+    state.leave(1).unwrap();
+    assert!(state.out.is_empty());
+}
+
+/// The hub keeps count of the streams for all clients: a close it decided on reaches the device.
+#[test]
+fn a_stream_close_is_not_the_clients_own() {
+    let (mut state, _queues) = two_clients();
+    let sideband = StreamSideband::Close;
+    let kind = RequestKindOwned::StreamSideband { sideband };
+    let close = envelope::request(&[PROPERTY], Priority::NORMAL, kind).unwrap();
+    let (_, rest) = envelope::split_seq(&close).unwrap();
+    for seq in [0, 3] {
+        state.request(1, envelope::with_seq(seq, rest)).unwrap();
+        let (ForwardTag::Answered(tag) | ForwardTag::Unanswered(tag)) =
+            forwarded(&sent(&mut state)[0]).1;
+        assert!(!direct_tags(1).contains(&tag));
+    }
+}
+
+#[test]
+fn a_person_ends_a_holder() {
+    let (mut state, _queues) = two_clients();
+    hold_granted(&mut state);
+    let id = state.holds.list()[0].id;
+
+    let (done, mut ended) = oneshot::channel();
+    state.on_message(ToDevice::EndHold { id, done }).unwrap();
+    let commands = sent(&mut state);
+    assert_eq!(commands.len(), 1, "the holder lives: nothing is dropped");
+    assert!(lost(forwarded(&commands[0]).0).0 == TOKEN);
+    let tag = answered_tag(&commands[0]);
+    assert!(ended.try_recv().is_err(), "the device didn't say so yet");
+    let event = answer(1, &HoldState::NotHeld);
+    let last = true;
+    state
+        .on_forwarded(Forwarded::Reply { tag, event, last })
+        .unwrap();
+    assert_eq!(ended.try_recv().unwrap(), Ok(()));
+    assert!(state.holds.list().is_empty());
+
+    let (done, mut ended) = oneshot::channel();
+    state.on_message(ToDevice::EndHold { id, done }).unwrap();
+    let unknown = Err(EndHoldErrorOwned::UnknownHold);
+    assert_eq!(ended.try_recv().unwrap(), unknown);
+}
+
+#[test]
+fn an_end_without_an_answer_is_told() {
+    let (mut state, _queues) = two_clients();
+    hold_granted(&mut state);
+    let id = state.holds.list()[0].id;
+    let (done, mut ended) = oneshot::channel();
+    state.on_message(ToDevice::EndHold { id, done }).unwrap();
+    let tag = answered_tag(&sent(&mut state)[0]);
+    let error = wire_weaver_client::Error::Timeout;
+    state
+        .on_forwarded(Forwarded::Failed { tag, error })
+        .unwrap();
+    let no_answer = Err(EndHoldErrorOwned::NoAnswer);
+    assert_eq!(ended.try_recv().unwrap(), no_answer);
+    assert_eq!(state.holds.list().len(), 1, "it may be open still");
+}
+
+impl Bench {
+    /// A request of client `id`, handed to the event loop when this returns.
+    async fn request(&self, id: u32, bytes: Vec<u8>) {
+        self.device.device.request(id, bytes, true).await.unwrap();
+    }
+
+    /// Client `id` is gone, and the device's task took note.
+    async fn leave(&self, id: u32) {
+        _ = self.device.tx.send(ToDevice::Leave { id });
+        let (reply, tunnels) = oneshot::channel();
+        _ = self.device.tx.send(ToDevice::Tunnels { reply });
+        assert!(!tunnels.await.unwrap().contains(&id));
+    }
+
+    /// The next request that reached the device, and the property it writes: `None` for one about a hold.
+    async fn written(&mut self) -> (Vec<u8>, Option<u32>) {
+        let bytes = self.seen.recv().await.expect("the device runs");
+        let request = Request::from_ww_bytes(&bytes).unwrap();
+        let property = match &request.kind {
+            ww_client_server::RequestKind::Write { data } => Some(u32::from(data.0[0])),
+            _ => None,
+        };
+        (bytes, property)
+    }
+}
+
+/// The program's writes wait in the hub's event loop while a loopback test has the link. The device answers no echo:
+/// on the paused clock the test gives up as soon as nothing else is left to do, and what waits goes out.
+#[tokio::test]
+async fn a_gone_programs_queued_writes_never_reach_the_device() {
+    let (mut bench, _flood) = Bench::new("hold_queued").await;
+    let [program, viewer] = IDS;
+    bench.request(program, hold(1, LEVEL, take(TOKEN))).await;
+    assert_eq!(bench.written().await.1, None, "the take");
+
+    tokio::time::pause();
+    let (progress_tx, _progress) = mpsc::unbounded_channel();
+    let test = Command::LoopbackTest {
+        test_duration: Duration::from_secs(1),
+        packet_size: None,
+        params: Box::new(LoopbackParams {
+            echo_timeout: Duration::from_secs(1),
+            timeouts_in_a_row: 1,
+            ..Default::default()
+        }),
+        progress_tx,
+    };
+    assert!(bench.device.device.cmd.send(test).await.is_ok());
+    // one with an answer, one without
+    bench.request(program, write(2, PROPERTY)).await;
+    bench.request(program, write(0, PROPERTY)).await;
+    bench.leave(program).await;
+    bench.request(viewer, write(1, VIEWERS)).await;
+
+    let (end, _) = bench.written().await;
+    assert!(lost(&end).0 == TOKEN, "the first the device hears");
+    assert_eq!(bench.written().await.1, Some(VIEWERS), "it goes on");
+    assert!(bench.seen.try_recv().is_err(), "nothing of the program");
+}
+
+/// A hub on its way out: the program feeds its hold through the next one.
+#[tokio::test]
+async fn a_hub_that_exits_ends_no_hold() {
+    let (mut bench, _flood) = Bench::new("hold_exit").await;
+    let [program, viewer] = IDS;
+    bench.request(program, hold(1, LEVEL, take(TOKEN))).await;
+    assert_eq!(bench.written().await.1, None, "the take");
+    bench.bound.hub.request_shutdown();
+    bench.leave(program).await;
+    bench.request(viewer, write(1, VIEWERS)).await;
+    assert_eq!(bench.written().await.1, Some(VIEWERS), "no end before");
+}

@@ -24,6 +24,8 @@ use super::slot::{Claimed, Ended, Submitted};
 use crate::fmt::warn;
 use crate::server::Clock;
 use crate::time::Instant;
+#[cfg(feature = "lifecycle")]
+use ww_client_server::hold::HoldOp;
 
 /// Bytes a request leaves free in front: its number is written when it is sent, and takes one to three bytes.
 pub(super) const SEQ_ROOM: usize = 2;
@@ -71,6 +73,11 @@ impl<'p, C> Caller<'p, C> {
             timeout: None,
             answer: PhantomData,
         }
+    }
+
+    #[cfg(feature = "lifecycle")]
+    pub(super) fn clock(&self) -> &'p C {
+        self.clock
     }
 
     /// Whether the link is up.
@@ -184,6 +191,21 @@ impl<'p, C: Clock> Caller<'p, C> {
         self.answer(call).await
     }
 
+    /// Waits for a slot, sends a hold operation and waits for its answer. Apart from [Self::exchange]: a client that
+    /// takes no hold links none of it.
+    #[cfg(feature = "lifecycle")]
+    pub(super) async fn hold_exchange<R: RequestInfo>(
+        &self,
+        path: &[ResourceIndex],
+        op: &HoldOp<'_>,
+        timeout: Option<Millis<u32>>,
+    ) -> Result<Reply<'p, R>, Failure> {
+        let deadline = self.deadline(timeout);
+        let room = self.claim(None, deadline).await?;
+        let call = submit_hold(room, path, op, deadline)?;
+        self.answer(call).await.map(Reply::new)
+    }
+
     /// Waits for the end of a call.
     async fn answer(&self, call: Submitted<'p>) -> Result<Answer<'p>, Failure> {
         loop {
@@ -243,6 +265,27 @@ fn submit<'p>(
         .message_len_max
         .min(u32::try_from(buf.len()).unwrap_or(u32::MAX));
     let len = write_request(buf, 1, request, max)?;
+    let range: Range<usize> = SEQ_ROOM..SEQ_ROOM + len;
+    Ok(room.slot.submit(&range, deadline))
+}
+
+/// [submit] for a hold operation.
+#[cfg(feature = "lifecycle")]
+fn submit_hold<'p>(
+    mut room: Room<'p>,
+    path: &[ResourceIndex],
+    op: &HoldOp<'_>,
+    deadline: u64,
+) -> Result<Submitted<'p>, Failure> {
+    let buf = room
+        .slot
+        .bytes_mut()
+        .get_mut(SEQ_ROOM..)
+        .unwrap_or_default();
+    let max = room
+        .message_len_max
+        .min(u32::try_from(buf.len()).unwrap_or(u32::MAX));
+    let len = super::hold::write_request(buf, 1, path, op, max)?;
     let range: Range<usize> = SEQ_ROOM..SEQ_ROOM + len;
     Ok(room.slot.submit(&range, deadline))
 }

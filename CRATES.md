@@ -180,6 +180,8 @@ This page lists the crates of the root workspace. The first table links each pub
 | [`large_messages_api`](tests/large_messages_api) | runtime | API of the large message tests (CLT-55): a result set as one reply, as a stream function and as pages |
 | [`layers_lint`](tests/layers_lint) | runtime | Layer lint: every workspace crate has a layer in layers.toml, no crate takes one above its own layer unless layers.toml allow-lists the edge (TEST-36), no API crate reaches the runtime (API-68), and every crate has a [lints] table. |
 | [`lean_server`](tests/lean_server) | runtime | SRV-60: a server built as a firmware is, ww_client_server without `multi` and `streams`, refusing those requests. |
+| [`lifecycle`](tests/lifecycle) | runtime | Tests of holds on trait levels and their safe values (API-85, SRV-118) over the simulated link |
+| [`lifecycle_api`](tests/lifecycle_api) | runtime | Test API of tests/lifecycle: levels that can be held, with safe values and steps (API-85, SRV-118) |
 | [`link_tour`](examples/link_tour) | runtime | The link layer and the framer by hand, with no device: packing, hellos, the UDP frame prefix |
 | [`local_socket`](tests/local_socket) | runtime | A program served on a local socket and its generated client in another process, through one local trait (CLT-57) |
 | [`local_socket_api`](tests/local_socket_api) | runtime | Test API of a program served on a local socket (CLT-57, TOOL-27), used by tests/local_socket and tests/python_module |
@@ -253,8 +255,6 @@ This page lists the crates of the root workspace. The first table links each pub
 | [`source_bundle_api`](tests/source_bundle_api) | runtime | Plain wire types that embed their bundle made from the source, other crates' definitions in-line (EVO-89). |
 | [`source_bundle_mount_api`](tests/source_bundle_mount_api) | runtime | An API with a mount slot that embeds its bundle made from the source (EVO-93). |
 | [`source_wire_api`](tests/source_wire_api) | runtime | Plain wire types on a stable wire line whose source_bundle! states it as SOURCE_WIRE (EVO-91). |
-| [`lifecycle`](tests/lifecycle) | runtime | Tests of holds on trait levels and their safe values (API-85, SRV-118) over the simulated link |
-| [`lifecycle_api`](tests/lifecycle_api) | runtime | Test API of tests/lifecycle: levels that can be held, with safe values and steps (API-85, SRV-118) |
 | [`staged`](tests/staged) | runtime | Tests of staged properties and commits (API-66) over the simulated link |
 | [`staged_api`](tests/staged_api) | runtime | Test API of tests/staged: staged properties plain, bounded, fallible, in arrays and behind a cfg (API-66) |
 | [`standalone`](tests/standalone) | runtime | Host-side tests of standalone_api's types through a generated client, where the dependency isn't a wire_weaver API crate (API-60). |

@@ -315,6 +315,9 @@ struct Session<K> {
     /// Set when data was written but not yet flushed, waiting for more messages to fill the frame.
     unflushed_since: Option<Instant>,
     next_ping_at: Option<Instant>,
+    /// A program holds a level on this session, see [LinkTable::set_holds].
+    #[cfg(feature = "lifecycle")]
+    holds: bool,
 }
 
 impl<K> Session<K> {
@@ -333,11 +336,23 @@ impl<K> Session<K> {
             last_rx_at: None,
             unflushed_since: None,
             next_ping_at: None,
+            #[cfg(feature = "lifecycle")]
+            holds: false,
         }
     }
 
     fn is_up(&self) -> bool {
         self.phase == Phase::Up
+    }
+
+    /// Up, and a program holds a level on it (SRV-118): no other host takes its slot.
+    #[inline(always)]
+    fn is_kept(&self) -> bool {
+        #[cfg(feature = "lifecycle")]
+        let holds = self.holds;
+        #[cfg(not(feature = "lifecycle"))]
+        let holds = false;
+        holds && self.is_up()
     }
 
     // out of line: what it decodes would be in the frame that every handler runs on
@@ -691,8 +706,9 @@ pub struct SessionEvent {
 /// - a message from a sender that has a session goes to it;
 /// - a message from a new sender takes a free slot;
 /// - else a host's hello takes the idle session heard from longest ago that has nothing left to send, and when
-///   every session is up, the up one heard from longest ago, which goes down with [DownReason::Evicted]. Anything
-///   else from a new sender is dropped.
+///   every session is up, the up one heard from longest ago, which goes down with [DownReason::Evicted]. A session
+///   on which a program holds a level (SRV-118) stays, and the new host isn't served. Anything else from a new
+///   sender is dropped.
 ///
 /// A table of no sessions (`N = 0`) is for a device that only serves Chorus: hosts can't connect to it, and the code
 /// for sessions is left out.
@@ -907,6 +923,13 @@ impl<'a, K: Copy + PartialEq, const N: usize> LinkTable<'a, K, N> {
             .map(|received| (slot, received))
     }
 
+    /// Says whether a program holds a level on the session in `slot`: a new host never takes the place of one that is
+    /// up then.
+    #[cfg(feature = "lifecycle")]
+    pub(crate) fn set_holds(&mut self, slot: usize, holds: bool) {
+        self.sessions[Self::idx(slot)].holds = holds;
+    }
+
     /// The slot for a message from `key`, see the [type docs](Self).
     fn slot_for(&mut self, key: K, starts_session: bool) -> Option<usize> {
         // one pass, a plain loop: iterator chains over the table cost 300 bytes of flash on Cortex-M0+ (TR-28)
@@ -920,7 +943,7 @@ impl<'a, K: Copy + PartialEq, const N: usize> LinkTable<'a, K, N> {
                     free = free.or(Some(slot));
                     continue;
                 }
-                Some(_) if !starts_session => continue,
+                Some(_) if !starts_session || s.is_kept() => continue,
                 Some(_) if s.is_up() => &mut up,
                 // a straggler of an evicted host must not take the slot of a host in link setup
                 Some(_) if s.pending.is_empty() => &mut idle,
@@ -1100,6 +1123,12 @@ impl<'a, K: SessionKey> DeviceLink<'a, K> {
     /// [new](DeviceLink::new) on a medium that numbers its hosts.
     pub(crate) const fn keyed(config: LinkConfig<'a>, max_message_len: usize) -> Self {
         DeviceLink(LinkTable::new(config, max_message_len))
+    }
+
+    /// See [LinkTable::set_holds].
+    #[cfg(feature = "lifecycle")]
+    pub(crate) fn set_holds(&mut self, holds: bool) {
+        self.0.set_holds(0, holds);
     }
 
     /// The table of one session underneath.

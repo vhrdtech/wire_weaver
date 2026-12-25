@@ -148,7 +148,7 @@ impl Ended {
             Self::Disconnected(cause) => Failure::Disconnected(cause),
             Self::Timeout => Failure::Timeout,
             Self::NoNumber => Failure::NoFreeSlot,
-            Self::TooLong => Failure::Malformed,
+            Self::TooLong => Failure::AnswerTooLong,
         })
     }
 }

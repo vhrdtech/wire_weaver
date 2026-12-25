@@ -2,11 +2,13 @@
 //! user code, see [Server] for the intended use.
 
 use core::future::{Future, pending, ready};
+use core::marker::PhantomData;
 use core::mem::MaybeUninit;
 use core::ops::Range;
 use core::ptr::addr_of_mut;
 
 use embassy_futures::select::{Either, Either4, select, select4};
+use wire_weaver::lifecycle::Gate;
 use wire_weaver::{
     CallContext, ConnectionId, EventBuffer, EventWriter, MessageSink, Peer, Priority,
     SerializedEvent, WireWeaverAsyncApiBackend,
@@ -18,6 +20,7 @@ use crate::chorus::{BusMedium, BusNext, BusReply, BusRequests, InScratch, LaterR
 use crate::fmt::{debug, error, info, warn};
 use crate::link::{
     LinkConfig, LinkEvent, LinkTable, Received, SendError, SessionEvent, SessionKey, Transmit,
+    earliest,
 };
 use crate::peers::{NoPeers, PeerCalls, Served, Turn};
 use crate::time::Instant;
@@ -92,6 +95,9 @@ enum ReadyKind {
     /// An event waits that goes out ahead (TR-35)
     Urgent,
     Due,
+    /// The action of the whole device goes on (SRV-118)
+    #[cfg_attr(not(feature = "lifecycle"), expect(dead_code, reason = "made by it"))]
+    Device,
 }
 
 /// Device side event loop building block.
@@ -606,11 +612,17 @@ impl<
     /// Lets programs hold levels of the API (SRV-118) with `holds`, a `static` of the firmware that every server of
     /// the device gets. Comes after [with_timed](Server::with_timed) and `with_waiting`. The backend's
     /// `levels()` has to hand out the generated server; without it every hold is refused.
+    ///
+    /// The host of a session that has a hold is never put out for another one: with every session held, a new host
+    /// isn't served. The safe state needs only the loop of [wait](Server::wait) and [handle](Server::handle), no
+    /// session and no medium.
+    ///
+    /// Call [on_device_start](Server::on_device_start) before the loop.
     #[cfg(feature = "lifecycle")]
     pub fn with_lifecycle(
         self,
-        holds: &'a dyn crate::lifecycle::HoldTable,
-    ) -> Server<'a, Tx, Rx, C, M, N, crate::lifecycle::WithHolds<'a, Q>, H> {
+        holds: &'static dyn crate::lifecycle::HoldTable,
+    ) -> Server<'a, Tx, Rx, C, M, N, crate::lifecycle::WithHolds<Q>, H> {
         Server {
             link: self.link,
             out: self.out,
@@ -772,19 +784,26 @@ impl<
             return Ready(ReadyKind::Timeout);
         }
         let clock = &self.clock;
-        let due = async {
-            match at {
-                Some(at) => wait_until(clock, at).await,
-                None => pending().await,
-            }
-        };
         if !self.link.is_transport_up() {
             // a write outside of `handle` can have found out
             if P::CALLS {
                 self.peers.transport_down(clock.now());
             }
+            // a hold ends without the medium too (SRV-118)
+            let holds = if Q::HOLDS { self.timed.wake() } else { None };
+            let due = async {
+                match earliest(at, holds) {
+                    Some(at) => wait_until(clock, at).await,
+                    None => pending().await,
+                }
+            };
             return match select(self.rx.wait_connected(), due).await {
                 Either::First(()) => Ready(ReadyKind::TransportUp),
+                Either::Second(())
+                    if holds.is_some_and(|holds| at.is_none_or(|at| holds <= at)) =>
+                {
+                    Ready(ReadyKind::Timed)
+                }
                 Either::Second(()) => Ready(ReadyKind::Due),
             };
         }
@@ -895,9 +914,14 @@ impl<
                 self.link.on_transport_down();
                 self.timed.clear();
                 self.bus.clear();
+                if Q::HOLDS {
+                    self.timed.expire(now, false);
+                }
             }
             ReadyKind::Timeout => self.link.handle_timeout(now),
-            ReadyKind::Timed | ReadyKind::Urgent => {}
+            // the receive side had nothing at that time: no sign of life waits there
+            ReadyKind::Timed if Q::HOLDS => self.timed.expire(now, false),
+            ReadyKind::Timed | ReadyKind::Urgent | ReadyKind::Device => {}
             ReadyKind::Turn => turn = true,
             ReadyKind::Due => return None,
             // the message stays with the receive side until those before it had their turn
@@ -915,6 +939,13 @@ impl<
                     // so that messages which don't wait can't hold back those that do
                     turn = kind != ww_link::Kind::Data0 as u8;
                     let addressed = self.rx.addressed();
+                    #[cfg(feature = "lifecycle")]
+                    if Q::HOLDS && kind == ww_link::Kind::Hello as u8 {
+                        for slot in 0..N {
+                            let holds = self.timed.holds_on(self.link.connection(slot));
+                            self.link.set_holds(slot, holds);
+                        }
+                    }
                     if H::SERVES && kind == ww_link::Kind::Data1 as u8 {
                         // no session: the caller needn't have one (CBUS-3)
                         let reply =
@@ -962,33 +993,46 @@ impl<
             }
             // asked here, for a request of the bus borrows it while it runs
             let answers = self.bus.answers();
-            let step = if let Some((slot, key, request)) = request.take() {
-                let connection = self.link.connection(slot);
-                #[cfg(feature = "lifecycle")]
-                if Q::HOLDS
-                    && let Some(answer) = self.timed.holds().and_then(|holds| {
-                        holds.arrived(request, connection, now, backend.levels(), self.scratch)
-                    })
-                {
-                    let priority = crate::request_priority(request);
-                    let kind = LinkTable::<Rx::Key, N>::data_kind();
-                    let mut sink = Sink {
-                        link: &mut self.link,
-                        out: &mut self.out,
-                        clock: &self.clock,
-                        later: NoChorus,
-                    };
-                    if !answer.is_empty() {
-                        _ = sink.send_to(Some(slot), kind, priority, answer).await;
-                    }
-                    continue;
+            let mut own = None;
+            let step = if Q::HOLDS
+                && let Some((dropped, answer)) = self.timed.next_dropped(self.scratch)
+            {
+                // it waited for a level whose hold ended: before anything else is kept or runs
+                match self.link.slot_of(dropped.connection) {
+                    Some(slot) => Step::Answer(slot, dropped.priority, answer),
+                    None => continue,
                 }
-                match self.timed.arrived(request, connection, self.scratch) {
+            } else if let Some((slot, key, request)) = request.take() {
+                let connection = self.link.connection(slot);
+                let held = if Q::HOLDS {
+                    let levels = backend.levels();
+                    self.timed
+                        .hold_arrived(request, connection, now, levels, self.scratch)
+                } else {
+                    None
+                };
+                let answer = match held {
+                    None => self.timed.arrived(request, connection, self.scratch),
+                    held => held,
+                };
+                match answer {
                     None if Q::TURNS && self.timed.keep(request, connection) => continue,
                     None => Step::session(slot, key.peer(), connection, request),
                     // a request's answer from the queue goes out as its reply would (CLT-50)
                     Some(answer) => Step::Answer(slot, crate::request_priority(request), answer),
                 }
+            } else if Q::HOLDS
+                && let Some(write) = self.timed.own_write(
+                    self.clock.now(),
+                    backend.levels(),
+                    H::split(self.scratch, answers).0,
+                )
+            {
+                // its request is in `scratch`, taken from there below
+                own = Some((write, self.timed.gate()));
+                Step::Run(None, CallContext::local(), &[])
+            } else if matches!(ready.0, ReadyKind::Device) {
+                return None;
             } else if let Some(next) = self.bus.next(self.event_scratch) {
                 match next {
                     BusNext::Run(origin, request) => Step::Run(None, origin, request),
@@ -1049,6 +1093,13 @@ impl<
                 None => self.link.max_message_len(),
             };
             let (scratch, later) = H::split(self.scratch, answers);
+            let (own_request, scratch) =
+                scratch.split_at_mut(own.map_or(0, |(write, _)| write.len));
+            let request = if own.is_some() {
+                &*own_request
+            } else {
+                request
+            };
             let mut sink = Sink {
                 link: &mut self.link,
                 out: &mut self.out,
@@ -1057,7 +1108,7 @@ impl<
             };
             let events =
                 EventBuffer::new(&mut *self.event_scratch).max_message_len(max_message_len);
-            let reply = PollOutOfLine(process_request(
+            let served = process_request(
                 &events,
                 &mut sink,
                 backend,
@@ -1066,10 +1117,23 @@ impl<
                 self.medium,
                 request,
                 scratch,
-            ))
+            );
+            let reply = PollOutOfLine(Own::<Q, _> {
+                gate: own.and_then(|(_, gate)| gate),
+                served,
+                holds: PhantomData,
+            })
             .await;
             // it holds a part of `scratch`
             drop(sink);
+            if Q::HOLDS
+                && let Some((write, _)) = own
+            {
+                let (request, rest) = self.scratch.split_at(write.len);
+                let reply = rest.get(reply).unwrap_or_default();
+                self.timed.written(write, request, reply);
+                continue;
+            }
             if H::SERVES && slot.is_none() {
                 let reply = self.scratch.get(reply).unwrap_or_default();
                 let reply = self.bus.answered(reply, self.event_scratch);
@@ -1079,8 +1143,11 @@ impl<
         if received {
             self.rx.consume();
         }
+        if Q::HOLDS && matches!(ready.0, ReadyKind::Message) {
+            self.timed.expire(self.clock.now(), true);
+        }
         // what the node sends by itself: the bus's time (CBUS-5), heartbeats, its call for an id, replies (CBUS-2)
-        if H::SENDS {
+        if H::SENDS && (!Q::HOLDS || self.link.is_transport_up()) {
             let now = self.clock.now();
             while let Some(message) =
                 self.bus
@@ -1556,6 +1623,62 @@ async fn send_reply<Tx: MessageTx<Key = K>, C: Clock, K: Copy + PartialEq, const
     }
 }
 
+/// What happens to the whole device (SRV-118).
+#[cfg(feature = "lifecycle")]
+impl<
+    'a,
+    Tx: MessageTx<Key = Rx::Key>,
+    Rx: MessageRx<Key: SessionKey>,
+    C: Clock,
+    M: Copy,
+    const N: usize,
+    Q: TimedRequests,
+    H: BusRequests<Rx::Key> + BusMedium<Rx::Key, Tx, Rx>,
+    P: PeerCalls<Tx::Key, Tx::PeerState>,
+> Server<'a, Tx, Rx, C, M, N, crate::lifecycle::WithHolds<Q>, H, P>
+{
+    /// The device started: writes the `start` values of every level, a parent's before its children's, and returns
+    /// when they are written. Call it on one of the device's servers, before the loop and before any medium is up.
+    ///
+    /// Until then the levels are open. After [on_going_down](Self::on_going_down) without a restart (an update that
+    /// failed) it opens them again.
+    pub async fn on_device_start<B: WireWeaverAsyncApiBackend<Medium = M>>(
+        &mut self,
+        start: wire_weaver::lifecycle::Start,
+        backend: &mut B,
+    ) {
+        let event = wire_weaver::lifecycle::Event::Start(start);
+        self.device_action(event, backend).await;
+    }
+
+    /// The device is about to restart or lose power: ends every hold, brings every level to its safe state, and
+    /// returns when that is done, at the latest at the limits of their steps. Call it on one of the device's servers,
+    /// before [disconnect](Self::disconnect) and the reset.
+    ///
+    /// Nothing is received meanwhile, and the levels stay closed until
+    /// [on_device_start](Self::on_device_start).
+    pub async fn on_going_down<B: WireWeaverAsyncApiBackend<Medium = M>>(
+        &mut self,
+        why: wire_weaver::lifecycle::GoingDown,
+        backend: &mut B,
+    ) {
+        let event = wire_weaver::lifecycle::Event::GoingDown(why);
+        self.device_action(event, backend).await;
+    }
+
+    async fn device_action<B: WireWeaverAsyncApiBackend<Medium = M>>(
+        &mut self,
+        event: wire_weaver::lifecycle::Event,
+        backend: &mut B,
+    ) {
+        self.timed.begin(event, self.clock.now(), backend.levels());
+        while let Some(at) = self.timed.device_wake() {
+            wait_until(&self.clock, at).await;
+            _ = self.handle(Ready(ReadyKind::Device), backend).await;
+        }
+    }
+}
+
 impl<
     'a,
     Tx: MessageTx<Key = Rx::Key>,
@@ -1600,6 +1723,35 @@ impl<F: Future> Future for PollOutOfLine<F> {
     ) -> core::task::Poll<F::Output> {
         // SAFETY: the field is pinned whenever `self` is, and never moved out
         unsafe { self.map_unchecked_mut(|s| &mut s.0) }.poll(cx)
+    }
+}
+
+/// A request that is served, a write of the holds themselves with `gate`: closed levels take it (SRV-118). The gate is
+/// told at each poll and never in between, for other tasks run then.
+struct Own<Q, F> {
+    gate: Option<&'static Gate>,
+    served: F,
+    holds: PhantomData<fn() -> Q>,
+}
+
+impl<Q: TimedRequests, F: Future> Future for Own<Q, F> {
+    type Output = F::Output;
+
+    #[inline(always)]
+    fn poll(
+        self: core::pin::Pin<&mut Self>,
+        cx: &mut core::task::Context<'_>,
+    ) -> core::task::Poll<F::Output> {
+        let gate = if Q::HOLDS { self.gate } else { None };
+        if let Some(gate) = gate {
+            gate.set_own(true);
+        }
+        // SAFETY: the field is pinned whenever `self` is, and never moved out
+        let polled = unsafe { self.map_unchecked_mut(|s| &mut s.served) }.poll(cx);
+        if let Some(gate) = gate {
+            gate.set_own(false);
+        }
+        polled
     }
 }
 

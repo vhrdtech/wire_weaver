@@ -351,9 +351,10 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   crate changes the role's `crate::Trait` key.
 - 🚧 **API-85 Declared lifecycle of a level** — `#[lifecycle(hold = .., time = .., steps = ..)]` on a trait or a
   `ww_impl!` says how a level is held and brought to rest, `#[safe(..)]` on a property which value it takes then. Both
-  are in the API model, and `wire_weaver::lifecycle` has the traits. Missing: the generated `Levels`, accessors and
-  checks of required holds, the firmware that stays the same size without a declaration, and the evolution rule for a
-  hold that becomes required. Pointers: `wire_weaver_core/src/transform/lifecycle.rs`, `tests/lifecycle_api`.
+  are in the API model, and `wire_weaver::lifecycle` has the traits. The generated server has `Levels`, the accessors
+  and the checks of holds, and nothing without a declaration. `ww api check`, `ww api diff` and the evolution rules know
+  declarations. Pointers: `wire_weaver_core/src/transform/lifecycle.rs`, `tests/lifecycle_api`,
+  `wire_weaver_core/src/codegen/server/levels.rs`, `tests/lifecycle/src/generated_tests.rs`.
 - 📋 **API-83 `#[ww_trait(gid = N)]`** — A crate whose trait has a registered id must wait for a `ww_global` release
   before its codegen sees the id. Done looks like `#[ww_trait(gid = N)]` in the source, checked against the registry
   or the owner's block file (SRV-103) by `ww api check` and a test. The standard library keeps "code never carries the
@@ -837,10 +838,14 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   `LinkTable::on_data_written`, `tests/host_server/src/tests/byte_streams.rs`.
 - 🚧 **SRV-118 Holds on trait levels** — a program holds a level and gives signs of life; the device ends the hold when
   they stop. `ww_device`'s `Holds` takes, feeds, ends and describes holds, and the client, the hub and `ww lifecycle
-  show` speak them. A client's `Hold` feeds itself, outlives a reconnect and says when it is lost, in Python too.
-  Missing: the way to the safe state (steps, the holder's values, the declared ones), sessions with a
-  hold that are never evicted, `with_lifecycle` of the blocking server, `ww hold`, `ww lifecycle
-  test`, and the docs page. Pointers: `ww_client_server/src/hold.rs`, `ww_device/src/lifecycle.rs`, `tests/lifecycle`.
+  show`, `ww lifecycle test` and `ww hold` speak them. A level whose hold ended drops what waits, runs its steps, and
+  writes the holder's and the declared values; a session with a hold is never evicted. A client's `Hold` feeds itself,
+  outlives a reconnect and says when it is lost, in Python too. The hub drops a gone program's queued requests before it
+  ends its hold, and lists and ends holders. Firmware clients hold too.
+  Missing: holds of the bus client (`embedded_bus`).
+  Pointers: `ww_client_server/src/hold.rs`, `ww_device/src/lifecycle.rs`, `ww_device/src/client/hold.rs`,
+  `tests/lifecycle`, `tests/board_peers`. Page and example: `docs/advanced/lifecycle.md`,
+  `examples/bench_supply/examples/hold.rs`, `examples/bench_supply_py/hold.py`.
 - 📋 **SRV-119 Holds into a mounted module** — a hold on a level of a module in a mount slot is refused as not
   supported: the holds stand in front of the dispatcher, which finds the module. Done: such a level can be held, and a
   module that leaves ends the hold.

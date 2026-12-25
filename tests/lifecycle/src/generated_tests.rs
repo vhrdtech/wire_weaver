@@ -1,0 +1,436 @@
+//! What `ww_codegen!` generates for levels with a declaration, on the server alone: no link and no holds behind it,
+//! the tests set the gate as `ww_device::lifecycle` does.
+
+use crate::generated_server::{Machine, api_impl};
+use lifecycle_api::Percent;
+use wire_weaver::lifecycle::{
+    CheckError, Event, GoingDown, HoldRule, Instant, Levels, Place, ResetCause, Start, Step,
+};
+use wire_weaver::prelude::*;
+use wire_weaver::shrink_wrap::either_any_vec::EitherAnyVec;
+use wire_weaver::shrink_wrap::tail_bytes::TailBytes;
+use wire_weaver::shrink_wrap::{
+    BufReader, RefBox, SerializeShrinkWrap, UNib32, UVlq32, UVlq32Backfill,
+};
+use ww_client_server::timed::AT_ONCE;
+use ww_client_server::{
+    ErrorOwned, EventKindOwned, EventOwned, MultiArgs, MultiIndex, PathKind, Priority, Request,
+    RequestKind, err_seq, resource_path,
+};
+use ww_si::Millis;
+
+const MOTOR: u32 = 0;
+const ENABLED: u32 = 0;
+const AXIS: u32 = 1;
+const SPEED: u32 = 0;
+const INVERTED: u32 = 1;
+const JOG: u32 = 2;
+const HOME: u32 = 3;
+const PLAN: u32 = 4;
+const BRAKE: u32 = 5;
+const LAMP: u32 = 6;
+const LASER: u32 = 2;
+const POWER: u32 = 0;
+const HEAD: u32 = 1;
+const RESTART: u32 = 3;
+
+/// The places, in the order of the levels.
+const MOTOR_PLACE: u8 = 0;
+const AXIS_0_PLACE: u8 = 1;
+const AXIS_1_PLACE: u8 = 2;
+const LASER_PLACE: u8 = 3;
+
+const START: Event = Event::Start(Start {
+    cause: ResetCause::PowerOn,
+    was_held: false,
+});
+
+/// What the server answered: the site of the refusal, if it is one.
+type Answer = Result<(), u32>;
+
+fn place(number: u8) -> Place {
+    Place::new(number).unwrap()
+}
+
+fn bytes(value: &impl SerializeShrinkWrap) -> Vec<u8> {
+    value.to_ww_bytes(&mut [0; 256]).unwrap().to_vec()
+}
+
+fn percent(value: u8) -> Percent {
+    Percent::try_new(value).unwrap()
+}
+
+fn request<const N: usize>(path: [u32; N], kind: RequestKind<'_>) -> Vec<u8> {
+    bytes(&Request {
+        seq: UVlq32Backfill(7),
+        priority: Priority::NORMAL.to_wire(),
+        context: None,
+        path_kind: PathKind::Absolute {
+            path: RefVec::Slice {
+                slice: &resource_path(path),
+            },
+        },
+        kind,
+    })
+}
+
+const CALL: RequestKind<'static> = RequestKind::Call {
+    args: TailBytes(&[]),
+};
+
+/// Serves `request`: its event, `None` when a mount slot sent it on.
+fn event(machine: &mut Machine, request: &[u8]) -> Option<EventOwned> {
+    let (mut scratch, mut events) = ([0; 256], [0; 256]);
+    let events = BlockingEventBuffer::new_blocking(&mut events);
+    let mut out = events.queue();
+    let reply = machine
+        .process_request_bytes(request, &mut scratch, &mut out, ())
+        .unwrap();
+    if reply.is_empty() {
+        return None;
+    }
+    let event = EventOwned::from_ww_bytes_owned(reply).unwrap();
+    assert_eq!(event.seq, UVlq32(7));
+    Some(event)
+}
+
+fn answer(event: Option<EventOwned>) -> Answer {
+    match event.map(|event| event.result) {
+        Some(Err(e)) => Err(e.err_seq.0),
+        Some(Ok(_)) | None => Ok(()),
+    }
+}
+
+fn serve<const N: usize>(machine: &mut Machine, path: [u32; N], kind: RequestKind<'_>) -> Answer {
+    let event = event(machine, &request(path, kind));
+    answer(event)
+}
+
+fn write<const N: usize>(
+    machine: &mut Machine,
+    path: [u32; N],
+    value: &impl SerializeShrinkWrap,
+) -> Answer {
+    let data = bytes(value);
+    serve(
+        machine,
+        path,
+        RequestKind::Write {
+            data: TailBytes(&data),
+        },
+    )
+}
+
+/// The safe values of a place: path and bytes of each.
+fn safe_values(machine: &Machine, number: u8, event: Event) -> Vec<(Vec<u32>, Vec<u8>)> {
+    let mut values = vec![];
+    loop {
+        let (mut path, mut value) = ([UNib32(0); 8], [0; 16]);
+        let safe = machine
+            .safe_value(place(number), event, values.len(), &mut path, &mut value)
+            .unwrap();
+        let Some(safe) = safe else { return values };
+        values.push((
+            safe.path.iter().map(|id| id.0).collect(),
+            safe.value.to_vec(),
+        ));
+    }
+}
+
+#[test]
+fn the_table_says_what_the_api_declares() {
+    let machine = Machine::new();
+    assert_eq!(api_impl::PLACES, 4);
+    let [motor, axis, laser] = machine.levels() else {
+        panic!("{:?}", machine.levels());
+    };
+    assert_eq!(motor.path, [Some(MOTOR)]);
+    assert_eq!(motor.first, place(MOTOR_PLACE));
+    assert_eq!(motor.elements.get(), 1);
+    assert_eq!(motor.limit, Some(Millis::new(800)));
+    let rule = HoldRule {
+        required: true,
+        keep_going: false,
+        time: Millis::new(500),
+        time_max: Millis::new(1000),
+    };
+    assert_eq!(motor.hold, Some(rule));
+
+    // `hold_elements = 2` of its three
+    assert_eq!(axis.path, [Some(AXIS), None]);
+    assert_eq!(axis.first, place(AXIS_0_PLACE));
+    assert_eq!(axis.elements.get(), 2);
+    assert_eq!(axis.limit, None);
+    // without `time_max` the longest time is the author's
+    assert_eq!(axis.hold.unwrap().time_max, Millis::new(1000));
+
+    assert_eq!(laser.path, [Some(LASER)]);
+    assert_eq!(laser.first, place(LASER_PLACE));
+}
+
+#[test]
+fn a_required_level_takes_nothing_without_a_hold() {
+    let mut m = Machine::new();
+    let needs_hold = Err(err_seq::HOLD_REQUIRED);
+    assert_eq!(write(&mut m, [MOTOR, ENABLED], &true), needs_hold);
+    assert_eq!(serve(&mut m, [AXIS, 0, JOG], CALL), needs_hold);
+    assert_eq!(serve(&mut m, [AXIS, 0, HOME], CALL), needs_hold);
+    let item = RequestKind::sink_write(1, 0, &[5]);
+    assert_eq!(serve(&mut m, [AXIS, 0, PLAN], item), needs_hold);
+    // the level under it declares nothing: the axis' hold is meant
+    assert_eq!(write(&mut m, [AXIS, 0, BRAKE, 0], &true), needs_hold);
+    assert!(m.ran().is_empty());
+
+    // what doesn't actuate, reads, and the level that needs nothing
+    write(&mut m, [AXIS, 0, INVERTED], &true).unwrap();
+    serve(&mut m, [AXIS, 0, SPEED], RequestKind::Read).unwrap();
+    write(&mut m, [AXIS, 0, LAMP, 0], &true).unwrap();
+    assert_eq!(m.ran(), ["axis[0].inverted true", "axis[0].lamp.on true"]);
+
+    m.lifecycle_gate().set_held(place(AXIS_0_PLACE), true);
+    serve(&mut m, [AXIS, 0, JOG], CALL).unwrap();
+    serve(&mut m, [AXIS, 0, HOME], CALL).unwrap();
+    write(&mut m, [AXIS, 0, BRAKE, 0], &true).unwrap();
+    let ran = ["axis[0].jog", "axis[0].home", "axis[0].brake.released true"];
+    assert_eq!(m.ran(), ran);
+    // each element is held by itself, and one past the places never is
+    assert_eq!(serve(&mut m, [AXIS, 1, JOG], CALL), needs_hold);
+    assert_eq!(serve(&mut m, [AXIS, 2, JOG], CALL), needs_hold);
+    assert!(m.ran().is_empty());
+}
+
+#[test]
+fn the_refusal_says_that_a_hold_is_missing() {
+    let mut m = Machine::new();
+    let refusal = event(&mut m, &request([AXIS, 0, JOG], CALL)).unwrap();
+    let e = format!("{:?}", refusal.result.unwrap_err());
+    assert!(e.contains("needs a hold"), "{e}");
+}
+
+#[test]
+fn each_element_of_a_multi_request_passes_the_gate() {
+    let mut m = Machine::new();
+    m.lifecycle_gate().set_held(place(AXIS_0_PLACE), true);
+    let kind = RequestKind::MultiCall {
+        multi_idx: MultiIndex::Range(UNib32(0)..UNib32(3)),
+        in_each_array_id: Some(resource_path([JOG])[0]),
+        multi_args: MultiArgs::Same(RefVec::Slice { slice: &[] }),
+    };
+    let served = event(&mut m, &request([AXIS], kind)).unwrap();
+    let Ok(EventKindOwned::Value { data }) = &served.result else {
+        panic!("{served:?}");
+    };
+    let items = EitherAnyVec::des_shrink_wrap(&mut BufReader::new(&data.0)).unwrap();
+    let mut items = items.iter();
+    let mut sites = vec![];
+    for _ in 0..3 {
+        let item: Result<(), ErrorOwned> = items.next_owned::<ErrorOwned, ()>().unwrap().into();
+        sites.push(item.map_err(|e| e.err_seq.0));
+    }
+    let needs_hold = Err(err_seq::HOLD_REQUIRED);
+    assert_eq!(sites, [Ok(()), needs_hold, needs_hold]);
+    assert_eq!(m.ran(), ["axis[0].jog"]);
+}
+
+#[test]
+fn a_timed_request_passes_the_gate_when_it_runs() {
+    let mut m = Machine::new();
+    let at = || RequestKind::At {
+        t: AT_ONCE,
+        kind: RefBox::new(&CALL),
+    };
+    assert_eq!(
+        serve(&mut m, [AXIS, 0, JOG], at()),
+        Err(err_seq::HOLD_REQUIRED)
+    );
+    m.lifecycle_gate().set_held(place(AXIS_0_PLACE), true);
+    serve(&mut m, [AXIS, 0, JOG], at()).unwrap();
+    assert_eq!(m.ran(), ["axis[0].jog"]);
+}
+
+#[test]
+fn a_shared_handler_passes_the_gate() {
+    let m = Machine::new();
+    let call = request([AXIS, 0, HOME], CALL);
+    assert!(Machine::is_shared(&call));
+    let home = || {
+        let (mut scratch, mut events) = ([0; 256], [0; 64]);
+        let events = BlockingEventBuffer::new_blocking(&mut events);
+        let mut out = events.queue();
+        let reply = m
+            .process_shared_bytes(&call, &mut scratch, &mut out, ())
+            .unwrap();
+        answer(Some(EventOwned::from_ww_bytes_owned(reply).unwrap()))
+    };
+    assert_eq!(home(), Err(err_seq::HOLD_REQUIRED));
+    m.lifecycle_gate().set_held(place(AXIS_0_PLACE), true);
+    home().unwrap();
+    assert_eq!(m.ran(), ["axis[0].home"]);
+}
+
+#[test]
+fn a_mount_slot_passes_only_reads_without_a_hold() {
+    let mut m = Machine::new();
+    // `api` of the slot is its item 1, see `ww_self::mount`
+    let head = [LASER, HEAD, 1, 4];
+    assert_eq!(serve(&mut m, head, CALL), Err(err_seq::HOLD_REQUIRED));
+    assert!(m.ran().is_empty());
+    serve(&mut m, head, RequestKind::Read).unwrap();
+    assert_eq!(m.ran(), ["laser.head"]);
+    m.lifecycle_gate().set_held(place(LASER_PLACE), true);
+    serve(&mut m, head, CALL).unwrap();
+    assert_eq!(m.ran(), ["laser.head"]);
+}
+
+#[test]
+fn a_reset_is_refused_while_anything_is_held() {
+    let mut m = Machine::new();
+    serve(&mut m, [RESTART], CALL).unwrap();
+    assert_eq!(m.ran(), ["restart"]);
+    m.lifecycle_gate().set_held(place(LASER_PLACE), true);
+    // the holder too: the gate doesn't know who asks
+    let in_use = Err(err_seq::HOLD_IN_USE);
+    assert_eq!(serve(&mut m, [RESTART], CALL), in_use);
+    assert!(m.ran().is_empty());
+    m.lifecycle_gate().set_held(place(LASER_PLACE), false);
+    serve(&mut m, [RESTART], CALL).unwrap();
+}
+
+#[test]
+fn a_level_on_its_way_to_the_safe_state_takes_only_the_holds_own_writes() {
+    let mut m = Machine::new();
+    let gate = |m: &Machine, own| m.lifecycle_gate().set_own(own);
+    m.lifecycle_gate().set_acting(place(AXIS_0_PLACE), true);
+    let acting = Err(err_seq::HOLD_IN_USE);
+    assert_eq!(serve(&mut m, [AXIS, 0, JOG], CALL), acting);
+    // what needs no hold neither, reads do
+    assert_eq!(write(&mut m, [AXIS, 0, INVERTED], &true), acting);
+    serve(&mut m, [AXIS, 0, INVERTED], RequestKind::Read).unwrap();
+    assert!(m.ran().is_empty());
+
+    // a staged property gets the holds' value at once, without a commit
+    gate(&m, true);
+    write(&mut m, [AXIS, 0, SPEED], &percent(0)).unwrap();
+    gate(&m, false);
+    assert_eq!(m.ran(), ["axis[0].speed 0"]);
+}
+
+#[test]
+fn a_staged_value_needs_the_hold_at_its_write_and_at_the_commit() {
+    let mut m = Machine::new();
+    let needs_hold = Err(err_seq::HOLD_REQUIRED);
+    assert_eq!(write(&mut m, [AXIS, 0, SPEED], &percent(40)), needs_hold);
+    let held = |m: &Machine, on| m.lifecycle_gate().set_held(place(AXIS_0_PLACE), on);
+    held(&m, true);
+    write(&mut m, [AXIS, 0, SPEED], &percent(40)).unwrap();
+    held(&m, false);
+    assert_eq!(serve(&mut m, [], RequestKind::Commit), needs_hold);
+    assert!(m.ran().is_empty());
+
+    held(&m, true);
+    write(&mut m, [AXIS, 0, SPEED], &percent(50)).unwrap();
+    serve(&mut m, [], RequestKind::Commit).unwrap();
+    assert_eq!(m.ran(), ["axis[0].speed 50"]);
+}
+
+#[test]
+fn nothing_staged_is_applied_after_the_safe_state() {
+    let mut m = Machine::new();
+    for number in [AXIS_0_PLACE, AXIS_1_PLACE] {
+        m.lifecycle_gate().set_held(place(number), true);
+    }
+    write(&mut m, [AXIS, 0, SPEED], &percent(40)).unwrap();
+    write(&mut m, [AXIS, 1, SPEED], &percent(60)).unwrap();
+    // the hold of axis 0 is lost, then another program takes it
+    m.forget(place(AXIS_0_PLACE));
+    serve(&mut m, [], RequestKind::Commit).unwrap();
+    assert_eq!(m.ran(), ["axis[1].speed 60"]);
+}
+
+#[test]
+fn an_open_sink_is_closed_with_the_level() {
+    let mut m = Machine::new();
+    for (number, axis) in [(AXIS_0_PLACE, 0), (AXIS_1_PLACE, 1)] {
+        m.lifecycle_gate().set_held(place(number), true);
+        m.plan[axis].open_at(1, 0);
+    }
+    serve(&mut m, [AXIS, 0, PLAN], RequestKind::sink_write(1, 0, &[5])).unwrap();
+    assert_eq!(m.ran(), ["axis[0].plan [5]"]);
+    m.forget(place(AXIS_0_PLACE));
+    assert!(!m.plan[0].is_open());
+    assert!(m.plan[1].is_open());
+    // held again by the next program: what the last one still sends is not taken
+    let _ = serve(&mut m, [AXIS, 0, PLAN], RequestKind::sink_write(1, 1, &[6]));
+    assert!(m.ran().is_empty());
+}
+
+#[test]
+fn each_event_has_its_safe_values() {
+    let m = Machine::new();
+    let down = Event::GoingDown(GoingDown::Reboot);
+    let off = [(vec![MOTOR, ENABLED], bytes(&false))];
+    for event in [Event::Lost, Event::Closed, down, START] {
+        assert_eq!(safe_values(&m, MOTOR_PLACE, event), off, "{event:?}");
+    }
+    // the element's own index is in the path
+    let speed = [(vec![AXIS, 1, SPEED], bytes(&percent(0)))];
+    assert_eq!(safe_values(&m, AXIS_1_PLACE, Event::Lost), speed);
+
+    let power = |value| vec![(vec![LASER, POWER], bytes(&percent(value)))];
+    assert_eq!(safe_values(&m, LASER_PLACE, Event::Lost), power(0));
+    assert_eq!(safe_values(&m, LASER_PLACE, Event::Closed), power(10));
+    assert_eq!(safe_values(&m, LASER_PLACE, down), power(0));
+    // no `start`: nothing is written then
+    assert!(safe_values(&m, LASER_PLACE, START).is_empty());
+}
+
+#[test]
+fn a_buffer_too_small_for_a_safe_value_is_an_error() {
+    let m = Machine::new();
+    let (mut path, mut value) = ([UNib32(0); 1], [0; 16]);
+    let safe = m.safe_value(place(MOTOR_PLACE), Event::Lost, 0, &mut path, &mut value);
+    assert!(safe.is_err());
+    let mut path = [UNib32(0); 8];
+    let safe = m.safe_value(place(MOTOR_PLACE), Event::Lost, 0, &mut path, &mut []);
+    assert!(safe.is_err());
+}
+
+#[test]
+fn a_holders_own_value_is_checked_before_it_is_kept() {
+    let m = Machine::new();
+    let check = |path: &[u32], value: &[u8]| {
+        let path: Vec<UNib32> = path.iter().map(|id| UNib32(*id)).collect();
+        m.check(&path, value)
+    };
+    check(&[MOTOR, ENABLED], &bytes(&true)).unwrap();
+    // a staged property too: the holds' write goes past the commit
+    check(&[AXIS, 1, SPEED], &bytes(&percent(20))).unwrap();
+    check(&[AXIS, 1, BRAKE, 0], &bytes(&true)).unwrap();
+    // out of its bounds, cut off
+    for value in [&[101][..], &[]] {
+        let refused = check(&[LASER, POWER], value);
+        assert!(matches!(refused, Err(CheckError::Malformed(_))));
+    }
+    // a method, a level, and a level the holds have nothing to do with
+    for path in [&[AXIS, 0, JOG][..], &[AXIS, 0], &[AXIS, 0, LAMP, 0]] {
+        let refused = check(path, &bytes(&true));
+        assert!(matches!(refused, Err(CheckError::NotWritable)), "{path:?}");
+    }
+}
+
+#[test]
+fn a_step_runs_the_driver_of_its_level() {
+    let mut m = Machine::new();
+    m.ramp.speed = 10;
+    let now = Instant::from_millis(0);
+    let step = m.step(place(MOTOR_PLACE), Event::Lost, now);
+    assert_eq!(step, Step::Again(Millis::new(100)));
+    // the other events end in the same ramp unless the driver says otherwise
+    assert_eq!(m.step(place(MOTOR_PLACE), Event::Closed, now), Step::Done);
+    assert_eq!(m.ramp.speed, 0);
+    // a start takes no steps, a level without `steps` neither
+    m.ramp.speed = 10;
+    assert_eq!(m.step(place(MOTOR_PLACE), START, now), Step::Done);
+    assert_eq!(m.step(place(AXIS_0_PLACE), Event::Lost, now), Step::Done);
+    assert_eq!(m.ramp.speed, 10);
+}

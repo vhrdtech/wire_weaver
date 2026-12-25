@@ -1,0 +1,271 @@
+//! `ww lifecycle test`, `ww lifecycle show` and `ww hold`, as the functions `ww` runs, against this device.
+
+use crate::server::{Server, api_impl};
+use std::time::Duration;
+use tests_common::{Fate, TestDevice, TestProcessEventsAsync};
+use tokio::time::sleep;
+use wire_weaver::lifecycle::{CheckError, Event, Instant, Level, Levels, Place, SafeValue, Step};
+use wire_weaver::prelude::*;
+use wire_weaver::shrink_wrap::{DeserializeShrinkWrap, UNib32};
+use wire_weaver_cli::cmd::hold::{hold_while, take};
+use wire_weaver_cli::cmd::lifecycle::{TestReport, show, test_level, text};
+use wire_weaver_client::{ClientConfig, DynClient, DynResource};
+use ww_client_server::hold::HoldEvent;
+use ww_client_server::{Request, RequestKind};
+use ww_device::lifecycle::HoldTable;
+
+/// [Server] with its safe values written out, and, when `broken`, a bridge that ignores being switched off.
+struct Tested {
+    server: Server,
+    broken: bool,
+}
+
+impl Levels for Tested {
+    fn levels(&self) -> &'static [Level] {
+        self.server.levels()
+    }
+
+    fn step(&mut self, place: Place, event: Event, now: Instant) -> Step {
+        self.server.step(place, event, now)
+    }
+
+    fn safe_value<'b>(
+        &self,
+        place: Place,
+        _event: Event,
+        index: usize,
+        path: &'b mut [UNib32],
+        value: &'b mut [u8],
+    ) -> Result<Option<SafeValue<'b>>, ShrinkWrapError> {
+        if index > 0 {
+            return Ok(None);
+        }
+        // motor.enabled = false, one byte; supply[i].voltage = 0 mV, two bytes
+        let (ids, len): (&[u32], usize) = match place.number() {
+            0 => (&[0, 0], 1),
+            1 => (&[1, 0, 0], 2),
+            _ => (&[1, 1, 0], 2),
+        };
+        for (to, id) in path.iter_mut().zip(ids) {
+            *to = UNib32(*id);
+        }
+        value[..len].fill(0);
+        Ok(Some(SafeValue {
+            path: &path[..ids.len()],
+            value: &value[..len],
+        }))
+    }
+
+    fn check(&self, path: &[UNib32], value: &[u8]) -> Result<(), CheckError> {
+        self.server.check(path, value)
+    }
+}
+
+impl TestProcessEventsAsync for Tested {
+    type Medium = ();
+
+    async fn process_request_from<'a>(
+        &mut self,
+        origin: &wire_weaver::CallContext,
+        bytes: &[u8],
+        scratch: &'a mut [u8],
+        out: &mut impl EventOut,
+        medium: (),
+    ) -> Result<&'a [u8], ShrinkWrapError> {
+        // the only one byte of zero written here is `motor.enabled = false`
+        if self.broken
+            && let Ok(request) = Request::from_ww_bytes(bytes)
+            && matches!(request.kind, RequestKind::Write { ref data } if data.0 == [0])
+        {
+            return Ok(&[]);
+        }
+        self.server
+            .process_request_from(origin, bytes, scratch, out, medium)
+            .await
+    }
+
+    fn holds(&self) -> Option<&'static dyn HoldTable> {
+        self.server.holds
+    }
+
+    fn levels(&mut self) -> Option<&mut dyn Levels> {
+        Some(self)
+    }
+}
+
+async fn start(path: &str, broken: bool) -> (TestDevice, DynClient) {
+    let server = Tested {
+        server: Server::with_holds(),
+        broken,
+    };
+    let device = tests_common::start_device_async_udp(
+        path,
+        server,
+        lifecycle_api::BENCH_FULL_GID,
+        lifecycle_api::BENCH_WIRE_VERSION,
+        tests_common::api!(api_impl),
+        Box::new(|_| Fate::Deliver),
+    );
+    let config = ClientConfig::new()
+        .in_process_path(device.path())
+        .resolver(tests_common::resolver());
+    let client = DynClient::from_config(config)
+        .connect()
+        .await
+        .expect("connect");
+    (device, client)
+}
+
+/// Runs a test on a `LocalSet`, where the device's task is.
+async fn local(test: impl Future<Output = ()>) {
+    tokio::task::LocalSet::new().run_until(test).await;
+}
+
+async fn run_test(client: &DynClient, level: &str, set: &[&str]) -> TestReport {
+    let set: Vec<String> = set.iter().map(|s| (*s).to_owned()).collect();
+    test_level(client, level, &set, &mut |_| Ok(true), &mut |_| {})
+        .await
+        .expect("the test runs")
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_level_that_keeps_its_promise_passes() {
+    local(async {
+        let (_device, client) = start("lifecycle-ww-pass", false).await;
+        let report = run_test(&client, "motor", &[]).await;
+        assert!(report.passed, "{report:?}");
+        assert_eq!(report.checks.len(), 1);
+        assert_eq!(report.checks[0].property, "motor.enabled");
+        assert_eq!(report.checks[0].found.as_deref(), Some("false"));
+    })
+    .await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_broken_safe_value_fails() {
+    local(async {
+        let (_device, client) = start("lifecycle-ww-broken", true).await;
+        let report = run_test(&client, "motor", &[]).await;
+        assert!(!report.passed, "{report:?}");
+        assert_eq!(report.checks[0].found.as_deref(), Some("true"));
+        let why = report.checks[0].why.as_deref();
+        assert_eq!(why, Some("the promise is broken"));
+    })
+    .await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_value_that_was_never_moved_proves_nothing() {
+    local(async {
+        let (_device, client) = start("lifecycle-ww-set", false).await;
+        let report = run_test(&client, "supply[0]", &[]).await;
+        assert!(!report.passed, "{report:?}");
+        let why = report.checks[0].why.clone().unwrap_or_default();
+        assert!(why.contains("--set voltage=VALUE"), "{why}");
+
+        let report = run_test(&client, "supply[0]", &["voltage=3300"]).await;
+        assert!(report.passed, "{report:?}");
+    })
+    .await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn nothing_is_driven_without_a_yes() {
+    local(async {
+        let (_device, client) = start("lifecycle-ww-no", false).await;
+        let mut asked = String::new();
+        let refused = test_level(
+            &client,
+            "motor",
+            &[],
+            &mut |question| {
+                asked = question.to_owned();
+                Ok(false)
+            },
+            &mut |_| {},
+        )
+        .await;
+        let error = refused.expect_err("not confirmed").to_string();
+        assert!(error.contains("nothing was changed"), "{error}");
+        assert!(asked.contains("motor.enabled"), "{asked}");
+        let views = show(&client, Some("motor")).await.expect("show");
+        assert_eq!(views[0].holder, None);
+        assert!(views[0].last.is_none(), "{views:?}");
+    })
+    .await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn show_lists_every_level() {
+    local(async {
+        let (_device, client) = start("lifecycle-ww-show", false).await;
+        let views = show(&client, None).await.expect("show");
+        let paths: Vec<&str> = views.iter().map(|v| v.path.as_str()).collect();
+        assert_eq!(paths, ["motor", "supply[0]", "supply[1]", "led"]);
+        let shown = text(&views).join("\n");
+        for expected in [
+            "hold required, 500 ms, at most 1000 ms",
+            "hold optional, 2000 ms, at most 2000 ms",
+            "needs no declaration: indication only",
+            "on lost: enabled = false",
+        ] {
+            assert!(shown.contains(expected), "{expected}: {shown}");
+        }
+    })
+    .await;
+}
+
+/// How the hold of the motor ends after a program that runs for some hold times and exits with `code`.
+async fn hold_ends_with(path: &str, code: i32) -> HoldEvent {
+    let (_device, client) = start(path, false).await;
+    let bundle = client
+        .device_introspect()
+        .expect("introspection")
+        .api_bundle
+        .clone();
+    let walked = DynResource::root(bundle)
+        .walk_mounted(client.cmd(), "motor")
+        .await
+        .expect("motor");
+    let cmd = walked.cmd(client.cmd()).clone();
+    let hold = take(&walked.resource, &cmd, "program", None)
+        .await
+        .expect("take");
+    let program = async {
+        sleep(Duration::from_secs(5)).await;
+        Ok(code)
+    };
+    let mut notes = vec![];
+    let exit = hold_while(hold, program, &mut |line| notes.push(line.to_owned()))
+        .await
+        .expect("the program ran");
+    assert_eq!(exit, code);
+    assert!(notes.is_empty(), "the hold was fed all along: {notes:?}");
+    let about = walked
+        .resource
+        .prepare_hold(&cmd, "test")
+        .expect("a level")
+        .describe()
+        .send()
+        .await
+        .expect("describe");
+    about.last.expect("an ended hold").event
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_program_that_succeeds_closes_its_hold() {
+    local(async {
+        let event = hold_ends_with("lifecycle-ww-closed", 0).await;
+        assert_eq!(event, HoldEvent::Closed);
+    })
+    .await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_program_that_fails_loses_its_hold() {
+    local(async {
+        let event = hold_ends_with("lifecycle-ww-lost", 3).await;
+        assert_eq!(event, HoldEvent::Lost);
+    })
+    .await;
+}

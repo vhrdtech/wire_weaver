@@ -297,6 +297,10 @@ impl<O: BlockingEventOut> BlockingEventOut for Recorder<'_, O> {
         self.sent.push((event, r));
         r
     }
+
+    fn max_message_len(&self) -> usize {
+        self.out.max_message_len()
+    }
 }
 
 /// Keeps the events sent through it, each send gives what the same send of the other server of a [Twin] gave.

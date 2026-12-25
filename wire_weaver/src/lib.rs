@@ -42,7 +42,7 @@ pub use call_context::{
 pub use context::{
     BlockingEventBuffer, BlockingEventOut, BlockingEventQueue, BlockingMessageSink, Context,
     EventBuffer, EventOut, EventQueue, EventWriter, MessageSink, NoSink, ReplyTo, Route, SendError,
-    SerializedEvent,
+    SerializedEvent, in_band_capacity,
 };
 pub use disconnect_reason::DisconnectReason;
 pub use embassy_sync::blocking_mutex::raw::{CriticalSectionRawMutex, NoopRawMutex, RawMutex};

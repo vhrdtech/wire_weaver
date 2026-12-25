@@ -1689,7 +1689,18 @@ impl<Tx: MessageTx<Key = K>, C: Clock, K: Copy + PartialEq, const N: usize, L: L
         .await
         .map_err(|e| {
             warn!("MessageSink::send failed: {:?}", e);
+            if e == SendError::TooBig {
+                warn!(
+                    "event of {} bytes is over the link's limit, dropped; for observed properties give \
+                     `poll_properties` a shorter `buf`",
+                    event.bytes().len()
+                );
+            }
         })
+    }
+
+    fn max_message_len(&self) -> usize {
+        self.link.longest_message()
     }
 }
 

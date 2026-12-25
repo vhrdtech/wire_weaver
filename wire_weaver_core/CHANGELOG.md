@@ -17,6 +17,9 @@
 
 ### Fixes
 
+- Generated `next_wake` pauses when the link did not take the end of a removed observed element (SRV-118).
+- `poll_properties` drops a value longer than the link takes, and sends the others of its level (SRV-118).
+- `ObserveState::link_up` ends the pause after refused updates, for a host that is back (SRV-118).
 - A `serve_trait` server's reliable streams take Ack, Query and Resend as a device does (SRV-115).
 - A generated client's `new()`, `config()`, `attachment()` and a level accessor get a doc; `disconnect()`'s was garbled (TEST-47).
 

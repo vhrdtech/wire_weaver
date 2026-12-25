@@ -1585,6 +1585,13 @@ impl<P: SwitchTo<K>, K: SessionKey, L: LaterReplies<K>> BlockingMessageSink
             .send_message(event.priority(), event.bytes())
             .map_err(|e| {
                 warn!("MessageSink::send failed: {:?}", e);
+                if e == SendError::TooBig {
+                    warn!(
+                        "event of {} bytes is over the link's limit, dropped; for observed properties give \
+                         `poll_properties` a shorter `buf`",
+                        event.bytes().len()
+                    );
+                }
             })?;
         if event.priority().is_urgent() {
             self.flush().map_err(|e| {
@@ -1595,5 +1602,9 @@ impl<P: SwitchTo<K>, K: SessionKey, L: LaterReplies<K>> BlockingMessageSink
             })?;
         }
         Ok(())
+    }
+
+    fn max_message_len(&self) -> usize {
+        self.ctx.link.table().longest_message()
     }
 }

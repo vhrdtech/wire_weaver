@@ -46,5 +46,6 @@ trait Player {
 trait Playback {
     property!(ro+observe title: &'i str);
     fn play();
+    property!(ro+observe is_paused: bool);
 }
 // --8<-- [end:api]

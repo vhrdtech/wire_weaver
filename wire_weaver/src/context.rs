@@ -88,6 +88,12 @@ pub trait MessageSink {
     /// Send `event`; a sink that accumulates messages into frames flushes an urgent one at once
     /// ([SerializedEvent::priority], SRV-42). An error means it was not sent; the sink logs why.
     fn send(&mut self, event: SerializedEvent<'_>) -> impl Future<Output = Result<(), ()>>;
+
+    /// The longest message the link takes now: it refuses a longer one each time. No limit by default, and while no
+    /// host is connected.
+    fn max_message_len(&self) -> usize {
+        usize::MAX
+    }
 }
 
 /// Same as [MessageSink], for code without async (`use_async = false` servers, blocking event loops).
@@ -98,17 +104,31 @@ pub trait BlockingMessageSink {
         reason = "the only failure is that the message does not fit, there is nothing to add"
     )]
     fn send(&mut self, event: SerializedEvent<'_>) -> Result<(), ()>;
+
+    /// The longest message the link takes now: it refuses a longer one each time. No limit by default, and while no
+    /// host is connected.
+    fn max_message_len(&self) -> usize {
+        usize::MAX
+    }
 }
 
 impl<S: MessageSink + ?Sized> MessageSink for &mut S {
     fn send(&mut self, event: SerializedEvent<'_>) -> impl Future<Output = Result<(), ()>> {
         (**self).send(event)
     }
+
+    fn max_message_len(&self) -> usize {
+        (**self).max_message_len()
+    }
 }
 
 impl<S: BlockingMessageSink + ?Sized> BlockingMessageSink for &mut S {
     fn send(&mut self, event: SerializedEvent<'_>) -> Result<(), ()> {
         (**self).send(event)
+    }
+
+    fn max_message_len(&self) -> usize {
+        (**self).max_message_len()
     }
 }
 
@@ -151,6 +171,12 @@ pub trait EventOut {
     fn send_with<F>(&mut self, ser: F) -> impl Future<Output = Result<(), SendError>>
     where
         F: FnMut(&mut [u8]) -> Result<usize, ShrinkWrapError>;
+
+    /// The longest event the buffer and the link take: a longer one is refused each time, the refusal of any other
+    /// may pass (the link is busy or down, the queue full). No limit by default.
+    fn max_message_len(&self) -> usize {
+        usize::MAX
+    }
 
     /// Serialize and send a whole event (usually `ww_client_server::Event`).
     fn send_event<T: SerializeShrinkWrap>(
@@ -197,6 +223,12 @@ pub trait BlockingEventOut {
     fn send_with_blocking<F>(&mut self, ser: F) -> Result<(), SendError>
     where
         F: FnMut(&mut [u8]) -> Result<usize, ShrinkWrapError>;
+
+    /// The longest event the buffer and the link take: a longer one is refused each time, the refusal of any other
+    /// may pass (the link is busy or down, the queue full). No limit by default.
+    fn max_message_len(&self) -> usize {
+        usize::MAX
+    }
 
     /// Serialize and send a whole event (usually `ww_client_server::Event`).
     fn send_event_blocking<T: SerializeShrinkWrap>(&mut self, event: &T) -> Result<(), SendError> {
@@ -252,6 +284,15 @@ enum Scratch<'s> {
 }
 
 impl Scratch<'_> {
+    /// The longest event it holds.
+    fn len_max(&self) -> usize {
+        match self {
+            Scratch::Fixed(scratch) => scratch.len(),
+            #[cfg(feature = "std")]
+            Scratch::Grow(scratch) => scratch.len_max(),
+        }
+    }
+
     /// The event `ser` writes.
     #[inline(always)]
     fn write(
@@ -320,6 +361,10 @@ impl<S: MessageSink> EventOut for EventWriter<'_, S> {
             .await
             .map_err(|_| SendError::Sink)
     }
+
+    fn max_message_len(&self) -> usize {
+        self.sink.max_message_len().min(self.scratch.len_max())
+    }
 }
 
 impl<S: BlockingMessageSink> BlockingEventOut for EventWriter<'_, S> {
@@ -348,11 +393,20 @@ impl<S: BlockingMessageSink> BlockingEventOut for EventWriter<'_, S> {
             .send(SerializedEvent::new(message, route))
             .map_err(|_| SendError::Sink)
     }
+
+    fn max_message_len(&self) -> usize {
+        self.sink.max_message_len().min(self.scratch.len_max())
+    }
 }
 
 /// Bytes in front of each message of an [EventBuffer] kept in its buffer: its length (`u32`, little-endian), its
 /// priority level with [HEADER_HAS_CONNECTION], and its connection (`u32`, little-endian, 0 without one).
 const QUEUE_HEADER_LEN: usize = 9;
+
+/// The longest message an empty [EventBuffer::in_band] over `buf_len` bytes holds, behind its header.
+pub const fn in_band_capacity(buf_len: usize) -> usize {
+    buf_len.saturating_sub(QUEUE_HEADER_LEN)
+}
 
 /// Set in a header's level byte when the message has a [Route::connection].
 const HEADER_HAS_CONNECTION: u8 = 0x80;
@@ -531,6 +585,22 @@ impl<'b, M: RawMutex, S: BlockingMessageSink + ?Sized> EventBuffer<'b, M, S> {
     /// The longest message that still fits the buffer.
     pub fn room(&self) -> usize {
         self.with_state(|s| s.room()).unwrap_or(0)
+    }
+
+    /// See [EventOut::max_message_len].
+    fn longest_message(&self) -> usize {
+        self.with_state(|s| {
+            let Some(sink) = s.sink.as_deref() else {
+                // a longer one than the buffer goes to the overflow
+                #[cfg(feature = "std")]
+                return s.max_message_len;
+                #[cfg(not(feature = "std"))]
+                return s.max_message_len.min(s.capacity());
+            };
+            let limit = sink.max_message_len().min(s.max_message_len);
+            limit.min(s.capacity())
+        })
+        .unwrap_or(usize::MAX)
     }
 
     /// Messages refused because they didn't fit.
@@ -796,6 +866,15 @@ impl<'b, S: BlockingMessageSink + ?Sized> QueueState<'b, S> {
             .saturating_sub(QUEUE_HEADER_LEN)
     }
 
+    /// The longest message the empty buffer holds.
+    fn capacity(&self) -> usize {
+        if self.in_band {
+            in_band_capacity(self.buf.len())
+        } else {
+            self.buf.len()
+        }
+    }
+
     /// A message of `len` bytes goes into the buffer, behind what is queued.
     fn fits(&self, len: usize) -> bool {
         #[cfg(feature = "std")]
@@ -1042,6 +1121,10 @@ impl<M: RawMutex, S: BlockingMessageSink + ?Sized> EventOut for EventQueue<'_, M
         self.buffer.room_for(Some(message.len())).await;
         self.buffer.push_bytes(route, message)
     }
+
+    fn max_message_len(&self) -> usize {
+        self.buffer.longest_message()
+    }
 }
 
 impl<M: RawMutex, S: BlockingMessageSink + ?Sized> BlockingEventOut for EventQueue<'_, M, S> {
@@ -1061,6 +1144,10 @@ impl<M: RawMutex, S: BlockingMessageSink + ?Sized> BlockingEventOut for EventQue
 
     fn send_reply_bytes_blocking(&mut self, route: Route, message: &[u8]) -> Result<(), SendError> {
         self.buffer.push_bytes(route, message)
+    }
+
+    fn max_message_len(&self) -> usize {
+        self.buffer.longest_message()
     }
 }
 
@@ -1157,6 +1244,10 @@ impl<O: EventOut, M> EventOut for Context<'_, O, M> {
     ) -> impl Future<Output = Result<(), SendError>> {
         self.out.send_reply_bytes(route, message)
     }
+
+    fn max_message_len(&self) -> usize {
+        self.out.max_message_len()
+    }
 }
 
 impl<O: BlockingEventOut, M> BlockingEventOut for Context<'_, O, M> {
@@ -1176,6 +1267,10 @@ impl<O: BlockingEventOut, M> BlockingEventOut for Context<'_, O, M> {
 
     fn send_reply_bytes_blocking(&mut self, route: Route, message: &[u8]) -> Result<(), SendError> {
         self.out.send_reply_bytes_blocking(route, message)
+    }
+
+    fn max_message_len(&self) -> usize {
+        self.out.max_message_len()
     }
 }
 
@@ -1332,6 +1427,46 @@ mod tests {
         queue.send_with_blocking(|b| copy_into(&[4; 6], b)).unwrap();
         assert_eq!((buffer.refused(), buffer.dropped()), (2, 0));
         assert_eq!(collect(&buffer), [(vec![4u8; 6], Priority::NORMAL)]);
+    }
+
+    /// An output names the longest event that it takes: what its buffer holds and its link carries.
+    #[test]
+    fn longest_event() {
+        struct Link(usize);
+        impl BlockingMessageSink for Link {
+            fn send(&mut self, _event: SerializedEvent<'_>) -> Result<(), ()> {
+                Ok(())
+            }
+            fn max_message_len(&self) -> usize {
+                self.0
+            }
+        }
+        for (link, longest) in [(6, 6), (100, 8)] {
+            let mut scratch = [0u8; 8];
+            let writer = EventWriter::new(Link(link), &mut scratch);
+            assert_eq!(writer.max_message_len(), longest);
+            let (mut buf, mut link) = ([0u8; 8], Link(link));
+            let buffer = EventBuffer::with_blocking_sink(&mut buf, &mut link);
+            let queue = buffer.queue();
+            assert_eq!(BlockingEventOut::max_message_len(&queue), longest);
+            for len in 1..=8 {
+                let sent = buffer
+                    .queue()
+                    .send_with_blocking(|b| copy_into(&[1; 8][..len], b));
+                assert!(sent.is_ok() || len > longest, "{len}");
+            }
+        }
+
+        // what is queued already does not count: it leaves with the next drain
+        let mut buf = [0u8; 20];
+        let buffer = EventBuffer::<NoopRawMutex>::new(&mut buf).max_message_len(12);
+        let mut queue = buffer.queue();
+        queue
+            .send_with_blocking(|b| copy_into(&[1; 10], b))
+            .unwrap();
+        assert_eq!(BlockingEventOut::max_message_len(&queue), 12);
+        assert_eq!(in_band_capacity(20), 11);
+        assert_eq!(in_band_capacity(5), 0);
     }
 
     /// What a sink was asked to send, with its priority.

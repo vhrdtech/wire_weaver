@@ -319,6 +319,7 @@ mod tests {
 #[cfg(test)]
 mod fd_tests {
     extern crate std;
+    use std::format;
     use std::vec;
     use std::vec::Vec;
 
@@ -406,6 +407,30 @@ mod fd_tests {
         // 32 bytes, a DLC length
         assert_eq!(lens, [64, 64, 32]);
         assert_eq!(receive(&frames), [(0, message), (1, vec![7])]);
+    }
+
+    /// A Continue leaves a byte for the End, so it can end before its frame does.
+    #[test]
+    fn a_split_message_of_every_length_at_every_place_in_a_frame() {
+        for before in 0..FD_FRAME_LEN {
+            for len in 1..=3 * FD_FRAME_LEN {
+                let (first, message) = (vec![0xaa; before], vec![0x55; len]);
+                let messages = [(1, &first[..]), (0, &message[..]), (2, &[7][..])];
+                let frames = send(FD_FRAME_LEN, &messages);
+                let place = format!("{len} bytes behind {before}");
+                let expected = messages.map(|(kind, message)| (kind, message.to_vec()));
+                assert_eq!(receive(&frames), expected, "{place}");
+
+                let pieces = frames.iter().flat_map(|frame| {
+                    pieces::<CanFdHead, C, NopTail>(frame).map(|p| {
+                        let p = p.expect("a good piece");
+                        frame[p.payload].to_vec()
+                    })
+                });
+                let bytes: Vec<u8> = pieces.flatten().collect();
+                assert_eq!(bytes, [&first[..], &message, &[7]].concat(), "{place}");
+            }
+        }
     }
 
     #[test]

@@ -3,7 +3,7 @@ use core::ops::Range;
 
 use shrink_wrap::BufReader;
 
-use crate::pieces::{Extent, ReadHead, read_head};
+use crate::pieces::{Extent, ReadHead, read_head, split_payload};
 use crate::prefix::{FrameCtx, FramePrefix, FrameReport, MAX_PREFIX_LEN, NopPrefix, PrefixStats};
 use crate::traits::{
     Checksum, FrameReader, Head, Header, MAX_COVERED_HEAD, MessageKind, RdError, Tail, packs,
@@ -925,10 +925,13 @@ where
                 Step::Ready
             }
             (State::Gap, MessageKind::Start) => {
-                // Start extends till the end of the frame
-                if len > self.st.slot_len || frame_left == 0 || frame_left >= len {
+                // Start extends till the end of the frame or its padding
+                if len > self.st.slot_len {
                     return Step::SkipFrame;
                 }
+                let Some(payload) = split_payload::<H, C, T>(frame_left, Some(len)) else {
+                    return Step::SkipFrame;
+                };
                 if Self::PASSES
                     && let Some(Passing { key, .. }) = self.st.passing.take()
                 {
@@ -937,11 +940,11 @@ where
                     return Step::Again;
                 }
                 self.assembly_buf
-                    .copy_within(payload_start..payload_start + frame_left, slot_start);
+                    .copy_within(payload_start..payload_start + payload, slot_start);
                 self.st.staging_pos = self.st.staging_end;
                 self.st.slots[cur].message = State::Assembling {
                     user_kind,
-                    assembled: frame_left,
+                    assembled: payload,
                     total: len,
                 };
                 Step::Next
@@ -968,7 +971,7 @@ where
                 },
                 MessageKind::Continue,
             ) => {
-                // Continue extends till the end of the frame
+                // Continue extends till the end of the frame or its padding
                 let remaining = total - assembled;
                 // a lost frame without a length in the head shows at the End
                 if uk != user_kind || (len_in_head && len != remaining) {
@@ -976,18 +979,18 @@ where
                     self.st.slots[cur].message = State::Gap;
                     return Step::SkipFrame;
                 }
-                if frame_left == 0 || frame_left >= remaining {
+                let Some(payload) = split_payload::<H, C, T>(frame_left, Some(remaining)) else {
                     self.st.slots[cur].message = State::Gap;
                     return Step::SkipFrame;
-                }
+                };
                 self.assembly_buf.copy_within(
-                    payload_start..payload_start + frame_left,
+                    payload_start..payload_start + payload,
                     slot_start + assembled,
                 );
                 self.st.staging_pos = self.st.staging_end;
                 self.st.slots[cur].message = State::Assembling {
                     user_kind,
-                    assembled: assembled + frame_left,
+                    assembled: assembled + payload,
                     total,
                 };
                 Step::Next

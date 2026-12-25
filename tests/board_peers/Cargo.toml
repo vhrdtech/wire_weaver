@@ -19,6 +19,7 @@ wire_weaver.workspace = true
 ww_can_sim = { workspace = true, features = ["ww_device"] }
 ww_client_server.workspace = true
 ww_device = { workspace = true, features = ["client"] }
+ww_link.workspace = true
 ww_si = { workspace = true, features = ["electrical", "time"] }
 
 [lints]

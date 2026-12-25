@@ -3,10 +3,10 @@
 
 use crate::rt::StdInstant;
 
-/// Now, with the time this PC slept. Compared only with other times of this clock.
+/// Now, with the time this PC slept. Compared only with other times of this clock, never given to a timer.
 ///
 /// On macOS a sleep isn't counted: there the first answer after it tells of the loss.
-pub(crate) fn now() -> StdInstant {
+pub fn now() -> StdInstant {
     let now = crate::rt::now();
     #[cfg(target_os = "linux")]
     let now = now + sleep::slept();

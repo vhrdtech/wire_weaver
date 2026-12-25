@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use wire_weaver::Priority;
 use wire_weaver::shrink_wrap::{
-    DeserializeShrinkWrapOwned, SerializeShrinkWrapOwned, UVlq32Backfill,
+    DeserializeShrinkWrapOwned, SerializeShrinkWrapOwned, UNib32, UVlq32Backfill,
 };
 use ww_client_core::Feeding;
 use ww_client_server::hold::{
@@ -346,10 +346,14 @@ impl HoldRegistry {
     }
 
     /// The priority a request of `kind` goes out with, when its sender asked for `asked`. The end of a hold passes no
-    /// call or write sent before it: one that still waits would run after the safe state.
+    /// call or write sent before it: one that still waits would run after the safe state. A take passes no end: that of a
+    /// lost hold would end the new one, which has the same token.
     pub(crate) fn priority(&self, asked: Priority, kind: &RequestKindOwned) -> Priority {
         let mut lowest = self.0.lowest.locked();
-        if matches!(kind.hold(), Some(HoldOpOwned::End { .. })) {
+        if matches!(
+            kind.hold(),
+            Some(HoldOpOwned::End { .. } | HoldOpOwned::Take { .. })
+        ) {
             return asked.min(*lowest);
         }
         // whatever acts on a level acts at or under the root
@@ -359,8 +363,8 @@ impl HoldRegistry {
         asked
     }
 
-    /// Whether a request of `kind` to `path` may go out. A call or write that reaches a level whose hold was lost is
-    /// refused, whatever else is held, until a hold taken since covers that level or all the request reaches.
+    /// Whether a request of `kind` to `path` may go out. The innermost hold over what a call or write acts on decides:
+    /// where that one was lost, the request is refused until a hold taken since covers the level.
     pub(crate) fn allow(
         &self,
         path: &[ResourceIndex],
@@ -372,15 +376,22 @@ impl HoldRegistry {
             let Some(level) = hold.path().filter(|level| reaches(level, path, kind)) else {
                 continue;
             };
-            let Err(lost) = hold.tell(now) else {
+            let Err(lost) = hold.check(now) else {
                 continue;
             };
-            let again = taken.iter().any(|other| {
-                let over = |at: &[ResourceIndex]| level.starts_with(at) || path.starts_with(at);
-                other.taken >= lost.since && other.path().is_some_and(over) && other.is_open(now)
-            });
-            if !again {
-                return Err(Error::HoldLost(Box::new(lost)));
+            let open = taken.iter().filter(|other| other.is_open(now));
+            let open: Vec<_> = open.filter_map(|o| Some((o.path()?, o.taken))).collect();
+            let again = |(at, taken): &(&[ResourceIndex], StdInstant)| {
+                level.starts_with(at) && *taken >= lost.since
+            };
+            let held_inside = |target: &[ResourceIndex]| {
+                let inside =
+                    |at: &[ResourceIndex]| at.len() > level.len() && target.starts_with(at);
+                open.iter().any(|(at, _)| inside(at))
+            };
+            if !open.iter().any(again) && !all_targets(level, path, kind, held_inside) {
+                let told = hold.tell(now);
+                told.map_err(|lost| Error::HoldLost(Box::new(lost)))?;
             }
         }
         Ok(())
@@ -448,6 +459,54 @@ fn reaches(held: &[ResourceIndex], path: &[ResourceIndex], kind: &RequestKindOwn
     }
 }
 
+/// Whether `is` holds for everything a request of `kind` to `path` acts on at or under `level`, which it
+/// [reaches]. What holds for a place must hold for all under it.
+fn all_targets(
+    level: &[ResourceIndex],
+    path: &[ResourceIndex],
+    kind: &RequestKindOwned,
+    is: impl Fn(&[ResourceIndex]) -> bool,
+) -> bool {
+    match kind {
+        // what holds for the path holds for all its items: a range may name billions of them
+        RequestKindOwned::MultiCall { .. } | RequestKindOwned::MultiWrite { .. } if is(path) => {
+            true
+        }
+        RequestKindOwned::MultiCall {
+            multi_idx,
+            in_each_array_id,
+            ..
+        }
+        | RequestKindOwned::MultiWrite {
+            multi_idx,
+            in_each_array_id,
+            ..
+        } => {
+            let target = |index: ResourceIndex| {
+                let ids = [Some(index), *in_each_array_id];
+                let target: Vec<_> = path
+                    .iter()
+                    .copied()
+                    .chain(ids.into_iter().flatten())
+                    .collect();
+                is(&target)
+            };
+            match level.get(path.len()) {
+                // the level is one of its items
+                Some(index) => target(*index),
+                // ends at the first item outside: no more steps than there are holds
+                None => multi_idx
+                    .iter_u32()
+                    .all(|index| target(ResourceIndex::new(UNib32(index)))),
+            }
+        }
+        RequestKindOwned::At { kind, .. } => all_targets(level, path, kind, is),
+        // what is staged anywhere in the level
+        RequestKindOwned::Commit if level.len() > path.len() => false,
+        _ => is(path),
+    }
+}
+
 fn holds_index(indices: &MultiIndexOwned, index: &ResourceIndex) -> bool {
     let number = index.get().0;
     match indices {
@@ -461,7 +520,6 @@ fn holds_index(indices: &MultiIndexOwned, index: &ResourceIndex) -> bool {
 mod tests {
     use super::*;
     use crate::event_loop::command::Command;
-    use wire_weaver::shrink_wrap::UNib32;
     use wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned;
     use ww_client_server::hold::HoldEnd;
     use ww_client_server::{MultiArgsOwned, resource_path};
@@ -581,6 +639,41 @@ mod tests {
         assert!(!allowed(&[2, 0], write()));
     }
 
+    /// The parent was lost, a level under it is held on, from before the loss too.
+    #[tokio::test(start_paused = true)]
+    async fn the_innermost_hold_decides() {
+        let registry = HoldRegistry::default();
+        let before = clock::now()
+            .checked_sub(Duration::from_millis(400))
+            .expect("the clock reaches back that far");
+        let allowed = |path: &[u32], kind| registry.allow(&resource_path_of(path), &kind).is_ok();
+        let _parent = hold(&registry, &[0], long_ago());
+        let _child = hold(&registry, &[0, 1], before);
+        assert!(allowed(&[0, 1, 0], write()));
+        assert!(!allowed(&[0, 2, 0], write()), "beside the child");
+        assert!(allowed(&[0, 1], RequestKindOwned::Commit));
+        assert!(!allowed(&[0], RequestKindOwned::Commit));
+
+        let each = |end| write_each(MultiIndexOwned::Range(UNib32(1)..UNib32(end)));
+        assert!(allowed(&[0], each(2)));
+        assert!(
+            !allowed(&[0], each(3)),
+            "its second one is beside the child"
+        );
+        assert!(!allowed(&[0], each(u32::MAX)));
+        assert!(allowed(&[0, 1], each(u32::MAX)), "answered without a walk");
+
+        // a lost one inside the child decides there
+        let inside = hold(&registry, &[0, 1, 0], long_ago());
+        assert!(!allowed(&[0, 1, 0], write()));
+        assert!(allowed(&[0, 1, 1], write()));
+        drop(inside);
+
+        // the parent can be taken again, and opens the rest
+        let _again = hold(&registry, &[0], clock::now());
+        assert!(allowed(&[0, 2, 0], write()));
+    }
+
     #[tokio::test(start_paused = true)]
     async fn a_program_holds_a_level_once() {
         let registry = HoldRegistry::default();
@@ -667,6 +760,14 @@ mod tests {
         assert_eq!(queued(&mut commands), (Priority::LOWEST, false));
         handle.try_send_forget(at(&[0]), end()).unwrap();
         assert_eq!(queued(&mut commands), (Priority::LOWEST, true));
+        // taken again, it stays behind the end of the lost one
+        let take = RequestKindOwned::from_hold(HoldOpOwned::Take {
+            token: HoldToken::from_random(1),
+            time: None,
+            who: "bench".into(),
+        });
+        handle.try_send_forget(at(&[0]), take).unwrap();
+        assert_eq!(queued(&mut commands), (Priority::LOWEST, false));
         handle.try_send_forget(at(&[0, 0]), write()).unwrap();
         assert_eq!(queued(&mut commands), (normal, false));
     }

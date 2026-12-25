@@ -3,8 +3,8 @@ message, bytes                       14       3
 in a USB packet, bytes               16       4
 classic CAN, frames                   3       1
 
-both on CAN at 1 Mbit/s: 462 us
+both on CAN at 1 Mbit/s: 458 us
 bus load with 3 signs in a hold time
-  100 ms  1.39 %
-  500 ms  0.28 %
+  100 ms  1.37 %
+  500 ms  0.27 %
      2 s  0.07 %

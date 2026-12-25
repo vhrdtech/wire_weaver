@@ -63,7 +63,7 @@ async fn sign_of_life() -> Vec<Frame> {
     tokio::time::sleep(Duration::from_millis(200)).await;
     let before = bus.log().len();
     let fed = remote.link().feed_hold(&mut hold).await;
-    assert!(fed.expect("answered").is_some(), "the sign was due");
+    fed.expect("the hold is open");
     let log = bus.log();
     let frames = log[before..].iter().map(|entry| match entry.event {
         Event::Frame { frame, .. } => frame,

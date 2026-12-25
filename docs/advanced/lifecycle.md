@@ -44,8 +44,9 @@ A [[claim]] also puts one program in charge, but it answers another question:
 | Acts on the outputs | never | when it ends |
 | Needs a declaration | `#[claim]` | `#[lifecycle(hold = ..)]` |
 
-So a hold alone doesn't stop another program from writing to the level. Take a claim as well when that matters.
-[Claims](hub_claims.md) shows how.
+So a hold alone doesn't stop another program from writing to the level. On a level that also has `#[claim]`, the client
+takes the claim together with the hold when it is connected through the hub, and releases both together. On a direct
+connection there is no claim. [Claims](hub_claims.md) explains what one refuses.
 
 ### When to take one
 
@@ -110,7 +111,8 @@ knows, so no tool guesses a value.
 ### Levels under a level
 
 A hold covers its level and every level under it. A second program that asks for a level above or below a held one is
-refused with `InUse`, which names the holder.
+refused with `InUse`, which names the holder. The program with the hold may take such a level too: it uses one secret
+number, its token, for all its holds on a device, and the device compares the tokens.
 
 What the declaration means for the levels under it depends on whether they have one of their own:
 
@@ -155,7 +157,7 @@ An array has places for 4 elements unless `hold_elements` in the `ww_codegen!` c
 them can't be held. A device has at most 32 places.
 
 The server struct hands out the table's gate. The generated code asks it before it runs a handler, which is how a
-level without its required hold refuses a write:
+level without its required hold refuses a write, with the [[common error]] `WrongState` and the reason "needs a hold":
 
 ```rust
 --8<-- "examples/bench_supply/src/lib.rs:gate"
@@ -208,7 +210,7 @@ The driver then implements [`wire_weaver::lifecycle::Lifecycle`]. Only `on_host_
 other events fall back to it. The start is the exception: it takes no steps.
 
 ```rust
---8<-- "tests/lifecycle/src/server.rs:steps"
+--8<-- "tests/lifecycle/src/generated_server.rs:steps"
 ```
 
 A step returns at once. `Step::Again` asks for another call after a time, and `Step::Done` ends the ramp. A step must
@@ -216,7 +218,7 @@ not wait, write flash, call the host, or switch anything on. The server struct n
 missing one doesn't compile:
 
 ```rust
---8<-- "tests/lifecycle/src/server.rs:accessor"
+--8<-- "tests/lifecycle/src/generated_server.rs:accessor"
 ```
 
 The steps are only the way, and the declared values are the promise. The device writes them after the last step, and
@@ -287,8 +289,8 @@ connection.
 
 ### Values of the program itself
 
-A program can also give the device values of its own for its loss, such as a lower voltage. In Python that is
-`hold.values(..)`. They are property writes at or under the held level, never calls, and the device checks them when
+A program can also give the device values of its own for its loss, such as a lower voltage. The method is
+`hold.values(..)` in Rust and in Python. They are property writes at or under the held level, never calls, and the device checks them when
 they arrive. The device writes them after the steps and before the declared values, so the declared ones win.
 
 ## What happens at the end of a hold
@@ -311,9 +313,10 @@ With several programs on one device, these rules apply:
 |---|---|
 | A viewer closes | Nothing happens. |
 | A second program asks for the hold | It gets `InUse` with the name of the holder. |
+| The holder takes a level above or under its own | Both holds stand, and each ends by itself. |
 | Another program writes to a held level | The device takes the write. Only a claim refuses it. |
 | Another program writes after the safe state | Taken where the hold is optional, refused where it is required. |
-| Any program calls a method with the effect `reset` | Refused while any hold is open, also to the holder, which ends its hold first. |
+| Any program calls a method with the effect `reset` | Refused while any hold is open, also to the holder: to restart or update the device, it ends its hold first. |
 
 ## What a person may change
 
@@ -351,8 +354,8 @@ These faults are not covered:
 - **Anything faster than the hold time.** The device notices a loss only after that time, and then it needs the time
   of the steps. What must be off within microseconds belongs in an interrupt or in hardware.
 - **Setpoints broadcast on a CAN bus.** They have no holder, so no hold ends when their sender is gone.
-- **Someone who reads the network.** The link is not encrypted. Whoever sees a hold's token in the traffic can keep
-  the hold alive or end it.
+- **Someone who reads the network.** The link is not encrypted. Whoever sees a program's token in the traffic can
+  keep its holds alive or end them.
 - **A host that blocks on purpose.** A program that holds a level keeps others away from its hold, and it blocks
   restarts. The device names it, and a power cycle ends its hold.
 

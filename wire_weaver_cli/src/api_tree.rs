@@ -247,6 +247,10 @@ impl TreePrinter<'_> {
                 style(format!("#[claim({})] ", mode.name())).dim()
             );
         }
+        if let Some(lifecycle) = item.lifecycle(self.bundle) {
+            let attr = format!("#[lifecycle({})] ", escape(&lifecycle.to_string()));
+            _ = write!(self.out, "{}", style(attr).dim());
+        }
         if let Some(meta) = &item.meta {
             for shares in &meta.shares {
                 let mut args = vec![];
@@ -276,6 +280,10 @@ impl TreePrinter<'_> {
             }
             if meta.staged {
                 _ = write!(self.out, "{}", style("#[staged] ").dim());
+            }
+            if let Some(safe) = &meta.safe {
+                let attr = format!("#[safe({})] ", escape(&safe.to_string()));
+                _ = write!(self.out, "{}", style(attr).dim());
             }
         }
         if let Some(errors) = item.kind.error_list() {

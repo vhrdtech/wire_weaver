@@ -1,0 +1,74 @@
+//! When a holder gives its next sign of life (SRV-118), and when it has to take its hold for lost.
+
+use ww_client_server::hold::Millis;
+
+use crate::time::{Span, Time};
+
+/// Signs of life in one hold time: two may be lost.
+const FEEDS_PER_TIME: u32 = 3;
+
+/// The times of one hold on the holder's own clock: the client's loop asks it what is due.
+#[derive(Clone, Copy, Debug)]
+pub struct Feeding<T: Time> {
+    time: T::Span,
+    /// The last sign of life sent
+    sent: T,
+    /// When the last one the device answered was sent: its time runs from there at the earliest
+    answered: T,
+    in_flight: bool,
+}
+
+impl<T: Time> Feeding<T> {
+    /// A hold granted for `time`, asked for at `taken`.
+    pub fn new(time: Millis<u32>, taken: T) -> Self {
+        Feeding {
+            time: T::Span::from_millis(time),
+            sent: taken,
+            answered: taken,
+            in_flight: false,
+        }
+    }
+
+    /// When the next sign of life is due.
+    pub fn next(&self) -> T {
+        self.sent.after(self.time / FEEDS_PER_TIME)
+    }
+
+    /// One was sent.
+    pub fn sent(&mut self, now: T) {
+        self.sent = now;
+        self.in_flight = true;
+    }
+
+    /// The device answered the last one: the hold is open.
+    pub fn answered(&mut self) {
+        if core::mem::take(&mut self.in_flight) {
+            self.answered = self.sent;
+        }
+    }
+
+    /// From when on the device may have ended the hold, without another answer. The device counts from when a sign
+    /// arrived, so it never ends one earlier.
+    pub fn lost_at(&self) -> T {
+        self.answered.after(self.time)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn two_signs_may_be_lost() {
+        let mut feeding = Feeding::new(Millis::new(300), 1_000_000_u64);
+        assert_eq!(feeding.next(), 1_100_000);
+        assert_eq!(feeding.lost_at(), 1_300_000);
+        feeding.sent(1_100_000);
+        assert_eq!((feeding.next(), feeding.lost_at()), (1_200_000, 1_300_000));
+        feeding.answered();
+        assert_eq!(feeding.lost_at(), 1_400_000);
+        feeding.sent(1_200_000);
+        feeding.sent(1_300_000);
+        assert_eq!((feeding.next(), feeding.lost_at()), (1_400_000, 1_400_000));
+    }
+}

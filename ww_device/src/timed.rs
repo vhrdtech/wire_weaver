@@ -61,6 +61,15 @@ pub trait TimedRequests: sealed::Sealed {
     fn waits(&self) -> bool {
         false
     }
+
+    /// Whether levels can be held (SRV-118, `lifecycle::WithHolds`): without, the server leaves out the code for it.
+    const HOLDS: bool = false;
+
+    /// The device's holds.
+    #[cfg(feature = "lifecycle")]
+    fn holds(&self) -> Option<&dyn crate::lifecycle::HoldTable> {
+        None
+    }
 }
 
 pub(crate) mod sealed {

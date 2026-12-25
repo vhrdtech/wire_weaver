@@ -1,0 +1,26 @@
+[package]
+name = "lifecycle_api"
+version = "0.1.0"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Test API of tests/lifecycle: levels that can be held, with safe values and steps (API-85, SRV-118)"
+
+# Wire version of the API (EVO-31): link setup decides on its line, `#[since]` names its revisions
+[package.metadata.wire_weaver]
+wire = "w1.0"
+
+[features]
+default = ["std"]
+# turns no_std off, switches the derived types from borrowed to owned, and forwards std to ww_si
+std = ["ww_si/std"]
+
+[dependencies]
+ww_api.workspace = true
+ww_si = { workspace = true, features = ["dimensionless", "electrical", "time"] }
+
+[lints]
+workspace = true

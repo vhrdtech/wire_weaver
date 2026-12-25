@@ -600,15 +600,24 @@ fn since_note(attrs: &[Attribute]) -> Option<String> {
     }
 }
 
-/// Note of `#[claim]`, `#[shares]`, `#[label]` (SRV-34), `#[effect]` (API-58) and `#[track]` (API-71), as written: they are checked when
-/// the API is loaded.
+/// Note of `#[claim]`, `#[shares]`, `#[label]` (SRV-34), `#[effect]` (API-58), `#[track]` (API-71),
+/// `#[staged]` (API-66), `#[lifecycle]` and `#[safe]` (API-85), as written: they are checked when the API is loaded.
 fn meta_note(attrs: &[Attribute]) -> Option<String> {
     let written: Vec<_> = attrs
         .iter()
         .filter(|a| {
-            ["claim", "shares", "label", "effect", "track", "staged"]
-                .iter()
-                .any(|n| a.path().is_ident(n))
+            [
+                "claim",
+                "shares",
+                "label",
+                "effect",
+                "track",
+                "staged",
+                "lifecycle",
+                "safe",
+            ]
+            .iter()
+            .any(|n| a.path().is_ident(n))
         })
         .map(|a| format!("`#[{}]`", a.meta.to_token_stream()))
         .collect();

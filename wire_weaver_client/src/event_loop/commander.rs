@@ -3,6 +3,7 @@ use crate::Introspect;
 use crate::PreparedCall;
 use crate::PreparedCommit;
 use crate::PreparedDisconnect;
+use crate::PreparedHold;
 use crate::Stream;
 use crate::client::keyed::KeyCaches;
 use crate::client::observe::{
@@ -589,6 +590,17 @@ impl Commander {
             error_list: None,
             _phantom_err: PhantomData,
         })
+    }
+
+    /// A hold (SRV-118) on the level at `path`, for the program named `who`: once taken, the device brings the level
+    /// to its safe state when the signs of life stop.
+    pub fn prepare_hold(&self, path: PathKind<'_>, who: &str) -> PreparedHold {
+        PreparedHold {
+            transport_cmd_tx: self.transport(),
+            path_kind: self.resolve_path(path),
+            who: who.to_string(),
+            time: None,
+        }
     }
 
     pub(crate) fn transport(&self) -> TransportCommander {

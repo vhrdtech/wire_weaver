@@ -9,6 +9,7 @@ pub(crate) mod explain;
 pub(crate) mod hub;
 pub mod info;
 pub mod introspect;
+pub(crate) mod lifecycle;
 pub(crate) mod list;
 pub(crate) mod observe;
 pub(crate) mod settings;

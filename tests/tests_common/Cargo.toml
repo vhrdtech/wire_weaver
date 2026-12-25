@@ -31,7 +31,7 @@ tokio-util = { workspace = true, optional = true }
 wire_weaver.workspace = true
 wire_weaver_client = { workspace = true, features = ["clock_sync", "in_process", "usb"] }
 ww_client_server = { workspace = true, features = ["timed"] }
-ww_device = { workspace = true, features = ["timed"] }
+ww_device = { workspace = true, features = ["lifecycle", "timed"] }
 ww_framer = { workspace = true, optional = true }
 ww_link = { workspace = true, optional = true }
 ww_local_socket = { workspace = true, optional = true }

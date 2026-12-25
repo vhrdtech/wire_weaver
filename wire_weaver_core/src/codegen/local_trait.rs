@@ -38,6 +38,7 @@
 use crate::codegen::CodegenBundle;
 use crate::codegen::api_common;
 use crate::codegen::by_path;
+use crate::codegen::server::lifecycle;
 use crate::codegen::ty_def::{TyPos, ty_def, ty_def_by_idx};
 use crate::transform::CratePaths;
 use convert_case::{Case, Casing};
@@ -1181,6 +1182,8 @@ fn meta_tokens(meta: &MetaOwned) -> TokenStream {
         effects,
         track,
         staged,
+        lifecycle,
+        safe,
     } = meta;
     let claim = match claim {
         Some(ClaimMode::Exclusive) => quote! { Some(wire_weaver::ww_self::ClaimMode::Exclusive) },
@@ -1188,6 +1191,8 @@ fn meta_tokens(meta: &MetaOwned) -> TokenStream {
         Some(ClaimMode::Observe) => quote! { Some(wire_weaver::ww_self::ClaimMode::Observe) },
         None => quote! { None },
     };
+    let lifecycle = lifecycle::decl_tokens(lifecycle.as_ref());
+    let safe = lifecycle::safe_tokens(safe.as_ref());
     let strings = |list: &[String]| quote! { ::std::vec![#(::std::string::String::from(#list)),*] };
     let shares = shares.iter().map(|s| {
         let SharesOwned {
@@ -1238,6 +1243,8 @@ fn meta_tokens(meta: &MetaOwned) -> TokenStream {
             effects: #effects,
             track: #track,
             staged: #staged,
+            lifecycle: #lifecycle,
+            safe: #safe,
         }
     }
 }

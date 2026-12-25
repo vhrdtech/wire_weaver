@@ -224,6 +224,21 @@ pub const COMMIT_PATH: u32 = 75;
 /// A bus request (Chorus, CBUS-3) longer than the buffer of the node that got it, once it holds the item's path in
 /// the node's API. Answered with [OperationNotSupported](crate::ErrorKind::OperationNotSupported).
 pub const BUS_TOO_LONG: u32 = 76;
+/// A hold (SRV-118) on a level that declares none, or an operation the device doesn't know. Answered with
+/// [OperationNotSupported](crate::ErrorKind::OperationNotSupported).
+pub const HOLD_LEVEL: u32 = 77;
+/// A hold on a level another program holds, or a write to a level on its way to its safe state. Answered with
+/// `InUse` and the holder's name.
+pub const HOLD_IN_USE: u32 = 78;
+/// The end of a hold with `Leave` on a level that must not run without a host. Answered with `Refused`.
+pub const HOLD_LEAVE: u32 = 79;
+/// A call or write that needs a hold on its level, while nobody has it. Answered with `WrongState`.
+pub const HOLD_REQUIRED: u32 = 80;
+/// A holder's own value for which the device has no room. Told with [Overloaded](crate::ErrorKind::Overloaded).
+pub const HOLD_VALUES_FULL: u32 = 81;
+/// A holder's own value that names no property at or under the level, or one of a level with a declaration of its
+/// own. Told with [BadPath](crate::ErrorKind::BadPath).
+pub const HOLD_VALUES_PATH: u32 = 82;
 
 /// `ww_device`'s answer when the server failed without an error to send.
 pub const GENERIC: u32 = u32::MAX;
@@ -239,7 +254,8 @@ pub enum Site {
     Level(u32),
     /// The request as a whole, one of the `REQUEST_*`, `MULTI_*`, `OBSERVE_*` sites, [INTROSPECT], [REPLY_OVER_LIMIT]
     /// [REQUEST_KIND_UNKNOWN], [REQUEST_NOT_SHARED], [REQUEST_OVERLOADED], [REQUEST_DEADLINE],
-    /// [REQUEST_CANCELLED], [REQUEST_DENIED], a `MOUNT_*` or `AT_*` site, [OBSERVE_WATCH] or [COMMIT_PATH].
+    /// [REQUEST_CANCELLED], [REQUEST_DENIED], a `MOUNT_*`, `AT_*` or `HOLD_*` site,
+    /// [OBSERVE_WATCH], [COMMIT_PATH] or [BUS_TOO_LONG].
     Request(u32),
     /// [GENERIC].
     Generic,
@@ -253,7 +269,7 @@ impl Site {
             0..ITEM_END => Site::Item(err_seq),
             DEFERRED_OUTPUT_SER..=DEFERRED_EVENT_FINISH => Site::DeferredReturn(err_seq),
             LEVEL_BAD_PATH..=REPLY_START => Site::Level(err_seq),
-            REQUEST_TRAIT_NOT_FOUND..=COMMIT_PATH => Site::Request(err_seq),
+            REQUEST_TRAIT_NOT_FOUND..=HOLD_VALUES_PATH => Site::Request(err_seq),
             GENERIC => Site::Generic,
             _ => Site::Unknown(err_seq),
         }
@@ -325,6 +341,12 @@ impl Site {
             AT_KIND => "timed request: kind not taken",
             COMMIT_PATH => "commit: nothing staged can be there",
             BUS_TOO_LONG => "bus request: longer than the node's buffer",
+            HOLD_LEVEL => "hold: the level can't be held",
+            HOLD_IN_USE => "hold: another program has the level",
+            HOLD_LEAVE => "hold: the level must not run without a host",
+            HOLD_REQUIRED => "the level needs a hold",
+            HOLD_VALUES_FULL => "hold: no room for the value",
+            HOLD_VALUES_PATH => "hold: no property of the level",
             _ => return None,
         })
     }
@@ -367,7 +389,7 @@ mod tests {
             "level site 40 (no such item)"
         );
         // every site in a range has a name
-        for seq in (0..=STAGED_FULL).chain(ITEM_END..=COMMIT_PATH) {
+        for seq in (0..=STAGED_FULL).chain(ITEM_END..=HOLD_VALUES_PATH) {
             let site = Site::of(seq);
             if !matches!(site, Site::Unknown(_)) {
                 assert!(site.name().is_some(), "{seq}");

@@ -786,6 +786,7 @@ pub fn request_variant(kind: &RequestKind) -> &'static str {
         RequestKind::Cancel { .. } => "Cancel",
         RequestKind::Commit => "Commit",
         RequestKind::At { .. } => "At",
+        RequestKind::Hold { .. } => "Hold",
         RequestKind::Unknown(_) => "Unknown",
     }
 }

@@ -42,6 +42,7 @@ pub trait Settings {
 | `actuate` | switches power or outputs, moves things: a rail, a relay, a motor enable, an LED |
 | `reset` | reboots the device or drops the link |
 | `job` | starts work that outlives the call: a capture, a scan, an update |
+| `unprotect` | turns a protection off: a level may go on without its host |
 
 - Required: a method, a writable (`rw`, `wo`) property or a sink without an effect of its own or of its trait is a
   compile error naming it.
@@ -97,6 +98,9 @@ an item changes something. A new effect takes the next bit. A reader keeps a bit
 - `ApiItemOwned::label(index)` gives its [[label]], and `ApiItemOwned::effects()` its effects.
 - `staged: bool` marks a `#[staged]` property, whose write waits for a commit
   ([Staged and timed writes](../advanced/staged.md)). Unlike the attributes above, a client must know it.
+- `lifecycle: Option<LifecycleDecl>` holds a level's `#[lifecycle(..)]`, how it is held and brought to rest, and
+  `safe: Option<SafeDecl>` a property's `#[safe(..)]`, the value it takes then. `ApiItemOwned::lifecycle(&bundle)`
+  answers like `claim_mode`.
 - `Track` is a `TrackLayout`, the `dims` names and `flags`. The codegen stores on each [[stream]] its own or its
   trait's, and nothing on a stream without either (model format 0.6.0).
 

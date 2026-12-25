@@ -81,6 +81,7 @@
 
 ### Features
 
+- Changes of `#[lifecycle]` and `#[safe]` are reported, as compatible (API-85).
 - A role's `liveliness!` added, changed or removed is compatible, and listed (CBUS-10).
 - `Rule::Bus`: a bus API's groups and sync points are only appended, never changed (CBUS-1).
 - Declaring, changing or removing a root's short name is listed as compatible (API-81).

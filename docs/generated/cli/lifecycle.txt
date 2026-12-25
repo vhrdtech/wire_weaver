@@ -1,0 +1,19 @@
+What a device does with a level when its host is gone (SRV-118)
+
+Usage: ww lifecycle [OPTIONS] <COMMAND>
+
+Commands:
+  show  Show a level's hold: its terms, who has it, and how the last one ended
+  help  Print this message or the help of the given subcommand(s)
+
+Options:
+  -h, --help
+          Print help (see a summary with '-h')
+
+  -V, --version
+          Print version
+
+Device selection (flags > env variables > ww.toml): -s/--serial, -l/--label, -p/--product, --manufacturer, --api,
+--vid-pid, --usb-path, --rtt, --websocket, --can, --probe, --elf, --probe-speed-khz, --timeout-ms,
+--link-setup-timeout-ms, --config, --no-config
+Global flags: `-h` shows them with their help, `ww --help` in full.

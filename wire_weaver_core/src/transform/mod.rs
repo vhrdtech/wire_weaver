@@ -6,6 +6,7 @@ mod effects;
 mod errors;
 mod inlined;
 mod keyed;
+mod lifecycle;
 mod macro_cache;
 mod markers;
 mod meta;

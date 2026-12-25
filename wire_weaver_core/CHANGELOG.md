@@ -2,6 +2,7 @@
 
 ### Features
 
+- `#[lifecycle(..)]` and `#[safe(..)]` are parsed, checked and stored in the API model (API-85).
 - `client = "embedded_bus"`: the requests of a bus node to roles, groups and nodes, without an allocator (CLT-130).
 - An async `client = "embedded"` has methods that open streams, observe properties and open sinks (CLT-127, CLT-128, CLT-129).
 - Generated servers have `runs_beside`; a `serve_trait` one takes credit items, Ack, Query and Resend through `&self` (SRV-116).

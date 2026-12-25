@@ -18,6 +18,8 @@
 
 ### Features
 
+- Feature `lifecycle`: `Holds` and `Server::with_lifecycle` answer and end holds; no safe state is entered yet (SRV-118).
+- `client::hold::Held`: when firmware feeds a hold it has on another board (SRV-118).
 - `client::Stream`: plain, counted and reliable streams in a static ring; a full ring counts what it drops (CLT-127).
 - `client::Observed` keeps a property's newest value, `client::Samples` every sample; both open again after a reconnect (CLT-128).
 - `client::Sink` keeps unacknowledged items in a static ring, `client::SinkFrom` reads them again from flash (CLT-129).

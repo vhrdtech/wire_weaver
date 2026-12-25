@@ -11,6 +11,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- Holds on trait levels: their declaration, requests and bookkeeping; no level enters its safe state yet (SRV-118, API-85).
+
 ## [0.22.3] - 2026-12-25
 
 - CAN: about 1 of 64 new connections lost its first request, now none does (TR-6). See `ww_device`.

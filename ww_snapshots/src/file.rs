@@ -207,7 +207,7 @@ pub fn parse(text: &str) -> Result<Snapshot> {
     if hash != saved && format != ww_self::VERSION {
         bail!(
             "saved in model format {}, which this tool reads only where the fields added since (an item's \
-             `effects` and `staged`, a stream's `track`, a crate's settings groups, its moved types, a bus's `liveliness`) don't change the bytes, and here they do: re-save it (`ww api save` in \
+             `effects`, `staged`, `lifecycle` and `safe`, a stream's `track`, a crate's settings groups, its moved types, a bus's `liveliness`) don't change the bytes, and here they do: re-save it (`ww api save` in \
              the crate at the commit of that version)",
             format_triplet(&format)
         );
@@ -343,11 +343,13 @@ fn binary_header(bytes: &[u8]) -> Result<BinaryHeader> {
 /// struct, field). Since each of them the model only gained fields with a `#[default]`, which RON fills in. Such a
 /// file's hash still has to match its re-encoded bytes, which holds while the new fields are at their default where
 /// the old format had nothing for them.
-const READABLE_OLDER_FORMATS: [(VersionTriplet, &[(&str, &str)]); 13] = [
+const READABLE_OLDER_FORMATS: [(VersionTriplet, &[(&str, &str)]); 14] = [
     (
         VersionTriplet::new(0, 4, 0),
-        // API-58, API-71, EVO-87, EVO-97, STD-138, API-81, CBUS-1, API-66
+        // API-58, API-71, EVO-87, EVO-97, STD-138, API-81, CBUS-1, API-66, API-85
         &[
+            ("MetaOwned", "lifecycle"),
+            ("MetaOwned", "safe"),
             ("MetaOwned", "staged"),
             ("MetaOwned", "effects"),
             ("MetaOwned", "track"),
@@ -360,8 +362,10 @@ const READABLE_OLDER_FORMATS: [(VersionTriplet, &[(&str, &str)]); 13] = [
     ),
     (
         VersionTriplet::new(0, 5, 0),
-        // API-71, EVO-87, EVO-97, STD-138, API-81, CBUS-1, API-66
+        // API-71, EVO-87, EVO-97, STD-138, API-81, CBUS-1, API-66, API-85
         &[
+            ("MetaOwned", "lifecycle"),
+            ("MetaOwned", "safe"),
             ("MetaOwned", "staged"),
             ("MetaOwned", "track"),
             ("ApiBundleOwned", "settings"),
@@ -371,10 +375,12 @@ const READABLE_OLDER_FORMATS: [(VersionTriplet, &[(&str, &str)]); 13] = [
             ("ApiBundleOwned", "bus"),
         ],
     ),
-    // SRV-76 added a variant, `ApiItemKind::Mount`; API-66
+    // SRV-76 added a variant, `ApiItemKind::Mount`; API-66, API-85
     (
         VersionTriplet::new(0, 6, 0),
         &[
+            ("MetaOwned", "lifecycle"),
+            ("MetaOwned", "safe"),
             ("MetaOwned", "staged"),
             ("ApiBundleOwned", "settings"),
             ("ApiBundleOwned", "moved_types"),
@@ -383,10 +389,12 @@ const READABLE_OLDER_FORMATS: [(VersionTriplet, &[(&str, &str)]); 13] = [
             ("ApiBundleOwned", "bus"),
         ],
     ),
-    // EVO-87, EVO-97, STD-138, API-81, CBUS-1, API-66
+    // EVO-87, EVO-97, STD-138, API-81, CBUS-1, API-66, API-85
     (
         VersionTriplet::new(0, 7, 0),
         &[
+            ("MetaOwned", "lifecycle"),
+            ("MetaOwned", "safe"),
             ("MetaOwned", "staged"),
             ("ApiBundleOwned", "settings"),
             ("ApiBundleOwned", "moved_types"),
@@ -395,10 +403,12 @@ const READABLE_OLDER_FORMATS: [(VersionTriplet, &[(&str, &str)]); 13] = [
             ("ApiBundleOwned", "bus"),
         ],
     ),
-    // API-74 added a variant, `TrackLayout::State`; EVO-97, STD-138, API-81, CBUS-1, API-66
+    // API-74 added a variant, `TrackLayout::State`; EVO-97, STD-138, API-81, CBUS-1, API-66, API-85
     (
         VersionTriplet::new(0, 8, 0),
         &[
+            ("MetaOwned", "lifecycle"),
+            ("MetaOwned", "safe"),
             ("MetaOwned", "staged"),
             ("ApiBundleOwned", "moved_types"),
             ("ApiBundleOwned", "detail"),
@@ -406,10 +416,12 @@ const READABLE_OLDER_FORMATS: [(VersionTriplet, &[(&str, &str)]); 13] = [
             ("ApiBundleOwned", "bus"),
         ],
     ),
-    // EVO-97, STD-138, API-81, CBUS-1, API-66
+    // EVO-97, STD-138, API-81, CBUS-1, API-66, API-85
     (
         VersionTriplet::new(0, 9, 0),
         &[
+            ("MetaOwned", "lifecycle"),
+            ("MetaOwned", "safe"),
             ("MetaOwned", "staged"),
             ("ApiBundleOwned", "moved_types"),
             ("ApiBundleOwned", "detail"),
@@ -417,57 +429,84 @@ const READABLE_OLDER_FORMATS: [(VersionTriplet, &[(&str, &str)]); 13] = [
             ("ApiBundleOwned", "bus"),
         ],
     ),
-    // SRV-98 added a variant, `Type::RawUnsized` (with `Value::Raw`); STD-138, API-81, CBUS-1, API-66
+    // SRV-98 added a variant, `Type::RawUnsized` (with `Value::Raw`); STD-138, API-81, CBUS-1, API-66, API-85
     (
         VersionTriplet::new(0, 10, 0),
         &[
+            ("MetaOwned", "lifecycle"),
+            ("MetaOwned", "safe"),
             ("MetaOwned", "staged"),
             ("ApiBundleOwned", "detail"),
             ("ApiBundleOwned", "short_name"),
             ("ApiBundleOwned", "bus"),
         ],
     ),
-    // INT-26 added a variant, `Type::Char` (with `Value::Char`); API-81, CBUS-1, API-66
+    // INT-26 added a variant, `Type::Char` (with `Value::Char`); API-81, CBUS-1, API-66, API-85
     (
         VersionTriplet::new(0, 11, 0),
         &[
+            ("MetaOwned", "lifecycle"),
+            ("MetaOwned", "safe"),
             ("MetaOwned", "staged"),
             ("ApiBundleOwned", "short_name"),
             ("ApiBundleOwned", "bus"),
         ],
     ),
-    // INT-27 added a variant, `Type::EnumSet` (with `Value::EnumSet`); API-81, CBUS-1, API-66
+    // INT-27 added a variant, `Type::EnumSet` (with `Value::EnumSet`); API-81, CBUS-1, API-66, API-85
     (
         VersionTriplet::new(0, 12, 0),
         &[
+            ("MetaOwned", "lifecycle"),
+            ("MetaOwned", "safe"),
             ("MetaOwned", "staged"),
             ("ApiBundleOwned", "short_name"),
             ("ApiBundleOwned", "bus"),
         ],
     ),
-    // API-81, CBUS-1, API-66
+    // API-81, CBUS-1, API-66, API-85
     (
         VersionTriplet::new(0, 13, 0),
         &[
+            ("MetaOwned", "lifecycle"),
+            ("MetaOwned", "safe"),
             ("MetaOwned", "staged"),
             ("ApiBundleOwned", "short_name"),
             ("ApiBundleOwned", "bus"),
         ],
     ),
-    // CBUS-1, API-66
+    // CBUS-1, API-66, API-85
     (
         VersionTriplet::new(0, 14, 0),
-        &[("MetaOwned", "staged"), ("ApiBundleOwned", "bus")],
+        &[
+            ("MetaOwned", "lifecycle"),
+            ("MetaOwned", "safe"),
+            ("MetaOwned", "staged"),
+            ("ApiBundleOwned", "bus"),
+        ],
     ),
-    // API-66, CBUS-10
+    // API-66, CBUS-10, API-85
     (
         VersionTriplet::new(0, 15, 0),
-        &[("MetaOwned", "staged"), ("BusApiOwned", "liveliness")],
+        &[
+            ("MetaOwned", "lifecycle"),
+            ("MetaOwned", "safe"),
+            ("MetaOwned", "staged"),
+            ("BusApiOwned", "liveliness"),
+        ],
     ),
-    // CBUS-10
+    // CBUS-10, API-85
     (
         VersionTriplet::new(0, 16, 0),
-        &[("BusApiOwned", "liveliness")],
+        &[
+            ("MetaOwned", "lifecycle"),
+            ("MetaOwned", "safe"),
+            ("BusApiOwned", "liveliness"),
+        ],
+    ),
+    // API-85
+    (
+        VersionTriplet::new(0, 17, 0),
+        &[("MetaOwned", "lifecycle"), ("MetaOwned", "safe")],
     ),
 ];
 

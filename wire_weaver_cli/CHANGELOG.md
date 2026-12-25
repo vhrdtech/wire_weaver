@@ -10,6 +10,7 @@
 
 ### Features
 
+- `ww lifecycle show LEVEL` prints who holds a level and on what terms (SRV-118).
 - `ww list` and `ww info` show the board a USB device names, such as `b135b` (SRV-112).
 - `ww api save` and `ww api keep-superseded` record the catch-alls of the definitions they keep (EVO-111).
 - `ww bus` and `ww list --can` share a CAN bus with other programs through the hub when one runs (CBUS-22).

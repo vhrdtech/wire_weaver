@@ -9,6 +9,7 @@ use wire_weaver::shrink_wrap::{DeserializeShrinkWrap, RefVec};
 
 pub use wire_weaver::authorize::{Access, PayloadKind, Place, TraitRef};
 
+use crate::hold::HoldOp;
 use crate::observe::ObserveMode;
 use crate::{PathKind, Request, RequestKind, ResourceIndex};
 
@@ -64,6 +65,11 @@ pub fn target(request: &[u8]) -> Result<Target<'_>, Unplaced> {
         RequestKind::Observe { .. } => (Access::Observe, false, None),
         // writes whatever was staged at or under the path
         RequestKind::Commit => (Access::Write, true, None),
+        // a hold decides what is written at or under its level; what the level does is only a question
+        RequestKind::Hold { op } => match op.read().map_err(|_| Unplaced::Unreadable)? {
+            HoldOp::Describe => (Access::Read, true, None),
+            _ => (Access::Write, true, None),
+        },
         RequestKind::Introspect => (Access::Introspect, false, None),
         // an `At` in an `At` is refused by every server
         RequestKind::Cancel { .. } | RequestKind::At { .. } | RequestKind::Unknown(_) => {
@@ -210,6 +216,23 @@ mod tests {
         assert_eq!(
             target(&request(&[2], timed(timed(write())))),
             Err(Unplaced::NoResource)
+        );
+    }
+
+    #[test]
+    fn a_hold_is_a_write_under_its_level() {
+        use crate::hold::{HoldOpOwned, HoldToken};
+        let hold = |op| request(&[2], RequestKindOwned::Hold { op: Box::new(op) });
+        let feed = HoldOpOwned::Feed {
+            token: HoldToken::from_random(1),
+        };
+        assert_eq!(
+            target(&hold(feed)).map(|t| (t.access, t.multi)),
+            Ok((Access::Write, true))
+        );
+        assert_eq!(
+            target(&hold(HoldOpOwned::Describe)).map(|t| (t.access, t.multi)),
+            Ok((Access::Read, true))
         );
     }
 

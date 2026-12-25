@@ -24,6 +24,7 @@ mod device;
 mod devices;
 mod envelope;
 mod forwards;
+mod holds;
 mod locked;
 mod sync;
 mod tunnel;

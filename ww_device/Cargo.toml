@@ -44,6 +44,8 @@ std = ["udp", "ww_link/std"]
 embassy-net = ["embassy-time", "dep:embassy-net"]
 # requests that run at a shared time: `with_timed` gives a server its queue (API-66)
 timed = ["ww_client_server/timed"]
+# holds on trait levels: `with_lifecycle` gives a server its table (SRV-118)
+lifecycle = ["ww_client_server/lifecycle", "ww_client_core?/lifecycle", "dep:embassy-sync"]
 # the bus API on Data1: `with_chorus` gives a server its node (CBUS-3)
 chorus = ["dep:ww_chorus"]
 # the client for firmware: what `ww_codegen!(.., client = "embedded")` runs on (CLT-14)

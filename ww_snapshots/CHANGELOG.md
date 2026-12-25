@@ -4,6 +4,7 @@
 
 ### Features
 
+- Reads snapshots of model format 0.17.0, which have no `Meta::lifecycle` and `Meta::safe` (API-85).
 - Superseded definitions are cached, fetched, embedded and loaded with the catch-alls and markers recorded beside them (EVO-111).
 - Reads snapshots of model format 0.16.0, which have no `BusApi::liveliness` (CBUS-10).
 - `Resolver::with_path_crates` and `cargo::path_crates`: lookups of path crates never scan `CARGO_HOME` (EVO-109).

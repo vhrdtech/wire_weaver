@@ -407,6 +407,7 @@ async fn start(
         next_tag: 1,
         pending: HashMap::new(),
         streams: HashMap::new(),
+        holds: crate::holds::Holds::default(),
         observed: HashMap::new(),
         introspect: Introspect::None,
         api: Arc::default(),
@@ -687,6 +688,8 @@ struct State {
     next_tag: u64,
     pending: HashMap<u64, Pending>,
     streams: HashMap<Vec<u32>, Stream>,
+    /// Taken through the hub, ended when their program is gone
+    holds: crate::holds::Holds,
     observed: HashMap<Vec<u32>, Level>,
     introspect: Introspect,
     /// The device's API decoded from the cached introspection data, once someone needed it (SRV-34), see
@@ -1238,6 +1241,7 @@ impl State {
         let Some((seq, rest)) = envelope::split_seq(&bytes) else {
             return Ok(());
         };
+        self.holds.sent(id, &bytes);
         match envelope::classify(&bytes) {
             Op::StreamOpen(path) => self.stream_open(id, seq, bytes, path),
             Op::StreamClose(path) => {
@@ -1450,6 +1454,13 @@ impl State {
             Ordering::Relaxed,
             Ordering::Relaxed,
         );
+        for bytes in self.holds.left(id) {
+            self.send(Command::Forward {
+                bytes,
+                tag: None,
+                timeout: FORWARD_TIMEOUT,
+            })?;
+        }
         let mut close = vec![];
         self.streams.retain(|path, stream| {
             stream.subs.retain(|t| *t != id);
@@ -1850,6 +1861,7 @@ mod capture_tests {
             next_tag: 1,
             pending: HashMap::new(),
             streams: HashMap::new(),
+            holds: crate::holds::Holds::default(),
             observed: HashMap::new(),
             introspect: Introspect::None,
             api: Arc::default(),

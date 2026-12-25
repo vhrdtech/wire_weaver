@@ -2,7 +2,7 @@
 level: advanced
 ---
 
-# `ww list`, `ww introspect` and `ww call`
+# `ww list`, `ww introspect`, `ww call` and `ww lifecycle`
 
 These three commands find a device, show what it offers, and use it. None of them needs code that was generated for
 the API: `introspect` and `call` build everything from the [[introspection]] data that the device sends.
@@ -174,4 +174,23 @@ method's `Err` is printed as an error, with exit code 1:
 
 ```text title="ww call --help"
 --8<-- "docs/generated/cli/call.txt"
+```
+
+## `ww lifecycle` { #ww-lifecycle }
+
+`ww lifecycle show` prints what a device says about the hold on one [[trait level]]: whether one is required, its time,
+the program that has it now, and how the last one ended. It takes no hold. A level that can't be held, and a device that
+knows no holds, answer with an error.
+
+```sh
+ww lifecycle show motor            # one level
+ww lifecycle show 'supply[1]'      # an element of an array, quoted for the shell
+```
+
+```text title="ww lifecycle --help"
+--8<-- "docs/generated/cli/lifecycle.txt"
+```
+
+```text title="ww lifecycle show --help"
+--8<-- "docs/generated/cli/lifecycle_show.txt"
 ```

@@ -183,6 +183,12 @@ fn an_end_without_an_answer_is_told() {
     assert_eq!(state.holds.list().len(), 1, "it may be open still");
 }
 
+/// Whether the hub itself asks for the device's API, as its clock sync does of each device it opens.
+fn asks_api(request: &[u8]) -> bool {
+    let request = Request::from_ww_bytes(request).unwrap();
+    matches!(request.kind, ww_client_server::RequestKind::Introspect)
+}
+
 impl Bench {
     /// A request of client `id`, handed to the event loop when this returns.
     async fn request(&self, id: u32, bytes: Vec<u8>) {
@@ -197,9 +203,12 @@ impl Bench {
         assert!(!tunnels.await.unwrap().contains(&id));
     }
 
-    /// The next request that reached the device, and the property it writes: `None` for one about a hold.
+    /// The next request that reached the device from a program or because of one, and the property it writes: `None` for one about a hold.
     async fn written(&mut self) -> (Vec<u8>, Option<u32>) {
-        let bytes = self.seen.recv().await.expect("the device runs");
+        let mut bytes = self.seen.recv().await.expect("the device runs");
+        while asks_api(&bytes) {
+            bytes = self.seen.recv().await.expect("the device runs");
+        }
         let request = Request::from_ww_bytes(&bytes).unwrap();
         let property = match &request.kind {
             ww_client_server::RequestKind::Write { data } => Some(u32::from(data.0[0])),

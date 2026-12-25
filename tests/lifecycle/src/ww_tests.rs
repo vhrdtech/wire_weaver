@@ -175,9 +175,9 @@ async fn show_lists_every_level() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_lost_sign_of_life_does_not_lose_the_hold() {
+async fn two_lost_signs_of_life_do_not_lose_the_hold() {
     local(async {
-        let (device, client) = start("lifecycle-ww-feed", false).await;
+        let (device, client) = start("lifecycle-ww-feeds", false).await;
         let bundle = client
             .device_introspect()
             .expect("introspection")
@@ -191,12 +191,16 @@ async fn a_lost_sign_of_life_does_not_lose_the_hold() {
         let hold = take(&walked.resource, &cmd, "program", None)
             .await
             .expect("take");
-        let mut lose = true;
+        let mut to_lose = 2;
         device.filter_requests(move |bytes| {
             let feed = Request::from_ww_bytes(bytes)
                 .is_ok_and(|r| matches!(r.kind.hold(), Some(HoldOp::Feed { .. })));
-            feed && std::mem::take(&mut lose)
+            let lost = feed && to_lose > 0;
+            to_lose -= u32::from(lost);
+            lost
         });
+        // signs a whole hold time apart from the take would now be late, not at the same instant
+        sleep(Duration::from_millis(1)).await;
         let program = async {
             sleep(Duration::from_secs(5)).await;
             Ok(0)

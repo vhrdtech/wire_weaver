@@ -30,7 +30,7 @@ pub(crate) struct HoldArgs {
     command: Vec<String>,
 }
 
-/// Feeds `hold` every third of its time while `program` runs, then ends it: `Closed` when the program's exit code is
+/// Feeds `hold` every quarter of its time while `program` runs, then ends it: `Closed` when the program's exit code is
 /// 0, `Lost` otherwise. `note` hears what the person should know. Gives the program's exit code.
 ///
 /// # Errors
@@ -42,7 +42,7 @@ pub async fn hold_while(
     note: &mut dyn FnMut(&str),
 ) -> Result<i32> {
     let time = Duration::from_millis(hold.time().get().into());
-    let mut every = tokio::time::interval(time / 3);
+    let mut every = tokio::time::interval(time / 4);
     every.set_missed_tick_behavior(MissedTickBehavior::Delay);
     let mut program = std::pin::pin!(program);
     let mut open = true;
@@ -50,7 +50,7 @@ pub async fn hold_while(
         tokio::select! {
             biased;
             code = &mut program => break code,
-            // waits a third of the time at most, so that a lost sign is followed by the next one in time
+            // waits a third of the time at most, so that after two lost signs the third is still in time
             _ = every.tick(), if open => match hold.alive().await {
                 Ok(()) => {}
                 Err(e @ Error::HoldLost(_)) => {

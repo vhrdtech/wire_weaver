@@ -61,12 +61,37 @@ pub(crate) fn read_head<H: Head, C: Checksum, T: Tail>(
     })
 }
 
+/// How many bytes of the message a Start or Continue carries, of the `left` bytes of the frame behind its head;
+/// `remaining` are the message bytes from this piece on, None when the head doesn't tell. None for a piece that no
+/// writer makes.
+///
+/// [Tx](crate::Tx) fills the frame, but leaves a byte for the End. When all of `remaining` fits the frame and only
+/// the End's checksum and tail don't, the piece therefore ends before the frame does. A padded frame
+/// ([Head::FRAME_LENS]) then has zero bytes behind it, fewer than would hold them.
+#[inline(always)]
+pub(crate) fn split_payload<H: Head, C: Checksum, T: Tail>(
+    left: usize,
+    remaining: Option<usize>,
+) -> Option<usize> {
+    let payload = match remaining {
+        Some(remaining) if left >= remaining => {
+            if H::FRAME_LENS.is_empty() || left >= remaining + C::LEN_BYTES_SPLIT + T::LEN_BYTES {
+                return None;
+            }
+            remaining.checked_sub(1)?
+        }
+        _ => left,
+    };
+    (payload > 0).then_some(payload)
+}
+
 /// Where the payload of a piece ends and what follows it, from its head alone.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Extent {
     /// Full or End: `payload` bytes, then the checksum and the tail (`trailer` bytes in total).
     Bounded { payload: usize, trailer: usize },
-    /// Start or Continue: the payload extends till the end of the frame, no checksum or tail.
+    /// Start or Continue: the payload extends till the end of the frame or its padding ([split_payload]), no checksum
+    /// or tail.
     TillEnd,
 }
 
@@ -264,12 +289,13 @@ impl<H: Head, C: Checksum, T: Tail, P: FramePrefix> Iterator for Pieces<'_, H, C
                 }))
             }
             Extent::TillEnd => {
-                if left == 0 || (len_in_head && left >= len) {
+                let remaining = len_in_head.then_some(len);
+                let Some(payload) = split_payload::<H, C, T>(left, remaining) else {
                     self.done = true;
                     return err(PieceErrorKind::BadSplit);
-                }
-                let end = self.frame.len();
-                self.pos = end;
+                };
+                let end = payload_start + payload;
+                self.pos = self.frame.len();
                 Some(Ok(Piece {
                     kind,
                     user_kind,

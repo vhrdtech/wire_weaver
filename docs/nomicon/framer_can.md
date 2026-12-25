@@ -133,6 +133,11 @@ message with a two-byte length instead, `0x08 0x00`.
 --8<-- "docs/generated/framer_wire/can_fd_1.txt"
 ```
 
+Padding can also follow a `Start` or a `Continue`. Such a piece leaves at least one byte of its message for the `End`.
+When the rest of a message fits the frame and only the CRC-16 behind it doesn't, the piece ends one or two bytes before
+the frame, and zero bytes fill it. The head has the number of message bytes that remain. If the frame has room for
+all of them, the piece carries all but the last one, and what follows is padding.
+
 The identifier's head bits repeat those of the frame's first piece: `Full` of channel 0 for the first frame, `End`
 of channel 2 for the second. As on classic CAN, the receiver uses them to tell a message's
 first frame from one that continues it after a change of priority.

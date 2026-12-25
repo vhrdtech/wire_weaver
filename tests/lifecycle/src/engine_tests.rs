@@ -1160,6 +1160,62 @@ fn one_program_holds_levels_over_and_under_each_other() {
     device.write(1, SPEED, 5).ran();
 }
 
+/// However the outer hold ends, the level inside it keeps its own hold, its values and what waits for it.
+#[test]
+fn the_end_of_an_outer_hold_leaves_the_one_inside_it() {
+    for how in [HoldEnd::Closed, HoldEnd::Lost] {
+        for motor_first in [true, false] {
+            let mut device = device();
+            device.connect(1);
+            device.connect(2);
+            let mut order = [MOTOR_AT, BRIDGE_AT];
+            if !motor_first {
+                order.reverse();
+            }
+            for at in order {
+                device.take(1, at, A, "bench").granted();
+            }
+            device.values(1, BRIDGE_AT, A, &[(&[0], &[6])]).kept();
+            device.end(1, MOTOR_AT, A, how).ended_by();
+            let log = device.board.take_log();
+            assert!(!log.contains(&"forget 0".into()), "{how:?}: {log:?}");
+            assert!(
+                !log.iter().any(|line| line.contains("[0, 1, 0]")),
+                "{log:?}"
+            );
+            assert!(log.contains(&"set [0, 0]=0".into()), "{log:?}");
+            assert!(device.board.gate.is_held(BRIDGE), "{how:?}");
+            assert!(!device.board.gate.is_held(MOTOR), "{how:?}");
+
+            assert!(device.feed(1, BRIDGE_AT, A).is_held());
+            device.write(1, BRIDGE_ON, 3).ran();
+            let error = device.take(2, MOTOR_AT, B, "other");
+            error.refused_at(err_seq::HOLD_IN_USE);
+            // its own end comes at its own time, with the values it kept
+            device.board.take_log();
+            device.advance(300);
+            let own = ["set [0, 1, 0]=6", "set [0, 1, 0]=0"];
+            assert_eq!(device.board.writes(), own, "{how:?}");
+            device.take(2, MOTOR_AT, B, "other").granted();
+        }
+    }
+}
+
+#[test]
+fn an_outer_hold_that_runs_out_leaves_the_one_inside_it() {
+    let mut device = device();
+    device.connect(1);
+    device.take(1, MOTOR_AT, A, "bench").granted();
+    device.take(1, BRIDGE_AT, A, "bench").granted();
+    for _ in 0..4 {
+        device.advance(200);
+        assert!(device.feed(1, BRIDGE_AT, A).is_held());
+    }
+    assert_eq!(device.board.writes(), MOTOR_LOST[1..]);
+    assert!(device.board.gate.is_held(BRIDGE));
+    assert_eq!(device.feed(1, MOTOR_AT, A).ended_by(), HoldEvent::Lost);
+}
+
 #[test]
 fn both_holds_lost_at_once_act_once_children_first() {
     for motor_first in [true, false] {
@@ -1564,6 +1620,34 @@ fn a_timed_request_for_the_level_is_dropped_and_answered() {
     let mut log = device.board.take_log();
     log.sort();
     assert_eq!(log, ["read [1, 0, 0]", "set [2, 0]=9"]);
+}
+
+/// The end of an outer hold drops what waits for its own level, not for the one that is still held inside it.
+#[test]
+fn a_timed_request_for_a_level_that_is_still_held_stays() {
+    let holds = new_holds();
+    let (wire, clock) = (SharedWire::default(), HandClock::new());
+    let server = timed_server(&wire, &clock, holds);
+    let device = Device::new(server, Board::new(holds.gate()), wire, clock);
+    let mut device = device.on_the_medium();
+    device.connect(1);
+    device.take(1, MOTOR_AT, A, "bench").granted();
+    device.take(1, BRIDGE_AT, A, "bench").granted();
+    let due = device.clock.0.get() + 200;
+    let on = write(0, VOLTAGE, 9);
+    let on = Request::from_ww_bytes(&on).unwrap().kind;
+    device.push_request(1, &at(101, due, BRIDGE_ON, &on));
+    device.push_request(1, &at(102, due, SPEED, &on));
+    device.push_request(1, &at(103, due, &[], &RequestKind::Commit));
+    device.run();
+    device.end(1, MOTOR_AT, A, HoldEnd::Lost).ended_by();
+    assert_eq!(device.board.writes(), MOTOR_LOST[1..]);
+    for seq in [102, 103] {
+        device.answer(1, seq).refused_at(err_seq::HOLD_IN_USE);
+    }
+    device.advance(200);
+    device.answer(1, 101).ran();
+    assert_eq!(device.board.writes(), ["set [0, 1, 0]=9"]);
 }
 
 /// A device with two media: the request waits on the other one than the hold.

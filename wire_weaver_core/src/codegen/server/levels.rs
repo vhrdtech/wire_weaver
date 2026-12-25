@@ -413,7 +413,7 @@ impl Lifecycle {
 
                 #[allow(unused_imports, unused_variables, unused_mut, unused_assignments)]
                 fn safe_value<'b>(
-                    &self,
+                    &mut self,
                     place: wire_weaver::lifecycle::Place,
                     event: wire_weaver::lifecycle::Event,
                     index: usize,

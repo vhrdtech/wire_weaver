@@ -246,7 +246,7 @@ impl Levels for Board {
     }
 
     fn safe_value<'b>(
-        &self,
+        &mut self,
         place: Place,
         event: LevelEvent,
         index: usize,

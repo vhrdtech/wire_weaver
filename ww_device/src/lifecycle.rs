@@ -835,7 +835,7 @@ impl<const PLACES: usize, const BYTES: usize> Holds<PLACES, BYTES> {
         at: &Asked,
         token: HoldToken,
         writes: &RefVec<'_, HeldWrite<'_>>,
-        levels: &dyn Levels,
+        levels: &mut dyn Levels,
         scratch: &'s mut [u8],
     ) -> Result<&'s [u8], ShrinkWrapError> {
         let refusal = self.lock(|table| match table.hold(&at.spot) {
@@ -904,7 +904,7 @@ impl<const PLACES: usize, const BYTES: usize> Holds<PLACES, BYTES> {
     fn describe<'s>(
         &self,
         at: &Asked,
-        levels: &dyn Levels,
+        levels: &mut dyn Levels,
         scratch: &'s mut [u8],
     ) -> Result<&'s [u8], ShrinkWrapError> {
         let (scratch, behind) = scratch.split_at_mut(scratch.len() / 2);
@@ -1166,7 +1166,7 @@ fn join(spot: &Spot, rest: &RefVec<'_, ResourceIndex>) -> Result<Path, ShrinkWra
 fn check_value(
     spot: &Spot,
     write: &HeldWrite<'_>,
-    levels: &dyn Levels,
+    levels: &mut dyn Levels,
 ) -> Result<(), Error<'static>> {
     let no_path = || Error::new(err_seq::HOLD_VALUES_PATH, ErrorKind::BadPath);
     let path = join(spot, &write.path).map_err(|_| no_path())?;
@@ -1201,7 +1201,7 @@ fn check_value(
 /// Writes the list of the values a level declares, by event, into `list`. `buf` holds one of them.
 fn declared_values<'l>(
     spot: &Spot,
-    levels: &dyn Levels,
+    levels: &mut dyn Levels,
     list: &'l mut [u8],
     buf: &mut [u8],
 ) -> Result<&'l [u8], ShrinkWrapError> {
@@ -1246,7 +1246,7 @@ fn declared_values<'l>(
 /// Writes the request of the next declared value into the front of `scratch`, `None` past the last.
 fn declared_value(
     at: &Current,
-    levels: &dyn Levels,
+    levels: &mut dyn Levels,
     scratch: &mut [u8],
 ) -> Result<Option<usize>, ShrinkWrapError> {
     let (request, buf) = scratch.split_at_mut(scratch.len() / 2);

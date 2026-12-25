@@ -273,7 +273,7 @@ pub trait Levels {
     ///
     /// When it doesn't fit `path` ([SAFE_PATH_LEN_MAX]) or `value`.
     fn safe_value<'b>(
-        &self,
+        &mut self,
         place: Place,
         event: Event,
         index: usize,

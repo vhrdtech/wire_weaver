@@ -106,7 +106,7 @@ impl Levels for Held {
     }
 
     fn safe_value<'b>(
-        &self,
+        &mut self,
         _place: Place,
         _event: Event,
         _index: usize,

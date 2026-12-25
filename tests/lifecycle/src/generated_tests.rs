@@ -131,7 +131,7 @@ fn write<const N: usize>(
 }
 
 /// The safe values of a place: path and bytes of each.
-fn safe_values(machine: &Machine, number: u8, event: Event) -> Vec<(Vec<u32>, Vec<u8>)> {
+fn safe_values(machine: &mut Machine, number: u8, event: Event) -> Vec<(Vec<u32>, Vec<u8>)> {
     let mut values = vec![];
     loop {
         let (mut path, mut value) = ([UNib32(0); 8], [0; 16]);
@@ -448,37 +448,37 @@ fn an_open_sink_is_closed_with_the_level() {
 
 #[test]
 fn each_event_has_its_safe_values() {
-    let m = Machine::new();
+    let mut m = Machine::new();
     let down = Event::GoingDown(GoingDown::Reboot);
     let off = [(vec![MOTOR, ENABLED], bytes(&false))];
     for event in [Event::Lost, Event::Closed, down, START] {
-        assert_eq!(safe_values(&m, MOTOR_PLACE, event), off, "{event:?}");
+        assert_eq!(safe_values(&mut m, MOTOR_PLACE, event), off, "{event:?}");
     }
     // the element's own index is in the path
     let speed = [(vec![AXIS, 1, SPEED], bytes(&percent(0)))];
-    assert_eq!(safe_values(&m, AXIS_1_PLACE, Event::Lost), speed);
+    assert_eq!(safe_values(&mut m, AXIS_1_PLACE, Event::Lost), speed);
 
     let power = |value| vec![(vec![LASER, POWER], bytes(&percent(value)))];
-    assert_eq!(safe_values(&m, LASER_PLACE, Event::Lost), power(0));
-    assert_eq!(safe_values(&m, LASER_PLACE, Event::Closed), power(10));
-    assert_eq!(safe_values(&m, LASER_PLACE, down), power(0));
+    assert_eq!(safe_values(&mut m, LASER_PLACE, Event::Lost), power(0));
+    assert_eq!(safe_values(&mut m, LASER_PLACE, Event::Closed), power(10));
+    assert_eq!(safe_values(&mut m, LASER_PLACE, down), power(0));
     // no `start`: nothing is written then
-    assert!(safe_values(&m, LASER_PLACE, START).is_empty());
+    assert!(safe_values(&mut m, LASER_PLACE, START).is_empty());
 }
 
 /// A place whose element the device doesn't have is passed over: a write there would only be noted as failed.
 #[test]
 fn an_absent_element_has_no_safe_value() {
     let mut m = Machine::new();
-    assert_eq!(safe_values(&m, AXIS_1_PLACE, Event::Lost).len(), 1);
+    assert_eq!(safe_values(&mut m, AXIS_1_PLACE, Event::Lost).len(), 1);
     m.axes = 1;
-    assert!(safe_values(&m, AXIS_1_PLACE, Event::Lost).is_empty());
-    assert_eq!(safe_values(&m, AXIS_0_PLACE, Event::Lost).len(), 1);
+    assert!(safe_values(&mut m, AXIS_1_PLACE, Event::Lost).is_empty());
+    assert_eq!(safe_values(&mut m, AXIS_0_PLACE, Event::Lost).len(), 1);
 }
 
 #[test]
 fn a_buffer_too_small_for_a_safe_value_is_an_error() {
-    let m = Machine::new();
+    let mut m = Machine::new();
     let (mut path, mut value) = ([UNib32(0); 1], [0; 16]);
     let safe = m.safe_value(place(MOTOR_PLACE), Event::Lost, 0, &mut path, &mut value);
     assert!(safe.is_err());

@@ -12,6 +12,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 ## [Unreleased]
 
 - Holds on trait levels: their declaration, requests and bookkeeping; no level enters its safe state yet (SRV-118, API-85).
+- `ww` shows, holds and tests levels; removing a protection is breaking (SRV-118, API-85).
 
 ## [0.22.3] - 2026-12-25
 

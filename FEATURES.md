@@ -354,6 +354,7 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   are in the API model, and `wire_weaver::lifecycle` has the traits. Missing: the generated `Levels`, accessors and
   checks of required holds, the firmware that stays the same size without a declaration, and the evolution rule for a
   hold that becomes required. Pointers: `wire_weaver_core/src/transform/lifecycle.rs`, `tests/lifecycle_api`.
+  `ww api check`, `ww api diff` and the evolution rules for declarations are written.
 - 📋 **API-83 `#[ww_trait(gid = N)]`** — A crate whose trait has a registered id must wait for a `ww_global` release
   before its codegen sees the id. Done looks like `#[ww_trait(gid = N)]` in the source, checked against the registry
   or the owner's block file (SRV-103) by `ww api check` and a test. The standard library keeps "code never carries the
@@ -840,6 +841,7 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   show` speak them. Missing: the way to the safe state (steps, the holder's values, the declared ones), sessions with a
   hold that are never evicted, `with_lifecycle` of the blocking server, feeding by the clients, `ww hold`, `ww lifecycle
   test`, and the docs page. Pointers: `ww_client_server/src/hold.rs`, `ww_device/src/lifecycle.rs`, `tests/lifecycle`.
+  `ww hold` and `ww lifecycle show` and `test` are written in `wire_weaver_cli`.
 - 📋 **SRV-119 Holds into a mounted module** — a hold on a level of a module in a mount slot is refused as not
   supported: the holds stand in front of the dispatcher, which finds the module. Done: such a level can be held, and a
   module that leaves ends the hold.

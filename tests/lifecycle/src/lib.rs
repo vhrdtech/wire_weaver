@@ -4,3 +4,5 @@
 mod hold_tests;
 #[cfg(test)]
 mod server;
+#[cfg(test)]
+mod ww_tests;

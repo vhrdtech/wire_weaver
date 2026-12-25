@@ -79,6 +79,29 @@ fn queued_requests_are_dropped_before_the_end() {
     assert_eq!(tag, HUB_OWN);
 }
 
+/// The hub after a handover never saw the take: a sign of life is enough to know whose hold it is.
+#[test]
+fn a_hold_from_before_a_handover_is_lost_at_once() {
+    for answered in [true, false] {
+        let (mut state, _queues) = two_clients();
+        let feed = hold(1, LEVEL, HoldOpOwned::Feed { token: TOKEN });
+        state.request(1, feed).unwrap();
+        let tag = answered_tag(&sent(&mut state)[0]);
+        if answered {
+            let event = answer(1, &HoldState::Held);
+            let last = true;
+            state
+                .on_forwarded(Forwarded::Reply { tag, event, last })
+                .unwrap();
+        }
+        state.leave(1).unwrap();
+        let left = sent(&mut state);
+        let (bytes, tag) = forwarded(left.last().expect("an end"));
+        assert!(lost(bytes).0 == TOKEN);
+        assert_eq!(tag, HUB_OWN);
+    }
+}
+
 #[test]
 fn a_viewer_leaves_without_a_word() {
     let (mut state, _queues) = two_clients();

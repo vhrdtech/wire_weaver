@@ -2,7 +2,6 @@
 
 use wire_weaver::shrink_wrap::tail_bytes::{TailBytes, TailBytesOwned};
 use wire_weaver::shrink_wrap::{SerializeShrinkWrap, UVlq32};
-use ww_client_server::hold::HoldGranted;
 use ww_client_server::{Error, resource_path};
 use ww_si::Millis;
 
@@ -191,6 +190,65 @@ fn a_hold_the_program_ended_is_not_lost() {
     let asked = holds.sent(1, &end(HoldEnd::Leave)).unwrap();
     holds.answered(asked, &refused(), true);
     assert_eq!(holds.left(1).len(), 1, "the device keeps a hold it refused");
+}
+
+/// A claim of another program goes over no hold: not over one just asked for, nor over one only fed through this hub.
+#[test]
+fn claims_see_the_holds() {
+    let level = |place: &Place| match place {
+        Place::Absolute(path) => Some(path.clone()),
+        Place::Trait(..) => None,
+    };
+    let mut holds = Holds::default();
+    let feed = hold(1, 5, HoldOpOwned::Feed { token: TOKEN });
+    let fed = holds.sent(1, &feed).unwrap();
+    assert!(
+        holds.standing(Instant::now(), level).is_empty(),
+        "anybody can say so"
+    );
+    holds.sent(2, &hold(1, 4, take(HoldToken::from_random(1))));
+    holds.answered(fed, &answer(1, &HoldState::Held), true);
+    let standing = holds.standing(Instant::now(), level);
+    let seen: Vec<_> = standing.iter().map(|h| (h.tunnel, &h.path)).collect();
+    assert_eq!(seen, [(1, &Some(vec![5])), (2, &Some(vec![4]))]);
+}
+
+/// A program that stopped its signs of life but stays connected doesn't keep the level from the others for good.
+#[test]
+fn a_hold_that_ran_out_is_in_no_ones_way() {
+    let holds = holding(1);
+    let after = |ms| {
+        let now = Instant::now() + Duration::from_millis(ms);
+        holds.standing(now, |_| None).len()
+    };
+    assert_eq!((after(0), after(10_000)), (1, 0));
+}
+
+#[test]
+fn only_the_holder_passes_claims() {
+    let how = HoldEnd::Closed;
+    assert!(is_holders_own(&hold(
+        1,
+        4,
+        HoldOpOwned::Feed { token: TOKEN }
+    )));
+    assert!(is_holders_own(&hold(
+        1,
+        4,
+        HoldOpOwned::End { token: TOKEN, how }
+    )));
+    let writes = vec![];
+    assert!(is_holders_own(&hold(
+        1,
+        4,
+        HoldOpOwned::Values {
+            token: TOKEN,
+            writes
+        }
+    )));
+    assert!(!is_holders_own(&hold(1, 4, take(TOKEN))));
+    assert!(!is_holders_own(&hold(1, 4, HoldOpOwned::Describe)));
+    assert!(!is_holders_own(&write(1, 4)));
 }
 
 #[test]

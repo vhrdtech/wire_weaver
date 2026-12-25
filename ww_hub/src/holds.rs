@@ -7,10 +7,14 @@
 use std::time::Duration;
 
 use tokio::sync::oneshot;
+use tokio::time::Instant;
 use wire_weaver::shrink_wrap::{
     DeserializeShrinkWrap, SerializeShrinkWrapOwned, UNib32, UVlq32Backfill,
 };
-use ww_client_server::hold::{HoldEnd, HoldOp, HoldOpOwned, HoldState, HoldToken, holder_name};
+use ww_client_server::hold::{
+    HoldEnd, HoldGranted, HoldOp, HoldOpOwned, HoldState, HoldToken, holder_name,
+};
+use ww_client_server::target::{self, Place};
 use ww_client_server::{
     Event, EventKind, PathKindOwned, Priority, Request, RequestKind, RequestKindOwned, RequestOwned,
 };
@@ -26,6 +30,10 @@ const HOLDS_PER_TUNNEL_MAX: usize = 64;
 
 /// How long a program that asks about holds waits for the device.
 const ANSWER_TIMEOUT: Duration = Duration::from_secs(5);
+
+/// How long after its last sign of life a hold stands in the way of a claim, or twice its time where that is longer:
+/// the device ended it by then.
+const SILENCE_MAX: Duration = Duration::from_secs(10);
 
 /// The holds taken through the hub on one device, each known by its token and its level: a program has one token for
 /// all its holds on a device.
@@ -52,6 +60,15 @@ pub(crate) struct Taken {
     lowest: Priority,
     /// The device said so
     open: bool,
+    /// Its program asked for it or the device said so, not only a sign of life: no claim of another program goes over
+    /// it
+    standing: bool,
+    /// The hold time the device granted, `None` when the hub didn't hear it
+    time: Option<Duration>,
+    /// The last sign of life through the hub
+    fed_at: Instant,
+    /// Where the level is, `None` when the hub can't tell
+    place: Option<Place>,
     since: UnixMillis,
     fed: UnixMillis,
 }
@@ -88,8 +105,8 @@ fn now() -> UnixMillis {
 impl Holds {
     /// Notes what a request of `tunnel` does to a hold. Give what it returns to [Holds::answered] with the device's
     /// answer. A program can leave before the answer: ending a hold the device refused changes nothing there.
-    pub(crate) fn sent(&mut self, tunnel: u32, request: &[u8]) -> Option<Asked> {
-        let request = Request::from_ww_bytes(request).ok()?;
+    pub(crate) fn sent(&mut self, tunnel: u32, bytes: &[u8]) -> Option<Asked> {
+        let request = Request::from_ww_bytes(bytes).ok()?;
         let priority = Priority::from_wire(request.priority);
         for held in self.taken.iter_mut().filter(|held| held.tunnel == tunnel) {
             held.lowest = held.lowest.min(priority);
@@ -100,12 +117,9 @@ impl Holds {
         let op = op.read().ok()?;
         let path = request.path_kind.make_owned().ok()?;
         let level = path.to_ww_bytes_owned().ok()?;
-        if let HoldOp::Take { token, .. }
-        | HoldOp::Feed { token }
-        | HoldOp::Values { token, .. }
-        | HoldOp::End { token, .. } = &op
-        {
-            self.moved(*token, tunnel, priority);
+        let place = target::target(bytes).ok().map(|target| target.place);
+        if let Some(token) = token_of(&request) {
+            self.moved(token, tunnel, priority);
         }
         let taken = |token, who: &str| Taken {
             id: 0,
@@ -116,12 +130,17 @@ impl Holds {
             who: holder_name(who).to_string(),
             lowest: priority.min(Priority::NORMAL),
             open: false,
+            standing: false,
+            time: None,
+            fed_at: Instant::now(),
+            place: place.clone(),
             since: now(),
             fed: now(),
         };
         match op {
             HoldOp::Take { token, who, .. } => {
                 let mut taken = taken(token, who);
+                taken.standing = true;
                 if let Some(before) = self.take_out(token, &level) {
                     taken.since = before.since;
                     taken.lowest = taken.lowest.min(before.lowest);
@@ -132,6 +151,7 @@ impl Holds {
                 let known = self.taken.iter_mut().find(|held| held.is(token, &level));
                 if let Some(held) = known {
                     held.fed = now();
+                    held.fed_at = Instant::now();
                     return Some(Asked::Feed(held.id));
                 }
                 Some(Asked::Feed(self.note(taken(token, ""))))
@@ -159,7 +179,14 @@ impl Holds {
         );
         match asked {
             Asked::Take(id) => match value {
-                Ok(_) => self.opened(id),
+                Ok(granted) => {
+                    self.opened(id);
+                    let time = HoldGranted::from_ww_bytes(granted).ok();
+                    let time = time.map(|g| Duration::from_millis(g.time.get().0.into()));
+                    if let Some(held) = self.taken.iter_mut().find(|held| held.id == id) {
+                        held.time = time;
+                    }
+                }
                 Err(_) => self.forget(id),
             },
             Asked::Feed(id) if ended => self.forget(id),
@@ -242,6 +269,29 @@ impl Holds {
         .collect()
     }
 
+    /// The holds no claim of another program goes over. One silent for longer than [SILENCE_MAX] isn't among them: the
+    /// device ended it, and its program didn't ask since. `path_of` finds a level, `None` for one it can't place.
+    pub(crate) fn standing(
+        &self,
+        now: Instant,
+        path_of: impl Fn(&Place) -> Option<Vec<u32>>,
+    ) -> Vec<Standing> {
+        let lives = |held: &&Taken| {
+            let time = held.time.unwrap_or_default().saturating_mul(2);
+            let silence = now.saturating_duration_since(held.fed_at);
+            held.standing && silence < time.max(SILENCE_MAX)
+        };
+        let standing = self.taken.iter().filter(lives);
+        standing
+            .map(|held| Standing {
+                tunnel: held.tunnel,
+                path: held.place.as_ref().and_then(&path_of),
+                who: held.who.clone(),
+                since: held.since,
+            })
+            .collect()
+    }
+
     fn note(&mut self, mut taken: Taken) -> u32 {
         let own = |held: &Taken| held.tunnel == taken.tunnel;
         if self.taken.iter().filter(|held| own(held)).count() >= HOLDS_PER_TUNNEL_MAX
@@ -258,6 +308,7 @@ impl Holds {
     fn opened(&mut self, id: u32) {
         if let Some(held) = self.taken.iter_mut().find(|held| held.id == id) {
             held.open = true;
+            held.standing = true;
         }
     }
 
@@ -309,6 +360,44 @@ impl Taken {
         .to_ww_bytes_owned()
         .ok()
     }
+}
+
+/// A hold as a claim meets it.
+pub(crate) struct Standing {
+    pub(crate) tunnel: u32,
+    /// `None`: it can be any level
+    pub(crate) path: Option<Vec<u32>>,
+    pub(crate) who: String,
+    pub(crate) since: UnixMillis,
+}
+
+/// The token a request about a hold carries.
+fn token_of(request: &Request<'_>) -> Option<HoldToken> {
+    let RequestKind::Hold { op } = &request.kind else {
+        return None;
+    };
+    match op.read().ok()? {
+        HoldOp::Take { token, .. }
+        | HoldOp::Feed { token }
+        | HoldOp::Values { token, .. }
+        | HoldOp::End { token, .. } => Some(token),
+        HoldOp::Describe | HoldOp::Unknown(_) => None,
+    }
+}
+
+/// Whether a request is only for who has the hold already: a sign of life, its values or its end. The device compares
+/// the token, so no claim has to refuse it, and another program's changes nothing.
+pub(crate) fn is_holders_own(request: &[u8]) -> bool {
+    let Ok(request) = Request::from_ww_bytes(request) else {
+        return false;
+    };
+    let RequestKind::Hold { op } = &request.kind else {
+        return false;
+    };
+    matches!(
+        op.read(),
+        Ok(HoldOp::Feed { .. } | HoldOp::Values { .. } | HoldOp::End { .. })
+    )
 }
 
 /// Why the hub has nothing to say about a device's holds.

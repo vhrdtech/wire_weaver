@@ -35,7 +35,7 @@ use crate::bus::NodeHold;
 use crate::claims::{self, Target};
 use crate::envelope::{self, Op, Unsolicited};
 use crate::forwards::{self, Fetched, ForwardRx, ForwardTx};
-use crate::holds::{Asked, Held, Holds};
+use crate::holds::{Asked, Held, Holds, Standing};
 use crate::tunnel::{Closing, DeviceLinkInfo, TunnelQueue};
 use ww_client_server::target::{self, Access, Place, Unplaced};
 
@@ -745,7 +745,40 @@ pub(crate) struct Device {
     hub: Arc<Hub>,
 }
 
+/// The path from the device's root to `place`, `None` for a trait the API in `bundle` doesn't have.
+fn path_of(place: &Place, bundle: Option<&ApiBundleOwned>) -> Option<Vec<u32>> {
+    match place {
+        Place::Absolute(path) => Some(path.clone()),
+        Place::Trait(trait_ref, from_trait) => {
+            let mut path = bundle?.trait_path(|level, bundle| {
+                trait_ref.matches(
+                    level.crate_name(bundle).ok(),
+                    &level.trait_name,
+                    level.compact_id.map(|c| c.0),
+                )
+            })?;
+            path.extend(from_trait);
+            Some(path)
+        }
+    }
+}
+
 impl Device {
+    /// Runs `claim` with the holds a claim has to respect (SRV-118). No request passes meanwhile, so a hold asked for
+    /// at the same time comes before the claim or is refused by it.
+    pub(crate) async fn with_holds<R>(
+        &self,
+        bundle: Option<&ApiBundleOwned>,
+        claim: impl FnOnce(&[Standing]) -> R,
+    ) -> R {
+        let state = self.state.lock().await;
+        claim(
+            &state
+                .holds
+                .standing(Instant::now(), |place| path_of(place, bundle)),
+        )
+    }
+
     // spirit-level: allow(lock-held-across) the async state lock keeps requests in seq order into the event loop: seq is assigned and the request sent under one guard
     /// A client's request: forwarded with a seq of the device's, or answered by the hub. Straight from the client's
     /// tunnel to the event loop, no task in between. `last` of what the client wrote at once: the device gets the
@@ -789,7 +822,7 @@ impl Device {
     ) -> Verdict {
         let owner = {
             let hub = self.hub.state.locked();
-            if !hub.claims.any_on(&self.key) {
+            if !hub.claims.any_on(&self.key) || crate::holds::is_holders_own(bytes) {
                 return Verdict::Go;
             }
             crate::owner_of(&hub, id)
@@ -812,24 +845,7 @@ impl Device {
                         Api::Decoding(decoding) => return Verdict::Decode(decoding),
                     },
                 };
-                let path = match place {
-                    Place::Absolute(path) => Some(path),
-                    Place::Trait(trait_ref, from_trait) => bundle
-                        .as_deref()
-                        .and_then(|b| {
-                            b.trait_path(|level, bundle| {
-                                trait_ref.matches(
-                                    level.crate_name(bundle).ok(),
-                                    &level.trait_name,
-                                    level.compact_id.map(|c| c.0),
-                                )
-                            })
-                        })
-                        .map(|mut p| {
-                            p.extend(from_trait);
-                            p
-                        }),
-                };
+                let path = path_of(&place, bundle.as_deref());
                 let target = match (&path, multi) {
                     (Some(p), false) => Target::At(p.clone()),
                     (Some(p), true) => Target::Under(p.clone()),

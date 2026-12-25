@@ -6,6 +6,8 @@
 - `client = "embedded"`: a level with a declared hold has `hold_path()` (SRV-118).
 - `#[lifecycle(..)]` and `#[safe(..)]` are parsed, checked and stored in the API model (API-85).
 - Servers of an API with `#[lifecycle(..)]` or `#[safe(..)]` get `PLACES`, `Levels` and the checks of holds (SRV-118).
+- A level that names no hold keeps its parent's terms, also with `steps` or `#[safe]` of its own (SRV-118).
+- A holder's own value for a property with the effect `unprotect` or `permanent` is refused (SRV-118).
 - An element past `hold_elements` refuses everything that isn't a read; more labels than `hold_elements` don't compile (SRV-118).
 - `ww api scaffold` prints `HOLDS`, `lifecycle_gate` and the driver of each level with steps (SRV-118).
 - `client = "embedded_bus"`: the requests of a bus node to roles, groups and nodes, without an allocator (CLT-130).

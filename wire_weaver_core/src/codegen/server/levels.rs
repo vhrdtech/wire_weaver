@@ -570,10 +570,10 @@ impl Walk<'_> {
             ));
         }
         let slot = self.levels.len();
-        // safe values alone say nothing of a hold: the parent's terms go on
-        let required = match (decl, at.guard) {
-            (None, Some(parent)) => parent.required,
-            _ => hold.as_ref().is_some_and(|hold| hold.required),
+        // steps, a limit and safe values say nothing of a hold: the parent's terms go on
+        let required = match &hold {
+            Some(hold) => hold.required,
+            None => at.guard.is_some_and(|parent| parent.required),
         };
         at.guard = Some(Guard {
             level: slot,
@@ -662,7 +662,12 @@ impl Walk<'_> {
                         cfg_attrs: cfg_attrs.clone(),
                     });
                 }
-                if !item.effects().contains(Effects::RESET) {
+                // the device writes a holder's value by itself, past the person a tool would ask
+                let not_by_itself = [Effects::RESET, Effects::UNPROTECT, Effects::PERMANENT];
+                if !not_by_itself
+                    .iter()
+                    .any(|effect| item.effects().contains(*effect))
+                {
                     self.writable.push(Writable {
                         path: at.path.clone(),
                         ty: ty.clone(),

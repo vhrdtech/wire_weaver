@@ -30,7 +30,7 @@ pub(super) fn state() -> State {
         next_tag: 1,
         pending: HashMap::new(),
         streams: HashMap::new(),
-        holds: Holds::default(),
+        holds: Arc::default(),
         observed: HashMap::new(),
         introspect: Introspect::None,
         api: Arc::default(),

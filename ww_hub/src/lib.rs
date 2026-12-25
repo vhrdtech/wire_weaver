@@ -1304,7 +1304,7 @@ impl Hub {
             None => None,
         };
         let (claimed, expired) = match device {
-            Some(device) => device.with_holds(bundle, claim).await,
+            Some(device) => device.with_holds(bundle, claim),
             // not open: nobody holds anything through the hub
             None => claim(&[]),
         };

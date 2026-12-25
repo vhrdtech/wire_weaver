@@ -443,6 +443,7 @@ book-budgets:
     just detail-budget > docs/generated/measured/detail.txt
     git log -1 --format='commit %h of %cd' --date=format:'%-d %b %Y' > docs/generated/measured/detail_commit.txt
     just staged-budget > docs/generated/measured/staged.txt
+    just holds-budget > docs/generated/measured/holds.txt
     git log -1 --format='commit %h of %cd' --date=format:'%-d %b %Y' > docs/generated/measured/staged_commit.txt
     just chorus-budget > docs/generated/measured/chorus.txt
     git log -1 --format='commit %h of %cd' --date=format:'%-d %b %Y' > docs/generated/measured/chorus_commit.txt
@@ -554,6 +555,12 @@ detail-budget *args:
 [working-directory('examples_mcu/fw_budget')]
 staged-budget *args:
     cargo run -q --release -- --staged {{ args }}
+
+# Holds on trait levels (SRV-118) on Cortex-M0+ at `fw-z` and `fw-3`: flash and static memory of a level that can be held,
+# and of the feature `lifecycle` without a declaration
+[working-directory('examples_mcu/fw_budget')]
+holds-budget *args:
+    cargo run -q --release -- --holds {{ args }}
 
 # A Chorus node on CAN (CBUS-3) on Cortex-M0+ at `fw-z` and `fw-3`: flash, and the instructions and stack of each
 # message, under QEMU; `--qemu-host HOST` runs QEMU there

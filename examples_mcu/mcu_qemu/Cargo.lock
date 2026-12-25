@@ -1205,6 +1205,7 @@ version = "0.22.3"
 dependencies = [
  "critical-section",
  "embassy-futures",
+ "embassy-sync",
  "shrink_wrap",
  "wire_weaver",
  "ww_chorus",

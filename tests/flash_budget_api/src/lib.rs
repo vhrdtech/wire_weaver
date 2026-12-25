@@ -22,6 +22,8 @@
 //!   `keyed!`, its `index_of` and `key[]` dispatch (the `keys` stream's send helper is linked only where used).
 //! - [Observed4] / [Batched4]: [Base] and 4 observed properties, plain or `+batched`. [Batched4] is built twice, with
 //!   samples and with `observe_samples = false` (SRV-56), what that switch saves and what the `Batched` slots cost.
+//! - [Outputs1] / [Outputs5] and [Held1] / [Held5] (SRV-118): levels with one output, without a declaration and with a
+//!   hold and a safe value: what holds cost once, what each level adds, and that no declaration costs nothing.
 //!
 //! Every resource of the first four kinds uses the same types, so their serdes is paid once, in [BaseOnly]: the
 //! differences are the dispatcher's own bytes per resource. `Typed*` adds each resource's serdes, `MaxLenBounds*`
@@ -797,3 +799,53 @@ pub trait RefuseTyped {
     fn locked();
 }
 // --8<-- [end:detail_roots]
+
+/// One output that declares nothing, what [Held1] is compared with (SRV-118).
+#[ww_trait]
+#[effect(actuate)]
+pub trait Output {
+    /// Whether the output is on
+    property!(rw on: bool);
+}
+
+/// [Output] with a hold and a safe value.
+#[ww_trait]
+#[lifecycle(hold = required, time = "500 ms")]
+#[effect(actuate)]
+pub trait HeldOutput {
+    /// Whether the output is on
+    #[safe(false)]
+    property!(rw on: bool);
+}
+
+/// One level without a declaration.
+#[ww_api_root]
+pub trait Outputs1 {
+    ww_impl!(o0: Output);
+}
+
+/// Five levels without a declaration.
+#[ww_api_root]
+pub trait Outputs5 {
+    ww_impl!(o0: Output);
+    ww_impl!(o1: Output);
+    ww_impl!(o2: Output);
+    ww_impl!(o3: Output);
+    ww_impl!(o4: Output);
+}
+
+/// One level that can be held.
+#[ww_api_root]
+pub trait Held1 {
+    ww_impl!(o0: HeldOutput);
+}
+
+/// Five levels that can be held.
+#[ww_api_root]
+pub trait Held5 {
+    ww_impl!(o0: HeldOutput);
+    ww_impl!(o1: HeldOutput);
+    ww_impl!(o2: HeldOutput);
+    ww_impl!(o3: HeldOutput);
+    ww_impl!(o4: HeldOutput);
+}

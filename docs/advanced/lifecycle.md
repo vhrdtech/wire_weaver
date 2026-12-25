@@ -204,8 +204,9 @@ ends, and drops the link. While it brings levels to their safe state, all its se
 than half of that is left, it drops further messages and keeps the link.
 
 A `blocking::Server` can't give up a send by itself, so its `with_lifecycle` compiles only when the driver implements
-`LimitWait`. Its one method tells the driver the moment when a write that still waits has to fail. That moment counts
-for all packets together, until the server gives a new one. A driver that never waits leaves the method empty.
+`LimitWait`. `limit_wait` tells the driver the moment when a write that still waits has to fail. That moment counts for
+all packets together, until the server gives a new one. `now` tells the server the time, so that it can count how long
+the writes take. A driver that never waits leaves `limit_wait` empty and answers `None` to `now`.
 
 The write of the safe value arrives in the ordinary handler of the property:
 

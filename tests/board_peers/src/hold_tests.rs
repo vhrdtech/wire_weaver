@@ -16,10 +16,12 @@ use wire_weaver::{
     BlockingEventQueue, CallContext, ConnectionId, EventQueue, WireWeaverApiBackend,
     WireWeaverAsyncApiBackend,
 };
-use ww_client_server::hold::{HeldWrite, HoldEnd, HoldEvent, HoldState};
-use ww_client_server::{ErrorKindDiscriminants, resource_path};
+use ww_client_server::hold::{
+    HeldWrite, HoldDescription, HoldEnd, HoldEvent, HoldState, ser_answer,
+};
+use ww_client_server::{ErrorKindDiscriminants, Request, ResourceIndex, resource_path};
 use ww_device::client::blocking::{Buffers, Clock as _};
-use ww_device::client::hold::HOLD_SLOT_LEN;
+use ww_device::client::hold::{DescribeError, HOLD_SLOT_LEN, Holder};
 use ww_device::client::{CallError, Client, LINK_MESSAGE_LEN_MAX, Peer};
 use ww_device::lifecycle::{HoldTable, Holds};
 use ww_device::{Clock, Instant, Server};
@@ -43,8 +45,8 @@ mod remote_blocking {
     );
 }
 
-/// The motor and two outputs.
-const PLACES: usize = 3;
+/// The motor, two outputs and the whole board around them.
+const PLACES: usize = 4;
 
 const fn place(number: u8) -> Place {
     Place::new(number).expect("fewer places than a gate has bits")
@@ -75,6 +77,19 @@ const LEVELS: &[Level] = &[
         }),
         limit: None,
     },
+    // `lifecycle_api` declares none here: the test's own, around the others
+    Level {
+        path: &[],
+        first: place(3),
+        elements: Fixed::new(1),
+        hold: Some(HoldRule {
+            required: false,
+            keep_going: false,
+            time: Millis::new(500),
+            time_max: Millis::new(1000),
+        }),
+        limit: None,
+    },
 ];
 
 /// The board that is held: its holds are answered before a request reaches it.
@@ -88,6 +103,8 @@ impl Levels for Held {
     fn levels(&self) -> &'static [Level] {
         LEVELS
     }
+
+    fn forget(&mut self, _place: Place) {}
 
     fn step(&mut self, _place: Place, _event: Event, _now: Instant) -> Step {
         Step::Done
@@ -210,7 +227,8 @@ fn a_reset_of_the_holder_ends_its_hold_after_the_hold_time() {
         let program = async {
             remote.connected().await;
             let path = remote.motor().hold_path();
-            let taken = remote.link().take_hold(path, 7, None, "remote").await;
+            let me = Holder::new(7, "remote");
+            let taken = remote.link().take_hold(me, path, None).await;
             let mut hold = taken.expect("taken");
             assert_eq!(hold.time(), Millis::new(500), "the author's time");
             remote.link().feed_while_held(&mut hold).await;
@@ -227,7 +245,10 @@ fn a_reset_of_the_holder_ends_its_hold_after_the_hold_time() {
     assert!(holds.gate().is_held(place(0)), "fed for four hold times");
     let other = world.run(async {
         let path = remote.motor().hold_path();
-        remote.link().take_hold(path, 8, None, "other").await.err()
+        let link = remote.link();
+        link.take_hold(Holder::new(8, "other"), path, None)
+            .await
+            .err()
     });
     assert!(
         matches!(other, Some(CallError::Common(CommonError::InUse { .. }))),
@@ -257,8 +278,9 @@ fn a_hold_is_described_and_ended() {
         remote.connected().await;
         let link = remote.link();
         let path = remote.motor().hold_path();
+        let me = Holder::new(7, "remote");
         let mut hold = link
-            .take_hold(path, 7, Some(Millis::new(800)), "remote")
+            .take_hold(me, path, Some(Millis::new(800)))
             .await
             .expect("taken");
         assert_eq!(hold.time(), Millis::new(800));
@@ -304,12 +326,10 @@ fn a_hold_is_described_and_ended() {
 
         // an element of an array is a place of its own, a level without a hold has none
         let path = remote.supply(1).hold_path();
-        link.take_hold(path, 9, None, "remote")
-            .await
-            .expect("taken");
+        link.take_hold(me, path, None).await.expect("taken");
         assert!(holds.gate().is_held(place(2)));
         assert!(!holds.gate().is_held(place(1)));
-        let led = link.take_hold(resource_path([2]), 10, None, "remote").await;
+        let led = link.take_hold(me, resource_path([2]), None).await;
         let Err(CallError::Refused(refusal)) = led else {
             panic!("a level without a hold");
         };
@@ -336,7 +356,7 @@ fn a_blocking_client_holds_a_level() {
     let path = remote.motor().hold_path();
     let mut hold = remote
         .link()
-        .take_hold(path, 7, None, "remote")
+        .take_hold(Holder::new(7, "remote"), path, None)
         .expect("taken");
     assert!(matches!(remote.link().feed_hold(&mut hold), Ok(None)));
 
@@ -344,7 +364,10 @@ fn a_blocking_client_holds_a_level() {
     let fed = remote.link().feed_hold(&mut hold);
     assert!(matches!(fed, Ok(Some(HoldState::Held))), "{fed:?}");
 
-    let other = remote.link().take_hold(path, 8, None, "other").err();
+    let other = remote
+        .link()
+        .take_hold(Holder::new(8, "other"), path, None)
+        .err();
     let Some(CallError::Common(CommonError::InUse { by })) = other else {
         panic!("not refused");
     };
@@ -363,4 +386,108 @@ fn a_blocking_client_holds_a_level() {
     };
     assert_eq!(record.who, "remote");
     assert!(!holds.gate().is_held(place(0)));
+}
+
+#[test]
+fn one_holder_holds_a_level_and_one_inside_it_another_gets_neither() {
+    let holds = new_holds();
+    let clock = SimClock::default();
+    let peer: Peer<2, HOLD_SLOT_LEN, SimClock> = Peer::with_clock(clock.clone());
+    let mut world = World::new(&clock);
+    let [holder, held] = Line::default().ends();
+    world.spawn(serve_held(held, clock.clone(), holds));
+    world.spawn(run_link(holder, clock.clone(), &peer));
+    let remote = remote::Remote::new(&peer);
+    let now = clock.clone();
+
+    world.run(async {
+        remote.connected().await;
+        let link = remote.link();
+        let (me, other) = (Holder::new(7, "remote"), Holder::new(8, "other"));
+        let motor = remote.motor().hold_path();
+        let board: [ResourceIndex; 0] = [];
+        let inner = link.take_hold(me, motor, None).await.expect("the motor");
+        let mut outer = link.take_hold(me, board, None).await.expect("around it");
+
+        let refused = link.take_hold(other, board, None).await.err();
+        assert!(
+            matches!(refused, Some(CallError::Common(CommonError::InUse { .. }))),
+            "{refused:?}"
+        );
+        let output = remote.supply(0).hold_path();
+        let refused = link.take_hold(other, output, None).await.err();
+        assert!(
+            matches!(refused, Some(CallError::Common(CommonError::InUse { .. }))),
+            "{refused:?}"
+        );
+
+        let reply = link.end_hold(&mut outer, HoldEnd::Closed).await;
+        assert!(matches!(
+            reply.expect("answered").get(),
+            Ok(HoldState::Ended { .. })
+        ));
+        assert!(inner.is_open(now.now()));
+        assert!(holds.gate().is_held(place(0)), "its own hold stays");
+        link.take_hold(other, output, None)
+            .await
+            .expect("free again");
+    });
+}
+
+/// A board whose description of a level is longer than a small slot.
+struct LongDescription;
+
+impl WireWeaverAsyncApiBackend for LongDescription {
+    type Medium = ();
+    type Lock = wire_weaver::CriticalSectionRawMutex;
+
+    async fn process_bytes<'a>(
+        &mut self,
+        _origin: &CallContext,
+        _out: &mut EventQueue<'_, Self::Lock>,
+        _medium: (),
+        data: &[u8],
+        scratch: &'a mut [u8],
+    ) -> Result<&'a [u8], ShrinkWrapError> {
+        let seq = Request::from_ww_bytes(data)?.seq.0;
+        let name = "a".repeat(2 * HOLD_SLOT_LEN);
+        let description = HoldDescription {
+            terms: None,
+            holder: Some(&name),
+            last: None,
+            values: RefVec::Slice { slice: &[] },
+        };
+        ser_answer(scratch, seq, &description)
+    }
+
+    fn version(&self) -> FullVersion<'_> {
+        BENCH_FULL_GID
+    }
+}
+
+#[test]
+fn a_description_longer_than_a_slot_says_so() {
+    let clock = SimClock::default();
+    let peer: Peer<2, HOLD_SLOT_LEN, SimClock> = Peer::with_clock(clock.clone());
+    let mut world = World::new(&clock);
+    let [holder, held] = Line::default().ends();
+    let of_board = clock.clone();
+    world.spawn(async move {
+        let (tx, rx) = held.halves();
+        let (mut scratch, mut events) = ([0; 512], [0; 512]);
+        let mut server = Server::new(device_config(), tx, rx, of_board, &mut scratch, &mut events);
+        loop {
+            let ready = server.wait().await;
+            server.handle(ready, &mut LongDescription).await;
+        }
+    });
+    world.spawn(run_link(holder, clock.clone(), &peer));
+    let remote = remote::Remote::new(&peer);
+
+    world.run(async {
+        remote.connected().await;
+        let path = remote.motor().hold_path();
+        let described = remote.link().describe_hold(&path).await;
+        assert!(matches!(described, Err(DescribeError::AnswerTooLong)));
+    });
 }

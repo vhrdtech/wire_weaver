@@ -1,16 +1,17 @@
 //! A hold this board has on a level of another one (SRV-118): it takes the level, gives signs of life, and the other
 //! board brings the level to its safe state when they stop.
 //!
-//! The generated client of a level with `#[lifecycle(hold = ..)]` has a `hold_path()`. The program gives the path and
-//! 64 random bits to `take_hold`, and keeps the [LevelHold] it gets:
+//! The generated client of a level with `#[lifecycle(hold = ..)]` has a `hold_path()`. The program makes one [Holder]
+//! for the board, gives it and the path to `take_hold`, and keeps the [LevelHold] it gets:
 //!
 //! ```ignore
 //! // async: any task, beside the loop
-//! let mut hold = link.take_hold(robot.motor().hold_path(), random_u64(), None, "remote").await?;
+//! let me = Holder::new(random_u64(), "remote");
+//! let mut hold = link.take_hold(me, robot.motor().hold_path(), None).await?;
 //! link.feed_while_held(&mut hold).await;
 //!
 //! // blocking: from the main loop, so a loop that hangs is noticed too
-//! let mut hold = link.take_hold(path, random_u64(), None, "remote")?;
+//! let mut hold = link.take_hold(me, path, None)?;
 //! loop {
 //!     link.feed_hold(&mut hold)?;
 //! }
@@ -48,6 +49,54 @@ use crate::time::Instant;
 /// Bytes of a slot that holds the requests of a hold on a level a few ids deep and the answers to them, except a long
 /// description or a record with failed writes.
 pub const HOLD_SLOT_LEN: usize = 64;
+
+/// Who holds, to the other board: one for all holds of this program on one device.
+///
+/// The device tells programs apart by the token. With one [Holder] a program holds a level and one inside it; a
+/// second [Holder] is another program and gets `InUse` for either.
+#[derive(Clone, Copy)]
+pub struct Holder<'a> {
+    token: HoldToken,
+    who: &'a str,
+}
+
+impl<'a> Holder<'a> {
+    /// A holder with a token made of 64 random bits, new ones after each reset. `who` names this board to others.
+    pub const fn new(random_bits: u64, who: &'a str) -> Self {
+        Holder {
+            token: HoldToken::from_random(random_bits),
+            who,
+        }
+    }
+
+    /// The operation that takes a hold; the name is cut to what a device keeps.
+    fn take_op(&self, time: Option<Millis<u32>>) -> HoldOp<'a> {
+        HoldOp::Take {
+            token: self.token,
+            time: time.map(|time| Millis::new(UNib32(time.get()))),
+            who: holder_name(self.who),
+        }
+    }
+}
+
+/// Why the async client has no description of a level.
+#[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub enum DescribeError {
+    /// The description is longer than the slots of the [Peer](super::Peer): give them more bytes.
+    AnswerTooLong,
+    /// The request failed as a call does.
+    Call(CallError<'static, Infallible>),
+}
+
+impl From<Failure> for DescribeError {
+    fn from(failure: Failure) -> Self {
+        match failure {
+            Failure::AnswerTooLong => DescribeError::AnswerTooLong,
+            failure => DescribeError::Call(failure.into()),
+        }
+    }
+}
 
 /// A hold the other board granted.
 pub struct Held {
@@ -178,18 +227,8 @@ pub(super) fn write_request(
     }
 }
 
-/// The operation that takes a hold; the name is cut to what a device keeps.
-fn take_op(token: HoldToken, time: Option<Millis<u32>>, who: &str) -> HoldOp<'_> {
-    HoldOp::Take {
-        token,
-        time: time.map(|time| Millis::new(UNib32(time.get()))),
-        who: holder_name(who),
-    }
-}
-
 impl<'p, C: Clock> Caller<'p, C> {
-    /// Takes the hold on the level at `path`, with a token made of `random_bits`: 64 new ones for each hold. `time`:
-    /// ask for this hold time instead of the author's. `who` names this board to others.
+    /// Takes the hold on the level at `path` for `holder`. `time`: ask for this hold time instead of the author's.
     ///
     /// # Errors
     ///
@@ -197,19 +236,17 @@ impl<'p, C: Clock> Caller<'p, C> {
     /// knows none.
     pub async fn take_hold<const N: usize>(
         self,
+        holder: Holder<'_>,
         path: [ResourceIndex; N],
-        random_bits: u64,
         time: Option<Millis<u32>>,
-        who: &str,
     ) -> Result<LevelHold<N>, CallError<'static, Infallible>> {
-        let token = HoldToken::from_random(random_bits);
         let taken = self.clock().now();
-        let op = take_op(token, time, who);
+        let op = holder.take_op(time);
         let reply = self
             .hold_exchange::<request::Take>(&path, &op, None)
             .await?;
         let granted = reply.get().map_err(CallError::into_static)?;
-        let held = Held::new(token, &granted, taken);
+        let held = Held::new(holder.token, &granted, taken);
         Ok(LevelHold { path, held })
     }
 
@@ -303,11 +340,12 @@ impl<'p, C: Clock> Caller<'p, C> {
     ///
     /// # Errors
     ///
-    /// Why there is no answer. A refusal is in [Reply::get].
+    /// [DescribeError::AnswerTooLong] when it doesn't fit a slot, or why there is no answer. A refusal is in
+    /// [Reply::get].
     pub async fn describe_hold(
         self,
         path: &[ResourceIndex],
-    ) -> Result<Reply<'p, request::Describe>, CallError<'static, Infallible>> {
+    ) -> Result<Reply<'p, request::Describe>, DescribeError> {
         Ok(self
             .hold_exchange::<request::Describe>(path, &HoldOp::Describe, None)
             .await?)
@@ -315,8 +353,7 @@ impl<'p, C: Clock> Caller<'p, C> {
 }
 
 impl<L: blocking::Line, C: blocking::Clock> blocking::Client<'_, L, C> {
-    /// Takes the hold on the level at `path`, with a token made of `random_bits`: 64 new ones for each hold. `time`:
-    /// ask for this hold time instead of the author's. `who` names this board to others.
+    /// Takes the hold on the level at `path` for `holder`. `time`: ask for this hold time instead of the author's.
     ///
     /// # Errors
     ///
@@ -324,16 +361,14 @@ impl<L: blocking::Line, C: blocking::Clock> blocking::Client<'_, L, C> {
     /// and from a board that knows none.
     pub fn take_hold<const N: usize>(
         &mut self,
+        holder: Holder<'_>,
         path: [ResourceIndex; N],
-        random_bits: u64,
         time: Option<Millis<u32>>,
-        who: &str,
     ) -> Result<LevelHold<N>, CallError<'_, Infallible>> {
-        let token = HoldToken::from_random(random_bits);
         let taken = self.time();
-        let answer = self.hold_exchange(&path, &take_op(token, time, who), None)?;
+        let answer = self.hold_exchange(&path, &holder.take_op(time), None)?;
         let granted = decode::<HoldGranted, Infallible, Infallible>(answer, false)?;
-        let held = Held::new(token, &granted, taken);
+        let held = Held::new(holder.token, &granted, taken);
         Ok(LevelHold { path, held })
     }
 

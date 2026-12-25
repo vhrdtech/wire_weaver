@@ -158,6 +158,8 @@ pub(crate) enum Failure {
         max: Bytes<u32>,
     },
     Malformed,
+    /// The answer is longer than the slot: [CallError::Malformed] to a call.
+    AnswerTooLong,
 }
 
 impl<E, D> From<Failure> for CallError<'_, E, D> {
@@ -171,7 +173,7 @@ impl<E, D> From<Failure> for CallError<'_, E, D> {
             Failure::NotInRevision { since } => Self::NotInRevision { since },
             Failure::NoFreeSlot => Self::NoFreeSlot,
             Failure::TooLong { len, max } => Self::TooLong { len, max },
-            Failure::Malformed => Self::Malformed,
+            Failure::Malformed | Failure::AnswerTooLong => Self::Malformed,
         }
     }
 }

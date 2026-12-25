@@ -841,6 +841,7 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   hold that are never evicted, `with_lifecycle` of the blocking server, feeding by the clients, `ww hold`, `ww lifecycle
   test`, and the docs page. Pointers: `ww_client_server/src/hold.rs`, `ww_device/src/lifecycle.rs`, `tests/lifecycle`.
   Firmware client holds are in (`ww_device/src/client/hold.rs`, `tests/board_peers`).
+  The bus client (`embedded_bus`) has no holds.
 - 📋 **SRV-119 Holds into a mounted module** — a hold on a level of a module in a mount slot is refused as not
   supported: the holds stand in front of the dispatcher, which finds the module. Done: such a level can be held, and a
   module that leaves ends the hold.

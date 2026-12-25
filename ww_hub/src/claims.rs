@@ -624,4 +624,32 @@ mod tests {
         );
         assert_eq!(claim.by().len(), DETAIL_TEXT_BYTES_MAX);
     }
+
+    /// A hold is a write at, above and under its level (SRV-118).
+    #[test]
+    fn a_hold_is_a_write() {
+        use crate::holds::tests::{TOKEN, hold, take as take_op};
+        use ww_client_server::hold::HoldOpOwned;
+        use ww_client_server::target::{Place, target};
+
+        let mut c = Claims::default();
+        let claimed = new(1, &[3, 0], res(ClaimKind::Exclusive, &[]), None);
+        take(&mut c, claimed).unwrap();
+        let refused = |by: u64, level: u32, op: HoldOpOwned| {
+            let request = hold(1, level, op);
+            let target = target(&request).unwrap();
+            assert!(target.multi);
+            let Place::Absolute(path) = target.place else {
+                panic!("not an absolute path");
+            };
+            let place = Target::Under(path);
+            c.refusing("dev", &owner(by), &place, target.access)
+                .is_some()
+        };
+        assert!(refused(2, 3, take_op(TOKEN)));
+        assert!(refused(2, 3, HoldOpOwned::Feed { token: TOKEN }));
+        assert!(!refused(2, 4, take_op(TOKEN)), "another level");
+        assert!(!refused(1, 3, take_op(TOKEN)), "its own claim");
+        assert!(!refused(2, 3, HoldOpOwned::Describe), "only a question");
+    }
 }

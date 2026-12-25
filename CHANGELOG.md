@@ -12,6 +12,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 ## [Unreleased]
 
 - Holds on trait levels: their declaration, requests and bookkeeping; no level enters its safe state yet (SRV-118, API-85).
+- The hub ends the holds of a killed program at once, and a person can end a holder (SRV-118). See `ww_hub`.
 
 ## [0.22.3] - 2026-12-25
 

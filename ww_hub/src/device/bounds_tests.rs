@@ -7,7 +7,7 @@ use wire_weaver::shrink_wrap::{RefVec, SerializeShrinkWrap, UVlq32};
 use wire_weaver_client::in_process::{DeviceRx, DeviceTx, TokioClock, device};
 use wire_weaver_client::ww_client_server::{Event, EventKind};
 use ww_client_server::resource_path;
-use ww_device::link::Transmit;
+use ww_device::link::{Received, Transmit};
 use ww_device::ww_link::{ApiHashPair, ImageFacts};
 use ww_device::{Clock, DeviceLink, LinkConfig, MessageRx, MessageTx};
 
@@ -49,7 +49,7 @@ fn stream_data(data: &[u8]) -> Vec<u8> {
 }
 
 /// A state with tunnels 1 and 2.
-fn two_clients() -> (State, [Arc<TunnelQueue>; 2]) {
+pub(super) fn two_clients() -> (State, [Arc<TunnelQueue>; 2]) {
     let mut state = capture_tests::state();
     let queues = [TunnelQueue::new(), TunnelQueue::new()];
     for (id, queue) in (1..).zip(&queues) {
@@ -158,11 +158,12 @@ fn echoes_nobody_asked_for_cost_nothing() {
     assert!(sink.try_recv().is_none());
 }
 
-/// A device without a server: it goes through link setup, answers no request, and sends [FLOOD_BYTES] of introspection
-/// data once told to.
+/// A device without a server: it goes through link setup, answers no request but passes it to `seen`, and sends
+/// [FLOOD_BYTES] of introspection data once told to.
 async fn flooding_device(
     (mut tx, mut rx): (DeviceTx, DeviceRx),
     mut flood: Option<oneshot::Receiver<()>>,
+    seen: mpsc::UnboundedSender<Vec<u8>>,
 ) {
     let clock = TokioClock::new();
     let config = LinkConfig::new(
@@ -201,7 +202,12 @@ async fn flooding_device(
                     continue;
                 }
                 let ((), kind, bytes) = rx.message().unwrap();
-                _ = link.handle_message(clock.now(), kind, bytes);
+                if let Some(Received::Data(request)) =
+                    link.handle_message(clock.now(), kind, bytes)
+                {
+                    // a test that doesn't look dropped the other end
+                    _ = seen.send(request.to_vec());
+                }
                 rx.consume();
             }
             told = told => {
@@ -218,24 +224,28 @@ async fn flooding_device(
 }
 
 /// Not ones the hub gives its own clients.
-const IDS: [u32; 2] = [101, 102];
+pub(super) const IDS: [u32; 2] = [101, 102];
 
 /// A hub that serves no socket, and the device `inproc:<name>` open in it with two tunnels.
-struct Bench {
-    bound: crate::Bound,
-    device: DeviceHandle,
+pub(super) struct Bench {
+    pub(super) bound: crate::Bound,
+    pub(super) device: DeviceHandle,
     queues: [Arc<TunnelQueue>; 2],
+    /// The requests that reached the device
+    pub(super) seen: mpsc::UnboundedReceiver<Vec<u8>>,
 }
 
 impl Bench {
     /// With what tells the device to flood.
-    async fn new(name: &str) -> (Self, oneshot::Sender<()>) {
+    pub(super) async fn new(name: &str) -> (Self, oneshot::Sender<()>) {
         let mut config = config(&runtime_dir(name), 60_000);
         // the hub itself asks the device nothing
         config.sync = false;
         let bound = crate::Bound::bind(config).unwrap().expect("no other hub");
         let (flood, told) = oneshot::channel();
-        tokio::spawn(flooding_device(device(name, MESSAGE_MAX), Some(told)));
+        let (seen_tx, seen) = mpsc::unbounded_channel();
+        let medium = device(name, MESSAGE_MAX);
+        tokio::spawn(flooding_device(medium, Some(told), seen_tx));
         let queues = [TunnelQueue::new(), TunnelQueue::new()];
         let key = format!("inproc:{name}");
         let device = join(&bound.hub, &key, IDS[0], &queues[0]).await.unwrap();
@@ -244,6 +254,7 @@ impl Bench {
             bound,
             device,
             queues,
+            seen,
         };
         (bench, flood)
     }
@@ -294,6 +305,7 @@ async fn a_client_that_does_not_read_loses_its_own_tunnel() {
         bound,
         device,
         queues: [first, _],
+        ..
     } = bench;
     let socket = bound.socket.display().to_string();
     let hub = tokio::spawn(bound.run());

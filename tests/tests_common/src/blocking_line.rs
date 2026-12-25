@@ -7,6 +7,7 @@ use std::collections::VecDeque;
 use std::rc::Rc;
 use std::time::Duration;
 
+use wire_weaver::lifecycle::Levels;
 use wire_weaver::prelude::*;
 use wire_weaver::shrink_wrap::{BufReader, Error as ShrinkWrapError};
 use wire_weaver::ww_version::FullVersion;
@@ -315,6 +316,8 @@ impl<M: Medium, B: WireWeaverApiBackend<Medium = ()>, Q: TimedRequests> Device<M
                     .expect("an answer fits the device's frames");
             }
         }
+        self.links.extend(self.server.poll(now));
+        // the holds whose time is over; it does not flush what `poll` does
         self.links
             .extend(self.server.poll_timed(now, &mut self.backend));
     }
@@ -380,6 +383,10 @@ impl<B: WireWeaverApiBackend<Medium = ()>> WireWeaverApiBackend for Intercept<'_
 
     fn version(&self) -> FullVersion<'_> {
         self.backend.version()
+    }
+
+    fn levels(&mut self) -> Option<&mut dyn Levels> {
+        self.backend.levels()
     }
 }
 

@@ -289,6 +289,9 @@ pub trait Levels {
 
 /// Which places are held and which are on their way to the safe state. A `static` of the firmware holds it, inside
 /// `ww_device::lifecycle::Holds`: the holds write it, the generated server reads it before it runs a handler.
+///
+/// All servers of one hold table run at one priority on one core: the mark of the holds' own write is one for the
+/// device, so a server that interrupts that write would pass as the holds too.
 #[derive(Debug)]
 pub struct Gate {
     held: AtomicU32,

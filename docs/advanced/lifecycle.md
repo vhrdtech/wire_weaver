@@ -290,8 +290,9 @@ connection.
 ### Values of the program itself
 
 A program can also give the device values of its own for its loss, such as a lower voltage. The method is
-`hold.values(..)` in Rust and in Python. They are property writes at or under the held level, never calls, and the device checks them when
-they arrive. The device writes them after the steps and before the declared values, so the declared ones win.
+`hold.values(..)` in Rust and in Python. They are property writes at or under the held level, never calls, and the
+device checks them when they arrive. The device writes them after the steps and before the declared values, so the
+declared ones win.
 
 ## What happens at the end of a hold
 

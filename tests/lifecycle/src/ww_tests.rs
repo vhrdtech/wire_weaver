@@ -4,9 +4,9 @@ use crate::server::{Server, api_impl};
 use std::time::Duration;
 use tests_common::{Fate, TestDevice, TestProcessEventsAsync};
 use tokio::time::sleep;
-use wire_weaver::lifecycle::{CheckError, Event, Instant, Level, Levels, Place, SafeValue, Step};
+use wire_weaver::lifecycle::Levels;
 use wire_weaver::prelude::*;
-use wire_weaver::shrink_wrap::{DeserializeShrinkWrap, UNib32};
+use wire_weaver::shrink_wrap::DeserializeShrinkWrap;
 use wire_weaver_cli::cmd::hold::{hold_while, take};
 use wire_weaver_cli::cmd::lifecycle::{TestReport, show, test_level, text};
 use wire_weaver_client::{ClientConfig, DynClient, DynResource};
@@ -14,51 +14,10 @@ use ww_client_server::hold::HoldEvent;
 use ww_client_server::{Request, RequestKind};
 use ww_device::lifecycle::HoldTable;
 
-/// [Server] with its safe values written out, and, when `broken`, a bridge that ignores being switched off.
+/// [Server], and, when `broken`, a bridge that ignores being switched off.
 struct Tested {
     server: Server,
     broken: bool,
-}
-
-impl Levels for Tested {
-    fn levels(&self) -> &'static [Level] {
-        self.server.levels()
-    }
-
-    fn step(&mut self, place: Place, event: Event, now: Instant) -> Step {
-        self.server.step(place, event, now)
-    }
-
-    fn safe_value<'b>(
-        &self,
-        place: Place,
-        _event: Event,
-        index: usize,
-        path: &'b mut [UNib32],
-        value: &'b mut [u8],
-    ) -> Result<Option<SafeValue<'b>>, ShrinkWrapError> {
-        if index > 0 {
-            return Ok(None);
-        }
-        // motor.enabled = false, one byte; supply[i].voltage = 0 mV, two bytes
-        let (ids, len): (&[u32], usize) = match place.number() {
-            0 => (&[0, 0], 1),
-            1 => (&[1, 0, 0], 2),
-            _ => (&[1, 1, 0], 2),
-        };
-        for (to, id) in path.iter_mut().zip(ids) {
-            *to = UNib32(*id);
-        }
-        value[..len].fill(0);
-        Ok(Some(SafeValue {
-            path: &path[..ids.len()],
-            value: &value[..len],
-        }))
-    }
-
-    fn check(&self, path: &[UNib32], value: &[u8]) -> Result<(), CheckError> {
-        self.server.check(path, value)
-    }
 }
 
 impl TestProcessEventsAsync for Tested {
@@ -89,7 +48,7 @@ impl TestProcessEventsAsync for Tested {
     }
 
     fn levels(&mut self) -> Option<&mut dyn Levels> {
-        Some(self)
+        Some(&mut self.server)
     }
 }
 

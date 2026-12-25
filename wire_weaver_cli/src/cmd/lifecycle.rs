@@ -664,9 +664,9 @@ pub async fn test_level(
     let about = describe(&level, &cmd)
         .await?
         .ok_or_else(|| anyhow!("'{name}' can't be held: there is no protection to test"))?;
-    let Some(terms) = about.terms else {
+    if about.terms.is_none() {
         bail!("'{name}' can't be held: there is no protection to test");
-    };
+    }
     let nodes = levels_under(level.clone(), &cmd).await?;
     let (promised, mut problems) = promises(&nodes, &cmd).await?;
     if promised.is_empty() && problems.is_empty() {

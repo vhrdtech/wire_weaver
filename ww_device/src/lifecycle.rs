@@ -300,17 +300,62 @@ impl Spot {
     }
 }
 
-/// Every place, in the order the actions run in.
-fn spots(levels: &'static [Level]) -> impl DoubleEndedIterator<Item = Spot> {
-    levels.iter().flat_map(|level| {
-        (0..u32::from(level.elements.get())).filter_map(move |element| {
-            Some(Spot {
+/// Every place, in the order the actions run in. A plain index, so that each loop over it stays small in flash.
+struct Spots {
+    levels: &'static [Level],
+    next: usize,
+    end: usize,
+}
+
+fn spots(levels: &'static [Level]) -> Spots {
+    Spots {
+        levels,
+        next: 0,
+        end: PLACES_MAX,
+    }
+}
+
+/// The place that is `index` in the order of [spots].
+#[inline(never)]
+fn spot_at(levels: &'static [Level], mut index: usize) -> Option<Spot> {
+    for level in levels {
+        let places = usize::from(level.elements.get()).min(PLACES_MAX - level.first.number());
+        if index < places {
+            let element = index as u32;
+            return Some(Spot {
                 level,
                 place: level.place(element)?,
                 element,
-            })
-        })
-    })
+            });
+        }
+        index -= places;
+    }
+    None
+}
+
+impl Iterator for Spots {
+    type Item = Spot;
+
+    fn next(&mut self) -> Option<Spot> {
+        if self.next >= self.end {
+            return None;
+        }
+        self.next += 1;
+        spot_at(self.levels, self.next - 1)
+    }
+}
+
+impl DoubleEndedIterator for Spots {
+    fn next_back(&mut self) -> Option<Spot> {
+        while self.next < self.end {
+            self.end -= 1;
+            let spot = spot_at(self.levels, self.end);
+            if spot.is_some() {
+                return spot;
+            }
+        }
+        None
+    }
 }
 
 /// A path from the root.
@@ -531,7 +576,7 @@ impl<const PLACES: usize, const BYTES: usize> Table<PLACES, BYTES> {
         self.waiting.wake();
     }
 
-    fn spots(&self) -> impl DoubleEndedIterator<Item = Spot> + use<PLACES, BYTES> {
+    fn spots(&self) -> Spots {
         spots(self.levels.unwrap_or_default())
     }
 

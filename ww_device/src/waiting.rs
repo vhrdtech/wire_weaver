@@ -8,7 +8,7 @@ use wire_weaver::{ConnectionId, Priority};
 use ww_link::{Kind, Role};
 
 use crate::time::Instant;
-use crate::timed::{Next, TimedRequests, sealed};
+use crate::timed::{Next, TimedRequests, Unanswered, sealed};
 
 /// How many requests in a row are served before an older one of a lower priority: then the oldest has its turn.
 pub const OVERTAKES_MAX: u8 = 16;
@@ -153,6 +153,19 @@ impl<const SLOTS: usize, const BYTES: usize> RequestQueue<SLOTS, BYTES> {
         }
     }
 
+    /// Takes out one request that `gone` names by its bytes, for the caller to answer.
+    fn forget_if(&mut self, gone: &dyn Fn(&[u8]) -> bool) -> Option<Unanswered> {
+        let mut slots = self.slots.iter_mut().filter(|slot| slot.len != 0);
+        let slot = slots.find(|slot| gone(&slot.bytes[..slot.len]))?;
+        let request = &slot.bytes[..core::mem::take(&mut slot.len)];
+        Some(Unanswered {
+            connection: slot.connection,
+            // one that doesn't decode gets no answer
+            seq: ww_client_server::Request::peek_seq(request).unwrap_or(0),
+            priority: slot.priority,
+        })
+    }
+
     fn clear(&mut self) {
         for slot in &mut self.slots {
             slot.len = 0;
@@ -172,6 +185,7 @@ impl<'a, Q: TimedRequests, const SLOTS: usize, const BYTES: usize> Waiting<'a, Q
     /// without any.
     pub fn new(queue: &'a mut RequestQueue<SLOTS, BYTES>, timed: Q) -> Self {
         const { assert!(SLOTS > 0 && BYTES > 0, "a queue that holds a request") };
+        const { assert!(!Q::HOLDS, "with_lifecycle comes after with_waiting") };
         queue.clear();
         Waiting { queue, timed }
     }
@@ -218,6 +232,11 @@ impl<Q: TimedRequests, const SLOTS: usize, const BYTES: usize> TimedRequests
     fn clear(&mut self) {
         self.queue.clear();
         self.timed.clear();
+    }
+
+    fn forget_if(&mut self, gone: &dyn Fn(&[u8]) -> bool) -> Option<Unanswered> {
+        let waiting = self.queue.forget_if(gone);
+        waiting.or_else(|| self.timed.forget_if(gone))
     }
 
     fn keep(&mut self, request: &[u8], connection: ConnectionId) -> bool {
@@ -322,5 +341,20 @@ mod tests {
         queue.forget(A);
         assert_eq!(queue.pop(), Some((B, &[2][..])));
         assert!(queue.is_empty());
+    }
+
+    #[test]
+    fn a_request_is_taken_out_by_its_bytes() {
+        let mut queue = RequestQueue::<3, 4>::new();
+        put(&mut queue, Priority::NORMAL, 1);
+        put(&mut queue, Priority::URGENT, 2);
+        let two = |request: &[u8]| request == [2];
+        let dropped = queue.forget_if(&two).expect("it waits");
+        assert_eq!(
+            (dropped.connection, dropped.priority),
+            (A, Priority::URGENT)
+        );
+        assert_eq!(queue.forget_if(&two), None);
+        assert_eq!(turns(&mut queue), [1]);
     }
 }

@@ -715,7 +715,6 @@ covers what the simulation leaves out:
 - Frames leave in the order they were queued, across a count wrap from 63 to 0, on the TX FIFO.
 - A full RX FIFO sets `RF0L`, and `CanStats::rx_lost` counts it.
 - The bit timing: 1 Mbit/s from the 12 MHz crystal, with the sample point at 83 %, against other nodes.
-- Recovery from [[bus-off]].
 - The interrupt that empties the 3-frame RX FIFO at a CPU clock of 64 MHz, under a burst of back-to-back frames.
 - The SocketCAN and gs_usb backends of the host, against B135. `just hw-vcan` runs the SocketCAN tests on a virtual
   interface, `vcan0`, which root adds first.

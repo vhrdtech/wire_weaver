@@ -233,7 +233,11 @@ In a second test, a terminator of the bus was switched off and on again during t
 the wire. After 15 short breaks no call had timed out, since the CAN controllers send a damaged frame again by
 themselves. With the terminator off for 0.1 s to 12 s, the calls stopped. The first frames came through 3 ms after
 it was back. After a break of 5 s the boards set up their link again, and the first new requests followed after 14 ms.
-No answer was wrong in either test.
+
+In a third test, a relay shorted the two wires of the bus for up to 2 s, with 120 Ω at each end. A short stops a
+controller that sends within a few milliseconds: it goes [[bus-off]] and stays off the bus until its firmware starts the recovery.
+The STM32G0B1 recovers at once, and the STM32H725 after 100 ms. The usual traffic was back 1 ms to 123 ms after the end
+of the short, however long the short was. No answer was wrong in any of the tests.
 
 ## What comes next
 

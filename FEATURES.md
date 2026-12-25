@@ -1975,8 +1975,8 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   layout. Host tests of the queue (`just test-can-mcan`). Missing: a run on the boards, with CBUS-6.
 - 📋 **CBUS-6 Chorus on hardware** — Freeze, write-each, roll call and time sync on CAN nodes behind a USB-CAN
   bridge, with the timing checked by a logic analyzer. It also checks TR-6 on B129 nodes and the B135 bridge: edge
-  filtering off (ES0548 2.15.1), frames in queue order across a count wrap, `RF0L` counted, bit timing, bus-off
-  recovery, the 3-frame RX FIFO at 64 MHz, and the SocketCAN, gs_usb and `ww_can` backends
+  filtering off (ES0548 2.15.1), frames in queue order across a count wrap, `RF0L` counted, bit timing,
+  the 3-frame RX FIFO at 64 MHz, and the SocketCAN, gs_usb and `ww_can` backends
   ([what only hardware can check](docs/transport/can.md#what-only-hardware-can-check)).
 - 🧪 **CBUS-7 Multicast bulk transfer** — A host sends the same bytes, such as a firmware image, once to a group or to
   all nodes, within a share of the bus. The nodes report what they miss, only that goes again, and each node ends with a

@@ -147,6 +147,9 @@ Some calls still need care:
 - `save` writes as the hub's user at a path another process chose. The path must be absolute, without `.` or `..`, in
   an existing directory, and must name no existing file or symlink. The file is created with mode 0600, since a
   capture can hold secrets, and never overwrites anything.
+- The token of a hold proves who holds a level. Recorded messages have it blanked, so two programs' holds look like
+  one program's in a replay. Raw frames are recorded as they were sent and contain the tokens: treat a capture
+  with frames as a secret while a hold in it is open.
 - What each caller may do is one allow-list in the hub, deny by default. `discard` and `set_ram_max` need a part in
   the capture, so one program never drops or shrinks another's capture. A [[client]] of kind `Hub` may only `start` and
   `stop`, and only a few captures.

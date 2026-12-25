@@ -443,7 +443,8 @@ pub enum RequestKind<'i> {
     ///
     /// `op` is decoded when it is read: the same bytes as a plain [ExtendedKind]. A firmware without any of them (the
     /// feature `lifecycle`) reads the kind as [RequestKind::Unknown] and has no code for it. The answer is the same
-    /// as to an unknown [ExtendedKind]: [ErrorKind::OperationNotSupported].
+    /// as to an unknown [ExtendedKind]: [ErrorKind::OperationNotSupported]. The first kind outside `lifecycle` widens
+    /// the `cfg` of this variant.
     #[cfg(feature = "lifecycle")]
     Extended {
         op: RefBox<'i, extended::ExtendedKind<'i>>,

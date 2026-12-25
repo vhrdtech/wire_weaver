@@ -1,6 +1,6 @@
 // ww_client_server 0.2.0 traits and types, saved by `ww api save`.
 // Do not edit, bump the crate version and save a new snapshot instead.
-// shrink_wrap sha256: 8f8a49f2ddfd16fe745a29afda173e816f344b23a40f98c7e44f1629e0ae4e99
+// shrink_wrap sha256: 0ee4a0eddaa7b3655c449239811cae2dbb1a6ad37877d7984369ca0458496cc4
 (magic: 2837124336, ww_self_version: (major: 0, minor: 18, patch: 0), root: (docs: [
     "Client-server API model data types for both `no_std` and `std`: [`dispatch`]\'s request/response envelopes,",
     "[`observe`] for property change notifications, [`stream`] for reliable and counted streams, path and",
@@ -1075,7 +1075,8 @@
             "",
             "`op` is decoded when it is read: the same bytes as a plain [ExtendedKind]. A firmware without any of them (the",
             "feature `lifecycle`) reads the kind as [RequestKind::Unknown] and has no code for it. The answer is the same",
-            "as to an unknown [ExtendedKind]: [ErrorKind::OperationNotSupported].",
+            "as to an unknown [ExtendedKind]: [ErrorKind::OperationNotSupported]. The first kind outside `lifecycle` widens",
+            "the `cfg` of this variant.",
         ], ident: "Extended", fields: Named([
             (ident: Some("op"), default: None, since: None, ty: Box(OutOfLine(type_idx: 38)), docs: [], slot: None, series_opaque: false),
         ]), discriminant: 15, since: None),
@@ -1255,8 +1256,8 @@
     InLine(ty: Enum((size: UnsizedFinalStructure, repr: Nibble, crate_idx: 0, docs: [
         "What a program asks of the hold on a level. A device refuses an operation it doesn\'t know.",
         "",
-        "`final_structure`: it is the end of a request, whose own length bounds it. Operations can be added, fields of",
-        "these can\'t.",
+        "`final_structure`: it is the end of a request, whose own length bounds it. A new need is a new operation,",
+        "never a field of one that exists.",
     ], ident: "HoldOp", generics: [], variants: [
         (docs: [
             "Take the hold. Answered with [HoldGranted], or with [CommonError::InUse] and the holder\'s name while a hold",

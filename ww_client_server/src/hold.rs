@@ -64,8 +64,8 @@ impl core::fmt::Debug for HoldToken {
 
 /// What a program asks of the hold on a level. A device refuses an operation it doesn't know.
 ///
-/// `final_structure`: it is the end of a request, whose own length bounds it. Operations can be added, fields of
-/// these can't.
+/// `final_structure`: it is the end of a request, whose own length bounds it. A new need is a new operation,
+/// never a field of one that exists.
 #[derive_shrink_wrap(owned(feature = "std"), derive(Debug, Clone), final_structure, ww_repr = nib)]
 pub enum HoldOp<'i> {
     /// Take the hold. Answered with [HoldGranted], or with [CommonError::InUse] and the holder's name while a hold

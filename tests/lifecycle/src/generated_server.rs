@@ -2,10 +2,12 @@
 
 use lifecycle_api::Percent;
 use std::cell::RefCell;
-use wire_weaver::lifecycle::{Gate, Instant, Lifecycle, Step};
+use wire_weaver::lifecycle::{Gate, Instant, Levels, Lifecycle, Step};
 use wire_weaver::prelude::*;
 use wire_weaver::shrink_wrap::tail_bytes::TailBytes;
 use wire_weaver::ww_api::mount::MountPresence;
+use wire_weaver::ww_version::FullVersion;
+use wire_weaver::{BlockingEventQueue, CallContext, WireWeaverApiBackend};
 use ww_client_server::mount::{MountAnswer, MountRequest};
 use ww_client_server::{ResourceIndex, StreamSideband};
 use ww_device::lifecycle::Holds;
@@ -39,6 +41,8 @@ pub struct Machine {
     holds: &'static Holds<{ api_impl::PLACES }>,
     pub ramp: Ramp,
     staged: api_impl::StagedState,
+    /// Of the presence of the laser's head, which is observable as every slot's.
+    observe: api_impl::ObserveState,
     pub plan: [SinkCredit; AXES],
     /// What the handlers did, in the order they ran.
     log: RefCell<Vec<String>>,
@@ -55,9 +59,15 @@ impl Machine {
             holds: Box::leak(Box::new(Holds::new())),
             ramp: Ramp::default(),
             staged: api_impl::StagedState::new(),
+            observe: api_impl::ObserveState::new(Default::default()),
             plan: [const { SinkCredit::new(64) }; AXES],
             log: RefCell::default(),
         }
+    }
+
+    /// The table of holds, for a `ww_device` server.
+    pub fn holds(&self) -> &'static Holds<{ api_impl::PLACES }> {
+        self.holds
     }
 
     /// What ran since the last call.
@@ -81,6 +91,10 @@ impl Machine {
 
     fn staged_state(&mut self) -> &mut api_impl::StagedState {
         &mut self.staged
+    }
+
+    fn observe_state(&mut self) -> &mut api_impl::ObserveState {
+        &mut self.observe
     }
 
     fn valid_indices_root_axis(&self) -> ValidIndices<'_> {
@@ -255,6 +269,29 @@ impl Machine {
     fn restart(&mut self, _cx: &mut Context<'_, impl BlockingEventOut>) -> RpcResult<()> {
         self.note("restart".into());
         Ready(())
+    }
+}
+
+impl WireWeaverApiBackend for Machine {
+    type Medium = ();
+
+    fn process_bytes<'a>(
+        &mut self,
+        origin: &CallContext,
+        out: &mut BlockingEventQueue<'_>,
+        medium: (),
+        data: &[u8],
+        scratch: &'a mut [u8],
+    ) -> Result<&'a [u8], ShrinkWrapError> {
+        self.process_request_from(origin, data, scratch, out, medium)
+    }
+
+    fn version(&self) -> FullVersion<'_> {
+        lifecycle_api::MACHINE_FULL_GID
+    }
+
+    fn levels(&mut self) -> Option<&mut dyn Levels> {
+        Some(self)
     }
 }
 

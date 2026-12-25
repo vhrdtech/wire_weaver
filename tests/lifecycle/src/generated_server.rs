@@ -44,6 +44,8 @@ pub struct Machine {
     /// Of the presence of the laser's head, which is observable as every slot's.
     observe: api_impl::ObserveState,
     pub plan: [SinkCredit; AXES],
+    /// Axes that are there, `AXES` at most.
+    pub axes: usize,
     /// What the handlers did, in the order they ran.
     log: RefCell<Vec<String>>,
 }
@@ -61,6 +63,7 @@ impl Machine {
             staged: api_impl::StagedState::new(),
             observe: api_impl::ObserveState::new(Default::default()),
             plan: [const { SinkCredit::new(64) }; AXES],
+            axes: AXES,
             log: RefCell::default(),
         }
     }
@@ -98,7 +101,7 @@ impl Machine {
     }
 
     fn valid_indices_root_axis(&self) -> ValidIndices<'_> {
-        ValidIndices::range_u32(0..AXES as u32)
+        ValidIndices::range_u32(0..self.axes as u32)
     }
 
     fn set_motor_enabled(
@@ -179,9 +182,37 @@ impl Machine {
     fn sideband_axis_plan(
         &mut self,
         _cx: &mut Context<'_, impl BlockingEventOut>,
-        _index_chain: [ResourceIndex; 1],
-        _sideband: StreamSideband,
+        index_chain: [ResourceIndex; 1],
+        sideband: StreamSideband,
     ) -> Option<StreamSideband> {
+        self.note(format!("axis[{}].plan {sideband:?}", axis(index_chain)));
+        None
+    }
+
+    fn axis_sweep(
+        &mut self,
+        _cx: &mut Context<'_, impl BlockingEventOut>,
+        index_chain: [ResourceIndex; 1],
+    ) -> RpcResult<()> {
+        self.note(format!("axis[{}].sweep", axis(index_chain)));
+        Ready(())
+    }
+
+    fn close_axis_sweep(
+        &mut self,
+        _cx: &mut Context<'_, impl BlockingEventOut>,
+        index_chain: [ResourceIndex; 1],
+    ) {
+        self.note(format!("axis[{}].sweep closed", axis(index_chain)));
+    }
+
+    fn sideband_axis_sweep(
+        &mut self,
+        _cx: &mut Context<'_, impl BlockingEventOut>,
+        index_chain: [ResourceIndex; 1],
+        sideband: StreamSideband,
+    ) -> Option<StreamSideband> {
+        self.note(format!("axis[{}].sweep {sideband:?}", axis(index_chain)));
         None
     }
 
@@ -303,6 +334,137 @@ pub mod api_impl {
         property_model = "_=get_set",
         receiver_model = "axis.home=shared",
         multi_req = true,
+        hold_elements = 2,
+    );
+}
+
+/// Slots of the rack: the last one has no place.
+pub const SLOTS: usize = 3;
+
+/// A server of `lifecycle_api::Rack`.
+pub struct Rack {
+    pub holds: &'static Holds<{ rack_impl::PLACES }>,
+    pub power: [Percent; SLOTS],
+    pub door_open: bool,
+    door_steps: Ramp,
+}
+
+impl Rack {
+    /// Every slot at `power`.
+    pub fn new(power: Percent) -> Self {
+        Rack {
+            holds: Box::leak(Box::new(Holds::new())),
+            power: [power; SLOTS],
+            door_open: false,
+            door_steps: Ramp::default(),
+        }
+    }
+
+    pub fn lifecycle_gate(&self) -> &Gate {
+        self.holds.gate()
+    }
+
+    fn valid_indices_root_bay_slot(&self) -> ValidIndices<'_> {
+        ValidIndices::range_u32(0..SLOTS as u32)
+    }
+
+    fn set_bay_slot_power(
+        &mut self,
+        _cx: &mut Context<'_, impl BlockingEventOut>,
+        index_chain: [ResourceIndex; 1],
+        value: Percent,
+    ) -> SetResult<CommonError<'_>> {
+        self.power[axis(index_chain) as usize] = value;
+        Set
+    }
+
+    fn get_bay_slot_power(
+        &mut self,
+        _cx: &mut Context<'_, impl BlockingEventOut>,
+        index_chain: [ResourceIndex; 1],
+    ) -> GetResult<Percent, CommonError<'_>> {
+        Value(self.power[axis(index_chain) as usize])
+    }
+
+    fn bay_door_lifecycle(&mut self) -> &mut impl Lifecycle {
+        &mut self.door_steps
+    }
+
+    fn set_bay_door_open(
+        &mut self,
+        _cx: &mut Context<'_, impl BlockingEventOut>,
+        value: bool,
+    ) -> SetResult<CommonError<'_>> {
+        self.door_open = value;
+        Set
+    }
+
+    fn get_bay_door_open(
+        &mut self,
+        _cx: &mut Context<'_, impl BlockingEventOut>,
+    ) -> GetResult<bool, CommonError<'_>> {
+        Value(self.door_open)
+    }
+
+    fn set_bay_door_bypass(
+        &mut self,
+        _cx: &mut Context<'_, impl BlockingEventOut>,
+        _value: bool,
+    ) -> SetResult<CommonError<'_>> {
+        Set
+    }
+
+    fn get_bay_door_bypass(
+        &mut self,
+        _cx: &mut Context<'_, impl BlockingEventOut>,
+    ) -> GetResult<bool, CommonError<'_>> {
+        Value(false)
+    }
+
+    fn set_bay_door_sealed(
+        &mut self,
+        _cx: &mut Context<'_, impl BlockingEventOut>,
+        _value: bool,
+    ) -> SetResult<CommonError<'_>> {
+        Set
+    }
+
+    fn get_bay_door_sealed(
+        &mut self,
+        _cx: &mut Context<'_, impl BlockingEventOut>,
+    ) -> GetResult<bool, CommonError<'_>> {
+        Value(false)
+    }
+}
+
+impl WireWeaverApiBackend for Rack {
+    type Medium = ();
+
+    fn process_bytes<'a>(
+        &mut self,
+        origin: &CallContext,
+        out: &mut BlockingEventQueue<'_>,
+        medium: (),
+        data: &[u8],
+        scratch: &'a mut [u8],
+    ) -> Result<&'a [u8], ShrinkWrapError> {
+        self.process_request_from(origin, data, scratch, out, medium)
+    }
+
+    fn version(&self) -> FullVersion<'_> {
+        lifecycle_api::RACK_FULL_GID
+    }
+
+    fn levels(&mut self) -> Option<&mut dyn Levels> {
+        Some(self)
+    }
+}
+
+pub mod rack_impl {
+    wire_weaver::ww_codegen!(
+        lifecycle_api :: Rack for super::Rack,
+        server = true, no_alloc = true, use_async = false,
+        property_model = "_=get_set",
         hold_elements = 2,
     );
 }

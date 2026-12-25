@@ -2,6 +2,7 @@
 
 use super::{BusMedium, BusNext, BusReply, BusRequests, Chorus, NodeKey, sealed};
 use crate::time::Instant;
+use crate::timed::Unanswered;
 use crate::transport::{Addressed, Destination};
 use wire_weaver::Priority;
 use wire_weaver::shrink_wrap::UNib32;
@@ -138,6 +139,19 @@ where
 
     fn clear(&mut self) {
         self.chorus.clear();
+    }
+
+    fn forget_if(&mut self, gone: &dyn Fn(&[u8]) -> bool) -> Option<Unanswered> {
+        self.chorus.forget_if(gone)
+    }
+
+    fn dropped<'b>(
+        &mut self,
+        request: Unanswered,
+        event: &[u8],
+        out: &'b mut [u8],
+    ) -> Option<BusReply<'b, K>> {
+        self.chorus.dropped(request, event, out)
     }
 }
 

@@ -88,8 +88,13 @@ pub trait TimedRequests: sealed::Sealed {
     fn expire(&mut self, _now: Instant, _received: bool) {}
 
     /// Takes out one request that waited for a level whose hold ended, with its answer, `None` once none is left.
-    /// Asked before anything that waits runs or a new request is kept.
-    fn next_dropped<'s>(&mut self, _scratch: &'s mut [u8]) -> Option<(Unanswered, &'s [u8])> {
+    /// Asked before anything that waits runs or a new request is kept. `bus` takes one out of those of the bus, as
+    /// [forget_if](Self::forget_if) does of its own.
+    fn next_dropped<'s>(
+        &mut self,
+        _bus: &mut ForgetIf<'_>,
+        _scratch: &'s mut [u8],
+    ) -> Option<(Unanswered, &'s [u8])> {
         None
     }
 
@@ -124,6 +129,9 @@ pub trait TimedRequests: sealed::Sealed {
         false
     }
 }
+
+/// Takes out one request that is named by its bytes, `None` once none is left.
+pub type ForgetIf<'f> = dyn FnMut(&dyn Fn(&[u8]) -> bool) -> Option<Unanswered> + 'f;
 
 /// A request that was dropped.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

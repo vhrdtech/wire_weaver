@@ -8,11 +8,12 @@ use std::time::Duration;
 
 use tests_common::TestDevice;
 use tokio::sync::{broadcast, mpsc};
-use wire_weaver::shrink_wrap::{DeserializeShrinkWrapOwned, UNib32};
+use wire_weaver::shrink_wrap::{DeserializeShrinkWrapOwned, SerializeShrinkWrapOwned, UNib32};
+use wire_weaver_cli::cmd::hold::take;
 use wire_weaver_client::hub::HubClient;
 use wire_weaver_client::{
-    ClientConfig, ClientMeta, Commander, ConnectionEvent, Error, PreparedConnection, PreparedHold,
-    WwClient,
+    ClientConfig, ClientMeta, Commander, ConnectionEvent, DynClient, DynResource, Error,
+    PreparedConnection, PreparedHold, WwClient,
 };
 use ww_client_server::hold::{HoldEnd, HoldEvent, HoldOpOwned, HoldStateOwned};
 use ww_client_server::{PathKind, RequestOwned, resource_path};
@@ -376,6 +377,48 @@ async fn ww_hub_ends_a_hold_only_after_a_yes() {
     assert_eq!(bench.seen.next().await, "end Lost", "only after the yes");
     let state = hold.feed().send().await.unwrap();
     assert!(!matches!(state, HoldStateOwned::Held), "{state:?}");
+    bench.stop().await;
+}
+
+/// The client of one more program behind the hub, which knows the device's API.
+async fn dyn_program(bench: &Bench, name: &str) -> DynClient {
+    let config = ClientConfig::new()
+        .hub_device_at(bench.socket(), bench.key.clone())
+        .resolver(tests_common::resolver())
+        .client_meta(ClientMeta::new().program(name.to_string()));
+    DynClient::from_config(config)
+        .connect()
+        .await
+        .expect("connect through the hub")
+}
+
+/// What `ww hold DEVICE supply[0] -- CMD` is for: CMD writes the level it is protected on, which has `#[claim]`.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_program_under_ww_hold_writes_a_claimed_level() {
+    let bench = Bench::start("ww-claim");
+    let ww = dyn_program(&bench, "ww").await;
+    let program = dyn_program(&bench, "program").await;
+    let bundle = ww.device_introspect().expect("introspection");
+    let walked = DynResource::root(bundle.api_bundle.clone())
+        .walk_mounted(ww.cmd(), "supply[0]")
+        .await
+        .expect("supply[0]");
+    let hold = take(&walked.resource, ww.cmd(), "program", None)
+        .await
+        .expect("take");
+
+    let value = lifecycle_api::Voltage::bounded(3300)
+        .to_ww_bytes_owned()
+        .expect("serializes");
+    // supply, its element, voltage
+    let path = resource_path([1, 0, 0]);
+    program
+        .cmd()
+        .prepare_write::<Error>(PathKind::absolute(&path), Ok(value), "voltage")
+        .write()
+        .await
+        .expect("no claim is in the way");
+    hold.end(HoldEnd::Closed).send().await.unwrap();
     bench.stop().await;
 }
 

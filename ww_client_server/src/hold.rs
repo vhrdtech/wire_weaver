@@ -133,7 +133,7 @@ pub struct HeldWrite<'i> {
     derive(Debug, Clone, Copy, PartialEq, Eq)
 )]
 pub struct HoldGranted {
-    /// The hold time in force. A holder sends a sign of life every third of it.
+    /// The hold time in force. A holder sends a sign of life every quarter of it, so two in a row may be lost.
     pub time: Millis<UNib32>,
 }
 

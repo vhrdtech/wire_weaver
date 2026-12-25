@@ -1,0 +1,23 @@
+End a program's hold on a level: the device takes the level to its safe state, as if the program were lost. The program
+hears it and may take the level again. Asks before it does
+
+Example: ww hub end-hold 0B135A01 3
+
+Usage: ww hub end-hold [OPTIONS] <DEVICE> <ID>
+
+Arguments:
+  <DEVICE>
+          Device key as the hub lists it (usb:VID:PID:SERIAL), or the serial number of a WireWeaver USB device
+
+  <ID>
+          The hold's id, as `ww hub holds` shows it
+
+Options:
+  -y, --yes
+          Don't ask before ending it
+
+  -h, --help
+          Print help (see a summary with '-h')
+
+  -V, --version
+          Print version

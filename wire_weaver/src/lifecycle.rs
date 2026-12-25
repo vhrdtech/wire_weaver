@@ -245,6 +245,8 @@ pub struct SafeValue<'b> {
 pub enum CheckError {
     /// No writable property at this path.
     NotWritable,
+    /// The write has an effect the device must not cause by itself: `reset`, `unprotect` or `permanent`.
+    NotByItself,
     /// The bytes aren't a value of the property.
     Malformed(ShrinkWrapError),
 }
@@ -271,7 +273,7 @@ pub trait Levels {
     ///
     /// When it doesn't fit `path` ([SAFE_PATH_LEN_MAX]) or `value`.
     fn safe_value<'b>(
-        &self,
+        &mut self,
         place: Place,
         event: Event,
         index: usize,
@@ -289,6 +291,9 @@ pub trait Levels {
 
 /// Which places are held and which are on their way to the safe state. A `static` of the firmware holds it, inside
 /// `ww_device::lifecycle::Holds`: the holds write it, the generated server reads it before it runs a handler.
+///
+/// All servers of one hold table run at one priority on one core: the mark of the holds' own write is one for the
+/// device, so a server that interrupts that write would pass as the holds too.
 #[derive(Debug)]
 pub struct Gate {
     held: AtomicU32,

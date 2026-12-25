@@ -4,6 +4,7 @@
 //!
 //! The hub sees the tokens of the holds pass. They stay in [Taken]: no list, log line or error carries one.
 
+use std::collections::BTreeMap;
 use std::time::Duration;
 
 use tokio::sync::oneshot;
@@ -12,7 +13,7 @@ use wire_weaver::shrink_wrap::{
     DeserializeShrinkWrap, SerializeShrinkWrapOwned, UNib32, UVlq32Backfill,
 };
 use ww_client_server::hold::{
-    HoldEnd, HoldGranted, HoldOp, HoldOpOwned, HoldState, HoldToken, holder_name,
+    HoldDescription, HoldEnd, HoldGranted, HoldOp, HoldOpOwned, HoldState, HoldToken, holder_name,
 };
 use ww_client_server::target::{self, Place};
 use ww_client_server::{
@@ -40,6 +41,11 @@ const SILENCE_MAX: Duration = Duration::from_secs(10);
 #[derive(Default)]
 pub(crate) struct Holds {
     taken: Vec<Taken>,
+    /// The lowest priority each connected program used: its loss is told with this one, so it overtakes none of its
+    /// requests on the way
+    lowest: BTreeMap<u32, Priority>,
+    /// Tunnels a program with this token left for a newer one: what is still read from them takes no hold back
+    past: Vec<(HoldToken, u32)>,
     /// The id the last one got
     last_id: u32,
 }
@@ -55,15 +61,13 @@ pub(crate) struct Taken {
     token: HoldToken,
     /// Empty when the hub saw only signs of life: the hold is older than the hub or the program's way through it
     who: String,
-    /// The lowest priority the program used since: its loss is told with this one, so it overtakes none of its
-    /// requests on the way
-    lowest: Priority,
     /// The device said so
     open: bool,
     /// Its program asked for it or the device said so, not only a sign of life: no claim of another program goes over
     /// it
     standing: bool,
-    /// The hold time the device granted, `None` when the hub didn't hear it
+    /// The hold time the device granted, or the longest it grants when the hub didn't hear the grant. `None`: not
+    /// asked yet
     time: Option<Duration>,
     /// The last sign of life through the hub
     fed_at: Instant,
@@ -75,10 +79,13 @@ pub(crate) struct Taken {
 
 /// A request about a hold, to be matched with the device's answer.
 pub(crate) enum Asked {
-    Take(u32),
+    /// With the hold it replaces, which goes on when the device refuses
+    Take(u32, Option<Box<Taken>>),
     Feed(u32),
     /// The program ends it: forgotten already, and back when the device refuses
     End(Option<Box<Taken>>),
+    /// The hub asks for the longest hold time of the level
+    Terms(u32),
     /// A person ends it through the hub's API
     ByHub {
         id: u32,
@@ -108,16 +115,15 @@ impl Holds {
     pub(crate) fn sent(&mut self, tunnel: u32, bytes: &[u8]) -> Option<Asked> {
         let request = Request::from_ww_bytes(bytes).ok()?;
         let priority = Priority::from_wire(request.priority);
-        for held in self.taken.iter_mut().filter(|held| held.tunnel == tunnel) {
-            held.lowest = held.lowest.min(priority);
-        }
+        self.used(tunnel, priority);
         let op = request.kind.hold()?;
         let path = request.path_kind.make_owned().ok()?;
         let level = path.to_ww_bytes_owned().ok()?;
         let place = target::target(bytes).ok().map(|target| target.place);
-        if let Some(token) = token_of(&request) {
-            self.moved(token, tunnel, priority);
-        }
+        let tunnel = match token_of(&request) {
+            Some(token) => self.moved(token, tunnel),
+            None => tunnel,
+        };
         let taken = |token, who: &str| Taken {
             id: 0,
             tunnel,
@@ -125,7 +131,6 @@ impl Holds {
             level: level.clone(),
             token,
             who: holder_name(who).to_string(),
-            lowest: priority.min(Priority::NORMAL),
             open: false,
             standing: false,
             time: None,
@@ -138,11 +143,13 @@ impl Holds {
             HoldOp::Take { token, who, .. } => {
                 let mut taken = taken(token, who);
                 taken.standing = true;
-                if let Some(before) = self.take_out(token, &level) {
+                taken.time = Some(Duration::ZERO);
+                let before = self.take_out(token, &level);
+                if let Some(before) = &before {
                     taken.since = before.since;
-                    taken.lowest = taken.lowest.min(before.lowest);
+                    taken.time = before.time;
                 }
-                Some(Asked::Take(self.note(taken)))
+                Some(Asked::Take(self.note(taken), before.map(Box::new)))
             }
             HoldOp::Feed { token } => {
                 let known = self.taken.iter_mut().find(|held| held.is(token, &level));
@@ -160,8 +167,14 @@ impl Holds {
         }
     }
 
-    /// The device answered with `event`. `here`: the program that asked is still connected.
-    pub(crate) fn answered(&mut self, asked: Asked, event: &[u8], here: bool) {
+    /// The device answered with `event`. `here`: the program that asked is still connected. Returns a request of the
+    /// hub's own that this calls for, with a seq placeholder in front.
+    pub(crate) fn answered(
+        &mut self,
+        asked: Asked,
+        event: &[u8],
+        here: bool,
+    ) -> Option<(Vec<u8>, Asked)> {
         let event = Event::from_ww_bytes(event);
         let value = match event.as_ref().map(|event| &event.result) {
             Ok(Ok(EventKind::Value { data })) => Ok(data.0),
@@ -175,22 +188,27 @@ impl Holds {
             Some(Ok(HoldState::Ended { .. } | HoldState::NotHeld))
         );
         match asked {
-            Asked::Take(id) => match value {
+            Asked::Take(id, before) => match value {
                 Ok(granted) => {
                     self.opened(id);
                     let time = HoldGranted::from_ww_bytes(granted).ok();
                     let time = time.map(|g| Duration::from_millis(g.time.get().0.into()));
-                    if let Some(held) = self.taken.iter_mut().find(|held| held.id == id) {
-                        held.time = time;
-                    }
+                    self.timed(id, time);
                 }
-                Err(_) => self.forget(id),
+                Err(_) => self.refused(id, before),
             },
             Asked::Feed(id) if ended => self.forget(id),
             Asked::Feed(id) => {
                 if matches!(state, Some(Ok(HoldState::Held))) {
                     self.opened(id);
+                    return self.ask_terms(id);
                 }
+            }
+            Asked::Terms(id) => {
+                let described = value.ok().map(HoldDescription::from_ww_bytes);
+                let terms = described.and_then(Result::ok).and_then(|d| d.terms);
+                let time = terms.map(|t| Duration::from_millis(t.time_max.get().0.into()));
+                self.timed(id, time);
             }
             Asked::End(taken) => {
                 if value.is_err() && here {
@@ -210,12 +228,14 @@ impl Holds {
                 _ = done.send(result.map_err(|why| EndHoldErrorOwned::Refused { why }));
             }
         }
+        None
     }
 
     /// No answer comes: the request never went out, or the device said nothing for long.
     pub(crate) fn unanswered(&mut self, asked: Asked, here: bool) {
         match asked {
-            Asked::Take(_) | Asked::Feed(_) => {}
+            Asked::Take(..) | Asked::Feed(_) => {}
+            Asked::Terms(id) => self.timed(id, None),
             Asked::End(taken) => {
                 if here {
                     self.taken.extend(taken.map(|taken| *taken));
@@ -227,13 +247,21 @@ impl Holds {
     }
 
     /// `tunnel` is gone: the requests that tell the device its holds are lost, a level before the ones above it. All
-    /// have one priority, so they stay in this order.
-    pub(crate) fn left(&mut self, tunnel: u32) -> Vec<Vec<u8>> {
+    /// have one priority, so they stay in this order. `path_of` finds a level, `None` for one it can't place: that one
+    /// goes first, for a level named by its trait is seldom above one named by its path.
+    pub(crate) fn left(
+        &mut self,
+        tunnel: u32,
+        path_of: impl Fn(&Place) -> Option<Vec<u32>>,
+    ) -> Vec<Vec<u8>> {
+        let lowest = self.lowest.remove(&tunnel).unwrap_or(Priority::NORMAL);
+        self.past.retain(|(_, past)| *past != tunnel);
         let gone = self.taken.extract_if(.., |held| held.tunnel == tunnel);
         let mut gone: Vec<Taken> = gone.collect();
-        gone.sort_by_key(|held| std::cmp::Reverse(held.depth()));
-        let lowest = gone.iter().map(|held| held.lowest).min();
-        let lowest = lowest.unwrap_or(Priority::NORMAL);
+        gone.sort_by_cached_key(|held| {
+            let path = held.place.as_ref().and_then(&path_of);
+            std::cmp::Reverse(path.map_or(usize::MAX, |path| path.len()))
+        });
         gone.iter().filter_map(|held| held.lost(lowest)).collect()
     }
 
@@ -243,10 +271,17 @@ impl Holds {
         self.taken.retain(|held| held.tunnel != tunnel);
     }
 
+    /// Whether a level is named by its trait: the order of the ends needs the device's API then.
+    pub(crate) fn needs_api(&self) -> bool {
+        let by_trait = |held: &Taken| matches!(held.place, Some(Place::Trait(..)));
+        self.taken.iter().any(by_trait)
+    }
+
     /// The request that ends the hold `id` as lost, `None` without such a hold.
     pub(crate) fn end(&self, id: u32) -> Option<Vec<u8>> {
         let held = self.taken.iter().find(|held| held.id == id)?;
-        held.lost(held.lowest)
+        let lowest = self.lowest.get(&held.tunnel);
+        held.lost(lowest.copied().unwrap_or(Priority::NORMAL))
     }
 
     /// The holds the device granted, as far as their programs asked about them.
@@ -309,6 +344,35 @@ impl Holds {
         }
     }
 
+    /// The device granted `time` to the hold `id`, or at most this. `None`: it didn't say.
+    fn timed(&mut self, id: u32, time: Option<Duration>) {
+        if let Some(held) = self.taken.iter_mut().find(|held| held.id == id) {
+            held.time = Some(time.unwrap_or_default());
+        }
+    }
+
+    /// The device refused to take the hold `id` again: the one `before` goes on, with the program that has it now.
+    fn refused(&mut self, id: u32, before: Option<Box<Taken>>) {
+        let Some(at) = self.taken.iter().position(|held| held.id == id) else {
+            return;
+        };
+        let refused = self.taken.remove(at);
+        self.taken.extend(before.map(|before| Taken {
+            tunnel: refused.tunnel,
+            ..*before
+        }));
+    }
+
+    /// Asks once for the longest time of a hold whose grant the hub didn't hear. Until the answer it stands however
+    /// long its program is silent.
+    fn ask_terms(&mut self, id: u32) -> Option<(Vec<u8>, Asked)> {
+        let mut unheard = self.taken.iter_mut().filter(|held| held.time.is_none());
+        let held = unheard.find(|held| held.id == id)?;
+        let describe = held.request(Priority::NORMAL, HoldOpOwned::Describe)?;
+        held.time = Some(Duration::MAX);
+        Some((describe, Asked::Terms(id)))
+    }
+
     fn forget(&mut self, id: u32) {
         self.taken.retain(|held| held.id != id);
     }
@@ -318,12 +382,30 @@ impl Holds {
         Some(self.taken.remove(at))
     }
 
-    /// The program with `token` asks through `tunnel`: all its holds go with this connection from now on.
-    fn moved(&mut self, token: HoldToken, tunnel: u32, priority: Priority) {
+    /// `tunnel` sent a request of `priority`.
+    fn used(&mut self, tunnel: u32, priority: Priority) {
+        let lowest = self.lowest.entry(tunnel).or_insert(Priority::NORMAL);
+        *lowest = priority.min(*lowest);
+    }
+
+    /// The program with `token` asks through `tunnel`: all its holds go with this connection from now on, unless it is
+    /// one the program left before. Returns the tunnel they go with.
+    fn moved(&mut self, token: HoldToken, tunnel: u32) -> u32 {
+        let Some(from) = self.taken.iter().find(|held| held.token == token) else {
+            return tunnel;
+        };
+        let from = from.tunnel;
+        if from == tunnel || self.past.contains(&(token, tunnel)) {
+            return from;
+        }
+        self.past.push((token, from));
+        if let Some(lowest) = self.lowest.get(&from).copied() {
+            self.used(tunnel, lowest);
+        }
         for held in self.taken.iter_mut().filter(|held| held.token == token) {
             held.tunnel = tunnel;
-            held.lowest = held.lowest.min(priority);
         }
+        tunnel
     }
 }
 
@@ -332,21 +414,17 @@ impl Taken {
         self.token == token && self.level == level
     }
 
-    /// How far below the root the level is, 0 when only its trait is known: the device itself then takes the levels
-    /// under it first.
-    fn depth(&self) -> usize {
-        match &self.path {
-            PathKindOwned::Absolute { path } => path.len(),
-            _ => 0,
-        }
-    }
-
     /// Tells the device that the program is gone. Seq placeholder in front.
     fn lost(&self, priority: Priority) -> Option<Vec<u8>> {
         let op = HoldOpOwned::End {
             token: self.token,
             how: HoldEnd::Lost,
         };
+        self.request(priority, op)
+    }
+
+    /// Asks the device about this level. Seq placeholder in front.
+    fn request(&self, priority: Priority, op: HoldOpOwned) -> Option<Vec<u8>> {
         RequestOwned {
             seq: UVlq32Backfill(0),
             priority: priority.to_wire(),

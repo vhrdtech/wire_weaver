@@ -430,6 +430,9 @@ fn lifecycle_accessors(lifecycle: &Lifecycle, s: &mut Scaffold<'_>) -> Result<()
     writeln!(
         s.handlers,
         "/// Which levels are held or on their way to the safe state: read before a handler that changes something.\n\
+         ///\n\
+         /// The end of a hold drops staged values and closes credit sinks. What a handler keeps itself, such as\n\
+         /// items of a sink or a stream it started, is for the level's steps or the safe value's handler to stop.\n\
          fn lifecycle_gate(&self) -> &wire_weaver::lifecycle::Gate {{\n\
          HOLDS.gate()\n\
          }}\n"
@@ -1285,6 +1288,7 @@ mod tests {
         for expected in [
             "pub static HOLDS: ww_device::lifecycle::Holds<{ api_impl::PLACES }>",
             "fn lifecycle_gate(&self) -> &wire_weaver::lifecycle::Gate {\nHOLDS.gate()",
+            "is for the level's steps or the safe value's handler to stop.",
             "pub motor_steps: MotorSteps,",
             "fn motor_lifecycle(&mut self) -> &mut MotorSteps {\n&mut self.motor_steps",
             "impl wire_weaver::lifecycle::Lifecycle for MotorSteps {",

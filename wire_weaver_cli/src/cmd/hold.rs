@@ -10,7 +10,6 @@ use clap_complete::ArgValueCandidates;
 use console::style;
 use std::future::Future;
 use std::path::Path;
-use std::time::Duration;
 use tokio::time::MissedTickBehavior;
 use wire_weaver_client::ww_client_server::hold::{HoldEnd, Millis};
 use wire_weaver_client::{DynResource, Error, Hold};
@@ -30,7 +29,7 @@ pub(crate) struct HoldArgs {
     command: Vec<String>,
 }
 
-/// Feeds `hold` every third of its time while `program` runs, then ends it: `Closed` when the program's exit code is
+/// Feeds `hold` as often as [Hold::feed_every] says while `program` runs, then ends it: `Closed` when the program's exit code is
 /// 0, `Lost` otherwise. `note` hears what the person should know. Gives the program's exit code.
 ///
 /// # Errors
@@ -41,8 +40,7 @@ pub async fn hold_while(
     program: impl Future<Output = Result<i32>>,
     note: &mut dyn FnMut(&str),
 ) -> Result<i32> {
-    let time = Duration::from_millis(hold.time().get().into());
-    let mut every = tokio::time::interval(time / 3);
+    let mut every = tokio::time::interval(hold.feed_every());
     every.set_missed_tick_behavior(MissedTickBehavior::Delay);
     let mut program = std::pin::pin!(program);
     let mut open = true;
@@ -50,7 +48,7 @@ pub async fn hold_while(
         tokio::select! {
             biased;
             code = &mut program => break code,
-            // waits a third of the time at most, so that a lost sign is followed by the next one in time
+            // waits no longer than until the next one is due, so that after two lost signs the third is in time
             _ = every.tick(), if open => match hold.alive().await {
                 Ok(()) => {}
                 Err(e @ Error::HoldLost(_)) => {
@@ -86,7 +84,8 @@ pub async fn take(
     who: &str,
     time: Option<u32>,
 ) -> Result<Hold> {
-    let mut hold = level.prepare_hold(cmd, who)?;
+    // the program that works on the level is another one, which a claim taken by `ww` would refuse
+    let mut hold = level.prepare_hold(cmd, who)?.without_claim();
     if let Some(ms) = time {
         hold = hold.time(Millis::new(ms));
     }

@@ -259,6 +259,11 @@ impl blocking::PacketSink for &'static mut Packets {
     }
 }
 
+impl blocking::LimitWait for &'static mut Packets {
+    /// Nothing to limit: a packet is copied to memory.
+    fn limit_wait(&mut self, _limit: Option<core::time::Duration>) {}
+}
+
 /// The server on its link, before a queue is given to it.
 pub type LinkServer = blocking::Server<'static, &'static mut Packets>;
 

@@ -191,6 +191,12 @@ impl<W: BlockingWrite> blocking::PacketSink for BlockingUartSink<W> {
     }
 }
 
+impl<W: blocking::LimitWait> blocking::LimitWait for BlockingUartSink<W> {
+    fn limit_wait(&mut self, limit: Option<core::time::Duration>) {
+        self.line.limit_wait(limit);
+    }
+}
+
 /// The receiver of a serial line for [BlockingUartSource].
 #[cfg(feature = "client")]
 pub trait BlockingRead {

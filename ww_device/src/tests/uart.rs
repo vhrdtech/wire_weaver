@@ -73,6 +73,11 @@ impl BlockingWrite for Line {
     }
 }
 
+impl crate::blocking::LimitWait for Line {
+    /// Nothing to limit: the bytes are copied to memory.
+    fn limit_wait(&mut self, _limit: Option<core::time::Duration>) {}
+}
+
 /// The bytes of `frame` on the line.
 fn packet(frame: &[u8]) -> Vec<u8> {
     let mut line = vec![0; 2 * frame.len() + 16];

@@ -6,6 +6,7 @@ use std::time::Duration;
 use board_sim::can::{CanBuffers, TokioClock, node_id};
 use tokio::task::LocalSet;
 use ww_can_sim::{BitRate, Bus, BusConfig, Event, Frame, NodeConfig};
+use ww_client_core::FEEDS_PER_TIME;
 use ww_device::Server;
 use ww_device::client::hold::{HOLD_SLOT_LEN, Holder};
 use ww_device::client::{Client, LINK_MESSAGE_LEN_MAX, Peer};
@@ -19,8 +20,6 @@ use crate::hold_tests::{Held, device_config, new_holds, remote};
 const LEN_MAX: usize = 512;
 /// A packet of USB full speed.
 const USB_PACKET_LEN: usize = 64;
-/// Signs a client gives in one hold time.
-const SIGNS: u32 = 3;
 
 /// The frames of one sign of life and of its answer.
 async fn sign_of_life() -> Vec<Frame> {
@@ -63,7 +62,7 @@ async fn sign_of_life() -> Vec<Frame> {
     tokio::time::sleep(Duration::from_millis(200)).await;
     let before = bus.log().len();
     let fed = remote.link().feed_hold(&mut hold).await;
-    assert!(fed.expect("answered").is_some(), "the sign was due");
+    fed.expect("the hold is open");
     let log = bus.log();
     let frames = log[before..].iter().map(|entry| match entry.event {
         Event::Frame { frame, .. } => frame,
@@ -139,12 +138,13 @@ fn book_output_sign_of_life() {
     let mut out = format!("{:<34} {:>4} {:>7}\n{out}", "", "sign", "answer");
     writeln!(
         out,
-        "\nboth on CAN at 1 Mbit/s: {} us\nbus load with {SIGNS} signs in a hold time",
+        "\nboth on CAN at 1 Mbit/s: {} us\nbus load with {FEEDS_PER_TIME} signs in a hold time",
         busy.as_micros()
     )
     .expect("writes to a String");
     for (time, name) in [(100, "100 ms"), (500, "500 ms"), (2000, "2 s")] {
-        let percent = 100.0 * f64::from(SIGNS) * busy.as_secs_f64() * 1000.0 / f64::from(time);
+        let percent =
+            100.0 * f64::from(FEEDS_PER_TIME) * busy.as_secs_f64() * 1000.0 / f64::from(time);
         writeln!(out, "  {name:>6}  {percent:.2} %").expect("writes to a String");
     }
     book_outputs::check("lifecycle/sign_of_life.txt", &out);

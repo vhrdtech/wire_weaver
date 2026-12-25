@@ -181,6 +181,9 @@ struct Meta {
     deadline: Cell<u64>,
     /// The task that waits for the answer.
     waker: Cell<Option<Waker>>,
+    /// A sign of life or another hold request: it doesn't wait for calls that wait for their answers.
+    #[cfg(feature = "lifecycle")]
+    jumps_queue: Cell<bool>,
 }
 
 /// One slot; `B` is an array of bytes, `[u8]` where its length doesn't matter.
@@ -205,6 +208,8 @@ impl<const N: usize> Slot<[u8; N]> {
                 end: Cell::new(0),
                 deadline: Cell::new(0),
                 waker: Cell::new(None),
+                #[cfg(feature = "lifecycle")]
+                jumps_queue: Cell::new(false),
             }),
             bytes: UnsafeCell::new([0; N]),
         }
@@ -306,6 +311,8 @@ impl Slot {
             if is_free {
                 meta.state.set(State::Caller);
                 meta.turn.set(turn);
+                #[cfg(feature = "lifecycle")]
+                meta.jumps_queue.set(false);
             }
             is_free
         });
@@ -322,6 +329,12 @@ impl Slot {
     /// What the slot has for the loop.
     pub(super) fn look(&self) -> Seen {
         self.with(Meta::seen)
+    }
+
+    /// Whether its request goes out also when no other may wait for an answer.
+    #[cfg(feature = "lifecycle")]
+    pub(super) fn jumps_queue(&self) -> bool {
+        self.with(|meta| meta.jumps_queue.get())
     }
 
     /// When the loop has to look at the slot at the latest: a request not sent by then is over, and a call nobody
@@ -429,6 +442,12 @@ impl<'p> Claimed<'p> {
     /// Where the answer is in the bytes.
     pub(super) fn range(&self) -> Range<usize> {
         self.place.slot.with(Meta::range)
+    }
+
+    /// Lets the request go out ahead of the limit of requests that wait for an answer. Before [Self::submit].
+    #[cfg(feature = "lifecycle")]
+    pub(super) fn jump_queue(&self) {
+        self.place.slot.with(|meta| meta.jumps_queue.set(true));
     }
 
     /// Gives the bytes to the loop: the request is at `range` in them, the call is over at `deadline`.

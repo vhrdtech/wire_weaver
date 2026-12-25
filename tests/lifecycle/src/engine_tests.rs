@@ -29,12 +29,19 @@ use ww_client_server::hold::{
 use ww_client_server::timed::{AtQueue, SharedTime};
 use ww_client_server::util::{Reply, read_reply, ser_err_event};
 use ww_client_server::{Event, EventKind, PathKind, Request, RequestKind, ResourceIndex, err_seq};
+use ww_device::chorus::{BusMedium, BusRequests, NoChorus};
 use ww_device::lifecycle::{HoldTable, Holds, WithHolds};
 use ww_device::timed::{NoTimed, TimedRequests};
+use ww_device::ww_link::can::CanNodeId;
 use ww_device::ww_link::{DisconnectReason, Hello, Kind, LinkSetup, Message, Role, UsbFraming};
 use ww_device::{Clock, LinkConfig, LinkEvent, MessageRx, MessageTx, Server, blocking};
 use ww_si::origins::UnixMicros;
 use ww_si::{Fixed, Millis};
+
+/// A host or a medium that holds the server up.
+mod stuck;
+/// What waits while a level goes to its safe state.
+mod waiting;
 
 const PLACES: usize = 4;
 type TestHolds = Holds<PLACES, 24>;
@@ -51,6 +58,8 @@ const OUTPUT_AT: &[u32] = &[1, 0];
 const SPEED: &[u32] = &[0, 0];
 const BRAKE: &[u32] = &[0, 2];
 const BRIDGE_ON: &[u32] = &[0, 1, 0];
+/// Has the effect `unprotect`.
+const BYPASS: &[u32] = &[0, 6];
 const VOLTAGE: &[u32] = &[1, 0, 0];
 const LED: &[u32] = &[2, 0];
 /// A `#[staged]` one of the first output.
@@ -237,7 +246,7 @@ impl Levels for Board {
     }
 
     fn safe_value<'b>(
-        &self,
+        &mut self,
         place: Place,
         event: LevelEvent,
         index: usize,
@@ -260,6 +269,9 @@ impl Levels for Board {
 
     fn check(&self, path: &[UNib32], value: &[u8]) -> Result<(), CheckError> {
         let path: Vec<_> = path.iter().map(|id| id.0).collect();
+        if path == BYPASS {
+            return Err(CheckError::NotByItself);
+        }
         if ![SPEED, BRAKE, BRIDGE_ON, VOLTAGE].contains(&path.as_slice()) {
             return Err(CheckError::NotWritable);
         }
@@ -340,6 +352,8 @@ async fn yield_once() {
 #[derive(Default)]
 struct Wire {
     up: bool,
+    /// No host reads any more: a write waits
+    stuck: bool,
     to_device: VecDeque<(u8, u8, Vec<u8>)>,
     to_hosts: Vec<(u8, u8, Vec<u8>)>,
 }
@@ -353,7 +367,7 @@ struct Rx {
 
 impl MessageRx for Rx {
     type Error = ();
-    type Key = u8;
+    type Key = CanNodeId;
 
     async fn wait_message(&mut self) -> Result<(), ()> {
         if !self.wire.borrow().up {
@@ -368,9 +382,9 @@ impl MessageRx for Rx {
         Ok(())
     }
 
-    fn message(&self) -> Option<(u8, u8, &[u8])> {
+    fn message(&self) -> Option<(CanNodeId, u8, &[u8])> {
         let (key, kind, bytes) = self.current.as_ref()?;
-        Some((*key, *kind, bytes))
+        Some((node(*key), *kind, bytes))
     }
 
     fn consume(&mut self) {
@@ -399,10 +413,15 @@ struct Tx {
 
 impl MessageTx for Tx {
     type Error = ();
-    type Key = u8;
+    type Key = CanNodeId;
     type PeerState = ();
 
     async fn write_message(&mut self, kind: u8, _: Priority, message: &[u8]) -> Result<(), ()> {
+        std::future::poll_fn(|_| match self.wire.borrow().stuck {
+            true => Poll::Pending,
+            false => Poll::Ready(()),
+        })
+        .await;
         let mut wire = self.wire.borrow_mut();
         wire.to_hosts.push((self.to, kind, message.to_vec()));
         Ok(())
@@ -414,8 +433,8 @@ impl MessageTx for Tx {
 
     fn reset(&mut self) {}
 
-    fn switch_to(&mut self, to: u8, state: ()) {
-        self.to = to;
+    fn switch_to(&mut self, to: CanNodeId, state: ()) {
+        self.to = to.get();
         state
     }
 }
@@ -449,6 +468,10 @@ impl Clock for HandClock {
         })
         .await;
     }
+}
+
+fn node(id: u8) -> CanNodeId {
+    CanNodeId::new(id).expect("a node id")
 }
 
 fn poll_once<F: Future>(future: F) -> Poll<F::Output> {
@@ -486,11 +509,11 @@ fn config() -> LinkConfig<'static> {
     config
 }
 
-type TestServer<Q> = Server<'static, Tx, Rx, HandClock, (), 2, WithHolds<Q>>;
+type TestServer<Q, H = NoChorus> = Server<'static, Tx, Rx, HandClock, (), 2, WithHolds<Q>, H>;
 
 /// A device with two sessions and the hosts on its medium.
-struct Device<Q> {
-    server: TestServer<Q>,
+struct Device<Q: TimedRequests, H: BusRequests<CanNodeId> = NoChorus> {
+    server: TestServer<Q, H>,
     board: Board,
     wire: SharedWire,
     clock: HandClock,
@@ -522,8 +545,11 @@ fn device() -> Device<NoTimed> {
     device.on_the_medium()
 }
 
-impl<Q: TimedRequests> Device<Q> {
-    fn new(server: TestServer<Q>, board: Board, wire: SharedWire, clock: HandClock) -> Self {
+impl<Q: TimedRequests, H> Device<Q, H>
+where
+    H: BusRequests<CanNodeId> + BusMedium<CanNodeId, Tx, Rx>,
+{
+    fn new(server: TestServer<Q, H>, board: Board, wire: SharedWire, clock: HandClock) -> Self {
         Device {
             server,
             board,
@@ -1419,6 +1445,14 @@ fn own_values_are_checked_when_they_are_sent() {
         ]
     );
 
+    // the device must not write it by itself, and the host can say so
+    let kept = device.values(1, MOTOR_AT, A, &[(&[6], &[7])]).kept();
+    assert_eq!(kept.kept.get().0, 0);
+    let refused = kept.refused[0].error.to_string();
+    let reason = "has an effect the device can't cause by itself";
+    assert!(refused.contains(reason), "{refused}");
+    assert!(!refused.contains("no property of the level"), "{refused}");
+
     // more than the device has room for: the rest is counted
     let many = [(&[2_u32][..], &[7_u8][..]); 30];
     let kept = device.values(1, MOTOR_AT, A, &many).kept();
@@ -1548,18 +1582,19 @@ const EPOCH_MS: u64 = 1_700_000_000_000;
 
 type Shared = Box<dyn Fn() -> SharedTime>;
 
+fn shared_time(clock: &HandClock) -> Shared {
+    let time = clock.clone();
+    Box::new(move || SharedTime::Locked(UnixMicros::from_raw((EPOCH_MS + time.0.get()) * 1000)))
+}
+
 fn timed_server(
     wire: &SharedWire,
     clock: &HandClock,
     holds: &'static dyn HoldTable,
 ) -> TestServer<impl TimedRequests + use<>> {
-    let time = clock.clone();
-    let shared: Shared = Box::new(move || {
-        SharedTime::Locked(UnixMicros::from_raw((EPOCH_MS + time.0.get()) * 1000))
-    });
     let queue = leak(AtQueue::<4, 64>::new());
     bare_server(wire, clock)
-        .with_timed(queue, shared)
+        .with_timed(queue, shared_time(clock))
         .with_lifecycle(holds)
 }
 
@@ -1755,6 +1790,11 @@ impl blocking::PacketSink for NoSink {
     fn write_packet(&mut self, _packet: &[u8]) -> Result<(), ()> {
         Ok(())
     }
+}
+
+impl blocking::LimitWait for NoSink {
+    /// Nothing to limit: packets are dropped at once.
+    fn limit_wait(&mut self, _limit: Option<core::time::Duration>) {}
 }
 
 pub(crate) type BlockingServer = blocking::Server<'static, NoSink, (), WithHolds<NoTimed>>;

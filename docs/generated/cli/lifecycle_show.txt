@@ -1,12 +1,24 @@
-Show a level's hold: its terms, who has it, and how the last one ended
+Show what each level does at each event, who holds it and how its last hold ended
 
-Usage: ww lifecycle show [OPTIONS] <LEVEL>
+Without LEVEL every level of the API that declares something, is covered by another level's hold or drives something
+without a declaration. With LEVEL that one and what is under it.
+
+Examples:
+
+ww lifecycle show
+
+ww lifecycle show motor --json
+
+Usage: ww lifecycle show [OPTIONS] [LEVEL]
 
 Arguments:
-  <LEVEL>
-          Path to a trait level, e.g. "motor" or "supply\[0\]"
+  [LEVEL]
+          Path to a trait level, e.g. "motor" or "supply[0]"
 
 Options:
+      --json
+          Print JSON
+
   -h, --help
           Print help (see a summary with '-h')
 

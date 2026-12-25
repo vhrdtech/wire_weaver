@@ -324,7 +324,7 @@ impl Gate {
     ///
     /// When it may not, and why.
     pub fn check(&self, place: Place, required: bool) -> Result<(), Closed> {
-        if self.own.load(Ordering::Relaxed) != 0 {
+        if self.is_own() {
             return Ok(());
         }
         if self.acting.load(Ordering::Relaxed) & place.bit() != 0 {
@@ -354,6 +354,11 @@ impl Gate {
     /// Says whether `place` is on its way to its safe state. Only the holds call it, one at a time.
     pub fn set_acting(&self, place: Place, acting: bool) {
         Self::set(&self.acting, place, acting);
+    }
+
+    /// Whether the request being served is one of the holds' own writes.
+    pub fn is_own(&self) -> bool {
+        self.own.load(Ordering::Relaxed) != 0
     }
 
     /// Says whether what is served next is a write of the holds themselves.
@@ -409,8 +414,10 @@ mod tests {
         gate.set_acting(a, true);
         assert_eq!(gate.check(a, false), Err(Closed::Acting));
         gate.set_own(true);
+        assert!(gate.is_own());
         assert_eq!(gate.check(a, true), Ok(()));
         gate.set_own(false);
+        assert!(!gate.is_own());
         gate.set_acting(a, false);
         assert_eq!(gate.check(a, false), Ok(()));
     }

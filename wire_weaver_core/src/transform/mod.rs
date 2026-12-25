@@ -1,4 +1,4 @@
-mod api;
+pub(crate) mod api;
 mod bus;
 mod cfg;
 mod crate_walker;

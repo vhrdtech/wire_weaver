@@ -12,6 +12,7 @@
 ### Features
 
 - `RequestKind::Hold`, module `hold`, wire version w3.2: a program holds a trait level; feature `lifecycle` (SRV-118).
+- `AtQueue::forget_if` and `Held::forget_where` take waiting requests out of a queue by their bytes (SRV-118).
 - `RequestWriter::to_stream` writes stream, observe and sink requests in place; `util::read_routed` finds an event's path (CLT-127).
 - `dispatch::SharedAsk`: what a request asks of a server's shared entry (SRV-116).
 - `builder::RequestWriter` writes a request with its arguments in place; `util::read_queued` reads a `Queued` event (CLT-14).

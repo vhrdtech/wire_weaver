@@ -12,6 +12,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 ## [Unreleased]
 
 - Holds on trait levels: their declaration, requests and bookkeeping; no level enters its safe state yet (SRV-118, API-85).
+- Rust, dynamic and Python clients take, feed and resume holds; a lost one is an error (SRV-118). See `wire_weaver_client`.
 
 ## [0.22.3] - 2026-12-25
 

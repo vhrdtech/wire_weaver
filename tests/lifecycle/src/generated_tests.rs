@@ -639,3 +639,49 @@ fn a_hold_over_an_array_leaves_out_elements_without_a_place() {
     assert_eq!(rack.power, [percent(0), percent(0), percent(1)]);
     assert!(!rack.lifecycle_gate().any_held());
 }
+
+/// A restart in the middle of the ramp would leave the motor as it is: refused until the last step is done.
+#[test]
+fn a_reset_waits_for_the_last_step_of_the_safe_state() {
+    let mut d = Device::new();
+    let restart = request([RESTART], CALL);
+    d.machine.ramp.speed = 10;
+    d.send(&hold(1, &[MOTOR], &take(1, "first")));
+    assert!(d.machine.lifecycle_gate().is_held(place(MOTOR_PLACE)));
+
+    let poll = |d: &mut Device, ms| {
+        d.now += ms;
+        let now = Instant::from_millis(d.now);
+        d.server.poll_timed(now, &mut d.machine);
+    };
+    poll(&mut d, 500);
+    assert_eq!(d.machine.ramp.speed, 5, "one step done, one to go");
+    d.send(&restart);
+    assert!(d.machine.ran().is_empty());
+
+    poll(&mut d, 100);
+    assert_eq!(d.machine.ran(), ["motor.enabled false"]);
+    d.send(&restart);
+    assert_eq!(d.machine.ran(), ["restart"]);
+}
+
+/// The levels stay closed after the device said that it goes down, and the host of an update can still restart it.
+#[test]
+fn a_device_that_went_down_can_be_restarted() {
+    let mut d = Device::new();
+    let clock = std::cell::Cell::new(d.now);
+    let now = || Instant::from_millis(clock.replace(clock.get() + 1));
+    d.server
+        .on_going_down(GoingDown::Update, now, &mut d.machine);
+    d.now = clock.get();
+    d.machine.ran();
+    d.send(&request(
+        [MOTOR, ENABLED],
+        RequestKind::Write {
+            data: TailBytes(&[0x80]),
+        },
+    ));
+    assert!(d.machine.ran().is_empty(), "closed");
+    d.send(&request([RESTART], CALL));
+    assert_eq!(d.machine.ran(), ["restart"]);
+}

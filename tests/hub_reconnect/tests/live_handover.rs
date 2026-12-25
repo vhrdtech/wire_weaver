@@ -220,9 +220,13 @@ async fn a_holder_hands_its_live_link_to_the_hub() {
     let connect = started.elapsed();
     assert_eq!(client.add(20, 22).call().await.unwrap(), 42);
 
-    lines.extend(holder.until_containing("route "));
+    // the log and the holder's own lines are two pipes: the route can come before the log line above
+    let is_route = |line: &String| line.starts_with("route ");
+    if !lines.iter().any(is_route) {
+        lines.extend(holder.until_containing("route "));
+    }
     assert_eq!(
-        lines.last().map(String::as_str),
+        lines.iter().find(|l| is_route(l)).map(String::as_str),
         Some("route Hub Hub"),
         "the route event, with the state's route"
     );

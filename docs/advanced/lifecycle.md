@@ -284,6 +284,9 @@ which says when and why the hold ended. Reading still works. Nothing turns on ag
 take a new hold and switch the output on. A call or write that still waits in the client when the hold is lost is not
 sent, and it fails with the same error.
 
+A program can hold a level and one under it, and lose only the upper hold. Calls and writes on the lower level then
+still go out. The rest of the upper level is refused until the program takes it again.
+
 This refusal is a help to the program and no protection. It comes from the client that took the hold, as long as the
 program keeps the `Hold`, and only for calls and writes whose path the client knows. A request that names a trait by
 its global id goes out where the client doesn't know the device's API and so the path. The opening of a stream always

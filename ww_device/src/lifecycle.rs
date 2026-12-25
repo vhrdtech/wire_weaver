@@ -81,20 +81,25 @@ use wire_weaver::ww_api::ww_error::{CommonError, Detail};
 use wire_weaver::{ConnectionId, Priority};
 use ww_client_server::builder::{PlainKind, write_request};
 use ww_client_server::hold::{
-    FailedWrite, HELD_ERRORS_MAX, HOLD_TIME_MIN, HOLDER_NAME_LEN_MAX, HeldWrite, HoldDescription,
-    HoldEnd, HoldEvent, HoldGranted, HoldOp, HoldProgress, HoldRecord, HoldRefusal, HoldState,
-    HoldTerms, HoldToken, ItemCount, RefusedWrite, SafeWrite, ValuesKept, WithoutHost, holder_name,
-    ser_answer,
+    HELD_ERRORS_MAX, HOLD_TIME_MIN, HOLDER_NAME_LEN_MAX, HeldWrite, HoldEnd, HoldEvent,
+    HoldGranted, HoldOp, HoldProgress, HoldRefusal, HoldTerms, HoldToken, ItemCount, RefusedWrite,
+    SafeWrite, ValuesKept, WithoutHost, holder_name, ser_answer,
 };
-use ww_client_server::util::{Reply, read_reply, ser_err_event};
+use ww_client_server::util::{ErrorBytes, Reply, read_reply, ser_err_event};
 use ww_client_server::ww_si::Index;
-use ww_client_server::{Error, ErrorKind, PathKind, Request, RequestKind, ResourceIndex, err_seq};
+use ww_client_server::{
+    Error, ErrorKind, ErrorKindDiscriminants, PathKind, Request, RequestKind, ResourceIndex,
+    err_seq,
+};
 
 use crate::fmt::{error, warn};
 use crate::link::earliest;
 use crate::timed::OwnWrite;
 
+mod record;
 mod with_holds;
+
+use record::{FailedWrite, HoldDescription, HoldRecord, HoldState, RawError};
 
 pub use with_holds::WithHolds;
 
@@ -1169,7 +1174,7 @@ impl<const PLACES: usize, const BYTES: usize> Holds<PLACES, BYTES> {
     }
 
     /// The write that was the place's turn is over.
-    fn wrote(&self, place: Place, ended: u32, failed: Option<(&[ResourceIndex], Error<'_>)>) {
+    fn wrote(&self, place: Place, ended: u32, failed: Option<(&[ResourceIndex], ErrorBytes<'_>)>) {
         self.lock(|table| {
             let Some(hold) = table.acting(place, ended) else {
                 return;
@@ -1180,7 +1185,7 @@ impl<const PLACES: usize, const BYTES: usize> Holds<PLACES, BYTES> {
                 let write = FailedWrite {
                     path: RefVec::Slice { slice: path },
                     declared: hold.phase == Phase::Declared,
-                    error,
+                    error: RawError(error),
                 };
                 hold.keep_failed(&write);
             }
@@ -1375,6 +1380,11 @@ fn write_own(buf: &mut [u8], path: &[UNib32], value: &[u8]) -> Result<usize, Shr
     let kind = PlainKind::Write(value);
     let request = write_request(buf, OWN_SEQ, Priority::URGENT, &path[..ids.len], kind)?;
     Ok(request.len())
+}
+
+/// The kind of the error of a safe value whose request or answer didn't fit, as its bytes.
+fn not_written() -> u8 {
+    ErrorKindDiscriminants::ResponseSerFailed.discriminant()
 }
 
 /// Whether a request that waits can change nothing: it may run after the safe state.
@@ -1705,7 +1715,11 @@ impl<const PLACES: usize, const BYTES: usize> HoldTable for Holds<PLACES, BYTES>
                 Ok(None) => self.done(&at),
                 Err(e) => {
                     error!("a safe value can't be written: {:?}", e);
-                    let error = Error::response_ser_failed(crate::GENERIC_ERROR_SEQ);
+                    let kind = [not_written()];
+                    let error = ErrorBytes {
+                        err_seq: crate::GENERIC_ERROR_SEQ,
+                        kind: &kind,
+                    };
                     self.wrote(place, at.ended, Some((&[], error)));
                 }
             }
@@ -1713,14 +1727,15 @@ impl<const PLACES: usize, const BYTES: usize> HoldTable for Holds<PLACES, BYTES>
     }
 
     fn written(&self, write: OwnWrite, request: &[u8], reply: &[u8]) {
+        let kind = [not_written()];
         let failed = match read_reply(reply) {
-            Ok((_, Reply::Failed(e))) => match ErrorKind::from_ww_bytes(e.kind) {
-                Ok(kind) => Error::new(e.err_seq, kind),
-                Err(_) => Error::response_ser_failed(e.err_seq),
-            },
+            Ok((_, Reply::Failed(error))) => error,
             Ok(_) => return self.wrote(write.place, write.ended, None),
             // a write with a seq is always answered
-            Err(_) => Error::response_ser_failed(crate::GENERIC_ERROR_SEQ),
+            Err(_) => ErrorBytes {
+                err_seq: crate::GENERIC_ERROR_SEQ,
+                kind: &kind,
+            },
         };
         warn!("a safe value was refused");
         let path = Request::from_ww_bytes(request).ok();

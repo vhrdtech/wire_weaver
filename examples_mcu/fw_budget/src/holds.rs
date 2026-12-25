@@ -52,6 +52,13 @@ pub fn run(filter: &Filter, qemu_dir: &Path) -> Res<()> {
             "  {:<46} {:>7} B {:>7} B",
             "each level more", flash.1, ram.1
         );
+        let no_values = size("holds-declared,holds-no-values")?;
+        println!(
+            "  {:<46} {:>7} B {:>7} B",
+            "room for 64 bytes of the holder's values",
+            one.flash - no_values.flash,
+            one.ram - no_values.ram
+        );
     }
     println!("\n  first column flash, second static memory");
     Ok(())

@@ -334,6 +334,7 @@ With several programs on one device, these rules apply:
 |---|---|
 | A viewer closes | Nothing happens. |
 | A second program asks for the hold | It gets `InUse` with the name of the holder. |
+| A person wants a program out | [`ww hub end-hold`](../reference/cli/hub.md#holds) ends a hold taken through the hub, and the device writes the `lost` values. The program may take the level again. |
 | The holder takes a level above or under its own | Both holds stand, and each ends by itself. |
 | Another program writes to a held level | The device takes the write. Only a claim refuses it. |
 | Another program writes after the safe state | Taken where the hold is optional, refused where it is required. |

@@ -65,7 +65,20 @@ pub(crate) fn embedded_client(
     };
     let root_mod = util::mod_name(root, api_bundle);
     let path = LevelPath::new(IndexChain::new(), None);
-    let level = level_client(&requests, front, root, &path, None, Some(ident));
+    let is_holdable = root
+        .meta
+        .as_ref()
+        .and_then(|meta| meta.lifecycle.as_ref())
+        .is_some_and(|lifecycle| lifecycle.hold.is_some());
+    let level = level_client(
+        &requests,
+        front,
+        root,
+        &path,
+        None,
+        Some(ident),
+        is_holdable,
+    );
     let (slot_len, message_len) = match front {
         Front::Blocking => (config.slot_len, message_len(&root_mod, config.slot_len)),
         // the author of a `Peer` needs it
@@ -149,7 +162,7 @@ pub(super) fn optional_version(wire: Option<WireVersion>) -> TokenStream {
 }
 
 /// The module of a level: its requests, its client struct (`root` names the one of the API root) and the levels
-/// below. `since` is the wire version the level exists from.
+/// below. `since` is the wire version the level exists from, `is_holdable`: it declares a hold (SRV-118).
 fn level_client(
     cx: &Requests,
     front: Front,
@@ -157,6 +170,7 @@ fn level_client(
     path: &LevelPath,
     since: Option<WireVersion>,
     root: Option<&Ident>,
+    is_holdable: bool,
 ) -> TokenStream {
     let api_bundle = cx.api_bundle;
     let mod_name = util::mod_name(level, api_bundle);
@@ -205,6 +219,8 @@ fn level_client(
                 &path.of_item(item),
                 since,
                 None,
+                item.lifecycle(api_bundle)
+                    .is_some_and(|lifecycle| lifecycle.hold.is_some()),
             ));
         }
     }
@@ -228,6 +244,9 @@ fn level_client(
         ];
         methods.push(receiver.request(&docs, request));
     }
+    if is_holdable {
+        methods.push(hold_path(path));
+    }
     let client = match front {
         Front::Blocking => client_struct(level, &mod_name, path, root, &methods),
         Front::Async => async_client_struct(level, &mod_name, path, root, &methods),
@@ -244,6 +263,23 @@ fn level_client(
             #client
             #(#beside)*
             #(#below)*
+        }
+    }
+}
+
+/// The method that gives a level's path for a hold on it (SRV-118). It needs nothing of `ww_device`'s feature
+/// `lifecycle`, so the client compiles without it.
+fn hold_path(path: &LevelPath) -> TokenStream {
+    let len = path.chain().len();
+    let chain = if path.chain().is_empty() {
+        quote! { [] }
+    } else {
+        quote! { self.index_chain }
+    };
+    quote! {
+        /// The path of this level, which `take_hold` of `ww_device`'s client takes a hold on it with (SRV-118).
+        pub fn hold_path(&self) -> [ResourceIndex; #len] {
+            #chain
         }
     }
 }

@@ -11,6 +11,7 @@
 
 ### Features
 
+- `RequestForm::Hold` and `request::hold` describe the requests of holds (SRV-118).
 - `RequestKind::Hold`, module `hold`, wire version w3.2: a program holds a trait level; feature `lifecycle` (SRV-118).
 - `RequestWriter::to_stream` writes stream, observe and sink requests in place; `util::read_routed` finds an event's path (CLT-127).
 - `dispatch::SharedAsk`: what a request asks of a server's shared entry (SRV-116).

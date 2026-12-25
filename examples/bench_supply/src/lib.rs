@@ -16,7 +16,7 @@ use embassy_futures::select::{Either, select};
 use futures_util::Stream;
 use futures_util::io::{AsyncRead, AsyncWrite};
 use wire_weaver::WireWeaverAsyncApiBackend;
-use wire_weaver::lifecycle::{Gate, Levels};
+use wire_weaver::lifecycle::{Gate, Levels, ResetCause, Start};
 use wire_weaver::prelude::*;
 pub use wire_weaver_client::ClientConfig;
 use wire_weaver_client::in_process::TokioClock;
@@ -103,7 +103,7 @@ impl Channel {
     }
 }
 
-/// Who holds which channel, with a place for each. A firmware keeps it in a `static`.
+/// Who holds which channel, with a place for each (`hold_elements`). A firmware keeps it in a `static`.
 pub type ChannelHolds = Holds<{ api_impl::PLACES }>;
 
 /// The bench supply: the server state the generated code dispatches to.
@@ -354,6 +354,7 @@ pub mod api_impl {
         property_model = "_=get_set",
         const_model = "SERIAL=fn",
         multi_req = true,
+        hold_elements = 2,
         introspect = "with_docs",
     );
 }
@@ -440,6 +441,11 @@ where
     let mut buffers = Box::new(WsBuffers::<MAX_MESSAGE_LEN>::new());
     let mut ww_server = ws_server(link_config(), &conn, TokioClock::new(), &mut buffers)
         .with_lifecycle(server.holds);
+    let start = Start {
+        cause: ResetCause::PowerOn,
+        was_held: false,
+    };
+    ww_server.on_device_start(start, &mut server).await;
     let mut stop = core::pin::pin!(stop);
     loop {
         let ready = match select(ww_server.wait(), &mut stop).await {

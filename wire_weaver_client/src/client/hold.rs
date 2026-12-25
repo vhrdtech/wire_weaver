@@ -3,7 +3,7 @@
 
 #[cfg(feature = "hub")]
 pub(crate) mod claim;
-mod clock;
+pub(crate) mod clock;
 mod feeder;
 pub(crate) mod state;
 

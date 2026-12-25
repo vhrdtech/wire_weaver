@@ -15838,7 +15838,8 @@ Some calls then ended with a timeout or a lost link. Each time, the loops connec
 undisturbed stretches between, no call timed out.</p>
 <p>In a second test, a terminator of the bus was switched off and on again during the calls, which damages the frames on
 the wire. After 15 short breaks no call had timed out, since the <abbr title="Controller Area Network">CAN</abbr> controllers send a damaged frame again by
-themselves. With the terminator off for longer, the calls stopped. They ran again 1.7 s after a break of 5 s.
+themselves. With the terminator off for 0.1 s to 12 s, the calls stopped. The first frames came through 3 ms after
+it was back. After a break of 5 s the boards set up their link again, and the first new requests followed after 14 ms.
 No answer was wrong in either test.</p>
 <h2 id="what-comes-next">What comes next<a class="headerlink" href="#what-comes-next" title="Permanent link">&para;</a></h2>
 <ul>
@@ -15939,7 +15940,7 @@ No answer was wrong in either test.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798188426">wire_weaver 0.22.0 · 6d408ff · built 2026-12-25 08:47 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798190845">wire_weaver 0.22.0 · efb0162 · built 2026-12-25 09:27 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

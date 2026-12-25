@@ -8,8 +8,8 @@ members = [
 ]
 
 [workspace.dependencies]
-wire_weaver = { version = "0.21.1", path = "../wire_weaver", default-features = false, features = ["defmt"] }
-ww_device = { version = "0.21.1", path = "../ww_device" }
+wire_weaver = { version = "0.22.0", path = "../wire_weaver", default-features = false, features = ["defmt"] }
+ww_device = { version = "0.22.0", path = "../ww_device" }
 ww_usb_id = { version = "0.1.0", git = "https://github.com/vhrdtech/ww_base", default-features = false, features = ["defmt"] }
 
 [workspace.lints.cargo]

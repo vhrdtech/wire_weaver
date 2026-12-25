@@ -11,6 +11,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-25
+
 - A CAN node on an STM32 no longer loses requests while it sends or runs a handler (TR-45). See `wire_weaver_can_mcan`.
 
 ## [0.21.1] - 2026-12-25

@@ -290,6 +290,13 @@ its global id goes out where the client doesn't know the device's API and so the
 goes out. The device decides about these: it refuses them where the hold is required, and takes them where it is
 optional.
 
+### A PC that sleeps
+
+A sleeping PC gives no signs of life, so the device ends the hold as lost and writes the safe values. After the wake-up,
+a client on Linux or Windows knows this at once and refuses calls and writes on the level. On macOS the client's clock
+leaves the sleep out, so it learns of the loss only from the first answer to a sign. A write before that answer still
+goes out: the device refuses it where the hold is required, and takes it where it is optional.
+
 ### From Python
 
 In Python a hold is a `with` block. Leaving the block ends the hold in order, and an exception counts as a loss:

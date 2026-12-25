@@ -28,6 +28,12 @@ mod multi_example;
 #[expect(dead_code, reason = "main runs from cargo run, not here")]
 mod errors_example;
 
+#[path = "../../examples/hold.rs"]
+#[expect(dead_code, reason = "main runs from cargo run, not here")]
+mod hold_example;
+
+mod hold;
+
 use bench_supply::BenchSupply;
 use bench_supply_api::OutputError;
 use tokio::sync::oneshot;

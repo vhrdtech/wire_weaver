@@ -16,10 +16,12 @@ use embassy_futures::select::{Either, select};
 use futures_util::Stream;
 use futures_util::io::{AsyncRead, AsyncWrite};
 use wire_weaver::WireWeaverAsyncApiBackend;
+use wire_weaver::lifecycle::{Gate, Levels, ResetCause, Start};
 use wire_weaver::prelude::*;
 pub use wire_weaver_client::ClientConfig;
 use wire_weaver_client::in_process::TokioClock;
 use wire_weaver_client::{Commander, DeviceApiInfo, WwClient};
+use ww_device::lifecycle::{HoldTable, Holds};
 use ww_device::ws::{IoSocket, WsBuffers, WsConnection, ws_server};
 
 /// URL path the simulated device serves the API at.
@@ -101,18 +103,31 @@ impl Channel {
     }
 }
 
+// --8<-- [start:holds]
+/// Who holds which channel, with a place for each (`hold_elements`). A firmware keeps it in a `static`.
+pub type ChannelHolds = Holds<{ api_impl::PLACES }>;
+// --8<-- [end:holds]
+
 /// The bench supply: the server state the generated code dispatches to.
 pub struct Server {
     serial: &'static str,
+    holds: &'static ChannelHolds,
     channels: [Channel; CHANNELS],
     observe: api_impl::ObserveState,
 }
 
 impl Server {
-    /// A bench supply with every channel's output off and both limits at 0.
+    /// A bench supply with every channel's output off and both limits at 0. Its holds are its own, so that one
+    /// process can simulate several; they are never freed.
     pub fn new() -> Self {
+        Self::with_holds(Box::leak(Box::new(ChannelHolds::new())))
+    }
+
+    /// [new](Self::new) with the holds of the caller.
+    pub fn with_holds(holds: &'static ChannelHolds) -> Self {
         Server {
             serial: "BS-0042",
+            holds,
             channels: [Channel::default(); CHANNELS],
             observe: api_impl::ObserveState::new(Default::default()),
         }
@@ -213,18 +228,27 @@ impl Server {
         index_chain: [ww_client_server::ResourceIndex; 1],
         on: bool,
     ) -> RpcResult<Result<(), wire_weaver::Error<'_, OutputError>>> {
+        Ready(self.switch(index_chain, on).map_err(Into::into))
+    }
+
+    /// Turns a channel's output on or off, or says why it stays off.
+    fn switch(
+        &mut self,
+        index_chain: [ww_client_server::ResourceIndex; 1],
+        on: bool,
+    ) -> Result<(), OutputError> {
         let i = Self::channel(index_chain);
         if !on {
             self.switch_off(index_chain);
-            return Ready(Ok(()));
+            return Ok(());
         }
         let channel = self.channels[i];
         if channel.voltage_limit.get() == 0 {
-            return Ready(Err(OutputError::NoVoltageSet.into()));
+            return Err(OutputError::NoVoltageSet);
         }
         let would_draw = channel.would_draw(LOAD_OHM[i]);
         if would_draw.get() > channel.current_limit.get() {
-            return Ready(Err(OutputError::OverCurrent { would_draw }.into()));
+            return Err(OutputError::OverCurrent { would_draw });
         }
         self.channels[i].output_on = true;
         self.channels[i].measured = Measurement {
@@ -233,7 +257,7 @@ impl Server {
         };
         self.mark_changed_channel_output_on(index_chain);
         self.mark_changed_channel_measured(index_chain);
-        Ready(Ok(()))
+        Ok(())
     }
     // --8<-- [end:set_output]
 
@@ -279,6 +303,31 @@ impl Server {
         Value(self.channels[Self::channel(index_chain)].output_on)
     }
 
+    // --8<-- [start:set_output_on]
+    /// The device itself writes `false` here when a hold on the channel is lost.
+    async fn set_channel_output_on(
+        &mut self,
+        _cx: &mut Context<'_, impl EventOut>,
+        index_chain: [ww_client_server::ResourceIndex; 1],
+        value: bool,
+    ) -> SetResult<CommonError<'_>> {
+        let reason = match self.switch(index_chain, value) {
+            Ok(()) => return Set,
+            Err(OutputError::NoVoltageSet) => "no voltage set",
+            Err(_) => "the load would draw more than current_limit",
+        };
+        SetError(CommonError::Refused {
+            reason: Detail::text(reason),
+        })
+    }
+    // --8<-- [end:set_output_on]
+
+    // --8<-- [start:gate]
+    fn lifecycle_gate(&self) -> &Gate {
+        self.holds.gate()
+    }
+    // --8<-- [end:gate]
+
     fn observe_state(&mut self) -> &mut api_impl::ObserveState {
         &mut self.observe
     }
@@ -307,6 +356,7 @@ pub mod api_impl {
         property_model = "_=get_set",
         const_model = "SERIAL=fn",
         multi_req = true,
+        hold_elements = 2,
         introspect = "with_docs",
     );
 }
@@ -331,6 +381,12 @@ impl WireWeaverAsyncApiBackend for Server {
     fn version(&self) -> FullVersion<'_> {
         bench_supply_api::BENCH_SUPPLY_FULL_GID
     }
+
+    // --8<-- [start:levels]
+    fn levels(&mut self) -> Option<&mut dyn Levels> {
+        Some(self)
+    }
+    // --8<-- [end:levels]
 }
 
 /// The link configuration a transport needs to serve [Server].
@@ -364,6 +420,14 @@ impl tests_common::TestProcessEventsAsync for Server {
         self.process_request_from(origin, bytes, scratch, out, medium)
             .await
     }
+
+    fn holds(&self) -> Option<&'static dyn HoldTable> {
+        Some(self.holds)
+    }
+
+    fn levels(&mut self) -> Option<&mut dyn Levels> {
+        Some(self)
+    }
 }
 
 // --8<-- [start:simulated]
@@ -377,7 +441,15 @@ where
     let mut server = Server::new();
     let conn = WsConnection::new(IoSocket::new(incoming));
     let mut buffers = Box::new(WsBuffers::<MAX_MESSAGE_LEN>::new());
-    let mut ww_server = ws_server(link_config(), &conn, TokioClock::new(), &mut buffers);
+    // --8<-- [start:serve]
+    let mut ww_server = ws_server(link_config(), &conn, TokioClock::new(), &mut buffers)
+        .with_lifecycle(server.holds);
+    let start = Start {
+        cause: ResetCause::PowerOn,
+        was_held: false,
+    };
+    ww_server.on_device_start(start, &mut server).await;
+    // --8<-- [end:serve]
     let mut stop = core::pin::pin!(stop);
     loop {
         let ready = match select(ww_server.wait(), &mut stop).await {

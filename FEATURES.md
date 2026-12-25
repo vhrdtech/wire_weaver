@@ -838,14 +838,14 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   `LinkTable::on_data_written`, `tests/host_server/src/tests/byte_streams.rs`.
 - 🚧 **SRV-118 Holds on trait levels** — a program holds a level and gives signs of life; the device ends the hold when
   they stop. `ww_device`'s `Holds` takes, feeds, ends and describes holds, and the client, the hub and `ww lifecycle
-  show` speak them. A client's `Hold` feeds itself, outlives a reconnect and says when it is lost, in Python too.
-  The hub drops a gone program's queued requests before it ends its hold, and lists and ends holders.
-  Missing: the way to the safe state (steps, the holder's values, the declared ones), sessions with a
-  hold that are never evicted, `with_lifecycle` of the blocking server, and the
-  docs page. Pointers: `ww_client_server/src/hold.rs`, `ww_device/src/lifecycle.rs`, `tests/lifecycle`.
-  Firmware client holds are in (`ww_device/src/client/hold.rs`, `tests/board_peers`).
-  The bus client (`embedded_bus`) has no holds.
-  `ww hold` and `ww lifecycle show` and `test` are written in `wire_weaver_cli`.
+  show`, `ww lifecycle test` and `ww hold` speak them. A client's `Hold` feeds itself, outlives a reconnect and says
+  when it is lost, in Python too. The hub drops a gone program's queued requests before it ends its hold, and lists and
+  ends holders. Firmware clients hold too, but for the bus client (`embedded_bus`).
+  Missing: the way to the safe state (steps, the holder's values, the declared ones), sessions with a hold that are
+  never evicted, `with_lifecycle` of the blocking server.
+  Pointers: `ww_client_server/src/hold.rs`, `ww_device/src/lifecycle.rs`, `ww_device/src/client/hold.rs`,
+  `tests/lifecycle`, `tests/board_peers`. Page and example: `docs/advanced/lifecycle.md`,
+  `examples/bench_supply/examples/hold.rs`, `examples/bench_supply_py/hold.py`.
 - 📋 **SRV-119 Holds into a mounted module** — a hold on a level of a module in a mount slot is refused as not
   supported: the holds stand in front of the dispatcher, which finds the module. Done: such a level can be held, and a
   module that leaves ends the hold.

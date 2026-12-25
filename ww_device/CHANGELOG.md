@@ -18,6 +18,7 @@
 
 ### Features
 
+- An observed value longer than the link takes is dropped with a warning; one a busy link refuses is sent later (SRV-118).
 - `client`: `take_hold`, `feed_hold` and `end_hold` on both firmware clients, with feature `lifecycle` (SRV-118).
 - Feature `lifecycle`: `Holds` and `Server::with_lifecycle` answer and end holds, and bring a level to its safe state (SRV-118).
 - `on_device_start` and `on_going_down` write the declared values at a start and before a reset (SRV-118).

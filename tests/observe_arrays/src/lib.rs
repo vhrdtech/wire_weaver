@@ -6,6 +6,7 @@
 #[cfg(test)]
 mod tests {
     mod by_path;
+    mod refused;
     use std::collections::BTreeSet;
     use std::time::Duration;
     use tests_common::TestDevice;
@@ -124,6 +125,14 @@ mod tests {
                 GetResult::Value(format!("browser {}", index_chain[0].get().0))
             }
 
+            async fn get_browsers_playback_is_paused(
+                &mut self,
+                _cx: &mut Context<'_, impl EventOut>,
+                _index_chain: [ww_client_server::ResourceIndex; 1],
+            ) -> GetResult<bool, CommonError<'_>> {
+                GetResult::Value(false)
+            }
+
             async fn browsers_playback_play(
                 &mut self,
                 _cx: &mut Context<'_, impl EventOut>,
@@ -159,6 +168,14 @@ mod tests {
                     Some((_, title)) => GetResult::Value(title.clone()),
                     None => GetResult::Unimplemented,
                 }
+            }
+
+            async fn get_media_players_playback_is_paused(
+                &mut self,
+                _cx: &mut Context<'_, impl EventOut>,
+                _index_chain: [ww_client_server::ResourceIndex; 1],
+            ) -> GetResult<bool, CommonError<'_>> {
+                GetResult::Value(false)
             }
 
             async fn media_players_playback_play(
@@ -243,9 +260,8 @@ mod tests {
         client: Client,
     }
 
-    fn start_device(path: &str) -> TestDevice {
-        let _ = tracing_subscriber::fmt::try_init();
-        let server = server::Server {
+    fn new_server() -> server::Server {
+        server::Server {
             browser_state: [0; 3],
             browsers_zoom: [0; 3],
             players: vec![(5, "five".into()), (9, "nine".into())],
@@ -255,10 +271,14 @@ mod tests {
             ),
             now_us: 0,
             buf: vec![0; 512],
-        };
+        }
+    }
+
+    fn start_device(path: &str) -> TestDevice {
+        let _ = tracing_subscriber::fmt::try_init();
         tests_common::start_device_async(
             path,
-            server,
+            new_server(),
             observe_arrays_api::ARRAYS_FULL_GID,
             observe_arrays_api::ARRAYS_WIRE_VERSION,
             tests_common::api!(server::api_impl),

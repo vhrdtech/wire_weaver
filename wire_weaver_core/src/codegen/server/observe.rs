@@ -541,6 +541,14 @@ impl Observe {
                 quote! { self.#field.reset(); }
             }
         });
+        let field_link_ups = self.tables().map(|l| {
+            let field = &l.field;
+            if l.elements.is_some() {
+                quote! { self.#field.iter_mut().for_each(|e| e.link_up()); }
+            } else {
+                quote! { self.#field.link_up(); }
+            }
+        });
         let field_budgets = self.tables().map(|l| {
             let field = &l.field;
             if l.elements.is_some() {
@@ -720,6 +728,12 @@ impl Observe {
                     #reset_gates
                 }
 
+                /// A host is connected again: what the link refused before is due now, without the rest of its
+                /// pause. Call it on `LinkEvent::Up`; every `Observe` request does the same.
+                pub fn link_up(&mut self) {
+                    #(#field_link_ups)*
+                }
+
                 /// Bytes per second granted to all levels together.
                 pub fn budget_in_use(&self) -> u32 {
                     0u32 #(#field_budgets)*
@@ -783,14 +797,9 @@ impl Observe {
                 }
             };
             if level.elements.is_some() {
-                // an ended element is told to its host at once
                 return quote! {
                     for e in self.#field.iter() {
-                        let at = match e.state() {
-                            ww_stream::observe::ElementState::Free => None,
-                            ww_stream::observe::ElementState::Observed => e.table.next_wake(now_us, &|_| false),
-                            ww_stream::observe::ElementState::Ended => Some(now_us),
-                        };
+                        let at = e.next_wake(now_us);
                         #min
                     }
                 };
@@ -2067,6 +2076,8 @@ impl Observe {
                 use ww_client_server::observe::{ObserveEntry, ObserveGranted, ObserveMode, ObserveRefusal, ObserveRefused};
                 // more refused entries than this fail the request as a whole
                 const REFUSED_MAX: usize = 16;
+                // a host asks, so the link is up
+                self.observe_state().link_up();
                 let mut refused = [ObserveRefused { index: ww_client_server::ResourceIndex::new(UNib32(0)), reason: ObserveRefusal::NoSuchIndex }; REFUSED_MAX];
                 let event_kind_builder = EventKindBuilder::new(wr).map_err(|_| Error::new(#es_ser, ErrorKind::ResponseSerFailed))?;
                 // the path's numbers, for the levels' slice patterns: no level's path is longer than this
@@ -2232,6 +2243,10 @@ impl Observe {
                             }
                         }
                         Err(e) => {
+                            // told again after a pause
+                            if let Some(element) = self.observe_state().element(level) {
+                                element.end_refused(now_us);
+                            }
                             first_err.get_or_insert(e);
                         }
                     }
@@ -2435,7 +2450,9 @@ impl Observe {
             /// Send what observed properties are due (SRV-18): a `PropertyUpdate` per trait level, its
             /// properties earliest deadline first, within the level's granted budget and `buf` (as big as the
             /// biggest update the link carries); the rest slips to the next call and counts as missed. `now_us` is
-            /// any microsecond clock. Call it often (every millisecond or so), before `poll_streams`. A getter of a
+            /// any microsecond clock. A value longer than the link takes is dropped and counts as missed, so `buf`
+            /// should be no longer than the link's longest message; one a busy link refuses is sent later.
+            /// Call it often (every millisecond or so), before `poll_streams`. A getter of a
             /// value without a size bound is read twice, to measure and to send it, and once more for every value
             /// of its update that turns out not to write.
             #scratch_doc
@@ -2486,6 +2503,8 @@ impl Observe {
                             &mut *buf,
                             &mut marks[..desc.observable.len()],
                         )?;
+                        let link_len = #out_trait::max_message_len(&cx);
+                        selecting.limit_event_len(link_len);
                         while let Some(k) = selecting.next_slot(&plan, offer.as_ref()) {
                             let size = match (level, k) {
                                 #(#measure)*
@@ -2536,6 +2555,8 @@ impl Observe {
                             match result {
                                 Ok(()) => sent = Some(event_len),
                                 Err(e) => {
+                                    // too long for the link: dropped, else it would come again and again
+                                    round.refused(&update, event_len, link_len);
                                     first_err.get_or_insert(e);
                                 }
                             }

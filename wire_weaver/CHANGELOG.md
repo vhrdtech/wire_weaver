@@ -22,6 +22,7 @@
 
 ### Features
 
+- `max_message_len` of the message sinks and event outputs: the longest message they take (SRV-118).
 - Module `lifecycle`: the trait `Lifecycle`, and what a generated server tells the engine about its levels (API-85).
 - `WireWeaverSharedApiBackend::runs_beside`: requests of open streams and sinks to serve beside calls; none by default (SRV-116).
 - `api_id::with_board` and `api_id::Board` put a board's number and revision, `b=b135b`, into the API id (SRV-112).

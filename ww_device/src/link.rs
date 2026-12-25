@@ -1086,6 +1086,15 @@ impl<'a, K: Copy + PartialEq, const N: usize> LinkTable<'a, K, N> {
         Ok(())
     }
 
+    /// The longest message a connected host takes, no limit while none is connected: a longer one is refused by
+    /// every session ([SendError::TooBig]), for as long as they last.
+    pub(crate) fn longest_message(&self) -> usize {
+        let up = (0..N).filter(|&slot| self.sessions[slot].is_up());
+        up.map(|slot| self.agreed_max_message_len(slot))
+            .max()
+            .unwrap_or(usize::MAX)
+    }
+
     /// Send what was written to the session in `slot` so far with the next [Self::poll_transmit] instead of at the
     /// end of the accumulation window, e.g. the reply to an urgent request (CLT-50). No-op if nothing is waiting to
     /// be flushed.

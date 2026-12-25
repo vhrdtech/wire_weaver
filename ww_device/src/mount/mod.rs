@@ -216,6 +216,10 @@ impl BlockingEventOut for Outbox<'_> {
     {
         self.with_queue(|queue| queue.send_reply_with_blocking(route, ser))
     }
+
+    fn max_message_len(&self) -> usize {
+        wire_weaver::in_band_capacity(self.buf.len())
+    }
 }
 
 /// Why [ModuleSlot::load] refused a module.

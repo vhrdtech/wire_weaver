@@ -122,4 +122,8 @@ impl MessageSink for OutboxSink<'_> {
     async fn send(&mut self, event: SerializedEvent<'_>) -> Result<(), ()> {
         self.push(event.bytes(), event.priority()).await
     }
+
+    fn max_message_len(&self) -> usize {
+        self.0.message_len_max.load(Ordering::Acquire)
+    }
 }

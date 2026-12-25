@@ -94,6 +94,14 @@ The task calls the other board and hands the answer back to the loop:
 --8<-- "tests/board_peers/src/board.rs:ask_other"
 ```
 
+Two boards can wait for each other this way. Suppose a method calls its caller back before it answers, and both boards
+call it. Each such call takes one of the requests in flight until its answer comes. When they take all of them on both
+boards, neither can call back, and the calls end with a timeout. A link has one request in flight by default. Allow
+more with `PeerLink::with_in_flight_max`, and make fewer calls of such methods at a time than that.
+
+On CAN, the driver must also keep every frame that arrives while the loop sends. On an STM32 this is the `RxQueue` of
+`wire_weaver_can_mcan`. It needs room for the frames of one request and one answer for each request in flight.
+
 ## Following streams and properties
 
 A [[stream]], an observed property, and a [[sink]] stay open for a long time. Each one is a `static` that you

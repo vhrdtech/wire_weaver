@@ -632,6 +632,9 @@ impl<
     /// The other board can send while this one does, and the loop doesn't read meanwhile. On CAN the driver has to
     /// keep the frames in an interrupt: those of one request and one answer for each request in flight.
     ///
+    /// A method that calls its caller back before it answers needs a request in flight that is free on both boards, see
+    /// [with_in_flight_max](crate::client::PeerLink::with_in_flight_max).
+    ///
     /// # Panics
     ///
     /// When the medium can't receive the messages of link setup, [crate::client::LINK_MESSAGE_LEN_MAX] bytes.

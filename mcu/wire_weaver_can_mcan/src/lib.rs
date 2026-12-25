@@ -291,6 +291,12 @@ impl McanCan {
         back.and(result)
     }
 
+    /// The most frames that waited in the [RxQueue] at once since the last call. At the queue's size frames were
+    /// probably lost: make it larger.
+    pub fn take_rx_queue_peak(&self) -> usize {
+        received::take_peak(self.instance)
+    }
+
     /// How many stamps of marked frames were lost since the last call: the interrupt came too late for the TX event FIFO
     /// (counted once per interrupt, the controller doesn't tell how many), or nobody took them.
     pub fn take_lost_tx_stamps(&self) -> u32 {

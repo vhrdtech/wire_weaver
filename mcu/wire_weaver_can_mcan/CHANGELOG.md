@@ -10,6 +10,7 @@
 
 ### Features
 
+- `McanCan::take_rx_queue_peak` tells how full the `RxQueue` got, to choose its size (TR-45).
 - `with_timestamps` stamps marked sent frames too: a node can be its bus's time leader; `take_lost_tx_stamps` counts losses (CBUS-20).
 - `McanCan::with_timestamps` stamps received frames by the FDCAN's counter, for the bus's time (CBUS-5).
 - `McanCan::reconfigure` sends the queued frames, then sets filters or bit timing for a new node id or bit rate (CBUS-2).

@@ -11,6 +11,9 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- **Breaking:** a hand-written `lifecycle::Level` needs a `key`; generated servers have it (SRV-118). See `wire_weaver`.
+- Firmware lists its open holds, tells its last action and takes a hold time chosen by a person (SRV-118). See `ww_device`.
+
 ## [0.23.0] - 2026-12-26
 
 - A long message on a slow byte stream no longer ends the connection (SRV-120). See `wire_weaver_server`, `wire_weaver_client`.

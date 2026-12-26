@@ -4,6 +4,7 @@
 
 ### Fixes
 
+- `LinkRx::on_bytes`: a long answer still coming in is a sign of life (SRV-120).
 - A device that never says it is ready ends link setup at the deadline, whatever the peer timeout (CLT-124).
 
 ### Features

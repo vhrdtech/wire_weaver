@@ -34,6 +34,8 @@ trait HostServer {
     stream!(notes: Note<'i>);
     /// One value for all clients: a write by one reaches the observers among the others
     property!(rw+observe mode: u8);
+    /// The number of `bytes`
+    fn measure(bytes: RefVec<'i, u8>) -> u32;
 }
 
 /// The length of the note on `notes`: past 65_535 bytes.

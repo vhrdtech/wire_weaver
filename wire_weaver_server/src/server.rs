@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use futures_util::stream::{FuturesUnordered, StreamExt};
 use wire_weaver::{ConnectionId, DisconnectReason, Peer, ServerTag, WireWeaverAsyncApiBackend};
-use ww_device::{Clock, Instant, LinkConfig};
+use ww_device::{Clock, DownReason, Instant, LinkConfig};
 
 use wire_weaver::authorize::Authorize;
 
@@ -130,6 +130,9 @@ where
 /// Whether a connection's peer is a mount forwarder whose word on who sent a request on is taken (SRV-79).
 type TrustForwarder = dyn Fn(&Peer) -> bool + Send + Sync;
 
+/// Told that a connection ended and why.
+type OnEnd = dyn Fn(ConnectionId, DownReason) + Send + Sync;
+
 /// What a server's connections check and tag their requests with: the [Authorize] hook, global paths into mount
 /// slots, the forwarders it trusts, the server's tag.
 #[derive(Clone, Default)]
@@ -137,6 +140,7 @@ pub(crate) struct Checks {
     pub authorization: Option<Arc<Authorization>>,
     pub routes: Option<MountRoutes>,
     forwarders: Option<Arc<TrustForwarder>>,
+    on_end: Option<Arc<OnEnd>>,
     /// The host's tag of the server, on every request's context (SRV-100).
     pub server: ServerTag,
 }
@@ -145,6 +149,13 @@ impl Checks {
     /// Whether this server takes `peer`'s word on who it sent a request on for.
     pub fn trusts_forwarder(&self, peer: &Peer) -> bool {
         self.forwarders.as_ref().is_some_and(|trust| trust(peer))
+    }
+
+    /// Connection `id` ended for `why`.
+    pub fn ended(&self, id: ConnectionId, why: DownReason) {
+        if let Some(tell) = &self.on_end {
+            tell(id, why);
+        }
     }
 }
 
@@ -213,6 +224,18 @@ impl<C: Clock + Clone> Server<C> {
     #[must_use]
     pub fn tag(mut self, tag: ServerTag) -> Self {
         self.checks.server = tag;
+        self
+    }
+
+    /// The same server telling `tell` why each connection ended (SRV-120), for the host's log: the client went or
+    /// disconnected, was silent for too long, or this side shut down. Called once per connection, also for one that
+    /// never got through link setup; not for one whose future was dropped.
+    #[must_use]
+    pub fn on_end(
+        mut self,
+        tell: impl Fn(ConnectionId, DownReason) + Send + Sync + 'static,
+    ) -> Self {
+        self.checks.on_end = Some(Arc::new(tell));
         self
     }
 

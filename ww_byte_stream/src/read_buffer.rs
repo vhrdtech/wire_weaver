@@ -20,6 +20,8 @@ pub(crate) struct ReadBuffer {
     high: HighWater,
     /// What to shrink to before the next read.
     shrink_to: Option<usize>,
+    /// Bytes read from the stream so far.
+    received: u64,
 }
 
 impl ReadBuffer {
@@ -35,7 +37,13 @@ impl ReadBuffer {
             end: received.len(),
             high: HighWater::default(),
             shrink_to: None,
+            received: 0,
         }
+    }
+
+    /// Bytes read from the stream so far, those of a message still coming in included.
+    pub(crate) fn received(&self) -> u64 {
+        self.received
     }
 
     #[cfg(feature = "ws")]
@@ -103,6 +111,7 @@ impl ReadBuffer {
             0 => Err(io::ErrorKind::UnexpectedEof.into()),
             n => {
                 self.end += n;
+                self.received += n as u64;
                 Ok(())
             }
         }

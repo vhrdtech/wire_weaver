@@ -8,6 +8,7 @@
 
 ### Features
 
+- `MessageReader::received`, `WsReader::received`: bytes read so far, those of a message still coming in included (SRV-120).
 - `DISCONNECT_OVERRUN`: the disconnect reason of a tunnel whose device sent more than the hub holds (SRV-113).
 - `DISCONNECT_MOVED`: the disconnect reason of a tunnel whose program took the device into its own process (CLT-97).
 - `Answer::parse` reads a preamble answer from bytes without IO, for readers whose wait may be dropped (SRV-78).

@@ -71,6 +71,12 @@ impl<R: AsyncRead + Unpin> MessageReader<R> {
         self.done.then(|| (unread[4], &unread[5..4 + self.len()]))
     }
 
+    /// Bytes read from the stream so far, those of a message still coming in included: it moves while the other side
+    /// sends, also when no message is complete for long.
+    pub fn received(&self) -> u64 {
+        self.buf.received()
+    }
+
     /// Done with the current message, the next wait reads the next one.
     pub fn consume(&mut self) {
         if self.done {
@@ -82,6 +88,11 @@ impl<R: AsyncRead + Unpin> MessageReader<R> {
     fn len(&self) -> usize {
         let len = self.buf.unread().first_chunk().expect("a length was read");
         u32::from_le_bytes(*len) as usize
+    }
+
+    /// The stream it reads.
+    pub fn get_ref(&self) -> &R {
+        &self.r
     }
 
     pub fn into_inner(self) -> R {

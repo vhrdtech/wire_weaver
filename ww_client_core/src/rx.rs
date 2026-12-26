@@ -255,6 +255,12 @@ impl<T: Time> LinkRx<T> {
         matches!(self.state, State::Up)
     }
 
+    /// Bytes came in at `at`, of a message that may not be complete yet: a sign of life as a message is one, so that a
+    /// long answer on a slow link does not look like silence (SRV-120). Nothing without a link.
+    pub fn on_bytes(&mut self, at: T) {
+        self.last_rx_at = self.last_rx_at.map(|last| last.max(at));
+    }
+
     /// How long ago the device was last heard, zero without a link.
     pub fn last_rx_ago(&self, now: T) -> T::Span {
         self.last_rx_at

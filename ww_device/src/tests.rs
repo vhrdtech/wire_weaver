@@ -364,6 +364,21 @@ fn a_window_of_zero_flushes_without_a_timer() {
     assert_eq!(link.poll_timeout(), Some(t1 + PING));
 }
 
+/// Bytes of a message still coming in put the peer timeout off, and only them: without more the link ends on time.
+#[test]
+fn bytes_of_a_message_put_the_peer_timeout_off() {
+    let t0 = Instant::from_millis(100);
+    let mut link = DeviceLink::new(config(), 512);
+    link.on_bytes(t0);
+    connect(&mut link, t0);
+    let t1 = t0 + PEER_TIMEOUT / 2;
+    link.on_bytes(t1);
+    link.handle_timeout(t0 + PEER_TIMEOUT);
+    assert_eq!(link.phase(), Phase::Up);
+    link.handle_timeout(t1 + PEER_TIMEOUT);
+    assert_eq!(link.phase(), Phase::Idle);
+}
+
 /// A flush with nothing to send leaves the ping timer alone: a node flushes before each message for the bus, and its
 /// host would wait up to twice as long for the next ping.
 #[test]

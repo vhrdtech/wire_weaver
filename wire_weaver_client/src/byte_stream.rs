@@ -10,7 +10,8 @@ use std::io;
 use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::Arc;
-use std::time::Duration;
+use std::task::{Context, Poll};
+use std::time::{Duration, Instant};
 
 use anyhow::bail;
 use futures_util::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
@@ -22,6 +23,7 @@ use ww_byte_stream::{Answer, MessageReader, MessageWriter, Preamble, Status, Tar
 use crate::config::{ConfigPiece, ValidatedConfig};
 use crate::event_loop::DeviceHandle;
 use crate::event_loop::command::Command;
+use crate::event_loop::core::now;
 use crate::event_loop::transport::{
     MessageRx, MessageTx, Opened, Selected, SharedClaim, Transport, handover_requested,
 };
@@ -250,7 +252,7 @@ fn halves(
     (
         ByteTx(MessageWriter::new(tx), claim.clone(), 0),
         // + kind byte, messages above what the host advertised in LinkSetup are an error anyway
-        ByteRx(MessageReader::new(rx, max_message_len), claim),
+        ByteRx(MessageReader::new(Stamped::new(rx), max_message_len), claim),
     )
 }
 
@@ -587,8 +589,34 @@ impl MessageTx for ByteTx {
     }
 }
 
+/// The read half of a connection, noting when bytes came in last.
+struct Stamped {
+    r: BoxRead,
+    last_at: Option<Instant>,
+}
+
+impl Stamped {
+    fn new(r: BoxRead) -> Self {
+        Stamped { r, last_at: None }
+    }
+}
+
+impl AsyncRead for Stamped {
+    fn poll_read(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &mut [u8],
+    ) -> Poll<io::Result<usize>> {
+        let read = Pin::new(&mut self.r).poll_read(cx, buf);
+        if let Poll::Ready(Ok(1..)) = read {
+            self.last_at = Some(now());
+        }
+        read
+    }
+}
+
 pub(crate) struct ByteRx(
-    MessageReader<BoxRead>,
+    MessageReader<Stamped>,
     // held, never read: the claim goes with the last half
     #[allow(
         dead_code,
@@ -604,6 +632,10 @@ impl MessageRx for ByteRx {
             std::io::ErrorKind::UnexpectedEof => "closed by the other side".to_string(),
             _ => e.to_string(),
         })
+    }
+
+    fn last_bytes_at(&self) -> Option<Instant> {
+        self.0.get_ref().last_at
     }
 }
 

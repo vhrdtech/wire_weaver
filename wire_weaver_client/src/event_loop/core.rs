@@ -673,7 +673,12 @@ async fn rx_task(
                     }
                 }
             }
-            _ = timer => core.handle(now(), RxInput::Timer),
+            _ = timer => {
+                if let Some(at) = rx.last_bytes_at() {
+                    core.on_bytes(at);
+                }
+                core.handle(now(), RxInput::Timer);
+            }
         }
         if let Some(ctl) = ctl {
             on_ctl(ctl, &mut core, &mut msg_rx, &mut from_tx, &mut tap);

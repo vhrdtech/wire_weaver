@@ -11,6 +11,7 @@
 
 use std::future::Future;
 use std::pin::Pin;
+use std::time::Instant;
 
 use super::core::TxCore;
 #[cfg_attr(
@@ -70,12 +71,17 @@ impl<T: MessageTx> DynTx for T {
 /// A [MessageRx] behind a box, for [MediumRx::Other].
 pub(crate) trait DynRx: Send + 'static {
     fn read_boxed(&mut self) -> BoxFuture<'_, Result<(u8, &[u8]), String>>;
+    fn last_bytes_at_boxed(&self) -> Option<Instant>;
     fn close_boxed(self: Box<Self>) -> BoxFuture<'static, ()>;
 }
 
 impl<R: MessageRx> DynRx for R {
     fn read_boxed(&mut self) -> BoxFuture<'_, Result<(u8, &[u8]), String>> {
         Box::pin(self.read_message())
+    }
+
+    fn last_bytes_at_boxed(&self) -> Option<Instant> {
+        self.last_bytes_at()
     }
 
     fn close_boxed(self: Box<Self>) -> BoxFuture<'static, ()> {
@@ -185,6 +191,13 @@ macro_rules! media {
                 match self {
                     $($(#[$cfg])* MediumRx::$variant(rx) => rx.read_message().await,)*
                     MediumRx::Other(rx) => rx.read_boxed().await,
+                }
+            }
+
+            fn last_bytes_at(&self) -> Option<Instant> {
+                match self {
+                    $($(#[$cfg])* MediumRx::$variant(rx) => rx.last_bytes_at(),)*
+                    MediumRx::Other(rx) => rx.last_bytes_at_boxed(),
                 }
             }
 

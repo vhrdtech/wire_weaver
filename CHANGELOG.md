@@ -12,6 +12,13 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 ## [Unreleased]
 
 - A long message on a slow byte stream no longer ends the connection (SRV-120). See `wire_weaver_server`, `wire_weaver_client`.
+- Book: a page on holds and safe values, shown on the bench supply, whose channels can be held (SRV-118).
+- Holds on trait levels: a device writes declared safe values when the holding program ends or is lost (SRV-118, API-85).
+- Generated servers refuse actuating requests without a required hold and know their safe values (API-85). See `wire_weaver_core`.
+- Rust, dynamic and Python clients take, feed and resume holds; a loss is an error (SRV-118). See `wire_weaver_client`.
+- Observed values are no longer lost when the link refuses an update for a moment (SRV-118). See `ww_stream`.
+- The hub ends holds of a killed program at once; a person can end a holder (SRV-118). See `ww_hub`.
+- `ww` shows, holds and tests levels; removing a protection is breaking (SRV-118, API-85).
 
 ## [0.22.3] - 2026-12-25
 

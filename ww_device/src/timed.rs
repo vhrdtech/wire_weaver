@@ -4,7 +4,10 @@
 //! it: its dispatcher refuses such a request.
 
 use crate::time::Instant;
-use wire_weaver::ConnectionId;
+use wire_weaver::lifecycle::{Event, Levels};
+#[cfg(feature = "lifecycle")]
+use wire_weaver::lifecycle::{Gate, Place};
+use wire_weaver::{ConnectionId, Priority};
 
 /// What a server asks about requests that run later. Implemented by [NoTimed] and [Timed], sealed.
 pub trait TimedRequests: sealed::Sealed {
@@ -60,6 +63,153 @@ pub trait TimedRequests: sealed::Sealed {
     /// Whether a request waits for its turn.
     fn waits(&self) -> bool {
         false
+    }
+
+    /// Whether levels can be held (SRV-118, `lifecycle::WithHolds`): without, the server leaves out the code for it.
+    const HOLDS: bool = false;
+
+    /// Takes out one request that `gone` names by its bytes, `None` once none is left.
+    fn forget_if(&mut self, _gone: &dyn Fn(&[u8]) -> bool) -> Option<Unanswered> {
+        None
+    }
+
+    /// Answers a request for a hold that came on `connection`, `None` for any other one. An answer is empty when none
+    /// is expected.
+    fn hold_arrived<'s>(
+        &mut self,
+        _request: &[u8],
+        _connection: ConnectionId,
+        _now: Instant,
+        _levels: Option<&mut dyn Levels>,
+        _scratch: &'s mut [u8],
+    ) -> Option<&'s [u8]> {
+        None
+    }
+
+    /// Ends the holds whose time is over. `received`: a message arrived, so a sign of life can still wait behind it.
+    fn expire(&mut self, _now: Instant, _received: bool) {}
+
+    /// Takes a sign of life, or the end of a hold, out of a `message` of `kind` that arrived on a link that is down
+    /// since: a write was given up. The requests before it are not run, so every end counts as a loss.
+    fn sign(
+        &mut self,
+        _kind: u8,
+        _message: &[u8],
+        _now: Instant,
+        _levels: Option<&mut dyn Levels>,
+        _scratch: &mut [u8],
+    ) {
+    }
+
+    /// What [or_changed](Self::or_changed) compares with, read before [wake](Self::wake).
+    #[inline(always)]
+    fn changes(&self) -> u32 {
+        0
+    }
+
+    /// Ends with `other`, or once a hold changed on another server since `seen` was read.
+    #[inline(always)]
+    fn or_changed(&self, _seen: u32, other: impl Future<Output = ()>) -> impl Future<Output = ()> {
+        other
+    }
+
+    /// Takes out one request that waited for a level whose hold ended, with its answer, `None` once none is left.
+    /// Asked before anything that waits runs or a new request is kept. `bus` takes one out of those of the bus, as
+    /// [forget_if](Self::forget_if) does of its own.
+    fn next_dropped<'s>(
+        &mut self,
+        _bus: &mut ForgetIf<'_>,
+        _scratch: &'s mut [u8],
+    ) -> Option<(Unanswered, &'s [u8])> {
+        None
+    }
+
+    /// Starts the action of the whole device.
+    fn begin(&mut self, _event: Event, _now: Instant, _levels: Option<&mut dyn Levels>) {}
+
+    /// When the action of the whole device goes on, `None` once it is over.
+    fn device_wake(&self) -> Option<Instant> {
+        None
+    }
+
+    /// Goes on with the actions of levels until there is a value to write: its request is at the start of `scratch`.
+    fn own_write(
+        &mut self,
+        _now: Instant,
+        _levels: Option<&mut dyn Levels>,
+        _scratch: &mut [u8],
+    ) -> Option<OwnWrite> {
+        None
+    }
+
+    /// `write` ran: its `request`, and the event that answers it.
+    fn written(&mut self, _write: OwnWrite, _request: &[u8], _reply: &[u8]) {}
+
+    /// What the generated server asks before a handler, open for the holds' own writes while they run.
+    fn gate(&self) -> OwnGate {
+        OwnGate::default()
+    }
+
+    /// Whether a hold was taken or fed last on `connection`.
+    fn holds_on(&self, _connection: ConnectionId) -> bool {
+        false
+    }
+}
+
+/// Takes out one request that is named by its bytes, `None` once none is left.
+pub type ForgetIf<'f> = dyn FnMut(&dyn Fn(&[u8]) -> bool) -> Option<Unanswered> + 'f;
+
+/// A request that was dropped.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Unanswered {
+    /// The connection it came on.
+    pub connection: ConnectionId,
+    /// Its seq, 0 when no answer is expected.
+    pub seq: u32,
+    /// Its priority, which the answer takes over.
+    pub priority: Priority,
+}
+
+/// A write of the holds themselves, for the dispatcher.
+#[cfg(feature = "lifecycle")]
+#[derive(Clone, Copy, Debug)]
+pub struct OwnWrite {
+    /// The place whose value it is.
+    pub(crate) place: Place,
+    /// Which action of the place it belongs to.
+    pub(crate) ended: u32,
+    /// Length of the request.
+    pub(crate) len: usize,
+}
+
+/// There is none without the feature `lifecycle`: an `Option` of it takes no space in the future of a server.
+#[cfg(not(feature = "lifecycle"))]
+#[derive(Clone, Copy, Debug)]
+pub enum OwnWrite {}
+
+impl OwnWrite {
+    /// Length of the request.
+    pub(crate) fn request_len(self) -> usize {
+        #[cfg(feature = "lifecycle")]
+        return self.len;
+        #[cfg(not(feature = "lifecycle"))]
+        match self {}
+    }
+}
+
+/// What the generated server asks before a handler, for the holds' own writes to open. Nothing without the feature
+/// `lifecycle`.
+#[derive(Clone, Copy, Default)]
+pub struct OwnGate(#[cfg(feature = "lifecycle")] pub(crate) Option<&'static Gate>);
+
+impl OwnGate {
+    /// Whether an own write runs from now on.
+    #[inline(always)]
+    pub(crate) fn set_own(self, _on: bool) {
+        #[cfg(feature = "lifecycle")]
+        if let Some(gate) = self.0 {
+            gate.set_own(_on);
+        }
     }
 }
 
@@ -126,7 +276,7 @@ pub use queue::Timed;
 
 #[cfg(feature = "timed")]
 mod queue {
-    use super::{Next, TimedRequests};
+    use super::{Next, TimedRequests, Unanswered};
     use crate::fmt::error;
     use crate::time::Instant;
     use core::time::Duration;
@@ -218,6 +368,15 @@ mod queue {
         fn clear(&mut self) {
             self.queue.clear();
             self.wake = None;
+        }
+
+        fn forget_if(&mut self, gone: &dyn Fn(&[u8]) -> bool) -> Option<Unanswered> {
+            let (connection, waiting) = self.queue.forget_if(gone)?;
+            Some(Unanswered {
+                connection,
+                seq: waiting.seq,
+                priority: waiting.priority,
+            })
         }
     }
 

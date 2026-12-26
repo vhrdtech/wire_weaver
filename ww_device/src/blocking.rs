@@ -94,6 +94,23 @@ pub trait PacketSink {
     }
 }
 
+/// A medium whose writes end in time, which `with_lifecycle` of the blocking [Server] asks for: a host that no longer
+/// reads must not hold up the safe state (SRV-118).
+///
+/// Implement it for the [PacketSink], or for the driver under a [CanSink](crate::can::CanSink) or
+/// [BlockingUartSink](crate::uart::BlockingUartSink). It has no default on purpose: a driver that can wait keeps the
+/// limit and fails a write that takes longer, one that never waits has an empty body and says why.
+pub trait LimitWait {
+    /// When a write that still waits has to fail, on the clock that the server's `now` is of, `None` for as long as the
+    /// driver likes. It counts for all packets that follow, until the server calls it again: before each of them, for
+    /// a hold can end sooner by then. A packet that needs no wait still goes out after `until`.
+    fn limit_wait(&mut self, until: Option<Instant>);
+
+    /// The time now on the same clock, asked before and after a write: what the writes take counts against
+    /// [SENDS_MAX](crate::lifecycle::SENDS_MAX). `None` for a driver that never waits.
+    fn now(&self) -> Option<Instant>;
+}
+
 /// A blocking [PacketSink] of a medium that numbers its hosts: `K` is the key of one ([Senders::Host]). Each sink is
 /// one for `()`, the only host of a medium with one at a time.
 pub trait SwitchTo<K>: PacketSink {
@@ -241,6 +258,42 @@ impl<'a, P: PacketSink, M: Copy, Q, H, S: Senders, const N: usize> Server<'a, P,
         Q: TimedRequests,
     {
         self.change(|medium, timed, bus| (medium, crate::waiting::Waiting::new(queue, timed), bus))
+    }
+
+    /// Lets programs hold levels of the API (SRV-118) with `holds`, a `static` of the firmware that every server of
+    /// the device gets, as `Server::with_lifecycle` of the async server does. Comes after
+    /// [with_timed](Server::with_timed) and `with_waiting`.
+    ///
+    /// Every server with `holds` runs at one priority on one core: while a safe value is written the
+    /// [gate](crate::lifecycle::Holds::gate) is open for this write, and a server that preempts it there passes too.
+    ///
+    /// The safe state needs [poll_timed](Self::poll_timed) at [timed_timeout](Self::timed_timeout), also while the
+    /// medium is down. Call it only after everything that was received is fed in: a hold whose time is over ends
+    /// there, and a sign of life that still waits would come too late.
+    ///
+    /// A handler that blocks holds up the safe state. Ask for [timed_timeout](Self::timed_timeout) again whenever the
+    /// loop comes around: another server of the device can have got a hold since.
+    ///
+    /// The sink says how it keeps a write from waiting too long, see [LimitWait].
+    #[cfg(feature = "lifecycle")]
+    pub fn with_lifecycle(
+        self,
+        holds: &'static dyn crate::lifecycle::HoldTable,
+    ) -> Server<'a, P, M, crate::lifecycle::WithHolds<Q>, H, S, N>
+    where
+        P: LimitWait,
+        Q: TimedRequests,
+    {
+        let mut server = self.change(|medium, timed, bus| {
+            (medium, crate::lifecycle::WithHolds::new(holds, timed), bus)
+        });
+        let link = server.core.timed.link();
+        server.core.link.use_holds(holds, link);
+        server.core.out.limit = Some(Limit {
+            wait: P::limit_wait,
+            now: P::now,
+        });
+        server
     }
 
     /// The same server with another medium, queue or node.
@@ -555,15 +608,25 @@ where
     /// Runs the requests whose shared time came (API-66), those of the bus too, one that waits for its turn
     /// (`with_waiting`), and sends what a Chorus node has to say by itself: call it next to [Self::poll], and at
     /// [Self::timed_timeout]. A server without `with_timed`, `with_waiting` and `with_chorus` has nothing of these.
+    ///
+    /// With `with_lifecycle` it also ends the holds whose time is over, and goes on with the safe states.
     pub fn poll_timed<B: WireWeaverApiBackend<Medium = M>>(
         &mut self,
         now: Instant,
         backend: &mut B,
     ) -> Option<LinkEvent> {
+        let mut acts = false;
+        if Q::HOLDS {
+            self.core.timed.expire(now, false);
+            acts = self.core.timed.wake().is_some_and(|wake| wake <= now);
+        }
         // the dispatcher's frame only when it has work
         if Q::TURNS && self.core.timed.waits() {
             self.core.run(now, Arrived::Turn, backend);
-        } else if self.core.timed.due() || self.core.bus_wake().is_some_and(|wake| wake <= now) {
+        } else if acts
+            || self.core.timed.due()
+            || self.core.bus_wake().is_some_and(|wake| wake <= now)
+        {
             self.core.run(now, Arrived::Nothing, backend);
         }
         self.core.finish(now)
@@ -615,6 +678,62 @@ where
     }
 }
 
+/// What happens to the whole device (SRV-118).
+#[cfg(feature = "lifecycle")]
+impl<'a, P, M, Q, H, S, const N: usize> Server<'a, P, M, crate::lifecycle::WithHolds<Q>, H, S, N>
+where
+    P: SwitchTo<S::Host>,
+    M: Copy,
+    Q: TimedRequests,
+    H: BusRequests<S::Host> + BusMedium<S::Host, P, S>,
+    S: Senders,
+{
+    /// The device started: writes the `start` values of every level, a parent's before its children's. Call it on one
+    /// of the device's servers, before the loop and before any medium is up.
+    ///
+    /// Until then the levels are open. After [on_going_down](Self::on_going_down) without a restart (an update that
+    /// failed) it opens them again.
+    pub fn on_device_start<B: WireWeaverApiBackend<Medium = M>>(
+        &mut self,
+        now: Instant,
+        start: wire_weaver::lifecycle::Start,
+        backend: &mut B,
+    ) {
+        let event = wire_weaver::lifecycle::Event::Start(start);
+        self.device_action(event, || now, backend);
+    }
+
+    /// The device is about to restart or lose power: ends every hold, brings every level to its safe state, and
+    /// returns when that is done, at the latest at the limits of their steps, which it spins for on `now`, the
+    /// device's clock. Call it on one of the device's servers, before [disconnect](Self::disconnect) and the reset.
+    ///
+    /// The levels stay closed until [on_device_start](Self::on_device_start).
+    pub fn on_going_down<B: WireWeaverApiBackend<Medium = M>>(
+        &mut self,
+        why: wire_weaver::lifecycle::GoingDown,
+        now: impl Fn() -> Instant,
+        backend: &mut B,
+    ) {
+        let event = wire_weaver::lifecycle::Event::GoingDown(why);
+        self.device_action(event, now, backend);
+    }
+
+    fn device_action<B: WireWeaverApiBackend<Medium = M>>(
+        &mut self,
+        event: wire_weaver::lifecycle::Event,
+        clock: impl Fn() -> Instant,
+        backend: &mut B,
+    ) {
+        self.core.timed.begin(event, clock(), backend.levels());
+        while let Some(at) = self.core.timed.device_wake() {
+            let now = clock();
+            if at <= now {
+                self.core.run(now, Arrived::Device, backend);
+            }
+        }
+    }
+}
+
 /// A [Server] without its rx framer, so that a received message can be borrowed from that one while it is served.
 struct Core<'a, P: PacketSink, M, Q, H, S: Senders> {
     link: DeviceLink<'a, S::Host>,
@@ -645,6 +764,14 @@ where
         message: &[u8],
         backend: &mut B,
     ) -> Option<LinkEvent> {
+        if Q::HOLDS {
+            if !self.link.is_transport_up() {
+                // a write was given up: a sign of life that arrived before still counts
+                self.timed
+                    .sign(kind, message, now, backend.levels(), self.scratch);
+            }
+            self.answer_dropped(now);
+        }
         // ends: each turn takes one out of the queue
         while Q::TURNS && self.timed.turn_before(kind, message) {
             self.run(now, Arrived::Turn, backend);
@@ -665,16 +792,39 @@ where
             debug!("a message of kind {} to a group, dropped", kind);
             Arrived::Nothing
         } else {
+            #[cfg(feature = "lifecycle")]
+            if Q::HOLDS {
+                let holds = self.timed.holds_on(self.link.connection());
+                self.link.set_holds(holds);
+            }
             let mut ctx = Ctx {
                 link: &mut self.link,
                 out: &mut self.out,
                 now,
             };
-            ctx.receive(host, kind, message, &mut self.timed, self.scratch)
+            ctx.receive(host, kind, message, &mut self.timed, backend, self.scratch)
                 .map_or(Arrived::Nothing, Arrived::Request)
         };
         self.run(now, arrived, backend);
+        if Q::HOLDS {
+            self.timed.expire(now, true);
+        }
         self.finish(now)
+    }
+
+    /// Answers the requests that waited for a level whose hold ended: they never run (SRV-118).
+    fn answer_dropped(&mut self, now: Instant) {
+        let mut ctx = Ctx {
+            link: &mut self.link,
+            out: &mut self.out,
+            now,
+        };
+        ctx.answer_dropped(
+            &mut self.timed,
+            &mut self.bus,
+            self.scratch,
+            self.event_scratch,
+        );
     }
 
     /// Serves what `arrived`, then the requests of the bus and the ones whose shared time came.
@@ -684,6 +834,10 @@ where
         arrived: Arrived<'_, S::Host>,
         backend: &mut B,
     ) {
+        // the safe values go before the answers, see `dispatch`
+        if Q::HOLDS && !matches!(arrived, Arrived::Nothing | Arrived::Device) {
+            self.answer_dropped(now);
+        }
         let mut ctx = Ctx {
             link: &mut self.link,
             out: &mut self.out,
@@ -786,6 +940,13 @@ where
     }
 }
 
+/// The methods of [LimitWait], for a server whose sink need not have them without holds.
+#[cfg(feature = "lifecycle")]
+struct Limit<P> {
+    wait: fn(&mut P, Option<Instant>),
+    now: fn(&P) -> Option<Instant>,
+}
+
 /// The transmit side of a [Server], and the host it sends to.
 struct Out<'a, P: PacketSink, K> {
     framer: TxFramer<'a, P::Framing>,
@@ -797,6 +958,9 @@ struct Out<'a, P: PacketSink, K> {
     to: Option<K>,
     /// The frame count of the session, while packets go elsewhere.
     host: FrameCtx,
+    /// [LimitWait] of the sink, once the server has holds.
+    #[cfg(feature = "lifecycle")]
+    limit: Option<Limit<P>>,
 }
 
 impl<'a, P: PacketSink, K> Out<'a, P, K> {
@@ -807,6 +971,8 @@ impl<'a, P: PacketSink, K> Out<'a, P, K> {
             sink,
             to: None,
             host: FrameCtx::default(),
+            #[cfg(feature = "lifecycle")]
+            limit: None,
         }
     }
 }
@@ -820,6 +986,9 @@ struct Scratch<'s> {
 /// What a received message left to do.
 enum Arrived<'m, K> {
     Nothing,
+    /// Nothing, and only the action of the whole device goes on (SRV-118).
+    #[cfg_attr(not(feature = "lifecycle"), expect(dead_code, reason = "of the holds"))]
+    Device,
     /// A request of the session.
     Request(&'m [u8]),
     /// The request whose turn it is, of those that wait (SRV-44).
@@ -832,8 +1001,8 @@ enum Arrived<'m, K> {
 struct Call<'r> {
     origin: CallContext,
     request: &'r [u8],
-    /// One of the bus (CBUS-3): the node takes the answer.
-    of_bus: bool,
+    /// Its reply stays in the scratch: of the bus (CBUS-3), whose node takes it, or a write of the holds.
+    reply_stays: bool,
 }
 
 /// Everything but the rx framer and scratch, so that a received message and scratch can be borrowed
@@ -847,16 +1016,29 @@ struct Ctx<'s, 'a, P: PacketSink, K> {
 impl<'a, P: SwitchTo<K>, K: SessionKey> Ctx<'_, 'a, P, K> {
     /// Takes a message to the link, and returns the request in it that is to be served now: not one that waits for
     /// its time (API-66), which is answered here.
-    fn receive<'m>(
+    fn receive<'m, B: WireWeaverApiBackend, Q: TimedRequests>(
         &mut self,
         host: K,
         kind: u8,
         message: &'m [u8],
-        timed: &mut impl TimedRequests,
+        timed: &mut Q,
+        backend: &mut B,
         scratch: &mut [u8],
     ) -> Option<&'m [u8]> {
         match self.link.handle_message_from(self.now, host, kind, message) {
             Some(Received::Data(request)) => {
+                if Q::HOLDS
+                    && let Some(answer) = timed.hold_arrived(
+                        request,
+                        self.link.connection(),
+                        self.now,
+                        backend.levels(),
+                        scratch,
+                    )
+                {
+                    self.answer(crate::request_priority(request), answer);
+                    return None;
+                }
                 match timed.arrived(request, self.link.connection(), scratch) {
                     None if timed.keep(request, self.link.connection()) => {}
                     None => return Some(request),
@@ -893,16 +1075,19 @@ impl<'a, P: SwitchTo<K>, K: SessionKey> Ctx<'_, 'a, P, K> {
     ) {
         // asked here, for a request of the bus borrows it while it runs
         let answers = bus.answers();
+        let of_device = Q::HOLDS && matches!(arrived, Arrived::Device);
         loop {
+            // a write of the holds, whose request is at the start of the reply scratch
+            let mut own = None;
             let call = match core::mem::replace(&mut arrived, Arrived::Nothing) {
                 Arrived::Reply(reply) => {
                     self.send_reply(reply.of(scratch.event));
                     continue;
                 }
                 // without a queue and a node nothing more: the one call of `serve` stays, not a loop around it
-                Arrived::Request(request) if !Q::QUEUES && !H::SERVES => {
+                Arrived::Request(request) if !Q::QUEUES && !H::SERVES && !Q::HOLDS => {
                     let call = self.of_session(request);
-                    self.serve::<B, H>(call, backend, medium, scratch, answers);
+                    self.serve::<B, Q, H>(call, backend, medium, scratch, answers);
                     return;
                 }
                 Arrived::Request(request) => self.of_session(request),
@@ -915,13 +1100,29 @@ impl<'a, P: SwitchTo<K>, K: SessionKey> Ctx<'_, 'a, P, K> {
                     // none, or its session is gone
                     _ => continue,
                 },
-                Arrived::Nothing => {
-                    if let Some(next) = bus.next(scratch.event) {
+                Arrived::Nothing | Arrived::Device => {
+                    if Q::HOLDS
+                        && let Some(write) =
+                            timed.own_write(self.now, backend.levels(), scratch.reply)
+                    {
+                        own = Some((write, timed.gate()));
+                        Call {
+                            origin: CallContext::local(),
+                            request: &[],
+                            reply_stays: true,
+                        }
+                    } else if Q::HOLDS && {
+                        // an action can have ended just now, and what waited for its level is due
+                        self.answer_dropped(timed, bus, scratch.reply, scratch.event);
+                        of_device
+                    } {
+                        break;
+                    } else if let Some(next) = bus.next(scratch.event) {
                         match next {
                             BusNext::Run(origin, request) => Call {
                                 origin,
                                 request,
-                                of_bus: true,
+                                reply_stays: true,
                             },
                             BusNext::Reply(reply) => {
                                 arrived = Arrived::Reply(InScratch::new(reply));
@@ -950,17 +1151,58 @@ impl<'a, P: SwitchTo<K>, K: SessionKey> Ctx<'_, 'a, P, K> {
                     }
                 }
             };
-            let of_bus = call.of_bus;
+            let of_bus = call.reply_stays;
+            let own_len = own.map_or(0, |(write, _)| write.request_len());
+            let (own_request, reply) = scratch.reply.split_at_mut(own_len);
+            let call = Call {
+                request: if own.is_some() {
+                    own_request
+                } else {
+                    call.request
+                },
+                ..call
+            };
             let parts = Scratch {
-                reply: &mut *scratch.reply,
+                reply,
                 event: &mut *scratch.event,
             };
-            let reply = self.serve::<B, H>(call, backend, medium, parts, answers);
+            // closed levels take the holds' own writes, and nothing else runs in between
+            if let Some((_, gate)) = own {
+                gate.set_own(true);
+            }
+            let reply = self.serve::<B, Q, H>(call, backend, medium, parts, answers);
+            if let Some((_, gate)) = own {
+                gate.set_own(false);
+            }
+            if let Some((write, _)) = own {
+                let (request, rest) = scratch.reply.split_at(write.request_len());
+                timed.written(write, request, rest.get(reply).unwrap_or_default());
+                continue;
+            }
             if H::SERVES && of_bus {
                 let reply = scratch.reply.get(reply).unwrap_or_default();
                 if let Some(reply) = bus.answered(reply, scratch.event) {
                     arrived = Arrived::Reply(InScratch::new(reply));
                 }
+            }
+        }
+    }
+
+    /// Answers the requests that waited for a level whose hold ended, those of the bus too: they never run (SRV-118).
+    fn answer_dropped<Q: TimedRequests, H: BusRequests<K>>(
+        &mut self,
+        timed: &mut Q,
+        bus: &mut H,
+        scratch: &mut [u8],
+        event_scratch: &mut [u8],
+    ) {
+        while let Some((dropped, answer)) =
+            timed.next_dropped(&mut |gone| bus.forget_if(gone), scratch)
+        {
+            if self.link.is_up() && self.link.connection() == dropped.connection {
+                self.answer(dropped.priority, answer);
+            } else if let Some(reply) = bus.dropped(dropped, answer, event_scratch) {
+                self.send_reply(reply);
             }
         }
     }
@@ -973,7 +1215,7 @@ impl<'a, P: SwitchTo<K>, K: SessionKey> Ctx<'_, 'a, P, K> {
                 .with_peer(peer)
                 .with_connection(self.link.connection()),
             request,
-            of_bus: false,
+            reply_stays: false,
         }
     }
 
@@ -988,8 +1230,8 @@ impl<'a, P: SwitchTo<K>, K: SessionKey> Ctx<'_, 'a, P, K> {
     }
 
     /// Serve one request: the events the backend's handlers send, then the reply. Returns where the reply to a
-    /// request of the bus is in the reply scratch, for the node. `answers` is [BusRequests::answers].
-    fn serve<B: WireWeaverApiBackend, H: BusRequests<K>>(
+    /// request of the bus, or to a write of the holds, is in the reply scratch. `answers` is [BusRequests::answers].
+    fn serve<B: WireWeaverApiBackend, Q: TimedRequests, H: BusRequests<K>>(
         &mut self,
         call: Call<'_>,
         backend: &mut B,
@@ -1031,7 +1273,7 @@ impl<'a, P: SwitchTo<K>, K: SessionKey> Ctx<'_, 'a, P, K> {
                 reply
             }
         };
-        if H::SERVES && call.of_bus {
+        if (H::SERVES || Q::HOLDS) && call.reply_stays {
             return crate::sub_range(base, size, reply).map_or(0..0, |(at, len)| at..at + len);
         }
         let priority = crate::request_priority(request);
@@ -1065,6 +1307,7 @@ impl<'a, P: SwitchTo<K>, K: SessionKey> Ctx<'_, 'a, P, K> {
 
     fn send_message(&mut self, priority: Priority, message: &[u8]) -> Result<(), SendError> {
         self.link.check_send(message.len())?;
+        self.link.check_time(self.now)?;
         self.write_to_host(DeviceLink::data_kind(), priority, message)?;
         self.link.on_data_written(self.now);
         Ok(())
@@ -1073,7 +1316,7 @@ impl<'a, P: SwitchTo<K>, K: SessionKey> Ctx<'_, 'a, P, K> {
     /// Sends a node its reply at once, after flushing what the session's host is still to get. The bus has no
     /// session, so packets then go to none.
     fn send_reply(&mut self, reply: BusReply<'_, K>) {
-        if self.link.is_transport_up() {
+        if self.link.is_transport_up() && self.link.check_time(self.now).is_ok() {
             // a write that failed took the transport down
             _ = self.write_reply(reply);
         }
@@ -1173,7 +1416,10 @@ impl<'a, P: SwitchTo<K>, K: SessionKey> Ctx<'_, 'a, P, K> {
             }
         };
         self.send_frame()?;
-        if self.out.sink.write_packet(&buf[..len]).is_err() {
+        let start = self.limit_wait();
+        let written = self.out.sink.write_packet(&buf[..len]);
+        self.waited(start);
+        if written.is_err() {
             warn!("write failed, transport down");
             self.link.on_transport_down();
             return Err(SendError::Transport);
@@ -1181,8 +1427,38 @@ impl<'a, P: SwitchTo<K>, K: SessionKey> Ctx<'_, 'a, P, K> {
         Ok(())
     }
 
+    /// Tells the medium until when it may block before a hold needs the server (SRV-118). What it returns goes to
+    /// [waited](Self::waited) after the write.
+    #[inline(always)]
+    fn limit_wait(&mut self) -> Option<Instant> {
+        #[cfg(feature = "lifecycle")]
+        if let Some(limit) = &self.out.limit
+            && let Some((holds, link)) = self.link.holds()
+        {
+            let start = (limit.now)(&self.out.sink);
+            let end = holds.write_end(link, start.unwrap_or(self.now));
+            (limit.wait)(&mut self.out.sink, end.at);
+            return start;
+        }
+        None
+    }
+
+    /// The write that began at `_start` is over.
+    #[inline(always)]
+    fn waited(&mut self, _start: Option<Instant>) {
+        #[cfg(feature = "lifecycle")]
+        if let Some(start) = _start
+            && let Some(limit) = &self.out.limit
+            && let Some(end) = (limit.now)(&self.out.sink)
+            && let Some((holds, link)) = self.link.holds()
+        {
+            holds.sent(link, start, end);
+        }
+    }
+
     /// Returns false if there was nothing to send.
     fn send_frame(&mut self) -> Result<bool, SendError> {
+        let start = self.limit_wait();
         let out = &mut *self.out;
         let Some((len, out_of_band)) = out.framer.flush_frame() else {
             return Ok(false);
@@ -1203,10 +1479,9 @@ impl<'a, P: SwitchTo<K>, K: SessionKey> Ctx<'_, 'a, P, K> {
         } else {
             Ok(())
         };
-        if ahead
-            .and_then(|()| out.sink.write_frame(frame, meta))
-            .is_err()
-        {
+        let written = ahead.and_then(|()| out.sink.write_frame(frame, meta));
+        self.waited(start);
+        if written.is_err() {
             warn!("write failed, transport down");
             self.link.on_transport_down();
             return Err(SendError::Transport);
@@ -1225,7 +1500,10 @@ impl<'a, P: SwitchTo<K>, K: SessionKey> Ctx<'_, 'a, P, K> {
             if !self.link.is_transport_up() {
                 return;
             }
-            match self.out.sink.write_urgent(None) {
+            let start = self.limit_wait();
+            let written = self.out.sink.write_urgent(None);
+            self.waited(start);
+            match written {
                 Ok(true) => {}
                 Ok(false) => return,
                 Err(_) => {
@@ -1307,6 +1585,13 @@ impl<P: SwitchTo<K>, K: SessionKey, L: LaterReplies<K>> BlockingMessageSink
             .send_message(event.priority(), event.bytes())
             .map_err(|e| {
                 warn!("MessageSink::send failed: {:?}", e);
+                if e == SendError::TooBig {
+                    warn!(
+                        "event of {} bytes is over the link's limit, dropped; for observed properties give \
+                         `poll_properties` a shorter `buf`",
+                        event.bytes().len()
+                    );
+                }
             })?;
         if event.priority().is_urgent() {
             self.flush().map_err(|e| {
@@ -1317,5 +1602,9 @@ impl<P: SwitchTo<K>, K: SessionKey, L: LaterReplies<K>> BlockingMessageSink
             })?;
         }
         Ok(())
+    }
+
+    fn max_message_len(&self) -> usize {
+        self.ctx.link.table().longest_message()
     }
 }

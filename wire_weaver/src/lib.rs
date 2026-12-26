@@ -21,6 +21,7 @@ pub mod forward;
 pub mod grow;
 #[doc(hidden)]
 pub mod handler;
+pub mod lifecycle;
 #[cfg(feature = "std")]
 pub mod observe;
 mod priority;
@@ -41,7 +42,7 @@ pub use call_context::{
 pub use context::{
     BlockingEventBuffer, BlockingEventOut, BlockingEventQueue, BlockingMessageSink, Context,
     EventBuffer, EventOut, EventQueue, EventWriter, MessageSink, NoSink, ReplyTo, Route, SendError,
-    SerializedEvent,
+    SerializedEvent, in_band_capacity,
 };
 pub use disconnect_reason::DisconnectReason;
 pub use embassy_sync::blocking_mutex::raw::{CriticalSectionRawMutex, NoopRawMutex, RawMutex};
@@ -119,6 +120,13 @@ pub trait WireWeaverAsyncApiBackend {
     /// request goes on as it is.
     fn global_into_mount<'b>(&self, request: &[u8], buf: &'b mut [u8]) -> Option<&'b [u8]> {
         _ = (request, buf);
+        None
+    }
+
+    /// The generated server, when its API declares a `#[lifecycle(..)]` or `#[safe(..)]` (SRV-118): `Some(&mut
+    /// self.server)`. `None`, the default: nothing can be held. Only a server with holds asks
+    /// (`ww_device::lifecycle`).
+    fn levels(&mut self) -> Option<&mut dyn lifecycle::Levels> {
         None
     }
 }
@@ -205,6 +213,13 @@ pub trait WireWeaverApiBackend {
     /// request goes on as it is.
     fn global_into_mount<'b>(&self, request: &[u8], buf: &'b mut [u8]) -> Option<&'b [u8]> {
         _ = (request, buf);
+        None
+    }
+
+    /// The generated server, when its API declares a `#[lifecycle(..)]` or `#[safe(..)]` (SRV-118): `Some(&mut
+    /// self.server)`. `None`, the default: nothing can be held. Only a server with holds asks
+    /// (`ww_device::lifecycle`).
+    fn levels(&mut self) -> Option<&mut dyn lifecycle::Levels> {
         None
     }
 }

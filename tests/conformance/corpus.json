@@ -1787,6 +1787,102 @@
       "note": "commit the whole API at a shared time (API-66)"
     },
     {
+      "name": "client_server.request.hold_take",
+      "type": "Request",
+      "value": {"seq": 0, "priority": 2, "context": null, "path_kind": {"Absolute": {"path": [3]}}, "kind": {"Extended": {"op": {"Hold": {"op": {"Take": {"token": 1234605616436508552, "time": 500, "who": "bench"}}}}}}},
+      "bytes": "8080808000403f0088776655443322118ce762656e63680501a1",
+      "gaps": {"dynamic": "ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)", "explain": "ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)", "python": "ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)", "c": "ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)"},
+      "note": "take a hold on [3] for 500 ms (SRV-118): op's bytes are those of a plain ExtendedKind, which has no length for the HoldOp in it"
+    },
+    {
+      "name": "client_server.request.hold_take_default",
+      "type": "Request",
+      "value": {"seq": 0, "priority": 2, "context": null, "path_kind": {"Absolute": {"path": [3]}}, "kind": {"Extended": {"op": {"Hold": {"op": {"Take": {"token": 1234605616436508552, "time": null, "who": ""}}}}}}},
+      "bytes": "8080808000403f00887766554433221100000391",
+      "gaps": {"dynamic": "ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)", "explain": "ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)", "python": "ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)", "c": "ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)"},
+      "note": "take a hold for the time of the API's author, without a name (SRV-118)"
+    },
+    {
+      "name": "client_server.request.hold_feed",
+      "type": "Request",
+      "value": {"seq": 0, "priority": 2, "context": null, "path_kind": {"Absolute": {"path": [3]}}, "kind": {"Extended": {"op": {"Hold": {"op": {"Feed": {"token": 1234605616436508552}}}}}}},
+      "bytes": "8080808000403f0188776655443322110191",
+      "gaps": {"dynamic": "ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)", "explain": "ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)", "python": "ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)", "c": "ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)"},
+      "note": "a sign of life (SRV-118)"
+    },
+    {
+      "name": "client_server.request.hold_values",
+      "type": "Request",
+      "value": {"seq": 0, "priority": 2, "context": null, "path_kind": {"Absolute": {"path": [3]}}, "kind": {"Extended": {"op": {"Hold": {"op": {"Values": {"token": 1234605616436508552, "writes": [{"path": [0], "value": [1]}, {"path": [1, 300], "value": [136, 19]}]}}}}}}},
+      "bytes": "8080808000403f0288776655443322110001111cd4881322053203a1",
+      "gaps": {"dynamic": "ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)", "explain": "ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)", "python": "ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)", "c": "ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)"},
+      "note": "the holder's own values, applied in the order of the list; each value as in a plain write (SRV-118)"
+    },
+    {
+      "name": "client_server.request.hold_end_lost",
+      "type": "Request",
+      "value": {"seq": 0, "priority": 2, "context": null, "path_kind": {"Absolute": {"path": [3]}}, "kind": {"Extended": {"op": {"Hold": {"op": {"End": {"token": 1234605616436508552, "how": "Lost"}}}}}}},
+      "bytes": "8080808000403f03887766554433221110010391",
+      "gaps": {"dynamic": "ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)", "explain": "ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)", "python": "ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)", "c": "ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)"},
+      "note": "a hub says the holder is gone (SRV-118)"
+    },
+    {
+      "name": "client_server.request.hold_describe",
+      "type": "Request",
+      "value": {"seq": 0, "priority": 2, "context": null, "path_kind": {"Absolute": {"path": [3]}}, "kind": {"Extended": {"op": {"Hold": {"op": "Describe"}}}}},
+      "bytes": "8080808000403f0411",
+      "gaps": {"dynamic": "ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)", "explain": "ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)", "python": "ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)", "c": "ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)"},
+      "note": "what the level does at each event and who holds it (SRV-118)"
+    },
+    {
+      "name": "client_server.request.extended_unknown",
+      "type": "Request",
+      "value": {"seq": 0, "priority": 2, "context": null, "path_kind": {"Absolute": {"path": [3]}}, "kind": {"Extended": {"op": "<unknown 1000>"}}},
+      "bytes": "8080808000403f8df121",
+      "gaps": {"dynamic": "ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)", "explain": "ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)", "python": "ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)", "c": "ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)"},
+      "note": "a request kind of a newer version (SRV-118): kind 15 is the escape for new ones, refused as not supported"
+    },
+    {
+      "name": "client_server.hold.granted",
+      "type": "HoldGranted",
+      "value": {"time": 500},
+      "bytes": "ce70",
+      "gaps": {"dynamic": "ww_client_server's HoldGranted is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)", "explain": "ww_client_server's HoldGranted is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)", "python": "ww_client_server's HoldGranted is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)", "c": "ww_client_server's HoldGranted is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)"},
+      "note": "answer to Take: the hold time in force (SRV-118)"
+    },
+    {
+      "name": "client_server.hold.held",
+      "type": "HoldState",
+      "value": "Held",
+      "bytes": "00",
+      "gaps": {"dynamic": "ww_client_server's HoldState is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)", "explain": "ww_client_server's HoldState is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)", "python": "ww_client_server's HoldState is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)", "c": "ww_client_server's HoldState is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)"},
+      "note": "answer to Feed: the hold is open (SRV-118)"
+    },
+    {
+      "name": "client_server.hold.ended",
+      "type": "HoldState",
+      "value": {"Ended": {"record": {"event": "Lost", "who": "bench", "ago": 1500, "progress": "Done", "failed": [{"path": [1, 300], "declared": true, "error": {"err_seq": 2, "kind": "OperationNotSupported"}}], "more": 0}}},
+      "bytes": "101062656e63688b5c101cd48200120511511a",
+      "gaps": {"dynamic": "ww_client_server's HoldState is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)", "explain": "ww_client_server's HoldState is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)", "python": "ww_client_server's HoldState is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)", "c": "ww_client_server's HoldState is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)"},
+      "note": "answer to Feed after the hold ended: what the device did, with a write that failed (SRV-118)"
+    },
+    {
+      "name": "client_server.hold.values_kept",
+      "type": "ValuesKept",
+      "value": {"kept": 3, "refused": [{"index": 1, "error": {"err_seq": 81, "kind": "Overloaded"}}], "more": 2},
+      "bytes": "3019a112012041",
+      "gaps": {"dynamic": "ww_client_server's ValuesKept is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)", "explain": "ww_client_server's ValuesKept is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)", "python": "ww_client_server's ValuesKept is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)", "c": "ww_client_server's ValuesKept is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)"},
+      "note": "answer to Values: an error for each write refused, and how many more did not fit the list (SRV-118)"
+    },
+    {
+      "name": "client_server.hold.description",
+      "type": "HoldDescription",
+      "value": {"terms": {"required": true, "keep_going": false, "time": 500, "time_max": 1000, "without_host": "Stop"}, "holder": "bench", "last": null, "values": [{"event": "Lost", "path": [0], "value": [0]}]},
+      "bytes": "808ce78df100018062656e63680010000001115156",
+      "gaps": {"dynamic": "ww_client_server's HoldDescription is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)", "explain": "ww_client_server's HoldDescription is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)", "python": "ww_client_server's HoldDescription is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)", "c": "ww_client_server's HoldDescription is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)"},
+      "note": "answer to Describe: terms, holder, and the declared values by event (SRV-118)"
+    },
+    {
       "name": "client_server.event.stream_data_path",
       "type": "Event",
       "value": {"seq": 0, "result": {"Ok": {"StreamData": {"path": [7, 300], "data": [1, 2]}}}},

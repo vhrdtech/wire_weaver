@@ -161,6 +161,17 @@ pub trait TestProcessEventsAsync {
         None
     }
 
+    /// The device's holds (SRV-118): with them, its link answers a program that takes one. `None`, the default: it
+    /// refuses them, as a device without does.
+    fn holds(&self) -> Option<&'static dyn ww_device::lifecycle::HoldTable> {
+        None
+    }
+
+    /// The server's levels, see `WireWeaverAsyncApiBackend::levels`. `None` by default.
+    fn levels(&mut self) -> Option<&mut dyn wire_weaver::lifecycle::Levels> {
+        None
+    }
+
     /// A global trait path into a module the server serves in process (SRV-82): see
     /// `WireWeaverAsyncApiBackend::global_into_mount`. `None` by default.
     fn global_into_mount<'b>(&self, request: &[u8], buf: &'b mut [u8]) -> Option<&'b [u8]> {
@@ -286,6 +297,10 @@ impl<O: BlockingEventOut> BlockingEventOut for Recorder<'_, O> {
         self.sent.push((event, r));
         r
     }
+
+    fn max_message_len(&self) -> usize {
+        self.out.max_message_len()
+    }
 }
 
 /// Keeps the events sent through it, each send gives what the same send of the other server of a [Twin] gave.
@@ -319,7 +334,7 @@ pub struct TestDevice {
     #[cfg(feature = "local_socket")]
     usb_sim: Option<wire_weaver_client::usb_sim::UsbSimControl>,
     drop_requests: Arc<AtomicBool>,
-    filter: Arc<Mutex<Option<RequestFilter>>>,
+    filter: Filter,
     to_device: mpsc::UnboundedSender<Vec<u8>>,
     /// [TestDevice::slow_requests], µs
     slow: Arc<std::sync::atomic::AtomicU64>,
@@ -540,6 +555,14 @@ trait Process {
         None
     }
 
+    fn holds(&self) -> Option<&'static dyn ww_device::lifecycle::HoldTable> {
+        None
+    }
+
+    fn levels(&mut self) -> Option<&mut dyn wire_weaver::lifecycle::Levels> {
+        None
+    }
+
     fn global_into_mount<'b>(&self, request: &[u8], buf: &'b mut [u8]) -> Option<&'b [u8]> {
         _ = (request, buf);
         None
@@ -599,6 +622,14 @@ impl<S: TestProcessEventsAsync> Process for AsyncServer<S> {
 
     fn shared_clock(&self) -> Option<SharedClock> {
         self.0.shared_clock()
+    }
+
+    fn holds(&self) -> Option<&'static dyn ww_device::lifecycle::HoldTable> {
+        self.0.holds()
+    }
+
+    fn levels(&mut self) -> Option<&mut dyn wire_weaver::lifecycle::Levels> {
+        self.0.levels()
     }
 
     fn global_into_mount<'b>(&self, request: &[u8], buf: &'b mut [u8]) -> Option<&'b [u8]> {
@@ -869,7 +900,7 @@ fn start_with<S: Process + Send + 'static>(
     let links_out = links.clone();
     #[cfg(feature = "local_socket")]
     let mut usb_sim = None;
-    let filter = Arc::new(Mutex::new(None));
+    let filter = Filter::default();
     let (to_device, from_test) = mpsc::unbounded_channel::<Vec<u8>>();
     let slow = Arc::new(std::sync::atomic::AtomicU64::new(0));
     let (hold, held_until) = watch::channel(false);
@@ -1021,6 +1052,11 @@ async fn serve<S: Process, Rx: ww_device::MessageRx<Key: ww_device::SessionKey>>
     from_test: mpsc::UnboundedReceiver<Vec<u8>>,
     links: Links,
 ) {
+    let rx = FilteredRx {
+        rx,
+        filter: backend.filter.clone(),
+        passed: false,
+    };
     let mut scratch = [0u8; MAX_MESSAGE_LEN];
     let mut event_scratch = [0u8; MAX_MESSAGE_LEN];
     let server = ww_device::Server::new(
@@ -1032,13 +1068,21 @@ async fn serve<S: Process, Rx: ww_device::MessageRx<Key: ww_device::SessionKey>>
         &mut event_scratch,
     )
     .with_medium(medium);
-    match backend.server.shared_clock() {
-        Some(shared) => {
+    match (backend.server.shared_clock(), backend.server.holds()) {
+        (None, Some(holds)) => {
+            run(server.with_lifecycle(holds), backend, from_test, links).await;
+        }
+        (Some(shared), Some(holds)) => {
+            let mut queue = AtQueue::<AT_SLOTS>::new();
+            let server = server.with_timed(&mut queue, || shared());
+            run(server.with_lifecycle(holds), backend, from_test, links).await;
+        }
+        (Some(shared), None) => {
             let mut queue = AtQueue::<AT_SLOTS>::new();
             let server = server.with_timed(&mut queue, || shared());
             run(server, backend, from_test, links).await;
         }
-        None => run(server, backend, from_test, links).await,
+        (None, None) => run(server, backend, from_test, links).await,
     }
 }
 
@@ -1099,13 +1143,73 @@ async fn run<
     }
 }
 
+/// What [TestDevice::filter_requests] set.
+type Filter = Arc<Mutex<Option<RequestFilter>>>;
+
+/// The device's receive side behind the test's filter: in front of the server, which answers some requests (a hold)
+/// without asking the backend.
+struct FilteredRx<Rx> {
+    rx: Rx,
+    filter: Filter,
+    /// The filter let the current message through: it can be waited for again before it is consumed
+    passed: bool,
+}
+
+impl<Rx: ww_device::MessageRx> ww_device::MessageRx for FilteredRx<Rx> {
+    type Error = Rx::Error;
+    type Key = Rx::Key;
+
+    async fn wait_message(&mut self) -> Result<(), Self::Error> {
+        loop {
+            self.rx.wait_message().await?;
+            let dropped = !self.passed
+                && self.rx.message().is_some_and(|(_, kind, request)| {
+                    kind == ww_device::ww_link::Kind::Data0 as u8
+                        && self.filter.locked().as_mut().is_some_and(|f| f(request))
+                });
+            if !dropped {
+                self.passed = true;
+                return Ok(());
+            }
+            self.rx.consume();
+        }
+    }
+
+    fn message(&self) -> Option<(Self::Key, u8, &[u8])> {
+        self.rx.message()
+    }
+
+    fn addressed(&self) -> ww_device::Addressed {
+        self.rx.addressed()
+    }
+
+    fn consume(&mut self) {
+        self.passed = false;
+        self.rx.consume();
+    }
+
+    async fn wait_connected(&mut self) {
+        self.rx.wait_connected().await;
+    }
+
+    fn reset(&mut self) {
+        self.passed = false;
+        self.rx.reset();
+    }
+
+    fn max_message_len(&self) -> usize {
+        self.rx.max_message_len()
+    }
+}
+
 struct TestBackend<S> {
     server: S,
     slow: Arc<std::sync::atomic::AtomicU64>,
     hold: watch::Receiver<bool>,
     holding: watch::Sender<bool>,
     drop_requests: Arc<AtomicBool>,
-    filter: Arc<Mutex<Option<RequestFilter>>>,
+    /// For the receive side, see [FilteredRx]
+    filter: Filter,
     version: FullVersion<'static>,
 }
 
@@ -1134,11 +1238,6 @@ impl<S: Process> WireWeaverAsyncApiBackend for TestBackend<S> {
         if slow > 0 {
             tokio::time::sleep(std::time::Duration::from_micros(slow)).await;
         }
-        if let Some(filter) = self.filter.locked().as_mut()
-            && filter(data)
-        {
-            return Ok(&[]);
-        }
         self.server
             .process(origin, out, medium, data, scratch)
             .await
@@ -1150,6 +1249,10 @@ impl<S: Process> WireWeaverAsyncApiBackend for TestBackend<S> {
 
     fn global_into_mount<'b>(&self, request: &[u8], buf: &'b mut [u8]) -> Option<&'b [u8]> {
         self.server.global_into_mount(request, buf)
+    }
+
+    fn levels(&mut self) -> Option<&mut dyn wire_weaver::lifecycle::Levels> {
+        self.server.levels()
     }
 }
 

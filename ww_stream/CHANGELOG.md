@@ -2,8 +2,17 @@
 
 ## Unreleased
 
+### Fixes
+
+- Observed values of an update the link did not take go with the next one, counted as missed only when late (SRV-118).
+- `ObserveTable::next_wake` pauses 10 ms to 1 s after refused updates, instead of returning now (SRV-118).
+- `Window::poll_query` repeats a `Query` once per interval until the host is heard, also with nothing in flight (SRV-118).
+
 ### Features
 
+- `Selecting::limit_event_len` and `Round::refused`: a value too long for the link is dropped, alone (SRV-118).
+- `ElementTable::next_wake` and `end_refused`: pause before a refused end of an element is told again (SRV-118).
+- `ObserveTable::link_up`: a host is back, no more pause (SRV-118).
 - `rx::Receiver::poll_at`: when `poll` next has something to send, for a loop that sleeps (CLT-127).
 
 ### Changed

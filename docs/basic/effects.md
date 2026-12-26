@@ -38,6 +38,7 @@ limits therefore has the effect `edit`, and calling `set_output` has the effect 
 | `actuate`     | switches power or outputs, or moves something: a rail, a relay, a motor, an LED       |
 | `reset`       | reboots the device or drops the link                                                  |
 | `job`         | starts work that outlives the call: a capture, a scan, an update                      |
+| `unprotect`   | turns a protection off: a level may go on without its host                            |
 
 Pick every effect that applies. Saving a setting to flash is `persist`, and a factory reset is
 `persist, destructive`.

@@ -1,0 +1,11 @@
+error[E0599]: no method named `motor_lifecycle` found for mutable reference `&mut Server` in the current scope
+  --> tests/ui/lifecycle_accessor_missing.rs:37:5
+   |
+37 | /     wire_weaver::ww_codegen!(
+38 | |         lifecycle_api :: Bench for super::Server,
+39 | |         server = true, no_alloc = true, use_async = false,
+40 | |         property_model = "_=value_on_changed",
+41 | |     );
+   | |_____^ method not found in `&mut Server`
+   |
+   = note: this error originates in the macro `wire_weaver::ww_codegen` (in Nightly builds, run with -Z macro-backtrace for more info)

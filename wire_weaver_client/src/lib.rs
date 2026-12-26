@@ -62,6 +62,8 @@ pub use client::dynamic::{
     DynMultiArgs, DynMultiValue, DynResource, DynResourceKind, DynSink, DynStream, DynWalked,
     PathStep, parse_path,
 };
+pub use client::hold::state::{HoldLoss, HoldLost};
+pub use client::hold::{Hold, PreparedHold, PreparedHoldOp};
 pub use client::introspect::{Introspect, cache_introspection, decode_introspection, inline_known};
 pub use client::keyed::{KEY_CACHE_ENTRIES_MAX, KeyStream, Keyed};
 pub use client::mount::{MountSlot, MountView};
@@ -170,11 +172,13 @@ pub use ww_tap;
 pub use ww_version;
 
 pub mod internal {
+    pub use crate::client::hold::clock::now as hold_now;
     pub use crate::device_info::ConnectionInfo;
     #[cfg(feature = "hub")]
     pub use crate::event_loop::command::GaveBack;
     pub use crate::event_loop::command::{
-        Adopted, Command, ForwardSink, Forwarded, LoopbackParams, TestProgress,
+        Adopted, Command, ForwardCheck, ForwardSink, ForwardTag, Forwarded, LoopbackParams,
+        TestProgress,
     };
     pub use crate::tracing::TraceEvent;
 }

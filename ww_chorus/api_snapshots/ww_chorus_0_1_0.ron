@@ -1,7 +1,7 @@
 // ww_chorus 0.1.0 traits and types, saved by `ww api save`.
 // Do not edit, bump the crate version and save a new snapshot instead.
-// shrink_wrap sha256: 4472c3cbd186d5d41d2d6e8bc22bef295765f55f57a1ae50c145184e9ee5f51b
-(magic: 2837124336, ww_self_version: (major: 0, minor: 17, patch: 0), root: (docs: [
+// shrink_wrap sha256: ad2fb5fc841343672bd926a5326f6bb678e897b7b9f946cfab75f95781596455
+(magic: 2837124336, ww_self_version: (major: 0, minor: 18, patch: 0), root: (docs: [
     "Chorus, the bus API on ww_link\'s Data1: a [ChorusMessage] is a request to every node, a group or one node, a",
     "node\'s reply to one, or a node\'s own publication. The bus address (source, destination, priority) travels in the",
     "medium\'s own header, so the message carries none of it.",
@@ -861,7 +861,7 @@
     Some((line: 1, revision: 0)),
     None,
     Some((line: 1, revision: 0)),
-    Some((line: 3, revision: 1)),
+    Some((line: 3, revision: 2)),
     Some((line: 1, revision: 0)),
     Some((line: 1, revision: 0)),
 ]), settings: None, moved_types: None, detail: None, short_name: None, bus: None)

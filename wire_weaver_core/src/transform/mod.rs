@@ -1,4 +1,4 @@
-mod api;
+pub(crate) mod api;
 mod bus;
 mod cfg;
 mod crate_walker;
@@ -6,6 +6,7 @@ mod effects;
 mod errors;
 mod inlined;
 mod keyed;
+mod lifecycle;
 mod macro_cache;
 mod markers;
 mod meta;

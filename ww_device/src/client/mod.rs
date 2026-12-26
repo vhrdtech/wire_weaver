@@ -32,6 +32,8 @@ pub mod check;
 )]
 mod client;
 mod error;
+#[cfg(feature = "lifecycle")]
+pub mod hold;
 #[cfg_attr(
     not(any(test, feature = "client-streams")),
     expect(dead_code, reason = "streams and sinks use the rest")

@@ -37,6 +37,15 @@ framer-keyed = []
 # requests at a shared time (API-66): qemu-staged needs them, qemu-flash-staged-link is weighed with and without; the
 # flash and dispatch budgets build without them, as a firmware with no shared clock does
 timed = ["ww_device/timed"]
+# holds on trait levels (SRV-118): qemu-flash-holds is weighed without the feature, with it and no declaration, and with
+# levels that can be held; `holds-five` has five levels instead of one,
+# `holds-no-values` no room for the holder's own values
+holds = ["ww_device/lifecycle"]
+holds-declared = ["holds"]
+holds-five = []
+holds-no-values = []
+# the async server instead of the blocking one
+holds-async = []
 # a Chorus node (CBUS-3): qemu-chorus needs it, qemu-flash-chorus-link is weighed without it and with it
 chorus = ["ww_device/chorus"]
 # qemu-flash-chorus-link without link sessions: a device that serves Chorus only
@@ -552,6 +561,14 @@ bench = false
 [[bin]]
 name = "qemu-flash-staged16"
 path = "src/bin/flash_staged16.rs"
+test = false
+doctest = false
+bench = false
+
+# holds on trait levels (SRV-118): `fw_budget --holds` (`just holds-budget`)
+[[bin]]
+name = "qemu-flash-holds"
+path = "src/bin/flash_holds.rs"
 test = false
 doctest = false
 bench = false

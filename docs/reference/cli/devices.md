@@ -2,9 +2,9 @@
 level: advanced
 ---
 
-# `ww list`, `ww introspect` and `ww call`
+# `ww list`, `ww introspect`, `ww call`, `ww lifecycle` and `ww hold`
 
-These three commands find a device, show what it offers, and use it. None of them needs code that was generated for
+These commands find a device, show what it offers, and use it. None of them needs code that was generated for
 the API: `introspect` and `call` build everything from the [[introspection]] data that the device sends.
 
 ## `ww list` { #ww-list }
@@ -174,4 +174,62 @@ method's `Err` is printed as an error, with exit code 1:
 
 ```text title="ww call --help"
 --8<-- "docs/generated/cli/call.txt"
+```
+
+## `ww lifecycle` { #ww-lifecycle }
+
+`ww lifecycle show` prints for each [[trait level]] what the device writes when a hold is closed or lost, when it goes
+down and when it starts. It also prints the terms of the hold, the program that has it, and how the last one ended, with
+the writes that failed. It takes no hold.
+
+A level without a declaration under a held one is shown as covered by that hold. A level that drives something and
+declares nothing is shown as such. `--json` prints the same as JSON.
+
+```sh
+ww lifecycle show                  # every level
+ww lifecycle show motor            # one level and what is under it
+ww lifecycle show 'supply[1]'      # an element of an array, quoted for the shell
+```
+
+`ww lifecycle test` tries the protection. It takes the hold, moves the outputs away from their safe values, stops the
+signs of life and compares what the device did with what it promised for `lost`. A bool is moved by inverting it,
+anything else needs `--set`.
+
+**It drives outputs.** It asks at a terminal first, and refuses without one unless `--yes` is given. The outputs are
+left in their safe state. The exit code is 1 when a promise is broken or could not be proven.
+
+`DEVICE` is the device's serial number or hub key. It is left out when a flag, a variable or `ww.toml` selects the
+device, and refused next to a selection of another one. The same holds for `ww hold`.
+
+```sh
+ww lifecycle test 0B135A01 motor --set speed_target=100
+ww --websocket ws://127.0.0.1:8080/ww lifecycle test motor
+```
+
+```text title="ww lifecycle --help"
+--8<-- "docs/generated/cli/lifecycle.txt"
+```
+
+```text title="ww lifecycle show --help"
+--8<-- "docs/generated/cli/lifecycle_show.txt"
+```
+
+```text title="ww lifecycle test --help"
+--8<-- "docs/generated/cli/lifecycle_test.txt"
+```
+
+## `ww hold` { #ww-hold }
+
+`ww hold [DEVICE] LEVEL -- CMD` runs any program under a hold, so that a shell script or an old tool is protected too.
+`ww` takes no [[claim]] with the hold, so that the program can write the
+level. `ww` gives the signs of life while the program runs. It ends the hold as closed when the program exits with code 0, and
+as lost otherwise, then exits with the program's code. SIGTERM and SIGHUP sent to `ww` are passed on to the
+program. When `ww` itself dies, the device acts after the hold time.
+
+```sh
+ww hold 0B135A01 motor -- ./sweep.sh
+```
+
+```text title="ww hold --help"
+--8<-- "docs/generated/cli/hold.txt"
 ```

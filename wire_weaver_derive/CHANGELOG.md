@@ -12,6 +12,9 @@
 
 ### Features
 
+- `ww_codegen!(.., hold_elements = K)`: elements of each array of levels that can be held, 4 by default (SRV-118).
+- Each `#[safe(..)]` value is a const beside its trait: a wrong type or value does not compile (API-85).
+- `#[lifecycle(..)]` on levels and `#[safe(..)]` on properties; a hold without `time` is a compile error (API-85).
 - `ww_codegen!(bus_api :: Bus for BusName, client = "embedded_bus")`: a node of a bus calls other nodes (CLT-130).
 - `#[ww_api_root(own_definitions = "left_out")]` leaves the API crate's own definitions out of introspection data (INT-31).
 - `type_bundle!(crate::path::Type)`: an expression with the bundle of one struct or enum (EVO-114).

@@ -33,6 +33,7 @@ pub use ww_link::uart::{
 
 use crate::blocking;
 use crate::server::{Clock, Server};
+use crate::time::Instant;
 use crate::transport::{FramedRx, FramedTx, PacketSink, PacketSource, StreamSink, StreamSource};
 use crate::{LinkConfig, RxBuffer};
 
@@ -188,6 +189,16 @@ impl<W: BlockingWrite> blocking::PacketSink for BlockingUartSink<W> {
             }
             self.line.write_all(&self.chunk[..len])?;
         }
+    }
+}
+
+impl<W: blocking::LimitWait> blocking::LimitWait for BlockingUartSink<W> {
+    fn limit_wait(&mut self, until: Option<Instant>) {
+        self.line.limit_wait(until);
+    }
+
+    fn now(&self) -> Option<Instant> {
+        self.line.now()
     }
 }
 

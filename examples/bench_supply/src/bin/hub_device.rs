@@ -5,13 +5,18 @@
 //! Run directly by a pytest fixture (`WW_RUNTIME_DIR` set to a private temp dir, killed at teardown): every
 //! client connects with `connect(hub_device=DEVICE_KEY)`, never starting a hub of its own.
 
-use bench_supply::{DEVICE_KEY, DEVICE_PATH, Server};
+use bench_supply::{ChannelHolds, DEVICE_KEY, DEVICE_PATH, Server};
+
+// --8<-- [start:holds]
+/// Who holds which channel.
+static HOLDS: ChannelHolds = ChannelHolds::new();
+// --8<-- [end:holds]
 
 fn main() {
     // registered in this process, reached by the hub as `inproc:bench-supply` (ww_hub's device.rs config_for)
     let _device = tests_common::start_device_async(
         DEVICE_PATH,
-        Server::new(),
+        Server::with_holds(&HOLDS),
         bench_supply_api::BENCH_SUPPLY_FULL_GID,
         bench_supply_api::BENCH_SUPPLY_WIRE_VERSION,
         tests_common::api!(bench_supply::api_impl),

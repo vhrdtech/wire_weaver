@@ -2,8 +2,8 @@ use crate::{
     ApiBundleOwned, ApiItemKindOwned, ApiItemOwned, ApiLevelLocationOwned, ApiLevelOwned,
     ArgumentOwned, Batching, ClaimMode, Delivery, Effects, ErrorVariantOwned, FieldOwned,
     FieldsOwned, FlowControl, GenericArgOwned, GenericParamOwned, ItemEnumOwned,
-    ItemStructExtraOwned, ItemStructOwned, Length, MarkerDefOwned, Multiplicity, PropertyAccess,
-    Repr, TypeLocationOwned, TypeOwned,
+    ItemStructExtraOwned, ItemStructOwned, Length, LifecycleDeclOwned, MarkerDefOwned,
+    Multiplicity, PropertyAccess, Repr, SafeDeclOwned, TypeLocationOwned, TypeOwned,
 };
 use anyhow::{Result, anyhow, bail};
 use shrink_wrap::{ElementSize, UNib32};
@@ -105,6 +105,24 @@ impl ApiItemOwned {
     /// A `#[staged]` property (API-66): a write to it waits for a commit.
     pub fn is_staged(&self) -> bool {
         self.meta.as_ref().is_some_and(|m| m.staged)
+    }
+
+    /// What the level of this `ww_impl!` does without its host (API-85): `#[lifecycle(..)]` on it, else on its trait's
+    /// definition. `None` for an item of another kind and for a level that declares nothing.
+    pub fn lifecycle<'i>(&'i self, bundle: &'i ApiBundleOwned) -> Option<&'i LifecycleDeclOwned> {
+        let ApiItemKindOwned::Trait { trait_idx, .. } = &self.kind else {
+            return None;
+        };
+        let own = self.meta.as_ref().and_then(|m| m.lifecycle.as_ref());
+        own.or_else(|| match bundle.traits.get(trait_idx.0 as usize)? {
+            ApiLevelLocationOwned::InLine { level, .. } => level.meta.as_ref()?.lifecycle.as_ref(),
+            _ => None,
+        })
+    }
+
+    /// `#[safe(..)]` of a property (API-85).
+    pub fn safe(&self) -> Option<&SafeDeclOwned> {
+        self.meta.as_ref()?.safe.as_ref()
     }
 
     /// `#[label(..)]` of the item, of element `index` for a resource array (`None`: the first one, as for a flat

@@ -257,11 +257,11 @@ check-core:
     # check ww_device with features used on embedded targets
     @cargo check -p ww_device --features=defmt,embassy-time,timed
     @cargo check -p ww_device --features=defmt,embassy-time,timed,chorus
-    @cargo check -p ww_device --features=defmt,embassy-time,timed,chorus,urgent,waiting
+    @cargo check -p ww_device --features=defmt,embassy-time,timed,chorus,urgent,waiting,lifecycle
     @cargo check -p ww_device --features=defmt,embassy-net,ws,udp
     # firmware's client: its routes, and a bus node that asks others, on a core without compare-and-swap (CLT-127, CLT-130)
     @cargo check -p ww_device -p ww_stream --features ww_device/client-streams,ww_device/embassy-time,ww_device/defmt,portable-atomic/critical-section --target thumbv6m-none-eabi
-    @cargo check -p ww_device --features client,chorus,embassy-time,defmt --target thumbv6m-none-eabi
+    @cargo check -p ww_device --features client,chorus,lifecycle,embassy-time,defmt --target thumbv6m-none-eabi
     # the sensor packet example as the node's firmware builds it: no_std, no allocator
     @cargo check -p sensor_packet --no-default-features --target thumbv6m-none-eabi
 
@@ -444,6 +444,8 @@ book-budgets:
     git log -1 --format='commit %h of %cd' --date=format:'%-d %b %Y' > docs/generated/measured/detail_commit.txt
     just staged-budget > docs/generated/measured/staged.txt
     git log -1 --format='commit %h of %cd' --date=format:'%-d %b %Y' > docs/generated/measured/staged_commit.txt
+    just holds-budget > docs/generated/measured/holds.txt
+    git log -1 --format='commit %h of %cd' --date=format:'%-d %b %Y' > docs/generated/measured/holds_commit.txt
     just chorus-budget > docs/generated/measured/chorus.txt
     git log -1 --format='commit %h of %cd' --date=format:'%-d %b %Y' > docs/generated/measured/chorus_commit.txt
     just client-budget > docs/generated/measured/client.txt
@@ -554,6 +556,12 @@ detail-budget *args:
 [working-directory('examples_mcu/fw_budget')]
 staged-budget *args:
     cargo run -q --release -- --staged {{ args }}
+
+# Holds on trait levels (SRV-118) on Cortex-M0+ at `fw-z` and `fw-3`: flash and static memory of a level that can be held,
+# and of the feature `lifecycle` without a declaration
+[working-directory('examples_mcu/fw_budget')]
+holds-budget *args:
+    cargo run -q --release -- --holds {{ args }}
 
 # A Chorus node on CAN (CBUS-3) on Cortex-M0+ at `fw-z` and `fw-3`: flash, and the instructions and stack of each
 # message, under QEMU; `--qemu-host HOST` runs QEMU there

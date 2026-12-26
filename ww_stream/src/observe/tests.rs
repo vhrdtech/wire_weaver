@@ -1286,3 +1286,273 @@ fn element_tables_init_in_place() {
     );
     assert!(element_for(tables, &ww_client_server::resource_path([3])).is_some());
 }
+
+/// One poll whose update the link does not take: the slots it would have carried.
+fn poll_refused(table: &mut ObserveTable, desc: &LevelDesc<'_>, now: u64) -> Vec<usize> {
+    let mut due = vec![Due::EMPTY; table.len()];
+    let mut marks = vec![Mark::NONE; table.len()];
+    let plan = table.plan(now, &LIMITS, &mut due);
+    let mut sel = plan.selection(desc, 4, 1024, &mut marks);
+    for k in plan.edf() {
+        assert!(sel.offer(k, Some(4)), "budget for slot {k}");
+    }
+    let chosen = (0..table.len()).filter(|k| sel.is_chosen(*k)).collect();
+    table.commit(&plan, &sel, now, None);
+    chosen
+}
+
+/// The missed count the next update carries, without sending one.
+fn missed(table: &mut ObserveTable, now: u64) -> Option<u32> {
+    let mut due = vec![Due::EMPTY; table.len()];
+    table.plan(now, &LIMITS, &mut due).missed().map(|m| m.0)
+}
+
+/// An on-change value whose update was refused goes with the next one the link takes, once, in every mode that
+/// sends changes. Sent later by less than its `min` it is late, not missed.
+#[test]
+fn refused_change_goes_again() {
+    let or_beat = ObserveMode::OnChangeOrBeat {
+        min: Micros::new(UNib32(20_000)),
+        max: Micros::new(UNib32(3_600_000_000)),
+    };
+    for mode in [on_change(20_000), or_beat] {
+        let mut t = ObserveTable::<[Slot; 3]>::new();
+        apply(&mut t, &DESC, &[entry(1, mode)], false, None).unwrap();
+        assert_eq!(poll(&mut t, &DESC, 0, |_| 4).0, [0]);
+        let now = 1_000_000;
+        t.mark_changed(0);
+        assert_eq!(poll_refused(&mut t, &DESC, now), [0]);
+        assert_eq!(missed(&mut t, now + 10_000), None, "late, not missed");
+        assert_eq!(poll(&mut t, &DESC, now + 10_000, |_| 4).0, [0]);
+        // once
+        assert!(poll(&mut t, &DESC, now + 100_000, |_| 4).0.is_empty());
+    }
+}
+
+/// The first value after `Observe` is not lost with its update either.
+#[test]
+fn refused_first_value_goes_again() {
+    let mut t = ObserveTable::<[Slot; 3]>::new();
+    let modes = [entry(1, on_change(1_000)), entry(3, periodic(1_000_000))];
+    apply(&mut t, &DESC, &modes, false, None).unwrap();
+    assert_eq!(poll_refused(&mut t, &DESC, 0), [0, 1]);
+    assert_eq!(poll(&mut t, &DESC, 10_000, |_| 4).0, [0, 1]);
+    // the periodic one stays on its grid
+    assert!(poll(&mut t, &DESC, 999_999, |_| 4).0.is_empty());
+    assert_eq!(poll(&mut t, &DESC, 1_000_000, |_| 4).0, [1]);
+}
+
+/// Refused again and again: an on-change value counts as missed once, from its `min` on, a periodic one for every
+/// period it fell behind.
+#[test]
+fn refused_sends_are_counted_like_late_ones() {
+    let mut t = ObserveTable::<[Slot; 3]>::new();
+    apply(&mut t, &DESC, &[entry(1, on_change(25_000))], false, None).unwrap();
+    poll(&mut t, &DESC, 0, |_| 4);
+    t.mark_changed(0);
+    for (after, count) in [
+        (0, None),
+        (10, None),
+        (20, None),
+        (30, Some(1)),
+        (40, Some(1)),
+    ] {
+        let now = 1_000_000 + after * 1_000;
+        assert_eq!(poll_refused(&mut t, &DESC, now), [0]);
+        assert_eq!(missed(&mut t, now), count, "{after} ms after the first try");
+    }
+    assert_eq!(poll(&mut t, &DESC, 1_050_000, |_| 4).0, [0]);
+    assert_eq!(missed(&mut t, 1_050_000), None, "told");
+
+    let mut t = ObserveTable::<[Slot; 3]>::new();
+    apply(&mut t, &DESC, &[entry(1, periodic(10_000))], false, None).unwrap();
+    poll(&mut t, &DESC, 0, |_| 4);
+    for now in [10_000, 15_000, 20_000, 30_000] {
+        assert_eq!(poll_refused(&mut t, &DESC, now), [0]);
+    }
+    assert_eq!(missed(&mut t, 35_000), Some(2), "due at 10 and 20 ms");
+}
+
+/// After a refused update a loop that sleeps until `next_wake` pauses before each try, also when only a missed
+/// count waits; a taken one ends the pause.
+#[test]
+fn next_wake_pauses_after_a_refused_send() {
+    let mut t = ObserveTable::<[Slot; 3]>::new();
+    apply(&mut t, &DESC, &[entry(1, on_change(1_000))], false, None).unwrap();
+    poll(&mut t, &DESC, 0, |_| 4);
+    t.mark_changed(0);
+    let mut now = 1_000_000;
+    for pause in [10_000, 20_000, 40_000] {
+        assert_eq!(poll_refused(&mut t, &DESC, now), [0]);
+        let wake = t.next_wake(now, &|_| false);
+        assert_eq!(wake, Some(now + pause));
+        // another change in the pause doesn't shorten it
+        t.mark_changed(0);
+        assert_eq!(t.next_wake(now + 1, &|_| false), wake);
+        now += pause;
+    }
+    assert_eq!(poll(&mut t, &DESC, now, |_| 4).0, [0]);
+    assert_eq!(t.next_wake(now, &|_| false), None);
+    t.mark_changed(0);
+    assert_eq!(t.next_wake(now, &|_| false), Some(now + 1_000), "its `min`");
+
+    // the count alone
+    poll(&mut t, &DESC, now + 1_000, |_| 4);
+    now += 100_000;
+    t.add_missed(3);
+    assert_eq!(t.next_wake(now, &|_| false), Some(now));
+    assert!(poll_refused(&mut t, &DESC, now).is_empty());
+    assert_eq!(missed(&mut t, now), Some(3));
+    assert_eq!(t.next_wake(now, &|_| false), Some(now + 10_000));
+}
+
+/// A batch whose update was refused waits in the outbox and is due again: it counts nothing as missed.
+#[test]
+fn refused_batch_is_not_missed() {
+    let mut t = ObserveTable::<[Slot; 3]>::new();
+    apply(&mut t, &DESC_B, &[entry(3, samples(0, 5_000))], false, None).unwrap();
+    let mut due = [Due::EMPTY; 3];
+    let mut marks = [Mark::NONE; 3];
+    for (now, pause) in [(100, 10_000), (10_100, 20_000), (30_100, 40_000)] {
+        let plan = t.plan_with(now, &LIMITS, &|k| k == 1, &mut due);
+        assert_eq!(plan.edf().collect::<Vec<_>>(), [1]);
+        assert_eq!(plan.missed(), None);
+        let mut sel = plan.selection(&DESC_B, 4, 1024, &mut marks);
+        assert!(sel.offer_batch(&[1], 40));
+        t.commit(&plan, &sel, now, None);
+        assert_eq!(t.next_wake(now, &|k| k == 1), Some(now + pause));
+    }
+}
+
+/// One poll of `t` over a link that takes events of up to `link_len` bytes, slot `k` with a value of `sizes[k]`
+/// bytes: the slots sent.
+fn poll_link(t: &mut ObserveTable, now: u64, link_len: usize, sizes: &[usize]) -> Vec<usize> {
+    let mut due = vec![Due::EMPTY; t.len()];
+    let mut marks = vec![Mark::NONE; t.len()];
+    let plan = t.plan(now, &LIMITS, &mut due);
+    let mut selecting = select(&plan, &DESC, &[], &mut [0u8; 64], &mut marks).unwrap();
+    selecting.limit_event_len(link_len);
+    while let Some(k) = selecting.next_slot(&plan, None) {
+        // the bound of a value is above its size
+        selecting.offer(k, Some(sizes[k] + 8));
+    }
+    let Some(mut round) = selecting.finish().into_round() else {
+        return vec![];
+    };
+    let chosen: Vec<_> = (0..t.len()).filter(|&k| round.needs_value(k)).collect();
+    let update = Update {
+        data_len: chosen.iter().map(|&k| sizes[k]).sum(),
+        t: None,
+        missed: None,
+        sample_times: false,
+    };
+    let event_len = 10 + update.data_len;
+    let sent = (event_len <= link_len).then_some(event_len);
+    if sent.is_none() {
+        round.refused(&update, event_len, link_len);
+    }
+    t.commit(&plan, round.selection(), now, sent);
+    if sent.is_some() { chosen } else { vec![] }
+}
+
+/// A value too long for the link is dropped: it counts as missed once and is not due again, no pause follows, and
+/// a value beside it goes out whichever of them comes first.
+#[test]
+fn value_too_long_for_the_link_is_dropped_alone() {
+    for sizes in [[40, 4], [4, 40]] {
+        let mut t = ObserveTable::<[Slot; 3]>::new();
+        let modes = [entry(1, on_change(1_000)), entry(3, on_change(1_000))];
+        apply(&mut t, &DESC, &modes, false, None).unwrap();
+        let mut sent = Vec::new();
+        for now in 0..4 {
+            sent.extend(poll_link(&mut t, now, 40, &sizes));
+        }
+        let small = usize::from(sizes[0] == 40);
+        assert_eq!(sent, [small], "the small one goes, {sizes:?}");
+        assert_eq!(missed(&mut t, 10), None, "told with it or after it");
+        assert_eq!(t.next_wake(10, &|_| false), None, "nothing is left");
+        t.mark_changed(0);
+        t.mark_changed(1);
+        assert_eq!(
+            poll_link(&mut t, 20_000, 40, &[4, 4]),
+            [0, 1],
+            "shorter ones"
+        );
+    }
+}
+
+/// The bound of a value may be over the link's limit and the value not: it goes, alone.
+#[test]
+fn value_that_fits_after_all_is_sent() {
+    let mut t = ObserveTable::<[Slot; 3]>::new();
+    let modes = [entry(1, on_change(1_000)), entry(3, on_change(1_000))];
+    apply(&mut t, &DESC, &modes, false, None).unwrap();
+    assert_eq!(poll_link(&mut t, 0, 40, &[30, 4]), [0]);
+    assert_eq!(poll_link(&mut t, 1, 40, &[30, 4]), [1]);
+    assert_eq!(missed(&mut t, 2), None);
+}
+
+/// While the link stays down the pause doubles up to 1 s. Polls in between don't make it longer, and it starts anew
+/// once the link took an update or a host is back.
+#[test]
+fn pause_grows_while_the_link_is_down() {
+    let mut t = ObserveTable::<[Slot; 3]>::new();
+    apply(&mut t, &DESC, &[entry(1, on_change(1_000))], false, None).unwrap();
+    let mut now = 0;
+    let pauses = |t: &mut ObserveTable, now: &mut u64, n: usize| -> Vec<u64> {
+        let step = |_| {
+            assert_eq!(poll_refused(t, &DESC, *now), [0]);
+            let wake = t.next_wake(*now, &|_| false).unwrap();
+            let pause = wake - *now;
+            *now = wake;
+            pause / 1_000
+        };
+        (0..n).map(step).collect()
+    };
+    let grown = [10, 20, 40, 80, 160, 320, 640, 1_000, 1_000];
+    assert_eq!(pauses(&mut t, &mut now, 9), grown);
+    t.link_up();
+    assert_eq!(t.next_wake(now, &|_| false), Some(now), "a host is back");
+    assert_eq!(pauses(&mut t, &mut now, 3), [10, 20, 40]);
+    assert_eq!(poll(&mut t, &DESC, now, |_| 4).0, [0]);
+    t.mark_changed(0);
+    now += 1_000;
+    assert_eq!(pauses(&mut t, &mut now, 1), [10], "sent in between");
+    for _ in 0..5 {
+        now += 1_000;
+        assert_eq!(poll_refused(&mut t, &DESC, now), [0]);
+        let wake = t.next_wake(now, &|_| false);
+        assert!(wake <= Some(now + 20_000), "polled before its time");
+    }
+}
+
+/// The end of an element is told at once, and again after a pause each time the link does not take it.
+#[test]
+fn refused_end_pauses() {
+    let mut tables = [const { ElementTable::<[Slot; 3], 1>::new() }; 1];
+    let chain = ww_client_server::resource_path([5]);
+    let observe = [entry(1, on_change(1_000))];
+    assert_eq!(tables[0].next_wake(0), None);
+    let i = element_for(&mut tables, &chain).unwrap();
+    apply(&mut tables[i].table, &DESC, &observe, false, None).unwrap();
+    tables[i].settle();
+    assert_eq!(tables[i].next_wake(5), Some(5), "the first value");
+    end_elements(&mut tables, &chain);
+    assert_eq!(tables[i].next_wake(100), Some(100));
+    let mut now = 100;
+    for pause in [10_000, 20_000, 40_000] {
+        tables[i].end_refused(now);
+        assert_eq!(tables[i].next_wake(now), Some(now + pause));
+        now += pause;
+    }
+    tables[i].link_up();
+    assert_eq!(tables[i].next_wake(now), Some(now), "a host is back");
+    tables[i].end_refused(now);
+    tables[i].release();
+    assert_eq!(tables[i].next_wake(now), None);
+    // the next element starts without a pause
+    let i = element_for(&mut tables, &chain).unwrap();
+    apply(&mut tables[i].table, &DESC, &observe, false, None).unwrap();
+    tables[i].settle();
+    assert_eq!(tables[i].next_wake(now), Some(now));
+}

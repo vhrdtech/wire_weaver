@@ -61,8 +61,8 @@ update, and sends it. The motor demo calls it after every PWM period, with the d
 --8<-- "examples/motor_demo/src/device.rs:poll"
 ```
 
-`buf` holds one update and must be as big as the biggest update the link carries. A read handler that fails skips
-that send. A value without a size bound, a string for example, is read twice: once to measure it and once to write
+`buf` holds one update and must be as big as the biggest update the link carries, and no bigger. A value longer than
+the link takes is dropped and counts as missed. A read handler that fails skips that send. A value without a size bound, a string for example, is read twice: once to measure it and once to write
 it.
 
 ## Waking only when something is due
@@ -92,7 +92,12 @@ microsecond; a test in `ww_stream` checks exactly that.
 - the periodic grid;
 - `min` after a [[property]] was marked, and `max` of a heartbeat;
 - a property just [[observed]] or left out of the last update;
-- a level waiting for its bucket to fill.
+- a level waiting for its bucket to fill;
+- an update the link did not take, for example while it is down. The newest values go with the next try, 10 ms later.
+  The pause doubles after each refused try, up to 1 s.
+
+When a host connects again, call `ObserveState::link_up()`: the values go out at once, without the rest of the pause.
+An `Observe` request does the same.
 
 A change made by a [[handler]] needs nothing more: the handler runs in the server's task, and the next `next_wake`
 sees it.

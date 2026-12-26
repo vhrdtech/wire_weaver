@@ -4,6 +4,7 @@ use super::{
     effects,
     errors::{ListedOn, get_errors_attr, refuse_common_error_type, reject_errors_attr},
     keyed::{convert_api_item_keyed, reject_keys_ident_collisions},
+    lifecycle,
     meta::{MetaSite, get_meta},
     mount::{convert_api_item_mount, reject_mount_ident_collisions},
     moved_from::get_moved_from_attrs,
@@ -204,6 +205,8 @@ pub(crate) fn convert_api_items(
     )
     .context(current_crate.err_context())?;
     staged::check(&item_trait.ident.to_string(), &items).context(current_crate.err_context())?;
+    lifecycle::check(&item_trait.ident.to_string(), level_meta, &items)
+        .context(current_crate.err_context())?;
     reject_group_item_collisions(&items).context(current_crate.err_context())?;
     reject_keys_ident_collisions(&items).context(current_crate.err_context())?;
     reject_mount_ident_collisions(&items).context(current_crate.err_context())?;

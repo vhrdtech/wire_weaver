@@ -204,6 +204,9 @@ pub struct Window<const K: usize = 16> {
     last_query_ms: Option<u64>,
     /// Tell the host with a `Query` right away (the backfill run ended early)
     query_now: bool,
+    /// Such a `Query` was given out and the host was not heard since: asked again after the interval, also with
+    /// nothing in flight, as it may not have been sent.
+    is_unanswered: bool,
 }
 
 impl<const K: usize> Default for Window<K> {
@@ -225,6 +228,7 @@ impl<const K: usize> Window<K> {
             last_heard_ms: None,
             last_query_ms: None,
             query_now: false,
+            is_unanswered: false,
         }
     }
 
@@ -249,6 +253,7 @@ impl<const K: usize> Window<K> {
             tail_gone: false,
         });
         self.query_now = false;
+        self.is_unanswered = false;
         self.grant = self.initial_grant;
         self.last_heard_ms = None;
         self.last_query_ms = None;
@@ -370,6 +375,7 @@ impl<const K: usize> Window<K> {
         };
         self.last_heard_ms = now_ms;
         self.last_query_ms = None;
+        self.is_unanswered = false;
         if let Some(change) = change {
             self.grant = grant.get().0.into();
             change
@@ -442,15 +448,21 @@ impl<const K: usize> Window<K> {
 
     /// A `Query` to send at `now_ms`: events are in flight and the host was silent for the query interval (once per
     /// interval), or the backfill run ended early (its `backfill` is `None` then, the host reports the rest as lost).
+    /// The host answers with an `Ack`; until it is heard the `Query` comes again once per interval, so one that
+    /// could not be sent needs nothing from the caller.
     pub fn poll_query(&mut self, now_ms: u64) -> Option<StreamSideband> {
         if !self.attached {
             return None;
         }
-        if !core::mem::take(&mut self.query_now) {
-            if self.in_flight() == 0 {
+        if core::mem::take(&mut self.query_now) {
+            self.is_unanswered = true;
+        } else {
+            if !self.waits_for_host() {
                 return None;
             }
-            self.last_heard_ms.get_or_insert(now_ms);
+            if self.last_query_ms.is_none() {
+                self.last_heard_ms.get_or_insert(now_ms);
+            }
             if self.query_at_ms().is_none_or(|at| now_ms < at) {
                 return None;
             }
@@ -462,6 +474,11 @@ impl<const K: usize> Window<K> {
         })
     }
 
+    /// The host still has to acknowledge an event or answer a `Query`.
+    fn waits_for_host(&self) -> bool {
+        self.is_unanswered || self.in_flight() > 0
+    }
+
     /// When [poll_query](Self::poll_query) has a `Query` if the host stays silent, 0 for at once; `None` while there
     /// is nothing to ask for.
     pub fn query_at_ms(&self) -> Option<u64> {
@@ -471,7 +488,7 @@ impl<const K: usize> Window<K> {
         if self.query_now {
             return Some(0);
         }
-        if self.in_flight() == 0 {
+        if !self.waits_for_host() {
             return None;
         }
         // never heard: poll_query starts to count
@@ -601,5 +618,40 @@ mod tests {
             window.poll_query(0),
             Some(StreamSideband::Query { backfill: None, .. })
         ));
+    }
+
+    /// A `Query` sent at once may be refused by the link: asked again each interval until the host is heard, also
+    /// with nothing in flight.
+    #[test]
+    fn a_query_without_an_answer_is_asked_again() {
+        let mut window: Window<4> = Window::new();
+        window.attach(10, Some(0));
+        window.backfill_gone();
+        assert!(!window.is_backfilling());
+        assert_eq!(window.in_flight(), 0);
+        for now_ms in [0, 200, 400] {
+            assert!(window.poll_query(now_ms).is_some(), "at {now_ms} ms");
+            assert_eq!(window.poll_query(now_ms + 199), None);
+            assert_eq!(window.query_at_ms(), Some(now_ms + 200));
+        }
+        window.on_sideband(&ack(10, None, 100), Some(450));
+        assert_eq!(window.query_at_ms(), None, "answered");
+        assert_eq!(window.poll_query(10_000), None);
+        // a new session doesn't ask for the last one
+        window.ask_now();
+        assert!(window.poll_query(10_000).is_some());
+        window.attach(10, None);
+        assert_eq!(window.query_at_ms(), None);
+    }
+
+    /// The host's `Ack` that crossed the `Query` still waits for the backfill run: told again at once.
+    #[test]
+    fn an_ack_that_crossed_the_query_asks_again() {
+        let mut window: Window<4> = Window::new();
+        window.attach(10, Some(0));
+        window.backfill_gone();
+        assert!(window.poll_query(0).is_some());
+        window.on_sideband(&ack(10, Some(0), 100), Some(5));
+        assert_eq!(window.query_at_ms(), Some(0), "at once");
     }
 }

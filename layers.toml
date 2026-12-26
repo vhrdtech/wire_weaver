@@ -133,6 +133,8 @@ global_boot_api = { layer = "runtime", no_std = true }
 global_fixture_api = { layer = "runtime", no_std = true }
 global_ids = { layer = "runtime" }
 global_paths_api = { layer = "runtime", no_std = true }
+hold_pytest_device = { layer = "runtime" }
+hold_pytest_device_api = { layer = "runtime" }
 host_server = { layer = "runtime" }
 host_server_api = { layer = "runtime" }
 hub = { layer = "runtime" }
@@ -232,6 +234,8 @@ source_bundle_mount_api = { layer = "runtime", no_std = true }
 source_wire_api = { layer = "runtime", no_std = true }
 skipped_root_api = { layer = "runtime", no_std = true }
 snapshot_set = { layer = "runtime" }
+lifecycle = { layer = "runtime" }
+lifecycle_api = { layer = "runtime", no_std = true }
 staged = { layer = "runtime" }
 staged_api = { layer = "runtime", no_std = true }
 standalone = { layer = "runtime" }

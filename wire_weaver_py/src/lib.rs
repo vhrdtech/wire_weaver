@@ -29,6 +29,7 @@ mod columns;
 mod convert;
 mod describe;
 mod ended;
+mod hold;
 mod locked;
 mod observe;
 mod opaque;
@@ -79,14 +80,22 @@ create_exception!(
     "The device lost a credit sink's session (it rebooted): what was sent from `device_at` on is gone, start over."
 );
 
-/// The Python exception for a client's error: `TimeoutError`, `Disconnected`, `RemoteError` for a common error,
-/// `WireWeaverError` for the rest.
+create_exception!(
+    wire_weaver,
+    HoldLost,
+    WireWeaverError,
+    "The hold on the level is lost: the message says when and why, `level` names the level, `ago` is the time since in seconds. Calls and writes there raise it until the level is taken again."
+);
+
+/// The Python exception for a client's error: `TimeoutError`, `Disconnected`, `HoldLost`, `RemoteError` for a common
+/// error, `WireWeaverError` for the rest.
 pub fn client_err(e: Error) -> PyErr {
     match e {
         Error::Timeout => PyTimeoutError::new_err("no response from device"),
         e if ended::is_link_gone(&e) => {
             Disconnected::new_err(format!("the connection is closed ({e})"))
         }
+        Error::HoldLost(lost) => Python::attach(|py| hold::lost_error(py, &lost)),
         Error::Common(reply) => Python::attach(|py| common_error(py, &reply)),
         e => match e.common() {
             Some(c) => Python::attach(|py| common_error(py, &c.clone().into())),
@@ -557,9 +566,11 @@ pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<positioned::PositionedStream>()?;
     m.add_class::<Sink>()?;
     m.add_class::<observe::Observer>()?;
+    m.add_class::<hold::Hold>()?;
     m.add("WireWeaverError", m.py().get_type::<WireWeaverError>())?;
     m.add("RemoteError", m.py().get_type::<RemoteError>())?;
     m.add("Disconnected", m.py().get_type::<Disconnected>())?;
     m.add("SessionLost", m.py().get_type::<SessionLost>())?;
+    m.add("HoldLost", m.py().get_type::<HoldLost>())?;
     Ok(())
 }

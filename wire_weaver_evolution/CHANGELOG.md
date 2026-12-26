@@ -7,6 +7,7 @@
 
 ### Breaking
 
+- A removed `#[lifecycle]` or `#[safe]` value, or a hold becoming required, is breaking (API-85).
 - `Superseded::bytes` is `Superseded::definition`; `already_kept` tells that only the record beside it is new (EVO-111).
 - `#[staged]` added to a property or removed breaks: clients of the other version would not commit (API-66).
 - New `Rule::Detail` (API-80): removing a root's common-error detail type breaks; declaring one is compatible, a change is type-checked.
@@ -81,6 +82,7 @@
 
 ### Features
 
+- Changes of `#[lifecycle]` and `#[safe]` are reported, as compatible (API-85).
 - A role's `liveliness!` added, changed or removed is compatible, and listed (CBUS-10).
 - `Rule::Bus`: a bus API's groups and sync points are only appended, never changed (CBUS-1).
 - Declaring, changing or removing a root's short name is listed as compatible (API-81).

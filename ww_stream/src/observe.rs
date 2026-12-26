@@ -22,6 +22,13 @@
 //!   one when it was held back or left out for its `min` or longer (once until it is sent). Held back for less,
 //!   it is only late, so polling often doesn't inflate the count. A send skipped because the value could not be
 //!   read or serialized counts too. The count goes to the host in the next update's `missed`.
+//! - **Refused**: the properties of an update the link did not take stay due, and the next update carries their
+//!   newest values. They count as missed by the same rule. `next_wake` pauses before the next try: 10 ms, twice as
+//!   long after each refused one, up to 1 s, and none once the link took an update or a host is back
+//!   ([ObserveTable::link_up]).
+//! - **Too long for the link**: a value that may not fit the link's longest message goes alone, and one it refuses
+//!   for its length is dropped and counts as missed once. The `buf` of `poll_properties` should be no longer than
+//!   the link's longest message: then no such value is written and refused first.
 //! - **Time**: `t` of an update is the device's microseconds as a `u32` (`Second { Micro, U32 }`, 5 bytes), it
 //!   wraps every 71.6 minutes; the host unwraps it.
 //! - **Every sample (API-39)**: a `+batched` property observed in `Samples` mode is due whenever its level's
@@ -61,6 +68,13 @@ const LEN_SLOT: usize = 6;
 
 /// Token bucket fractions per byte: tokens are kept in byte-microseconds.
 const SCALE: i64 = 1_000_000;
+
+/// The pause of [ObserveTable::next_wake] after an update the link did not take (it is down, or had no time).
+const RETRY_AFTER: Micros<u32> = Micros::new(10_000);
+/// The longest pause: it doubles after each refused try, so a link that stays down costs few wakes.
+const RETRY_AFTER_MAX: Micros<u32> = Micros::new(1_000_000);
+/// Refused tries after which the pause is the longest.
+const REFUSALS_MAX: u8 = 8;
 
 /// What the device allows observers, applied to every `Observe` request. Set by the firmware once.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -289,6 +303,11 @@ pub struct ObserveTable<S: ?Sized = [Slot]> {
     /// Any slot not `Off` (SRV-25): kept by `apply` and `reset`, the only places modes change, so the server task's
     /// `next_wake` after every wake reads a flag instead of walking the slots of every level (FW-40 on Portwright).
     active: bool,
+    /// Tries in a row that the link did not take (SRV-118), each after its pause: what they carried is still due,
+    /// tried again after the pause of [retry_at](Self::retry_at). 0 when the link took the last one.
+    refusals: u8,
+    /// The last `plan` came after the pause: refused again, the next pause is longer.
+    paused: bool,
     slots: S,
 }
 
@@ -308,6 +327,8 @@ impl<const N: usize> ObserveTable<[Slot; N]> {
             missed: 0,
             need: 0,
             active: false,
+            refusals: 0,
+            paused: false,
             slots: [Slot::OFF; N],
         }
     }
@@ -324,6 +345,8 @@ impl<const N: usize> ObserveTable<[Slot; N]> {
                 missed: _,
                 need: _,
                 active: _,
+                refusals: _,
+                paused: _,
                 slots: _,
             } = t;
         };
@@ -341,6 +364,8 @@ impl<const N: usize> ObserveTable<[Slot; N]> {
             core::ptr::addr_of_mut!((*at).missed).write(0);
             core::ptr::addr_of_mut!((*at).need).write(0);
             core::ptr::addr_of_mut!((*at).active).write(false);
+            core::ptr::addr_of_mut!((*at).refusals).write(0);
+            core::ptr::addr_of_mut!((*at).paused).write(false);
             slot.assume_init_mut()
         }
     }
@@ -370,6 +395,7 @@ impl ObserveTable {
         self.missed = 0;
         self.need = 0;
         self.active = false;
+        self.link_up();
     }
 
     /// Number of observable properties of the level.
@@ -486,6 +512,7 @@ impl ObserveTable {
         }
         // what was held back may not be due any more, a new budget fills at another rate
         self.need = 0;
+        self.link_up();
         Ok(refused_len)
     }
 
@@ -620,6 +647,7 @@ impl ObserveTable {
         if !self.is_active() {
             return plan;
         }
+        self.paused = self.is_pause_over(now_us);
         self.refill(now_us);
         plan.tokens = (self.tokens / SCALE).max(0) as usize;
         plan.full = self.tokens >= capacity(self.budget);
@@ -697,8 +725,9 @@ impl ObserveTable {
     /// property becomes due (the periodic grid, `last + min` of a changed one, `last + max` of a beat, at once for
     /// one just observed, left out, or whose batch waits, `batch_waiting(k)` as for [plan_with]), and no earlier
     /// than its bucket has the bytes the level waits for ([hold](Self::hold), or what the last update held back
-    /// for). `None` while nothing is observed or nothing comes due without a change. A time at or before `now_us`
-    /// means now. A change ([mark_changed](Self::mark_changed), `ObserveSignal`) or a new batch can make it
+    /// for), nor than 10 ms after an update the link did not take, so a loop that sleeps until then doesn't spin.
+    /// `None` while nothing is observed or nothing comes due without a change. A time at or before `now_us` means
+    /// now. A change ([mark_changed](Self::mark_changed), `ObserveSignal`) or a new batch can make it
     /// earlier: ask again after one.
     ///
     /// [plan_with]: Self::plan_with
@@ -735,7 +764,10 @@ impl ObserveTable {
                 (d, a) => d.or(a),
             };
         }
-        let due = due?;
+        let mut due = due?;
+        if self.refusals > 0 {
+            due = due.max(self.retry_at(now_us));
+        }
         if self.need == 0 {
             return Some(due);
         }
@@ -755,6 +787,33 @@ impl ObserveTable {
         Some(due.max(refilled))
     }
 
+    /// The end of the pause after a refused send: `plan` filled the bucket at the poll that was refused.
+    fn retry_at(&self, now_us: u64) -> u64 {
+        let tried = self.last_refill.unwrap_or(now_us);
+        let doubled = RETRY_AFTER.get() << self.refusals.saturating_sub(1).min(REFUSALS_MAX - 1);
+        tried.saturating_add(doubled.min(RETRY_AFTER_MAX.get()) as u64)
+    }
+
+    fn is_pause_over(&self, now_us: u64) -> bool {
+        self.refusals > 0 && now_us >= self.retry_at(now_us)
+    }
+
+    /// The link refused a try, `paused`: made after the pause of the one before. Tries in between, of a loop that
+    /// polls anyway, don't make the pause longer.
+    fn count_refusal(&mut self, paused: bool) {
+        self.refusals = match self.refusals {
+            0 => 1,
+            n if paused => n.saturating_add(1).min(REFUSALS_MAX),
+            n => n,
+        };
+    }
+
+    /// A host is connected again: what the link refused before is due now, without the rest of its pause.
+    pub fn link_up(&mut self) {
+        self.refusals = 0;
+        self.paused = false;
+    }
+
     /// The level waits for `bytes` in its bucket before it sends (SRV-25): a missed count that goes alone, see
     /// [Plan::missed_need]. [commit](Self::commit) sets it from the update's selection.
     pub fn hold(&mut self, bytes: usize) {
@@ -762,8 +821,10 @@ impl ObserveTable {
     }
 
     /// After an update for `plan` with `sel`: `sent` is the length of the event as sent, None when it could not
-    /// be sent (the chosen properties count as missed then). Moves the chosen and dropped properties on and
-    /// counts the ones that slipped.
+    /// be sent. Moves the sent and dropped properties on and counts the ones that slipped. The chosen properties
+    /// of an update that was not sent are left out like those without budget: still due, so their newest values go
+    /// with the next update the link takes, and missed only once they are late by their `min` or a period. One too
+    /// long for the link is dropped first, see [Round::refused].
     pub fn commit(
         &mut self,
         plan: &Plan<'_>,
@@ -772,22 +833,23 @@ impl ObserveTable {
         sent: Option<usize>,
     ) {
         self.need = sel.need.min(u32::MAX as usize) as u32;
-        match sent {
-            Some(len) => {
-                self.tokens = self.tokens.saturating_sub(len as i64 * SCALE);
-                self.missed = self.missed.saturating_sub(plan.missed);
-            }
-            None => {
-                let chosen = sel.marks.iter().filter(|m| m.is_chosen()).count() as u32;
-                self.missed = self.missed.saturating_add(chosen);
-            }
+        if let Some(len) = sent {
+            self.tokens = self.tokens.saturating_sub(len as i64 * SCALE);
+            self.missed = self.missed.saturating_sub(plan.missed);
+        }
+        // an update with values, or a missed count alone, was refused; a level that held back or dropped all of its
+        // values tried nothing
+        if sent.is_none() && (!sel.is_empty() || plan.is_empty()) {
+            self.count_refusal(self.paused);
+        } else {
+            self.link_up();
         }
         for &Due { k, deadline, .. } in plan.due {
             let Some(slot) = self.slots.get_mut(k) else {
                 continue;
             };
             let mark = sel.marks.get(k).copied().unwrap_or(Mark::NONE);
-            if mark.is_chosen() || mark.is_dropped() {
+            if mark.is_dropped() || (mark.is_chosen() && sent.is_some()) {
                 if mark.is_dropped() {
                     self.missed = self.missed.saturating_add(1);
                 }
@@ -799,14 +861,16 @@ impl ObserveTable {
                     slot.next_due = slot.next_due.saturating_add(every as u64);
                 }
             } else {
-                slot.waiting.get_or_insert(deadline);
+                // a refused one was on time until now: its deadline may lie long before the change it carries
+                let since = if mark.is_chosen() { now_us } else { deadline };
+                slot.waiting.get_or_insert(since);
                 // late by its `min` or more: one missed send (a periodic one counts in `plan`, per whole period)
                 // samples left out wait in the outbox, which counts what it drops
                 let grace = match slot.mode {
                     Mode::OnChange { min } | Mode::OnChangeOrBeat { min, .. } => Some(min as u64),
                     Mode::Periodic { .. } | Mode::Samples { .. } | Mode::Off => None,
                 };
-                let late = now_us.saturating_sub(slot.waiting.unwrap_or(deadline));
+                let late = now_us.saturating_sub(slot.waiting.unwrap_or(since));
                 if !slot.slipped && grace.is_some_and(|g| late >= g) {
                     slot.slipped = true;
                     self.missed = self.missed.saturating_add(1);
@@ -941,6 +1005,30 @@ impl<const N: usize, const D: usize> ElementTable<[Slot; N], D> {
         self.state != ElementState::Free
     }
 
+    /// The link did not take the message that tells the host of the end: [next_wake](Self::next_wake) pauses before
+    /// the next try, as for an update.
+    pub fn end_refused(&mut self, now_us: u64) {
+        let paused = self.table.is_pause_over(now_us);
+        self.table.count_refusal(paused);
+        self.table.last_refill = Some(now_us);
+    }
+
+    /// See [ObserveTable::link_up].
+    pub fn link_up(&mut self) {
+        self.table.link_up();
+    }
+
+    /// When `poll_properties` next has something to do for the element, as [ObserveTable::next_wake]: an ended one
+    /// is told to its host at once, and after a pause each time the link did not take it.
+    pub fn next_wake(&self, now_us: u64) -> Option<u64> {
+        match self.state {
+            ElementState::Free => None,
+            ElementState::Observed => self.table.next_wake(now_us, &|_| false),
+            ElementState::Ended if self.table.refusals > 0 => Some(self.table.retry_at(now_us)),
+            ElementState::Ended => Some(now_us),
+        }
+    }
+
     /// Bytes per second granted to the element, 0 when nothing is observed.
     pub fn budget(&self) -> u32 {
         match self.state {
@@ -963,6 +1051,8 @@ pub trait Element {
     fn chain(&self) -> &[ResourceIndex];
     /// See [ElementTable::release].
     fn release(&mut self);
+    /// See [ElementTable::end_refused].
+    fn end_refused(&mut self, now_us: u64);
 }
 
 impl<const N: usize, const D: usize> Element for ElementTable<[Slot; N], D> {
@@ -976,6 +1066,10 @@ impl<const N: usize, const D: usize> Element for ElementTable<[Slot; N], D> {
 
     fn release(&mut self) {
         ElementTable::release(self)
+    }
+
+    fn end_refused(&mut self, now_us: u64) {
+        ElementTable::end_refused(self, now_us)
     }
 }
 
@@ -1116,6 +1210,7 @@ impl<'a> Plan<'a> {
             est: fixed,
             limit: self.tokens,
             max_len: buf_len.saturating_add(overhead),
+            link_len: usize::MAX,
             fixed,
             full: self.full,
             held: false,
@@ -1171,6 +1266,8 @@ pub struct Selection<'m> {
     limit: usize,
     /// Most an event may take.
     max_len: usize,
+    /// The link's longest message: values that together may be longer go in updates of their own.
+    link_len: usize,
     /// Estimate of an update without values.
     fixed: usize,
     full: bool,
@@ -1208,15 +1305,21 @@ impl Selection<'_> {
             return true;
         };
         let est = self.est.saturating_add(size);
-        if est <= self.limit && est <= self.max_len {
+        let fits_link = est <= self.link_len;
+        if est <= self.limit && est <= self.max_len && fits_link {
             self.choose(ks, est, time);
             true
         } else if self.fixed.saturating_add(size) > self.max_len {
             // never fits a message
             self.mark(ks, Mark(Mark::DROPPED));
             true
-        } else if self.count == 0 && self.full {
-            // bigger than the bucket: alone, when the bucket is full
+        } else if !fits_link && self.count > 0 {
+            // maybe too long for the link: in an update of its own, the others don't wait for it
+            self.done = true;
+            false
+        } else if self.count == 0 && (self.full || est <= self.limit) {
+            // bigger than the bucket: alone, when the bucket is full. Or maybe too long for the link: `est` is an
+            // upper bound, so the link decides
             self.choose(ks, est, time);
             self.done = true;
             false
@@ -1405,6 +1508,26 @@ impl<'m> Round<'m> {
         self.sel.time
     }
 
+    /// The link did not take `update`, `event_len` bytes long (0: it did not fit the output's buffer), and takes
+    /// messages of up to `link_len` bytes. One that is longer never goes: each property in it is dropped, so
+    /// [commit](ObserveTable::commit) counts it as missed once and moves it on, and a batch in it leaves the outbox.
+    /// The properties of any other stay due.
+    pub fn refused(&mut self, update: &Update, event_len: usize, link_len: usize) {
+        let len = match event_len {
+            0 => self.sel.fixed.saturating_add(update.data_len),
+            len => len,
+        };
+        if len <= link_len {
+            return;
+        }
+        self.batch_dropped |= self.sel.time;
+        self.sel.time = false;
+        self.sel.count = 0;
+        for mark in self.sel.marks.iter_mut().filter(|m| m.is_chosen()) {
+            *mark = Mark(Mark::DROPPED);
+        }
+    }
+
     /// Whether the batch offered never fits a message: it leaves the outbox, its samples counted as missed.
     pub fn batch_dropped(&self) -> bool {
         self.batch_dropped
@@ -1497,6 +1620,13 @@ impl<'m> Selecting<'m> {
             batch_offered: false,
             batch_dropped: false,
             done: true,
+        }
+    }
+
+    /// The longest message the link takes: a value that may make the update longer goes in one of its own.
+    pub fn limit_event_len(&mut self, link_len: usize) {
+        if let Choice::Open(sel) = &mut self.choice {
+            sel.link_len = link_len;
         }
     }
 
@@ -1661,7 +1791,7 @@ impl<'b, 'r> WritePass<'b, 'r> {
 }
 
 /// After a [WritePass]: `Break` with the update (None when nothing goes out: nothing written, or a column of the
-/// batch that couldn't be written, the chosen ones counted as missed at the commit), `Continue` for another pass
+/// batch that couldn't be written, the chosen ones still due after the commit), `Continue` for another pass
 /// without the value that couldn't be written. At most one more pass per slot.
 pub fn end_pass(
     round: &mut Round<'_>,

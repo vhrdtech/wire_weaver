@@ -8,8 +8,12 @@
 pub mod builder;
 pub mod dispatch;
 pub mod err_seq;
+#[cfg(feature = "lifecycle")]
+pub mod extended;
 pub mod forwarded;
 pub mod held;
+#[cfg(feature = "lifecycle")]
+pub mod hold;
 pub mod max_len;
 pub mod mount;
 #[cfg(feature = "multi")]
@@ -114,6 +118,28 @@ macro_rules! __ww_require_streams {
     };
 }
 
+/// Called by a server of an API whose levels can be held or have safe values (SRV-118): a compile error that says what
+/// to turn on when this crate is built without its `lifecycle` feature.
+#[cfg(feature = "lifecycle")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __ww_require_lifecycle {
+    () => {};
+}
+
+#[cfg(not(feature = "lifecycle"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __ww_require_lifecycle {
+    () => {
+        compile_error!(
+            "this API has `#[lifecycle(..)]` or `#[safe(..)]`, which needs the `lifecycle` feature of ww_client_server \
+             and ww_device: add `features = [\"lifecycle\"]` to the firmware's ww_device dependency (it turns on the \
+             other; hosts have it through `std`)"
+        );
+    };
+}
+
 /// Version of this protocol itself, exchanged and checked during the link setup phase with a remote device.
 pub const FULL_VERSION: FullVersion = full_version!();
 pub const COMPACT_VERSION: CompactVersion = CompactVersion::new(
@@ -132,7 +158,10 @@ pub const GENERATION: u8 = wire_weaver::shrink_wrap::generation_from_manifest!()
 /// Wire version of this API model, `[package.metadata.wire_weaver] wire` in its `Cargo.toml` (a test keeps the two
 /// equal). A client sends it in link setup (`ww_link::LinkSetup::host_model_wire`), so a server knows which forms the
 /// client reads: the error kinds of [CONTEXT_SINCE] and later.
-pub const WIRE_VERSION: WireVersion = WireVersion::new(GENERATION as u32, 1);
+pub const WIRE_VERSION: WireVersion = WireVersion::new(GENERATION as u32, 2);
+
+/// The wire version that added holds on trait levels (SRV-118): [RequestKind::Extended] with `ExtendedKind::Hold`.
+pub const HOLD_SINCE: WireVersion = WireVersion::new(3, 2);
 
 /// The wire version that added staged and timed actions (API-66): [RequestKind::Commit], [RequestKind::At],
 /// [EventKind::Queued] and the error kinds `ClockNotLocked` and `AtQueueFull`.
@@ -409,6 +438,17 @@ pub enum RequestKind<'i> {
         /// What to do then, decoded when it is read: the same bytes as a plain [RequestKind].
         kind: RefBox<'i, RequestKind<'i>>,
     } = 14,
+
+    /// A kind past the last free number: 15 is the escape, new kinds go into [ExtendedKind] from now on.
+    ///
+    /// `op` is decoded when it is read: the same bytes as a plain [ExtendedKind]. A firmware without any of them (the
+    /// feature `lifecycle`) reads the kind as [RequestKind::Unknown] and has no code for it. The answer is the same
+    /// as to an unknown [ExtendedKind]: [ErrorKind::OperationNotSupported]. The first kind outside `lifecycle` widens
+    /// the `cfg` of this variant.
+    #[cfg(feature = "lifecycle")]
+    Extended {
+        op: RefBox<'i, extended::ExtendedKind<'i>>,
+    } = 15,
     /// A request kind this build doesn't serve, with its discriminant: one from a newer version, or one compiled out
     /// (the multi requests without the `multi` feature, credit sink writes without `streams`). Nothing after the
     /// discriminant is read. The server answers [ErrorKind::OperationNotSupported].
@@ -1090,6 +1130,8 @@ impl RequestKind<'_> {
             // the answer of its kind comes later, under the same seq
             #[cfg(feature = "timed")]
             RequestKind::At { .. } => EventKindDiscriminants::Queued,
+            #[cfg(feature = "lifecycle")]
+            RequestKind::Extended { .. } => EventKindDiscriminants::Value,
             // not answered: acknowledged by sideband, only an error comes back
             #[cfg(feature = "streams")]
             RequestKind::SinkWrite { .. } | RequestKind::SinkWriteUnits { .. } => {
@@ -1207,6 +1249,9 @@ impl RequestKind<'_> {
                     kind => kind.make_owned()?,
                 }),
             },
+            RequestKind::Extended { op } => RequestKindOwned::Extended {
+                op: Box::new(op.read()?.make_owned()?),
+            },
             RequestKind::Unknown(d) => RequestKindOwned::Unknown(*d),
         };
         Ok(req)
@@ -1215,11 +1260,12 @@ impl RequestKind<'_> {
 
 impl<'i> Request<'i> {
     /// The request a dispatcher serves: a [RequestKind::At] for [AT_ONCE](timed::AT_ONCE) turned into what it does,
-    /// any other into [RequestKind::Unknown], for nothing in front of the dispatcher keeps it until its time. Without
-    /// the feature `timed` a plain copy.
+    /// any other into [RequestKind::Unknown], for nothing in front of the dispatcher keeps it until its time. A
+    /// [RequestKind::Extended] too: what serves holds stands in front of the dispatcher and answers it there. Without
+    /// the features `timed` and `lifecycle` a plain copy.
     #[inline(always)]
     #[cfg_attr(
-        not(feature = "timed"),
+        not(any(feature = "timed", feature = "lifecycle")),
         expect(unused_mut, reason = "changed in place")
     )]
     pub fn at_once(mut self) -> Result<Request<'i>, shrink_wrap::Error> {
@@ -1229,6 +1275,10 @@ impl<'i> Request<'i> {
                 kind if *t == timed::AT_ONCE && kind.can_wait() => kind,
                 _ => RequestKind::Unknown(timed::AT_DISCRIMINANT),
             };
+        }
+        #[cfg(feature = "lifecycle")]
+        if let RequestKind::Extended { .. } = &self.kind {
+            self.kind = RequestKind::Unknown(extended::EXTENDED_DISCRIMINANT);
         }
         Ok(self)
     }

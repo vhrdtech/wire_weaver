@@ -380,6 +380,16 @@ impl<D: BlockingCanTx, F: CanForm, U: UrgentEvents> blocking::PacketSink for Can
     }
 }
 
+impl<D: blocking::LimitWait, F: CanForm, U: UrgentEvents> blocking::LimitWait for CanSink<D, F, U> {
+    fn limit_wait(&mut self, until: Option<Instant>) {
+        self.driver.limit_wait(until);
+    }
+
+    fn now(&self) -> Option<Instant> {
+        self.driver.now()
+    }
+}
+
 impl<D: BlockingCanTx, F: CanForm, U: UrgentEvents> blocking::SwitchTo<SourceId>
     for CanSink<D, F, U>
 {

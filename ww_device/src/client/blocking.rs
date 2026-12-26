@@ -41,10 +41,12 @@ use super::answer::{Returned, decode, returned};
 use super::error::Failure;
 use super::session::{Event, Prepared, Request, Session};
 use super::{CallError, DisconnectCause, LINK_MESSAGE_LEN_MAX, LinkConfig};
-use crate::blocking::PacketSink;
+use crate::blocking::{LimitWait, PacketSink};
 use crate::fmt::{debug, warn};
 use crate::transport::{RxFramer, TxFramer};
 use crate::{FrameMeta, Instant, Priority, RxBuffer};
+#[cfg(feature = "lifecycle")]
+use ww_client_server::hold::HoldOp;
 
 /// Messages taken from the line before a call is sent, so that a device that never stops can't hold it up.
 const PENDING_MAX: usize = 16;
@@ -92,6 +94,16 @@ impl<S: PacketSink, R> PacketSink for Duplex<S, R> {
         meta: FrameMeta<OutOfBand<S::Framing>>,
     ) -> Result<(), S::Error> {
         self.sink.write_frame(frame, meta)
+    }
+}
+
+impl<S: LimitWait, R> LimitWait for Duplex<S, R> {
+    fn limit_wait(&mut self, until: Option<Instant>) {
+        self.sink.limit_wait(until);
+    }
+
+    fn now(&self) -> Option<Instant> {
+        self.sink.now()
     }
 }
 
@@ -311,6 +323,42 @@ impl<'b, L: Line, C: Clock> Client<'b, L, C> {
         port.session.check(request.since)?;
         let now = port.now();
         port.session.prepare(now, request, port.scratch)
+    }
+
+    /// Sends a hold operation and runs the loop until its answer is there; `timeout` in place of the call timeout.
+    #[cfg(feature = "lifecycle")]
+    pub(super) fn hold_exchange(
+        &mut self,
+        path: &[ResourceIndex],
+        op: &HoldOp<'_>,
+        timeout: Option<Millis<u32>>,
+    ) -> Result<Returned<'_>, Failure> {
+        let timeout = timeout.unwrap_or(self.port.session.call_timeout());
+        let prepared = self.prepare_hold(path, op);
+        self.call(prepared, timeout)
+    }
+
+    /// [Self::prepare] for a hold operation.
+    #[cfg(feature = "lifecycle")]
+    fn prepare_hold(
+        &mut self,
+        path: &[ResourceIndex],
+        op: &HoldOp<'_>,
+    ) -> Result<Prepared, Failure> {
+        self.settle()?;
+        let port = &mut self.port;
+        port.session.check(None)?;
+        let now = port.now();
+        let seq = port.session.number(now).ok_or(Failure::NoFreeSlot)?;
+        let device = port.session.device().ok_or(Failure::NotConnected)?;
+        let len = super::hold::write_request(port.scratch, seq, path, op, device.message_len_max)?;
+        Ok(Prepared { seq, len })
+    }
+
+    /// Now, by the client's clock.
+    #[cfg(feature = "lifecycle")]
+    pub(super) fn time(&self) -> Instant {
+        self.port.clock.now()
     }
 
     /// Takes in what arrived since the call before.

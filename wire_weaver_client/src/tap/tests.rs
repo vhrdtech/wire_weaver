@@ -131,3 +131,174 @@ fn tracers_get_data_messages_and_link_changes_until_gone() {
     tap.message(Dir::Tx, ww_link::Kind::Data0 as u8, &[1]);
     assert!(!tap.wants_messages(), "the gone tracer is dropped");
 }
+
+mod tokens {
+    use super::*;
+    use std::borrow::Cow;
+    use wire_weaver::Priority;
+    use wire_weaver::prelude::{DeserializeShrinkWrap, SerializeShrinkWrap};
+    use wire_weaver::shrink_wrap::{RefBox, UVlq32Backfill};
+    use ww_client_server::extended::ExtendedKind;
+    use ww_client_server::hold::{HeldWrite, HoldEnd, HoldOp, HoldToken, Millis};
+    use ww_client_server::{PathKind, Request, RequestKind, resource_path, timed};
+
+    const SECRET: u64 = 0x0123_4567_89ab_cdef;
+    const REQUESTS: u8 = ww_link::Kind::Data0 as u8;
+
+    fn request(kind: RequestKind<'_>) -> Vec<u8> {
+        let mut buf = [0; 128];
+        let path = resource_path([1, 20]);
+        let request = Request {
+            seq: UVlq32Backfill(0),
+            priority: Priority::NORMAL.to_wire(),
+            context: None,
+            path_kind: PathKind::absolute(&path),
+            kind,
+        };
+        let len = request.to_ww_bytes(&mut buf).unwrap().len();
+        Request::set_seq(&mut buf[..len], 300).unwrap().to_vec()
+    }
+
+    fn hold(op: &HoldOp<'_>) -> Vec<u8> {
+        let kind = ExtendedKind::Hold { op: op.clone() };
+        let op = RefBox::new(&kind);
+        request(RequestKind::Extended { op })
+    }
+
+    fn has_secret(bytes: &[u8]) -> bool {
+        bytes.windows(8).any(|at| at == SECRET.to_le_bytes())
+    }
+
+    /// What a recording has of `sent`: through a tap and through a tracer.
+    fn recorded(sent: &[u8]) -> Vec<u8> {
+        let log = Log::default();
+        let mut tap = ClientTap::new(Some(&source(&log, false)));
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        tap.add_tracer(tx);
+        tap.message(Dir::Tx, REQUESTS, sent);
+        let Ok(TraceEvent::Request { bytes }) = rx.try_recv() else {
+            panic!("no request traced");
+        };
+        assert_eq!(log.take(), [format!("message Tx {REQUESTS} {bytes:?}")]);
+        bytes
+    }
+
+    /// `sent` is recorded with zeros for the token, and nothing else differs.
+    #[track_caller]
+    fn blanked(sent: &[u8]) -> Vec<u8> {
+        assert!(has_secret(sent), "{sent:02x?}");
+        let recorded = recorded(sent);
+        assert!(!has_secret(&recorded), "{recorded:02x?}");
+        let at = sent.windows(8).position(|at| at == SECRET.to_le_bytes());
+        let mut expected = sent.to_vec();
+        expected[at.unwrap()..][..8].fill(0);
+        assert_eq!(recorded, expected);
+        recorded
+    }
+
+    #[test]
+    fn a_recorded_hold_shows_no_token() {
+        let token = HoldToken::from_random(SECRET);
+        let path = resource_path([0]);
+        let writes = [HeldWrite {
+            path: RefVec::Slice { slice: &path },
+            value: RefVec::Slice { slice: &[1, 2] },
+        }];
+        let ops = [
+            HoldOp::Take {
+                token,
+                time: Some(Millis::new(UNib32(500))),
+                who: "bench",
+            },
+            HoldOp::Feed { token },
+            HoldOp::Values {
+                token,
+                writes: RefVec::Slice { slice: &writes },
+            },
+            HoldOp::End {
+                token,
+                how: HoldEnd::Closed,
+            },
+        ];
+        for op in &ops {
+            let recorded = blanked(&hold(op));
+            let read = Request::from_ww_bytes(&recorded).unwrap();
+            assert_eq!(read.seq.0, 300);
+            // the debug form leaves the token out, all else is the same
+            let read = read.kind.hold().unwrap().make_owned().unwrap();
+            assert_eq!(
+                format!("{read:?}"),
+                format!("{:?}", op.make_owned().unwrap())
+            );
+        }
+    }
+
+    #[test]
+    fn a_hold_inside_at_shows_no_token() {
+        let op = HoldOp::Feed {
+            token: HoldToken::from_random(SECRET),
+        };
+        let op = ExtendedKind::Hold { op };
+        let kind = RequestKind::Extended {
+            op: RefBox::new(&op),
+        };
+        let recorded = blanked(&request(RequestKind::At {
+            t: timed::AT_ONCE,
+            kind: RefBox::new(&kind),
+        }));
+        let RequestKind::At { kind, .. } = Request::from_ww_bytes(&recorded).unwrap().kind else {
+            panic!("not timed");
+        };
+        assert!(kind.read().unwrap().hold().is_some());
+    }
+
+    #[test]
+    fn an_operation_of_a_newer_client_is_left_out() {
+        let op = HoldOp::Feed {
+            token: HoldToken::from_random(SECRET),
+        };
+        let mut sent = hold(&op);
+        let token = sent.windows(8).position(|at| at == SECRET.to_le_bytes());
+        // the operation's number is in front of the token, in a byte of its own or after the request kind's: one no
+        // client has yet
+        let number = &mut sent[token.unwrap() - 1];
+        *number = match *number {
+            0x10 => 0x60,
+            n => (n & 0xf0) | 0x06,
+        };
+        let recorded = recorded(&sent);
+        assert!(!has_secret(&recorded), "{recorded:02x?}");
+        assert!(Request::from_ww_bytes(&recorded).is_ok());
+    }
+
+    #[test]
+    fn a_kind_of_a_newer_client_is_left_out() {
+        let mut sent = hold(&HoldOp::Feed {
+            token: HoldToken::from_random(SECRET),
+        });
+        let token = sent.windows(8).position(|at| at == SECRET.to_le_bytes());
+        // the kind's number and the operation's share the byte in front of the token
+        let numbers = &mut sent[token.unwrap() - 1];
+        assert_eq!(*numbers, 0x01);
+        *numbers = 0x51;
+        let kind = Request::from_ww_bytes(&sent).unwrap().kind;
+        assert!(kind.hold().is_none(), "{kind:?}");
+        assert!(!has_secret(&recorded(&sent)));
+    }
+
+    #[test]
+    fn no_other_message_is_copied() {
+        let describe = hold(&HoldOp::Describe);
+        let read = request(RequestKind::Read);
+        for bytes in [&describe[..], &read, &[], &[0xff; 3]] {
+            let kept = without_token(REQUESTS, bytes);
+            assert!(matches!(kept, Cow::Borrowed(b) if b == bytes), "{kept:?}");
+        }
+        let feed = hold(&HoldOp::Feed {
+            token: HoldToken::from_random(SECRET),
+        });
+        // the same bytes as an event are something else
+        let event = without_token(ww_link::Kind::Data2 as u8, &feed);
+        assert!(matches!(event, Cow::Borrowed(_)));
+    }
+}

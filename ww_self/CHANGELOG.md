@@ -6,6 +6,7 @@
 
 ### Features
 
+- Model format 0.18.0: `Meta::lifecycle`, `Meta::safe`, and the effect `unprotect` (API-85).
 - `ApiBundleOwned::described_type`: the type a bundle of `ww_api::type_bundle!` describes (EVO-114).
 - `left_out`: what a canonical bundle leaves out (catch-alls, markers), kept beside it in a `.leftout` file (EVO-111).
 - Model format 0.17.0: `BusApi::liveliness` with `BusLiveliness`, the periods roles publish within (CBUS-10).

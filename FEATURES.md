@@ -318,6 +318,12 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   the array's elements by a key instead of the index the device gave them, with `index_of`, `key[i]` and a `keys` stream
   of added and removed keys. It adds no request kind or wire format. Model and checks: `tests/keyed_api`, conformance
   `stdlib.keyed.*`; evolution and `ww api`: EVO-78; server: SRV-62; client: CLT-72. [Docs](docs/api/arrays.md).
+- ✅ **API-85 Declared lifecycle of a level** — `#[lifecycle(hold = .., time = .., steps = ..)]` on a trait or a
+  `ww_impl!` says how a level is held and brought to rest, `#[safe(..)]` on a property which value it takes then. Both
+  are in the API model, and `wire_weaver::lifecycle` has the traits. The generated server has `Levels`, the accessors
+  and the checks of holds, and nothing without a declaration. `ww api check`, `ww api diff` and the evolution rules know
+  declarations. Page: `docs/advanced/lifecycle.md`. Pointers: `wire_weaver_core/src/transform/lifecycle.rs`,
+  `tests/lifecycle_api`, `wire_weaver_core/src/codegen/server/levels.rs`, `tests/lifecycle/src/generated_tests.rs`.
 - ✅ **SRV-61 Global ids for our own traits** — The API traits of vhrdtech and romixlab projects and the framework's
   test fixtures take `ww_global` ids by hand, like the standard library's: up to 63 for traits sent in hot bus frames
   (one byte as `UNib32`), 64-511 for the others. The codegen looks the id up by crate and trait name, so a
@@ -837,6 +843,19 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   it after 10 s, a server at the ping after that. Other media, WebSocket clients and `ww_device::Server` still count
   whole messages only. `Server::on_end` tells the host why each connection ended. Pointers: `ww_byte_stream`
   (`MessageReader::received`), `ww_device` (`DeviceLink::on_bytes`), `tests/host_server` (`slow_link`).
+- 🚧 **SRV-118 Holds on trait levels** — a program holds a level and gives signs of life; the device ends the hold when
+  they stop. `ww_device`'s `Holds` takes, feeds, ends and describes holds, and the client, the hub and `ww lifecycle
+  show`, `ww lifecycle test` and `ww hold` speak them. A level whose hold ended drops what waits, runs its steps, and
+  writes the holder's and the declared values; a session with a hold is never evicted. A client's `Hold` feeds itself,
+  outlives a reconnect and says when it is lost, in Python too. The hub drops a gone program's queued requests before it
+  ends its hold, and lists and ends holders. Firmware clients hold too.
+  Missing: holds of the bus client (`embedded_bus`).
+  Pointers: `ww_client_server/src/hold.rs`, `ww_device/src/lifecycle.rs`, `ww_device/src/client/hold.rs`,
+  `tests/lifecycle`, `tests/board_peers`. Page and example: `docs/advanced/lifecycle.md`,
+  `examples/bench_supply/examples/hold.rs`, `examples/bench_supply_py/hold.py`.
+- 📋 **SRV-119 Holds into a mounted module** — a hold on a level of a module in a mount slot is refused as not
+  supported: the holds stand in front of the dispatcher, which finds the module. Done: such a level can be held, and a
+  module that leaves ends the hold.
 - 💡 **SRV-41 Fewer wakes on the hub path** — The tunnel costs two extra process wakes per message (client, hub, client).
   16 B round trips over USB FS are 15 % (portwright) and 23 % (b200) fewer than direct on an idle PC (median of 7
   rounds), and 3.5 % and 12.6 % fewer under load. The hub's own USB round trip equals direct (480 µs against 510-600

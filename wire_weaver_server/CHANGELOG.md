@@ -30,6 +30,7 @@
 ### Fixes
 
 - A long message over a slow byte stream no longer ends its connection or mount link after 10 s (SRV-120).
+- An observed value longer than the link takes is dropped and counted as missed; one a busy link refuses goes later (SRV-118).
 - Credit sink items and a stream's Ack, Query and Resend no longer wait behind a running call (SRV-116).
 - A served reliable stream stops at its window until the client's Ack; it sent without end before (SRV-115).
 - A pump's item over the client's message length is told as lost, no longer dropped in silence (SRV-115).

@@ -219,6 +219,7 @@ fn api_inner(mut args: ApiArgs) -> Result<TokenStream, String> {
                     .then_some(args.ext.observe_elements),
                 staged_elements: (args.ext.staged_elements != 0)
                     .then_some(args.ext.staged_elements),
+                hold_elements: (args.ext.hold_elements != 0).then_some(args.ext.hold_elements),
                 observe_cells: args
                     .ext
                     .observe_cells

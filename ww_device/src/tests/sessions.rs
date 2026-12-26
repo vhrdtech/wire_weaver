@@ -236,6 +236,21 @@ fn ping_and_peer_timeout_per_session() {
     assert_eq!(c.slot, a.slot);
 }
 
+/// The longest message is the one some connected host takes; without a host there is no limit.
+#[test]
+fn longest_message_of_the_connected_hosts() {
+    let t0 = Instant::from_millis(100);
+    let mut table = Table::new(config(), 512);
+    table.on_transport_up(t0);
+    assert_eq!(table.longest_message(), usize::MAX, "nobody is connected");
+    let a = connect_host(&mut table, 1, t0);
+    let longest = table.longest_message();
+    assert_eq!(longest, table.agreed_max_message_len(a.slot));
+    assert_eq!(table.check_send(a.slot, longest), Ok(()));
+    let too_big = table.check_send(a.slot, longest + 1);
+    assert_eq!(too_big, Err(SendError::TooBig));
+}
+
 /// [DeviceLink] is the table of one session, and goes on numbering its connections.
 #[test]
 fn device_link_connections() {

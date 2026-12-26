@@ -4,6 +4,9 @@ use anyhow::{Result, anyhow};
 use console::style;
 use std::fmt::Write;
 use std::path::{Path, PathBuf};
+use wire_weaver_client::ww_self::{
+    ApiBundleOwned, ApiItemKindOwned, ApiItemOwned, ApiLevelOwned, Effects, PropertyAccess,
+};
 use wire_weaver_evolution::snapshot_files::triplet;
 use wire_weaver_evolution::{
     Change, Check, Comparison, Outcome, Report, RootsOutcome, unreasoned_message,
@@ -41,7 +44,7 @@ pub struct Checked {
 pub fn render(path: PathBuf, options: CheckOptions) -> Result<Checked> {
     let mut out = String::new();
     write_missing_test_warning(&mut out, &path)?;
-    let outcome = load(path, options.against)?
+    let outcome = load(path.clone(), options.against)?
         .strict(options.strict)
         .require_current(options.require_current)
         .run()
@@ -84,6 +87,7 @@ pub fn render(path: PathBuf, options: CheckOptions) -> Result<Checked> {
         writeln!(out, "{} {warning}", style("warning:").yellow())?;
     }
     write_hints(&mut out, outcome.hints())?;
+    write_lifecycle_hints(&mut out, &outcome, &path)?;
     Ok(Checked {
         text: out,
         verdict: Ok(()),
@@ -113,6 +117,98 @@ fn write_hints(out: &mut String, hints: &[wire_weaver_evolution::UnitHint]) -> s
         writeln!(out, "  {} {hint}", style("note:").cyan())?;
     }
     Ok(())
+}
+
+/// API-85: items that drive something and that no declaration covers, never affecting the verdict. Silenced by
+/// `#[lifecycle(none = "why")]` on the level.
+fn write_lifecycle_hints(out: &mut String, outcome: &Outcome, path: &Path) -> std::fmt::Result {
+    let compared: Vec<&Comparison> = match outcome {
+        Outcome::Compared(c) => vec![c],
+        Outcome::Roots(roots) => roots
+            .roots
+            .iter()
+            .filter_map(|root| match &root.outcome {
+                Outcome::Compared(c) => Some(&**c),
+                _ => None,
+            })
+            .collect(),
+        Outcome::NoSnapshot(_) => vec![],
+    };
+    let mut hints: Vec<String> = compared
+        .iter()
+        .flat_map(|c| lifecycle_hints(&c.new))
+        .collect();
+    // without a snapshot there is no loaded API: read the source, a crate without one root gives no hint
+    if compared.is_empty()
+        && path.is_dir()
+        && let Ok(bundle) = wire_weaver_core::load(path, None, false)
+    {
+        hints = lifecycle_hints(&bundle);
+    }
+    let mut seen = std::collections::BTreeSet::new();
+    for hint in hints {
+        if seen.insert(hint.clone()) {
+            writeln!(out, "  {} {hint}", style("note:").cyan())?;
+        }
+    }
+    Ok(())
+}
+
+/// One hint per level of `bundle` with items that have the `actuate` effect, no `#[safe(..)]` and no
+/// `#[lifecycle(..)]` on their level.
+fn lifecycle_hints(bundle: &ApiBundleOwned) -> Vec<String> {
+    let mut hints = vec![];
+    let root_declares = bundle
+        .root
+        .meta
+        .as_ref()
+        .is_some_and(|m| m.lifecycle.is_some());
+    let mut todo: Vec<(String, &ApiLevelOwned, bool)> =
+        vec![(String::new(), &bundle.root, root_declares)];
+    while let Some((path, level, declares)) = todo.pop() {
+        let mut uncovered = vec![];
+        let mut under = vec![];
+        for item in &level.items {
+            let ident = match item.is_array() {
+                true => format!("{}[]", item.ident),
+                false => item.ident.clone(),
+            };
+            let name = match path.is_empty() {
+                true => ident,
+                false => format!("{path}.{ident}"),
+            };
+            if matches!(item.kind, ApiItemKindOwned::Trait { .. }) {
+                if let Ok(child) = item.get_as_level(bundle) {
+                    under.push((name, child, item.lifecycle(bundle).is_some()));
+                }
+            } else if !declares && drives(item) && item.safe().is_none() {
+                uncovered.push(name);
+            }
+        }
+        if !uncovered.is_empty() {
+            hints.push(format!(
+                "{}: actuate, and nothing says what happens without a host; add #[safe(..)] or \
+                 #[lifecycle(..)], or #[lifecycle(none = \"why\")]",
+                uncovered.join(", ")
+            ));
+        }
+        todo.extend(under.into_iter().rev());
+    }
+    hints
+}
+
+/// A call, a property write or a sink with the `actuate` effect.
+fn drives(item: &ApiItemOwned) -> bool {
+    let reads = matches!(
+        item.kind,
+        ApiItemKindOwned::Property {
+            access: PropertyAccess::Const | PropertyAccess::ReadOnly { .. },
+            ..
+        } | ApiItemKindOwned::Stream { is_up: true, .. }
+            | ApiItemKindOwned::StreamFn { .. }
+            | ApiItemKindOwned::Keys { .. }
+    );
+    !reads && item.effects().contains(Effects::ACTUATE)
 }
 
 /// Old and new versions of a crate to compare, as `ww api check` does, one per API root of a crate with several
@@ -282,4 +378,28 @@ fn write_report(
         )?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn bench() -> ApiBundleOwned {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/lifecycle_api");
+        wire_weaver_core::load(&path, Some("Bench".into()), false)
+            .expect("tests/lifecycle_api loads")
+    }
+
+    #[test]
+    fn an_actuate_item_without_a_declaration_is_hinted() {
+        let mut bundle = bench();
+        assert_eq!(lifecycle_hints(&bundle), Vec::<String>::new());
+        // `led` says `none = ".."`: without that it drives something and says nothing
+        let led = bundle.root.items.iter_mut().find(|i| i.ident == "led");
+        let meta = led.and_then(|led| led.meta.as_mut()).expect("led has meta");
+        meta.lifecycle = None;
+        let hints = lifecycle_hints(&bundle);
+        assert_eq!(hints.len(), 1, "{hints:?}");
+        assert!(hints[0].starts_with("led.on: actuate"), "{hints:?}");
+    }
 }

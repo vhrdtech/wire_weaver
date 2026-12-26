@@ -43,6 +43,14 @@ fn write_diff(out: &mut String, versions: &Comparison) -> Result<()> {
     for difference in &differences {
         write_difference(out, difference)?;
     }
+    // API-85: declarations are attributes, not part of the listed definitions
+    let declaration = |text: &str| text.contains("#[lifecycle(") || text.contains("#[safe(");
+    for finding in report.breaking.iter().filter(|f| declaration(&f.message)) {
+        writeln!(out, "  {} {}", style("breaking:").red(), finding.message)?;
+    }
+    for change in report.compatible.iter().filter(|c| declaration(c)) {
+        writeln!(out, "  {} {change}", style("~").yellow())?;
+    }
     let verdict = match report.change {
         Change::Breaking => style(report.change).red(),
         Change::None => style(report.change).green(),

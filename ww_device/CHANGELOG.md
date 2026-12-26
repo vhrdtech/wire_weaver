@@ -19,6 +19,25 @@
 ### Features
 
 - `DeviceLink::on_bytes`, `MessageRx::received`: bytes of a message still coming in put the peer timeout off (SRV-120).
+- An observed value longer than the link takes is dropped with a warning; one a busy link refuses is sent later (SRV-118).
+- `client`: `take_hold`, `feed_hold` and `end_hold` on both firmware clients, with feature `lifecycle` (SRV-118).
+- Feature `lifecycle`: `Holds` and `Server::with_lifecycle` answer and end holds, and bring a level to its safe state (SRV-118).
+- `on_device_start` and `on_going_down` write the declared values at a start and before a reset (SRV-118).
+- A holder's own value with the effect `reset`, `unprotect` or `permanent` is refused with that reason (SRV-118).
+- `blocking::Server::with_lifecycle`: holds on a blocking server; `poll_timed` ends them (SRV-118).
+- A session that has a hold is never evicted for a new host (SRV-118).
+- A write that the host doesn't take is given up when a hold ends: the safe state no longer waits for it (SRV-118).
+- Another server of the device ends a hold 100 ms after its time, when the holder's server is busy (SRV-118).
+- `blocking::LimitWait`: a sink says how it ends a write in time; `with_lifecycle` of the blocking server needs it (SRV-118).
+- The end of a hold also drops what waits in a Chorus node, and what arrives during the steps (SRV-118).
+- What a server sends delays a safe state by 100 ms at most; later messages are dropped with `SendError::NoTime` (SRV-118).
+- A server that sleeps is woken when another one takes or ends a hold (SRV-118).
+- A sign of life that arrived while a write went over the end of the hold still counts (SRV-118).
+- Only time inside writes counts against these 100 ms; `blocking::LimitWait::now` tells it on a blocking server (SRV-118).
+- `End` behind a request that was dropped with its link counts as a loss, also `Leave` (SRV-118).
+- `Holds` takes `SERVERS`, 4 async servers by default; `with_lifecycle` panics for one too many (SRV-118).
+- A hold asked for during a safe state is refused with "the way to its safe state", not the last holder's name (SRV-118).
+- `client::hold::Held`: when firmware feeds a hold it has on another board (SRV-118).
 - `client::Stream`: plain, counted and reliable streams in a static ring; a full ring counts what it drops (CLT-127).
 - `client::Observed` keeps a property's newest value, `client::Samples` every sample; both open again after a reconnect (CLT-128).
 - `client::Sink` keeps unacknowledged items in a static ring, `client::SinkFrom` reads them again from flash (CLT-129).

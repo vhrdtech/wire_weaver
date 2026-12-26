@@ -1,7 +1,7 @@
 // ww_chorus_api 0.1.0 traits and types, saved by `ww api save`.
 // Do not edit, bump the crate version and save a new snapshot instead.
-// shrink_wrap sha256: df6a52ebfe06c6197c4e1044b4bc941bf8c4971a0c559b5cf9ccaa409a5c823b
-(magic: 2837124336, ww_self_version: (major: 0, minor: 17, patch: 0), root: (docs: [
+// shrink_wrap sha256: 4a7556df4d058ac00dbd04065a03e3d657e721d06efe859e595ac7c62c4e7c7b
+(magic: 2837124336, ww_self_version: (major: 0, minor: 18, patch: 0), root: (docs: [
     "Chorus\'s own bus roles (CBUS-2): how the nodes of a bus find each other and get their node ids.",
     "",
     "- [Heartbeat]: what every node sends once a second, in one classic CAN frame.",
@@ -581,7 +581,7 @@
             "A node without a node id asks for one, from an anonymous source address to the allocator address, with no",
             "reply. The allocator answers with [BusNode::set_node_id] to All. `preferred` is the id the node had last,",
             "if it knows one.",
-        ], optional: None, meta: Some((claim: None, shares: [], labels: [], effects: (2), track: None, staged: false)), identity: None),
+        ], optional: None, meta: Some((claim: None, shares: [], labels: [], effects: (2), track: None, staged: false, lifecycle: None, safe: None)), identity: None),
         (id: 1, kind: Method(args: [
             (ident: "unique_id", ty: OutOfLine(type_idx: 0), default: None, flatten: false),
             (ident: "node", ty: OutOfLine(type_idx: 1), default: None, flatten: false),
@@ -589,8 +589,8 @@
             "The board `unique_id` has the fixed id `node`, and another board uses it. The board sends nothing as `node` and",
             "repeats this from an anonymous source address every 1 to 2.05 s, with no reply, until a person gives it another",
             "id with [BusNode::set_node_id].",
-        ], optional: None, meta: Some((claim: None, shares: [], labels: [], effects: (2), track: None, staged: false)), identity: None),
-    ], compact_id: Some(57), meta: Some((claim: None, shares: [], labels: [], effects: (2), track: None, staged: false))), crate_idx: 0),
+        ], optional: None, meta: Some((claim: None, shares: [], labels: [], effects: (2), track: None, staged: false, lifecycle: None, safe: None)), identity: None),
+    ], compact_id: Some(57), meta: Some((claim: None, shares: [], labels: [], effects: (2), track: None, staged: false, lifecycle: None, safe: None))), crate_idx: 0),
     InLine(level: (docs: [
         "The role every node of a Chorus bus serves: its node info, and its configuration by unique id.",
         "",
@@ -610,21 +610,21 @@
             "sends it in answer to [Allocator::allocate] with [IdOrigin::Allocated], which a node with a fixed id refuses; a",
             "host sends it with [IdOrigin::Set] to re-address a node. Sessions to the node\'s old id end. A node that takes",
             "a fixed id listens first whether another board has it, and answers once it uses the id.",
-        ], optional: None, meta: Some((claim: None, shares: [], labels: [], effects: (134), track: None, staged: false)), identity: None),
+        ], optional: None, meta: Some((claim: None, shares: [], labels: [], effects: (134), track: None, staged: false, lifecycle: None, safe: None)), identity: None),
         (id: 2, kind: Method(args: [
             (ident: "unique_id", ty: OutOfLine(type_idx: 0), default: None, flatten: false),
             (ident: "rates", ty: OutOfLine(type_idx: 4), default: None, flatten: false),
         ], return_ty: None, errors: None), multiplicity: Flat, since: None, ident: "set_bit_rate", docs: [
             "The node with `unique_id` takes the bit rates `rates` and keeps them over reboots, from the end of this",
             "message on.",
-        ], optional: None, meta: Some((claim: None, shares: [], labels: [], effects: (134), track: None, staged: false)), identity: None),
+        ], optional: None, meta: Some((claim: None, shares: [], labels: [], effects: (134), track: None, staged: false, lifecycle: None, safe: None)), identity: None),
         (id: 3, kind: Method(args: [
             (ident: "rates", ty: OutOfLine(type_idx: 4), default: None, flatten: false),
         ], return_ty: None, errors: None), multiplicity: Flat, since: None, ident: "switch_bit_rate", docs: [
             "Stages a switch of the whole bus to the bit rates `rates`. It is sent to All inside a timed request, whose",
             "time names the switch in [BusNode::switch_step]. It changes nothing by itself: a node that gets no",
             "[SwitchStep::Commit] before that time forgets it.",
-        ], optional: None, meta: Some((claim: None, shares: [], labels: [], effects: (2), track: None, staged: false)), identity: None),
+        ], optional: None, meta: Some((claim: None, shares: [], labels: [], effects: (2), track: None, staged: false, lifecycle: None, safe: None)), identity: None),
         (id: 4, kind: Method(args: [
             (ident: "t", ty: Instance(type_idx: 5, args: [
                 Type(OutOfLine(type_idx: 6)),
@@ -640,8 +640,8 @@
             "The next step of the switch staged for the shared time `t`, sent to All. A committed node switches at `t` on",
             "trial: without [SwitchStep::Keep] it returns to its old bit rates after [SWITCH_TRIAL]. A node that doesn\'t",
             "have that switch refuses [SwitchStep::Commit] and [SwitchStep::Keep].",
-        ], optional: None, meta: Some((claim: None, shares: [], labels: [], effects: (134), track: None, staged: false)), identity: None),
-    ], compact_id: Some(56), meta: Some((claim: None, shares: [], labels: [], effects: (2), track: None, staged: false))), crate_idx: 0),
+        ], optional: None, meta: Some((claim: None, shares: [], labels: [], effects: (134), track: None, staged: false, lifecycle: None, safe: None)), identity: None),
+    ], compact_id: Some(56), meta: Some((claim: None, shares: [], labels: [], effects: (2), track: None, staged: false, lifecycle: None, safe: None))), crate_idx: 0),
 ], ext_crates: [
     (crate_id: "ww_chorus_api", version: (major: 0, minor: 1, patch: 0, pre: None, build: None)),
     (crate_id: "exact_units", version: (major: 0, minor: 2, patch: 0, pre: None, build: None)),

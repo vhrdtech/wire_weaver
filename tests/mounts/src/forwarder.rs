@@ -370,7 +370,7 @@ mod tests {
     use tokio::sync::mpsc;
     use wire_weaver::authorize::{Denied, Resource, Step, Verdict, from_fn};
     use wire_weaver::{CallContext, Peer, Principal};
-    use wire_weaver_client::internal::{Command, ForwardSink, Forwarded};
+    use wire_weaver_client::internal::{Command, ForwardSink, ForwardTag, Forwarded};
     use wire_weaver_client::{ClientConfig, Commander, DynClient, Error};
     use wire_weaver_server::Server;
     use wire_weaver_server::byte_stream::{PreambleFraming, listen};
@@ -824,8 +824,9 @@ mod tests {
             .unwrap();
             cmd.send(Command::Forward {
                 bytes,
-                tag,
+                tag: tag.map_or(ForwardTag::Unanswered(0), ForwardTag::Answered),
                 timeout: SOON,
+                check: None,
             })
             .await
             .unwrap();

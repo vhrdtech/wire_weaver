@@ -12,14 +12,14 @@ thumbv7m-none-eabi (Cortex-M3 under QEMU), fw-z, sync: instructions per request,
 thumbv7m-none-eabi (Cortex-M3 under QEMU), fw-z, use_async: instructions per request, warm run (cold in brackets)
   the future of process_request_bytes: 496 B
   the future of EventBuffer::serve around it: 640 B
-  call, no arguments or output         2220 (  2220)  bytes=2 hash=1f6ff212
-  call, an argument and an output      2702 (  2702)  bytes=4 hash=dceb88b3
-  property read                        2227 (  2227)  bytes=4 hash=f46d57cb
-  property write                       2325 (  2325)  bytes=2 hash=206ff3a5
-  stream open                          3215 (  3215)  bytes=6 hash=de198132
-  stream close                         2149 (  2149)  bytes=2 hash=206ff3a5
-  error: bad path                      2687 (  2687)  bytes=5 hash=8c977194
-  error: kind not taken                2526 (  2526)  bytes=4 hash=5c113975
+  call, no arguments or output         2218 (  2218)  bytes=2 hash=1f6ff212
+  call, an argument and an output      2700 (  2700)  bytes=4 hash=dceb88b3
+  property read                        2225 (  2225)  bytes=4 hash=f46d57cb
+  property write                       2323 (  2323)  bytes=2 hash=206ff3a5
+  stream open                          3213 (  3213)  bytes=6 hash=de198132
+  stream close                         2147 (  2147)  bytes=2 hash=206ff3a5
+  error: bad path                      2685 (  2685)  bytes=5 hash=8c977194
+  error: kind not taken                2524 (  2524)  bytes=4 hash=5c113975
 
 thumbv7m-none-eabi (Cortex-M3 under QEMU), fw-3, sync: instructions per request, warm run (cold in brackets)
   call, no arguments or output         1521 (  1522)  bytes=2 hash=1f6ff212

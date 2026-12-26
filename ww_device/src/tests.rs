@@ -763,6 +763,15 @@ impl blocking::PacketSink for &mut Packets {
     }
 }
 
+impl blocking::LimitWait for &mut Packets {
+    /// Nothing to limit: a packet is copied to memory.
+    fn limit_wait(&mut self, _until: Option<crate::Instant>) {}
+
+    fn now(&self) -> Option<crate::Instant> {
+        None
+    }
+}
+
 /// Host side: frames messages into packets and de-frames device packets
 pub(crate) struct Host {
     pub(crate) tx_buf: [u8; 16],
@@ -938,6 +947,15 @@ impl blocking::PacketSink for SharedPackets {
     fn write_packet(&mut self, packet: &[u8]) -> Result<(), ()> {
         self.0.borrow_mut().0.push(packet.to_vec());
         Ok(())
+    }
+}
+
+impl blocking::LimitWait for SharedPackets {
+    /// Nothing to limit: a packet is copied to memory.
+    fn limit_wait(&mut self, _until: Option<crate::Instant>) {}
+
+    fn now(&self) -> Option<crate::Instant> {
+        None
     }
 }
 

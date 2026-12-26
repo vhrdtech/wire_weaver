@@ -4,6 +4,7 @@
 use crate::columns::decode_columns;
 use crate::convert::{prefix_err, to_py, to_value, type_name};
 use crate::ended::{self, Open, RecvError};
+use crate::hold::Hold;
 use crate::locked::Locked;
 use crate::observe::Observer;
 use crate::positioned::PositionedStream;
@@ -317,6 +318,19 @@ impl Node {
     fn observe(&self, py: Python<'_>, cfg: Option<&Bound<'_, PyDict>>) -> PyResult<Observer> {
         let conn = conn(&self.res, &self.conn)?.clone();
         Observer::new(self.res.clone(), conn, cfg, py)
+    }
+
+    /// A hold on this level for the program named `who` (SRV-118): `with dev.motor.hold("bench", time=0.5): ...`. While
+    /// it is taken, the device brings the level to its safe state when this program is gone for `time` seconds; without
+    /// `time`, for as long as the API says. A normal end of the `with` block ends the hold as closed, an exception as
+    /// lost.
+    ///
+    /// The module gives the signs of life in the background, for as long as the process runs. With `auto_feed=False`
+    /// the program gives them itself, `feed()` every quarter of the time, so that a script that hangs counts as lost too.
+    #[pyo3(signature = (who, *, time=None, auto_feed=true))]
+    fn hold(&self, who: String, time: Option<f64>, auto_feed: bool) -> PyResult<Hold> {
+        let conn = conn(&self.res, &self.conn)?.clone();
+        Hold::new(self.res.clone(), conn, who, time, auto_feed)
     }
 }
 
@@ -683,12 +697,12 @@ impl Method {
 /// Property, `read()` and `write(value)` it.
 #[pyclass(module = "wire_weaver", frozen)]
 pub struct Property {
-    res: DynResource,
+    pub(crate) res: DynResource,
     conn: Option<Arc<Conn>>,
 }
 
 impl Property {
-    fn ty(&self) -> TypeOwned {
+    pub(crate) fn ty(&self) -> TypeOwned {
         match self.res.kind() {
             Ok(DynResourceKind::Property { ty, .. }) => ty.clone(),
             _ => unreachable!("Property wraps a property"),

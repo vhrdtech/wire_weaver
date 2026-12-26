@@ -489,11 +489,15 @@ version = "0.1.0"
 dependencies = [
  "board_peers_api",
  "board_sim",
+ "book_outputs",
  "critical-section",
  "embassy-futures",
+ "lifecycle_api",
+ "tests_common",
  "tokio",
  "wire_weaver",
  "ww_can_sim",
+ "ww_client_core",
  "ww_client_server",
  "ww_device",
  "ww_link",
@@ -1574,6 +1578,7 @@ name = "derive_compile_fail"
 version = "0.1.0"
 dependencies = [
  "bounded_api",
+ "lifecycle_api",
  "trybuild",
  "wire_weaver",
  "ww_api",
@@ -2376,9 +2381,11 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "300e883d756b2e4ec94e02791f39b04b522276138852cfc41d9fb7e904106099"
 dependencies = [
  "cfg-if",
+ "js-sys",
  "libc",
  "r-efi 6.0.0",
  "rand_core",
+ "wasm-bindgen",
 ]
 
 [[package]]
@@ -2485,6 +2492,24 @@ name = "hex-literal"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e712f64ec3850b98572bffac52e2c6f282b29fe6c5fa6d42334b30be438d95c1"
+
+[[package]]
+name = "hold_pytest_device"
+version = "0.1.0"
+dependencies = [
+ "hold_pytest_device_api",
+ "tests_common",
+ "wire_weaver",
+ "ww_client_server",
+ "ww_device",
+]
+
+[[package]]
+name = "hold_pytest_device_api"
+version = "0.1.0"
+dependencies = [
+ "ww_api",
+]
 
 [[package]]
 name = "host_server"
@@ -3098,6 +3123,34 @@ name = "libyaml-rs"
 version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2e126dda6f34391ab7b444f9922055facc83c07a910da3eb16f1e4d9c45dc777"
+
+[[package]]
+name = "lifecycle"
+version = "0.1.0"
+dependencies = [
+ "lifecycle_api",
+ "tests_common",
+ "tokio",
+ "wire_weaver",
+ "wire_weaver_cli",
+ "wire_weaver_client",
+ "ww_chorus",
+ "ww_client_server",
+ "ww_device",
+ "ww_hub",
+ "ww_hub_api",
+ "ww_local_socket",
+ "ww_si",
+ "ww_stream",
+]
+
+[[package]]
+name = "lifecycle_api"
+version = "0.1.0"
+dependencies = [
+ "ww_api",
+ "ww_si",
+]
 
 [[package]]
 name = "link_tour"
@@ -6377,6 +6430,7 @@ dependencies = [
  "exact_units",
  "futures-lite",
  "futures-util",
+ "getrandom 0.4.3",
  "gloo-timers",
  "hex",
  "im_promise",
@@ -6386,6 +6440,7 @@ dependencies = [
  "nusb",
  "probe-rs",
  "proptest",
+ "rustix",
  "semver",
  "serialport",
  "sha2",

@@ -24,6 +24,7 @@ mod device;
 mod devices;
 mod envelope;
 mod forwards;
+mod holds;
 mod locked;
 mod sync;
 mod tunnel;
@@ -544,6 +545,15 @@ fn take_hub_lock(config: &HubConfig) -> io::Result<Option<File>> {
     Ok(Some(file))
 }
 
+/// A claim a client asks for.
+struct Asked {
+    path: Vec<u32>,
+    resource: claims::Resource,
+    purpose: String,
+    ttl_s: Option<u32>,
+    lend: bool,
+}
+
 /// Who connection `id` acts for (SRV-34): its client instance as the principal it connected as.
 pub(crate) fn owner_of(state: &State, id: u32) -> claims::Owner {
     let instance = state
@@ -1032,27 +1042,15 @@ impl Hub {
         if !device::has_transport(&key) {
             return Err(ww_hub_api::ClaimErrorOwned::UnknownDevice.into());
         }
-        let (claimed, expired) = {
-            let mut state = self.state.locked();
-            let expired = state.claims.expire(Instant::now());
-            let new = claims::NewClaim {
-                key: key.clone(),
-                path: vec![],
-                resource: claims::Resource::root(),
-                purpose,
-                owner: owner_of(&state, id),
-                holder: client_entry(&state, id),
-                ttl_s,
-                lend: true,
-            };
-            let claimed = state
-                .claims
-                .claim(new, Instant::now(), unix_ms())
-                .map(|c| c.id);
-            (claimed, expired)
+        let asked = Asked {
+            path: vec![],
+            resource: claims::Resource::root(),
+            purpose,
+            ttl_s,
+            lend: true,
         };
-        self.claims_released(&expired);
-        let claim_id = claimed?;
+        // the root: any hold is under it, wherever its level is
+        let claim_id = self.claim_past_holds(id, &key, None, asked).await?;
         self.claims_changed();
         // tunnels that come now are answered `Lent`: the claim is in
         let slot = self.device_slot(&key);
@@ -1259,6 +1257,61 @@ impl Hub {
         self.state.locked().claims.root_held(key)
     }
 
+    /// Takes a claim for client `id`, unless another program has a hold at, above or under its path (SRV-118):
+    /// a claim would keep that program's calls out while it is answerable for the level.
+    async fn claim_past_holds(
+        self: &Arc<Self>,
+        id: u32,
+        key: &str,
+        bundle: Option<&wire_weaver_client::ww_self::ApiBundleOwned>,
+        asked: Asked,
+    ) -> Result<u32, Box<ww_hub_api::ClaimErrorOwned>> {
+        let claim = |holds: &[holds::Standing]| {
+            let mut state = self.state.locked();
+            let expired = state.claims.expire(Instant::now());
+            let owner = owner_of(&state, id);
+            let held = holds
+                .iter()
+                .filter(|held| owner_of(&state, held.tunnel) != owner)
+                .find(|held| claims::meets(held, &asked.path));
+            if let Some(held) = held {
+                let holder = client_entry(&state, held.tunnel);
+                let claim = claims::hold_entry(held, key, holder);
+                return (
+                    Err(ww_hub_api::ClaimErrorOwned::InUse { claim }.into()),
+                    expired,
+                );
+            }
+            let new = claims::NewClaim {
+                key: key.to_owned(),
+                path: asked.path,
+                resource: asked.resource,
+                purpose: asked.purpose,
+                owner,
+                holder: client_entry(&state, id),
+                ttl_s: asked.ttl_s,
+                lend: asked.lend,
+            };
+            let claimed = state
+                .claims
+                .claim(new, Instant::now(), unix_ms())
+                .map(|c| c.id);
+            (claimed, expired)
+        };
+        let slot = self.devices.locked().get(key).cloned();
+        let device = match slot {
+            Some(slot) => slot.lock().await.as_ref().map(|h| h.device.clone()),
+            None => None,
+        };
+        let (claimed, expired) = match device {
+            Some(device) => device.with_holds(bundle, claim),
+            // not open: nobody holds anything through the hub
+            None => claim(&[]),
+        };
+        self.claims_released(&expired);
+        claimed
+    }
+
     /// `Claims::claim` of client `id` (SRV-34): what the resource is comes from the device's API, so the device is
     /// opened if the hub doesn't hold it yet.
     pub(crate) async fn claim(
@@ -1301,24 +1354,16 @@ impl Hub {
             }
         };
         let resource = claims::resolve(bundle.as_deref(), &path)?;
-        let mut state = self.state.locked();
-        let expired = state.claims.expire(Instant::now());
-        let new = claims::NewClaim {
-            key: key.clone(),
+        let asked = Asked {
             path,
             resource,
             purpose,
-            owner: owner_of(&state, id),
-            holder: client_entry(&state, id),
             ttl_s,
             lend: false,
         };
-        let claimed = state
-            .claims
-            .claim(new, Instant::now(), unix_ms())
-            .map(|c| c.id);
-        drop(state);
-        self.claims_released(&expired);
+        let claimed = self
+            .claim_past_holds(id, &key, bundle.as_deref(), asked)
+            .await;
         if let Ok(claim_id) = claimed {
             self.claims_changed();
             debug!("ww hub: client {id} claimed {claim_id} on {key}");
@@ -1475,6 +1520,12 @@ impl Hub {
 
     pub(crate) fn request_shutdown(&self) {
         self.shutdown.send_replace(Some(Exit::Shutdown));
+    }
+
+    /// Whether the hub is on its way out, by a handover or a shutdown: its programs go on through the next one.
+    pub(crate) fn is_exiting(&self) -> bool {
+        self.handing_over.load(std::sync::atomic::Ordering::Relaxed)
+            || self.shutdown.borrow().is_some()
     }
 
     /// Why links close when the hub exits: a handover tells clients to reconnect to the next hub.

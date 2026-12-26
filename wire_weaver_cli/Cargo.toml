@@ -9,10 +9,6 @@ repository.workspace = true
 homepage.workspace = true
 license.workspace = true
 
-# `q` quits a live view (util::QuitKey)
-[target.'cfg(unix)'.dependencies]
-rustix.workspace = true
-
 # `q` on Windows (util::QuitKey)
 [target.'cfg(windows)'.dependencies]
 crossterm.workspace = true
@@ -22,6 +18,10 @@ crossterm.workspace = true
 gs_usb = ["wire_weaver_client/gs_usb"]
 # `--can can0`: the SocketCAN interfaces of Linux
 socketcan = ["wire_weaver_client/socketcan"]
+
+# `q` quits a live view (util::QuitKey)
+[target.'cfg(unix)'.dependencies]
+rustix = { workspace = true, features = ["process"] }
 
 [dependencies]
 anyhow.workspace = true
@@ -38,7 +38,7 @@ semver.workspace = true
 serde = { workspace = true, features = ["std"] }
 serde_json.workspace = true
 shrink_wrap = { workspace = true, features = ["std"] }
-tokio = { workspace = true, features = ["macros", "rt-multi-thread", "signal", "sync"] }
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "signal", "sync", "time"] }
 toml_edit = { workspace = true, features = ["display", "parse"] }
 tracing.workspace = true
 tracing-subscriber.workspace = true

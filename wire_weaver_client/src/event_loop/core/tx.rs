@@ -19,11 +19,12 @@ use super::loopback::{LOOPBACK_HEADER_LEN, LoopbackTest, Status, TestOut};
 use super::send_queue::{SendQueue, waiting_priority};
 use super::{FullRetry, ToRx, ToTx, is_due};
 use crate::DEFAULT_MAX_MESSAGE_LEN;
+use crate::client::hold::state::HoldRegistry;
 use crate::detail::{DetailRenderer, DetailRenderers};
 use crate::event_loop::DeviceHandle;
 use crate::event_loop::command::{
-    Adopted, Command, EventLoopExitReason, EventLoopResidual, HubMove, LoopbackParams,
-    StreamOpenHook, TestProgress,
+    Adopted, Command, EventLoopExitReason, EventLoopResidual, ForwardCheck, ForwardTag, HubMove,
+    LoopbackParams, StreamOpenHook, TestProgress,
 };
 use crate::event_loop::rx_dispatcher::ResponseSender;
 use crate::event_loop::transport::FramesOf;
@@ -145,8 +146,9 @@ enum Waiter {
     NoReply,
     /// A client call, with its timeout and the caller's trace (SRV-47)
     Response(ResponseSender, Duration, Option<wire_weaver::TraceContext>),
-    /// [Command::Forward]: the forward sink, if it has a tag (seq 0 otherwise). The request goes out as it is.
-    Forward(Option<u64>, Duration),
+    /// [Command::Forward]: the forward sink, if it is answered (seq 0 otherwise), and whether it may still go out. The
+    /// request goes out as it is.
+    Forward(ForwardTag, Duration, Option<ForwardCheck>),
 }
 
 impl From<Option<(ResponseSender, Duration)>> for Waiter {
@@ -160,20 +162,28 @@ impl From<Option<(ResponseSender, Duration)>> for Waiter {
 
 impl Waiter {
     fn expects_reply(&self) -> bool {
-        matches!(self, Waiter::Response(..) | Waiter::Forward(Some(_), _))
+        matches!(
+            self,
+            Waiter::Response(..) | Waiter::Forward(ForwardTag::Answered(_), ..)
+        )
+    }
+
+    /// A [Command::Forward] with a tag in `tags`.
+    fn is_forward_of(&self, tags: &std::ops::RangeInclusive<u64>) -> bool {
+        matches!(self, Waiter::Forward(tag, ..) if tags.contains(&tag.number()))
     }
 
     fn timeout(&self) -> Duration {
         match self {
             Waiter::NoReply => Duration::ZERO,
-            Waiter::Response(_, timeout, _) | Waiter::Forward(_, timeout) => *timeout,
+            Waiter::Response(_, timeout, _) | Waiter::Forward(_, timeout, _) => *timeout,
         }
     }
 
     fn set_timeout(&mut self, left: Duration) {
         match self {
             Waiter::NoReply => {}
-            Waiter::Response(_, timeout, _) | Waiter::Forward(_, timeout) => *timeout = left,
+            Waiter::Response(_, timeout, _) | Waiter::Forward(_, timeout, _) => *timeout = left,
         }
     }
 
@@ -186,11 +196,20 @@ impl Waiter {
     fn fail(self, error: Error, output: &mut VecDeque<TxOutput>) {
         match self {
             Waiter::Response(done_tx, ..) => _ = done_tx.send(Err(error)),
-            Waiter::Forward(Some(tag), _) => {
+            Waiter::Forward(ForwardTag::Answered(tag), ..) => {
                 output.push_back(TxOutput::ToRx(ToRx::ForwardFailed { tag, error }))
             }
-            Waiter::NoReply | Waiter::Forward(None, _) => {}
+            Waiter::NoReply | Waiter::Forward(ForwardTag::Unanswered(_), ..) => {}
         }
+    }
+}
+
+/// Whether a request may still go out: a hold can be lost while it waits, one of this client's or one the sender of a
+/// [Command::Forward] knows of.
+fn may_go_out(holds: &HoldRegistry, bytes: &[u8], waiter: &Waiter) -> Result<(), Error> {
+    match waiter {
+        Waiter::Forward(_, _, check) => check.as_ref().map_or(Ok(()), |check| check()),
+        Waiter::NoReply | Waiter::Response(..) => holds.allow_waiting(bytes),
     }
 }
 
@@ -243,6 +262,8 @@ pub(crate) struct TxCore {
     global_paths: Option<Arc<GlobalPaths>>,
     /// Renderers of typed common-error details by request path (API-80), from [Command::DetailRenderers].
     detail_renderers: Option<Arc<DetailRenderers>>,
+    /// The program's holds, from [Command::Holds]
+    holds: HoldRegistry,
 
     /// Messages sent while link setup is in progress, sent out once the link is up.
     /// RxCore reports the connection to the user before LinkReady reaches tx, so the first
@@ -388,6 +409,7 @@ impl TxCore {
             full_only: HashSet::new(),
             global_paths: None,
             detail_renderers: None,
+            holds: HoldRegistry::default(),
             held_until_up: SendQueue::default(),
             request_context: false,
             waiting: SendQueue::default(),
@@ -579,6 +601,13 @@ impl TxCore {
             let Some(next) = self.waiting.peek_mut() else {
                 return;
             };
+            if let Err(lost) = may_go_out(&self.holds, &next.message.0, &next.message.1) {
+                debug!("not sent: {lost}");
+                if let Some(request) = self.waiting.pop() {
+                    request.message.1.fail(lost, &mut self.output);
+                }
+                continue;
+            }
             // the device and rx get what the wait left of it
             let left = next.deadline.saturating_duration_since(now);
             next.message.1.set_timeout(left);
@@ -883,8 +912,10 @@ impl TxCore {
                 self.disconnected_tx = disconnected_tx;
                 return Ok(Flow::Exit(EventLoopExitReason::DisconnectCommand));
             }
+            Command::Run(start) => start(),
             Command::GlobalPaths(paths) => self.global_paths = Some(paths),
             Command::DetailRenderers(renderers) => self.detail_renderers = Some(renderers),
+            Command::Holds(holds) => self.holds = holds,
             Command::Device(device) => self.device = device,
             Command::Route(route) => self.route = Some(route),
             #[cfg(feature = "hub")]
@@ -944,10 +975,27 @@ impl TxCore {
                 bytes,
                 tag,
                 timeout,
+                check,
             } => {
-                self.on_send_message(now, bytes, Waiter::Forward(tag, timeout), None);
+                let waiter = Waiter::Forward(tag, timeout, check);
+                self.on_send_message(now, bytes, waiter, None);
                 // not sent (too long, not up): nothing waits
                 self.link.hold();
+            }
+            Command::ForwardGone { tags } => {
+                let waiting = self
+                    .waiting
+                    .extract(|request| request.message.1.is_forward_of(&tags))
+                    .into_iter()
+                    .map(|request| request.message);
+                let held = self
+                    .held_until_up
+                    .extract(|message| message.1.is_forward_of(&tags));
+                for (_, waiter, _) in waiting.chain(held) {
+                    waiter.fail(Error::Disconnected, &mut self.output);
+                }
+                // one of them may have held back others that fit
+                self.send_waiting(now);
             }
             Command::Adopt { adopted } => {
                 if self.phase == Phase::Idle {
@@ -1056,6 +1104,11 @@ impl TxCore {
             done_tx.fail(Error::Disconnected, &mut self.output);
             return;
         }
+        if let Err(lost) = may_go_out(&self.holds, &bytes, &done_tx) {
+            debug!("not sent: {lost}");
+            done_tx.fail(lost, &mut self.output);
+            return;
+        }
         if !done_tx.expects_reply() {
             return self.send_with_seq(now, 0, (bytes, done_tx, hook));
         }
@@ -1151,10 +1204,10 @@ impl TxCore {
                     detail,
                 }))
             }
-            Waiter::Forward(Some(tag), timeout) => self
+            Waiter::Forward(ForwardTag::Answered(tag), timeout, _) => self
                 .output
                 .push_back(TxOutput::ToRx(ToRx::ExpectForward { seq, tag, timeout })),
-            Waiter::NoReply | Waiter::Forward(None, _) => {}
+            Waiter::NoReply | Waiter::Forward(ForwardTag::Unanswered(_), ..) => {}
         }
         self.output.push_back(TxOutput::Send {
             kind: ww_link::Kind::Data0 as u8,

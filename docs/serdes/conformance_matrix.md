@@ -20,12 +20,12 @@ The tests fail when a mark is missing, and when a consumer passes a case that ca
 
 | Consumer | Cases run | Gaps |
 |---|---|---|
-| derive | 473 of 473 | 0 |
-| borrowed | 469 of 473 | 4 |
-| dynamic | 370 of 473 | 103 |
-| explain | 370 of 473 | 103 |
-| python | 368 of 473 | 105 |
-| c | 49 of 473 | 424 |
+| derive | 485 of 485 | 0 |
+| borrowed | 481 of 485 | 4 |
+| dynamic | 370 of 485 | 115 |
+| explain | 370 of 485 | 115 |
+| python | 368 of 485 | 117 |
+| c | 49 of 485 | 436 |
 
 | Case | Type | Direction | derive | borrowed | dynamic | explain | python | c |
 |---|---|---|---|---|---|---|---|---|
@@ -264,6 +264,18 @@ The tests fail when a mark is missing, and when a consumer passes a case that ca
 | `client_server.request.commit` | `Request` | both | ✅ | ✅ | gap - | gap - | gap - | gap - |
 | `client_server.request.at_write` | `Request` | both | ✅ | ✅ | gap - | gap - | gap - | gap - |
 | `client_server.request.at_commit` | `Request` | both | ✅ | ✅ | gap - | gap - | gap - | gap - |
+| `client_server.request.hold_take` | `Request` | both | ✅ | ✅ | gap - | gap - | gap - | gap - |
+| `client_server.request.hold_take_default` | `Request` | both | ✅ | ✅ | gap - | gap - | gap - | gap - |
+| `client_server.request.hold_feed` | `Request` | both | ✅ | ✅ | gap - | gap - | gap - | gap - |
+| `client_server.request.hold_values` | `Request` | both | ✅ | ✅ | gap - | gap - | gap - | gap - |
+| `client_server.request.hold_end_lost` | `Request` | both | ✅ | ✅ | gap - | gap - | gap - | gap - |
+| `client_server.request.hold_describe` | `Request` | both | ✅ | ✅ | gap - | gap - | gap - | gap - |
+| `client_server.request.extended_unknown` | `Request` | both | ✅ | ✅ | gap - | gap - | gap - | gap - |
+| `client_server.hold.granted` | `HoldGranted` | both | ✅ | ✅ | gap - | gap - | gap - | gap - |
+| `client_server.hold.held` | `HoldState` | both | ✅ | ✅ | gap - | gap - | gap - | gap - |
+| `client_server.hold.ended` | `HoldState` | both | ✅ | ✅ | gap - | gap - | gap - | gap - |
+| `client_server.hold.values_kept` | `ValuesKept` | both | ✅ | ✅ | gap - | gap - | gap - | gap - |
+| `client_server.hold.description` | `HoldDescription` | both | ✅ | ✅ | gap - | gap - | gap - | gap - |
 | `client_server.event.stream_data_path` | `Event` | both | ✅ | ✅ | gap - | gap - | gap - | gap - |
 | `client_server.event.queued` | `Event` | both | ✅ | ✅ | gap - | gap - | gap - | gap - |
 | `client_server.event.common_error` | `Event` | both | ✅ | ✅ | gap - | gap - | gap - | gap - |
@@ -614,10 +626,15 @@ Each row is one reason that a consumer gives for its gap marks, with the cases t
 | c | ww_chorus_api's args structs are what a role's method takes on the wire, not types of an API in the model | `chorus.args.set_node_id`, `chorus.args.id_conflict`, `chorus.args.switch_step` |
 | c | ww_client_server's Error is the error answer of a request, not a type of an API in the model | `client_server.error.overloaded`, `client_server.error.denied`, `client_server.error.denied_no_reason`, `client_server.error.denied_reason`, `client_server.error.deadline_exceeded`, `client_server.error.cancelled`, `client_server.error.internal`, `client_server.error.unavailable`, `client_server.error.clock_not_locked`, `client_server.error.at_queue_full` |
 | c | ww_client_server's Event is a protocol message, not a type of an API in the model | `client_server.event.stream_data_path`, `client_server.event.queued`, `client_server.event.common_error` |
+| c | ww_client_server's HoldDescription is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail) | `client_server.hold.description` |
+| c | ww_client_server's HoldGranted is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail) | `client_server.hold.granted` |
+| c | ww_client_server's HoldState is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail) | `client_server.hold.held`, `client_server.hold.ended` |
 | c | ww_client_server's MultiIndex is a protocol message, not a type of an API in the model | `client_server.multi_index.list` |
 | c | ww_client_server's Request is a protocol message, not a type of an API in the model | `client_server.request.absolute_path`, `client_server.request.global_path`, `client_server.request.urgent`, `client_server.request.highest_reserved`, `client_server.request.context_deadline`, `client_server.request.context_trace`, `client_server.request.context_forwarded_unix`, `client_server.request.context_forwarded_addr`, `client_server.request.context_forwarded_unknown`, `client_server.request.context_principal`, `client_server.request.cancel`, `client_server.request.commit`, `client_server.request.at_write`, `client_server.request.at_commit` |
+| c | ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail) | `client_server.request.hold_take`, `client_server.request.hold_take_default`, `client_server.request.hold_feed`, `client_server.request.hold_values`, `client_server.request.hold_end_lost`, `client_server.request.hold_describe`, `client_server.request.extended_unknown` |
 | c | ww_client_server's RequestKind is the request envelope, not a type of an API in the model | `client_server.stream_open.compressed`, `client_server.stream_open.raw` |
 | c | ww_client_server's StreamOpened is the answer envelope of a stream open, not a type of an API in the model | `client_server.stream_opened.lz4`, `client_server.stream_opened.unknown` |
+| c | ww_client_server's ValuesKept is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail) | `client_server.hold.values_kept` |
 | c | ww_client_server's request envelope, not a type of an API in the model | `client_server.request.multi_read`, `client_server.request.sink_write`, `client_server.request.sideband_ack` |
 | c | ww_link's DeviceInfo is a link message, not a type of an API in the model | `device_info.ordinary`, `device_info.no_observe_samples`, `device_info.wire_version`, `device_info.request_context`, `device_info.rx_frames` |
 | c | ww_link's Disconnect payload, not a type of an API in the model | `disconnect_reason.hub_handover`, `disconnect_reason.from_newer`, `disconnect_reason.from_newer_8` |
@@ -636,10 +653,15 @@ Each row is one reason that a consumer gives for its gap marks, with the cases t
 | dynamic | ww_chorus_api's args structs are what a role's method takes on the wire, not types of an API in the model | `chorus.args.set_node_id`, `chorus.args.id_conflict`, `chorus.args.switch_step` |
 | dynamic | ww_client_server's Error is the error answer of a request, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail) | `client_server.error.overloaded`, `client_server.error.denied`, `client_server.error.denied_no_reason`, `client_server.error.denied_reason`, `client_server.error.deadline_exceeded`, `client_server.error.cancelled`, `client_server.error.internal`, `client_server.error.unavailable`, `client_server.error.clock_not_locked`, `client_server.error.at_queue_full` |
 | dynamic | ww_client_server's Event is a protocol message, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail) | `client_server.event.stream_data_path`, `client_server.event.queued`, `client_server.event.common_error` |
+| dynamic | ww_client_server's HoldDescription is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail) | `client_server.hold.description` |
+| dynamic | ww_client_server's HoldGranted is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail) | `client_server.hold.granted` |
+| dynamic | ww_client_server's HoldState is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail) | `client_server.hold.held`, `client_server.hold.ended` |
 | dynamic | ww_client_server's MultiIndex is a protocol message, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail) | `client_server.multi_index.list` |
+| dynamic | ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail) | `client_server.request.hold_take`, `client_server.request.hold_take_default`, `client_server.request.hold_feed`, `client_server.request.hold_values`, `client_server.request.hold_end_lost`, `client_server.request.hold_describe`, `client_server.request.extended_unknown` |
 | dynamic | ww_client_server's Request is a protocol message, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail) | `client_server.request.absolute_path`, `client_server.request.global_path`, `client_server.request.urgent`, `client_server.request.highest_reserved`, `client_server.request.context_deadline`, `client_server.request.context_trace`, `client_server.request.context_forwarded_unix`, `client_server.request.context_forwarded_addr`, `client_server.request.context_forwarded_unknown`, `client_server.request.context_principal`, `client_server.request.cancel`, `client_server.request.commit`, `client_server.request.at_write`, `client_server.request.at_commit` |
 | dynamic | ww_client_server's RequestKind is the request envelope, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail) | `client_server.stream_open.compressed`, `client_server.stream_open.raw` |
 | dynamic | ww_client_server's StreamOpened is the answer envelope of a stream open, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail) | `client_server.stream_opened.lz4`, `client_server.stream_opened.unknown` |
+| dynamic | ww_client_server's ValuesKept is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail) | `client_server.hold.values_kept` |
 | dynamic | ww_client_server's request envelope, not a type of an API in the model; a dynamic consumer reads API types | `client_server.request.multi_read`, `client_server.request.sink_write`, `client_server.request.sideband_ack` |
 | dynamic | ww_link's DeviceInfo is a link message, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail) | `device_info.ordinary`, `device_info.no_observe_samples`, `device_info.wire_version`, `device_info.request_context`, `device_info.rx_frames` |
 | dynamic | ww_link's Disconnect payload, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail) | `disconnect_reason.hub_handover`, `disconnect_reason.from_newer`, `disconnect_reason.from_newer_8` |
@@ -658,10 +680,15 @@ Each row is one reason that a consumer gives for its gap marks, with the cases t
 | explain | ww_chorus_api's args structs are what a role's method takes on the wire, not types of an API in the model | `chorus.args.set_node_id`, `chorus.args.id_conflict`, `chorus.args.switch_step` |
 | explain | ww_client_server's Error is the error answer of a request, not a type of an API in the model | `client_server.error.overloaded`, `client_server.error.denied`, `client_server.error.denied_no_reason`, `client_server.error.denied_reason`, `client_server.error.deadline_exceeded`, `client_server.error.cancelled`, `client_server.error.internal`, `client_server.error.unavailable`, `client_server.error.clock_not_locked`, `client_server.error.at_queue_full` |
 | explain | ww_client_server's Event is a protocol message, not a type of an API in the model | `client_server.event.stream_data_path`, `client_server.event.queued`, `client_server.event.common_error` |
+| explain | ww_client_server's HoldDescription is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail) | `client_server.hold.description` |
+| explain | ww_client_server's HoldGranted is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail) | `client_server.hold.granted` |
+| explain | ww_client_server's HoldState is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail) | `client_server.hold.held`, `client_server.hold.ended` |
 | explain | ww_client_server's MultiIndex is a protocol message, not a type of an API in the model | `client_server.multi_index.list` |
 | explain | ww_client_server's Request is a protocol message, not a type of an API in the model | `client_server.request.absolute_path`, `client_server.request.global_path`, `client_server.request.urgent`, `client_server.request.highest_reserved`, `client_server.request.context_deadline`, `client_server.request.context_trace`, `client_server.request.context_forwarded_unix`, `client_server.request.context_forwarded_addr`, `client_server.request.context_forwarded_unknown`, `client_server.request.context_principal`, `client_server.request.cancel`, `client_server.request.commit`, `client_server.request.at_write`, `client_server.request.at_commit` |
+| explain | ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail) | `client_server.request.hold_take`, `client_server.request.hold_take_default`, `client_server.request.hold_feed`, `client_server.request.hold_values`, `client_server.request.hold_end_lost`, `client_server.request.hold_describe`, `client_server.request.extended_unknown` |
 | explain | ww_client_server's RequestKind is the request envelope, not a type of an API in the model | `client_server.stream_open.compressed`, `client_server.stream_open.raw` |
 | explain | ww_client_server's StreamOpened is the answer envelope of a stream open, not a type of an API in the model | `client_server.stream_opened.lz4`, `client_server.stream_opened.unknown` |
+| explain | ww_client_server's ValuesKept is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail) | `client_server.hold.values_kept` |
 | explain | ww_client_server's request envelope, not a type of an API in the model | `client_server.request.multi_read`, `client_server.request.sink_write`, `client_server.request.sideband_ack` |
 | explain | ww_link's DeviceInfo is a link message, not a type of an API in the model | `device_info.ordinary`, `device_info.no_observe_samples`, `device_info.wire_version`, `device_info.request_context`, `device_info.rx_frames` |
 | explain | ww_link's Disconnect payload, not a type of an API in the model | `disconnect_reason.hub_handover`, `disconnect_reason.from_newer`, `disconnect_reason.from_newer_8` |
@@ -680,10 +707,15 @@ Each row is one reason that a consumer gives for its gap marks, with the cases t
 | python | ww_chorus_api's args structs are what a role's method takes on the wire, not types of an API in the model | `chorus.args.set_node_id`, `chorus.args.id_conflict`, `chorus.args.switch_step` |
 | python | ww_client_server's Error is the error answer of a request, not a type of an API in the model | `client_server.error.overloaded`, `client_server.error.denied`, `client_server.error.denied_no_reason`, `client_server.error.denied_reason`, `client_server.error.deadline_exceeded`, `client_server.error.cancelled`, `client_server.error.internal`, `client_server.error.unavailable`, `client_server.error.clock_not_locked`, `client_server.error.at_queue_full` |
 | python | ww_client_server's Event is a protocol message, not a type of an API in the model | `client_server.event.stream_data_path`, `client_server.event.queued`, `client_server.event.common_error` |
+| python | ww_client_server's HoldDescription is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail) | `client_server.hold.description` |
+| python | ww_client_server's HoldGranted is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail) | `client_server.hold.granted` |
+| python | ww_client_server's HoldState is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail) | `client_server.hold.held`, `client_server.hold.ended` |
 | python | ww_client_server's MultiIndex is a protocol message, not a type of an API in the model | `client_server.multi_index.list` |
 | python | ww_client_server's Request is a protocol message, not a type of an API in the model | `client_server.request.absolute_path`, `client_server.request.global_path`, `client_server.request.urgent`, `client_server.request.highest_reserved`, `client_server.request.context_deadline`, `client_server.request.context_trace`, `client_server.request.context_forwarded_unix`, `client_server.request.context_forwarded_addr`, `client_server.request.context_forwarded_unknown`, `client_server.request.context_principal`, `client_server.request.cancel`, `client_server.request.commit`, `client_server.request.at_write`, `client_server.request.at_commit` |
+| python | ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail) | `client_server.request.hold_take`, `client_server.request.hold_take_default`, `client_server.request.hold_feed`, `client_server.request.hold_values`, `client_server.request.hold_end_lost`, `client_server.request.hold_describe`, `client_server.request.extended_unknown` |
 | python | ww_client_server's RequestKind is the request envelope, not a type of an API in the model | `client_server.stream_open.compressed`, `client_server.stream_open.raw` |
 | python | ww_client_server's StreamOpened is the answer envelope of a stream open, not a type of an API in the model | `client_server.stream_opened.lz4`, `client_server.stream_opened.unknown` |
+| python | ww_client_server's ValuesKept is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail) | `client_server.hold.values_kept` |
 | python | ww_client_server's request envelope, not a type of an API in the model | `client_server.request.multi_read`, `client_server.request.sink_write`, `client_server.request.sideband_ack` |
 | python | ww_link's DeviceInfo is a link message, not a type of an API in the model | `device_info.ordinary`, `device_info.no_observe_samples`, `device_info.wire_version`, `device_info.request_context`, `device_info.rx_frames` |
 | python | ww_link's Disconnect payload, not a type of an API in the model | `disconnect_reason.hub_handover`, `disconnect_reason.from_newer`, `disconnect_reason.from_newer_8` |

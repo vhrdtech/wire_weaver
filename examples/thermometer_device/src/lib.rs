@@ -24,7 +24,7 @@ use embassy_futures::select::{Either, select};
 use thermometer_api::{Command, Gain, IndicationMode, Mode, Rate, RateError, Sample, Temperature};
 use wire_weaver::WireWeaverAsyncApiBackend;
 use wire_weaver::prelude::*;
-use ww_device::{Clock, Instant, LinkConfig, MessageRx, MessageTx, Server, SessionKey};
+use ww_device::{Clock, Instant, LinkConfig, LinkEvent, MessageRx, MessageTx, Server, SessionKey};
 use ww_si::prefix::One;
 use ww_si::units::{Hertz, Item, Ratio, Sample as SampleUnit};
 use ww_si::{Fixed, IndexFrom1, Range, Seq};
@@ -475,7 +475,11 @@ pub async fn serve<
             let up = server.is_up();
             thermometer.tick(&mut server.sink(), up).await;
         } else {
-            _ = server.handle(ready, thermometer).await;
+            let event = server.handle(ready, thermometer).await;
+            if event.is_some_and(|e| e.event == LinkEvent::Up) {
+                // observers get what the link did not take while it was down
+                thermometer.observe.link_up();
+            }
         }
     }
 }

@@ -16,6 +16,9 @@ use wire_weaver::shrink_wrap::{
     UVlq32, UVlq64,
 };
 use ww_chorus as chorus;
+use ww_client_server::extended::ExtendedKindOwned;
+use ww_client_server::hold::{self, HoldOpOwned};
+use ww_client_server::{ErrorKindOwned, ErrorOwned};
 
 type Enc = Box<dyn Fn() -> Result<Vec<u8>, String>>;
 type Dec = Box<dyn Fn(&[u8]) -> Decoded>;
@@ -1737,6 +1740,94 @@ pub fn table() -> Vec<Typed> {
         case_debug("client_server.request.at_commit", || {
             staging_request(&[], at(ww_client_server::RequestKindOwned::Commit))
         }),
+        case_debug("client_server.request.hold_take", || {
+            hold_request(HoldOpOwned::Take {
+                token: HOLD_TOKEN,
+                time: Some(hold_ms(500)),
+                who: "bench".into(),
+            })
+        }),
+        case_debug("client_server.request.hold_take_default", || {
+            hold_request(HoldOpOwned::Take {
+                token: HOLD_TOKEN,
+                time: None,
+                who: String::new(),
+            })
+        }),
+        case_debug("client_server.request.hold_feed", || {
+            hold_request(HoldOpOwned::Feed { token: HOLD_TOKEN })
+        }),
+        case_debug("client_server.request.hold_values", || {
+            let write = |path: &[u32], value: &[u8]| hold::HeldWriteOwned {
+                path: hold_path(path),
+                value: value.to_vec(),
+            };
+            hold_request(HoldOpOwned::Values {
+                token: HOLD_TOKEN,
+                writes: vec![write(&[0], &[1]), write(&[1, 300], &[136, 19])],
+            })
+        }),
+        case_debug("client_server.request.hold_end_lost", || {
+            hold_request(HoldOpOwned::End {
+                token: HOLD_TOKEN,
+                how: hold::HoldEnd::Lost,
+            })
+        }),
+        case_debug("client_server.request.hold_describe", || {
+            hold_request(HoldOpOwned::Describe)
+        }),
+        case_debug("client_server.request.extended_unknown", || {
+            let op = Box::new(ExtendedKindOwned::Unknown(1000));
+            staging_request(&[3], ww_client_server::RequestKindOwned::Extended { op })
+        }),
+        case_debug("client_server.hold.granted", || hold::HoldGranted {
+            time: hold_ms(500),
+        }),
+        case_debug("client_server.hold.held", || hold::HoldStateOwned::Held),
+        case_debug("client_server.hold.ended", || {
+            hold::HoldStateOwned::Ended {
+                record: hold::HoldRecordOwned {
+                    event: hold::HoldEvent::Lost,
+                    who: "bench".into(),
+                    ago: ww_si::Millis::new(UVlq32(1500)),
+                    progress: hold::HoldProgress::Done,
+                    failed: vec![hold::FailedWriteOwned {
+                        path: hold_path(&[1, 300]),
+                        declared: true,
+                        error: ErrorOwned::new(2, ErrorKindOwned::OperationNotSupported),
+                    }],
+                    more: hold::ItemCount::new(UNib32(0)),
+                },
+            }
+        }),
+        case_debug("client_server.hold.values_kept", || {
+            hold::ValuesKeptOwned {
+                kept: hold::ItemCount::new(UNib32(3)),
+                refused: vec![hold::RefusedWriteOwned {
+                    index: ww_si::Index::new(UNib32(1)),
+                    error: ErrorOwned::new(81, ErrorKindOwned::Overloaded),
+                }],
+                more: hold::ItemCount::new(UNib32(2)),
+            }
+        }),
+        case_debug("client_server.hold.description", || {
+            hold::HoldDescriptionOwned {
+                terms: Some(hold::HoldTerms {
+                    required: true,
+                    keep_going: false,
+                    time: hold_ms(500),
+                    time_max: hold_ms(1000),
+                    without_host: hold::WithoutHost::Stop,
+                }),
+                holder: Some("bench".into()),
+                last: None,
+                values: vec![hold::SafeWriteOwned {
+                    event: hold::HoldEvent::Lost,
+                    path: hold_path(&[0]),
+                    value: vec![0],
+                }],
+            }
+        }),
         case_debug("client_server.event.queued", || {
             ww_client_server::EventOwned {
                 seq: UVlq32(5),
@@ -2367,6 +2458,23 @@ fn staging_request(
         },
         kind,
     }
+}
+
+/// The program's token in every hold case.
+const HOLD_TOKEN: hold::HoldToken = hold::HoldToken::from_random(0x1122_3344_5566_7788);
+
+/// A hold on the level `[3]` (SRV-118).
+fn hold_request(op: HoldOpOwned) -> ww_client_server::RequestOwned {
+    staging_request(&[3], ww_client_server::RequestKindOwned::from_hold(op))
+}
+
+fn hold_path(path: &[u32]) -> Vec<ww_client_server::ResourceIndex> {
+    let ids = path.iter().map(|id| UNib32(*id));
+    ids.map(ww_client_server::ResourceIndex::new).collect()
+}
+
+fn hold_ms(time: u32) -> ww_si::Millis<UNib32> {
+    ww_si::Millis::new(UNib32(time))
 }
 
 /// `kind` at a fixed shared time.

@@ -3,7 +3,7 @@
 import pytest
 import wire_weaver as ww
 
-from server import server, server_exe  # noqa: F401 (fixtures)
+from server import bench_exe, bench_server, server, server_exe  # noqa: F401 (fixtures)
 
 
 @pytest.fixture
@@ -15,4 +15,10 @@ def connect(server):
 @pytest.fixture
 def scope(connect):
     with connect(timeout=20.0) as dev:
+        yield dev
+
+
+@pytest.fixture
+def bench(bench_server):
+    with ww.connect(local_socket=bench_server.socket, timeout=20.0) as dev:
         yield dev

@@ -14,6 +14,8 @@
 //!
 //! A stream whose open answers a value beside it gives that value as its first item. Left out, and listed in each
 //! client's docs: mount slots, sinks and resumes of counted streams; reach them through the trait object (`inner()`).
+//! A hold on a level is a promise by the `take_promise` of the generated client's `hold()` (SRV-118): the crate of this
+//! client doesn't depend on the client runtime.
 use crate::codegen::CodegenBundle;
 use crate::codegen::local_trait::{LocalFn, LocalFnKind, TraitPaths, local_level};
 use crate::transform::CratePaths;

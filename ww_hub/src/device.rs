@@ -9,8 +9,8 @@
 
 use crate::locked::Locked;
 use std::collections::{BTreeMap, HashMap};
-use std::sync::Arc;
 use std::sync::atomic::Ordering;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use tokio::sync::{mpsc, oneshot};
@@ -18,7 +18,9 @@ use tokio::time::Instant;
 use tracing::{debug, info, warn};
 use wire_weaver::shrink_wrap::UNib32;
 use wire_weaver_client::adopt::{HandoverOwned, LinkResidualOwned};
-use wire_weaver_client::internal::{Adopted, Command, ForwardSink, Forwarded};
+use wire_weaver_client::internal::{
+    Adopted, Command, ForwardCheck, ForwardSink, ForwardTag, Forwarded,
+};
 use wire_weaver_client::ww_client_server::observe::{
     Budget, ObserveEntry, ObserveMode, ObserveRequestOwned,
 };
@@ -35,6 +37,7 @@ use crate::bus::NodeHold;
 use crate::claims::{self, Target};
 use crate::envelope::{self, Op, Unsolicited};
 use crate::forwards::{self, Fetched, ForwardRx, ForwardTx};
+use crate::holds::{Acts, Asked, Held, Holds, Standing};
 use crate::tunnel::{Closing, DeviceLinkInfo, TunnelQueue};
 use ww_client_server::target::{self, Access, Place, Unplaced};
 
@@ -54,6 +57,9 @@ const WAITING_MAX: usize = 1024;
 
 /// The hub itself as the requester of an introspection fetch (for claims): no tunnel has this id.
 const HUB_ITSELF: u32 = u32::MAX;
+
+/// Whose the requests are that the hub sends without waiting for an answer: in no tunnel's [direct_tags].
+const HUB_OWN: ForwardTag = ForwardTag::Unanswered(0);
 
 /// What a tunnel needs of an open device.
 #[derive(Clone)]
@@ -100,6 +106,15 @@ pub(crate) enum ToDevice {
     /// The ids of the device's tunnels, those that joined before this included
     Tunnels {
         reply: oneshot::Sender<Vec<u32>>,
+    },
+    /// The open holds on the device's levels (SRV-118)
+    Holds {
+        reply: oneshot::Sender<Vec<Held>>,
+    },
+    /// A person ends the hold `id`: the device hears that its holder is lost
+    EndHold {
+        id: u32,
+        done: oneshot::Sender<Result<(), ww_hub_api::EndHoldErrorOwned>>,
     },
     /// Whether the device is steered changed (SRV-31): its linger is looked at again
     Recheck,
@@ -407,6 +422,7 @@ async fn start(
         next_tag: 1,
         pending: HashMap::new(),
         streams: HashMap::new(),
+        holds: Arc::default(),
         observed: HashMap::new(),
         introspect: Introspect::None,
         api: Arc::default(),
@@ -421,6 +437,7 @@ async fn start(
     };
     init(&mut state);
     let device = Arc::new(Device {
+        holds: state.holds.clone(),
         state: tokio::sync::Mutex::new(state),
         cmd,
         key: key.to_string(),
@@ -446,10 +463,15 @@ fn direct_tag(tunnel: u32, seq: u32) -> u64 {
     DIRECT | (u64::from(tunnel & 0x7FFF_FFFF) << 32) | u64::from(seq)
 }
 
+/// The tags of a client's own requests: seq 0 for the ones without an answer.
+fn direct_tags(tunnel: u32) -> std::ops::RangeInclusive<u64> {
+    direct_tag(tunnel, 0)..=direct_tag(tunnel, u32::MAX)
+}
+
 /// What [Router] needs to put answers into the clients' queues on its own: a copy of the device's tunnels.
 #[derive(Default)]
 struct Routes {
-    tunnels: std::sync::Mutex<BTreeMap<u32, Arc<TunnelQueue>>>,
+    tunnels: Mutex<BTreeMap<u32, Arc<TunnelQueue>>>,
     /// The client whose loopback messages went out last, 0 for none
     loopback_owner: std::sync::atomic::AtomicU32,
     /// Echoes that client asked for and didn't get yet: the device's others go nowhere (SRV-113)
@@ -460,7 +482,7 @@ struct Routes {
     capture: std::sync::RwLock<Option<Arc<dyn crate::HostCapture>>>,
     /// While captured: the client and seq of requests forwarded with a counted tag (stream opens, introspection),
     /// until they go out
-    tagged: std::sync::Mutex<HashMap<u64, (u32, u32)>>,
+    tagged: Mutex<HashMap<u64, (u32, u32)>>,
 }
 
 impl Routes {
@@ -572,7 +594,12 @@ struct Pending {
 }
 
 enum Purpose {
+    /// The client's own: dropped when it leaves with a hold open and the request still waits
     Plain,
+    /// Changes what the device sends to all clients: goes out even when its client left
+    Shared,
+    /// About a hold: the answer says whether it is open
+    Hold(Asked),
     /// Opens the stream at the path: the first client's, others are answered with its answer
     StreamOpen(Vec<u32>),
     Introspect,
@@ -687,6 +714,8 @@ struct State {
     next_tag: u64,
     pending: HashMap<u64, Pending>,
     streams: HashMap<Vec<u32>, Stream>,
+    /// Taken through the hub, ended when their program is gone. Shared with [Device]
+    holds: Arc<Mutex<Holds>>,
     observed: HashMap<Vec<u32>, Level>,
     introspect: Introspect,
     /// The device's API decoded from the cached introspection data, once someone needed it (SRV-34), see
@@ -714,12 +743,53 @@ struct State {
 /// An open device: its state, shared by its tunnels (requests) and its task (answers, joins and leaves).
 pub(crate) struct Device {
     state: tokio::sync::Mutex<State>,
+    /// The state's, for a claim: it must not wait for the state, which a request keeps while the device takes nothing.
+    /// Taken before the hub's state
+    holds: Arc<Mutex<Holds>>,
     pub(crate) cmd: Commander,
     key: String,
     hub: Arc<Hub>,
 }
 
+/// The path from the device's root to `place`, `None` for a trait the API in `bundle` doesn't have.
+fn path_of(place: &Place, bundle: Option<&ApiBundleOwned>) -> Option<Vec<u32>> {
+    match place {
+        Place::Absolute(path) => Some(path.clone()),
+        Place::Trait(trait_ref, from_trait) => {
+            let mut path = bundle?.trait_path(|level, bundle| {
+                trait_ref.matches(
+                    level.crate_name(bundle).ok(),
+                    &level.trait_name,
+                    level.compact_id.map(|c| c.0),
+                )
+            })?;
+            path.extend(from_trait);
+            Some(path)
+        }
+    }
+}
+
+/// What a request to `place` reaches, `multi`: several resources under it.
+fn claims_target(place: &Place, multi: bool, bundle: Option<&ApiBundleOwned>) -> Target {
+    match (path_of(place, bundle), multi) {
+        (Some(path), false) => Target::At(path),
+        (Some(path), true) => Target::Under(path),
+        (None, _) => Target::Anywhere,
+    }
+}
+
 impl Device {
+    /// Runs `claim` with the holds a claim has to respect (SRV-118). No request passes meanwhile, so a hold asked for
+    /// at the same time comes before the claim or is refused by it.
+    pub(crate) fn with_holds<R>(
+        &self,
+        bundle: Option<&ApiBundleOwned>,
+        claim: impl FnOnce(&[Standing]) -> R,
+    ) -> R {
+        let holds = self.holds.locked();
+        claim(&holds.standing(|place| path_of(place, bundle)))
+    }
+
     // spirit-level: allow(lock-held-across) the async state lock keeps requests in seq order into the event loop: seq is assigned and the request sent under one guard
     /// A client's request: forwarded with a seq of the device's, or answered by the hub. Straight from the client's
     /// tunnel to the event loop, no task in between. `last` of what the client wrote at once: the device gets the
@@ -727,8 +797,18 @@ impl Device {
     pub(crate) async fn request(&self, id: u32, bytes: Vec<u8>, last: bool) -> Result<(), ()> {
         let mut state = self.state.lock().await;
         let mut decoded = None;
+        let mut asked = None;
         loop {
-            match self.refused(&state, id, &bytes, decoded.take()) {
+            // no claim comes between the look at the claims and the note of a hold
+            let verdict = {
+                let mut holds = self.holds.locked();
+                let verdict = self.refused(&state, id, &bytes, decoded.take());
+                if matches!(verdict, Verdict::Go) {
+                    asked = holds.sent(id, &bytes);
+                }
+                verdict
+            };
+            match verdict {
                 Verdict::Go => break,
                 Verdict::Refused(seq, reply) => {
                     if seq != 0
@@ -746,7 +826,7 @@ impl Device {
                 }
             }
         }
-        state.request(id, bytes)?;
+        state.noted_request(id, bytes, asked)?;
         self.send_out(&mut state, false).await?;
         self.flush_if(last).await
     }
@@ -763,7 +843,7 @@ impl Device {
     ) -> Verdict {
         let owner = {
             let hub = self.hub.state.locked();
-            if !hub.claims.any_on(&self.key) {
+            if !hub.claims.any_on(&self.key) || crate::holds::is_holders_own(bytes) {
                 return Verdict::Go;
             }
             crate::owner_of(&hub, id)
@@ -786,29 +866,7 @@ impl Device {
                         Api::Decoding(decoding) => return Verdict::Decode(decoding),
                     },
                 };
-                let path = match place {
-                    Place::Absolute(path) => Some(path),
-                    Place::Trait(trait_ref, from_trait) => bundle
-                        .as_deref()
-                        .and_then(|b| {
-                            b.trait_path(|level, bundle| {
-                                trait_ref.matches(
-                                    level.crate_name(bundle).ok(),
-                                    &level.trait_name,
-                                    level.compact_id.map(|c| c.0),
-                                )
-                            })
-                        })
-                        .map(|mut p| {
-                            p.extend(from_trait);
-                            p
-                        }),
-                };
-                let target = match (&path, multi) {
-                    (Some(p), false) => Target::At(p.clone()),
-                    (Some(p), true) => Target::Under(p.clone()),
-                    (None, _) => Target::Anywhere,
-                };
+                let target = claims_target(&place, multi, bundle.as_deref());
                 (target.access_seen(access, bundle.as_deref()), target)
             }
             // a newer envelope than this build: it can't be placed, so not past a claim
@@ -939,6 +997,12 @@ impl Task {
                         continue;
                     }
                     let mut state = self.device.state.lock().await;
+                    if let ToDevice::Leave { id } = &msg
+                        && self.hub.is_exiting()
+                    {
+                        // its program goes on through the next hub: a restart or a handover ends no hold
+                        state.holds.locked().handed_on(*id);
+                    }
                     let r = state.on_message(msg);
                     if self.device.send_out(&mut state, true).await.is_err() || r.is_err() {
                         break;
@@ -1190,6 +1254,16 @@ impl State {
                     self.forward(HUB_ITSELF, 0, &request, Purpose::Introspect)?;
                 }
             },
+            ToDevice::Holds { reply } => _ = reply.send(self.holds.locked().list()),
+            ToDevice::EndHold { id, done } => match self.end_of(id) {
+                // in line with the holder's requests: it lives, and they are not dropped
+                Some(end) => {
+                    let rest = envelope::split_seq(&end).map(|(_, rest)| rest.to_vec());
+                    let asked = Purpose::Hold(Asked::ByHub { id, done });
+                    self.forward(HUB_ITSELF, 1, &rest.unwrap_or_default(), asked)?;
+                }
+                None => _ = done.send(Err(ww_hub_api::EndHoldErrorOwned::UnknownHold)),
+            },
             ToDevice::Recheck => {}
             ToDevice::Capture(capture, tap) => {
                 if !is_current(&self.capture, &capture) {
@@ -1233,10 +1307,30 @@ impl State {
         Ok(())
     }
 
-    /// A client's request: forwarded with a seq of the device's, or answered by the hub.
+    /// The request that ends the hold `id`, see [Holds::end].
+    fn end_of(&self, id: u32) -> Option<Vec<u8>> {
+        self.holds.locked().end(id)
+    }
+
+    /// A client's request that no claim has to be asked about.
     fn request(&mut self, id: u32, bytes: Vec<u8>) -> Result<(), ()> {
+        let asked = self.holds.locked().sent(id, &bytes);
+        self.noted_request(id, bytes, asked)
+    }
+
+    /// A client's request: forwarded with a seq of the device's, or answered by the hub. `asked`: what [Holds::sent]
+    /// said of it.
+    fn noted_request(&mut self, id: u32, bytes: Vec<u8>, asked: Option<Asked>) -> Result<(), ()> {
         let Some((seq, rest)) = envelope::split_seq(&bytes) else {
             return Ok(());
+        };
+        let check = match &asked {
+            Some(_) => None,
+            None => self.hold_check(id, seq, &bytes),
+        };
+        let own = match asked {
+            Some(asked) => Purpose::Hold(asked),
+            None => Purpose::Plain,
         };
         match envelope::classify(&bytes) {
             Op::StreamOpen(path) => self.stream_open(id, seq, bytes, path),
@@ -1255,7 +1349,7 @@ impl State {
                     }
                 };
                 if forward {
-                    self.forward(id, seq, rest, Purpose::Plain)
+                    self.forward(id, seq, rest, Purpose::Shared)
                 } else {
                     self.answer_written(id, seq);
                     Ok(())
@@ -1288,9 +1382,9 @@ impl State {
                     // the device answers what it grants for all of them
                     Some(req) => {
                         let rest = envelope::split_seq(&req).map(|(_, r)| r.to_vec());
-                        self.forward(id, seq, &rest.unwrap_or_default(), Purpose::Plain)
+                        self.forward(id, seq, &rest.unwrap_or_default(), Purpose::Shared)
                     }
-                    None => self.forward(id, seq, rest, Purpose::Plain),
+                    None => self.forward(id, seq, rest, Purpose::Shared),
                 }
             }
             Op::Introspect => match &mut self.introspect {
@@ -1320,8 +1414,27 @@ impl State {
                     self.forward(id, seq, rest, Purpose::Introspect)
                 }
             },
-            Op::Other => self.forward(id, seq, rest, Purpose::Plain),
+            Op::Other => self.forward_checked(id, seq, rest, own, check),
         }
+    }
+
+    /// Whether a call or write of client `id` may still go out when its turn comes, see [Holds::check].
+    fn hold_check(&self, id: u32, seq: u32, bytes: &[u8]) -> Option<ForwardCheck> {
+        let holds = self.holds.locked();
+        if holds.is_empty() {
+            return None;
+        }
+        let queue = self.tunnels.get(&id)?;
+        let asked = target::target(bytes).ok()?;
+        let bundle = self.api.get().cloned().flatten();
+        let bundle = bundle.as_deref();
+        let target = claims_target(&asked.place, asked.multi, bundle);
+        let access = target.access_seen(asked.access, bundle);
+        if !matches!(access, Access::Call | Access::Write) {
+            return None;
+        }
+        let acts = Acts::of(bytes, path_of(&asked.place, bundle));
+        holds.check((id, seq), queue, acts, |level| path_of(level, bundle))
     }
 
     fn stream_open(&mut self, id: u32, seq: u32, bytes: Vec<u8>, path: Vec<u32>) -> Result<(), ()> {
@@ -1415,30 +1528,75 @@ impl State {
 
     /// Sends `rest` (a request after its seq) to the device; its answers come back with a tag that says whose.
     fn forward(&mut self, id: u32, seq: u32, rest: &[u8], purpose: Purpose) -> Result<(), ()> {
-        let tag = (seq != 0).then(|| {
-            if let Purpose::Plain = purpose {
-                return direct_tag(id, seq);
+        self.forward_checked(id, seq, rest, purpose, None)
+    }
+
+    /// [forward](Self::forward) for a request that `check` can still refuse as it goes out.
+    fn forward_checked(
+        &mut self,
+        id: u32,
+        seq: u32,
+        rest: &[u8],
+        purpose: Purpose,
+        check: Option<ForwardCheck>,
+    ) -> Result<(), ()> {
+        let tag = match (seq, purpose) {
+            // a hold its program ended is ended, also when the program leaves right after
+            (0, Purpose::Shared | Purpose::Hold(Asked::End(_))) => HUB_OWN,
+            (0, _) if id == HUB_ITSELF => HUB_OWN,
+            (0, _) => ForwardTag::Unanswered(direct_tag(id, 0)),
+            (_, Purpose::Plain) => ForwardTag::Answered(direct_tag(id, seq)),
+            (_, purpose) => {
+                let tag = self.next_tag;
+                self.next_tag += 1;
+                if self.capture.is_some() && id != HUB_ITSELF {
+                    self.routes.tagged().insert(tag, (id, seq));
+                }
+                self.pending.insert(
+                    tag,
+                    Pending {
+                        tunnel: id,
+                        seq,
+                        purpose,
+                    },
+                );
+                ForwardTag::Answered(tag)
             }
-            let tag = self.next_tag;
-            self.next_tag += 1;
-            if self.capture.is_some() {
-                self.routes.tagged().insert(tag, (id, seq));
-            }
-            self.pending.insert(
-                tag,
-                Pending {
-                    tunnel: id,
-                    seq,
-                    purpose,
-                },
-            );
-            tag
-        });
+        };
         self.send(Command::Forward {
             bytes: envelope::with_placeholder(rest),
             tag,
             timeout: FORWARD_TIMEOUT,
+            check,
         })
+    }
+
+    /// Sends a request of the hub's own, with a seq placeholder in front, whose answer nobody waits for.
+    fn send_own(&mut self, bytes: Vec<u8>) -> Result<(), ()> {
+        self.send(Command::Forward {
+            bytes,
+            tag: HUB_OWN,
+            timeout: FORWARD_TIMEOUT,
+            check: None,
+        })
+    }
+
+    /// Drops the requests of client `id` that didn't go out yet, except the ones that end a hold. A stream it was to
+    /// open is opened for the next one that waits for it.
+    fn drop_queued(&mut self, id: u32) -> Result<(), ()> {
+        self.send(Command::ForwardGone {
+            tags: direct_tags(id),
+        })?;
+        let goes = |p: &Pending| {
+            let hold = matches!(p.purpose, Purpose::Hold(Asked::Take(..) | Asked::Feed(..)));
+            p.tunnel == id && (hold || matches!(p.purpose, Purpose::StreamOpen(_)))
+        };
+        let tags = self.pending.iter().filter(|(_, p)| goes(p));
+        let tags: Vec<u64> = tags.map(|(tag, _)| *tag).collect();
+        for tag in tags {
+            self.send(Command::ForwardGone { tags: tag..=tag })?;
+        }
+        Ok(())
     }
 
     fn leave(&mut self, id: u32) -> Result<(), ()> {
@@ -1450,6 +1608,16 @@ impl State {
             Ordering::Relaxed,
             Ordering::Relaxed,
         );
+        let bundle = self.api.get().cloned().flatten();
+        let path_of = |place: &Place| path_of(place, bundle.as_deref());
+        let lost = self.holds.locked().left(id, path_of);
+        if !lost.is_empty() {
+            // first: a queued "on" would run after the safe state
+            self.drop_queued(id)?;
+        }
+        for end in lost {
+            self.send_own(end)?;
+        }
         let mut close = vec![];
         self.streams.retain(|path, stream| {
             stream.subs.retain(|t| *t != id);
@@ -1469,11 +1637,7 @@ impl State {
                     sideband: StreamSideband::Close,
                 },
             ) {
-                self.send(Command::Forward {
-                    bytes: req,
-                    tag: None,
-                    timeout: FORWARD_TIMEOUT,
-                })?;
+                self.send_own(req)?;
             }
         }
         let mut changed = vec![];
@@ -1491,11 +1655,7 @@ impl State {
                     cfg: Box::new(merged),
                 },
             ) {
-                self.send(Command::Forward {
-                    bytes: req,
-                    tag: None,
-                    timeout: FORWARD_TIMEOUT,
-                })?;
+                self.send_own(req)?;
             }
         }
         if let Introspect::Fetching {
@@ -1530,7 +1690,11 @@ impl State {
                 );
                 // the client times out on its own; what waited on it is tried again
                 match pending.purpose {
-                    Purpose::Plain => {}
+                    Purpose::Plain | Purpose::Shared => {}
+                    Purpose::Hold(asked) => {
+                        let here = self.tunnels.contains_key(&pending.tunnel);
+                        self.holds.locked().unanswered(asked, here);
+                    }
                     Purpose::StreamOpen(path) => self.opened(pending.tunnel, path, None),
                     Purpose::Introspect => self.introspected(None),
                 }
@@ -1583,7 +1747,11 @@ impl State {
             return Ok(());
         };
         match pending.purpose {
-            Purpose::Plain => {}
+            Purpose::Plain | Purpose::Shared => {}
+            Purpose::Hold(asked) => {
+                let here = self.tunnels.contains_key(&tunnel);
+                self.hold_answered(asked, &event, here);
+            }
             Purpose::StreamOpen(path) => {
                 let opened = envelope::is_ok(&event).then(|| rest.to_vec());
                 self.opened(tunnel, path, opened);
@@ -1591,6 +1759,23 @@ impl State {
             Purpose::Introspect => self.introspected(Some(())),
         }
         Ok(())
+    }
+
+    fn hold_answered(&mut self, asked: Asked, event: &[u8], here: bool) {
+        let mut holds = self.holds.locked();
+        let more = holds.answered(asked, event, here);
+        let needs_api = holds.needs_api();
+        drop(holds);
+        if needs_api {
+            // decoded by the time a program leaves, which can't wait for it
+            drop(self.api());
+        }
+        if let Some((request, asked)) = more {
+            let rest = envelope::split_seq(&request).map(|(_, rest)| rest.to_vec());
+            let rest = rest.unwrap_or_default();
+            // only queued here: an event loop that is gone is noticed when it is sent
+            _ = self.forward(HUB_ITSELF, 1, &rest, Purpose::Hold(asked));
+        }
     }
 
     /// The device answered a stream open of `tunnel` (`None`: with an error, or not at all).
@@ -1736,225 +1921,16 @@ impl State {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use wire_weaver::shrink_wrap::UNib32;
-    use wire_weaver_client::ww_client_server::ResourceIndex;
-    use wire_weaver_client::ww_client_server::ww_si::Micros;
-
-    fn entry(index: u32, mode: ObserveMode) -> ObserveEntry {
-        ObserveEntry {
-            index: ResourceIndex::new(UNib32(index)),
-            mode,
-        }
-    }
-
-    fn cfg(entries: Vec<ObserveEntry>, patch: bool, budget: Option<u32>) -> ObserveRequestOwned {
-        ObserveRequestOwned {
-            entries,
-            patch,
-            budget: budget.map(|b| Budget::new(UNib32(b))),
-        }
-    }
-
-    /// Observe settings of several clients: every property anyone observes, the later setting of one wins, the
-    /// largest budget; a client that leaves or stops takes only its own away.
-    #[test]
-    fn observe_merged() {
-        let periodic = |us| ObserveMode::Periodic {
-            every: Micros::new(UNib32(us)),
-        };
-        let on_change = ObserveMode::OnChange {
-            min: Micros::new(UNib32(0)),
-        };
-        let mut level = Level::default();
-        level.apply(
-            1,
-            &cfg(
-                vec![entry(0, periodic(1000)), entry(2, on_change)],
-                false,
-                Some(100),
-            ),
-            1,
-        );
-        level.apply(
-            2,
-            &cfg(
-                vec![entry(2, periodic(50)), entry(3, on_change)],
-                false,
-                None,
-            ),
-            2,
-        );
-        let m = level.merged();
-        assert_eq!(
-            m.entries,
-            [
-                entry(0, periodic(1000)),
-                entry(2, periodic(50)),
-                entry(3, on_change)
-            ]
-        );
-        assert!(!m.patch);
-        assert_eq!(m.budget, Some(Budget::new(UNib32(100))));
-
-        // client 1 patches its property 2 again: later, so it wins
-        level.apply(1, &cfg(vec![entry(2, on_change)], true, Some(300)), 3);
-        assert_eq!(level.merged().entries[1], entry(2, on_change));
-        assert_eq!(level.merged().budget, Some(Budget::new(UNib32(300))));
-
-        assert!(level.remove(1));
-        assert_eq!(
-            level.merged().entries,
-            [entry(2, periodic(50)), entry(3, on_change)]
-        );
-        // client 2 stops: nothing observed
-        level.apply(2, &cfg(vec![], false, None), 4);
-        assert!(level.entries.is_empty());
-        assert!(level.merged().entries.is_empty());
-    }
-}
+mod tests;
 
 #[cfg(test)]
 mod bounds_tests;
 
 #[cfg(test)]
-mod capture_tests {
-    use super::*;
-
-    struct Cap;
-
-    impl crate::HostCapture for Cap {
-        fn source(&self) -> wire_weaver_client::tap::TapSource {
-            wire_weaver_client::tap::TapSource::new(|| Box::new(ww_tap::NoTap))
-        }
-        fn set_options(&self, _: &ww_hub_api::CaptureOptions) {}
-        fn client_map(&self, _: ww_tap::ClientMap) {}
-        fn save(&self, _: &crate::SavePath) -> Result<crate::Saved, String> {
-            Ok(Default::default())
-        }
-        fn watch(&self, _: ww_hub_api::Pressure) -> Result<Box<dyn crate::HostWatch>, String> {
-            Err("none".into())
-        }
-        fn stats(&self) -> ww_hub_api::CaptureStats {
-            Default::default()
-        }
-        fn tap_lost(&self, _: &str) {}
-        fn end(&self) {}
-        fn discard(&self) {}
-    }
-
-    pub(super) fn state() -> State {
-        State {
-            tunnels: BTreeMap::new(),
-            next_tag: 1,
-            pending: HashMap::new(),
-            streams: HashMap::new(),
-            observed: HashMap::new(),
-            introspect: Introspect::None,
-            api: Arc::default(),
-            bundle_waiters: vec![],
-            key: "dev".into(),
-            resolver: wire_weaver_client::snapshots::Resolver::global(),
-            keep: false,
-            stamp: 0,
-            routes: Default::default(),
-            out: vec![],
-            capture: None,
-        }
-    }
-
-    fn set_taps(state: &State) -> usize {
-        state
-            .out
-            .iter()
-            .filter(|c| matches!(c, Command::SetTap { .. }))
-            .count()
-    }
-
-    /// The end of capture A reaches the device after capture B of it began (the order two tasks of the hub happen to
-    /// run in): B keeps its taps.
-    #[test]
-    fn a_late_untap_leaves_the_new_capture_tapped() {
-        let a: Arc<dyn crate::HostCapture> = Arc::new(Cap);
-        let b: Arc<dyn crate::HostCapture> = Arc::new(Cap);
-        let mut state = state();
-        state
-            .on_message(ToDevice::Capture(a.clone(), None))
-            .unwrap();
-        state
-            .on_message(ToDevice::Capture(b.clone(), None))
-            .unwrap();
-        state.on_message(ToDevice::Untap(a)).unwrap();
-        assert!(state.capture.as_ref().is_some_and(|c| Arc::ptr_eq(c, &b)));
-        assert_eq!(
-            set_taps(&state),
-            2,
-            "tapped for A, then for B; never untapped"
-        );
-        state.on_message(ToDevice::Untap(b)).unwrap();
-        assert!(state.capture.is_none());
-        assert_eq!(set_taps(&state), 3);
-    }
-
-    /// A counted-tag request that fails before it goes out leaves no client map waiting for it.
-    #[test]
-    fn a_failed_request_leaves_no_map() {
-        let mut state = state();
-        state.routes.tagged().insert(7, (1, 2));
-        state
-            .on_forwarded(Forwarded::Failed {
-                tag: 7,
-                error: wire_weaver_client::Error::Timeout,
-            })
-            .unwrap();
-        assert!(state.routes.tagged().is_empty());
-    }
-}
+mod capture_tests;
 
 #[cfg(test)]
-mod key_tests {
-    use super::*;
-    use wire_weaver_client::DeviceInfo;
+mod hold_tests;
 
-    fn board(usb: &str) -> DeviceInfo {
-        let usb: UsbDevice = usb.parse().unwrap();
-        DeviceInfo {
-            location: String::new(),
-            manufacturer: String::new(),
-            product: String::new(),
-            serials: usb.serial.iter().map(|s| s.as_str().to_owned()).collect(),
-            user_label: String::new(),
-            api: None,
-            usb: Some(usb),
-        }
-    }
-
-    /// A USB key opens the board it names: by serial number, by port without one, a holder's `:<iface>` ignored.
-    #[test]
-    fn usb_keys_name_one_board() {
-        let opens = |key: &str, usb: &str| config_for(key).unwrap().matches(&board(usb));
-        assert!(opens("usb:c0de:cafe:A1", "usb:c0de:cafe:A1"));
-        assert!(opens("usb:c0de:cafe:A1:2", "usb:c0de:cafe:A1"));
-        assert!(!opens("usb:c0de:cafe:A1", "usb:c0de:cafe:B2"));
-        assert!(opens("usb:c0de:cafe@003-1.2", "usb:c0de:cafe@003-1.2"));
-        assert!(opens("usb:c0de:cafe@003-1.2:2", "usb:c0de:cafe@003-1.2"));
-        assert!(!opens("usb:c0de:cafe@003-1.2", "usb:c0de:cafe@003-1.3"));
-        assert!(!opens("usb:c0de:cafe@003-1.2", "usb:c0de:beef@003-1.2"));
-        // a key from before serial-less boards had a port: any board of the VID:PID
-        assert!(opens("usb:c0de:cafe:", "usb:c0de:cafe@003-1.3"));
-        assert!(config_for("usb:c0de").is_none());
-    }
-
-    /// A CAN key names a bus and a node id.
-    #[test]
-    fn can_keys_name_a_node() {
-        assert!(config_for("can:can0:5").is_some());
-        assert!(
-            config_for("can:sim:bus:63").is_some(),
-            "the bus name may hold a colon"
-        );
-        assert!(config_for("can:can0:64").is_none(), "not a node id");
-        assert!(config_for("can:can0").is_none(), "no node");
-    }
-}
+#[cfg(test)]
+mod key_tests;

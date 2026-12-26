@@ -1,0 +1,24 @@
+[package]
+name = "hold_pytest_device"
+version = "0.1.0"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Serves a device with holds on a local socket for wire_weaver_py's pytest tests (SRV-118), no real hardware needed"
+
+[package.metadata.cargo-machete]
+# the code ww_codegen! generates names ww_client_server
+ignored = ["ww_client_server"]
+
+[dependencies]
+hold_pytest_device_api.workspace = true
+tests_common = { workspace = true, features = ["local_socket"] }
+wire_weaver = { workspace = true, features = ["std"] }
+ww_client_server = { workspace = true, features = ["lifecycle", "std"] }
+ww_device = { workspace = true, features = ["lifecycle"] }
+
+[lints]
+workspace = true

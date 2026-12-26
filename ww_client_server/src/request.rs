@@ -35,6 +35,9 @@ pub enum RequestForm {
         /// How many properties of the level can be observed.
         props: usize,
     },
+    /// A [HoldOp](crate::hold::HoldOp) to a trait level (SRV-118), written by
+    /// [write_hold](crate::hold::write_hold) and answered with the type its operation names.
+    Hold,
 }
 
 /// A request of a generated client: its item, types and longest messages.
@@ -75,9 +78,11 @@ pub trait RequestInfo {
             RequestForm::StreamOpen | RequestForm::StreamResume => max_len::stream_opened(value),
             RequestForm::Observe { props } => max_len::observe_granted(props),
             RequestForm::ReadIndices => Some(max_len::VALID_INDICES_RANGE),
-            RequestForm::Call | RequestForm::Read | RequestForm::Write | RequestForm::Commit => {
-                value
-            }
+            RequestForm::Call
+            | RequestForm::Read
+            | RequestForm::Write
+            | RequestForm::Commit
+            | RequestForm::Hold => value,
         }
     };
 
@@ -100,6 +105,8 @@ pub trait RequestInfo {
             RequestForm::StreamOpen => max_len::stream_open_request(Self::PATH, args),
             RequestForm::StreamResume => max_len::stream_resume_request(Self::PATH),
             RequestForm::Observe { props } => max_len::observe_request(Self::PATH, props),
+            // a name and a list of values: no longest length
+            RequestForm::Hold => None,
         }
     };
 
@@ -116,6 +123,51 @@ pub trait RequestInfo {
         Self::VALUE_MAX_SIZE,
         Self::ERROR_MAX_SIZE,
         max_len::common_error_typed::<Self::Detail>(),
+    );
+}
+
+/// The requests of a hold on a trait level (SRV-118), one type for each answer. Their path is known at run time.
+#[cfg(feature = "lifecycle")]
+pub mod hold {
+    use core::convert::Infallible;
+
+    use super::{RequestForm, RequestInfo, RequestPath};
+    use crate::hold::{HoldDescription, HoldGranted, HoldOp, HoldState, ValuesKept};
+
+    macro_rules! hold_request {
+        ($(#[doc = $doc:literal])* $name:ident, $resource:literal, $i:lifetime, $output:ty) => {
+            $(#[doc = $doc])*
+            #[derive(Debug, Clone, Copy)]
+            pub enum $name {}
+
+            impl RequestInfo for $name {
+                const RESOURCE: &'static str = $resource;
+                const FORM: RequestForm = RequestForm::Hold;
+                const PATH: RequestPath<'static> = RequestPath::Unknown;
+
+                type Args<$i> = HoldOp<$i>;
+                type Output<$i> = $output;
+                type Error<$i> = Infallible;
+                type Detail = Infallible;
+            }
+        };
+    }
+
+    hold_request!(
+        /// [HoldOp::Take].
+        Take, "hold::take", 'i, HoldGranted
+    );
+    hold_request!(
+        /// [HoldOp::Feed] and [HoldOp::End].
+        State, "hold::state", 'i, HoldState<'i>
+    );
+    hold_request!(
+        /// [HoldOp::Values].
+        Values, "hold::values", 'i, ValuesKept<'i>
+    );
+    hold_request!(
+        /// [HoldOp::Describe].
+        Describe, "hold::describe", 'i, HoldDescription<'i>
     );
 }
 

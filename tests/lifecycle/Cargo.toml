@@ -1,0 +1,34 @@
+[package]
+name = "lifecycle"
+version = "0.1.0"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Tests of holds on trait levels and their safe values (API-85, SRV-118) over the simulated link"
+
+[features]
+default = ["std"]
+# default, unused here: this crate has no no_std gate and no owned/borrowed derive choice
+std = []
+
+[dev-dependencies]
+lifecycle_api = { workspace = true, features = ["std"] }
+tests_common.workspace = true
+tokio = { workspace = true, features = ["sync", "rt-multi-thread", "rt", "macros", "test-util"] }
+wire_weaver.workspace = true
+wire_weaver_cli.workspace = true
+wire_weaver_client = { workspace = true, features = ["hub", "in_process", "local_socket"] }
+ww_chorus = { workspace = true, features = ["std"] }
+ww_client_server = { workspace = true, features = ["lifecycle", "timed"] }
+ww_device = { workspace = true, features = ["chorus", "lifecycle"] }
+ww_hub.workspace = true
+ww_hub_api = { workspace = true, features = ["std"] }
+ww_local_socket.workspace = true
+ww_si.workspace = true
+ww_stream = { workspace = true, features = ["std"] }
+
+[lints]
+workspace = true

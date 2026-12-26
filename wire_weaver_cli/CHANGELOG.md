@@ -10,6 +10,10 @@
 
 ### Features
 
+- `ww hub holds` lists held levels, `ww hub end-hold` ends one after asking (SRV-118).
+- `ww hold` runs a program under a hold; `ww lifecycle test` proves a level's protection (SRV-118).
+- `ww lifecycle show` prints what every level does and how its last hold ended (SRV-118).
+- `ww api check` notes uncovered actuate items; `ww api diff` lists declaration changes (API-85).
 - `ww list` and `ww info` show the board a USB device names, such as `b135b` (SRV-112).
 - `ww api save` and `ww api keep-superseded` record the catch-alls of the definitions they keep (EVO-111).
 - `ww bus` and `ww list --can` share a CAN bus with other programs through the hub when one runs (CBUS-22).

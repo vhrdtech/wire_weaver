@@ -20,7 +20,10 @@ pub type Current = Fixed<Ampere, Milli, u16, Range<0, 5_000>>;
 #[ww_api_root]
 #[effect(edit)]
 pub trait BenchSupply {
-    /// The output channels, 0-based on the wire. A script claims one to drive it alone.
+    /// The output channels, 0-based on the wire. A script claims one to drive it alone, and holds one so that its
+    /// output goes off when the script is gone.
+    // --8<-- [start:hold]
+    #[lifecycle(hold = optional, time = "2 s", time_max = "10 s", keep_going = allowed)]
     // --8<-- [start:claim]
     #[claim(exclusive)]
     // --8<-- [start:label]
@@ -28,6 +31,7 @@ pub trait BenchSupply {
     ww_impl!(channel[]: Channel);
     // --8<-- [end:label]
     // --8<-- [end:claim]
+    // --8<-- [end:hold]
     // --8<-- [end:root]
     // --8<-- [start:serial]
     /// Serial number, read from the instrument at boot.
@@ -52,8 +56,12 @@ pub trait Channel {
     /// Turns the output on or off; refuses to turn it on, see [OutputError].
     #[effect(actuate)]
     fn set_output(on: bool) -> Result<(), OutputError>;
-    /// Whether the output is on.
-    property!(ro+observe output_on: bool);
+    // --8<-- [start:safe]
+    /// Whether the output is on. Writing it switches the output as [set_output](Channel::set_output) does.
+    #[effect(actuate)]
+    #[safe(false)]
+    property!(rw+observe output_on: bool);
+    // --8<-- [end:safe]
     // --8<-- [end:channel]
     // --8<-- [start:set_limits]
     /// Sets both limits in one call; refused with `WrongState` while the output is on.

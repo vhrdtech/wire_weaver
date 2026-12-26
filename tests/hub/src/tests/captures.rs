@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
-use wire_weaver::shrink_wrap::{MaxLen, SerializeShrinkWrap};
+use wire_weaver::shrink_wrap::{DeserializeShrinkWrap, MaxLen, SerializeShrinkWrap};
 use wire_weaver_client::tap::TapSource;
 use ww_hub::{CaptureHost, HostCapture, HostWatch, SavePath, Saved};
 use ww_hub_api::{
@@ -622,6 +622,56 @@ async fn start_and_stop_tap_an_open_device() {
     // stopped twice: no part left in it
     let e = device_error(a.hub.captures().stop(id).call().await.expect_err("gone"));
     assert_eq!(e, CaptureErrorOwned::UnknownCapture);
+    bench.stop().await;
+}
+
+/// A program takes a hold while its device is recorded: the message it records has no token (SRV-118).
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_capture_has_no_hold_token() {
+    use ww_client_server::hold::{HoldOp, HoldToken};
+    use ww_client_server::{PathKind, Request, resource_path};
+
+    let token_of = |bytes: &[u8]| -> Option<HoldToken> {
+        let request = Request::from_ww_bytes(bytes).ok()?;
+        match request.kind.hold()? {
+            HoldOp::Take { token, .. } => Some(token),
+            _ => None,
+        }
+    };
+    let (bench, host) = recording("cap-token");
+    let a = bench.program("alice").await;
+    bench.start_capture(&a, options(true, true)).await;
+    let cap = host.only();
+    let (seen_tx, mut seen) = tokio::sync::mpsc::unbounded_channel();
+    bench.device.filter_requests(move |bytes| {
+        if let Some(token) = token_of(bytes) {
+            // a test that is over doesn't look any more
+            _ = seen_tx.send(token);
+        }
+        false
+    });
+    let path = resource_path([4]);
+    let hold = a.dev.cmd.prepare_hold(PathKind::absolute(&path), "bench");
+    // the device knows no holds
+    assert!(hold.take().await.is_err());
+    let token = seen.recv().await.expect("the device got it whole");
+    let mut buf = [0; 8];
+    let token = token.to_ww_bytes(&mut buf).unwrap();
+
+    {
+        let ring = cap.ring.lock().unwrap();
+        let sent = ring
+            .recs
+            .iter()
+            .filter(|rec| rec.stream == TapStream::TxMessages);
+        let sent: Vec<_> = sent.collect();
+        let takes = sent.iter().filter(|rec| token_of(&rec.item).is_some());
+        assert_eq!(takes.count(), 1, "the request is recorded");
+        let shown = sent
+            .iter()
+            .any(|rec| rec.item.windows(8).any(|bytes| bytes == token));
+        assert!(!shown, "a token in a recorded message");
+    }
     bench.stop().await;
 }
 

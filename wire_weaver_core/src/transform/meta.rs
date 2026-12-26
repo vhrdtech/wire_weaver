@@ -1,6 +1,7 @@
 //! Typed attributes beyond the wire contract (SRV-34): `#[claim(..)]`, `#[shares(..)]`, `#[label(..)]`,
 //! `#[effect(..)]` (API-58, parsed in [effects](super::effects)), `#[track(..)]` (API-71, parsed in
-//! [track](super::track)) and `#[staged]` (API-66, checked in [staged](super::staged)), read into [MetaOwned] of an item or a trait definition. See `docs/api/metadata.md`.
+//! [track](super::track)) `#[staged]` (API-66, checked in [staged](super::staged)),
+//! `#[lifecycle(..)]` and `#[safe(..)]` (API-85, in [lifecycle](super::lifecycle)), read into [MetaOwned] of an item or a trait definition. See `docs/api/metadata.md`.
 
 use super::crate_walker::CrateContext;
 use anyhow::{Result, anyhow};
@@ -51,6 +52,10 @@ fn get_meta_inner(attrs: &[Attribute], site: &MetaSite) -> Result<Option<MetaOwn
             "track"
         } else if attr.path().is_ident("staged") {
             "staged"
+        } else if attr.path().is_ident("lifecycle") {
+            "lifecycle"
+        } else if attr.path().is_ident("safe") {
+            "safe"
         } else {
             continue;
         };
@@ -90,6 +95,16 @@ fn get_meta_inner(attrs: &[Attribute], site: &MetaSite) -> Result<Option<MetaOwn
                     "#[staged] goes on each property! whose writes wait for a commit, not on a trait or a ww_impl!"
                 ));
             }
+            ("lifecycle", MetaSite::Item { name, .. }) => {
+                return Err(anyhow!(
+                    "#[lifecycle] on `{name}`: it describes a whole level, put it on a trait or a ww_impl!"
+                ));
+            }
+            ("safe", MetaSite::Trait | MetaSite::Impl { .. }) => {
+                return Err(anyhow!(
+                    "#[safe] goes on each property! with a safe value, not on a trait or a ww_impl!"
+                ));
+            }
             _ => {}
         }
         match kind {
@@ -121,6 +136,18 @@ fn get_meta_inner(attrs: &[Attribute], site: &MetaSite) -> Result<Option<MetaOwn
                     .require_path_only()
                     .map_err(|e| anyhow!("expected #[staged] without arguments: {e}"))?;
                 meta.staged = true;
+            }
+            "lifecycle" => {
+                if meta.lifecycle.is_some() {
+                    return Err(anyhow!("more than one #[lifecycle]"));
+                }
+                meta.lifecycle = Some(super::lifecycle::parse(attr)?);
+            }
+            "safe" => {
+                if meta.safe.is_some() {
+                    return Err(anyhow!("more than one #[safe]: name every event in one"));
+                }
+                meta.safe = Some(super::lifecycle::parse_safe(attr)?);
             }
             "shares" => {
                 let array = matches!(site, MetaSite::Impl { array: true });

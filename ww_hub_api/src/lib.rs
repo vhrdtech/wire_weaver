@@ -11,6 +11,7 @@ use ww_api::prelude::*;
 #[cfg(feature = "std")]
 use ww_chorus_api::NodeInfoOwned;
 use ww_chorus_api::{BusBitRates, NodeId, NodeInfo, UniqueId};
+use ww_si::origins::UnixMillis;
 use ww_si::prefix::One;
 use ww_si::units::Record;
 use ww_si::{Bytes, Fixed, Nanos, RangeU64};
@@ -54,7 +55,72 @@ pub trait Hub {
 
     /// CAN buses several programs share (CBUS-22).
     ww_impl!(buses: Buses);
+
+    /// Who holds the levels of a device, and ending a hold for its program (SRV-118).
+    ww_impl!(holds: Holds);
 }
+
+/// Holds on the levels of devices (SRV-118): a program in charge of a level gives the device signs of life, and the
+/// device takes the level to its safe state when they stop. The hub passes them on and never makes one. When a
+/// program's connection closes with a hold open, the hub tells the device at once. A handover, a restart or a lend
+/// ends no hold.
+///
+/// To [Claims] a hold is a write: another program's claim at, above or under the level refuses it.
+#[ww_trait]
+pub trait Holds {
+    /// The open holds on the device `key` whose programs go through this hub, as far as it heard. The device alone
+    /// knows whether one ran out since its last sign of life ([HoldEntry::fed]).
+    #[effect(read)]
+    fn list(key: &'i str) -> RefVec<'i, HoldEntry<'i>>;
+
+    /// Ends the hold `id` on the device `key` for its program: the device takes the level to its safe state as if the
+    /// program were lost. Any program may do this, whoever has the claim. The holder hears it at its next sign of
+    /// life. It stays connected and can take the level again.
+    #[effect(actuate)]
+    fn end(key: &'i str, id: HoldId) -> Result<(), EndHoldError<'i>>;
+}
+
+/// A hold on one device, unique while the hub has the device open. Another one after the program took the level again.
+#[derive_shrink_wrap(
+    borrowed,
+    owned(feature = "std"),
+    transparent,
+    derive(Clone, Copy, Debug, PartialEq, Eq, Hash)
+)]
+pub struct HoldId(pub u32);
+
+/// One open hold, see [Holds::list].
+#[derive_shrink_wrap(owned(feature = "std"), derive(Clone, Debug, PartialEq, Eq))]
+pub struct HoldEntry<'i> {
+    /// Its id for [Holds::end].
+    pub id: HoldId,
+    /// The level: resource ids from the device's root, array indices included. `None` when the program named the
+    /// level by its trait.
+    pub path: Option<RefVec<'i, UNib32>>,
+    /// The name the program gave with the hold. Empty when the hub saw only its signs of life.
+    pub who: &'i str,
+    /// The connection the last sign of life came through.
+    pub client: ClientEntry<'i>,
+    /// When the hub first heard of the hold.
+    pub since: UnixMillis<u64>,
+    /// When the hub passed on the last sign of life.
+    pub fed: UnixMillis<u64>,
+}
+
+/// Why [Holds::end] failed.
+#[derive_shrink_wrap(owned(feature = "std"), derive(Clone, Debug, PartialEq, Eq), ww_repr = unib32)]
+pub enum EndHoldError<'i> {
+    /// No such hold: it ended, or its program left
+    UnknownHold,
+    /// The device didn't answer: the hold may be open still
+    NoAnswer,
+    /// The device refused (why)
+    Refused { why: &'i str },
+}
+
+ww_api::api_error!(EndHoldError<'i>);
+#[cfg(feature = "std")]
+ww_api::api_error!(EndHoldErrorOwned);
 
 /// A program holding a device directly hands its live link to the hub (CLT-44, `docs/transport/hub.md`): the hub goes
 /// on with the same link, so the device never sees a reconnect, and the program goes on through the hub. In two steps,
@@ -484,7 +550,8 @@ pub enum ClaimError<'i> {
     BadPath,
     /// The resource isn't marked `#[claim]` in the device's API
     NotClaimable,
-    /// Another program holds a claim on this resource
+    /// Another program holds a claim on this resource, or has a hold (SRV-118) at, above or under it: then `claim`
+    /// has id 0, the held level's path, and the program that holds it
     InUse { claim: ClaimEntry<'i> },
     /// Another program holds a claim on a resource above or below this one, or one sharing its pins or peripherals
     Overlap { claim: ClaimEntry<'i> },

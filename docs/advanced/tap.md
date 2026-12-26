@@ -66,6 +66,9 @@ so with `LinkEvent::Lost`, so no loss is silent. A closed link records `LinkEven
 The session's peer names the device: a USB serial number or an address. Two devices of one API recorded into one
 capture therefore stay apart, and one device is the same in every capture and after a reconnect.
 
+The token of a [hold](lifecycle.md) is zeros in the messages the host's [[client]] records. Recorded frames, and the
+client's log of raw frames at `trace` level (off by default), are the bytes of the wire and contain it.
+
 ### Frames on CAN
 
 A CAN frame needs its identifier to be read: it holds the sender, the destination, the priority and a counter. On

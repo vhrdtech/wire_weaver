@@ -4,6 +4,7 @@
 
 ### Features
 
+- `Server::on_end` tells the host why each connection ended (SRV-120).
 - A mount forwarder's replies carry the caller's connection in their `Route` (TR-28).
 - `batch` module, `Pumps::add_batched`, `add_positioned_batched`, `Serves::batch_limits`: batched streams served from a local trait (CLT-89).
 - `Server::tag`, `Connection::server`: a host tags each server; every call it serves carries the tag in `CallContext::server` (SRV-100).
@@ -27,6 +28,7 @@
 
 ### Fixes
 
+- A long message over a slow byte stream no longer ends its connection or mount link after 10 s (SRV-120).
 - A server frees a connection's memory when it ends; it was kept until the server's shutdown (SRV-114).
 - An idle connection held six buffers of the message limit, 100 MB at 16 MiB; buffers now follow the messages (SRV-107).
 - Connection ids come from one counter of the process, from 1: two servers no longer share ids, nor with `ConnectionId::LOCAL` (SRV-100).

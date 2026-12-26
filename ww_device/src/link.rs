@@ -118,7 +118,7 @@ pub enum LinkEvent {
 pub enum DownReason {
     /// Host sent Disconnect.
     Disconnect(DisconnectReason),
-    /// Nothing received from the host for [LinkConfig::peer_timeout].
+    /// Nothing received from the host for [LinkConfig::peer_timeout], not even a part of a message.
     PeerTimeout,
     /// Host started link setup again without disconnecting first (e.g., host application crashed and restarted).
     NewSession,
@@ -1145,6 +1145,16 @@ impl<'a, K: SessionKey> DeviceLink<'a, K> {
     /// Medium went down or a write failed. Anything pending is dropped.
     pub fn on_transport_down(&mut self) {
         self.0.on_transport_down()
+    }
+
+    /// Bytes of a message that is not complete yet arrived: a sign of life as a message is one, so that a long
+    /// message on a slow link does not look like silence. Nothing before link setup is done.
+    pub fn on_bytes(&mut self, now: Instant) {
+        for s in &mut self.0.sessions {
+            if s.is_up() {
+                s.last_rx_at = Some(now);
+            }
+        }
     }
 
     /// Feed one de-framed link message `host` sent.

@@ -18,8 +18,8 @@ use ww_client_server::forwarded::ForwardedPeer;
 use ww_client_server::{ErrorKind, Request, RequestContext, RequestKind, err_seq};
 use ww_device::link::{Phase, Received, Transmit};
 use ww_device::{
-    Clock, DeviceLink, Instant, LinkConfig, LinkEvent, MessageRx, MessageTx, PeerMeta, PeerVersion,
-    SendError,
+    Clock, DeviceLink, DownReason, Instant, LinkConfig, LinkEvent, MessageRx, MessageTx, PeerMeta,
+    PeerVersion, SendError,
 };
 
 use crate::authorize::Authorization;
@@ -317,6 +317,10 @@ struct Conn<'a, Tx, Rx, C, S> {
     /// Cancels of requests the connection doesn't hold (answered, or sent on by the backend), for the backend's
     /// next turn ([Backend::cancel]).
     cancels: Vec<u32>,
+    /// [MessageRx::received] when it was last looked at.
+    received: u64,
+    /// Why the link went down.
+    down: Option<DownReason>,
 }
 
 /// No request runs.
@@ -397,6 +401,12 @@ impl<Tx: MessageTx, Rx: MessageRx, C: Clock, S: PumpSetOps> Conn<'_, Tx, Rx, C, 
 
     async fn handle(&mut self, step: Step) -> Flow {
         let now = self.clock.now();
+        // a part of a long message is a sign of life too (SRV-120), noted at the latest with the next ping
+        let received = self.rx.received();
+        if received != self.received {
+            self.received = received;
+            self.link.on_bytes(now);
+        }
         let mut flow = Flow::Continue;
         match step {
             Step::Done(finished) => {
@@ -437,7 +447,10 @@ impl<Tx: MessageTx, Rx: MessageRx, C: Clock, S: PumpSetOps> Conn<'_, Tx, Rx, C, 
         self.drain_transmit().await;
         match self.link.poll_event() {
             Some(LinkEvent::Up) => Flow::Up,
-            Some(LinkEvent::Down(_)) => Flow::End,
+            Some(LinkEvent::Down(why)) => {
+                self.down = Some(why);
+                Flow::End
+            }
             None if self.link.phase() == Phase::Down => Flow::End,
             None => flow,
         }
@@ -700,6 +713,15 @@ impl<Tx: MessageTx, Rx: MessageRx, C: Clock, S: PumpSetOps> Conn<'_, Tx, Rx, C, 
                 break;
             }
         }
+    }
+
+    /// Why the link of this connection, which ended, is down.
+    fn why_down(&mut self) -> DownReason {
+        let last = match self.link.poll_event() {
+            Some(LinkEvent::Down(why)) => Some(why),
+            _ => None,
+        };
+        self.down.or(last).unwrap_or(DownReason::Transport)
     }
 
     /// Tell the client that the server goes away, send it now, and give the client the linger time to close
@@ -981,12 +1003,15 @@ pub(crate) async fn run<M: MakeBackend>(
         forwarder,
         rerouted: GrowBuffer::new(buffer_len_max),
         cancels: Vec::new(),
+        received: 0,
+        down: None,
     };
     conn.rx.reset();
     conn.tx.reset();
     conn.link.on_transport_up(conn.clock.now());
     conn.drain_transmit().await;
     if !conn.set_up().await {
+        checks.ended(id, conn.why_down());
         return;
     }
     outbox.set_message_len_max(conn.link.agreed_max_message_len());
@@ -1008,6 +1033,7 @@ pub(crate) async fn run<M: MakeBackend>(
     let medium = make.medium(&info);
     let authorization = checks.authorization.as_deref();
     serve(&mut conn, &mut backend, medium, &origin, authorization).await;
+    checks.ended(id, conn.why_down());
     // the link is gone and no request runs: the backend lets go of what the client held (SRV-74)
     let until = conn.clock.now() + limits.shutdown_grace;
     select(pin!(backend.end()), pin!(conn.clock.wait_until(until))).await;

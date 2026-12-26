@@ -167,6 +167,8 @@ pub(crate) struct BackendLink<C: Connect> {
     held: bool,
     setup_deadline: Instant,
     last_rx: Instant,
+    /// [MessageReader::received] when it was last looked at.
+    received: u64,
     last_tx: Instant,
     /// Data pushed before the link came up, sent on `LinkReady`.
     early: VecDeque<Vec<u8>>,
@@ -185,6 +187,7 @@ impl<C: Connect> BackendLink<C> {
             held: false,
             setup_deadline: now + SETUP_TIMEOUT,
             last_rx: now,
+            received: 0,
             last_tx: now,
             early: VecDeque::new(),
         }
@@ -425,6 +428,13 @@ impl<C: Connect> BackendLink<C> {
     }
 
     fn handle_time(&mut self, now: Instant) {
+        // a part of a long message is a sign of life too (SRV-120), noted at the latest with the next ping
+        if let Io::Framed { reader, .. } = &self.io
+            && reader.received() != self.received
+        {
+            self.received = reader.received();
+            self.last_rx = now;
+        }
         match self.phase {
             Phase::Opening | Phase::Hello | Phase::Setup if now >= self.setup_deadline => {
                 self.fail(LinkDown::SetupTimeout);
@@ -570,3 +580,6 @@ fn new_setup_token() -> u64 {
     h.write_u32(std::process::id());
     h.finish().max(1)
 }
+
+#[cfg(test)]
+mod tests;

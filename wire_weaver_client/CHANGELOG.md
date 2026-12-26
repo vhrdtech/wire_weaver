@@ -74,6 +74,7 @@
 
 ### Fixes
 
+- A long answer over a slow byte stream no longer ends the connection after 10 s (SRV-120).
 - A newer device's definitions without a snapshot on the host are unknown, not missing: calls under them are sent (CLT-116).
 - One warning per connection names every definition not found, with its crate and version (CLT-116).
 - A type not found from another revision of a `w0` crate is refused: its bytes may have changed (CLT-116).

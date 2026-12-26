@@ -218,7 +218,13 @@ pub(crate) async fn serve(
     // what the device's task queued waits for the client's link: an adopted link's tunnel (CLT-44) has answers queued
     // before it connects
     let mut up = false;
+    let mut received = 0;
     loop {
+        if reader.received() != received {
+            // a part of a long message is a sign of life too (SRV-120)
+            received = reader.received();
+            link.on_bytes(clock.now());
+        }
         let deadline = link.poll_timeout();
         let timer = async {
             match deadline {

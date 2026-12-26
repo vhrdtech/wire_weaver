@@ -1,7 +1,7 @@
 //! The host server (SRV-12, `wire_weaver_server`): many clients on one API, each connection with its own backend,
 //! limits and shutdown. Clients and server run in one process, on tokio's clock. Byte-stream listeners (TR-19): TCP,
 //! streams handed in, two APIs on one source; stdio in `tests/stdio.rs` with the `stdio_server` binary. UDP (SRV-69):
-//! a connection per host of one datagram socket.
+//! a connection per host of one datagram socket. Long messages on a slow link (SRV-120).
 
 pub mod counter;
 
@@ -286,6 +286,14 @@ mod tests {
             len: u32,
         ) -> RpcResult<Vec<u8>> {
             Ready(vec![7; len as usize])
+        }
+
+        async fn measure(
+            &mut self,
+            _cx: &mut Context<'_, impl EventOut>,
+            bytes: Vec<u8>,
+        ) -> RpcResult<u32> {
+            Ready(u32::try_from(bytes.len()).expect("a message is short"))
         }
 
         async fn news(&mut self, _cx: &mut Context<'_, impl EventOut>) -> RpcResult<()> {
@@ -1688,5 +1696,6 @@ mod tests {
     }
 
     mod byte_streams;
+    mod slow_link;
     mod udp;
 }

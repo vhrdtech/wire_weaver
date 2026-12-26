@@ -103,6 +103,10 @@ impl<R: AsyncRead + Unpin> ww_device::MessageRx for StreamRx<R> {
         }
     }
 
+    fn received(&self) -> u64 {
+        self.reader.as_ref().map_or(0, |r| r.received())
+    }
+
     /// Ready at once while the stream is up; a connection that ended never comes back.
     async fn wait_connected(&mut self) {
         if self.reader.is_none() {

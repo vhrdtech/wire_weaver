@@ -189,6 +189,12 @@ impl RxCore {
         }
     }
 
+    /// Bytes came in at `at`, of a message that may not be complete yet: a sign of life as a message is one, so that a
+    /// long answer on a slow link does not look like silence (SRV-120).
+    pub fn on_bytes(&mut self, at: Instant) {
+        self.last_rx_at = self.last_rx_at.map(|last| last.max(at));
+    }
+
     pub fn poll_output(&mut self) -> Option<RxOutput> {
         self.output.pop_front()
     }

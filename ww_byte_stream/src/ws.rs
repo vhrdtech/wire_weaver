@@ -296,6 +296,12 @@ impl<R: AsyncRead + Unpin> WsReader<R> {
         }
     }
 
+    /// Bytes read from the stream so far, those of a message still coming in included: it moves while the other side
+    /// sends, also when no message is complete for long.
+    pub fn received(&self) -> u64 {
+        self.buf.received()
+    }
+
     /// The message received: its kind and payload.
     pub fn message(&self) -> Option<(u8, &[u8])> {
         let (start, end) = self.message?;
@@ -417,6 +423,10 @@ impl<R: AsyncRead + Unpin> ww_device::MessageRx for WsRx<R> {
         if let Some(r) = self.reader.as_mut() {
             r.consume();
         }
+    }
+
+    fn received(&self) -> u64 {
+        self.reader.as_ref().map_or(0, |r| r.received())
     }
 
     /// Ready at once while the stream is up; a connection that ended never comes back.

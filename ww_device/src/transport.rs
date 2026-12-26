@@ -167,6 +167,13 @@ pub trait MessageRx {
     /// Done with the current message, next [wait_message](Self::wait_message) moves to the next one.
     fn consume(&mut self);
 
+    /// Bytes received so far, those of a message still coming in included: when it moved, the host is alive although
+    /// no message is complete ([DeviceLink::on_bytes](crate::link::DeviceLink::on_bytes)). Any other value than the
+    /// last one counts. Always 0 by default, for media whose messages are too short to matter.
+    fn received(&self) -> u64 {
+        0
+    }
+
     /// Wait until the medium is usable (e.g., USB configured by the host). Must be cancel-safe.
     fn wait_connected(&mut self) -> impl Future<Output = ()>;
 

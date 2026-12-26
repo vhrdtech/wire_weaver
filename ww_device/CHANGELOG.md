@@ -8,6 +8,7 @@
 
 ### Features
 
+- `DeviceLink::on_bytes`, `MessageRx::received`: bytes of a message still coming in put the peer timeout off (SRV-120).
 - `can::UrgentQueue` with `CanSink::with_urgent` (feature `urgent`): one-frame events pass a long reply (TR-35).
 - `waiting::RequestQueue` with `with_waiting` (feature `waiting`): both servers serve waiting requests by priority (SRV-44).
 - `LinkConfig::rx_frames`: a CAN node names the request frames its receive FIFO has room for (TR-37).

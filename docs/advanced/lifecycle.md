@@ -401,6 +401,13 @@ With several programs on one device, these rules apply:
 | Another program writes after the safe state | Taken where the hold is optional, refused where it is required. |
 | Any program calls a method with the effect `reset` | Refused while any hold is open and until the last level has reached its safe state, also to the holder: to restart or update the device, it ends its hold first. |
 
+## Showing the holds of a device
+
+`Describe` answers for one level. A firmware can show all of them in properties of its own, so that every client sees
+them without asking each level. `open_holds()` of the table lists the levels that are held, with the holder's name and
+the hold time. `open_changes()` counts the holds taken and ended, never a sign of life, so an observed property is sent
+only when the list is another one. Neither shows the token of a hold.
+
 ## What a person may change
 
 With `keep_going = allowed`, a person can choose that a level keeps its outputs when its holder is lost. This suits a

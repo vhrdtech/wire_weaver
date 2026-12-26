@@ -85,9 +85,9 @@ use wire_weaver::ww_api::ww_error::{CommonError, Detail};
 use wire_weaver::{ConnectionId, Priority};
 use ww_client_server::builder::{PlainKind, write_request};
 use ww_client_server::hold::{
-    HELD_ERRORS_MAX, HOLD_TIME_MIN, HOLDER_NAME_LEN_MAX, HeldWrite, HoldEnd, HoldEvent,
-    HoldGranted, HoldOp, HoldProgress, HoldRefusal, HoldTerms, HoldToken, ItemCount, RefusedWrite,
-    SafeWrite, ValuesKept, WithoutHost, holder_name, ser_answer,
+    HELD_ERRORS_MAX, HOLD_TIME_MIN, HeldWrite, HoldEnd, HoldEvent, HoldGranted, HoldOp,
+    HoldProgress, HoldRefusal, HoldTerms, HoldToken, ItemCount, RefusedWrite, SafeWrite,
+    ValuesKept, WithoutHost, ser_answer,
 };
 use ww_client_server::util::{ErrorBytes, Reply, read_reply, ser_err_event};
 use ww_client_server::ww_si::Index;
@@ -101,10 +101,12 @@ use crate::link::earliest;
 use crate::timed::OwnWrite;
 
 mod record;
+mod shown;
 mod with_holds;
 
 use record::{FailedWrite, HoldDescription, HoldRecord, HoldState, RawError};
 
+pub use shown::{HolderName, OpenHold};
 pub use with_holds::WithHolds;
 
 type Millis<T> = ww_client_server::hold::Millis<T>;
@@ -175,6 +177,8 @@ struct Table<const PLACES: usize, const BYTES: usize, const SERVERS: usize> {
     changes: u32,
     /// The task of each async server, by its link number, [NO_LINK] where none is
     waiting: [(u32, WakerRegistration); SERVERS],
+    /// Counts the holds taken and ended, see [Holds::open_changes]
+    open_changes: u32,
     holds: [Hold<BYTES>; PLACES],
 }
 
@@ -196,8 +200,7 @@ struct Hold<const BYTES: usize> {
     keep_going: bool,
     /// The hold time a person chose, 0 without one: of a program that asks for none
     time_chosen: Millis<u32>,
-    who: [u8; HOLDER_NAME_LEN_MAX],
-    who_len: u8,
+    who: HolderName,
 
     turn: Turn,
     /// The place whose hold ended, or [DEVICE]: what has the same one is one action
@@ -437,8 +440,7 @@ impl<const BYTES: usize> Hold<BYTES> {
         late: 0,
         keep_going: false,
         time_chosen: Millis::new(0),
-        who: [0; HOLDER_NAME_LEN_MAX],
-        who_len: 0,
+        who: HolderName::NONE,
         turn: Turn::Idle,
         root: 0,
         phase: Phase::Forget,
@@ -457,9 +459,7 @@ impl<const BYTES: usize> Hold<BYTES> {
     };
 
     fn who(&self) -> &str {
-        let who = self.who.get(..usize::from(self.who_len));
-        who.and_then(|who| core::str::from_utf8(who).ok())
-            .unwrap_or_default()
+        self.who.as_str()
     }
 
     /// Who has the level, as a refusal names it.
@@ -751,6 +751,7 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Holds<PLACES
                 closed: false,
                 changes: 0,
                 waiting: [const { (NO_LINK, WakerRegistration::new()) }; SERVERS],
+                open_changes: 0,
                 holds: [const { Hold::FREE }; PLACES],
             })),
         }
@@ -806,10 +807,11 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Holds<PLACES
         let Some(held) = table.hold(root) else {
             return;
         };
-        let (token, mut link, who, who_len) = (held.token, held.link, held.who, held.who_len);
+        let (token, mut link, who) = (held.token, held.link, held.who);
         let sent = held.sent;
         let held_keeps = held.keeps(root.level, false);
         let root_number = root.place.number() as u8;
+        table.open_changes = table.open_changes.wrapping_add(1);
         table.ends = table.ends.wrapping_add(1);
         let ended = table.ends;
         // a server that is inside a handler for a part of it runs the rest too
@@ -847,7 +849,6 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Holds<PLACES
             hold.token = token;
             hold.link = link;
             hold.who = who;
-            hold.who_len = who_len;
             hold.at = now;
             hold.clear_failed();
             if acts {
@@ -919,14 +920,13 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Holds<PLACES
             }
             let time = time.map_or(hold.time_of(rule), |time| Millis::new(time.get().0));
             let time = time.min(rule.time_max).max(HOLD_TIME_MIN);
-            let who = holder_name(who).as_bytes();
-            hold.who[..who.len()].copy_from_slice(who);
-            hold.who_len = who.len() as u8;
+            hold.who = HolderName::cut(who);
             hold.state = State::Open;
             hold.token = token;
             hold.time = time;
             at.fed(hold);
             let granted = hold.time;
+            table.open_changes = table.open_changes.wrapping_add(1);
             for spot in table.spots().filter(|spot| at.spot.covers(spot)) {
                 self.gate.set_held(spot.place, true);
             }
@@ -1749,20 +1749,19 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> HoldTable
         self.lock(|table| {
             table.levels = Some(levels);
             table.closed = ended_by == HoldEvent::GoingDown;
+            table.open_changes = table.open_changes.wrapping_add(1);
             table.ends = table.ends.wrapping_add(1);
             let ended = table.ends;
             // children first: the hold over a level is still open when its holder is asked for
             for spot in table.spots() {
-                let holder = table
-                    .holder_of(&spot)
-                    .map(|hold| (hold.token, hold.who, hold.who_len));
+                let holder = table.holder_of(&spot).map(|hold| (hold.token, hold.who));
                 let Some(hold) = table.hold_mut(&spot) else {
                     continue;
                 };
-                if let Some((token, who, who_len)) = holder {
-                    (hold.token, hold.who, hold.who_len) = (token, who, who_len);
+                if let Some((token, who)) = holder {
+                    (hold.token, hold.who) = (token, who);
                 } else {
-                    hold.who_len = 0;
+                    hold.who = HolderName::NONE;
                 }
                 if starts {
                     hold.token = HoldToken::from_random(0);

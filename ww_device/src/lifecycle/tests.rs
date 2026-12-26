@@ -205,8 +205,7 @@ fn a_record_has_the_bytes_of_the_contract() {
     hold.state = State::Ended;
     hold.event = HoldEvent::Lost;
     hold.progress = HoldProgress::Done;
-    hold.who[..5].copy_from_slice(b"bench");
-    hold.who_len = 5;
+    hold.who = HolderName::cut("bench");
     let mut kept = std::vec![];
     for (error, declared) in errors.iter().zip([true, false, true]) {
         let mut reply = [0; 64];

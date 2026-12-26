@@ -79,3 +79,77 @@ fn keep_going_counts_for_an_open_hold_too() {
     device.advance(2000);
     assert_eq!(device.board.writes(), ["set [1, 0, 0]=0"]);
 }
+
+/// The open holds: place, name and hold time.
+fn open(holds: &TestHolds) -> Vec<(Place, String, u32)> {
+    let holds = holds.open_holds();
+    holds
+        .map(|hold| (hold.place, hold.who.as_str().into(), hold.time.get()))
+        .collect()
+}
+
+#[test]
+fn every_open_hold_is_listed_with_its_holder() {
+    let (mut device, holds) = device_and_holds();
+    device.connect(2);
+    assert_eq!(open(holds), []);
+    device.hold(1, OUTPUT_AT, &take_for(A, 900)).granted();
+    let motor = device.take(2, MOTOR_AT, B, "a longer näme").granted();
+    let motor = (MOTOR, "a longer näme".into(), motor);
+    assert_eq!(
+        open(holds),
+        [motor.clone(), (OUTPUT, "bench".into(), 900)],
+        "by their places"
+    );
+    device.end(1, OUTPUT_AT, A, HoldEnd::Closed).ended_by();
+    assert_eq!(open(holds), [motor]);
+    device.go_down(GoingDown::Reboot);
+    assert_eq!(open(holds), []);
+}
+
+/// 16 bytes, and the last character is two of them.
+#[test]
+fn a_long_name_is_cut_at_a_character() {
+    let (mut device, holds) = device_and_holds();
+    device.take(1, OUTPUT_AT, A, "fifteen letterséé").granted();
+    assert_eq!(open(holds)[0].1, "fifteen letters");
+}
+
+#[test]
+fn a_sign_of_life_or_a_step_changes_no_list() {
+    let (mut device, holds) = device_and_holds();
+    device.take(1, MOTOR_AT, A, "bench").granted();
+    let taken = holds.open_changes();
+    for _ in 0..5 {
+        device.advance(100);
+        assert!(device.feed(1, MOTOR_AT, A).held());
+    }
+    assert_eq!(holds.open_changes(), taken);
+    device.board.steps.extend([Step::Again(Millis::new(20)); 3]);
+    device.end(1, MOTOR_AT, A, HoldEnd::Closed).ended_by();
+    let ended = holds.open_changes();
+    assert_ne!(ended, taken);
+    for _ in 0..4 {
+        device.advance(20);
+    }
+    // all but the value for a loss
+    assert_eq!(device.board.writes(), MOTOR_LOST[..2]);
+    assert_eq!(holds.open_changes(), ended);
+}
+
+/// `text` has the token in none of the ways a number is written.
+#[track_caller]
+fn has_no_token(text: &str) {
+    for token in [format!("{A}"), format!("{A:x}"), format!("{A:X}")] {
+        assert!(!text.contains(&token), "{text}");
+    }
+}
+
+#[test]
+fn what_is_shown_has_no_token() {
+    let (mut device, holds) = device_and_holds();
+    device.take(1, OUTPUT_AT, A, "bench").granted();
+    let shown: Vec<_> = holds.open_holds().collect();
+    assert_eq!(shown.len(), 1);
+    has_no_token(&format!("{shown:?}"));
+}

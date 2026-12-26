@@ -4,7 +4,7 @@
 
 use std::fs::OpenOptions;
 use std::io::{self, Read, Seek, SeekFrom, Write};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use super::OpenCounter;
 
@@ -21,6 +21,19 @@ pub struct Opens {
 /// within `counter`'s window trip it. Lines older than the window are dropped; the file is rewritten under an OS
 /// lock, so programs opening at once all count.
 pub fn record_open(key: &str, weight: f32, counter: OpenCounter) -> io::Result<Opens> {
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default();
+    record_open_at(key, weight, counter, now)
+}
+
+/// [`record_open`] at `now`, the time since the Unix epoch.
+fn record_open_at(
+    key: &str,
+    weight: f32,
+    counter: OpenCounter,
+    now: Duration,
+) -> io::Result<Opens> {
     let dir = ww_local_socket::runtime_dir()?.join(ww_local_socket::files::OPENS_DIR);
     match std::fs::create_dir(&dir) {
         Ok(()) => {}
@@ -38,10 +51,7 @@ pub fn record_open(key: &str, weight: f32, counter: OpenCounter) -> io::Result<O
     file.lock()?;
     let mut content = String::new();
     file.read_to_string(&mut content)?;
-    let now = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_millis() as u64)
-        .unwrap_or(0);
+    let now = now.as_millis() as u64;
     let since = now.saturating_sub(counter.window.as_millis() as u64);
     let mut kept: Vec<(u64, f32)> = content
         .lines()
@@ -72,7 +82,6 @@ pub fn record_open(key: &str, weight: f32, counter: OpenCounter) -> io::Result<O
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
-    use std::time::Duration;
 
     #[test]
     fn shell_calls_trip_on_the_third_gui_restarts_dont() {
@@ -97,10 +106,13 @@ mod tests {
                 opens: 2.0,
                 window: Duration::from_millis(50),
             };
-            assert!(!record_open("usb:1:2:old", 1.0, c).unwrap().tripped);
-            std::thread::sleep(Duration::from_millis(80));
-            assert!(!record_open("usb:1:2:old", 1.0, c).unwrap().tripped);
-            assert!(record_open("usb:1:2:old", 1.0, c).unwrap().tripped);
+            let trips_at = |ms: u64| {
+                let now = Duration::from_millis(1_000 + ms);
+                record_open_at("usb:1:2:old", 1.0, c, now).unwrap().tripped
+            };
+            assert!(!trips_at(0), "the first open trips nothing");
+            assert!(!trips_at(80), "the first one is out of the window by now");
+            assert!(trips_at(130), "50 ms after the second both count");
         });
     }
 }

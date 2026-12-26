@@ -409,9 +409,11 @@ the hold time. `open_changes()` counts the holds taken and ended, never a sign o
 only when the list is another one.
 
 `last_action()` is the last action of any level: what happened, at which place, who held it, how long ago, how it went,
-and how many values failed. When two holds end at once, it is the one that changed outputs. A lost level that keeps its outputs is
-a loss with `kept`. An action of the whole device, a start or going down, has no place. `ends()` counts when an action
-begins and when it is over.
+and how many values failed. `ends()` counts when an action begins and when it is over.
+
+- When two holds end at once, it is the one that changed outputs.
+- A lost level that keeps its outputs is a loss with `kept`.
+- An action of the whole device, a start or going down, has no place.
 
 None of them shows the token of a hold.
 
@@ -431,9 +433,11 @@ then ask a person before they write it ([Effects](../basic/effects.md)).
 
 Store the choice under the level's `key`, which every entry of the generated server's `levels()` has, and the index of
 the element in an array. The key is a CRC-32C of the names on the path from the root, such as `bay.slot`. The place and
-the ids of the path are positions: in another version of the API they can be those of another level. The key stays when
-levels are added, removed or reordered. A renamed level has a new key, so it has no stored choice and stops without its
-host. An API with two levels of the same key doesn't compile.
+the ids of the path are positions: in another version of the API they can be those of another level.
+
+- The key stays when levels are added, removed or reordered.
+- A renamed level has a new key, so it has no stored choice and stops without its host.
+- An API with two levels of the same key doesn't compile.
 
 The device itself can't tell a person from a program. Leave `keep_going` out when no program may ever switch the
 protection off. A program that asks for a shorter hold time, on the other hand, always gets it, down to 10 ms.

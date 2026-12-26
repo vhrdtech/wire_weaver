@@ -410,6 +410,12 @@ table, at its start and whenever the choice changes. A place whose API doesn't a
 A property that stores this choice gets the effect `unprotect`, because writing it turns a protection off. Tools can
 then ask a person before they write it ([Effects](../basic/effects.md)).
 
+Store the choice under the level's `key`, which every entry of the generated server's `levels()` has, and the index of
+the element in an array. The key is a CRC-32C of the names on the path from the root, such as `bay.slot`. The place and
+the ids of the path are positions: in another version of the API they can be those of another level. The key stays when
+levels are added, removed or reordered. A renamed level has a new key, so it has no stored choice and stops without its
+host. An API with two levels of the same key doesn't compile.
+
 The device itself can't tell a person from a program. Leave `keep_going` out when no program may ever switch the
 protection off. A program that asks for a shorter hold time, on the other hand, always gets it, down to 10 ms.
 

@@ -176,10 +176,33 @@ impl Place {
     }
 }
 
+/// Names a level in what a device stores: CRC-32C of the names of the items on its path from the root, joined by `.`
+/// (`bay.slot`), without the index of an array.
+///
+/// It stays the same when an API gains, loses or reorders levels, and changes when the level or one above it is renamed.
+/// No two levels of an API have the same: the generated server doesn't compile then. How it is computed never changes.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub struct LevelKey(u32);
+
+impl LevelKey {
+    /// The key with this number, as the generated server or a store has it.
+    pub const fn new(crc: u32) -> Self {
+        LevelKey(crc)
+    }
+
+    /// Its number, to store.
+    pub const fn get(self) -> u32 {
+        self.0
+    }
+}
+
 /// A level with a declaration, as the generated server knows it. Levels are in API order, children before their
 /// parent: the order their actions run in. A start runs the other way round.
 #[derive(Copy, Clone, Debug)]
 pub struct Level {
+    /// Its name for a store: the place and the path are positions, which another version of the API gives another level.
+    pub key: LevelKey,
     /// Path of the level from the root, `None` where the index of an array goes: once at most.
     pub path: &'static [Option<u32>],
     /// The place of the level, or of element 0 of an array.
@@ -392,6 +415,7 @@ mod tests {
     use super::*;
 
     const CHANNEL: Level = Level {
+        key: LevelKey::new(7),
         path: &[Some(3), None],
         first: Place(4),
         elements: Fixed::new(2),

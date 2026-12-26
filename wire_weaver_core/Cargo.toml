@@ -27,6 +27,7 @@ ron.workspace = true
 semver.workspace = true
 shrink_wrap.workspace = true
 syn = { workspace = true, features = ["visit-mut"] }
+ww_crc.workspace = true
 ww_global.workspace = true
 ww_numeric = { workspace = true, features = ["std", "serde"] }
 ww_self = { workspace = true, features = ["std", "serde"] }

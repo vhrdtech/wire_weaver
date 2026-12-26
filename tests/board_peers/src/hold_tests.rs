@@ -8,7 +8,9 @@ use board_sim::tasks::{Mailbox, SimClock, World};
 use embassy_futures::select::{Either, Either3, select, select3};
 use lifecycle_api::{BENCH_FULL_GID, BENCH_WIRE_VERSION};
 use tests_common::blocking_line::{Packets, Sim};
-use wire_weaver::lifecycle::{CheckError, Event, HoldRule, Level, Levels, Place, SafeValue, Step};
+use wire_weaver::lifecycle::{
+    CheckError, Event, HoldRule, Level, LevelKey, Levels, Place, SafeValue, Step,
+};
 use wire_weaver::prelude::*;
 use wire_weaver::shrink_wrap::{Error as ShrinkWrapError, UNib32};
 use wire_weaver::ww_version::FullVersion;
@@ -53,6 +55,7 @@ const fn place(number: u8) -> Place {
 
 const LEVELS: &[Level] = &[
     Level {
+        key: LevelKey::new(1),
         path: &[Some(0)],
         first: place(0),
         elements: Fixed::new(1),
@@ -65,6 +68,7 @@ const LEVELS: &[Level] = &[
         limit: None,
     },
     Level {
+        key: LevelKey::new(2),
         path: &[Some(1), None],
         first: place(1),
         elements: Fixed::new(2),
@@ -78,6 +82,7 @@ const LEVELS: &[Level] = &[
     },
     // `lifecycle_api` declares none here: the test's own, around the others
     Level {
+        key: LevelKey::new(3),
         path: &[],
         first: place(3),
         elements: Fixed::new(1),

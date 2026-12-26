@@ -5,7 +5,8 @@ use crate::engine_tests::{BlockingServer, blocking_link_up, blocking_server, hol
 use crate::generated_server::{Machine, Rack, api_impl, rack_impl};
 use lifecycle_api::Percent;
 use wire_weaver::lifecycle::{
-    CheckError, Event, GoingDown, HoldRule, Instant, Levels, Place, ResetCause, Start, Step,
+    CheckError, Event, GoingDown, HoldRule, Instant, LevelKey, Levels, Place, ResetCause, Start,
+    Step,
 };
 use wire_weaver::prelude::*;
 use wire_weaver::shrink_wrap::either_any_vec::EitherAnyVec;
@@ -175,6 +176,20 @@ fn the_table_says_what_the_api_declares() {
 
     assert_eq!(laser.path, [Some(LASER)]);
     assert_eq!(laser.first, place(LASER_PLACE));
+}
+
+/// Devices store what a person chose under these keys: another one for the same names loses it.
+#[test]
+fn a_level_is_named_by_the_crc_of_its_path() {
+    let machine = Machine::new();
+    let keys: Vec<_> = machine.levels().iter().map(|level| level.key).collect();
+    // CRC-32C of "motor", "axis" and "laser"
+    let named = [0xd864_4a5d, 0xeb91_4ba1, 0x1cd5_c35a].map(LevelKey::new);
+    assert_eq!(keys, named);
+    let rack = Rack::new(percent(0));
+    let keys: Vec<_> = rack.levels().iter().map(|level| level.key).collect();
+    // the array of slots under the bay
+    assert!(keys.contains(&LevelKey::new(0x0a51_e183)), "{keys:?}");
 }
 
 #[test]

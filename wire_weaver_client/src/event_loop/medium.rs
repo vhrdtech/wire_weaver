@@ -9,9 +9,9 @@
 //! The per-medium steps of a live handover ([Transport::pause], [Transport::let_go], [Transport::take_back],
 //! [Transport::switch], the claim) are the [Transport]'s of the medium in the slot, dispatched by variant.
 
+use crate::rt::StdInstant as Instant;
 use std::future::Future;
 use std::pin::Pin;
-use std::time::Instant;
 
 use super::core::TxCore;
 #[cfg_attr(

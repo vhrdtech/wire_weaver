@@ -275,8 +275,11 @@ check-mcu:
     @cargo check -p ww_ecc_flash --features stm32h7 --target thumbv7em-none-eabihf
     @cargo check -p wire_weaver_can_mcan --features h7,defmt --target thumbv7em-none-eabihf
 
-# cargo check and clippy the ww_wasm workspace (nightly: wasefire-interpreter) and the wasm module example
+# cargo check and clippy the ww_wasm workspace (nightly: wasefire-interpreter) and the wasm module example, and
+# cargo check the client of a browser page (CLT-56)
 check-wasm:
+    # Checking the client for a browser page
+    CARGO_BUILD_WARNINGS=deny cargo check -q --locked -p wire_weaver_client --lib --no-default-features --features ws,clock_sync --target wasm32-unknown-unknown
     # Checking ww_wasm
     cd ww_wasm && CARGO_BUILD_WARNINGS=deny cargo clippy -q --all-targets --features guest,wasefire,wasmi -- -D warnings
     cd ww_wasm && CARGO_BUILD_WARNINGS=deny cargo clippy -q --lib --features wasefire,wasmi,defmt --target thumbv7em-none-eabihf -- -D warnings

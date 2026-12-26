@@ -1190,7 +1190,7 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   - A page has no blocking calls, no discovery, no hub and no lock files; `connect_blocking()` answers an error.
   - A page's timers fire about once a second in a hidden tab: sleeps end late there, never early.
   - Pointers: [Docs](docs/transport/websocket.md#from-a-browser-page), `wire_weaver_client/src/rt/`, `ws_web.rs`.
-  - Left: a test in a real browser, a wasm32 check in CI.
+  - `just check-wasm` builds it for wasm32, also in CI. Left: a test in a real browser.
 - 🚧 **CLT-57 Local trait: one call site, local or remote** — `ww_codegen!(crate :: Api, local_trait = "Name")`
   emits the API as an async Rust trait with owned types, every result a `Result` with the errors of
   `wire_weaver::call` (SRV-48), plus a `NameDyn` companion for trait objects. The std client implements it

@@ -4,6 +4,7 @@
 //! stream, so [ww_framer] is not used. Messages are held back until a flush, so those accumulated by the event loop
 //! go out in one write.
 
+use crate::rt::StdInstant as Instant;
 use std::fmt;
 use std::future::Future;
 use std::io;
@@ -11,7 +12,7 @@ use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::Arc;
 use std::task::{Context, Poll};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use anyhow::bail;
 use futures_util::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};

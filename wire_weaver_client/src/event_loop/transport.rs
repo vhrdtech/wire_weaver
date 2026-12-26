@@ -5,7 +5,8 @@
 //! implementation: USB packs them into packets with [ww_framer], WebSocket relies on its own
 //! framing and sends one message per ws frame, etc.
 
-use std::time::{Duration, Instant};
+use crate::rt::StdInstant as Instant;
+use std::time::Duration;
 
 use tokio::sync::oneshot;
 use wire_weaver::Priority;

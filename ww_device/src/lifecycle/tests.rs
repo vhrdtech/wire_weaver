@@ -2,7 +2,7 @@ extern crate std;
 use std::vec::Vec;
 
 use wire_weaver::WireWeaverApiBackend;
-use wire_weaver::lifecycle::SafeValue;
+use wire_weaver::lifecycle::{LevelKey, SafeValue};
 use ww_client_server::hold::{self as contract, write_hold};
 use ww_client_server::ww_si::Fixed;
 use ww_client_server::{Event as Answered, EventKind, resource_path};
@@ -15,6 +15,7 @@ use crate::tests::{Packets, config, get_device_info, link_setup};
 use crate::waiting::{RequestQueue, Waiting};
 
 const LEVELS: &[Level] = &[Level {
+    key: LevelKey::new(1),
     path: &[Some(0)],
     first: Place::new(0).expect("the first place"),
     elements: Fixed::new(1),

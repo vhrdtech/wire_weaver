@@ -194,6 +194,8 @@ struct Hold<const BYTES: usize> {
     late: u8,
     /// A person chose that the level keeps its outputs without a host
     keep_going: bool,
+    /// The hold time a person chose, 0 without one: of a program that asks for none
+    time_chosen: Millis<u32>,
     who: [u8; HOLDER_NAME_LEN_MAX],
     who_len: u8,
 
@@ -434,6 +436,7 @@ impl<const BYTES: usize> Hold<BYTES> {
         connection: ConnectionId::LOCAL,
         late: 0,
         keep_going: false,
+        time_chosen: Millis::new(0),
         who: [0; HOLDER_NAME_LEN_MAX],
         who_len: 0,
         turn: Turn::Idle,
@@ -500,6 +503,13 @@ impl<const BYTES: usize> Hold<BYTES> {
             Some(rule) => rule.keep_going && self.keep_going,
             None => held_keeps,
         }
+    }
+
+    /// The hold time of a program that asks for none.
+    fn time_of(&self, rule: &HoldRule) -> Millis<u32> {
+        let chosen = self.time_chosen.get() != 0;
+        let time = if chosen { self.time_chosen } else { rule.time };
+        time.min(rule.time_max)
     }
 
     /// Starts the action of its place, a part of the one of `root`.
@@ -754,12 +764,27 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Holds<PLACES
     /// What `place` does when its holder is lost, a person's choice: with [WithoutHost::KeepGoing] it keeps its
     /// outputs, and a program may leave it. [WithoutHost::Stop] after a start.
     ///
-    /// It counts only where the author wrote `keep_going`. False when there is no such place.
+    /// It counts at once, for an open hold too, and only where the author wrote `keep_going`. False when there is no such place.
     pub fn set_without_host(&self, place: Place, without_host: WithoutHost) -> bool {
         self.lock(|table| {
             let hold = table.holds.get_mut(place.number());
             hold.map(|hold| hold.keep_going = matches!(without_host, WithoutHost::KeepGoing))
                 .is_some()
+        })
+    }
+
+    /// The hold time `place` gives a program that asks for none, a person's choice. `None` is the author's `time`, as
+    /// after a start.
+    ///
+    /// It counts from the next `Take` on: an open hold keeps the time it was granted. It is cut to 10 ms at least and
+    /// the author's `time_max` at most, as a program's own time is. False when there is no such place.
+    pub fn set_time(&self, place: Place, time: Option<Millis<u32>>) -> bool {
+        self.lock(|table| {
+            let hold = table.holds.get_mut(place.number());
+            hold.map(|hold| {
+                hold.time_chosen = time.map_or(Millis::new(0), |time| time.max(HOLD_TIME_MIN));
+            })
+            .is_some()
         })
     }
 
@@ -892,14 +917,14 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Holds<PLACES
             if hold.state != State::Open {
                 hold.values_len = 0;
             }
-            let time = time.map_or(rule.time.get(), |time| time.get().0);
-            let time = time.min(rule.time_max.get()).max(HOLD_TIME_MIN.get());
+            let time = time.map_or(hold.time_of(rule), |time| Millis::new(time.get().0));
+            let time = time.min(rule.time_max).max(HOLD_TIME_MIN);
             let who = holder_name(who).as_bytes();
             hold.who[..who.len()].copy_from_slice(who);
             hold.who_len = who.len() as u8;
             hold.state = State::Open;
             hold.token = token;
-            hold.time = Millis::new(time);
+            hold.time = time;
             at.fed(hold);
             let granted = hold.time;
             for spot in table.spots().filter(|spot| at.spot.covers(spot)) {
@@ -1051,7 +1076,7 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Holds<PLACES
                 terms: at.spot.level.hold.map(|rule| HoldTerms {
                     required: rule.required,
                     keep_going: rule.keep_going,
-                    time: ms(rule.time),
+                    time: ms(hold.map_or(rule.time, |hold| hold.time_of(&rule))),
                     time_max: ms(rule.time_max),
                     without_host: if keeps {
                         WithoutHost::KeepGoing

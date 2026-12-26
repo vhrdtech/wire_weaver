@@ -38,6 +38,8 @@ use ww_device::{Clock, LinkConfig, LinkEvent, MessageRx, MessageTx, Server, bloc
 use ww_si::origins::UnixMicros;
 use ww_si::{Fixed, Millis};
 
+/// What a person chose, and what the firmware shows.
+mod shown;
 /// A host or a medium that holds the server up.
 mod stuck;
 /// What waits while a level goes to its safe state.

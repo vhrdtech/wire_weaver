@@ -18,6 +18,7 @@
 
 ### Features
 
+- `Holds::set_time`: the hold time of a program that asks for none, as a person chose it (SRV-118).
 - `DeviceLink::on_bytes`, `MessageRx::received`: bytes of a message still coming in put the peer timeout off (SRV-120).
 - An observed value longer than the link takes is dropped with a warning; one a busy link refuses is sent later (SRV-118).
 - `client`: `take_hold`, `feed_hold` and `end_hold` on both firmware clients, with feature `lifecycle` (SRV-118).

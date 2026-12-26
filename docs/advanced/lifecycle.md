@@ -405,7 +405,12 @@ With several programs on one device, these rules apply:
 
 With `keep_going = allowed`, a person can choose that a level keeps its outputs when its holder is lost. This suits a
 test that runs over a weekend while the PC restarts. The firmware applies the choice with `set_without_host` on its
-table, at its start and whenever the choice changes. A place whose API doesn't allow it stays protected.
+table, at its start and whenever the choice changes. It counts at once, for an open hold too. A place whose API
+doesn't allow it stays protected.
+
+A person can also choose the hold time of a program that asks for none. The firmware applies it with `set_time`. It
+counts from the next hold on: an open hold keeps the time it was granted. The device cuts it to the level's `time_max`,
+and a program can still ask for another time.
 
 A property that stores this choice gets the effect `unprotect`, because writing it turns a protection off. Tools can
 then ask a person before they write it ([Effects](../basic/effects.md)).

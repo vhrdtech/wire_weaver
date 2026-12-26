@@ -11,6 +11,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-26
+
 - A long message on a slow byte stream no longer ends the connection (SRV-120). See `wire_weaver_server`, `wire_weaver_client`.
 - Book: a page on holds and safe values, shown on the bench supply, whose channels can be held (SRV-118).
 - Holds on trait levels: a device writes declared safe values when the holding program ends or is lost (SRV-118, API-85).

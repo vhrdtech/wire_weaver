@@ -1,4 +1,5 @@
 use super::*;
+use ww_device::lifecycle::LastAction;
 
 const OUTPUT: Place = place(2);
 
@@ -152,4 +153,115 @@ fn what_is_shown_has_no_token() {
     let shown: Vec<_> = holds.open_holds().collect();
     assert_eq!(shown.len(), 1);
     has_no_token(&format!("{shown:?}"));
+    device.end(1, OUTPUT_AT, A, HoldEnd::Closed).ended_by();
+    has_no_token(&format!("{:?}", last(&device, holds)));
+}
+
+fn last(device: &Device<NoTimed>, holds: &TestHolds) -> LastAction {
+    let last = holds.last_action(device.clock.now());
+    last.expect("the device did something")
+}
+
+/// Event, level, holder's name, whether it is over, whether the outputs stayed.
+fn told(last: &LastAction) -> (HoldEvent, Option<Place>, &str, bool, bool) {
+    let is_over = last.progress != HoldProgress::Acting;
+    (
+        last.event,
+        last.place,
+        last.who.as_str(),
+        is_over,
+        last.kept,
+    )
+}
+
+#[test]
+fn the_last_action_is_that_of_any_level() {
+    let (mut device, holds) = device_and_holds();
+    device.connect(2);
+    assert_eq!(holds.last_action(device.clock.now()), None);
+    device.take(1, MOTOR_AT, A, "bench").granted();
+    device.take(2, OUTPUT_AT, B, "other").granted();
+    assert_eq!(holds.last_action(device.clock.now()), None);
+
+    device.end(2, OUTPUT_AT, B, HoldEnd::Closed).ended_by();
+    let closed = last(&device, holds);
+    let of_output = (HoldEvent::Closed, Some(OUTPUT), "other", true, false);
+    assert_eq!(told(&closed), of_output);
+
+    device.advance(500);
+    let lost = last(&device, holds);
+    let of_motor = (HoldEvent::Lost, Some(MOTOR), "bench", true, false);
+    assert_eq!(told(&lost), of_motor, "with the bridge under it");
+    device.advance(1234);
+    assert_eq!(last(&device, holds).ago, Millis::new(1234));
+    // a new hold leaves it
+    device.take(1, MOTOR_AT, A, "bench").granted();
+    assert_eq!(told(&last(&device, holds)), of_motor);
+
+    device.go_down(GoingDown::Reboot);
+    let down = last(&device, holds);
+    assert_eq!(told(&down), (HoldEvent::GoingDown, None, "", true, false));
+}
+
+#[test]
+fn a_start_is_an_action_of_the_whole_device() {
+    let (mut device, holds) = device_and_holds();
+    device.start(Start {
+        cause: ResetCause::Software,
+        was_held: false,
+    });
+    let start = last(&device, holds);
+    assert_eq!(told(&start), (HoldEvent::Start, None, "", true, false));
+    assert_eq!(start.failed.get().0, 0);
+}
+
+#[test]
+fn a_loss_that_keeps_the_outputs_is_told_as_one() {
+    let (mut device, holds) = device_and_holds();
+    holds.set_without_host(OUTPUT, WithoutHost::KeepGoing);
+    device.take(1, OUTPUT_AT, A, "bench").granted();
+    device.advance(2000);
+    let kept = last(&device, holds);
+    let of_output = (HoldEvent::Lost, Some(OUTPUT), "bench", true, true);
+    assert_eq!(told(&kept), of_output);
+
+    device.take(1, OUTPUT_AT, A, "bench").granted();
+    device.end(1, OUTPUT_AT, A, HoldEnd::Leave).ended_by();
+    let left = last(&device, holds);
+    let of_output = (HoldEvent::Left, Some(OUTPUT), "bench", true, true);
+    assert_eq!(told(&left), of_output);
+}
+
+/// One program is gone: its motor stops, its output stays on.
+#[test]
+fn of_two_losses_at_once_the_one_that_stops_something_is_told() {
+    let (mut device, holds) = device_and_holds();
+    holds.set_without_host(OUTPUT, WithoutHost::KeepGoing);
+    device.hold(1, OUTPUT_AT, &take_for(A, 500)).granted();
+    device.hold(1, MOTOR_AT, &take_for(A, 500)).granted();
+    device.advance(500);
+    let stopped = last(&device, holds);
+    let of_motor = (HoldEvent::Lost, Some(MOTOR), "bench", true, false);
+    assert_eq!(told(&stopped), of_motor);
+}
+
+#[test]
+fn an_action_under_way_and_what_failed_are_told() {
+    let (mut device, holds) = device_and_holds();
+    device
+        .board
+        .steps
+        .extend([Step::Again(Millis::new(50)), Step::Failed]);
+    device.board.refuses = Some(SPEED);
+    device.take(1, MOTOR_AT, A, "bench").granted();
+    let ends = holds.ends();
+    device.end(1, MOTOR_AT, A, HoldEnd::Closed).ended_by();
+    assert_eq!(last(&device, holds).progress, HoldProgress::Acting);
+    assert_ne!(holds.ends(), ends);
+    let ends = holds.ends();
+    device.advance(50);
+    let failed = last(&device, holds);
+    assert_eq!(failed.progress, HoldProgress::StepFailed);
+    assert_eq!(failed.failed.get().0, 1);
+    assert_ne!(holds.ends(), ends, "counted again when it is over");
 }

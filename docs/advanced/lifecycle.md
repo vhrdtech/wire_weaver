@@ -406,7 +406,14 @@ With several programs on one device, these rules apply:
 `Describe` answers for one level. A firmware can show all of them in properties of its own, so that every client sees
 them without asking each level. `open_holds()` of the table lists the levels that are held, with the holder's name and
 the hold time. `open_changes()` counts the holds taken and ended, never a sign of life, so an observed property is sent
-only when the list is another one. Neither shows the token of a hold.
+only when the list is another one.
+
+`last_action()` is the last action of any level: what happened, at which place, who held it, how long ago, how it went,
+and how many values failed. When two holds end at once, it is the one that changed outputs. A lost level that keeps its outputs is
+a loss with `kept`. An action of the whole device, a start or going down, has no place. `ends()` counts when an action
+begins and when it is over.
+
+None of them shows the token of a hold.
 
 ## What a person may change
 

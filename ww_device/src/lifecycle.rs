@@ -106,7 +106,8 @@ mod with_holds;
 
 use record::{FailedWrite, HoldDescription, HoldRecord, HoldState, RawError};
 
-pub use shown::{HolderName, OpenHold};
+use shown::Last;
+pub use shown::{HolderName, LastAction, OpenHold};
 pub use with_holds::WithHolds;
 
 type Millis<T> = ww_client_server::hold::Millis<T>;
@@ -177,6 +178,8 @@ struct Table<const PLACES: usize, const BYTES: usize, const SERVERS: usize> {
     changes: u32,
     /// The task of each async server, by its link number, [NO_LINK] where none is
     waiting: [(u32, WakerRegistration); SERVERS],
+    /// The last action of any place
+    last: Last,
     /// Counts the holds taken and ended, see [Holds::open_changes]
     open_changes: u32,
     holds: [Hold<BYTES>; PLACES],
@@ -751,6 +754,7 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Holds<PLACES
                 closed: false,
                 changes: 0,
                 waiting: [const { (NO_LINK, WakerRegistration::new()) }; SERVERS],
+                last: Last::NONE,
                 open_changes: 0,
                 holds: [const { Hold::FREE }; PLACES],
             })),
@@ -811,6 +815,7 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Holds<PLACES
         let sent = held.sent;
         let held_keeps = held.keeps(root.level, false);
         let root_number = root.place.number() as u8;
+        let mut any_acts = false;
         table.open_changes = table.open_changes.wrapping_add(1);
         table.ends = table.ends.wrapping_add(1);
         let ended = table.ends;
@@ -834,6 +839,7 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Holds<PLACES
                 // on its way already, after a hold under this one: it goes on as a part of this action
                 hold.root = root_number;
                 hold.link = link;
+                any_acts = true;
                 continue;
             }
             let acts = match event {
@@ -851,6 +857,7 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Holds<PLACES
             hold.who = who;
             hold.at = now;
             hold.clear_failed();
+            any_acts |= acts;
             if acts {
                 hold.begin(root_number, ended, now, sent);
                 self.gate.set_acting(spot.place, true);
@@ -861,6 +868,7 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Holds<PLACES
         for spot in table.spots().filter(|spot| root.covers(spot)) {
             self.mark_held(table, &spot);
         }
+        table.last.ended(root_number, event, who, now, any_acts);
         table.changed();
     }
 
@@ -1190,11 +1198,13 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Holds<PLACES
         };
         self.lock(|table| {
             if let Some(hold) = table.acting(at.spot.place, at.ended) {
-                if let Some(failure) = failure {
-                    hold.progress = failure;
-                }
                 hold.phase = Phase::Own;
                 hold.index = 0;
+                if let Some(failure) = failure {
+                    hold.progress = failure;
+                    let root = hold.root;
+                    table.last.step_failed(root, failure);
+                }
             }
         });
     }
@@ -1238,6 +1248,8 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Holds<PLACES
                     error: RawError(error),
                 };
                 hold.keep_failed(&write);
+                let root = hold.root;
+                table.last.write_failed(root);
             }
         });
     }
@@ -1261,6 +1273,7 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Holds<PLACES
             if others.any(|hold| hold.turn == Turn::Waits) {
                 return;
             }
+            table.last.done(root);
             table.ends = table.ends.wrapping_add(1);
             for (number, hold) in (0..).zip(&mut table.holds) {
                 if of_root(hold)
@@ -1752,6 +1765,9 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> HoldTable
             table.open_changes = table.open_changes.wrapping_add(1);
             table.ends = table.ends.wrapping_add(1);
             let ended = table.ends;
+            table
+                .last
+                .ended(DEVICE, ended_by, HolderName::NONE, now, true);
             // children first: the hold over a level is still open when its holder is asked for
             for spot in table.spots() {
                 let holder = table.holder_of(&spot).map(|hold| (hold.token, hold.who));

@@ -18,6 +18,7 @@
 
 ### Features
 
+- `Holds::last_action`: the last action of the whole device, with level, holder and result (SRV-118).
 - `Holds::open_holds` lists the levels that are held; `open_changes` counts what changes the list (SRV-118).
 - `Holds::set_time`: the hold time of a program that asks for none, as a person chose it (SRV-118).
 - `DeviceLink::on_bytes`, `MessageRx::received`: bytes of a message still coming in put the peer timeout off (SRV-120).

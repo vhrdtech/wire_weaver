@@ -401,14 +401,39 @@ With several programs on one device, these rules apply:
 | Another program writes after the safe state | Taken where the hold is optional, refused where it is required. |
 | Any program calls a method with the effect `reset` | Refused while any hold is open and until the last level has reached its safe state, also to the holder: to restart or update the device, it ends its hold first. |
 
+## Showing the holds of a device
+
+`Describe` answers for one level. A firmware can show all of them in properties of its own, so that every client sees
+them without asking each level. `open_holds()` of the table lists the levels that are held, with the holder's name and
+the hold time. `open_changes()` counts the holds taken and ended, never a sign of life, so an observed property is sent
+only when the list is another one.
+
+`last_action()` is the last action of any level: what happened, at which place, who held it, how long ago, how it went,
+and how many values failed. When two holds end at once, it is the one that changed outputs. A lost level that keeps its outputs is
+a loss with `kept`. An action of the whole device, a start or going down, has no place. `ends()` counts when an action
+begins and when it is over.
+
+None of them shows the token of a hold.
+
 ## What a person may change
 
 With `keep_going = allowed`, a person can choose that a level keeps its outputs when its holder is lost. This suits a
 test that runs over a weekend while the PC restarts. The firmware applies the choice with `set_without_host` on its
-table, at its start and whenever the choice changes. A place whose API doesn't allow it stays protected.
+table, at its start and whenever the choice changes. It counts at once, for an open hold too. A place whose API
+doesn't allow it stays protected.
+
+A person can also choose the hold time of a program that asks for none. The firmware applies it with `set_time`. It
+counts from the next hold on: an open hold keeps the time it was granted. The device cuts it to the level's `time_max`,
+and a program can still ask for another time.
 
 A property that stores this choice gets the effect `unprotect`, because writing it turns a protection off. Tools can
 then ask a person before they write it ([Effects](../basic/effects.md)).
+
+Store the choice under the level's `key`, which every entry of the generated server's `levels()` has, and the index of
+the element in an array. The key is a CRC-32C of the names on the path from the root, such as `bay.slot`. The place and
+the ids of the path are positions: in another version of the API they can be those of another level. The key stays when
+levels are added, removed or reordered. A renamed level has a new key, so it has no stored choice and stops without its
+host. An API with two levels of the same key doesn't compile.
 
 The device itself can't tell a person from a program. Leave `keep_going` out when no program may ever switch the
 protection off. A program that asks for a shorter hold time, on the other hand, always gets it, down to 10 ms.

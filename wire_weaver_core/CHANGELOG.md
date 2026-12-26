@@ -2,6 +2,7 @@
 
 ### Features
 
+- Each level of a generated server has a key made of its names; two levels with one key don't compile (SRV-118).
 - A generated `std_client` has `hold(who)` on each level that declares a hold (SRV-118).
 - `client = "embedded"`: a level with a declared hold has `hold_path()` (SRV-118).
 - `#[lifecycle(..)]` and `#[safe(..)]` are parsed, checked and stored in the API model (API-85).

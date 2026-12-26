@@ -85,9 +85,9 @@ use wire_weaver::ww_api::ww_error::{CommonError, Detail};
 use wire_weaver::{ConnectionId, Priority};
 use ww_client_server::builder::{PlainKind, write_request};
 use ww_client_server::hold::{
-    HELD_ERRORS_MAX, HOLD_TIME_MIN, HOLDER_NAME_LEN_MAX, HeldWrite, HoldEnd, HoldEvent,
-    HoldGranted, HoldOp, HoldProgress, HoldRefusal, HoldTerms, HoldToken, ItemCount, RefusedWrite,
-    SafeWrite, ValuesKept, WithoutHost, holder_name, ser_answer,
+    HELD_ERRORS_MAX, HOLD_TIME_MIN, HeldWrite, HoldEnd, HoldEvent, HoldGranted, HoldOp,
+    HoldProgress, HoldRefusal, HoldTerms, HoldToken, ItemCount, RefusedWrite, SafeWrite,
+    ValuesKept, WithoutHost, ser_answer,
 };
 use ww_client_server::util::{ErrorBytes, Reply, read_reply, ser_err_event};
 use ww_client_server::ww_si::Index;
@@ -101,10 +101,13 @@ use crate::link::earliest;
 use crate::timed::OwnWrite;
 
 mod record;
+mod shown;
 mod with_holds;
 
 use record::{FailedWrite, HoldDescription, HoldRecord, HoldState, RawError};
 
+use shown::Last;
+pub use shown::{HolderName, LastAction, OpenHold};
 pub use with_holds::WithHolds;
 
 type Millis<T> = ww_client_server::hold::Millis<T>;
@@ -175,6 +178,10 @@ struct Table<const PLACES: usize, const BYTES: usize, const SERVERS: usize> {
     changes: u32,
     /// The task of each async server, by its link number, [NO_LINK] where none is
     waiting: [(u32, WakerRegistration); SERVERS],
+    /// The last action of any place
+    last: Last,
+    /// Counts the holds taken and ended, see [Holds::open_changes]
+    open_changes: u32,
     holds: [Hold<BYTES>; PLACES],
 }
 
@@ -194,8 +201,9 @@ struct Hold<const BYTES: usize> {
     late: u8,
     /// A person chose that the level keeps its outputs without a host
     keep_going: bool,
-    who: [u8; HOLDER_NAME_LEN_MAX],
-    who_len: u8,
+    /// The hold time a person chose, 0 without one: of a program that asks for none
+    time_chosen: Millis<u32>,
+    who: HolderName,
 
     turn: Turn,
     /// The place whose hold ended, or [DEVICE]: what has the same one is one action
@@ -434,8 +442,8 @@ impl<const BYTES: usize> Hold<BYTES> {
         connection: ConnectionId::LOCAL,
         late: 0,
         keep_going: false,
-        who: [0; HOLDER_NAME_LEN_MAX],
-        who_len: 0,
+        time_chosen: Millis::new(0),
+        who: HolderName::NONE,
         turn: Turn::Idle,
         root: 0,
         phase: Phase::Forget,
@@ -454,9 +462,7 @@ impl<const BYTES: usize> Hold<BYTES> {
     };
 
     fn who(&self) -> &str {
-        let who = self.who.get(..usize::from(self.who_len));
-        who.and_then(|who| core::str::from_utf8(who).ok())
-            .unwrap_or_default()
+        self.who.as_str()
     }
 
     /// Who has the level, as a refusal names it.
@@ -500,6 +506,13 @@ impl<const BYTES: usize> Hold<BYTES> {
             Some(rule) => rule.keep_going && self.keep_going,
             None => held_keeps,
         }
+    }
+
+    /// The hold time of a program that asks for none.
+    fn time_of(&self, rule: &HoldRule) -> Millis<u32> {
+        let chosen = self.time_chosen.get() != 0;
+        let time = if chosen { self.time_chosen } else { rule.time };
+        time.min(rule.time_max)
     }
 
     /// Starts the action of its place, a part of the one of `root`.
@@ -741,6 +754,8 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Holds<PLACES
                 closed: false,
                 changes: 0,
                 waiting: [const { (NO_LINK, WakerRegistration::new()) }; SERVERS],
+                last: Last::NONE,
+                open_changes: 0,
                 holds: [const { Hold::FREE }; PLACES],
             })),
         }
@@ -754,12 +769,27 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Holds<PLACES
     /// What `place` does when its holder is lost, a person's choice: with [WithoutHost::KeepGoing] it keeps its
     /// outputs, and a program may leave it. [WithoutHost::Stop] after a start.
     ///
-    /// It counts only where the author wrote `keep_going`. False when there is no such place.
+    /// It counts at once, for an open hold too, and only where the author wrote `keep_going`. False when there is no such place.
     pub fn set_without_host(&self, place: Place, without_host: WithoutHost) -> bool {
         self.lock(|table| {
             let hold = table.holds.get_mut(place.number());
             hold.map(|hold| hold.keep_going = matches!(without_host, WithoutHost::KeepGoing))
                 .is_some()
+        })
+    }
+
+    /// The hold time `place` gives a program that asks for none, a person's choice. `None` is the author's `time`, as
+    /// after a start.
+    ///
+    /// It counts from the next `Take` on: an open hold keeps the time it was granted. It is cut to 10 ms at least and
+    /// the author's `time_max` at most, as a program's own time is. False when there is no such place.
+    pub fn set_time(&self, place: Place, time: Option<Millis<u32>>) -> bool {
+        self.lock(|table| {
+            let hold = table.holds.get_mut(place.number());
+            hold.map(|hold| {
+                hold.time_chosen = time.map_or(Millis::new(0), |time| time.max(HOLD_TIME_MIN));
+            })
+            .is_some()
         })
     }
 
@@ -781,10 +811,12 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Holds<PLACES
         let Some(held) = table.hold(root) else {
             return;
         };
-        let (token, mut link, who, who_len) = (held.token, held.link, held.who, held.who_len);
+        let (token, mut link, who) = (held.token, held.link, held.who);
         let sent = held.sent;
         let held_keeps = held.keeps(root.level, false);
         let root_number = root.place.number() as u8;
+        let mut any_acts = false;
+        table.open_changes = table.open_changes.wrapping_add(1);
         table.ends = table.ends.wrapping_add(1);
         let ended = table.ends;
         // a server that is inside a handler for a part of it runs the rest too
@@ -807,6 +839,7 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Holds<PLACES
                 // on its way already, after a hold under this one: it goes on as a part of this action
                 hold.root = root_number;
                 hold.link = link;
+                any_acts = true;
                 continue;
             }
             let acts = match event {
@@ -822,9 +855,9 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Holds<PLACES
             hold.token = token;
             hold.link = link;
             hold.who = who;
-            hold.who_len = who_len;
             hold.at = now;
             hold.clear_failed();
+            any_acts |= acts;
             if acts {
                 hold.begin(root_number, ended, now, sent);
                 self.gate.set_acting(spot.place, true);
@@ -835,6 +868,7 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Holds<PLACES
         for spot in table.spots().filter(|spot| root.covers(spot)) {
             self.mark_held(table, &spot);
         }
+        table.last.ended(root_number, event, who, now, any_acts);
         table.changed();
     }
 
@@ -892,16 +926,15 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Holds<PLACES
             if hold.state != State::Open {
                 hold.values_len = 0;
             }
-            let time = time.map_or(rule.time.get(), |time| time.get().0);
-            let time = time.min(rule.time_max.get()).max(HOLD_TIME_MIN.get());
-            let who = holder_name(who).as_bytes();
-            hold.who[..who.len()].copy_from_slice(who);
-            hold.who_len = who.len() as u8;
+            let time = time.map_or(hold.time_of(rule), |time| Millis::new(time.get().0));
+            let time = time.min(rule.time_max).max(HOLD_TIME_MIN);
+            hold.who = HolderName::cut(who);
             hold.state = State::Open;
             hold.token = token;
-            hold.time = Millis::new(time);
+            hold.time = time;
             at.fed(hold);
             let granted = hold.time;
+            table.open_changes = table.open_changes.wrapping_add(1);
             for spot in table.spots().filter(|spot| at.spot.covers(spot)) {
                 self.gate.set_held(spot.place, true);
             }
@@ -1051,7 +1084,7 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Holds<PLACES
                 terms: at.spot.level.hold.map(|rule| HoldTerms {
                     required: rule.required,
                     keep_going: rule.keep_going,
-                    time: ms(rule.time),
+                    time: ms(hold.map_or(rule.time, |hold| hold.time_of(&rule))),
                     time_max: ms(rule.time_max),
                     without_host: if keeps {
                         WithoutHost::KeepGoing
@@ -1165,11 +1198,13 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Holds<PLACES
         };
         self.lock(|table| {
             if let Some(hold) = table.acting(at.spot.place, at.ended) {
-                if let Some(failure) = failure {
-                    hold.progress = failure;
-                }
                 hold.phase = Phase::Own;
                 hold.index = 0;
+                if let Some(failure) = failure {
+                    hold.progress = failure;
+                    let root = hold.root;
+                    table.last.step_failed(root, failure);
+                }
             }
         });
     }
@@ -1213,6 +1248,8 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Holds<PLACES
                     error: RawError(error),
                 };
                 hold.keep_failed(&write);
+                let root = hold.root;
+                table.last.write_failed(root);
             }
         });
     }
@@ -1236,6 +1273,7 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Holds<PLACES
             if others.any(|hold| hold.turn == Turn::Waits) {
                 return;
             }
+            table.last.done(root);
             table.ends = table.ends.wrapping_add(1);
             for (number, hold) in (0..).zip(&mut table.holds) {
                 if of_root(hold)
@@ -1724,20 +1762,22 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> HoldTable
         self.lock(|table| {
             table.levels = Some(levels);
             table.closed = ended_by == HoldEvent::GoingDown;
+            table.open_changes = table.open_changes.wrapping_add(1);
             table.ends = table.ends.wrapping_add(1);
             let ended = table.ends;
+            table
+                .last
+                .ended(DEVICE, ended_by, HolderName::NONE, now, true);
             // children first: the hold over a level is still open when its holder is asked for
             for spot in table.spots() {
-                let holder = table
-                    .holder_of(&spot)
-                    .map(|hold| (hold.token, hold.who, hold.who_len));
+                let holder = table.holder_of(&spot).map(|hold| (hold.token, hold.who));
                 let Some(hold) = table.hold_mut(&spot) else {
                     continue;
                 };
-                if let Some((token, who, who_len)) = holder {
-                    (hold.token, hold.who, hold.who_len) = (token, who, who_len);
+                if let Some((token, who)) = holder {
+                    (hold.token, hold.who) = (token, who);
                 } else {
-                    hold.who_len = 0;
+                    hold.who = HolderName::NONE;
                 }
                 if starts {
                     hold.token = HoldToken::from_random(0);

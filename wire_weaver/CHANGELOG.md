@@ -7,6 +7,7 @@
 
 ### Breaking
 
+- `lifecycle::Level` has a new field `key`: add it where you write one by hand (SRV-118).
 - `api_id::ApiId` has a `board` field: add it where you build one by hand (SRV-112).
 - `SlotView::write` returns `Written`: a typed refusal is `Ok(Written::Refused)`, no longer an `Err` (CLT-114).
 - A hook is asked `Access::Read` of each observed property after `Access::Observe`; refusing it refuses observing (SRV-108).
@@ -22,6 +23,7 @@
 
 ### Features
 
+- `lifecycle::Level` has a `key`, a `LevelKey`: the name of a level for what a device stores (SRV-118).
 - `max_message_len` of the message sinks and event outputs: the longest message they take (SRV-118).
 - Module `lifecycle`: the trait `Lifecycle`, and what a generated server tells the engine about its levels (API-85).
 - `WireWeaverSharedApiBackend::runs_beside`: requests of open streams and sinks to serve beside calls; none by default (SRV-116).

@@ -62,6 +62,8 @@ pub(crate) struct Lifecycle {
 struct Level {
     /// `motor`, `root` for the root: the accessor is `<name>_lifecycle`.
     name: String,
+    /// The names on the way to it joined by `.`, empty for the root.
+    names: String,
     /// The item ids on the way to it, `None` where the array's index goes.
     path: Vec<Option<u32>>,
     /// Its place, or that of element 0.
@@ -601,6 +603,7 @@ impl Walk<'_> {
         });
         self.levels.push(Level {
             name,
+            names: at.names.join("."),
             path: at.path.clone(),
             first: 0,
             elements,
@@ -725,6 +728,7 @@ impl Walk<'_> {
                  #[lifecycle(none = \"..\")] on levels that drive nothing"
             ));
         }
+        check_keys(levels.iter().map(|level| level.names.as_str()))?;
         for guard in guards.values_mut() {
             guard.level = first[guard.level];
         }
@@ -740,6 +744,25 @@ impl Walk<'_> {
             writable,
         })
     }
+}
+
+/// `wire_weaver::lifecycle::LevelKey` of the level with these names. Devices store it: never change it.
+fn level_key(names: &str) -> u32 {
+    ww_crc::CRC32C.checksum(names.as_bytes())
+}
+
+/// Refuses two levels with one key: what a device stored for one would count for the other.
+fn check_keys<'a>(levels: impl Iterator<Item = &'a str>) -> Result<(), String> {
+    let mut seen = BTreeMap::new();
+    for names in levels {
+        if let Some(other) = seen.insert(level_key(names), names) {
+            return Err(format!(
+                "the levels `{other}` and `{names}` have the same key, which a device stores the choices of a person \
+                 by: rename one of them"
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// `match event` arms answering the const of each event, whose path `value` gives.
@@ -798,6 +821,7 @@ fn places_pattern(level: &Level) -> (TokenStream, TokenStream) {
 fn level_tokens(level: &Level) -> TokenStream {
     let cfg_attrs = &level.cfg_attrs;
     let path = at_tokens(&level.path);
+    let key = level_key(&level.names);
     let (first, elements) = (level.first as u8, level.elements as u8);
     let millis = |time: u32| quote! { ww_client_server::ww_si::Millis::new(#time) };
     let hold = match &level.hold {
@@ -826,6 +850,7 @@ fn level_tokens(level: &Level) -> TokenStream {
     quote! {
         #cfg_attrs
         wire_weaver::lifecycle::Level {
+            key: wire_weaver::lifecycle::LevelKey::new(#key),
             path: #path,
             first: ww_place(#first),
             elements: ww_client_server::ww_si::Fixed::new(#elements),
@@ -1018,6 +1043,9 @@ mod tests {
         server_code_of(&load_src(name, &src).unwrap(), hold_elements)
     }
 
+    /// Two names with one CRC-32C.
+    const COLLIDING: (&str, &str) = ("m_jofsdkozio", "m_yipaolackd");
+
     const HELD: &str = "#[lifecycle(hold = required, time = \"1 s\")]";
 
     /// The server is refused, and the message has each of `says`.
@@ -1083,6 +1111,30 @@ mod tests {
         // without places nothing is refused
         let code = self::code("labels_free", root, "fn run();", Some(2));
         assert!(!code.starts_with("compile_error"), "{code}");
+    }
+
+    /// Stored on devices: a key that changes loses what a person chose.
+    #[test]
+    fn the_key_of_a_level_is_the_crc_of_its_names() {
+        assert_eq!(
+            level_key("123456789"),
+            0xe306_9283,
+            "the check value of CRC-32C"
+        );
+        let motor = "#[safe(false)] property!(rw on: bool);";
+        let code = code("keys", "ww_impl!(rack: Rack);", motor, None);
+        let key = format!("LevelKey :: new ({}u32)", level_key("rack.motor"));
+        assert!(code.contains(&key), "{key}: {code}");
+    }
+
+    #[test]
+    fn two_levels_with_one_key_are_refused() {
+        let (a, b) = COLLIDING;
+        assert_eq!(level_key(a), level_key(b));
+        let root = format!("ww_impl!({a}: Motor); ww_impl!({b}: Motor);");
+        let motor = "#[safe(false)] property!(rw on: bool);";
+        let code = code("one_key", &root, motor, None);
+        refused(&code, &[&format!("`{a}`"), &format!("`{b}`"), "rename one"]);
     }
 
     #[test]

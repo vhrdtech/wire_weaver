@@ -9,8 +9,8 @@ use std::task::{Context, Poll, Waker};
 
 use crate::server::api_impl;
 use wire_weaver::lifecycle::{
-    CheckError, Closed, Event as LevelEvent, Gate, GoingDown, HoldRule, Instant, Level, Levels,
-    Place, ResetCause, SafeValue, Start, Step,
+    CheckError, Closed, Event as LevelEvent, Gate, GoingDown, HoldRule, Instant, Level, LevelKey,
+    Levels, Place, ResetCause, SafeValue, Start, Step,
 };
 use wire_weaver::shrink_wrap::{
     DeserializeShrinkWrap, DeserializeShrinkWrapOwned, Error as ShrinkWrapError, RefBox, RefVec,
@@ -38,6 +38,8 @@ use ww_device::{Clock, LinkConfig, LinkEvent, MessageRx, MessageTx, Server, bloc
 use ww_si::origins::UnixMicros;
 use ww_si::{Fixed, Millis};
 
+/// What a person chose, and what the firmware shows.
+mod shown;
 /// A host or a medium that holds the server up.
 mod stuck;
 /// What waits while a level goes to its safe state.
@@ -71,6 +73,7 @@ const fn place(number: u8) -> Place {
 
 const LEVELS: &[Level] = &[
     Level {
+        key: LevelKey::new(1),
         path: &[Some(0), Some(1)],
         first: BRIDGE,
         elements: Fixed::new(1),
@@ -83,6 +86,7 @@ const LEVELS: &[Level] = &[
         limit: None,
     },
     Level {
+        key: LevelKey::new(2),
         path: &[Some(0)],
         first: MOTOR,
         elements: Fixed::new(1),
@@ -95,6 +99,7 @@ const LEVELS: &[Level] = &[
         limit: Some(Millis::new(100)),
     },
     Level {
+        key: LevelKey::new(3),
         path: &[Some(1), None],
         first: place(2),
         elements: Fixed::new(2),

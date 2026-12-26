@@ -1934,6 +1934,7 @@ dependencies = [
  "semver 1.0.28",
  "shrink_wrap",
  "syn 3.0.3",
+ "ww_crc",
  "ww_global",
  "ww_numeric",
  "ww_self",

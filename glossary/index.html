@@ -4203,6 +4203,8 @@
       
         
       
+        
+      
     
     
     
@@ -4721,6 +4723,33 @@
     
   
   Staged and timed writes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../advanced/lifecycle/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  When the host goes away
 
     
   </span>
@@ -12460,7 +12489,7 @@
   <span class="md-ellipsis">
     
   
-  ww list, ww introspect and ww call
+  ww list, ww introspect, ww call, ww lifecycle and ww hold
 
     
   </span>
@@ -14999,7 +15028,7 @@ links here; "More" leads to the chapter that explains it.</p>
 
 <p class="vz-gloss" id="term-chunk"><strong>chunk</strong>: A part of a bulk transfer that travels in one message, 128 bytes on classic CAN and 240 bytes on CAN FD by default. <a href="../../api/bulk/">More</a></p>
 
-<p class="vz-gloss" id="term-claim"><strong>claim</strong>: A host's exclusive hold on a resource of a device, so that only one script drives it at a time. <a href="../../api/claims/">More</a></p>
+<p class="vz-gloss" id="term-claim"><strong>claim</strong>: A host's exclusive use of a resource of a device, so that only one script drives it at a time. <a href="../../api/claims/">More</a></p>
 
 <p class="vz-gloss" id="term-client"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise. <a href="../../basic/first_device/">More</a></p>
 
@@ -15108,6 +15137,8 @@ links here; "More" leads to the chapter that explains it.</p>
 <p class="vz-gloss" id="term-handover"><strong>handover</strong>: A device or the hub itself passing from one process to another while the programs that use it carry on. <a href="../../advanced/hub_handover/">More</a></p>
 
 <p class="vz-gloss" id="term-history"><strong>history</strong>: The items before the current one that a compressed stream's encoder and decoder both keep, so a block can copy from them. <a href="../../advanced/stream_compression/">More</a></p>
+
+<p class="vz-gloss" id="term-hold"><strong>hold</strong>: A program's sign to a device that it is in charge of a trait level: when its signs of life stop, the device writes the level's safe values by itself. <a href="../../advanced/lifecycle/">More</a></p>
 
 <p class="vz-gloss" id="term-hub"><strong>hub</strong>: The per-user process that holds the links to devices and shares them between several programs on one PC. <a href="../../advanced/hub_sharing/">More</a></p>
 
@@ -15220,6 +15251,8 @@ links here; "More" leads to the chapter that explains it.</p>
 <p class="vz-gloss" id="term-roster"><strong>roster</strong>: The host's list of the nodes on a CAN bus, with the state of each one and what it told about itself, kept from the heartbeats and the node infos. <a href="../../transport/can/#discovery">More</a></p>
 
 <p class="vz-gloss" id="term-running-totals"><strong>running totals</strong>: Writes to a sink that carry the sum of every change so far, so the next write that arrives brings what a lost one had. <a href="../../advanced/totals/">More</a></p>
+
+<p class="vz-gloss" id="term-safe-value"><strong>safe value</strong>: The value a device writes to a property marked <code>#[safe(..)]</code> when its host is gone, before a restart, or at the start. <a href="../../advanced/lifecycle/">More</a></p>
 
 <p class="vz-gloss" id="term-sender-key"><strong>sender key</strong>: A value the medium gives with each frame that names its sender (a CAN source id and priority class), so the framer assembles each sender's messages apart. <a href="../../advanced/framer/#several-senders">More</a></p>
 
@@ -15404,7 +15437,7 @@ links here; "More" leads to the chapter that explains it.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798285887">wire_weaver 0.22.3 · 1254c55 · built 2026-12-26 11:51 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798308731">wire_weaver 0.23.0 · d27ca33 · built 2026-12-26 18:12 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

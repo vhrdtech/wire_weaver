@@ -4203,6 +4203,8 @@
       
         
       
+        
+      
     
     
     
@@ -4721,6 +4723,33 @@
     
   
   Staged and timed writes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/lifecycle/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  When the host goes away
 
     
   </span>
@@ -12460,7 +12489,7 @@
   <span class="md-ellipsis">
     
   
-  ww list, ww introspect and ww call
+  ww list, ww introspect, ww call, ww lifecycle and ww hold
 
     
   </span>
@@ -15905,7 +15934,7 @@ any other <a aria-describedby="vz-card-term-stream-7f80be" class="vz-ref vz-term
 </span></code></pre></div>
 <p>See <code>tests/io_timebase/src/lib.rs</code> for the full mock (a real <code>Instant</code>-backed clock, an <code>IrigB</code>-only sync line
 to exercise <code>ClockError::Unsupported</code>, and a slave that locks right away instead of staying <code>Acquiring</code>).</p>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-owned-4f2475" role="tooltip"><strong>owned</strong>: A type whose values hold their own data, copied out of the buffer they were read from; its borrowed twin points into the buffer.</div><div class="vz-card vz-card-term" id="vz-card-term-hub-e79e06" role="tooltip"><strong>hub</strong>: The per-user process that holds the links to devices and shares them between several programs on one PC.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-discriminant-72ef79" role="tooltip"><strong>discriminant</strong>: The number of an enum's variant on the wire, in as many bits as the enum's <code>ww_repr</code> says; variants are numbered from 0 in declaration order.</div><div class="vz-card vz-card-term" id="vz-card-term-evolvable-cbb874" role="tooltip"><strong>evolvable</strong>: A type that can gain fields later while old and new readers still read each other's bytes; the default for a derived type.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-prefix-d53846" role="tooltip"><strong>prefix</strong>: The scale in front of a unit: milli, kilo, kibi. A value may carry its prefix, so each device picks one.</div><div class="vz-card vz-card-term" id="vz-card-term-claim-320d27" role="tooltip"><strong>claim</strong>: A host's exclusive hold on a resource of a device, so that only one script drives it at a time.</div></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-owned-4f2475" role="tooltip"><strong>owned</strong>: A type whose values hold their own data, copied out of the buffer they were read from; its borrowed twin points into the buffer.</div><div class="vz-card vz-card-term" id="vz-card-term-hub-e79e06" role="tooltip"><strong>hub</strong>: The per-user process that holds the links to devices and shares them between several programs on one PC.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-discriminant-72ef79" role="tooltip"><strong>discriminant</strong>: The number of an enum's variant on the wire, in as many bits as the enum's <code>ww_repr</code> says; variants are numbered from 0 in declaration order.</div><div class="vz-card vz-card-term" id="vz-card-term-evolvable-cbb874" role="tooltip"><strong>evolvable</strong>: A type that can gain fields later while old and new readers still read each other's bytes; the default for a derived type.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-term" id="vz-card-term-prefix-d53846" role="tooltip"><strong>prefix</strong>: The scale in front of a unit: milli, kilo, kibi. A value may carry its prefix, so each device picks one.</div><div class="vz-card vz-card-term" id="vz-card-term-claim-320d27" role="tooltip"><strong>claim</strong>: A host's exclusive use of a resource of a device, so that only one script drives it at a time.</div></div>
 
 
 
@@ -15998,7 +16027,7 @@ to exercise <code>ClockError::Unsupported</code>, and a slave that locks right a
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798285887">wire_weaver 0.22.3 · 1254c55 · built 2026-12-26 11:51 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798308731">wire_weaver 0.23.0 · d27ca33 · built 2026-12-26 18:12 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

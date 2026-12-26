@@ -133,7 +133,7 @@ chapter = "../api/bulk/"
 [[term]]
 name = "claim"
 forms = ["claims"]
-short = "A host's exclusive hold on a resource of a device, so that only one script drives it at a time."
+short = "A host's exclusive use of a resource of a device, so that only one script drives it at a time."
 chapter = "../api/claims/"
 
 [[term]]
@@ -441,6 +441,12 @@ chapter = "../advanced/hub_handover/"
 name = "history"
 short = "The items before the current one that a compressed stream's encoder and decoder both keep, so a block can copy from them."
 chapter = "../advanced/stream_compression/"
+
+[[term]]
+name = "hold"
+forms = ["holds"]
+short = "A program's sign to a device that it is in charge of a trait level: when its signs of life stop, the device writes the level's safe values by itself."
+chapter = "../advanced/lifecycle/"
 
 [[term]]
 name = "hub"
@@ -770,6 +776,12 @@ name = "running totals"
 forms = ["running total"]
 short = "Writes to a sink that carry the sum of every change so far, so the next write that arrives brings what a lost one had."
 chapter = "../advanced/totals/"
+
+[[term]]
+name = "safe value"
+forms = ["safe values"]
+short = "The value a device writes to a property marked `#[safe(..)]` when its host is gone, before a restart, or at the start."
+chapter = "../advanced/lifecycle/"
 
 [[term]]
 name = "sender key"

@@ -30,7 +30,7 @@
     
     
       
-        <title>ww list, ww introspect and ww call - WireWeaver</title>
+        <title>ww list, ww introspect, ww call, ww lifecycle and ww hold - WireWeaver</title>
       
     
     
@@ -127,7 +127,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              ww list, ww introspect and ww call
+              ww list, ww introspect, ww call, ww lifecycle and ww hold
             
           </span>
         </div>
@@ -4203,6 +4203,8 @@
       
         
       
+        
+      
     
     
     
@@ -4721,6 +4723,33 @@
     
   
   Staged and timed writes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../advanced/lifecycle/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  When the host goes away
 
     
   </span>
@@ -12471,7 +12500,7 @@
   <span class="md-ellipsis">
     
   
-  ww list, ww introspect and ww call
+  ww list, ww introspect, ww call, ww lifecycle and ww hold
 
     
   </span>
@@ -12488,7 +12517,7 @@
   <span class="md-ellipsis">
     
   
-  ww list, ww introspect and ww call
+  ww list, ww introspect, ww call, ww lifecycle and ww hold
 
     
   </span>
@@ -12540,6 +12569,28 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         <code>ww call</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ww-lifecycle" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>ww lifecycle</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ww-hold" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>ww hold</code>
       </span>
     </span>
   </a>
@@ -15025,6 +15076,28 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#ww-lifecycle" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>ww lifecycle</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ww-hold" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>ww hold</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -15181,8 +15254,8 @@
   
 
 
-<h1 id="ww-list-ww-introspect-and-ww-call"><code>ww list</code>, <code>ww introspect</code> and <code>ww call</code><a class="headerlink" href="#ww-list-ww-introspect-and-ww-call" title="Permanent link">&para;</a></h1>
-<p>These three commands find a device, show what it offers, and use it. None of them needs code that was generated for
+<h1 id="ww-list-ww-introspect-ww-call-ww-lifecycle-and-ww-hold"><code>ww list</code>, <code>ww introspect</code>, <code>ww call</code>, <code>ww lifecycle</code> and <code>ww hold</code><a class="headerlink" href="#ww-list-ww-introspect-ww-call-ww-lifecycle-and-ww-hold" title="Permanent link">&para;</a></h1>
+<p>These commands find a device, show what it offers, and use it. None of them needs code that was generated for
 the API: <code>introspect</code> and <code>call</code> build everything from the <a aria-describedby="vz-card-term-introspection-f603a6" class="vz-ref vz-term" data-vz-card="vz-card-term-introspection-f603a6" href="/glossary/#term-introspection">introspection</a> data that the device sends.</p>
 <h2 id="ww-list"><code>ww list</code><a class="headerlink" href="#ww-list" title="Permanent link">&para;</a></h2>
 <p><code>ww list</code> lists the devices that report a WireWeaver API id, without opening them. The information comes from the USB
@@ -15315,20 +15388,20 @@ command fails with an error when the device provided no introspection data.</p>
 example, with the doc comments left out, looks like this:</p>
 <div class="language-ww highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="gp">$ </span><span class="nf">ww</span> <span class="na">--websocket</span> ws://127.0.0.1:8081/ww <span class="nt">introspect</span> <span class="na">-d</span>
 </span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="k">trait</span> <span class="nc">BenchSupply</span> <span class="nn">bench_supply_api</span><span class="p">@</span><span class="m">1.0.0</span>
-</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="p">├─ </span><span class="mi">0</span> <span class="nd">#[claim(exclusive)]</span> <span class="nd">#[label(&quot;CH1, left terminals&quot;, &quot;CH2, right terminals&quot;)]</span> <span class="k">impl</span> <span class="nf">channel</span><span class="p">[]:</span> <span class="nc">bench_supply_api::Channel</span>
+</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="p">├─ </span><span class="mi">0</span> <span class="nd">#[claim(exclusive)]</span> <span class="nd">#[lifecycle(hold = optional, time = &quot;2000 ms&quot;, time_max = &quot;10000 ms&quot;, keep_going = allowed)]</span> <span class="nd">#[label(&quot;CH1, left terminals&quot;, &quot;CH2, right terminals&quot;)]</span> <span class="k">impl</span> <span class="nf">channel</span><span class="p">[]:</span> <span class="nc">bench_supply_api::Channel</span>
 </span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="p">│  ├─ </span><span class="mi">0</span> <span class="nd">#[effect(edit)]</span> <span class="k">rw</span> <span class="k">property</span> <span class="nf">voltage_limit</span><span class="p">:</span> <span class="nc">Fixed</span><span class="p">&lt;</span><span class="nc">Volt</span><span class="p">,</span> <span class="nc">Milli</span><span class="p">,</span> <span class="kt">u16</span><span class="p">,</span> <span class="nc">Range</span><span class="p">&lt;</span><span class="m">0</span><span class="p">,</span> <span class="m">30000</span><span class="p">&gt;&gt;</span> <span class="p">[</span>mV<span class="p">,</span> <span class="m">0</span><span class="o">..=</span><span class="m">30000</span><span class="p">]</span>
 </span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="p">│  ├─ </span><span class="mi">1</span> <span class="nd">#[effect(edit)]</span> <span class="k">rw</span> <span class="k">property</span> <span class="nf">current_limit</span><span class="p">:</span> <span class="nc">Fixed</span><span class="p">&lt;</span><span class="nc">Ampere</span><span class="p">,</span> <span class="nc">Milli</span><span class="p">,</span> <span class="kt">u16</span><span class="p">,</span> <span class="nc">Range</span><span class="p">&lt;</span><span class="m">0</span><span class="p">,</span> <span class="m">5000</span><span class="p">&gt;&gt;</span> <span class="p">[</span>mA<span class="p">,</span> <span class="m">0</span><span class="o">..=</span><span class="m">5000</span><span class="p">]</span>
 </span><span id="__span-6-6"><a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="p">│  ├─ </span><span class="mi">2</span> <span class="k">ro</span> <span class="k">property</span> <span class="nf">measured</span><span class="p">:</span> <span class="nc">Measurement</span> <span class="k">observable</span>
 </span><span id="__span-6-7"><a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="p">│  ├─ </span><span class="mi">3</span> <span class="nd">#[effect(actuate)]</span> <span class="k">fn</span> <span class="nf">set_output</span><span class="p">(</span>on<span class="p">:</span> <span class="kt">bool</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nc">Result</span><span class="p">&lt;(),</span> <span class="nc">OutputError</span><span class="p">&gt;</span>
-</span><span id="__span-6-8"><a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a><span class="p">│  ├─ </span><span class="mi">4</span> <span class="k">ro</span> <span class="k">property</span> <span class="nf">output_on</span><span class="p">:</span> <span class="kt">bool</span> <span class="k">observable</span>
+</span><span id="__span-6-8"><a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a><span class="p">│  ├─ </span><span class="mi">4</span> <span class="nd">#[effect(actuate)]</span> <span class="nd">#[safe(lost = false, start = false)]</span> <span class="k">rw</span> <span class="k">property</span> <span class="nf">output_on</span><span class="p">:</span> <span class="kt">bool</span> <span class="k">observable</span>
 </span><span id="__span-6-9"><a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a><span class="p">│  ├─ </span><span class="mi">5</span> <span class="nd">#[effect(edit)]</span> <span class="k">fn</span> <span class="nf">set_limits</span><span class="p">(</span>limits<span class="p">:</span> <span class="nc">Limits</span><span class="p">)</span>
 </span><span id="__span-6-10"><a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a><span class="p">│  ├─ </span><span class="mi">6</span> <span class="nd">#[effect(actuate)]</span> <span class="k">fn</span> <span class="nf">reset</span><span class="p">(</span>clear_limits<span class="p">:</span> <span class="kt">bool</span><span class="p">)</span>
 </span><span id="__span-6-11"><a id="__codelineno-6-11" name="__codelineno-6-11" href="#__codelineno-6-11"></a><span class="p">│  └─ </span><span class="mi">7</span> const <span class="k">property</span> <span class="nf">RATING</span><span class="p">:</span> <span class="nc">Limits</span>
 </span><span id="__span-6-12"><a id="__codelineno-6-12" name="__codelineno-6-12" href="#__codelineno-6-12"></a><span class="p">└─ </span><span class="mi">1</span> const <span class="k">property</span> <span class="nf">SERIAL</span><span class="p">:</span> <span class="kt">String</span> <span class="p">=</span> <span class="s">&quot;BS-0042&quot;</span>
 </span><span id="__span-6-13"><a id="__codelineno-6-13" name="__codelineno-6-13" href="#__codelineno-6-13"></a>
-</span><span id="__span-6-14"><a id="__codelineno-6-14" name="__codelineno-6-14" href="#__codelineno-6-14"></a><span class="m">10</span> resources, <span class="m">1</span> traits, <span class="m">12</span> types, <span class="m">8124</span> bytes full, <span class="m">2028</span> bytes sent
+</span><span id="__span-6-14"><a id="__codelineno-6-14" name="__codelineno-6-14" href="#__codelineno-6-14"></a><span class="m">10</span> resources, <span class="m">1</span> traits, <span class="m">12</span> types, <span class="m">8295</span> bytes full, <span class="m">2199</span> bytes sent
 </span><span id="__span-6-15"><a id="__codelineno-6-15" name="__codelineno-6-15" href="#__codelineno-6-15"></a>crates: <span class="nn">bench_supply_api</span><span class="p">@</span><span class="m">1.0.0</span>, <span class="nn">exact_units</span><span class="p">@</span><span class="m">0.2.0</span>
-</span><span id="__span-6-16"><a id="__codelineno-6-16" name="__codelineno-6-16" href="#__codelineno-6-16"></a>api hash: <span class="mh">5fe9061f5d4ba457</span>
+</span><span id="__span-6-16"><a id="__codelineno-6-16" name="__codelineno-6-16" href="#__codelineno-6-16"></a>api hash: <span class="mh">33d2e9a0008c58d1</span>
 </span></code></pre></div>
 <p>In a tree, <code>impl name[]: crate::Trait</code> is a nested trait, and <code>[]</code> marks an array of them. A property shows its access
 (<code>const</code>, <code>ro</code>, <code>rw</code>, <code>wo</code>) and whether it is observable. A <code>stream</code> runs from the device to the host, and a <code>sink</code>
@@ -15432,7 +15505,165 @@ method's <code>Err</code> is printed as an error, with exit code 1:</p>
 </span><span id="__span-11-19"><a id="__codelineno-11-19" name="__codelineno-11-19" href="#__codelineno-11-19"></a>--link-setup-timeout-ms, --config, --no-config
 </span><span id="__span-11-20"><a id="__codelineno-11-20" name="__codelineno-11-20" href="#__codelineno-11-20"></a>Global flags: `-h` shows them with their help, `ww --help` in full.
 </span></code></pre></div>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-string-descriptor-46613f" role="tooltip"><strong>string descriptor</strong>: A short text of a USB device, such as its product name, serial number or API id, that the host reads without opening the device.</div><div class="vz-card vz-card-term" id="vz-card-term-debug-probe-d2ce83" role="tooltip"><strong>debug probe</strong>: A small adapter between the PC and a microcontroller's debug pins, which flashes firmware and shows its log.</div><div class="vz-card vz-card-term" id="vz-card-term-resource-987f7e" role="tooltip"><strong>resource</strong>: Anything a host addresses by path in an API: a method, property, stream, sink, constant or nested trait.</div><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-sink-50c49c" role="tooltip"><strong>sink</strong>: An item of an API trait that carries a flow of data from the host into the device.</div><div class="vz-card vz-card-term" id="vz-card-term-sequence-number-50e977" role="tooltip"><strong>sequence number</strong>: A number that counts up by one per item and wraps, compared across the wrap: <code>Seq&lt;Sample, u16&gt;</code>.</div><div class="vz-card vz-card-term" id="vz-card-term-discriminant-72ef79" role="tooltip"><strong>discriminant</strong>: The number of an enum's variant on the wire, in as many bits as the enum's <code>ww_repr</code> says; variants are numbered from 0 in declaration order.</div><div class="vz-card vz-card-term" id="vz-card-term-transport-6f77b0" role="tooltip"><strong>transport</strong>: The medium that carries a device's packets: USB, UDP, WebSocket, RTT or a byte stream such as a serial line.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-version-d0bbb6" role="tooltip"><strong>wire version</strong>: The version of an API that devices and hosts compare when they connect, such as <code>w1.1</code>: a wire line and a revision on it.</div></div>
+<h2 id="ww-lifecycle"><code>ww lifecycle</code><a class="headerlink" href="#ww-lifecycle" title="Permanent link">&para;</a></h2>
+<p><code>ww lifecycle show</code> prints for each <a aria-describedby="vz-card-term-trait-level-ca4846" class="vz-ref vz-term" data-vz-card="vz-card-term-trait-level-ca4846" href="/glossary/#term-trait-level">trait level</a> what the device writes when a hold is closed or lost, when it goes
+down and when it starts. It also prints the terms of the hold, the program that has it, and how the last one ended, with
+the writes that failed. It takes no hold.</p>
+<p>A level without a declaration under a held one is shown as covered by that hold. A level that drives something and
+declares nothing is shown as such. <code>--json</code> prints the same as JSON.</p>
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>ww<span class="w"> </span>lifecycle<span class="w"> </span>show<span class="w">                  </span><span class="c1"># every level</span>
+</span><span id="__span-12-2"><a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>ww<span class="w"> </span>lifecycle<span class="w"> </span>show<span class="w"> </span>motor<span class="w">            </span><span class="c1"># one level and what is under it</span>
+</span><span id="__span-12-3"><a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a>ww<span class="w"> </span>lifecycle<span class="w"> </span>show<span class="w"> </span><span class="s1">&#39;supply[1]&#39;</span><span class="w">      </span><span class="c1"># an element of an array, quoted for the shell</span>
+</span></code></pre></div>
+<p><code>ww lifecycle test</code> tries the protection. It takes the hold, moves the outputs away from their safe values, stops the
+signs of life and compares what the device did with what it promised for <code>lost</code>. A bool is moved by inverting it,
+anything else needs <code>--set</code>.</p>
+<p><strong>It drives outputs.</strong> It asks at a terminal first, and refuses without one unless <code>--yes</code> is given. The outputs are
+left in their safe state. The exit code is 1 when a promise is broken or could not be proven.</p>
+<p><code>DEVICE</code> is the device's serial number or hub key. It is left out when a flag, a variable or <code>ww.toml</code> selects the
+device, and refused next to a selection of another one. The same holds for <code>ww hold</code>.</p>
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-13-1"><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>ww<span class="w"> </span>lifecycle<span class="w"> </span><span class="nb">test</span><span class="w"> </span>0B135A01<span class="w"> </span>motor<span class="w"> </span>--set<span class="w"> </span><span class="nv">speed_target</span><span class="o">=</span><span class="m">100</span>
+</span><span id="__span-13-2"><a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>ww<span class="w"> </span>--websocket<span class="w"> </span>ws://127.0.0.1:8080/ww<span class="w"> </span>lifecycle<span class="w"> </span><span class="nb">test</span><span class="w"> </span>motor
+</span></code></pre></div>
+<div class="language-text highlight"><span class="filename">ww lifecycle --help</span><pre><span></span><code><span id="__span-14-1"><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>What a device does with a level when its host is gone (SRV-118)
+</span><span id="__span-14-2"><a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>
+</span><span id="__span-14-3"><a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a>Usage: ww lifecycle [OPTIONS] &lt;COMMAND&gt;
+</span><span id="__span-14-4"><a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a>
+</span><span id="__span-14-5"><a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a>Commands:
+</span><span id="__span-14-6"><a id="__codelineno-14-6" name="__codelineno-14-6" href="#__codelineno-14-6"></a>  show  Show what each level does at each event, who holds it and how its last hold ended
+</span><span id="__span-14-7"><a id="__codelineno-14-7" name="__codelineno-14-7" href="#__codelineno-14-7"></a>  test  Try a level&#39;s protection: take its hold, drive its outputs, stop the signs of life, compare with the promise
+</span><span id="__span-14-8"><a id="__codelineno-14-8" name="__codelineno-14-8" href="#__codelineno-14-8"></a>  help  Print this message or the help of the given subcommand(s)
+</span><span id="__span-14-9"><a id="__codelineno-14-9" name="__codelineno-14-9" href="#__codelineno-14-9"></a>
+</span><span id="__span-14-10"><a id="__codelineno-14-10" name="__codelineno-14-10" href="#__codelineno-14-10"></a>Options:
+</span><span id="__span-14-11"><a id="__codelineno-14-11" name="__codelineno-14-11" href="#__codelineno-14-11"></a>  -h, --help
+</span><span id="__span-14-12"><a id="__codelineno-14-12" name="__codelineno-14-12" href="#__codelineno-14-12"></a>          Print help (see a summary with &#39;-h&#39;)
+</span><span id="__span-14-13"><a id="__codelineno-14-13" name="__codelineno-14-13" href="#__codelineno-14-13"></a>
+</span><span id="__span-14-14"><a id="__codelineno-14-14" name="__codelineno-14-14" href="#__codelineno-14-14"></a>  -V, --version
+</span><span id="__span-14-15"><a id="__codelineno-14-15" name="__codelineno-14-15" href="#__codelineno-14-15"></a>          Print version
+</span><span id="__span-14-16"><a id="__codelineno-14-16" name="__codelineno-14-16" href="#__codelineno-14-16"></a>
+</span><span id="__span-14-17"><a id="__codelineno-14-17" name="__codelineno-14-17" href="#__codelineno-14-17"></a>Device selection (flags &gt; env variables &gt; ww.toml): -s/--serial, -l/--label, -p/--product, --manufacturer, --api,
+</span><span id="__span-14-18"><a id="__codelineno-14-18" name="__codelineno-14-18" href="#__codelineno-14-18"></a>--vid-pid, --usb-path, --rtt, --websocket, --can, --probe, --elf, --probe-speed-khz, --timeout-ms,
+</span><span id="__span-14-19"><a id="__codelineno-14-19" name="__codelineno-14-19" href="#__codelineno-14-19"></a>--link-setup-timeout-ms, --config, --no-config
+</span><span id="__span-14-20"><a id="__codelineno-14-20" name="__codelineno-14-20" href="#__codelineno-14-20"></a>Global flags: `-h` shows them with their help, `ww --help` in full.
+</span></code></pre></div>
+<div class="language-text highlight"><span class="filename">ww lifecycle show --help</span><pre><span></span><code><span id="__span-15-1"><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>Show what each level does at each event, who holds it and how its last hold ended
+</span><span id="__span-15-2"><a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a>
+</span><span id="__span-15-3"><a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a>Without LEVEL every level of the API that declares something, is covered by another level&#39;s hold or drives something
+</span><span id="__span-15-4"><a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a>without a declaration. With LEVEL that one and what is under it.
+</span><span id="__span-15-5"><a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a>
+</span><span id="__span-15-6"><a id="__codelineno-15-6" name="__codelineno-15-6" href="#__codelineno-15-6"></a>Examples:
+</span><span id="__span-15-7"><a id="__codelineno-15-7" name="__codelineno-15-7" href="#__codelineno-15-7"></a>
+</span><span id="__span-15-8"><a id="__codelineno-15-8" name="__codelineno-15-8" href="#__codelineno-15-8"></a>ww lifecycle show
+</span><span id="__span-15-9"><a id="__codelineno-15-9" name="__codelineno-15-9" href="#__codelineno-15-9"></a>
+</span><span id="__span-15-10"><a id="__codelineno-15-10" name="__codelineno-15-10" href="#__codelineno-15-10"></a>ww lifecycle show motor --json
+</span><span id="__span-15-11"><a id="__codelineno-15-11" name="__codelineno-15-11" href="#__codelineno-15-11"></a>
+</span><span id="__span-15-12"><a id="__codelineno-15-12" name="__codelineno-15-12" href="#__codelineno-15-12"></a>Usage: ww lifecycle show [OPTIONS] [LEVEL]
+</span><span id="__span-15-13"><a id="__codelineno-15-13" name="__codelineno-15-13" href="#__codelineno-15-13"></a>
+</span><span id="__span-15-14"><a id="__codelineno-15-14" name="__codelineno-15-14" href="#__codelineno-15-14"></a>Arguments:
+</span><span id="__span-15-15"><a id="__codelineno-15-15" name="__codelineno-15-15" href="#__codelineno-15-15"></a>  [LEVEL]
+</span><span id="__span-15-16"><a id="__codelineno-15-16" name="__codelineno-15-16" href="#__codelineno-15-16"></a>          Path to a trait level, e.g. &quot;motor&quot; or &quot;supply[0]&quot;
+</span><span id="__span-15-17"><a id="__codelineno-15-17" name="__codelineno-15-17" href="#__codelineno-15-17"></a>
+</span><span id="__span-15-18"><a id="__codelineno-15-18" name="__codelineno-15-18" href="#__codelineno-15-18"></a>Options:
+</span><span id="__span-15-19"><a id="__codelineno-15-19" name="__codelineno-15-19" href="#__codelineno-15-19"></a>      --json
+</span><span id="__span-15-20"><a id="__codelineno-15-20" name="__codelineno-15-20" href="#__codelineno-15-20"></a>          Print JSON
+</span><span id="__span-15-21"><a id="__codelineno-15-21" name="__codelineno-15-21" href="#__codelineno-15-21"></a>
+</span><span id="__span-15-22"><a id="__codelineno-15-22" name="__codelineno-15-22" href="#__codelineno-15-22"></a>  -h, --help
+</span><span id="__span-15-23"><a id="__codelineno-15-23" name="__codelineno-15-23" href="#__codelineno-15-23"></a>          Print help (see a summary with &#39;-h&#39;)
+</span><span id="__span-15-24"><a id="__codelineno-15-24" name="__codelineno-15-24" href="#__codelineno-15-24"></a>
+</span><span id="__span-15-25"><a id="__codelineno-15-25" name="__codelineno-15-25" href="#__codelineno-15-25"></a>  -V, --version
+</span><span id="__span-15-26"><a id="__codelineno-15-26" name="__codelineno-15-26" href="#__codelineno-15-26"></a>          Print version
+</span><span id="__span-15-27"><a id="__codelineno-15-27" name="__codelineno-15-27" href="#__codelineno-15-27"></a>
+</span><span id="__span-15-28"><a id="__codelineno-15-28" name="__codelineno-15-28" href="#__codelineno-15-28"></a>Device selection (flags &gt; env variables &gt; ww.toml): -s/--serial, -l/--label, -p/--product, --manufacturer, --api,
+</span><span id="__span-15-29"><a id="__codelineno-15-29" name="__codelineno-15-29" href="#__codelineno-15-29"></a>--vid-pid, --usb-path, --rtt, --websocket, --can, --probe, --elf, --probe-speed-khz, --timeout-ms,
+</span><span id="__span-15-30"><a id="__codelineno-15-30" name="__codelineno-15-30" href="#__codelineno-15-30"></a>--link-setup-timeout-ms, --config, --no-config
+</span><span id="__span-15-31"><a id="__codelineno-15-31" name="__codelineno-15-31" href="#__codelineno-15-31"></a>Global flags: `-h` shows them with their help, `ww --help` in full.
+</span></code></pre></div>
+<div class="language-text highlight"><span class="filename">ww lifecycle test --help</span><pre><span></span><code><span id="__span-16-1"><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a>Try a level&#39;s protection: take its hold, drive its outputs, stop the signs of life, compare with the promise
+</span><span id="__span-16-2"><a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a>
+</span><span id="__span-16-3"><a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a>It drives outputs, so it asks at a terminal first and refuses without one unless --yes. Outputs that already have their
+</span><span id="__span-16-4"><a id="__codelineno-16-4" name="__codelineno-16-4" href="#__codelineno-16-4"></a>safe value are moved away from it: a bool is inverted, anything else needs --set. The outputs are left in their safe
+</span><span id="__span-16-5"><a id="__codelineno-16-5" name="__codelineno-16-5" href="#__codelineno-16-5"></a>state. Exit code 1 when a promise is broken or could not be proven.
+</span><span id="__span-16-6"><a id="__codelineno-16-6" name="__codelineno-16-6" href="#__codelineno-16-6"></a>
+</span><span id="__span-16-7"><a id="__codelineno-16-7" name="__codelineno-16-7" href="#__codelineno-16-7"></a>Examples:
+</span><span id="__span-16-8"><a id="__codelineno-16-8" name="__codelineno-16-8" href="#__codelineno-16-8"></a>
+</span><span id="__span-16-9"><a id="__codelineno-16-9" name="__codelineno-16-9" href="#__codelineno-16-9"></a>ww lifecycle test 0B135A01 motor --set speed_target=100
+</span><span id="__span-16-10"><a id="__codelineno-16-10" name="__codelineno-16-10" href="#__codelineno-16-10"></a>
+</span><span id="__span-16-11"><a id="__codelineno-16-11" name="__codelineno-16-11" href="#__codelineno-16-11"></a>ww lifecycle test 0B135A01 &quot;supply[0]&quot; --set voltage=3300 --yes
+</span><span id="__span-16-12"><a id="__codelineno-16-12" name="__codelineno-16-12" href="#__codelineno-16-12"></a>
+</span><span id="__span-16-13"><a id="__codelineno-16-13" name="__codelineno-16-13" href="#__codelineno-16-13"></a>Usage: ww lifecycle test [OPTIONS] [DEVICE] LEVEL
+</span><span id="__span-16-14"><a id="__codelineno-16-14" name="__codelineno-16-14" href="#__codelineno-16-14"></a>
+</span><span id="__span-16-15"><a id="__codelineno-16-15" name="__codelineno-16-15" href="#__codelineno-16-15"></a>Arguments:
+</span><span id="__span-16-16"><a id="__codelineno-16-16" name="__codelineno-16-16" href="#__codelineno-16-16"></a>  &lt;TARGET&gt;...
+</span><span id="__span-16-17"><a id="__codelineno-16-17" name="__codelineno-16-17" href="#__codelineno-16-17"></a>          [DEVICE] LEVEL: the device&#39;s serial number or hub key (usb:VID:PID:SERIAL), left out when a flag, variable or
+</span><span id="__span-16-18"><a id="__codelineno-16-18" name="__codelineno-16-18" href="#__codelineno-16-18"></a>          ww.toml selects it; then the path to a trait level that can be held, e.g. &quot;motor&quot;
+</span><span id="__span-16-19"><a id="__codelineno-16-19" name="__codelineno-16-19" href="#__codelineno-16-19"></a>
+</span><span id="__span-16-20"><a id="__codelineno-16-20" name="__codelineno-16-20" href="#__codelineno-16-20"></a>Options:
+</span><span id="__span-16-21"><a id="__codelineno-16-21" name="__codelineno-16-21" href="#__codelineno-16-21"></a>      --set &lt;PROPERTY=VALUE&gt;
+</span><span id="__span-16-22"><a id="__codelineno-16-22" name="__codelineno-16-22" href="#__codelineno-16-22"></a>          Write this value under the hold before the signs of life stop, as PROPERTY=VALUE from the level
+</span><span id="__span-16-23"><a id="__codelineno-16-23" name="__codelineno-16-23" href="#__codelineno-16-23"></a>
+</span><span id="__span-16-24"><a id="__codelineno-16-24" name="__codelineno-16-24" href="#__codelineno-16-24"></a>  -y, --yes
+</span><span id="__span-16-25"><a id="__codelineno-16-25" name="__codelineno-16-25" href="#__codelineno-16-25"></a>          Don&#39;t ask before driving the outputs
+</span><span id="__span-16-26"><a id="__codelineno-16-26" name="__codelineno-16-26" href="#__codelineno-16-26"></a>
+</span><span id="__span-16-27"><a id="__codelineno-16-27" name="__codelineno-16-27" href="#__codelineno-16-27"></a>      --json
+</span><span id="__span-16-28"><a id="__codelineno-16-28" name="__codelineno-16-28" href="#__codelineno-16-28"></a>          Print JSON
+</span><span id="__span-16-29"><a id="__codelineno-16-29" name="__codelineno-16-29" href="#__codelineno-16-29"></a>
+</span><span id="__span-16-30"><a id="__codelineno-16-30" name="__codelineno-16-30" href="#__codelineno-16-30"></a>  -h, --help
+</span><span id="__span-16-31"><a id="__codelineno-16-31" name="__codelineno-16-31" href="#__codelineno-16-31"></a>          Print help (see a summary with &#39;-h&#39;)
+</span><span id="__span-16-32"><a id="__codelineno-16-32" name="__codelineno-16-32" href="#__codelineno-16-32"></a>
+</span><span id="__span-16-33"><a id="__codelineno-16-33" name="__codelineno-16-33" href="#__codelineno-16-33"></a>  -V, --version
+</span><span id="__span-16-34"><a id="__codelineno-16-34" name="__codelineno-16-34" href="#__codelineno-16-34"></a>          Print version
+</span><span id="__span-16-35"><a id="__codelineno-16-35" name="__codelineno-16-35" href="#__codelineno-16-35"></a>
+</span><span id="__span-16-36"><a id="__codelineno-16-36" name="__codelineno-16-36" href="#__codelineno-16-36"></a>Device selection (flags &gt; env variables &gt; ww.toml): -s/--serial, -l/--label, -p/--product, --manufacturer, --api,
+</span><span id="__span-16-37"><a id="__codelineno-16-37" name="__codelineno-16-37" href="#__codelineno-16-37"></a>--vid-pid, --usb-path, --rtt, --websocket, --can, --probe, --elf, --probe-speed-khz, --timeout-ms,
+</span><span id="__span-16-38"><a id="__codelineno-16-38" name="__codelineno-16-38" href="#__codelineno-16-38"></a>--link-setup-timeout-ms, --config, --no-config
+</span><span id="__span-16-39"><a id="__codelineno-16-39" name="__codelineno-16-39" href="#__codelineno-16-39"></a>Global flags: `-h` shows them with their help, `ww --help` in full.
+</span></code></pre></div>
+<h2 id="ww-hold"><code>ww hold</code><a class="headerlink" href="#ww-hold" title="Permanent link">&para;</a></h2>
+<p><code>ww hold [DEVICE] LEVEL -- CMD</code> runs any program under a hold, so that a shell script or an old tool is protected too.
+<code>ww</code> takes no <a aria-describedby="vz-card-term-claim-320d27" class="vz-ref vz-term" data-vz-card="vz-card-term-claim-320d27" href="/glossary/#term-claim">claim</a> with the hold, so that the program can write the
+level. <code>ww</code> gives the signs of life while the program runs. It ends the hold as closed when the program exits with code 0, and
+as lost otherwise, then exits with the program's code. SIGTERM and SIGHUP sent to <code>ww</code> are passed on to the
+program. When <code>ww</code> itself dies, the device acts after the hold time.</p>
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-17-1"><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a>ww<span class="w"> </span>hold<span class="w"> </span>0B135A01<span class="w"> </span>motor<span class="w"> </span>--<span class="w"> </span>./sweep.sh
+</span></code></pre></div>
+<div class="language-text highlight"><span class="filename">ww hold --help</span><pre><span></span><code><span id="__span-18-1"><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a>Run a program under a hold on a trait level (SRV-118).
+</span><span id="__span-18-2"><a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a>
+</span><span id="__span-18-3"><a id="__codelineno-18-3" name="__codelineno-18-3" href="#__codelineno-18-3"></a>`ww` takes the hold, gives the signs of life while the program runs and ends the hold when it exits: closed with exit
+</span><span id="__span-18-4"><a id="__codelineno-18-4" name="__codelineno-18-4" href="#__codelineno-18-4"></a>code 0, lost otherwise. It exits with the program&#39;s exit code. When `ww` itself dies, the device acts after the hold
+</span><span id="__span-18-5"><a id="__codelineno-18-5" name="__codelineno-18-5" href="#__codelineno-18-5"></a>time.
+</span><span id="__span-18-6"><a id="__codelineno-18-6" name="__codelineno-18-6" href="#__codelineno-18-6"></a>
+</span><span id="__span-18-7"><a id="__codelineno-18-7" name="__codelineno-18-7" href="#__codelineno-18-7"></a>Examples:
+</span><span id="__span-18-8"><a id="__codelineno-18-8" name="__codelineno-18-8" href="#__codelineno-18-8"></a>
+</span><span id="__span-18-9"><a id="__codelineno-18-9" name="__codelineno-18-9" href="#__codelineno-18-9"></a>  ww hold 0B135A01 motor -- ./sweep.sh
+</span><span id="__span-18-10"><a id="__codelineno-18-10" name="__codelineno-18-10" href="#__codelineno-18-10"></a>
+</span><span id="__span-18-11"><a id="__codelineno-18-11" name="__codelineno-18-11" href="#__codelineno-18-11"></a>  ww hold 0B135A01 supply[0] --time 200 -- python3 measure.py
+</span><span id="__span-18-12"><a id="__codelineno-18-12" name="__codelineno-18-12" href="#__codelineno-18-12"></a>
+</span><span id="__span-18-13"><a id="__codelineno-18-13" name="__codelineno-18-13" href="#__codelineno-18-13"></a>Usage: ww hold [OPTIONS] [DEVICE] LEVEL -- &lt;COMMAND&gt;...
+</span><span id="__span-18-14"><a id="__codelineno-18-14" name="__codelineno-18-14" href="#__codelineno-18-14"></a>
+</span><span id="__span-18-15"><a id="__codelineno-18-15" name="__codelineno-18-15" href="#__codelineno-18-15"></a>Arguments:
+</span><span id="__span-18-16"><a id="__codelineno-18-16" name="__codelineno-18-16" href="#__codelineno-18-16"></a>  &lt;TARGET&gt;...
+</span><span id="__span-18-17"><a id="__codelineno-18-17" name="__codelineno-18-17" href="#__codelineno-18-17"></a>          [DEVICE] LEVEL: the device&#39;s serial number or hub key (usb:VID:PID:SERIAL), left out when a flag, variable or
+</span><span id="__span-18-18"><a id="__codelineno-18-18" name="__codelineno-18-18" href="#__codelineno-18-18"></a>          ww.toml selects it; then the path to a trait level that can be held, e.g. &quot;motor&quot; or &quot;supply[0]&quot;
+</span><span id="__span-18-19"><a id="__codelineno-18-19" name="__codelineno-18-19" href="#__codelineno-18-19"></a>
+</span><span id="__span-18-20"><a id="__codelineno-18-20" name="__codelineno-18-20" href="#__codelineno-18-20"></a>  &lt;COMMAND&gt;...
+</span><span id="__span-18-21"><a id="__codelineno-18-21" name="__codelineno-18-21" href="#__codelineno-18-21"></a>          The program and its arguments, after `--`
+</span><span id="__span-18-22"><a id="__codelineno-18-22" name="__codelineno-18-22" href="#__codelineno-18-22"></a>
+</span><span id="__span-18-23"><a id="__codelineno-18-23" name="__codelineno-18-23" href="#__codelineno-18-23"></a>Options:
+</span><span id="__span-18-24"><a id="__codelineno-18-24" name="__codelineno-18-24" href="#__codelineno-18-24"></a>      --time &lt;MS&gt;
+</span><span id="__span-18-25"><a id="__codelineno-18-25" name="__codelineno-18-25" href="#__codelineno-18-25"></a>          Ask for this hold time in milliseconds instead of the author&#39;s; the device cuts it to what the level allows
+</span><span id="__span-18-26"><a id="__codelineno-18-26" name="__codelineno-18-26" href="#__codelineno-18-26"></a>
+</span><span id="__span-18-27"><a id="__codelineno-18-27" name="__codelineno-18-27" href="#__codelineno-18-27"></a>  -h, --help
+</span><span id="__span-18-28"><a id="__codelineno-18-28" name="__codelineno-18-28" href="#__codelineno-18-28"></a>          Print help (see a summary with &#39;-h&#39;)
+</span><span id="__span-18-29"><a id="__codelineno-18-29" name="__codelineno-18-29" href="#__codelineno-18-29"></a>
+</span><span id="__span-18-30"><a id="__codelineno-18-30" name="__codelineno-18-30" href="#__codelineno-18-30"></a>  -V, --version
+</span><span id="__span-18-31"><a id="__codelineno-18-31" name="__codelineno-18-31" href="#__codelineno-18-31"></a>          Print version
+</span><span id="__span-18-32"><a id="__codelineno-18-32" name="__codelineno-18-32" href="#__codelineno-18-32"></a>
+</span><span id="__span-18-33"><a id="__codelineno-18-33" name="__codelineno-18-33" href="#__codelineno-18-33"></a>Device selection (flags &gt; env variables &gt; ww.toml): -s/--serial, -l/--label, -p/--product, --manufacturer, --api,
+</span><span id="__span-18-34"><a id="__codelineno-18-34" name="__codelineno-18-34" href="#__codelineno-18-34"></a>--vid-pid, --usb-path, --rtt, --websocket, --can, --probe, --elf, --probe-speed-khz, --timeout-ms,
+</span><span id="__span-18-35"><a id="__codelineno-18-35" name="__codelineno-18-35" href="#__codelineno-18-35"></a>--link-setup-timeout-ms, --config, --no-config
+</span><span id="__span-18-36"><a id="__codelineno-18-36" name="__codelineno-18-36" href="#__codelineno-18-36"></a>Global flags: `-h` shows them with their help, `ww --help` in full.
+</span></code></pre></div>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-introspection-f603a6" role="tooltip"><strong>introspection</strong>: The description of a device's API that the device sends on request, so that a tool can call it without knowing the API at build time.</div><div class="vz-card vz-card-term" id="vz-card-term-string-descriptor-46613f" role="tooltip"><strong>string descriptor</strong>: A short text of a USB device, such as its product name, serial number or API id, that the host reads without opening the device.</div><div class="vz-card vz-card-term" id="vz-card-term-debug-probe-d2ce83" role="tooltip"><strong>debug probe</strong>: A small adapter between the PC and a microcontroller's debug pins, which flashes firmware and shows its log.</div><div class="vz-card vz-card-term" id="vz-card-term-resource-987f7e" role="tooltip"><strong>resource</strong>: Anything a host addresses by path in an API: a method, property, stream, sink, constant or nested trait.</div><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-sink-50c49c" role="tooltip"><strong>sink</strong>: An item of an API trait that carries a flow of data from the host into the device.</div><div class="vz-card vz-card-term" id="vz-card-term-sequence-number-50e977" role="tooltip"><strong>sequence number</strong>: A number that counts up by one per item and wraps, compared across the wrap: <code>Seq&lt;Sample, u16&gt;</code>.</div><div class="vz-card vz-card-term" id="vz-card-term-discriminant-72ef79" role="tooltip"><strong>discriminant</strong>: The number of an enum's variant on the wire, in as many bits as the enum's <code>ww_repr</code> says; variants are numbered from 0 in declaration order.</div><div class="vz-card vz-card-term" id="vz-card-term-trait-level-ca4846" role="tooltip"><strong>trait level</strong>: The root trait of an API, or one trait nested in it with <code>ww_impl!</code>: what one observe request names and one update carries.</div><div class="vz-card vz-card-term" id="vz-card-term-claim-320d27" role="tooltip"><strong>claim</strong>: A host's exclusive use of a resource of a device, so that only one script drives it at a time.</div><div class="vz-card vz-card-term" id="vz-card-term-transport-6f77b0" role="tooltip"><strong>transport</strong>: The medium that carries a device's packets: USB, UDP, WebSocket, RTT or a byte stream such as a serial line.</div><div class="vz-card vz-card-term" id="vz-card-term-wire-version-d0bbb6" role="tooltip"><strong>wire version</strong>: The version of an API that devices and hosts compare when they connect, such as <code>w1.1</code>: a wire line and a revision on it.</div></div>
 
 
 
@@ -15525,7 +15756,7 @@ method's <code>Err</code> is printed as an error, with exit code 1:</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798285887">wire_weaver 0.22.3 · 1254c55 · built 2026-12-26 11:51 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798308731">wire_weaver 0.23.0 · d27ca33 · built 2026-12-26 18:12 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

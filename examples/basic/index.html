@@ -4203,6 +4203,8 @@
       
         
       
+        
+      
     
     
     
@@ -4721,6 +4723,33 @@
     
   
   Staged and timed writes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/lifecycle/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  When the host goes away
 
     
   </span>
@@ -12460,7 +12489,7 @@
   <span class="md-ellipsis">
     
   
-  ww list, ww introspect and ww call
+  ww list, ww introspect, ww call, ww lifecycle and ww hold
 
     
   </span>
@@ -15386,14 +15415,15 @@ none of them needs hardware. The <a href="../examples/">list of all examples</a>
 </span></code></pre></div>
 <p>Used in: <a href="../../basic/units/">Numbers that know their unit</a>, <a href="../../basic/temperatures/">Temperatures and timestamps</a>, <a href="../../basic/properties/">Properties</a>, <a href="../../basic/observing/">Watching a value</a>, <a href="../../basic/streams/">Streams and sinks</a>, <a href="../../basic/channels/">Channels</a>, <a href="../../basic/transports/">Choosing a transport</a>, <a href="../../basic/usb/">USB</a>, <a href="../../basic/udp/">UDP</a>, <a href="../../basic/websocket/">WebSocket</a>, <a href="../../basic/connection_loss/">When the device goes away</a>, <a href="../../basic/your_own_project/">Your own project</a>, <a href="../../basic/python_in_full/">Python in full</a>, <a href="../../advanced/observe_device/">The device's side of observing</a>, <a href="../../evolution/versions/">Versions and <code>#[since]</code></a>, <a href="../../advanced/link_sessions/">Link sessions</a>, <a href="../../advanced/tap/">Capturing traffic</a>, <a href="../../advanced/ww_toml/">A project's <code>ww.toml</code></a>, <a href="../../advanced/other_connections/">Devices that are not on USB</a>, <a href="../../nomicon/model_bundle/">The API model</a>.</p>
 <h2 id="bench-supply">Bench supply<a class="headerlink" href="#bench-supply" title="Permanent link">&para;</a></h2>
-<p>A lab instrument with voltage and current limits per channel and an output switch that can refuse: errors a script can act on, constants, multi requests, JSON, and a pytest bench through the ww hub.</p>
+<p>A lab instrument with voltage and current limits per channel and an output switch that can refuse: errors a script can act on, constants, multi requests, JSON, a hold that switches the output off when its program is gone, and a pytest bench through the ww hub.</p>
 <p>Code: <a href="https://github.com/vhrdtech/wire_weaver/tree/master/examples/bench_supply_api"><code>examples/bench_supply_api</code></a>, <a href="https://github.com/vhrdtech/wire_weaver/tree/master/examples/bench_supply"><code>examples/bench_supply</code></a>, <a href="https://github.com/vhrdtech/wire_weaver/tree/master/examples/bench_supply_py"><code>examples/bench_supply_py</code></a>.</p>
 <p>Run it, from the repository root:</p>
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>cargo<span class="w"> </span>run<span class="w"> </span>-p<span class="w"> </span>bench_supply<span class="w"> </span>--example<span class="w"> </span>bench_supply_sim
 </span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>cargo<span class="w"> </span>run<span class="w"> </span>-p<span class="w"> </span>bench_supply<span class="w"> </span>--example<span class="w"> </span>bench_supply_bench
-</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>just<span class="w"> </span>test-bench-supply-py
+</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>cargo<span class="w"> </span>run<span class="w"> </span>-p<span class="w"> </span>bench_supply<span class="w"> </span>--example<span class="w"> </span>bench_supply_hold
+</span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a>just<span class="w"> </span>test-bench-supply-py
 </span></code></pre></div>
-<p>Used in: <a href="../../basic/errors/">Errors</a>, <a href="../../basic/effects/">What a call does</a>, <a href="../../basic/test_bench/">A test bench in Python</a>, <a href="../../basic/python_in_full/">Python in full</a>, <a href="../../api/arguments/">Arguments that evolve</a>, <a href="../../api/constants/">Constants</a>, <a href="../../api/errors/">Errors in depth</a>, <a href="../../api/multi_requests/">Multi requests</a>, <a href="../../api/claims/">Claims, pins and labels</a>, <a href="../../api/dynamic_client/">A tool that knows no API</a>, <a href="../../api/json/">JSON and TOML for any API</a>.</p>
+<p>Used in: <a href="../../basic/errors/">Errors</a>, <a href="../../basic/effects/">What a call does</a>, <a href="../../basic/test_bench/">A test bench in Python</a>, <a href="../../basic/python_in_full/">Python in full</a>, <a href="../../api/arguments/">Arguments that evolve</a>, <a href="../../api/constants/">Constants</a>, <a href="../../api/errors/">Errors in depth</a>, <a href="../../api/multi_requests/">Multi requests</a>, <a href="../../advanced/lifecycle/">When the host goes away</a>, <a href="../../api/claims/">Claims, pins and labels</a>, <a href="../../api/dynamic_client/">A tool that knows no API</a>, <a href="../../api/json/">JSON and TOML for any API</a>.</p>
 <h2 id="settings-across-a-reboot">Settings across a reboot<a class="headerlink" href="#settings-across-a-reboot" title="Permanent link">&para;</a></h2>
 <p>Two properties kept in flash by <code>ww_settings</code>, on a simulated flash: the device writes a change once it settles and serves it again after a reboot.</p>
 <p>Code: <a href="https://github.com/vhrdtech/wire_weaver/tree/master/examples/settings_api"><code>examples/settings_api</code></a>, <a href="https://github.com/vhrdtech/wire_weaver/tree/master/examples/settings"><code>examples/settings</code></a>.</p>
@@ -15518,7 +15548,7 @@ none of them needs hardware. The <a href="../examples/">list of all examples</a>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798285887">wire_weaver 0.22.3 · 1254c55 · built 2026-12-26 11:51 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798308731">wire_weaver 0.23.0 · d27ca33 · built 2026-12-26 18:12 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

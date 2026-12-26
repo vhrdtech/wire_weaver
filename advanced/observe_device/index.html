@@ -4211,6 +4211,8 @@
       
         
       
+        
+      
     
     
     
@@ -4732,6 +4734,33 @@
     
   
   Staged and timed writes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../lifecycle/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  When the host goes away
 
     
   </span>
@@ -12624,7 +12653,7 @@
   <span class="md-ellipsis">
     
   
-  ww list, ww introspect and ww call
+  ww list, ww introspect, ww call, ww lifecycle and ww hold
 
     
   </span>
@@ -15307,8 +15336,8 @@ on a device. They are an <code>ObserveState</code>, a call to <code>poll_propert
 changes a value by itself. This chapter looks at each of them more closely: what the state holds and when the device has to wake up. It also
 shows how a value changed in an interrupt or another task reaches <a aria-describedby="vz-card-term-observer-6ad0d3" class="vz-ref vz-term" data-vz-card="vz-card-term-observer-6ad0d3" href="/glossary/#term-observer">observers</a>.</p>
 <p>The chapter uses two devices. The motor controller of <a href="../observe_levels/">Observing a whole level</a> runs in
-<a aria-describedby="vz-card-file-examples-motor-demo-src-device-rs-ac5364" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-motor-demo-src-device-rs-ac5364" href="https://github.com/vhrdtech/wire_weaver/blob/1254c5585a98f511c4f2742b08b28b7730d95e19/examples/motor_demo/src/device.rs"><code>examples/motor_demo/src/device.rs</code></a>, and the thermometer's <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event</a> loop in
-<a aria-describedby="vz-card-file-examples-thermometer-device-src-lib-rs-14b74a" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-thermometer-device-src-lib-rs-14b74a" href="https://github.com/vhrdtech/wire_weaver/blob/1254c5585a98f511c4f2742b08b28b7730d95e19/examples/thermometer_device/src/lib.rs"><code>examples/thermometer_device/src/lib.rs</code></a> shows a device that sleeps between its deadlines.</p>
+<a aria-describedby="vz-card-file-examples-motor-demo-src-device-rs-ac5364" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-motor-demo-src-device-rs-ac5364" href="https://github.com/vhrdtech/wire_weaver/blob/d27ca333844323e9f147965515fdf61b97c402a9/examples/motor_demo/src/device.rs"><code>examples/motor_demo/src/device.rs</code></a>, and the thermometer's <a aria-describedby="vz-card-term-event-58fc8b" class="vz-ref vz-term" data-vz-card="vz-card-term-event-58fc8b" href="/glossary/#term-event">event</a> loop in
+<a aria-describedby="vz-card-file-examples-thermometer-device-src-lib-rs-14b74a" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-thermometer-device-src-lib-rs-14b74a" href="https://github.com/vhrdtech/wire_weaver/blob/d27ca333844323e9f147965515fdf61b97c402a9/examples/thermometer_device/src/lib.rs"><code>examples/thermometer_device/src/lib.rs</code></a> shows a device that sleeps between its deadlines.</p>
 <h2 id="the-state">The state<a class="headerlink" href="#the-state" title="Permanent link">&para;</a></h2>
 <p>The generated code keeps what hosts <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observe</a> in an <code>ObserveState</code>, one per <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a>. It holds a table per <a aria-describedby="vz-card-term-trait-level-ca4846" class="vz-ref vz-term" data-vz-card="vz-card-term-trait-level-ca4846" href="/glossary/#term-trait-level">trait level</a>
 with <code>+observe</code> <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">properties</a>, sized at compile time by the number of properties. Each entry has the property's mode,
@@ -15359,8 +15388,8 @@ update, and sends it. The motor demo calls it after every <abbr title="pulse-wid
 </span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">        </span><span class="p">.</span><span class="k">await</span><span class="p">;</span>
 </span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="p">}</span>
 </span></code></pre></div>
-<p><code>buf</code> holds one update and must be as big as the biggest update the link carries. A read handler that fails skips
-that send. A value without a size bound, a string for example, is read twice: once to measure it and once to write
+<p><code>buf</code> holds one update and must be as big as the biggest update the link carries, and no bigger. A value longer than
+the link takes is dropped and counts as missed. A read handler that fails skips that send. A value without a size bound, a string for example, is read twice: once to measure it and once to write
 it.</p>
 <h2 id="waking-only-when-something-is-due">Waking only when something is due<a class="headerlink" href="#waking-only-when-something-is-due" title="Permanent link">&para;</a></h2>
 <p>The motor demo polls every <abbr title="pulse-width modulation">PWM</abbr> period because it steps its simulation then anyway. A device that sleeps between
@@ -15406,10 +15435,14 @@ its own deadlines shouldn't wake up to find nothing due. <code>ObserveState::nex
 </span><span id="__span-4-24"><a id="__codelineno-4-24" name="__codelineno-4-24" href="#__codelineno-4-24"></a><span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="n">up</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">server</span><span class="p">.</span><span class="nf">is_up</span><span class="p">();</span>
 </span><span id="__span-4-25"><a id="__codelineno-4-25" name="__codelineno-4-25" href="#__codelineno-4-25"></a><span class="w">            </span><span class="n">thermometer</span><span class="p">.</span><span class="nf">tick</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">server</span><span class="p">.</span><span class="nf">sink</span><span class="p">(),</span><span class="w"> </span><span class="n">up</span><span class="p">).</span><span class="k">await</span><span class="p">;</span>
 </span><span id="__span-4-26"><a id="__codelineno-4-26" name="__codelineno-4-26" href="#__codelineno-4-26"></a><span class="w">        </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-4-27"><a id="__codelineno-4-27" name="__codelineno-4-27" href="#__codelineno-4-27"></a><span class="w">            </span><span class="n">_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">server</span><span class="p">.</span><span class="nf">handle</span><span class="p">(</span><span class="n">ready</span><span class="p">,</span><span class="w"> </span><span class="n">thermometer</span><span class="p">).</span><span class="k">await</span><span class="p">;</span>
-</span><span id="__span-4-28"><a id="__codelineno-4-28" name="__codelineno-4-28" href="#__codelineno-4-28"></a><span class="w">        </span><span class="p">}</span>
-</span><span id="__span-4-29"><a id="__codelineno-4-29" name="__codelineno-4-29" href="#__codelineno-4-29"></a><span class="w">    </span><span class="p">}</span>
-</span><span id="__span-4-30"><a id="__codelineno-4-30" name="__codelineno-4-30" href="#__codelineno-4-30"></a><span class="p">}</span>
+</span><span id="__span-4-27"><a id="__codelineno-4-27" name="__codelineno-4-27" href="#__codelineno-4-27"></a><span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="n">event</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">server</span><span class="p">.</span><span class="nf">handle</span><span class="p">(</span><span class="n">ready</span><span class="p">,</span><span class="w"> </span><span class="n">thermometer</span><span class="p">).</span><span class="k">await</span><span class="p">;</span>
+</span><span id="__span-4-28"><a id="__codelineno-4-28" name="__codelineno-4-28" href="#__codelineno-4-28"></a><span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="n">event</span><span class="p">.</span><span class="nf">is_some_and</span><span class="p">(</span><span class="o">|</span><span class="n">e</span><span class="o">|</span><span class="w"> </span><span class="n">e</span><span class="p">.</span><span class="n">event</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="nc">LinkEvent</span><span class="p">::</span><span class="nc">Up</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-4-29"><a id="__codelineno-4-29" name="__codelineno-4-29" href="#__codelineno-4-29"></a><span class="w">                </span><span class="c1">// observers get what the link did not take while it was down</span>
+</span><span id="__span-4-30"><a id="__codelineno-4-30" name="__codelineno-4-30" href="#__codelineno-4-30"></a><span class="w">                </span><span class="n">thermometer</span><span class="p">.</span><span class="n">observe</span><span class="p">.</span><span class="nf">link_up</span><span class="p">();</span>
+</span><span id="__span-4-31"><a id="__codelineno-4-31" name="__codelineno-4-31" href="#__codelineno-4-31"></a><span class="w">            </span><span class="p">}</span>
+</span><span id="__span-4-32"><a id="__codelineno-4-32" name="__codelineno-4-32" href="#__codelineno-4-32"></a><span class="w">        </span><span class="p">}</span>
+</span><span id="__span-4-33"><a id="__codelineno-4-33" name="__codelineno-4-33" href="#__codelineno-4-33"></a><span class="w">    </span><span class="p">}</span>
+</span><span id="__span-4-34"><a id="__codelineno-4-34" name="__codelineno-4-34" href="#__codelineno-4-34"></a><span class="p">}</span>
 </span></code></pre></div>
 <p><code>Server::wait_until(at)</code> is <code>wait()</code> that also returns when <code>at</code> comes, on the <a aria-describedby="vz-card-term-server-1f67c0" class="vz-ref vz-term" data-vz-card="vz-card-term-server-1f67c0" href="/glossary/#term-server">server</a>'s own clock. <code>ready.is_due()</code>
 tells the two apart. Polling only at these times sends the same updates at the same times as polling every
@@ -15419,8 +15452,12 @@ microsecond; a test in <code>ww_stream</code> checks exactly that.</p>
 <li>the periodic grid;</li>
 <li><code>min</code> after a <a aria-describedby="vz-card-term-property-d7d9cf" class="vz-ref vz-term" data-vz-card="vz-card-term-property-d7d9cf" href="/glossary/#term-property">property</a> was marked, and <code>max</code> of a heartbeat;</li>
 <li>a property just <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref vz-term" data-vz-card="vz-card-term-observe-c0590e" href="/glossary/#term-observe">observed</a> or left out of the last update;</li>
-<li>a level waiting for its bucket to fill.</li>
+<li>a level waiting for its bucket to fill;</li>
+<li>an update the link did not take, for example while it is down. The newest values go with the next try, 10 ms later.
+  The pause doubles after each refused try, up to 1 s.</li>
 </ul>
+<p>When a host connects again, call <code>ObserveState::link_up()</code>: the values go out at once, without the rest of the pause.
+An <code>Observe</code> request does the same.</p>
 <p>A change made by a <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a> needs nothing more: the handler runs in the server's task, and the next <code>next_wake</code>
 sees it.</p>
 <h2 id="changes-from-another-task-or-an-interrupt">Changes from another task or an interrupt<a class="headerlink" href="#changes-from-another-task-or-an-interrupt" title="Permanent link">&para;</a></h2>
@@ -15456,7 +15493,7 @@ interrupt marks without a lock.</p>
 <p>A mark sets its bit and a flag, then wakes the task. <code>wait()</code> registers the task before it takes the flag, so a mark
 that comes between the last <code>next_wake</code> and the sleep makes <code>wait()</code> return at once. <code>SIGNAL.wake()</code> wakes the task
 for anything else, such as a deferred answer to send. The test <code>event_driven_change_from_another_task</code> in
-<a aria-describedby="vz-card-file-tests-observe-src-lib-rs-e36bbe" class="vz-ref vz-file" data-vz-card="vz-card-file-tests-observe-src-lib-rs-e36bbe" href="https://github.com/vhrdtech/wire_weaver/blob/1254c5585a98f511c4f2742b08b28b7730d95e19/tests/observe/src/lib.rs"><code>tests/observe/src/lib.rs</code></a> checks that such a change goes out at once.</p>
+<a aria-describedby="vz-card-file-tests-observe-src-lib-rs-e36bbe" class="vz-ref vz-file" data-vz-card="vz-card-file-tests-observe-src-lib-rs-e36bbe" href="https://github.com/vhrdtech/wire_weaver/blob/d27ca333844323e9f147965515fdf61b97c402a9/tests/observe/src/lib.rs"><code>tests/observe/src/lib.rs</code></a> checks that such a change goes out at once.</p>
 <p>The properties of an element in a <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resource</a> <a aria-describedby="vz-card-term-array-5d90ba" class="vz-ref vz-term" data-vz-card="vz-card-term-array-5d90ba" href="/glossary/#term-array">array</a> have no bit in <code>ObserveSignal</code> yet (SRV-59): mark them through the
 server.</p>
 <h2 id="when-the-link-goes-down">When the link goes down<a class="headerlink" href="#when-the-link-goes-down" title="Permanent link">&para;</a></h2>
@@ -15474,7 +15511,7 @@ brings it from 26.3 <abbr title="kilobyte">KB</abbr> to 14.5 <abbr title="kiloby
 <li><a href="../observe_arrays/">Observing elements of an array</a>: a level for each element of a <a aria-describedby="vz-card-term-resource-987f7e" class="vz-ref vz-term" data-vz-card="vz-card-term-resource-987f7e" href="/glossary/#term-resource">resource</a> <a aria-describedby="vz-card-term-array-5d90ba" class="vz-ref vz-term" data-vz-card="vz-card-term-array-5d90ba" href="/glossary/#term-array">array</a>.</li>
 <li><a href="../every_sample/">Every sample</a>: every value a device takes, not only the latest.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-observe-c0590e" role="tooltip"><strong>observe</strong>: To ask a device once for a property's updates, which it then sends on its own at the chosen rate, instead of being polled.</div><div class="vz-card vz-card-term" id="vz-card-term-observer-6ad0d3" role="tooltip"><strong>observer</strong>: The host-side handle of an observed property or level, whose <code>recv()</code> returns the next update.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-motor-demo-src-device-rs-ac5364" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/1254c5585a98f511c4f2742b08b28b7730d95e19/examples/motor_demo/src/device.rs">examples/motor_demo/src/device.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! The device: [Controller] and [Motor] behind the generated `MotorDemo` server, run on simulated time over the</span>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-observe-c0590e" role="tooltip"><strong>observe</strong>: To ask a device once for a property's updates, which it then sends on its own at the chosen rate, instead of being polled.</div><div class="vz-card vz-card-term" id="vz-card-term-observer-6ad0d3" role="tooltip"><strong>observer</strong>: The host-side handle of an observed property or level, whose <code>recv()</code> returns the next update.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-motor-demo-src-device-rs-ac5364" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/d27ca333844323e9f147965515fdf61b97c402a9/examples/motor_demo/src/device.rs">examples/motor_demo/src/device.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! The device: [Controller] and [Motor] behind the generated `MotorDemo` server, run on simulated time over the</span>
 <span class="sd">//! in-process transport or UDP, in a thread of its own ([spawn]) or on the caller&#39;s runtime ([Bound::serve]).</span>
 <span class="sd">//!</span>
 <span class="sd">//! The device&#39;s clock is simulated time, one PWM period (40 µs) per step. Each step the controller runs, the values</span>
@@ -15490,7 +15527,7 @@ brings it from 26.3 <abbr title="kilobyte">KB</abbr> to 14.5 <abbr title="kiloby
 <span class="sd">//!</span>
 <span class="sd">//! Every sample of the `+batched` properties goes to the batches a host observing in `Samples` mode gets (API-39):</span>
 <span class="sd">//! `foc` through observe cells (API-50, a ring of atomics written value by value, as a FOC interrupt would), `control`</span>
-</code></pre></div></div><div class="vz-card-more">984 more lines in the source</div><div class="vz-card-where">examples/motor_demo/src/device.rs:1-1000</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/1254c5585a98f511c4f2742b08b28b7730d95e19/examples/motor_demo/src/device.rs">File on GitHub</a></div></div><div class="vz-card vz-card-file" id="vz-card-file-examples-thermometer-device-src-lib-rs-14b74a" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/1254c5585a98f511c4f2742b08b28b7730d95e19/examples/thermometer_device/src/lib.rs">examples/thermometer_device/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! The thermometer example device ([thermometer_api]): the server, its handlers and its event loop, written once.</span>
+</code></pre></div></div><div class="vz-card-more">984 more lines in the source</div><div class="vz-card-where">examples/motor_demo/src/device.rs:1-1000</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/d27ca333844323e9f147965515fdf61b97c402a9/examples/motor_demo/src/device.rs">File on GitHub</a></div></div><div class="vz-card vz-card-file" id="vz-card-file-examples-thermometer-device-src-lib-rs-14b74a" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/d27ca333844323e9f147965515fdf61b97c402a9/examples/thermometer_device/src/lib.rs">examples/thermometer_device/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! The thermometer example device ([thermometer_api]): the server, its handlers and its event loop, written once.</span>
 <span class="sd">//!</span>
 <span class="sd">//! The same code runs in three places. A simulated device on a PC serves it over WebSocket or UDP with</span>
 <span class="sd">//! [SimBoard]; the firmware of each board serves it over USB with the board&#39;s own [Board]; tests serve it in</span>
@@ -15505,7 +15542,7 @@ brings it from 26.3 <abbr title="kilobyte">KB</abbr> to 14.5 <abbr title="kiloby
 <span class="sd">//!   (examples/thermometer) (examples_mcu/...)</span>
 <span class="sd">//! ```</span>
 <span class="cp">#![cfg_attr(not(feature = </span><span class="s">&quot;std&quot;</span><span class="cp">), no_std)]</span>
-</code></pre></div></div><div class="vz-card-more">466 more lines in the source</div><div class="vz-card-where">examples/thermometer_device/src/lib.rs:1-482</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/1254c5585a98f511c4f2742b08b28b7730d95e19/examples/thermometer_device/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-event-58fc8b" role="tooltip"><strong>event</strong>: A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-trait-level-ca4846" role="tooltip"><strong>trait level</strong>: The root trait of an API, or one trait nested in it with <code>ww_impl!</code>: what one observe request names and one update carries.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-token-bucket-1ed9f5" role="tooltip"><strong>token bucket</strong>: A store of bytes per observed level that fills at the level's budget; an update goes out only when the bucket holds its bytes.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-batch-ad050f" role="tooltip"><strong>batch</strong>: Samples or stream items a device collects and sends together in one event, as a compressed <code>Series</code>.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-file" id="vz-card-file-tests-observe-src-lib-rs-e36bbe" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/1254c5585a98f511c4f2742b08b28b7730d95e19/tests/observe/src/lib.rs">tests/observe/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! Observed properties end to end (SRV-18): `Observe` requests and `PropertyUpdate` events between the generated</span>
+</code></pre></div></div><div class="vz-card-more">470 more lines in the source</div><div class="vz-card-where">examples/thermometer_device/src/lib.rs:1-486</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/d27ca333844323e9f147965515fdf61b97c402a9/examples/thermometer_device/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-event-58fc8b" role="tooltip"><strong>event</strong>: A message from a server to a client: the answer to a request, an item of a stream or an update of observed properties.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div><div class="vz-card vz-card-term" id="vz-card-term-trait-level-ca4846" role="tooltip"><strong>trait level</strong>: The root trait of an API, or one trait nested in it with <code>ww_impl!</code>: what one observe request names and one update carries.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-token-bucket-1ed9f5" role="tooltip"><strong>token bucket</strong>: A store of bytes per observed level that fills at the level's budget; an update goes out only when the bucket holds its bytes.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-batch-ad050f" role="tooltip"><strong>batch</strong>: Samples or stream items a device collects and sends together in one event, as a compressed <code>Series</code>.</div><div class="vz-card vz-card-term" id="vz-card-term-request-c4982f" role="tooltip"><strong>request</strong>: A message from a client to a server that names a resource and an operation on it: a call, a read, a write, a stream open.</div><div class="vz-card vz-card-file" id="vz-card-file-tests-observe-src-lib-rs-e36bbe" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/d27ca333844323e9f147965515fdf61b97c402a9/tests/observe/src/lib.rs">tests/observe/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! Observed properties end to end (SRV-18): `Observe` requests and `PropertyUpdate` events between the generated</span>
 <span class="sd">//! server, polled with a fake clock, and the real host event loop (`tests_common`). The device side tests send</span>
 <span class="sd">//! requests raw through the `Commander` and read updates from a tracer, the host side ones (CLT-28, at the end) go</span>
 <span class="sd">//! through the generated client: `observe(cfg)`, `observe_&lt;name&gt;(mode)`, `configure`, the latest-value cache.</span>
@@ -15521,7 +15558,7 @@ brings it from 26.3 <abbr title="kilobyte">KB</abbr> to 14.5 <abbr title="kiloby
 <span class="w">    </span><span class="k">use</span><span class="w"> </span><span class="n">tokio</span><span class="p">::</span><span class="n">sync</span><span class="p">::{</span><span class="n">mpsc</span><span class="p">,</span><span class="w"> </span><span class="n">oneshot</span><span class="p">};</span>
 <span class="w">    </span><span class="k">use</span><span class="w"> </span><span class="n">wire_weaver</span><span class="p">::</span><span class="n">prelude</span><span class="p">::</span><span class="o">*</span><span class="p">;</span>
 <span class="w">    </span><span class="k">use</span><span class="w"> </span><span class="n">wire_weaver</span><span class="p">::</span><span class="n">shrink_wrap</span><span class="p">::</span><span class="n">UVlq32Backfill</span><span class="p">;</span>
-</code></pre></div></div><div class="vz-card-more">1560 more lines in the source</div><div class="vz-card-where">tests/observe/src/lib.rs:1-1576</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/1254c5585a98f511c4f2742b08b28b7730d95e19/tests/observe/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-resource-987f7e" role="tooltip"><strong>resource</strong>: Anything a host addresses by path in an API: a method, property, stream, sink, constant or nested trait.</div><div class="vz-card vz-card-term" id="vz-card-term-array-5d90ba" role="tooltip"><strong>array</strong>: An item of an API trait marked <code>[]</code>, such as <code>channel[]</code>: one resource per index, with the valid indices decided by the device at run time.</div><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div></div>
+</code></pre></div></div><div class="vz-card-more">1560 more lines in the source</div><div class="vz-card-where">tests/observe/src/lib.rs:1-1576</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/d27ca333844323e9f147965515fdf61b97c402a9/tests/observe/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-resource-987f7e" role="tooltip"><strong>resource</strong>: Anything a host addresses by path in an API: a method, property, stream, sink, constant or nested trait.</div><div class="vz-card vz-card-term" id="vz-card-term-array-5d90ba" role="tooltip"><strong>array</strong>: An item of an API trait marked <code>[]</code>, such as <code>channel[]</code>: one resource per index, with the valid indices decided by the device at run time.</div><div class="vz-card vz-card-term" id="vz-card-term-method-add38b" role="tooltip"><strong>method</strong>: An item of an API trait that a host calls with arguments and that answers with a return value.</div></div>
 
 
 
@@ -15614,7 +15651,7 @@ brings it from 26.3 <abbr title="kilobyte">KB</abbr> to 14.5 <abbr title="kiloby
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798285887">wire_weaver 0.22.3 · 1254c55 · built 2026-12-26 11:51 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798308731">wire_weaver 0.23.0 · d27ca33 · built 2026-12-26 18:12 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

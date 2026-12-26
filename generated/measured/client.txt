@@ -3,100 +3,100 @@ thumbv6m-none-eabi (Cortex-M0+), fw-z, blocking
   image without a client: runtime and panic          268 B
   image of the bootloader, over packets            20534 B
   client and bootloader, over packets              20266 B
-  image of the bootloader, over a UART             22570 B
-  the UART framing                                  2036 B
-  image of a board that serves, link included      28178 B
-  client and bootloader in that board              10896 B
-  the client itself, alone                         18910 B
-  the client itself, in that board                  9620 B
+  image of the bootloader, over a UART             22566 B
+  the UART framing                                  2032 B
+  image of a board that serves, link included      28222 B
+  client and bootloader in that board              10796 B
+  the client itself, alone                         18918 B
+  the client itself, in that board                  9576 B
   one more method                                    152 B
   limit of client and bootloader, alone            20700 B
   limit of client and bootloader, in a serving board   11100 B
   static memory, Buffers                             416 B
   static memory, the client                          560 B
   through the link:                               instr.   stack
-  connect                                          13897     752 B
-  info(), 13 B back                                 5344     856 B
-  read(), 16 B back, one packet                     5852     912 B
-  read(), 128 B back, three packets                 9673     912 B
-  read(), its own error back                        5282     912 B
-  poll(), nothing to do                              620     524 B
+  connect                                          13902     752 B
+  info(), 13 B back                                 5346     856 B
+  read(), 16 B back, one packet                     5854     912 B
+  read(), 128 B back, three packets                 9676     912 B
+  read(), its own error back                        5284     912 B
+  poll(), nothing to do                              621     528 B
 
 thumbv6m-none-eabi (Cortex-M0+), fw-z, async
   image without a client: runtime and panic          268 B
-  image of the bootloader, over packets            30374 B
-  client and bootloader, over packets              30106 B
-  image of a board that serves, link included      31798 B
-  client and bootloader in that board              18816 B
-  the client itself, alone                         28138 B
-  the client itself, in that board                 16908 B
+  image of the bootloader, over packets            30390 B
+  client and bootloader, over packets              30122 B
+  image of a board that serves, link included      31806 B
+  client and bootloader in that board              18736 B
+  the client itself, alone                         28162 B
+  the client itself, in that board                 16832 B
   one more method                                    384 B
   limit of client and bootloader, alone            30800 B
   limit of client and bootloader, in a serving board   19200 B
-  a plain stream                                   11692 B, limit 12000 B
-  a reliable stream                                21636 B, limit 22300 B
+  a plain stream                                   11688 B, limit 12000 B
+  a reliable stream                                21632 B, limit 22300 B
   an observed property                             16540 B, limit 17000 B
-  a credit sink from flash                         13808 B, limit 14200 B
+  a credit sink from flash                         13812 B, limit 14200 B
   static memory, Peer of 4 slots                     816 B
   static memory, one slot of it                      184 B
   static memory, the longest message                 144 B
   static memory, the packet buffers                  272 B
   static memory, the future of read()                384 B
   through the link:                               instr.   stack
-  connect                                          25356     832 B
-  info(), 13 B back                                13239     752 B
-  read(), 16 B back, one packet                    13609     752 B
-  read(), 128 B back, three packets                16695     752 B
-  read(), its own error back                       13329     752 B
+  connect                                          25364     832 B
+  info(), 13 B back                                13308     752 B
+  read(), 16 B back, one packet                    13678     752 B
+  read(), 128 B back, three packets                16771     752 B
+  read(), its own error back                       13398     752 B
   info() dropped before it is sent                  2748     800 B
 
 thumbv6m-none-eabi (Cortex-M0+), fw-3, blocking
   image without a client: runtime and panic          260 B
-  image of the bootloader, over packets            30046 B
-  client and bootloader, over packets              29786 B
-  image of the bootloader, over a UART             32898 B
-  the UART framing                                  2852 B
-  image of a board that serves, link included      36590 B
-  client and bootloader in that board              18448 B
+  image of the bootloader, over packets            30014 B
+  client and bootloader, over packets              29754 B
+  image of the bootloader, over a UART             32854 B
+  the UART framing                                  2840 B
+  image of a board that serves, link included      36754 B
+  client and bootloader in that board              18540 B
   the client itself, alone                         26234 B
-  the client itself, in that board                 14968 B
+  the client itself, in that board                 14976 B
   one more method                                    203 B
   limit of client and bootloader, alone            30200 B
   limit of client and bootloader, in a serving board   18800 B
   static memory, Buffers                             416 B
   static memory, the client                          560 B
   through the link:                               instr.   stack
-  connect                                           9518     772 B
+  connect                                           9522     772 B
   info(), 13 B back                                 3949     896 B
   read(), 16 B back, one packet                     4233     896 B
   read(), 128 B back, three packets                 7542     896 B
   read(), its own error back                        3876     896 B
-  poll(), nothing to do                              590     528 B
+  poll(), nothing to do                              589     528 B
 
 thumbv6m-none-eabi (Cortex-M0+), fw-3, async
   image without a client: runtime and panic          260 B
-  image of the bootloader, over packets            40482 B
-  client and bootloader, over packets              40222 B
-  image of a board that serves, link included      39174 B
-  client and bootloader in that board              26820 B
-  the client itself, alone                         35590 B
-  the client itself, in that board                 22160 B
-  one more method                                   1022 B
+  image of the bootloader, over packets            40526 B
+  client and bootloader, over packets              40266 B
+  image of a board that serves, link included      39118 B
+  client and bootloader in that board              26900 B
+  the client itself, alone                         35310 B
+  the client itself, in that board                 21916 B
+  one more method                                   1062 B
   limit of client and bootloader, alone            41400 B
   limit of client and bootloader, in a serving board   27600 B
-  a plain stream                                   17008 B, limit 17500 B
-  a reliable stream                                34760 B, limit 35800 B
-  an observed property                             23784 B, limit 24500 B
-  a credit sink from flash                         19196 B, limit 19700 B
+  a plain stream                                   17148 B, limit 17500 B
+  a reliable stream                                34836 B, limit 35800 B
+  an observed property                             23832 B, limit 24500 B
+  a credit sink from flash                         19268 B, limit 19700 B
   static memory, Peer of 4 slots                     816 B
   static memory, one slot of it                      184 B
   static memory, the longest message                 144 B
   static memory, the packet buffers                  272 B
   static memory, the future of read()                384 B
   through the link:                               instr.   stack
-  connect                                          17360     876 B
-  info(), 13 B back                                 8895     880 B
-  read(), 16 B back, one packet                     9096     880 B
-  read(), 128 B back, three packets                11414     880 B
-  read(), its own error back                        8824     880 B
+  connect                                          17381     876 B
+  info(), 13 B back                                 8951     880 B
+  read(), 16 B back, one packet                     9152     880 B
+  read(), 128 B back, three packets                11468     880 B
+  read(), its own error back                        8880     880 B
   info() dropped before it is sent                  1638     612 B

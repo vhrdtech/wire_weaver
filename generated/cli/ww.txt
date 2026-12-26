@@ -12,6 +12,8 @@ Commands:
   call          Call a method, read a property or write one, from the device's introspection data (TOOL-41)
   explain       Which bits of a buffer hold which value: every field with its bits, raw and decoded (TOOL-9)
   observe       Observe a trait level's `+observe` properties, from introspection alone (TOOL-11)
+  lifecycle     What a device does with a level when its host is gone (SRV-118)
+  hold          Run a program under a hold on a level: the device acts when the program fails or dies (SRV-118)
   stream        Stream a plain, counted or reliable stream, from introspection alone (API-41)
   sync          Keep several devices' clocks on the host's UTC and show how well they follow (TOOL-16)
   hub           The ww hub: one process per user that holds devices and serves every program (SRV-13)

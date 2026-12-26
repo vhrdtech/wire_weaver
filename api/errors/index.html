@@ -4213,6 +4213,8 @@
       
         
       
+        
+      
     
     
     
@@ -4925,6 +4927,33 @@
     
   
   Staged and timed writes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/lifecycle/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  When the host goes away
 
     
   </span>
@@ -12680,7 +12709,7 @@
   <span class="md-ellipsis">
     
   
-  ww list, ww introspect and ww call
+  ww list, ww introspect, ww call, ww lifecycle and ww hold
 
     
   </span>
@@ -15387,6 +15416,8 @@
       
         
       
+        
+      
     
     
     
@@ -15629,11 +15660,11 @@ come from two servers of <code>tests/flash_budget_api</code>, <code>RefuseText</
 Cortex-M3 under <abbr title="Quick Emulator">QEMU</abbr>, which has no M0+ board. The two profiles are the firmware's, <code>fw-z</code> (<code>opt-level = "z"</code>) and
 <code>fw-3</code>. Both servers include the whole dispatcher, serdes and the harness, so the first row is the image of a small
 firmware, not of the refusal alone.</p>
-<p>commit d73affdf61 of 23 Dec 2026</p>
+<p>commit c20697c4c of 25 Dec 2026</p>
 <div class="language-console highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="go">fw-z, sync: a refusal with a text detail against a typed one</span>
 </span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="go">  thumbv6m-none-eabi (Cortex-M0+): flash of the whole image, then flash and stack frame of the functions named</span>
 </span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="go">                                                 text    typed typed-text</span>
-</span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="go">  flash of the image (B)                        17278    17418     +140</span>
+</span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="go">  flash of the image (B)                        17290    17430     +140</span>
 </span><span id="__span-7-5"><a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="go">  flash of `process_request_bytes` (B)           2856     2856       +0</span>
 </span><span id="__span-7-6"><a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a><span class="go">  stack frame of `process_request_bytes` (B)      576      576       +0</span>
 </span><span id="__span-7-7"><a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a><span class="go">  flash of `common_error` (B)                     140      172      +32</span>
@@ -15651,7 +15682,7 @@ firmware, not of the refusal alone.</p>
 </span><span id="__span-7-19"><a id="__codelineno-7-19" name="__codelineno-7-19" href="#__codelineno-7-19"></a><span class="go">fw-3, sync: a refusal with a text detail against a typed one</span>
 </span><span id="__span-7-20"><a id="__codelineno-7-20" name="__codelineno-7-20" href="#__codelineno-7-20"></a><span class="go">  thumbv6m-none-eabi (Cortex-M0+): flash of the whole image, then flash and stack frame of the functions named</span>
 </span><span id="__span-7-21"><a id="__codelineno-7-21" name="__codelineno-7-21" href="#__codelineno-7-21"></a><span class="go">                                                 text    typed typed-text</span>
-</span><span id="__span-7-22"><a id="__codelineno-7-22" name="__codelineno-7-22" href="#__codelineno-7-22"></a><span class="go">  flash of the image (B)                        22970    23082     +112</span>
+</span><span id="__span-7-22"><a id="__codelineno-7-22" name="__codelineno-7-22" href="#__codelineno-7-22"></a><span class="go">  flash of the image (B)                        22982    23094     +112</span>
 </span><span id="__span-7-23"><a id="__codelineno-7-23" name="__codelineno-7-23" href="#__codelineno-7-23"></a><span class="go">  flash of `process_request_bytes` (B)           2856     2856       +0</span>
 </span><span id="__span-7-24"><a id="__codelineno-7-24" name="__codelineno-7-24" href="#__codelineno-7-24"></a><span class="go">  stack frame of `process_request_bytes` (B)      536      536       +0</span>
 </span><span id="__span-7-25"><a id="__codelineno-7-25" name="__codelineno-7-25" href="#__codelineno-7-25"></a><span class="go">  flash of `common_error` (B)                     152      172      +20</span>
@@ -15671,7 +15702,7 @@ firmware, not of the refusal alone.</p>
 <div class="language-console highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="go">fw-z, use_async: a refusal with a text detail against a typed one</span>
 </span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="go">  thumbv6m-none-eabi (Cortex-M0+): flash of the whole image, then flash and stack frame of the functions named</span>
 </span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="go">                                                 text    typed typed-text</span>
-</span><span id="__span-8-4"><a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="go">  flash of the image (B)                        19366    19506     +140</span>
+</span><span id="__span-8-4"><a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="go">  flash of the image (B)                        19370    19514     +144</span>
 </span><span id="__span-8-5"><a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a><span class="go">  flash of `process_request_bytes` (B)           3928     3928       +0</span>
 </span><span id="__span-8-6"><a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a><span class="go">  stack frame of `process_request_bytes` (B)      408      408       +0</span>
 </span><span id="__span-8-7"><a id="__codelineno-8-7" name="__codelineno-8-7" href="#__codelineno-8-7"></a><span class="go">  flash of `common_error` (B)                     140      172      +32</span>
@@ -15682,7 +15713,7 @@ firmware, not of the refusal alone.</p>
 </span><span id="__span-8-12"><a id="__codelineno-8-12" name="__codelineno-8-12" href="#__codelineno-8-12"></a><span class="go">  stack frame of `as_raw` (B)                       -        -       +0</span>
 </span><span id="__span-8-13"><a id="__codelineno-8-13" name="__codelineno-8-13" href="#__codelineno-8-13"></a><span class="go">  thumbv7m-none-eabi (Cortex-M3 under QEMU):</span>
 </span><span id="__span-8-14"><a id="__codelineno-8-14" name="__codelineno-8-14" href="#__codelineno-8-14"></a><span class="go">                                                 text    typed typed-text</span>
-</span><span id="__span-8-15"><a id="__codelineno-8-15" name="__codelineno-8-15" href="#__codelineno-8-15"></a><span class="go">  instructions of one refusal, warm              3382     3509     +127</span>
+</span><span id="__span-8-15"><a id="__codelineno-8-15" name="__codelineno-8-15" href="#__codelineno-8-15"></a><span class="go">  instructions of one refusal, warm              3380     3507     +127</span>
 </span><span id="__span-8-16"><a id="__codelineno-8-16" name="__codelineno-8-16" href="#__codelineno-8-16"></a><span class="go">  stack used by one refusal (B)                  1680     1672       -8</span>
 </span><span id="__span-8-17"><a id="__codelineno-8-17" name="__codelineno-8-17" href="#__codelineno-8-17"></a><span class="go">  future of process_request_bytes (B)             496      496       +0</span>
 </span><span id="__span-8-18"><a id="__codelineno-8-18" name="__codelineno-8-18" href="#__codelineno-8-18"></a><span class="go">  reply of the refusal: text bytes=15 hash=3cb042b7; typed bytes=8 hash=d4f2f7c5</span>
@@ -15690,7 +15721,7 @@ firmware, not of the refusal alone.</p>
 </span><span id="__span-8-20"><a id="__codelineno-8-20" name="__codelineno-8-20" href="#__codelineno-8-20"></a><span class="go">fw-3, use_async: a refusal with a text detail against a typed one</span>
 </span><span id="__span-8-21"><a id="__codelineno-8-21" name="__codelineno-8-21" href="#__codelineno-8-21"></a><span class="go">  thumbv6m-none-eabi (Cortex-M0+): flash of the whole image, then flash and stack frame of the functions named</span>
 </span><span id="__span-8-22"><a id="__codelineno-8-22" name="__codelineno-8-22" href="#__codelineno-8-22"></a><span class="go">                                                 text    typed typed-text</span>
-</span><span id="__span-8-23"><a id="__codelineno-8-23" name="__codelineno-8-23" href="#__codelineno-8-23"></a><span class="go">  flash of the image (B)                        25262    25366     +104</span>
+</span><span id="__span-8-23"><a id="__codelineno-8-23" name="__codelineno-8-23" href="#__codelineno-8-23"></a><span class="go">  flash of the image (B)                        25270    25370     +100</span>
 </span><span id="__span-8-24"><a id="__codelineno-8-24" name="__codelineno-8-24" href="#__codelineno-8-24"></a><span class="go">  flash of `process_request_bytes` (B)           5648     5648       +0</span>
 </span><span id="__span-8-25"><a id="__codelineno-8-25" name="__codelineno-8-25" href="#__codelineno-8-25"></a><span class="go">  stack frame of `process_request_bytes` (B)      424      424       +0</span>
 </span><span id="__span-8-26"><a id="__codelineno-8-26" name="__codelineno-8-26" href="#__codelineno-8-26"></a><span class="go">  flash of `common_error` (B)                     152      172      +20</span>
@@ -15959,7 +15990,7 @@ call locally, without a round trip. <a href="../optional_items/">Optional items<
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798285887">wire_weaver 0.22.3 · 1254c55 · built 2026-12-26 11:51 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798308731">wire_weaver 0.23.0 · d27ca33 · built 2026-12-26 18:12 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

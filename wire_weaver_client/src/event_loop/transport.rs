@@ -5,7 +5,7 @@
 //! implementation: USB packs them into packets with [ww_framer], WebSocket relies on its own
 //! framing and sends one message per ws frame, etc.
 
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use tokio::sync::oneshot;
 use wire_weaver::Priority;
@@ -62,6 +62,13 @@ pub(crate) trait MessageRx: Send + 'static {
     /// Must be cancel-safe: dropping the future must not lose data. This is natural when
     /// any partially received state lives in `self` (e.g., a framer's staging buffer), not in the future.
     fn read_message(&mut self) -> impl Future<Output = Result<(u8, &[u8]), String>> + Send;
+
+    /// When bytes came in last, those of a message still coming in included, on the clock of `event_loop::now`: the
+    /// device is alive although no message is complete. `None` by default, for media that don't tell: only whole
+    /// messages count there.
+    fn last_bytes_at(&self) -> Option<Instant> {
+        None
+    }
 
     /// Same as [MessageTx::close].
     fn close(self) -> impl Future<Output = ()> + Send
@@ -135,6 +142,10 @@ pub(crate) struct HeldRx<R> {
 impl<R: MessageRx + Send> MessageRx for HeldRx<R> {
     fn read_message(&mut self) -> impl Future<Output = Result<(u8, &[u8]), String>> + Send {
         self.inner.read_message()
+    }
+
+    fn last_bytes_at(&self) -> Option<Instant> {
+        self.inner.last_bytes_at()
     }
 
     async fn close(self) {

@@ -830,6 +830,13 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   the server wrote goes out in that turn. It started a timer that had run out already, and tokio's timer waits for its
   next millisecond: 1.17 ms per call instead of 0.03. The client flushes the same way. Pointers:
   `LinkTable::on_data_written`, `tests/host_server/src/tests/byte_streams.rs`.
+- ✅ **SRV-120 A long message on a slow link is no silence** — both sides ended a link after 10 s without a complete
+  message, so one of 4 MB on a byte stream slower than 420 kB/s ended it halfway, although bytes came in all the time.
+  On byte streams the bytes of a message still coming in now count as a sign of life: in the server, its mount links,
+  the ww hub's tunnels and the client. Silence, also halfway through a message, still ends the link: a client notices
+  it after 10 s, a server at the ping after that. Other media, WebSocket clients and `ww_device::Server` still count
+  whole messages only. `Server::on_end` tells the host why each connection ended. Pointers: `ww_byte_stream`
+  (`MessageReader::received`), `ww_device` (`DeviceLink::on_bytes`), `tests/host_server` (`slow_link`).
 - 💡 **SRV-41 Fewer wakes on the hub path** — The tunnel costs two extra process wakes per message (client, hub, client).
   16 B round trips over USB FS are 15 % (portwright) and 23 % (b200) fewer than direct on an idle PC (median of 7
   rounds), and 3.5 % and 12.6 % fewer under load. The hub's own USB round trip equals direct (480 µs against 510-600

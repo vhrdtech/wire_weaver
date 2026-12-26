@@ -18,6 +18,7 @@
 
 ### Features
 
+- `DeviceLink::on_bytes`, `MessageRx::received`: bytes of a message still coming in put the peer timeout off (SRV-120).
 - `client::Stream`: plain, counted and reliable streams in a static ring; a full ring counts what it drops (CLT-127).
 - `client::Observed` keeps a property's newest value, `client::Samples` every sample; both open again after a reconnect (CLT-128).
 - `client::Sink` keeps unacknowledged items in a static ring, `client::SinkFrom` reads them again from flash (CLT-129).

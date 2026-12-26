@@ -4,6 +4,7 @@
 
 ### Features
 
+- `Server::on_end` tells the host why each connection ended (SRV-120).
 - `Pumps` and `LocalPumps`: `add_reliable`, `add_reliable_batched`, `on_sideband` and `status` serve reliable streams with their window (SRV-115).
 - A mount forwarder's replies carry the caller's connection in their `Route` (TR-28).
 - `batch` module, `Pumps::add_batched`, `add_positioned_batched`, `Serves::batch_limits`: batched streams served from a local trait (CLT-89).
@@ -28,6 +29,7 @@
 
 ### Fixes
 
+- A long message over a slow byte stream no longer ends its connection or mount link after 10 s (SRV-120).
 - Credit sink items and a stream's Ack, Query and Resend no longer wait behind a running call (SRV-116).
 - A served reliable stream stops at its window until the client's Ack; it sent without end before (SRV-115).
 - A pump's item over the client's message length is told as lost, no longer dropped in silence (SRV-115).

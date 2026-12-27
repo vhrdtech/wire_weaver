@@ -4293,14 +4293,21 @@ dependencies = [
 name = "redundant_can"
 version = "0.1.0"
 dependencies = [
+ "chorus",
+ "chorus_node_api",
  "critical-section",
  "embassy-futures",
  "tokio",
  "wire_weaver",
  "ww_can_sim",
+ "ww_chorus",
+ "ww_client_server",
  "ww_device",
  "ww_framer",
  "ww_link",
+ "ww_si",
+ "ww_tap",
+ "ww_version",
 ]
 
 [[package]]

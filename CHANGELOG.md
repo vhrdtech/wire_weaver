@@ -11,6 +11,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- A Chorus node on several CAN buses follows and gives the time through every bus that works (TR-49). See `ww_device`.
+
 ## [0.26.0] - 2026-12-27
 
 - **Breaking:** needs shrink_wrap b46d206 or later: firmware that only serves lists no longer links their decoder (SW-94).

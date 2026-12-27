@@ -17,6 +17,7 @@
 
 ### Features
 
+- `time`: `NodeTime::on_buses` and `TimeLeader::on_buses` follow and give the time on several redundant buses (TR-49).
 - `Node::forget_if` takes out waiting requests by their bytes, for the end of a hold (SRV-118).
 - `caller::CallTable`: a node asks other nodes without IO or an allocator; its storage is the caller's (CLT-130).
 

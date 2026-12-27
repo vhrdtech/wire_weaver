@@ -831,10 +831,7 @@ mod node {
         }
     }
 
-    pub(super) fn candidate(
-        node: wire_weaver::NodeId,
-        uid_hash: Option<UidHash>,
-    ) -> Candidate {
+    pub(super) fn candidate(node: wire_weaver::NodeId, uid_hash: Option<UidHash>) -> Candidate {
         Candidate {
             node: NodeId(UNib32(u32::from(node.0))),
             uid_hash,

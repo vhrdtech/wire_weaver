@@ -55,6 +55,8 @@ pub(crate) struct Controller {
     tec: u16,
     rec: u16,
     bus_off: bool,
+    /// Its cable is broken, see [Node::set_connected](crate::Node::set_connected)
+    pub(crate) cut: bool,
     /// Times it went bus-off, wrapping
     pub(crate) bus_offs: u32,
     pub(crate) returning: Option<Returning>,
@@ -81,6 +83,7 @@ impl Controller {
             tec: 0,
             rec: 0,
             bus_off: false,
+            cut: false,
             bus_offs: 0,
             returning: None,
             suspended_until: Duration::ZERO,
@@ -115,6 +118,10 @@ impl Controller {
         true
     }
 
+    pub(crate) fn is_full(&self) -> bool {
+        self.mailboxes.iter().all(Option::is_some)
+    }
+
     pub(crate) fn pending(&self) -> usize {
         self.mailboxes.iter().flatten().count()
     }
@@ -137,7 +144,7 @@ impl Controller {
 
     /// When this node would start sending on a bus idle since `idle`, `None` when it has nothing to send.
     pub(crate) fn ready_at(&self, idle: Duration) -> Option<Duration> {
-        if self.bus_off {
+        if self.bus_off || self.cut {
             return None;
         }
         let queued = self.mailboxes.iter().flatten().map(|m| m.queued_at).min()?;
@@ -203,6 +210,17 @@ impl Controller {
         true
     }
 
+    /// The cable breaks: a frame on the wire stays in its mailbox.
+    pub(crate) fn disconnect(&mut self) {
+        self.cut = true;
+        if let Some(index) = self.sending.take()
+            && self.mailboxes[index].as_ref().is_some_and(|m| m.cancelled)
+        {
+            self.mailboxes[index] = None;
+        }
+        self.notify();
+    }
+
     pub(crate) fn go_bus_off(&mut self, now: Duration) {
         self.sending = None;
         self.bus_off = true;
@@ -228,7 +246,17 @@ impl Controller {
         }
     }
 
-    pub(crate) fn recovered(&mut self) {
+    /// The cable is whole again: what waits goes out from `now` on, not from when it was queued.
+    pub(crate) fn reconnect(&mut self, now: Duration) {
+        if self.cut {
+            self.cut = false;
+            self.suspended_until = self.suspended_until.max(now);
+            self.notify();
+        }
+    }
+
+    pub(crate) fn recovered(&mut self, now: Duration) {
+        self.suspended_until = self.suspended_until.max(now);
         self.bus_off = false;
         self.returning = None;
         self.tec = 0;

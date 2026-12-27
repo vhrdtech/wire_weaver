@@ -237,6 +237,10 @@ impl Node {
 
     fn try_queue(&self, frame: Frame, mark: Option<u8>) -> Result<(), SendError> {
         let key = self.attached.key;
+        if self.with(|controller| controller.is_full()) {
+            // nothing changes, so nobody is woken: a caller that polls would wake itself for ever
+            return Err(SendError::Full);
+        }
         self.attached.shared.change(|medium, now| {
             if frame.is_fd() && medium.config.data_rate.is_none() {
                 return Err(SendError::ClassicBus);
@@ -317,6 +321,16 @@ impl Node {
         self.attached
             .shared
             .change(|medium, now| medium.force_bus_off(key, now));
+    }
+
+    /// Breaks the node's cable, or repairs it. Without it the node gets no frames, a frame it is sending breaks off, and
+    /// its queued frames stay: nobody acknowledges them, so its controller tries for ever and never goes bus-off. Those
+    /// attempts are not in the log or the counters.
+    pub fn set_connected(&self, connected: bool) {
+        let key = self.attached.key;
+        self.attached
+            .shared
+            .change(|medium, now| medium.set_connected(key, connected, now));
     }
 
     /// Asks for the way back from bus-off ([Recovery::Manual]). Does nothing on a node that is on the bus.

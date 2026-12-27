@@ -8,7 +8,7 @@
 
 ### Features
 
-- `NodeConfig::cancel_at_bus_off`, `Node::waiting` and `Driver` as a `CanQueue`: a simulated node on two buses (TR-49).
+- `Bus::beside`, `Node::set_connected`, `NodeConfig::cancel_at_bus_off` and `Driver` as a `CanQueue`: nodes on several buses (TR-49).
 - `Driver` is a `BlockingCanTx` too, over `Node::try_send_marked`, for a blocking server (CBUS-13).
 - Timestamps: `Received::started`, `Node::send_marked`, `NodeConfig::cable`, and `Crystal`, a node's drifting clock (CBUS-5).
 - `Driver` (feature `ww_device`): a simulated node as the CAN driver of a `ww_device` server or link (TR-29).

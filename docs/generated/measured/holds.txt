@@ -1,40 +1,40 @@
 
 thumbv6m-none-eabi (Cortex-M0+), fw-z, sync
-  no declaration, with the feature lifecycle           548 B       0 B
-  one level that can be held                         21196 B     400 B
-  each level more                                      382 B     228 B
-  room for 64 bytes of the holder's values            2632 B      64 B
+  no declaration, with the feature lifecycle           552 B       0 B
+  one level that can be held                         21260 B     400 B
+  each level more                                      378 B     228 B
+  room for 64 bytes of the holder's values            2640 B      64 B
 
 thumbv6m-none-eabi (Cortex-M0+), fw-z, use_async
-  no declaration, with the feature lifecycle          1360 B       0 B
-  one level that can be held                         21864 B     392 B
-  each level more                                      361 B     228 B
-  room for 64 bytes of the holder's values            2628 B      64 B
-  a board: 3 levels, 2 servers, observes, streams    27016 B     824 B
-    of it, a holder's own values                      2660 B     192 B
-    of it, the detailed report                        3148 B     144 B
-    the board with SmallHolds, without both          21124 B     488 B
-    more for choices of a person, stored               116 B      44 B
-    more to show open holds and the last action        360 B       0 B
-    the levels declared, with holds = false           -468 B       0 B
+  no declaration, with the feature lifecycle          1340 B       0 B
+  one level that can be held                         21788 B     392 B
+  each level more                                      337 B     228 B
+  room for 64 bytes of the holder's values            2640 B      64 B
+  a board: 3 levels, 2 servers, observes, streams    27088 B     824 B
+    of it, a holder's own values                      2728 B     192 B
+    of it, the detailed report                        2976 B     144 B
+    the board with SmallHolds, without both          21440 B     488 B
+    more for choices of a person, stored               156 B      44 B
+    more to show open holds and the last action        340 B       0 B
+    the levels declared, with holds = false           -340 B       0 B
 
 thumbv6m-none-eabi (Cortex-M0+), fw-3, sync
-  no declaration, with the feature lifecycle           852 B       0 B
-  one level that can be held                         32524 B     400 B
-  each level more                                     2850 B     228 B
-  room for 64 bytes of the holder's values            6232 B      64 B
+  no declaration, with the feature lifecycle           928 B       0 B
+  one level that can be held                         30516 B     400 B
+  each level more                                     2857 B     228 B
+  room for 64 bytes of the holder's values            4748 B      64 B
 
 thumbv6m-none-eabi (Cortex-M0+), fw-3, use_async
-  no declaration, with the feature lifecycle          1364 B       0 B
-  one level that can be held                         32740 B     392 B
-  each level more                                     2657 B     228 B
-  room for 64 bytes of the holder's values            6220 B      64 B
-  a board: 3 levels, 2 servers, observes, streams    44164 B     824 B
-    of it, a holder's own values                      6340 B     192 B
-    of it, the detailed report                        5328 B     144 B
-    the board with SmallHolds, without both          32396 B     488 B
-    more for choices of a person, stored               712 B      44 B
-    more to show open holds and the last action        528 B       0 B
-    the levels declared, with holds = false           -856 B       0 B
+  no declaration, with the feature lifecycle          1176 B       0 B
+  one level that can be held                         30676 B     392 B
+  each level more                                     2673 B     228 B
+  room for 64 bytes of the holder's values            4724 B      64 B
+  a board: 3 levels, 2 servers, observes, streams    42204 B     824 B
+    of it, a holder's own values                      4840 B     192 B
+    of it, the detailed report                        4804 B     144 B
+    the board with SmallHolds, without both          32480 B     488 B
+    more for choices of a person, stored               756 B      44 B
+    more to show open holds and the last action        380 B       0 B
+    the levels declared, with holds = false           -848 B       0 B
 
   first column flash, second static memory

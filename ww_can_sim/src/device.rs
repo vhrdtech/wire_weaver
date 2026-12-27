@@ -1,12 +1,13 @@
 //! [Driver]: a simulated node as the CAN driver of a `ww_device` server or link, and [Crystal], its clock.
 
 use std::convert::Infallible;
+use std::task::Waker;
 use std::time::Duration;
 
-use ww_device::can::{BlockingCanTx, CanRx, CanRxFrame, CanTx, TxStamp};
+use ww_device::can::{BlockingCanTx, CanQueue, CanQueueState, CanRx, CanRxFrame, CanTx, TxStamp};
 use ww_device::{Clock, Instant};
 
-use crate::{Bus, Frame, Id, Node, SendError};
+use crate::{Bus, ErrorState, Frame, Id, Node, SendError};
 
 /// Parts of a rate in ppb.
 const BILLION: i128 = 1_000_000_000;
@@ -71,6 +72,8 @@ pub struct Driver {
     fd: Option<bool>,
     /// Stamps the frames, `None` for a controller without timestamps
     crystal: Option<Crystal>,
+    /// Leaves the frames in the queue when it is asked to cancel them
+    keeps_stale: bool,
 }
 
 impl Driver {
@@ -81,6 +84,7 @@ impl Driver {
             lost: 0,
             fd: None,
             crystal: None,
+            keeps_stale: false,
         }
     }
 
@@ -97,6 +101,23 @@ impl Driver {
         Driver {
             crystal: Some(crystal),
             ..self
+        }
+    }
+
+    /// A faulty [CanQueue]: [CanQueue::cancel_waiting] does nothing, so frames that wait on a dead bus go out once it
+    /// works again. It shows what the cancelling is for.
+    pub fn keeping_stale_frames(self) -> Self {
+        Driver {
+            keeps_stale: true,
+            ..self
+        }
+    }
+
+    fn try_queue(&self, id: u32, data: &[u8], mark: Option<u8>) -> Result<(), SendError> {
+        let frame = self.frame(id, data);
+        match mark {
+            Some(mark) => self.node.try_send_marked(frame, mark),
+            None => self.node.try_send(frame),
         }
     }
 
@@ -143,6 +164,42 @@ impl CanTx for Driver {
     }
 }
 
+/// One of two redundant buses. Attach the node with
+/// [NodeConfig::cancel_at_bus_off](crate::NodeConfig::cancel_at_bus_off), as [CanQueue] asks for.
+impl CanQueue for Driver {
+    /// # Panics
+    ///
+    /// As [CanTx::send] does.
+    fn try_send(&mut self, id: u32, data: &[u8], mark: Option<u8>) -> Result<bool, SendError> {
+        if self.node.error_state() == ErrorState::BusOff {
+            return Ok(false);
+        }
+        match self.try_queue(id, data, mark) {
+            Ok(()) => Ok(true),
+            Err(SendError::Full) => Ok(false),
+            Err(e) => Err(e),
+        }
+    }
+
+    fn state(&mut self) -> CanQueueState {
+        CanQueueState {
+            waiting: self.node.waiting(),
+            on_bus: self.node.error_state() != ErrorState::BusOff,
+            times_off: self.node.bus_offs(),
+        }
+    }
+
+    fn cancel_waiting(&mut self) {
+        if !self.keeps_stale {
+            self.node.abort_pending();
+        }
+    }
+
+    fn wake_on_change(&mut self, waker: &Waker) {
+        self.node.wake_on_change(waker);
+    }
+}
+
 /// For a blocking server. The simulated time stands still while it runs, so a full controller has no room later
 /// either: give the node as many mailboxes as the server writes frames at once.
 impl BlockingCanTx for Driver {
@@ -154,11 +211,7 @@ impl BlockingCanTx for Driver {
     ///
     /// As [CanTx::send] does.
     fn send(&mut self, id: u32, data: &[u8], mark: Option<u8>) -> Result<(), SendError> {
-        let frame = self.frame(id, data);
-        match mark {
-            Some(mark) => self.node.try_send_marked(frame, mark),
-            None => self.node.try_send(frame),
-        }
+        self.try_queue(id, data, mark)
     }
 
     fn stamps_tx(&self) -> bool {

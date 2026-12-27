@@ -8,6 +8,7 @@
 
 ### Features
 
+- `can::redundant`: finds the copies of frames sent on several CAN buses, and says when to take one back (TR-49).
 - `CanReceiver::session_started` and `RxCounts::forget`: a new session forgets the frame counts of its sender (TR-6).
 - `payload`: each kind's payload read and written by itself, so firmware links only the kinds it needs (CLT-14).
 - `payload::DeviceBrief`: the fields of `DeviceInfo` a client in firmware needs, the others left unread (CLT-14).

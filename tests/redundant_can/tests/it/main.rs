@@ -1,0 +1,7 @@
+//! Nodes on two simulated CAN buses (TR-49), on tokio's paused clock. Every run is the same.
+
+mod buses;
+mod cancel;
+mod copies;
+mod property;
+mod station;

@@ -65,6 +65,9 @@ chorus-bus-time = ["chorus"]
 chorus-timed = ["chorus"]
 # qemu-flash-bus-caller with a task that asks other nodes (CLT-130); only for thumbv6m, which has a critical section here
 chorus-caller = ["chorus-discovery", "dep:critical-section"]
+# qemu-flash-redundant-can on two buses, and on three (TR-49); only for thumbv6m, which has a critical section here
+redundant-can = ["ww_device/redundant", "dep:critical-section"]
+redundant-can-3 = ["redundant-can"]
 # what qemu-flash-client and qemu-flash-async-client have in their image (CLT-14), see there
 client-none = []
 client-uart = []
@@ -618,6 +621,14 @@ bench = false
 name = "qemu-flash-bus-caller"
 path = "src/bin/flash_bus_caller.rs"
 required-features = ["chorus-discovery"]
+test = false
+doctest = false
+bench = false
+
+# frames on one CAN bus and on redundant ones (TR-49): `fw_budget --chorus`
+[[bin]]
+name = "qemu-flash-redundant-can"
+path = "src/bin/flash_redundant_can.rs"
 test = false
 doctest = false
 bench = false

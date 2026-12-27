@@ -22,6 +22,7 @@ mod discovery;
 mod frame_time;
 mod openers;
 mod priority;
+mod redundant;
 mod request_window;
 mod send_ticket;
 mod tap;

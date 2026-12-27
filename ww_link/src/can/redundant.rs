@@ -1,0 +1,872 @@
+//! Redundant CAN (TR-49): a node sends every frame on several buses, and a receiver takes the first copy. No IO and no
+//! clock of its own: the caller gives the time.
+//!
+//! The sender stamps a frame's identifier once and queues the same frame on every bus, so the transfer count, per
+//! source and priority, tells a copy from a second equal message. No byte is added to a frame.
+//!
+//! - [CopyMatcher] sits before a [CanReceiver](super::CanReceiver): it passes the first copy on and drops the others,
+//!   see [Arrival].
+//! - [CopySender] says on which buses a frame goes and when frames that wait are taken back.
+//! - [CopyWindow] is the time both go by.
+//!
+//! The number of buses is a parameter, `BUSES`, and a bus is its index, `0..BUSES`. All of them run at the same bit rate
+//! with the same frame type.
+//!
+//! # Times
+//!
+//! A count comes back after 64 frames. The window is the time the shortest 31 frames take. The sender takes a copy back
+//! once another bus sent it a window ago. The receiver knows a frame for two windows: longer than a copy can still
+//! come, and shorter than the 64 frames a new frame with the same count takes.
+//!
+//! # Order
+//!
+//! A receiver holds no frame back for a time, so no bus may overtake frames that only the others have. The sender sees
+//! to that: a bus that missed frames joins in again once the others have sent all of them.
+//!
+//! A receiver that alone misses a frame on the bus that is ahead gets the frame after it first. The missed one then
+//! comes too late on another bus: it is dropped and counted ([CanBusHealth::late]), so the order holds.
+
+use core::num::NonZeroU32;
+use core::time::Duration;
+
+use super::CanId;
+use wire_weaver::lifecycle::Instant;
+
+/// Bits of the shortest classic frame with a 29-bit identifier: no data, no stuff bits, with the intermission.
+const CLASSIC_BITS_MIN: u32 = 67;
+/// Bits of the shortest CAN FD frame at the nominal bit rate: up to BRS, and from the CRC delimiter on.
+const FD_NOMINAL_BITS_MIN: u32 = 49;
+/// Bits of the shortest CAN FD frame at the data bit rate: ESI to the CRC, without data.
+const FD_DATA_BITS_MIN: u32 = 32;
+/// Frames a copy may be behind: half of what the 6-bit count tells apart.
+const FRAMES_BEHIND_MAX: u64 = 31;
+const COUNTS: u8 = 64;
+
+/// How long a copy may be behind the first one, see the [module docs](self#times). It holds the one bit rate of all
+/// buses, and all nodes use the same.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub struct CopyWindow {
+    micros: u32,
+}
+
+impl CopyWindow {
+    /// The window of classic buses, 2.077 ms at 1 Mbit/s. `bit_rate` is in bits per second.
+    pub const fn classic(bit_rate: NonZeroU32) -> Self {
+        Self::of_frames(CLASSIC_BITS_MIN, bit_rate, 0, bit_rate)
+    }
+
+    /// The window of CAN FD buses. The rates are in bits per second; without a bit rate switch both are the same.
+    pub const fn fd(nominal: NonZeroU32, data: NonZeroU32) -> Self {
+        Self::of_frames(FD_NOMINAL_BITS_MIN, nominal, FD_DATA_BITS_MIN, data)
+    }
+
+    const fn of_frames(bits: u32, rate: NonZeroU32, more: u32, more_rate: NonZeroU32) -> Self {
+        let nanos = bits as u64 * 1_000_000_000 / rate.get() as u64
+            + more as u64 * 1_000_000_000 / more_rate.get() as u64;
+        let micros = nanos * FRAMES_BEHIND_MAX / 1000;
+        assert!(micros > 0, "a bit rate no CAN controller has");
+        // 64 windows are compared in 32 bits
+        assert!(micros < 1 << 25, "a bit rate no CAN controller has");
+        CopyWindow {
+            micros: micros as u32,
+        }
+    }
+
+    /// How long a sender leaves a copy in the queue after another bus sent the frame.
+    pub const fn sender(self) -> Duration {
+        Duration::from_micros(self.micros as u64)
+    }
+
+    /// How long a receiver knows a frame: a copy exactly this late is still one.
+    pub const fn receiver(self) -> Duration {
+        Duration::from_micros(self.micros as u64 * 2)
+    }
+
+    /// How often to [look](CopySender::look) while frames wait.
+    const fn step(self) -> Duration {
+        Duration::from_micros(self.micros as u64 / 4)
+    }
+}
+
+/// What a frame from one of the buses is, see [CopyMatcher].
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub enum Arrival {
+    /// The first copy: pass it on.
+    First {
+        /// It does not follow the last frame of its sender and priority. Frames before it went to other nodes, or this
+        /// bus missed them. Read what the other buses already received before passing it on.
+        gap: bool,
+    },
+    /// The copy of a frame another bus brought: drop it.
+    Copy,
+    /// The bus brought it twice (CAN's double reception): drop it.
+    Repeat,
+    /// The first copy of a frame, after a later frame of its sender was passed on: drop it, the frame is lost.
+    Late,
+}
+
+/// What is known of one bus from its frames, see [CopyMatcher::health].
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub struct CanBusHealth {
+    /// It brings frames. False before its first one, and since a copy was missing until its next frame.
+    pub works: bool,
+    /// Its last frame. When it does not work it is silent since then.
+    pub last_frame: Option<Instant>,
+    /// Frames another bus brought and it did not, of nodes heard on both. Wraps, as the others do.
+    pub missing: u32,
+    /// Copies with other bytes than most of the others. With no majority, as with two copies, it counts for each bus
+    /// that brought one. Every frame has a CRC, so two nodes share a node id or a controller is faulty.
+    pub differing: u32,
+    /// Frames it brought too late, after a later one of the same sender: they are lost.
+    pub late: u32,
+}
+
+/// When a frame came. By the controller's timestamp it is [exact](Self::exact). A frame that waited in a queue while
+/// nobody read it came at any time in between.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub struct CameAt {
+    /// Not before this.
+    pub earliest: Instant,
+    /// Not after this.
+    pub latest: Instant,
+}
+
+impl CameAt {
+    /// The time is known.
+    pub const fn exact(at: Instant) -> Self {
+        CameAt {
+            earliest: at,
+            latest: at,
+        }
+    }
+}
+
+/// A received frame, for [CopyMatcher].
+#[derive(Copy, Clone, Debug)]
+pub struct CopyFrame<'a> {
+    /// The index of the bus it came from.
+    pub bus: usize,
+    /// 11 or 29 bits.
+    pub id: u32,
+    /// A 29-bit identifier.
+    pub extended: bool,
+    pub data: &'a [u8],
+}
+
+impl CopyFrame<'_> {
+    /// Source, priority and count in 16 bits, None for a frame of another protocol.
+    fn key(&self) -> Option<Key> {
+        if !self.extended {
+            return None;
+        }
+        CanId::from_raw(self.id)?;
+        // bits 12-0: source and count, bits 28-26: priority
+        Some(Key(
+            (self.id & 0x1FFF) as u16 | ((self.id >> 26) << 13) as u16
+        ))
+    }
+
+    /// A short checksum of the bytes and of the identifier's other fields.
+    fn check(&self) -> u8 {
+        let mut sum = self.id;
+        for byte in self.data {
+            sum = (sum ^ u32::from(*byte)).wrapping_mul(0x0100_0193);
+        }
+        ((sum ^ self.data.len() as u32).wrapping_mul(0x0100_0193) >> 24) as u8
+    }
+
+    /// Whether this frame goes before `other`, a frame of the same sender and priority. False for other frames.
+    pub fn precedes(&self, other: &CopyFrame<'_>) -> bool {
+        match (self.key(), other.key()) {
+            (Some(this), Some(other)) => {
+                let behind = this.behind(other);
+                this.stream() == other.stream() && behind > 0 && behind < COUNTS / 2
+            }
+            _ => false,
+        }
+    }
+}
+
+/// Bits 15-13 the priority, 12-6 the source, 5-0 the count.
+#[derive(Copy, Clone, Default, PartialEq, Eq)]
+struct Key(u16);
+
+impl Key {
+    /// Source and priority: frames of one stream have counts one after the other.
+    fn stream(self) -> u16 {
+        self.0 >> 6
+    }
+
+    fn source(self) -> usize {
+        usize::from(self.0 >> 6 & 0x7F)
+    }
+
+    /// Frames of the stream from this one to `later`, 0..=63.
+    fn behind(self, later: Key) -> u8 {
+        (later.0.wrapping_sub(self.0) & 0x3F) as u8
+    }
+}
+
+/// The copies of one frame that came so far.
+#[derive(Copy, Clone)]
+struct Votes<const BUSES: usize> {
+    /// A bit per bus that brought one.
+    buses: u8,
+    /// The short checksum of each.
+    checks: [u8; BUSES],
+}
+
+impl<const BUSES: usize> Votes<BUSES> {
+    const NONE: Self = Votes {
+        buses: 0,
+        checks: [0; BUSES],
+    };
+
+    fn add(&mut self, bus: usize, check: u8) {
+        self.buses |= 1 << bus;
+        self.checks[bus] = check;
+    }
+
+    fn has(&self, bus: usize) -> bool {
+        self.buses & 1 << bus != 0
+    }
+
+    /// Whether the frame is passed on now, with the copy that just came. The one place that decides it: the first copy.
+    fn passes(&self) -> bool {
+        self.buses.is_power_of_two()
+    }
+
+    /// Every bus brought it.
+    fn is_complete(&self) -> bool {
+        (0..BUSES).all(|bus| self.has(bus))
+    }
+
+    /// How many copies are equal to that of `bus`, with itself.
+    fn agreeing(&self, bus: usize) -> usize {
+        let same = |other: &usize| self.has(*other) && self.checks[*other] == self.checks[bus];
+        (0..BUSES).filter(same).count()
+    }
+
+    /// Whether the copy of `bus` differs from a majority, or there is none.
+    fn is_odd(&self, bus: usize) -> bool {
+        self.has(bus) && self.agreeing(bus) * 2 <= self.buses.count_ones() as usize
+    }
+}
+
+/// What a scan of the frames passed on says about a new one.
+enum Found {
+    First { gap: bool },
+    Copy(usize),
+    Repeat,
+    Late,
+}
+
+/// The receiving side of redundant buses: finds the copies among the frames of all.
+///
+/// It keeps the last `FRAMES` frames it passed on, 7 bytes and one per bus each. 32 cover one sender window of the
+/// shortest frames, and more than two of 8-byte ones. With fewer than the bus carries in two windows, a very late copy
+/// may pass as a new frame. Frames of other protocols (Cyphal, 11-bit identifiers) are passed on from every bus.
+///
+/// Give it the frames of a bus in the order the bus brought them, and those of all buses in turn.
+///
+/// The time of a frame is its arrival, by the controller's timestamp. Without one, a reader that was stalled knows only
+/// a range ([CameAt]), and a frame is a copy when it can be one. The order within each bus then still tells a copy from
+/// a new frame with the same count, as long as each queue holds no more than 31 frames.
+pub struct CopyMatcher<const BUSES: usize, const FRAMES: usize> {
+    window: CopyWindow,
+    /// Rings: `len` frames before `next`, the oldest first. The low 32 bits of the latest time each came, in
+    /// microseconds.
+    times: [u32; FRAMES],
+    keys: [Key; FRAMES],
+    votes: [Votes<BUSES>; FRAMES],
+    next: usize,
+    len: usize,
+    /// When a frame last came.
+    newest: Instant,
+    /// By bus: a bit per source address heard there.
+    heard: [[u32; 4]; BUSES],
+    health: [CanBusHealth; BUSES],
+}
+
+impl<const BUSES: usize, const FRAMES: usize> CopyMatcher<BUSES, FRAMES> {
+    /// One that has seen no frame.
+    pub const fn new(window: CopyWindow) -> Self {
+        const {
+            assert!(FRAMES > 0, "it keeps at least one frame");
+            assert!(BUSES > 0 && BUSES <= 8, "1 to 8 buses");
+        };
+        const NO_HEALTH: CanBusHealth = CanBusHealth {
+            works: false,
+            last_frame: None,
+            missing: 0,
+            differing: 0,
+            late: 0,
+        };
+        CopyMatcher {
+            window,
+            times: [0; FRAMES],
+            keys: [Key(0); FRAMES],
+            votes: [Votes::NONE; FRAMES],
+            next: 0,
+            len: 0,
+            newest: Instant::from_micros(0),
+            heard: [[0; 4]; BUSES],
+            health: [NO_HEALTH; BUSES],
+        }
+    }
+
+    /// What is known of each bus.
+    pub fn health(&self) -> [CanBusHealth; BUSES] {
+        self.health
+    }
+
+    /// What `frame` is, without taking it.
+    pub fn look(&self, frame: &CopyFrame<'_>, at: CameAt) -> Arrival {
+        match frame.key() {
+            None => Arrival::First { gap: false },
+            Some(key) => match self.find(key, frame.bus, at.earliest) {
+                Found::First { gap } => Arrival::First { gap },
+                Found::Copy(_) => Arrival::Copy,
+                Found::Repeat => Arrival::Repeat,
+                Found::Late => Arrival::Late,
+            },
+        }
+    }
+
+    /// Takes in `frame` and says what it is.
+    pub fn take(&mut self, frame: &CopyFrame<'_>, at: CameAt) -> Arrival {
+        self.expire(at.earliest);
+        self.newest = self.newest.max(at.latest);
+        let health = &mut self.health[frame.bus];
+        health.works = true;
+        health.last_frame = Some(at.latest);
+        let Some(key) = frame.key() else {
+            return Arrival::First { gap: false };
+        };
+        self.heard[frame.bus][key.source() / 32] |= 1 << (key.source() % 32);
+        let (index, gap) = match self.find(key, frame.bus, at.earliest) {
+            Found::First { gap } => (self.push(key, at.latest), gap),
+            Found::Copy(index) => (index, false),
+            Found::Repeat => return Arrival::Repeat,
+            Found::Late => {
+                let late = &mut self.health[frame.bus].late;
+                *late = late.wrapping_add(1);
+                return Arrival::Late;
+            }
+        };
+        let votes = &mut self.votes[index];
+        votes.add(frame.bus, frame.check());
+        let votes = *votes;
+        if votes.is_complete() {
+            self.count_differing(&votes);
+        }
+        if votes.passes() {
+            Arrival::First { gap }
+        } else {
+            Arrival::Copy
+        }
+    }
+
+    fn count_differing(&mut self, votes: &Votes<BUSES>) {
+        for (bus, health) in self.health.iter_mut().enumerate() {
+            if votes.is_odd(bus) {
+                health.differing = health.differing.wrapping_add(1);
+            }
+        }
+    }
+
+    /// Forgets the frames older than two windows at `now`, and counts the copies that did not come.
+    pub fn expire(&mut self, now: Instant) {
+        let all = self.is_stale(now);
+        while self.len > 0 {
+            let oldest = self.index(0);
+            if !all && self.knows(oldest, now) {
+                break;
+            }
+            self.drop_oldest();
+        }
+    }
+
+    /// Every frame is older than two windows. Ages are compared in 32 bits, which a long silence passes.
+    fn is_stale(&self, now: Instant) -> bool {
+        now.saturating_duration_since(self.newest) > self.window.receiver()
+    }
+
+    /// The ring's index of the frame `age` places after the oldest.
+    fn index(&self, place: usize) -> usize {
+        // no `%`: a Cortex-M0+ divides in software
+        let index = self.next + FRAMES - self.len + place;
+        if index >= FRAMES {
+            index - FRAMES
+        } else {
+            index
+        }
+    }
+
+    /// The frame at `index` is at most two windows old. Its time may be after `now`: the clocks of two controllers and
+    /// reads of two queues are not in order to the microsecond.
+    fn knows(&self, index: usize, now: Instant) -> bool {
+        self.age(index, now) <= (self.window.micros * 2) as i32
+    }
+
+    fn age(&self, index: usize, now: Instant) -> i32 {
+        (now.as_micros() as u32).wrapping_sub(self.times[index]) as i32
+    }
+
+    /// No frame `behind` places before the newest of its stream can be a new one yet: the ones up to it take longer.
+    fn is_too_early(&self, behind: u8, newest: usize, now: Instant) -> bool {
+        let frames = u32::from(COUNTS - behind);
+        let Ok(age) = u32::try_from(self.age(newest, now)) else {
+            return true;
+        };
+        age * (FRAMES_BEHIND_MAX as u32) < frames * self.window.micros
+    }
+
+    fn find(&self, key: Key, bus: usize, at: Instant) -> Found {
+        let mut same = None;
+        // the last frame of the stream, and the last one this bus brought
+        let mut newest = None;
+        let mut newest_here = None;
+        let len = if self.is_stale(at) { 0 } else { self.len };
+        for place in 0..len {
+            let index = self.index(place);
+            let seen = self.keys[index];
+            if seen.stream() != key.stream() || !self.knows(index, at) {
+                continue;
+            }
+            newest = Some(index);
+            if seen == key {
+                same = Some(index);
+            }
+            if self.votes[index].has(bus) {
+                newest_here = Some(seen);
+                if seen != key {
+                    // a bus keeps the order: it went past the frame with this count, so this one is 64 later
+                    same = None;
+                }
+            }
+        }
+        if let Some(index) = same {
+            return if newest_here == Some(key) {
+                Found::Repeat
+            } else {
+                Found::Copy(index)
+            };
+        }
+        let Some(newest) = newest else {
+            return Found::First { gap: true };
+        };
+        let last = self.keys[newest];
+        let late = match newest_here {
+            Some(here) => here.behind(key) < here.behind(last),
+            None => {
+                let behind = key.behind(last);
+                behind < COUNTS / 2 && self.is_too_early(behind, newest, at)
+            }
+        };
+        if late {
+            Found::Late
+        } else {
+            Found::First {
+                gap: last.behind(key) != 1,
+            }
+        }
+    }
+
+    /// Adds a frame no bus has brought yet, and says where.
+    fn push(&mut self, key: Key, at: Instant) -> usize {
+        if self.len == FRAMES {
+            self.drop_oldest();
+        }
+        let index = self.next;
+        self.times[index] = at.as_micros() as u32;
+        self.keys[index] = key;
+        self.votes[index] = Votes::NONE;
+        self.next = if index + 1 == FRAMES { 0 } else { index + 1 };
+        self.len += 1;
+        index
+    }
+
+    fn drop_oldest(&mut self) {
+        let index = self.index(0);
+        let (votes, source) = (self.votes[index], self.keys[index].source());
+        self.len -= 1;
+        if votes.is_complete() {
+            return;
+        }
+        self.count_differing(&votes);
+        let came = self.times[index];
+        for (bus, health) in self.health.iter_mut().enumerate() {
+            // a node that is not on this bus misses nothing there
+            let is_heard = self.heard[bus][source / 32] & 1 << (source % 32) != 0;
+            if votes.has(bus) || !is_heard {
+                continue;
+            }
+            health.missing = health.missing.wrapping_add(1);
+            let heard_since = health
+                .last_frame
+                .is_some_and(|last| (last.as_micros() as u32).wrapping_sub(came) as i32 > 0);
+            health.works &= heard_since;
+        }
+    }
+}
+
+/// What a driver tells about its transmit queue, read at one moment.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub struct CanQueueState {
+    /// Frames queued and not finished yet, with the one on the wire. A cancelled frame that is on the wire counts until
+    /// its attempt ends.
+    pub waiting: usize,
+    /// The controller takes part in the bus: not bus-off, and not stopped by the firmware. A bus where nobody
+    /// acknowledges still counts as one it takes part in.
+    pub on_bus: bool,
+    /// How often the controller left the bus since it was made (bus-off or stopped), wrapping. It tells of a bus-off
+    /// that began and ended between two looks.
+    pub times_off: u32,
+}
+
+/// A frame's number among all that were sent, wrapping.
+type Number = u32;
+
+/// Numbers further apart than this are not compared.
+const FAR: Number = 1 << 30;
+
+/// `this` is `other` or a later one.
+fn reached(this: Number, other: Number) -> bool {
+    this.wrapping_sub(other) as i32 >= 0
+}
+
+/// From `at`, the low 32 bits of a time, to `now`.
+fn micros_since(at: u32, now: Instant) -> u32 {
+    (now.as_micros() as u32).wrapping_sub(at)
+}
+
+/// How a bus takes part in the sending.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+enum Part {
+    /// It gets every frame.
+    Full,
+    /// It got one frame, to see whether the bus works again. It gets no other until that one went out.
+    Trial,
+    /// It missed a frame and gets none, while those it has still go out.
+    Behind,
+    /// It gets none and has none: it left the bus, or was stuck.
+    Out,
+}
+
+/// A frame that the bus had sent, with a time at or a little before that.
+#[derive(Copy, Clone)]
+struct Passed {
+    number: Number,
+    /// The low 32 bits, in microseconds. Out of a silence of more than an hour, a stuck bus may be seen a window later.
+    at: u32,
+}
+
+/// Samples a step of a quarter window apart cover one window.
+const SAMPLES: usize = 5;
+
+/// One bus as [CopySender] sees it.
+struct TxBus {
+    part: Part,
+    /// The last frame it got.
+    last: Number,
+    /// The last frame it is known to have sent.
+    sent: Number,
+    /// The last frame it did not get, or that was taken back.
+    lacks: Number,
+    /// When it last sent a frame or had none.
+    moved: Instant,
+    /// Since when it gets no frames.
+    out_since: Instant,
+    times_off: u32,
+    /// What it sent within the last window, the oldest first, `samples` of them.
+    passed: [Passed; SAMPLES],
+    samples: usize,
+    /// It sent this one and all before it a window ago.
+    due: Number,
+    stats: CanTxHealth,
+}
+
+impl TxBus {
+    const fn new() -> Self {
+        const START: Instant = Instant::from_micros(0);
+        TxBus {
+            part: Part::Full,
+            last: 0,
+            sent: 0,
+            lacks: 0,
+            moved: START,
+            out_since: START,
+            times_off: 0,
+            passed: [Passed { number: 0, at: 0 }; SAMPLES],
+            samples: 0,
+            due: 0,
+            stats: CanTxHealth {
+                works: true,
+                times_off: 0,
+                skipped: 0,
+                cancelled: 0,
+            },
+        }
+    }
+
+    /// It gets no more frames, and those that waited are gone.
+    fn leave(&mut self, now: Instant, newest: Number) {
+        self.stop(Part::Out, now, newest);
+    }
+
+    fn stop(&mut self, part: Part, now: Instant, newest: Number) {
+        self.part = part;
+        self.lacks = newest;
+        self.out_since = now;
+        self.stats.works = false;
+    }
+
+    /// Notes what it sent since `before`, the last look.
+    fn follow(&mut self, state: CanQueueState, before: Instant, now: Instant, window: CopyWindow) {
+        if self.part != Part::Out {
+            let sent = self.last.wrapping_sub(state.waiting as u32);
+            if sent != self.sent && reached(sent, self.sent) {
+                self.sent = sent;
+                self.moved = now;
+                // also a trial that went out
+                self.stats.works |= state.waiting == 0;
+                self.sample(before, window);
+            }
+        }
+        if state.waiting == 0 {
+            self.moved = now;
+        }
+        let old = |passed: &Passed| micros_since(passed.at, now) >= window.micros;
+        while self.samples > 0 && old(&self.passed[0]) {
+            self.due = self.passed[0].number;
+            self.passed.copy_within(1.., 0);
+            self.samples -= 1;
+        }
+    }
+
+    /// The frames up to `sent` went out after `before`. One sample stands for a step, with the time of its first frame.
+    fn sample(&mut self, before: Instant, window: CopyWindow) {
+        let number = self.sent;
+        if let Some(last) = self.passed[..self.samples].last_mut()
+            && (micros_since(last.at, before) < window.micros / 4 || self.samples == SAMPLES)
+        {
+            last.number = number;
+            return;
+        }
+        let at = before.as_micros() as u32;
+        self.passed[self.samples] = Passed { number, at };
+        self.samples += 1;
+    }
+}
+
+/// What the sender knows of one bus, see [CopySender::health].
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub struct CanTxHealth {
+    /// False while its controller is off the bus or stuck, until a frame went out again.
+    pub works: bool,
+    /// How often its controller left the bus, wrapping.
+    pub times_off: u32,
+    /// Frames that went to other buses only, wrapping.
+    pub skipped: u32,
+    /// How often its waiting frames were taken back because it was stuck, wrapping.
+    pub cancelled: u32,
+}
+
+/// Where the frame being sent goes, for one bus, see [CopySender::offer].
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub enum Offer {
+    /// Queue it there. When the queue has no room, ask again after its next change.
+    Queue,
+    /// It does not go there: another bus has it.
+    Skip,
+    /// Ask again after the next change of any bus, or at the next look.
+    Wait,
+}
+
+/// Windows without a frame sent after which a bus with waiting frames counts as stuck, whatever the others did.
+const STUCK_WINDOWS: u32 = 4;
+/// Windows after which a bus that was out gets a frame for trial even when another one always has frames waiting.
+const RETRY_WINDOWS: u32 = 4;
+
+/// The sending side of redundant buses: on which of them each frame goes, and when a bus's waiting frames are taken
+/// back.
+///
+/// | Bus | What happens |
+/// |---|---|
+/// | left the bus | its driver dropped the frames; it gets none until it is back |
+/// | stuck: another one sent its oldest frame a window ago | its frames are taken back; it gets none |
+/// | all stuck | nothing is taken back early; the caller's send timeout ends it ([abandon](Self::abandon)) |
+/// | works again | one frame for trial, then all of them, once the others sent all that it missed |
+///
+/// The caller calls [look](Self::look) before anything else and at least at [next_look](Self::next_look), then
+/// [begin](Self::begin) for a frame and [offer](Self::offer) for each bus until none has to wait.
+pub struct CopySender<const BUSES: usize> {
+    window: CopyWindow,
+    /// The frame being sent, or the last one.
+    newest: Number,
+    looked: Instant,
+    buses: [TxBus; BUSES],
+}
+
+impl<const BUSES: usize> CopySender<BUSES> {
+    /// All buses are taken to work.
+    pub const fn new(window: CopyWindow) -> Self {
+        CopySender {
+            window,
+            newest: 0,
+            looked: Instant::from_micros(0),
+            buses: [const { TxBus::new() }; BUSES],
+        }
+    }
+
+    /// What is known of each bus.
+    pub fn health(&self) -> [CanTxHealth; BUSES] {
+        core::array::from_fn(|bus| self.buses[bus].stats)
+    }
+
+    /// Takes in the state of every queue at `now`. Cancel the waiting frames of each bus it says true for, right away.
+    #[must_use = "the frames of a stuck bus have to be cancelled"]
+    pub fn look(&mut self, now: Instant, states: [CanQueueState; BUSES]) -> [bool; BUSES] {
+        for (bus, state) in self.buses.iter_mut().zip(states) {
+            if state.times_off != bus.times_off {
+                bus.stats.times_off = state.times_off;
+            }
+            if state.times_off != bus.times_off || !state.on_bus {
+                bus.times_off = state.times_off;
+                if bus.part != Part::Out {
+                    bus.leave(now, self.newest);
+                }
+            }
+            bus.follow(state, self.looked, now, self.window);
+        }
+        self.looked = now;
+        core::array::from_fn(|index| {
+            let bus = &self.buses[index];
+            let oldest = bus.sent.wrapping_add(1);
+            let is_stuck = bus.part != Part::Out
+                && states[index].waiting > 0
+                && self
+                    .others(index)
+                    .any(|(_, other)| reached(other.due, oldest));
+            if is_stuck {
+                let bus = &mut self.buses[index];
+                bus.leave(now, self.newest);
+                bus.stats.cancelled = bus.stats.cancelled.wrapping_add(1);
+            }
+            is_stuck
+        })
+    }
+
+    /// The buses but `bus`, with their indexes.
+    fn others(&self, bus: usize) -> impl Iterator<Item = (usize, &TxBus)> {
+        let all = self.buses.iter().enumerate();
+        all.filter(move |(index, _)| *index != bus)
+    }
+
+    /// When to [look](Self::look) again with nothing else to do, None while no frame waits.
+    pub fn next_look(&self, now: Instant, states: [CanQueueState; BUSES]) -> Option<Instant> {
+        let waits = states.iter().any(|state| state.waiting > 0);
+        waits.then(|| now + self.window.step())
+    }
+
+    /// The next frame. A bus the last one was given up for without a decision missed it.
+    pub fn begin(&mut self, now: Instant) {
+        for bus in &mut self.buses {
+            if bus.last == self.newest {
+                continue;
+            }
+            if bus.part == Part::Full {
+                bus.stop(Part::Behind, now, self.newest);
+            }
+            bus.lacks = self.newest;
+        }
+        self.newest = self.newest.wrapping_add(1);
+    }
+
+    /// Whether the frame goes on `bus`. `is_taken` says that another bus got it already: only then it may be skipped.
+    pub fn offer(
+        &self,
+        bus: usize,
+        now: Instant,
+        states: [CanQueueState; BUSES],
+        is_taken: bool,
+    ) -> Offer {
+        let (index, bus, state) = (bus, &self.buses[bus], states[bus]);
+        if bus.part == Part::Full {
+            return Offer::Queue;
+        }
+        let or_skip = if is_taken { Offer::Skip } else { Offer::Wait };
+        if !state.on_bus || state.waiting > 0 {
+            return or_skip;
+        }
+        // every frame it lacks has to be out on the others, or this one would overtake them
+        let stuck_after = self.window.sender() * STUCK_WINDOWS;
+        let is_all_sent = self.others(index).all(|(index, other)| {
+            states[index].waiting == 0
+                || reached(other.sent, bus.lacks)
+                || now.saturating_duration_since(other.moved) >= stuck_after
+        });
+        if is_all_sent {
+            return Offer::Queue;
+        }
+        let retry =
+            now.saturating_duration_since(bus.out_since) >= self.window.sender() * RETRY_WINDOWS;
+        // a trial that went out
+        if bus.part == Part::Trial || retry {
+            Offer::Wait
+        } else {
+            or_skip
+        }
+    }
+
+    /// The frame was queued on `bus`.
+    pub fn queued(&mut self, bus: usize) {
+        let bus = &mut self.buses[bus];
+        bus.part = match bus.part {
+            Part::Out | Part::Behind => Part::Trial,
+            Part::Trial | Part::Full => Part::Full,
+        };
+        bus.stats.works |= bus.part == Part::Full;
+        bus.last = self.newest;
+        // its queue was empty when it was not in full part
+        if bus.part == Part::Trial {
+            bus.sent = self.newest.wrapping_sub(1);
+        }
+    }
+
+    /// The frame does not go on `bus`.
+    pub fn skipped(&mut self, bus: usize) {
+        let bus = &mut self.buses[bus];
+        bus.lacks = self.newest;
+        bus.stats.skipped = bus.stats.skipped.wrapping_add(1);
+        // a bus that is out for days stays behind the numbers of the others
+        if !reached(bus.sent, self.newest.wrapping_sub(FAR)) {
+            bus.sent = self.newest.wrapping_sub(FAR);
+            bus.due = bus.sent;
+        }
+    }
+
+    /// The driver of `bus` refused a frame: the bus is out.
+    pub fn refused(&mut self, bus: usize, now: Instant) {
+        self.buses[bus].leave(now, self.newest);
+    }
+
+    /// No bus sent anything within the send timeout: the caller cancels the waiting frames of all.
+    pub fn abandon(&mut self, now: Instant) {
+        for bus in &mut self.buses {
+            bus.leave(now, self.newest);
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "redundant_tests.rs"]
+mod tests;

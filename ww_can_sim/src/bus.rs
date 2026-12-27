@@ -75,8 +75,8 @@ pub struct Bus {
 pub(crate) struct Shared {
     medium: Mutex<Medium>,
     made_at: Instant,
-    /// Wakes the driver
-    wake: Arc<Notify>,
+    /// The buses that share its driver
+    group: Arc<Group>,
     /// Woken after every step of the bus and every change of a node
     changed: Notify,
 }
@@ -84,11 +84,53 @@ pub(crate) struct Shared {
 impl Drop for Shared {
     fn drop(&mut self) {
         // the driver sees that the bus is gone
-        self.wake.notify_one();
+        self.group.wake.notify_one();
+    }
+}
+
+/// Buses beside each other: one driver moves the clock for all of them
+struct Group {
+    buses: Mutex<Vec<Weak<Shared>>>,
+    /// Wakes the driver
+    wake: Notify,
+}
+
+impl Group {
+    /// The buses that still have handles.
+    fn alive(&self) -> Vec<Arc<Shared>> {
+        let mut buses = self.buses.lock().unwrap_or_else(PoisonError::into_inner);
+        buses.retain(|bus| bus.strong_count() > 0);
+        buses.iter().filter_map(Weak::upgrade).collect()
+    }
+
+    /// Does the next thing on the bus where it is due first, and says what to wait for after it.
+    fn step(&self) -> Option<Next> {
+        let buses = self.alive();
+        let made_at = buses.first()?.made_at;
+        let next = buses
+            .iter()
+            .filter_map(|bus| Some((bus.read(|medium| medium.next_due())?, bus)))
+            .min_by_key(|(due, _)| *due);
+        Some(match next {
+            None => Next::Change,
+            Some((due, bus)) => bus.step(due, made_at),
+        })
     }
 }
 
 impl Shared {
+    fn new(config: BusConfig, made_at: Instant, group: Arc<Group>) -> Arc<Self> {
+        let shared = Arc::new(Shared {
+            medium: Mutex::new(Medium::new(config)),
+            made_at,
+            group: group.clone(),
+            changed: Notify::new(),
+        });
+        let mut buses = group.buses.lock().unwrap_or_else(PoisonError::into_inner);
+        buses.push(Arc::downgrade(&shared));
+        shared
+    }
+
     pub(crate) fn read<T>(&self, use_medium: impl FnOnce(&mut Medium) -> T) -> T {
         let mut medium = self
             .medium
@@ -102,7 +144,7 @@ impl Shared {
         let now = self.made_at.elapsed();
         let result = self.read(|medium| change(medium, now));
         self.changed.notify_waiters();
-        self.wake.notify_one();
+        self.group.wake.notify_one();
         result
     }
 
@@ -117,31 +159,23 @@ impl Shared {
         let now = self.made_at.elapsed();
         self.lock_to_drop().detach(key, now);
         self.changed.notify_waiters();
-        self.wake.notify_one();
+        self.group.wake.notify_one();
     }
 
-    /// Does the next thing if it is due, and says what to wait for after it.
-    fn step(&self) -> Next {
-        let now = self.made_at.elapsed();
-        let next = self.read(|medium| match medium.next_due() {
-            None => Next::Change,
-            Some(due) if due <= now => {
-                medium.process(due);
-                Next::Settle
-            }
-            Some(due) if due - now > QUIET_TICKS_MIN * TIMER_TICK => {
-                Next::Quiet(self.made_at + due - QUIET_END_TICKS * TIMER_TICK)
-            }
-            Some(due) => {
-                let into_tick = now.as_nanos() % TIMER_TICK.as_nanos();
-                let tick = TIMER_TICK - Duration::from_nanos(into_tick as u64);
-                Next::Pass(tick.min(due - now))
-            }
-        });
-        if matches!(next, Next::Settle) {
+    /// Does what is due at `due` if it is time, and says what to wait for after it.
+    fn step(&self, due: Duration, made_at: Instant) -> Next {
+        let now = made_at.elapsed();
+        if due <= now {
+            self.read(|medium| medium.process(due));
             self.changed.notify_waiters();
+            return Next::Settle;
         }
-        next
+        if due - now > QUIET_TICKS_MIN * TIMER_TICK {
+            return Next::Quiet(made_at + due - QUIET_END_TICKS * TIMER_TICK);
+        }
+        let into_tick = now.as_nanos() % TIMER_TICK.as_nanos();
+        let tick = TIMER_TICK - Duration::from_nanos(into_tick as u64);
+        Next::Pass(tick.min(due - now))
     }
 }
 
@@ -176,28 +210,28 @@ impl Drop for Alarm<'_> {
     }
 }
 
-/// Wakes everyone who waits for the bus when the driver panics, so that they see it instead of waiting forever
-struct WakeOnPanic(Weak<Shared>);
+/// Wakes everyone who waits for a bus when the driver panics, so that they see it instead of waiting forever
+struct WakeOnPanic(Weak<Group>);
 
 impl Drop for WakeOnPanic {
     fn drop(&mut self) {
         if !std::thread::panicking() {
             return;
         }
-        if let Some(shared) = self.0.upgrade() {
+        for shared in self.0.upgrade().iter().flat_map(|group| group.alive()) {
             shared.lock_to_drop().wake_all();
             shared.changed.notify_waiters();
         }
     }
 }
 
-async fn drive(shared: Weak<Shared>, wake: Arc<Notify>) {
-    let _wake_on_panic = WakeOnPanic(shared.clone());
+async fn drive(group: Arc<Group>) {
+    let _wake_on_panic = WakeOnPanic(Arc::downgrade(&group));
     loop {
         for _ in 0..SETTLE_YIELDS {
             tokio::task::yield_now().await;
         }
-        let Some(next) = shared.upgrade().map(|shared| shared.step()) else {
+        let Some(next) = group.step() else {
             return;
         };
         match next {
@@ -205,9 +239,9 @@ async fn drive(shared: Weak<Shared>, wake: Arc<Notify>) {
             Next::Pass(time) => tokio::time::advance(time).await,
             Next::Quiet(until) => tokio::select! {
                 () = tokio::time::sleep_until(until) => {}
-                () = wake.notified() => {}
+                () = group.wake.notified() => {}
             },
-            Next::Change => wake.notified().await,
+            Next::Change => group.wake.notified().await,
         }
     }
 }
@@ -222,14 +256,20 @@ impl Bus {
         // an advance by nothing has no effect, but it panics right here when the clock is not paused
         let _pending = pin!(tokio::time::advance(Duration::ZERO))
             .poll(&mut Context::from_waker(Waker::noop()));
-        let wake = Arc::new(Notify::new());
-        let shared = Arc::new(Shared {
-            medium: Mutex::new(Medium::new(config)),
-            made_at: Instant::now(),
-            wake: wake.clone(),
-            changed: Notify::new(),
+        let group = Arc::new(Group {
+            buses: Mutex::new(Vec::new()),
+            wake: Notify::new(),
         });
-        tokio::spawn(drive(Arc::downgrade(&shared), wake));
+        let shared = Shared::new(config, Instant::now(), group.clone());
+        tokio::spawn(drive(group));
+        Self { shared }
+    }
+
+    /// Makes a second bus beside this one, for nodes that are on both. Both have the same clock, and what happens on them
+    /// happens in the order of its times; [Self::new] twice does not give that.
+    pub fn beside(&self, config: BusConfig) -> Self {
+        let group = self.shared.group.clone();
+        let shared = Shared::new(config, self.shared.made_at, group);
         Self { shared }
     }
 

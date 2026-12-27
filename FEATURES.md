@@ -1875,6 +1875,14 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   long each time up to 200 ms, before it returns to the bus, and starts at 10 ms again after a second without a fault.
   A firmware can set other waits. Checked with a shorted bus between two boards. See
   [Bus-off](docs/transport/can.md#bus-off).
+- 🧪 **TR-49 Redundant CAN** — A node sends every frame on two or more CAN buses and a receiver takes the first copy,
+  so a bus that breaks fails no call and nothing runs twice; no byte is added.
+  `ww_device::can::redundant::RedundantCan` (feature `redundant`) makes one driver of several, for sessions and
+  Chorus. Simulated with two and three buses. Two cost 9.9 KB of flash and 0.9 KB of RAM on a Cortex-M0+ at `fw-z`,
+  one bus nothing. Limit: a bus whose other traffic lets a node send nothing for several milliseconds counts as stuck,
+  and frames are lost when the last other bus breaks just then. Open: two boards on real buses, a test with Chorus
+  nodes, a host on a PC, blocking servers, a time leader on several buses, and a vote of three. See
+  `ww_link::can::redundant`, `tests/redundant_can`.
 - 🚧 **TR-7 UART** · `v0.5.x` — A host reaches a device over a serial line. `ww_framer::uart` makes packets of its
   bytes, COBS with a CRC-32, `ww_device::uart` serves one host, and `wire_weaver_client`'s `uart` feature opens a
   serial port. The hello has a frozen packet (`ww_link::hello::uart`), so a host that starts again connects at once.

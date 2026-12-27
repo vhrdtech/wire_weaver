@@ -129,6 +129,15 @@ impl Medium {
         self.sender_gone(key, now);
     }
 
+    pub(crate) fn set_connected(&mut self, key: NodeKey, connected: bool, now: Duration) {
+        if connected {
+            self.node(key).reconnect(now);
+        } else if !self.node(key).cut {
+            self.node(key).disconnect();
+            self.sender_gone(key, now);
+        }
+    }
+
     /// `key` stops driving the bus. A frame only it was sending ends there: the receivers see a stuff error after
     /// the sixth recessive bit. After the CRC the sender only sends recessive bits, so they get the frame all the
     /// same.
@@ -148,9 +157,9 @@ impl Medium {
     }
 
     /// Wakes everyone who waits for a change of a controller.
-    pub(crate) fn wake_all(&self) {
-        for node in self.nodes.values() {
-            node.changed.notify_waiters();
+    pub(crate) fn wake_all(&mut self) {
+        for node in self.nodes.values_mut() {
+            node.notify();
         }
     }
 
@@ -170,6 +179,7 @@ impl Medium {
     pub(crate) fn is_quiet(&self) -> bool {
         let waiting = |node: &Controller| {
             node.pending() > 0
+                && !node.cut
                 && (node.error_state() != ErrorState::BusOff || node.returning.is_some())
         };
         matches!(self.phase, Phase::Idle(_)) && !self.nodes.values().any(waiting)
@@ -242,7 +252,7 @@ impl Medium {
     }
 
     fn recover(&mut self, key: NodeKey, at: Duration) {
-        self.node(key).recovered();
+        self.node(key).recovered(at);
         self.record(at, Event::Recovered(key));
     }
 
@@ -277,9 +287,7 @@ impl Medium {
         let receivers = self
             .nodes
             .iter()
-            .filter(|(key, node)| {
-                node.error_state() != ErrorState::BusOff && !sending(key) && !gave_up.contains(key)
-            })
+            .filter(|(key, _)| self.is_on_bus(**key) && !sending(key) && !gave_up.contains(key))
             .map(|(key, _)| *key)
             .collect();
         let Some(first) = senders.first() else {
@@ -437,7 +445,7 @@ impl Medium {
 
     fn is_on_bus(&self, key: NodeKey) -> bool {
         let node = self.nodes.get(&key);
-        node.is_some_and(|node| node.error_state() != ErrorState::BusOff)
+        node.is_some_and(|node| !node.cut && node.error_state() != ErrorState::BusOff)
     }
 
     /// Hands a frame that got through to its receivers, the ones its fault names left out.

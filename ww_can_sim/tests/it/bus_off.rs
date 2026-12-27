@@ -1,6 +1,8 @@
 use std::time::Duration;
 
-use ww_can_sim::{BitRate, ErrorState, Event, Fault, Field, NodeConfig, Recovery};
+use ww_can_sim::{
+    BitRate, Bus, BusConfig, ErrorState, Event, Fault, Field, Frame, Id, NodeConfig, Recovery,
+};
 
 use crate::{attach, classic_bus, errors, frame, observer, payloads, sent};
 
@@ -104,4 +106,31 @@ async fn an_error_passive_node_lets_others_go_first() {
     bus.wait_idle().await;
     // the higher identifier gets the bus, because the other node waits 8 more bits after its own transmission
     assert_eq!(sent(&bus), [(other.key(), 2), (passive.key(), 1)]);
+}
+
+/// The interrupt of a driver that takes back what waits, and a frame taken back while on the wire.
+#[tokio::test(start_paused = true)]
+async fn cancelled_frames_are_not_sent_later() {
+    let bus = Bus::new(BusConfig::classic(BitRate::M1));
+    let host = bus.attach(NodeConfig::default());
+    let node = bus.attach(NodeConfig {
+        cancel_at_bus_off: true,
+        ..NodeConfig::default()
+    });
+    let frame = |n: u8| Frame::classic(Id::standard(0x10).unwrap(), &[n]).unwrap();
+    node.try_send(frame(1)).unwrap();
+    node.try_send(frame(2)).unwrap();
+    node.force_bus_off();
+    assert_eq!((node.waiting(), node.bus_offs()), (0, 1));
+    node.wait_error_state(ErrorState::Active).await;
+
+    // on the wire when it is cancelled: the attempt fails, and the frame isn't repeated
+    bus.inject(Fault::Error(Field::Data));
+    node.try_send(frame(3)).unwrap();
+    bus.sleep(Duration::from_micros(20)).await;
+    assert_eq!(node.abort_pending(), 0);
+    bus.wait_idle().await;
+    assert_eq!(node.waiting(), 0);
+    node.try_send(frame(4)).unwrap();
+    assert_eq!(host.recv().await.frame.data(), [4]);
 }

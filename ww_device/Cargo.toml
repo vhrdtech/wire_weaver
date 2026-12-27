@@ -54,6 +54,8 @@ client = ["dep:critical-section", "dep:ww_client_core"]
 client-streams = ["client", "dep:ww_stream", "ww_client_server/streams", "ww_stream/streams"]
 # urgent events that pass a split message on CAN: `CanSink::with_urgent` takes a queue of them (TR-35)
 urgent = ["dep:embassy-sync"]
+# one node on several CAN buses, `can::redundant` (TR-49)
+redundant = ["dep:embassy-sync"]
 # requests served by priority: `with_waiting` gives a server its queue (SRV-44)
 waiting = []
 # mount::ModelModule: a mount slot served from a model built at run time, on a host (alloc and std)

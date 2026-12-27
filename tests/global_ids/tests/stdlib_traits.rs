@@ -71,7 +71,8 @@ fn repository_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-/// Every package of this repository by name, the separate workspaces (`mcu/`, `examples_mcu/*`, ...) included.
+/// Every package of this repository by name, the separate workspaces (`mcu/`, `examples_mcu/*`, ...) included. Not a
+/// `*_stand_in`: an empty crate under the name of another repository's (`ww_indication`).
 fn repository_crates(dir: &Path, out: &mut BTreeMap<String, PathBuf>) {
     if let Some(name) = package_name(dir) {
         out.insert(name, dir.to_path_buf());
@@ -80,7 +81,11 @@ fn repository_crates(dir: &Path, out: &mut BTreeMap<String, PathBuf>) {
         let path = entry.unwrap().path();
         let skip = path.file_name().is_some_and(|n| {
             let n = n.to_string_lossy();
-            n.starts_with('.') || n == "target" || n == "site" || n == "node_modules"
+            n.starts_with('.')
+                || n == "target"
+                || n == "site"
+                || n == "node_modules"
+                || n.ends_with("_stand_in")
         });
         if path.is_dir() && !skip {
             repository_crates(&path, out);

@@ -1,0 +1,25 @@
+[package]
+name = "story_05_two_cables_api"
+version = "0.1.0"
+description = "API of story 05: the burn wires of the rover's avionics"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+# Wire version of the API (EVO-31): link setup decides on its line
+[package.metadata.wire_weaver]
+wire = "w1.0"
+
+[features]
+# build against std instead of no_std
+std = ["ww_api/std", "ww_si/std"]
+
+[dependencies]
+ww_api.workspace = true
+ww_si = { workspace = true, features = ["counting"] }
+
+[lints]
+workspace = true

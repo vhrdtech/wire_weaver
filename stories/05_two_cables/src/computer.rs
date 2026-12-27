@@ -3,11 +3,11 @@
 use std::io;
 
 use tokio::sync::{Mutex, mpsc};
+use wire_weaver_client::can::{CanFrame, CanInterface};
+use wire_weaver_client::{ClientConfig, Commander, WwClient};
 use ww_can_sim::{Bus, Crystal, Driver, Node};
 use ww_device::can::redundant::CopyWindow;
 use ww_device::can::{CanRx as _, CanTx as _};
-use wire_weaver_client::can::{CanFrame, CanInterface};
-use wire_weaver_client::{ClientConfig, Commander, WwClient};
 
 use crate::device::{BIT_RATE, Cables};
 
@@ -28,7 +28,7 @@ impl WwClient for AvionicsClient {
 
 mod api_client {
     wire_weaver::ww_codegen!(
-        crate::Avionics for crate::computer::AvionicsClient,
+        story_05_two_cables_api::Avionics for crate::computer::AvionicsClient,
         client = "std_client",
     );
 }

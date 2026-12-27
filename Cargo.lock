@@ -5192,7 +5192,9 @@ dependencies = [
 name = "story_05_two_cables"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
  "shrink_wrap",
+ "story_05_two_cables_api",
  "tokio",
  "wire_weaver",
  "wire_weaver_client",
@@ -5202,6 +5204,14 @@ dependencies = [
  "ww_device",
  "ww_framer",
  "ww_link",
+ "ww_si",
+]
+
+[[package]]
+name = "story_05_two_cables_api"
+version = "0.1.0"
+dependencies = [
+ "ww_api",
  "ww_si",
 ]
 

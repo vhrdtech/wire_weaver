@@ -18,7 +18,7 @@ use ww_si::Fixed;
 use ww_si::prefix::One;
 use ww_si::units::Item;
 
-use crate::BurnWire;
+use story_05_two_cables_api::BurnWire;
 
 /// The bit rate of every bus.
 pub(crate) const BIT_RATE: NonZeroU32 = NonZeroU32::new(1_000_000).expect("not zero");
@@ -60,7 +60,7 @@ impl Board {
 
 mod api_impl {
     wire_weaver::ww_codegen!(
-        crate::Avionics for super::Board,
+        story_05_two_cables_api::Avionics for super::Board,
         server = true, no_alloc = true, use_async = true,
         method_model = "_=immediate",
         property_model = "_=get_set",
@@ -84,7 +84,7 @@ impl WireWeaverAsyncApiBackend for Board {
     }
 
     fn version(&self) -> FullVersion<'_> {
-        crate::AVIONICS_FULL_GID
+        story_05_two_cables_api::AVIONICS_FULL_GID
     }
 }
 
@@ -114,8 +114,8 @@ pub(crate) async fn serve<const CABLES: usize>(
     let (mut frame, mut assembly) = ([0; 8], [0; 3 * MAX_MESSAGE + 8]);
     let (mut scratch, mut event_scratch) = ([0; MAX_MESSAGE], [0; MAX_MESSAGE]);
     let config = LinkConfig::new(
-        crate::AVIONICS_FULL_GID,
-        crate::AVIONICS_WIRE_VERSION,
+        story_05_two_cables_api::AVIONICS_FULL_GID,
+        story_05_two_cables_api::AVIONICS_WIRE_VERSION,
         api_impl::api_hash(),
         api_impl::image_facts(),
         ww_client_server::COMPACT_VERSION,

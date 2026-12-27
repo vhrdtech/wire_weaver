@@ -1,18 +1,16 @@
 //! The run of the story: the buses, the board, the rover's computer, and a cut in the middle of a command on each cable.
 
-use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Duration;
 
 use tokio::task::LocalSet;
-use ww_can_sim::{BitRate, Bus, BusConfig, Node, NodeConfig};
-use wire_weaver_client::WwClient;
 use wire_weaver_client::can::{CanBus, CanBusConfig};
+use ww_can_sim::{BitRate, Bus, BusConfig, Node, NodeConfig};
 use ww_link::can::CanNodeId;
 
-use crate::BurnWire;
 use crate::computer::{AvionicsClient, cable_port, run_cables};
 use crate::device::{Board, cables, serve};
+use story_05_two_cables_api::BurnWire;
 
 /// What happened, for the test and the printout.
 #[derive(Debug)]
@@ -46,11 +44,11 @@ fn controller(bus: &Bus) -> Node {
 /// # Errors
 ///
 /// A call failed. No cut should make one fail.
-pub async fn run<const CABLES: usize>() -> Result<Report<CABLES>, wire_weaver_client::Error> {
+pub async fn run<const CABLES: usize>() -> anyhow::Result<Report<CABLES>> {
     LocalSet::new().run_until(mission()).await
 }
 
-async fn mission<const CABLES: usize>() -> Result<Report<CABLES>, wire_weaver_client::Error> {
+async fn mission<const CABLES: usize>() -> anyhow::Result<Report<CABLES>> {
     let first = Bus::new(BusConfig::classic(BitRate::M1));
     let buses: [Bus; CABLES] = std::array::from_fn(|index| match index {
         0 => first.clone(),

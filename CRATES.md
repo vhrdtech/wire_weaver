@@ -264,6 +264,7 @@ This page lists the crates of the root workspace. The first table links each pub
 | [`stdlib_evolution`](tests/stdlib_evolution) | runtime | Checks ww_link, ww_client_server, ww_chorus, ww_timebase, ww_tap, ww_trace_context and the ww_base crates (from the checkout Cargo.lock pins) against its api_snapshots/ (TOOL-31, EVO-71): one test per crate, kept out of each crate's own Cargo.toml so a narrow feature-set test of theirs (ww_si, ww_numeric) never unifies with wire_weaver_evolution's own wide feature needs. |
 | [`stm32_dfu_host`](stm32_dfu_host) | runtime | Host for the STM32 system bootloader's USB DFU (DfuSe) in Rust on nusb: list, read the memory layout, erase, write with read-back verify, jump to flash |
 | [`story_05_two_cables`](stories/05_two_cables) | runtime | Story 05: a burn-wire command that arrives although one of two CAN cables breaks in the middle of it |
+| [`story_05_two_cables_api`](stories/05_two_cables/api) | runtime | API of story 05: the burn wires of the rover's avionics |
 | [`streams`](tests/streams) | runtime | Tests of streams_api's basic stream and sink dispatch: plain streams and sinks, user-defined item types, an array of streams, and sideband values. |
 | [`streams_api`](tests/streams_api) | runtime | Test API of tests/streams: plain streams and sinks, user-defined item types, an array of streams, and sideband values. |
 | [`streams_batched`](tests/streams_batched) | runtime | Batched streams end to end (API-41): plain, counted and reliable streams collected and sent as one Series per event. |

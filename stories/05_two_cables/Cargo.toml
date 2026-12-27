@@ -9,20 +9,14 @@ authors.workspace = true
 license.workspace = true
 repository.workspace = true
 
-# Wire version of the API (EVO-31): link setup decides on its line
-[package.metadata.wire_weaver]
-wire = "w1.0"
-
 [package.metadata.cargo-machete]
 # the code ww_codegen! generates names these
 ignored = ["shrink_wrap", "ww_client_server", "ww_si"]
 
-[features]
-default = ["std"]
-std = ["wire_weaver/std", "ww_api/std", "ww_si/std"]
-
 [dependencies]
+anyhow.workspace = true
 shrink_wrap.workspace = true
+story_05_two_cables_api = { workspace = true, features = ["std"] }
 tokio = { workspace = true, features = ["macros", "rt", "sync", "time", "test-util"] }
 wire_weaver = { workspace = true, features = ["std"] }
 wire_weaver_client = { workspace = true, features = ["can"] }

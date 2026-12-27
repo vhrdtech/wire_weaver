@@ -245,6 +245,7 @@ standalone_units = { layer = "runtime", no_std = true }
 stdlib_evolution = { layer = "runtime" }
 stm32_dfu_host = { layer = "runtime" }
 story_05_two_cables = { layer = "runtime" }
+story_05_two_cables_api = { layer = "runtime", no_std = true }
 streams = { layer = "runtime" }
 streams_api = { layer = "runtime" }
 streams_batched = { layer = "runtime" }
@@ -372,6 +373,7 @@ crates = [
     "global_paths_api",
     "skipped_dep_api",
     "skipped_root_api",
+    "story_05_two_cables_api",
     "wire_line_fixture_api",
     "ww_chorus_api",
     "ww_hub_api",

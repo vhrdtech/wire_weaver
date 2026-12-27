@@ -917,8 +917,8 @@ checksum = "dea2df4cf52843e0452895c455a1a2cfbb842a1e7329671acf418fdc53ed4c59"
 
 [[package]]
 name = "exact_units"
-version = "0.3.0"
-source = "git+https://github.com/romixlab/exact_units#919b2043bbc19311be92c978ebe823987fd3cd44"
+version = "0.3.1"
+source = "git+https://github.com/romixlab/exact_units#2f58c00103f91404724a47e54812498aabd316bf"
 dependencies = [
  "libm",
  "serde",
@@ -3499,7 +3499,7 @@ checksum = "1ffae5123b2d3fc086436f8834ae3ab053a283cfac8fe0a0b8eaae044768a4c4"
 [[package]]
 name = "ww_crc"
 version = "0.5.0"
-source = "git+https://github.com/vhrdtech/ww_base#a9f40e538b084b7366c70a894c7afc53e50a05d8"
+source = "git+https://github.com/vhrdtech/ww_base#d28e79e72bd0b9cebaecc7f25f62d4b0fb390ab8"
 dependencies = [
  "crc",
 ]
@@ -3507,7 +3507,7 @@ dependencies = [
 [[package]]
 name = "ww_error"
 version = "0.1.0"
-source = "git+https://github.com/vhrdtech/ww_base#a9f40e538b084b7366c70a894c7afc53e50a05d8"
+source = "git+https://github.com/vhrdtech/ww_base#d28e79e72bd0b9cebaecc7f25f62d4b0fb390ab8"
 dependencies = [
  "shrink_wrap",
  "ww_si",
@@ -3516,7 +3516,7 @@ dependencies = [
 [[package]]
 name = "ww_global"
 version = "0.2.0"
-source = "git+https://github.com/vhrdtech/ww_base#a9f40e538b084b7366c70a894c7afc53e50a05d8"
+source = "git+https://github.com/vhrdtech/ww_base#d28e79e72bd0b9cebaecc7f25f62d4b0fb390ab8"
 dependencies = [
  "convert_case",
  "serde_json",
@@ -3533,7 +3533,7 @@ dependencies = [
 [[package]]
 name = "ww_numeric"
 version = "0.3.0"
-source = "git+https://github.com/vhrdtech/ww_base#a9f40e538b084b7366c70a894c7afc53e50a05d8"
+source = "git+https://github.com/vhrdtech/ww_base#d28e79e72bd0b9cebaecc7f25f62d4b0fb390ab8"
 dependencies = [
  "serde",
  "shrink_wrap",
@@ -3557,7 +3557,7 @@ dependencies = [
 [[package]]
 name = "ww_si"
 version = "0.5.0"
-source = "git+https://github.com/vhrdtech/ww_base#a9f40e538b084b7366c70a894c7afc53e50a05d8"
+source = "git+https://github.com/vhrdtech/ww_base#d28e79e72bd0b9cebaecc7f25f62d4b0fb390ab8"
 dependencies = [
  "exact_units",
  "shrink_wrap",
@@ -3585,7 +3585,7 @@ dependencies = [
 [[package]]
 name = "ww_version"
 version = "0.2.0"
-source = "git+https://github.com/vhrdtech/ww_base#a9f40e538b084b7366c70a894c7afc53e50a05d8"
+source = "git+https://github.com/vhrdtech/ww_base#d28e79e72bd0b9cebaecc7f25f62d4b0fb390ab8"
 dependencies = [
  "hex",
  "semver",

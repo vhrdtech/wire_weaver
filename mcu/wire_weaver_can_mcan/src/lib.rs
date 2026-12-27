@@ -28,6 +28,8 @@
 //! - **Time.** With [McanCan::with_timestamps] received frames carry the time they started, and [on_interrupt] reads
 //!   when each marked frame started from the TX event FIFO, for [CanTx::take_tx_stamp]: the node follows its bus's time
 //!   and can be its leader.
+//! - **Waits.** With the feature `tx-waits`, `McanCan::with_tx_waits` measures how long each frame waited before it went
+//!   on the bus, by priority, for debugging a bus. Without the feature it takes no flash and no RAM.
 //! - **Changes while running.** [McanCan::reconfigure] takes the controller off the bus for a new node id's filters
 //!   or another bit rate, and back on it.
 //! - **Frames.** Classic or CAN FD, chosen once by [TxFormat]; received frames of both kinds are read.
@@ -38,6 +40,8 @@ mod received;
 #[cfg(feature = "redundant")]
 mod redundant;
 mod stamps;
+#[cfg(feature = "tx-waits")]
+mod waits;
 
 use core::cell::RefCell;
 use core::future::{Future, poll_fn};
@@ -61,6 +65,8 @@ pub use bus_off::{BusOffRecovery, GOOD_AFTER};
 pub use received::RxQueue;
 #[cfg(feature = "redundant")]
 pub use redundant::McanRedundantTx;
+#[cfg(feature = "tx-waits")]
+pub use waits::TxWaits;
 
 /// Takes the extended frames `filters` accept into RX FIFO 0 and rejects every other frame in the controller, so that
 /// the node is not interrupted by the traffic of others. The filters written before are dropped.
@@ -323,6 +329,9 @@ impl McanCan {
         let taken = put(State::Taken);
         #[cfg(feature = "redundant")]
         redundant::on_change(self.instance);
+        // config mode empties the TX event FIFO
+        #[cfg(feature = "tx-waits")]
+        stamps::read_events(self.instance);
         let mut can = match taken {
             State::Running(can) => match can.into_config_mode() {
                 Ok(can) => can,
@@ -336,6 +345,8 @@ impl McanCan {
             State::Stopped(can) => can,
             State::Taken => return Err(Error::OffBus),
         };
+        #[cfg(feature = "tx-waits")]
+        waits::dropped(self.instance);
         let result = f(&mut can);
         received::clear(self.instance);
         let back = match can.into_normal() {
@@ -442,6 +453,8 @@ impl McanCan {
             Ok(result) => result,
             Err(_) => {
                 self.lock(|can| can.cancel_pending());
+                #[cfg(feature = "tx-waits")]
+                waits::cancelled(self.instance);
                 Err(Error::SendTimeout)
             }
         }
@@ -460,13 +473,18 @@ impl CanTx for McanTx<'_> {
     /// send timeout, drops the frames in the FIFO and fails with [Error::SendTimeout].
     async fn send(&mut self, id: u32, data: &[u8], mark: Option<u8>) -> Result<(), Error> {
         let header = self.can.header(id, mark)?;
+        #[cfg(feature = "tx-waits")]
+        let mut call = waits::Call::new(self.can.instance, id, mark);
         self.can
             .send_with(|| {
                 let sent = self.can.lock(|can| -> Result<bool, Error> {
                     if can.tx_queue_is_full() {
                         return Ok(false);
                     }
+                    #[cfg(not(feature = "tx-waits"))]
                     can.transmit(header, data)?;
+                    #[cfg(feature = "tx-waits")]
+                    call.transmit(can, header, data)?;
                     Ok(true)
                 });
                 // a stopped controller takes no frame

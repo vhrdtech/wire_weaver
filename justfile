@@ -107,6 +107,7 @@ test-ecc-flash:
 test-can-mcan:
     cargo test -q -p wire_weaver_can_mcan --features h7,redundant
     cargo test -q -p wire_weaver_can_mcan --features g0,redundant
+    cargo test -q -p wire_weaver_can_mcan --features g0,redundant,tx-waits
 
 # ww_wasm's module ABI and both interpreters running the example images in a mount slot (SRV-85)
 [working-directory('ww_wasm')]
@@ -287,6 +288,8 @@ check-mcu:
     @cargo check -p ww_ecc_flash --features stm32h7 --target thumbv7em-none-eabihf
     @cargo check -p wire_weaver_can_mcan --features h7,defmt --target thumbv7em-none-eabihf
     @cargo check -p wire_weaver_can_mcan --features h7,redundant,defmt --target thumbv7em-none-eabihf
+    @cargo check -p wire_weaver_can_mcan --features h7,tx-waits,defmt --target thumbv7em-none-eabihf
+    @cargo check -p wire_weaver_can_mcan --features g0,redundant,tx-waits --target thumbv6m-none-eabi
 
 # cargo check and clippy the ww_wasm workspace (nightly: wasefire-interpreter) and the wasm module example, and
 # cargo check the client of a browser page (CLT-56)

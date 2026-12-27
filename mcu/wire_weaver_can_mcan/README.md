@@ -10,6 +10,8 @@ The interrupt moves received frames into an `RxQueue`, a `static` of the firmwar
 
 A node on two redundant buses turns on the feature `redundant` and takes the halves of each controller from `McanCan::split_redundant`. Its transmit half implements `ww_device::can::CanQueue`. When a controller goes bus-off, the interrupt drops the frames that wait in its TX FIFO, because the other bus delivers them. On a single bus they stay in the FIFO and go out after the recovery.
 
+The feature `tx-waits` helps to debug a bus. `McanCan::with_tx_waits` takes a `static` `TxWaits`, and `McanCan::tx_waits` then tells for each priority how long the frames waited before they went on the bus, which frame waited longest, and how many never went out. It needs `with_timestamps`. Without the feature the driver is the same as before.
+
 Choose the chip family with the `g0` or `h7` feature. Both interrupt vectors of the instance must call `wire_weaver_can_mcan::on_interrupt`. On an STM32G0, FDCAN1 and FDCAN2 share both vectors, so with both in use each handler calls it once per instance.
 
 The firmware `examples_mcu/nucleo_g0b1re/src/bin/can_blinky.rs` shows the whole setup on an STM32G0B1. The CAN transport page of the WireWeaver book explains the frame layout.

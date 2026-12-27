@@ -18,10 +18,13 @@ use crate::Counter;
 const QUEUED: usize = 4;
 
 /// The stamps of one instance.
-struct Stamps {
+pub(crate) struct Stamps {
     /// Where the events come from, and the clock to put them on. `None` without timestamps.
-    source: Option<(TxEventReader, Counter)>,
+    pub(crate) source: Option<(TxEventReader, Counter)>,
     queue: Queue,
+    /// The frames in the controller and how long each waited. With it every frame has a marker of the driver.
+    #[cfg(feature = "tx-waits")]
+    pub(crate) waits: Option<&'static mut crate::TxWaits>,
 }
 
 /// One per FDCAN instance (H7 has three). A static because the interrupt handler has nothing else to reach them
@@ -30,10 +33,12 @@ static STAMPS: [Mutex<CriticalSectionRawMutex, RefCell<Stamps>>; 3] = [const {
     Mutex::new(RefCell::new(Stamps {
         source: None,
         queue: Queue::new(),
+        #[cfg(feature = "tx-waits")]
+        waits: None,
     }))
 }; 3];
 
-fn with<R>(instance: FdCanInstance, f: impl FnOnce(&mut Stamps) -> R) -> R {
+pub(crate) fn with<R>(instance: FdCanInstance, f: impl FnOnce(&mut Stamps) -> R) -> R {
     STAMPS[instance as usize].lock(|stamps| f(&mut stamps.borrow_mut()))
 }
 
@@ -46,6 +51,8 @@ pub(crate) fn start(instance: FdCanInstance, mut reader: TxEventReader, counter:
         *stamps = Stamps {
             source: Some((reader, counter)),
             queue: Queue::new(),
+            #[cfg(feature = "tx-waits")]
+            waits: stamps.waits.take(),
         };
     });
 }
@@ -56,6 +63,8 @@ pub(crate) fn stop(instance: FdCanInstance) {
         *stamps = Stamps {
             source: None,
             queue: Queue::new(),
+            #[cfg(feature = "tx-waits")]
+            waits: None,
         };
     });
 }
@@ -74,10 +83,15 @@ pub(crate) fn read_events(instance: FdCanInstance) {
             match reader.take() {
                 Ok(Some(event)) => {
                     let (now, counter) = counter();
-                    stamps.queue.push(TxStamp {
+                    let stamp = TxStamp {
                         mark: event.marker,
                         started: instant_of(now, counter, event.timestamp),
-                    });
+                    };
+                    #[cfg(feature = "tx-waits")]
+                    let Some(stamp) = after_waits(&mut stamps.waits, stamp) else {
+                        continue;
+                    };
+                    stamps.queue.push(stamp);
                 }
                 Ok(None) => break,
                 // the layout has no such element: the event can't be read
@@ -87,10 +101,31 @@ pub(crate) fn read_events(instance: FdCanInstance) {
                 }
             }
         }
-        if reader.take_lost() {
+        let is_event_lost = reader.take_lost();
+        // the waits know whether the lost event was one of a marked frame
+        #[cfg(feature = "tx-waits")]
+        let is_event_lost = match &mut stamps.waits {
+            Some(waits) => {
+                let marks_lost = waits.take_marks_lost().get();
+                stamps.queue.lost = stamps.queue.lost.saturating_add(marks_lost);
+                false
+            }
+            None => is_event_lost,
+        };
+        if is_event_lost {
             stamps.queue.lose();
         }
     });
+}
+
+/// Counts the wait of the frame whose event this is, and gives its stamp the caller's mark back. `None` for a frame sent
+/// without one.
+#[cfg(feature = "tx-waits")]
+fn after_waits(waits: &mut Option<&'static mut crate::TxWaits>, stamp: TxStamp) -> Option<TxStamp> {
+    match waits {
+        Some(waits) => waits.started(stamp.mark, stamp.started),
+        None => Some(stamp),
+    }
 }
 
 /// The oldest stamp.

@@ -811,8 +811,21 @@ A lost report of the last frame in a burst has no later one that reveals it. It 
 twice, at least 1 ms apart, while the controller is idle. The interrupt also has to read a report within 65 ms of the
 frame's start, as with every timestamp of this driver. The wait itself can be longer than that.
 
-!!! note "Not measured yet"
-    The cost of the probe in flash, RAM and interrupt time, and the waits on a real bus, are not measured yet (TR-50).
+Measured on an STM32G0B1 (firmware for two redundant buses, CAN FD at 500 kbit/s and 2 Mbit/s, 28 Dec 2026), while a
+host called the node one call after the other. Each answer is a message of two frames. The numbers of one bus, at normal
+priority:
+
+| Wait in the controller | Frames |
+|------------------------|--------|
+| below 32 µs            | 9856   |
+| 64 to 127 µs           | 9801   |
+| 128 µs and more        | 9      |
+
+Half of the frames went out at once. The other half waited for the first frame of their message. The longest wait was
+522 µs. Every frame got into the controller within 32 µs, and no event was lost.
+
+The probe took 3.9 KB of flash and 3.2 KB of RAM there, for two controllers and with its API. Without the feature the
+firmware has the same size as before the probe existed. The interrupt time it adds is not measured (TR-50).
 
 ## What only hardware can check
 

@@ -11,7 +11,7 @@ use core::ptr::addr_of_mut;
 use core::future::poll_fn;
 use embassy_futures::select::{Either, Either4, select, select4};
 
-#[cfg(any(feature = "lifecycle", feature = "tiny-holds"))]
+#[cfg(any(feature = "lifecycle", feature = "tiny-engine"))]
 use crate::link::earliest;
 #[cfg(feature = "lifecycle")]
 use core::task::Poll;
@@ -180,7 +180,10 @@ enum ReadyKind {
     Urgent,
     Due,
     /// The action of the whole device goes on (SRV-118)
-    #[cfg_attr(not(any(feature = "lifecycle", feature = "tiny-holds")), expect(dead_code, reason = "made by it"))]
+    #[cfg_attr(
+        not(any(feature = "lifecycle", feature = "tiny-engine")),
+        expect(dead_code, reason = "made by it")
+    )]
     Device,
 }
 
@@ -707,6 +710,15 @@ impl<
         self,
         holds: &'static crate::tiny_holds::TinyHolds<PLACES>,
     ) -> Server<'a, Tx, Rx, C, M, N, crate::tiny_holds::WithTinyHolds<Q, PLACES>, H> {
+        self.with_tiny_engine(holds)
+    }
+
+    /// `with_tiny_holds` or `with_tiny_arms`, by `R`.
+    #[cfg(feature = "tiny-engine")]
+    pub fn with_tiny_engine<const PLACES: usize, R>(
+        self,
+        holds: &'static crate::tiny_holds::TinyHolds<PLACES>,
+    ) -> Server<'a, Tx, Rx, C, M, N, crate::tiny_holds::WithTinyHolds<Q, PLACES, R>, H> {
         Server {
             link: self.link,
             out: self.out,
@@ -719,6 +731,28 @@ impl<
             bus: self.bus,
             peers: self.peers,
         }
+    }
+
+    /// As `with_tiny_holds`, asked with the calls of `ww_arming::Arming`, which is the item `ITEM` of each level.
+    ///
+    /// # Panics
+    ///
+    /// When more than [SERVERS_MAX](crate::tiny_holds::SERVERS_MAX) servers have `holds`.
+    #[cfg(feature = "tiny-arms")]
+    pub fn with_tiny_arms<const PLACES: usize, const ITEM: u32>(
+        self,
+        holds: &'static crate::tiny_holds::TinyHolds<PLACES>,
+    ) -> Server<
+        'a,
+        Tx,
+        Rx,
+        C,
+        M,
+        N,
+        crate::tiny_holds::WithTinyHolds<Q, PLACES, crate::tiny_holds::ArmCalls<ITEM>>,
+        H,
+    > {
+        self.with_tiny_engine(holds)
     }
 
     /// Lets programs hold levels of the API (SRV-118) with `holds`, a `static` of the firmware that every server of
@@ -920,11 +954,11 @@ impl<
                 self.peers.transport_down(clock.now());
             }
             // a hold ends without the medium too (SRV-118)
-            #[cfg(any(feature = "lifecycle", feature = "tiny-holds"))]
+            #[cfg(any(feature = "lifecycle", feature = "tiny-engine"))]
             let holds = if Q::HOLDS { self.timed.wake() } else { None };
-            #[cfg(any(feature = "lifecycle", feature = "tiny-holds"))]
+            #[cfg(any(feature = "lifecycle", feature = "tiny-engine"))]
             let first = earliest(at, holds);
-            #[cfg(not(any(feature = "lifecycle", feature = "tiny-holds")))]
+            #[cfg(not(any(feature = "lifecycle", feature = "tiny-engine")))]
             let first = at;
             let due = async {
                 match first {
@@ -936,7 +970,7 @@ impl<
             return match select(self.rx.wait_connected(), due).await {
                 Either::First(()) => Ready(ReadyKind::TransportUp),
                 // one of the holds, or a change of them before `at` came
-                #[cfg(any(feature = "lifecycle", feature = "tiny-holds"))]
+                #[cfg(any(feature = "lifecycle", feature = "tiny-engine"))]
                 Either::Second(())
                     if Q::HOLDS
                         && at.is_none_or(|at| {
@@ -1871,7 +1905,7 @@ impl<
 }
 
 /// What happens to the whole device, with the small engine (SRV-118).
-#[cfg(feature = "tiny-holds")]
+#[cfg(feature = "tiny-engine")]
 impl<
     'a,
     Tx: MessageTx<Key = Rx::Key>,
@@ -1880,10 +1914,11 @@ impl<
     M: Copy,
     const N: usize,
     const PLACES: usize,
+    R: crate::tiny_holds::Asks,
     Q: TimedRequests,
     H: BusRequests<Rx::Key> + BusMedium<Rx::Key, Tx, Rx>,
     P: PeerCalls<Tx::Key, Tx::PeerState>,
-> Server<'a, Tx, Rx, C, M, N, crate::tiny_holds::WithTinyHolds<Q, PLACES>, H, P>
+> Server<'a, Tx, Rx, C, M, N, crate::tiny_holds::WithTinyHolds<Q, PLACES, R>, H, P>
 {
     /// The device started: writes the `start` values of every level, a parent's before its children's, and returns
     /// when they are written. Call it on one of the device's servers, before the loop and before any medium is up.
@@ -1915,7 +1950,7 @@ impl<
     }
 }
 
-#[cfg(any(feature = "lifecycle", feature = "tiny-holds"))]
+#[cfg(any(feature = "lifecycle", feature = "tiny-engine"))]
 impl<
     'a,
     Tx: MessageTx<Key = Rx::Key>,

@@ -5,7 +5,7 @@
 
 use crate::time::Instant;
 use wire_weaver::lifecycle::{Event, Levels};
-#[cfg(any(feature = "lifecycle", feature = "tiny-holds"))]
+#[cfg(any(feature = "lifecycle", feature = "tiny-engine"))]
 use wire_weaver::lifecycle::{Gate, Place};
 use wire_weaver::{ConnectionId, Priority};
 
@@ -171,7 +171,7 @@ pub struct Unanswered {
 }
 
 /// A write of the holds themselves, for the dispatcher.
-#[cfg(any(feature = "lifecycle", feature = "tiny-holds"))]
+#[cfg(any(feature = "lifecycle", feature = "tiny-engine"))]
 #[derive(Clone, Copy, Debug)]
 pub struct OwnWrite {
     /// The place whose value it is.
@@ -183,16 +183,16 @@ pub struct OwnWrite {
 }
 
 /// There is none without the feature `lifecycle`: an `Option` of it takes no space in the future of a server.
-#[cfg(not(any(feature = "lifecycle", feature = "tiny-holds")))]
+#[cfg(not(any(feature = "lifecycle", feature = "tiny-engine")))]
 #[derive(Clone, Copy, Debug)]
 pub enum OwnWrite {}
 
 impl OwnWrite {
     /// Length of the request.
     pub(crate) fn request_len(self) -> usize {
-        #[cfg(any(feature = "lifecycle", feature = "tiny-holds"))]
+        #[cfg(any(feature = "lifecycle", feature = "tiny-engine"))]
         return self.len;
-        #[cfg(not(any(feature = "lifecycle", feature = "tiny-holds")))]
+        #[cfg(not(any(feature = "lifecycle", feature = "tiny-engine")))]
         match self {}
     }
 }
@@ -201,14 +201,14 @@ impl OwnWrite {
 /// `lifecycle`.
 #[derive(Clone, Copy, Default)]
 pub struct OwnGate(
-    #[cfg(any(feature = "lifecycle", feature = "tiny-holds"))] pub(crate) Option<&'static Gate>,
+    #[cfg(any(feature = "lifecycle", feature = "tiny-engine"))] pub(crate) Option<&'static Gate>,
 );
 
 impl OwnGate {
     /// Whether an own write runs from now on.
     #[inline(always)]
     pub(crate) fn set_own(self, _on: bool) {
-        #[cfg(any(feature = "lifecycle", feature = "tiny-holds"))]
+        #[cfg(any(feature = "lifecycle", feature = "tiny-engine"))]
         if let Some(gate) = self.0 {
             gate.set_own(_on);
         }

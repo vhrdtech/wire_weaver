@@ -49,7 +49,7 @@ pub mod rtt;
 pub mod server;
 mod time;
 pub mod timed;
-#[cfg(feature = "tiny-holds")]
+#[cfg(feature = "tiny-engine")]
 pub mod tiny_holds;
 pub mod transport;
 pub mod uart;

@@ -47,6 +47,7 @@ members = [
     "ww_stream",
     "ww_tap",
     "ww_timebase",
+    "ww_arming",
     "ww_trace_context",
 ]
 
@@ -257,6 +258,7 @@ ww_plugin = { version = "0.1.0", path = "./ww_plugin" }
 ww_quantity = { version = "0.1.0", path = "./ww_quantity" }
 ww_self = { version = "0.3.0", path = "./ww_self", default-features = false }
 ww_tap = { version = "0.1.0", path = "./ww_tap", default-features = false }
+ww_arming = { version = "0.1.0", path = "./ww_arming", default-features = false }
 ww_timebase = { version = "0.1.0", path = "./ww_timebase", default-features = false }
 ww_trace_context = { version = "0.1.0", path = "./ww_trace_context", default-features = false }
 
@@ -323,6 +325,7 @@ keep_trying_api = { version = "0.1.0", path = "./tests/keep_trying_api" }
 keyed = { version = "0.1.0", path = "./tests/keyed" }
 keyed_api = { version = "0.1.0", path = "./tests/keyed_api" }
 large_messages_api = { version = "0.1.0", path = "./tests/large_messages_api" }
+tiny_arming_api = { version = "0.1.0", path = "./tests/tiny_arming_api", default-features = false }
 lifecycle_api = { version = "0.1.0", path = "./tests/lifecycle_api", default-features = false }
 local_socket = { version = "0.1.0", path = "./tests/local_socket" }
 local_socket_api = { version = "0.1.0", path = "./tests/local_socket_api" }

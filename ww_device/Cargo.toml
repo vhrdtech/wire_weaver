@@ -47,7 +47,10 @@ timed = ["ww_client_server/timed"]
 # holds on trait levels: `with_lifecycle` gives a server its table (SRV-118)
 lifecycle = ["ww_client_server/lifecycle", "ww_client_core?/lifecycle", "dep:embassy-sync"]
 # a trial: the same holds with a small engine, `with_tiny_holds` (SRV-118)
-tiny-holds = ["ww_client_server/lifecycle", "ww_client_core?/lifecycle", "dep:embassy-sync"]
+tiny-holds = ["tiny-engine", "ww_client_server/lifecycle", "ww_client_core?/lifecycle"]
+# a trial: that engine behind the trait `ww_arming::Arming` in every level, `with_tiny_arms` (SRV-118)
+tiny-arms = ["tiny-engine", "dep:ww_arming"]
+tiny-engine = ["ww_client_server/hold-terms", "dep:embassy-sync"]
 # the bus API on Data1: `with_chorus` gives a server its node (CBUS-3)
 chorus = ["dep:ww_chorus"]
 # the client for firmware: what `ww_codegen!(.., client = "embedded")` runs on (CLT-14)
@@ -62,6 +65,7 @@ waiting = []
 model = ["ww_self/std", "dep:ww_error", "ww_error/std"]
 
 [dependencies]
+ww_arming = { workspace = true, optional = true }
 # the slots of the async client
 critical-section = { workspace = true, optional = true }
 defmt = { workspace = true, optional = true }

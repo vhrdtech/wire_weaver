@@ -2159,6 +2159,7 @@ name = "flash_budget_api"
 version = "0.1.0"
 dependencies = [
  "ww_api",
+ "ww_arming",
  "ww_keyed",
  "ww_si",
 ]
@@ -5574,11 +5575,22 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9e1c906769ad99c88eaa54e728060edef082f8e358ff32030cb7c7d315e81109"
 
 [[package]]
+name = "tiny_arming_api"
+version = "0.1.0"
+dependencies = [
+ "lifecycle_api",
+ "ww_api",
+ "ww_arming",
+]
+
+[[package]]
 name = "tiny_holds"
 version = "0.1.0"
 dependencies = [
  "lifecycle_api",
+ "tiny_arming_api",
  "wire_weaver",
+ "ww_arming",
  "ww_client_server",
  "ww_device",
  "ww_si",
@@ -6632,6 +6644,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "ww_arming"
+version = "0.1.0"
+dependencies = [
+ "ww_api",
+ "ww_si",
+]
+
+[[package]]
 name = "ww_book"
 version = "0.25.0"
 dependencies = [
@@ -6808,6 +6828,7 @@ dependencies = [
  "shrink_wrap",
  "tokio",
  "wire_weaver",
+ "ww_arming",
  "ww_chorus",
  "ww_client_core",
  "ww_client_server",

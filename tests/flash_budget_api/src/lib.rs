@@ -25,6 +25,7 @@
 //! - [Outputs1] / [Outputs5] and [Held1] / [Held5] (SRV-118): levels with one output, without a declaration and with a
 //!   hold and a safe value: what holds cost once, what each level adds, and that no declaration costs nothing.
 //! - [Board3] / [HeldBoard3] (SRV-118): three such levels in an API that also observes and streams, for two servers.
+//! - [ArmedBoard3] (SRV-118, a trial): [HeldBoard3] with the trait `ww_arming::Arming` in each level.
 //!
 //! Every resource of the first four kinds uses the same types, so their serdes is paid once, in [BaseOnly]: the
 //! differences are the dispatcher's own bytes per resource. `Typed*` adds each resource's serdes, `MaxLenBounds*`
@@ -867,6 +868,50 @@ pub trait HeldBoard3 {
     ww_impl!(o0: HeldOutput);
     ww_impl!(o1: HeldOutput);
     ww_impl!(o2: HeldOutput);
+    property!(ro+observe level: i32);
+    stream!(readings: Reading);
+}
+
+/// [HeldOutput] that a program arms with ordinary calls instead of the requests of holds: a trial.
+#[ww_trait]
+#[lifecycle(hold = required, time = "500 ms")]
+#[effect(actuate)]
+pub trait ArmedOutput {
+    /// Who watches the output
+    ww_impl!(arming: ww_arming::Arming);
+    /// Whether the output is on
+    #[safe(false)]
+    property!(rw on: bool);
+}
+
+/// [HeldBoard3] with [ArmedOutput].
+#[ww_api_root]
+pub trait ArmedBoard3 {
+    ww_impl!(o0: ArmedOutput);
+    ww_impl!(o1: ArmedOutput);
+    ww_impl!(o2: ArmedOutput);
+    property!(ro+observe level: i32);
+    stream!(readings: Reading);
+}
+
+/// [ArmedOutput] without the state.
+#[ww_trait]
+#[lifecycle(hold = required, time = "500 ms")]
+#[effect(actuate)]
+pub trait CalledOutput {
+    /// Who watches the output
+    ww_impl!(arming: ww_arming::ArmingCalls);
+    /// Whether the output is on
+    #[safe(false)]
+    property!(rw on: bool);
+}
+
+/// [HeldBoard3] with [CalledOutput].
+#[ww_api_root]
+pub trait CalledBoard3 {
+    ww_impl!(o0: CalledOutput);
+    ww_impl!(o1: CalledOutput);
+    ww_impl!(o2: CalledOutput);
     property!(ro+observe level: i32);
     stream!(readings: Reading);
 }

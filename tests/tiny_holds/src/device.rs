@@ -1,7 +1,8 @@
 //! A device with two servers on one table of holds, on a clock set by hand. Hosts put whole messages into a queue.
 
-use crate::machine::{AsyncMachine, MachineHolds, async_impl};
+use crate::machine::{Machine, MachineHolds, PLACES};
 use crate::requests::{Answer, EPOCH_MS, setup};
+use crate::shape::{Outcome, Shape};
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::pin::pin;
@@ -171,11 +172,11 @@ pub fn leak<T>(value: T) -> &'static mut T {
     Box::leak(Box::new(value))
 }
 
-pub fn config() -> LinkConfig<'static> {
+pub fn config<S: Shape>() -> LinkConfig<'static> {
     let mut config = LinkConfig::new(
-        lifecycle_api::MACHINE_FULL_GID,
-        lifecycle_api::MACHINE_WIRE_VERSION,
-        async_impl::api_hash(),
+        S::API,
+        S::WIRE,
+        S::Async::api_hash(),
         Default::default(),
         ww_client_server::COMPACT_VERSION,
     );
@@ -187,10 +188,13 @@ pub fn config() -> LinkConfig<'static> {
 
 type Shared = Box<dyn Fn() -> SharedTime>;
 type Queues = Waiting<'static, Timed<'static, Shared, 4, 256>, 8, 512>;
-type TestServer =
-    Server<'static, Tx, Rx, HandClock, (), 2, WithTinyHolds<Queues, { async_impl::PLACES }>>;
+type TestServer<A> = Server<'static, Tx, Rx, HandClock, (), 2, WithTinyHolds<Queues, PLACES, A>>;
 
-fn server(wire: &SharedWire, clock: &HandClock, holds: &'static MachineHolds) -> TestServer {
+fn server<S: Shape>(
+    wire: &SharedWire,
+    clock: &HandClock,
+    holds: &'static MachineHolds,
+) -> TestServer<S::Asks> {
     let tx = Tx {
         wire: wire.clone(),
         clock: clock.clone(),
@@ -205,27 +209,27 @@ fn server(wire: &SharedWire, clock: &HandClock, holds: &'static MachineHolds) ->
         Box::new(move || SharedTime::Locked(UnixMicros::from_raw((EPOCH_MS + time.ms()) * 1000)));
     let (scratch, events) = (leak([0; 512]), leak([0; 512]));
     let server: Server<'static, Tx, Rx, HandClock, (), 2, NoTimed> =
-        Server::new(config(), tx, rx, clock.clone(), scratch, events).with_sessions::<2>();
+        Server::new(config::<S>(), tx, rx, clock.clone(), scratch, events).with_sessions::<2>();
     server
         .with_timed(leak(AtQueue::<4, 256>::new()), shared)
         .with_waiting(leak(RequestQueue::<8, 512>::new()))
-        .with_tiny_holds(holds)
+        .with_tiny_engine(holds)
 }
 
 /// Which of the device's servers, and which host on its medium.
 #[derive(Clone, Copy)]
 pub struct Host(pub usize, pub u8);
 
-pub struct Device {
-    servers: [TestServer; 2],
+pub struct Device<S: Shape> {
+    servers: [TestServer<S::Asks>; 2],
     pub wires: [SharedWire; 2],
-    pub machine: AsyncMachine,
+    pub machine: S::Async,
     pub holds: &'static MachineHolds,
     pub clock: HandClock,
     seq: u32,
 }
 
-impl Device {
+impl<S: Shape> Device<S> {
     /// A device out of reset, its outputs at their start values and both media up.
     pub fn new() -> Self {
         let mut device = Self::before_start();
@@ -239,15 +243,15 @@ impl Device {
     }
 
     pub fn before_start() -> Self {
-        let holds: &'static MachineHolds = leak(MachineHolds::new(async_impl::NESTED));
+        let holds: &'static MachineHolds = leak(MachineHolds::new(S::Async::NESTED));
         let (wires, clock) = (<[SharedWire; 2]>::default(), HandClock::new());
         Device {
             servers: [
-                server(&wires[0], &clock, holds),
-                server(&wires[1], &clock, holds),
+                server::<S>(&wires[0], &clock, holds),
+                server::<S>(&wires[1], &clock, holds),
             ],
             wires,
-            machine: AsyncMachine::new(holds),
+            machine: S::Async::new(holds),
             holds,
             clock,
             seq: 0,
@@ -314,7 +318,7 @@ impl Device {
     }
 
     pub fn connect(&mut self, host: Host) {
-        for message in setup(host.1) {
+        for message in setup::<S>(host.1) {
             self.push(host, &message);
         }
         assert!(self.run().contains(&LinkEvent::Up));
@@ -329,8 +333,19 @@ impl Device {
     }
 
     #[track_caller]
-    pub fn hold(&mut self, host: Host, at: &[u32], op: &HoldOp<'_>) -> Answer {
-        self.ask(host, |seq| crate::requests::hold(seq, at, op))
+    pub fn hold(&mut self, host: Host, level: &[u32], op: &HoldOp<'_>) -> Outcome {
+        let seq = self.queue(host, |seq| S::hold(seq, level, op));
+        self.run();
+        self.outcome(host, seq, level, op)
+    }
+
+    /// What the program learns from the answer to its `op`.
+    #[track_caller]
+    pub fn outcome(&mut self, host: Host, seq: u32, level: &[u32], op: &HoldOp<'_>) -> Outcome {
+        let answer = self.answer(host, seq);
+        let state = S::state(0, level)
+            .map(|_| self.ask(host, |seq| S::state(seq, level).expect("as before")));
+        S::outcome(op, answer, state)
     }
 
     #[track_caller]

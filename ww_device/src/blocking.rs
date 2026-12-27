@@ -273,10 +273,46 @@ impl<'a, P: PacketSink, M: Copy, Q, H, S: Senders, const N: usize> Server<'a, P,
     where
         Q: TimedRequests,
     {
+        self.with_tiny_engine(holds)
+    }
+
+    /// `with_tiny_holds` or `with_tiny_arms`, by `R`.
+    #[cfg(feature = "tiny-engine")]
+    pub fn with_tiny_engine<const PLACES: usize, R>(
+        self,
+        holds: &'static crate::tiny_holds::TinyHolds<PLACES>,
+    ) -> Server<'a, P, M, crate::tiny_holds::WithTinyHolds<Q, PLACES, R>, H, S, N>
+    where
+        Q: TimedRequests,
+    {
         self.change(|medium, timed, bus| {
             let timed = crate::tiny_holds::WithTinyHolds::new(holds, timed);
             (medium, timed, bus)
         })
+    }
+
+    /// As `with_tiny_holds`, asked with the calls of `ww_arming::Arming`, which is the item `ITEM` of each level.
+    ///
+    /// # Panics
+    ///
+    /// When more than [SERVERS_MAX](crate::tiny_holds::SERVERS_MAX) servers have `holds`.
+    #[cfg(feature = "tiny-arms")]
+    pub fn with_tiny_arms<const PLACES: usize, const ITEM: u32>(
+        self,
+        holds: &'static crate::tiny_holds::TinyHolds<PLACES>,
+    ) -> Server<
+        'a,
+        P,
+        M,
+        crate::tiny_holds::WithTinyHolds<Q, PLACES, crate::tiny_holds::ArmCalls<ITEM>>,
+        H,
+        S,
+        N,
+    >
+    where
+        Q: TimedRequests,
+    {
+        self.with_tiny_engine(holds)
     }
 
     /// Lets programs hold levels of the API (SRV-118) with `holds`, a `static` of the firmware that every server of
@@ -738,10 +774,11 @@ where
     }
 }
 
-#[cfg(feature = "tiny-holds")]
-impl<'a, P, M, Q, H, S, const N: usize, const PLACES: usize>
-    Server<'a, P, M, crate::tiny_holds::WithTinyHolds<Q, PLACES>, H, S, N>
+#[cfg(feature = "tiny-engine")]
+impl<'a, P, M, Q, R, H, S, const N: usize, const PLACES: usize>
+    Server<'a, P, M, crate::tiny_holds::WithTinyHolds<Q, PLACES, R>, H, S, N>
 where
+    R: crate::tiny_holds::Asks,
     P: SwitchTo<S::Host>,
     M: Copy,
     Q: TimedRequests,
@@ -779,7 +816,7 @@ where
     }
 }
 
-#[cfg(any(feature = "lifecycle", feature = "tiny-holds"))]
+#[cfg(any(feature = "lifecycle", feature = "tiny-engine"))]
 impl<'a, P, M, Q, H, S, const N: usize> Server<'a, P, M, Q, H, S, N>
 where
     P: SwitchTo<S::Host>,
@@ -1057,7 +1094,10 @@ struct Scratch<'s> {
 enum Arrived<'m, K> {
     Nothing,
     /// Nothing, and only the action of the whole device goes on (SRV-118).
-    #[cfg_attr(not(any(feature = "lifecycle", feature = "tiny-holds")), expect(dead_code, reason = "of the holds"))]
+    #[cfg_attr(
+        not(any(feature = "lifecycle", feature = "tiny-engine")),
+        expect(dead_code, reason = "of the holds")
+    )]
     Device,
     /// A request of the session.
     Request(&'m [u8]),

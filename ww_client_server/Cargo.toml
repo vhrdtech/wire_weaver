@@ -33,7 +33,9 @@ streams = []
 # requests that run at a shared time (RequestKind::At) and the device's queue of them, `timed::AtQueue`
 timed = []
 # holds on trait levels (RequestKind::Hold): what a program tells a device it is in charge of
-lifecycle = []
+lifecycle = ["hold-terms"]
+# the types of holds without the request kind that asks for them: a trial (SRV-118)
+hold-terms = []
 
 [dependencies]
 wire_weaver.workspace = true

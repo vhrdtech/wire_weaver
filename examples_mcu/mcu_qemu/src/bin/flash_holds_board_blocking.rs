@@ -45,7 +45,7 @@ static HOLDS: ww_device::lifecycle::Holds<
     },
 > = ww_device::lifecycle::Holds::new();
 
-#[cfg(feature = "holds-tiny")]
+#[cfg(any(feature = "holds-tiny", feature = "holds-arms"))]
 static HOLDS: ww_device::tiny_holds::TinyHolds<{ api_impl::PLACES }> =
     ww_device::tiny_holds::TinyHolds::new(api_impl::NESTED);
 
@@ -98,6 +98,9 @@ fn show_holds(now: Instant) {
 /// The outputs and what they are observed with; the pins are opaque.
 struct Board {
     observe: &'static mut api_impl::ObserveState,
+    /// The name of a holder in an answer
+    #[cfg(feature = "holds-arms")]
+    name: [u8; ww_device::tiny_holds::WHO_LEN_MAX],
 }
 
 mod api_impl {
@@ -110,7 +113,12 @@ mod api_impl {
         medium = "u8",
         holds = false,
     );
-    #[cfg(not(any(feature = "holds-declared", feature = "holds-tiny", feature = "holds-false")))]
+    #[cfg(not(any(
+        feature = "holds-declared",
+        feature = "holds-tiny",
+        feature = "holds-arms",
+        feature = "holds-false"
+    )))]
     wire_weaver::ww_codegen!(
         flash_budget_api :: Board3 for super::Board,
         server = true, no_alloc = true, use_async = false,
@@ -122,6 +130,24 @@ mod api_impl {
     wire_weaver::ww_codegen!(
         flash_budget_api :: HeldBoard3 for super::Board,
         server = true, no_alloc = true, use_async = false,
+        property_model = "_=get_set",
+        introspect = "no_docs",
+        medium = "u8",
+    );
+    #[cfg(all(feature = "holds-arms", not(feature = "holds-arms-no-state")))]
+    wire_weaver::ww_codegen!(
+        flash_budget_api :: ArmedBoard3 for super::Board,
+        server = true, no_alloc = true, use_async = false,
+        method_model = "_=immediate",
+        property_model = "_=get_set",
+        introspect = "no_docs",
+        medium = "u8",
+    );
+    #[cfg(feature = "holds-arms-no-state")]
+    wire_weaver::ww_codegen!(
+        flash_budget_api :: CalledBoard3 for super::Board,
+        server = true, no_alloc = true, use_async = false,
+        method_model = "_=immediate",
         property_model = "_=get_set",
         introspect = "no_docs",
         medium = "u8",
@@ -145,6 +171,61 @@ macro_rules! outputs {
             Value(black_box(false))
         }
     )*};
+}
+
+/// The handlers of `Arming` in each level: what a code generator that binds the trait to the table would write.
+#[cfg(feature = "holds-arms")]
+macro_rules! arming {
+    ($($place:literal $arm:ident $disarm:ident $state:ident $changed:ident),*) => {
+        $(
+            #[inline(always)]
+            fn $arm(
+                &mut self,
+                _cx: &mut Context<'_, impl BlockingEventOut, u8>,
+                id: ww_arming::ArmId,
+                take: Option<ww_arming::Take<'_>>,
+            ) -> RpcResult<Result<ww_client_server::ww_si::Millis<UNib32>, CommonError<'_>>> {
+                RpcResult::Ready(HOLDS.arm(wire_weaver::lifecycle::Place::new($place), id, take, &mut self.name))
+            }
+
+            #[inline(always)]
+            fn $disarm(
+                &mut self,
+                _cx: &mut Context<'_, impl BlockingEventOut, u8>,
+                id: ww_arming::ArmId,
+                how: ww_arming::End,
+            ) -> RpcResult<Result<(), CommonError<'_>>> {
+                RpcResult::Ready(HOLDS.disarm(wire_weaver::lifecycle::Place::new($place), id, how))
+            }
+
+            #[cfg(not(feature = "holds-arms-no-state"))]
+            #[inline(always)]
+            fn $state(
+                &mut self,
+                _cx: &mut Context<'_, impl BlockingEventOut, u8>,
+            ) -> GetResult<ww_arming::ArmState<'_>, CommonError<'_>> {
+                Value(HOLDS.state(wire_weaver::lifecycle::Place::new($place), &mut self.name))
+            }
+        )*
+
+        /// Tells the observers of the states what changed.
+        #[cfg(not(feature = "holds-arms-no-state"))]
+        fn mark_states(&mut self) {
+            let changed = HOLDS.take_changed();
+            $(if changed & (1 << $place) != 0 {
+                self.$changed();
+            })*
+        }
+    };
+}
+
+#[cfg(feature = "holds-arms")]
+impl Board {
+    arming!(
+        0 o0_arming_arm o0_arming_disarm get_o0_arming_state mark_changed_o0_arming_state,
+        1 o1_arming_arm o1_arming_disarm get_o1_arming_state mark_changed_o1_arming_state,
+        2 o2_arming_arm o2_arming_disarm get_o2_arming_state mark_changed_o2_arming_state
+    );
 }
 
 impl Board {
@@ -181,7 +262,11 @@ impl Board {
         self.observe
     }
 
-    #[cfg(any(feature = "holds-declared", feature = "holds-tiny"))]
+    #[cfg(any(
+        feature = "holds-declared",
+        feature = "holds-tiny",
+        feature = "holds-arms"
+    ))]
     fn lifecycle_gate(&self) -> &wire_weaver::lifecycle::Gate {
         HOLDS.gate()
     }
@@ -205,7 +290,11 @@ impl WireWeaverApiBackend for Board {
         flash_budget_api::FLOOR_FULL_GID
     }
 
-    #[cfg(any(feature = "holds-declared", feature = "holds-tiny"))]
+    #[cfg(any(
+        feature = "holds-declared",
+        feature = "holds-tiny",
+        feature = "holds-arms"
+    ))]
     fn levels(&mut self) -> Option<&mut dyn wire_weaver::lifecycle::Levels> {
         Some(self)
     }
@@ -257,6 +346,8 @@ fn main() -> ! {
         ConstStaticCell::new([0; MESSAGE_LEN_MAX]);
     let mut board = Board {
         observe: api_impl::ObserveState::init(OBSERVE.uninit(), ObserveLimits::DEFAULT),
+        #[cfg(feature = "holds-arms")]
+        name: Default::default(),
     };
     let server = blocking::Server::new(
         config(),
@@ -271,9 +362,15 @@ fn main() -> ! {
     let server = server.with_lifecycle(&HOLDS);
     #[cfg(feature = "holds-tiny")]
     let server = server.with_tiny_holds(&HOLDS);
+    #[cfg(feature = "holds-arms")]
+    let server = server.with_tiny_arms::<_, 0>(&HOLDS);
     let mut server = server;
     let now = || Instant::from_micros(black_box(0));
-    #[cfg(any(feature = "holds-declared", feature = "holds-tiny"))]
+    #[cfg(any(
+        feature = "holds-declared",
+        feature = "holds-tiny",
+        feature = "holds-arms"
+    ))]
     {
         use wire_weaver::lifecycle::{ResetCause, Start};
         let start = Start {
@@ -295,6 +392,8 @@ fn main() -> ! {
         black_box(server.poll_timeout());
         black_box(server.timed_timeout());
         black_box(board.observe.next_wake(now.as_micros()));
+        #[cfg(all(feature = "holds-arms", not(feature = "holds-arms-no-state")))]
+        board.mark_states();
         #[cfg(feature = "holds-shown")]
         show_holds(now);
         let reading = flash_budget_api::Reading(black_box(1));

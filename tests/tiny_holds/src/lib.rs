@@ -1,4 +1,4 @@
-//! Tests of the small engine for holds on trait levels (SRV-118).
+//! Tests of the small engine for holds on trait levels, asked for in two ways (SRV-118).
 
 #[cfg(test)]
 mod blocking_tests;
@@ -10,3 +10,5 @@ mod engine_tests;
 mod machine;
 #[cfg(test)]
 mod requests;
+#[cfg(test)]
+mod shape;

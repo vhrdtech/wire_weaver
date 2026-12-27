@@ -30,18 +30,22 @@
 //! All servers with the table run at one priority on one core, as with the full engine.
 
 use core::cell::RefCell;
+use core::marker::PhantomData;
 
 use embassy_sync::blocking_mutex::CriticalSectionMutex;
 use wire_weaver::ConnectionId;
 use wire_weaver::lifecycle::{Event, Gate, HoldRule, Instant, Level, Levels, Place, Step};
-use wire_weaver::shrink_wrap::{
-    DeserializeShrinkWrap, Error as ShrinkWrapError, RefVec, UNib32, UVlq32,
-};
+#[cfg(feature = "tiny-arms")]
+use wire_weaver::prelude::{CommonError, Detail};
+use wire_weaver::shrink_wrap::{DeserializeShrinkWrap, Error as ShrinkWrapError, UNib32};
+#[cfg(feature = "tiny-holds")]
+use wire_weaver::shrink_wrap::{RefVec, UVlq32};
 use ww_client_server::builder::{PlainKind, write_request};
 use ww_client_server::hold::{
-    HOLD_TIME_MIN, HoldEnd, HoldEvent, HoldGranted, HoldOp, HoldProgress, HoldRecord, HoldRefusal,
-    HoldState, HoldToken, ItemCount, WithoutHost, ser_answer,
+    HOLD_TIME_MIN, HoldEnd, HoldEvent, HoldProgress, HoldRefusal, HoldToken, WithoutHost,
 };
+#[cfg(feature = "tiny-holds")]
+use ww_client_server::hold::{HoldGranted, HoldOp, HoldRecord, HoldState, ItemCount, ser_answer};
 use ww_client_server::util::{Reply, read_reply, ser_err_event};
 use ww_client_server::{PathKind, Request, RequestKind, ResourceIndex};
 
@@ -90,6 +94,10 @@ struct Table<const PLACES: usize> {
     actions: u32,
     /// The device is going down: the levels stay closed after their action
     closed: bool,
+    /// When the request that is served now arrived, and at which server
+    served: (Instant, u8),
+    /// Places whose state changed since [TinyHolds::take_changed]
+    changed: u32,
     /// What the whole device acts for, in the places with [HoldEvent::GoingDown] and [HoldEvent::Start]
     device: Option<Event>,
 }
@@ -166,6 +174,7 @@ impl Slot {
         keep_going: false,
     };
 
+    #[cfg(feature = "tiny-holds")]
     fn who(&self) -> &str {
         let who = self.who.get(..self.who_len.into()).unwrap_or_default();
         core::str::from_utf8(who).unwrap_or_default()
@@ -196,6 +205,7 @@ impl Slot {
         self.late = 0;
     }
 
+    #[cfg(feature = "tiny-holds")]
     fn record(&self, now: Instant) -> HoldRecord<'_> {
         let ago = now.as_micros().saturating_sub(self.at.as_micros()) / 1000;
         HoldRecord {
@@ -258,6 +268,8 @@ impl<const PLACES: usize> TinyHolds<PLACES> {
                 links: 0,
                 actions: 0,
                 closed: false,
+                served: (Instant::from_micros(0), 0),
+                changed: 0,
                 device: None,
             })),
         }
@@ -293,7 +305,8 @@ impl<const PLACES: usize> TinyHolds<PLACES> {
 
     /// Tells the gate what is held and what acts. A place is held until its action is over: a request that would reset
     /// the device waits for the safe state.
-    fn mark(&self, table: &Table<PLACES>) {
+    fn mark(&self, table: &mut Table<PLACES>, number: usize) {
+        table.changed |= bit(number);
         let (mut held, mut acting) = (0, 0);
         for (number, slot) in table.slots.iter().enumerate() {
             if slot.phase == Phase::Acting {
@@ -338,7 +351,7 @@ impl<const PLACES: usize> TinyHolds<PLACES> {
                 *drop |= bit(number);
             }
         }
-        self.mark(table);
+        self.mark(table, number);
     }
 
     /// Takes the place for `token`, or refreshes its hold.
@@ -370,7 +383,7 @@ impl<const PLACES: usize> TinyHolds<PLACES> {
             slot.phase = Phase::Held;
             slot.fed(now, link);
             let time = slot.time;
-            self.mark(table);
+            self.mark(table, number);
             Answer::Granted(time)
         })
     }
@@ -418,6 +431,7 @@ impl<const PLACES: usize> TinyHolds<PLACES> {
         })
     }
 
+    #[cfg(feature = "tiny-holds")]
     fn ser<'s>(
         &self,
         answer: &Answer,
@@ -454,7 +468,8 @@ impl<const PLACES: usize> TinyHolds<PLACES> {
     }
 
     /// Answers a request for a hold, `None` for any other one.
-    fn arrived<'s>(
+    #[cfg(feature = "tiny-holds")]
+    fn answer<'s>(
         &self,
         request: &[u8],
         at: (Instant, u8),
@@ -636,7 +651,7 @@ impl<const PLACES: usize> TinyHolds<PLACES> {
             for drop in &mut table.drop {
                 *drop |= bit(number);
             }
-            self.mark(table);
+            self.mark(table, number);
         });
     }
 
@@ -676,6 +691,7 @@ fn ids_of(path: &PathKind<'_>) -> Option<([UNib32; PATH_LEN_MAX], usize)> {
 }
 
 /// The place that can be held at a path, and its terms.
+#[cfg(feature = "tiny-holds")]
 fn place_at(levels: &'static [Level], path: &PathKind<'_>) -> Option<(usize, &'static HoldRule)> {
     let (ids, len) = ids_of(path)?;
     let path = ids.get(..len)?;
@@ -741,15 +757,281 @@ fn declared_value(
     ))
 }
 
+/// When a request about a hold is looked at.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Turn {
+    /// As it arrives: a sign of life must not wait
+    Now,
+    /// After what its program sent before
+    AfterWaiting,
+}
+
+/// How programs ask for a hold: [HoldRequests] or [ArmCalls].
+pub trait Asks: sealed::Sealed {
+    /// `None` for any other request.
+    #[doc(hidden)]
+    fn turn<const PLACES: usize>(request: &Request<'_>, holds: &TinyHolds<PLACES>) -> Option<Turn>;
+
+    /// Whether a handler answers it.
+    #[doc(hidden)]
+    fn is_call<const PLACES: usize>(request: &[u8], holds: &TinyHolds<PLACES>) -> bool;
+
+    /// The answer, `None` when a handler gives it.
+    #[doc(hidden)]
+    fn arrived<'s, const PLACES: usize>(
+        holds: &TinyHolds<PLACES>,
+        request: &[u8],
+        at: (Instant, u8),
+        levels: Option<&mut dyn Levels>,
+        scratch: &'s mut [u8],
+    ) -> Option<&'s [u8]>;
+}
+
+/// With the request kind of holds, at the path of the level.
+#[derive(Debug)]
+pub enum HoldRequests {}
+
+impl sealed::Sealed for HoldRequests {}
+
+#[cfg(feature = "tiny-holds")]
+impl Asks for HoldRequests {
+    fn turn<const PLACES: usize>(
+        request: &Request<'_>,
+        _holds: &TinyHolds<PLACES>,
+    ) -> Option<Turn> {
+        Some(match request.kind.hold()? {
+            HoldOp::End {
+                how: HoldEnd::Closed | HoldEnd::Leave,
+                ..
+            } => Turn::AfterWaiting,
+            _ => Turn::Now,
+        })
+    }
+
+    fn is_call<const PLACES: usize>(_request: &[u8], _holds: &TinyHolds<PLACES>) -> bool {
+        false
+    }
+
+    fn arrived<'s, const PLACES: usize>(
+        holds: &TinyHolds<PLACES>,
+        request: &[u8],
+        at: (Instant, u8),
+        levels: Option<&mut dyn Levels>,
+        scratch: &'s mut [u8],
+    ) -> Option<&'s [u8]> {
+        holds.answer(request, at, levels, scratch)
+    }
+}
+
+/// With the calls of `ww_arming::Arming`, which is the item `ITEM` of every declared level. The handlers of the
+/// firmware call [TinyHolds::arm], [TinyHolds::disarm] and [TinyHolds::state].
+#[cfg(feature = "tiny-arms")]
+#[derive(Debug)]
+pub enum ArmCalls<const ITEM: u32> {}
+
+#[cfg(feature = "tiny-arms")]
+impl<const ITEM: u32> sealed::Sealed for ArmCalls<ITEM> {}
+
+#[cfg(feature = "tiny-arms")]
+impl<const ITEM: u32> Asks for ArmCalls<ITEM> {
+    fn turn<const PLACES: usize>(request: &Request<'_>, holds: &TinyHolds<PLACES>) -> Option<Turn> {
+        if !matches!(request.kind, RequestKind::Call { .. }) {
+            return None;
+        }
+        let (ids, len) = ids_of(&request.path_kind)?;
+        let [level @ .., UNib32(item), UNib32(method)] = ids.get(..len)? else {
+            return None;
+        };
+        let levels = holds.lock(|table| table.levels)?;
+        if *item != ITEM || !levels.iter().any(|l| l.place_at(level).is_some()) {
+            return None;
+        }
+        Some(if *method == 0 {
+            Turn::Now
+        } else {
+            Turn::AfterWaiting
+        })
+    }
+
+    fn is_call<const PLACES: usize>(request: &[u8], holds: &TinyHolds<PLACES>) -> bool {
+        let request = Request::from_ww_bytes(request);
+        request.is_ok_and(|request| Self::turn(&request, holds).is_some())
+    }
+
+    fn arrived<'s, const PLACES: usize>(
+        holds: &TinyHolds<PLACES>,
+        _request: &[u8],
+        at: (Instant, u8),
+        levels: Option<&mut dyn Levels>,
+        _scratch: &'s mut [u8],
+    ) -> Option<&'s [u8]> {
+        let levels = levels.map(|levels| levels.levels());
+        holds.lock(|table| {
+            table.levels = levels.or(table.levels);
+            table.served = at;
+        });
+        None
+    }
+}
+
+/// What the handlers of `ww_arming::Arming` call. The name of a holder in an answer is kept in `name`.
+#[cfg(feature = "tiny-arms")]
+impl<const PLACES: usize> TinyHolds<PLACES> {
+    /// The call `arm`.
+    ///
+    /// # Errors
+    ///
+    /// The refusal the program gets.
+    #[inline(never)]
+    pub fn arm<'n>(
+        &self,
+        place: Option<Place>,
+        id: ww_arming::ArmId,
+        take: Option<ww_arming::Take<'_>>,
+        name: &'n mut [u8; WHO_LEN_MAX],
+    ) -> Result<Millis<UNib32>, CommonError<'n>> {
+        let (number, rule, at) = self.asked(place)?;
+        let id = HoldToken::from_random(id.0);
+        let answer = match take {
+            Some(take) => {
+                let time = take.time.map(|time| Millis::new(time.get().0));
+                self.take(number, rule, id, time, take.who, at)
+            }
+            None => self.feed(number, id, at),
+        };
+        match answer {
+            Answer::Granted(time) => Ok(Millis::new(UNib32(time.get()))),
+            Answer::InUse => Err(CommonError::InUse {
+                by: Detail::text(self.name(number, name)),
+            }),
+            Answer::State => self
+                .lock(|table| {
+                    let slot = table.slots.get(number)?;
+                    (slot.phase == Phase::Held).then(|| Millis::new(UNib32(slot.time.get())))
+                })
+                .ok_or(ENDED),
+            Answer::NotHeld => Err(ENDED),
+            Answer::Refused(refusal) => Err(refused(refusal)),
+        }
+    }
+
+    /// The call `disarm`.
+    ///
+    /// # Errors
+    ///
+    /// The refusal the program gets.
+    #[inline(never)]
+    pub fn disarm(
+        &self,
+        place: Option<Place>,
+        id: ww_arming::ArmId,
+        how: ww_arming::End,
+    ) -> Result<(), CommonError<'static>> {
+        let (number, rule, at) = self.asked(place)?;
+        let how = match how {
+            ww_arming::End::Closed => HoldEnd::Closed,
+            ww_arming::End::Leave => HoldEnd::Leave,
+            // the safe direction, also for one of a newer version
+            _ => HoldEnd::Lost,
+        };
+        match self.finish(number, rule, HoldToken::from_random(id.0), how, at) {
+            Answer::NotHeld => Err(ENDED),
+            Answer::Refused(refusal) => Err(refused(refusal)),
+            _ => Ok(()),
+        }
+    }
+
+    /// The property `state`.
+    #[inline(never)]
+    pub fn state<'n>(
+        &self,
+        place: Option<Place>,
+        name: &'n mut [u8; WHO_LEN_MAX],
+    ) -> ww_arming::ArmState<'n> {
+        use ww_arming::{ArmState, Ended};
+        let Some(number) = place.map(Place::number) else {
+            return ArmState::Free;
+        };
+        let by = self.name(number, name);
+        self.lock(|table| {
+            let Some(slot) = table.slots.get(number) else {
+                return ArmState::Free;
+            };
+            match slot.phase {
+                Phase::Free => ArmState::Free,
+                Phase::Held => ArmState::Armed { by },
+                phase => ArmState::Ended {
+                    by,
+                    why: match slot.event {
+                        HoldEvent::Closed => Ended::Closed,
+                        HoldEvent::Left => Ended::Left,
+                        HoldEvent::GoingDown => Ended::GoingDown,
+                        HoldEvent::Start => Ended::Start,
+                        _ => Ended::Lost,
+                    },
+                    done: phase == Phase::Ended,
+                    failed: ww_client_server::ww_si::Fixed::new(UNib32(slot.failed.into())),
+                },
+            }
+        })
+    }
+
+    /// The places whose `state` changed since the last call, a bit each: what a server that observes it marks changed.
+    pub fn take_changed(&self) -> u32 {
+        self.lock(|table| core::mem::take(&mut table.changed))
+    }
+
+    fn asked(
+        &self,
+        place: Option<Place>,
+    ) -> Result<(usize, &'static HoldRule, (Instant, u8)), CommonError<'static>> {
+        let number = place.ok_or(CommonError::Unsupported)?.number();
+        let (levels, at) = self.lock(|table| (table.levels.unwrap_or_default(), table.served));
+        let rule = rule_of(levels, number).ok_or(CommonError::Unsupported)?;
+        Ok((number, rule, at))
+    }
+
+    fn name<'n>(&self, number: usize, name: &'n mut [u8; WHO_LEN_MAX]) -> &'n str {
+        let len = self.lock(|table| {
+            table.slots.get(number).map_or(0, |slot| {
+                *name = slot.who;
+                slot.who_len
+            })
+        });
+        let name = name.get(..len.into()).unwrap_or_default();
+        core::str::from_utf8(name).unwrap_or_default()
+    }
+}
+
+#[cfg(feature = "tiny-arms")]
+fn refused(refusal: HoldRefusal<'static>) -> CommonError<'static> {
+    match refusal {
+        HoldRefusal::InUse { by } => CommonError::InUse {
+            by: Detail::text(by),
+        },
+        HoldRefusal::LeaveNotAllowed => CommonError::Refused {
+            reason: Detail::text("must not run without a host"),
+        },
+        _ => CommonError::Unsupported,
+    }
+}
+
+/// A program that isn't the holder, any more.
+#[cfg(feature = "tiny-arms")]
+const ENDED: CommonError<'static> = CommonError::WrongState {
+    reason: Detail::text("not armed by this program"),
+};
+
 /// A server's requests at a shared time or by priority `Q`, with a [TinyHolds] beside them, see `with_tiny_holds`.
-pub struct WithTinyHolds<Q, const PLACES: usize> {
+pub struct WithTinyHolds<Q, const PLACES: usize, R = HoldRequests> {
     timed: Q,
     holds: &'static TinyHolds<PLACES>,
     /// This server's number
     link: u8,
+    asks: PhantomData<R>,
 }
 
-impl<Q: TimedRequests, const PLACES: usize> WithTinyHolds<Q, PLACES> {
+impl<Q: TimedRequests, const PLACES: usize, R> WithTinyHolds<Q, PLACES, R> {
     /// `holds` in front of `timed`.
     ///
     /// # Panics
@@ -765,13 +1047,18 @@ impl<Q: TimedRequests, const PLACES: usize> WithTinyHolds<Q, PLACES> {
             usize::from(link) < SERVERS_MAX,
             "more servers than a table of holds can have"
         );
-        WithTinyHolds { timed, holds, link }
+        WithTinyHolds {
+            timed,
+            holds,
+            link,
+            asks: PhantomData,
+        }
     }
 }
 
-impl<Q, const PLACES: usize> sealed::Sealed for WithTinyHolds<Q, PLACES> {}
+impl<Q, const PLACES: usize, R> sealed::Sealed for WithTinyHolds<Q, PLACES, R> {}
 
-impl<Q: TimedRequests, const PLACES: usize> TimedRequests for WithTinyHolds<Q, PLACES> {
+impl<Q: TimedRequests, const PLACES: usize, R: Asks> TimedRequests for WithTinyHolds<Q, PLACES, R> {
     const QUEUES: bool = Q::QUEUES;
     const TURNS: bool = Q::TURNS;
     const HOLDS: bool = true;
@@ -814,7 +1101,8 @@ impl<Q: TimedRequests, const PLACES: usize> TimedRequests for WithTinyHolds<Q, P
     }
 
     fn keep(&mut self, request: &[u8], connection: ConnectionId) -> bool {
-        self.timed.keep(request, connection)
+        // an answered request never comes here, a call of the trait does
+        !R::is_call(request, self.holds) && self.timed.keep(request, connection)
     }
 
     /// A hold is looked at when it arrives, for a sign of life must not wait. Only its end comes after the requests its
@@ -822,12 +1110,9 @@ impl<Q: TimedRequests, const PLACES: usize> TimedRequests for WithTinyHolds<Q, P
     fn turn_before(&mut self, kind: u8, message: &[u8]) -> bool {
         let is_data = kind == ww_link::Kind::Data0 as u8;
         let request = Request::from_ww_bytes(message).ok().filter(|_| is_data);
-        match request.and_then(|request| request.kind.hold()) {
-            Some(HoldOp::End {
-                how: HoldEnd::Closed | HoldEnd::Leave,
-                ..
-            }) => self.timed.waits(),
-            Some(_) => false,
+        match request.and_then(|request| R::turn(&request, self.holds)) {
+            Some(Turn::AfterWaiting) => self.timed.waits(),
+            Some(Turn::Now) => false,
             None => self.timed.turn_before(kind, message),
         }
     }
@@ -848,8 +1133,7 @@ impl<Q: TimedRequests, const PLACES: usize> TimedRequests for WithTinyHolds<Q, P
         levels: Option<&mut dyn Levels>,
         scratch: &'s mut [u8],
     ) -> Option<&'s [u8]> {
-        self.holds
-            .arrived(request, (now, self.link), levels, scratch)
+        R::arrived(self.holds, request, (now, self.link), levels, scratch)
     }
 
     fn expire(&mut self, now: Instant, received: bool) {

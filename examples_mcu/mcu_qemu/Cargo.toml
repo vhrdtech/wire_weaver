@@ -51,6 +51,10 @@ holds-small = ["holds-declared", "holds-no-values", "holds-no-report"]
 holds-false = []
 # the board with the small engine of the trial, `ww_device::tiny_holds`
 holds-tiny = ["ww_device/tiny-holds"]
+# the board with that engine behind the trait `ww_arming::Arming` in each level
+holds-arms = ["ww_device/tiny-arms", "dep:ww_arming"]
+# the trait without the property of the state, to weigh that
+holds-arms-no-state = ["holds-arms"]
 holds-choices = []
 holds-shown = []
 # the async server instead of the blocking one
@@ -110,6 +114,7 @@ counted_stream_api = { path = "../../tests/counted_stream_api", default-features
 bounded_api = { path = "../../tests/bounded_api", default-features = false }
 foc_observe_api = { path = "../../examples/foc_observe_api", default-features = false }
 global_paths_api = { path = "../../tests/global_paths_api", default-features = false, optional = true }
+ww_arming = { path = "../../ww_arming", default-features = false, optional = true }
 flash_budget_api = { path = "../../tests/flash_budget_api", default-features = false }
 # `qemu-global-paths`'s GlobalCompact match case needs a trait with a real ww_global id; ww_timebase is framework (R5)
 ww_timebase = { path = "../../ww_timebase", default-features = false, optional = true }

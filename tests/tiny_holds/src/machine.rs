@@ -2,18 +2,19 @@
 
 use lifecycle_api::Percent;
 use std::cell::RefCell;
-use wire_weaver::lifecycle::{Gate, Instant, Levels, Lifecycle, Step};
+use wire_weaver::lifecycle::{Gate, Instant, Levels, Lifecycle, Place, Step};
 use wire_weaver::prelude::*;
 use wire_weaver::shrink_wrap::tail_bytes::TailBytes;
 use wire_weaver::ww_api::mount::MountPresence;
-use wire_weaver::ww_version::FullVersion;
+use wire_weaver::ww_version::{ApiHashPair, FullVersion};
 use wire_weaver::{
     BlockingEventQueue, CallContext, CriticalSectionRawMutex, EventQueue, WireWeaverApiBackend,
     WireWeaverAsyncApiBackend,
 };
+use ww_arming::{ArmId, ArmState, End, Take};
 use ww_client_server::mount::{MountAnswer, MountRequest};
 use ww_client_server::{ResourceIndex, StreamSideband};
-use ww_device::tiny_holds::TinyHolds;
+use ww_device::tiny_holds::{TinyHolds, WHO_LEN_MAX};
 use ww_si::Millis;
 use ww_stream::sink::SinkCredit;
 
@@ -21,12 +22,14 @@ use ww_stream::sink::SinkCredit;
 pub const AXES: usize = 3;
 
 /// The table of a machine: motor, axis 0, axis 1, laser.
-pub type MachineHolds = TinyHolds<{ async_impl::PLACES }>;
+pub type MachineHolds = TinyHolds<PLACES>;
+
+pub const PLACES: usize = async_impl::PLACES;
 
 /// Brings the motor to a stop before its bridge goes off: one wait of 100 ms.
 #[derive(Default)]
 pub struct Brake {
-    pub fails: bool,
+    fails: bool,
 }
 
 impl Lifecycle for Brake {
@@ -43,22 +46,28 @@ fn axis(index_chain: [ResourceIndex; 1]) -> u32 {
 }
 
 macro_rules! machine {
-    ($Machine:ident, $api_impl:ident, $Out:ident) => {
+    ($Machine:ident, $api_impl:ident, $Out:ident $(, $arming:ident, $len:ident)?) => {
         pub struct $Machine {
             holds: &'static MachineHolds,
-            pub brake: Brake,
+            brake: Brake,
             staged: $api_impl::StagedState,
             observe: $api_impl::ObserveState,
             plan: [SinkCredit; AXES],
             /// The laser refuses every power.
-            pub laser_fails: bool,
+            laser_fails: bool,
             /// What the handlers did, in the order they ran.
             log: RefCell<Vec<String>>,
+            $(/// The name of a holder in an answer.
+            name: [u8; $len],)?
         }
+
+        $($arming!($Machine, $Out);)?
+
+        served!($Machine, $api_impl, $Out);
 
         impl $Machine {
             /// A machine at rest.
-            pub fn new(holds: &'static MachineHolds) -> Self {
+            fn at_rest(holds: &'static MachineHolds) -> Self {
                 $Machine {
                     holds,
                     brake: Brake::default(),
@@ -67,12 +76,8 @@ macro_rules! machine {
                     plan: [const { SinkCredit::new(64) }; AXES],
                     laser_fails: false,
                     log: RefCell::default(),
+                    $(name: [0; $len],)?
                 }
-            }
-
-            /// What ran since the last call.
-            pub fn ran(&self) -> Vec<String> {
-                self.log.take()
             }
 
             fn note(&self, what: String) {
@@ -302,8 +307,127 @@ macro_rules! machine {
     };
 }
 
+/// The handlers of `Arming` in each level: what a code generator that binds the trait to the table would write.
+macro_rules! arming {
+    ($Machine:ident, $Out:ident) => {
+        impl $Machine {
+            arming_of!(
+                $Out,
+                [],
+                Place::new(0),
+                motor_arming_arm motor_arming_disarm get_motor_arming_state
+            );
+            arming_of!(
+                $Out,
+                [index_chain: [ResourceIndex; 1],],
+                axis_place(index_chain),
+                axis_arming_arm axis_arming_disarm get_axis_arming_state
+            );
+            arming_of!(
+                $Out,
+                [],
+                Place::new(3),
+                laser_arming_arm laser_arming_disarm get_laser_arming_state
+            );
+        }
+    };
+}
+
+macro_rules! arming_of {
+    (
+        $Out:ident, [$($index:ident: $Index:ty,)?], $place:expr, $arm:ident $disarm:ident $state:ident
+    ) => {
+        fn $arm(
+            &mut self,
+            _cx: &mut Context<'_, impl $Out>,
+            $($index: $Index,)?
+            id: ArmId,
+            take: Option<Take<'_>>,
+        ) -> RpcResult<Result<Millis<UNib32>, CommonError<'_>>> {
+            Ready(self.holds.arm($place, id, take, &mut self.name))
+        }
+
+        fn $disarm(
+            &mut self,
+            _cx: &mut Context<'_, impl $Out>,
+            $($index: $Index,)?
+            id: ArmId,
+            how: End,
+        ) -> RpcResult<Result<(), CommonError<'_>>> {
+            Ready(self.holds.disarm($place, id, how))
+        }
+
+        fn $state(
+            &mut self,
+            _cx: &mut Context<'_, impl $Out>,
+            $($index: $Index,)?
+        ) -> GetResult<ArmState<'_>, CommonError<'_>> {
+            Value(self.holds.state($place, &mut self.name))
+        }
+    };
+}
+
+/// The place of an axis, `None` for the last one.
+fn axis_place(index_chain: [ResourceIndex; 1]) -> Option<Place> {
+    let axis = axis(index_chain);
+    (axis < 2).then(|| Place::new(1 + axis as u8))?
+}
+
+/// What the tests do with a machine, whatever its API.
+pub trait Machine {
+    /// Of its generated server.
+    const NESTED: bool;
+
+    fn new(holds: &'static MachineHolds) -> Self;
+
+    /// What ran since the last call.
+    fn ran(&self) -> Vec<String>;
+
+    /// The step of the motor, or the power of the laser, fails from now on.
+    fn fail(&mut self);
+
+    fn api_hash() -> ApiHashPair<'static>;
+}
+
+macro_rules! served {
+    ($Machine:ident, $api_impl:ident, $Out:ident) => {
+        impl Machine for $Machine {
+            const NESTED: bool = $api_impl::NESTED;
+
+            fn new(holds: &'static MachineHolds) -> Self {
+                Self::at_rest(holds)
+            }
+
+            fn ran(&self) -> Vec<String> {
+                self.log.take()
+            }
+
+            fn fail(&mut self) {
+                self.brake.fails = true;
+                self.laser_fails = true;
+            }
+
+            fn api_hash() -> ApiHashPair<'static> {
+                $api_impl::api_hash()
+            }
+        }
+    };
+}
+
 machine!(AsyncMachine, async_impl, EventOut);
 machine!(BlockingMachine, blocking_impl, BlockingEventOut);
+machine!(AsyncArming, async_arming, EventOut, arming, WHO_LEN_MAX);
+machine!(
+    BlockingArming,
+    blocking_arming,
+    BlockingEventOut,
+    arming,
+    WHO_LEN_MAX
+);
+
+const _: () = assert!(PLACES == async_arming::PLACES);
+const _: () = assert!(PLACES == blocking_impl::PLACES);
+const _: () = assert!(PLACES == blocking_arming::PLACES);
 
 pub mod async_impl {
     wire_weaver::ww_codegen!(
@@ -367,6 +491,75 @@ impl WireWeaverApiBackend for BlockingMachine {
 
     fn version(&self) -> FullVersion<'_> {
         lifecycle_api::MACHINE_FULL_GID
+    }
+
+    fn levels(&mut self) -> Option<&mut dyn Levels> {
+        Some(self)
+    }
+}
+
+pub mod async_arming {
+    wire_weaver::ww_codegen!(
+        tiny_arming_api :: Machine for super::AsyncArming,
+        server = true, no_alloc = true, use_async = true,
+        handler_model = "_=sync",
+        method_model = "_=immediate",
+        property_model = "_=get_set",
+        hold_elements = 2,
+    );
+}
+
+pub mod blocking_arming {
+    wire_weaver::ww_codegen!(
+        tiny_arming_api :: Machine for super::BlockingArming,
+        server = true, no_alloc = true, use_async = false,
+        method_model = "_=immediate",
+        property_model = "_=get_set",
+        hold_elements = 2,
+    );
+}
+
+impl WireWeaverAsyncApiBackend for AsyncArming {
+    type Medium = ();
+    type Lock = CriticalSectionRawMutex;
+
+    async fn process_bytes<'a>(
+        &mut self,
+        origin: &CallContext,
+        out: &mut EventQueue<'_, Self::Lock>,
+        medium: (),
+        data: &[u8],
+        scratch: &'a mut [u8],
+    ) -> Result<&'a [u8], ShrinkWrapError> {
+        self.process_request_from(origin, data, scratch, out, medium)
+            .await
+    }
+
+    fn version(&self) -> FullVersion<'_> {
+        tiny_arming_api::MACHINE_FULL_GID
+    }
+
+    fn levels(&mut self) -> Option<&mut dyn Levels> {
+        Some(self)
+    }
+}
+
+impl WireWeaverApiBackend for BlockingArming {
+    type Medium = ();
+
+    fn process_bytes<'a>(
+        &mut self,
+        origin: &CallContext,
+        out: &mut BlockingEventQueue<'_>,
+        medium: (),
+        data: &[u8],
+        scratch: &'a mut [u8],
+    ) -> Result<&'a [u8], ShrinkWrapError> {
+        self.process_request_from(origin, data, scratch, out, medium)
+    }
+
+    fn version(&self) -> FullVersion<'_> {
+        tiny_arming_api::MACHINE_FULL_GID
     }
 
     fn levels(&mut self) -> Option<&mut dyn Levels> {

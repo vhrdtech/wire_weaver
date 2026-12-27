@@ -1,8 +1,9 @@
 //! The small engine on the blocking server, in the order its loop asks for: what arrived, then `poll_timed`.
 
 use crate::device::{HandClock, config, leak};
-use crate::machine::{BlockingMachine, MachineHolds, async_impl, blocking_impl};
+use crate::machine::{Machine, MachineHolds, PLACES};
 use crate::requests::*;
+use crate::shape::{Arms, Holds, Shape};
 use std::cell::RefCell;
 use std::rc::Rc;
 use wire_weaver::lifecycle::Instant;
@@ -11,8 +12,6 @@ use ww_device::blocking::{PacketSink, Server};
 use ww_device::timed::NoTimed;
 use ww_device::tiny_holds::WithTinyHolds;
 use ww_device::ww_link::{Message, UsbFraming};
-
-const _: () = assert!(async_impl::PLACES == blocking_impl::PLACES);
 
 /// What a write of the device put on the medium, `Err` once the host no longer reads.
 #[derive(Clone, Default)]
@@ -29,20 +28,20 @@ impl PacketSink for Sink {
     }
 }
 
-struct Device {
-    server: Server<'static, Sink, (), WithTinyHolds<NoTimed, { blocking_impl::PLACES }>>,
-    machine: BlockingMachine,
+struct Device<S: Shape> {
+    server: Server<'static, Sink, (), WithTinyHolds<NoTimed, PLACES, S::Asks>>,
+    machine: S::Blocking,
     holds: &'static MachineHolds,
     sink: Sink,
     clock: HandClock,
 }
 
-impl Device {
+impl<S: Shape> Device<S> {
     fn new() -> Self {
-        let holds: &'static MachineHolds = leak(MachineHolds::new(blocking_impl::NESTED));
+        let holds: &'static MachineHolds = leak(MachineHolds::new(S::Blocking::NESTED));
         let (sink, clock) = (Sink::default(), HandClock::new());
         let server = Server::new(
-            config(),
+            config::<S>(),
             sink.clone(),
             leak([0; 64]),
             leak([0; 576]),
@@ -50,14 +49,14 @@ impl Device {
             leak([0; 512]),
         );
         let mut device = Device {
-            server: server.with_tiny_holds(holds),
-            machine: BlockingMachine::new(holds),
+            server: server.with_tiny_engine(holds),
+            machine: S::Blocking::new(holds),
             holds,
             sink,
             clock,
         };
         device.server.on_transport_up(device.now());
-        for message in setup(1) {
+        for message in setup::<S>(1) {
             device.push(&message);
         }
         assert!(device.server.is_up());
@@ -81,7 +80,7 @@ impl Device {
     }
 
     fn hold(&mut self, at: &[u32], op: &HoldOp<'_>) {
-        self.send(&hold(1, at, op));
+        self.send(&S::hold(1, at, op));
     }
 
     /// The device's loop comes round after `ms`, with nothing received.
@@ -95,30 +94,28 @@ impl Device {
     }
 }
 
-#[test]
-fn a_killed_program_leaves_its_level_safe() {
-    let mut device = Device::new();
+fn a_killed_program_leaves_its_level_safe<S: Shape>() {
+    let mut device = Device::<S>::new();
     device.hold(AXIS_0, &take(A, "bench"));
     assert!(device.holds.gate().any_held());
-    device.send(&call(2, AXIS_0_JOG));
-    device.send(&write(3, AXIS_0_SPEED, 80));
-    device.send(&call(4, RESTART));
+    device.send(&call::<S>(2, AXIS_0_JOG));
+    device.send(&write::<S>(3, AXIS_0_SPEED, 80));
+    device.send(&call::<S>(4, RESTART));
     assert_eq!(device.machine.ran(), ["axis[0].jog"]);
     device.advance(999);
     assert!(device.machine.ran().is_empty());
     device.advance(1);
     assert_eq!(device.machine.ran(), ["axis[0].speed 0"]);
-    device.send(&call(5, AXIS_0_JOG));
-    device.send(&call(6, RESTART));
+    device.send(&call::<S>(5, AXIS_0_JOG));
+    device.send(&call::<S>(6, RESTART));
     assert_eq!(device.machine.ran(), ["restart"]);
 }
 
-#[test]
-fn a_ping_that_arrived_counts() {
-    let mut device = Device::new();
+fn a_ping_that_arrived_counts<S: Shape>() {
+    let mut device = Device::<S>::new();
     device.hold(LASER, &take(A, "bench"));
     device.clock.advance(1500);
-    device.send(&call(2, AXIS_0_JOG));
+    device.send(&call::<S>(2, AXIS_0_JOG));
     device.hold(LASER, &feed(A));
     device.advance(999);
     assert!(device.machine.ran().is_empty());
@@ -126,9 +123,8 @@ fn a_ping_that_arrived_counts() {
     assert_eq!(device.machine.ran(), ["laser.power 0"]);
 }
 
-#[test]
-fn a_host_that_no_longer_reads_changes_nothing() {
-    let mut device = Device::new();
+fn a_host_that_no_longer_reads_changes_nothing<S: Shape>() {
+    let mut device = Device::<S>::new();
     device.hold(MOTOR, &take(A, "bench"));
     device.sink.0.borrow_mut().0 = true;
     device.hold(MOTOR, &feed(A));
@@ -138,13 +134,37 @@ fn a_host_that_no_longer_reads_changes_nothing() {
     assert_eq!(device.machine.ran(), ["motor.enabled false"]);
 }
 
-#[test]
-fn an_ended_hold_is_told_to_its_program() {
-    let mut device = Device::new();
+fn an_ended_hold_is_told_to_its_program<S: Shape>() {
+    let mut device = Device::<S>::new();
     device.hold(LASER, &take(A, "bench"));
     device.advance(1000);
     device.sink.0.borrow_mut().1.clear();
     device.hold(LASER, &feed(A));
     device.advance(100);
     assert!(!device.sink.0.borrow().1.is_empty());
+}
+
+/// The cases both shapes have to pass.
+macro_rules! both {
+    ($($name:ident,)*) => {
+        mod holds {
+            $(#[test]
+            fn $name() {
+                super::$name::<super::Holds>();
+            })*
+        }
+        mod arms {
+            $(#[test]
+            fn $name() {
+                super::$name::<super::Arms>();
+            })*
+        }
+    };
+}
+
+both! {
+    a_killed_program_leaves_its_level_safe,
+    a_ping_that_arrived_counts,
+    a_host_that_no_longer_reads_changes_nothing,
+    an_ended_hold_is_told_to_its_program,
 }

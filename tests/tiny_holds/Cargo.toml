@@ -16,9 +16,11 @@ std = []
 
 [dev-dependencies]
 lifecycle_api = { workspace = true, features = ["std"] }
+tiny_arming_api = { workspace = true, features = ["std"] }
 wire_weaver.workspace = true
+ww_arming = { workspace = true, features = ["std"] }
 ww_client_server = { workspace = true, features = ["lifecycle", "timed"] }
-ww_device = { workspace = true, features = ["timed", "tiny-holds", "waiting"] }
+ww_device = { workspace = true, features = ["timed", "tiny-arms", "tiny-holds", "waiting"] }
 ww_si.workspace = true
 ww_stream = { workspace = true, features = ["std"] }
 

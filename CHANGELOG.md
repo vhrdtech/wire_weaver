@@ -12,6 +12,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 ## [Unreleased]
 
 - **Breaking:** takes exact_units 0.3.0 and ww_base with it; a crate that names exact_units needs 0.3.0 too.
+- A node sends every CAN frame on two or more buses, and goes on when one breaks (TR-49). See `ww_device`.
 - A Chorus node on several CAN buses follows the time and passes it to a bus without a leader (TR-49).
 - The book explains redundant CAN, and story `05_two_cables` shows it (TR-49).
 - Constant answers made at build time: firmware links no encoder for them (SRV-121). See `wire_weaver`, `wire_weaver_core`.
@@ -20,7 +21,6 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 ## [0.26.0] - 2026-12-27
 
 - **Breaking:** needs shrink_wrap b46d206 or later: firmware that only serves lists no longer links their decoder (SW-94).
-- A node sends every CAN frame on two or more buses, and goes on when one breaks (TR-49). See `ww_device`.
 - A ring of observe cells in a `static` no longer takes its own size in flash (API-50). See `ww_stream`.
 - Firmware with `+batched` properties takes 2.9 to 7.7 KB less flash, same bytes sent (API-52). See `ww_stream`.
 

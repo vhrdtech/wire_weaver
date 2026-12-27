@@ -45,6 +45,8 @@ use crate::transport::{
 pub mod redundant;
 #[cfg(feature = "urgent")]
 mod urgent;
+#[cfg(feature = "tx-waits")]
+pub mod waits;
 #[cfg(any(feature = "redundant", feature = "urgent"))]
 pub use embassy_sync::blocking_mutex::raw as mutex;
 #[cfg(feature = "urgent")]

@@ -273,6 +273,7 @@ check-core:
     @cargo check -p ww_device -p ww_stream --features ww_device/client-streams,ww_device/embassy-time,ww_device/defmt,portable-atomic/critical-section --target thumbv6m-none-eabi
     @cargo check -p ww_device --features client,chorus,lifecycle,embassy-time,defmt --target thumbv6m-none-eabi
     @cargo check -p ww_device --features redundant,defmt --target thumbv6m-none-eabi
+    @cargo check -p ww_device --features tx-waits,defmt --target thumbv6m-none-eabi
     # the sensor packet example as the node's firmware builds it: no_std, no allocator
     @cargo check -p sensor_packet --no-default-features --target thumbv6m-none-eabi
 

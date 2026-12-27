@@ -27,16 +27,75 @@ const MESSAGE_LEN_MAX: usize = 256;
 #[cfg(feature = "holds-declared")]
 const SERVERS: usize = 2;
 
-#[cfg(feature = "holds-small")]
-type Holds = ww_device::lifecycle::SmallHolds<{ api_impl::PLACES }, SERVERS>;
-#[cfg(all(feature = "holds-declared", not(feature = "holds-small")))]
-type Holds = ww_device::lifecycle::Holds<
-    { api_impl::PLACES },
-    { ww_device::lifecycle::VALUES_LEN },
-    SERVERS,
->;
+/// The bytes of a part of the table, 0 when it is left out.
 #[cfg(feature = "holds-declared")]
-static HOLDS: Holds = Holds::new();
+const fn len_unless(is_left_out: bool, len: usize) -> usize {
+    if is_left_out { 0 } else { len }
+}
+
+#[cfg(feature = "holds-declared")]
+static HOLDS: ww_device::lifecycle::Holds<
+    { api_impl::PLACES },
+    {
+        len_unless(
+            cfg!(feature = "holds-no-values"),
+            ww_device::lifecycle::VALUES_LEN,
+        )
+    },
+    SERVERS,
+    {
+        len_unless(
+            cfg!(feature = "holds-no-report"),
+            ww_device::lifecycle::FAILED_LEN,
+        )
+    },
+> = ww_device::lifecycle::Holds::new();
+
+/// Gives the table what a person chose for the levels, as a firmware does with the choices in its flash.
+#[cfg(feature = "holds-choices")]
+fn apply_choices(board: &mut Board) {
+    use ww_client_server::hold::WithoutHost;
+    use ww_client_server::ww_si::Millis;
+
+    /// The key of the level and the element, whether it keeps going, and its time in ms or 0.
+    struct Choice(wire_weaver::lifecycle::LevelKey, u8, bool, u32);
+    static STORED: ConstStaticCell<[Choice; api_impl::PLACES]> = ConstStaticCell::new(
+        [const { Choice(wire_weaver::lifecycle::LevelKey::new(0), 0, false, 0) }; api_impl::PLACES],
+    );
+    let stored = black_box(STORED.take());
+    for level in wire_weaver::lifecycle::Levels::levels(board) {
+        for Choice(_, element, keeps_going, time) in stored
+            .iter()
+            .filter(|choice| choice.0 == level.key && choice.1 < level.elements.get())
+        {
+            let Some(place) =
+                wire_weaver::lifecycle::Place::new(level.first.number() as u8 + element)
+            else {
+                continue;
+            };
+            HOLDS.set_time(place, (*time != 0).then(|| Millis::new(*time)));
+            HOLDS.set_without_host(
+                place,
+                if *keeps_going {
+                    WithoutHost::KeepGoing
+                } else {
+                    WithoutHost::Stop
+                },
+            );
+        }
+    }
+}
+
+/// Looks at what a display of the board shows.
+#[cfg(feature = "holds-shown")]
+fn show_holds(now: Instant) {
+    if black_box(HOLDS.open_changes()) != 0 {
+        for hold in HOLDS.open_holds() {
+            black_box(hold);
+        }
+    }
+    black_box(HOLDS.last_action(now));
+}
 
 /// The outputs and what they are observed with; the pins are opaque.
 struct Board {
@@ -44,7 +103,17 @@ struct Board {
 }
 
 mod api_impl {
-    #[cfg(not(feature = "holds-declared"))]
+    #[cfg(feature = "holds-false")]
+    wire_weaver::ww_codegen!(
+        flash_budget_api :: HeldBoard3 for super::Board,
+        server = true, no_alloc = true, use_async = true,
+        handler_model = "_=sync",
+        property_model = "_=get_set",
+        introspect = "no_docs",
+        medium = "u8",
+        holds = false,
+    );
+    #[cfg(not(any(feature = "holds-declared", feature = "holds-false")))]
     wire_weaver::ww_codegen!(
         flash_budget_api :: Board3 for super::Board,
         server = true, no_alloc = true, use_async = true,
@@ -267,6 +336,8 @@ async fn serve() {
             was_held: false,
         };
         a.on_device_start(start, &mut board).await;
+        #[cfg(feature = "holds-choices")]
+        apply_choices(&mut board);
     }
     let mut buf = [0; 64];
     loop {
@@ -280,6 +351,8 @@ async fn serve() {
                 black_box(b.handle(ready, &mut board).await);
             }
         }
+        #[cfg(feature = "holds-shown")]
+        show_holds(Instant::from_micros(now));
         let reading = flash_budget_api::Reading(black_box(1));
         let stream = api_impl::stream_data_ser();
         _ = stream.readings_send(&reading, &mut a.sink()).await;

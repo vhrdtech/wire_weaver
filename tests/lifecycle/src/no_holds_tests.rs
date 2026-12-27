@@ -127,9 +127,9 @@ fn the_program_writes_the_start_values() {
     bench.led_on = true;
     let (mut scratch, mut events) = ([0; 64], [0; 64]);
     let events = BlockingEventBuffer::new_blocking(&mut events);
-    // --8<-- [start:start_values]
+    // --8<-- [start:outputs_off]
     let written = bench.write_start_values(&mut scratch, &mut events.queue(), ());
-    // --8<-- [end:start_values]
+    // --8<-- [end:outputs_off]
     assert_eq!(written, Ok(()));
     assert!(!bench.motor_enabled);
     assert_eq!(bench.supply_voltage, [Voltage::bounded(0); 6]);

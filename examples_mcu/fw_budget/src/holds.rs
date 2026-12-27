@@ -71,16 +71,55 @@ pub fn run(filter: &Filter, qemu_dir: &Path) -> Res<()> {
     Ok(())
 }
 
-/// Three levels in a server that observes and streams already, over two media.
+/// Three levels in a server that observes and streams already, over two media, and what each option of it costs.
 fn board(qemu_dir: &Path, profile: &str) -> Res<()> {
-    let none = size(qemu_dir, profile, BOARD, "")?;
-    let held = size(qemu_dir, profile, BOARD, "holds-declared")?;
-    println!(
-        "  {:<48} {:>7} B {:>7} B",
-        "a board: 3 levels, 2 servers, observes, streams",
-        held.flash - none.flash,
-        held.ram - none.ram
-    );
+    let size = |features: &str| size(qemu_dir, profile, BOARD, features);
+    let none = size("")?;
+    let held = size("holds-declared")?;
+    let rows = [
+        (
+            "a board: 3 levels, 2 servers, observes, streams",
+            held,
+            none,
+        ),
+        (
+            "  of it, a holder's own values",
+            held,
+            size("holds-declared,holds-no-values")?,
+        ),
+        (
+            "  of it, the detailed report",
+            held,
+            size("holds-declared,holds-no-report")?,
+        ),
+        (
+            "  the board with SmallHolds, without both",
+            size("holds-small")?,
+            none,
+        ),
+        (
+            "  more for choices of a person, stored",
+            size("holds-declared,holds-choices")?,
+            held,
+        ),
+        (
+            "  more to show open holds and the last action",
+            size("holds-declared,holds-shown")?,
+            held,
+        ),
+        (
+            "  the levels declared, with holds = false",
+            size("holds-false")?,
+            none,
+        ),
+    ];
+    for (what, with, without) in rows {
+        println!(
+            "  {what:<48} {:>7} B {:>7} B",
+            with.flash - without.flash,
+            with.ram - without.ram
+        );
+    }
     Ok(())
 }
 

@@ -543,7 +543,7 @@ the start of the device, before a host can reach it. It gives the values to the 
 levels too:
 
 ```rust
---8<-- "tests/lifecycle/src/no_holds_tests.rs:start_values"
+--8<-- "tests/lifecycle/src/no_holds_tests.rs:outputs_off"
 ```
 
 The compiler warns that the function is never used when the call is missing. `ww api scaffold --no-holds` prints a

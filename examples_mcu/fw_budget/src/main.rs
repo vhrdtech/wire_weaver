@@ -7,6 +7,7 @@
 //! cargo run --release -- --flash [--targets T1,T2]   # flash of a server: floor and bytes per resource (TEST-30)
 //! cargo run --release -- --attribute ELF [--gen GENERATED.rs] [--top N] [--sites PATTERN]   # bytes by inlined frame, see attribute.rs
 //! cargo run --release -- --detail [--qemu-host HOST]   # a refusal with a text detail against a typed one (API-80)
+//! cargo run --release -- --answers                       # a constant answer encoded per call against ready bytes (SRV-121)
 //! cargo run --release -- --holds                         # holds on trait levels, and a device without a declaration (SRV-118)
 //! cargo run --release -- --staged [--qemu-host HOST]   # staged properties, a commit and the queue of requests at a time (API-66)
 //! cargo run --release -- --chorus [--qemu-host HOST]   # a Chorus node on CAN (CBUS-3)
@@ -31,6 +32,7 @@
 //! `--cycles` flashes the board behind the probe (`--probe VID:PID` or `PROBE_RS_PROBE` picks one), replacing its
 //! firmware; `--no-qemu` skips the QEMU run on a PC without it.
 
+mod answers;
 mod attribute;
 mod chorus;
 mod client;
@@ -85,6 +87,8 @@ struct Args {
     requests: bool,
     /// A refusal with a text detail against a typed one (API-80, `detail.rs`).
     detail: bool,
+    /// A constant answer, encoded per call and made at build time (SRV-121, `answers.rs`).
+    answers: bool,
     /// Holds on trait levels (SRV-118, `holds.rs`).
     holds: bool,
     /// Staged properties, a commit and the queue of requests at a shared time (API-66, `staged.rs`).
@@ -138,6 +142,7 @@ fn parse_args() -> Res<Args> {
         flash: false,
         requests: false,
         detail: false,
+        answers: false,
         holds: false,
         staged: false,
         chorus: false,
@@ -181,6 +186,7 @@ fn parse_args() -> Res<Args> {
             "--top" => args.top = value("--top")?.parse()?,
             "--requests" => args.requests = true,
             "--detail" => args.detail = true,
+            "--answers" => args.answers = true,
             "--holds" => args.holds = true,
             "--staged" => args.staged = true,
             "--chorus" => args.chorus = true,
@@ -403,6 +409,9 @@ fn run(args: &Args) -> Res<()> {
             args.qemu_host.as_deref(),
             !args.no_qemu,
         );
+    }
+    if args.answers {
+        return answers::run(&args.filter(), &qemu_dir);
     }
     if args.holds {
         return holds::run(&args.filter(), &qemu_dir);

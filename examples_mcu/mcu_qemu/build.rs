@@ -1,7 +1,12 @@
+#[path = "src/capabilities.rs"]
+mod capabilities;
+
+use flash_budget_api::Capabilities;
 use std::env;
 use std::fs::File;
 use std::io::Write;
 use std::path::PathBuf;
+use wire_weaver_core::encode_answers;
 
 fn main() {
     // Put the linker script somewhere the linker can find it
@@ -15,4 +20,9 @@ fn main() {
     // Only re-run the build script when memory.x is changed,
     // instead of when any part of the source code changes.
     println!("cargo:rerun-if-changed=memory.x");
+
+    encode_answers!("answers.rs";
+        CAPABILITIES: Capabilities<'static> = capabilities::CAPABILITIES;
+    )
+    .expect("the answer encodes");
 }

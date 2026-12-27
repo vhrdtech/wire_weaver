@@ -26,8 +26,8 @@ std = ["ww_api/std", "ww_keyed/std", "ww_si/std"]
 ww_api = { workspace = true }
 # KeyEvent of the `Keyed` root's `keys` stream
 ww_keyed = { workspace = true }
-# a `+batched` property's wire form names `ww_si::Timed`
-ww_si = { workspace = true, features = ["i32"] }
+# a `+batched` property's wire form names `ww_si::Timed`; the quantities of `Capable`'s answer
+ww_si = { workspace = true, features = ["counting", "electrical", "i32", "time"] }
 
 [lints]
 workspace = true

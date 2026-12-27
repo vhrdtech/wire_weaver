@@ -308,7 +308,8 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   `docs/advanced/observe_cells.md`, `tests/observe_batched`, `examples_mcu` `foc_observe`.
 - ✅ **API-52 A cheaper observe poll** — `poll_properties` of a level with `+batched` properties spends its cycles on the
   codec rather than on bookkeeping, with the same bytes. All 21 FOC properties at 25 kHz take 17 % of an STM32H725
-  instead of 30 % at `opt-level = 3`. Pointers: `docs/articles/series.md#high-rates-a-few-values-at-400-khz-to-2-mhz`,
+  instead of 30 % at `opt-level = 3`. A batch is written without counting its bytes first, so the encoder is in flash
+  once. Pointers: `docs/articles/series.md#high-rates-a-few-values-at-400-khz-to-2-mhz`,
   `examples_mcu` `foc_observe` and `high_rate`, `ww_stream` `cells_tests`.
 - ✅ **API-21 `no_alloc = false` servers** — Servers generated for `std` have handlers that take and give owned types
   (`String`, `Vec<T>`, `FooOwned`), with the same reply bytes as a `no_alloc` server. `ww api scaffold --alloc` prints
@@ -985,9 +986,10 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
       and `PowerMeterRow::encode_column` (2.9 KiB) as two encoders. The second is the generated `LevelRow` match: it has
       the time column inlined and is the only caller of the first (one `bl` in the disassembly). `MeterReading` has no
       batched stream in Portwright, so there is one consumer and no second pass to share.
-    - **Where the flash goes.** Each column type carries the column writer and the item-by-item fallback for rows whose
-      tags change, each as a write copy and a count copy. Stubbing the fallback out as an experiment saved 12,332 B with
-      `meter-samples` off and 11,732 B with it on. Without a fallback, rows with changing tags can't be encoded.
+    - **Where the flash goes.** Each column type carries the column writer and the item-by-item fallback for rows
+      whose tags change, each as a write copy and, until API-52 left it out, a count copy. Stubbing the fallback out
+      as an experiment saved 12,332 B with `meter-samples` off and 11,732 B with it on. Without a fallback, rows with
+      changing tags can't be encoded.
     - **Idea: the second switch.** `observe_rows = "uniform"` would write columns only: a batch with a tag change would
       be dropped and counted as missed, as a value that doesn't serialize is now. Not built; the Series encoders stay as
       they are.

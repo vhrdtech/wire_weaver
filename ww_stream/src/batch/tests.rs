@@ -361,7 +361,7 @@ impl LevelRow for Row {
         column: Option<usize>,
         policy: P,
         scratch: &mut Scratch<B>,
-        buf: Option<&mut [u8]>,
+        buf: &mut [u8],
     ) -> Result<usize, wire_weaver::shrink_wrap::Error> {
         match column {
             None => scratch.encode_column::<u32, P, N>(&store.0, rows, policy, buf),
@@ -469,7 +469,7 @@ impl LevelRow for (u32, u128, u128) {
         column: Option<usize>,
         policy: P,
         scratch: &mut Scratch<B>,
-        buf: Option<&mut [u8]>,
+        buf: &mut [u8],
     ) -> Result<usize, wire_weaver::shrink_wrap::Error> {
         match column {
             None => scratch.encode_column::<u32, P, N>(&store.0, rows, policy, buf),
@@ -762,8 +762,8 @@ fn threaded_hand_off() {
 }
 
 /// A level column whose prefix changes mid-batch (a current that autoranges µA → mA → µA) can't be written straight
-/// from the store's arrays: `encode_column` rebuilds the items into the scratch memory and writes, or counts, the
-/// bytes of the item walk, which read back with every prefix and number type.
+/// from the store's arrays: `encode_column` rebuilds the items into the scratch memory and writes the bytes
+/// of the item walk, which read back with every prefix and number type.
 #[test]
 fn column_with_a_prefix_change_falls_back_to_the_walk() {
     use wire_weaver::shrink_wrap::SerializeShrinkWrap;
@@ -782,16 +782,13 @@ fn column_with_a_prefix_change_falls_back_to_the_walk() {
     for rows in [0..32, 5..25, 12..18] {
         let mut buf = [0u8; 512];
         let len = scratch
-            .encode_column::<Ampere, _, 32>(&store, rows.clone(), DeltaPacked, Some(&mut buf))
-            .unwrap();
-        let counted = scratch
-            .encode_column::<Ampere, _, 32>(&store, rows.clone(), DeltaPacked, None)
+            .encode_column::<Ampere, _, 32>(&store, rows.clone(), DeltaPacked, &mut buf)
             .unwrap();
         let mut walk = [0u8; 512];
         let walked = Series::with_policy(&items[rows.clone()], DeltaPacked)
             .to_ww_bytes(&mut walk)
             .unwrap();
-        assert_eq!((&buf[..len], counted), (walked, walked.len()));
+        assert_eq!(&buf[..len], walked);
         let back = decode::<Ampere>(&buf[..len]);
         assert!(back.iter().zip(&items[rows]).all(|(a, b)| a.same_repr(b)));
     }

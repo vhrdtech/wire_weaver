@@ -33,7 +33,7 @@ impl LevelRow for Item {
         column: Option<usize>,
         policy: P,
         scratch: &mut Scratch<B>,
-        buf: Option<&mut [u8]>,
+        buf: &mut [u8],
     ) -> Result<usize, Error> {
         match column {
             None => scratch.encode_column::<u32, P, N>(&store.0, rows, policy, buf),

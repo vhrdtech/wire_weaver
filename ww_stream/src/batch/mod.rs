@@ -49,7 +49,9 @@ mod stream;
 pub use batcher::{BatchSource, Batcher, Bound, Consumer, MAX_BATCH, Polled, Producer, Push};
 pub use cells::{CellsReader, CellsSource, LevelRowCells, Read, RowCells, RowWriter, Staged};
 pub use level::{Columns, LevelRow, MAX_COLUMNS, RowsEncoded, RowsSource, column_bits};
-pub use outbox::{LevelBatch, OUTBOX_ENTRY_HEADER, Outbox, OutboxEntry, OutboxPush};
+pub use outbox::{
+    LevelBatch, OUTBOX_ENTRY_HEADER, Outbox, OutboxEntry, OutboxPush, OutboxPushError,
+};
 pub use stream::{
     Batched, BatchedError, BatchedPoll, DEFAULT_MAX_AGE_US, MAX_MAX_AGE_US, MIN_MAX_AGE_US,
     MaxAgeBounds, Plain,

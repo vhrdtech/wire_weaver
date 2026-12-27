@@ -12,6 +12,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 ## [Unreleased]
 
 - A ring of observe cells in a `static` no longer takes its own size in flash (API-50). See `ww_stream`.
+- Firmware with `+batched` properties takes 2.9 to 7.7 KB less flash, same bytes sent (API-52). See `ww_stream`.
 
 ## [0.25.0] - 2026-12-27
 

@@ -17,6 +17,9 @@
 
 ### Changed
 
+- `Outbox::push_rows_from` never counts a batch before writing it: 2.9 to 7.7 KB less flash, same bytes (API-52).
+- A sampled value that doesn't serialize may cost older batches in a full outbox; all count as missed (API-52).
+- A batch with an opaque `#[wire(W)]` column that doesn't fit is split on firmware, no longer lost whole (API-52).
 - A `static` of `batch::RowCells` starts as zeros: it is in `.bss` and takes no flash (API-50).
 - `SinkTx` keeps its items in a `SinkStore`, `VecStore` by default, and needs no allocator otherwise (CLT-129).
 - `ItemCodec::compress` leaves its history as it was on an error; a retry with a longer buffer restarts nothing (SRV-107).
@@ -31,6 +34,8 @@
 
 ### Breaking
 
+- `LevelRow::encode_column` and `Scratch::encode_column` take `buf: &mut [u8]`; counting without a buffer is gone (API-52).
+- `Outbox::push_rows_from` fails with `OutboxPushError`: the error, and what the call dropped before it (API-52).
 - `observe::select` returns a caller-driven `Selecting`; `observe::write` becomes `WritePass` and `end_pass` (SRV-83).
 - Declares `rust-version = "1.99"`: cargo of an older Rust refuses the crate.
 - `LogStore` and `PersistentRamRing` take their CRC-32C from `ww_crc`: bitwise without `std` unless the firmware turns on `ww_crc/table-256` (the 1 KiB table they had) or `table-slice16`; same bytes (TR-31).

@@ -6,6 +6,10 @@ use core::ops::Range;
 use wire_weaver::shrink_wrap::Error;
 use wire_weaver::shrink_wrap::series::SeriesPolicy;
 
+#[cfg(test)]
+#[path = "outbox_counting.rs"]
+mod counting;
+
 /// Bytes of an [Outbox] entry's header: slot, items and length, `u16` each.
 pub const OUTBOX_ENTRY_HEADER: usize = 6;
 
@@ -13,7 +17,7 @@ pub const OUTBOX_ENTRY_HEADER: usize = 6;
 const TIME: u16 = u16::MAX;
 
 /// Encoded batches of the samples of one trait level, waiting to be packed into `PropertyUpdate`s (API-39): sizes
-/// are known before a presence header is written, and each batch is encoded once. A level batch is the time column
+/// are known before a presence header is written, and a batch is encoded once, not again when it is sent. A level batch is the time column
 /// (`Series<Second>`, one item per row) followed by the column of each property observed in `Samples` mode
 /// (`Series<T>`, as many items), and is sent whole, in one update. Oldest first; when it is full, the oldest batches
 /// are dropped to make room and their samples counted as missed.
@@ -104,6 +108,37 @@ pub struct OutboxPush {
     pub dropped: u64,
     /// Rows the batcher lost or discarded (it was too slow, or one row is bigger than the outbox): missed too.
     pub lost: u64,
+}
+
+/// Why [Outbox::push_rows_from] stopped: a value of the sealed batch doesn't serialize.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OutboxPushError {
+    /// What the value gave.
+    pub error: Error,
+    /// What the call did before it: batches added, and samples of older ones dropped, which are missed all the same.
+    pub pushed: OutboxPush,
+}
+
+impl core::fmt::Display for OutboxPushError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(f, "a sampled value doesn't serialize: {}", self.error)
+    }
+}
+
+impl core::error::Error for OutboxPushError {}
+
+/// Whether `error` is a writer's for a buffer that is too small, not a value's own.
+fn is_no_room(error: Error) -> bool {
+    matches!(
+        error,
+        Error::OutOfBoundsWriteBool
+            | Error::OutOfBoundsWriteU4
+            | Error::OutOfBoundsWriteU8
+            | Error::OutOfBoundsWriteRawSlice
+            | Error::OutOfBoundsWriteUN
+            | Error::OutOfBoundsRev
+            | Error::OutOfBoundsRevCompact
+    )
 }
 
 fn entry_at(buf: &[u8], off: usize) -> (OutboxEntry<'_>, usize) {
@@ -352,108 +387,80 @@ impl<const BYTES: usize> Outbox<BYTES> {
         samples
     }
 
-    /// Bytes free for data with `entries` more entries.
-    fn free(&self, entries: usize) -> usize {
-        BYTES.saturating_sub(self.used + entries * OUTBOX_ENTRY_HEADER)
-    }
-
     /// Encodes the sealed batches of `batcher` (a level's rows: a [Consumer](super::Consumer) of a
     /// [Batcher::new_rows](super::Batcher::new_rows)) as level batches: the time column and the value columns in
     /// `columns`, column `c` as the entries of slot `slots[c]`. Room is made by dropping batches that were here
     /// before (oldest first) where a batch doesn't fit; batches added by this call are never dropped by it. A batch
     /// that doesn't fit the room there is is split: the most rows that fit go now, the rest stays sealed in the
-    /// batcher. A batch whose worst case fits is encoded right away, else it is written into the room there is and
-    /// counted only when it didn't fit.
+    /// batcher.
+    ///
+    /// **Written, never counted first.** A batch's size is known once it is written, so the encoder is in flash once.
+    /// The attempts are bounded. While older batches are left, only the column that didn't fit is written again after
+    /// each one dropped, and each frees two entries at least. With none left, the rows are halved: at most 15 writes
+    /// of at most the free room, for the 8191 rows a batch can have.
+    ///
+    /// **A value that doesn't serialize** (a `#[wire(U4)]` field holding 200) is an error, and the batch stays sealed
+    /// for the caller to [discard](super::Consumer::discard_sealed). It is found when its column is written: older
+    /// batches may have been dropped for the columns before it, none is dropped after it. The error says how many
+    /// samples went ([OutboxPushError::pushed]). When the batch had to be split, the rows before the value may be sent.
     pub fn push_rows_from<R, const N: usize, S, const B: usize>(
         &mut self,
         batcher: &mut S,
         columns: Columns,
         slots: &[u16],
         scratch: &mut Scratch<B>,
-    ) -> Result<OutboxPush, Error>
+    ) -> Result<OutboxPush, OutboxPushError>
     where
         R: LevelRow,
         S: RowsSource<R, N>,
     {
         let columns =
             columns & Self::all_columns(R::COLUMNS.min(slots.len())) & batcher.held_columns();
-        let entries = 1 + columns.count_ones() as usize;
         let policy = batcher.rows_policy();
         let mut done = OutboxPush::default();
         let mut droppable = self.len();
         loop {
             let mut never_fits = false;
             let pushed = batcher.encode_rows(|store, rows| {
-                let total = rows.len();
-                // the bytes of the first `m` rows
-                let exact = |m: usize, scratch: &mut Scratch<B>| -> Result<usize, Error> {
-                    let mut bytes = R::encode_column::<S::Policy, N, B>(
+                // `lo` rows fit, `hi` don't; the whole batch first, the only write that drops older batches: when it
+                // didn't fit, none is left to drop
+                let (mut lo, mut hi) = (0, rows.len() + 1);
+                let mut m = rows.len();
+                loop {
+                    let (used, entries) = (self.used, self.entries);
+                    let written = self.write_level::<R, S::Policy, N, B>(
                         store,
                         rows.start..rows.start + m,
-                        None,
-                        policy,
-                        scratch,
-                        None,
-                    )?;
-                    for c in Self::columns_in(columns) {
-                        bytes += R::encode_column::<S::Policy, N, B>(
-                            store,
-                            rows.start..rows.start + m,
-                            Some(c),
-                            policy,
-                            scratch,
-                            None,
-                        )?;
-                    }
-                    Ok(bytes)
-                };
-                let mut m = total;
-                if R::max_bytes(total, columns) > self.free(entries) {
-                    // it may not fit as it is: written into the free room first, measured only if it didn't
-                    if let Ok(bytes) = self.write_level::<R, S::Policy, N, B>(
-                        store,
-                        rows.clone(),
                         columns,
                         slots,
                         policy,
                         scratch,
-                    ) {
-                        return Ok(Some((total, bytes, ())));
-                    }
-                    let need = exact(total, scratch)?;
-                    while self.free(entries) < need && droppable > 0 {
-                        done.dropped += self.remove_oldest().unwrap_or(0);
-                        droppable -= 1;
-                    }
-                    if need > self.free(entries) {
-                        // the most rows that fit: `lo` do, `hi` don't
-                        let (mut lo, mut hi) = (0, total);
-                        while hi - lo > 1 {
-                            let mid = lo + (hi - lo) / 2;
-                            if exact(mid, scratch)? <= self.free(entries) {
-                                lo = mid;
-                            } else {
-                                hi = mid;
-                            }
+                        &mut droppable,
+                        &mut done.dropped,
+                    )?;
+                    match written {
+                        Some(bytes) if hi - m <= 1 => return Ok(Some((m, bytes, ()))),
+                        Some(_) => {
+                            // more rows may fit
+                            self.remove_newest(used, entries);
+                            lo = m;
                         }
-                        if lo == 0 {
-                            // nothing older is left to drop: one row is bigger than the outbox, or what this call
-                            // added fills it and the rest waits
-                            never_fits = self.used == 0;
-                            return Ok(None);
+                        None => {
+                            hi = m;
+                            // `lo` rows fitted before; below `m` anyway, so that the loop ends whatever a writer does
+                            lo = lo.min(m - 1);
                         }
+                    }
+                    if hi - lo > 1 {
+                        m = lo + (hi - lo) / 2;
+                    } else if lo > 0 {
                         m = lo;
+                    } else {
+                        // one row is bigger than the outbox, or what this call added fills it and the rest waits
+                        never_fits = self.used == 0;
+                        return Ok(None);
                     }
                 }
-                let bytes = self.write_level::<R, S::Policy, N, B>(
-                    store,
-                    rows.start..rows.start + m,
-                    columns,
-                    slots,
-                    policy,
-                    scratch,
-                )?;
-                Ok(Some((m, bytes, ())))
             });
             match pushed {
                 Ok(Some(rows)) => {
@@ -468,15 +475,27 @@ impl<const BYTES: usize> Outbox<BYTES> {
                 }
                 // nothing sealed, or the rest waits for room
                 Ok(None) => break,
-                Err(e) => return Err(e),
+                Err(error) => {
+                    return Err(OutboxPushError {
+                        error,
+                        pushed: done,
+                    });
+                }
             }
         }
         Ok(done)
     }
 
     /// Writes rows `rows` of `store` as one level batch after the others: the time column and the columns in
-    /// `columns`, each `Series` straight into the buffer. Returns the bytes of the columns. On an error (one that
-    /// didn't fit the room left, or a value that doesn't serialize) nothing is added.
+    /// `columns`, each `Series` straight into the buffer. While a column doesn't fit, the oldest of the `droppable`
+    /// batches here before goes (its samples counted in `dropped`) and that column is written again; those written
+    /// before it move down with the rest. Returns the bytes of the columns, or `None` when the batch doesn't fit with
+    /// none of those left. Then, and on the error of a value that doesn't serialize, nothing is added.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "what a push has at hand; a struct for them would only live for the call"
+    )]
+    #[inline(never)]
     fn write_level<R: LevelRow, P: SeriesPolicy + Copy, const N: usize, const B: usize>(
         &mut self,
         store: &R::Store<N>,
@@ -485,44 +504,65 @@ impl<const BYTES: usize> Outbox<BYTES> {
         slots: &[u16],
         policy: P,
         scratch: &mut Scratch<B>,
-    ) -> Result<usize, Error> {
-        let (used, entries) = (self.used, self.entries);
+        droppable: &mut usize,
+        dropped: &mut u64,
+    ) -> Result<Option<usize>, Error> {
+        let (mut batch_start, mut added) = (self.used, 0);
         let mut bytes = 0;
         for column in core::iter::once(None).chain(Self::columns_in(columns).map(Some)) {
             let k = column.map_or(TIME, |c| slots[c]);
-            let start = self.used + OUTBOX_ENTRY_HEADER;
-            let written = match self.buf.get_mut(start..) {
-                Some(buf) => R::encode_column::<P, N, B>(
-                    store,
-                    rows.clone(),
-                    column,
-                    policy,
-                    scratch,
-                    Some(buf),
-                ),
-                None => Err(Error::OutOfBoundsWriteU8),
-            };
-            let len = match written {
-                Ok(len) => len,
-                Err(e) => {
-                    self.used = used;
-                    self.entries = entries;
-                    return Err(e);
+            let len = loop {
+                let written = match self.buf.get_mut(self.used + OUTBOX_ENTRY_HEADER..) {
+                    Some(buf) => R::encode_column::<P, N, B>(
+                        store,
+                        rows.clone(),
+                        column,
+                        policy,
+                        scratch,
+                        buf,
+                    ),
+                    None => Err(Error::OutOfBoundsWriteU8),
+                };
+                match written {
+                    Ok(len) => break len,
+                    Err(e) if is_no_room(e) && *droppable > 0 => {
+                        let used = self.used;
+                        *dropped += self.remove_oldest().unwrap_or(0);
+                        *droppable -= 1;
+                        batch_start -= used - self.used;
+                    }
+                    Err(e) => {
+                        self.used = batch_start;
+                        self.entries -= added;
+                        return if is_no_room(e) { Ok(None) } else { Err(e) };
+                    }
                 }
             };
+            let start = self.used + OUTBOX_ENTRY_HEADER;
             let h = &mut self.buf[self.used..start];
             h[0..2].copy_from_slice(&k.to_le_bytes());
             h[2..4].copy_from_slice(&(rows.len() as u16).to_le_bytes());
             h[4..6].copy_from_slice(&(len as u16).to_le_bytes());
             self.used = start + len;
             self.entries += 1;
+            added += 1;
             bytes += len;
         }
         self.batches += 1;
         if self.batches == 1 {
             self.oldest_end = self.used;
         }
-        Ok(bytes)
+        Ok(Some(bytes))
+    }
+
+    /// Takes back the batch just added, with the bytes and entries there were before it.
+    fn remove_newest(&mut self, used: usize, entries: usize) {
+        self.used = used;
+        self.entries = entries;
+        self.batches -= 1;
+        if self.batches == 0 {
+            self.oldest_end = 0;
+        }
     }
 
     const fn all_columns(n: usize) -> Columns {

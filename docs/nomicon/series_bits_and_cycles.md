@@ -353,8 +353,9 @@ Back then, whenever a batch's worst case didn't fit the outbox's free room, the 
 rebuilt each column of the batch into a scratch buffer and walked it, and the outbox walked its entries for every
 lookup.
 
-Now the poll writes a batch straight into the free room and measures it only when it doesn't fit. A measure counts
-from the store's arrays, and the outbox keeps its offsets.
+Now the poll writes a batch straight into the free room and never measures it. A column that doesn't fit is written
+again after the oldest waiting batch went. When none is left to drop, the batch is written with fewer rows. So the
+encoder is in flash once, without a second copy that only counts. The outbox keeps its offsets.
 
 In the profile on the Cortex-M4F model, that poll takes 74.8 k instructions (104.8 k before SW-68, 207 k before
 API-52). The packed blocks and the delta code take 25.8 k. Before SW-68 they took 56.5 k, when one `put_bits` per

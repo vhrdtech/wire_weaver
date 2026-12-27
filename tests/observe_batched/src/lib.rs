@@ -302,10 +302,18 @@ mod tests {
         }
     }
 
+    /// From this value on, a [Reading] doesn't serialize
+    const BAD: i32 = 1_000_000;
+
     fn reading(v: i32) -> Reading {
         Reading {
             value: v * 2,
             ok: v % 2 == 0,
+            gain: if v >= BAD {
+                200
+            } else {
+                (v % 16).unsigned_abs() as u8
+            },
         }
     }
 
@@ -1250,6 +1258,43 @@ mod tests {
         assert!(current.windows(2).all(|w| w[0] < w[1]), "{current:?}");
     }
 
+    /// Values that don't serialize, while the outbox is full: once, then in every batch. Their batches and the older
+    /// ones that made room for them count as missed, and good batches flow again after them.
+    async fn unserializable_batches_are_missed(variant: Variant) {
+        let mut b = Bench::start(variant, "observe_batched/bad_value", 512).await;
+        b.observe(
+            &[],
+            &[
+                entry(CURRENT, samples(0, 1_000)),
+                entry(READING, samples(0, 1_000)),
+            ],
+            Some(2_000),
+        )
+        .await;
+        let mut t = 0u64;
+        for k in 0..60u32 {
+            let bad = k == 20 || (30..40).contains(&k);
+            let first = (k * N as u32) as i32 + if bad { BAD } else { 0 };
+            b.sample(N as u32, t as u32, 10, first).await;
+            t += 1_000;
+            b.at(t).await;
+        }
+        b.run(t + 100_000, t + 1_000_000, 100_000).await;
+        let updates = b.drain().await;
+        let current: Vec<i32> = updates
+            .iter()
+            .flat_map(Update::current)
+            .map(|(_, v)| v)
+            .collect();
+        let readings = updates.iter().flat_map(Update::readings).count();
+        let missed: u64 = updates.iter().map(|u| u.missed as u64).sum();
+        assert!(missed >= 2 * 11 * N as u64, "{missed}");
+        assert_eq!(current.len() + readings + missed as usize, 2 * 60 * N);
+        assert!(current.iter().all(|v| *v < BAD), "{current:?}");
+        assert!(current.windows(2).all(|w| w[0] < w[1]), "{current:?}");
+        assert_eq!(current.last(), Some(&(60 * N as i32 - 1)), "newest kept");
+    }
+
     /// Full microseconds of a time as the host gives it (unwrapped into a `U64`)
     fn full_us(t: Option<Second>) -> u64 {
         match t.map(|t| (t.prefix, t.value)) {
@@ -1961,6 +2006,16 @@ mod tests {
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn dropped_batches_are_missed_cells() {
         dropped_batches_are_missed(Variant::Cells).await
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn unserializable_batches_are_missed_sampler() {
+        unserializable_batches_are_missed(Variant::Sampler).await
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn unserializable_batches_are_missed_cells() {
+        unserializable_batches_are_missed(Variant::Cells).await
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

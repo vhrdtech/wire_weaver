@@ -596,6 +596,43 @@ impl<
             peers: self.peers,
         }
     }
+
+    /// [Self::with_time] on redundant CAN buses (TR-49): `buses` is what the
+    /// [RedundantCan](crate::can::redundant::RedundantCan) of the server got with `with_own_bytes`.
+    #[cfg(feature = "redundant")]
+    pub fn with_time_on<
+        B: ww_chorus::time::BusClock,
+        R: embassy_sync::blocking_mutex::raw::RawMutex,
+        W: ww_link::can::CanForm,
+        const BUSES: usize,
+    >(
+        self,
+        time: &'a mut ww_chorus::time::NodeTime<BUSES>,
+        clock: B,
+        buses: &'a crate::chorus::BusSyncs<R, BUSES, W>,
+    ) -> Server<
+        'a,
+        Tx,
+        Rx,
+        C,
+        M,
+        N,
+        Q,
+        crate::chorus::ChorusTimingOn<'a, F, GROUPS, SYNCS, BYTES, AT, D, B, R, BUSES, W>,
+    > {
+        Server {
+            link: self.link,
+            out: self.out,
+            rx: self.rx,
+            clock: self.clock,
+            scratch: self.scratch,
+            event_scratch: self.event_scratch,
+            medium: self.medium,
+            timed: self.timed,
+            bus: self.bus.with_time_on(time, clock, buses),
+            peers: self.peers,
+        }
+    }
 }
 
 #[cfg(feature = "chorus")]

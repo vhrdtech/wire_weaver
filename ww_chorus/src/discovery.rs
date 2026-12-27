@@ -200,7 +200,8 @@ pub struct NodeConfig<'a> {
     /// Time between heartbeats, 1 s by default.
     pub heartbeat_period: Millis<u16>,
     /// Whether the node's controller can run at these bit rates: a request for others is refused, so the node stays
-    /// on the bus and a host sees it before the whole bus switches.
+    /// on the bus and a host sees it before the whole bus switches. A node on several redundant buses (TR-49) says yes
+    /// only when each of its controllers can: all buses run at one bit rate, and each [Event] with one is for all of them.
     pub can_run_at: fn(BusBitRates) -> bool,
 }
 

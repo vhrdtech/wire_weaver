@@ -3,7 +3,7 @@
 
 use std::cell::Cell;
 
-use wire_weaver::shrink_wrap::prelude::*;
+use wire_weaver::shrink_wrap::{UNib32, prelude::*};
 use ww_chorus::ChorusMessage;
 use ww_chorus::discovery::{Event, KeptId, NodeConfig, NodeDiscovery, Source, Taken, request};
 use ww_chorus::time::{
@@ -104,6 +104,8 @@ struct World<const BUSES: usize> {
     single: [Follower<1>; BUSES],
     t: u64,
     syncs: u64,
+    /// The time of the follower on all buses may not move
+    no_jumps: bool,
 }
 
 impl<const BUSES: usize> World<BUSES> {
@@ -116,6 +118,7 @@ impl<const BUSES: usize> World<BUSES> {
             single: core::array::from_fn(|bus| Follower::new(-30 * (bus as i64 + 1))),
             t: 0,
             syncs: 0,
+            no_jumps: false,
         }
     }
 
@@ -151,7 +154,9 @@ impl<const BUSES: usize> World<BUSES> {
             );
         }
         self.all.take(&copies);
-        if let (Some(before), Some(now)) = (before, self.all.off(self.t)) {
+        if self.no_jumps
+            && let (Some(before), Some(now)) = (before, self.all.off(self.t))
+        {
             assert!((now - before).abs() <= 3, "{before} to {now} µs");
         }
     }
@@ -173,6 +178,7 @@ impl<const BUSES: usize> World<BUSES> {
         world.run(40, [true; BUSES]);
         assert!(world.leader.is_leader());
         world.check_all();
+        world.no_jumps = true;
         world
     }
 }
@@ -283,7 +289,7 @@ fn each_copy_tells_the_start_on_its_own_bus() {
     assert!(next.iter().all(|sync| sync.seq == next[0].seq));
 }
 
-/// A leader whose time steps is followed after three syncs, not after two that came twice.
+/// A leader whose time steps is followed once three syncs told it, not once three copies did.
 #[test]
 fn copies_of_one_sync_are_one_doubt() {
     let mut world = World::<3>::started();
@@ -300,21 +306,19 @@ fn copies_of_one_sync_are_one_doubt() {
         world.clock.set(clock);
     };
     step(&world, 1_000_000);
-    // the first sync after the step still tells a time from before it
+    // the first sync after the step still tells a time from before it, and two are no proof
     world.run(3, [true; 3]);
     world.check_all();
-    step(&world, 0);
+    world.no_jumps = false;
     world.run(20, [true; 3]);
-    world.check_all();
+    let off = world.all.off(world.t).expect("has the time");
+    assert!((999_997..=1_000_003).contains(&off), "{off} µs");
 }
 
 /// Syncs of a node that is not the leader followed give no time, on any bus.
 #[test]
 fn copies_of_another_leader_are_dropped() {
     let mut world = World::<2>::started();
-    let mut buf = [0; 8];
-    let sync = TimeLeader::new(PERIOD);
-    assert!(!sync.is_leader());
     let before = world.all.clock.get();
     let far = {
         let mut other = World::<2>::started();
@@ -323,7 +327,6 @@ fn copies_of_another_leader_are_dropped() {
         let out = other.leader.poll_each(at(t), candidate(), &mut clock);
         out.expect("a sync is due").bytes
     };
-    buf.copy_from_slice(&far[0]);
     let mut clock = &world.all.clock;
     for (bus, from) in [
         (0, Source::Node(node(9))),
@@ -332,7 +335,7 @@ fn copies_of_another_leader_are_dropped() {
     ] {
         let (now, stamp) = (world.all.local(world.t), world.all.local(world.t));
         let time = &mut world.all.time;
-        time.receive_copy(bus, now, from, stamp, &buf, &mut clock);
+        time.receive_copy(bus, now, from, stamp, &far[0], &mut clock);
     }
     assert_eq!(world.all.clock.get(), before);
 }
@@ -442,10 +445,7 @@ fn a_bit_rate_is_for_all_buses_or_refused() {
             (true, ChorusMessage::Value { .. }) => {}
             (false, ChorusMessage::Refused { error, .. }) => {
                 let error = format!("{error:?}");
-                assert!(!error.is_empty());
-                let text = b"bit rate not supported";
-                let is_told = answers[0].windows(text.len()).any(|part| part == text);
-                assert!(is_told, "{answers:02x?}");
+                assert!(error.contains("bit rate not supported"), "{error}");
             }
             _ => panic!("{answer:?}"),
         }

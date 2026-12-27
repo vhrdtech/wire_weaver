@@ -33,6 +33,8 @@
 //! every node (CBUS-2). A receiver takes a frame from its own node id only on Data1, where Chorus heartbeats travel:
 //! another node that took the same id shows up there.
 
+pub mod redundant;
+
 use core::marker::PhantomData;
 use ww_framer::can::{CanFdHead, CanHead, CanHeadBits};
 

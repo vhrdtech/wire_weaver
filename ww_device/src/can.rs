@@ -25,6 +25,7 @@ use ww_link::{CanForm, CanFraming, OutOfBand};
 
 use wire_weaver::{ConnectionId, NodeId, Peer, WireWeaverApiBackend};
 pub use ww_link::can::CanFilter;
+pub use ww_link::can::redundant::CanQueueState;
 
 use crate::Priority;
 use crate::blocking;
@@ -40,9 +41,11 @@ use crate::transport::{
     Addressed, Destination, FrameMeta, PacketSink, PacketSource, ReceivedFrame,
 };
 
+#[cfg(feature = "redundant")]
+pub mod redundant;
 #[cfg(feature = "urgent")]
 mod urgent;
-#[cfg(feature = "urgent")]
+#[cfg(any(feature = "redundant", feature = "urgent"))]
 pub use embassy_sync::blocking_mutex::raw as mutex;
 #[cfg(feature = "urgent")]
 pub use urgent::{Urgent, UrgentError, UrgentQueue};
@@ -83,26 +86,12 @@ pub trait CanTx {
     }
 }
 
-/// What a driver tells about its transmit queue, read at one moment, see [CanQueue::state].
-#[derive(Copy, Clone, Debug, PartialEq, Eq)]
-#[cfg_attr(feature = "defmt", derive(defmt::Format))]
-pub struct CanQueueState {
-    /// Frames queued and not finished yet, with the one on the wire. A cancelled frame that is on the wire counts until
-    /// its attempt ends.
-    pub waiting: usize,
-    /// The controller takes part in the bus: not bus-off, and not stopped by the firmware. A bus where nobody
-    /// acknowledges still counts as one it takes part in.
-    pub on_bus: bool,
-    /// How often the controller left the bus since it was made (bus-off or stopped), wrapping. It tells of a bus-off
-    /// that began and ended between two looks.
-    pub times_off: u32,
-}
-
-/// What a [CanTx] driver does more to be one of two redundant buses (TR-49): it queues a frame without waiting, tells
-/// about its queue, and takes back frames that wait.
+/// What a [CanTx] driver does more to be one of several redundant buses (`redundant::RedundantCan`, TR-49): it queues a
+/// frame without waiting, tells about its queue, and takes back frames that wait. Frames leave in the order they were
+/// queued, whatever their priority.
 ///
 /// **When the controller leaves the bus, the driver drops all frames that wait at once**, in its bus-off interrupt and
-/// not at the next call, and never sends them after the recovery. The other bus delivered them long ago by then, so a
+/// not at the next call, and never sends them after the recovery. Another bus delivered them long ago by then, so a
 /// receiver would take one for a new frame and run a request twice.
 pub trait CanQueue: CanTx {
     /// Queues a frame as [CanTx::send] does, but never waits: false when the queue has no room or the controller is

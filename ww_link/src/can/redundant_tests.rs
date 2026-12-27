@@ -1,0 +1,451 @@
+use super::*;
+use crate::can::{ALL, CanHeadBits};
+use wire_weaver::Priority;
+
+const A: usize = 0;
+const B: usize = 1;
+const C: usize = 2;
+
+const M1: NonZeroU32 = NonZeroU32::new(1_000_000).unwrap();
+const WINDOW: CopyWindow = CopyWindow::classic(M1);
+const FIRST: Arrival = Arrival::First { gap: false };
+const AFTER_GAP: Arrival = Arrival::First { gap: true };
+
+fn us(at: u64) -> Instant {
+    Instant::from_micros(at)
+}
+
+fn came(at: u64) -> CameAt {
+    CameAt::exact(us(at))
+}
+
+fn id_of(source: u8, priority: Priority, count: u8) -> u32 {
+    CanId {
+        priority,
+        head: CanHeadBits::default(),
+        packed: false,
+        destination: ALL,
+        source,
+        count: count % 64,
+    }
+    .to_raw()
+}
+
+/// Takes a frame of node 5 with one data byte.
+fn take<const BUSES: usize, const N: usize>(
+    copies: &mut CopyMatcher<BUSES, N>,
+    bus: usize,
+    count: u8,
+    byte: u8,
+    at: u64,
+) -> Arrival {
+    let frame = CopyFrame {
+        bus,
+        id: id_of(5, Priority::NORMAL, count),
+        extended: true,
+        data: &[byte],
+    };
+    assert_eq!(copies.look(&frame, came(at)), {
+        let mut taken = CopyMatcher { ..*copies };
+        taken.take(&frame, came(at))
+    });
+    copies.take(&frame, came(at))
+}
+
+#[test]
+fn the_window_is_31_of_the_shortest_frames() {
+    assert_eq!(WINDOW.sender(), Duration::from_micros(2077));
+    assert_eq!(WINDOW.receiver(), Duration::from_micros(4154));
+    let k125 = CopyWindow::classic(NonZeroU32::new(125_000).unwrap());
+    assert_eq!(k125.sender(), Duration::from_micros(16_616));
+    let fd = CopyWindow::fd(M1, NonZeroU32::new(8_000_000).unwrap());
+    assert_eq!(fd.sender(), Duration::from_micros(1643));
+}
+
+#[test]
+fn the_first_copy_passes_and_the_second_does_not() {
+    let mut copies = CopyMatcher::<2, 32>::new(WINDOW);
+    assert_eq!(take(&mut copies, A, 7, 1, 100), AFTER_GAP, "nothing before");
+    assert_eq!(take(&mut copies, B, 7, 1, 130), Arrival::Copy);
+    // the same setpoint again
+    assert_eq!(take(&mut copies, B, 8, 1, 230), FIRST);
+    assert_eq!(take(&mut copies, A, 8, 1, 231), Arrival::Copy);
+    // double reception, on the bus that was first and on the other
+    assert_eq!(take(&mut copies, A, 8, 1, 330), Arrival::Repeat);
+    assert_eq!(take(&mut copies, B, 8, 1, 331), Arrival::Repeat);
+    let [a, b] = copies.health();
+    assert_eq!((a.missing, a.differing, a.late, a.works), (0, 0, 0, true));
+    assert_eq!((b.missing, b.differing, b.late, b.works), (0, 0, 0, true));
+}
+
+#[test]
+fn a_copy_counts_as_one_up_to_the_end_of_the_window() {
+    for (after, arrival) in [
+        (4153, Arrival::Copy),
+        (4154, Arrival::Copy),
+        (4155, AFTER_GAP),
+    ] {
+        let mut copies = CopyMatcher::<2, 32>::new(WINDOW);
+        take(&mut copies, A, 7, 1, 1000);
+        assert_eq!(take(&mut copies, B, 7, 1, 1000 + after), arrival, "{after}");
+    }
+}
+
+#[test]
+fn a_long_silence_forgets_everything() {
+    let mut copies = CopyMatcher::<2, 32>::new(WINDOW);
+    take(&mut copies, A, 7, 1, 1000);
+    // the 32-bit times are equal again
+    assert_eq!(take(&mut copies, B, 7, 1, 1000 + (1 << 32)), AFTER_GAP);
+}
+
+#[test]
+fn counts_wrap_on_both_buses() {
+    let mut copies = CopyMatcher::<2, 32>::new(WINDOW);
+    for n in 0..500u64 {
+        let (count, at) = ((n % 64) as u8, n * 80);
+        let first = if n == 0 { AFTER_GAP } else { FIRST };
+        assert_eq!(take(&mut copies, A, count, n as u8, at), first);
+        // 10 frames behind
+        if let Some(n) = n.checked_sub(10) {
+            assert_eq!(
+                take(&mut copies, B, (n % 64) as u8, n as u8, at + 1),
+                Arrival::Copy
+            );
+        }
+    }
+    assert!(copies.health().iter().all(|bus| bus.missing == 0));
+}
+
+#[test]
+fn a_frame_passed_by_a_later_one_is_late() {
+    let mut copies = CopyMatcher::<2, 32>::new(WINDOW);
+    take(&mut copies, A, 63, 1, 100);
+    take(&mut copies, B, 63, 1, 100);
+    // bus B alone missed 0
+    assert_eq!(take(&mut copies, B, 1, 1, 200), AFTER_GAP);
+    assert_eq!(take(&mut copies, A, 0, 1, 210), Arrival::Late);
+    assert_eq!(take(&mut copies, A, 1, 1, 300), Arrival::Copy);
+    assert_eq!(copies.health()[A].late, 1);
+    assert_eq!(copies.health()[B].late, 0);
+}
+
+/// 40 frames to other nodes between two for this one: the second is no late one.
+#[test]
+fn a_jump_of_the_count_on_one_bus_is_no_step_back() {
+    let mut copies = CopyMatcher::<2, 32>::new(WINDOW);
+    take(&mut copies, A, 10, 1, 0);
+    take(&mut copies, B, 10, 1, 1);
+    // a stalled reader sees them together
+    assert_eq!(take(&mut copies, A, 51, 1, 2), AFTER_GAP);
+    assert_eq!(take(&mut copies, B, 51, 1, 3), Arrival::Copy);
+    // the counts start anew
+    assert_eq!(take(&mut copies, B, 12, 2, 4), AFTER_GAP);
+    assert_eq!(take(&mut copies, A, 12, 2, 5), Arrival::Copy);
+    assert!(copies.health().iter().all(|bus| bus.late == 0));
+}
+
+/// 64 frames later the count is the same, and a stalled reader sees both at one time.
+#[test]
+fn a_new_frame_with_the_same_count_is_no_copy() {
+    let mut copies = CopyMatcher::<2, 63>::new(WINDOW);
+    for n in 0..200u8 {
+        let arrival = take(&mut copies, A, n % 64, n, 5000);
+        assert!(matches!(arrival, Arrival::First { .. }), "{n}: {arrival:?}");
+        if n % 2 == 0 {
+            assert_eq!(take(&mut copies, B, n % 64, n, 5000), Arrival::Copy);
+        }
+    }
+}
+
+#[test]
+fn a_silent_bus_and_other_bytes_are_counted() {
+    let mut copies = CopyMatcher::<2, 32>::new(WINDOW);
+    take(&mut copies, A, 0, 1, 0);
+    assert!(!copies.health()[B].works, "never heard");
+    take(&mut copies, B, 0, 1, 20);
+    assert!(copies.health()[B].works);
+    take(&mut copies, B, 1, 1, 100);
+    take(&mut copies, A, 1, 2, 110);
+    // with two copies nobody knows which one is right
+    assert_eq!(copies.health().map(|bus| bus.differing), [1, 1]);
+    // bus B is silent from here on
+    for n in 2..5 {
+        take(&mut copies, A, n, 1, u64::from(n) * 100);
+    }
+    assert!(copies.health()[B].works, "not known yet");
+    copies.expire(us(6000));
+    let [a, b] = copies.health();
+    assert_eq!(
+        (b.works, b.last_frame, b.missing),
+        (false, Some(us(100)), 3)
+    );
+    assert_eq!((a.works, a.missing), (true, 0));
+}
+
+#[test]
+fn a_node_on_one_bus_misses_no_copies() {
+    let mut copies = CopyMatcher::<2, 32>::new(WINDOW);
+    for n in 0..200u64 {
+        take(&mut copies, A, (n % 64) as u8, 0, n * 100);
+    }
+    assert_eq!(copies.health()[B].missing, 0);
+}
+
+#[test]
+fn nodes_and_priorities_have_counts_of_their_own() {
+    let mut copies = CopyMatcher::<2, 32>::new(WINDOW);
+    let mut take = |bus, source, priority, extended| {
+        let id = id_of(source, priority, 3);
+        let frame = CopyFrame {
+            bus,
+            id,
+            extended,
+            data: &[],
+        };
+        copies.take(&frame, came(10))
+    };
+    assert_eq!(take(A, 5, Priority::NORMAL, true), AFTER_GAP);
+    assert_eq!(take(A, 6, Priority::NORMAL, true), AFTER_GAP);
+    assert_eq!(take(B, 5, Priority::URGENT, true), AFTER_GAP);
+    assert_eq!(take(B, 6, Priority::NORMAL, true), Arrival::Copy);
+    // another protocol's frames say nothing about copies
+    assert_eq!(take(B, 6, Priority::NORMAL, false), FIRST);
+    assert_eq!(take(A, 6, Priority::NORMAL, false), FIRST);
+}
+
+/// A queue on each bus, by hand.
+struct Queues<const BUSES: usize> {
+    sender: CopySender<BUSES>,
+    states: [CanQueueState; BUSES],
+    now: u64,
+}
+
+impl<const BUSES: usize> Queues<BUSES> {
+    fn new() -> Self {
+        let state = CanQueueState {
+            waiting: 0,
+            on_bus: true,
+            times_off: 0,
+        };
+        Queues {
+            sender: CopySender::new(WINDOW),
+            states: [state; BUSES],
+            now: 1000,
+        }
+    }
+
+    /// Looks after `later`, and drops what has to be cancelled.
+    fn look(&mut self, later: u64) -> [bool; BUSES] {
+        self.now += later;
+        let cancel = self.sender.look(us(self.now), self.states);
+        for (state, cancel) in self.states.iter_mut().zip(cancel) {
+            if cancel {
+                state.waiting = 0;
+            }
+        }
+        cancel
+    }
+
+    /// Sends a frame, and says what became of it on each bus.
+    fn send(&mut self) -> [Offer; BUSES] {
+        self.look(0);
+        self.sender.begin(us(self.now));
+        let mut offers = [Offer::Wait; BUSES];
+        // twice: a bus is skipped only once another one took the frame
+        for bus in (0..BUSES).chain(0..BUSES) {
+            if offers[bus] != Offer::Wait {
+                continue;
+            }
+            let is_taken = offers.contains(&Offer::Queue);
+            offers[bus] = (self.sender).offer(bus, us(self.now), self.states, is_taken);
+            match offers[bus] {
+                Offer::Queue => {
+                    self.sender.queued(bus);
+                    self.states[bus].waiting += 1;
+                }
+                Offer::Skip => self.sender.skipped(bus),
+                Offer::Wait => {}
+            }
+        }
+        offers
+    }
+}
+
+#[test]
+fn a_stuck_bus_loses_its_frames_a_window_after_the_other_sent_them() {
+    let mut queues = Queues::<2>::new();
+    assert_eq!(queues.send(), [Offer::Queue; 2]);
+    queues.states[0].waiting = 0;
+    assert_eq!(queues.look(100), [false; 2]);
+    assert_eq!(queues.look(1976), [false; 2]);
+    assert_eq!(queues.look(1), [false, true]);
+    // one frame for trial, no second one before it went out
+    assert_eq!(queues.send(), [Offer::Queue; 2]);
+    queues.states[0].waiting = 0;
+    assert_eq!(queues.send(), [Offer::Queue, Offer::Skip]);
+    queues.states = queues.states.map(|s| CanQueueState { waiting: 0, ..s });
+    assert_eq!(queues.send(), [Offer::Queue; 2]);
+    let [a, b] = queues.sender.health();
+    assert!(a.works && b.works);
+    assert_eq!((b.cancelled, b.skipped), (1, 1));
+}
+
+#[test]
+fn two_stuck_buses_keep_their_frames() {
+    let mut queues = Queues::<2>::new();
+    queues.send();
+    for _ in 0..100 {
+        assert_eq!(queues.look(500), [false; 2]);
+    }
+}
+
+/// The other bus always has frames waiting: the one that is back gets in all the same.
+#[test]
+fn a_bus_comes_back_beside_a_busy_one() {
+    let mut queues = Queues::<2>::new();
+    for _ in 0..3 {
+        queues.send();
+    }
+    queues.states[1] = CanQueueState {
+        waiting: 0,
+        on_bus: false,
+        times_off: 1,
+    };
+    assert_eq!(queues.send(), [Offer::Queue, Offer::Skip]);
+    queues.states[1].on_bus = true;
+    // bus A sends one frame for each new one, 3 always wait
+    let mut waited = false;
+    for _ in 0..1000 {
+        queues.states[0].waiting = 3;
+        queues.look(100);
+        match queues.send()[1] {
+            Offer::Skip => {}
+            Offer::Wait => {
+                waited = true;
+                break;
+            }
+            Offer::Queue => panic!("it overtakes the frames that wait on bus A"),
+        }
+    }
+    assert!(waited, "it is kept out for ever");
+    // bus A sent all but this frame
+    queues.states[0].waiting = 1;
+    queues.look(100);
+    let offer = queues.sender.offer(B, us(queues.now), queues.states, true);
+    assert_eq!(offer, Offer::Queue);
+}
+
+/// The reader was away for 10 ms and doesn't know when the frames came.
+#[test]
+fn a_copy_that_waited_in_a_queue_is_one() {
+    let mut copies = CopyMatcher::<2, 32>::new(WINDOW);
+    let mut take = |bus, count, earliest, latest| {
+        let id = id_of(5, Priority::NORMAL, count);
+        let frame = CopyFrame {
+            bus,
+            id,
+            extended: true,
+            data: &[],
+        };
+        let [earliest, latest] = [us(earliest), us(latest)];
+        copies.take(&frame, CameAt { earliest, latest })
+    };
+    assert_eq!(take(A, 0, 100, 100), AFTER_GAP);
+    assert_eq!(take(A, 1, 200, 200), FIRST);
+    assert_eq!(take(B, 0, 210, 10_000), Arrival::Copy);
+    assert_eq!(take(B, 1, 210, 10_010), Arrival::Copy);
+    assert_eq!(take(A, 2, 210, 10_020), FIRST);
+    // bus B was behind, and the reader is back
+    assert_eq!(take(B, 2, 10_100, 10_100), Arrival::Copy);
+}
+
+#[test]
+fn three_buses_name_the_one_whose_copy_differs() {
+    // the odd one comes first, in the middle and last
+    for order in [[B, A, C], [A, B, C], [A, C, B]] {
+        let mut copies = CopyMatcher::<3, 32>::new(WINDOW);
+        for (n, bus) in order.into_iter().enumerate() {
+            let arrival = take(&mut copies, bus, 0, u8::from(bus == B), n as u64);
+            assert_eq!(arrival == AFTER_GAP, n == 0, "{arrival:?}");
+        }
+        let differing = copies.health().map(|bus| bus.differing);
+        assert_eq!(differing, [0, 1, 0], "{order:?}");
+    }
+    // no two agree
+    let mut copies = CopyMatcher::<3, 32>::new(WINDOW);
+    for bus in [A, B, C] {
+        take(&mut copies, bus, 0, bus as u8, 0);
+    }
+    assert_eq!(copies.health().map(|bus| bus.differing), [1, 1, 1]);
+    // the third copy never came
+    let mut copies = CopyMatcher::<3, 32>::new(WINDOW);
+    take(&mut copies, A, 0, 0, 0);
+    take(&mut copies, C, 0, 1, 0);
+    copies.expire(us(9000));
+    assert_eq!(copies.health().map(|bus| bus.differing), [1, 0, 1]);
+}
+
+/// A node on two of three buses misses nothing on the third.
+#[test]
+fn a_bus_misses_only_the_nodes_heard_on_it() {
+    let mut copies = CopyMatcher::<3, 32>::new(WINDOW);
+    for n in 0..200u64 {
+        take(&mut copies, A, (n % 64) as u8, 0, n * 100);
+        take(&mut copies, B, (n % 64) as u8, 0, n * 100 + 1);
+    }
+    assert_eq!(copies.health().map(|bus| bus.missing), [0; 3]);
+}
+
+/// The bus that brings it was silent before, so only the time tells.
+#[test]
+fn a_frame_behind_by_the_count_is_late_until_a_new_one_can_come() {
+    for behind in [3, 5, 20, 31] {
+        // 64 - behind of the shortest frames
+        let end = u64::from(64 - behind) * 67;
+        for (after, is_late) in [(end - 2, true), (end + 2, false)] {
+            let mut copies = CopyMatcher::<2, 32>::new(WINDOW);
+            take(&mut copies, A, 40, 1, 1000);
+            let arrival = take(&mut copies, B, 40 - behind, 1, 1000 + after);
+            assert_eq!(arrival == Arrival::Late, is_late, "{behind} {after}");
+        }
+    }
+}
+
+/// Bus B is out, and gets in again only when neither bus A nor bus C has a frame that it lacks.
+#[test]
+fn a_bus_that_is_back_overtakes_none_of_the_others() {
+    let mut queues = Queues::<3>::new();
+    assert_eq!(queues.send(), [Offer::Queue; 3]);
+    queues.states[B] = CanQueueState {
+        waiting: 0,
+        on_bus: false,
+        times_off: 1,
+    };
+    assert_eq!(queues.send(), [Offer::Queue, Offer::Skip, Offer::Queue]);
+    queues.states[B].on_bus = true;
+    queues.states[A].waiting = 0;
+    queues.look(10);
+    assert_eq!(queues.send(), [Offer::Queue, Offer::Skip, Offer::Queue]);
+    queues.states[A].waiting = 0;
+    queues.states[C].waiting = 0;
+    queues.look(10);
+    assert_eq!(queues.send(), [Offer::Queue; 3]);
+}
+
+/// A frame found no room on bus B in time and went out on bus A only. Those that wait on bus B are taken back all the
+/// same.
+#[test]
+fn a_bus_that_missed_a_frame_keeps_no_stale_ones() {
+    let mut queues = Queues::<2>::new();
+    assert_eq!(queues.send(), [Offer::Queue; 2]);
+    queues.sender.begin(us(queues.now));
+    queues.sender.queued(A);
+    queues.states[A].waiting = 2;
+    // the next one: bus B is still full
+    assert_eq!(queues.send(), [Offer::Queue, Offer::Skip]);
+    queues.states[A].waiting = 0;
+    assert_eq!(queues.look(10), [false; 2]);
+    assert_eq!(queues.look(2077), [false, true]);
+    assert_eq!(queues.send(), [Offer::Queue; 2]);
+}

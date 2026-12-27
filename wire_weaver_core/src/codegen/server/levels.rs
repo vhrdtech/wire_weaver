@@ -454,7 +454,8 @@ impl Lifecycle {
                     Ok(None)
                 }
 
-                #[allow(unused_variables)]
+                // without a property to decode every arm returns
+                #[allow(unused_variables, unreachable_code)]
                 fn check(
                     &self,
                     path: &[UNib32],

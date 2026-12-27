@@ -7,6 +7,7 @@
 ### Features
 
 - Servers with `holds = false` have no table and no `lifecycle_gate`, and get `write_start_values` (SRV-118).
+- `SourceNotes::full_enums`: the enums marked `#[full_enum("reason")]`; one without a reason is an error (EVO-115).
 - Each level of a generated server has a key made of its names; two levels with one key don't compile (SRV-118).
 - A generated `std_client` has `hold(who)` on each level that declares a hold (SRV-118).
 - `client = "embedded"`: a level with a declared hold has `hold_path()` (SRV-118).
@@ -23,6 +24,7 @@
 
 ### Fixes
 
+- A held level without a writable property no longer gives an `unreachable_code` warning in the generated server (SRV-118).
 - Generated `next_wake` pauses when the link did not take the end of a removed observed element (SRV-118).
 - `poll_properties` drops a value longer than the link takes, and sends the others of its level (SRV-118).
 - `ObserveState::link_up` ends the pause after refused updates, for a host that is back (SRV-118).

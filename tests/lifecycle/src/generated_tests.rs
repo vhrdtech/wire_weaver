@@ -2,7 +2,7 @@
 //! `ww_device::lifecycle` does; the last ones put it behind a device's link and holds, on a clock set by hand.
 
 use crate::engine_tests::{BlockingServer, blocking_link_up, blocking_server, hold, receive, take};
-use crate::generated_server::{Machine, Rack, api_impl, rack_impl};
+use crate::generated_server::{Machine, Rack, Shutter, api_impl, rack_impl, shutter_impl};
 use lifecycle_api::Percent;
 use wire_weaver::lifecycle::{
     CheckError, Event, GoingDown, HoldRule, Instant, LevelKey, Levels, Place, ResetCause, Start,
@@ -771,4 +771,15 @@ fn a_device_that_went_down_can_be_restarted() {
     assert!(d.machine.ran().is_empty(), "closed");
     d.send(&request([RESTART], CALL));
     assert_eq!(d.machine.ran(), ["restart"]);
+}
+
+/// Also that the server of such a level compiles without a warning.
+#[test]
+fn a_level_without_properties_takes_no_value() {
+    assert_eq!(shutter_impl::PLACES, 1);
+    let shutter = Shutter::default();
+    for path in [&[UNib32(0)][..], &[UNib32(0), UNib32(0)]] {
+        let checked = shutter.check(path, &[1]);
+        assert!(matches!(checked, Err(CheckError::NotWritable)), "{path:?}");
+    }
 }

@@ -20,6 +20,7 @@ use crate::snapshot_files::{
 use crate::superseded::{self, Superseded};
 use crate::{Change, Move, Report, Rule, compare_recorded, own_traits, verify_move};
 
+mod last_number;
 mod roots;
 
 /// Checks a crate, or a snapshot file, against an earlier snapshot.
@@ -114,7 +115,19 @@ impl Check {
     }
 
     /// Loads both versions and compares them. Whether the version is bumped enough is up to [Outcome::verdict].
+    ///
+    /// Of a crate, it also warns about an enum whose last number an ordinary variant took since the snapshot
+    /// (EVO-115), which never changes the verdict.
     pub fn run(&self) -> Result<Outcome, String> {
+        let mut outcome = self.compare()?;
+        if !self.is_snapshot() {
+            self.note_last_numbers(&mut outcome)?;
+        }
+        Ok(outcome)
+    }
+
+    /// [run](Self::run) without what is said about the enums' last numbers.
+    fn compare(&self) -> Result<Outcome, String> {
         // a crate's roots walk their dependencies once (EVO-39), and a run again of an unchanged crate loads nothing
         let cache = &self.cache;
         let is_snapshot = self.is_snapshot();

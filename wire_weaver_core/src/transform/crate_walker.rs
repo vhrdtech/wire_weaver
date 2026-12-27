@@ -818,6 +818,8 @@ pub(crate) struct Scratch {
     /// `#[no_unit_hint]`s found so far with no reason or an empty one, not part of the bundle: what `ww api check
     /// --strict` refuses, returned alongside `unit_hints`.
     pub(crate) unreasoned: Vec<super::UnreasonedSilence>,
+    /// Enums marked `#[full_enum("reason")]` converted so far (EVO-115), each once, not part of the bundle.
+    pub(crate) full_enums: Vec<super::FullEnum>,
     /// `#[moved_from]` of the resources converted so far (EVO-40), not part of the bundle either.
     pub(crate) moved_from: Vec<super::MovedFrom>,
     /// `#[moved_from]` of the types and markers converted so far (EVO-97), each once: a snapshot keeps its own
@@ -1957,6 +1959,7 @@ impl Scratch {
             // TOOL-22: a discarded run (features grew) walked the same source and found the same hints again
             self.unit_hints.clear();
             self.unreasoned.clear();
+            self.full_enums.clear();
             self.moved_types.clear();
         }
     }

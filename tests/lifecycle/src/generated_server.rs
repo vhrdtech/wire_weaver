@@ -468,3 +468,63 @@ pub mod rack_impl {
         hold_elements = 2,
     );
 }
+
+/// Serves a level that has methods only.
+#[derive(Default)]
+pub struct Shutter {
+    gate: Gate,
+    open: bool,
+}
+
+impl Lifecycle for Shutter {
+    fn on_host_lost(&mut self, _now: Instant) -> Step {
+        self.open = false;
+        Step::Done
+    }
+}
+
+impl Shutter {
+    fn lifecycle_gate(&self) -> &Gate {
+        &self.gate
+    }
+
+    fn blade_lifecycle(&mut self) -> &mut impl Lifecycle {
+        self
+    }
+
+    fn blade_open(&mut self, _cx: &mut Context<'_, impl BlockingEventOut>) -> RpcResult<()> {
+        self.open = true;
+        RpcResult::Ready(())
+    }
+}
+
+impl WireWeaverApiBackend for Shutter {
+    type Medium = ();
+
+    fn process_bytes<'a>(
+        &mut self,
+        origin: &CallContext,
+        out: &mut BlockingEventQueue<'_>,
+        medium: (),
+        data: &[u8],
+        scratch: &'a mut [u8],
+    ) -> Result<&'a [u8], ShrinkWrapError> {
+        self.process_request_from(origin, data, scratch, out, medium)
+    }
+
+    fn version(&self) -> FullVersion<'_> {
+        lifecycle_api::SHUTTER_FULL_GID
+    }
+
+    fn levels(&mut self) -> Option<&mut dyn Levels> {
+        Some(self)
+    }
+}
+
+pub mod shutter_impl {
+    wire_weaver::ww_codegen!(
+        lifecycle_api :: Shutter for super::Shutter,
+        server = true, no_alloc = true, use_async = false,
+        method_model = "_=immediate",
+    );
+}

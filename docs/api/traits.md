@@ -172,6 +172,11 @@ place](../evolution/rules_api.md#moving-a-resource-across-a-line-break) has the 
 Structs, enums and unit markers take `#[moved_from(old_crate::path::Name)]` too, naming the crate and path a type had
 before it moved or was renamed ([Moving or renaming a type](../evolution/rules_api.md#moving-or-renaming-a-type)).
 
+An enum takes `#[full_enum("reason")]` when every number of its `ww_repr` is given out on purpose. The checker then
+doesn't warn that the enum can't get another variant ([The last number of an
+enum](../evolution/rules.md#the-last-number-of-an-enum)). The attribute changes neither the Rust type nor its bytes. It
+doesn't compile without a reason or on anything but an enum.
+
 ## The device's short name
 
 An application that lists devices of one product names them with a short word and a number: `pw0` and `pw1` for two

@@ -2339,6 +2339,14 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   and one with parameters are compile errors. Docs
   [snapshots](docs/evolution/snapshots.md#embedding-the-bundle-of-one-type); tests `tests/source_bundle_api`,
   `wire_weaver_core` `inlined::tests`, `wire_weaver_derive` `type_bundle::tests`, `tests/derive_compile_fail`.
+- ✅ **EVO-115 Warning for the last number of an enum** · `v0.5` — `ww api check` warns when an ordinary variant takes the
+  last number of an enum with a fixed-width `ww_repr` (`u1` to `u16`, `nib`) and the snapshot doesn't have it: such an
+  enum never gets another variant. A last variant whose only field is an enum that can grow is fine, whatever its name. A
+  new enum is warned about only when it is full and has three bits or more. A note tells when at most an eighth of the
+  numbers is left. `#[full_enum("reason")]` silences both, and no verdict changes. Docs
+  [rules](docs/evolution/rules.md#the-last-number-of-an-enum); tests `wire_weaver_evolution` `tests/check.rs`
+  (`last_number_taken_is_warned` and those after it), `wire_weaver_core` `full_enum::tests`, `wire_weaver_derive`
+  `full_enum::tests`, `ww_api` `tests/full_enum.rs`.
 - ✅ **EVO-90 Snapshot sets embedded in rustc** · `v0.5` — `ww_api::snapshot_set!()` gives an application the
   `ww_snapshots::Set` of every crate its build's `Cargo.lock` lists that has `api_snapshots/`, read and checked when
   it compiles, by the lock rustc's view of the build confirms. `siblings_of = ".."` adds the crates at the top of a

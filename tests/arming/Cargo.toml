@@ -18,8 +18,9 @@ std = []
 arming_api = { workspace = true, features = ["std"] }
 lifecycle_api = { workspace = true, features = ["std"] }
 wire_weaver.workspace = true
+wire_weaver_core.workspace = true
 ww_arming = { workspace = true, features = ["std"] }
-ww_client_server = { workspace = true, features = ["hold-terms", "timed"] }
+ww_client_server = { workspace = true, features = ["hold-terms", "multi", "timed"] }
 ww_device = { workspace = true, features = ["arming", "send-limit", "timed", "waiting"] }
 ww_si.workspace = true
 ww_stream = { workspace = true, features = ["std"] }

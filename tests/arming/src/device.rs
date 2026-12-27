@@ -316,6 +316,19 @@ impl Device {
         finish(server.handle(ready, &mut self.machine), &self.clock);
     }
 
+    /// Sends the updates of observed properties to the hosts of a server, and says how many messages these were.
+    pub fn poll_observed(&mut self, server: usize) -> usize {
+        // past the shortest time between two updates
+        self.advance(20);
+        let sent = |wire: &SharedWire| wire.borrow().to_hosts.len();
+        let before = sent(&self.wires[server]);
+        let now_us = self.clock.ms() * 1000;
+        let mut out = self.servers[server].sink();
+        finish(self.machine.poll_observed(&mut out, now_us), &self.clock);
+        finish(async { out.sink.flush().await }, &self.clock).unwrap();
+        sent(&self.wires[server]) - before
+    }
+
     /// Handles everything that is ready now, on both servers in turn.
     pub fn run(&mut self) -> Vec<LinkEvent> {
         let mut events = vec![];

@@ -1232,7 +1232,7 @@ fn safe_arm(level: &Level, async_valid_indices: bool) -> TokenStream {
 mod tests {
     use super::*;
     use crate::codegen::api_server::tests::{server_code_of, server_code_with};
-    use crate::transform::api::tests::load_src;
+    use crate::transform::api::tests::{load_src, load_src_with};
 
     /// The server of a root with `root` in it, beside a trait `Motor` with `motor`.
     fn code(name: &str, root: &str, motor: &str, hold_elements: Option<usize>) -> String {
@@ -1424,6 +1424,74 @@ mod tests {
         let none = "#[lifecycle(none = \"drives nothing\")] ww_impl!(motor: Motor);";
         let none = code("not_guarded", none, run, None);
         assert!(!none.contains("ww_closed"), "{none}");
+    }
+
+    /// The server of a root with `root` in it, beside a trait `Motor` with `motor`, which can mount `Arming`.
+    fn arming_code(name: &str, root: &str, motor: &str) -> String {
+        let src = format!(
+            "use ww_arming::Arming;\n\
+             #[ww_api_root] #[effect(edit)] pub trait Api {{ {root} }}\n\
+             #[ww_trait] #[effect(actuate)] pub trait Motor {{ {motor} }}"
+        );
+        let deps =
+            "publish = false\n[dependencies]\nww_arming = { path = \"../../../ww_arming\" }\n";
+        server_code_of(&load_src_with(name, deps, &src).unwrap(), None)
+    }
+
+    const ARMED: &str =
+        "ww_impl!(arming: ww_arming::Arming); #[safe(false)] property!(rw on: bool);";
+
+    #[test]
+    fn a_level_without_the_trait_generates_nothing_of_it() {
+        let root = format!("{HELD} ww_impl!(motor: Motor);");
+        let armed = arming_code("arming_on", &root, ARMED);
+        assert!(armed.contains("ARMING"), "{armed}");
+        let held = arming_code(
+            "arming_off",
+            &root,
+            "#[safe(false)] property!(rw on: bool);",
+        );
+        assert!(held.contains("PLACES"), "{held}");
+        for absent in ["ARMING", "ww_arming", "arming"] {
+            assert!(!held.contains(absent), "{absent}: {held}");
+        }
+    }
+
+    #[test]
+    fn an_arming_that_cannot_work_is_refused() {
+        let held = format!("{HELD} ww_impl!(motor: Motor);");
+        let code = arming_code("arming_no_time", "ww_impl!(motor: Motor);", ARMED);
+        refused(&code, &["`motor.arming`", "#[lifecycle(hold = required"]);
+        let motor = "ww_impl!(arming[]: ww_arming::Arming); #[safe(false)] property!(rw on: bool);";
+        let code = arming_code("arming_array", &held, motor);
+        refused(&code, &["`motor.arming`", "is an array"]);
+        let motor = format!("{ARMED} ww_impl!(again: ww_arming::Arming);");
+        let code = arming_code("arming_twice", &held, &motor);
+        refused(&code, &["`motor.again`", "is a second"]);
+    }
+
+    /// Two programs would drive the same outputs.
+    #[test]
+    fn an_armed_level_inside_another_is_refused() {
+        let root = format!("{HELD} ww_impl!(motor: Motor);");
+        let motor = format!("{ARMED} {HELD} ww_impl!(brake: Brake);");
+        let brake = format!("{motor} }} #[ww_trait] #[effect(actuate)] pub trait Brake {{ {ARMED}");
+        let code = arming_code("arming_inside", &root, &brake);
+        refused(
+            &code,
+            &["`motor.brake`", "is inside `motor`", "one deadline"],
+        );
+    }
+
+    #[test]
+    fn a_level_nobody_can_arm_is_refused_beside_armed_ones() {
+        let root = format!("{HELD} ww_impl!(motor: Motor); {HELD} ww_impl!(fan: Fan);");
+        let motor = format!(
+            "{ARMED} }} #[ww_trait] #[effect(actuate)] pub trait Fan {{ \
+             #[safe(false)] property!(rw on: bool);"
+        );
+        let code = arming_code("arming_missing", &root, &motor);
+        refused(&code, &["`fan`", "ww_impl!(arming: ww_arming::Arming)"]);
     }
 
     #[test]

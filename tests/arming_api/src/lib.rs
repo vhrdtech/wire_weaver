@@ -15,8 +15,11 @@ trait Machine {
     /// Starts the firmware again.
     #[effect(reset)]
     fn restart();
+    #[lifecycle(hold = optional, time = "2 s", keep_going = allowed)]
+    ww_impl!(fan: Fan);
 }
 
+// --8<-- [start:motor]
 /// Moves by itself, so it needs a program.
 #[ww_trait]
 #[lifecycle(hold = required, time = "500 ms", time_max = "1 s", steps = "ramps the speed down", limit = "800 ms")]
@@ -28,6 +31,7 @@ trait Motor {
     #[safe(false)]
     property!(rw enabled: bool);
 }
+// --8<-- [end:motor]
 
 /// One axis.
 #[ww_trait]
@@ -78,6 +82,17 @@ trait Laser {
 trait Brake {
     /// Released
     property!(rw released: bool);
+}
+
+/// Runs without a program too, and goes on without one when a person says so.
+#[ww_trait]
+#[effect(actuate)]
+trait Fan {
+    /// Who watches it.
+    ww_impl!(arming: ww_arming::Arming);
+    /// On
+    #[safe(false)]
+    property!(rw on: bool);
 }
 
 /// Drives nothing.

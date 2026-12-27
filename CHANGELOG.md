@@ -11,6 +11,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-27
+
 - **Breaking:** takes exact_units 0.3.0 and ww_base with it; a crate that names exact_units needs 0.3.0 too.
 - A node sends every CAN frame on two or more buses, and goes on when one breaks (TR-49). See `ww_device`.
 - A Chorus node on several CAN buses follows the time and passes it to a bus without a leader (TR-49).

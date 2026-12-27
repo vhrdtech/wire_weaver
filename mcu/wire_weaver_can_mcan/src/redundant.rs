@@ -4,16 +4,16 @@
 //! # Cancelling in FIFO mode
 //!
 //! RM0444 Rev 5 and RM0468 Rev 3, "Transmit cancellation": "Transmit cancellation is not intended for Tx FIFO
-//! operation." The reason is in RM0444 "Tx FIFO": only the cancellation of the element at the get index moves that index
-//! and gives its room back. After any other one "the Get Index and the FIFO Free Level remain unchanged", so a single
-//! cancelled frame leaves a hole. This driver cancels every pending frame at once. The get index then has no pending
-//! element left to stop at, and the whole FIFO is free again. With a frame on the wire that happens when its attempt
-//! ends, so a full FIFO has no room until then.
+//! operation." The reason is in RM0444 "Tx FIFO": only the cancellation of the element at the get index moves that
+//! index and gives its room back. After any other one "the Get Index and the FIFO Free Level remain unchanged", so a
+//! single cancelled frame leaves a hole. This driver cancels every pending frame at once. The get index then has no
+//! pending element left to stop at, and the whole FIFO is free again. With a frame on the wire that happens when its
+//! attempt ends, so a full FIFO has no room until then.
 //!
-//! The same section says what becomes of a frame on the wire: its TXBRP bit stays set until the attempt ends, and "if the
-//! transmission was not successful, it is not repeated". The errata sheets ES0548 Rev 4 (STM32G0B1) and ES0491 Rev 9
-//! (STM32H72x/73x) list nothing about cancelling: 2.15.2 and 2.22.2 need a dedicated TX buffer next to the FIFO, and
-//! 2.22.3 needs automatic retransmission off.
+//! "Transmit cancellation" also says what becomes of a frame on the wire: its TXBRP bit stays set until the attempt
+//! ends, and "if the transmission was not successful, it is not repeated". The errata sheets ES0548 Rev 4 (STM32G0B1)
+//! and ES0491 Rev 9 (STM32H72x/73x) list nothing about cancelling: 2.15.2 and 2.22.2 need a dedicated TX buffer next
+//! to the FIFO, and 2.22.3 needs automatic retransmission off.
 
 use core::cell::RefCell;
 use core::task::{Context, Waker};
@@ -25,8 +25,8 @@ use ww_device::can::{CanQueue, CanQueueState, CanTx, TxStamp};
 
 use crate::{Error, McanCan, McanRx, stamps};
 
-/// The controllers in redundant use, one place per FDCAN instance (H7 has three). A static because the interrupt handler
-/// has nothing else to reach them through: it only knows its instance.
+/// The controllers in redundant use, one place per FDCAN instance (H7 has three). A static because the interrupt
+/// handler has nothing else to reach them through: it only knows its instance.
 static CONTROLLERS: [Mutex<CriticalSectionRawMutex, RefCell<Option<&'static McanCan>>>; 3] =
     [const { Mutex::new(RefCell::new(None)) }; 3];
 
@@ -163,8 +163,8 @@ impl Watch {
 impl McanCan {
     /// The halves of one of two redundant buses, instead of [McanCan::split].
     ///
-    /// From now on the interrupt drops all waiting frames when the controller goes bus-off, and they are never sent after
-    /// the recovery: the other bus delivered them long ago, and a receiver would take a late copy for a new frame.
+    /// From now on the interrupt drops all waiting frames when the controller goes bus-off, and they are never sent
+    /// after the recovery: the other bus delivered them long ago, and a receiver would take a late copy for a new frame.
     ///
     /// Don't use it for a single bus. There, no other copy exists, and one dropped frame loses its message.
     pub fn split_redundant(&'static self) -> (McanRedundantTx, McanRx<'static>) {
@@ -181,8 +181,8 @@ pub struct McanRedundantTx {
 impl CanTx for McanRedundantTx {
     type Error = Error;
 
-    /// Waits until the controller is on the bus and has room, then queues the frame. When that takes longer than the send
-    /// timeout, drops the frames in the FIFO and fails with [Error::SendTimeout].
+    /// Waits until the controller is on the bus and has room, then queues the frame. When that takes longer than the
+    /// send timeout, drops the frames in the FIFO and fails with [Error::SendTimeout].
     async fn send(&mut self, id: u32, data: &[u8], mark: Option<u8>) -> Result<(), Error> {
         let can = self.can;
         can.send_with(|| self.try_send(id, data, mark)).await

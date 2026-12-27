@@ -8,6 +8,12 @@ use ww_chorus::ww_chorus_api::{BitRate, BusBitRates, UniqueId};
 use crate::chorus_node::{Board, Running, ask, node_id};
 use crate::station::{COUNTS, World, ms, run};
 
+/// A board that acknowledges the frames on every bus. One alone repeats its frame without end, and a bus where nobody
+/// acknowledges counts as stuck: it gets no answer until a frame went out there again.
+fn neighbour(world: &World) -> Running {
+    Running::new(world, Board::new(9, 0))
+}
+
 /// Every heartbeat comes once per bus: no node takes one for that of another board with its id.
 #[tokio::test(start_paused = true)]
 async fn copies_of_a_heartbeat_are_no_conflict() {
@@ -51,6 +57,7 @@ async fn two_boards_with_one_id_are_a_conflict() {
                     is_fixed: true,
                     ..Board::new(5, 1_000)
                 };
+                let _neighbour = neighbour(&world);
                 let first = Running::new(&world, fixed(7));
                 world.sleep(ms(5_000)).await;
                 let second = match only {
@@ -82,9 +89,10 @@ async fn a_bit_rate_is_for_all_buses_or_refused() {
                 },
                 ..Board::new(5, 0)
             };
+            let _neighbour = neighbour(&world);
             let node = Running::new(&world, board);
             world.sleep(ms(500)).await;
-            for bus in 0..count {
+            for bus in &world.buses {
                 let before = node.events().len();
                 let set = |rate| {
                     let rates = BusBitRates {
@@ -97,7 +105,7 @@ async fn a_bit_rate_is_for_all_buses_or_refused() {
                     (rates, message.expect("it fits").to_vec())
                 };
                 let (_, too_fast) = set(1_000_000);
-                let replies = ask(&world.buses[bus], &too_fast).await;
+                let replies = ask(bus, &too_fast).await;
                 let [ChorusMessageOwned::Refused { error, .. }] = &replies[..] else {
                     panic!("{replies:?}");
                 };
@@ -106,7 +114,7 @@ async fn a_bit_rate_is_for_all_buses_or_refused() {
                 assert_eq!(node.events().len(), before, "nothing changes");
 
                 let (rates, slower) = set(500_000);
-                let replies = ask(&world.buses[bus], &slower).await;
+                let replies = ask(bus, &slower).await;
                 assert!(
                     matches!(replies[..], [ChorusMessageOwned::Value { .. }]),
                     "{replies:?}"

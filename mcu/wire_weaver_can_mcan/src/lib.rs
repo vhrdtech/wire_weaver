@@ -15,7 +15,12 @@
 //! - **Bus-off.** A controller that made too many errors leaves the bus. The halves bring it back after a wait that
 //!   grows while the fault stays ([BusOffRecovery], [McanCan::with_bus_off_recovery]), so a short or a broken wire is
 //!   not met with constant attempts. Leave `automatic_bus_off_recovery` of canzone off: with it on, the interrupt
-//!   handler brings the controller back at once, each time.
+//!   handler brings the controller back at once, each time. On a single bus the waiting frames stay in the TX FIFO and
+//!   go out after the wait: without them a message would lack its middle, which ends the session.
+//! - **Two redundant buses.** With the feature `redundant`, `McanCan::split_redundant` gives a transmit half that is a
+//!   `ww_device::can::CanQueue`. There, the interrupt drops the waiting frames at bus-off, as the other bus has them.
+//! - **Several controllers.** Every FDCAN instance has its own wakers, queues and stamps, so a [McanCan] each works at
+//!   the same time. On the STM32G0 the instances share their interrupt vectors, see [on_interrupt].
 //! - **Receive.** [on_interrupt] moves the frames of RX FIFO 0 into the firmware's [RxQueue], so none is lost while the
 //!   server sends or runs a handler. canzone's default global filter puts every frame that matches no filter there;
 //!   [set_filters] keeps out the frames for other nodes. A lost frame is counted by [McanRx::take_rx_overflows].
@@ -30,6 +35,8 @@
 
 mod bus_off;
 mod received;
+#[cfg(feature = "redundant")]
+mod redundant;
 mod stamps;
 
 use core::cell::RefCell;
@@ -52,6 +59,8 @@ use ww_device::can::{CanFilter, CanRx, CanRxFrame, CanTx, TxStamp};
 use bus_off::Step;
 pub use bus_off::{BusOffRecovery, GOOD_AFTER};
 pub use received::RxQueue;
+#[cfg(feature = "redundant")]
+pub use redundant::McanRedundantTx;
 
 /// Takes the extended frames `filters` accept into RX FIFO 0 and rejects every other frame in the controller, so that
 /// the node is not interrupted by the traffic of others. The filters written before are dropped.
@@ -147,8 +156,14 @@ fn wakers(instance: FdCanInstance) -> &'static Wakers {
 /// Interrupt handler. Call it from both interrupt vectors of the instance instead of [canzone::on_interrupt]: it
 /// runs that, takes the received frames and the stamps of the marked frames that went out, then wakes the instance's
 /// [McanTx] and [McanRx].
+///
+/// On the STM32G0 FDCAN1 and FDCAN2 share both vectors (`TIM16_FDCAN_IT0`, `TIM17_FDCAN_IT1`): with both in use, each
+/// handler calls this once per instance. On the STM32H7 every instance has vectors of its own.
 pub fn on_interrupt(instance: FdCanInstance, line: InterruptLine) {
     canzone::on_interrupt(instance, line);
+    // first, so that no waiting frame outlives a bus-off
+    #[cfg(feature = "redundant")]
+    redundant::on_change(instance);
     received::read_frames(instance);
     stamps::read_events(instance);
     let wakers = wakers(instance);
@@ -166,6 +181,15 @@ enum State {
     Taken,
 }
 
+impl State {
+    fn running(&mut self) -> Option<&mut FdCan<NormalOperationMode>> {
+        match self {
+            State::Running(can) => Some(can),
+            State::Stopped(_) | State::Taken => None,
+        }
+    }
+}
+
 /// An FDCAN instance in normal operation, shared by its [McanTx] and [McanRx].
 pub struct McanCan {
     can: Mutex<CriticalSectionRawMutex, RefCell<State>>,
@@ -173,6 +197,8 @@ pub struct McanCan {
     format: TxFormat,
     send_timeout: Duration,
     bus_off: Mutex<CriticalSectionRawMutex, RefCell<bus_off::Tracker>>,
+    #[cfg(feature = "redundant")]
+    watch: Mutex<CriticalSectionRawMutex, RefCell<redundant::Watch>>,
 }
 
 /// See [McanCan::with_timestamps].
@@ -193,12 +219,16 @@ impl McanCan {
         let fifo = can.rx_fifo_receiver(RxFifo::Fifo0);
         received::start(can.instance(), fifo, rx_queue);
         can.enable_interrupts(Interrupts::TX_COMPLETED.union(Interrupts::BUS_OFF));
+        #[cfg(feature = "redundant")]
+        can.enable_interrupts(Interrupts::TX_CANCELLATION_FINISHED);
         Self {
             instance: can.instance(),
             can: Mutex::new(RefCell::new(State::Running(can))),
             format,
             send_timeout: SEND_TIMEOUT,
             bus_off: Mutex::new(RefCell::new(bus_off::Tracker::new(BusOffRecovery::DEFAULT))),
+            #[cfg(feature = "redundant")]
+            watch: Mutex::new(RefCell::new(redundant::Watch::new())),
         }
     }
 
@@ -253,9 +283,18 @@ impl McanCan {
     /// Runs `f` on the driver, e.g. to read the error counters or the protocol status. Interrupts are masked
     /// meanwhile. `None` while [McanCan::reconfigure] has the controller, or after it failed to come back.
     pub fn lock<R>(&self, f: impl FnOnce(&mut FdCan<NormalOperationMode>) -> R) -> Option<R> {
-        self.can.lock(|can| match &mut *can.borrow_mut() {
-            State::Running(can) => Some(f(can)),
-            State::Stopped(_) | State::Taken => None,
+        self.can.lock(|can| can.borrow_mut().running().map(f))
+    }
+
+    /// Runs `f` on what follows the queue and on the driver, `None` when that is stopped, in one critical section.
+    #[cfg(feature = "redundant")]
+    fn watched<R>(
+        &self,
+        f: impl FnOnce(&mut redundant::Watch, Option<&mut FdCan<NormalOperationMode>>) -> R,
+    ) -> R {
+        self.can.lock(|can| {
+            self.watch
+                .lock(|watch| f(&mut watch.borrow_mut(), can.borrow_mut().running()))
         })
     }
 
@@ -281,11 +320,16 @@ impl McanCan {
         // nobody acknowledges them: they are dropped
         let _ = with_timeout(self.send_timeout, sent).await;
         let put = |state| self.can.lock(|can| can.replace(state));
-        let mut can = match put(State::Taken) {
+        let taken = put(State::Taken);
+        #[cfg(feature = "redundant")]
+        redundant::on_change(self.instance);
+        let mut can = match taken {
             State::Running(can) => match can.into_config_mode() {
                 Ok(can) => can,
                 Err((e, can)) => {
                     put(State::Running(can));
+                    #[cfg(feature = "redundant")]
+                    redundant::on_change(self.instance);
                     return Err(e.into());
                 }
             },
@@ -304,6 +348,8 @@ impl McanCan {
                 Err(Error::from(e))
             }
         };
+        #[cfg(feature = "redundant")]
+        redundant::on_change(self.instance);
         let wakers = wakers(self.instance);
         wakers.tx.wake();
         wakers.rx.wake();
@@ -338,6 +384,9 @@ impl McanCan {
             Step::Recover => {
                 // On an error it reads as stopped with the next look, and waits again.
                 let _ = self.lock(|can| can.recover_from_bus_off());
+                // Drops a frame whose request the controller took up only now.
+                #[cfg(feature = "redundant")]
+                redundant::on_change(self.instance);
             }
         }
     }
@@ -354,16 +403,48 @@ impl McanCan {
             .lock(|can| matches!(&*can.borrow(), State::Stopped(_)))
     }
 
-    fn header(&self, id: u32) -> Result<TxFrameHeader, Error> {
+    /// The mark is left out while sent frames get no stamps.
+    fn header(&self, id: u32, mark: Option<u8>) -> Result<TxFrameHeader, Error> {
         let id = Id::Extended(ExtendedId::new(id).ok_or(Error::Identifier)?);
+        let classic = TxFrameHeader {
+            marker: mark.filter(|_| stamps::is_running(self.instance)),
+            ..TxFrameHeader::classic(id)
+        };
         Ok(match self.format {
-            TxFormat::Classic => TxFrameHeader::classic(id),
+            TxFormat::Classic => classic,
             TxFormat::Fd { bit_rate_switching } => TxFrameHeader {
                 frame_format: FrameFormat::FD,
                 bit_rate_switching,
-                ..TxFrameHeader::classic(id)
+                ..classic
             },
         })
+    }
+
+    /// Repeats `attempt` until it has queued the frame. When that takes longer than the send timeout, drops the frames
+    /// in the FIFO and fails with [Error::SendTimeout].
+    async fn send_with(
+        &self,
+        mut attempt: impl FnMut() -> Result<bool, Error>,
+    ) -> Result<(), Error> {
+        let waker = &wakers(self.instance).tx;
+        let queued = poll_fn(|cx| {
+            // Registered before the check, so a transmission that finishes in between still wakes this task.
+            waker.register(cx.waker());
+            self.keep_on_bus(cx);
+            match attempt() {
+                Ok(true) => Poll::Ready(Ok(())),
+                Ok(false) if self.is_stopped() => Poll::Ready(Err(Error::OffBus)),
+                Ok(false) => Poll::Pending,
+                Err(e) => Poll::Ready(Err(e)),
+            }
+        });
+        match with_timeout(self.send_timeout, queued).await {
+            Ok(result) => result,
+            Err(_) => {
+                self.lock(|can| can.cancel_pending());
+                Err(Error::SendTimeout)
+            }
+        }
     }
 }
 
@@ -378,34 +459,20 @@ impl CanTx for McanTx<'_> {
     /// Waits for a free TX FIFO element, then queues the frame with an extended identifier. Without one within the
     /// send timeout, drops the frames in the FIFO and fails with [Error::SendTimeout].
     async fn send(&mut self, id: u32, data: &[u8], mark: Option<u8>) -> Result<(), Error> {
-        let header = TxFrameHeader {
-            marker: mark.filter(|_| self.stamps_tx()),
-            ..self.can.header(id)?
-        };
-        let waker = &wakers(self.can.instance).tx;
-        let queued = poll_fn(|cx| {
-            // Registered before the check, so a transmission that finishes in between still wakes this task.
-            waker.register(cx.waker());
-            self.can.keep_on_bus(cx);
-            let sent = self.can.lock(|can| {
-                if can.tx_queue_is_full() {
-                    return Poll::Pending;
-                }
-                Poll::Ready(can.transmit(header, data).map(drop).map_err(Error::from))
-            });
-            match sent {
-                Some(poll) => poll,
-                None if self.can.is_stopped() => Poll::Ready(Err(Error::OffBus)),
-                None => Poll::Pending,
-            }
-        });
-        match with_timeout(self.can.send_timeout, queued).await {
-            Ok(result) => result,
-            Err(_) => {
-                self.can.lock(|can| can.cancel_pending());
-                Err(Error::SendTimeout)
-            }
-        }
+        let header = self.can.header(id, mark)?;
+        self.can
+            .send_with(|| {
+                let sent = self.can.lock(|can| -> Result<bool, Error> {
+                    if can.tx_queue_is_full() {
+                        return Ok(false);
+                    }
+                    can.transmit(header, data)?;
+                    Ok(true)
+                });
+                // a stopped controller takes no frame
+                sent.unwrap_or(Ok(false))
+            })
+            .await
     }
 
     /// After [McanCan::with_timestamps], on the H7 with a TX event FIFO in the layout.

@@ -1,4 +1,8 @@
 //! The stamps of marked frames: the interrupt reads them from the TX event FIFO, [McanTx](crate::McanTx) takes them.
+//!
+//! A stamp can't go to another frame than its own. The controller copies the mark out of the frame it sent into the
+//! event (RM0444 Rev 5, "Tx Event handling"), and stores none for a frame that was cancelled before it went out. A
+//! cancelled frame that got through all the same has a true stamp.
 
 use core::cell::RefCell;
 

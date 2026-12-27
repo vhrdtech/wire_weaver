@@ -5,6 +5,8 @@
 #[cfg(any(feature = "gs_usb", all(feature = "socketcan", target_os = "linux")))]
 use std::io;
 use std::num::NonZeroU8;
+#[cfg(any(feature = "gs_usb", all(feature = "socketcan", target_os = "linux")))]
+use std::sync::{Mutex, MutexGuard};
 use std::time::Duration;
 
 #[cfg(any(feature = "gs_usb", all(feature = "socketcan", target_os = "linux")))]
@@ -59,32 +61,41 @@ impl InFlight {
 }
 
 #[cfg(any(feature = "gs_usb", all(feature = "socketcan", target_os = "linux")))]
-/// The places for frames in flight, taken by the send path and given back by the receive path.
-pub(crate) struct TxWindow {
+/// The places for frames in flight, taken by the send path and given back by the receive path. `T` names a frame in a
+/// confirmation: one that comes late, after a restart, frees no place of the next frame.
+pub(crate) struct TxWindow<T> {
     permits: Semaphore,
+    in_flight: Mutex<Vec<T>>,
     config: InFlight,
 }
 
 #[cfg(any(feature = "gs_usb", all(feature = "socketcan", target_os = "linux")))]
-impl TxWindow {
+impl<T> TxWindow<T> {
     pub(crate) fn new(config: InFlight) -> Self {
         TxWindow {
             permits: Semaphore::new(usize::from(config.frames.get())),
+            in_flight: Mutex::new(Vec::new()),
             config,
         }
     }
 
-    /// Waits for a place for one more frame.
+    fn in_flight(&self) -> MutexGuard<'_, Vec<T>> {
+        self.in_flight.lock().expect("not poisoned")
+    }
+
+    /// Waits for a place for `frame`.
     ///
     /// # Errors
     ///
     /// [io::ErrorKind::TimedOut] when no frame was confirmed within the confirm timeout.
-    pub(crate) async fn reserve(&self) -> io::Result<()> {
+    pub(crate) async fn reserve(&self, frame: T) -> io::Result<()> {
         let permit =
             tokio::time::timeout(self.config.confirm_timeout, self.permits.acquire()).await;
         match permit {
             Ok(Ok(permit)) => {
+                let mut in_flight = self.in_flight();
                 permit.forget();
+                in_flight.push(frame);
                 Ok(())
             }
             Ok(Err(closed)) => Err(io::Error::other(closed)),
@@ -108,15 +119,17 @@ impl TxWindow {
 
     /// The controller dropped every frame in flight (a restart): all places are free.
     pub(crate) fn clear(&self) {
-        let free = self.permits.available_permits();
-        self.permits
-            .add_permits(usize::from(self.config.frames.get()).saturating_sub(free));
+        let mut in_flight = self.in_flight();
+        self.permits.add_permits(in_flight.len());
+        in_flight.clear();
     }
 
-    /// The controller confirmed a frame. A confirmation of nothing in flight (a frame sent before a restart) is
-    /// ignored.
-    pub(crate) fn confirm(&self) {
-        if self.permits.available_permits() < usize::from(self.config.frames.get()) {
+    /// The controller confirmed the frame that `is_it` picks. A confirmation of nothing in flight (a frame sent before
+    /// a restart) is ignored.
+    pub(crate) fn confirm(&self, is_it: impl Fn(&T) -> bool) {
+        let mut in_flight = self.in_flight();
+        if let Some(index) = in_flight.iter().position(is_it) {
+            in_flight.remove(index);
             self.permits.add_permits(1);
         }
     }
@@ -132,14 +145,14 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn one_frame_waits_for_the_confirmation_of_the_last() {
         let window = TxWindow::new(InFlight::new());
-        window.reserve().await.expect("a free place");
-        let second = window.reserve();
+        window.reserve(1).await.expect("a free place");
+        let second = window.reserve(2);
         tokio::pin!(second);
         assert!(
             futures_lite::future::poll_once(&mut second).await.is_none(),
             "the second frame waits"
         );
-        window.confirm();
+        window.confirm(|frame| *frame == 1);
         second.await.expect("the first was confirmed");
     }
 
@@ -148,8 +161,8 @@ mod tests {
         let frames = NonZeroU8::new(2).expect("not zero");
         let window = TxWindow::new(InFlight::new().frames(frames));
         window.settled().await;
-        window.reserve().await.expect("a free place");
-        window.reserve().await.expect("another one");
+        window.reserve(1).await.expect("a free place");
+        window.reserve(2).await.expect("another one");
         {
             let settled = window.settled();
             tokio::pin!(settled);
@@ -158,7 +171,7 @@ mod tests {
                     .await
                     .is_none()
             );
-            window.confirm();
+            window.confirm(|frame| *frame == 1);
             assert!(
                 futures_lite::future::poll_once(&mut settled)
                     .await
@@ -174,25 +187,45 @@ mod tests {
     async fn an_unconfirmed_frame_times_out() {
         let config = InFlight::new().confirm_timeout(Duration::from_millis(50));
         let window = TxWindow::new(config);
-        window.reserve().await.expect("a free place");
-        let e = window.reserve().await.expect_err("never confirmed");
+        window.reserve(1).await.expect("a free place");
+        let e = window.reserve(2).await.expect_err("never confirmed");
         assert_eq!(e.kind(), io::ErrorKind::TimedOut);
+    }
+
+    /// A restart dropped frame 1, but its confirmation was on its way already.
+    #[tokio::test(start_paused = true)]
+    async fn a_late_confirmation_frees_no_place_of_the_next_frame() {
+        let window = TxWindow::new(InFlight::new());
+        window.reserve(1).await.expect("a free place");
+        window.clear();
+        window.reserve(2).await.expect("a free place again");
+        window.confirm(|frame| *frame == 1);
+        let settled = window.settled();
+        tokio::pin!(settled);
+        assert!(
+            futures_lite::future::poll_once(&mut settled)
+                .await
+                .is_none(),
+            "frame 2 is in flight"
+        );
+        window.confirm(|frame| *frame == 2);
+        settled.await;
     }
 
     #[tokio::test(start_paused = true)]
     async fn a_window_of_three_and_stray_confirmations() {
         let frames = NonZeroU8::new(3).expect("not zero");
         let window = TxWindow::new(InFlight::new().frames(frames));
-        window.confirm();
-        for _ in 0..3 {
-            window.reserve().await.expect("a free place");
+        window.confirm(|_| true);
+        for frame in 0..3 {
+            window.reserve(frame).await.expect("a free place");
         }
         assert_eq!(
             window.permits.available_permits(),
             0,
             "a stray confirmation adds no place"
         );
-        window.confirm();
-        window.reserve().await.expect("one confirmed");
+        window.confirm(|frame| *frame == 1);
+        window.reserve(3).await.expect("one confirmed");
     }
 }

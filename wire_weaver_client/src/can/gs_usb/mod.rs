@@ -6,15 +6,19 @@
 //! identifier, so by default the next frame waits for the echo of the one before. An adapter that lost frames sets the
 //! overflow flag of the next one, or sends an RX overflow error frame; both count as lost.
 //!
+//! The channels of one adapter share its USB interface and the two tasks that read and write it ([Adapter]). Each channel
+//! is opened, set up and stopped by itself. An error on USB closes all of them.
+//!
 //! An adapter the kernel's gs_usb driver holds is its SocketCAN interface (`can0`); this backend opens only one that
 //! no driver claimed.
 
 mod protocol;
 
+use std::collections::BTreeMap;
 use std::io;
 use std::str::FromStr;
-use std::sync::atomic::{AtomicU32, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, Weak};
 use std::time::Duration;
 
 use exact_units::Fixed;
@@ -22,7 +26,7 @@ use exact_units::prefix::One;
 use exact_units::units::Hertz;
 use nusb::descriptors::TransferType;
 use nusb::transfer::{Bulk, ControlIn, ControlOut, ControlType, Direction, In, Out, Recipient};
-use nusb::{DeviceInfo, Endpoint, Interface, MaybeFuture};
+use nusb::{DeviceId, DeviceInfo, Endpoint, Interface, MaybeFuture};
 use tokio::sync::{mpsc, watch};
 use tokio::task::AbortHandle;
 use tracing::{debug, trace};
@@ -54,8 +58,8 @@ const CONTROL_TIMEOUT: Duration = Duration::from_secs(1);
 pub const IN_FLIGHT_MAX: u8 = 10;
 /// Bulk IN transfers kept submitted.
 const RX_TRANSFERS: usize = 8;
-/// Frames received and not read yet; past this the reader stops taking transfers and the adapter's queue fills.
-const RX_QUEUE_MAX: usize = 256;
+/// Frames of a channel received and not read yet; past this they are lost, so that the other channels go on.
+const RX_QUEUE_MAX: usize = 1024;
 
 /// Which adapter and channel, the bit rates, and frames in flight.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -131,8 +135,8 @@ impl FromStr for GsUsbConfig {
 
 /// An opened channel of a gs_usb adapter, see the [module docs](self).
 pub struct GsUsb {
+    adapter: Arc<Adapter>,
     shared: Arc<Shared>,
-    to_adapter: mpsc::Sender<Vec<u8>>,
     channel: u8,
     fd: bool,
     /// The bit rates it was opened with
@@ -143,17 +147,194 @@ pub struct GsUsb {
     /// The channel's bit timing limits, for [CanInterface::set_bit_rates]
     limits: BitTimingConst,
     echo_ids: AtomicU32,
-    tasks: [AbortHandle; 2],
-    /// Stops the channel when dropped
-    interface: Interface,
+    /// It is stopped, and another [GsUsb] may have the channel
+    is_closed: AtomicBool,
 }
 
-/// What the reader and writer tasks share with the [GsUsb].
+/// What the reader and writer tasks share with the [GsUsb] of a channel.
 struct Shared {
-    window: TxWindow,
+    window: TxWindow<u32>,
     received: RxQueue,
     /// Frames on their way to the adapter
     to_write: watch::Sender<usize>,
+}
+
+impl Shared {
+    fn new(in_flight: InFlight) -> Self {
+        Shared {
+            window: TxWindow::new(in_flight),
+            received: RxQueue::new("gs_usb", RX_QUEUE_MAX),
+            to_write: watch::Sender::new(0),
+        }
+    }
+}
+
+/// A frame on its way to the adapter, and the channel it is for.
+struct ToWrite {
+    bytes: Vec<u8>,
+    from: Arc<Shared>,
+}
+
+// spirit-level: allow(static-interior-mutability) K: one adapter is one USB interface, which this process claims once; the lock covers a look or a push, no I/O and no await
+/// The adapters opened by this process.
+static OPEN_ADAPTERS: Mutex<Vec<(DeviceId, Weak<Adapter>)>> = Mutex::new(Vec::new());
+
+/// An opened adapter, which its channels share. The last one releases it.
+struct Adapter {
+    interface: Interface,
+    config: DeviceConfig,
+    channels: Arc<Channels>,
+    to_adapter: mpsc::Sender<ToWrite>,
+    tasks: [AbortHandle; 2],
+}
+
+impl Adapter {
+    /// The adapter `info`, as another channel of it opened it, or opened now.
+    fn of(info: &DeviceInfo) -> Result<Arc<Adapter>, anyhow::Error> {
+        let id = info.id();
+        let open = {
+            let mut adapters = OPEN_ADAPTERS.lock().expect("not poisoned");
+            adapters.retain(|(_, adapter)| adapter.strong_count() > 0);
+            let same = adapters.iter().filter(|(other, _)| *other == id);
+            let mut same = same.filter_map(|(_, adapter)| adapter.upgrade());
+            same.find(|adapter| !adapter.channels.is_closed())
+        };
+        if let Some(adapter) = open {
+            return Ok(adapter);
+        }
+        // when two threads open it at once, one of them is refused as busy
+        let adapter = Arc::new(Adapter::open(info)?);
+        let mut adapters = OPEN_ADAPTERS.lock().expect("not poisoned");
+        adapters.push((id, Arc::downgrade(&adapter)));
+        Ok(adapter)
+    }
+
+    fn open(info: &DeviceInfo) -> Result<Adapter, anyhow::Error> {
+        let device = info.open().wait()?;
+        let number = vendor_interface(info)?;
+        let interface = device.claim_interface(number).wait().map_err(|e| {
+            if e.kind() == nusb::ErrorKind::Busy {
+                anyhow::anyhow!(
+                    "{e}: the kernel's gs_usb driver holds the adapter, use its SocketCAN interface (`ip link`)"
+                )
+            } else {
+                e.into()
+            }
+        })?;
+        let config = device_config(&interface)?;
+        let (ep_in, ep_out) = bulk_endpoints(&interface)?;
+        let ep_in = interface.endpoint::<Bulk, In>(ep_in)?;
+        let ep_out = interface.endpoint::<Bulk, Out>(ep_out)?;
+        let channels = Arc::new(Channels::default());
+        let (to_adapter, from_host) = mpsc::channel(usize::from(IN_FLIGHT_MAX));
+        let reader = tokio::spawn(read_frames(ep_in, channels.clone()));
+        let writer = tokio::spawn(write_frames(ep_out, from_host, channels.clone()));
+        Ok(Adapter {
+            interface,
+            config,
+            channels,
+            to_adapter,
+            tasks: [reader.abort_handle(), writer.abort_handle()],
+        })
+    }
+
+    async fn control(&self, request: u8, channel: u8, data: &[u8]) -> io::Result<()> {
+        let out = control_out(request, channel, &self.interface, data);
+        let done = self.interface.control_out(out, CONTROL_TIMEOUT).await;
+        done.map_err(io::Error::other)
+    }
+
+    /// Stops `channel`, which would go on acknowledging frames on the bus, and frees it.
+    async fn stop(&self, channel: u8) -> io::Result<()> {
+        let reset = protocol::mode(protocol::MODE_RESET, 0);
+        let stopped = self.control(request::MODE, channel, &reset).await;
+        self.channels.remove(channel);
+        stopped
+    }
+}
+
+impl Drop for Adapter {
+    fn drop(&mut self) {
+        for task in &self.tasks {
+            task.abort();
+        }
+    }
+}
+
+/// The opened channels of an adapter.
+#[derive(Default)]
+struct Channels(Mutex<OpenChannels>);
+
+#[derive(Default)]
+struct OpenChannels {
+    by_number: BTreeMap<u8, Arc<Shared>>,
+    /// Why the adapter can't be used any more
+    closed: Option<String>,
+}
+
+impl Channels {
+    fn open(&self) -> MutexGuard<'_, OpenChannels> {
+        self.0.lock().expect("not poisoned")
+    }
+
+    fn is_closed(&self) -> bool {
+        self.open().closed.is_some()
+    }
+
+    fn add(&self, channel: u8, shared: Arc<Shared>) -> Result<(), anyhow::Error> {
+        let mut open = self.open();
+        if let Some(reason) = &open.closed {
+            anyhow::bail!("gs_usb: {reason}");
+        }
+        anyhow::ensure!(
+            !open.by_number.contains_key(&channel),
+            "channel {channel} of the gs_usb adapter is open already"
+        );
+        open.by_number.insert(channel, shared);
+        Ok(())
+    }
+
+    fn remove(&self, channel: u8) {
+        self.open().by_number.remove(&channel);
+    }
+
+    /// Closes every channel for `reason`: the adapter is gone, and with it what was on its way.
+    fn close(&self, reason: &str) {
+        let channels = {
+            let mut open = self.open();
+            open.closed.get_or_insert_with(|| reason.to_owned());
+            std::mem::take(&mut open.by_number)
+        };
+        for shared in channels.into_values() {
+            shared.received.close(reason.to_owned());
+            // wakes a take-back that waits for the writer
+            shared.to_write.send_replace(0);
+        }
+    }
+
+    /// Hands a transfer from the adapter to its channel: a frame to the queue, an echo to the window.
+    fn sort(&self, bytes: &[u8]) {
+        let Some(channel) = protocol::channel_of(bytes) else {
+            return;
+        };
+        let Some(shared) = self.open().by_number.get(&channel).cloned() else {
+            return;
+        };
+        let (received, overflow) = protocol::decode(bytes);
+        if overflow {
+            shared.received.overflow();
+        }
+        match received {
+            Received::Data(frame) => {
+                if !shared.received.try_push(frame) {
+                    shared.received.overflow();
+                }
+            }
+            Received::Echo(echo_id) => shared.window.confirm(|sent| *sent == echo_id),
+            Received::RxOverflow => shared.received.overflow(),
+            Received::Other => {}
+        }
+    }
 }
 
 impl GsUsb {
@@ -175,46 +356,31 @@ impl GsUsb {
             "gs_usb keeps at most {IN_FLIGHT_MAX} frames in flight, not {frames}"
         );
         let info = find_adapter(config.serial.as_deref())?;
-        let device = info.open().wait()?;
-        let number = vendor_interface(&info)?;
-        let interface = device.claim_interface(number).wait().map_err(|e| {
-            if e.kind() == nusb::ErrorKind::Busy {
-                anyhow::anyhow!(
-                    "{e}: the kernel's gs_usb driver holds the adapter, use its SocketCAN interface (`ip link`)"
-                )
-            } else {
-                e.into()
+        let adapter = Adapter::of(&info)?;
+        let shared = Arc::new(Shared::new(config.in_flight));
+        adapter.channels.add(config.channel, shared.clone())?;
+        let limits = match setup(&adapter, config) {
+            Ok(limits) => limits,
+            Err(e) => {
+                adapter.channels.remove(config.channel);
+                return Err(e);
             }
-        })?;
-        let setup = setup(&interface, config)?;
-        let (ep_in, ep_out) = bulk_endpoints(&interface)?;
-        let ep_in = interface.endpoint::<Bulk, In>(ep_in)?;
-        let ep_out = interface.endpoint::<Bulk, Out>(ep_out)?;
-
-        let shared = Arc::new(Shared {
-            window: TxWindow::new(config.in_flight),
-            received: RxQueue::new("gs_usb", RX_QUEUE_MAX),
-            to_write: watch::Sender::new(0),
-        });
-        let (to_adapter, from_host) = mpsc::channel(usize::from(frames));
-        let reader = tokio::spawn(read_frames(ep_in, shared.clone(), config.channel));
-        let writer = tokio::spawn(write_frames(ep_out, from_host, shared.clone()));
+        };
         let rates = BusBitRates {
             nominal: config.bit_rate,
             data: config.data_bit_rate,
         };
         Ok(GsUsb {
+            adapter,
             shared,
-            to_adapter,
             channel: config.channel,
             fd: config.data_bit_rate.is_some(),
             rates,
             now: Mutex::new(rates),
-            layout: TxLayout::of(setup.features),
-            limits: setup,
+            layout: TxLayout::of(limits.features),
+            limits,
             echo_ids: AtomicU32::new(0),
-            tasks: [reader.abort_handle(), writer.abort_handle()],
-            interface,
+            is_closed: AtomicBool::new(false),
         })
     }
 
@@ -226,22 +392,19 @@ impl GsUsb {
 
 impl Drop for GsUsb {
     fn drop(&mut self) {
-        for task in &self.tasks {
-            task.abort();
+        if *self.is_closed.get_mut() {
+            return;
         }
-        // the adapter would go on acknowledging frames on the bus
-        let reset = protocol::mode(protocol::MODE_RESET, 0);
-        let stop = self.interface.control_out(
-            control_out(request::MODE, self.channel, &self.interface, &reset),
-            CONTROL_TIMEOUT,
-        );
-        if let Ok(runtime) = tokio::runtime::Handle::try_current() {
-            runtime.spawn(async move {
-                if let Err(e) = stop.await {
-                    debug!("gs_usb: stopping the channel: {e}");
-                }
-            });
-        }
+        let (adapter, channel) = (self.adapter.clone(), self.channel);
+        let Ok(runtime) = tokio::runtime::Handle::try_current() else {
+            adapter.channels.remove(channel);
+            return;
+        };
+        runtime.spawn(async move {
+            if let Err(e) = adapter.stop(channel).await {
+                debug!("gs_usb: stopping channel {channel}: {e}");
+            }
+        });
     }
 }
 
@@ -253,17 +416,21 @@ impl CanInterface for GsUsb {
                 "the gs_usb channel runs classic CAN: open it with a data bit rate for CAN FD",
             ));
         }
-        // any id but the one of received frames: the echo only confirms one frame in flight, whichever
+        // any id but the one of received frames, and another one than the frames before: an echo that was on its way
+        // when the channel restarted confirms no later frame
         let echo_id = self.echo_ids.fetch_add(1, Ordering::Relaxed) % u32::from(IN_FLIGHT_MAX);
         let (bytes, len) = protocol::encode(frame, echo_id, self.channel, self.layout)
             .map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e))?;
-        self.shared.window.reserve().await?;
+        self.shared.window.reserve(echo_id).await?;
         trace!("gs_usb tx {:02x?}", &bytes[..len]);
-        let Ok(place) = self.to_adapter.reserve().await else {
+        let Ok(place) = self.adapter.to_adapter.reserve().await else {
             return Err(self.shared.received.closed_error());
         };
         self.shared.to_write.send_modify(|frames| *frames += 1);
-        place.send(bytes[..len].to_vec());
+        place.send(ToWrite {
+            bytes: bytes[..len].to_vec(),
+            from: self.shared.clone(),
+        });
         Ok(())
     }
 
@@ -294,11 +461,8 @@ impl CanInterface for GsUsb {
         let requests = start_requests(&self.limits, rates.nominal, rates.data)
             .map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e))?;
         for (request, data) in requests {
-            let out = control_out(request, self.channel, &self.interface, &data);
-            self.interface
-                .control_out(out, CONTROL_TIMEOUT)
-                .await
-                .map_err(io::Error::other)?;
+            let done = self.adapter.control(request, self.channel, &data);
+            done.await?;
         }
         // the reset dropped the frames in flight, no echo confirms them
         self.shared.window.clear();
@@ -312,11 +476,18 @@ impl CanInterface for GsUsb {
     }
 
     /// Resets the channel and starts it again: the adapter drops what waits in it. A frame that is still on its way to
-    /// the adapter would arrive after the reset, so it gets there first.
+    /// the adapter would arrive after the reset, so it gets there first. An adapter that is gone holds no frame.
     async fn take_back(&self) -> io::Result<TakeBack> {
-        let mut to_write = self.shared.to_write.subscribe();
-        let written = to_write.wait_for(|frames| *frames == 0).await;
-        drop(written.map_err(io::Error::other)?);
+        let is_gone = || self.shared.received.is_closed();
+        {
+            let mut to_write = self.shared.to_write.subscribe();
+            let written = to_write.wait_for(|frames| *frames == 0 || is_gone());
+            drop(written.await.map_err(io::Error::other)?);
+        }
+        if is_gone() {
+            self.shared.window.clear();
+            return Ok(TakeBack::Dropped);
+        }
         let rates = *self.now.lock().expect("not poisoned");
         self.set_bit_rates(rates).await?;
         Ok(TakeBack::Dropped)
@@ -324,6 +495,19 @@ impl CanInterface for GsUsb {
 
     async fn check_take_back(&self) -> io::Result<()> {
         Ok(())
+    }
+
+    /// Stops the channel. It can be opened again once this is done.
+    async fn close(&self) -> io::Result<()> {
+        if self.is_closed.load(Ordering::Acquire) {
+            return Ok(());
+        }
+        let was_gone = self.shared.received.is_closed();
+        let stopped = self.adapter.stop(self.channel).await;
+        self.is_closed.store(true, Ordering::Release);
+        self.shared.received.close("closed by the host".to_owned());
+        // nobody has to stop an adapter that is gone
+        if was_gone { Ok(()) } else { stopped }
     }
 }
 
@@ -497,40 +681,48 @@ fn control_in(request: u8, value: u8, interface: &Interface, length: usize) -> C
     }
 }
 
-/// Sets the channel up as `config` says and starts it.
-fn setup(interface: &Interface, config: &GsUsbConfig) -> Result<BitTimingConst, anyhow::Error> {
-    let send = |request, value, data: &[u8]| {
-        interface
-            .control_out(
-                control_out(request, value, interface, data),
-                CONTROL_TIMEOUT,
-            )
-            .wait()
-    };
-    let receive = |request, value, length| {
-        interface
-            .control_in(
-                control_in(request, value, interface, length),
-                CONTROL_TIMEOUT,
-            )
-            .wait()
-    };
+fn send_control(
+    interface: &Interface,
+    request: u8,
+    value: u8,
+    data: &[u8],
+) -> Result<(), nusb::transfer::TransferError> {
+    let out = control_out(request, value, interface, data);
+    interface.control_out(out, CONTROL_TIMEOUT).wait()
+}
+
+fn receive_control(
+    interface: &Interface,
+    request: u8,
+    value: u8,
+    length: usize,
+) -> Result<Vec<u8>, nusb::transfer::TransferError> {
+    let control = control_in(request, value, interface, length);
+    interface.control_in(control, CONTROL_TIMEOUT).wait()
+}
+
+/// Sets the byte order, and asks the adapter for its channels.
+fn device_config(interface: &Interface) -> Result<DeviceConfig, anyhow::Error> {
     // the byte order request of older firmware; newer firmware takes little-endian only and may refuse it
-    if let Err(e) = send(
-        request::HOST_FORMAT,
-        1,
-        &protocol::HOST_FORMAT_LE.to_le_bytes(),
-    ) {
+    let format = protocol::HOST_FORMAT_LE.to_le_bytes();
+    if let Err(e) = send_control(interface, request::HOST_FORMAT, 1, &format) {
         debug!("gs_usb: host format request: {e}");
     }
-    let device = receive(request::DEVICE_CONFIG, 1, DeviceConfig::LEN)?;
+    let device = receive_control(interface, request::DEVICE_CONFIG, 1, DeviceConfig::LEN)?;
     let device = DeviceConfig::parse(&device)
         .ok_or_else(|| anyhow::anyhow!("gs_usb: a short device config"))?;
     debug!("gs_usb: {device:?}");
+    Ok(device)
+}
+
+/// Sets the channel up as `config` says and starts it.
+fn setup(adapter: &Adapter, config: &GsUsbConfig) -> Result<BitTimingConst, anyhow::Error> {
+    let receive =
+        |request, value, length| receive_control(&adapter.interface, request, value, length);
     anyhow::ensure!(
-        config.channel < device.channels,
+        config.channel < adapter.config.channels,
         "the gs_usb adapter has {} channels, no channel {}",
-        device.channels,
+        adapter.config.channels,
         config.channel
     );
     let limits = receive(request::BT_CONST, config.channel, BitTimingConst::LEN)?;
@@ -554,7 +746,7 @@ fn setup(interface: &Interface, config: &GsUsbConfig) -> Result<BitTimingConst, 
             .ok_or_else(|| anyhow::anyhow!("gs_usb: short data bit timing limits"))?;
     }
     for (request, data) in start_requests(&limits, config.bit_rate, config.data_bit_rate)? {
-        send(request, config.channel, &data)?;
+        send_control(&adapter.interface, request, config.channel, &data)?;
     }
     Ok(limits)
 }
@@ -588,8 +780,8 @@ fn start_requests(
     Ok(requests)
 }
 
-/// Keeps bulk IN transfers submitted and sorts what they bring: frames into the queue, echoes to the window.
-async fn read_frames(mut ep: Endpoint<Bulk, In>, shared: Arc<Shared>, channel: u8) {
+/// Keeps bulk IN transfers submitted and [sorts](Channels::sort) what they bring.
+async fn read_frames(mut ep: Endpoint<Bulk, In>, channels: Arc<Channels>) {
     let len = protocol::RX_FRAME_LEN_MAX.next_multiple_of(ep.max_packet_size());
     for _ in 0..RX_TRANSFERS {
         let buffer = ep.allocate(len);
@@ -598,43 +790,36 @@ async fn read_frames(mut ep: Endpoint<Bulk, In>, shared: Arc<Shared>, channel: u
     loop {
         let completion = ep.next_complete().await;
         if let Err(e) = completion.status {
-            shared.received.close(format!("bulk IN: {e}"));
+            channels.close(&format!("bulk IN: {e}"));
             return;
         }
         let bytes = &completion.buffer[..completion.actual_len];
         trace!("gs_usb rx {bytes:02x?}");
-        let (received, overflow) = protocol::decode(bytes, channel);
-        if overflow {
-            shared.received.overflow();
-        }
-        match received {
-            Received::Data(frame) => shared.received.push(frame).await,
-            Received::Echo => shared.window.confirm(),
-            Received::RxOverflow => shared.received.overflow(),
-            Received::Other => {}
-        }
+        channels.sort(bytes);
         let mut buffer = completion.buffer;
         buffer.set_requested_len(len);
         ep.submit(buffer);
     }
 }
 
-/// Sends what the [GsUsb] hands over, one transfer at a time.
+/// Sends what the channels hand over, one transfer at a time.
 async fn write_frames(
     mut ep: Endpoint<Bulk, Out>,
-    mut from_host: mpsc::Receiver<Vec<u8>>,
-    shared: Arc<Shared>,
+    mut from_host: mpsc::Receiver<ToWrite>,
+    channels: Arc<Channels>,
 ) {
-    while let Some(bytes) = from_host.recv().await {
+    while let Some(ToWrite { bytes, from }) = from_host.recv().await {
         let mut buffer = ep.allocate(bytes.len());
         buffer.extend_from_slice(&bytes);
         ep.submit(buffer);
         let completion = ep.next_complete().await;
         if let Err(e) = completion.status {
-            shared.received.close(format!("bulk OUT: {e}"));
+            channels.close(&format!("bulk OUT: {e}"));
             return;
         }
-        shared.to_write.send_modify(|frames| *frames -= 1);
+        // it is 0 already when the reader closed the channels
+        from.to_write
+            .send_modify(|frames| *frames = frames.saturating_sub(1));
     }
 }
 
@@ -666,6 +851,83 @@ mod tests {
             .parse::<GsUsbConfig>()
             .expect_err("channel 256");
         assert!(error.to_string().contains("above 255"), "{error}");
+    }
+
+    fn transfer(echo_id: u32, channel: u8) -> Vec<u8> {
+        let frame = CanFrame::new(0x10 + u32::from(channel), true, &[channel]).unwrap();
+        let (bytes, len) = protocol::encode(&frame, echo_id, channel, TxLayout::default()).unwrap();
+        bytes[..len].to_vec()
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn channels_of_one_adapter_get_their_own_frames_and_echoes() {
+        let channels = Channels::default();
+        let shared = [0, 1].map(|channel| {
+            let shared = Arc::new(Shared::new(InFlight::new()));
+            channels.add(channel, shared.clone()).expect("a free one");
+            shared
+        });
+        let again = channels.add(1, Arc::new(Shared::new(InFlight::new())));
+        again.expect_err("channel 1 is open already");
+
+        channels.sort(&transfer(protocol::ECHO_ID_RX, 1));
+        channels.sort(&transfer(protocol::ECHO_ID_RX, 0));
+        channels.sort(&transfer(protocol::ECHO_ID_RX, 2));
+        for (channel, shared) in (0x10..).zip(&shared) {
+            assert_eq!(shared.received.receive().await.unwrap().id, channel);
+        }
+
+        for shared in &shared {
+            shared.window.reserve(3).await.expect("a free place");
+        }
+        let is_settled = |channel: usize| {
+            let window = &shared[channel].window;
+            async move {
+                futures_lite::future::poll_once(window.settled())
+                    .await
+                    .is_some()
+            }
+        };
+        channels.sort(&transfer(2, 1));
+        assert!(!is_settled(1).await, "the echo of an earlier frame");
+        channels.sort(&transfer(3, 1));
+        assert!(is_settled(1).await);
+        assert!(!is_settled(0).await, "the other channel's frame");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_full_queue_of_one_channel_holds_up_no_other() {
+        let channels = Channels::default();
+        let shared = [0, 1].map(|channel| {
+            let shared = Arc::new(Shared::new(InFlight::new()));
+            channels.add(channel, shared.clone()).expect("a free one");
+            shared
+        });
+        for _ in 0..RX_QUEUE_MAX + 2 {
+            channels.sort(&transfer(protocol::ECHO_ID_RX, 0));
+        }
+        channels.sort(&transfer(protocol::ECHO_ID_RX, 1));
+        assert_eq!(shared[1].received.receive().await.unwrap().id, 0x11);
+        assert_eq!(shared[0].received.take_overflows(), 2);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn an_error_on_usb_closes_every_channel() {
+        let channels = Channels::default();
+        let shared = [0, 1].map(|channel| {
+            let shared = Arc::new(Shared::new(InFlight::new()));
+            channels.add(channel, shared.clone()).expect("a free one");
+            shared
+        });
+        shared[0].to_write.send_replace(1);
+        channels.close("bulk IN: unplugged");
+        for shared in &shared {
+            let e = shared.received.receive().await.expect_err("closed");
+            assert!(e.to_string().contains("unplugged"), "{e}");
+            assert_eq!(*shared.to_write.borrow(), 0, "nothing is on its way");
+        }
+        let late = channels.add(2, Arc::new(Shared::new(InFlight::new())));
+        late.expect_err("the adapter is gone");
     }
 
     fn found(serial: &str, kernel: Option<&[&str]>) -> Found {

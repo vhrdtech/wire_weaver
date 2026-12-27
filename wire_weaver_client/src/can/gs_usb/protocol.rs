@@ -348,26 +348,29 @@ pub(super) fn encode(
 pub(super) enum Received {
     /// A frame from the bus.
     Data(CanFrame),
-    /// A frame the host sent, back once it was on the bus.
-    Echo,
+    /// The echo id of a frame the host sent, back once it was on the bus.
+    Echo(u32),
     /// The adapter's receive queue overflowed (an error frame).
     RxOverflow,
-    /// A remote frame, any other error frame, another channel's frame or a malformed one.
+    /// A remote frame, any other error frame or a malformed one.
     Other,
 }
 
-/// The frame of `bytes` on `channel`, and whether the adapter lost frames before it (its overflow flag).
-pub(super) fn decode(bytes: &[u8], channel: u8) -> (Received, bool) {
+/// The channel that `bytes` belong to, `None` for a transfer that is too short.
+pub(super) fn channel_of(bytes: &[u8]) -> Option<u8> {
+    bytes.get(..HEADER_LEN).map(|header| header[9])
+}
+
+/// The frame of `bytes`, and whether the adapter lost frames of its channel before it (its overflow flag).
+pub(super) fn decode(bytes: &[u8]) -> (Received, bool) {
     let Some(header) = bytes.get(..HEADER_LEN) else {
         return (Received::Other, false);
     };
     let flags = header[10];
     let overflow = flags & FLAG_OVERFLOW != 0;
-    if header[9] != channel {
-        return (Received::Other, overflow);
-    }
-    if le(header, 0) != ECHO_ID_RX {
-        return (Received::Echo, overflow);
+    let echo_id = le(header, 0);
+    if echo_id != ECHO_ID_RX {
+        return (Received::Echo(echo_id), overflow);
     }
     let id = le(header, 4);
     let data = &bytes[HEADER_LEN..];
@@ -525,9 +528,9 @@ mod tests {
         let (mut bytes, len) = encode(&frame, 0, 0, TxLayout::of(feature::FD)).expect("11 bits");
         assert_eq!(len, RX_FRAME_LEN_MAX);
         assert_eq!(bytes[8..HEADER_LEN], [9, 0, FLAG_FD | FLAG_BRS, 0]);
-        assert_eq!(decode(&bytes[..len], 0), (Received::Echo, false));
+        assert_eq!(decode(&bytes[..len]), (Received::Echo(0), false));
         bytes[..4].copy_from_slice(&ECHO_ID_RX.to_le_bytes());
-        assert_eq!(decode(&bytes[..len], 0), (Received::Data(frame), false));
+        assert_eq!(decode(&bytes[..len]), (Received::Data(frame), false));
     }
 
     fn received(id: u32, channel: u8, flags: u8, data: &[u8]) -> Vec<u8> {
@@ -544,17 +547,15 @@ mod tests {
     fn frames_from_the_adapter() {
         let bytes = received(0x123, 0, 0, &[0xAA]);
         let frame = CanFrame::new(0x123, false, &[0xAA]).expect("a classic frame");
-        assert_eq!(decode(&bytes, 0), (Received::Data(frame), false));
-        assert_eq!(
-            decode(&bytes, 1),
-            (Received::Other, false),
-            "another channel"
-        );
+        assert_eq!(decode(&bytes), (Received::Data(frame), false));
+        assert_eq!(channel_of(&bytes), Some(0));
+        assert_eq!(channel_of(&received(0x123, 1, 0, &[])), Some(1));
+        assert_eq!(channel_of(&bytes[..HEADER_LEN - 1]), None);
 
         let bytes = received(EFF_FLAG | 5, 0, FLAG_OVERFLOW, &[]);
         let frame = CanFrame::new(5, true, &[]).expect("a classic frame");
         assert_eq!(
-            decode(&bytes, 0),
+            decode(&bytes),
             (Received::Data(frame), true),
             "frames lost before"
         );
@@ -565,31 +566,27 @@ mod tests {
             0,
             &[0, ERR_CRTL_RX_OVERFLOW, 0, 0, 0, 0, 0, 0],
         );
-        assert_eq!(decode(&bytes, 0), (Received::RxOverflow, false));
+        assert_eq!(decode(&bytes), (Received::RxOverflow, false));
         let bytes = received(ERR_FLAG | ERR_CRTL, 0, 0, &[0, 0x04, 0, 0, 0, 0, 0, 0]);
-        assert_eq!(decode(&bytes, 0), (Received::Other, false), "an RX warning");
+        assert_eq!(decode(&bytes), (Received::Other, false), "an RX warning");
         let bytes = received(RTR_FLAG | 0x10, 0, 0, &[]);
-        assert_eq!(
-            decode(&bytes, 0),
-            (Received::Other, false),
-            "a remote frame"
-        );
+        assert_eq!(decode(&bytes), (Received::Other, false), "a remote frame");
 
         let mut bytes = received(0x10, 0, 0, &[]);
         bytes[8] = 9;
         assert_eq!(
-            decode(&bytes, 0),
+            decode(&bytes),
             (Received::Other, false),
             "a classic DLC of 12 bytes"
         );
         assert_eq!(
-            decode(&bytes[..HEADER_LEN - 1], 0),
+            decode(&bytes[..HEADER_LEN - 1]),
             (Received::Other, false),
             "a short transfer"
         );
         let bytes = received(0x10, 0, 0, &[1; 8]);
         assert_eq!(
-            decode(&bytes[..HEADER_LEN + 4], 0),
+            decode(&bytes[..HEADER_LEN + 4]),
             (Received::Other, false),
             "data cut short"
         );

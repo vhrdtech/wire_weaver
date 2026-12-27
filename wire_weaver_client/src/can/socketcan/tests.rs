@@ -63,6 +63,7 @@ fn on_a_pair() -> (SocketCan, UnixDatagram) {
     let can = SocketCan {
         fd: fd.expect("a runtime with IO"),
         interface: "pair".to_owned(),
+        index: 0,
         fd_frames: false,
         link: Arc::new(Link::new(InFlight::new())),
         rates: None,
@@ -105,19 +106,47 @@ async fn a_link_that_stays_down_ends_a_waiting_receive() {
 async fn only_a_link_that_went_down_frees_the_frames_in_flight() {
     let (can, _other) = on_a_pair();
     let window = &can.link.window;
-    window.reserve().await.expect("a free place");
+    let frame = |id| CanFrame::new(id, true, &[]).expect("a classic frame");
+    window.reserve(frame(1)).await.expect("a free place");
     let settled = can
         .link
         .settle(Err(NotSwitched::Untouched(refused())), can.fd.get_ref());
     settled.expect_err("not switched");
-    let e = window.reserve().await.expect_err("still in flight");
+    let e = window.reserve(frame(2)).await;
+    let e = e.expect_err("still in flight");
     assert_eq!(e.kind(), io::ErrorKind::TimedOut);
 
     let settled = can
         .link
         .settle(Err(NotSwitched::Back(refused())), can.fd.get_ref());
     settled.expect_err("not switched");
-    window.reserve().await.expect("the frame in flight is lost");
+    let reserved = window.reserve(frame(3)).await;
+    reserved.expect("the frame in flight is lost");
+}
+
+/// The controller of a `vcan` never restarts, so nothing else frees the place.
+#[tokio::test]
+async fn taking_back_on_a_virtual_interface_frees_the_window() {
+    let (can, _other) = on_a_pair();
+    let frame = CanFrame::new(1, true, &[]).expect("a classic frame");
+    can.send(&frame).await.expect("written");
+    assert!(poll_once(can.settled()).await.is_none(), "in flight");
+    assert_eq!(can.take_back().await.unwrap(), TakeBack::Dropped);
+    assert!(poll_once(can.settled()).await.is_some(), "a free window");
+}
+
+#[test]
+fn an_own_frame_is_known_by_its_identifier_and_data() {
+    let fd = |id, data: &[u8], rate_switch| CanFrame::fd(id, true, data, rate_switch).unwrap();
+    let sent = fd(1, &[7; 12], true);
+    assert!(is_same(&sent, &fd(1, &[7; 12], false)));
+    assert!(!is_same(&sent, &fd(2, &[7; 12], true)), "the next count");
+    assert!(!is_same(&sent, &fd(1, &[8; 12], true)));
+}
+
+#[test]
+fn an_interface_that_is_gone_holds_no_frame() {
+    assert!(is_stopped(7, "ww_none0"));
 }
 
 #[tokio::test]

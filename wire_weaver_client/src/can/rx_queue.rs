@@ -60,16 +60,25 @@ impl RxQueue {
             let room = self.room.notified();
             tokio::pin!(room);
             room.as_mut().enable();
-            {
-                let mut frames = self.frames.lock().expect("not poisoned");
-                if frames.len() < self.capacity {
-                    frames.push_back(frame);
-                    break;
-                }
+            if self.try_push(frame) {
+                return;
             }
             room.await;
         }
+    }
+
+    /// Queues `frame`; false when the queue is full. For a task that reads for several queues, which can't wait for one
+    /// of them: count the [overflow](Self::overflow).
+    pub fn try_push(&self, frame: CanFrame) -> bool {
+        {
+            let mut frames = self.frames.lock().expect("not poisoned");
+            if frames.len() >= self.capacity {
+                return false;
+            }
+            frames.push_back(frame);
+        }
         self.frame_ready.notify_one();
+        true
     }
 
     /// Counts a loss of at least one frame.
@@ -105,7 +114,7 @@ impl RxQueue {
             if let Some(frame) = frame {
                 return Ok(frame);
             }
-            if self.closed.lock().expect("not poisoned").is_some() {
+            if self.is_closed() {
                 return Err(self.closed_error());
             }
             ready.await;
@@ -121,6 +130,11 @@ impl RxQueue {
             .expect("not poisoned")
             .get_or_insert(reason);
         self.frame_ready.notify_one();
+    }
+
+    /// Whether the interface [closed](Self::close).
+    pub fn is_closed(&self) -> bool {
+        self.closed.lock().expect("not poisoned").is_some()
     }
 
     /// The error of a closed interface, [io::ErrorKind::BrokenPipe] with the reason it closed.

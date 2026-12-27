@@ -58,7 +58,7 @@ pub struct SocketCan {
 
 /// What a switch of the bit rates changes for frames on their way.
 struct Link {
-    window: TxWindow,
+    window: TxWindow<CanFrame>,
     /// Counts up when a switch starts and when it ends: odd while this program has the interface down
     switches: AtomicU32,
     /// A switch left the interface down. The socket tells that only once, and a receive during the switch may have
@@ -201,21 +201,8 @@ impl SocketCan {
     /// Outside of a tokio runtime with IO enabled.
     pub fn open(interface: &str, in_flight: InFlight) -> io::Result<SocketCan> {
         let ifreq = ifreq_of(interface)?;
-        let name =
-            CString::new(interface).map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e))?;
-        // SAFETY: `name` is a NUL-terminated string that outlives the call.
-        let index = unsafe { libc::if_nametoindex(name.as_ptr()) };
-        if index == 0 {
-            let e = io::Error::last_os_error();
-            return Err(io::Error::new(
-                e.kind(),
-                format!("no network interface {interface}: {e}"),
-            ));
-        }
-        let flags = ioctl_ifreq(&ifreq, libc::SIOCGIFFLAGS, interface)?;
-        // SAFETY: SIOCGIFFLAGS filled the flags member of the union.
-        let flags = unsafe { flags.ifr_ifru.ifru_flags };
-        if i32::from(flags) & libc::IFF_UP == 0 {
+        let index = index_of(interface)?;
+        if !is_up(interface)? {
             return Err(io::Error::new(
                 io::ErrorKind::NotConnected,
                 format!(
@@ -330,7 +317,7 @@ impl CanInterface for SocketCan {
             ));
         }
         let (bytes, len) = frame::encode(frame)?;
-        self.link.window.reserve().await?;
+        self.link.window.reserve(*frame).await?;
         let mut deadline = Instant::now() + self.confirm_timeout;
         loop {
             let switches = self.link.switches();
@@ -347,8 +334,9 @@ impl CanInterface for SocketCan {
                     tokio::time::sleep(TX_QUEUE_FULL_RETRY).await;
                 }
                 Ok(Err(e)) if went_down(&e) && self.link.was_switched(switches) => {
-                    // the end of the switch frees every place, this frame's too
-                    self.link.window.reserve().await?;
+                    // the end of the switch frees every place, unless this one was taken only then
+                    self.link.window.confirm(|sent| sent == frame);
+                    self.link.window.reserve(*frame).await?;
                     deadline = Instant::now() + self.confirm_timeout;
                 }
                 Ok(Err(e)) => return Err(e),
@@ -378,11 +366,14 @@ impl CanInterface for SocketCan {
             if let Some(drops) = message.drops {
                 self.count_drops(drops);
             }
+            let received = frame::decode(&bytes[..message.len]);
             if message.own {
-                self.link.window.confirm();
+                if let Received::Data(own) = received {
+                    self.link.window.confirm(|sent| is_same(sent, &own));
+                }
                 continue;
             }
-            match frame::decode(&bytes[..message.len]) {
+            match received {
                 Received::Data(frame) => return Ok(frame),
                 Received::RxOverflow => {
                     self.lost.fetch_add(1, Ordering::Relaxed);
@@ -425,16 +416,26 @@ impl CanInterface for SocketCan {
         Ok(())
     }
 
-    /// Takes the interface down and up again: the driver drops the frames that wait in the controller.
+    /// Takes the interface down and up again: the driver drops the frames that wait in the controller. It did so too when
+    /// the interface is down or gone.
     async fn take_back(&self) -> io::Result<TakeBack> {
         let Some(rates) = self.rates.clone() else {
             // `check_take_back` let only a `vcan` pass, where no frame waits: whether this one was written is unknown
+            self.link.window.clear();
             return Ok(TakeBack::Dropped);
         };
         let link = self.link.clone();
         let socket = self.fd.get_ref().try_clone()?;
-        self.change(move || rates.restart(None, &link, &socket))
-            .await?;
+        let interface = self.interface.clone();
+        self.change(move || match rates.restart(None, &link, &socket) {
+            Err(e) if is_stopped(rates.index, &interface) => {
+                debug!("SocketCAN {interface}: not restarted, it is down: {e}");
+                link.window.clear();
+                Ok(())
+            }
+            restarted => restarted,
+        })
+        .await?;
         Ok(TakeBack::Dropped)
     }
 
@@ -459,6 +460,38 @@ impl CanInterface for SocketCan {
         })
         .await
     }
+}
+
+/// Whether `own`, a frame this socket sent and got back, is `sent`. The kernel sets flags of a CAN FD frame itself.
+fn is_same(sent: &CanFrame, own: &CanFrame) -> bool {
+    (sent.id, sent.extended, sent.data()) == (own.id, own.extended, own.data())
+}
+
+fn index_of(interface: &str) -> io::Result<libc::c_uint> {
+    let name =
+        CString::new(interface).map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e))?;
+    // SAFETY: `name` is a NUL-terminated string that outlives the call.
+    let index = unsafe { libc::if_nametoindex(name.as_ptr()) };
+    if index == 0 {
+        let e = io::Error::last_os_error();
+        return Err(io::Error::new(
+            e.kind(),
+            format!("no network interface {interface}: {e}"),
+        ));
+    }
+    Ok(index)
+}
+
+fn is_up(interface: &str) -> io::Result<bool> {
+    let flags = ioctl_ifreq(&ifreq_of(interface)?, libc::SIOCGIFFLAGS, interface)?;
+    // SAFETY: SIOCGIFFLAGS filled the flags member of the union.
+    let flags = unsafe { flags.ifr_ifru.ifru_flags };
+    Ok(i32::from(flags) & libc::IFF_UP != 0)
+}
+
+/// Whether the interface that was opened as `index` is down or gone, so its driver holds no frame.
+fn is_stopped(index: libc::c_uint, interface: &str) -> bool {
+    index_of(interface).map_or(true, |now| now != index) || matches!(is_up(interface), Ok(false))
 }
 
 /// The kernel took the interface down.

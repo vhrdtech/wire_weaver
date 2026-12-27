@@ -177,7 +177,7 @@ pub struct OwnWrite {
     /// The place whose value it is.
     pub(crate) place: Place,
     /// Which action of the place it belongs to.
-    pub(crate) ended: u32,
+    pub(crate) ends: u32,
     /// Length of the request.
     pub(crate) len: usize,
 }

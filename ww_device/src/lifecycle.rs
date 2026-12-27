@@ -112,6 +112,9 @@ pub use with_holds::WithHolds;
 
 type Millis<T> = ww_client_server::hold::Millis<T>;
 
+/// Short times of the table. A [Duration] is seconds and nanoseconds: each sum with one takes a 64 bit product.
+type Micros = ww_client_server::ww_si::Micros<u32>;
+
 /// Bytes a device keeps of a holder's own values, for each place, unless [Holds] says otherwise.
 pub const VALUES_LEN: usize = 64;
 
@@ -122,8 +125,11 @@ pub const FAILED_LEN: usize = 48;
 /// writes counts, and of that only what is past the time of the next step. Late steps and slow handlers cost nothing.
 pub const SENDS_MAX: Duration = Duration::from_millis(100);
 
+/// [SENDS_MAX] as the table counts it.
+const SENDS: Micros = micros(SENDS_MAX);
+
 /// What has to be left of [SENDS_MAX] for another message.
-const SEND_MIN: Duration = Duration::from_millis(SENDS_MAX.as_millis() as u64 / 2);
+const SEND_MIN: Micros = Micros::new(SENDS.get() / 2);
 
 /// Async servers a device can have, unless [Holds] says otherwise: each sleeps in a task that a hold can wake.
 pub const SERVERS_MAX: usize = 4;
@@ -131,6 +137,9 @@ pub const SERVERS_MAX: usize = 4;
 /// How long another server of the device waits for the one a hold was taken on, before it ends the hold or goes on with
 /// the action itself.
 pub const TAKE_OVER_AFTER: Duration = Duration::from_millis(100);
+
+/// [TAKE_OVER_AFTER] as the table counts it.
+const LATER: Micros = micros(TAKE_OVER_AFTER);
 
 /// Messages a server takes in past the end of a hold, before it ends the hold with more of them waiting.
 pub const LATE_MESSAGES_MAX: u8 = 64;
@@ -168,6 +177,16 @@ pub struct Holds<
 struct Table<const PLACES: usize, const BYTES: usize, const SERVERS: usize> {
     /// Of the generated server, `None` before the first request for a hold.
     levels: Option<&'static [Level]>,
+    /// What each place covers, itself too: worked out when `levels` come
+    under: [Places; PLACES],
+    /// Places with an open hold
+    open: Places,
+    /// Places whose hold ended, until the next one
+    ended: Places,
+    /// Places with an action that is on, over at some of them already
+    acting: Places,
+    /// Those of `acting` whose own part isn't over
+    waits: Places,
     /// The last link number given to a server
     links: u32,
     /// Counts the ends of holds: a server compares it to find what it has to drop
@@ -187,7 +206,6 @@ struct Table<const PLACES: usize, const BYTES: usize, const SERVERS: usize> {
 
 /// The hold of one place, and the last action of it.
 struct Hold<const BYTES: usize> {
-    state: State,
     /// What ended it
     event: HoldEvent,
     token: HoldToken,
@@ -205,7 +223,6 @@ struct Hold<const BYTES: usize> {
     time_chosen: Millis<u32>,
     who: HolderName,
 
-    turn: Turn,
     /// The place whose hold ended, or [DEVICE]: what has the same one is one action
     root: u8,
     phase: Phase,
@@ -217,9 +234,9 @@ struct Hold<const BYTES: usize> {
     wake: Instant,
     /// How long messages delayed the action so far, see [SENDS_MAX], also between the end of the hold and its start. The
     /// same for all of its places.
-    sent: Duration,
+    sent: Micros,
     /// [Table::ends] when the action started, 0 before the first
-    ended: u32,
+    ends: u32,
     progress: HoldProgress,
     /// One of its values is being written
     writing: bool,
@@ -234,22 +251,39 @@ struct Hold<const BYTES: usize> {
     failed_more: u32,
 }
 
+/// A set of places, a bit for each by its number, as the gate keeps it. A place's number is where it stands in the order
+/// the actions run in: children before their parent.
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum State {
-    /// Never held since the device started
-    Free = 0,
-    Open,
-    Ended,
-}
+struct Places(u32);
 
-/// Where a place is in the action it belongs to.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Turn {
-    /// None is on
-    Idle = 0,
-    Waits,
-    /// Over, but not that of the other places
-    Done,
+impl Places {
+    const NONE: Self = Places(0);
+
+    const fn of(number: usize) -> Self {
+        const {
+            assert!(
+                PLACES_MAX == u32::BITS as usize,
+                "a set has a bit for each place"
+            )
+        };
+        Places(1 << (number % PLACES_MAX))
+    }
+
+    const fn has(self, number: usize) -> bool {
+        self.0 & Places::of(number).0 != 0
+    }
+
+    const fn with(self, others: Self) -> Self {
+        Places(self.0 | others.0)
+    }
+
+    const fn without(self, others: Self) -> Self {
+        Places(self.0 & !others.0)
+    }
+
+    const fn of_both(self, others: Self) -> Self {
+        Places(self.0 & others.0)
+    }
 }
 
 /// What a place does next.
@@ -267,18 +301,17 @@ enum Phase {
 struct Spot {
     level: &'static Level,
     place: Place,
-    element: u32,
 }
 
 /// The place whose turn it is.
 #[derive(Clone, Copy)]
 struct Current {
-    spot: Spot,
+    place: Place,
     phase: Phase,
     index: u8,
     since: Instant,
     event: Event,
-    ended: u32,
+    ends: u32,
 }
 
 /// Whose actions are meant.
@@ -297,88 +330,50 @@ impl By {
     }
 
     fn acts_on<const BYTES: usize>(self, hold: &Hold<BYTES>) -> bool {
-        match self {
-            By::Link(link) => hold.root != DEVICE && hold.link == link,
-            By::Device(_) => hold.root == DEVICE,
-        }
+        self.is_kind_of(hold)
+            && match self {
+                By::Link(link) => hold.link == link,
+                By::Device(_) => true,
+            }
     }
 }
 
 impl Spot {
-    /// The ids of its path from the root.
-    fn path(&self) -> impl Iterator<Item = u32> + use<> {
-        let Spot { level, element, .. } = *self;
-        level.path.iter().map(move |id| id.unwrap_or(element))
+    fn number(&self) -> usize {
+        self.place.number()
     }
 
-    /// Whether `other` is this place or one under it.
-    fn covers(&self, other: &Spot) -> bool {
-        let len = self.level.path.len();
-        len <= other.level.path.len() && self.path().eq(other.path().take(len))
+    /// The ids of its path from the root.
+    fn path(&self) -> impl Iterator<Item = u32> + use<> {
+        let Spot { level, place } = *self;
+        let element = place.number().saturating_sub(level.first.number()) as u32;
+        level.path.iter().map(move |id| id.unwrap_or(element))
     }
 
     /// Whether what is at `path` is this place, over it or under it.
     fn reaches(&self, path: &[UNib32]) -> bool {
         self.path().zip(path).all(|(own, id)| own == id.0)
     }
-}
 
-/// Every place, in the order the actions run in. A plain index, so that each loop over it stays small in flash.
-struct Spots {
-    levels: &'static [Level],
-    next: usize,
-    end: usize,
-}
-
-fn spots(levels: &'static [Level]) -> Spots {
-    Spots {
-        levels,
-        next: 0,
-        end: PLACES_MAX,
+    /// Whether what is at `path` is this place or under it.
+    fn covers(&self, path: &[UNib32]) -> bool {
+        self.level.path.len() <= path.len() && self.reaches(path)
     }
 }
 
-/// The place that is `index` in the order of [spots].
+/// The place with this number.
 #[inline(never)]
-fn spot_at(levels: &'static [Level], mut index: usize) -> Option<Spot> {
-    for level in levels {
-        let places = usize::from(level.elements.get()).min(PLACES_MAX - level.first.number());
-        if index < places {
-            let element = index as u32;
-            return Some(Spot {
-                level,
-                place: level.place(element)?,
-                element,
-            });
-        }
-        index -= places;
-    }
-    None
+fn spot_at(levels: &'static [Level], number: usize) -> Option<Spot> {
+    levels.iter().find_map(|level| {
+        let element = number.checked_sub(level.first.number())?;
+        let place = level.place(element as u32)?;
+        Some(Spot { level, place })
+    })
 }
 
-impl Iterator for Spots {
-    type Item = Spot;
-
-    fn next(&mut self) -> Option<Spot> {
-        if self.next >= self.end {
-            return None;
-        }
-        self.next += 1;
-        spot_at(self.levels, self.next - 1)
-    }
-}
-
-impl DoubleEndedIterator for Spots {
-    fn next_back(&mut self) -> Option<Spot> {
-        while self.next < self.end {
-            self.end -= 1;
-            let spot = spot_at(self.levels, self.end);
-            if spot.is_some() {
-                return spot;
-            }
-        }
-        None
-    }
+/// Every place, in the order the actions run in.
+fn spots(levels: &'static [Level]) -> impl Iterator<Item = Spot> {
+    (0..PLACES_MAX).filter_map(move |number| spot_at(levels, number))
 }
 
 /// A path from the root.
@@ -433,7 +428,6 @@ impl Path {
 impl<const BYTES: usize> Hold<BYTES> {
     /// All zeros, so that a table in a `static` takes no flash.
     const FREE: Self = Hold {
-        state: State::Free,
         event: HoldEvent::Closed,
         token: HoldToken::from_random(0),
         time: Millis::new(0),
@@ -444,14 +438,13 @@ impl<const BYTES: usize> Hold<BYTES> {
         keep_going: false,
         time_chosen: Millis::new(0),
         who: HolderName::NONE,
-        turn: Turn::Idle,
         root: 0,
         phase: Phase::Forget,
         index: 0,
         since: Instant::from_micros(0),
         wake: Instant::from_micros(0),
-        sent: Duration::ZERO,
-        ended: 0,
+        sent: Micros::new(0),
+        ends: 0,
         progress: HoldProgress::Acting,
         writing: false,
         values: [0; BYTES],
@@ -473,36 +466,22 @@ impl<const BYTES: usize> Hold<BYTES> {
         }
     }
 
-    /// When the hold ends without another sign of life.
-    fn deadline(&self) -> Option<Instant> {
-        (self.state == State::Open).then(|| self.at + duration(self.time))
-    }
-
-    /// When the server `link` ends the hold, unless there is another sign of life: later when it is another server's,
-    /// see [TAKE_OVER_AFTER].
-    fn deadline_for(&self, link: u32) -> Option<Instant> {
-        Some(self.deadline()? + self.later_for(link))
-    }
-
     /// When the server `link` goes on with the action whose turn is at this place. `None` while another one is inside a
     /// handler for it: a handler is never run twice at once.
     fn wake_for(&self, link: u32) -> Option<Instant> {
-        let later = self.later_for(link);
-        (!self.writing || later.is_zero()).then(|| self.wake + later)
+        let is_own = self.is_own(link);
+        (!self.writing || is_own).then(|| later_for(self.wake, is_own))
     }
 
-    fn later_for(&self, link: u32) -> Duration {
-        if self.link == link || self.link == NO_LINK {
-            Duration::ZERO
-        } else {
-            TAKE_OVER_AFTER
-        }
+    /// Whether the server `link` runs its action, or any one may.
+    fn is_own(&self, link: u32) -> bool {
+        self.link == link || self.link == NO_LINK
     }
 
-    /// Whether `level` keeps its outputs when the holder is lost. One without terms of its own does what the held one
+    /// Whether a level with this `rule` keeps its outputs when the holder is lost. One without terms of its own does what the held one
     /// does.
-    fn keeps(&self, level: &Level, held_keeps: bool) -> bool {
-        match &level.hold {
+    fn keeps(&self, rule: Option<&HoldRule>, held_keeps: bool) -> bool {
+        match rule {
             Some(rule) => rule.keep_going && self.keep_going,
             None => held_keeps,
         }
@@ -516,15 +495,14 @@ impl<const BYTES: usize> Hold<BYTES> {
     }
 
     /// Starts the action of its place, a part of the one of `root`.
-    fn begin(&mut self, root: u8, ended: u32, now: Instant, sent: Duration) {
-        self.turn = Turn::Waits;
+    fn begin(&mut self, root: u8, ends: u32, now: Instant, sent: Micros) {
         self.root = root;
         self.phase = Phase::Forget;
         self.index = 0;
         self.since = now;
         self.wake = now;
         self.sent = sent;
-        self.ended = ended;
+        self.ends = ends;
         self.progress = HoldProgress::Acting;
         self.writing = false;
     }
@@ -570,11 +548,10 @@ impl<const BYTES: usize> Hold<BYTES> {
     }
 
     fn record(&self, now: Instant) -> HoldRecord<'_> {
-        let ago = now.saturating_duration_since(self.at).as_millis();
         HoldRecord {
             event: self.event,
             who: self.who(),
-            ago: Millis::new(UVlq32(u32::try_from(ago).unwrap_or(u32::MAX))),
+            ago: Millis::new(UVlq32(ago(self.at, now).get())),
             progress: self.progress,
             failed: self.failed(),
             more: ItemCount::new(UNib32(self.failed_more)),
@@ -582,19 +559,42 @@ impl<const BYTES: usize> Hold<BYTES> {
     }
 }
 
-/// A place in a set of them, as the gate keeps it.
-fn place_bit(place: Place) -> u32 {
-    const {
-        assert!(
-            PLACES_MAX <= u32::BITS as usize,
-            "a set has a bit for each place"
-        )
-    };
-    1 << place.number()
+/// Milliseconds from `at` to `now`.
+fn ago(at: Instant, now: Instant) -> Millis<u32> {
+    let ago = now.as_micros().saturating_sub(at.as_micros()) / 1000;
+    Millis::new(u32::try_from(ago).unwrap_or(u32::MAX))
 }
 
-fn duration(time: Millis<u32>) -> Duration {
-    Duration::from_millis(time.get().into())
+const fn micros(time: Duration) -> Micros {
+    Micros::new(time.as_micros() as u32)
+}
+
+/// `time` after `at`.
+#[inline(never)]
+fn after(at: Instant, time: Millis<u32>) -> Instant {
+    Instant::from_micros(at.as_micros() + u64::from(time.get()) * 1000)
+}
+
+/// `time` after `at`.
+fn later(at: Instant, time: Micros) -> Instant {
+    Instant::from_micros(at.as_micros() + u64::from(time.get()))
+}
+
+/// `at` for the server that runs an action, later for another one, see [TAKE_OVER_AFTER].
+fn later_for(at: Instant, is_own: bool) -> Instant {
+    later(at, if is_own { Micros::new(0) } else { LATER })
+}
+
+/// From `start` to `end`, 0 when it is earlier.
+#[inline(never)]
+fn span(start: Instant, end: Instant) -> Micros {
+    let span = end.as_micros().saturating_sub(start.as_micros());
+    Micros::new(u32::try_from(span).unwrap_or(u32::MAX))
+}
+
+/// What a message has left of [SENDS_MAX].
+fn left_of(sent: Micros) -> Micros {
+    Micros::new(SENDS.get().saturating_sub(sent.get()))
 }
 
 impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Table<PLACES, BYTES, SERVERS> {
@@ -606,109 +606,159 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Table<PLACES
         }
     }
 
-    fn spots(&self) -> Spots {
-        spots(self.levels.unwrap_or_default())
-    }
-
-    fn hold(&self, spot: &Spot) -> Option<&Hold<BYTES>> {
-        self.holds.get(spot.place.number())
-    }
-
-    fn hold_mut(&mut self, spot: &Spot) -> Option<&mut Hold<BYTES>> {
-        self.holds.get_mut(spot.place.number())
-    }
-
-    /// The open hold that covers `spot`.
-    fn holder_of(&self, spot: &Spot) -> Option<&Hold<BYTES>> {
-        let mut over = self.spots().filter(|held| held.covers(spot));
-        over.find_map(|held| self.hold(&held).filter(|hold| hold.state == State::Open))
-    }
-
-    /// Whether an open hold on another level than `root` covers `spot`.
-    fn held_beside(&self, spot: &Spot, root: &Spot) -> bool {
-        let mut over = self
-            .spots()
-            .filter(|held| held.place != root.place && held.covers(spot));
-        over.any(|held| self.hold(&held).is_some_and(|h| h.state == State::Open))
-    }
-
-    /// Whether an open hold on a level under `root` covers `path`, one of those in `ending` (a bit for each place)
-    /// aside: the end of `root` leaves it alone.
-    fn held_inside(&self, path: &[UNib32], root: &Spot, ending: u32) -> bool {
-        let mut inside = self.spots().filter(|held| {
-            held.place != root.place
-                && root.covers(held)
-                && ending & place_bit(held.place) == 0
-                && held.level.path.len() <= path.len()
-                && held.reaches(path)
-        });
-        inside.any(|held| self.hold(&held).is_some_and(|h| h.state == State::Open))
-    }
-
-    /// Calls `each` with the place whose turn it is in every action of the kind of `by`, whichever server runs it, until
-    /// it returns false. Places of one action come in its order.
-    fn currents(&self, by: By, mut each: impl FnMut(Spot, &Hold<BYTES>) -> bool) {
-        // a start runs from the parents to their children
-        let backwards = matches!(by, By::Device(Event::Start(_)));
-        let mut spots = self.spots();
-        let mut seen = 0_u32;
-        while let Some(spot) = if backwards {
-            spots.next_back()
-        } else {
-            spots.next()
-        } {
-            let Some(hold) = self.hold(&spot) else {
+    /// Keeps the levels of the generated server, and what each covers.
+    fn use_levels(&mut self, levels: &'static [Level]) {
+        if self
+            .levels
+            .is_some_and(|known| core::ptr::eq(known, levels))
+        {
+            return;
+        }
+        self.levels = Some(levels);
+        for (number, under) in self.under.iter_mut().enumerate() {
+            *under = Places::NONE;
+            let Some(spot) = spot_at(levels, number) else {
                 continue;
             };
-            let root = 1 << (u32::from(hold.root) % u32::BITS);
-            if !by.is_kind_of(hold) || hold.turn != Turn::Waits || seen & root != 0 {
-                continue;
-            }
-            seen |= root;
-            if !each(spot, hold) {
-                return;
+            for other in 0..PLACES {
+                let path = spot_at(levels, other).and_then(|other| Path::to(&other));
+                if path.is_some_and(|path| spot.covers(path.ids())) {
+                    *under = under.with(Places::of(other));
+                }
             }
         }
     }
 
-    /// Gives the server `link` the actions no server runs any more, each as a whole: one server keeps its order.
-    fn take_over(&mut self, link: u32, now: Instant) {
-        let mut roots = 0_u32;
-        self.currents(By::Link(link), |_, hold| {
-            if hold.link != link && hold.wake_for(link).is_some_and(|wake| wake <= now) {
-                roots |= 1 << (u32::from(hold.root) % u32::BITS);
+    fn spot(&self, number: usize) -> Option<Spot> {
+        spot_at(self.levels?, number)
+    }
+
+    /// The terms of a hold on the place, `None` when it can't be held.
+    fn rule(&self, number: usize) -> Option<&'static HoldRule> {
+        self.spot(number)?.level.hold.as_ref()
+    }
+
+    /// Whether the place covers `other`, or is it.
+    fn covers(&self, number: usize, other: usize) -> bool {
+        self.under.get(number).is_some_and(|under| under.has(other))
+    }
+
+    /// Everything the places of `of` cover.
+    fn covered_by(&self, of: Places) -> Places {
+        let mut covered = Places::NONE;
+        for (number, under) in self.under.iter().enumerate() {
+            if of.has(number) {
+                covered = covered.with(*under);
             }
-            true
-        });
-        for hold in &mut self.holds {
-            let root = 1 << (u32::from(hold.root) % u32::BITS);
-            if hold.turn != Turn::Idle && hold.root != DEVICE && roots & root != 0 {
-                hold.link = link;
+        }
+        covered
+    }
+
+    /// The open hold that covers the place.
+    fn holder_of(&self, number: usize) -> Option<&Hold<BYTES>> {
+        let mut over = self.holds.iter().enumerate();
+        over.find(|(held, _)| self.open.has(*held) && self.covers(*held, number))
+            .map(|(_, hold)| hold)
+    }
+
+    /// Whether an open hold on a level under `root` covers `path`: the end of `root` leaves it alone.
+    fn held_inside(&self, path: &[UNib32], root: usize) -> bool {
+        (0..PLACES).any(|held| {
+            held != root
+                && self.open.has(held)
+                && self.covers(root, held)
+                && self.spot(held).is_some_and(|spot| spot.covers(path))
+        })
+    }
+
+    /// When the server `link` ends the hold of the place, unless there is another sign of life: later when it is another
+    /// server's. `None` without an open hold.
+    #[inline(never)]
+    fn deadline_for(&self, number: usize, link: u32) -> Option<Instant> {
+        let hold = self.holds.get(number)?;
+        self.open
+            .has(number)
+            .then(|| later_for(after(hold.at, hold.time), hold.is_own(link)))
+    }
+
+    /// The place whose turn it is in every action of the kind of `by`, whichever server runs it.
+    fn turns(&self, by: By) -> Places {
+        // a start runs from the parents to their children
+        let backwards = matches!(by, By::Device(Event::Start(_)));
+        let mut turns = Places::NONE;
+        let mut seen = Places::NONE;
+        for at in 0..PLACES {
+            let number = if backwards { PLACES - 1 - at } else { at };
+            let Some(hold) = self.holds.get(number) else {
+                continue;
+            };
+            let root = Places::of(hold.root.into());
+            if self.waits.has(number) && by.is_kind_of(hold) && seen.without(root) == seen {
+                seen = seen.with(root);
+                turns = turns.with(Places::of(number));
+            }
+        }
+        turns
+    }
+
+    /// When `by` has something to do next.
+    fn wake(&self, by: By) -> Option<Instant> {
+        let turns = self.turns(by);
+        let mut wake = None;
+        for (number, hold) in self.holds.iter().enumerate() {
+            let at = match by {
+                By::Link(link) if turns.has(number) => hold.wake_for(link),
+                By::Link(link) => self.deadline_for(number, link),
+                By::Device(_) => turns.has(number).then_some(hold.wake),
+            };
+            wake = earliest(wake, at);
+        }
+        wake
+    }
+
+    /// Whether the place waits for a part of an action that holds up what the server `link` sends.
+    fn acts_for(&self, number: usize, link: u32) -> bool {
+        let hold = self.holds.get(number);
+        self.waits.has(number) && hold.is_some_and(|hold| hold.root == DEVICE || hold.link == link)
+    }
+
+    /// Gives the server `link` the actions no server runs any more, each as a whole: one server keeps its order.
+    fn take_over(&mut self, turns: Places, link: u32, now: Instant) {
+        for number in 0..PLACES {
+            let Some(hold) = self.holds.get(number).filter(|_| turns.has(number)) else {
+                continue;
+            };
+            if hold.link == link || hold.wake_for(link).is_none_or(|wake| now < wake) {
+                continue;
+            }
+            let root = hold.root;
+            for (other, hold) in self.holds.iter_mut().enumerate() {
+                if self.acting.has(other) && hold.root == root {
+                    hold.link = link;
+                }
             }
         }
     }
 
     /// The place to act on at `now`.
     fn current(&mut self, by: By, now: Instant) -> Option<Current> {
+        let turns = self.turns(by);
         if let By::Link(link) = by {
-            self.take_over(link, now);
+            self.take_over(turns, link, now);
         }
-        let mut found = self.spots().find(|spot| {
-            // what waits is dropped in the whole action before its first step
-            self.hold(spot).is_some_and(|hold| {
-                hold.turn == Turn::Waits && hold.phase == Phase::Forget && by.acts_on(hold)
+        // what waits is dropped in the whole action before its first step
+        let find = |forgets: bool| {
+            let mut holds = self.holds.iter().enumerate();
+            holds.find(|(number, hold)| {
+                by.acts_on(hold)
+                    && if forgets {
+                        self.waits.has(*number) && hold.phase == Phase::Forget
+                    } else {
+                        turns.has(*number) && hold.wake <= now
+                    }
             })
-        });
-        if found.is_none() {
-            self.currents(by, |spot, hold| {
-                if by.acts_on(hold) && hold.wake <= now {
-                    found = Some(spot);
-                }
-                found.is_none()
-            });
-        }
-        let spot = found?;
-        let hold = self.hold_mut(&spot)?;
+        };
+        let (number, hold) = find(true).or_else(|| find(false))?;
         let event = match by {
             By::Link(_) => match hold.event {
                 HoldEvent::Closed => Event::Closed,
@@ -717,19 +767,19 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Table<PLACES
             By::Device(event) => event,
         };
         Some(Current {
-            spot,
+            place: Place::new(number as u8)?,
             phase: hold.phase,
             index: hold.index,
             since: hold.since,
             event,
-            ended: hold.ended,
+            ends: hold.ends,
         })
     }
 
-    /// The hold of the action `at` was read from, unless another one took its place since.
-    fn acting(&mut self, place: Place, ended: u32) -> Option<&mut Hold<BYTES>> {
+    /// The hold of the action that began when `ends` were counted, unless another one took its place since.
+    fn acting(&mut self, place: Place, ends: u32) -> Option<&mut Hold<BYTES>> {
         let hold = self.holds.get_mut(place.number())?;
-        (hold.turn == Turn::Waits && hold.ended == ended).then_some(hold)
+        (self.waits.has(place.number()) && hold.ends == ends).then_some(hold)
     }
 }
 
@@ -749,6 +799,11 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Holds<PLACES
             gate: Gate::new(),
             table: CriticalSectionMutex::new(RefCell::new(Table {
                 levels: None,
+                under: [Places::NONE; PLACES],
+                open: Places::NONE,
+                ended: Places::NONE,
+                acting: Places::NONE,
+                waits: Places::NONE,
                 links: NO_LINK,
                 ends: 0,
                 closed: false,
@@ -798,99 +853,94 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Holds<PLACES
     }
 
     /// Ends the hold of `root` and starts the action of every place it covers. What an open hold of the same program
-    /// under it covers stays held and doesn't act, unless that one is in `ending`: a bit for each place whose hold
-    /// ends at once with this one, in the same action.
+    /// under it covers stays held and doesn't act, unless that one is in `ending`: the places whose hold ends at once
+    /// with this one, in the same action.
     fn end(
         &self,
         table: &mut Table<PLACES, BYTES, SERVERS>,
-        root: &Spot,
+        root: usize,
         event: HoldEvent,
         now: Instant,
-        ending: u32,
+        ending: Places,
     ) {
-        let Some(held) = table.hold(root) else {
+        let Some(held) = table.holds.get(root) else {
             return;
         };
-        let (token, mut link, who) = (held.token, held.link, held.who);
-        let sent = held.sent;
-        let held_keeps = held.keeps(root.level, false);
-        let root_number = root.place.number() as u8;
-        let mut any_acts = false;
+        let (token, mut link, who, sent) = (held.token, held.link, held.who, held.sent);
+        let held_keeps = held.keeps(table.rule(root), false);
+        let root_only = Places::of(root);
+        let covered = table.covered_by(root_only);
+        let others = table.open.without(root_only);
+        // what another hold of the program covers is still held
+        let mut stays = table.covered_by(others.of_both(covered).without(ending));
+        if event == HoldEvent::Left {
+            stays = stays.with(table.covered_by(others).without(root_only));
+        }
+        let ends = covered.without(stays);
         table.open_changes = table.open_changes.wrapping_add(1);
         table.ends = table.ends.wrapping_add(1);
-        let ended = table.ends;
         // a server that is inside a handler for a part of it runs the rest too
-        for spot in table.spots().filter(|spot| root.covers(spot)) {
-            if let Some(hold) = table.hold(&spot).filter(|hold| hold.writing) {
+        for (number, hold) in table.holds.iter().enumerate() {
+            if covered.has(number) && hold.writing {
                 link = hold.link;
             }
         }
-        for spot in table.spots().filter(|spot| root.covers(spot)) {
-            // what another hold of the program covers is still held
-            let beside = spot.place != root.place && table.held_beside(&spot, root);
-            let inside = Path::to(&spot).is_none_or(|at| table.held_inside(at.ids(), root, ending));
-            if inside || event == HoldEvent::Left && beside {
+        let mut any_acts = false;
+        for number in 0..PLACES {
+            if !ends.has(number) {
                 continue;
             }
-            let Some(hold) = table.hold_mut(&spot) else {
+            let rule = table.rule(number);
+            let Some(hold) = table.holds.get_mut(number) else {
                 continue;
             };
-            if hold.turn != Turn::Idle {
+            let place = Places::of(number);
+            hold.link = link;
+            if table.acting.has(number) {
                 // on its way already, after a hold under this one: it goes on as a part of this action
-                hold.root = root_number;
-                hold.link = link;
+                hold.root = root as u8;
                 any_acts = true;
                 continue;
             }
             let acts = match event {
                 HoldEvent::Left => false,
-                HoldEvent::Lost => !hold.keeps(spot.level, held_keeps),
+                HoldEvent::Lost => !hold.keeps(rule, held_keeps),
                 _ => true,
             };
-            if !acts || hold.state != State::Open {
+            if !acts || !table.open.has(number) {
                 hold.values_len = 0;
             }
-            hold.state = State::Ended;
+            table.open = table.open.without(place);
+            table.ended = table.ended.with(place);
             hold.event = if acts { event } else { HoldEvent::Left };
             hold.token = token;
-            hold.link = link;
             hold.who = who;
             hold.at = now;
             hold.clear_failed();
             any_acts |= acts;
             if acts {
-                hold.begin(root_number, ended, now, sent);
-                self.gate.set_acting(spot.place, true);
+                hold.begin(root as u8, table.ends, now, sent);
+                table.acting = table.acting.with(place);
+                table.waits = table.waits.with(place);
             } else {
                 hold.progress = HoldProgress::Done;
             }
         }
-        for spot in table.spots().filter(|spot| root.covers(spot)) {
-            self.mark_held(table, &spot);
-        }
-        table.last.ended(root_number, event, who, now, any_acts);
+        self.mark(table);
+        table.last.ended(root as u8, event, who, now, any_acts);
         table.changed();
     }
 
-    /// What messages have left of [SENDS_MAX] while a hold is over and its action has not begun.
-    fn overdue_left(&self, link: u32, now: Instant) -> Duration {
-        self.lock(|table| {
-            let mut left = SENDS_MAX;
-            for hold in &table.holds {
-                if hold.deadline_for(link).is_some_and(|end| end <= now) {
-                    left = left.min(SENDS_MAX.saturating_sub(hold.sent));
-                }
-            }
-            left
-        })
-    }
-
-    /// Tells the gate whether a place is held. It is until its action is over: a request that would reset the device
-    /// waits for the safe state.
-    fn mark_held(&self, table: &Table<PLACES, BYTES, SERVERS>, spot: &Spot) {
-        let acts = table.hold(spot).is_some_and(|hold| hold.turn != Turn::Idle);
-        self.gate
-            .set_held(spot.place, acts || table.holder_of(spot).is_some());
+    /// Tells the gate what is held and what acts. A place is held until its action is over: a request that would reset
+    /// the device waits for the safe state.
+    fn mark(&self, table: &Table<PLACES, BYTES, SERVERS>) {
+        let held = table.covered_by(table.open).with(table.acting);
+        let acting = if table.closed {
+            Places(u32::MAX)
+        } else {
+            table.acting
+        };
+        self.gate.set_places(held.0, acting.0);
     }
 
     fn take(
@@ -905,53 +955,53 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Holds<PLACES
             if table.closed {
                 return Answer::Acting;
             }
-            for other in table.spots() {
-                if !(at.spot.covers(&other) || other.covers(&at.spot)) {
+            let number = at.spot.number();
+            for (other, hold) in table.holds.iter().enumerate() {
+                if !table.covers(number, other) && !table.covers(other, number) {
                     continue;
                 }
-                let Some(hold) = table.hold(&other) else {
-                    continue;
-                };
                 // a program has one token for all its holds: those over and under each other both stand
-                if hold.turn != Turn::Idle {
+                if table.acting.has(other) {
                     return Answer::Acting;
                 }
-                if hold.state == State::Open && hold.token != token {
-                    return Answer::InUse(other.place);
+                if table.open.has(other) && hold.token != token {
+                    return Answer::InUse(other);
                 }
             }
-            let Some(hold) = table.hold_mut(&at.spot) else {
+            let Some(hold) = table.holds.get_mut(number) else {
                 return Answer::NotSupported;
             };
-            if hold.state != State::Open {
+            if !table.open.has(number) {
                 hold.values_len = 0;
             }
             let time = time.map_or(hold.time_of(rule), |time| Millis::new(time.get().0));
             let time = time.min(rule.time_max).max(HOLD_TIME_MIN);
             hold.who = HolderName::cut(who);
-            hold.state = State::Open;
             hold.token = token;
             hold.time = time;
             at.fed(hold);
-            let granted = hold.time;
+            table.open = table.open.with(Places::of(number));
+            table.ended = table.ended.without(Places::of(number));
             table.open_changes = table.open_changes.wrapping_add(1);
-            for spot in table.spots().filter(|spot| at.spot.covers(spot)) {
-                self.gate.set_held(spot.place, true);
-            }
+            self.mark(table);
             table.changed();
-            Answer::Granted(granted)
+            Answer::Granted(time)
         })
     }
 
     fn feed(&self, at: &Asked, token: HoldToken) -> Answer {
-        self.lock(|table| match table.hold_mut(&at.spot) {
-            Some(hold) if hold.state != State::Free && hold.token == token => {
-                if hold.state == State::Open {
-                    at.fed(hold);
+        self.lock(|table| {
+            let number = at.spot.number();
+            let is_open = table.open.has(number);
+            match table.holds.get_mut(number) {
+                Some(hold) if (is_open || table.ended.has(number)) && hold.token == token => {
+                    if is_open {
+                        at.fed(hold);
+                    }
+                    Answer::State
                 }
-                Answer::State
+                _ => Answer::NotHeld,
             }
-            _ => Answer::NotHeld,
         })
     }
 
@@ -963,28 +1013,32 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Holds<PLACES
             HoldEnd::Unknown(_) => return Answer::NotSupported,
         };
         self.lock(|table| {
-            let Some(hold) = table.hold(&at.spot) else {
+            let root = at.spot.number();
+            let Some(hold) = table.holds.get(root) else {
                 return Answer::NotSupported;
             };
-            if hold.state == State::Free || hold.token != token {
+            let is_open = table.open.has(root);
+            if !(is_open || table.ended.has(root)) || hold.token != token {
                 return Answer::NotHeld;
             }
-            if hold.state == State::Ended {
+            if !is_open {
                 return Answer::State;
             }
-            let held_keeps = hold.keeps(at.spot.level, false);
-            let mut covered = table.spots().filter(|spot| at.spot.covers(spot));
-            let must_stop = covered.any(|spot| {
-                let required = spot.level.hold.is_some_and(|rule| rule.required);
-                let keeps = |hold: &Hold<BYTES>| hold.keeps(spot.level, held_keeps);
-                required
-                    && !table.held_beside(&spot, &at.spot)
-                    && !table.hold(&spot).is_some_and(keeps)
-            });
-            if event == HoldEvent::Left && must_stop {
-                return Answer::LeaveNotAllowed;
+            if event == HoldEvent::Left {
+                let held_keeps = hold.keeps(at.spot.level.hold.as_ref(), false);
+                let beside = table.covered_by(table.open.without(Places::of(root)));
+                let must_stop = table.holds.iter().enumerate().any(|(number, hold)| {
+                    let rule = table.rule(number);
+                    table.covers(root, number)
+                        && rule.is_some_and(|rule| rule.required)
+                        && (number == root || !beside.has(number))
+                        && !hold.keeps(rule, held_keeps)
+                });
+                if must_stop {
+                    return Answer::LeaveNotAllowed;
+                }
             }
-            self.end(table, &at.spot, event, at.now, 0);
+            self.end(table, root, event, at.now, Places::NONE);
             Answer::State
         })
     }
@@ -999,11 +1053,21 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Holds<PLACES
         levels: &mut dyn Levels,
         scratch: &'s mut [u8],
     ) -> Result<&'s [u8], ShrinkWrapError> {
-        let refusal = self.lock(|table| match table.hold(&at.spot) {
-            Some(hold) if hold.state == State::Open && hold.token == token => None,
-            Some(hold) if hold.turn != Turn::Idle => Some(Answer::Acting),
-            Some(hold) if hold.state == State::Open => Some(Answer::InUse(at.spot.place)),
-            _ => Some(Answer::Required),
+        let number = at.spot.number();
+        let refusal = self.lock(|table| {
+            if table.acting.has(number) {
+                Some(Answer::Acting)
+            } else if !table.open.has(number) {
+                Some(Answer::Required)
+            } else if table
+                .holds
+                .get(number)
+                .is_none_or(|hold| hold.token != token)
+            {
+                Some(Answer::InUse(number))
+            } else {
+                None
+            }
         });
         if let Some(refusal) = refusal {
             return self.ser(refusal, at, scratch);
@@ -1041,8 +1105,8 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Holds<PLACES
         let len = wr.finish_and_take()?.len();
         self.lock(|table| {
             // still open: an end of it runs on this server, or takes another task's turn
-            if let Some(hold) = table.hold_mut(&at.spot)
-                && hold.state == State::Open
+            if table.open.has(number)
+                && let Some(hold) = table.holds.get_mut(number)
                 && hold.token == token
             {
                 hold.values = kept;
@@ -1078,13 +1142,15 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Holds<PLACES
         };
         self.lock(|table| {
             let ms = |time: Millis<u32>| Millis::new(UNib32(time.get()));
-            let hold = table.hold(&at.spot);
-            let keeps = hold.is_some_and(|hold| hold.keeps(at.spot.level, false));
+            let number = at.spot.number();
+            let hold = table.holds.get(number);
+            let rule = at.spot.level.hold.as_ref();
+            let keeps = hold.is_some_and(|hold| hold.keeps(rule, false));
             let description = HoldDescription {
-                terms: at.spot.level.hold.map(|rule| HoldTerms {
+                terms: rule.map(|rule| HoldTerms {
                     required: rule.required,
                     keep_going: rule.keep_going,
-                    time: ms(hold.map_or(rule.time, |hold| hold.time_of(&rule))),
+                    time: ms(hold.map_or(rule.time, |hold| hold.time_of(rule))),
                     time_max: ms(rule.time_max),
                     without_host: if keeps {
                         WithoutHost::KeepGoing
@@ -1092,9 +1158,9 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Holds<PLACES
                         WithoutHost::Stop
                     },
                 }),
-                holder: table.holder_of(&at.spot).map(Hold::who),
+                holder: table.holder_of(number).map(Hold::who),
                 last: hold
-                    .filter(|hold| hold.state == State::Ended)
+                    .filter(|_| table.ended.has(number))
                     .map(|hold| hold.record(at.now)),
                 values,
             };
@@ -1118,9 +1184,10 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Holds<PLACES
             Answer::NotHeld => return ser_answer(scratch, seq, &HoldState::NotHeld),
             Answer::State => {
                 return self.lock(|table| {
-                    let state = match table.hold(&at.spot) {
-                        Some(hold) if hold.state == State::Open => HoldState::Held,
-                        Some(hold) if hold.state == State::Ended => HoldState::Ended {
+                    let number = at.spot.number();
+                    let state = match table.holds.get(number) {
+                        Some(_) if table.open.has(number) => HoldState::Held,
+                        Some(hold) if table.ended.has(number) => HoldState::Ended {
                             record: hold.record(at.now),
                         },
                         _ => HoldState::NotHeld,
@@ -1128,7 +1195,7 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Holds<PLACES
                     ser_answer(scratch, seq, &state)
                 });
             }
-            Answer::InUse(place) => return self.ser_in_use(place, seq, scratch),
+            Answer::InUse(number) => return self.ser_in_use(number, seq, scratch),
             Answer::Acting => HoldRefusal::InUse { by: SAFE_STATE },
             Answer::LeaveNotAllowed => HoldRefusal::LeaveNotAllowed,
             Answer::Required => HoldRefusal::Required,
@@ -1139,7 +1206,7 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Holds<PLACES
 
     fn ser_in_use<'s>(
         &self,
-        place: Place,
+        number: usize,
         seq: u32,
         scratch: &'s mut [u8],
     ) -> Result<&'s [u8], ShrinkWrapError> {
@@ -1147,7 +1214,7 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Holds<PLACES
             return Ok(&[]);
         }
         self.lock(|table| {
-            let hold = table.holds.get(place.number());
+            let hold = table.holds.get(number);
             let by = hold.map_or("the device", Hold::by);
             ser_err_event(scratch, seq, HoldRefusal::InUse { by }.error())
         })
@@ -1156,7 +1223,7 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Holds<PLACES
     /// Goes on with `phase` of a place.
     fn go_on(&self, at: &Current, phase: Phase) {
         self.lock(|table| {
-            if let Some(hold) = table.acting(at.spot.place, at.ended) {
+            if let Some(hold) = table.acting(at.place, at.ends) {
                 hold.phase = phase;
                 hold.index = 0;
             }
@@ -1166,27 +1233,29 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Holds<PLACES
     /// Runs one step of a level.
     fn step(&self, at: &Current, now: Instant, levels: &mut dyn Levels) {
         let since = if at.index == 0 { now } else { at.since };
-        let end = since + duration(at.spot.level.limit.unwrap_or(STEP_LIMIT));
+        let level = spot_at(levels.levels(), at.place.number());
+        let limit = level.and_then(|spot| spot.level.limit);
+        let end = after(since, limit.unwrap_or(STEP_LIMIT));
         let failure = if at.index != 0 && end <= now {
             Some(HoldProgress::StepLate)
         } else {
-            match levels.step(at.spot.place, at.event, now) {
+            match levels.step(at.place, at.event, now) {
                 Step::Done => None,
                 Step::Failed => Some(HoldProgress::StepFailed),
                 // a start is short: it takes no steps
                 Step::Again(_) if matches!(at.event, Event::Start(_)) => None,
-                Step::Again(after) => {
-                    let after = Millis::new(u32::from(after.get()).max(1));
+                Step::Again(time) => {
+                    let time = Millis::new(u32::from(time.get()).max(1));
                     self.lock(|table| {
-                        let Some(hold) = table.acting(at.spot.place, at.ended) else {
+                        let Some(hold) = table.acting(at.place, at.ends) else {
                             return;
                         };
-                        let wake = (now + duration(after)).min(end);
+                        let wake = after(now, time).min(end);
                         hold.index = 1;
                         hold.since = since;
                         let root = hold.root;
-                        for hold in &mut table.holds {
-                            if hold.turn == Turn::Waits && hold.root == root {
+                        for (number, hold) in table.holds.iter_mut().enumerate() {
+                            if table.waits.has(number) && hold.root == root {
                                 hold.wake = wake;
                             }
                         }
@@ -1197,7 +1266,7 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Holds<PLACES
             }
         };
         self.lock(|table| {
-            if let Some(hold) = table.acting(at.spot.place, at.ended) {
+            if let Some(hold) = table.acting(at.place, at.ends) {
                 hold.phase = Phase::Own;
                 hold.index = 0;
                 if let Some(failure) = failure {
@@ -1216,7 +1285,8 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Holds<PLACES
         scratch: &mut [u8],
     ) -> Result<Option<usize>, ShrinkWrapError> {
         self.lock(|table| {
-            let hold = table.hold(&at.spot);
+            let number = at.place.number();
+            let hold = table.holds.get(number);
             let Some(values) = hold
                 .and_then(|hold| hold.values.get(..hold.values_len))
                 .filter(|values| at.event == Event::Lost && !values.is_empty())
@@ -1228,15 +1298,18 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Holds<PLACES
                 return Ok(None);
             };
             let write = write?;
-            let path = join(&at.spot, &write.path)?;
+            let Some(spot) = table.spot(number) else {
+                return Ok(None);
+            };
+            let path = join(&spot, &write.path)?;
             write_own(scratch, path.ids(), &write.value).map(Some)
         })
     }
 
     /// The write that was the place's turn is over.
-    fn wrote(&self, place: Place, ended: u32, failed: Option<(&[ResourceIndex], ErrorBytes<'_>)>) {
+    fn wrote(&self, place: Place, ends: u32, failed: Option<(&[ResourceIndex], ErrorBytes<'_>)>) {
         self.lock(|table| {
-            let Some(hold) = table.acting(place, ended) else {
+            let Some(hold) = table.acting(place, ends) else {
                 return;
             };
             hold.index = hold.index.saturating_add(1);
@@ -1258,35 +1331,33 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Holds<PLACES
     /// meanwhile is dropped as what waited before.
     fn done(&self, at: &Current) {
         self.lock(|table| {
-            let Some(hold) = table.acting(at.spot.place, at.ended) else {
+            let Some(hold) = table.acting(at.place, at.ends) else {
                 return;
             };
-            hold.turn = Turn::Done;
             hold.values_len = 0;
             if hold.progress == HoldProgress::Acting {
                 hold.progress = HoldProgress::Done;
             }
             let root = hold.root;
-            let closed = table.closed;
-            let of_root = |hold: &Hold<BYTES>| hold.root == root && hold.turn != Turn::Idle;
-            let mut others = table.holds.iter().filter(|hold| of_root(hold));
-            if others.any(|hold| hold.turn == Turn::Waits) {
+            table.waits = table.waits.without(Places::of(at.place.number()));
+            let mut of_root = Places::NONE;
+            for (number, hold) in table.holds.iter().enumerate() {
+                if table.acting.has(number) && hold.root == root {
+                    of_root = of_root.with(Places::of(number));
+                }
+            }
+            if of_root.of_both(table.waits) != Places::NONE {
                 return;
             }
             table.last.done(root);
             table.ends = table.ends.wrapping_add(1);
-            for (number, hold) in (0..).zip(&mut table.holds) {
-                if of_root(hold)
-                    && let Some(place) = Place::new(number)
-                {
-                    hold.turn = Turn::Idle;
-                    hold.ended = table.ends;
-                    self.gate.set_acting(place, closed);
+            for (number, hold) in table.holds.iter_mut().enumerate() {
+                if of_root.has(number) {
+                    hold.ends = table.ends;
                 }
             }
-            for spot in table.spots() {
-                self.mark_held(table, &spot);
-            }
+            table.acting = table.acting.without(of_root);
+            self.mark(table);
         });
     }
 }
@@ -1303,7 +1374,7 @@ struct Asked {
 impl Asked {
     /// `hold` got a sign of life.
     fn fed<const BYTES: usize>(&self, hold: &mut Hold<BYTES>) {
-        hold.sent = Duration::ZERO;
+        hold.sent = Micros::new(0);
         hold.at = self.now;
         hold.link = self.link;
         hold.connection = self.connection;
@@ -1318,7 +1389,7 @@ enum Answer {
     State,
     NotHeld,
     /// By the one that has this place
-    InUse(Place),
+    InUse(usize),
     /// On its way to its safe state
     Acting,
     LeaveNotAllowed,
@@ -1349,11 +1420,8 @@ fn check_value(
     let path = join(spot, &write.path).map_err(|_| no_path())?;
     let own_len = spot.level.path.len();
     // a level with a declaration of its own has its own values
-    let mut under = spots(levels.levels()).filter(|level| level.level.path.len() > own_len);
-    if under.any(|level| {
-        let len = level.level.path.len();
-        len <= path.len && level.reaches(path.ids())
-    }) {
+    let mut under = spots(levels.levels()).filter(|under| under.level.path.len() > own_len);
+    if under.any(|under| under.covers(path.ids())) {
         return Err(no_path());
     }
     levels
@@ -1428,7 +1496,7 @@ fn declared_value(
 ) -> Result<Option<usize>, ShrinkWrapError> {
     let (request, buf) = scratch.split_at_mut(scratch.len() / 2);
     let mut ids = [UNib32(0); SAFE_PATH_LEN_MAX];
-    let value = levels.safe_value(at.spot.place, at.event, at.index.into(), &mut ids, buf)?;
+    let value = levels.safe_value(at.place, at.event, at.index.into(), &mut ids, buf)?;
     value
         .map(|value| write_own(request, value.path, value.value))
         .transpose()
@@ -1570,9 +1638,11 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> HoldTable
 
     fn leave(&self, link: u32) {
         self.lock(|table| {
-            for hold in table.holds.iter_mut().filter(|hold| hold.link == link) {
-                hold.link = NO_LINK;
-                hold.writing = false;
+            for hold in &mut table.holds {
+                if hold.link == link {
+                    hold.link = NO_LINK;
+                    hold.writing = false;
+                }
             }
             for (of, _) in table.waiting.iter_mut().filter(|(of, _)| *of == link) {
                 *of = NO_LINK;
@@ -1599,7 +1669,7 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> HoldTable
             return Some(sent(ser_err_event(scratch, seq, refused.error())));
         };
         let list = levels.levels();
-        self.lock(|table| table.levels = Some(list));
+        self.lock(|table| table.use_levels(list));
         let Some(spot) = spot_of(&request.path_kind, list).filter(|s| s.place.number() < PLACES)
         else {
             if let Some(element) = element_without_place(&request.path_kind, list) {
@@ -1634,62 +1704,50 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> HoldTable
     }
 
     fn wake(&self, by: By) -> Option<Instant> {
-        self.lock(|table| {
-            let mut wake = None;
-            table.currents(by, |_, hold| {
-                let at = match by {
-                    By::Link(link) => hold.wake_for(link),
-                    By::Device(_) => Some(hold.wake),
-                };
-                wake = earliest(wake, at);
-                true
-            });
-            if let By::Link(link) = by {
-                for hold in &table.holds {
-                    wake = earliest(wake, hold.deadline_for(link));
-                }
-            }
-            wake
-        })
+        self.lock(|table| table.wake(by))
     }
 
     fn write_end(&self, link: u32, start: Instant) -> WriteEnd {
-        let acting = self.lock(|table| {
-            let mut end = None;
-            for hold in &table.holds {
-                if hold.turn == Turn::Waits && (hold.root == DEVICE || hold.link == link) {
-                    let left = SENDS_MAX.saturating_sub(hold.sent);
-                    end = earliest(end, Some(start.max(hold.wake) + left));
+        self.lock(|table| {
+            let mut acting = None;
+            // while a hold is over and its action has not begun
+            let mut overdue = SENDS;
+            for (number, hold) in table.holds.iter().enumerate() {
+                let left = left_of(hold.sent);
+                if table.acts_for(number, link) {
+                    acting = earliest(acting, Some(later(start.max(hold.wake), left)));
+                } else if table
+                    .deadline_for(number, link)
+                    .is_some_and(|end| end <= start)
+                {
+                    overdue = overdue.min(left);
                 }
             }
-            end
-        });
-        let end = match acting {
-            Some(end) => end,
-            None => match self.wake(By::Link(link)) {
+            let end = match (acting, table.wake(By::Link(link))) {
+                (Some(end), _) => end,
                 // over already, but what arrived is still looked at: its answers have the same time
-                Some(over) if over <= start => start + self.overdue_left(link, start),
-                at => return WriteEnd { at, is_late: false },
-            },
-        };
-        WriteEnd {
-            at: Some(end),
-            is_late: end.saturating_duration_since(start) < SEND_MIN,
-        }
+                (None, Some(over)) if over <= start => later(start, overdue),
+                (None, at) => return WriteEnd { at, is_late: false },
+            };
+            WriteEnd {
+                at: Some(end),
+                is_late: span(start, end) < SEND_MIN,
+            }
+        })
     }
 
     fn sent(&self, link: u32, start: Instant, end: Instant) {
         self.lock(|table| {
-            for hold in &mut table.holds {
-                let due = if hold.turn == Turn::Waits && (hold.root == DEVICE || hold.link == link)
-                {
+            for number in 0..PLACES {
+                let due = if table.acts_for(number, link) {
                     // while the steps wait a message is free
-                    Some(hold.wake)
+                    table.holds.get(number).map(|hold| hold.wake)
                 } else {
-                    hold.deadline_for(link)
+                    table.deadline_for(number, link)
                 };
-                if let Some(due) = due {
-                    hold.sent += end.saturating_duration_since(start.max(due));
+                if let (Some(due), Some(hold)) = (due, table.holds.get_mut(number)) {
+                    let sent = span(start.max(due), end).get();
+                    hold.sent = Micros::new(hold.sent.get().saturating_add(sent));
                 }
             }
         });
@@ -1725,28 +1783,27 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> HoldTable
 
     fn expire(&self, link: u32, now: Instant, received: bool) {
         self.lock(|table| {
-            let mut ending = 0;
-            for spot in table.spots() {
-                let Some(hold) = table.hold_mut(&spot) else {
+            let mut ending = Places::NONE;
+            for number in 0..PLACES {
+                let deadline = table.deadline_for(number, link);
+                let Some(hold) = table.holds.get_mut(number) else {
                     continue;
                 };
-                if hold.deadline_for(link).is_none_or(|end| now < end) {
+                if deadline.is_none_or(|end| now < end) {
                     continue;
                 }
-                let own = hold.later_for(link).is_zero();
-                if own && received && hold.late < LATE_MESSAGES_MAX {
+                if hold.is_own(link) && received && hold.late < LATE_MESSAGES_MAX {
                     hold.late += 1;
                     continue;
                 }
                 hold.link = link;
-                ending |= place_bit(spot.place);
+                ending = ending.with(Places::of(number));
             }
             // a level before those under it: over at once, they are one action, and each acts once
-            for spot in table.spots().rev() {
-                let open = table.hold(&spot).is_some_and(|h| h.state == State::Open);
-                if ending & place_bit(spot.place) != 0 && open {
+            for number in (0..PLACES).rev() {
+                if ending.of_both(table.open).has(number) {
                     warn!("no sign of life from a holder, its level goes to the safe state");
-                    self.end(table, &spot, HoldEvent::Lost, now, ending);
+                    self.end(table, number, HoldEvent::Lost, now, ending);
                 }
             }
         });
@@ -1760,37 +1817,38 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> HoldTable
             Event::Start(_) => (HoldEvent::Start, true),
         };
         self.lock(|table| {
-            table.levels = Some(levels);
+            table.use_levels(levels);
             table.closed = ended_by == HoldEvent::GoingDown;
             table.open_changes = table.open_changes.wrapping_add(1);
             table.ends = table.ends.wrapping_add(1);
-            let ended = table.ends;
             table
                 .last
                 .ended(DEVICE, ended_by, HolderName::NONE, now, true);
-            // children first: the hold over a level is still open when its holder is asked for
-            for spot in table.spots() {
-                let holder = table.holder_of(&spot).map(|hold| (hold.token, hold.who));
-                let Some(hold) = table.hold_mut(&spot) else {
+            // children first: the hold over a level still has its holder when it is asked for
+            for number in 0..PLACES {
+                let holder = table.holder_of(number).map(|hold| (hold.token, hold.who));
+                let covers = table.covers(number, number);
+                let Some(hold) = table.holds.get_mut(number).filter(|_| covers) else {
                     continue;
                 };
-                if let Some((token, who)) = holder {
-                    (hold.token, hold.who) = (token, who);
-                } else {
-                    hold.who = HolderName::NONE;
+                hold.who = HolderName::NONE;
+                if let Some(holder) = holder {
+                    (hold.token, hold.who) = holder;
                 }
                 if starts {
                     hold.token = HoldToken::from_random(0);
                 }
-                hold.state = State::Ended;
                 hold.event = ended_by;
                 hold.at = now;
                 hold.values_len = 0;
                 hold.clear_failed();
-                hold.begin(DEVICE, ended, now, Duration::ZERO);
-                self.gate.set_held(spot.place, true);
-                self.gate.set_acting(spot.place, true);
+                hold.begin(DEVICE, table.ends, now, Micros::new(0));
+                table.waits = table.waits.with(Places::of(number));
             }
+            table.acting = table.waits;
+            table.ended = table.waits;
+            table.open = Places::NONE;
+            self.mark(table);
         });
     }
 
@@ -1803,7 +1861,7 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> HoldTable
     ) -> Option<OwnWrite> {
         loop {
             let at = self.lock(|table| table.current(by, now))?;
-            let place = at.spot.place;
+            let place = at.place;
             let next = match at.phase {
                 Phase::Forget => {
                     levels.forget(place);
@@ -1821,13 +1879,13 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> HoldTable
             match next {
                 Ok(Some(len)) => {
                     self.lock(|table| {
-                        if let Some(hold) = table.acting(place, at.ended) {
+                        if let Some(hold) = table.acting(place, at.ends) {
                             hold.writing = true;
                         }
                     });
                     return Some(OwnWrite {
                         place,
-                        ended: at.ended,
+                        ends: at.ends,
                         len,
                     });
                 }
@@ -1840,7 +1898,7 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> HoldTable
                         err_seq: crate::GENERIC_ERROR_SEQ,
                         kind: &kind,
                     };
-                    self.wrote(place, at.ended, Some((&[], error)));
+                    self.wrote(place, at.ends, Some((&[], error)));
                 }
             }
         }
@@ -1850,7 +1908,7 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> HoldTable
         let kind = [not_written()];
         let failed = match read_reply(reply) {
             Ok((_, Reply::Failed(error))) => error,
-            Ok(_) => return self.wrote(write.place, write.ended, None),
+            Ok(_) => return self.wrote(write.place, write.ends, None),
             // a write with a seq is always answered
             Err(_) => ErrorBytes {
                 err_seq: crate::GENERIC_ERROR_SEQ,
@@ -1862,12 +1920,12 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> HoldTable
         let path = path.and_then(|request| Path::of(&request.path_kind));
         let path = path.unwrap_or(Path::EMPTY);
         let level = self.lock(|table| {
-            let spot = table.spots().find(|spot| spot.place == write.place);
+            let spot = table.spot(write.place.number());
             spot.map_or(0, |spot| spot.level.path.len())
         });
         let ids = path.indices();
         let ids = ids.get(level..path.len).unwrap_or_default();
-        self.wrote(write.place, write.ended, Some((ids, failed)));
+        self.wrote(write.place, write.ends, Some((ids, failed)));
     }
 
     fn ends(&self) -> u32 {
@@ -1882,32 +1940,32 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> HoldTable
             return None;
         }
         self.lock(|table| {
-            let ends = table.ends;
-            let new = ends.wrapping_sub(seen);
-            let mut ended = table.spots().filter(|spot| {
-                table
-                    .hold(spot)
-                    .is_some_and(|hold| hold.ended != 0 && ends.wrapping_sub(hold.ended) < new)
-            });
-            ended
-                .find(|spot| {
-                    path.is_none_or(|path| {
+            let new = table.ends.wrapping_sub(seen);
+            let number = (0..PLACES).find(|number| {
+                let ends = table.holds.get(*number).map_or(0, |hold| hold.ends);
+                ends != 0
+                    && table.ends.wrapping_sub(ends) < new
+                    && path.is_none_or(|path| {
                         // what another hold still covers goes on
-                        spot.reaches(path.ids()) && !table.held_inside(path.ids(), spot, 0)
+                        table
+                            .spot(*number)
+                            .is_some_and(|spot| spot.reaches(path.ids()))
+                            && !table.held_inside(path.ids(), *number)
                     })
-                })
-                .map(|spot| spot.place)
+            })?;
+            Place::new(number as u8)
         })
     }
 
     fn ser_dropped<'s>(&self, place: Place, seq: u32, scratch: &'s mut [u8]) -> &'s [u8] {
-        sent(self.ser_in_use(place, seq, scratch))
+        sent(self.ser_in_use(place.number(), seq, scratch))
     }
 
     fn holds_on(&self, link: u32, connection: ConnectionId) -> bool {
         self.lock(|table| {
-            table.holds.iter().any(|hold| {
-                hold.state == State::Open && hold.link == link && hold.connection == connection
+            let mut holds = table.holds.iter().enumerate();
+            holds.any(|(number, hold)| {
+                table.open.has(number) && hold.link == link && hold.connection == connection
             })
         })
     }
@@ -1920,8 +1978,9 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> HoldTable
 /// The place at an absolute path.
 fn spot_of(path: &PathKind<'_>, levels: &'static [Level]) -> Option<Spot> {
     let path = Path::of(path)?;
-    spots(levels).find(|spot| {
-        spot.level.path.len() == path.len && spot.level.place_at(path.ids()) == Some(spot.place)
+    levels.iter().find_map(|level| {
+        let place = level.place_at(path.ids())?;
+        Some(Spot { level, place })
     })
 }
 

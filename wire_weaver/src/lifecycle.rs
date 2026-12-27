@@ -388,6 +388,13 @@ impl Gate {
         Self::set(&self.acting, place, acting);
     }
 
+    /// Says which places are held and which are on their way to their safe state, a bit for each by its
+    /// [number](Place::number). Only the holds call it, one at a time.
+    pub fn set_places(&self, held: u32, acting: u32) {
+        self.held.store(held, Ordering::Relaxed);
+        self.acting.store(acting, Ordering::Relaxed);
+    }
+
     /// Whether the request being served is one of the holds' own writes.
     pub fn is_own(&self) -> bool {
         self.own.load(Ordering::Relaxed) != 0

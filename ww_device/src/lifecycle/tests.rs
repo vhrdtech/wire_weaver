@@ -203,7 +203,6 @@ fn a_record_has_the_bytes_of_the_contract() {
     ];
     let path = [ResourceIndex::new(UNib32(2)), ResourceIndex::new(UNib32(9))];
     let mut hold = Hold::<VALUES_LEN>::FREE;
-    hold.state = State::Ended;
     hold.event = HoldEvent::Lost;
     hold.progress = HoldProgress::Done;
     hold.who = HolderName::cut("bench");

@@ -23,6 +23,7 @@
 
 ### Features
 
+- `lifecycle::Gate::set_places` says at once which places are held and which act (SRV-118).
 - `lifecycle::Level` has a `key`, a `LevelKey`: the name of a level for what a device stores (SRV-118).
 - `max_message_len` of the message sinks and event outputs: the longest message they take (SRV-118).
 - Module `lifecycle`: the trait `Lifecycle`, and what a generated server tells the engine about its levels (API-85).

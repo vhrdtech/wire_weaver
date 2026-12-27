@@ -11,6 +11,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- A server with a held level that has no writable property compiles without a warning (SRV-118). See `wire_weaver_core`.
+
 ## [0.24.0] - 2026-12-27
 
 - **Breaking:** a hand-written `lifecycle::Level` needs a `key`; generated servers have it (SRV-118). See `wire_weaver`.

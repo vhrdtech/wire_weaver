@@ -18,6 +18,7 @@
 
 ### Fixes
 
+- A held level without a writable property no longer gives an `unreachable_code` warning in the generated server (SRV-118).
 - Generated `next_wake` pauses when the link did not take the end of a removed observed element (SRV-118).
 - `poll_properties` drops a value longer than the link takes, and sends the others of its level (SRV-118).
 - `ObserveState::link_up` ends the pause after refused updates, for a host that is back (SRV-118).

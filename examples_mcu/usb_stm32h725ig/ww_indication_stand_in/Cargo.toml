@@ -1,0 +1,12 @@
+[package]
+name = "ww_indication"
+version = "0.2.0"
+description = "Stand-in for ww_stdlib's ww_indication, which bedrock_led names behind a feature this firmware leaves off"
+publish = false
+edition = "2024"
+license = "MIT"
+
+[features]
+defmt = []
+
+[dependencies]

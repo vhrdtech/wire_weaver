@@ -60,6 +60,10 @@ test = false
 doctest = false
 bench = false
 
+# bedrock_led names it behind a feature that is off here; ww_stdlib builds on this repository, never the other way
+[patch."https://github.com/vhrdtech/ww_stdlib"]
+ww_indication = { path = "ww_indication_stand_in" }
+
 # see for more info: https://docs.rust-embedded.org/book/unsorted/speed-vs-size.html
 # cargo build/run
 [profile.dev]

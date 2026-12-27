@@ -9,9 +9,12 @@
 //! Every answer is an [EventKind::Value](crate::EventKind::Value) holding the type its [HoldOp] names, or an error
 //! at one of the `HOLD_*` sites of [err_seq].
 
+#[cfg(feature = "lifecycle")]
 use wire_weaver::Priority;
 use wire_weaver::prelude::*;
-use wire_weaver::shrink_wrap::{BufWriter, RefBox, UNib32, UVlq32};
+#[cfg(feature = "lifecycle")]
+use wire_weaver::shrink_wrap::RefBox;
+use wire_weaver::shrink_wrap::{BufWriter, UNib32, UVlq32};
 use ww_error::{CommonError, Detail};
 pub use ww_si::Millis;
 use ww_si::units::Item;
@@ -19,7 +22,10 @@ use ww_si::{Fixed, Index, prefix::One};
 
 #[cfg(feature = "std")]
 use crate::ErrorOwned;
-use crate::builder::{EventBuilder, EventKindBuilder, write_head};
+#[cfg(feature = "lifecycle")]
+use crate::builder::write_head;
+use crate::builder::{EventBuilder, EventKindBuilder};
+#[cfg(feature = "lifecycle")]
 use crate::extended::{EXTENDED_DISCRIMINANT, ExtendedKind};
 use crate::{Error, ErrorKind, EventKindDiscriminants, ResourceIndex, err_seq};
 
@@ -340,6 +346,7 @@ pub fn holder_name(who: &str) -> &str {
 /// # Errors
 ///
 /// When it doesn't fit `buf`.
+#[cfg(feature = "lifecycle")]
 pub fn write_hold<'b>(
     buf: &'b mut [u8],
     seq: u32,

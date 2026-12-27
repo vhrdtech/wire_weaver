@@ -28,7 +28,7 @@ use wire_weaver::shrink_wrap::{
     buf_writer::{BufWriterState, UnsizedBuilder},
 };
 use wire_weaver::{Encoded, Error as HandlerError, Failure, GetResult, RpcResult, SetResult};
-use ww_error::{CommonError, RawCommonError, WriteDetail};
+use ww_error::{CommonError, Detail, RawCommonError, WriteDetail};
 
 /// What a level of the generated dispatcher did with a request. The reply, value or error, is in the writer the
 /// level got; the root fills in the event kind and the result flag.
@@ -298,6 +298,28 @@ pub fn reply_event(
 #[inline(never)]
 pub fn write_needs_hold(wr: &mut BufWriter<'_>, before: &BufWriterState) -> WrAction {
     write_error_at(wr, before, &crate::needs_hold())
+}
+
+/// The error of a call of `ww_arming::Arming` that is not run as it arrives (SRV-122), or that no table of armed levels
+/// was there for.
+pub fn arming_refusal() -> Error<'static> {
+    let reason = Detail::text("arm, ping and disarm run only as they arrive");
+    Error::new(
+        err_seq::ARM_AT_ONCE,
+        ErrorKind::Common(CommonError::Refused { reason }),
+    )
+}
+
+/// Refuses the item `id` of a `ww_arming::Arming` that reached the dispatcher: written at `before`.
+#[cold]
+#[inline(never)]
+pub fn write_arming_refused(wr: &mut BufWriter<'_>, before: &BufWriterState, id: u32) -> WrAction {
+    let error = match id {
+        0..=2 => arming_refusal(),
+        3 => Error::new(err_seq::LEVEL_OMITTED, ErrorKind::Unimplemented),
+        _ => Error::new(err_seq::LEVEL_BAD_PATH, ErrorKind::BadPath),
+    };
+    write_error_at(wr, before, &error)
 }
 
 /// The request behind a write of the program itself, which nobody sent: no `seq`, an empty path.

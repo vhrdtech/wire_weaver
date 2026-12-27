@@ -1,3 +1,4 @@
+pub(crate) mod arming;
 pub(crate) mod chorus;
 pub(crate) mod introspect;
 pub(crate) mod levels;

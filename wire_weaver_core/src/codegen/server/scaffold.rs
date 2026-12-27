@@ -4,6 +4,7 @@
 //! Handler names and signatures must stay in sync with `codegen/api_server.rs`.
 use crate::codegen::CodegenBundle;
 use crate::codegen::omit::{Omissions, Omit};
+use crate::codegen::server::arming::is_arming;
 use crate::codegen::server::levels::Lifecycle;
 use crate::codegen::server::shared::{Receivers, shareable_paths};
 use crate::codegen::ty_def::{TyPos, ty_def};
@@ -100,7 +101,10 @@ pub fn gen_server_scaffold(
     }
 
     let omit: Vec<Omit> = config.omit.iter().map(Omit::always).collect();
-    let omissions = Omissions::resolve(api_bundle, &omit).map_err(|e| anyhow!(e))?;
+    let mut omissions = Omissions::resolve(api_bundle, &omit).map_err(|e| anyhow!(e))?;
+    if !config.holds {
+        omissions.leave_out_arming(api_bundle);
+    }
     let mut observed = super::observe::Observe::collect(
         api_bundle,
         &omissions,
@@ -279,7 +283,16 @@ pub fn gen_server_scaffold(
     let holds = if config.holds { "" } else { "holds = false,\n" };
     // a static ring per cells level: the control loop or interrupt keeps its writer
     let mut statics = String::new();
-    if lifecycle.is_enabled() {
+    if lifecycle.has_arming() {
+        writeln!(
+            statics,
+            "/// Who has the device's levels (SRV-122), one table for all its servers: give it to each\n\
+             /// `ww_device::Server` with `with_arming(&ARMS)`, and answer `levels()` of the backend with this\n\
+             /// server. An array of levels has 4 places, `hold_elements = N` in `ww_codegen!` says otherwise.\n\
+             pub static ARMS: ww_device::arming::Arms<{{ api_impl::PLACES }}> =\n\
+             ww_device::arming::Arms::new(&api_impl::ARMING);\n"
+        )?;
+    } else if lifecycle.is_enabled() {
         writeln!(
             statics,
             "/// Holds of the device's levels (SRV-118), one table for all its servers: give it to each\n\
@@ -288,6 +301,8 @@ pub fn gen_server_scaffold(
              pub static HOLDS: ww_device::lifecycle::Holds<{{ api_impl::PLACES }}> =\n\
              ww_device::lifecycle::Holds::new();\n"
         )?;
+    }
+    if lifecycle.is_enabled() {
         for (name, _) in lifecycle.accessors() {
             writeln!(
                 statics,
@@ -438,6 +453,20 @@ fn lifecycle_accessors(lifecycle: &Lifecycle, s: &mut Scaffold<'_>) -> Result<()
         }
         return Ok(());
     }
+    let table = if lifecycle.has_arming() {
+        "ARMS"
+    } else {
+        "HOLDS"
+    };
+    if lifecycle.shows_arming() {
+        writeln!(
+            s.handlers,
+            "/// Who has the device's levels, for the property `state` of `ww_arming::Arming`.\n\
+             fn arming(&self) -> &ww_device::arming::Arms<{{ api_impl::PLACES }}> {{\n\
+             &ARMS\n\
+             }}\n"
+        )?;
+    }
     writeln!(
         s.handlers,
         "/// Which levels are held or on their way to the safe state: read before a handler that changes something.\n\
@@ -445,7 +474,7 @@ fn lifecycle_accessors(lifecycle: &Lifecycle, s: &mut Scaffold<'_>) -> Result<()
          /// The end of a hold drops staged values and closes credit sinks. What a handler keeps itself, such as\n\
          /// items of a sink or a stream it started, is for the level's steps or the safe value's handler to stop.\n\
          fn lifecycle_gate(&self) -> &wire_weaver::lifecycle::Gate {{\n\
-         HOLDS.gate()\n\
+         {table}.gate()\n\
          }}\n"
     )?;
     for (name, in_array) in lifecycle.accessors() {
@@ -532,6 +561,10 @@ impl Scaffold<'_> {
         item_path: &[String],
         optional: Option<String>,
     ) -> Result<()> {
+        // SRV-122: the armed levels of the device answer it, there is nothing to write
+        if is_arming(self.api_bundle, level) {
+            return Ok(());
+        }
         let omitted = self.omissions.level(item_path);
         let crate_name = level.crate_name(self.api_bundle)?;
         let modules = self.api_bundle.trait_module(crate_name, &level.trait_name);

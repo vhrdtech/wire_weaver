@@ -23,6 +23,7 @@ tiers = ["embedded"]
 crates = [
     "wire_weaver",
     "ww_api",
+    "ww_arming",
     "ww_client_core",
     "ww_client_server",
     "ww_clock_fit",
@@ -55,6 +56,7 @@ published = [
     "wire_weaver_evolution",
     "wire_weaver_server",
     "ww_api",
+    "ww_arming",
     "ww_calloop",
     "ww_chorus",
     "ww_chorus_decode",

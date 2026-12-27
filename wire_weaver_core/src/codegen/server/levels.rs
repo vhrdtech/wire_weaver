@@ -16,6 +16,7 @@ use std::collections::BTreeMap;
 use crate::codegen::CodegenBundle;
 use crate::codegen::api_server::ApiServerCGContext;
 use crate::codegen::omit::{Omission, Omissions};
+use crate::codegen::server::arming::{self, Armed, Mount};
 use crate::codegen::server::start_values::{StartLevel, StartValue, write_start_values};
 use crate::codegen::ty_def::TyPos;
 use crate::codegen::util::{dotted, maybe_quote};
@@ -81,6 +82,8 @@ struct Level {
     safe: Vec<Safe>,
     staged: Vec<Staged>,
     sinks: Vec<Sink>,
+    /// The `ww_arming::Arming` in it (SRV-122).
+    arming: Option<Mount>,
 }
 
 /// A property with a safe value.
@@ -173,6 +176,7 @@ impl Lifecycle {
         let root = &api_bundle.root;
         let decl = root.meta.as_ref().and_then(|m| m.lifecycle.as_ref());
         walk.level(root, decl, At::default())?;
+        walk.check_arming()?;
         walk.number()
     }
 
@@ -236,6 +240,30 @@ impl Lifecycle {
         gate
     }
 
+    /// Whether programs arm its levels through `ww_arming::Arming` (SRV-122).
+    pub(crate) fn has_arming(&self) -> bool {
+        self.levels.iter().any(|level| level.arming.is_some())
+    }
+
+    /// Whether a host can read who armed one of them.
+    pub(crate) fn shows_arming(&self) -> bool {
+        let mounts = self.levels.iter().filter_map(|level| level.arming.as_ref());
+        mounts.into_iter().any(Mount::has_state)
+    }
+
+    fn armed(&self) -> Vec<Armed<'_>> {
+        let levels = self.levels.iter();
+        levels
+            .map(|level| Armed {
+                mount: level.arming.as_ref(),
+                first: level.first,
+                elements: level.elements,
+                in_array: level.array.is_some(),
+                cfg_attrs: &level.cfg_attrs,
+            })
+            .collect()
+    }
+
     fn places(&self) -> usize {
         self.levels.iter().map(|level| level.elements).sum()
     }
@@ -279,6 +307,7 @@ impl Lifecycle {
             .map(|level| safe_arm(level, cx.async_valid_indices));
         let checks = self.check_arms(api_bundle, cx);
         let nth_index = nth_index_fn();
+        let arming = arming::items(api_bundle, cx, server, &self.armed());
         quote! {
             ww_client_server::__ww_require_lifecycle!();
 
@@ -294,6 +323,8 @@ impl Lifecycle {
             );
 
             static WW_LEVELS: &[wire_weaver::lifecycle::Level] = &[#(#table),*];
+
+            #arming
 
             const fn ww_place(number: u8) -> wire_weaver::lifecycle::Place {
                 match wire_weaver::lifecycle::Place::new(number) {
@@ -588,10 +619,14 @@ impl Walk<'_> {
                 under.labels = item.meta.as_ref().map_or(0, |meta| meta.labels.len());
             }
             if let ApiItemKindOwned::Trait { .. } = item.kind {
-                under.names.push(item.ident.clone());
                 let child = item
                     .get_as_level(api_bundle)
                     .map_err(|e| format!("`{}`: {e}", item.ident))?;
+                if arming::is_arming(api_bundle, child) {
+                    self.armed(item, child, slot, &at)?;
+                    continue;
+                }
+                under.names.push(item.ident.clone());
                 self.level(child, item.lifecycle(api_bundle), under)?;
             } else {
                 self.item(item, &under);
@@ -599,6 +634,73 @@ impl Walk<'_> {
         }
         // children first: their actions run before their parent's
         self.order.extend(slot);
+        Ok(())
+    }
+
+    /// Notes that the level `slot` at `at` has the trait `Arming` as its `item`.
+    fn armed(
+        &mut self,
+        item: &ApiItemOwned,
+        child: &ApiLevelOwned,
+        slot: Option<usize>,
+        at: &At,
+    ) -> Result<(), String> {
+        let path = dotted(&at.names, &item.ident);
+        if item.is_array() {
+            return Err(format!(
+                "`{path}` is an array of ww_arming::Arming: a level has one program, so mount it once in the level \
+                 it arms"
+            ));
+        }
+        let mount = Mount::new(item, child, &at.names, self.omissions);
+        let level = slot
+            .map(|slot| &mut self.levels[slot])
+            .filter(|level| level.hold.is_some());
+        let Some(level) = level else {
+            return Err(format!(
+                "`{path}` is ww_arming::Arming in a level that doesn't say for how long a program has it: add \
+                 #[lifecycle(hold = required, time = \"..\")] to the level"
+            ));
+        };
+        if level.arming.is_some() {
+            return Err(format!(
+                "`{path}` is a second ww_arming::Arming of its level: a level has one program, so mount it once"
+            ));
+        }
+        level.arming = Some(mount);
+        Ok(())
+    }
+
+    /// Of an API with the trait `Arming`: every level that can be held has it, and none of the levels with places is
+    /// inside another one, for one deadline has to say when an output goes safe.
+    fn check_arming(&self) -> Result<(), String> {
+        if self.levels.iter().all(|level| level.arming.is_none()) {
+            return Ok(());
+        }
+        let name = |level: &Level| match level.names.as_str() {
+            "" => "the root".to_string(),
+            names => format!("`{names}`"),
+        };
+        for level in &self.levels {
+            if level.hold.is_some() && level.arming.is_none() {
+                return Err(format!(
+                    "{} says for how long a program has it, and has no way to arm it, unlike other levels of the API: \
+                     add ww_impl!(arming: ww_arming::Arming) to it",
+                    name(level)
+                ));
+            }
+            let inside = self.levels.iter().find(|inside| {
+                inside.path.len() > level.path.len() && inside.path.starts_with(&level.path)
+            });
+            if let Some(inside) = inside {
+                return Err(format!(
+                    "{} declares what it does without its program, and is inside {}, which does too: with \
+                     ww_arming::Arming a level has one deadline, so declare all of it on one of them",
+                    name(inside),
+                    name(level)
+                ));
+            }
+        }
         Ok(())
     }
 
@@ -671,6 +773,7 @@ impl Walk<'_> {
             safe,
             staged: vec![],
             sinks: vec![],
+            arming: None,
         });
         Ok(Some(slot))
     }

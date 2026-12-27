@@ -96,12 +96,18 @@ pub(crate) fn str_to_path(path: &str) -> Path {
 pub(crate) struct Handlers<'a> {
     pub(crate) model: &'a HandlerModel,
     pub(crate) use_async: bool,
+    /// Dotted paths of the mounts of `ww_arming::Arming` (SRV-122): what they have is generated, no `async fn`.
+    pub(crate) arming: &'a [String],
 }
 
 impl Handlers<'_> {
     /// Whether the handlers of the item at the dotted `path` are `async fn`.
     pub(crate) fn is_async(&self, path: &str) -> bool {
-        self.model.pick(path, self.use_async) == HandlerKind::Async
+        let is_generated = self.arming.iter().any(|mount| {
+            path.strip_prefix(mount.as_str())
+                .is_some_and(|item| item.starts_with('.'))
+        });
+        !is_generated && self.model.pick(path, self.use_async) == HandlerKind::Async
     }
 
     /// `call` (`self.get_x(cx)`) of a handler of the item at `path`, awaited if it's async.

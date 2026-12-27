@@ -215,6 +215,18 @@ pub struct Level {
     pub limit: Option<Millis<u32>>,
 }
 
+/// The levels of an API whose programs arm them through `ww_arming::Arming` (SRV-122): `ARMING` of the generated
+/// server, which `ww_device::arming::Arms` works from.
+#[derive(Copy, Clone, Debug)]
+pub struct ArmTable {
+    /// Every level with a declaration, as [Levels::levels].
+    pub levels: &'static [Level],
+    /// For each of them the item the trait is mounted at, `None` for a level that only has safe values.
+    pub items: &'static [Option<u32>],
+    /// The version of the `ww_arming` the API has.
+    pub version: ww_version::Version<'static>,
+}
+
 /// The author's terms of a hold.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub struct HoldRule {
@@ -231,6 +243,12 @@ pub struct HoldRule {
 impl Level {
     /// The place at the absolute `path`, `None` when it isn't this level or has no place.
     pub fn place_at(&self, path: &[UNib32]) -> Option<Place> {
+        self.place(self.element_at(path)?)
+    }
+
+    /// The element at the absolute `path`, 0 outside an array and `None` when it isn't this level. It may have no
+    /// [place](Self::place).
+    pub fn element_at(&self, path: &[UNib32]) -> Option<u32> {
         if path.len() != self.path.len() {
             return None;
         }
@@ -242,7 +260,7 @@ impl Level {
                 None => element = index.0,
             }
         }
-        self.place(element)
+        Some(element)
     }
 
     /// The place of `element`, 0 outside an array. `None` when it has none.

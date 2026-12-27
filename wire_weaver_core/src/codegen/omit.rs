@@ -2,6 +2,7 @@
 //!
 //! See `docs/api/optional_items.md`.
 
+use crate::codegen::server::arming;
 use proc_macro2::TokenStream;
 use shrink_wrap::UNib32;
 use std::collections::{BTreeMap, HashMap};
@@ -118,6 +119,13 @@ impl Omissions {
             ));
         }
         Ok(omissions)
+    }
+
+    /// Leaves out every `ww_arming::Arming` of the API (SRV-122), for a server without armed levels.
+    pub(crate) fn leave_out_arming(&mut self, bundle: &ApiBundleOwned) {
+        for (path, id) in arming::mounts(bundle) {
+            self.levels.entry(path).or_default().insert(id, None);
+        }
     }
 
     /// Omitted items of the level reached through `path` (trait item idents from the root), by id.

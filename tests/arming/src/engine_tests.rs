@@ -1,0 +1,537 @@
+//! What a device does when an arming ends (SRV-122), through the async server's event loop.
+
+use crate::device::{Device, HOST_A, HOST_B, Host, SEND_MS, VIEWER};
+use crate::machine::Machine as _;
+use crate::requests::*;
+use wire_weaver::Priority;
+use wire_weaver::lifecycle::Place;
+use ww_arming::{ArmState, End, Ended};
+use ww_client_server::builder::PlainKind;
+use ww_client_server::err_seq;
+use ww_client_server::hold::WithoutHost;
+use ww_device::arming::LATE_MESSAGES_MAX;
+use ww_si::Millis;
+
+impl Device {
+    #[track_caller]
+    fn arm(&mut self, host: Host, level: &[u32], id: u64, who: &str) -> u32 {
+        self.ask(host, |seq| arm_for(seq, level, id, who, None))
+            .granted()
+    }
+
+    #[track_caller]
+    fn arm_for(&mut self, host: Host, level: &[u32], id: u64, ms: u32) -> u32 {
+        self.ask(host, |seq| arm_for(seq, level, id, "bench", Some(ms)))
+            .granted()
+    }
+
+    #[track_caller]
+    fn ping(&mut self, host: Host, level: &[u32], id: u64) -> Answer {
+        self.ask(host, |seq| ping(seq, level, id))
+    }
+
+    #[track_caller]
+    fn disarm(&mut self, host: Host, level: &[u32], id: u64, how: End) -> Answer {
+        self.ask(host, |seq| disarm(seq, level, id, how))
+    }
+
+    #[track_caller]
+    fn state(&mut self, level: &[u32]) -> ArmState {
+        let path = [level, &[3]].concat();
+        self.ask(HOST_B, |seq| read(seq, &path)).state()
+    }
+
+    /// The host of A no longer reads. An answer to it is on its way.
+    fn lose_link_a(&mut self) {
+        self.wires[HOST_A.0].borrow_mut().stuck = true;
+        self.queue(HOST_A, |seq| {
+            plain(seq, LASER_POWER, PlainKind::Read, Priority::URGENT)
+        });
+    }
+
+    fn sorted(&mut self) -> Vec<String> {
+        let mut ran = self.ran();
+        ran.sort();
+        ran
+    }
+}
+
+#[test]
+fn a_killed_program_leaves_its_level_safe() {
+    let mut device = Device::connected();
+    assert_eq!(device.arm(HOST_A, AXIS_0, A, "bench"), 1000);
+    device.ask(HOST_A, |seq| call(seq, AXIS_0_JOG)).ran();
+    assert_eq!(device.ran(), ["axis[0].jog"]);
+    device.advance(999);
+    assert!(device.ran().is_empty());
+    device.advance(1);
+    assert_eq!(
+        device.ran(),
+        ["axis[0].speed 0"],
+        "the viewer is still there"
+    );
+    device.advance(5000);
+    assert!(device.ran().is_empty(), "once");
+
+    // back too late: nothing goes on by itself
+    let end = device.ping(HOST_A, AXIS_0, A).ended(Ended::Lost);
+    assert!(end.done);
+    assert_eq!(end.failed.get().0, 0);
+    device
+        .ask(HOST_A, |seq| call(seq, AXIS_0_JOG))
+        .refused(err_seq::HOLD_REQUIRED);
+    assert!(device.ran().is_empty());
+    device.arm(HOST_A, AXIS_0, A, "bench");
+    device.ask(HOST_A, |seq| call(seq, AXIS_0_JOG)).ran();
+}
+
+#[test]
+fn a_ping_in_the_queue_at_the_deadline_counts() {
+    let mut device = Device::connected();
+    device.arm(HOST_A, AXIS_0, A, "bench");
+    // the server was away for longer than the time, a request and the ping behind it arrived meanwhile
+    device.queue(HOST_A, |seq| call(seq, AXIS_0_JOG));
+    device.queue(HOST_A, |seq| ping(seq, AXIS_0, A));
+    device.advance(1500);
+    assert_eq!(device.ran(), ["axis[0].jog"]);
+    device.advance(999);
+    assert!(device.ran().is_empty());
+    device.advance(1);
+    assert_eq!(device.ran(), ["axis[0].speed 0"]);
+}
+
+#[test]
+fn a_busy_host_does_not_put_off_the_end() {
+    let mut device = Device::connected();
+    device.arm(HOST_A, LASER, A, "bench");
+    for _ in 0..u32::from(LATE_MESSAGES_MAX) + 10 {
+        device.queue(VIEWER, |seq| read(seq, AXIS_0_SPEED));
+    }
+    let late = device.queue(HOST_A, |seq| ping(seq, LASER, A));
+    device.advance(1000);
+    assert_eq!(device.ran(), ["laser.power 0"]);
+    device.answer(HOST_A, late).ended(Ended::Lost);
+}
+
+#[test]
+fn a_host_that_sends_slowly_does_not_put_off_the_end() {
+    let mut device = Device::connected();
+    device.arm(HOST_A, LASER, A, "bench");
+    device.clock.advance(1000);
+    // one more message waits at each look of the server at its queue
+    let mut took = 0;
+    while device.ran().is_empty() {
+        device.queue(VIEWER, |seq| read(seq, AXIS_0_SPEED));
+        device.queue(VIEWER, |seq| read(seq, AXIS_0_SPEED));
+        device.step(HOST_A.0);
+        device.clock.advance(10);
+        took += 10;
+        assert!(took <= 200, "{took} ms");
+    }
+}
+
+#[test]
+fn what_waits_is_dropped_before_the_safe_values() {
+    let mut device = Device::connected();
+    device.arm(HOST_A, AXIS_0, A, "bench");
+    device.arm(HOST_B, AXIS_1, B, "other");
+    let at = device.clock.ms() + 1500;
+    // on this server, on the other one, and for another level there
+    let own = device.queue(HOST_A, |seq| call_at(seq, at, AXIS_0_JOG));
+    let other = device.queue(HOST_B, |seq| call_at(seq, at, AXIS_0_JOG));
+    let kept = device.queue(HOST_B, |seq| call_at(seq, at, AXIS_1_JOG));
+    device.ask(HOST_A, |seq| write(seq, AXIS_0_SPEED, 80)).ran();
+    device.advance(900);
+    assert!(device.ran().is_empty(), "staged and timed");
+    device.ping(HOST_B, AXIS_1, B).done().unwrap();
+    device.advance(100);
+    assert_eq!(device.ran(), ["axis[0].speed 0"]);
+    // the commit finds nothing staged, also for a program that arms the axis again
+    device.arm(HOST_A, AXIS_0, A, "bench");
+    let commit = |seq| plain(seq, AXIS_0_COMMIT, PlainKind::Commit, Priority::NORMAL);
+    device.ask(HOST_A, commit).ran();
+    device.advance(500);
+    assert_eq!(device.ran(), ["axis[1].jog"], "only what was not under it");
+    for (host, seq) in [(HOST_A, own), (HOST_B, other)] {
+        device.answer(host, seq).refused(err_seq::HOLD_IN_USE);
+    }
+    device.answer(HOST_B, kept).ran();
+}
+
+#[test]
+fn a_write_by_priority_that_waits_past_the_end_is_dropped() {
+    let mut device = Device::connected();
+    device.arm(HOST_A, AXIS_0, A, "bench");
+    device.queue(HOST_A, |seq| disarm(seq, AXIS_0, A, End::Lost));
+    let late = device.queue(HOST_A, |seq| call(seq, AXIS_0_JOG));
+    device.run();
+    assert_eq!(device.ran(), ["axis[0].speed 0"]);
+    device.answer(HOST_A, late).refused(err_seq::HOLD_REQUIRED);
+}
+
+#[test]
+fn an_end_waits_for_what_its_program_sent_before() {
+    let mut device = Device::connected();
+    device.arm(HOST_A, AXIS_0, A, "bench");
+    device.queue(HOST_A, |seq| {
+        plain(seq, AXIS_0_JOG, PlainKind::Call(&[]), Priority::LOWEST)
+    });
+    device.queue(HOST_A, |seq| disarm(seq, AXIS_0, A, End::Closed));
+    device.run();
+    assert_eq!(device.ran(), ["axis[0].jog", "axis[0].speed 0"]);
+}
+
+#[test]
+fn a_host_that_no_longer_reads_costs_the_time_of_a_send() {
+    let mut device = Device::connected();
+    device.arm(HOST_A, LASER, A, "bench");
+    let start = device.clock.ms();
+    // an answer waits for the host from just before the end on
+    device.lose_link_a();
+    device.advance(999);
+    device.advance(1);
+    assert_eq!(device.ran(), ["laser.power 0"]);
+    let took = device.clock.ms() - start;
+    assert!(took <= 1000 + SEND_MS, "{took} ms");
+}
+
+#[test]
+fn a_level_is_safe_without_a_medium() {
+    let mut device = Device::connected();
+    device.arm(HOST_A, LASER, A, "bench");
+    device.lose_link_a();
+    // the write fails long before the end
+    device.advance(100);
+    device.advance(1000 - 100 - SEND_MS - 1);
+    assert!(device.ran().is_empty());
+    device.advance(1);
+    assert_eq!(device.ran(), ["laser.power 0"]);
+}
+
+#[test]
+fn two_programs_have_levels_of_their_own() {
+    let mut device = Device::connected();
+    device.arm(HOST_A, AXIS_0, A, "bench");
+    device.arm(HOST_B, AXIS_1, B, "other");
+    for _ in 0..3 {
+        device.advance(400);
+        device.ping(HOST_B, AXIS_1, B).done().unwrap();
+    }
+    assert_eq!(
+        device.ran(),
+        ["axis[0].speed 0"],
+        "the pings of B hide no end"
+    );
+    device.ask(HOST_B, |seq| call(seq, AXIS_1_JOG)).ran();
+    device
+        .disarm(HOST_B, AXIS_1, B, End::Closed)
+        .done()
+        .unwrap();
+    device.ping(HOST_B, AXIS_1, B).ended(Ended::Closed);
+    assert_eq!(device.ran(), ["axis[1].jog", "axis[1].speed 0"]);
+}
+
+#[test]
+fn a_level_another_program_has_is_refused_with_its_name() {
+    let mut device = Device::connected();
+    device.arm(HOST_A, AXIS_0, A, "a bench with a long name");
+    let arm_b = |seq| arm_for(seq, AXIS_0, B, "other", None);
+    let refusal = device.ask(HOST_B, arm_b).refused(err_seq::HOLD_IN_USE);
+    assert!(refusal.contains("\"a bench with a l\""), "{refusal}");
+    device.ping(HOST_B, AXIS_0, B).not_known();
+    device.disarm(HOST_B, AXIS_0, B, End::Lost).not_known();
+    device.ping(HOST_A, AXIS_0, A).done().unwrap();
+    assert!(device.ran().is_empty());
+    // on its way to the safe values it is nobody's
+    device.arm(HOST_A, MOTOR, A, "bench");
+    device.disarm(HOST_A, MOTOR, A, End::Lost).done().unwrap();
+    let arm_b = |seq| arm_for(seq, MOTOR, B, "other", None);
+    device.ask(HOST_B, arm_b).refused(err_seq::HOLD_IN_USE);
+    device.advance(800);
+    device.arm(HOST_B, MOTOR, B, "other");
+    device.ping(HOST_A, MOTOR, A).not_known();
+}
+
+#[test]
+fn a_ping_from_before_a_reset_keeps_nothing_on() {
+    let mut device = Device::before_start();
+    device.start();
+    let start = ["axis[0].speed 0", "axis[1].speed 0", "motor.enabled false"];
+    assert_eq!(device.sorted(), start);
+    // the device had armed axis 0 for A before it restarted
+    let mut device = Device::connected();
+    device.ping(HOST_A, AXIS_0, A).not_known();
+    device.arm(HOST_B, AXIS_0, B, "new");
+    device.advance(900);
+    device.ping(HOST_A, AXIS_0, A).not_known();
+    device.disarm(HOST_A, AXIS_0, A, End::Closed).not_known();
+    device.advance(100);
+    assert_eq!(device.ran(), ["axis[0].speed 0"], "A's ping is not B's");
+}
+
+#[test]
+fn an_arm_sent_twice_is_one_arming() {
+    let mut device = Device::connected();
+    // the answer to the first was lost, the program comes back over the other medium
+    device.arm(HOST_A, AXIS_0, A, "bench");
+    device.advance(600);
+    device.arm(HOST_B, AXIS_0, A, "bench");
+    device.advance(999);
+    assert!(device.ran().is_empty());
+    device.advance(1);
+    assert_eq!(device.ran(), ["axis[0].speed 0"]);
+}
+
+#[test]
+fn a_program_adds_a_level_and_changes_its_time() {
+    let mut device = Device::connected();
+    device.arm(HOST_A, AXIS_0, A, "bench");
+    device.advance(500);
+    device.arm(HOST_A, LASER, A, "bench");
+    assert_eq!(device.arm_for(HOST_A, LASER, A, 300), 300);
+    assert_eq!(device.arm_for(HOST_A, AXIS_1, A, 60_000), 1000);
+    assert_eq!(device.arm_for(HOST_A, AXIS_1, A, 1), 10);
+    // each level at its own time
+    device.advance(10);
+    assert_eq!(device.ran(), ["axis[1].speed 0"]);
+    device.advance(290);
+    assert_eq!(device.ran(), ["laser.power 0"]);
+    device.advance(200);
+    assert_eq!(device.ran(), ["axis[0].speed 0"]);
+}
+
+#[test]
+fn a_required_level_can_not_be_left() {
+    let mut device = Device::connected();
+    let laser = Place::new(3).unwrap();
+    device.arm(HOST_A, LASER, A, "bench");
+    // the author didn't write `keep_going`, so the choice of a person counts for nothing
+    device.arms.set_without_host(laser, WithoutHost::KeepGoing);
+    device
+        .disarm(HOST_A, LASER, A, End::Leave)
+        .refused(err_seq::HOLD_LEAVE);
+    device.ping(HOST_A, LASER, A).done().unwrap();
+    device.disarm(HOST_A, LASER, A, End::Closed).done().unwrap();
+    assert_eq!(
+        device.ran(),
+        ["laser.power 10"],
+        "its own value when closed"
+    );
+    device.disarm(HOST_A, LASER, A, End::Closed).done().unwrap();
+    assert!(device.ran().is_empty(), "sent twice");
+    // it did not end this way
+    device
+        .disarm(HOST_A, LASER, A, End::Lost)
+        .ended(Ended::Closed);
+}
+
+#[test]
+fn a_reset_is_refused_until_the_outputs_are_safe() {
+    let mut device = Device::connected();
+    device.arm(HOST_A, MOTOR, A, "bench");
+    let restart = |seq| call(seq, RESTART);
+    device.ask(HOST_B, restart).refused(err_seq::HOLD_IN_USE);
+    device.advance(500);
+    assert!(device.ran().is_empty(), "the brake is on its way");
+    let end = device.ping(HOST_A, MOTOR, A).ended(Ended::Lost);
+    assert!(!end.done);
+    device.ask(HOST_B, restart).refused(err_seq::HOLD_IN_USE);
+    device
+        .ask(HOST_A, |seq| write(seq, MOTOR_ON, 1))
+        .refused(err_seq::HOLD_IN_USE);
+    device.advance(100);
+    assert!(device.ran().is_empty(), "the hook asks to be called again");
+    device.advance(699);
+    assert!(device.ran().is_empty());
+    device.advance(1);
+    assert_eq!(device.ran(), ["motor.enabled false"], "at its limit");
+    device.ask(HOST_B, restart).ran();
+    assert_eq!(device.ran(), ["restart"]);
+    assert!(device.ping(HOST_A, MOTOR, A).ended(Ended::Lost).done);
+}
+
+#[test]
+fn an_arming_moves_to_another_server() {
+    let mut device = Device::connected();
+    device.arm(HOST_A, AXIS_0, A, "bench");
+    device.advance(600);
+    device.ping(HOST_B, AXIS_0, A).done().unwrap();
+    // the ping waits in the queue of the server that has it now, and the first one looks at the clock first
+    device.queue(HOST_B, |seq| ping(seq, AXIS_0, A));
+    device.advance(1000);
+    assert!(device.ran().is_empty());
+    device.advance(1000);
+    assert_eq!(device.ran(), ["axis[0].speed 0"], "one of them");
+}
+
+#[test]
+fn another_server_ends_what_a_dropped_one_had() {
+    let mut device = Device::connected();
+    device.arm(HOST_B, AXIS_0, B, "other");
+    device.drop_second_server();
+    device.advance(999);
+    assert!(device.ran().is_empty());
+    device.advance(1);
+    assert_eq!(device.ran(), ["axis[0].speed 0"]);
+}
+
+#[test]
+fn what_fails_is_counted_and_the_rest_goes_on() {
+    let mut device = Device::connected();
+    device.machine.fail();
+    for level in [LASER, MOTOR] {
+        device.arm(HOST_A, level, A, "bench");
+    }
+    device.advance(1000);
+    assert_eq!(device.sorted(), ["laser.power 0", "motor.enabled false"]);
+    let end = device.ping(HOST_A, LASER, A).ended(Ended::Lost);
+    assert!(end.done);
+    assert_eq!(end.failed.get().0, 1);
+}
+
+#[test]
+fn a_device_that_goes_down_ends_every_arming() {
+    let mut device = Device::connected();
+    device.arm(HOST_A, AXIS_0, A, "bench");
+    device.go_down();
+    let all = [
+        "axis[0].speed 0",
+        "axis[1].speed 0",
+        "laser.power 0",
+        "motor.enabled false",
+    ];
+    assert_eq!(device.sorted(), all);
+    assert!(!device.arms.gate().any_held(), "it can restart now");
+    let arm_b = |seq| arm_for(seq, AXIS_1, B, "other", None);
+    device.ask(HOST_B, arm_b).refused(err_seq::HOLD_IN_USE);
+    device.ping(HOST_A, AXIS_0, A).ended(Ended::GoingDown);
+    device
+        .ask(HOST_A, |seq| call(seq, AXIS_0_JOG))
+        .refused(err_seq::HOLD_IN_USE);
+}
+
+#[test]
+fn an_element_without_a_place_can_not_be_armed() {
+    let mut device = Device::connected();
+    device
+        .ask(HOST_A, |seq| arm_for(seq, AXIS_2, A, "bench", None))
+        .refused(err_seq::HOLD_LEVEL);
+}
+
+#[test]
+fn a_person_chooses_the_time() {
+    let mut device = Device::connected();
+    let laser = Place::new(3).unwrap();
+    device.arms.set_time(laser, Some(Millis::new(300)));
+    assert_eq!(device.arm(HOST_A, LASER, A, "bench"), 300);
+    assert_eq!(device.arm_for(HOST_A, LASER, A, 200), 200);
+    device.arms.set_time(laser, None);
+    assert_eq!(device.arm(HOST_A, LASER, A, "bench"), 1000);
+}
+
+/// A program that dies leaves nothing in the device that goes on pinging.
+#[test]
+fn a_ping_at_a_later_time_is_refused_and_no_sign_of_life() {
+    let mut device = Device::connected();
+    device.arm(HOST_A, LASER, A, "bench");
+    let at = device.clock.ms() + 900;
+    let calls: [fn(u32) -> Vec<u8>; 3] = [
+        |seq| arm_for(seq, LASER, A, "bench", None),
+        |seq| ping(seq, LASER, A),
+        |seq| disarm(seq, LASER, A, End::Closed),
+    ];
+    for call in calls {
+        let refusal = device.ask(HOST_A, |seq| at_time(at, &call(seq)));
+        let why = refusal.refused(err_seq::ARM_AT_ONCE);
+        assert!(why.contains("only as they arrive"), "{why}");
+    }
+    device.advance(1000);
+    assert_eq!(device.ran(), ["laser.power 0"]);
+}
+
+/// The last pings of a program whose link just went down.
+#[test]
+fn a_ping_behind_the_end_of_a_link_counts_and_an_arm_does_not() {
+    let mut device = Device::connected();
+    device.arm(HOST_A, AXIS_0, A, "bench");
+    device.advance(900);
+    device.wires[HOST_A.0].borrow_mut().stuck = true;
+    // the answer to the first one ends the link
+    device.queue(HOST_A, |seq| ping(seq, AXIS_0, A));
+    device.queue(HOST_A, |seq| ping(seq, AXIS_0, A));
+    device.queue(HOST_A, |seq| arm_for(seq, LASER, A, "bench", None));
+    let start = device.clock.ms();
+    device.run();
+    assert!(!matches!(device.state(LASER), ArmState::Armed { .. }));
+    assert!(matches!(device.state(AXIS_0), ArmState::Armed { .. }));
+    // the second ping was read when the write to the host was given up
+    let over = start + SEND_MS + 1000;
+    device.advance(over - 1 - device.clock.ms());
+    assert!(device.ran().is_empty());
+    device.advance(1);
+    assert_eq!(device.ran(), ["axis[0].speed 0"]);
+}
+
+/// The writes a program sent before its last one are lost with the link, so its end is no orderly one.
+#[test]
+fn an_end_behind_the_end_of_a_link_is_a_loss() {
+    let mut device = Device::connected();
+    device.arm(HOST_A, LASER, A, "bench");
+    device.lose_link_a();
+    device.queue(HOST_A, |seq| disarm(seq, LASER, A, End::Closed));
+    device.run();
+    assert_eq!(device.ran(), ["laser.power 0"]);
+}
+
+/// A medium that never gives a write up, behind a server that does.
+#[test]
+fn a_limit_on_a_send_ends_a_stuck_write() {
+    let mut device = Device::connected();
+    device.limit_sends();
+    device.arm(HOST_A, LASER, A, "bench");
+    let start = device.clock.ms();
+    device.lose_link_a();
+    device.clock.advance(999);
+    device.run();
+    device.advance(1);
+    assert_eq!(device.ran(), ["laser.power 0"]);
+    let took = device.clock.ms() - start;
+    assert!(took <= 1000 + SEND_MS, "{took} ms");
+}
+
+/// Anybody can read who has a level, without its id.
+#[test]
+fn the_state_is_shown_to_anybody() {
+    let mut device = Device::connected();
+    device.arms.take_changed();
+    match device.state(LASER) {
+        ArmState::Ended { by, end } => {
+            assert_eq!((by.as_str(), end.why), ("", Ended::Start));
+        }
+        other => panic!("{other:?}"),
+    }
+    device.arm(HOST_A, LASER, A, "bench");
+    assert_eq!(device.arms.take_changed(), 1 << 3);
+    device.ping(HOST_A, LASER, A).done().unwrap();
+    assert_eq!(device.arms.take_changed(), 0, "a ping changes nothing");
+    let by = "bench".try_into().unwrap();
+    assert_eq!(device.state(LASER), ArmState::Armed { by });
+    device.advance(1000);
+    assert_eq!(device.arms.take_changed(), 1 << 3);
+    let ended = device.state(LASER);
+    assert!(matches!(ended, ArmState::Ended { by: of, end } if of == by && end.done));
+}
+
+#[test]
+fn a_call_that_does_not_decode_is_refused() {
+    let mut device = Device::connected();
+    let path = [LASER, &[1]].concat();
+    let cut = |seq| plain(seq, &path, PlainKind::Call(&[1, 2]), Priority::NORMAL);
+    let Answer::Failed(..) = device.ask(HOST_A, cut) else {
+        panic!("it ran");
+    };
+    let unknown = [LASER, &[9]].concat();
+    let Answer::Failed(..) = device.ask(HOST_A, |seq| call(seq, &unknown)) else {
+        panic!("it ran");
+    };
+}

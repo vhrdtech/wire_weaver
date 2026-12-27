@@ -239,6 +239,9 @@ pub const HOLD_VALUES_FULL: u32 = 81;
 /// A holder's own value that names no property at or under the level, or one of a level with a declaration of its
 /// own. Told with [BadPath](crate::ErrorKind::BadPath).
 pub const HOLD_VALUES_PATH: u32 = 82;
+/// A call of `ww_arming::Arming` (SRV-122) that would run later than it arrives, or not through the armed levels of the
+/// device: at a shared time, in a multi request, from the bus. Answered with `Refused`.
+pub const ARM_AT_ONCE: u32 = 83;
 
 /// `ww_device`'s answer when the server failed without an error to send.
 pub const GENERIC: u32 = u32::MAX;
@@ -255,7 +258,7 @@ pub enum Site {
     /// The request as a whole, one of the `REQUEST_*`, `MULTI_*`, `OBSERVE_*` sites, [INTROSPECT], [REPLY_OVER_LIMIT]
     /// [REQUEST_KIND_UNKNOWN], [REQUEST_NOT_SHARED], [REQUEST_OVERLOADED], [REQUEST_DEADLINE],
     /// [REQUEST_CANCELLED], [REQUEST_DENIED], a `MOUNT_*`, `AT_*` or `HOLD_*` site,
-    /// [OBSERVE_WATCH], [COMMIT_PATH] or [BUS_TOO_LONG].
+    /// [OBSERVE_WATCH], [COMMIT_PATH], [BUS_TOO_LONG] or [ARM_AT_ONCE].
     Request(u32),
     /// [GENERIC].
     Generic,
@@ -269,7 +272,7 @@ impl Site {
             0..ITEM_END => Site::Item(err_seq),
             DEFERRED_OUTPUT_SER..=DEFERRED_EVENT_FINISH => Site::DeferredReturn(err_seq),
             LEVEL_BAD_PATH..=REPLY_START => Site::Level(err_seq),
-            REQUEST_TRAIT_NOT_FOUND..=HOLD_VALUES_PATH => Site::Request(err_seq),
+            REQUEST_TRAIT_NOT_FOUND..=ARM_AT_ONCE => Site::Request(err_seq),
             GENERIC => Site::Generic,
             _ => Site::Unknown(err_seq),
         }
@@ -347,6 +350,7 @@ impl Site {
             HOLD_REQUIRED => "the level needs a hold",
             HOLD_VALUES_FULL => "hold: no room for the value",
             HOLD_VALUES_PATH => "hold: no property of the level",
+            ARM_AT_ONCE => "arming: runs only as it arrives",
             _ => return None,
         })
     }
@@ -389,7 +393,7 @@ mod tests {
             "level site 40 (no such item)"
         );
         // every site in a range has a name
-        for seq in (0..=STAGED_FULL).chain(ITEM_END..=HOLD_VALUES_PATH) {
+        for seq in (0..=STAGED_FULL).chain(ITEM_END..=ARM_AT_ONCE) {
             let site = Site::of(seq);
             if !matches!(site, Site::Unknown(_)) {
                 assert!(site.name().is_some(), "{seq}");

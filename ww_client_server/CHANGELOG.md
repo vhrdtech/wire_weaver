@@ -16,6 +16,8 @@
 
 ### Features
 
+- `err_seq::ARM_AT_ONCE` and `dispatch::write_arming_refused` answer a call of `Arming` that would run later (SRV-122).
+- Feature `hold-terms`: `Millis`, `HoldRefusal` and what else holds share with `Arming`, without the engine's requests (SRV-122).
 - `dispatch::write_needs_hold`, `own_request` and `StartNotWritten` serve generated servers without holds (SRV-118).
 - `RequestForm::Hold` and `request::hold` describe the requests of holds (SRV-118).
 - `ExtendedKind::Hold`, module `hold`, wire version w3.2: a program holds a trait level; feature `lifecycle` (SRV-118).

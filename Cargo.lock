@@ -137,6 +137,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "arming"
+version = "0.1.0"
+dependencies = [
+ "arming_api",
+ "lifecycle_api",
+ "wire_weaver",
+ "ww_arming",
+ "ww_client_server",
+ "ww_device",
+ "ww_si",
+ "ww_stream",
+]
+
+[[package]]
+name = "arming_api"
+version = "0.1.0"
+dependencies = [
+ "lifecycle_api",
+ "ww_api",
+ "ww_arming",
+]
+
+[[package]]
 name = "array_of_streams"
 version = "0.1.0"
 dependencies = [
@@ -6688,6 +6711,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "ww_arming"
+version = "0.1.0"
+dependencies = [
+ "ww_api",
+ "ww_si",
+]
+
+[[package]]
 name = "ww_book"
 version = "0.26.0"
 dependencies = [
@@ -6864,6 +6895,7 @@ dependencies = [
  "shrink_wrap",
  "tokio",
  "wire_weaver",
+ "ww_arming",
  "ww_chorus",
  "ww_client_core",
  "ww_client_server",

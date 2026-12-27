@@ -10,3 +10,5 @@ mod engine_tests;
 mod machine;
 #[cfg(test)]
 mod requests;
+#[cfg(test)]
+mod scaffold_tests;

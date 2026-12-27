@@ -1,28 +1,55 @@
 //! Armed levels on the blocking server, in the order its loop asks for: what arrived, then `poll_timed`.
 
-use crate::device::{HandClock, config, leak};
+use crate::device::{HandClock, SEND_MS, config, leak};
 use crate::machine::{BlockingMachine, Machine, MachineArms, PLACES};
 use crate::requests::*;
 use std::cell::RefCell;
 use std::rc::Rc;
 use wire_weaver::lifecycle::Instant;
 use ww_device::arming::WithArms;
-use ww_device::blocking::{PacketSink, Server};
+use ww_device::blocking::{LimitWait, PacketSink, Server};
 use ww_device::timed::NoTimed;
 use ww_device::ww_link::{Message, UsbFraming};
 
-/// What a write of the device put on the medium, `Err` once the host no longer reads.
-#[derive(Clone, Default)]
-struct Sink(Rc<RefCell<(bool, Vec<u8>)>>);
+/// The medium of a device.
+struct Wire {
+    sent: Vec<u8>,
+    /// The host no longer reads: a write fails, at the limit when there is one
+    is_stuck: bool,
+    /// When the driver has to give up a write
+    until: Option<Instant>,
+    clock: HandClock,
+}
+
+#[derive(Clone)]
+struct Sink(Rc<RefCell<Wire>>);
 
 impl PacketSink for Sink {
     type Error = ();
     type Framing = UsbFraming;
 
     fn write_packet(&mut self, packet: &[u8]) -> Result<(), ()> {
-        let (is_stuck, sent) = &mut *self.0.borrow_mut();
-        sent.extend(packet);
-        if *is_stuck { Err(()) } else { Ok(()) }
+        let mut wire = self.0.borrow_mut();
+        wire.sent.extend(packet);
+        if !wire.is_stuck {
+            return Ok(());
+        }
+        if let Some(until) = wire.until {
+            let now = wire.clock.ms();
+            wire.clock
+                .advance((until.as_micros() / 1000).saturating_sub(now));
+        }
+        Err(())
+    }
+}
+
+impl LimitWait for Sink {
+    fn limit_wait(&mut self, until: Option<Instant>) {
+        self.0.borrow_mut().until = until;
+    }
+
+    fn now(&self) -> Option<Instant> {
+        Some(Instant::from_millis(self.0.borrow().clock.ms()))
     }
 }
 
@@ -37,7 +64,13 @@ struct Device {
 impl Device {
     fn new() -> Self {
         let arms: &'static MachineArms = leak(MachineArms::new(BlockingMachine::TABLE));
-        let (sink, clock) = (Sink::default(), HandClock::new());
+        let clock = HandClock::new();
+        let sink = Sink(Rc::new(RefCell::new(Wire {
+            sent: vec![],
+            is_stuck: false,
+            until: None,
+            clock: clock.clone(),
+        })));
         let server = Server::new(
             config(),
             sink.clone(),
@@ -131,7 +164,7 @@ fn a_ping_that_arrived_counts() {
 fn a_host_that_no_longer_reads_changes_nothing() {
     let mut device = Device::new();
     device.arm(MOTOR);
-    device.sink.0.borrow_mut().0 = true;
+    device.sink.0.borrow_mut().is_stuck = true;
     device.ping(MOTOR);
     device.advance(500);
     assert!(!device.server.is_transport_up());
@@ -144,8 +177,49 @@ fn an_ended_arming_is_told_to_its_program() {
     let mut device = Device::new();
     device.arm(LASER);
     device.advance(1000);
-    device.sink.0.borrow_mut().1.clear();
+    device.sink.0.borrow_mut().sent.clear();
     device.ping(LASER);
     device.advance(100);
-    assert!(!device.sink.0.borrow().1.is_empty());
+    assert!(!device.sink.0.borrow().sent.is_empty());
+}
+
+#[test]
+fn a_limit_on_a_send_reaches_the_driver() {
+    let mut device = Device::new();
+    let limit = std::time::Duration::from_millis(SEND_MS);
+    device.server = device.server.with_send_limit(limit);
+    device.arm(LASER);
+    let start = device.clock.ms();
+    device.sink.0.borrow_mut().is_stuck = true;
+    device.clock.advance(999);
+    // its answer is given up after the limit, the ping counts all the same
+    device.ping(LASER);
+    device.advance(0);
+    assert!(device.clock.ms() - start <= 999 + SEND_MS);
+    assert!(!device.server.is_transport_up());
+    device.advance(1000);
+    assert_eq!(device.machine.ran(), ["laser.power 0"]);
+}
+
+/// Of a server that leaves the property `state` out.
+#[test]
+fn the_state_left_out_is_not_there() {
+    let mut device = Device::new();
+    device.sink.0.borrow_mut().sent.clear();
+    device.send(&read(1, &[LASER, &[3]].concat()));
+    device.advance(100);
+    assert!(!device.sink.0.borrow().sent.is_empty(), "an answer");
+    assert!(device.machine.ran().is_empty());
+}
+
+// --8<-- [start:table]
+use crate::machine::blocking_impl;
+use ww_device::arming::Arms;
+
+static ARMS: Arms<{ blocking_impl::PLACES }> = Arms::new(&blocking_impl::ARMING);
+// --8<-- [end:table]
+
+#[test]
+fn a_table_is_made_at_build_time() {
+    assert!(!ARMS.gate().any_held());
 }

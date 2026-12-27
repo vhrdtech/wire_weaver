@@ -143,6 +143,7 @@ dependencies = [
  "arming_api",
  "lifecycle_api",
  "wire_weaver",
+ "wire_weaver_core",
  "ww_arming",
  "ww_client_server",
  "ww_device",
@@ -1130,6 +1131,7 @@ dependencies = [
  "shrink_wrap_c",
  "wire_weaver",
  "wire_weaver_core",
+ "ww_arming",
  "ww_chorus",
  "ww_client_server",
  "ww_error",
@@ -1148,6 +1150,7 @@ version = "0.1.0"
 dependencies = [
  "enumset",
  "ww_api",
+ "ww_arming",
  "ww_keyed",
  "ww_self",
  "ww_si",
@@ -2182,6 +2185,7 @@ name = "flash_budget_api"
 version = "0.1.0"
 dependencies = [
  "ww_api",
+ "ww_arming",
  "ww_keyed",
  "ww_si",
 ]

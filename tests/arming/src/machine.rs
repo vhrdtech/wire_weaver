@@ -21,11 +21,12 @@ use ww_stream::sink::SinkCredit;
 /// Axes the machine has: the last one has no place, see `hold_elements`.
 pub const AXES: usize = 3;
 
-/// The table of a machine: motor, axis 0, axis 1, laser.
+/// The table of a machine: motor, axis 0, axis 1, laser, fan.
 pub type MachineArms = Arms<PLACES>;
 
 pub const PLACES: usize = async_impl::PLACES;
 
+// --8<-- [start:hook]
 /// Brings the motor to a stop before its bridge goes off: one wait of 100 ms.
 #[derive(Default)]
 pub struct Brake {
@@ -40,6 +41,7 @@ impl Lifecycle for Brake {
         Step::Again(Millis::new(100))
     }
 }
+// --8<-- [end:hook]
 
 fn axis(index_chain: [ResourceIndex; 1]) -> u32 {
     index_chain[0].get().0
@@ -79,9 +81,11 @@ macro_rules! machine {
                 self.log.borrow_mut().push(what);
             }
 
+            // --8<-- [start:gate]
             fn lifecycle_gate(&self) -> &Gate {
                 self.arms.gate()
             }
+            // --8<-- [end:gate]
 
             fn motor_lifecycle(&mut self) -> &mut impl Lifecycle {
                 &mut self.brake
@@ -294,6 +298,22 @@ macro_rules! machine {
                 MountAnswer::Forwarded
             }
 
+            fn set_fan_on(
+                &mut self,
+                _cx: &mut Context<'_, impl $Out>,
+                value: bool,
+            ) -> SetResult<CommonError<'_>> {
+                self.note(format!("fan.on {value}"));
+                Set
+            }
+
+            fn get_fan_on(
+                &mut self,
+                _cx: &mut Context<'_, impl $Out>,
+            ) -> GetResult<bool, CommonError<'_>> {
+                Value(false)
+            }
+
             fn restart(&mut self, _cx: &mut Context<'_, impl $Out>) -> RpcResult<()> {
                 self.note("restart".into());
                 Ready(())
@@ -347,10 +367,19 @@ machine!(AsyncMachine, async_impl, EventOut);
 machine!(BlockingMachine, blocking_impl, BlockingEventOut);
 
 impl AsyncMachine {
+    /// Sends what observed properties have to say to the hosts of one server.
+    pub async fn poll_observed(&mut self, out: &mut impl EventOut, now_us: u64) {
+        let mut buf = [0; 128];
+        let sent = self.poll_properties(out, (), now_us, &mut buf).await;
+        sent.expect("room for an update");
+    }
+
+    // --8<-- [start:state]
     /// The generated server reads the property `state` here.
     fn arming(&self) -> &MachineArms {
         self.arms
     }
+    // --8<-- [end:state]
 }
 
 const _: () = assert!(PLACES == blocking_impl::PLACES);
@@ -363,6 +392,7 @@ pub mod async_impl {
         method_model = "_=immediate",
         property_model = "_=get_set",
         hold_elements = 2,
+        multi_req = true,
     );
 }
 
@@ -373,7 +403,7 @@ pub mod blocking_impl {
         method_model = "_=immediate",
         property_model = "_=get_set",
         hold_elements = 2,
-        omit = ["motor.arming.state", "axis.arming.state", "laser.arming.state"],
+        omit = ["motor.arming.state", "axis.arming.state", "laser.arming.state", "fan.arming.state"],
     );
 }
 

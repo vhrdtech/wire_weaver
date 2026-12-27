@@ -1,16 +1,21 @@
 //! Requests as a host writes them, and what it reads out of an answer.
 
 use wire_weaver::Priority;
+use wire_weaver::shrink_wrap::either_any_vec::EitherAnyVec;
 use wire_weaver::shrink_wrap::{
-    BufWriter, DeserializeShrinkWrap, RefBox, SerializeShrinkWrap, UNib32, UVlq32Backfill,
+    BufReader, BufWriter, DeserializeShrinkWrap, RefBox, RefVec, SerializeShrinkWrap, UNib32,
+    UVlq32Backfill,
 };
 use ww_arming::{ArmId, ArmState, End, EndRecord, Ended, NotArmed, Take};
-use ww_client_server::builder::{PlainKind, write_request};
+use ww_client_server::builder::{PlainKind, RequestWriter, StreamKind, write_request};
+use ww_client_server::observe::{ObserveEntry, ObserveMode, ObserveRequest};
 use ww_client_server::util::{Reply, read_reply};
-use ww_client_server::{Request, RequestKind, ResourceIndex};
+use ww_client_server::{
+    ErrorOwned, MultiArgs, MultiIndex, PathKind, Request, RequestKind, ResourceIndex,
+};
 use ww_device::ww_link::{Hello, LinkSetup, Message, Role};
-use ww_si::Millis;
 use ww_si::origins::UnixMicros;
+use ww_si::{Micros, Millis};
 
 /// The path of the trait in each level.
 pub const MOTOR: &[u32] = &[0, 0];
@@ -28,6 +33,10 @@ pub const AXIS_0_JOG: &[u32] = &[1, 0, 3];
 pub const AXIS_1_JOG: &[u32] = &[1, 1, 3];
 pub const LASER_POWER: &[u32] = &[2, 0];
 pub const RESTART: &[u32] = &[3];
+pub const FAN: &[u32] = &[4, 0];
+pub const FAN_ON: &[u32] = &[4, 1];
+/// `true` as a value.
+pub const ON: u8 = 0x80;
 
 /// The programs of these tests, each with one id for all its levels.
 pub const A: u64 = 0xA11C_E000_1111_2222;
@@ -120,6 +129,50 @@ pub fn at_time(ms: u64, request: &[u8]) -> Vec<u8> {
         .to_vec()
 }
 
+/// Observes the property `state` of a level: every change of it.
+pub fn observe_state(seq: u32, level: &[u32]) -> Vec<u8> {
+    let entries = [ObserveEntry {
+        index: ResourceIndex::new(UNib32(3)),
+        mode: ObserveMode::OnChange {
+            min: Micros::new(UNib32(0)),
+        },
+    }];
+    let what = ObserveRequest {
+        entries: RefVec::Slice { slice: &entries },
+        patch: true,
+        budget: None,
+    };
+    let mut buf = [0; 128];
+    let path = indices(level);
+    let kind = StreamKind::Observe;
+    let mut request =
+        RequestWriter::to_stream(&mut buf, seq, Priority::NORMAL, &path, &kind).unwrap();
+    request.data().write(&what).unwrap();
+    request.finish().unwrap().to_vec()
+}
+
+/// Calls all three methods of a level's arming in one request.
+pub fn call_all(seq: u32, level: &[u32]) -> Vec<u8> {
+    let path = indices(level);
+    let methods = indices(&[0, 1, 2]);
+    let request = Request {
+        seq: UVlq32Backfill(0),
+        priority: Priority::NORMAL.to_wire(),
+        context: Default::default(),
+        path_kind: PathKind::Absolute {
+            path: RefVec::Slice { slice: &path },
+        },
+        kind: RequestKind::MultiCall {
+            multi_idx: MultiIndex::List(RefVec::Slice { slice: &methods }),
+            in_each_array_id: None,
+            multi_args: MultiArgs::Same(RefVec::Slice { slice: &[] }),
+        },
+    };
+    let mut buf = [0; 128];
+    let len = request.to_ww_bytes(&mut buf).unwrap().len();
+    Request::set_seq(&mut buf[..len], seq).unwrap().to_vec()
+}
+
 /// What a host sends to set up its link.
 pub fn setup(host: u8) -> [Message<'static>; 2] {
     let token = 0x5EED_0000 + u64::from(host);
@@ -203,6 +256,19 @@ impl Answer {
             }
             other => panic!("{other:?} instead of an ended arming"),
         }
+    }
+
+    /// The sites that refused each call of [call_all].
+    #[track_caller]
+    pub fn all_refused_at(self) -> Vec<u32> {
+        let answer = self.ran();
+        let items = EitherAnyVec::des_shrink_wrap(&mut BufReader::new(&answer)).unwrap();
+        let mut items = items.iter();
+        let mut site = || {
+            let item: Result<(), ErrorOwned> = items.next_owned::<ErrorOwned, ()>().unwrap().into();
+            item.unwrap_err().err_seq.0
+        };
+        vec![site(), site(), site()]
     }
 
     /// The value of the property `state`.

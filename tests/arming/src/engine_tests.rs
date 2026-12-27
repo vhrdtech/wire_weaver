@@ -256,7 +256,12 @@ fn a_level_another_program_has_is_refused_with_its_name() {
 fn a_ping_from_before_a_reset_keeps_nothing_on() {
     let mut device = Device::before_start();
     device.start();
-    let start = ["axis[0].speed 0", "axis[1].speed 0", "motor.enabled false"];
+    let start = [
+        "axis[0].speed 0",
+        "axis[1].speed 0",
+        "fan.on false",
+        "motor.enabled false",
+    ];
     assert_eq!(device.sorted(), start);
     // the device had armed axis 0 for A before it restarted
     let mut device = Device::connected();
@@ -397,6 +402,7 @@ fn a_device_that_goes_down_ends_every_arming() {
     let all = [
         "axis[0].speed 0",
         "axis[1].speed 0",
+        "fan.on false",
         "laser.power 0",
         "motor.enabled false",
     ];
@@ -534,4 +540,109 @@ fn a_call_that_does_not_decode_is_refused() {
     let Answer::Failed(..) = device.ask(HOST_A, |seq| call(seq, &unknown)) else {
         panic!("it ran");
     };
+}
+
+/// A level that needs no program: it runs without one, goes safe when one is lost, and can be left on.
+#[test]
+fn an_optional_level_can_be_left_on() {
+    let mut device = Device::connected();
+    device.ask(HOST_A, |seq| write(seq, FAN_ON, ON)).ran();
+    device.arm(HOST_A, FAN, A, "bench");
+    // others may still use it
+    device.ask(HOST_B, |seq| write(seq, FAN_ON, ON)).ran();
+    device.advance(2000);
+    let ran = device.ran();
+    assert_eq!(ran, ["fan.on true", "fan.on true", "fan.on false"]);
+    device.arm(HOST_A, FAN, A, "bench");
+    device.disarm(HOST_A, FAN, A, End::Leave).done().unwrap();
+    device.advance(5000);
+    assert!(device.ran().is_empty());
+    assert!(device.ping(HOST_A, FAN, A).ended(Ended::Left).done);
+}
+
+#[test]
+fn a_level_goes_on_without_a_program_when_a_person_chose_so() {
+    let mut device = Device::connected();
+    let fan = Place::new(4).unwrap();
+    device.arm(HOST_A, FAN, A, "bench");
+    // it counts for an arming that is there already
+    device.arms.set_without_host(fan, WithoutHost::KeepGoing);
+    device.advance(2000);
+    assert!(device.ran().is_empty());
+    device.ping(HOST_A, FAN, A).ended(Ended::Left);
+    device.arms.set_without_host(fan, WithoutHost::Stop);
+    device.arm(HOST_A, FAN, A, "bench");
+    device.advance(2000);
+    assert_eq!(device.ran(), ["fan.on false"]);
+}
+
+#[test]
+fn a_level_without_a_program_refuses_what_moves() {
+    let mut device = Device::connected();
+    device
+        .ask(HOST_A, |seq| call(seq, AXIS_0_JOG))
+        .refused(err_seq::HOLD_REQUIRED);
+    device
+        .ask(HOST_A, |seq| write(seq, LASER_POWER, 5))
+        .refused(err_seq::HOLD_REQUIRED);
+    device.ask(HOST_A, |seq| read(seq, LASER_POWER)).ran();
+    assert!(device.ran().is_empty());
+}
+
+/// Several calls in one request reach the dispatcher, where it is too late for them.
+#[test]
+fn arming_calls_in_a_multi_request_are_refused() {
+    let mut device = Device::connected();
+    let sites = device
+        .ask(HOST_A, |seq| call_all(seq, LASER))
+        .all_refused_at();
+    assert_eq!(sites, [err_seq::ARM_AT_ONCE; 3]);
+    assert!(!device.arms.gate().any_held());
+}
+
+#[test]
+fn a_change_of_the_state_reaches_its_observers() {
+    let mut device = Device::connected();
+    device.ask(HOST_B, |seq| observe_state(seq, LASER)).ran();
+    device.poll_observed(HOST_B.0);
+    assert_eq!(device.poll_observed(HOST_B.0), 0, "nothing changed");
+    device.arm(HOST_A, LASER, A, "bench");
+    assert_eq!(device.poll_observed(HOST_B.0), 1, "armed");
+    device.ping(HOST_A, LASER, A).done().unwrap();
+    assert_eq!(device.poll_observed(HOST_B.0), 0, "a ping");
+    device.advance(1000);
+    assert_eq!(device.poll_observed(HOST_B.0), 1, "ended");
+}
+
+mod requests_of_the_api {
+    wire_weaver::ww_codegen!(arming_api::Machine, client = "requests");
+}
+
+/// The engine decodes the arguments itself: these are the generated client's.
+#[test]
+fn a_generated_client_is_understood() {
+    use requests_of_the_api::arming_api_machine::arming_api_laser::ww_arming_arming::request;
+    use wire_weaver::shrink_wrap::SerializeShrinkWrap;
+    fn send(device: &mut Device, method: u32, args: &impl SerializeShrinkWrap) -> Answer {
+        let mut buf = [0; 64];
+        let args = args.to_ww_bytes(&mut buf).unwrap();
+        let path = [LASER, &[method]].concat();
+        device.ask(HOST_A, |seq| {
+            plain(seq, &path, PlainKind::Call(args), Priority::NORMAL)
+        })
+    }
+    let mut device = Device::connected();
+    let id = ww_arming::ArmId::from_random(A);
+    let take = ww_arming::Take {
+        time: Some(Millis::new(wire_weaver::shrink_wrap::UNib32(700))),
+        who: "bench",
+    };
+    let arm = request::arm::ArmArgs { id, take };
+    assert_eq!(send(&mut device, 0, &arm).granted(), 700);
+    let ping = request::ping::PingArgs { id };
+    send(&mut device, 1, &ping).done().unwrap();
+    let how = End::Closed;
+    let disarm = request::disarm::DisarmArgs { id, how };
+    send(&mut device, 2, &disarm).done().unwrap();
+    assert_eq!(device.ran(), ["laser.power 10"]);
 }

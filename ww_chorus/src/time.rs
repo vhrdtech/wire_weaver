@@ -23,6 +23,14 @@
 //! - **What a node drops:** a pair of times whose sync was lost between them, and one far off the line. Three far off
 //!   in a row mean that the leader's time stepped: the node starts over, with the rate it knows. When that rate fits the
 //!   next pairs neither, it learns a new one.
+//!
+//! # Several buses
+//!
+//! `BUSES` is the number of redundant buses a node is on (TR-49), 1 by default. Each of them starts the frame of one
+//! sync at another time. So the copy of a sync on each bus carries the start of the one before it **on that bus**
+//! ([SyncsOut]), and a node pairs two syncs of one bus only ([NodeTime::receive_copy]). All pairs are on one line, for
+//! the buses share the leader's clock and the node's. A bus that fails or returns takes pairs away or adds some, and the
+//! line stays. A node on one of the buses only notices nothing of the others.
 
 use core::time::Duration;
 
@@ -250,7 +258,7 @@ struct Takeover {
 
 /// Whether this clock is the bus's time leader, and its syncs. For a host by itself, for a node in [NodeTime]. Times
 /// `now` are the owner's own, from any start.
-pub struct TimeLeader {
+pub struct TimeLeader<const BUSES: usize = 1> {
     period: Millis<u16>,
     /// The next sync's number
     seq: u8,
@@ -258,8 +266,8 @@ pub struct TimeLeader {
     next_at: Option<u64>,
     /// Raw µs from when on the last sync's time can be asked for, until it is known
     stamp_at: Option<u64>,
-    /// When the sync before `seq` started, raw UTC, 0 while not known
-    started: u64,
+    /// When the sync before `seq` started on each bus, raw UTC, 0 while not known
+    started: [u64; BUSES],
     heard: Option<Heard>,
     /// Raw µs since when no leader was heard, `None` before the first poll
     silent_from: Option<u64>,
@@ -276,9 +284,33 @@ pub struct TimeLeader {
 }
 
 impl TimeLeader {
-    /// A standby that sends each `period` once it is leader: 100 ms to 1 s, a period outside is taken as the nearest
-    /// one ([PERIOD] is the default).
+    /// A standby on one bus that sends each `period` once it is leader: 100 ms to 1 s, a period outside is taken as the
+    /// nearest one ([PERIOD] is the default).
     pub const fn new(period: Millis<u16>) -> Self {
+        Self::on_buses(period)
+    }
+
+    /// The next sync to send, to every node at the most urgent priority, as [TimeLeader::poll_each] on several buses.
+    pub fn poll(
+        &mut self,
+        now: DeviceMicros<u64>,
+        own: Option<Candidate>,
+        quality: Option<TimeQuality>,
+    ) -> Option<TimeSync> {
+        self.poll_each(now, own, quality).map(|[sync]| sync)
+    }
+
+    /// The sync `seq` started on the wire at `at`, by the clock it tells the time of. One that isn't the last is
+    /// ignored.
+    pub fn started(&mut self, seq: u8, at: UnixMicros<u64>) {
+        self.started_on(0, seq, at);
+    }
+}
+
+impl<const BUSES: usize> TimeLeader<BUSES> {
+    /// [TimeLeader::new] on `BUSES` redundant buses.
+    pub const fn on_buses(period: Millis<u16>) -> Self {
+        const { assert!(BUSES > 0, "at least one bus") };
         let period = match period.get() {
             0..100 => Millis::new(100),
             1001.. => Millis::new(1000),
@@ -289,7 +321,7 @@ impl TimeLeader {
             seq: 0,
             next_at: None,
             stamp_at: None,
-            started: 0,
+            started: [0; BUSES],
             heard: None,
             silent_from: None,
             better_since: None,
@@ -323,7 +355,7 @@ impl TimeLeader {
         rank(quality, uid.map(UidHash), node)
     }
 
-    /// Takes the sync of another leader; `own` and `quality` as in [TimeLeader::poll]. Whether it is the one to follow.
+    /// Takes the sync of another leader; `own` and `quality` as in [TimeLeader::poll_each]. Whether it is the one to follow.
     pub fn receive(
         &mut self,
         now: DeviceMicros<u64>,
@@ -371,18 +403,18 @@ impl TimeLeader {
         }
         self.next_at = None;
         self.stamp_at = None;
-        self.started = 0;
+        self.started = [0; BUSES];
     }
 
-    /// The next sync to send, to every node at the most urgent priority. `own` is who the sender is, `None` for one
-    /// that can't be leader: without an id, or on a medium that doesn't tell when a frame started. `quality` is that of
-    /// its clock now, `None` without the time.
-    pub fn poll(
+    /// The next sync to send, as each bus has it, to every node at the most urgent priority. `own` is who the sender
+    /// is, `None` for one that can't be leader: without an id, or on a medium that doesn't tell when a frame started.
+    /// `quality` is that of its clock now, `None` without the time.
+    pub fn poll_each(
         &mut self,
         now: DeviceMicros<u64>,
         own: Option<Candidate>,
         quality: Option<TimeQuality>,
-    ) -> Option<TimeSync> {
+    ) -> Option<[TimeSync; BUSES]> {
         let now = now.raw();
         if let Some(heard) = self.heard
             && now.saturating_sub(heard.at) >= u64::from(SILENCE.get())
@@ -429,30 +461,36 @@ impl TimeLeader {
             return None;
         }
         self.heard = None;
-        let sync = TimeSync {
-            seq: TimeSyncSeq::new(U4::new(self.seq)?),
+        let seq = TimeSyncSeq::new(U4::new(self.seq)?);
+        let not_known = U52::new(0)?;
+        let syncs = self.started.map(|started| TimeSync {
+            seq,
             quality,
-            prev: UnixMicros::from_raw(U52::new(self.started)?),
-        };
+            prev: UnixMicros::from_raw(U52::new(started).unwrap_or(not_known)),
+        });
         self.seq = (self.seq + 1) & 0xf;
-        self.started = 0;
+        self.started = [0; BUSES];
         self.stamp_at = Some(now + STAMP_WAIT);
         // a late poll doesn't make the next one early
         self.next_at = Some(now + u64::from(self.period.get()) * 1000);
-        Some(sync)
+        Some(syncs)
     }
 
-    /// The sync `seq` started on the wire at `at`, by the clock it tells the time of. One that isn't the last is
-    /// ignored.
-    pub fn started(&mut self, seq: u8, at: UnixMicros<u64>) {
-        if self.is_leader() && seq == self.seq.wrapping_sub(1) & 0xf {
-            self.started = at.raw();
+    /// The sync `seq` started at `at` on the wire of `bus`, as [TimeLeader::started] on one bus.
+    pub fn started_on(&mut self, bus: usize, seq: u8, at: UnixMicros<u64>) {
+        if !self.is_leader() || seq != self.seq.wrapping_sub(1) & 0xf {
+            return;
+        }
+        if let Some(started) = self.started.get_mut(bus) {
+            *started = at.raw();
+        }
+        if !self.started.contains(&0) {
             self.stamp_at = None;
         }
     }
 
-    /// When to ask for the time of the last sync, call [TimeLeader::started] with it and [TimeLeader::poll] next, at the
-    /// latest.
+    /// When to ask for the time of the last sync, call [TimeLeader::started_on] with it and [TimeLeader::poll_each]
+    /// next, at the latest.
     pub fn poll_at(&self, now: DeviceMicros<u64>) -> DeviceMicros<u64> {
         let now = now.raw();
         let at = match self.next_at {
@@ -476,27 +514,40 @@ struct Last {
     seq: u8,
     /// Raw µs since boot when it started, by the node's controller
     stamp: u64,
+    /// By this copy or one of another bus before it
+    told: Told,
+}
+
+/// What the copies of a sync told so far. No copy tells more after the first good pair.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Told {
+    Nothing,
+    /// A pair far off the line, counted in the outliers
+    Doubt,
+    /// A pair of the line
+    Time,
 }
 
 /// A node's line through the leader's times.
-struct Follower {
+struct Follower<const BUSES: usize> {
     pairs: Estimator<PAIRS>,
     /// The last line, that of the leader before until `pairs` gave one
     fit: Option<Fit>,
     /// `fit` is the line of `pairs`
     fitted: bool,
-    last: Option<Last>,
+    /// By bus
+    last: [Option<Last>; BUSES],
     outliers: u8,
     delay: Nanos<u32>,
 }
 
-impl Follower {
+impl<const BUSES: usize> Follower<BUSES> {
     const fn new() -> Self {
         Follower {
             pairs: Estimator::new(FIT),
             fit: None,
             fitted: false,
-            last: None,
+            last: [None; BUSES],
             outliers: 0,
             delay: Nanos::new(0),
         }
@@ -505,7 +556,7 @@ impl Follower {
     /// Another leader: its times are its own, the rate of the node's crystal stays.
     fn restart(&mut self) {
         self.drop_pairs();
-        self.last = None;
+        self.last = [None; BUSES];
         self.outliers = 0;
     }
 
@@ -522,16 +573,20 @@ impl Follower {
         self.drop_pairs();
     }
 
-    /// The point of the line at `now`, once there is one: the clock slews from the time it shows now.
+    /// The point of the line at `now`, once there is one: the clock slews from the time it shows now. `stamp` is when
+    /// the sync's frame started on `bus`.
     fn receive(
         &mut self,
+        bus: usize,
         now: DeviceMicros<u64>,
         sync: &TimeSync,
         stamp: DeviceMicros<u64>,
     ) -> Option<Steer> {
         let seq = sync.seq.get().value();
         let stamp = stamp.raw();
-        let before = self.last.replace(Last { seq, stamp })?;
+        let mut told = self.told(bus, seq, stamp);
+        let last = Last { seq, stamp, told };
+        let before = self.last.get_mut(bus)?.replace(last)?;
         let prev = sync.prev.raw().value();
         if prev == 0
             || seq != (before.seq + 1) & 0xf
@@ -539,12 +594,36 @@ impl Follower {
         {
             return None;
         }
-        let fit = self.pair(prev * 1000, before.stamp * 1000)?;
-        Some(steer(&fit, now.raw(), sync.quality))
+        if told == Told::Time {
+            // another bus brought this pair already
+            return None;
+        }
+        let fit = self.pair(&mut told, prev * 1000, before.stamp * 1000);
+        if BUSES > 1
+            && let Some(Some(last)) = self.last.get_mut(bus)
+        {
+            last.told = told;
+        }
+        Some(steer(&fit?, now.raw(), sync.quality))
     }
 
-    /// Both times in ns.
-    fn pair(&mut self, shared: u64, stamp: u64) -> Option<Fit> {
+    /// What the copies of the sync `seq` on the buses other than `bus` told, one of which started about at `stamp`.
+    fn told(&self, bus: usize, seq: u8, stamp: u64) -> Told {
+        if BUSES == 1 {
+            return Told::Nothing;
+        }
+        let others = self.last.iter().enumerate();
+        let others = others.filter(|(other, _)| *other != bus);
+        others
+            .filter_map(|(_, last)| *last)
+            .filter(|last| last.seq == seq && last.stamp.abs_diff(stamp) <= PAIR_MAX)
+            .map(|last| last.told)
+            .max()
+            .unwrap_or(Told::Nothing)
+    }
+
+    /// Both times in ns, those of one sync on one bus. `told` is of the sync after it, whose copy brought them.
+    fn pair(&mut self, told: &mut Told, shared: u64, stamp: u64) -> Option<Fit> {
         let local = stamp.saturating_sub(u64::from(self.delay.get()));
         if let Some(fit) = self.fit
             && self.fitted
@@ -552,7 +631,11 @@ impl Follower {
             let off = fit.shared_at(local).abs_diff(shared as i64);
             // 50 ppm of drift since the line's last pair
             if off > OUTLIER + local.saturating_sub(fit.local) / 20_000 {
-                self.outliers += 1;
+                // once for a sync, whatever the number of its copies
+                if *told == Told::Nothing {
+                    self.outliers += 1;
+                    *told = Told::Doubt;
+                }
                 if self.outliers < OUTLIERS_MAX {
                     return None;
                 }
@@ -560,6 +643,7 @@ impl Follower {
             }
         }
         self.outliers = 0;
+        *told = Told::Time;
         self.pairs.add(Sample::one_way(shared, local));
         let fit = self.pairs.fit()?;
         if fit.residual_rms > SCATTER {
@@ -596,11 +680,28 @@ pub struct SyncOut<'b> {
     pub bytes: &'b [u8],
 }
 
+/// A sync to send on several buses, each copy with the times of its own bus.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub struct SyncsOut<const BUSES: usize> {
+    /// What each bus notes the time of its frame under, for [NodeTime::started_on].
+    pub mark: u8,
+    /// The message by bus.
+    pub bytes: [[u8; SYNC_LEN]; BUSES],
+}
+
+/// The bytes of a sync.
+pub const SYNC_LEN: usize = wire::TIME_SYNC_LEN;
+
+/// Whether `message` is a sync, whose copies differ from bus to bus.
+pub fn is_sync(message: &[u8]) -> bool {
+    wire::read_time_sync(message).is_some()
+}
+
 /// A node's part in the bus's time: it follows the time leader, and is the leader when its clock is the best one. In a
-/// `static` (`const fn new`).
-pub struct NodeTime {
-    leader: TimeLeader,
-    follower: Follower,
+/// `static` (`const fn new`, [NodeTime::on_buses] for a node on several).
+pub struct NodeTime<const BUSES: usize = 1> {
+    leader: TimeLeader<BUSES>,
+    follower: Follower<BUSES>,
     /// Of the leader followed last
     followed: TimeQuality,
     /// Raw µs of its last sync
@@ -613,8 +714,38 @@ pub struct NodeTime {
 impl NodeTime {
     /// A standby that follows, and sends each `period` once it is leader, see [TimeLeader::new].
     pub const fn new(period: Millis<u16>) -> Self {
+        Self::on_buses(period)
+    }
+
+    /// The sync to send now, written into `buf` (8 bytes); `own` as in [TimeLeader::poll_each]. First give
+    /// [NodeTime::started] what the medium noted.
+    pub fn poll_transmit<'b>(
+        &mut self,
+        now: DeviceMicros<u64>,
+        own: Option<Candidate>,
+        clock: &mut impl BusClock,
+        buf: &'b mut [u8],
+    ) -> Option<SyncOut<'b>> {
+        let SyncsOut {
+            mark,
+            bytes: [sync],
+        } = self.poll_each(now, own, clock)?;
+        let bytes = buf.get_mut(..SYNC_LEN)?;
+        bytes.copy_from_slice(&sync);
+        Some(SyncOut { mark, bytes })
+    }
+
+    /// The sync marked `mark` started on the wire at `at`, by the node's controller.
+    pub fn started(&mut self, mark: u8, at: DeviceMicros<u64>, clock: &impl BusClock) {
+        self.started_on(0, mark, at, clock);
+    }
+}
+
+impl<const BUSES: usize> NodeTime<BUSES> {
+    /// [NodeTime::new] on `BUSES` redundant buses, whose controllers all stamp frames by the node's one clock.
+    pub const fn on_buses(period: Millis<u16>) -> Self {
         NodeTime {
-            leader: TimeLeader::new(period),
+            leader: TimeLeader::on_buses(period),
             follower: Follower::new(),
             followed: TimeQuality::WORST,
             synced_at: 0,
@@ -666,6 +797,9 @@ impl NodeTime {
     /// heartbeat among them, whose unique id it notes.
     ///
     /// A clock that is better than the leader's isn't steered: the node waits to take over with it.
+    ///
+    /// On several buses it gets the first copy of each message, without a stamp, and [NodeTime::receive_copy] then gets
+    /// every copy of a sync.
     pub fn receive(
         &mut self,
         now: DeviceMicros<u64>,
@@ -695,53 +829,89 @@ impl NodeTime {
         }
         self.followed = sync.quality;
         self.synced_at = now.raw();
-        let waits = self.own.is_some()
-            && self
-                .quality(now, clock)
-                .is_some_and(|quality| quality < sync.quality);
-        if let Some(stamp) = stamp
-            && let Some(steer) = self.follower.receive(now, &sync, stamp)
-            && !waits
-        {
-            clock.steer(steer);
+        if let Some(stamp) = stamp {
+            self.follow(0, now, &sync, stamp, clock);
         }
         true
     }
 
-    /// The sync to send now, written into `buf` (8 bytes); `own` as in [TimeLeader::poll]. First give
-    /// [NodeTime::started] what the medium noted.
-    pub fn poll_transmit<'b>(
+    /// Takes the copy of a sync that `bus` brought, the first one too, and steers `clock` by it. `stamp` is when its
+    /// frame started on that bus. Copies of one bus come in their order. One of a node that isn't the leader followed,
+    /// or of another message, is dropped.
+    pub fn receive_copy(
+        &mut self,
+        bus: usize,
+        now: DeviceMicros<u64>,
+        from: Source,
+        stamp: DeviceMicros<u64>,
+        message: &[u8],
+        clock: &mut impl BusClock,
+    ) {
+        if let Source::Node(from) = from
+            && self.follows() == Some(from)
+            && let Some(sync) = wire::read_time_sync(message)
+        {
+            self.follow(bus, now, &sync, stamp, clock);
+        }
+    }
+
+    fn follow(
+        &mut self,
+        bus: usize,
+        now: DeviceMicros<u64>,
+        sync: &TimeSync,
+        stamp: DeviceMicros<u64>,
+        clock: &mut impl BusClock,
+    ) {
+        let waits = self.own.is_some()
+            && self
+                .quality(now, clock)
+                .is_some_and(|quality| quality < sync.quality);
+        if let Some(steer) = self.follower.receive(bus, now, sync, stamp)
+            && !waits
+        {
+            clock.steer(steer);
+        }
+    }
+
+    /// The sync to send now, as each bus has it; `own` as in [TimeLeader::poll_each]. First give [NodeTime::started_on]
+    /// what the buses noted.
+    pub fn poll_each(
         &mut self,
         now: DeviceMicros<u64>,
         own: Option<Candidate>,
         clock: &mut impl BusClock,
-        buf: &'b mut [u8],
-    ) -> Option<SyncOut<'b>> {
+    ) -> Option<SyncsOut<BUSES>> {
         self.own = own;
         let quality = self.quality(now, clock);
-        let sync = self.leader.poll(now, own, quality)?;
+        let syncs = self.leader.poll_each(now, own, quality)?;
+        let first = syncs.first()?;
         if clock.source(now) == Some(TimeSource::Bus)
             && let Some(fit) = &self.follower.fit
         {
             // it carries on the line of the leader that went: its clock coasts no more
-            clock.steer(steer(fit, now.raw(), sync.quality));
+            clock.steer(steer(fit, now.raw(), first.quality));
         }
-        let bytes = buf.get_mut(..wire::TIME_SYNC_LEN)?;
-        bytes.copy_from_slice(&wire::time_sync(&sync));
-        Some(SyncOut {
-            mark: sync.seq.get().value(),
-            bytes,
+        Some(SyncsOut {
+            mark: first.seq.get().value(),
+            bytes: syncs.map(|sync| wire::time_sync(&sync)),
         })
     }
 
-    /// The sync marked `mark` started on the wire at `at`, by the node's controller.
-    pub fn started(&mut self, mark: u8, at: DeviceMicros<u64>, clock: &impl BusClock) {
+    /// The sync marked `mark` started at `at` on the wire of `bus`, by the node's controller there.
+    pub fn started_on(
+        &mut self,
+        bus: usize,
+        mark: u8,
+        at: DeviceMicros<u64>,
+        clock: &impl BusClock,
+    ) {
         if let Some(shared) = clock.line_at(at) {
-            self.leader.started(mark, shared);
+            self.leader.started_on(bus, mark, shared);
         }
     }
 
-    /// When to call [NodeTime::started] and [NodeTime::poll_transmit] next, at the latest.
+    /// When to call [NodeTime::started_on] and [NodeTime::poll_each] next, at the latest.
     pub fn poll_at(&self, now: DeviceMicros<u64>) -> DeviceMicros<u64> {
         self.leader.poll_at(now)
     }

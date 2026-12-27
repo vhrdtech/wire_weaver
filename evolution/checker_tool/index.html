@@ -8155,6 +8155,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#enums-that-run-out-of-numbers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Enums that run out of numbers
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#limitations" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -15205,6 +15216,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#enums-that-run-out-of-numbers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Enums that run out of numbers
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#limitations" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -15523,6 +15545,10 @@ suffix, such as <code>_us</code>, <code>_ms</code>, <code>_hz</code> or <code>_b
 the bare attribute silences every argument, and <code>#[no_unit_hint(poll_hz)]</code> only the ones it names. The reasoned forms
 are <code>#[no_unit_hint = "reason"]</code> and <code>#[no_unit_hint(poll_hz = "reason")]</code>. Under <code>--strict</code>, a bare attribute fails the
 check: writing the reason is a second look at whether a unit fits after all.</p>
+<h2 id="enums-that-run-out-of-numbers">Enums that run out of numbers<a class="headerlink" href="#enums-that-run-out-of-numbers" title="Permanent link">&para;</a></h2>
+<p>The checker warns when a new variant takes the last number of an enum with a fixed-width <code>ww_repr</code>, and adds a note when
+few numbers are left. Neither affects the verdict. <a href="../rules/#the-last-number-of-an-enum">The last number of an enum</a>
+shows how to keep such an enum open, and how <code>#[full_enum("reason")]</code> silences both.</p>
 <h2 id="limitations">Limitations<a class="headerlink" href="#limitations" title="Permanent link">&para;</a></h2>
 <ul>
 <li>The checker sees only what is saved. Keep a <a aria-describedby="vz-card-term-snapshot-dc071b" class="vz-ref vz-term" data-vz-card="vz-card-term-snapshot-dc071b" href="/glossary/#term-snapshot">snapshot</a> of every released version in <code>api_snapshots/</code>.</li>
@@ -15630,7 +15656,7 @@ check: writing the reason is a second look at whether a unit fits after all.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798325644">wire_weaver 0.24.0 · 0c58cba · built 2026-12-26 22:54 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798347676">wire_weaver 0.25.0 · 1a433fd · built 2026-12-27 05:01 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

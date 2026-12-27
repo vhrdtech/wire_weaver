@@ -15506,6 +15506,10 @@ dependency's source (<code>wire_weaver_core::load_dep</code>, <code>dependency_d
 place</a> has the rules.</p>
 <p>Structs, enums and unit markers take <code>#[moved_from(old_crate::path::Name)]</code> too, naming the crate and path a type had
 before it moved or was renamed (<a href="../../evolution/rules_api/#moving-or-renaming-a-type">Moving or renaming a type</a>).</p>
+<p>An enum takes <code>#[full_enum("reason")]</code> when every number of its <code>ww_repr</code> is given out on purpose. The checker then
+doesn't warn that the enum can't get another variant (<a href="../../evolution/rules/#the-last-number-of-an-enum">The last number of an
+enum</a>). The attribute changes neither the Rust type nor its bytes. It
+doesn't compile without a reason or on anything but an enum.</p>
 <h2 id="the-devices-short-name">The device's short name<a class="headerlink" href="#the-devices-short-name" title="Permanent link">&para;</a></h2>
 <p>An application that lists devices of one product names them with a short word and a number: <code>pw0</code> and <code>pw1</code> for two
 Portwright boards. The API root declares that word, the device's short name, so every host uses the same one:</p>
@@ -15646,7 +15650,7 @@ be <code>pub</code>.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798325644">wire_weaver 0.24.0 · 0c58cba · built 2026-12-26 22:54 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798347676">wire_weaver 0.25.0 · 1a433fd · built 2026-12-27 05:01 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

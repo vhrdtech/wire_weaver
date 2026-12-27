@@ -14961,6 +14961,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#holding-a-level-from-the-network" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Holding a level from the network
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#adding-it-to-a-firmware" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -15130,7 +15141,7 @@ client, over either WebSocket or UDP:</p>
   program connect again at once.</li>
 <li>A network client that takes no data for 250 ms is dropped, so that it does not hold up the USB client.</li>
 <li>A client that disconnects makes room for the next one at once. This also holds between WebSocket and UDP.</li>
-<li>A client that is silent for <code>LinkConfig::peer_timeout</code> is dropped. The default is 10 seconds, and a connected client
+<li>A client that is silent for the <strong>peer timeout</strong> (<code>LinkConfig::peer_timeout</code>) is dropped. The default is 10 seconds, and a connected client
   sends a ping every 3 seconds. A client that starts no session within the same time is dropped too.</li>
 </ul>
 <p>Both clients see the same device. For a property, the last write wins. A stream belongs to the client that opened it,
@@ -15145,6 +15156,31 @@ until that client closes it or its link goes down. The firmware keeps this rule 
 </span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="c1">// the link of a client went down: true when the stream was its own</span>
 </span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="kd">let</span><span class="w"> </span><span class="n">was_open</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">log</span><span class="p">.</span><span class="nf">release</span><span class="p">(</span><span class="n">client</span><span class="p">);</span>
 </span></code></pre></div>
+<h2 id="holding-a-level-from-the-network">Holding a level from the network<a class="headerlink" href="#holding-a-level-from-the-network" title="Permanent link">&para;</a></h2>
+<p>A program can hold a level of the API, such as a power supply output, so that the device brings it to a safe state when
+the program is gone. <a href="../../advanced/lifecycle/">When the host goes away</a> explains how. The network client can do this
+when the firmware turns on the feature <code>lifecycle</code> and gives the API server its table of holds:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">server</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">api</span><span class="p">::</span><span class="nf">server</span><span class="p">(</span><span class="n">link_config</span><span class="p">,</span><span class="w"> </span><span class="n">medium</span><span class="p">,</span><span class="w"> </span><span class="n">hub</span><span class="p">,</span><span class="w"> </span><span class="n">sockets</span><span class="p">.</span><span class="n">api</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">addresses</span><span class="p">,</span><span class="w"> </span><span class="n">state</span><span class="p">,</span><span class="w"> </span><span class="n">buffers</span><span class="p">).</span><span class="nf">with_lifecycle</span><span class="p">(</span><span class="o">&amp;</span><span class="no">HOLDS</span><span class="p">);</span>
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="n">server</span><span class="p">.</span><span class="nf">on_device_start</span><span class="p">(</span><span class="n">start</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="n">backend</span><span class="p">).</span><span class="k">await</span><span class="p">;</span>
+</span></code></pre></div>
+<p>Give the same table to the USB server. Call <code>on_device_start</code> and <code>on_going_down</code> on one of the servers only.</p>
+<p>A hold belongs to the program and not to its connection, so two times count separately:</p>
+<ul>
+<li><strong>The hold time</strong> decides when the outputs go to their safe state. It runs with or without a connection, and the
+  peer timeout does not extend it.</li>
+<li>The peer timeout decides when the place of a silent client is free for the next one.</li>
+</ul>
+<p>A program that loses its connection keeps its hold if it connects again within the hold time. How soon it can connect
+depends on how the old connection ended:</p>
+<ul>
+<li>After a disconnect, or after the computer closed the WebSocket, the place is free at once.</li>
+<li>A UDP client takes over from the UDP client before it, even while that one holds a level. The hold stays open for its
+  hold time, and only the program that took it can continue it.</li>
+<li>A WebSocket that ends without a word, for example because the cable was pulled from a device with its own supply,
+  keeps the place until the peer timeout. The program then gets the answer 503. The same is true for a WebSocket after
+  a silent UDP client. If the program must continue its hold in this case, choose a <code>peer_timeout</code> shorter than the
+  hold time, but longer than the 3 seconds between two pings.</li>
+</ul>
 <h2 id="adding-it-to-a-firmware">Adding it to a firmware<a class="headerlink" href="#adding-it-to-a-firmware" title="Permanent link">&para;</a></h2>
 <p>The firmware brings the USB class, such as <code>cdc_ncm</code> of <code>embassy-usb</code>, and the tasks:</p>
 <ol>
@@ -15228,7 +15264,7 @@ variable is set.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798325644">wire_weaver 0.24.0 · 0c58cba · built 2026-12-26 22:54 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798347676">wire_weaver 0.25.0 · 1a433fd · built 2026-12-27 05:01 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

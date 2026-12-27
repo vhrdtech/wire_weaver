@@ -260,23 +260,14 @@ impl<C: BusClock, M: RawMutex, const BUSES: usize, W> Time for TimingOn<'_, C, M
         message: &[u8],
     ) -> bool {
         let now = micros(now);
-        if !self
-            .time
-            .receive(now, from, None, message, &mut self.clock)
-        {
+        if !self.time.receive(now, from, None, message, &mut self.clock) {
             return false;
         }
         while let Some(copy) = self.buses.take_copy() {
             let from = Source::Node(NodeId(UNib32(u32::from(copy.from.get()))));
             let stamp = micros(copy.stamp);
-            self.time.receive_copy(
-                copy.bus,
-                now,
-                from,
-                stamp,
-                &copy.bytes,
-                &mut self.clock,
-            );
+            self.time
+                .receive_copy(copy.bus, now, from, stamp, &copy.bytes, &mut self.clock);
         }
         true
     }

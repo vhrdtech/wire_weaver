@@ -51,7 +51,11 @@ async fn a_leader_on_several_buses_loses_one_and_no_time_jumps() {
                 let what = format!("bus {failed} of {count}, fd {}", world.is_fd);
                 let mut close = vec![&all];
                 let works = single.iter().enumerate();
-                close.extend(works.filter(|(bus, _)| *bus != failed).map(|(_, node)| node));
+                close.extend(
+                    works
+                        .filter(|(bus, _)| *bus != failed)
+                        .map(|(_, node)| node),
+                );
                 leader.nodes[failed].set_connected(false);
                 pass(&world, &leader, 8, &close, &what).await;
                 assert_eq!(all.follows(), Some(node_id(1)), "{what}");

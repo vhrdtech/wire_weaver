@@ -416,7 +416,11 @@ fn two_boards_with_one_id_are_a_conflict_on_several_buses() {
 /// The first controller of a node runs at up to 1 Mbit/s, the second one at up to 500 kbit/s.
 fn on_all_buses() -> NodeConfig<'static> {
     NodeConfig {
-        can_run_at: |rates| [1_000_000, 500_000].iter().all(|max| rates.nominal.get() <= *max),
+        can_run_at: |rates| {
+            [1_000_000, 500_000]
+                .iter()
+                .all(|max| rates.nominal.get() <= *max)
+        },
         ..config(unique_id(7))
     }
 }

@@ -342,9 +342,9 @@ fn on_all<const BUSES: usize>(
                 board, shown, window, tx, rx,
             ))
         }
-        false => tokio::task::spawn_local(serve_all::<CanFraming, BUSES>(
-            board, shown, WINDOW, tx, rx,
-        )),
+        false => {
+            tokio::task::spawn_local(serve_all::<CanFraming, BUSES>(board, shown, WINDOW, tx, rx))
+        }
     }
 }
 

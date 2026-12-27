@@ -98,15 +98,10 @@ longer than a window, run `RedundantCan::run` in a task of its own.
 
 ## Setting up a PC
 
-On a PC, a redundant bus is made of two or more CAN buses, one per cable. Join their names with `+`. Each part is a
-full [bus name](can.md#host-side), so `can0+can1` names two SocketCAN interfaces. `ClientConfig::can` takes such a
-name, and so does `ww`, for example as `--can 'ww_can#0@1M+ww_can#1@1M:16'`.
-
-A program that opens the interfaces itself attaches each of them with `CanBus::attach`, all with the same
-`CanBusConfig`. `CanBus::redundant` then joins them into one ordinary `CanBus`. A `CanInterface` of your own must
-also implement `settled`, which tells that all frames are on the wire, and `take_back`, which drops the waiting ones.
-
-`CanBus::channels` reports the health of every bus.
+On a PC, a redundant bus is made of two or more CAN buses, one channel per bus. Join their names with `+`. Each part is
+a full [bus name](can.md#host-side), so `can0+can1` names two SocketCAN interfaces, and `ww call --can can0+can1:16`
+reaches node 16 over both. [Several channels as one bus](can.md#several-channels-as-one-bus) explains what a PC does
+differently from a node, which interfaces can be channels, and how to read the health of each channel.
 
 ## What happens in a fault
 

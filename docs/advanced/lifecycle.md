@@ -571,6 +571,7 @@ reminder.
 
 ## Where to go next
 
+- [Arming a level through a trait](arming.md) is the same protection with ordinary calls and less flash.
 - [Claims](hub_claims.md) keeps other programs from writing to a level.
 - [Effects](../basic/effects.md) explains `actuate`, `reset`, and `unprotect`.
 - [Staged and timed writes](staged.md) covers the requests that wait on a device, which the end of a hold drops.

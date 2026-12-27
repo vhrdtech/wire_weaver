@@ -860,6 +860,14 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   script that knows `T` with other features doesn't compile, by the type's wire hash. Pointers:
   `wire_weaver::Encoded`, `wire_weaver_core::encode_answers!`, `tests/encoded`, `just answers-budget`,
   `docs/api/constants.md`.
+- 🚧 **SRV-122 Levels armed through the trait `Arming`** — a level that mounts `ww_arming::Arming` is armed, pinged and
+  disarmed with ordinary calls, and the device writes its safe values when the pings stop, with about half the flash of
+  a hold. `ww_device::arming` has the table, one deadline for each level, for async and blocking servers; `send-limit`
+  gives up a write to a host that no longer reads. A level without the trait costs nothing.
+  Missing: arming from the client library, the hub, a firmware client, `ww` and Python; a session kept for an armed
+  program (a hold keeps its one); a snapshot of `ww_arming`, whose wire format is still `w0`.
+  Pointers: `ww_arming`, `ww_device/src/arming.rs`, `wire_weaver_core/src/codegen/server/arming.rs`, `tests/arming`,
+  `docs/advanced/arming.md`.
 - 📋 **SRV-119 Holds into a mounted module** — a hold on a level of a module in a mount slot is refused as not
   supported: the holds stand in front of the dispatcher, which finds the module. Done: such a level can be held, and a
   module that leaves ends the hold.

@@ -266,6 +266,8 @@ check-core:
     @cargo check -p ww_device --features=defmt,embassy-time,timed
     @cargo check -p ww_device --features=defmt,embassy-time,timed,chorus
     @cargo check -p ww_device --features=defmt,embassy-time,timed,chorus,urgent,waiting,lifecycle
+    @cargo check -p ww_device --features=defmt,embassy-time,arming
+    @cargo check -p ww_device --features=defmt,embassy-time,timed,waiting,arming,send-limit
     @cargo check -p ww_device --features=defmt,embassy-net,ws,udp
     # firmware's client: its routes, and a bus node that asks others, on a core without compare-and-swap (CLT-127, CLT-130)
     @cargo check -p ww_device -p ww_stream --features ww_device/client-streams,ww_device/embassy-time,ww_device/defmt,portable-atomic/critical-section --target thumbv6m-none-eabi

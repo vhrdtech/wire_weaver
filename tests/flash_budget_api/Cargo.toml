@@ -20,10 +20,12 @@ ignored = ["ww_keyed", "ww_si"]
 [features]
 default = ["std"]
 # turns no_std off and forwards std to ww_api, ww_keyed and ww_si
-std = ["ww_api/std", "ww_keyed/std", "ww_si/std"]
+std = ["ww_api/std", "ww_arming/std", "ww_keyed/std", "ww_si/std"]
 
 [dependencies]
 ww_api = { workspace = true }
+# mounted in the levels of `ArmedBoard3`
+ww_arming = { workspace = true }
 # KeyEvent of the `Keyed` root's `keys` stream
 ww_keyed = { workspace = true }
 # a `+batched` property's wire form names `ww_si::Timed`; the quantities of `Capable`'s answer

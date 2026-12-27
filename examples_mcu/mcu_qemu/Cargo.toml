@@ -49,6 +49,11 @@ holds-no-values = []
 holds-no-report = []
 holds-small = ["holds-declared", "holds-no-values", "holds-no-report"]
 holds-false = []
+# the board with levels armed through `ww_arming::Arming` (SRV-122) instead; without the property `state`; with a limit
+# on a write to a host that no longer reads
+arming = ["ww_device/arming", "dep:ww_arming"]
+arming-no-state = ["arming"]
+arming-send-limit = ["arming", "ww_device/send-limit"]
 holds-choices = []
 holds-shown = []
 # the async server instead of the blocking one
@@ -113,6 +118,7 @@ counted_stream_api = { path = "../../tests/counted_stream_api", default-features
 bounded_api = { path = "../../tests/bounded_api", default-features = false }
 foc_observe_api = { path = "../../examples/foc_observe_api", default-features = false }
 global_paths_api = { path = "../../tests/global_paths_api", default-features = false, optional = true }
+ww_arming = { path = "../../ww_arming", default-features = false, optional = true }
 flash_budget_api = { path = "../../tests/flash_budget_api", default-features = false }
 # `qemu-global-paths`'s GlobalCompact match case needs a trait with a real ww_global id; ww_timebase is framework (R5)
 ww_timebase = { path = "../../ww_timebase", default-features = false, optional = true }
@@ -619,6 +625,14 @@ bench = false
 [[bin]]
 name = "qemu-flash-holds-board"
 path = "src/bin/flash_holds_board.rs"
+test = false
+doctest = false
+bench = false
+
+# the same board with one blocking server
+[[bin]]
+name = "qemu-flash-holds-board-blocking"
+path = "src/bin/flash_holds_board_blocking.rs"
 test = false
 doctest = false
 bench = false

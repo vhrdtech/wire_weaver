@@ -27,6 +27,7 @@
 //! - [Capable] (SRV-121): [Base] and a call that answers a list of structs with quantities, encoded on every call and from
 //!   bytes made at build time.
 //! - [Board3] / [HeldBoard3] (SRV-118): three such levels in an API that also observes and streams, for two servers.
+//! - [ArmedBoard3] (SRV-122): [HeldBoard3] with the trait `ww_arming::Arming` in each level.
 //!
 //! Every resource of the first four kinds uses the same types, so their serdes is paid once, in [BaseOnly]: the
 //! differences are the dispatcher's own bytes per resource. `Typed*` adds each resource's serdes, `MaxLenBounds*`
@@ -903,6 +904,28 @@ pub trait HeldBoard3 {
     ww_impl!(o0: HeldOutput);
     ww_impl!(o1: HeldOutput);
     ww_impl!(o2: HeldOutput);
+    property!(ro+observe level: i32);
+    stream!(readings: Reading);
+}
+
+/// [HeldOutput] that a program arms through the trait `Arming`.
+#[ww_trait]
+#[lifecycle(hold = required, time = "500 ms")]
+#[effect(actuate)]
+pub trait ArmedOutput {
+    /// Who has the output
+    ww_impl!(arming: ww_arming::Arming);
+    /// Whether the output is on
+    #[safe(false)]
+    property!(rw on: bool);
+}
+
+/// [HeldBoard3] with [ArmedOutput].
+#[ww_api_root]
+pub trait ArmedBoard3 {
+    ww_impl!(o0: ArmedOutput);
+    ww_impl!(o1: ArmedOutput);
+    ww_impl!(o2: ArmedOutput);
     property!(ro+observe level: i32);
     stream!(readings: Reading);
 }

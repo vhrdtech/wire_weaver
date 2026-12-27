@@ -1,6 +1,7 @@
 //! Holds on trait levels (SRV-118), `qemu-flash-holds` built for Cortex-M0+ at `fw-z` and `fw-3`: flash and static
 //! memory of a server with one and with five levels that can be held, over the same server without a declaration. Both
-//! the blocking and the async server.
+//! the blocking and the async server. `qemu-flash-holds-board` is a whole board: three levels in an API that also
+//! observes and streams, served by two async servers.
 //!
 //! A firmware without a declaration leaves the feature `lifecycle` of `ww_device` off, so it has nothing of holds. The
 //! first row says what the feature adds when it is on and no level is declared.
@@ -11,6 +12,7 @@ use std::path::Path;
 
 const PROFILES: [&str; 2] = ["fw-z", "fw-3"];
 const BIN: &str = "qemu-flash-holds";
+const BOARD: &str = "qemu-flash-holds-board";
 /// Levels the larger server has more.
 const EXTRA: i64 = 4;
 
@@ -29,11 +31,11 @@ pub fn run(filter: &Filter, qemu_dir: &Path) -> Res<()> {
             ("sync", "")
         };
         println!("\n{TARGET} (Cortex-M0+), {profile}, {mode}");
-        let size = |features: &str| size(qemu_dir, profile, &format!("{server},{features}"));
+        let size = |features: &str| size(qemu_dir, profile, BIN, &format!("{server},{features}"));
         let none = size("")?;
         let unused = size("holds")?;
         println!(
-            "  {:<46} {:>7} B {:>7} B",
+            "  {:<48} {:>7} B {:>7} B",
             "no declaration, with the feature lifecycle",
             unused.flash - none.flash,
             unused.ram - none.ram
@@ -47,27 +49,43 @@ pub fn run(filter: &Filter, qemu_dir: &Path) -> Res<()> {
         };
         let (flash, ram) = (more(|s| s.flash), more(|s| s.ram));
         println!(
-            "  {:<46} {:>7} B {:>7} B",
+            "  {:<48} {:>7} B {:>7} B",
             "one level that can be held", flash.0, ram.0
         );
         println!(
-            "  {:<46} {:>7} B {:>7} B",
+            "  {:<48} {:>7} B {:>7} B",
             "each level more", flash.1, ram.1
         );
         let no_values = size("holds-declared,holds-no-values")?;
         println!(
-            "  {:<46} {:>7} B {:>7} B",
+            "  {:<48} {:>7} B {:>7} B",
             "room for 64 bytes of the holder's values",
             one.flash - no_values.flash,
             one.ram - no_values.ram
         );
+        if async_ {
+            board(qemu_dir, profile)?;
+        }
     }
     println!("\n  first column flash, second static memory");
     Ok(())
 }
 
-fn size(qemu_dir: &Path, profile: &str, features: &str) -> Res<Size> {
-    let flash = built(qemu_dir, profile, BIN, features)?;
-    let ram = static_memory(&elf(qemu_dir, profile, BIN))?.try_into()?;
+/// Three levels in a server that observes and streams already, over two media.
+fn board(qemu_dir: &Path, profile: &str) -> Res<()> {
+    let none = size(qemu_dir, profile, BOARD, "")?;
+    let held = size(qemu_dir, profile, BOARD, "holds-declared")?;
+    println!(
+        "  {:<48} {:>7} B {:>7} B",
+        "a board: 3 levels, 2 servers, observes, streams",
+        held.flash - none.flash,
+        held.ram - none.ram
+    );
+    Ok(())
+}
+
+fn size(qemu_dir: &Path, profile: &str, bin: &str, features: &str) -> Res<Size> {
+    let flash = built(qemu_dir, profile, bin, features)?;
+    let ram = static_memory(&elf(qemu_dir, profile, bin))?.try_into()?;
     Ok(Size { flash, ram })
 }

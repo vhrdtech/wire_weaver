@@ -546,6 +546,7 @@ dependencies = [
  "cortex-m-semihosting",
  "counted_stream_api",
  "critical-section",
+ "embassy-futures",
  "flash_budget_api",
  "foc_observe_api",
  "global_paths_api",

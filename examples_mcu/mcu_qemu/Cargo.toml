@@ -81,6 +81,8 @@ cortex-m-rt = "0.7"
 cortex-m-semihosting = "0.6"
 panic-semihosting = { version = "0.7", features = ["exit"] }
 static_cell = "2.1"
+# the two servers of qemu-flash-holds-board in one task
+embassy-futures = { version = "0.1", default-features = false }
 critical-section = { version = "1.2", optional = true }
 
 wire_weaver = { path = "../../wire_weaver", default-features = false, features = ["defmt"] }
@@ -569,6 +571,14 @@ bench = false
 [[bin]]
 name = "qemu-flash-holds"
 path = "src/bin/flash_holds.rs"
+test = false
+doctest = false
+bench = false
+
+# the same in a whole board: three levels, observed and streamed, two async servers
+[[bin]]
+name = "qemu-flash-holds-board"
+path = "src/bin/flash_holds_board.rs"
 test = false
 doctest = false
 bench = false

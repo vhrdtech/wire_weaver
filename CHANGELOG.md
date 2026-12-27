@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- **Breaking:** takes exact_units 0.3.0 and ww_base with it; a crate that names exact_units needs 0.3.0 too.
 - A Chorus node on several CAN buses follows the time and passes it to a bus without a leader (TR-49).
 - The book explains redundant CAN, and story `05_two_cables` shows it (TR-49).
 - Constant answers made at build time: firmware links no encoder for them (SRV-121). See `wire_weaver`, `wire_weaver_core`.

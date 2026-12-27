@@ -179,6 +179,7 @@ nav = [
                     "advanced/board_calls_board.md",
                     "advanced/staged.md",
                     "advanced/lifecycle.md",
+                    "advanced/arming.md",
                     { "Effects and the API model" = "api/metadata.md" },
                     "api/claims.md",
                     "api/tracks.md",

@@ -1,6 +1,6 @@
 //! Every row of the table of cancelled frames, and what happens without cancelling.
 
-use crate::station::{COUNTS, Setup, Station, World, ms, run, us};
+use crate::station::{COUNTS, Rule, Setup, Station, World, ms, run, us};
 
 const FAULTY: Setup = Setup {
     tx_queue: 3,
@@ -8,6 +8,8 @@ const FAULTY: Setup = Setup {
     cancels: false,
     stamps: true,
     first_count: 0,
+    rule: Rule::FirstCopy,
+    wrong_on: None,
 };
 
 /// Node 1 sends 0 while its bus 1 is cut, and bus-off or not, then 1..=3 on the others. Bus 1 is back 30 ms later. What node 2 hears.

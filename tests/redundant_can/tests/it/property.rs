@@ -5,7 +5,7 @@ use std::ops::Range;
 use wire_weaver::Priority;
 use ww_can_sim::{Attempt, Bus, Fault, Field};
 
-use crate::station::{Setup, Station, World, ms, run, us};
+use crate::station::{Rule, Setup, Station, WRONG, World, ms, run, us};
 
 /// A small generator (xorshift64*): the same numbers on every PC.
 struct Random(u64);
@@ -161,15 +161,80 @@ async fn with_one_bus_that_works_nothing_is_lost(buses: usize, seeds: Range<u64>
     .await;
 }
 
+/// Two of three buses work for every node, and the controller of the third gives wrong bytes too. A majority passes on
+/// every message once, in order, and with its own bytes.
+async fn two_of_three_outvote_one(rule: Rule, seeds: Range<u64>) {
+    run(async {
+        for seed in seeds {
+            let mut random = Random::new(seed);
+            let world = world(&mut random, 3);
+            let lengths = if world.is_fd { FD_SHORT } else { CLASSIC };
+            let bad = random.below(3) as usize;
+            let nodes = [1, 2, 3].map(|id| {
+                let setup = Setup {
+                    rule,
+                    wrong_on: Some(bad),
+                    ..setup(&mut random)
+                };
+                Station::new(&world, id, setup)
+            });
+            errors_on(&world.buses[bad], seed, 2 + random.below(20));
+            let mut said = [[0; 3]; 3];
+            for _ in 0..100 {
+                for _ in 0..random.below(5) {
+                    let who = random.below(3) as usize;
+                    say(&mut random, &nodes[who], &mut said[who], lengths);
+                }
+                let node = &nodes[random.below(3) as usize].nodes[bad];
+                match random.below(12) {
+                    0 => node.force_bus_off(),
+                    1 | 2 => node.set_connected(false),
+                    3..6 => node.set_connected(true),
+                    _ => {}
+                }
+                world.sleep(us(random.below(3000))).await;
+            }
+            world.sleep(ms(150)).await;
+            for to in &nodes {
+                for (from, said) in nodes.iter().zip(said).filter(|(from, _)| from.id != to.id) {
+                    check(3, seed, to, from, said);
+                }
+            }
+            let differing = |node: &Station| node.health()[bad].rx.differing;
+            assert!(nodes.iter().any(|node| differing(node) > 0), "seed {seed}");
+        }
+    })
+    .await;
+}
+
+/// [with_all_buses_failing_nothing_runs_twice] with a majority of three.
+async fn with_votes_nothing_runs_twice(rule: Rule, seeds: Range<u64>) {
+    with_failing_buses(3, rule, seeds).await;
+}
+
+async fn with_all_buses_failing_nothing_runs_twice(buses: usize, seeds: Range<u64>) {
+    with_failing_buses(buses, Rule::FirstCopy, seeds).await;
+}
+
 /// Any node loses any bus at any time. Every message is delivered at most once and in order, and what a node misses
 /// shows: a gap in the counts, a late frame or a failed send.
-async fn with_all_buses_failing_nothing_runs_twice(buses: usize, seeds: Range<u64>) {
+///
+/// With [Rule::Stop] one controller of each node gives wrong bytes too, and none are delivered.
+async fn with_failing_buses(buses: usize, rule: Rule, seeds: Range<u64>) {
     run(async {
         for seed in seeds {
             let mut random = Random::new(seed);
             let world = world(&mut random, buses);
             let lengths = if world.is_fd { FD } else { CLASSIC };
-            let nodes = [1, 2, 3].map(|id| Station::new(&world, id, setup(&mut random)));
+            let nodes = [1, 2, 3].map(|id| {
+                let setup = setup(&mut random);
+                let setup = Setup {
+                    rule,
+                    wrong_on: (rule == Rule::Stop).then_some(usize::from(id) - 1),
+                    ..setup
+                };
+                Station::new(&world, id, setup)
+            });
             for (bus, on) in world.buses.iter().enumerate() {
                 errors_on(on, seed ^ (bus as u64) << 32, 2 + random.below(20));
             }
@@ -215,6 +280,7 @@ async fn with_all_buses_failing_nothing_runs_twice(buses: usize, seeds: Range<u6
                             "{buses} buses, seed {seed}: {} from {}: {heard:?}",
                             to.id, from.id
                         );
+                        assert!(!heard.contains(&WRONG), "seed {seed}: wrong bytes");
                         lost += usize::from(said) - heard.len();
                     }
                 }
@@ -232,7 +298,7 @@ async fn with_all_buses_failing_nothing_runs_twice(buses: usize, seeds: Range<u6
 
 /// A test for each number of buses and part of the seeds, so that they run beside each other.
 macro_rules! seeds {
-    ($($name:ident: $test:ident($buses:literal, $seeds:expr);)*) => {$(
+    ($($name:ident: $test:ident($buses:expr, $seeds:expr);)*) => {$(
         #[tokio::test(start_paused = true)]
         async fn $name() {
             $test($buses, $seeds).await;
@@ -249,6 +315,13 @@ seeds! {
     one_of_three_works_2: with_one_bus_that_works_nothing_is_lost(3, 35..70);
     one_of_three_works_3: with_one_bus_that_works_nothing_is_lost(3, 70..105);
     one_of_three_works_4: with_one_bus_that_works_nothing_is_lost(3, 105..140);
+    two_outvote_one_1: two_of_three_outvote_one(Rule::Stop, 2000..2030);
+    two_outvote_one_2: two_of_three_outvote_one(Rule::Stop, 2030..2060);
+    two_outvote_one_3: two_of_three_outvote_one(Rule::GoOn, 2060..2090);
+    votes_while_all_fail_1: with_votes_nothing_runs_twice(Rule::Stop, 3000..3025);
+    votes_while_all_fail_2: with_votes_nothing_runs_twice(Rule::Stop, 3025..3050);
+    votes_while_all_fail_3: with_votes_nothing_runs_twice(Rule::GoOn, 3050..3075);
+    votes_while_all_fail_4: with_votes_nothing_runs_twice(Rule::GoOn, 3075..3100);
     all_of_two_fail_1: with_all_buses_failing_nothing_runs_twice(2, 1000..1025);
     all_of_two_fail_2: with_all_buses_failing_nothing_runs_twice(2, 1025..1050);
     all_of_two_fail_3: with_all_buses_failing_nothing_runs_twice(2, 1050..1075);

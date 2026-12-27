@@ -11,8 +11,10 @@ use tokio::sync::{Notify, mpsc};
 use wire_weaver::Priority;
 use ww_can_sim::{BitRate, Bus, BusConfig, Crystal, Driver, Node, NodeConfig};
 use ww_device::can::mutex::NoopRawMutex;
-use ww_device::can::redundant::{BusHealth, CopyWindow, RedundantCan};
-use ww_device::can::{CanRx, CanTx};
+use ww_device::can::redundant::{
+    BusHealth, CopyWindow, FirstCopy, GoOn, Majority, PassRule, RedundantCan, Stop,
+};
+use ww_device::can::{CanRx, CanRxFrame, CanTx};
 use ww_framer::can::CanHeadBits;
 use ww_link::can::{ALL, CanNodeId, CanReceiver, CanTransmitter};
 use ww_link::{CanFdFraming, CanForm, CanFraming};
@@ -90,6 +92,19 @@ pub struct Got {
     pub number: u16,
 }
 
+/// The number of a message with wrong bytes.
+pub const WRONG: u16 = u16::MAX;
+
+/// When a node passes a frame on.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum Rule {
+    FirstCopy,
+    /// A majority, and the last bus alone goes on
+    GoOn,
+    /// A majority, and the last bus alone passes nothing on
+    Stop,
+}
+
 /// What a node is like.
 #[derive(Copy, Clone, Debug)]
 pub struct Setup {
@@ -101,6 +116,9 @@ pub struct Setup {
     pub stamps: bool,
     /// Its first counts.
     pub first_count: u8,
+    pub rule: Rule,
+    /// The controller of this bus gives every third frame with a wrong byte.
+    pub wrong_on: Option<usize>,
 }
 
 impl Default for Setup {
@@ -111,6 +129,8 @@ impl Default for Setup {
             cancels: true,
             stamps: true,
             first_count: 0,
+            rule: Rule::FirstCopy,
+            wrong_on: None,
         }
     }
 }
@@ -169,6 +189,33 @@ struct Shared {
     link: Rc<Cell<(u32, u32)>>,
 }
 
+/// The bytes of a message after its number.
+const FILL: u8 = 0xA5;
+
+/// A driver whose controller may damage received bytes after it checked the CRC.
+struct Receiver {
+    driver: Driver,
+    is_faulty: bool,
+    frames: usize,
+}
+
+impl CanRx for Receiver {
+    type Error = std::convert::Infallible;
+
+    async fn receive(&mut self, buf: &mut [u8]) -> Result<CanRxFrame, Self::Error> {
+        let frame = self.driver.receive(buf).await?;
+        self.frames += 1;
+        if self.is_faulty && self.frames.is_multiple_of(3) {
+            buf[self.frames % frame.len] ^= 1 << (self.frames % 8);
+        }
+        Ok(frame)
+    }
+
+    fn take_rx_overflows(&mut self) -> u32 {
+        self.driver.take_rx_overflows()
+    }
+}
+
 async fn receive<F: CanForm>(own: u8, mut rx: impl CanRx, shared: Shared) {
     let own = CanNodeId::new(own).unwrap();
     let mut link = CanReceiver::<64, 8, F>::new(own);
@@ -181,10 +228,14 @@ async fn receive<F: CanForm>(own: u8, mut rx: impl CanRx, shared: Shared) {
             panic!("a simulated driver doesn't fail");
         };
         if let Some(delivery) = link.receive(frame.id, frame.extended, frame.len) {
+            let is_right = buf[2..frame.len].iter().all(|byte| *byte == FILL);
             shared.got.borrow_mut().push(Got {
                 from: delivery.sender.source.get(),
                 priority: delivery.priority,
-                number: u16::from_le_bytes([buf[0], buf[1]]),
+                number: match is_right {
+                    true => u16::from_le_bytes([buf[0], buf[1]]),
+                    false => WRONG,
+                },
             });
         }
         let stats = link.stats();
@@ -203,7 +254,7 @@ async fn send<F: CanForm>(
     let counts = ww_link::can::TxCounts::starting_at([first_count; 8]);
     let mut link = CanTransmitter::<F>::with_counts(own, counts);
     while let Some(order) = orders.recv().await {
-        let mut data = [0xA5; 64];
+        let mut data = [FILL; 64];
         data[..2].copy_from_slice(&order.number.to_le_bytes());
         let id = link.next_id(ALL, CanHeadBits::default(), order.priority);
         let started = tokio::time::Instant::now();
@@ -249,6 +300,7 @@ impl Station {
             first_count: setup.first_count,
             orders: taken,
             shared: shared.clone(),
+            wrong_on: setup.wrong_on,
         };
         let crystal = Crystal::new(&world.buses[0], ms(7), 0);
         let driver = |node: &Node| {
@@ -267,8 +319,15 @@ impl Station {
                 let (tx, rx) = (driver(node), driver(node));
                 (tokio::task::spawn_local(halves.run(tx, rx)), None)
             }
-            [a, b] => redundant([a, b], driver, crystal.clone(), halves),
-            [a, b, c] => redundant([a, b, c], driver, crystal.clone(), halves),
+            [a, b] => redundant::<2, FirstCopy>([a, b], driver, crystal.clone(), halves),
+            [a, b, c] => {
+                let redundant = match setup.rule {
+                    Rule::FirstCopy => redundant::<3, FirstCopy>,
+                    Rule::GoOn => redundant::<3, Majority<GoOn>>,
+                    Rule::Stop => redundant::<3, Majority<Stop>>,
+                };
+                redundant([a, b, c], driver, crystal.clone(), halves)
+            }
             _ => panic!("1 to 3 buses"),
         };
         Station {
@@ -336,6 +395,7 @@ struct Halves {
     first_count: u8,
     orders: mpsc::UnboundedReceiver<Order>,
     shared: Shared,
+    wrong_on: Option<usize>,
 }
 
 impl Halves {
@@ -358,7 +418,7 @@ type Task = tokio::task::JoinHandle<()>;
 type Health = Box<dyn Fn() -> Vec<BusHealth>>;
 
 /// Starts a node on `BUSES` buses.
-fn redundant<const BUSES: usize>(
+fn redundant<const BUSES: usize, V: PassRule + 'static>(
     nodes: [&Node; BUSES],
     driver: impl Fn(&Node) -> Driver,
     crystal: Crystal,
@@ -369,10 +429,14 @@ fn redundant<const BUSES: usize>(
         false => WINDOW,
     };
     let can = Rc::new(Can::new(nodes.map(&driver), crystal, window));
-    let receivers = nodes.map(&driver);
+    let receivers = std::array::from_fn(|bus| Receiver {
+        driver: driver(nodes[bus]),
+        is_faulty: halves.wrong_on == Some(bus),
+        frames: 0,
+    });
     let kept = can.clone();
     let task = tokio::task::spawn_local(async move {
-        let (tx, rx) = can.split::<_, 63, 64>(receivers);
+        let (tx, rx) = can.split_voting::<V, _, 63, 64>(receivers);
         halves.run(tx, rx).await;
     });
     (task, Some(Box::new(move || kept.health().to_vec())))

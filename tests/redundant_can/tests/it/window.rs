@@ -1,4 +1,4 @@
-//! Another window, for another bit rate, while frames are in flight.
+//! Another window, for another bit rate, while frames are in flight, and frames with bytes of their own on each bus.
 
 use std::cell::RefCell;
 use std::future::Future;
@@ -9,8 +9,8 @@ use embassy_futures::select::select;
 use wire_weaver::Priority;
 use ww_can_sim::{BitRate, Bus, BusConfig, Crystal, Driver, Node, NodeConfig};
 use ww_device::can::mutex::NoopRawMutex;
-use ww_device::can::redundant::{CopyWindow, RedundantCan};
-use ww_device::can::{CanRx, CanTx};
+use ww_device::can::redundant::{CopyWindow, Majority, OwnBytes, RedundantCan, Stop};
+use ww_device::can::{CanRx, CanRxFrame, CanTx, TxStamp};
 use ww_framer::can::CanHeadBits;
 use ww_link::CanFraming;
 use ww_link::can::{ALL, CanNodeId, CanTransmitter};
@@ -253,6 +253,63 @@ async fn marks_are_dropped_without_own_bytes() {
                 .iter_mut()
                 .all(|driver| driver.take_tx_stamp().is_none())
         );
+    })
+    .await;
+}
+
+/// Each bus gets its number in a marked frame. Received copies may differ or not.
+struct Numbered {
+    may_differ: bool,
+}
+
+impl<const BUSES: usize> OwnBytes<BUSES> for Numbered {
+    const USED: bool = true;
+
+    fn fill(&self, bus: usize, mark: u8, data: &mut [u8]) {
+        data[1] = mark + bus as u8;
+    }
+
+    fn started(&self, _bus: usize, _stamp: TxStamp) {}
+
+    fn received(&self, _bus: usize, _frame: &CanRxFrame, _data: &[u8]) -> bool {
+        self.may_differ
+    }
+}
+
+/// How often a frame is passed on by a majority when its copies are numbered.
+async fn numbered_copies_passed(may_differ: bool) -> usize {
+    let [from, to] = [Setting::<3>::new(true), Setting::<3>::new(true)];
+    let to = Setting {
+        nodes: from.others.clone(),
+        ..to
+    };
+    let sender = from.can().with_own_bytes(Numbered { may_differ });
+    let (mut tx, _) = sender.split::<_, 63, 8>(from.drivers());
+    let receiver = to.can().with_own_bytes(Numbered { may_differ });
+    let (_, mut rx) = receiver.split_voting::<Majority<Stop>, _, 63, 8>(to.drivers());
+    let mut passed = 0;
+    let receive = async {
+        let mut buf = [0; 8];
+        loop {
+            rx.receive(&mut buf).await.expect("the driver doesn't fail");
+            passed += 1;
+        }
+    };
+    let send = async {
+        tx.send(next_id(&mut link()), &[1, 0], Some(5))
+            .await
+            .unwrap();
+        from.buses[0].sleep(ms(5)).await;
+    };
+    select(receive, send).await;
+    passed
+}
+
+#[tokio::test(start_paused = true)]
+async fn no_vote_is_taken_on_copies_that_differ_by_design() {
+    run(async {
+        assert_eq!(numbered_copies_passed(true).await, 1);
+        assert_eq!(numbered_copies_passed(false).await, 0);
     })
     .await;
 }

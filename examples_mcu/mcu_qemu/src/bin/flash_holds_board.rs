@@ -1,6 +1,6 @@
 //! Flash and static memory of holds (SRV-118) in the firmware of a whole board: an API with three outputs that also
 //! observes and streams, and two async servers in one task, each on a medium of its own. The levels can be held with
-//! the feature `holds-declared`; weighed over the same board without it: `fw_budget --holds`. Built only, never run:
+//! the feature `holds-declared`, or armed through the trait `Arming` (SRV-122) with `arming`; weighed over the same board without it: `fw_budget --holds`. Built only, never run:
 //! the packets and the clock are opaque, so nothing of the servers is dropped.
 #![no_main]
 #![no_std]
@@ -50,6 +50,10 @@ static HOLDS: ww_device::lifecycle::Holds<
         )
     },
 > = ww_device::lifecycle::Holds::new();
+
+#[cfg(feature = "arming")]
+static HOLDS: ww_device::arming::Arms<{ api_impl::PLACES }> =
+    ww_device::arming::Arms::new(&api_impl::ARMING);
 
 /// Gives the table what a person chose for the levels, as a firmware does with the choices in its flash.
 #[cfg(feature = "holds-choices")]
@@ -113,7 +117,11 @@ mod api_impl {
         medium = "u8",
         holds = false,
     );
-    #[cfg(not(any(feature = "holds-declared", feature = "holds-false")))]
+    #[cfg(not(any(
+        feature = "holds-declared",
+        feature = "holds-false",
+        feature = "arming"
+    )))]
     wire_weaver::ww_codegen!(
         flash_budget_api :: Board3 for super::Board,
         server = true, no_alloc = true, use_async = true,
@@ -130,6 +138,25 @@ mod api_impl {
         property_model = "_=get_set",
         introspect = "no_docs",
         medium = "u8",
+    );
+    #[cfg(all(feature = "arming", not(feature = "arming-no-state")))]
+    wire_weaver::ww_codegen!(
+        flash_budget_api :: ArmedBoard3 for super::Board,
+        server = true, no_alloc = true, use_async = true,
+        handler_model = "_=sync",
+        property_model = "_=get_set",
+        introspect = "no_docs",
+        medium = "u8",
+    );
+    #[cfg(feature = "arming-no-state")]
+    wire_weaver::ww_codegen!(
+        flash_budget_api :: ArmedBoard3 for super::Board,
+        server = true, no_alloc = true, use_async = true,
+        handler_model = "_=sync",
+        property_model = "_=get_set",
+        introspect = "no_docs",
+        medium = "u8",
+        omit = ["o0.arming.state", "o1.arming.state", "o2.arming.state"],
     );
 }
 
@@ -186,9 +213,14 @@ impl Board {
         self.observe
     }
 
-    #[cfg(feature = "holds-declared")]
+    #[cfg(any(feature = "holds-declared", feature = "arming"))]
     fn lifecycle_gate(&self) -> &wire_weaver::lifecycle::Gate {
         HOLDS.gate()
+    }
+
+    #[cfg(all(feature = "arming", not(feature = "arming-no-state")))]
+    fn arming(&self) -> &ww_device::arming::Arms<{ api_impl::PLACES }> {
+        &HOLDS
     }
 }
 
@@ -212,7 +244,7 @@ impl WireWeaverAsyncApiBackend for Board {
         flash_budget_api::FLOOR_FULL_GID
     }
 
-    #[cfg(feature = "holds-declared")]
+    #[cfg(any(feature = "holds-declared", feature = "arming"))]
     fn levels(&mut self) -> Option<&mut dyn wire_weaver::lifecycle::Levels> {
         Some(self)
     }
@@ -317,6 +349,10 @@ macro_rules! server {
         .with_medium($medium);
         #[cfg(feature = "holds-declared")]
         let server = server.with_lifecycle(&HOLDS);
+        #[cfg(feature = "arming")]
+        let server = server.with_arming(&HOLDS);
+        #[cfg(feature = "arming-send-limit")]
+        let server = server.with_send_limit(core::time::Duration::from_millis(100));
         server
     }};
 }
@@ -328,7 +364,7 @@ async fn serve() {
     };
     let mut a = server!(0);
     let mut b = server!(1);
-    #[cfg(feature = "holds-declared")]
+    #[cfg(any(feature = "holds-declared", feature = "arming"))]
     {
         use wire_weaver::lifecycle::{ResetCause, Start};
         let start = Start {

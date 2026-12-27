@@ -419,6 +419,7 @@ name = "flash_budget_api"
 version = "0.1.0"
 dependencies = [
  "ww_api",
+ "ww_arming",
  "ww_keyed",
  "ww_si",
 ]
@@ -556,6 +557,7 @@ dependencies = [
  "staged_api",
  "static_cell",
  "wire_weaver",
+ "ww_arming",
  "ww_chorus",
  "ww_client_core",
  "ww_client_server",
@@ -1139,6 +1141,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "ww_arming"
+version = "0.1.0"
+dependencies = [
+ "ww_api",
+ "ww_si",
+]
+
+[[package]]
 name = "ww_chorus"
 version = "0.1.0"
 dependencies = [
@@ -1210,6 +1220,7 @@ dependencies = [
  "embassy-sync",
  "shrink_wrap",
  "wire_weaver",
+ "ww_arming",
  "ww_chorus",
  "ww_client_core",
  "ww_client_server",

@@ -47,7 +47,7 @@ backend holds.
 connection a backend of its own, and all backends share one queue.</figcaption>
 </figure>
 
-The job queue's shared state is [`Queue`]: the jobs, whether the printer is paused, and which connections hold the
+The job queue's shared state is [`job_queue::Queue`]: the jobs, whether the printer is paused, and which connections hold the
 queue. Its two `Fanout`s carry news to every connection, as [Sending without being asked](service_pushing.md)
 explains:
 

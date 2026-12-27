@@ -1808,7 +1808,7 @@ dependencies = [
 
 [[package]]
 name = "wire_weaver"
-version = "0.27.1"
+version = "0.27.2"
 dependencies = [
  "critical-section",
  "defmt 1.1.1",
@@ -1823,7 +1823,7 @@ dependencies = [
 
 [[package]]
 name = "wire_weaver_core"
-version = "0.27.1"
+version = "0.27.2"
 dependencies = [
  "anyhow",
  "cargo_toml",
@@ -1846,7 +1846,7 @@ dependencies = [
 
 [[package]]
 name = "wire_weaver_derive"
-version = "0.27.1"
+version = "0.27.2"
 dependencies = [
  "anyhow",
  "cargo_toml",
@@ -1877,7 +1877,7 @@ dependencies = [
 
 [[package]]
 name = "ww_api"
-version = "0.27.1"
+version = "0.27.2"
 dependencies = [
  "defmt 1.1.1",
  "exact_units",
@@ -1889,7 +1889,7 @@ dependencies = [
 
 [[package]]
 name = "ww_client_core"
-version = "0.27.1"
+version = "0.27.2"
 dependencies = [
  "defmt 1.1.1",
  "ww_client_server",
@@ -1916,7 +1916,7 @@ dependencies = [
 
 [[package]]
 name = "ww_device"
-version = "0.27.1"
+version = "0.27.2"
 dependencies = [
  "defmt 1.1.1",
  "embassy-futures",
@@ -1945,7 +1945,7 @@ dependencies = [
 
 [[package]]
 name = "ww_framer"
-version = "0.27.1"
+version = "0.27.2"
 dependencies = [
  "defmt 1.1.1",
  "shrink_wrap",
@@ -1964,7 +1964,7 @@ dependencies = [
 
 [[package]]
 name = "ww_link"
-version = "0.27.1"
+version = "0.27.2"
 dependencies = [
  "defmt 1.1.1",
  "shrink_wrap",
@@ -2008,7 +2008,7 @@ dependencies = [
 
 [[package]]
 name = "ww_settings"
-version = "0.27.1"
+version = "0.27.2"
 dependencies = [
  "defmt 1.1.1",
  "embedded-storage-async",
@@ -2019,7 +2019,7 @@ dependencies = [
 
 [[package]]
 name = "ww_settings_derive"
-version = "0.27.1"
+version = "0.27.2"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -2040,7 +2040,7 @@ dependencies = [
 
 [[package]]
 name = "ww_snapshots"
-version = "0.27.1"
+version = "0.27.2"
 dependencies = [
  "anyhow",
  "elsa",

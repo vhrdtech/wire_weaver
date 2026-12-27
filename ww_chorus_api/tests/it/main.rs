@@ -2,8 +2,10 @@
 
 use ww_api::prelude::*;
 use ww_chorus_api::{
-    ApiHashBits, GroupId, Membership, NodeInfo, NodeInfoOwned, Rank, UidHash, UniqueId,
+    ApiHashBits, CanFrameId, GroupId, LongestWait, Membership, NodeInfo, NodeInfoOwned,
+    PriorityWaits, PriorityWaitsOwned, Rank, UidHash, UniqueId, WaitBucket,
 };
+use ww_si::{Count, Micros};
 
 #[test]
 fn the_uid_hash_is_fnv1a_folded() {
@@ -73,4 +75,36 @@ fn a_node_without_a_serial_shows_its_unique_id() {
         assert_eq!(owned.serial.as_deref(), serial);
         assert_eq!(owned.serial_text(), "a5".repeat(16));
     }
+}
+
+#[test]
+fn priority_waits_read_back() {
+    let bucket = |from, frames| WaitBucket {
+        from: Micros::new(UNib32(from)),
+        frames: Count::new(UNib32(frames)),
+    };
+    let before = [bucket(0, 1200)];
+    let in_controller = [bucket(0, 3), bucket(64, 1190), bucket(131_072, 7)];
+    let id = CanFrameId::from_raw(0x16C0_2043);
+    assert_eq!((id.0, id.to_raw()), ([0x16, 0xC0, 0x20, 0x43], 0x16C0_2043));
+    let waits = PriorityWaits {
+        started: Count::new(UNib32(1200)),
+        never_sent: Count::new(UNib32(2)),
+        events_lost: Count::new(UNib32(0)),
+        longest: Some(LongestWait {
+            id,
+            before: Micros::new(UNib32(12)),
+            in_controller: Micros::new(UNib32(200_000)),
+        }),
+        before: RefVec::Slice { slice: &before },
+        in_controller: RefVec::Slice {
+            slice: &in_controller,
+        },
+    };
+    let mut buf = [0u8; 128];
+    let bytes = waits.to_ww_bytes(&mut buf).unwrap().to_vec();
+    assert_eq!(PriorityWaits::from_ww_bytes(&bytes).unwrap(), waits);
+    let owned = PriorityWaitsOwned::from_ww_bytes_owned(&bytes).unwrap();
+    assert_eq!(owned.in_controller, in_controller.to_vec());
+    assert_eq!(owned.longest, waits.longest);
 }

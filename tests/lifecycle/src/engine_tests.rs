@@ -30,7 +30,7 @@ use ww_client_server::timed::{AtQueue, SharedTime};
 use ww_client_server::util::{Reply, read_reply, ser_err_event};
 use ww_client_server::{Event, EventKind, PathKind, Request, RequestKind, ResourceIndex, err_seq};
 use ww_device::chorus::{BusMedium, BusRequests, NoChorus};
-use ww_device::lifecycle::{HoldTable, Holds, WithHolds};
+use ww_device::lifecycle::{FAILED_LEN, HoldTable, Holds, SERVERS_MAX, WithHolds};
 use ww_device::timed::{NoTimed, TimedRequests};
 use ww_device::ww_link::can::CanNodeId;
 use ww_device::ww_link::{DisconnectReason, Hello, Kind, LinkSetup, Message, Role, UsbFraming};
@@ -46,7 +46,15 @@ mod stuck;
 mod waiting;
 
 const PLACES: usize = 4;
-type TestHolds = Holds<PLACES, 24>;
+/// The features of this crate build the tests with a table that leaves parts out: all else stays as it is.
+const OWN_VALUES: bool = cfg!(not(feature = "no-own-values"));
+const REPORT: bool = cfg!(not(feature = "no-report"));
+type TestHolds = Holds<
+    PLACES,
+    { if OWN_VALUES { 24 } else { 0 } },
+    SERVERS_MAX,
+    { if REPORT { FAILED_LEN } else { 0 } },
+>;
 
 const BRIDGE: Place = place(0);
 const MOTOR: Place = place(1);
@@ -704,6 +712,18 @@ where
         self.hold(host, at, &op)
     }
 
+    /// Gives the level at `at` values of the program `token`, unless the table has none of them.
+    #[track_caller]
+    fn keep(&mut self, at: &[u32], token: u64, writes: &[(&[u32], &[u8])]) {
+        let answer = self.values(1, at, token, writes);
+        if OWN_VALUES {
+            assert_eq!(answer.kept().kept.get().0 as usize, writes.len());
+        } else {
+            let error = answer.refused_at(err_seq::HOLD_LEVEL);
+            assert!(error.contains("NotSupported"), "{error}");
+        }
+    }
+
     fn describe(&mut self, host: u8, at: &[u32]) -> HoldDescriptionOwned {
         let bytes = self.hold(host, at, &HoldOp::Describe).ran();
         HoldDescriptionOwned::from_ww_bytes_owned(&bytes).unwrap()
@@ -788,6 +808,12 @@ impl Answer {
     }
 }
 
+/// `own` lines, those of the holder's own values, between the lines `before` and `after`.
+fn with_own<'l>(before: &[&'l str], own: &[&'l str], after: &[&'l str]) -> Vec<&'l str> {
+    let own = if OWN_VALUES { own } else { &[] };
+    [before, own, after].concat()
+}
+
 fn indices(path: &[u32]) -> Vec<ResourceIndex> {
     path.iter()
         .map(|id| ResourceIndex::new(UNib32(*id)))
@@ -836,7 +862,7 @@ fn a_closed_hold_writes_the_declared_values_children_first() {
     let mut device = device();
     assert!(device.connect(1));
     assert_eq!(device.take(1, MOTOR_AT, A, "bench").granted(), 500);
-    device.values(1, MOTOR_AT, A, &[(&[2], &[7])]).kept();
+    device.keep(MOTOR_AT, A, &[(&[2], &[7])]);
     let (_, ended) = device.end(1, MOTOR_AT, A, HoldEnd::Closed).state();
     let ended = ended.expect("it ended");
     assert_eq!(
@@ -865,7 +891,7 @@ fn a_silent_holder_is_lost_when_its_time_is_over() {
     device.connect(1);
     device.take(1, MOTOR_AT, A, "bench").granted();
     let own: &[(&[u32], &[u8])] = &[(&[0], &[5]), (&[2], &[7])];
-    assert_eq!(device.values(1, MOTOR_AT, A, own).kept().kept.get().0, 2);
+    device.keep(MOTOR_AT, A, own);
     for _ in 0..3 {
         device.advance(400);
         assert!(device.feed(1, MOTOR_AT, A).held());
@@ -875,17 +901,12 @@ fn a_silent_holder_is_lost_when_its_time_is_over() {
     device.advance(1);
     assert_eq!(
         device.board.take_log(),
-        [
-            "forget 0",
-            "forget 1",
-            "set [0, 1, 0]=0",
-            "step Lost",
-            // its own values, then the declared ones, which win
-            "set [0, 0]=5",
-            "set [0, 2]=7",
-            "set [0, 0]=0",
-            "set [0, 2]=1"
-        ]
+        // its own values, then the declared ones, which win
+        with_own(
+            &["forget 0", "forget 1", "set [0, 1, 0]=0", "step Lost"],
+            &["set [0, 0]=5", "set [0, 2]=7"],
+            &["set [0, 0]=0", "set [0, 2]=1"]
+        )
     );
     let record = device.last(1, MOTOR_AT);
     assert_eq!(
@@ -901,17 +922,16 @@ fn a_holder_told_to_be_lost_is_lost_at_once() {
     let mut device = device();
     device.connect(1);
     device.take(1, MOTOR_AT, A, "bench").granted();
-    device.values(1, MOTOR_AT, A, &[(&[2], &[7])]).kept();
+    device.keep(MOTOR_AT, A, &[(&[2], &[7])]);
     let ended = device.end(1, MOTOR_AT, A, HoldEnd::Lost).ended_by();
     assert_eq!(ended, HoldEvent::Lost);
     assert_eq!(
         device.board.writes(),
-        [
-            "set [0, 1, 0]=0",
-            "set [0, 2]=7",
-            "set [0, 0]=0",
-            "set [0, 2]=1"
-        ]
+        with_own(
+            &["set [0, 1, 0]=0"],
+            &["set [0, 2]=7"],
+            &["set [0, 0]=0", "set [0, 2]=1"]
+        )
     );
     // the safe state lies between two holders
     device.connect(2);
@@ -945,7 +965,7 @@ fn a_device_that_goes_down_ends_every_hold_and_stays_closed() {
     device.connect(2);
     device.take(1, MOTOR_AT, A, "bench").granted();
     device.take(2, OUTPUT_AT, B, "other").granted();
-    device.values(1, MOTOR_AT, A, &[(&[2], &[7])]).kept();
+    device.keep(MOTOR_AT, A, &[(&[2], &[7])]);
     finish(restart(&mut device), || panic!("no steps to wait for"));
     let log = device.board.take_log();
     assert!(log.contains(&"step GoingDown(Reboot)".into()), "{log:?}");
@@ -1211,7 +1231,7 @@ fn the_end_of_an_outer_hold_leaves_the_one_inside_it() {
             for at in order {
                 device.take(1, at, A, "bench").granted();
             }
-            device.values(1, BRIDGE_AT, A, &[(&[0], &[6])]).kept();
+            device.keep(BRIDGE_AT, A, &[(&[0], &[6])]);
             device.end(1, MOTOR_AT, A, how).ended_by();
             let log = device.board.take_log();
             assert!(!log.contains(&"forget 0".into()), "{how:?}: {log:?}");
@@ -1230,8 +1250,8 @@ fn the_end_of_an_outer_hold_leaves_the_one_inside_it() {
             // its own end comes at its own time, with the values it kept
             device.board.take_log();
             device.advance(300);
-            let own = ["set [0, 1, 0]=6", "set [0, 1, 0]=0"];
-            assert_eq!(device.board.writes(), own, "{how:?}");
+            let writes = with_own(&[], &["set [0, 1, 0]=6"], &["set [0, 1, 0]=0"]);
+            assert_eq!(device.board.writes(), writes, "{how:?}");
             device.take(2, MOTOR_AT, B, "other").granted();
         }
     }
@@ -1264,9 +1284,9 @@ fn both_holds_lost_at_once_act_once_children_first() {
         for at in order {
             device.take(1, at, A, "bench").granted();
         }
-        device.values(1, BRIDGE_AT, A, &[(&[0], &[6])]).kept();
+        device.keep(BRIDGE_AT, A, &[(&[0], &[6])]);
         device.advance(1000);
-        let own_first = [&["set [0, 1, 0]=6"][..], &MOTOR_LOST[..]].concat();
+        let own_first = with_own(&[], &["set [0, 1, 0]=6"], &MOTOR_LOST);
         assert_eq!(device.board.writes(), own_first);
         assert_eq!(device.feed(1, BRIDGE_AT, A).ended_by(), HoldEvent::Lost);
         assert_eq!(device.feed(1, MOTOR_AT, A).ended_by(), HoldEvent::Lost);
@@ -1320,7 +1340,11 @@ fn only_its_token_feeds_or_ends_a_hold() {
     }
     device
         .values(2, MOTOR_AT, B, &[(&[2], &[7])])
-        .refused_at(err_seq::HOLD_IN_USE);
+        .refused_at(if OWN_VALUES {
+            err_seq::HOLD_IN_USE
+        } else {
+            err_seq::HOLD_LEVEL
+        });
     device.advance(400);
     assert_eq!(device.feed(2, MOTOR_AT, B).state(), (false, None));
     assert!(device.board.take_log().is_empty());
@@ -1416,6 +1440,7 @@ fn a_flood_does_not_keep_a_level_from_its_safe_state() {
     assert_eq!(writes.len(), 500 + MOTOR_LOST.len());
 }
 
+#[cfg(not(feature = "no-own-values"))]
 #[test]
 fn own_values_are_checked_when_they_are_sent() {
     let mut device = device();
@@ -1540,22 +1565,31 @@ fn a_refused_value_is_noted_and_the_rest_written() {
     let mut device = device();
     device.connect(1);
     device.take(1, MOTOR_AT, A, "bench").granted();
-    device.values(1, MOTOR_AT, A, &[(&[0], &[5])]).kept();
+    device.keep(MOTOR_AT, A, &[(&[0], &[5])]);
     device.board.refuses = Some(SPEED);
     device.advance(500);
     assert_eq!(
         device.board.take_log()[3..],
-        [
-            "step Lost",
-            "refuse [0, 0]=5",
-            "refuse [0, 0]=0",
-            "set [0, 2]=1"
-        ]
+        with_own(
+            &["step Lost"],
+            &["refuse [0, 0]=5"],
+            &["refuse [0, 0]=0", "set [0, 2]=1"]
+        )
     );
     let record = device.last(1, MOTOR_AT);
     assert_eq!(record.progress, HoldProgress::Done);
     let failed: Vec<_> = record.failed.iter().map(|write| write.declared).collect();
-    assert_eq!(failed, [false, true]);
+    let both = if OWN_VALUES {
+        &[false, true][..]
+    } else {
+        &[true]
+    };
+    if REPORT {
+        assert_eq!((failed.as_slice(), record.more.get().0), (both, 0));
+    } else {
+        // counted all the same
+        assert_eq!((failed.len(), record.more.get().0), (0, both.len() as u32));
+    }
     for write in &record.failed {
         assert_eq!(write.error.err_seq(), 7);
         let path: Vec<_> = write.path.iter().map(|id| id.get().0).collect();
@@ -1571,6 +1605,10 @@ fn a_level_says_what_it_does_without_its_host() {
     let terms = description.terms.expect("it can be held");
     assert!(terms.required);
     assert_eq!((terms.time.get().0, terms.time_max.get().0), (500, 1000));
+    if !REPORT {
+        assert!(description.values.is_empty());
+        return;
+    }
     let values: Vec<_> = description
         .values
         .iter()

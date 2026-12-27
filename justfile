@@ -29,6 +29,8 @@ test-all:
     just test-lean-server
     # a program with the client's default features reaches a device the hub holds (CLT-39)
     just test-default-client
+    # holds without the holder's own values, without the report, and without both (SRV-118)
+    just test-small-holds
     # the client's CAN backends, SocketCAN and gs_usb, which no workspace member turns on (TR-6)
     cargo nextest run -p wire_weaver_client --features socketcan,gs_usb -E 'test(/can::/)'
     # the client's serial line, which no workspace member turns on (TR-7)
@@ -81,6 +83,12 @@ test-all:
 # credit sink and Ack requests as not supported (SRV-60); alone, since a workspace build turns the features on
 test-lean-server:
     cargo nextest run -p lean_server --run-ignored only
+
+# The tests of holds with the tables a small firmware can choose (SRV-118)
+test-small-holds:
+    cargo nextest run -p lifecycle --features no-own-values
+    cargo nextest run -p lifecycle --features no-report
+    cargo nextest run -p lifecycle --features no-own-values,no-report
 
 # A program built alone with wire_weaver_client's default features reaches a device the hub holds (CLT-39); a
 # workspace build turns the `hub` feature on for it

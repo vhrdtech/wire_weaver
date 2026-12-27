@@ -156,7 +156,9 @@ impl Last {
     }
 }
 
-impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Holds<PLACES, BYTES, SERVERS> {
+impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize, const REPORT: usize>
+    Holds<PLACES, BYTES, SERVERS, REPORT>
+{
     /// The last action of the device, whichever level it was for. `None` when no hold ended since the start and the
     /// device was told of none ([on_device_start](crate::Server::on_device_start)).
     ///

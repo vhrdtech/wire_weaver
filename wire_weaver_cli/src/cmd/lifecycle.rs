@@ -545,14 +545,20 @@ pub fn text(views: &[LevelView]) -> Vec<String> {
                 lines.push(format!("    could not write {}", escape(failed)));
             }
             if last.failed_more > 0 {
-                lines.push(format!(
-                    "    {} other failed writes, which the device does not keep",
-                    last.failed_more
-                ));
+                lines.push(format!("    {}", unnamed_failures(last)));
             }
         }
     }
     lines
+}
+
+/// The failed writes the device only counts: for want of room, or because its firmware has no report of them.
+fn unnamed_failures(last: &LastView) -> String {
+    let other = if last.failed.is_empty() { "" } else { "other " };
+    format!(
+        "{} {other}failed writes, which the device does not name",
+        last.failed_more
+    )
 }
 
 /// One value the device promises for `lost`, and how it went.
@@ -710,6 +716,13 @@ pub async fn test_level(
     if promised.is_empty() && problems.is_empty() {
         bail!("'{name}': nothing to test, no value is declared for lost");
     }
+    if promised.is_empty() {
+        bail!(
+            "'{name}': the device does not describe the values it writes, so nothing can be compared and nothing was \
+             changed. Its firmware may leave the report out to save flash (`REPORT` of `Holds` is 0). {}",
+            problems.join("; ")
+        );
+    }
     let mut sets = vec![];
     for one in set {
         sets.push(resolve_set(&level, &cmd, one).await?);
@@ -814,6 +827,9 @@ pub async fn test_level(
         }
         for failed in &last.failed {
             problems.push(format!("{}: could not write {failed}", node.label()));
+        }
+        if last.failed_more > 0 {
+            problems.push(format!("{}: {}", node.label(), unnamed_failures(&last)));
         }
     }
 

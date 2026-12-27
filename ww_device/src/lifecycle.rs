@@ -104,7 +104,7 @@ mod record;
 mod shown;
 mod with_holds;
 
-use record::{FailedWrite, HoldDescription, HoldRecord, HoldState, RawError};
+use record::{FailedWrite, HoldDescription, HoldRecord, HoldState, Listed, RawError};
 
 use shown::Last;
 pub use shown::{HolderName, LastAction, OpenHold};
@@ -118,7 +118,8 @@ type Micros = ww_client_server::ww_si::Micros<u32>;
 /// Bytes a device keeps of a holder's own values, for each place, unless [Holds] says otherwise.
 pub const VALUES_LEN: usize = 64;
 
-/// Bytes a device keeps of the errors of an action, for each place. What doesn't fit is only counted.
+/// Bytes a device keeps of the errors of an action, for each place, unless [Holds] says otherwise. What doesn't fit is
+/// only counted.
 pub const FAILED_LEN: usize = 48;
 
 /// How long everything a server sends may delay an action altogether: the outputs come first. Only the time inside the
@@ -164,17 +165,28 @@ const OWN_SEQ: u32 = 1;
 
 /// The holds of a device with `PLACES` places (`PLACES` of its generated server) and `BYTES` for the values of each
 /// holder, a `static` of the firmware. `SERVERS` is how many async servers can have it, a blocking one takes no room.
+/// `REPORT` is the bytes kept of the errors of an action, for each place.
+///
+/// Two parts are left out of a small firmware with 0, code and memory alike; a hold is as safe without them. With 0
+/// `BYTES` the device refuses a holder's own values, [HoldRefusal::NotSupported]. With 0 `REPORT` its answer to
+/// `Describe` has neither the values the API declares nor the writes that failed, which are still counted.
+/// [SmallHolds] is a table without both.
 pub struct Holds<
     const PLACES: usize,
     const BYTES: usize = VALUES_LEN,
     const SERVERS: usize = SERVERS_MAX,
+    const REPORT: usize = FAILED_LEN,
 > {
     gate: Gate,
-    table: CriticalSectionMutex<RefCell<Table<PLACES, BYTES, SERVERS>>>,
+    table: CriticalSectionMutex<RefCell<Table<PLACES, BYTES, SERVERS, REPORT>>>,
 }
 
+/// [Holds] for a small firmware: without the holder's own values and without the detailed report.
+pub type SmallHolds<const PLACES: usize, const SERVERS: usize = SERVERS_MAX> =
+    Holds<PLACES, 0, SERVERS, 0>;
+
 /// All zeros at first, so that it takes no flash.
-struct Table<const PLACES: usize, const BYTES: usize, const SERVERS: usize> {
+struct Table<const PLACES: usize, const BYTES: usize, const SERVERS: usize, const REPORT: usize> {
     /// Of the generated server, `None` before the first request for a hold.
     levels: Option<&'static [Level]>,
     /// What each place covers, itself too: worked out when `levels` come
@@ -201,11 +213,11 @@ struct Table<const PLACES: usize, const BYTES: usize, const SERVERS: usize> {
     last: Last,
     /// Counts the holds taken and ended, see [Holds::open_changes]
     open_changes: u32,
-    holds: [Hold<BYTES>; PLACES],
+    holds: [Hold<BYTES, REPORT>; PLACES],
 }
 
 /// The hold of one place, and the last action of it.
-struct Hold<const BYTES: usize> {
+struct Hold<const BYTES: usize, const REPORT: usize> {
     /// What ended it
     event: HoldEvent,
     token: HoldToken,
@@ -245,7 +257,7 @@ struct Hold<const BYTES: usize> {
     values: [u8; BYTES],
     values_len: usize,
     /// The writes that failed, a list of [FailedWrite]
-    failed: [u8; FAILED_LEN],
+    failed: [u8; REPORT],
     failed_len: usize,
     /// Failed writes that are not in `failed`
     failed_more: u32,
@@ -325,11 +337,14 @@ pub enum By {
 
 impl By {
     /// Whether it is an action of this kind, of any server.
-    fn is_kind_of<const BYTES: usize>(self, hold: &Hold<BYTES>) -> bool {
+    fn is_kind_of<const BYTES: usize, const REPORT: usize>(
+        self,
+        hold: &Hold<BYTES, REPORT>,
+    ) -> bool {
         matches!(self, By::Device(_)) == (hold.root == DEVICE)
     }
 
-    fn acts_on<const BYTES: usize>(self, hold: &Hold<BYTES>) -> bool {
+    fn acts_on<const BYTES: usize, const REPORT: usize>(self, hold: &Hold<BYTES, REPORT>) -> bool {
         self.is_kind_of(hold)
             && match self {
                 By::Link(link) => hold.link == link,
@@ -425,7 +440,7 @@ impl Path {
     }
 }
 
-impl<const BYTES: usize> Hold<BYTES> {
+impl<const BYTES: usize, const REPORT: usize> Hold<BYTES, REPORT> {
     /// All zeros, so that a table in a `static` takes no flash.
     const FREE: Self = Hold {
         event: HoldEvent::Closed,
@@ -449,7 +464,7 @@ impl<const BYTES: usize> Hold<BYTES> {
         writing: false,
         values: [0; BYTES],
         values_len: 0,
-        failed: [0; FAILED_LEN],
+        failed: [0; REPORT],
         failed_len: 0,
         failed_more: 0,
     };
@@ -513,6 +528,9 @@ impl<const BYTES: usize> Hold<BYTES> {
     }
 
     fn failed(&self) -> RefVec<'_, FailedWrite<'_>> {
+        if REPORT == 0 {
+            return RefVec::new();
+        }
         match self.failed.get(..self.failed_len) {
             // what was written by `keep_failed`
             Some(bytes) if !bytes.is_empty() => RefVec::from_ww_bytes(bytes).unwrap_or_default(),
@@ -521,7 +539,11 @@ impl<const BYTES: usize> Hold<BYTES> {
     }
 
     fn keep_failed(&mut self, write: &FailedWrite<'_>) {
-        let mut longer = [0; FAILED_LEN];
+        if REPORT == 0 {
+            self.failed_more = self.failed_more.saturating_add(1);
+            return;
+        }
+        let mut longer = [0; REPORT];
         match self.failed_and(write, &mut longer) {
             Ok(len) => {
                 self.failed = longer;
@@ -535,7 +557,7 @@ impl<const BYTES: usize> Hold<BYTES> {
     fn failed_and(
         &self,
         write: &FailedWrite<'_>,
-        buf: &mut [u8; FAILED_LEN],
+        buf: &mut [u8; REPORT],
     ) -> Result<usize, ShrinkWrapError> {
         let mut wr = BufWriter::new(buf);
         let mut list = RefVecBuilder::with_max_len(&mut wr, HELD_ERRORS_MAX)?;
@@ -547,13 +569,13 @@ impl<const BYTES: usize> Hold<BYTES> {
         Ok(wr.finish_and_take()?.len())
     }
 
-    fn record(&self, now: Instant) -> HoldRecord<'_> {
+    fn record(&self, now: Instant) -> HoldRecord<'_, REPORT> {
         HoldRecord {
             event: self.event,
             who: self.who(),
             ago: Millis::new(UVlq32(ago(self.at, now).get())),
             progress: self.progress,
-            failed: self.failed(),
+            failed: Listed(self.failed()),
             more: ItemCount::new(UNib32(self.failed_more)),
         }
     }
@@ -597,7 +619,9 @@ fn left_of(sent: Micros) -> Micros {
     Micros::new(SENDS.get().saturating_sub(sent.get()))
 }
 
-impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Table<PLACES, BYTES, SERVERS> {
+impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize, const REPORT: usize>
+    Table<PLACES, BYTES, SERVERS, REPORT>
+{
     /// Wakes the servers that wait: they work out again when they have something to do.
     fn changed(&mut self) {
         self.changes = self.changes.wrapping_add(1);
@@ -655,7 +679,7 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Table<PLACES
     }
 
     /// The open hold that covers the place.
-    fn holder_of(&self, number: usize) -> Option<&Hold<BYTES>> {
+    fn holder_of(&self, number: usize) -> Option<&Hold<BYTES, REPORT>> {
         let mut over = self.holds.iter().enumerate();
         over.find(|(held, _)| self.open.has(*held) && self.covers(*held, number))
             .map(|(_, hold)| hold)
@@ -777,21 +801,23 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Table<PLACES
     }
 
     /// The hold of the action that began when `ends` were counted, unless another one took its place since.
-    fn acting(&mut self, place: Place, ends: u32) -> Option<&mut Hold<BYTES>> {
+    fn acting(&mut self, place: Place, ends: u32) -> Option<&mut Hold<BYTES, REPORT>> {
         let hold = self.holds.get_mut(place.number())?;
         (self.waits.has(place.number()) && hold.ends == ends).then_some(hold)
     }
 }
 
-impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Default
-    for Holds<PLACES, BYTES, SERVERS>
+impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize, const REPORT: usize> Default
+    for Holds<PLACES, BYTES, SERVERS, REPORT>
 {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Holds<PLACES, BYTES, SERVERS> {
+impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize, const REPORT: usize>
+    Holds<PLACES, BYTES, SERVERS, REPORT>
+{
     /// Nothing held.
     pub const fn new() -> Self {
         const { assert!(PLACES <= PLACES_MAX, "a gate has a bit for each place") };
@@ -848,7 +874,7 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Holds<PLACES
         })
     }
 
-    fn lock<R>(&self, f: impl FnOnce(&mut Table<PLACES, BYTES, SERVERS>) -> R) -> R {
+    fn lock<R>(&self, f: impl FnOnce(&mut Table<PLACES, BYTES, SERVERS, REPORT>) -> R) -> R {
         self.table.lock(|table| f(&mut table.borrow_mut()))
     }
 
@@ -857,7 +883,7 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Holds<PLACES
     /// with this one, in the same action.
     fn end(
         &self,
-        table: &mut Table<PLACES, BYTES, SERVERS>,
+        table: &mut Table<PLACES, BYTES, SERVERS, REPORT>,
         root: usize,
         event: HoldEvent,
         now: Instant,
@@ -933,7 +959,7 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Holds<PLACES
 
     /// Tells the gate what is held and what acts. A place is held until its action is over: a request that would reset
     /// the device waits for the safe state.
-    fn mark(&self, table: &Table<PLACES, BYTES, SERVERS>) {
+    fn mark(&self, table: &Table<PLACES, BYTES, SERVERS, REPORT>) {
         let held = table.covered_by(table.open).with(table.acting);
         let acting = if table.closed {
             Places(u32::MAX)
@@ -1053,6 +1079,9 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Holds<PLACES
         levels: &mut dyn Levels,
         scratch: &'s mut [u8],
     ) -> Result<&'s [u8], ShrinkWrapError> {
+        if BYTES == 0 {
+            return self.ser(Answer::NotSupported, at, scratch);
+        }
         let number = at.spot.number();
         let refusal = self.lock(|table| {
             if table.acting.has(number) {
@@ -1131,6 +1160,9 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Holds<PLACES
         levels: &mut dyn Levels,
         scratch: &'s mut [u8],
     ) -> Result<&'s [u8], ShrinkWrapError> {
+        if REPORT == 0 {
+            return self.ser_description(at, RefVec::new(), scratch);
+        }
         let (scratch, behind) = scratch.split_at_mut(scratch.len() / 2);
         let (list, value) = behind.split_at_mut(behind.len() / 2);
         let values = match declared_values(&at.spot, levels, list, value) {
@@ -1140,6 +1172,15 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Holds<PLACES
                 return ser_err_event(scratch, at.seq, error);
             }
         };
+        self.ser_description(at, values, scratch)
+    }
+
+    fn ser_description<'s>(
+        &self,
+        at: &Asked,
+        values: RefVec<'_, SafeWrite<'_>>,
+        scratch: &'s mut [u8],
+    ) -> Result<&'s [u8], ShrinkWrapError> {
         self.lock(|table| {
             let ms = |time: Millis<u32>| Millis::new(UNib32(time.get()));
             let number = at.spot.number();
@@ -1162,7 +1203,7 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Holds<PLACES
                 last: hold
                     .filter(|_| table.ended.has(number))
                     .map(|hold| hold.record(at.now)),
-                values,
+                values: Listed::<_, REPORT>(values),
             };
             ser_answer(scratch, at.seq, &description)
         })
@@ -1181,7 +1222,7 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Holds<PLACES
                 let time = Millis::new(UNib32(time.get()));
                 return ser_answer(scratch, seq, &HoldGranted { time });
             }
-            Answer::NotHeld => return ser_answer(scratch, seq, &HoldState::NotHeld),
+            Answer::NotHeld => return ser_answer(scratch, seq, &HoldState::<REPORT>::NotHeld),
             Answer::State => {
                 return self.lock(|table| {
                     let number = at.spot.number();
@@ -1284,6 +1325,9 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Holds<PLACES
         at: &Current,
         scratch: &mut [u8],
     ) -> Result<Option<usize>, ShrinkWrapError> {
+        if BYTES == 0 {
+            return Ok(None);
+        }
         self.lock(|table| {
             let number = at.place.number();
             let hold = table.holds.get(number);
@@ -1373,7 +1417,7 @@ struct Asked {
 
 impl Asked {
     /// `hold` got a sign of life.
-    fn fed<const BYTES: usize>(&self, hold: &mut Hold<BYTES>) {
+    fn fed<const BYTES: usize, const REPORT: usize>(&self, hold: &mut Hold<BYTES, REPORT>) {
         hold.sent = Micros::new(0);
         hold.at = self.now;
         hold.link = self.link;
@@ -1620,14 +1664,14 @@ pub struct WriteEnd {
 
 mod private {
     pub trait Table {}
-    impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Table
-        for super::Holds<PLACES, BYTES, SERVERS>
+    impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize, const REPORT: usize> Table
+        for super::Holds<PLACES, BYTES, SERVERS, REPORT>
     {
     }
 }
 
-impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> HoldTable
-    for Holds<PLACES, BYTES, SERVERS>
+impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize, const REPORT: usize> HoldTable
+    for Holds<PLACES, BYTES, SERVERS, REPORT>
 {
     fn join(&self) -> u32 {
         self.lock(|table| {
@@ -1916,6 +1960,9 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> HoldTable
             },
         };
         warn!("a safe value was refused");
+        if REPORT == 0 {
+            return self.wrote(write.place, write.ends, Some((&[], failed)));
+        }
         let path = Request::from_ww_bytes(request).ok();
         let path = path.and_then(|request| Path::of(&request.path_kind));
         let path = path.unwrap_or(Path::EMPTY);

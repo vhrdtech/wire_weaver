@@ -44,6 +44,8 @@ holds = ["ww_device/lifecycle"]
 holds-declared = ["holds"]
 holds-five = []
 holds-no-values = []
+# a table without the holder's own values and without the detailed report
+holds-small = ["holds-declared"]
 # the async server instead of the blocking one
 holds-async = []
 # a Chorus node (CBUS-3): qemu-chorus needs it, qemu-flash-chorus-link is weighed without it and with it

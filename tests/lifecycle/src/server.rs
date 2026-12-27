@@ -6,7 +6,7 @@ use tests_common::TestProcessEventsAsync;
 use wire_weaver::lifecycle::{Gate, Levels, Lifecycle};
 use wire_weaver::prelude::*;
 use ww_client_server::ResourceIndex;
-use ww_device::lifecycle::{HoldTable, Holds};
+use ww_device::lifecycle::{HoldTable, Holds, SmallHolds};
 
 /// Outputs of the supply, as many as can be held.
 pub const OUTPUTS: u8 = 2;
@@ -26,7 +26,17 @@ pub struct Server {
 impl Server {
     /// A device with holds, a new table for each.
     pub fn with_holds() -> Self {
-        let holds: &'static Holds<{ api_impl::PLACES }> = Box::leak(Box::new(Holds::new()));
+        Self::with_table(Box::leak(Box::new(Holds::<{ api_impl::PLACES }>::new())))
+    }
+
+    /// A device whose table leaves out what it can.
+    pub fn with_small_holds() -> Self {
+        Self::with_table(Box::leak(Box::new(
+            SmallHolds::<{ api_impl::PLACES }>::new(),
+        )))
+    }
+
+    fn with_table(holds: &'static dyn HoldTable) -> Self {
         Server {
             holds: Some(holds),
             gate: holds.gate(),

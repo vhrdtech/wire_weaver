@@ -27,7 +27,9 @@ const MESSAGE_LEN_MAX: usize = 256;
 #[cfg(feature = "holds-declared")]
 const SERVERS: usize = 2;
 
-#[cfg(feature = "holds-declared")]
+#[cfg(feature = "holds-small")]
+type Holds = ww_device::lifecycle::SmallHolds<{ api_impl::PLACES }, SERVERS>;
+#[cfg(all(feature = "holds-declared", not(feature = "holds-small")))]
 type Holds = ww_device::lifecycle::Holds<
     { api_impl::PLACES },
     { ww_device::lifecycle::VALUES_LEN },

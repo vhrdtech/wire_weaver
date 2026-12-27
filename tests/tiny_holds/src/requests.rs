@@ -2,11 +2,13 @@
 
 use crate::shape::Shape;
 use wire_weaver::Priority;
-use wire_weaver::shrink_wrap::{RefBox, RefVec, SerializeShrinkWrap, UNib32, UVlq32Backfill};
+use wire_weaver::shrink_wrap::{
+    DeserializeShrinkWrap, RefBox, SerializeShrinkWrap, UNib32, UVlq32Backfill,
+};
 use ww_client_server::builder::{PlainKind, write_request};
 use ww_client_server::hold::{HoldEnd, HoldOp, HoldToken};
 use ww_client_server::util::{Reply, read_reply};
-use ww_client_server::{PathKind, Request, RequestKind, ResourceIndex};
+use ww_client_server::{Request, RequestKind, ResourceIndex};
 use ww_device::ww_link::{Hello, LinkSetup, Message, Role};
 use ww_si::origins::UnixMicros;
 
@@ -82,27 +84,29 @@ pub fn end(token: u64, how: HoldEnd) -> HoldOp<'static> {
     HoldOp::End { token, how }
 }
 
-/// The call of `path` at the time `ms` of the device's clock.
+/// The call of an item at the time `ms` of the device's clock.
 pub fn call_at<S: Shape>(seq: u32, ms: u64, of: Of) -> Vec<u8> {
-    let path = indices(&path::<S>(of));
-    let call = RequestKind::Call {
-        args: wire_weaver::shrink_wrap::tail_bytes::TailBytes(&[]),
-    };
+    at_time(ms, &call::<S>(seq, of))
+}
+
+/// `request`, to run at the time `ms` of the device's clock.
+pub fn at_time(ms: u64, request: &[u8]) -> Vec<u8> {
+    let plain = Request::from_ww_bytes(request).unwrap();
     let request = Request {
         seq: UVlq32Backfill(0),
-        priority: Priority::NORMAL.to_wire(),
+        priority: plain.priority,
         context: Default::default(),
-        path_kind: PathKind::Absolute {
-            path: RefVec::Slice { slice: &path },
-        },
+        path_kind: plain.path_kind,
         kind: RequestKind::At {
             t: UnixMicros::from_raw((EPOCH_MS + ms) * 1000),
-            kind: RefBox::new(&call),
+            kind: RefBox::new(&plain.kind),
         },
     };
     let mut buf = [0; 128];
     let len = request.to_ww_bytes(&mut buf).unwrap().len();
-    Request::set_seq(&mut buf[..len], seq).unwrap().to_vec()
+    Request::set_seq(&mut buf[..len], plain.seq.0)
+        .unwrap()
+        .to_vec()
 }
 
 /// What a host sends to set up its link.
@@ -133,7 +137,6 @@ impl Answer {
         match read_reply(event).unwrap() {
             (at, Reply::Ran(value)) if at == seq => Some(Answer::Ran(value.to_vec())),
             (at, Reply::Failed(e)) if at == seq => {
-                use wire_weaver::shrink_wrap::DeserializeShrinkWrap;
                 let kind = ww_client_server::ErrorKind::from_ww_bytes(e.kind);
                 Some(Answer::Failed(e.err_seq, format!("{kind:?}")))
             }

@@ -401,6 +401,25 @@ fn nested_levels_have_no_table() {
     MachineHolds::new(true);
 }
 
+/// A program that dies leaves nothing in the device that goes on pinging.
+fn a_ping_at_a_later_time_is_no_sign_of_life<S: Shape>() {
+    let mut device = connected::<S>();
+    device.hold(HOST_A, LASER, &take(A, "bench")).granted();
+    let at = device.clock.ms() + 900;
+    device.queue(HOST_A, |seq| at_time(at, &S::hold(seq, LASER, &feed(A))));
+    for _ in 0..9 {
+        // the device is busy with another program all the time
+        device.advance(100);
+        device.queue(VIEWER, |seq| {
+            plain::<S>(seq, AXIS_0_SPEED, PlainKind::Read, Priority::NORMAL)
+        });
+        device.run();
+    }
+    device.advance(1);
+    device.advance(99);
+    assert_eq!(device.ran(), ["laser.power 0"]);
+}
+
 /// Anybody can read who has a level, without its id. Only the trait shows it.
 #[test]
 fn the_state_is_shown_to_anybody() {
@@ -444,6 +463,7 @@ macro_rules! both {
 }
 
 both! {
+    a_ping_at_a_later_time_is_no_sign_of_life,
     a_killed_program_leaves_its_level_safe,
     a_ping_in_the_queue_at_the_deadline_counts,
     a_busy_host_does_not_put_off_the_end,

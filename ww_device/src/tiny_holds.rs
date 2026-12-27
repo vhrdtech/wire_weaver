@@ -94,9 +94,9 @@ struct Table<const PLACES: usize> {
     actions: u32,
     /// The device is going down: the levels stay closed after their action
     closed: bool,
-    /// When the request that is served now arrived, and at which server
+    /// When the request that is served now arrived, and at which server, `None` for one that waited for its time
     #[cfg(feature = "tiny-arms")]
-    served: (Instant, u8),
+    served: Option<(Instant, u8)>,
     /// Places whose state changed since the last `take_changed`
     #[cfg(feature = "tiny-arms")]
     changed: u32,
@@ -271,7 +271,7 @@ impl<const PLACES: usize> TinyHolds<PLACES> {
                 actions: 0,
                 closed: false,
                 #[cfg(feature = "tiny-arms")]
-                served: (Instant::from_micros(0), 0),
+                served: None,
                 #[cfg(feature = "tiny-arms")]
                 changed: 0,
                 device: None,
@@ -879,7 +879,7 @@ impl<const ITEM: u32> Asks for ArmCalls<ITEM> {
         let levels = levels.map(|levels| levels.levels());
         holds.lock(|table| {
             table.levels = levels.or(table.levels);
-            table.served = at;
+            table.served = Some(at);
         });
         None
     }
@@ -999,6 +999,8 @@ impl<const PLACES: usize> TinyHolds<PLACES> {
         let number = place.ok_or(CommonError::Unsupported)?.number();
         let (levels, at) = self.lock(|table| (table.levels.unwrap_or_default(), table.served));
         let rule = rule_of(levels, number).ok_or(CommonError::Unsupported)?;
+        // a ping a program left in the device must not outlive it
+        let at = at.ok_or(CommonError::Unsupported)?;
         Ok((number, rule, at))
     }
 
@@ -1088,6 +1090,10 @@ impl<Q: TimedRequests, const PLACES: usize, R: Asks> TimedRequests for WithTinyH
     }
 
     fn next<'q, 's>(&'q mut self, scratch: &'s mut [u8]) -> Option<Next<'q, 's>> {
+        #[cfg(feature = "tiny-arms")]
+        if self.timed.due() {
+            self.holds.lock(|table| table.served = None);
+        }
         self.timed.next(scratch)
     }
 

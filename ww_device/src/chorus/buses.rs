@@ -121,7 +121,7 @@ fn sync_at<F: CanForm>(frame: &[u8]) -> Option<core::ops::Range<usize>> {
     is_sync(frame.get(at.clone())?).then_some(at)
 }
 
-impl<M: RawMutex, const BUSES: usize, F: CanForm> OwnBytes for BusSyncs<M, BUSES, F> {
+impl<M: RawMutex, const BUSES: usize, F: CanForm> OwnBytes<BUSES> for BusSyncs<M, BUSES, F> {
     const USED: bool = true;
 
     fn fill(&self, bus: usize, mark: u8, data: &mut [u8]) {

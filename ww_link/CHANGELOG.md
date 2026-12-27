@@ -8,6 +8,8 @@
 
 ### Features
 
+- `CopyMatcher::restart` and `CopySender::restart`: go by another window after a change of the bit rate (TR-49).
+- `CopyMatcher::find_copy`, `take_found` and `update_health`: a receiver searches once per frame (TR-49).
 - `can::redundant`: finds the copies of frames sent on several CAN buses, and says when to take one back (TR-49).
 - `CanReceiver::session_started` and `RxCounts::forget`: a new session forgets the frame counts of its sender (TR-6).
 - `payload`: each kind's payload read and written by itself, so firmware links only the kinds it needs (CLT-14).

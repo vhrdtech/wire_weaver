@@ -4,6 +4,7 @@
 
 ### Changed
 
+- `can::redundant`: a frame costs a third to a half of the instructions, and 1.7 KB less flash at `opt-level = "z"` (TR-49).
 - The table of holds keeps sets of places and counts in microseconds: 1.4 KB less flash in Portwright (SRV-118).
 - Holds: what limits a write is one function for all writes and servers, 1.7 KB less flash in Portwright (SRV-118).
 - `client`: 1 to 5 KB less flash; an async method costs 0.4 KB, was 0.7 KB at `opt-level = "z"` (CLT-14).
@@ -21,6 +22,8 @@
 ### Features
 
 - `Server::with_time_on` and `chorus::BusSyncs`: a node on several CAN buses follows and gives the time (TR-49).
+- `RedundantCan::set_window`: another window for both halves after a change of the bit rate (TR-49).
+- `can::redundant::OwnBytes`: bytes of a marked frame that differ from bus to bus, and its stamp on each (TR-49).
 - `can::redundant::RedundantCan` (feature `redundant`): the drivers of several CAN buses as one; `can::CanQueue` is what each needs (TR-49).
 - `lifecycle::SmallHolds`, and `BYTES` or `REPORT` 0 of `Holds`: no holder's own values, no detailed report, 5.8 KB less flash (SRV-118).
 - `Holds::last_action`: the last action of the whole device, with level, holder and result (SRV-118).

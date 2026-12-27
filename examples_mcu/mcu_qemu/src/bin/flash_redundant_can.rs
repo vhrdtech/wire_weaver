@@ -143,7 +143,11 @@ mod redundant {
 async fn send(mut tx: impl CanTx, own: CanNodeId) {
     let mut link = CanTransmitter::<CanFraming>::new(own);
     loop {
-        let id = link.next_id(ALL, black_box(CanHeadBits::default()), wire_weaver::Priority::NORMAL);
+        let id = link.next_id(
+            ALL,
+            black_box(CanHeadBits::default()),
+            wire_weaver::Priority::NORMAL,
+        );
         black_box(tx.send(id.to_raw(), black_box(&[0; 8]), None).await.is_ok());
     }
 }

@@ -262,6 +262,25 @@ fn same_value_spelled_differently_is_compatible() {
     );
 }
 
+/// The value type of a `Niched`, itself a marker, is compared by what it means too, not by its spelled name.
+#[test]
+fn value_type_of_a_niche_is_compared_by_meaning() {
+    let niched = |v: &str| {
+        format!("ww_si::exact_units::niche::Niched<{v}, ww_si::exact_units::niche::Null<0>, u32>")
+    };
+    let millivolts = niched("Fixed<Volt, Milli, u32>");
+    assert_eq!(report(&millivolts, &millivolts).change, Change::None);
+    assert_same_value(&millivolts, &niched("Fixed<Volt, Pow10<-3>, u32>"));
+    assert_meaning(
+        &report(&millivolts, &niched("Fixed<Volt, One, u32>")),
+        "the same bytes in another scale",
+    );
+    assert_meaning(
+        &report(&millivolts, &niched("Fixed<Second, Milli, u32>")),
+        "another dimension",
+    );
+}
+
 /// Unit and scale together: mV as a unit of its own, or V in steps of 10⁻³.
 #[test]
 fn unit_and_scale_compared_together() {

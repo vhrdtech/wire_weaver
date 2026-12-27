@@ -2315,7 +2315,13 @@ impl<'a> TypeCheck<'a> {
             }
             _ => marker_name(self.writer, w, true) == marker_name(self.reader, r, true),
         };
-        if same {
+        // two instances of one generic definition (`V` of `Niched<Fixed<..>, ..>`): compared by their arguments, as
+        // anywhere else, whatever path or name those have
+        let same_def = matches!(
+            (instance_def_name(self.writer, w), instance_def_name(self.reader, r)),
+            (Some(w_def), Some(r_def)) if w_def == r_def
+        );
+        if same || same_def {
             return self.check(w, r);
         }
         self.rule = Some(Rule::Meaning);

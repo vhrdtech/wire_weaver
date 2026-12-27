@@ -54,7 +54,9 @@ skip = [
     { crate = "ruzstd@0.8.3", reason = "cnt_core; P2602#20nov-1418 moves it to 0.9" },
     { crate = "syn@2.0.119", reason = "proc macros of dependencies (defmt, bitbybit, docsplay, ...); the workspace takes syn 3" },
     { crate = "thermo_api@2.0.0", reason = "tests/thermo_api_old: the old API version the evolution tests talk to" },
+    { crate = "windows-link@0.101.0", reason = "windows-sys 0.101 of zbus 6.9" },
     { crate = "windows-sys@0.52.0", reason = "ring 0.17 and serialport 4.10" },
+    { crate = "windows-sys@0.101.0", reason = "zbus 6.9, the first without RUSTSEC-2026-0724" },
 ]
 skip-tree = [
     { crate = "serde-reflection@0.7.0", depth = 2, reason = "thiserror 1 of serde-reflection 0.7, the newest (ww_snapshots tests)" },

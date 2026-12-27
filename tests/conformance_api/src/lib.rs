@@ -144,6 +144,12 @@ trait Conformance {
     // ww_stdlib types whose evolution is checked here
     property!(rw steer_point: ww_timebase::SteerPoint<'i>);
     property!(rw sync_status: ww_timebase::SyncStatus<'i>);
+    // what a program arms a level with, and who has it (SRV-122)
+    property!(rw arm_id: ww_arming::ArmId);
+    property!(rw arm_take: ww_arming::Take<'i>);
+    property!(rw arm_end: ww_arming::End);
+    property!(rw arm_refusal: ww_arming::NotArmed);
+    property!(rw arm_state: ww_arming::ArmState);
     property!(rw dim: ww_si::Dim<'i>);
     // ww_si::Fixed (STD-55), each next to its plain number: the same bytes
     property!(rw fixed_pow10: ww_si::Fixed<ww_si::units::Second, ww_si::prefix::Pow10<-4>, u32>);

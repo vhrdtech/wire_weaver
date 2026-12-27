@@ -16,7 +16,7 @@ use crate::event_loop::device_e2e_tests::{Echo, TEST_API, serve_backend};
 
 type Can<const BUSES: usize> = RedundantCan<NoopRawMutex, Driver, Crystal, BUSES>;
 
-fn redundant<const BUSES: usize>(nodes: &[Node; BUSES], bus: &Bus) -> Can<BUSES> {
+pub(super) fn redundant<const BUSES: usize>(nodes: &[Node; BUSES], bus: &Bus) -> Can<BUSES> {
     let window = CopyWindow::classic(NonZeroU32::new(1_000_000).unwrap());
     let drivers = nodes.each_ref().map(|node| Driver::new(node.clone()));
     Can::new(drivers, Crystal::new(bus, Duration::ZERO, 0), window)
@@ -102,7 +102,7 @@ impl WireWeaverAsyncApiBackend for Counting {
     }
 }
 
-async fn run_device<const BUSES: usize>(
+pub(super) async fn run_device<const BUSES: usize>(
     can: Can<BUSES>,
     nodes: [Node; BUSES],
     ran: Rc<RefCell<Vec<u32>>>,
@@ -123,7 +123,7 @@ async fn run_device<const BUSES: usize>(
 
 /// What happens to a node's controller.
 #[derive(Copy, Clone, Debug)]
-enum Break {
+pub(super) enum Break {
     Cut,
     BusOff,
 }

@@ -10,6 +10,9 @@
 //! [CanInterface::set_bit_rates] switches a CAN controller over rtnetlink, which needs the `CAP_NET_ADMIN` capability:
 //! it takes the interface down, for other programs on it too, and up again with the new bit rates. Those stay when the
 //! program ends, as if `ip link` had set them. The socket stays bound over that.
+//!
+//! [CanInterface::take_back] restarts the controller the same way, with the bit rates it runs at, and needs the same
+//! capability: the kernel has no call that takes one frame out of a controller. A `vcan` has nothing to take back.
 
 mod frame;
 mod links;
@@ -41,6 +44,7 @@ const TX_QUEUE_FULL_RETRY: Duration = Duration::from_millis(1);
 pub struct SocketCan {
     fd: AsyncFd<OwnedFd>,
     interface: String,
+    index: libc::c_uint,
     fd_frames: bool,
     link: Arc<Link>,
     /// The controller's bit rates, `None` when it has none to set
@@ -155,12 +159,23 @@ impl Rates {
 
     /// Switches the controller; `socket` is the one bound to it. Blocks until the interface is up again.
     fn switch(&self, to: BusBitRates, link: &Link, socket: &OwnedFd) -> io::Result<()> {
-        let mut now = self.now.lock().expect("not poisoned");
         let setup = if to == self.found.rates {
             self.found.clone()
         } else {
             links::Setup::new(to)
         };
+        self.restart(Some(setup), link, socket)
+    }
+
+    /// Takes the controller down and up again with `setup`, or as it runs now.
+    fn restart(
+        &self,
+        setup: Option<links::Setup>,
+        link: &Link,
+        socket: &OwnedFd,
+    ) -> io::Result<()> {
+        let mut now = self.now.lock().expect("not poisoned");
+        let setup = setup.unwrap_or_else(|| now.clone());
         let switching = Switching::start(link);
         let switched = links::switch(self.index, &now, &setup);
         let took = switched.is_ok();
@@ -240,6 +255,7 @@ impl SocketCan {
         Ok(SocketCan {
             fd,
             interface: interface.to_owned(),
+            index,
             fd_frames,
             link: Arc::new(Link::new(in_flight)),
             rates: Rates::of(index, interface, fd_frames),
@@ -297,7 +313,7 @@ impl SocketCan {
             io::Error::new(
                 e.kind(),
                 format!(
-                    "CAN interface {} did not switch its bit rates: {e}",
+                    "CAN interface {} did not restart its controller: {e}",
                     self.interface
                 ),
             )
@@ -402,6 +418,42 @@ impl CanInterface for SocketCan {
     async fn check_bit_rates(&self, rates: BusBitRates) -> io::Result<()> {
         let index = self.switchable(rates)?.index;
         self.change(move || links::may_change(index)).await
+    }
+
+    async fn settled(&self) -> io::Result<()> {
+        self.link.window.settled().await;
+        Ok(())
+    }
+
+    /// Takes the interface down and up again: the driver drops the frames that wait in the controller.
+    async fn take_back(&self) -> io::Result<()> {
+        let Some(rates) = self.rates.clone() else {
+            // `check_take_back` let only a `vcan` pass
+            return Ok(());
+        };
+        let link = self.link.clone();
+        let socket = self.fd.get_ref().try_clone()?;
+        self.change(move || rates.restart(None, &link, &socket))
+            .await
+    }
+
+    /// Asks the kernel whether this program may restart the controller, if the interface has one.
+    async fn check_take_back(&self) -> io::Result<()> {
+        let (index, interface) = (self.index, self.interface.clone());
+        let has_rates = self.rates.is_some();
+        self.change(move || {
+            if has_rates {
+                return links::may_change(index);
+            }
+            if links::is_virtual(index)? {
+                return Ok(());
+            }
+            Err(io::Error::new(
+                io::ErrorKind::Unsupported,
+                format!("{interface} doesn't tell its bit rates, so it can't be restarted"),
+            ))
+        })
+        .await
     }
 }
 

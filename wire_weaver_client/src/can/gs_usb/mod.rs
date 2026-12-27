@@ -13,8 +13,8 @@ mod protocol;
 
 use std::io;
 use std::str::FromStr;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use exact_units::Fixed;
@@ -23,7 +23,7 @@ use exact_units::units::Hertz;
 use nusb::descriptors::TransferType;
 use nusb::transfer::{Bulk, ControlIn, ControlOut, ControlType, Direction, In, Out, Recipient};
 use nusb::{DeviceInfo, Endpoint, Interface, MaybeFuture};
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, watch};
 use tokio::task::AbortHandle;
 use tracing::{debug, trace};
 
@@ -137,6 +137,8 @@ pub struct GsUsb {
     fd: bool,
     /// The bit rates it was opened with
     rates: BusBitRates,
+    /// Those it runs at now
+    now: Mutex<BusBitRates>,
     layout: TxLayout,
     /// The channel's bit timing limits, for [CanInterface::set_bit_rates]
     limits: BitTimingConst,
@@ -150,6 +152,8 @@ pub struct GsUsb {
 struct Shared {
     window: TxWindow,
     received: RxQueue,
+    /// Frames on their way to the adapter
+    to_write: watch::Sender<usize>,
 }
 
 impl GsUsb {
@@ -190,19 +194,22 @@ impl GsUsb {
         let shared = Arc::new(Shared {
             window: TxWindow::new(config.in_flight),
             received: RxQueue::new("gs_usb", RX_QUEUE_MAX),
+            to_write: watch::Sender::new(0),
         });
         let (to_adapter, from_host) = mpsc::channel(usize::from(frames));
         let reader = tokio::spawn(read_frames(ep_in, shared.clone(), config.channel));
         let writer = tokio::spawn(write_frames(ep_out, from_host, shared.clone()));
+        let rates = BusBitRates {
+            nominal: config.bit_rate,
+            data: config.data_bit_rate,
+        };
         Ok(GsUsb {
             shared,
             to_adapter,
             channel: config.channel,
             fd: config.data_bit_rate.is_some(),
-            rates: BusBitRates {
-                nominal: config.bit_rate,
-                data: config.data_bit_rate,
-            },
+            rates,
+            now: Mutex::new(rates),
             layout: TxLayout::of(setup.features),
             limits: setup,
             echo_ids: AtomicU32::new(0),
@@ -252,10 +259,12 @@ impl CanInterface for GsUsb {
             .map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e))?;
         self.shared.window.reserve().await?;
         trace!("gs_usb tx {:02x?}", &bytes[..len]);
-        self.to_adapter
-            .send(bytes[..len].to_vec())
-            .await
-            .map_err(|_closed| self.shared.received.closed_error())
+        let Ok(place) = self.to_adapter.reserve().await else {
+            return Err(self.shared.received.closed_error());
+        };
+        self.shared.to_write.send_modify(|frames| *frames += 1);
+        place.send(bytes[..len].to_vec());
+        Ok(())
     }
 
     async fn receive(&self) -> io::Result<CanFrame> {
@@ -293,6 +302,26 @@ impl CanInterface for GsUsb {
         }
         // the reset dropped the frames in flight, no echo confirms them
         self.shared.window.clear();
+        *self.now.lock().expect("not poisoned") = rates;
+        Ok(())
+    }
+
+    async fn settled(&self) -> io::Result<()> {
+        self.shared.window.settled().await;
+        Ok(())
+    }
+
+    /// Resets the channel and starts it again: the adapter drops what waits in it. A frame that is still on its way to
+    /// the adapter would arrive after the reset, so it gets there first.
+    async fn take_back(&self) -> io::Result<()> {
+        let mut to_write = self.shared.to_write.subscribe();
+        let written = to_write.wait_for(|frames| *frames == 0).await;
+        drop(written.map_err(io::Error::other)?);
+        let rates = *self.now.lock().expect("not poisoned");
+        self.set_bit_rates(rates).await
+    }
+
+    async fn check_take_back(&self) -> io::Result<()> {
         Ok(())
     }
 }
@@ -604,6 +633,7 @@ async fn write_frames(
             shared.received.close(format!("bulk OUT: {e}"));
             return;
         }
+        shared.to_write.send_modify(|frames| *frames -= 1);
     }
 }
 

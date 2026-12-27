@@ -30,6 +30,7 @@
 //! | a prefix registered with a [CanOpener] | what that crate opens: `ww_can@500k` a board serving `ww_can_bus` (ww_stdlib's `ww_can_bridge`) | `can` |
 //! | `gs_usb[:SERIAL][#CHANNEL]@BITRATE[/DATA_BITRATE]` | a gs_usb adapter (`gs_usb::GsUsbConfig`): `gs_usb@500k`, `gs_usb:0035003A#1@1M/5M` (CAN FD) | `gs_usb` |
 //! | any other, `can0`, `vcan0` | the SocketCAN interface of that name on Linux, set up and up | `socketcan` |
+//! | several of these joined with `+`, `can0+can1` | one bus over all of them ([redundant], TR-49) | of each |
 //!
 //! [list_adapters] finds the buses this PC can open, with the name of each; a name that opens none is an
 //! [UnknownBus], which lists them.
@@ -80,6 +81,7 @@ mod in_flight;
 mod name;
 #[cfg(feature = "hub")]
 mod over_hub;
+pub mod redundant;
 mod rx_queue;
 #[cfg(all(feature = "socketcan", target_os = "linux"))]
 pub mod socketcan;
@@ -227,6 +229,26 @@ pub trait CanInterface: Send + Sync + 'static {
         None
     }
 
+    /// Waits until every frame handed to [CanInterface::send] was on the bus, acknowledged, or was taken back. It tells a
+    /// redundant bus ([CanBus::redundant]) that this channel has nothing left to send. Cancel-safe. By default the
+    /// interface can't tell.
+    fn settled(&self) -> impl Future<Output = std::io::Result<()>> + Send {
+        std::future::ready(Err(no_take_back()))
+    }
+
+    /// Takes back every frame that waits, on a bus that does not work: when this returns, none of them goes out any more,
+    /// also not once the bus works again. Restarting the controller does that. A redundant bus calls it when another
+    /// channel got the frame out, because a late one could run a request again.
+    fn take_back(&self) -> impl Future<Output = std::io::Result<()>> + Send {
+        std::future::ready(Err(no_take_back()))
+    }
+
+    /// Whether [CanInterface::settled] and [CanInterface::take_back] can work, changing nothing. An interface without them
+    /// is refused as a channel of a redundant bus.
+    fn check_take_back(&self) -> impl Future<Output = std::io::Result<()>> + Send {
+        std::future::ready(Err(no_take_back()))
+    }
+
     /// The next frame from the bus. Must be cancel-safe. An error closes the bus.
     fn receive(&self) -> impl Future<Output = std::io::Result<CanFrame>> + Send;
 
@@ -272,6 +294,13 @@ pub trait CanInterface: Send + Sync + 'static {
     fn close(&self) -> impl Future<Output = std::io::Result<()>> + Send {
         std::future::ready(Ok(()))
     }
+}
+
+fn no_take_back() -> std::io::Error {
+    std::io::Error::new(
+        std::io::ErrorKind::Unsupported,
+        "the CAN interface can't tell when a frame went out, or can't take one back",
+    )
 }
 
 /// When a frame of [CanInterface::send_marked] started on the wire.
@@ -389,6 +418,10 @@ struct Shared {
     routes: Arc<Routes>,
     to_bus: Arc<TxQueue>,
     control: Arc<dyn Control>,
+    /// The interface as a part of a redundant bus, `None` through the hub
+    channel: Option<Arc<dyn redundant::Channel>>,
+    /// Those of a redundant bus
+    channels: Option<Arc<dyn redundant::Channels>>,
     /// The interface's bit rates now, `None` when it can't switch them
     rates: Arc<Mutex<Option<BusBitRates>>>,
     /// Held while the interface switches its bit rates or closes: one after the other
@@ -654,7 +687,16 @@ impl CanBus {
         interface: impl CanInterface,
         config: CanBusConfig,
     ) -> Result<CanBus, anyhow::Error> {
-        let name = name.into();
+        Self::attach_with(name.into(), interface, config, None)
+    }
+
+    /// [Self::attach], with the channels when `interface` has several.
+    fn attach_with(
+        name: String,
+        interface: impl CanInterface,
+        config: CanBusConfig,
+        channels: Option<Arc<dyn redundant::Channels>>,
+    ) -> Result<CanBus, anyhow::Error> {
         if config.format != CanFormat::Classic && !interface.is_fd() {
             bail!("CAN bus {name}: CAN FD asked for, the interface sends classic frames only");
         }
@@ -666,6 +708,7 @@ impl CanBus {
         let rates = Arc::new(Mutex::new(interface.bit_rates()));
         let interface = Arc::new(interface);
         let control: Arc<dyn Control> = interface.clone();
+        let channel: Arc<dyn redundant::Channel> = interface.clone();
         let routes = Arc::new(Routes::new());
         let (to_bus, messages) = TxQueue::new();
         let counts = TxCounts::starting_at(config.first_counts.unwrap_or_else(random_counts));
@@ -704,6 +747,8 @@ impl CanBus {
             routes,
             to_bus,
             control,
+            channel: Some(channel),
+            channels,
             rates,
             switching: Arc::default(),
             tasks: vec![send.abort_handle(), receive.abort_handle()],
@@ -1192,7 +1237,7 @@ pub(crate) fn try_connect_blocking(
     }
     let bus = match CanBus::find(&name) {
         Some(bus) => bus,
-        None if opener(&name)?.is_some() => {
+        None if redundant::channels_of(&name).is_some() || opener(&name)?.is_some() => {
             let runtime = tokio::runtime::Handle::current();
             if runtime.runtime_flavor() != tokio::runtime::RuntimeFlavor::MultiThread {
                 bail!(
@@ -1294,12 +1339,19 @@ const GS_USB_PREFIX: &str = "gs_usb";
 /// The bus attached as `name`, or else the interface `name` names, opened and attached: the next connection to a
 /// node of that bus shares it.
 async fn find_or_open(name: &str) -> Result<CanBus, anyhow::Error> {
+    if let Some(bus) = CanBus::find(name).filter(|bus| bus.closed().is_none()) {
+        return Ok(bus);
+    }
+    // a bus of this name, or one it was a channel of, that was dropped a moment ago puts its interface back before it is
+    // opened again
+    if let Err(e) = await_closing(|bus| bus == name || redundant::has_channel(bus, name)).await {
+        debug!("CAN bus {name}: closing its last opening failed: {e}");
+    }
     if let Some(bus) = CanBus::find(name) {
         return Ok(bus);
     }
-    // a bus of this name dropped a moment ago puts its interface back before it is opened again
-    if let Err(e) = await_closing(|bus| bus == name).await {
-        debug!("CAN bus {name}: closing its last opening failed: {e}");
+    if let Some(channels) = redundant::channels_of(name) {
+        return found_or(name, redundant::open(name, channels).await);
     }
     let opened = match opener(name)? {
         Some(opener) => opener.open(name).await,

@@ -99,6 +99,13 @@ impl TxWindow {
         }
     }
 
+    /// Waits until no frame is in flight. Cancel-safe.
+    pub(crate) async fn settled(&self) {
+        let all = u32::from(self.config.frames.get());
+        let free = self.permits.acquire_many(all).await;
+        drop(free.expect("the window is never closed"));
+    }
+
     /// The controller dropped every frame in flight (a restart): all places are free.
     pub(crate) fn clear(&self) {
         let free = self.permits.available_permits();
@@ -134,6 +141,33 @@ mod tests {
         );
         window.confirm();
         second.await.expect("the first was confirmed");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_window_settles_once_every_frame_is_confirmed_or_dropped() {
+        let frames = NonZeroU8::new(2).expect("not zero");
+        let window = TxWindow::new(InFlight::new().frames(frames));
+        window.settled().await;
+        window.reserve().await.expect("a free place");
+        window.reserve().await.expect("another one");
+        {
+            let settled = window.settled();
+            tokio::pin!(settled);
+            assert!(
+                futures_lite::future::poll_once(&mut settled)
+                    .await
+                    .is_none()
+            );
+            window.confirm();
+            assert!(
+                futures_lite::future::poll_once(&mut settled)
+                    .await
+                    .is_none()
+            );
+        }
+        window.clear();
+        window.settled().await;
+        assert_eq!(window.permits.available_permits(), 2);
     }
 
     #[tokio::test(start_paused = true)]

@@ -26,6 +26,7 @@ mod redundant;
 mod request_window;
 mod send_ticket;
 mod tap;
+mod twin;
 
 use super::discovery::{BusDiscovery, DiscoveryConfig};
 use super::*;
@@ -82,6 +83,27 @@ impl CanInterface for SimInterface {
         };
         let frame = frame.map_err(std::io::Error::other)?;
         self.node.send(frame).await.map_err(std::io::Error::other)
+    }
+
+    async fn settled(&self) -> std::io::Result<()> {
+        self.node.flush().await;
+        Ok(())
+    }
+
+    async fn take_back(&self) -> std::io::Result<()> {
+        self.node.abort_pending();
+        // a frame on the wire ends its attempt
+        self.node.flush().await;
+        Ok(())
+    }
+
+    async fn check_take_back(&self) -> std::io::Result<()> {
+        self.denied.map_or(Ok(()), |why| {
+            Err(std::io::Error::new(
+                std::io::ErrorKind::PermissionDenied,
+                why,
+            ))
+        })
     }
 
     async fn receive(&self) -> std::io::Result<CanFrame> {

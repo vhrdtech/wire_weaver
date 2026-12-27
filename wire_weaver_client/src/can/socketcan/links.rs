@@ -47,6 +47,8 @@ const IFF_UP: u32 = libc::IFF_UP.cast_unsigned();
 
 /// The driver kind of a CAN controller, the only one with bit rates to set.
 const CONTROLLER: &str = "can";
+/// The driver kind of an interface without a bus: it sends every frame at once.
+const VIRTUAL: &str = "vcan";
 
 /// The CAN interfaces of this PC, sorted by name.
 pub(crate) fn list() -> io::Result<Vec<CanAdapter>> {
@@ -62,6 +64,12 @@ pub(super) fn setup(index: u32) -> io::Result<Option<Setup>> {
     Ok(link
         .filter(|link| link.kind == CONTROLLER)
         .and_then(|link| link.setup))
+}
+
+/// Whether the interface `index` is a `vcan`, on which no frame ever waits.
+pub(super) fn is_virtual(index: u32) -> io::Result<bool> {
+    let mut links = dump()?.into_iter();
+    Ok(links.any(|link| link.index == index && link.kind == VIRTUAL))
 }
 
 /// Whether this process may change the interface `index`: asks the kernel for a change of nothing, which it refuses

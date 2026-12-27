@@ -153,6 +153,7 @@
 
 ### Features
 
+- `can0+can1` opens CAN channels as one redundant bus; `CanBus::redundant` makes one, `CanBus::channels` tells their health (TR-49).
 - `PreparedHold::take` gives a `Hold`: fed by the client on request, kept over a reconnect, lost when dropped (SRV-118).
 - Recorded, traced and logged messages show a hold's token as zeros; raw frames still hold it (SRV-118).
 - `PreparedHold::without_claim` takes a hold without the claim of a level with `#[claim]` (SRV-118).

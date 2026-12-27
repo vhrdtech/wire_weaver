@@ -143,6 +143,7 @@ The next connection to a node of that bus shares it.
 | `can0`, `vcan0`, any other name | The SocketCAN interface of that name on Linux, already set up and up | `socketcan` |
 | `gs_usb[:SERIAL][#CHANNEL]@BITRATE[/DATA_BITRATE]` | A gs_usb adapter, for example `gs_usb@500k` or `gs_usb:0035003A#1@1M/5M` for CAN FD | `gs_usb` |
 | `ww_can[:SERIAL][#CHANNEL]@BITRATE[/DATA_BITRATE]` | A board that serves the `ww_can_bus` API, for example `ww_can@500k`, through ww_stdlib's `ww_can_bridge` | `can` |
+| Several of these joined with `+`, for example `can0+can1` | One [redundant bus](#several-channels-as-one-bus) over all of them | Of each |
 
 `can::list_adapters()` finds the buses this PC can open, without opening one: each with its bus name, what sets its
 bit rate, and whether it is free. SocketCAN interfaces come with their state and bit rates, which the kernel tells
@@ -170,6 +171,33 @@ The [[hub]] reaches a node by the key `can:<bus>:<node>`, with the node id in de
 A node has one [[connection]] at a time. Several programs share it through the hub. When the user's hub runs, a
 connection to a node goes through it, and the hub opens the interface. A process that has the bus open itself uses its
 own bus. `WW_HUB=off` connects directly.
+
+### Several channels as one bus
+
+Nodes with [redundant CAN](#bus-off) send every frame on two or more buses. A PC joins them with a channel on each
+(TR-49). The bus name is the names of the channels with `+` between them, and `ww`, Python, and `ClientConfig::can` take
+it as any other name: `ww call --can can0+can1:16`. All channels run at one bit rate. A virtual interface tells none, so
+its name gives it: `vcan0@1M+vcan1@1M`. `CanBus::redundant` makes the same bus from channels that a program attached.
+
+When one bus breaks, or one adapter is unplugged, calls go on over the others. The bus closes when no channel is left.
+`CanBus::channels` tells for each channel whether it works, since when it is silent, how many frames it missed, and why
+its interface failed. A channel whose interface failed stays out until the bus is opened again.
+
+Firmware matches copies by their count within a window of a few milliseconds, by the controller's timestamps. A PC has
+no such timestamps, and USB hands frames over late and in bursts, so the window means less there:
+
+- **Received frames** go by the count alone. A copy may come up to 500 ms after the first one, in a burst of any length,
+  and is still dropped. An adapter that is silent for longer and then hands over old frames can pass a few as new.
+- **Sent frames** go out one at a time. The next one waits until each channel has sent the last one or has taken it back.
+  A late copy is then a repeat of the sender's last frame, which every node drops, so no request runs twice.
+- **A stuck channel** gets 20 ms longer than the first one, or 4 windows at low bit rates. Then its frame is taken back,
+  and the others go on without it. It is tried again after 100 ms, later after up to 5 s. The first frame after a break
+  is thus delayed by about 20 ms.
+
+To take a frame back, the host restarts the channel's controller. On a SocketCAN interface that needs `CAP_NET_ADMIN`,
+and other programs on that interface lose their waiting frames too. Without the capability the bus does not open. gs_usb
+adapters and `vcan` interfaces need no rights. An interface of another crate implements `CanInterface::settled`,
+`take_back`, and `check_take_back`, or it is refused as a channel.
 
 ### Several programs on one bus
 

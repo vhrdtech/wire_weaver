@@ -17,6 +17,7 @@
 
 ### Changed
 
+- A `static` of `batch::RowCells` starts as zeros: it is in `.bss` and takes no flash (API-50).
 - `SinkTx` keeps its items in a `SinkStore`, `VecStore` by default, and needs no allocator otherwise (CLT-129).
 - `ItemCodec::compress` leaves its history as it was on an error; a retry with a longer buffer restarts nothing (SRV-107).
 

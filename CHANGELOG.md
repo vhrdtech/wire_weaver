@@ -11,6 +11,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- A ring of observe cells in a `static` no longer takes its own size in flash (API-50). See `ww_stream`.
+
 ## [0.25.0] - 2026-12-27
 
 - `holds = false`: a firmware that takes no holds pays nothing for optional ones (SRV-118). See `wire_weaver_derive`.

@@ -303,9 +303,9 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
 - ✅ **API-50 Observe cells: sampling a level from an interrupt in place** — `ww_codegen!(.., observe_cells =
   "root_foc")` lets an interrupt write a level's `+batched` values into a lock-free ring in a `static`, instead of
   calling `<Level>Sampler::sample`; the wire stays the same. On an STM32H725, a row of 21 FOC values takes 354 cycles
-  instead of 412 at `opt-level = "z"`, with half the stack. `ww api scaffold --observe-cells` prints it, and `just miri`
-  tests writer and reader on two threads. Pointers: `docs/advanced/observe_cells.md`, `tests/observe_batched`,
-  `examples_mcu` `foc_observe`.
+  instead of 412 at `opt-level = "z"`, with half the stack. The ring takes no flash. `ww api scaffold
+  --observe-cells` prints it, and `just miri` tests writer and reader on two threads. Pointers:
+  `docs/advanced/observe_cells.md`, `tests/observe_batched`, `examples_mcu` `foc_observe`.
 - ✅ **API-52 A cheaper observe poll** — `poll_properties` of a level with `+batched` properties spends its cycles on the
   codec rather than on bookkeeping, with the same bytes. All 21 FOC properties at 25 kHz take 17 % of an STM32H725
   instead of 30 % at `opt-level = 3`. Pointers: `docs/articles/series.md#high-rates-a-few-values-at-400-khz-to-2-mhz`,

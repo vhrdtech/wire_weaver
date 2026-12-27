@@ -596,3 +596,69 @@ fn a_shared_reader() {
     drop(reader);
     assert!(cells.reader::<4>().is_some());
 }
+
+/// What a firmware keeps in a `static` starts as zeros: the linker puts it in `.bss`, where it takes no flash. In
+/// `.data`, flash holds a copy of all of it, a ring of rows for a few bytes that aren't 0. Checked by where the
+/// linker put it, not by its bytes: an empty `Option`'s value and padding may not be read.
+#[cfg(all(target_os = "linux", not(miri)))]
+mod in_bss {
+    use super::*;
+    use crate::batch::{Outbox, Plain};
+    use crate::observe::{GateCursor, SampleGate, Slot};
+    use crate::wake::{Signal, Wake};
+    use core::cell::UnsafeCell;
+    use core::sync::atomic::AtomicU32;
+
+    /// A value as a firmware's own cell keeps it in a `static`: writable, so never in `.rodata`.
+    struct InCell<T>(UnsafeCell<T>);
+
+    // SAFETY: never accessed, only its address is taken
+    unsafe impl<T> Sync for InCell<T> {}
+
+    impl<T> InCell<T> {
+        const fn new(value: T) -> Self {
+            InCell(UnsafeCell::new(value))
+        }
+    }
+
+    unsafe extern "C" {
+        // the start and end of `.bss`, from the linker
+        static __bss_start: u8;
+        static _end: u8;
+    }
+
+    #[track_caller]
+    fn assert_in_bss<T>(name: &str, value: &'static T) {
+        let bss = (&raw const __bss_start).addr()..(&raw const _end).addr();
+        let at = core::ptr::from_ref(value).addr();
+        assert!(bss.contains(&at), "{name} at {at:#x} is outside {bss:#x?}");
+    }
+
+    #[test]
+    fn statics_start_as_zeros() {
+        static CELLS: RowCells<Row, 64> = RowCells::new();
+        static GATE: SampleGate = SampleGate::new();
+        static CURSOR: InCell<GateCursor> = InCell::new(GateCursor::new());
+        static WAKE: Wake = Wake::new();
+        static SIGNAL: Signal<2> = Signal::new();
+        static OUTBOX: InCell<Outbox<256>> = InCell::new(Outbox::new());
+        static PLAIN: InCell<Plain> = InCell::new(Plain::new());
+        static SLOT: InCell<Slot> = InCell::new(Slot::OFF);
+        assert_in_bss("RowCells", &CELLS);
+        assert_in_bss("SampleGate", &GATE);
+        assert_in_bss("GateCursor", &CURSOR);
+        assert_in_bss("Wake", &WAKE);
+        assert_in_bss("Signal", &SIGNAL);
+        assert_in_bss("Outbox", &OUTBOX);
+        assert_in_bss("Plain", &PLAIN);
+        assert_in_bss("Slot", &SLOT);
+    }
+
+    /// The check sees a start value that isn't 0.
+    #[test]
+    fn a_static_with_a_start_value_is_not_in_bss() {
+        static ONE: AtomicU32 = AtomicU32::new(1);
+        let bss = (&raw const __bss_start).addr()..(&raw const _end).addr();
+        assert!(!bss.contains(&core::ptr::from_ref(&ONE).addr()));
+    }
+}

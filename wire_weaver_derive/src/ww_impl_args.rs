@@ -124,6 +124,11 @@ pub(crate) struct ImplExtArgs {
     #[darling(default)]
     pub(crate) hold_elements: usize,
 
+    /// `false`: no level of this server can be held (SRV-118). An optional hold then costs nothing, and what acts at a
+    /// level that requires one is always refused. Default `true`.
+    #[darling(default)]
+    pub(crate) holds: Option<bool>,
+
     /// Levels with `+batched` properties sampled through observe cells instead of `<Level>Sampler::sample`
     /// (API-50), by their `ObserveState` field: `observe_cells = "root_foc, root_control"`.
     #[darling(default)]

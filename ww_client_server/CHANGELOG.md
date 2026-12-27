@@ -7,10 +7,12 @@
 
 ### Performance
 
+- `hold::holder_name` cuts a name without a panic path, which links the Unicode tables of `core::fmt` (SRV-118).
 - `Request::at_once` changes the request in place, without a second copy on the stack (CBUS-3).
 
 ### Features
 
+- `dispatch::write_needs_hold`, `own_request` and `StartNotWritten` serve generated servers without holds (SRV-118).
 - `RequestForm::Hold` and `request::hold` describe the requests of holds (SRV-118).
 - `ExtendedKind::Hold`, module `hold`, wire version w3.2: a program holds a trait level; feature `lifecycle` (SRV-118).
 - `RequestKind::Extended`, the last kind number, carries an `ExtendedKind`: every new request kind goes there (SRV-118).

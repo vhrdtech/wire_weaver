@@ -71,6 +71,10 @@ Options:
           This firmware takes no samples of its `+batched` properties (SRV-56): `observe_samples = false` in
           ww_codegen!, no batcher, outbox or `Series` encoder; `Samples` mode is refused with `ModeNotSupported`
 
+      --no-holds
+          No level of this firmware can be held (SRV-118): `holds = false` in ww_codegen!, no table of holds. An
+          optional hold then costs nothing, what acts at a level that requires one is refused
+
       --introspect <INTROSPECT>
           Introspection mode for ww_codegen!: `no_docs` or `with_docs`; absent: disabled
 

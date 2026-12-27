@@ -13,6 +13,8 @@ mod hold_tests;
 #[cfg(test)]
 mod hub_tests;
 #[cfg(test)]
+mod no_holds_tests;
+#[cfg(test)]
 mod server;
 #[cfg(test)]
 mod ww_tests;

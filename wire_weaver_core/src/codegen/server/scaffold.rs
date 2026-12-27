@@ -48,6 +48,8 @@ pub struct ServerScaffoldConfig {
     pub observe_cells: Vec<String>,
     /// `false`: `ww_codegen!(.., observe_samples = false)` (SRV-56), no samples of `+batched` properties taken.
     pub observe_samples: bool,
+    /// `false`: `ww_codegen!(.., holds = false)` (SRV-118), no level of this server can be held.
+    pub holds: bool,
     /// `ww_codegen!(.., introspect = "..")`: `"no_docs"`, `"with_docs"`; empty leaves it out (disabled).
     pub introspect: String,
     /// `ww_codegen!(.., introspect_compression = "..")` (INT-16): `"lz4"`; empty leaves it out (none).
@@ -239,7 +241,8 @@ pub fn gen_server_scaffold(
         )?;
     }
 
-    let lifecycle = Lifecycle::collect(api_bundle, &s.omissions, None).map_err(|e| anyhow!(e))?;
+    let lifecycle =
+        Lifecycle::collect(api_bundle, &s.omissions, None, config.holds).map_err(|e| anyhow!(e))?;
     lifecycle_accessors(&lifecycle, &mut s)?;
 
     let server = &config.server_struct;
@@ -273,6 +276,7 @@ pub fn gen_server_scaffold(
     } else {
         "observe_samples = false,\n".to_string()
     };
+    let holds = if config.holds { "" } else { "holds = false,\n" };
     // a static ring per cells level: the control loop or interrupt keeps its writer
     let mut statics = String::new();
     if lifecycle.is_enabled() {
@@ -414,7 +418,7 @@ pub fn gen_server_scaffold(
          server = true, no_alloc = {}, use_async = {},\n\
          {handler_model}{receiver_model}method_model = {method_model_str:?},\n\
          property_model = {property_model_str:?},\n\
-         {const_model}{omit}{medium}{observe_batch}{observe_cells}{observe_samples}{introspect});\n\
+         {const_model}{omit}{medium}{observe_batch}{observe_cells}{observe_samples}{holds}{introspect});\n\
          }}",
         config.no_alloc, config.use_async
     )?;
@@ -425,6 +429,13 @@ pub fn gen_server_scaffold(
 /// with steps.
 fn lifecycle_accessors(lifecycle: &Lifecycle, s: &mut Scaffold<'_>) -> Result<()> {
     if !lifecycle.is_enabled() {
+        if lifecycle.has_start_values() {
+            writeln!(
+                s.fields,
+                "// TODO: no table of holds writes the start values of the API: call the generated\n\
+                 // `write_start_values` once when the device starts, before a host can reach it"
+            )?;
+        }
         return Ok(());
     }
     writeln!(
@@ -1268,6 +1279,7 @@ mod tests {
             omit: vec![],
             observe_cells: observe_cells.iter().map(|s| s.to_string()).collect(),
             observe_samples: true,
+            holds: true,
             introspect: String::new(),
             introspect_compression: String::new(),
         }
@@ -1277,14 +1289,23 @@ mod tests {
     /// without one gets none of it.
     #[test]
     fn lifecycle_accessors() {
-        let load = |api: &str, root: &str| {
+        let load = |api: &str, root: &str, holds: bool| {
             let crate_path = Path::new(env!("CARGO_MANIFEST_DIR"))
                 .join("../tests")
                 .join(api);
             let bundle = crate::load(&crate_path, Some(root.into()), false).unwrap();
-            gen_server_scaffold(&bundle, &config(&[]), &CratePaths::default()).unwrap()
+            let config = ServerScaffoldConfig {
+                holds,
+                ..config(&[])
+            };
+            gen_server_scaffold(&bundle, &config, &CratePaths::default()).unwrap()
         };
-        let code = load("lifecycle_api", "Bench");
+        let without = load("lifecycle_api", "Bench", false);
+        assert!(without.contains("holds = false,"), "{without}");
+        for absent in ["HOLDS", "lifecycle_gate", "motor_steps"] {
+            assert!(!without.contains(absent), "{absent}: {without}");
+        }
+        let code = load("lifecycle_api", "Bench", true);
         for expected in [
             "pub static HOLDS: ww_device::lifecycle::Holds<{ api_impl::PLACES }>",
             "fn lifecycle_gate(&self) -> &wire_weaver::lifecycle::Gate {\nHOLDS.gate()",
@@ -1297,8 +1318,9 @@ mod tests {
         }
         // the supply has a hold and no steps
         assert!(!code.contains("supply_lifecycle"), "{code}");
+        assert!(!code.contains("holds ="), "{code}");
         syn::parse_file(&code).unwrap();
-        let without = load("properties_api", "Properties");
+        let without = load("properties_api", "Properties", true);
         assert!(!without.contains("lifecycle"), "{without}");
     }
 

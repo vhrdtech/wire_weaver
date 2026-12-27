@@ -4,6 +4,8 @@
 
 ### Changed
 
+- The table of holds keeps sets of places and counts in microseconds: 1.4 KB less flash in Portwright (SRV-118).
+- Holds: what limits a write is one function for all writes and servers, 1.7 KB less flash in Portwright (SRV-118).
 - `client`: 1 to 5 KB less flash; an async method costs 0.4 KB, was 0.7 KB at `opt-level = "z"` (CLT-14).
 - The arguments of an async `client::Call` are `Sync`: its future keeps a reference to them (CLT-14).
 - A static `client::Peer` is in `.bss`: its bytes are no longer in flash (CLT-14).
@@ -18,6 +20,7 @@
 
 ### Features
 
+- `lifecycle::SmallHolds`, and `BYTES` or `REPORT` 0 of `Holds`: no holder's own values, no detailed report, 5.8 KB less flash (SRV-118).
 - `Holds::last_action`: the last action of the whole device, with level, holder and result (SRV-118).
 - `Holds::open_holds` lists the levels that are held; `open_changes` counts what changes the list (SRV-118).
 - `Holds::set_time`: the hold time of a program that asks for none, as a person chose it (SRV-118).

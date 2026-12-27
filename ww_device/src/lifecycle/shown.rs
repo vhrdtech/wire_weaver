@@ -8,7 +8,7 @@ use ww_client_server::hold::{
     HOLDER_NAME_LEN_MAX, HoldEvent, HoldProgress, ItemCount, holder_name,
 };
 
-use super::{DEVICE, Holds, Millis, State};
+use super::{DEVICE, Holds, Millis, ago};
 
 /// Name of a program that holds a level, as far as the device keeps it.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -156,7 +156,9 @@ impl Last {
     }
 }
 
-impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Holds<PLACES, BYTES, SERVERS> {
+impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize, const REPORT: usize>
+    Holds<PLACES, BYTES, SERVERS, REPORT>
+{
     /// The last action of the device, whichever level it was for. `None` when no hold ended since the start and the
     /// device was told of none ([on_device_start](crate::Server::on_device_start)).
     ///
@@ -165,14 +167,13 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Holds<PLACES
     pub fn last_action(&self, now: Instant) -> Option<LastAction> {
         self.lock(|table| {
             let last = table.last.is_known.then_some(&table.last)?;
-            let ago = now.saturating_duration_since(last.at).as_millis();
             Some(LastAction {
                 event: last.event,
                 place: Some(last.root)
                     .filter(|root| *root != DEVICE)
                     .and_then(Place::new),
                 who: last.who,
-                ago: Millis::new(u32::try_from(ago).unwrap_or(u32::MAX)),
+                ago: ago(last.at, now),
                 progress: last.progress,
                 kept: last.kept,
                 failed: ItemCount::new(UNib32(last.failed)),
@@ -189,7 +190,7 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize> Holds<PLACES
             let place = Place::new(u8::try_from(number).ok()?)?;
             self.lock(|table| {
                 let hold = table.holds.get(number)?;
-                (hold.state == State::Open).then_some(OpenHold {
+                table.open.has(number).then_some(OpenHold {
                     place,
                     who: hold.who,
                     time: hold.time,

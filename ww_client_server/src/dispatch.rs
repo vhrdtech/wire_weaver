@@ -293,6 +293,51 @@ pub fn reply_event(
     })
 }
 
+/// Refuses what acts at a level that requires a hold, on a server without holds (SRV-118): written at `before`.
+#[cold]
+#[inline(never)]
+pub fn write_needs_hold(wr: &mut BufWriter<'_>, before: &BufWriterState) -> WrAction {
+    write_error_at(wr, before, &crate::needs_hold())
+}
+
+/// The request behind a write of the program itself, which nobody sent: no `seq`, an empty path.
+pub fn own_request() -> Request<'static> {
+    let path = crate::RefVec::Slice { slice: &[] };
+    let data = crate::TailBytes(&[]);
+    Request {
+        seq: crate::UVlq32Backfill(0),
+        priority: wire_weaver::Priority::NORMAL.to_wire(),
+        context: Default::default(),
+        path_kind: crate::PathKind::Absolute { path },
+        kind: RequestKind::Write { data },
+    }
+}
+
+/// `write_start_values` of a server without holds (SRV-118) could not write every value.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct StartNotWritten {
+    /// The first property it is about, `supply.voltage`.
+    pub property: &'static str,
+}
+
+impl StartNotWritten {
+    /// Notes that `property` was not written, unless another one is noted already.
+    #[doc(hidden)]
+    pub fn note(written: &mut Result<(), Self>, property: &'static str) {
+        if written.is_ok() {
+            *written = Err(StartNotWritten { property });
+        }
+    }
+}
+
+impl core::fmt::Display for StartNotWritten {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(f, "the start value of `{}` was not written", self.property)
+    }
+}
+
+impl core::error::Error for StartNotWritten {}
+
 /// `error` written at `before`, the start of the reply.
 #[inline(never)]
 pub fn write_error_at(

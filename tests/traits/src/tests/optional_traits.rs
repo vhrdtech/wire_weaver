@@ -398,6 +398,7 @@ fn scaffold_leaves_out_omitted_traits() {
         omit: vec![],
         observe_cells: vec![],
         observe_samples: true,
+        holds: true,
         introspect: String::new(),
         introspect_compression: String::new(),
     };

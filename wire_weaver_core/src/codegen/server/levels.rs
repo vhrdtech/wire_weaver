@@ -16,8 +16,9 @@ use std::collections::BTreeMap;
 use crate::codegen::CodegenBundle;
 use crate::codegen::api_server::ApiServerCGContext;
 use crate::codegen::omit::{Omission, Omissions};
+use crate::codegen::server::start_values::{StartLevel, StartValue, write_start_values};
 use crate::codegen::ty_def::TyPos;
-use crate::codegen::util::dotted;
+use crate::codegen::util::{dotted, maybe_quote};
 use convert_case::{Case, Casing};
 use proc_macro2::{Ident, Span, TokenStream};
 use quote::{format_ident, quote};
@@ -56,6 +57,8 @@ pub(crate) struct Lifecycle {
     guards: BTreeMap<Vec<String>, Guard>,
     /// Properties a write reaches, those a holder can't send a value for included.
     writable: Vec<Writable>,
+    /// Whether the server can have a table of holds, `holds = false` in `ww_codegen!`.
+    holds: bool,
 }
 
 /// One level with a place, or an array of them.
@@ -86,6 +89,8 @@ struct Safe {
     cfg_attrs: TokenStream,
     /// What `match event` answers, `Some(&CONST)` or `None` for each event.
     arms: TokenStream,
+    /// What it is at the start of the device.
+    start: Option<StartValue>,
 }
 
 /// A credit sink whose session a level's action closes.
@@ -138,6 +143,7 @@ struct Walk<'a> {
     api_bundle: &'a CodegenBundle<'a>,
     omissions: &'a Omissions,
     elements: usize,
+    holds: bool,
     /// As entered, parents first; numbered in `order`.
     levels: Vec<Level>,
     order: Vec<usize>,
@@ -151,12 +157,14 @@ impl Lifecycle {
         api_bundle: &CodegenBundle,
         omissions: &Omissions,
         elements: Option<usize>,
+        holds: bool,
     ) -> Result<Self, String> {
         let elements = elements.unwrap_or(DEFAULT_ELEMENTS).max(1);
         let mut walk = Walk {
             api_bundle,
             omissions,
             elements,
+            holds,
             levels: vec![],
             order: vec![],
             guards: BTreeMap::new(),
@@ -168,8 +176,9 @@ impl Lifecycle {
         walk.number()
     }
 
+    /// Whether the server has places and a gate.
     pub(crate) fn is_enabled(&self) -> bool {
-        !self.levels.is_empty()
+        self.holds && !self.levels.is_empty()
     }
 
     /// Names of the accessors the server struct has to have, with whether each takes an element's index.
@@ -184,8 +193,22 @@ impl Lifecycle {
     /// nothing for an item that changes nothing.
     pub(crate) fn gate(&self, names: &[String], item: &ApiItemOwned) -> TokenStream {
         let effects = item.effects();
-        if !self.is_enabled() || effects.is_read() {
+        if self.levels.is_empty() || effects.is_read() {
             return quote! {};
+        }
+        // an undeclared effect is the most restrictive case
+        let actuates = effects.is_empty() || effects.contains(Effects::ACTUATE);
+        if !self.holds {
+            // nobody can take the hold the level requires: it stays closed
+            let is_closed = actuates && self.guards.get(names).is_some_and(|guard| guard.required);
+            return maybe_quote(
+                is_closed,
+                quote! {
+                    if !WW_HOLDS {
+                        return ww_client_server::dispatch::write_needs_hold(wr, &d.before);
+                    }
+                },
+            );
         }
         let mut gate = quote! {};
         if effects.contains(Effects::RESET) {
@@ -197,8 +220,6 @@ impl Lifecycle {
             });
         }
         if let Some(guard) = self.guards.get(names) {
-            // an undeclared effect is the most restrictive case
-            let actuates = effects.is_empty() || effects.contains(Effects::ACTUATE);
             let required = guard.required && actuates;
             let (first, elements) = (guard.level as u8, guard.elements as u8);
             let element = if guard.in_array {
@@ -226,6 +247,19 @@ impl Lifecycle {
         cx: &ApiServerCGContext<'_>,
         server: &syn::Path,
     ) -> TokenStream {
+        if !self.holds && !self.levels.is_empty() {
+            let start_values = self.start_values(api_bundle, cx, server);
+            let nth_index = nth_index_fn();
+            return quote! {
+                /// `holds = false`: no level of this server can be held (SRV-118).
+                #[allow(dead_code)]
+                const WW_HOLDS: bool = false;
+
+                #nth_index
+
+                #start_values
+            };
+        }
         if !self.is_enabled() {
             return quote! {};
         }
@@ -244,6 +278,7 @@ impl Lifecycle {
             .iter()
             .map(|level| safe_arm(level, cx.async_valid_indices));
         let checks = self.check_arms(api_bundle, cx);
+        let nth_index = nth_index_fn();
         quote! {
             ww_client_server::__ww_require_lifecycle!();
 
@@ -356,20 +391,7 @@ impl Lifecycle {
                 }
             }
 
-            /// The `n`th index of an array.
-            #[allow(dead_code)]
-            fn ww_nth_index(indices: &wire_weaver::ValidIndices<'_>, n: usize) -> Option<u32> {
-                match indices {
-                    wire_weaver::ValidIndices::Range(range) => {
-                        let index = range.start.0.checked_add(u32::try_from(n).ok()?)?;
-                        (index < range.end.0).then_some(index)
-                    }
-                    wire_weaver::ValidIndices::List(list) => {
-                        list.iter().nth(n)?.ok().map(|index| index.0)
-                    }
-                    wire_weaver::ValidIndices::Unknown(_) => None,
-                }
-            }
+            #nth_index
 
             /// Puts the path `at` and the bytes of `safe` into the caller's buffers.
             #[allow(dead_code)]
@@ -447,6 +469,40 @@ impl Lifecycle {
                 }
             }
         }
+    }
+
+    /// Whether a property has a value for the start of the device.
+    pub(crate) fn has_start_values(&self) -> bool {
+        let mut safe = self.levels.iter().flat_map(|level| &level.safe);
+        safe.any(|safe| safe.start.is_some())
+    }
+
+    /// What writes the values of the start, for a server without holds.
+    fn start_values(
+        &self,
+        api_bundle: &CodegenBundle,
+        cx: &ApiServerCGContext<'_>,
+        server: &syn::Path,
+    ) -> TokenStream {
+        // a parent's before its children's, as a table of holds does at the start
+        let levels: Vec<_> = self
+            .levels
+            .iter()
+            .rev()
+            .map(|level| StartLevel {
+                names: level
+                    .names
+                    .split('.')
+                    .filter(|name| !name.is_empty())
+                    .map(str::to_owned)
+                    .collect(),
+                array: level.array.as_ref(),
+                cfg_attrs: &level.cfg_attrs,
+                values: level.safe.iter().filter_map(|s| s.start.as_ref()).collect(),
+            })
+            .filter(|level| !level.values.is_empty())
+            .collect();
+        write_start_values(api_bundle, cx, server, &levels)
     }
 
     /// One arm for each type of the writable properties, so that a firmware decodes each type in one place.
@@ -580,7 +636,7 @@ impl Walk<'_> {
         } else {
             self.elements
         };
-        if at.labels > elements {
+        if self.holds && at.labels > elements {
             return Err(format!(
                 "the level `{}` is an array of {} elements by its labels, and has {elements} places: the elements past \
                  them could not be held and would refuse everything that changes something; set `hold_elements = {}` \
@@ -652,14 +708,28 @@ impl Walk<'_> {
                     path.len()
                 ));
             }
+            let value = |event| {
+                let name = safe_const_name(&level.trait_name, &item.ident, event);
+                let name = Ident::new(&name, Span::call_site());
+                quote! { #module::#name }
+            };
+            let start = match &item.kind {
+                ApiItemKindOwned::Property {
+                    ty, write_err_ty, ..
+                } if safe.at(SafeEvent::Start).is_some() => Some(StartValue {
+                    ident: item.ident.clone(),
+                    ty: ty.clone(),
+                    write_err_ty: write_err_ty.clone(),
+                    value: value(const_event(safe, SafeEvent::Start)),
+                    cfg_attrs: cfg_attrs.clone(),
+                }),
+                _ => None,
+            };
             values.push(Safe {
                 path,
                 cfg_attrs,
-                arms: safe_event_arms(safe, |event| {
-                    let name = safe_const_name(&level.trait_name, &item.ident, event);
-                    let name = Ident::new(&name, Span::call_site());
-                    quote! { #module::#name }
-                }),
+                arms: safe_event_arms(safe, value),
+                start,
             });
         }
         Ok(values)
@@ -714,6 +784,7 @@ impl Walk<'_> {
             mut guards,
             writable,
             elements,
+            holds,
             ..
         } = self;
         let mut first = vec![0; levels.len()];
@@ -722,7 +793,7 @@ impl Walk<'_> {
             first[*slot] = places;
             places += levels[*slot].elements;
         }
-        if places > PLACES_MAX {
+        if holds && places > PLACES_MAX {
             return Err(format!(
                 "the levels that can be held or have safe values take {places} places, {PLACES_MAX} at most: lower \
                  `hold_elements` in ww_codegen!, now {elements}, the places of each level under an array, or say \
@@ -743,7 +814,28 @@ impl Walk<'_> {
             levels,
             guards,
             writable,
+            holds,
         })
+    }
+}
+
+/// What finds the elements of an array of levels.
+fn nth_index_fn() -> TokenStream {
+    quote! {
+        /// The `n`th index of an array.
+        #[allow(dead_code)]
+        fn ww_nth_index(indices: &wire_weaver::ValidIndices<'_>, n: usize) -> Option<u32> {
+            match indices {
+                wire_weaver::ValidIndices::Range(range) => {
+                    let index = range.start.0.checked_add(u32::try_from(n).ok()?)?;
+                    (index < range.end.0).then_some(index)
+                }
+                wire_weaver::ValidIndices::List(list) => {
+                    list.iter().nth(n)?.ok().map(|index| index.0)
+                }
+                wire_weaver::ValidIndices::Unknown(_) => None,
+            }
+        }
     }
 }
 
@@ -766,6 +858,17 @@ fn check_keys<'a>(levels: impl Iterator<Item = &'a str>) -> Result<(), String> {
     Ok(())
 }
 
+/// The event whose const has the value of `event`: `#[safe(value)]` has one for all of them.
+fn const_event(safe: &SafeDeclOwned, event: SafeEvent) -> SafeEvent {
+    let own = match event {
+        SafeEvent::Lost => true,
+        SafeEvent::Closed => safe.closed.is_some(),
+        SafeEvent::GoingDown => safe.going_down.is_some(),
+        SafeEvent::Start => safe.start != safe.lost,
+    };
+    if own { event } else { SafeEvent::Lost }
+}
+
 /// `match event` arms answering the const of each event, whose path `value` gives.
 fn safe_event_arms(safe: &SafeDeclOwned, value: impl Fn(SafeEvent) -> TokenStream) -> TokenStream {
     let arms = SafeEvent::NAMED.map(|(event, _)| {
@@ -775,16 +878,9 @@ fn safe_event_arms(safe: &SafeDeclOwned, value: impl Fn(SafeEvent) -> TokenStrea
             SafeEvent::GoingDown => quote! { Event::GoingDown(_) },
             SafeEvent::Start => quote! { Event::Start(_) },
         };
-        // `#[safe(value)]` has one const for all events
-        let own = match event {
-            SafeEvent::Lost => true,
-            SafeEvent::Closed => safe.closed.is_some(),
-            SafeEvent::GoingDown => safe.going_down.is_some(),
-            SafeEvent::Start => safe.start != safe.lost,
-        };
         match safe.at(event) {
             Some(_) => {
-                let value = value(if own { event } else { SafeEvent::Lost });
+                let value = value(const_event(safe, event));
                 quote! { #pattern => Some(&#value), }
             }
             None => quote! { #pattern => None, },
@@ -1000,6 +1096,7 @@ fn safe_arm(level: &Level, async_valid_indices: bool) -> TokenStream {
             path,
             cfg_attrs,
             arms,
+            start: _,
         } = safe;
         let ids = path.iter().map(|id| match id {
             Some(id) => quote! { UNib32(#id) },
@@ -1031,7 +1128,7 @@ fn safe_arm(level: &Level, async_valid_indices: bool) -> TokenStream {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::codegen::api_server::tests::server_code_of;
+    use crate::codegen::api_server::tests::{server_code_of, server_code_with};
     use crate::transform::api::tests::load_src;
 
     /// The server of a root with `root` in it, beside a trait `Motor` with `motor`.
@@ -1055,6 +1152,58 @@ mod tests {
         assert!(code.starts_with("compile_error !"), "{code}");
         for part in says {
             assert!(code.contains(part), "{part}: {code}");
+        }
+    }
+
+    /// `holds = false`: an API whose holds are optional costs nothing, a level that requires one stays closed.
+    #[test]
+    fn a_server_without_holds_has_no_checks() {
+        let motor = "#[safe(false)] property!(rw on: bool);";
+        let code = |name: &str, terms: &str, holds| {
+            let src = format!(
+                "#[ww_api_root] #[effect(edit)] pub trait Api {{ {terms} ww_impl!(motor[]: Motor); }}\n\
+                 #[ww_trait] #[effect(actuate)] pub trait Motor {{ {motor} }}"
+            );
+            server_code_with(&load_src(name, &src).unwrap(), None, holds)
+        };
+        let optional = "#[lifecycle(hold = optional, time = \"1 s\")]";
+        let without = code("no_holds_optional", optional, false);
+        for absent in ["PLACES", "lifecycle", "ww_closed", "needs_hold"] {
+            assert!(!without.contains(absent), "{absent}");
+        }
+        let required = code("no_holds_required", HELD, false);
+        assert!(required.contains("write_needs_hold"));
+        for absent in [
+            "PLACES",
+            "lifecycle_gate",
+            "ww_closed",
+            "__ww_require_lifecycle",
+        ] {
+            assert!(!required.contains(absent), "{absent}");
+        }
+        assert!(code("holds_optional", optional, true).contains("ww_closed"));
+    }
+
+    /// Without holds a level that requires one refuses exactly what needs it with them: calls, streams, sinks and
+    /// writes that actuate, in every arm.
+    #[test]
+    fn without_holds_the_same_items_need_one() {
+        let crate_path =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/lifecycle_api");
+        for (root, at_least) in [("Machine", 8), ("Bench", 1), ("Rack", 2)] {
+            let bundle = crate::load(&crate_path, Some(root.into()), false).unwrap();
+            let with = server_code_with(&bundle, None, true);
+            let needed = with
+                .split("ww_closed (self")
+                .skip(1)
+                .filter(|call| {
+                    let end = call.find("{ return").expect("the refusal");
+                    call[..end].trim_end().ends_with("true)")
+                })
+                .count();
+            let without = server_code_with(&bundle, None, false);
+            assert_eq!(without.matches("write_needs_hold (wr").count(), needed);
+            assert!(needed >= at_least, "{root}: {needed}");
         }
     }
 

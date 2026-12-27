@@ -44,6 +44,13 @@ holds = ["ww_device/lifecycle"]
 holds-declared = ["holds"]
 holds-five = []
 holds-no-values = []
+# a table without the detailed report, one without the holder's own values either, and levels in a firmware that takes no
+# holds; what a firmware adds that applies the choices of a person it stores, and one that shows its holds
+holds-no-report = []
+holds-small = ["holds-declared", "holds-no-values", "holds-no-report"]
+holds-false = []
+holds-choices = []
+holds-shown = []
 # the async server instead of the blocking one
 holds-async = []
 # a Chorus node (CBUS-3): qemu-chorus needs it, qemu-flash-chorus-link is weighed without it and with it
@@ -81,6 +88,8 @@ cortex-m-rt = "0.7"
 cortex-m-semihosting = "0.6"
 panic-semihosting = { version = "0.7", features = ["exit"] }
 static_cell = "2.1"
+# the two servers of qemu-flash-holds-board in one task
+embassy-futures = { version = "0.1", default-features = false }
 critical-section = { version = "1.2", optional = true }
 
 wire_weaver = { path = "../../wire_weaver", default-features = false, features = ["defmt"] }
@@ -569,6 +578,14 @@ bench = false
 [[bin]]
 name = "qemu-flash-holds"
 path = "src/bin/flash_holds.rs"
+test = false
+doctest = false
+bench = false
+
+# the same in a whole board: three levels, observed and streamed, two async servers
+[[bin]]
+name = "qemu-flash-holds-board"
+path = "src/bin/flash_holds_board.rs"
 test = false
 doctest = false
 bench = false

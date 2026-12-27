@@ -848,7 +848,8 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   show`, `ww lifecycle test` and `ww hold` speak them. A level whose hold ended drops what waits, runs its steps, and
   writes the holder's and the declared values; a session with a hold is never evicted. A client's `Hold` feeds itself,
   outlives a reconnect and says when it is lost, in Python too. The hub drops a gone program's queued requests before it
-  ends its hold, and lists and ends holders. Firmware clients hold too.
+  ends its hold, and lists and ends holders. Firmware clients hold too. A small firmware leaves out the holder's own
+  values and the detailed report (`SmallHolds`), or takes no holds at all (`holds = false`).
   Missing: holds of the bus client (`embedded_bus`).
   Pointers: `ww_client_server/src/hold.rs`, `ww_device/src/lifecycle.rs`, `ww_device/src/client/hold.rs`,
   `tests/lifecycle`, `tests/board_peers`. Page and example: `docs/advanced/lifecycle.md`,

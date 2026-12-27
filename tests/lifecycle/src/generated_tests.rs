@@ -52,13 +52,13 @@ const START: Event = Event::Start(Start {
 });
 
 /// What the server answered: the site of the refusal, if it is one.
-type Answer = Result<(), u32>;
+pub(crate) type Answer = Result<(), u32>;
 
 fn place(number: u8) -> Place {
     Place::new(number).unwrap()
 }
 
-fn bytes(value: &impl SerializeShrinkWrap) -> Vec<u8> {
+pub(crate) fn bytes(value: &impl SerializeShrinkWrap) -> Vec<u8> {
     value.to_ww_bytes(&mut [0; 256]).unwrap().to_vec()
 }
 
@@ -66,7 +66,7 @@ fn percent(value: u8) -> Percent {
     Percent::try_new(value).unwrap()
 }
 
-fn request<const N: usize>(path: [u32; N], kind: RequestKind<'_>) -> Vec<u8> {
+pub(crate) fn request<const N: usize>(path: [u32; N], kind: RequestKind<'_>) -> Vec<u8> {
     bytes(&Request {
         seq: UVlq32Backfill(7),
         priority: Priority::NORMAL.to_wire(),
@@ -85,7 +85,7 @@ const CALL: RequestKind<'static> = RequestKind::Call {
 };
 
 /// Serves `request`: its event, `None` when a mount slot sent it on.
-fn event(
+pub(crate) fn event(
     server: &mut impl WireWeaverApiBackend<Medium = ()>,
     request: &[u8],
 ) -> Option<EventOwned> {
@@ -104,7 +104,7 @@ fn event(
     Some(event)
 }
 
-fn answer(event: Option<EventOwned>) -> Answer {
+pub(crate) fn answer(event: Option<EventOwned>) -> Answer {
     match event.map(|event| event.result) {
         Some(Err(e)) => Err(e.err_seq.0),
         Some(Ok(_)) | None => Ok(()),

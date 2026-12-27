@@ -17,6 +17,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 ## [0.24.0] - 2026-12-27
 
 - **Breaking:** a hand-written `lifecycle::Level` needs a `key`; generated servers have it (SRV-118). See `wire_weaver`.
+- `holds = false`: a firmware that takes no holds pays nothing for optional ones (SRV-118). See `wire_weaver_derive`.
+- Holds take 9 KB less flash in Portwright, 15 KB without two parts that are now optional (SRV-118). See `ww_device`.
 - Firmware lists its open holds, tells its last action and takes a hold time chosen by a person (SRV-118). See `ww_device`.
 
 ## [0.23.0] - 2026-12-26

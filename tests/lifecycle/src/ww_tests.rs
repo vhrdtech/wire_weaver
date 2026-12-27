@@ -9,9 +9,9 @@ use wire_weaver::prelude::*;
 use wire_weaver::shrink_wrap::{DeserializeShrinkWrap, RefVec, SerializeShrinkWrap};
 use wire_weaver_cli::cmd::hold::{hold_while, take};
 use wire_weaver_cli::cmd::lifecycle::{TestReport, show, test_level, text};
-use wire_weaver_client::{ClientConfig, DynClient, DynResource};
+use wire_weaver_client::{ClientConfig, DynClient, DynResource, Error};
 use ww_client_server::hold::{HoldEvent, HoldOp};
-use ww_client_server::{PathKind, Request, RequestKind};
+use ww_client_server::{ErrorKindOwned, PathKind, Request, RequestKind};
 use ww_device::lifecycle::HoldTable;
 
 /// What is wrong with the bridge of a [Tested] motor.
@@ -77,10 +77,15 @@ impl TestProcessEventsAsync for Tested {
 }
 
 async fn start(path: &str, bridge: Bridge) -> (TestDevice, DynClient) {
-    let server = Tested {
-        server: Server::with_holds(),
-        bridge,
-    };
+    let server = Server::with_holds();
+    start_tested(path, Tested { server, bridge }).await
+}
+
+/// A device with this server and a connected client.
+pub(crate) async fn start_tested(
+    path: &str,
+    server: impl TestProcessEventsAsync<Medium = ()> + Send + 'static,
+) -> (TestDevice, DynClient) {
     let device = tests_common::start_device_async_udp(
         path,
         server,
@@ -100,7 +105,7 @@ async fn start(path: &str, bridge: Bridge) -> (TestDevice, DynClient) {
 }
 
 /// Runs a test on a `LocalSet`, where the device's task is.
-async fn local(test: impl Future<Output = ()>) {
+pub(crate) async fn local(test: impl Future<Output = ()>) {
     tokio::task::LocalSet::new().run_until(test).await;
 }
 
@@ -208,6 +213,49 @@ async fn show_lists_every_level() {
         ] {
             assert!(shown.contains(expected), "{expected}: {shown}");
         }
+    })
+    .await;
+}
+
+/// A small firmware refuses the holder's own values and describes none: the tools say so, and the hold works.
+#[tokio::test(start_paused = true)]
+async fn a_device_without_a_report_says_so() {
+    local(async {
+        let tested = Tested {
+            server: Server::with_small_holds(),
+            bridge: Bridge::StaysOn,
+        };
+        let (_device, client) = start_tested("lifecycle-ww-small", tested).await;
+        let shown = text(&show(&client, Some("motor")).await.expect("show")).join("\n");
+        for expected in [
+            "values as the API declares them, the device describes none:",
+            "on lost: enabled = false",
+        ] {
+            assert!(shown.contains(expected), "{expected}: {shown}");
+        }
+
+        let yes = &mut |_: &str| Ok(true);
+        let refused = test_level(&client, "motor", &[], yes, &mut |_| {}).await;
+        let error = format!("{:#}", refused.expect_err("nothing to compare with"));
+        for expected in ["does not describe", "motor.enabled", "nothing was changed"] {
+            assert!(error.contains(expected), "{expected}: {error}");
+        }
+
+        let bundle = client.device_introspect().expect("introspection");
+        let motor = DynResource::root(bundle.api_bundle.clone())
+            .walk_mounted(client.cmd(), "motor")
+            .await
+            .expect("motor");
+        let hold = take(&motor.resource, client.cmd(), "program", None)
+            .await
+            .expect("take");
+        let refused = hold.values(vec![]).send().await;
+        let error = refused.expect_err("no values of a holder");
+        assert!(
+            matches!(&error, Error::RemoteError(e) if matches!(e.kind, ErrorKindOwned::OperationNotSupported)),
+            "{error:?}"
+        );
+        assert!(hold.feed().send().await.is_ok(), "the hold stands");
     })
     .await;
 }

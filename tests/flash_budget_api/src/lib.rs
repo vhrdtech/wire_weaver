@@ -24,6 +24,7 @@
 //!   samples and with `observe_samples = false` (SRV-56), what that switch saves and what the `Batched` slots cost.
 //! - [Outputs1] / [Outputs5] and [Held1] / [Held5] (SRV-118): levels with one output, without a declaration and with a
 //!   hold and a safe value: what holds cost once, what each level adds, and that no declaration costs nothing.
+//! - [Board3] / [HeldBoard3] (SRV-118): three such levels in an API that also observes and streams, for two servers.
 //!
 //! Every resource of the first four kinds uses the same types, so their serdes is paid once, in [BaseOnly]: the
 //! differences are the dispatcher's own bytes per resource. `Typed*` adds each resource's serdes, `MaxLenBounds*`
@@ -848,4 +849,24 @@ pub trait Held5 {
     ww_impl!(o2: HeldOutput);
     ww_impl!(o3: HeldOutput);
     ww_impl!(o4: HeldOutput);
+}
+
+/// Three levels without a declaration, an observed property and a stream: the device [HeldBoard3] is compared with.
+#[ww_api_root]
+pub trait Board3 {
+    ww_impl!(o0: Output);
+    ww_impl!(o1: Output);
+    ww_impl!(o2: Output);
+    property!(ro+observe level: i32);
+    stream!(readings: Reading);
+}
+
+/// [Board3] whose levels can be held.
+#[ww_api_root]
+pub trait HeldBoard3 {
+    ww_impl!(o0: HeldOutput);
+    ww_impl!(o1: HeldOutput);
+    ww_impl!(o2: HeldOutput);
+    property!(ro+observe level: i32);
+    stream!(readings: Reading);
 }

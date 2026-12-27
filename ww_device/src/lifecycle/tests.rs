@@ -202,8 +202,7 @@ fn a_record_has_the_bytes_of_the_contract() {
         Error::response_ser_failed(crate::GENERIC_ERROR_SEQ),
     ];
     let path = [ResourceIndex::new(UNib32(2)), ResourceIndex::new(UNib32(9))];
-    let mut hold = Hold::<VALUES_LEN>::FREE;
-    hold.state = State::Ended;
+    let mut hold = Hold::<VALUES_LEN, FAILED_LEN>::FREE;
     hold.event = HoldEvent::Lost;
     hold.progress = HoldProgress::Done;
     hold.who = HolderName::cut("bench");
@@ -266,7 +265,7 @@ fn a_record_has_the_bytes_of_the_contract() {
         terms: Some(terms),
         holder: Some("bench"),
         last: Some(hold.record(now)),
-        values: RefVec::Slice { slice: &values },
+        values: Listed(RefVec::Slice { slice: &values }),
     };
     let theirs_too = contract::HoldDescription {
         terms: Some(terms),

@@ -28,6 +28,31 @@ impl<'i> DeserializeShrinkWrap<'i> for RawError<'i> {
     }
 }
 
+/// A list of the report, always empty without one (`REPORT` 0): nothing that writes its items is linked then.
+#[derive(Clone, Debug)]
+pub(super) struct Listed<L, const REPORT: usize>(pub(super) L);
+
+impl<L: SerializeShrinkWrap, const REPORT: usize> SerializeShrinkWrap for Listed<L, REPORT> {
+    const ELEMENT_SIZE: ElementSize = L::ELEMENT_SIZE;
+
+    fn ser_shrink_wrap(&self, wr: &mut BufWriter<'_>) -> Result<(), ShrinkWrapError> {
+        if REPORT == 0 {
+            return wr.write_rev_len(0).map(drop);
+        }
+        self.0.ser_shrink_wrap(wr)
+    }
+}
+
+impl<'i, L: DeserializeShrinkWrap<'i>, const REPORT: usize> DeserializeShrinkWrap<'i>
+    for Listed<L, REPORT>
+{
+    const ELEMENT_SIZE: ElementSize = L::ELEMENT_SIZE;
+
+    fn des_shrink_wrap<'di>(rd: &'di mut BufReader<'i>) -> Result<Self, ShrinkWrapError> {
+        L::des_shrink_wrap(rd).map(Listed)
+    }
+}
+
 /// [FailedWrite](ww_client_server::hold::FailedWrite)
 #[derive_shrink_wrap(derive(Debug, Clone))]
 pub(super) struct FailedWrite<'i> {
@@ -38,28 +63,28 @@ pub(super) struct FailedWrite<'i> {
 
 /// [HoldRecord](ww_client_server::hold::HoldRecord)
 #[derive_shrink_wrap(derive(Debug, Clone))]
-pub(super) struct HoldRecord<'i> {
+pub(super) struct HoldRecord<'i, const REPORT: usize> {
     pub(super) event: HoldEvent,
     pub(super) who: &'i str,
     pub(super) ago: Millis<UVlq32>,
     pub(super) progress: HoldProgress,
-    pub(super) failed: RefVec<'i, FailedWrite<'i>>,
+    pub(super) failed: Listed<RefVec<'i, FailedWrite<'i>>, REPORT>,
     pub(super) more: ItemCount,
 }
 
 /// [HoldState](ww_client_server::hold::HoldState)
 #[derive_shrink_wrap(derive(Debug, Clone), ww_repr = nib)]
-pub(super) enum HoldState<'i> {
+pub(super) enum HoldState<'i, const REPORT: usize> {
     Held,
-    Ended { record: HoldRecord<'i> },
+    Ended { record: HoldRecord<'i, REPORT> },
     NotHeld,
 }
 
 /// [HoldDescription](ww_client_server::hold::HoldDescription)
 #[derive_shrink_wrap(derive(Debug, Clone))]
-pub(super) struct HoldDescription<'i> {
+pub(super) struct HoldDescription<'i, const REPORT: usize> {
     pub(super) terms: Option<HoldTerms>,
     pub(super) holder: Option<&'i str>,
-    pub(super) last: Option<HoldRecord<'i>>,
-    pub(super) values: RefVec<'i, SafeWrite<'i>>,
+    pub(super) last: Option<HoldRecord<'i, REPORT>>,
+    pub(super) values: Listed<RefVec<'i, SafeWrite<'i>>, REPORT>,
 }

@@ -512,6 +512,7 @@ mod tests {
             omit: vec!["reset".into(), "i2c.pullups".into()],
             observe_cells: vec![],
             observe_samples: true,
+            holds: true,
             introspect: String::new(),
             introspect_compression: String::new(),
         };
@@ -537,6 +538,7 @@ mod tests {
             omit: vec!["i2c.i2c_write".into()],
             observe_cells: vec![],
             observe_samples: true,
+            holds: true,
             ..config
         };
         let e = wire_weaver_core::gen_server_scaffold(

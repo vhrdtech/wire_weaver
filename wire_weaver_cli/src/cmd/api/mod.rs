@@ -111,6 +111,11 @@ pub enum ApiCommand {
         #[arg(long)]
         no_observe_samples: bool,
 
+        /// No level of this firmware can be held (SRV-118): `holds = false` in ww_codegen!, no table of holds. An
+        /// optional hold then costs nothing, what acts at a level that requires one is refused
+        #[arg(long)]
+        no_holds: bool,
+
         /// Introspection mode for ww_codegen!: `no_docs` or `with_docs`; absent: disabled
         #[arg(long, value_parser = ["no_docs", "with_docs", "disabled"])]
         introspect: Option<String>,
@@ -313,6 +318,7 @@ pub(crate) fn api(cmd: ApiCommand) -> Result<()> {
             omit,
             observe_cells,
             no_observe_samples,
+            no_holds,
             introspect,
             introspect_compression,
             output,
@@ -333,6 +339,7 @@ pub(crate) fn api(cmd: ApiCommand) -> Result<()> {
                 omit,
                 observe_cells,
                 observe_samples: !no_observe_samples,
+                holds: !no_holds,
                 introspect: introspect.unwrap_or_default(),
                 introspect_compression: introspect_compression.unwrap_or_default(),
             },

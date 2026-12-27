@@ -2,6 +2,7 @@
 
 ### Fixes
 
+- `ww lifecycle show` says that a device without holds refuses what needs one (SRV-118).
 - `ww lifecycle test` fails on failed writes a device only counts, and stops before one that describes no values (SRV-118).
 - `ww bus watch` shows a node that joins right after the start; it could miss it on a busy PC (CBUS-10).
 - `ww list --can` without `--roll-call` prints the start of the API hash in the byte order of `ww introspect`.
@@ -11,6 +12,7 @@
 
 ### Features
 
+- `ww api scaffold --no-holds` prints a server of a firmware that takes no holds (SRV-118).
 - `ww hub holds` lists held levels, `ww hub end-hold` ends one after asking (SRV-118).
 - `ww hold` runs a program under a hold; `ww lifecycle test` proves a level's protection (SRV-118).
 - `ww lifecycle show` prints what every level does and how its last hold ended (SRV-118).

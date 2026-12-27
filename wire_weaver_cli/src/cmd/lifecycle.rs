@@ -410,11 +410,13 @@ async fn view(node: &Node, cmd: &Commander) -> Result<Option<LevelView>> {
     let about = describe(&node.resource, cmd).await?;
     view.events = events(&node.resource, about.as_ref())?;
     let Some(about) = about else {
-        let can_be_held = node.decl.as_ref().is_some_and(|d| d.hold.is_some());
-        view.note = Some(if can_be_held {
-            "the device knows no holds here: it does nothing by itself".into()
-        } else {
-            "can't be held".into()
+        let hold = node.decl.as_ref().and_then(|d| d.hold);
+        view.note = Some(match hold {
+            Some(hold) if hold.required => {
+                "the device knows no holds here: it refuses what needs one".into()
+            }
+            Some(_) => "the device knows no holds here: it does nothing by itself".into(),
+            None => "can't be held".into(),
         });
         return Ok(Some(view));
     };

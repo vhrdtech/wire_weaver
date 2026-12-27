@@ -78,6 +78,9 @@ pub struct GenServerConfig {
     /// Elements of each array of levels that can be held or brought to their safe state (SRV-118),
     /// `hold_elements = K`; None: 4.
     pub hold_elements: Option<usize>,
+    /// Whether levels can be held (SRV-118), `holds = false`: no check in front of the items of a level whose hold is
+    /// optional, and everything that acts at one that requires a hold is refused.
+    pub holds: bool,
     /// Levels sampled through observe cells (API-50), by their `ObserveState` field (`root_foc`):
     /// `observe_cells = "root_foc, .."`. The others keep `<Level>Sampler::sample`.
     pub observe_cells: Vec<String>,
@@ -214,6 +217,9 @@ pub struct GenServerConfigRaw {
     /// Elements of each array of levels that can be held or brought to their safe state (SRV-118),
     /// `hold_elements = K`; None: 4.
     pub hold_elements: Option<usize>,
+    /// Whether levels can be held (SRV-118), `holds = false`: no check in front of the items of a level whose hold is
+    /// optional, and everything that acts at one that requires a hold is refused.
+    pub holds: bool,
     /// Levels sampled through observe cells (API-50), by their `ObserveState` field (`root_foc`):
     /// `observe_cells = "root_foc, .."`. The others keep `<Level>Sampler::sample`.
     pub observe_cells: Vec<String>,
@@ -269,6 +275,7 @@ impl From<GenServerConfig> for GenServerConfigRaw {
             observe_elements: config.observe_elements,
             staged_elements: config.staged_elements,
             hold_elements: config.hold_elements,
+            holds: config.holds,
             observe_cells: config.observe_cells,
             observe_samples: config.observe_samples,
             crate_paths: config.crate_paths,
@@ -364,7 +371,8 @@ pub fn gen_server(
             &config.observe_cells,
         )
     };
-    let lifecycle = match Lifecycle::collect(api_bundle, &omissions, config.hold_elements) {
+    let elements = config.hold_elements;
+    let lifecycle = match Lifecycle::collect(api_bundle, &omissions, elements, config.holds) {
         Ok(lifecycle) => lifecycle,
         Err(e) => return quote! { compile_error!(#e); },
     };
@@ -4876,6 +4884,15 @@ pub(crate) mod tests {
         bundle: &ww_self::ApiBundleOwned,
         hold_elements: Option<usize>,
     ) -> String {
+        server_code_with(bundle, hold_elements, true)
+    }
+
+    /// [server_code_of], with `holds = false` when `holds` is not set.
+    pub(crate) fn server_code_with(
+        bundle: &ww_self::ApiBundleOwned,
+        hold_elements: Option<usize>,
+        holds: bool,
+    ) -> String {
         let config = GenServerConfigRaw {
             no_alloc: true,
             use_async: true,
@@ -4895,6 +4912,7 @@ pub(crate) mod tests {
             observe_elements: None,
             staged_elements: None,
             hold_elements,
+            holds,
             observe_cells: vec![],
             observe_samples: true,
             crate_paths: crate::transform::CratePaths::default(),

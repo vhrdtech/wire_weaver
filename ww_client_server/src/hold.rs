@@ -317,10 +317,7 @@ impl<'i> HoldRefusal<'i> {
                 let reason = Detail::text("must not run without a host");
                 common(err_seq::HOLD_LEAVE, CommonError::Refused { reason })
             }
-            HoldRefusal::Required => {
-                let reason = Detail::text("needs a hold");
-                common(err_seq::HOLD_REQUIRED, CommonError::WrongState { reason })
-            }
+            HoldRefusal::Required => crate::needs_hold(),
         }
     }
 }

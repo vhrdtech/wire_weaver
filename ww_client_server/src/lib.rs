@@ -55,7 +55,7 @@ pub const fn resource_path<const N: usize>(ids: [u32; N]) -> [ResourceIndex; N] 
 
 pub use wire_weaver::Priority;
 use wire_weaver::{prelude::*, shrink_wrap::tail_bytes::TailBytes};
-use ww_error::RawCommonError;
+use ww_error::{CommonError, Detail, RawCommonError};
 /// The units of this protocol's numbers (periods, byte grants, budgets), for code that builds them, generated code
 /// too.
 pub use ww_si;
@@ -787,6 +787,13 @@ impl PathKind<'_> {
             }
         }
     }
+}
+
+/// What acts at a level that requires a hold is refused with while it has none.
+pub(crate) fn needs_hold() -> Error<'static> {
+    let reason = Detail::text("needs a hold");
+    let kind = ErrorKind::Common(CommonError::WrongState { reason });
+    Error::new(err_seq::HOLD_REQUIRED, kind)
 }
 
 impl<'i> Error<'i> {

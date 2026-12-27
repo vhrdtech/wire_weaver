@@ -81,7 +81,11 @@ async fn start(path: &str, bridge: Bridge) -> (TestDevice, DynClient) {
     start_tested(path, Tested { server, bridge }).await
 }
 
-async fn start_tested(path: &str, server: Tested) -> (TestDevice, DynClient) {
+/// A device with this server and a connected client.
+pub(crate) async fn start_tested(
+    path: &str,
+    server: impl TestProcessEventsAsync<Medium = ()> + Send + 'static,
+) -> (TestDevice, DynClient) {
     let device = tests_common::start_device_async_udp(
         path,
         server,
@@ -101,7 +105,7 @@ async fn start_tested(path: &str, server: Tested) -> (TestDevice, DynClient) {
 }
 
 /// Runs a test on a `LocalSet`, where the device's task is.
-async fn local(test: impl Future<Output = ()>) {
+pub(crate) async fn local(test: impl Future<Output = ()>) {
     tokio::task::LocalSet::new().run_until(test).await;
 }
 

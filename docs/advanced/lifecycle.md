@@ -522,6 +522,33 @@ it adds 0 bytes. The first level brings the code that keeps the table, takes the
 costs by far the most. Set the second parameter of `Holds` to 0 to save the room for the holder's values. The device
 then refuses them.
 
+### A firmware without holds
+
+A small firmware can serve an API with such levels and take no holds at all. It says so with `holds = false`:
+
+```rust
+--8<-- "tests/lifecycle/src/no_holds_tests.rs:codegen"
+```
+
+- It has no table, no `lifecycle_gate`, and doesn't need the feature `lifecycle`.
+- A level with an optional hold is open, and its checks cost nothing.
+- A level that requires a hold stays closed: the device refuses everything there that would need one. It still answers
+  reads.
+- `take` is refused with `OperationNotSupported` at every level, and `ww lifecycle show` says that the device knows no
+  holds.
+- Nothing happens when a program is lost. The safe values for `lost`, `closed` and `going_down` are never written.
+
+The `start` values are written only when the firmware asks for them. Call the generated `write_start_values` once at
+the start of the device, before a host can reach it. It gives the values to the ordinary handlers, those of closed
+levels too:
+
+```rust
+--8<-- "tests/lifecycle/src/no_holds_tests.rs:start_values"
+```
+
+The compiler warns that the function is never used when the call is missing. `ww api scaffold --no-holds` prints a
+reminder.
+
 ## Where to go next
 
 - [Claims](hub_claims.md) keeps other programs from writing to a level.

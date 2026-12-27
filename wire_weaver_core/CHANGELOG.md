@@ -1,7 +1,12 @@
 ## Unreleased
 
+### Breaking
+
+- `GenServerConfig` and `ServerScaffoldConfig` have a field `holds`; `true` keeps what they did (SRV-118).
+
 ### Features
 
+- Servers with `holds = false` have no table and no `lifecycle_gate`, and get `write_start_values` (SRV-118).
 - Each level of a generated server has a key made of its names; two levels with one key don't compile (SRV-118).
 - A generated `std_client` has `hold(who)` on each level that declares a hold (SRV-118).
 - `client = "embedded"`: a level with a declared hold has `hold_path()` (SRV-118).

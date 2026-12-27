@@ -113,7 +113,7 @@ fn what_waits_is_dropped_before_the_safe_values<S: Shape>() {
         .ran();
     device.advance(900);
     assert!(device.ran().is_empty(), "staged and timed");
-    device.hold(HOST_B, AXIS_1, &feed(B)).is_held();
+    device.hold(HOST_B, AXIS_1, &feed(B)).still_held();
     device.advance(100);
     assert_eq!(device.ran(), ["axis[0].speed 0"]);
     // the commit finds nothing staged, also for a program that holds the axis again
@@ -189,7 +189,7 @@ fn two_programs_have_levels_of_their_own<S: Shape>() {
     device.hold(HOST_B, AXIS_1, &take(B, "other")).granted();
     for _ in 0..3 {
         device.advance(400);
-        device.hold(HOST_B, AXIS_1, &feed(B)).is_held();
+        device.hold(HOST_B, AXIS_1, &feed(B)).still_held();
     }
     assert_eq!(
         device.ran(),
@@ -212,11 +212,11 @@ fn a_level_another_program_has_is_refused_with_its_name<S: Shape>() {
         .hold(HOST_B, AXIS_0, &take(B, "other"))
         .refused("InUse");
     assert!(refusal.contains("a bench with a l"), "{refusal}");
-    device.hold(HOST_B, AXIS_0, &feed(B)).is_not_held();
+    device.hold(HOST_B, AXIS_0, &feed(B)).not_held();
     device
         .hold(HOST_B, AXIS_0, &end(B, HoldEnd::Lost))
-        .is_not_held();
-    device.hold(HOST_A, AXIS_0, &feed(A)).is_held();
+        .not_held();
+    device.hold(HOST_A, AXIS_0, &feed(A)).still_held();
     assert!(device.ran().is_empty());
     // on its way to the safe state it is nobody's
     device.hold(HOST_A, MOTOR, &take(A, "bench")).granted();
@@ -240,10 +240,10 @@ fn a_ping_from_before_a_reset_keeps_nothing_on<S: Shape>() {
         ["axis[0].speed 0", "axis[1].speed 0", "motor.enabled false"]
     );
     let mut device = connected::<S>();
-    device.hold(HOST_A, AXIS_0, &feed(A)).is_not_held();
+    device.hold(HOST_A, AXIS_0, &feed(A)).not_held();
     device.hold(HOST_B, AXIS_0, &take(B, "new")).granted();
     device.advance(900);
-    device.hold(HOST_A, AXIS_0, &feed(A)).is_not_held();
+    device.hold(HOST_A, AXIS_0, &feed(A)).not_held();
     device.advance(100);
     assert_eq!(device.ran(), ["axis[0].speed 0"], "A's ping is not B's");
 }
@@ -286,7 +286,7 @@ fn a_required_level_can_not_be_left<S: Shape>() {
     device
         .hold(HOST_A, LASER, &end(A, HoldEnd::Leave))
         .refused("Refused");
-    device.hold(HOST_A, LASER, &feed(A)).is_held();
+    device.hold(HOST_A, LASER, &feed(A)).still_held();
     device
         .hold(HOST_A, LASER, &end(A, HoldEnd::Closed))
         .ended_by(HoldEvent::Closed);
@@ -327,7 +327,7 @@ fn a_hold_moves_to_another_server<S: Shape>() {
     let mut device = connected::<S>();
     device.hold(HOST_A, AXIS_0, &take(A, "bench")).granted();
     device.advance(600);
-    device.hold(HOST_B, AXIS_0, &feed(A)).is_held();
+    device.hold(HOST_B, AXIS_0, &feed(A)).still_held();
     // the ping waits in the queue of the server that has it now, and the first one looks at the clock first
     device.queue(HOST_B, |seq| S::hold(seq, AXIS_0, &feed(A)));
     device.advance(1000);

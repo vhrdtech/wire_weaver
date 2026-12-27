@@ -49,12 +49,12 @@ impl Outcome {
     }
 
     #[track_caller]
-    pub fn is_held(self) {
+    pub fn still_held(self) {
         assert!(matches!(self, Outcome::Held), "{self:?}");
     }
 
     #[track_caller]
-    pub fn is_not_held(self) {
+    pub fn not_held(self) {
         let is_not = matches!(self, Outcome::NotHeld | Outcome::NotArmed(_));
         assert!(is_not, "{self:?}");
     }

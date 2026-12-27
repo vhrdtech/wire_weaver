@@ -95,8 +95,10 @@ struct Table<const PLACES: usize> {
     /// The device is going down: the levels stay closed after their action
     closed: bool,
     /// When the request that is served now arrived, and at which server
+    #[cfg(feature = "tiny-arms")]
     served: (Instant, u8),
-    /// Places whose state changed since [TinyHolds::take_changed]
+    /// Places whose state changed since the last `take_changed`
+    #[cfg(feature = "tiny-arms")]
     changed: u32,
     /// What the whole device acts for, in the places with [HoldEvent::GoingDown] and [HoldEvent::Start]
     device: Option<Event>,
@@ -268,7 +270,9 @@ impl<const PLACES: usize> TinyHolds<PLACES> {
                 links: 0,
                 actions: 0,
                 closed: false,
+                #[cfg(feature = "tiny-arms")]
                 served: (Instant::from_micros(0), 0),
+                #[cfg(feature = "tiny-arms")]
                 changed: 0,
                 device: None,
             })),
@@ -305,8 +309,15 @@ impl<const PLACES: usize> TinyHolds<PLACES> {
 
     /// Tells the gate what is held and what acts. A place is held until its action is over: a request that would reset
     /// the device waits for the safe state.
+    #[cfg_attr(
+        not(feature = "tiny-arms"),
+        expect(unused_variables, reason = "of the shown state")
+    )]
     fn mark(&self, table: &mut Table<PLACES>, number: usize) {
-        table.changed |= bit(number);
+        #[cfg(feature = "tiny-arms")]
+        {
+            table.changed |= bit(number);
+        }
         let (mut held, mut acting) = (0, 0);
         for (number, slot) in table.slots.iter().enumerate() {
             if slot.phase == Phase::Acting {
@@ -447,7 +458,7 @@ impl<const PLACES: usize> TinyHolds<PLACES> {
         self.lock(|table| {
             let slot = table.slots.get(number);
             let refusal = match (answer, slot) {
-                (Answer::Refused(refusal), _) => refusal.clone(),
+                (Answer::Refused(refusal), _) => *refusal,
                 (Answer::InUse, Some(slot)) => HoldRefusal::InUse { by: slot.who() },
                 (Answer::State, Some(slot)) => {
                     let state = match slot.phase {

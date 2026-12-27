@@ -176,7 +176,9 @@ between two answers was 11 ms.
   delivered out of order.
 - A session survives as long as one bus works. With all of them gone, the caller cannot know whether a call without an
   answer ran.
-- A node on several buses follows a time leader, but it is never the leader itself.
+- A node on several buses follows the time leader through every bus that works, and can be the leader itself. Its
+  `RedundantCan` and its server share a `BusSyncs` for that (`with_own_bytes`, `with_time_on`). The copies of a time
+  sync differ from bus to bus, so they are not compared.
 - Only the async server and client of `ww_device` run on it, not the blocking server.
 - With three buses, the first copy is passed on. There is no majority vote.
 - A sender with a wrong program sends the same wrong frame on every bus. Redundant CAN protects against broken buses,

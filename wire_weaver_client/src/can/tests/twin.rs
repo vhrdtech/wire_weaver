@@ -2,6 +2,7 @@
 //! late.
 
 use std::cell::RefCell;
+use std::collections::VecDeque;
 use std::rc::Rc;
 
 use tokio::sync::watch;
@@ -17,6 +18,10 @@ struct Gate {
     holds_sends: bool,
     /// Received ones do
     holds_receives: bool,
+    /// It takes no frame back
+    refuses: bool,
+    /// How late received frames come
+    delay: Duration,
     /// It was unplugged
     is_gone: bool,
 }
@@ -26,9 +31,20 @@ struct Adapter {
     inner: SimInterface,
     gate: watch::Receiver<Gate>,
     held: Mutex<Vec<CanFrame>>,
+    /// Received frames that are late, and when they come
+    late: Mutex<VecDeque<(Instant, CanFrame)>>,
 }
 
 impl Adapter {
+    fn new(node: &Node, gate: watch::Receiver<Gate>) -> Self {
+        Adapter {
+            inner: SimInterface::new(node.clone(), false),
+            gate,
+            held: Mutex::default(),
+            late: Mutex::default(),
+        }
+    }
+
     /// Waits until the gate is as `is_open` wants it, or fails once the adapter is gone.
     async fn wait(&self, is_open: impl Fn(&Gate) -> bool) -> std::io::Result<()> {
         let mut gate = self.gate.clone();
@@ -63,6 +79,9 @@ impl CanInterface for Adapter {
 
     async fn take_back(&self) -> std::io::Result<TakeBack> {
         self.wait(|_| true).await?;
+        if self.gate.borrow().refuses {
+            return Err(std::io::Error::other("busy"));
+        }
         let held = self.held();
         let inner = CanInterface::take_back(&self.inner).await?;
         Ok(if held.is_empty() {
@@ -78,10 +97,29 @@ impl CanInterface for Adapter {
 
     async fn receive(&self) -> std::io::Result<CanFrame> {
         self.wait(|gate| !gate.holds_receives).await?;
-        tokio::select! {
-            biased;
-            gone = self.wait(|_| false) => Err(gone.expect_err("it waits for nothing else")),
-            frame = CanInterface::receive(&self.inner) => frame,
+        loop {
+            let due = {
+                let mut late = self.late.lock().unwrap();
+                let due = late.front().map(|(at, _)| *at);
+                if due.is_some_and(|at| at <= Instant::now()) {
+                    return Ok(late.pop_front().unwrap().1);
+                }
+                due
+            };
+            let received = tokio::select! {
+                biased;
+                gone = self.wait(|_| false) => {
+                    return Err(gone.expect_err("it waits for nothing else"));
+                }
+                frame = CanInterface::receive(&self.inner) => frame?,
+                () = tokio::time::sleep_until(due.unwrap_or_else(Instant::now)), if due.is_some() => {
+                    continue;
+                }
+            };
+            let comes = Instant::now() + self.gate.borrow().delay;
+            let mut late = self.late.lock().unwrap();
+            let comes = late.back().map_or(comes, |(last, _)| comes.max(*last));
+            late.push_back((comes, received));
         }
     }
 
@@ -154,15 +192,36 @@ impl<const BUSES: usize> Rig<BUSES> {
         let gates = std::array::from_fn(|_| watch::Sender::new(Gate::default()));
         let mut channels = Vec::new();
         for (index, (node, gate)) in host.iter().zip(&gates).enumerate() {
-            let adapter = Adapter {
-                inner: SimInterface::new(node.clone(), false),
-                gate: gate.subscribe(),
-                held: Mutex::default(),
-            };
+            let adapter = Adapter::new(node, gate.subscribe());
             let name = format!("{name} {index}");
             channels.push(CanBus::attach(name, adapter, CanBusConfig::new()).unwrap());
         }
         let bus = CanBus::redundant(name, channels, None).await.unwrap();
+        Self::connect(device, host, gates, bus, ran).await
+    }
+
+    /// The same, over a bus that is opened by its name. One per test.
+    async fn open(name: &str) -> Self {
+        let buses = sim_buses();
+        let (device, ran) = start_twin_device(&buses);
+        let host = host_nodes(&buses);
+        let gates = std::array::from_fn(|_| watch::Sender::new(Gate::default()));
+        let twins = host
+            .iter()
+            .cloned()
+            .zip(gates.iter().map(watch::Sender::subscribe));
+        CONTROLLERS.with(|controllers| *controllers.borrow_mut() = twins.collect());
+        let bus = find_or_open(name).await.unwrap();
+        Self::connect(device, host, gates, bus, ran).await
+    }
+
+    async fn connect(
+        device: [Node; BUSES],
+        host: [Node; BUSES],
+        gates: [watch::Sender<Gate>; BUSES],
+        bus: CanBus,
+        ran: Rc<RefCell<Vec<u32>>>,
+    ) -> Self {
         let (cmd_tx, _host_loop) = start_host(&bus, node_id(1));
         connect(&cmd_tx, (0, 3)).await.result.unwrap();
         Rig {
@@ -177,8 +236,12 @@ impl<const BUSES: usize> Rig<BUSES> {
 
     /// Call `n`, whose reply has 43 frames.
     async fn call(&self, n: u32) {
+        self.call_within(n, Duration::from_millis(500)).await;
+    }
+
+    async fn call_within(&self, n: u32, timeout: Duration) {
         let payload = n.to_le_bytes();
-        let reply = request(&self.cmd_tx, &payload, Duration::from_millis(500)).await;
+        let reply = request(&self.cmd_tx, &payload, timeout).await;
         let reply = reply.unwrap_or_else(|e| panic!("call {n}: {e:?}"));
         assert_eq!((&reply[..4], reply.len()), (&payload[..], 300));
     }
@@ -229,6 +292,157 @@ async fn a_pc_goes_on_when_one_of_two_buses_goes_off() {
 #[tokio::test(start_paused = true)]
 async fn a_pc_goes_on_when_one_of_three_buses_is_cut() {
     run_local(calls_go_on::<3>(Break::Cut)).await;
+}
+
+/// As [calls_go_on], and the buses that work have an adapter which hands frames over 2 ms late: when the broken bus is
+/// back in the middle of a reply, its frames come before those that only the others have.
+async fn a_bus_that_returns_ahead_of_the_others_loses_nothing<const BUSES: usize>() {
+    let rig = Rig::<BUSES>::start(&format!("ahead {BUSES}")).await;
+    for n in 0..60u32 {
+        let broken = n as usize / 2 % BUSES;
+        for (bus, gate) in rig.gates.iter().enumerate() {
+            let is_late = bus != broken;
+            let delay = Duration::from_millis(if is_late { 2 } else { 0 });
+            gate.send_modify(|gate| gate.delay = delay);
+        }
+        let side = if n % 4 < 2 { &rig.device } else { &rig.host };
+        let breaking = async {
+            tokio::time::sleep(Duration::from_micros(500 + u64::from(n) * 83)).await;
+            side[broken].set_connected(n % 2 == 1);
+        };
+        tokio::join!(rig.call(n), breaking);
+    }
+    rig.assert_ran_once(60);
+}
+
+#[tokio::test(start_paused = true)]
+async fn one_of_two_buses_returns_ahead_of_the_other() {
+    run_local(a_bus_that_returns_ahead_of_the_others_loses_nothing::<2>()).await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn one_of_three_buses_returns_ahead_of_the_others() {
+    run_local(a_bus_that_returns_ahead_of_the_others_loses_nothing::<3>()).await;
+}
+
+/// Channel 1 neither sends a frame nor gives it back for `time`, then it does both.
+async fn a_refused_take_back(name: &str, time: Duration) {
+    let rig = Rig::<2>::start(name).await;
+    rig.call(0).await;
+    let refuse = |is_so| {
+        rig.gates[1].send_modify(|gate| {
+            gate.holds_sends = is_so;
+            gate.refuses = is_so;
+        });
+    };
+    refuse(true);
+    let releasing = async {
+        tokio::time::sleep(time).await;
+        refuse(false);
+    };
+    let calls = async {
+        for n in 1..4 {
+            rig.call_within(n, Duration::from_secs(3)).await;
+        }
+    };
+    tokio::join!(calls, releasing);
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    rig.call(4).await;
+    rig.assert_ran_once(5);
+    assert_eq!(rig.bus.closed(), None);
+    let channel = &rig.bus.channels()[1];
+    assert_eq!(
+        (channel.taken_back, channel.works),
+        (1, true),
+        "{channel:?}"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_frame_that_is_taken_back_late_does_not_run_twice() {
+    run_local(a_refused_take_back("refused", Duration::from_millis(100))).await;
+}
+
+/// Longer than a send waits for it.
+#[tokio::test(start_paused = true)]
+async fn taking_a_frame_back_goes_on_in_the_background() {
+    run_local(a_refused_take_back(
+        "refused long",
+        Duration::from_millis(800),
+    ))
+    .await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_bus_closes_when_a_frame_is_never_taken_back() {
+    run_local(async {
+        let rig = Rig::<2>::start("never").await;
+        rig.gates[1].send_modify(|gate| {
+            gate.holds_sends = true;
+            gate.refuses = true;
+        });
+        rig.call(0).await;
+        let next = request(&rig.cmd_tx, &1u32.to_le_bytes(), Duration::from_secs(5)).await;
+        next.expect_err("nothing is sent while the frame could go out");
+        let reason = rig.bus.closed().expect("it waited long enough");
+        assert!(
+            reason.contains("never 1 did not take a frame back"),
+            "{reason}"
+        );
+        rig.assert_ran_once(1);
+    })
+    .await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_bus_that_closes_takes_its_frames_back_first() {
+    run_local(async {
+        let rig = Rig::<2>::start("closing").await;
+        rig.call(0).await;
+        rig.host[1].set_connected(false);
+        let payload = 1u32.to_le_bytes();
+        let closing = async {
+            // bus 0 has the request out, bus 1 still has its time for that
+            tokio::time::sleep(Duration::from_millis(3)).await;
+            assert_eq!(rig.host[1].waiting(), 1);
+            rig.bus.close().await.unwrap();
+        };
+        let request = request(&rig.cmd_tx, &payload, Duration::from_millis(500));
+        let (reply, ()) = tokio::join!(request, closing);
+        reply.expect_err("a reply takes 6 ms");
+        assert_eq!(rig.host[1].waiting(), 0, "nothing is left to go out");
+        rig.host[1].set_connected(true);
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        rig.assert_ran_once(2);
+    })
+    .await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_channel_that_is_plugged_in_again_works_again() {
+    run_local(async {
+        let rig = Rig::<2>::open("sim_twin#0@500k+sim_twin#1@500k").await;
+        rig.call(0).await;
+        rig.gates[1].send_modify(|gate| gate.is_gone = true);
+        rig.call(1).await;
+        // opening it fails after 1 s, and works 2 s later
+        tokio::time::sleep(Duration::from_secs(2)).await;
+        let failed = rig.bus.channels()[1].failed.clone();
+        assert!(failed.is_some_and(|why| why.contains("unplugged")));
+        rig.gates[1].send_modify(|gate| gate.is_gone = false);
+        tokio::time::sleep(Duration::from_secs(3)).await;
+        assert_eq!(rig.bus.channels()[1].failed, None);
+        rig.call(2).await;
+
+        // now the bus depends on it
+        rig.gates[0].send_modify(|gate| gate.is_gone = true);
+        for n in 3..6 {
+            rig.call(n).await;
+        }
+        rig.assert_ran_once(6);
+        assert!(rig.bus.channels()[0].failed.is_some());
+    })
+    .await;
 }
 
 /// One channel keeps the frames of many replies and hands them over at once: none of them counts again.
@@ -485,21 +699,26 @@ fn a_bus_name_joins_the_names_of_its_channels() {
 }
 
 thread_local! {
-    /// The controllers that `sim_twin#CHANNEL` names open
-    static CONTROLLERS: RefCell<Vec<Node>> = const { RefCell::new(Vec::new()) };
+    /// The controllers that `sim_twin#CHANNEL` names open, with their adapters' gates
+    static CONTROLLERS: RefCell<Vec<(Node, watch::Receiver<Gate>)>> = const { RefCell::new(Vec::new()) };
 }
 
 /// Attaches a channel of [CONTROLLERS] as `name`.
 fn open_twin(name: String) -> OpenFuture {
-    let nodes = CONTROLLERS.with(|nodes| nodes.borrow().clone());
+    let controllers = CONTROLLERS.with(|controllers| controllers.borrow().clone());
     Box::pin(async move {
         let channel = AdapterName::parse("sim_twin", &name)?.channel;
         let index = usize::try_from(channel.unwrap_or(0))?;
-        let Some(node) = nodes.get(index) else {
+        let Some((node, gate)) = controllers.get(index) else {
             bail!("no channel {index}");
         };
-        let interface = SimInterface::new(node.clone(), false);
-        CanBus::attach(name, interface, CanBusConfig::new())
+        if gate.borrow().is_gone {
+            bail!("channel {index} is not plugged in");
+        }
+        // one that was just plugged in has no frames of before
+        while node.try_recv().is_some() {}
+        let adapter = Adapter::new(node, gate.clone());
+        CanBus::attach(name, adapter, CanBusConfig::new())
     })
 }
 
@@ -512,22 +731,15 @@ inventory::submit! { CanOpener::new("sim_twin", open_twin, list_twin) }
 #[tokio::test(start_paused = true)]
 async fn a_name_of_two_channels_opens_one_bus() {
     run_local(async {
-        let buses = sim_buses::<2>();
-        let (_device, ran) = start_twin_device(&buses);
-        CONTROLLERS.with(|nodes| *nodes.borrow_mut() = host_nodes(&buses).to_vec());
-
         // the simulated interfaces tell 500 kbit/s, whatever their names say
         let name = "sim_twin#0@500k+sim_twin#1@500k";
-        let bus = find_or_open(name).await.unwrap();
+        let rig = Rig::<2>::open(name).await;
+        let bus = &rig.bus;
         assert_eq!(bus.name(), name);
         let again = find_or_open(name).await.unwrap();
         assert!(Arc::ptr_eq(&bus.shared, &again.shared), "one bus per name");
-        let (cmd_tx, _host_loop) = start_host(&bus, node_id(1));
-        connect(&cmd_tx, (0, 3)).await.result.unwrap();
-        let payload = 7u32.to_le_bytes();
-        let reply = request(&cmd_tx, &payload, Duration::from_millis(100)).await;
-        assert_eq!(reply.unwrap()[..4], payload);
-        assert_eq!(*ran.borrow(), [7]);
+        rig.call(0).await;
+        rig.assert_ran_once(1);
 
         // a channel is no bus of its own meanwhile, and one again afterwards
         let channel = find_or_open("sim_twin#1@500k").await.unwrap();

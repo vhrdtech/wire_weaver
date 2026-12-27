@@ -181,18 +181,22 @@ its name gives it: `vcan0@1M+vcan1@1M`. `CanBus::redundant` makes the same bus f
 
 When one bus breaks, or one adapter is unplugged, calls go on over the others. The bus closes when no channel is left.
 `CanBus::channels` tells for each channel whether it works, since when it is silent, how many frames it missed, and why
-its interface failed. A channel whose interface failed stays out until the bus is opened again.
+its interface failed. A channel of a bus that was opened by name is then opened again, after 1 s and later every 30 s. It
+stays out if its node id, format, or bit rate is another one now. `CanBus::redundant` does not open its channels again.
 
 Firmware matches copies by their count within a window of a few milliseconds, by the controller's timestamps. A PC has
 no such timestamps, and USB hands frames over late and in bursts, so the window means less there:
 
 - **Received frames** go by the count alone. A copy may come up to 500 ms after the first one, in a burst of any length,
   and is still dropped. An adapter that is silent for longer and then hands over old frames can pass a few as new.
+- **A frame after a gap** waits up to 10 ms while another channel may still bring the missing ones.
 - **Sent frames** go out one at a time. The next one waits until each channel has sent the last one or has taken it back.
   A late copy is then a repeat of the sender's last frame, which every node drops, so no request runs twice.
 - **A stuck channel** gets 20 ms longer than the first one, or 4 windows at low bit rates. Then its frame is taken back,
   and the others go on without it. It is tried again after 100 ms, later after up to 5 s. The first frame after a break
   is thus delayed by about 20 ms.
+- **A channel that does not give its frame back** could still send it, so nothing goes out on any channel meanwhile. After
+  2 s the bus closes.
 
 To take a frame back, the host restarts the channel's controller. On a SocketCAN interface that needs `CAP_NET_ADMIN`,
 and other programs on that interface lose their waiting frames too. Without the capability the bus does not open, and

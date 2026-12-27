@@ -1362,13 +1362,17 @@ async fn find_or_open(name: &str) -> Result<CanBus, anyhow::Error> {
     if let Some(channels) = redundant::channels_of(name) {
         return found_or(name, redundant::open(name, channels).await);
     }
-    let opened = match opener(name)? {
-        Some(opener) => opener.open(name).await,
-        None => open_builtin(name),
-    };
-    match found_or(name, opened) {
+    match found_or(name, open_interface(name).await) {
         Ok(bus) => Ok(bus),
         Err(e) => Err(UnknownBus::explain(name, e, list_adapters().await)),
+    }
+}
+
+/// Opens the one interface that `name` names, and attaches it.
+async fn open_interface(name: &str) -> Result<CanBus, anyhow::Error> {
+    match opener(name)? {
+        Some(opener) => opener.open(name).await,
+        None => open_builtin(name),
     }
 }
 

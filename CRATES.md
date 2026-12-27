@@ -225,9 +225,9 @@ This page lists the crates of the root workspace. The first table links each pub
 | [`reconnect_revision_added_api`](tests/reconnect_revision_added_api) | runtime | Revision w1.1 of reconnect_revision_api that adds a method (CLT-81): a device of it is compatible with clients of w1.0 |
 | [`reconnect_revision_api`](tests/reconnect_revision_api) | runtime | API of the reconnect-onto-a-new-revision tests (CLT-81): an observed property, two counted streams and a method |
 | [`reconnect_revision_changed_api`](tests/reconnect_revision_changed_api) | runtime | Revision w1.1 of reconnect_revision_api that changes the item type of one stream (CLT-81): that stream is incompatible |
-| [`redundant_can`](tests/redundant_can) | runtime | Tests redundant CAN (TR-49): nodes on two and three simulated buses that break, stall and come back |
 | [`recursive`](tests/recursive) | runtime | Tests of self-referential user types in an API (RefBox, RefVec of the type itself) |
 | [`recursive_api`](tests/recursive_api) | runtime | API with self-referential user types: an expression tree through RefBox and a tree through RefVec |
+| [`redundant_can`](tests/redundant_can) | runtime | Tests redundant CAN (TR-49): nodes on two and three simulated buses that break, stall and come back |
 | [`sensor_packet`](examples/sensor_packet) | runtime | A sensor node's radio packet on the wire with shrink_wrap alone: no API, no framework |
 | [`series`](tests/series) | runtime | Tests of Series<T> (SW-60) in every position of an API, through generated server and client code |
 | [`series_api`](tests/series_api) | runtime | Series<T> (SW-60) of numbers in every position of an API: arguments, returns, fields, properties, streams |

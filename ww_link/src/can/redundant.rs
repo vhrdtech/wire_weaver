@@ -408,7 +408,7 @@ impl<const BUSES: usize, const FRAMES: usize> CopyMatcher<BUSES, FRAMES> {
     }
 
     /// The frame at `index` is at most two windows old. Its time may be after `now`: the clocks of two controllers and
-    /// reads of two queues are not in order to the microsecond.
+    /// reads of two queues differ by some microseconds.
     fn knows(&self, index: usize, now: Instant) -> bool {
         self.age(index, now) <= (self.window.micros * 2) as i32
     }

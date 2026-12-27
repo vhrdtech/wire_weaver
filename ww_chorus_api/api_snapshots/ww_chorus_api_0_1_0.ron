@@ -1,6 +1,6 @@
 // ww_chorus_api 0.1.0 traits and types, saved by `ww api save`.
 // Do not edit, bump the crate version and save a new snapshot instead.
-// shrink_wrap sha256: 607deb3a35f7b3fb8562bd37b8473557893a57bccb14c684e489d183a6cba057
+// shrink_wrap sha256: d9e41ef9a526525aaeb1f076eb3ec8760921c284bd1c53f107f7b0ddcf5b979c
 (magic: 2837124336, ww_self_version: (major: 0, minor: 18, patch: 0), root: (docs: [
     "Chorus\'s own bus roles (CBUS-2): how the nodes of a bus find each other and get their node ids.",
     "",
@@ -11,9 +11,12 @@
     "  node.",
     "",
     "The roles have ids in the `ww_global` ledger, as every Chorus role does: a request names them by id.",
+    "",
+    "[TxWaits] is no role. A node may mount it in its own API to show how long its frames wait for the bus.",
 ], crate_idx: 0, trait_name: "ww_chorus_api", items: [
     (id: 0, kind: Trait(trait_idx: 0, omitted: None), multiplicity: Flat, since: None, ident: "Allocator", docs: [], optional: None, meta: None, identity: None),
     (id: 1, kind: Trait(trait_idx: 1, omitted: None), multiplicity: Flat, since: None, ident: "BusNode", docs: [], optional: None, meta: None, identity: None),
+    (id: 2, kind: Trait(trait_idx: 2, omitted: None), multiplicity: Flat, since: None, ident: "TxWaits", docs: [], optional: None, meta: None, identity: None),
 ], compact_id: None, meta: None), types: [
     InLine(ty: Struct((size: UnsizedFinalStructure, crate_idx: 0, docs: [
         "A node\'s own 128-bit id, the same on every boot: the MCU\'s unique id, filled up with zero bytes. Nodes are",
@@ -35,16 +38,16 @@
         (ident: Some("unique_id"), default: None, since: None, ty: OutOfLine(type_idx: 0), docs: [
             "The node\'s own id.",
         ], slot: None, series_opaque: false),
-        (ident: Some("api_hash"), default: None, since: None, ty: OutOfLine(type_idx: 12), docs: [
+        (ident: Some("api_hash"), default: None, since: None, ty: OutOfLine(type_idx: 13), docs: [
             "The node\'s full API hash without doc strings (`ApiHashPair::no_docs`).",
         ], slot: None, series_opaque: false),
-        (ident: Some("bus_wire"), default: None, since: None, ty: OutOfLine(type_idx: 13), docs: [
+        (ident: Some("bus_wire"), default: None, since: None, ty: OutOfLine(type_idx: 14), docs: [
             "The wire version of the bus API the node was built for.",
         ], slot: None, series_opaque: false),
-        (ident: Some("firmware"), default: None, since: None, ty: OutOfLine(type_idx: 14), docs: [
+        (ident: Some("firmware"), default: None, since: None, ty: OutOfLine(type_idx: 15), docs: [
             "The node\'s firmware version.",
         ], slot: None, series_opaque: false),
-        (ident: Some("groups"), default: None, since: None, ty: Vec(OutOfLine(type_idx: 15)), docs: [
+        (ident: Some("groups"), default: None, since: None, ty: Vec(OutOfLine(type_idx: 16)), docs: [
             "The groups the node is a member of, with its rank in each.",
         ], slot: None, series_opaque: false),
         (ident: Some("serial"), default: Some(Bool(false)), since: None, ty: Option(some_ty: String), docs: [
@@ -67,22 +70,22 @@
         "The bit rates a node uses on its bus.",
     ], ident: "BusBitRates", generics: [], fields: Named([
         (ident: Some("nominal"), default: None, since: None, ty: Instance(type_idx: 7, args: [
-            Type(Instance(type_idx: 16, args: [
-                Type(OutOfLine(type_idx: 17)),
+            Type(Instance(type_idx: 17, args: [
+                Type(OutOfLine(type_idx: 18)),
                 Type(OutOfLine(type_idx: 8)),
             ])),
-            Type(OutOfLine(type_idx: 18)),
+            Type(OutOfLine(type_idx: 19)),
             Type(NumericAny(Base(U32))),
             Type(OutOfLine(type_idx: 10)),
         ]), docs: [
             "The arbitration bit rate, the only one of classic CAN.",
         ], slot: None, series_opaque: false),
         (ident: Some("data"), default: None, since: None, ty: Option(some_ty: Instance(type_idx: 7, args: [
-            Type(Instance(type_idx: 16, args: [
-                Type(OutOfLine(type_idx: 17)),
+            Type(Instance(type_idx: 17, args: [
+                Type(OutOfLine(type_idx: 18)),
                 Type(OutOfLine(type_idx: 8)),
             ])),
-            Type(OutOfLine(type_idx: 18)),
+            Type(OutOfLine(type_idx: 19)),
             Type(NumericAny(Base(U32))),
             Type(OutOfLine(type_idx: 10)),
         ])), docs: [
@@ -210,6 +213,43 @@
             "The bus doesn\'t switch: forget the staged switch, or return from it.",
         ], ident: "CallOff", fields: Unit, discriminant: 2, since: None),
     ], path: None, instance_of: None, future_version: Some(Off))), crate_idx: 0),
+    InLine(ty: Struct((size: Unsized, crate_idx: 0, docs: [
+        "How long the frames of one priority waited.",
+    ], ident: "PriorityWaits", generics: [], fields: Named([
+        (ident: Some("started"), default: None, since: None, ty: Instance(type_idx: 7, args: [
+            Type(OutOfLine(type_idx: 20)),
+            Type(OutOfLine(type_idx: 19)),
+            Type(NumericAny(Base(UNib32))),
+            Type(OutOfLine(type_idx: 10)),
+        ]), docs: [
+            "Frames that went out and whose start on the wire is known. The times below are theirs.",
+        ], slot: None, series_opaque: false),
+        (ident: Some("never_sent"), default: None, since: None, ty: Instance(type_idx: 7, args: [
+            Type(OutOfLine(type_idx: 20)),
+            Type(OutOfLine(type_idx: 19)),
+            Type(NumericAny(Base(UNib32))),
+            Type(OutOfLine(type_idx: 10)),
+        ]), docs: [
+            "Frames that never went out: cancelled, or without room in the controller for too long.",
+        ], slot: None, series_opaque: false),
+        (ident: Some("events_lost"), default: None, since: None, ty: Instance(type_idx: 7, args: [
+            Type(OutOfLine(type_idx: 20)),
+            Type(OutOfLine(type_idx: 19)),
+            Type(NumericAny(Base(UNib32))),
+            Type(OutOfLine(type_idx: 10)),
+        ]), docs: [
+            "Frames that went out at an unknown time, because the controller lost the event that tells it.",
+        ], slot: None, series_opaque: false),
+        (ident: Some("longest"), default: None, since: None, ty: Option(some_ty: OutOfLine(type_idx: 21)), docs: [
+            "The frame that waited longest.",
+        ], slot: None, series_opaque: false),
+        (ident: Some("before"), default: None, since: None, ty: Vec(OutOfLine(type_idx: 22)), docs: [
+            "The waits before the controller took the frame: it had no room.",
+        ], slot: None, series_opaque: false),
+        (ident: Some("in_controller"), default: None, since: None, ty: Vec(OutOfLine(type_idx: 22)), docs: [
+            "The waits in the controller: other frames went first, or an attempt failed and was repeated.",
+        ], slot: None, series_opaque: false),
+    ]), sparse: false, path: None, instance_of: None, extra: None)), crate_idx: 0),
     SkippedFullVersion(crate_idx: 2, type_name: "ApiHash", signature: [
         209,
         48,
@@ -267,11 +307,11 @@
     InLine(ty: Struct((size: Sized(size_bits: 0), crate_idx: 0, docs: [
         "A node\'s member place in one group.",
     ], ident: "Membership", generics: [], fields: Named([
-        (ident: Some("group"), default: None, since: None, ty: OutOfLine(type_idx: 19), docs: [
+        (ident: Some("group"), default: None, since: None, ty: OutOfLine(type_idx: 23), docs: [
             "The group.",
         ], slot: None, series_opaque: false),
-        (ident: Some("rank"), default: None, since: None, ty: Instance(type_idx: 20, args: [
-            Type(OutOfLine(type_idx: 21)),
+        (ident: Some("rank"), default: None, since: None, ty: Instance(type_idx: 24, args: [
+            Type(OutOfLine(type_idx: 25)),
             Type(NumericAny(Base(U8))),
             Type(OutOfLine(type_idx: 10)),
         ]), docs: [
@@ -332,6 +372,68 @@
         220,
         190,
     ]),
+    SkippedFullVersion(crate_idx: 1, type_name: "units::Frame", signature: [
+        36,
+        224,
+        83,
+        24,
+        40,
+        63,
+        181,
+        160,
+        116,
+        15,
+        246,
+        226,
+        5,
+        195,
+        133,
+        115,
+    ]),
+    InLine(ty: Struct((size: Unsized, crate_idx: 0, docs: [
+        "The frame that waited longest.",
+    ], ident: "LongestWait", generics: [], fields: Named([
+        (ident: Some("id"), default: None, since: None, ty: OutOfLine(type_idx: 26), docs: [
+            "The identifier it had on the bus.",
+        ], slot: None, series_opaque: false),
+        (ident: Some("before"), default: None, since: None, ty: Instance(type_idx: 7, args: [
+            Type(OutOfLine(type_idx: 8)),
+            Type(OutOfLine(type_idx: 9)),
+            Type(NumericAny(Base(UNib32))),
+            Type(OutOfLine(type_idx: 10)),
+        ]), docs: [
+            "How long it waited before the controller took it.",
+        ], slot: None, series_opaque: false),
+        (ident: Some("in_controller"), default: None, since: None, ty: Instance(type_idx: 7, args: [
+            Type(OutOfLine(type_idx: 8)),
+            Type(OutOfLine(type_idx: 9)),
+            Type(NumericAny(Base(UNib32))),
+            Type(OutOfLine(type_idx: 10)),
+        ]), docs: [
+            "How long it waited in the controller, until its start on the wire.",
+        ], slot: None, series_opaque: false),
+    ]), sparse: false, path: None, instance_of: None, extra: None)), crate_idx: 0),
+    InLine(ty: Struct((size: SelfDescribing, crate_idx: 0, docs: [
+        "How many frames waited at least `from`, and less than twice that. A bucket without frames is not sent.",
+    ], ident: "WaitBucket", generics: [], fields: Named([
+        (ident: Some("from"), default: None, since: None, ty: Instance(type_idx: 7, args: [
+            Type(OutOfLine(type_idx: 8)),
+            Type(OutOfLine(type_idx: 9)),
+            Type(NumericAny(Base(UNib32))),
+            Type(OutOfLine(type_idx: 10)),
+        ]), docs: [
+            "The shortest wait of the bucket. The first bucket starts at 0 and ends where the second one starts, at a power",
+            "of two. The node\'s last bucket has no end.",
+        ], slot: None, series_opaque: false),
+        (ident: Some("frames"), default: None, since: None, ty: Instance(type_idx: 7, args: [
+            Type(OutOfLine(type_idx: 20)),
+            Type(OutOfLine(type_idx: 19)),
+            Type(NumericAny(Base(UNib32))),
+            Type(OutOfLine(type_idx: 10)),
+        ]), docs: [
+            "The frames in it.",
+        ], slot: None, series_opaque: false),
+    ]), sparse: false, path: None, instance_of: None, extra: None)), crate_idx: 0),
     InLine(ty: Struct((size: UnsizedFinalStructure, crate_idx: 0, docs: [
         "A group of the bus API, by its position in the bus API\'s list of groups. On CAN, group `g` is the destination",
         "address `0x60 + g`.",
@@ -371,6 +473,11 @@
     ], bases: [
         (base: (crate_name: "ww_chorus_api", name: "Member"), exp: (halves: 2)),
     ]), quantity: None, scale: (pow10: 0), provenance: Defined))))))), crate_idx: 0),
+    InLine(ty: Struct((size: UnsizedFinalStructure, crate_idx: 0, docs: [
+        "The 29-bit identifier of a CAN frame, the highest byte first, so that tools show the digits a bus monitor shows.",
+    ], ident: "CanFrameId", generics: [], fields: Unnamed([
+        (ident: None, default: None, since: None, ty: Array(len: Fixed(4), ty: NumericAny(Base(U8))), docs: [], slot: None, series_opaque: false),
+    ]), sparse: false, path: None, instance_of: None, extra: Some((transparent: true, marker: None)))), crate_idx: 0),
     SkippedFullVersion(crate_idx: 1, type_name: "Seq", signature: [
         226,
         107,
@@ -423,22 +530,22 @@
         ], slot: None, series_opaque: false),
         (ident: Some("uptime"), default: None, since: None, ty: Instance(type_idx: 7, args: [
             Type(OutOfLine(type_idx: 8)),
-            Type(OutOfLine(type_idx: 18)),
+            Type(OutOfLine(type_idx: 19)),
             Type(NumericAny(Base(UB(23)))),
             Type(OutOfLine(type_idx: 10)),
         ]), docs: [
             "Time since the node started.",
         ], slot: None, series_opaque: false),
-        (ident: Some("health"), default: None, since: None, ty: OutOfLine(type_idx: 24), docs: [
+        (ident: Some("health"), default: None, since: None, ty: OutOfLine(type_idx: 29), docs: [
             "How the node is doing.",
         ], slot: None, series_opaque: false),
-        (ident: Some("mode"), default: None, since: None, ty: OutOfLine(type_idx: 26), docs: [
+        (ident: Some("mode"), default: None, since: None, ty: OutOfLine(type_idx: 31), docs: [
             "What the node is doing.",
         ], slot: None, series_opaque: false),
-        (ident: Some("uid_hash"), default: None, since: None, ty: OutOfLine(type_idx: 27), docs: [
+        (ident: Some("uid_hash"), default: None, since: None, ty: OutOfLine(type_idx: 32), docs: [
             "The hash of the node\'s unique id: two nodes that send with one node id compare it.",
         ], slot: None, series_opaque: false),
-        (ident: Some("api_hash"), default: None, since: None, ty: OutOfLine(type_idx: 23), docs: [
+        (ident: Some("api_hash"), default: None, since: None, ty: OutOfLine(type_idx: 28), docs: [
             "The first 16 bits of the node\'s API hash.",
         ], slot: None, series_opaque: false),
     ]), sparse: false, path: None, instance_of: None, extra: None)), crate_idx: 0),
@@ -476,13 +583,13 @@
         "",
         "The field widths are set here alone, so that the frame stays one classic CAN frame.",
     ], ident: "TimeSync", generics: [], fields: Named([
-        (ident: Some("seq"), default: None, since: None, ty: Instance(type_idx: 22, args: [
-            Type(OutOfLine(type_idx: 30)),
+        (ident: Some("seq"), default: None, since: None, ty: Instance(type_idx: 27, args: [
+            Type(OutOfLine(type_idx: 35)),
             Type(NumericAny(Base(UB(4)))),
         ]), docs: [
             "This sync\'s number.",
         ], slot: None, series_opaque: false),
-        (ident: Some("quality"), default: None, since: None, ty: OutOfLine(type_idx: 28), docs: [
+        (ident: Some("quality"), default: None, since: None, ty: OutOfLine(type_idx: 33), docs: [
             "How good the leader\'s time is.",
         ], slot: None, series_opaque: false),
         (ident: Some("prev"), default: None, since: None, ty: Instance(type_idx: 5, args: [
@@ -642,6 +749,23 @@
             "have that switch refuses [SwitchStep::Commit] and [SwitchStep::Keep].",
         ], optional: None, meta: Some((claim: None, shares: [], labels: [], effects: (134), track: None, staged: false, lifecycle: None, safe: None)), identity: None),
     ], compact_id: Some(56), meta: Some((claim: None, shares: [], labels: [], effects: (2), track: None, staged: false, lifecycle: None, safe: None))), crate_idx: 0),
+    InLine(level: (docs: [
+        "How long the frames of a node wait before they go on the bus (TR-50): an optional part of a node\'s own API, for",
+        "debugging a bus. A node on several buses mounts it once for each, in an array.",
+        "",
+        "```ignore",
+        "#[optional]",
+        "ww_impl!(tx_waits: ww_chorus_api::TxWaits);",
+        "```",
+    ], crate_idx: 0, trait_name: "TxWaits", items: [
+        (id: 0, kind: Property(ty: OutOfLine(type_idx: 12), access: ReadOnly(observe: false), write_err_ty: None, errors: None, batched: None), multiplicity: Array(index_type_idx: None), since: None, ident: "waits", docs: [
+            "The numbers of the frames of one priority, 0 the lowest and 7 the highest, since the node started or since",
+            "[TxWaits::reset].",
+        ], optional: None, meta: None, identity: None),
+        (id: 1, kind: Method(args: [], return_ty: None, errors: None), multiplicity: Flat, since: None, ident: "reset", docs: [
+            "Starts the numbers of all priorities again at zero.",
+        ], optional: None, meta: Some((claim: None, shares: [], labels: [], effects: (2), track: None, staged: false, lifecycle: None, safe: None)), identity: None),
+    ], compact_id: None, meta: None), crate_idx: 0),
 ], ext_crates: [
     (crate_id: "ww_chorus_api", version: (major: 0, minor: 1, patch: 0, pre: None, build: None)),
     (crate_id: "exact_units", version: (major: 0, minor: 3, patch: 1, pre: None, build: None)),

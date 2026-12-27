@@ -119,6 +119,21 @@ trait Rack {
     ww_impl!(bay: Bay);
 }
 
+/// A shutter: a hold on a level without a property, so nothing of it can have a safe value.
+#[ww_api_root]
+trait Shutter {
+    #[lifecycle(hold = required, time = "1 s", steps = "closes the shutter", limit = "100 ms")]
+    ww_impl!(blade: Blade);
+}
+
+/// The blade of a shutter.
+#[ww_trait]
+trait Blade {
+    /// Opens it.
+    #[effect(actuate)]
+    fn open();
+}
+
 /// The slots of a rack.
 #[ww_trait]
 trait Bay {

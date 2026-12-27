@@ -60,9 +60,7 @@ use ww_client_server::hold::{
     ser_answer,
 };
 use ww_client_server::util::{Reply, read_reply, ser_err_event};
-use ww_client_server::{
-    ErrorKind, PathKind, Request, RequestKind, ResourceIndex, err_seq,
-};
+use ww_client_server::{ErrorKind, PathKind, Request, RequestKind, ResourceIndex, err_seq};
 
 use crate::fmt::{error, warn};
 use crate::link::earliest;

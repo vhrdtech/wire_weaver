@@ -855,6 +855,11 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   Pointers: `ww_client_server/src/hold.rs`, `ww_device/src/lifecycle.rs`, `ww_device/src/client/hold.rs`,
   `tests/lifecycle`, `tests/board_peers`. Page and example: `docs/advanced/lifecycle.md`,
   `examples/bench_supply/examples/hold.rs`, `examples/bench_supply_py/hold.py`.
+- ✅ **SRV-121 Constant answers made at build time** — a handler or a `const` item gives `Encoded<T>`, bytes the build
+  script made with the ordinary encoder, so the firmware links no encoder of `T` and keeps no second copy. A build
+  script that knows `T` with other features doesn't compile, by the type's wire hash. Pointers:
+  `wire_weaver::Encoded`, `wire_weaver_core::encode_answers!`, `tests/encoded`, `just answers-budget`,
+  `docs/api/constants.md`.
 - 📋 **SRV-119 Holds into a mounted module** — a hold on a level of a module in a mount slot is refused as not
   supported: the holds stand in front of the dispatcher, which finds the module. Done: such a level can be held, and a
   module that leaves ends the hold.

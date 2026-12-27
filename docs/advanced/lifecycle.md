@@ -372,8 +372,9 @@ A program can also give the device values of its own for its loss, such as a low
 `hold.values(..)` in Rust and in Python. They are property writes at or under the held level, never calls, and the
 device checks them when they arrive. The device writes them after the steps and before the declared values, so the
 declared ones win. A property with the [effect](../basic/effects.md) `reset`, `unprotect` or `permanent` is refused
-there, because the device would write it without a person being asked. A small device can leave this part out
-([A small table](#a-small-table)).
+there, because the device would write it without a person being asked.
+
+A small device can leave this part out ([A small table](#a-small-table)).
 
 ## What happens at the end of a hold
 

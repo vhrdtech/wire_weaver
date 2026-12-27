@@ -31,6 +31,21 @@
 //! ([SyncsOut]), and a node pairs two syncs of one bus only ([NodeTime::receive_copy]). All pairs are on one line, for
 //! the buses share the leader's clock and the node's. A bus that fails or returns takes pairs away or adds some, and the
 //! line stays. A node on one of the buses only notices nothing of the others.
+//!
+//! A leader may be on some of the buses only, or lose one. So a node on several that follows it **passes its time on**
+//! ([NodeTime::passes_on]):
+//!
+//! - **When:** a bus on which it hears other nodes ([NodeTime::heard_on]) had no leader for [SILENCE] and its own wait
+//!   of up to 0.32 s, as at a takeover. A leader that gives way on one bus goes on for the others without a pause.
+//! - **What:** syncs on all its buses, each one quality worse than the leader's. Where the leader itself is heard, the
+//!   nodes drop them.
+//! - **Until when:** each such bus has a leader that is better, or as good and before it in the order.
+//! - **No circles:** it follows only a leader that comes before it in the order, and a time gets worse with each node it
+//!   goes through. A node whose own clock got worse believes no sync worse than its last good ones for [SILENCE], for
+//!   that may be its own time on its way back.
+//!
+//! Limit: two leaders of one quality on different buses, each with a source of its own, both stay. The nodes on several
+//! buses follow the first in the order, and the two times differ by what the two sources do.
 
 use core::time::Duration;
 
@@ -256,13 +271,37 @@ struct Takeover {
     displaced: bool,
 }
 
+/// What a clock on several buses knows of one of them. All times in raw µs.
+#[derive(Copy, Clone, Debug)]
+struct OnBus {
+    /// When another node was heard there last
+    heard_at: u64,
+    /// Since when it has no leader, while nobody there is
+    since: u64,
+    /// This clock gives it the time, or would
+    is_ours: bool,
+}
+
+impl OnBus {
+    const NEW: OnBus = OnBus {
+        heard_at: 0,
+        since: 0,
+        is_ours: false,
+    };
+
+    /// Whether other nodes are there: a bus that is cut has none.
+    fn is_alive(&self, now: u64) -> bool {
+        now.saturating_sub(self.heard_at) < u64::from(SILENCE.get())
+    }
+}
+
 /// Whether this clock is the bus's time leader, and its syncs. For a host by itself, for a node in [NodeTime]. Times
 /// `now` are the owner's own, from any start.
 pub struct TimeLeader<const BUSES: usize = 1> {
     period: Millis<u16>,
     /// The next sync's number
     seq: u8,
-    /// Raw µs of the next sync while leader
+    /// Raw µs of the next sync while it sends: as the leader, or to pass on the time of the one in `heard`
     next_at: Option<u64>,
     /// Raw µs from when on the last sync's time can be asked for, until it is known
     stamp_at: Option<u64>,
@@ -279,6 +318,10 @@ pub struct TimeLeader<const BUSES: usize = 1> {
     takeover: Option<Takeover>,
     /// Raw µs when a standby takes over if nothing changes, as of the last poll
     start_at: Option<u64>,
+    /// Of use on several buses only
+    on_bus: [OnBus; BUSES],
+    /// The best quality it sent within [SILENCE], and when last. On several buses only
+    sent: Option<(TimeQuality, u64)>,
     /// The hashes of the unique ids of the nodes, by node id, 0 while not known
     uids: [u16; NODES],
 }
@@ -328,12 +371,23 @@ impl<const BUSES: usize> TimeLeader<BUSES> {
             hold: HOLD.get() as u64,
             takeover: None,
             start_at: None,
+            on_bus: [OnBus::NEW; BUSES],
+            sent: None,
             uids: [0; NODES],
         }
     }
 
-    /// Whether it sends the bus's time.
+    /// Whether it is the bus's time leader: it sends its own time.
     pub const fn is_leader(&self) -> bool {
+        self.sends() && (BUSES == 1 || self.heard.is_none())
+    }
+
+    /// Whether it sends the time of the leader it hears to a bus without one. Never on one bus.
+    pub const fn passes_on(&self) -> bool {
+        BUSES > 1 && self.sends() && self.heard.is_some()
+    }
+
+    const fn sends(&self) -> bool {
         self.next_at.is_some()
     }
 
@@ -368,19 +422,31 @@ impl<const BUSES: usize> TimeLeader<BUSES> {
             return false;
         }
         let theirs = self.rank_of(sync.quality, from);
-        if self.is_leader() {
-            if let (Some(own), Some(quality)) = (own, quality)
-                && own.rank(quality) < theirs
-            {
-                return false;
-            }
-            self.stop(now.raw(), quality);
-        } else if let Some(heard) = self.heard
+        // the one it follows already is followed on, also when it got worse: the next poll decides
+        let is_followed = BUSES > 1 && self.heard.is_some_and(|heard| heard.from == from);
+        if BUSES > 1 && !is_followed && self.may_be_own(now.raw(), sync.quality) {
+            return false;
+        }
+        let sends = self.sends() && !is_followed;
+        if sends
+            && let (Some(own), Some(quality)) = (own, quality)
+            && own.rank(self.quality_to_send(quality)) < theirs
+        {
+            return false;
+        }
+        if (BUSES > 1 || !sends)
+            && let Some(heard) = self.heard
             && heard.from != from
             && now.raw().saturating_sub(heard.at) < u64::from(SILENCE.get())
             && self.rank_of(heard.quality, heard.from) < theirs
         {
             return false;
+        }
+        if sends {
+            self.give_way(now.raw(), quality);
+            if BUSES == 1 {
+                self.fall_silent();
+            }
         }
         self.heard = Some(Heard {
             from,
@@ -390,9 +456,82 @@ impl<const BUSES: usize> TimeLeader<BUSES> {
         true
     }
 
+    /// Whether a sync of `quality` may tell this clock's own time, which another node passed on.
+    fn may_be_own(&self, now: u64, quality: TimeQuality) -> bool {
+        self.sent.is_some_and(|(sent, at)| {
+            quality > sent && now.saturating_sub(at) < u64::from(SILENCE.get())
+        })
+    }
+
+    /// The quality it sends for a clock of `quality`: worse than that of the leader whose time it passes on, also with a
+    /// clock of its own that is as good.
+    fn quality_to_send(&self, quality: TimeQuality) -> TimeQuality {
+        match self.heard {
+            Some(heard) if BUSES > 1 => quality.max(heard.quality.follower()),
+            _ => quality,
+        }
+    }
+
+    /// Another node sent something on `bus`. Without it, a clock never passes a time on to that bus.
+    pub fn heard_on(&mut self, bus: usize, now: DeviceMicros<u64>) {
+        let now = now.raw();
+        if let Some(on_bus) = self.on_bus.get_mut(bus) {
+            if !on_bus.is_alive(now) {
+                on_bus.since = now;
+                on_bus.is_ours = false;
+            }
+            on_bus.heard_at = now;
+        }
+    }
+
+    /// Notes for `bus` that the sync of another leader came there; the arguments as in [TimeLeader::receive], which is
+    /// called before.
+    pub fn receive_on(
+        &mut self,
+        bus: usize,
+        now: DeviceMicros<u64>,
+        own: Option<Candidate>,
+        quality: Option<TimeQuality>,
+        from: NodeId,
+        sync: &TimeSync,
+    ) {
+        if own.is_some_and(|own| own.node == from) {
+            return;
+        }
+        let is_followed = self.heard.is_some_and(|heard| heard.from == from);
+        let is_enough = is_followed
+            || match (own, quality.map(|quality| self.quality_to_send(quality))) {
+                (Some(own), Some(quality)) if self.sends() => {
+                    self.rank_of(sync.quality, from) < own.rank(quality)
+                }
+                (Some(_), Some(quality)) => sync.quality <= quality,
+                _ => true,
+            };
+        if is_enough && let Some(on_bus) = self.on_bus.get_mut(bus) {
+            on_bus.since = now.raw();
+            on_bus.is_ours = false;
+        }
+    }
+
+    /// Whether a bus with other nodes needs this clock's syncs. One without a leader for `wait` does from now on.
+    fn is_needed(&mut self, now: u64, wait: u64) -> bool {
+        let mut is_needed = false;
+        for on_bus in &mut self.on_bus {
+            on_bus.is_ours |= now >= on_bus.since + wait;
+            is_needed |= on_bus.is_ours && on_bus.is_alive(now);
+        }
+        is_needed
+    }
+
+    /// When a bus with other nodes is without a leader for `wait`, if none comes.
+    fn needed_at(&self, now: u64, wait: u64) -> Option<u64> {
+        let alive = self.on_bus.iter().filter(|on_bus| on_bus.is_alive(now));
+        alive.map(|on_bus| on_bus.since + wait).min()
+    }
+
     /// Its clock has `quality` now. One that gives way to a better clock with its own as good as before didn't flap: it
     /// keeps its hold.
-    fn stop(&mut self, now: u64, quality: Option<TimeQuality>) {
+    fn give_way(&mut self, now: u64, quality: Option<TimeQuality>) {
         if let Some(takeover) = self.takeover.take() {
             let got_worse = quality.is_none_or(|quality| quality > takeover.quality);
             if now.saturating_sub(takeover.at) >= STEADY {
@@ -401,6 +540,9 @@ impl<const BUSES: usize> TimeLeader<BUSES> {
                 self.hold = (self.hold * 2).min(u64::from(HOLD_MAX.get()));
             }
         }
+    }
+
+    fn fall_silent(&mut self) {
         self.next_at = None;
         self.stamp_at = None;
         self.started = [0; BUSES];
@@ -425,42 +567,44 @@ impl<const BUSES: usize> TimeLeader<BUSES> {
         let silent_from = *self.silent_from.get_or_insert(now);
         self.start_at = None;
         let (Some(own), Some(quality)) = (own, quality) else {
-            if self.is_leader() {
-                self.stop(now, None);
+            if self.sends() {
+                self.give_way(now, None);
+                self.fall_silent();
                 self.silent_from = Some(now);
             }
             self.better_since = None;
             return None;
         };
-        let next_at = match self.next_at {
-            Some(next_at) => next_at,
-            None => {
-                let silent_from = self.heard.map_or(silent_from, |heard| heard.at);
-                let mut start_at = silent_from + own.wait(quality);
-                match self.heard {
-                    Some(heard) if quality < heard.quality => {
-                        let better_since = *self.better_since.get_or_insert(now);
-                        start_at = start_at.min(better_since + self.hold);
-                    }
-                    _ => self.better_since = None,
-                }
-                if now < start_at {
-                    self.start_at = Some(start_at);
-                    return None;
-                }
-                self.better_since = None;
-                self.takeover = Some(Takeover {
-                    at: now,
-                    quality,
-                    displaced: self.heard.is_some(),
-                });
-                now
-            }
+        let (quality, passes_on) = match BUSES {
+            1 => (quality, false),
+            _ => self.role(now, &own, quality),
         };
-        if now < next_at {
+        let is_needed = BUSES > 1 && self.is_needed(now, own.wait(quality));
+        if passes_on && self.sends() && !is_needed {
+            self.fall_silent();
+        }
+        if self.next_at.is_none() && !is_needed {
+            let start_at = self.starts_at(now, &own, quality, silent_from);
+            if now < start_at {
+                self.start_at = Some(start_at);
+                return None;
+            }
+        }
+        if !passes_on && (self.next_at.is_none() || (BUSES > 1 && self.heard.is_some())) {
+            self.better_since = None;
+            self.takeover = Some(Takeover {
+                at: now,
+                quality,
+                displaced: self.heard.is_some(),
+            });
+            self.heard = None;
+        }
+        if self.next_at.is_some_and(|next_at| now < next_at) {
             return None;
         }
-        self.heard = None;
+        if BUSES > 1 {
+            self.note_sent(now, quality, passes_on);
+        }
         let seq = TimeSyncSeq::new(U4::new(self.seq)?);
         let not_known = U52::new(0)?;
         let syncs = self.started.map(|started| TimeSync {
@@ -476,9 +620,77 @@ impl<const BUSES: usize> TimeLeader<BUSES> {
         Some(syncs)
     }
 
+    /// The quality it sends, or would, and whether that is to pass on the time of the leader it hears. On several buses.
+    fn role(&mut self, now: u64, own: &Candidate, quality: TimeQuality) -> (TimeQuality, bool) {
+        let displaces = self
+            .better_from(now, quality)
+            .is_some_and(|better_from| now >= better_from);
+        match self.heard {
+            Some(heard) if !displaces => {
+                let quality = self.quality_to_send(quality);
+                let theirs = self.rank_of(heard.quality, heard.from);
+                (quality, theirs < own.rank(quality))
+            }
+            _ => (quality, false),
+        }
+    }
+
+    /// From when on its clock was better than that of the leader it hears for long enough, `None` if it isn't better.
+    fn better_from(&mut self, now: u64, quality: TimeQuality) -> Option<u64> {
+        match self.heard {
+            Some(heard) if quality < heard.quality => {
+                Some(*self.better_since.get_or_insert(now) + self.hold)
+            }
+            _ => {
+                self.better_since = None;
+                None
+            }
+        }
+    }
+
+    /// When a standby starts to send if nothing changes.
+    fn starts_at(
+        &mut self,
+        now: u64,
+        own: &Candidate,
+        quality: TimeQuality,
+        silent_from: u64,
+    ) -> u64 {
+        let silent_from = self.heard.map_or(silent_from, |heard| heard.at);
+        let wait = own.wait(quality);
+        let mut start_at = silent_from + wait;
+        if BUSES == 1 {
+            if let Some(better_from) = self.better_from(now, quality) {
+                start_at = start_at.min(better_from);
+            }
+            return start_at;
+        }
+        // [Self::role] looked at its clock, whose quality isn't the one sent
+        if let Some(better_since) = self.better_since {
+            start_at = start_at.min(better_since + self.hold);
+        }
+        self.needed_at(now, wait)
+            .map_or(start_at, |needed_at| start_at.min(needed_at))
+    }
+
+    fn note_sent(&mut self, now: u64, quality: TimeQuality, passes_on: bool) {
+        if !passes_on {
+            // it goes on for all of them when it gives way on one
+            for on_bus in &mut self.on_bus {
+                on_bus.is_ours = true;
+            }
+        }
+        let was_better = self.sent.is_some_and(|(sent, at)| {
+            sent < quality && now.saturating_sub(at) < u64::from(SILENCE.get())
+        });
+        if !was_better {
+            self.sent = Some((quality, now));
+        }
+    }
+
     /// The sync `seq` started at `at` on the wire of `bus`, as [TimeLeader::started] on one bus.
     pub fn started_on(&mut self, bus: usize, seq: u8, at: UnixMicros<u64>) {
-        if !self.is_leader() || seq != self.seq.wrapping_sub(1) & 0xf {
+        if !self.sends() || seq != self.seq.wrapping_sub(1) & 0xf {
             return;
         }
         if let Some(started) = self.started.get_mut(bus) {
@@ -692,6 +904,13 @@ pub struct SyncsOut<const BUSES: usize> {
 /// The bytes of a sync.
 pub const SYNC_LEN: usize = wire::TIME_SYNC_LEN;
 
+/// Takes the start of the sync before out of the bytes of `sync`: they tell no time then, and the leader still.
+pub fn forget_start(sync: &mut [u8; SYNC_LEN]) {
+    let [_, high, rest @ ..] = sync;
+    *high &= 0xf0;
+    rest.fill(0);
+}
+
 /// Whether `message` is a sync, whose copies differ from bus to bus.
 pub fn is_sync(message: &[u8]) -> bool {
     wire::read_time_sync(message).is_some()
@@ -765,9 +984,20 @@ impl<const BUSES: usize> NodeTime<BUSES> {
         self.follower.delay = delay;
     }
 
-    /// Whether the node sends the bus's time.
+    /// Whether the node is the bus's time leader.
     pub const fn is_leader(&self) -> bool {
         self.leader.is_leader()
+    }
+
+    /// Whether the node sends the time of the leader it follows to a bus that has none. Never on one bus.
+    pub const fn passes_on(&self) -> bool {
+        self.leader.passes_on()
+    }
+
+    /// Another node sent something on `bus`: with several, for each frame or once for some of them. A bus without other
+    /// nodes, as one that is cut, needs no time from this one.
+    pub fn heard_on(&mut self, bus: usize, now: DeviceMicros<u64>) {
+        self.leader.heard_on(bus, now);
     }
 
     /// The leader the node follows, `None` while it is the leader itself or hears none.
@@ -799,7 +1029,7 @@ impl<const BUSES: usize> NodeTime<BUSES> {
     /// A clock that is better than the leader's isn't steered: the node waits to take over with it.
     ///
     /// On several buses it gets the first copy of each message, without a stamp, and [NodeTime::receive_copy] then gets
-    /// every copy of a sync.
+    /// every copy of a sync, and [NodeTime::heard_on] the buses on which other nodes are.
     pub fn receive(
         &mut self,
         now: DeviceMicros<u64>,
@@ -836,8 +1066,8 @@ impl<const BUSES: usize> NodeTime<BUSES> {
     }
 
     /// Takes the copy of a sync that `bus` brought, the first one too, and steers `clock` by it. `stamp` is when its
-    /// frame started on that bus. Copies of one bus come in their order. One of a node that isn't the leader followed,
-    /// or of another message, is dropped.
+    /// frame started on that bus. Copies of one bus come in their order. One of a node that isn't the leader followed
+    /// tells only that `bus` has a leader, and one of another message nothing.
     pub fn receive_copy(
         &mut self,
         bus: usize,
@@ -847,10 +1077,18 @@ impl<const BUSES: usize> NodeTime<BUSES> {
         message: &[u8],
         clock: &mut impl BusClock,
     ) {
-        if let Source::Node(from) = from
-            && self.follows() == Some(from)
-            && let Some(sync) = wire::read_time_sync(message)
-        {
+        let Source::Node(from) = from else {
+            return;
+        };
+        let Some(sync) = wire::read_time_sync(message) else {
+            return;
+        };
+        if BUSES > 1 {
+            let quality = self.quality(now, clock);
+            self.leader
+                .receive_on(bus, now, self.own, quality, from, &sync);
+        }
+        if self.follows() == Some(from) {
             self.follow(bus, now, &sync, stamp, clock);
         }
     }
@@ -886,7 +1124,8 @@ impl<const BUSES: usize> NodeTime<BUSES> {
         let quality = self.quality(now, clock);
         let syncs = self.leader.poll_each(now, own, quality)?;
         let first = syncs.first()?;
-        if clock.source(now) == Some(TimeSource::Bus)
+        if !self.passes_on()
+            && clock.source(now) == Some(TimeSource::Bus)
             && let Some(fit) = &self.follower.fit
         {
             // it carries on the line of the leader that went: its clock coasts no more

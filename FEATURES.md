@@ -1878,7 +1878,7 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
 - 🧪 **TR-49 Redundant CAN** — A node sends every frame on two or more CAN buses and a receiver takes the first copy,
   so a bus that breaks fails no call and nothing runs twice; no byte is added.
   `ww_device::can::redundant::RedundantCan` (feature `redundant`) makes one driver of several, for sessions and
-  Chorus. Simulated with two and three buses. Two cost 9.9 KB of flash and 0.9 KB of RAM on a Cortex-M0+ at `fw-z`,
+  Chorus. Simulated with two and three buses. Two cost 8.2 KB of flash and 0.9 KB of RAM on a Cortex-M0+ at `fw-z`,
   one bus nothing. Limit: a bus whose other traffic lets a node send nothing for several milliseconds counts as stuck,
   and frames are lost when the last other bus breaks just then. Open: two boards on real buses, a test with Chorus
   nodes, a host on a PC, blocking servers, a time leader on several buses, and a vote of three. See

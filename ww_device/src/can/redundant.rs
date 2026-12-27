@@ -33,7 +33,9 @@ use embassy_futures::select::{Either, select, select_array};
 use embassy_sync::blocking_mutex::Mutex;
 use embassy_sync::blocking_mutex::raw::RawMutex;
 use embassy_sync::waitqueue::WakerRegistration;
-use ww_link::can::redundant::{Arrival, CameAt, CopyFrame, CopyMatcher, CopySender, Offer};
+use ww_link::can::redundant::{
+    Arrival, CameAt, CopyFrame, CopyMatcher, CopySender, FoundCopy, Offer,
+};
 pub use ww_link::can::redundant::{CanBusHealth, CanTxHealth, CopyWindow};
 
 use super::{CanQueue, CanQueueState, CanRx, CanRxFrame, CanTx};
@@ -77,9 +79,9 @@ struct Shared<T, const BUSES: usize> {
     sender: CopySender<BUSES>,
     /// Of the receiving half, copied here for [RedundantCan::health].
     rx: [CanBusHealth; BUSES],
-    /// Frames were queued since the last [look](RedundantCan::look) of the task that takes frames back.
-    unseen: bool,
-    /// Wakes that task while it has no time to wait for.
+    /// When to look at the queues next, None while no frame waits.
+    look_at: Option<Instant>,
+    /// Wakes the task that takes frames back when there is a time to look again.
     waker: WakerRegistration,
 }
 
@@ -88,22 +90,61 @@ impl<T: CanQueue, const BUSES: usize> Shared<T, BUSES> {
         self.drivers.each_mut().map(|driver| driver.state())
     }
 
-    /// Takes back what has to be, and says when to look again.
-    fn look(&mut self, now: Instant) -> Option<Instant> {
-        let states = self.states();
+    /// Takes back what has to be. Gives the state of each queue after that.
+    fn look(&mut self, now: Instant) -> [CanQueueState; BUSES] {
+        let mut states = self.states();
         let cancel = self.sender.look(now, states);
-        for (driver, cancel) in self.drivers.iter_mut().zip(cancel) {
+        self.look_at = self.sender.next_look(now, states);
+        for (bus, cancel) in cancel.into_iter().enumerate() {
             if cancel {
-                driver.cancel_waiting();
+                self.drivers[bus].cancel_waiting();
+                states[bus] = self.drivers[bus].state();
             }
         }
-        self.sender.next_look(now, states)
+        states
     }
 
-    /// One try to get the frame to `bus`, and whether that is decided.
-    fn offer(&mut self, bus: usize, now: Instant, sending: &mut Sending<'_, T::Error>) -> bool {
-        let states = self.states();
-        match self.sender.offer(bus, now, states, sending.is_taken) {
+    /// Looks when it is time, and says when it is next.
+    fn look_on_time(&mut self, clock: &impl Clock) -> Option<Instant> {
+        if let Some(at) = self.look_at {
+            let now = clock.now();
+            if now >= at {
+                self.look(now);
+            }
+        }
+        self.look_at
+    }
+
+    /// One try to get the frame to the buses that are still open.
+    fn offer_all(
+        &mut self,
+        now: Instant,
+        states: &[CanQueueState; BUSES],
+        sending: &mut Sending<'_, T::Error>,
+    ) {
+        // twice: a bus is skipped only once another one took the frame
+        for _ in 0..2 {
+            for bus in 0..BUSES {
+                if sending.open & 1 << bus != 0 && self.offer(bus, now, states, sending) {
+                    sending.open &= !(1 << bus);
+                }
+            }
+            if sending.open == 0 {
+                return;
+            }
+        }
+    }
+
+    /// One try to get the frame to `bus`, and whether that is decided. `states` may be from before the frame went to
+    /// other buses: only frames before it count.
+    fn offer(
+        &mut self,
+        bus: usize,
+        now: Instant,
+        states: &[CanQueueState; BUSES],
+        sending: &mut Sending<'_, T::Error>,
+    ) -> bool {
+        match self.sender.offer(bus, now, *states, sending.is_taken) {
             Offer::Wait => return false,
             Offer::Skip => self.sender.skipped(bus),
             Offer::Queue => match self.drivers[bus].try_send(sending.id, sending.data, None) {
@@ -111,8 +152,10 @@ impl<T: CanQueue, const BUSES: usize> Shared<T, BUSES> {
                 Ok(true) => {
                     self.sender.queued(bus);
                     sending.is_taken = true;
-                    self.unseen = true;
-                    self.waker.wake();
+                    if self.look_at.is_none() {
+                        self.look_at = Some(self.sender.look_after(now));
+                        self.waker.wake();
+                    }
                 }
                 Err(error) => {
                     self.sender.refused(bus, now);
@@ -161,7 +204,7 @@ impl<M: RawMutex, T: CanQueue, C: Clock, const BUSES: usize> RedundantCan<M, T, 
                     differing: 0,
                     late: 0,
                 }; BUSES],
-                unseen: false,
+                look_at: None,
                 waker: WakerRegistration::new(),
             })),
             clock,
@@ -245,24 +288,28 @@ impl<M: RawMutex, T: CanQueue, C: Clock, const BUSES: usize> RedundantCan<M, T, 
         self.shared.lock(|shared| f(&mut shared.borrow_mut()))
     }
 
+    /// [Self::tend], or nothing when [Self::run] does it.
+    async fn tend_unless_run(&self) -> ! {
+        if self.has_own_task.lock(Cell::get) {
+            core::future::pending::<()>().await;
+        }
+        self.tend().await
+    }
+
     async fn tend(&self) -> ! {
         loop {
-            let next = self.with(|shared| {
-                shared.unseen = false;
-                shared.look(self.clock.now())
-            });
-            match next {
+            match self.with(|shared| shared.look_on_time(&self.clock)) {
                 Some(at) => self.clock.wait_until(at).await,
-                None => poll_fn(|cx| self.poll_unseen(cx)).await,
+                None => poll_fn(|cx| self.poll_queued(cx)).await,
             }
         }
     }
 
-    /// Ready once a frame was queued.
-    fn poll_unseen(&self, cx: &mut Context<'_>) -> Poll<()> {
+    /// Ready once a frame waits.
+    fn poll_queued(&self, cx: &mut Context<'_>) -> Poll<()> {
         self.with(|shared| {
             shared.waker.register(cx.waker());
-            if shared.unseen {
+            if shared.look_at.is_some() {
                 Poll::Ready(())
             } else {
                 Poll::Pending
@@ -270,7 +317,7 @@ impl<M: RawMutex, T: CanQueue, C: Clock, const BUSES: usize> RedundantCan<M, T, 
         })
     }
 
-    /// One try to get the frame to the buses that are still open. Ready when none is.
+    /// Another try to get the frame to the buses that are still open. Ready when none is.
     fn poll_send(&self, cx: &mut Context<'_>, sending: &mut Sending<'_, T::Error>) -> Poll<()> {
         let now = self.clock.now();
         self.with(|shared| {
@@ -278,24 +325,17 @@ impl<M: RawMutex, T: CanQueue, C: Clock, const BUSES: usize> RedundantCan<M, T, 
             for driver in &mut shared.drivers {
                 driver.wake_on_change(cx.waker());
             }
-            shared.look(now);
-            // twice: a bus is skipped only once another one took the frame
-            for bus in (0..BUSES).chain(0..BUSES) {
-                if sending.open & 1 << bus != 0 && shared.offer(bus, now, sending) {
-                    sending.open &= !(1 << bus);
-                }
-            }
-            if sending.open == 0 {
-                Poll::Ready(())
-            } else {
-                Poll::Pending
-            }
-        })
+            let states = shared.look(now);
+            shared.offer_all(now, &states, sending);
+        });
+        if sending.open == 0 {
+            Poll::Ready(())
+        } else {
+            Poll::Pending
+        }
     }
 
     async fn send(&self, id: u32, data: &[u8]) -> Result<(), RedundantError<T::Error>> {
-        let mut now = self.clock.now();
-        let deadline = now + self.send_timeout;
         let mut sending = Sending {
             id,
             data,
@@ -303,23 +343,15 @@ impl<M: RawMutex, T: CanQueue, C: Clock, const BUSES: usize> RedundantCan<M, T, 
             is_taken: false,
             failed: None,
         };
-        let mut next = self.with(|shared| {
-            let next = shared.look(now);
+        let now = self.clock.now();
+        self.with(|shared| {
+            let states = shared.look(now);
             shared.sender.begin(now);
-            next
+            shared.offer_all(now, &states, &mut sending);
         });
-        loop {
-            let look_at = next.unwrap_or(deadline).min(deadline);
-            let tried = poll_fn(|cx| self.poll_send(cx, &mut sending));
-            match select(tried, self.clock.wait_until(look_at)).await {
-                Either::First(()) => break,
-                Either::Second(()) => {}
-            }
-            now = self.clock.now();
-            if now >= deadline {
-                break;
-            }
-            next = self.with(|shared| shared.look(now));
+        // mostly every queue has room, and nothing has to wait
+        if sending.open != 0 {
+            self.send_later(now, &mut sending).await;
         }
         if sending.is_taken {
             return Ok(());
@@ -328,12 +360,29 @@ impl<M: RawMutex, T: CanQueue, C: Clock, const BUSES: usize> RedundantCan<M, T, 
             return Err(e);
         }
         self.with(|shared| {
-            shared.sender.abandon(now);
+            shared.sender.abandon(self.clock.now());
             for driver in &mut shared.drivers {
                 driver.cancel_waiting();
             }
         });
         Err(RedundantError::SendTimeout)
+    }
+
+    /// Tries until no bus is open, and at most for the send timeout from `start`.
+    async fn send_later(&self, start: Instant, sending: &mut Sending<'_, T::Error>) {
+        let deadline = start + self.send_timeout;
+        loop {
+            let look_at = self.with(|shared| shared.look_at);
+            let look_at = look_at.unwrap_or(deadline).min(deadline);
+            let tried = poll_fn(|cx| self.poll_send(cx, sending));
+            match select(tried, self.clock.wait_until(look_at)).await {
+                Either::First(()) => return,
+                Either::Second(()) => {}
+            }
+            if self.clock.now() >= deadline {
+                return;
+            }
+        }
     }
 }
 
@@ -382,6 +431,11 @@ impl Read {
     }
 }
 
+/// The bus after `bus`, in turn.
+fn after<const BUSES: usize>(bus: usize) -> usize {
+    if bus + 1 == BUSES { 0 } else { bus + 1 }
+}
+
 /// The oldest frame a bus received that was not passed on yet.
 struct Slot<const LEN: usize> {
     read: Option<Read>,
@@ -395,8 +449,9 @@ impl<const LEN: usize> Slot<LEN> {
     };
 
     /// The frame, of `bus`.
+    #[inline(always)]
     fn copy(&self, bus: usize) -> Option<(CopyFrame<'_>, CameAt)> {
-        let read = self.read?;
+        let read = self.read.as_ref()?;
         let copy = CopyFrame {
             bus,
             id: read.id,
@@ -440,64 +495,95 @@ where
     C: Clock,
     R: CanRx,
 {
-    /// Reads what the buses already received into the empty slots, without waiting. False when all are still empty.
+    /// The next frame to pass on of those the buses already received, without waiting. None when there is none, and then
+    /// all slots are empty.
     ///
     /// The drivers are polled with the waker of the task: one that recovers from bus-off starts a timer with it.
-    fn fill(&mut self, cx: &mut Context<'_>) -> Result<bool, RedundantError<R::Error>> {
-        let mut is_any_full = false;
-        for (bus, (driver, slot)) in self.drivers.iter_mut().zip(&mut self.slots).enumerate() {
+    fn poll_received(
+        &mut self,
+        cx: &mut Context<'_>,
+        buf: &mut [u8],
+    ) -> Result<Option<CanRxFrame>, RedundantError<R::Error>> {
+        while let Some((bus, found)) = self.next(cx)? {
+            self.turn = after::<BUSES>(bus);
+            if let Some(frame) = self.take(bus, found, buf) {
+                return Ok(Some(frame));
+            }
+        }
+        self.empty_at = self.can.clock.now();
+        Ok(None)
+    }
+
+    /// The bus whose frame goes next: the first from `turn` on whose frame follows what was passed on, or is none to
+    /// pass on. With only frames after a gap it is the one that no other bus has a frame before. Those that brought
+    /// nothing have nothing that could go before it.
+    fn next(
+        &mut self,
+        cx: &mut Context<'_>,
+    ) -> Result<Option<(usize, FoundCopy)>, RedundantError<R::Error>> {
+        let mut next: Option<(usize, FoundCopy)> = None;
+        let mut bus = self.turn;
+        for _ in 0..BUSES {
+            let slot = &mut self.slots[bus];
             if slot.read.is_none()
-                && let Poll::Ready(read) = pin!(driver.receive(&mut slot.data)).poll(cx)
+                && let Poll::Ready(read) = pin!(self.drivers[bus].receive(&mut slot.data)).poll(cx)
             {
                 let frame = read.map_err(|error| RedundantError::Bus { bus, error })?;
                 slot.read = Some(self.can.read(frame, self.empty_at));
             }
-            is_any_full |= slot.read.is_some();
+            if let Some((copy, at)) = self.slots[bus].copy(bus) {
+                let found = self.copies.find_copy(&copy, at);
+                if found.arrival() != (Arrival::First { gap: true }) {
+                    return Ok(Some((bus, found)));
+                }
+                let first = next.and_then(|(bus, _)| self.slots[bus].copy(bus));
+                if first.is_none_or(|(first, _)| copy.precedes(&first)) {
+                    next = Some((bus, found));
+                }
+            }
+            bus = after::<BUSES>(bus);
         }
-        Ok(is_any_full)
+        Ok(next)
+    }
+
+    /// Takes the frame out of the slot of `bus`, and into `buf` when it is to pass on.
+    fn take(&mut self, bus: usize, found: FoundCopy, buf: &mut [u8]) -> Option<CanRxFrame> {
+        let slot = &mut self.slots[bus];
+        let (copy, at) = slot.copy(bus)?;
+        let arrival = self.copies.take_found(&copy, at, found);
+        let copies = &mut self.copies;
+        self.can.with(|shared| copies.update_health(&mut shared.rx));
+        let frame = match arrival {
+            Arrival::First { .. } => slot.read.as_ref().map(Read::frame),
+            Arrival::Copy | Arrival::Repeat | Arrival::Late => None,
+        };
+        slot.read = None;
+        if let Some(frame) = &frame {
+            buf[..frame.len].copy_from_slice(&slot.data[..frame.len]);
+        }
+        frame
     }
 
     /// Waits for a frame of any bus, with all slots empty. Takes frames back meanwhile.
     async fn wait(&mut self) -> Result<(), RedundantError<R::Error>> {
         let can = self.can;
-        self.empty_at = can.clock.now();
-        let tend = async {
-            if can.has_own_task.lock(Cell::get) {
-                core::future::pending::<()>().await;
-            }
-            can.tend().await
-        };
-        let mut each = self.drivers.iter_mut().zip(&mut self.slots);
-        let reads = core::array::from_fn::<_, BUSES, _>(|_| {
-            let (driver, slot) = each.next().expect("a driver and a slot for each bus");
-            driver.receive(&mut slot.data)
-        });
-        let (read, bus) = match select(select_array(reads), tend).await {
-            Either::First(read) => read,
-            Either::Second(never) => never,
+        let (read, bus) = {
+            let mut each = self.drivers.iter_mut().zip(&mut self.slots);
+            let mut reads = pin!(select_array(core::array::from_fn::<_, BUSES, _>(|_| {
+                let (driver, slot) = each.next().expect("a driver and a slot for each bus");
+                driver.receive(&mut slot.data)
+            })));
+            let mut tend = pin!(can.tend_unless_run());
+            poll_fn(|cx| match reads.as_mut().poll(cx) {
+                Poll::Ready(read) => Poll::Ready(read),
+                Poll::Pending => tend.as_mut().poll(cx).map(|never| match never {}),
+            })
+            .await
         };
         self.empty_at = can.clock.now();
         let frame = read.map_err(|error| RedundantError::Bus { bus, error })?;
         self.slots[bus].read = Some(can.read(frame, self.empty_at));
         Ok(())
-    }
-
-    /// The bus whose frame goes next: one that follows what was passed on, or else one that no other slot has a frame
-    /// before. The buses with an empty slot have nothing that could go before it.
-    fn next(&self) -> Option<usize> {
-        let mut next: Option<(usize, CopyFrame<'_>)> = None;
-        for bus in (self.turn..BUSES).chain(0..self.turn) {
-            let Some((copy, at)) = self.slots[bus].copy(bus) else {
-                continue;
-            };
-            if self.copies.look(&copy, at) != (Arrival::First { gap: true }) {
-                return Some(bus);
-            }
-            if next.is_none_or(|(_, first)| copy.precedes(&first)) {
-                next = Some((bus, copy));
-            }
-        }
-        next.map(|(bus, _)| bus)
     }
 }
 
@@ -514,25 +600,10 @@ where
     /// Waits for a frame that is not a copy. Cancel-safe.
     async fn receive(&mut self, buf: &mut [u8]) -> Result<CanRxFrame, Self::Error> {
         loop {
-            if !poll_fn(|cx| Poll::Ready(self.fill(cx))).await? {
-                self.wait().await?;
-                continue;
-            }
-            let Some(bus) = self.next() else { continue };
-            self.turn = if bus + 1 == BUSES { 0 } else { bus + 1 };
-            let slot = &mut self.slots[bus];
-            let Some((copy, at)) = slot.copy(bus) else {
-                continue;
-            };
-            let arrival = self.copies.take(&copy, at);
-            let health = self.copies.health();
-            self.can.with(|shared| shared.rx = health);
-            let read = slot.read.take();
-            if let (Arrival::First { .. }, Some(read)) = (arrival, read) {
-                let frame = read.frame();
-                buf[..frame.len].copy_from_slice(&slot.data[..frame.len]);
+            if let Some(frame) = poll_fn(|cx| Poll::Ready(self.poll_received(cx, buf))).await? {
                 return Ok(frame);
             }
+            self.wait().await?;
         }
     }
 

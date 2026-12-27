@@ -5,13 +5,14 @@
 //!   and with one in the bus's time (CBUS-5);
 //! - flash and static memory: `qemu-flash-bus-caller`, a node in discovery without a session, against the same node with
 //!   a task that asks 14 others (CLT-130);
-//! - flash and static memory: `qemu-flash-redundant-can`, frames on two and on three CAN buses against one (TR-49);
+//! - flash and static memory: `qemu-flash-redundant-can`, frames on two and on three CAN buses against one (TR-49), and
+//!   the instructions per frame of `qemu-redundant-can`;
 //! - instructions and stack of each step of `qemu-chorus`, which fails when a reply or the board's state is wrong. The
 //!   Cortex-M0+ build runs on QEMU's Cortex-M3: the same instructions, though not the same cycles. It runs again with
 //!   discovery, which adds a heartbeat and a roll call to each run, and with the bus's time, which adds its syncs.
 
 use crate::steps::{TARGET, built, elf, steps};
-use crate::{Filter, Res, static_memory};
+use crate::{Filter, Res, parse_icount, qemu_icount, static_memory};
 use std::path::Path;
 
 const PROFILES: [&str; 2] = ["fw-z", "fw-3"];
@@ -19,6 +20,7 @@ const LINK_BIN: &str = "qemu-flash-chorus-link";
 const RUN_BIN: &str = "qemu-chorus";
 const CALLER_BIN: &str = "qemu-flash-bus-caller";
 const REDUNDANT_BIN: &str = "qemu-flash-redundant-can";
+const REDUNDANT_RUN_BIN: &str = "qemu-redundant-can";
 
 pub fn run(
     root: &Path,
@@ -52,6 +54,7 @@ pub fn run(
         small_node(qemu_dir, profile)?;
         redundant_can(qemu_dir, profile)?;
         if qemu {
+            redundant_frames(root, qemu_dir, profile, qemu_host)?;
             built(qemu_dir, profile, RUN_BIN, "chorus")?;
             let elf = elf(qemu_dir, profile, RUN_BIN);
             steps(root, &elf, qemu_host, "chorus: ok")?;
@@ -77,6 +80,33 @@ fn redundant_can(qemu_dir: &Path, profile: &str) -> Res<()> {
         let [more_flash, more_memory] = sizes(qemu_dir, profile, REDUNDANT_BIN, feature)?;
         let (flash, memory) = (more_flash - flash, more_memory - memory);
         println!("  {what:<46} {flash:>7} B {memory:>7} B");
+    }
+    Ok(())
+}
+
+/// Instructions per frame on one CAN bus, on two and on three (TR-49), with the few of the simulated controllers.
+fn redundant_frames(
+    root: &Path,
+    qemu_dir: &Path,
+    profile: &str,
+    qemu_host: Option<&str>,
+) -> Res<()> {
+    println!("  instructions per CAN frame:");
+    for (buses, feature) in [
+        ("one bus", "single-can"),
+        ("two buses", "redundant-can"),
+        ("three buses", "redundant-can-3"),
+    ] {
+        built(qemu_dir, profile, REDUNDANT_RUN_BIN, feature)?;
+        let elf = elf(qemu_dir, profile, REDUNDANT_RUN_BIN);
+        let text = qemu_icount(root, &elf, qemu_host)?;
+        if !text.lines().any(|line| line == "redundant-can: ok") {
+            return Err(format!("{} did not get to its end:\n{text}", elf.display()).into());
+        }
+        for cost in parse_icount(&text)? {
+            let what = format!("{buses}, {}", cost.label);
+            println!("  {what:<46} {:>7}", cost.warm / cost.ops);
+        }
     }
     Ok(())
 }

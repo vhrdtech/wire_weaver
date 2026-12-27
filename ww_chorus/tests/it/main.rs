@@ -7,6 +7,8 @@ mod discovery;
 mod discovery_host;
 mod each_size;
 mod evolution;
+mod passes_on;
 mod roles;
 mod round_trip;
+mod several_buses;
 mod story22;

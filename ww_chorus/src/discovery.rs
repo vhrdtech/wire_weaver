@@ -23,7 +23,9 @@
 //!   sends a heartbeat at once. A node with a movable id drops it and asks the allocator for a new one. A node with a
 //!   fixed id falls silent: it sends only [Allocator::id_conflict](ww_chorus_api::Allocator) from an anonymous source
 //!   until a person gives it an id, and [NodeDiscovery::conflict] says so for a fault lamp. Two boards with one hash
-//!   that use the id already look to each other like their own frames; the host catches them in a roll call.
+//!   that use the id already look to each other like their own frames; the host catches them in a roll call. Two boards
+//!   with one id on different buses, neither on both, never hear each other, and a node on both buses (TR-49) reports
+//!   nothing: give ids for all buses together.
 //! - **Roll call:** a node with a node id answers [BusNode::info](ww_chorus_api::BusNode) after a random wait of up to
 //!   65 ms, so that two boards on one node id don't answer at once.
 //! - **Configuration by unique id:** `set_node_id` and `set_bit_rate` to All are taken by the node they name, with
@@ -200,7 +202,8 @@ pub struct NodeConfig<'a> {
     /// Time between heartbeats, 1 s by default.
     pub heartbeat_period: Millis<u16>,
     /// Whether the node's controller can run at these bit rates: a request for others is refused, so the node stays
-    /// on the bus and a host sees it before the whole bus switches.
+    /// on the bus and a host sees it before the whole bus switches. A node on several redundant buses (TR-49) says yes
+    /// only when each of its controllers can: all buses run at one bit rate, and each [Event] with one is for all of them.
     pub can_run_at: fn(BusBitRates) -> bool,
 }
 

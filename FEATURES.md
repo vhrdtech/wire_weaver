@@ -1880,11 +1880,12 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   `ww_device::can::redundant::RedundantCan` (feature `redundant`) makes one driver of several, for sessions and
   Chorus. Simulated with two and three buses. Two cost 8.6 KB of flash and 0.9 KB of RAM on a Cortex-M0+ at `fw-z`,
   one bus nothing. Limit: a bus whose other traffic lets a node send nothing for several milliseconds counts as stuck,
-  and frames are lost when the last other bus breaks just then. Two boards: a shorted bus failed no call, longest gap
-  11 ms at CAN FD (`docs/transport/redundant_can.md`). Open: a test with Chorus nodes, a host on a PC, blocking
-  servers, a time leader on several buses, and voting on real buses. With three buses a node can wait until two copies
-  agree (`split_voting`); then a frame is lost when the deciding copy comes after a later frame. See
-  `ww_link::can::redundant`, `tests/redundant_can`.
+  and frames are lost when the last other bus breaks just then. A Chorus node on several buses follows the bus's time,
+  leads it and passes it on to a bus without it (`BusSyncs`, `with_time_on`). With three buses a node can wait until two
+  copies agree (`split_voting`); then a frame is lost when the deciding copy comes after a later frame. Limit: two boards
+  with one id on different buses are not found. Two boards: a shorted bus failed no call, longest gap 11 ms at CAN FD
+  (`docs/transport/redundant_can.md`). Open: a host on a PC, blocking servers, and voting on real buses.
+  See `ww_link::can::redundant`, `tests/redundant_can`.
 - 🚧 **TR-7 UART** · `v0.5.x` — A host reaches a device over a serial line. `ww_framer::uart` makes packets of its
   bytes, COBS with a CRC-32, `ww_device::uart` serves one host, and `wire_weaver_client`'s `uart` feature opens a
   serial port. The hello has a frozen packet (`ww_link::hello::uart`), so a host that starts again connects at once.

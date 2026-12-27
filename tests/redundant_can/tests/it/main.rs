@@ -2,6 +2,9 @@
 
 mod buses;
 mod cancel;
+mod chorus_ids;
+mod chorus_node;
+mod chorus_time;
 mod copies;
 mod property;
 mod station;

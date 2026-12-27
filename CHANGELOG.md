@@ -11,6 +11,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- Redundant CAN drops a frame that waited unread in one bus's queue while later ones passed (`ww_link`, TR-49).
+
 ## [0.27.1] - 2026-12-27
 
 - `ww api check` accepts a new path of a unit inside a `Niched` value (`wire_weaver_evolution`, EVO-17).

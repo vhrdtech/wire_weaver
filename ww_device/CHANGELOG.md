@@ -20,6 +20,7 @@
 
 ### Features
 
+- `can::CanQueue`: what a CAN driver does more to be one of two redundant buses (TR-49).
 - `lifecycle::SmallHolds`, and `BYTES` or `REPORT` 0 of `Holds`: no holder's own values, no detailed report, 5.8 KB less flash (SRV-118).
 - `Holds::last_action`: the last action of the whole device, with level, holder and result (SRV-118).
 - `Holds::open_holds` lists the levels that are held; `open_changes` counts what changes the list (SRV-118).

@@ -1,6 +1,7 @@
 //! A node's end of the bus.
 
 use std::sync::Arc;
+use std::task::Waker;
 use std::time::Duration;
 
 use thiserror::Error;
@@ -63,6 +64,9 @@ pub struct NodeConfig {
     pub filters: Vec<Filter>,
     /// The way back from bus-off.
     pub recovery: Recovery,
+    /// The firmware's bus-off interrupt drops the frames that wait. Without it they stay, as in a real controller, and
+    /// go out once the node is back.
+    pub cancel_at_bus_off: bool,
     /// Where the node is on the cable, as the time a signal takes to it from one end (about 5 ns a metre). It only
     /// moves [Received::started]: the arbitration and the bits don't see it.
     pub cable: Duration,
@@ -78,6 +82,7 @@ impl Default for NodeConfig {
             fifo_full: FifoFull::default(),
             filters: Vec::new(),
             recovery: Recovery::default(),
+            cancel_at_bus_off: false,
             cable: Duration::ZERO,
         }
     }
@@ -247,12 +252,31 @@ impl Node {
             .await;
     }
 
-    /// Drops the queued frames and returns how many there were. A frame on the wire right now stays.
+    /// Drops the queued frames and returns how many there were. A frame on the wire right now stays for this attempt and
+    /// is not repeated when it fails, as in M_CAN.
     pub fn abort_pending(&self) -> usize {
         let key = self.attached.key;
         self.attached
             .shared
             .change(|medium, _| medium.node(key).abort_pending())
+    }
+
+    /// Frames queued and not finished yet, with the one on the wire.
+    pub fn waiting(&self) -> usize {
+        self.with(|controller| controller.pending())
+    }
+
+    /// Times the node went bus-off, wrapping.
+    pub fn bus_offs(&self) -> u32 {
+        self.with(|controller| controller.bus_offs)
+    }
+
+    /// Wakes `waker` once with the next change of the controller. It replaces the waker given before.
+    pub fn wake_on_change(&self, waker: &Waker) {
+        self.with(|controller| match &mut controller.waker {
+            Some(kept) => kept.clone_from(waker),
+            none => *none = Some(waker.clone()),
+        });
     }
 
     /// The oldest frame in the RX FIFO, waiting for one. Cancel-safe.
@@ -287,7 +311,7 @@ impl Node {
     }
 
     /// Takes the node off the bus, as too many failed transmissions do. A frame it is sending breaks off. Its queued
-    /// frames stay and go out once it is back, unless [Self::abort_pending] drops them.
+    /// frames stay and go out once it is back, unless [Self::abort_pending] or [NodeConfig::cancel_at_bus_off] drops them.
     pub fn force_bus_off(&self) {
         let key = self.attached.key;
         self.attached

@@ -13,6 +13,7 @@
 //! frames up to 64 bytes with several messages each).
 
 use core::future::Future;
+use core::task::Waker;
 
 use ww_framer::can::CanHeadBits;
 use ww_framer::traits::MessageKind;
@@ -80,6 +81,45 @@ pub trait CanTx {
     fn take_tx_stamp(&mut self) -> Option<TxStamp> {
         None
     }
+}
+
+/// What a driver tells about its transmit queue, read at one moment, see [CanQueue::state].
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub struct CanQueueState {
+    /// Frames queued and not finished yet, with the one on the wire. A cancelled frame that is on the wire counts until
+    /// its attempt ends.
+    pub waiting: usize,
+    /// The controller takes part in the bus: not bus-off, and not stopped by the firmware. A bus where nobody
+    /// acknowledges still counts as one it takes part in.
+    pub on_bus: bool,
+    /// How often the controller left the bus since it was made (bus-off or stopped), wrapping. It tells of a bus-off
+    /// that began and ended between two looks.
+    pub times_off: u32,
+}
+
+/// What a [CanTx] driver does more to be one of two redundant buses (TR-49): it queues a frame without waiting, tells
+/// about its queue, and takes back frames that wait.
+///
+/// **When the controller leaves the bus, the driver drops all frames that wait at once**, in its bus-off interrupt and
+/// not at the next call, and never sends them after the recovery. The other bus delivered them long ago by then, so a
+/// receiver would take one for a new frame and run a request twice.
+pub trait CanQueue: CanTx {
+    /// Queues a frame as [CanTx::send] does, but never waits: false when the queue has no room or the controller is
+    /// off the bus, and the frame is then not queued.
+    fn try_send(&mut self, id: u32, data: &[u8], mark: Option<u8>) -> Result<bool, Self::Error>;
+
+    /// The queue right now, all fields read together (in one critical section).
+    fn state(&mut self) -> CanQueueState;
+
+    /// Cancels every frame that waits, without waiting for it. A frame on the wire ends its attempt and is not
+    /// repeated when that fails (M_CAN: `TXBCR` for all buffers with a request).
+    fn cancel_waiting(&mut self);
+
+    /// Wakes `waker` once with the next change of [state](Self::state): a frame that went out or was cancelled, the
+    /// controller off the bus or back. It replaces the waker given before; one task at a time waits here, and
+    /// [CanRx::receive] of the same controller must not take its place.
+    fn wake_on_change(&mut self, waker: &Waker);
 }
 
 /// The transmit half of a CAN driver for a [blocking::Server]: [CanTx] without `async`.

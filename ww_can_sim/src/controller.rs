@@ -2,6 +2,7 @@
 
 use std::collections::VecDeque;
 use std::sync::Arc;
+use std::task::Waker;
 use std::time::Duration;
 
 use tokio::sync::Notify;
@@ -26,6 +27,8 @@ pub(crate) struct Mailbox {
     pub(crate) queued_at: Duration,
     pub(crate) retries: u32,
     mark: Option<u8>,
+    /// Taken back while on the wire: this attempt is its last
+    cancelled: bool,
     /// Order of the requests of this node
     order: u64,
 }
@@ -52,12 +55,16 @@ pub(crate) struct Controller {
     tec: u16,
     rec: u16,
     bus_off: bool,
+    /// Times it went bus-off, wrapping
+    pub(crate) bus_offs: u32,
     pub(crate) returning: Option<Returning>,
     /// An error passive node waits a little after its own transmission before it starts the next
     pub(crate) suspended_until: Duration,
     pub(crate) stats: Stats,
     /// Woken with every change a caller can wait for
     pub(crate) changed: Arc<Notify>,
+    /// Woken once with the next change, for a caller that polls
+    pub(crate) waker: Option<Waker>,
 }
 
 impl Controller {
@@ -74,10 +81,20 @@ impl Controller {
             tec: 0,
             rec: 0,
             bus_off: false,
+            bus_offs: 0,
             returning: None,
             suspended_until: Duration::ZERO,
             stats: Stats::default(),
             changed: Arc::new(Notify::new()),
+            waker: None,
+        }
+    }
+
+    /// Wakes everyone who waits for a change.
+    pub(crate) fn notify(&mut self) {
+        self.changed.notify_waiters();
+        if let Some(waker) = self.waker.take() {
+            waker.wake();
         }
     }
 
@@ -91,6 +108,7 @@ impl Controller {
             queued_at: now,
             retries: 0,
             mark,
+            cancelled: false,
             order: self.requests,
         });
         self.requests += 1;
@@ -101,16 +119,19 @@ impl Controller {
         self.mailboxes.iter().flatten().count()
     }
 
-    /// Drops the frames not being sent right now, and says how many there were.
+    /// Drops the frames not being sent right now, and says how many there were. The one being sent ends its attempt and
+    /// is not repeated.
     pub(crate) fn abort_pending(&mut self) -> usize {
         let before = self.pending();
         let sending = self.sending;
         for (index, mailbox) in self.mailboxes.iter_mut().enumerate() {
             if sending != Some(index) {
                 *mailbox = None;
+            } else if let Some(mailbox) = mailbox {
+                mailbox.cancelled = true;
             }
         }
-        self.changed.notify_waiters();
+        self.notify();
         before - self.pending()
     }
 
@@ -156,7 +177,7 @@ impl Controller {
         }
         self.tec = self.tec.saturating_sub(1);
         self.stats.sent += 1;
-        self.changed.notify_waiters();
+        self.notify();
     }
 
     /// The transmission failed; the frame stays in its mailbox. `counted` is off for a missing ACK that an error
@@ -166,12 +187,15 @@ impl Controller {
             && let Some(mailbox) = &mut self.mailboxes[index]
         {
             mailbox.retries += 1;
+            if mailbox.cancelled {
+                self.mailboxes[index] = None;
+            }
         }
         self.stats.tx_errors += 1;
         if counted {
             self.tec += ERROR_PENALTY;
         }
-        self.changed.notify_waiters();
+        self.notify();
         if self.tec <= BUS_OFF_ABOVE {
             return false;
         }
@@ -182,11 +206,15 @@ impl Controller {
     pub(crate) fn go_bus_off(&mut self, now: Duration) {
         self.sending = None;
         self.bus_off = true;
+        self.bus_offs = self.bus_offs.wrapping_add(1);
         self.returning = None;
+        if self.config.cancel_at_bus_off {
+            self.mailboxes.fill(None);
+        }
         if self.config.recovery == Recovery::Automatic {
             self.start_return(now);
         }
-        self.changed.notify_waiters();
+        self.notify();
     }
 
     /// Starts counting recessive bits towards the way back. Nothing happens on a node that is on the bus, or that is
@@ -205,7 +233,7 @@ impl Controller {
         self.returning = None;
         self.tec = 0;
         self.rec = 0;
-        self.changed.notify_waiters();
+        self.notify();
     }
 
     /// A frame without an error reached this node.
@@ -227,7 +255,7 @@ impl Controller {
         }
         self.rx.push_back(received);
         self.stats.received += 1;
-        self.changed.notify_waiters();
+        self.notify();
     }
 
     fn accepts(&self, id: Id) -> bool {
@@ -245,7 +273,7 @@ impl Controller {
         let penalty = if reported { 1 + ERROR_PENALTY } else { 1 };
         self.rec = (self.rec + penalty).min(u16::from(u8::MAX));
         self.stats.rx_errors += 1;
-        self.changed.notify_waiters();
+        self.notify();
     }
 
     pub(crate) fn pop(&mut self) -> Option<Received> {

@@ -148,9 +148,9 @@ impl Medium {
     }
 
     /// Wakes everyone who waits for a change of a controller.
-    pub(crate) fn wake_all(&self) {
-        for node in self.nodes.values() {
-            node.changed.notify_waiters();
+    pub(crate) fn wake_all(&mut self) {
+        for node in self.nodes.values_mut() {
+            node.notify();
         }
     }
 

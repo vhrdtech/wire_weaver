@@ -6,9 +6,16 @@ use crate::station::{COUNTS, World, ms, run};
 /// The time stays this close, in µs.
 const CLOSE: i64 = 3;
 
+/// And this close, in µs, where the leader's syncs stopped or another node passes them on.
+const CLOSE_BY_OTHERS: i64 = 10;
+
 fn assert_close(node: &Running, what: &str) {
+    assert_within(node, CLOSE, what);
+}
+
+fn assert_within(node: &Running, limit: i64, what: &str) {
     let off = node.off().expect("has the time");
-    assert!(off.abs() <= CLOSE, "{what}: {off} µs");
+    assert!(off.abs() <= limit, "{what}: {off} µs");
 }
 
 /// Lets `seconds` pass, with the leader's clock steered by a host. The time of `close` stays right all along.
@@ -29,7 +36,8 @@ fn worlds() -> impl Iterator<Item = World> {
     classic.chain(COUNTS.into_iter().map(World::fd))
 }
 
-/// A leader on all buses loses one after the other, and gets each back.
+/// A leader on all buses loses one after the other, and gets each back. The node on that bus alone keeps the time, which
+/// the other one passes on to it.
 #[tokio::test(start_paused = true)]
 async fn a_leader_on_several_buses_loses_one_and_no_time_jumps() {
     run(async {
@@ -57,7 +65,11 @@ async fn a_leader_on_several_buses_loses_one_and_no_time_jumps() {
                         .map(|(_, node)| node),
                 );
                 leader.nodes[failed].set_connected(false);
-                pass(&world, &leader, 8, &close, &what).await;
+                for _ in 0..8 {
+                    pass(&world, &leader, 1, &close, &what).await;
+                    assert_within(&single[failed], CLOSE_BY_OTHERS, &what);
+                }
+                assert_ne!(single[failed].follows(), Some(node_id(1)), "{what}");
                 assert_eq!(all.follows(), Some(node_id(1)), "{what}");
                 assert!(leader.leads(), "{what}");
                 leader.nodes[failed].set_connected(true);
@@ -108,6 +120,52 @@ async fn a_leader_on_one_bus_is_followed() {
                 pass(&world, &leader, 9, &[], "start").await;
                 assert_eq!(all.follows(), Some(node_id(1)));
                 pass(&world, &leader, 3, &[&all], "on one bus").await;
+            }
+        }
+    })
+    .await;
+}
+
+/// A clock with a sync line on one bus takes that bus over from the leader, which passes its time on to the others.
+#[tokio::test(start_paused = true)]
+async fn a_better_clock_on_one_bus_gives_the_time_to_all() {
+    run(async {
+        for world in worlds() {
+            let count = world.buses.len();
+            let leader = Running::new(&world, Board::new(1, 30_000));
+            let all = Running::new(&world, Board::new(2, -40_000));
+            let single: Vec<_> = (0..count)
+                .map(|bus| Running::single(&world, Board::new(3 + bus as u8, 10_000), bus))
+                .collect();
+            pass(&world, &leader, 9, &[], "start").await;
+            assert!(leader.leads());
+            let (better, others) = single.split_last().expect("one on each bus");
+            for _ in 0..20 {
+                better.set_line_time();
+                pass(&world, &leader, 1, &[], "a better clock").await;
+                for node in single.iter().chain([&leader, &all]) {
+                    assert_within(node, CLOSE_BY_OTHERS, "a better clock");
+                }
+            }
+            let better_id = Some(node_id(2 + count as u8));
+            assert!(better.leads());
+            assert!(!leader.leads());
+            assert_eq!(leader.follows(), better_id);
+            assert_eq!(all.follows(), better_id);
+            for node in others {
+                assert_eq!(node.follows(), Some(node_id(1)));
+            }
+            // the one that passed it on goes
+            drop(leader);
+            for _ in 0..8 {
+                better.set_line_time();
+                pass(&world, better, 1, &[], "the leader before is off").await;
+                for node in single.iter().chain([&all]) {
+                    assert_within(node, CLOSE_BY_OTHERS, "the leader before is off");
+                }
+            }
+            for node in others {
+                assert_eq!(node.follows(), Some(node_id(2)));
             }
         }
     })

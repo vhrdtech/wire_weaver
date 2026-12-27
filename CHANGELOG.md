@@ -11,7 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
-- A Chorus node on several CAN buses follows and gives the time through every bus that works (TR-49). See `ww_device`.
+- A Chorus node on several CAN buses follows and gives the time, also to a bus without a leader (TR-49). See `ww_device`.
 
 ## [0.26.0] - 2026-12-27
 

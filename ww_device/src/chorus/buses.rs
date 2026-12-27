@@ -8,7 +8,7 @@ use embassy_sync::blocking_mutex::raw::RawMutex;
 use wire_weaver::Priority;
 use wire_weaver::shrink_wrap::{BufReader, UNib32};
 use ww_chorus::discovery::Source;
-use ww_chorus::time::{BusClock, NodeTime, SYNC_LEN, SyncsOut, is_sync};
+use ww_chorus::time::{BusClock, NodeTime, SYNC_LEN, SyncsOut, forget_start, is_sync};
 use ww_chorus::ww_chorus_api::{NodeId, UidHash};
 use ww_framer::can::CanFdHead;
 use ww_framer::traits::{Head, MessageKind};
@@ -37,13 +37,16 @@ struct State<const BUSES: usize> {
     out: Option<SyncsOut<BUSES>>,
     started: [Option<TxStamp>; BUSES],
     copies: [[Option<SyncCopy>; COPIES_MAX]; BUSES],
+    /// Another node sent something there since the server looked last
+    is_heard: [bool; BUSES],
 }
 
 /// What each of a node's redundant CAN buses tells of the bus's time, in a `static` of the firmware.
 ///
 /// The frame of one sync starts at another time on each bus, so its copies differ: each tells when the sync before it
 /// started on its own bus. The [RedundantCan](crate::can::redundant::RedundantCan) gets this with `with_own_bytes`, puts
-/// each bus's bytes in the frame there, and leaves here when frames started and which syncs came. The server gets it with
+/// each bus's bytes in the frame there, and leaves here when frames started, which syncs came and on which buses other
+/// nodes are. The server gets it with
 /// `with_time_on`. Without the first of the two the node neither follows nor leads. The copies of a sync are not compared
 /// with each other, and no vote is taken on them.
 ///
@@ -71,6 +74,7 @@ impl<M: RawMutex, const BUSES: usize, F> BusSyncs<M, BUSES, F> {
                 out: None,
                 started: [None; BUSES],
                 copies: [[None; COPIES_MAX]; BUSES],
+                is_heard: [false; BUSES],
             })),
             form: PhantomData,
         }
@@ -125,14 +129,18 @@ impl<M: RawMutex, const BUSES: usize, F: CanForm> OwnBytes<BUSES> for BusSyncs<M
     const USED: bool = true;
 
     fn fill(&self, bus: usize, mark: u8, data: &mut [u8]) {
+        let sync = sync_at::<F>(data).and_then(|at| data.get_mut(at));
+        let Some(sync) = sync.and_then(|sync| <&mut [u8; SYNC_LEN]>::try_from(sync).ok()) else {
+            return;
+        };
         let bytes = self.with(|state| {
             let out = state.out.filter(|out| out.mark == mark)?;
             out.bytes.get(bus).copied()
         });
-        if let Some(bytes) = bytes
-            && let Some(at) = sync_at::<F>(data)
-        {
-            data[at].copy_from_slice(&bytes);
+        match bytes {
+            Some(bytes) => *sync = bytes,
+            // a newer sync took its place: the start in the frame is that of another bus
+            None => forget_start(sync),
         }
     }
 
@@ -145,6 +153,11 @@ impl<M: RawMutex, const BUSES: usize, F: CanForm> OwnBytes<BUSES> for BusSyncs<M
     }
 
     fn received(&self, bus: usize, frame: &CanRxFrame, data: &[u8]) -> bool {
+        self.with(|state| {
+            if let Some(is_heard) = state.is_heard.get_mut(bus) {
+                *is_heard = true;
+            }
+        });
         let Some(id) = CanId::from_raw(frame.id).filter(|id| {
             frame.extended
                 && id.packed == F::PACKED
@@ -293,6 +306,16 @@ impl<K, Tx: TimeTx<K>, C: BusClock, M: RawMutex, const BUSES: usize, W> TimeMedi
             self.time
                 .started_on(bus, stamp.mark, micros(stamp.started), &self.clock);
         }
+        let is_heard = self
+            .buses
+            .with(|state| core::mem::replace(&mut state.is_heard, [false; BUSES]));
+        let heard = is_heard
+            .iter()
+            .enumerate()
+            .filter(|(_, is_heard)| **is_heard);
+        for (bus, _) in heard {
+            self.time.heard_on(bus, micros(now));
+        }
         let own = tx.time_source().map(|node| candidate(node, uid_hash));
         let syncs = self.time.poll_each(micros(now), own, &mut self.clock)?;
         self.buses.with(|state| state.out = Some(syncs));
@@ -365,9 +388,9 @@ mod tests {
             let (mut data, len) = frame::<F>(&bytes[0]);
             buses.fill(bus, 3, &mut data[..len]);
             assert_eq!(data, frame::<F>(own).0, "bus {bus}");
-            // an older sync stays as it is
+            // an older sync tells no time: its start would be that of another bus
             buses.fill(bus, 2, &mut data[..len]);
-            assert_eq!(data, frame::<F>(own).0, "bus {bus}");
+            assert_eq!(data, frame::<F>(&sync(0)).0, "bus {bus}");
         }
     }
 
@@ -423,6 +446,15 @@ mod tests {
         unstamped.stamp = None;
         assert!(buses.received(0, &unstamped, &sync(1)));
         assert!(buses.take_copy().is_none());
+    }
+
+    #[test]
+    fn a_bus_with_other_nodes_is_known() {
+        let buses = BusSyncs::<NoopRawMutex, 3>::new();
+        let piece = id::<CanFraming>(5, MessageKind::Continue);
+        assert!(!buses.received(1, &rx(piece, 8, 1), &[0; 8]));
+        assert!(!buses.received(3, &rx(piece, 8, 1), &[0; 8]));
+        assert_eq!(buses.with(|state| state.is_heard), [false, true, false]);
     }
 
     #[test]

@@ -292,6 +292,15 @@ impl Running {
 
     /// Gives it the right time, as a host would that steers it.
     pub fn set_time(&self) {
+        self.steer(TimeSource::Host, TimeQuality::HOST);
+    }
+
+    /// Gives it the right time from a sync line of its own.
+    pub fn set_line_time(&self) {
+        self.steer(TimeSource::Line, TimeQuality::LINE);
+    }
+
+    fn steer(&self, source: TimeSource, quality: TimeQuality) {
         let clock = &self.shown.clock;
         let mut slewed = clock.slewed.get();
         let steer = Steer {
@@ -299,9 +308,9 @@ impl Running {
             shared: UnixMicros::from_raw(EPOCH + micros(self.bus.now())),
             rate: Ppb::new(-self.board.ppb),
             error: Micros::new(1),
-            quality: TimeQuality::HOST,
+            quality,
         };
-        slewed.steer_from(TimeSource::Host, steer);
+        slewed.steer_from(source, steer);
         clock.slewed.set(slewed);
     }
 

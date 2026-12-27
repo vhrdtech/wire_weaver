@@ -1,0 +1,38 @@
+[package]
+name = "story_05_two_cables"
+version = "0.1.0"
+description = "Story 05: a burn-wire command that arrives although one of two CAN cables breaks in the middle of it"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+# Wire version of the API (EVO-31): link setup decides on its line
+[package.metadata.wire_weaver]
+wire = "w1.0"
+
+[package.metadata.cargo-machete]
+# the code ww_codegen! generates names these
+ignored = ["shrink_wrap", "ww_client_server", "ww_si"]
+
+[features]
+default = ["std"]
+std = ["wire_weaver/std", "ww_api/std", "ww_si/std"]
+
+[dependencies]
+shrink_wrap.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "sync", "time", "test-util"] }
+wire_weaver = { workspace = true, features = ["std"] }
+wire_weaver_client = { workspace = true, features = ["can"] }
+ww_api.workspace = true
+ww_can_sim = { workspace = true, features = ["ww_device"] }
+ww_client_server = { workspace = true, features = ["std"] }
+ww_device = { workspace = true, features = ["redundant"] }
+ww_framer.workspace = true
+ww_link.workspace = true
+ww_si = { workspace = true, features = ["counting"] }
+
+[lints]
+workspace = true

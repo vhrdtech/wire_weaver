@@ -5189,6 +5189,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "story_05_two_cables"
+version = "0.1.0"
+dependencies = [
+ "shrink_wrap",
+ "tokio",
+ "wire_weaver",
+ "wire_weaver_client",
+ "ww_api",
+ "ww_can_sim",
+ "ww_client_server",
+ "ww_device",
+ "ww_framer",
+ "ww_link",
+ "ww_si",
+]
+
+[[package]]
 name = "streams"
 version = "0.1.0"
 dependencies = [

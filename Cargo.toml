@@ -5,6 +5,7 @@ members = [
     #    "wire_weaver_tool",
     "examples/*",
     "shrink_wrap_c",
+    "stories/*",
     "stm32_dfu_host",
     "tests/*",
     "wire_weaver",

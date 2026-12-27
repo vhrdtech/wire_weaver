@@ -1,0 +1,27 @@
+<svg class="vz-svg" viewBox="0 0 680 230" width="680" height="230" role="img" aria-label="A timeline of two buses. Both carry frames until bus 1 breaks. Frames then wait on bus 1 while bus 2 delivers them. One window later the sender takes the waiting frames back from bus 1 and sends on bus 2 only. After the cable is mended, bus 1 gets one frame for trial and then carries all frames again" xmlns="http://www.w3.org/2000/svg">
+  <text x="16" y="69" class="strong">bus 1</text>
+  <text x="16" y="129" class="strong">bus 2</text>
+  <!-- bus 1: works, waits, out, works -->
+  <rect x="80.5" y="50" width="150" height="30" rx="4" class="tint-green"/>
+  <text x="155" y="69" text-anchor="middle" class="small">delivers</text>
+  <rect x="230.5" y="50" width="90" height="30" rx="4" class="tint-amber"/>
+  <text x="275" y="69" text-anchor="middle" class="small">waits</text>
+  <rect x="320.5" y="50" width="190" height="30" rx="4" class="faint"/>
+  <text x="415" y="69" text-anchor="middle" class="soft small">gets no frames</text>
+  <rect x="510.5" y="50" width="154" height="30" rx="4" class="tint-green"/>
+  <text x="587" y="69" text-anchor="middle" class="small">delivers</text>
+  <!-- bus 2 -->
+  <rect x="80.5" y="110" width="584" height="30" rx="4" class="tint-green"/>
+  <text x="372" y="129" text-anchor="middle" class="small">delivers every frame</text>
+  <!-- the events -->
+  <path d="M230.5 36 V160" class="accent-line dash"/>
+  <text x="230.5" y="26" text-anchor="middle" class="accent small">cable breaks</text>
+  <path d="M320.5 36 V160" class="thin dash"/>
+  <text x="345" y="26" text-anchor="middle" class="small">taken back</text>
+  <path d="M510.5 36 V160" class="thin dash"/>
+  <text x="510.5" y="26" text-anchor="middle" class="small">mended, one trial frame</text>
+  <path d="M231 176 H320" class="line"/>
+  <path d="M231 170 v12 M320 170 v12" class="line"/>
+  <text x="275" y="198" text-anchor="middle" class="small">one window</text>
+  <text x="372" y="220" text-anchor="middle" class="soft small">time, not to scale</text>
+</svg>

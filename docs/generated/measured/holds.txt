@@ -1,28 +1,41 @@
 
 thumbv6m-none-eabi (Cortex-M0+), fw-z, sync
   no declaration, with the feature lifecycle           552 B       0 B
-  one level that can be held                         21260 B     400 B
+  one level that can be held                         21272 B     400 B
   each level more                                      378 B     228 B
-  room for 64 bytes of the holder's values            2640 B      64 B
+  room for 64 bytes of the holder's values            2644 B      64 B
+  a board: 3 levels, observes, streams               22384 B     816 B
+    the board with SmallHolds                        16740 B     480 B
+    the board with the trait Arming instead           9884 B     272 B
+      more for its observed property state            3392 B     288 B
+      more for a limit on a stuck send                 508 B       0 B
 
 thumbv6m-none-eabi (Cortex-M0+), fw-z, use_async
   no declaration, with the feature lifecycle          1340 B       0 B
-  one level that can be held                         21788 B     392 B
+  one level that can be held                         21792 B     392 B
   each level more                                      337 B     228 B
   room for 64 bytes of the holder's values            2640 B      64 B
-  a board: 3 levels, 2 servers, observes, streams    27088 B     824 B
+  a board: 3 levels, 2 servers, observes, streams    27076 B     824 B
     of it, a holder's own values                      2728 B     192 B
-    of it, the detailed report                        2976 B     144 B
-    the board with SmallHolds, without both          21440 B     488 B
-    more for choices of a person, stored               156 B      44 B
-    more to show open holds and the last action        340 B       0 B
-    the levels declared, with holds = false           -340 B       0 B
+    of it, the detailed report                        2972 B     144 B
+    the board with SmallHolds, without both          21432 B     488 B
+    more for choices of a person, stored               160 B      44 B
+    more to show open holds and the last action        348 B       0 B
+    the levels declared, with holds = false           -344 B       0 B
+    the board with the trait Arming instead          11836 B     272 B
+      more for its observed property state            4068 B     288 B
+      more for a limit on a stuck send                2312 B       0 B
 
 thumbv6m-none-eabi (Cortex-M0+), fw-3, sync
   no declaration, with the feature lifecycle           928 B       0 B
   one level that can be held                         30516 B     400 B
   each level more                                     2857 B     228 B
   room for 64 bytes of the holder's values            4748 B      64 B
+  a board: 3 levels, observes, streams               37464 B     816 B
+    the board with SmallHolds                        27668 B     480 B
+    the board with the trait Arming instead          15752 B     272 B
+      more for its observed property state            5660 B     288 B
+      more for a limit on a stuck send                 160 B       0 B
 
 thumbv6m-none-eabi (Cortex-M0+), fw-3, use_async
   no declaration, with the feature lifecycle          1176 B       0 B
@@ -36,5 +49,8 @@ thumbv6m-none-eabi (Cortex-M0+), fw-3, use_async
     more for choices of a person, stored               756 B      44 B
     more to show open holds and the last action        380 B       0 B
     the levels declared, with holds = false           -848 B       0 B
+    the board with the trait Arming instead          16804 B     272 B
+      more for its observed property state            6604 B     288 B
+      more for a limit on a stuck send                2128 B       0 B
 
   first column flash, second static memory

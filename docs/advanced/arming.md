@@ -19,8 +19,8 @@ does when a program is gone, and what the firmware has to provide.
 
 ## The three calls
 
-A program draws one random number, its id, and uses it for every level that it arms. The id is a secret: whoever knows
-it can keep the level armed or end it.
+A program is in charge of a level from its `arm` until the end of this **[[arming]]**. It draws one random number, its id,
+and uses it for every level that it arms. The id is a secret: whoever knows it can keep the level armed or end it.
 
 | Call | What it does |
 |---|---|

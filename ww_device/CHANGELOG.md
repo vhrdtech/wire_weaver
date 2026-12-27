@@ -4,6 +4,7 @@
 
 ### Changed
 
+- `can::redundant`: a frame costs a third to a half of the instructions, and 1.7 KB less flash at `opt-level = "z"` (TR-49).
 - The table of holds keeps sets of places and counts in microseconds: 1.4 KB less flash in Portwright (SRV-118).
 - Holds: what limits a write is one function for all writes and servers, 1.7 KB less flash in Portwright (SRV-118).
 - `client`: 1 to 5 KB less flash; an async method costs 0.4 KB, was 0.7 KB at `opt-level = "z"` (CLT-14).

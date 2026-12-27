@@ -794,7 +794,8 @@ impl Parse for Args {
                 }
                 "borrowed" | "derive" | "derive_owned" | "derive_borrowed" | "cfg_attr"
                 | "cfg_attr_owned" | "cfg_attr_borrowed" | "discriminants" | "crate_path"
-                | "non_exhaustive" | "display" | "series" | "niche" | "elide_defaults" => {
+                | "non_exhaustive" | "display" | "series" | "niche" | "elide_defaults"
+                | "custom_wire_hash" => {
                     // Directives irrelevant to wire_weaver_core's introspection (it only cares
                     // about `ww_repr`, the size assumption and `sparse`) - skip their arguments, if any.
                     // `elide_defaults` (SW-85) changes which bytes a value takes, not how they read: the
@@ -895,7 +896,7 @@ mod derive_shrink_wrap_args_tests {
             borrowed, owned(feature = "std"), ww_repr = nib,
             derive(Clone, Debug), derive_owned(Clone), derive_borrowed(Copy),
             cfg_attr(feature = "a"), cfg_attr_owned(feature = "b", derive(X)),
-            cfg_attr_borrowed(feature = "c"), discriminants, display, sized
+            cfg_attr_borrowed(feature = "c"), custom_wire_hash, discriminants, display, sized
         };
         let args: Args = parse2(ts).unwrap();
         assert!(args.ww_repr.is_some());

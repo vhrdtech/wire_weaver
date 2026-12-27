@@ -195,9 +195,9 @@ no such timestamps, and USB hands frames over late and in bursts, so the window 
   is thus delayed by about 20 ms.
 
 To take a frame back, the host restarts the channel's controller. On a SocketCAN interface that needs `CAP_NET_ADMIN`,
-and other programs on that interface lose their waiting frames too. Without the capability the bus does not open. gs_usb
-adapters and `vcan` interfaces need no rights. An interface of another crate implements `CanInterface::settled`,
-`take_back`, and `check_take_back`, or it is refused as a channel.
+and other programs on that interface lose their waiting frames too. Without the capability the bus does not open, and
+the error says so. gs_usb adapters and `vcan` interfaces need no rights. An interface of another crate implements
+`CanInterface::settled`, `take_back`, and `check_take_back`, or it is refused as a channel.
 
 ### Several programs on one bus
 

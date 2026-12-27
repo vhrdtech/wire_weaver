@@ -90,11 +90,18 @@ impl CanInterface for SimInterface {
         Ok(())
     }
 
-    async fn take_back(&self) -> std::io::Result<()> {
+    async fn take_back(&self) -> std::io::Result<TakeBack> {
+        let waiting = u64::try_from(self.node.waiting()).expect("a few frames");
+        let before = self.node.stats().sent;
         self.node.abort_pending();
         // a frame on the wire ends its attempt
         self.node.flush().await;
-        Ok(())
+        let sent = self.node.stats().sent - before;
+        Ok(if sent == waiting {
+            TakeBack::Sent
+        } else {
+            TakeBack::Dropped
+        })
     }
 
     async fn check_take_back(&self) -> std::io::Result<()> {

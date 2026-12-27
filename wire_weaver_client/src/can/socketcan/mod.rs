@@ -31,7 +31,7 @@ use tokio::time::Instant;
 use tracing::{debug, trace};
 
 use super::in_flight::{InFlight, TxWindow};
-use super::{BusBitRates, CanFrame, CanInterface};
+use super::{BusBitRates, CanFrame, CanInterface, TakeBack};
 use frame::{CANFD_MTU, Received};
 use links::NotSwitched;
 pub(super) use links::list;
@@ -426,15 +426,16 @@ impl CanInterface for SocketCan {
     }
 
     /// Takes the interface down and up again: the driver drops the frames that wait in the controller.
-    async fn take_back(&self) -> io::Result<()> {
+    async fn take_back(&self) -> io::Result<TakeBack> {
         let Some(rates) = self.rates.clone() else {
-            // `check_take_back` let only a `vcan` pass
-            return Ok(());
+            // `check_take_back` let only a `vcan` pass, where no frame waits: whether this one was written is unknown
+            return Ok(TakeBack::Dropped);
         };
         let link = self.link.clone();
         let socket = self.fd.get_ref().try_clone()?;
         self.change(move || rates.restart(None, &link, &socket))
-            .await
+            .await?;
+        Ok(TakeBack::Dropped)
     }
 
     /// Asks the kernel whether this program may restart the controller, if the interface has one.
@@ -443,7 +444,10 @@ impl CanInterface for SocketCan {
         let has_rates = self.rates.is_some();
         self.change(move || {
             if has_rates {
-                return links::may_change(index);
+                return links::may_change(index).map_err(|e| {
+                    let why = format!("a channel of several takes frames back by a restart: {e}");
+                    io::Error::new(e.kind(), why)
+                });
             }
             if links::is_virtual(index)? {
                 return Ok(());

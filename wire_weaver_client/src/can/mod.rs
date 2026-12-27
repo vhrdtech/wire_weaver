@@ -239,7 +239,7 @@ pub trait CanInterface: Send + Sync + 'static {
     /// Takes back every frame that waits, on a bus that does not work: when this returns, none of them goes out any more,
     /// also not once the bus works again. Restarting the controller does that. A redundant bus calls it when another
     /// channel got the frame out, because a late one could run a request again.
-    fn take_back(&self) -> impl Future<Output = std::io::Result<()>> + Send {
+    fn take_back(&self) -> impl Future<Output = std::io::Result<TakeBack>> + Send {
         std::future::ready(Err(no_take_back()))
     }
 
@@ -294,6 +294,15 @@ pub trait CanInterface: Send + Sync + 'static {
     fn close(&self) -> impl Future<Output = std::io::Result<()>> + Send {
         std::future::ready(Ok(()))
     }
+}
+
+/// What [CanInterface::take_back] found.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum TakeBack {
+    /// A frame was taken back, or the interface can't tell.
+    Dropped,
+    /// It came too late: every frame that waited was on the bus.
+    Sent,
 }
 
 fn no_take_back() -> std::io::Error {

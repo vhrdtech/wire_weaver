@@ -28,7 +28,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::task::Poll;
 use std::time::Duration;
 
-use anyhow::{Context as _, bail};
+use anyhow::{anyhow, bail};
 use tokio::time::{Instant, timeout, timeout_at};
 use tracing::{debug, warn};
 use ww_link::can::redundant::{Arrival, CopyWindow};
@@ -36,7 +36,7 @@ use ww_link::can::redundant::{Arrival, CopyWindow};
 use super::name::is_bit_rates;
 use super::{
     BusBitRates, CanBus, CanBusConfig, CanFormat, CanFrame, CanInterface, GS_USB_PREFIX,
-    OpenFuture, check_rates, find_or_open, opener, parse_bit_rates,
+    OpenFuture, TakeBack, check_rates, find_or_open, opener, parse_bit_rates,
 };
 use copies::{Copies, LATE_MAX, precedes};
 
@@ -74,7 +74,7 @@ type BoxIo<'a, T = ()> = Pin<Box<dyn Future<Output = io::Result<T>> + Send + 'a>
 pub(super) trait Channel: Send + Sync {
     fn send<'a>(&'a self, frame: &'a CanFrame) -> BoxIo<'a>;
     fn settled(&self) -> BoxIo<'_>;
-    fn take_back(&self) -> BoxIo<'_>;
+    fn take_back(&self) -> BoxIo<'_, TakeBack>;
     fn check_take_back(&self) -> BoxIo<'_>;
     fn receive(&self) -> BoxIo<'_, CanFrame>;
     fn take_rx_overflows(&self) -> u32;
@@ -89,7 +89,7 @@ impl<I: CanInterface> Channel for I {
         Box::pin(CanInterface::settled(self))
     }
 
-    fn take_back(&self) -> BoxIo<'_> {
+    fn take_back(&self) -> BoxIo<'_, TakeBack> {
         Box::pin(CanInterface::take_back(self))
     }
 
@@ -161,7 +161,7 @@ impl CanBus {
         rates: Option<BusBitRates>,
     ) -> Result<CanBus, anyhow::Error> {
         let name = name.into();
-        let setup = Setup::of(&channels, rates).with_context(|| format!("CAN bus {name}"))?;
+        let setup = Setup::of(&channels, rates).map_err(|e| anyhow!("CAN bus {name}: {e:#}"))?;
         if CanBus::find(&name).is_some() {
             bail!("a CAN bus is attached as {name} already");
         }
@@ -173,8 +173,10 @@ impl CanBus {
                     bus.name()
                 );
             };
-            let can = channel.check_take_back().await;
-            can.with_context(|| format!("CAN bus {} can't be one of several", bus.name()))?;
+            // the reason in the same line: some callers show the outermost error only
+            if let Err(e) = channel.check_take_back().await {
+                bail!("CAN bus {} can't be one of several: {e}", bus.name());
+            }
             members.push(Member::new(bus, channel));
         }
         for member in &members {
@@ -446,14 +448,25 @@ impl Member {
         state.retry = RETRY_FIRST;
     }
 
-    /// Takes back the frame that it did not get out, and leaves it out for a while.
-    async fn take_back(&self) {
+    /// Takes back the frame that it did not get out, and leaves it out for a while. True when the frame was on the bus
+    /// after all.
+    async fn take_back(&self) -> bool {
         let taken = timeout(TAKE_BACK_TIMEOUT, self.channel.take_back()).await;
         match taken {
-            Ok(Ok(())) => {}
+            Ok(Ok(TakeBack::Sent)) => {
+                self.sent();
+                return true;
+            }
+            Ok(Ok(TakeBack::Dropped)) => {}
             // the permission was checked when the bus was made: an interface that refuses now is gone, with its frame
-            Ok(Err(e)) => return self.fail(format!("taking a frame back: {e}")),
-            Err(elapsed) => return self.fail(format!("taking a frame back: {elapsed}")),
+            Ok(Err(e)) => {
+                self.fail(format!("taking a frame back: {e}"));
+                return false;
+            }
+            Err(elapsed) => {
+                self.fail(format!("taking a frame back: {elapsed}"));
+                return false;
+            }
         }
         debug!(
             "CAN bus {}: stuck, its frame was taken back",
@@ -464,6 +477,7 @@ impl Member {
             state.retry = (state.retry * 2).min(RETRY_MAX);
         }
         state.taken_back = state.taken_back.wrapping_add(1);
+        false
     }
 }
 
@@ -574,7 +588,7 @@ impl<const N: usize> Inner<N> {
         // before anything is taken back: they would go on handing the frame over
         drop(sending);
         for bus in &stuck {
-            self.members[*bus].take_back().await;
+            is_sent |= self.members[*bus].take_back().await;
         }
         if is_sent {
             Ok(())

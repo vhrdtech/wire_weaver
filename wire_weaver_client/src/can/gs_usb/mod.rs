@@ -30,7 +30,7 @@ use tracing::{debug, trace};
 use super::in_flight::{InFlight, TxWindow};
 use super::{
     AdapterName, AdapterRate, AdapterState, BusBitRates, CanAdapter, CanFrame, CanInterface,
-    GS_USB_PREFIX, ParseNameError, RxQueue,
+    GS_USB_PREFIX, ParseNameError, RxQueue, TakeBack,
 };
 use protocol::{BitTimingConst, DeviceConfig, Received, TxLayout, feature, request};
 
@@ -313,12 +313,13 @@ impl CanInterface for GsUsb {
 
     /// Resets the channel and starts it again: the adapter drops what waits in it. A frame that is still on its way to
     /// the adapter would arrive after the reset, so it gets there first.
-    async fn take_back(&self) -> io::Result<()> {
+    async fn take_back(&self) -> io::Result<TakeBack> {
         let mut to_write = self.shared.to_write.subscribe();
         let written = to_write.wait_for(|frames| *frames == 0).await;
         drop(written.map_err(io::Error::other)?);
         let rates = *self.now.lock().expect("not poisoned");
-        self.set_bit_rates(rates).await
+        self.set_bit_rates(rates).await?;
+        Ok(TakeBack::Dropped)
     }
 
     async fn check_take_back(&self) -> io::Result<()> {

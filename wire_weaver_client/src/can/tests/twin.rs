@@ -61,10 +61,15 @@ impl CanInterface for Adapter {
         CanInterface::settled(&self.inner).await
     }
 
-    async fn take_back(&self) -> std::io::Result<()> {
+    async fn take_back(&self) -> std::io::Result<TakeBack> {
         self.wait(|_| true).await?;
-        self.held();
-        CanInterface::take_back(&self.inner).await
+        let held = self.held();
+        let inner = CanInterface::take_back(&self.inner).await?;
+        Ok(if held.is_empty() {
+            inner
+        } else {
+            TakeBack::Dropped
+        })
     }
 
     async fn check_take_back(&self) -> std::io::Result<()> {
@@ -393,8 +398,11 @@ async fn channels_that_do_not_fit_are_refused() {
         ..SimInterface::new(second.attach(NodeConfig::default()), false)
     };
     let denied = CanBus::attach("fit denied", denied, CanBusConfig::new()).unwrap();
-    let error = refused("fit", vec![a.clone(), denied], None).await;
-    assert!(error.contains("needs CAP_NET_ADMIN"), "{error}");
+    let made = CanBus::redundant("fit", vec![a.clone(), denied], None).await;
+    // without the chain of causes, as some callers show it
+    let error = made.err().expect("it is refused").to_string();
+    let why = "fit denied can't be one of several: needs CAP_NET_ADMIN";
+    assert!(error.contains(why), "{error}");
 
     let port = a.chorus();
     let error = refused("fit", vec![a.clone(), b.clone()], None).await;

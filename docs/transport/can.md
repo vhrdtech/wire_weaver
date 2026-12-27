@@ -257,6 +257,15 @@ after a long one the node is back within about 200 ms. In a test with 18 shorts 
 A firmware sets other waits with `McanCan::with_bus_off_recovery`, and reads how often the controller went bus-off with
 `McanCan::take_bus_offs`. A count that keeps growing points to the wiring.
 
+The frames that wait in the controller at that moment stay there and go out when it is back. On a single bus that is the
+better choice: a message that lost a frame in its middle ends its session. A frame can be late by the whole wait
+that way. If the server sends more meanwhile and finds no room for 100 ms, the driver drops the waiting frames and the
+send fails.
+
+When one of two redundant buses goes bus-off, late frames do harm instead. The other bus delivered them already, and a
+receiver would take a late copy for a new frame. `McanCan::split_redundant`, behind the crate's `redundant` feature,
+therefore gives halves for that use: the interrupt drops all waiting frames as soon as the controller goes bus-off.
+
 ## Discovery
 
 Discovery (CBUS-2) gives a bus plug-and-play node ids, a list of the nodes that are there, and a way to change the

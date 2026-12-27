@@ -10,6 +10,7 @@
 
 ### Features
 
+- Feature `redundant`: `McanCan::split_redundant` for two redundant buses; bus-off drops the waiting frames, `CanQueue` cancels them (TR-49).
 - After bus-off the driver waits 10 to 200 ms before it returns, longer while the fault stays: turn canzone's automatic recovery off (TR-46).
 - `McanCan::with_bus_off_recovery` sets other waits, `take_bus_offs` counts bus-offs (TR-46).
 - `McanCan::take_rx_queue_peak` tells how full the `RxQueue` got, to choose its size (TR-45).

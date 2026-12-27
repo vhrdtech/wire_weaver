@@ -8,6 +8,8 @@ The interrupt moves received frames into an `RxQueue`, a `static` of the firmwar
 
 `McanCan::with_timestamps` stamps the frames with the time they started, so a node can follow its bus's time or be its leader. The firmware runs TIM3 at 1 MHz over all 16 bits, selects it with `TimestampSource::FromTIM3`, and passes a function that reads its clock and TIM3 in one critical section. On an H7, the message RAM layout needs a TX event FIFO for the leader, for example with 4 elements.
 
-Choose the chip family with the `g0` or `h7` feature. Both interrupt vectors of the instance must call `wire_weaver_can_mcan::on_interrupt`.
+A node on two redundant buses turns on the feature `redundant` and takes the halves of each controller from `McanCan::split_redundant`. Its transmit half implements `ww_device::can::CanQueue`. When a controller goes bus-off, the interrupt drops the frames that wait in its TX FIFO, because the other bus delivers them. On a single bus they stay in the FIFO and go out after the recovery.
+
+Choose the chip family with the `g0` or `h7` feature. Both interrupt vectors of the instance must call `wire_weaver_can_mcan::on_interrupt`. On an STM32G0, FDCAN1 and FDCAN2 share both vectors, so with both in use each handler calls it once per instance.
 
 The firmware `examples_mcu/nucleo_g0b1re/src/bin/can_blinky.rs` shows the whole setup on an STM32G0B1. The CAN transport page of the WireWeaver book explains the frame layout.

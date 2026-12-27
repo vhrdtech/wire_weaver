@@ -7,6 +7,7 @@
 
 ### Performance
 
+- `hold::holder_name` cuts a name without a panic path, which links the Unicode tables of `core::fmt` (SRV-118).
 - `Request::at_once` changes the request in place, without a second copy on the stack (CBUS-3).
 
 ### Features

@@ -328,10 +328,13 @@ impl<'i> HoldRefusal<'i> {
 /// `who` cut to [HOLDER_NAME_LEN_MAX] bytes, at a character.
 pub fn holder_name(who: &str) -> &str {
     let mut len = who.len().min(HOLDER_NAME_LEN_MAX);
-    while !who.is_char_boundary(len) {
-        len -= 1;
+    // `get` and not an index: the panic of a string slice links `core::fmt` and its Unicode tables
+    loop {
+        match who.get(..len) {
+            Some(name) => return name,
+            None => len = len.saturating_sub(1),
+        }
     }
-    &who[..len]
 }
 
 /// Writes a [ExtendedKind::Hold] for the level at the absolute `path` into `buf`: the bytes

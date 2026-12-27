@@ -12,6 +12,7 @@
 
 ### Features
 
+- `#[full_enum("reason")]` on an enum whose numbers are all given out on purpose; no reason is a compile error (EVO-115).
 - `ww_codegen!(.., hold_elements = K)`: elements of each array of levels that can be held, 4 by default (SRV-118).
 - Each `#[safe(..)]` value is a const beside its trait: a wrong type or value does not compile (API-85).
 - `#[lifecycle(..)]` on levels and `#[safe(..)]` on properties; a hold without `time` is a compile error (API-85).

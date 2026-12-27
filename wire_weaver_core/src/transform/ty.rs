@@ -1,5 +1,6 @@
 use super::{
     crate_walker::{AliasUse, CrateContext, LookupKey, Scratch, TypeInProgress},
+    full_enum::{FullEnum, full_enum_reason},
     markers::{CrateRefs, generic_codec_error, is_built_in, is_generic_codec, marker_def},
     moved_from::get_type_moved_from_attrs,
     projection::{Projection, param_bounds},
@@ -1395,6 +1396,13 @@ fn convert_item_enum(
         &ty_name,
         &item_enum.attrs,
     )?;
+    note_full_enum(
+        current_crate,
+        scratch,
+        path.as_deref(),
+        &ty_name,
+        &item_enum.attrs,
+    )?;
     let ty = TypeOwned::Enum(ItemEnumOwned {
         instance_of: None,
         future_version: Some(future_version),
@@ -1506,6 +1514,32 @@ fn note_moved_type(
     };
     if !scratch.moved_types.contains(&moved) {
         scratch.moved_types.push(moved);
+    }
+    Ok(())
+}
+
+/// Keeps the enum `ty_name` in `scratch` when it is marked `#[full_enum("reason")]` (EVO-115).
+fn note_full_enum(
+    current_crate: &CrateContext,
+    scratch: &mut Scratch,
+    path: Option<&[String]>,
+    ty_name: &str,
+    attrs: &[Attribute],
+) -> Result<()> {
+    let name = ww_self::qualified_name(path, ty_name);
+    let Some(reason) = full_enum_reason(attrs)
+        .with_context(|| format!("#[full_enum] on {}::{name}", current_crate.crate_name()))
+        .context(current_crate.err_context())?
+    else {
+        return Ok(());
+    };
+    let full = FullEnum {
+        crate_version: current_crate.version().clone(),
+        name,
+        reason,
+    };
+    if !scratch.full_enums.contains(&full) {
+        scratch.full_enums.push(full);
     }
     Ok(())
 }

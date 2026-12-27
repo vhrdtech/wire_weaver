@@ -61,6 +61,8 @@ pub struct SourceNotes {
     pub hints: Vec<super::UnitHint>,
     /// `#[no_unit_hint]`s with no reason or an empty one, what `ww api check --strict` refuses.
     pub unreasoned: Vec<super::UnreasonedSilence>,
+    /// Enums marked `#[full_enum("reason")]` (EVO-115), of every crate walked: the checker takes its own crate's.
+    pub full_enums: Vec<super::FullEnum>,
     /// Resources marked `#[moved_from]` (EVO-40), of every crate walked: the checker takes its own crate's.
     pub moved_from: Vec<super::MovedFrom>,
     /// The module of every trait the load converted, by crate and trait name, empty at the crate root: the API model
@@ -363,6 +365,7 @@ fn snapshot_bundle(
 ) -> Result<(ApiBundleOwned, SourceNotes)> {
     let hints = dedup(std::mem::take(&mut scratch.unit_hints));
     let unreasoned = dedup(std::mem::take(&mut scratch.unreasoned));
+    let full_enums = std::mem::take(&mut scratch.full_enums);
     let moved_from = std::mem::take(&mut scratch.moved_from);
     let mut moved_types = std::mem::take(&mut scratch.moved_types);
     moved_types.sort_by(|a, b| {
@@ -398,6 +401,7 @@ fn snapshot_bundle(
     let notes = SourceNotes {
         hints,
         unreasoned,
+        full_enums,
         moved_from,
         trait_modules,
         definitions: bundle.clone(),

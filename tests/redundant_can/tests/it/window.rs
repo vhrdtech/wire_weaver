@@ -120,7 +120,7 @@ async fn received_frames_are_dropped_once<const BUSES: usize>(is_stamped: bool) 
     setting
         .receiving(can, |got| async move {
             setting.buses[0].sleep(ms(5)).await;
-            assert_eq!(*got.borrow(), [], "from before the change");
+            assert!(got.borrow().is_empty(), "from before the change");
             for byte in 5..8 {
                 let id = next_id(&mut link);
                 for node in &setting.others {

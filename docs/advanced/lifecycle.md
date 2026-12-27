@@ -372,7 +372,8 @@ A program can also give the device values of its own for its loss, such as a low
 `hold.values(..)` in Rust and in Python. They are property writes at or under the held level, never calls, and the
 device checks them when they arrive. The device writes them after the steps and before the declared values, so the
 declared ones win. A property with the [effect](../basic/effects.md) `reset`, `unprotect` or `permanent` is refused
-there, because the device would write it without a person being asked.
+there, because the device would write it without a person being asked. A small device can leave this part out
+([A small table](#a-small-table)).
 
 ## What happens at the end of a hold
 
@@ -508,19 +509,36 @@ images: the first column is flash, the second static memory.
 --8<-- "docs/generated/measured/holds_commit.txt"
 
 ```console
---8<-- "docs/generated/measured/holds.txt:2:12"
+--8<-- "docs/generated/measured/holds.txt:2:19"
 ```
 
 ??? note "At `fw-3`"
 
     ```console
-    --8<-- "docs/generated/measured/holds.txt:14:24"
+    --8<-- "docs/generated/measured/holds.txt:21:38"
     ```
 
 The first row is a firmware that has the feature `lifecycle` on and declares no level. Leave the feature off there, and
 it adds 0 bytes. The first level brings the code that keeps the table, takes the requests and runs the actions, so it
-costs by far the most. Set the second parameter of `Holds` to 0 to save the room for the holder's values. The device
-then refuses them.
+costs by far the most. A second async server adds its own share: each one has to give up a write when a hold ends.
+
+### A small table
+
+Two parts of the table can be left out, code and memory alike. A hold protects as well without them:
+
+| Parameter of `Holds` | With 0 | What is missing then |
+|---|---|---|
+| The second, `BYTES` | No [values of the program itself](#values-of-the-program-itself) | The device refuses them with `OperationNotSupported`. The hold stands. |
+| The fourth, `REPORT` | No detailed report | `Describe` names neither the declared values nor the writes that failed. It still counts the failures. |
+
+Both parts are in by default. `SmallHolds` is the table without them, and takes the same place:
+
+```rust
+--8<-- "tests/lifecycle/src/server.rs:small"
+```
+
+Without the report, `ww lifecycle show` prints the values as the API declares them and says that the device describes
+none. `ww lifecycle test` stops before it changes anything, for it has nothing to compare with.
 
 ### A firmware without holds
 
@@ -531,7 +549,8 @@ A small firmware can serve an API with such levels and take no holds at all. It 
 ```
 
 - It has no table, no `lifecycle_gate`, and doesn't need the feature `lifecycle`.
-- A level with an optional hold is open, and its checks cost nothing.
+- A level with an optional hold is open, and its checks cost nothing. The last row above is
+  below zero because the handlers of the closed levels are left out too.
 - A level that requires a hold stays closed: the device refuses everything there that would need one. It still answers
   reads.
 - `take` is refused with `OperationNotSupported` at every level, and `ww lifecycle show` says that the device knows no

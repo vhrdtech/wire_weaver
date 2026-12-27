@@ -29,11 +29,12 @@ impl Server {
         Self::with_table(Box::leak(Box::new(Holds::<{ api_impl::PLACES }>::new())))
     }
 
-    /// A device whose table leaves out what it can.
+    /// A device whose table leaves out what it can, one per process.
     pub fn with_small_holds() -> Self {
-        Self::with_table(Box::leak(Box::new(
-            SmallHolds::<{ api_impl::PLACES }>::new(),
-        )))
+        // --8<-- [start:small]
+        static HOLDS: SmallHolds<{ api_impl::PLACES }> = SmallHolds::new();
+        // --8<-- [end:small]
+        Self::with_table(&HOLDS)
     }
 
     fn with_table(holds: &'static dyn HoldTable) -> Self {

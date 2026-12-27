@@ -11,6 +11,9 @@
 //! A node that follows the bus's time, or gives it (CBUS-5), has its `NodeTime` there as well (`with_time`), with the
 //! shared clock it steers.
 //!
+//! On several redundant CAN buses (feature `redundant`, TR-49) that time needs what each bus tells: `with_time_on`, with
+//! a `BusSyncs` that the `RedundantCan` has too.
+//!
 //! A node that takes bulk transfers (CBUS-7) gets its `BulkReceiver` and the writer of its storage with `with_bulk`.
 
 use crate::link::SessionKey;
@@ -321,6 +324,11 @@ mod bulk;
 #[cfg(feature = "chorus")]
 pub use bulk::{Bulking, Member};
 
+#[cfg(all(feature = "chorus", feature = "redundant"))]
+mod buses;
+#[cfg(all(feature = "chorus", feature = "redundant"))]
+pub use buses::{BusSyncs, ChorusTimingOn, TimingOn};
+
 #[cfg(all(feature = "chorus", feature = "client"))]
 pub mod caller;
 
@@ -422,13 +430,20 @@ mod node {
             time: &'a mut NodeTime,
             clock: C,
         ) -> Chorus<'a, F, GROUPS, SYNCS, BYTES, AT, D, Timing<'a, C>> {
+            self.with_time_part(Timing { time, clock })
+        }
+
+        pub(super) fn with_time_part<T>(
+            self,
+            time: T,
+        ) -> Chorus<'a, F, GROUPS, SYNCS, BYTES, AT, D, T> {
             Chorus {
                 node: self.node,
                 shared: self.shared,
                 // the first `handle` starts to listen for a time leader
                 wake: Some(Instant::from_micros(0)),
                 discovery: self.discovery,
-                time: Timing { time, clock },
+                time,
             }
         }
     }
@@ -455,6 +470,11 @@ mod node {
         /// The node, to join a group or read what it counted.
         pub fn node(&mut self) -> &mut Node<GROUPS, SYNCS, BYTES, AT> {
             self.node
+        }
+
+        #[cfg(feature = "redundant")]
+        pub(super) fn time_part(&mut self) -> &mut T {
+            &mut self.time
         }
     }
 
@@ -634,7 +654,7 @@ mod node {
         }
     }
 
-    fn micros(now: Instant) -> DeviceMicros<u64> {
+    pub(super) fn micros(now: Instant) -> DeviceMicros<u64> {
         DeviceMicros::from_raw(now.as_micros())
     }
 
@@ -653,7 +673,7 @@ mod node {
         fn set_own(&mut self, node: Option<NodeId>);
     }
 
-    /// A server's part in the bus's time (CBUS-5): [NoTime] or [Timing]. Sealed.
+    /// A server's part in the bus's time (CBUS-5): [NoTime], [Timing] or `TimingOn` on several buses. Sealed.
     pub trait Time: sealed::Sealed {
         /// Whether there is one: without, a server leaves out the code for it.
         const SERVES: bool;
@@ -811,6 +831,16 @@ mod node {
         }
     }
 
+    pub(super) fn candidate(
+        node: wire_weaver::NodeId,
+        uid_hash: Option<UidHash>,
+    ) -> Candidate {
+        Candidate {
+            node: NodeId(UNib32(u32::from(node.0))),
+            uid_hash,
+        }
+    }
+
     /// What [Time] sends, on a medium that can tell when a frame started. Sealed.
     pub trait TimeMedium<K, Tx>: Time {
         /// [BusMedium::poll_transmit]. `uid_hash` is what the node's heartbeats tell of its unique id.
@@ -849,10 +879,7 @@ mod node {
                     .started(stamp.mark, micros(stamp.started), &self.clock);
             }
             let own = tx.time_source();
-            let own = own.map(|node| Candidate {
-                node: NodeId(UNib32(u32::from(node.0))),
-                uid_hash,
-            });
+            let own = own.map(|node| candidate(node, uid_hash));
             let sync = self
                 .time
                 .poll_transmit(micros(now), own, &mut self.clock, out)?;

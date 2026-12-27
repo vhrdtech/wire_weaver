@@ -10,6 +10,9 @@ on the link's data channels: requests on Data0, and what the node sends on Data2
 in CAN frames. Several hosts and nodes can share one bus, and so can other protocols such as Cyphal. Two nodes can also
 call each other: [every message tells its direction](../advanced/link_layer.md#who-sent-a-message).
 
+A node can also be on two or three buses at once, so that a broken bus fails no call: see
+[Redundant CAN](redundant_can.md).
+
 Node ids run from 1 to 63. A host is node 63 unless it is configured otherwise, so that nodes can number from 1.
 
 ## The frames of a call
@@ -122,7 +125,7 @@ Measured on the `can_blinky` firmware with `opt-level = "z"` and fat LTO, the re
 | RAM (data and bss) | 6,980 B |
 | Flash of the RTT blinky on the same board, for comparison | 46,340 B |
 | The main task's stack frame | 1,032 B |
-| The stack frame of `McanTx::send` | 104 B |
+| The stack frame of `McanTx::send` | 136 B |
 | The count table, in RAM | 192 B |
 
 Building the server by value and moving it into place made the main task's frame 2,288 B. `Server::init` builds it
@@ -265,6 +268,7 @@ send fails.
 When one of two redundant buses goes bus-off, late frames do harm instead. The other bus delivered them already, and a
 receiver would take a late copy for a new frame. `McanCan::split_redundant`, behind the crate's `redundant` feature,
 therefore gives halves for that use: the interrupt drops all waiting frames as soon as the controller goes bus-off.
+[Redundant CAN](redundant_can.md) explains the whole setup.
 
 ## Discovery
 

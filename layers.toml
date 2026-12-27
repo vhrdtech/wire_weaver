@@ -244,6 +244,7 @@ standalone_api = { layer = "runtime", no_std = true }
 standalone_units = { layer = "runtime", no_std = true }
 stdlib_evolution = { layer = "runtime" }
 stm32_dfu_host = { layer = "runtime" }
+story_05_two_cables = { layer = "runtime" }
 streams = { layer = "runtime" }
 streams_api = { layer = "runtime" }
 streams_batched = { layer = "runtime" }

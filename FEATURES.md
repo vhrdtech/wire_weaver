@@ -1880,8 +1880,8 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   `ww_device::can::redundant::RedundantCan` (feature `redundant`) makes one driver of several, for sessions and
   Chorus. Simulated with two and three buses. Two cost 9.9 KB of flash and 0.9 KB of RAM on a Cortex-M0+ at `fw-z`,
   one bus nothing. Limit: a bus whose other traffic lets a node send nothing for several milliseconds counts as stuck,
-  and frames are lost when the last other bus breaks just then. Open: two boards on real buses, a test with Chorus
-  nodes, a host on a PC, blocking servers, a time leader on several buses, and a vote of three. See
+  and frames are lost when the last other bus breaks just then. Two boards: a shorted bus failed no call, longest gap 11 ms
+  at CAN FD (`docs/transport/redundant_can.md`). Open: a test with Chorus nodes, a host on a PC, blocking servers, a time leader on several buses, and a vote of three. See
   `ww_link::can::redundant`, `tests/redundant_can`.
 - 🚧 **TR-7 UART** · `v0.5.x` — A host reaches a device over a serial line. `ww_framer::uart` makes packets of its
   bytes, COBS with a CRC-32, `ww_device::uart` serves one host, and `wire_weaver_client`'s `uart` feature opens a

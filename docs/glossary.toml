@@ -1053,3 +1053,14 @@ name = "wire version"
 forms = ["wire versions"]
 short = "The version of an API that devices and hosts compare when they connect, such as `w1.1`: a wire line and a revision on it."
 chapter = "../basic/changing_your_api/"
+
+[[term]]
+name = "redundant CAN"
+short = "A node on two or three CAN buses that sends every frame on all of them, while a receiver takes the first copy and drops the others."
+chapter = "../transport/redundant_can/"
+
+[[term]]
+name = "copy window"
+forms = ["copy windows"]
+short = "How late a copy of a frame may come on a redundant CAN bus: the time that the 31 shortest frames take."
+chapter = "../transport/redundant_can/#how-copies-are-told-apart"

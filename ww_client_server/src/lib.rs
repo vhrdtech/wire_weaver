@@ -12,7 +12,7 @@ pub mod err_seq;
 pub mod extended;
 pub mod forwarded;
 pub mod held;
-#[cfg(feature = "lifecycle")]
+#[cfg(feature = "hold-terms")]
 pub mod hold;
 pub mod max_len;
 pub mod mount;
@@ -120,14 +120,14 @@ macro_rules! __ww_require_streams {
 
 /// Called by a server of an API whose levels can be held or have safe values (SRV-118): a compile error that says what
 /// to turn on when this crate is built without its `lifecycle` feature.
-#[cfg(feature = "lifecycle")]
+#[cfg(feature = "hold-terms")]
 #[doc(hidden)]
 #[macro_export]
 macro_rules! __ww_require_lifecycle {
     () => {};
 }
 
-#[cfg(not(feature = "lifecycle"))]
+#[cfg(not(feature = "hold-terms"))]
 #[doc(hidden)]
 #[macro_export]
 macro_rules! __ww_require_lifecycle {

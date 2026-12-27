@@ -33,6 +33,8 @@ extern crate std;
 
 mod fmt;
 
+#[cfg(feature = "arming")]
+pub mod arming;
 pub mod blocking;
 mod buffer;
 pub mod can;

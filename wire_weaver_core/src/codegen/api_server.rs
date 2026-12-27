@@ -3,6 +3,7 @@
 use crate::codegen::CodegenBundle;
 use crate::codegen::index_chain::IndexChain;
 use crate::codegen::omit::{Omission, Omissions, Omit};
+use crate::codegen::server::arming;
 use crate::codegen::server::chorus::chorus_items;
 use crate::codegen::server::levels::Lifecycle;
 use crate::codegen::server::observe::Observe;
@@ -300,10 +301,15 @@ pub fn gen_server(
 ) -> TokenStream {
     let config: GenServerConfigRaw = config.into();
     let api_bundle = &CodegenBundle::new(api_bundle, &config.crate_paths);
-    let omissions = match Omissions::resolve(api_bundle, &config.omit) {
+    let mut omissions = match Omissions::resolve(api_bundle, &config.omit) {
         Ok(omissions) => omissions,
         Err(e) => return quote! { compile_error!(#e); },
     };
+    if !config.holds {
+        omissions.leave_out_arming(api_bundle);
+    }
+    let omissions = omissions;
+    let arming = arming::mount_paths(api_bundle);
     // owned argument structs of a `no_alloc = false` server are read with `des_shrink_wrap_owned` (API-21)
     let additional_use = if config.no_alloc {
         quote! { #[allow(unused_imports)] use wire_weaver::shrink_wrap::RefVecIter; }
@@ -314,6 +320,7 @@ pub fn gen_server(
     let handlers = Handlers {
         model: &config.handler_model,
         use_async: config.use_async,
+        arming: &arming,
     };
     let mut item_paths = vec![];
     collect_item_paths(api_bundle, &api_bundle.root, &mut vec![], &mut item_paths);
@@ -2019,6 +2026,7 @@ fn process_request_inner_recursive(
     let level_matchers = level_matchers(
         api_bundle,
         api_level,
+        omissions,
         &omitted,
         &level_name_chain,
         index_chain,
@@ -2060,6 +2068,7 @@ fn process_request_inner_recursive(
         }
     };
 
+    let get_set = PropertyModel::default();
     for item in &api_level.items {
         if !matches!(item.kind, ApiItemKindOwned::Trait { .. }) {
             continue;
@@ -2077,6 +2086,12 @@ fn process_request_inner_recursive(
         let level = item.get_as_level(api_bundle).unwrap();
         let mut cx = cx.clone();
         cx.push_suffix(&item.ident);
+        if arming::is_arming(api_bundle, level) {
+            if arming::is_bare(level, &cx.level_path, omissions) {
+                continue;
+            }
+            cx.property_model = &get_set;
+        }
         let mut index_chain = index_chain;
         if matches!(item.multiplicity, Multiplicity::Array { .. }) {
             index_chain.increment_length();
@@ -2106,6 +2121,7 @@ fn process_request_inner_recursive(
 fn level_matchers(
     api_bundle: &CodegenBundle,
     api_level: &ApiLevelOwned,
+    omissions: &Omissions,
     omitted: &BTreeMap<u32, Omission>,
     level_name_chain: &str,
     index_chain: IndexChain,
@@ -2148,6 +2164,7 @@ fn level_matchers(
         Multiplicity::Flat => level_matcher(
             api_bundle,
             api_level,
+            omissions,
             item,
             level_name_chain,
             index_chain,
@@ -2167,6 +2184,7 @@ fn level_matchers(
                 level_matcher(
                     api_bundle,
                     api_level,
+                    omissions,
                     item,
                     level_name_chain,
                     index_chain,
@@ -2282,9 +2300,14 @@ fn array_arm(
     }
 }
 
+#[allow(
+    clippy::too_many_arguments,
+    reason = "the arguments are independent inputs, a parameter struct would only rename them"
+)]
 fn level_matcher(
     api_bundle: &CodegenBundle,
     api_level: &ApiLevelOwned,
+    omissions: &Omissions,
     api_item: &ApiItemOwned,
     level_name_chain: &str,
     index_chain: IndexChain,
@@ -2294,6 +2317,10 @@ fn level_matcher(
     let ident = Ident::new(&api_item.ident, Span::call_site());
     let cx = &cx.guarding(api_item);
     match &api_item.kind {
+        // SRV-122: the armed levels of the device answered it, unless it came too late for them
+        ApiItemKindOwned::Method { .. } if arming::is_arming(api_bundle, api_level) => {
+            arming::refusal(quote! { id.get().0 })
+        }
         ApiItemKindOwned::Method {
             args, return_ty, ..
         } => handle_method(
@@ -2339,6 +2366,13 @@ fn level_matcher(
             let mut level_path = cx.level_path.clone();
             level_path.push(api_item.ident.clone());
             let child = api_item.get_as_level(api_bundle).unwrap();
+            if arming::is_arming(api_bundle, child)
+                && arming::is_bare(child, &level_path, omissions)
+            {
+                return arming::refusal(
+                    quote! { path_iter.next().map_or(u32::MAX, |id| id.get().0) },
+                );
+            }
             let maybe_await = maybe_quote(
                 level_awaits(api_bundle, child, &mut level_path, cx),
                 quote! { .await },
@@ -4604,6 +4638,9 @@ fn deferred_method_return_ser_methods(
         };
         if matches!(item.kind, ApiItemKindOwned::Trait { .. }) {
             let level = item.get_as_level(api_bundle).unwrap();
+            if arming::is_arming(api_bundle, level) {
+                continue;
+            }
             ts.extend(deferred_method_return_ser_methods(
                 api_bundle,
                 level,

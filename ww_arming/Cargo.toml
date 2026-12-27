@@ -1,0 +1,26 @@
+[package]
+name = "ww_arming"
+version = "0.1.0"
+authors.workspace = true
+description = "The trait Arming: a program arms a level of a device, whose outputs go safe when its pings stop"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+# Wire version of the trait and its types (EVO-26): `#[since]` in it names its revisions
+[package.metadata.wire_weaver]
+wire = "w0.1"
+
+[features]
+default = ["std"]
+# build against std instead of no_std
+std = ["ww_api/std", "ww_si/std"]
+
+[dependencies]
+ww_api = { workspace = true, default-features = false }
+ww_si = { workspace = true, default-features = false, features = ["counting", "time"] }
+
+[lints]
+workspace = true

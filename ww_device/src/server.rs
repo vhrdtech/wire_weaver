@@ -11,7 +11,7 @@ use core::ptr::addr_of_mut;
 use core::future::poll_fn;
 use embassy_futures::select::{Either, Either4, select, select4};
 
-#[cfg(feature = "lifecycle")]
+#[cfg(feature = "safe-levels")]
 use crate::link::earliest;
 #[cfg(feature = "lifecycle")]
 use core::task::Poll;
@@ -68,18 +68,18 @@ async fn wait_until<C: Clock>(clock: &C, at: Instant) {
 const LOOPBACK_TURN: core::time::Duration = core::time::Duration::from_millis(10);
 
 /// Messages looked at for a sign of life after a write was given up (SRV-118).
-#[cfg(feature = "lifecycle")]
+#[cfg(feature = "safe-levels")]
 const SIGNS_MAX: u8 = 64;
 
-/// The medium didn't take a write: it failed, or a hold needed the server first.
-#[cfg(feature = "lifecycle")]
+/// The medium didn't take a write: it failed, took too long, or a hold needed the server first.
+#[cfg(any(feature = "lifecycle", feature = "send-limit"))]
 struct NotWritten;
 
 /// A `write` to the medium. It fails when a hold needs the server before the medium took it (SRV-118): a host that no
 /// longer reads can't hold up the safe state. There is one of these for each kind of write, so all it decides is in
 /// [over_time].
 #[cfg(feature = "lifecycle")]
-async fn in_time<K: Copy + PartialEq, C: Clock, E, const N: usize>(
+async fn before_holds<K: Copy + PartialEq, C: Clock, E, const N: usize>(
     link: &LinkTable<'_, K, N>,
     clock: &C,
     write: impl Future<Output = Result<(), E>>,
@@ -135,15 +135,43 @@ async fn over_time<C: Clock>(limit: Option<WriteLimit>, clock: &C) {
     }
 }
 
-/// A `write` to the medium.
+/// A `write` to the medium, which no hold ends.
 #[cfg(not(feature = "lifecycle"))]
 #[inline(always)]
-fn in_time<K, C, W: Future, const N: usize>(
+fn before_holds<K, C, W: Future, const N: usize>(
     _link: &LinkTable<'_, K, N>,
     _clock: &C,
     write: W,
 ) -> W {
     write
+}
+
+#[cfg(not(feature = "send-limit"))]
+use before_holds as in_time;
+
+/// A `write` to the medium. It fails when it takes longer than the limit of the server (SRV-122), or when a hold needs
+/// the server first.
+#[cfg(feature = "send-limit")]
+#[inline(always)]
+fn in_time<K: Copy + PartialEq, C: Clock, E, const N: usize>(
+    link: &LinkTable<'_, K, N>,
+    clock: &C,
+    write: impl Future<Output = Result<(), E>>,
+) -> impl Future<Output = Result<(), NotWritten>> {
+    let limit = link.send_limit();
+    let write = async move {
+        let over = async {
+            match limit {
+                Some(limit) => clock.wait_until(clock.now() + limit).await,
+                None => pending().await,
+            }
+        };
+        match select(write, over).await {
+            Either::First(Ok(())) => Ok(()),
+            Either::First(Err(_)) | Either::Second(()) => Err(NotWritten),
+        }
+    };
+    before_holds(link, clock, write)
 }
 
 /// What [Server::wait] observed, to be passed to [Server::handle].
@@ -180,7 +208,7 @@ enum ReadyKind {
     Urgent,
     Due,
     /// The action of the whole device goes on (SRV-118)
-    #[cfg_attr(not(feature = "lifecycle"), expect(dead_code, reason = "made by it"))]
+    #[cfg_attr(not(feature = "safe-levels"), expect(dead_code, reason = "made by it"))]
     Device,
 }
 
@@ -739,6 +767,47 @@ impl<
         }
     }
 
+    /// Lets programs arm levels of the API through `ww_arming::Arming` (SRV-122), with `arms`, a `static` of the
+    /// firmware that every server of the device gets. Comes after [with_timed](Server::with_timed) and `with_waiting`.
+    /// The backend's `levels()` has to hand out the generated server; without it every arming is refused.
+    ///
+    /// The safe values need only the loop of [wait](Server::wait) and [handle](Server::handle), no session and no
+    /// medium. [arming](crate::arming) says what else they need: above all, every write to the medium ends in time.
+    ///
+    /// Call [on_device_start](Server::on_device_start) before the loop.
+    ///
+    /// # Panics
+    ///
+    /// When more than [SERVERS_MAX](crate::arming::SERVERS_MAX) servers have `arms`.
+    #[cfg(feature = "arming")]
+    pub fn with_arming<const PLACES: usize>(
+        self,
+        arms: &'static crate::arming::Arms<PLACES>,
+    ) -> Server<'a, Tx, Rx, C, M, N, crate::arming::WithArms<Q, PLACES>, H> {
+        Server {
+            link: self.link,
+            out: self.out,
+            rx: self.rx,
+            clock: self.clock,
+            scratch: self.scratch,
+            event_scratch: self.event_scratch,
+            medium: self.medium,
+            timed: crate::arming::WithArms::new(arms, self.timed),
+            bus: self.bus,
+            peers: self.peers,
+        }
+    }
+
+    /// Gives up a write to the medium that takes longer than `limit`, and takes the medium as down then (SRV-122). A
+    /// host that no longer reads can't hold up the safe values of an armed level for longer.
+    ///
+    /// Not needed on a medium that ends its writes itself.
+    #[cfg(feature = "send-limit")]
+    pub fn with_send_limit(mut self, limit: core::time::Duration) -> Self {
+        self.link.set_send_limit(limit);
+        self
+    }
+
     /// Tag this server with a medium, it is passed to every handler in `wire_weaver::Context`.
     pub fn with_medium<M2: Copy>(self, medium: M2) -> Server<'a, Tx, Rx, C, M2, N, Q, H> {
         Server {
@@ -894,11 +963,11 @@ impl<
                 self.peers.transport_down(clock.now());
             }
             // a hold ends without the medium too (SRV-118)
-            #[cfg(feature = "lifecycle")]
+            #[cfg(feature = "safe-levels")]
             let holds = if Q::HOLDS { self.timed.wake() } else { None };
-            #[cfg(feature = "lifecycle")]
+            #[cfg(feature = "safe-levels")]
             let first = earliest(at, holds);
-            #[cfg(not(feature = "lifecycle"))]
+            #[cfg(not(feature = "safe-levels"))]
             let first = at;
             let due = async {
                 match first {
@@ -910,7 +979,7 @@ impl<
             return match select(self.rx.wait_connected(), due).await {
                 Either::First(()) => Ready(ReadyKind::TransportUp),
                 // one of the holds, or a change of them before `at` came
-                #[cfg(feature = "lifecycle")]
+                #[cfg(feature = "safe-levels")]
                 Either::Second(())
                     if Q::HOLDS
                         && at.is_none_or(|at| {
@@ -1010,7 +1079,7 @@ impl<
         backend: &mut B,
     ) -> Option<SessionEvent> {
         let now = self.clock.now();
-        #[cfg(feature = "lifecycle")]
+        #[cfg(feature = "safe-levels")]
         let was_up = self.link.is_transport_up();
         let mut request = None;
         // the bus's reply to send next, in `event_scratch`: one place sends them all, for its code is inlined
@@ -1101,11 +1170,11 @@ impl<
         }
         // the request that arrived, those of the bus, then the ones whose shared time came (API-66): through one
         // call of `process_request`, which this future then holds once
-        #[cfg(feature = "lifecycle")]
+        #[cfg(feature = "safe-levels")]
         let mut up = (was_up || self.link.is_transport_up())
             && !matches!(ready.0, ReadyKind::TransportDown | ReadyKind::Device);
         loop {
-            #[cfg(feature = "lifecycle")]
+            #[cfg(feature = "safe-levels")]
             if Q::HOLDS && up && !self.link.is_transport_up() {
                 // a write was given up, maybe for a hold whose sign of life is here already: look before it ends
                 up = false;
@@ -1320,7 +1389,7 @@ impl<
     }
 
     /// Takes the signs of life that the receive side still has, after the link went down.
-    #[cfg(feature = "lifecycle")]
+    #[cfg(feature = "safe-levels")]
     fn take_signs<B: WireWeaverAsyncApiBackend>(&mut self, backend: &mut B) {
         for _ in 0..SIGNS_MAX {
             let mut cx = core::task::Context::from_waker(core::task::Waker::noop());
@@ -1842,7 +1911,66 @@ impl<
         let event = wire_weaver::lifecycle::Event::GoingDown(why);
         self.device_action(event, backend).await;
     }
+}
 
+/// What happens to the whole device, with armed levels (SRV-122).
+#[cfg(feature = "arming")]
+impl<
+    'a,
+    Tx: MessageTx<Key = Rx::Key>,
+    Rx: MessageRx<Key: SessionKey>,
+    C: Clock,
+    M: Copy,
+    const N: usize,
+    const PLACES: usize,
+    Q: TimedRequests,
+    H: BusRequests<Rx::Key> + BusMedium<Rx::Key, Tx, Rx>,
+    P: PeerCalls<Tx::Key, Tx::PeerState>,
+> Server<'a, Tx, Rx, C, M, N, crate::arming::WithArms<Q, PLACES>, H, P>
+{
+    /// The device started: writes the `start` values of every level, and returns when they are written. Call it on one
+    /// of the device's servers, before the loop and before any medium is up.
+    ///
+    /// Until then the levels are open. After [on_going_down](Self::on_going_down) without a restart (an update that
+    /// failed) it opens them again.
+    pub async fn on_device_start<B: WireWeaverAsyncApiBackend<Medium = M>>(
+        &mut self,
+        start: wire_weaver::lifecycle::Start,
+        backend: &mut B,
+    ) {
+        let event = wire_weaver::lifecycle::Event::Start(start);
+        self.device_action(event, backend).await;
+    }
+
+    /// The device is about to restart or lose power: ends every arming, writes the safe values of every level, and
+    /// returns when that is done, at the latest at the limits of their steps. Call it on one of the device's servers,
+    /// before [disconnect](Self::disconnect) and the reset.
+    ///
+    /// Nothing is received meanwhile, and the levels stay closed until
+    /// [on_device_start](Self::on_device_start).
+    pub async fn on_going_down<B: WireWeaverAsyncApiBackend<Medium = M>>(
+        &mut self,
+        why: wire_weaver::lifecycle::GoingDown,
+        backend: &mut B,
+    ) {
+        let event = wire_weaver::lifecycle::Event::GoingDown(why);
+        self.device_action(event, backend).await;
+    }
+}
+
+#[cfg(feature = "safe-levels")]
+impl<
+    'a,
+    Tx: MessageTx<Key = Rx::Key>,
+    Rx: MessageRx<Key: SessionKey>,
+    C: Clock,
+    M: Copy,
+    const N: usize,
+    Q: TimedRequests,
+    H: BusRequests<Rx::Key> + BusMedium<Rx::Key, Tx, Rx>,
+    P: PeerCalls<Tx::Key, Tx::PeerState>,
+> Server<'a, Tx, Rx, C, M, N, Q, H, P>
+{
     async fn device_action<B: WireWeaverAsyncApiBackend<Medium = M>>(
         &mut self,
         event: wire_weaver::lifecycle::Event,

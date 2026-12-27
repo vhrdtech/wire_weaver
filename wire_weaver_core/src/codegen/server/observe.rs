@@ -13,6 +13,7 @@
 
 use crate::codegen::CodegenBundle;
 use crate::codegen::omit::Omissions;
+use crate::codegen::server::arming::{has_observed_state, is_arming};
 use crate::codegen::server::scaffold::DEFAULT_BATCH;
 use crate::codegen::server::serve_trait::watch_id;
 use crate::codegen::ty_def::{TyPos, ty_def};
@@ -331,7 +332,17 @@ impl Observe {
                             .expect("a mount item has a slot level");
                         (&slot, &get_set)
                     } else {
-                        (item.get_as_level(api_bundle).unwrap(), property_model)
+                        let child = item.get_as_level(api_bundle).unwrap();
+                        // SRV-122: its `state` has a generated getter
+                        let is_generated = is_arming(api_bundle, child);
+                        (
+                            child,
+                            if is_generated {
+                                &get_set
+                            } else {
+                                property_model
+                            },
+                        )
                     };
                     self.walk(
                         api_bundle,
@@ -2150,6 +2161,10 @@ impl Observe {
         // one number per table: an element level's are its element tables (API-63)
         let level_count = numbers.last().map_or(0, |(_, hi)| hi + 1);
         let take_watched = maybe_quote(self.watches, quote! { self.take_watched(); });
+        let take_armed = maybe_quote(
+            has_observed_state(api_bundle, &self.observable()),
+            quote! { self.ww_take_armed(); },
+        );
         let pat = |i: usize| {
             let (lo, hi) = numbers[i];
             if lo == hi {
@@ -2469,6 +2484,7 @@ impl Observe {
                 #[allow(unused_mut)]
                 let mut cx = wire_weaver::Context::new(0, medium, out);
                 #take_watched
+                #take_armed
                 // changes marked outside the server state since the last poll (SRV-25)
                 {
                     let state = self.observe_state();

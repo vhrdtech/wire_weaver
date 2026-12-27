@@ -234,6 +234,8 @@ source_bundle_mount_api = { layer = "runtime", no_std = true }
 source_wire_api = { layer = "runtime", no_std = true }
 skipped_root_api = { layer = "runtime", no_std = true }
 snapshot_set = { layer = "runtime" }
+arming = { layer = "runtime" }
+arming_api = { layer = "runtime", no_std = true }
 lifecycle = { layer = "runtime" }
 lifecycle_api = { layer = "runtime", no_std = true }
 staged = { layer = "runtime" }
@@ -315,6 +317,7 @@ ww_settings = { layer = "runtime", no_std = true, unsafe = true }
 ww_settings_derive = { layer = "runtime" }
 ww_stream = { layer = "runtime", no_std = true, unsafe = true }
 ww_tap = { layer = "runtime", no_std = true }
+ww_arming = { layer = "runtime", no_std = true }
 ww_timebase = { layer = "runtime", no_std = true }
 ww_trace_context = { layer = "runtime", no_std = true }
 cannify_micro_g0b1cetxn = { layer = "runtime", workspace = "examples_mcu/nucleo_g0b1re", unsafe = true }
@@ -363,6 +366,7 @@ canzone = { git = "https://github.com/romixlab/canzone", role = "runtime" }
 
 [api]
 crates = [
+    "arming_api",
     "counted_stream_api",
     "follow_reboot_api",
     "global_boot_api",
@@ -371,6 +375,7 @@ crates = [
     "skipped_dep_api",
     "skipped_root_api",
     "wire_line_fixture_api",
+    "ww_arming",
     "ww_chorus_api",
     "ww_hub_api",
     "ww_timebase",

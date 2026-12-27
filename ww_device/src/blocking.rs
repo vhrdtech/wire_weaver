@@ -296,6 +296,49 @@ impl<'a, P: PacketSink, M: Copy, Q, H, S: Senders, const N: usize> Server<'a, P,
         server
     }
 
+    /// Lets programs arm levels of the API through `ww_arming::Arming` (SRV-122), with `arms`, a `static` of the
+    /// firmware that every server of the device gets, as `Server::with_arming` of the async server does. Comes after
+    /// [with_timed](Server::with_timed) and `with_waiting`.
+    ///
+    /// The safe values need [poll_timed](Self::poll_timed) at [timed_timeout](Self::timed_timeout), also while the
+    /// medium is down. Call it only after everything that was received is fed in: an arming whose time is over ends
+    /// there, and a ping that still waits would come too late. Ask for the timeout again whenever the loop comes around:
+    /// another server of the device can have armed a level since.
+    ///
+    /// [arming](crate::arming) says what else they need: above all, every write to the medium ends in time.
+    ///
+    /// # Panics
+    ///
+    /// When more than [SERVERS_MAX](crate::arming::SERVERS_MAX) servers have `arms`.
+    #[cfg(feature = "arming")]
+    pub fn with_arming<const PLACES: usize>(
+        self,
+        arms: &'static crate::arming::Arms<PLACES>,
+    ) -> Server<'a, P, M, crate::arming::WithArms<Q, PLACES>, H, S, N>
+    where
+        Q: TimedRequests,
+    {
+        self.change(|medium, timed, bus| (medium, crate::arming::WithArms::new(arms, timed), bus))
+    }
+
+    /// Tells the sink before each write to give it up after `limit` (SRV-122), see [LimitWait]: a host that no longer
+    /// reads can't hold up the safe values of an armed level for longer.
+    ///
+    /// Not needed with a sink that ends its writes itself. One without a clock of its own counts from the `now` that
+    /// the server was last given.
+    #[cfg(feature = "send-limit")]
+    pub fn with_send_limit(mut self, limit: core::time::Duration) -> Self
+    where
+        P: LimitWait,
+    {
+        self.core.link.set_send_limit(limit);
+        self.core.out.limit = Some(Limit {
+            wait: P::limit_wait,
+            now: P::now,
+        });
+        self
+    }
+
     /// The same server with another medium, queue or node.
     fn change<M2, Q2, H2>(
         self,
@@ -717,7 +760,59 @@ where
         let event = wire_weaver::lifecycle::Event::GoingDown(why);
         self.device_action(event, now, backend);
     }
+}
 
+/// What happens to the whole device, with armed levels (SRV-122).
+#[cfg(feature = "arming")]
+impl<'a, P, M, Q, H, S, const N: usize, const PLACES: usize>
+    Server<'a, P, M, crate::arming::WithArms<Q, PLACES>, H, S, N>
+where
+    P: SwitchTo<S::Host>,
+    M: Copy,
+    Q: TimedRequests,
+    H: BusRequests<S::Host> + BusMedium<S::Host, P, S>,
+    S: Senders,
+{
+    /// The device started: writes the `start` values of every level. Call it on one of the device's servers, before
+    /// the loop and before any medium is up.
+    ///
+    /// Until then the levels are open. After [on_going_down](Self::on_going_down) without a restart (an update that
+    /// failed) it opens them again.
+    pub fn on_device_start<B: WireWeaverApiBackend<Medium = M>>(
+        &mut self,
+        now: Instant,
+        start: wire_weaver::lifecycle::Start,
+        backend: &mut B,
+    ) {
+        let event = wire_weaver::lifecycle::Event::Start(start);
+        self.device_action(event, || now, backend);
+    }
+
+    /// The device is about to restart or lose power: ends every arming, writes the safe values of every level, and
+    /// returns when that is done, at the latest at the limits of their steps, which it spins for on `now`, the
+    /// device's clock. Call it on one of the device's servers, before [disconnect](Self::disconnect) and the reset.
+    ///
+    /// The levels stay closed until [on_device_start](Self::on_device_start).
+    pub fn on_going_down<B: WireWeaverApiBackend<Medium = M>>(
+        &mut self,
+        why: wire_weaver::lifecycle::GoingDown,
+        now: impl Fn() -> Instant,
+        backend: &mut B,
+    ) {
+        let event = wire_weaver::lifecycle::Event::GoingDown(why);
+        self.device_action(event, now, backend);
+    }
+}
+
+#[cfg(feature = "safe-levels")]
+impl<'a, P, M, Q, H, S, const N: usize> Server<'a, P, M, Q, H, S, N>
+where
+    P: SwitchTo<S::Host>,
+    M: Copy,
+    Q: TimedRequests,
+    H: BusRequests<S::Host> + BusMedium<S::Host, P, S>,
+    S: Senders,
+{
     fn device_action<B: WireWeaverApiBackend<Medium = M>>(
         &mut self,
         event: wire_weaver::lifecycle::Event,
@@ -941,7 +1036,7 @@ where
 }
 
 /// The methods of [LimitWait], for a server whose sink need not have them without holds.
-#[cfg(feature = "lifecycle")]
+#[cfg(any(feature = "lifecycle", feature = "send-limit"))]
 struct Limit<P> {
     wait: fn(&mut P, Option<Instant>),
     now: fn(&P) -> Option<Instant>,
@@ -958,8 +1053,8 @@ struct Out<'a, P: PacketSink, K> {
     to: Option<K>,
     /// The frame count of the session, while packets go elsewhere.
     host: FrameCtx,
-    /// [LimitWait] of the sink, once the server has holds.
-    #[cfg(feature = "lifecycle")]
+    /// [LimitWait] of the sink, once the server has holds or a limit of its own.
+    #[cfg(any(feature = "lifecycle", feature = "send-limit"))]
     limit: Option<Limit<P>>,
 }
 
@@ -971,7 +1066,7 @@ impl<'a, P: PacketSink, K> Out<'a, P, K> {
             sink,
             to: None,
             host: FrameCtx::default(),
-            #[cfg(feature = "lifecycle")]
+            #[cfg(any(feature = "lifecycle", feature = "send-limit"))]
             limit: None,
         }
     }
@@ -987,7 +1082,10 @@ struct Scratch<'s> {
 enum Arrived<'m, K> {
     Nothing,
     /// Nothing, and only the action of the whole device goes on (SRV-118).
-    #[cfg_attr(not(feature = "lifecycle"), expect(dead_code, reason = "of the holds"))]
+    #[cfg_attr(
+        not(feature = "safe-levels"),
+        expect(dead_code, reason = "of the holds")
+    )]
     Device,
     /// A request of the session.
     Request(&'m [u8]),
@@ -1431,6 +1529,21 @@ impl<'a, P: SwitchTo<K>, K: SessionKey> Ctx<'_, 'a, P, K> {
     /// [waited](Self::waited) after the write.
     #[inline(always)]
     fn limit_wait(&mut self) -> Option<Instant> {
+        #[cfg(feature = "send-limit")]
+        if let Some(limit) = &self.out.limit
+            && let Some(time) = self.link.send_limit()
+        {
+            let start = (limit.now)(&self.out.sink);
+            let now = start.unwrap_or(self.now);
+            let end = Some(now + time);
+            #[cfg(feature = "lifecycle")]
+            let end = match self.link.holds() {
+                Some((holds, link)) => crate::link::earliest(end, holds.write_end(link, now).at),
+                None => end,
+            };
+            (limit.wait)(&mut self.out.sink, end);
+            return start;
+        }
         #[cfg(feature = "lifecycle")]
         if let Some(limit) = &self.out.limit
             && let Some((holds, link)) = self.link.holds()

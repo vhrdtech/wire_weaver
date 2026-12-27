@@ -726,6 +726,9 @@ pub struct LinkTable<'a, K, const N: usize> {
     /// The device's holds (SRV-118) and the server's number there, see [LinkTable::write_end].
     #[cfg(feature = "lifecycle")]
     holds: Option<(&'static dyn crate::lifecycle::HoldTable, u32)>,
+    /// See [LinkTable::set_send_limit].
+    #[cfg(feature = "send-limit")]
+    send_limit: Option<core::time::Duration>,
     sessions: [Session<K>; N],
 }
 
@@ -744,6 +747,8 @@ impl<'a, K: Copy + PartialEq, const N: usize> LinkTable<'a, K, N> {
             next_connection: 0,
             #[cfg(feature = "lifecycle")]
             holds: None,
+            #[cfg(feature = "send-limit")]
+            send_limit: None,
             sessions: [const { Session::new() }; N],
         }
     }
@@ -764,6 +769,8 @@ impl<'a, K: Copy + PartialEq, const N: usize> LinkTable<'a, K, N> {
                 next_connection: _,
                 #[cfg(feature = "lifecycle")]
                     holds: _,
+                #[cfg(feature = "send-limit")]
+                    send_limit: _,
                 sessions: _,
             } = s;
         };
@@ -778,6 +785,8 @@ impl<'a, K: Copy + PartialEq, const N: usize> LinkTable<'a, K, N> {
             addr_of_mut!((*at).next_connection).write(0);
             #[cfg(feature = "lifecycle")]
             addr_of_mut!((*at).holds).write(None);
+            #[cfg(feature = "send-limit")]
+            addr_of_mut!((*at).send_limit).write(None);
             let sessions = addr_of_mut!((*at).sessions).cast::<Session<K>>();
             for i in 0..N {
                 sessions.add(i).write(Session::new());
@@ -791,6 +800,8 @@ impl<'a, K: Copy + PartialEq, const N: usize> LinkTable<'a, K, N> {
         LinkTable {
             #[cfg(feature = "lifecycle")]
             holds: self.holds,
+            #[cfg(feature = "send-limit")]
+            send_limit: self.send_limit,
             ..LinkTable::new(self.config, self.max_message_len as usize)
         }
     }
@@ -955,6 +966,18 @@ impl<'a, K: Copy + PartialEq, const N: usize> LinkTable<'a, K, N> {
     #[cfg(feature = "lifecycle")]
     pub(crate) fn holds(&self) -> Option<(&'static dyn crate::lifecycle::HoldTable, u32)> {
         self.holds
+    }
+
+    /// From now on a write to the medium is given up when it takes longer than `limit` (SRV-122).
+    #[cfg(feature = "send-limit")]
+    pub(crate) fn set_send_limit(&mut self, limit: core::time::Duration) {
+        self.send_limit = Some(limit);
+    }
+
+    /// How long a write to the medium may take, `None` for as long as the medium lets it.
+    #[cfg(feature = "send-limit")]
+    pub(crate) fn send_limit(&self) -> Option<core::time::Duration> {
+        self.send_limit
     }
 
     /// Refuses a message that would hold up the safe state (SRV-118).
@@ -1189,6 +1212,18 @@ impl<'a, K: SessionKey> DeviceLink<'a, K> {
     #[cfg(feature = "lifecycle")]
     pub(crate) fn holds(&self) -> Option<(&'static dyn crate::lifecycle::HoldTable, u32)> {
         self.0.holds()
+    }
+
+    /// See [LinkTable::set_send_limit].
+    #[cfg(feature = "send-limit")]
+    pub(crate) fn set_send_limit(&mut self, limit: core::time::Duration) {
+        self.0.set_send_limit(limit);
+    }
+
+    /// See [LinkTable::send_limit].
+    #[cfg(feature = "send-limit")]
+    pub(crate) fn send_limit(&self) -> Option<core::time::Duration> {
+        self.0.send_limit()
     }
 
     /// See [LinkTable::check_time].

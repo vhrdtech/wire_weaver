@@ -6,6 +6,9 @@
 
 ### Features
 
+- A level with `ww_arming::Arming` gets a place in `ARMING` and a getter of `state`, no handlers (SRV-122).
+- An API with `Arming` in one level that can be held needs it in all, none inside another (SRV-122).
+- `ww api scaffold` prints `ARMS` in place of `HOLDS` for an API with `Arming` (SRV-122).
 - Servers with `holds = false` have no table and no `lifecycle_gate`, and get `write_start_values` (SRV-118).
 - `SourceNotes::full_enums`: the enums marked `#[full_enum("reason")]`; one without a reason is an error (EVO-115).
 - Each level of a generated server has a key made of its names; two levels with one key don't compile (SRV-118).

@@ -1,0 +1,28 @@
+[package]
+name = "arming"
+version = "0.1.0"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Tests of levels armed through the trait Arming (SRV-122), on a clock set by hand"
+
+[features]
+default = ["std"]
+# default, unused here: this crate has no no_std gate and no owned/borrowed derive choice
+std = []
+
+[dev-dependencies]
+arming_api = { workspace = true, features = ["std"] }
+lifecycle_api = { workspace = true, features = ["std"] }
+wire_weaver.workspace = true
+ww_arming = { workspace = true, features = ["std"] }
+ww_client_server = { workspace = true, features = ["hold-terms", "timed"] }
+ww_device = { workspace = true, features = ["arming", "send-limit", "timed", "waiting"] }
+ww_si.workspace = true
+ww_stream = { workspace = true, features = ["std"] }
+
+[lints]
+workspace = true

@@ -11,7 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
-- `ww api check` no longer reports a break when a unit inside a `Niched` value only has a new path (`wire_weaver_evolution`, EVO-17).
+- `ww api check` accepts a new path of a unit inside a `Niched` value (`wire_weaver_evolution`, EVO-17).
 
 ## [0.27.0] - 2026-12-27
 

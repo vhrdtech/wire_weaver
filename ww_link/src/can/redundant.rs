@@ -114,11 +114,11 @@ pub enum Arrival {
     Waits,
 }
 
-/// When a frame is passed on, fixed at build time: [FirstCopy] or [Majority].
+/// When a frame is passed on, fixed at build time: [FirstCopy] or [Majority]. The rules are types without values.
 pub trait PassRule: rule::Rule {}
 
 /// Passes on the first copy at once. A copy that differs is only counted.
-pub struct FirstCopy;
+pub enum FirstCopy {}
 
 /// Passes a frame on once more than half of all buses brought equal copies: two of three. Needs three buses.
 ///
@@ -127,13 +127,16 @@ pub struct FirstCopy;
 /// after a later frame of its sender was passed on. Frames of other protocols have no count: each copy is passed on.
 ///
 /// With two of three buses left, both have to agree. `ALONE` says what happens with one left: [GoOn] or [Stop].
-pub struct Majority<ALONE>(core::marker::PhantomData<fn() -> ALONE>);
+pub struct Majority<ALONE>(
+    core::convert::Infallible,
+    core::marker::PhantomData<fn() -> ALONE>,
+);
 
 /// The last bus that works is believed. The frames of about two windows are lost before the others count as gone.
-pub struct GoOn;
+pub enum GoOn {}
 
 /// With one bus left no frame is passed on.
-pub struct Stop;
+pub enum Stop {}
 
 impl PassRule for FirstCopy {}
 impl PassRule for Majority<GoOn> {}

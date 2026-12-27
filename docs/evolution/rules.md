@@ -46,6 +46,45 @@ Renaming still breaks Rust code, and Python and `ww` scripts that name it change
 catch-all the wire stays readable: a reader of the new version takes an older writer's value as the catch-all. So
 the [[wire version]] needs no bump of its own. Without a catch-all the removal also breaks the wire.
 
+### The last number of an enum
+
+Every variant of an enum has a number on the wire, its [[discriminant]]. The width of `ww_repr` decides how many numbers
+there are: 16 for `u4` and `nib`, 256 for `u8`. Once every number is given out, the enum can't get another variant, and
+a wider `ww_repr` breaks the wire. An enum with `ww_repr = unib32` doesn't have this limit.
+
+The way out is to keep the last number for a variant that carries an enum of its own. Every later variant goes into
+that second enum:
+
+```rust
+--8<-- "ww_api/tests/full_enum.rs:extended"
+```
+
+The number can only be saved before the version that gives it away is published. So `ww api check` warns when an ordinary
+variant takes the last number and the [[snapshot]] doesn't have it yet. The warning never changes the verdict. It stays
+quiet in these cases:
+
+* **The last variant can grow.** Its only field is an enum, directly or in a `RefBox`, that has a
+  [catch-all](../serdes/derive.md#enum-variants-from-a-newer-version) and free numbers, or a last variant that can grow
+  in turn. The name of the variant doesn't matter: an `Extended` variant without fields, or with an enum that can't
+  grow, still gets the warning. The checker can't know what the carried enum is for. An error enum in the last variant
+  counts as well, so check such a variant yourself.
+* **The snapshot has the number already.** A published number can't be taken back.
+* **The enum is new and small.** An enum that isn't in the snapshot got all its numbers at once. With one or two bits,
+  its two or four variants are most likely the whole set, such as open and closed. From three bits on, a new enum gets
+  the warning when all its numbers are taken.
+* **The enum is full on purpose.** The attribute `#[full_enum("reason")]` says so, and the reason is required:
+
+```rust
+--8<-- "ww_api/tests/full_enum.rs:full"
+```
+
+A weaker note tells when a new variant leaves few numbers free. Few means at most an eighth of all numbers, and never
+more than eight: one for `u3`, two for `u4`, and eight for `u8`. That leaves room for the `Extended` variant and one or
+two more. There is no such note for `u1` and `u2`, where almost every new variant would cause one.
+
+A check with `require_current` compares with the previous version's snapshot. There the warning repeats until the next
+version, also after the number is in the current version's snapshot.
+
 ### Tuple structs, tail sizes and series
 
 Three more kinds of field follow the rules of unsized types too:

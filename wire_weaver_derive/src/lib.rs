@@ -7,6 +7,7 @@ use proc_macro::TokenStream;
 use syn::parse_macro_input;
 
 mod crate_paths;
+mod full_enum;
 mod own_snapshot;
 mod root_arg;
 mod snapshot_set;
@@ -227,6 +228,23 @@ pub fn moved_from(attr: TokenStream, item: TokenStream) -> TokenStream {
         .collect::<proc_macro2::TokenStream>()
         .into(),
     }
+}
+
+/// `#[full_enum("reason")]` on an enum (EVO-115): every number of its `ww_repr` is given out on purpose, so
+/// `ww api check` doesn't warn that it can't get another variant. The item is left as it is; the walker reads the
+/// attribute for the evolution checker. Without a reason it does not compile.
+///
+/// ```ignore
+/// #[full_enum("a contact is open or closed")]
+/// #[derive_shrink_wrap(ww_repr = u1)]
+/// pub enum Contact {
+///     Open,
+///     Closed,
+/// }
+/// ```
+#[proc_macro_attribute]
+pub fn full_enum(attr: TokenStream, item: TokenStream) -> TokenStream {
+    full_enum::full_enum(attr.into(), item.into()).into()
 }
 
 /// Create FullVersion with the crate name and major.minor.patch numbers during compile time.

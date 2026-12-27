@@ -493,8 +493,8 @@ impl<const BYTES: usize, const REPORT: usize> Hold<BYTES, REPORT> {
         self.link == link || self.link == NO_LINK
     }
 
-    /// Whether a level with this `rule` keeps its outputs when the holder is lost. One without terms of its own does what the held one
-    /// does.
+    /// Whether a level with this `rule` keeps its outputs when the holder is lost. One without terms of its own does what
+    /// the held one does.
     fn keeps(&self, rule: Option<&HoldRule>, held_keeps: bool) -> bool {
         match rule {
             Some(rule) => rule.keep_going && self.keep_going,
@@ -1057,7 +1057,7 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize, const REPORT
                     let rule = table.rule(number);
                     table.covers(root, number)
                         && rule.is_some_and(|rule| rule.required)
-                        && (number == root || !beside.has(number))
+                        && !beside.has(number)
                         && !hold.keeps(rule, held_keeps)
                 });
                 if must_stop {

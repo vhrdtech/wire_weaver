@@ -1257,6 +1257,28 @@ fn the_end_of_an_outer_hold_leaves_the_one_inside_it() {
     }
 }
 
+/// A level that must stop without a host can be given up while the hold around it goes on: it is still held.
+#[test]
+fn a_required_level_can_be_left_to_the_hold_around_it() {
+    let mut levels = LEVELS.to_vec();
+    let bridge = levels[0].hold.as_mut().expect("it can be held");
+    bridge.required = true;
+    let mut device = device();
+    device.board.levels = levels.leak();
+    device.connect(1);
+    device.take(1, BRIDGE_AT, A, "bench").granted();
+    device
+        .end(1, BRIDGE_AT, A, HoldEnd::Leave)
+        .refused_at(err_seq::HOLD_LEAVE);
+    device.take(1, MOTOR_AT, A, "bench").granted();
+    let left = device.end(1, BRIDGE_AT, A, HoldEnd::Leave).ended_by();
+    assert_eq!(left, HoldEvent::Left);
+    assert!(device.board.writes().is_empty());
+    assert!(device.board.gate.is_held(BRIDGE), "by the motor's hold");
+    device.advance(500);
+    assert_eq!(device.board.writes(), MOTOR_LOST);
+}
+
 #[test]
 fn an_outer_hold_that_runs_out_leaves_the_one_inside_it() {
     let mut device = device();

@@ -794,7 +794,8 @@ impl Parse for Args {
                 }
                 "borrowed" | "derive" | "derive_owned" | "derive_borrowed" | "cfg_attr"
                 | "cfg_attr_owned" | "cfg_attr_borrowed" | "discriminants" | "crate_path"
-                | "non_exhaustive" | "display" | "series" | "niche" | "elide_defaults" => {
+                | "non_exhaustive" | "display" | "series" | "niche" | "elide_defaults"
+                | "custom_wire_hash" => {
                     // Directives irrelevant to wire_weaver_core's introspection (it only cares
                     // about `ww_repr`, the size assumption and `sparse`) - skip their arguments, if any.
                     // `elide_defaults` (SW-85) changes which bytes a value takes, not how they read: the

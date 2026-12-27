@@ -1578,6 +1578,8 @@ name = "derive_compile_fail"
 version = "0.1.0"
 dependencies = [
  "bounded_api",
+ "cfg_variants_api",
+ "cfg_variants_narrow_api",
  "lifecycle_api",
  "trybuild",
  "wire_weaver",
@@ -2044,6 +2046,26 @@ name = "encode_unicode"
 version = "1.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "34aa73646ffb006b8f5147f3dc182bd4bcb190227ce861fc4a4844bf8e3cb2c0"
+
+[[package]]
+name = "encoded"
+version = "0.1.0"
+dependencies = [
+ "encoded_api",
+ "tokio",
+ "wire_weaver",
+ "wire_weaver_core",
+ "ww_client_server",
+ "ww_si",
+]
+
+[[package]]
+name = "encoded_api"
+version = "0.1.0"
+dependencies = [
+ "ww_api",
+ "ww_si",
+]
 
 [[package]]
 name = "endi"

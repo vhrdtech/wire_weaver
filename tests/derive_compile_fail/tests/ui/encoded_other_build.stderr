@@ -1,0 +1,20 @@
+error[E0080]: evaluation panicked: this type is another one in the build script: give its crate the same version and features under [build-dependencies] as under [dependencies]
+  --> tests/ui/encoded_other_build.rs:10:60
+   |
+10 | const READING: Encoded<cfg_variants_narrow_api::Reading> = Encoded::from_build_script(&[0, 7], BUILT);
+   |                                                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `READING` failed inside this call
+   |
+note: inside `Encoded::<cfg_variants_narrow_api::Reading>::from_build_script`
+  --> $RUST/core/src/panic.rs
+   |
+   |           $crate::panicking::panic_fmt($crate::const_format_args!($($t)+));
+   |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the failure occurred here
+   |
+  ::: $WORKSPACE/wire_weaver/src/encoded.rs
+   |
+   | /         assert!(
+   | |             same,
+   | |             "this type is another one in the build script: give its crate the same version and features under \
+   | |              [build-dependencies] as under [dependencies]"
+   | |         );
+   | |_________- in this macro invocation

@@ -1,0 +1,39 @@
+error[E0277]: this method answers `u16`, its handler gives `Encoded<u8>`
+ --> tests/ui/encoded_wrong_type.rs:8:36
+  |
+8 |     reply_call::<_, u16, NoDetail, _>(wr, d, RpcResult::Ready(level));
+  |                                    ^ expected `u16`, `Encoded<u16>`, or a `Result` of one of them and `CommonError`
+  |
+help: the trait `CallOutput<'_, u16, !>` is not implemented for `Encoded<u8>`
+      but trait `CallOutput<'_, u8, !>` is implemented for it
+ --> $WORKSPACE/ww_client_server/src/dispatch.rs
+  |
+  | impl<'i, T: SerializeShrinkWrap, D> CallOutput<'i, T, D> for Encoded<T> {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  = help: for that trait implementation, expected `u8`, found `u16`
+note: required by a bound in `reply_call`
+ --> $WORKSPACE/ww_client_server/src/dispatch.rs
+  |
+  | pub fn reply_call<'i, const MULTI: bool, T, D, O>(
+...
+  |     O: CallOutput<'i, T, D>,
+  |        ^^^^^^^^^^^^^^^^^^^^ required by this bound in `reply_call`
+
+error[E0277]: this item answers `u16`, its handler gives `Encoded<u8>`
+  --> tests/ui/encoded_wrong_type.rs:12:42
+   |
+12 |     reply_get_common::<_, u16, NoDetail, _>(wr, d, GetResult::Value(level));
+   |                                          ^ expected `u16` or `Encoded<u16>`
+   |
+help: the trait `Answer<u16>` is not implemented for `Encoded<u8>`
+      but trait `Answer<u8>` is implemented for it
+  --> $WORKSPACE/ww_client_server/src/dispatch.rs
+   |
+   | impl<T: SerializeShrinkWrap> Answer<T> for Encoded<T> {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: for that trait implementation, expected `u8`, found `u16`
+note: required by a bound in `reply_get_common`
+  --> $WORKSPACE/ww_client_server/src/dispatch.rs
+   |
+   | pub fn reply_get_common<const MULTI: bool, T: SerializeShrinkWrap, D: DetailType, V: Answer<T>>(
+   |                                                                                      ^^^^^^^^^ required by this bound in `reply_get_common`

@@ -416,6 +416,7 @@ crates = [
     "bounded_api",
     "consts_api",
     "customary_api",
+    "encoded_api",
     "flash_budget_api",
     "hub_api",
     "hub_reconnect",

@@ -2944,12 +2944,12 @@ fn handle_method(
         };
         let reply = match &result_parts {
             Some((ok_ty, err_ty)) => quote! {
-                let result: RpcResult<Result<#ok_ty, wire_weaver::Error<'_, #err_ty #detail>>> = #call;
-                ww_client_server::dispatch::reply_call_result(wr, d, result)
+                let result: RpcResult<Result<_, wire_weaver::Error<'_, #err_ty #detail>>> = #call;
+                ww_client_server::dispatch::reply_call_result::<_, #ok_ty, _, _, _>(wr, d, result)
             },
             None => quote! {
-                let result: RpcResult<Result<#output_ty, wire_weaver::CommonError<'_ #detail>>> = RpcResult::output(#call);
-                ww_client_server::dispatch::reply_call(wr, d, result)
+                let result = #call;
+                ww_client_server::dispatch::reply_call::<_, #output_ty, #detail_ty, _>(wr, d, result)
             },
         };
         return quote! {
@@ -3055,13 +3055,13 @@ fn handle_property(
         Some(ty) => {
             let user_err_ty = cx.value_ty(api_bundle, ty, TyPos::Annotation);
             (
-                quote! { ww_client_server::dispatch::reply_get },
-                quote! { GetResult<#enforce_ty, wire_weaver::Error<'_, #user_err_ty #detail>> },
+                quote! { ww_client_server::dispatch::reply_get::<_, #enforce_ty, _, _, _> },
+                quote! { GetResult<_, wire_weaver::Error<'_, #user_err_ty #detail>> },
             )
         }
         None => (
-            quote! { ww_client_server::dispatch::reply_get_common },
-            quote! { GetResult<#enforce_ty, wire_weaver::CommonError<'_ #detail>> },
+            quote! { ww_client_server::dispatch::reply_get_common::<_, #enforce_ty, _, _> },
+            quote! { GetResult<_, wire_weaver::CommonError<'_ #detail>> },
         ),
     };
     // a write is exclusive whatever the receiver model says: the `&self` tree reads only
@@ -3198,13 +3198,28 @@ fn handle_const(
     let consts_trait = &cx.consts_trait;
     let (const_ident, fn_ident) = const_idents(cx.ident_prefix.as_ref(), ident);
     let value = match cx.const_model.pick(&ident.to_string()) {
-        ConstModelKind::Const => quote! { <Self as #consts_trait>::#const_ident },
+        ConstModelKind::Const | ConstModelKind::Encoded => {
+            quote! { <Self as #consts_trait>::#const_ident }
+        }
         ConstModelKind::Fn => {
             let maybe_index_chain_arg = index_chain.fun_argument_call();
             quote! { <Self as #consts_trait>::#fn_ident(self, #maybe_index_chain_arg) }
         }
     };
     let es = item_err_seq("", "KIND_NOT_TAKEN");
+    if cx.const_model.pick(&ident.to_string()) == ConstModelKind::Encoded {
+        // SRV-121: ready bytes, the same for a server with alloc
+        let es_value = item_err_seq("constant", "VALUE");
+        return quote! {
+            match &request.kind {
+                RequestKind::Read => {
+                    let value: wire_weaver::Encoded<#enforce_ty> = #value;
+                    ww_client_server::dispatch::reply_answer::<_, #enforce_ty, _>(wr, d, &value, #es_value)
+                }
+                _ => ww_err(wr, d, #es, ErrorKindDiscriminants::OperationNotSupported),
+            }
+        };
+    }
     if cx.no_alloc {
         let es_value = item_err_seq("constant", "VALUE");
         return quote! {
@@ -3321,6 +3336,11 @@ fn consts_trait_recursive(
                     ConstModelKind::Const => {
                         let ty = ty_def(api_bundle, ty, false, TyPos::Static).unwrap();
                         quote! { const #const_ident: #ty; }
+                    }
+                    ConstModelKind::Encoded => {
+                        let ty = ty_def(api_bundle, ty, false, TyPos::Static)
+                            .expect("a const item's type is checked when its trait is read");
+                        quote! { const #const_ident: wire_weaver::Encoded<#ty>; }
                     }
                     ConstModelKind::Fn => {
                         let ty = ty_def(api_bundle, ty, false, TyPos::Annotation).unwrap();

@@ -1,6 +1,7 @@
 //! How a server provides the value of each `const` item of a `#[ww_trait]` (API-36), the `const_model = "..."`
 //! argument of `ww_codegen!`: as an associated const of the generated `<Trait>Consts` trait (`const`, the default),
-//! or as a `fn` of that trait, for a value fixed at boot or link time (OTP, chip id, build id).
+//! as a `fn` of that trait, for a value fixed at boot or link time (OTP, chip id, build id), or as an associated const
+//! holding bytes made at build time (`encoded`, SRV-121).
 use crate::pattern_model::{PatternKind, parse_items};
 use anyhow::Error;
 use regex::Regex;
@@ -21,17 +22,20 @@ pub struct ConstModelItem {
 pub enum ConstModelKind {
     /// `const NAME: T = ..;` in the server's `<Trait>Consts` impl, a Rust const
     Const,
+    /// `const NAME: Encoded<T> = ..;` in the server's `<Trait>Consts` impl, the bytes a build script made
+    Encoded,
     /// `fn name(&self) -> T` in the server's `<Trait>Consts` impl, a value fixed at boot or link time
     Fn,
 }
 
 impl PatternKind for ConstModelKind {
     const MODEL: &'static str = "const_model";
-    const KEYWORDS: &'static str = "`const` or `fn`";
+    const KEYWORDS: &'static str = "`const`, `encoded` or `fn`";
 
     fn from_keyword(keyword: &str) -> Option<Self> {
         match keyword {
             "const" => Some(ConstModelKind::Const),
+            "encoded" => Some(ConstModelKind::Encoded),
             "fn" => Some(ConstModelKind::Fn),
             _ => None,
         }

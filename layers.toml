@@ -95,6 +95,8 @@ connection_memory = { layer = "runtime", unsafe = true }
 connection_memory_api = { layer = "runtime" }
 consts = { layer = "runtime" }
 consts_api = { layer = "runtime", no_std = true }
+encoded = { layer = "runtime" }
+encoded_api = { layer = "runtime", no_std = true }
 counted_stream_api = { layer = "runtime", no_std = true }
 credit_sink = { layer = "runtime" }
 board_peers = { layer = "runtime" }

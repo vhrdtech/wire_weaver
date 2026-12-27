@@ -949,6 +949,15 @@ impl Scaffold<'_> {
                     name.to_case(Case::UpperSnake),
                 )?;
             }
+            ConstModelKind::Encoded => {
+                let ty = ty_def(self.api_bundle, ty, false, TyPos::Static)?.to_string();
+                writeln!(
+                    self.consts,
+                    "// TODO: the bytes, from the file build.rs writes with wire_weaver_core::answers\n\
+                     const {}: wire_weaver::Encoded<{ty}> = todo!();\n",
+                    name.to_case(Case::UpperSnake),
+                )?;
+            }
             ConstModelKind::Fn => {
                 let ty = self.ty(ty, false)?;
                 writeln!(

@@ -1,0 +1,30 @@
+error[E0277]: `ByHand` has no wire hash, so two builds can't check that they mean the same type
+  --> tests/ui/encoded_without_hash.rs:15:33
+   |
+15 | const ANSWER: Encoded<ByHand> = Encoded::from_build_script(&[], 0);
+   |                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ unsatisfied trait bound
+   |
+help: the trait `wire_weaver::prelude::wire_hash::WireHash` is not implemented for `ByHand`
+  --> tests/ui/encoded_without_hash.rs:5:1
+   |
+ 5 | struct ByHand;
+   | ^^^^^^^^^^^^^
+   = note: `derive_shrink_wrap` implements it; a type with a hand-written encoder needs `impl WireHash` by hand
+   = help: the following other types implement trait `wire_weaver::prelude::wire_hash::WireHash<L>`:
+             `!` implements `wire_weaver::prelude::wire_hash::WireHash<L>`
+             `&T` implements `wire_weaver::prelude::wire_hash::WireHash<L>`
+             `()` implements `wire_weaver::prelude::wire_hash::WireHash<L>`
+             `(A, B)` implements `wire_weaver::prelude::wire_hash::WireHash<L>`
+             `(A, B, C)` implements `wire_weaver::prelude::wire_hash::WireHash<L>`
+             `(A, B, C, D)` implements `wire_weaver::prelude::wire_hash::WireHash<L>`
+             `(A, B, C, D, E)` implements `wire_weaver::prelude::wire_hash::WireHash<L>`
+             `(A, B, C, D, E, F)` implements `wire_weaver::prelude::wire_hash::WireHash<L>`
+           and $N others
+note: required by a bound in `Encoded::<T>::from_build_script`
+  --> $WORKSPACE/wire_weaver/src/encoded.rs
+   |
+   | impl<T: WireHash> Encoded<T> {
+   |         ^^^^^^^^ required by this bound in `Encoded::<T>::from_build_script`
+...
+   |     pub const fn from_build_script(bytes: &'static [u8], built: u64) -> Self {
+   |

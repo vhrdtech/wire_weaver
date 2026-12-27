@@ -734,6 +734,86 @@ These limits remain:
   its first bus message after a restart is dropped about one time in 64. A node starts its counts at 0 after a reset.
   If the others last heard 0 from it, its first bus message is dropped.
 
+## How long frames wait
+
+When a node answers late, the bus may be the reason: its frames wait while others are sent. A probe in the
+`wire_weaver_can_mcan` driver shows which frames wait, for how long, and at which priority (TR-50). It is a tool for
+debugging a bus, behind the feature `tx-waits`. A firmware without the feature contains no code and no memory for it.
+
+The driver stamps a frame when its `send` is called. It then gives the frame a marker, and the controller reports with
+that marker when the frame started on the wire. The probe splits the wait into two parts:
+
+- **Before the controller** (`before`) is the time from the call of `send` until the controller takes the frame. The
+  frame waits here while the TX FIFO is full, which has 3 elements on an STM32G0.
+- **In the controller** (`in_controller`) is the time from there to the start of the frame on the wire.
+
+For each priority, the probe keeps a histogram of both parts and the identifier of the frame that waited longest. The
+buckets start at 0, at 32 µs and then at each power of two up to 131,072 µs. The probe also counts two kinds of frames
+without a time. A frame in `never_sent` was cancelled or found no room within the send timeout. A frame in `events_lost`
+went out, but the controller lost its report.
+
+### What the times can't tell
+
+The controller reports only the start of the attempt that succeeded. The time in the controller therefore holds
+several causes, and the probe can't separate them:
+
+- The node's own frames that were queued before this one
+- Frames of other nodes with a lower identifier, or one that was already on the wire
+- Failed attempts of the frame itself, with their error frames
+- A [bus-off](#bus-off), when the frame stayed in the controller until the node was back
+
+To tell them apart, compare the priorities and look at other counts. If the most urgent frames wait long as well, other
+traffic is not the only reason. `McanCan::take_bus_offs` counts the times the node was off the bus.
+
+Some waits are not in the numbers at all. The time a message spends in the server or in an `UrgentQueue` comes before
+the call of `send`. On [redundant buses](redundant_can.md), each bus has its own numbers. There `before` is about zero,
+because the driver sees a frame only when the controller has room for it.
+
+### Turning it on
+
+1. Turn on the feature `tx-waits` of `wire_weaver_can_mcan`.
+2. Give the driver timestamps with `McanCan::with_timestamps`, as for [the time of the bus](#the-time-of-the-bus). An
+   STM32H7 needs a TX event FIFO in its message RAM layout.
+3. Pass a `static` `TxWaits` to `McanCan::with_tx_waits`.
+4. Mount the trait `ww_chorus_api::TxWaits` in the node's API:
+
+```rust
+--8<-- "tests/tx_waits_api/src/lib.rs:mount"
+```
+
+The handlers read the numbers from the driver. This is the node of the test, which has no driver:
+
+```rust
+--8<-- "tests/tx_waits/src/node.rs:handlers"
+```
+
+A node on two buses mounts the trait as an array, with one element for each bus. The trait is `#[optional]` here, so a
+build without the probe [leaves it out](../api/optional_items.md).
+
+### Reading it
+
+The generic commands of `ww` are enough. The index is the priority, from 0 for the lowest to 7 for the highest:
+
+```sh
+ww call 'tx_waits.waits[2]'     # the frames of the normal priority
+ww call 'tx_waits.reset()'      # starts all numbers again at zero
+```
+
+A bucket without frames is left out. The identifier of the longest wait is printed in hexadecimal, as a bus monitor
+shows it.
+
+With the probe, every frame puts a report into the controller's TX event FIFO, not only the marked ones. That FIFO holds
+3 reports on an STM32G0. If the interrupt comes too late, the controller drops the next reports. The frames leave in the
+order they were queued, so the driver sees which reports are missing, and the times of the other frames stay right. A
+sync of the time leader can lose its stamp in the same way.
+
+A lost report of the last frame in a burst has no later one that reveals it. It is counted when the numbers are read
+twice, at least 1 ms apart, while the controller is idle. The interrupt also has to read a report within 65 ms of the
+frame's start, as with every timestamp of this driver. The wait itself can be longer than that.
+
+!!! note "Not measured yet"
+    The cost of the probe in flash, RAM and interrupt time, and the waits on a real bus, are not measured yet (TR-50).
+
 ## What only hardware can check
 
 Everything above runs on the simulated bus of `ww_can_sim` ([Simulated CAN bus](simulated_can.md)), and the
@@ -750,4 +830,6 @@ covers what the simulation leaves out:
 - The SocketCAN and gs_usb backends of the host, against B135. `just hw-vcan` runs the SocketCAN tests on a virtual
   interface, `vcan0`, which root adds first.
 - The precision of [the time of the bus](#the-time-of-the-bus), with a logic analyzer on two nodes.
+- The [waits of the frames](#how-long-frames-wait) on an STM32G0 and an STM32H7, with classic CAN and CAN FD, and on two
+  redundant buses.
 - The `ww_can` backend: `ww` reaches a B129 node through a B135 that serves `ww_can_bus`.

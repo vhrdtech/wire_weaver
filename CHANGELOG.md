@@ -11,6 +11,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- A CAN node shows how long its frames wait for the bus, by priority (TR-50). See `ww_device`, `wire_weaver_can_mcan`.
+
 ## [0.27.1] - 2026-12-27
 
 - `ww api check` accepts a new path of a unit inside a `Niched` value (`wire_weaver_evolution`, EVO-17).

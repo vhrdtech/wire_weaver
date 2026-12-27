@@ -10,8 +10,8 @@ license.workspace = true
 repository.workspace = true
 
 [package.metadata.cargo-machete]
-# the code ww_codegen! generates names these
-ignored = ["shrink_wrap", "ww_client_server", "ww_si"]
+# the code ww_codegen! generates names it
+ignored = ["shrink_wrap"]
 
 [dependencies]
 anyhow.workspace = true
@@ -20,11 +20,9 @@ story_05_two_cables_api = { workspace = true, features = ["std"] }
 tokio = { workspace = true, features = ["macros", "rt", "sync", "time", "test-util"] }
 wire_weaver = { workspace = true, features = ["std"] }
 wire_weaver_client = { workspace = true, features = ["can"] }
-ww_api.workspace = true
 ww_can_sim = { workspace = true, features = ["ww_device"] }
 ww_client_server = { workspace = true, features = ["std"] }
 ww_device = { workspace = true, features = ["redundant"] }
-ww_framer.workspace = true
 ww_link.workspace = true
 ww_si = { workspace = true, features = ["counting"] }
 

@@ -407,13 +407,16 @@ check-examples-mcu-rp2:
 # (`cargo install --git https://github.com/vhrdtech/ww_tools ww`, or `just install` in that repository).
 # Recipes below that need a ww for this repository's own work use wire_weaver_cli's example `ww_generic`.
 
+# The examples' and tests' API crates whose snapshots name exact_units and ww_base by version (`save-snapshots`)
+api_fixtures := "examples/bench_supply_api examples/blinky_api examples/blinky_api_evolved examples/capture_api examples/console_api examples/settings_api examples/shared_bench_api examples/thermometer_api tests/own_snapshot_api tests/settings_evolution_api tests/thermo_api"
+
 # Save API snapshots of ww_tap, ww_timebase, ww_trace_context, ww_link, ww_client_server and the test fixtures other
 # crates' tests read, into each crate's api_snapshots/, with wire_weaver_cli's generic `ww` (the ww_base and ww_stdlib
 # crates save theirs in their own repositories). Pass --force to overwrite snapshots of versions that were never
 # published.
 save-snapshots *args:
     cargo build -q -p wire_weaver_cli --example ww_generic
-    for crate in ww_tap ww_timebase ww_trace_context ww_link ww_client_server ww_chorus ww_chorus_api tests/wire_line_fixture_api tests/skipped_dep_api tests/global_fixture_api tests/array_vec_api; do \
+    for crate in ww_tap ww_timebase ww_trace_context ww_link ww_client_server ww_chorus ww_chorus_api tests/wire_line_fixture_api tests/skipped_dep_api tests/global_fixture_api tests/array_vec_api {{ api_fixtures }}; do \
         target/debug/examples/ww_generic api save $crate {{ args }} || exit 1; \
     done
 

@@ -11,6 +11,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-27
+
 - `holds = false`: a firmware that takes no holds pays nothing for optional ones (SRV-118). See `wire_weaver_derive`.
 - Holds take 9 KB less flash in Portwright, 15 KB without two parts that are now optional (SRV-118). See `ww_device`.
 - `ww api check` warns when a variant takes the last number of an enum (EVO-115). See `wire_weaver_evolution`.

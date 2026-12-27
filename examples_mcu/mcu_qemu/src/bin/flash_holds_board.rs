@@ -51,6 +51,10 @@ static HOLDS: ww_device::lifecycle::Holds<
     },
 > = ww_device::lifecycle::Holds::new();
 
+#[cfg(feature = "holds-tiny")]
+static HOLDS: ww_device::tiny_holds::TinyHolds<{ api_impl::PLACES }> =
+    ww_device::tiny_holds::TinyHolds::new(api_impl::NESTED);
+
 /// Gives the table what a person chose for the levels, as a firmware does with the choices in its flash.
 #[cfg(feature = "holds-choices")]
 fn apply_choices(board: &mut Board) {
@@ -113,7 +117,7 @@ mod api_impl {
         medium = "u8",
         holds = false,
     );
-    #[cfg(not(any(feature = "holds-declared", feature = "holds-false")))]
+    #[cfg(not(any(feature = "holds-declared", feature = "holds-tiny", feature = "holds-false")))]
     wire_weaver::ww_codegen!(
         flash_budget_api :: Board3 for super::Board,
         server = true, no_alloc = true, use_async = true,
@@ -122,7 +126,7 @@ mod api_impl {
         introspect = "no_docs",
         medium = "u8",
     );
-    #[cfg(feature = "holds-declared")]
+    #[cfg(any(feature = "holds-declared", feature = "holds-tiny"))]
     wire_weaver::ww_codegen!(
         flash_budget_api :: HeldBoard3 for super::Board,
         server = true, no_alloc = true, use_async = true,
@@ -186,7 +190,7 @@ impl Board {
         self.observe
     }
 
-    #[cfg(feature = "holds-declared")]
+    #[cfg(any(feature = "holds-declared", feature = "holds-tiny"))]
     fn lifecycle_gate(&self) -> &wire_weaver::lifecycle::Gate {
         HOLDS.gate()
     }
@@ -212,7 +216,7 @@ impl WireWeaverAsyncApiBackend for Board {
         flash_budget_api::FLOOR_FULL_GID
     }
 
-    #[cfg(feature = "holds-declared")]
+    #[cfg(any(feature = "holds-declared", feature = "holds-tiny"))]
     fn levels(&mut self) -> Option<&mut dyn wire_weaver::lifecycle::Levels> {
         Some(self)
     }
@@ -317,6 +321,8 @@ macro_rules! server {
         .with_medium($medium);
         #[cfg(feature = "holds-declared")]
         let server = server.with_lifecycle(&HOLDS);
+        #[cfg(feature = "holds-tiny")]
+        let server = server.with_tiny_holds(&HOLDS);
         server
     }};
 }
@@ -328,7 +334,7 @@ async fn serve() {
     };
     let mut a = server!(0);
     let mut b = server!(1);
-    #[cfg(feature = "holds-declared")]
+    #[cfg(any(feature = "holds-declared", feature = "holds-tiny"))]
     {
         use wire_weaver::lifecycle::{ResetCause, Start};
         let start = Start {

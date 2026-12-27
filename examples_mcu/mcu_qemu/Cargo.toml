@@ -49,6 +49,8 @@ holds-no-values = []
 holds-no-report = []
 holds-small = ["holds-declared", "holds-no-values", "holds-no-report"]
 holds-false = []
+# the board with the small engine of the trial, `ww_device::tiny_holds`
+holds-tiny = ["ww_device/tiny-holds"]
 holds-choices = []
 holds-shown = []
 # the async server instead of the blocking one
@@ -593,6 +595,14 @@ bench = false
 [[bin]]
 name = "qemu-flash-holds-board"
 path = "src/bin/flash_holds_board.rs"
+test = false
+doctest = false
+bench = false
+
+# the same board with one blocking server
+[[bin]]
+name = "qemu-flash-holds-board-blocking"
+path = "src/bin/flash_holds_board_blocking.rs"
 test = false
 doctest = false
 bench = false

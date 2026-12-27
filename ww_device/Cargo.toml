@@ -46,6 +46,8 @@ embassy-net = ["embassy-time", "dep:embassy-net"]
 timed = ["ww_client_server/timed"]
 # holds on trait levels: `with_lifecycle` gives a server its table (SRV-118)
 lifecycle = ["ww_client_server/lifecycle", "ww_client_core?/lifecycle", "dep:embassy-sync"]
+# a trial: the same holds with a small engine, `with_tiny_holds` (SRV-118)
+tiny-holds = ["ww_client_server/lifecycle", "ww_client_core?/lifecycle", "dep:embassy-sync"]
 # the bus API on Data1: `with_chorus` gives a server its node (CBUS-3)
 chorus = ["dep:ww_chorus"]
 # the client for firmware: what `ww_codegen!(.., client = "embedded")` runs on (CLT-14)

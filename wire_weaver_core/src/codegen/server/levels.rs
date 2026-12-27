@@ -264,6 +264,12 @@ impl Lifecycle {
             return quote! {};
         }
         let places = self.places();
+        let nested = self.levels.iter().any(|over| {
+            let mut others = self.levels.iter();
+            others.any(|under| {
+                under.path.len() > over.path.len() && under.path.starts_with(&over.path)
+            })
+        });
         let table = self.levels.iter().map(level_tokens);
         let steps = self
             .levels
@@ -286,6 +292,9 @@ impl Lifecycle {
             /// `static HOLDS: ww_device::lifecycle::Holds<{ PLACES }>`. The server struct hands out its gate with
             /// `fn lifecycle_gate(&self) -> &wire_weaver::lifecycle::Gate`.
             pub const PLACES: usize = #places;
+
+            /// Whether a level with a declaration is inside another one.
+            pub const NESTED: bool = #nested;
 
             const _: () = assert!(
                 wire_weaver::lifecycle::PLACES_MAX == #PLACES_MAX

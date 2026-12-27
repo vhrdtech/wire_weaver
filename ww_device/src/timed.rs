@@ -5,7 +5,7 @@
 
 use crate::time::Instant;
 use wire_weaver::lifecycle::{Event, Levels};
-#[cfg(feature = "lifecycle")]
+#[cfg(any(feature = "lifecycle", feature = "tiny-holds"))]
 use wire_weaver::lifecycle::{Gate, Place};
 use wire_weaver::{ConnectionId, Priority};
 
@@ -171,7 +171,7 @@ pub struct Unanswered {
 }
 
 /// A write of the holds themselves, for the dispatcher.
-#[cfg(feature = "lifecycle")]
+#[cfg(any(feature = "lifecycle", feature = "tiny-holds"))]
 #[derive(Clone, Copy, Debug)]
 pub struct OwnWrite {
     /// The place whose value it is.
@@ -183,16 +183,16 @@ pub struct OwnWrite {
 }
 
 /// There is none without the feature `lifecycle`: an `Option` of it takes no space in the future of a server.
-#[cfg(not(feature = "lifecycle"))]
+#[cfg(not(any(feature = "lifecycle", feature = "tiny-holds")))]
 #[derive(Clone, Copy, Debug)]
 pub enum OwnWrite {}
 
 impl OwnWrite {
     /// Length of the request.
     pub(crate) fn request_len(self) -> usize {
-        #[cfg(feature = "lifecycle")]
+        #[cfg(any(feature = "lifecycle", feature = "tiny-holds"))]
         return self.len;
-        #[cfg(not(feature = "lifecycle"))]
+        #[cfg(not(any(feature = "lifecycle", feature = "tiny-holds")))]
         match self {}
     }
 }
@@ -200,13 +200,15 @@ impl OwnWrite {
 /// What the generated server asks before a handler, for the holds' own writes to open. Nothing without the feature
 /// `lifecycle`.
 #[derive(Clone, Copy, Default)]
-pub struct OwnGate(#[cfg(feature = "lifecycle")] pub(crate) Option<&'static Gate>);
+pub struct OwnGate(
+    #[cfg(any(feature = "lifecycle", feature = "tiny-holds"))] pub(crate) Option<&'static Gate>,
+);
 
 impl OwnGate {
     /// Whether an own write runs from now on.
     #[inline(always)]
     pub(crate) fn set_own(self, _on: bool) {
-        #[cfg(feature = "lifecycle")]
+        #[cfg(any(feature = "lifecycle", feature = "tiny-holds"))]
         if let Some(gate) = self.0 {
             gate.set_own(_on);
         }

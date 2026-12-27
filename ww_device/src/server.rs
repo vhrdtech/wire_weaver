@@ -11,7 +11,7 @@ use core::ptr::addr_of_mut;
 use core::future::poll_fn;
 use embassy_futures::select::{Either, Either4, select, select4};
 
-#[cfg(feature = "lifecycle")]
+#[cfg(any(feature = "lifecycle", feature = "tiny-holds"))]
 use crate::link::earliest;
 #[cfg(feature = "lifecycle")]
 use core::task::Poll;
@@ -180,7 +180,7 @@ enum ReadyKind {
     Urgent,
     Due,
     /// The action of the whole device goes on (SRV-118)
-    #[cfg_attr(not(feature = "lifecycle"), expect(dead_code, reason = "made by it"))]
+    #[cfg_attr(not(any(feature = "lifecycle", feature = "tiny-holds")), expect(dead_code, reason = "made by it"))]
     Device,
 }
 
@@ -695,6 +695,32 @@ impl<
         }
     }
 
+    /// Lets programs hold levels of the API (SRV-118) with the small engine of [tiny_holds](crate::tiny_holds), a
+    /// `static` of the firmware that every server of the device gets. Comes after [with_timed](Server::with_timed) and
+    /// `with_waiting`. The medium has to end every write in time.
+    ///
+    /// # Panics
+    ///
+    /// When more than [SERVERS_MAX](crate::tiny_holds::SERVERS_MAX) servers have `holds`.
+    #[cfg(feature = "tiny-holds")]
+    pub fn with_tiny_holds<const PLACES: usize>(
+        self,
+        holds: &'static crate::tiny_holds::TinyHolds<PLACES>,
+    ) -> Server<'a, Tx, Rx, C, M, N, crate::tiny_holds::WithTinyHolds<Q, PLACES>, H> {
+        Server {
+            link: self.link,
+            out: self.out,
+            rx: self.rx,
+            clock: self.clock,
+            scratch: self.scratch,
+            event_scratch: self.event_scratch,
+            medium: self.medium,
+            timed: crate::tiny_holds::WithTinyHolds::new(holds, self.timed),
+            bus: self.bus,
+            peers: self.peers,
+        }
+    }
+
     /// Lets programs hold levels of the API (SRV-118) with `holds`, a `static` of the firmware that every server of
     /// the device gets. Comes after [with_timed](Server::with_timed) and `with_waiting`. The backend's
     /// `levels()` has to hand out the generated server; without it every hold is refused.
@@ -894,11 +920,11 @@ impl<
                 self.peers.transport_down(clock.now());
             }
             // a hold ends without the medium too (SRV-118)
-            #[cfg(feature = "lifecycle")]
+            #[cfg(any(feature = "lifecycle", feature = "tiny-holds"))]
             let holds = if Q::HOLDS { self.timed.wake() } else { None };
-            #[cfg(feature = "lifecycle")]
+            #[cfg(any(feature = "lifecycle", feature = "tiny-holds"))]
             let first = earliest(at, holds);
-            #[cfg(not(feature = "lifecycle"))]
+            #[cfg(not(any(feature = "lifecycle", feature = "tiny-holds")))]
             let first = at;
             let due = async {
                 match first {
@@ -910,7 +936,7 @@ impl<
             return match select(self.rx.wait_connected(), due).await {
                 Either::First(()) => Ready(ReadyKind::TransportUp),
                 // one of the holds, or a change of them before `at` came
-                #[cfg(feature = "lifecycle")]
+                #[cfg(any(feature = "lifecycle", feature = "tiny-holds"))]
                 Either::Second(())
                     if Q::HOLDS
                         && at.is_none_or(|at| {
@@ -1842,7 +1868,66 @@ impl<
         let event = wire_weaver::lifecycle::Event::GoingDown(why);
         self.device_action(event, backend).await;
     }
+}
 
+/// What happens to the whole device, with the small engine (SRV-118).
+#[cfg(feature = "tiny-holds")]
+impl<
+    'a,
+    Tx: MessageTx<Key = Rx::Key>,
+    Rx: MessageRx<Key: SessionKey>,
+    C: Clock,
+    M: Copy,
+    const N: usize,
+    const PLACES: usize,
+    Q: TimedRequests,
+    H: BusRequests<Rx::Key> + BusMedium<Rx::Key, Tx, Rx>,
+    P: PeerCalls<Tx::Key, Tx::PeerState>,
+> Server<'a, Tx, Rx, C, M, N, crate::tiny_holds::WithTinyHolds<Q, PLACES>, H, P>
+{
+    /// The device started: writes the `start` values of every level, a parent's before its children's, and returns
+    /// when they are written. Call it on one of the device's servers, before the loop and before any medium is up.
+    ///
+    /// Until then the levels are open. After [on_going_down](Self::on_going_down) without a restart (an update that
+    /// failed) it opens them again.
+    pub async fn on_device_start<B: WireWeaverAsyncApiBackend<Medium = M>>(
+        &mut self,
+        start: wire_weaver::lifecycle::Start,
+        backend: &mut B,
+    ) {
+        let event = wire_weaver::lifecycle::Event::Start(start);
+        self.device_action(event, backend).await;
+    }
+
+    /// The device is about to restart or lose power: ends every hold, brings every level to its safe state, and
+    /// returns when that is done, at the latest at the limits of their steps. Call it on one of the device's servers,
+    /// before [disconnect](Self::disconnect) and the reset.
+    ///
+    /// Nothing is received meanwhile, and the levels stay closed until
+    /// [on_device_start](Self::on_device_start).
+    pub async fn on_going_down<B: WireWeaverAsyncApiBackend<Medium = M>>(
+        &mut self,
+        why: wire_weaver::lifecycle::GoingDown,
+        backend: &mut B,
+    ) {
+        let event = wire_weaver::lifecycle::Event::GoingDown(why);
+        self.device_action(event, backend).await;
+    }
+}
+
+#[cfg(any(feature = "lifecycle", feature = "tiny-holds"))]
+impl<
+    'a,
+    Tx: MessageTx<Key = Rx::Key>,
+    Rx: MessageRx<Key: SessionKey>,
+    C: Clock,
+    M: Copy,
+    const N: usize,
+    Q: TimedRequests,
+    H: BusRequests<Rx::Key> + BusMedium<Rx::Key, Tx, Rx>,
+    P: PeerCalls<Tx::Key, Tx::PeerState>,
+> Server<'a, Tx, Rx, C, M, N, Q, H, P>
+{
     async fn device_action<B: WireWeaverAsyncApiBackend<Medium = M>>(
         &mut self,
         event: wire_weaver::lifecycle::Event,

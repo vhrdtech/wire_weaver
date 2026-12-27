@@ -260,6 +260,25 @@ impl<'a, P: PacketSink, M: Copy, Q, H, S: Senders, const N: usize> Server<'a, P,
         self.change(|medium, timed, bus| (medium, crate::waiting::Waiting::new(queue, timed), bus))
     }
 
+    /// Lets programs hold levels of the API (SRV-118) with the small engine of [tiny_holds](crate::tiny_holds), as
+    /// `Server::with_tiny_holds` of the async server does. The sink has to end every write in time.
+    ///
+    /// The safe state needs [poll_timed](Self::poll_timed) at [timed_timeout](Self::timed_timeout), also while the
+    /// medium is down, and only after everything that was received is fed in.
+    #[cfg(feature = "tiny-holds")]
+    pub fn with_tiny_holds<const PLACES: usize>(
+        self,
+        holds: &'static crate::tiny_holds::TinyHolds<PLACES>,
+    ) -> Server<'a, P, M, crate::tiny_holds::WithTinyHolds<Q, PLACES>, H, S, N>
+    where
+        Q: TimedRequests,
+    {
+        self.change(|medium, timed, bus| {
+            let timed = crate::tiny_holds::WithTinyHolds::new(holds, timed);
+            (medium, timed, bus)
+        })
+    }
+
     /// Lets programs hold levels of the API (SRV-118) with `holds`, a `static` of the firmware that every server of
     /// the device gets, as `Server::with_lifecycle` of the async server does. Comes after
     /// [with_timed](Server::with_timed) and `with_waiting`.
@@ -717,7 +736,58 @@ where
         let event = wire_weaver::lifecycle::Event::GoingDown(why);
         self.device_action(event, now, backend);
     }
+}
 
+#[cfg(feature = "tiny-holds")]
+impl<'a, P, M, Q, H, S, const N: usize, const PLACES: usize>
+    Server<'a, P, M, crate::tiny_holds::WithTinyHolds<Q, PLACES>, H, S, N>
+where
+    P: SwitchTo<S::Host>,
+    M: Copy,
+    Q: TimedRequests,
+    H: BusRequests<S::Host> + BusMedium<S::Host, P, S>,
+    S: Senders,
+{
+    /// The device started: writes the `start` values of every level, a parent's before its children's. Call it on one
+    /// of the device's servers, before the loop and before any medium is up.
+    ///
+    /// Until then the levels are open. After [on_going_down](Self::on_going_down) without a restart (an update that
+    /// failed) it opens them again.
+    pub fn on_device_start<B: WireWeaverApiBackend<Medium = M>>(
+        &mut self,
+        now: Instant,
+        start: wire_weaver::lifecycle::Start,
+        backend: &mut B,
+    ) {
+        let event = wire_weaver::lifecycle::Event::Start(start);
+        self.device_action(event, || now, backend);
+    }
+
+    /// The device is about to restart or lose power: ends every hold, brings every level to its safe state, and
+    /// returns when that is done, at the latest at the limits of their steps, which it spins for on `now`, the
+    /// device's clock. Call it on one of the device's servers, before [disconnect](Self::disconnect) and the reset.
+    ///
+    /// The levels stay closed until [on_device_start](Self::on_device_start).
+    pub fn on_going_down<B: WireWeaverApiBackend<Medium = M>>(
+        &mut self,
+        why: wire_weaver::lifecycle::GoingDown,
+        now: impl Fn() -> Instant,
+        backend: &mut B,
+    ) {
+        let event = wire_weaver::lifecycle::Event::GoingDown(why);
+        self.device_action(event, now, backend);
+    }
+}
+
+#[cfg(any(feature = "lifecycle", feature = "tiny-holds"))]
+impl<'a, P, M, Q, H, S, const N: usize> Server<'a, P, M, Q, H, S, N>
+where
+    P: SwitchTo<S::Host>,
+    M: Copy,
+    Q: TimedRequests,
+    H: BusRequests<S::Host> + BusMedium<S::Host, P, S>,
+    S: Senders,
+{
     fn device_action<B: WireWeaverApiBackend<Medium = M>>(
         &mut self,
         event: wire_weaver::lifecycle::Event,
@@ -987,7 +1057,7 @@ struct Scratch<'s> {
 enum Arrived<'m, K> {
     Nothing,
     /// Nothing, and only the action of the whole device goes on (SRV-118).
-    #[cfg_attr(not(feature = "lifecycle"), expect(dead_code, reason = "of the holds"))]
+    #[cfg_attr(not(any(feature = "lifecycle", feature = "tiny-holds")), expect(dead_code, reason = "of the holds"))]
     Device,
     /// A request of the session.
     Request(&'m [u8]),

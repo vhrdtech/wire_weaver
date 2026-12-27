@@ -548,6 +548,37 @@ impl<
     }
 }
 
+/// A [Server] whose Chorus node has a part in the bus's time on several CAN buses, from [Server::with_time_on].
+#[cfg(all(feature = "chorus", feature = "redundant"))]
+pub type ServerOnBuses<
+    'a,
+    Tx,
+    Rx,
+    C,
+    M,
+    const N: usize,
+    Q,
+    F,
+    const GROUPS: usize,
+    const SYNCS: usize,
+    const BYTES: usize,
+    const AT: usize,
+    D,
+    B,
+    R,
+    const BUSES: usize,
+    W,
+> = Server<
+    'a,
+    Tx,
+    Rx,
+    C,
+    M,
+    N,
+    Q,
+    crate::chorus::ChorusTimingOn<'a, F, GROUPS, SYNCS, BYTES, AT, D, B, R, BUSES, W>,
+>;
+
 #[cfg(feature = "chorus")]
 impl<
     'a,
@@ -610,16 +641,7 @@ impl<
         time: &'a mut ww_chorus::time::NodeTime<BUSES>,
         clock: B,
         buses: &'a crate::chorus::BusSyncs<R, BUSES, W>,
-    ) -> Server<
-        'a,
-        Tx,
-        Rx,
-        C,
-        M,
-        N,
-        Q,
-        crate::chorus::ChorusTimingOn<'a, F, GROUPS, SYNCS, BYTES, AT, D, B, R, BUSES, W>,
-    > {
+    ) -> ServerOnBuses<'a, Tx, Rx, C, M, N, Q, F, GROUPS, SYNCS, BYTES, AT, D, B, R, BUSES, W> {
         Server {
             link: self.link,
             out: self.out,

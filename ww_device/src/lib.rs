@@ -70,6 +70,8 @@ pub use link::{
     DeviceLink, DownReason, LinkConfig, LinkEvent, LinkTable, PeerMeta, PeerVersion, SendError,
     SessionEvent, SessionKey,
 };
+#[cfg(all(feature = "chorus", feature = "redundant"))]
+pub use server::ServerOnBuses;
 pub use server::{Clock, EmbassyClock, Ready, Server, Sink};
 pub use time::Instant;
 pub use transport::{

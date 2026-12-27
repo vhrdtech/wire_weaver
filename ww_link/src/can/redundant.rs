@@ -682,7 +682,8 @@ impl<const BUSES: usize, const FRAMES: usize, V: PassRule> CopyMatcher<BUSES, FR
     /// A frame that came at `at` waited in a queue while the one at `index` was passed on: it came more than a window
     /// before that one, further than a bus gets behind. Its count tells nothing then, the sender may have begun again.
     fn is_from_before(&self, index: usize, at: Instant) -> bool {
-        self.age(index, at) < -(self.window.micros as i32)
+        // ages wrap after 35 minutes: the full times tell first that it can be before any frame at all
+        at < self.newest && self.age(index, at) < -(self.window.micros as i32)
     }
 
     /// From the newest frame to the oldest: a copy is mostly one of the last.

@@ -484,6 +484,24 @@ fn a_frame_that_waited_while_a_later_one_was_passed_on_is_late() {
     }
 }
 
+/// Without timestamps a frame came at any time since the queue was last empty, here 40 minutes: it may be new.
+#[test]
+fn a_frame_read_after_a_long_stall_is_new() {
+    let mut copies = CopyMatcher::<2, 32>::new(WINDOW);
+    assert_eq!(take(&mut copies, A, 5, 1, 1000), AFTER_GAP);
+    let frame = CopyFrame {
+        bus: A,
+        id: id_of(5, Priority::NORMAL, 6),
+        extended: true,
+        data: &[1],
+    };
+    let at = CameAt {
+        earliest: us(1100),
+        latest: us(1000 + 40 * 60 * 1_000_000),
+    };
+    assert_eq!(copies.take(&frame, at), FIRST);
+}
+
 /// The other bus is behind: its frame 5 comes after frame 6 did on this one.
 #[test]
 fn a_frame_from_the_bus_ahead_is_new_though_it_came_first() {

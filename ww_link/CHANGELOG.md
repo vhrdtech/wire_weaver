@@ -51,6 +51,7 @@
 
 ### Fixes
 
+- `CopyMatcher` no longer drops new frames after a stall of over 35 minutes without timestamps (TR-49).
 - `CopyMatcher` drops a frame that waited in a queue while a later one of its sender was passed on (TR-49).
 - `Kind::Data1` and `Kind::Data2` are documented as reserved for a later use, not free for applications (a device drops them).
 

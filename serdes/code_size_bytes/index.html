@@ -15832,8 +15832,50 @@ used. <code>busgen</code> has ten such uses: three types, used in lists, in an <
 <h3 id="lists-decoded-twice">Lists decoded twice<a class="headerlink" href="#lists-decoded-twice" title="Permanent link">&para;</a></h3>
 <p>The decoder reads a <code>RefVec&lt;T&gt;</code> twice: when it decodes the parent, to find where the list ends, and again when the
 code walks it. Each <code>T</code> costs a <code>read::&lt;RefVec&lt;T&gt;&gt;</code> (130 to 140 bytes) and a <code>RefVecIter&lt;T&gt;::next</code> (75 to 125
-bytes). Encoding a <code>RefVec&lt;T&gt;</code> also contains the decoder of <code>T</code>, for its <code>Buf</code> variant (a list taken from another
-buffer). The optimizer removes that decoder only when it can prove the list is a slice.</p>
+bytes).</p>
+<p>Encoding a <code>RefVec&lt;T&gt;</code> contained the decoder of <code>T</code> too, for a list that was read from another buffer. A list that was
+read now carries a pointer to its decoder instead (SW-94), so a firmware that only serves lists links none. In bytes on
+<code>thumbv6m</code>, for a list of structs with a recursive enum in them:</p>
+<table>
+<thead>
+<tr>
+<th>case</th>
+<th>what it does</th>
+<th style="text-align: right;">before</th>
+<th style="text-align: right;">after</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>served_ser</code></td>
+<td>writes a list from flash</td>
+<td style="text-align: right;">5798</td>
+<td style="text-align: right;">3114</td>
+</tr>
+<tr>
+<td><code>served_de</code></td>
+<td>reads the list and walks it</td>
+<td style="text-align: right;">3584</td>
+<td style="text-align: right;">3652</td>
+</tr>
+<tr>
+<td><code>served_echo</code></td>
+<td>reads the list and writes it back</td>
+<td style="text-align: right;">6430</td>
+<td style="text-align: right;">5786</td>
+</tr>
+<tr>
+<td><code>boxed_de</code></td>
+<td>reads a value with a <code>RefBox</code>, never opens the box</td>
+<td style="text-align: right;">608</td>
+<td style="text-align: right;">608</td>
+</tr>
+</tbody>
+</table>
+<p>The pointer is four bytes of RAM in each <code>RefVec</code>. A list of plain numbers has no decoder to point at: its bytes are
+copied. So are those of a <code>RefBox</code> that was read, which has a size of its own and starts at a byte. It holds no pointer,
+because reading a <code>RefBox</code> doesn't decode it: a pointer would link a decoder that firmware which never opens the box
+doesn't have.</p>
 <h3 id="decode-only-encode-only">Decode only, encode only<a class="headerlink" href="#decode-only-encode-only" title="Permanent link">&para;</a></h3>
 <p>There is nothing to switch off: the linker keeps only what the code calls. <code>busgen_de</code> is 6.0 <abbr title="kilobyte">KB</abbr> and <code>busgen_ser</code>
 3.7 <abbr title="kilobyte">KB</abbr>, and neither contains the other's primitives.</p>
@@ -16252,7 +16294,7 @@ more:</p>
 </tr>
 </tbody>
 </table>
-<p>(<code>busgen_ser</code> grows because encoding a <code>RefVec&lt;RxFrame&gt;</code> contains its decoder, see
+<p>(<code>busgen_ser</code> grows because encoding a <code>RefVec&lt;RxFrame&gt;</code> contained its decoder at the time, see
 <a href="#lists-decoded-twice">Lists decoded twice</a>.)</p>
 <p><strong>The first error in types that mix latched and other fields</strong> (SW-41). Since step 3, a type with latched plain
 fields and fields read with <code>?</code> could return a later error instead of the first. Such fields are a list, a string, a
@@ -16930,7 +16972,7 @@ share of the image keeps the difference small. <code>examples_mcu/usb_stm32h725i
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798347676">wire_weaver 0.25.0 · 1a433fd · built 2026-12-27 05:01 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798361051">wire_weaver 0.26.0 · 4ec316b · built 2026-12-27 08:44 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

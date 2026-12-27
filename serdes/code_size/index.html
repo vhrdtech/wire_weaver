@@ -15260,6 +15260,14 @@ measures the images and never runs them.</p>
 <td>a struct with a <code>u16</code> and a <code>RefVec&lt;u16&gt;</code>, the list walked after decoding</td>
 </tr>
 <tr>
+<td><code>served_ser</code>, <code>served_de</code>, <code>served_echo</code></td>
+<td>a list of structs with a recursive enum in them: only written, only read, read and written back (SW-94)</td>
+</tr>
+<tr>
+<td><code>boxed_de</code>, <code>boxed_pass_de</code></td>
+<td>a value with a <code>RefBox</code> in it read, the box never opened (SW-94)</td>
+</tr>
+<tr>
 <td><code>bits_de</code>, <code>bits_ser</code></td>
 <td>a bit-packed struct: <code>U3</code>, <code>bool</code>, <code>U4</code>, <code>U12</code>, <code>I10</code>, <code>U20</code>, <code>U5</code>, <code>u8</code> (<code>Sample</code>, SW-38)</td>
 </tr>
@@ -15774,7 +15782,7 @@ the <code>busgen</code> cases have lists and keep it, smaller (step 5).</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798347676">wire_weaver 0.25.0 · 1a433fd · built 2026-12-27 05:01 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798361051">wire_weaver 0.26.0 · 4ec316b · built 2026-12-27 08:44 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

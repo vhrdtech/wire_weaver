@@ -16136,8 +16136,9 @@ above.</p>
 Back then, whenever a batch's worst case didn't fit the outbox's free room, the poll measured the batch first. It
 rebuilt each column of the batch into a scratch buffer and walked it, and the outbox walked its entries for every
 lookup.</p>
-<p>Now the poll writes a batch straight into the free room and measures it only when it doesn't fit. A measure counts
-from the store's arrays, and the outbox keeps its offsets.</p>
+<p>Now the poll writes a batch straight into the free room and never measures it. A column that doesn't fit is written
+again after the oldest waiting batch went. When none is left to drop, the batch is written with fewer rows. So the
+encoder is in flash once, without a second copy that only counts. The outbox keeps its offsets.</p>
 <p>In the profile on the Cortex-<abbr title="Arm Cortex-M4 with a floating-point unit">M4F</abbr> model, that poll takes 74.8 k instructions (104.8 k before SW-68, 207 k before
 API-52). The packed blocks and the delta code take 25.8 k. Before SW-68 they took 56.5 k, when one <code>put_bits</code> per
 residual was 29.3 k alone. Each column's framing and the scratch buffer around it take 11 k, and <code>memcpy</code> 5.8 k. The
@@ -16453,7 +16454,7 @@ streams, batched <a aria-describedby="vz-card-term-observe-c0590e" class="vz-ref
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798347676">wire_weaver 0.25.0 · 1a433fd · built 2026-12-27 05:01 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798361051">wire_weaver 0.26.0 · 4ec316b · built 2026-12-27 08:44 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

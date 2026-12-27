@@ -15293,6 +15293,8 @@ change the levels:</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">shown</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">ShownHolds</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="o">&amp;</span><span class="no">HOLDS</span><span class="p">);</span>
 </span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="n">shown</span><span class="p">.</span><span class="nf">set_levels</span><span class="p">(</span><span class="n">board</span><span class="p">.</span><span class="nf">levels</span><span class="p">());</span>
 </span></code></pre></div>
+<p>Both take a <code>SmallHolds</code> table too, which leaves out the holder's own values and the detailed report. What they show stays
+the same.</p>
 <p>To show only the last action, write <code>omit = ["lifecycle.holds", "lifecycle.choices"]</code>.</p>
 <h2 id="what-it-costs">What it costs<a class="headerlink" href="#what-it-costs" title="Permanent link">&para;</a></h2>
 <p>The sizes are for a Cortex-M0+ with one held level, an async server, and <code>opt-level = "z"</code> with link-time optimization.
@@ -15390,7 +15392,7 @@ choices, the settings store:</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798347676">wire_weaver 0.25.0 · 1a433fd · built 2026-12-27 05:01 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798361051">wire_weaver 0.26.0 · 4ec316b · built 2026-12-27 08:44 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

@@ -1,3 +1,7 @@
+# the stand-in is named as a member, so that the crate map (`layers.toml`) finds it
+[workspace]
+members = ["ww_indication_stand_in"]
+
 [package]
 name = "usb_fdcan_h725ig"
 license = "MIT"

@@ -1,5 +1,9 @@
 ## Unreleased
 
+### Fixes
+
+- An API crate nested inside another crate's directory finds its workspace.
+
 ### Breaking
 
 - `GenServerConfig` and `ServerScaffoldConfig` have a field `holds`; `true` keeps what they did (SRV-118).

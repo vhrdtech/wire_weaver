@@ -267,8 +267,8 @@ ww_trace_context = { version = "0.1.0", path = "./ww_trace_context", default-fea
 # examples and tests, not published
 alias_paths_api = { version = "0.1.0", path = "./tests/alias_paths_api" }
 alias_paths_types = { version = "0.1.0", path = "./tests/alias_paths_types" }
-arming_api = { version = "0.1.0", path = "./tests/arming_api", default-features = false }
 args_evolution_api = { version = "0.1.0", path = "./tests/args_evolution_api" }
+arming_api = { version = "0.1.0", path = "./tests/arming_api", default-features = false }
 array_of_streams_api = { version = "0.1.0", path = "./tests/array_of_streams_api" }
 array_vec_api = { version = "0.1.0", path = "./tests/array_vec_api" }
 bench_supply_api = { version = "1.0.0", path = "./examples/bench_supply_api" }

@@ -466,6 +466,46 @@ where
     copies.take(&frame, came(at))
 }
 
+/// A node that could not send left the frames of one bus unread. Then the sender began again with any count, and another
+/// bus brought its new frames first.
+#[test]
+fn a_frame_that_waited_while_a_later_one_was_passed_on_is_late() {
+    for later in [1_000_000, 1 << 31, (1 << 32) + 5] {
+        for old in 0..64 {
+            let mut copies = CopyMatcher::<2, 32>::new(WINDOW);
+            assert_eq!(take(&mut copies, B, 5, 1, later), AFTER_GAP);
+            let arrival = take(&mut copies, A, old, 2, 100);
+            assert!(
+                matches!(arrival, Arrival::Late | Arrival::Copy),
+                "{old} of {later}: {arrival:?}"
+            );
+            assert_eq!(take(&mut copies, B, 6, 1, later + 100), FIRST, "{old}");
+        }
+    }
+}
+
+/// The other bus is behind: its frame 5 comes after frame 6 did on this one.
+#[test]
+fn a_frame_from_the_bus_ahead_is_new_though_it_came_first() {
+    let mut copies = CopyMatcher::<2, 32>::new(WINDOW);
+    assert_eq!(take(&mut copies, B, 5, 1, 10_000), AFTER_GAP);
+    assert_eq!(take(&mut copies, A, 6, 1, 10_000 - 2077), FIRST);
+}
+
+#[test]
+fn a_vote_leaves_out_a_frame_that_waited() {
+    for old in 0..64 {
+        let mut copies = Voting::<Stop>::with_rule(WINDOW);
+        vote(&mut copies, B, 5, 1, 1_000_000);
+        assert_eq!(vote(&mut copies, C, 5, 1, 1_000_010), AFTER_GAP);
+        vote(&mut copies, A, old, 2, 100);
+        assert!(
+            !matches!(vote(&mut copies, C, old, 2, 110), Arrival::First { .. }),
+            "{old}"
+        );
+    }
+}
+
 #[test]
 fn two_equal_copies_outvote_the_third() {
     for wrong in [A, B, C] {

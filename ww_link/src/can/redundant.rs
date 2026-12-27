@@ -108,7 +108,8 @@ pub enum Arrival {
     Copy,
     /// The bus brought it twice (CAN's double reception): drop it.
     Repeat,
-    /// The first copy of a frame, after a later frame of its sender was passed on: drop it, the frame is lost.
+    /// The first copy of a frame, after a later frame of its sender was passed on: drop it, the frame is lost. By its
+    /// count, or because it came more than a window before that one and waited in a queue.
     Late,
     /// Too few copies agree so far: drop it, a later one may be passed on. Only with a [Majority].
     Waits,
@@ -228,6 +229,9 @@ mod rule {
     }
 }
 use rule::{Check, Passed as _};
+
+/// A frame that came this long before the newest one is late in any case, in microseconds. Ages are compared in 32 bits.
+const OLD_US: u64 = 1 << 30;
 
 /// What is known of one bus from its frames, see [CopyMatcher::health].
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
@@ -535,7 +539,7 @@ impl<const BUSES: usize, const FRAMES: usize, V: PassRule> CopyMatcher<BUSES, FR
         let key = frame.key();
         let found = match key {
             None => Found::First { gap: false },
-            Some(key) => self.find(key, frame.bus, at.earliest),
+            Some(key) => self.find(key, frame.bus, at),
         };
         FoundCopy { key, found }
     }
@@ -675,11 +679,25 @@ impl<const BUSES: usize, const FRAMES: usize, V: PassRule> CopyMatcher<BUSES, FR
         age * (FRAMES_BEHIND_MAX as u32) < frames * self.window.micros
     }
 
+    /// A frame that came at `at` waited in a queue while the one at `index` was passed on: it came more than a window
+    /// before that one, further than a bus gets behind. Its count tells nothing then, the sender may have begun again.
+    fn is_from_before(&self, index: usize, at: Instant) -> bool {
+        self.age(index, at) < -(self.window.micros as i32)
+    }
+
     /// From the newest frame to the oldest: a copy is mostly one of the last.
-    fn find(&self, key: Key, bus: usize, at: Instant) -> Found {
-        if V::VOTES {
-            return self.find_voted(key, bus, at);
+    fn find(&self, key: Key, bus: usize, came: CameAt) -> Found {
+        let before_newest = self
+            .newest
+            .as_micros()
+            .saturating_sub(came.latest.as_micros());
+        if before_newest > OLD_US {
+            return Found::Late;
         }
+        if V::VOTES {
+            return self.find_voted(key, bus, came);
+        }
+        let at = came.earliest;
         // the last frame of the stream, and the last one this bus brought
         let mut newest = None;
         let mut newest_here = None;
@@ -710,13 +728,14 @@ impl<const BUSES: usize, const FRAMES: usize, V: PassRule> CopyMatcher<BUSES, FR
             return Found::First { gap: true };
         };
         let last = self.keys[newest];
-        let late = match newest_here {
-            Some(here) => here.behind(key) < here.behind(last),
-            None => {
-                let behind = key.behind(last);
-                behind < COUNTS / 2 && self.is_too_early(behind, newest, at)
-            }
-        };
+        let late = self.is_from_before(newest, came.latest)
+            || match newest_here {
+                Some(here) => here.behind(key) < here.behind(last),
+                None => {
+                    let behind = key.behind(last);
+                    behind < COUNTS / 2 && self.is_too_early(behind, newest, at)
+                }
+            };
         if late {
             Found::Late
         } else {
@@ -745,7 +764,8 @@ impl<const BUSES: usize, const FRAMES: usize, V: PassRule> CopyMatcher<BUSES, FR
 
     /// [Self::find] with a [Majority]. Frames wait for copies, so they are not known in their order, and one is late
     /// only after a later one that was passed on.
-    fn find_voted(&self, key: Key, bus: usize, at: Instant) -> Found {
+    fn find_voted(&self, key: Key, bus: usize, came: CameAt) -> Found {
+        let at = came.earliest;
         // of the stream: the last frame that was passed on with its number, and one of the last that this bus brought
         let mut last: Option<(usize, u16)> = None;
         let mut here = None;
@@ -775,16 +795,17 @@ impl<const BUSES: usize, const FRAMES: usize, V: PassRule> CopyMatcher<BUSES, FR
         };
         let last = self.keys[index];
         // a frame half of the counts or more ahead is one from before
-        let is_late = match here {
-            Some(here) => {
-                let ahead = here.behind(last);
-                ahead < COUNTS / 2 && here.behind(key) < ahead
-            }
-            None => {
-                let behind = key.behind(last);
-                behind < COUNTS / 2 && self.is_too_early(behind, index, at)
-            }
-        };
+        let is_late = self.is_from_before(index, came.latest)
+            || match here {
+                Some(here) => {
+                    let ahead = here.behind(last);
+                    ahead < COUNTS / 2 && here.behind(key) < ahead
+                }
+                None => {
+                    let behind = key.behind(last);
+                    behind < COUNTS / 2 && self.is_too_early(behind, index, at)
+                }
+            };
         if is_late {
             Found::Late
         } else {

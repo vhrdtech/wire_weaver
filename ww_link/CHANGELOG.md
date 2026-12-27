@@ -51,6 +51,7 @@
 
 ### Fixes
 
+- `CopyMatcher` drops a frame that waited in a queue while a later one of its sender was passed on (TR-49).
 - `Kind::Data1` and `Kind::Data2` are documented as reserved for a later use, not free for applications (a device drops them).
 
 ### Breaking

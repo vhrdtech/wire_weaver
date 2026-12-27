@@ -14,7 +14,7 @@ use embassy_futures::select::{Either, Either4, select, select4};
 #[cfg(feature = "lifecycle")]
 use crate::link::earliest;
 #[cfg(feature = "lifecycle")]
-use embassy_futures::select::{Either3, select3};
+use core::task::Poll;
 use wire_weaver::{
     CallContext, ConnectionId, EventBuffer, EventWriter, MessageSink, Peer, Priority,
     SerializedEvent, WireWeaverAsyncApiBackend,
@@ -71,40 +71,67 @@ const LOOPBACK_TURN: core::time::Duration = core::time::Duration::from_millis(10
 #[cfg(feature = "lifecycle")]
 const SIGNS_MAX: u8 = 64;
 
+/// The medium didn't take a write: it failed, or a hold needed the server first.
+#[cfg(feature = "lifecycle")]
+struct NotWritten;
+
 /// A `write` to the medium. It fails when a hold needs the server before the medium took it (SRV-118): a host that no
-/// longer reads can't hold up the safe state.
+/// longer reads can't hold up the safe state. There is one of these for each kind of write, so all it decides is in
+/// [over_time].
 #[cfg(feature = "lifecycle")]
 async fn in_time<K: Copy + PartialEq, C: Clock, E, const N: usize>(
     link: &LinkTable<'_, K, N>,
     clock: &C,
     write: impl Future<Output = Result<(), E>>,
-) -> Result<(), Option<E>> {
-    let Some((holds, link)) = link.holds() else {
-        return write.await.map_err(Some);
-    };
-    let start = clock.now();
+) -> Result<(), NotWritten> {
+    let limit = link.holds().map(|(holds, link)| WriteLimit {
+        holds,
+        link,
+        start: clock.now(),
+    });
     let mut write = core::pin::pin!(write);
+    let mut over = core::pin::pin!(PollOutOfLine(over_time(limit, clock)));
+    let is_written = poll_fn(|cx| match write.as_mut().poll(cx) {
+        Poll::Ready(written) => Poll::Ready(written.is_ok()),
+        Poll::Pending => over.as_mut().poll(cx).map(|()| false),
+    })
+    .await;
+    if let Some(limit) = limit {
+        limit.holds.sent(limit.link, limit.start, clock.now());
+    }
+    if is_written { Ok(()) } else { Err(NotWritten) }
+}
+
+/// The holds that limit a write, and when it began.
+#[cfg(feature = "lifecycle")]
+#[derive(Clone, Copy)]
+struct WriteLimit {
+    holds: &'static dyn crate::lifecycle::HoldTable,
+    link: u32,
+    start: Instant,
+}
+
+/// Ends when a write has to be given up. One for all kinds of writes and all servers with the same clock.
+#[cfg(feature = "lifecycle")]
+async fn over_time<C: Clock>(limit: Option<WriteLimit>, clock: &C) {
+    let Some(WriteLimit { holds, link, start }) = limit else {
+        return pending().await;
+    };
     loop {
         let seen = holds.changes();
+        // asked again after a change: another server can have got a sign of life since
         let end = holds.write_end(link, start).at;
-        let over = async {
+        if end.is_some_and(|end| end <= clock.now()) {
+            return;
+        }
+        let timer = async {
             match end {
-                Some(end) => wait_until(clock, end).await,
+                Some(end) => clock.wait_until(end).await,
                 None => pending().await,
             }
         };
         let changed = poll_fn(|cx| holds.poll_changed(link, seen, cx));
-        if let Either3::First(written) = select3(write.as_mut(), over, changed).await {
-            holds.sent(link, start, clock.now());
-            return written.map_err(Some);
-        }
-        // asked again: another server can have got a sign of life since
-        let end = holds.write_end(link, start).at;
-        let now = clock.now();
-        if end.is_some_and(|end| end <= now) {
-            holds.sent(link, start, now);
-            return Err(None);
-        }
+        select(timer, changed).await;
     }
 }
 

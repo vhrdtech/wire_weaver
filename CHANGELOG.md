@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- **Breaking:** needs shrink_wrap b46d206 or later: firmware that only serves lists no longer links their decoder (SW-94).
 - A ring of observe cells in a `static` no longer takes its own size in flash (API-50). See `ww_stream`.
 - Firmware with `+batched` properties takes 2.9 to 7.7 KB less flash, same bytes sent (API-52). See `ww_stream`.
 

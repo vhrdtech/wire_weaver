@@ -15,6 +15,8 @@ pub mod call;
 mod call_context;
 mod context;
 mod disconnect_reason;
+#[doc(hidden)]
+pub mod encoded;
 #[cfg(feature = "std")]
 pub mod forward;
 #[cfg(feature = "std")]
@@ -46,6 +48,7 @@ pub use context::{
 };
 pub use disconnect_reason::DisconnectReason;
 pub use embassy_sync::blocking_mutex::raw::{CriticalSectionRawMutex, NoopRawMutex, RawMutex};
+pub use encoded::Encoded;
 pub use priority::Priority;
 pub use rpc::{Failure, GetResult, IntoOutput, RpcResult, SetResult, Unimplemented};
 pub use shrink_wrap;
@@ -68,6 +71,7 @@ use ww_version::FullVersion;
 /// Everything a server or client crate names: the runtime, and the API prelude of [ww_api] (the macros, the
 /// `shrink_wrap` prelude, `CommonError`, `FullVersion`), since handlers speak the API's vocabulary.
 pub mod prelude {
+    pub use crate::encoded::Encoded;
     pub use crate::rpc::GetResult::{GetError, Value};
     pub use crate::rpc::RpcResult::{Deferred, Ready};
     pub use crate::rpc::SetResult::{Set, SetError};

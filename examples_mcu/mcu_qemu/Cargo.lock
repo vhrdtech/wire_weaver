@@ -556,6 +556,7 @@ dependencies = [
  "staged_api",
  "static_cell",
  "wire_weaver",
+ "wire_weaver_core",
  "ww_chorus",
  "ww_client_core",
  "ww_client_server",

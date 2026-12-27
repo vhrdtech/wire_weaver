@@ -1,0 +1,28 @@
+[package]
+name = "encoded"
+version = "0.1.0"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Tests constant answers made by a build script (SRV-121) against the ordinary encoder"
+
+[dependencies]
+encoded_api = { workspace = true, features = ["std"] }
+wire_weaver = { workspace = true, features = ["std"] }
+ww_client_server = { workspace = true, features = ["std"] }
+ww_si = { workspace = true, features = ["std"] }
+
+[build-dependencies]
+encoded_api = { workspace = true, features = ["std"] }
+wire_weaver = { workspace = true, features = ["std"] }
+wire_weaver_core.workspace = true
+ww_si = { workspace = true, features = ["std"] }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["rt", "macros"] }
+
+[lints]
+workspace = true

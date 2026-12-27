@@ -1166,3 +1166,12 @@ pub enum SparseBits {
     Mid = 5,
     High = 31,
 }
+
+// `enumset` derives these two, so their wire hashes are written by hand: the bits of the set
+impl<L> wire_hash::WireHash<L> for Channel {
+    const WIRE_HASH: Option<u64> = wire_hash::named("A=0 B=1 C=2 D=3");
+}
+
+impl<L> wire_hash::WireHash<L> for SparseBits {
+    const WIRE_HASH: Option<u64> = wire_hash::named("Low=0 Mid=5 High=31");
+}

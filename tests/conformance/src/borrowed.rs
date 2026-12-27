@@ -7,6 +7,9 @@
 //! A shape case (TEST-37, [crate::shapes]) is also built from slices, as firmware builds a value: written, it must
 //! give the same bytes, and the golden bytes must read as it.
 //!
+//! Each value is also answered twice by the dispatcher, encoded and from bytes made at build time (SRV-121,
+//! [crate::constant]).
+//!
 //! The borrowed type of a case is found by the case's `type`: the property of `Conformance` (the table below has
 //! one line per property, and [missing_properties] fails when one is left out), or the Rust type of one outside the
 //! model. A type without a borrowed form is not listed, so its cases need a gap mark, as for any consumer.
@@ -94,6 +97,7 @@ macro_rules! round_trips {
         &[$(($name, |bytes| {
             let value = <$ty>::from_ww_bytes(bytes)?;
             crate::borrowed::check_boxed(bytes, &value);
+            crate::constant::check(&value);
             let mut buf = vec![0u8; bytes.len() * 2 + 64];
             Ok(value.to_ww_bytes(&mut buf).map(|b| b.to_vec()))
         }),)*]

@@ -455,6 +455,8 @@ book-budgets:
     just dispatch-budget > docs/generated/measured/dispatch.txt
     just detail-budget > docs/generated/measured/detail.txt
     git log -1 --format='commit %h of %cd' --date=format:'%-d %b %Y' > docs/generated/measured/detail_commit.txt
+    just answers-budget > docs/generated/measured/answers.txt
+    git log -1 --format='commit %h of %cd' --date=format:'%-d %b %Y' > docs/generated/measured/answers_commit.txt
     just staged-budget > docs/generated/measured/staged.txt
     git log -1 --format='commit %h of %cd' --date=format:'%-d %b %Y' > docs/generated/measured/staged_commit.txt
     just holds-budget > docs/generated/measured/holds.txt
@@ -563,6 +565,12 @@ dispatch-budget *args:
 [working-directory('examples_mcu/fw_budget')]
 detail-budget *args:
     cargo run -q --release -- --detail {{ args }}
+
+# A constant answer, a list of 16 structs with quantities, encoded on every call against bytes made at build time (SRV-121):
+# flash on Cortex-M0+ at `fw-z` and `fw-3`, sync and `use_async`
+[working-directory('examples_mcu/fw_budget')]
+answers-budget *args:
+    cargo run -q --release -- --answers {{ args }}
 
 # Staged properties, a commit and requests at a shared time (API-66) on Cortex-M0+ at `fw-z` and `fw-3`: flash, and the
 # instructions and stack of each step through the link, under QEMU; `--qemu-host HOST` runs QEMU there

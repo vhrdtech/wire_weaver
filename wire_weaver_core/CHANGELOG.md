@@ -7,6 +7,7 @@
 ### Features
 
 - The API model accepts `custom_wire_hash`, a directive of shrink_wrap types it has no use for (SRV-121).
+- `encode_answers!` writes constant answers in a build script; `const_model = "NAME=encoded"` serves a `const` item from them (SRV-121).
 - Servers with `holds = false` have no table and no `lifecycle_gate`, and get `write_start_values` (SRV-118).
 - `SourceNotes::full_enums`: the enums marked `#[full_enum("reason")]`; one without a reason is an error (EVO-115).
 - Each level of a generated server has a key made of its names; two levels with one key don't compile (SRV-118).

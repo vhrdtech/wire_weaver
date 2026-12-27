@@ -10,6 +10,7 @@
 pub mod borrowed;
 pub mod c;
 pub mod codec;
+pub mod constant;
 pub mod corpus;
 pub mod coverage;
 pub mod derive;

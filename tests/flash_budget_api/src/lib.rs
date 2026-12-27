@@ -24,6 +24,8 @@
 //!   samples and with `observe_samples = false` (SRV-56), what that switch saves and what the `Batched` slots cost.
 //! - [Outputs1] / [Outputs5] and [Held1] / [Held5] (SRV-118): levels with one output, without a declaration and with a
 //!   hold and a safe value: what holds cost once, what each level adds, and that no declaration costs nothing.
+//! - [Capable] (SRV-121): [Base] and a call that answers a list of structs with quantities, encoded on every call and from
+//!   bytes made at build time.
 //! - [Board3] / [HeldBoard3] (SRV-118): three such levels in an API that also observes and streams, for two servers.
 //!
 //! Every resource of the first four kinds uses the same types, so their serdes is paid once, in [BaseOnly]: the
@@ -32,6 +34,9 @@
 #![cfg_attr(not(feature = "std"), no_std)]
 
 use ww_api::prelude::*;
+use ww_si::prefix::{Milli, Nano, One};
+use ww_si::units::{Hertz, Sample, Second, Volt};
+use ww_si::{Fixed, IndexFrom1, Range};
 
 /// Resources of one kind the larger of a pair of roots has more than the smaller one.
 pub const EXTRA: u32 = 8;
@@ -771,6 +776,37 @@ pub trait Keyed {
     property!(ro item[]: Code);
     keyed!(item by Code);
 }
+
+/// [Base] and a call whose answer never changes, a list of structs with quantities (SRV-121).
+#[ww_api_root]
+#[effect(read)]
+pub trait Capable {
+    ww_impl!(base: Base);
+    /// What the converter and its channels can do.
+    fn capabilities() -> Capabilities<'i>;
+}
+
+/// The answer of [Capable].
+#[derive_shrink_wrap(derive(Debug, Clone, PartialEq))]
+pub struct Capabilities<'i> {
+    pub sample_rate_max: Fixed<Hertz, One, u32>,
+    pub sampling_times: RefVec<'i, Fixed<Second, Nano, u32>>,
+    pub channels: RefVec<'i, ChannelCapability<'i>>,
+}
+
+/// One channel of [Capabilities].
+#[derive_shrink_wrap(derive(Debug, Clone, PartialEq))]
+pub struct ChannelCapability<'i> {
+    pub input: Input,
+    pub pin: &'i str,
+    pub full_scale: FullScale,
+    pub differential_with: Option<Input>,
+}
+
+/// An input of the converter, from 1.
+pub type Input = IndexFrom1<Sample, u8, Range<1, 20>>;
+/// The highest voltage a channel reads.
+pub type FullScale = Fixed<Volt, Milli, u16, Range<0, 5000>>;
 
 /// Who holds the resource in [RefuseTyped]: the typed detail of its refusal (API-80).
 #[derive_shrink_wrap(

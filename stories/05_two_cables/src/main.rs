@@ -1,4 +1,4 @@
-//! The ground tool of story 05: it fires the burn wires while the cables break, and prints what happened.
+//! Story 05: the rover's computer fires the burn wires while the cables break, and prints what happened.
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     // the simulated buses move tokio's clock themselves

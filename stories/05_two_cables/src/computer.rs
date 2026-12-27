@@ -1,4 +1,4 @@
-//! The ground side: the generated client, and the PC's controllers on all buses as one interface.
+//! The rover's computer: the generated client, and its controllers on all buses as one interface.
 
 use std::io;
 
@@ -28,12 +28,12 @@ impl WwClient for AvionicsClient {
 
 mod api_client {
     wire_weaver::ww_codegen!(
-        crate::Avionics for crate::ground::AvionicsClient,
+        crate::Avionics for crate::computer::AvionicsClient,
         client = "std_client",
     );
 }
 
-/// The PC's CAN buses as the one [CanInterface] a `CanBus` takes. [run_cables] moves the frames.
+/// The computer's CAN buses as the one [CanInterface] a `CanBus` takes. [run_cables] moves the frames.
 pub(crate) struct CablePort {
     out: mpsc::Sender<CanFrame>,
     received: Mutex<mpsc::Receiver<CanFrame>>,

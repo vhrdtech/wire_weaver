@@ -1,4 +1,4 @@
-//! The run of the story: the buses, the board, the ground side, and a cut in the middle of a command on each cable.
+//! The run of the story: the buses, the board, the rover's computer, and a cut in the middle of a command on each cable.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -11,8 +11,8 @@ use wire_weaver_client::can::{CanBus, CanBusConfig};
 use ww_link::can::CanNodeId;
 
 use crate::BurnWire;
+use crate::computer::{AvionicsClient, cable_port, run_cables};
 use crate::device::{Board, cables, serve};
-use crate::ground::{AvionicsClient, cable_port, run_cables};
 
 /// What happened, for the test and the printout.
 #[derive(Debug)]
@@ -57,7 +57,7 @@ async fn mission<const CABLES: usize>() -> Result<Report<CABLES>, wire_weaver_cl
         _ => first.beside(BusConfig::classic(BitRate::M1)),
     });
     let board_nodes = buses.each_ref().map(controller);
-    let ground_nodes = buses.each_ref().map(controller);
+    let computer_nodes = buses.each_ref().map(controller);
 
     let own = CanNodeId::new(16).expect("a node id");
     let can = cables(&board_nodes, &first);
@@ -69,7 +69,7 @@ async fn mission<const CABLES: usize>() -> Result<Report<CABLES>, wire_weaver_cl
     let _device = tokio::task::spawn_local(device);
 
     let (port, ends) = cable_port();
-    let _ground = tokio::task::spawn_local(run_cables(ground_nodes, first.clone(), ends));
+    let _computer = tokio::task::spawn_local(run_cables(computer_nodes, first.clone(), ends));
     let name = format!("two_cables {CABLES}");
     let _bus = CanBus::attach(&name, port, CanBusConfig::new()).expect("a new bus name");
     let avionics = AvionicsClient::config(|c| c.can(&name, own))

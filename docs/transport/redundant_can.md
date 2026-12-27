@@ -58,9 +58,13 @@ Each bus is a complete CAN bus of its own:
 
 All buses run at the same bit rate and with the same frame type, classic CAN or CAN FD. The library has one setting
 for all buses, so they cannot differ by mistake. A node has the same node id on every bus, and two boards with one node
-id on any bus are a conflict.
+id on one bus are a conflict. Two boards with one id on different buses never hear each other, so no node can report
+that conflict.
 
 A node that is on one bus only works with redundant nodes, over that bus. It gets no protection from a break.
+
+The redundant buses end at your boards. A PC sees one bus: it joins one of the buses directly, or it reaches all of
+them through a board that is on all of them.
 
 ## Setting up a node
 
@@ -96,12 +100,26 @@ A send waits for room on each bus that works, at most for the send timeout of 10
 Frames are taken back while the receiving half is polled, which a waiting server does. When a [[handler]] can run
 longer than a window, run `RedundantCan::run` in a task of its own.
 
-## Setting up a PC
+## Voting with three buses
 
-On a PC, a redundant bus is made of two or more CAN buses, one channel per bus. Join their names with `+`. Each part is
-a full [bus name](can.md#host-side), so `can0+can1` names two SocketCAN interfaces, and `ww call --can can0+can1:16`
-reaches node 16 over both. [Several channels as one bus](can.md#several-channels-as-one-bus) explains what a PC does
-differently from a node, which interfaces can be channels, and how to read the health of each channel.
+With three buses, a node can wait until two copies agree before it passes a frame on. This protects against a
+controller that sends or stores wrong bytes with a correct checksum of the bus. Call
+`RedundantCan::split_voting` instead of `split`, and name the rule as its first type parameter:
+
+| Rule | With one bus left |
+|---|---|
+| `Majority<GoOn>` | The node believes that bus. The frames of about two copy windows are lost before the others count as gone |
+| `Majority<Stop>` | The node passes no frame on |
+
+With two buses left, both copies have to agree. Only the receiving node votes, and `split` costs nothing more for it.
+Voting has limits:
+
+- A frame waits for the second bus, normally for about the time of one frame.
+- A frame is lost when no two copies are equal.
+- A frame is lost when only one bus brings it, as from a node that is on one bus only.
+- A frame is lost when the copy that decides comes after a later frame of the same sender was passed on.
+- Frames of other protocols have no count, so each copy is passed on.
+- The copies of a time sync differ by design. They wait for a second copy, but their bytes are not compared.
 
 ## What happens in a fault
 
@@ -125,6 +143,17 @@ Mbit/s. After that the sender skips it.
 A bus that works again joins in by itself. It first gets one frame for trial, and only after the other buses sent every
 frame that it missed. It therefore never overtakes them.
 
+## Time on several buses
+
+A node on several buses follows the Chorus time leader through every bus that works, and can be the leader itself.
+Its `RedundantCan` and its server share a `BusSyncs` for that: pass it to `RedundantCan::with_own_bytes` and to
+`with_time_on`, with a `NodeTime::on_buses`. Each sync tells when the one before it started on its own bus, so the
+copies differ from bus to bus.
+
+A leader can be on some of the buses only, or lose one. A node on several buses that follows it then passes its time
+on to a bus that has other nodes but no leader, one quality worse than the leader's. It does so after the same wait as
+a takeover.
+
 ## Watching the buses
 
 `RedundantCan::health` returns a `BusHealth` for every bus. A fault that the other bus hides shows here, so a node
@@ -146,7 +175,7 @@ should report it.
 
 | What | Cost |
 |---|---|
-| Two buses, on a Cortex-M0+ at `fw-z` | 9.9 KB of flash and 0.9 KB of RAM |
+| Two buses, on a Cortex-M0+ at `fw-z` | 8.2 KB of flash and 0.9 KB of RAM |
 | One bus, without redundant CAN | Nothing |
 | A frame on the bus | No byte more |
 
@@ -171,10 +200,9 @@ between two answers was 11 ms.
   delivered out of order.
 - A session survives as long as one bus works. With all of them gone, the caller cannot know whether a call without an
   answer ran.
-- A node on several buses follows the time leader through every bus that works, and can be the leader itself. Its
-  `RedundantCan` and its server share a `BusSyncs` for that (`with_own_bytes`, `with_time_on`). The copies of a time
-  sync differ from bus to bus, so they are not compared.
+- Two time leaders of the same quality on different buses, each with its own source of time, both stay. The two
+  times differ by what the two sources do.
 - Only the async server and client of `ww_device` run on it, not the blocking server.
-- With three buses, the first copy is passed on. There is no majority vote.
+- With two buses, or without voting, the first copy is passed on, also when the copies differ.
 - A sender with a wrong program sends the same wrong frame on every bus. Redundant CAN protects against broken buses,
   not against broken nodes.

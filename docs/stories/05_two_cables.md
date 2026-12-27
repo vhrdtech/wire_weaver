@@ -49,7 +49,10 @@ The server then runs on its two halves as it would run on one controller:
 
 ## A cable breaks during a command
 
-The ground tool makes the call as usual, while the program cuts a cable 50 µs after the start. The frame is still on the
+The rover's computer is on both cables too, and it makes the calls. The program on your PC simulates both boards. A
+real PC would see one bus: it joins one cable, or it reaches both through a board such as this computer.
+
+The computer makes the call as usual, while the program cuts a cable 50 µs after the start. The frame is still on the
 wire at that moment.
 
 ```rust
@@ -69,5 +72,5 @@ The test in `stories/05_two_cables/tests/it/main.rs` runs the same story with tw
 
 ## What it costs
 
-Two buses take 9.9 KB of flash and 0.9 KB of RAM more on a Cortex-M0+ at `fw-z`, and every frame is handled once per
+Two buses take 8.2 KB of flash and 0.9 KB of RAM more on a Cortex-M0+ at `fw-z`, and every frame is handled once per
 bus. A board on one cable pays nothing.

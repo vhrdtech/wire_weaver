@@ -1,0 +1,23 @@
+[package]
+name = "redundant_can"
+version = "0.1.0"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Tests redundant CAN (TR-49): nodes on two and three simulated buses that break, stall and come back"
+
+[dev-dependencies]
+critical-section = { workspace = true, features = ["std"] }
+embassy-futures.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "sync", "time", "test-util"] }
+wire_weaver = { workspace = true, features = ["std"] }
+ww_can_sim = { workspace = true, features = ["ww_device"] }
+ww_device = { workspace = true, features = ["redundant"] }
+ww_framer.workspace = true
+ww_link.workspace = true
+
+[lints]
+workspace = true

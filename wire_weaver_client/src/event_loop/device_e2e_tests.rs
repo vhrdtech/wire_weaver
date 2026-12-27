@@ -331,6 +331,17 @@ pub(crate) async fn serve_with<Rx: ww_device::MessageRx<Key: ww_device::SessionK
     rx: Rx,
     events_tx: mpsc::UnboundedSender<LinkEvent>,
 ) {
+    serve_backend(config, tx, rx, events_tx, Echo).await;
+}
+
+/// [serve_with] with another backend than [Echo].
+pub(crate) async fn serve_backend<Rx: ww_device::MessageRx<Key: ww_device::SessionKey>>(
+    config: LinkConfig<'static>,
+    tx: impl ww_device::MessageTx<Key = Rx::Key>,
+    rx: Rx,
+    events_tx: mpsc::UnboundedSender<LinkEvent>,
+    mut backend: impl WireWeaverAsyncApiBackend<Medium = ()>,
+) {
     // a reply as big as the largest request fits, e.g. a loopback echo
     let mut scratch = [0u8; DEV_MAX_MESSAGE];
     let mut event_scratch = [0u8; 512];
@@ -342,7 +353,6 @@ pub(crate) async fn serve_with<Rx: ww_device::MessageRx<Key: ww_device::SessionK
         &mut scratch,
         &mut event_scratch,
     );
-    let mut backend = Echo;
     loop {
         // user loop: anything else could be selected on here
         let ready = server.wait().await;

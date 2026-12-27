@@ -4290,6 +4290,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "redundant_can"
+version = "0.1.0"
+dependencies = [
+ "critical-section",
+ "embassy-futures",
+ "tokio",
+ "wire_weaver",
+ "ww_can_sim",
+ "ww_device",
+ "ww_framer",
+ "ww_link",
+]
+
+[[package]]
 name = "ref-cast"
 version = "1.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"

@@ -19,6 +19,12 @@ short = "The first 8 bytes of the SHA-256 of an API's introspection data without
 chapter = "../api/introspection/"
 
 [[term]]
+name = "arming"
+forms = ["armings"]
+short = "The time in which one program is in charge of a trait level through the trait `Arming`: when its pings stop, the device writes the level's safe values by itself."
+chapter = "../advanced/arming/"
+
+[[term]]
 name = "API model"
 short = "The encoding of requests and events that every generated server and client speaks, defined by `ww_client_server`; its version travels in `DeviceInfo`, and a new major version of it breaks every API."
 chapter = "../evolution/versions/"

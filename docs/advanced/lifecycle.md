@@ -510,18 +510,19 @@ images: the first column is flash, the second static memory.
 --8<-- "docs/generated/measured/holds_commit.txt"
 
 ```console
---8<-- "docs/generated/measured/holds.txt:2:19"
+--8<-- "docs/generated/measured/holds.txt:2:27"
 ```
 
 ??? note "At `fw-3`"
 
     ```console
-    --8<-- "docs/generated/measured/holds.txt:21:38"
+    --8<-- "docs/generated/measured/holds.txt:29:54"
     ```
 
 The first row is a firmware that has the feature `lifecycle` on and declares no level. Leave the feature off there, and
 it adds 0 bytes. The first level brings the code that keeps the table, takes the requests and runs the actions, so it
-costs by far the most. A second async server adds its own share: each one has to give up a write when a hold ends.
+costs by far the most. A second async server adds its own share: each one has to give up a write when a hold ends. The
+rows with the trait `Arming` are for [the other way](arming.md) to protect a level.
 
 ### A small table
 
@@ -550,8 +551,8 @@ A small firmware can serve an API with such levels and take no holds at all. It 
 ```
 
 - It has no table, no `lifecycle_gate`, and doesn't need the feature `lifecycle`.
-- A level with an optional hold is open, and its checks cost nothing. The last row above is
-  below zero because the handlers of the closed levels are left out too.
+- A level with an optional hold is open, and its checks cost nothing. The row `holds = false`
+  above is below zero because the handlers of the closed levels are left out too.
 - A level that requires a hold stays closed: the device refuses everything there that would need one. It still answers
   reads.
 - `take` is refused with `OperationNotSupported` at every level, and `ww lifecycle show` says that the device knows no

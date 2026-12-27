@@ -2530,3 +2530,284 @@ fn pins_refresh_errors_without_a_snapshot() {
     let err = pins::refresh(c.path(), None, false, false, &cache).unwrap_err();
     has_all(&err, &["no such snapshot to refresh"]);
 }
+
+/// `enum Kind` with `ww_repr = repr`, a unit variant `K<n>` for each of `numbers`, then the lines of `rest`.
+fn kind_enum(repr: &str, numbers: impl IntoIterator<Item = u32>, rest: &str) -> String {
+    let variants: String = numbers
+        .into_iter()
+        .map(|n| format!("    K{n} = {n},\n"))
+        .collect();
+    format!("#[derive_shrink_wrap(ww_repr = {repr})]\npub enum Kind {{\n{variants}{rest}}}\n")
+}
+
+/// Those of `messages` about an enum's numbers: an added variant is also told to have no `#[since]`.
+fn about_numbers(messages: &[String]) -> Vec<String> {
+    messages
+        .iter()
+        .filter(|m| m.starts_with("enum `"))
+        .cloned()
+        .collect()
+}
+
+/// What the check of `new` at 0.2.0 against the snapshot of `old` at 0.1.0 says about an enum's numbers: warnings
+/// and notes.
+fn last_number_said(name: &str, old: &str, new: &str) -> (Vec<String>, Vec<String>) {
+    let c = TestCrate::new(name);
+    c.write("0.1.0", old).save();
+    c.write("0.2.0", new);
+    let (outcome, _) = check(c.path(), false);
+    let Outcome::Compared(compared) = outcome else {
+        panic!("nothing compared: {outcome}");
+    };
+    let report = &compared.report;
+    (
+        about_numbers(&report.warnings),
+        about_numbers(&report.notes),
+    )
+}
+
+const NOTHING: (Vec<String>, Vec<String>) = (vec![], vec![]);
+
+/// EVO-115: a variant that takes the last number of a fixed-width enum is warned about, for each width.
+#[test]
+fn last_number_taken_is_warned() {
+    for (repr, last) in [("u1", 1), ("nib", 15), ("u4", 15), ("u8", 255)] {
+        let old = kind_enum(repr, 0..last, "");
+        let new = kind_enum(repr, 0..=last, "");
+        let (warnings, notes) = last_number_said(&format!("last-number-{repr}"), &old, &new);
+        assert_eq!(warnings.len(), 1, "{repr}: {warnings:?}");
+        for expected in [
+            "enum `Kind`".to_string(),
+            format!("gives {last}, the last number of its `ww_repr = {repr}`"),
+            format!("to `K{last}`"),
+            "can never get another variant".to_string(),
+            "`Extended` variant".to_string(),
+            "widen `Kind`".to_string(),
+            "#[full_enum(\"reason\")]".to_string(),
+        ] {
+            assert!(
+                warnings[0].contains(&expected),
+                "'{expected}' not in: {}",
+                warnings[0]
+            );
+        }
+        assert!(notes.is_empty(), "{repr}: {notes:?}");
+    }
+}
+
+/// The last number taken while lower ones are free: the warning says how many.
+#[test]
+fn last_number_taken_above_free_ones_counts_them() {
+    let old = kind_enum("u4", 0..2, "");
+    let new = kind_enum("u4", [0, 1, 15], "");
+    let (warnings, _) = last_number_said("last-number-gap", &old, &new);
+    assert_eq!(warnings.len(), 1, "{warnings:?}");
+    assert!(
+        warnings[0].contains("the 13 numbers still free below"),
+        "{warnings:?}"
+    );
+}
+
+/// The snapshot has the last number already, so it is too late to say anything, also when another variant is added.
+#[test]
+fn last_number_in_the_snapshot_is_not_reported() {
+    let full = kind_enum("u4", 0..16, "");
+    assert_eq!(last_number_said("last-number-old", &full, &full), NOTHING);
+    let old = kind_enum("u4", (0..14).chain([15]), "");
+    assert_eq!(last_number_said("last-number-fill", &old, &full), NOTHING);
+    // the same enum under another name
+    let renamed = format!("#[moved_from(crate::Kind)]\n{full}").replace("enum Kind", "enum Mode");
+    assert_eq!(
+        last_number_said("last-number-renamed", &full, &renamed),
+        NOTHING
+    );
+}
+
+/// The last number may go to a variant that carries an enum that grows itself, whatever its name.
+#[test]
+fn a_last_variant_that_grows_is_not_reported() {
+    let old = kind_enum("u4", 0..15, "");
+    let more = "#[derive_shrink_wrap(ww_repr = unib32)]\npub enum More { A }\n";
+    let narrow = "#[derive_shrink_wrap(ww_repr = u4)]\npub enum More { A, B }\n";
+    let lazy = kind_enum("u4", 0..15, "    Extended { op: RefBox<'i, More> } = 15,\n")
+        .replace("enum Kind", "enum Kind<'i>");
+    let cases = [
+        kind_enum("u4", 0..15, "    Extended(More) = 15,\n") + more,
+        kind_enum("u4", 0..15, "    Extended(More) = 15,\n") + narrow,
+        kind_enum("u4", 0..15, "    Rest { more: More } = 15,\n") + more,
+        lazy + more,
+    ];
+    for (i, new) in cases.iter().enumerate() {
+        let said = last_number_said(&format!("last-number-extended-{i}"), &old, new);
+        assert_eq!(said, NOTHING, "{new}");
+    }
+}
+
+/// A variant that is only named `Extended`, or carries what can't grow either, is warned about.
+#[test]
+fn an_extended_variant_that_cannot_grow_is_warned() {
+    let old = kind_enum("u4", 0..15, "");
+    let unit = kind_enum("u4", 0..15, "    Extended = 15,\n");
+    let number = kind_enum("u4", 0..15, "    Extended(u8) = 15,\n");
+    let carrying = kind_enum("u4", 0..15, "    Extended(More) = 15,\n");
+    let closed =
+        "#[derive_shrink_wrap(ww_repr = unib32, no_future_version)]\npub enum More { A }\n";
+    let full = "#[derive_shrink_wrap(ww_repr = u1)]\npub enum More { A, B }\n";
+    let cases = [
+        (unit, false),
+        (number, false),
+        (carrying.clone() + closed, true),
+        (carrying + full, true),
+    ];
+    for (i, (new, names_the_carried)) in cases.iter().enumerate() {
+        let (warnings, _) = last_number_said(&format!("last-number-stuck-{i}"), &old, new);
+        assert_eq!(warnings.len(), 1, "{new}: {warnings:?}");
+        assert_eq!(
+            warnings[0].contains("`More`, which `Extended` carries, can't grow itself"),
+            *names_the_carried,
+            "{warnings:?}"
+        );
+    }
+}
+
+/// A catch-all takes no number, and a unib32 enum has no last one.
+#[test]
+fn catch_all_and_unib32_are_not_reported() {
+    let catch_all = "    #[future_version]\n    Unknown(u32),\n";
+    let old = kind_enum("u4, final_structure", 0..11, catch_all);
+    let new = kind_enum("u4, final_structure", 0..12, catch_all);
+    assert_eq!(
+        last_number_said("last-number-catch-all", &old, &new),
+        NOTHING
+    );
+    let old = kind_enum("unib32", 0..15, "");
+    let new = kind_enum("unib32", 0..16, "");
+    assert_eq!(last_number_said("last-number-unib32", &old, &new), NOTHING);
+}
+
+/// `#[full_enum("reason")]` silences the warning and leaves the verdict as it is.
+#[test]
+fn an_enum_full_on_purpose_is_not_reported() {
+    let old = kind_enum("u4", 0..15, "");
+    let new = kind_enum("u4", 0..16, "");
+    let marked = format!("#[full_enum(\"one per hexadecimal digit\")]\n{new}");
+    let c = TestCrate::new("last-number-full-enum");
+    c.write("0.1.0", &old).save();
+    c.write("0.2.0", &new);
+    let (warned, verdict) = check(c.path(), false);
+    assert!(warned.to_string().contains("#[full_enum(\"reason\")]"));
+    c.write("0.2.0", &marked);
+    let (silent, same_verdict) = check(c.path(), false);
+    assert!(!silent.to_string().contains("full_enum"), "{silent}");
+    assert_eq!(verdict, same_verdict, "the warning is not in the verdict");
+}
+
+/// `#[full_enum]` without a reason is an error of the check, as it is one of the compiler.
+#[test]
+fn a_full_enum_without_a_reason_is_an_error() {
+    let new = kind_enum("u1", 0..2, "");
+    let c = TestCrate::new("last-number-no-reason");
+    for attr in ["#[full_enum]", "#[full_enum()]", "#[full_enum(\"\")]"] {
+        c.write("0.1.0", &format!("{attr}\n{new}"));
+        let e = Check::new(c.path()).run().unwrap_err();
+        assert!(e.contains("Kind"), "{attr}: {e}");
+        assert!(e.contains("expected #[full_enum("), "{attr}: {e}");
+    }
+}
+
+/// An enum that is new as a whole is warned about only when all its numbers are taken and it has three bits or
+/// more, with or without a snapshot of the crate.
+#[test]
+fn a_new_enum_is_warned_from_three_bits_on() {
+    let old = "#[derive_shrink_wrap]\npub struct Status { pub on: bool }\n";
+    for (repr, numbers, warned) in [
+        ("u1", vec![0, 1], false),
+        ("u2", vec![0, 1, 2, 3], false),
+        ("u3", (0..8).collect(), true),
+        ("u3", vec![0, 7], false),
+        ("nib", (0..16).collect(), true),
+        ("nib", (0..15).collect(), false),
+    ] {
+        let name = format!("last-number-new-{repr}-{}", numbers.len());
+        let new = kind_enum(repr, numbers, "");
+        let (warnings, notes) = last_number_said(&name, old, &format!("{old}{new}"));
+        assert_eq!(warnings.len(), usize::from(warned), "{name}: {warnings:?}");
+        assert!(notes.is_empty(), "{name}: {notes:?}");
+
+        let c = TestCrate::new(&format!("{name}-first"));
+        c.write("0.1.0", &new);
+        let (outcome, verdict) = check(c.path(), false);
+        assert!(matches!(outcome, Outcome::NoSnapshot(_)), "{outcome}");
+        assert!(verdict.is_ok(), "{verdict:?}");
+        let warnings = about_numbers(outcome.warnings());
+        assert_eq!(warnings.len(), usize::from(warned), "{name}: {warnings:?}");
+    }
+}
+
+/// Few numbers left are noted when the change took one: at most an eighth of them.
+#[test]
+fn few_numbers_left_are_noted() {
+    let with = |count| kind_enum("u4", 0..count, "");
+    assert_eq!(
+        last_number_said("few-left-three", &with(12), &with(13)),
+        NOTHING
+    );
+    let (warnings, notes) = last_number_said("few-left-two", &with(13), &with(14));
+    assert!(warnings.is_empty(), "{warnings:?}");
+    assert_eq!(notes.len(), 1, "{notes:?}");
+    assert!(
+        notes[0].contains("2 of the 16 numbers") && notes[0].contains("after `K13`"),
+        "{notes:?}"
+    );
+    // nothing taken by this change
+    assert_eq!(
+        last_number_said("few-left-same", &with(14), &with(14)),
+        NOTHING
+    );
+    // three of four taken: no hint for u2
+    let old = kind_enum("u2", 0..2, "");
+    let new = kind_enum("u2", 0..3, "");
+    assert_eq!(last_number_said("few-left-u2", &old, &new), NOTHING);
+}
+
+/// With `require_current` the snapshot of the version worked on has the number already: the previous version's
+/// decides.
+#[test]
+fn last_number_is_warned_with_the_current_snapshot_saved() {
+    let c = TestCrate::new("last-number-current");
+    c.write("0.1.0", &kind_enum("u4", 0..15, "")).save();
+    c.write("0.2.0", &kind_enum("u4", 0..16, "")).save();
+    let outcome = Check::new(c.path()).require_current(true).run().unwrap();
+    let Outcome::Compared(compared) = &outcome else {
+        panic!("nothing compared: {outcome}");
+    };
+    let warnings = about_numbers(&compared.report.warnings);
+    assert_eq!(warnings.len(), 1, "{warnings:?}");
+}
+
+/// A crate with several API roots says it on the root that reaches the enum.
+#[test]
+fn last_number_is_warned_on_its_root() {
+    let api = "#[ww_api_root]\n#[effect(edit)]\npub trait Api {\n    fn set(kind: Kind);\n}\n";
+    let other = "#[ww_api_root]\n#[effect(edit)]\npub trait Api {\n    fn stop();\n}\n";
+    let old = format!("{api}{}", kind_enum("u4", 0..15, ""));
+    let new = format!("{api}{}", kind_enum("u4", 0..16, ""));
+    let c = TestCrate::new("last-number-roots");
+    let roots = [("wire_v1::Api", "w1.0"), ("wire_v2::Api", "w2.0")];
+    c.write_roots("0.1.0", &roots, &[("wire_v1", other), ("wire_v2", &old)]);
+    Check::new(c.path()).save(false).unwrap();
+    c.write_roots("0.2.0", &roots, &[("wire_v1", other), ("wire_v2", &new)]);
+    let (outcome, _) = check(c.path(), false);
+    let Outcome::Roots(roots) = &outcome else {
+        panic!("not a crate with roots: {outcome}");
+    };
+    let counts: Vec<usize> = roots
+        .roots
+        .iter()
+        .map(|root| match &root.outcome {
+            Outcome::Compared(c) => about_numbers(&c.report.warnings).len(),
+            other => panic!("nothing compared: {other}"),
+        })
+        .collect();
+    assert_eq!(counts, [0, 1], "{outcome}");
+}

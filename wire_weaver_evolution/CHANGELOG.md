@@ -82,6 +82,8 @@
 
 ### Features
 
+- A warning when a variant takes the last number of a fixed-width enum, unless it carries an enum that grows (EVO-115).
+- A note when at most an eighth of an enum's numbers is left; `#[full_enum("reason")]` silences both (EVO-115).
 - Changes of `#[lifecycle]` and `#[safe]` are reported, as compatible (API-85).
 - A role's `liveliness!` added, changed or removed is compatible, and listed (CBUS-10).
 - `Rule::Bus`: a bus API's groups and sync points are only appended, never changed (CBUS-1).

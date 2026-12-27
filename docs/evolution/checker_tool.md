@@ -134,6 +134,12 @@ the bare attribute silences every argument, and `#[no_unit_hint(poll_hz)]` only 
 are `#[no_unit_hint = "reason"]` and `#[no_unit_hint(poll_hz = "reason")]`. Under `--strict`, a bare attribute fails the
 check: writing the reason is a second look at whether a unit fits after all.
 
+## Enums that run out of numbers
+
+The checker warns when a new variant takes the last number of an enum with a fixed-width `ww_repr`, and adds a note when
+few numbers are left. Neither affects the verdict. [The last number of an enum](rules.md#the-last-number-of-an-enum)
+shows how to keep such an enum open, and how `#[full_enum("reason")]` silences both.
+
 ## Limitations
 
 * The checker sees only what is saved. Keep a [[snapshot]] of every released version in `api_snapshots/`.

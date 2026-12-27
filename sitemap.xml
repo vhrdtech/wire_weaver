@@ -7,6 +7,9 @@
         <loc>https://ww.vhrd.tech/advanced/</loc>
       </url>
       <url>
+        <loc>https://ww.vhrd.tech/advanced/arming/</loc>
+      </url>
+      <url>
         <loc>https://ww.vhrd.tech/advanced/batched_streams/</loc>
       </url>
       <url>
@@ -1126,6 +1129,12 @@
         <loc>https://ww.vhrd.tech/std_library/ww_version/</loc>
       </url>
       <url>
+        <loc>https://ww.vhrd.tech/stories/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/stories/05_two_cables/</loc>
+      </url>
+      <url>
         <loc>https://ww.vhrd.tech/tapes/</loc>
       </url>
       <url>
@@ -1139,6 +1148,9 @@
       </url>
       <url>
         <loc>https://ww.vhrd.tech/transport/overview/</loc>
+      </url>
+      <url>
+        <loc>https://ww.vhrd.tech/transport/redundant_can/</loc>
       </url>
       <url>
         <loc>https://ww.vhrd.tech/transport/rtt/</loc>

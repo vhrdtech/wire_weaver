@@ -19,7 +19,7 @@
         <link rel="prev" href="../uart/">
       
       
-        <link rel="next" href="../simulated_can/">
+        <link rel="next" href="../redundant_can/">
       
       
         
@@ -262,6 +262,8 @@
       
         
           
+        
+      
         
       
         
@@ -765,6 +767,8 @@
       
         
           
+        
+      
         
       
         
@@ -2759,6 +2763,126 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_11" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_11" id="__nav_2_11_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Stories
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_11_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_11">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Stories
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../stories/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Stories
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../stories/05_two_cables/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Story 05: two cables
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -4213,6 +4337,8 @@
       
         
       
+        
+      
     
     
     
@@ -4761,6 +4887,33 @@
     
   
   When the host goes away
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/arming/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Arming a level through a trait
 
     
   </span>
@@ -8229,6 +8382,8 @@
       
         
       
+        
+      
     
     
     
@@ -8883,6 +9038,33 @@
   
 </nav>
       
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../redundant_can/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Redundant CAN
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -15826,6 +16008,8 @@
       
         
       
+        
+      
     
     
     
@@ -15880,6 +16064,8 @@ the node's 7-bit address on the bus (TR-6). Requests and replies are the same <c
 on the link's data channels: requests on Data0, and what the node sends on Data2. The bus link of <code>ww_link</code> carries them
 in <abbr title="Controller Area Network">CAN</abbr> frames. Several hosts and nodes can share one bus, and so can other protocols such as Cyphal. Two nodes can also
 call each other: <a href="../../advanced/link_layer/#who-sent-a-message">every message tells its direction</a>.</p>
+<p>A node can also be on two or three buses at once, so that a broken bus fails no call: see
+<a href="../redundant_can/">Redundant <abbr title="Controller Area Network">CAN</abbr></a>.</p>
 <p>Node ids run from 1 to 63. A host is node 63 unless it is configured otherwise, so that nodes can number from 1.</p>
 <h2 id="the-frames-of-a-call">The frames of a call<a class="headerlink" href="#the-frames-of-a-call" title="Permanent link">&para;</a></h2>
 <p>This is a call of a method with a <code>u16</code> argument, its reply, and one item of a counted stream of <code>u16</code>. The host
@@ -16038,7 +16224,7 @@ urgent message of one frame passes a split one.</p>
 </tr>
 <tr>
 <td>The stack frame of <code>McanTx::send</code></td>
-<td>104 B</td>
+<td>136 B</td>
 </tr>
 <tr>
 <td>The count table, in RAM</td>
@@ -16192,6 +16378,14 @@ after a long one the node is back within about 200 ms. In a test with 18 shorts 
 54 times with these waits, and about 4000 times when it returned at once.</p>
 <p>A firmware sets other waits with <code>McanCan::with_bus_off_recovery</code>, and reads how often the controller went bus-off with
 <code>McanCan::take_bus_offs</code>. A count that keeps growing points to the wiring.</p>
+<p>The frames that wait in the controller at that moment stay there and go out when it is back. On a single bus that is the
+better choice: a message that lost a frame in its middle ends its session. A frame can be late by the whole wait
+that way. If the server sends more meanwhile and finds no room for 100 ms, the driver drops the waiting frames and the
+send fails.</p>
+<p>When one of two redundant buses goes bus-off, late frames do harm instead. The other bus delivered them already, and a
+receiver would take a late copy for a new frame. <code>McanCan::split_redundant</code>, behind the crate's <code>redundant</code> feature,
+therefore gives halves for that use: the interrupt drops all waiting frames as soon as the controller goes bus-off.
+<a href="../redundant_can/">Redundant <abbr title="Controller Area Network">CAN</abbr></a> explains the whole setup.</p>
 <h2 id="discovery">Discovery<a class="headerlink" href="#discovery" title="Permanent link">&para;</a></h2>
 <p>Discovery (CBUS-2) gives a bus plug-and-play node ids, a list of the nodes that are there, and a way to change the
 node id and bit rate of any node from the host. It runs on the link's second data channel (Data1), as
@@ -16550,26 +16744,26 @@ envelope is not decoded. On a Cortex-M0+ at <code>fw-z</code>, discovery adds ab
 memory to the joint board of <a href="../../api/chorus/#what-it-costs">Chorus</a>. A heartbeat costs about 2,600 instructions.</p>
 <p>Discovery reads every message before the node does, so each step of the board costs about 900 instructions more.
 The figures below come from the same program as those of Chorus, with discovery added:</p>
-<div class="language-console highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="go">with discovery:</span>
-</span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="go">static memory, NodeDiscovery                       280 B</span>
-</span><span id="__span-10-3"><a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a><span class="go">static memory, Node                                136 B</span>
-</span><span id="__span-10-4"><a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a><span class="go">static memory, Node, four requests at a time       520 B</span>
-</span><span id="__span-10-5"><a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a><span class="go">static memory, the session of a host               312 B</span>
-</span><span id="__span-10-6"><a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a><span class="go">through the link:                               instr.   stack</span>
-</span><span id="__span-10-7"><a id="__codelineno-10-7" name="__codelineno-10-7" href="#__codelineno-10-7"></a><span class="go">call to all, no reply                             8053    2448 B</span>
-</span><span id="__span-10-8"><a id="__codelineno-10-8" name="__codelineno-10-8" href="#__codelineno-10-8"></a><span class="go">call to the board, reply                         10093    2448 B</span>
-</span><span id="__span-10-9"><a id="__codelineno-10-9" name="__codelineno-10-9" href="#__codelineno-10-9"></a><span class="go">read to all, reply                                9881    2448 B</span>
-</span><span id="__span-10-10"><a id="__codelineno-10-10" name="__codelineno-10-10" href="#__codelineno-10-10"></a><span class="go">read to all of a role it lacks                    3470    2088 B</span>
-</span><span id="__span-10-11"><a id="__codelineno-10-11" name="__codelineno-10-11" href="#__codelineno-10-11"></a><span class="go">read to the board of a role it lacks              4587    2088 B</span>
-</span><span id="__span-10-12"><a id="__codelineno-10-12" name="__codelineno-10-12" href="#__codelineno-10-12"></a><span class="go">sync, nothing staged                             11457    2448 B</span>
-</span><span id="__span-10-13"><a id="__codelineno-10-13" name="__codelineno-10-13" href="#__codelineno-10-13"></a><span class="go">write to each of its leg, staged                  7844    2448 B</span>
-</span><span id="__span-10-14"><a id="__codelineno-10-14" name="__codelineno-10-14" href="#__codelineno-10-14"></a><span class="go">sync of one property                             11642    2448 B</span>
-</span><span id="__span-10-15"><a id="__codelineno-10-15" name="__codelineno-10-15" href="#__codelineno-10-15"></a><span class="go">call at a time, arrives                          10211    2224 B</span>
-</span><span id="__span-10-16"><a id="__codelineno-10-16" name="__codelineno-10-16" href="#__codelineno-10-16"></a><span class="go">call at a time, runs                              4904    2448 B</span>
-</span><span id="__span-10-17"><a id="__codelineno-10-17" name="__codelineno-10-17" href="#__codelineno-10-17"></a><span class="go">wait, nothing to do                                458    1632 B</span>
-</span><span id="__span-10-18"><a id="__codelineno-10-18" name="__codelineno-10-18" href="#__codelineno-10-18"></a><span class="go">heartbeat                                         2630    2160 B</span>
-</span><span id="__span-10-19"><a id="__codelineno-10-19" name="__codelineno-10-19" href="#__codelineno-10-19"></a><span class="go">roll call, the node waits                         3025    2088 B</span>
-</span><span id="__span-10-20"><a id="__codelineno-10-20" name="__codelineno-10-20" href="#__codelineno-10-20"></a><span class="go">roll call, the node answers                      16938    2280 B</span>
+<div class="language-console highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="go">static memory, the session of a host               312 B</span>
+</span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="go">through the link:                               instr.   stack</span>
+</span><span id="__span-10-3"><a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a><span class="go">call to all, no reply                             7075    2328 B</span>
+</span><span id="__span-10-4"><a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a><span class="go">call to the board, reply                          9037    2328 B</span>
+</span><span id="__span-10-5"><a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a><span class="go">read to all, reply                                8890    2328 B</span>
+</span><span id="__span-10-6"><a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a><span class="go">read to all of a role it lacks                    2490    1912 B</span>
+</span><span id="__span-10-7"><a id="__codelineno-10-7" name="__codelineno-10-7" href="#__codelineno-10-7"></a><span class="go">read to the board of a role it lacks              3576    1952 B</span>
+</span><span id="__span-10-8"><a id="__codelineno-10-8" name="__codelineno-10-8" href="#__codelineno-10-8"></a><span class="go">sync, nothing staged                             10760    2328 B</span>
+</span><span id="__span-10-9"><a id="__codelineno-10-9" name="__codelineno-10-9" href="#__codelineno-10-9"></a><span class="go">write to each of its leg, staged                  7125    2328 B</span>
+</span><span id="__span-10-10"><a id="__codelineno-10-10" name="__codelineno-10-10" href="#__codelineno-10-10"></a><span class="go">sync of one property                             10945    2328 B</span>
+</span><span id="__span-10-11"><a id="__codelineno-10-11" name="__codelineno-10-11" href="#__codelineno-10-11"></a><span class="go">call at a time, arrives                           8812    2088 B</span>
+</span><span id="__span-10-12"><a id="__codelineno-10-12" name="__codelineno-10-12" href="#__codelineno-10-12"></a><span class="go">call at a time, runs                              4511    2328 B</span>
+</span><span id="__span-10-13"><a id="__codelineno-10-13" name="__codelineno-10-13" href="#__codelineno-10-13"></a><span class="go">wait, nothing to do                                398    1632 B</span>
+</span><span id="__span-10-14"><a id="__codelineno-10-14" name="__codelineno-10-14" href="#__codelineno-10-14"></a><span class="go">with discovery:</span>
+</span><span id="__span-10-15"><a id="__codelineno-10-15" name="__codelineno-10-15" href="#__codelineno-10-15"></a><span class="go">static memory, NodeDiscovery                       280 B</span>
+</span><span id="__span-10-16"><a id="__codelineno-10-16" name="__codelineno-10-16" href="#__codelineno-10-16"></a><span class="go">static memory, Node                                136 B</span>
+</span><span id="__span-10-17"><a id="__codelineno-10-17" name="__codelineno-10-17" href="#__codelineno-10-17"></a><span class="go">static memory, Node, four requests at a time       520 B</span>
+</span><span id="__span-10-18"><a id="__codelineno-10-18" name="__codelineno-10-18" href="#__codelineno-10-18"></a><span class="go">static memory, the session of a host               312 B</span>
+</span><span id="__span-10-19"><a id="__codelineno-10-19" name="__codelineno-10-19" href="#__codelineno-10-19"></a><span class="go">through the link:                               instr.   stack</span>
+</span><span id="__span-10-20"><a id="__codelineno-10-20" name="__codelineno-10-20" href="#__codelineno-10-20"></a><span class="go">call to all, no reply                             8066    2464 B</span>
 </span></code></pre></div>
 <h3 id="discovery-host-side">Host side<a class="headerlink" href="#discovery-host-side" title="Permanent link">&para;</a></h3>
 <p><code>wire_weaver_client::can::discovery::BusDiscovery</code> runs discovery on a <code>CanBus</code>, from the host's own node id:</p>
@@ -16802,26 +16996,26 @@ takes it off for a node far from the leader.</p>
 <h3 id="what-it-costs_1">What it costs<a class="headerlink" href="#what-it-costs_1" title="Permanent link">&para;</a></h3>
 <p>At <code>fw-z</code>, the bus's time adds about 10.9 <abbr title="kilobyte">KB</abbr> of flash and 856 bytes of static memory to the joint board. A sync that
 steers the clock costs about 33,000 instructions, and the other steps cost about 300 more than without it:</p>
-<div class="language-console highlight"><pre><span></span><code><span id="__span-14-1"><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="go">with the bus&#39;s time:</span>
-</span><span id="__span-14-2"><a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a><span class="go">static memory, Node                                136 B</span>
-</span><span id="__span-14-3"><a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a><span class="go">static memory, Node, four requests at a time       520 B</span>
-</span><span id="__span-14-4"><a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a><span class="go">static memory, the session of a host               312 B</span>
-</span><span id="__span-14-5"><a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a><span class="go">static memory, NodeTime                            856 B</span>
-</span><span id="__span-14-6"><a id="__codelineno-14-6" name="__codelineno-14-6" href="#__codelineno-14-6"></a><span class="go">through the link:                               instr.   stack</span>
-</span><span id="__span-14-7"><a id="__codelineno-14-7" name="__codelineno-14-7" href="#__codelineno-14-7"></a><span class="go">call to all, no reply                             7326    2344 B</span>
-</span><span id="__span-14-8"><a id="__codelineno-14-8" name="__codelineno-14-8" href="#__codelineno-14-8"></a><span class="go">call to the board, reply                          9284    2344 B</span>
-</span><span id="__span-14-9"><a id="__codelineno-14-9" name="__codelineno-14-9" href="#__codelineno-14-9"></a><span class="go">read to all, reply                                9130    2344 B</span>
-</span><span id="__span-14-10"><a id="__codelineno-14-10" name="__codelineno-14-10" href="#__codelineno-14-10"></a><span class="go">read to all of a role it lacks                    2756    1944 B</span>
-</span><span id="__span-14-11"><a id="__codelineno-14-11" name="__codelineno-14-11" href="#__codelineno-14-11"></a><span class="go">read to the board of a role it lacks              3838    1984 B</span>
-</span><span id="__span-14-12"><a id="__codelineno-14-12" name="__codelineno-14-12" href="#__codelineno-14-12"></a><span class="go">sync, nothing staged                             10961    2344 B</span>
-</span><span id="__span-14-13"><a id="__codelineno-14-13" name="__codelineno-14-13" href="#__codelineno-14-13"></a><span class="go">write to each of its leg, staged                  7375    2344 B</span>
-</span><span id="__span-14-14"><a id="__codelineno-14-14" name="__codelineno-14-14" href="#__codelineno-14-14"></a><span class="go">sync of one property                             11146    2344 B</span>
-</span><span id="__span-14-15"><a id="__codelineno-14-15" name="__codelineno-14-15" href="#__codelineno-14-15"></a><span class="go">call at a time, arrives                           9032    2120 B</span>
-</span><span id="__span-14-16"><a id="__codelineno-14-16" name="__codelineno-14-16" href="#__codelineno-14-16"></a><span class="go">call at a time, runs                              4737    2344 B</span>
-</span><span id="__span-14-17"><a id="__codelineno-14-17" name="__codelineno-14-17" href="#__codelineno-14-17"></a><span class="go">wait, nothing to do                                460    1632 B</span>
-</span><span id="__span-14-18"><a id="__codelineno-14-18" name="__codelineno-14-18" href="#__codelineno-14-18"></a><span class="go">time sync, the first                              2831    2052 B</span>
-</span><span id="__span-14-19"><a id="__codelineno-14-19" name="__codelineno-14-19" href="#__codelineno-14-19"></a><span class="go">time sync, steers the clock                      32677    2576 B</span>
-</span><span id="__span-14-20"><a id="__codelineno-14-20" name="__codelineno-14-20" href="#__codelineno-14-20"></a><span class="go">time sync, sent as the leader                     6056    2112 B</span>
+<div class="language-console highlight"><pre><span></span><code><span id="__span-14-1"><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="go">call to the board, reply                         10106    2464 B</span>
+</span><span id="__span-14-2"><a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a><span class="go">read to all, reply                                9906    2464 B</span>
+</span><span id="__span-14-3"><a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a><span class="go">read to all of a role it lacks                    3469    2092 B</span>
+</span><span id="__span-14-4"><a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a><span class="go">read to the board of a role it lacks              4586    2092 B</span>
+</span><span id="__span-14-5"><a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a><span class="go">sync, nothing staged                             11518    2464 B</span>
+</span><span id="__span-14-6"><a id="__codelineno-14-6" name="__codelineno-14-6" href="#__codelineno-14-6"></a><span class="go">write to each of its leg, staged                  7870    2464 B</span>
+</span><span id="__span-14-7"><a id="__codelineno-14-7" name="__codelineno-14-7" href="#__codelineno-14-7"></a><span class="go">sync of one property                             11703    2464 B</span>
+</span><span id="__span-14-8"><a id="__codelineno-14-8" name="__codelineno-14-8" href="#__codelineno-14-8"></a><span class="go">call at a time, arrives                          10210    2224 B</span>
+</span><span id="__span-14-9"><a id="__codelineno-14-9" name="__codelineno-14-9" href="#__codelineno-14-9"></a><span class="go">call at a time, runs                              4917    2464 B</span>
+</span><span id="__span-14-10"><a id="__codelineno-14-10" name="__codelineno-14-10" href="#__codelineno-14-10"></a><span class="go">wait, nothing to do                                458    1632 B</span>
+</span><span id="__span-14-11"><a id="__codelineno-14-11" name="__codelineno-14-11" href="#__codelineno-14-11"></a><span class="go">heartbeat                                         2627    2168 B</span>
+</span><span id="__span-14-12"><a id="__codelineno-14-12" name="__codelineno-14-12" href="#__codelineno-14-12"></a><span class="go">roll call, the node waits                         3024    2092 B</span>
+</span><span id="__span-14-13"><a id="__codelineno-14-13" name="__codelineno-14-13" href="#__codelineno-14-13"></a><span class="go">roll call, the node answers                      16943    2284 B</span>
+</span><span id="__span-14-14"><a id="__codelineno-14-14" name="__codelineno-14-14" href="#__codelineno-14-14"></a><span class="go">with the bus&#39;s time:</span>
+</span><span id="__span-14-15"><a id="__codelineno-14-15" name="__codelineno-14-15" href="#__codelineno-14-15"></a><span class="go">static memory, Node                                136 B</span>
+</span><span id="__span-14-16"><a id="__codelineno-14-16" name="__codelineno-14-16" href="#__codelineno-14-16"></a><span class="go">static memory, Node, four requests at a time       520 B</span>
+</span><span id="__span-14-17"><a id="__codelineno-14-17" name="__codelineno-14-17" href="#__codelineno-14-17"></a><span class="go">static memory, the session of a host               312 B</span>
+</span><span id="__span-14-18"><a id="__codelineno-14-18" name="__codelineno-14-18" href="#__codelineno-14-18"></a><span class="go">static memory, NodeTime                            896 B</span>
+</span><span id="__span-14-19"><a id="__codelineno-14-19" name="__codelineno-14-19" href="#__codelineno-14-19"></a><span class="go">through the link:                               instr.   stack</span>
+</span><span id="__span-14-20"><a id="__codelineno-14-20" name="__codelineno-14-20" href="#__codelineno-14-20"></a><span class="go">call to all, no reply                             7347    2384 B</span>
 </span></code></pre></div>
 <h3 id="on-the-host">On the host<a class="headerlink" href="#on-the-host" title="Permanent link">&para;</a></h3>
 <p><code>wire_weaver_client::can::time::BusTime</code> makes the host a leader of a <code>CanBus</code>:</p>
@@ -16961,13 +17155,13 @@ covers what the simulation leaves out:</p>
         
         
           
-          <a href="../simulated_can/" class="md-footer__link md-footer__link--next" aria-label="Next: Simulated CAN bus">
+          <a href="../redundant_can/" class="md-footer__link md-footer__link--next" aria-label="Next: Redundant CAN">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                Simulated CAN bus
+                Redundant CAN
               </div>
             </div>
             <div class="md-footer__button md-icon">
@@ -16993,7 +17187,7 @@ covers what the simulation leaves out:</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798361051">wire_weaver 0.26.0 · 4ec316b · built 2026-12-27 08:44 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798384314">wire_weaver 0.27.0 · 6e1cb38 · built 2026-12-27 15:11 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

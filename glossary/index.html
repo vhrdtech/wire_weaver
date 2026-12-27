@@ -282,6 +282,8 @@
       
         
       
+        
+      
     
     
     
@@ -765,6 +767,8 @@
       
         
           
+        
+      
         
       
         
@@ -2759,6 +2763,126 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_11" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_11" id="__nav_2_11_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Stories
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_11_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_11">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Stories
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../stories/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Stories
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../stories/05_two_cables/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Story 05: two cables
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -4205,6 +4329,8 @@
       
         
       
+        
+      
     
     
     
@@ -4750,6 +4876,33 @@
     
   
   When the host goes away
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../advanced/arming/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Arming a level through a trait
 
     
   </span>
@@ -8201,6 +8354,8 @@
       
         
       
+        
+      
     
     
     
@@ -8449,6 +8604,33 @@
     
   
   CAN
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../transport/redundant_can/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Redundant CAN
 
     
   </span>
@@ -14996,6 +15178,8 @@ links here; "More" leads to the chapter that explains it.</p>
 
 <p class="vz-gloss" id="term-arbitration"><strong>arbitration</strong>: How a CAN bus decides between nodes that start to send at the same time: the frame with the lowest identifier goes on, and the others wait for the next free bus. <a href="../../transport/simulated_can/">More</a></p>
 
+<p class="vz-gloss" id="term-arming"><strong>arming</strong>: The time in which one program is in charge of a trait level through the trait <code>Arming</code>: when its pings stop, the device writes the level's safe values by itself. <a href="../../advanced/arming/">More</a></p>
+
 <p class="vz-gloss" id="term-array"><strong>array</strong>: An item of an API trait marked <code>[]</code>, such as <code>channel[]</code>: one resource per index, with the valid indices decided by the device at run time. <a href="../../basic/channels/">More</a></p>
 
 <p class="vz-gloss" id="term-attachment"><strong>attachment</strong>: A handle to one trait on one device, with its crate, version and name, that host code takes instead of the device. <a href="../../nomicon/attachments/">More</a></p>
@@ -15051,6 +15235,8 @@ links here; "More" leads to the chapter that explains it.</p>
 <p class="vz-gloss" id="term-connection"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down. <a href="../../basic/connection_loss/">More</a></p>
 
 <p class="vz-gloss" id="term-constant"><strong>constant</strong>: An item declared with <code>const</code> in an API trait: a value that stays the same while the firmware runs, which a host reads once per connection. <a href="../../api/constants/">More</a></p>
+
+<p class="vz-gloss" id="term-copy-window"><strong>copy window</strong>: How late a copy of a frame may come on a redundant CAN bus: the time that the 31 shortest frames take. <a href="../../transport/redundant_can/#how-copies-are-told-apart">More</a></p>
 
 <p class="vz-gloss" id="term-counted-stream"><strong>counted stream</strong>: A stream whose items carry positions, so that the host learns exactly how many items it missed and where; the device keeps nothing. <a href="../../advanced/lossless/">More</a></p>
 
@@ -15239,6 +15425,8 @@ links here; "More" leads to the chapter that explains it.</p>
 <p class="vz-gloss" id="term-recorder-marker"><strong>recorder marker</strong>: A single moment in the log of a recorder that you want to find again, such as a button press. <a href="../../std_library/ww_recorder/">More</a></p>
 
 <p class="vz-gloss" id="term-recording"><strong>recording</strong>: A labelled span of the log of a recorder. <a href="../../std_library/ww_recorder/">More</a></p>
+
+<p class="vz-gloss" id="term-redundant-can"><strong>redundant CAN</strong>: A node on two or three CAN buses that sends every frame on all of them, while a receiver takes the first copy and drops the others. <a href="../../transport/redundant_can/">More</a></p>
 
 <p class="vz-gloss" id="term-reliable-stream"><strong>reliable stream</strong>: A counted stream whose device keeps each item in a store until the host confirms it, and sends it again after a loss or a reconnect. <a href="../../advanced/lossless/">More</a></p>
 
@@ -15437,7 +15625,7 @@ links here; "More" leads to the chapter that explains it.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798361051">wire_weaver 0.26.0 · 4ec316b · built 2026-12-27 08:44 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798384314">wire_weaver 0.27.0 · 6e1cb38 · built 2026-12-27 15:11 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

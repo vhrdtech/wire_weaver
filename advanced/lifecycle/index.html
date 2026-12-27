@@ -19,7 +19,7 @@
         <link rel="prev" href="../staged/">
       
       
-        <link rel="next" href="../../api/metadata/">
+        <link rel="next" href="../arming/">
       
       
         
@@ -262,6 +262,8 @@
       
         
           
+        
+      
         
       
         
@@ -765,6 +767,8 @@
       
         
           
+        
+      
         
       
         
@@ -2759,6 +2763,126 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_11" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_11" id="__nav_2_11_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Stories
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_11_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_11">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Stories
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../stories/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Stories
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../stories/05_two_cables/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Story 05: two cables
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -4215,6 +4339,8 @@
       
         
       
+        
+      
     
     
     
@@ -5122,6 +5248,33 @@
   
 </nav>
       
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../arming/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Arming a level through a trait
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -8581,6 +8734,8 @@
       
         
       
+        
+      
     
     
     
@@ -8832,6 +8987,33 @@
     
   
   CAN
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../transport/redundant_can/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Redundant CAN
 
     
   </span>
@@ -15740,6 +15922,8 @@
       
         
       
+        
+      
     
     
     
@@ -15794,7 +15978,7 @@ and stays on. That is often what you want: a tool that sets a voltage and exits 
 a motor or a heater it is not.</p>
 <p>This page shows how a program tells a device that it is in charge, and how the device acts by itself when that program
 is gone. The author of a firmware declares what is safe, and the author of a host program asks for the protection.</p>
-<p>The example is the bench supply. Its API is <a aria-describedby="vz-card-file-examples-bench-supply-api-src-lib-rs-7ba48e" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-bench-supply-api-src-lib-rs-7ba48e" href="https://github.com/vhrdtech/wire_weaver/blob/4ec316bdb267db388a1904778957ed613e9b3e58/examples/bench_supply_api/src/lib.rs"><code>examples/bench_supply_api/src/lib.rs</code></a>, and its simulated device and
+<p>The example is the bench supply. Its API is <a aria-describedby="vz-card-file-examples-bench-supply-api-src-lib-rs-7ba48e" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-bench-supply-api-src-lib-rs-7ba48e" href="https://github.com/vhrdtech/wire_weaver/blob/6e1cb385b3a746598248a780ed7cb147e348cd00/examples/bench_supply_api/src/lib.rs"><code>examples/bench_supply_api/src/lib.rs</code></a>, and its simulated device and
 host programs are in <code>examples/bench_supply</code>.</p>
 <h2 id="what-a-hold-is">What a hold is<a class="headerlink" href="#what-a-hold-is" title="Permanent link">&para;</a></h2>
 <p>A program that is in charge of a <a aria-describedby="vz-card-term-trait-level-ca4846" class="vz-ref vz-term" data-vz-card="vz-card-term-trait-level-ca4846" href="/glossary/#term-trait-level">trait level</a> takes a <strong><a aria-describedby="vz-card-term-hold-593cd8" class="vz-ref vz-term" data-vz-card="vz-card-term-hold-593cd8" href="/glossary/#term-hold">hold</a></strong> on it. It then gives the device a <strong>sign of
@@ -16134,7 +16318,7 @@ people, and <code>limit</code>, the longest time that the steps may take:</p>
 </span><span id="__span-9-8"><a id="__codelineno-9-8" name="__codelineno-9-8" href="#__codelineno-9-8"></a><span class="w">    </span><span class="fm">property!</span><span class="p">(</span><span class="n">rw</span><span class="w"> </span><span class="n">enabled</span><span class="p">:</span><span class="w"> </span><span class="kt">bool</span><span class="p">);</span>
 </span><span id="__span-9-9"><a id="__codelineno-9-9" name="__codelineno-9-9" href="#__codelineno-9-9"></a><span class="p">}</span>
 </span></code></pre></div>
-<p>The driver then implements <a aria-describedby="vz-card-item-wire-weaver-lifecycle-lifecycle-wire-weaver-f02a08" class="vz-ref vz-code" data-vz-card="vz-card-item-wire-weaver-lifecycle-lifecycle-wire-weaver-f02a08" href="https://github.com/vhrdtech/wire_weaver/blob/4ec316bdb267db388a1904778957ed613e9b3e58/wire_weaver/src/lifecycle.rs#L69-L85"><code>wire_weaver::lifecycle::Lifecycle</code></a>. Only <code>on_host_lost</code> has to be written, because the
+<p>The driver then implements <a aria-describedby="vz-card-item-wire-weaver-lifecycle-lifecycle-wire-weaver-f02a08" class="vz-ref vz-code" data-vz-card="vz-card-item-wire-weaver-lifecycle-lifecycle-wire-weaver-f02a08" href="https://github.com/vhrdtech/wire_weaver/blob/6e1cb385b3a746598248a780ed7cb147e348cd00/wire_weaver/src/lifecycle.rs#L69-L85"><code>wire_weaver::lifecycle::Lifecycle</code></a>. Only <code>on_host_lost</code> has to be written, because the
 other events fall back to it. The start is the exception: it takes no steps.</p>
 <div class="language-rust highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="sd">/// Brings the motor to a stop before its bridge goes off.</span>
 </span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="cp">#[derive(Default)]</span>
@@ -16260,7 +16444,7 @@ goes out: the device refuses it where the hold is required, and takes it where i
 <div class="language-sh highlight"><pre><span></span><code><span id="__span-17-1"><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a>cargo<span class="w"> </span>run<span class="w"> </span>-p<span class="w"> </span>bench_supply<span class="w"> </span>--example<span class="w"> </span>bench_supply_sim
 </span><span id="__span-17-2"><a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a>python<span class="w"> </span>examples/bench_supply_py/hold.py
 </span></code></pre></div>
-<p>The test <a aria-describedby="vz-card-file-examples-bench-supply-py-tests-test-hold-py-e5b525" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-bench-supply-py-tests-test-hold-py-e5b525" href="https://github.com/vhrdtech/wire_weaver/blob/4ec316bdb267db388a1904778957ed613e9b3e58/examples/bench_supply_py/tests/test_hold.py"><code>examples/bench_supply_py/tests/test_hold.py</code></a> does the same and then reads the output from a new
+<p>The test <a aria-describedby="vz-card-file-examples-bench-supply-py-tests-test-hold-py-e5b525" class="vz-ref vz-file" data-vz-card="vz-card-file-examples-bench-supply-py-tests-test-hold-py-e5b525" href="https://github.com/vhrdtech/wire_weaver/blob/6e1cb385b3a746598248a780ed7cb147e348cd00/examples/bench_supply_py/tests/test_hold.py"><code>examples/bench_supply_py/tests/test_hold.py</code></a> does the same and then reads the output from a new
 connection.</p>
 <h3 id="from-the-command-line">From the command line<a class="headerlink" href="#from-the-command-line" title="Permanent link">&para;</a></h3>
 <p><a href="../../reference/cli/devices/#ww-hold"><code>ww hold</code></a> runs any program under a hold, so a shell script is protected too.</p>
@@ -16413,51 +16597,68 @@ the code that keeps it, and the declared values.</p>
 <p>The numbers below come from Cortex-M0+ builds of <code>examples_mcu/mcu_qemu</code> (<code>thumbv6m-none-eabi</code>) at the firmware's profile
 <code>fw-z</code> (<code>opt-level = "z"</code>), for a <code>blocking::Server</code> and for an async one. Each row is the difference between two
 images: the first column is flash, the second static memory.</p>
-<p>commit 787b1827c of 27 Dec 2026</p>
+<p>commit 3dc538c851 of 27 Dec 2026</p>
 <div class="language-console highlight"><pre><span></span><code><span id="__span-18-1"><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a><span class="go">thumbv6m-none-eabi (Cortex-M0+), fw-z, sync</span>
 </span><span id="__span-18-2"><a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a><span class="go">  no declaration, with the feature lifecycle           552 B       0 B</span>
-</span><span id="__span-18-3"><a id="__codelineno-18-3" name="__codelineno-18-3" href="#__codelineno-18-3"></a><span class="go">  one level that can be held                         21260 B     400 B</span>
+</span><span id="__span-18-3"><a id="__codelineno-18-3" name="__codelineno-18-3" href="#__codelineno-18-3"></a><span class="go">  one level that can be held                         21264 B     400 B</span>
 </span><span id="__span-18-4"><a id="__codelineno-18-4" name="__codelineno-18-4" href="#__codelineno-18-4"></a><span class="go">  each level more                                      378 B     228 B</span>
-</span><span id="__span-18-5"><a id="__codelineno-18-5" name="__codelineno-18-5" href="#__codelineno-18-5"></a><span class="go">  room for 64 bytes of the holder&#39;s values            2640 B      64 B</span>
-</span><span id="__span-18-6"><a id="__codelineno-18-6" name="__codelineno-18-6" href="#__codelineno-18-6"></a>
-</span><span id="__span-18-7"><a id="__codelineno-18-7" name="__codelineno-18-7" href="#__codelineno-18-7"></a><span class="go">thumbv6m-none-eabi (Cortex-M0+), fw-z, use_async</span>
-</span><span id="__span-18-8"><a id="__codelineno-18-8" name="__codelineno-18-8" href="#__codelineno-18-8"></a><span class="go">  no declaration, with the feature lifecycle          1340 B       0 B</span>
-</span><span id="__span-18-9"><a id="__codelineno-18-9" name="__codelineno-18-9" href="#__codelineno-18-9"></a><span class="go">  one level that can be held                         21788 B     392 B</span>
-</span><span id="__span-18-10"><a id="__codelineno-18-10" name="__codelineno-18-10" href="#__codelineno-18-10"></a><span class="go">  each level more                                      337 B     228 B</span>
-</span><span id="__span-18-11"><a id="__codelineno-18-11" name="__codelineno-18-11" href="#__codelineno-18-11"></a><span class="go">  room for 64 bytes of the holder&#39;s values            2640 B      64 B</span>
-</span><span id="__span-18-12"><a id="__codelineno-18-12" name="__codelineno-18-12" href="#__codelineno-18-12"></a><span class="go">  a board: 3 levels, 2 servers, observes, streams    27088 B     824 B</span>
-</span><span id="__span-18-13"><a id="__codelineno-18-13" name="__codelineno-18-13" href="#__codelineno-18-13"></a><span class="go">    of it, a holder&#39;s own values                      2728 B     192 B</span>
-</span><span id="__span-18-14"><a id="__codelineno-18-14" name="__codelineno-18-14" href="#__codelineno-18-14"></a><span class="go">    of it, the detailed report                        2976 B     144 B</span>
-</span><span id="__span-18-15"><a id="__codelineno-18-15" name="__codelineno-18-15" href="#__codelineno-18-15"></a><span class="go">    the board with SmallHolds, without both          21440 B     488 B</span>
-</span><span id="__span-18-16"><a id="__codelineno-18-16" name="__codelineno-18-16" href="#__codelineno-18-16"></a><span class="go">    more for choices of a person, stored               156 B      44 B</span>
-</span><span id="__span-18-17"><a id="__codelineno-18-17" name="__codelineno-18-17" href="#__codelineno-18-17"></a><span class="go">    more to show open holds and the last action        340 B       0 B</span>
-</span><span id="__span-18-18"><a id="__codelineno-18-18" name="__codelineno-18-18" href="#__codelineno-18-18"></a><span class="go">    the levels declared, with holds = false           -340 B       0 B</span>
+</span><span id="__span-18-5"><a id="__codelineno-18-5" name="__codelineno-18-5" href="#__codelineno-18-5"></a><span class="go">  room for 64 bytes of the holder&#39;s values            2644 B      64 B</span>
+</span><span id="__span-18-6"><a id="__codelineno-18-6" name="__codelineno-18-6" href="#__codelineno-18-6"></a><span class="go">  a board: 3 levels, observes, streams               22392 B     816 B</span>
+</span><span id="__span-18-7"><a id="__codelineno-18-7" name="__codelineno-18-7" href="#__codelineno-18-7"></a><span class="go">    the board with SmallHolds                        16748 B     480 B</span>
+</span><span id="__span-18-8"><a id="__codelineno-18-8" name="__codelineno-18-8" href="#__codelineno-18-8"></a><span class="go">    the board with the trait Arming instead           9880 B     272 B</span>
+</span><span id="__span-18-9"><a id="__codelineno-18-9" name="__codelineno-18-9" href="#__codelineno-18-9"></a><span class="go">      more for its observed property state            3400 B     288 B</span>
+</span><span id="__span-18-10"><a id="__codelineno-18-10" name="__codelineno-18-10" href="#__codelineno-18-10"></a><span class="go">      more for a limit on a stuck send                 512 B       0 B</span>
+</span><span id="__span-18-11"><a id="__codelineno-18-11" name="__codelineno-18-11" href="#__codelineno-18-11"></a>
+</span><span id="__span-18-12"><a id="__codelineno-18-12" name="__codelineno-18-12" href="#__codelineno-18-12"></a><span class="go">thumbv6m-none-eabi (Cortex-M0+), fw-z, use_async</span>
+</span><span id="__span-18-13"><a id="__codelineno-18-13" name="__codelineno-18-13" href="#__codelineno-18-13"></a><span class="go">  no declaration, with the feature lifecycle          1340 B       0 B</span>
+</span><span id="__span-18-14"><a id="__codelineno-18-14" name="__codelineno-18-14" href="#__codelineno-18-14"></a><span class="go">  one level that can be held                         21788 B     392 B</span>
+</span><span id="__span-18-15"><a id="__codelineno-18-15" name="__codelineno-18-15" href="#__codelineno-18-15"></a><span class="go">  each level more                                      337 B     228 B</span>
+</span><span id="__span-18-16"><a id="__codelineno-18-16" name="__codelineno-18-16" href="#__codelineno-18-16"></a><span class="go">  room for 64 bytes of the holder&#39;s values            2640 B      64 B</span>
+</span><span id="__span-18-17"><a id="__codelineno-18-17" name="__codelineno-18-17" href="#__codelineno-18-17"></a><span class="go">  a board: 3 levels, 2 servers, observes, streams    27076 B     824 B</span>
+</span><span id="__span-18-18"><a id="__codelineno-18-18" name="__codelineno-18-18" href="#__codelineno-18-18"></a><span class="go">    of it, a holder&#39;s own values                      2728 B     192 B</span>
+</span><span id="__span-18-19"><a id="__codelineno-18-19" name="__codelineno-18-19" href="#__codelineno-18-19"></a><span class="go">    of it, the detailed report                        2968 B     144 B</span>
+</span><span id="__span-18-20"><a id="__codelineno-18-20" name="__codelineno-18-20" href="#__codelineno-18-20"></a><span class="go">    the board with SmallHolds, without both          21436 B     488 B</span>
+</span><span id="__span-18-21"><a id="__codelineno-18-21" name="__codelineno-18-21" href="#__codelineno-18-21"></a><span class="go">    more for choices of a person, stored               156 B      44 B</span>
+</span><span id="__span-18-22"><a id="__codelineno-18-22" name="__codelineno-18-22" href="#__codelineno-18-22"></a><span class="go">    more to show open holds and the last action        352 B       0 B</span>
+</span><span id="__span-18-23"><a id="__codelineno-18-23" name="__codelineno-18-23" href="#__codelineno-18-23"></a><span class="go">    the levels declared, with holds = false           -344 B       0 B</span>
+</span><span id="__span-18-24"><a id="__codelineno-18-24" name="__codelineno-18-24" href="#__codelineno-18-24"></a><span class="go">    the board with the trait Arming instead          11836 B     272 B</span>
+</span><span id="__span-18-25"><a id="__codelineno-18-25" name="__codelineno-18-25" href="#__codelineno-18-25"></a><span class="go">      more for its observed property state            4072 B     288 B</span>
+</span><span id="__span-18-26"><a id="__codelineno-18-26" name="__codelineno-18-26" href="#__codelineno-18-26"></a><span class="go">      more for a limit on a stuck send                2312 B       0 B</span>
 </span></code></pre></div>
 <details class="note">
 <summary>At <code>fw-3</code></summary>
 <div class="language-console highlight"><pre><span></span><code><span id="__span-19-1"><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a><span class="go">thumbv6m-none-eabi (Cortex-M0+), fw-3, sync</span>
 </span><span id="__span-19-2"><a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a><span class="go">  no declaration, with the feature lifecycle           928 B       0 B</span>
 </span><span id="__span-19-3"><a id="__codelineno-19-3" name="__codelineno-19-3" href="#__codelineno-19-3"></a><span class="go">  one level that can be held                         30516 B     400 B</span>
-</span><span id="__span-19-4"><a id="__codelineno-19-4" name="__codelineno-19-4" href="#__codelineno-19-4"></a><span class="go">  each level more                                     2857 B     228 B</span>
+</span><span id="__span-19-4"><a id="__codelineno-19-4" name="__codelineno-19-4" href="#__codelineno-19-4"></a><span class="go">  each level more                                     2856 B     228 B</span>
 </span><span id="__span-19-5"><a id="__codelineno-19-5" name="__codelineno-19-5" href="#__codelineno-19-5"></a><span class="go">  room for 64 bytes of the holder&#39;s values            4748 B      64 B</span>
-</span><span id="__span-19-6"><a id="__codelineno-19-6" name="__codelineno-19-6" href="#__codelineno-19-6"></a>
-</span><span id="__span-19-7"><a id="__codelineno-19-7" name="__codelineno-19-7" href="#__codelineno-19-7"></a><span class="go">thumbv6m-none-eabi (Cortex-M0+), fw-3, use_async</span>
-</span><span id="__span-19-8"><a id="__codelineno-19-8" name="__codelineno-19-8" href="#__codelineno-19-8"></a><span class="go">  no declaration, with the feature lifecycle          1176 B       0 B</span>
-</span><span id="__span-19-9"><a id="__codelineno-19-9" name="__codelineno-19-9" href="#__codelineno-19-9"></a><span class="go">  one level that can be held                         30676 B     392 B</span>
-</span><span id="__span-19-10"><a id="__codelineno-19-10" name="__codelineno-19-10" href="#__codelineno-19-10"></a><span class="go">  each level more                                     2673 B     228 B</span>
-</span><span id="__span-19-11"><a id="__codelineno-19-11" name="__codelineno-19-11" href="#__codelineno-19-11"></a><span class="go">  room for 64 bytes of the holder&#39;s values            4724 B      64 B</span>
-</span><span id="__span-19-12"><a id="__codelineno-19-12" name="__codelineno-19-12" href="#__codelineno-19-12"></a><span class="go">  a board: 3 levels, 2 servers, observes, streams    42204 B     824 B</span>
-</span><span id="__span-19-13"><a id="__codelineno-19-13" name="__codelineno-19-13" href="#__codelineno-19-13"></a><span class="go">    of it, a holder&#39;s own values                      4840 B     192 B</span>
-</span><span id="__span-19-14"><a id="__codelineno-19-14" name="__codelineno-19-14" href="#__codelineno-19-14"></a><span class="go">    of it, the detailed report                        4804 B     144 B</span>
-</span><span id="__span-19-15"><a id="__codelineno-19-15" name="__codelineno-19-15" href="#__codelineno-19-15"></a><span class="go">    the board with SmallHolds, without both          32480 B     488 B</span>
-</span><span id="__span-19-16"><a id="__codelineno-19-16" name="__codelineno-19-16" href="#__codelineno-19-16"></a><span class="go">    more for choices of a person, stored               756 B      44 B</span>
-</span><span id="__span-19-17"><a id="__codelineno-19-17" name="__codelineno-19-17" href="#__codelineno-19-17"></a><span class="go">    more to show open holds and the last action        380 B       0 B</span>
-</span><span id="__span-19-18"><a id="__codelineno-19-18" name="__codelineno-19-18" href="#__codelineno-19-18"></a><span class="go">    the levels declared, with holds = false           -848 B       0 B</span>
+</span><span id="__span-19-6"><a id="__codelineno-19-6" name="__codelineno-19-6" href="#__codelineno-19-6"></a><span class="go">  a board: 3 levels, observes, streams               37456 B     816 B</span>
+</span><span id="__span-19-7"><a id="__codelineno-19-7" name="__codelineno-19-7" href="#__codelineno-19-7"></a><span class="go">    the board with SmallHolds                        27664 B     480 B</span>
+</span><span id="__span-19-8"><a id="__codelineno-19-8" name="__codelineno-19-8" href="#__codelineno-19-8"></a><span class="go">    the board with the trait Arming instead          15756 B     272 B</span>
+</span><span id="__span-19-9"><a id="__codelineno-19-9" name="__codelineno-19-9" href="#__codelineno-19-9"></a><span class="go">      more for its observed property state            5660 B     288 B</span>
+</span><span id="__span-19-10"><a id="__codelineno-19-10" name="__codelineno-19-10" href="#__codelineno-19-10"></a><span class="go">      more for a limit on a stuck send                 160 B       0 B</span>
+</span><span id="__span-19-11"><a id="__codelineno-19-11" name="__codelineno-19-11" href="#__codelineno-19-11"></a>
+</span><span id="__span-19-12"><a id="__codelineno-19-12" name="__codelineno-19-12" href="#__codelineno-19-12"></a><span class="go">thumbv6m-none-eabi (Cortex-M0+), fw-3, use_async</span>
+</span><span id="__span-19-13"><a id="__codelineno-19-13" name="__codelineno-19-13" href="#__codelineno-19-13"></a><span class="go">  no declaration, with the feature lifecycle          1176 B       0 B</span>
+</span><span id="__span-19-14"><a id="__codelineno-19-14" name="__codelineno-19-14" href="#__codelineno-19-14"></a><span class="go">  one level that can be held                         30676 B     392 B</span>
+</span><span id="__span-19-15"><a id="__codelineno-19-15" name="__codelineno-19-15" href="#__codelineno-19-15"></a><span class="go">  each level more                                     2673 B     228 B</span>
+</span><span id="__span-19-16"><a id="__codelineno-19-16" name="__codelineno-19-16" href="#__codelineno-19-16"></a><span class="go">  room for 64 bytes of the holder&#39;s values            4728 B      64 B</span>
+</span><span id="__span-19-17"><a id="__codelineno-19-17" name="__codelineno-19-17" href="#__codelineno-19-17"></a><span class="go">  a board: 3 levels, 2 servers, observes, streams    42200 B     824 B</span>
+</span><span id="__span-19-18"><a id="__codelineno-19-18" name="__codelineno-19-18" href="#__codelineno-19-18"></a><span class="go">    of it, a holder&#39;s own values                      4836 B     192 B</span>
+</span><span id="__span-19-19"><a id="__codelineno-19-19" name="__codelineno-19-19" href="#__codelineno-19-19"></a><span class="go">    of it, the detailed report                        4800 B     144 B</span>
+</span><span id="__span-19-20"><a id="__codelineno-19-20" name="__codelineno-19-20" href="#__codelineno-19-20"></a><span class="go">    the board with SmallHolds, without both          32480 B     488 B</span>
+</span><span id="__span-19-21"><a id="__codelineno-19-21" name="__codelineno-19-21" href="#__codelineno-19-21"></a><span class="go">    more for choices of a person, stored               756 B      44 B</span>
+</span><span id="__span-19-22"><a id="__codelineno-19-22" name="__codelineno-19-22" href="#__codelineno-19-22"></a><span class="go">    more to show open holds and the last action        380 B       0 B</span>
+</span><span id="__span-19-23"><a id="__codelineno-19-23" name="__codelineno-19-23" href="#__codelineno-19-23"></a><span class="go">    the levels declared, with holds = false           -848 B       0 B</span>
+</span><span id="__span-19-24"><a id="__codelineno-19-24" name="__codelineno-19-24" href="#__codelineno-19-24"></a><span class="go">    the board with the trait Arming instead          16804 B     272 B</span>
+</span><span id="__span-19-25"><a id="__codelineno-19-25" name="__codelineno-19-25" href="#__codelineno-19-25"></a><span class="go">      more for its observed property state            6604 B     288 B</span>
+</span><span id="__span-19-26"><a id="__codelineno-19-26" name="__codelineno-19-26" href="#__codelineno-19-26"></a><span class="go">      more for a limit on a stuck send                2128 B       0 B</span>
 </span></code></pre></div>
 </details>
 <p>The first row is a firmware that has the feature <code>lifecycle</code> on and declares no level. Leave the feature off there, and
 it adds 0 bytes. The first level brings the code that keeps the table, takes the requests and runs the actions, so it
-costs by far the most. A second async server adds its own share: each one has to give up a write when a hold ends.</p>
+costs by far the most. A second async server adds its own share: each one has to give up a write when a hold ends. The
+rows with the trait <code>Arming</code> are for <a href="../arming/">the other way</a> to protect a level.</p>
 <h3 id="a-small-table">A small table<a class="headerlink" href="#a-small-table" title="Permanent link">&para;</a></h3>
 <p>Two parts of the table can be left out, code and memory alike. A hold protects as well without them:</p>
 <table>
@@ -16497,8 +16698,8 @@ none. <code>ww lifecycle test</code> stops before it changes anything, for it ha
 </span></code></pre></div>
 <ul>
 <li>It has no table, no <code>lifecycle_gate</code>, and doesn't need the feature <code>lifecycle</code>.</li>
-<li>A level with an optional hold is open, and its checks cost nothing. The last row above is
-  below zero because the handlers of the closed levels are left out too.</li>
+<li>A level with an optional hold is open, and its checks cost nothing. The row <code>holds = false</code>
+  above is below zero because the handlers of the closed levels are left out too.</li>
 <li>A level that requires a hold stays closed: the device refuses everything there that would need one. It still answers
   reads.</li>
 <li><code>take</code> is refused with <code>OperationNotSupported</code> at every level, and <code>ww lifecycle show</code> says that the device knows no
@@ -16514,11 +16715,12 @@ levels too:</p>
 reminder.</p>
 <h2 id="where-to-go-next">Where to go next<a class="headerlink" href="#where-to-go-next" title="Permanent link">&para;</a></h2>
 <ul>
+<li><a href="../arming/">Arming a level through a trait</a> is the same protection with ordinary calls and less flash.</li>
 <li><a href="../hub_claims/">Claims</a> keeps other programs from writing to a level.</li>
 <li><a href="../../basic/effects/">Effects</a> explains <code>actuate</code>, <code>reset</code>, and <code>unprotect</code>.</li>
 <li><a href="../staged/">Staged and timed writes</a> covers the requests that wait on a device, which the end of a hold drops.</li>
 </ul>
-<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-examples-bench-supply-api-src-lib-rs-7ba48e" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/4ec316bdb267db388a1904778957ed613e9b3e58/examples/bench_supply_api/src/lib.rs">examples/bench_supply_api/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! API of the bench supply example device: a lab instrument with independent output channels, each with a</span>
+<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-examples-bench-supply-api-src-lib-rs-7ba48e" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/6e1cb385b3a746598248a780ed7cb147e348cd00/examples/bench_supply_api/src/lib.rs">examples/bench_supply_api/src/lib.rs</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="sd">//! API of the bench supply example device: a lab instrument with independent output channels, each with a</span>
 <span class="sd">//! voltage and current limit, and an output switch that refuses instead of overloading the load (EX-19).</span>
 <span class="sd">//!</span>
 <span class="sd">//! Every number carries its unit, step and bounds in its type: a limit is `Fixed&lt;Volt, Milli, u16, Range&lt;0,</span>
@@ -16534,10 +16736,10 @@ reminder.</p>
 <span class="k">pub</span><span class="w"> </span><span class="k">type</span><span class="w"> </span><span class="nc">Voltage</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Fixed</span><span class="o">&lt;</span><span class="n">Volt</span><span class="p">,</span><span class="w"> </span><span class="n">Milli</span><span class="p">,</span><span class="w"> </span><span class="kt">u16</span><span class="p">,</span><span class="w"> </span><span class="n">Range</span><span class="o">&lt;</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">30_000</span><span class="o">&gt;&gt;</span><span class="p">;</span>
 <span class="sd">/// 0 to 5.000 A in steps of 1 mA.</span>
 <span class="k">pub</span><span class="w"> </span><span class="k">type</span><span class="w"> </span><span class="nc">Current</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Fixed</span><span class="o">&lt;</span><span class="n">Ampere</span><span class="p">,</span><span class="w"> </span><span class="n">Milli</span><span class="p">,</span><span class="w"> </span><span class="kt">u16</span><span class="p">,</span><span class="w"> </span><span class="n">Range</span><span class="o">&lt;</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">5_000</span><span class="o">&gt;&gt;</span><span class="p">;</span>
-</code></pre></div></div><div class="vz-card-more">109 more lines in the source</div><div class="vz-card-where">examples/bench_supply_api/src/lib.rs:1-125</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/4ec316bdb267db388a1904778957ed613e9b3e58/examples/bench_supply_api/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-trait-level-ca4846" role="tooltip"><strong>trait level</strong>: The root trait of an API, or one trait nested in it with <code>ww_impl!</code>: what one observe request names and one update carries.</div><div class="vz-card vz-card-term" id="vz-card-term-hold-593cd8" role="tooltip"><strong>hold</strong>: A program's sign to a device that it is in charge of a trait level: when its signs of life stop, the device writes the level's safe values by itself.</div><div class="vz-card vz-card-term" id="vz-card-term-safe-value-ccbe35" role="tooltip"><strong>safe value</strong>: The value a device writes to a property marked <code>#[safe(..)]</code> when its host is gone, before a restart, or at the start.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-claim-320d27" role="tooltip"><strong>claim</strong>: A host's exclusive use of a resource of a device, so that only one script drives it at a time.</div><div class="vz-card vz-card-term" id="vz-card-term-hub-e79e06" role="tooltip"><strong>hub</strong>: The per-user process that holds the links to devices and shares them between several programs on one PC.</div><div class="vz-card vz-card-term" id="vz-card-term-array-5d90ba" role="tooltip"><strong>array</strong>: An item of an API trait marked <code>[]</code>, such as <code>channel[]</code>: one resource per index, with the valid indices decided by the device at run time.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-medium-e1bd6c" role="tooltip"><strong>medium</strong>: The part of a transport that moves the bytes: USB endpoints, RTT ring buffers, a TCP connection or UDP datagrams.</div><div class="vz-card vz-card-term" id="vz-card-term-common-error-bbbb9e" role="tooltip"><strong>common error</strong>: One of the errors every device shares, such as <code>Busy</code>, <code>InUse</code> or <code>WrongState</code>: any item can return it without an error type of its own.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-reliable-stream-bd6f6f" role="tooltip"><strong>reliable stream</strong>: A counted stream whose device keeps each item in a store until the host confirms it, and sends it again after a loss or a reconnect.</div><div class="vz-card vz-card-term" id="vz-card-term-observe-c0590e" role="tooltip"><strong>observe</strong>: To ask a device once for a property's updates, which it then sends on its own at the chosen rate, instead of being polled.</div><div class="vz-card vz-card-code" id="vz-card-item-wire-weaver-lifecycle-lifecycle-wire-weaver-f02a08" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/4ec316bdb267db388a1904778957ed613e9b3e58/wire_weaver/src/lifecycle.rs#L69-L85">trait wire_weaver::lifecycle::Lifecycle</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="n">Lifecycle</span>
+</code></pre></div></div><div class="vz-card-more">109 more lines in the source</div><div class="vz-card-where">examples/bench_supply_api/src/lib.rs:1-125</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/6e1cb385b3a746598248a780ed7cb147e348cd00/examples/bench_supply_api/src/lib.rs">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-trait-level-ca4846" role="tooltip"><strong>trait level</strong>: The root trait of an API, or one trait nested in it with <code>ww_impl!</code>: what one observe request names and one update carries.</div><div class="vz-card vz-card-term" id="vz-card-term-hold-593cd8" role="tooltip"><strong>hold</strong>: A program's sign to a device that it is in charge of a trait level: when its signs of life stop, the device writes the level's safe values by itself.</div><div class="vz-card vz-card-term" id="vz-card-term-safe-value-ccbe35" role="tooltip"><strong>safe value</strong>: The value a device writes to a property marked <code>#[safe(..)]</code> when its host is gone, before a restart, or at the start.</div><div class="vz-card vz-card-term" id="vz-card-term-connection-9ebe4c" role="tooltip"><strong>connection</strong>: One client's link to a device or to a service on the PC, from its link setup until the link goes down.</div><div class="vz-card vz-card-term" id="vz-card-term-claim-320d27" role="tooltip"><strong>claim</strong>: A host's exclusive use of a resource of a device, so that only one script drives it at a time.</div><div class="vz-card vz-card-term" id="vz-card-term-hub-e79e06" role="tooltip"><strong>hub</strong>: The per-user process that holds the links to devices and shares them between several programs on one PC.</div><div class="vz-card vz-card-term" id="vz-card-term-array-5d90ba" role="tooltip"><strong>array</strong>: An item of an API trait marked <code>[]</code>, such as <code>channel[]</code>: one resource per index, with the valid indices decided by the device at run time.</div><div class="vz-card vz-card-term" id="vz-card-term-property-d7d9cf" role="tooltip"><strong>property</strong>: An item of an API trait holding a value that a host can read, write and observe.</div><div class="vz-card vz-card-term" id="vz-card-term-handler-e57687" role="tooltip"><strong>handler</strong>: A function of the server that runs when a request for its method or property arrives; its signature follows the <code>ww_codegen!</code> options.</div><div class="vz-card vz-card-term" id="vz-card-term-medium-e1bd6c" role="tooltip"><strong>medium</strong>: The part of a transport that moves the bytes: USB endpoints, RTT ring buffers, a TCP connection or UDP datagrams.</div><div class="vz-card vz-card-term" id="vz-card-term-common-error-bbbb9e" role="tooltip"><strong>common error</strong>: One of the errors every device shares, such as <code>Busy</code>, <code>InUse</code> or <code>WrongState</code>: any item can return it without an error type of its own.</div><div class="vz-card vz-card-term" id="vz-card-term-stream-7f80be" role="tooltip"><strong>stream</strong>: An item of an API trait that carries a flow of data from the device to the host.</div><div class="vz-card vz-card-term" id="vz-card-term-reliable-stream-bd6f6f" role="tooltip"><strong>reliable stream</strong>: A counted stream whose device keeps each item in a store until the host confirms it, and sends it again after a loss or a reconnect.</div><div class="vz-card vz-card-term" id="vz-card-term-observe-c0590e" role="tooltip"><strong>observe</strong>: To ask a device once for a property's updates, which it then sends on its own at the chosen rate, instead of being polled.</div><div class="vz-card vz-card-code" id="vz-card-item-wire-weaver-lifecycle-lifecycle-wire-weaver-f02a08" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/6e1cb385b3a746598248a780ed7cb147e348cd00/wire_weaver/src/lifecycle.rs#L69-L85">trait wire_weaver::lifecycle::Lifecycle</a></div><div class="vz-card-src"><div class="language-rust highlight"><pre><span></span><code><span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="n">Lifecycle</span>
 </code></pre></div></div><div class="vz-card-doc"><p>What a driver does on its way to the safe values, for a level with <code>steps = ".."</code>.</p>
 <p>Every method returns at once. None may block, write flash, call the host, take a hold or switch anything on. The
-declared safe values are written after it in any case, so a driver whose output only has to go off needs none.</p></div><div class="vz-card-where">wire_weaver/src/lifecycle.rs:69</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/4ec316bdb267db388a1904778957ed613e9b3e58/wire_weaver/src/lifecycle.rs#L69-L85">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/4ec316bdb267db388a1904778957ed613e9b3e58/wire_weaver/src/lifecycle.rs">File on GitHub</a> · <a href="https://docs.rs/wire_weaver/latest/wire_weaver/lifecycle/trait.Lifecycle.html">docs.rs</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-bench-supply-py-tests-test-hold-py-e5b525" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/4ec316bdb267db388a1904778957ed613e9b3e58/examples/bench_supply_py/tests/test_hold.py">examples/bench_supply_py/tests/test_hold.py</a></div><div class="vz-card-src"><div class="language-python highlight"><pre><span></span><code><span class="sd">&quot;&quot;&quot;A hold on a channel (SRV-118), from Python: the simulated bench supply switches the output off when the script that</span>
+declared safe values are written after it in any case, so a driver whose output only has to go off needs none.</p></div><div class="vz-card-where">wire_weaver/src/lifecycle.rs:69</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/6e1cb385b3a746598248a780ed7cb147e348cd00/wire_weaver/src/lifecycle.rs#L69-L85">Source on GitHub</a> · <a href="https://github.com/vhrdtech/wire_weaver/blob/6e1cb385b3a746598248a780ed7cb147e348cd00/wire_weaver/src/lifecycle.rs">File on GitHub</a> · <a href="https://docs.rs/wire_weaver/latest/wire_weaver/lifecycle/trait.Lifecycle.html">docs.rs</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-file" id="vz-card-file-examples-bench-supply-py-tests-test-hold-py-e5b525" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/6e1cb385b3a746598248a780ed7cb147e348cd00/examples/bench_supply_py/tests/test_hold.py">examples/bench_supply_py/tests/test_hold.py</a></div><div class="vz-card-src"><div class="language-python highlight"><pre><span></span><code><span class="sd">&quot;&quot;&quot;A hold on a channel (SRV-118), from Python: the simulated bench supply switches the output off when the script that</span>
 <span class="sd">holds it is killed. The tests wait for the output, never for a time; the deadline only ends a test that hangs.</span>
 <span class="sd">&quot;&quot;&quot;</span>
 
@@ -16553,7 +16755,7 @@ declared safe values are written after it in any case, so a driver whose output 
 <span class="kn">import</span><span class="w"> </span><span class="nn">hold</span>
 
 <span class="n">SCRIPT</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">hold</span><span class="o">.</span><span class="vm">__file__</span><span class="p">)</span>
-</code></pre></div></div><div class="vz-card-more">60 more lines in the source</div><div class="vz-card-where">examples/bench_supply_py/tests/test_hold.py:1-76</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/4ec316bdb267db388a1904778957ed613e9b3e58/examples/bench_supply_py/tests/test_hold.py">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-timed-request-bac190" role="tooltip"><strong>timed request</strong>: A request that carries a time and another request, which the device runs when its shared clock reaches that time.</div><div class="vz-card vz-card-term" id="vz-card-term-commit-7fae83" role="tooltip"><strong>commit</strong>: A request that applies every staged value at or under its path at once, in the order the API declares the properties.</div><div class="vz-card vz-card-term" id="vz-card-term-credit-sink-fc62b9" role="tooltip"><strong>credit sink</strong>: A sink with flow control: the device grants credit, and the host sends no more than the credit allows.</div><div class="vz-card vz-card-term" id="vz-card-term-mount-slot-e791ae" role="tooltip"><strong>mount slot</strong>: A place in an API, declared with <code>mount!</code> or <code>mounts!</code>, whose own API is known only at run time from the backend mounted there.</div><div class="vz-card vz-card-term" id="vz-card-term-local-trait-092cd8" role="tooltip"><strong>local trait</strong>: A plain async Rust trait generated from an API trait: the generated client implements it, and so does a struct in the same process.</div></div>
+</code></pre></div></div><div class="vz-card-more">60 more lines in the source</div><div class="vz-card-where">examples/bench_supply_py/tests/test_hold.py:1-76</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/6e1cb385b3a746598248a780ed7cb147e348cd00/examples/bench_supply_py/tests/test_hold.py">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-timed-request-bac190" role="tooltip"><strong>timed request</strong>: A request that carries a time and another request, which the device runs when its shared clock reaches that time.</div><div class="vz-card vz-card-term" id="vz-card-term-commit-7fae83" role="tooltip"><strong>commit</strong>: A request that applies every staged value at or under its path at once, in the order the API declares the properties.</div><div class="vz-card vz-card-term" id="vz-card-term-credit-sink-fc62b9" role="tooltip"><strong>credit sink</strong>: A sink with flow control: the device grants credit, and the host sends no more than the credit allows.</div><div class="vz-card vz-card-term" id="vz-card-term-mount-slot-e791ae" role="tooltip"><strong>mount slot</strong>: A place in an API, declared with <code>mount!</code> or <code>mounts!</code>, whose own API is known only at run time from the backend mounted there.</div><div class="vz-card vz-card-term" id="vz-card-term-local-trait-092cd8" role="tooltip"><strong>local trait</strong>: A plain async Rust trait generated from an API trait: the generated client implements it, and so does a struct in the same process.</div></div>
 
 
 
@@ -16614,13 +16816,13 @@ declared safe values are written after it in any case, so a driver whose output 
         
         
           
-          <a href="../../api/metadata/" class="md-footer__link md-footer__link--next" aria-label="Next: Effects and the API model">
+          <a href="../arming/" class="md-footer__link md-footer__link--next" aria-label="Next: Arming a level through a trait">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                Effects and the API model
+                Arming a level through a trait
               </div>
             </div>
             <div class="md-footer__button md-icon">
@@ -16646,7 +16848,7 @@ declared safe values are written after it in any case, so a driver whose output 
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798361051">wire_weaver 0.26.0 · 4ec316b · built 2026-12-27 08:44 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798384314">wire_weaver 0.27.0 · 6e1cb38 · built 2026-12-27 15:11 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

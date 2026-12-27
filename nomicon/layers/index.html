@@ -282,6 +282,8 @@
       
         
       
+        
+      
     
     
     
@@ -765,6 +767,8 @@
       
         
           
+        
+      
         
       
         
@@ -2759,6 +2763,126 @@
 
                 
               
+                
+                  
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_11" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_11" id="__nav_2_11_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Stories
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_11_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_11">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Stories
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../stories/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Stories
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../stories/05_two_cables/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Story 05: two cables
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
             </ul>
           </nav>
         
@@ -4205,6 +4329,8 @@
       
         
       
+        
+      
     
     
     
@@ -4750,6 +4876,33 @@
     
   
   When the host goes away
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../advanced/arming/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Arming a level through a trait
 
     
   </span>
@@ -8201,6 +8354,8 @@
       
         
       
+        
+      
     
     
     
@@ -8449,6 +8604,33 @@
     
   
   CAN
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../transport/redundant_can/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Redundant CAN
 
     
   </span>
@@ -15287,7 +15469,7 @@ layers below it.</figcaption>
 so nothing here depends on them. A framework test that needs a <abbr title="general-purpose input and output">GPIO</abbr>-like trait uses a stand-in from
 <code>tests/skipped_dep_api</code> instead of <code>ww_gpio</code>.</p>
 <h2 id="the-layer-map">The layer map<a class="headerlink" href="#the-layer-map" title="Permanent link">&para;</a></h2>
-<p><a aria-describedby="vz-card-file-layers-toml-3e425f" class="vz-ref vz-file" data-vz-card="vz-card-file-layers-toml-3e425f" href="https://github.com/vhrdtech/wire_weaver/blob/4ec316bdb267db388a1904778957ed613e9b3e58/layers.toml"><code>layers.toml</code></a> maps every crate of this repository
+<p><a aria-describedby="vz-card-file-layers-toml-3e425f" class="vz-ref vz-file" data-vz-card="vz-card-file-layers-toml-3e425f" href="https://github.com/vhrdtech/wire_weaver/blob/6e1cb385b3a746598248a780ed7cb147e348cd00/layers.toml"><code>layers.toml</code></a> maps every crate of this repository
 to its layer. Two checks read it:</p>
 <ul>
 <li><code>tests/layers_lint</code> fails a crate that depends on a layer above its own. It also fails an <a aria-describedby="vz-card-term-api-crate-9bbe34" class="vz-ref vz-term" data-vz-card="vz-card-term-api-crate-9bbe34" href="/glossary/#term-api-crate">API crate</a> whose
@@ -15297,7 +15479,7 @@ to its layer. Two checks read it:</p>
 <p>How each layer is versioned, and why a change at the bottom travels through everything above it, is explained in
 <a href="../../evolution/crate_layers/">Crate layers</a>.</p>
 <p><a href="../repositories/">The next page</a> says which repository holds each layer.</p>
-<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-wire-format-36be4a" role="tooltip"><strong>wire format</strong>: The rules that turn a value into bytes and back, so that two programs agree on what the bytes mean.</div><div class="vz-card vz-card-file" id="vz-card-file-layers-toml-3e425f" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/4ec316bdb267db388a1904778957ed613e9b3e58/layers.toml">layers.toml</a></div><div class="vz-card-src"><div class="language-toml highlight"><pre><span></span><code><span class="c1"># The crate map of this repository: the layer of every crate in every workspace (the root workspace, mcu/,</span>
+<div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-wire-format-36be4a" role="tooltip"><strong>wire format</strong>: The rules that turn a value into bytes and back, so that two programs agree on what the bytes mean.</div><div class="vz-card vz-card-file" id="vz-card-file-layers-toml-3e425f" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/6e1cb385b3a746598248a780ed7cb147e348cd00/layers.toml">layers.toml</a></div><div class="vz-card-src"><div class="language-toml highlight"><pre><span></span><code><span class="c1"># The crate map of this repository: the layer of every crate in every workspace (the root workspace, mcu/,</span>
 <span class="c1"># examples_mcu/*, fuzz/ and wire_weaver_tool/), which layers each layer may depend on, and the crates of other</span>
 <span class="c1"># repositories taken by git (docs/evolution/crate_layers.md). spirit_level reads it as its crate map</span>
 <span class="c1"># (spirit_level.toml `[map-file]`); tests/layers_lint (TEST-36) reads it too, with its own `[api]` and `[[allow]]`</span>
@@ -15313,7 +15495,7 @@ to its layer. Two checks read it:</p>
 
 <span class="k">[layers.wire_format]</span>
 <span class="n">desc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">&quot;Layer 0, the wire format: shrink_wrap (romixlab/shrink_wrap)&quot;</span>
-</code></pre></div></div><div class="vz-card-more">368 more lines in the source</div><div class="vz-card-where">layers.toml:1-384</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/4ec316bdb267db388a1904778957ed613e9b3e58/layers.toml">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div></div>
+</code></pre></div></div><div class="vz-card-more">382 more lines in the source</div><div class="vz-card-where">layers.toml:1-398</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/6e1cb385b3a746598248a780ed7cb147e348cd00/layers.toml">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div></div>
 
 
 
@@ -15406,7 +15588,7 @@ to its layer. Two checks read it:</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798361051">wire_weaver 0.26.0 · 4ec316b · built 2026-12-27 08:44 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798384314">wire_weaver 0.27.0 · 6e1cb38 · built 2026-12-27 15:11 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

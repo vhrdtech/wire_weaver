@@ -1,134 +1,160 @@
 
 thumbv6m-none-eabi (Cortex-M0+), fw-z, use_async
-  image with a link session, no node               43646 B
-  the node, with_chorus                             3596 B
-  requests at a shared time in the node             1792 B
-  image with the node, no session                  39378 B
-  discovery in the node, with_discovery             6128 B
-  the bus's time in the node, with_time            10848 B
+  image with a link session, no node               44594 B
+  the node, with_chorus                             3624 B
+  requests at a shared time in the node             1920 B
+  image with the node, no session                  39386 B
+  discovery in the node, with_discovery             6228 B
+  the bus's time in the node, with_time            11124 B
                                                      flash   statics
-  image of a node in discovery, no session         38002 B    1824 B
-  a task that asks 14 nodes, with_caller           14128 B     896 B
-  image of that node                               52130 B    2720 B
+  image of a node in discovery, no session         37626 B    1824 B
+  a task that asks 14 nodes, with_caller           14296 B     896 B
+  image of that node                               51922 B    2720 B
+                                                     flash   statics
+  frames on two CAN buses instead of one            8528 B     888 B
+  frames on three                                   8672 B    1136 B
+  instructions per CAN frame:
+  one bus, send                                       61
+  one bus, receive, copies together                  537
+  one bus, receive, copies apart                     538
+  two buses, send                                   1168
+  two buses, receive, copies together               3805
+  two buses, receive, copies apart                  4668
+  three buses, send                                 1540
+  three buses, receive, copies together             5242
+  three buses, receive, copies apart                7439
   static memory, Node                                136 B
   static memory, Node, four requests at a time       520 B
   static memory, the session of a host               312 B
   through the link:                               instr.   stack
-  call to all, no reply                             7062    2312 B
-  call to the board, reply                          9024    2312 B
-  read to all, reply                                8865    2312 B
-  read to all of a role it lacks                    2491    1912 B
-  read to the board of a role it lacks              3577    1952 B
-  sync, nothing staged                             10699    2312 B
-  write to each of its leg, staged                  7099    2312 B
-  sync of one property                             10884    2312 B
-  call at a time, arrives                           8813    2088 B
-  call at a time, runs                              4498    2312 B
-  wait, nothing to do                                399    1632 B
+  call to all, no reply                             7075    2328 B
+  call to the board, reply                          9037    2328 B
+  read to all, reply                                8890    2328 B
+  read to all of a role it lacks                    2490    1912 B
+  read to the board of a role it lacks              3576    1952 B
+  sync, nothing staged                             10760    2328 B
+  write to each of its leg, staged                  7125    2328 B
+  sync of one property                             10945    2328 B
+  call at a time, arrives                           8812    2088 B
+  call at a time, runs                              4511    2328 B
+  wait, nothing to do                                398    1632 B
   with discovery:
   static memory, NodeDiscovery                       280 B
   static memory, Node                                136 B
   static memory, Node, four requests at a time       520 B
   static memory, the session of a host               312 B
   through the link:                               instr.   stack
-  call to all, no reply                             8053    2448 B
-  call to the board, reply                         10093    2448 B
-  read to all, reply                                9881    2448 B
-  read to all of a role it lacks                    3470    2088 B
-  read to the board of a role it lacks              4587    2088 B
-  sync, nothing staged                             11457    2448 B
-  write to each of its leg, staged                  7844    2448 B
-  sync of one property                             11642    2448 B
-  call at a time, arrives                          10211    2224 B
-  call at a time, runs                              4904    2448 B
+  call to all, no reply                             8066    2464 B
+  call to the board, reply                         10106    2464 B
+  read to all, reply                                9906    2464 B
+  read to all of a role it lacks                    3469    2092 B
+  read to the board of a role it lacks              4586    2092 B
+  sync, nothing staged                             11518    2464 B
+  write to each of its leg, staged                  7870    2464 B
+  sync of one property                             11703    2464 B
+  call at a time, arrives                          10210    2224 B
+  call at a time, runs                              4917    2464 B
   wait, nothing to do                                458    1632 B
-  heartbeat                                         2630    2160 B
-  roll call, the node waits                         3025    2088 B
-  roll call, the node answers                      16938    2280 B
+  heartbeat                                         2627    2168 B
+  roll call, the node waits                         3024    2092 B
+  roll call, the node answers                      16943    2284 B
   with the bus's time:
   static memory, Node                                136 B
   static memory, Node, four requests at a time       520 B
   static memory, the session of a host               312 B
-  static memory, NodeTime                            856 B
+  static memory, NodeTime                            896 B
   through the link:                               instr.   stack
-  call to all, no reply                             7326    2344 B
-  call to the board, reply                          9284    2344 B
-  read to all, reply                                9130    2344 B
-  read to all of a role it lacks                    2756    1944 B
-  read to the board of a role it lacks              3838    1984 B
-  sync, nothing staged                             10961    2344 B
-  write to each of its leg, staged                  7375    2344 B
-  sync of one property                             11146    2344 B
-  call at a time, arrives                           9032    2120 B
-  call at a time, runs                              4737    2344 B
+  call to all, no reply                             7347    2384 B
+  call to the board, reply                          9304    2384 B
+  read to all, reply                                9162    2384 B
+  read to all of a role it lacks                    2761    1968 B
+  read to the board of a role it lacks              3843    2008 B
+  sync, nothing staged                             11031    2384 B
+  write to each of its leg, staged                  7415    2384 B
+  sync of one property                             11216    2384 B
+  call at a time, arrives                           9047    2144 B
+  call at a time, runs                              4754    2384 B
   wait, nothing to do                                460    1632 B
-  time sync, the first                              2831    2052 B
-  time sync, steers the clock                      32677    2576 B
-  time sync, sent as the leader                     6056    2112 B
+  time sync, the first                              2848    2020 B
+  time sync, steers the clock                      32693    2528 B
+  time sync, sent as the leader                     6120    2136 B
 
 thumbv6m-none-eabi (Cortex-M0+), fw-3, use_async
-  image with a link session, no node               51582 B
-  the node, with_chorus                             5952 B
-  requests at a shared time in the node             2424 B
-  image with the node, no session                  48574 B
-  discovery in the node, with_discovery             9244 B
-  the bus's time in the node, with_time            18196 B
+  image with a link session, no node               52994 B
+  the node, with_chorus                             5984 B
+  requests at a shared time in the node             2408 B
+  image with the node, no session                  48502 B
+  discovery in the node, with_discovery             9084 B
+  the bus's time in the node, with_time            18588 B
                                                      flash   statics
-  image of a node in discovery, no session         50230 B    1824 B
-  a task that asks 14 nodes, with_caller           21468 B     896 B
-  image of that node                               71698 B    2720 B
+  image of a node in discovery, no session         49678 B    1824 B
+  a task that asks 14 nodes, with_caller           21576 B     896 B
+  image of that node                               71254 B    2720 B
+                                                     flash   statics
+  frames on two CAN buses instead of one           10764 B     888 B
+  frames on three                                  12588 B    1136 B
+  instructions per CAN frame:
+  one bus, send                                       46
+  one bus, receive, copies together                  220
+  one bus, receive, copies apart                     217
+  two buses, send                                    640
+  two buses, receive, copies together               2005
+  two buses, receive, copies apart                  2535
+  three buses, send                                 1019
+  three buses, receive, copies together             2738
+  three buses, receive, copies apart                4124
   static memory, Node                                136 B
   static memory, Node, four requests at a time       520 B
   static memory, the session of a host               312 B
   through the link:                               instr.   stack
-  call to all, no reply                             4957    2184 B
-  call to the board, reply                          6282    2184 B
-  read to all, reply                                6174    2184 B
-  read to all of a role it lacks                    2000    2032 B
-  read to the board of a role it lacks              2790    2032 B
-  sync, nothing staged                              7123    2172 B
-  write to each of its leg, staged                  4940    2184 B
-  sync of one property                              7262    2172 B
-  call at a time, arrives                           6044    2184 B
-  call at a time, runs                              3056    2172 B
-  wait, nothing to do                                307    1496 B
+  call to all, no reply                             4945    2184 B
+  call to the board, reply                          6273    2184 B
+  read to all, reply                                6162    2184 B
+  read to all of a role it lacks                    1999    2032 B
+  read to the board of a role it lacks              2789    2032 B
+  sync, nothing staged                              7087    2164 B
+  write to each of its leg, staged                  4926    2184 B
+  sync of one property                              7226    2164 B
+  call at a time, arrives                           6043    2184 B
+  call at a time, runs                              3044    2164 B
+  wait, nothing to do                                306    1496 B
   with discovery:
   static memory, NodeDiscovery                       280 B
   static memory, Node                                136 B
   static memory, Node, four requests at a time       520 B
   static memory, the session of a host               312 B
   through the link:                               instr.   stack
-  call to all, no reply                             5821    2256 B
-  call to the board, reply                          7198    2256 B
-  read to all, reply                                7046    2256 B
-  read to all of a role it lacks                    2855    2104 B
-  read to the board of a role it lacks              3655    2104 B
-  sync, nothing staged                              7788    2188 B
-  write to each of its leg, staged                  5601    2256 B
-  sync of one property                              7927    2188 B
-  call at a time, arrives                           7186    2256 B
-  call at a time, runs                              3456    2188 B
+  call to all, no reply                             5802    2256 B
+  call to the board, reply                          7182    2256 B
+  read to all, reply                                7027    2256 B
+  read to all of a role it lacks                    2846    2104 B
+  read to the board of a role it lacks              3646    2104 B
+  sync, nothing staged                              7746    2180 B
+  write to each of its leg, staged                  5580    2256 B
+  sync of one property                              7885    2180 B
+  call at a time, arrives                           7177    2256 B
+  call at a time, runs                              3437    2180 B
   wait, nothing to do                                355    1496 B
-  heartbeat                                         2221    1952 B
-  roll call, the node waits                         2429    1912 B
-  roll call, the node answers                      10665    2124 B
+  heartbeat                                         2212    1960 B
+  roll call, the node waits                         2420    1912 B
+  roll call, the node answers                      10668    2140 B
   with the bus's time:
   static memory, Node                                136 B
   static memory, Node, four requests at a time       520 B
   static memory, the session of a host               312 B
-  static memory, NodeTime                            856 B
+  static memory, NodeTime                            896 B
   through the link:                               instr.   stack
-  call to all, no reply                             5213    2240 B
-  call to the board, reply                          6536    2240 B
-  read to all, reply                                6429    2240 B
-  read to all of a role it lacks                    2242    2088 B
-  read to the board of a role it lacks              3034    2088 B
-  sync, nothing staged                              7391    2204 B
-  write to each of its leg, staged                  5212    2240 B
-  sync of one property                              7530    2204 B
-  call at a time, arrives                           6282    2240 B
-  call at a time, runs                              3280    2204 B
+  call to all, no reply                             5190    2240 B
+  call to the board, reply                          6516    2240 B
+  read to all, reply                                6406    2240 B
+  read to all of a role it lacks                    2230    2088 B
+  read to the board of a role it lacks              3022    2088 B
+  sync, nothing staged                              7344    2196 B
+  write to each of its leg, staged                  5188    2240 B
+  sync of one property                              7483    2196 B
+  call at a time, arrives                           6270    2240 B
+  call at a time, runs                              3257    2196 B
   wait, nothing to do                                358    1496 B
-  time sync, the first                              2309    2188 B
-  time sync, steers the clock                      24642    2612 B
-  time sync, sent as the leader                     5070    1880 B
+  time sync, the first                              2315    2208 B
+  time sync, steers the clock                      24763    2604 B
+  time sync, sent as the leader                     5068    1880 B

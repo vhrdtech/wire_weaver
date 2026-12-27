@@ -1,0 +1,36 @@
+<svg class="vz-svg" viewBox="0 0 680 290" width="680" height="290" role="img" aria-label="The end of an arming on a time axis: the program pings a motor and stops; at the deadline the device drops what waits for the level, then the driver ramps the speed down, then the device writes the safe values; the level refuses writes from the deadline until the values are written, and a ping that comes after the deadline is answered with NotArmed" xmlns="http://www.w3.org/2000/svg">
+  <!-- the lanes -->
+  <rect x="16.5" y="40" width="648" height="56" rx="6" class="faint"/>
+  <text x="30" y="72" class="strong">program</text>
+  <rect x="16.5" y="150" width="648" height="82" rx="6" class="faint"/>
+  <text x="30" y="182" class="strong">device</text>
+  <text x="30" y="216" class="small">speed</text>
+  <!-- the time axis -->
+  <path d="M110 256 H646" class="thin"/>
+  <path d="M654 256 l-8 -4 v8 Z" class="line head"/>
+  <text x="654" y="276" text-anchor="end" class="soft small">time</text>
+  <!-- the pings -->
+  <path d="M130.5 80 V142 M170.5 80 V142" class="line"/>
+  <path d="M130.5 150 l-4 -8 h8 Z M170.5 150 l-4 -8 h8 Z" class="line head"/>
+  <text x="137" y="128" class="small">ping</text>
+  <text x="177" y="128" class="small">last ping</text>
+  <!-- the time in force -->
+  <path d="M178 176 H292" class="accent-line"/>
+  <path d="M170 176 l8 -4 v8 Z M300 176 l-8 -4 v8 Z" class="accent-line head"/>
+  <text x="235" y="168" text-anchor="middle" class="accent small">time in force</text>
+  <path d="M300.5 110 V232" class="accent-line dash"/>
+  <text x="300" y="104" text-anchor="middle" class="accent small">deadline</text>
+  <!-- the way to the safe values -->
+  <rect x="300.5" y="158" width="230" height="24" rx="4" class="tint-blue"/>
+  <text x="415" y="174" text-anchor="middle" class="small">level refuses every write</text>
+  <path d="M530.5 150 V232" class="accent-line dash"/>
+  <text x="538" y="174" class="accent small">safe values</text>
+  <!-- the late ping and its answer -->
+  <path d="M420.5 80 V142" class="line"/>
+  <path d="M420.5 150 l-4 -8 h8 Z" class="line head"/>
+  <text x="428" y="128" class="small">late ping: NotArmed</text>
+  <!-- the speed -->
+  <path d="M110 200 H310 L500 224 H650" class="line"/>
+  <text x="235" y="215" text-anchor="middle" class="small">running</text>
+  <text x="400" y="203" class="small">ramp of the driver</text>
+</svg>

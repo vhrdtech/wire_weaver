@@ -59,6 +59,10 @@ pub trait LevelRowCells: LevelRow + SeriesCells {
 ///
 /// **Ring size.** `R` rows hold what the writer commits between two `poll_properties` calls (the reader drains the
 /// ring into the staging store every call): `R - 1` of them can wait, more are lapped. `R` may be smaller than `N`.
+///
+/// **No flash.** A [new](Self::new) ring is all zeros, so a `static` one is in `.bss`: a start value other than 0
+/// would put the whole ring in `.data`, with a copy of it in flash. A field that doesn't start at 0 is kept
+/// minus its start value.
 pub struct RowCells<Row: LevelRowCells, const R: usize> {
     rows: Row::Cells<R>,
     /// Rows committed (wrapping): the writer writes row `head` into slot `w_slot`
@@ -70,9 +74,10 @@ pub struct RowCells<Row: LevelRowCells, const R: usize> {
     /// The reader's own: rows read (wrapping), and the slot of row `sent`
     sent: AtomicU32,
     r_slot: AtomicU32,
-    /// The row count at which a writer with a wake wakes the server task (SRV-25), set by the reader after each
-    /// poll: the first row of a batch, or the rows that make it full
-    wake_at: AtomicU32,
+    /// The row after which a writer with a wake wakes the server task (SRV-25): the row count before that row is
+    /// committed, so 0 for the first one. Set by the reader after each poll: the first row of a batch, or the row
+    /// that makes it full
+    wake_row: AtomicU32,
     writer_claimed: portable_atomic::AtomicBool,
     reader_claimed: portable_atomic::AtomicBool,
 }
@@ -98,7 +103,7 @@ impl<Row: LevelRowCells, const R: usize> RowCells<Row, R> {
             cursor: UnsafeCell::new(GateCursor::new()),
             sent: AtomicU32::new(0),
             r_slot: AtomicU32::new(0),
-            wake_at: AtomicU32::new(1),
+            wake_row: AtomicU32::new(0),
             writer_claimed: portable_atomic::AtomicBool::new(false),
             reader_claimed: portable_atomic::AtomicBool::new(false),
         }
@@ -235,7 +240,8 @@ impl<'a, Row: LevelRowCells, const R: usize> RowWriter<'a, Row, R> {
         Row::put_time::<R>(&self.cells.rows, self.slot, &t);
         // the row's values before the count that publishes it
         fence(Ordering::Release);
-        self.head = self.head.wrapping_add(1);
+        let row = self.head;
+        self.head = row.wrapping_add(1);
         self.cells.head.store(self.head, Ordering::Relaxed);
         // the count before the next row's values: a reader that sees one of those sees the count too
         fence(Ordering::Release);
@@ -246,7 +252,7 @@ impl<'a, Row: LevelRowCells, const R: usize> RowWriter<'a, Row, R> {
             // and `waiting`): one of the two sides sees the other's, so a row the reader waits for wakes it or is
             // seen by its next look
             fence(Ordering::SeqCst);
-            if self.head == self.cells.wake_at.load(Ordering::Relaxed) {
+            if row == self.cells.wake_row.load(Ordering::Relaxed) {
                 wake.wake();
             }
         }
@@ -414,8 +420,11 @@ impl<Row: LevelRowCells, const R: usize, const N: usize> CellsSource<Row, N> for
     }
 
     fn wake_after(&self, rows: u32) {
-        let at = self.sent.load(Ordering::Relaxed).wrapping_add(rows.max(1));
-        self.wake_at.store(at, Ordering::Relaxed);
+        let row = self
+            .sent
+            .load(Ordering::Relaxed)
+            .wrapping_add(rows.saturating_sub(1));
+        self.wake_row.store(row, Ordering::Relaxed);
         // the target before the count is read again (`waiting`), see `RowWriter::commit`
         fence(Ordering::SeqCst);
     }

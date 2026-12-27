@@ -39,16 +39,16 @@ pub trait LevelRow: SeriesStore {
     /// [column_bits] of each value column.
     const COLUMN_BITS: &'static [(usize, usize)];
 
-    /// Encodes column `column` (`None`: the time) of `rows` of `store` as a `Series` at the start of `buf`, or only
-    /// counts its bytes without `buf`, from the store's arrays or rebuilding the column's values in `scratch` (see
-    /// [Scratch::encode_column]). Returns the bytes.
+    /// Encodes column `column` (`None`: the time) of `rows` of `store` as a `Series` at the start of `buf`, from the
+    /// store's arrays or rebuilding the column's values in `scratch` (see [Scratch::encode_column]). Returns the
+    /// bytes, or an `OutOfBounds..` error when `buf` is too small: nothing counts them first.
     fn encode_column<P: SeriesPolicy + Copy, const N: usize, const B: usize>(
         store: &Self::Store<N>,
         rows: Range<usize>,
         column: Option<usize>,
         policy: P,
         scratch: &mut Scratch<B>,
-        buf: Option<&mut [u8]>,
+        buf: &mut [u8],
     ) -> Result<usize, Error>;
 
     /// Worst case of a batch: the time column and the value columns in `columns`.
@@ -88,52 +88,34 @@ pub struct RowsEncoded<O> {
 
 impl<const BYTES: usize> Scratch<BYTES> {
     /// Rows `rows` of one column of a [LevelRow] store, `store` (a column's own store, as [SeriesStore] makes it),
-    /// encoded with `policy` as a `Series<C>` at the start of `buf`, or only counted without `buf`. Returns the
-    /// bytes. Written or counted straight from the store's arrays when it can ([SeriesStore::columnar]: no tag
-    /// changes in the rows), else rebuilt item by item into the scratch memory first. What generated
-    /// [LevelRow::encode_column]s call.
+    /// encoded with `policy` as a `Series<C>` at the start of `buf`. Returns the bytes. Written straight from the
+    /// store's arrays when it can ([SeriesStore::columnar]: no tag changes in the rows), else rebuilt item by item
+    /// into the scratch memory first. What generated [LevelRow::encode_column]s call.
     pub fn encode_column<C, P, const N: usize>(
         &mut self,
         store: &C::Store<N>,
         rows: Range<usize>,
         policy: P,
-        buf: Option<&mut [u8]>,
+        buf: &mut [u8],
     ) -> Result<usize, Error>
     where
         C: SeriesStore + for<'i> SeriesColumns<'i>,
         P: SeriesPolicy + Copy,
     {
-        let buf = match buf {
-            Some(buf) => {
-                let mut wr = wire_weaver::shrink_wrap::BufWriter::new(buf);
-                if wire_weaver::shrink_wrap::series::write_store_series::<C, P, N>(
-                    &mut wr,
-                    store,
-                    rows.clone(),
-                    &policy,
-                )? {
-                    return Ok(wr.finish_and_take()?.len());
-                }
-                Some(wr.deinit())
-            }
-            None => {
-                if let Some(bytes) = wire_weaver::shrink_wrap::series::count_store_series::<C, P, N>(
-                    store,
-                    rows.clone(),
-                    &policy,
-                )? {
-                    return Ok(bytes);
-                }
-                None
-            }
-        };
+        let mut wr = wire_weaver::shrink_wrap::BufWriter::new(buf);
+        if wire_weaver::shrink_wrap::series::write_store_series::<C, P, N>(
+            &mut wr,
+            store,
+            rows.clone(),
+            &policy,
+        )? {
+            return Ok(wr.finish_and_take()?.len());
+        }
+        let buf = wr.deinit();
         let filled = self.fill::<C, N>(store, rows);
         let series = wire_weaver::shrink_wrap::series::Series::with_policy(filled.items(), policy);
-        match buf {
-            Some(buf) => wire_weaver::shrink_wrap::SerializeShrinkWrap::to_ww_bytes(&series, buf)
-                .map(|bytes| bytes.len()),
-            None => series.encoded_len(),
-        }
+        wire_weaver::shrink_wrap::SerializeShrinkWrap::to_ww_bytes(&series, buf)
+            .map(|bytes| bytes.len())
     }
 }
 

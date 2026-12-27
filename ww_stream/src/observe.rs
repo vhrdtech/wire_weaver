@@ -1916,13 +1916,16 @@ pub const fn batch_slot_len(len: usize) -> usize {
 /// sample; a [GateCursor] in the sampler keeps the grid.
 #[derive(Debug)]
 pub struct SampleGate {
-    /// µs between samples taken, [GATE_OFF]: none
+    /// [GATE_OFF]: no samples, else the µs between samples taken plus 1. Closed is 0, so that a `static` with a gate
+    /// in it (a [RowCells](crate::batch::RowCells) ring) is all zeros and takes no flash
     every: AtomicU32,
     /// Bumped by every [set](Self::set): the sampler starts its grid over
     generation: AtomicU32,
 }
 
-const GATE_OFF: u32 = u32::MAX;
+const GATE_OFF: u32 = 0;
+/// 0 µs between samples.
+const GATE_EVERY_SAMPLE: u32 = 1;
 
 impl SampleGate {
     /// Takes no samples.
@@ -1936,7 +1939,7 @@ impl SampleGate {
     /// From the property's mode: `Some(every_us)` in `Samples` mode (0: every sample), None otherwise. Changes
     /// nothing when it is set already.
     pub fn set(&self, every_us: Option<u32>) {
-        let every = every_us.map_or(GATE_OFF, |e| e.min(GATE_OFF - 1));
+        let every = every_us.map_or(GATE_OFF, |e| e.saturating_add(1));
         if self.every.load(Ordering::Relaxed) != every {
             self.generation.fetch_add(1, Ordering::Relaxed);
             self.every.store(every, Ordering::Release);
@@ -1974,8 +1977,8 @@ impl GateCursor {
     /// Whether to take the sample at `t` (device time), O(1): `t` is read as microseconds only when the gate
     /// decimates. A time that can't be read as microseconds (a float, a huge value) is taken.
     pub fn take(&mut self, gate: &SampleGate, t: &ww_si::Second) -> bool {
-        let every = gate.every.load(Ordering::Acquire);
-        if every == GATE_OFF {
+        let gate_every = gate.every.load(Ordering::Acquire);
+        if gate_every == GATE_OFF {
             return false;
         }
         let generation = gate.generation.load(Ordering::Relaxed);
@@ -1983,9 +1986,11 @@ impl GateCursor {
             self.generation = generation;
             self.next = None;
         }
-        if every == 0 {
+        // every sample: compared before the 1 comes off, so this path has no subtraction
+        if gate_every == GATE_EVERY_SAMPLE {
             return true;
         }
+        let every = gate_every - 1;
         // wrapping microseconds: the device clock and the grid wrap together
         let Some(us) = t.to_in::<u32>(
             ww_si::Prefix::Micro,

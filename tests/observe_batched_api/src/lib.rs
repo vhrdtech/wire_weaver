@@ -34,4 +34,7 @@ trait Slow {
 pub struct Reading {
     pub value: i32,
     pub ok: bool,
+    /// A nibble on the wire: 16 and more don't serialize
+    #[wire(U4)]
+    pub gain: u8,
 }

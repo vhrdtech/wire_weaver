@@ -1205,7 +1205,7 @@ impl Observe {
                             column: Option<usize>,
                             policy: P,
                             scratch: &mut ww_stream::batch::Scratch<B>,
-                            buf: Option<&mut [u8]>,
+                            buf: &mut [u8],
                         ) -> Result<usize, wire_weaver::shrink_wrap::Error> {
                             match column {
                                 None => scratch.encode_column::<ww_stream::observe::Second, P, N>(&store.t, rows, policy, buf),
@@ -2599,10 +2599,10 @@ impl Observe {
                                 break;
                             }
                         }
-                        // a value that doesn't serialize: its batch goes
-                        Err(_) => {
+                        // a value that doesn't serialize: its batch goes, after older ones dropped for it
+                        Err(e) => {
                             let (rows, lost) = c.#batches.discard_sealed();
-                            missed += (rows as u64 + lost) * observed;
+                            missed += e.pushed.dropped + (e.pushed.lost + rows as u64 + lost) * observed;
                             break;
                         }
                     }
@@ -2615,10 +2615,10 @@ impl Observe {
                 // lost rows miss a sample of every observed property
                 let missed = match state.#outbox.push_rows_from(&mut c.#batches, columns, &SLOTS, &mut *scratch) {
                     Ok(pushed) => pushed.dropped + pushed.lost * observed,
-                    // a value that doesn't serialize: its batch goes
-                    Err(_) => {
+                    // a value that doesn't serialize: its batch goes, after older ones dropped for it
+                    Err(e) => {
                         let (rows, lost) = c.#batches.discard_sealed();
-                        (rows as u64 + lost) * observed
+                        e.pushed.dropped + (e.pushed.lost + rows as u64 + lost) * observed
                     }
                 };
                 state.#field.add_missed(polled.lost * observed + missed);

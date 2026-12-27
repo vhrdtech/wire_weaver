@@ -11,12 +11,6 @@ first, and `#[safe(..)]` declares the second.
 This page is for the author of an API and of its firmware. It shows how a [[trait level]] opts in, what the device
 does when a program is gone, and what the firmware has to provide.
 
-!!! note "Two ways to the same protection"
-
-    [Holds](lifecycle.md) protect a level too, with requests of their own that the client library, the hub and
-    `ww` know. Arming is a trait like any other and takes less flash, but a host program has to call it by itself
-    today. A device uses one of the two, not both.
-
 ## The three calls
 
 A program is in charge of a level from its `arm` until the end of this **[[arming]]**. It draws one random number, its id,
@@ -31,13 +25,19 @@ and uses it for every level that it arms. The id is a secret: whoever knows it c
 A program pings every quarter of the time in force, so two pings in a row may get lost. It has to ping every level that
 it armed, because each level has a deadline of its own.
 
-A ping never arms a level. When the time is over, the end is final: the answer to a late ping is the error `NotArmed`,
-which says how the arming ended and whether the safe values are written. The program then has to arm the level again,
-and a person sees that the outputs were off meanwhile. After a restart of the device the answer is
+A ping never arms a level. When the time is over, the end is final, and a late ping is answered with the error
+`NotArmed`. The error says how the arming ended and whether the safe values are written. The program then has to arm the
+level again, so it can't miss that the outputs were off meanwhile. After a restart of the device the answer is
 `NotArmed::UnknownId`.
 
 Sending `arm` or `disarm` twice does the same as sending it once, so a program repeats a call whose answer got lost.
 While one program has the level, `arm` of another is refused with `InUse` and the name of the first.
+
+!!! note "Two ways to the same protection"
+
+    [Holds](lifecycle.md) protect a level too, with requests of their own that the client library, the hub and
+    `ww` know. `Arming` is a trait like any other and takes less flash, but a host program has to call it by itself
+    today. A device uses one of the two, not both.
 
 ## Opting in
 
@@ -78,6 +78,12 @@ following in this order:
    `NotArmed` show the count.
 
 Until this is over, the level refuses every write, and the device refuses a reset.
+
+<figure class="vz-figure" markdown="0">
+--8<-- "docs/figures/arming_end.svg"
+<figcaption>The pings stop. At the deadline the device closes the level, lets the driver ramp the speed down, and writes
+the safe values. A ping in between is too late.</figcaption>
+</figure>
 
 A busy device can come to its deadline while a ping waits in its receive queue. It reads what has arrived first, so
 such a ping still counts. A host that never stops sending can't use this to keep an output on: the device stops after

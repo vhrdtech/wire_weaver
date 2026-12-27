@@ -66,6 +66,8 @@ This page lists the crates of the root workspace. The first table links each pub
 | [`alias_paths_types`](tests/alias_paths_types) | runtime | Type aliases over ww_si and standalone_units, used by tests/alias_paths_api without depending on their crates |
 | [`args_evolution`](tests/args_evolution) | runtime | Tests EVO-22 (arguments that evolve): trailing defaulted arguments and #[flatten] struct arguments, through the generated and dynamic clients |
 | [`args_evolution_api`](tests/args_evolution_api) | runtime | API of the argument-evolution tests (EVO-22): trailing arguments with defaults and a #[flatten] struct argument |
+| [`arming`](tests/arming) | runtime | Tests of levels armed through the trait Arming (SRV-122), on a clock set by hand |
+| [`arming_api`](tests/arming_api) | runtime | Test API of tests/arming: a machine whose levels are armed through the trait Arming (SRV-122) |
 | [`array_of_streams`](tests/array_of_streams) | runtime | Tests array_of_streams_api's server dispatch: nested arrays of sub-traits, each with a stream and an array of streams |
 | [`array_of_streams_api`](tests/array_of_streams_api) | runtime | Test API of tests/array_of_streams: nested arrays of sub-traits, each with a stream and an array of streams |
 | [`array_vec`](tests/array_vec) | runtime | Tests owned no-alloc lists (shrink_wrap::ArrayVec, EVO-103) through api check, snapshots and generated code |
@@ -300,6 +302,7 @@ This page lists the crates of the root workspace. The first table links each pub
 | [`wire_weaver_client_benchmarks`](wire_weaver_client_benchmarks) | runtime | Benchmarks of wire_weaver_client: where a connect's time goes, step by step |
 | [`wire_weaver_py`](wire_weaver_py) | runtime | Python module talking to any WireWeaver device, with its API built at runtime from introspection data |
 | [`wire_weaver_server`](wire_weaver_server) | runtime | WireWeaver host server: many connections to one API, on any async runtime |
+| [`ww_arming`](ww_arming) | runtime | The trait Arming: a program arms a level of a device, whose outputs go safe when its pings stop |
 | [`ww_book`](ww_book) | runtime | Assembles the WireWeaver book: copies the pages of the repositories it takes by git into docs/ |
 | [`ww_byte_stream`](ww_byte_stream) | runtime | WireWeaver over byte streams: the connection preamble and message framing |
 | [`ww_calloop`](ww_calloop) | runtime | WireWeaver host server on a calloop event loop: its clock, TCP and UDP listeners |

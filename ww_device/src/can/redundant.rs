@@ -24,11 +24,11 @@
 //!   It is never the leader itself ([CanTx::stamps_tx] is false): a frame has another start on each bus.
 
 use core::cell::{Cell, RefCell};
-use core::future::poll_fn;
+use core::future::{Future, poll_fn};
+use core::pin::pin;
 use core::task::{Context, Poll};
 use core::time::Duration;
 
-use embassy_futures::poll_once;
 use embassy_futures::select::{Either, select, select_array};
 use embassy_sync::blocking_mutex::Mutex;
 use embassy_sync::blocking_mutex::raw::RawMutex;
@@ -441,11 +441,13 @@ where
     R: CanRx,
 {
     /// Reads what the buses already received into the empty slots, without waiting. False when all are still empty.
-    fn fill(&mut self) -> Result<bool, RedundantError<R::Error>> {
+    ///
+    /// The drivers are polled with the waker of the task: one that recovers from bus-off starts a timer with it.
+    fn fill(&mut self, cx: &mut Context<'_>) -> Result<bool, RedundantError<R::Error>> {
         let mut is_any_full = false;
         for (bus, (driver, slot)) in self.drivers.iter_mut().zip(&mut self.slots).enumerate() {
             if slot.read.is_none()
-                && let Poll::Ready(read) = poll_once(driver.receive(&mut slot.data))
+                && let Poll::Ready(read) = pin!(driver.receive(&mut slot.data)).poll(cx)
             {
                 let frame = read.map_err(|error| RedundantError::Bus { bus, error })?;
                 slot.read = Some(self.can.read(frame, self.empty_at));
@@ -512,7 +514,7 @@ where
     /// Waits for a frame that is not a copy. Cancel-safe.
     async fn receive(&mut self, buf: &mut [u8]) -> Result<CanRxFrame, Self::Error> {
         loop {
-            if !self.fill()? {
+            if !poll_fn(|cx| Poll::Ready(self.fill(cx))).await? {
                 self.wait().await?;
                 continue;
             }

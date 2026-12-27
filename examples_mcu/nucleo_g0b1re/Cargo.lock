@@ -195,8 +195,8 @@ dependencies = [
 
 [[package]]
 name = "canzone"
-version = "0.5.1"
-source = "git+https://github.com/romixlab/canzone#89f2ef8c747a39829654bbf6d5de089e6b8f9b35"
+version = "0.5.2"
+source = "git+https://github.com/romixlab/canzone#8e3b31445c2008fc5476a827aa683f1581b38f8b"
 dependencies = [
  "bitfield-struct",
  "cortex-m",

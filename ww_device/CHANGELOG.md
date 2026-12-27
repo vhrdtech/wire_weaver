@@ -21,6 +21,8 @@
 
 ### Features
 
+- `RedundantCan::set_window`: another window for both halves after a change of the bit rate (TR-49).
+- `can::redundant::OwnBytes`: bytes of a marked frame that differ from bus to bus, and its stamp on each (TR-49).
 - `can::redundant::RedundantCan` (feature `redundant`): the drivers of several CAN buses as one; `can::CanQueue` is what each needs (TR-49).
 - `lifecycle::SmallHolds`, and `BYTES` or `REPORT` 0 of `Holds`: no holder's own values, no detailed report, 5.8 KB less flash (SRV-118).
 - `Holds::last_action`: the last action of the whole device, with level, holder and result (SRV-118).

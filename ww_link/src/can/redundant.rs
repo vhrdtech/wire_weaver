@@ -439,6 +439,13 @@ impl<const BUSES: usize, const FRAMES: usize> CopyMatcher<BUSES, FRAMES> {
         }
     }
 
+    /// Forgets all frames and goes by `window` from now on. What is known of the buses stays. For a change of the bit
+    /// rate: the caller drops the frames that came before it. True when it knew any.
+    pub fn restart(&mut self, window: CopyWindow) -> bool {
+        self.window = window;
+        core::mem::take(&mut self.len) != 0
+    }
+
     /// Forgets the frames older than two windows at `now`, and counts the copies that did not come.
     pub fn expire(&mut self, now: Instant) {
         let all = self.is_stale(now);
@@ -943,6 +950,17 @@ impl<const BUSES: usize> CopySender<BUSES> {
     /// The driver of `bus` refused a frame: the bus is out.
     pub fn refused(&mut self, bus: usize, now: Instant) {
         self.buses[bus].leave(now, self.newest);
+    }
+
+    /// [Self::abandon], and goes by `window` from now on. For a change of the bit rate.
+    pub fn restart(&mut self, now: Instant, window: CopyWindow) {
+        self.abandon(now);
+        self.window = window;
+    }
+
+    /// The window it goes by.
+    pub const fn window(&self) -> CopyWindow {
+        self.window
     }
 
     /// No bus sent anything within the send timeout: the caller cancels the waiting frames of all.

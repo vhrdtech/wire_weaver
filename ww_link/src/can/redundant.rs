@@ -25,6 +25,11 @@
 //!
 //! A receiver that alone misses a frame on the bus that is ahead gets the frame after it first. The missed one then
 //! comes too late on another bus: it is dropped and counted ([CanBusHealth::late]), so the order holds.
+//!
+//! # Voting
+//!
+//! When a frame is passed on is a type, see [PassRule]: with the [FirstCopy], or with a [Majority] of three buses, against
+//! a controller that sends or stores wrong bytes with a right CRC.
 
 use core::num::NonZeroU32;
 use core::time::Duration;
@@ -93,7 +98,7 @@ impl CopyWindow {
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum Arrival {
-    /// The first copy: pass it on.
+    /// Pass it on: the first copy, or the one that makes a [Majority].
     First {
         /// It does not follow the last frame of its sender and priority. Frames before it went to other nodes, or this
         /// bus missed them. Read what the other buses already received before passing it on.
@@ -105,7 +110,121 @@ pub enum Arrival {
     Repeat,
     /// The first copy of a frame, after a later frame of its sender was passed on: drop it, the frame is lost.
     Late,
+    /// Too few copies agree so far: drop it, a later one may be passed on. Only with a [Majority].
+    Waits,
 }
+
+/// When a frame is passed on, fixed at build time: [FirstCopy] or [Majority].
+pub trait PassRule: rule::Rule {}
+
+/// Passes on the first copy at once. A copy that differs is only counted.
+pub struct FirstCopy;
+
+/// Passes a frame on once more than half of all buses brought equal copies: two of three. Needs three buses.
+///
+/// It takes until the second bus brought the frame, normally about a frame time. The frame is lost when no two copies
+/// are equal, when only one bus brings it, as of a node that is on one bus only, or when the copy that decides comes
+/// after a later frame of its sender was passed on. Frames of other protocols have no count: each copy is passed on.
+///
+/// With two of three buses left, both have to agree. `ALONE` says what happens with one left: [GoOn] or [Stop].
+pub struct Majority<ALONE>(core::marker::PhantomData<fn() -> ALONE>);
+
+/// The last bus that works is believed. The frames of about two windows are lost before the others count as gone.
+pub struct GoOn;
+
+/// With one bus left no frame is passed on.
+pub struct Stop;
+
+impl PassRule for FirstCopy {}
+impl PassRule for Majority<GoOn> {}
+impl PassRule for Majority<Stop> {}
+
+mod rule {
+    use super::{FirstCopy, GoOn, Majority, Stop};
+
+    pub trait Rule {
+        /// Whether a frame waits for copies that agree.
+        const VOTES: bool;
+        /// Whether the only bus left is believed.
+        const GOES_ON: bool = false;
+        type Check: Check;
+        type Passed: Passed;
+    }
+
+    /// What is kept of a copy's bytes.
+    pub trait Check: Copy + PartialEq {
+        const NONE: Self;
+        fn of(sum: u32) -> Self;
+    }
+
+    /// Whether a frame was passed on, and which one later: a number that grows, wrapping.
+    pub trait Passed: Copy {
+        const NOT: Self;
+        fn at(number: u16) -> Self;
+        fn number(self) -> Option<u16>;
+    }
+
+    impl Rule for FirstCopy {
+        const VOTES: bool = false;
+        type Check = u8;
+        type Passed = ();
+    }
+
+    impl Rule for Majority<GoOn> {
+        const VOTES: bool = true;
+        const GOES_ON: bool = true;
+        type Check = u32;
+        type Passed = Option<u16>;
+    }
+
+    impl Rule for Majority<Stop> {
+        const VOTES: bool = true;
+        type Check = u32;
+        type Passed = Option<u16>;
+    }
+
+    /// Enough to see that a bus is faulty.
+    impl Check for u8 {
+        const NONE: Self = 0;
+
+        fn of(sum: u32) -> Self {
+            (sum >> 24) as u8
+        }
+    }
+
+    /// Wrong bytes must not pass for equal ones by chance.
+    impl Check for u32 {
+        const NONE: Self = 0;
+
+        fn of(sum: u32) -> Self {
+            sum
+        }
+    }
+
+    /// Every frame that is known was passed on.
+    impl Passed for () {
+        const NOT: Self = ();
+
+        fn at(_number: u16) {}
+
+        fn number(self) -> Option<u16> {
+            Some(0)
+        }
+    }
+
+    impl Passed for Option<u16> {
+        const NOT: Self = None;
+
+        fn at(number: u16) -> Self {
+            Some(number)
+        }
+
+        fn number(self) -> Option<u16> {
+            self
+        }
+    }
+}
+use rule::{Check, Passed as _};
 
 /// What is known of one bus from its frames, see [CopyMatcher::health].
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
@@ -170,13 +289,13 @@ impl CopyFrame<'_> {
         ))
     }
 
-    /// A short checksum of the bytes and of the identifier's other fields.
-    fn check(&self) -> u8 {
+    /// A checksum of the bytes and of the identifier's other fields.
+    fn check(&self) -> u32 {
         let mut sum = self.id;
         for byte in self.data {
             sum = (sum ^ u32::from(*byte)).wrapping_mul(0x0100_0193);
         }
-        ((sum ^ self.data.len() as u32).wrapping_mul(0x0100_0193) >> 24) as u8
+        (sum ^ self.data.len() as u32).wrapping_mul(0x0100_0193)
     }
 
     /// Whether this frame goes before `other`, a frame of the same sender and priority. False for other frames.
@@ -212,25 +331,34 @@ impl Key {
 }
 
 /// The copies of one frame that came so far.
-#[derive(Copy, Clone)]
-struct Votes<const BUSES: usize> {
+struct Votes<const BUSES: usize, V: PassRule> {
     /// A bit per bus that brought one.
     buses: u8,
-    /// The short checksum of each.
-    checks: [u8; BUSES],
+    /// The checksum of each.
+    checks: [V::Check; BUSES],
+    passed: V::Passed,
 }
 
-impl<const BUSES: usize> Votes<BUSES> {
+impl<const BUSES: usize, V: PassRule> Copy for Votes<BUSES, V> {}
+
+impl<const BUSES: usize, V: PassRule> Clone for Votes<BUSES, V> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<const BUSES: usize, V: PassRule> Votes<BUSES, V> {
     const NONE: Self = Votes {
         buses: 0,
-        checks: [0; BUSES],
+        checks: [V::Check::NONE; BUSES],
+        passed: V::Passed::NOT,
     };
 
     /// A bit per bus.
     const ALL: u8 = (1u16 << BUSES).wrapping_sub(1) as u8;
 
     #[inline(always)]
-    fn add(&mut self, bus: usize, check: u8) {
+    fn add(&mut self, bus: usize, check: V::Check) {
         self.buses |= 1 << bus;
         self.checks[bus] = check;
     }
@@ -240,9 +368,16 @@ impl<const BUSES: usize> Votes<BUSES> {
         self.buses & 1 << bus != 0
     }
 
-    /// Whether the frame is passed on now, with the copy that just came. The one place that decides it: the first copy.
-    fn passes(&self) -> bool {
-        self.buses.is_power_of_two()
+    /// Whether the frame is passed on now, with the copy that `bus` just brought. The one place that decides it. `gone`
+    /// has a bit per bus that brings nothing any more.
+    #[inline(always)]
+    fn passes(&self, bus: usize, gone: u8) -> bool {
+        let is_first = self.buses.is_power_of_two();
+        if !V::VOTES {
+            return is_first;
+        }
+        let is_alone = V::GOES_ON && is_first && gone | self.buses == Self::ALL;
+        self.passed.number().is_none() && (is_alone || self.agreeing(bus) * 2 > BUSES)
     }
 
     /// Every bus brought it.
@@ -309,13 +444,15 @@ impl FoundCopy {
 /// The time of a frame is its arrival, by the controller's timestamp. Without one, a reader that was stalled knows only
 /// a range ([CameAt]), and a frame is a copy when it can be one. The order within each bus then still tells a copy from
 /// a new frame with the same count, as long as each queue holds no more than 31 frames.
-pub struct CopyMatcher<const BUSES: usize, const FRAMES: usize> {
+///
+/// `V` says when a frame is passed on, see [PassRule].
+pub struct CopyMatcher<const BUSES: usize, const FRAMES: usize, V: PassRule = FirstCopy> {
     window: CopyWindow,
     /// Rings: `len` frames before `next`, the oldest first. The low 32 bits of the latest time each came, in
     /// microseconds.
     times: [u32; FRAMES],
     keys: [Key; FRAMES],
-    votes: [Votes<BUSES>; FRAMES],
+    votes: [Votes<BUSES, V>; FRAMES],
     next: usize,
     len: usize,
     /// When a frame last came.
@@ -325,12 +462,24 @@ pub struct CopyMatcher<const BUSES: usize, const FRAMES: usize> {
     health: [CanBusHealth; BUSES],
     /// A bit per bus whose health changed since [Self::update_health].
     changed: u8,
+    /// A bit per bus that did not bring a frame and nothing since. Only with [GoOn].
+    gone: u8,
+    /// Frames passed on, wrapping. Only with a [Majority].
+    passed: u16,
 }
 
 impl<const BUSES: usize, const FRAMES: usize> CopyMatcher<BUSES, FRAMES> {
-    /// One that has seen no frame.
+    /// One that has seen no frame, and passes on the first copy.
     pub const fn new(window: CopyWindow) -> Self {
+        Self::with_rule(window)
+    }
+}
+
+impl<const BUSES: usize, const FRAMES: usize, V: PassRule> CopyMatcher<BUSES, FRAMES, V> {
+    /// One that has seen no frame, and goes by the rule `V`.
+    pub const fn with_rule(window: CopyWindow) -> Self {
         const {
+            assert!(!V::VOTES || BUSES >= 3, "a majority needs three buses");
             assert!(FRAMES > 0, "it keeps at least one frame");
             assert!(BUSES > 0 && BUSES <= 8, "1 to 8 buses");
         };
@@ -352,6 +501,8 @@ impl<const BUSES: usize, const FRAMES: usize> CopyMatcher<BUSES, FRAMES> {
             heard: [[0; 4]; BUSES],
             health: [NO_HEALTH; BUSES],
             changed: 0,
+            gone: 0,
+            passed: 0,
         }
     }
 
@@ -370,7 +521,8 @@ impl<const BUSES: usize, const FRAMES: usize> CopyMatcher<BUSES, FRAMES> {
         self.changed = 0;
     }
 
-    /// What `frame` is, without taking it.
+    /// What `frame` is, without taking it. With a [Majority] it is a [First](Arrival::First) until the frame was passed
+    /// on, and [Self::take] says whether it is now.
     pub fn look(&self, frame: &CopyFrame<'_>, at: CameAt) -> Arrival {
         self.find_copy(frame, at).arrival()
     }
@@ -404,30 +556,54 @@ impl<const BUSES: usize, const FRAMES: usize> CopyMatcher<BUSES, FRAMES> {
             return Arrival::First { gap: false };
         };
         self.heard[frame.bus][key.source() / 32] |= 1 << (key.source() % 32);
+        if V::GOES_ON {
+            self.gone &= !(1 << frame.bus);
+        }
+        let waiting = if V::VOTES {
+            self.find_waiting(key, at.earliest)
+        } else {
+            None
+        };
         let (index, gap) = match found.found {
-            Found::First { gap } => (self.push(key, at.latest), gap),
+            Found::First { gap } => match waiting {
+                Some(index) => (index, gap),
+                None => (self.push(key, at.latest), gap),
+            },
             Found::Copy(index) => (index, false),
             Found::Repeat => return Arrival::Repeat,
             Found::Late => {
+                if let Some(index) = waiting {
+                    self.votes[index].add(frame.bus, Check::of(frame.check()));
+                    let votes = self.votes[index];
+                    if votes.is_complete() {
+                        self.count_differing(&votes);
+                    }
+                }
                 let late = &mut self.health[frame.bus].late;
                 *late = late.wrapping_add(1);
                 return Arrival::Late;
             }
         };
         let votes = &mut self.votes[index];
-        votes.add(frame.bus, frame.check());
+        votes.add(frame.bus, Check::of(frame.check()));
         let votes = *votes;
         if votes.is_complete() {
             self.count_differing(&votes);
         }
-        if votes.passes() {
+        if votes.passes(frame.bus, self.gone) {
+            if V::VOTES {
+                self.passed = self.passed.wrapping_add(1);
+                self.votes[index].passed = V::Passed::at(self.passed);
+            }
             Arrival::First { gap }
+        } else if V::VOTES && votes.passed.number().is_none() {
+            Arrival::Waits
         } else {
             Arrival::Copy
         }
     }
 
-    fn count_differing(&mut self, votes: &Votes<BUSES>) {
+    fn count_differing(&mut self, votes: &Votes<BUSES, V>) {
         if votes.agree() {
             return;
         }
@@ -437,6 +613,13 @@ impl<const BUSES: usize, const FRAMES: usize> CopyMatcher<BUSES, FRAMES> {
                 self.changed |= 1 << bus;
             }
         }
+    }
+
+    /// Forgets all frames and goes by `window` from now on. What is known of the buses stays. For a change of the bit
+    /// rate: the caller drops the frames that came before it. True when it knew any.
+    pub fn restart(&mut self, window: CopyWindow) -> bool {
+        self.window = window;
+        core::mem::take(&mut self.len) != 0
     }
 
     /// Forgets the frames older than two windows at `now`, and counts the copies that did not come.
@@ -491,6 +674,9 @@ impl<const BUSES: usize, const FRAMES: usize> CopyMatcher<BUSES, FRAMES> {
 
     /// From the newest frame to the oldest: a copy is mostly one of the last.
     fn find(&self, key: Key, bus: usize, at: Instant) -> Found {
+        if V::VOTES {
+            return self.find_voted(key, bus, at);
+        }
         // the last frame of the stream, and the last one this bus brought
         let mut newest = None;
         let mut newest_here = None;
@@ -537,6 +723,74 @@ impl<const BUSES: usize, const FRAMES: usize> CopyMatcher<BUSES, FRAMES> {
         }
     }
 
+    /// The frames known at `at` of the stream of `key`, from the last that began to come to the first.
+    fn stream_of(&self, key: Key, at: Instant) -> impl Iterator<Item = usize> + '_ {
+        let len = if self.is_stale(at) { 0 } else { self.len };
+        (0..len)
+            .rev()
+            .map(|place| self.index(place))
+            .filter(move |index| {
+                self.keys[*index].stream() == key.stream() && self.knows(*index, at)
+            })
+    }
+
+    /// The frame, if it came and was not passed on yet.
+    fn find_waiting(&self, key: Key, at: Instant) -> Option<usize> {
+        let mut known = self.stream_of(key, at);
+        known.find(|index| self.keys[*index] == key && self.votes[*index].passed.number().is_none())
+    }
+
+    /// [Self::find] with a [Majority]. Frames wait for copies, so they are not known in their order, and one is late
+    /// only after a later one that was passed on.
+    fn find_voted(&self, key: Key, bus: usize, at: Instant) -> Found {
+        // of the stream: the last frame that was passed on with its number, and one of the last that this bus brought
+        let mut last: Option<(usize, u16)> = None;
+        let mut here = None;
+        for index in self.stream_of(key, at) {
+            let votes = &self.votes[index];
+            let passed = votes.passed.number();
+            if self.keys[index] == key {
+                if votes.has(bus) {
+                    return Found::Repeat;
+                }
+                if passed.is_some() {
+                    return Found::Copy(index);
+                }
+                continue;
+            }
+            if votes.has(bus) {
+                here = here.or(Some(self.keys[index]));
+            }
+            if let Some(number) = passed
+                && last.is_none_or(|(_, last)| number.wrapping_sub(last) as i16 > 0)
+            {
+                last = Some((index, number));
+            }
+        }
+        let Some((index, _)) = last else {
+            return Found::First { gap: true };
+        };
+        let last = self.keys[index];
+        // a frame half of the counts or more ahead is one from before
+        let is_late = match here {
+            Some(here) => {
+                let ahead = here.behind(last);
+                ahead < COUNTS / 2 && here.behind(key) < ahead
+            }
+            None => {
+                let behind = key.behind(last);
+                behind < COUNTS / 2 && self.is_too_early(behind, index, at)
+            }
+        };
+        if is_late {
+            Found::Late
+        } else {
+            Found::First {
+                gap: last.behind(key) != 1,
+            }
+        }
+    }
+
     /// Adds a frame no bus has brought yet, and says where.
     fn push(&mut self, key: Key, at: Instant) -> usize {
         if self.len == FRAMES {
@@ -563,14 +817,20 @@ impl<const BUSES: usize, const FRAMES: usize> CopyMatcher<BUSES, FRAMES> {
         for (bus, health) in self.health.iter_mut().enumerate() {
             // a node that is not on this bus misses nothing there
             let is_heard = self.heard[bus][source / 32] & 1 << (source % 32) != 0;
-            if votes.has(bus) || !is_heard {
+            if votes.has(bus) || !(is_heard || V::GOES_ON) {
+                continue;
+            }
+            let heard_since = health
+                .last_frame
+                .is_some_and(|last| (last.as_micros() as u32).wrapping_sub(came) as i32 > 0);
+            if V::GOES_ON && !heard_since {
+                self.gone |= 1 << bus;
+            }
+            if !is_heard {
                 continue;
             }
             health.missing = health.missing.wrapping_add(1);
             self.changed |= 1 << bus;
-            let heard_since = health
-                .last_frame
-                .is_some_and(|last| (last.as_micros() as u32).wrapping_sub(came) as i32 > 0);
             health.works &= heard_since;
         }
     }
@@ -943,6 +1203,17 @@ impl<const BUSES: usize> CopySender<BUSES> {
     /// The driver of `bus` refused a frame: the bus is out.
     pub fn refused(&mut self, bus: usize, now: Instant) {
         self.buses[bus].leave(now, self.newest);
+    }
+
+    /// [Self::abandon], and goes by `window` from now on. For a change of the bit rate.
+    pub fn restart(&mut self, now: Instant, window: CopyWindow) {
+        self.abandon(now);
+        self.window = window;
+    }
+
+    /// The window it goes by.
+    pub const fn window(&self) -> CopyWindow {
+        self.window
     }
 
     /// No bus sent anything within the send timeout: the caller cancels the waiting frames of all.

@@ -1,0 +1,26 @@
+[package]
+name = "tiny_holds"
+version = "0.1.0"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Tests of the small engine for holds on trait levels (SRV-118), on a clock set by hand"
+
+[features]
+default = ["std"]
+# default, unused here: this crate has no no_std gate and no owned/borrowed derive choice
+std = []
+
+[dev-dependencies]
+lifecycle_api = { workspace = true, features = ["std"] }
+wire_weaver.workspace = true
+ww_client_server = { workspace = true, features = ["lifecycle", "timed"] }
+ww_device = { workspace = true, features = ["timed", "tiny-holds", "waiting"] }
+ww_si.workspace = true
+ww_stream = { workspace = true, features = ["std"] }
+
+[lints]
+workspace = true

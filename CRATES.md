@@ -298,6 +298,8 @@ This page lists the crates of the root workspace. The first table links each pub
 | [`track_api`](tests/track_api) | runtime | API of the #[track] tests (API-71, API-74): streams laid out as points, spans, series and states, with dims and flags |
 | [`traits`](tests/traits) | runtime | Tests of traits_api's trait composition and addressing: sub-traits nested, in arrays and shared/claimable through the hub. |
 | [`traits_api`](tests/traits_api) | runtime | Test API of tests/traits: sub-traits nested, in arrays and shared/claimable through the hub (SRV-34). |
+| [`tx_waits`](tests/tx_waits) | runtime | Tests of the waits of a CAN node's frames (TR-50): read over its API, and measured on a busy simulated bus |
+| [`tx_waits_api`](tests/tx_waits_api) | runtime | Test API of tests/tx_waits: a CAN node that shows how long its frames wait (TR-50) |
 | [`wasm_module_api`](examples/wasm_module_api) | runtime | API of the wasm module example: a calculator a firmware serves from a wasm module in a mount slot |
 | [`wasm_module_api_evolved`](examples/wasm_module_api_evolved) | runtime | The wasm module example API in a later version: what a reloaded module serves |
 | [`wasm_slot`](examples/wasm_slot) | runtime | Client of the wasm slot example firmware on B135B: modules in mount slots, run by wasefire-interpreter and wasmi |

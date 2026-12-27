@@ -2023,10 +2023,14 @@ impl ManifestContext {
             let possible_cargo_toml = possible_path.join("Cargo.toml");
             stamps::note(&possible_path);
             if possible_cargo_toml.exists() {
-                return scratch.get_or_load_manifest(possible_path);
+                let manifest = scratch.get_or_load_manifest(possible_path.clone())?;
+                // a package in between, as around a crate in a directory of another one, is not the workspace
+                if manifest.manifest.workspace.is_some() {
+                    return Ok(manifest);
+                }
             }
         }
-        Err(anyhow!("not found"))
+        Err(anyhow!("no parent Cargo.toml is a workspace"))
     }
 
     fn full_version(&self, scratch: &mut Scratch) -> Result<FullVersionOwned> {
@@ -2709,6 +2713,25 @@ pub(crate) mod tests {
             "{cmd:?}: {}",
             String::from_utf8_lossy(&out.stderr)
         );
+    }
+
+    /// A crate nested in the directory of another crate inherits from the workspace above both.
+    #[test]
+    fn workspace_above_a_parent_crate() {
+        let dir = scratch_dir("nested_member");
+        write(
+            &dir.join("Cargo.toml"),
+            "[workspace]\nmembers = [\"outer\", \"outer/api\"]\n\n[workspace.package]\nversion = \"0.3.0\"\n",
+        );
+        write(
+            &dir.join("outer/Cargo.toml"),
+            "[package]\nname = \"outer\"\nversion = \"0.1.0\"\nedition = \"2024\"\n",
+        );
+        let api = dir.join("outer/api");
+        write_dep_api(&api, "{ workspace = true }");
+        let bundle = load_with_cargo_home(&api, &dir.join("cargo_home")).unwrap();
+        assert_eq!(crate_names(&bundle), [("dep_api".into(), 3)]);
+        fs::remove_dir_all(&dir).unwrap();
     }
 
     /// `{ git = .. }`: the member crate of a git workspace, from where a real `cargo fetch` put it (a local repository

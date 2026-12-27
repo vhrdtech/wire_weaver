@@ -22,6 +22,7 @@
 //!   handler may take longer than a window, run [RedundantCan::run] in a task of its own.
 //! - **Time.** Received frames keep the timestamp of the bus they came from, so a node follows a time leader on one bus.
 //!   A frame has another start on each bus, so it is the leader only with bytes of its own for each ([OwnBytes]).
+//! - **Voting.** With three buses a frame can wait until two copies agree: [RedundantCan::split_voting].
 //! - **Another bit rate** needs another window: [RedundantCan::set_window].
 
 use core::cell::{Cell, RefCell};
@@ -37,7 +38,9 @@ use embassy_sync::waitqueue::WakerRegistration;
 use ww_link::can::redundant::{
     Arrival, CameAt, CopyFrame, CopyMatcher, CopySender, FoundCopy, Offer,
 };
-pub use ww_link::can::redundant::{CanBusHealth, CanTxHealth, CopyWindow};
+pub use ww_link::can::redundant::{
+    CanBusHealth, CanTxHealth, CopyWindow, FirstCopy, GoOn, Majority, PassRule, Stop,
+};
 
 use super::{CanQueue, CanQueueState, CanRx, CanRxFrame, CanTx, TxStamp};
 use crate::Clock;
@@ -427,10 +430,28 @@ impl<M: RawMutex, T: CanQueue, C: Clock, const BUSES: usize, P: MaybeOwn<BUSES>>
         &self,
         drivers: [R; BUSES],
     ) -> Halves<'_, M, T, C, R, BUSES, FRAMES, LEN, P> {
+        self.split_by_rule(drivers)
+    }
+
+    /// [Self::split] with a vote on the bytes of every frame: `V` is `Majority<GoOn>` or `Majority<Stop>`, see
+    /// [Majority]. Frames whose copies differ by design ([OwnBytes::received]) wait for a second copy too, so that they
+    /// overtake none, and their bytes are not compared.
+    pub fn split_voting<V: PassRule, R: CanRx, const FRAMES: usize, const LEN: usize>(
+        &self,
+        drivers: [R; BUSES],
+    ) -> Halves<'_, M, T, C, R, BUSES, FRAMES, LEN, P, V> {
+        self.split_by_rule(drivers)
+    }
+
+    #[inline(always)]
+    fn split_by_rule<V: PassRule, R: CanRx, const FRAMES: usize, const LEN: usize>(
+        &self,
+        drivers: [R; BUSES],
+    ) -> Halves<'_, M, T, C, R, BUSES, FRAMES, LEN, P, V> {
         let rx = RedundantRx {
             can: self,
             drivers,
-            copies: CopyMatcher::new(self.with(|shared| shared.sender.window())),
+            copies: CopyMatcher::with_rule(self.with(|shared| shared.sender.window())),
             slots: [const { Slot::EMPTY }; BUSES],
             turn: 0,
             empty_at: Instant::from_micros(0),
@@ -618,9 +639,20 @@ impl<M: RawMutex, T: CanQueue, C: Clock, const BUSES: usize, P: MaybeOwn<BUSES>>
 }
 
 /// What [RedundantCan::split] gives.
-pub type Halves<'a, M, T, C, R, const BUSES: usize, const FRAMES: usize, const LEN: usize, P = ()> = (
+pub type Halves<
+    'a,
+    M,
+    T,
+    C,
+    R,
+    const BUSES: usize,
+    const FRAMES: usize,
+    const LEN: usize,
+    P = (),
+    V = FirstCopy,
+> = (
     RedundantTx<'a, M, T, C, BUSES, P>,
-    RedundantRx<'a, M, T, C, R, BUSES, FRAMES, LEN, P>,
+    RedundantRx<'a, M, T, C, R, BUSES, FRAMES, LEN, P, V>,
 );
 
 /// The transmit half: sends every frame on all buses, see [RedundantCan].
@@ -730,10 +762,11 @@ pub struct RedundantRx<
     const FRAMES: usize = 32,
     const LEN: usize = 8,
     P = (),
+    V: PassRule = FirstCopy,
 > {
     can: &'a RedundantCan<M, T, C, BUSES, P>,
     drivers: [R; BUSES],
-    copies: CopyMatcher<BUSES, FRAMES>,
+    copies: CopyMatcher<BUSES, FRAMES, V>,
     slots: [Slot<LEN>; BUSES],
     /// The bus to look at first, so that all queues are read in turn.
     turn: usize,
@@ -743,14 +776,15 @@ pub struct RedundantRx<
     changes: u16,
 }
 
-impl<M, T, C, R, const BUSES: usize, const FRAMES: usize, const LEN: usize, P>
-    RedundantRx<'_, M, T, C, R, BUSES, FRAMES, LEN, P>
+impl<M, T, C, R, const BUSES: usize, const FRAMES: usize, const LEN: usize, P, V>
+    RedundantRx<'_, M, T, C, R, BUSES, FRAMES, LEN, P, V>
 where
     M: RawMutex,
     T: CanQueue,
     C: Clock,
     R: CanRx,
     P: MaybeOwn<BUSES>,
+    V: PassRule,
 {
     /// The next frame to pass on of those the buses already received, without waiting. None when there is none, and then
     /// all slots are empty.
@@ -842,7 +876,7 @@ where
         self.can.with(|shared| copies.update_health(&mut shared.rx));
         let frame = match arrival {
             Arrival::First { .. } => slot.read.as_ref().map(Read::frame),
-            Arrival::Copy | Arrival::Repeat | Arrival::Late => None,
+            Arrival::Copy | Arrival::Repeat | Arrival::Late | Arrival::Waits => None,
         };
         slot.read = None;
         if let Some(frame) = &frame {
@@ -874,14 +908,15 @@ where
     }
 }
 
-impl<M, T, C, R, const BUSES: usize, const FRAMES: usize, const LEN: usize, P> CanRx
-    for RedundantRx<'_, M, T, C, R, BUSES, FRAMES, LEN, P>
+impl<M, T, C, R, const BUSES: usize, const FRAMES: usize, const LEN: usize, P, V> CanRx
+    for RedundantRx<'_, M, T, C, R, BUSES, FRAMES, LEN, P, V>
 where
     M: RawMutex,
     T: CanQueue,
     C: Clock,
     R: CanRx,
     P: MaybeOwn<BUSES>,
+    V: PassRule,
 {
     type Error = RedundantError<R::Error>;
 

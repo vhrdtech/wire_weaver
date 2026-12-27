@@ -8,6 +8,7 @@
 
 ### Features
 
+- `Majority`, a `PassRule` of `CopyMatcher`: passes a frame on once two of three copies are equal (TR-49).
 - `CopyMatcher::restart` and `CopySender::restart`: go by another window after a change of the bit rate (TR-49).
 - `CopyMatcher::find_copy`, `take_found` and `update_health`: a receiver searches once per frame (TR-49).
 - `can::redundant`: finds the copies of frames sent on several CAN buses, and says when to take one back (TR-49).

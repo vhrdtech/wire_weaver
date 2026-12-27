@@ -449,3 +449,127 @@ fn a_bus_that_missed_a_frame_keeps_no_stale_ones() {
     assert_eq!(queues.look(2077), [false, true]);
     assert_eq!(queues.send(), [Offer::Queue; 2]);
 }
+
+type Voting<V> = CopyMatcher<3, 32, Majority<V>>;
+
+/// Takes a frame of node 5 with one data byte, with a [Majority].
+fn vote<V>(copies: &mut Voting<V>, bus: usize, count: u8, byte: u8, at: u64) -> Arrival
+where
+    Majority<V>: PassRule,
+{
+    let frame = CopyFrame {
+        bus,
+        id: id_of(5, Priority::NORMAL, count),
+        extended: true,
+        data: &[byte],
+    };
+    copies.take(&frame, came(at))
+}
+
+#[test]
+fn two_equal_copies_outvote_the_third() {
+    for wrong in [A, B, C] {
+        let mut copies = Voting::<Stop>::with_rule(WINDOW);
+        let [first, second] = [(wrong + 1) % 3, (wrong + 2) % 3];
+        // the wrong copy comes first, second or last
+        for (turn, order) in [
+            [wrong, first, second],
+            [first, wrong, second],
+            [first, second, wrong],
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let arrivals = order.map(|bus| {
+                let byte = if bus == wrong { 9 } else { 1 };
+                vote(&mut copies, bus, turn as u8, byte, 100 + turn as u64 * 200)
+            });
+            let pass = Arrival::First { gap: turn == 0 };
+            let expected = match turn {
+                2 => [Arrival::Waits, pass, Arrival::Copy],
+                _ => [Arrival::Waits, Arrival::Waits, pass],
+            };
+            assert_eq!(arrivals, expected, "{wrong} {turn}");
+        }
+        let differing = copies.health().map(|bus| bus.differing);
+        assert_eq!(differing[wrong], 3);
+        assert_eq!(differing[first] + differing[second], 0);
+    }
+}
+
+#[test]
+fn with_two_buses_left_both_have_to_agree() {
+    let mut copies = Voting::<GoOn>::with_rule(WINDOW);
+    for count in 0..40 {
+        let at = u64::from(count) * 1000;
+        let is_wrong = count == 30;
+        assert_eq!(vote(&mut copies, A, count, 1, at), Arrival::Waits);
+        let arrival = vote(&mut copies, B, count, 1 + u8::from(is_wrong), at + 10);
+        assert_eq!(arrival == Arrival::Waits, is_wrong, "{count}");
+    }
+}
+
+#[test]
+fn the_last_bus_goes_on_or_stops() {
+    /// The first frame that B alone got through, and how many of 19.
+    fn passed<V>() -> (Option<u8>, usize)
+    where
+        Majority<V>: PassRule,
+    {
+        let mut copies = Voting::<V>::with_rule(WINDOW);
+        for bus in [A, B, C] {
+            vote(&mut copies, bus, 0, 1, 0);
+        }
+        let (mut first, mut passed) = (None, 0);
+        for count in 1..20 {
+            let arrival = vote(&mut copies, B, count, 1, u64::from(count) * 1000);
+            if matches!(arrival, Arrival::First { .. }) {
+                first = first.or(Some(count));
+                passed += 1;
+            }
+        }
+        (first, passed)
+    }
+    assert_eq!(passed::<Stop>(), (None, 0));
+    // the others are gone when the first frame they did not bring is two windows old
+    assert_eq!(passed::<GoOn>(), (Some(6), 14));
+}
+
+#[test]
+fn a_bus_that_is_back_votes_again_and_repeats_nothing() {
+    let mut copies = Voting::<GoOn>::with_rule(WINDOW);
+    for count in 0..10 {
+        vote(&mut copies, A, count, 1, u64::from(count) * 1000);
+    }
+    // nothing came from the others so far: the first bus alone was believed
+    assert_eq!(vote(&mut copies, A, 10, 1, 10_000), FIRST);
+    assert_eq!(vote(&mut copies, B, 10, 1, 10_010), Arrival::Copy);
+    assert_eq!(vote(&mut copies, C, 10, 1, 10_020), Arrival::Copy);
+    assert_eq!(vote(&mut copies, A, 11, 1, 11_000), Arrival::Waits);
+    assert_eq!(vote(&mut copies, B, 11, 1, 11_010), FIRST);
+    assert_eq!(vote(&mut copies, C, 11, 1, 11_020), Arrival::Copy);
+    assert_eq!(vote(&mut copies, A, 11, 1, 11_030), Arrival::Repeat);
+}
+
+#[test]
+fn a_vote_after_a_later_frame_was_passed_on_is_late() {
+    let mut copies = Voting::<Stop>::with_rule(WINDOW);
+    for bus in [A, B, C] {
+        vote(&mut copies, bus, 0, 1, 0);
+    }
+    // A brings wrong bytes, and C comes after the next frame
+    assert_eq!(vote(&mut copies, A, 1, 9, 100), Arrival::Waits);
+    assert_eq!(vote(&mut copies, B, 1, 1, 110), Arrival::Waits);
+    assert_eq!(vote(&mut copies, A, 2, 1, 200), Arrival::Waits);
+    assert_eq!(vote(&mut copies, B, 2, 1, 210), AFTER_GAP);
+    assert_eq!(vote(&mut copies, C, 1, 1, 220), Arrival::Late);
+    assert_eq!(vote(&mut copies, C, 2, 1, 230), Arrival::Copy);
+    let health = copies.health();
+    assert_eq!((health[C].late, health[A].differing), (1, 1));
+    // a frame that began to come after a later one is not late while that one waits
+    assert_eq!(vote(&mut copies, A, 4, 1, 300), Arrival::Waits);
+    assert_eq!(vote(&mut copies, B, 3, 1, 310), Arrival::Waits);
+    assert_eq!(vote(&mut copies, C, 3, 1, 320), FIRST);
+    assert_eq!(vote(&mut copies, B, 4, 1, 330), FIRST);
+    assert_eq!(vote(&mut copies, C, 4, 1, 340), Arrival::Copy);
+}

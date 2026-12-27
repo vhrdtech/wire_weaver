@@ -289,6 +289,13 @@ doctest = false
 bench = false
 
 [[bin]]
+name = "qemu-outbox-push"
+path = "src/bin/outbox_push.rs"
+test = false
+doctest = false
+bench = false
+
+[[bin]]
 name = "qemu-foc-observe"
 path = "src/bin/foc_observe.rs"
 test = false

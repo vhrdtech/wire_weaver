@@ -23,7 +23,7 @@ WireWeaver sends every frame on both cables and takes the first copy. This is [r
 The API says nothing about cables. It is the one that a board on a single cable would have.
 
 ```rust
---8<-- "stories/05_two_cables/src/lib.rs:api"
+--8<-- "stories/05_two_cables/api/src/lib.rs:api"
 ```
 
 `burn` returns whether the wire fired now, so a second command for the same wire is harmless. The board keeps the wires

@@ -182,13 +182,16 @@ should report it.
 The measured program sends and receives frames. It does not include the queues of a driver.
 
 Every frame is handled once per bus, so a node spends about twice the time on each frame with two buses. A small core
-therefore manages about half the call rate of one bus, or less.
+therefore manages a clearly lower call rate than on one bus, as the measurement below shows.
 
 ## What was measured
 
 Two boards on two buses made calls while the first bus was shorted for some seconds. The test ran on classic CAN at
 500 kbit/s and on CAN FD at 500 kbit/s and 2 Mbit/s. No call failed, and nothing ran twice. On CAN FD, the longest gap
 between two answers was 11 ms.
+
+On CAN FD, between an STM32G0B1 and an STM32H725, a node makes about 750 calls a second on two buses, against 1160
+on one.
 
 ## What it can't do
 

@@ -5,8 +5,9 @@ members = [
     #    "wire_weaver_tool",
     "examples/*",
     "shrink_wrap_c",
-    "stories/*",
     "stm32_dfu_host",
+    "stories/*",
+    "stories/*/api",
     "tests/*",
     "wire_weaver",
     "wire_weaver_benchmarks",
@@ -363,6 +364,7 @@ skipped_dep_api = { version = "0.1.0", path = "./tests/skipped_dep_api", default
 staged_api = { version = "0.1.0", path = "./tests/staged_api", default-features = false }
 standalone_api = { version = "0.1.0", path = "./tests/standalone_api" }
 standalone_units = { version = "0.1.0", path = "./tests/standalone_units" }
+story_05_two_cables_api = { version = "0.1.0", path = "./stories/05_two_cables/api" }
 streams_api = { version = "0.1.0", path = "./tests/streams_api" }
 streams_batched_api = { version = "0.1.0", path = "./tests/streams_batched_api" }
 streams_borrowed_error_api = { version = "0.1.0", path = "./tests/streams_borrowed_error_api" }

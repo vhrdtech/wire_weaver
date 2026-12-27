@@ -4,7 +4,9 @@
 index_format = 1
 
 [files]
-"own_snapshot_api_0_1_0.ron" = "b217648d00e6a64f03fa2b5fb7371819b84236e4cba70719c969e64474792715"
+"own_snapshot_api_0_1_0.ron" = "f8e3b0e61694882c8fc10a4b336b4cd0a7d8ed0614413362821009ad23fcf845"
+"superseded/own_snapshot_api_0_1_0-type-Reading-2bf5c565c55d2b51.leftout" = "a56ef711bd89d99fbe856bd794d431786593f2eab42f74412b40fba9bd92e7a3"
+"superseded/own_snapshot_api_0_1_0-type-Reading-2bf5c565c55d2b51.ww" = "2bf5c565c55d2b51ce6ac9a438060fd09c0cf94e02c5268c66096f28acc25101"
 "superseded/own_snapshot_api_0_1_0-type-Reading-883ad09537f07d9d.leftout" = "87ee7de19e72fe589eb68600ee3ba21dd278250fdfc16ddf6c30555d7fbcbe90"
 "superseded/own_snapshot_api_0_1_0-type-Reading-883ad09537f07d9d.ww" = "883ad09537f07d9d300ce46c1116aa040d9826196479e979cb3956b815c3f6bf"
 "superseded/own_snapshot_api_0_1_0-type-Reading-8bc4cee66ca6f04e.leftout" = "7641abbf112350cdc48dfeb33f0f3149c4daeaf0ad5d920bb8a0c137a042726a"

@@ -1,6 +1,6 @@
 thumbv6m-none-eabi (Cortex-M0+): flash of the image, and what the constant answer adds to it (B)
                      without it encoded per call    made at build    saved
-fw-z, sync                17066    18798 (+1732)     17978 (+912)      820
-fw-z, use_async           19486    21266 (+1780)     20430 (+944)      836
-fw-3, sync                22722    24806 (+2084)     23714 (+992)     1092
-fw-3, use_async           25602    27494 (+1892)    26638 (+1036)      856
+fw-z, sync                17358    19090 (+1732)     18270 (+912)      820
+fw-z, use_async           19778    21558 (+1780)     20718 (+940)      840
+fw-3, sync                22878    24962 (+2084)     23870 (+992)     1092
+fw-3, use_async           25758    27650 (+1892)    26794 (+1036)      856

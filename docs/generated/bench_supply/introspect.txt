@@ -12,5 +12,5 @@ trait BenchSupply bench_supply_api@1.0.0
 └─ 1 const property SERIAL: String = "BS-0042"
 
 10 resources, 1 traits, 12 types, 8295 bytes full, 2199 bytes sent
-crates: bench_supply_api@1.0.0, exact_units@0.2.0
-api hash: 33d2e9a0008c58d1
+crates: bench_supply_api@1.0.0, exact_units@0.3.1
+api hash: 283cff7908334c14

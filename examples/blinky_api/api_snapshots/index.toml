@@ -4,7 +4,7 @@
 index_format = 1
 
 [files]
-"blinky_api_0_1_0.ron" = "cd5c4119f01cb81833acded92fc33897bc09b73e0e0d08aeb8afcafe5ec295f3"
+"blinky_api_0_1_0.ron" = "6fad2d22e0182d43a5a84e4bd6ec39e6e7cd078e353b1c8c3825736e0a6068df"
 "superseded/blinky_api_0_1_0-trait-BlinkyApi-02cf20e43b5d265a.leftout" = "292a30fda079c8f456a9e54194ac50a9d2e2d5b364a0afb136f201b147404519"
 "superseded/blinky_api_0_1_0-trait-BlinkyApi-02cf20e43b5d265a.ww" = "02cf20e43b5d265a38f2a9250e91e2a02c9ad011f089fea11dd9b91b5fb9888b"
 "superseded/blinky_api_0_1_0-trait-BlinkyApi-3c5e7a77f0c94943.leftout" = "79ee37e0ebb30b6a861a26eee259c2cddaea9a35742417a5a43a577570a09026"
@@ -12,4 +12,6 @@ index_format = 1
 "superseded/blinky_api_0_1_0-trait-BlinkyApi-b0d960c197f8140b.ww" = "b0d960c197f8140b67d5b4bd96556dea058c74aae2c5ddce3cdbacbd632b9753"
 "superseded/blinky_api_0_1_0-trait-BlinkyApi-b889e55e82385b57.leftout" = "66419d25df483000944bdc585baf66a4b85a85dc86374f2e46d7ba903b70006e"
 "superseded/blinky_api_0_1_0-trait-BlinkyApi-b889e55e82385b57.ww" = "b889e55e82385b57dedede2e20db5afb1c2c63a6400a0d9203fcfd3bed2c3927"
+"superseded/blinky_api_0_1_0-trait-BlinkyApi-d3b0618ef0c4314d.leftout" = "339829e27d7e2608a95a56ec5dd65888ab1afb21389e31428cca02ea231f8104"
+"superseded/blinky_api_0_1_0-trait-BlinkyApi-d3b0618ef0c4314d.ww" = "d3b0618ef0c4314d488a68aa597970840e6b1d6173a4e6b8a531d6a6b02d0949"
 "superseded/blinky_api_0_1_0-trait-BlinkyApi-f42595044305d905.ww" = "f42595044305d905b462a2388e21fd47a3b707a21c29e291055106052efb4533"

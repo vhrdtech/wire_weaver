@@ -12,6 +12,12 @@
 [![docs.rs](https://img.shields.io/docsrs/ww_chorus_api)](https://docs.rs/ww_chorus_api)
 [![crates.io](https://img.shields.io/crates/v/ww_chorus_decode)](https://crates.io/crates/ww_chorus_decode)
 [![docs.rs](https://img.shields.io/docsrs/ww_chorus_decode)](https://docs.rs/ww_chorus_decode)
+[![crates.io](https://img.shields.io/crates/v/ww_arming)](https://crates.io/crates/ww_arming)
+[![crates.io](https://img.shields.io/crates/v/ww_client_core)](https://crates.io/crates/ww_client_core)
+[![crates.io](https://img.shields.io/crates/v/ww_clock_fit)](https://crates.io/crates/ww_clock_fit)
+[![docs.rs](https://img.shields.io/docsrs/ww_arming)](https://docs.rs/ww_arming)
+[![docs.rs](https://img.shields.io/docsrs/ww_client_core)](https://docs.rs/ww_client_core)
+[![docs.rs](https://img.shields.io/docsrs/ww_clock_fit)](https://docs.rs/ww_clock_fit)
 
 This page lists the crates of the root workspace. The first table links each published crate to crates.io and docs.rs. The second gives every crate's layer from `layers.toml` and the description from its `Cargo.toml`. spirit_level checks both: a published crate without a badge, or a row that differs from the manifests, fails `spl check`. [Architecture](https://ww.vhrd.tech/architecture/) groups the crates by what they do.
 
@@ -130,7 +136,7 @@ This page lists the crates of the root workspace. The first table links each pub
 | [`customary`](tests/customary) | runtime | Tests the Mars Climate Orbiter case (STD-72) end to end: unit conversion through the generated and dynamic clients |
 | [`customary_api`](tests/customary_api) | runtime | The Mars Climate Orbiter case (STD-72): an API reporting a customary unit a client must convert |
 | [`default_client`](tests/default_client) | runtime | CLT-39: a command line client built with wire_weaver_client's default features, which reaches a device the hub holds |
-| [`derive_compile_fail`](tests/derive_compile_fail) | runtime | Compile-fail tests of wire_weaver_derive's bundle and version macros (EVO-91), of #[derive(Settings)]'s wire line (EVO-99) and of a computed slot (CLT-117), with trybuild. |
+| [`derive_compile_fail`](tests/derive_compile_fail) | runtime | Compile-fail tests of wire_weaver_derive's bundle and version macros (EVO-91), of #[derive(Settings)]'s wire line (EVO-99) of a computed slot (CLT-117) and of constant answers (SRV-121), with trybuild. |
 | [`dev_dep_alias_api`](tests/dev_dep_alias_api) | runtime | Test API whose local trait names aliased types, the crate they expand to a dev-dependency only |
 | [`dev_dep_paths_api`](tests/dev_dep_paths_api) | runtime | Wire types whose source_bundle! and wire_version! reach ww_version through ww_api, a dev-dependency aside. |
 | [`dispatch_golden`](tests/dispatch_golden) | runtime | TEST-31: golden reply bytes of the dispatcher, frozen like the wire-format conformance corpus. |
@@ -145,6 +151,8 @@ This page lists the crates of the root workspace. The first table links each pub
 | [`dynamic_api`](tests/dynamic_api) | runtime | Test API of the dynamic client tests: every kind of type the dynamic serializer supports, methods, properties and a sub-trait array |
 | [`embedded_client`](tests/embedded_client) | runtime | Tests the generated client of firmware (CLT-14) on a simulated line: calls, errors, timeouts, lost packets, versions and reconnects |
 | [`embedded_client_api`](tests/embedded_client_api) | runtime | Test API of tests/embedded_client: calls, properties, errors, arrays and a later revision for a client of firmware (CLT-14) |
+| [`encoded`](tests/encoded) | runtime | Tests constant answers made by a build script (SRV-121) against the ordinary encoder |
+| [`encoded_api`](tests/encoded_api) | runtime | Test API with constant answers (SRV-121), used by tests/encoded and the flash budget |
 | [`fan_api`](tests/fan_api) | runtime | A second API crate with a unit of its own named like one of quantities_api's, for unit identity tests (UNIT-7) |
 | [`flash_budget_api`](tests/flash_budget_api) | runtime | APIs of the flash budget of a server (TEST-30): a floor and variants with more resources of one kind each |
 | [`foc_observe_api`](examples/foc_observe_api) | runtime | The motor demo's 25 kHz FOC level as an API root, for the observe cell benches of examples_mcu |

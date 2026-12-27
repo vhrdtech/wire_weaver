@@ -4,7 +4,9 @@
 index_format = 1
 
 [files]
-"settings_evolution_api_0_1_0.ron" = "6c7eeef9d6cf3d704f7d0d558e08dfd8ead06066305e41913823975a72d1ac76"
+"settings_evolution_api_0_1_0.ron" = "c750027df748ee8a3f24b3b3897c6bd692ceb5f2566b917be3105b25af9980c5"
+"superseded/settings_evolution_api_0_1_0-trait-Panel-9920bd60a33cc254.leftout" = "ad0a04abd47aecf2d0b3d4398f219e8f2b4b78ff37e71b839618b714e68a6a6f"
+"superseded/settings_evolution_api_0_1_0-trait-Panel-9920bd60a33cc254.ww" = "9920bd60a33cc2546c0aa9980d20a011f5d8dc77aa3387e907e53321917374de"
 "superseded/settings_evolution_api_0_1_0-trait-Panel-9d3b38edc6d8af78.leftout" = "f25b1ebc518470aea6c641448a82a14fc6d3b4171bedb9f66ea119b736ba6b9c"
 "superseded/settings_evolution_api_0_1_0-trait-Panel-9d3b38edc6d8af78.ww" = "9d3b38edc6d8af78d1ccacce7ff32fa9c69fbcb4bccd202fe828b862b52000ba"
 "superseded/settings_evolution_api_0_1_0-trait-Panel-d33515222c94ee05.leftout" = "35bf240e6f005060c0d7c66de9194888277b100ed75829de849a38ea00aed886"

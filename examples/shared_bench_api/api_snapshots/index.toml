@@ -4,9 +4,11 @@
 index_format = 1
 
 [files]
-"shared_bench_api_1_0_0.ron" = "c2d660c5959a4dc8d8e05904e9f0369ed9e1b336902ad7babf29c4b08ac79b76"
+"shared_bench_api_1_0_0.ron" = "8a788c47a783de777b12454a1d4796cf09cdfdec4ee029148616ec26435066a9"
 "superseded/shared_bench_api_1_0_0-trait-Bus-11e38c2165abcc52.leftout" = "66c84905d763d60948d955c1ea6f241fd2fbca9ec1795fa9d69c5ed90435597f"
 "superseded/shared_bench_api_1_0_0-trait-Bus-11e38c2165abcc52.ww" = "11e38c2165abcc520edf47a39f3b6b2579854b44c78427d9951403748d2463ed"
+"superseded/shared_bench_api_1_0_0-trait-Bus-5e7ac84229771580.leftout" = "6caae5ffcaa0145463ac732f47bb3db0ca218e373ffde2e70eb12e96dea7e8b5"
+"superseded/shared_bench_api_1_0_0-trait-Bus-5e7ac84229771580.ww" = "5e7ac842297715805786d26da34c73afa3473766ecbcbbdc72c07a92faed8f89"
 "superseded/shared_bench_api_1_0_0-trait-Bus-b38ec571786be44e.leftout" = "a4ce2ff62e6db1a042a1279c3c635190ff5c28d1fd0f30e9d081cefc4f540c15"
 "superseded/shared_bench_api_1_0_0-trait-Bus-b38ec571786be44e.ww" = "b38ec571786be44edb046a01fde6fb073d12097f0c042f4b271250b362ce4d91"
 "superseded/shared_bench_api_1_0_0-trait-Bus-f374f40e80ee8189.leftout" = "b227d473775b7d68279a89baf048a4444744b96d394a4f6c956de2529b9e784b"
@@ -17,3 +19,5 @@ index_format = 1
 "superseded/shared_bench_api_1_0_0-trait-Fixture-39d63e21625a63c0.ww" = "39d63e21625a63c0ecd086631d34210905f9c866014f123a769df2544cb6a487"
 "superseded/shared_bench_api_1_0_0-trait-Fixture-69b0375735ed87ed.leftout" = "17715f5f42371403395f3ced06ba388fdd7c4b56961041383a4d5c796fe98cee"
 "superseded/shared_bench_api_1_0_0-trait-Fixture-69b0375735ed87ed.ww" = "69b0375735ed87ed56ce41bacee2e596bc6e4290758ac0ec1b784a32e98264ea"
+"superseded/shared_bench_api_1_0_0-trait-Fixture-dc965e47d9600a4b.leftout" = "a9f8b6c890efa9c7b9b2c4b4a4bf6811ce1b9004f22ba9048e0955f33e95da8d"
+"superseded/shared_bench_api_1_0_0-trait-Fixture-dc965e47d9600a4b.ww" = "dc965e47d9600a4b8be5c302dff848e181c9f83e0309b8f6d493bb6c7b3d7359"

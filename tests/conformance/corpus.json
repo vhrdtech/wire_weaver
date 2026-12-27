@@ -1980,6 +1980,87 @@
     }
 ,
     {
+      "name": "arming.id",
+      "type": "arm_id",
+      "value": 1234605616436508552,
+      "bytes": "8877665544332211",
+      "gaps": {"c": "no generated C for this type yet: C from the ww_self model (API-26)"},
+      "note": "the secret of a program, a transparent u64 (SRV-122)"
+    },
+    {
+      "name": "arming.take",
+      "type": "arm_take",
+      "value": {"time": {"value": 500}, "who": "bench"},
+      "bytes": "8ce762656e636805",
+      "gaps": {"c": "no generated C for this type yet: C from the ww_self model (API-26)"},
+      "note": "a program arms a level for 500 ms (SRV-122)"
+    },
+    {
+      "name": "arming.take.default",
+      "type": "arm_take",
+      "value": {"time": null, "who": ""},
+      "bytes": "0000",
+      "gaps": {"c": "no generated C for this type yet: C from the ww_self model (API-26)"},
+      "note": "for the time of the API's author, without a name"
+    },
+    {
+      "name": "arming.end.closed",
+      "type": "arm_end",
+      "value": "Closed",
+      "bytes": "00",
+      "gaps": {"c": "no generated C for this type yet: C from the ww_self model (API-26)"},
+      "note": "the program is done"
+    },
+    {
+      "name": "arming.end.leave",
+      "type": "arm_end",
+      "value": "Leave",
+      "bytes": "20",
+      "gaps": {"c": "no generated C for this type yet: C from the ww_self model (API-26)"},
+      "note": "the outputs stay as they are"
+    },
+    {
+      "name": "arming.refusal.unknown_id",
+      "type": "arm_refusal",
+      "value": "UnknownId",
+      "bytes": "00",
+      "gaps": {"c": "no generated C for this type yet: C from the ww_self model (API-26)"},
+      "note": "a ping of a program that does not have the level"
+    },
+    {
+      "name": "arming.refusal.ended",
+      "type": "arm_refusal",
+      "value": {"Ended": {"why": "Lost", "done": false, "failed": {"value": 0}}},
+      "bytes": "1010000103",
+      "gaps": {"c": "no generated C for this type yet: C from the ww_self model (API-26)"},
+      "note": "a ping after the end, the safe values are still written"
+    },
+    {
+      "name": "arming.state.free",
+      "type": "arm_state",
+      "value": "Free",
+      "bytes": "00",
+      "gaps": {"c": "no generated C for this type yet: C from the ww_self model (API-26)"},
+      "note": "nobody had the level"
+    },
+    {
+      "name": "arming.state.armed",
+      "type": "arm_state",
+      "value": {"Armed": {"by": "bench"}},
+      "bytes": "1062656e636805",
+      "gaps": {"c": "no generated C for this type yet: C from the ww_self model (API-26)"},
+      "note": "a program has the level"
+    },
+    {
+      "name": "arming.state.ended",
+      "type": "arm_state",
+      "value": {"Ended": {"by": "bench", "end": {"why": "GoingDown", "done": true, "failed": {"value": 2}}}},
+      "bytes": "2062656e636830820135",
+      "gaps": {"c": "no generated C for this type yet: C from the ww_self model (API-26)"},
+      "note": "ended by the device, two safe values were not written"
+    }
+,
+    {
       "name": "stdlib.si.dim.volt",
       "type": "dim",
       "value": {"system": {"crate_name": "exact_units", "name": "Si"}, "exps": [{"halves": -6}, {"halves": 4}, {"halves": 2}, {"halves": -2}, {"halves": 0}, {"halves": 0}, {"halves": 0}], "bases": []},

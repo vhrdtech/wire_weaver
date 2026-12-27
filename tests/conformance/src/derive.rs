@@ -1185,6 +1185,33 @@ pub fn table() -> Vec<Typed> {
             steer_point(Some(steerer(0x0102_0304_0506_0708, "pc1", "ww hub", 4711))),
         ),
         case(
+            "arming.id",
+            ww_arming::ArmId::from_random(0x1122_3344_5566_7788),
+        ),
+        case("arming.take", arm_take(Some(500), "bench")),
+        case("arming.take.default", arm_take(None, "")),
+        case("arming.end.closed", ww_arming::End::Closed),
+        case("arming.end.leave", ww_arming::End::Leave),
+        case("arming.refusal.unknown_id", ww_arming::NotArmed::UnknownId),
+        case(
+            "arming.refusal.ended",
+            ww_arming::NotArmed::Ended(arm_end(ww_arming::Ended::Lost, false, 0)),
+        ),
+        case("arming.state.free", ww_arming::ArmState::Free),
+        case(
+            "arming.state.armed",
+            ww_arming::ArmState::Armed {
+                by: "bench".try_into().unwrap(),
+            },
+        ),
+        case(
+            "arming.state.ended",
+            ww_arming::ArmState::Ended {
+                by: "bench".try_into().unwrap(),
+                end: arm_end(ww_arming::Ended::GoingDown, true, 2),
+            },
+        ),
+        case(
             "stdlib.si.dim.volt",
             dim(<ww_si::units::Volt as ww_si::Unit>::DIM),
         ),
@@ -2268,6 +2295,22 @@ fn steerer(id: u64, host: &str, program: &str, pid: u32) -> ww_timebase::Steerer
         host: host.into(),
         program: program.into(),
         pid,
+    }
+}
+
+/// The terms of a program that arms a level (SRV-122).
+fn arm_take(time: Option<u32>, who: &str) -> ww_arming::TakeOwned {
+    ww_arming::TakeOwned {
+        time: time.map(hold_ms),
+        who: who.into(),
+    }
+}
+
+fn arm_end(why: ww_arming::Ended, done: bool, failed: u32) -> ww_arming::EndRecord {
+    ww_arming::EndRecord {
+        why,
+        done,
+        failed: ww_si::Fixed::new(UNib32(failed)),
     }
 }
 

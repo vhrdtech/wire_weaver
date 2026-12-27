@@ -150,14 +150,11 @@ impl<'m> Level<'m> {
         let idx = usize::try_from(idx).ok()?;
         match traits {
             RefVec::Slice { slice } => Some(Self::of(slice.get(idx)?)),
-            RefVec::Buf {
-                buf,
-                elements_count,
-            } => {
-                if idx >= *elements_count {
+            RefVec::Buf(list) => {
+                if idx >= list.elements_count() {
                     return None;
                 }
-                let mut buf = *buf;
+                let mut buf = list.reader();
                 for _ in 0..idx {
                     buf.read::<ApiLevelLocation<'m>>().ok()?;
                 }
@@ -199,12 +196,9 @@ impl<'m> Items<'m> {
     fn of(items: &RefVec<'m, ApiItem<'m>>) -> Self {
         match items {
             RefVec::Slice { slice } => Items::Slice(slice.iter()),
-            RefVec::Buf {
-                buf,
-                elements_count,
-            } => Items::Buf {
-                buf: *buf,
-                left: *elements_count,
+            RefVec::Buf(list) => Items::Buf {
+                buf: list.reader(),
+                left: list.elements_count(),
             },
         }
     }

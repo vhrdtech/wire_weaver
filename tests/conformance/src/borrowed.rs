@@ -19,7 +19,8 @@ use conformance_api::Error;
 use core::ops::{Range, RangeInclusive};
 use wire_weaver::prelude::*;
 use wire_weaver::shrink_wrap::series::Series;
-use wire_weaver::shrink_wrap::{Error as SwError, UVlq32, UVlq64};
+use wire_weaver::shrink_wrap::tail_bytes::TailBytes;
+use wire_weaver::shrink_wrap::{Error as SwError, RefBox, UVlq32, UVlq64};
 
 /// Read with the borrowed type (the outer error), then written with it (the inner error).
 pub type RoundTrip = fn(&[u8]) -> Result<Result<Vec<u8>, SwError>, SwError>;
@@ -31,11 +32,68 @@ pub struct SliceCase {
     pub read: fn(&[u8]) -> Result<bool, SwError>,
 }
 
+/// A read `RefBox` is written by a copy of its bytes (shrink_wrap SW-94): with the golden bytes in it, those stay as
+/// they are after bits and nibbles, among lengths and in a box. For data of the same version that is what decoding
+/// `value` out of the box and encoding it again gives; data of another version encodes to something else
+/// ([Direction::Decode]) and the copy keeps what this version doesn't know.
+///
+/// # Panics
+///
+/// When the copy has other bytes.
+pub fn check_boxed<'i, T>(golden: &'i [u8], value: &T)
+where
+    T: SerializeShrinkWrap + DeserializeShrinkWrap<'i>,
+{
+    let read = RefBox::<T>::Buf {
+        buf: BufReader::new(golden),
+    };
+    let ty = core::any::type_name::<T>();
+    let mut buf = vec![0u8; golden.len() * 2 + 64];
+    let same_version = value.to_ww_bytes(&mut buf).is_ok_and(|b| b == golden);
+    for lead_bits in [0, 1, 4, 7] {
+        let copied = among_others(&read, golden.len(), lead_bits);
+        assert!(copied.is_ok(), "{ty}: {copied:?}");
+        let raw = TailBytes(golden);
+        assert_eq!(
+            copied,
+            among_others(&RefBox::Ref { value: &raw }, golden.len(), lead_bits),
+            "{ty}: the golden bytes in a RefBox, {lead_bits} bits before"
+        );
+        if same_version {
+            assert_eq!(
+                copied,
+                among_others(&RefBox::Ref { value }, golden.len(), lead_bits),
+                "{ty}: encoded again in a RefBox, {lead_bits} bits before"
+            );
+        }
+    }
+}
+
+/// `boxed` after `lead_bits` bits, between fields with lengths, in an `Option` and last, in a box of its own.
+fn among_others<T: SerializeShrinkWrap>(
+    boxed: &RefBox<'_, T>,
+    len: usize,
+    lead_bits: usize,
+) -> Result<Vec<u8>, SwError> {
+    let mut buf = vec![0u8; len * 6 + 128];
+    let mut wr = BufWriter::new(&mut buf);
+    for _ in 0..lead_bits {
+        wr.write_bool(true)?;
+    }
+    wr.write(&"before")?;
+    wr.write(boxed)?;
+    wr.write_nib(Nibble::new_masked(9))?;
+    wr.write(&Some(boxed))?;
+    wr.write(&RefBox::Ref { value: boxed })?;
+    wr.finish_and_take().map(|bytes| bytes.to_vec())
+}
+
 /// `name => Type,` lines as a table of round trips through the borrowed `Type`.
 macro_rules! round_trips {
     ($($name:expr => $ty:ty,)*) => {
         &[$(($name, |bytes| {
             let value = <$ty>::from_ww_bytes(bytes)?;
+            crate::borrowed::check_boxed(bytes, &value);
             let mut buf = vec![0u8; bytes.len() * 2 + 64];
             Ok(value.to_ww_bytes(&mut buf).map(|b| b.to_vec()))
         }),)*]

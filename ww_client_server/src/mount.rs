@@ -398,12 +398,15 @@ pub struct Rewritten<'b> {
 #[cfg(all(test, feature = "std"))]
 mod tests {
     use super::*;
+    use crate::extended::ExtendedKind;
+    use crate::hold::HoldOp;
+    use crate::observe::{ObserveEntry, ObserveMode, ObserveRequest};
     use crate::stream::StreamHead;
     use crate::{
         Error, ErrorKind, Priority, RequestContext, RequestKind, StreamSideband, resource_path,
     };
     use wire_weaver::shrink_wrap::tail_bytes::TailBytes;
-    use wire_weaver::shrink_wrap::{RefBox, UNib32, UVlq32, UVlq32Backfill};
+    use wire_weaver::shrink_wrap::{BufReader, RefBox, UNib32, UVlq32, UVlq32Backfill};
 
     fn request<'i>(path: &'i [ResourceIndex], kind: RequestKind<'i>) -> Request<'i> {
         Request {
@@ -463,7 +466,40 @@ mod tests {
             forwarded_for: None,
             principal: None,
         };
+        let entries = [ObserveEntry {
+            index: ResourceIndex::new(UNib32(2)),
+            mode: ObserveMode::Off,
+        }];
+        let observe = ObserveRequest {
+            entries: RefVec::Slice { slice: &entries },
+            patch: true,
+            budget: None,
+        };
+        let later = RequestKind::Write {
+            data: TailBytes(&[4, 5]),
+        };
+        let later_observe = RequestKind::Observe {
+            cfg: RefBox::new(&observe),
+        };
+        let describe = ExtendedKind::Hold {
+            op: HoldOp::Describe,
+        };
         let kinds = [
+            RequestKind::Observe {
+                cfg: RefBox::new(&observe),
+            },
+            RequestKind::At {
+                t: ww_si::origins::UnixMicros::from_raw(1_000),
+                kind: RefBox::new(&later),
+            },
+            // a box in a box
+            RequestKind::At {
+                t: ww_si::origins::UnixMicros::from_raw(1_000),
+                kind: RefBox::new(&later_observe),
+            },
+            RequestKind::Extended {
+                op: RefBox::new(&describe),
+            },
             RequestKind::Read,
             RequestKind::Introspect,
             RequestKind::Write {
@@ -489,6 +525,34 @@ mod tests {
                 let mut c = [0u8; 64];
                 assert_eq!(request_bytes_at(original, &path, &mut c).unwrap(), original);
             }
+        }
+    }
+
+    /// What a request holds in a box goes on as it came (shrink_wrap SW-94): the far end may know more of it than
+    /// this one does, and answers one that can't be read itself.
+    #[test]
+    fn a_boxed_body_this_side_cannot_read_goes_on_as_it_came() {
+        let path = resource_path([3, 1, 2]);
+        // an extended kind of a later version with a field of its own, and one cut off in its number
+        for (body, readable) in [(&[0x9A, 0xBC, 1, 2, 3][..], true), (&[][..], false)] {
+            let op = RefBox::<ExtendedKind<'_>>::Buf {
+                buf: BufReader::new(body),
+            };
+            assert_eq!(op.read().is_ok(), readable);
+            let req = request(&path, RequestKind::Extended { op });
+            let (mut a, mut b) = ([0u8; 64], [0u8; 64]);
+            let original = sent(&req, &mut a);
+            let passed_on = request_bytes_at(original, &path, &mut b).unwrap();
+            assert_eq!(passed_on, original);
+            let RequestKind::Extended { op } = Request::from_ww_bytes(passed_on).unwrap().kind
+            else {
+                panic!("an extended request");
+            };
+            let RefBox::Buf { buf } = &op else {
+                panic!("a decoded RefBox is a Buf");
+            };
+            assert_eq!(buf.bytes_left(), body.len());
+            assert_eq!(op.read().is_ok(), readable);
         }
     }
 

@@ -1,5 +1,9 @@
 ## Unreleased
 
+### Changed
+
+- `mount::request_at` passes boxed bodies and contexts on as they came: newer fields kept, unreadable ones reach the far end.
+
 ### Fixes
 
 - `max_len::call_request` counts the priority and context flag: a call without arguments needs one byte more (SW-19).

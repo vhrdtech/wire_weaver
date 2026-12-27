@@ -109,13 +109,10 @@ impl<'i> AsSliceLong<'i> for RefVec<'i, u8> {
     fn as_slice_long(&self) -> &'i [u8] {
         match self {
             RefVec::Slice { slice } => slice,
-            RefVec::Buf {
-                buf,
-                elements_count,
-            } => {
-                let mut buf = *buf;
-                buf.read_raw_slice(*elements_count).unwrap_or(&[])
-            }
+            RefVec::Buf(list) => list
+                .reader()
+                .read_raw_slice(list.elements_count())
+                .unwrap_or(&[]),
         }
     }
 }

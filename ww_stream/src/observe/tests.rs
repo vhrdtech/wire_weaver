@@ -540,15 +540,12 @@ fn overload_rotates() {
 
 #[test]
 fn malformed_entries_change_nothing() {
-    use wire_weaver::shrink_wrap::BufReader;
+    use wire_weaver::shrink_wrap::{BufReader, RefVecBuf};
     let mut t = ObserveTable::<[Slot; 3]>::new();
     apply(&mut t, &DESC, &[entry(4, on_change(500))], false, None).unwrap();
     // says 1000 entries, has none
     let req = ObserveRequest {
-        entries: RefVec::Buf {
-            buf: BufReader::new(&[]),
-            elements_count: 1000,
-        },
+        entries: RefVec::Buf(RefVecBuf::new(BufReader::new(&[]), 1000)),
         patch: false,
         budget: None,
     };

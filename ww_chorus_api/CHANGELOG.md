@@ -9,6 +9,7 @@
 
 ### Features
 
+- `TxWaits`: an optional trait that shows how long a node's CAN frames wait, for each priority (TR-50).
 - `NodeInfoOwned::serial_text`: the serial number to show, the unique id in hex without one.
 - `TimeQuality::EXPLICIT`, 0: of the time leader chosen by configuration (STD-51).
 - `TimeSync` with `TimeQuality`: the bus's shared time from its leader, in one classic CAN frame (CBUS-5).

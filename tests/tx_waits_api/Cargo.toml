@@ -1,0 +1,26 @@
+[package]
+name = "tx_waits_api"
+version = "0.1.0"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Test API of tests/tx_waits: a CAN node that shows how long its frames wait (TR-50)"
+
+# Wire version of the API (EVO-31): link setup decides on its line, `#[since]` names its revisions
+[package.metadata.wire_weaver]
+wire = "w1.0"
+
+[features]
+default = ["std"]
+# turns no_std off, and forwards std to ww_chorus_api
+std = ["ww_api/std", "ww_chorus_api/std"]
+
+[dependencies]
+ww_api.workspace = true
+ww_chorus_api.workspace = true
+
+[lints]
+workspace = true

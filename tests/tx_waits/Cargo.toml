@@ -1,0 +1,31 @@
+[package]
+name = "tx_waits"
+version = "0.1.0"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Tests of the waits of a CAN node's frames (TR-50): read over its API, and measured on a busy simulated bus"
+
+[features]
+default = ["std"]
+# default, unused here: this crate has no no_std gate and no owned/borrowed derive choice
+std = []
+
+[dev-dependencies]
+tests_common.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "rt-multi-thread", "sync", "test-util"] }
+tx_waits_api.workspace = true
+wire_weaver.workspace = true
+wire_weaver_client = { workspace = true, features = ["clock_sync", "usb"] }
+ww_can_sim = { workspace = true, features = ["ww_device"] }
+ww_chorus_api = { workspace = true, features = ["std"] }
+ww_client_server.workspace = true
+ww_device = { workspace = true, features = ["tx-waits"] }
+ww_framer.workspace = true
+ww_link.workspace = true
+
+[lints]
+workspace = true

@@ -1899,6 +1899,13 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   real buses: a shorted bus fails no call (`docs/transport/redundant_can.md`). Limit: two boards with one id on different buses are not found. Open: a
   bridge that is on several buses for its host, blocking servers, and voting on real buses. See
   `ww_link::can::redundant`, `tests/redundant_can`.
+- 🧪 **TR-50 Waits of a CAN node's frames** — A node tells how long its frames wait before they go on the bus, by
+  priority: a histogram before the controller takes the frame and one in the controller, the longest wait with its
+  identifier, frames never sent and lost TX events. `ww_device::can::waits` and `McanCan::with_tx_waits` (feature
+  `tx-waits`, nothing in the build without it), read with `ww` through the optional trait `ww_chorus_api::TxWaits`.
+  Limit: the time in the controller doesn't tell other frames from failed attempts. Run on an STM32G0B1 with
+  CAN FD on two buses (28 Dec 2026). Missing: the cost in interrupt time, and a run on an STM32H7. See
+  [How long frames wait](docs/transport/can.md#how-long-frames-wait), `tests/tx_waits`.
 - 🚧 **TR-7 UART** · `v0.5.x` — A host reaches a device over a serial line. `ww_framer::uart` makes packets of its
   bytes, COBS with a CRC-32, `ww_device::uart` serves one host, and `wire_weaver_client`'s `uart` feature opens a
   serial port. The hello has a frozen packet (`ww_link::hello::uart`), so a host that starts again connects at once.

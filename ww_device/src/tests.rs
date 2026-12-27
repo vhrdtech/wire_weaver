@@ -28,6 +28,8 @@ use crate::transport::{RxFramer, TxFramer};
 use crate::{GENERIC_ERROR_SEQ, Instant, generic_error_reply, loopback_reply, loopback_seqs};
 
 mod can;
+#[cfg(feature = "tx-waits")]
+mod can_waits;
 mod sessions;
 mod uart;
 #[cfg(feature = "udp")]

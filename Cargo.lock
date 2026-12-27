@@ -5956,6 +5956,31 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "86a801b3cea342a06d468c8710662aa29e5e05e4f5c0d62f00bbb7f2ad7941c2"
 
 [[package]]
+name = "tx_waits"
+version = "0.1.0"
+dependencies = [
+ "tests_common",
+ "tokio",
+ "tx_waits_api",
+ "wire_weaver",
+ "wire_weaver_client",
+ "ww_can_sim",
+ "ww_chorus_api",
+ "ww_client_server",
+ "ww_device",
+ "ww_framer",
+ "ww_link",
+]
+
+[[package]]
+name = "tx_waits_api"
+version = "0.1.0"
+dependencies = [
+ "ww_api",
+ "ww_chorus_api",
+]
+
+[[package]]
 name = "typeid"
 version = "1.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6916,6 +6941,7 @@ dependencies = [
  "wire_weaver",
  "ww_arming",
  "ww_chorus",
+ "ww_chorus_api",
  "ww_client_core",
  "ww_client_server",
  "ww_error",

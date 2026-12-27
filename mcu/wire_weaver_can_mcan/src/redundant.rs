@@ -23,6 +23,8 @@ use embassy_sync::blocking_mutex::Mutex;
 use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
 use ww_device::can::{CanQueue, CanQueueState, CanTx, TxStamp};
 
+#[cfg(feature = "tx-waits")]
+use crate::waits;
 use crate::{Error, McanCan, McanRx, stamps};
 
 /// The controllers in redundant use, one place per FDCAN instance (H7 has three). A static because the interrupt
@@ -69,6 +71,8 @@ impl Controller for FdCan<NormalOperationMode> {
 
     fn cancel(&mut self) {
         self.cancel_pending();
+        #[cfg(feature = "tx-waits")]
+        waits::cancelled(self.instance());
     }
 
     fn take_changed(&mut self) -> bool {
@@ -201,12 +205,20 @@ impl CanTx for McanRedundantTx {
 impl CanQueue for McanRedundantTx {
     fn try_send(&mut self, id: u32, data: &[u8], mark: Option<u8>) -> Result<bool, Error> {
         let header = self.can.header(id, mark)?;
+        #[cfg(feature = "tx-waits")]
+        let mut call = waits::Call::single(self.can.instance, id, mark);
         self.can.watched(|watch, can| {
-            watch.try_send(can, |can| match can.transmit(header, data) {
-                Ok(_) => Ok(true),
-                // the put index is late after a request or a cancellation
-                Err(canzone::Error::TxQueueFull | canzone::Error::TxBufferPending) => Ok(false),
-                Err(e) => Err(e.into()),
+            watch.try_send(can, |can| {
+                #[cfg(not(feature = "tx-waits"))]
+                let queued = can.transmit(header, data);
+                #[cfg(feature = "tx-waits")]
+                let queued = call.transmit(can, header, data);
+                match queued {
+                    Ok(_) => Ok(true),
+                    // the put index is late after a request or a cancellation
+                    Err(canzone::Error::TxQueueFull | canzone::Error::TxBufferPending) => Ok(false),
+                    Err(e) => Err(e.into()),
+                }
             })
         })
     }
@@ -217,6 +229,8 @@ impl CanQueue for McanRedundantTx {
 
     fn cancel_waiting(&mut self) {
         self.can.lock(|can| can.cancel_pending());
+        #[cfg(feature = "tx-waits")]
+        waits::cancelled(self.can.instance);
     }
 
     /// Give it the waker of the task itself. It also gets the end of the wait after a bus-off, so that the controller

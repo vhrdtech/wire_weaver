@@ -11,6 +11,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- A CAN node shows how long its frames wait for the bus, by priority (TR-50). See `ww_device`, `wire_weaver_can_mcan`.
+
 ## [0.27.2] - 2026-12-28
 
 - Redundant CAN drops a frame that waited unread in one bus's queue while later ones passed (`ww_link`, TR-49).

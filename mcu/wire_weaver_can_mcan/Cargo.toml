@@ -15,6 +15,8 @@ g0 = ["canzone/g0"]
 h7 = ["canzone/h7"]
 # One of two redundant buses: McanCan::split_redundant, whose transmit half is a CanQueue (TR-49)
 redundant = []
+# How long each sent frame waited, by priority: McanCan::with_tx_waits (TR-50), for debugging a bus
+tx-waits = ["ww_device/tx-waits"]
 defmt = ["dep:defmt", "canzone/defmt", "embassy-time/defmt", "ww_device/defmt"]
 
 [dependencies]

@@ -280,6 +280,8 @@ track = { layer = "runtime" }
 track_api = { layer = "runtime" }
 traits = { layer = "runtime" }
 traits_api = { layer = "runtime" }
+tx_waits = { layer = "runtime" }
+tx_waits_api = { layer = "runtime", no_std = true }
 wasm_module = { layer = "runtime", workspace = "examples_mcu/wasm_module", no_std = true }
 wasm_module_api = { layer = "runtime", no_std = true }
 wasm_module_api_evolved = { layer = "runtime", no_std = true }

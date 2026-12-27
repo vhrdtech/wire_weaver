@@ -62,6 +62,8 @@ client-streams = ["client", "dep:ww_stream", "ww_client_server/streams", "ww_str
 urgent = ["dep:embassy-sync"]
 # one node on several CAN buses, `can::redundant` (TR-49)
 redundant = ["dep:embassy-sync"]
+# how long the frames of a CAN node wait, `can::waits`: a probe for debugging a bus (TR-50)
+tx-waits = ["dep:ww_chorus_api"]
 # requests served by priority: `with_waiting` gives a server its queue (SRV-44)
 waiting = []
 # mount::ModelModule: a mount slot served from a model built at run time, on a host (alloc and std)
@@ -86,6 +88,8 @@ wire_weaver.workspace = true
 # the trait whose calls the armed levels answer
 ww_arming = { workspace = true, optional = true }
 ww_chorus = { workspace = true, optional = true }
+# the API types the waits of a node's frames are reported in
+ww_chorus_api = { workspace = true, optional = true }
 ww_client_core = { workspace = true, optional = true }
 ww_client_server.workspace = true
 # CommonErrorOwned, the refusal a ModelModule's table answers with (feature model)

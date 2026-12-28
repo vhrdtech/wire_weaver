@@ -3,6 +3,7 @@
 //!
 //! [Timeline] is what the bus API alone says, [live] what each node says in its `ww_chorus_api::SlotSchedule`.
 
+use std::borrow::Cow;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -244,7 +245,11 @@ impl Timeline {
                 if at < self.block_start.get() {
                     'h'
                 } else if at < self.slots_end.get() {
-                    let n = self.slots.iter().take_while(|s| s.start.get() <= at).count();
+                    let n = self
+                        .slots
+                        .iter()
+                        .take_while(|s| s.start.get() <= at)
+                        .count();
                     if n % 2 == 1 { '#' } else { '=' }
                 } else if at < self.close.get() {
                     'r'
@@ -273,7 +278,10 @@ impl Timeline {
         };
         row(hold.1, hold.2, hold.0);
         for slot in &self.slots {
-            let what = format!("slot {}: {} #{} sends {}", slot.slot, slot.group, slot.rank, slot.item);
+            let what = format!(
+                "slot {}: {} #{} sends {}",
+                slot.slot, slot.group, slot.rank, slot.item
+            );
             row(slot.start.get(), slot.length.get(), &what);
         }
         row(reserve.1, reserve.2, reserve.0);
@@ -490,7 +498,10 @@ where
     let DynResourceKind::Property { ty, .. } = resource.kind()? else {
         bail!("'{path}' is not a property");
     };
-    let value: ValueOwned = resource.read(cmd).await.with_context(|| format!("'{path}'"))?;
+    let value: ValueOwned = resource
+        .read(cmd)
+        .await
+        .with_context(|| format!("'{path}'"))?;
     let bytes = value.ser_shrink_wrap_dyn(ty, resource.bundle())?;
     T::from_ww_bytes(&bytes).map_err(|e| anyhow!("'{path}': {e:?}"))
 }
@@ -499,11 +510,12 @@ fn sending_text(sending: Sending) -> String {
     match sending {
         Sending::Slots => "slots".to_owned(),
         Sending::Ordinary(cause) => format!("ordinary frames: {}", cause_text(cause)),
+        Sending::Unknown(n) => format!("<unknown {n}>"),
     }
 }
 
-fn cause_text(cause: Cause) -> &'static str {
-    match cause {
+fn cause_text(cause: Cause) -> Cow<'static, str> {
+    let known = match cause {
         Cause::Waiting => "it waits for the start of a cycle",
         Cause::BusUnknown => "it does not know the bit rates of the bus",
         Cause::NoNodeId => "it has no node id",
@@ -513,7 +525,9 @@ fn cause_text(cause: Cause) -> &'static str {
         Cause::TooManySlots => "it has more slots than its firmware has room for",
         Cause::NoClock => "its clock does not have the time of the bus",
         Cause::ClockOff => "its clock may be too far from the time of the bus",
-    }
+        Cause::Unknown(n) => return format!("<unknown {n}>").into(),
+    };
+    known.into()
 }
 
 fn print_nodes(timeline: &Timeline, nodes: &[NodeSchedule]) {

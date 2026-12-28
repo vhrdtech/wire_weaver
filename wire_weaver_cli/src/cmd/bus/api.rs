@@ -36,7 +36,10 @@ impl BusApi {
     pub(super) fn load(path: &Path, name: Option<String>) -> Result<Self> {
         let mut bundle = if path.is_file() {
             if name.is_some() {
-                bail!("{} is a snapshot of one API: leave --name out", path.display());
+                bail!(
+                    "{} is a snapshot of one API: leave --name out",
+                    path.display()
+                );
             }
             ww_snapshots::file::read(path)?.bundle
         } else {

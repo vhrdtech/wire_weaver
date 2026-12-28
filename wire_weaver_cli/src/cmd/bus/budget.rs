@@ -119,7 +119,9 @@ pub(super) fn budget(args: BudgetArgs) -> Result<Ran> {
     let budget = compute(&bundle, &traffic, &rates, limit)?;
     print(&budget, args.limit);
     for name in in_schedule(&bundle, &traffic.publishes)? {
-        eprintln!("`{name}` is in the schedule: its nodes with a slot are counted at the schedule's rate");
+        eprintln!(
+            "`{name}` is in the schedule: its nodes with a slot are counted at the schedule's rate"
+        );
     }
     Ok(Ran {
         passed: budget.totals.iter().any(|total| total.fits),

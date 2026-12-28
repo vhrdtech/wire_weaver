@@ -10,7 +10,8 @@
 //! - The start opens it before it sets any clock, as does the start after each reset.
 //! - A task in an interrupt above the server's ends each short.
 //! - A panic and a fault open it before the reset.
-//! - A watchdog of 50 ms resets a board whose tasks stand still.
+//! - A watchdog of 50 ms resets a board whose tasks stand still. Only this ends a short during which an interrupt never
+//!   returns, so that one can be up to 50 ms longer.
 
 use core::sync::atomic::{AtomicU32, Ordering::Relaxed};
 

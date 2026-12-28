@@ -52,7 +52,7 @@ The relay K501 of the B135B is latching, a Kemet EE2-5TNUH-L with two coils. In 
 
 **Check this wiring first.** On a board without it, the contact switches the termination, and the keys `2` to `8` make no short.
 
-The firmware makes a short on command only. The pulse that opens the relay starts 80 ms after the start of the short at the latest, and ends within 100 ms. The relay is also opened at each start before the clocks are set, after a panic, and after a fault. A watchdog resets the board when the tasks stand still for 50 ms.
+The firmware makes a short on command only. The pulse that opens the relay starts 80 ms after the start of the short at the latest, and ends within 100 ms. The relay is also opened at each start before the clocks are set, after a panic, and after a fault. A watchdog resets the board when the tasks stand still for 50 ms. In one case a short is longer than 100 ms: when an interrupt never returns during it, only the watchdog ends it, after up to about 130 ms and the pulse.
 
 ## What is measured
 

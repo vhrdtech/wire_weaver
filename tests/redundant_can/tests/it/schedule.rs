@@ -172,12 +172,18 @@ struct Listener<R> {
     rx: R,
     bus: Bus,
     heard: Rc<RefCell<Vec<Heard>>>,
+    /// It reads nothing until then
+    stalled: Rc<Cell<Duration>>,
 }
 
 impl<R: CanRx> CanRx for Listener<R> {
     type Error = R::Error;
 
     async fn receive(&mut self, buf: &mut [u8]) -> Result<CanRxFrame, Self::Error> {
+        let stalled = self.stalled.get().saturating_sub(self.bus.now());
+        if !stalled.is_zero() {
+            self.bus.sleep(stalled).await;
+        }
         let frame = self.rx.receive(buf).await?;
         self.heard.borrow_mut().push(Heard {
             id: frame.id,
@@ -228,6 +234,8 @@ struct Board {
     clock: &'static SlotClock,
     schedule: &'static Counted,
     heard: Rc<RefCell<Vec<Heard>>>,
+    /// Until when its server reads no frame
+    stalled: Rc<Cell<Duration>>,
     tasks: Vec<JoinHandle<()>>,
 }
 
@@ -340,6 +348,7 @@ impl Board {
             clock,
             schedule,
             heard: Rc::default(),
+            stalled: Rc::default(),
             tasks: vec![spawn_local(measure(angle, crystal))],
         };
         match rig.buses.len() {
@@ -383,6 +392,7 @@ impl Board {
             rx,
             bus: self.bus.clone(),
             heard: Rc::clone(&self.heard),
+            stalled: Rc::clone(&self.stalled),
         }
     }
 
@@ -1590,6 +1600,37 @@ async fn a_block_longer_than_the_copy_window_loses_nothing(buses: usize) {
     .await;
 }
 
+/// A server reads no frame for more cycles than the node remembers blocks. Then it gets every one that waited.
+async fn a_server_that_was_busy_for_many_cycles_loses_nothing(buses: usize) {
+    const CYCLES: usize = 8;
+    run(async {
+        let rig = Rig::by(LONG[0], buses);
+        let boards = rig.boards();
+        until_in_slots(&rig, &boards).await;
+        rig.bus.sleep(ms(100)).await;
+        // behind the slots of a cycle
+        rig.sleep_until(8_000).await;
+        let late = |board: &Board| -> Vec<_> {
+            let health = board.health();
+            health.iter().map(|bus| bus.rx.late).collect()
+        };
+        let (busy, others) = boards.split_first().expect("four boards");
+        let before = late(busy);
+        drop(heard(busy));
+        let stall = ms(10 * CYCLES as u64);
+        busy.stalled.set(rig.bus.now() + stall);
+        let seen = rig.watch(stall).await;
+        rig.bus.sleep(ms(1)).await;
+        let heard = heard(busy);
+        for other in others {
+            assert_eq!(count(&seen, other.id), (CYCLES, 0));
+            assert_eq!(count(&heard, other.id), (CYCLES, 0), "of {}", other.id);
+        }
+        assert_eq!(late(busy), before);
+    })
+    .await;
+}
+
 /// A node that knows the bus's time but can't use its slots gets a frame once, whose copy waited for the block on one bus
 /// for longer than a receiver knows a frame.
 async fn a_node_out_of_its_slots_gets_no_frame_twice(buses: usize) {
@@ -1703,5 +1744,6 @@ on_buses! {
     a_node_counts_what_became_of_its_slot: one = 1, two = 2, three = 3;
     a_broken_bus_takes_no_slot_from_the_others: two = 2, three = 3;
     a_block_longer_than_the_copy_window_loses_nothing: two = 2, three = 3;
+    a_server_that_was_busy_for_many_cycles_loses_nothing: two = 2, three = 3;
     a_node_out_of_its_slots_gets_no_frame_twice: two = 2, three = 3;
 }

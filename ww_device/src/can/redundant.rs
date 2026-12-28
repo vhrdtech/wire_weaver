@@ -593,8 +593,8 @@ impl<M: RawMutex, T: CanQueue, C: Clock, const BUSES: usize, P: MaybeOwn<BUSES>,
         self.tend().await
     }
 
-    /// `frame` was read now, and came after `empty_at` unless its stamp says when.
-    fn read(&self, frame: CanRxFrame, empty_at: Instant) -> Read<S> {
+    /// `frame` was read now, after one of the same bus at `last`, and came after `empty_at` unless its stamp says when.
+    fn read(&self, frame: CanRxFrame, empty_at: Instant, last: S::Came) -> Read<S> {
         let at = frame.stamp.map_or_else(
             || {
                 let now = self.clock.now();
@@ -613,10 +613,10 @@ impl<M: RawMutex, T: CanQueue, C: Clock, const BUSES: usize, P: MaybeOwn<BUSES>,
             len: frame.len as u8,
             extended: frame.extended,
             is_stamped: frame.stamp.is_some(),
-            free: S::came(|| CameAt {
-                earliest: self.free(at.earliest),
-                latest: self.free(at.latest),
-            }),
+            free: match S::USED {
+                true => self.with(|shared| shared.slots.came(at, last)),
+                false => S::NEVER,
+            },
         }
     }
 
@@ -1108,14 +1108,23 @@ fn after<const BUSES: usize>(bus: usize) -> usize {
 /// The oldest frame a bus received that was not passed on yet.
 struct Slot<const LEN: usize, S: MaybeSlots> {
     read: Option<Read<S>>,
+    /// [Read::free] of the last frame, also after that was passed on.
+    last: S::Came,
     data: [u8; LEN],
 }
 
 impl<const LEN: usize, S: MaybeSlots> Slot<LEN, S> {
     const EMPTY: Self = Slot {
         read: None,
+        last: S::NEVER,
         data: [0; LEN],
     };
+
+    #[inline(always)]
+    fn keep(&mut self, read: Read<S>) {
+        self.last = read.free;
+        self.read = Some(read);
+    }
 
     /// The frame, of `bus`.
     #[inline(always)]
@@ -1230,7 +1239,7 @@ where
                 && let Poll::Ready(read) = pin!(self.drivers[bus].receive(&mut slot.data)).poll(cx)
             {
                 let frame = read.map_err(|error| RedundantError::Bus { bus, error })?;
-                slot.read = Some(self.can.read(frame, self.empty_at));
+                slot.keep(self.can.read(frame, self.empty_at, slot.last));
             }
             if let Some((copy, at)) = self.slots[bus].copy(bus) {
                 let found = self.copies.find_copy(&copy, at);
@@ -1303,7 +1312,8 @@ where
         };
         self.empty_at = can.clock.now();
         let frame = read.map_err(|error| RedundantError::Bus { bus, error })?;
-        self.slots[bus].read = Some(can.read(frame, self.empty_at));
+        let slot = &mut self.slots[bus];
+        slot.keep(can.read(frame, self.empty_at, slot.last));
         Ok(())
     }
 }

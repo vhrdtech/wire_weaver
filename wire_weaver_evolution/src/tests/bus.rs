@@ -527,7 +527,9 @@ fn walker_refuses_a_schedule_no_table_can_be_made_of() {
     }
     let one = format!("schedule!(a, every = 10 ms, {fd}, leg.angle);");
     let two = format!("{one} schedule!(b, every = 10 ms, {fd}, spine.angle);");
-    let refused = load_scheduled(&two).err().expect("two schedules");
+    let Err(refused) = load_scheduled(&two) else {
+        panic!("two schedules loaded");
+    };
     assert!(refused.contains("a bus has one schedule"), "{refused}");
 }
 

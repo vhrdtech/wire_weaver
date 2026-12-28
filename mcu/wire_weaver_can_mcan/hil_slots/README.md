@@ -1,6 +1,6 @@
 # can_mcan_hil_slots
 
-This hardware test runs two boards as nodes on one CAN bus with a schedule. It measures when the slots go out, how long a stop takes to its function, and what happens to the ordinary frames meanwhile.
+This hardware test runs two boards as nodes on one CAN bus, or on two redundant ones, with a schedule. It measures when the slots go out, how long a stop takes to its function, and what happens to the ordinary frames meanwhile.
 
 Both boards run the whole path of a real node: the server of `ww_device`, Chorus with discovery and the time of the bus, `McanHold` with `MaxAge`, `McanSlotTimer` on TIM3, and a `StopReceiver`. The bus API is in `bus_api`. Its schedule gives each board two slots every 10 ms, one for an angle and one for a torque. The task that sets both values runs in an interrupt executor, above the server and below the interrupts of the CAN bus, as the control loop of a drive does.
 
@@ -15,6 +15,15 @@ The values have 2 bytes, so the frame of a slot has 6 bytes. The API uses the ro
 
 Connect both to one bus with 120 Ω at each end. The B135B gives the bus its time, so the slots need both boards.
 
+The build `two_buses` needs a second bus. It is one wire without transceivers, with a pull-up of 220 Ω to 3.3 V and a common ground:
+
+| Board | Controller | TX, open drain | RX |
+|-------|------------|----------------|----|
+| B129A | FDCAN2 | PB6 | PB5 |
+| B135B | FDCAN3 | PG9 (J203 pin 3) | PD12 (J203 pin 4) |
+
+The B135B ties PB3 to PG9 and PA7 to PD12, so the firmware makes PB3 and PA7 analog first. It stops with a panic when a TX of the second bus is push-pull. This wire has carried CAN FD at 500 kbit/s and 2 Mbit/s between the two boards, with the data phase sampled at 75 %.
+
 ## Running it
 
 Run these commands in this directory, one for each board. They replace the firmware of the board.
@@ -24,10 +33,11 @@ PROBE_RS_PROBE=VID:PID:SERIAL cargo b129a
 PROBE_RS_PROBE=VID:PID:SERIAL cargo b135b
 ```
 
-The bus runs at 500 kbit/s and 2 Mbit/s. Three features change the build. Use the same `fast` and `redundant` on both boards:
+The bus runs at 500 kbit/s and 2 Mbit/s. Four features change the build. Use the same `fast`, `redundant` and `two_buses` on both boards:
 
 - `--features fast` runs the bus at 1 Mbit/s and 4 Mbit/s.
 - `--features redundant` puts the one bus behind a `RedundantCan`, to measure its critical sections. Frames that wait at a bus-off are dropped then, as on a node with several buses.
+- `--features two_buses` adds the second bus, and turns `redundant` on. Every slot and every stop goes out on both buses. The B129A gives the buses their time. It can't be combined with `fast`, because the wire was not tested above 2 Mbit/s.
 - `--features trace` times each critical section and each handler. It takes about a sixth of the time of the STM32G0B1 at full load, so take all other numbers from a run without it.
 
 A line per topic comes each second, with the smallest and the largest value of that second. The totals with their histograms come every 10 s.
@@ -38,7 +48,7 @@ The firmware reads single characters from RTT down channel 0:
 
 | Key | Effect |
 |-----|--------|
-| `2` to `8` | Short the bus for 20 to 80 ms (B135B only) |
+| `2` to `8` | Short the bus for 20 to 80 ms (B135B only). With two buses, the first one |
 | `t` | Print the totals at the next second |
 | `r` | Start the times and histograms again; the counts go on |
 | `l` | Turn the ordinary traffic of this board on or off |
@@ -65,6 +75,8 @@ The firmware makes a short on command only. The pulse that opens the relay start
 - **Cost of a call:** the cycles of single calls of canzone, for three frames in a row, measured once before the bench starts and printed with the keys. A call that takes far longer than the copy of 64 bytes waits for the controller.
 - **Stop to function:** from the start of the stop's frame to the first line of the function, so it contains the frame itself. The start of the output names the typical length of that frame. Each board sends a stop every 100 ms, each time at another moment of the cycle.
 - **Bus-off:** the number, each change of how the values go out with its cause, gaps of more than 15 ms between the own slots, and on the B135B the time from the pulse that opens the relay to the next slot.
+- **From the other board:** how many values of its slots and how many of its stops are missing. The values have a number of their own, so this needs neither timestamps nor the time of the bus. A value that the sender measured but had to leave out (`empty`, `skipped` or `not sent` there) is missing too, and so is one that went out as an ordinary message. The stops are counted by the transfer count when their function runs. A reset of the other board can add a wrong number once.
+- **Two buses:** bus-off, slots sent and received, gaps and offsets come for each bus. For both together, the first copy of each slot is compared with the table. `on no bus` counts the cycles without a copy, and `not on all` the slots that only one bus carried. `stop to function` counts from the copy that called the function. The totals show the health that `RedundantCan` gives each bus.
 - **Task of the server:** how long it handled a message, sent a value or a split message, and let the other tasks run, each with a histogram in steps of 5 ms (in the totals only). It reads no received frame meanwhile. When one of them takes longer than about 40 ms, the 8 places for slots are full.
 - **Ordinary frames:** each has a number. The receiver counts missing, repeated, and reordered ones.
 
@@ -85,7 +97,16 @@ With the stops on, a stop in a block of slots delays the slots after it by up to
 
 After a short of 50 ms (`5`), both boards count at least one bus-off. The driver waits 10 to 200 ms before it returns to the bus, longer while the short stays. The slots start again without a reset, and the event with the gap tells after how long.
 
-A step of the shared time, for example after a reset of the B135B, makes single values far off the table. Start the times again with `r` after it.
+With `two_buses`, a short of the first bus must cost nothing. Turn the ordinary traffic off with `l` for the first try. After each short on the B135B:
+
+1. `bus-off` rises for bus 1 and stays 0 for bus 2.
+2. `missing` for angles, torques and stops from the other board stays the same on both boards.
+3. No event says that the values go out as ordinary messages. The gaps of bus 1 rise, those of all buses at once don't.
+4. `not on all` rises by about the slots of the short and of the wait before bus 1 comes back.
+
+RM0468 Rev 3 names a timestamp input for FDCAN1 of the STM32H725 only. The firmware therefore compares the timestamp counter of the second controller with TIM3 at the start, and says whether it has timestamps. Without them on the B135B, its slots on bus 2 are counted as sent but have no offset, and its first copies and gaps are those of bus 1 only. The B129A needs them on both buses, or it can't give the time and no slot goes out.
+
+A step of the shared time, for example after a reset of the board that gives the time, makes single values far off the table. Start the times again with `r` after it.
 
 ## Results
 

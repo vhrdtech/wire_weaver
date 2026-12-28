@@ -71,9 +71,9 @@ impl Part {
             Part::Tasks as u8
         } else if is(board::SLOT_TIMER) {
             STEP.load(Ordering::Relaxed)
-        } else if is(board::LINE_0) {
+        } else if board::LINES_0.iter().any(|line| is(*line)) {
             Part::Frames as u8
-        } else if is(board::LINE_1) {
+        } else if board::LINES_1.iter().any(|line| is(*line)) {
             Part::Stop as u8
         } else if is(board::VALUES) {
             Part::Values as u8

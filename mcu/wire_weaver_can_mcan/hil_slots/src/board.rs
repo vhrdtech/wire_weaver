@@ -21,9 +21,22 @@ compile_error!("choose a board: the feature `b129a` or `b135b`");
 #[cfg(all(feature = "b129a", feature = "b135b"))]
 compile_error!("choose one board, not both");
 
+#[cfg(all(feature = "fast", feature = "two_buses"))]
+compile_error!("the wire of the second bus was shown to work up to 2 Mbit/s: build without `fast`");
+
+/// The buses that both boards are on.
+pub const BUSES: usize = if cfg!(feature = "two_buses") { 2 } else { 1 };
+
+/// The rank of the board that gives the buses their time.
+///
+/// It has to stamp its frames on each bus. On the STM32H725 only FDCAN1 is sure to have the timestamps of TIM3 (RM0468
+/// Rev 3 names `fdcan1_ts` and no other), so with two buses it is the B129A.
+pub const TIME_RANK: u8 = if cfg!(feature = "two_buses") { 0 } else { 1 };
+
 /// What a board gives the bench.
 pub struct Hardware {
-    pub can: FdCan<ConfigMode>,
+    /// One for each bus. Only the first one has a relay.
+    pub cans: [FdCan<ConfigMode>; BUSES],
     pub timer: Peri<'static, TIM3>,
     /// Resets the board when the tasks stop. Not started yet.
     pub watchdog: Watchdog,

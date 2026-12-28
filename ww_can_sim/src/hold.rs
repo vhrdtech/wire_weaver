@@ -188,7 +188,7 @@ impl HoldDriver {
     fn queue(&self, frame: TxFrame<'_>) -> bool {
         self.step(|state, can| {
             let State { hold, numbers, .. } = state;
-            let queue = |id| hold.try_send(can, TxFrame { id, ..frame });
+            let mut queue = |id| hold.try_send(can, TxFrame { id, ..frame });
             match numbers {
                 Some(numbers) => numbers.number(frame.id, queue),
                 None => queue(frame.id),
@@ -209,7 +209,7 @@ impl CanHold for HoldDriver {
     fn send_slot(&mut self, frame: TxFrame<'_>) {
         self.step(|state, can| {
             let State { hold, numbers, .. } = state;
-            let send = |id| {
+            let mut send = |id| {
                 hold.send_slot(can, TxFrame { id, ..frame });
                 true
             };

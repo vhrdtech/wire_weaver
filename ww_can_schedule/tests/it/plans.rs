@@ -171,7 +171,8 @@ fn a_plan_without_a_table_says_why() {
 fn an_item_without_a_slot_says_why() {
     let items = |items| refused(Plan { items, ..ROBOT });
     assert_eq!(items(&[]), Refusal::Empty);
-    assert_eq!(items(&[item(JOINT, 0, 1, 0)]), Refusal::Empty);
+    let no_slots = [item(JOINT, 0, 1, 0)];
+    assert_eq!(items(&no_slots), Refusal::Empty);
     let many = vec![item(JOINT, 0, 1, 1); ITEMS_MAX + 1];
     assert_eq!(items(&many), Refusal::TooManyItems);
     let second = ItemIndex::new(1);

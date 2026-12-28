@@ -16,8 +16,34 @@ const fn after(at: Instant, micros: u64) -> Instant {
     Instant::from_micros(at.as_micros().saturating_add(micros))
 }
 
+/// `micros` before `at`.
+const fn before(at: Instant, micros: Micros<u32>) -> Instant {
+    Instant::from_micros(at.as_micros().saturating_sub(micros.get() as u64))
+}
+
 /// How long before its slot a frame is prepared, unless [SlotInterrupt::with_lead] says otherwise.
 pub const LEAD_DEFAULT: Micros<u32> = Micros::new(300);
+
+/// How much earlier than a slot its interrupt comes, and how much earlier the driver is told to start the frame. In
+/// between, the interrupt waits. For [SlotInterrupt::with_start].
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub struct SlotStart {
+    /// Longer than the time from the timer's match to the call of the driver, with all that delays the interrupt. The
+    /// CPU does nothing else but more urgent interrupts for the rest of it, once for each slot of the node.
+    pub wake_ahead: Micros<u32>,
+    /// The shortest time from the call of the driver to the start of the frame on an idle bus, or less. With more, the
+    /// frame starts before its slot.
+    pub start_ahead: Micros<u32>,
+}
+
+impl SlotStart {
+    /// The interrupt comes at the slot and doesn't wait.
+    pub const AT_SLOT: Self = SlotStart {
+        wake_ahead: Micros::new(0),
+        start_ahead: Micros::new(0),
+    };
+}
 
 /// How far the shared time may go back for the cycle to go on, in µs. Its clock slews, so more than that is a jump.
 const BACK_MAX: u64 = 1_000;
@@ -37,6 +63,17 @@ pub trait SlotTimer {
     /// Raises the interrupt at `at`, in place of the time set before: at once when that is now or over. `at` is at most
     /// [Self::WAIT_MAX] after the last [now](Self::now).
     fn wake_at(&mut self, at: Instant);
+
+    /// Returns at `at`, or at once when that is over. It is called with [SlotInterrupt::with_start] only, and `at` is at
+    /// most the time given there after the last [now](Self::now).
+    ///
+    /// By itself it asks [now](Self::now) again and again, so it returns up to one such call late. A timer whose counter is
+    /// read faster than its clock should wait for the count.
+    fn wait_until(&mut self, at: Instant) {
+        while self.now() < at {
+            core::hint::spin_loop();
+        }
+    }
 }
 
 /// Which clock the cycles are counted by.
@@ -83,6 +120,8 @@ struct Next {
     step: Step,
     /// When it starts, on the node's own clock
     at: Instant,
+    /// When its interrupt comes, on the same clock
+    wake: Instant,
     /// The end of the block, on the same clock
     until: Instant,
     filled: Filled,
@@ -142,6 +181,7 @@ pub struct SlotInterrupt<
     /// When it was to run next
     due: Instant,
     lead: Micros<u32>,
+    start: SlotStart,
     next: Option<Next>,
     /// The frame of `next`
     data: [u8; FD_FRAME_LEN],
@@ -158,6 +198,7 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
             cycle: None,
             due: Instant::from_micros(0),
             lead: LEAD_DEFAULT,
+            start: SlotStart::AT_SLOT,
             next: None,
             data: [0; FD_FRAME_LEN],
         }
@@ -176,24 +217,56 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
         self
     }
 
+    /// Runs the interrupt before each slot and waits in it for the time to start the frame, so that neither the way into
+    /// the interrupt nor what delays it a little moves the frame. Without this call it is [SlotStart::AT_SLOT].
+    ///
+    /// Measure both values on the chip: first with a `start_ahead` of 0, where the smallest distance of a frame from its
+    /// slot is the `start_ahead` to take. The wait holds up all interrupts that are not more urgent.
+    ///
+    /// # Panics
+    ///
+    /// `start_ahead` is longer than `wake_ahead`.
+    #[must_use]
+    pub const fn with_start(mut self, start: SlotStart) -> Self {
+        assert!(
+            start.start_ahead.get() <= start.wake_ahead.get(),
+            "a frame starts after its interrupt came"
+        );
+        self.start = start;
+        self
+    }
+
     /// Does what is due, and sets the timer for the next step. One that comes too early or too often does no harm.
     ///
     /// Don't call it inside a critical section, as with a `critical_section::Mutex` around the [SlotInterrupt]: the
     /// function of a stop then waits for all of it, however high its interrupt is. Let the handler own the
     /// [SlotInterrupt], as the [example](super) does. The driver masks interrupts by itself, for each step.
     pub fn on_interrupt(&mut self) {
-        let now = self.timer.now();
+        let mut now = self.timer.now();
+        let waits = self.start != SlotStart::AT_SLOT;
         // before everything else, the shared time too: what the slot needs is known since it was prepared
-        let is_due =
-            |next: &Next| now.as_micros() + EARLY as u64 >= next.at.as_micros() && now < next.until;
+        let is_due = |next: &Next| {
+            now.as_micros() + EARLY as u64 >= next.wake.as_micros() && now < next.until
+        };
         if let Some(next) = self.next.filter(is_due) {
+            if waits {
+                self.timer
+                    .wait_until(before(next.at, self.start.start_ahead));
+            }
             self.send(&next);
             if let Some(cycle) = &mut self.cycle {
                 cycle.sent = Some(next.step);
             }
+            if waits {
+                now = self.timer.now();
+            }
         }
         let wait = self.run(now).get().min(T::WAIT_MAX.get());
         self.due = after(now, wait.into());
+        // after the block nobody sends it any more
+        if let Some(next) = self.next.filter(|next| waits && now < next.until) {
+            self.due = self.due.min(next.wake);
+        }
         self.timer.wake_at(self.due);
     }
 
@@ -224,7 +297,9 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
             let offset = (time as i64).wrapping_sub(cycle.start as i64);
             let next = schedule.next_step(&cycle, self.lead);
             let at = i64::from(next.map_or(every, |step| step.at));
-            if at > offset + EARLY {
+            // a frame may start a little before its slot
+            let is_sent = next.is_some() && next == cycle.sent;
+            if at > offset + EARLY && !is_sent {
                 // below two periods and `BACK_MAX`
                 break (at - offset) as u32;
             }
@@ -341,13 +416,20 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
         let Some((start, filled)) = self.schedule.fill(n, now.now, late, &mut self.data) else {
             return;
         };
+        let at = now.own_time(start.get());
+        // nothing to start otherwise
+        let wake_ahead = match filled {
+            Filled::Frame { .. } => self.start.wake_ahead,
+            Filled::Empty | Filled::Lost => Micros::new(0),
+        };
         self.next = Some(Next {
             n,
             step: Step {
                 at: start.get(),
                 order: order::SEND + 2 * n as u8,
             },
-            at: now.own_time(start.get()),
+            at,
+            wake: before(at, wake_ahead),
             until: now.own_time(self.schedule.table.close.get()),
             filled,
         });
@@ -492,9 +574,14 @@ impl<const OWN: usize, K: SlotCounting> Schedule<OWN, K> {
             // so long before the preparation, as the value has to be there then
             let rings = prepares.clone().enumerate();
             let rings = rings.filter_map(|(n, (own, prepare))| {
-                let ahead = self.values.get(usize::from(own.value))?.lead()?.get() % every;
+                let ahead = self.values.get(usize::from(own.value))?.lead()?.get();
+                let ahead = self.period.remainder(ahead.into());
                 Some(Step {
-                    at: (prepare.at + every - ahead) % every,
+                    // in the cycle before, for one of the next cycle
+                    at: match prepare.at.checked_sub(ahead) {
+                        Some(at) => at,
+                        None => prepare.at + every - ahead,
+                    },
                     order: order::RING + n as u8,
                 })
             });

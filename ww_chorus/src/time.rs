@@ -63,9 +63,11 @@ use crate::wire;
 use bounded::saturated;
 
 pub use bounded::{BoundedClock, Lead, Reading};
+pub use divisor::Divisor;
 pub use slew::{SLEW, STEP_FROM, SlewClock};
 
 mod bounded;
+mod divisor;
 mod slew;
 
 /// How long the bus is without a time leader before a standby may take over.

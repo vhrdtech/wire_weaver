@@ -1074,10 +1074,6 @@ async fn a_stop_between_the_preparation_and_the_start_loses_neither() {
                 let mut frames = rig.frames();
                 assert_eq!(frames.first() == Some(&5), is_busy);
                 frames.retain(|frame| *frame != 5);
-                if moved > 0 {
-                    assert_eq!(frames, [7, 9], "{moved}, busy: {is_busy}");
-                }
-                frames.sort_unstable();
                 assert_eq!(frames, [7, 9], "{moved}, busy: {is_busy}");
                 let slots = rig.hold.slots();
                 let counts = [slots.sent, slots.dropped, slots.stops];
@@ -1085,6 +1081,30 @@ async fn a_stop_between_the_preparation_and_the_start_loses_neither() {
                 drop(rival);
             }
         }
+    })
+    .await;
+}
+
+/// The second stop and the slot that was taken back wait for the outcome of the first stop, which is on the wire. The
+/// mailbox for the prepared frame is free all the time.
+#[tokio::test(start_paused = true)]
+async fn a_prepared_slot_passes_no_frame_that_waits_for_a_stop_on_the_wire() {
+    run(async {
+        let mut rig = Rig::classic(NodeConfig::default());
+        rig.hold.hold();
+        assert!(rig.stop(7));
+        rig.bus.sleep(us(20)).await;
+        rig.slot(8);
+        rig.hold.prepare_slot(slot_frame(&[9; 8]));
+        assert!(rig.stop(6));
+        rig.hold.start_slot(slot_frame(&[9; 8]));
+        rig.bus.sleep(ms(1)).await;
+        rig.hold.release();
+        rig.settle().await;
+        assert_eq!(rig.frames(), [7, 6, 8, 9]);
+        let slots = rig.hold.slots();
+        let counts = [slots.sent, slots.dropped, slots.stops];
+        assert_eq!(counts.map(|count| count.get()), [2, 0, 2]);
     })
     .await;
 }

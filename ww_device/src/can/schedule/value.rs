@@ -4,7 +4,6 @@ use core::cell::Cell;
 use core::future::poll_fn;
 use core::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use core::task::Poll;
-use core::time::Duration;
 
 use critical_section::Mutex;
 use embassy_sync::waitqueue::AtomicWaker;
@@ -55,7 +54,7 @@ pub enum Wanted {
         /// The number of the last one
         sent: u32,
         now: Instant,
-        age_max: Duration,
+        age_max: Micros<u64>,
     },
 }
 
@@ -66,7 +65,7 @@ pub struct Message {
     /// Of the value, never 0
     pub(super) number: u32,
     /// How old the value is, 0 for [Wanted::Any]
-    pub(super) age: Duration,
+    pub(super) age: Micros<u64>,
 }
 
 /// The message that publishes the newest value.
@@ -198,13 +197,13 @@ impl<T, const LEN: usize> SlotValue for Slot<T, LEN> {
             return None;
         }
         let age = match wanted {
-            Wanted::Any => Duration::ZERO,
+            Wanted::Any => Micros::new(0),
             Wanted::New { sent, now, age_max } => {
-                let age = now.saturating_duration_since(newest.set_at);
-                if sent == newest.number || age > age_max {
+                let age = now.as_micros().saturating_sub(newest.set_at.as_micros());
+                if sent == newest.number || age > age_max.get() {
                     return None;
                 }
-                age
+                Micros::new(age)
             }
         };
         let message = newest.bytes.get(..newest.len)?;

@@ -17,6 +17,7 @@
 
 ### Features
 
+- `time::Divisor`: exact division by a fixed number without a division; reading the shared clock uses it (CBUS-23).
 - `time::BoundedClock`: a shared clock that tells how far it may be from the bus's time (CBUS-23).
 - `BusClock` has `lead` and `doubt`, which tell a clock about a change of the time leader; both do nothing by default (CBUS-23).
 - `schedule::SlotItem`: a property with a slot; it writes the message that publishes a value (CBUS-23).

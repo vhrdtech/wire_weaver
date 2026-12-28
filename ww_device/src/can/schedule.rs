@@ -1,14 +1,14 @@
 //! Sends a node's values in the slots of its bus's schedule (CBUS-23).
 //!
 //! The bus API gives each value of each node a slot in a cycle of the shared clock (`schedule!`). A timer interrupt sends
-//! the frame there, so that neither the executor nor the ordinary messages move it. A firmware has four statics:
+//! the frame there, so that neither the executor nor the ordinary messages move it. A firmware has these statics:
 //!
 //! ```ignore
 //! static CLOCK: SlotClock = SlotClock::new();
 //! static ANGLE: Slot<Angle> = Slot::new(JointBoard::SLOT_JOINT_ANGLE);
 //! static SCHEDULE: Schedule = Schedule::new(JointBoard::CHORUS_SCHEDULE, &CLOCK, &[&ANGLE]);
-//! // the interrupt's own: what it needs of the CAN driver and of the timer
-//! static INTERRUPT: Mutex<RefCell<Option<SlotInterrupt<Can, Timer>>>> = Mutex::new(RefCell::new(None));
+//! // hands the interrupt over to its handler, once: `critical_section::Mutex` and `core::cell::Cell`
+//! static INTERRUPT: Mutex<Cell<Option<SlotInterrupt<Can, Timer>>>> = Mutex::new(Cell::new(None));
 //!
 //! // at the start, and after each change of the bit rate
 //! SCHEDULE.set_bus(rates, FrameFormat::FdSwitched);
@@ -16,6 +16,23 @@
 //!     .with_chorus(node, || CLOCK.shared_time(EmbassyClock.now()))
 //!     .with_time(time, &CLOCK)
 //!     .with_schedule(&SCHEDULE);
+//! let mut interrupt = SCHEDULE.interrupt(can, timer);
+//! interrupt.on_interrupt(); // sets the timer for the first time
+//! critical_section::with(|cs| INTERRUPT.borrow(cs).set(Some(interrupt)));
+//! // unmask TIM3 here
+//!
+//! #[interrupt]
+//! fn TIM3() {
+//!     // the handler's own: `cortex-m-rt` gives it as `&mut`, without a lock
+//!     static mut OWN: Option<SlotInterrupt<Can, Timer>> = None;
+//!     if OWN.is_none() {
+//!         *OWN = critical_section::with(|cs| INTERRUPT.borrow(cs).take());
+//!     }
+//!     if let Some(interrupt) = OWN {
+//!         interrupt.on_interrupt();
+//!     }
+//! }
+//!
 //! // any task, or an interrupt
 //! ANGLE.set(encoder.read(), clock.now());
 //! ```

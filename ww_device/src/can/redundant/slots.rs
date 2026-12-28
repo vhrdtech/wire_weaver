@@ -39,6 +39,12 @@
 //! a block after the first one. That is later than the two windows it knows a frame for when the block is longer than the
 //! window, and then it takes the copy for a new frame.
 //!
+//! # After a restart of a sender
+//!
+//! The first frame that a node sends of a priority after a restart is lost when the last one before had the same count and
+//! came less than two windows earlier, see [CopyMatcher](super::CopyMatcher). That time leaves the blocks out, so by the
+//! clock it is longer by each block in it. It is so for all priorities, also for a stop, which no block holds.
+//!
 //! # A bus that is broken
 //!
 //! A slot is offered to every bus. A broken one keeps it until the end of the block and drops it, so nothing piles up, and

@@ -110,6 +110,10 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
     }
 
     /// Does what is due, and sets the timer for the next step. One that comes too early or too often does no harm.
+    ///
+    /// Don't call it inside a critical section, as with a `critical_section::Mutex` around the [SlotInterrupt]: the
+    /// function of a stop then waits for all of it, however high its interrupt is. Let the handler own the
+    /// [SlotInterrupt], as the [example](super) does. The driver masks interrupts by itself, for each step.
     pub fn on_interrupt(&mut self) {
         let now = self.timer.now();
         let wait = self.run(now).get().min(T::WAIT_MAX.get());

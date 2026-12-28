@@ -97,8 +97,14 @@ The [[handler]] of the server can also run twice for one stop. The server drops 
 stop that is published to all nodes or to a group. Such a stop can be the first one after a restart of its sender, with
 the count of the last one before. A stop sent to one node is a call, and its repeat is dropped.
 
-Write the function and the handler so that a second run does no harm. Also expect a late one: a redundant bus that was
-down can deliver its copy when it works again, which may be long after the stop was released.
+Write the function and the handler so that a second run does no harm. Also expect a late one, which may come long after
+the stop was released:
+
+- A stop that no bus could deliver is kept, and goes out when a bus works again.
+- With `Hold::with_stops_on_every_bus`, or from a sender that doesn't use `CanStop`, a redundant bus that was down can
+  deliver its copy when it works again. Without that option, the other buses give the stop up a copy window after one
+  bus delivered it. They give it up only while the firmware
+  polls the CAN halves or runs `RedundantCan::run`.
 
 On redundant buses, the server can miss a stop that follows closely after a restart. The receiver takes a frame for a
 copy when the last stop from that node had the same count and came less than two

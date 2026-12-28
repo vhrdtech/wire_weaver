@@ -10,7 +10,8 @@ use wire_weaver_client::can::budget::{
     Budget, COMMON_BIT_RATES, ItemLoad, Missing, NodeCount, Rate, Share, Traffic, compute,
 };
 use wire_weaver_client::can::{AdapterRate, BusBitRates, parse_bit_rates};
-use wire_weaver_client::ww_self::generics;
+use wire_weaver_client::ww_self::bus_schedule::BusPlan;
+use wire_weaver_client::ww_self::{ApiBundleOwned, generics};
 use ww_si::Bytes;
 
 use crate::cmd::hub::print_table;
@@ -20,15 +21,17 @@ use crate::registry::Ran;
 /// The load of a CAN bus at each bit rate, from its bus API and how often its messages are sent
 ///
 /// Counts heartbeats, time syncs, syncs, writes without replies and published properties, each with the longest value
-/// its type can take. The bus API doesn't say how often they are sent, so give the rates: a sync or a staged property
-/// without one is listed as not counted. Give a request that is sent twice, with `repeat(2)`, twice its rate. Not
-/// counted, nor listed: published properties without a rate, requests with replies, link sessions and repeated frames.
-/// An item is named by a role or a group and its path in the role's trait. Exits with 1 when no bit rate fits.
+/// its type can take. The publications of the bus API's `schedule!` are counted by themselves, once a period from each
+/// node, and --publish adds nothing for a node that has a slot for the property. For the rest the bus API doesn't say
+/// how often it is sent, so give the rates: a sync or a staged property without one is listed as not counted. Give a
+/// request that is sent twice, with `repeat(2)`, twice its rate. Not counted, nor listed: other published properties
+/// without a rate, requests with replies, link sessions and repeated frames. An item is named by a role or a group and
+/// its path in the role's trait. Exits with 1 when no bit rate fits.
 ///
 /// Examples:
 ///
 ///   ww bus budget tests/chorus_bus_api
-///   ww bus budget tests/chorus_bus_api --sync step=500 --write joint.torque=500 --publish joint.angle=50
+///   ww bus budget tests/chorus_bus_api --sync step=500 --write joint.torque=500
 ///   ww bus budget tests/chorus_bus_api --publish imu.tilt=100 --nodes imu=2 --bit-rate 500k,1M/5M --limit 50
 #[derive(Args)]
 #[command(verbatim_doc_comment)]
@@ -115,10 +118,45 @@ pub(super) fn budget(args: BudgetArgs) -> Result<Ran> {
     let limit = Share::new(u64::from(args.limit) * 10_000);
     let budget = compute(&bundle, &traffic, &rates, limit)?;
     print(&budget, args.limit);
+    for name in in_schedule(&bundle, &traffic.publishes)? {
+        eprintln!("`{name}` is in the schedule: its nodes with a slot are counted at the schedule's rate");
+    }
     Ok(Ran {
         passed: budget.totals.iter().any(|total| total.fits),
         ..Ran::DONE
     })
+}
+
+/// The names of `publishes` that the bus's schedule publishes too, by a group (`leg.angle`) or by a role
+/// (`joint.angle`).
+fn in_schedule<'a>(
+    bundle: &ApiBundleOwned,
+    publishes: &'a [(String, Rate)],
+) -> Result<Vec<&'a str>> {
+    let Some(bus) = &bundle.bus else {
+        return Ok(Vec::new());
+    };
+    let Some(plan) = BusPlan::new(bundle, &bundle.root.items, bus)? else {
+        return Ok(Vec::new());
+    };
+    let role_of = |group: &str| {
+        let role = bus.groups.iter().find(|entry| entry.ident == group)?.role;
+        let item = bundle.root.items.iter().find(|item| item.id == role)?;
+        Some(item.ident.as_str())
+    };
+    let is_scheduled = |name: &str| {
+        let Some((first, path)) = name.split_once('.') else {
+            return false;
+        };
+        plan.items.iter().any(|item| {
+            let Some((group, item_path)) = item.name.split_once('.') else {
+                return false;
+            };
+            item_path == path && (first == group || role_of(group) == Some(first))
+        })
+    };
+    let names = publishes.iter().map(|(name, _)| name.as_str());
+    Ok(names.filter(|name| is_scheduled(name)).collect())
 }
 
 fn print(budget: &Budget, limit: u8) {
@@ -347,6 +385,17 @@ mod tests {
         let traffic = Traffic::default();
         assert_eq!(rate("1"), Ok(traffic.heartbeat));
         assert_eq!(rate("4"), Ok(traffic.time_sync));
+    }
+
+    #[test]
+    fn a_rate_for_a_scheduled_property_is_told_apart() {
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../tests/chorus_bus_api");
+        let mut bundle = wire_weaver_core::load(&path, None, false).unwrap();
+        generics::prepare(&mut bundle).unwrap();
+        let names = ["joint.angle", "leg.angle", "imu.tilt", "leg.torque"];
+        let publishes: Vec<_> = names.map(|name| (name.to_owned(), Rate::new(1))).into();
+        let scheduled = in_schedule(&bundle, &publishes).unwrap();
+        assert_eq!(scheduled, ["joint.angle", "leg.angle"]);
     }
 
     #[test]

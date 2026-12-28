@@ -149,7 +149,7 @@ fn content(name: &str, random: &mut Random) -> ChorusMessageOwned {
             target: ChorusTargetOwned::GroupPath(vec![resource(3), resource(0)]),
             values: random.bytes(6),
         },
-        "joint.angle" => publish(JOINT, 1, random.bytes(2)),
+        "joint.angle" | "leg.angle" | "spine.angle" => publish(JOINT, 1, random.bytes(2)),
         "imu.tilt" => publish(IMU, 0, random.bytes(2)),
         other => panic!("no message for {other}"),
     }
@@ -179,7 +179,9 @@ fn each_item_is_counted_with_its_senders() {
         ("leg.torque", MessageType::WriteEach, 4 * 500_000),
         ("spine.torque", MessageType::WriteEach, 500_000),
         ("leg.limits.max", MessageType::WriteEach, 4 * 10_000),
-        ("joint.angle", MessageType::Publish, 14 * 50_000),
+        // the schedule's, every 10 ms from each node of its groups: the rate for `joint.angle` adds nothing
+        ("leg.angle", MessageType::Publish, 12 * 100_000),
+        ("spine.angle", MessageType::Publish, 2 * 100_000),
         ("imu.tilt", MessageType::Publish, 2 * 100_000),
     ];
     let expected: Vec<_> = expected
@@ -249,6 +251,51 @@ fn a_message_longer_than_a_frame_takes_several() {
     assert_eq!(item.size.get(), 30);
     let frames: Vec<_> = item.loads.iter().map(|load| load.frames.get()).collect();
     assert_eq!(frames, [5, 1]);
+}
+
+/// The schedule adds the only rows that no rate asked for.
+#[test]
+fn a_bus_without_a_schedule_counts_the_rates_alone() {
+    let mut bundle = robot();
+    bundle.bus.as_mut().expect("a bus API").schedule = None;
+    let budget = compute(&bundle, &walking(), &[rates("1M")], Share::new(700_000)).unwrap();
+    let published = budget.items.iter();
+    let published: Vec<_> = published
+        .filter(|item| item.message == MessageType::Publish)
+        .map(|item| (item.name.as_str(), item.rate.get()))
+        .collect();
+    assert_eq!(
+        published,
+        [("joint.angle", 14 * 50_000), ("imu.tilt", 2 * 100_000)]
+    );
+}
+
+#[test]
+fn a_scheduled_property_is_counted_once_and_needs_no_rate() {
+    let budget = |publishes: Vec<(&'static str, Rate)>, nodes: Vec<(&'static str, u32)>| {
+        let nodes = nodes.into_iter();
+        let traffic = Traffic {
+            publishes: named(publishes),
+            nodes: named(nodes.map(|(name, count)| (name, NodeCount::new(count)))),
+            ..Traffic::default()
+        };
+        let budget = compute(&robot(), &traffic, &[rates("1M")], Share::new(700_000)).unwrap();
+        let published = budget.items.into_iter();
+        published
+            .filter(|item| item.message == MessageType::Publish)
+            .map(|item| (item.name, item.rate.get()))
+            .collect::<Vec<_>>()
+    };
+    let scheduled = [("leg.angle", 1_200_000), ("spine.angle", 200_000)];
+    assert_eq!(budget(vec![], vec![]), named(scheduled));
+    for name in ["joint.angle", "leg.angle", "spine.angle"] {
+        let with_rate = budget(vec![(name, hertz(100))], vec![]);
+        assert_eq!(with_rate, named(scheduled), "{name}");
+    }
+    // two nodes of the role in no group have no slot
+    let others = budget(vec![("joint.angle", hertz(10))], vec![("joint", 16)]);
+    let expected = [scheduled[0], scheduled[1], ("joint.angle", 2 * 10_000)];
+    assert_eq!(others, named(expected));
 }
 
 /// Plays a second of [walking] on a simulated bus, and compares how long the bus was busy.
@@ -492,6 +539,8 @@ fn mistakes_are_refused() {
 
     let mut no_id = robot();
     role(&mut no_id, "Joint").compact_id = None;
+    // `#[chorus_bus]` refuses such a role, with its schedule
+    no_id.bus.as_mut().expect("a bus API").schedule = None;
     let traffic = |publishes: Vec<(&'static str, Rate)>| Traffic {
         writes: named([("joint.torque", hertz(1))]),
         publishes: named(publishes),

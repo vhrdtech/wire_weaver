@@ -90,6 +90,7 @@
 
 ### Fixes
 
+- A bus budget counts a schedule's publications without a rate, and once with one (CBUS-23).
 - A long answer over a slow byte stream no longer ends the connection after 10 s (SRV-120).
 - CAN: the first answer of a node that was reset is no longer dropped when its frame count matches (TR-6).
 - Small events waiting in a reliable stream take two bytes besides their data, and memory is limited too (CLT-133).

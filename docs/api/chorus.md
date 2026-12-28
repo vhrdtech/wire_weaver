@@ -122,34 +122,14 @@ A driver without it doesn't compile with a schedule.
 
 #### When a node does not use its slots
 
-A node sends in its slots only when it is sure to meet them. If it is not, the server publishes the same values as
-ordinary messages, once in each period. `Schedule::sending` tells which of the two it is, and why:
-
-* the node's clock doesn't have the bus's time, or may be more than 20 µs off;
-* a bit rate is below `at_least`, or the CAN FD frames don't switch to the data bit rate. The firmware tells both with
-  `Schedule::set_bus`, at the start and after each change of the bit rate;
-* the node has no node id, or more slots than its `Schedule` has room for.
-
-The clock's bound also covers a change of the time leader. When the new leader has another time, all nodes leave their
-slots until they have followed it. A leader that restarts among running nodes also waits for them before it uses its slots.
-
-Receivers never see an older value of a property after a newer one. When a node changes to its slots, it drops the ordinary
-messages of scheduled properties that still wait in the controller. A dropped value is not sent again. All other messages stay.
-
-A node that loses its node id stops its slots in the same step. Only a frame that the controller already has can still go out.
-
-The node that gives the bus its time queues no sync from shortly before a hold until the end of the block. A sync that still waits
-in the controller by then goes out during the hold.
-
-`Schedule::stats` counts the frames sent, those that started late, the slots without a new value, and the slots that were
-skipped. A slot is skipped when the interrupt comes after the end of the block.
+A node sends in its slots only when it is sure to meet them, else the server publishes the same values as ordinary
+messages. [Time-triggered CAN](../transport/time_triggered.md#what-a-node-does-without-a-clock) lists the reasons, what
+receivers see, and what a node counts.
 
 #### How exact a slot is
 
-On a bus where every node keeps to the schedule, a slot's frame starts at most 20 µs before and 52 µs after its time in the
-table: 20 µs of clock error, and 32 µs for a late interrupt. A frame that is sent again after an error can delay the
-slots behind it in the same block. A node without the schedule keeps to no hold, and neither does one that doesn't use its slots at the
-moment. One of its frames may be on the wire when a slot starts: at 500 kbit/s and 2 Mbit/s that is up to 452 µs more.
+A slot's frame starts at most 20 µs before and 52 µs after its time while every node keeps to the schedule.
+[Time-triggered CAN](../transport/time_triggered.md#how-exact-a-slot-is) has the bound with a node that does not.
 
 ## Messages
 
@@ -461,12 +441,13 @@ The bus API and the rates of its messages are enough to compute how busy a CAN b
 `wire_weaver_client::can::budget::compute` for a program:
 
 ```sh
-ww bus budget tests/chorus_bus_api --sync step=500 --write joint.torque=500 --publish joint.angle=50 --nodes imu=2
+ww bus budget tests/chorus_bus_api --sync step=500 --write joint.torque=500 --publish imu.tilt=100 --nodes imu=2
 ```
 
 The result is the load of each item and of all together, in the worst case and typically, at each bit rate. The bus API
 doesn't say how often an item is written, synced, or published, so the command lists the sync points and staged
-items that it got no rate for.
+items that it got no rate for. The publications of a
+[schedule](../transport/time_triggered.md) are counted without an option.
 
 ## Reading a capture
 

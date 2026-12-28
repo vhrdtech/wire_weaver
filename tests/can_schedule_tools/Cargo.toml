@@ -1,0 +1,34 @@
+[package]
+name = "can_schedule_tools"
+version = "0.1.0"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Tests of ww bus schedule against nodes on a simulated bus (CBUS-23)"
+
+[dev-dependencies]
+can_schedule_tools_api.workspace = true
+chorus.workspace = true
+chorus_bus_api = { workspace = true, features = ["std"] }
+critical-section = { workspace = true, features = ["std"] }
+tests_common.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "sync", "time", "test-util"] }
+wire_weaver = { workspace = true, features = ["std"] }
+wire_weaver_cli.workspace = true
+wire_weaver_client = { workspace = true, features = ["can"] }
+ww_can_sim = { workspace = true, features = ["ww_device"] }
+ww_chorus = { workspace = true, features = ["std"] }
+ww_chorus_api = { workspace = true, features = ["std"] }
+ww_client_server = { workspace = true, features = ["std"] }
+ww_device = { workspace = true, features = ["chorus", "schedule", "std"] }
+ww_framer.workspace = true
+ww_link.workspace = true
+ww_si.workspace = true
+ww_tap.workspace = true
+ww_version.workspace = true
+
+[lints]
+workspace = true

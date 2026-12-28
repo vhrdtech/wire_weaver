@@ -720,7 +720,8 @@ A schedule reserves short blocks of the bus's time for frames that must go out a
 slot, and the frame that a node sends there is the slot's frame. The controller sends a node's frames in the order of
 its queue, so one ordinary frame in that queue would delay the slot. The node therefore takes its waiting frames back
 from the controller before a block, and returns them after it. `ww_device::can::hold` does this for any controller
-(TR-51). Firmware that doesn't use it pays nothing for it.
+(TR-51). Firmware that doesn't use it pays nothing for it. [Time-triggered CAN](time_triggered.md) tells what a
+schedule gives and how to use one; this section is about the driver.
 
 An interrupt runs the four steps of the trait `CanHold` for each block:
 

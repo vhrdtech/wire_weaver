@@ -1,0 +1,124 @@
+---
+level: advanced
+---
+
+# Time-triggered CAN
+
+On CAN, a frame waits while another frame is on the wire, and the identifier decides which frame goes next. The moment a
+value arrives therefore changes with the traffic. A schedule gives each published value of each node a slot, a set moment
+in a cycle that repeats. A control loop then gets every value at the same point of each cycle.
+
+The cycle is counted in the [time of the bus](can.md#the-time-of-the-bus). Before the first slot, every node takes its
+waiting frames back from its controller, so that they cannot delay a slot
+([Holding frames back for a schedule](can.md#holding-frames-back-for-a-schedule)). Outside the slots the bus works as
+before.
+
+## How to write a schedule
+
+A `schedule!` line in the [bus API](../api/chorus.md#the-bus-api) lists what the nodes send in every cycle:
+
+```rust
+--8<-- "tests/chorus_bus_api/src/lib.rs:bus"
+```
+
+Every joint of the four legs and of the spine sends its angle once in 10 ms. The bus runs at 500 kbit/s with a data phase
+of 2 Mbit/s or faster. [A schedule of slots](../api/chorus.md#a-schedule-of-slots) tells how the slots are ordered, how
+long each part of a cycle is, and what stops the build.
+
+## How to look at the cycle
+
+[`ww bus schedule`](../reference/cli/bus.md#ww-bus-schedule) draws the cycle of a bus API before any board exists. With
+`--can`, it also compares each node's table with the one of the bus API.
+[`ww bus budget`](../reference/cli/bus.md#ww-bus-budget) counts the publications of the schedule in the load of the bus.
+
+## Firmware
+
+A firmware makes a `static` for the clock, for the value of each scheduled property, and for the schedule:
+
+```rust
+--8<-- "tests/can_schedule_tools/src/firmware.rs:statics"
+```
+
+It tells the schedule the bit rates of the bus, and it sets each value before its slot:
+
+```rust
+--8<-- "tests/can_schedule_tools/src/firmware.rs:values"
+```
+
+The server gets the schedule with `with_schedule`, and a timer interrupt sends the frames.
+[Sending in the slots](../api/chorus.md#sending-in-the-slots) describes each part.
+
+## What a node does without a clock
+
+A node sends in its slots only when it is sure to meet them. If it is not, the server publishes the same values as
+ordinary messages, once in each period. `Schedule::sending` tells which of the two it is, and why:
+
+* the node's clock doesn't have the bus's time, or may be more than 20 µs off;
+* a bit rate is below `at_least`, or the CAN FD frames don't switch to the data bit rate. The firmware tells both with
+  `Schedule::set_bus`, at the start and after each change of the bit rate;
+* the node has no node id, or more slots than its `Schedule` has room for.
+
+The clock's bound also covers a change of the time leader. When the new leader has another time, all nodes leave their
+slots until they have followed it. A leader that restarts among running nodes also waits for them before it uses its slots.
+
+Receivers never see an older value of a property after a newer one. When a node changes to its slots, it drops the ordinary
+messages of scheduled properties that still wait in the controller. A dropped value is not sent again. All other messages
+stay.
+
+A node that loses its node id stops its slots in the same step. Only a frame that the controller already has can still go
+out.
+
+The node that gives the bus its time queues no sync from shortly before a hold until the end of the block. A sync that
+still waits in the controller by then goes out during the hold.
+
+## How to read the counts
+
+`Schedule::stats` counts the frames sent, those that started late, the slots without a new value, and the slots that were
+skipped. A slot is skipped when the interrupt comes after the end of the block.
+
+A node shows its schedule to a host when its API mounts `ww_chorus_api::SlotSchedule`:
+
+```rust
+--8<-- "ww_chorus_api/src/lib.rs:slot_schedule"
+```
+
+The handlers return what the schedule holds. The test node of the command serves fixed values:
+
+```rust
+--8<-- "tests/can_schedule_tools/src/node.rs:handlers"
+```
+
+A firmware that wants counts for each slot names its schedule `Schedule<4, EachSlot>`, and `Schedule::slot_stats` gives
+them. `ww bus schedule --can can0` shows them for every node:
+
+| Count | What it counts |
+|---|---|
+| `sent` | Frames given to the controller |
+| `late` | Those among them that came more than 32 µs after the start of the slot |
+| `empty` | Slots left empty: there was no new value, or it was older than one period |
+| `skipped` | Slots not sent: the interrupt came after the end of the block, or the node lost its id or clock or changed its groups in it |
+| `not_sent` | Frames that the controller did not send |
+| `delayed` | Frames that a [stop](can.md#sending-a-stop) of the node may have delayed |
+
+The counts wrap. Read them twice and take the difference. The counts `not_sent` and `delayed` of a cycle are added at the
+start of the next one.
+
+A node whose table hash differs from the one of the bus API has another schedule, so its slots can collide with the slots
+of others. Build all boards from the same bus API.
+
+## How exact a slot is
+
+On a bus where every node keeps to the schedule, a slot's frame starts at most 20 µs before and 52 µs after its time in the
+table: 20 µs of clock error, and 32 µs for a late interrupt. A frame that is sent again after an error can delay the slots
+behind it in the same block. A node without the schedule keeps to no hold, and neither does one that doesn't use its slots
+at the moment. One of its frames may be on the wire when a slot starts: at 500 kbit/s and 2 Mbit/s that is up to 452 µs
+more.
+
+## Limits
+
+* A period is at least 1 ms and at most 1 s.
+* A scheduled property has a value of a fixed size that fits one frame.
+* A `Schedule` has room for 4 slots unless the firmware names more, up to 64.
+* The STM32 driver does not have the hold yet, so no STM32 board sends in slots. The simulated bus does
+  ([Holding frames back for a schedule](can.md#holding-frames-back-for-a-schedule)).
+* A schedule is not a safety guarantee: a broken bus carries no slot.

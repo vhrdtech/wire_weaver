@@ -360,6 +360,13 @@ impl<R: Request, const FRAMES: usize, const LEN: usize, A: Age, const STOP_BUFFE
         })
     }
 
+    /// Requests the frame of [Self::prepare_slot], false when the controller doesn't have it. The next step does the rest.
+    fn request_slot<C: Controller<Request = R>>(&mut self, can: Option<C>) -> (bool, IsFreed) {
+        let mut fifo =
+            Fifo::<_, FRAMES, STOP_BUFFER>::at_once(can, &mut self.places, self.is_on_bus);
+        (self.hold.request_slot(&mut fifo), IsFreed(false))
+    }
+
     /// Starts the frame of [Self::prepare_slot], false when there is none. It comes at the time of the slot, so nothing is
     /// looked at before.
     fn start_slot<C: Controller<Request = R>>(&mut self, can: Option<C>) -> (bool, IsFreed) {
@@ -1060,6 +1067,11 @@ impl<const FRAMES: usize, const LEN: usize, A: HoldAge, const STOP_BUFFER: bool>
     /// as the frames are queued.
     fn prepare_slot(&mut self, frame: TxFrame<'_>) {
         (self.hold).step(self.can, |held, port| held.prepare_slot(port, frame));
+    }
+
+    /// One register write, and what canzone does for it.
+    fn request_slot(&mut self) -> bool {
+        (self.hold).step(self.can, |held, port| held.request_slot(port))
     }
 
     /// One register write starts the frame. When nothing was prepared, it is sent as with [send_slot](Self::send_slot).

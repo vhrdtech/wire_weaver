@@ -95,6 +95,8 @@ struct Controllers {
     counts: Cell<[SlotCounts; BUSES]>,
     /// How long it takes to give them the frame of a slot, in µs
     takes: Cell<u64>,
+    /// How long it takes to request it on each bus in turn, in µs, before that. Without it, no bus is told of by itself
+    requests: Cell<Option<[u64; BUSES]>>,
     /// How long it takes to fill and prepare one before that
     prepares: Cell<u64>,
     /// When a frame was prepared, with the first byte of its value
@@ -177,6 +179,18 @@ impl CanHold for Can {
         let mut prepared = self.controllers.prepared.borrow_mut();
         prepared.push((now, frame.data[3]));
         self.now.set(now + self.controllers.prepares.get());
+    }
+
+    fn start_slot_on_each(&mut self, frame: TxFrame<'_>, mut started: impl FnMut(usize)) {
+        let Some(requests) = self.controllers.requests.get() else {
+            self.start_slot(frame);
+            return (0..BUSES).for_each(started);
+        };
+        for (bus, takes) in requests.into_iter().enumerate() {
+            self.now.set(self.now.get() + takes);
+            started(bus);
+        }
+        self.start_slot(frame);
     }
 
     fn send_slot(&mut self, frame: TxFrame<'_>) {
@@ -301,6 +315,7 @@ impl<K: SlotCounting> Rig<K> {
             waiting: Cell::new([0; BUSES]),
             counts: Cell::default(),
             takes: Cell::new(0),
+            requests: Cell::new(None),
             prepares: Cell::new(0),
             prepared: RefCell::default(),
         });
@@ -453,6 +468,30 @@ fn the_time_to_give_a_frame_to_the_buses_counts_as_late() {
         rig.kept.set(1, at(0));
         rig.run(2 * EVERY - 10, 0);
         assert_eq!(counts(rig.schedule), [1, late, 1, 0], "{takes}");
+    }
+}
+
+/// What the drivers do after the requests makes no slot late.
+#[test]
+fn a_bus_is_late_by_its_own_start() {
+    let limit = u64::from(LATE_START.get());
+    for (requests, late) in [
+        ([2, 2], [0, 0]),
+        ([2, limit + 5], [0, 1]),
+        ([limit + 5, 2], [1, 1]),
+    ] {
+        let mut rig = Rig::of(Schedule::<2, EachSlot<BUSES>>::new_counting);
+        rig.steer(0, 0);
+        rig.controllers.requests.set(Some(requests));
+        rig.controllers.takes.set(limit + 5);
+        rig.kept.set(1, at(0));
+        rig.run(2 * EVERY - 10, 0);
+        let on = |bus| rig.schedule.late_on(bus).map(|count| count.get());
+        assert_eq!([0, 1].map(on), late.map(Some), "{requests:?}");
+        assert_eq!(on(BUSES), None);
+        // a frame counts once, on however many buses it was late
+        let is_late = u32::from(late.contains(&1));
+        assert_eq!(counts(rig.schedule), [1, is_late, 1, 0]);
     }
 }
 

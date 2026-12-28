@@ -198,6 +198,14 @@ struct Waiting<P> {
     mark: Option<u8>,
 }
 
+/// A frame of the FIFO that was requested at its slot. It becomes an [Entry] with the next step.
+struct Started<R> {
+    request: R,
+    at: usize,
+    id: u32,
+    mark: Option<u8>,
+}
+
 /// How many frames of the FIFO there are of each kind. Each step asks several times, with interrupts masked, and a walk
 /// over all places takes microseconds on an STM32G0.
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
@@ -217,6 +225,7 @@ pub(super) struct Places<R: Request, const FRAMES: usize> {
     fifo: [Option<Entry<R>>; FRAMES],
     stop: Option<Entry<R>>,
     prepared: Option<Waiting<R::Prepared>>,
+    started: Option<Started<R>>,
     /// Of `fifo`, by [recount](Self::recount)
     counts: Counts,
     next_number: u32,
@@ -235,6 +244,7 @@ impl<R: Request, const FRAMES: usize> Places<R, FRAMES> {
             fifo: [const { None }; FRAMES],
             stop: None,
             prepared: None,
+            started: None,
             counts: Counts::NONE,
             next_number: 0,
             needs_empty: false,
@@ -244,8 +254,22 @@ impl<R: Request, const FRAMES: usize> Places<R, FRAMES> {
         }
     }
 
+    /// Enters the frame that was started since the last step. That is left for later as the start of a slot on another bus
+    /// may wait for it.
+    fn enter_started(&mut self) {
+        let Some(started) = self.started.take() else {
+            return;
+        };
+        let entry = self.entry(started.id, started.mark, Some(started.request), true);
+        if let Some(place) = self.fifo.get_mut(started.at) {
+            *place = Some(entry);
+        }
+        self.recount();
+    }
+
     /// A new step of the hold: what was refused before is told by now.
     fn start_step(&mut self) {
+        self.enter_started();
         self.refusals.stop = None;
         self.refusals.frame = None;
         self.is_level_late = false;
@@ -260,6 +284,7 @@ impl<R: Request, const FRAMES: usize> Places<R, FRAMES> {
         self.fifo = [const { None }; FRAMES];
         self.stop = None;
         self.prepared = None;
+        self.started = None;
         self.counts = Counts::NONE;
         self.needs_empty = false;
     }
@@ -665,17 +690,21 @@ impl<C: Controller, const FRAMES: usize, const STOP_BUFFER: bool> TakeBack
         self.is_prepared()
     }
 
-    /// The first access to the controller is the request.
+    /// The first access to the controller is the request. The next step enters the frame among the others.
     fn start(&mut self) -> Option<Place> {
+        self.places.enter_started();
         let prepared = self.places.prepared.take()?;
         // one FIFO frame at a time beside the buffer, see `room`
         if !self.is_on_bus || STOP_BUFFER && self.places.open() > 0 {
             return None;
         }
         let request = self.can.as_mut()?.start(prepared.frame)?;
-        let entry = (self.places).entry(prepared.id, prepared.mark, Some(request), true);
-        *self.places.fifo.get_mut(prepared.at)? = Some(entry);
-        self.places.recount();
+        self.places.started = Some(Started {
+            request,
+            at: prepared.at,
+            id: prepared.id,
+            mark: prepared.mark,
+        });
         Some(Place(prepared.at as u8)) // below `FRAMES`, see `STOP`
     }
 

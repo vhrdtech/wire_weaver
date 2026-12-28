@@ -22,12 +22,14 @@ pub struct NoSlotCounts;
 
 /// A [Schedule] with counts of each slot, on up to `BUSES` buses: `Schedule<4, EachSlot>`.
 ///
-/// It takes about 32 bytes of RAM for each slot and 12 for each bus, and some more time in the timer interrupt.
+/// It takes about 32 bytes of RAM for each slot and 16 for each bus, and some more time in the timer interrupt.
 /// [Schedule::slot_stats] reads them. It doesn't compile with a [CanHold] of more buses.
 #[derive(Debug)]
 pub struct EachSlot<const BUSES: usize = 1> {
     /// What the controllers said last
     seen: [SlotCounts; BUSES],
+    /// The frames that each bus was told to send too late
+    late: [Count<units::Frame, u32>; BUSES],
     /// The node sent a stop after its last slot in this block
     is_stop_before: bool,
 }
@@ -80,6 +82,9 @@ pub(super) mod sealed {
         /// Counts for a slot what is counted for all.
         fn note(slot: &mut Self::Slot, change: impl FnOnce(&mut SlotStats));
 
+        /// A frame was sent, too late on each bus whose bit is set in `buses`.
+        fn late(&mut self, buses: u32);
+
         /// The frame of the slot is with the driver now.
         fn given(&mut self, slot: &mut Self::Slot);
 
@@ -120,6 +125,8 @@ impl Counting for NoSlotCounts {
     fn keep((): &mut (), (): &()) {}
 
     fn note((): &mut (), _change: impl FnOnce(&mut SlotStats)) {}
+
+    fn late(&mut self, _buses: u32) {}
 
     fn given(&mut self, (): &mut ()) {}
 
@@ -189,6 +196,7 @@ impl<const BUSES: usize> Counting for EachSlot<BUSES> {
         assert!(BUSES <= 8, "8 buses at most");
         EachSlot {
             seen: [SlotCounts::NEW; BUSES],
+            late: [Count::new(0); BUSES],
             is_stop_before: false,
         }
     };
@@ -212,6 +220,12 @@ impl<const BUSES: usize> Counting for EachSlot<BUSES> {
 
     fn note(slot: &mut SlotState, change: impl FnOnce(&mut SlotStats)) {
         change(&mut slot.stats);
+    }
+
+    fn late(&mut self, buses: u32) {
+        for (bus, late) in self.late.iter_mut().enumerate() {
+            add(late, usize::from(buses & 1 << bus != 0));
+        }
     }
 
     fn given(&mut self, slot: &mut SlotState) {
@@ -303,6 +317,14 @@ impl<const OWN: usize, const BUSES: usize> Schedule<OWN, EachSlot<BUSES>> {
             not_sent: of.not_sent,
             delayed: of.delayed,
         })
+    }
+}
+
+impl<const OWN: usize, const BUSES: usize> Schedule<OWN, EachSlot<BUSES>> {
+    /// How many frames of all own slots `bus` was told to send later than
+    /// [LATE_START](ww_chorus::schedule::LATE_START) after the start of the slot. `None` from `BUSES` on.
+    pub fn late_on(&self, bus: usize) -> Option<Count<units::Frame, u32>> {
+        self.with(|state| state.counting.late.get(bus).copied())?
     }
 }
 

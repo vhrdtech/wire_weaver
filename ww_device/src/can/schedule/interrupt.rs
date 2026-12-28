@@ -191,6 +191,7 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
     pub(super) const fn new(schedule: &'static Schedule<OWN, K>, can: C, timer: T) -> Self {
         const { assert!(T::WAIT_MAX.get() > 0, "a timer that can wait") };
         const { assert!(C::BUSES <= K::BUSES, "`EachSlot<BUSES>` for every bus") };
+        const { assert!(C::BUSES <= u32::BITS as usize, "a bit for every bus") };
         SlotInterrupt {
             schedule,
             can,
@@ -457,10 +458,13 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
             return schedule.skip(|_, own| own == next.n);
         };
         let mark = None;
-        self.can.start_slot(TxFrame { id, data, mark });
-        // only now does the last bus have it
-        let is_late = self.timer.now() > after(next.at, LATE_START.get().into());
-        schedule.count_sent(next.n, number, is_late);
+        let in_time = after(next.at, LATE_START.get().into());
+        let (timer, mut late) = (&mut self.timer, 0);
+        // the time is read right after each request: what follows it delays no frame
+        let started = |bus: usize| late |= u32::from(timer.now() > in_time) << bus;
+        self.can
+            .start_slot_on_each(TxFrame { id, data, mark }, started);
+        schedule.count_sent(next.n, number, late);
         // a stop before it, then the slot, then what became of it
         schedule.count_stops(&mut self.can);
         schedule.count_given(next.n);

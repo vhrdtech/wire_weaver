@@ -3,7 +3,7 @@
 //!
 //! [set_filters_with_stop] puts these frames into RX FIFO 1, whose interrupt goes to line 1 of the controller. The
 //! firmware gives that interrupt a higher priority than its others. [StopReceiver::on_interrupt] calls the function
-//! once per stop, then the frame follows the others into the [RxQueue](crate::RxQueue).
+//! once per stop, then the frame goes into the [RxQueue](crate::RxQueue), where the server finds it before the others.
 //!
 //! Dedicated RX buffers can't take the place of the FIFO: they compare the whole identifier, which holds the transfer
 //! count.
@@ -25,6 +25,7 @@ use embassy_time::{Duration, Instant};
 use ww_device::can::CanFilter;
 use ww_device::ww_link::CanId;
 
+use crate::received::PRIORITY_BITS;
 use crate::{Error, received, wakers, write_filters};
 
 /// How long the driver remembers a stop: a frame with the same identifier and the same data is a repeat until then.
@@ -33,8 +34,6 @@ use crate::{Error, received, wakers, write_filters};
 /// again counts from 0 again: better two calls for one stop than none.
 pub const REPEAT_WINDOW: Duration = Duration::from_millis(50);
 
-/// The priority in an identifier. All bits are 0 at the highest one.
-const PRIORITY_BITS: u32 = 0b111 << 26;
 /// Stops remembered at once. When more come within [REPEAT_WINDOW], the repeat of an old one calls the function again.
 const REMEMBERED: usize = 4;
 
@@ -106,7 +105,7 @@ impl StopReceiver {
             |header, data| received::push_stop(instance, header, data),
         );
         if drained.is_err() {
-            received::count_lost(instance);
+            received::count_lost_stop(instance);
         }
         wakers(instance).rx.wake();
     }

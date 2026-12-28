@@ -1881,8 +1881,10 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   `can::tests::request_window`.
 - ✅ **TR-45 Receive queue of the FDCAN driver** — The interrupt of `wire_weaver_can_mcan` moves received frames from the
   controller into an `RxQueue`, a `static` whose size the firmware chooses, so a server that sends or runs a handler
-  loses none. Frames that find it full stay in the controller until there is room. Checked on an
-  STM32G0B1 for an hour ([two boards on a real bus](docs/advanced/board_calls_board.md#two-boards-on-a-real-bus)).
+  loses none. Slots and the time sync have 8 places of their own there, which ordinary frames never take, and the server
+  gets stops and slots first. Ordinary frames that find it full are dropped and counted apart. Checked on an STM32G0B1
+  for an hour, before slots had places of their own
+  ([two boards on a real bus](docs/advanced/board_calls_board.md#two-boards-on-a-real-bus)).
   See [Requests in flight per node](docs/transport/can.md#requests-in-flight-per-node).
 - ✅ **TR-46 Bus-off wait of the FDCAN driver** — After bus-off `wire_weaver_can_mcan` waits 10 ms, then twice as
   long each time up to 200 ms, before it returns to the bus, and starts at 10 ms again after a second without a fault.

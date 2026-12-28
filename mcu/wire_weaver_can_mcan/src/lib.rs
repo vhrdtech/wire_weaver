@@ -24,8 +24,8 @@
 //!   the same time. On the STM32G0 the instances share their interrupt vectors, see [on_interrupt].
 //! - **Receive.** [on_interrupt] moves the frames of RX FIFO 0 into the firmware's [RxQueue], so none is lost while the
 //!   server sends or runs a handler. canzone's default global filter puts every frame that matches no filter there;
-//!   [set_filters] keeps out the frames for other nodes. A lost frame is counted by [McanRx::take_rx_overflows].
-//!   Remote frames carry no data and are skipped.
+//!   [set_filters] keeps out the frames for other nodes. Slots and stops have room of their own in the queue. A lost
+//!   frame is counted by [McanRx::take_rx_overflows]. Remote frames carry no data and are skipped.
 //! - **Stops.** With a [StopReceiver], a frame of the highest priority calls a function of the firmware in an interrupt
 //!   of its own, before the server gets it. Without one nothing of it is in the build.
 //! - **Time.** With [McanCan::with_timestamps] received frames carry the time they started, and [on_interrupt] reads
@@ -76,7 +76,7 @@ use bus_off::Step;
 pub use bus_off::{BusOffRecovery, GOOD_AFTER};
 #[cfg(feature = "hold")]
 pub use hold::{Buses, HoldAge, McanHeldTx, McanHold};
-pub use received::RxQueue;
+pub use received::{RxLost, RxQueue};
 #[cfg(feature = "redundant")]
 pub use redundant::McanRedundantTx;
 #[cfg(feature = "slot-timer")]
@@ -244,10 +244,10 @@ impl McanCan {
     /// and bus-off. Both interrupt vectors of its instance must call [on_interrupt] and be unmasked in the NVIC.
     ///
     /// `rx_queue` is a `static` of the firmware, where received frames wait for the server.
-    pub fn new<const FRAMES: usize, const LEN: usize, const STOPS: usize>(
+    pub fn new<const FRAMES: usize, const LEN: usize, const STOPS: usize, const URGENT: usize>(
         mut can: FdCan<NormalOperationMode>,
         format: TxFormat,
-        rx_queue: &'static mut RxQueue<FRAMES, LEN, STOPS>,
+        rx_queue: &'static mut RxQueue<FRAMES, LEN, STOPS, URGENT>,
     ) -> Self {
         stamps::stop(can.instance());
         // enables the interrupt of a new frame
@@ -270,12 +270,17 @@ impl McanCan {
     /// [McanCan::new] with a function of the firmware for stops, see [StopReceiver] for what else it takes. `rx_queue`
     /// keeps room for `STOPS` of them, at least one.
     ///
-    /// The frames of the highest priority reach the server as without `stop`, after the function ran. A stop follows
-    /// the frames that came before it, and maybe one that came while the function ran.
-    pub fn new_with_stop<const FRAMES: usize, const LEN: usize, const STOPS: usize>(
+    /// The frames of the highest priority reach the server as without `stop`, after the function ran. A stop passes the
+    /// frames of lower priorities that wait.
+    pub fn new_with_stop<
+        const FRAMES: usize,
+        const LEN: usize,
+        const STOPS: usize,
+        const URGENT: usize,
+    >(
         can: FdCan<NormalOperationMode>,
         format: TxFormat,
-        rx_queue: &'static mut RxQueue<FRAMES, LEN, STOPS>,
+        rx_queue: &'static mut RxQueue<FRAMES, LEN, STOPS, URGENT>,
         stop: &'static StopReceiver,
     ) -> Self {
         const { assert!(STOPS > 0, "a full queue would lose the stop") };
@@ -454,10 +459,16 @@ impl McanCan {
         redundant::on_change(self.instance);
     }
 
-    /// The most frames that waited in the [RxQueue] at once since the last call. At the queue's size frames were
-    /// probably lost: make it larger. A queue with room for stops is full without that room.
+    /// The most frames that waited in the [RxQueue] at once since the last call, without stops and frames of priority 6.
+    /// At `FRAMES` - `STOPS` frames were probably lost: make it larger.
     pub fn take_rx_queue_peak(&self) -> usize {
         received::take_peak(self.instance)
+    }
+
+    /// The received frames that were lost since the start, those with room of their own in the [RxQueue] apart.
+    /// [McanRx::take_rx_overflows] has them all in one count.
+    pub fn rx_lost(&self) -> RxLost {
+        received::lost(self.instance)
     }
 
     /// How often the controller went bus-off since the last call. More than a few in a row: a short, a broken wire, or
@@ -617,7 +628,7 @@ impl CanRx for McanRx<'_> {
         .await
     }
 
-    /// The frames lost since the last call, with a full queue. A full RX FIFO counts as one, since the flags (IR.RF0L
+    /// The frames lost since the last call, with a full queue ([McanCan::rx_lost] tells which). A full RX FIFO counts as one, since the flags (IR.RF0L
     /// and IR.RF1L, which only stops can set) don't say how many it lost.
     fn take_rx_overflows(&mut self) -> u32 {
         let lost = Interrupts::rx_fifo_message_lost(RxFifo::Fifo0)

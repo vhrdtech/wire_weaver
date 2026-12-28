@@ -13,6 +13,9 @@
 
 ### Features
 
+- `RxQueue` keeps 8 more places for slots and the time sync, which the server gets first; `URGENT` changes it (CBUS-23).
+- `McanCan::rx_lost` counts the lost stops, frames of priority 6 and others apart (CBUS-23).
+- The interrupt of a stop reads no other frames, so it no longer delays the slot timer; the stop passes them (TR-52).
 - `McanHeldTx` prepares a slot's frame ahead, so that one register write starts it at its time (CBUS-23).
 - Interrupts are masked for the copy of one frame at most, no longer for a whole FIFO (TR-51, TR-52).
 - `McanHeldTx::late_levels` counts how often the TX FIFO took over 10 µs to tell that it is empty (TR-51).

@@ -79,11 +79,17 @@ pub(crate) fn is_running(instance: FdCanInstance) -> bool {
 /// In the interrupt: takes every event out of the controller, each in a critical section of its own.
 pub(crate) fn read_events(instance: FdCanInstance) {
     for _ in 0..EVENTS_MAX {
-        if !with(instance, Stamps::read_one) {
+        let is_more = with(instance, |stamps| {
+            let is_more = stamps.read_one();
+            if !is_more {
+                stamps.count_lost();
+            }
+            is_more
+        });
+        if !is_more {
             break;
         }
     }
-    with(instance, Stamps::count_lost);
 }
 
 impl Stamps {

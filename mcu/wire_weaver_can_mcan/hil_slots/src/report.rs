@@ -367,6 +367,13 @@ async fn totals(out: &mut Out) {
     if cfg!(feature = "b135b") {
         histogram(out, "end of a short to a slot", &watch::TO_SLOT, MILLIS).await;
     }
+    if trace::IS_ON {
+        traced(out).await;
+    }
+}
+
+/// The critical sections and handlers.
+async fn traced(out: &mut Out) {
     for (part, name) in Part::ALL {
         let (longest, pc, lr) = masked::longest(part);
         out.line(format_args!(

@@ -10,6 +10,10 @@ use cortex_m::register::primask;
 
 use crate::cycles;
 
+/// Whether sections and handlers are timed. It takes about a sixth of the time of an STM32G0B1 at full load, so all other
+/// numbers of the bench are those of the firmware only without it.
+pub const IS_ON: bool = cfg!(feature = "trace");
+
 /// Entries that are remembered. A handler of a stop leaves some itself before the ones in front of it are kept.
 const REMEMBERED: usize = 64;
 /// Entries that are kept for the report.
@@ -129,6 +133,9 @@ impl Handler {
     /// Runs `f`, the whole handler.
     #[inline(always)]
     pub fn run<R>(&self, f: impl FnOnce() -> R) -> R {
+        if !IS_ON {
+            return f();
+        }
         let start = cycles::now();
         let exception = exception();
         add_masked([start, 0, STARTS | exception, 0, 0]);
@@ -203,13 +210,16 @@ impl Latest {
 
     /// Notes what ran before a handler that began at `at`, when the next entry had the number `next`.
     pub fn note(&self, next: usize, at: u32) {
+        if !IS_ON {
+            return;
+        }
         if let Some(snapshot) = self.snapshots.get(self.writes.load(Relaxed)) {
             snapshot.take(next, at);
         }
     }
 
     pub fn is_later(&self, late: u32) -> bool {
-        late > self.late.load(Relaxed)
+        IS_ON && late > self.late.load(Relaxed)
     }
 
     /// What was [noted](Self::note) last is kept, if it was later than all before.

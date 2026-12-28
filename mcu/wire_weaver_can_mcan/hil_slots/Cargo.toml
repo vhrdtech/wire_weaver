@@ -25,6 +25,8 @@ b135b = [
 fast = []
 # The one bus through a `RedundantCan`, to measure its critical sections
 redundant = ["ww_device/redundant"]
+# Times each critical section and handler, and keeps what ran before the latest ones. It makes the firmware slower
+trace = []
 
 [dependencies]
 can_slots_bench_api = { path = "bus_api", default-features = false }

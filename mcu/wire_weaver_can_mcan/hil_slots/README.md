@@ -24,10 +24,11 @@ PROBE_RS_PROBE=VID:PID:SERIAL cargo b129a
 PROBE_RS_PROBE=VID:PID:SERIAL cargo b135b
 ```
 
-The bus runs at 500 kbit/s and 2 Mbit/s. Two features change the build. Use the same ones on both boards:
+The bus runs at 500 kbit/s and 2 Mbit/s. Three features change the build. Use the same `fast` and `redundant` on both boards:
 
 - `--features fast` runs the bus at 1 Mbit/s and 4 Mbit/s.
 - `--features redundant` puts the one bus behind a `RedundantCan`, to measure its critical sections. Frames that wait at a bus-off are dropped then, as on a node with several buses.
+- `--features trace` times each critical section and each handler. It takes about a sixth of the time of the STM32G0B1 at full load, so take all other numbers from a run without it.
 
 A line per topic comes each second, with the smallest and the largest value of that second. The totals with their histograms come every 10 s.
 
@@ -58,9 +59,9 @@ The firmware makes a short on command only. The pulse that opens the relay start
 
 - **Slots:** the start of each frame on the wire against the table, in the shared time of the bus. The own frames have the stamps of the TX event FIFO, those of the other board the receive stamps. The histogram has steps of 5 µs.
 - **Timer to TXBAR:** from the match of TIM3 to the return of the driver, which writes `TXBAR` shortly before. The frame is in the controller by then, unless its preparation came late. The STM32H725 counts with `CYCCNT`. The STM32G0B1 has no such counter, so SysTick counts there at the clock of the CPU. Wake-ups that the timer raises by software are counted apart.
-- **Critical sections:** the longest one of each part of the firmware, measured in the implementation of `critical-section`. The part `frames` is the interrupt that empties the RX FIFO, and `move` takes one held frame out of the controller or gives it back. No section should copy more than one frame. Two addresses tell where the longest one began: `addr2line -i` finds the function for one of them. Code that masks the interrupts without that crate isn't seen.
-- **Handlers:** the longest run of each interrupt handler, with all that interrupted it. The one of the time driver is missing, because it belongs to embassy.
-- **Before the latest one:** the last 24 sections and handlers before the latest slot timer and before the stop that took longest, with their times before it. Each list is printed once, when a later one came. Many sections in a row point at interrupts that don't get in between. A gap without an entry points at something that this firmware doesn't measure.
+- **Critical sections** (with `trace`): the longest one of each part of the firmware, measured in the implementation of `critical-section`. The part `frames` is the interrupt that empties the RX FIFO, and `move` takes one held frame out of the controller or gives it back. No section should copy more than one frame. Two addresses tell where the longest one began: `addr2line -i` finds the function for one of them. Code that masks the interrupts without that crate isn't seen.
+- **Handlers** (with `trace`): the longest run of each interrupt handler, with all that interrupted it. The one of the time driver is missing, because it belongs to embassy.
+- **Before the latest one** (with `trace`): the last 24 sections and handlers before the latest slot timer and before the stop that took longest, with their times before it. Each list is printed once, when a later one came. Many sections in a row point at interrupts that don't get in between. A gap without an entry points at something that this firmware doesn't measure.
 - **Cost of a call:** the cycles of single calls of canzone, for three frames in a row, measured once before the bench starts and printed with the keys. A call that takes far longer than the copy of 64 bytes waits for the controller.
 - **Stop to function:** from the start of the stop's frame to the first line of the function, so it contains the frame itself. The start of the output names the typical length of that frame. Each board sends a stop every 100 ms, each time at another moment of the cycle.
 - **Bus-off:** the number, each change of how the values go out with its cause, gaps of more than 15 ms between the own slots, and on the B135B the time from the pulse that opens the relay to the next slot.

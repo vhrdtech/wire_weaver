@@ -349,7 +349,13 @@ impl<A: Age, const STOP_BUFFER: bool> Node<A, STOP_BUFFER> {
         let data = id.to_le_bytes();
         let frame = frame(id, &data);
         self.go_on();
-        self.held.try_send(Some(&mut self.can), frame).0
+        loop {
+            // `None` after a look at the frames that ended
+            let (tried, _) = self.held.try_send(Some(&mut self.can), frame);
+            if let Some(is_queued) = tried? {
+                return Ok(is_queued);
+            }
+        }
     }
 
     fn try_send(&mut self, id: u32) -> bool {
@@ -918,6 +924,40 @@ fn a_frame_that_waits_costs_no_look_at_its_outcome() {
     assert_eq!(node.state().waiting, 2, "one was sent");
     let reads: Vec<_> = waiting.iter().map(|frame| frame.reads.get()).collect();
     assert_eq!(reads, [1, 1, 1], "all of them at the change, once");
+}
+
+/// Each received frame raises the interrupt too.
+#[test]
+fn a_received_frame_costs_the_hold_nothing() {
+    let mut node = node(ANSWERS[0]);
+    assert!([A, B].iter().all(|id| node.try_send(*id)), "room");
+    node.can.start();
+    node.on_change();
+    let (seen, _) = node.held.on_interrupt(Some(&mut node.can));
+    assert_eq!(seen, None, "nothing changed since");
+    node.can.end(true);
+    let (seen, _) = node.held.on_interrupt(Some(&mut node.can));
+    assert_eq!(seen, Some(false), "A was sent, and nothing is held");
+    assert_eq!(node.state().waiting, 1);
+}
+
+/// The outcomes and the copy of a frame take too long for one of them.
+#[test]
+fn a_critical_section_reads_outcomes_or_queues_a_frame() {
+    let mut node = node(ANSWERS[0]);
+    assert!([A, B, C].iter().all(|id| node.try_send(*id)), "room");
+    node.can.start();
+    node.can.end(true);
+    let last = id(2, 4);
+    let data = last.to_le_bytes();
+    let mut offer = || {
+        let (tried, _) = (node.held).try_send(Some(&mut node.can), frame(last, &data));
+        tried.expect("the controller can send it")
+    };
+    assert_eq!(offer(), None, "only a look");
+    assert_eq!(offer(), Some(true));
+    node.send_all();
+    assert_eq!(node.can.sent, [A, B, C, last]);
 }
 
 /// Else a change between the look and the flag would be seen by nobody.

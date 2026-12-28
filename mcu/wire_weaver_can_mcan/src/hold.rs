@@ -165,6 +165,8 @@ struct Held<
     waker: Option<Waker>,
     /// When the receive half looks for a value that is too old
     looks_at: Option<Instant>,
+    /// The task that its timer wakes then
+    looks_waker: Option<Waker>,
     /// Since when [Fifo::is_stuck]
     stuck_since: Option<embassy_time::Instant>,
     restarts: u32,
@@ -193,6 +195,7 @@ impl<R: Request, const FRAMES: usize, const LEN: usize, A: Age, const STOP_BUFFE
             times_off: 0,
             waker: None,
             looks_at: None,
+            looks_waker: None,
             stuck_since: None,
             restarts: 0,
         }
@@ -239,34 +242,63 @@ impl<R: Request, const FRAMES: usize, const LEN: usize, A: Age, const STOP_BUFFE
         }
     }
 
-    /// In the interrupt, and after the driver stopped or started the controller.
-    fn on_change<C: Controller<Request = R>>(&mut self, mut can: Option<C>) -> ((), IsFreed) {
+    /// After the driver stopped or started the controller. Whether a frame ended too, or the bus-off state changed.
+    fn on_change<C: Controller<Request = R>>(&mut self, mut can: Option<C>) -> (bool, IsFreed) {
         // taken before the look, so that a change after it comes with an interrupt of its own
         let has_changed = can.as_mut().is_some_and(C::take_changed);
         let ((), is_freed) = self.step(can, |hold, _, fifo| hold.on_change(fifo));
         if has_changed {
             self.wake();
         }
-        ((), is_freed)
+        (has_changed, is_freed)
     }
 
-    /// Moves one frame, out of the controller or back into it, and drops old values. False when there is nothing to do
-    /// right now.
+    /// In the interrupt: `None` when it came for a received frame only, which changes nothing here. Else whether to go on
+    /// with [Self::go_on], which this did once.
+    fn on_interrupt<C: Controller<Request = R>>(
+        &mut self,
+        mut can: Option<C>,
+    ) -> (Option<bool>, IsFreed) {
+        // taken before the look, as in `on_change`
+        if !can.as_mut().is_some_and(C::take_changed) {
+            return (None, IsFreed(false));
+        }
+        let (is_more, is_freed) = self.go_on(can);
+        self.wake();
+        (Some(is_more), is_freed)
+    }
+
+    /// Reads the outcomes of the frames that ended, or moves one frame, out of the controller or back into it. Drops old
+    /// values. False when there is nothing more to do right now.
     fn go_on<C: Controller<Request = R>>(&mut self, can: Option<C>) -> (bool, IsFreed) {
         if can.is_none() {
             // a frame in it can't be read then, and waits until it was saved
             return (false, IsFreed(false));
         }
-        self.step(can, |hold, _, fifo| hold.go_on(fifo))
+        self.step(can, |hold, _, fifo| {
+            let is_done = if fifo.has_ended() {
+                hold.on_change(fifo);
+                true
+            } else {
+                hold.go_on(fifo)
+            };
+            // with nothing held, another look finds nothing
+            is_done && !hold.is_free()
+        })
     }
 
-    /// Queues a frame of the server, false when it has to wait. An error when the controller can never send it.
+    /// Queues a frame of the server, false when it has to wait. An error when the controller can never send it. `None`
+    /// when this only read the outcomes of frames that ended: then try again, in a critical section of its own.
     fn try_send<C: Controller<Request = R>>(
         &mut self,
         can: Option<C>,
         frame: TxFrame<'_>,
-    ) -> (Result<bool, Error>, IsFreed) {
+    ) -> (Result<Option<bool>, Error>, IsFreed) {
         self.step(can, |hold, numbers, fifo| {
+            if fifo.has_ended() {
+                hold.on_change(fifo);
+                return Ok(None);
+            }
             let mut queued_as = frame.id;
             let mut queue = |id| {
                 queued_as = id;
@@ -278,7 +310,7 @@ impl<R: Request, const FRAMES: usize, const LEN: usize, A: Age, const STOP_BUFFE
             };
             match fifo.places.refusals.of(queued_as) {
                 Some(error) => Err(error),
-                None => Ok(is_queued),
+                None => Ok(Some(is_queued)),
             }
         })
     }
@@ -362,9 +394,33 @@ impl<R: Request, const FRAMES: usize, const LEN: usize, A: Age, const STOP_BUFFE
         (next, is_earlier)
     }
 
-    /// Whether there is nothing to go on with: no frame is held, the FIFO works, and no value gets old.
-    fn is_quiet(&self) -> bool {
-        self.is_fifo_fine() && self.hold.is_free() && self.next_old().0.is_none()
+    /// Whether the receive half has nothing to do for the task of `waker`: no frame is held, the FIFO works, and no value
+    /// is too old before the timer of that task ends. The task polls it for each received frame.
+    fn is_quiet(&mut self, waker: &Waker) -> bool {
+        if !self.is_fifo_fine() || !self.hold.is_free() {
+            return false;
+        }
+        let Some(next) = self.hold.next_old() else {
+            // or the next value would seem to be waited for
+            self.looks_at = None;
+            return true;
+        };
+        let is_in_time =
+            |at: Instant| at <= next && embassy_time::Instant::now() < embassy_instant(at);
+        self.looks_at.is_some_and(is_in_time)
+            && (self.looks_waker.as_ref()).is_some_and(|of| of.will_wake(waker))
+    }
+
+    /// When the receive half has to look next, for a timer of the task of `waker`.
+    fn look_again(&mut self, waker: &Waker) -> Option<Instant> {
+        self.looks_at = self.next_old().0;
+        if self.looks_at.is_some() {
+            match &mut self.looks_waker {
+                Some(old) => old.clone_from(waker),
+                none => *none = Some(waker.clone()),
+            }
+        }
+        self.looks_at
     }
 
     /// Whether [Self::stuck] has nothing to look at.
@@ -588,7 +644,10 @@ impl Controller for Port<'_> {
 
 /// What the driver tells the hold of a controller, without its sizes.
 trait Handler: Sync {
+    /// After the driver stopped or started the controller.
     fn on_change(&self, can: &McanCan);
+    /// In the interrupt. Whether a frame ended, or the controller left the bus or came back.
+    fn on_interrupt(&self, can: &McanCan) -> bool;
     /// Every frame of the server went out or was dropped.
     fn is_empty(&self, can: &McanCan) -> bool;
     /// `controller`, which was taken out of `can`, is about to go to its configuration mode.
@@ -605,10 +664,22 @@ impl<const FRAMES: usize, const LEN: usize, A: HoldAge, const STOP_BUFFER: bool>
     for McanHold<FRAMES, LEN, A, STOP_BUFFER>
 {
     fn on_change(&self, can: &McanCan) {
-        self.step(can, |held, port| held.on_change(port));
-        if !self.look(|held| held.is_quiet()) {
+        let has_changed = self.step(can, |held, port| held.on_change(port));
+        self.go_on(can);
+        if has_changed {
+            // the interrupt doesn't see this change any more
+            let wakers = wakers(can.instance);
+            wakers.tx.wake();
+            wakers.idle.wake();
+        }
+    }
+
+    fn on_interrupt(&self, can: &McanCan) -> bool {
+        let is_more = self.step(can, |held, port| held.on_interrupt(port));
+        if is_more == Some(true) {
             self.go_on(can);
         }
+        is_more.is_some()
     }
 
     fn is_empty(&self, can: &McanCan) -> bool {
@@ -640,12 +711,7 @@ impl<const FRAMES: usize, const LEN: usize, A: HoldAge, const STOP_BUFFER: bool>
     }
 
     fn tend(&self, can: &McanCan, cx: &mut Context<'_>) {
-        let is_quiet = self.look(|held| {
-            // also `None`, or the next value would seem to be waited for
-            held.looks_at = held.next_old().0;
-            held.is_quiet()
-        });
-        if is_quiet {
+        if self.look(|held| held.is_quiet(cx.waker())) {
             return;
         }
         self.unstick(can, cx);
@@ -653,11 +719,7 @@ impl<const FRAMES: usize, const LEN: usize, A: HoldAge, const STOP_BUFFER: bool>
         if !A::USED {
             return;
         }
-        let next = self.look(|held| {
-            held.looks_at = held.next_old().0;
-            held.looks_at
-        });
-        if let Some(next) = next {
+        if let Some(next) = self.look(|held| held.look_again(cx.waker())) {
             wake_at(embassy_instant(next), cx);
         }
     }
@@ -700,10 +762,17 @@ fn with_hold(instance: FdCanInstance, f: impl FnOnce(&'static McanCan, &'static 
     }
 }
 
-/// In the interrupt, and after the driver stopped or started the controller. Does nothing for one without a hold, as the
-/// other functions here.
+/// After the driver stopped or started the controller. Does nothing for one without a hold, as the other functions here.
 pub(crate) fn on_change(instance: FdCanInstance) {
     with_hold(instance, |can, hold| hold.on_change(can));
+}
+
+/// In the interrupt. False when it came for nothing but a received frame, true for a controller without a hold, where
+/// nobody looks.
+pub(crate) fn on_interrupt(instance: FdCanInstance) -> bool {
+    let mut has_changed = true;
+    with_hold(instance, |can, hold| has_changed = hold.on_interrupt(can));
+    has_changed
 }
 
 /// With each poll of the receive half.
@@ -941,15 +1010,21 @@ impl<const FRAMES: usize, const LEN: usize, A: HoldAge, const STOP_BUFFER: bool>
 
     /// Queues a frame that was checked, false when it has to wait.
     fn queue(&self, frame: TxFrame<'_>) -> Result<bool, Error> {
-        if self.with_hold(|hold| !hold.is_free()) {
-            // the frames that were held go first
-            self.go_on_alone();
+        // each further try comes after a frame that ended, and the controller has only a few
+        loop {
+            if self.with_hold(|hold| !hold.is_free()) {
+                // the frames that were held go first
+                self.go_on_alone();
+            }
+            let tried = (self.hold).step(self.can, |held, port| held.try_send(port, frame))?;
+            let Some(is_queued) = tried else {
+                continue;
+            };
+            if is_queued {
+                self.set_timer();
+            }
+            return Ok(is_queued);
         }
-        let is_queued = (self.hold).step(self.can, |held, port| held.try_send(port, frame))?;
-        if is_queued {
-            self.set_timer();
-        }
-        Ok(is_queued)
     }
 
     /// Has the receive half look when the next value is too old.

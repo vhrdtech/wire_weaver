@@ -50,15 +50,29 @@ impl Instant {
 
     /// Time since `earlier`, zero when it is later than `self`.
     pub fn saturating_duration_since(self, earlier: Instant) -> Duration {
-        Duration::from_micros(self.0.saturating_sub(earlier.0))
+        let micros = self.0.saturating_sub(earlier.0);
+        // most times are short, and the division for the others takes long on a small CPU
+        if micros < 1_000_000 {
+            Duration::new(0, micros as u32 * 1_000)
+        } else {
+            Duration::from_micros(micros)
+        }
     }
+}
+
+/// The microseconds of `time`, wrapping after more than 500 000 years. As `Duration::as_micros`, but without a division,
+/// which takes long on a small CPU.
+pub const fn micros_of(time: Duration) -> u64 {
+    // 274 877 907 / 2^38 is 1 / 1000, near enough for all numbers below 2^30
+    let part = (time.subsec_nanos() as u64 * 274_877_907) >> 38;
+    time.as_secs().wrapping_mul(1_000_000).wrapping_add(part)
 }
 
 impl Add<Duration> for Instant {
     type Output = Instant;
 
     fn add(self, rhs: Duration) -> Instant {
-        Instant(self.0.saturating_add(rhs.as_micros() as u64))
+        Instant(self.0.saturating_add(micros_of(rhs)))
     }
 }
 
@@ -447,6 +461,35 @@ mod tests {
         hold: None,
         limit: None,
     };
+
+    #[test]
+    fn times_are_converted_as_with_a_division() {
+        let secs = [0, 1, 59, 1_000_000, u64::MAX / 1_000_000, u64::MAX];
+        let nanos = [
+            0,
+            1,
+            999,
+            1_000,
+            1_001,
+            499_999_999,
+            999_998_999,
+            999_999_000,
+            999_999_999,
+        ];
+        for secs in secs {
+            for nanos in nanos {
+                let time = Duration::new(secs, nanos);
+                assert_eq!(micros_of(time), time.as_micros() as u64, "{time:?}");
+            }
+        }
+        for nanos in (0..1_000_000_000).step_by(999_983) {
+            assert_eq!(micros_of(Duration::new(0, nanos)), u64::from(nanos / 1_000));
+        }
+        for micros in [0, 1, 999_999, 1_000_000, 1_000_001, u64::MAX] {
+            let since = Instant::from_micros(micros).saturating_duration_since(Instant(0));
+            assert_eq!(since, Duration::from_micros(micros));
+        }
+    }
 
     #[test]
     fn an_element_has_a_place_of_its_own() {

@@ -4,13 +4,13 @@ use ww_si::origins::{DeviceMicros, UnixMicros};
 use ww_si::{Micros, Ppb};
 
 use super::slew::SlewClock;
-use super::{Steer, TimeSource};
+use super::{Divisor, Steer, TimeSource};
 
 /// A step of a leader's own clock up to here is within what the other nodes can't tell from the scatter of its syncs.
 const SMALL_STEP: Micros<u32> = Micros::new(5);
 
 /// The time in µs in which a crystal whose rate was measured seconds ago gets off by 1 µs at most.
-const DRIFT: u32 = 1_000_000;
+const DRIFT: Divisor = Divisor::new(1_000_000);
 
 /// What a node that is the bus's time leader tells its clock ([BusClock::lead](super::BusClock::lead)): how far the
 /// other nodes still are from its line.
@@ -156,14 +156,14 @@ impl BoundedClock {
             None if self.source(local) == Some(TimeSource::Bus) => {
                 debug_assert!(source == TimeSource::Bus, "the source of its line");
                 let passed = local.raw().saturating_sub(line.local.raw());
-                let drift = saturated(passed).get().div_ceil(DRIFT);
+                let drift = DRIFT.divide_up(saturated(passed).get()) as u32; // below 2^13
                 let error = line.error.get().saturating_add(drift);
                 error.saturating_add(self.doubt.get())
             }
             None => return None,
         };
         Some(Reading {
-            shared: self.slew.shared_at(local)?,
+            shared: self.slew.shared_with(local, left)?,
             bound: Micros::new(of_bus.saturating_add(left.get().unsigned_abs())),
             rate: line.rate,
             left,

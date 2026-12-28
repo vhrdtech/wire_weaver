@@ -574,9 +574,14 @@ impl<const OWN: usize, K: SlotCounting> Schedule<OWN, K> {
             // so long before the preparation, as the value has to be there then
             let rings = prepares.clone().enumerate();
             let rings = rings.filter_map(|(n, (own, prepare))| {
-                let ahead = self.values.get(usize::from(own.value))?.lead()?.get() % every;
+                let ahead = self.values.get(usize::from(own.value))?.lead()?.get();
+                let ahead = self.period.remainder(ahead.into());
                 Some(Step {
-                    at: (prepare.at + every - ahead) % every,
+                    // in the cycle before, for one of the next cycle
+                    at: match prepare.at.checked_sub(ahead) {
+                        Some(at) => at,
+                        None => prepare.at + every - ahead,
+                    },
                     order: order::RING + n as u8,
                 })
             });

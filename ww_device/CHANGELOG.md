@@ -4,6 +4,7 @@
 
 ### Changed
 
+- `can::schedule` no longer divides in the slot interrupt, nor `can::age` for each value: slow on a Cortex-M0+ (CBUS-23).
 - `can::hold::Hold` moves one frame for each call of `go_on`; its other calls and `TakeBack::take_back` copy none (TR-51).
 - `CanHold::drop_held` asks about one frame for each call and says whether there was one (TR-51).
 - `Hold::next_old` replaces `Hold::drop_old`: it only tells the time, and `go_on` drops the values (TR-54).

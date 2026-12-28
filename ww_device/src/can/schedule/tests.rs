@@ -3,7 +3,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::vec::Vec;
 
-use ww_chorus::schedule::{BitRate, BitRates, Bytes, Plan, ResourceId, SlotItem};
+use ww_chorus::schedule::{BitRate, BitRates, Bytes, LATE_START, Plan, ResourceId, SlotItem};
 use ww_chorus::time::{BusClock, Steer};
 use ww_chorus::ww_chorus_api::TimeQuality;
 use ww_client_server::ww_si::Ppb;
@@ -91,6 +91,8 @@ struct Controllers {
     fates: Cell<[Fate; BUSES]>,
     waiting: Cell<[u32; BUSES]>,
     counts: Cell<[SlotCounts; BUSES]>,
+    /// How long it takes to give them the frame of a slot, in µs
+    takes: Cell<u64>,
 }
 
 impl Controllers {
@@ -163,6 +165,7 @@ impl CanHold for Can {
         assert_eq!(usize::from(frame.data[0] & 0xf), 4);
         self.did(Did::Slot(frame.data[3]));
         self.controllers.send();
+        self.now.set(self.now.get() + self.controllers.takes.get());
     }
 
     fn close(&mut self) {
@@ -266,6 +269,7 @@ impl<K: SlotCounting> Rig<K> {
             fates: Cell::new([Fate::Sent; BUSES]),
             waiting: Cell::new([0; BUSES]),
             counts: Cell::default(),
+            takes: Cell::new(0),
         });
         let can = Can {
             now: Rc::clone(&now),
@@ -401,6 +405,18 @@ fn a_jump_of_the_clock_ends_the_block() {
     assert_eq!(did, [Did::Release]);
     assert_eq!(rig.schedule.sending(), Sending::Ordinary(Cause::Waiting));
     assert_eq!(counts(rig.schedule), [0, 0, 0, 2]);
+}
+
+#[test]
+fn the_time_to_give_a_frame_to_the_buses_counts_as_late() {
+    let limit = u64::from(LATE_START.get());
+    for (takes, late) in [(limit - 10, 0), (limit + 5, 1)] {
+        let mut rig = Rig::with_time();
+        rig.controllers.takes.set(takes);
+        rig.kept.set(1, at(0));
+        rig.run(2 * EVERY - 10, 0);
+        assert_eq!(counts(rig.schedule), [1, late, 1, 0], "{takes}");
+    }
 }
 
 #[test]

@@ -60,9 +60,7 @@ use core::fmt;
 use core::time::Duration;
 
 use critical_section::Mutex;
-use ww_chorus::schedule::{
-    CLOCK_LIMIT, GroupIndex, LATE_START, Micros, ScheduleTable, ScheduledItem, message,
-};
+use ww_chorus::schedule::{CLOCK_LIMIT, GroupIndex, Micros, ScheduleTable, ScheduledItem, message};
 use ww_chorus::time::Reading;
 use ww_chorus::ww_chorus_api::{BusBitRates, GroupId};
 use ww_client_server::ww_si::{Count, units};
@@ -166,7 +164,8 @@ impl fmt::Display for Cause {
 pub struct SlotStats {
     /// Given to the driver.
     pub sent: Count<units::Frame, u32>,
-    /// Those among them that came later than [LATE_START] after the start of the slot.
+    /// Those among them that the driver of the last bus got later than
+    /// [LATE_START](ww_chorus::schedule::LATE_START) after the start of the slot.
     pub late: Count<units::Frame, u32>,
     /// Left empty: there was no new value, or it was older than one period.
     pub empty: Count<units::Frame, u32>,
@@ -665,9 +664,6 @@ impl<const OWN: usize, K: SlotCounting> Schedule<OWN, K> {
                 *byte = head;
             }
             count(|stats| add(&mut stats.sent, 1));
-            if late > LATE_START {
-                count(|stats| add(&mut stats.late, 1));
-            }
             let id = CanId {
                 priority: SLOT_PRIORITY,
                 head: CanHeadBits {
@@ -684,6 +680,16 @@ impl<const OWN: usize, K: SlotCounting> Schedule<OWN, K> {
                 len: message::frame_len(message_len, rates)?,
             })
         })?
+    }
+
+    /// The driver of the last bus got the frame for own slot `n` later than `LATE_START`.
+    fn count_late(&self, n: usize) {
+        self.with(|state| {
+            add(&mut state.stats.late, 1);
+            if let Some(Some(own)) = state.own.get_mut(n) {
+                K::note(&mut own.counts, |stats| add(&mut stats.late, 1));
+            }
+        });
     }
 
     /// Wakes the task that waits for own slot `n`.

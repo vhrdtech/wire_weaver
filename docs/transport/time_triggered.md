@@ -104,7 +104,7 @@ and `Schedule::slot_stats` gives them. `ww bus schedule --can can0` shows them f
 | Count | What it counts |
 |---|---|
 | `sent` | Frames given to the controller |
-| `late` | Those among them that came more than 32 µs after the start of the slot |
+| `late` | Those among them that the last controller got more than 32 µs after the start of the slot |
 | `empty` | Slots left empty: there was no new value, or it was older than one period |
 | `skipped` | Slots not sent: the interrupt came after the end of the block, or the node lost its id or clock or changed its groups in it |
 | `not_sent` | Frames that the controller did not send |

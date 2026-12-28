@@ -2,7 +2,7 @@
 
 use core::time::Duration;
 
-use ww_chorus::schedule::Micros;
+use ww_chorus::schedule::{LATE_START, Micros};
 use ww_link::can::FD_FRAME_LEN;
 
 use super::{NoSlotCounts, Own, Schedule, Sending, SlotCounting};
@@ -230,6 +230,12 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
                 data,
                 mark: None,
             });
+            // only now does the last bus have it
+            let took = self.timer.now().as_micros().saturating_sub(now.as_micros());
+            let late = u64::from(late.get()).saturating_add(took);
+            if late > u64::from(LATE_START.get()) {
+                self.schedule.count_late(n);
+            }
             self.schedule.count_given(n);
             self.schedule.count_slots(&mut self.can);
         }

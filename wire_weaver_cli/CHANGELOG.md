@@ -12,6 +12,7 @@
 
 ### Features
 
+- `ww bus schedule` draws a bus's cycle and compares each node's table and slot counts (CBUS-23).
 - `ww bus budget` counts the schedule's publications without `--publish` (CBUS-23).
 - `ww api scaffold --no-holds` prints a server of a firmware that takes no holds (SRV-118).
 - `ww hub holds` lists held levels, `ww hub end-hold` ends one after asking (SRV-118).

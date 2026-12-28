@@ -6,6 +6,7 @@ use std::sync::Arc;
 use anyhow::{Context, Result, anyhow, bail};
 use wire_weaver_client::can::bus_client::GroupId;
 use wire_weaver_client::can::discovery::RoleLiveliness;
+use wire_weaver_client::ww_self::bus_schedule::BusPlan;
 use wire_weaver_client::ww_self::{
     ApiBundleOwned, ApiItemOwned, BusApiOwned, BusGroupOwned, BusLivelinessOwned, generics,
 };
@@ -30,10 +31,18 @@ pub(super) struct Group<'a> {
 }
 
 impl BusApi {
-    /// The bus API of the crate in the folder `path`: its trait `name`, or the only root when `None`.
+    /// The bus API of the crate in the folder `path`: its trait `name`, or the only root when `None`. A file is read as
+    /// a snapshot of one, which has no `name` to choose.
     pub(super) fn load(path: &Path, name: Option<String>) -> Result<Self> {
-        let mut bundle = wire_weaver_core::load(path, name, false)
-            .with_context(|| format!("reading the bus API in {}", path.display()))?;
+        let mut bundle = if path.is_file() {
+            if name.is_some() {
+                bail!("{} is a snapshot of one API: leave --name out", path.display());
+            }
+            ww_snapshots::file::read(path)?.bundle
+        } else {
+            wire_weaver_core::load(path, name, false)
+                .with_context(|| format!("reading the bus API in {}", path.display()))?
+        };
         generics::prepare(&mut bundle)?;
         let Some(bus) = bundle.bus.clone() else {
             bail!(
@@ -54,6 +63,11 @@ impl BusApi {
             wire,
             bus,
         })
+    }
+
+    /// The schedule of the bus, `None` without a `schedule!`.
+    pub(super) fn plan(&self) -> Result<Option<BusPlan>> {
+        BusPlan::new(&self.bundle, &self.bundle.root.items, &self.bus)
     }
 
     /// Every group, in the order of their ids. Groups above the last id a bus has are left out: the bus API's macro

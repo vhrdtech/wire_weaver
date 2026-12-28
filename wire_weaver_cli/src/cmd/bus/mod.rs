@@ -19,6 +19,7 @@ mod budget;
 mod call;
 mod decode;
 mod ls;
+pub mod schedule;
 mod watch;
 
 pub(crate) use budget::bit_rates_text;
@@ -34,6 +35,7 @@ enum BusCommand {
     Call(call::CallArgs),
     Assign(assign::AssignArgs),
     Budget(budget::BudgetArgs),
+    Schedule(schedule::ScheduleArgs),
     Decode(decode::DecodeArgs),
 }
 
@@ -44,7 +46,7 @@ fn command() -> clap::Command {
         .arg_required_else_help(true)
         .about(
             "Buses of nodes that serve a bus API: who is on one, requests to all of them, node ids, the load \
-             before any board exists, and a capture by name",
+             before any board exists, the cycle of the schedule, and a capture by name",
         )
 }
 
@@ -56,6 +58,7 @@ fn run(run: Run<'_>) -> BoxFuture<'_, Result<Ran>> {
             BusCommand::Call(args) => call::call(args, run.selection()).await,
             BusCommand::Assign(args) => assign::assign(args, run.selection()).await,
             BusCommand::Budget(args) => budget::budget(args),
+            BusCommand::Schedule(args) => schedule::schedule(args, run.selection()).await,
             BusCommand::Decode(args) => decode::decode(args),
         }
     })
@@ -124,7 +127,7 @@ mod tests {
     /// given before the command, and `--can`.
     #[test]
     fn the_folder_of_the_bus_api_is_no_device_setting() {
-        let commands: [(&[&str], bool); 6] = [
+        let commands: [(&[&str], bool); 7] = [
             (&["ls", "--api", "DIR", "--name", "Robot"], true),
             (&["call", "all", "joint.angle", "--api", "DIR"], true),
             (
@@ -133,6 +136,7 @@ mod tests {
             ),
             (&["watch", "--api", "DIR", "--name", "Robot"], true),
             (&["assign", "1e0038", "5"], false),
+            (&["schedule", "--api", "DIR", "--name", "Robot"], true),
             (&["budget", "DIR"], false),
         ];
         let devices: [&[&str]; 2] = [&[], &["--api", "blinky_api"]];

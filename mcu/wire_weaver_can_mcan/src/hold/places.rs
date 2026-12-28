@@ -91,7 +91,7 @@ pub(super) trait Controller {
 
     /// Neither bus-off nor on its way back from it.
     fn is_on_bus(&self) -> bool;
-    /// Whether every element of the TX FIFO is free, by the FIFO's own count.
+    /// Whether every element of the TX FIFO is free, by the FIFO's own count. Waits a few microseconds for it.
     fn is_fifo_empty(&self) -> bool;
     fn transmit(&mut self, frame: TxFrame<'_>) -> Queued<Self::Request>;
     /// Puts a frame into the buffer for the stop.
@@ -150,6 +150,10 @@ pub(super) struct Places<R, const FRAMES: usize> {
     next_number: u32,
     /// Frames were taken back, and the FIFO wasn't seen empty since
     needs_empty: bool,
+    /// How often the FIFO didn't tell in time that it is empty, since the start
+    late_levels: u32,
+    /// It didn't in this step
+    is_level_late: bool,
     pub(super) refusals: Refusals,
 }
 
@@ -160,6 +164,8 @@ impl<R, const FRAMES: usize> Places<R, FRAMES> {
             stop: None,
             next_number: 0,
             needs_empty: false,
+            late_levels: 0,
+            is_level_late: false,
             refusals: Refusals::new(),
         }
     }
@@ -168,6 +174,11 @@ impl<R, const FRAMES: usize> Places<R, FRAMES> {
     pub(super) fn start_step(&mut self) {
         self.refusals.stop = None;
         self.refusals.frame = None;
+        self.is_level_late = false;
+    }
+
+    pub(super) const fn late_levels(&self) -> u32 {
+        self.late_levels
     }
 
     /// The controller went through its configuration mode, and every outcome was read or is of no interest.
@@ -258,26 +269,43 @@ impl<C: Controller, const FRAMES: usize, const STOP_BUFFER: bool>
         self.update();
         self.places.needs_empty
             && self.places.open() == 0
-            && (self.can.as_ref()).is_some_and(|can| can.is_on_bus() && !can.is_fifo_empty())
+            && self.is_on_bus()
+            && !self.is_fifo_empty()
+    }
+
+    /// [Controller::is_fifo_empty] after all frames ended. A FIFO that doesn't tell in time is counted, and not asked
+    /// again in this step: it would only make the critical section longer.
+    fn is_fifo_empty(&mut self) -> bool {
+        let Some(can) = self.can.as_ref().filter(|_| !self.places.is_level_late) else {
+            return false;
+        };
+        let is_empty = can.is_fifo_empty();
+        if !is_empty {
+            self.places.is_level_late = true;
+            self.places.late_levels = self.places.late_levels.saturating_add(1);
+        }
+        is_empty
     }
 
     fn put(&mut self, frame: TxFrame<'_>, is_watched: bool) -> Option<Place> {
         self.update();
-        let can = self.can.as_mut().filter(|can| can.is_on_bus())?;
+        if !self.is_on_bus() {
+            return None;
+        }
         let open = self.places.open();
         // ES0491 Rev 9, 2.22.2: "only one Tx FIFO element is pending for transmission at any time"
         if open > 0 && self.places.stop.as_ref().is_some_and(Entry::is_open) {
             return None;
         }
         if self.places.needs_empty {
-            if open > 0 || !can.is_fifo_empty() {
+            if open > 0 || !self.is_fifo_empty() {
                 return None;
             }
             self.places.needs_empty = false;
         }
         let mut places = self.places.fifo.iter().take(Self::DEPTH);
         let at = places.position(Option::is_none)?;
-        let request = match can.transmit(frame) {
+        let request = match self.can.as_mut()?.transmit(frame) {
             Queued::Yes(request) => Some(request),
             Queued::Full => return None,
             Queued::Refused(error) => {

@@ -12,6 +12,7 @@
 
 ### Features
 
+- `McanHeldTx::late_levels` counts how often the TX FIFO took over 10 µs to tell that it is empty (TR-51).
 - `McanHeldTx` fails for a frame the controller can never send; `refused` counts those dropped in an interrupt (TR-51).
 - Feature `slot-timer`: `McanSlotTimer` runs a schedule's slots on a timer channel that the firmware chooses (CBUS-23).
 - Feature `hold`: `McanCan::split_held` holds waiting frames back for a schedule, on the STM32G0 and H7 (TR-51).

@@ -682,6 +682,44 @@ fn a_value_that_is_too_old_is_dropped() {
     assert_eq!(node.held.hold.values_dropped().get(), 1);
 }
 
+#[test]
+fn a_late_level_is_counted_once_in_a_step() {
+    let mut node = node(ANSWERS[0]);
+    assert!(node.try_send(A), "room");
+    node.hold();
+    node.can.is_level_late = true;
+    assert_eq!(node.held.places.late_levels(), 0);
+    node.release();
+    assert_eq!(node.held.places.late_levels(), 1);
+    node.on_change();
+    assert_eq!(node.held.places.late_levels(), 2);
+    node.can.is_level_late = false;
+    node.on_change();
+    node.send_all();
+    assert_eq!(node.can.sent, [A], "late, but not lost");
+    assert_eq!(node.held.places.late_levels(), 2);
+}
+
+/// Whether something that gets true at `at` µs is waited for, and how long that took, with a clock of 1 µs per look.
+fn waits_for(at: u64) -> (bool, u64) {
+    let time = Cell::new(0);
+    let now = || {
+        time.set(time.get() + 1);
+        embassy_time::Instant::from_micros(time.get())
+    };
+    let is_there = is_soon(LEVEL_WAIT_MAX, now, || time.get() >= at);
+    (is_there, time.get())
+}
+
+#[test]
+fn the_wait_for_the_level_is_a_time() {
+    assert_eq!(waits_for(0), (true, 0), "no look at the clock");
+    assert_eq!(waits_for(4), (true, 4));
+    let (is_there, took) = waits_for(1000);
+    assert!(!is_there, "given up");
+    assert!((10..=14).contains(&took), "after {took} µs");
+}
+
 /// [McanCan::reconfigure] waits until the hold is empty.
 #[test]
 fn a_frame_dropped_for_the_slots_keeps_nobody_waiting() {

@@ -37,8 +37,9 @@ use places::{Controller, DATA_LEN_MAX, Fifo, Places, Queued};
 /// controller is restarted. The FIFO needs a few clock cycles.
 const STUCK_MAX: embassy_time::Duration = embassy_time::Duration::from_millis(1);
 
-/// Reads of the FIFO's level until it is believed: it follows the end of a cancellation within a few clock cycles.
-const LEVEL_READS: u32 = 32;
+/// How long a critical section waits for the FIFO to tell that it is empty, after all its frames ended. On an STM32G0B1
+/// and an STM32H725 it took 4 µs at most (`hil`). Later than that, the next change or the task looks again.
+const LEVEL_WAIT_MAX: embassy_time::Duration = embassy_time::Duration::from_micros(10);
 
 /// The limit of an [McanHold] on the age of a value: [NoAge], or a [MaxAge] on the clock of embassy-time, whose timer wakes
 /// the driver when a value is too old.
@@ -355,6 +356,28 @@ impl<R, const FRAMES: usize, const LEN: usize, A: Age, const STOP_BUFFER: bool>
     }
 }
 
+/// Whether `is` gets true within `wait_max`. `now` counts whole ticks, so with a slow one it may take two of them.
+fn is_soon(
+    wait_max: embassy_time::Duration,
+    mut now: impl FnMut() -> embassy_time::Instant,
+    mut is: impl FnMut() -> bool,
+) -> bool {
+    if is() {
+        return true;
+    }
+    let start = now();
+    loop {
+        // before the look, so that the last one comes after the whole wait
+        let is_over = now().saturating_duration_since(start) > wait_max;
+        if is() {
+            return true;
+        }
+        if is_over {
+            return false;
+        }
+    }
+}
+
 /// A controller in normal operation, for [Fifo].
 struct Port<'a> {
     controller: &'a mut FdCan<NormalOperationMode>,
@@ -385,7 +408,9 @@ impl Controller for Port<'_> {
     }
 
     fn is_fifo_empty(&self) -> bool {
-        (0..LEVEL_READS).any(|_| self.controller.tx_fifo_is_empty())
+        is_soon(LEVEL_WAIT_MAX, embassy_time::Instant::now, || {
+            self.controller.tx_fifo_is_empty()
+        })
     }
 
     fn transmit(&mut self, frame: TxFrame<'_>) -> Queued<TxRequest> {
@@ -704,6 +729,12 @@ impl<const FRAMES: usize, const LEN: usize, A: HoldAge, const STOP_BUFFER: bool>
     /// the start.
     pub fn restarts(&self) -> u32 {
         (self.hold.held).lock(|held| held.borrow().restarts)
+    }
+
+    /// How often the TX FIFO didn't tell within 10 µs that it is empty, after all frames were taken back and had ended,
+    /// since the start. The frames that wait went back later then, and a slot may have been late.
+    pub fn late_levels(&self) -> u32 {
+        (self.hold.held).lock(|held| held.borrow().places.late_levels())
     }
 
     /// Frames that the controller refused because it can never send them, since the start. [CanTx::send] and

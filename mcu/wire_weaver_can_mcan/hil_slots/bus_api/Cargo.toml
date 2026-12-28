@@ -1,0 +1,19 @@
+[package]
+name = "can_slots_bench_api"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+description = "The bus API of the slots bench: one group with a member per board and two scheduled values each"
+
+[package.metadata.wire_weaver]
+wire = "w1.0"
+
+[features]
+default = ["std"]
+# turns no_std off, and forwards std to the dependencies
+std = ["chorus_bus_api/std", "ww_api/std"]
+
+[dependencies]
+chorus_bus_api = { path = "../../../../tests/chorus_bus_api", default-features = false }
+ww_api = { path = "../../../../ww_api", default-features = false }

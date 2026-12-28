@@ -20,6 +20,6 @@ A node that must react to a stop at once takes a `StopReceiver`. A frame of prio
 
 Choose the chip family with the `g0` or `h7` feature. Without a `StopReceiver`, both interrupt vectors of the instance must call `wire_weaver_can_mcan::on_interrupt`. On an STM32G0, FDCAN1 and FDCAN2 share both vectors, so with both in use each handler calls it once per instance.
 
-The directory `hil` has a hardware test for two boards. It shows what the controller does after frames were cancelled.
+The directory `hil` has a hardware test for two boards. It shows what the controller does after frames were cancelled. The directory `hil_slots` has another one, which measures the slots of a schedule, stops, and ordinary traffic on a bus of two boards.
 
 The firmware `examples_mcu/nucleo_g0b1re/src/bin/can_blinky.rs` shows the whole setup on an STM32G0B1. The CAN transport page of the WireWeaver book explains the frame layout.

@@ -1,0 +1,87 @@
+# can_mcan_hil_slots
+
+This hardware test runs two boards as nodes on one CAN bus with a schedule. It measures when the slots go out, how long a stop takes to its function, and what happens to the ordinary frames meanwhile.
+
+Both boards run the whole path of a real node: the server of `ww_device`, Chorus with discovery and the time of the bus, `McanHold` with `MaxAge`, `McanSlotTimer` on TIM3, and a `StopReceiver`. The bus API is in `bus_api`. Its schedule gives each board two slots every 10 ms, one for an angle and one for a torque.
+
+The values have 2 bytes, so the frame of a slot has 6 bytes. The API uses the role `Joint` of `tests/chorus_bus_api`, because a new role needs an id in the `ww_global` ledger.
+
+## Boards and wiring
+
+| Board | Chip | FDCAN1 | Node id | Rank |
+|-------|------|--------|---------|------|
+| B129A | STM32G0B1, 64 MHz | PD1, PB8 | 1 | 0 |
+| B135B | STM32H725, 128 MHz | PB9, PB8 | 2 | 1 |
+
+Connect both to one bus with 120 Ω at each end. The B135B gives the bus its time, so the slots need both boards.
+
+## Running it
+
+Run these commands in this directory, one for each board. They replace the firmware of the board.
+
+```sh
+PROBE_RS_PROBE=VID:PID:SERIAL cargo b129a
+PROBE_RS_PROBE=VID:PID:SERIAL cargo b135b
+```
+
+The bus runs at 500 kbit/s and 2 Mbit/s. Two features change the build. Use the same ones on both boards:
+
+- `--features fast` runs the bus at 1 Mbit/s and 4 Mbit/s.
+- `--features redundant` puts the one bus behind a `RedundantCan`, to measure its critical sections. Frames that wait at a bus-off are dropped then, as on a node with several buses.
+
+A line per topic comes each second, with the smallest and the largest value of that second. The totals with their histograms come every 10 s.
+
+## Commands
+
+The firmware reads single characters from RTT down channel 0:
+
+| Key | Effect |
+|-----|--------|
+| `2` to `8` | Short the bus for 20 to 80 ms (B135B only) |
+| `t` | Print the totals at the next second |
+| `r` | Start the times and histograms again; the counts go on |
+| `l` | Turn the ordinary traffic of this board on or off |
+| `s` | Turn the stops of this board on or off |
+| `?` | Print the keys |
+
+Whether `probe-rs run` passes the keyboard on to the channel is not tested. If it doesn't, use another RTT client that writes to down channel 0.
+
+## The short
+
+The relay K501 of the B135B is latching, a Kemet EE2-5TNUH-L with two coils. In `vb135_fdcan_iso_usb_fw`, `b135_fw/src/can.rs` names the coils `term_en` (PC13) and `term_dis` (PE4), and `b135_fw/src/can/termination.rs` pulses them for 20 ms (`TERM_PULSE_MS`). On this bench, the contact is wired to short CAN_H to CAN_L: PC13 makes the short and PE4 opens it.
+
+**Check this wiring first.** On a board without it, the contact switches the termination, and the keys `2` to `8` make no short.
+
+The firmware makes a short on command only. The pulse that opens the relay starts 80 ms after the start of the short at the latest, and ends within 100 ms. The relay is also opened at each start before the clocks are set, after a panic, and after a fault. A watchdog resets the board when the tasks stand still for 50 ms.
+
+## What is measured
+
+- **Slots:** the start of each frame on the wire against the table, in the shared time of the bus. The own frames have the stamps of the TX event FIFO, those of the other board the receive stamps. The histogram has steps of 5 µs.
+- **Timer to TXBAR:** from the match of TIM3 to the return of the driver, which writes `TXBAR` shortly before. The STM32H725 counts with `CYCCNT`. The STM32G0B1 has no such counter, so SysTick counts there at the clock of the CPU. Wake-ups that the timer raises by software are counted apart.
+- **Critical sections:** the longest one of each part of the firmware, measured in the implementation of `critical-section`. The part `frames` is the interrupt that empties the RX FIFO. Code that masks the interrupts without that crate isn't seen.
+- **Stop to function:** from the start of the stop's frame to the first line of the function, so it contains the frame itself. The start of the output names the typical length of that frame. Each board sends a stop every 100 ms, each time at another moment of the cycle.
+- **Bus-off:** the number, each change of how the values go out with its cause, gaps of more than 15 ms between the own slots, and on the B135B the time from the pulse that opens the relay to the next slot.
+- **Ordinary frames:** each has a number. The receiver counts missing, repeated, and reordered ones.
+
+The B135B runs at 128 MHz, slower than its product firmware. Its times in cycles of the CPU are therefore upper limits.
+
+## A good result
+
+Turn the stops off on both boards with `s`, wait some seconds, and start the times again with `r`. Then:
+
+1. No event says that the values go out as ordinary messages.
+2. The own slots start 0 to 32 µs after their time in the table. 32 µs is `LATE_START`: the table has that much room before each frame, and a slot given to the driver later counts as `late`.
+3. The slots of the other board are at most 20 µs further off on both sides. 20 µs is `CLOCK_LIMIT`, how far a clock may be off.
+4. The counts `missing`, `doubled`, `late`, `empty`, and `skipped` don't rise.
+5. `restarts`, `refused`, `lost stamps`, and the lost frames of the RX queue stay 0. `late levels` stays 0 too. If it rises, the 10 µs for an empty TX FIFO are too short.
+6. For the ordinary frames, `repeated` and `reordered` stay 0. `missing` rises no faster than `dropped by the sender`, which counts values that waited longer than 10 ms.
+
+With the stops on, a stop in a block of slots delays the slots after it by up to its own frame. Their count is `delayed`. The largest time of a stop is above the smallest one by about the longest critical section.
+
+After a short of 50 ms (`5`), both boards count at least one bus-off. The driver waits 10 to 200 ms before it returns to the bus, longer while the short stays. The slots start again without a reset, and the event with the gap tells after how long.
+
+A step of the shared time, for example after a reset of the B135B, makes single values far off the table. Start the times again with `r` after it.
+
+## Results
+
+It has not run yet.

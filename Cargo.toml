@@ -283,6 +283,7 @@ board_sim = { version = "0.1.0", path = "./tests/board_sim" }
 book_outputs = { version = "0.1.0", path = "./tests/book_outputs" }
 boot_api = { version = "0.1.0", path = "./examples/boot_api", default-features = false }
 bounded_api = { version = "0.1.0", path = "./tests/bounded_api" }
+can_schedule_tools_api = { version = "0.1.0", path = "./tests/can_schedule_tools_api" }
 capture_api = { version = "0.1.0", path = "./examples/capture_api" }
 cfg_variants_api = { version = "0.1.0", path = "./tests/cfg_variants_api" }
 cfg_variants_narrow_api = { version = "0.1.0", path = "./tests/cfg_variants_narrow_api", default-features = false, features = ["std"] }
@@ -389,7 +390,6 @@ totals_api = { version = "0.1.0", path = "./tests/totals_api" }
 track_api = { version = "0.1.0", path = "./tests/track_api" }
 traits_api = { version = "0.1.0", path = "./tests/traits_api" }
 tx_waits_api = { version = "0.1.0", path = "./tests/tx_waits_api" }
-can_schedule_tools_api = { version = "0.1.0", path = "./tests/can_schedule_tools_api" }
 wasm_module_api = { version = "0.1.0", path = "./examples/wasm_module_api" }
 wasm_module_api_evolved = { version = "0.1.1", path = "./examples/wasm_module_api_evolved" }
 wasm_slot_api = { version = "0.1.0", path = "./examples/wasm_slot_api" }

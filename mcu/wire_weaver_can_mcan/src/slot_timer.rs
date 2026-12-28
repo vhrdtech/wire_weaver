@@ -68,16 +68,17 @@ mod hardware {
     /// |---|---|---|
     /// | Line 1 of the FDCAN with a `StopReceiver` | The highest | A stop waits for nothing |
     /// | This timer | The next one | A slot goes out late by as long as another interrupt keeps it |
-    /// | Line 0 of the FDCAN | The same or lower | It moves up to a FIFO of received frames at a time |
+    /// | Line 0 of the FDCAN | The same or lower | It copies received frames, for as long as some wait |
     /// | embassy's time driver and all others | Lower | They only wake tasks |
     ///
     /// The Cortex-M0+ of the G0 has 4 priorities, so P0, P1, P2 and P3 fit exactly. On the G0 `TIM16_FDCAN_IT0` is line 0
     /// and `TIM17_FDCAN_IT1` is line 1, of both controllers. At one priority the interrupts don't interrupt each other,
     /// and a slot waits until the CAN handler returns.
     ///
-    /// The steps of the schedule run in a critical section each, as does every access of the driver to its controller. A
-    /// critical section anywhere in the firmware delays all of these interrupts, whatever their priority: keep them
-    /// shorter than the guard time between slots.
+    /// The steps of the schedule run in a critical section each, as does every access of the driver to its controller.
+    /// None of the driver's sections copies more than one frame, so a stop comes in between two of them. A critical
+    /// section anywhere in the firmware delays all of these interrupts, whatever their priority: keep them shorter than
+    /// the guard time between slots.
     pub struct McanSlotTimer<'d, T: GeneralInstance4Channel> {
         timer: Timer<'d, T>,
         channel: Channel,

@@ -356,6 +356,13 @@ impl<T: CanQueue> CanQueue for Watched<T> {
     }
 }
 
+/// The frame of a slot with a mark that tells its item, for the stamp of the controller.
+fn marked(frame: TxFrame<'_>) -> TxFrame<'_> {
+    let item = slots::value_of(frame.data).map(slots::item_of);
+    let mark = item.map(|item| SLOT_MARKS | item as u8);
+    TxFrame { mark, ..frame }
+}
+
 /// The steps of the timer's interrupt, each told apart in the critical sections.
 impl<T: CanHold> CanHold for Watched<T> {
     const BUSES: usize = T::BUSES;
@@ -372,15 +379,26 @@ impl<T: CanHold> CanHold for Watched<T> {
         self.0.block_ends();
     }
 
-    fn drop_held(&mut self, is: impl FnMut(TxFrame<'_>) -> bool) {
-        in_step(Part::Drop, || self.0.drop_held(is));
+    fn go_on(&mut self) -> bool {
+        in_step(Part::Move, || self.0.go_on())
     }
 
-    /// With a mark that tells its item, for the stamp of the controller.
+    fn drop_held(&mut self, is: impl FnMut(TxFrame<'_>) -> bool) -> bool {
+        in_step(Part::Drop, || self.0.drop_held(is))
+    }
+
+    fn prepare_slot(&mut self, frame: TxFrame<'_>) {
+        in_step(Part::Prepare, || self.0.prepare_slot(marked(frame)));
+    }
+
+    fn start_slot(&mut self, frame: TxFrame<'_>) {
+        let frame = marked(frame);
+        latency::queue_slot(|| in_step(Part::Slot, || self.0.start_slot(frame)));
+    }
+
     fn send_slot(&mut self, frame: TxFrame<'_>) {
-        let item = slots::value_of(frame.data).map(slots::item_of);
-        let mark = item.map(|item| SLOT_MARKS | item as u8);
-        latency::queue_slot(|| in_step(Part::Slot, || self.0.send_slot(TxFrame { mark, ..frame })));
+        let frame = marked(frame);
+        latency::queue_slot(|| in_step(Part::Slot, || self.0.send_slot(frame)));
     }
 
     fn close(&mut self) {
@@ -403,6 +421,10 @@ impl<T: CanHold> CanHold for Watched<T> {
 impl<T: CanStop> CanStop for Watched<T> {
     fn send_stop(&mut self, frame: TxFrame<'_>) -> bool {
         self.0.send_stop(frame)
+    }
+
+    fn move_one(&mut self) -> bool {
+        self.0.move_one()
     }
 
     fn stop(&mut self) -> StopState {

@@ -3,6 +3,9 @@
 //!
 //! `ww_device::can::hold` has the rules, and [places] what they need of the controller. Here is the lock around both,
 //! the way from the interrupt to them, and the transmit half.
+//!
+//! A critical section copies one frame at most, as a stop or a slot waits for its end. A step only decides what becomes of
+//! the frames; [Held::go_on] then moves one of them, and is called until none is left to move.
 
 mod places;
 #[cfg(test)]
@@ -15,8 +18,8 @@ use core::task::{Context, Poll, Waker};
 use core::time::Duration;
 
 use canzone::{
-    BusOffState, ConfigMode, ExtendedId, FdCan, FdCanInstance, Id, Interrupts, NormalOperationMode,
-    TxBufferIdx, TxRequest,
+    BusOffState, ConfigMode, ExtendedId, FdCan, FdCanInstance, Interrupts, NormalOperationMode,
+    PreparedTx, TxBufferIdx, TxRequest,
 };
 use embassy_sync::blocking_mutex::Mutex;
 use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
@@ -31,7 +34,7 @@ use ww_device::{EmbassyClock, Instant};
 #[cfg(feature = "tx-waits")]
 use crate::waits;
 use crate::{Error, McanCan, McanRx, TxFormat, stamps, wakers};
-use places::{Controller, DATA_LEN_MAX, Fifo, Places, Queued};
+use places::{Controller, DATA_LEN_MAX, Fifo, Places, Queued, Request};
 
 /// How long the TX FIFO may say that it isn't empty after all its frames were taken back and have ended. Then the
 /// controller is restarted. The FIFO needs a few clock cycles.
@@ -118,6 +121,24 @@ impl<const FRAMES: usize, const LEN: usize, A: HoldAge, const STOP_BUFFER: bool>
         }
         result
     }
+
+    /// The most frames moved in one go. Each of them comes out of the controller and goes back once; the rest is for what
+    /// other interrupts add meanwhile. What is left after that is moved at the next change.
+    const MOVES_MAX: usize = 4 * FRAMES;
+
+    /// Moves the frames that can go now, each in a critical section of its own.
+    fn go_on(&self, can: &McanCan) {
+        for _ in 0..Self::MOVES_MAX {
+            if !self.step(can, |held, port| held.go_on(port)) {
+                break;
+            }
+        }
+    }
+
+    /// Without the controller.
+    fn look<T>(&self, f: impl FnOnce(&mut Held<TxRequest, FRAMES, LEN, A, STOP_BUFFER>) -> T) -> T {
+        self.held.lock(|held| f(&mut held.borrow_mut()))
+    }
 }
 
 /// Whether the last held frame went back to the controller, so that new ones may follow.
@@ -125,7 +146,7 @@ struct IsFreed(bool);
 
 /// What [McanHold] locks.
 struct Held<
-    R,
+    R: Request,
     const FRAMES: usize,
     const LEN: usize,
     A: Age = NoAge,
@@ -158,7 +179,7 @@ enum Stuck {
     Restart,
 }
 
-impl<R, const FRAMES: usize, const LEN: usize, A: Age, const STOP_BUFFER: bool>
+impl<R: Request, const FRAMES: usize, const LEN: usize, A: Age, const STOP_BUFFER: bool>
     Held<R, FRAMES, LEN, A, STOP_BUFFER>
 {
     const fn new(hold: Hold<FRAMES, LEN, A>) -> Self {
@@ -229,6 +250,16 @@ impl<R, const FRAMES: usize, const LEN: usize, A: Age, const STOP_BUFFER: bool>
         ((), is_freed)
     }
 
+    /// Moves one frame, out of the controller or back into it, and drops old values. False when there is nothing to do
+    /// right now.
+    fn go_on<C: Controller<Request = R>>(&mut self, can: Option<C>) -> (bool, IsFreed) {
+        if can.is_none() {
+            // a frame in it can't be read then, and waits until it was saved
+            return (false, IsFreed(false));
+        }
+        self.step(can, |hold, _, fifo| hold.go_on(fifo))
+    }
+
     /// Queues a frame of the server, false when it has to wait. An error when the controller can never send it.
     fn try_send<C: Controller<Request = R>>(
         &mut self,
@@ -252,7 +283,8 @@ impl<R, const FRAMES: usize, const LEN: usize, A: Age, const STOP_BUFFER: bool>
         })
     }
 
-    /// Sends a stop, false when it can't be kept or the controller can never send it.
+    /// Keeps a stop, which [Self::go_on] then gives to the controller, or puts it into its buffer at once. False when it
+    /// can't be kept or the controller can never send it.
     fn send_stop<C: Controller<Request = R>>(
         &mut self,
         can: Option<C>,
@@ -281,6 +313,28 @@ impl<R, const FRAMES: usize, const LEN: usize, A: Age, const STOP_BUFFER: bool>
         })
     }
 
+    /// Keeps the frame of the next slot, with the next count. [Self::go_on] then writes it into the controller.
+    fn prepare_slot<C: Controller<Request = R>>(
+        &mut self,
+        can: Option<C>,
+        frame: TxFrame<'_>,
+    ) -> ((), IsFreed) {
+        self.step(can, |hold, numbers, fifo| {
+            let prepare = |id| hold.prepare_slot(fifo, TxFrame { id, ..frame });
+            match numbers {
+                Some(numbers) => numbers.number(frame.id, prepare),
+                None => prepare(frame.id),
+            };
+        })
+    }
+
+    /// Starts the frame of [Self::prepare_slot], false when there is none. It comes at the time of the slot, so nothing is
+    /// looked at before.
+    fn start_slot<C: Controller<Request = R>>(&mut self, can: Option<C>) -> (bool, IsFreed) {
+        let mut fifo = Fifo::at_once(can, &mut self.places, self.is_on_bus);
+        (self.hold.start_slot(&mut fifo), IsFreed(false))
+    }
+
     fn state<C: Controller<Request = R>>(&mut self, can: Option<C>) -> (CanQueueState, IsFreed) {
         let (waiting, is_freed) = self.step(can, |hold, _, fifo| hold.waiting(fifo));
         let state = CanQueueState {
@@ -299,16 +353,22 @@ impl<R, const FRAMES: usize, const LEN: usize, A: Age, const STOP_BUFFER: bool>
         })
     }
 
-    /// Drops the values that are too old. Whether the receive half has to look earlier than it knows: queueing a value is
+    /// When the next value is too old, and whether the receive half has to look earlier than it knows: queueing a value is
     /// no change of the controller.
-    fn drop_old<C: Controller<Request = R>>(
-        &mut self,
-        can: Option<C>,
-    ) -> ((Option<Instant>, bool), IsFreed) {
-        let (next, is_freed) = self.step(can, |hold, _, fifo| hold.drop_old(fifo));
-        let looks_at = self.looks_at;
-        let is_earlier = next.is_some_and(|next| looks_at.is_none_or(|at| next < at));
-        ((next, is_earlier), is_freed)
+    fn next_old(&self) -> (Option<Instant>, bool) {
+        let next = self.hold.next_old();
+        let is_earlier = next.is_some_and(|next| self.looks_at.is_none_or(|at| next < at));
+        (next, is_earlier)
+    }
+
+    /// Whether there is nothing to go on with: no frame is held, the FIFO works, and no value gets old.
+    fn is_quiet(&self) -> bool {
+        self.is_fifo_fine() && self.hold.is_free() && self.next_old().0.is_none()
+    }
+
+    /// Whether [Self::stuck] has nothing to look at.
+    const fn is_fifo_fine(&self) -> bool {
+        !self.places.needs_empty() && self.stuck_since.is_none()
     }
 
     /// Whether the FIFO is stuck at `now` ([Fifo::is_stuck]), and since when.
@@ -333,6 +393,11 @@ impl<R, const FRAMES: usize, const LEN: usize, A: Age, const STOP_BUFFER: bool>
         self.stuck_since = None;
         self.restarts = self.restarts.saturating_add(1);
         (Stuck::Restart, is_freed)
+    }
+
+    /// Reads one frame that was taken back out of the controller, before that goes to its configuration mode.
+    fn save<C: Controller<Request = R>>(&mut self, can: C) -> (bool, IsFreed) {
+        self.step(Some(can), |hold, _, fifo| hold.save(fifo))
     }
 
     /// The controller is in its configuration mode, which cleared its queue. canzone saved the outcomes before that: a
@@ -406,6 +471,16 @@ impl Port<'_> {
             Err(error) => Queued::Refused(error.into()),
         }
     }
+
+    /// Whether every frame needs a marker from the bookkeeping of the waits, which numbers them as they are queued. A frame
+    /// that is prepared would get its number too early.
+    fn has_waits(&self) -> bool {
+        #[cfg(feature = "tx-waits")]
+        let has_waits = waits::is_running(self.driver.instance);
+        #[cfg(not(feature = "tx-waits"))]
+        let has_waits = false;
+        has_waits
+    }
 }
 
 impl Controller for Port<'_> {
@@ -459,6 +534,18 @@ impl Controller for Port<'_> {
         Queued::Refused(canzone::Error::TxBufferIndexOutOfRange.into())
     }
 
+    fn prepare(&mut self, frame: TxFrame<'_>) -> Option<PreparedTx> {
+        if self.has_waits() {
+            return None;
+        }
+        let header = self.driver.header(frame.id, frame.mark).ok()?;
+        self.controller.prepare_transmit(header, frame.data).ok()
+    }
+
+    fn start(&mut self, prepared: PreparedTx) -> Option<TxRequest> {
+        self.controller.start_transmit(prepared).ok()
+    }
+
     fn pending(&self) -> usize {
         self.controller.tx_pending_count() as usize
     }
@@ -481,12 +568,11 @@ impl Controller for Port<'_> {
         }
     }
 
-    fn read(&self, request: &TxRequest, data: &mut [u8; DATA_LEN_MAX]) -> Option<(u32, usize)> {
-        let (header, len) = self.controller.read_tx_frame(request, data).ok()?;
-        match header.id {
-            Id::Extended(id) => Some((id.as_raw(), len)),
-            Id::Standard(_) => None,
-        }
+    fn read(&self, request: &TxRequest, data: &mut [u8]) -> Option<usize> {
+        let mut element = [0; DATA_LEN_MAX];
+        let (_, len) = self.controller.read_tx_frame(request, &mut element).ok()?;
+        data.get_mut(..len)?.copy_from_slice(element.get(..len)?);
+        Some(len)
     }
 
     fn take_changed(&mut self) -> bool {
@@ -506,10 +592,13 @@ trait Handler: Sync {
     fn on_change(&self, can: &McanCan);
     /// Every frame of the server went out or was dropped.
     fn is_empty(&self, can: &McanCan) -> bool;
+    /// `controller`, which was taken out of `can`, is about to go to its configuration mode.
+    fn save(&self, can: &McanCan, controller: &mut FdCan<NormalOperationMode>);
     /// The controller is in its configuration mode.
     fn forget(&self, can: &McanCan);
-    /// Drops old values, and has the task of `cx` woken for the next one.
-    fn drop_old(&self, can: &McanCan, cx: &mut Context<'_>);
+    /// Moves frames that can go, drops old values, looks after the FIFO, and has the task of `cx` woken to look again.
+    fn tend(&self, can: &McanCan, cx: &mut Context<'_>);
+    /// Restarts a controller whose FIFO is stuck.
     fn unstick(&self, can: &McanCan, cx: &mut Context<'_>);
 }
 
@@ -518,24 +607,56 @@ impl<const FRAMES: usize, const LEN: usize, A: HoldAge, const STOP_BUFFER: bool>
 {
     fn on_change(&self, can: &McanCan) {
         self.step(can, |held, port| held.on_change(port));
+        if !self.look(|held| held.is_quiet()) {
+            self.go_on(can);
+        }
     }
 
     fn is_empty(&self, can: &McanCan) -> bool {
         self.step(can, |held, port| held.is_empty(port))
     }
 
+    fn save(&self, can: &McanCan, controller: &mut FdCan<NormalOperationMode>) {
+        // each move takes one of the frames out
+        for _ in 0..FRAMES {
+            let (is_more, is_freed) = self.look(|held| {
+                let port = Port {
+                    controller: &mut *controller,
+                    driver: can,
+                    stop_buffer: held.stop_buffer,
+                };
+                held.save(port)
+            });
+            if is_freed.0 {
+                wakers(can.instance).tx.wake();
+            }
+            if !is_more {
+                break;
+            }
+        }
+    }
+
     fn forget(&self, can: &McanCan) {
         self.step(can, |held, port| held.forget(port));
     }
 
-    fn drop_old(&self, can: &McanCan, cx: &mut Context<'_>) {
+    fn tend(&self, can: &McanCan, cx: &mut Context<'_>) {
+        let is_quiet = self.look(|held| {
+            // also `None`, or the next value would seem to be waited for
+            held.looks_at = held.next_old().0;
+            held.is_quiet()
+        });
+        if is_quiet {
+            return;
+        }
+        self.unstick(can, cx);
+        self.go_on(can);
         if !A::USED {
             return;
         }
-        let next = self.step(can, |held, port| {
-            let ((next, _), is_freed) = held.drop_old(port);
-            held.looks_at = next;
-            (next, is_freed)
+        let next = self.look(|held| {
+            held.looks_at = held.next_old().0;
+            held.looks_at
         });
         if let Some(next) = next {
             wake_at(embassy_instant(next), cx);
@@ -543,6 +664,9 @@ impl<const FRAMES: usize, const LEN: usize, A: HoldAge, const STOP_BUFFER: bool>
     }
 
     fn unstick(&self, can: &McanCan, cx: &mut Context<'_>) {
+        if self.look(|held| held.is_fifo_fine()) {
+            return;
+        }
         let now = embassy_time::Instant::now();
         match self.step(can, |held, port| held.stuck(port, now)) {
             Stuck::No => {}
@@ -585,16 +709,18 @@ pub(crate) fn on_change(instance: FdCanInstance) {
 
 /// With each poll of the receive half.
 pub(crate) fn tend(instance: FdCanInstance, cx: &mut Context<'_>) {
-    with_hold(instance, |can, hold| {
-        hold.unstick(can, cx);
-        hold.drop_old(can, cx);
-    });
+    with_hold(instance, |can, hold| hold.tend(can, cx));
 }
 
 pub(crate) fn is_empty(instance: FdCanInstance) -> bool {
     let mut is_empty = true;
     with_hold(instance, |can, hold| is_empty = hold.is_empty(can));
     is_empty
+}
+
+/// Reads the frames that were taken back out of `controller`, before it goes to its configuration mode.
+pub(crate) fn save(instance: FdCanInstance, controller: &mut FdCan<NormalOperationMode>) {
+    with_hold(instance, |can, hold| hold.save(can, controller));
 }
 
 /// The controller is in its configuration mode.
@@ -700,7 +826,7 @@ impl McanCan {
 ///
 /// Copies are handles of one controller: one for the server's `CanSink` or the `RedundantCan`, one for the interrupt of
 /// the schedule, one for an interrupt that sends a stop. None of the calls of [CanHold], [CanStop] and [CanQueue] waits, so
-/// an interrupt of every priority can make them. Each is one critical section.
+/// an interrupt of every priority can make them. Each takes critical sections that copy one frame at most.
 pub struct McanHeldTx<
     const FRAMES: usize,
     const LEN: usize,
@@ -739,10 +865,8 @@ impl<const FRAMES: usize, const LEN: usize, A: HoldAge, const STOP_BUFFER: bool>
     /// Drops the values that are too old now, and says when the next one is. The server's task does it by itself, but as
     /// late as a handler keeps it busy. A firmware that needs it on time calls this in an interrupt of its own then.
     pub fn drop_old(&self) -> Option<Instant> {
-        self.hold.step(self.can, |held, port| {
-            let ((next, _), is_freed) = held.drop_old(port);
-            (next, is_freed)
-        })
+        self.hold.go_on(self.can);
+        self.hold.look(|held| held.next_old().0)
     }
 
     /// How often the controller was restarted because its TX FIFO wasn't empty after all frames were taken back, since
@@ -758,9 +882,9 @@ impl<const FRAMES: usize, const LEN: usize, A: HoldAge, const STOP_BUFFER: bool>
     }
 
     /// Frames that the controller refused because it can never send them, since the start. [CanTx::send] and
-    /// [CanStop::send_stop] tell it for a frame that goes to the controller at once. One that was held or a slot is
-    /// dropped in an interrupt, and only this count tells it. It stays 0 unless the message RAM layout has no TX FIFO, or
-    /// the buffer for the stop is one of another controller.
+    /// [CanStop::send_stop] tell it for a frame that goes to the controller at once. One that was held, a slot, or a stop
+    /// with [Buses::Several] is dropped later, and only this count tells it. It stays 0 unless the message RAM layout has
+    /// no TX FIFO, or the buffer for the stop is one of another controller.
     pub fn refused(&self) -> u32 {
         (self.hold.held).lock(|held| held.borrow().places.refusals.count())
     }
@@ -796,7 +920,15 @@ impl<const FRAMES: usize, const LEN: usize, A: HoldAge, const STOP_BUFFER: bool>
 
     /// Without the controller.
     fn with_hold<T>(&self, f: impl FnOnce(&mut Hold<FRAMES, LEN, A>) -> T) -> T {
-        (self.hold.held).lock(|held| f(&mut held.borrow_mut().hold))
+        self.hold.look(|held| f(&mut held.hold))
+    }
+
+    /// Moves the frames that can go, for a caller that nobody stands above. With [Buses::Several] that is the
+    /// `RedundantCan`: it calls this half in a critical section, which a loop would make longer.
+    fn go_on_alone(&self) {
+        if !self.hold.look(|held| held.drops_at_bus_off) {
+            self.hold.go_on(self.can);
+        }
     }
 
     /// [Hold] takes no longer frame, and the controller no other length.
@@ -810,6 +942,10 @@ impl<const FRAMES: usize, const LEN: usize, A: HoldAge, const STOP_BUFFER: bool>
 
     /// Queues a frame that was checked, false when it has to wait.
     fn queue(&self, frame: TxFrame<'_>) -> Result<bool, Error> {
+        if self.with_hold(|hold| !hold.is_free()) {
+            // the frames that were held go first
+            self.go_on_alone();
+        }
         let is_queued = (self.hold).step(self.can, |held, port| held.try_send(port, frame))?;
         if is_queued {
             self.set_timer();
@@ -822,17 +958,14 @@ impl<const FRAMES: usize, const LEN: usize, A: HoldAge, const STOP_BUFFER: bool>
         if !A::USED {
             return;
         }
-        let is_earlier = self.hold.step(self.can, |held, port| {
-            let ((_, is_earlier), is_freed) = held.drop_old(port);
-            (is_earlier, is_freed)
-        });
+        let (_, is_earlier) = self.hold.look(|held| held.next_old());
         if is_earlier {
             wakers(self.can.instance).rx.wake();
         }
     }
 }
 
-/// The interrupt of a schedule.
+/// The interrupt of a schedule. After each step it calls [go_on](CanHold::go_on) until that returns false.
 impl<const FRAMES: usize, const LEN: usize, A: HoldAge, const STOP_BUFFER: bool> CanHold
     for McanHeldTx<FRAMES, LEN, A, STOP_BUFFER>
 {
@@ -840,8 +973,26 @@ impl<const FRAMES: usize, const LEN: usize, A: HoldAge, const STOP_BUFFER: bool>
         self.change(|hold, fifo| hold.hold(fifo));
     }
 
-    fn drop_held(&mut self, is: impl FnMut(TxFrame<'_>) -> bool) {
-        self.change(|hold, fifo| hold.drop_held(fifo, is));
+    fn go_on(&mut self) -> bool {
+        self.hold.step(self.can, |held, port| held.go_on(port))
+    }
+
+    fn drop_held(&mut self, is: impl FnMut(TxFrame<'_>) -> bool) -> bool {
+        self.change(|hold, fifo| hold.drop_held(fifo, is))
+    }
+
+    /// [go_on](CanHold::go_on) then writes the frame into the TX FIFO, again when a stop took its element. With
+    /// `McanCan::with_tx_waits` the frame is written in its slot instead: the numbers that tell the waits apart are given
+    /// as the frames are queued.
+    fn prepare_slot(&mut self, frame: TxFrame<'_>) {
+        (self.hold).step(self.can, |held, port| held.prepare_slot(port, frame));
+    }
+
+    /// One register write starts the frame. When nothing was prepared, it is sent as with [send_slot](Self::send_slot).
+    fn start_slot(&mut self, frame: TxFrame<'_>) {
+        if !(self.hold).step(self.can, |held, port| held.start_slot(port)) {
+            self.send_slot(frame);
+        }
     }
 
     /// A frame that the controller can't send counts as dropped.
@@ -875,7 +1026,17 @@ impl<const FRAMES: usize, const LEN: usize, A: HoldAge, const STOP_BUFFER: bool>
         if self.check(frame.id, frame.data).is_err() {
             return false;
         }
-        (self.hold).step(self.can, |held, port| held.send_stop(port, frame))
+        // what refuses one stop refuses all, so it doesn't matter whose it is
+        let refused = || self.hold.look(|held| held.places.refusals.stops());
+        let refused_before = refused();
+        let is_kept = (self.hold).step(self.can, |held, port| held.send_stop(port, frame));
+        self.go_on_alone();
+        is_kept && refused() == refused_before
+    }
+
+    /// With [Buses::One] the calls that need it do it by themselves.
+    fn move_one(&mut self) -> bool {
+        self.go_on()
     }
 
     fn stop(&mut self) -> StopState {
@@ -884,6 +1045,7 @@ impl<const FRAMES: usize, const LEN: usize, A: HoldAge, const STOP_BUFFER: bool>
 
     fn drop_stop(&mut self) {
         self.change(|hold, fifo| hold.drop_stop(fifo));
+        self.go_on_alone();
     }
 }
 

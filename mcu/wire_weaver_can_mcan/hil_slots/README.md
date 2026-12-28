@@ -108,6 +108,10 @@ RM0468 Rev 3 names a timestamp input for FDCAN1 of the STM32H725 only. The firmw
 
 A step of the shared time, for example after a reset of the board that gives the time, makes single values far off the table. Start the times again with `r` after it.
 
+The values are measured 1 ms before the frame of the first slot is prepared, in a task below the interrupts of the CAN bus. When these take longer than that, the slot stays empty and goes out on no bus. Each second, `wake-up to values` tells how long the task took, and `too late for the first slot` how often it took too long. The totals count the empty slots as `empty`.
+
+`dropped` also counts every slot from before another board is on the bus, as nobody acknowledges those.
+
 ## Results
 
 Both boards were on one bus at 500 kbit/s and 2 Mbit/s with the bus full. `SlotStart` had a `wake_ahead` of 40 µs, and a

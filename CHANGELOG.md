@@ -15,6 +15,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 - STM32G0 and H7 firmware holds CAN frames back for a schedule, sends stops first, drops old values (TR-51, TR-53, TR-54). See `wire_weaver_can_mcan`.
 - A CAN frame of priority 7 can call a function of STM32 firmware in an interrupt (TR-52). See `wire_weaver_can_mcan`.
 - On a bus with such a stop function, all nodes and hosts need a version after 0.27.2 (TR-52).
+- A node on several CAN buses sends its slots on all of them and counts what became of each (CBUS-23). See `ww_device`.
 - A node sends values in the slots of its bus's schedule, so far simulated (CBUS-23). See `ww_device`.
 - A bus API declares a time-triggered schedule, and firmware gets its slots in a `const` (CBUS-23). See `ww_can_schedule`, `wire_weaver_core`.
 - A CAN node can hold its waiting frames back for a schedule, so far on the simulated bus (TR-51).

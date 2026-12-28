@@ -30,11 +30,11 @@ pub async fn run(test: impl Future<Output = ()>) {
     tokio::task::LocalSet::new().run_until(test).await;
 }
 
-pub fn us(us: u64) -> Duration {
+pub const fn us(us: u64) -> Duration {
     Duration::from_micros(us)
 }
 
-pub fn ms(ms: u64) -> Duration {
+pub const fn ms(ms: u64) -> Duration {
     Duration::from_millis(ms)
 }
 

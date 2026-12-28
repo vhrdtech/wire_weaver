@@ -8,12 +8,13 @@ use std::time::Duration;
 use tokio::sync::Notify;
 use ww_device::Clock;
 use ww_device::Instant;
+use ww_device::blocking::LimitWait;
 use ww_device::can::age::{Age, MaxAge, NoAge};
 use ww_device::can::hold::{
     CanHold, CanStop, Hold, Outcome, Place, SlotCounts, SlotNumbers, StopCount, StopState,
     TakeBack, TxFrame,
 };
-use ww_device::can::{CanQueue, CanQueueState, CanTx, TxStamp};
+use ww_device::can::{BlockingCanTx, CanQueue, CanQueueState, CanTx, TxStamp};
 
 use crate::node;
 use crate::{Crystal, Driver, ErrorState, SendError};
@@ -426,7 +427,7 @@ impl<const STOP_BUFFER: bool, A: Age> CanTx for HoldDriver<STOP_BUFFER, A> {
     ///
     /// `id` is wider than 29 bits, or `data` is longer than the bus's form allows or not a DLC length.
     async fn send(&mut self, id: u32, data: &[u8], mark: Option<u8>) -> Result<(), SendError> {
-        self.send_frame(id, data, mark, false).await
+        CanTx::send_frame(self, id, data, mark, false).await
     }
 
     /// [Self::send]. A value that is too old before there is room is dropped.
@@ -468,6 +469,60 @@ impl<const STOP_BUFFER: bool, A: Age> CanTx for HoldDriver<STOP_BUFFER, A> {
 
     fn take_tx_stamp(&mut self) -> Option<TxStamp> {
         CanTx::take_tx_stamp(&mut self.driver)
+    }
+}
+
+/// For a blocking server, as [Driver]'s: the simulated time stands still while it runs, so a node without room fails the
+/// write at once.
+impl<const STOP_BUFFER: bool, A: Age> BlockingCanTx for HoldDriver<STOP_BUFFER, A> {
+    type Error = SendError;
+    const IS_SCHEDULED: bool = true;
+    const DROPS_OLD: bool = A::USED;
+
+    /// Sends a frame with the 29-bit `id`, or fails with [SendError::Full]. During a hold it is kept.
+    ///
+    /// # Panics
+    ///
+    /// As [CanTx::send] does.
+    fn send(&mut self, id: u32, data: &[u8], mark: Option<u8>) -> Result<(), SendError> {
+        BlockingCanTx::send_frame(self, id, data, mark, false)
+    }
+
+    /// Fine too for a value that is too old and finds no room: it is dropped.
+    fn send_frame(
+        &mut self,
+        id: u32,
+        data: &[u8],
+        mark: Option<u8>,
+        is_value: bool,
+    ) -> Result<(), SendError> {
+        self.next_is_value(is_value);
+        if self.queue(TxFrame { id, data, mark }) || self.drop_if_old() {
+            Ok(())
+        } else {
+            Err(SendError::Full)
+        }
+    }
+
+    fn set_age(&mut self, age: Duration) {
+        CanTx::set_age(self, age);
+    }
+
+    fn stamps_tx(&self) -> bool {
+        CanTx::stamps_tx(self)
+    }
+
+    fn take_tx_stamp(&mut self) -> Option<TxStamp> {
+        CanTx::take_tx_stamp(self)
+    }
+}
+
+impl<const STOP_BUFFER: bool, A: Age> LimitWait for HoldDriver<STOP_BUFFER, A> {
+    /// Nothing to limit: a node without room fails the write at once.
+    fn limit_wait(&mut self, _until: Option<Instant>) {}
+
+    fn now(&self) -> Option<Instant> {
+        None
     }
 }
 

@@ -24,6 +24,11 @@ pub(super) struct Wire {
 }
 
 impl Wire {
+    /// From now on a frame starts `micros` after its request on every bus.
+    pub(super) fn takes_on_each(&self, micros: u64) {
+        self.takes.set([micros; BUSES]);
+    }
+
     pub(super) fn take(&self, bus: usize) -> Option<TxStamp> {
         let mut stamps = self.stamps.get();
         let stamp = stamps[bus].take();

@@ -569,6 +569,9 @@ fn an_interrupt_ahead_of_its_slot_waits_for_the_start() {
             ..rig
         };
         rig.reads.set(1);
+        // on a bus that takes less, the servo would step back after the first slot
+        #[cfg(feature = "slot-servo")]
+        rig.controllers.wire.takes_on_each(start_ahead.into());
         rig.angle.set(0x0101, at(EVERY));
         rig.kept.set(0x0202, at(EVERY));
         let did = rig.run(2 * EVERY - 10, late).into_iter();

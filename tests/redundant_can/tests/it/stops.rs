@@ -15,7 +15,7 @@ use ww_device::can::mutex::NoopRawMutex;
 use ww_device::can::redundant::{RedundantCan, Slots};
 use ww_framer::can::CanHeadBits;
 use ww_link::CanId;
-use ww_link::can::{ALL, CanNodeId};
+use ww_link::can::ALL;
 
 use crate::station::{WINDOW, World, ms, run};
 

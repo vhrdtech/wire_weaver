@@ -241,6 +241,9 @@ An ordinary frame that finds no room is dropped and counted, and `McanCan::rx_lo
 Make `URGENT` large enough for the slots of one cycle that the node receives. With 0, those frames wait among the others,
 and frames that find no room stay in the controller until there is some.
 
+When the urgent places are full, a new slot value or time sync replaces the oldest one of its sender, or else the oldest
+one. The dropped frame counts as lost, and no stop is replaced.
+
 The node therefore tells each host how many frames of requests it has room for, in `LinkConfig::rx_frames`. The host
 counts the frames of its requests in flight and holds back a request that doesn't fit until an earlier one is
 answered or times out. A request longer than the whole room goes alone. The requests held back go out by priority.

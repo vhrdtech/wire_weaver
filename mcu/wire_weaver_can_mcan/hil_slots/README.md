@@ -89,6 +89,18 @@ A step of the shared time, for example after a reset of the B135B, makes single 
 
 ## Results
 
-The first run was at 500 kbit/s and 2 Mbit/s with full load and stops. No frame was lost, repeated or reordered, and no bus-off came. Every slot was late: the own slots started 158 to 250 µs after their time on the B129A and 87 to 263 µs on the B135B. A stop took up to 555 µs to its function. The values were still set in the executor of the server then, which left 330 of 843 slots empty on the B129A.
+Both boards were on one bus at 500 kbit/s and 2 Mbit/s with the bus full. `SlotStart` had a `wake_ahead` of 40 µs, and a
+`start_ahead` of 12 µs on the B129A and 7 µs on the B135B. To find the `start_ahead` of a board, run with 0 first and
+take the smallest distance between a frame and its slot.
 
-The second run had the values in an interrupt, and critical sections that move one frame at most. It took 40 s at full load. At most 1 slot was empty, and nothing was repeated. The longest section got shorter: 160 µs instead of 543 µs on the B129A, and 187 µs instead of 668 µs on the B135B. The ordinary traffic filled the RX queue of the B129A, which lost 12274 frames, 2107 of the 6000 slot values of the other board among them. The slot timer came up to 515 µs late there, and 7 of 335 stops took 360 to 723 µs to their function. Slots have places of their own in the queue since then.
+| Result | B129A, STM32G0B1 at 64 MHz | B135B, STM32H725 at 128 MHz |
+|---|---|---|
+| Slots that start 0 to 4 µs after their time, with `SlotStart` | 94 % | 99 % |
+| The other slots, behind a frame or a stop on the bus | up to 0.5 ms late | up to 0.5 ms late |
+| Start of the slots without `SlotStart` | 12 to 15 µs late | 7 to 11 µs late |
+| Stop to function at 500 kbit/s and 2 Mbit/s, 147 µs of it the frame | 171 to 225 µs | 165 to 214 µs |
+| Stop to function at 1 Mbit/s and 4 Mbit/s | 95 to 149 µs | 89 to 130 µs |
+
+After a short of 20 to 80 ms, the slots were back within 9 to 39 ms.
+
+An STM32G0B1 at 64 MHz can't read every ordinary frame of a full bus.

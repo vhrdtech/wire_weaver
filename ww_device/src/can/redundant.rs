@@ -1457,6 +1457,8 @@ where
     /// to pass on. With only frames after a gap it is the one that no other bus has a frame before ([goes_before]). Those
     /// that brought nothing have nothing that could go before it.
     ///
+    /// A stop or a slot passes the ordinary frames of the other buses ([Self::urgent_rank]).
+    ///
     /// A bus whose frame is far ahead of another one's waits until that got there, or the frames of the bus behind would
     /// come too late. Its stops and slots don't wait: such a frame is read into `buf`.
     fn next(
@@ -1480,13 +1482,19 @@ where
                 *oldest = Some(oldest.map_or(at.latest, |oldest| oldest.min(at.latest)));
             }
         }
+        let only = self.urgent_rank();
         let mut next: Option<Next<S>> = None;
         let mut bus = self.turn;
         for _ in 0..BUSES {
-            if let Some((copy, at)) = self.slots[bus].copy(bus) {
+            if let Some((copy, at)) = self.slots[bus].copy(bus)
+                && only.is_none_or(|rank| rank == copy.rank())
+            {
                 let oldest = oldest.get(copy.rank()).copied().flatten();
                 if oldest.is_some_and(|oldest| self.copies.is_ahead(at, oldest)) {
-                    if let Some(urgent) = self.next_urgent(bus, cx, buf)? {
+                    // one behind a stop or a slot is later than that, not to pass before it
+                    if copy.rank() + 1 == RANKS
+                        && let Some(urgent) = self.next_urgent(bus, cx, buf)?
+                    {
                         return Ok(Some(urgent));
                     }
                 } else {
@@ -1509,6 +1517,23 @@ where
             bus = after::<BUSES>(bus);
         }
         Ok(next)
+    }
+
+    /// The rank of the stop or the slot that goes before the frames of higher ranks in all slots. None without one, and
+    /// while another bus has one behind the frame in its slot: that may be from before this one, so it has to get there
+    /// first.
+    fn urgent_rank(&mut self) -> Option<usize> {
+        let ranks = self.slots.each_ref().map(|slot| {
+            let read = slot.read.as_ref()?;
+            Some(rank(read.id, read.extended))
+        });
+        let first = ranks.iter().flatten().min().copied()?;
+        if first + 1 == RANKS {
+            return None;
+        }
+        let mut others = ranks.iter().zip(&mut self.drivers);
+        let is_behind = others.any(|(rank, driver)| *rank != Some(first) && driver.has_urgent());
+        (!is_behind).then_some(first)
     }
 
     /// The stop or the slot that `bus` has behind the frame in its slot, read into `buf`.

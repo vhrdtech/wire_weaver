@@ -27,6 +27,7 @@
 
 ### Fixed
 
+- A stop or slot that only one of several buses brought passes the ordinary frames of the others at once (TR-49).
 - A node on several buses loses no frame that only the bus behind has, also of another priority (TR-49).
 - A node on several buses loses and repeats no message when one receive queue is far behind another (TR-49).
 - A prepared slot no longer passes a second stop or an earlier slot while a stop is on the wire (TR-51).

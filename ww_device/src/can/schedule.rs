@@ -72,6 +72,10 @@
 //! more than 20 µs on a small chip. With [SlotInterrupt::with_start] the interrupt comes earlier by a fixed time and waits
 //! for the moment to start the frame.
 //!
+//! With the feature `slot-servo`, that moment sets itself: the driver tells when the frames of slots started on the wire,
+//! and the interrupt moves its start offset by that, see [SlotStart]. It needs a driver with timestamps of the frames it
+//! sends. `Schedule::start_ahead_on` tells the present value of each bus.
+//!
 //! # Several buses
 //!
 //! A node on redundant buses sends each slot on all of them, with one timer. Its [CanHold] is
@@ -114,7 +118,11 @@ pub use value::{Slot, SlotValue};
 mod clock;
 mod counts;
 mod interrupt;
+#[cfg(not(feature = "slot-servo"))]
+mod no_servo;
 mod report;
+#[cfg(feature = "slot-servo")]
+mod servo;
 mod value;
 
 /// The slots a [Schedule] has room for by default.
@@ -302,6 +310,8 @@ pub struct Schedule<const OWN: usize = OWN_DEFAULT, K: SlotCounting = NoSlotCoun
     /// The frame filled last may go out: the node has the id and the slots it had then. Beside the state, so that the
     /// start of a slot takes no critical section.
     may_start: AtomicBool,
+    #[cfg(feature = "slot-servo")]
+    starts: servo::Shown,
 }
 
 /// What [Schedule::ordinary] found.
@@ -392,6 +402,8 @@ impl<const OWN: usize, K: SlotCounting> Schedule<OWN, K> {
                 counting: K::NEW,
             })),
             may_start: AtomicBool::new(false),
+            #[cfg(feature = "slot-servo")]
+            starts: servo::Shown::new(),
         }
     }
 

@@ -1043,6 +1043,13 @@ impl<M: InterruptMutex, T: CanQueue + CanHold, C: Clock, const BUSES: usize, P: 
     CanHold for &RedundantCan<M, T, C, BUSES, P, Slots>
 {
     const BUSES: usize = BUSES;
+    #[cfg(feature = "slot-servo")]
+    const STAMPS_SLOTS: bool = T::STAMPS_SLOTS;
+
+    #[cfg(feature = "slot-servo")]
+    fn take_slot_start(&mut self, bus: usize) -> Option<TxStamp> {
+        self.with(|shared| shared.drivers.get_mut(bus)?.take_slot_start(0))
+    }
 
     fn go_on(&mut self) -> bool {
         (0..BUSES).any(|bus| self.with(|shared| shared.drivers[bus].go_on()))

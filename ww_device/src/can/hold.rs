@@ -147,6 +147,10 @@ pub(super) const fn is_slot_level(id: u32) -> bool {
     level(id) == SLOT_LEVEL
 }
 
+/// The first mark of the frames of slots. The time sync has marks up to 15.
+#[cfg(feature = "slot-servo")]
+pub const SLOT_MARKS: u8 = 0x80;
+
 /// A frame to send, see [CanTx::send](super::CanTx::send).
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
@@ -286,6 +290,20 @@ pub trait CanHold {
     /// How many buses these are, each with a controller of its own.
     const BUSES: usize = 1;
 
+    /// Whether the driver has a [take_slot_start](Self::take_slot_start). The frames of slots then come with marks from
+    /// [SLOT_MARKS] on, when the schedule has a use for that. False by default.
+    #[cfg(feature = "slot-servo")]
+    const STAMPS_SLOTS: bool = false;
+
+    /// The stamp of the newest frame that started on `bus` with a mark from [SLOT_MARKS] on, once. The driver keeps it
+    /// here, and [take_tx_stamp](super::CanTx::take_tx_stamp) gives the others only. `None` while the driver stamps no
+    /// frames. A controller has bus 0 alone.
+    #[cfg(feature = "slot-servo")]
+    fn take_slot_start(&mut self, bus: usize) -> Option<super::TxStamp> {
+        let _ = bus;
+        None
+    }
+
     /// Moves at most one frame to or from a controller, with interrupts masked for that long only. False when nothing
     /// is left that can be done now. See [Hold::go_on]. By default a step leaves nothing.
     fn go_on(&mut self) -> bool {
@@ -371,6 +389,20 @@ pub trait CanHold {
 /// the frames for all buses, and leaves the held time out when it looks for a bus that is stuck.
 impl<T: CanHold, const BUSES: usize> CanHold for [T; BUSES] {
     const BUSES: usize = BUSES * T::BUSES;
+    #[cfg(feature = "slot-servo")]
+    const STAMPS_SLOTS: bool = T::STAMPS_SLOTS;
+
+    #[cfg(feature = "slot-servo")]
+    fn take_slot_start(&mut self, bus: usize) -> Option<super::TxStamp> {
+        let mut bus = bus;
+        for controllers in self {
+            if bus < T::BUSES {
+                return controllers.take_slot_start(bus);
+            }
+            bus -= T::BUSES;
+        }
+        None
+    }
 
     fn go_on(&mut self) -> bool {
         self.iter_mut().any(T::go_on)

@@ -35,7 +35,8 @@ use ww_device::can::hold::{CanStop, SLOT_PRIORITY, TxFrame};
 use ww_device::can::mutex::NoopRawMutex;
 use ww_device::can::redundant::{BusHealth, CopyWindow, Own, RedundantCan, RedundantTx, Slots};
 use ww_device::can::schedule::{
-    Cause, EachSlot, FrameFormat, Schedule, Sending, Slot, SlotClock, SlotTimer, SlotValue,
+    Cause, EachSlot, FrameFormat, Schedule, Sending, Slot, SlotClock, SlotStart, SlotTimer,
+    SlotValue,
 };
 use ww_device::can::{CanQueue, CanRx, CanRxFrame, CanSink, CanSource, CanTx, TxStamp};
 use ww_device::chorus::BusSyncs;
@@ -75,6 +76,13 @@ const ANGLE_LEN: usize = 6;
 const VALUE_AT: usize = 4;
 /// The time of the longest frame, µs.
 const LONGEST: u64 = 452;
+/// How late an interrupt starts.
+const DELAY: Duration = us(10);
+/// The start of a slot on a board whose frames start some time after their request.
+const WAITS: SlotStart = SlotStart {
+    wake_ahead: Micros::new(30),
+    start_ahead: Micros::new(0),
+};
 /// A destination that no node has: the frames only keep the bus busy.
 const NOBODY: u8 = 62;
 
@@ -120,6 +128,9 @@ fn leaked<T>(value: T) -> &'static T {
 struct Timer {
     crystal: Crystal,
     wake: Rc<Cell<Instant>>,
+    /// How long after its request a frame starts, in µs. The simulated controller starts it at once, so this is how far
+    /// the timer is behind the crystal, which is what the interrupt sees of it.
+    lag: u64,
 }
 
 impl SlotTimer for Timer {
@@ -127,11 +138,17 @@ impl SlotTimer for Timer {
     const WAIT_MAX: Micros<u32> = Micros::new(3_000);
 
     fn now(&mut self) -> Instant {
-        self.crystal.now()
+        Instant::from_micros(self.crystal.now().as_micros() - self.lag)
     }
 
     fn wake_at(&mut self, at: Instant) {
-        self.wake.set(at);
+        self.wake
+            .set(Instant::from_micros(at.as_micros() + self.lag));
+    }
+
+    /// [on_timer] waited already: the time stands still in an interrupt.
+    fn wait_until(&mut self, at: Instant) {
+        assert!(self.now() >= at, "{at:?} is not over");
     }
 }
 
@@ -250,6 +267,8 @@ struct Setup {
     has_discovery: bool,
     /// Its firmware has no async runtime. On one bus only.
     is_blocking: bool,
+    /// The interrupt comes before its slot and waits, as the frames start so many µs after their request.
+    lag: Option<u64>,
 }
 
 impl Setup {
@@ -260,6 +279,14 @@ impl Setup {
             stamps: true,
             has_discovery: false,
             is_blocking: false,
+            lag: None,
+        }
+    }
+
+    fn slot_start(&self) -> SlotStart {
+        match self.lag {
+            Some(_) => WAITS,
+            None => SlotStart::AT_SLOT,
         }
     }
 
@@ -329,7 +356,7 @@ impl Board {
                 ..NodeConfig::default()
             });
             // an interrupt starts late, by less than `LATE_START`
-            node.set_interrupt_delay(us(10));
+            node.set_interrupt_delay(DELAY);
             node
         };
         let nodes: Vec<_> = rig.buses.iter().map(attach).collect();
@@ -374,10 +401,25 @@ impl Board {
         }
     }
 
-    fn timer(&self) -> Timer {
+    fn timer(&self, setup: &Setup) -> Timer {
         Timer {
             crystal: self.crystal.clone(),
             wake: Rc::new(Cell::new(self.crystal.now())),
+            lag: setup.lag.unwrap_or(0),
+        }
+    }
+
+    /// How long the interrupt waits for a slot, by the start offset that the schedule has now.
+    fn waits(&self, setup: &Setup) -> impl Fn() -> Duration + use<> {
+        let SlotStart {
+            wake_ahead,
+            start_ahead,
+        } = setup.slot_start();
+        let (schedule, buses) = (self.schedule, self.nodes.len());
+        move || {
+            let on = |bus| schedule.start_ahead_on(bus).unwrap_or(start_ahead);
+            let ahead = (0..buses).map(on).min().expect("a bus").get();
+            us(u64::from(wake_ahead.get() - ahead)).saturating_sub(DELAY)
         }
     }
 
@@ -405,12 +447,14 @@ impl Board {
     fn start(&mut self, setup: &Setup) {
         let driver = || self.driver(&self.nodes[0], setup.stamps);
         let hold = HoldDriver::new(driver()).in_pieces();
-        let timer = self.timer();
+        let timer = self.timer(setup);
         let wake = Rc::clone(&timer.wake);
-        let mut interrupt = self.schedule.interrupt(hold.clone(), timer);
+        let interrupt = self.schedule.interrupt(hold.clone(), timer);
+        let mut interrupt = interrupt.with_start(setup.slot_start());
         let node = self.nodes[0].clone();
         let on_interrupt = move || interrupt.on_interrupt();
-        let timer = on_timer(node, self.crystal.clone(), wake, on_interrupt);
+        let crystal = self.crystal.clone();
+        let timer = on_timer(node, crystal, wake, self.waits(setup), on_interrupt);
         let (parts, rx) = (self.parts(setup), self.listener(driver()));
         let server = match setup.is_blocking {
             true => spawn_local(serve_blocking(parts, hold.clone(), rx)),
@@ -436,12 +480,14 @@ impl Board {
         .with_slots()
         .with_own_bytes(syncs);
         let can: &'static Can<BUSES> = leaked(can);
-        let timer = self.timer();
+        let timer = self.timer(setup);
         let wake = Rc::clone(&timer.wake);
-        let mut interrupt = self.schedule.interrupt(can, timer);
+        let interrupt = self.schedule.interrupt(can, timer);
+        let mut interrupt = interrupt.with_start(setup.slot_start());
         let node = self.nodes[0].clone();
         let on_interrupt = move || interrupt.on_interrupt();
-        let timer = on_timer(node, self.crystal.clone(), wake, on_interrupt);
+        let crystal = self.crystal.clone();
+        let timer = on_timer(node, crystal, wake, self.waits(setup), on_interrupt);
         let (tx, rx) = can.split::<_, 63, FRAME>(drivers());
         // the transmit half alone is used
         let (other_tx, _) = can.split::<_, 63, FRAME>(drivers());
@@ -555,16 +601,18 @@ fn micros(at: Duration) -> u64 {
     u64::try_from(at.as_micros()).expect("a short test")
 }
 
-/// The interrupt of the timer, late by the node's interrupt delay.
+/// The interrupt of the timer, late by the node's interrupt delay, and `waits` more for the slot it may be for.
 async fn on_timer(
     node: SimNode,
     crystal: Crystal,
     wake: Rc<Cell<Instant>>,
+    waits: impl Fn() -> Duration,
     mut on_interrupt: impl FnMut(),
 ) {
     loop {
         crystal.wait_until(wake.get()).await;
         node.interrupt().await;
+        crystal.wait_until(crystal.now() + waits()).await;
         on_interrupt();
     }
 }
@@ -1786,3 +1834,5 @@ on_buses! {
     a_server_that_was_busy_for_many_cycles_loses_nothing: two = 2, three = 3;
     a_node_out_of_its_slots_gets_no_frame_twice: two = 2, three = 3;
 }
+
+mod servo;

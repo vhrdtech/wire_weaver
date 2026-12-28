@@ -15,6 +15,9 @@ use super::*;
 use crate::can::hold::{SlotCounts, TxFrame};
 use wire_weaver::Priority;
 
+#[cfg(feature = "slot-servo")]
+mod servo;
+
 /// UTC when the node's clock showed 0, the start of a cycle.
 const EPOCH: u64 = 1_798_000_000_000_000;
 const EVERY: u64 = 10_000;
@@ -101,6 +104,9 @@ struct Controllers {
     prepares: Cell<u64>,
     /// When a frame was prepared, with the first byte of its value
     prepared: RefCell<Vec<(u64, u8)>>,
+    /// The frames of slots on the wire
+    #[cfg(feature = "slot-servo")]
+    wire: servo::Wire,
 }
 
 impl Controllers {
@@ -161,6 +167,13 @@ impl Can {
 
 impl CanHold for Can {
     const BUSES: usize = BUSES;
+    #[cfg(feature = "slot-servo")]
+    const STAMPS_SLOTS: bool = true;
+
+    #[cfg(feature = "slot-servo")]
+    fn take_slot_start(&mut self, bus: usize) -> Option<crate::can::TxStamp> {
+        self.controllers.wire.take(bus)
+    }
 
     fn hold(&mut self) {
         self.did(Did::Hold);
@@ -183,11 +196,15 @@ impl CanHold for Can {
 
     fn start_slot_on_each(&mut self, frame: TxFrame<'_>, mut started: impl FnMut(usize)) {
         let Some(requests) = self.controllers.requests.get() else {
+            #[cfg(feature = "slot-servo")]
+            (0..BUSES).for_each(|bus| self.starts(bus, frame));
             self.start_slot(frame);
             return (0..BUSES).for_each(started);
         };
         for (bus, takes) in requests.into_iter().enumerate() {
             self.now.set(self.now.get() + takes);
+            #[cfg(feature = "slot-servo")]
+            self.starts(bus, frame);
             started(bus);
         }
         self.start_slot(frame);
@@ -318,6 +335,8 @@ impl<K: SlotCounting> Rig<K> {
             requests: Cell::new(None),
             prepares: Cell::new(0),
             prepared: RefCell::default(),
+            #[cfg(feature = "slot-servo")]
+            wire: servo::Wire::default(),
         });
         let can = Can {
             now: Rc::clone(&now),

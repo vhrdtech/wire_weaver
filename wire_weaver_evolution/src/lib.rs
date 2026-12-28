@@ -1798,6 +1798,38 @@ impl<'a> Checker<'a> {
                 .push(format!("sync point `{}` added", added.ident));
         }
         self.compare_liveliness(old, new);
+        self.compare_schedule(old, new);
+    }
+
+    /// The schedule of a bus (CBUS-23): each node computes the slots from its own version, so with any difference two
+    /// nodes send at the same time. Adding or removing it breaks too: nodes without it send in the others' slots.
+    fn compare_schedule(&mut self, old: &BusApiOwned, new: &BusApiOwned) {
+        let (old, new) = match (&old.schedule, &new.schedule) {
+            (None, None) => return,
+            (None, Some(new)) => {
+                return self.breaks(Rule::Bus, format!("bus schedule `{}` added", new.ident));
+            }
+            (Some(old), None) => {
+                return self.breaks(Rule::Bus, format!("bus schedule `{}` removed", old.ident));
+            }
+            (Some(old), Some(new)) => (old, new),
+        };
+        let path = format!("bus schedule `{}`", old.ident);
+        if old.ident != new.ident {
+            self.breaks(Rule::Renamed, format!("{path} renamed to `{}`", new.ident));
+        }
+        if old.every != new.every {
+            self.breaks(
+                Rule::Bus,
+                format!("{path}: every {} -> {}", old.every, new.every),
+            );
+        }
+        if (old.nominal, old.data) != (new.nominal, new.data) {
+            self.breaks(Rule::Bus, format!("{path}: bit rates changed"));
+        }
+        if old.items != new.items {
+            self.breaks(Rule::Bus, format!("{path}: items changed"));
+        }
     }
 
     /// The periods the roles of a bus publish within (CBUS-10), by role. No message changes with them, but a node keeps

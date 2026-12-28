@@ -11,6 +11,7 @@
 
 ### Breaking
 
+- A changed, added or removed `schedule!` of a bus API is breaking (CBUS-23).
 - A removed `#[lifecycle]` or `#[safe]` value, or a hold becoming required, is breaking (API-85).
 - `Superseded::bytes` is `Superseded::definition`; `already_kept` tells that only the record beside it is new (EVO-111).
 - `#[staged]` added to a property or removed breaks: clients of the other version would not commit (API-66).

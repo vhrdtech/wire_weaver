@@ -390,3 +390,62 @@ fn frames_behind_a_slot_are_not_late() {
     assert_eq!(got, expected);
     assert!(can.health().iter().all(|bus| bus.rx.late == 0));
 }
+
+/// The first bus misses all stops and slots. Its ordinary frames have no gap.
+#[test]
+fn a_stop_that_one_bus_brings_is_the_next_frame() {
+    for priority in [Priority::HIGHEST, SLOT] {
+        for is_swapped in [false, true] {
+            let mut link = link();
+            let all: Vec<Frame> = (0..60)
+                .map(|byte| Frame {
+                    id: id(&mut link, Priority::NORMAL),
+                    byte,
+                    at: 1000 + u64::from(byte) * EVERY,
+                })
+                .collect();
+            let urgent = Frame {
+                id: id(&mut link, priority),
+                byte: SLOT_BYTE,
+                at: 1000 + 60 * EVERY,
+            };
+            let other = Queue::of(&[]);
+            let slots = other.slots.clone();
+            let mut queues = [Queue::of(&all), other];
+            if is_swapped {
+                queues.reverse();
+            }
+            let can = can::<2>();
+            let (_tx, mut rx) = can.split::<_, 63, 8>(queues);
+            let got = all_of(&mut rx, |byte| {
+                if byte == 10 {
+                    slots.borrow_mut().push_back(urgent);
+                }
+            });
+            let expected: Vec<u8> = (0..=10).chain([SLOT_BYTE]).chain(11..60).collect();
+            assert_eq!(got, expected, "{priority:?} {is_swapped}");
+        }
+    }
+}
+
+/// A bus that is far ahead with its slots waits too, and hands them out in their order.
+#[test]
+fn slots_of_a_bus_ahead_keep_their_order() {
+    let mut link = link();
+    let all: Vec<Frame> = (0..20)
+        .map(|byte| Frame {
+            id: id(&mut link, SLOT),
+            byte,
+            at: 1000 + u64::from(byte) * 1000,
+        })
+        .collect();
+    let queues = [&all[10..], &all[..]].map(|frames| {
+        let queue = Queue::of(&[]);
+        queue.slots.borrow_mut().extend(frames);
+        queue
+    });
+    let can = can::<2>();
+    let (_tx, mut rx) = can.split::<_, 63, 8>(queues);
+    assert_eq!(all_of(&mut rx, |_| {}), (0..20).collect::<Vec<_>>());
+    assert!(can.health().iter().all(|bus| bus.rx.late == 0));
+}

@@ -279,6 +279,9 @@ pub trait CanRx {
 
     /// Whether [receive](Self::receive) gives a stop or a frame of priority 6 next, at once. A driver whose queue hands them
     /// out before others implements it: with several buses they then pass a frame that has to wait for another bus.
+    ///
+    /// By default it says no. Then a stop or a slot of another bus passes the frames of this one at once, also while an
+    /// earlier one of the same sender waits here: that comes too late and is dropped, unless another bus brought it.
     fn has_urgent(&mut self) -> bool {
         false
     }

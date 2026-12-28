@@ -124,6 +124,11 @@ const fn level(id: u32) -> u8 {
     7 - (id >> 26 & 0b111) as u8
 }
 
+/// Whether the frame `id` is a stop for a [Hold].
+pub(super) const fn is_stop(id: u32) -> bool {
+    matches!(Kind::of(id), Kind::Stop)
+}
+
 /// A frame to send, see [CanTx::send](super::CanTx::send).
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]

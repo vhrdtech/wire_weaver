@@ -48,7 +48,7 @@ pub use ww_link::can::redundant::{
     CanBusHealth, CanTxHealth, CopyWindow, FirstCopy, GoOn, Majority, PassRule, Stop,
 };
 
-use super::hold::{CanHold, CanStop, SlotCounts, StopCount, StopState, TxFrame};
+use super::hold::{CanHold, CanStop, SlotCounts, StopCount, StopState, TxFrame, is_stop};
 use super::{CanQueue, CanQueueState, CanRx, CanRxFrame, CanTx, TxStamp};
 use crate::Clock;
 use crate::time::Instant;
@@ -263,6 +263,8 @@ struct Shared<T, const BUSES: usize, S> {
     /// How often the window changed, and when it last did.
     changes: u16,
     changed_at: Instant,
+    /// A stop may wait on a bus. While none does, [Self::look] asks no driver about one, in a time without interrupts.
+    may_have_stop: bool,
     /// Of a schedule. The [CopySender] goes by its time without the blocks, everything else here by the clock.
     slots: S,
 }
@@ -292,8 +294,11 @@ impl<T: CanQueue, const BUSES: usize, S: MaybeSlots> Shared<T, BUSES, S> {
                 }
             }
         }
-        if T::KEEPS_STOP && self.limit_stops(now) {
-            self.look_soon(now);
+        if T::KEEPS_STOP && self.may_have_stop {
+            self.may_have_stop = self.limit_stops(now);
+            if self.may_have_stop {
+                self.look_soon(now);
+            }
         }
         states
     }
@@ -385,6 +390,7 @@ impl<T: CanQueue, const BUSES: usize, S: MaybeSlots> Shared<T, BUSES, S> {
                     Ok(false) => return false,
                     Ok(true) => {
                         self.sender.queued(bus);
+                        self.may_have_stop |= T::KEEPS_STOP && is_stop(sending.id);
                         sending.is_taken = true;
                         self.look_soon(now);
                     }
@@ -448,6 +454,7 @@ impl<M: RawMutex, T: CanQueue, C: Clock, const BUSES: usize> RedundantCan<M, T, 
                 waker: WakerRegistration::new(),
                 changes: 0,
                 changed_at: Instant::from_micros(0),
+                may_have_stop: false,
                 slots: (),
             })),
             clock,
@@ -497,6 +504,7 @@ impl<M: RawMutex, T: CanQueue, C: Clock, const BUSES: usize, P: MaybeOwn<BUSES>>
                 waker: shared.waker,
                 changes: shared.changes,
                 changed_at: shared.changed_at,
+                may_have_stop: shared.may_have_stop,
                 slots: Slots::new(),
             })),
             clock: self.clock,
@@ -842,6 +850,7 @@ impl<
         self.with(|shared| {
             // tells each bus what the others delivered: the same stop after that is a new one
             shared.limit_stops(now);
+            shared.may_have_stop = true;
             let drivers = &mut shared.drivers;
             let delivered = match S::USED {
                 true => {

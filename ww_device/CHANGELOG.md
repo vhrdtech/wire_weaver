@@ -4,6 +4,7 @@
 
 ### Changed
 
+- `RedundantCan` locks its drivers for one bus at a time when it sends a stop: shorter critical sections (TR-53).
 - `CanHold::go_on_all`: a slot on several buses is prepared sooner, as no bus that is done is asked again (CBUS-23).
 - A slot is requested on every bus before the bookkeeping of any: the second bus starts sooner after the first (CBUS-23).
 - `SlotStats::late` goes by the start on each bus; `Schedule::late_on` counts the late frames of each (CBUS-23).

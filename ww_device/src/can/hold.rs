@@ -546,6 +546,12 @@ impl StopCount {
         other.0.wrapping_sub(self.0) & (COUNT_MASK as u8) < 32
     }
 
+    /// A bit for each count.
+    #[cfg(feature = "redundant")]
+    pub(super) const fn bit(self) -> u64 {
+        1 << self.0
+    }
+
     /// The later one of two.
     #[must_use]
     pub const fn latest(self, other: Self) -> Self {
@@ -593,6 +599,21 @@ impl SlotNumbers {
             _ => return true,
         };
         u32::from(next) == ((id & COUNT_MASK) + 1) & COUNT_MASK
+    }
+
+    /// The count of `id` was used up for a frame that no bus took: the next one of its level gets it, unless a frame got
+    /// a later one meanwhile.
+    #[cfg(feature = "redundant")]
+    pub(super) fn give_back(&mut self, id: u32) {
+        if !self.is_last(id) {
+            return;
+        }
+        let count = (id & COUNT_MASK) as u8;
+        match level(id) {
+            SLOT_LEVEL => self.slots = count,
+            STOP_LEVEL => self.stops = count,
+            _ => {}
+        }
     }
 
     /// Whether two identifiers differ in their count alone, or not at all.

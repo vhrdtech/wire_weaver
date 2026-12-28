@@ -29,8 +29,9 @@
 //! - **Old values** are dropped on each bus by itself, with drivers that do so ([CanTx::DROPS_OLD]).
 //! - **Another bit rate** needs another window: [RedundantCan::set_window].
 //! - **Short locks.** A sender locks the drivers for each bus by itself, so interrupts aren't masked for more than one
-//!   frame. In between, some buses have the frame and the others don't yet, as when those have no room. A slot that is
-//!   prepared then has a later count than a sync that is on its way, which isn't sent on the other buses any more.
+//!   frame, and so does a stop. In between, some buses have the frame and the others don't yet, as when those have no room.
+//!   A slot that is prepared then has a later count than a sync that is on its way, which isn't sent on the other buses any
+//!   more. Two stops go out in one order on every bus.
 //! - **Slots.** With [RedundantCan::with_slots], `&RedundantCan` is the [CanHold] of a schedule: a slot goes out on every
 //!   bus, and a block holds the frames on all of them. See [slots].
 
@@ -45,6 +46,7 @@ use embassy_futures::select::{Either, select, select_array};
 use embassy_sync::blocking_mutex::Mutex;
 use embassy_sync::blocking_mutex::raw::{CriticalSectionRawMutex, NoopRawMutex, RawMutex};
 use embassy_sync::waitqueue::WakerRegistration;
+use ww_link::can::FD_FRAME_LEN;
 use ww_link::can::redundant::{
     Arrival, CameAt, CopyFrame, CopyMatcher, CopySender, FoundCopy, Offer, RANKS,
 };
@@ -57,8 +59,8 @@ use super::{CanQueue, CanQueueState, CanRx, CanRxFrame, CanTx, TxStamp};
 use crate::Clock;
 use crate::time::Instant;
 
-use slots::MaybeSlots;
 pub use slots::Slots;
+use slots::{MaybeSlots, StopCopy};
 
 pub mod slots;
 
@@ -271,8 +273,23 @@ struct Shared<T, const BUSES: usize, S> {
     looks: u16,
     /// A stop may wait on a bus. While none does, [Self::look] asks no driver about one, in a time without interrupts.
     may_have_stop: bool,
+    /// The stop that was sent last. Whoever sends another one while buses are still to get it does that first: all of them
+    /// have the stops in one order.
+    stop: Option<NotedStop>,
+    /// A bit for each count: a bus didn't take the last stop with it.
+    refused_stops: u64,
     /// Of a schedule. The [CopySender] goes by its time without the blocks, everything else here by the clock.
     slots: S,
+}
+
+/// A stop on its way to all buses.
+struct NotedStop {
+    copy: StopCopy,
+    mark: Option<u8>,
+    /// A bit per bus that is still to get it.
+    open: u8,
+    /// A bus has it.
+    is_taken: bool,
 }
 
 /// The state of each queue after [Shared::look].
@@ -327,18 +344,58 @@ impl<T: CanQueue, const BUSES: usize, S: MaybeSlots> Shared<T, BUSES, S> {
 
     /// Gives up the stops that another bus delivered a window ago. Whether one still waits.
     fn limit_stops(&mut self, now: Instant) -> bool {
-        let window = self.sender.window().sender();
         let delivered = self
             .drivers
             .each_mut()
             .map(|driver| driver.delivered_stop());
         let mut waits = false;
-        for (bus, driver) in self.drivers.iter_mut().enumerate() {
-            let others = delivered.iter().enumerate();
-            let others = others.filter_map(|(other, last)| last.filter(|_| other != bus));
-            waits |= driver.limit_stops(others.reduce(StopCount::latest), now, window);
+        for bus in 0..BUSES {
+            waits |= self.limit_stops_on(bus, &delivered, now);
         }
         waits
+    }
+
+    /// [Self::limit_stops] for one bus, with the last stop that each of them delivered.
+    fn limit_stops_on(
+        &mut self,
+        bus: usize,
+        delivered: &[Option<StopCount>; BUSES],
+        now: Instant,
+    ) -> bool {
+        let window = self.sender.window().sender();
+        let others = delivered.iter().enumerate();
+        let others = others.filter_map(|(other, last)| last.filter(|_| other != bus));
+        self.drivers[bus].limit_stops(others.reduce(StopCount::latest), now, window)
+    }
+
+    /// The buses that are still to get the stop, a bit for each.
+    fn open_for_stop(&self) -> u8 {
+        self.stop.as_ref().map_or(0, |stop| stop.open)
+    }
+
+    /// Notes a stop for every bus, and gives its identifier. `None` while buses are still to get the one before.
+    fn note_stop(&mut self, frame: TxFrame<'_>, delivered: Option<StopCount>) -> Option<u32> {
+        if self.open_for_stop() != 0 {
+            return None;
+        }
+        let id = self.slots.number_stop(frame, delivered);
+        self.refused_stops &= !StopCount::of(id).bit();
+        self.stop = Some(NotedStop {
+            copy: StopCopy::of(id, frame.data),
+            mark: frame.mark,
+            open: (0..BUSES).fold(0, |open, bus| open | 1 << bus),
+            is_taken: false,
+        });
+        Some(id)
+    }
+
+    /// Whether every bus took the stop that got `id`. Those after it may have been sent meanwhile.
+    fn is_stop_sent(&mut self, id: u32) -> bool {
+        let is_untaken = |stop: &NotedStop| stop.copy.id() == id && !stop.is_taken;
+        if self.stop.as_ref().is_some_and(is_untaken) {
+            self.slots.stop_refused(id);
+        }
+        self.refused_stops & StopCount::of(id).bit() == 0
     }
 
     /// A frame waits from now on: there is a time to look again.
@@ -407,6 +464,28 @@ impl<T: CanQueue, const BUSES: usize, S: MaybeSlots> Shared<T, BUSES, S> {
     }
 }
 
+impl<T: CanQueue + CanStop, const BUSES: usize, S: MaybeSlots> Shared<T, BUSES, S> {
+    /// Gives the noted stop to the driver of `bus`, unless that was done meanwhile.
+    fn put_stop(&mut self, bus: usize, now: Instant) {
+        let Some(stop) = &mut self.stop else {
+            return;
+        };
+        if stop.open & 1 << bus == 0 {
+            return;
+        }
+        stop.open &= !(1 << bus);
+        let frame = stop.copy.frame(stop.mark);
+        if !self.drivers[bus].send_stop(frame) {
+            self.refused_stops |= StopCount::of(frame.id).bit();
+        } else if !stop.is_taken {
+            self.slots.stop_taken(frame.id, frame.data);
+            stop.is_taken = true;
+        }
+        self.may_have_stop = true;
+        self.look_soon(now);
+    }
+}
+
 /// A frame on its way to all buses.
 struct Sending<'f, E, O, S: MaybeSlots> {
     id: u32,
@@ -458,6 +537,8 @@ impl<M: RawMutex, T: CanQueue, C: Clock, const BUSES: usize> RedundantCan<M, T, 
                 changed_at: Instant::from_micros(0),
                 looks: 0,
                 may_have_stop: false,
+                stop: None,
+                refused_stops: 0,
                 slots: (),
             })),
             clock,
@@ -509,6 +590,8 @@ impl<M: RawMutex, T: CanQueue, C: Clock, const BUSES: usize, P: MaybeOwn<BUSES>>
                 changed_at: shared.changed_at,
                 looks: shared.looks,
                 may_have_stop: shared.may_have_stop,
+                stop: shared.stop,
+                refused_stops: shared.refused_stops,
                 slots: Slots::new(),
             })),
             clock: self.clock,
@@ -933,45 +1016,43 @@ impl<
 > CanStop for &RedundantCan<M, T, C, BUSES, P, S>
 {
     /// True when each bus has it. After a false one, the same call again leaves out those that do.
+    ///
+    /// Each step locks the drivers for one bus. A stop that an interrupt sends in between goes out after this one on every
+    /// bus, and a [drop_stop](CanStop::drop_stop) there gives this one up too.
     fn send_stop(&mut self, frame: TxFrame<'_>) -> bool {
-        let now = self.clock.now();
-        let is_sent = self.with(|shared| {
-            // tells each bus what the others delivered: the same stop after that is a new one
-            shared.limit_stops(now);
-            shared.may_have_stop = true;
-            let drivers = &mut shared.drivers;
-            let delivered = match S::USED {
-                true => {
-                    let each = drivers.iter_mut();
-                    let each = each.filter_map(|driver| driver.delivered_stop());
-                    each.reduce(StopCount::latest)
-                }
-                false => None,
-            };
-            let mut is_sent = true;
-            shared.slots.number_stop(frame, delivered, |id| {
-                let mut is_taken = false;
-                // on every bus, also after one that has no room
-                for driver in drivers {
-                    let has_it = driver.send_stop(TxFrame { id, ..frame });
-                    is_sent &= has_it;
-                    is_taken |= has_it;
-                }
-                is_taken
-            });
-            shared.look_soon(now);
-            is_sent
-        });
+        if frame.data.len() > FD_FRAME_LEN {
+            return false;
+        }
+        let mut delivered = [None; BUSES];
+        for (bus, last) in delivered.iter_mut().enumerate() {
+            *last = self.with(|shared| shared.drivers[bus].delivered_stop());
+        }
+        let last = delivered.iter().flatten().copied();
+        let last = last.reduce(StopCount::latest);
+        let id = loop {
+            // of the code that this call interrupted
+            self.put_stop(&delivered);
+            if let Some(id) = self.with(|shared| shared.note_stop(frame, last)) {
+                break id;
+            }
+        };
+        self.put_stop(&delivered);
+        let is_sent = self.with(|shared| shared.is_stop_sent(id));
         self.move_all();
         is_sent
     }
 
     fn stop(&mut self) -> StopState {
-        let states = self.with(|shared| shared.drivers.each_mut().map(|bus| bus.stop()));
-        let waits = |state: &StopState| *state != StopState::Idle;
-        if states.iter().all(waits) {
+        let (states, open) = self.with(|shared| {
+            let states = shared.drivers.each_mut().map(|bus| bus.stop());
+            (states, shared.open_for_stop())
+        });
+        // a bus that is still to get it has not sent it
+        let mut waits = (states.iter().enumerate())
+            .map(|(bus, state)| *state != StopState::Idle || open & 1 << bus != 0);
+        if waits.clone().all(|waits| waits) {
             StopState::Waiting
-        } else if states.iter().any(waits) {
+        } else if waits.any(|waits| waits) {
             StopState::SomeBuses
         } else {
             StopState::Idle
@@ -980,6 +1061,8 @@ impl<
 
     fn drop_stop(&mut self) {
         self.with(|shared| {
+            // in one step for all buses, or a stop that comes in between would be dropped on some of them
+            shared.stop = None;
             shared.drivers.iter_mut().for_each(T::drop_stop);
             shared.slots.drop_stop();
         });
@@ -996,6 +1079,26 @@ impl<
     S: MaybeSlots,
 > RedundantCan<M, T, C, BUSES, P, S>
 {
+    /// Gives the noted stop to the buses that are still to get it, with the lock taken for each step of a bus by itself.
+    /// `delivered` is the last stop that each bus delivered.
+    fn put_stop(&self, delivered: &[Option<StopCount>; BUSES]) {
+        for bus in 0..BUSES {
+            let is_open = |shared: &mut Shared<T, BUSES, S>| shared.open_for_stop() & 1 << bus != 0;
+            if !self.with(is_open) {
+                continue;
+            }
+            // an interrupt before it may have taken long
+            let now = self.clock.now();
+            self.with(|shared| {
+                if is_open(shared) {
+                    // what the others delivered: the same stop after that is a new one
+                    shared.limit_stops_on(bus, delivered, now);
+                }
+            });
+            self.with(|shared| shared.put_stop(bus, now));
+        }
+    }
+
     /// Lets every driver do what a stop left to do, one frame for each bus in turn: none waits until another one is
     /// done.
     fn move_all(&self) {

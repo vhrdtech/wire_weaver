@@ -88,17 +88,18 @@ impl Block {
     }
 }
 
-/// The last stop.
-struct LastStop {
+/// A copy of a stop.
+pub(super) struct StopCopy {
     /// With its count
     id: u32,
     data: [u8; FD_FRAME_LEN],
     len: usize,
 }
 
-impl LastStop {
-    fn of(id: u32, data: &[u8]) -> Self {
-        let mut stop = LastStop {
+impl StopCopy {
+    /// `data` is at most [FD_FRAME_LEN] long.
+    pub(super) fn of(id: u32, data: &[u8]) -> Self {
+        let mut stop = StopCopy {
             id,
             data: [0; FD_FRAME_LEN],
             len: data.len(),
@@ -107,6 +108,18 @@ impl LastStop {
             to.copy_from_slice(data);
         }
         stop
+    }
+
+    pub(super) const fn id(&self) -> u32 {
+        self.id
+    }
+
+    pub(super) fn frame(&self, mark: Option<u8>) -> TxFrame<'_> {
+        TxFrame {
+            id: self.id,
+            data: &self.data[..self.len],
+            mark,
+        }
     }
 
     /// Whether `frame` is the same stop, whatever its count is.
@@ -125,7 +138,8 @@ pub struct Slots {
     since: Option<Instant>,
     /// The identifier of the frame that waits for the start of its slot
     prepared: Option<u32>,
-    last_stop: Option<LastStop>,
+    /// The last stop that a bus took
+    last_stop: Option<StopCopy>,
 }
 
 const fn micros(time: Duration) -> u64 {
@@ -262,14 +276,15 @@ mod sealed {
         /// Whether a frame with a later count of the same level was queued since `given`.
         fn is_passed(&self, given: &Self::Given) -> bool;
 
-        /// Queues a stop on all buses at once. `queue` returns whether one took it. `delivered` is the last one that a bus
+        /// The identifier of a stop on all buses. A new count is used up by that. `delivered` is the last one that a bus
         /// delivered.
-        fn number_stop(
-            &mut self,
-            frame: TxFrame<'_>,
-            delivered: Option<StopCount>,
-            queue: impl FnOnce(u32) -> bool,
-        );
+        fn number_stop(&mut self, frame: TxFrame<'_>, delivered: Option<StopCount>) -> u32;
+
+        /// A bus took the stop that got `id`: it keeps that until a bus delivered it.
+        fn stop_taken(&mut self, id: u32, data: &[u8]);
+
+        /// No bus took the stop that got `id`.
+        fn stop_refused(&mut self, id: u32);
 
         /// Every stop that waits was given up.
         fn drop_stop(&mut self);
@@ -322,14 +337,15 @@ impl Sealed for () {
     }
 
     #[inline(always)]
-    fn number_stop(
-        &mut self,
-        frame: TxFrame<'_>,
-        _delivered: Option<StopCount>,
-        queue: impl FnOnce(u32) -> bool,
-    ) {
-        queue(frame.id);
+    fn number_stop(&mut self, frame: TxFrame<'_>, _delivered: Option<StopCount>) -> u32 {
+        frame.id
     }
+
+    #[inline(always)]
+    fn stop_taken(&mut self, _id: u32, _data: &[u8]) {}
+
+    #[inline(always)]
+    fn stop_refused(&mut self, _id: u32) {}
 
     #[inline(always)]
     fn drop_stop(&mut self) {}
@@ -396,30 +412,32 @@ impl Sealed for Slots {
         given.is_some_and(|id| !self.numbers.is_last(id))
     }
 
-    fn number_stop(
-        &mut self,
-        frame: TxFrame<'_>,
-        delivered: Option<StopCount>,
-        queue: impl FnOnce(u32) -> bool,
-    ) {
+    fn number_stop(&mut self, frame: TxFrame<'_>, delivered: Option<StopCount>) -> u32 {
         // The buses that have it keep the one they have. A further count for each call would soon be so far from theirs that
         // the older of two stops can't be told.
         let last = self.last_stop.as_ref().filter(|last| {
             let count = StopCount::of(last.id);
             last.is(frame) && !delivered.is_some_and(|delivered| count.is_up_to(delivered))
         });
-        if let Some(id) = last.map(|last| last.id) {
-            queue(id);
-            return;
+        if let Some(last) = last {
+            return last.id;
         }
-        let mut taken = None;
+        let mut with = frame.id;
         self.numbers.number(frame.id, |id| {
-            let is_taken = queue(id);
-            taken = is_taken.then_some(id);
-            is_taken
+            with = id;
+            true
         });
-        if let Some(id) = taken {
-            self.last_stop = Some(LastStop::of(id, frame.data));
+        with
+    }
+
+    fn stop_taken(&mut self, id: u32, data: &[u8]) {
+        self.last_stop = Some(StopCopy::of(id, data));
+    }
+
+    fn stop_refused(&mut self, id: u32) {
+        // an earlier call may have got it to a bus, with the same count
+        if self.last_stop.as_ref().is_none_or(|last| last.id != id) {
+            self.numbers.give_back(id);
         }
     }
 
@@ -590,27 +608,44 @@ mod tests {
     fn a_stop_keeps_its_count_until_a_bus_delivered_it() {
         let mut slots = Slots::new();
         let stop = |slots: &mut Slots, data: &[u8], delivered: Option<u32>, is_taken| {
-            let mut count = 0;
             let frame = TxFrame {
                 id: 0,
                 data,
                 mark: None,
             };
-            slots.number_stop(frame, delivered.map(StopCount::of), |id| {
-                count = id;
-                is_taken
-            });
-            count
+            let id = slots.number_stop(frame, delivered.map(StopCount::of));
+            match is_taken {
+                true => slots.stop_taken(id, data),
+                false => slots.stop_refused(id),
+            }
+            id
         };
         // no bus has room
         assert_eq!(stop(&mut slots, &[7], None, false), 0);
         for _ in 0..100 {
             assert_eq!(stop(&mut slots, &[7], None, true), 0);
         }
+        assert_eq!(stop(&mut slots, &[8], None, false), 1);
+        assert_eq!(stop(&mut slots, &[7], None, false), 0, "a bus has it");
         assert_eq!(stop(&mut slots, &[8], None, true), 1);
         assert_eq!(stop(&mut slots, &[8], Some(0), true), 1, "the one before");
         assert_eq!(stop(&mut slots, &[8], Some(1), true), 2);
         slots.drop_stop();
         assert_eq!(stop(&mut slots, &[8], None, true), 3);
+    }
+
+    #[test]
+    fn a_refused_stop_gives_no_count_back_after_a_later_one() {
+        let mut slots = Slots::new();
+        let frame = |data| TxFrame {
+            id: 0,
+            data,
+            mark: None,
+        };
+        assert_eq!(slots.number_stop(frame(&[7]), None), 0);
+        assert_eq!(slots.number_stop(frame(&[8]), None), 1);
+        slots.stop_taken(1, &[8]);
+        slots.stop_refused(0);
+        assert_eq!(slots.number_stop(frame(&[9]), None), 2);
     }
 }

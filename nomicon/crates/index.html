@@ -8356,6 +8356,8 @@
       
         
       
+        
+      
     
     
     
@@ -8631,6 +8633,33 @@
     
   
   Redundant CAN
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../transport/can_stop/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Stops in an interrupt
 
     
   </span>
@@ -15403,7 +15432,7 @@
 
 <h1 id="the-crates-of-this-repository">The crates of this repository<a class="headerlink" href="#the-crates-of-this-repository" title="Permanent link">&para;</a></h1>
 <p>This repository holds layers 4 and 5 of <a href="../layers/">the stack</a>. The generated table of every crate, with its layer
-and description, is <a aria-describedby="vz-card-file-crates-md-de574e" class="vz-ref vz-file" data-vz-card="vz-card-file-crates-md-de574e" href="https://github.com/vhrdtech/wire_weaver/blob/63599a9d57a61efbb5772c41ee327020c549ded8/CRATES.md"><code>CRATES.md</code></a>; the groups below say what each crate is for.</p>
+and description, is <a aria-describedby="vz-card-file-crates-md-de574e" class="vz-ref vz-file" data-vz-card="vz-card-file-crates-md-de574e" href="https://github.com/vhrdtech/wire_weaver/blob/26a50d466414e65d976096c9c061accab15110a3/CRATES.md"><code>CRATES.md</code></a>; the groups below say what each crate is for.</p>
 <h2 id="layer-4-api-description">Layer 4: API description<a class="headerlink" href="#layer-4-api-description" title="Permanent link">&para;</a></h2>
 <p>These crates describe an API without running it. An <a aria-describedby="vz-card-term-api-crate-9bbe34" class="vz-ref vz-term" data-vz-card="vz-card-term-api-crate-9bbe34" href="/glossary/#term-api-crate">API crate</a> depends on <code>ww_api</code> only, so it builds for any target
 and pulls in no runtime.</p>
@@ -15438,6 +15467,10 @@ and pulls in no runtime.</p>
 <tr>
 <td><code>wire_weaver_evolution</code></td>
 <td>The evolution checker: compares an API crate with its saved snapshots and says which version position to bump.</td>
+</tr>
+<tr>
+<td><code>ww_can_schedule</code></td>
+<td>The table of a time-triggered <abbr title="Controller Area Network">CAN</abbr> schedule, computed in a <code>const</code> from what the bus API declares, and the time a <abbr title="Controller Area Network">CAN</abbr> frame takes.</td>
 </tr>
 <tr>
 <td><code>ww_lz4</code></td>
@@ -15642,7 +15675,7 @@ of them.</p>
 </tbody>
 </table>
 <p>The next chapter, <a href="../../serdes/wire_format/">Inside shrink_wrap</a>, starts at layer 0: how values are laid out in bytes.</p>
-<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-crates-md-de574e" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/63599a9d57a61efbb5772c41ee327020c549ded8/CRATES.md">CRATES.md</a></div><div class="vz-card-src"><div class="language-markdown highlight"><pre><span></span><code><span class="gh"># Crates</span>
+<div class="vz-cards"><div class="vz-card vz-card-file" id="vz-card-file-crates-md-de574e" role="tooltip"><div class="vz-card-head"><a href="https://github.com/vhrdtech/wire_weaver/blob/26a50d466414e65d976096c9c061accab15110a3/CRATES.md">CRATES.md</a></div><div class="vz-card-src"><div class="language-markdown highlight"><pre><span></span><code><span class="gh"># Crates</span>
 
 [<span class="nt">![CI</span>](<span class="na">https://github.com/vhrdtech/wire_weaver/actions/workflows/ci.yml/badge.svg</span>)](https://github.com/vhrdtech/wire_weaver/actions/workflows/ci.yml) [<span class="nt">![Book</span>](<span class="na">https://img.shields.io/badge/book-ww.vhrd.tech-blue</span>)](https://ww.vhrd.tech/)
 [<span class="nt">![crates.io</span>](<span class="na">https://img.shields.io/crates/v/ww_quantity</span>)](https://crates.io/crates/ww_quantity)
@@ -15650,15 +15683,15 @@ of them.</p>
 [<span class="nt">![spirit level</span>](<span class="na">.github/spl-badge.svg</span>)](https://spl.vhrd.tech/tiers/big/)
 [<span class="nt">![crates.io</span>](<span class="na">https://img.shields.io/crates/v/ww_connect_cli</span>)](https://crates.io/crates/ww_connect_cli)
 [<span class="nt">![docs.rs</span>](<span class="na">https://img.shields.io/docsrs/ww_connect_cli</span>)](https://docs.rs/ww_connect_cli)
+[<span class="nt">![crates.io</span>](<span class="na">https://img.shields.io/crates/v/ww_can_schedule</span>)](https://crates.io/crates/ww_can_schedule)
+[<span class="nt">![docs.rs</span>](<span class="na">https://img.shields.io/docsrs/ww_can_schedule</span>)](https://docs.rs/ww_can_schedule)
 [<span class="nt">![crates.io</span>](<span class="na">https://img.shields.io/crates/v/ww_chorus</span>)](https://crates.io/crates/ww_chorus)
 [<span class="nt">![docs.rs</span>](<span class="na">https://img.shields.io/docsrs/ww_chorus</span>)](https://docs.rs/ww_chorus)
 [<span class="nt">![crates.io</span>](<span class="na">https://img.shields.io/crates/v/ww_chorus_api</span>)](https://crates.io/crates/ww_chorus_api)
 [<span class="nt">![docs.rs</span>](<span class="na">https://img.shields.io/docsrs/ww_chorus_api</span>)](https://docs.rs/ww_chorus_api)
 [<span class="nt">![crates.io</span>](<span class="na">https://img.shields.io/crates/v/ww_chorus_decode</span>)](https://crates.io/crates/ww_chorus_decode)
 [<span class="nt">![docs.rs</span>](<span class="na">https://img.shields.io/docsrs/ww_chorus_decode</span>)](https://docs.rs/ww_chorus_decode)
-[<span class="nt">![crates.io</span>](<span class="na">https://img.shields.io/crates/v/ww_arming</span>)](https://crates.io/crates/ww_arming)
-[<span class="nt">![crates.io</span>](<span class="na">https://img.shields.io/crates/v/ww_client_core</span>)](https://crates.io/crates/ww_client_core)
-</code></pre></div></div><div class="vz-card-more">329 more lines in the source</div><div class="vz-card-where">CRATES.md:1-345</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/63599a9d57a61efbb5772c41ee327020c549ded8/CRATES.md">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div></div>
+</code></pre></div></div><div class="vz-card-more">335 more lines in the source</div><div class="vz-card-where">CRATES.md:1-351</div><div class="vz-card-links"><a href="https://github.com/vhrdtech/wire_weaver/blob/26a50d466414e65d976096c9c061accab15110a3/CRATES.md">File on GitHub</a></div></div><div class="vz-card vz-card-term" id="vz-card-term-api-crate-9bbe34" role="tooltip"><strong>API crate</strong>: A <code>no_std</code> crate holding an API trait and its types, which the firmware and every host depend on.</div><div class="vz-card vz-card-term" id="vz-card-term-client-2728a9" role="tooltip"><strong>client</strong>: The host-side code generated from an API trait: a typed function per item, async, blocking or as a promise.</div><div class="vz-card vz-card-term" id="vz-card-term-server-1f67c0" role="tooltip"><strong>server</strong>: The device-side code generated from an API trait: it decodes requests and calls your handlers, <code>no_std</code> and without allocation.</div></div>
 
 
 
@@ -15751,7 +15784,7 @@ of them.</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798405122">wire_weaver 0.27.2 · 63599a9 · built 2026-12-27 20:58 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798466526">wire_weaver 0.27.3 · 26a50d4 · built 2026-12-28 14:02 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

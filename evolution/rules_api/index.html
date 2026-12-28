@@ -8574,6 +8574,8 @@
       
         
       
+        
+      
     
     
     
@@ -8852,6 +8854,33 @@
     
   
   Redundant CAN
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../transport/can_stop/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Stops in an interrupt
 
     
   </span>
@@ -15808,6 +15837,9 @@ bus often run different firmware, so the checker holds both lists to what every 
 <li>Renaming a group or a sync point keeps the wire, but breaks code that uses the old name.</li>
 <li>The period of a role (<code>liveliness!</code>) may be added, changed, or removed. It is not on the wire: only hosts act on it.
   The checker lists each change among the compatible ones, because a shorter period flags nodes with older firmware.</li>
+<li>Any change of the schedule (<code>schedule!</code>) is breaking: its period, its bit rates, an item, their order, or <code>keep</code>. Each
+  node computes the slots from its own version, so nodes of two versions would send at the same time. Adding a schedule
+  or removing it breaks too, since a node without it sends in the slots of the others. Renaming it only breaks code.</li>
 </ul>
 <p>The roles are the root's <code>ww_impl!</code> items, so the rules for resources and
 <a href="../../nomicon/addressing_global_compact/">ww_global ids</a> apply to them as to any other item.</p>
@@ -15914,7 +15946,7 @@ ordinary case. A choice that changes what a <a aria-describedby="vz-card-term-cl
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798405122">wire_weaver 0.27.2 · 63599a9 · built 2026-12-27 20:58 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798466526">wire_weaver 0.27.3 · 26a50d4 · built 2026-12-28 14:02 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

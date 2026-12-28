@@ -1,0 +1,35 @@
+<svg class="vz-svg" viewBox="0 0 680 270" width="680" height="270" role="img" aria-label="Frames from the CAN bus pass a filter. A stop goes into RX FIFO 1, whose interrupt on line 1 calls the function of the firmware and then puts the frame into the receive queue. All other frames go into RX FIFO 0, whose interrupt on line 0 puts them into the same queue. The server's task reads the queue" xmlns="http://www.w3.org/2000/svg">
+  <rect x="16.5" y="100" width="86" height="60" rx="6" class="tint-blue"/>
+  <text x="59.5" y="135" text-anchor="middle" class="strong">filter</text>
+  <!-- the path of a stop -->
+  <path d="M103 115 H125 V60 H153" class="accent-line"/>
+  <path d="M161 60 l-9 -4.5 v9 Z" class="accent-line head"/>
+  <text x="125" y="40" text-anchor="middle" class="accent small">priority 7</text>
+  <rect x="162.5" y="38" width="100" height="44" rx="4" class="tint-green"/>
+  <text x="212.5" y="65" text-anchor="middle" class="small">RX FIFO 1</text>
+  <path d="M263 60 H303" class="accent-line"/>
+  <path d="M311 60 l-9 -4.5 v9 Z" class="accent-line head"/>
+  <text x="287" y="50" text-anchor="middle" class="soft small">line 1</text>
+  <rect x="312.5" y="38" width="140" height="44" rx="4" class="tint-amber"/>
+  <text x="382.5" y="65" text-anchor="middle" class="strong">your function</text>
+  <path d="M382.5 82 V146" class="line dash"/>
+  <path d="M382.5 154 l-4.5 -9 h9 Z" class="line head"/>
+  <text x="392" y="122" class="small">then, as any frame</text>
+  <!-- the path of the others -->
+  <path d="M103 145 H125 V177 H153" class="line"/>
+  <path d="M161 177 l-9 -4.5 v9 Z" class="line head"/>
+  <text x="125" y="200" text-anchor="middle" class="soft small">others</text>
+  <rect x="162.5" y="155" width="100" height="44" rx="4" class="tint-green"/>
+  <text x="212.5" y="182" text-anchor="middle" class="small">RX FIFO 0</text>
+  <path d="M263 177 H303" class="line"/>
+  <path d="M311 177 l-9 -4.5 v9 Z" class="line head"/>
+  <text x="287" y="167" text-anchor="middle" class="soft small">line 0</text>
+  <rect x="312.5" y="155" width="140" height="44" rx="4" class="tint-blue"/>
+  <text x="382.5" y="182" text-anchor="middle" class="mono small">RxQueue</text>
+  <path d="M453 177 H513" class="line"/>
+  <path d="M521 177 l-9 -4.5 v9 Z" class="line head"/>
+  <rect x="522.5" y="155" width="140" height="44" rx="4" class="tint-blue"/>
+  <text x="592.5" y="182" text-anchor="middle" class="strong">server</text>
+  <text x="592.5" y="222" text-anchor="middle" class="soft small">when its task runs</text>
+  <text x="382.5" y="24" text-anchor="middle" class="soft small">in the interrupt, at once</text>
+</svg>

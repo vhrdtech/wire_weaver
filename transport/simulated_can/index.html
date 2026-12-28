@@ -16,7 +16,7 @@
       
       
       
-        <link rel="prev" href="../redundant_can/">
+        <link rel="prev" href="../can_stop/">
       
       
         <link rel="next" href="../byte_streams/">
@@ -8384,6 +8384,8 @@
       
         
       
+        
+      
     
     
     
@@ -8662,6 +8664,33 @@
     
   
   Redundant CAN
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../can_stop/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Stops in an interrupt
 
     
   </span>
@@ -15400,6 +15429,8 @@
       
         
       
+        
+      
     
     
     
@@ -15482,6 +15513,11 @@ nobody acknowledges is sent again. What the identifier's bits mean is up to the 
 </span></code></pre></div>
 <p>A device under test serves its API on a node through <code>ww_can_sim::Driver</code> (feature <code>ww_device</code>), the node as the
 <abbr title="Controller Area Network">CAN</abbr> driver of <code>ww_device</code>'s <code>CanSink</code> and <code>CanSource</code>. A host reaches it through a <code>CanInterface</code> on another node.</p>
+<p><code>ww_can_sim::HoldDriver</code> is the driver of a device on a bus with a schedule. It can
+<a href="../can/#holding-frames-back-for-a-schedule">hold the device's frames back</a>. <code>Node::set_interrupt_delay</code> makes the
+interrupts of a node late, as they are on a busy processor. The driver also <a href="../can/#sending-a-stop">sends a stop</a>, with
+<code>HoldDriver::with_stop_buffer</code> from a dedicated transmit buffer of the simulated controller. <code>HoldDriver::with_max_age</code>
+drops <a href="../can/#how-old-a-published-value-may-get">published values that are too old</a>.</p>
 <h2 id="time-on-the-bus">Time on the bus<a class="headerlink" href="#time-on-the-bus" title="Permanent link">&para;</a></h2>
 <p>The bus needs tokio's paused clock (<code>start_paused = true</code>), and no real time passes in a test. While something is on
 the wire, the bus moves the clock to the nanosecond at which the next thing happens. Before that, it lets every other
@@ -15621,7 +15657,7 @@ reception, where the second line is the error in the end of the first frame:</p>
       <nav class="md-footer__inner md-grid" aria-label="Footer" >
         
           
-          <a href="../redundant_can/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Redundant CAN">
+          <a href="../can_stop/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Stops in an interrupt">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
@@ -15631,7 +15667,7 @@ reception, where the second line is the error in the end of the first frame:</p>
                 Previous
               </span>
               <div class="md-ellipsis">
-                Redundant CAN
+                Stops in an interrupt
               </div>
             </div>
           </a>
@@ -15670,7 +15706,7 @@ reception, where the second line is the error in the end of the first frame:</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798405122">wire_weaver 0.27.2 · 63599a9 · built 2026-12-27 20:58 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798466526">wire_weaver 0.27.3 · 26a50d4 · built 2026-12-28 14:02 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

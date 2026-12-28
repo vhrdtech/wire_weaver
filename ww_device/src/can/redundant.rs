@@ -272,7 +272,7 @@ impl<T: CanQueue, const BUSES: usize, S: MaybeSlots> Shared<T, BUSES, S> {
         self.drivers.each_mut().map(|driver| driver.state())
     }
 
-    /// Takes back what has to be. Gives the state of each queue after that, without values that were dropped where nothing
+    /// Takes back what has to be. Gives the state of each queue after that, without frames that were dropped where nothing
     /// else waits: no frame has to wait for those.
     fn look(&mut self, now: Instant) -> [CanQueueState; BUSES] {
         let mut states = self.states();
@@ -284,7 +284,7 @@ impl<T: CanQueue, const BUSES: usize, S: MaybeSlots> Shared<T, BUSES, S> {
                 states[bus] = self.drivers[bus].state();
             }
         }
-        if T::DROPS_OLD {
+        if T::DROPS_OLD || S::USED {
             for (bus, driver) in self.drivers.iter_mut().enumerate() {
                 if states[bus].waiting > 0 && driver.has_only_dropped() {
                     states[bus].waiting = 0;
@@ -942,8 +942,11 @@ impl<M: InterruptMutex, T: CanQueue + CanHold, C: Clock, const BUSES: usize, P: 
 
     fn drop_held(&mut self, mut is: impl FnMut(TxFrame<'_>) -> bool) {
         self.with(|shared| {
-            for driver in &mut shared.drivers {
+            for (bus, driver) in shared.drivers.iter_mut().enumerate() {
                 driver.drop_held(&mut is);
+                if driver.has_only_dropped() {
+                    shared.sender.given_up(bus);
+                }
             }
         });
     }

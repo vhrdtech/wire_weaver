@@ -12,6 +12,7 @@
 
 ### Features
 
+- `CopySender::given_up`: the firmware dropped the frames that waited on a bus (CBUS-23).
 - `CopySender::dropped` and `emptied`: a frame too old to send, dropped before or after it was queued (TR-54).
 - `Majority`, a `PassRule` of `CopyMatcher`: passes a frame on once two of three copies are equal (TR-49).
 - `CopyMatcher::restart` and `CopySender::restart`: go by another window after a change of the bit rate (TR-49).

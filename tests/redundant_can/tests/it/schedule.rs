@@ -466,7 +466,7 @@ impl Board {
         let orders = redundant.orders.clone();
         Box::new(move |id| {
             // a bus that is broken has none
-            let has_room = holds.iter_mut().any(|hold| hold.state().waiting < 2);
+            let has_room = holds.iter_mut().any(has_room);
             has_room && orders.try_send(id).is_ok()
         })
     }
@@ -721,10 +721,15 @@ async fn serve_all<const BUSES: usize>(
     serve!(parts, tx, rx, time, with_time_on(syncs))
 }
 
+/// One of the places of its controller is left to the server of the node.
+fn has_room(tx: &mut impl CanQueue) -> bool {
+    tx.state().waiting < 2 || tx.has_only_dropped()
+}
+
 /// The ordinary frames of a node that alone sends through `tx`.
 fn filler_of(mut tx: impl CanQueue<Error = ww_can_sim::SendError> + 'static) -> Filler {
     Box::new(move |id| {
-        tx.state().waiting < 2
+        has_room(&mut tx)
             && (tx.try_send(id, &[0; FRAME], None)).expect("a frame of the bus's form")
     })
 }

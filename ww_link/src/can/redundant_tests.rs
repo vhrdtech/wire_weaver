@@ -321,6 +321,31 @@ impl<const BUSES: usize> Queues<BUSES> {
 }
 
 #[test]
+fn frames_that_are_given_up_show_nothing_of_a_bus() {
+    let mut queues = Queues::<2>::new();
+    assert_eq!(queues.send(), [Offer::Queue; 2]);
+    queues.states[0].waiting = 0;
+    assert_eq!(queues.look(100), [false; 2]);
+    // the driver still counts it, as it wasn't sent
+    queues.sender.given_up(1);
+    assert_eq!(queues.look(5_000), [false; 2]);
+    assert!(queues.sender.health()[1].works);
+    // the next frame shows that the bus is stuck
+    assert_eq!(queues.send(), [Offer::Queue; 2]);
+    queues.states[0].waiting = 0;
+    assert_eq!(queues.look(100), [false; 2]);
+    assert_eq!(queues.look(5_000), [false, true]);
+    // a frame for trial that is given up is none
+    assert_eq!(queues.send(), [Offer::Queue; 2]);
+    queues.sender.given_up(1);
+    queues.states = queues.states.map(|s| CanQueueState { waiting: 0, ..s });
+    assert_eq!(queues.look(100), [false; 2]);
+    assert!(!queues.sender.health()[1].works);
+    assert_eq!(queues.send(), [Offer::Queue; 2]);
+    assert!(!queues.sender.health()[1].works, "another trial");
+}
+
+#[test]
 fn a_stuck_bus_loses_its_frames_a_window_after_the_other_sent_them() {
     let mut queues = Queues::<2>::new();
     assert_eq!(queues.send(), [Offer::Queue; 2]);

@@ -1047,11 +1047,46 @@ async fn frames_picked_in_a_hold_do_not_go_back() {
             rig.hold.drop_held(|frame| frame.data[0] < 2);
             rig.slot(9);
             rig.bus.sleep(ms(1)).await;
-            assert_eq!(rig.hold.state().waiting, 1);
+            // one is held, and those that were dropped and not sent count until it went out
+            let dropped = if is_damaged { 2 } else { 1 };
+            assert_eq!(rig.hold.state().waiting, 1 + dropped);
+            assert!(!rig.hold.has_only_dropped());
             rig.hold.release();
             rig.settle().await;
+            assert_eq!(rig.hold.state().waiting, 0);
             let sent: &[u8] = if is_damaged { &[9, 2] } else { &[0, 9, 2] };
             assert_eq!(rig.frames(), sent, "damaged: {is_damaged}");
+        }
+    })
+    .await;
+}
+
+/// Frames that a node dropped at the change to slots weren't sent. Nothing says so while the bus is dead, also after the
+/// controller forgot its frames.
+#[tokio::test(start_paused = true)]
+async fn frames_picked_on_a_dead_bus_do_not_look_sent() {
+    run(async {
+        for is_reset in [false, true] {
+            let mut rig = Rig::classic(NodeConfig::default());
+            rig.node.set_connected(false);
+            rig.start(0..3).await;
+            rig.hold.hold();
+            rig.hold.drop_held(|_| true);
+            if is_reset {
+                rig.hold.reset();
+            }
+            rig.hold.release();
+            rig.bus.sleep(ms(5)).await;
+            assert_eq!(rig.node.waiting(), 0);
+            assert_eq!(rig.hold.state().waiting, 3, "reset: {is_reset}");
+            assert!(rig.hold.has_only_dropped());
+            // until a later one went out
+            rig.node.set_connected(true);
+            assert!(rig.say(Priority::NORMAL, 3));
+            assert!(!rig.hold.has_only_dropped());
+            rig.settle().await;
+            assert_eq!(rig.hold.state().waiting, 0);
+            assert_eq!(rig.frames(), [3]);
         }
     })
     .await;
@@ -1194,6 +1229,69 @@ impl<const BUSES: usize> StopRig<BUSES> {
     fn connect(&self, bus: usize, is_connected: bool) {
         self.rigs[bus].node.set_connected(is_connected);
     }
+}
+
+/// Frames for trial on a dead bus are dropped at a change to slots. The bus doesn't count as working by that.
+#[tokio::test(start_paused = true)]
+async fn a_dropped_trial_does_not_make_a_dead_bus_work() {
+    async fn on<const BUSES: usize>() {
+        let world = World::classic(BUSES);
+        let rigs: Vec<_> = (world.buses.iter())
+            .map(|bus| {
+                let node = bus.attach(NodeConfig::default());
+                let hold = HoldDriver::one_of(Driver::new(node.clone()));
+                Rig::with(bus.clone(), node, hold)
+            })
+            .collect();
+        let holds: [HoldDriver; BUSES] = std::array::from_fn(|bus| rigs[bus].hold.clone());
+        let crystal = Crystal::new(&world.buses[0], ms(7), 0);
+        let can = RedundantCan::<NoopRawMutex, _, _, BUSES>::new(holds, crystal, WINDOW);
+        let can = can.with_slots();
+        let drivers = std::array::from_fn(|bus| Driver::new(rigs[bus].node.clone()));
+        let (mut tx, _rx) = can.split::<Driver, 32, 8>(drivers);
+        let works = || can.health().map(|bus| bus.tx.works);
+        let test = async {
+            let mut frames = (0..64).map(|n| (raw::<CanFraming>(Priority::NORMAL, n), [n; 8]));
+            let mut next = || frames.next().expect("fewer than 64 frames");
+            rigs[0].node.set_connected(false);
+            // that it is dead shows after a window
+            let (id, data) = next();
+            tx.send(id, &data, None).await.unwrap();
+            world.sleep(ms(5)).await;
+            let one_is_dead = std::array::from_fn(|bus| bus != 0);
+            assert_eq!(works(), one_is_dead);
+            for _ in 0..10 {
+                let (id, data) = next();
+                tx.send(id, &data, None).await.unwrap();
+                world.sleep(ms(1)).await;
+                assert!(rigs[0].node.waiting() > 0, "a frame for trial");
+                let mut hold = &can;
+                hold.hold();
+                hold.drop_held(|_| true);
+                world.sleep(us(500)).await;
+                hold.release();
+                world.sleep(us(500)).await;
+                assert_eq!(rigs[0].node.waiting(), 0);
+                assert_eq!(works(), one_is_dead);
+            }
+            rigs[0].node.set_connected(true);
+            for _ in 0..2 {
+                let (id, data) = next();
+                tx.send(id, &data, None).await.unwrap();
+                world.sleep(ms(5)).await;
+            }
+            assert_eq!(works(), [true; BUSES]);
+        };
+        match select(can.run(), test).await {
+            Either::First(never) => match never {},
+            Either::Second(()) => {}
+        }
+    }
+    run(async {
+        on::<2>().await;
+        on::<3>().await;
+    })
+    .await;
 }
 
 /// How a node stops sending on a bus that is cut.

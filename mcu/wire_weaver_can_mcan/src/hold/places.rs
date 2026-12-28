@@ -27,8 +27,21 @@
 //! It is in the element at the put index without a request, so nothing keeps the element for it: the next frame that is
 //! queued takes it, and frames that are taken back may move the index. Both forget the prepared frame, and the hold
 //! prepares it again.
+//!
+//! # A frame that hardware requests
+//!
+//! A timer and DMA may request the prepared frame at any moment, also between two register accesses of a critical section
+//! (TR-55). Three rules keep the books right:
+//!
+//! - While the frame is armed, [Fifo::room] has none: the request of the DMA names the element, not the frame in it.
+//! - Each step asks whether the DMA has written before it compares, counts or cancels requests ([Fifo::update]). The
+//!   number of pending requests is read before that question. A frame requested in between then only costs a look at the
+//!   outcomes, and never hides one.
+//! - Whoever needs the FIFO first stops the DMA, in the same critical section. After that the DMA has written, and the
+//!   frame is one of those in the controller, or it never will, and the frame is a prepared one again.
 
 use canzone::{PreparedTx, TxRequest};
+use ww_device::Instant;
 use ww_device::can::hold::{Outcome, Place, TakeBack, Taken, TxFrame};
 
 use crate::Error;
@@ -113,6 +126,8 @@ impl Refusals {
 pub(super) trait Request {
     /// Names one that was only written, see [Controller::prepare].
     type Prepared;
+    /// Names one that hardware requests, see [Controller::arm].
+    type Armed;
     /// The first look at a frame after [Controller::start], while it is on the wire. Later it takes long: the bits of a
     /// frame that ended look the same as those of the one before in its element, until many reads told them apart.
     fn look(&self);
@@ -120,6 +135,11 @@ pub(super) trait Request {
 
 impl Request for TxRequest {
     type Prepared = PreparedTx;
+    #[cfg(feature = "slot-dma")]
+    type Armed = canzone::ArmedTx;
+    /// There is none, so nothing of the armed state is in the build.
+    #[cfg(not(feature = "slot-dma"))]
+    type Armed = core::convert::Infallible;
 
     fn look(&self) {
         // canzone keeps what it saw, and whoever wants the outcome asks again
@@ -129,6 +149,9 @@ impl Request for TxRequest {
 
 /// What the driver calls a frame that was written and not started.
 type Prepared<C> = <<C as Controller>::Request as Request>::Prepared;
+
+/// What the driver calls a frame that hardware requests.
+type Armed<C> = <<C as Controller>::Request as Request>::Armed;
 
 /// What [Fifo] needs of a controller that is not stopped.
 pub(super) trait Controller: Sized {
@@ -145,6 +168,21 @@ pub(super) trait Controller: Sized {
     fn prepare(&mut self, frame: TxFrame<'_>) -> Option<Prepared<Self>>;
     /// Requests a prepared frame, `None` when its element was taken.
     fn start(&mut self, prepared: Prepared<Self>) -> Option<Self::Request>;
+    /// Has hardware request a prepared frame at `at`. Gives the frame back when it can't, `None` when its element was
+    /// taken.
+    fn arm(
+        &mut self,
+        prepared: Prepared<Self>,
+        at: Instant,
+    ) -> Result<Armed<Self>, Option<Prepared<Self>>>;
+    /// Whether the hardware has requested the frame of [arm](Self::arm).
+    fn has_requested(&self) -> bool;
+    /// Stops the hardware of [arm](Self::arm), and says whether it had requested the frame. It never will after this.
+    fn stop_hardware(&mut self) -> bool;
+    /// The frame that the hardware requested before it was stopped, `None` when the controller lost it.
+    fn requested(&mut self, armed: Armed<Self>) -> Option<Self::Request>;
+    /// The frame that the hardware didn't request before it was stopped, `None` when the controller lost it.
+    fn release(&mut self, armed: Armed<Self>) -> Option<Prepared<Self>>;
     /// Requests that haven't ended, in the FIFO and in the buffer for the stop.
     fn pending(&self) -> usize;
     /// Cancels every request that hasn't ended.
@@ -206,6 +244,36 @@ struct Waiting<P> {
     mark: Option<u8>,
 }
 
+impl<P> Waiting<P> {
+    /// The driver's name of the frame, and where the frame is without it.
+    fn split(self) -> (P, Waiting<()>) {
+        let Waiting {
+            frame,
+            at,
+            id,
+            mark,
+        } = self;
+        let spot = Waiting {
+            frame: (),
+            at,
+            id,
+            mark,
+        };
+        (frame, spot)
+    }
+}
+
+impl Waiting<()> {
+    fn with<P>(self, frame: P) -> Waiting<P> {
+        Waiting {
+            frame,
+            at: self.at,
+            id: self.id,
+            mark: self.mark,
+        }
+    }
+}
+
 /// A frame of the FIFO that was requested at its slot. It becomes an [Entry] with the next step.
 struct Started<R> {
     request: R,
@@ -233,6 +301,10 @@ pub(super) struct Places<R: Request, const FRAMES: usize> {
     fifo: [Option<Entry<R>>; FRAMES],
     stop: Option<Entry<R>>,
     prepared: Option<Waiting<R::Prepared>>,
+    /// The hardware requests it at its time, or has done so since the last look
+    armed: Option<Waiting<R::Armed>>,
+    /// Where the frame is that the hardware requested, until the hold asks
+    by_hardware: Option<Place>,
     started: Option<Started<R>>,
     /// Of `fifo`, by [recount](Self::recount)
     counts: Counts,
@@ -252,6 +324,8 @@ impl<R: Request, const FRAMES: usize> Places<R, FRAMES> {
             fifo: [const { None }; FRAMES],
             stop: None,
             prepared: None,
+            armed: None,
+            by_hardware: None,
             started: None,
             counts: Counts::NONE,
             next_number: 0,
@@ -268,9 +342,17 @@ impl<R: Request, const FRAMES: usize> Places<R, FRAMES> {
         let Some(started) = self.started.take() else {
             return;
         };
-        started.request.look();
-        let entry = self.entry(started.id, started.mark, Some(started.request), true);
-        if let Some(place) = self.fifo.get_mut(started.at) {
+        self.enter(started.at, started.id, started.mark, Some(started.request));
+    }
+
+    /// Enters the frame of a slot, which was prepared at `at` and requested since. Without a `request` the controller lost
+    /// it, and it counts as not sent.
+    fn enter(&mut self, at: usize, id: u32, mark: Option<u8>, request: Option<R>) {
+        if let Some(request) = &request {
+            request.look();
+        }
+        let entry = self.entry(id, mark, request, true);
+        if let Some(place) = self.fifo.get_mut(at) {
             *place = Some(entry);
         }
         self.recount();
@@ -289,7 +371,16 @@ impl<R: Request, const FRAMES: usize> Places<R, FRAMES> {
     }
 
     /// The controller went through its configuration mode, and every outcome was read or is of no interest.
+    ///
+    /// # Panics
+    ///
+    /// Hardware may still request a frame: it would request whatever is in its element later.
     pub(super) fn clear(&mut self) {
+        assert!(
+            self.armed.is_none(),
+            "the hardware is stopped before the configuration mode"
+        );
+        self.by_hardware = None;
         self.fifo = [const { None }; FRAMES];
         self.stop = None;
         self.prepared = None;
@@ -405,10 +496,17 @@ impl<'a, C: Controller, const FRAMES: usize, const STOP_BUFFER: bool>
     /// Reads the outcomes that are known, and frees the places of frames that nobody asks about.
     ///
     /// An outcome takes 5 registers of the controller, and a register up to 40 cycles on an STM32H725. So they are read
-    /// only when fewer requests are pending than frames are open here: only this module queues frames.
+    /// only when fewer requests are pending than frames are open here: only this module queues frames, and the hardware
+    /// that it armed.
     fn update(&mut self) {
+        if self.places.armed.is_none() && self.open() == 0 {
+            return;
+        }
+        // before the look at the hardware: one that ended may not be made up for by one that is requested just now
+        let pending = self.can.as_ref().map(C::pending);
+        self.look_at_hardware();
         let open = self.open();
-        if open == 0 || self.can.as_ref().is_some_and(|can| can.pending() == open) {
+        if open == 0 || pending == Some(open) {
             return;
         }
         let places = self.places.fifo.iter_mut();
@@ -439,8 +537,38 @@ impl<'a, C: Controller, const FRAMES: usize, const STOP_BUFFER: bool>
             waits_apart: false,
             got_empty: false,
         };
+        if !fifo.is_on_bus {
+            fifo.stop_hardware();
+        }
         fifo.cancel_again();
         fifo
+    }
+
+    /// Enters the frame that the hardware requested since the last look.
+    fn look_at_hardware(&mut self) {
+        let has_requested = || self.can.as_ref().is_some_and(C::has_requested);
+        if self.places.armed.is_some() && has_requested() {
+            self.stop_hardware();
+        }
+    }
+
+    /// Stops the hardware. The frame that it had requested is entered among the others, and any other is a prepared one
+    /// again. Does nothing when no frame is armed.
+    pub(super) fn stop_hardware(&mut self) {
+        // the driver calls this before it stops the controller
+        let Some(can) = &mut self.can else {
+            return;
+        };
+        let Some((frame, spot)) = self.places.armed.take().map(Waiting::split) else {
+            return;
+        };
+        if can.stop_hardware() {
+            let request = can.requested(frame);
+            self.places.enter(spot.at, spot.id, spot.mark, request);
+            self.places.by_hardware = Some(Place(spot.at as u8)); // below `FRAMES`, see `STOP`
+        } else {
+            self.places.prepared = can.release(frame).map(|frame| spot.with(frame));
+        }
     }
 
     /// The controller for a frame that has to start at once: no look before it. `is_on_bus` is that of the last step. A
@@ -529,6 +657,10 @@ impl<'a, C: Controller, const FRAMES: usize, const STOP_BUFFER: bool>
     /// Where the next frame of the FIFO goes, `None` while it takes none.
     fn room(&mut self) -> Option<usize> {
         self.update();
+        // the hardware requests the next element, whatever is in it then
+        if self.places.armed.is_some() {
+            return None;
+        }
         if !self.is_on_bus() || self.places.has_unread() {
             return None;
         }
@@ -629,6 +761,10 @@ impl<C: Controller, const FRAMES: usize, const STOP_BUFFER: bool> TakeBack
     }
 
     fn take_back(&mut self, mut taken: impl FnMut(Place, Taken)) {
+        assert!(
+            self.places.armed.is_none(),
+            "the hold calls an armed frame off first"
+        );
         self.update();
         // a controller on its way to the configuration mode loses its frames there
         let Some(can) = &mut self.can else {
@@ -741,6 +877,32 @@ impl<C: Controller, const FRAMES: usize, const STOP_BUFFER: bool> TakeBack
 
     fn is_prepared(&self) -> bool {
         self.places.prepared.is_some()
+    }
+
+    fn arm(&mut self, at: Instant) -> bool {
+        // as in `start`, which the hardware can't ask at the time of the slot
+        if !self.is_on_bus || STOP_BUFFER && self.open() > 0 {
+            return false;
+        }
+        let (Some(can), Some(prepared)) = (&mut self.can, self.places.prepared.take()) else {
+            return false;
+        };
+        let (frame, spot) = prepared.split();
+        match can.arm(frame, at) {
+            Ok(frame) => self.places.armed = Some(spot.with(frame)),
+            Err(frame) => self.places.prepared = frame.map(|frame| spot.with(frame)),
+        }
+        self.places.armed.is_some()
+    }
+
+    fn armed_started(&mut self) -> Option<Place> {
+        self.look_at_hardware();
+        self.places.by_hardware.take()
+    }
+
+    fn call_off(&mut self) -> Option<Place> {
+        self.stop_hardware();
+        self.places.by_hardware.take()
     }
 }
 

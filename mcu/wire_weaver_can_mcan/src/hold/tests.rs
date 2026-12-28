@@ -2,6 +2,8 @@
 
 extern crate std;
 
+mod armed;
+
 use core::cell::Cell;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -42,6 +44,7 @@ type Written = Rc<Element>;
 
 impl Request for Written {
     type Prepared = Written;
+    type Armed = Written;
 
     fn look(&self) {
         self.is_seen.set(self.outcome.get().is_none());
@@ -77,6 +80,8 @@ struct Fake {
     sent: Vec<u32>,
     /// In the element at the put index, not requested.
     prepared: Option<Written>,
+    /// Requests the prepared frame of a slot
+    hardware: armed::Hardware,
     /// Frames that left the FIFO, whose elements may still be read.
     ended: Vec<Written>,
     /// Copies of a frame, in or out.
@@ -105,6 +110,7 @@ impl Fake {
             on_wire: None,
             sent: Vec::new(),
             prepared: None,
+            hardware: armed::Hardware::default(),
             ended: Vec::new(),
             copies: Cell::new(0),
             levels: Cell::new(0),
@@ -135,8 +141,15 @@ impl Fake {
         self.has_changed = true;
     }
 
+    /// Every request that hasn't ended.
+    fn requests(&self) -> impl Iterator<Item = &Written> {
+        let queued = self.stop.iter().chain(&self.fifo);
+        queued.chain(self.hardware.unknown())
+    }
+
     /// Writes the element at the put index, over whatever was there.
     fn write(&mut self, frame: TxFrame<'_>) -> Option<Written> {
+        self.hardware.assert_unarmed();
         assert!(!self.may_have_holes.get(), "the FIFO may have holes");
         assert!(!self.is_off, "a frame for a controller off the bus");
         let room = if self.has_stop_buffer { 1 } else { ROOM };
@@ -157,8 +170,8 @@ impl Fake {
         if self.is_off {
             return false;
         }
-        let mut waiting = self.stop.iter().chain(&self.fifo);
-        self.on_wire = waiting.find(|e| !e.is_cancelled.get()).cloned();
+        let next = self.requests().find(|e| !e.is_cancelled.get()).cloned();
+        self.on_wire = next;
         self.on_wire.is_some()
     }
 
@@ -175,7 +188,7 @@ impl Fake {
 
     /// The frames that may still go out.
     fn pending_ids(&self) -> Vec<u32> {
-        let waiting = self.stop.iter().chain(&self.fifo);
+        let waiting = self.requests();
         let open = waiting.filter(|e| !e.is_cancelled.get());
         open.map(|e| e.id).collect()
     }
@@ -206,6 +219,7 @@ impl Fake {
 
     /// The configuration mode clears the queue.
     fn reset(&mut self) {
+        self.hardware.assert_unarmed();
         self.on_wire = None;
         let waiting: Vec<_> = self.stop.iter().chain(&self.fifo).cloned().collect();
         for element in waiting {
@@ -220,6 +234,7 @@ impl Controller for &mut Fake {
     type Request = Written;
 
     fn is_on_bus(&self) -> bool {
+        self.hardware.access();
         self.is_change_open.set(self.has_changed);
         !self.is_off
     }
@@ -257,9 +272,45 @@ impl Controller for &mut Fake {
     }
 
     fn start(&mut self, prepared: Written) -> Option<Written> {
+        self.hardware.assert_unarmed();
         let element = (self.prepared).take_if(|other| Rc::ptr_eq(other, &prepared))?;
         self.fifo.push(element.clone());
         Some(element)
+    }
+
+    fn arm(&mut self, prepared: Written, at: Instant) -> Result<Written, Option<Written>> {
+        let Some(element) = (self.prepared).take_if(|other| Rc::ptr_eq(other, &prepared)) else {
+            return Err(None);
+        };
+        if self.hardware.arm(&element, at) {
+            return Ok(element);
+        }
+        self.prepared = Some(element.clone());
+        Err(Some(element))
+    }
+
+    fn has_requested(&self) -> bool {
+        self.hardware.access();
+        self.hardware.has_requested()
+    }
+
+    fn stop_hardware(&mut self) -> bool {
+        self.hardware.access();
+        self.hardware.stop()
+    }
+
+    fn requested(&mut self, armed: Written) -> Option<Written> {
+        self.hardware.take(&armed, true);
+        if armed.outcome.get().is_none() {
+            self.fifo.push(armed.clone());
+        }
+        Some(armed)
+    }
+
+    fn release(&mut self, armed: Written) -> Option<Written> {
+        self.hardware.take(&armed, false);
+        self.prepared = Some(armed.clone());
+        Some(armed)
     }
 
     fn transmit_stop(&mut self, frame: TxFrame<'_>) -> Queued<Written> {
@@ -278,7 +329,8 @@ impl Controller for &mut Fake {
     }
 
     fn pending(&self) -> usize {
-        self.stop.iter().chain(&self.fifo).count()
+        self.hardware.access();
+        self.requests().count()
     }
 
     fn cancel_pending(&mut self) {
@@ -463,6 +515,7 @@ impl<A: Age, const STOP_BUFFER: bool> Node<A, STOP_BUFFER> {
 
     /// Through the configuration mode, as the driver does it.
     fn reset(&mut self) {
+        self.held.stop_hardware(&mut self.can);
         self.held.on_change(None::<&mut Fake>);
         while self.held.save(&mut self.can).0 {}
         self.can.reset();

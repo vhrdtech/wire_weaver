@@ -12,6 +12,8 @@ mod places;
 mod tests;
 
 use core::cell::RefCell;
+#[cfg(not(feature = "slot-dma"))]
+use core::convert::Infallible;
 use core::future::{Future, poll_fn};
 use core::pin::pin;
 use core::task::{Context, Poll, Waker};
@@ -376,6 +378,32 @@ impl<R: Request, const FRAMES: usize, const LEN: usize, A: Age, const STOP_BUFFE
         (self.hold.start_slot(&mut fifo), IsFreed(false))
     }
 
+    /// Has hardware request the frame of [Self::prepare_slot] at `at`, false when it doesn't.
+    #[cfg(any(test, feature = "slot-dma"))]
+    fn arm_slot<C: Controller<Request = R>>(
+        &mut self,
+        can: Option<C>,
+        at: Instant,
+    ) -> (bool, IsFreed) {
+        self.step(can, |hold, _, fifo| hold.arm_slot(fifo, at))
+    }
+
+    /// Whether the hardware requested the frame of [Self::arm_slot]. Where it didn't, it never will. Nothing is looked at
+    /// before, as in [Self::request_slot], which comes next.
+    #[cfg(any(test, feature = "slot-dma"))]
+    fn is_slot_started<C: Controller<Request = R>>(&mut self, can: Option<C>) -> (bool, IsFreed) {
+        let mut fifo =
+            Fifo::<_, FRAMES, STOP_BUFFER>::at_once(can, &mut self.places, self.is_on_bus);
+        (self.hold.is_slot_started(&mut fifo), IsFreed(false))
+    }
+
+    /// The controller is about to leave the bus: stops the hardware, and enters the frame that it requested before.
+    #[cfg(any(test, feature = "slot-dma"))]
+    fn stop_hardware<C: Controller<Request = R>>(&mut self, can: C) {
+        Fifo::<_, FRAMES, STOP_BUFFER>::at_once(Some(can), &mut self.places, self.is_on_bus)
+            .stop_hardware();
+    }
+
     fn state<C: Controller<Request = R>>(&mut self, can: Option<C>) -> (CanQueueState, IsFreed) {
         let (waiting, is_freed) = self.step(can, |hold, _, fifo| hold.waiting(fifo));
         let state = CanQueueState {
@@ -611,6 +639,76 @@ impl Controller for Port<'_> {
         self.controller.start_transmit_at_once(prepared).ok()
     }
 
+    #[cfg(feature = "slot-dma")]
+    fn arm(
+        &mut self,
+        prepared: PreparedTx,
+        at: Instant,
+    ) -> Result<canzone::ArmedTx, Option<PreparedTx>> {
+        if self.driver.slot_dma(|_| ()).is_none() {
+            return Err(Some(prepared));
+        }
+        let Ok(armed) = self.controller.arm_transmit(prepared) else {
+            return Err(None);
+        };
+        let (register, bits) = (armed.request_register(), armed.request_bits());
+        let is_armed = self.driver.slot_dma(|dma| dma.arm(register, bits, at));
+        if is_armed == Some(true) {
+            Ok(armed)
+        } else {
+            Err(self.controller.call_off_transmit(armed).ok())
+        }
+    }
+
+    #[cfg(feature = "slot-dma")]
+    fn has_requested(&self) -> bool {
+        self.driver.slot_dma(|dma| dma.has_written()) == Some(true)
+    }
+
+    #[cfg(feature = "slot-dma")]
+    fn stop_hardware(&mut self) -> bool {
+        self.driver.slot_dma(|dma| dma.stop()) == Some(true)
+    }
+
+    #[cfg(feature = "slot-dma")]
+    fn requested(&mut self, armed: canzone::ArmedTx) -> Option<TxRequest> {
+        self.controller.armed_transmit_started(armed).ok()
+    }
+
+    #[cfg(feature = "slot-dma")]
+    fn release(&mut self, armed: canzone::ArmedTx) -> Option<PreparedTx> {
+        self.controller.call_off_transmit(armed).ok()
+    }
+
+    #[cfg(not(feature = "slot-dma"))]
+    fn arm(
+        &mut self,
+        prepared: PreparedTx,
+        _at: Instant,
+    ) -> Result<Infallible, Option<PreparedTx>> {
+        Err(Some(prepared))
+    }
+
+    #[cfg(not(feature = "slot-dma"))]
+    fn has_requested(&self) -> bool {
+        false
+    }
+
+    #[cfg(not(feature = "slot-dma"))]
+    fn stop_hardware(&mut self) -> bool {
+        false
+    }
+
+    #[cfg(not(feature = "slot-dma"))]
+    fn requested(&mut self, armed: Infallible) -> Option<TxRequest> {
+        match armed {}
+    }
+
+    #[cfg(not(feature = "slot-dma"))]
+    fn release(&mut self, armed: Infallible) -> Option<PreparedTx> {
+        match armed {}
+    }
+
     fn pending(&self) -> usize {
         self.controller.tx_pending_count() as usize
     }
@@ -658,6 +756,9 @@ trait Handler: Sync {
     fn on_interrupt(&self, can: &McanCan) -> bool;
     /// Every frame of the server went out or was dropped.
     fn is_empty(&self, can: &McanCan) -> bool;
+    /// `controller` is about to leave the bus, in the critical section of this call. No DMA starts a frame after it.
+    #[cfg(feature = "slot-dma")]
+    fn stop_hardware(&self, can: &McanCan, controller: &mut FdCan<NormalOperationMode>);
     /// `controller`, which was taken out of `can`, is about to go to its configuration mode.
     fn save(&self, can: &McanCan, controller: &mut FdCan<NormalOperationMode>);
     /// The controller is in its configuration mode.
@@ -692,6 +793,18 @@ impl<const FRAMES: usize, const LEN: usize, A: HoldAge, const STOP_BUFFER: bool>
 
     fn is_empty(&self, can: &McanCan) -> bool {
         self.step(can, |held, port| held.is_empty(port))
+    }
+
+    #[cfg(feature = "slot-dma")]
+    fn stop_hardware(&self, can: &McanCan, controller: &mut FdCan<NormalOperationMode>) {
+        self.look(|held| {
+            let stop_buffer = held.stop_buffer;
+            held.stop_hardware(Port {
+                controller,
+                driver: can,
+                stop_buffer,
+            });
+        });
     }
 
     fn save(&self, can: &McanCan, controller: &mut FdCan<NormalOperationMode>) {
@@ -792,6 +905,13 @@ pub(crate) fn is_empty(instance: FdCanInstance) -> bool {
     let mut is_empty = true;
     with_hold(instance, |can, hold| is_empty = hold.is_empty(can));
     is_empty
+}
+
+/// `controller` is about to leave the bus or to come back: no DMA starts a frame after this call, and one that a DMA
+/// started before is known. Call it in the critical section that takes the controller, before anything else.
+#[cfg(feature = "slot-dma")]
+pub(crate) fn stop_hardware(instance: FdCanInstance, controller: &mut FdCan<NormalOperationMode>) {
+    with_hold(instance, |can, hold| hold.stop_hardware(can, controller));
 }
 
 /// Reads the frames that were taken back out of `controller`, before it goes to its configuration mode.
@@ -1054,6 +1174,9 @@ impl<const FRAMES: usize, const LEN: usize, A: HoldAge, const STOP_BUFFER: bool>
     #[cfg(feature = "slot-servo")]
     const STAMPS_SLOTS: bool = true;
 
+    #[cfg(feature = "slot-dma")]
+    const ARMS_SLOTS: bool = true;
+
     #[cfg(feature = "slot-servo")]
     fn take_slot_start(&mut self, _bus: usize) -> Option<TxStamp> {
         stamps::take_slot(self.can.instance)
@@ -1076,6 +1199,18 @@ impl<const FRAMES: usize, const LEN: usize, A: HoldAge, const STOP_BUFFER: bool>
     /// as the frames are queued.
     fn prepare_slot(&mut self, frame: TxFrame<'_>) {
         (self.hold).step(self.can, |held, port| held.prepare_slot(port, frame));
+    }
+
+    /// After [McanCan::with_slot_dma], and false without. The critical section writes about 10 registers of the timer and the
+    /// DMA.
+    #[cfg(feature = "slot-dma")]
+    fn arm_slot(&mut self, at: Instant) -> bool {
+        (self.hold).step(self.can, |held, port| held.arm_slot(port, at))
+    }
+
+    #[cfg(feature = "slot-dma")]
+    fn is_slot_started(&mut self) -> bool {
+        (self.hold).step(self.can, |held, port| held.is_slot_started(port))
     }
 
     /// One register write, and what canzone does for it.

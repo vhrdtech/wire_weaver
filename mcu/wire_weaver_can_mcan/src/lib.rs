@@ -36,7 +36,8 @@
 //! - **Schedules, stops and old values.** With the feature `hold`, `McanCan::split_held` gives a transmit half whose
 //!   waiting frames can be taken back: for a schedule, for a stop that passes them, and when a value is too old.
 //! - **Slots.** With the feature `slot-timer`, `McanSlotTimer` is the timer of a schedule: a channel of the timer that
-//!   the firmware gives it, with the interrupt priorities explained.
+//!   the firmware gives it, with the interrupt priorities explained. With `slot-dma`, `McanCan::with_slot_dma` has another
+//!   channel of that timer and a DMA channel start the frames of slots, whatever the CPU does then.
 //! - **Changes while running.** [McanCan::reconfigure] takes the controller off the bus for a new node id's filters
 //!   or another bit rate, and back on it.
 //! - **Frames.** Classic or CAN FD, chosen once by [TxFormat]; received frames of both kinds are read.
@@ -48,6 +49,8 @@ mod hold;
 mod received;
 #[cfg(feature = "redundant")]
 mod redundant;
+#[cfg(any(test, feature = "slot-dma"))]
+mod slot_dma;
 #[cfg(any(test, feature = "slot-timer"))]
 mod slot_timer;
 mod stamps;
@@ -79,6 +82,8 @@ pub use hold::{Buses, HoldAge, McanHeldTx, McanHold};
 pub use received::{RxLost, RxQueue};
 #[cfg(feature = "redundant")]
 pub use redundant::McanRedundantTx;
+#[cfg(feature = "slot-dma")]
+pub use slot_dma::{McanSlotDma, SlotDmaChannel, SlotDmaWords};
 #[cfg(feature = "slot-timer")]
 pub use slot_timer::McanSlotTimer;
 pub use stop::{REPEAT_WINDOW, Stop, StopReceiver, set_filters_with_stop};
@@ -239,6 +244,8 @@ pub struct McanCan {
     bus_off: Mutex<CriticalSectionRawMutex, RefCell<bus_off::Tracker>>,
     #[cfg(feature = "redundant")]
     watch: Mutex<CriticalSectionRawMutex, RefCell<redundant::Watch>>,
+    #[cfg(feature = "slot-dma")]
+    slot_dma: Mutex<CriticalSectionRawMutex, RefCell<Option<McanSlotDma>>>,
 }
 
 /// See [McanCan::with_timestamps].
@@ -269,6 +276,8 @@ impl McanCan {
             bus_off: Mutex::new(RefCell::new(bus_off::Tracker::new(BusOffRecovery::DEFAULT))),
             #[cfg(feature = "redundant")]
             watch: Mutex::new(RefCell::new(redundant::Watch::new())),
+            #[cfg(feature = "slot-dma")]
+            slot_dma: Mutex::new(RefCell::new(None)),
         }
     }
 
@@ -340,6 +349,28 @@ impl McanCan {
         self
     }
 
+    /// The frames of slots are started by `dma`, one for each controller, from `McanSlotTimer::slot_dma`. It takes a
+    /// [McanCan::split_held], whose [McanHeldTx] then has `CanHold::arm_slot`: the interrupt of a slot comes after the
+    /// frame started, and only counts it.
+    ///
+    /// Without this call the interrupt starts the frames, as without the feature `slot-dma`. So it does for one slot when a
+    /// stop or a bus-off came in between, or when the preparation took too long. With [McanCan::with_tx_waits] no frame is
+    /// prepared, so it always does.
+    #[cfg(feature = "slot-dma")]
+    #[must_use]
+    pub fn with_slot_dma(self, dma: McanSlotDma) -> Self {
+        Self {
+            slot_dma: Mutex::new(RefCell::new(Some(dma))),
+            ..self
+        }
+    }
+
+    /// Runs `f` on what starts the frames of slots, `None` without [McanCan::with_slot_dma].
+    #[cfg(feature = "slot-dma")]
+    fn slot_dma<T>(&self, f: impl FnOnce(&mut McanSlotDma) -> T) -> Option<T> {
+        self.slot_dma.lock(|dma| dma.borrow_mut().as_mut().map(f))
+    }
+
     /// The transmit and receive halves, for [CanSink](ww_device::can::CanSink) and
     /// [CanSource](ww_device::can::CanSource).
     pub fn split(&self) -> (McanTx<'_>, McanRx<'_>) {
@@ -409,7 +440,15 @@ impl McanCan {
         f: impl FnOnce(&mut FdCan<ConfigMode>) -> Result<R, Error>,
     ) -> Result<R, Error> {
         let put = |state| self.can.lock(|can| can.replace(state));
-        let taken = put(State::Taken);
+        let taken = self.can.lock(|can| {
+            let mut can = can.borrow_mut();
+            // here, or the DMA could write between this and the configuration mode
+            #[cfg(feature = "slot-dma")]
+            if let Some(can) = can.running() {
+                hold::stop_hardware(self.instance, can);
+            }
+            core::mem::replace(&mut *can, State::Taken)
+        });
         self.tell_change();
         // config mode empties the TX event FIFO
         #[cfg(feature = "tx-waits")]
@@ -497,7 +536,11 @@ impl McanCan {
             }
             Step::Recover => {
                 // On an error it reads as stopped with the next look, and waits again.
-                let _ = self.lock(|can| can.recover_from_bus_off());
+                let _ = self.lock(|can| {
+                    #[cfg(feature = "slot-dma")]
+                    hold::stop_hardware(self.instance, can);
+                    can.recover_from_bus_off()
+                });
                 // Drops a frame whose request the controller took up only now.
                 self.tell_change();
             }

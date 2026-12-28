@@ -6,7 +6,7 @@ pub use hardware::McanSlotTimer;
 use ww_device::Instant;
 
 /// The longest wait of the 16-bit counter at 1 MHz: less than half of its 65.5 ms, so that it is never passed twice.
-const WAIT_MAX_US: u32 = 30_000;
+pub(crate) const WAIT_MAX_US: u32 = 30_000;
 
 /// With less left than this, the interrupt is raised by software: the counter may pass the compare value before it is
 /// written. Up to 2 µs early do no harm to a `SlotInterrupt`.
@@ -18,7 +18,7 @@ const WAIT_MAX_US: u32 = 30_000;
 const SOON_US: u64 = 2;
 
 /// The compare value for a wake-up at `at`, when the counter reads `counter` at `now`. `None` when that is now or over.
-fn compare_value(now: Instant, counter: u16, at: Instant) -> Option<u16> {
+pub(crate) fn compare_value(now: Instant, counter: u16, at: Instant) -> Option<u16> {
     let left = at.as_micros().saturating_sub(now.as_micros());
     if left <= SOON_US {
         return None;
@@ -52,7 +52,7 @@ mod hardware {
     ///
     /// Take TIM3, on the STM32G0B1 and on the STM32H725. The same counter then gives the CAN controller its timestamps
     /// ([McanCan::with_timestamps](crate::McanCan::with_timestamps)), so one timer does both. The other channels stay free
-    /// for other uses that take the counter as it is, and embassy's time driver needs another timer.
+    /// for other uses that take the counter as it is, such as `slot_dma`, and embassy's time driver needs another timer.
     ///
     /// # Setup
     ///
@@ -84,6 +84,9 @@ mod hardware {
         timer: Timer<'d, T>,
         channel: Channel,
         clock: Counter,
+        /// Those that start frames, a bit for each
+        #[cfg(feature = "slot-dma")]
+        dma_channels: u8,
     }
 
     impl<'d, T: GeneralInstance4Channel> McanSlotTimer<'d, T> {
@@ -120,7 +123,29 @@ mod hardware {
                 timer,
                 channel,
                 clock,
+                #[cfg(feature = "slot-dma")]
+                dma_channels: 0,
             }
+        }
+
+        /// Takes another channel, for the start of frames, and gives the clock that goes with the counter.
+        ///
+        /// # Panics
+        ///
+        /// The channel is that of the interrupt, or was taken before.
+        #[cfg(feature = "slot-dma")]
+        pub(crate) fn take_channel(&mut self, channel: Channel) -> Counter {
+            assert!(
+                channel.index() != self.channel.index(),
+                "the interrupt of the slots has this timer channel"
+            );
+            let bit = 1 << channel.index();
+            assert!(
+                self.dma_channels & bit == 0,
+                "each controller has a timer channel of its own"
+            );
+            self.dma_channels |= bit;
+            self.clock
         }
 
         /// The other flags stay: writing 1 to them does nothing. A read and a write would lose one that is set in between.

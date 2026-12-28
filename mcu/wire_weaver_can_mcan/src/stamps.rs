@@ -17,6 +17,9 @@ use crate::Counter;
 /// How many stamps wait to be taken. The bus's time marks a few frames a second and takes the stamps before the next.
 const QUEUED: usize = 4;
 
+/// The most elements a TX event FIFO has, 3 on the G0 and up to 32 on the H7.
+const EVENTS_MAX: usize = 32;
+
 /// The stamps of one instance.
 pub(crate) struct Stamps {
     /// Where the events come from, and the clock to put them on. `None` without timestamps.
@@ -73,49 +76,65 @@ pub(crate) fn is_running(instance: FdCanInstance) -> bool {
     with(instance, |stamps| stamps.source.is_some())
 }
 
-/// In the interrupt: takes every event out of the controller.
+/// In the interrupt: takes every event out of the controller, each in a critical section of its own.
 pub(crate) fn read_events(instance: FdCanInstance) {
-    with(instance, |stamps| {
-        let Some((reader, counter)) = &mut stamps.source else {
-            return;
+    for _ in 0..EVENTS_MAX {
+        if !with(instance, Stamps::read_one) {
+            break;
+        }
+    }
+    with(instance, Stamps::count_lost);
+}
+
+impl Stamps {
+    /// Takes the oldest event. False when there is none.
+    fn read_one(&mut self) -> bool {
+        let Some((reader, counter)) = &mut self.source else {
+            return false;
         };
-        loop {
-            match reader.take() {
-                Ok(Some(event)) => {
-                    let (now, counter) = counter();
-                    let stamp = TxStamp {
-                        mark: event.marker,
-                        started: instant_of(now, counter, event.timestamp),
-                    };
-                    #[cfg(feature = "tx-waits")]
-                    let Some(stamp) = after_waits(&mut stamps.waits, stamp) else {
-                        continue;
-                    };
-                    stamps.queue.push(stamp);
-                }
-                Ok(None) => break,
-                // the layout has no such element: the event can't be read
-                Err(_) => {
-                    stamps.queue.lose();
-                    break;
-                }
+        match reader.take() {
+            Ok(Some(event)) => {
+                let (now, counter) = counter();
+                let stamp = TxStamp {
+                    mark: event.marker,
+                    started: instant_of(now, counter, event.timestamp),
+                };
+                #[cfg(feature = "tx-waits")]
+                let Some(stamp) = after_waits(&mut self.waits, stamp) else {
+                    return true;
+                };
+                self.queue.push(stamp);
+                true
+            }
+            Ok(None) => false,
+            // the layout has no such element: the event can't be read
+            Err(_) => {
+                self.queue.lose();
+                false
             }
         }
+    }
+
+    /// Counts the events that found their FIFO full.
+    fn count_lost(&mut self) {
+        let Some((reader, _)) = &mut self.source else {
+            return;
+        };
         let is_event_lost = reader.take_lost();
         // the waits know whether the lost event was one of a marked frame
         #[cfg(feature = "tx-waits")]
-        let is_event_lost = match &mut stamps.waits {
+        let is_event_lost = match &mut self.waits {
             Some(waits) => {
                 let marks_lost = waits.take_marks_lost().get();
-                stamps.queue.lost = stamps.queue.lost.saturating_add(marks_lost);
+                self.queue.lost = self.queue.lost.saturating_add(marks_lost);
                 false
             }
             None => is_event_lost,
         };
         if is_event_lost {
-            stamps.queue.lose();
+            self.queue.lose();
         }
-    });
+    }
 }
 
 /// Counts the wait of the frame whose event this is, and gives its stamp the caller's mark back. `None` for a frame sent

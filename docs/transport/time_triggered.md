@@ -100,8 +100,9 @@ reads that stamp and compares it with the time at which it told the driver. For 
   slot otherwise.
 - **Limits:** the offset is never above `wake_ahead`. A frame that took longer than `wake_ahead` waited for the bus, so the
   32 slots start again after it. A slot whose interrupt came too late to wait doesn't count for a step up.
-- **Close slots:** the stamp is there when the frame has ended. When the node prepares its next slot before that, the slot
-  doesn't count, and the offset needs more cycles to settle. With such slots alone it never moves.
+- **Close slots:** the stamp is there when the frame has ended, and the node may prepare its next slot before that. The
+  interrupt then reads the stamp one step later. When both slots are sent, only the later one counts, as a driver keeps
+  the newest stamp alone.
 
 On several buses, one wait serves all of them, and the interrupt tells one controller after the other. It goes by the
 smallest offset, so that no bus starts before the slot. The later buses stay behind the first one by the time between the

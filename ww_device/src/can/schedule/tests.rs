@@ -172,7 +172,7 @@ impl CanHold for Can {
 
     #[cfg(feature = "slot-servo")]
     fn take_slot_start(&mut self, bus: usize) -> Option<crate::can::TxStamp> {
-        self.controllers.wire.take(bus)
+        self.controllers.wire.take(bus, self.now.get())
     }
 
     fn hold(&mut self) {

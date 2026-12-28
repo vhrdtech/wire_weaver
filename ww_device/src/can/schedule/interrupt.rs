@@ -263,7 +263,9 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
         if let Some(next) = self.next.filter(is_due) {
             if waits {
                 let from = before(next.at, self.servo.ahead::<C>(self.start));
-                self.servo.sends(next.n, from, now);
+                if matches!(next.filled, Filled::Frame { .. }) {
+                    self.servo.sends(next.n, from, now);
+                }
                 self.timer.wait_until(from);
             }
             self.send(&next);

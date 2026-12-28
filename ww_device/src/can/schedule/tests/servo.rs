@@ -16,6 +16,8 @@ const WINDOW: u64 = 32;
 pub(super) struct Wire {
     /// From the request to the start on an idle bus, in µs
     takes: Cell<[u64; BUSES]>,
+    /// How long a frame is on the wire, in µs. Its stamp comes at the end.
+    lasts: Cell<u64>,
     /// How much longer the next frames wait for others: one entry for each, the last one first
     busy: RefCell<Vec<u64>>,
     stamps: Cell<[Option<TxStamp>; BUSES]>,
@@ -29,9 +31,10 @@ impl Wire {
         self.takes.set([micros; BUSES]);
     }
 
-    pub(super) fn take(&self, bus: usize) -> Option<TxStamp> {
+    pub(super) fn take(&self, bus: usize, now: u64) -> Option<TxStamp> {
         let mut stamps = self.stamps.get();
-        let stamp = stamps[bus].take();
+        let has_ended = |stamp: &mut TxStamp| stamp.started.as_micros() + self.lasts.get() <= now;
+        let stamp = stamps[bus].take_if(has_ended);
         self.stamps.set(stamps);
         stamp
     }
@@ -63,6 +66,14 @@ impl Can {
 
 /// A node with one slot, whose frames start `takes` µs after the request on each bus.
 fn node(start_ahead: u32, takes: [u64; BUSES]) -> Rig {
+    let rig = without_values(start_ahead, takes);
+    // this one goes out in each cycle, also without a new value
+    rig.kept.set(0x0202, at(EVERY));
+    rig
+}
+
+/// [node], whose slots are all empty.
+fn without_values(start_ahead: u32, takes: [u64; BUSES]) -> Rig {
     let rig = Rig::with_time();
     let rig = Rig {
         interrupt: rig.interrupt.with_start(SlotStart {
@@ -73,8 +84,6 @@ fn node(start_ahead: u32, takes: [u64; BUSES]) -> Rig {
     };
     rig.reads.set(READ);
     rig.controllers.wire.takes.set(takes);
-    // this one goes out in each cycle, also without a new value
-    rig.kept.set(0x0202, at(EVERY));
     rig
 }
 
@@ -140,6 +149,36 @@ fn a_board_that_starts_late_settles_on_its_slot() {
         assert!((WINDOW..=WINDOW + 1).contains(&slots), "{slots} at {error}");
     }
     assert_eq!(rig.ahead(), [Some(13); 2]);
+}
+
+/// The second slot is prepared right after the first one was sent, whose frame is on the wire then.
+#[test]
+fn slots_as_close_as_the_lead_settle() {
+    let [first, second] = starts();
+    let lead = Micros::new((second - first) as u32);
+    for has_second in [false, true] {
+        let rig = without_values(0, [12, 12]);
+        let mut rig = Rig {
+            interrupt: rig.interrupt.with_lead(lead),
+            ..rig
+        };
+        let lasts = 139;
+        assert!(lasts < second - first);
+        rig.controllers.wire.lasts.set(lasts);
+        if has_second {
+            rig.kept.set(0x0202, at(EVERY));
+        }
+        for _ in 0..20 * WINDOW {
+            // it goes out once for each new value
+            rig.angle.set(0x0101, at(rig.now.get()));
+            rig.cycles(1, 0, 0);
+        }
+        assert_eq!(rig.ahead(), [Some(13); 2], "{has_second}");
+        let started = rig.controllers.wire.started.take();
+        let mut last = started.iter().rev().take(BUSES);
+        let slot = if has_second { second } else { first };
+        assert!(last.all(|(_, at)| at % EVERY == slot), "{has_second}");
+    }
 }
 
 #[test]

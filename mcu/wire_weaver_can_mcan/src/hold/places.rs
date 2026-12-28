@@ -198,11 +198,27 @@ struct Waiting<P> {
     mark: Option<u8>,
 }
 
+/// How many frames of the FIFO there are of each kind. Each step asks several times, with interrupts masked, and a walk
+/// over all places takes microseconds on an STM32G0.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+struct Counts {
+    /// Their outcome isn't known
+    open: usize,
+    /// Their data is still wanted from the controller
+    unread: usize,
+}
+
+impl Counts {
+    const NONE: Self = Counts { open: 0, unread: 0 };
+}
+
 /// The frames of one controller. `FRAMES` is that of the hold; the FIFO uses [Fifo::DEPTH](TakeBack::DEPTH) of them.
 pub(super) struct Places<R: Request, const FRAMES: usize> {
     fifo: [Option<Entry<R>>; FRAMES],
     stop: Option<Entry<R>>,
     prepared: Option<Waiting<R::Prepared>>,
+    /// Of `fifo`, by [recount](Self::recount)
+    counts: Counts,
     next_number: u32,
     /// Frames were taken back, and the FIFO wasn't seen empty since
     needs_empty: bool,
@@ -219,6 +235,7 @@ impl<R: Request, const FRAMES: usize> Places<R, FRAMES> {
             fifo: [const { None }; FRAMES],
             stop: None,
             prepared: None,
+            counts: Counts::NONE,
             next_number: 0,
             needs_empty: false,
             late_levels: 0,
@@ -243,6 +260,7 @@ impl<R: Request, const FRAMES: usize> Places<R, FRAMES> {
         self.fifo = [const { None }; FRAMES];
         self.stop = None;
         self.prepared = None;
+        self.counts = Counts::NONE;
         self.needs_empty = false;
     }
 
@@ -253,12 +271,31 @@ impl<R: Request, const FRAMES: usize> Places<R, FRAMES> {
 
     /// Whether the data of a frame that was taken back is still in the FIFO, where a new frame could overwrite it.
     fn has_unread(&self) -> bool {
-        self.fifo.iter().flatten().any(|entry| entry.is_unread)
+        self.counts().unread > 0
     }
 
     /// Frames in the FIFO, with the one on the wire.
     fn open(&self) -> usize {
-        self.fifo.iter().flatten().filter(|e| e.is_open()).count()
+        self.counts().open
+    }
+
+    fn counts(&self) -> Counts {
+        debug_assert_eq!(self.counts, self.count(), "counted after each change");
+        self.counts
+    }
+
+    fn count(&self) -> Counts {
+        let mut counts = Counts::NONE;
+        for entry in self.fifo.iter().flatten() {
+            counts.open += usize::from(entry.is_open());
+            counts.unread += usize::from(entry.is_unread);
+        }
+        counts
+    }
+
+    /// After every change of `fifo`.
+    fn recount(&mut self) {
+        self.counts = self.count();
     }
 
     fn entry(
@@ -346,6 +383,7 @@ impl<'a, C: Controller, const FRAMES: usize, const STOP_BUFFER: bool>
                 *place = None;
             }
         }
+        self.places.recount();
     }
 
     /// The controller for one step of the hold: what ended before it is known then.
@@ -462,6 +500,7 @@ impl<'a, C: Controller, const FRAMES: usize, const STOP_BUFFER: bool>
         };
         let entry = (self.places).entry(frame.id, frame.mark, request, is_watched);
         *self.places.fifo.get_mut(at)? = Some(entry);
+        self.places.recount();
         Some(Place(at as u8)) // below `FRAMES`, see `STOP`
     }
 }
@@ -550,6 +589,7 @@ impl<C: Controller, const FRAMES: usize, const STOP_BUFFER: bool> TakeBack
             let (id, mark) = (entry.id, entry.mark);
             taken(Place(at as u8), Taken { id, mark }); // below `FRAMES`, see `STOP`
         }
+        self.places.recount();
     }
 
     /// Also while the frame is on the wire. `None` while the controller is stopped too: its message RAM can't be read then.
@@ -573,6 +613,7 @@ impl<C: Controller, const FRAMES: usize, const STOP_BUFFER: bool> TakeBack
                 *slot = None;
             }
         }
+        self.places.recount();
     }
 
     /// Of a frame that wasn't cancelled, what the last [waiting](Self::waiting) or the start of the step saw.
@@ -592,6 +633,7 @@ impl<C: Controller, const FRAMES: usize, const STOP_BUFFER: bool> TakeBack
         // nobody reads one that was sent
         if outcome == Outcome::Sent || !entry.is_unread {
             *slot = None;
+            self.places.recount();
         }
         Some(outcome)
     }
@@ -622,6 +664,7 @@ impl<C: Controller, const FRAMES: usize, const STOP_BUFFER: bool> TakeBack
         let request = self.can.as_mut()?.start(prepared.frame)?;
         let entry = (self.places).entry(prepared.id, prepared.mark, Some(request), true);
         *self.places.fifo.get_mut(prepared.at)? = Some(entry);
+        self.places.recount();
         Some(Place(prepared.at as u8)) // below `FRAMES`, see `STOP`
     }
 

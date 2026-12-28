@@ -18,6 +18,10 @@
 //! once another bus sent it a window ago. The receiver knows a frame for two windows: longer than a copy can still
 //! come, and shorter than the 64 frames a new frame with the same count takes.
 //!
+//! A sender that starts again counts from 0 again. Its first frame of a priority is lost when the last one before had the
+//! same count and came less than two windows before: 4.2 ms at 1 Mbit/s, 33 ms at 125 kbit/s. With a [Majority] an earlier
+//! one within that time is enough.
+//!
 //! # Order
 //!
 //! A receiver holds no frame back for a time, so no bus may overtake frames that only the others have. The sender sees

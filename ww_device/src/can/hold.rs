@@ -271,15 +271,20 @@ impl<T: CanHold, const BUSES: usize> CanHold for [T; BUSES] {
 }
 
 /// Sends a stop past everything else that a node has to send. A controller with a [Hold] has it, and
-/// `&redundant::RedundantCan` for a node on several buses. None of the calls waits, so an interrupt can make them, and none needs a
-/// schedule.
+/// `&redundant::RedundantCan` for a node on several buses. None of the calls waits, so an interrupt can make them, and
+/// none needs a schedule.
+///
+/// Publish a stop, to all nodes or to a group. It can reach a server twice, so its handler has to stand a repeat: a
+/// receiver can't tell a repeat from the first stop of a node that started again and counts from 0, and delivers both. A
+/// repeated frame to one node is dropped, as it would run a call twice, and so may be such a first stop.
 pub trait CanStop {
     /// Sends a stop: one frame, whose identifier is of level 7. The node's frames that wait go after it. A copy is kept
     /// until the stop was acknowledged, and queued again after a reset of the controller or a bus-off.
     ///
     /// True when it is on its way, also when the same stop was already: two that differ in their transfer count alone
-    /// are the same, unless another bus of the node delivered the first one. Then this one is new, and replaces it. False when other stops take all the memory, which the first one never finds, or when the data is
-    /// too long for the bus.
+    /// are the same, unless another bus of the node delivered the first one. Then this one is new, and replaces it.
+    /// False when other stops take all the memory, which the first one never finds, or when the data is too long for the
+    /// bus.
     fn send_stop(&mut self, frame: TxFrame<'_>) -> bool;
 
     /// Whether a stop still waits for its acknowledgement.
@@ -336,7 +341,8 @@ pub struct SlotNumbers {
 }
 
 impl SlotNumbers {
-    /// Both start at 0.
+    /// Both start at 0, also when the node starts again. A receiver delivers a published stop with a count it had before,
+    /// so none is lost by that ([CanReceiver](ww_link::can::CanReceiver)).
     pub const fn new() -> Self {
         SlotNumbers { slots: 0, stops: 0 }
     }

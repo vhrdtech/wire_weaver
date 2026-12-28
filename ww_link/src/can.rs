@@ -497,7 +497,8 @@ impl<const SOURCES: usize, const LEVELS: usize> RxCounts<SOURCES, LEVELS> {
 pub struct CanStats {
     /// Frames the controller lost to a full receive FIFO (M_CAN `RF0L`, bxCAN `FOVR`), as its driver reports them.
     pub rx_lost: u32,
-    /// Frames dropped as repeats ([Sequence::Duplicate]).
+    /// Repeats ([Sequence::Duplicate]). They are dropped, except for a stop to several nodes, which counts here and is
+    /// delivered again, see [CanReceiver].
     pub duplicates: u32,
     /// Frames after a gap in their sender's counts ([Sequence::Gap]): frames to other destinations, or lost ones.
     pub gaps: u32,
@@ -524,6 +525,14 @@ pub struct Delivery {
     pub gap: bool,
 }
 
+/// Whether a frame is a stop to several nodes. Not one to a single node: that is a call, and a repeat would run it twice.
+fn is_published_stop(id: &CanId) -> bool {
+    id.priority == Priority::HIGHEST
+        && id.head.kind == MessageKind::Full
+        && id.head.channel == Kind::Data1 as u8
+        && matches!(id.destination, ALL | FIRST_GROUP..=LAST_GROUP)
+}
+
 /// The receiving end of the bus link on CAN, the same on a node and on a host: keeps the frames of form `F` for
 /// this node, checks their counts ([RxCounts]) and counts what it drops ([CanStats]).
 ///
@@ -532,6 +541,10 @@ pub struct Delivery {
 /// With [with_allocator](Self::with_allocator) it takes frames to [ALLOCATOR] too, from anonymous sources as well.
 /// A Data1 frame to [ALL] from its own node id is delivered with that id as its source: Chorus finds a node id taken
 /// twice by the heartbeats of the other node.
+///
+/// A repeat is dropped, with one exception: a published stop, which is a whole message of level 7 on Data1 to [ALL] or to
+/// a group. A node that starts again counts from 0 again, so its first stop can look like a repeat of its last one. Such
+/// a stop is delivered each time it comes, and who takes it has to stand it twice.
 pub struct CanReceiver<const SOURCES: usize, const LEVELS: usize, F = CanFraming> {
     own: Option<CanNodeId>,
     groups: bool,
@@ -650,7 +663,10 @@ impl<const SOURCES: usize, const LEVELS: usize, F: CanForm> CanReceiver<SOURCES,
             }
             Some(Sequence::Duplicate) => {
                 self.stats.duplicates = self.stats.duplicates.wrapping_add(1);
-                return None;
+                if !is_published_stop(&can_id) {
+                    return None;
+                }
+                false
             }
             Some(Sequence::Switched)
                 if matches!(can_id.head.kind, MessageKind::Full | MessageKind::Start) =>
@@ -992,6 +1008,80 @@ mod tests {
             count,
         }
         .to_raw()
+    }
+
+    /// A node starts again and counts from 0 again: its first stop has the count of the last one before.
+    #[test]
+    fn a_published_stop_with_the_same_count_is_delivered_again() {
+        let own = CanNodeId::new(5).unwrap();
+        for destination in [ALL, FIRST_GROUP, LAST_GROUP] {
+            let mut rx = CanReceiver::<64, 8>::new(own).with_groups();
+            let stop = |count| CanId {
+                priority: Priority::HIGHEST,
+                ..CanId::from_raw(data1(destination, 7, count)).unwrap()
+            };
+            let mut receive = |id: CanId| rx.receive(id.to_raw(), true, 8).map(|d| d.gap);
+            assert_eq!(receive(stop(0)), Some(false));
+            // three starts in a row, each with one stop
+            for _ in 0..3 {
+                assert_eq!(receive(stop(0)), Some(false));
+            }
+            // the count goes on behind it
+            assert_eq!(receive(stop(1)), Some(false));
+            // 64 stops, all but the last one to other nodes
+            assert_eq!(receive(stop(1)), Some(false));
+            assert_eq!(rx.stats().duplicates, 4);
+            assert_eq!(rx.stats().gaps, 0);
+        }
+    }
+
+    #[test]
+    fn other_repeats_of_level_7_are_dropped_and_so_are_those_of_level_6() {
+        let own = CanNodeId::new(5).unwrap();
+        let stop = CanId {
+            priority: Priority::HIGHEST,
+            ..CanId::from_raw(data1(ALL, 7, 9)).unwrap()
+        };
+        let head = |kind, channel: Kind| CanHeadBits {
+            kind,
+            channel: channel as u8,
+        };
+        let others = [
+            // a call of one node, on each channel
+            CanId {
+                destination: 5,
+                ..stop
+            },
+            CanId {
+                destination: 5,
+                head: head(MessageKind::Full, Kind::Data0),
+                ..stop
+            },
+            CanId {
+                head: head(MessageKind::Full, Kind::Data0),
+                ..stop
+            },
+            CanId {
+                head: head(MessageKind::Full, Kind::Data2),
+                ..stop
+            },
+            // a part of a message
+            CanId {
+                head: head(MessageKind::Start, Kind::Data1),
+                ..stop
+            },
+            // a publication of level 6
+            CanId {
+                priority: Priority::saturating(6),
+                ..stop
+            },
+        ];
+        for id in others {
+            let mut rx = CanReceiver::<64, 8>::new(own).with_groups();
+            assert!(rx.receive(id.to_raw(), true, 8).is_some(), "{id:?}");
+            assert!(rx.receive(id.to_raw(), true, 8).is_none(), "{id:?}");
+            assert_eq!(rx.stats().duplicates, 1, "{id:?}");
+        }
     }
 
     #[test]

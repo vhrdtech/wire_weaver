@@ -790,6 +790,13 @@ survives what ends the wait of other frames:
 `CanStop::stop` tells whether a stop still waits, and `CanStop::drop_stop` gives it up. The same stop sent again while
 it waits doesn't go out twice.
 
+Publish a stop, to all nodes or to a group, and write its handler so that a second call does no harm. A node that starts
+again counts its frames from 0 again, so its first stop can have the count of its last one before. A receiver can't tell
+that from CAN's double reception of a frame, and it delivers both. The other repeats are dropped, also a stop to a single
+node, because that is a call. On several buses the first stop after a restart is lost in one case: the last one before had
+the same count and came less than two [copy windows](redundant_can.md#how-copies-are-told-apart) earlier, which is 4.2 ms
+at 1 Mbit/s. When the receiver votes, an earlier stop within that time is enough.
+
 This path complements a stop circuit in hardware and does not replace one. A bus that is broken carries no stop.
 
 ### What a stop still waits for

@@ -6,6 +6,10 @@
 
 - A README and a comment on the `defmt` feature.
 
+### Fixes
+
+- `CanReceiver` delivers a published stop also when its count repeats, as after a restart of the sender (TR-53).
+
 ### Features
 
 - `CopySender::dropped` and `emptied`: a frame too old to send, dropped before or after it was queued (TR-54).

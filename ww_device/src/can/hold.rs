@@ -81,6 +81,8 @@
 //! then never told, and the driver says so with [Hold::reset]. Before that it gets those that are still in the
 //! controller's memory with [Hold::save].
 
+mod steps;
+
 use core::ops::Range;
 use core::time::Duration;
 
@@ -90,6 +92,8 @@ use ww_link::can::may_overtake;
 use super::age::{Age, MaxAge, NoAge};
 use crate::time::Instant;
 use crate::{Clock, Priority};
+
+pub use steps::CanHold;
 
 /// The level of slots, which they share with the time sync of the bus.
 pub const SLOT_PRIORITY: Priority = Priority::saturating(6);
@@ -283,210 +287,6 @@ pub trait TakeBack {
     /// it is gone, or can't go now. A slot begins with this call, so it does nothing else first.
     fn start(&mut self) -> Option<Place> {
         None
-    }
-}
-
-/// The steps of a block, for the interrupt that runs a schedule. A controller has them, and an array of controllers for
-/// a node on several buses, whose blocks start and end together. None of them waits.
-///
-/// A step may leave frames to move, for [go_on](Self::go_on): the interrupt calls [go_on_all](Self::go_on_all) after each
-/// step.
-pub trait CanHold {
-    /// How many buses these are, each with a controller of its own.
-    const BUSES: usize = 1;
-
-    /// Whether the driver has a [take_slot_start](Self::take_slot_start). The frames of slots then come with marks from
-    /// [SLOT_MARKS] on, when the schedule has a use for that. False by default.
-    #[cfg(feature = "slot-servo")]
-    const STAMPS_SLOTS: bool = false;
-
-    /// The oldest stamp of a frame that went out on `bus` with a mark from [SLOT_MARKS] on, once. The driver keeps the
-    /// last [SLOT_STAMPS] of them here, and [take_tx_stamp](super::CanTx::take_tx_stamp) gives the others only. `None`
-    /// when there is no more, and while the driver stamps no frames. A controller has bus 0 alone.
-    #[cfg(feature = "slot-servo")]
-    fn take_slot_start(&mut self, bus: usize) -> Option<super::TxStamp> {
-        let _ = bus;
-        None
-    }
-
-    /// Moves at most one frame to or from a controller, with interrupts masked for that long only. False when nothing
-    /// is left that can be done now. See [Hold::go_on]. By default a step leaves nothing.
-    fn go_on(&mut self) -> bool {
-        false
-    }
-
-    /// Calls [go_on](Self::go_on) until nothing is left that can be done now. Several controllers finish one after the
-    /// other: one that has nothing left isn't asked again for each frame of the next.
-    fn go_on_all(&mut self) {
-        while self.go_on() {}
-    }
-
-    /// Takes the waiting frames back. From now on only slots, the time sync and a stop go out. Call it before the
-    /// block, by the time of the longest ordinary frame. Does nothing during a hold.
-    fn hold(&mut self);
-
-    /// A block starts in which this node has no slots: it holds nothing, and only the time of the block matters. By default
-    /// nothing happens. `&redundant::RedundantCan` needs it, as the copies of other nodes' frames wait for the block.
-    fn block_starts(&mut self) {}
-
-    /// The block of [block_starts](Self::block_starts) is over. Does nothing without one.
-    fn block_ends(&mut self) {}
-
-    /// Asks `is` about one of the ordinary frames that the hold keeps, up to level 5, and drops it when it is picked;
-    /// the others keep their order. Call it until it says false: each frame is asked about once in a hold. Between
-    /// [hold](Self::hold) and [release](Self::release), and nothing at another time. One that is on the wire may still
-    /// be sent, but never goes back. On several buses `is` gets the frames of each bus.
-    ///
-    /// For a node that goes over from ordinary messages to slots: a value that waited since before would go out after a
-    /// newer one in its slot.
-    fn drop_held(&mut self, is: impl FnMut(TxFrame<'_>) -> bool) -> bool;
-
-    /// Gives the frame of the next slot to the controller, which doesn't send it yet, between [hold](Self::hold) and
-    /// [close](Self::close). It replaces one that wasn't started. The time sync waits from here to the start, since its
-    /// transfer count would be the later one. By default nothing happens.
-    fn prepare_slot(&mut self, frame: TxFrame<'_>) {
-        let _ = frame;
-    }
-
-    /// The slot of the frame that was [prepared](Self::prepare_slot) begins: sends it. `frame` is the same one again,
-    /// for a driver that didn't keep it: it goes out as with [send_slot](Self::send_slot), which is what happens by
-    /// default.
-    fn start_slot(&mut self, frame: TxFrame<'_>) {
-        self.send_slot(frame);
-    }
-
-    /// The first half of [start_slot](Self::start_slot), for a caller with several controllers: requests the frame that
-    /// was [prepared](Self::prepare_slot), and leaves the rest to the next step, which [go_on](Self::go_on) is.
-    ///
-    /// When it says true, the frame is on its way: don't call [start_slot](Self::start_slot) for it. When it says false,
-    /// nothing was done, and [start_slot](Self::start_slot) sends the frame. That is so by default.
-    fn request_slot(&mut self) -> bool {
-        false
-    }
-
-    /// [start_slot](Self::start_slot), and calls `started` with the number of each bus right after the frame was requested
-    /// there. Several controllers get their requests first, one after the other, and then the rest. By default all buses
-    /// are told of at the end.
-    fn start_slot_on_each(&mut self, frame: TxFrame<'_>, started: impl FnMut(usize)) {
-        if !self.request_slot() {
-            self.start_slot(frame);
-        }
-        (0..Self::BUSES).for_each(started);
-    }
-
-    /// Queues the frame of a slot, between [hold](Self::hold) and [close](Self::close), with a count of [SlotNumbers].
-    /// One that finds no room goes out as soon as there is some. A slot outside a hold, or without memory left, is
-    /// dropped and counted.
-    fn send_slot(&mut self, frame: TxFrame<'_>);
-
-    /// Drops the slots' frames that still wait. One on the wire ends its attempt.
-    fn close(&mut self);
-
-    /// Lets the kept frames go back, and new ones after them. It closes the block when that wasn't done.
-    fn release(&mut self);
-
-    /// From the hold until the last kept frame is back in the controller. The [age](super::age) of a value stands still
-    /// from the hold to the release, not while it waits for room after that.
-    fn is_held(&mut self) -> bool;
-
-    /// What became of the slots' frames on `bus` by now, with every outcome that the controller knows: see
-    /// [Hold::count_slots]. A controller has bus 0 alone.
-    fn slots(&mut self, bus: usize) -> SlotCounts;
-}
-
-/// Several controllers that get the same slots, with one identifier.
-///
-/// For the buses of a node whose frames go out on each of them, take `redundant::RedundantCan` instead: it also counts
-/// the frames for all buses, and leaves the held time out when it looks for a bus that is stuck.
-impl<T: CanHold, const BUSES: usize> CanHold for [T; BUSES] {
-    const BUSES: usize = BUSES * T::BUSES;
-    #[cfg(feature = "slot-servo")]
-    const STAMPS_SLOTS: bool = T::STAMPS_SLOTS;
-
-    #[cfg(feature = "slot-servo")]
-    fn take_slot_start(&mut self, bus: usize) -> Option<super::TxStamp> {
-        let mut bus = bus;
-        for controllers in self {
-            if bus < T::BUSES {
-                return controllers.take_slot_start(bus);
-            }
-            bus -= T::BUSES;
-        }
-        None
-    }
-
-    fn go_on(&mut self) -> bool {
-        self.iter_mut().any(T::go_on)
-    }
-
-    fn go_on_all(&mut self) {
-        self.iter_mut().for_each(T::go_on_all);
-    }
-
-    fn hold(&mut self) {
-        self.iter_mut().for_each(T::hold);
-    }
-
-    fn block_starts(&mut self) {
-        self.iter_mut().for_each(T::block_starts);
-    }
-
-    fn block_ends(&mut self) {
-        self.iter_mut().for_each(T::block_ends);
-    }
-
-    fn drop_held(&mut self, mut is: impl FnMut(TxFrame<'_>) -> bool) -> bool {
-        self.iter_mut().any(|bus| bus.drop_held(&mut is))
-    }
-
-    fn prepare_slot(&mut self, frame: TxFrame<'_>) {
-        self.iter_mut().for_each(|bus| bus.prepare_slot(frame));
-    }
-
-    fn start_slot(&mut self, frame: TxFrame<'_>) {
-        self.start_slot_on_each(frame, |_| {});
-    }
-
-    fn start_slot_on_each(&mut self, frame: TxFrame<'_>, mut started: impl FnMut(usize)) {
-        let mut is_requested = [false; BUSES];
-        for (at, bus) in self.iter_mut().enumerate() {
-            is_requested[at] = bus.request_slot();
-            if is_requested[at] {
-                (0..T::BUSES).for_each(|of| started(at * T::BUSES + of));
-            }
-        }
-        for (at, bus) in self.iter_mut().enumerate() {
-            if !is_requested[at] {
-                bus.start_slot_on_each(frame, |of| started(at * T::BUSES + of));
-            }
-        }
-    }
-
-    fn send_slot(&mut self, frame: TxFrame<'_>) {
-        self.iter_mut().for_each(|bus| bus.send_slot(frame));
-    }
-
-    fn close(&mut self) {
-        self.iter_mut().for_each(T::close);
-    }
-
-    fn release(&mut self) {
-        self.iter_mut().for_each(T::release);
-    }
-
-    fn is_held(&mut self) -> bool {
-        self.iter_mut().any(T::is_held)
-    }
-
-    fn slots(&mut self, bus: usize) -> SlotCounts {
-        let mut bus = bus;
-        for controllers in self {
-            if bus < T::BUSES {
-                return controllers.slots(bus);
-            }
-            bus -= T::BUSES;
-        }
-        SlotCounts::default()
     }
 }
 

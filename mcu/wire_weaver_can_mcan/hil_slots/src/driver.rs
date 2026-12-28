@@ -34,7 +34,7 @@ use crate::board::{self, DATA, NOMINAL, ROOM};
 use crate::latency::{self, NotedTimer};
 use crate::masked::{Part, in_step};
 use crate::node::{EVERY, OWN_SLOTS, SCHEDULE};
-use crate::{cycles, slots, stops, watch};
+use crate::{costs, cycles, slots, stops, trace, watch};
 
 const INSTANCE: FdCanInstance = FdCanInstance::FdCan1;
 /// The longest data.
@@ -108,6 +108,7 @@ pub fn start(
     can.set_frame_transmit(FrameTransmissionConfig::AllowFdCanAndBRS);
     can.set_timestamp_counter_source(TimestampSource::FromTIM3);
     can.set_automatic_bus_off_recovery(false); // the driver waits longer each time
+    let mut can = costs::measure(can);
     set_filters_with_stop(&mut can, &[CanFilter::to_node(own), CanFilter::MULTICAST])
         .expect("two filter elements for each filter");
     let can = can
@@ -216,7 +217,7 @@ pub fn on_slot_timer(own: &mut TimerOwn) {
         own.0 = critical_section::with(|cs| INTERRUPT.borrow(cs).take());
     }
     if let Some(interrupt) = &mut own.0 {
-        interrupt.on_interrupt();
+        trace::TIMER.run(|| interrupt.on_interrupt());
     }
 }
 
@@ -253,7 +254,10 @@ pub fn on_line_0(own: &mut Line0Own) {
 /// The handler of line 1.
 #[inline(always)]
 pub fn on_line_1() {
-    STOP.on_interrupt(INSTANCE);
+    let (next, at) = (trace::next(), cycles::now());
+    trace::STOP.run(|| STOP.on_interrupt(INSTANCE));
+    // after the function, which this would delay
+    trace::LATEST_STOP.note(next, at);
 }
 
 /// A half of the driver, watched.

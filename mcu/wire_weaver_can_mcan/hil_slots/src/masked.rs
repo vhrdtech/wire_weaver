@@ -11,7 +11,7 @@ use cortex_m::register::primask;
 use critical_section::RawRestoreState;
 use embassy_stm32::pac::Interrupt;
 
-use crate::{board, cycles};
+use crate::{board, cycles, trace};
 
 /// What a section belongs to.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
@@ -65,8 +65,7 @@ impl Part {
     /// Who runs now.
     #[inline(always)]
     fn running() -> u8 {
-        // SAFETY: a read without an effect
-        let active = unsafe { (*cortex_m::peripheral::SCB::PTR).icsr.read() } & 0x1FF;
+        let active = trace::exception();
         let is = |interrupt: Interrupt| active == u32::from(interrupt.number()) + 16;
         if active == 0 {
             Part::Tasks as u8
@@ -90,8 +89,39 @@ const PARTS: usize = Part::ALL.len();
 static STEP: AtomicU8 = AtomicU8::new(Part::Timer as u8);
 /// The cycle in which the section began that runs now.
 static START: AtomicU32 = AtomicU32::new(0);
-/// Cycles. Written with the interrupts masked.
-static LONGEST: [AtomicU32; PARTS] = [const { AtomicU32::new(0) }; PARTS];
+/// Where it began, see [Longest].
+static PC: AtomicU32 = AtomicU32::new(0);
+static LR: AtomicU32 = AtomicU32::new(0);
+
+/// The longest section of a part. Written with the interrupts masked.
+///
+/// The section begins at `pc` when the compiler put its start into the caller, and near `lr` when it calls a function for
+/// that. `addr2line -i` tells the function for both, and one of them makes no sense.
+struct Longest {
+    cycles: AtomicU32,
+    pc: AtomicU32,
+    lr: AtomicU32,
+}
+
+static LONGEST: [Longest; PARTS] = [const {
+    Longest {
+        cycles: AtomicU32::new(0),
+        pc: AtomicU32::new(0),
+        lr: AtomicU32::new(0),
+    }
+}; PARTS];
+
+/// The address of the instruction that runs, and what the link register holds.
+#[inline(always)]
+fn here() -> (u32, u32) {
+    let (pc, lr): (u32, u32);
+    // SAFETY: both only read a register
+    unsafe {
+        core::arch::asm!("mov {}, lr", out(reg) lr, options(nomem, nostack, preserves_flags));
+        core::arch::asm!("mov {}, pc", out(reg) pc, options(nomem, nostack, preserves_flags));
+    }
+    (pc, lr)
+}
 
 struct Measured;
 
@@ -99,10 +129,14 @@ critical_section::set_impl!(Measured);
 
 // SAFETY: from `acquire` to `release` of the outermost section all interrupts are masked, and this is the only core
 unsafe impl critical_section::Impl for Measured {
+    #[inline(always)]
     unsafe fn acquire() -> RawRestoreState {
         let was_on = primask::read().is_active();
         cortex_m::interrupt::disable();
         if was_on {
+            let (pc, lr) = here();
+            PC.store(pc, Ordering::Relaxed);
+            LR.store(lr, Ordering::Relaxed);
             START.store(cycles::now(), Ordering::Relaxed);
         }
         u32::from(was_on)
@@ -113,11 +147,15 @@ unsafe impl critical_section::Impl for Measured {
             return;
         }
         let took = cycles::since(START.load(Ordering::Relaxed));
+        let (pc, lr) = (PC.load(Ordering::Relaxed), LR.load(Ordering::Relaxed));
         if let Some(longest) = LONGEST.get(usize::from(Part::running()))
-            && took > longest.load(Ordering::Relaxed)
+            && took > longest.cycles.load(Ordering::Relaxed)
         {
-            longest.store(took, Ordering::Relaxed);
+            longest.cycles.store(took, Ordering::Relaxed);
+            longest.pc.store(pc, Ordering::Relaxed);
+            longest.lr.store(lr, Ordering::Relaxed);
         }
+        trace::section_ends(took, pc, lr);
         // SAFETY: they were on when the outermost section began
         unsafe { cortex_m::interrupt::enable() };
     }
@@ -133,18 +171,24 @@ pub fn in_step<R>(part: Part, f: impl FnOnce() -> R) -> R {
     result
 }
 
-/// The longest section of `part` since the last [clear], in cycles.
-pub fn longest(part: Part) -> u32 {
-    LONGEST
-        .get(part as usize)
-        .map_or(0, |longest| longest.load(Ordering::Relaxed))
+/// The longest section of `part` since the last [clear]: its cycles, and the two addresses that tell where it began.
+pub fn longest(part: Part) -> (u32, u32, u32) {
+    cortex_m::interrupt::free(|_| {
+        LONGEST.get(part as usize).map_or((0, 0, 0), |longest| {
+            (
+                longest.cycles.load(Ordering::Relaxed),
+                longest.pc.load(Ordering::Relaxed),
+                longest.lr.load(Ordering::Relaxed),
+            )
+        })
+    })
 }
 
 /// Forgets all of them.
 pub fn clear() {
     cortex_m::interrupt::free(|_| {
         for longest in &LONGEST {
-            longest.store(0, Ordering::Relaxed);
+            longest.cycles.store(0, Ordering::Relaxed);
         }
     });
 }

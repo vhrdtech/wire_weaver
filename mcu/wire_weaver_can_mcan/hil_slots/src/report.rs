@@ -3,11 +3,13 @@
 use core::fmt::{self, Write};
 use core::sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed};
 
+use cortex_m::interrupt::InterruptNumber;
 use embassy_futures::yield_now;
+use embassy_stm32::pac::Interrupt;
 use embassy_time::{Duration, Instant, Timer};
 use heapless::String;
 use rtt_target::{DownChannel, UpChannel};
-use wire_weaver_can_mcan::McanCan;
+use wire_weaver_can_mcan::{McanCan, RxLost};
 use ww_can_schedule::frame_time;
 use ww_chorus::schedule::{BitRate, BitRates};
 use ww_device::can::hold::CanHold;
@@ -21,7 +23,7 @@ use crate::masked::{self, Part};
 use crate::node::{SCHEDULE, TABLE};
 use crate::slots::{self, ITEMS, OTHER, OWN, Slots};
 use crate::stats::{Range, Spread};
-use crate::{stops, watch};
+use crate::{costs, stops, trace, watch};
 
 /// The longest line.
 const LINE_MAX: usize = 160;
@@ -170,7 +172,7 @@ pub async fn run(sources: Sources, before: crate::crash::Before) {
         if second % TOTALS_EVERY == 0 || is_asked {
             is_asked = false;
             totals(&mut out).await;
-            driver(&mut out, bus, peak, stamps).await;
+            driver(&mut out, bus, peak, stamps, can.rx_lost()).await;
         }
     }
 }
@@ -204,6 +206,14 @@ async fn start(out: &mut Out, before: &crate::crash::Before) {
         time(STOP_LEN)
     ))
     .await;
+    for cost in costs::ALL {
+        let [first, second, third] = cost.cycles();
+        out.line(format_args!(
+            "cost of {}: {first}, {second}, {third} cycles",
+            cost.name
+        ))
+        .await;
+    }
     out.line(format_args!("{HELP}")).await;
 }
 
@@ -259,6 +269,7 @@ fn clear() {
     stops::TO_FUNCTION.clear();
     watch::clear();
     masked::clear();
+    trace::clear();
 }
 
 /// A few lines with the smallest and largest value of this second.
@@ -357,17 +368,96 @@ async fn totals(out: &mut Out) {
         histogram(out, "end of a short to a slot", &watch::TO_SLOT, MILLIS).await;
     }
     for (part, name) in Part::ALL {
-        let longest = masked::longest(part) as i32;
-        let range = Some(Range {
+        let (longest, pc, lr) = masked::longest(part);
+        out.line(format_args!(
+            "  critical section, {name}: {} at {pc:#010x} or {lr:#010x}",
+            up_to(longest)
+        ))
+        .await;
+    }
+    for handler in trace::HANDLERS {
+        out.line(format_args!(
+            "  handler, {}: {} with all that interrupted it",
+            handler.name,
+            up_to(handler.longest())
+        ))
+        .await;
+    }
+    for latest in trace::LATEST {
+        before_latest(out, latest).await;
+    }
+}
+
+const fn up_to(cycles: u32) -> Shown {
+    Shown {
+        range: Some(Range {
             min: 0,
-            max: longest,
-        });
-        let range = Shown {
-            range,
-            scale: CYCLES,
-        };
-        out.line(format_args!("  critical section, {name}: {range}"))
-            .await;
+            max: cycles as i32,
+        }),
+        scale: CYCLES,
+    }
+}
+
+/// What ran before the handler that came later than all before, when that is a new one.
+async fn before_latest(out: &mut Out, latest: &trace::Latest) {
+    let Some(entries) = latest.take() else {
+        return;
+    };
+    out.line(format_args!(
+        "  before the latest {}, the newest first:",
+        latest.name
+    ))
+    .await;
+    let micros = |cycles| cycles / MICRO;
+    for entry in entries.into_iter().flatten() {
+        let trace::Entry {
+            exception,
+            before,
+            took,
+            pc,
+            lr,
+            ..
+        } = entry;
+        let (before, took) = (micros(before), micros(took));
+        let who = name_of(exception);
+        match entry.what {
+            What::Section => {
+                out.line(format_args!(
+                    "    {before} us before: end of a section of {took} us in {who} at {pc:#010x} or {lr:#010x}"
+                ))
+                .await;
+            }
+            What::Starts => {
+                out.line(format_args!("    {before} us before: handler {who} starts"))
+                    .await;
+            }
+            What::Ends => {
+                out.line(format_args!(
+                    "    {before} us before: handler {who} ends after {took} us"
+                ))
+                .await;
+            }
+        }
+    }
+}
+
+/// The name of an exception, as the parts of the firmware have it.
+fn name_of(exception: u32) -> &'static str {
+    let is = |interrupt: Interrupt| exception == u32::from(interrupt.number()) + 16;
+    if exception == 0 {
+        "tasks"
+    } else if is(board::LINE_1) {
+        "stop"
+    } else if is(board::SLOT_TIMER) {
+        "timer"
+    } else if is(board::LINE_0) {
+        "frames"
+    } else if is(board::VALUES) {
+        "values"
+    } else if is(board::TIME_DRIVER) {
+        "time"
+    } else {
+        "another"
     }
 }
 
@@ -381,7 +471,7 @@ async fn all_of(out: &mut Out, name: &str, slots: &Slots) {
 }
 
 /// The counts of the driver and the errors of the bus.
-async fn driver(out: &mut Out, mut bus: OneBus, peak: usize, stamps: u32) {
+async fn driver(out: &mut Out, mut bus: OneBus, peak: usize, stamps: u32, lost: RxLost) {
     out.line(format_args!(
         "  driver: values dropped {}, restarts {}, late levels {}, refused {}, lost stamps {stamps}",
         bus.values_dropped(),
@@ -398,6 +488,11 @@ async fn driver(out: &mut Out, mut bus: OneBus, peak: usize, stamps: u32) {
         slots.stops.get(),
         load::OVERFLOWS.load(Relaxed),
         load::FAILED.load(Relaxed)
+    ))
+    .await;
+    out.line(format_args!(
+        "  RX queue: lost stops {}, slots and time {}, ordinary {}",
+        lost.stops, lost.urgent, lost.others
     ))
     .await;
 }

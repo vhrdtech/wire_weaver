@@ -68,6 +68,11 @@ pub fn since(start: u32) -> u32 {
     now().wrapping_sub(start) & MASK
 }
 
+/// The cycles from `start` to `end`, up to 262 ms on the STM32G0B1.
+pub fn between(start: u32, end: u32) -> u32 {
+    end.wrapping_sub(start) & MASK
+}
+
 /// Finds the cycle in which TIM3 counts. TIM3 has to run.
 pub fn meet_timer() {
     cortex_m::interrupt::free(|_| {

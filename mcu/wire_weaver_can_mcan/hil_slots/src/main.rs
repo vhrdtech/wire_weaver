@@ -4,6 +4,7 @@
 #![no_main]
 
 mod board;
+mod costs;
 mod crash;
 mod cycles;
 mod driver;
@@ -17,6 +18,7 @@ mod report;
 mod slots;
 mod stats;
 mod stops;
+mod trace;
 mod watch;
 
 use embassy_executor::{InterruptExecutor, Spawner};
@@ -134,7 +136,7 @@ macro_rules! handlers {
         #[interrupt]
         fn $line_0() {
             static mut OWN: Line0Own = Line0Own::NEW;
-            driver::on_line_0(OWN);
+            trace::FRAMES.run(|| driver::on_line_0(OWN));
         }
 
         #[interrupt]
@@ -148,7 +150,7 @@ macro_rules! handlers {
 #[interrupt]
 fn SPI1() {
     // SAFETY: only this handler calls it, and `start` is what allows the interrupt
-    unsafe { ABOVE_THE_SERVER.on_interrupt() }
+    trace::VALUES.run(|| unsafe { ABOVE_THE_SERVER.on_interrupt() });
 }
 
 #[cfg(feature = "b129a")]

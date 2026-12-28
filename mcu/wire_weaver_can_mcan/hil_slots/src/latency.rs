@@ -11,6 +11,7 @@ use ww_si::Micros;
 
 use crate::cycles::{self, MICRO};
 use crate::stats::{Spread, add};
+use crate::trace;
 
 type Timer = McanSlotTimer<'static, TIM3>;
 /// Cycles, in steps of a microsecond.
@@ -74,6 +75,11 @@ pub fn handler_runs() {
     let at = cycles::now();
     if let Some(cycles) = since_match(at) {
         TO_HANDLER.note(cycles);
+        let late = cycles.max(0) as u32;
+        if trace::LATEST_TIMER.is_later(late) {
+            trace::LATEST_TIMER.note(trace::next(), at);
+            trace::LATEST_TIMER.keep(late);
+        }
     }
 }
 

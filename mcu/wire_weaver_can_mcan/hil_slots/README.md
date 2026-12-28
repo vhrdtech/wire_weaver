@@ -58,7 +58,10 @@ The firmware makes a short on command only. The pulse that opens the relay start
 
 - **Slots:** the start of each frame on the wire against the table, in the shared time of the bus. The own frames have the stamps of the TX event FIFO, those of the other board the receive stamps. The histogram has steps of 5 µs.
 - **Timer to TXBAR:** from the match of TIM3 to the return of the driver, which writes `TXBAR` shortly before. The frame is in the controller by then, unless its preparation came late. The STM32H725 counts with `CYCCNT`. The STM32G0B1 has no such counter, so SysTick counts there at the clock of the CPU. Wake-ups that the timer raises by software are counted apart.
-- **Critical sections:** the longest one of each part of the firmware, measured in the implementation of `critical-section`. The part `frames` is the interrupt that empties the RX FIFO, and `move` takes one held frame out of the controller or gives it back. No section should copy more than one frame. Code that masks the interrupts without that crate isn't seen.
+- **Critical sections:** the longest one of each part of the firmware, measured in the implementation of `critical-section`. The part `frames` is the interrupt that empties the RX FIFO, and `move` takes one held frame out of the controller or gives it back. No section should copy more than one frame. Two addresses tell where the longest one began: `addr2line -i` finds the function for one of them. Code that masks the interrupts without that crate isn't seen.
+- **Handlers:** the longest run of each interrupt handler, with all that interrupted it. The one of the time driver is missing, because it belongs to embassy.
+- **Before the latest one:** the last 24 sections and handlers before the latest slot timer and before the stop that took longest, with their times before it. Each list is printed once, when a later one came. Many sections in a row point at interrupts that don't get in between. A gap without an entry points at something that this firmware doesn't measure.
+- **Cost of a call:** the cycles of single calls of canzone, for three frames in a row, measured once before the bench starts and printed with the keys. A call that takes far longer than the copy of 64 bytes waits for the controller.
 - **Stop to function:** from the start of the stop's frame to the first line of the function, so it contains the frame itself. The start of the output names the typical length of that frame. Each board sends a stop every 100 ms, each time at another moment of the cycle.
 - **Bus-off:** the number, each change of how the values go out with its cause, gaps of more than 15 ms between the own slots, and on the B135B the time from the pulse that opens the relay to the next slot.
 - **Ordinary frames:** each has a number. The receiver counts missing, repeated, and reordered ones.
@@ -73,7 +76,7 @@ Turn the stops off on both boards with `s`, wait some seconds, and start the tim
 2. The own slots start 0 to 32 µs after their time in the table. 32 µs is `LATE_START`: the table has that much room before each frame, and a slot given to the driver later counts as `late`.
 3. The slots of the other board are at most 20 µs further off on both sides. 20 µs is `CLOCK_LIMIT`, how far a clock may be off.
 4. The counts `missing`, `doubled`, `late`, `empty`, and `skipped` don't rise.
-5. `restarts`, `refused`, `lost stamps`, and the lost frames of the RX queue stay 0. `late levels` stays 0 too. If it rises, the 10 µs for an empty TX FIFO are too short.
+5. `restarts`, `refused`, `lost stamps`, and the lost stops and slots of the RX queue stay 0. Lost ordinary frames mean that `RX_FRAMES` is too small for the traffic. `late levels` stays 0 too. If it rises, the 10 µs for an empty TX FIFO are too short.
 6. For the ordinary frames, `repeated` and `reordered` stay 0. `missing` rises no faster than `dropped by the sender`, which counts values that waited longer than 10 ms.
 
 With the stops on, a stop in a block of slots delays the slots after it by up to its own frame. Their count is `delayed`. The largest time of a stop is above the smallest one by about the longest critical section.
@@ -85,3 +88,5 @@ A step of the shared time, for example after a reset of the B135B, makes single 
 ## Results
 
 The first run was at 500 kbit/s and 2 Mbit/s with full load and stops. No frame was lost, repeated or reordered, and no bus-off came. Every slot was late: the own slots started 158 to 250 µs after their time on the B129A and 87 to 263 µs on the B135B. A stop took up to 555 µs to its function. The values were still set in the executor of the server then, which left 330 of 843 slots empty on the B129A.
+
+The second run had the values in an interrupt, and critical sections that move one frame at most. It took 40 s at full load. At most 1 slot was empty, and nothing was repeated. The longest section got shorter: 160 µs instead of 543 µs on the B129A, and 187 µs instead of 668 µs on the B135B. The ordinary traffic filled the RX queue of the B129A, which lost 12274 frames, 2107 of the 6000 slot values of the other board among them. The slot timer came up to 515 µs late there, and 7 of 335 stops took 360 to 723 µs to their function. Slots have places of their own in the queue since then.

@@ -13,6 +13,7 @@ use ww_link::can::ALL;
 use crate::board;
 use crate::driver::Can;
 use crate::stats::{Spread, add};
+use crate::trace;
 
 /// From one stop to the next.
 const PERIOD: Duration = Duration::from_millis(100);
@@ -66,7 +67,10 @@ pub fn received(id: u32, started: Instant) {
             let at = call.at.load(Relaxed);
             // the same identifier comes again after 64 stops
             call.id.store(u32::MAX, Relaxed);
-            TO_FUNCTION.note(at.wrapping_sub(started.as_micros() as u32) as i32);
+            let took = at.wrapping_sub(started.as_micros() as u32) as i32;
+            TO_FUNCTION.note(took);
+            // the next stop comes 100 ms later, so what the interrupt noted last is this one
+            trace::LATEST_STOP.keep(took.max(0) as u32);
         }
         None => add(&UNKNOWN, 1),
     }

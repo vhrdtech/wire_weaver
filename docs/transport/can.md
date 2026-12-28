@@ -733,7 +733,7 @@ An interrupt runs the four steps of the trait `CanHold` for each block:
 
 The simulated bus has the trait in `ww_can_sim::HoldDriver`. On an STM32G0 and an STM32H7, the feature `hold` of
 `wire_weaver_can_mcan` has it: `McanCan::split_held` gives a transmit half that holds, and `McanHold` is the `CanHold`.
-It has not run on a board yet.
+Slots are not yet measured on a bus of boards.
 
 ### Which level a frame has
 

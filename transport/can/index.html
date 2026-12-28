@@ -8386,6 +8386,8 @@
       
         
       
+        
+      
     
     
     
@@ -9231,6 +9233,33 @@
     
   
   Stops in an interrupt
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../time_triggered/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Time-triggered CAN
 
     
   </span>
@@ -16329,6 +16358,8 @@
       
         
       
+        
+      
     
     
     
@@ -16668,8 +16699,41 @@ the shared bus. The allocator's table starts empty when the hub starts.</p>
 <h3 id="requests-in-flight-per-node">Requests in flight per node<a class="headerlink" href="#requests-in-flight-per-node" title="Permanent link">&para;</a></h3>
 <p>The bus has no flow control, and a node's server reads no frames while it sends a long reply or runs a <a aria-describedby="vz-card-term-handler-e57687" class="vz-ref vz-term" data-vz-card="vz-card-term-handler-e57687" href="/glossary/#term-handler">handler</a>.
 The <abbr title="first in, first out">FIFO</abbr> of an STM32G0 holds only 3 frames. The interrupt of <code>wire_weaver_can_mcan</code> therefore moves received frames into
-an <code>RxQueue</code>, a <code>static</code> whose size the firmware chooses. Frames are lost once the queue and the <abbr title="first in, first out">FIFO</abbr> are both full. A
-request that loses a frame is answered only by its timeout.</p>
+an <code>RxQueue</code>, a <code>static</code> whose size the firmware chooses. A request that loses a frame is answered only by its timeout.</p>
+<p>The queue has places of three kinds:</p>
+<table>
+<thead>
+<tr>
+<th>Places</th>
+<th>Parameter of <code>RxQueue</code></th>
+<th>For</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Stops</td>
+<td><code>STOPS</code>, a part of <code>FRAMES</code></td>
+<td><a href="../can_stop/">Stops</a>, when the node has a <code>StopReceiver</code></td>
+</tr>
+<tr>
+<td>Urgent</td>
+<td><code>URGENT</code>, 8 by default, in addition to <code>FRAMES</code></td>
+<td>Frames of priority 6: the slots of a <a href="../time_triggered/">schedule</a> and the time of the bus</td>
+</tr>
+<tr>
+<td>Others</td>
+<td>The rest of <code>FRAMES</code></td>
+<td>All other frames</td>
+</tr>
+</tbody>
+</table>
+<p>The server reads stops first, then urgent frames, then the others. A stop or a slot therefore passes frames that the node
+received before it. Frames of one priority keep their order.</p>
+<p>An ordinary frame that finds no room is dropped and counted, and <code>McanCan::rx_lost</code> tells which kind of frame was lost.
+Make <code>URGENT</code> large enough for the slots of one cycle that the node receives. With 0, those frames wait among the others,
+and frames that find no room stay in the controller until there is some.</p>
+<p>When the urgent places are full, a new slot value or time sync replaces the oldest one of its sender, or else the oldest
+one. The dropped frame counts as lost, and no stop is replaced.</p>
 <p>The node therefore tells each host how many frames of requests it has room for, in <code>LinkConfig::rx_frames</code>. The host
 counts the frames of its requests in flight and holds back a request that doesn't fit until an earlier one is
 answered or times out. A request longer than the whole room goes alone. The requests held back go out by priority.</p>
@@ -17359,16 +17423,23 @@ interface steers one node over its session, and that node gives the time to the 
 slot, and the frame that a node sends there is the slot's frame. The controller sends a node's frames in the order of
 its queue, so one ordinary frame in that queue would delay the slot. The node therefore takes its waiting frames back
 from the controller before a block, and returns them after it. <code>ww_device::can::hold</code> does this for any controller
-(TR-51). Firmware that doesn't use it pays nothing for it.</p>
-<p>An interrupt runs the four steps of the trait <code>CanHold</code> for each block:</p>
+(TR-51). Firmware that doesn't use it pays nothing for it. <a href="../time_triggered/">Time-triggered <abbr title="Controller Area Network">CAN</abbr></a> tells what a
+schedule gives and how to use one; this section is about the driver.</p>
+<p>An interrupt runs the five steps of the trait <code>CanHold</code> for each block:</p>
 <ol>
 <li><strong>Hold.</strong> The controller gives every waiting frame back, and the node keeps them. A frame that is on the wire at
    that moment ends its attempt, so the hold comes one longest frame before the block.</li>
-<li><strong>Send.</strong> At its slot, the node queues the slot's frame.</li>
+<li><strong>Prepare.</strong> Shortly before its slot, the node writes the slot's frame into the controller, which doesn't send it yet.</li>
+<li><strong>Start.</strong> At the slot, the node only tells the controller to send that frame, on several buses one controller after
+   the other. When a stop took its place in between,
+   the frame is prepared again after the stop. When the controller doesn't have it at the slot, it is queued then.</li>
 <li><strong>Close.</strong> A slot's frame that still waits is cancelled and counted as dropped. The next cycle has a newer value.</li>
 <li><strong>Release.</strong> The kept frames return to the controller in their old order, with their old identifiers.</li>
 </ol>
-<p>The simulated bus has the trait in <code>ww_can_sim::HoldDriver</code>. The STM32 driver does not have it yet.</p>
+<p>The simulated bus has the trait in <code>ww_can_sim::HoldDriver</code>. On an STM32G0 and an STM32H7, the feature <code>hold</code> of
+<code>wire_weaver_can_mcan</code> has it: <code>McanCan::split_held</code> gives a transmit half, <code>McanHeldTx</code>, which is the <code>CanHold</code>. A <code>static</code> <code>McanHold</code> is the memory
+for the frames it keeps.
+How exact slots are on boards is in <a href="../time_triggered/#measured-on-boards">Measured on boards</a>.</p>
 <h3 id="which-level-a-frame-has">Which level a frame has<a class="headerlink" href="#which-level-a-frame-has" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
@@ -17406,7 +17477,8 @@ with a schedule therefore sets <code>CanTx::IS_SCHEDULED</code>, and <code>CanSi
 most. Urgent events go out at level 5 at most, so none of them enters a block. Without a schedule, every message keeps
 its level.</p>
 <p>Slots and the sync share the transfer count of level 6. The interrupt sends the slots and the server sends the sync, so
-neither can know the count in advance. <code>SlotNumbers</code> gives a frame its count at the moment it is queued. A sync that
+neither can know the count in advance. <code>SlotNumbers</code> gives a frame its count at the moment it is queued or prepared. No
+sync is queued between the preparation of a slot and its start, because its count would be the later one. A sync that
 waits when a hold begins goes out before the first slot, because its count is the older one.</p>
 <h3 id="why-no-frame-is-lost-or-sent-twice">Why no frame is lost or sent twice<a class="headerlink" href="#why-no-frame-is-lost-or-sent-twice" title="Permanent link">&para;</a></h3>
 <p>A frame may be cancelled while it is on the wire. The reference manuals of the STM32G0 (RM0444) and the STM32H7
@@ -17417,6 +17489,8 @@ first one to return at the release. Until the answer is there, no later ordinary
 <p>The same manuals say that cancelling is "not intended for Tx <abbr title="first in, first out">FIFO</abbr> operation". One frame cancelled in the middle of the
 <abbr title="first in, first out">FIFO</abbr> would leave a hole in it. The hold therefore always cancels all waiting frames, which empties the <abbr title="first in, first out">FIFO</abbr>, and
 queues again those that shall still go out.</p>
+<p>After the cancellations ended, the STM32 driver waits at most 10 µs for the controller to tell that the <abbr title="transmit">TX</abbr> <abbr title="first in, first out">FIFO</abbr> is empty.
+When that takes longer, the waiting frames go back later, and a slot may be late. <code>McanHeldTx::late_levels</code> counts it.</p>
 <p>A node that goes <a aria-describedby="vz-card-term-bus-off-dc46dd" class="vz-ref vz-term" data-vz-card="vz-card-term-bus-off-dc46dd" href="/glossary/#term-bus-off">bus-off</a> during a hold treats the kept frames like waiting ones. They go out when the node is
 back, or they are dropped where the driver drops its waiting frames. A slot at that time is dropped and counted.</p>
 <p>A new node id or bit rate takes the controller through its configuration mode, which clears <code>TXBRP</code>, <code>TXBTO</code> and
@@ -17426,7 +17500,7 @@ copy by its transfer count. A slot that was in the controller counts as dropped.
 <p><strong>A node that changes from ordinary messages to slots</strong> may have an older value of a scheduled item waiting. After the
 release it would arrive behind a newer one that went out in a slot. <code>CanHold::drop_held</code>, called right after the hold,
 drops the ordinary frames that its caller picks. A frame that is on the wire at that moment may still get through, but
-it is not repeated.</p>
+it is not repeated. The dropped frames count as waiting until a later one was sent, so a dead bus does not look alive.</p>
 <h3 id="sending-a-stop">Sending a stop<a class="headerlink" href="#sending-a-stop" title="Permanent link">&para;</a></h3>
 <p>A stop is one frame of level 7. A node sends it with <code>CanStop::send_stop</code>, from a task or from an interrupt (TR-53). No
 hold and no schedule is needed for it.</p>
@@ -17466,7 +17540,8 @@ that fail and are repeated, and stops of other nodes with a lower identifier.</p
 buffer beside its <abbr title="first in, first out">FIFO</abbr>. The controller then sends the frame with the lower identifier next, whether the <abbr title="first in, first out">FIFO</abbr> is full or
 not. Erratum 2.22.2 of ES0491 applies: "Two consecutive messages from the Tx <abbr title="first in, first out">FIFO</abbr> may be inverted" beside a dedicated
 buffer with a higher priority. Its first workaround allows only one pending frame in the <abbr title="first in, first out">FIFO</abbr>. A driver that sets
-<code>TakeBack::HAS_STOP_BUFFER</code> keeps to that while a stop is in the buffer. An STM32G0 has no dedicated buffers.</p>
+<code>TakeBack::HAS_STOP_BUFFER</code> keeps to that while a stop is in the buffer. An STM32G0 has no dedicated buffers. On the STM32H7, <code>McanCan::split_held_with_stop_buffer</code> of
+<code>wire_weaver_can_mcan</code> uses one for the stop.</p>
 <h3 id="several-buses">Several buses<a class="headerlink" href="#several-buses" title="Permanent link">&para;</a></h3>
 <p>An array of controllers has the trait <code>CanHold</code> too, for any number of buses. All of them start and end a block
 together, and a slot has one identifier on every bus. The count of level 6 then belongs to the node, so there is one
@@ -17485,24 +17560,31 @@ buses, with a count of its own, and the two rules start again for it.</p>
 deliver the stop. A <code>Hold</code> made with <code>with_stops_on_every_bus</code> keeps it until then, however late that is.</p>
 <h3 id="writing-a-driver">Writing a driver<a class="headerlink" href="#writing-a-driver" title="Permanent link">&para;</a></h3>
 <p>A driver implements <code>TakeBack</code> over the controller's registers and keeps a <code>Hold</code> beside its queue, in the same lock.
-<code>TakeBack</code> has five calls: how many frames wait, queue a frame, queue one and watch what becomes of it, take all frames
-back, and tell the outcome of one. Two more are for a controller with a buffer for the stop, and other drivers leave
-them out. The place of a cancelled or watched frame must stay unused until its outcome was
+<code>TakeBack</code> has these calls: how many frames wait, queue a frame, queue one and watch what becomes of it, take all frames
+back, read or forget one of those, and tell the outcome of one. Three more let a slot start on time, and two are for a
+controller with a buffer for the stop. A driver without either leaves them out. The place of a cancelled or watched frame must stay unused until its outcome was
 read, because a new request clears the two registers.</p>
 <p>The number of frames a <code>Hold</code> can keep is a parameter. It is the depth of the controller's queue and at least 3 more, so
 that a stop, a slot and a sync can wait beside a full queue. That makes 6 frames for the 3 places of an STM32G0. A
 sync leaves the places of the other two free, and a slot that of the stop.</p>
-<p>A driver has to call <code>Hold::reset</code> each time the controller forgets its frames, before it is back on the bus.</p>
+<p><strong>One frame for each critical section.</strong> Copying a <abbr title="Controller Area Network">CAN</abbr> <abbr title="flexible data rate, as in CAN FD">FD</abbr> frame to or from the controller takes longer than all the rest,
+and a stop has to wait for it. So the calls of a <code>Hold</code> only note what is to be done, and <code>Hold::go_on</code> moves at most one
+frame. The driver calls it after each of the others until it returns false, and masks interrupts for each call by itself.
+A stop that comes between two calls goes first. <code>CanHold::go_on</code> passes this on to the interrupt of the schedule.</p>
+<p>Between two such calls a frame that was taken back may still be in the controller. It counts as waiting, no other frame
+gets its place, and <code>Hold::go_on</code> reads it before any ordinary frame goes back. One that was sent after all is never read.</p>
+<p>A driver has to call <code>Hold::reset</code> each time the controller forgets its frames, before it is back on the bus. Before that
+it calls <code>Hold::save</code> until that returns false, as long as the memory of the controller can be read.</p>
 <p>For several buses it sets <code>CanQueue::KEEPS_STOP</code> and passes on <code>delivered_stop</code> and <code>limit_stops</code>. For a
 <a href="#how-old-a-published-value-may-get">maximum age</a> it sets <code>CanTx::DROPS_OLD</code>, passes on <code>set_age</code>, <code>drop_if_old</code> and <code>has_only_dropped</code>, and calls
-<code>Hold::next_is_value</code> at the start of its <code>send_frame</code>. It also needs a timer that calls <code>Hold::drop_old</code> at
-the time that this call returned before. It asks for that time again after each frame it queued and after a release: on a
+<code>Hold::next_is_value</code> at the start of its <code>send_frame</code>. It also needs a timer that calls <code>Hold::go_on</code> at
+the time that <code>Hold::next_old</code> gave. It asks for that time again after each frame it queued and after a release: on a
 bus that is down, nothing else would set the timer.</p>
 <h2 id="how-old-a-published-value-may-get">How old a published value may get<a class="headerlink" href="#how-old-a-published-value-may-get" title="Permanent link">&para;</a></h2>
 <p>A controller repeats a frame until another node acknowledges it. A frame can therefore wait for minutes on a cable that
 is cut, and it also stays in the controller during a <a aria-describedby="vz-card-term-bus-off-dc46dd" class="vz-ref vz-term" data-vz-card="vz-card-term-bus-off-dc46dd" href="/glossary/#term-bus-off">bus-off</a>. Requests, answers and split messages need that. A
 published value does not: its receivers would take an old value for a new one, although the next value is ready.</p>
-<p>A driver whose <code>Hold</code> has a <code>MaxAge</code> drops such a value (TR-54). It needs no schedule. The limit is one publish period,
+<p>A driver whose <code>Hold</code> has a <code>MaxAge</code> drops such a value (TR-54), as a <code>McanHold</code> with one does. It needs no schedule. The limit is one publish period,
 given to <code>MaxAge::new</code>, and <code>with_limit</code> sets another one. The driver has one limit for all values, so values with
 different periods take the shortest.</p>
 <table>
@@ -17614,7 +17696,10 @@ that marker when the frame started on the wire. The probe splits the wait into t
 <p>For each priority, the probe keeps a histogram of both parts and the identifier of the frame that waited longest. The
 buckets start at 0, at 32 µs and then at each power of two up to 131,072 µs. The probe also counts two kinds of frames
 without a time. A frame in <code>never_sent</code> was cancelled or found no room within the send timeout. A frame in <code>events_lost</code>
-went out, but the controller lost its report.</p>
+went out, but the controller lost its report. A frame that a <a href="#holding-frames-back-for-a-schedule">hold</a> takes back is
+not counted in <code>never_sent</code>, because it returns to the controller later.</p>
+<p>While the probe is on, a schedule prepares no slot ahead of its time. Each slot's frame then starts as late as an
+unprepared frame takes.</p>
 <h3 id="what-the-times-cant-tell">What the times can't tell<a class="headerlink" href="#what-the-times-cant-tell" title="Permanent link">&para;</a></h3>
 <p>The controller reports only the start of the attempt that succeeded. The time in the controller therefore holds
 several causes, and the probe can't separate them:</p>
@@ -17729,7 +17814,7 @@ covers what the simulation leaves out:</p>
 <li>The interrupt that empties the 3-frame <abbr title="receive">RX</abbr> <abbr title="first in, first out">FIFO</abbr> at a CPU clock of 64 MHz, under a burst of back-to-back frames.</li>
 <li>The SocketCAN and gs_usb backends of the host, against B135. <code>just hw-vcan</code> runs the SocketCAN tests on a virtual
   interface, <code>vcan0</code>, which root adds first.</li>
-<li>The <a href="#holding-frames-back-for-a-schedule">hold</a> on an STM32G0 and an STM32H7, once their driver has it: frames
+<li>The <a href="#holding-frames-back-for-a-schedule">hold</a> on an STM32G0 and an STM32H7: frames
   cancelled at every moment of a frame, with <code>TXBCF</code> and <code>TXBTO</code> read after each.</li>
 <li>The precision of <a href="#the-time-of-the-bus">the time of the bus</a>, with a logic analyzer on two nodes.</li>
 <li>The <a href="#how-long-frames-wait">waits of the frames</a> on an STM32G0 and an STM32H7, with classic <abbr title="Controller Area Network">CAN</abbr> and <abbr title="Controller Area Network">CAN</abbr> <abbr title="flexible data rate, as in CAN FD">FD</abbr>, and on two
@@ -17829,7 +17914,7 @@ covers what the simulation leaves out:</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798466526">wire_weaver 0.27.3 · 26a50d4 · built 2026-12-28 14:02 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798490982">wire_weaver 0.28.0 · 538de72 · built 2026-12-28 20:49 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

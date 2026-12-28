@@ -8358,6 +8358,8 @@
       
         
       
+        
+      
     
     
     
@@ -8660,6 +8662,33 @@
     
   
   Stops in an interrupt
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../transport/time_triggered/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Time-triggered CAN
 
     
   </span>
@@ -12917,6 +12946,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#ww-bus-schedule" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>ww bus schedule</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#ww-bus-decode" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -15349,6 +15389,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#ww-bus-schedule" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>ww bus schedule</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#ww-bus-decode" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -15546,35 +15597,37 @@
 <h1 id="ww-bus"><code>ww bus</code><a class="headerlink" href="#ww-bus" title="Permanent link">&para;</a></h1>
 <p><code>ww bus</code> works on a bus of nodes that serve a bus API, as <a href="../../../api/chorus/">Chorus</a> describes it.</p>
 <div class="language-text highlight"><span class="filename">ww bus --help</span><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>Buses of nodes that serve a bus API: who is on one, requests to all of them, node ids, the load before any board exists,
-</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>and a capture by name
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>the cycle of the schedule, and a capture by name
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>
 </span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>Usage: ww bus [OPTIONS] &lt;COMMAND&gt;
 </span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>
 </span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>Commands:
-</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>  ls      The nodes on a CAN bus: state, uptime, groups, product, unique id, firmware and bus API version
-</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>  watch   Nodes that join, restart, go offline or change their mode or health, a line each until stopped
-</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>  call    Call a method, read a property or write one on many nodes at once, with one request
-</span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>  assign  Give a board a node id, by its unique id
-</span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>  budget  The load of a CAN bus at each bit rate, from its bus API and how often its messages are sent
-</span><span id="__span-0-12"><a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>  decode  Show a capture of a CAN bus as messages, with nodes, items and values by name
-</span><span id="__span-0-13"><a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>  help    Print this message or the help of the given subcommand(s)
-</span><span id="__span-0-14"><a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>
-</span><span id="__span-0-15"><a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a>Options:
-</span><span id="__span-0-16"><a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a>  -h, --help
-</span><span id="__span-0-17"><a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a>          Print help (see a summary with &#39;-h&#39;)
-</span><span id="__span-0-18"><a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a>
-</span><span id="__span-0-19"><a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a>  -V, --version
-</span><span id="__span-0-20"><a id="__codelineno-0-20" name="__codelineno-0-20" href="#__codelineno-0-20"></a>          Print version
-</span><span id="__span-0-21"><a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a>
-</span><span id="__span-0-22"><a id="__codelineno-0-22" name="__codelineno-0-22" href="#__codelineno-0-22"></a>Device selection (flags &gt; env variables &gt; ww.toml): -s/--serial, -l/--label, -p/--product, --manufacturer, --api,
-</span><span id="__span-0-23"><a id="__codelineno-0-23" name="__codelineno-0-23" href="#__codelineno-0-23"></a>--vid-pid, --usb-path, --rtt, --websocket, --can, --probe, --elf, --probe-speed-khz, --timeout-ms,
-</span><span id="__span-0-24"><a id="__codelineno-0-24" name="__codelineno-0-24" href="#__codelineno-0-24"></a>--link-setup-timeout-ms, --config, --no-config
-</span><span id="__span-0-25"><a id="__codelineno-0-25" name="__codelineno-0-25" href="#__codelineno-0-25"></a>Global flags: `-h` shows them with their help, `ww --help` in full.
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>  ls        The nodes on a CAN bus: state, uptime, groups, product, unique id, firmware and bus API version
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>  watch     Nodes that join, restart, go offline or change their mode or health, a line each until stopped
+</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>  call      Call a method, read a property or write one on many nodes at once, with one request
+</span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>  assign    Give a board a node id, by its unique id
+</span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>  budget    The load of a CAN bus at each bit rate, from its bus API and how often its messages are sent
+</span><span id="__span-0-12"><a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>  schedule  The cycle of a bus&#39;s schedule, with each slot, and compared with the nodes on a live bus
+</span><span id="__span-0-13"><a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>  decode    Show a capture of a CAN bus as messages, with nodes, items and values by name
+</span><span id="__span-0-14"><a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>  help      Print this message or the help of the given subcommand(s)
+</span><span id="__span-0-15"><a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a>
+</span><span id="__span-0-16"><a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a>Options:
+</span><span id="__span-0-17"><a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a>  -h, --help
+</span><span id="__span-0-18"><a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a>          Print help (see a summary with &#39;-h&#39;)
+</span><span id="__span-0-19"><a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a>
+</span><span id="__span-0-20"><a id="__codelineno-0-20" name="__codelineno-0-20" href="#__codelineno-0-20"></a>  -V, --version
+</span><span id="__span-0-21"><a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a>          Print version
+</span><span id="__span-0-22"><a id="__codelineno-0-22" name="__codelineno-0-22" href="#__codelineno-0-22"></a>
+</span><span id="__span-0-23"><a id="__codelineno-0-23" name="__codelineno-0-23" href="#__codelineno-0-23"></a>Device selection (flags &gt; env variables &gt; ww.toml): -s/--serial, -l/--label, -p/--product, --manufacturer, --api,
+</span><span id="__span-0-24"><a id="__codelineno-0-24" name="__codelineno-0-24" href="#__codelineno-0-24"></a>--vid-pid, --usb-path, --rtt, --websocket, --can, --probe, --elf, --probe-speed-khz, --timeout-ms,
+</span><span id="__span-0-25"><a id="__codelineno-0-25" name="__codelineno-0-25" href="#__codelineno-0-25"></a>--link-setup-timeout-ms, --config, --no-config
+</span><span id="__span-0-26"><a id="__codelineno-0-26" name="__codelineno-0-26" href="#__codelineno-0-26"></a>Global flags: `-h` shows them with their help, `ww --help` in full.
 </span></code></pre></div>
+<p><code>ww bus schedule</code> draws a schedule from a bus API, and compares the nodes of a bus when you give it one.</p>
 <p>Four commands work on a bus with real nodes, so they need a <abbr title="Controller Area Network">CAN</abbr> bus: <code>--can can0</code>, or another name that
 <a href="../devices/#ww-list"><code>ww list --can</code></a> prints. When the user's <a aria-describedby="vz-card-term-hub-e79e06" class="vz-ref vz-term" data-vz-card="vz-card-term-hub-e79e06" href="/glossary/#term-hub">hub</a> runs, they
 <a href="../../../transport/can/#several-programs-on-one-bus">share the bus</a> with other programs, else they open the interface
-themselves. The other two need no bus:
+themselves. The others need no bus:
 <code>ww bus budget</code> reads a bus API, and <code>ww bus decode</code> reads a capture.</p>
 <h2 id="ww-bus-ls"><code>ww bus ls</code><a class="headerlink" href="#ww-bus-ls" title="Permanent link">&para;</a></h2>
 <p><code>ww bus ls</code> prints the <a aria-describedby="vz-card-term-roster-6a841b" class="vz-ref vz-term" data-vz-card="vz-card-term-roster-6a841b" href="/glossary/#term-roster">roster</a> of a bus: one line for each node that is there. It listens for the heartbeats first,
@@ -15826,8 +15879,10 @@ under its new id.</p>
 needs no device, so you can choose the bit rate before any board exists.</p>
 <p>The bus API says which nodes there are and how long the messages are. It does not say how often they are sent, so you
 give the rates in hertz:</p>
-<div class="language-sh highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>ww<span class="w"> </span>bus<span class="w"> </span>budget<span class="w"> </span>tests/chorus_bus_api<span class="w"> </span>--sync<span class="w"> </span><span class="nv">step</span><span class="o">=</span><span class="m">500</span><span class="w"> </span>--write<span class="w"> </span>joint.torque<span class="o">=</span><span class="m">500</span><span class="w"> </span>--publish<span class="w"> </span>joint.angle<span class="o">=</span><span class="m">50</span><span class="w"> </span>--nodes<span class="w"> </span><span class="nv">imu</span><span class="o">=</span><span class="m">2</span>
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>ww<span class="w"> </span>bus<span class="w"> </span>budget<span class="w"> </span>tests/chorus_bus_api<span class="w"> </span>--sync<span class="w"> </span><span class="nv">step</span><span class="o">=</span><span class="m">500</span><span class="w"> </span>--write<span class="w"> </span>joint.torque<span class="o">=</span><span class="m">500</span><span class="w"> </span>--publish<span class="w"> </span>imu.tilt<span class="o">=</span><span class="m">100</span><span class="w"> </span>--nodes<span class="w"> </span><span class="nv">imu</span><span class="o">=</span><span class="m">2</span>
 </span></code></pre></div>
+<p>The publications of a <a href="../../../transport/time_triggered/">schedule</a> are counted without an option, once a period from
+each node of their groups. A <code>--publish</code> for such a property adds nothing for the nodes that have a slot.</p>
 <p>You name an item by a role or a group, and by its path in the trait of the role:</p>
 <table>
 <thead>
@@ -15854,8 +15909,8 @@ give the rates in hertz:</p>
 <td>The sync or write of that name runs <a href="../../../api/chorus/#requests-at-a-shared-time">at a shared time</a>, so its messages are longer</td>
 </tr>
 <tr>
-<td><code>--publish joint.angle=50</code></td>
-<td>A message from each node that serves <code>joint</code>, 50 times a second</td>
+<td><code>--publish imu.tilt=100</code></td>
+<td>A message from each node that serves <code>imu</code>, 100 times a second</td>
 </tr>
 <tr>
 <td><code>--heartbeat 1</code></td>
@@ -15886,88 +15941,147 @@ so. The command exits with 1 when no bit rate fits, so a script can check the bi
 <div class="language-text highlight"><span class="filename">ww bus budget --help</span><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>The load of a CAN bus at each bit rate, from its bus API and how often its messages are sent
 </span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>
 </span><span id="__span-10-3"><a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a>Counts heartbeats, time syncs, syncs, writes without replies and published properties, each with the longest value
-</span><span id="__span-10-4"><a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a>its type can take. The bus API doesn&#39;t say how often they are sent, so give the rates: a sync or a staged property
-</span><span id="__span-10-5"><a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a>without one is listed as not counted. Give a request that is sent twice, with `repeat(2)`, twice its rate. Not
-</span><span id="__span-10-6"><a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a>counted, nor listed: published properties without a rate, requests with replies, link sessions and repeated frames.
-</span><span id="__span-10-7"><a id="__codelineno-10-7" name="__codelineno-10-7" href="#__codelineno-10-7"></a>An item is named by a role or a group and its path in the role&#39;s trait. Exits with 1 when no bit rate fits.
-</span><span id="__span-10-8"><a id="__codelineno-10-8" name="__codelineno-10-8" href="#__codelineno-10-8"></a>
-</span><span id="__span-10-9"><a id="__codelineno-10-9" name="__codelineno-10-9" href="#__codelineno-10-9"></a>Examples:
+</span><span id="__span-10-4"><a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a>its type can take. The publications of the bus API&#39;s `schedule!` are counted by themselves, once a period from each
+</span><span id="__span-10-5"><a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a>node, and --publish adds nothing for a node that has a slot for the property. For the rest the bus API doesn&#39;t say
+</span><span id="__span-10-6"><a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a>how often it is sent, so give the rates: a sync or a staged property without one is listed as not counted. Give a
+</span><span id="__span-10-7"><a id="__codelineno-10-7" name="__codelineno-10-7" href="#__codelineno-10-7"></a>request that is sent twice, with `repeat(2)`, twice its rate. Not counted, nor listed: other published properties
+</span><span id="__span-10-8"><a id="__codelineno-10-8" name="__codelineno-10-8" href="#__codelineno-10-8"></a>without a rate, requests with replies, link sessions and repeated frames. An item is named by a role or a group and
+</span><span id="__span-10-9"><a id="__codelineno-10-9" name="__codelineno-10-9" href="#__codelineno-10-9"></a>its path in the role&#39;s trait. Exits with 1 when no bit rate fits.
 </span><span id="__span-10-10"><a id="__codelineno-10-10" name="__codelineno-10-10" href="#__codelineno-10-10"></a>
-</span><span id="__span-10-11"><a id="__codelineno-10-11" name="__codelineno-10-11" href="#__codelineno-10-11"></a>  ww bus budget tests/chorus_bus_api
-</span><span id="__span-10-12"><a id="__codelineno-10-12" name="__codelineno-10-12" href="#__codelineno-10-12"></a>  ww bus budget tests/chorus_bus_api --sync step=500 --write joint.torque=500 --publish joint.angle=50
-</span><span id="__span-10-13"><a id="__codelineno-10-13" name="__codelineno-10-13" href="#__codelineno-10-13"></a>  ww bus budget tests/chorus_bus_api --publish imu.tilt=100 --nodes imu=2 --bit-rate 500k,1M/5M --limit 50
-</span><span id="__span-10-14"><a id="__codelineno-10-14" name="__codelineno-10-14" href="#__codelineno-10-14"></a>
-</span><span id="__span-10-15"><a id="__codelineno-10-15" name="__codelineno-10-15" href="#__codelineno-10-15"></a>Usage: ww bus budget [OPTIONS] &lt;PATH&gt;
+</span><span id="__span-10-11"><a id="__codelineno-10-11" name="__codelineno-10-11" href="#__codelineno-10-11"></a>Examples:
+</span><span id="__span-10-12"><a id="__codelineno-10-12" name="__codelineno-10-12" href="#__codelineno-10-12"></a>
+</span><span id="__span-10-13"><a id="__codelineno-10-13" name="__codelineno-10-13" href="#__codelineno-10-13"></a>  ww bus budget tests/chorus_bus_api
+</span><span id="__span-10-14"><a id="__codelineno-10-14" name="__codelineno-10-14" href="#__codelineno-10-14"></a>  ww bus budget tests/chorus_bus_api --sync step=500 --write joint.torque=500
+</span><span id="__span-10-15"><a id="__codelineno-10-15" name="__codelineno-10-15" href="#__codelineno-10-15"></a>  ww bus budget tests/chorus_bus_api --publish imu.tilt=100 --nodes imu=2 --bit-rate 500k,1M/5M --limit 50
 </span><span id="__span-10-16"><a id="__codelineno-10-16" name="__codelineno-10-16" href="#__codelineno-10-16"></a>
-</span><span id="__span-10-17"><a id="__codelineno-10-17" name="__codelineno-10-17" href="#__codelineno-10-17"></a>Arguments:
-</span><span id="__span-10-18"><a id="__codelineno-10-18" name="__codelineno-10-18" href="#__codelineno-10-18"></a>  &lt;PATH&gt;
-</span><span id="__span-10-19"><a id="__codelineno-10-19" name="__codelineno-10-19" href="#__codelineno-10-19"></a>          Folder of the crate that defines the bus API
-</span><span id="__span-10-20"><a id="__codelineno-10-20" name="__codelineno-10-20" href="#__codelineno-10-20"></a>
-</span><span id="__span-10-21"><a id="__codelineno-10-21" name="__codelineno-10-21" href="#__codelineno-10-21"></a>Options:
-</span><span id="__span-10-22"><a id="__codelineno-10-22" name="__codelineno-10-22" href="#__codelineno-10-22"></a>      --name &lt;TRAIT&gt;
-</span><span id="__span-10-23"><a id="__codelineno-10-23" name="__codelineno-10-23" href="#__codelineno-10-23"></a>          Trait name, when the crate has more than one
-</span><span id="__span-10-24"><a id="__codelineno-10-24" name="__codelineno-10-24" href="#__codelineno-10-24"></a>
-</span><span id="__span-10-25"><a id="__codelineno-10-25" name="__codelineno-10-25" href="#__codelineno-10-25"></a>      --sync &lt;POINT=HZ&gt;
-</span><span id="__span-10-26"><a id="__codelineno-10-26" name="__codelineno-10-26" href="#__codelineno-10-26"></a>          Syncs of a sync point a second: step=500
-</span><span id="__span-10-27"><a id="__codelineno-10-27" name="__codelineno-10-27" href="#__codelineno-10-27"></a>
-</span><span id="__span-10-28"><a id="__codelineno-10-28" name="__codelineno-10-28" href="#__codelineno-10-28"></a>      --write &lt;ITEM=HZ&gt;
-</span><span id="__span-10-29"><a id="__codelineno-10-29" name="__codelineno-10-29" href="#__codelineno-10-29"></a>          Writes of a property a second: to one group (leg.torque=500) or to all groups of a role (joint.torque=500)
-</span><span id="__span-10-30"><a id="__codelineno-10-30" name="__codelineno-10-30" href="#__codelineno-10-30"></a>
-</span><span id="__span-10-31"><a id="__codelineno-10-31" name="__codelineno-10-31" href="#__codelineno-10-31"></a>      --timed &lt;NAME&gt;
-</span><span id="__span-10-32"><a id="__codelineno-10-32" name="__codelineno-10-32" href="#__codelineno-10-32"></a>          A sync or a write, by its name in --sync or --write, that runs at a shared time: step. Its messages are longer
-</span><span id="__span-10-33"><a id="__codelineno-10-33" name="__codelineno-10-33" href="#__codelineno-10-33"></a>
-</span><span id="__span-10-34"><a id="__codelineno-10-34" name="__codelineno-10-34" href="#__codelineno-10-34"></a>      --publish &lt;ITEM=HZ&gt;
-</span><span id="__span-10-35"><a id="__codelineno-10-35" name="__codelineno-10-35" href="#__codelineno-10-35"></a>          Times a second each node publishes a property: joint.angle=50
-</span><span id="__span-10-36"><a id="__codelineno-10-36" name="__codelineno-10-36" href="#__codelineno-10-36"></a>
-</span><span id="__span-10-37"><a id="__codelineno-10-37" name="__codelineno-10-37" href="#__codelineno-10-37"></a>      --nodes &lt;ROLE=COUNT&gt;
-</span><span id="__span-10-38"><a id="__codelineno-10-38" name="__codelineno-10-38" href="#__codelineno-10-38"></a>          Nodes that serve a role: imu=2. By default the members of the role&#39;s groups
-</span><span id="__span-10-39"><a id="__codelineno-10-39" name="__codelineno-10-39" href="#__codelineno-10-39"></a>
-</span><span id="__span-10-40"><a id="__codelineno-10-40" name="__codelineno-10-40" href="#__codelineno-10-40"></a>      --nodes-total &lt;COUNT&gt;
-</span><span id="__span-10-41"><a id="__codelineno-10-41" name="__codelineno-10-41" href="#__codelineno-10-41"></a>          Nodes on the bus, when some serve several roles. By default the nodes of all roles added up
-</span><span id="__span-10-42"><a id="__codelineno-10-42" name="__codelineno-10-42" href="#__codelineno-10-42"></a>
-</span><span id="__span-10-43"><a id="__codelineno-10-43" name="__codelineno-10-43" href="#__codelineno-10-43"></a>      --size &lt;ITEM=BYTES&gt;
-</span><span id="__span-10-44"><a id="__codelineno-10-44" name="__codelineno-10-44" href="#__codelineno-10-44"></a>          The most bytes a value takes, for a type whose values differ in size: imu.log=32
-</span><span id="__span-10-45"><a id="__codelineno-10-45" name="__codelineno-10-45" href="#__codelineno-10-45"></a>
-</span><span id="__span-10-46"><a id="__codelineno-10-46" name="__codelineno-10-46" href="#__codelineno-10-46"></a>      --heartbeat &lt;HZ&gt;
-</span><span id="__span-10-47"><a id="__codelineno-10-47" name="__codelineno-10-47" href="#__codelineno-10-47"></a>          Heartbeats of each node a second
-</span><span id="__span-10-48"><a id="__codelineno-10-48" name="__codelineno-10-48" href="#__codelineno-10-48"></a>
-</span><span id="__span-10-49"><a id="__codelineno-10-49" name="__codelineno-10-49" href="#__codelineno-10-49"></a>          [default: 1]
+</span><span id="__span-10-17"><a id="__codelineno-10-17" name="__codelineno-10-17" href="#__codelineno-10-17"></a>Usage: ww bus budget [OPTIONS] &lt;PATH&gt;
+</span><span id="__span-10-18"><a id="__codelineno-10-18" name="__codelineno-10-18" href="#__codelineno-10-18"></a>
+</span><span id="__span-10-19"><a id="__codelineno-10-19" name="__codelineno-10-19" href="#__codelineno-10-19"></a>Arguments:
+</span><span id="__span-10-20"><a id="__codelineno-10-20" name="__codelineno-10-20" href="#__codelineno-10-20"></a>  &lt;PATH&gt;
+</span><span id="__span-10-21"><a id="__codelineno-10-21" name="__codelineno-10-21" href="#__codelineno-10-21"></a>          Folder of the crate that defines the bus API
+</span><span id="__span-10-22"><a id="__codelineno-10-22" name="__codelineno-10-22" href="#__codelineno-10-22"></a>
+</span><span id="__span-10-23"><a id="__codelineno-10-23" name="__codelineno-10-23" href="#__codelineno-10-23"></a>Options:
+</span><span id="__span-10-24"><a id="__codelineno-10-24" name="__codelineno-10-24" href="#__codelineno-10-24"></a>      --name &lt;TRAIT&gt;
+</span><span id="__span-10-25"><a id="__codelineno-10-25" name="__codelineno-10-25" href="#__codelineno-10-25"></a>          Trait name, when the crate has more than one
+</span><span id="__span-10-26"><a id="__codelineno-10-26" name="__codelineno-10-26" href="#__codelineno-10-26"></a>
+</span><span id="__span-10-27"><a id="__codelineno-10-27" name="__codelineno-10-27" href="#__codelineno-10-27"></a>      --sync &lt;POINT=HZ&gt;
+</span><span id="__span-10-28"><a id="__codelineno-10-28" name="__codelineno-10-28" href="#__codelineno-10-28"></a>          Syncs of a sync point a second: step=500
+</span><span id="__span-10-29"><a id="__codelineno-10-29" name="__codelineno-10-29" href="#__codelineno-10-29"></a>
+</span><span id="__span-10-30"><a id="__codelineno-10-30" name="__codelineno-10-30" href="#__codelineno-10-30"></a>      --write &lt;ITEM=HZ&gt;
+</span><span id="__span-10-31"><a id="__codelineno-10-31" name="__codelineno-10-31" href="#__codelineno-10-31"></a>          Writes of a property a second: to one group (leg.torque=500) or to all groups of a role (joint.torque=500)
+</span><span id="__span-10-32"><a id="__codelineno-10-32" name="__codelineno-10-32" href="#__codelineno-10-32"></a>
+</span><span id="__span-10-33"><a id="__codelineno-10-33" name="__codelineno-10-33" href="#__codelineno-10-33"></a>      --timed &lt;NAME&gt;
+</span><span id="__span-10-34"><a id="__codelineno-10-34" name="__codelineno-10-34" href="#__codelineno-10-34"></a>          A sync or a write, by its name in --sync or --write, that runs at a shared time: step. Its messages are longer
+</span><span id="__span-10-35"><a id="__codelineno-10-35" name="__codelineno-10-35" href="#__codelineno-10-35"></a>
+</span><span id="__span-10-36"><a id="__codelineno-10-36" name="__codelineno-10-36" href="#__codelineno-10-36"></a>      --publish &lt;ITEM=HZ&gt;
+</span><span id="__span-10-37"><a id="__codelineno-10-37" name="__codelineno-10-37" href="#__codelineno-10-37"></a>          Times a second each node publishes a property: joint.angle=50
+</span><span id="__span-10-38"><a id="__codelineno-10-38" name="__codelineno-10-38" href="#__codelineno-10-38"></a>
+</span><span id="__span-10-39"><a id="__codelineno-10-39" name="__codelineno-10-39" href="#__codelineno-10-39"></a>      --nodes &lt;ROLE=COUNT&gt;
+</span><span id="__span-10-40"><a id="__codelineno-10-40" name="__codelineno-10-40" href="#__codelineno-10-40"></a>          Nodes that serve a role: imu=2. By default the members of the role&#39;s groups
+</span><span id="__span-10-41"><a id="__codelineno-10-41" name="__codelineno-10-41" href="#__codelineno-10-41"></a>
+</span><span id="__span-10-42"><a id="__codelineno-10-42" name="__codelineno-10-42" href="#__codelineno-10-42"></a>      --nodes-total &lt;COUNT&gt;
+</span><span id="__span-10-43"><a id="__codelineno-10-43" name="__codelineno-10-43" href="#__codelineno-10-43"></a>          Nodes on the bus, when some serve several roles. By default the nodes of all roles added up
+</span><span id="__span-10-44"><a id="__codelineno-10-44" name="__codelineno-10-44" href="#__codelineno-10-44"></a>
+</span><span id="__span-10-45"><a id="__codelineno-10-45" name="__codelineno-10-45" href="#__codelineno-10-45"></a>      --size &lt;ITEM=BYTES&gt;
+</span><span id="__span-10-46"><a id="__codelineno-10-46" name="__codelineno-10-46" href="#__codelineno-10-46"></a>          The most bytes a value takes, for a type whose values differ in size: imu.log=32
+</span><span id="__span-10-47"><a id="__codelineno-10-47" name="__codelineno-10-47" href="#__codelineno-10-47"></a>
+</span><span id="__span-10-48"><a id="__codelineno-10-48" name="__codelineno-10-48" href="#__codelineno-10-48"></a>      --heartbeat &lt;HZ&gt;
+</span><span id="__span-10-49"><a id="__codelineno-10-49" name="__codelineno-10-49" href="#__codelineno-10-49"></a>          Heartbeats of each node a second
 </span><span id="__span-10-50"><a id="__codelineno-10-50" name="__codelineno-10-50" href="#__codelineno-10-50"></a>
-</span><span id="__span-10-51"><a id="__codelineno-10-51" name="__codelineno-10-51" href="#__codelineno-10-51"></a>      --time-sync &lt;HZ&gt;
-</span><span id="__span-10-52"><a id="__codelineno-10-52" name="__codelineno-10-52" href="#__codelineno-10-52"></a>          Time syncs a second, 0 for a bus without a time leader
-</span><span id="__span-10-53"><a id="__codelineno-10-53" name="__codelineno-10-53" href="#__codelineno-10-53"></a>
-</span><span id="__span-10-54"><a id="__codelineno-10-54" name="__codelineno-10-54" href="#__codelineno-10-54"></a>          [default: 4]
+</span><span id="__span-10-51"><a id="__codelineno-10-51" name="__codelineno-10-51" href="#__codelineno-10-51"></a>          [default: 1]
+</span><span id="__span-10-52"><a id="__codelineno-10-52" name="__codelineno-10-52" href="#__codelineno-10-52"></a>
+</span><span id="__span-10-53"><a id="__codelineno-10-53" name="__codelineno-10-53" href="#__codelineno-10-53"></a>      --time-sync &lt;HZ&gt;
+</span><span id="__span-10-54"><a id="__codelineno-10-54" name="__codelineno-10-54" href="#__codelineno-10-54"></a>          Time syncs a second, 0 for a bus without a time leader
 </span><span id="__span-10-55"><a id="__codelineno-10-55" name="__codelineno-10-55" href="#__codelineno-10-55"></a>
-</span><span id="__span-10-56"><a id="__codelineno-10-56" name="__codelineno-10-56" href="#__codelineno-10-56"></a>      --bit-rate &lt;RATE[/DATA_RATE]&gt;
-</span><span id="__span-10-57"><a id="__codelineno-10-57" name="__codelineno-10-57" href="#__codelineno-10-57"></a>          Bit rates to compare, a data bit rate after a slash for CAN FD: 500k,1M/5M. By default the common ones
-</span><span id="__span-10-58"><a id="__codelineno-10-58" name="__codelineno-10-58" href="#__codelineno-10-58"></a>
-</span><span id="__span-10-59"><a id="__codelineno-10-59" name="__codelineno-10-59" href="#__codelineno-10-59"></a>      --limit &lt;PERCENT&gt;
-</span><span id="__span-10-60"><a id="__codelineno-10-60" name="__codelineno-10-60" href="#__codelineno-10-60"></a>          The worst-case load that still fits, in percent: the rest is for requests, replies and repeated frames
-</span><span id="__span-10-61"><a id="__codelineno-10-61" name="__codelineno-10-61" href="#__codelineno-10-61"></a>
-</span><span id="__span-10-62"><a id="__codelineno-10-62" name="__codelineno-10-62" href="#__codelineno-10-62"></a>          [default: 70]
+</span><span id="__span-10-56"><a id="__codelineno-10-56" name="__codelineno-10-56" href="#__codelineno-10-56"></a>          [default: 4]
+</span><span id="__span-10-57"><a id="__codelineno-10-57" name="__codelineno-10-57" href="#__codelineno-10-57"></a>
+</span><span id="__span-10-58"><a id="__codelineno-10-58" name="__codelineno-10-58" href="#__codelineno-10-58"></a>      --bit-rate &lt;RATE[/DATA_RATE]&gt;
+</span><span id="__span-10-59"><a id="__codelineno-10-59" name="__codelineno-10-59" href="#__codelineno-10-59"></a>          Bit rates to compare, a data bit rate after a slash for CAN FD: 500k,1M/5M. By default the common ones
+</span><span id="__span-10-60"><a id="__codelineno-10-60" name="__codelineno-10-60" href="#__codelineno-10-60"></a>
+</span><span id="__span-10-61"><a id="__codelineno-10-61" name="__codelineno-10-61" href="#__codelineno-10-61"></a>      --limit &lt;PERCENT&gt;
+</span><span id="__span-10-62"><a id="__codelineno-10-62" name="__codelineno-10-62" href="#__codelineno-10-62"></a>          The worst-case load that still fits, in percent: the rest is for requests, replies and repeated frames
 </span><span id="__span-10-63"><a id="__codelineno-10-63" name="__codelineno-10-63" href="#__codelineno-10-63"></a>
-</span><span id="__span-10-64"><a id="__codelineno-10-64" name="__codelineno-10-64" href="#__codelineno-10-64"></a>  -h, --help
-</span><span id="__span-10-65"><a id="__codelineno-10-65" name="__codelineno-10-65" href="#__codelineno-10-65"></a>          Print help (see a summary with &#39;-h&#39;)
-</span><span id="__span-10-66"><a id="__codelineno-10-66" name="__codelineno-10-66" href="#__codelineno-10-66"></a>
-</span><span id="__span-10-67"><a id="__codelineno-10-67" name="__codelineno-10-67" href="#__codelineno-10-67"></a>  -V, --version
-</span><span id="__span-10-68"><a id="__codelineno-10-68" name="__codelineno-10-68" href="#__codelineno-10-68"></a>          Print version
+</span><span id="__span-10-64"><a id="__codelineno-10-64" name="__codelineno-10-64" href="#__codelineno-10-64"></a>          [default: 70]
+</span><span id="__span-10-65"><a id="__codelineno-10-65" name="__codelineno-10-65" href="#__codelineno-10-65"></a>
+</span><span id="__span-10-66"><a id="__codelineno-10-66" name="__codelineno-10-66" href="#__codelineno-10-66"></a>  -h, --help
+</span><span id="__span-10-67"><a id="__codelineno-10-67" name="__codelineno-10-67" href="#__codelineno-10-67"></a>          Print help (see a summary with &#39;-h&#39;)
+</span><span id="__span-10-68"><a id="__codelineno-10-68" name="__codelineno-10-68" href="#__codelineno-10-68"></a>
+</span><span id="__span-10-69"><a id="__codelineno-10-69" name="__codelineno-10-69" href="#__codelineno-10-69"></a>  -V, --version
+</span><span id="__span-10-70"><a id="__codelineno-10-70" name="__codelineno-10-70" href="#__codelineno-10-70"></a>          Print version
+</span></code></pre></div>
+<h2 id="ww-bus-schedule"><code>ww bus schedule</code><a class="headerlink" href="#ww-bus-schedule" title="Permanent link">&para;</a></h2>
+<p><code>ww bus schedule</code> shows the cycle of a bus's <a href="../../../transport/time_triggered/">schedule</a>: the hold, each slot with the
+node and the property that use it, the reserve, the free time, and the two jitter bounds. It reads the bus API from its
+crate, or from a saved snapshot (<code>--api FILE.ron</code>, see <a href="../api/#ww-api-save"><code>ww api save</code></a>).</p>
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>ww<span class="w"> </span>bus<span class="w"> </span>schedule<span class="w"> </span>--api<span class="w"> </span>tests/chorus_bus_api
+</span></code></pre></div>
+<p>With <code>--can</code>, it also asks every node on the bus for its
+<a href="../../../transport/time_triggered/#how-to-read-the-counts"><code>SlotSchedule</code></a>, over a session of its own.</p>
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>ww<span class="w"> </span>bus<span class="w"> </span>schedule<span class="w"> </span>--can<span class="w"> </span>can0<span class="w"> </span>--api<span class="w"> </span>tests/chorus_bus_api
+</span></code></pre></div>
+<p>The command compares the hash of each node's table with the one of <code>--api</code>. It names each node that has another table,
+and each node whose API does not mount the trait. Then it prints the counts of each slot. The exit code is 1 unless every
+node has the same table. With <code>--json</code>, it prints one JSON value with a version field <code>v</code>.</p>
+<div class="language-text highlight"><span class="filename">ww bus schedule --help</span><pre><span></span><code><span id="__span-13-1"><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>The cycle of a bus&#39;s schedule, with each slot, and compared with the nodes on a live bus
+</span><span id="__span-13-2"><a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>
+</span><span id="__span-13-3"><a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a>Draws one cycle: the hold, each slot, the reserve and the free time, and the two jitter bounds of a slot, from the
+</span><span id="__span-13-4"><a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a>bus API alone. With --can, each node on the bus is asked over a session for its `ww_chorus_api::SlotSchedule`: the
+</span><span id="__span-13-5"><a id="__codelineno-13-5" name="__codelineno-13-5" href="#__codelineno-13-5"></a>hash of its table is compared with the one of --api, a node that differs or lacks the trait is named, and the counts
+</span><span id="__span-13-6"><a id="__codelineno-13-6" name="__codelineno-13-6" href="#__codelineno-13-6"></a>of its slots are shown. The counts wrap; run it twice to see what changes. Exits with 1 when a node differs, lacks the
+</span><span id="__span-13-7"><a id="__codelineno-13-7" name="__codelineno-13-7" href="#__codelineno-13-7"></a>trait or can&#39;t be read.
+</span><span id="__span-13-8"><a id="__codelineno-13-8" name="__codelineno-13-8" href="#__codelineno-13-8"></a>
+</span><span id="__span-13-9"><a id="__codelineno-13-9" name="__codelineno-13-9" href="#__codelineno-13-9"></a>Examples:
+</span><span id="__span-13-10"><a id="__codelineno-13-10" name="__codelineno-13-10" href="#__codelineno-13-10"></a>
+</span><span id="__span-13-11"><a id="__codelineno-13-11" name="__codelineno-13-11" href="#__codelineno-13-11"></a>  ww bus schedule --api tests/chorus_bus_api
+</span><span id="__span-13-12"><a id="__codelineno-13-12" name="__codelineno-13-12" href="#__codelineno-13-12"></a>  ww bus schedule --api api_snapshots/robot_api_0_1_0.ron --json
+</span><span id="__span-13-13"><a id="__codelineno-13-13" name="__codelineno-13-13" href="#__codelineno-13-13"></a>  ww bus schedule --can can0 --api tests/chorus_bus_api
+</span><span id="__span-13-14"><a id="__codelineno-13-14" name="__codelineno-13-14" href="#__codelineno-13-14"></a>
+</span><span id="__span-13-15"><a id="__codelineno-13-15" name="__codelineno-13-15" href="#__codelineno-13-15"></a>Usage: ww bus schedule [OPTIONS]
+</span><span id="__span-13-16"><a id="__codelineno-13-16" name="__codelineno-13-16" href="#__codelineno-13-16"></a>
+</span><span id="__span-13-17"><a id="__codelineno-13-17" name="__codelineno-13-17" href="#__codelineno-13-17"></a>Options:
+</span><span id="__span-13-18"><a id="__codelineno-13-18" name="__codelineno-13-18" href="#__codelineno-13-18"></a>      --api &lt;PATH&gt;
+</span><span id="__span-13-19"><a id="__codelineno-13-19" name="__codelineno-13-19" href="#__codelineno-13-19"></a>          Folder of the crate that defines the bus API, or a snapshot file of it (.ron)
+</span><span id="__span-13-20"><a id="__codelineno-13-20" name="__codelineno-13-20" href="#__codelineno-13-20"></a>
+</span><span id="__span-13-21"><a id="__codelineno-13-21" name="__codelineno-13-21" href="#__codelineno-13-21"></a>          [default: .]
+</span><span id="__span-13-22"><a id="__codelineno-13-22" name="__codelineno-13-22" href="#__codelineno-13-22"></a>
+</span><span id="__span-13-23"><a id="__codelineno-13-23" name="__codelineno-13-23" href="#__codelineno-13-23"></a>      --name &lt;TRAIT&gt;
+</span><span id="__span-13-24"><a id="__codelineno-13-24" name="__codelineno-13-24" href="#__codelineno-13-24"></a>          Trait name, when the crate has more than one
+</span><span id="__span-13-25"><a id="__codelineno-13-25" name="__codelineno-13-25" href="#__codelineno-13-25"></a>
+</span><span id="__span-13-26"><a id="__codelineno-13-26" name="__codelineno-13-26" href="#__codelineno-13-26"></a>      --listen-ms &lt;MS&gt;
+</span><span id="__span-13-27"><a id="__codelineno-13-27" name="__codelineno-13-27" href="#__codelineno-13-27"></a>          How long to listen for the nodes first: each one sends a heartbeat a second
+</span><span id="__span-13-28"><a id="__codelineno-13-28" name="__codelineno-13-28" href="#__codelineno-13-28"></a>
+</span><span id="__span-13-29"><a id="__codelineno-13-29" name="__codelineno-13-29" href="#__codelineno-13-29"></a>          [default: 1500]
+</span><span id="__span-13-30"><a id="__codelineno-13-30" name="__codelineno-13-30" href="#__codelineno-13-30"></a>
+</span><span id="__span-13-31"><a id="__codelineno-13-31" name="__codelineno-13-31" href="#__codelineno-13-31"></a>      --json
+</span><span id="__span-13-32"><a id="__codelineno-13-32" name="__codelineno-13-32" href="#__codelineno-13-32"></a>          Print the cycle, and what each node answered, as one JSON value
+</span><span id="__span-13-33"><a id="__codelineno-13-33" name="__codelineno-13-33" href="#__codelineno-13-33"></a>
+</span><span id="__span-13-34"><a id="__codelineno-13-34" name="__codelineno-13-34" href="#__codelineno-13-34"></a>  -h, --help
+</span><span id="__span-13-35"><a id="__codelineno-13-35" name="__codelineno-13-35" href="#__codelineno-13-35"></a>          Print help (see a summary with &#39;-h&#39;)
+</span><span id="__span-13-36"><a id="__codelineno-13-36" name="__codelineno-13-36" href="#__codelineno-13-36"></a>
+</span><span id="__span-13-37"><a id="__codelineno-13-37" name="__codelineno-13-37" href="#__codelineno-13-37"></a>  -V, --version
+</span><span id="__span-13-38"><a id="__codelineno-13-38" name="__codelineno-13-38" href="#__codelineno-13-38"></a>          Print version
+</span><span id="__span-13-39"><a id="__codelineno-13-39" name="__codelineno-13-39" href="#__codelineno-13-39"></a>
+</span><span id="__span-13-40"><a id="__codelineno-13-40" name="__codelineno-13-40" href="#__codelineno-13-40"></a>Device selection (flags &gt; env variables &gt; ww.toml): -s/--serial, -l/--label, -p/--product, --manufacturer, --vid-pid,
+</span><span id="__span-13-41"><a id="__codelineno-13-41" name="__codelineno-13-41" href="#__codelineno-13-41"></a>--usb-path, --rtt, --websocket, --can, --probe, --elf, --probe-speed-khz, --timeout-ms, --link-setup-timeout-ms,
+</span><span id="__span-13-42"><a id="__codelineno-13-42" name="__codelineno-13-42" href="#__codelineno-13-42"></a>--config, --no-config
+</span><span id="__span-13-43"><a id="__codelineno-13-43" name="__codelineno-13-43" href="#__codelineno-13-43"></a>Global flags: `-h` shows them with their help, `ww --help` in full.
 </span></code></pre></div>
 <h2 id="ww-bus-decode"><code>ww bus decode</code><a class="headerlink" href="#ww-bus-decode" title="Permanent link">&para;</a></h2>
 <p><code>ww bus decode</code> shows what the nodes of a <abbr title="Controller Area Network">CAN</abbr> bus say to each other with <a href="../../../api/chorus/">Chorus</a>. It reads a
 capture of the bus and prints one line for each message: when it was sent, by whom, to whom, and what it says. It needs
 no device, so it also reads a capture from another computer.</p>
 <p>Record the bus with <code>candump -L</code> of the Linux <code>can-utils</code>, and give the bus API:</p>
-<div class="language-sh highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>candump<span class="w"> </span>-L<span class="w"> </span>can0<span class="w"> </span>&gt;<span class="w"> </span>bus.log
-</span><span id="__span-11-2"><a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>ww<span class="w"> </span>bus<span class="w"> </span>decode<span class="w"> </span>bus.log<span class="w"> </span>--api<span class="w"> </span>tests/chorus_bus_api
-</span><span id="__span-11-3"><a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a>candump<span class="w"> </span>-L<span class="w"> </span>can0<span class="w"> </span><span class="p">|</span><span class="w"> </span>ww<span class="w"> </span>bus<span class="w"> </span>decode<span class="w"> </span>-<span class="w"> </span>--api<span class="w"> </span>tests/chorus_bus_api<span class="w">     </span><span class="c1"># live</span>
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-14-1"><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>candump<span class="w"> </span>-L<span class="w"> </span>can0<span class="w"> </span>&gt;<span class="w"> </span>bus.log
+</span><span id="__span-14-2"><a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>ww<span class="w"> </span>bus<span class="w"> </span>decode<span class="w"> </span>bus.log<span class="w"> </span>--api<span class="w"> </span>tests/chorus_bus_api
+</span><span id="__span-14-3"><a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a>candump<span class="w"> </span>-L<span class="w"> </span>can0<span class="w"> </span><span class="p">|</span><span class="w"> </span>ww<span class="w"> </span>bus<span class="w"> </span>decode<span class="w"> </span>-<span class="w"> </span>--api<span class="w"> </span>tests/chorus_bus_api<span class="w">     </span><span class="c1"># live</span>
 </span></code></pre></div>
 <p>This is a host that gives the three joints of a leg a torque each, applies them, and asks for their angles:</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>0.000139 can0 node 48 -&gt; leg[2]: write each joint.torque = [10 mN·m, -20 mN·m, 30 mN·m]
-</span><span id="__span-12-2"><a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>0.020096 can0 node 48 -&gt; all: sync step, number 1
-</span><span id="__span-12-3"><a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a>0.040084 can0 node 48 -&gt; leg[2]: read joint.angle, seq 5
-</span><span id="__span-12-4"><a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a>0.040180 can0 node 7 -&gt; node 48: reply joint.angle: 0.06 °, seq 5
-</span><span id="__span-12-5"><a id="__codelineno-12-5" name="__codelineno-12-5" href="#__codelineno-12-5"></a>0.040276 can0 node 8 -&gt; node 48: reply joint.angle: 0.07 °, seq 5
-</span><span id="__span-12-6"><a id="__codelineno-12-6" name="__codelineno-12-6" href="#__codelineno-12-6"></a>0.040372 can0 node 9 -&gt; node 48: reply joint.angle: 0.08 °, seq 5
+<div class="language-text highlight"><pre><span></span><code><span id="__span-15-1"><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>0.000139 can0 node 48 -&gt; leg[2]: write each joint.torque = [10 mN·m, -20 mN·m, 30 mN·m]
+</span><span id="__span-15-2"><a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a>0.020096 can0 node 48 -&gt; all: sync step, number 1
+</span><span id="__span-15-3"><a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a>0.040084 can0 node 48 -&gt; leg[2]: read joint.angle, seq 5
+</span><span id="__span-15-4"><a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a>0.040180 can0 node 7 -&gt; node 48: reply joint.angle: 0.06 °, seq 5
+</span><span id="__span-15-5"><a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a>0.040276 can0 node 8 -&gt; node 48: reply joint.angle: 0.07 °, seq 5
+</span><span id="__span-15-6"><a id="__codelineno-15-6" name="__codelineno-15-6" href="#__codelineno-15-6"></a>0.040372 can0 node 9 -&gt; node 48: reply joint.angle: 0.08 °, seq 5
 </span></code></pre></div>
 <h3 id="where-the-names-come-from">Where the names come from<a class="headerlink" href="#where-the-names-come-from" title="Permanent link">&para;</a></h3>
 <p>The bus API names the roles, their items, the groups and the sync points, and it has the types of the values. It comes
@@ -16024,37 +16138,37 @@ started again at the same count, or exactly 63 lost frames, also shows as <code>
 missing from its message.</p>
 <p>The messages whose end has not come take 64 MiB of memory together at most. Above that, <code>ww</code> gives up the oldest one and
 shows it as a <code>broken message</code> with the reason <code>given up, too much was unfinished at once</code>.</p>
-<div class="language-text highlight"><span class="filename">ww bus decode --help</span><pre><span></span><code><span id="__span-13-1"><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>Show a capture of a CAN bus as messages, with nodes, items and values by name
-</span><span id="__span-13-2"><a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>
-</span><span id="__span-13-3"><a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a>The names come from the bus API, by --api or --bundle. Without it, items show as numbers and values as bytes. Lost,
-</span><span id="__span-13-4"><a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a>broken and foreign frames show in their place.
-</span><span id="__span-13-5"><a id="__codelineno-13-5" name="__codelineno-13-5" href="#__codelineno-13-5"></a>
-</span><span id="__span-13-6"><a id="__codelineno-13-6" name="__codelineno-13-6" href="#__codelineno-13-6"></a>Examples:
-</span><span id="__span-13-7"><a id="__codelineno-13-7" name="__codelineno-13-7" href="#__codelineno-13-7"></a>
-</span><span id="__span-13-8"><a id="__codelineno-13-8" name="__codelineno-13-8" href="#__codelineno-13-8"></a>  ww bus decode bus.log --api tests/chorus_bus_api
-</span><span id="__span-13-9"><a id="__codelineno-13-9" name="__codelineno-13-9" href="#__codelineno-13-9"></a>  candump -L can0 | ww bus decode - --bundle robot.ron
-</span><span id="__span-13-10"><a id="__codelineno-13-10" name="__codelineno-13-10" href="#__codelineno-13-10"></a>
-</span><span id="__span-13-11"><a id="__codelineno-13-11" name="__codelineno-13-11" href="#__codelineno-13-11"></a>Usage: ww bus decode [OPTIONS] &lt;FILE&gt;
-</span><span id="__span-13-12"><a id="__codelineno-13-12" name="__codelineno-13-12" href="#__codelineno-13-12"></a>
-</span><span id="__span-13-13"><a id="__codelineno-13-13" name="__codelineno-13-13" href="#__codelineno-13-13"></a>Arguments:
-</span><span id="__span-13-14"><a id="__codelineno-13-14" name="__codelineno-13-14" href="#__codelineno-13-14"></a>  &lt;FILE&gt;
-</span><span id="__span-13-15"><a id="__codelineno-13-15" name="__codelineno-13-15" href="#__codelineno-13-15"></a>          The capture, a log of `candump -L`; `-` reads it from stdin
-</span><span id="__span-13-16"><a id="__codelineno-13-16" name="__codelineno-13-16" href="#__codelineno-13-16"></a>
-</span><span id="__span-13-17"><a id="__codelineno-13-17" name="__codelineno-13-17" href="#__codelineno-13-17"></a>Options:
-</span><span id="__span-13-18"><a id="__codelineno-13-18" name="__codelineno-13-18" href="#__codelineno-13-18"></a>      --api &lt;DIR&gt;
-</span><span id="__span-13-19"><a id="__codelineno-13-19" name="__codelineno-13-19" href="#__codelineno-13-19"></a>          Folder of the crate that defines the bus API
-</span><span id="__span-13-20"><a id="__codelineno-13-20" name="__codelineno-13-20" href="#__codelineno-13-20"></a>
-</span><span id="__span-13-21"><a id="__codelineno-13-21" name="__codelineno-13-21" href="#__codelineno-13-21"></a>      --name &lt;TRAIT&gt;
-</span><span id="__span-13-22"><a id="__codelineno-13-22" name="__codelineno-13-22" href="#__codelineno-13-22"></a>          Trait name, when the crate has more than one
-</span><span id="__span-13-23"><a id="__codelineno-13-23" name="__codelineno-13-23" href="#__codelineno-13-23"></a>
-</span><span id="__span-13-24"><a id="__codelineno-13-24" name="__codelineno-13-24" href="#__codelineno-13-24"></a>      --bundle &lt;FILE&gt;
-</span><span id="__span-13-25"><a id="__codelineno-13-25" name="__codelineno-13-25" href="#__codelineno-13-25"></a>          The bus API in a saved bundle (`.ron`, see `ww api save`)
-</span><span id="__span-13-26"><a id="__codelineno-13-26" name="__codelineno-13-26" href="#__codelineno-13-26"></a>
-</span><span id="__span-13-27"><a id="__codelineno-13-27" name="__codelineno-13-27" href="#__codelineno-13-27"></a>  -h, --help
-</span><span id="__span-13-28"><a id="__codelineno-13-28" name="__codelineno-13-28" href="#__codelineno-13-28"></a>          Print help (see a summary with &#39;-h&#39;)
-</span><span id="__span-13-29"><a id="__codelineno-13-29" name="__codelineno-13-29" href="#__codelineno-13-29"></a>
-</span><span id="__span-13-30"><a id="__codelineno-13-30" name="__codelineno-13-30" href="#__codelineno-13-30"></a>  -V, --version
-</span><span id="__span-13-31"><a id="__codelineno-13-31" name="__codelineno-13-31" href="#__codelineno-13-31"></a>          Print version
+<div class="language-text highlight"><span class="filename">ww bus decode --help</span><pre><span></span><code><span id="__span-16-1"><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a>Show a capture of a CAN bus as messages, with nodes, items and values by name
+</span><span id="__span-16-2"><a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a>
+</span><span id="__span-16-3"><a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a>The names come from the bus API, by --api or --bundle. Without it, items show as numbers and values as bytes. Lost,
+</span><span id="__span-16-4"><a id="__codelineno-16-4" name="__codelineno-16-4" href="#__codelineno-16-4"></a>broken and foreign frames show in their place.
+</span><span id="__span-16-5"><a id="__codelineno-16-5" name="__codelineno-16-5" href="#__codelineno-16-5"></a>
+</span><span id="__span-16-6"><a id="__codelineno-16-6" name="__codelineno-16-6" href="#__codelineno-16-6"></a>Examples:
+</span><span id="__span-16-7"><a id="__codelineno-16-7" name="__codelineno-16-7" href="#__codelineno-16-7"></a>
+</span><span id="__span-16-8"><a id="__codelineno-16-8" name="__codelineno-16-8" href="#__codelineno-16-8"></a>  ww bus decode bus.log --api tests/chorus_bus_api
+</span><span id="__span-16-9"><a id="__codelineno-16-9" name="__codelineno-16-9" href="#__codelineno-16-9"></a>  candump -L can0 | ww bus decode - --bundle robot.ron
+</span><span id="__span-16-10"><a id="__codelineno-16-10" name="__codelineno-16-10" href="#__codelineno-16-10"></a>
+</span><span id="__span-16-11"><a id="__codelineno-16-11" name="__codelineno-16-11" href="#__codelineno-16-11"></a>Usage: ww bus decode [OPTIONS] &lt;FILE&gt;
+</span><span id="__span-16-12"><a id="__codelineno-16-12" name="__codelineno-16-12" href="#__codelineno-16-12"></a>
+</span><span id="__span-16-13"><a id="__codelineno-16-13" name="__codelineno-16-13" href="#__codelineno-16-13"></a>Arguments:
+</span><span id="__span-16-14"><a id="__codelineno-16-14" name="__codelineno-16-14" href="#__codelineno-16-14"></a>  &lt;FILE&gt;
+</span><span id="__span-16-15"><a id="__codelineno-16-15" name="__codelineno-16-15" href="#__codelineno-16-15"></a>          The capture, a log of `candump -L`; `-` reads it from stdin
+</span><span id="__span-16-16"><a id="__codelineno-16-16" name="__codelineno-16-16" href="#__codelineno-16-16"></a>
+</span><span id="__span-16-17"><a id="__codelineno-16-17" name="__codelineno-16-17" href="#__codelineno-16-17"></a>Options:
+</span><span id="__span-16-18"><a id="__codelineno-16-18" name="__codelineno-16-18" href="#__codelineno-16-18"></a>      --api &lt;DIR&gt;
+</span><span id="__span-16-19"><a id="__codelineno-16-19" name="__codelineno-16-19" href="#__codelineno-16-19"></a>          Folder of the crate that defines the bus API
+</span><span id="__span-16-20"><a id="__codelineno-16-20" name="__codelineno-16-20" href="#__codelineno-16-20"></a>
+</span><span id="__span-16-21"><a id="__codelineno-16-21" name="__codelineno-16-21" href="#__codelineno-16-21"></a>      --name &lt;TRAIT&gt;
+</span><span id="__span-16-22"><a id="__codelineno-16-22" name="__codelineno-16-22" href="#__codelineno-16-22"></a>          Trait name, when the crate has more than one
+</span><span id="__span-16-23"><a id="__codelineno-16-23" name="__codelineno-16-23" href="#__codelineno-16-23"></a>
+</span><span id="__span-16-24"><a id="__codelineno-16-24" name="__codelineno-16-24" href="#__codelineno-16-24"></a>      --bundle &lt;FILE&gt;
+</span><span id="__span-16-25"><a id="__codelineno-16-25" name="__codelineno-16-25" href="#__codelineno-16-25"></a>          The bus API in a saved bundle (`.ron`, see `ww api save`)
+</span><span id="__span-16-26"><a id="__codelineno-16-26" name="__codelineno-16-26" href="#__codelineno-16-26"></a>
+</span><span id="__span-16-27"><a id="__codelineno-16-27" name="__codelineno-16-27" href="#__codelineno-16-27"></a>  -h, --help
+</span><span id="__span-16-28"><a id="__codelineno-16-28" name="__codelineno-16-28" href="#__codelineno-16-28"></a>          Print help (see a summary with &#39;-h&#39;)
+</span><span id="__span-16-29"><a id="__codelineno-16-29" name="__codelineno-16-29" href="#__codelineno-16-29"></a>
+</span><span id="__span-16-30"><a id="__codelineno-16-30" name="__codelineno-16-30" href="#__codelineno-16-30"></a>  -V, --version
+</span><span id="__span-16-31"><a id="__codelineno-16-31" name="__codelineno-16-31" href="#__codelineno-16-31"></a>          Print version
 </span></code></pre></div>
 <div class="vz-cards"><div class="vz-card vz-card-term" id="vz-card-term-hub-e79e06" role="tooltip"><strong>hub</strong>: The per-user process that holds the links to devices and shares them between several programs on one PC.</div><div class="vz-card vz-card-term" id="vz-card-term-roster-6a841b" role="tooltip"><strong>roster</strong>: The host's list of the nodes on a CAN bus, with the state of each one and what it told about itself, kept from the heartbeats and the node infos.</div><div class="vz-card vz-card-term" id="vz-card-term-link-session-73b3fb" role="tooltip"><strong>link session</strong>: One connection between a host and a device over the link layer, from the hello that opens link setup to the disconnect or a timeout.</div></div>
 
@@ -16149,7 +16263,7 @@ shows it as a <code>broken message</code> with the reason <code>given up, too mu
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798466526">wire_weaver 0.27.3 · 26a50d4 · built 2026-12-28 14:02 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798490982">wire_weaver 0.28.0 · 538de72 · built 2026-12-28 20:49 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

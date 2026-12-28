@@ -1162,6 +1162,9 @@
         <loc>https://ww.vhrd.tech/transport/simulated_can/</loc>
       </url>
       <url>
+        <loc>https://ww.vhrd.tech/transport/time_triggered/</loc>
+      </url>
+      <url>
         <loc>https://ww.vhrd.tech/transport/uart/</loc>
       </url>
       <url>

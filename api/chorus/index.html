@@ -8743,6 +8743,8 @@
       
         
       
+        
+      
     
     
     
@@ -9048,6 +9050,33 @@
     
   
   Stops in an interrupt
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../transport/time_triggered/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Time-triggered CAN
 
     
   </span>
@@ -16189,36 +16218,26 @@ compile. The server gets the schedule with <code>with_schedule</code>, after <co
 both.</p>
 <p><code>ANGLE.set(angle, clock.now())</code> gives the value for the next slot, from any task or interrupt, with the time of its
 measurement. The newest value wins. To measure just in time, a task waits with
-<code>ANGLE.before(Micros::new(300)).await</code> until 300 µs before the slot, and sets the value then.</p>
-<p>A value older than one period plus the late start of its slot is not sent, neither in a slot nor as an ordinary message.
+<code>ANGLE.before(Micros::new(300)).await</code>, and sets the value then. The 300 µs count from the moment when the interrupt
+prepares the frame.</p>
+<p>The interrupt runs twice for each slot. It takes the newest value and gives the frame to the controller 300 µs before the
+slot, and at the slot it only starts the frame. A value that is set in between goes out in the next cycle.
+<code>SlotInterrupt::with_lead</code> sets another time than 300 µs. When two slots of a node are closer together than that, the
+second frame is prepared right after the first one started. It is late if the time between them is too short.</p>
+<p>A value older than one period when its frame is prepared is not sent, neither in a slot nor as an ordinary message.
 So a value from before a sensor failed does not go out later as a new one. With <code>keep</code> an old value is repeated on
 purpose: put the time of the measurement or a state into the value when receivers have to know its age.</p>
 <p>Two parts depend on the chip. <code>SlotTimer</code> is one channel of a hardware timer: it tells the time and sets the next wake-up.
 <code>CanHold</code> is the <abbr title="Controller Area Network">CAN</abbr> driver's part, which <a href="../../transport/can/#holding-frames-back-for-a-schedule">holds ordinary frames back</a>.
-A driver without it doesn't compile with a schedule.</p>
+A driver without it doesn't compile with a schedule. On STM32, <code>wire_weaver_can_mcan</code> has both: <code>McanSlotTimer</code>
+(feature <code>slot-timer</code>) and <code>McanHeldTx</code> (feature <code>hold</code>).</p>
 <h4 id="when-a-node-does-not-use-its-slots">When a node does not use its slots<a class="headerlink" href="#when-a-node-does-not-use-its-slots" title="Permanent link">&para;</a></h4>
-<p>A node sends in its slots only when it is sure to meet them. If it is not, the server publishes the same values as
-ordinary messages, once in each period. <code>Schedule::sending</code> tells which of the two it is, and why:</p>
-<ul>
-<li>the node's clock doesn't have the bus's time, or may be more than 20 µs off;</li>
-<li>a bit rate is below <code>at_least</code>, or the <abbr title="Controller Area Network">CAN</abbr> <abbr title="flexible data rate, as in CAN FD">FD</abbr> frames don't switch to the data bit rate. The firmware tells both with
-  <code>Schedule::set_bus</code>, at the start and after each change of the bit rate;</li>
-<li>the node has no node id, or more slots than its <code>Schedule</code> has room for.</li>
-</ul>
-<p>The clock's bound also covers a change of the time leader. When the new leader has another time, all nodes leave their
-slots until they have followed it. A leader that restarts among running nodes also waits for them before it uses its slots.</p>
-<p>Receivers never see an older value of a property after a newer one. When a node changes to its slots, it drops the ordinary
-messages of scheduled properties that still wait in the controller. A dropped value is not sent again. All other messages stay.</p>
-<p>A node that loses its node id stops its slots in the same step. Only a frame that the controller already has can still go out.</p>
-<p>The node that gives the bus its time queues no sync from shortly before a hold until the end of the block. A sync that still waits
-in the controller by then goes out during the hold.</p>
-<p><code>Schedule::stats</code> counts the frames sent, those that started late, the slots without a new value, and the slots that were
-skipped. A slot is skipped when the interrupt comes after the end of the block.</p>
+<p>A node sends in its slots only when it is sure to meet them, else the server publishes the same values as ordinary
+messages. <a href="../../transport/time_triggered/#what-a-node-does-without-a-clock">Time-triggered <abbr title="Controller Area Network">CAN</abbr></a> lists the reasons, what
+receivers see, and what a node counts.</p>
 <h4 id="how-exact-a-slot-is">How exact a slot is<a class="headerlink" href="#how-exact-a-slot-is" title="Permanent link">&para;</a></h4>
-<p>On a bus where every node keeps to the schedule, a slot's frame starts at most 20 µs before and 52 µs after its time in the
-table: 20 µs of clock error, and 32 µs for a late interrupt. A frame that is sent again after an error can delay the
-slots behind it in the same block. A node without the schedule keeps to no hold, and neither does one that doesn't use its slots at the
-moment. One of its frames may be on the wire when a slot starts: at 500 kbit/s and 2 Mbit/s that is up to 452 µs more.</p>
+<p>A slot's frame starts at most 20 µs before and 52 µs after its time while every node keeps to the schedule.
+<a href="../../transport/time_triggered/#how-exact-a-slot-is">Time-triggered <abbr title="Controller Area Network">CAN</abbr></a> has the bound with a node that does not.</p>
 <h2 id="messages">Messages<a class="headerlink" href="#messages" title="Permanent link">&para;</a></h2>
 <p>A <code>ChorusMessage</code> starts with its kind, one nibble, followed only by what that kind needs.</p>
 <table>
@@ -16817,11 +16836,12 @@ host, two boards on one node id, the bit-rate change of a whole bus, and what a 
 <p>The bus API and the rates of its messages are enough to compute how busy a <abbr title="Controller Area Network">CAN</abbr> bus will be, before any board exists.
 <a href="../../reference/cli/bus/#ww-bus-budget"><code>ww bus budget</code></a> does it for a crate with a bus API, and
 <code>wire_weaver_client::can::budget::compute</code> for a program:</p>
-<div class="language-sh highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>ww<span class="w"> </span>bus<span class="w"> </span>budget<span class="w"> </span>tests/chorus_bus_api<span class="w"> </span>--sync<span class="w"> </span><span class="nv">step</span><span class="o">=</span><span class="m">500</span><span class="w"> </span>--write<span class="w"> </span>joint.torque<span class="o">=</span><span class="m">500</span><span class="w"> </span>--publish<span class="w"> </span>joint.angle<span class="o">=</span><span class="m">50</span><span class="w"> </span>--nodes<span class="w"> </span><span class="nv">imu</span><span class="o">=</span><span class="m">2</span>
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>ww<span class="w"> </span>bus<span class="w"> </span>budget<span class="w"> </span>tests/chorus_bus_api<span class="w"> </span>--sync<span class="w"> </span><span class="nv">step</span><span class="o">=</span><span class="m">500</span><span class="w"> </span>--write<span class="w"> </span>joint.torque<span class="o">=</span><span class="m">500</span><span class="w"> </span>--publish<span class="w"> </span>imu.tilt<span class="o">=</span><span class="m">100</span><span class="w"> </span>--nodes<span class="w"> </span><span class="nv">imu</span><span class="o">=</span><span class="m">2</span>
 </span></code></pre></div>
 <p>The result is the load of each item and of all together, in the worst case and typically, at each bit rate. The bus API
 doesn't say how often an item is written, synced, or published, so the command lists the sync points and staged
-items that it got no rate for.</p>
+items that it got no rate for. The publications of a
+<a href="../../transport/time_triggered/">schedule</a> are counted without an option.</p>
 <h2 id="reading-a-capture">Reading a capture<a class="headerlink" href="#reading-a-capture" title="Permanent link">&para;</a></h2>
 <p><a href="../../reference/cli/bus/#ww-bus-decode"><code>ww bus decode</code></a> shows a capture of the bus with the names of the bus API: each
 message with its nodes, role, item and values. The <code>ww_chorus_decode</code> crate does the same for a program of your own.</p>
@@ -16923,7 +16943,7 @@ message with its nodes, role, item and values. The <code>ww_chorus_decode</code>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798466526">wire_weaver 0.27.3 · 26a50d4 · built 2026-12-28 14:02 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798490982">wire_weaver 0.28.0 · 538de72 · built 2026-12-28 20:49 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

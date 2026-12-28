@@ -133,7 +133,7 @@ unsafe impl critical_section::Impl for Measured {
     unsafe fn acquire() -> RawRestoreState {
         let was_on = primask::read().is_active();
         cortex_m::interrupt::disable();
-        if was_on {
+        if was_on && trace::IS_ON {
             let (pc, lr) = here();
             PC.store(pc, Ordering::Relaxed);
             LR.store(lr, Ordering::Relaxed);
@@ -146,25 +146,35 @@ unsafe impl critical_section::Impl for Measured {
         if was_on == 0 {
             return;
         }
-        let took = cycles::since(START.load(Ordering::Relaxed));
-        let (pc, lr) = (PC.load(Ordering::Relaxed), LR.load(Ordering::Relaxed));
-        if let Some(longest) = LONGEST.get(usize::from(Part::running()))
-            && took > longest.cycles.load(Ordering::Relaxed)
-        {
-            longest.cycles.store(took, Ordering::Relaxed);
-            longest.pc.store(pc, Ordering::Relaxed);
-            longest.lr.store(lr, Ordering::Relaxed);
+        if trace::IS_ON {
+            note();
         }
-        trace::section_ends(took, pc, lr);
         // SAFETY: they were on when the outermost section began
         unsafe { cortex_m::interrupt::enable() };
     }
+}
+
+/// The outermost section ends.
+fn note() {
+    let took = cycles::since(START.load(Ordering::Relaxed));
+    let (pc, lr) = (PC.load(Ordering::Relaxed), LR.load(Ordering::Relaxed));
+    if let Some(longest) = LONGEST.get(usize::from(Part::running()))
+        && took > longest.cycles.load(Ordering::Relaxed)
+    {
+        longest.cycles.store(took, Ordering::Relaxed);
+        longest.pc.store(pc, Ordering::Relaxed);
+        longest.lr.store(lr, Ordering::Relaxed);
+    }
+    trace::section_ends(took, pc, lr);
 }
 
 /// Runs `f` as the step `part` of the timer's interrupt. A copy of a handle that calls it elsewhere changes nothing: only
 /// that interrupt is told apart by its step.
 #[inline(always)]
 pub fn in_step<R>(part: Part, f: impl FnOnce() -> R) -> R {
+    if !trace::IS_ON {
+        return f();
+    }
     STEP.store(part as u8, Ordering::Relaxed);
     let result = f();
     STEP.store(Part::Timer as u8, Ordering::Relaxed);

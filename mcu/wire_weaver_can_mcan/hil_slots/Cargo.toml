@@ -6,6 +6,10 @@ edition = "2024"
 publish = false
 description = "Hardware test: when the slots of a schedule, stops and ordinary frames of B129A (STM32G0B1) and B135B (STM32H725) go out"
 
+# Its own workspace: the two boards have different targets
+[workspace]
+members = ["bus_api"]
+
 [features]
 default = []
 # The board, one of them
@@ -82,7 +86,3 @@ overflow-checks = false
 # Firmware: the vectors, the critical section and the panic handler are unsafe code (`unsafe = true` in layers.toml).
 [lints.rust]
 unsafe_code = "allow" # unsafe = true in layers.toml: the workspace forbids it elsewhere
-
-# Its own workspace: the two boards have different targets
-[workspace]
-members = ["bus_api"]

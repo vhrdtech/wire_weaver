@@ -161,7 +161,7 @@ fn frames(link: &mut CanTransmitter<CanFraming>, count: u8) -> Vec<Frame> {
     let frame = |byte: u8| Frame {
         id: id(
             link,
-            if byte / 50 % 2 == 0 {
+            if (byte / 50).is_multiple_of(2) {
                 Priority::NORMAL
             } else {
                 Priority::URGENT

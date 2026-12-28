@@ -131,6 +131,7 @@ dependencies = [
  "ww_can_schedule",
  "ww_chorus",
  "ww_client_server",
+ "ww_crc",
  "ww_device",
  "ww_framer",
  "ww_link",

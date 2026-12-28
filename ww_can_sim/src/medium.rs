@@ -2,6 +2,7 @@
 //! [Medium::process] at the time [Medium::next_due] names.
 
 use std::collections::{BTreeMap, VecDeque};
+use std::task::Waker;
 use std::time::Duration;
 
 use crate::bus::{BusConfig, FaultHook};
@@ -35,8 +36,17 @@ pub(crate) struct Medium {
     injected: VecDeque<Fault>,
     hook: Option<FaultHook>,
     log: VecDeque<LogEntry>,
-    /// Times callers of [Bus::sleep](crate::Bus::sleep) wait for
-    alarms: Vec<Duration>,
+    /// The callers of [Bus::sleep](crate::Bus::sleep), by the time each waits for
+    alarms: BTreeMap<AlarmKey, Waker>,
+    /// Alarms set so far
+    alarms_set: u64,
+}
+
+/// When an alarm goes off, and which one of those at that time: they go off in the order they were set.
+#[derive(Copy, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct AlarmKey {
+    at: Duration,
+    number: u64,
 }
 
 enum Phase {
@@ -98,7 +108,8 @@ impl Medium {
             injected: VecDeque::new(),
             hook: None,
             log: VecDeque::new(),
-            alarms: Vec::new(),
+            alarms: BTreeMap::new(),
+            alarms_set: 0,
         }
     }
 
@@ -190,20 +201,30 @@ impl Medium {
         matches!(self.phase, Phase::Idle(_)) && !self.nodes.values().any(waiting)
     }
 
-    pub(crate) fn set_alarm(&mut self, at: Duration) {
-        self.alarms.push(at);
+    /// Wakes `waker` once, at `at`.
+    pub(crate) fn set_alarm(&mut self, at: Duration, waker: &Waker) -> AlarmKey {
+        let number = self.alarms_set;
+        self.alarms_set += 1;
+        let key = AlarmKey { at, number };
+        self.alarms.insert(key, waker.clone());
+        key
     }
 
-    /// Takes one alarm for `at` back, if it didn't go off yet.
-    pub(crate) fn clear_alarm(&mut self, at: Duration) {
-        if let Some(index) = self.alarms.iter().position(|alarm| *alarm == at) {
-            self.alarms.swap_remove(index);
+    /// Changes whom an alarm wakes, if it didn't go off yet.
+    pub(crate) fn set_waker(&mut self, key: AlarmKey, waker: &Waker) {
+        if let Some(kept) = self.alarms.get_mut(&key) {
+            kept.clone_from(waker);
         }
+    }
+
+    /// Takes an alarm back, if it didn't go off yet.
+    pub(crate) fn clear_alarm(&mut self, key: AlarmKey) {
+        self.alarms.remove(&key);
     }
 
     /// When [Self::process] has something to do next, `None` while nothing is going on.
     pub(crate) fn next_due(&self) -> Option<Duration> {
-        let alarm = self.alarms.iter().min().copied();
+        let alarm = self.alarms.first_key_value().map(|(key, _)| key.at);
         self.wire_due().into_iter().chain(alarm).min()
     }
 
@@ -235,14 +256,23 @@ impl Medium {
             .min()
     }
 
-    /// Does what is due at `at`, the time [Self::next_due] named.
-    pub(crate) fn process(&mut self, at: Duration) {
-        let alarms = self.alarms.len();
-        self.alarms.retain(|alarm| *alarm > at);
-        if self.alarms.len() < alarms {
-            // the tasks they wake go before what is due on the wire at the same time
-            return;
+    /// Does what is due at `at`, the time [Self::next_due] named. Returns whether another task may wait for it: a
+    /// change of a controller, an alarm, or a bus that is quiet now.
+    pub(crate) fn process(&mut self, at: Duration) -> bool {
+        let mut is_seen = false;
+        while let Some(alarm) = self.alarms.first_entry()
+            && alarm.key().at <= at
+        {
+            alarm.remove().wake();
+            is_seen = true;
         }
+        if is_seen {
+            // the tasks they wake go before what is due on the wire at the same time
+            return true;
+        }
+        let changes = self.changes();
+        // a hook is code of the test, it may wake a task
+        let has_hook = self.hook.is_some();
         match std::mem::replace(&mut self.phase, Phase::Idle(at)) {
             Phase::Frame(flight) => self.advance_frame(*flight),
             Phase::Recess(_) => self.end_recess(at),
@@ -254,6 +284,13 @@ impl Medium {
                 }
             }
         }
+        has_hook || self.is_quiet() || self.changes() != changes
+    }
+
+    /// Changes of all controllers so far, wrapping.
+    fn changes(&self) -> u64 {
+        let changes = self.nodes.values().map(|node| node.changes);
+        changes.fold(0, u64::wrapping_add)
     }
 
     fn recover(&mut self, key: NodeKey, at: Duration) {
@@ -340,30 +377,32 @@ impl Medium {
 
     /// The nodes that send from `at` on: those with the lowest identifier, more than one when they share it.
     fn arbitrate(&mut self, idle: Duration, at: Duration) -> Vec<Sender> {
-        let mut senders: Vec<Sender> = Vec::new();
+        let mut offers = Vec::new();
         for (key, node) in &mut self.nodes {
             if node.ready_at(idle).is_none_or(|ready| ready > at) {
                 continue;
             }
             let passive = node.error_state() == ErrorState::Passive;
             if let Some(mailbox) = node.offer(at) {
-                senders.push(Sender {
-                    key: *key,
-                    frame: mailbox.frame,
-                    layout: Layout::new(&mailbox.frame, passive),
-                    passive,
-                    retries: mailbox.retries,
-                });
+                offers.push((*key, mailbox.frame, passive, mailbox.retries));
             }
         }
-        let lowest = senders.iter().map(|s| s.frame.id().arbitration()).min();
-        senders.retain(|sender| {
-            let won = Some(sender.frame.id().arbitration()) == lowest;
-            if !won && let Some(node) = self.nodes.get_mut(&sender.key) {
-                node.lost_arbitration();
+        let arbitration = |frame: &Frame| frame.id().arbitration();
+        let lowest = offers.iter().map(|(_, frame, ..)| arbitration(frame)).min();
+        let mut senders = Vec::new();
+        for (key, frame, passive, retries) in offers {
+            if Some(arbitration(&frame)) == lowest {
+                senders.push(Sender {
+                    key,
+                    frame,
+                    layout: Layout::new(&frame, passive),
+                    passive,
+                    retries,
+                });
+            } else {
+                self.node(key).lost_arbitration();
             }
-            won
-        });
+        }
         senders
     }
 

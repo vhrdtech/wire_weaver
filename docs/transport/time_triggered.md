@@ -151,9 +151,22 @@ controller needs a channel of TIM3 beside the one of the interrupt, and a channe
 A node that loses its node id between the preparation and the slot may still send that one frame, if the controller isn't
 reconfigured before. It counts as `sent`.
 
-In a loopback on both chips, 500 of 500 frames started 2 µs after the match, against 4 to 11 µs when the CPU starts them. On
-two full buses, the first slot of a node started 0 to 4 µs after its time on both of them. With the interrupt, the second
-bus was 10 to 25 µs late. A second slot 460 µs after the first one is not measured yet.
+In a loopback on both chips, 500 of 500 frames started 2 µs after the match, against 4 to 11 µs when the CPU starts them.
+
+Two boards then ran for a minute on two full buses, each with two slots in a cycle. The table has the share of the slots
+that started -1 to 4 µs after their time, on the worst slot of each bus. With the interrupt, the slots of the second bus
+started 10 to 30 µs late.
+
+| Board | Bus | Start by interrupt | Start by hardware |
+|---|---|---|---|
+| STM32G0B1 | first | 95 % | 97 % |
+| STM32G0B1 | second | none | 96 % |
+| STM32H725 | first | 98 % | 98 % |
+| STM32H725 | second | none | 97 % |
+
+The STM32G0B1 has little time to spare there. Its slots are 460 µs apart, and in a build with a trace, which takes more
+CPU time, the second one was 140 µs late on the second bus. In the firmware of this test the feature takes 8 to 10 KB
+of flash and 0.2 KB of RAM.
 
 A driver of your own implements `CanHold::arm_slot` and `CanHold::is_slot_started`, and sets `CanHold::ARMS_SLOTS`. With
 `ww_device::can::hold::Hold` it implements `arm`, `armed_started` and `call_off` of `TakeBack`. `arm` answers

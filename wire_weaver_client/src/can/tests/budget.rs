@@ -253,6 +253,23 @@ fn a_message_longer_than_a_frame_takes_several() {
     assert_eq!(frames, [5, 1]);
 }
 
+/// The schedule adds the only rows that no rate asked for.
+#[test]
+fn a_bus_without_a_schedule_counts_the_rates_alone() {
+    let mut bundle = robot();
+    bundle.bus.as_mut().expect("a bus API").schedule = None;
+    let budget = compute(&bundle, &walking(), &[rates("1M")], Share::new(700_000)).unwrap();
+    let published = budget.items.iter();
+    let published: Vec<_> = published
+        .filter(|item| item.message == MessageType::Publish)
+        .map(|item| (item.name.as_str(), item.rate.get()))
+        .collect();
+    assert_eq!(
+        published,
+        [("joint.angle", 14 * 50_000), ("imu.tilt", 2 * 100_000)]
+    );
+}
+
 #[test]
 fn a_scheduled_property_is_counted_once_and_needs_no_rate() {
     let budget = |publishes: Vec<(&'static str, Rate)>, nodes: Vec<(&'static str, u32)>| {

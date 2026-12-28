@@ -12,6 +12,7 @@
 
 ### Features
 
+- `ww bus budget` counts the schedule's publications without `--publish` (CBUS-23).
 - `ww api scaffold --no-holds` prints a server of a firmware that takes no holds (SRV-118).
 - `ww hub holds` lists held levels, `ww hub end-hold` ends one after asking (SRV-118).
 - `ww hold` runs a program under a hold; `ww lifecycle test` proves a level's protection (SRV-118).

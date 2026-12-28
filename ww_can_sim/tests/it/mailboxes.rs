@@ -164,3 +164,47 @@ async fn frames_are_taken_back_in_their_order_with_what_became_of_them() {
     bus.wait_idle().await;
     assert_eq!(payloads(&receiver), [vec![0], vec![3]]);
 }
+
+/// The buffer for the stop has its own place, and its frame goes before the first one of the mailboxes only with a lower
+/// identifier.
+#[tokio::test(start_paused = true)]
+async fn the_stop_buffer_competes_with_the_mailboxes_by_identifier() {
+    for (id, order) in [(1, [9, 0]), (3, [0, 9])] {
+        let bus = classic_bus();
+        let sender = bus.attach(NodeConfig {
+            stop_buffer: true,
+            ..NodeConfig::default()
+        });
+        let receiver = observer(&bus);
+        sender.try_send(frame(2, &[0])).unwrap();
+        let place = sender.try_send_stop(frame(id, &[9]), None).unwrap();
+        assert!(sender.has_stop());
+        assert_eq!(
+            sender.try_send_stop(frame(id, &[9]), None),
+            Err(SendError::Full)
+        );
+        bus.wait_idle().await;
+        assert_eq!(payloads(&receiver).concat(), order);
+        assert_eq!(sender.outcome(place), Some(Outcome::Sent));
+    }
+}
+
+/// Taking the mailboxes back leaves the stop where it is, and it has a cancel of its own.
+#[tokio::test(start_paused = true)]
+async fn the_stop_buffer_is_cancelled_by_itself() {
+    let bus = classic_bus();
+    let sender = bus.attach(NodeConfig {
+        stop_buffer: true,
+        ..NodeConfig::default()
+    });
+    let receiver = observer(&bus);
+    sender.try_send(frame(2, &[0])).unwrap();
+    let place = sender.try_send_stop(frame(1, &[9]), None).unwrap();
+    assert_eq!(sender.take_back().len(), 1);
+    assert_eq!((sender.waiting(), sender.outcome(place)), (1, None));
+    sender.cancel_stop();
+    assert_eq!(sender.waiting(), 0);
+    assert_eq!(sender.outcome(place), Some(Outcome::NotSent));
+    bus.wait_idle().await;
+    assert!(payloads(&receiver).is_empty());
+}

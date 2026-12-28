@@ -50,6 +50,7 @@ pub(crate) struct Returning {
 #[derive(Debug)]
 pub(crate) struct Controller {
     pub(crate) config: NodeConfig,
+    /// With [NodeConfig::stop_buffer] the last one is that buffer
     mailboxes: Vec<Option<Mailbox>>,
     /// The mailbox being sent
     sending: Option<usize>,
@@ -87,10 +88,11 @@ impl Controller {
     pub(crate) fn new(config: NodeConfig) -> Self {
         assert!(config.mailboxes > 0, "a node needs a TX mailbox");
         assert!(config.rx_fifo_len > 0, "a node needs an RX FIFO");
+        let places = config.mailboxes + usize::from(config.stop_buffer);
         Self {
-            mailboxes: vec![None; config.mailboxes],
-            outcomes: vec![None; config.mailboxes],
-            behind: vec![false; config.mailboxes],
+            mailboxes: vec![None; places],
+            outcomes: vec![None; places],
+            behind: vec![false; places],
             config,
             sending: None,
             requests: 0,
@@ -123,7 +125,37 @@ impl Controller {
     /// Puts `frame` into the first free mailbox, as bxCAN does, and says which. `None` when all are taken.
     pub(crate) fn queue(&mut self, frame: Frame, mark: Option<u8>, now: Duration) -> Option<usize> {
         let free = self.free()?;
-        self.mailboxes[free] = Some(Mailbox {
+        self.put(free, frame, mark, now);
+        Some(free)
+    }
+
+    /// Puts `frame` into the buffer for the stop and keeps its outcome. `None` when that is taken.
+    pub(crate) fn queue_stop(
+        &mut self,
+        frame: Frame,
+        mark: Option<u8>,
+        now: Duration,
+    ) -> Option<usize> {
+        let place = self.free_stop_buffer()?;
+        self.put(place, frame, mark, now);
+        self.watch(place);
+        Some(place)
+    }
+
+    /// The buffer for the stop, when it has room.
+    pub(crate) fn free_stop_buffer(&self) -> Option<usize> {
+        let place = self.stop_buffer()?;
+        let is_free = self.mailboxes[place].is_none() && self.outcomes[place].is_none();
+        is_free.then_some(place)
+    }
+
+    /// The place of the buffer for the stop.
+    fn stop_buffer(&self) -> Option<usize> {
+        self.config.stop_buffer.then_some(self.config.mailboxes)
+    }
+
+    fn put(&mut self, place: usize, frame: Frame, mark: Option<u8>, now: Duration) {
+        self.mailboxes[place] = Some(Mailbox {
             frame,
             queued_at: now,
             retries: 0,
@@ -133,12 +165,35 @@ impl Controller {
             order: self.requests,
         });
         self.requests += 1;
-        Some(free)
+        // a workaround of erratum 2.22.2 in ES0491, without which the controller may swap frames of the FIFO
+        assert!(
+            !self.has_stop() || self.pending() <= 2,
+            "beside the buffer for the stop, one frame of the FIFO may be pending"
+        );
+    }
+
+    /// Whether a frame is in the buffer for the stop.
+    pub(crate) fn has_stop(&self) -> bool {
+        let place = self.stop_buffer();
+        place.is_some_and(|place| self.mailboxes[place].is_some())
+    }
+
+    /// Cancels the frame in the buffer for the stop. On the wire it ends its attempt and is not repeated.
+    pub(crate) fn cancel_stop(&mut self) {
+        let Some(place) = self.stop_buffer() else {
+            return;
+        };
+        if self.sending != Some(place) {
+            self.cancel(place);
+        } else if let Some(mailbox) = &mut self.mailboxes[place] {
+            mailbox.cancelled = true;
+        }
+        self.notify();
     }
 
     /// The first mailbox with room for a frame.
     fn free(&self) -> Option<usize> {
-        (0..self.mailboxes.len()).find(|index| {
+        (0..self.config.mailboxes).find(|index| {
             self.mailboxes[*index].is_none()
                 && self.outcomes[*index].is_none()
                 && !self.behind[*index]
@@ -175,11 +230,12 @@ impl Controller {
         self.sending.take()
     }
 
-    /// Cancels all frames that weren't cancelled yet, and returns them in the order of the requests. The one being
+    /// Cancels all frames but a stop in its buffer that weren't cancelled yet, and returns them in the order of the requests. The one being
     /// sent ends its attempt and is not repeated.
     pub(crate) fn take_back(&mut self) -> Vec<TakenBack> {
         let mut taken = Vec::new();
-        for (place, mailbox) in self.mailboxes.iter_mut().enumerate() {
+        let queue = &mut self.mailboxes[..self.config.mailboxes];
+        for (place, mailbox) in queue.iter_mut().enumerate() {
             let Some(mailbox) = mailbox.as_mut().filter(|mailbox| !mailbox.cancelled) else {
                 continue;
             };
@@ -205,7 +261,10 @@ impl Controller {
     fn cancel(&mut self, index: usize) {
         if self.leave(index, Outcome::NotSent).is_some() {
             let is_fifo = self.config.tx_order == TxOrder::Request;
-            self.behind[index] = is_fifo && self.sending.is_some();
+            let sending = self
+                .sending
+                .filter(|place| Some(*place) != self.stop_buffer());
+            self.behind[index] = is_fifo && sending.is_some();
         }
     }
 
@@ -251,18 +310,23 @@ impl Controller {
     /// The frame this node offers to the arbitration at `at`.
     pub(crate) fn offer(&mut self, at: Duration) -> Option<&Mailbox> {
         let tx_order = self.config.tx_order;
-        let (index, mailbox) = self
-            .mailboxes
-            .iter()
-            .enumerate()
-            .filter_map(|(index, mailbox)| Some((index, mailbox.as_ref()?)))
-            .filter(|(_, mailbox)| mailbox.queued_at <= at)
-            .min_by_key(|(index, mailbox)| match tx_order {
+        let ready = |index: usize| {
+            let mailbox = self.mailboxes[index].as_ref()?;
+            (mailbox.queued_at <= at).then_some((index, mailbox))
+        };
+        let arbitration = |mailbox: &Mailbox| mailbox.frame.id().arbitration();
+        let next = (0..self.config.mailboxes)
+            .filter_map(ready)
+            .min_by_key(|&(index, mailbox)| match tx_order {
                 TxOrder::Request => (0, mailbox.order),
-                TxOrder::Priority => (mailbox.frame.id().arbitration(), *index as u64),
-            })?;
+                TxOrder::Priority => (arbitration(mailbox), index as u64),
+            });
+        // of the FIFO's first frame and the stop, the one with the lower identifier
+        let stop = self.stop_buffer().and_then(ready);
+        let (index, _) =
+            (next.into_iter().chain(stop)).min_by_key(|&(_, mailbox)| arbitration(mailbox))?;
         self.sending = Some(index);
-        Some(mailbox)
+        self.mailboxes[index].as_ref()
     }
 
     /// The frame it offered lost the arbitration and stays in its mailbox.

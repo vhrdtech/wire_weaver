@@ -216,6 +216,14 @@ pub trait CanHold {
     /// block, by the time of the longest ordinary frame. Does nothing during a hold.
     fn hold(&mut self);
 
+    /// Drops the ordinary frames that the hold keeps and `is` picks, up to level 5; the others keep their order. Between
+    /// [hold](Self::hold) and [release](Self::release), and nothing at another time. One that is on the wire may still
+    /// be sent, but never goes back. On several buses `is` gets the frames of each bus.
+    ///
+    /// For a node that goes over from ordinary messages to slots: a value that waited since before would go out after a
+    /// newer one in its slot.
+    fn drop_held(&mut self, is: impl FnMut(TxFrame<'_>) -> bool);
+
     /// Queues the frame of a slot, between [hold](Self::hold) and [close](Self::close), with a count of [SlotNumbers].
     /// One that finds no room goes out as soon as there is some. A slot outside a hold, or without memory left, is
     /// dropped and counted.
@@ -236,6 +244,12 @@ pub trait CanHold {
 impl<T: CanHold, const BUSES: usize> CanHold for [T; BUSES] {
     fn hold(&mut self) {
         self.iter_mut().for_each(T::hold);
+    }
+
+    fn drop_held(&mut self, mut is: impl FnMut(TxFrame<'_>) -> bool) {
+        for bus in self {
+            bus.drop_held(&mut is);
+        }
     }
 
     fn send_slot(&mut self, frame: TxFrame<'_>) {
@@ -530,8 +544,8 @@ enum Phase {
 /// - [reset](Self::reset) when the controller forgot its frames
 /// - the steps of [CanHold]
 /// - the calls of [CanStop]
-/// - [next_is_value](Self::next_is_value), [drop_if_old](Self::drop_if_old) and [drop_old](Self::drop_old), for a limit
-///   on the age of a value: `A` is a [MaxAge], or [NoAge] by default
+/// - [set_age](Self::set_age), [next_is_value](Self::next_is_value), [drop_if_old](Self::drop_if_old) and
+///   [drop_old](Self::drop_old), for a limit on the age of a value: `A` is a [MaxAge], or [NoAge] by default
 #[derive(Debug)]
 pub struct Hold<const FRAMES: usize, const LEN: usize, A: Age = NoAge> {
     phase: Phase,
@@ -623,6 +637,11 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
             Kind::Stop => return self.pass_all(can, frame),
             _ if self.is_free() => {
                 let due = self.offered.filter(|_| kind == Kind::Ordinary);
+                let now = self.age.now();
+                if due.is_some_and(|due| A::is_old(&due, now)) {
+                    // `drop_if_old` tells the driver so
+                    return false;
+                }
                 let queued = Self::queue(can, frame, due);
                 if let Ok(Some(value)) = queued {
                     self.watch(value.place, value.what);
@@ -640,13 +659,20 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
     }
 
     /// The frame that [try_send](Self::try_send) gets from now on is a published value or, with false, another one. The
-    /// age of the value starts here. The driver calls it once for each frame of [CanTx](super::CanTx), before the first
-    /// try.
+    /// age of the value starts here, or at what [set_age](Self::set_age) said. The driver calls it once for each frame of
+    /// [CanTx](super::CanTx), before the first try. One that is too old by now is never queued: ask
+    /// [drop_if_old](Self::drop_if_old) after a try that failed.
     pub fn next_is_value(&mut self, is_value: bool) {
         self.offered = match is_value {
             true => self.age.due(),
             false => None,
         };
+    }
+
+    /// How old the next published value is already, see [CanTx::set_age](super::CanTx::set_age). The next
+    /// [next_is_value](Self::next_is_value) with true uses it up.
+    pub fn set_age(&mut self, age: Duration) {
+        self.age.set_age(age);
     }
 
     /// Whether the value that still finds no room is too old by now. It is counted as dropped then, and the driver
@@ -797,6 +823,24 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
             self.take(can, Slots::Dropped);
         }
         self.on_change(can);
+    }
+
+    /// See [CanHold::drop_held]. The frames aren't counted, and don't count as [waiting](Self::waiting) once the
+    /// controller is done with them, as after [drop_waiting](Self::drop_waiting).
+    pub fn drop_held<C: TakeBack>(&mut self, can: &mut C, mut is: impl FnMut(TxFrame<'_>) -> bool) {
+        self.on_change(can);
+        if self.phase == Phase::Open {
+            return;
+        }
+        let mut at = 0;
+        while at < self.len {
+            let kept = &self.kept[at];
+            if kept.kind == Kind::Ordinary && is(kept.frame()) {
+                self.drop_kept(at);
+            } else {
+                at += 1;
+            }
+        }
     }
 
     /// See [CanHold::send_slot]. One with more than `LEN` bytes of data is dropped and counted too.

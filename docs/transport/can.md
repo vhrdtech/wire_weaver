@@ -763,6 +763,11 @@ A new node id or bit rate takes the controller through its configuration mode, w
 an answer then counts as not sent and goes out again at the release. Receivers that have it already drop the second
 copy by its transfer count. A slot that was in the controller counts as dropped.
 
+**A node that changes from ordinary messages to slots** may have an older value of a scheduled item waiting. After the
+release it would arrive behind a newer one that went out in a slot. `CanHold::drop_held`, called right after the hold,
+drops the ordinary frames that its caller picks. A frame that is on the wire at that moment may still get through, but
+it is not repeated.
+
 ### Sending a stop
 
 A stop is one frame of level 7. A node sends it with `CanStop::send_stop`, from a task or from an interrupt (TR-53). No
@@ -839,8 +844,8 @@ sync leaves the places of the other two free, and a slot that of the stop.
 A driver has to call `Hold::reset` each time the controller forgets its frames, before it is back on the bus.
 
 For several buses it sets `CanQueue::KEEPS_STOP` and passes on `delivered_stop` and `limit_stops`. For a
-[maximum age](#how-old-a-published-value-may-get) it sets `CanTx::DROPS_OLD` and calls `Hold::next_is_value` at the start
-of its `send_frame`. It also needs a timer that calls `Hold::drop_old` at the time that this call returned before.
+[maximum age](#how-old-a-published-value-may-get) it sets `CanTx::DROPS_OLD`, passes on `set_age`, and calls
+`Hold::next_is_value` at the start of its `send_frame`. It also needs a timer that calls `Hold::drop_old` at the time that this call returned before.
 
 ## How old a published value may get
 
@@ -863,8 +868,9 @@ different periods take the shortest.
 `CanSink` recognizes the values and tells the driver, so the code that publishes doesn't change.
 
 **What counts as waiting.** The age starts when the sink hands the value to the driver. It goes on while the value waits
-for room, in the controller, and during a fault. It stands still from a hold to its release. The time before the sink,
-in the server's own queue of calls, isn't part of it.
+for room, in the controller, and during a fault. It stands still from a hold to its release. The time before the sink
+counts only when the server tells it: `MessageTx::set_age` says how old the value in the next frame is. A value that is
+older than the limit by then is never queued.
 
 **What happens then.** The controller can't cancel one frame in the middle of its FIFO. The driver takes all waiting
 frames back, drops the old values, and queues the others again in their order. A value whose frame is on the wire ends its

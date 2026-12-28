@@ -266,6 +266,44 @@ async fn a_value_that_finds_no_room_is_dropped() {
     .await;
 }
 
+/// The server knows when a value was measured: the time before the driver got it counts, for that value alone.
+#[tokio::test(start_paused = true)]
+async fn the_age_a_value_has_already_counts() {
+    run(async {
+        let mut rig = Rig::new(PERIOD);
+        rig.hold.set_age(ms(6));
+        rig.queue(&[Other, Value, Value]);
+        rig.cut(ms(5)).await;
+        assert_eq!(rig.heard(), [0, 2]);
+        assert_eq!(rig.hold.values_dropped(), 1);
+    })
+    .await;
+}
+
+/// A value that is too old when the driver gets it isn't sent at all, also on a free bus.
+#[tokio::test(start_paused = true)]
+async fn a_value_that_comes_too_old_is_not_queued() {
+    run(async {
+        for (age, heard) in [
+            (ms(9), &[0, 1][..]),
+            (PERIOD, &[1][..]),
+            (ms(500), &[1][..]),
+        ] {
+            let rig = Rig::new(PERIOD);
+            let mut sink = rig.hold.clone();
+            sink.set_age(age);
+            for n in 0..2 {
+                let id = raw(NODE, Priority::NORMAL, n);
+                sink.send_frame(id, &[n; 8], None, true).await.unwrap();
+            }
+            rig.bus.sleep(ms(1)).await;
+            assert_eq!(rig.heard(), heard, "{age:?}");
+            assert_eq!(rig.hold.values_dropped(), 2 - heard.len() as u32);
+        }
+    })
+    .await;
+}
+
 /// A sync, a slot and a stop have no limit, even when the last frame before them was a value.
 #[tokio::test(start_paused = true)]
 async fn a_sync_and_a_stop_have_no_limit() {

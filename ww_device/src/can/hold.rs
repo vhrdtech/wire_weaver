@@ -280,8 +280,8 @@ pub trait TakeBack {
 /// The steps of a block, for the interrupt that runs a schedule. A controller has them, and an array of controllers for
 /// a node on several buses, whose blocks start and end together. None of them waits.
 ///
-/// A step may leave frames to move, for [go_on](Self::go_on): the interrupt calls that after each step until it says
-/// false.
+/// A step may leave frames to move, for [go_on](Self::go_on): the interrupt calls [go_on_all](Self::go_on_all) after each
+/// step.
 pub trait CanHold {
     /// How many buses these are, each with a controller of its own.
     const BUSES: usize = 1;
@@ -290,6 +290,12 @@ pub trait CanHold {
     /// is left that can be done now. See [Hold::go_on]. By default a step leaves nothing.
     fn go_on(&mut self) -> bool {
         false
+    }
+
+    /// Calls [go_on](Self::go_on) until nothing is left that can be done now. Several controllers finish one after the
+    /// other: one that has nothing left isn't asked again for each frame of the next.
+    fn go_on_all(&mut self) {
+        while self.go_on() {}
     }
 
     /// Takes the waiting frames back. From now on only slots, the time sync and a stop go out. Call it before the
@@ -374,6 +380,10 @@ impl<T: CanHold, const BUSES: usize> CanHold for [T; BUSES] {
 
     fn go_on(&mut self) -> bool {
         self.iter_mut().any(T::go_on)
+    }
+
+    fn go_on_all(&mut self) {
+        self.iter_mut().for_each(T::go_on_all);
     }
 
     fn hold(&mut self) {

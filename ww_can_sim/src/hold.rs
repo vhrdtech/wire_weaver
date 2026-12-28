@@ -391,6 +391,10 @@ impl<const STOP_BUFFER: bool, A: Age> CanHold for HoldDriver<STOP_BUFFER, A> {
     fn is_held(&mut self) -> bool {
         !self.lock().hold.is_free()
     }
+
+    fn slots(&mut self, _bus: usize) -> SlotCounts {
+        self.step(|state, can| state.hold.count_slots(can))
+    }
 }
 
 /// The interrupt that sends a stop.

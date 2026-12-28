@@ -12,7 +12,7 @@ use ww_link::{CanFdFraming, FramingTx};
 use ww_version::GlobalTypeId;
 
 use super::*;
-use crate::can::hold::TxFrame;
+use crate::can::hold::{SlotCounts, TxFrame};
 use wire_weaver::Priority;
 
 /// UTC when the node's clock showed 0, the start of a cycle.
@@ -73,10 +73,73 @@ type Log = Rc<RefCell<Vec<(u64, Did)>>>;
 /// The identifiers and bytes of the frames that wait
 type Waiting = Rc<RefCell<Vec<(u32, Vec<u8>)>>>;
 
+/// The buses of the node.
+const BUSES: usize = 2;
+
+/// What becomes of a slot's frame on a bus.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+enum Fate {
+    Sent,
+    /// It waits until the block is closed
+    Waits,
+    /// There is no memory for it
+    Refused,
+}
+
+/// The controllers of the node, as far as the counts go.
+struct Controllers {
+    fates: Cell<[Fate; BUSES]>,
+    waiting: Cell<[u32; BUSES]>,
+    counts: Cell<[SlotCounts; BUSES]>,
+}
+
+impl Controllers {
+    fn count(&self, change: impl Fn(usize, &mut SlotCounts)) {
+        let mut counts = self.counts.get();
+        for (bus, counts) in counts.iter_mut().enumerate() {
+            change(bus, counts);
+        }
+        self.counts.set(counts);
+    }
+
+    /// The node sends a stop on every bus.
+    fn stop(&self) {
+        self.count(|_, counts| add(&mut counts.stops, 1));
+    }
+
+    fn send(&self) {
+        let fates = self.fates.get();
+        self.count(|bus, counts| match fates[bus] {
+            Fate::Sent => add(&mut counts.sent, 1),
+            Fate::Refused => add(&mut counts.dropped, 1),
+            Fate::Waits => {}
+        });
+        let mut waiting = self.waiting.get();
+        for (waiting, fate) in waiting.iter_mut().zip(fates) {
+            *waiting += u32::from(fate == Fate::Waits);
+        }
+        self.waiting.set(waiting);
+    }
+
+    /// `n` frames that wait on `bus` go out.
+    fn deliver(&self, bus: usize, n: u32) {
+        let mut waiting = self.waiting.get();
+        waiting[bus] -= n;
+        self.waiting.set(waiting);
+        self.count(|of, counts| add(&mut counts.sent, if of == bus { n as usize } else { 0 }));
+    }
+
+    fn close(&self) {
+        let waiting = self.waiting.replace([0; BUSES]);
+        self.count(|bus, counts| add(&mut counts.dropped, waiting[bus] as usize));
+    }
+}
+
 struct Can {
     now: Rc<Cell<u64>>,
     log: Log,
     waiting: Waiting,
+    controllers: Rc<Controllers>,
 }
 
 impl Can {
@@ -86,6 +149,8 @@ impl Can {
 }
 
 impl CanHold for Can {
+    const BUSES: usize = BUSES;
+
     fn hold(&mut self) {
         self.did(Did::Hold);
     }
@@ -97,14 +162,17 @@ impl CanHold for Can {
         // the head, then 2 bytes in front of the value
         assert_eq!(usize::from(frame.data[0] & 0xf), 4);
         self.did(Did::Slot(frame.data[3]));
+        self.controllers.send();
     }
 
     fn close(&mut self) {
         self.did(Did::Close);
+        self.controllers.close();
     }
 
     fn release(&mut self) {
         self.did(Did::Release);
+        self.controllers.close();
     }
 
     fn drop_held(&mut self, mut is: impl FnMut(TxFrame<'_>) -> bool) {
@@ -123,6 +191,10 @@ impl CanHold for Can {
 
     fn is_held(&mut self) -> bool {
         false
+    }
+
+    fn slots(&mut self, bus: usize) -> SlotCounts {
+        self.controllers.counts.get()[bus]
     }
 }
 
@@ -144,37 +216,62 @@ impl SlotTimer for Timer {
     }
 }
 
-struct Rig {
+struct Rig<K: SlotCounting = NoSlotCounts> {
     now: Rc<Cell<u64>>,
     wake: Rc<Cell<u64>>,
     log: Log,
     waiting: Waiting,
     clock: &'static SlotClock,
-    schedule: &'static Schedule<2>,
+    controllers: Rc<Controllers>,
+    schedule: &'static Schedule<2, K>,
     angle: &'static Slot<u16>,
     kept: &'static Slot<u16>,
-    interrupt: SlotInterrupt<Can, Timer, 2>,
+    interrupt: SlotInterrupt<Can, Timer, 2, K>,
 }
 
 impl Rig {
     /// Node 5 with rank 1, on the bus the table is made for, without the time.
     fn new() -> Self {
+        Self::of(Schedule::new)
+    }
+
+    fn with_time() -> Self {
+        let rig = Self::new();
+        rig.steer(0, 0);
+        rig
+    }
+}
+
+/// [Schedule::new] or [Schedule::new_counting].
+type Make<K> = fn(
+    &'static ScheduleTable<'static>,
+    &'static SlotClock,
+    &'static [&'static dyn SlotValue],
+) -> Schedule<2, K>;
+
+impl<K: SlotCounting> Rig<K> {
+    fn of(make: Make<K>) -> Self {
         let clock: &'static SlotClock = Box::leak(Box::new(SlotClock::new()));
         let angle: &'static Slot<u16> = Box::leak(Box::new(Slot::new(SlotItem::new(&TABLE, 0))));
         let kept: &'static Slot<u16> = Box::leak(Box::new(Slot::new(SlotItem::new(&TABLE, 1))));
         let values: &'static [&'static dyn SlotValue] =
             Box::leak(Box::new([angle as &dyn SlotValue, kept]));
-        let schedule: &'static Schedule<2> =
-            Box::leak(Box::new(Schedule::new(&TABLE, clock, values)));
+        let schedule: &'static Schedule<2, K> = Box::leak(Box::new(make(&TABLE, clock, values)));
         schedule.set_bus(RATES, FrameFormat::FdSwitched);
         schedule.set_node(CanNodeId::new(5), true);
         schedule.set_ranks(|group| (group == GroupId(0)).then_some(1));
         let (now, wake, log) = (Rc::default(), Rc::default(), Log::default());
         let waiting: Rc<RefCell<Vec<_>>> = Rc::default();
+        let controllers = Rc::new(Controllers {
+            fates: Cell::new([Fate::Sent; BUSES]),
+            waiting: Cell::new([0; BUSES]),
+            counts: Cell::default(),
+        });
         let can = Can {
             now: Rc::clone(&now),
             log: Rc::clone(&log),
             waiting: Rc::clone(&waiting),
+            controllers: Rc::clone(&controllers),
         };
         let timer = Timer {
             now: Rc::clone(&now),
@@ -186,17 +283,12 @@ impl Rig {
             log,
             waiting,
             clock,
+            controllers,
             schedule,
             angle,
             kept,
             interrupt: schedule.interrupt(can, timer),
         }
-    }
-
-    fn with_time() -> Self {
-        let rig = Self::new();
-        rig.steer(0, 0);
-        rig
     }
 
     /// The bus's time is `off` µs more than the node's own one and [EPOCH].
@@ -233,8 +325,11 @@ fn slots(did: Vec<(u64, Did)>) -> Vec<u8> {
     slots.collect()
 }
 
-fn counts(schedule: &Schedule<2>) -> [u32; 4] {
-    let stats = schedule.stats();
+fn counts<K: SlotCounting>(schedule: &Schedule<2, K>) -> [u32; 4] {
+    numbers(schedule.stats())
+}
+
+fn numbers(stats: SlotStats) -> [u32; 4] {
     [stats.sent, stats.late, stats.empty, stats.skipped].map(|count| count.get())
 }
 
@@ -639,4 +734,140 @@ fn a_cycle_that_was_broken_off_has_no_ordinary_messages() {
     let mut ordinary = |now| rig.schedule.ordinary(1, at(now), &mut out);
     assert!(matches!(ordinary(now + EVERY - 1), Ordinary::Over));
     assert!(matches!(ordinary(now + EVERY), Ordinary::Message(..)));
+}
+
+/// A node that counts each of its two slots, shortly before its second cycle. In the first one both had a value, and
+/// their frames had the `fates`.
+fn counting(fates: [Fate; BUSES]) -> Rig<EachSlot<BUSES>> {
+    let mut rig = Rig::of(Schedule::new_counting);
+    rig.steer(0, 0);
+    rig.kept.set(1, at(0));
+    rig.angle.set(1, at(EVERY));
+    rig.controllers.fates.set(fates);
+    rig.run(2 * EVERY - 10, 0);
+    rig
+}
+
+/// Those not sent and those delayed, of both slots.
+fn troubles(rig: &Rig<EachSlot<BUSES>>) -> [[u32; 2]; 2] {
+    [0, 1].map(|n| {
+        let of = rig.schedule.slot_stats(n).expect("two slots");
+        [of.not_sent.get(), of.delayed.get()]
+    })
+}
+
+#[test]
+fn each_slot_has_its_place_and_its_counts() {
+    let mut rig = counting([Fate::Sent; BUSES]);
+    // no new angle, then a late one
+    rig.run(3 * EVERY - 10, 0);
+    rig.angle.set(2, at(3 * EVERY));
+    rig.run(4 * EVERY - 10, u64::from(LATE_START.get()) + 5);
+    let own = [0, 1].map(|n| rig.schedule.slot_stats(n).expect("two slots"));
+    for (own, start) in own.iter().zip(starts()) {
+        assert_eq!(*own.slot, TABLE.slots[own.index]);
+        assert_eq!(
+            (own.slot.rank.get(), u64::from(own.slot.start.get())),
+            (1, start)
+        );
+    }
+    assert_eq!(
+        own.map(|own| own.slot.item),
+        [0, 1].map(|n| TABLE.slots[n * 2].item)
+    );
+    assert_eq!(
+        own.map(|own| numbers(own.stats)),
+        [[2, 1, 1, 0], [3, 1, 0, 0]]
+    );
+    assert_eq!(counts(rig.schedule), [5, 2, 1, 0], "the sum of both");
+    assert_eq!(rig.schedule.slot_stats(2), None);
+    // it sleeps through a block
+    rig.now.set(4 * EVERY + u64::from(TABLE.close.get()) + 1);
+    rig.interrupt.on_interrupt();
+    let skipped = [0, 1].map(|n| rig.schedule.slot_stats(n).unwrap().stats.skipped.get());
+    assert_eq!(skipped, [1, 1]);
+}
+
+#[test]
+fn a_frame_that_no_bus_sent_is_counted_once() {
+    use Fate::{Refused, Sent, Waits};
+    for (fates, not_sent) in [
+        ([Sent, Sent], 0),
+        ([Sent, Waits], 0),
+        ([Refused, Sent], 0),
+        ([Waits, Waits], 1),
+        ([Waits, Refused], 1),
+        ([Refused, Refused], 1),
+    ] {
+        let mut rig = counting(fates);
+        assert_eq!(troubles(&rig), [[0, 0]; 2], "the next cycle tells");
+        rig.run(2 * EVERY + 10, 0);
+        assert_eq!(troubles(&rig), [[not_sent, 0]; 2], "{fates:?}");
+        // the angle has no new value, the other one repeats
+        rig.run(3 * EVERY + 10, 0);
+        assert_eq!(troubles(&rig), [[not_sent, 0], [2 * not_sent, 0]]);
+    }
+}
+
+#[test]
+fn frames_that_wait_leave_in_their_order() {
+    let mut rig = Rig::of(Schedule::<2, EachSlot<BUSES>>::new_counting);
+    rig.steer(0, 0);
+    rig.kept.set(1, at(0));
+    rig.angle.set(1, at(EVERY));
+    rig.controllers.fates.set([Fate::Waits; BUSES]);
+    let [_, second] = starts();
+    rig.run(EVERY + second + 10, 0);
+    // both wait on each bus, and one bus sends the first
+    rig.controllers.deliver(1, 1);
+    rig.run(2 * EVERY + 10, 0);
+    assert_eq!(troubles(&rig), [[0, 0], [1, 0]]);
+}
+
+#[test]
+fn a_stop_delays_the_slots_beside_it() {
+    let [first, second] = starts();
+    for (from, delayed) in [
+        // before the first slot, between the two, and after the last one
+        (10, [1, 0]),
+        (first + 10, [1, 1]),
+        (second + 10, [0, 1]),
+    ] {
+        let mut rig = counting([Fate::Sent; BUSES]);
+        rig.angle.set(2, at(2 * EVERY));
+        rig.run(2 * EVERY + from, 0);
+        rig.controllers.stop();
+        rig.run(3 * EVERY + 10, 0);
+        assert_eq!(troubles(&rig), delayed.map(|n| [0, n]), "{from}");
+    }
+}
+
+#[test]
+fn a_slot_keeps_its_counts_through_a_change_of_the_ranks() {
+    let mut rig = counting([Fate::Waits; BUSES]);
+    rig.run(2 * EVERY + 10, 0);
+    let before = [0, 1].map(|n| rig.schedule.slot_stats(n));
+    let as_rank = |rank| {
+        let schedule = rig.schedule;
+        schedule.set_ranks(move |group| (group == GroupId(0)).then_some(rank));
+    };
+    as_rank(1);
+    assert_eq!([0, 1].map(|n| rig.schedule.slot_stats(n)), before);
+    // other slots begin at 0
+    as_rank(0);
+    let other = rig.schedule.slot_stats(0).expect("two slots");
+    assert_eq!((numbers(other.stats), other.not_sent.get()), ([0; 4], 0));
+    assert_ne!(Some(other.index), before[0].map(|before| before.index));
+}
+
+#[test]
+fn a_schedule_without_counts_is_no_larger() {
+    // three words of 4 bytes and a pointer: 16 bytes on a 32-bit controller
+    assert_eq!(
+        size_of::<Option<Own<()>>>(),
+        16 + 2 * (size_of::<usize>() - 4)
+    );
+    assert_eq!(size_of::<NoSlotCounts>(), 0);
+    let with = size_of::<Schedule<4, EachSlot>>();
+    assert!(with > size_of::<Schedule<4>>(), "{with}");
 }

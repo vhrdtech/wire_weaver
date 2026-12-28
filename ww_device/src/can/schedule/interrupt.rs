@@ -5,7 +5,7 @@ use core::time::Duration;
 use ww_chorus::schedule::Micros;
 use ww_link::can::FD_FRAME_LEN;
 
-use super::{Own, Schedule, Sending};
+use super::{NoSlotCounts, Own, Schedule, Sending, SlotCounting};
 use crate::can::hold::{CanHold, TxFrame};
 use crate::time::Instant;
 
@@ -82,16 +82,22 @@ struct Cycle {
 ///
 /// The interrupt handler of the timer calls [on_interrupt](Self::on_interrupt), and the firmware once at the start: that
 /// sets the first wake-up.
-pub struct SlotInterrupt<C, T, const OWN: usize = { super::OWN_DEFAULT }> {
-    schedule: &'static Schedule<OWN>,
+pub struct SlotInterrupt<
+    C,
+    T,
+    const OWN: usize = { super::OWN_DEFAULT },
+    K: SlotCounting = NoSlotCounts,
+> {
+    schedule: &'static Schedule<OWN, K>,
     can: C,
     timer: T,
     cycle: Option<Cycle>,
 }
 
-impl<C: CanHold, T: SlotTimer, const OWN: usize> SlotInterrupt<C, T, OWN> {
-    pub(super) const fn new(schedule: &'static Schedule<OWN>, can: C, timer: T) -> Self {
+impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<C, T, OWN, K> {
+    pub(super) const fn new(schedule: &'static Schedule<OWN, K>, can: C, timer: T) -> Self {
         const { assert!(T::WAIT_MAX.get() > 0, "a timer that can wait") };
+        const { assert!(C::BUSES <= K::BUSES, "`EachSlot<BUSES>` for every bus") };
         SlotInterrupt {
             schedule,
             can,
@@ -140,6 +146,7 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize> SlotInterrupt<C, T, OWN> {
                     cycle.done = Some(step);
                 }
                 None => {
+                    schedule.count_cycle(&mut self.can);
                     let start = cycle.start + u64::from(every);
                     let sending = schedule.begin(start, reading.as_ref());
                     cycle = Cycle {
@@ -181,6 +188,7 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize> SlotInterrupt<C, T, OWN> {
                 if cycle.is_held {
                     self.can.close();
                     self.can.release();
+                    schedule.count_slots(&mut self.can);
                     cycle.is_held = false;
                 }
             }
@@ -212,11 +220,15 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize> SlotInterrupt<C, T, OWN> {
             return;
         };
         if let Some(data) = data.get(..frame.len) {
+            // before and after it, so that the counts tell which frame was dropped
+            self.schedule.count_slots(&mut self.can);
             self.can.send_slot(TxFrame {
                 id: frame.id,
                 data,
                 mark: None,
             });
+            self.schedule.count_given(n);
+            self.schedule.count_slots(&mut self.can);
         }
     }
 
@@ -227,6 +239,7 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize> SlotInterrupt<C, T, OWN> {
         self.schedule.leave(now + every);
         if cycle.is_held {
             self.can.release();
+            self.schedule.count_slots(&mut self.can);
             self.schedule
                 .skip(|own, n| Some(Step::of_slot(own, n)) > cycle.done);
         }
@@ -234,7 +247,7 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize> SlotInterrupt<C, T, OWN> {
 }
 
 impl Step {
-    const fn of_slot(own: &Own, n: usize) -> Self {
+    const fn of_slot<S>(own: &Own<S>, n: usize) -> Self {
         Step {
             at: own.start.get(),
             order: order::SEND + n as u8,
@@ -265,7 +278,7 @@ impl Cycle {
     }
 }
 
-impl<const OWN: usize> Schedule<OWN> {
+impl<const OWN: usize, K: SlotCounting> Schedule<OWN, K> {
     /// What to do next in `cycle`, `None` when only its end is left.
     fn next_step(&self, cycle: &Cycle) -> Option<Step> {
         let every = self.table.every.get();

@@ -11,7 +11,7 @@ use ww_link::can::CanNodeId;
 
 use super::{BusReply, Chorus, Time, TimeMedium, TimeTx, Timing, sealed};
 use crate::can::hold::ORDINARY_MAX;
-use crate::can::schedule::{Ordinary, Schedule};
+use crate::can::schedule::{NoSlotCounts, Ordinary, Schedule, SlotCounting};
 use crate::time::Instant;
 
 /// The transmit side of a medium with slots: a CAN sink. Its driver decides whether it can hold frames back.
@@ -32,9 +32,9 @@ pub trait SlotTx<K>: TimeTx<K> {
 ///
 /// It tells the [Schedule] what the server knows of the node. It keeps the time sync out of the blocks, and publishes
 /// the values as ordinary messages while the node can't use its slots.
-pub struct Slotted<T, const OWN: usize> {
+pub struct Slotted<T, const OWN: usize, K: SlotCounting = NoSlotCounts> {
     time: T,
-    schedule: &'static Schedule<OWN>,
+    schedule: &'static Schedule<OWN, K>,
     /// The node id by discovery, `None` for a node without discovery
     id: Option<Option<NodeId>>,
     /// Of the ranks the slots were found with, `None` before the first time
@@ -45,7 +45,7 @@ pub struct Slotted<T, const OWN: usize> {
     next: usize,
 }
 
-impl<T, const OWN: usize> sealed::Sealed for Slotted<T, OWN> {}
+impl<T, const OWN: usize, K: SlotCounting> sealed::Sealed for Slotted<T, OWN, K> {}
 
 /// A [Chorus] with a part in the bus's time and slots in its schedule.
 pub type ChorusSlotted<
@@ -58,7 +58,8 @@ pub type ChorusSlotted<
     D,
     T,
     const OWN: usize,
-> = Chorus<'a, F, GROUPS, SYNCS, BYTES, AT, D, Slotted<T, OWN>>;
+    K = NoSlotCounts,
+> = Chorus<'a, F, GROUPS, SYNCS, BYTES, AT, D, Slotted<T, OWN, K>>;
 
 impl<
     'a,
@@ -72,10 +73,10 @@ impl<
 > Chorus<'a, F, GROUPS, SYNCS, BYTES, AT, D, T>
 {
     /// Sends by `schedule`, after `with_time`.
-    pub(crate) fn with_schedule<const OWN: usize>(
+    pub(crate) fn with_schedule<const OWN: usize, K: SlotCounting>(
         self,
-        schedule: &'static Schedule<OWN>,
-    ) -> ChorusSlotted<'a, F, GROUPS, SYNCS, BYTES, AT, D, T, OWN> {
+        schedule: &'static Schedule<OWN, K>,
+    ) -> ChorusSlotted<'a, F, GROUPS, SYNCS, BYTES, AT, D, T, OWN, K> {
         const {
             assert!(
                 T::SERVES,
@@ -102,7 +103,8 @@ impl<
     D,
     C,
     const OWN: usize,
-> ChorusSlotted<'_, F, GROUPS, SYNCS, BYTES, AT, D, Timing<'_, C>, OWN>
+    K: SlotCounting,
+> ChorusSlotted<'_, F, GROUPS, SYNCS, BYTES, AT, D, Timing<'_, C>, OWN, K>
 {
     /// The node's part in the bus's time, to set its cable delay or see whom it follows.
     pub fn time(&mut self) -> &mut NodeTime {
@@ -123,7 +125,8 @@ impl<
     const BUSES: usize,
     W,
     const OWN: usize,
-> ChorusSlotted<'_, F, GROUPS, SYNCS, BYTES, AT, D, super::TimingOn<'_, C, M, BUSES, W>, OWN>
+    K: SlotCounting,
+> ChorusSlotted<'_, F, GROUPS, SYNCS, BYTES, AT, D, super::TimingOn<'_, C, M, BUSES, W>, OWN, K>
 {
     /// The node's part in the bus's time, to set its cable delay or see whom it follows.
     pub fn time(&mut self) -> &mut NodeTime<BUSES> {
@@ -131,7 +134,7 @@ impl<
     }
 }
 
-impl<T: Time, const OWN: usize> Time for Slotted<T, OWN> {
+impl<T: Time, const OWN: usize, K: SlotCounting> Time for Slotted<T, OWN, K> {
     const SERVES: bool = true;
 
     fn receive(
@@ -173,8 +176,8 @@ impl<T: Time, const OWN: usize> Time for Slotted<T, OWN> {
     }
 }
 
-impl<K, Tx: SlotTx<K>, T: TimeMedium<K, Tx>, const OWN: usize> TimeMedium<K, Tx>
-    for Slotted<T, OWN>
+impl<K, Tx: SlotTx<K>, T: TimeMedium<K, Tx>, const OWN: usize, N: SlotCounting> TimeMedium<K, Tx>
+    for Slotted<T, OWN, N>
 {
     fn poll_transmit<'b>(
         &mut self,
@@ -217,7 +220,7 @@ impl<K, Tx: SlotTx<K>, T: TimeMedium<K, Tx>, const OWN: usize> TimeMedium<K, Tx>
     }
 }
 
-impl<T, const OWN: usize> Slotted<T, OWN> {
+impl<T, const OWN: usize, K: SlotCounting> Slotted<T, OWN, K> {
     /// Whether the node still has the id `source`.
     fn is_own(&self, source: CanNodeId) -> bool {
         let source = NodeId(UNib32(u32::from(source.get())));

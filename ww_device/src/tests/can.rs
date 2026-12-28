@@ -615,6 +615,15 @@ impl CanTx for Scheduled {
     }
 }
 
+impl BlockingCanTx for Scheduled {
+    type Error = ();
+    const IS_SCHEDULED: bool = true;
+
+    fn send(&mut self, id: u32, data: &[u8], mark: Option<u8>) -> Result<(), ()> {
+        BlockingCanTx::send(&mut self.0, id, data, mark)
+    }
+}
+
 /// The levels of messages asked for at each level, the last one with a mark as the time sync has.
 fn levels_of(driver: impl CanTx<Error = ()>, wire: &Wire) -> Vec<u8> {
     let mut frame_buf = [0u8; CLASSIC_FRAME_LEN];
@@ -645,4 +654,83 @@ fn a_schedule_leaves_the_levels_from_5_up_to_slots_and_the_sync() {
         levels_of(Scheduled(driver), &wire),
         [0, 1, 2, 3, 4, 4, 4, 4, 6]
     );
+}
+
+#[cfg(feature = "urgent")]
+mod urgent {
+    use wire_weaver::{ConnectionId, Route, SerializedEvent};
+
+    use super::*;
+    use crate::can::mutex::NoopRawMutex;
+    use crate::can::{Urgent, UrgentQueue};
+
+    type Alarms = UrgentQueue<NoopRawMutex, CanFraming, 4, 8>;
+    type AlarmSink<'q, D> = CanSink<D, CanFraming, Urgent<'q, NoopRawMutex, CanFraming, 4, 8, 1>>;
+
+    type WriteUrgent<D> = fn(&mut AlarmSink<'_, D>, Option<Priority>);
+
+    /// Urgent events of the levels 4 to 7 between two messages, then one of level 7 offered before a frame of level 4
+    /// and before one of level 2. The levels they went out at, and before which of the two frames the last one did.
+    fn levels<D: CanTx<Error = ()>>(
+        driver: D,
+        wire: &Wire,
+        write: WriteUrgent<D>,
+    ) -> (Vec<u8>, [bool; 2]) {
+        let alarms = Alarms::new();
+        let mut sink =
+            CanSink::<_, CanFraming>::new(driver, node(1)).with_urgent::<_, 4, 8, 1>(&alarms);
+        let connection = ConnectionId(1);
+        PacketSink::set_session(&mut sink, 0, Some((connection, sender(2))));
+        let push = |level: u8| {
+            let route = Route::reply(Priority::saturating(level), connection);
+            alarms.push(SerializedEvent::new(&[level], route)).unwrap();
+        };
+        for level in 4..8 {
+            push(level);
+            write(&mut sink, None);
+        }
+        push(7);
+        let passed = [4, 2].map(|split| {
+            let before = wire.borrow().len();
+            write(&mut sink, Some(Priority::saturating(split)));
+            wire.borrow().len() > before
+        });
+        let ids = wire.borrow();
+        let ids = ids.iter().map(|(id, ..)| CanId::from_raw(*id).unwrap());
+        (ids.map(|id| id.priority.level()).collect(), passed)
+    }
+
+    fn write<D: CanTx<Error = ()>>(sink: &mut AlarmSink<'_, D>, passing: Option<Priority>) {
+        block(PacketSink::write_urgent(sink, passing)).unwrap();
+    }
+
+    fn write_blocking<D: BlockingCanTx<Error = ()>>(
+        sink: &mut AlarmSink<'_, D>,
+        passing: Option<Priority>,
+    ) {
+        blocking::PacketSink::write_urgent(sink, passing).unwrap();
+    }
+
+    #[test]
+    fn a_schedule_leaves_the_levels_from_6_up_to_slots_the_sync_and_the_stop() {
+        for write in [
+            write::<Driver> as WriteUrgent<Driver>,
+            write_blocking::<Driver>,
+        ] {
+            let driver = Driver::default();
+            let wire = driver.wire.clone();
+            let went_out = levels(driver, &wire, write);
+            assert_eq!(went_out, (vec![4, 5, 6, 7, 7], [true, false]));
+        }
+        for write in [
+            write::<Scheduled> as WriteUrgent<Scheduled>,
+            write_blocking::<Scheduled>,
+        ] {
+            let driver = Driver::default();
+            let wire = driver.wire.clone();
+            let went_out = levels(Scheduled(driver), &wire, write);
+            // at level 5 it may not pass a split message of level 4
+            assert_eq!(went_out, (vec![4, 5, 5, 5, 5], [false, true]));
+        }
+    }
 }

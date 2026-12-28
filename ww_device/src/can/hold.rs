@@ -29,7 +29,7 @@
 //! |---|---|---|
 //! | 7 | The stop | Not held |
 //! | 6 | Slots and the time sync ([SLOT_PRIORITY]), one transfer count ([SlotNumbers]) | Not held |
-//! | 0 to 5 | All others; a server's messages 0 to 4 ([ORDINARY_MAX]) | Held |
+//! | 0 to 5 | All others; a server's messages 0 to 4 ([ORDINARY_MAX]), urgent events 4 and 5 ([URGENT_MAX]) | Held |
 //!
 //! A frame of level 6 or 7 that waits when the hold begins goes back to the controller at once, before any slot. Held
 //! until the release, a sync would leave after slots with later counts. A schedule keeps the sync out of its blocks
@@ -37,8 +37,15 @@
 //!
 //! # Memory
 //!
-//! `FRAMES` is how many frames a [Hold] can keep: those of the controller's queue, and at least one more, for a stop or
-//! a slot that finds the queue full. `LEN` is the longest data, 8 bytes or 64.
+//! `FRAMES` is how many frames a [Hold] can keep: those of the controller's queue ([TakeBack::DEPTH]) and at least 3
+//! more, one each for a stop, a slot and a time sync. A sync leaves the room of the other two free, and a slot that of
+//! the stop, so the first stop always finds room. Further ones are kept while there is room left. `LEN` is the longest
+//! data, 8 bytes or 64.
+//!
+//! # When the controller forgets its frames
+//!
+//! A new node id or bit rate takes a controller through a mode that clears its queue. What became of the frames in it is
+//! then never told, and the driver says so with [Hold::reset].
 
 use ww_client_server::ww_si::{Count, units};
 use ww_link::can::may_overtake;
@@ -52,7 +59,17 @@ pub const SLOT_PRIORITY: Priority = Priority::saturating(6);
 /// a slot may pass a split message of this level at every receiver, and of no higher one.
 pub const ORDINARY_MAX: Priority = Priority::saturating(4);
 
+/// The highest level of an urgent event (`UrgentQueue`) on such a bus: a block holds it.
+pub const URGENT_MAX: Priority = Priority::saturating(5);
+
+/// The places a [Hold] has beside those of the controller's queue: for a stop, a slot and a sync.
+const PASSING: usize = 3;
+
 const _: () = {
+    assert!(
+        URGENT_MAX.level() < SLOT_PRIORITY.level(),
+        "no event goes out in a block"
+    );
     assert!(
         may_overtake(SLOT_PRIORITY, ORDINARY_MAX),
         "a slot passes every split message"
@@ -102,17 +119,26 @@ pub enum Outcome {
 /// cancelled frame in the middle of the FIFO leaves a hole. All waiting frames are therefore cancelled together, which
 /// empties it. The registers tell the outcome of each: `TXBRP` stays set while its attempt lasts, then `TXBCF` is set,
 /// and `TXBTO` too when the frame was sent.
+///
+/// **Configuration mode.** Setting `CCE` clears `TXBRP`, `TXBTO` and `TXBCF` (RM0444, "Software initialization"), so
+/// outcomes that weren't read by then are lost. A driver that takes its controller through that mode, for the filters
+/// of a new node id or for a bit rate, calls [Hold::reset] before the controller is back on the bus and before any other
+/// call of the [Hold]. The same goes for every other reset of the controller. A bus-off keeps the registers and needs
+/// none.
 pub trait TakeBack {
     /// How many frames the controller's queue has room for.
     const DEPTH: usize;
 
-    /// Frames in the queue right now, with the one on the wire (M_CAN: the bits set in `TXBRP`).
+    /// Frames in the queue right now, with the one on the wire (M_CAN: the bits set in `TXBAR` or `TXBRP`). A request
+    /// stays in `TXBAR` while the controller scans its buffers, and moves to `TXBRP` after that. Read `TXBAR` first, or
+    /// one that moves between the two reads is missed.
     fn waiting(&mut self) -> usize;
 
     /// Queues a frame behind the others, false when there is no room or the controller is off the bus.
     ///
     /// The place of a frame that was [taken back](Self::take_back) or [watched](Self::queue_watched) is no room until
-    /// its [outcome](Self::outcome) was read: a new request clears the registers that tell it.
+    /// its [outcome](Self::outcome) was read: a new request clears the registers that tell it. In a TX FIFO of M_CAN the
+    /// places of frames that were cancelled behind the one on the wire are no room either until that attempt ends.
     fn queue(&mut self, frame: TxFrame<'_>) -> bool;
 
     /// [Self::queue], and [Self::outcome] tells what became of the frame. `None` when it isn't queued.
@@ -222,8 +248,10 @@ impl SlotCounts {
 enum Kind {
     /// Goes back at the release.
     Ordinary,
-    /// A stop or a time sync: goes back at once.
-    Urgent,
+    /// The time sync: goes back at once.
+    Sync,
+    /// Goes back at once.
+    Stop,
     /// Goes back at once, until the block is closed.
     Slot,
 }
@@ -231,8 +259,10 @@ enum Kind {
 impl Kind {
     /// Of a frame that didn't come as a slot.
     const fn of(id: u32) -> Self {
-        if level(id) >= SLOT_PRIORITY.level() {
-            Kind::Urgent
+        if level(id) > SLOT_PRIORITY.level() {
+            Kind::Stop
+        } else if level(id) == SLOT_PRIORITY.level() {
+            Kind::Sync
         } else {
             Kind::Ordinary
         }
@@ -242,9 +272,19 @@ impl Kind {
     const fn watch(self) -> Option<Watch> {
         match self {
             Kind::Ordinary => None,
-            Kind::Urgent => Some(Watch::Urgent),
+            Kind::Sync => Some(Watch::Sync),
+            Kind::Stop => Some(Watch::Stop),
             Kind::Slot => Some(Watch::Slot),
         }
+    }
+
+    /// Whether such a frame leaves a place free for one of kind `other`, when none of that kind waits. A sync that is
+    /// refused is tried again, a slot is dropped, and a stop must go out.
+    const fn yields_to(self, other: Self) -> bool {
+        matches!(
+            (self, other),
+            (Kind::Sync, Kind::Slot | Kind::Stop) | (Kind::Slot, Kind::Stop)
+        )
     }
 }
 
@@ -302,7 +342,9 @@ struct Watched {
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 enum Watch {
     /// Goes back to the controller when it is taken from it
-    Urgent,
+    Sync,
+    /// As [Self::Sync]
+    Stop,
     Slot,
     /// Cancelled for good
     Dropped,
@@ -323,6 +365,7 @@ enum Phase {
 /// - [on_change](Self::on_change) in the interrupt for a frame that was sent or cancelled, and for the end of a bus-off
 /// - [drop_waiting](Self::drop_waiting) for [CanQueue::cancel_waiting](super::CanQueue::cancel_waiting), and in the
 ///   bus-off interrupt of a driver that drops its frames there
+/// - [reset](Self::reset) when the controller forgot its frames
 /// - the steps of [CanHold]
 #[derive(Debug)]
 pub struct Hold<const FRAMES: usize, const LEN: usize> {
@@ -358,7 +401,8 @@ impl<const FRAMES: usize, const LEN: usize> Hold<FRAMES, LEN> {
 
     /// Queues a frame that is no slot, false when it has to wait: there is no room, or a hold keeps ordinary frames
     /// back. The caller tries again after the next change. During a hold, a stop or a sync that finds the controller full
-    /// is kept and goes out as soon as there is room, so an interrupt that can't wait may send one.
+    /// is kept and goes out as soon as there is room. One stop always has a place, so an interrupt that can't wait may
+    /// send one. A second one, or a sync, gets false when the memory is full.
     ///
     /// # Panics
     ///
@@ -368,12 +412,18 @@ impl<const FRAMES: usize, const LEN: usize> Hold<FRAMES, LEN> {
         if self.is_free() {
             return can.queue(frame);
         }
-        Kind::of(frame.id) == Kind::Urgent && self.pass(can, frame, Kind::Urgent)
+        let kind = Kind::of(frame.id);
+        kind != Kind::Ordinary && self.pass(can, frame, kind)
     }
 
     /// See [CanHold::hold].
     pub fn hold<C: TakeBack>(&mut self, can: &mut C) {
-        const { assert!(FRAMES > C::DEPTH, "room for the queue and one more") };
+        const {
+            assert!(
+                FRAMES >= C::DEPTH + PASSING,
+                "room for the queue, a stop, a slot and a sync"
+            )
+        };
         if self.phase == Phase::Open {
             self.settle(can);
             self.phase = Phase::Held;
@@ -478,13 +528,39 @@ impl<const FRAMES: usize, const LEN: usize> Hold<FRAMES, LEN> {
         self.settle(can);
     }
 
+    /// The controller forgot its frames, see [TakeBack]: nothing tells any more what became of them. The hold itself goes
+    /// on.
+    ///
+    /// - Ordinary frames that were taken back are kept as if they weren't sent, and go back at the release. Receivers
+    ///   drop one that they have already, by its transfer count.
+    /// - A slot in the controller counts as dropped.
+    /// - A stop or a sync that was queued during the hold is lost with the controller's queue, as every frame in it. A
+    ///   driver therefore waits for the queue to empty before it resets the controller, for a limited time.
+    ///
+    /// The kept frames have the identifiers they were given. When the node gets another node id, call
+    /// [drop_waiting](Self::drop_waiting) before: another node may have the old one by now.
+    pub fn reset(&mut self) {
+        for entry in &mut self.watched {
+            if entry
+                .take()
+                .is_some_and(|watched| watched.what == Watch::Slot)
+            {
+                self.slots.add(Outcome::NotSent);
+            }
+        }
+        for kept in &mut self.kept[..self.len] {
+            kept.open = None;
+        }
+    }
+
     /// Frames of [try_send](Self::try_send) that weren't sent yet, in the controller and here: what
     /// [CanQueueState::waiting](super::CanQueueState::waiting) counts.
     pub fn waiting<C: TakeBack>(&mut self, can: &mut C) -> usize {
         let in_controller = self.in_controller(can);
         let kept = self.kept[..self.len].iter();
         let here = kept.filter(|kept| kept.kind != Kind::Slot && kept.open.is_none());
-        in_controller + here.count() - self.watches(Watch::Slot)
+        // a controller that was reset has fewer frames than are watched, until `reset` is called
+        in_controller.saturating_sub(self.watches(Watch::Slot)) + here.count()
     }
 
     /// Whether nothing is held, so that frames go to the controller as without a schedule.
@@ -559,14 +635,24 @@ impl<const FRAMES: usize, const LEN: usize> Hold<FRAMES, LEN> {
         }
     }
 
-    /// Whether one more frame could be kept, with all in the controller that would come back.
-    fn has_memory<C: TakeBack>(&mut self, can: &mut C) -> bool {
+    /// Whether a frame of `kind` could be kept, with all in the controller that would come back and those it
+    /// [yields to](Kind::yields_to).
+    fn has_memory<C: TakeBack>(&mut self, can: &mut C, kind: Kind) -> bool {
         let in_controller = self.in_controller(can);
         let kept = &self.kept[..self.len];
         // in the controller too
         let open = kept.iter().filter(|kept| kept.open.is_some()).count();
         let dropped = self.watches(Watch::Slot) + self.watches(Watch::Dropped);
-        self.len + in_controller < FRAMES + open + dropped
+        let needs_place = |other: &&Kind| kind.yields_to(**other) && !self.has_place(**other);
+        let reserved = [Kind::Stop, Kind::Slot].iter().filter(needs_place);
+        self.len + in_controller + reserved.count() < FRAMES + open + dropped
+    }
+
+    /// Whether a frame of `kind` takes a place in the memory, or will when it is taken back. A slot in the controller
+    /// doesn't: it isn't kept.
+    fn has_place(&self, kind: Kind) -> bool {
+        let mut kept = self.kept[..self.len].iter();
+        kept.any(|kept| kept.kind == kind) || (kind == Kind::Stop && self.watches(Watch::Stop) > 0)
     }
 
     /// Whether a frame that goes before a new one of level 6 or 7 is kept.
@@ -579,7 +665,7 @@ impl<const FRAMES: usize, const LEN: usize> Hold<FRAMES, LEN> {
     /// when it could not be kept.
     fn pass<C: TakeBack>(&mut self, can: &mut C, frame: TxFrame<'_>, kind: Kind) -> bool {
         // also before it goes to the controller: a hold may take it back from there
-        if !self.has_memory(can) {
+        if !self.has_memory(can, kind) {
             return false;
         }
         let place = match kind.watch() {

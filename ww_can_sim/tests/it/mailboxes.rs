@@ -93,6 +93,50 @@ async fn queued_frames_can_be_dropped() {
     assert_eq!(payloads(&receiver), Vec::<Vec<u8>>::new());
 }
 
+/// The get index of a TX FIFO stays at the frame on the wire. Without a FIFO each mailbox is free at once.
+#[tokio::test(start_paused = true)]
+async fn cancelled_frames_behind_one_on_the_wire_keep_their_places() {
+    for (tx_order, is_free) in [(TxOrder::Request, false), (TxOrder::Priority, true)] {
+        let bus = classic_bus();
+        let _receiver = observer(&bus);
+        let sender = bus.attach(NodeConfig {
+            tx_order,
+            ..NodeConfig::default()
+        });
+        for byte in 0..3 {
+            sender.try_send(frame(1, &[byte])).unwrap();
+        }
+        bus.sleep(Duration::from_micros(20)).await;
+        assert_eq!(sender.abort_pending(), 2);
+        assert_eq!(sender.try_send(frame(1, &[3])).is_ok(), is_free);
+        bus.wait_idle().await;
+        for byte in 4..7 {
+            sender.try_send(frame(1, &[byte])).unwrap();
+        }
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_reset_controller_forgets_its_frames() {
+    let bus = classic_bus();
+    let (sender, receiver) = (attach(&bus), observer(&bus));
+    for byte in 0..3 {
+        sender.try_send(frame(1, &[byte])).unwrap();
+    }
+    bus.sleep(Duration::from_micros(20)).await;
+    let taken = sender.take_back();
+    sender.reset();
+    assert_eq!(sender.waiting(), 0);
+    for back in &taken {
+        assert_eq!(sender.outcome(back.place), None);
+    }
+    for byte in 3..6 {
+        sender.try_send(frame(1, &[byte])).unwrap();
+    }
+    bus.wait_idle().await;
+    assert_eq!(payloads(&receiver).concat(), [3, 4, 5]);
+}
+
 #[tokio::test(start_paused = true)]
 async fn frames_are_taken_back_in_their_order_with_what_became_of_them() {
     let bus = classic_bus();

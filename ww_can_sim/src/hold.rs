@@ -13,8 +13,8 @@ use crate::{Driver, ErrorState, SendError};
 
 /// The TX FIFO of the simulated controller, as deep as that of an STM32 FDCAN.
 const DEPTH: usize = 3;
-/// Frames a node can keep: its FIFO, and a stop or a slot that found it full.
-const FRAMES: usize = DEPTH + 1;
+/// Frames a node can keep: its FIFO, a stop, a slot and a time sync.
+const FRAMES: usize = DEPTH + 3;
 
 /// [Driver] with [CanHold]. Clones are handles of one node: one for the server's sink, one for the interrupt of the
 /// schedule. [Self::run] is the node's CAN interrupt and has to run beside them.
@@ -153,6 +153,16 @@ impl HoldDriver {
     /// What became of the slots' frames so far.
     pub fn slots(&self) -> SlotCounts {
         self.lock().hold.slots()
+    }
+
+    /// Takes the controller through its configuration mode ([Node::reset](crate::Node::reset)), at once: frames that
+    /// wait in it are lost, those that are held aren't.
+    pub fn reset(&self) {
+        self.step(|state, can| {
+            can.0.node.reset();
+            state.hold.reset();
+            state.hold.on_change(can);
+        });
     }
 
     fn on_change(&self) {

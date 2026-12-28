@@ -14,6 +14,7 @@ use ww_framer::can::CanHeadBits;
 use ww_link::can::may_overtake;
 use ww_link::{CanForm, Kind};
 
+use super::hold::URGENT_MAX;
 use super::{CanSink, SourceId};
 use crate::Priority;
 use crate::fmt::warn;
@@ -59,7 +60,8 @@ impl core::error::Error for UrgentError {}
 ///
 /// Events go out in the order they were pushed, to the sessions that are up then; without a session they are dropped.
 /// They have at least [Priority::URGENT], and pass a split message whose priority is low enough
-/// ([may_overtake]); one that isn't is sent to its end first.
+/// ([may_overtake]); one that isn't is sent to its end first. On a bus with a schedule their level is 5 at most
+/// ([URGENT_MAX]).
 ///
 /// ```ignore
 /// static ALARMS: UrgentQueue<CriticalSectionRawMutex, CanFraming, 4, 8> = UrgentQueue::new();
@@ -156,6 +158,30 @@ impl<M: RawMutex, F, const SLOTS: usize, const BYTES: usize, const HOSTS: usize>
 }
 
 impl<M: RawMutex, F: CanForm, const SLOTS: usize, const BYTES: usize, const HOSTS: usize>
+    Urgent<'_, M, F, SLOTS, BYTES, HOSTS>
+{
+    /// Takes the next event, which goes out at the `level` of its priority.
+    #[inline(always)]
+    fn take_at(&mut self, passing: Option<Priority>, level: impl Fn(Priority) -> Priority) -> bool {
+        // only this end takes events out, so the one looked at is the one taken
+        let Ok(next) = self.queue.waiting.try_peek() else {
+            return false;
+        };
+        if passing.is_some_and(|split| !may_overtake(level(next.priority), split)) {
+            return false;
+        }
+        let Ok(next) = self.queue.waiting.try_receive() else {
+            return false;
+        };
+        self.current = UrgentFrame {
+            priority: level(next.priority),
+            ..next
+        };
+        true
+    }
+}
+
+impl<M: RawMutex, F: CanForm, const SLOTS: usize, const BYTES: usize, const HOSTS: usize>
     super::UrgentEvents for Urgent<'_, M, F, SLOTS, BYTES, HOSTS>
 {
     const HOSTS: usize = HOSTS;
@@ -165,18 +191,11 @@ impl<M: RawMutex, F: CanForm, const SLOTS: usize, const BYTES: usize, const HOST
     }
 
     fn take(&mut self, passing: Option<Priority>) -> bool {
-        // only this end takes events out, so the one looked at is the one taken
-        let Ok(next) = self.queue.waiting.try_peek() else {
-            return false;
-        };
-        if passing.is_some_and(|split| !may_overtake(next.priority, split)) {
-            return false;
-        }
-        let Ok(next) = self.queue.waiting.try_receive() else {
-            return false;
-        };
-        self.current = next;
-        true
+        self.take_at(passing, |priority| priority)
+    }
+
+    fn take_below_slots(&mut self, passing: Option<Priority>) -> bool {
+        self.take_at(passing, |priority| priority.min(URGENT_MAX))
     }
 
     fn destination(&self, slot: usize) -> Option<u8> {

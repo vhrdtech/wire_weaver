@@ -6,9 +6,11 @@
 
 - A frame cancelled on the wire no longer goes out after a bus-off that interrupts it (TR-51).
 - A quiet bus no longer steps the clock through every millisecond: long waits in tests pass at once (TR-29).
+- `Node::abort_pending`: mailboxes cancelled behind a frame on the wire stay taken until it ends (TR-51).
 
 ### Features
 
+- `Node::reset` and `HoldDriver::reset`: the controller goes through its configuration mode and forgets its frames (TR-51).
 - `HoldDriver`, `Node::take_back` and `Node::set_interrupt_delay`: a node whose frames are held back for a schedule (TR-51).
 - `Bus::beside`, `Node::set_connected`, `NodeConfig::cancel_at_bus_off` and `Driver` as a `CanQueue`: nodes on several buses (TR-49).
 - `Driver` is a `BlockingCanTx` too, over `Node::try_send_marked`, for a blocking server (CBUS-13).

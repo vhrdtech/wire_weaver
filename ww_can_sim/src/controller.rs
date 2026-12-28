@@ -55,8 +55,8 @@ pub(crate) struct Controller {
     sending: Option<usize>,
     /// Of the watched frames that left their mailbox, by mailbox. It is free once the outcome was read
     outcomes: Vec<Option<Outcome>>,
-    /// Mailboxes emptied by [Self::take_back] while another one was being sent: the get index of a TX FIFO is still
-    /// before them, so they are no room until that attempt is over
+    /// Mailboxes cancelled while another one was being sent: the get index of a TX FIFO is still before them, so they are
+    /// no room until that attempt is over
     behind: Vec<bool>,
     requests: u64,
     rx: VecDeque<Received>,
@@ -193,13 +193,30 @@ impl Controller {
         }
         for (_, back) in &taken {
             if self.sending != Some(back.place) {
-                self.leave(back.place, Outcome::NotSent);
-                self.behind[back.place] = self.sending.is_some();
+                self.cancel(back.place);
             }
         }
         self.notify();
         taken.sort_by_key(|(order, _)| *order);
         taken.into_iter().map(|(_, back)| back).collect()
+    }
+
+    /// Empties the mailbox `index`, which isn't the one being sent.
+    fn cancel(&mut self, index: usize) {
+        if self.leave(index, Outcome::NotSent).is_some() {
+            let is_fifo = self.config.tx_order == TxOrder::Request;
+            self.behind[index] = is_fifo && self.sending.is_some();
+        }
+    }
+
+    /// Forgets the frames, what became of others, and the FIFOs. A frame on the wire breaks off.
+    pub(crate) fn reset(&mut self) {
+        self.mailboxes.fill(None);
+        self.outcomes.fill(None);
+        self.end_attempt();
+        self.rx.clear();
+        self.started.clear();
+        self.notify();
     }
 
     pub(crate) fn pending(&self) -> usize {
@@ -213,7 +230,7 @@ impl Controller {
         let sending = self.sending;
         for index in 0..self.mailboxes.len() {
             if sending != Some(index) {
-                self.leave(index, Outcome::NotSent);
+                self.cancel(index);
             } else if let Some(mailbox) = &mut self.mailboxes[index] {
                 mailbox.cancelled = true;
             }

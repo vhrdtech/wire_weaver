@@ -23,6 +23,8 @@
 ### Features
 
 - `can::hold`: a CAN node takes its waiting frames back for the slots of a schedule, and returns them (TR-51).
+- `can::hold`: `Hold::reset` is for a controller that forgot its frames, after a new node id or bit rate (TR-51).
+- `CanTx::IS_SCHEDULED`: urgent events go out at level 5 at most, so none enters a block (TR-51).
 - Feature `tx-waits`: `can::waits::TxWaits` tells how long each frame of a CAN node waited, by priority (TR-50).
 - `RedundantCan::split_voting`: with three buses a frame is passed on once two copies agree (TR-49).
 - `Server::with_time_on` and `chorus::BusSyncs`: a node on several CAN buses follows and gives the time (TR-49).

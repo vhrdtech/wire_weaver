@@ -59,7 +59,8 @@ pub trait CanTx {
 
     /// Whether the bus has a schedule, whose slots go out at level 6 ([hold]). A [CanSink] then sends the messages of its
     /// server at level 4 at most ([hold::ORDINARY_MAX]), apart from the time sync, so a slot may pass each of them.
-    /// Urgent events keep their level. False by default, and the levels are as they were asked for.
+    /// Urgent events go out at level 5 at most ([hold::URGENT_MAX]), so a block holds them too. False by default, and
+    /// the levels are as they were asked for.
     const IS_SCHEDULED: bool = false;
 
     /// Queue a frame with the 29-bit identifier `id`, a CAN FD one when `data` is longer than 8 bytes or the
@@ -232,6 +233,10 @@ pub trait UrgentEvents: Sealed {
     /// before, `None` between two messages; false when there is no event, or it may not pass that one.
     fn take(&mut self, passing: Option<Priority>) -> bool;
 
+    /// [Self::take] on a bus with a schedule: the event's level is [hold::URGENT_MAX] at most, also where it is
+    /// compared with `passing`.
+    fn take_below_slots(&mut self, passing: Option<Priority>) -> bool;
+
     /// The host in `slot`, when the current event is for it.
     fn destination(&self, slot: usize) -> Option<u8>;
 
@@ -255,6 +260,11 @@ impl UrgentEvents for NoUrgent {
 
     #[inline(always)]
     fn take(&mut self, _passing: Option<Priority>) -> bool {
+        false
+    }
+
+    #[inline(always)]
+    fn take_below_slots(&mut self, _passing: Option<Priority>) -> bool {
         false
     }
 
@@ -335,6 +345,17 @@ impl<D, F: CanForm, U: UrgentEvents> CanSink<D, F, U> {
         FrameMeta { priority, ..meta }
     }
 
+    /// Makes the next urgent event the current one, see [UrgentEvents::take]. `is_scheduled` is a constant of the
+    /// driver, so only one of the two calls is built.
+    #[inline(always)]
+    fn take_urgent(&mut self, is_scheduled: bool, passing: Option<Priority>) -> bool {
+        if is_scheduled {
+            self.urgent.take_below_slots(passing)
+        } else {
+            self.urgent.take(passing)
+        }
+    }
+
     /// The identifier of the next frame, and its mark.
     fn identify(&mut self, frame: &[u8], meta: FrameMeta<OutOfBand<F>>) -> (u32, Option<u8>) {
         let head = F::id_head(frame, meta.out_of_band);
@@ -355,7 +376,7 @@ impl<D: CanTx, F: CanForm, U: UrgentEvents> PacketSink for CanSink<D, F, U> {
     }
 
     async fn write_urgent(&mut self, passing: Option<Priority>) -> Result<(), D::Error> {
-        if !self.urgent.take(passing) {
+        if !self.take_urgent(D::IS_SCHEDULED, passing) {
             return Ok(());
         }
         for slot in 0..U::HOSTS {
@@ -407,7 +428,7 @@ impl<D: BlockingCanTx, F: CanForm, U: UrgentEvents> blocking::PacketSink for Can
     const URGENT: bool = U::HOSTS > 0;
 
     fn write_urgent(&mut self, passing: Option<Priority>) -> Result<bool, D::Error> {
-        if !self.urgent.take(passing) {
+        if !self.take_urgent(D::IS_SCHEDULED, passing) {
             return Ok(false);
         }
         for slot in 0..U::HOSTS {

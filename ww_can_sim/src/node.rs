@@ -287,7 +287,7 @@ impl Node {
 
     /// Cancels the queued frames and returns them, in the order they were queued. One on the wire right now is among
     /// them: it ends its attempt and is not repeated, and until then the other mailboxes are no room, as in a TX FIFO of
-    /// M_CAN. Those that were cancelled before are left out.
+    /// M_CAN ([TxOrder::Request]). Those that were cancelled before are left out.
     ///
     /// Each mailbox stays taken until [Self::outcome] told what became of its frame.
     pub fn take_back(&self) -> Vec<TakenBack> {
@@ -295,6 +295,17 @@ impl Node {
         self.attached
             .shared
             .change(|medium, _| medium.node(key).take_back())
+    }
+
+    /// Takes the controller through its configuration mode, as firmware does for a new node id or bit rate. It forgets
+    /// the queued frames, the outcomes nobody read ([Self::outcome]), and the frames and stamps that were received. A
+    /// frame it is sending breaks off, and other nodes have it already when only its last bits were missing. The error
+    /// counters stay.
+    pub fn reset(&self) {
+        let key = self.attached.key;
+        self.attached
+            .shared
+            .change(|medium, now| medium.reset(key, now));
     }
 
     /// What became of the frame that was in the mailbox `place`, for one that was taken back or sent with
@@ -324,7 +335,8 @@ impl Node {
     }
 
     /// Drops the queued frames and returns how many there were. A frame on the wire right now stays for this attempt and
-    /// is not repeated when it fails, as in M_CAN.
+    /// is not repeated when it fails, as in M_CAN. Until it is over, the mailboxes of the others are no room
+    /// ([TxOrder::Request]), as after [Self::take_back].
     pub fn abort_pending(&self) -> usize {
         let key = self.attached.key;
         self.attached

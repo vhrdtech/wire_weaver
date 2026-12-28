@@ -570,9 +570,7 @@ impl Controller for Port<'_> {
     }
 
     fn read(&self, request: &TxRequest, data: &mut [u8]) -> Option<usize> {
-        let mut element = [0; DATA_LEN_MAX];
-        let (_, len) = self.controller.read_tx_frame(request, &mut element).ok()?;
-        data.get_mut(..len)?.copy_from_slice(element.get(..len)?);
+        let (_, len) = self.controller.read_tx_frame(request, data).ok()?;
         Some(len)
     }
 

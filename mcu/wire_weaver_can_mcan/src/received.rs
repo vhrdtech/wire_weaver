@@ -692,8 +692,9 @@ mod tests {
             assert!(push(&mut queue, SLOT | 1, &[round, 1]));
             assert!(push(&mut queue, STOP, &[]));
             assert!(push(&mut queue, SLOT | 2, &[round, 2]));
-            let last = queue.next_data().map(|_| queue.push(head(SLOT | 3)));
-            assert_eq!(last, Some(Err(Kind::Urgent)), "counted apart");
+            assert!(queue.next_data().is_some(), "a place to read it into");
+            let last = queue.push(head(SLOT | 3));
+            assert_eq!(last, Err(Kind::Urgent), "counted apart");
             assert_eq!(queue.others(), 3);
 
             assert_eq!(taken(&mut queue), Some(STOP));

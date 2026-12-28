@@ -9,11 +9,10 @@ use std::sync::{Arc, Mutex};
 
 use tokio::time::Instant;
 use tracing::{debug, trace};
-use wire_weaver::Priority;
 use wire_weaver::shrink_wrap::UNib32;
 use wire_weaver::shrink_wrap::prelude::*;
 use ww_chorus::ChorusMessage;
-use ww_chorus::time::{Candidate, PERIOD, TimeLeader};
+use ww_chorus::time::{Candidate, PERIOD, SYNC_PRIORITY, TimeLeader};
 use ww_chorus::ww_chorus_api::{NodeId, TimeQuality};
 use ww_si::Millis;
 use ww_si::origins::DeviceMicros;
@@ -159,7 +158,7 @@ async fn run(mut port: ChorusPort, leader: Arc<Mutex<TimeLeader>>, quality: Opti
             let mut buf = [0u8; SYNC_MAX];
             let message = ChorusMessage::TimeSync(sync);
             let bytes = message.to_ww_bytes(&mut buf).expect("8 bytes");
-            if let Err(e) = port.send_marked(ALL, Priority::HIGHEST, bytes, mark).await {
+            if let Err(e) = port.send_marked(ALL, SYNC_PRIORITY, bytes, mark).await {
                 debug!("CAN bus time stopped: {e}");
                 return;
             }

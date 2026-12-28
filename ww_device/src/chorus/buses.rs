@@ -5,10 +5,11 @@ use core::marker::PhantomData;
 
 use embassy_sync::blocking_mutex::Mutex;
 use embassy_sync::blocking_mutex::raw::RawMutex;
-use wire_weaver::Priority;
 use wire_weaver::shrink_wrap::{BufReader, UNib32};
 use ww_chorus::discovery::Source;
-use ww_chorus::time::{BusClock, NodeTime, SYNC_LEN, SyncsOut, forget_start, is_sync};
+use ww_chorus::time::{
+    BusClock, NodeTime, SYNC_LEN, SYNC_PRIORITY, SyncsOut, forget_start, is_sync,
+};
 use ww_chorus::ww_chorus_api::{NodeId, UidHash};
 use ww_framer::can::CanFdHead;
 use ww_framer::traits::{Head, MessageKind};
@@ -323,7 +324,7 @@ impl<K, Tx: TimeTx<K>, C: BusClock, M: RawMutex, const BUSES: usize, W> TimeMedi
         message.copy_from_slice(syncs.bytes.first()?);
         Some(BusReply {
             to: Tx::every_node()?,
-            priority: Priority::HIGHEST,
+            priority: SYNC_PRIORITY,
             message,
             mark: Some(syncs.mark),
         })
@@ -347,7 +348,7 @@ mod tests {
             channel: Kind::Data1 as u8,
         };
         let id = CanId {
-            priority: Priority::HIGHEST,
+            priority: SYNC_PRIORITY,
             head,
             packed: F::PACKED,
             destination: ALL,

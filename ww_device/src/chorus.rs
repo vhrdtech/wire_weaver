@@ -345,7 +345,7 @@ mod node {
     use wire_weaver::shrink_wrap::UNib32;
     use wire_weaver::{ConnectionId, Priority};
     use ww_chorus::discovery::{self, Event, KeptId, NodeDiscovery, PseudoId, Source, Taken};
-    use ww_chorus::time::{BusClock, Candidate, NodeTime};
+    use ww_chorus::time::{BusClock, Candidate, NodeTime, SYNC_PRIORITY};
     use ww_chorus::ww_chorus_api::{NodeId, UidHash};
     use ww_chorus::{Answer, Due, GroupId, Node, Received, requester, translate};
     use ww_client_server::held::SharedTime;
@@ -882,7 +882,7 @@ mod node {
                 .poll_transmit(micros(now), own, &mut self.clock, out)?;
             Some(BusReply {
                 to: Tx::every_node()?,
-                priority: Priority::HIGHEST,
+                priority: SYNC_PRIORITY,
                 message: sync.bytes,
                 mark: Some(sync.mark),
             })

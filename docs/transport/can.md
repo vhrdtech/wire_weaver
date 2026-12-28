@@ -561,8 +561,8 @@ Requests at a shared time and the switch of a bus's bit rate need every node to 
 the time to one node over its [[link session]], but then it needs a session with every node. On the bus, one sender
 gives the time to all nodes at once, without a session (CBUS-5). That sender is the time leader.
 
-The leader sends a `TimeSync` message to every node, four times a second by default. The message goes out at the most
-urgent priority, in one classic frame:
+The leader sends a `TimeSync` message to every node, four times a second by default. The message goes out at priority 6
+(`time::SYNC_PRIORITY`), in one classic frame:
 
 | Field | Bits | What it holds |
 |---|---|---|
@@ -570,6 +570,12 @@ urgent priority, in one classic frame:
 | `seq` | 4 | A count of the leader's syncs |
 | `quality` | 4 | How good the leader's clock is; lower is better |
 | `prev` | 52 | UTC in µs when the sync before this one started on the wire, or 0 when the leader doesn't know it |
+
+Level 7, the highest, is left to a stop. Level 6 is for the sync and for the frames of a schedule. Both take their
+transfer count from one counter, in the order in which they are queued.
+
+Nodes and hosts of earlier versions send the sync at level 7. A receiver takes it at any level, so old and new versions
+work on one bus, whichever of them is the leader.
 
 A sync can't hold its own time, because the sender doesn't know when the bus becomes free. So each sync tells the time
 of the one before. The CAN controllers of the leader and of every node note when the start of a frame passed. A node

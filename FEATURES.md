@@ -2026,8 +2026,8 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   Missing: a connection to a node through the hub on a real bus. Left out: a bit-rate switch through the hub, a load limit per
   program, an allocator table kept over hub restarts, another heartbeat period than 1 s.
   [Docs](docs/transport/can.md#several-programs-on-one-bus).
-- ✅ **CBUS-5 Bus time sync** — A time leader (the host's interface or a node) sends `TimeSync` at the most urgent
-  priority, 1 to 10 a second, each with the hardware time the one before started on the wire. Every node takes the
+- ✅ **CBUS-5 Bus time sync** — A time leader (the host's interface or a node) sends `TimeSync` at priority 6
+  (level 7 is the stop's), 1 to 10 a second, each with the hardware time the one before started on the wire. Every node takes the
   controller's time of the start of frame and steers its shared clock with `ww_clock_fit`, the host's estimator in
   integers. The best clock is the leader and a standby takes over after 3 s, so requests at a shared time and
   bit-rate switches need no session with any node. `ww_chorus::time`, `ww_device` `Server::with_time`,

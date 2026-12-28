@@ -31,6 +31,10 @@ fast = []
 redundant = ["ww_device/redundant"]
 # A second bus on the second controller of both boards, one wire with a pull-up. The relay shorts the first bus only
 two_buses = ["redundant"]
+# The start offset of the slots sets itself by their timestamps, from the `start_ahead` of the board on
+slot-servo = ["wire_weaver_can_mcan/slot-servo"]
+# A `start_ahead` of 0 in place of the one of the board
+start_ahead_0 = []
 # Times each critical section and handler, and keeps what ran before the latest ones. It makes the firmware slower
 trace = []
 

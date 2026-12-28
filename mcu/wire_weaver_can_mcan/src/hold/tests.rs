@@ -682,6 +682,19 @@ fn a_value_that_is_too_old_is_dropped() {
     assert_eq!(node.held.hold.values_dropped().get(), 1);
 }
 
+/// [McanCan::reconfigure] waits until the hold is empty.
+#[test]
+fn a_frame_dropped_for_the_slots_keeps_nobody_waiting() {
+    let mut node = node(ANSWERS[0]);
+    assert!(node.try_send(A), "room");
+    assert!(!node.held.is_empty(Some(&mut node.can)).0, "it waits");
+    node.hold();
+    node.change(|hold, fifo| hold.drop_held(fifo, |frame| frame.id == A));
+    node.release();
+    assert_eq!(node.state().waiting, 1, "it wasn't sent");
+    assert!(node.held.is_empty(Some(&mut node.can)).0, "nothing is left");
+}
+
 #[derive(Default)]
 struct Woken(AtomicU32);
 

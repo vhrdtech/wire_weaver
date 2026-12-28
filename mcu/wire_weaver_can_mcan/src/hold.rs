@@ -298,6 +298,14 @@ impl<R, const FRAMES: usize, const LEN: usize, A: Age, const STOP_BUFFER: bool>
         (state, is_freed)
     }
 
+    /// Whether every frame of the server went out or was dropped. Those that were dropped still count as waiting in
+    /// [Self::state] until a later one goes out, which may never happen.
+    fn is_empty<C: Controller<Request = R>>(&mut self, can: Option<C>) -> (bool, IsFreed) {
+        self.step(can, |hold, _, fifo| {
+            hold.waiting(fifo) == 0 || hold.has_only_dropped(fifo)
+        })
+    }
+
     /// Drops the values that are too old. Whether the receive half has to look earlier than it knows: queueing a value is
     /// no change of the controller.
     fn drop_old<C: Controller<Request = R>>(
@@ -451,7 +459,7 @@ impl Controller for Port<'_> {
 /// What the driver tells the hold of a controller, without its sizes.
 trait Handler: Sync {
     fn on_change(&self, can: &McanCan);
-    /// Every frame of the server went out.
+    /// Every frame of the server went out or was dropped.
     fn is_empty(&self, can: &McanCan) -> bool;
     /// The controller is in its configuration mode.
     fn forget(&self, can: &McanCan);
@@ -468,7 +476,7 @@ impl<const FRAMES: usize, const LEN: usize, A: HoldAge, const STOP_BUFFER: bool>
     }
 
     fn is_empty(&self, can: &McanCan) -> bool {
-        self.step(can, |held, port| held.state(port)).waiting == 0
+        self.step(can, |held, port| held.is_empty(port))
     }
 
     fn forget(&self, can: &McanCan) {

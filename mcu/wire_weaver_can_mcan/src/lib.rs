@@ -196,15 +196,20 @@ pub fn on_interrupt(instance: FdCanInstance, line: InterruptLine) {
     canzone::on_interrupt(instance, line);
     // first: a stop and the frames that are held go back at once, and no waiting frame outlives a bus-off
     #[cfg(feature = "hold")]
-    hold::on_change(instance);
+    let has_changed = hold::on_interrupt(instance);
+    #[cfg(not(feature = "hold"))]
+    let has_changed = true;
     #[cfg(feature = "redundant")]
     redundant::on_change(instance);
     received::read_frames(instance);
     stamps::read_events(instance);
     let wakers = wakers(instance);
-    wakers.tx.wake();
+    // a received frame makes no room, and a sender that is woken tries again, which takes long on an STM32G0
+    if has_changed {
+        wakers.tx.wake();
+        wakers.idle.wake();
+    }
     wakers.rx.wake();
-    wakers.idle.wake();
 }
 
 /// Where the controller is.
@@ -628,8 +633,8 @@ impl CanRx for McanRx<'_> {
         .await
     }
 
-    /// The frames lost since the last call, with a full queue ([McanCan::rx_lost] tells which). A full RX FIFO counts as one, since the flags (IR.RF0L
-    /// and IR.RF1L, which only stops can set) don't say how many it lost.
+    /// The frames lost since the last call, with a full queue ([McanCan::rx_lost] tells which). A full RX FIFO counts as
+    /// one, since the flags (IR.RF0L and IR.RF1L, which only stops can set) don't say how many it lost.
     fn take_rx_overflows(&mut self) -> u32 {
         let lost = Interrupts::rx_fifo_message_lost(RxFifo::Fifo0)
             .union(Interrupts::rx_fifo_message_lost(RxFifo::Fifo1));

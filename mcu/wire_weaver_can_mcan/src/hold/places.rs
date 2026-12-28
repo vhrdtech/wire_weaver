@@ -339,6 +339,7 @@ pub(super) struct Fifo<'a, C: Controller, const FRAMES: usize, const STOP_BUFFER
     /// Neither stopped nor bus-off when the step began. A frame queued just as the controller leaves the bus is one of
     /// those that wait there.
     is_on_bus: bool,
+    has_ended: bool,
 }
 
 impl<'a, C: Controller, const FRAMES: usize, const STOP_BUFFER: bool>
@@ -378,7 +379,9 @@ impl<'a, C: Controller, const FRAMES: usize, const STOP_BUFFER: bool>
             let Some(entry) = place else {
                 continue;
             };
+            let was_open = entry.is_open();
             entry.refresh::<C>();
+            self.has_ended |= was_open && !entry.is_open();
             if !entry.is_open() && !entry.is_watched {
                 *place = None;
             }
@@ -395,6 +398,7 @@ impl<'a, C: Controller, const FRAMES: usize, const STOP_BUFFER: bool>
             places,
             is_dropping: false,
             is_on_bus,
+            has_ended: false,
         };
         fifo.cancel_again();
         fifo
@@ -412,7 +416,14 @@ impl<'a, C: Controller, const FRAMES: usize, const STOP_BUFFER: bool>
             places,
             is_dropping: false,
             is_on_bus,
+            has_ended: false,
         }
+    }
+
+    /// Whether this step read the outcome of a frame, which takes 5 registers for each one that waits. A frame is copied
+    /// in the next critical section then.
+    pub(super) const fn has_ended(&self) -> bool {
+        self.has_ended
     }
 
     /// Cancels the cancelled frames again that still have a request, so that no bus-off can bring one back.

@@ -412,3 +412,7 @@ incremental = true
 
 [profile.dev]
 debug = false
+
+# only tests use it: they simulate minutes of a full bus, bit by bit
+[profile.dev.package.ww_can_sim]
+opt-level = 2

@@ -718,6 +718,11 @@ mod node {
         /// Tells the node's rank in each group, before each [TimeMedium::poll_transmit]: it can change at any time.
         #[inline(always)]
         fn set_members(&mut self, _rank_of: impl Fn(GroupId) -> Option<u8>) {}
+
+        /// The node id by discovery changed, or may have: nothing goes out with another one from now on. Never called
+        /// without discovery.
+        #[inline(always)]
+        fn set_id(&mut self, _id: Option<NodeId>) {}
     }
 
     /// No part in the bus's time: the shared clock has its own source.
@@ -975,6 +980,7 @@ mod node {
                     // `due`. A staged value stays, it is the board's and not the id's. A deferred answer goes out from
                     // the new id, where its requester no longer expects it, or not at all without one.
                     self.node.forget_own();
+                    self.time.set_id(self.discovery.node());
                 }
                 if taken {
                     return None;
@@ -1123,8 +1129,11 @@ mod node {
                     mark,
                 });
             }
-            self.discovery
-                .poll_transmit(now, || (self.shared)(), tx, rx, out)
+            let sent = (self.discovery).poll_transmit(now, || (self.shared)(), tx, rx, out);
+            if D::SERVES && T::SERVES {
+                self.time.set_id(self.discovery.node());
+            }
+            sent
         }
     }
 

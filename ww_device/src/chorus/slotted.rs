@@ -2,10 +2,11 @@
 
 use core::time::Duration;
 
+use wire_weaver::shrink_wrap::UNib32;
 use ww_chorus::GroupId;
 use ww_chorus::discovery::Source;
 use ww_chorus::time::NodeTime;
-use ww_chorus::ww_chorus_api::UidHash;
+use ww_chorus::ww_chorus_api::{NodeId, UidHash};
 use ww_link::can::CanNodeId;
 
 use super::{BusReply, Chorus, Time, TimeMedium, TimeTx, Timing, sealed};
@@ -22,6 +23,9 @@ pub trait SlotTx<K>: TimeTx<K> {
 
     /// The node id frames go out from, `None` without one.
     fn slot_source(&mut self) -> Option<CanNodeId>;
+
+    /// The next published value is so old already, see [CanTx::set_age](crate::can::CanTx::set_age).
+    fn set_age(&mut self, age: Duration);
 }
 
 /// A server's part in the bus's time `T`, and the slots of its node: from `with_schedule`.
@@ -31,6 +35,8 @@ pub trait SlotTx<K>: TimeTx<K> {
 pub struct Slotted<T, const OWN: usize> {
     time: T,
     schedule: &'static Schedule<OWN>,
+    /// The node id by discovery, `None` for a node without discovery
+    id: Option<Option<NodeId>>,
     /// Of the ranks the slots were found with, `None` before the first time
     ranks: Option<u32>,
     /// When the next round of ordinary messages starts
@@ -79,6 +85,7 @@ impl<
         self.map_time(|time| Slotted {
             time,
             schedule,
+            id: None,
             ranks: None,
             due: Instant::from_micros(0),
             next: OWN,
@@ -139,6 +146,8 @@ impl<T: Time, const OWN: usize> Time for Slotted<T, OWN> {
 
     /// At least once in a period: the schedule doesn't wake the server when the node can't use its slots any more.
     fn wake(&self, now: Instant) -> Option<Instant> {
+        // the server waits after it sent everything
+        self.schedule.ordinary_done();
         let time = self.time.wake(now);
         let time = time.map(|at| self.schedule.sync_from(now, at));
         Some(time.map_or(self.due, |time| time.min(self.due)))
@@ -153,7 +162,14 @@ impl<T: Time, const OWN: usize> Time for Slotted<T, OWN> {
         if self.ranks != Some(ranks) {
             self.ranks = Some(ranks);
             self.schedule.set_ranks(rank_of);
+            // the slots have other numbers now
+            self.next = OWN;
         }
+    }
+
+    fn set_id(&mut self, id: Option<NodeId>) {
+        self.id = Some(id);
+        self.schedule.keep_node(|source| self.is_own(source));
     }
 }
 
@@ -167,7 +183,10 @@ impl<K, Tx: SlotTx<K>, T: TimeMedium<K, Tx>, const OWN: usize> TimeMedium<K, Tx>
         tx: &mut Tx,
         out: &'b mut [u8],
     ) -> Option<BusReply<'b, K>> {
-        self.schedule.set_node(tx.slot_source(), Tx::IS_FD);
+        self.schedule.ordinary_done();
+        // the medium has the old id until discovery sends
+        let source = tx.slot_source().filter(|source| self.is_own(*source));
+        self.schedule.set_node(source, Tx::IS_FD);
         if self.schedule.sync_from(now, now) == now
             && let Some(sync) = self.time.poll_transmit(now, uid_hash, tx, &mut *out)
         {
@@ -185,7 +204,10 @@ impl<K, Tx: SlotTx<K>, T: TimeMedium<K, Tx>, const OWN: usize> TimeMedium<K, Tx>
                 mark,
             });
         }
-        let len = self.ordinary(now, out)?;
+        // also after a message that was not sent
+        tx.set_age(Duration::ZERO);
+        let (len, age) = self.ordinary(now, out)?;
+        tx.set_age(age);
         Some(BusReply {
             to: Tx::every_node()?,
             priority: ORDINARY_MAX,
@@ -196,8 +218,14 @@ impl<K, Tx: SlotTx<K>, T: TimeMedium<K, Tx>, const OWN: usize> TimeMedium<K, Tx>
 }
 
 impl<T, const OWN: usize> Slotted<T, OWN> {
-    /// The next value to publish as an ordinary message, its length in `out`.
-    fn ordinary(&mut self, now: Instant, out: &mut [u8]) -> Option<usize> {
+    /// Whether the node still has the id `source`.
+    fn is_own(&self, source: CanNodeId) -> bool {
+        let source = NodeId(UNib32(u32::from(source.get())));
+        self.id.is_none_or(|id| id == Some(source))
+    }
+
+    /// The next value to publish as an ordinary message: the length of the message in `out`, and its age.
+    fn ordinary(&mut self, now: Instant, out: &mut [u8]) -> Option<(usize, Duration)> {
         if self.next >= OWN {
             if now < self.due {
                 return None;
@@ -210,10 +238,10 @@ impl<T, const OWN: usize> Slotted<T, OWN> {
             self.next = 0;
         }
         while self.next < OWN {
-            match self.schedule.ordinary(self.next, out) {
-                Ordinary::Message(len) => {
+            match self.schedule.ordinary(self.next, now, out) {
+                Ordinary::Message(len, age) => {
                     self.next += 1;
-                    return Some(len);
+                    return Some((len, age));
                 }
                 Ordinary::Nothing => self.next += 1,
                 Ordinary::Over => self.next = OWN,

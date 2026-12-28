@@ -12,11 +12,11 @@ use core::fmt;
 use core::marker::PhantomData;
 
 pub use exact_units::{Bytes, Micros};
+use wire_weaver::shrink_wrap::{BufWriter, Error, SerializeShrinkWrap, UNib32};
 pub use ww_can_schedule::{
     BitRate, BitRates, CLOCK_LIMIT, GroupIndex, ItemIndex, LATE_START, Layout, MemberIndex, Plan,
     Refusal, ResourceId, ScheduleTable, ScheduledItem, Slot, frame_time, message,
 };
-use wire_weaver::shrink_wrap::{BufWriter, Error, SerializeShrinkWrap, UNib32};
 use ww_chorus_api::{BusBitRates, GroupId, Rank, ScheduleHash};
 use ww_client_server::ResourceIndex;
 use ww_version::GlobalTypeId;
@@ -67,6 +67,29 @@ impl<T> SlotItem<T> {
     pub fn is(&self, item: &ScheduledItem<'_>) -> bool {
         self.item.trait_gid == item.trait_gid && self.item.path == item.path
     }
+
+    /// Writes what every message that publishes this property starts with into `out`, and returns its length: whole bytes,
+    /// the value follows.
+    ///
+    /// # Errors
+    ///
+    /// `out` is shorter.
+    pub fn write_head(&self, out: &mut [u8]) -> Result<usize, Error> {
+        let mut wr = BufWriter::new(out);
+        self.head(&mut wr)?;
+        Ok(wr.finish()?.len())
+    }
+
+    fn head(&self, wr: &mut BufWriter<'_>) -> Result<(), Error> {
+        let ids = self.item.path;
+        let mut path = [const { ResourceIndex::new(UNib32(0)) }; PATH_LEN_MAX];
+        for (index, id) in path.iter_mut().zip(ids) {
+            *index = ResourceIndex::new(UNib32(id.0));
+        }
+        // `new` checked the length
+        let path = path.get(..ids.len()).unwrap_or(&path);
+        wire::publish_head(wr, self.item.trait_gid, path)
+    }
 }
 
 impl<T: SerializeShrinkWrap> SlotItem<T> {
@@ -76,15 +99,8 @@ impl<T: SerializeShrinkWrap> SlotItem<T> {
     ///
     /// `out` is shorter than [Self::message_len], or `value` can't be written.
     pub fn write(&self, value: &T, out: &mut [u8]) -> Result<usize, Error> {
-        let ids = self.item.path;
-        let mut path = [const { ResourceIndex::new(UNib32(0)) }; PATH_LEN_MAX];
-        for (index, id) in path.iter_mut().zip(ids) {
-            *index = ResourceIndex::new(UNib32(id.0));
-        }
-        // `new` checked the length
-        let path = path.get(..ids.len()).unwrap_or(&path);
         let mut wr = BufWriter::new(out);
-        wire::publish_head(&mut wr, self.item.trait_gid, path)?;
+        self.head(&mut wr)?;
         wr.write(value)?;
         Ok(wr.finish()?.len())
     }

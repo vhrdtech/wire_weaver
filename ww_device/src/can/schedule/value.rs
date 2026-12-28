@@ -4,6 +4,7 @@ use core::cell::Cell;
 use core::future::poll_fn;
 use core::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use core::task::Poll;
+use core::time::Duration;
 
 use critical_section::Mutex;
 use embassy_sync::waitqueue::AtomicWaker;
@@ -11,6 +12,7 @@ use wire_weaver::shrink_wrap::SerializeShrinkWrap;
 use ww_chorus::schedule::{Micros, ScheduledItem, SlotItem};
 
 use crate::fmt::error;
+use crate::time::Instant;
 
 /// No task waits before the slot.
 const NO_LEAD: u32 = u32::MAX;
@@ -25,9 +27,13 @@ pub trait SlotValue: sealed::Sealed + Sync {
     #[doc(hidden)]
     fn is(&self, item: &ScheduledItem<'_>) -> bool;
 
-    /// Copies the message to the start of `out`. `None` without a value, or when its number is `sent`.
+    /// Copies the message to the start of `out`. `None` without a value that is `wanted`.
     #[doc(hidden)]
-    fn read(&self, sent: Option<u32>, out: &mut [u8]) -> Option<Message>;
+    fn read(&self, wanted: Wanted, out: &mut [u8]) -> Option<Message>;
+
+    /// Whether `message` publishes a value of the property.
+    #[doc(hidden)]
+    fn is_message(&self, message: &[u8]) -> bool;
 
     /// How long before the slot [ring](Self::ring) is wanted, `None` when nobody waits.
     #[doc(hidden)]
@@ -38,12 +44,29 @@ pub trait SlotValue: sealed::Sealed + Sync {
     fn ring(&self);
 }
 
+/// Which value [SlotValue::read] copies.
+#[doc(hidden)]
+#[derive(Copy, Clone)]
+pub enum Wanted {
+    /// The newest one, however old: `keep` in the schedule
+    Any,
+    /// Another one than the last, and not too old
+    New {
+        /// The number of the last one
+        sent: u32,
+        now: Instant,
+        age_max: Duration,
+    },
+}
+
 /// What [SlotValue::read] copied.
 #[doc(hidden)]
 pub struct Message {
     pub(super) len: usize,
     /// Of the value, never 0
     pub(super) number: u32,
+    /// How old the value is, 0 for [Wanted::Any]
+    pub(super) age: Duration,
 }
 
 /// The message that publishes the newest value.
@@ -53,6 +76,7 @@ struct Newest<const LEN: usize> {
     len: usize,
     /// Goes up with each value, 0 before the first one
     number: u32,
+    set_at: Instant,
 }
 
 /// The newest value of a property that has a slot in the schedule, a `static` of the firmware.
@@ -63,16 +87,20 @@ struct Newest<const LEN: usize> {
 /// ```ignore
 /// static ANGLE: Slot<Angle> = Slot::new(JointBoard::SLOT_JOINT_ANGLE);
 /// // any task or interrupt
-/// ANGLE.set(angle);
+/// ANGLE.set(angle, clock.now());
 /// // or measured just in time
 /// loop {
 ///     ANGLE.before(Micros::new(300)).await;
-///     ANGLE.set(encoder.read());
+///     ANGLE.set(encoder.read(), clock.now());
 /// }
 /// ```
 ///
-/// Each value goes out once in each slot the node has for the property. A slot without a new value stays empty, or
-/// repeats the last one with `keep` in the schedule.
+/// Each value goes out once in each slot the node has for the property. A slot without a new value stays empty. A value
+/// that is older than one period when its slot starts is not sent any more: a sensor that failed looks like one, also
+/// when slots were skipped.
+///
+/// With `keep` in the schedule, the slot repeats the last value on purpose. It has no maximum age then: put the time of
+/// the measurement or a state into the value when receivers have to know.
 pub struct Slot<T, const LEN: usize = 8> {
     item: SlotItem<T>,
     newest: Mutex<Cell<Newest<LEN>>>,
@@ -99,6 +127,7 @@ impl<T, const LEN: usize> Slot<T, LEN> {
                 bytes: [0; LEN],
                 len: 0,
                 number: 0,
+                set_at: Instant::from_micros(0),
             })),
             lead: AtomicU32::new(NO_LEAD),
             is_near: AtomicBool::new(false),
@@ -129,7 +158,9 @@ impl<T, const LEN: usize> Slot<T, LEN> {
 
 impl<T: SerializeShrinkWrap, const LEN: usize> Slot<T, LEN> {
     /// The value for the next slot, in place of one that was not sent yet. From any task or interrupt.
-    pub fn set(&self, value: T) {
+    ///
+    /// Its age counts from `measured`, on the server's [Clock](crate::Clock).
+    pub fn set(&self, value: T, measured: Instant) {
         let mut bytes = [0; LEN];
         let len = match self.item.write(&value, &mut bytes) {
             Ok(len) if len == self.item.message_len() => len,
@@ -143,7 +174,12 @@ impl<T: SerializeShrinkWrap, const LEN: usize> Slot<T, LEN> {
         critical_section::with(|cs| {
             let newest = self.newest.borrow(cs);
             let number = newest.get().number.wrapping_add(1).max(1);
-            newest.set(Newest { bytes, len, number });
+            newest.set(Newest {
+                bytes,
+                len,
+                number,
+                set_at: measured,
+            });
         });
     }
 }
@@ -155,17 +191,36 @@ impl<T, const LEN: usize> SlotValue for Slot<T, LEN> {
         self.item.is(item)
     }
 
-    fn read(&self, sent: Option<u32>, out: &mut [u8]) -> Option<Message> {
+    fn read(&self, wanted: Wanted, out: &mut [u8]) -> Option<Message> {
         let newest = critical_section::with(|cs| self.newest.borrow(cs).get());
-        if newest.number == 0 || sent == Some(newest.number) {
+        if newest.number == 0 {
             return None;
         }
+        let age = match wanted {
+            Wanted::Any => Duration::ZERO,
+            Wanted::New { sent, now, age_max } => {
+                let age = now.saturating_duration_since(newest.set_at);
+                if sent == newest.number || age > age_max {
+                    return None;
+                }
+                age
+            }
+        };
         let message = newest.bytes.get(..newest.len)?;
         out.get_mut(..newest.len)?.copy_from_slice(message);
         Some(Message {
             len: newest.len,
             number: newest.number,
+            age,
         })
+    }
+
+    fn is_message(&self, message: &[u8]) -> bool {
+        // the head of a message is shorter than the message
+        let mut head = [0; LEN];
+        let len = self.item.write_head(&mut head).ok();
+        let head = len.and_then(|len| head.get(..len));
+        head.is_some_and(|head| message.starts_with(head))
     }
 
     fn lead(&self) -> Option<Micros<u32>> {

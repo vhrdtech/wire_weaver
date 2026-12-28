@@ -86,7 +86,8 @@ Each part is counted with the longest time its frames can take, with every stuff
 * a value has no fixed size, or doesn't fit into one frame;
 * an item is not a property that nodes publish, is listed twice, or names a role instead of a group.
 
-A value that the firmware did not renew since the last cycle is not sent. `keep leg.angle` sends it again instead.
+A value that the firmware did not renew since the last cycle is not sent. `keep leg.angle` sends it again instead, and
+then the value has no maximum age.
 
 `ww_chorus::schedule::hash` gives a hash of the table, `ScheduleHash`. Two nodes with the same hash have the same slots.
 The table and its checks are in `ww_can_schedule`.
@@ -107,9 +108,13 @@ move it. The feature `schedule` of `ww_device` has the parts, and a firmware mak
 compile. The server gets the schedule with `with_schedule`, after `with_time`, and the clock is the same `SlotClock` in
 both.
 
-`ANGLE.set(angle)` gives the value for the next slot, from any task or interrupt. The newest value wins. To measure
-just in time, a task waits with `ANGLE.before(Micros::new(300)).await` until 300 µs before the slot, and sets the value
-then.
+`ANGLE.set(angle, clock.now())` gives the value for the next slot, from any task or interrupt, with the time of its
+measurement. The newest value wins. To measure just in time, a task waits with
+`ANGLE.before(Micros::new(300)).await` until 300 µs before the slot, and sets the value then.
+
+A value older than one period plus the late start of its slot is not sent, neither in a slot nor as an ordinary message.
+So a value from before a sensor failed does not go out later as a new one. With `keep` an old value is repeated on
+purpose: put the time of the measurement or a state into the value when receivers have to know its age.
 
 Two parts depend on the chip. `SlotTimer` is one channel of a hardware timer: it tells the time and sets the next wake-up.
 `CanHold` is the CAN driver's part, which [holds ordinary frames back](../transport/can.md#holding-frames-back-for-a-schedule).
@@ -126,7 +131,12 @@ ordinary messages, once in each period. `Schedule::sending` tells which of the t
 * the node has no node id, or more slots than its `Schedule` has room for.
 
 The clock's bound also covers a change of the time leader. When the new leader has another time, all nodes leave their
-slots until they have followed it.
+slots until they have followed it. A leader that restarts among running nodes also waits for them before it uses its slots.
+
+Receivers never see an older value of a property after a newer one. When a node changes to its slots, it drops the ordinary
+messages of scheduled properties that still wait in the controller. A dropped value is not sent again. All other messages stay.
+
+A node that loses its node id stops its slots in the same step. Only a frame that the controller already has can still go out.
 
 The node that gives the bus its time queues no sync from shortly before a hold until the end of the block. A sync that still waits
 in the controller by then goes out during the hold.
@@ -138,8 +148,8 @@ skipped. A slot is skipped when the interrupt comes after the end of the block.
 
 On a bus where every node keeps to the schedule, a slot's frame starts at most 20 µs before and 52 µs after its time in the
 table: 20 µs of clock error, and 32 µs for a late interrupt. A frame that is sent again after an error can delay the
-slots behind it in the same block. A node without the schedule keeps to no hold, so one of its frames may be on the wire when a slot
-starts. At 500 kbit/s and 2 Mbit/s that is up to 452 µs more.
+slots behind it in the same block. A node without the schedule keeps to no hold, and neither does one that doesn't use its slots at the
+moment. One of its frames may be on the wire when a slot starts: at 500 kbit/s and 2 Mbit/s that is up to 452 µs more.
 
 ## Messages
 

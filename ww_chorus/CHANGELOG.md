@@ -20,6 +20,7 @@
 - `time::BoundedClock`: a shared clock that tells how far it may be from the bus's time (CBUS-23).
 - `BusClock` has `lead` and `doubt`, which tell a clock about a change of the time leader; both do nothing by default (CBUS-23).
 - `schedule::SlotItem`: a property with a slot; it writes the message that publishes a value (CBUS-23).
+- `schedule::SlotItem::write_head` writes the first bytes of a publication, which tell its property (CBUS-23).
 - `schedule`: the table of a bus schedule, with the slots of a group member and its hash (CBUS-23).
 - `is_publication` tells a publication from every other bus message by its first bits (TR-54).
 - `time::SYNC_PRIORITY`: the sync goes out at priority 6, was 7; nodes take it at any, so versions mix (CBUS-5).
@@ -29,6 +30,7 @@
 
 ### Fixes
 
+- `time::BoundedClock`: a leader that restarts with another time stays out of its slots until the others follow (CBUS-23).
 - A time leader of a minute waits `HOLD` again also after a takeover from a silent leader (STD-51).
 - A leader whose sync line or PC went gives the bus to a better clock after `HOLDOVER`: `TimeSource::Free` (STD-51).
 - A PC that comes back steers the bus again through a node that followed it: `Steer::quality` (STD-51).

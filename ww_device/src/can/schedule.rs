@@ -17,7 +17,7 @@
 //!     .with_time(time, &CLOCK)
 //!     .with_schedule(&SCHEDULE);
 //! // any task, or an interrupt
-//! ANGLE.set(encoder.read());
+//! ANGLE.set(encoder.read(), clock.now());
 //! ```
 //!
 //! - [Slot]: the newest value of a property. [Slot::before] wakes a task shortly before the slot, to measure then.
@@ -31,6 +31,10 @@
 //! needs it. Otherwise the server publishes the same values as ordinary messages, once in each period.
 //! [Schedule::sending] tells which of the two it is, and why. It changes at the start of a cycle.
 //!
+//! No receiver gets an older value of a property after a newer one. An ordinary message with a value that still waits
+//! when the slots begin is dropped, as the slot has the newest one. While the server is handing such a message to the
+//! driver, the slots wait for a later cycle, and those before it in the driver are dropped to make room for it.
+//!
 //! # The time sync
 //!
 //! The node that gives the bus its time queues no sync from shortly before a hold until the block is over. One that still
@@ -43,6 +47,7 @@
 
 use core::cell::RefCell;
 use core::fmt;
+use core::time::Duration;
 
 use critical_section::Mutex;
 use ww_chorus::schedule::{
@@ -57,7 +62,7 @@ use ww_link::Kind;
 use ww_link::can::{ALL, CanId, CanNodeId, FD_FRAME_LEN, SourceId};
 use ww_link::{CanForm, OutOfBand};
 
-use super::hold::SLOT_PRIORITY;
+use super::hold::{ORDINARY_MAX, SLOT_PRIORITY, TxFrame};
 use super::{BlockingCanTx, CanSink, CanTx, UrgentEvents};
 use crate::chorus::SlotTx;
 use crate::fmt::{info, warn};
@@ -66,6 +71,7 @@ use crate::time::Instant;
 pub use super::hold::CanHold;
 pub use clock::SlotClock;
 pub use interrupt::{SlotInterrupt, SlotTimer};
+use value::{Message, Wanted};
 pub use value::{Slot, SlotValue};
 
 mod clock;
@@ -101,7 +107,8 @@ pub enum Sending {
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum Cause {
-    /// The timer interrupt has not run yet, or the shared clock came, went or jumped: the next cycle decides.
+    /// The timer interrupt has not run yet, the shared clock came, went or jumped, or the server is still handing an
+    /// ordinary message with a value to the driver: a later cycle decides.
     Waiting,
     /// Nobody called [Schedule::set_bus].
     BusUnknown,
@@ -148,9 +155,10 @@ pub struct SlotStats {
     pub sent: Count<units::Frame, u32>,
     /// Those among them that came later than [LATE_START] after the start of the slot.
     pub late: Count<units::Frame, u32>,
-    /// Left empty: there was no new value.
+    /// Left empty: there was no new value, or it was older than one period.
     pub empty: Count<units::Frame, u32>,
-    /// Not sent, because the interrupt came after the end of the block or the node lost its id or clock in it.
+    /// Not sent, because the interrupt came after the end of the block, or the node lost its id or clock or changed its
+    /// groups in it.
     pub skipped: Count<units::Frame, u32>,
 }
 
@@ -218,7 +226,23 @@ struct State<const OWN: usize> {
     sending: Sending,
     /// The shared time when the current cycle started, in µs
     cycle_start: u64,
+    /// `own` changed in this cycle: it counts from the next one on, so that no value goes out twice in a cycle
+    is_own_new: bool,
+    ordinary: OrdinaryState,
     stats: SlotStats,
+}
+
+/// What became of the values in ordinary messages.
+#[derive(Copy, Clone)]
+struct OrdinaryState {
+    /// The server has one that it didn't hand to the driver yet
+    is_in_hand: bool,
+    /// The driver got some since the last time that it dropped those that wait
+    may_wait: bool,
+    /// Only one in hand keeps the node from its slots: no further ones
+    is_over: bool,
+    /// None before this time: the slots of a cycle that was broken off have sent them
+    from: Instant,
 }
 
 /// The slots of a node, a `static` of the firmware: the server, the timer interrupt and the firmware's tasks share it.
@@ -234,8 +258,8 @@ pub struct Schedule<const OWN: usize = OWN_DEFAULT> {
 
 /// What [Schedule::ordinary] found.
 pub(crate) enum Ordinary {
-    /// A message of this length is to be sent.
-    Message(usize),
+    /// A message of this length is to be sent, with a value of this age.
+    Message(usize, Duration),
     /// Nothing new for this slot.
     Nothing,
     /// There is no such slot, or the node sends in its slots.
@@ -273,6 +297,13 @@ impl<const OWN: usize> Schedule<OWN> {
                 },
                 sending: Sending::Ordinary(Cause::Waiting),
                 cycle_start: 0,
+                is_own_new: false,
+                ordinary: OrdinaryState {
+                    is_in_hand: false,
+                    may_wait: false,
+                    is_over: false,
+                    from: Instant::from_micros(0),
+                },
                 stats: SlotStats::NEW,
             })),
         }
@@ -345,6 +376,19 @@ impl<const OWN: usize> Schedule<OWN> {
         });
     }
 
+    /// The node has another id than `source`, or none: no slot goes out with it from now on.
+    pub(crate) fn keep_node(&self, is_own: impl Fn(CanNodeId) -> bool) {
+        self.with(|state| state.facts.source = state.facts.source.filter(|source| is_own(*source)));
+    }
+
+    /// The server handed the last message of [Self::ordinary] to the driver, or gave it up.
+    pub(crate) fn ordinary_done(&self) {
+        self.with(|state| {
+            let ordinary = &mut state.ordinary;
+            ordinary.may_wait |= core::mem::take(&mut ordinary.is_in_hand);
+        });
+    }
+
     /// The groups with a slot in the table, each once or more often.
     pub(crate) fn groups(&self) -> impl Iterator<Item = GroupId> {
         self.table.items.iter().flat_map(|item| {
@@ -381,6 +425,13 @@ impl<const OWN: usize> Schedule<OWN> {
             });
         }
         self.with(|state| {
+            // the values that went out don't go out again
+            for new in own.iter_mut().flatten() {
+                let before = state.own.iter().flatten();
+                let same = before.filter(|before| before.value == new.value);
+                new.sent = same.map(|before| before.sent).max().unwrap_or_default();
+            }
+            state.is_own_new = true;
             state.own = own;
             state.facts.has_too_many = has_too_many;
         });
@@ -391,29 +442,82 @@ impl<const OWN: usize> Schedule<OWN> {
         self.table.every
     }
 
-    /// The message that publishes the value of own slot `n` outside the slots, written into `out`.
-    pub(crate) fn ordinary(&self, n: usize, out: &mut [u8]) -> Ordinary {
+    /// The message that publishes the value of own slot `n` outside the slots, written into `out`. Call
+    /// [Self::ordinary_done] once it was sent.
+    pub(crate) fn ordinary(&self, n: usize, now: Instant, out: &mut [u8]) -> Ordinary {
         let message = self.with(|state| {
-            if state.sending == Sending::Slots || state.facts.source.is_none() {
+            let is_over = state.sending == Sending::Slots || state.ordinary.is_over;
+            if is_over || state.facts.source.is_none() || now < state.ordinary.from {
                 return None;
             }
             let own = state.own.get_mut(n)?.as_mut()?;
-            Some(self.read(own, out))
+            let message = self.read(own, now, Micros::new(0), out);
+            if message.is_some() {
+                state.ordinary.is_in_hand = true;
+            }
+            Some(message)
         });
         match message.flatten() {
             None => Ordinary::Over,
             Some(None) => Ordinary::Nothing,
-            Some(Some(len)) => Ordinary::Message(len),
+            Some(Some(message)) => Ordinary::Message(message.len, message.age),
         }
     }
 
-    /// The message for `own`, `None` without a new value.
-    fn read(&self, own: &mut Own, out: &mut [u8]) -> Option<usize> {
-        let sent = (!own.item.keep).then_some(own.sent);
+    /// The message for `own` at `now`, `late` after its slot started. `None` without a new value.
+    fn read(
+        &self,
+        own: &mut Own,
+        now: Instant,
+        late: Micros<u32>,
+        out: &mut [u8],
+    ) -> Option<Message> {
+        let age_max = u64::from(self.table.every.get()) + u64::from(late.get());
+        let wanted = match own.item.keep {
+            true => Wanted::Any,
+            false => Wanted::New {
+                sent: own.sent,
+                now,
+                age_max: Duration::from_micros(age_max),
+            },
+        };
         let value = self.values.get(usize::from(own.value))?;
-        let message = value.read(sent, out)?;
+        let message = value.read(wanted, out)?;
         own.sent = message.number;
-        Some(message.len)
+        Some(message)
+    }
+
+    /// Whether only a message that the server has in hand keeps the node from its slots.
+    fn waits_for_server(&self) -> bool {
+        let waits = self.with(|state| state.ordinary.is_over && state.ordinary.is_in_hand);
+        waits.unwrap_or_default()
+    }
+
+    /// Whether the driver may still have ordinary messages with values. Then they are to be dropped.
+    fn take_waiting(&self) -> bool {
+        let waits = self.with(|state| core::mem::replace(&mut state.ordinary.may_wait, false));
+        waits.unwrap_or_default()
+    }
+
+    /// Whether `frame` is an ordinary message with a value of one of the [Slot]s. The server gives each a frame of its own.
+    fn is_ordinary(&self, frame: TxFrame<'_>) -> bool {
+        let is_value = CanId::from_raw(frame.id).is_some_and(|id| {
+            id.priority == ORDINARY_MAX
+                && id.destination == ALL
+                && id.head.kind == MessageKind::Full
+                && id.head.channel == Kind::Data1 as u8
+        });
+        let rates = self.table.at_least;
+        let mut items = self.table.items.iter();
+        is_value
+            && items.any(|item| {
+                let message_len = usize::from(item.message_len.get());
+                let (_, head_len) = message::frame_head(message_len, rates);
+                let is_long = message::frame_len(message_len, rates) == Some(frame.data.len());
+                let message = frame.data.get(head_len..).unwrap_or_default();
+                let mut values = self.values.iter().filter(|value| value.is(item));
+                is_long && values.any(|value| value.is_message(message))
+            })
     }
 
     /// The earliest time from `at` on, on the server's clock, at which a time sync may be queued: not shortly before a
@@ -437,7 +541,7 @@ impl<const OWN: usize> Schedule<OWN> {
         } else {
             0
         };
-        at + core::time::Duration::from_micros(wait.into())
+        at + Duration::from_micros(wait.into())
     }
 
     /// Decides how the node sends in the cycle that starts at `start` on the clock of `reading`.
@@ -449,8 +553,11 @@ impl<const OWN: usize> Schedule<OWN> {
                 (None, Some(reading)) if reading.bound > CLOCK_LIMIT => {
                     Sending::Ordinary(Cause::ClockOff)
                 }
+                (None, Some(_)) if state.ordinary.is_in_hand => Sending::Ordinary(Cause::Waiting),
                 (None, Some(_)) => Sending::Slots,
             };
+            state.ordinary.is_over = sending == Sending::Ordinary(Cause::Waiting);
+            state.is_own_new = false;
             let before = core::mem::replace(&mut state.sending, sending);
             state.cycle_start = start;
             (sending, before != sending)
@@ -465,15 +572,27 @@ impl<const OWN: usize> Schedule<OWN> {
         sending
     }
 
-    /// The shared clock jumped, or went: the current cycle is over.
-    fn leave(&self) {
-        self.with(|state| state.sending = Sending::Ordinary(Cause::Waiting));
+    /// The shared clock jumped, or went: the current cycle is over, which would have lasted until `end`.
+    fn leave(&self, end: Instant) {
+        self.with(|state| {
+            if state.sending == Sending::Slots {
+                state.ordinary.from = end;
+            }
+            state.ordinary.is_over = false;
+            state.sending = Sending::Ordinary(Cause::Waiting);
+        });
     }
 
-    /// The frame for own slot `n`, in `data`, which is all zeros. `late` is how long the slot has lasted.
-    fn fill(&self, n: usize, late: Micros<u32>, data: &mut [u8; FD_FRAME_LEN]) -> Option<Filled> {
+    /// The frame for own slot `n` at `now`, in `data`, which is all zeros. `late` is how long the slot has lasted.
+    fn fill(
+        &self,
+        n: usize,
+        now: Instant,
+        late: Micros<u32>,
+        data: &mut [u8; FD_FRAME_LEN],
+    ) -> Option<Filled> {
         self.with(|state| {
-            let Some(source) = state.facts.source else {
+            let Some(source) = state.facts.source.filter(|_| !state.is_own_new) else {
                 add(&mut state.stats.skipped, 1);
                 return None;
             };
@@ -482,7 +601,7 @@ impl<const OWN: usize> Schedule<OWN> {
             let message_len = usize::from(own.item.message_len.get());
             let (head, head_len) = message::frame_head(message_len, rates);
             let (in_front, body) = data.split_at_mut_checked(head_len)?;
-            if self.read(own, body).is_none() {
+            if self.read(own, now, late, body).is_none() {
                 add(&mut state.stats.empty, 1);
                 return None;
             }
@@ -551,6 +670,10 @@ impl<D: BlockingCanTx, F: CanForm, U: UrgentEvents> SlotTx<SourceId> for CanSink
     fn slot_source(&mut self) -> Option<CanNodeId> {
         node_of(self.source())
     }
+
+    fn set_age(&mut self, age: Duration) {
+        self.driver_mut().set_age(age);
+    }
 }
 
 impl<
@@ -566,6 +689,10 @@ impl<
 
     fn slot_source(&mut self) -> Option<CanNodeId> {
         node_of(self.sink_mut().source())
+    }
+
+    fn set_age(&mut self, age: Duration) {
+        self.sink_mut().driver_mut().set_age(age);
     }
 }
 

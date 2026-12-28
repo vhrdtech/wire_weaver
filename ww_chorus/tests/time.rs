@@ -967,3 +967,25 @@ fn the_bounds_hold_when_a_follower_carries_the_time_on() {
     assert_eq!(bus.leaders(), [2]);
     assert!(settled <= 20, "{settled} µs is too far for slots");
 }
+
+#[test]
+fn the_bounds_hold_when_the_leader_restarts_with_another_time() {
+    let mut bus = Bus::new(vec![
+        Board::new(1, 50).with_time(TimeSource::Host, 0),
+        Board::new(2, -50)
+            .with_uid(2)
+            .with_leadership(Leadership::Never),
+        Board::new(3, 20)
+            .with_uid(3)
+            .with_leadership(Leadership::Never),
+    ]);
+    let settled = check_bounds(&mut bus, 8).expect("all have the time");
+    assert!(settled <= 20, "{settled} µs is too far for slots");
+    // no other node takes over: it hears no sync, and its host tells another time than the one it gave the others
+    let leader = &mut bus.boards[0];
+    leader.time = NodeTime::new(PERIOD);
+    leader.set_time(TimeSource::Host, 100);
+    let settled = check_bounds(&mut bus, 20).expect("all have the time");
+    assert_eq!(bus.leaders(), [1]);
+    assert!(settled <= 20, "{settled} µs is too far for slots");
+}

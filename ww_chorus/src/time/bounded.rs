@@ -3,14 +3,11 @@
 use ww_si::origins::{DeviceMicros, UnixMicros};
 use ww_si::{Micros, Ppb};
 
-use super::slew::{PPB, SLEW, STEP_FROM, SlewClock};
+use super::slew::SlewClock;
 use super::{Steer, TimeSource};
 
 /// A step of a leader's own clock up to here is within what the other nodes can't tell from the scatter of its syncs.
 const SMALL_STEP: Micros<u32> = Micros::new(5);
-
-/// How much local time it takes to slew by 1 µs, in µs.
-const SLEW_TIME: u64 = (PPB / SLEW.get() as i64) as u64;
 
 /// The time in µs in which a crystal whose rate was measured seconds ago gets off by 1 µs at most.
 const DRIFT: u32 = 1_000_000;
@@ -23,17 +20,14 @@ pub struct Lead {
     pub off: Micros<u32>,
     /// From when on it sends its line.
     pub since: DeviceMicros<u64>,
-    /// How long until they have learned it. Then they slew to it.
+    /// How long until they have learned it. From then on each counts in its own bound how far it still has to slew.
     pub follow: Micros<u32>,
 }
 
 impl Lead {
-    /// Whether some nodes may not have arrived at the line by `local`.
+    /// Whether some nodes may not know of the line yet at `local`.
     fn is_settling(&self, local: DeviceMicros<u64>) -> bool {
-        // a clock that is farther off steps
-        let slews = u64::from(self.off.get().min(STEP_FROM.get())) * SLEW_TIME;
-        let until = self.since.raw() + u64::from(self.follow.get()) + slews;
-        local.raw() < until
+        local.raw() < self.since.raw() + u64::from(self.follow.get())
     }
 }
 
@@ -250,9 +244,9 @@ mod tests {
         };
         clock.lead(Some(lead));
         assert_eq!(bound(&clock, 1_000), Some(100));
-        // 100 µs take the others 20 ms
-        assert_eq!(bound(&clock, 2_020_999), Some(100));
-        assert_eq!(bound(&clock, 2_021_000), Some(0));
+        // the others know the line then, and their own bounds count the rest
+        assert_eq!(bound(&clock, 2_000_999), Some(100));
+        assert_eq!(bound(&clock, 2_001_000), Some(0));
         // it leads on when its line went
         assert_eq!(clock.source(at(20_000_000)), Some(TimeSource::Free));
         assert_eq!(bound(&clock, 20_000_000), Some(0));
@@ -274,8 +268,8 @@ mod tests {
         clock.steer_from(TimeSource::Line, point(7_000_000, 1_005));
         // its own slew is over after 200 ms
         assert_eq!(bound(&clock, 7_200_000), Some(1_000));
-        assert_eq!(bound(&clock, 9_199_999), Some(1_000));
-        assert_eq!(bound(&clock, 9_200_000), Some(0));
+        assert_eq!(bound(&clock, 8_999_999), Some(1_000));
+        assert_eq!(bound(&clock, 9_000_000), Some(0));
     }
 
     #[test]

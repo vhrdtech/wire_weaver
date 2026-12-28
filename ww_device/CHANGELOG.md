@@ -28,6 +28,9 @@
 - A stop sent again after one bus delivered it is a new one, and no other bus gives it up (TR-53).
 - `can::age::MaxAge`: a `Hold` drops published values older than a limit; `CanTx::send_frame` tells them apart (TR-54).
 - Feature `schedule`: `can::schedule` sends a node's values in the slots of its bus's schedule, from a timer interrupt (CBUS-23).
+- `can::schedule::Slot::set` takes the time of the measurement; a value older than a period is not sent (CBUS-23).
+- A node that changes to its slots drops waiting ordinary messages of scheduled properties: no older value follows (CBUS-23).
+- A change of a node's ranks sends no value again, and a lost node id stops its slots at once (CBUS-23).
 - `with_schedule` on both servers: without a good clock a node publishes the same values as ordinary messages (CBUS-23).
 - `CanQueue::has_only_dropped`: values dropped on all buses of a `RedundantCan` no longer hold up the next frame (TR-54).
 - `CanTx::set_age`: how old the next published value is already, for `can::age::MaxAge` (TR-54).

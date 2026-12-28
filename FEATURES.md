@@ -1912,14 +1912,14 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   block of slots and returns them after it: hold, prepare, start, close and release (`ww_device::can::hold`), one frame
   per critical section, on any number of buses. The simulated bus has it as `ww_can_sim::HoldDriver`, the STM32G0 and H7
   as `wire_weaver_can_mcan::McanHold`.
-  On both chips the TX FIFO is empty after a cancellation, also in bus-off (`mcu/wire_weaver_can_mcan/hil`). Missing: a run
-  of the hold on a board (`hil_slots` beside it is written for that), and the flash cost.
+  On both chips the TX FIFO is empty after a cancellation, also in bus-off (`mcu/wire_weaver_can_mcan/hil`). `hil_slots`
+  beside it ran the hold on an STM32G0B1 and an STM32H725, on one and two buses. Missing: the flash cost.
   See [Holding frames back](docs/transport/can.md#holding-frames-back-for-a-schedule).
 - 🚧 **TR-52 Stops in an interrupt** — A frame of priority 7 calls a function of the firmware in an interrupt of its own,
   without waiting for the server, and then goes on to the server as any request. Repeats and the copies of redundant
   buses don't call it again. `wire_weaver_can_mcan::StopReceiver` on the STM32G0 and H7; firmware without it keeps its
   filters and code. Limits: a critical section delays the function, and a node must run a version whose time sync is at
-  priority 6. Missing: a run on a board with the measured delay, and the flash cost. See
+  priority 6. [Measured](docs/transport/time_triggered.md#measured-on-boards) on both. Missing: the flash cost. See
   [Stops](docs/transport/can_stop.md), `examples_mcu/nucleo_g0b1re/src/bin/can_blinky.rs`.
 - 🚧 **TR-53 A stop before the node's own frames** — One frame of level 7 passes all that its node has waiting, with or
   without a schedule, also from an interrupt. A copy is kept until it is acknowledged, over a reset and a bus-off
@@ -2113,8 +2113,9 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   three buses. `wire_weaver_can_mcan::McanSlotTimer` is the timer on an STM32. `ww bus schedule`,
   `ww_chorus_api::SlotSchedule` and `ww bus budget` show the cycle, the counts and the load; tests:
   `tests/can_schedule_tools`, [book](docs/transport/time_triggered.md). Limit: on redundant buses a receiver without the
-  schedule or without any clock may take a copy that a block held back for a new frame. Missing: a run on a board
-  (`mcu/wire_weaver_can_mcan/hil_slots` is written for it), loading a table at run time.
+  schedule or without any clock may take a copy that a block held back for a new frame. Measured on an
+  STM32G0B1 and an STM32H725 with one and two buses (`mcu/wire_weaver_can_mcan/hil_slots`). Missing: loading a table at
+  run time.
   [Docs](docs/api/chorus.md#a-schedule-of-slots).
 
 ## Introspection (`ww_self`, `INT`)

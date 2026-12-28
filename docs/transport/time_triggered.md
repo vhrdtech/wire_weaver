@@ -185,6 +185,11 @@ and the slots after it in the block wait. Up to 0.5 ms late were slots while the
 sent ordinary frames. In a run without stops, with both boards in their slots, nearly all slots started 0 to 4 µs after
 their time, and the latest one 102 µs.
 
+On two redundant buses, the first copy of a slot started 0 to 4 µs after its time for 90 % of the slots of the STM32G0B1
+and 94 % of those of the STM32H725. The second bus starts the frame later, by 10 to 25 µs, as one interrupt serves both.
+The STM32G0B1 needed a lead of 400 µs with two buses (`SlotInterrupt::with_lead`). In a run of an hour the first bus was
+shorted five times for 30 to 80 ms: the second bus carried every slot of that time, and no stop was lost.
+
 A stop reached the function of the other board after these times, which include the 147 µs of the stop's frame at
 500 kbit/s and 2 Mbit/s:
 

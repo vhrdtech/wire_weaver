@@ -629,6 +629,13 @@ impl<M: RawMutex, T: CanQueue, C: Clock, const BUSES: usize, P: MaybeOwn<BUSES>,
         }
     }
 
+    /// Calls `step` for the driver of each bus, with the lock taken for each by itself.
+    fn on_each(&self, mut step: impl FnMut(&mut T)) {
+        for bus in 0..BUSES {
+            self.with(|shared| step(&mut shared.drivers[bus]));
+        }
+    }
+
     fn with<Y>(&self, f: impl FnOnce(&mut Shared<T, BUSES, S>) -> Y) -> Y {
         self.shared.lock(|shared| f(&mut shared.borrow_mut()))
     }
@@ -847,7 +854,7 @@ impl<
     /// True when each bus has it. After a false one, the same call again leaves out those that do.
     fn send_stop(&mut self, frame: TxFrame<'_>) -> bool {
         let now = self.clock.now();
-        self.with(|shared| {
+        let is_sent = self.with(|shared| {
             // tells each bus what the others delivered: the same stop after that is a new one
             shared.limit_stops(now);
             shared.may_have_stop = true;
@@ -873,7 +880,9 @@ impl<
             });
             shared.look_soon(now);
             is_sent
-        })
+        });
+        self.move_all();
+        is_sent
     }
 
     fn stop(&mut self) -> StopState {
@@ -893,11 +902,32 @@ impl<
             shared.drivers.iter_mut().for_each(T::drop_stop);
             shared.slots.drop_stop();
         });
+        self.move_all();
     }
 }
 
-/// The interrupt of a schedule: each step is done on every bus, under one lock. The frame of a slot has one identifier on
-/// all of them. See [slots].
+impl<
+    M: InterruptMutex,
+    T: CanQueue + CanStop,
+    C: Clock,
+    const BUSES: usize,
+    P: MaybeOwn<BUSES>,
+    S: MaybeSlots,
+> RedundantCan<M, T, C, BUSES, P, S>
+{
+    /// Lets every driver do what a stop left to do, one frame for each bus in turn: none waits until another one is done.
+    fn move_all(&self) {
+        let mut is_more = true;
+        while is_more {
+            is_more = false;
+            self.on_each(|driver| is_more |= driver.move_one());
+        }
+    }
+}
+
+/// The interrupt of a schedule: each step is done on every bus, with the lock taken for each bus by itself, so that a stop
+/// may come in between. Only the start of a slot is one lock for all. The frame of a slot has one identifier on all of
+/// them. See [slots].
 ///
 /// It needs [RedundantCan::with_slots], drivers that hold their frames, and a mutex that an interrupt may lock.
 ///
@@ -932,12 +962,14 @@ impl<M: InterruptMutex, T: CanQueue + CanHold, C: Clock, const BUSES: usize, P: 
 {
     const BUSES: usize = BUSES;
 
+    fn go_on(&mut self) -> bool {
+        (0..BUSES).any(|bus| self.with(|shared| shared.drivers[bus].go_on()))
+    }
+
     fn hold(&mut self) {
         let now = self.clock.now();
-        self.with(|shared| {
-            shared.slots.stop_time(now);
-            shared.drivers.iter_mut().for_each(T::hold);
-        });
+        self.with(|shared| shared.slots.stop_time(now));
+        self.on_each(T::hold);
     }
 
     fn block_starts(&mut self) {
@@ -950,14 +982,34 @@ impl<M: InterruptMutex, T: CanQueue + CanHold, C: Clock, const BUSES: usize, P: 
         self.with(|shared| shared.slots.start_time(now));
     }
 
-    fn drop_held(&mut self, mut is: impl FnMut(TxFrame<'_>) -> bool) {
-        self.with(|shared| {
-            for (bus, driver) in shared.drivers.iter_mut().enumerate() {
-                driver.drop_held(&mut is);
+    fn drop_held(&mut self, mut is: impl FnMut(TxFrame<'_>) -> bool) -> bool {
+        (0..BUSES).any(|bus| {
+            self.with(|shared| {
+                let driver = &mut shared.drivers[bus];
+                let was_one = driver.drop_held(&mut is);
                 if driver.has_only_dropped() {
                     shared.sender.given_up(bus);
                 }
-            }
+                was_one
+            })
+        })
+    }
+
+    /// On every bus. No sync gets a transfer count from here to the start.
+    fn prepare_slot(&mut self, frame: TxFrame<'_>) {
+        let id = self.with(|shared| shared.slots.prepare_slot(frame.id));
+        self.on_each(|driver| driver.prepare_slot(TxFrame { id, ..frame }));
+    }
+
+    /// On every bus, one right after the other.
+    fn start_slot(&mut self, frame: TxFrame<'_>) {
+        self.with(|shared| {
+            let drivers = &mut shared.drivers;
+            shared.slots.start_slot(frame.id, |id| {
+                for driver in drivers {
+                    driver.start_slot(TxFrame { id, ..frame });
+                }
+            });
         });
     }
 
@@ -974,15 +1026,15 @@ impl<M: InterruptMutex, T: CanQueue + CanHold, C: Clock, const BUSES: usize, P: 
     }
 
     fn close(&mut self) {
-        self.with(|shared| shared.drivers.iter_mut().for_each(T::close));
+        self.with(|shared| shared.slots.drop_prepared());
+        self.on_each(T::close);
     }
 
     fn release(&mut self) {
         let now = self.clock.now();
-        self.with(|shared| {
-            shared.drivers.iter_mut().for_each(T::release);
-            shared.slots.start_time(now);
-        });
+        self.with(|shared| shared.slots.drop_prepared());
+        self.on_each(T::release);
+        self.with(|shared| shared.slots.start_time(now));
     }
 
     fn is_held(&mut self) -> bool {

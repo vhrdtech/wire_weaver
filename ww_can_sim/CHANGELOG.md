@@ -13,6 +13,7 @@
 
 ### Features
 
+- `HoldDriver::in_pieces`: its steps leave the frames to `CanHold::go_on`, as a driver with short critical sections (TR-51).
 - `HoldDriver` is a `BlockingCanTx` too, for a blocking server with a schedule (CBUS-23).
 - `HoldDriver` tells a schedule what became of its slots' frames (CBUS-23).
 - `NodeConfig::stop_buffer` and `Node::try_send_stop`: a dedicated TX buffer beside the FIFO; `HoldDriver` sends stops (TR-53).

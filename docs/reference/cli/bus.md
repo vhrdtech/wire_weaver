@@ -10,10 +10,12 @@ level: advanced
 --8<-- "docs/generated/cli/bus.txt"
 ```
 
+`ww bus schedule` draws a schedule from a bus API, and compares the nodes of a bus when you give it one.
+
 Four commands work on a bus with real nodes, so they need a CAN bus: `--can can0`, or another name that
 [`ww list --can`](devices.md#ww-list) prints. When the user's [[hub]] runs, they
 [share the bus](../../transport/can.md#several-programs-on-one-bus) with other programs, else they open the interface
-themselves. The other two need no bus:
+themselves. The others need no bus:
 `ww bus budget` reads a bus API, and `ww bus decode` reads a capture.
 
 ## `ww bus ls` { #ww-bus-ls }
@@ -122,8 +124,11 @@ The bus API says which nodes there are and how long the messages are. It does no
 give the rates in hertz:
 
 ```sh
-ww bus budget tests/chorus_bus_api --sync step=500 --write joint.torque=500 --publish joint.angle=50 --nodes imu=2
+ww bus budget tests/chorus_bus_api --sync step=500 --write joint.torque=500 --publish imu.tilt=100 --nodes imu=2
 ```
+
+The publications of a [schedule](../../transport/time_triggered.md) are counted without an option, once a period from
+each node of their groups. A `--publish` for such a property adds nothing for the nodes that have a slot.
 
 You name an item by a role or a group, and by its path in the trait of the role:
 
@@ -133,7 +138,7 @@ You name an item by a role or a group, and by its path in the trait of the role:
 | `--write leg.torque=500` | A message to each leg, with a value for each joint of the leg |
 | `--write joint.torque=500` | The same for every group of the role `joint` |
 | `--timed step` | The sync or write of that name runs [at a shared time](../../api/chorus.md#requests-at-a-shared-time), so its messages are longer |
-| `--publish joint.angle=50` | A message from each node that serves `joint`, 50 times a second |
+| `--publish imu.tilt=100` | A message from each node that serves `imu`, 100 times a second |
 | `--heartbeat 1` | A heartbeat from each node, once a second by default |
 | `--time-sync 4` | The time leader's messages, 4 a second by default, 0 without a leader |
 
@@ -161,6 +166,31 @@ ww bus budget tests/chorus_bus_api --sync step=500 --write joint.torque=500 --bi
 
 ```text title="ww bus budget --help"
 --8<-- "docs/generated/cli/bus_budget.txt"
+```
+
+## `ww bus schedule` { #ww-bus-schedule }
+
+`ww bus schedule` shows the cycle of a bus's [schedule](../../transport/time_triggered.md): the hold, each slot with the
+node and the property that use it, the reserve, the free time, and the two jitter bounds. It reads the bus API from its
+crate, or from a saved snapshot (`--api FILE.ron`, see [`ww api save`](api.md#ww-api-save)).
+
+```sh
+ww bus schedule --api tests/chorus_bus_api
+```
+
+With `--can`, it also asks every node on the bus for its
+[`SlotSchedule`](../../transport/time_triggered.md#how-to-read-the-counts), over a session of its own.
+
+```sh
+ww bus schedule --can can0 --api tests/chorus_bus_api
+```
+
+The command compares the hash of each node's table with the one of `--api`. It names each node that has another table,
+and each node whose API does not mount the trait. Then it prints the counts of each slot. The exit code is 1 unless every
+node has the same table. With `--json`, it prints one JSON value with a version field `v`.
+
+```text title="ww bus schedule --help"
+--8<-- "docs/generated/cli/bus_schedule.txt"
 ```
 
 ## `ww bus decode` { #ww-bus-decode }

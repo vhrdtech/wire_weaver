@@ -1,0 +1,43 @@
+The cycle of a bus's schedule, with each slot, and compared with the nodes on a live bus
+
+Draws one cycle: the hold, each slot, the reserve and the free time, and the two jitter bounds of a slot, from the
+bus API alone. With --can, each node on the bus is asked over a session for its `ww_chorus_api::SlotSchedule`: the
+hash of its table is compared with the one of --api, a node that differs or lacks the trait is named, and the counts
+of its slots are shown. The counts wrap; run it twice to see what changes. Exits with 1 when a node differs, lacks the
+trait or can't be read.
+
+Examples:
+
+  ww bus schedule --api tests/chorus_bus_api
+  ww bus schedule --api api_snapshots/robot_api_0_1_0.ron --json
+  ww bus schedule --can can0 --api tests/chorus_bus_api
+
+Usage: ww bus schedule [OPTIONS]
+
+Options:
+      --api <PATH>
+          Folder of the crate that defines the bus API, or a snapshot file of it (.ron)
+
+          [default: .]
+
+      --name <TRAIT>
+          Trait name, when the crate has more than one
+
+      --listen-ms <MS>
+          How long to listen for the nodes first: each one sends a heartbeat a second
+
+          [default: 1500]
+
+      --json
+          Print the cycle, and what each node answered, as one JSON value
+
+  -h, --help
+          Print help (see a summary with '-h')
+
+  -V, --version
+          Print version
+
+Device selection (flags > env variables > ww.toml): -s/--serial, -l/--label, -p/--product, --manufacturer, --vid-pid,
+--usb-path, --rtt, --websocket, --can, --probe, --elf, --probe-speed-khz, --timeout-ms, --link-setup-timeout-ms,
+--config, --no-config
+Global flags: `-h` shows them with their help, `ww --help` in full.

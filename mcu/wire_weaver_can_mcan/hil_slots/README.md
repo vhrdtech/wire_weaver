@@ -65,6 +65,7 @@ The firmware makes a short on command only. The pulse that opens the relay start
 - **Cost of a call:** the cycles of single calls of canzone, for three frames in a row, measured once before the bench starts and printed with the keys. A call that takes far longer than the copy of 64 bytes waits for the controller.
 - **Stop to function:** from the start of the stop's frame to the first line of the function, so it contains the frame itself. The start of the output names the typical length of that frame. Each board sends a stop every 100 ms, each time at another moment of the cycle.
 - **Bus-off:** the number, each change of how the values go out with its cause, gaps of more than 15 ms between the own slots, and on the B135B the time from the pulse that opens the relay to the next slot.
+- **Task of the server:** how long it handled a message, sent a value or a split message, and let the other tasks run, each with a histogram in steps of 5 ms (in the totals only). It reads no received frame meanwhile. When one of them takes longer than about 40 ms, the 8 places for slots are full.
 - **Ordinary frames:** each has a number. The receiver counts missing, repeated, and reordered ones.
 
 The B135B runs at 128 MHz, slower than its product firmware. Its times in cycles of the CPU are therefore upper limits.

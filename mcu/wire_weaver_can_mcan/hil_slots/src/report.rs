@@ -34,6 +34,14 @@ const TOTALS_EVERY: u32 = 10;
 /// How long a line waits for the debugger to read the ones before.
 const READ_MAX: Duration = Duration::from_millis(50);
 
+/// What the task of the server does while it reads no received frame.
+const TURNS: [(&str, &load::Turn); 4] = [
+    ("handled a message", &load::HANDLED),
+    ("sent a value", &load::SENT_VALUE),
+    ("sent a split message", &load::SENT_SPLIT),
+    ("other tasks", &load::YIELDED),
+];
+
 const VALUES: [&str; ITEMS] = ["angle", "torque"];
 const RATES: BitRates = BitRates {
     nominal: BitRate::new(NOMINAL_RATE),
@@ -267,6 +275,9 @@ fn clear() {
     TO_DRIVER.clear();
     TO_QUEUED.clear();
     stops::TO_FUNCTION.clear();
+    for (_, turn) in TURNS {
+        turn.clear();
+    }
     watch::clear();
     masked::clear();
     trace::clear();
@@ -359,6 +370,9 @@ async fn totals(out: &mut Out) {
     ))
     .await;
     histogram(out, "stop to function", &stops::TO_FUNCTION, MICROS).await;
+    for (name, turn) in TURNS {
+        histogram(out, name, turn, MICROS).await;
+    }
     let (gaps, longest) = watch::gaps();
     out.line(format_args!(
         "  gaps of own slots {gaps}, longest {longest} us"

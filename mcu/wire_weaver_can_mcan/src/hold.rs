@@ -358,7 +358,13 @@ impl<R, const FRAMES: usize, const LEN: usize, A: Age, const STOP_BUFFER: bool>
 }
 
 /// [Hold::drop_waiting]. The controller learns that these frames won't come back.
-fn drop_waiting<C: Controller, const FRAMES: usize, const LEN: usize, A: Age, const BUFFER: bool>(
+fn drop_waiting<
+    C: Controller,
+    const FRAMES: usize,
+    const LEN: usize,
+    A: Age,
+    const BUFFER: bool,
+>(
     hold: &mut Hold<FRAMES, LEN, A>,
     fifo: &mut Fifo<'_, C, FRAMES, BUFFER>,
 ) {
@@ -970,10 +976,12 @@ impl<const FRAMES: usize, const LEN: usize, A: HoldAge, const STOP_BUFFER: bool>
 
     /// Give it the waker of the task itself, see `McanRedundantTx`.
     fn wake_on_change(&mut self, waker: &Waker) {
-        self.hold.held.lock(|held| match &mut held.borrow_mut().waker {
-            Some(old) => old.clone_from(waker),
-            none => *none = Some(waker.clone()),
-        });
+        self.hold
+            .held
+            .lock(|held| match &mut held.borrow_mut().waker {
+                Some(old) => old.clone_from(waker),
+                none => *none = Some(waker.clone()),
+            });
         self.can.keep_on_bus(&mut Context::from_waker(waker));
     }
 

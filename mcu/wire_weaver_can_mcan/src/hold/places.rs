@@ -103,11 +103,7 @@ pub(super) trait Controller {
     /// All frames of the FIFO were taken back. They are sent again later, unless `is_dropped`.
     fn taken_back(&mut self, _is_dropped: bool) {}
     /// Reads a frame back that was queued and not replaced yet: its identifier and the length of its data.
-    fn read(
-        &self,
-        request: &Self::Request,
-        data: &mut [u8; DATA_LEN_MAX],
-    ) -> Option<(u32, usize)>;
+    fn read(&self, request: &Self::Request, data: &mut [u8; DATA_LEN_MAX]) -> Option<(u32, usize)>;
     /// Whether a frame ended, or the controller left the bus or came back, since the last call.
     fn take_changed(&mut self) -> bool;
     /// How a request ended, `None` while it is open. The controller may be stopped.
@@ -224,12 +220,13 @@ pub(super) struct Fifo<'a, C: Controller, const FRAMES: usize, const STOP_BUFFER
     pub(super) is_dropping: bool,
 }
 
-impl<C: Controller, const FRAMES: usize, const STOP_BUFFER: bool>
-    Fifo<'_, C, FRAMES, STOP_BUFFER>
-{
+impl<C: Controller, const FRAMES: usize, const STOP_BUFFER: bool> Fifo<'_, C, FRAMES, STOP_BUFFER> {
     /// The [Place] of the buffer for the stop, behind those of the FIFO.
     const STOP: Place = {
-        assert!(FRAMES > PASSING, "room for the FIFO beside a stop, a slot and a sync");
+        assert!(
+            FRAMES > PASSING,
+            "room for the FIFO beside a stop, a slot and a sync"
+        );
         assert!(FRAMES < u8::MAX as usize, "a number for each place");
         Place(FRAMES as u8)
     };

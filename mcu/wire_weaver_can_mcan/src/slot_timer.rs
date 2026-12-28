@@ -198,7 +198,10 @@ mod tests {
         assert!(is_clock_of(micros, same));
         assert!(!is_clock_of(micros, another));
         let slow = || 30;
-        assert!(is_clock_of(slow, || (Instant::from_micros(30), 0)), "in one tick");
+        assert!(
+            is_clock_of(slow, || (Instant::from_micros(30), 0)),
+            "in one tick"
+        );
     }
 
     #[test]

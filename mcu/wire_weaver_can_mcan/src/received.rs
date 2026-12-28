@@ -38,7 +38,10 @@ struct Frame<const LEN: usize> {
 impl<const FRAMES: usize, const LEN: usize, const STOPS: usize> RxQueue<FRAMES, LEN, STOPS> {
     pub const fn new() -> Self {
         const {
-            assert!(FRAMES > STOPS, "a queue has room for a frame that is no stop");
+            assert!(
+                FRAMES > STOPS,
+                "a queue has room for a frame that is no stop"
+            );
             assert!(LEN >= 8, "a classic frame has up to 8 bytes");
             assert!(LEN <= DATA_LEN_MAX, "no frame has more than 64 bytes");
         }
@@ -311,7 +314,10 @@ mod tests {
         }
         assert!(queue.is_full(), "for frames that are no stop");
         assert!(queue.push(head(100), &[1]), "a stop");
-        assert!(!queue.push(head(101), &[2]), "one more than it has room for");
+        assert!(
+            !queue.push(head(101), &[2]),
+            "one more than it has room for"
+        );
         let taken = |queue: &mut RxQueue<4, 8, 1>| {
             let frame = take_front(queue, &mut [0; 8]).unwrap();
             frame.map(|frame| frame.id)

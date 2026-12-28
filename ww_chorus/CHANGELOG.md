@@ -18,6 +18,7 @@
 ### Features
 
 - `schedule`: the table of a bus schedule, with the slots of a group member and its hash (CBUS-23).
+- `is_publication` tells a publication from every other bus message by its first bits (TR-54).
 - `time::SYNC_PRIORITY`: the sync goes out at priority 6, was 7; nodes take it at any, so versions mix (CBUS-5).
 - `time`: `NodeTime::on_buses` and `TimeLeader::on_buses` follow and give the time on several buses, and pass it on between them (TR-49).
 - `Node::forget_if` takes out waiting requests by their bytes, for the end of a hold (SRV-118).

@@ -14,15 +14,22 @@
 
 use core::future::Future;
 use core::task::Waker;
+use core::time::Duration;
 
 use ww_framer::can::CanHeadBits;
 use ww_framer::traits::MessageKind;
+#[cfg(feature = "chorus")]
+use ww_framer::traits::{Head, HeadLen};
+#[cfg(feature = "chorus")]
+use ww_link::Kind;
 use ww_link::can::{
     ALL, AnonymousId, CanNodeId, CanReceiver, CanSender, CanStats, CanTransmitter, FIRST_GROUP,
     SourceId,
 };
 use ww_link::{CanForm, CanFraming, OutOfBand};
 
+#[cfg(feature = "chorus")]
+use shrink_wrap::BufReader;
 use wire_weaver::{ConnectionId, NodeId, Peer, WireWeaverApiBackend};
 pub use ww_link::can::CanFilter;
 pub use ww_link::can::redundant::CanQueueState;
@@ -41,6 +48,7 @@ use crate::transport::{
     Addressed, Destination, FrameMeta, PacketSink, PacketSource, ReceivedFrame,
 };
 
+pub mod age;
 pub mod hold;
 #[cfg(feature = "redundant")]
 pub mod redundant;
@@ -82,6 +90,24 @@ pub trait CanTx {
         mark: Option<u8>,
     ) -> impl Future<Output = Result<(), Self::Error>>;
 
+    /// Whether the driver drops a published value that waited too long ([age::MaxAge]). It then has a
+    /// [send_frame](Self::send_frame) of its own. False by default: a [CanSink] then doesn't look for values.
+    const DROPS_OLD: bool = false;
+
+    /// [Self::send], and `is_value` tells a published value in a frame of its own from every other frame. A driver that
+    /// [drops old ones](Self::DROPS_OLD) returns `Ok` for one it dropped: a newer value follows. A later
+    /// [send](Self::send) is no value.
+    fn send_frame(
+        &mut self,
+        id: u32,
+        data: &[u8],
+        mark: Option<u8>,
+        is_value: bool,
+    ) -> impl Future<Output = Result<(), Self::Error>> {
+        let _ = is_value;
+        self.send(id, data, mark)
+    }
+
     /// Whether the driver can tell when a marked frame started on the wire. False by default: the node is then never
     /// the time leader of its bus (CBUS-5).
     fn stamps_tx(&self) -> bool {
@@ -118,6 +144,40 @@ pub trait CanQueue: CanTx {
     /// controller off the bus or back. It replaces the waker given before; one task at a time waits here, and
     /// [CanRx::receive] of the same controller must not take its place.
     fn wake_on_change(&mut self, waker: &Waker);
+
+    /// The frame [try_send](Self::try_send) gets from now on is a published value, or another frame. Only for a driver
+    /// that [drops old values](CanTx::DROPS_OLD), as is [drop_if_old](Self::drop_if_old): see
+    /// [Hold::next_is_value](hold::Hold::next_is_value).
+    fn next_is_value(&mut self, is_value: bool) {
+        let _ = is_value;
+    }
+
+    /// Whether the value that wasn't queued yet is too old: it is counted as dropped, and not tried again. See
+    /// [Hold::drop_if_old](hold::Hold::drop_if_old).
+    fn drop_if_old(&mut self) -> bool {
+        false
+    }
+
+    /// Whether the driver keeps a [stop](hold::CanStop) until it was acknowledged. It then has the two calls below. False
+    /// by default.
+    const KEEPS_STOP: bool = false;
+
+    /// The last stop this bus delivered, see [Hold::delivered_stop](hold::Hold::delivered_stop).
+    fn delivered_stop(&mut self) -> Option<hold::StopCount> {
+        None
+    }
+
+    /// Another bus delivered the stops up to `delivered`: those that wait here are given up after `window`. Whether one
+    /// still waits. See [Hold::limit_stops](hold::Hold::limit_stops).
+    fn limit_stops(
+        &mut self,
+        delivered: Option<hold::StopCount>,
+        now: Instant,
+        window: Duration,
+    ) -> bool {
+        let _ = (delivered, now, window);
+        false
+    }
 }
 
 /// The transmit half of a CAN driver for a [blocking::Server]: [CanTx] without `async`.
@@ -130,6 +190,21 @@ pub trait BlockingCanTx {
     /// Queue a frame, as [CanTx::send] does: in order, blocking while the controller's queue is full, but never
     /// without a limit.
     fn send(&mut self, id: u32, data: &[u8], mark: Option<u8>) -> Result<(), Self::Error>;
+
+    /// See [CanTx::DROPS_OLD].
+    const DROPS_OLD: bool = false;
+
+    /// See [CanTx::send_frame].
+    fn send_frame(
+        &mut self,
+        id: u32,
+        data: &[u8],
+        mark: Option<u8>,
+        is_value: bool,
+    ) -> Result<(), Self::Error> {
+        let _ = is_value;
+        self.send(id, data, mark)
+    }
 
     /// See [CanTx::stamps_tx].
     fn stamps_tx(&self) -> bool {
@@ -356,6 +431,37 @@ impl<D, F: CanForm, U: UrgentEvents> CanSink<D, F, U> {
         }
     }
 
+    /// Whether the next frame, `frame` with `meta`, holds a published value and nothing else: a whole message of the bus
+    /// API to every node. Called only for a driver that [drops old values](CanTx::DROPS_OLD).
+    #[cfg(feature = "chorus")]
+    fn is_value(&self, frame: &[u8], meta: &FrameMeta<OutOfBand<F>>) -> bool {
+        if self.to != ALL || self.mark.is_some() {
+            return false;
+        }
+        let mut rd = BufReader::new(frame);
+        let Ok((MessageKind::Full, kind, len)) = <F::Head as Head>::read(&mut rd, meta.out_of_band)
+        else {
+            return false;
+        };
+        let len = match len {
+            HeadLen::Field(len) => len,
+            HeadLen::FrameRest => rd.bytes_left(),
+        };
+        let Ok(message) = rd.read_raw_slice(len) else {
+            return false;
+        };
+        // on CAN FD the padding, or another message
+        let is_alone =
+            rd.bytes_left() == 0 || <F::Head as Head>::read(&mut rd, meta.out_of_band).is_err();
+        kind == Kind::Data1 as u8 && is_alone && ww_chorus::is_publication(message)
+    }
+
+    /// Without the bus API nothing is published.
+    #[cfg(not(feature = "chorus"))]
+    fn is_value(&self, _frame: &[u8], _meta: &FrameMeta<OutOfBand<F>>) -> bool {
+        false
+    }
+
     /// The identifier of the next frame, and its mark.
     fn identify(&mut self, frame: &[u8], meta: FrameMeta<OutOfBand<F>>) -> (u32, Option<u8>) {
         let head = F::id_head(frame, meta.out_of_band);
@@ -416,8 +522,9 @@ impl<D: CanTx, F: CanForm, U: UrgentEvents> PacketSink for CanSink<D, F, U> {
         } else {
             meta
         };
+        let is_value = D::DROPS_OLD && self.is_value(frame, &meta);
         let (id, mark) = self.identify(frame, meta);
-        self.driver.send(id, frame, mark)
+        self.driver.send_frame(id, frame, mark, is_value)
     }
 }
 
@@ -456,8 +563,9 @@ impl<D: BlockingCanTx, F: CanForm, U: UrgentEvents> blocking::PacketSink for Can
         } else {
             meta
         };
+        let is_value = D::DROPS_OLD && self.is_value(frame, &meta);
         let (id, mark) = self.identify(frame, meta);
-        self.driver.send(id, frame, mark)
+        self.driver.send_frame(id, frame, mark, is_value)
     }
 }
 

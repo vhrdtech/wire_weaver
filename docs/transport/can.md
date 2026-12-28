@@ -813,10 +813,16 @@ An array of controllers has the trait `CanHold` too, for any number of buses. Al
 together, and a slot has one identifier on every bus. The count of level 6 then belongs to the node, so there is one
 `SlotNumbers` for all its buses. It has the count of level 7 too.
 
-The array also has the trait `CanStop`. The stop goes out on every bus, and `StopState::SomeBuses` tells that at least
-one of them delivered it. A bus that is down keeps its stop and sends it when it works again, which may be much later.
-A node that doesn't want that calls `drop_stop` some time after another bus delivered the stop. Give the slower buses
-at least the [copy window](redundant_can.md) before, or a node that hears only one of them misses the stop.
+A stop goes through the `RedundantCan` of the node, `(&can).send_stop(..)`, also from an interrupt. It goes out on every
+bus, and `StopState::SomeBuses` tells that some of them delivered it. Two rules decide how long the others try:
+
+- **No bus delivered it yet:** every bus keeps the stop, without a limit.
+- **One bus delivered it:** the others have one [copy window](redundant_can.md#how-copies-are-told-apart) left, and then
+  give it up by themselves. Otherwise a bus that comes back minutes later would stop a machine that was started again.
+  `RedundantCan::run` or a polled receiving half does this.
+
+`drop_stop` gives a stop up earlier, on all buses. When the buses of a node lead to different nodes, each of them has to
+deliver the stop. A `Hold` made with `with_stops_on_every_bus` keeps it until then, however late that is.
 
 ### Writing a driver
 
@@ -831,6 +837,42 @@ that a stop, a slot and a sync can wait beside a full queue. That makes 6 frames
 sync leaves the places of the other two free, and a slot that of the stop.
 
 A driver has to call `Hold::reset` each time the controller forgets its frames, before it is back on the bus.
+
+For several buses it sets `CanQueue::KEEPS_STOP` and passes on `delivered_stop` and `limit_stops`. For a
+[maximum age](#how-old-a-published-value-may-get) it sets `CanTx::DROPS_OLD` and calls `Hold::next_is_value` at the start
+of its `send_frame`. It also needs a timer that calls `Hold::drop_old` at the time that this call returned before.
+
+## How old a published value may get
+
+A controller repeats a frame until another node acknowledges it. A frame can therefore wait for minutes on a cable that
+is cut, and it also stays in the controller during a [[bus-off]]. Requests, answers and split messages need that. A
+published value does not: its receivers would take an old value for a new one, although the next value is ready.
+
+A driver whose `Hold` has a `MaxAge` drops such a value (TR-54). It needs no schedule. The limit is one publish period,
+given to `MaxAge::new`, and `with_limit` sets another one. The driver has one limit for all values, so values with
+different periods take the shortest.
+
+| Frame | Has a limit |
+|---|---|
+| A publication of the bus API that fits one frame | Yes |
+| A publication that is split into several frames | No |
+| Requests, answers, urgent events, streams | No |
+| Slots, dropped at the [close](#holding-frames-back-for-a-schedule) of their block | No |
+| The time sync and the stop | No |
+
+`CanSink` recognizes the values and tells the driver, so the code that publishes doesn't change.
+
+**What counts as waiting.** The age starts when the sink hands the value to the driver. It goes on while the value waits
+for room, in the controller, and during a fault. It stands still from a hold to its release. The time before the sink,
+in the server's own queue of calls, isn't part of it.
+
+**What happens then.** The controller can't cancel one frame in the middle of its FIFO. The driver takes all waiting
+frames back, drops the old values, and queues the others again in their order. A value whose frame is on the wire ends its
+attempt. If it was sent, it counts as sent. If not, it isn't repeated, and it counts as dropped only then.
+`Hold::values_dropped` has the number.
+
+Receivers see a dropped value as a gap in the transfer counts of its sender. On several buses each bus drops its values
+by itself. A bus that only drops values isn't taken for one that works.
 
 ## CAN FD
 

@@ -72,7 +72,7 @@ pub struct Driver {
     /// Sends CAN FD frames, with a rate switch when `Some(true)`
     fd: Option<bool>,
     /// Stamps the frames, `None` for a controller without timestamps
-    crystal: Option<Crystal>,
+    pub(crate) crystal: Option<Crystal>,
     /// Leaves the frames in the queue when it is asked to cancel them
     keeps_stale: bool,
 }

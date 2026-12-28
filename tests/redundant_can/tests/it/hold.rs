@@ -1,23 +1,28 @@
 //! Holding a node's frames back for the slots of a schedule (TR-51), against the simulated controller. A node under full
 //! load with split messages loses, repeats and reorders none of them, also when a stop passes them (TR-53).
 
+use std::cell::Cell;
+use std::future::Future;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use embassy_futures::select::{Either, select};
 use tokio::task::{JoinHandle, spawn_local};
 use wire_weaver::Priority;
 use ww_can_sim::{
-    Attempt, BitRate, Bus, BusConfig, Driver, ErrorState, Fault, Field, HoldDriver, Node,
+    Attempt, BitRate, Bus, BusConfig, Crystal, Driver, ErrorState, Fault, Field, HoldDriver, Node,
     NodeConfig, NodeKey, SendError,
 };
 use ww_device::can::hold::{CanHold, CanStop, SLOT_PRIORITY, StopState, TxFrame};
+use ww_device::can::mutex::NoopRawMutex;
+use ww_device::can::redundant::RedundantCan;
 use ww_device::can::{CanQueue, CanTx};
 use ww_framer::can::CanHeadBits;
 use ww_link::can::{ALL, CanNodeId, CanReceiver, CanSender, CanTransmitter};
 use ww_link::{CanFdFraming, CanForm, CanFraming, CanId, FramingRx, FramingTx};
 
 use crate::property::Random;
-use crate::station::{COUNTS, World, ms, run, us};
+use crate::station::{COUNTS, WINDOW, World, ms, run, us};
 
 /// The node whose frames are held.
 const HELD: u8 = 1;
@@ -1073,43 +1078,192 @@ async fn all_buses_are_held_together() {
     .await;
 }
 
-/// One bus is cut. The others deliver the stop, and the node then gives it up there, so that it doesn't come late. When
-/// it doesn't, the bus sends it once it is whole.
-#[tokio::test(start_paused = true)]
-async fn a_stop_goes_out_on_every_bus() {
-    async fn on<const BUSES: usize>(is_dropped: bool) {
+/// A node with a stop to send on several buses, a host on each.
+struct StopRig<const BUSES: usize> {
+    world: World,
+    rigs: Vec<Rig>,
+    can: RedundantCan<NoopRawMutex, HoldDriver, Crystal, BUSES>,
+    /// Stops sent so far
+    count: Cell<u8>,
+}
+
+impl<const BUSES: usize> StopRig<BUSES> {
+    fn new(on_every_bus: bool) -> Self {
         let world = World::classic(BUSES);
         let rigs: Vec<_> = (world.buses.iter())
             .map(|bus| {
                 let node = bus.attach(NodeConfig::default());
                 let hold = HoldDriver::one_of(Driver::new(node.clone()));
+                let hold = match on_every_bus {
+                    true => hold.with_stops_on_every_bus(),
+                    false => hold,
+                };
                 Rig::with(bus.clone(), node, hold)
             })
             .collect();
-        let mut all: [HoldDriver; BUSES] = std::array::from_fn(|bus| rigs[bus].hold.clone());
-        rigs[0].node.set_connected(false);
-        assert!(stop(&mut all, 7));
-        assert_eq!(all.stop(), StopState::Waiting);
-        world.sleep(ms(5)).await;
-        assert_eq!(all.stop(), StopState::SomeBuses);
-        if is_dropped {
-            all.drop_stop();
-            assert_eq!(all.stop(), StopState::Idle);
+        let drivers = std::array::from_fn(|bus| rigs[bus].hold.clone());
+        let crystal = Crystal::new(&world.buses[0], ms(7), 0);
+        StopRig {
+            can: RedundantCan::new(drivers, crystal, WINDOW),
+            world,
+            rigs,
+            count: Cell::new(0),
         }
-        rigs[0].node.set_connected(true);
-        world.sleep(ms(5)).await;
-        assert_eq!(all.stop(), StopState::Idle);
-        let late: &[u8] = if is_dropped { &[] } else { &[7] };
-        assert_eq!(rigs[0].frames(), late);
-        for rig in &rigs[1..] {
-            assert_eq!(rig.frames(), [7]);
+    }
+
+    /// Runs `test` beside the task that looks at the buses.
+    async fn run(&self, test: impl Future<Output = ()>) {
+        match select(self.can.run(), test).await {
+            Either::First(never) => match never {},
+            Either::Second(()) => {}
+        }
+    }
+
+    /// Sends a stop with the next count on every bus.
+    fn stop(&self, number: u8) {
+        let count = self.count.replace(self.count.get() + 1);
+        let is_sent = (&self.can).send_stop(TxFrame {
+            id: raw::<CanFraming>(Priority::HIGHEST, count),
+            data: &[number; 8],
+            mark: None,
+        });
+        assert!(is_sent);
+    }
+
+    fn state(&self) -> StopState {
+        (&self.can).stop()
+    }
+
+    fn connect(&self, bus: usize, is_connected: bool) {
+        self.rigs[bus].node.set_connected(is_connected);
+    }
+}
+
+/// How a node stops sending on a bus that is cut.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+enum GivesUp {
+    /// By itself, a window after another bus delivered the stop
+    Alone,
+    /// The firmware says so
+    Told,
+    Never,
+}
+
+/// One bus is cut while the others deliver the stop. It doesn't send it when it is whole again, unless every bus has to.
+#[tokio::test(start_paused = true)]
+async fn a_bus_that_was_down_sends_no_late_stop() {
+    async fn on<const BUSES: usize>(gives_up: GivesUp) {
+        let rig = StopRig::<BUSES>::new(gives_up == GivesUp::Never);
+        let test = async {
+            rig.connect(0, false);
+            rig.stop(7);
+            assert_eq!(rig.state(), StopState::Waiting);
+            rig.world.sleep(ms(1)).await;
+            assert_eq!(rig.state(), StopState::SomeBuses);
+            if gives_up == GivesUp::Told {
+                (&rig.can).drop_stop();
+                assert_eq!(rig.state(), StopState::Idle);
+            }
+            rig.world.sleep(ms(9)).await;
+            let state = match gives_up {
+                GivesUp::Never => StopState::SomeBuses,
+                GivesUp::Alone | GivesUp::Told => StopState::Idle,
+            };
+            assert_eq!(rig.state(), state, "{gives_up:?}");
+            rig.connect(0, true);
+            rig.world.sleep(ms(5)).await;
+            assert_eq!(rig.state(), StopState::Idle);
+        };
+        rig.run(test).await;
+        let late: &[u8] = match gives_up {
+            GivesUp::Never => &[7],
+            GivesUp::Alone | GivesUp::Told => &[],
+        };
+        assert_eq!(rig.rigs[0].frames(), late, "{gives_up:?}");
+        for whole in &rig.rigs[1..] {
+            assert_eq!(whole.frames(), [7]);
         }
     }
     run(async {
-        for is_dropped in [false, true] {
-            on::<2>(is_dropped).await;
-            on::<3>(is_dropped).await;
+        for gives_up in [GivesUp::Alone, GivesUp::Told, GivesUp::Never] {
+            on::<2>(gives_up).await;
+            on::<3>(gives_up).await;
         }
+    })
+    .await;
+}
+
+/// A bus that is only slower than the others, by less than a window, still delivers the stop.
+#[tokio::test(start_paused = true)]
+async fn a_slower_bus_still_delivers_the_stop() {
+    run(async {
+        let rig = StopRig::<2>::new(false);
+        let test = async {
+            rig.connect(0, false);
+            rig.stop(7);
+            rig.world.sleep(us(1500)).await;
+            rig.connect(0, true);
+            rig.world.sleep(ms(5)).await;
+        };
+        rig.run(test).await;
+        assert_eq!(rig.rigs[0].frames(), [7]);
+        assert_eq!(rig.rigs[1].frames(), [7]);
+    })
+    .await;
+}
+
+/// No bus delivers the stop for a long time. It is kept, and goes out on the first one that works again, not on the next.
+#[tokio::test(start_paused = true)]
+async fn a_stop_that_no_bus_delivered_is_kept() {
+    async fn on<const BUSES: usize>() {
+        let rig = StopRig::<BUSES>::new(false);
+        let test = async {
+            for bus in 0..BUSES {
+                rig.connect(bus, false);
+            }
+            rig.stop(7);
+            rig.world.sleep(ms(500)).await;
+            assert_eq!(rig.state(), StopState::Waiting);
+            for bus in 0..BUSES {
+                rig.connect(bus, true);
+                rig.world.sleep(ms(10)).await;
+                assert_eq!(rig.state(), StopState::Idle);
+            }
+        };
+        rig.run(test).await;
+        for (bus, rig) in rig.rigs.iter().enumerate() {
+            let heard: &[u8] = if bus == 0 { &[7] } else { &[] };
+            assert_eq!(rig.frames(), heard, "bus {bus}");
+        }
+    }
+    run(async {
+        on::<2>().await;
+        on::<3>().await;
+    })
+    .await;
+}
+
+/// The first stop was delivered on one bus, the second one on none. Only the first is given up on the other bus.
+#[tokio::test(start_paused = true)]
+async fn a_later_stop_is_not_given_up_with_an_earlier_one() {
+    run(async {
+        let rig = StopRig::<2>::new(false);
+        let test = async {
+            rig.connect(0, false);
+            rig.stop(7);
+            rig.world.sleep(ms(1)).await;
+            rig.connect(1, false);
+            rig.stop(8);
+            rig.world.sleep(ms(20)).await;
+            assert_eq!(rig.state(), StopState::Waiting);
+            rig.connect(0, true);
+            rig.connect(1, true);
+            rig.world.sleep(ms(5)).await;
+            assert_eq!(rig.state(), StopState::Idle);
+        };
+        rig.run(test).await;
+        assert_eq!(rig.rigs[0].frames(), [8]);
+        assert_eq!(rig.rigs[1].frames(), [7, 8]);
     })
     .await;
 }

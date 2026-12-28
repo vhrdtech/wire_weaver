@@ -109,7 +109,7 @@ pub(crate) fn convert_api_items(
                         }
                     }
                     kind if bus::is_bus_item(kind) => {
-                        // not a resource: the bus API's groups, sync points and liveliness, read by bus::convert_bus
+                        // not a resource: the bus API's groups, sync points, liveliness and schedule, read by bus::convert_bus
                         if !bus::is_bus_root(item_trait) {
                             return Err(anyhow!(
                                 "{kind}! is an item of a bus API, a #[chorus_bus] root (CBUS-1)"

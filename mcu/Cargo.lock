@@ -1292,6 +1292,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "ww_can_schedule"
+version = "0.1.0"
+dependencies = [
+ "exact_units",
+ "ww_version",
+]
+
+[[package]]
 name = "ww_chorus_api"
 version = "0.1.0"
 dependencies = [
@@ -1424,6 +1432,7 @@ dependencies = [
  "serde",
  "sha2",
  "shrink_wrap",
+ "ww_can_schedule",
  "ww_error",
  "ww_lz4",
  "ww_numeric",

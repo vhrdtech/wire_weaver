@@ -26,6 +26,8 @@ std = [
     "dep:ww_lz4",
     "ww_lz4/std",
     "dep:ww_error",
+    # the slots of a bus schedule (CBUS-23)
+    "dep:ww_can_schedule",
 ]
 # the API hash of a serialized bundle (`hash::api_hash`), without std: a firmware hashes a module's model (SRV-81)
 hash = ["dep:sha2"]
@@ -44,12 +46,13 @@ fuzz = ["std"]
 
 [dependencies]
 anyhow = { workspace = true, optional = true }
-exact_units = { workspace = true, features = ["shrink_wrap", "time"] }
+exact_units = { workspace = true, features = ["information", "shrink_wrap", "time"] }
 quote = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
 sha2 = { workspace = true, optional = true }
 shrink_wrap.workspace = true
 syn = { workspace = true, optional = true }
+ww_can_schedule = { workspace = true, optional = true }
 ww_error = { workspace = true, optional = true }
 ww_lz4 = { workspace = true, optional = true }
 ww_numeric.workspace = true

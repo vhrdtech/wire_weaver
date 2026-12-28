@@ -585,7 +585,7 @@ fn load_inner(
             let detail = root_detail(&item_trait.attrs, &root_cx, scratch)?;
             let short_name = get_short_name_attr(&item_trait.attrs, &root_cx)?;
             scratch.own_definitions = get_own_definitions_attr(&item_trait.attrs, &root_cx)?;
-            let bus = bus::convert_bus(item_trait, &items, &scratch.root_bundle.traits, &root_cx)?;
+            let bus = bus::convert_bus(item_trait, &items, &scratch.root_bundle, &root_cx)?;
             Ok((
                 entry, root_cx, trait_name, wire, meta, items, detail, short_name, bus,
             ))

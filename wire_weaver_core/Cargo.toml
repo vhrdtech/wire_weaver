@@ -19,7 +19,7 @@ std = ["shrink_wrap/std"]
 anyhow.workspace = true
 cargo_toml.workspace = true
 convert_case.workspace = true
-exact_units = { workspace = true, features = ["std", "shrink_wrap", "systems"] }
+exact_units = { workspace = true, features = ["information", "std", "shrink_wrap", "systems"] }
 proc-macro2 = { workspace = true }
 quote = { workspace = true }
 regex.workspace = true

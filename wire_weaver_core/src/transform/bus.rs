@@ -1,12 +1,16 @@
 //! `#[chorus_bus]` (CBUS-1): an API root that is a Chorus bus API. Its `ww_impl!` items are the roles, each a trait
 //! with a `ww_global` id, which is how the bus names it. Beside them, `group!(leg[4]: Joint, members = 3)` declares
-//! groups of nodes serving a role, `sync!(step: joint.torque)` the sync points with their staged items and
-//! `liveliness!(joint, within = 20 ms)` how often a role's nodes publish; none takes a resource id, all go into
+//! groups of nodes serving a role, `sync!(step: joint.torque)` the sync points with their staged items,
+//! `liveliness!(joint, within = 20 ms)` how often a role's nodes publish and `schedule!(control, every = 10 ms, ..)`
+//! what they send at set times; none takes a resource id, all go into
 //! [ApiBundleOwned::bus](ww_self::ApiBundleOwned::bus).
 
-use super::{crate_walker::CrateContext, util::collect_docs};
+use super::{
+    crate_walker::{ApiBundleScratch, CrateContext},
+    util::collect_docs,
+};
 use anyhow::{Context, Result, anyhow};
-use exact_units::Micros;
+use exact_units::{Fixed, Micros, prefix::One, units::BitPerSecond};
 use proc_macro2::{Ident, TokenStream};
 use shrink_wrap::UNib32;
 use std::collections::HashSet;
@@ -14,10 +18,11 @@ use syn::parse::{Parse, ParseStream};
 use syn::punctuated::Punctuated;
 use syn::{Attribute, ItemTrait, LitInt, Token, TraitItem, parse2};
 use ww_self::bus::BUS_GROUPS_MAX;
+use ww_self::bus_schedule::BusPlan;
 use ww_self::{
     ApiItemKindOwned, ApiItemOwned, ApiLevelLocationOwned, ApiLevelOwned, BusApiOwned,
-    BusGroupOwned, BusLivelinessOwned, BusStagedItemOwned, BusSyncPointOwned, Multiplicity,
-    PropertyAccess,
+    BusGroupOwned, BusLivelinessOwned, BusScheduleOwned, BusScheduledItemOwned, BusStagedItemOwned,
+    BusSyncPointOwned, Multiplicity, PropertyAccess,
 };
 
 /// The attribute of a bus API root.
@@ -36,9 +41,9 @@ pub(crate) fn is_bus_root(item_trait: &ItemTrait) -> bool {
         .any(|a| a.path().is_ident(BUS_ROOT_ATTR))
 }
 
-/// A macro item of a bus API root that is no resource: `group!`, `sync!` or `liveliness!`.
+/// A macro item of a bus API root that is no resource: `group!`, `sync!`, `liveliness!` or `schedule!`.
 pub(crate) fn is_bus_item(kind: &str) -> bool {
-    matches!(kind, "group" | "sync" | "liveliness")
+    matches!(kind, "group" | "sync" | "liveliness" | "schedule")
 }
 
 /// Arguments of `group!(spine: Joint, members = 2)` and `group!(leg[4]: Joint, members = 3)`.
@@ -125,34 +130,145 @@ impl Parse for LivelinessMacroArgs {
             return Err(syn::Error::new(key.span(), "expected `within = 20 ms`"));
         }
         let _eq: Token![=] = input.parse()?;
-        let number: LitInt = input.parse()?;
-        // `20 ms` is a number and a name, `20ms` one number with a suffix
-        let unit = match number.suffix() {
-            "" => input.parse::<Ident>()?.to_string(),
-            suffix => suffix.to_owned(),
-        };
+        let within = period(input)?;
         let _trailing: Option<Token![,]> = input.parse()?;
         if !input.is_empty() {
             return Err(input.error("expected liveliness!(role, within = 20 ms)"));
         }
-        let in_micros = match unit.as_str() {
-            "us" => 1,
-            "ms" => 1_000,
-            "s" => 1_000_000,
-            _ => {
-                let message = format!("`{unit}` is no unit of a period: us, ms or s");
-                return Err(syn::Error::new(number.span(), message));
-            }
-        };
-        let within = number.base10_parse::<u32>()?.checked_mul(in_micros);
-        match within {
-            Some(0) => Err(syn::Error::new(number.span(), "a period is longer than 0")),
-            Some(within) => Ok(LivelinessMacroArgs {
-                role,
-                within: Micros::new(within),
-            }),
-            None => Err(syn::Error::new(number.span(), "a period is 4294 s at most")),
+        Ok(LivelinessMacroArgs { role, within })
+    }
+}
+
+/// `20 ms`, a number and a name, or `20ms`, one number with a suffix.
+fn number_with_unit(input: ParseStream) -> syn::Result<(LitInt, String)> {
+    let number: LitInt = input.parse()?;
+    let unit = match number.suffix() {
+        "" => input.parse::<Ident>()?.to_string(),
+        suffix => suffix.to_owned(),
+    };
+    Ok((number, unit))
+}
+
+/// A period: a whole number of `us`, `ms` or `s`.
+fn period(input: ParseStream) -> syn::Result<Micros<u32>> {
+    let (number, unit) = number_with_unit(input)?;
+    let in_micros = match unit.as_str() {
+        "us" => 1,
+        "ms" => 1_000,
+        "s" => 1_000_000,
+        _ => {
+            let message = format!("`{unit}` is no unit of a period: us, ms or s");
+            return Err(syn::Error::new(number.span(), message));
         }
+    };
+    match number.base10_parse::<u32>()?.checked_mul(in_micros) {
+        Some(0) => Err(syn::Error::new(number.span(), "a period is longer than 0")),
+        Some(period) => Ok(Micros::new(period)),
+        None => Err(syn::Error::new(number.span(), "a period is 4294 s at most")),
+    }
+}
+
+/// A bit rate: a whole number of `bit/s`, `kbit/s` or `Mbit/s`.
+fn bit_rate(input: ParseStream) -> syn::Result<Fixed<BitPerSecond, One, u32>> {
+    let (number, unit) = number_with_unit(input)?;
+    let in_bits = match unit.as_str() {
+        "bit" => 1,
+        "kbit" => 1_000,
+        "Mbit" => 1_000_000,
+        _ => {
+            let message = format!("`{unit}` is no unit of a bit rate: bit/s, kbit/s or Mbit/s");
+            return Err(syn::Error::new(number.span(), message));
+        }
+    };
+    let _per: Token![/] = input.parse()?;
+    let second: Ident = input.parse()?;
+    if second != "s" {
+        return Err(syn::Error::new(second.span(), "a bit rate is per `s`"));
+    }
+    match number.base10_parse::<u32>()?.checked_mul(in_bits) {
+        Some(rate) => Ok(Fixed::new(rate)),
+        None => Err(syn::Error::new(
+            number.span(),
+            "a bit rate is 4294 Mbit/s at most",
+        )),
+    }
+}
+
+/// Arguments of `schedule!(control, every = 10 ms, at_least = 500 kbit/s / 2 Mbit/s, head.tilt, keep leg.angle)`.
+struct ScheduleMacroArgs {
+    name: Ident,
+    every: Micros<u32>,
+    nominal: Fixed<BitPerSecond, One, u32>,
+    data: Option<Fixed<BitPerSecond, One, u32>>,
+    items: Vec<ScheduleMacroItem>,
+}
+
+/// `leg.angle` or `keep leg.angle`.
+struct ScheduleMacroItem {
+    keep: bool,
+    path: Vec<Ident>,
+}
+
+impl Parse for ScheduleMacroItem {
+    fn parse(input: ParseStream) -> syn::Result<Self> {
+        let first: Ident = input.parse()?;
+        // two names in a row: `keep` and the item
+        let (keep, first) = if input.peek(syn::Ident) {
+            if first != "keep" {
+                return Err(syn::Error::new(
+                    first.span(),
+                    "expected `group.item` or `keep group.item`",
+                ));
+            }
+            (true, input.parse()?)
+        } else {
+            (false, first)
+        };
+        let mut path = vec![first];
+        while input.peek(Token![.]) {
+            let _dot: Token![.] = input.parse()?;
+            path.push(input.parse()?);
+        }
+        Ok(ScheduleMacroItem { keep, path })
+    }
+}
+
+impl Parse for ScheduleMacroArgs {
+    fn parse(input: ParseStream) -> syn::Result<Self> {
+        let named = |name: &str, example: &str| -> syn::Result<()> {
+            let _comma: Token![,] = input.parse()?;
+            let key: Ident = input.parse()?;
+            if key != name {
+                let message = format!("expected `{name} = {example}`");
+                return Err(syn::Error::new(key.span(), message));
+            }
+            let _eq: Token![=] = input.parse()?;
+            Ok(())
+        };
+        let name = input.parse()?;
+        named("every", "10 ms")?;
+        let every = period(input)?;
+        named("at_least", "500 kbit/s / 2 Mbit/s")?;
+        let nominal = bit_rate(input)?;
+        let data = if input.peek(Token![/]) {
+            let _slash: Token![/] = input.parse()?;
+            Some(bit_rate(input)?)
+        } else {
+            None
+        };
+        let items = if input.is_empty() {
+            Punctuated::new()
+        } else {
+            let _comma: Token![,] = input.parse()?;
+            Punctuated::<ScheduleMacroItem, Token![,]>::parse_terminated(input)?
+        };
+        Ok(ScheduleMacroArgs {
+            name,
+            every,
+            nominal,
+            data,
+            items: items.into_iter().collect(),
+        })
     }
 }
 
@@ -163,11 +279,11 @@ struct Role<'a> {
 }
 
 /// The bus API of `item_trait` when it is a `#[chorus_bus]` root, else `None`. `items` are the root trait's own
-/// items as converted, `traits` the bundle's traits they point at.
+/// items as converted, `bundle` has the traits they point at and their types.
 pub(crate) fn convert_bus(
     item_trait: &ItemTrait,
     items: &[ApiItemOwned],
-    traits: &[ApiLevelLocationOwned],
+    bundle: &ApiBundleScratch,
     cx: &CrateContext,
 ) -> Result<Option<BusApiOwned>> {
     if !is_bus_root(item_trait) {
@@ -176,6 +292,7 @@ pub(crate) fn convert_bus(
     let bus_err = |msg: String| {
         Err(anyhow!("#[chorus_bus] {}: {msg}", item_trait.ident)).context(cx.err_context())
     };
+    let traits = &bundle.traits;
     let mut roles = vec![];
     for item in items {
         let ApiItemKindOwned::Trait { trait_idx, .. } = &item.kind else {
@@ -214,8 +331,11 @@ pub(crate) fn convert_bus(
         groups: vec![],
         sync_points: vec![],
         liveliness: None,
+        schedule: None,
     };
     let mut names = HashSet::new();
+    // its groups may be declared after it
+    let mut schedule = None;
     for trait_item in &item_trait.items {
         let TraitItem::Macro(item_macro) = trait_item else {
             continue;
@@ -292,6 +412,19 @@ pub(crate) fn convert_bus(
                     .context(cx.err_context())?;
                 liveliness.push(entry);
             }
+            "schedule" => {
+                let args: ScheduleMacroArgs = parse2(tokens)
+                    .map_err(|e| anyhow!("parsing schedule! arguments: {e}"))
+                    .context(cx.err_context())?;
+                let ident = args.name.to_string();
+                if !names.insert(ident.clone()) {
+                    return bus_err(format!("`{ident}` is declared twice"));
+                }
+                if schedule.is_some() {
+                    return bus_err(format!("schedule `{ident}`: a bus has one schedule"));
+                }
+                schedule = Some((args, docs));
+            }
             _ => {}
         }
     }
@@ -301,7 +434,116 @@ pub(crate) fn convert_bus(
             "{used} groups, a bus has {BUS_GROUPS_MAX} group addresses"
         ));
     }
+    if let Some((args, docs)) = schedule {
+        let ident = args.name.to_string();
+        let converted = convert_schedule(args, docs, &roles, &bus.groups, traits);
+        converted
+            .and_then(|schedule| {
+                bus.schedule = Some(schedule);
+                check_schedule(items, &bus, bundle)
+            })
+            .map_err(|e| {
+                anyhow!(
+                    "#[chorus_bus] {}: schedule `{ident}`: {e:#}",
+                    item_trait.ident
+                )
+            })
+            .context(cx.err_context())?;
+    }
     Ok(Some(bus))
+}
+
+fn convert_schedule(
+    args: ScheduleMacroArgs,
+    docs: String,
+    roles: &[Role],
+    groups: &[BusGroupOwned],
+    traits: &[ApiLevelLocationOwned],
+) -> Result<BusScheduleOwned> {
+    let mut items: Vec<BusScheduledItemOwned> = vec![];
+    for item in &args.items {
+        let converted = scheduled_item(item, roles, groups, traits)?;
+        let twice = |other: &BusScheduledItemOwned| {
+            other.group == converted.group && other.path == converted.path
+        };
+        if items.iter().any(twice) {
+            return Err(anyhow!("`{}` is listed twice", dotted(&item.path)));
+        }
+        items.push(converted);
+    }
+    Ok(BusScheduleOwned {
+        ident: args.name.to_string(),
+        docs,
+        every: args.every,
+        nominal: args.nominal,
+        data: args.data,
+        items,
+    })
+}
+
+/// `leg.angle`: the group `leg`, then the resource id of `angle` in the trait of its role.
+fn scheduled_item(
+    item: &ScheduleMacroItem,
+    roles: &[Role],
+    groups: &[BusGroupOwned],
+    traits: &[ApiLevelLocationOwned],
+) -> Result<BusScheduledItemOwned> {
+    let [group_ident, rest @ ..] = item.path.as_slice() else {
+        return Err(anyhow!("an empty item"));
+    };
+    let Some(index) = groups.iter().position(|g| *group_ident == g.ident) else {
+        let role = roles.iter().find(|r| *group_ident == r.item.ident);
+        let Some(role) = role else {
+            return Err(anyhow!(
+                "`{group_ident}` is not a group (`group!({group_ident}: Trait, members = N)`)"
+            ));
+        };
+        let of_role = groups.iter().filter(|g| g.role == role.item.id);
+        let of_role: Vec<_> = of_role.map(|g| format!("`{}`", g.ident)).collect();
+        return Err(if of_role.is_empty() {
+            anyhow!(
+                "role `{group_ident}` has no group: only the members of a group have slots, as their number is fixed"
+            )
+        } else {
+            anyhow!(
+                "`{group_ident}` is a role: name a group of it, {}",
+                of_role.join(" or ")
+            )
+        });
+    };
+    if rest.is_empty() {
+        return Err(anyhow!(
+            "`{group_ident}` is a group: a slot carries a property of its role, `{group_ident}.name`"
+        ));
+    }
+    let group = &groups[index];
+    let role = roles
+        .iter()
+        .find(|r| r.item.id == group.role)
+        .ok_or_else(|| anyhow!("group `{group_ident}` has no role"))?;
+    let (path, _) = item_at(&item.path, rest, role.level, traits)?;
+    Ok(BusScheduledItemOwned {
+        group: UNib32(u32::try_from(index)?),
+        path,
+        keep: item.keep,
+    })
+}
+
+/// An error when the bus's schedule has no table: an item that nodes don't publish, a value that has no fixed size or
+/// needs more than one frame, or slots that don't fit into the period.
+fn check_schedule(
+    items: &[ApiItemOwned],
+    bus: &BusApiOwned,
+    bundle: &ApiBundleScratch,
+) -> Result<()> {
+    let mut types = bundle.to_bundle();
+    types.traits = bundle.traits.clone();
+    // the sizes of values of generic types
+    ww_self::generics::prepare(&mut types)?;
+    match BusPlan::new(&types, items, bus)? {
+        Some(plan) => plan.check(),
+        None => Ok(()),
+    }
 }
 
 /// The entry of a `liveliness!`, for a role that has none in `declared` yet.
@@ -348,9 +590,43 @@ fn staged_item(
             "`{role_ident}` is a role: a staged item is a property in it, `{role_ident}.name`"
         ));
     }
-    let mut level = role.level;
+    let (ids, item) = item_at(path, rest, role.level, traits)?;
+    let ApiItemKindOwned::Property { access, .. } = &item.kind else {
+        return Err(anyhow!(
+            "`{}` is not a property: a sync point stages property writes",
+            dotted(path)
+        ));
+    };
+    if !matches!(
+        access,
+        PropertyAccess::ReadWrite { .. } | PropertyAccess::WriteOnly
+    ) {
+        return Err(anyhow!(
+            "`{}` is a property no one writes, nothing to stage",
+            dotted(path)
+        ));
+    }
+    if !item.is_staged() {
+        return Err(anyhow!(
+            "`{}` is written at once: mark the property `#[staged]`, so that its writes wait for the sync",
+            dotted(path)
+        ));
+    }
+    Ok(BusStagedItemOwned {
+        role: role.item.id,
+        path: ids,
+    })
+}
+
+/// The resource ids of `names`, the end of `path`, from `level` on, and the item they lead to.
+fn item_at<'a>(
+    path: &[Ident],
+    names: &[Ident],
+    mut level: &'a ApiLevelOwned,
+    traits: &'a [ApiLevelLocationOwned],
+) -> Result<(Vec<UNib32>, &'a ApiItemOwned)> {
     let mut ids = vec![];
-    for (i, segment) in rest.iter().enumerate() {
+    for (i, segment) in names.iter().enumerate() {
         let item = level
             .items
             .iter()
@@ -363,53 +639,29 @@ fn staged_item(
                 )
             })?;
         ids.push(item.id);
-        let last = i + 1 == rest.len();
-        match (&item.kind, last) {
-            (ApiItemKindOwned::Property { access, .. }, true) => {
-                if !matches!(
-                    access,
-                    PropertyAccess::ReadWrite { .. } | PropertyAccess::WriteOnly
-                ) {
-                    return Err(anyhow!(
-                        "`{}` is a property no one writes, nothing to stage",
-                        dotted(path)
-                    ));
-                }
-                if !item.is_staged() {
-                    return Err(anyhow!(
-                        "`{}` is written at once: mark the property `#[staged]`, so that its writes wait for the sync",
-                        dotted(path)
-                    ));
-                }
-            }
-            (ApiItemKindOwned::Trait { trait_idx, .. }, false)
-                if matches!(item.multiplicity, Multiplicity::Flat) =>
-            {
-                let Some(ApiLevelLocationOwned::InLine { level: next, .. }) =
-                    traits.get(trait_idx.0 as usize)
-                else {
-                    return Err(anyhow!("the trait of `{segment}` is not loaded"));
-                };
-                level = next;
-            }
-            (_, true) => {
-                return Err(anyhow!(
-                    "`{}` is not a property: a sync point stages property writes",
-                    dotted(path)
-                ));
-            }
-            (_, false) => {
-                return Err(anyhow!(
-                    "`{segment}` in `{}` is not a trait of one level",
-                    dotted(path)
-                ));
-            }
+        if i + 1 == names.len() {
+            return Ok((ids, item));
         }
+        let ApiItemKindOwned::Trait { trait_idx, .. } = &item.kind else {
+            return Err(anyhow!(
+                "`{segment}` in `{}` is not a trait of one level",
+                dotted(path)
+            ));
+        };
+        if !matches!(item.multiplicity, Multiplicity::Flat) {
+            return Err(anyhow!(
+                "`{segment}` in `{}` is not a trait of one level",
+                dotted(path)
+            ));
+        }
+        let Some(ApiLevelLocationOwned::InLine { level: next, .. }) =
+            traits.get(trait_idx.0 as usize)
+        else {
+            return Err(anyhow!("the trait of `{segment}` is not loaded"));
+        };
+        level = next;
     }
-    Ok(BusStagedItemOwned {
-        role: role.item.id,
-        path: ids,
-    })
+    Err(anyhow!("`{}` names no item", dotted(path)))
 }
 
 fn dotted(path: &[Ident]) -> String {

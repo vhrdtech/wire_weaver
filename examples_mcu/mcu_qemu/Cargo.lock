@@ -1315,6 +1315,7 @@ dependencies = [
  "serde",
  "sha2",
  "shrink_wrap",
+ "ww_can_schedule",
  "ww_error",
  "ww_lz4",
  "ww_numeric",

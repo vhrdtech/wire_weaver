@@ -114,7 +114,8 @@ mod ww_trait;
 ///   `ww_codegen!(crate :: Api, bundle = "no_docs")`, and with no server or client.
 /// * chorus = robot_bus_api::Robot - the bus API (`#[chorus_bus]`) this server is a node of (CBUS-3,
 ///   `docs/api/chorus.md`): generates `CHORUS`, the table `ww_chorus::Node` serves the bus's roles from, and a const
-///   per `group!` (`CHORUS_LEG`). Needs `server = true`.
+///   per `group!` (`CHORUS_LEG`). A bus with a `schedule!` adds `CHORUS_SCHEDULE`, its slots (CBUS-23). Needs
+///   `server = true`.
 /// * medium = "crate::Medium" - type (usually an enum) telling handlers which medium (USB, CAN, ...) a request came from,
 ///   `()` if absent. Every handler gets `cx: &mut wire_weaver::Context<'_, impl EventOut, Medium>` (`BlockingEventOut`
 ///   if `use_async = false`) as the first argument, with request seq, medium and a way to send stream updates.
@@ -196,6 +197,11 @@ pub fn ww_api_root(attr: TokenStream, item: TokenStream) -> TokenStream {
 ///   it; `sync!(tick)` stages nothing.
 /// * `liveliness!(joint, within = 20 ms)`: the nodes of the role `joint` publish one of its items at least that
 ///   often (`us`, `ms` or `s`), and a host flags a node that doesn't (CBUS-10). Once per role.
+/// * `schedule!(control, every = 10 ms, at_least = 500 kbit/s / 2 Mbit/s, head.tilt, keep leg.angle)`: each member of the
+///   groups sends its item in a slot of its own, once in a period of 1 ms to 1 s of the shared clock (CBUS-23).
+///   `at_least` is the slowest bit rate, with the one of the data phase for CAN FD; `keep` repeats a value that was not
+///   renewed. Once per bus. It doesn't compile when the slots don't fit into the period, a value has no fixed size or
+///   needs two frames, or an item is no property that nodes publish.
 ///
 /// None of them takes a resource id. Groups and sync points are numbered by their order, so new ones are appended.
 #[proc_macro_attribute]

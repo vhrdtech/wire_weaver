@@ -1190,6 +1190,7 @@ impl<M: InterruptMutex, T: CanQueue + CanHold, C: Clock, const BUSES: usize, P: 
     const BUSES: usize = BUSES;
     #[cfg(feature = "slot-servo")]
     const STAMPS_SLOTS: bool = T::STAMPS_SLOTS;
+    const ARMS_SLOTS: bool = T::ARMS_SLOTS;
 
     #[cfg(feature = "slot-servo")]
     fn take_slot_start(&mut self, bus: usize) -> Option<TxStamp> {
@@ -1243,6 +1244,19 @@ impl<M: InterruptMutex, T: CanQueue + CanHold, C: Clock, const BUSES: usize, P: 
         self.on_each(|driver| driver.prepare_slot(TxFrame { id, ..frame }));
     }
 
+    /// On each bus that can, also when another one can't.
+    fn arm_slot(&mut self, at: Instant) -> bool {
+        (0..BUSES).fold(true, |all, bus| {
+            self.with(|shared| shared.drivers[bus].arm_slot(at)) && all
+        })
+    }
+
+    fn is_slot_started(&mut self) -> bool {
+        (0..BUSES).fold(false, |any, bus| {
+            self.with(|shared| shared.drivers[bus].is_slot_started()) || any
+        })
+    }
+
     fn start_slot(&mut self, frame: TxFrame<'_>) {
         self.start_slot_on_each(frame, |_| {});
     }
@@ -1252,8 +1266,13 @@ impl<M: InterruptMutex, T: CanQueue + CanHold, C: Clock, const BUSES: usize, P: 
     fn start_slot_on_each(&mut self, frame: TxFrame<'_>, mut started: impl FnMut(usize)) {
         let mut is_requested = [false; BUSES];
         for (bus, is_requested) in is_requested.iter_mut().enumerate() {
-            *is_requested = self.with(|shared| shared.drivers[bus].request_slot());
-            if *is_requested {
+            let is_started;
+            (is_started, *is_requested) = self.with(|shared| {
+                let driver = &mut shared.drivers[bus];
+                (driver.is_slot_started(), driver.request_slot())
+            });
+            // one that the hardware started was in time
+            if *is_requested && !is_started {
                 started(bus);
             }
         }

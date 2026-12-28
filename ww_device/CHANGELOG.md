@@ -11,6 +11,7 @@
 
 ### Changed
 
+- Starting slots by hardware changes no message: old and new nodes still share a bus (TR-55).
 - Old and new nodes share a bus: no message changed. A node without the schedule may send during the slots (CBUS-23).
 - `RedundantCan` looks at its queues one bus at a time, also for `run`: shorter critical sections (TR-49).
 - `RedundantCan` locks its drivers for one bus at a time when it sends a stop: shorter critical sections (TR-53).
@@ -52,6 +53,8 @@
 
 ### Features
 
+- `CanHold::arm_slot` and `is_slot_started`: hardware starts the frame of a slot on time. By default nothing changes (TR-55).
+- `TakeBack::arm`, `armed_started` and `call_off`: `Hold` stops the hardware before anything else needs the queue (TR-55).
 - Feature `slot-servo`: the start offset of a schedule's slots sets itself on each bus by the controller's timestamps (CBUS-23).
 - `CanHold::request_slot` and `start_slot_on_each`, both with defaults: a driver starts a slot apart from its bookkeeping (CBUS-23).
 - `CanRx::has_urgent`: a stop or slot passes a frame that waits for another bus; the default is false (TR-49).

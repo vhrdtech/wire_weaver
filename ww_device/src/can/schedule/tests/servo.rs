@@ -135,6 +135,20 @@ impl Rig {
     }
 }
 
+/// The interrupt is later than a slot may be. The frames still start on time, and the stamps say how long before the slot
+/// the hardware has to begin.
+#[test]
+fn a_start_by_hardware_is_measured_from_its_own_time() {
+    let mut rig = node(0, [2, 2]);
+    rig.controllers.hardware.on.set([true; BUSES]);
+    let late = u64::from(LATE_START.get()) + 20;
+    rig.cycles(3 * WINDOW, 0, late);
+    assert_eq!(rig.ahead(), [Some(2); BUSES]);
+    rig.controllers.wire.started.take();
+    assert_eq!(rig.errors(10, 0, late), [[0; BUSES]; 10]);
+    assert_eq!(counts(rig.schedule)[1], 0, "none is late");
+}
+
 /// Settled on a bus where a frame starts 12 µs after its request.
 fn settled() -> Rig {
     let mut rig = node(0, [12, 12]);

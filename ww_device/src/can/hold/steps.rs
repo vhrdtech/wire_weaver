@@ -1,6 +1,7 @@
 //! The steps of a block, [CanHold], and those of several controllers at once.
 
 use super::{SlotCounts, TxFrame};
+use crate::time::Instant;
 
 /// The steps of a block, for the interrupt that runs a schedule. A controller has them, and an array of controllers for
 /// a node on several buses, whose blocks start and end together. None of them waits.
@@ -25,6 +26,10 @@ pub trait CanHold {
         let _ = bus;
         None
     }
+
+    /// Whether the driver has an [arm_slot](Self::arm_slot). A schedule asks for a start by hardware only then. False by
+    /// default.
+    const ARMS_SLOTS: bool = false;
 
     /// Moves at most one frame to or from a controller, with interrupts masked for that long only. False when nothing
     /// is left that can be done now. See [Hold::go_on](super::Hold::go_on). By default a step leaves nothing.
@@ -65,6 +70,26 @@ pub trait CanHold {
         let _ = frame;
     }
 
+    /// Has hardware request the frame that was [prepared](Self::prepare_slot) at `at`, whatever the CPU does then. Call it
+    /// after the preparation, when [go_on_all](Self::go_on_all) is through. On several buses each does so by itself.
+    ///
+    /// When it says true, every bus has it so. The frame then starts by itself, and the calls for the start of the slot
+    /// come some µs after `at`: they enter the frame, and start it on a bus where the hardware didn't. A stop, the
+    /// [close](Self::close) and all else that needs the controller's queue end this again before anything else.
+    ///
+    /// When it says false, a bus has no such hardware or no time for it: the calls for the start come at `at`, as without
+    /// this one. By default nothing happens, and it says false.
+    fn arm_slot(&mut self, at: Instant) -> bool {
+        let _ = at;
+        false
+    }
+
+    /// Whether hardware started the frame of [arm_slot](Self::arm_slot), on one bus at least. Where it didn't, it never
+    /// will after this call. The answer stays the same until the slot is started or closed. False by default.
+    fn is_slot_started(&mut self) -> bool {
+        false
+    }
+
     /// The slot of the frame that was [prepared](Self::prepare_slot) begins: sends it. `frame` is the same one again,
     /// for a driver that didn't keep it: it goes out as with [send_slot](Self::send_slot), which is what happens by
     /// default.
@@ -75,8 +100,9 @@ pub trait CanHold {
     /// The first half of [start_slot](Self::start_slot), for a caller with several controllers: requests the frame that
     /// was [prepared](Self::prepare_slot), and leaves the rest to the next step, which [go_on](Self::go_on) is.
     ///
-    /// When it says true, the frame is on its way: don't call [start_slot](Self::start_slot) for it. When it says false,
-    /// nothing was done, and [start_slot](Self::start_slot) sends the frame. That is so by default.
+    /// When it says true, the frame is on its way, also when [hardware started it](Self::arm_slot): don't call
+    /// [start_slot](Self::start_slot) for it. When it says false, nothing was done, and [start_slot](Self::start_slot)
+    /// sends the frame. That is so by default.
     fn request_slot(&mut self) -> bool {
         false
     }
@@ -84,11 +110,16 @@ pub trait CanHold {
     /// [start_slot](Self::start_slot), and calls `started` with the number of each bus right after the frame was requested
     /// there. Several controllers get their requests first, one after the other, and then the rest. By default all buses
     /// are told of at the end.
+    ///
+    /// A bus whose frame [hardware started](Self::arm_slot) isn't told of: that was on time.
     fn start_slot_on_each(&mut self, frame: TxFrame<'_>, started: impl FnMut(usize)) {
+        let is_started = self.is_slot_started();
         if !self.request_slot() {
             self.start_slot(frame);
         }
-        (0..Self::BUSES).for_each(started);
+        if !is_started {
+            (0..Self::BUSES).for_each(started);
+        }
     }
 
     /// Queues the frame of a slot, between [hold](Self::hold) and [close](Self::close), with a count of
@@ -120,6 +151,7 @@ impl<T: CanHold, const BUSES: usize> CanHold for [T; BUSES] {
     const BUSES: usize = BUSES * T::BUSES;
     #[cfg(feature = "slot-servo")]
     const STAMPS_SLOTS: bool = T::STAMPS_SLOTS;
+    const ARMS_SLOTS: bool = T::ARMS_SLOTS;
 
     #[cfg(feature = "slot-servo")]
     fn take_slot_start(&mut self, bus: usize) -> Option<crate::can::TxStamp> {
@@ -161,6 +193,17 @@ impl<T: CanHold, const BUSES: usize> CanHold for [T; BUSES] {
         self.iter_mut().for_each(|bus| bus.prepare_slot(frame));
     }
 
+    fn arm_slot(&mut self, at: Instant) -> bool {
+        // each one, also after one that can't
+        self.iter_mut()
+            .fold(true, |all, bus| bus.arm_slot(at) && all)
+    }
+
+    fn is_slot_started(&mut self) -> bool {
+        self.iter_mut()
+            .fold(false, |any, bus| bus.is_slot_started() || any)
+    }
+
     fn start_slot(&mut self, frame: TxFrame<'_>) {
         self.start_slot_on_each(frame, |_| {});
     }
@@ -168,8 +211,9 @@ impl<T: CanHold, const BUSES: usize> CanHold for [T; BUSES] {
     fn start_slot_on_each(&mut self, frame: TxFrame<'_>, mut started: impl FnMut(usize)) {
         let mut is_requested = [false; BUSES];
         for (at, bus) in self.iter_mut().enumerate() {
+            let is_started = bus.is_slot_started();
             is_requested[at] = bus.request_slot();
-            if is_requested[at] {
+            if is_requested[at] && !is_started {
                 (0..T::BUSES).for_each(|of| started(at * T::BUSES + of));
             }
         }

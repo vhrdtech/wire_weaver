@@ -15,6 +15,15 @@ use crate::time::Instant;
 /// How much too early a step may run, in µs: two clocks that count whole µs differ by that much.
 const EARLY: i64 = 2;
 
+/// How long after the time given to [CanHold::arm_slot] the interrupt of the slot comes, in µs. It may run [EARLY], and
+/// the hardware needs its time: an interrupt that finds the frame not started starts it itself.
+const ARMED_WAKE: u64 = 5;
+
+const _: () = assert!(
+    ARMED_WAKE > EARLY as u64 + 1,
+    "the hardware has a µs at least"
+);
+
 /// `micros` after `at`. A `Duration` takes a division, which is long on a small controller.
 const fn after(at: Instant, micros: u64) -> Instant {
     Instant::from_micros(at.as_micros().saturating_add(micros))
@@ -132,6 +141,8 @@ struct Next {
     /// The end of the block, on the same clock
     until: Instant,
     filled: Filled,
+    /// When the hardware starts it, on the same clock. `None` when the interrupt does
+    armed: Option<Instant>,
 }
 
 /// The time of an interrupt.
@@ -231,6 +242,9 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
     /// Runs the interrupt before each slot and waits in it for the time to start the frame, so that neither the way into
     /// the interrupt nor what delays it a little moves the frame. Without this call it is [SlotStart::AT_SLOT].
     ///
+    /// Where the driver has hardware that starts a frame ([CanHold::arm_slot]), it does so `start_ahead` before the slot.
+    /// The interrupt then comes after that and doesn't wait. `wake_ahead` is for the frames that the hardware can't take.
+    ///
     /// Measure both values on the chip: first with a `start_ahead` of 0, where the smallest distance of a frame from its
     /// slot is the `start_ahead` to take. The wait holds up all interrupts that are not more urgent.
     ///
@@ -261,7 +275,8 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
             now.as_micros() + EARLY as u64 >= next.wake.as_micros() && now < next.until
         };
         if let Some(next) = self.next.filter(is_due) {
-            if waits {
+            let is_armed = next.is_armed::<C>();
+            if waits && !is_armed {
                 let from = before(next.at, self.servo.ahead::<C>(self.start));
                 if matches!(next.filled, Filled::Frame { .. }) {
                     self.servo.sends(next.n, from, now);
@@ -272,14 +287,15 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
             if let Some(cycle) = &mut self.cycle {
                 cycle.sent = Some(next.step);
             }
-            if waits {
+            if waits || is_armed {
                 now = self.timer.now();
             }
         }
         let wait = self.run(now).get().min(T::WAIT_MAX.get());
         self.due = after(now, wait.into());
         // after the block nobody sends it any more
-        if let Some(next) = self.next.filter(|next| waits && now < next.until) {
+        let is_ahead = |next: &Next| (waits || next.is_armed::<C>()) && now < next.until;
+        if let Some(next) = self.next.filter(is_ahead) {
             self.due = self.due.min(next.wake);
         }
         self.timer.wake_at(self.due);
@@ -318,6 +334,9 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
                 // below two periods and `BACK_MAX`
                 break (at - offset) as u32;
             }
+            if !is_sent && let Some(wait) = self.waits_for_hardware(next, now) {
+                break wait;
+            }
             match next {
                 Some(step) => {
                     let now = Now {
@@ -355,6 +374,16 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
             Some(reading) => reading.local_span(Micros::new(left)),
             None => Micros::new(left),
         }
+    }
+
+    /// How long until the interrupt of the frame that `step` sends, in µs, while the hardware may not have started it
+    /// yet. `None` when the step can be done.
+    fn waits_for_hardware(&self, step: Option<Step>, now: Instant) -> Option<u32> {
+        let next = self.next.filter(Next::is_armed::<C>)?;
+        let wait = next.wake.as_micros().saturating_sub(now.as_micros());
+        let is_waiting = step == Some(next.step) && wait > EARLY as u64 && now < next.until;
+        // the time between the preparation and the slot, less than a cycle
+        is_waiting.then_some(wait as u32)
     }
 
     /// Does `step` of `cycle`.
@@ -402,8 +431,7 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
                     }
                 } else if let Some(next) = self.next.filter(|_| is_open) {
                     self.send(&next);
-                } else {
-                    self.next = None;
+                } else if !self.end_armed() {
                     schedule.skip(|_, own| own == n);
                 }
             }
@@ -449,6 +477,7 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
             wake: before(at, wake_ahead),
             until: now.own_time(self.schedule.table.close.get()),
             filled,
+            armed: None,
         });
         if let Filled::Frame { id, len, .. } = filled
             && let Some(data) = self.data.get(..len)
@@ -456,36 +485,91 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
             let mark = Servo::mark::<C>(self.start, n);
             self.can.prepare_slot(TxFrame { id, data, mark });
             self.finish();
+            self.arm();
         }
+    }
+
+    /// Has the hardware start the frame that was prepared, where the driver can.
+    fn arm(&mut self) {
+        let from = self.servo.ahead::<C>(self.start);
+        if C::ARMS_SLOTS
+            && let Some(next) = &mut self.next
+        {
+            let from = before(next.at, from);
+            if self.can.arm_slot(from) {
+                next.armed = Some(from);
+                next.wake = after(from, ARMED_WAKE);
+            }
+        }
+    }
+
+    /// Forgets the next slot, whose frame may not go out any more. Whether the hardware had started it: it is counted as
+    /// sent then.
+    fn end_armed(&mut self) -> bool {
+        let Some(next) = self.next.take().filter(Next::is_armed::<C>) else {
+            return false;
+        };
+        let Filled::Frame { number, .. } = next.filled else {
+            return false;
+        };
+        let is_started = self.can.is_slot_started();
+        if is_started {
+            self.count(next.n, number, 0);
+        }
+        is_started
     }
 
     /// The slot of `next` begins: sends its frame first, then counts.
     fn send(&mut self, next: &Next) {
         let schedule = self.schedule;
-        self.next = None;
         let (id, len, number) = match next.filled {
             Filled::Frame { id, len, number } if schedule.may_start() => (id, len, number),
-            Filled::Empty => return schedule.count_empty(next.n),
+            Filled::Empty => {
+                self.next = None;
+                return schedule.count_empty(next.n);
+            }
             // the node lost its id or changed its groups, before it was filled or after that
-            Filled::Frame { .. } | Filled::Lost => return schedule.skip(|_, own| own == next.n),
+            Filled::Frame { .. } | Filled::Lost => {
+                if !self.end_armed() {
+                    schedule.skip(|_, own| own == next.n);
+                }
+                return;
+            }
         };
+        self.next = None;
         // `fill` wrote so many, so there is always a frame
         let Some(data) = self.data.get(..len) else {
             return schedule.skip(|_, own| own == next.n);
         };
         let mark = Servo::mark::<C>(self.start, next.n);
         let in_time = after(next.at, LATE_START.get().into());
-        let (timer, mut late) = (&mut self.timer, 0);
+        let (timer, mut late, mut by_hand) = (&mut self.timer, 0, None);
         // the time is read right after each request: what follows it delays no frame
-        let started = |bus: usize| late |= u32::from(timer.now() > in_time) << bus;
+        let started = |bus: usize| {
+            let now = timer.now();
+            late |= u32::from(now > in_time) << bus;
+            by_hand = Some(now);
+        };
         self.can
             .start_slot_on_each(TxFrame { id, data, mark }, started);
-        schedule.count_sent(next.n, number, late);
+        if C::ARMS_SLOTS
+            && let Some(from) = next.armed
+        {
+            // on every bus in time, or none of the stamps says how long a start takes
+            self.servo.sends(next.n, from, by_hand.unwrap_or(from));
+        }
+        self.count(next.n, number, late);
+        self.finish();
+    }
+
+    /// The frame of own slot `n` is on its way with the value `number`, too late on each bus whose bit is set in `late`.
+    fn count(&mut self, n: usize, number: u32, late: u32) {
+        let schedule = self.schedule;
+        schedule.count_sent(n, number, late);
         // a stop before it, then the slot, then what became of it
         schedule.count_stops(&mut self.can);
-        schedule.count_given(next.n);
+        schedule.count_given(n);
         schedule.count_slots(&mut self.can);
-        self.finish();
     }
 
     /// Ends a cycle that the clock jumped out of, or that is long over because the interrupt came so late.
@@ -493,7 +577,8 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
     /// The slots that the cycle still had are skipped. When the interrupt was late by a cycle or more, every slot of the
     /// node is: once, however many cycles were missed, as nobody decided how to send in those.
     fn leave(&mut self, cycle: Cycle, now: Instant) {
-        self.next = None;
+        let armed = self.next.map(|next| next.step);
+        let started = armed.filter(|_| self.end_armed());
         // a period from now on is after the end of the cycle
         let every = u64::from(self.schedule.every().get());
         self.schedule.leave(after(now, every));
@@ -508,10 +593,17 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
             // late by a period or more then, but for the drift of the clock; a jump comes with an interrupt on time
             let late = now.as_micros().saturating_sub(self.due.as_micros());
             let has_missed = late > every / 2;
-            let done = cycle.done.max(cycle.sent);
+            let done = cycle.done.max(cycle.sent).max(started);
             self.schedule
                 .skip(|own, n| has_missed || Some(Step::of_slot(own, n)) > done);
         }
+    }
+}
+
+impl Next {
+    /// Whether the driver's hardware starts it.
+    const fn is_armed<C: CanHold>(&self) -> bool {
+        C::ARMS_SLOTS && self.armed.is_some()
     }
 }
 

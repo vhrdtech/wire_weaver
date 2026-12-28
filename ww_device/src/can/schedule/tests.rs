@@ -15,6 +15,7 @@ use super::*;
 use crate::can::hold::{SlotCounts, TxFrame};
 use wire_weaver::Priority;
 
+mod armed;
 #[cfg(feature = "slot-servo")]
 mod servo;
 
@@ -104,6 +105,8 @@ struct Controllers {
     prepares: Cell<u64>,
     /// When a frame was prepared, with the first byte of its value
     prepared: RefCell<Vec<(u64, u8)>>,
+    /// Starts the frames of slots, if there is any
+    hardware: armed::Hardware,
     /// The frames of slots on the wire
     #[cfg(feature = "slot-servo")]
     wire: servo::Wire,
@@ -169,6 +172,8 @@ impl CanHold for Can {
     const BUSES: usize = BUSES;
     #[cfg(feature = "slot-servo")]
     const STAMPS_SLOTS: bool = true;
+    /// By default no bus of [armed::Hardware] has any: it says false in each call.
+    const ARMS_SLOTS: bool = true;
 
     #[cfg(feature = "slot-servo")]
     fn take_slot_start(&mut self, bus: usize) -> Option<crate::can::TxStamp> {
@@ -194,7 +199,18 @@ impl CanHold for Can {
         self.now.set(now + self.controllers.prepares.get());
     }
 
+    fn arm_slot(&mut self, at: Instant) -> bool {
+        self.controllers.hardware.arm(at, self.now.get())
+    }
+
+    fn is_slot_started(&mut self) -> bool {
+        self.controllers.hardware.is_started(self.now.get())
+    }
+
     fn start_slot_on_each(&mut self, frame: TxFrame<'_>, mut started: impl FnMut(usize)) {
+        if self.is_slot_started() {
+            return self.enter_started(frame, started);
+        }
         let Some(requests) = self.controllers.requests.get() else {
             #[cfg(feature = "slot-servo")]
             (0..BUSES).for_each(|bus| self.starts(bus, frame));
@@ -335,6 +351,7 @@ impl<K: SlotCounting> Rig<K> {
             requests: Cell::new(None),
             prepares: Cell::new(0),
             prepared: RefCell::default(),
+            hardware: armed::Hardware::default(),
             #[cfg(feature = "slot-servo")]
             wire: servo::Wire::default(),
         });

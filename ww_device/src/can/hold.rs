@@ -63,6 +63,17 @@
 //! A controller may have a TX buffer for the stop beside its queue ([TakeBack::HAS_STOP_BUFFER]). The other frames then
 //! stay where they are when they don't stand in its way.
 //!
+//! # A frame that hardware starts
+//!
+//! A controller may have hardware beside it that requests the prepared frame at its time, such as a timer and a DMA
+//! ([TakeBack::arm]). The frame then starts on time whatever the CPU does. From [Hold::arm_slot] on the hardware may
+//! request it at any moment, also in the middle of a call. So two rules hold:
+//!
+//! - Every call first asks whether the hardware did ([TakeBack::armed_started]), before it counts or cancels anything.
+//! - Whatever needs the queue, a stop too, first [calls the frame off](TakeBack::call_off). From then on nobody but the
+//!   CPU requests it. When the hardware was faster, the frame is one that was started, and it goes out once. Otherwise
+//!   it is prepared again as after every stop, and the interrupt starts it; or it is dropped with the block.
+//!
 //! # The age of a value
 //!
 //! A `Hold` with a [MaxAge] drops a published value that waited too long, with a schedule or without
@@ -286,6 +297,34 @@ pub trait TakeBack {
     /// Requests to send the [prepared](Self::prepare) frame, which is then [watched](Self::queue_watched). `None` when
     /// it is gone, or can't go now. A slot begins with this call, so it does nothing else first.
     fn start(&mut self) -> Option<Place> {
+        None
+    }
+
+    /// Has hardware request the [prepared](Self::prepare) frame at `at`. From then on nothing but the three calls below
+    /// touches the place of the frame, and the driver queues no other frame there. False when it can't, or when `at` is
+    /// too close or over: the frame stays prepared. That is so by default.
+    fn arm(&mut self, at: Instant) -> bool {
+        let _ = at;
+        false
+    }
+
+    /// Where the frame of [arm](Self::arm) is once the hardware requested it, which is then
+    /// [watched](Self::queue_watched). It is told once, here or by [call_off](Self::call_off). `None` until then, and
+    /// without such a frame.
+    ///
+    /// [waiting](Self::waiting) may count the frame before this told of it.
+    fn armed_started(&mut self) -> Option<Place> {
+        None
+    }
+
+    /// Stops the hardware, without a wait: it requests nothing after this call. `None` when it hadn't requested the
+    /// frame of [arm](Self::arm), which is then a [prepared](Self::prepare) one again, unless the controller lost it.
+    /// Otherwise as [armed_started](Self::armed_started).
+    ///
+    /// The driver does the same by itself before the controller leaves the bus for its configuration mode or a bus-off.
+    /// The next [armed_started](Self::armed_started) or [call_off](Self::call_off) still tells of a frame that was
+    /// requested before.
+    fn call_off(&mut self) -> Option<Place> {
         None
     }
 }
@@ -578,6 +617,11 @@ enum Next {
     Prepared,
     /// It was requested, and isn't [watched](Hold::watched) yet
     Requested(Place),
+    /// The controller has it, and hardware requests it at its time, if it hasn't yet
+    Armed,
+    /// Hardware requested it, and it is [watched](Hold::watched). The interrupt of its slot hasn't come yet, which must
+    /// not send it again
+    Started,
 }
 
 /// A frame in the controller whose outcome is of interest, without a copy of it.
@@ -765,7 +809,7 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
                 }
                 queued.is_ok()
             }
-            Kind::Sync => self.next == Next::None && self.pass(can, frame, Kind::Sync),
+            Kind::Sync => !self.has_next() && self.pass(can, frame, Kind::Sync),
             _ => false,
         };
         if is_queued {
@@ -988,6 +1032,7 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
     /// slot.
     pub fn prepare_slot<C: TakeBack>(&mut self, can: &mut C, frame: TxFrame<'_>) -> bool {
         self.settle(can);
+        self.call_off(can);
         self.next = Next::None;
         let is_open = self.phase == Phase::Held && frame.data.len() <= LEN;
         if !is_open || !self.has_memory(can, Kind::Slot) {
@@ -998,10 +1043,51 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
         true
     }
 
+    /// See [CanHold::arm_slot]: has the hardware of the controller request the frame of
+    /// [prepare_slot](Self::prepare_slot) at `at`. False when it doesn't: then call [request_slot](Self::request_slot) at
+    /// that time. Call that one also when it says true, some time after `at`.
+    pub fn arm_slot<C: TakeBack>(&mut self, can: &mut C, at: Instant) -> bool {
+        self.settle(can);
+        if self.next == Next::Prepared && can.is_prepared() && can.arm(at) {
+            self.next = Next::Armed;
+        }
+        self.next == Next::Armed
+    }
+
+    /// See [CanHold::is_slot_started].
+    pub fn is_slot_started<C: TakeBack>(&mut self, can: &mut C) -> bool {
+        self.call_off(can);
+        self.next == Next::Started
+    }
+
+    /// The hardware starts no frame from now on. One that it had started is watched then, and any other is as it was
+    /// before it was armed.
+    fn call_off<C: TakeBack>(&mut self, can: &mut C) {
+        if self.next != Next::Armed {
+            return;
+        }
+        match can.call_off() {
+            Some(place) => self.enter_started(place),
+            None => self.next = Next::Prepared,
+        }
+    }
+
+    /// The hardware requested the frame of the next slot, which is at `place`.
+    fn enter_started(&mut self, place: Place) {
+        self.next = Next::Started;
+        self.watch(place, Watch::Slot);
+    }
+
     /// See [CanHold::request_slot]: requests the frame of [prepare_slot](Self::prepare_slot) and does nothing else. The
     /// next call of any other function does the rest. False when the controller doesn't have the frame ready: then call
     /// [start_slot](Self::start_slot).
+    ///
+    /// True as well when the hardware of [arm_slot](Self::arm_slot) had requested it. If it hadn't, that is called off.
     pub fn request_slot<C: TakeBack>(&mut self, can: &mut C) -> bool {
+        if self.is_slot_started(can) {
+            self.next = Next::None;
+            return true;
+        }
         if self.next != Next::Prepared {
             return false;
         }
@@ -1052,6 +1138,7 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
     /// See [CanHold::send_slot]. One with more than `LEN` bytes of data is dropped and counted too.
     pub fn send_slot<C: TakeBack>(&mut self, can: &mut C, frame: TxFrame<'_>) {
         self.settle(can);
+        self.call_off(can);
         let is_open = self.phase == Phase::Held && frame.data.len() <= LEN;
         if !is_open || !self.pass(can, frame, Kind::Slot) {
             self.slots.add(Outcome::NotSent);
@@ -1060,6 +1147,7 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
 
     /// See [CanHold::close]. A frame that was prepared and not started is dropped, and not counted.
     pub fn close<C: TakeBack>(&mut self, can: &mut C) {
+        self.call_off(can);
         self.settle(can);
         if self.phase != Phase::Held {
             return;
@@ -1171,7 +1259,12 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
 
     /// Gives the frame of the next slot to the controller, unless it has it.
     fn prepare<C: TakeBack>(&mut self, can: &mut C) -> bool {
-        if self.next == Next::None || (self.next == Next::Prepared && can.is_prepared()) {
+        let is_missing = match self.next {
+            Next::Here => true,
+            Next::Prepared => !can.is_prepared(),
+            Next::None | Next::Requested(_) | Next::Armed | Next::Started => false,
+        };
+        if !is_missing {
             return false;
         }
         let is_prepared = can.prepare(self.frame(FRAMES - 1));
@@ -1186,7 +1279,8 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
     /// Frames that go before the next slot wait here from now on: its frame is prepared again after them. They may wait
     /// for the outcome of one on the wire, and the prepared frame would pass them at its start.
     fn prepare_again(&mut self) {
-        if self.next == Next::Prepared {
+        // a controller that was reset has no armed one either
+        if matches!(self.next, Next::Prepared | Next::Armed) {
             self.next = Next::Here;
         }
     }
@@ -1226,8 +1320,9 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
 
     /// Reads one frame that was taken back, whatever its outcome, and says whether there was one. Call it until it says
     /// false before the controller forgets its frames, while its memory can be read: [reset](Self::reset) then loses
-    /// none.
+    /// none. No [hardware](Self::arm_slot) starts a frame from the first call on.
     pub fn save<C: TakeBack>(&mut self, can: &mut C) -> bool {
+        self.call_off(can);
         self.settle(can);
         let mut kept = self.kept[..self.len].iter();
         let Some(at) = kept.position(|kept| !kept.has_data) else {
@@ -1298,8 +1393,12 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
     /// Drops every frame that waits, in the controller and here, but a stop: that is queued again. The hold itself goes
     /// on.
     pub fn drop_waiting<C: TakeBack>(&mut self, can: &mut C) {
+        self.call_off(can);
         self.settle(can);
-        self.next = Next::None;
+        // the interrupt of a slot whose frame went out must not send it again
+        if self.next != Next::Started {
+            self.next = Next::None;
+        }
         let stops = self.stops();
         while self.len > stops {
             self.drop_kept(can, self.len - 1);
@@ -1466,10 +1565,18 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
         self.slots
     }
 
-    /// Reads the outcomes that are known now. Whether there were any.
+    /// Reads the outcomes that are known now, and whether hardware started the frame of the next slot. Whether there was
+    /// anything new.
     fn settle<C: TakeBack>(&mut self, can: &mut C) -> bool {
         self.watch_requested();
-        let mut is_changed = false;
+        let started = match self.next {
+            Next::Armed => can.armed_started(),
+            _ => None,
+        };
+        let mut is_changed = started.is_some();
+        if let Some(place) = started {
+            self.enter_started(place);
+        }
         for entry in &mut self.watched {
             let Some(watched) = *entry else {
                 continue;
@@ -1516,6 +1623,7 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
     /// Takes the frames in the controller back, before those kept already: they were queued earlier. A stop is kept as it
     /// is.
     fn take<C: TakeBack>(&mut self, can: &mut C, slots: Slots) {
+        self.call_off(can);
         self.prepare_again();
         let mut slots_max = match slots {
             Slots::Dropped => 0,
@@ -1618,14 +1726,20 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
 
     /// Entries in use, that of the next slot too.
     fn used(&self) -> usize {
-        self.len + usize::from(self.next != Next::None)
+        self.len + usize::from(self.has_next())
+    }
+
+    /// Whether a frame is kept for the next slot. One that hardware started isn't.
+    fn has_next(&self) -> bool {
+        !matches!(self.next, Next::None | Next::Started)
     }
 
     /// Frames in the controller, all of whose outcomes were read: one that ends meanwhile isn't counted twice.
     fn in_controller<C: TakeBack>(&mut self, can: &mut C) -> usize {
         loop {
             let waiting = can.waiting();
-            // each turn uses up an outcome, and there are at most `DEPTH`
+            // each turn uses up an outcome, and there are at most `DEPTH`, or it saw the start of a slot, of which there
+            // is one
             if !self.settle(can) {
                 return waiting;
             }
@@ -1663,6 +1777,8 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
         if !self.has_memory(can, Kind::Stop) {
             return false;
         }
+        // in one call with the stop, which then goes before the frame or right behind it
+        self.call_off(can);
         if self.phase == Phase::Held {
             add_one(&mut self.slots.stops);
         }

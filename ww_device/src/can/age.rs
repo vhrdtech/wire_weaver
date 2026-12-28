@@ -98,13 +98,14 @@ impl Age for NoAge {
 #[derive(Clone, Debug)]
 pub struct MaxAge<C> {
     clock: C,
-    limit: Duration,
+    /// µs, as all times here: a [Duration] takes a division, and interrupts are masked meanwhile
+    limit: u64,
     /// How old the next value is already
-    age: Duration,
+    age: u64,
     /// Since when a hold lasts
     held_since: Option<Instant>,
     /// How long all holds before took together
-    held: Duration,
+    held: u64,
     /// Values dropped
     dropped: Count<units::Frame, u32>,
 }
@@ -115,10 +116,10 @@ impl<C> MaxAge<C> {
     pub const fn new(clock: C, publish_period: Duration) -> Self {
         MaxAge {
             clock,
-            limit: publish_period,
-            age: Duration::ZERO,
+            limit: micros(publish_period),
+            age: 0,
             held_since: None,
-            held: Duration::ZERO,
+            held: 0,
             dropped: Count::new(0),
         }
     }
@@ -126,7 +127,7 @@ impl<C> MaxAge<C> {
     /// Another limit than the publish period.
     #[must_use]
     pub const fn with_limit(mut self, limit: Duration) -> Self {
-        self.limit = limit;
+        self.limit = micros(limit);
         self
     }
 
@@ -142,16 +143,19 @@ impl<C: Clock> Age for MaxAge<C> {
 
     fn now(&self) -> Instant {
         let now = self.held_since.unwrap_or_else(|| self.clock.now());
-        Instant::from_micros(now.as_micros().saturating_sub(micros(self.held)))
+        Instant::from_micros(now.as_micros().saturating_sub(self.held))
     }
 
     fn set_age(&mut self, age: Duration) {
-        self.age = age;
+        self.age = micros(age);
     }
 
     fn due(&mut self) -> Option<Instant> {
         let age = core::mem::take(&mut self.age);
-        Some(self.now() + self.limit.saturating_sub(age))
+        let left = self.limit.saturating_sub(age);
+        Some(Instant::from_micros(
+            self.now().as_micros().saturating_add(left),
+        ))
     }
 
     fn is_old(due: &Instant, now: Instant) -> bool {
@@ -159,7 +163,7 @@ impl<C: Clock> Age for MaxAge<C> {
     }
 
     fn old_at(&self, due: &Instant) -> Instant {
-        *due + self.held
+        Instant::from_micros(due.as_micros().saturating_add(self.held))
     }
 
     fn pause(&mut self) {
@@ -175,7 +179,7 @@ impl<C: Clock> Age for MaxAge<C> {
                 .now()
                 .as_micros()
                 .saturating_sub(since.as_micros());
-            self.held += Duration::from_micros(passed);
+            self.held = self.held.saturating_add(passed);
         }
     }
 
@@ -186,7 +190,7 @@ impl<C: Clock> Age for MaxAge<C> {
     }
 }
 
-fn micros(time: Duration) -> u64 {
+const fn micros(time: Duration) -> u64 {
     // more than 500 000 years otherwise
     time.as_micros() as u64
 }

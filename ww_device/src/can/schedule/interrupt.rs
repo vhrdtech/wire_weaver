@@ -121,7 +121,7 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize> SlotInterrupt<C, T, OWN> {
             Some(cycle) if cycle.goes_on(line, time, every) => cycle,
             broken => {
                 if let Some(cycle) = broken {
-                    self.leave(cycle);
+                    self.leave(cycle, now);
                 }
                 Cycle::joined(line, time, every)
             }
@@ -136,7 +136,7 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize> SlotInterrupt<C, T, OWN> {
             }
             match next {
                 Some(step) => {
-                    self.step(&mut cycle, step, offset.max(0) as u32);
+                    self.step(&mut cycle, step, now, offset.max(0) as u32);
                     cycle.done = Some(step);
                 }
                 None => {
@@ -149,6 +149,12 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize> SlotInterrupt<C, T, OWN> {
                         in_slots: sending == Sending::Slots,
                         is_held: false,
                     };
+                    if schedule.waits_for_server() {
+                        // on a busy bus the driver may have no room for it before
+                        self.can.hold();
+                        self.drop_ordinary();
+                        self.can.release();
+                    }
                 }
             }
         };
@@ -159,14 +165,15 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize> SlotInterrupt<C, T, OWN> {
         }
     }
 
-    /// Does `step` at `offset` µs after the start of `cycle`.
-    fn step(&mut self, cycle: &mut Cycle, step: Step, offset: u32) {
+    /// Does `step` at `now`, `offset` µs after the start of `cycle`.
+    fn step(&mut self, cycle: &mut Cycle, step: Step, now: Instant, offset: u32) {
         let schedule = self.schedule;
         let is_open = offset < schedule.table.close.get();
         match step.order {
             order::HOLD if is_open => {
                 self.can.hold();
                 cycle.is_held = true;
+                self.drop_ordinary();
             }
             // too late for the whole block
             order::HOLD => schedule.skip(|_, _| true),
@@ -183,7 +190,7 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize> SlotInterrupt<C, T, OWN> {
             order => {
                 let n = usize::from(order - order::SEND);
                 if is_open {
-                    self.send(n, Micros::new(offset.saturating_sub(step.at)));
+                    self.send(n, now, Micros::new(offset.saturating_sub(step.at)));
                 } else {
                     schedule.skip(|_, own| own == n);
                 }
@@ -191,9 +198,17 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize> SlotInterrupt<C, T, OWN> {
         }
     }
 
-    fn send(&mut self, n: usize, late: Micros<u32>) {
+    /// Drops the ordinary messages with values that wait, during a hold: the slots have newer ones.
+    fn drop_ordinary(&mut self) {
+        let schedule = self.schedule;
+        if schedule.take_waiting() {
+            self.can.drop_held(|frame| schedule.is_ordinary(frame));
+        }
+    }
+
+    fn send(&mut self, n: usize, now: Instant, late: Micros<u32>) {
         let mut data = [0; FD_FRAME_LEN];
-        let Some(frame) = self.schedule.fill(n, late, &mut data) else {
+        let Some(frame) = self.schedule.fill(n, now, late, &mut data) else {
             return;
         };
         if let Some(data) = data.get(..frame.len) {
@@ -206,8 +221,10 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize> SlotInterrupt<C, T, OWN> {
     }
 
     /// Ends a cycle that the clock jumped out of.
-    fn leave(&mut self, cycle: Cycle) {
-        self.schedule.leave();
+    fn leave(&mut self, cycle: Cycle, now: Instant) {
+        // a period from now on is after the end of the cycle
+        let every = Duration::from_micros(u64::from(self.schedule.every().get()));
+        self.schedule.leave(now + every);
         if cycle.is_held {
             self.can.release();
             self.schedule

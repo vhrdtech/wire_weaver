@@ -100,6 +100,8 @@ reads that stamp and compares it with the time at which it told the driver. For 
   slot otherwise.
 - **Limits:** the offset is never above `wake_ahead`. A frame that took longer than `wake_ahead` waited for the bus, so the
   32 slots start again after it. A slot whose interrupt came too late to wait doesn't count for a step up.
+- **Close slots:** the stamp is there when the frame has ended. When the node prepares its next slot before that, the slot
+  doesn't count, and the offset needs more cycles to settle. With such slots alone it never moves.
 
 On several buses, one wait serves all of them, and the interrupt tells one controller after the other. It goes by the
 smallest offset, so that no bus starts before the slot. The later buses stay behind the first one by the time between the
@@ -232,6 +234,16 @@ Both boards also sent a stop every 100 ms. Most of the other slots were late beh
 and the slots after it in the block wait. Up to 0.5 ms late were slots while the other board didn't use its slots yet and
 sent ordinary frames. In a run without stops, with both boards in their slots, nearly all slots started 0 to 4 µs after
 their time, and the latest one 102 µs.
+
+With the [start that sets itself](#the-start-that-sets-itself), the same boards began at 0 µs, on one bus and without
+stops. The offset settled at the value that was measured by hand, or close to it:
+
+| Board | Offset it settled at | Measured by hand | Start of the slots after their time |
+|---|---|---|---|
+| STM32G0B1 | 12 µs, after about 5 s | 12 µs | 0 to 4 µs for 99.5 % of the slots |
+| STM32H725 | 8 to 9 µs | 7 µs | -1 to 4 µs |
+
+The offset is not yet measured on two buses.
 
 On two redundant buses, the first copy of a slot started 0 to 4 µs after its time for 90 % of the slots of the STM32G0B1
 and 94 % of those of the STM32H725. The second bus starts the frame later, by 10 to 25 µs, as one interrupt serves both.

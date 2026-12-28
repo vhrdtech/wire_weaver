@@ -21,6 +21,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 - The CAN time sync has priority 6, was 7: old and new nodes mix (CBUS-5). See `ww_chorus`.
 - A CAN node shows how long its frames wait for the bus, by priority (TR-50). See `ww_device`, `wire_weaver_can_mcan`.
 - Redundant CAN keeps new frames after a stall of over 35 minutes without timestamps (`ww_link`, TR-49).
+- Takes ww_base 78e6c9c: constant answers with a `Quantity` compile in firmware with only some number types (SRV-121).
 
 ## [0.27.2] - 2026-12-28
 

@@ -1,4 +1,4 @@
-//! Nodes on two simulated CAN buses (TR-49), on tokio's paused clock. Every run is the same.
+//! Nodes on two simulated CAN buses (TR-49), and in the slots of a schedule (CBUS-23), on tokio's paused clock. Every run is the same.
 
 mod buses;
 mod cancel;
@@ -8,6 +8,7 @@ mod chorus_time;
 mod copies;
 mod hold;
 mod property;
+mod schedule;
 mod station;
 mod wakers;
 mod window;

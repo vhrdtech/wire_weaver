@@ -1,0 +1,658 @@
+//! Nodes that send by the schedule of their bus (CBUS-23): the boards of `chorus_node_api` with crystals of their own, on
+//! a bus that ordinary frames keep busy, seen by an observer with the right time.
+
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use chorus::joint_board::{JointBoard, api_impl};
+use chorus_bus_api::Angle;
+use chorus_node_api::joint_board as board_api;
+use tokio::task::{JoinHandle, spawn_local};
+use wire_weaver::Priority;
+use ww_can_sim::{
+    BitRate, Bus, BusConfig, Crystal, Driver, Fault, Field, HoldDriver, Node as SimNode, NodeConfig,
+};
+use ww_chorus::Node;
+use ww_chorus::schedule::{self, CLOCK_LIMIT, LATE_START, ScheduleTable};
+use ww_chorus::time::{NodeTime, PERIOD, Steer, TimeSource};
+use ww_chorus::ww_chorus_api::{BusBitRates, TimeQuality};
+use ww_client_server::ww_si::{Micros, Ppb};
+use ww_device::can::hold::SLOT_PRIORITY;
+use ww_device::can::schedule::{
+    Cause, FrameFormat, Schedule, Sending, Slot, SlotClock, SlotInterrupt, SlotTimer, SlotValue,
+};
+use ww_device::can::{CanSink, CanSource, CanTx};
+use ww_device::transport::RxFramer;
+use ww_device::{Clock, FramedRx, FramedTx, Instant, LinkConfig, Server};
+use ww_framer::can::CanHeadBits;
+use ww_link::can::{ALL, CanNodeId, CanSender};
+use ww_link::{CanFdFraming, CanId};
+use ww_si::origins::{DeviceMicros, UnixMicros};
+
+use crate::station::{ms, run, us};
+
+/// UTC when the bus was made, µs: the start of a cycle.
+const EPOCH: u64 = 1_800_000_000_000_000;
+const MESSAGE: usize = 256;
+const FRAME: usize = 64;
+const TABLE: &ScheduleTable<'static> = JointBoard::CHORUS_SCHEDULE;
+/// A frame of an angle. That of a time sync has 12 bytes.
+const ANGLE_LEN: usize = 6;
+/// The time of the longest frame, µs.
+const LONGEST: u64 = 452;
+/// A destination that no node has: the frames only keep the bus busy.
+const NOBODY: u8 = 62;
+
+const RATES: BusBitRates = BusBitRates {
+    nominal: schedule::BitRate::new(500_000),
+    data: Some(schedule::BitRate::new(2_000_000)),
+};
+
+type Rx<'a> = FramedRx<
+    'a,
+    CanSource<Driver, 64, 3, CanFdFraming>,
+    ww_tap::NoTap,
+    RxFramer<'a, CanFdFraming, CanSender, 3>,
+>;
+
+fn leaked<T>(value: T) -> &'static T {
+    Box::leak(Box::new(value))
+}
+
+/// A hardware timer: [Board::start] raises its interrupt.
+struct Timer {
+    crystal: Crystal,
+    wake: Rc<Cell<Instant>>,
+}
+
+impl SlotTimer for Timer {
+    // a cycle takes several waits
+    const WAIT_MAX: Micros<u32> = Micros::new(3_000);
+
+    fn now(&mut self) -> Instant {
+        self.crystal.now()
+    }
+
+    fn wake_at(&mut self, at: Instant) {
+        self.wake.set(at);
+    }
+}
+
+/// A leg's joint: the nodes 1 to 3 are those of the first leg, 4 to 6 those of the second one.
+struct Board {
+    id: u8,
+    ppb: i32,
+    bus: Bus,
+    crystal: Crystal,
+    node: SimNode,
+    hold: HoldDriver,
+    clock: &'static SlotClock,
+    schedule: &'static Schedule,
+    tasks: Vec<JoinHandle<()>>,
+}
+
+impl Drop for Board {
+    fn drop(&mut self) {
+        self.tasks.iter().for_each(JoinHandle::abort);
+    }
+}
+
+impl Board {
+    fn new(bus: &Bus, id: u8, ppb: i32) -> Self {
+        Self::with_stamps(bus, id, ppb, true)
+    }
+
+    /// Without timestamps the node never learns the time.
+    fn with_stamps(bus: &Bus, id: u8, ppb: i32, stamps: bool) -> Self {
+        let node = bus.attach(NodeConfig {
+            rx_fifo_len: 64,
+            ..NodeConfig::default()
+        });
+        // an interrupt starts late, by less than `LATE_START`
+        node.set_interrupt_delay(us(10));
+        let crystal = Crystal::new(bus, ms(u64::from(id) * 777), ppb);
+        let driver = || {
+            let driver = Driver::fd(node.clone(), true);
+            match stamps {
+                true => driver.with_crystal(crystal.clone()),
+                false => driver,
+            }
+        };
+        let hold = HoldDriver::new(driver());
+        let clock = leaked(SlotClock::new());
+        let angle: &'static Slot<Angle> = leaked(Slot::new(JointBoard::SLOT_JOINT_ANGLE));
+        let values: &'static [&'static dyn SlotValue; 1] = leaked([angle as &dyn SlotValue]);
+        let schedule: &'static Schedule = leaked(Schedule::new(TABLE, clock, values));
+        schedule.set_bus(RATES, FrameFormat::FdSwitched);
+        let wake = Rc::new(Cell::new(crystal.now()));
+        let timer = Timer {
+            crystal: crystal.clone(),
+            wake: Rc::clone(&wake),
+        };
+        let interrupt = schedule.interrupt(hold.clone(), timer);
+        let tasks = vec![
+            spawn_local(hold.clone().run()),
+            spawn_local(on_timer(node.clone(), crystal.clone(), wake, interrupt)),
+            spawn_local(measure(angle, id)),
+            spawn_local(serve(
+                id,
+                hold.clone(),
+                driver(),
+                crystal.clone(),
+                clock,
+                schedule,
+            )),
+        ];
+        Board {
+            id,
+            ppb,
+            bus: bus.clone(),
+            crystal,
+            node,
+            hold,
+            clock,
+            schedule,
+            tasks,
+        }
+    }
+
+    /// Gives it a time that is `off` µs more than the right one.
+    fn set_time(&self, source: TimeSource, quality: TimeQuality, off: u64) {
+        let now = self.bus.now();
+        let steer = Steer {
+            local: DeviceMicros::from_raw(self.crystal.now().as_micros()),
+            shared: UnixMicros::from_raw(EPOCH + micros(now) + off),
+            rate: Ppb::new(-self.ppb),
+            error: Micros::new(1),
+            quality,
+        };
+        assert!(self.clock.steer_from(source, steer));
+    }
+}
+
+const fn place_of(id: u8) -> (u8, u8) {
+    ((id - 1) / 3, (id - 1) % 3)
+}
+
+fn slot_of(id: u8) -> u64 {
+    let (leg, rank) = place_of(id);
+    let group = JointBoard::CHORUS_LEG.first.0 + leg;
+    let is_own =
+        |slot: &&schedule::Slot| slot.group.get() == group && slot.rank.get() == rank;
+    let slot = TABLE.slots.iter().find(is_own);
+    slot.expect("a joint of a leg").start.get().into()
+}
+
+fn micros(at: Duration) -> u64 {
+    u64::try_from(at.as_micros()).expect("a short test")
+}
+
+/// The interrupt of the timer, late by the node's interrupt delay.
+async fn on_timer(
+    node: SimNode,
+    crystal: Crystal,
+    wake: Rc<Cell<Instant>>,
+    mut interrupt: SlotInterrupt<HoldDriver, Timer>,
+) {
+    loop {
+        crystal.wait_until(wake.get()).await;
+        node.interrupt().await;
+        interrupt.on_interrupt();
+    }
+}
+
+/// A new value for each slot, just in time.
+async fn measure(angle: &'static Slot<Angle>, id: u8) {
+    loop {
+        angle.before(Micros::new(300)).await;
+        angle.set(Angle::new(id.into()));
+    }
+}
+
+/// The node's server, for ever.
+async fn serve(
+    id: u8,
+    tx: HoldDriver,
+    rx: Driver,
+    crystal: Crystal,
+    clock: &'static SlotClock,
+    schedule: &'static Schedule,
+) {
+    let own = CanNodeId::new(id).expect("a node id");
+    let (mut frame, mut assembly) = ([0; FRAME], [0; 3 * MESSAGE + FRAME]);
+    let (mut scratch, mut event_scratch) = ([0; MESSAGE], [0; MESSAGE]);
+    let mut node = Node::<8, 4, 64, 2>::new(JointBoard::CHORUS);
+    let (leg, rank) = place_of(id);
+    let leg = JointBoard::CHORUS_LEG.first.0 + leg;
+    node.join(ww_chorus::GroupId(leg), rank).expect("a joint");
+    let mut time = NodeTime::new(PERIOD);
+    let sink = CanSink::<_, CanFdFraming>::new(tx, own);
+    let source = CanSource::<_, 64, 3, CanFdFraming>::new(rx, own).with_groups();
+    let rx: Rx<'_> = FramedRx::with_slots(source, &mut assembly, MESSAGE);
+    let config = LinkConfig::new(
+        board_api::JOINT_BOARD_FULL_GID,
+        board_api::JOINT_BOARD_WIRE_VERSION,
+        api_impl::api_hash(),
+        api_impl::image_facts(),
+        ww_client_server::COMPACT_VERSION,
+    );
+    let shared = {
+        let crystal = crystal.clone();
+        move || clock.shared_time(crystal.now())
+    };
+    let mut server = Server::new(
+        config,
+        FramedTx::new(sink, &mut frame),
+        rx,
+        crystal,
+        &mut scratch,
+        &mut event_scratch,
+    )
+    .with_sessions::<0>()
+    .with_chorus(&mut node, shared)
+    .with_time(&mut time, clock)
+    .with_schedule(schedule);
+    let mut backend = JointBoard::new();
+    loop {
+        let ready = server.wait().await;
+        server.handle(ready, &mut backend).await;
+    }
+}
+
+/// Ordinary frames of 64 bytes from each of `senders` in turn, as many as the bus takes.
+async fn fill(mut senders: Vec<(u8, impl CanTx<Error = ww_can_sim::SendError>)>) {
+    for count in (0..64).cycle() {
+        for (source, tx) in &mut senders {
+            let id = CanId {
+                priority: Priority::LOWEST,
+                head: CanHeadBits::default(),
+                packed: true,
+                destination: NOBODY,
+                source: *source,
+                count,
+            };
+            tx.send(id.to_raw(), &[0; FRAME], None)
+                .await
+                .expect("a frame of the bus's form");
+        }
+    }
+}
+
+/// A frame with an angle, or with the time.
+#[derive(Copy, Clone, Debug)]
+struct Seen {
+    from: u8,
+    priority: Priority,
+    is_angle: bool,
+    /// When it started, since the bus was made
+    started: Duration,
+}
+
+impl Seen {
+    fn is_slot(&self) -> bool {
+        self.is_angle && self.priority == SLOT_PRIORITY
+    }
+
+    /// When it started in its cycle, µs, on a time `off` µs more than the right one.
+    fn offset(&self, off: u64) -> u64 {
+        (micros(self.started) + off) % u64::from(TABLE.every.get())
+    }
+
+    /// Whether it started within the bound of the table, and `more` µs, on a time that is `off` more than the right one.
+    fn is_in_time(&self, off: u64, more: u64) -> bool {
+        let start = slot_of(self.from);
+        let clock = u64::from(CLOCK_LIMIT.get());
+        let late = u64::from(LATE_START.get()) + clock + more;
+        (start - clock..=start + late).contains(&self.offset(off))
+    }
+}
+
+/// The bus with an observer, whose clock is the right time.
+struct Rig {
+    bus: Bus,
+    observer: SimNode,
+    load: RefCell<Option<JoinHandle<()>>>,
+}
+
+impl Drop for Rig {
+    fn drop(&mut self) {
+        if let Some(load) = self.load.take() {
+            load.abort();
+        }
+    }
+}
+
+impl Rig {
+    fn new() -> Self {
+        let bus = Bus::new(BusConfig::fd(BitRate::K500, BitRate::M2));
+        let observer = bus.attach(NodeConfig {
+            rx_fifo_len: 100_000,
+            ..NodeConfig::default()
+        });
+        Rig {
+            bus,
+            observer,
+            load: RefCell::default(),
+        }
+    }
+
+    /// Four joints up to 100 ppm apart; a host gave the first one the time.
+    fn boards(&self) -> Vec<Board> {
+        let ppb = [50_000, -50_000, 20_000, -30_000];
+        let ids = 1..=4;
+        let boards: Vec<_> = ids
+            .zip(ppb)
+            .map(|(id, ppb)| Board::new(&self.bus, id, ppb))
+            .collect();
+        boards[0].set_time(TimeSource::Host, TimeQuality::HOST, 0);
+        boards
+    }
+
+    /// The nodes themselves fill the bus, so their frames wait for their holds.
+    fn load(&self, boards: &[Board]) {
+        let senders = boards.iter().map(|board| (board.id + 40, board.hold.clone()));
+        self.set_load(spawn_local(fill(senders.collect())));
+    }
+
+    fn set_load(&self, load: JoinHandle<()>) {
+        if let Some(before) = self.load.replace(Some(load)) {
+            before.abort();
+        }
+    }
+
+    /// The angles and syncs of the next `time`.
+    async fn watch(&self, time: Duration) -> Vec<Seen> {
+        while self.observer.try_recv().is_some() {}
+        self.bus.sleep(time).await;
+        let received = std::iter::from_fn(|| self.observer.try_recv());
+        received
+            .filter_map(|received| {
+                let id = CanId::from_raw(received.frame.id().raw())?;
+                let is_mine = id.destination == ALL && id.head.channel == 1;
+                is_mine.then(|| Seen {
+                    from: id.source,
+                    priority: id.priority,
+                    is_angle: received.frame.data().len() == ANGLE_LEN,
+                    started: received.started,
+                })
+            })
+            .collect()
+    }
+}
+
+/// How many angles of node `id` were in slots, and how many ordinary messages.
+fn count(seen: &[Seen], id: u8) -> (usize, usize) {
+    let own = seen.iter().filter(|seen| seen.is_angle && seen.from == id);
+    let slots = own.clone().filter(|seen| seen.is_slot()).count();
+    (slots, own.count() - slots)
+}
+
+fn stats(board: &Board) -> [u32; 4] {
+    let stats = board.schedule.stats();
+    [stats.sent, stats.late, stats.empty, stats.skipped].map(|count| count.get())
+}
+
+/// Until every one of `boards` sends in its slots.
+async fn until_in_slots(rig: &Rig, boards: &[Board]) {
+    for _ in 0..200 {
+        if (boards.iter()).all(|board| board.schedule.sending() == Sending::Slots) {
+            return;
+        }
+        rig.bus.sleep(ms(100)).await;
+    }
+    let sending: Vec<_> = boards.iter().map(|b| b.schedule.sending()).collect();
+    panic!("not in their slots after 20 s: {sending:?}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn every_slot_starts_in_time_on_a_full_bus() {
+    run(async {
+        let rig = Rig::new();
+        let boards = rig.boards();
+        rig.load(&boards);
+        until_in_slots(&rig, &boards).await;
+        rig.bus.sleep(ms(100)).await;
+        let before: Vec<_> = boards.iter().map(stats).collect();
+        let seen = rig.watch(ms(3_000)).await;
+        for board in &boards {
+            let (slots, ordinary) = count(&seen, board.id);
+            assert!((299..=301).contains(&slots), "{slots} of node {}", board.id);
+            assert_eq!(ordinary, 0, "of node {}", board.id);
+        }
+        for slot in seen.iter().filter(|seen| seen.is_slot()) {
+            assert!(slot.is_in_time(0, 0), "{slot:?} at {}", slot.offset(0));
+        }
+        for (board, before) in boards.iter().zip(before) {
+            let after = stats(board);
+            assert_eq!(after[1..], before[1..], "none is late, empty or skipped");
+        }
+        // the leader's syncs keep out of the slots
+        let syncs = seen.iter().filter(|seen| !seen.is_angle);
+        assert!((10..=14).contains(&syncs.clone().count()));
+        let block = u64::from(TABLE.block_start.get())..u64::from(TABLE.close.get());
+        for sync in syncs {
+            assert!(!block.contains(&sync.offset(0)), "{sync:?}");
+        }
+    })
+    .await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_damaged_frame_is_sent_again_in_the_block() {
+    run(async {
+        let rig = Rig::new();
+        let boards = rig.boards();
+        rig.load(&boards);
+        until_in_slots(&rig, &boards).await;
+        rig.bus.sleep(ms(20)).await;
+        // the first slot of node 2 is damaged
+        let damaged = Arc::new(Mutex::new(None));
+        let at = Arc::clone(&damaged);
+        rig.bus.set_faults(move |attempt| {
+            let id = CanId::from_raw(attempt.frame.id().raw())?;
+            let is_slot = id.priority == SLOT_PRIORITY && id.source == 2;
+            let mut at = at.lock().unwrap();
+            if !is_slot || at.is_some() {
+                return None;
+            }
+            *at = Some(attempt.at);
+            Some(Fault::Error(Field::Data))
+        });
+        let seen = rig.watch(ms(1_000)).await;
+        let damaged = damaged.lock().unwrap().expect("node 2 has slots");
+        let every = u64::from(TABLE.every.get());
+        let cycle = |at: Duration| micros(at) / every;
+        for board in &boards {
+            let (slots, ordinary) = count(&seen, board.id);
+            assert!((99..=101).contains(&slots), "{slots} of node {}", board.id);
+            assert_eq!(ordinary, 0, "of node {}", board.id);
+        }
+        for slot in seen.iter().filter(|seen| seen.is_slot()) {
+            if cycle(slot.started) == cycle(damaged) {
+                let block = slot_of(1) - 20..u64::from(TABLE.close.get());
+                assert!(block.contains(&slot.offset(0)), "{slot:?}");
+            } else {
+                assert!(slot.is_in_time(0, 0), "{slot:?} at {}", slot.offset(0));
+            }
+        }
+        let again = seen.iter().find(|seen| {
+            seen.is_slot() && seen.from == 2 && cycle(seen.started) == cycle(damaged)
+        });
+        assert!(again.expect("sent again").started > damaged);
+    })
+    .await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_leader_with_another_time_takes_the_slots_along() {
+    /// How far its time is from that of the leader before, in µs.
+    const OFF: u64 = 1_000;
+    run(async {
+        let rig = Rig::new();
+        let mut boards = rig.boards();
+        rig.load(&boards);
+        until_in_slots(&rig, &boards).await;
+        // a better clock joins, with its slot in the next leg
+        let other = Board::new(&rig.bus, 5, 10_000);
+        other.set_time(TimeSource::Line, TimeQuality::LINE, OFF);
+        boards.push(other);
+        let seen = rig.watch(ms(15_000)).await;
+        until_in_slots(&rig, &boards).await;
+        let slots = seen.iter().filter(|seen| seen.is_slot());
+        for slot in slots.clone() {
+            let is_in_time = slot.is_in_time(0, 0) || slot.is_in_time(OFF, 0);
+            assert!(is_in_time, "{slot:?} at {}", slot.offset(0));
+        }
+        // the two times never share the bus
+        let mut last_old = Duration::ZERO;
+        let mut first_new = Duration::MAX;
+        for slot in slots {
+            match slot.is_in_time(OFF, 0) {
+                true => first_new = first_new.min(slot.started),
+                false => last_old = last_old.max(slot.started),
+            }
+        }
+        assert!(Duration::ZERO < last_old, "it started with the old time");
+        assert!(last_old < first_new, "{last_old:?}, {first_new:?}");
+        // in between they published as ordinary messages
+        for board in &boards[..4] {
+            let (slots, ordinary) = count(&seen, board.id);
+            assert!(ordinary > 10, "{ordinary} of node {}", board.id);
+            let all = slots + ordinary;
+            assert!((1_480..=1_503).contains(&all), "{all} of node {}", board.id);
+        }
+        let seen = rig.watch(ms(1_000)).await;
+        for board in &boards {
+            let (slots, ordinary) = count(&seen, board.id);
+            assert!((99..=101).contains(&slots), "{slots} of node {}", board.id);
+            assert_eq!(ordinary, 0, "of node {}", board.id);
+        }
+        for slot in seen.iter().filter(|seen| seen.is_slot()) {
+            assert!(slot.is_in_time(OFF, 0), "{slot:?} at {}", slot.offset(OFF));
+        }
+    })
+    .await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_node_that_starts_late_disturbs_no_slot() {
+    run(async {
+        let rig = Rig::new();
+        let mut boards = rig.boards();
+        rig.load(&boards);
+        until_in_slots(&rig, &boards).await;
+        rig.bus.sleep(ms(20)).await;
+        boards.push(Board::new(&rig.bus, 5, 45_000));
+        let seen = rig.watch(ms(5_000)).await;
+        assert_eq!(boards[4].schedule.sending(), Sending::Slots);
+        for slot in seen.iter().filter(|seen| seen.is_slot()) {
+            assert!(slot.is_in_time(0, 0), "{slot:?} at {}", slot.offset(0));
+        }
+        for board in &boards[..4] {
+            let (slots, ordinary) = count(&seen, board.id);
+            assert!((499..=501).contains(&slots), "{slots} of node {}", board.id);
+            assert_eq!(ordinary, 0, "of node {}", board.id);
+        }
+        // ordinary messages until it has the time, then slots only
+        let own = seen.iter().filter(|seen| seen.is_angle && seen.from == 5);
+        let mut own = own.skip_while(|seen| !seen.is_slot());
+        assert!(own.all(|seen| seen.is_slot()));
+        let (slots, ordinary) = count(&seen, 5);
+        assert!(slots > 100, "{slots}");
+        assert!(ordinary > 50, "{ordinary}");
+    })
+    .await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_node_without_a_clock_publishes_ordinary_messages() {
+    run(async {
+        let rig = Rig::new();
+        let boards = rig.boards();
+        let blind = Board::with_stamps(&rig.bus, 5, 45_000, false);
+        until_in_slots(&rig, &boards).await;
+        rig.bus.sleep(ms(20)).await;
+        assert_eq!(
+            blind.schedule.sending(),
+            Sending::Ordinary(Cause::NoClock)
+        );
+        let seen = rig.watch(ms(2_000)).await;
+        let (slots, ordinary) = count(&seen, 5);
+        assert_eq!(slots, 0);
+        assert!((195..=201).contains(&ordinary), "{ordinary}");
+        // it keeps to no hold: a short frame of it may be on the wire
+        let short = schedule::frame_time::worst_case(true, ANGLE_LEN, TABLE.at_least);
+        let short = short.get().div_ceil(1_000);
+        for slot in seen.iter().filter(|seen| seen.is_slot()) {
+            assert!(slot.is_in_time(0, short), "{slot:?} at {}", slot.offset(0));
+        }
+    })
+    .await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_node_without_the_schedule_delays_a_slot_by_one_frame() {
+    run(async {
+        let rig = Rig::new();
+        let boards = rig.boards();
+        // it knows of no hold and keeps the bus busy
+        let other = rig.bus.attach(NodeConfig::default());
+        let senders = vec![(50, Driver::fd(other, true))];
+        rig.set_load(spawn_local(fill(senders)));
+        until_in_slots(&rig, &boards).await;
+        rig.bus.sleep(ms(20)).await;
+        let seen = rig.watch(ms(3_000)).await;
+        let mut is_delayed = false;
+        for slot in seen.iter().filter(|seen| seen.is_slot()) {
+            assert!(slot.is_in_time(0, LONGEST), "{slot:?} at {}", slot.offset(0));
+            is_delayed |= !slot.is_in_time(0, 0);
+        }
+        assert!(is_delayed, "the other node keeps to no hold");
+        for board in &boards {
+            let (slots, _) = count(&seen, board.id);
+            assert!((299..=301).contains(&slots), "{slots} of node {}", board.id);
+        }
+    })
+    .await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_bus_the_table_is_not_made_for_has_no_slots() {
+    let slow = BusBitRates {
+        nominal: schedule::BitRate::new(250_000),
+        ..RATES
+    };
+    let cases = [
+        (slow, FrameFormat::FdSwitched, Cause::TooSlow),
+        (RATES, FrameFormat::Fd, Cause::NoRateSwitch),
+    ];
+    run(async {
+        for (rates, format, cause) in cases {
+            let rig = Rig::new();
+            let boards = rig.boards();
+            until_in_slots(&rig, &boards).await;
+            for board in &boards {
+                board.schedule.set_bus(rates, format);
+            }
+            rig.bus.sleep(ms(30)).await;
+            let seen = rig.watch(ms(1_000)).await;
+            for board in &boards {
+                assert_eq!(board.schedule.sending(), Sending::Ordinary(cause));
+                assert!(board.node.waiting() < 3, "nothing is held");
+                let (slots, ordinary) = count(&seen, board.id);
+                assert_eq!(slots, 0);
+                assert!((98..=101).contains(&ordinary), "{ordinary}");
+            }
+            // with the right bus they go on
+            for board in &boards {
+                board.schedule.set_bus(RATES, FrameFormat::FdSwitched);
+            }
+            rig.bus.sleep(ms(30)).await;
+            let seen = rig.watch(ms(100)).await;
+            assert!(boards.iter().all(|board| count(&seen, board.id).0 >= 9));
+        }
+    })
+    .await;
+}

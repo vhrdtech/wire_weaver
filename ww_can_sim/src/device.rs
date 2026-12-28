@@ -64,8 +64,9 @@ impl Clock for Crystal {
 }
 
 /// A node of the simulated bus as a `ww_device` CAN driver: one for the sink, one for the source.
+#[derive(Clone)]
 pub struct Driver {
-    node: Node,
+    pub(crate) node: Node,
     /// The node's lost frames counted so far
     lost: u64,
     /// Sends CAN FD frames, with a rate switch when `Some(true)`
@@ -121,7 +122,7 @@ impl Driver {
         }
     }
 
-    fn frame(&self, id: u32, data: &[u8]) -> Frame {
+    pub(crate) fn frame(&self, id: u32, data: &[u8]) -> Frame {
         let id = Id::extended(id).expect("the link sends 29-bit identifiers");
         match self.fd {
             Some(rate_switch) => Frame::fd(id, data, rate_switch).expect("a DLC length"),

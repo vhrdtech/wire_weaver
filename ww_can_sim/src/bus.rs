@@ -265,6 +265,11 @@ impl Bus {
         Self { shared }
     }
 
+    /// Another handle of a node's bus.
+    pub(crate) fn of(shared: Arc<Shared>) -> Self {
+        Self { shared }
+    }
+
     /// Makes a second bus beside this one, for nodes that are on both. Both have the same clock, and what happens on them
     /// happens in the order of its times; [Self::new] twice does not give that.
     pub fn beside(&self, config: BusConfig) -> Self {

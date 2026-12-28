@@ -7,7 +7,7 @@ use std::time::Duration;
 use thiserror::Error;
 use tokio::sync::Notify;
 
-use crate::bus::Shared;
+use crate::bus::{Bus, Shared};
 use crate::controller::Controller;
 use crate::frame::{Filter, Frame};
 
@@ -121,6 +121,26 @@ pub struct Started {
     pub at: Duration,
 }
 
+/// A frame of [Node::take_back].
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub struct TakenBack {
+    /// The mailbox it was in, for [Node::outcome].
+    pub place: usize,
+    /// The frame.
+    pub frame: Frame,
+    /// Its mark, see [Node::send_marked].
+    pub mark: Option<u8>,
+}
+
+/// What became of a frame that left its mailbox, see [Node::outcome].
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum Outcome {
+    /// It was sent and acknowledged, also when it was cancelled on the wire (M_CAN: `TXBTO` and `TXBCF`).
+    Sent,
+    /// It was cancelled before it started, or its last attempt failed (M_CAN: `TXBCF` alone).
+    NotSent,
+}
+
 /// What a node's controller counted.
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
 pub struct Stats {
@@ -207,7 +227,7 @@ impl Node {
     async fn queue(&self, frame: Frame, mark: Option<u8>) -> Result<(), SendError> {
         self.wait(|node| match node.try_queue(frame, mark) {
             Err(SendError::Full) => None,
-            result => Some(result),
+            result => Some(result.map(drop)),
         })
         .await
     }
@@ -223,7 +243,7 @@ impl Node {
     ///
     /// [SendError::Full] when none is, [SendError::ClassicBus] for a CAN FD frame on a classic bus.
     pub fn try_send(&self, frame: Frame) -> Result<(), SendError> {
-        self.try_queue(frame, None)
+        self.try_queue(frame, None).map(drop)
     }
 
     /// [Self::try_send], and the controller notes when the frame starts under `mark`, as [Self::send_marked] does.
@@ -232,10 +252,10 @@ impl Node {
     ///
     /// [SendError::Full] when none is, [SendError::ClassicBus] for a CAN FD frame on a classic bus.
     pub fn try_send_marked(&self, frame: Frame, mark: u8) -> Result<(), SendError> {
-        self.try_queue(frame, Some(mark))
+        self.try_queue(frame, Some(mark)).map(drop)
     }
 
-    fn try_queue(&self, frame: Frame, mark: Option<u8>) -> Result<(), SendError> {
+    fn try_queue(&self, frame: Frame, mark: Option<u8>) -> Result<usize, SendError> {
         let key = self.attached.key;
         if self.with(|controller| controller.is_full()) {
             // nothing changes, so nobody is woken: a caller that polls would wake itself for ever
@@ -245,9 +265,53 @@ impl Node {
             if frame.is_fd() && medium.config.data_rate.is_none() {
                 return Err(SendError::ClassicBus);
             }
-            let queued = medium.node(key).queue(frame, mark, now);
-            queued.then_some(()).ok_or(SendError::Full)
+            medium.node(key).queue(frame, mark, now).ok_or(SendError::Full)
         })
+    }
+
+    /// [Self::try_send] or [Self::try_send_marked], and the controller keeps what becomes of the frame. Returns its
+    /// mailbox, which stays taken until [Self::outcome] told that.
+    ///
+    /// # Errors
+    ///
+    /// As [Self::try_send].
+    pub fn try_send_watched(&self, frame: Frame, mark: Option<u8>) -> Result<usize, SendError> {
+        let place = self.try_queue(frame, mark)?;
+        // nothing goes on the wire before this task waits
+        self.with(|controller| controller.watch(place));
+        Ok(place)
+    }
+
+    /// Cancels the queued frames and returns them, in the order they were queued. One on the wire right now is among
+    /// them: it ends its attempt and is not repeated, and until then the other mailboxes are no room, as in a TX FIFO of
+    /// M_CAN. Those that were cancelled before are left out.
+    ///
+    /// Each mailbox stays taken until [Self::outcome] told what became of its frame.
+    pub fn take_back(&self) -> Vec<TakenBack> {
+        let key = self.attached.key;
+        self.attached
+            .shared
+            .change(|medium, _| medium.node(key).take_back())
+    }
+
+    /// What became of the frame that was in the mailbox `place`, for one that was taken back or sent with
+    /// [Self::try_send_watched]. `None` while it waits or is on the wire, and once it was told.
+    pub fn outcome(&self, place: usize) -> Option<Outcome> {
+        self.with(|controller| controller.take_outcome(place))
+    }
+
+    /// Sets how long the node's firmware takes to run an interrupt, see [Self::interrupt]. Zero at first.
+    pub fn set_interrupt_delay(&self, delay: Duration) {
+        self.with(|controller| controller.interrupt_delay = delay);
+    }
+
+    /// Waits as long as an interrupt that is due now takes to run: what an interrupt handler of a simulated firmware
+    /// starts with.
+    pub async fn interrupt(&self) {
+        let delay = self.with(|controller| controller.interrupt_delay);
+        if !delay.is_zero() {
+            Bus::of(self.attached.shared.clone()).sleep(delay).await;
+        }
     }
 
     /// Waits until every queued frame is sent.
@@ -348,8 +412,26 @@ impl Node {
             .read(|medium| use_controller(medium.node(key)))
     }
 
+    /// What the node was attached with.
+    #[cfg(feature = "ww_device")]
+    pub(crate) fn config(&self) -> NodeConfig {
+        self.with(|controller| controller.config.clone())
+    }
+
+    /// Changes of the controller so far, wrapping.
+    #[cfg(feature = "ww_device")]
+    pub(crate) fn changes(&self) -> u64 {
+        self.with(|controller| controller.changes)
+    }
+
+    /// Wakes everyone who waits for a change of the controller: what its driver waits with has changed.
+    #[cfg(feature = "ww_device")]
+    pub(crate) fn wake(&self) {
+        self.with(Controller::notify);
+    }
+
     /// Waits until `ready` returns something, asking again with every change of the controller.
-    async fn wait<T>(&self, mut ready: impl FnMut(&Self) -> Option<T>) -> T {
+    pub(crate) async fn wait<T>(&self, mut ready: impl FnMut(&Self) -> Option<T>) -> T {
         loop {
             let mut changed = std::pin::pin!(self.attached.changed.notified());
             // from here on no change is missed

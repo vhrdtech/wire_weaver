@@ -23,6 +23,9 @@
 //! that a bus sent just before it waits on the other bus until it is over. Both sides therefore go by a time without the
 //! blocks: the sender, which takes frames back, and the receiver, which knows copies for two windows.
 //!
+//! A block stops the time for 1 s at most, the longest period of a schedule. A timer whose interrupt no longer comes
+//! therefore stops no send timeout.
+//!
 //! The clock itself goes on: a received frame keeps its timestamp, and a stop, which no block holds, is given up a window
 //! after another bus delivered it.
 //!
@@ -38,6 +41,8 @@
 //! A slot is offered to every bus. A broken one keeps it until the end of the block and drops it, so nothing piles up, and
 //! the bus is in the schedule again with the first block after it works.
 
+use core::time::Duration;
+
 use ww_link::can::FD_FRAME_LEN;
 
 use super::{CameAt, Instant};
@@ -46,6 +51,10 @@ use sealed::Sealed;
 
 /// How many blocks are remembered, for received frames that waited to be read.
 const BLOCKS: usize = 4;
+
+/// A block is shorter than the longest period of a schedule. After that the time goes on: the timer's interrupt no longer
+/// comes.
+const BLOCK_MAX: Duration = Duration::from_secs(1);
 
 /// A block that is over, or `from` and `to` 0.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
@@ -107,6 +116,11 @@ pub struct Slots {
     last_stop: Option<LastStop>,
 }
 
+const fn micros(time: Duration) -> u64 {
+    // more than 500 000 years otherwise
+    time.as_micros() as u64
+}
+
 fn less(at: Instant, micros: u64) -> Instant {
     Instant::from_micros(at.as_micros().saturating_sub(micros))
 }
@@ -151,7 +165,7 @@ impl Slots {
         let [newest, ..] = &mut self.blocks;
         *newest = Block {
             from,
-            to: now,
+            to: now.min(from + BLOCK_MAX),
             before: last.total(),
         };
     }
@@ -281,6 +295,7 @@ impl Sealed for Slots {
     fn free(&self, at: Instant) -> Instant {
         let [last, ..] = &self.blocks;
         if let Some(since) = self.since.filter(|since| at >= *since) {
+            let since = since.max(less(at, micros(BLOCK_MAX)));
             return less(since, last.total());
         }
         for block in &self.blocks {
@@ -300,7 +315,7 @@ impl Sealed for Slots {
         let now = now();
         let left = free.saturating_duration_since(self.free(now));
         match self.since {
-            Some(_) => now + left.max(core::time::Duration::from_micros(BLOCK_STEP)),
+            Some(_) => now + left.max(Duration::from_micros(BLOCK_STEP)),
             None => now + left,
         }
     }
@@ -388,6 +403,20 @@ mod tests {
         slots.start_time(at(6_000));
         let after = [900, 1_000, 3_000, 5_500, 6_000].map(|at| free(&slots, at));
         assert_eq!(after, [900, 1_000, 1_000, 1_000, 1_500]);
+    }
+
+    #[test]
+    fn a_block_without_an_end_stops_the_time_for_a_second() {
+        let mut slots = Slots::new();
+        slots.stop_time(at(1_000));
+        let during = [1_001_000, 1_001_001, 5_001_000].map(|at| free(&slots, at));
+        assert_eq!(during, [1_000, 1_001, 4_001_000]);
+        // a deadline comes
+        let deadline = slots.earliest(at(4_001_500), || at(5_001_000));
+        assert_eq!(deadline, at(5_001_500));
+        slots.start_time(at(5_001_000));
+        let after = [1_000, 1_001_000, 5_001_000, 5_002_000].map(|at| free(&slots, at));
+        assert_eq!(after, [1_000, 1_000, 4_001_000, 4_002_000]);
     }
 
     #[test]

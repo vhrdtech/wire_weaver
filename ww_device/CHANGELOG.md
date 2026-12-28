@@ -17,6 +17,7 @@
 
 ### Fixed
 
+- A slot timer that stops in a block no longer makes a send on several buses wait for ever (CBUS-23).
 - A node on several buses that doesn't use its slots no longer takes a copy held by a block for a new frame (CBUS-23).
 - `SlotStats::late` includes the time to give the frame to every bus (CBUS-23).
 - `SlotStats::skipped` counts each slot once when the timer interrupt misses whole cycles (CBUS-23).

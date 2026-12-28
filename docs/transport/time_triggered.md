@@ -39,7 +39,7 @@ A firmware makes a `static` for the clock, for the value of each scheduled prope
 --8<-- "tests/can_schedule_tools/src/firmware.rs:statics"
 ```
 
-It tells the schedule the bit rates of the bus, and it sets each value before its slot:
+It tells the schedule the bit rates of the bus, and it sets each value before the frame of its slot is prepared:
 
 ```rust
 --8<-- "tests/can_schedule_tools/src/firmware.rs:values"
@@ -52,8 +52,19 @@ needs a priority below the stop's, at least that of FDCAN interrupt line 0, and 
 
 The interrupt gives a slot's frame to the controller 300 µs before the slot, and at the slot it only starts the frame. The
 time it takes to fill a frame therefore doesn't delay the slot. `SlotInterrupt::with_lead` sets another lead. It has to be
-longer than everything that can delay the interrupt, and the time to prepare the frame on all buses. A value on the bus
-is older by the lead.
+longer than everything that can delay the interrupt, and the time to prepare the frame on all buses.
+
+A value that you set after the preparation goes out in the next cycle. `Slot::before` therefore counts from the
+preparation, and the node judges the age of a value at that moment. A value on the bus is older by the lead.
+
+Two slots of one node can be closer together than the lead. The interrupt then prepares the second frame right after it
+started the first one. That frame is late when the time between the two slots is too short to prepare it.
+
+Nothing is prepared while the probe that measures [how long frames wait](can.md#how-long-frames-wait) is on. Each slot's
+frame is then written at its slot, so it starts as late as an unprepared frame takes.
+
+A node that receives slots needs room for them until its server reads them. The
+[receive queue](can.md#requests-in-flight-per-node) of the STM32 driver keeps places for them.
 
 The frame still starts some time after the timer's match, because the way into the interrupt and to the controller takes
 time. `SlotInterrupt::with_start` makes up for that. Its `SlotStart` has two times:

@@ -57,7 +57,8 @@ Four things need attention:
 
 1. **Lower the priority of all other interrupts.** The hardware abstraction layer `embassy-stm32` leaves every
    interrupt at `P0`, the highest priority, and interrupts of one priority don't interrupt each other. Set all others to
-   `P1` or lower before you unmask the vectors.
+   `P4` or lower before you unmask the vectors. An STM32G0 has only four levels, which embassy-stm32 calls `P0`, `P4`,
+   `P8` and `P12`: there `P1` to `P3` are the same as `P0`, and a stop waits until the other interrupt is done.
 2. **Keep room in the queue.** The third parameter of `RxQueue` is the number of places that only stops take. A stop
    then reaches the server even when other frames fill the queue. `McanCan::new_with_stop` doesn't compile with 0.
 3. **Count the filters.** `set_filters_with_stop` uses two filter elements for each filter. An STM32G0 has 8 elements,

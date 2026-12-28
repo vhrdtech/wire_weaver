@@ -39,3 +39,7 @@
 - A frame waits at most `SEND_TIMEOUT` for the bus, so a node alone on it keeps serving its other links (TR-6).
 - `set_filters` rejects frames for other nodes in the controller, on the STM32G0 and H7 (CBUS-3).
 - `McanCan`, `McanTx`, `McanRx`: the `ww_device::can` medium on canzone's FDCAN driver for STM32 G0 and H7 (TR-6).
+
+### Fixes
+
+- The docs name interrupt levels that an STM32G0 has: P0, P4, P8, P12. With P1 to P3 a stop waited (TR-52).

@@ -421,17 +421,17 @@ async fn before_latest(out: &mut Out, latest: &trace::Latest) {
         let (before, took) = (micros(before), micros(took));
         let who = name_of(exception);
         match entry.what {
-            What::Section => {
+            trace::What::Section => {
                 out.line(format_args!(
                     "    {before} us before: end of a section of {took} us in {who} at {pc:#010x} or {lr:#010x}"
                 ))
                 .await;
             }
-            What::Starts => {
+            trace::What::Starts => {
                 out.line(format_args!("    {before} us before: handler {who} starts"))
                     .await;
             }
-            What::Ends => {
+            trace::What::Ends => {
                 out.line(format_args!(
                     "    {before} us before: handler {who} ends after {took} us"
                 ))

@@ -224,8 +224,22 @@ the shared bus. The allocator's table starts empty when the hub starts.
 
 The bus has no flow control, and a node's server reads no frames while it sends a long reply or runs a [[handler]].
 The FIFO of an STM32G0 holds only 3 frames. The interrupt of `wire_weaver_can_mcan` therefore moves received frames into
-an `RxQueue`, a `static` whose size the firmware chooses. Frames are lost once the queue and the FIFO are both full. A
-request that loses a frame is answered only by its timeout.
+an `RxQueue`, a `static` whose size the firmware chooses. A request that loses a frame is answered only by its timeout.
+
+The queue has places of three kinds:
+
+| Places | Parameter of `RxQueue` | For |
+|---|---|---|
+| Stops | `STOPS`, a part of `FRAMES` | [Stops](can_stop.md), when the node has a `StopReceiver` |
+| Urgent | `URGENT`, 8 by default, in addition to `FRAMES` | Frames of priority 6: the slots of a [schedule](time_triggered.md) and the time of the bus |
+| Others | The rest of `FRAMES` | All other frames |
+
+The server reads stops first, then urgent frames, then the others. A stop or a slot therefore passes frames that the node
+received before it. Frames of one priority keep their order.
+
+An ordinary frame that finds no room is dropped and counted, and `McanCan::rx_lost` tells which kind of frame was lost.
+Make `URGENT` large enough for the slots of one cycle that the node receives. With 0, those frames wait among the others,
+and frames that find no room stay in the controller until there is some.
 
 The node therefore tells each host how many frames of requests it has room for, in `LinkConfig::rx_frames`. The host
 counts the frames of its requests in flight and holds back a request that doesn't fit until an earlier one is
@@ -770,6 +784,9 @@ The same manuals say that cancelling is "not intended for Tx FIFO operation". On
 FIFO would leave a hole in it. The hold therefore always cancels all waiting frames, which empties the FIFO, and
 queues again those that shall still go out.
 
+After the cancellations ended, the STM32 driver waits at most 10 µs for the controller to tell that the TX FIFO is empty.
+When that takes longer, the waiting frames go back later, and a slot may be late. `McanHeldTx::late_levels` counts it.
+
 A node that goes [[bus-off]] during a hold treats the kept frames like waiting ones. They go out when the node is
 back, or they are dropped where the driver drops its waiting frames. A slot at that time is dropped and counted.
 
@@ -971,7 +988,11 @@ that marker when the frame started on the wire. The probe splits the wait into t
 For each priority, the probe keeps a histogram of both parts and the identifier of the frame that waited longest. The
 buckets start at 0, at 32 µs and then at each power of two up to 131,072 µs. The probe also counts two kinds of frames
 without a time. A frame in `never_sent` was cancelled or found no room within the send timeout. A frame in `events_lost`
-went out, but the controller lost its report.
+went out, but the controller lost its report. A frame that a [hold](#holding-frames-back-for-a-schedule) takes back is
+not counted in `never_sent`, because it returns to the controller later.
+
+While the probe is on, a schedule prepares no slot ahead of its time. Each slot's frame then starts as late as an
+unprepared frame takes.
 
 ### What the times can't tell
 

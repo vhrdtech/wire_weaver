@@ -57,7 +57,8 @@ pub struct Stop<'a> {
 /// 2. Make the driver with [McanCan::new_with_stop](crate::McanCan::new_with_stop).
 /// 3. Call [on_interrupt](Self::on_interrupt) from the vector of line 1, and [on_interrupt](crate::on_interrupt) from
 ///    the vector of line 0.
-/// 4. Give the vector of line 1 a higher interrupt priority than all others, before both are unmasked.
+/// 4. Give the vector of line 1 a higher interrupt priority than all others, before both are unmasked. On an STM32G0
+///    the levels of embassy-stm32 are P0, P4, P8 and P12: P1 to P3 are P0 there, and a stop then waits.
 ///
 /// The function runs in the interrupt: it must not wait, must not panic, and should be short. A critical section
 /// anywhere in the firmware delays it.

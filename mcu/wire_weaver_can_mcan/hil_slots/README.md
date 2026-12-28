@@ -129,4 +129,18 @@ take the smallest distance between a frame and its slot.
 
 After a short of 20 to 80 ms, the slots were back within 9 to 39 ms.
 
+With `two_buses`, also at 500 kbit/s and 2 Mbit/s with both buses full:
+
+| Result | B129A, STM32G0B1 at 64 MHz | B135B, STM32H725 at 128 MHz |
+|---|---|---|
+| Slots whose first copy starts 0 to 4 µs after its time | 90 % | 94 % |
+| Start on bus 2, most slots | 20 to 29 µs after its time | 10 to 19 µs after its time |
+
+- In an hour, bus 1 was shorted five times for 30 to 80 ms. None of about 72,000 stops was lost, and every slot of the
+  shorts arrived on bus 2.
+- The overloaded STM32G0B1 left 0.13 % of its slots empty in that hour, because its values came too late. The STM32H725
+  left 0.003 %.
+- With two buses the STM32G0B1 needs a lead of 400 µs. With the default of 300 µs, its second slot started about 25 µs
+  late: preparing the slot on both buses took too long.
+
 An STM32G0B1 at 64 MHz can't read every ordinary frame of a full bus.

@@ -418,7 +418,7 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
 
     /// Lets the driver move the frames that a step left, one at a time: a stop may come after each.
     fn finish(&mut self) {
-        while self.can.go_on() {}
+        self.can.go_on_all();
     }
 
     /// Fills the frame of own slot `n` and gives it to the driver, which doesn't send it yet.

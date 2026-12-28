@@ -1055,6 +1055,13 @@ impl<M: InterruptMutex, T: CanQueue + CanHold, C: Clock, const BUSES: usize, P: 
         (0..BUSES).any(|bus| self.with(|shared| shared.drivers[bus].go_on()))
     }
 
+    /// Each frame in a critical section of its own.
+    fn go_on_all(&mut self) {
+        for bus in 0..BUSES {
+            while self.with(|shared| shared.drivers[bus].go_on()) {}
+        }
+    }
+
     fn hold(&mut self) {
         let now = self.clock.now();
         self.with(|shared| shared.slots.stop_time(now));

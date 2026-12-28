@@ -52,7 +52,9 @@ needs a priority below the stop's, at least that of FDCAN interrupt line 0, and 
 
 The interrupt gives a slot's frame to the controller 300 µs before the slot, and at the slot it only starts the frame. The
 time it takes to fill a frame therefore doesn't delay the slot. `SlotInterrupt::with_lead` sets another lead. It has to be
-longer than everything that can delay the interrupt, and the time to prepare the frame on all buses.
+longer than everything that can delay the interrupt, and the time to prepare the frame on all buses. A preparation that
+isn't over in time delays its own slot, and each bus makes it longer. It also takes longer when a frame of the node ended
+shortly before, because the interrupt then reads what became of that one first.
 
 `SlotInterrupt::with_start` makes the slots more exact. The interrupt then comes a little before each slot, by
 `wake_ahead`, and waits in it for the moment to start the frame, which is `start_ahead` before the slot. Measure
@@ -230,6 +232,11 @@ Both boards also sent a stop every 100 ms. Most of the other slots were late beh
 and the slots after it in the block wait. Up to 0.5 ms late were slots while the other board didn't use its slots yet and
 sent ordinary frames. In a run without stops, with both boards in their slots, nearly all slots started 0 to 4 µs after
 their time, and the latest one 102 µs.
+
+On two redundant buses, the first copy of a slot started 0 to 4 µs after its time for 90 % of the slots of the STM32G0B1
+and 94 % of those of the STM32H725. The second bus starts the frame later, by 10 to 25 µs, as one interrupt serves both.
+The STM32G0B1 needed a lead of 400 µs with two buses (`SlotInterrupt::with_lead`). In a run of an hour the first bus was
+shorted five times for 30 to 80 ms: the second bus carried every slot of that time, and no stop was lost.
 
 A stop reached the function of the other board after these times, which include the 147 µs of the stop's frame at
 500 kbit/s and 2 Mbit/s:

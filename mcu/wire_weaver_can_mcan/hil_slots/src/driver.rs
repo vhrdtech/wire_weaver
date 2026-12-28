@@ -99,10 +99,10 @@ const _: () = assert!(
     "the schedule marks its slots as the bench does"
 );
 
-/// The stamp of the newest slot of each bus, for the schedule. The handler of line 0 takes it from the driver.
+/// The stamps of the newest slots of each bus, oldest first, for the schedule. The handler of line 0 takes it from the driver.
 #[cfg(feature = "slot-servo")]
-static SLOT_STARTS: [Mutex<Cell<Option<TxStamp>>>; BUSES] =
-    [const { Mutex::new(Cell::new(None)) }; BUSES];
+static SLOT_STARTS: [Mutex<RefCell<Deque<TxStamp, { ww_device::can::hold::SLOT_STAMPS }>>>; BUSES] =
+    [const { Mutex::new(RefCell::new(Deque::new())) }; BUSES];
 
 /// How long before a slot its interrupt comes, and how long before it the frame is started.
 #[cfg(not(feature = "start_ahead_0"))]
@@ -395,9 +395,16 @@ fn line_0_of(bus: usize, held: &mut Option<HeldTx>) {
     }
     // the driver keeps those of slots apart then
     #[cfg(feature = "slot-servo")]
-    if let Some(stamp) = held.take_slot_start(0) {
+    while let Some(stamp) = held.take_slot_start(0) {
         own_slot(bus, stamp);
-        critical_section::with(|cs| SLOT_STARTS[bus].borrow(cs).set(Some(stamp)));
+        critical_section::with(|cs| {
+            let mut starts = SLOT_STARTS[bus].borrow(cs).borrow_mut();
+            if starts.is_full() {
+                starts.pop_front();
+            }
+            // there is room now
+            _ = starts.push_back(stamp);
+        });
     }
 }
 
@@ -548,7 +555,7 @@ impl<T: CanHold> CanHold for Watched<T> {
     /// The handler of line 0 took it from the driver.
     #[cfg(feature = "slot-servo")]
     fn take_slot_start(&mut self, _bus: usize) -> Option<TxStamp> {
-        critical_section::with(|cs| SLOT_STARTS[self.bus].borrow(cs).take())
+        critical_section::with(|cs| SLOT_STARTS[self.bus].borrow(cs).borrow_mut().pop_front())
     }
 
     fn hold(&mut self) {

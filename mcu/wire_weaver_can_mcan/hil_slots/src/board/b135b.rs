@@ -15,6 +15,8 @@ use embassy_stm32::wdg::IndependentWatchdog;
 
 use super::{Hardware, data, nominal};
 use crate::relay::{self, Relay};
+use ww_device::can::schedule::SlotStart;
+use ww_si::Micros;
 
 pub const NAME: &str = "B135B, STM32H725 at 128 MHz";
 pub const CPU_MHZ: u32 = 128;
@@ -26,6 +28,12 @@ pub const NODE: u8 = 2;
 pub const OTHER_NODE: u8 = 1;
 pub const RANK: u8 = 1;
 
+/// The interrupt of a slot comes 40 us early and waits. A frame starts 7 us after the driver is told to, measured with a
+/// `start_ahead` of 0.
+pub const START: SlotStart = SlotStart {
+    wake_ahead: Micros::new(40),
+    start_ahead: Micros::new(7),
+};
 pub const SLOT_TIMER: Interrupt = Interrupt::TIM3;
 pub const LINE_0: Interrupt = Interrupt::FDCAN1_IT0;
 pub const LINE_1: Interrupt = Interrupt::FDCAN1_IT1;

@@ -24,12 +24,11 @@ use ww_device::can::age::MaxAge;
 use ww_device::can::hold::{
     CanHold, CanStop, Hold, SLOT_PRIORITY, SlotCounts, StopCount, StopState, TxFrame,
 };
-use ww_device::can::schedule::{EachSlot, SlotInterrupt, SlotStart};
+use ww_device::can::schedule::{EachSlot, SlotInterrupt};
 use ww_device::can::{CanFilter, CanQueue, CanQueueState, CanRx, CanRxFrame, CanTx, TxStamp};
 use ww_device::{Clock, EmbassyClock, Instant};
 use ww_link::CanId;
 use ww_link::can::{ALL, CanNodeId};
-use ww_si::Micros;
 
 use crate::board::{self, DATA, NOMINAL, ROOM};
 use crate::latency::{self, NotedTimer};
@@ -191,15 +190,9 @@ mod with_redundant {
     }
 }
 
-/// The interrupt of a slot comes this early and waits, which hides how long it takes to get there.
-const START: SlotStart = SlotStart {
-    wake_ahead: Micros::new(40),
-    start_ahead: Micros::new(0),
-};
-
 /// Starts the slots, before their interrupt is unmasked.
 pub fn start_slots(can: Can, timer: NotedTimer) {
-    let mut interrupt = SCHEDULE.interrupt(can, timer).with_start(START);
+    let mut interrupt = SCHEDULE.interrupt(can, timer).with_start(board::START);
     interrupt.on_interrupt(); // sets the timer for the first time
     critical_section::with(|cs| INTERRUPT.borrow(cs).set(Some(interrupt)));
 }

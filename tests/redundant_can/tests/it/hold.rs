@@ -1,5 +1,5 @@
 //! Holding a node's frames back for the slots of a schedule (TR-51), against the simulated controller. A node under full
-//! load with split messages loses, repeats and reorders none of them.
+//! load with split messages loses, repeats and reorders none of them, also when a stop passes them (TR-53).
 
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -10,7 +10,7 @@ use ww_can_sim::{
     Attempt, BitRate, Bus, BusConfig, Driver, ErrorState, Fault, Field, HoldDriver, Node,
     NodeConfig, NodeKey, SendError,
 };
-use ww_device::can::hold::{CanHold, SLOT_PRIORITY, TxFrame};
+use ww_device::can::hold::{CanHold, CanStop, SLOT_PRIORITY, StopState, TxFrame};
 use ww_device::can::{CanQueue, CanTx};
 use ww_framer::can::CanHeadBits;
 use ww_link::can::{ALL, CanNodeId, CanReceiver, CanSender, CanTransmitter};
@@ -33,15 +33,15 @@ fn node_id(id: u8) -> CanNodeId {
 type Attempts = Arc<Mutex<Vec<(Duration, NodeKey, u32)>>>;
 
 /// A bus with the node [HELD] and a host that keeps all frames. The node is switched off when it is dropped.
-struct Rig {
+struct Rig<const STOP_BUFFER: bool = false> {
     bus: Bus,
     node: Node,
-    hold: HoldDriver,
+    hold: HoldDriver<STOP_BUFFER>,
     host: Node,
     interrupt: JoinHandle<()>,
 }
 
-impl Drop for Rig {
+impl<const STOP_BUFFER: bool> Drop for Rig<STOP_BUFFER> {
     fn drop(&mut self) {
         self.interrupt.abort();
     }
@@ -54,7 +54,17 @@ impl Rig {
         Self::with(bus, node, hold)
     }
 
-    fn with(bus: Bus, node: Node, hold: HoldDriver) -> Self {
+    fn classic(config: NodeConfig) -> Self {
+        Self::new(
+            Bus::new(BusConfig::classic(BitRate::M1)),
+            Driver::new,
+            config,
+        )
+    }
+}
+
+impl<const STOP_BUFFER: bool> Rig<STOP_BUFFER> {
+    fn with(bus: Bus, node: Node, hold: HoldDriver<STOP_BUFFER>) -> Self {
         let host = bus.attach(NodeConfig {
             rx_fifo_len: 100_000,
             ..NodeConfig::default()
@@ -69,14 +79,6 @@ impl Rig {
         }
     }
 
-    fn classic(config: NodeConfig) -> Self {
-        Self::new(
-            Bus::new(BusConfig::classic(BitRate::M1)),
-            Driver::new,
-            config,
-        )
-    }
-
     /// Queues ordinary frames with these numbers, and lets the first one start.
     async fn start(&mut self, numbers: std::ops::Range<u8>) {
         for n in numbers {
@@ -89,6 +91,11 @@ impl Rig {
     fn say(&mut self, priority: Priority, number: u8) -> bool {
         let id = raw::<CanFraming>(priority, number);
         self.hold.try_send(id, &[number; 8], None).unwrap()
+    }
+
+    /// Sends a stop as an interrupt does.
+    fn stop(&mut self, number: u8) -> bool {
+        stop(&mut self.hold, number)
     }
 
     fn slot(&mut self, number: u8) {
@@ -139,6 +146,14 @@ fn slot(hold: &mut impl CanHold, number: u8) {
         data: &[number; 8],
         mark: None,
     });
+}
+
+fn stop(stops: &mut impl CanStop, number: u8) -> bool {
+    stops.send_stop(TxFrame {
+        id: raw::<CanFraming>(Priority::HIGHEST, 0),
+        data: &[number; 8],
+        mark: None,
+    })
 }
 
 /// The identifier of a one-frame message of [HELD].
@@ -272,7 +287,11 @@ struct Done {
 }
 
 /// Sends the next frame of level 6 or 7 past the schedule, as the sync and a stop go. Whether it was taken.
-fn pass<F: CanForm>(rig: &mut Rig, done: &mut Done, is_stop: bool) -> bool {
+fn pass<F: CanForm, const STOP_BUFFER: bool>(
+    rig: &mut Rig<STOP_BUFFER>,
+    done: &mut Done,
+    is_stop: bool,
+) -> bool {
     let number = &mut done.passing[usize::from(is_stop)];
     let priority = match is_stop {
         true => Priority::HIGHEST,
@@ -289,8 +308,13 @@ fn pass<F: CanForm>(rig: &mut Rig, done: &mut Done, is_stop: bool) -> bool {
 }
 
 /// One block: hold, up to three slots, close and release, each at a random time. With `has_resets` the controller forgets
-/// its frames in some, and no stop or sync goes out: those in the controller would be lost.
-async fn block<F: CanForm>(random: &mut Random, rig: &mut Rig, done: &mut Done, has_resets: bool) {
+/// its frames in some, and no sync goes out: one in the controller would be lost. A stop is not.
+async fn block<F: CanForm, const STOP_BUFFER: bool>(
+    random: &mut Random,
+    rig: &mut Rig<STOP_BUFFER>,
+    done: &mut Done,
+    has_resets: bool,
+) {
     let ns = Duration::from_nanos;
     rig.node.interrupt().await;
     rig.hold.hold();
@@ -309,12 +333,12 @@ async fn block<F: CanForm>(random: &mut Random, rig: &mut Rig, done: &mut Done, 
         });
         done.passing[0] += 1;
         done.slots += 1;
-        if !has_resets && random.one_in(3) {
-            let is_stop = random.one_in(2);
+        if random.one_in(3) {
+            let is_stop = has_resets || random.one_in(2);
             // the one before is gone by then, also when it was repeated
             let is_gone = |last: Duration| last + ms(5) < rig.bus.now();
             let is_first = is_stop && done.last_stop.is_none_or(is_gone);
-            let is_taken = pass::<F>(rig, done, is_stop);
+            let is_taken = pass::<F, STOP_BUFFER>(rig, done, is_stop);
             assert!(is_taken || !is_first, "a stop always finds room");
         }
         rig.bus.sleep(ns(random.below(250_000))).await;
@@ -349,13 +373,23 @@ fn check_passing(frames: &[(u32, Vec<u8>)], priority: Priority, told: &str) -> V
     numbers
 }
 
-async fn random_holds<F: CanForm + 'static>(seed: u64, driver: fn(Node) -> Driver, bus: Bus) {
+async fn random_holds<F: CanForm + 'static, const STOP_BUFFER: bool>(
+    seed: u64,
+    driver: fn(Node) -> Driver,
+    hold: fn(Driver) -> HoldDriver<STOP_BUFFER>,
+    bus: Bus,
+) {
     let mut random = Random::new(seed);
     let told = format!("seed {seed}, FD {}", F::PACKED);
     let has_faults = random.one_in(2);
     let has_resets = random.one_in(3);
     let rate = 12 + random.below(30);
-    let mut rig = Rig::new(bus, driver, NodeConfig::default());
+    let node = bus.attach(NodeConfig {
+        stop_buffer: STOP_BUFFER,
+        ..NodeConfig::default()
+    });
+    let hold = hold(driver(node.clone()));
+    let mut rig = Rig::with(bus, node, hold);
     let attempts = watch(&rig.bus, seed, if has_faults { rate } else { 0 });
     let delay = random.below(150_000);
     rig.node.set_interrupt_delay(Duration::from_nanos(delay));
@@ -372,10 +406,11 @@ async fn random_holds<F: CanForm + 'static>(seed: u64, driver: fn(Node) -> Drive
         rig.bus
             .sleep(Duration::from_nanos(random.below(1_200_000)))
             .await;
-        if !has_resets && random.one_in(5) {
-            pass::<F>(&mut rig, &mut done, random.one_in(2));
+        if random.one_in(5) {
+            let is_stop = has_resets || random.one_in(2);
+            pass::<F, STOP_BUFFER>(&mut rig, &mut done, is_stop);
         }
-        block::<F>(&mut random, &mut rig, &mut done, has_resets).await;
+        block::<F, STOP_BUFFER>(&mut random, &mut rig, &mut done, has_resets).await;
     }
     for talker in talkers {
         talker.await.unwrap();
@@ -426,7 +461,12 @@ async fn random_holds_lose_repeat_and_reorder_nothing_on_a_classic_bus() {
     run(async {
         for seed in 0..40 {
             let bus = Bus::new(BusConfig::classic(BitRate::M1));
-            random_holds::<CanFraming>(seed, Driver::new, bus).await;
+            random_holds::<CanFraming, false>(seed, Driver::new, HoldDriver::new, bus).await;
+        }
+        for seed in 200..240 {
+            let bus = Bus::new(BusConfig::classic(BitRate::M1));
+            let hold = HoldDriver::with_stop_buffer;
+            random_holds::<CanFraming, true>(seed, Driver::new, hold, bus).await;
         }
     })
     .await;
@@ -438,7 +478,7 @@ async fn random_holds_lose_repeat_and_reorder_nothing_on_a_can_fd_bus() {
         for seed in 100..140 {
             let bus = Bus::new(BusConfig::fd(BitRate::M1, BitRate::M2));
             let driver = |node| Driver::fd(node, true);
-            random_holds::<CanFdFraming>(seed, driver, bus).await;
+            random_holds::<CanFdFraming, false>(seed, driver, HoldDriver::new, bus).await;
         }
     })
     .await;
@@ -584,7 +624,7 @@ async fn a_stop_is_not_held() {
     .await;
 }
 
-/// The path of a stop on a controller without a TX buffer of its own: a hold that ends at once.
+/// A driver without a call for a stop can hold and release at once.
 #[tokio::test(start_paused = true)]
 async fn a_hold_around_a_stop_lets_it_pass_the_waiting_frames() {
     run(async {
@@ -604,6 +644,200 @@ async fn a_hold_around_a_stop_lets_it_pass_the_waiting_frames() {
             };
             assert_eq!(rig.frames(), frames);
         }
+    })
+    .await;
+}
+
+/// Without a hold or a schedule: three frames fill the queue, the first one is on the wire, and the stop is the next one
+/// of its node. The others follow it in their order.
+#[tokio::test(start_paused = true)]
+async fn a_stop_passes_the_waiting_frames_of_its_node() {
+    run(async {
+        for (delay, is_next) in INTERRUPTS {
+            let mut rig = Rig::classic(NodeConfig::default());
+            rig.node.set_interrupt_delay(delay);
+            rig.start(0..3).await;
+            let _rival = rig.rival_says(5);
+            assert_eq!(rig.hold.stop(), StopState::Idle);
+            assert!(rig.stop(7));
+            assert_eq!(rig.hold.stop(), StopState::Waiting);
+            // the same one again isn't sent twice
+            assert!(rig.stop(7));
+            rig.settle().await;
+            assert_eq!(rig.hold.stop(), StopState::Idle);
+            let frames = if is_next {
+                [0, 7, 1, 2, 5]
+            } else {
+                [0, 5, 7, 1, 2]
+            };
+            assert_eq!(rig.frames(), frames);
+            assert_eq!(rig.hold.slots().stops.get(), 0, "no block");
+        }
+    })
+    .await;
+}
+
+/// A frame of another node is on the wire, so the stop has room at once and goes next, however late the interrupt is.
+#[tokio::test(start_paused = true)]
+async fn a_stop_goes_right_after_the_frame_of_another_node() {
+    run(async {
+        let mut rig = Rig::classic(NodeConfig::default());
+        rig.node.set_interrupt_delay(us(100));
+        let _rival = rig.rival_says(5);
+        rig.start(0..0).await;
+        rig.start(0..3).await;
+        assert!(rig.stop(7));
+        rig.settle().await;
+        assert_eq!(rig.frames(), [5, 7, 0, 1, 2]);
+    })
+    .await;
+}
+
+/// With a TX buffer of its own the stop doesn't wait for the interrupt behind the node's frame.
+#[tokio::test(start_paused = true)]
+async fn a_stop_in_its_own_buffer_is_always_the_next_frame() {
+    run(async {
+        for (delay, _) in INTERRUPTS {
+            let bus = Bus::new(BusConfig::classic(BitRate::M1));
+            let node = bus.attach(NodeConfig {
+                stop_buffer: true,
+                ..NodeConfig::default()
+            });
+            let hold = HoldDriver::with_stop_buffer(Driver::new(node.clone()));
+            let mut rig = Rig::with(bus, node, hold);
+            rig.node.set_interrupt_delay(delay);
+            rig.start(0..3).await;
+            let _rival = rig.rival_says(5);
+            assert!(rig.stop(7));
+            rig.settle().await;
+            let frames = rig.frames();
+            assert_eq!(frames[..2], [0, 7]);
+            let own: Vec<_> = frames.into_iter().filter(|n| *n != 5).collect();
+            assert_eq!(own, [0, 7, 1, 2]);
+        }
+    })
+    .await;
+}
+
+/// A slot that waits behind another node's frame goes after the stop. It is late, and not dropped.
+#[tokio::test(start_paused = true)]
+async fn a_stop_delays_a_slot_and_is_counted() {
+    run(async {
+        let mut rig = Rig::classic(NodeConfig::default());
+        let _rival = rig.rival_says(5);
+        rig.start(0..0).await;
+        rig.hold.hold();
+        rig.slot(9);
+        assert!(rig.stop(7));
+        rig.bus.sleep(ms(1)).await;
+        rig.hold.release();
+        rig.settle().await;
+        assert_eq!(rig.frames(), [5, 7, 9]);
+        let slots = rig.hold.slots();
+        assert_eq!((slots.sent.get(), slots.dropped.get()), (1, 0));
+        assert_eq!(slots.stops.get(), 1);
+    })
+    .await;
+}
+
+/// The controller forgets its frames at every part of the frames before the stop, of the stop, and of those after it.
+#[tokio::test(start_paused = true)]
+async fn a_stop_outlasts_a_reset_of_the_controller() {
+    run(async {
+        for after in (0..600).step_by(5).map(us) {
+            let mut rig = Rig::classic(NodeConfig::default());
+            rig.node.set_interrupt_delay(us(50));
+            rig.start(0..3).await;
+            assert!(rig.stop(7));
+            rig.bus.sleep(after).await;
+            rig.hold.reset();
+            rig.settle().await;
+            assert_eq!(rig.hold.stop(), StopState::Idle);
+            let stops = rig.heard().into_iter().filter(|n| *n == 7).count();
+            assert_eq!(stops, 1, "{after:?}");
+        }
+    })
+    .await;
+}
+
+/// The node leaves the bus before the stop is sent, or already has. Its driver drops the other frames or keeps them, and
+/// takes them back when it gives up.
+#[tokio::test(start_paused = true)]
+async fn a_stop_outlasts_a_bus_off_and_a_cancel() {
+    run(async {
+        for (drops, is_off_before) in [(false, false), (true, false), (false, true), (true, true)] {
+            let mut rig = Rig::classic(NodeConfig {
+                cancel_at_bus_off: drops,
+                ..NodeConfig::default()
+            });
+            rig.start(0..3).await;
+            if is_off_before {
+                rig.node.force_bus_off();
+            }
+            assert!(rig.stop(7));
+            if !is_off_before {
+                rig.node.force_bus_off();
+            }
+            assert_eq!(rig.hold.stop(), StopState::Waiting);
+            rig.node.wait_error_state(ErrorState::Active).await;
+            rig.settle().await;
+            let frames: &[u8] = if drops { &[7] } else { &[7, 0, 1, 2] };
+            assert_eq!(rig.heard(), frames, "drops {drops}, {is_off_before}");
+        }
+
+        let mut rig = Rig::classic(NodeConfig::default());
+        rig.start(0..3).await;
+        assert!(rig.stop(7));
+        rig.hold.cancel_waiting();
+        rig.settle().await;
+        assert_eq!(rig.heard(), [0, 7]);
+    })
+    .await;
+}
+
+/// Different stops go out in their order. One that is given up doesn't, and the other frames still do.
+#[tokio::test(start_paused = true)]
+async fn stops_go_in_order_until_they_are_dropped() {
+    run(async {
+        for is_dropped in [false, true] {
+            let mut rig = Rig::classic(NodeConfig::default());
+            let _rival = rig.rival_says(5);
+            rig.start(0..0).await;
+            rig.start(0..2).await;
+            assert!(rig.stop(7));
+            assert!(rig.stop(8));
+            if is_dropped {
+                rig.hold.drop_stop();
+                assert_eq!(rig.hold.stop(), StopState::Idle);
+            }
+            rig.settle().await;
+            let frames: &[u8] = match is_dropped {
+                true => &[5, 0, 1],
+                false => &[5, 7, 8, 0, 1],
+            };
+            assert_eq!(rig.frames(), frames);
+        }
+    })
+    .await;
+}
+
+/// The node gets another node id while its stop waits: the stop goes out from the new one.
+#[tokio::test(start_paused = true)]
+async fn a_stop_goes_out_from_a_new_node_id() {
+    run(async {
+        let mut rig = Rig::classic(NodeConfig::default());
+        rig.node.force_bus_off();
+        assert!(rig.stop(7));
+        rig.hold.reset_as(|id| {
+            let id = CanId::from_raw(id).unwrap();
+            CanId { source: 9, ..id }.to_raw()
+        });
+        rig.node.wait_error_state(ErrorState::Active).await;
+        rig.settle().await;
+        let received = rig.host.try_recv().unwrap();
+        let id = CanId::from_raw(received.frame.id().raw()).unwrap();
+        assert_eq!((id.source, id.priority), (9, Priority::HIGHEST));
+        assert_eq!(received.frame.data()[0], 7);
     })
     .await;
 }
@@ -650,7 +884,11 @@ async fn a_stop_a_slot_and_a_sync_find_room_beside_a_full_queue() {
             rig.settle().await;
             drop(rival);
 
-            let passed = (10..).take(passing.len());
+            // the stops go first, then the others, each in their order
+            let (stops, others): (Vec<_>, Vec<_>) = (10..)
+                .zip(passing.iter())
+                .partition(|(_, passing)| matches!(passing, Stop));
+            let passed = stops.into_iter().chain(others).map(|(n, _)| n);
             let frames: Vec<u8> = match is_own {
                 false => [5].into_iter().chain(passed).chain(0..3).collect(),
                 true => [0].into_iter().chain(passed).chain(1..3).collect(),
@@ -677,7 +915,7 @@ async fn a_sync_leaves_room_for_a_slot_and_a_stop() {
         rig.bus.sleep(ms(1)).await;
         rig.hold.release();
         rig.settle().await;
-        assert_eq!(rig.frames(), [0, 10, 12, 13, 1, 2]);
+        assert_eq!(rig.frames(), [0, 13, 10, 12, 1, 2]);
     })
     .await;
 }
@@ -831,6 +1069,47 @@ async fn all_buses_are_held_together() {
         assert_eq!(COUNTS, [2, 3]);
         on::<2>().await;
         on::<3>().await;
+    })
+    .await;
+}
+
+/// One bus is cut. The others deliver the stop, and the node then gives it up there, so that it doesn't come late. When
+/// it doesn't, the bus sends it once it is whole.
+#[tokio::test(start_paused = true)]
+async fn a_stop_goes_out_on_every_bus() {
+    async fn on<const BUSES: usize>(is_dropped: bool) {
+        let world = World::classic(BUSES);
+        let rigs: Vec<_> = (world.buses.iter())
+            .map(|bus| {
+                let node = bus.attach(NodeConfig::default());
+                let hold = HoldDriver::one_of(Driver::new(node.clone()));
+                Rig::with(bus.clone(), node, hold)
+            })
+            .collect();
+        let mut all: [HoldDriver; BUSES] = std::array::from_fn(|bus| rigs[bus].hold.clone());
+        rigs[0].node.set_connected(false);
+        assert!(stop(&mut all, 7));
+        assert_eq!(all.stop(), StopState::Waiting);
+        world.sleep(ms(5)).await;
+        assert_eq!(all.stop(), StopState::SomeBuses);
+        if is_dropped {
+            all.drop_stop();
+            assert_eq!(all.stop(), StopState::Idle);
+        }
+        rigs[0].node.set_connected(true);
+        world.sleep(ms(5)).await;
+        assert_eq!(all.stop(), StopState::Idle);
+        let late: &[u8] = if is_dropped { &[] } else { &[7] };
+        assert_eq!(rigs[0].frames(), late);
+        for rig in &rigs[1..] {
+            assert_eq!(rig.frames(), [7]);
+        }
+    }
+    run(async {
+        for is_dropped in [false, true] {
+            on::<2>(is_dropped).await;
+            on::<3>(is_dropped).await;
+        }
     })
     .await;
 }

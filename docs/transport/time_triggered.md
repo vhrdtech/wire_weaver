@@ -52,7 +52,9 @@ needs a priority below the stop's, at least that of FDCAN interrupt line 0, and 
 
 The interrupt gives a slot's frame to the controller 300 µs before the slot, and at the slot it only starts the frame. The
 time it takes to fill a frame therefore doesn't delay the slot. `SlotInterrupt::with_lead` sets another lead. It has to be
-longer than everything that can delay the interrupt, and the time to prepare the frame on all buses.
+longer than everything that can delay the interrupt, and the time to prepare the frame on all buses. A preparation that
+isn't over in time delays its own slot, and each bus makes it longer. It also takes longer when a frame of the node ended
+shortly before, because the interrupt then reads what became of that one first.
 
 `SlotInterrupt::with_start` makes the slots more exact. The interrupt then comes a little before each slot, by
 `wake_ahead`, and waits in it for the moment to start the frame, which is `start_ahead` before the slot. Measure

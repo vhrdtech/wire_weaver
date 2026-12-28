@@ -44,8 +44,7 @@ impl Request for Written {
     type Prepared = Written;
 
     fn look(&self) {
-        assert!(self.outcome.get().is_none(), "the first look is too late");
-        self.is_seen.set(true);
+        self.is_seen.set(self.outcome.get().is_none());
     }
 }
 
@@ -826,6 +825,10 @@ fn the_controller_learns_which_frames_come_back() {
     node.hold();
     node.release();
     assert_eq!(node.can.taken_back, [false]);
+    #[expect(
+        clippy::redundant_closure,
+        reason = "the function alone fixes the lifetimes, and doesn't compile"
+    )]
     node.change(|hold, fifo| drop_waiting(hold, fifo));
     assert_eq!(node.can.taken_back, [false, true]);
 }

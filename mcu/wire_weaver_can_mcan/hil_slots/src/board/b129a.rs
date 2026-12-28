@@ -31,6 +31,11 @@ pub const START: SlotStart = SlotStart {
     wake_ahead: Micros::new(40),
     start_ahead: Micros::new(12),
 };
+/// How long before a slot its frame is prepared. With two buses that takes longer than 260 us of the default.
+pub const SLOT_LEAD: Micros<u32> = match crate::board::BUSES {
+    1 => ww_device::can::schedule::LEAD_DEFAULT,
+    _ => Micros::new(400),
+};
 pub const SLOT_TIMER: Interrupt = Interrupt::TIM3_TIM4;
 /// Both controllers share the two vectors.
 pub const LINES_0: &[Interrupt] = &[Interrupt::TIM16_FDCAN_IT0];

@@ -110,6 +110,14 @@ pub trait CanTx {
         self.send(id, data, mark)
     }
 
+    /// The next published value of [send_frame](Self::send_frame) is `age` old already, so it is dropped that much
+    /// earlier. Without it, the age of a value starts with that call. Frames in between that are no value leave it for
+    /// the value, so set it to zero when that one isn't sent after all. Call it on [CanSink::driver_mut]. Only for a
+    /// driver that [drops old values](Self::DROPS_OLD).
+    fn set_age(&mut self, age: Duration) {
+        let _ = age;
+    }
+
     /// Whether the driver can tell when a marked frame started on the wire. False by default: the node is then never
     /// the time leader of its bus (CBUS-5).
     fn stamps_tx(&self) -> bool {
@@ -160,6 +168,12 @@ pub trait CanQueue: CanTx {
         false
     }
 
+    /// Whether the frames that [wait](CanQueueState::waiting) are all values that were dropped for their age. See
+    /// [Hold::has_only_dropped](hold::Hold::has_only_dropped).
+    fn has_only_dropped(&mut self) -> bool {
+        false
+    }
+
     /// Whether the driver keeps a [stop](hold::CanStop) until it was acknowledged. It then has the two calls below. False
     /// by default.
     const KEEPS_STOP: bool = false;
@@ -206,6 +220,11 @@ pub trait BlockingCanTx {
     ) -> Result<(), Self::Error> {
         let _ = is_value;
         self.send(id, data, mark)
+    }
+
+    /// See [CanTx::set_age].
+    fn set_age(&mut self, age: Duration) {
+        let _ = age;
     }
 
     /// See [CanTx::stamps_tx].

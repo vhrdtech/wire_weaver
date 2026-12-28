@@ -8,8 +8,9 @@
 //! - **What counts as a value:** a publication of the bus API that fits one frame. A [CanSink](super::CanSink) tells the
 //!   driver ([CanTx::send_frame](super::CanTx::send_frame)). Requests, answers, urgent events, split messages, slots, the
 //!   sync and a stop have no limit.
-//! - **From when:** the age starts when the sink gives the value to the driver, so waiting for room counts. The time
-//!   between a hold and its release doesn't.
+//! - **From when:** the age starts when the sink gives the value to the driver, so waiting for room counts. A server that
+//!   knows how old the value is by then says so before ([CanTx::set_age](super::CanTx::set_age)). The time between a hold
+//!   and its release doesn't count.
 //! - **On the wire:** a frame that is being sent ends its attempt. Until its outcome is known it isn't counted as dropped,
 //!   and when it was sent it never is.
 
@@ -39,15 +40,17 @@ pub trait Age: sealed::Sealed {
 
     /// The clock that stands still during a hold.
     fn now(&self) -> Instant;
-    /// The due time of a value given to the driver now.
-    fn due(&self) -> Option<Self::Due>;
+    /// How old the next value is already when the driver gets it.
+    fn set_age(&mut self, age: Duration);
+    /// The due time of a value given to the driver now. It uses up the [age](Self::set_age) set before.
+    fn due(&mut self) -> Option<Self::Due>;
     fn is_old(due: &Self::Due, now: Instant) -> bool;
     /// When a value is too old on the firmware's clock, if no hold comes in between.
     fn old_at(&self, due: &Self::Due) -> Instant;
     fn pause(&mut self);
     fn resume(&mut self);
-    /// A value was dropped that was never queued.
-    fn count_dropped(&mut self);
+    /// A value was dropped that was never queued. It is missing as the queued ones are.
+    fn dropped_before(&mut self);
     /// So many queued values were dropped, and whether other frames still wait.
     fn dropped(&mut self, count: usize, others_wait: bool);
     /// A frame went to the controller.
@@ -72,7 +75,10 @@ impl Age for NoAge {
     }
 
     #[inline(always)]
-    fn due(&self) -> Option<Self::Due> {
+    fn set_age(&mut self, _age: Duration) {}
+
+    #[inline(always)]
+    fn due(&mut self) -> Option<Self::Due> {
         None
     }
 
@@ -93,7 +99,7 @@ impl Age for NoAge {
     fn resume(&mut self) {}
 
     #[inline(always)]
-    fn count_dropped(&mut self) {}
+    fn dropped_before(&mut self) {}
 
     #[inline(always)]
     fn dropped(&mut self, _count: usize, _others_wait: bool) {}
@@ -115,13 +121,15 @@ impl Age for NoAge {
 pub struct MaxAge<C> {
     clock: C,
     limit: Duration,
+    /// How old the next value is already
+    age: Duration,
     /// Since when a hold lasts
     held_since: Option<Instant>,
     /// How long all holds before took together
     held: Duration,
     /// Values dropped
     dropped: Count<units::Frame, u32>,
-    /// Values dropped from the queue since a frame was last seen to go out
+    /// Values dropped since a frame was last seen to go out, from the queue or before it
     missing: usize,
     /// Another frame waits, or was queued, since the last value was dropped
     has_others: bool,
@@ -134,6 +142,7 @@ impl<C> MaxAge<C> {
         MaxAge {
             clock,
             limit: publish_period,
+            age: Duration::ZERO,
             held_since: None,
             held: Duration::ZERO,
             dropped: Count::new(0),
@@ -164,8 +173,13 @@ impl<C: Clock> Age for MaxAge<C> {
         Instant::from_micros(now.as_micros().saturating_sub(micros(self.held)))
     }
 
-    fn due(&self) -> Option<Instant> {
-        Some(self.now() + self.limit)
+    fn set_age(&mut self, age: Duration) {
+        self.age = age;
+    }
+
+    fn due(&mut self) -> Option<Instant> {
+        let age = core::mem::take(&mut self.age);
+        Some(self.now() + self.limit.saturating_sub(age))
     }
 
     fn is_old(due: &Instant, now: Instant) -> bool {
@@ -193,13 +207,14 @@ impl<C: Clock> Age for MaxAge<C> {
         }
     }
 
-    fn count_dropped(&mut self) {
+    fn dropped_before(&mut self) {
         add_one(&mut self.dropped);
+        self.missing += 1;
     }
 
     fn dropped(&mut self, count: usize, others_wait: bool) {
         for _ in 0..count {
-            self.count_dropped();
+            add_one(&mut self.dropped);
         }
         self.missing += count;
         self.has_others = others_wait;

@@ -23,7 +23,7 @@
 //! - **Time.** Received frames keep the timestamp of the bus they came from, so a node follows a time leader on one bus.
 //!   A frame has another start on each bus, so it is the leader only with bytes of its own for each ([OwnBytes]).
 //! - **Voting.** With three buses a frame can wait until two copies agree: [RedundantCan::split_voting].
-//! - **A stop** ([CanStop](super::hold::CanStop), with drivers that keep one) goes out on every bus, also from an
+//! - **A stop** ([CanStop], with drivers that keep one) goes out on every bus, also from an
 //!   interrupt. It is kept until one bus delivered it, and the others give it up a window later. A bus that
 //!   comes back later therefore doesn't send it again.
 //! - **Old values** are dropped on each bus by itself, with drivers that do so ([CanTx::DROPS_OLD]).
@@ -37,7 +37,7 @@ use core::time::Duration;
 
 use embassy_futures::select::{Either, select, select_array};
 use embassy_sync::blocking_mutex::Mutex;
-use embassy_sync::blocking_mutex::raw::RawMutex;
+use embassy_sync::blocking_mutex::raw::{CriticalSectionRawMutex, NoopRawMutex, RawMutex};
 use embassy_sync::waitqueue::WakerRegistration;
 use ww_link::can::redundant::{
     Arrival, CameAt, CopyFrame, CopyMatcher, CopySender, FoundCopy, Offer,
@@ -263,7 +263,8 @@ impl<T: CanQueue, const BUSES: usize> Shared<T, BUSES> {
         self.drivers.each_mut().map(|driver| driver.state())
     }
 
-    /// Takes back what has to be. Gives the state of each queue after that.
+    /// Takes back what has to be. Gives the state of each queue after that, without values that were dropped where nothing
+    /// else waits: no frame has to wait for those.
     fn look(&mut self, now: Instant) -> [CanQueueState; BUSES] {
         let mut states = self.states();
         let cancel = self.sender.look(now, states);
@@ -272,6 +273,14 @@ impl<T: CanQueue, const BUSES: usize> Shared<T, BUSES> {
             if cancel {
                 self.drivers[bus].cancel_waiting();
                 states[bus] = self.drivers[bus].state();
+            }
+        }
+        if T::DROPS_OLD {
+            for (bus, driver) in self.drivers.iter_mut().enumerate() {
+                if states[bus].waiting > 0 && driver.has_only_dropped() {
+                    states[bus].waiting = 0;
+                    self.sender.emptied(bus);
+                }
             }
         }
         if T::KEEPS_STOP && self.limit_stops(now) {
@@ -346,7 +355,7 @@ impl<T: CanQueue, const BUSES: usize> Shared<T, BUSES> {
         sending: &mut Sending<'_, T::Error, impl Carried>,
     ) -> bool {
         if T::DROPS_OLD && self.drivers[bus].drop_if_old() {
-            self.sender.skipped(bus);
+            self.sender.dropped(bus);
             return true;
         }
         match self.sender.offer(bus, now, *states, sending.is_taken) {
@@ -676,21 +685,85 @@ impl<M: RawMutex, T: CanQueue, C: Clock, const BUSES: usize, P: MaybeOwn<BUSES>>
     }
 }
 
+/// A mutex that an interrupt may lock, for the [CanStop] of a [RedundantCan].
+///
+/// `CriticalSectionRawMutex` is one. `NoopRawMutex` is one too: it isn't `Sync`, so no other interrupt gets at what it
+/// guards. `ThreadModeRawMutex` is none, it panics in an interrupt. Implement this for a mutex of your own whose `lock`
+/// neither panics nor waits there:
+///
+/// ```
+/// use ww_device::can::redundant::InterruptMutex;
+/// use ww_device::can::mutex::{CriticalSectionRawMutex, RawMutex};
+///
+/// struct Own(CriticalSectionRawMutex);
+///
+/// // SAFETY: the mutex inside guards it
+/// unsafe impl RawMutex for Own {
+///     const INIT: Self = Own(CriticalSectionRawMutex::INIT);
+///
+///     fn lock<R>(&self, f: impl FnOnce() -> R) -> R {
+///         self.0.lock(f)
+///     }
+/// }
+///
+/// impl InterruptMutex for Own {}
+/// ```
+#[diagnostic::on_unimplemented(
+    message = "an interrupt may not lock `{Self}`, so it can't send a stop",
+    note = "take `CriticalSectionRawMutex`, or implement `InterruptMutex` for a mutex of your own"
+)]
+pub trait InterruptMutex: RawMutex {}
+
+impl InterruptMutex for CriticalSectionRawMutex {}
+impl InterruptMutex for NoopRawMutex {}
+
 /// Sends a stop on every bus, from a task or an interrupt. The frame has its transfer count already, the same on each bus:
 /// one [SlotNumbers](super::hold::SlotNumbers) counts for the node.
 ///
 /// A bus that doesn't deliver it gives it up a copy window after another one did, as long as one half is polled or
 /// [RedundantCan::run] runs. A firmware whose buses have different nodes keeps it on each
 /// ([Hold::with_stops_on_every_bus](super::hold::Hold::with_stops_on_every_bus)).
-impl<M: RawMutex, T: CanQueue + CanStop, C: Clock, const BUSES: usize, P: MaybeOwn<BUSES>> CanStop
-    for &RedundantCan<M, T, C, BUSES, P>
+///
+/// An interrupt has to be able to lock `M` ([InterruptMutex]). A `ThreadModeRawMutex` panics there, so it is refused:
+///
+/// ```compile_fail,E0277
+/// use ww_device::Clock;
+/// use ww_device::can::CanQueue;
+/// use ww_device::can::hold::CanStop;
+/// use ww_device::can::mutex::RawMutex;
+/// use ww_device::can::redundant::RedundantCan;
+///
+/// // true of `ThreadModeRawMutex` too
+/// fn any<M: RawMutex, T: CanQueue + CanStop, C: Clock>(can: &RedundantCan<M, T, C, 2>) -> impl CanStop {
+///     can
+/// }
+/// ```
+///
+/// ```
+/// # use ww_device::Clock;
+/// # use ww_device::can::CanQueue;
+/// # use ww_device::can::hold::CanStop;
+/// # use ww_device::can::redundant::RedundantCan;
+/// use ww_device::can::redundant::InterruptMutex;
+///
+/// fn safe<M: InterruptMutex, T: CanQueue + CanStop, C: Clock>(can: &RedundantCan<M, T, C, 2>) -> impl CanStop {
+///     can
+/// }
+/// ```
+impl<M: InterruptMutex, T: CanQueue + CanStop, C: Clock, const BUSES: usize, P: MaybeOwn<BUSES>>
+    CanStop for &RedundantCan<M, T, C, BUSES, P>
 {
     /// True when each bus has it. After a false one, the same call again leaves out those that do.
     fn send_stop(&mut self, frame: TxFrame<'_>) -> bool {
         let now = self.clock.now();
         self.with(|shared| {
-            let each = shared.drivers.iter_mut();
-            let is_sent = each.fold(true, |is_sent, bus| bus.send_stop(frame) && is_sent);
+            // tells each bus what the others delivered: the same stop after that is a new one
+            shared.limit_stops(now);
+            // on every bus, also after one that has no room
+            let mut is_sent = true;
+            for driver in &mut shared.drivers {
+                is_sent &= driver.send_stop(frame);
+            }
             shared.look_soon(now);
             is_sent
         })
@@ -751,6 +824,17 @@ impl<M: RawMutex, T: CanQueue, C: Clock, const BUSES: usize, P: MaybeOwn<BUSES>>
         mark: Option<u8>,
     ) -> impl Future<Output = Result<(), Self::Error>> {
         self.send_frame(id, data, mark, false)
+    }
+
+    fn set_age(&mut self, age: Duration) {
+        if T::DROPS_OLD {
+            self.can.with(|shared| {
+                shared
+                    .drivers
+                    .iter_mut()
+                    .for_each(|driver| driver.set_age(age))
+            });
+        }
     }
 
     /// A value that is too old on every bus is fine too.

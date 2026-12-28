@@ -336,10 +336,11 @@ async fn random_holds<F: CanForm + 'static>(seed: u64, driver: fn(Node) -> Drive
     rig.node.set_interrupt_delay(Duration::from_nanos(delay));
 
     let said = [HELD, RIVAL].map(|source| messages(&mut random, source, 60));
+    // kept here: a node leaves the bus with its last clone, and its waiting frames with it
     let rival = rig.bus.attach(NodeConfig::default());
     let talkers = [
         spawn_local(talk::<F>(HELD, rig.hold.clone(), said[0].clone())),
-        spawn_local(talk::<F>(RIVAL, driver(rival), said[1].clone())),
+        spawn_local(talk::<F>(RIVAL, driver(rival.clone()), said[1].clone())),
     ];
     let mut done = Done::default();
     while !talkers[0].is_finished() {
@@ -355,6 +356,7 @@ async fn random_holds<F: CanForm + 'static>(seed: u64, driver: fn(Node) -> Drive
         talker.await.unwrap();
     }
     rig.settle().await;
+    drop(rival);
 
     let frames: Vec<_> = std::iter::from_fn(|| rig.host.try_recv())
         .map(|received| (received.frame.id().raw(), received.frame.data().to_vec()))

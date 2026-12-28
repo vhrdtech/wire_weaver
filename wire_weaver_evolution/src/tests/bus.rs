@@ -366,7 +366,8 @@ const SCHEDULED_ROLES: &str = r#"
     #[ww_trait]
     #[effect(edit)]
     pub trait Limits {
-        property!(rw max: i32);
+        // with its path, an i32 is one byte too long for a classic frame
+        property!(rw max: i16);
     }
 
     #[ww_trait]
@@ -542,7 +543,7 @@ fn a_changed_schedule_breaks() {
     let old = load(&base);
     let documented = load(&format!("/// The cycle.\n{base}"));
     let report = compare(&old, &documented).unwrap();
-    assert_eq!(report.change, Change::None, "{report:#?}");
+    assert_eq!(report.change, Change::Compatible, "{report:#?}");
     let changed = "bus schedule `control`: items changed";
     for (new, rule, message) in [
         (

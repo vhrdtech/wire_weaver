@@ -96,7 +96,8 @@ take the smallest distance between a frame and its slot.
 | Result | B129A, STM32G0B1 at 64 MHz | B135B, STM32H725 at 128 MHz |
 |---|---|---|
 | Slots that start 0 to 4 µs after their time, with `SlotStart` | 94 % | 99 % |
-| The other slots, behind a frame or a stop on the bus | up to 0.5 ms late | up to 0.5 ms late |
+| The other slots, behind a stop, or an ordinary frame before both boards use their slots | up to 0.5 ms late | up to 0.5 ms late |
+| Latest slot in a run without stops | 102 µs late | 16 µs late |
 | Start of the slots without `SlotStart` | 12 to 15 µs late | 7 to 11 µs late |
 | Stop to function at 500 kbit/s and 2 Mbit/s, 147 µs of it the frame | 171 to 225 µs | 165 to 214 µs |
 | Stop to function at 1 Mbit/s and 4 Mbit/s | 95 to 149 µs | 89 to 130 µs |

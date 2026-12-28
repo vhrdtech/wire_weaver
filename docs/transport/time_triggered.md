@@ -178,7 +178,10 @@ the STM32H725. The table gives how long after their time the slots started:
 | STM32G0B1 | 0 to 4 µs for 94 % of the slots | 12 to 15 µs |
 | STM32H725 | 0 to 4 µs for 99 % of the slots | 7 to 11 µs |
 
-The other slots with `with_start` started up to 0.5 ms late, behind a frame or a stop that was on the bus.
+Both boards also sent a stop every 100 ms. Most of the other slots were late behind one: a stop takes 147 µs of the bus,
+and the slots after it in the block wait. Up to 0.5 ms late were slots while the other board didn't use its slots yet and
+sent ordinary frames. In a run without stops, with both boards in their slots, nearly all slots started 0 to 4 µs after
+their time, and the latest one 102 µs.
 
 A stop reached the function of the other board after these times, which include the 147 µs of the stop's frame at
 500 kbit/s and 2 Mbit/s:

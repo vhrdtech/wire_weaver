@@ -55,7 +55,7 @@
 //!
 //! # The age of a value
 //!
-//! A `Hold` with a [MaxAge](super::age::MaxAge) drops a published value that waited too long, with a schedule or without
+//! A `Hold` with a [MaxAge] drops a published value that waited too long, with a schedule or without
 //! one, see [age](super::age). The driver calls [Hold::drop_old] when the time that it gave last has come.
 //!
 //! # Memory
@@ -175,7 +175,7 @@ pub trait TakeBack {
     /// identifier: [queue_stop](Self::queue_stop) then uses it. False by default.
     ///
     /// On an STM32H72x and H73x such a buffer beside a TX FIFO may swap two frames of the FIFO (ES0491, 2.22.2 "Tx FIFO
-    /// messages inverted under specific buffer usage and priority setting"). Its first workaround is that "only one Tx
+    /// messages inverted under specific buffer usage and priority setting"). The sheet's first remedy is that "only one Tx
     /// FIFO element is pending for transmission at any time". While the buffer is in use, a driver therefore refuses a
     /// frame for a FIFO that isn't empty, and it refuses a stop while more than one frame of the FIFO is pending. The
     /// [Hold] then takes these back and tries again.

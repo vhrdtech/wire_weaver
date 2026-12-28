@@ -165,7 +165,7 @@ impl Controller {
             order: self.requests,
         });
         self.requests += 1;
-        // a workaround of erratum 2.22.2 in ES0491, without which the controller may swap frames of the FIFO
+        // the remedy for erratum 2.22.2 in ES0491, without which the controller may swap frames of the FIFO
         assert!(
             !self.has_stop() || self.pending() <= 2,
             "beside the buffer for the stop, one frame of the FIFO may be pending"

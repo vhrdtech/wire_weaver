@@ -1913,7 +1913,7 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
 - 🚧 **TR-53 A stop before the node's own frames** — One frame of level 7 passes all that its node has waiting, with or
   without a schedule, also from an interrupt. A copy is kept until it is acknowledged, over a reset and a bus-off
   (`ww_device::can::hold::CanStop`). On several buses, `RedundantCan` gives it up a copy window after one bus delivered
-  it. Missing: the STM32 driver. See [Sending a stop](docs/transport/can.md#sending-a-stop).
+  it. A receiver delivers the first one after a restart too. Missing: the STM32 driver. See [Sending a stop](docs/transport/can.md#sending-a-stop).
 - 🚧 **TR-54 Maximum age of a published value** — A value that waits longer than one publish period, or a limit of the
   firmware, is cancelled in the CAN controller and counted, with or without a schedule and on any number of buses
   (`ww_device::can::age::MaxAge`). Missing: the STM32 driver. See

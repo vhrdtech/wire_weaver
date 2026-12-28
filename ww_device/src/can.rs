@@ -110,6 +110,13 @@ pub trait CanTx {
         self.send(id, data, mark)
     }
 
+    /// The next published value of [send_frame](Self::send_frame) is `age` old already, so it is dropped that much
+    /// earlier. Without it, the age of a value starts with that call. Only for a driver that
+    /// [drops old values](Self::DROPS_OLD); every other frame leaves it alone.
+    fn set_age(&mut self, age: Duration) {
+        let _ = age;
+    }
+
     /// Whether the driver can tell when a marked frame started on the wire. False by default: the node is then never
     /// the time leader of its bus (CBUS-5).
     fn stamps_tx(&self) -> bool {
@@ -206,6 +213,11 @@ pub trait BlockingCanTx {
     ) -> Result<(), Self::Error> {
         let _ = is_value;
         self.send(id, data, mark)
+    }
+
+    /// See [CanTx::set_age].
+    fn set_age(&mut self, age: Duration) {
+        let _ = age;
     }
 
     /// See [CanTx::stamps_tx].
@@ -510,6 +522,12 @@ impl<D: CanTx, F: CanForm, U: UrgentEvents> PacketSink for CanSink<D, F, U> {
         self.mark = Some(mark);
     }
 
+    fn set_age(&mut self, age: Duration) {
+        if D::DROPS_OLD {
+            self.driver.set_age(age);
+        }
+    }
+
     fn write_packet(&mut self, packet: &[u8]) -> impl Future<Output = Result<(), D::Error>> {
         self.write_frame(packet, Self::packet_meta())
     }
@@ -525,6 +543,10 @@ impl<D: CanTx, F: CanForm, U: UrgentEvents> PacketSink for CanSink<D, F, U> {
             meta
         };
         let is_value = D::DROPS_OLD && self.is_value(frame, &meta);
+        if D::DROPS_OLD && !is_value {
+            // the age was that of this frame, and must not count for a later one
+            self.driver.set_age(Duration::ZERO);
+        }
         let (id, mark) = self.identify(frame, meta);
         self.driver.send_frame(id, frame, mark, is_value)
     }
@@ -555,6 +577,12 @@ impl<D: BlockingCanTx, F: CanForm, U: UrgentEvents> blocking::PacketSink for Can
         self.mark = Some(mark);
     }
 
+    fn set_age(&mut self, age: Duration) {
+        if D::DROPS_OLD {
+            self.driver.set_age(age);
+        }
+    }
+
     fn write_packet(&mut self, packet: &[u8]) -> Result<(), D::Error> {
         blocking::PacketSink::write_frame(self, packet, Self::packet_meta())
     }
@@ -566,6 +594,10 @@ impl<D: BlockingCanTx, F: CanForm, U: UrgentEvents> blocking::PacketSink for Can
             meta
         };
         let is_value = D::DROPS_OLD && self.is_value(frame, &meta);
+        if D::DROPS_OLD && !is_value {
+            // the age was that of this frame, and must not count for a later one
+            self.driver.set_age(Duration::ZERO);
+        }
         let (id, mark) = self.identify(frame, meta);
         self.driver.send_frame(id, frame, mark, is_value)
     }

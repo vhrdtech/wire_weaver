@@ -12,6 +12,7 @@
 
 - `NodeConfig::stop_buffer` and `Node::try_send_stop`: a dedicated TX buffer beside the FIFO; `HoldDriver` sends stops (TR-53).
 - `HoldDriver::with_max_age` drops old published values, `with_stops_on_every_bus` keeps a stop on each bus (TR-54, TR-53).
+- `HoldDriver` has `CanHold::drop_held` and `CanTx::set_age` (TR-51, TR-54).
 - `Node::reset` and `HoldDriver::reset`: the controller goes through its configuration mode and forgets its frames (TR-51).
 - `HoldDriver`, `Node::take_back` and `Node::set_interrupt_delay`: a node whose frames are held back for a schedule (TR-51).
 - `Bus::beside`, `Node::set_connected`, `NodeConfig::cancel_at_bus_off` and `Driver` as a `CanQueue`: nodes on several buses (TR-49).

@@ -1029,7 +1029,63 @@ async fn the_close_drops_a_slot_that_still_waits() {
     .await;
 }
 
-/// The buses of a node are held together, and a slot has one identifier on all of them.
+/// A node that changes to slots drops the values that wait since before. One on the wire may get through, but isn't
+/// repeated.
+#[tokio::test(start_paused = true)]
+async fn frames_picked_in_a_hold_do_not_go_back() {
+    run(async {
+        for is_damaged in [false, true] {
+            let mut rig = Rig::classic(NodeConfig::default());
+            if is_damaged {
+                rig.bus.inject(Fault::Error(Field::Crc));
+            }
+            // nothing is held yet
+            rig.hold.drop_held(|_| true);
+            rig.start(0..3).await;
+            rig.hold.drop_held(|_| true);
+            rig.hold.hold();
+            rig.hold.drop_held(|frame| frame.data[0] < 2);
+            rig.slot(9);
+            rig.bus.sleep(ms(1)).await;
+            assert_eq!(rig.hold.state().waiting, 1);
+            rig.hold.release();
+            rig.settle().await;
+            let sent: &[u8] = if is_damaged { &[9, 2] } else { &[0, 9, 2] };
+            assert_eq!(rig.frames(), sent, "damaged: {is_damaged}");
+        }
+    })
+    .await;
+}
+
+/// It stays with that when the controller forgets its frames before their outcome is known. Slots, the sync and a stop
+/// aren't asked about.
+#[tokio::test(start_paused = true)]
+async fn only_ordinary_frames_are_picked_and_a_reset_brings_none_back() {
+    run(async {
+        let mut rig = Rig::classic(NodeConfig::default());
+        rig.node.set_connected(false);
+        rig.start(0..3).await;
+        rig.hold.hold();
+        assert!(rig.say(SLOT_PRIORITY, 7));
+        rig.slot(8);
+        assert!(rig.stop(9));
+        let mut asked = vec![];
+        rig.hold.drop_held(|frame| {
+            asked.push(frame.data[0]);
+            frame.data[0] != 1
+        });
+        assert_eq!(asked, [0, 1, 2]);
+        rig.hold.reset();
+        rig.node.set_connected(true);
+        rig.hold.release();
+        rig.settle().await;
+        let ordinary: Vec<_> = rig.frames().into_iter().filter(|n| *n < 3).collect();
+        assert_eq!(ordinary, [1]);
+    })
+    .await;
+}
+
+/// The buses of a node are held together, a slot has one identifier on all of them, and a frame is dropped on all.
 #[tokio::test(start_paused = true)]
 async fn all_buses_are_held_together() {
     async fn on<const BUSES: usize>() {
@@ -1050,6 +1106,7 @@ async fn all_buses_are_held_together() {
         world.sleep(us(20)).await;
         all.hold();
         assert!(all.is_held());
+        all.drop_held(|frame| frame.data[0] == 1);
         all.send_slot(TxFrame {
             id: raw::<CanFraming>(SLOT_PRIORITY, 33),
             data: &[9; 8],
@@ -1067,7 +1124,7 @@ async fn all_buses_are_held_together() {
                 .collect();
             let ordinary = |n| (raw::<CanFraming>(Priority::NORMAL, n), n);
             let slot = (raw::<CanFraming>(SLOT_PRIORITY, 33), 9);
-            assert_eq!(frames, [ordinary(0), slot, ordinary(1), ordinary(2)]);
+            assert_eq!(frames, [ordinary(0), slot, ordinary(2)]);
         }
     }
     run(async {

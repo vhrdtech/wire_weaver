@@ -753,6 +753,17 @@ impl<M: RawMutex, T: CanQueue, C: Clock, const BUSES: usize, P: MaybeOwn<BUSES>>
         self.send_frame(id, data, mark, false)
     }
 
+    fn set_age(&mut self, age: Duration) {
+        if T::DROPS_OLD {
+            self.can.with(|shared| {
+                shared
+                    .drivers
+                    .iter_mut()
+                    .for_each(|driver| driver.set_age(age))
+            });
+        }
+    }
+
     /// A value that is too old on every bus is fine too.
     fn send_frame(
         &mut self,

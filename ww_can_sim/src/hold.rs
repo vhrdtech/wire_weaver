@@ -337,6 +337,10 @@ impl<const STOP_BUFFER: bool, A: Age> CanHold for HoldDriver<STOP_BUFFER, A> {
         self.step(|state, can| state.hold.hold(can));
     }
 
+    fn drop_held(&mut self, is: impl FnMut(TxFrame<'_>) -> bool) {
+        self.step(|state, can| state.hold.drop_held(can, is));
+    }
+
     /// # Panics
     ///
     /// As [CanTx::send] does.
@@ -426,6 +430,10 @@ impl<const STOP_BUFFER: bool, A: Age> CanTx for HoldDriver<STOP_BUFFER, A> {
                 return Ok(());
             }
         }
+    }
+
+    fn set_age(&mut self, age: Duration) {
+        self.lock().hold.set_age(age);
     }
 
     fn stamps_tx(&self) -> bool {

@@ -742,9 +742,11 @@ mod urgent {
 mod values {
     use super::*;
 
-    /// A driver that drops old values: it notes for each frame whether it is one.
+    use core::time::Duration;
+
+    /// A driver that drops old values: it notes for each frame whether it is one, and each age it is told.
     #[derive(Clone, Default)]
-    struct Aged(Rc<RefCell<Vec<bool>>>);
+    struct Aged(Rc<RefCell<Vec<bool>>>, Rc<RefCell<Vec<Duration>>>);
 
     impl CanTx for Aged {
         type Error = ();
@@ -764,6 +766,10 @@ mod values {
             self.0.borrow_mut().push(is_value);
             Ok(())
         }
+
+        fn set_age(&mut self, age: Duration) {
+            self.1.borrow_mut().push(age);
+        }
     }
 
     impl BlockingCanTx for Aged {
@@ -782,6 +788,10 @@ mod values {
             is_value: bool,
         ) -> Result<(), ()> {
             block(CanTx::send_frame(self, id, data, mark, is_value))
+        }
+
+        fn set_age(&mut self, age: Duration) {
+            CanTx::set_age(self, age);
         }
     }
 
@@ -857,6 +867,30 @@ mod values {
         PacketSink::switch_to(&mut sink, sender(9));
         block(PacketSink::write_frame(&mut sink, &[PUBLISH, 1], of_chorus)).unwrap();
         assert_eq!(*driver.0.borrow(), [true, false, false]);
+    }
+
+    /// The driver uses the age up with the value. The sink takes it back when the frame is none.
+    #[test]
+    fn an_age_counts_for_the_next_frame_alone() {
+        const AGE: Duration = Duration::from_millis(3);
+        let driver = Aged::default();
+        let mut frame_buf = [0u8; CLASSIC_FRAME_LEN];
+        let sink = CanSink::<_, CanFraming>::new(driver.clone(), node(1));
+        let mut tx = FramedTx::new(sink, &mut frame_buf);
+        for (byte, ages) in [(PUBLISH, &[AGE][..]), (CALL, &[AGE, Duration::ZERO][..])] {
+            tx.set_age(AGE);
+            block(tx.write_message(CHORUS, Priority::NORMAL, &[byte, 1])).unwrap();
+            block(tx.flush()).unwrap();
+            assert_eq!(driver.1.take(), ages);
+        }
+
+        let mut sink = CanSink::<_, CanFraming>::new(driver.clone(), node(1));
+        for (byte, ages) in [(PUBLISH, &[AGE][..]), (CALL, &[AGE, Duration::ZERO][..])] {
+            blocking::PacketSink::set_age(&mut sink, AGE);
+            let meta = meta(MessageKind::Full, CHORUS, Priority::NORMAL);
+            blocking::PacketSink::write_frame(&mut sink, &[byte, 1], meta).unwrap();
+            assert_eq!(driver.1.take(), ages);
+        }
     }
 
     #[test]

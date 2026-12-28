@@ -103,6 +103,8 @@ impl CanHold for Can {
         self.did(Did::Release);
     }
 
+    fn drop_held(&mut self, _is: impl FnMut(TxFrame<'_>) -> bool) {}
+
     fn is_held(&mut self) -> bool {
         false
     }

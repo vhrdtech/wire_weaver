@@ -32,6 +32,7 @@ use ww_version::GlobalTypeId;
 pub mod bulk;
 pub mod caller;
 pub mod discovery;
+pub mod schedule;
 pub mod time;
 
 /// Units of this protocol that no other crate needs.

@@ -130,6 +130,16 @@ pub enum IdOrigin {
 )]
 pub struct GroupId(pub u8);
 
+/// What tells the schedules of two nodes apart (`schedule!`, CBUS-23): equal on two nodes that send by the same table.
+#[derive_shrink_wrap(
+    borrowed,
+    owned(feature = "std"),
+    transparent,
+    derive(Copy, Clone, Debug, PartialEq, Eq, Hash),
+    cfg_attr_borrowed(feature = "defmt", derive(defmt::Format))
+)]
+pub struct ScheduleHash(pub u64);
+
 /// A member's place in its group, from 0: `WriteEach` holds the value of rank `r` at `r × size`.
 pub type Rank = Index<units::Member, u8>;
 

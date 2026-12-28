@@ -47,6 +47,7 @@ use tokio::time::Instant;
 use tracing::{debug, trace, warn};
 use wire_weaver::Priority;
 use wire_weaver::shrink_wrap::UNib32;
+use ww_can_schedule::frame_time::DLC_LENS;
 use ww_framer::can::CanHeadBits;
 use ww_framer::prefix::FrameReport;
 use ww_link::can::{
@@ -112,9 +113,6 @@ const CHORUS_QUEUE_MAX: usize = 1024;
 
 /// The longest message the bus reassembles from a source no event loop is connected to: Chorus messages are short.
 const UNCONNECTED_MESSAGE_MAX: usize = 1024;
-
-/// The data lengths a DLC stands for, by DLC: classic frames take the first nine, CAN FD frames all of them.
-const DLC_LENS: [u8; 16] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 12, 16, 20, 24, 32, 48, 64];
 
 /// The format of a [CanFrame].
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]

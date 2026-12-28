@@ -36,7 +36,7 @@ dns_sd = ["dep:ww_dns_sd", "ww_dns_sd/mdns"]
 udp = ["tokio/net"]
 # CAN and CAN FD, a node of a bus by its node id (TR-6): the bus link of ww_link over a CanInterface, and the
 # registry of interfaces other crates open by bus name (TR-38)
-can = ["dep:inventory", "dep:ww_chorus", "dep:ww_crc"]
+can = ["dep:inventory", "dep:ww_can_schedule", "dep:ww_chorus", "dep:ww_crc"]
 # SocketCAN on Linux (a raw CAN socket through libc): a bus named after its interface, `can0` (TR-6)
 socketcan = ["can", "dep:libc", "tokio/net"]
 # candleLight and other gs_usb adapters over nusb: a bus named `gs_usb[:SERIAL][#CHANNEL]@BITRATE[/DATA_BITRATE]` (TR-6)
@@ -114,6 +114,7 @@ wire_weaver = { workspace = true, features = ["std"] }
 wire_weaver_evolution.workspace = true
 ww_byte_stream = { workspace = true, optional = true }
 # the sans-IO parts of discovery on a CAN bus
+ww_can_schedule = { workspace = true, optional = true }
 ww_chorus = { workspace = true, features = ["std"], optional = true }
 ww_client_core = { workspace = true, features = ["lifecycle", "std"] }
 ww_client_server = { workspace = true, features = ["std"] }

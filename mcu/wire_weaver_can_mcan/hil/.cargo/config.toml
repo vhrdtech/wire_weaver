@@ -1,0 +1,14 @@
+# `cargo b129a` and `cargo b135b` build the test for a board, flash it and print what it finds
+[alias]
+b129a = "run --release --target thumbv6m-none-eabi --features b129a"
+b135b = "run --release --target thumbv7em-none-eabihf --features b135b"
+
+# pick the probe with PROBE_RS_PROBE=VID:PID[:SERIAL] when more than one is connected
+[target.thumbv6m-none-eabi]
+runner = "probe-rs run --chip STM32G0B1CEUx"
+
+[target.thumbv7em-none-eabihf]
+runner = "probe-rs run --chip STM32H725IGKx"
+
+[env]
+DEFMT_LOG = "info"

@@ -1075,7 +1075,7 @@ dependencies = [
 
 [[package]]
 name = "wire_weaver"
-version = "0.27.2"
+version = "0.27.3"
 dependencies = [
  "critical-section",
  "defmt",
@@ -1090,7 +1090,7 @@ dependencies = [
 
 [[package]]
 name = "wire_weaver_core"
-version = "0.27.2"
+version = "0.27.3"
 dependencies = [
  "anyhow",
  "cargo_toml",
@@ -1113,7 +1113,7 @@ dependencies = [
 
 [[package]]
 name = "wire_weaver_derive"
-version = "0.27.2"
+version = "0.27.3"
 dependencies = [
  "anyhow",
  "cargo_toml",
@@ -1131,7 +1131,7 @@ dependencies = [
 
 [[package]]
 name = "ww_api"
-version = "0.27.2"
+version = "0.27.3"
 dependencies = [
  "defmt",
  "exact_units",
@@ -1181,7 +1181,7 @@ dependencies = [
 
 [[package]]
 name = "ww_client_core"
-version = "0.27.2"
+version = "0.27.3"
 dependencies = [
  "ww_client_server",
  "ww_link",
@@ -1207,7 +1207,7 @@ dependencies = [
 [[package]]
 name = "ww_crc"
 version = "0.5.0"
-source = "git+https://github.com/vhrdtech/ww_base#d28e79e72bd0b9cebaecc7f25f62d4b0fb390ab8"
+source = "git+https://github.com/vhrdtech/ww_base#78e6c9cba69c9de2a71ea4dc39a751bd5a4c1fd3"
 dependencies = [
  "crc",
 ]
@@ -1215,7 +1215,7 @@ dependencies = [
 [[package]]
 name = "ww_date_time"
 version = "0.1.0"
-source = "git+https://github.com/vhrdtech/ww_base#d28e79e72bd0b9cebaecc7f25f62d4b0fb390ab8"
+source = "git+https://github.com/vhrdtech/ww_base#78e6c9cba69c9de2a71ea4dc39a751bd5a4c1fd3"
 dependencies = [
  "exact_units",
  "shrink_wrap",
@@ -1223,7 +1223,7 @@ dependencies = [
 
 [[package]]
 name = "ww_device"
-version = "0.27.2"
+version = "0.27.3"
 dependencies = [
  "critical-section",
  "embassy-futures",
@@ -1245,7 +1245,7 @@ dependencies = [
 [[package]]
 name = "ww_error"
 version = "0.1.0"
-source = "git+https://github.com/vhrdtech/ww_base#d28e79e72bd0b9cebaecc7f25f62d4b0fb390ab8"
+source = "git+https://github.com/vhrdtech/ww_base#78e6c9cba69c9de2a71ea4dc39a751bd5a4c1fd3"
 dependencies = [
  "defmt",
  "shrink_wrap",
@@ -1254,7 +1254,7 @@ dependencies = [
 
 [[package]]
 name = "ww_framer"
-version = "0.27.2"
+version = "0.27.3"
 dependencies = [
  "shrink_wrap",
  "ww_crc",
@@ -1263,7 +1263,7 @@ dependencies = [
 [[package]]
 name = "ww_global"
 version = "0.2.0"
-source = "git+https://github.com/vhrdtech/ww_base#d28e79e72bd0b9cebaecc7f25f62d4b0fb390ab8"
+source = "git+https://github.com/vhrdtech/ww_base#78e6c9cba69c9de2a71ea4dc39a751bd5a4c1fd3"
 dependencies = [
  "convert_case",
  "serde_json",
@@ -1273,14 +1273,14 @@ dependencies = [
 [[package]]
 name = "ww_keyed"
 version = "0.1.0"
-source = "git+https://github.com/vhrdtech/ww_base#d28e79e72bd0b9cebaecc7f25f62d4b0fb390ab8"
+source = "git+https://github.com/vhrdtech/ww_base#78e6c9cba69c9de2a71ea4dc39a751bd5a4c1fd3"
 dependencies = [
  "shrink_wrap",
 ]
 
 [[package]]
 name = "ww_link"
-version = "0.27.2"
+version = "0.27.3"
 dependencies = [
  "shrink_wrap",
  "wire_weaver",
@@ -1299,7 +1299,7 @@ dependencies = [
 [[package]]
 name = "ww_numeric"
 version = "0.3.0"
-source = "git+https://github.com/vhrdtech/ww_base#d28e79e72bd0b9cebaecc7f25f62d4b0fb390ab8"
+source = "git+https://github.com/vhrdtech/ww_base#78e6c9cba69c9de2a71ea4dc39a751bd5a4c1fd3"
 dependencies = [
  "defmt",
  "serde",
@@ -1325,7 +1325,7 @@ dependencies = [
 [[package]]
 name = "ww_si"
 version = "0.5.0"
-source = "git+https://github.com/vhrdtech/ww_base#d28e79e72bd0b9cebaecc7f25f62d4b0fb390ab8"
+source = "git+https://github.com/vhrdtech/ww_base#78e6c9cba69c9de2a71ea4dc39a751bd5a4c1fd3"
 dependencies = [
  "defmt",
  "exact_units",
@@ -1335,7 +1335,7 @@ dependencies = [
 
 [[package]]
 name = "ww_snapshots"
-version = "0.27.2"
+version = "0.27.3"
 dependencies = [
  "anyhow",
  "elsa",
@@ -1353,7 +1353,7 @@ dependencies = [
 
 [[package]]
 name = "ww_stream"
-version = "0.27.2"
+version = "0.27.3"
 dependencies = [
  "atomic-waker",
  "portable-atomic",
@@ -1389,7 +1389,7 @@ dependencies = [
 [[package]]
 name = "ww_version"
 version = "0.2.0"
-source = "git+https://github.com/vhrdtech/ww_base#d28e79e72bd0b9cebaecc7f25f62d4b0fb390ab8"
+source = "git+https://github.com/vhrdtech/ww_base#78e6c9cba69c9de2a71ea4dc39a751bd5a4c1fd3"
 dependencies = [
  "defmt",
  "hex",

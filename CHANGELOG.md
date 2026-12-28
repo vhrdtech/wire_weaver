@@ -13,9 +13,12 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 - `ww bus schedule` shows a bus's cycle and each node's slot counts (CBUS-23). See `wire_weaver_cli`, `ww_chorus_api`.
 - STM32G0 and H7 firmware holds CAN frames back for a schedule, sends stops first, drops old values (TR-51, TR-53, TR-54). See `wire_weaver_can_mcan`.
+- A node on several CAN buses sends its slots on all of them and counts what became of each (CBUS-23). See `ww_device`.
+
+## [0.27.3] - 2026-12-28
+
 - A CAN frame of priority 7 can call a function of STM32 firmware in an interrupt (TR-52). See `wire_weaver_can_mcan`.
 - On a bus with such a stop function, all nodes and hosts need a version after 0.27.2 (TR-52).
-- A node on several CAN buses sends its slots on all of them and counts what became of each (CBUS-23). See `ww_device`.
 - A node sends values in the slots of its bus's schedule, so far simulated (CBUS-23). See `ww_device`.
 - A bus API declares a time-triggered schedule, and firmware gets its slots in a `const` (CBUS-23). See `ww_can_schedule`, `wire_weaver_core`.
 - A CAN node can hold its waiting frames back for a schedule, so far on the simulated bus (TR-51).
@@ -24,6 +27,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 - The CAN time sync has priority 6, was 7: old and new nodes mix (CBUS-5). See `ww_chorus`.
 - A CAN node shows how long its frames wait for the bus, by priority (TR-50). See `ww_device`, `wire_weaver_can_mcan`.
 - Redundant CAN keeps new frames after a stall of over 35 minutes without timestamps (`ww_link`, TR-49).
+- Takes ww_base 78e6c9c: constant answers with a `Quantity` compile in firmware with only some number types (SRV-121).
 
 ## [0.27.2] - 2026-12-28
 

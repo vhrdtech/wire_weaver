@@ -1,7 +1,7 @@
 use exact_units::{Bytes, Index, Micros};
 use ww_version::GlobalTypeId;
 
-use crate::plan::sync_micros;
+use crate::plan::sync_time;
 use crate::{BitRates, units};
 
 /// A group of the bus API, by its position in the bus API's list of groups.
@@ -110,7 +110,7 @@ impl<'t> ScheduleTable<'t> {
     /// How long before a cycle no time sync is queued any more: the time of its frame. It is less when the free time is
     /// short, so that a sync finds its moment in every cycle.
     pub const fn sync_guard(&self) -> Micros<u32> {
-        let (sync, half) = (sync_micros(self.at_least) as u32, self.free().get() / 2);
+        let (sync, half) = (sync_time(self.at_least).get() as u32, self.free().get() / 2);
         Micros::new(if sync < half { sync } else { half })
     }
 

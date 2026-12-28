@@ -11,7 +11,7 @@ homepage.workspace = true
 
 [dependencies]
 # bit rates, times and frame lengths
-exact_units = { workspace = true, features = ["information", "time"] }
+exact_units = { workspace = true, features = ["counting", "information", "time"] }
 # trait ids of the ww_global ledger
 ww_version = { workspace = true, default-features = false }
 

@@ -260,21 +260,23 @@ impl fmt::Display for Refusal {
 
 impl core::error::Error for Refusal {}
 
-/// The longest time of a frame on the bus, in microseconds and rounded up. Chorus frames have 29-bit identifiers.
-const fn frame_micros(len: usize, rates: BitRates) -> u64 {
-    worst_case(true, len, rates).get().div_ceil(1_000)
+/// The longest time of a frame on the bus, rounded up. Chorus frames have 29-bit identifiers.
+const fn frame_time(len: usize, rates: BitRates) -> Micros<u64> {
+    Micros::new(worst_case(true, len, rates).get().div_ceil(1_000))
 }
 
 /// The longest time of a time sync's frame.
-pub(crate) const fn sync_micros(rates: BitRates) -> u64 {
+pub(crate) const fn sync_time(rates: BitRates) -> Micros<u64> {
     match frame_len(SYNC_LEN, rates) {
-        Some(len) => frame_micros(len, rates),
+        Some(len) => frame_time(len, rates),
         None => panic!("a time sync fits into one frame"),
     }
 }
 
-const fn slot_micros(frame_len: usize, rates: BitRates) -> u64 {
-    frame_micros(frame_len, rates) + LATE_START.get() as u64 + 2 * CLOCK_LIMIT.get() as u64
+const fn slot_time(frame_len: usize, rates: BitRates) -> Micros<u64> {
+    Micros::new(
+        frame_time(frame_len, rates).get() + LATE_START.get() as u64 + 2 * CLOCK_LIMIT.get() as u64,
+    )
 }
 
 const fn same_path(a: &ScheduledItem<'_>, b: &ScheduledItem<'_>) -> bool {
@@ -328,13 +330,13 @@ impl<'t> Plan<'t> {
         if self.items.len() > ITEMS_MAX {
             return Err(Refusal::TooManyItems);
         }
-        let longest = frame_micros(rates.frame_len_max(), rates);
+        let longest = frame_time(rates.frame_len_max(), rates).get();
         let error_frame =
             (ERROR_FRAME_BITS as u64 * 1_000_000).div_ceil(rates.nominal.get() as u64);
         // a long foreign frame, or a slot's frame that was damaged at its end and is sent again
         let mut reserve = longest;
         // a time sync that waits when the hold begins goes out in it, behind the frame on the wire
-        let sync = sync_micros(rates);
+        let sync = sync_time(rates).get();
         let mut slots = 0;
         let mut i = 0;
         while i < self.items.len() {
@@ -354,11 +356,11 @@ impl<'t> Plan<'t> {
             let Some(len) = self.item_frame_len(item) else {
                 return Err(Refusal::TooLong { item: index });
             };
-            let again = error_frame + frame_micros(len, rates);
+            let again = error_frame + frame_time(len, rates).get();
             if again > reserve {
                 reserve = again;
             }
-            slots += slot_micros(len, rates) * item.groups as u64 * item.members as u64;
+            slots += slot_time(len, rates).get() * item.groups as u64 * item.members as u64;
             i += 1;
         }
         let block_start = longest + sync + CLOCK_LIMIT.get() as u64;
@@ -415,7 +417,7 @@ impl<'t> Plan<'t> {
             let Some(len) = self.item_frame_len(item) else {
                 panic!("the value of an item does not fit into one frame");
             };
-            let time = slot_micros(len, self.at_least) as u32;
+            let time = slot_time(len, self.at_least).get() as u32;
             let mut group = 0;
             while group < item.groups {
                 let mut rank = 0;

@@ -826,6 +826,9 @@ bus, and `StopState::SomeBuses` tells that some of them delivered it. Two rules 
   give it up by themselves. Otherwise a bus that comes back minutes later would stop a machine that was started again.
   `RedundantCan::run` or a polled receiving half does this.
 
+The same stop, sent again after a bus delivered it, is a new one. It replaces the copy that still waits on the other
+buses, with a count of its own, and the two rules start again for it.
+
 `drop_stop` gives a stop up earlier, on all buses. When the buses of a node lead to different nodes, each of them has to
 deliver the stop. A `Hold` made with `with_stops_on_every_bus` keeps it until then, however late that is.
 

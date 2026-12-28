@@ -698,6 +698,8 @@ impl<M: RawMutex, T: CanQueue + CanStop, C: Clock, const BUSES: usize, P: MaybeO
     fn send_stop(&mut self, frame: TxFrame<'_>) -> bool {
         let now = self.clock.now();
         self.with(|shared| {
+            // tells each bus what the others delivered: the same stop after that is a new one
+            shared.limit_stops(now);
             let each = shared.drivers.iter_mut();
             let is_sent = each.fold(true, |is_sent, bus| bus.send_stop(frame) && is_sent);
             shared.look_soon(now);

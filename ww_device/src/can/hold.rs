@@ -70,6 +70,7 @@
 //! A new node id or bit rate takes a controller through a mode that clears its queue. What became of the frames in it is
 //! then never told, and the driver says so with [Hold::reset].
 
+use core::ops::Range;
 use core::time::Duration;
 
 use ww_client_server::ww_si::{Count, units};
@@ -277,7 +278,7 @@ pub trait CanStop {
     /// until the stop was acknowledged, and queued again after a reset of the controller or a bus-off.
     ///
     /// True when it is on its way, also when the same stop was already: two that differ in their transfer count alone
-    /// are the same. False when other stops take all the memory, which the first one never finds, or when the data is
+    /// are the same, unless another bus of the node delivered the first one. Then this one is new, and replaces it. False when other stops take all the memory, which the first one never finds, or when the data is
     /// too long for the bus.
     fn send_stop(&mut self, frame: TxFrame<'_>) -> bool;
 
@@ -556,6 +557,8 @@ pub struct Hold<const FRAMES: usize, const LEN: usize, A: Age = NoAge> {
     slots: SlotCounts,
     /// The last stop that was delivered, `None` once there is a new one
     delivered: Option<StopCount>,
+    /// The last stop known to be delivered on another bus, while one waits here
+    elsewhere: Option<StopCount>,
     /// The stops up to this one were delivered on another bus, and are given up then
     give_up: Option<(StopCount, Instant)>,
     /// Every bus has to deliver a stop
@@ -604,6 +607,7 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
                 stops: Count::new(0),
             },
             delivered: None,
+            elsewhere: None,
             give_up: None,
             stops_on_every_bus: false,
             age,
@@ -729,8 +733,13 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
         let is_same = |kept: &Kept<LEN, A::Due>| {
             (kept.id ^ frame.id) & !COUNT_MASK == 0 && kept.frame().data == frame.data
         };
-        if self.kept[..self.stops()].iter().any(is_same) {
-            return true;
+        if let Some(at) = self.kept[..self.stops()].iter().position(is_same) {
+            let count = StopCount::of(self.kept[at].id);
+            if !(self.elsewhere).is_some_and(|last| count.is_up_to(last)) {
+                return true;
+            }
+            // receivers have that one from the other bus and would take its copy for a repeat
+            self.drop_stops(can, at..at + 1);
         }
         let mut send = |id| self.pass_all(can, TxFrame { id, ..frame });
         match numbers {
@@ -751,7 +760,7 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
     /// See [CanStop::drop_stop].
     pub fn drop_stop<C: TakeBack>(&mut self, can: &mut C) {
         self.settle(can);
-        self.drop_stops(can, self.stops());
+        self.drop_stops(can, 0..self.stops());
     }
 
     /// The last stop that this bus delivered, `None` when a newer one was sent since. For [limit_stops](Self::limit_stops)
@@ -773,11 +782,13 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
         self.settle(can);
         let stops = self.stops();
         if stops == 0 || self.stops_on_every_bus {
+            self.elsewhere = None;
             self.give_up = None;
             return stops > 0;
         }
+        self.elsewhere = delivered.or(self.elsewhere);
         if self.give_up.is_none()
-            && let Some(last) = delivered
+            && let Some(last) = self.elsewhere
             && StopCount::of(self.kept[0].id).is_up_to(last)
         {
             self.give_up = Some((last, now + window));
@@ -789,21 +800,22 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
             let old = self.kept[..stops].iter();
             let old = old.take_while(|kept| StopCount::of(kept.id).is_up_to(last));
             let count = old.count();
-            self.drop_stops(can, count);
+            self.drop_stops(can, 0..count);
         }
         self.stops() > 0
     }
 
-    /// Gives up the first `count` stops.
-    fn drop_stops<C: TakeBack>(&mut self, can: &mut C, count: usize) {
+    /// Gives up the stops at `range`.
+    fn drop_stops<C: TakeBack>(&mut self, can: &mut C, range: Range<usize>) {
         let is_queued = |kept: &Kept<LEN, A::Due>| matches!(kept.at, At::Queued(_));
-        if self.kept[..count].iter().any(is_queued) {
+        if self.kept[range.clone()].iter().any(is_queued) {
             can.cancel_stop();
             self.take(can, Slots::Kept { reserved: 0 });
         }
-        for _ in 0..count {
-            let at = self.kept[0].at;
-            self.remove(0);
+        let first = range.start;
+        for _ in range {
+            let at = self.kept[first].at;
+            self.remove(first);
             if let Some(place) = at.place() {
                 self.watch(place, Watch::Dropped);
             }

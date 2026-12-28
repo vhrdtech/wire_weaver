@@ -194,14 +194,21 @@ impl<T: CanHold, const BUSES: usize> CanHold for [T; BUSES] {
     }
 
     fn arm_slot(&mut self, at: Instant) -> bool {
+        let mut is_armed = true;
         // each one, also after one that can't
-        self.iter_mut()
-            .fold(true, |all, bus| bus.arm_slot(at) && all)
+        for bus in self {
+            is_armed &= bus.arm_slot(at);
+        }
+        is_armed
     }
 
     fn is_slot_started(&mut self) -> bool {
-        self.iter_mut()
-            .fold(false, |any, bus| bus.is_slot_started() || any)
+        let mut is_started = false;
+        // each one, as the call also stops the hardware
+        for bus in self {
+            is_started |= bus.is_slot_started();
+        }
+        is_started
     }
 
     fn start_slot(&mut self, frame: TxFrame<'_>) {

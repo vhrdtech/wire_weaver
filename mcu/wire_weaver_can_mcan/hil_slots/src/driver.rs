@@ -163,11 +163,11 @@ pub struct Parts<Tx, Rx> {
 /// Takes each controller on its bus. The handlers may run from now on, but the slots only after [start_slots].
 pub fn start(
     cans: [FdCan<ConfigMode>; BUSES],
-    parts: SlotTimerParts,
+    timer_parts: SlotTimerParts,
     own: CanNodeId,
 ) -> (Parts<impl CanTx, impl CanRx>, NotedTimer) {
     // it starts TIM3, which the controllers take their timestamps from
-    let (timer, starters) = slot_dma::timer(parts, clock_and_count);
+    let (timer, starters) = slot_dma::timer(timer_parts, clock_and_count);
     cycles::meet_timer();
 
     let mut bus = 0;

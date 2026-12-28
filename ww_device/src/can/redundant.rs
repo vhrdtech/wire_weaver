@@ -1246,15 +1246,19 @@ impl<M: InterruptMutex, T: CanQueue + CanHold, C: Clock, const BUSES: usize, P: 
 
     /// On each bus that can, also when another one can't.
     fn arm_slot(&mut self, at: Instant) -> bool {
-        (0..BUSES).fold(true, |all, bus| {
-            self.with(|shared| shared.drivers[bus].arm_slot(at)) && all
-        })
+        let mut is_armed = true;
+        for bus in 0..BUSES {
+            is_armed &= self.with(|shared| shared.drivers[bus].arm_slot(at));
+        }
+        is_armed
     }
 
     fn is_slot_started(&mut self) -> bool {
-        (0..BUSES).fold(false, |any, bus| {
-            self.with(|shared| shared.drivers[bus].is_slot_started()) || any
-        })
+        let mut is_started = false;
+        for bus in 0..BUSES {
+            is_started |= self.with(|shared| shared.drivers[bus].is_slot_started());
+        }
+        is_started
     }
 
     fn start_slot(&mut self, frame: TxFrame<'_>) {

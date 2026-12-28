@@ -1,5 +1,7 @@
 //! Slots whose frames hardware starts ([CanHold::arm_slot], TR-55): the interrupt comes after the start and counts.
 
+use std::format;
+
 use super::*;
 
 /// The hardware beside the controllers.

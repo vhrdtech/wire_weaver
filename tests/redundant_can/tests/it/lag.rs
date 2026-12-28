@@ -239,13 +239,26 @@ fn frames_that_only_the_bus_behind_has_pass_too() {
     let got = all_of(&mut rx, |_| {});
     // up to there one bus is alone
     let expected: Vec<u8> = (0..190).filter(|n| *n >= 64 || n % 7 != 5).collect();
-    // only frames of one priority have an order
+    assert_same(&got, &expected);
+
+    // the first bus is ahead of both others, and none is alone from frame 30 on
+    let can = self::can::<3>();
+    let queues = [without(64, 2), without(0, 5), without(30, 3)];
+    let (_tx, mut rx) = can.split::<_, 63, 8>(queues);
+    let got = all_of(&mut rx, |_| {});
+    let expected: Vec<u8> = (0..190).filter(|n| *n >= 30 || n % 7 != 5).collect();
+    assert_same(&got, &expected);
+}
+
+/// The same frames, and those of each priority in the same order: only they have one.
+#[track_caller]
+fn assert_same(got: &[u8], expected: &[u8]) {
     for is_urgent in [false, true] {
         let of = |all: &[u8]| -> Vec<u8> {
             let all = all.iter().copied();
             all.filter(|n| (n / 50 % 2 == 1) == is_urgent).collect()
         };
-        assert_eq!(of(&got), of(&expected), "{is_urgent}");
+        assert_eq!(of(got), of(expected), "{is_urgent}");
     }
 }
 
@@ -341,6 +354,39 @@ fn a_slot_makes_no_frame_late_after_many_blocks() {
     let (_tx, mut rx) = can.split::<_, 63, 8>(queues);
     let got = all_of(&mut rx, |_| {});
     let expected: Vec<u8> = std::iter::once(SLOT_BYTE).chain(0..60).collect();
+    assert_eq!(got, expected);
+    assert!(can.health().iter().all(|bus| bus.rx.late == 0));
+}
+
+/// A slot that only one bus brought hides the older ordinary frames behind it, while the other bus goes on.
+#[test]
+fn frames_behind_a_slot_are_not_late() {
+    let mut other = CanTransmitter::new(CanNodeId::new(3).unwrap());
+    let slot = Frame {
+        id: id(&mut other, SLOT),
+        byte: SLOT_BYTE,
+        at: 1000 + 60 * EVERY,
+    };
+    let of = |link: &mut CanTransmitter<CanFraming>, first: u8, count: u8| -> Vec<Frame> {
+        let frame = |n: u8| Frame {
+            id: id(link, Priority::NORMAL),
+            byte: first + n,
+            at: 1000 + u64::from(n) * EVERY,
+        };
+        (0..count).map(frame).collect()
+    };
+    let behind = Queue::of(&of(&mut other, 100, 10));
+    let slots = behind.slots.clone();
+    let can = can::<2>();
+    let queues = [Queue::of(&of(&mut link(), 0, 60)), behind];
+    let (_tx, mut rx) = can.split::<_, 63, 8>(queues);
+    let mut got = all_of(&mut rx, |byte| {
+        if byte == 105 {
+            slots.borrow_mut().push_back(slot);
+        }
+    });
+    got.sort_unstable();
+    let expected: Vec<u8> = (0..60).chain(100..110).chain([SLOT_BYTE]).collect();
     assert_eq!(got, expected);
     assert!(can.health().iter().all(|bus| bus.rx.late == 0));
 }

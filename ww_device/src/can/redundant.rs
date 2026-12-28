@@ -28,6 +28,9 @@
 //!   comes back later therefore doesn't send it again.
 //! - **Old values** are dropped on each bus by itself, with drivers that do so ([CanTx::DROPS_OLD]).
 //! - **Another bit rate** needs another window: [RedundantCan::set_window].
+//! - **Short locks.** A sender locks the drivers for each bus by itself, so interrupts aren't masked for more than one
+//!   frame. In between, some buses have the frame and the others don't yet, as when those have no room. A slot that is
+//!   prepared then has a later count than a sync that is on its way, which isn't sent on the other buses any more.
 //! - **Slots.** With [RedundantCan::with_slots], `&RedundantCan` is the [CanHold] of a schedule: a slot goes out on every
 //!   bus, and a block holds the frames on all of them. See [slots].
 
@@ -263,10 +266,19 @@ struct Shared<T, const BUSES: usize, S> {
     /// How often the window changed, and when it last did.
     changes: u16,
     changed_at: Instant,
+    /// How often the queues were looked at, or frames of them given up: a [Look] from before is too old.
+    looks: u16,
     /// A stop may wait on a bus. While none does, [Self::look] asks no driver about one, in a time without interrupts.
     may_have_stop: bool,
     /// Of a schedule. The [CopySender] goes by its time without the blocks, everything else here by the clock.
     slots: S,
+}
+
+/// The state of each queue after [Shared::look].
+struct Look<const BUSES: usize> {
+    states: [CanQueueState; BUSES],
+    /// [Shared::looks] then
+    number: u16,
 }
 
 impl<T: CanQueue, const BUSES: usize, S: MaybeSlots> Shared<T, BUSES, S> {
@@ -276,7 +288,7 @@ impl<T: CanQueue, const BUSES: usize, S: MaybeSlots> Shared<T, BUSES, S> {
 
     /// Takes back what has to be. Gives the state of each queue after that, without frames that were dropped where nothing
     /// else waits: no frame has to wait for those.
-    fn look(&mut self, now: Instant) -> [CanQueueState; BUSES] {
+    fn look(&mut self, now: Instant) -> Look<BUSES> {
         let mut states = self.states();
         let cancel = self.sender.look(self.slots.free(now), states);
         self.look_at = self.sender.next_look(now, states);
@@ -300,7 +312,16 @@ impl<T: CanQueue, const BUSES: usize, S: MaybeSlots> Shared<T, BUSES, S> {
                 self.look_soon(now);
             }
         }
-        states
+        self.expire_looks();
+        Look {
+            states,
+            number: self.looks,
+        }
+    }
+
+    /// Whoever is between two buses with a frame has to look again.
+    fn expire_looks(&mut self) {
+        self.looks = self.looks.wrapping_add(1);
     }
 
     /// Gives up the stops that another bus delivered a window ago. Whether one still waits.
@@ -337,26 +358,6 @@ impl<T: CanQueue, const BUSES: usize, S: MaybeSlots> Shared<T, BUSES, S> {
             }
         }
         self.look_at
-    }
-
-    /// One try to get the frame to the buses that are still open.
-    fn offer_all(
-        &mut self,
-        now: Instant,
-        states: &[CanQueueState; BUSES],
-        sending: &mut Sending<'_, T::Error, impl Carried, S>,
-    ) {
-        // twice: a bus is skipped only once another one took the frame
-        for _ in 0..2 {
-            for bus in 0..BUSES {
-                if sending.open & 1 << bus != 0 && self.offer(bus, now, states, sending) {
-                    sending.open &= !(1 << bus);
-                }
-            }
-            if sending.open == 0 {
-                return;
-            }
-        }
     }
 
     /// One try to get the frame to `bus`, and whether that is decided. `states` may be from before the frame went to
@@ -410,7 +411,7 @@ struct Sending<'f, E, O, S: MaybeSlots> {
     id: u32,
     data: &'f [u8],
     carried: O,
-    /// [Shared::changes] when it began.
+    /// [Shared::changes] when the first bus took it.
     changes: u16,
     /// A bit per bus that is still to decide.
     open: u8,
@@ -454,6 +455,7 @@ impl<M: RawMutex, T: CanQueue, C: Clock, const BUSES: usize> RedundantCan<M, T, 
                 waker: WakerRegistration::new(),
                 changes: 0,
                 changed_at: Instant::from_micros(0),
+                looks: 0,
                 may_have_stop: false,
                 slots: (),
             })),
@@ -504,6 +506,7 @@ impl<M: RawMutex, T: CanQueue, C: Clock, const BUSES: usize, P: MaybeOwn<BUSES>>
                 waker: shared.waker,
                 changes: shared.changes,
                 changed_at: shared.changed_at,
+                looks: shared.looks,
                 may_have_stop: shared.may_have_stop,
                 slots: Slots::new(),
             })),
@@ -581,6 +584,7 @@ impl<M: RawMutex, T: CanQueue, C: Clock, const BUSES: usize, P: MaybeOwn<BUSES>,
             shared.sender.restart(shared.slots.free(now), window);
             shared.changes = shared.changes.wrapping_add(1);
             shared.changed_at = now;
+            shared.expire_looks();
         });
     }
 
@@ -685,23 +689,56 @@ impl<M: RawMutex, T: CanQueue, C: Clock, const BUSES: usize, P: MaybeOwn<BUSES>,
         sending: &mut Sending<'_, T::Error, impl Carried, S>,
     ) -> Poll<()> {
         let now = self.clock.now();
-        self.with(|shared| {
+        let look = self.with(|shared| {
             // before the look, so that a change in between still wakes this task
             for driver in &mut shared.drivers {
                 driver.wake_on_change(cx.waker());
             }
-            let states = shared.look(now);
-            if sending.is_taken && sending.changes != shared.changes {
-                // it was in flight when the window changed
-                sending.open = 0;
-                return;
-            }
-            shared.offer_all(now, &states, sending);
+            shared.look(now)
         });
+        self.offer_all(now, look, sending);
         if sending.open == 0 {
             Poll::Ready(())
         } else {
             Poll::Pending
+        }
+    }
+
+    /// One try to get the frame to the buses that are still open, with the lock taken for each bus by itself.
+    fn offer_all(
+        &self,
+        mut now: Instant,
+        mut look: Look<BUSES>,
+        sending: &mut Sending<'_, T::Error, impl Carried, S>,
+    ) {
+        // twice: a bus is skipped only once another one took the frame
+        for _ in 0..2 {
+            for bus in 0..BUSES {
+                if sending.open & 1 << bus == 0 {
+                    continue;
+                }
+                let is_decided = self.with(|shared| {
+                    if sending.changes != shared.changes {
+                        if sending.is_taken {
+                            // it was in flight when the window changed
+                            sending.open = 0;
+                            return true;
+                        }
+                        sending.changes = shared.changes;
+                    }
+                    if look.number != shared.looks {
+                        now = self.clock.now();
+                        look = shared.look(now);
+                    }
+                    shared.offer(bus, now, &look.states, sending)
+                });
+                if is_decided {
+                    sending.open &= !(1 << bus);
+                }
+            }
+            if sending.open == 0 {
+                return;
+            }
         }
     }
 
@@ -722,12 +759,13 @@ impl<M: RawMutex, T: CanQueue, C: Clock, const BUSES: usize, P: MaybeOwn<BUSES>,
             given: S::Given::default(),
         };
         let now = self.clock.now();
-        self.with(|shared| {
-            let states = shared.look(now);
+        let look = self.with(|shared| {
+            let look = shared.look(now);
             shared.sender.begin(shared.slots.free(now));
             sending.changes = shared.changes;
-            shared.offer_all(now, &states, &mut sending);
+            look
         });
+        self.offer_all(now, look, &mut sending);
         // mostly every queue has room, and nothing has to wait
         if sending.open != 0 {
             self.send_later(now, &mut sending).await;
@@ -748,6 +786,7 @@ impl<M: RawMutex, T: CanQueue, C: Clock, const BUSES: usize, P: MaybeOwn<BUSES>,
             for driver in &mut shared.drivers {
                 driver.cancel_waiting();
             }
+            shared.expire_looks();
         });
         Err(RedundantError::SendTimeout)
     }
@@ -915,7 +954,8 @@ impl<
     S: MaybeSlots,
 > RedundantCan<M, T, C, BUSES, P, S>
 {
-    /// Lets every driver do what a stop left to do, one frame for each bus in turn: none waits until another one is done.
+    /// Lets every driver do what a stop left to do, one frame for each bus in turn: none waits until another one is
+    /// done.
     fn move_all(&self) {
         let mut is_more = true;
         while is_more {
@@ -925,9 +965,9 @@ impl<
     }
 }
 
-/// The interrupt of a schedule: each step is done on every bus, with the lock taken for each bus by itself, so that a stop
-/// may come in between. Only the start of a slot is one lock for all. The frame of a slot has one identifier on all of
-/// them. See [slots].
+/// The interrupt of a schedule: each step is done on every bus, with the lock taken for each bus by itself, so that a
+/// stop may come in between. Only the start of a slot is one lock for all. The frame of a slot has one identifier on
+/// all of them. See [slots].
 ///
 /// It needs [RedundantCan::with_slots], drivers that hold their frames, and a mutex that an interrupt may lock.
 ///
@@ -989,6 +1029,7 @@ impl<M: InterruptMutex, T: CanQueue + CanHold, C: Clock, const BUSES: usize, P: 
                 let was_one = driver.drop_held(&mut is);
                 if driver.has_only_dropped() {
                     shared.sender.given_up(bus);
+                    shared.expire_looks();
                 }
                 was_one
             })

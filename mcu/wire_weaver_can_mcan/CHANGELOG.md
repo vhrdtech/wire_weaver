@@ -13,6 +13,7 @@
 
 ### Features
 
+- `McanHeldTx` has `CanHold::request_slot`: with several buses, each starts a slot before the bookkeeping of any (CBUS-23).
 - A new slot value or time sync replaces the oldest one when the urgent places of `RxQueue` are full (TR-45).
 - With a hold, received frames no longer wake a waiting sender, which saves time on an STM32G0 (TR-51).
 - `RxQueue` keeps 8 more places for slots and the time sync, which the server gets first; `URGENT` changes it (CBUS-23).

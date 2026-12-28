@@ -1447,6 +1447,76 @@ async fn a_slot_that_lost_its_place_on_one_bus_keeps_its_identifier() {
     .await;
 }
 
+/// Every bus that has the frame is told to send it before anything else is done. One where a stop took its place comes
+/// after them.
+#[tokio::test(start_paused = true)]
+async fn a_slot_starts_first_on_the_buses_that_have_it() {
+    run(async {
+        for has_stop in [false, true] {
+            let (world, mut rigs, can) = with_slots::<2>();
+            rigs[0].hold = rigs[0].hold.clone().in_pieces();
+            let mut hold = &can;
+            hold.hold();
+            hold.prepare_slot(slot_frame(&[9; 8]));
+            while hold.go_on() {}
+            if has_stop {
+                assert!(rigs[0].stop(7));
+            }
+            let mut started = Vec::new();
+            hold.start_slot_on_each(slot_frame(&[9; 8]), |bus| started.push(bus));
+            assert_eq!(started, if has_stop { [1, 0] } else { [0, 1] });
+            while hold.go_on() {}
+            world.sleep(ms(1)).await;
+            hold.release();
+            while hold.go_on() {}
+            world.settle().await;
+            let expected = if has_stop { &[7, 9][..] } else { &[9] };
+            assert_eq!(rigs[0].frames(), expected);
+            assert_eq!(rigs[1].frames(), [9]);
+            for bus in 0..2 {
+                let slots = hold.slots(bus);
+                assert_eq!((slots.sent.get(), slots.dropped.get()), (1, 0));
+            }
+        }
+    })
+    .await;
+}
+
+/// The interrupt of a stop comes when one bus has the request and the other one doesn't.
+#[tokio::test(start_paused = true)]
+async fn a_stop_between_the_starts_of_two_buses_loses_and_repeats_nothing() {
+    run(async {
+        let (world, rigs, can) = with_slots::<2>();
+        let mut hold = &can;
+        hold.hold();
+        hold.prepare_slot(slot_frame(&[9; 8]));
+        while hold.go_on() {}
+        let mut is_sent = false;
+        hold.start_slot_on_each(slot_frame(&[9; 8]), |bus| {
+            if bus == 0 {
+                is_sent = stop(&mut &can, 7);
+            }
+        });
+        assert!(is_sent, "the stop");
+        while hold.go_on() {}
+        world.sleep(ms(1)).await;
+        hold.release();
+        while hold.go_on() {}
+        world.settle().await;
+        for (bus, rig) in rigs.iter().enumerate() {
+            let mut frames = rig.frames();
+            if bus == 0 {
+                // the slot's frame may be on the wire already
+                frames.sort_unstable();
+            }
+            assert_eq!(frames, [7, 9], "bus {bus}");
+            let slots = hold.slots(bus);
+            assert_eq!((slots.sent.get(), slots.dropped.get()), (1, 0));
+        }
+    })
+    .await;
+}
+
 /// A sync finds no room on one bus until a slot went by, so it isn't sent there. It counts as skipped there, not as sent.
 #[tokio::test(start_paused = true)]
 async fn a_sync_that_a_slot_passed_is_skipped() {

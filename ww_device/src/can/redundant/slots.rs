@@ -165,7 +165,7 @@ impl Slots {
         with
     }
 
-    /// Starts the prepared frame on all buses at once, or queues the frame `id` when there is none.
+    /// Starts the prepared frame on all buses that don't have it yet, or queues the frame `id` when there is none.
     pub(super) fn start_slot(&mut self, id: u32, start: impl FnOnce(u32)) {
         match self.prepared.take() {
             Some(id) => start(id),

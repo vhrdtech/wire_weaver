@@ -966,8 +966,8 @@ impl<
 }
 
 /// The interrupt of a schedule: each step is done on every bus, with the lock taken for each bus by itself, so that a
-/// stop may come in between. Only the start of a slot is one lock for all. The frame of a slot has one identifier on
-/// all of them. See [slots].
+/// stop may come in between. A slot is requested on every bus before anything else is done about it. Its frame has one
+/// identifier on all of them. See [slots].
 ///
 /// It needs [RedundantCan::with_slots], drivers that hold their frames, and a mutex that an interrupt may lock.
 ///
@@ -1042,13 +1042,28 @@ impl<M: InterruptMutex, T: CanQueue + CanHold, C: Clock, const BUSES: usize, P: 
         self.on_each(|driver| driver.prepare_slot(TxFrame { id, ..frame }));
     }
 
-    /// On every bus, one right after the other.
     fn start_slot(&mut self, frame: TxFrame<'_>) {
+        self.start_slot_on_each(frame, |_| {});
+    }
+
+    /// The buses that have the frame prepared come first, one right after the other. No sync gets a transfer count until
+    /// every bus has the frame.
+    fn start_slot_on_each(&mut self, frame: TxFrame<'_>, mut started: impl FnMut(usize)) {
+        let mut is_requested = [false; BUSES];
+        for (bus, is_requested) in is_requested.iter_mut().enumerate() {
+            *is_requested = self.with(|shared| shared.drivers[bus].request_slot());
+            if *is_requested {
+                started(bus);
+            }
+        }
         self.with(|shared| {
             let drivers = &mut shared.drivers;
             shared.slots.start_slot(frame.id, |id| {
-                for driver in drivers {
-                    driver.start_slot(TxFrame { id, ..frame });
+                for (bus, driver) in drivers.iter_mut().enumerate() {
+                    if !is_requested[bus] {
+                        driver.start_slot(TxFrame { id, ..frame });
+                        started(bus);
+                    }
                 }
             });
         });

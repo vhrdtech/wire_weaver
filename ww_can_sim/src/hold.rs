@@ -544,6 +544,11 @@ impl<const STOP_BUFFER: bool, A: Age> CanHold for HoldDriver<STOP_BUFFER, A> {
         });
     }
 
+    /// Nothing is moved before or after it, as in a driver's interrupt.
+    fn request_slot(&mut self) -> bool {
+        self.piece(|hold, can, _| hold.request_slot(can))
+    }
+
     /// # Panics
     ///
     /// As [CanTx::send] does.

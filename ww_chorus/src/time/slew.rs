@@ -23,11 +23,11 @@ const PPB: i64 = 1_000_000_000;
 const PPB_ODD: Divisor = Divisor::new((PPB >> PPB_SHIFT) as u32);
 const PPB_SHIFT: u32 = PPB.trailing_zeros();
 
-/// The time in which it slews by 1 µs, in µs.
-const SLEW_PERIOD: u32 = (PPB / SLEW.get() as i64) as u32;
-const SLEWED: Divisor = Divisor::new(SLEW_PERIOD);
-/// The longest slew, in µs.
-const SLEW_MAX: u64 = STEP_FROM.get() as u64 * SLEW_PERIOD as u64;
+/// The time in which it slews by 1 µs.
+const SLEW_PERIOD: Micros<u32> = Micros::new((PPB / SLEW.get() as i64) as u32);
+const SLEWED: Divisor = Divisor::new(SLEW_PERIOD.get());
+/// The time of the longest slew.
+const SLEW_MAX: Micros<u64> = Micros::new(STEP_FROM.get() as u64 * SLEW_PERIOD.get() as u64);
 
 const _: () = assert!(PPB % SLEW.get() as i64 == 0, "whole microseconds");
 
@@ -136,11 +136,11 @@ impl SlewClock {
         };
         let passed = local.raw().wrapping_sub(line.local.raw()) as i64;
         let passed = passed.max(0) as u64;
-        if self.off == 0 || passed >= SLEW_MAX {
+        if self.off == 0 || passed >= SLEW_MAX.get() {
             return Micros::new(0);
         }
         // to the nearest µs
-        let slewed = SLEWED.divide(passed + u64::from(SLEW_PERIOD / 2));
+        let slewed = SLEWED.divide(passed + u64::from(SLEW_PERIOD.get() / 2));
         // at most `STEP_FROM`
         let left = self.off.unsigned_abs().saturating_sub(slewed) as i32;
         Micros::new(if self.off < 0 { -left } else { left })
@@ -291,12 +291,12 @@ mod tests {
             let mut clock = SlewClock::new();
             clock.steer_from(TimeSource::Bus, point(0, 0));
             clock.steer_from(TimeSource::Bus, point(0, to));
-            let end = to.unsigned_abs() * u64::from(SLEW_PERIOD);
+            let end = to.unsigned_abs() * u64::from(SLEW_PERIOD.get());
             let near_end = end.saturating_sub(450)..end + 450;
             let all = (0..end).step_by(end as usize / 500 + 1);
-            for passed in all
-                .chain(near_end)
-                .chain([SLEW_MAX - 1, SLEW_MAX, 1 << 31, 1 << 40])
+            for passed in
+                all.chain(near_end)
+                    .chain([SLEW_MAX.get() - 1, SLEW_MAX.get(), 1 << 31, 1 << 40])
             {
                 let slewed = mul_ppb_by_division(passed as i64, SLEW.get());
                 let left = to.unsigned_abs().saturating_sub(slewed as u64) as i32;

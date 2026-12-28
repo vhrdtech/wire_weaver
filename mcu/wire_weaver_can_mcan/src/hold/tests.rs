@@ -1047,6 +1047,55 @@ fn a_prepared_slot_starts_without_a_copy() {
     assert_eq!(slots.sent.get(), 1);
 }
 
+/// A request alone is the start. Whatever comes next, a stop too, finds the frame among those of the controller.
+#[test]
+fn a_requested_slot_is_known_to_the_next_step() {
+    for has_stop in [false, true] {
+        let mut node = node(ANSWERS[0]);
+        node.hold();
+        assert!(
+            !node.held.request_slot(Some(&mut node.can)).0,
+            "none is prepared"
+        );
+        node.prepare_slot();
+        assert!(
+            node.held.request_slot(Some(&mut node.can)).0,
+            "it was prepared"
+        );
+        assert_eq!(node.can.fifo.len(), 1);
+        assert!(!node.held.request_slot(Some(&mut node.can)).0, "once");
+        if has_stop {
+            assert!(node.send_stop(), "kept");
+        }
+        node.go_on();
+        node.send_all();
+        let expected = if has_stop {
+            &[id(7, 0), id(6, 0)][..]
+        } else {
+            &[id(6, 0)]
+        };
+        assert_eq!(node.can.sent, expected);
+        node.release();
+        let slots = node.change(|hold, fifo| hold.count_slots(fifo));
+        assert_eq!((slots.sent.get(), slots.dropped.get()), (1, 0));
+    }
+}
+
+/// The configuration mode comes right after the request.
+#[test]
+fn a_requested_slot_that_the_controller_forgets_is_counted() {
+    let mut node = node(ANSWERS[0]);
+    node.hold();
+    node.prepare_slot();
+    assert!(
+        node.held.request_slot(Some(&mut node.can)).0,
+        "it was prepared"
+    );
+    node.held.hold.reset();
+    let slots = node.held.hold.slots();
+    assert_eq!((slots.sent.get(), slots.dropped.get()), (0, 1));
+}
+
 /// The stop takes the element of the prepared frame, which is written again.
 #[test]
 fn a_stop_between_prepare_and_start_loses_neither() {

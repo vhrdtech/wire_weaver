@@ -192,8 +192,8 @@ impl fmt::Display for Cause {
 pub struct SlotStats {
     /// Given to the driver.
     pub sent: Count<units::Frame, u32>,
-    /// Those among them that the last bus was told to send later than [LATE_START](ww_chorus::schedule::LATE_START)
-    /// after the start of the slot. So is one that wasn't prepared in time, see [SlotInterrupt::with_lead].
+    /// Those among them that a bus was told to send later than [LATE_START](ww_chorus::schedule::LATE_START) after the
+    /// start of the slot, each bus by its own time. [Schedule::late_on] tells the buses apart. So is one that wasn't prepared in time, see [SlotInterrupt::with_lead].
     pub late: Count<units::Frame, u32>,
     /// Left empty: when the frame was prepared there was no new value, or it was older than one period.
     pub empty: Count<units::Frame, u32>,
@@ -742,17 +742,18 @@ impl<const OWN: usize, K: SlotCounting> Schedule<OWN, K> {
         })?
     }
 
-    /// The driver of each bus has the frame for own slot `n`, with the value `number`. `is_late`: the last one got it
-    /// later than `LATE_START`.
-    fn count_sent(&self, n: usize, number: u32, is_late: bool) {
+    /// The driver of each bus has the frame for own slot `n`, with the value `number`. `late` has a bit for each bus
+    /// that got it later than `LATE_START`.
+    fn count_sent(&self, n: usize, number: u32, late: u32) {
         self.count(n, |stats| {
             add(&mut stats.sent, 1);
-            add(&mut stats.late, usize::from(is_late));
+            add(&mut stats.late, usize::from(late != 0));
         });
         self.with(|state| {
             if let Some(Some(own)) = state.own.get_mut(n) {
                 own.sent = number;
             }
+            state.counting.late(late);
         });
     }
 

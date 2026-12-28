@@ -4,6 +4,8 @@
 
 ### Changed
 
+- A slot is requested on every bus before the bookkeeping of any: the second bus starts sooner after the first (CBUS-23).
+- `SlotStats::late` goes by the start on each bus; `Schedule::late_on` counts the late frames of each (CBUS-23).
 - `can::schedule` no longer divides in the slot interrupt, nor `can::age` for each value: slow on a Cortex-M0+ (CBUS-23).
 - `can::hold::Hold` moves one frame for each call of `go_on`; its other calls and `TakeBack::take_back` copy none (TR-51).
 - `CanHold::drop_held` asks about one frame for each call and says whether there was one (TR-51).
@@ -39,6 +41,7 @@
 
 ### Features
 
+- `CanHold::request_slot` and `start_slot_on_each`, both with defaults: a driver starts a slot apart from its bookkeeping (CBUS-23).
 - `SlotInterrupt::with_start`: the interrupt comes ahead of a slot and waits, so the frame starts on time (CBUS-23).
 - `can::waits::TxWaits::taken_back`: a frame that goes back to the controller later isn't counted as never sent (TR-50).
 - `CanHold::prepare_slot` and `start_slot`: a driver has the frame before its slot; the default sends as before (TR-51).

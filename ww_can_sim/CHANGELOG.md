@@ -13,6 +13,7 @@
 
 ### Features
 
+- `HoldDriver` has `CanHold::request_slot` (CBUS-23).
 - `HoldDriver::in_pieces`: its steps leave the frames to `CanHold::go_on`, as a driver with short critical sections (TR-51).
 - `HoldDriver` is a `BlockingCanTx` too, for a blocking server with a schedule (CBUS-23).
 - `HoldDriver` tells a schedule what became of its slots' frames (CBUS-23).

@@ -326,6 +326,25 @@ pub trait CanHold {
         self.send_slot(frame);
     }
 
+    /// The first half of [start_slot](Self::start_slot), for a caller with several controllers: requests the frame that
+    /// was [prepared](Self::prepare_slot), and leaves the rest to the next step, which [go_on](Self::go_on) is.
+    ///
+    /// When it says true, the frame is on its way: don't call [start_slot](Self::start_slot) for it. When it says false,
+    /// nothing was done, and [start_slot](Self::start_slot) sends the frame. That is so by default.
+    fn request_slot(&mut self) -> bool {
+        false
+    }
+
+    /// [start_slot](Self::start_slot), and calls `started` with the number of each bus right after the frame was requested
+    /// there. Several controllers get their requests first, one after the other, and then the rest. By default all buses
+    /// are told of at the end.
+    fn start_slot_on_each(&mut self, frame: TxFrame<'_>, started: impl FnMut(usize)) {
+        if !self.request_slot() {
+            self.start_slot(frame);
+        }
+        (0..Self::BUSES).for_each(started);
+    }
+
     /// Queues the frame of a slot, between [hold](Self::hold) and [close](Self::close), with a count of [SlotNumbers].
     /// One that finds no room goes out as soon as there is some. A slot outside a hold, or without memory left, is
     /// dropped and counted.
@@ -378,7 +397,22 @@ impl<T: CanHold, const BUSES: usize> CanHold for [T; BUSES] {
     }
 
     fn start_slot(&mut self, frame: TxFrame<'_>) {
-        self.iter_mut().for_each(|bus| bus.start_slot(frame));
+        self.start_slot_on_each(frame, |_| {});
+    }
+
+    fn start_slot_on_each(&mut self, frame: TxFrame<'_>, mut started: impl FnMut(usize)) {
+        let mut is_requested = [false; BUSES];
+        for (at, bus) in self.iter_mut().enumerate() {
+            is_requested[at] = bus.request_slot();
+            if is_requested[at] {
+                (0..T::BUSES).for_each(|of| started(at * T::BUSES + of));
+            }
+        }
+        for (at, bus) in self.iter_mut().enumerate() {
+            if !is_requested[at] {
+                bus.start_slot_on_each(frame, |of| started(at * T::BUSES + of));
+            }
+        }
     }
 
     fn send_slot(&mut self, frame: TxFrame<'_>) {
@@ -672,8 +706,10 @@ enum Next {
     /// The controller doesn't have it
     Here,
     /// The controller has it, unless another frame took its place. No other frame that goes before it is kept here but
-    /// stops that the controller has: [Hold::start_slot] doesn't look
+    /// stops that the controller has: [Hold::request_slot] doesn't look
     Prepared,
+    /// It was requested, and isn't [watched](Hold::watched) yet
+    Requested(Place),
 }
 
 /// A frame in the controller whose outcome is of interest, without a copy of it.
@@ -1094,22 +1130,41 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
         true
     }
 
+    /// See [CanHold::request_slot]: requests the frame of [prepare_slot](Self::prepare_slot) and does nothing else. The
+    /// next call of any other function does the rest. False when the controller doesn't have the frame ready: then call
+    /// [start_slot](Self::start_slot).
+    pub fn request_slot<C: TakeBack>(&mut self, can: &mut C) -> bool {
+        if self.next != Next::Prepared {
+            return false;
+        }
+        let Some(place) = can.start() else {
+            self.next = Next::Here;
+            return false;
+        };
+        self.next = Next::Requested(place);
+        true
+    }
+
+    /// The frame of [request_slot](Self::request_slot) is one of those in the controller from now on.
+    fn watch_requested(&mut self) {
+        if let Next::Requested(place) = self.next {
+            self.next = Next::None;
+            self.watch(place, Watch::Slot);
+        }
+    }
+
     /// See [CanHold::start_slot]: starts the frame of [prepare_slot](Self::prepare_slot), before it does anything else.
     /// One that the controller doesn't have ready goes the way of [send_slot](Self::send_slot), without another copy of
-    /// it. False when none was kept.
+    /// it. False when none was kept, also after [request_slot](Self::request_slot) said true.
     pub fn start_slot<C: TakeBack>(&mut self, can: &mut C) -> bool {
-        match self.next {
-            Next::None => return false,
-            Next::Prepared => {
-                if let Some(place) = can.start() {
-                    self.next = Next::None;
-                    self.watch(place, Watch::Slot);
-                    return true;
-                }
-            }
-            Next::Here => {}
+        if self.request_slot(can) {
+            self.watch_requested();
+            return true;
         }
         self.settle(can);
+        if self.next == Next::None {
+            return false;
+        }
         self.next = Next::None;
         let place = match self.has_urgent() {
             true => None,
@@ -1426,6 +1481,7 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
     /// [drop_waiting](Self::drop_waiting) before, as another node may have the old one by now, and
     /// [readdress_stops](Self::readdress_stops) after.
     pub fn reset(&mut self) {
+        self.watch_requested();
         self.prepare_again();
         let missing = self.missing;
         let mut at = 0;
@@ -1544,6 +1600,7 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
 
     /// Reads the outcomes that are known now. Whether there were any.
     fn settle<C: TakeBack>(&mut self, can: &mut C) -> bool {
+        self.watch_requested();
         let mut is_changed = false;
         for entry in &mut self.watched {
             let Some(watched) = *entry else {

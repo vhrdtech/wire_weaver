@@ -745,7 +745,8 @@ An interrupt runs the five steps of the trait `CanHold` for each block:
 1. **Hold.** The controller gives every waiting frame back, and the node keeps them. A frame that is on the wire at
    that moment ends its attempt, so the hold comes one longest frame before the block.
 2. **Prepare.** Shortly before its slot, the node writes the slot's frame into the controller, which doesn't send it yet.
-3. **Start.** At the slot, the node only tells the controller to send that frame. When a stop took its place in between,
+3. **Start.** At the slot, the node only tells the controller to send that frame, on several buses one controller after
+   the other. When a stop took its place in between,
    the frame is prepared again after the stop. When the controller doesn't have it at the slot, it is queued then.
 4. **Close.** A slot's frame that still waits is cancelled and counted as dropped. The next cycle has a newer value.
 5. **Release.** The kept frames return to the controller in their old order, with their old identifiers.

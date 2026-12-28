@@ -671,7 +671,8 @@ enum Next {
     None,
     /// The controller doesn't have it
     Here,
-    /// The controller has it, unless another frame took its place
+    /// The controller has it, unless another frame took its place. No other frame that goes before it is kept here but
+    /// stops that the controller has: [Hold::start_slot] doesn't look
     Prepared,
 }
 
@@ -1259,6 +1260,14 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
         is_prepared
     }
 
+    /// Frames that go before the next slot wait here from now on: its frame is prepared again after them. They may wait
+    /// for the outcome of one on the wire, and the prepared frame would pass them at its start.
+    fn prepare_again(&mut self) {
+        if self.next == Next::Prepared {
+            self.next = Next::Here;
+        }
+    }
+
     /// Reads the data of a kept frame from the controller. False when that has none: the frame is lost then.
     fn read<C: TakeBack>(&mut self, can: &mut C, at: usize) -> bool {
         let Kept {
@@ -1417,9 +1426,7 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
     /// [drop_waiting](Self::drop_waiting) before, as another node may have the old one by now, and
     /// [readdress_stops](Self::readdress_stops) after.
     pub fn reset(&mut self) {
-        if self.next == Next::Prepared {
-            self.next = Next::Here;
-        }
+        self.prepare_again();
         let missing = self.missing;
         let mut at = 0;
         while at < self.len {
@@ -1584,6 +1591,7 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
     /// Takes the frames in the controller back, before those kept already: they were queued earlier. A stop is kept as it
     /// is.
     fn take<C: TakeBack>(&mut self, can: &mut C, slots: Slots) {
+        self.prepare_again();
         let mut slots_max = match slots {
             Slots::Dropped => 0,
             Slots::Kept { reserved } => {
@@ -1741,6 +1749,7 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
         {
             return self.keep(0, frame, Kind::Stop, At::Queued(place));
         }
+        self.prepare_again();
         // behind other stops it is in its place
         if self.in_controller(can) > self.open() {
             self.take(can, Slots::Kept { reserved: 1 });

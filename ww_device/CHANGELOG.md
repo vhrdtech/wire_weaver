@@ -24,6 +24,7 @@
 
 ### Fixed
 
+- A prepared slot no longer passes a second stop or an earlier slot while a stop is on the wire (TR-51).
 - A node on several buses asks its drivers about a stop only while one may wait: shorter critical sections (TR-53).
 - A time sync that a slot passed on one of several buses counts as skipped there, not as sent (CBUS-23).
 - A dead bus of several no longer counts as working when its node changes to slots (CBUS-23).

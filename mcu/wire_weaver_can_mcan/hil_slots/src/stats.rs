@@ -10,6 +10,42 @@ pub fn add(count: &AtomicU32, n: u32) {
     count.store(count.load(Relaxed).wrapping_add(n), Relaxed);
 }
 
+/// Numbers that count up by one and start at 0 again after `MASK`.
+pub struct Sequence<const MASK: u32> {
+    /// The last number, or [NONE](Self::NONE)
+    last: AtomicU32,
+    /// Numbers left out between two that came
+    pub missing: AtomicU32,
+    /// Numbers that didn't go on: the same one again, or one from before, as after a start of the sender
+    pub not_next: AtomicU32,
+}
+
+impl<const MASK: u32> Sequence<MASK> {
+    const NONE: u32 = u32::MAX;
+
+    pub const fn new() -> Self {
+        const { assert!(MASK < u32::MAX && (MASK + 1).is_power_of_two(), "a mask") };
+        Sequence {
+            last: AtomicU32::new(Self::NONE),
+            missing: AtomicU32::new(0),
+            not_next: AtomicU32::new(0),
+        }
+    }
+
+    /// Takes the next number. Only its one writer calls it.
+    pub fn note(&self, number: u32) {
+        let last = self.last.load(Relaxed);
+        self.last.store(number & MASK, Relaxed);
+        if last == Self::NONE {
+            return;
+        }
+        match number.wrapping_sub(last) & MASK {
+            ahead if ahead == 0 || ahead > MASK / 2 => add(&self.not_next, 1),
+            ahead => add(&self.missing, ahead - 1),
+        }
+    }
+}
+
 /// The smallest and the largest value.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub struct Range {

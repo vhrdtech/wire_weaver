@@ -25,6 +25,8 @@ b135b = [
 fast = []
 # The one bus through a `RedundantCan`, to measure its critical sections
 redundant = ["ww_device/redundant"]
+# A second bus on the second controller of both boards, one wire with a pull-up. The relay shorts the first bus only
+two_buses = ["redundant"]
 # Times each critical section and handler, and keeps what ran before the latest ones. It makes the firmware slower
 trace = []
 

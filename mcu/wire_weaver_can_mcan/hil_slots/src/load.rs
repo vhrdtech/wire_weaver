@@ -16,7 +16,7 @@ use ww_device::{Clock, EmbassyClock, MessageRx, MessageTx};
 use ww_link::Kind;
 use ww_link::can::{ALL, CanNodeId, SourceId};
 
-use crate::board::{OTHER_NODE, RANK};
+use crate::board::{BUSES, OTHER_NODE, RANK};
 use crate::driver::OneBus;
 use crate::node::{CLOCK, EVERY, TABLE};
 use crate::stats::{Spread, add};
@@ -171,12 +171,22 @@ impl Stamp {
 pub struct Load {
     run: u32,
     turn: u32,
-    bus: OneBus,
+    buses: [OneBus; BUSES],
 }
 
 impl Load {
-    pub fn new(run: u32, bus: OneBus) -> Self {
-        Load { run, turn: 0, bus }
+    pub fn new(run: u32, buses: [OneBus; BUSES]) -> Self {
+        Load {
+            run,
+            turn: 0,
+            buses,
+        }
+    }
+
+    /// The copies that were dropped on all buses: another bus may have brought such a value.
+    fn values_dropped(&self) -> u32 {
+        let each = self.buses.iter().map(OneBus::values_dropped);
+        each.fold(0, u32::wrapping_add)
     }
 
     /// Sends the next message. Waits until the driver took all of it.
@@ -205,7 +215,7 @@ impl Load {
         let stamp = Stamp {
             run: self.run,
             number,
-            dropped: self.bus.values_dropped(),
+            dropped: self.values_dropped(),
         };
         stamp.write(data);
         let mut buf = [0; SPLIT_LEN + 16];

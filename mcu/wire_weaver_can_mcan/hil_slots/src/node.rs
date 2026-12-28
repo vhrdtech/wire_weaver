@@ -24,6 +24,8 @@ use ww_link::can::{CanNodeId, CanSender};
 use ww_si::{Micros, Millis};
 use ww_tap::NoTap;
 
+#[cfg(feature = "redundant")]
+use crate::board::BUSES;
 use crate::board::{self, DATA_RATE, NOMINAL_RATE};
 use crate::driver::Parts;
 use crate::load::{self, Checked, Load};
@@ -56,8 +58,11 @@ pub static SCHEDULE: Schedule<OWN_SLOTS, EachSlot> =
     Schedule::new_counting(TABLE, &CLOCK, &[&ANGLE, &TORQUE]);
 
 #[cfg(feature = "redundant")]
-pub type Syncs =
-    ww_device::chorus::BusSyncs<ww_device::can::mutex::CriticalSectionRawMutex, 1, CanFdFraming>;
+pub type Syncs = ww_device::chorus::BusSyncs<
+    ww_device::can::mutex::CriticalSectionRawMutex,
+    BUSES,
+    CanFdFraming,
+>;
 #[cfg(feature = "redundant")]
 pub static SYNCS: Syncs = Syncs::new();
 
@@ -121,7 +126,7 @@ pub async fn measure() {
 
 /// Serves the node and sends the load. `run` is a number for this run of the firmware.
 pub async fn serve(parts: Parts<impl CanTx, impl CanRx>, own: CanNodeId, run: u32) -> ! {
-    let Parts { tx, rx, bus, .. } = parts;
+    let Parts { tx, rx, buses, .. } = parts;
     let buffers = BUFFERS.take();
     let mut node = Node::<8, 4, 64, 2>::new(JointBoard::CHORUS);
     node.join(GroupId(JointBoard::CHORUS_BOARDS.first.0), board::RANK)
@@ -154,7 +159,7 @@ pub async fn serve(parts: Parts<impl CanTx, impl CanRx>, own: CanNodeId, run: u3
     #[cfg(not(feature = "redundant"))]
     let server = server.with_time(&mut time, &CLOCK);
     #[cfg(feature = "redundant")]
-    let mut time = NodeTime::<1>::on_buses(PERIOD);
+    let mut time = NodeTime::<BUSES>::on_buses(PERIOD);
     #[cfg(feature = "redundant")]
     let server = server.with_time_on(&mut time, &CLOCK, &SYNCS);
     let mut server = server
@@ -162,7 +167,7 @@ pub async fn serve(parts: Parts<impl CanTx, impl CanRx>, own: CanNodeId, run: u3
         .with_discovery(DISCOVERY.take());
 
     let mut board = JointBoard::new();
-    let mut load = Load::new(run, bus);
+    let mut load = Load::new(run, buses);
     loop {
         let is_loaded = load::IS_ON.load(core::sync::atomic::Ordering::Relaxed);
         for _ in 0..RECEIVED_MAX {

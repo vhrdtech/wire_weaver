@@ -14,10 +14,10 @@ use ww_device::can::schedule::Sending;
 use ww_si::origins::{DeviceMicros, UnixMicros};
 use ww_si::{Micros, Ppb};
 
-use crate::board::{RANK, Watchdog};
-use crate::crash;
+use crate::board::{BUSES, RANK, TIME_RANK, Watchdog};
 use crate::node::{CLOCK, SCHEDULE};
 use crate::stats::{Spread, add};
+use crate::{crash, driver};
 
 /// Two slots of this board that are further apart than this, µs, make a gap. A whole cycle is 10 ms.
 const GAP: u32 = 15_000;
@@ -27,19 +27,63 @@ const EVENTS_MAX: usize = 16;
 pub static EVENTS: Channel<CriticalSectionRawMutex, Event, EVENTS_MAX> = Channel::new();
 pub static LOST_EVENTS: AtomicU32 = AtomicU32::new(0);
 
-pub static BUS_OFFS: AtomicU32 = AtomicU32::new(0);
-/// From the end of a short to the next slot of this board, ms in steps of 5. Only on the board with the relay.
+/// Of each bus.
+pub static BUS_OFFS: [AtomicU32; BUSES] = [const { AtomicU32::new(0) }; BUSES];
+/// From the end of a short to the next slot of this board on the first bus, ms in steps of 5. Only on the board with the relay.
 pub static TO_SLOT: Spread<80> = Spread::new(0, 5);
 
-/// The gaps between two slots of this board: how many, the last one and the longest, µs. Written in line 0 of the FDCAN.
-static GAPS: AtomicU32 = AtomicU32::new(0);
-static LAST_GAP: AtomicU32 = AtomicU32::new(0);
-static LONGEST_GAP: AtomicU32 = AtomicU32::new(0);
-static LAST_SLOT: AtomicU32 = AtomicU32::new(0);
-static HAS_SLOT: AtomicBool = AtomicBool::new(false);
+/// The gaps between two slots of this board on each bus, and those on all of them at once. Written in line 0 of the FDCAN.
+pub static GAPS_ON: [Gaps; BUSES] = [const { Gaps::new() }; BUSES];
+pub static GAPS: Gaps = Gaps::new();
 /// When a short ended, until the slot after it, µs
 static SHORT_END: AtomicU32 = AtomicU32::new(0);
 static WAITS_FOR_SLOT: AtomicBool = AtomicBool::new(false);
+
+/// The gaps between two slots of this board, µs.
+pub struct Gaps {
+    count: AtomicU32,
+    last: AtomicU32,
+    longest: AtomicU32,
+    /// The start of the last slot
+    slot: AtomicU32,
+    has_slot: AtomicBool,
+}
+
+impl Gaps {
+    const fn new() -> Self {
+        Gaps {
+            count: AtomicU32::new(0),
+            last: AtomicU32::new(0),
+            longest: AtomicU32::new(0),
+            slot: AtomicU32::new(0),
+            has_slot: AtomicBool::new(false),
+        }
+    }
+
+    /// A slot started at `at`.
+    fn note(&self, at: u32) {
+        let gap = at.wrapping_sub(self.slot.load(Relaxed));
+        if self.has_slot.load(Relaxed) {
+            if gap as i32 <= 0 {
+                // the copy on another bus, which started a little before
+                return;
+            }
+            if gap > GAP {
+                self.last.store(gap, Relaxed);
+                self.longest
+                    .store(gap.max(self.longest.load(Relaxed)), Relaxed);
+                add(&self.count, 1);
+            }
+        }
+        self.slot.store(at, Relaxed);
+        self.has_slot.store(true, Relaxed);
+    }
+
+    /// The number of gaps and the longest one, µs.
+    pub fn get(&self) -> (u32, u32) {
+        (self.count.load(Relaxed), self.longest.load(Relaxed))
+    }
+}
 
 /// Something to print with its time.
 pub struct Event {
@@ -50,8 +94,8 @@ pub struct Event {
 pub enum What {
     /// How the values go out from now on.
     Sending(Sending),
-    /// The controller went bus-off this many times.
-    BusOff(u32),
+    /// The controller of a bus went bus-off this many times.
+    BusOff { bus: usize, times: u32 },
     /// A gap between two slots of this board, µs.
     Gap(u32),
     /// The relay gets the pulse that ends a short.
@@ -66,8 +110,16 @@ impl fmt::Display for What {
             What::Sending(Sending::Ordinary(cause)) => {
                 write!(f, "the values go out as ordinary messages: {cause}")
             }
-            What::BusOff(times) => write!(f, "bus-off, {times} times"),
-            What::Gap(gap) => write!(f, "no slot of this board for {gap} us"),
+            What::BusOff { bus, times } => {
+                write!(f, "bus-off{}, {times} times", driver::OnBus(*bus))
+            }
+            What::Gap(gap) if driver::has_all_stamps() => {
+                write!(f, "no slot of this board for {gap} us")
+            }
+            What::Gap(gap) => write!(
+                f,
+                "no slot of this board for {gap} us on the buses with timestamps"
+            ),
             What::ShortEnds => f.write_str("the relay ends the short"),
         }
     }
@@ -84,18 +136,15 @@ fn tell(what: What) {
     }
 }
 
-/// A slot of this board started on the wire. Called in the interrupt.
-pub fn own_slot(at: Instant) {
+/// A slot of this board started on the wire of `bus`. Called in the interrupt.
+pub fn own_slot(bus: usize, at: Instant) {
     let at = at.as_micros() as u32;
-    let gap = at.wrapping_sub(LAST_SLOT.load(Relaxed));
-    LAST_SLOT.store(at, Relaxed);
-    if HAS_SLOT.load(Relaxed) && gap > GAP {
-        LAST_GAP.store(gap, Relaxed);
-        LONGEST_GAP.store(gap.max(LONGEST_GAP.load(Relaxed)), Relaxed);
-        add(&GAPS, 1);
+    GAPS.note(at);
+    if let Some(gaps) = GAPS_ON.get(bus) {
+        gaps.note(at);
     }
-    HAS_SLOT.store(true, Relaxed);
-    if WAITS_FOR_SLOT.load(Relaxed) {
+    // the relay is on the first bus
+    if bus == 0 && WAITS_FOR_SLOT.load(Relaxed) {
         let since = at.wrapping_sub(SHORT_END.load(Relaxed)) as i32;
         // a slot that was on the wire before is none after it
         if since >= 0 {
@@ -113,20 +162,17 @@ pub fn short_ends(at: Now) {
     tell(What::ShortEnds);
 }
 
-/// The number of gaps and the longest one, µs.
-pub fn gaps() -> (u32, u32) {
-    (GAPS.load(Relaxed), LONGEST_GAP.load(Relaxed))
-}
-
 /// Forgets the times. The counts go on.
 pub fn clear() {
     TO_SLOT.clear();
-    LONGEST_GAP.store(0, Relaxed);
+    for gaps in GAPS_ON.iter().chain([&GAPS]) {
+        gaps.longest.store(0, Relaxed);
+    }
 }
 
 /// Looks each millisecond, and keeps the watchdog from resetting the board.
 #[embassy_executor::task]
-pub async fn run(can: &'static McanCan, mut watchdog: Watchdog) {
+pub async fn run(cans: [&'static McanCan; BUSES], mut watchdog: Watchdog) {
     let (mut sending, mut gaps) = (None, 0);
     let mut ticker = Ticker::every(embassy_time::Duration::from_millis(1));
     loop {
@@ -136,21 +182,23 @@ pub async fn run(can: &'static McanCan, mut watchdog: Watchdog) {
             sending = Some(now);
             tell(What::Sending(now));
         }
-        let times = can.take_bus_offs();
-        if times > 0 {
-            add(&BUS_OFFS, times);
-            tell(What::BusOff(times));
+        for (bus, (can, bus_offs)) in cans.iter().zip(&BUS_OFFS).enumerate() {
+            let times = can.take_bus_offs();
+            if times > 0 {
+                add(bus_offs, times);
+                tell(What::BusOff { bus, times });
+            }
         }
-        let count = GAPS.load(Relaxed);
+        let (count, _) = GAPS.get();
         if count != gaps {
             gaps = count;
-            tell(What::Gap(LAST_GAP.load(Relaxed)));
+            tell(What::Gap(GAPS.last.load(Relaxed)));
         }
         ticker.next().await;
     }
 }
 
-/// Forgets old crashes once the board has run for a while, and gives the bus its time from the board with rank 1.
+/// Forgets old crashes once the board has run for a while, and gives the bus its time from the board with [TIME_RANK].
 #[embassy_executor::task]
 pub async fn each_second() {
     /// UTC when the board started, µs: the start of a cycle, in the year 2027.
@@ -160,7 +208,7 @@ pub async fn each_second() {
         if second == crash::STEADY_SECONDS {
             crash::forget();
         }
-        if RANK == 1 {
+        if RANK == TIME_RANK {
             let now = Now::now().as_micros();
             // the same line each time, as from a host: without a source of the time no node starts to give it
             let point = Steer {

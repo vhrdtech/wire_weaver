@@ -14,14 +14,14 @@ use ww_can_schedule::frame_time;
 use ww_chorus::schedule::{BitRate, BitRates};
 use ww_device::can::hold::CanHold;
 
-use crate::board::{self, DATA_RATE, NOMINAL_RATE};
+use crate::board::{self, BUSES, DATA_RATE, NOMINAL_RATE};
 use crate::cycles::MICRO;
-use crate::driver::OneBus;
+use crate::driver::{self, OnBus, OneBus};
 use crate::latency::{AT_ONCE, TO_DRIVER, TO_HANDLER, TO_QUEUED};
 use crate::load::{self, STREAMS};
 use crate::masked::{self, Part};
 use crate::node::{SCHEDULE, TABLE};
-use crate::slots::{self, ITEMS, OTHER, OWN, Slots};
+use crate::slots::{self, ITEMS, OTHER, OTHER_FIRST, OWN, OWN_FIRST, Offsets, VALUES};
 use crate::stats::{Range, Spread};
 use crate::{costs, stops, trace, watch};
 
@@ -42,7 +42,7 @@ const TURNS: [(&str, &load::Turn); 4] = [
     ("other tasks", &load::YIELDED),
 ];
 
-const VALUES: [&str; ITEMS] = ["angle", "torque"];
+const NAMES: [&str; ITEMS] = ["angle", "torque"];
 const RATES: BitRates = BitRates {
     nominal: BitRate::new(NOMINAL_RATE),
     data: Some(BitRate::new(DATA_RATE)),
@@ -51,15 +51,17 @@ const RATES: BitRates = BitRates {
 const STOP_LEN: usize = 8;
 const SLOT_LEN: usize = 6;
 
-const HELP: &str = "2 to 8: short the bus for 20 to 80 ms (B135B only); t: totals; r: start the times again; \
+const HELP: &str = "2 to 8: short the (first) bus for 20 to 80 ms (B135B only); t: totals; r: start the times again; \
                     l: load on or off; s: stops on or off; ?: this text";
 
 /// What the report needs.
 pub struct Sources {
     pub up: UpChannel,
     pub down: DownChannel,
-    pub can: &'static McanCan,
-    pub bus: OneBus,
+    pub cans: [&'static McanCan; BUSES],
+    pub buses: [OneBus; BUSES],
+    #[cfg(feature = "redundant")]
+    pub all: driver::Can,
 }
 
 /// The channel to the debugger. It never waits long: lines that nobody reads are dropped and counted.
@@ -150,8 +152,10 @@ pub async fn run(sources: Sources, before: crate::crash::Before) {
     let Sources {
         up,
         mut down,
-        can,
-        bus,
+        cans,
+        mut buses,
+        #[cfg(feature = "redundant")]
+        all,
     } = sources;
     let mut out = Out {
         up,
@@ -160,8 +164,8 @@ pub async fn run(sources: Sources, before: crate::crash::Before) {
     };
     start(&mut out, &before).await;
     let mut next = Instant::now() + Duration::from_secs(1);
-    let mut peak = 0;
-    let mut stamps = 0u32;
+    let mut peaks = [0; BUSES];
+    let mut stamps = [0u32; BUSES];
     let mut is_asked = false;
     for second in 1u32.. {
         while Instant::now() < next {
@@ -174,13 +178,21 @@ pub async fn run(sources: Sources, before: crate::crash::Before) {
             Timer::after_millis(10).await;
         }
         next += Duration::from_secs(1);
-        peak = peak.max(can.take_rx_queue_peak());
-        stamps = stamps.wrapping_add(can.take_lost_tx_stamps());
-        each_second(&mut out, second).await;
+        for (can, (peak, stamps)) in cans.iter().zip(peaks.iter_mut().zip(&mut stamps)) {
+            *peak = (*peak).max(can.take_rx_queue_peak());
+            *stamps = stamps.wrapping_add(can.take_lost_tx_stamps());
+        }
+        each_second(&mut out, second, &mut buses).await;
         if second % TOTALS_EVERY == 0 || is_asked {
             is_asked = false;
             totals(&mut out).await;
-            driver(&mut out, bus, peak, stamps, can.rx_lost()).await;
+            for (bus, can) in cans.iter().enumerate() {
+                out.line(format_args!("  driver{}:", OnBus(bus))).await;
+                let (peak, stamps) = (peaks[bus], stamps[bus]);
+                driver(&mut out, &mut buses[bus], peak, stamps, can.rx_lost()).await;
+            }
+            #[cfg(feature = "redundant")]
+            health(&mut out, all).await;
         }
     }
 }
@@ -197,7 +209,7 @@ async fn start(out: &mut Out, before: &crate::crash::Before) {
         before.starts, before.text
     ))
     .await;
-    for (item, name) in VALUES.iter().enumerate() {
+    for (item, name) in NAMES.iter().enumerate() {
         let start = |rank| slots::start_of(TABLE, rank, item).unwrap_or(0);
         out.line(format_args!(
             "slots of {name}: rank 0 at {} us, rank 1 at {} us of each {} us",
@@ -206,6 +218,16 @@ async fn start(out: &mut Out, before: &crate::crash::Before) {
             TABLE.every.get()
         ))
         .await;
+    }
+    for bus in 0..BUSES {
+        let has = if driver::has_stamps(bus) {
+            "has"
+        } else {
+            "has no"
+        };
+        let on = OnBus(bus);
+        out.line(format_args!("the controller{on} {has} timestamps of TIM3"))
+            .await;
     }
     let time = |len| frame_time::typical(true, len, RATES).get() / 1000;
     out.line(format_args!(
@@ -252,8 +274,11 @@ async fn commands(out: &mut Out, down: &mut DownChannel) -> bool {
 #[cfg(feature = "b135b")]
 async fn short(out: &mut Out, millis: u64) {
     crate::relay::short(Duration::from_millis(millis));
-    out.line(format_args!("the relay shorts the bus for {millis} ms"))
-        .await;
+    out.line(format_args!(
+        "the relay shorts the bus{} for {millis} ms",
+        OnBus(0)
+    ))
+    .await;
 }
 
 #[cfg(feature = "b129a")]
@@ -269,8 +294,9 @@ async fn switch(out: &mut Out, name: &str, is_on: &AtomicBool) {
 }
 
 fn clear() {
-    OWN.clear();
-    OTHER.clear();
+    OWN.iter().chain(&OTHER).for_each(slots::Slots::clear);
+    OWN_FIRST.clear();
+    OTHER_FIRST.clear();
     TO_HANDLER.clear();
     TO_DRIVER.clear();
     TO_QUEUED.clear();
@@ -284,28 +310,37 @@ fn clear() {
 }
 
 /// A few lines with the smallest and largest value of this second.
-async fn each_second(out: &mut Out, second: u32) {
-    let (gaps, _) = watch::gaps();
-    let lost = out.lost;
+async fn each_second(out: &mut Out, second: u32, buses: &mut [OneBus; BUSES]) {
+    let (lost, lost_events) = (out.lost, watch::LOST_EVENTS.load(Relaxed));
     out.line(format_args!(
-        "{second} s: bus-off {}, gaps {gaps}, lines lost {}, events lost {}",
-        watch::BUS_OFFS.load(Relaxed),
-        lost,
-        watch::LOST_EVENTS.load(Relaxed)
+        "{second} s: lines lost {lost}, events lost {lost_events}"
     ))
     .await;
-    for (name, slots) in [("own", &OWN), ("other", &OTHER)] {
-        let [angle, torque] = &slots.offsets;
+    for (bus, one) in buses.iter_mut().enumerate() {
+        let (sent, on) = (one.slots(0), OnBus(bus));
+        let (gaps, longest) = watch::GAPS_ON[bus].get();
         out.line(format_args!(
-            "  {name} slots: angle {}, torque {}, missing {}, doubled {}, untimed {}",
-            recent(angle, MICROS),
-            recent(torque, MICROS),
-            slots.missing.load(Relaxed),
-            slots.doubled.load(Relaxed),
-            slots.untimed.load(Relaxed)
+            "  slots{on}: bus-off {}, own sent {}, dropped {}, of the other {}, gaps {gaps}, longest {longest} us",
+            watch::BUS_OFFS[bus].load(Relaxed),
+            sent.sent.get(),
+            sent.dropped.get(),
+            OTHER[bus].frames.load(Relaxed)
         ))
         .await;
+        for (name, slots) in [("own", &OWN[bus]), ("other", &OTHER[bus])] {
+            let [angle, torque] = &slots.offsets;
+            out.line(format_args!(
+                "  {name} slots{on}: angle {}, torque {}, missing {}, doubled {}, untimed {}",
+                recent(angle, MICROS),
+                recent(torque, MICROS),
+                slots.missing.load(Relaxed),
+                slots.doubled.load(Relaxed),
+                slots.untimed.load(Relaxed)
+            ))
+            .await;
+        }
     }
+    together(out).await;
     out.line(format_args!(
         "  timer to handler {}, to driver {}, to TXBAR {}",
         recent(&TO_HANDLER, CYCLES),
@@ -314,7 +349,7 @@ async fn each_second(out: &mut Out, second: u32) {
     ))
     .await;
     out.line(format_args!(
-        "  stop to function {}, sent {}, refused {}, unknown {}",
+        "  stop to function {}, sent {}, not on all buses {}, unknown {}",
         recent(&stops::TO_FUNCTION, MICROS),
         stops::SENT.load(Relaxed),
         stops::REFUSED.load(Relaxed),
@@ -338,11 +373,84 @@ async fn each_second(out: &mut Out, second: u32) {
     }
 }
 
+/// What the buses did together: what reached this board from the other one, and the first copy of each slot.
+async fn together(out: &mut Out) {
+    let [angles, torques] = &VALUES;
+    out.line(format_args!(
+        "  from the other board: missing angles {}, torques {}, stops {}; not in order {}, {}, {}",
+        angles.missing.load(Relaxed),
+        torques.missing.load(Relaxed),
+        stops::CALLED.missing.load(Relaxed),
+        angles.not_next.load(Relaxed),
+        torques.not_next.load(Relaxed),
+        stops::CALLED.not_next.load(Relaxed)
+    ))
+    .await;
+    if BUSES == 1 {
+        return;
+    }
+    if !driver::has_all_stamps() {
+        out.line(format_args!(
+            "  a bus has no timestamps, so the first copies and the gaps are those of the other bus only"
+        ))
+        .await;
+    }
+    for (name, copies) in [("own", &OWN_FIRST), ("other", &OTHER_FIRST)] {
+        let [angle, torque] = &copies.offsets;
+        out.line(format_args!(
+            "  first copy of {name} slots: angle {}, torque {}, on no bus {}, not on all {}",
+            recent(angle, MICROS),
+            recent(torque, MICROS),
+            copies.missing.load(Relaxed),
+            copies.not_on_all.load(Relaxed)
+        ))
+        .await;
+    }
+    for (bus, first) in stops::FIRST_ON.iter().enumerate() {
+        out.line(format_args!(
+            "  stops that came first{}: {}",
+            OnBus(bus),
+            first.load(Relaxed)
+        ))
+        .await;
+    }
+    let (gaps, longest) = watch::GAPS.get();
+    out.line(format_args!(
+        "  gaps of own slots on all buses at once {gaps}, longest {longest} us"
+    ))
+    .await;
+}
+
+/// How the redundant node judges each bus.
+#[cfg(feature = "redundant")]
+async fn health(out: &mut Out, all: driver::Can) {
+    for (bus, health) in all.health().iter().enumerate() {
+        let (tx, rx, on) = (health.tx, health.rx, OnBus(bus));
+        out.line(format_args!(
+            "  health{on}: sends {}, times off {}, skipped {}, taken back {}",
+            tx.works, tx.times_off, tx.skipped, tx.cancelled
+        ))
+        .await;
+        out.line(format_args!(
+            "  health{on}: receives {}, missing {}, differing {}, late {}",
+            rx.works, rx.missing, rx.differing, rx.late
+        ))
+        .await;
+    }
+}
+
 /// All values so far, with the histograms.
 async fn totals(out: &mut Out) {
     out.line(format_args!("--- totals: {}", board::NAME)).await;
-    for (name, slots) in [("own", &OWN), ("other", &OTHER)] {
-        all_of(out, name, slots).await;
+    for bus in 0..BUSES {
+        for (name, slots) in [("own", &OWN[bus]), ("other", &OTHER[bus])] {
+            all_of(out, name, OnBus(bus), &slots.offsets).await;
+        }
+    }
+    if BUSES > 1 {
+        for (name, copies) in [("own", &OWN_FIRST), ("other", &OTHER_FIRST)] {
+            all_of(out, name, "'s first copy", &copies.offsets).await;
+        }
     }
     for n in 0..SCHEDULE.own_slots() {
         let Some(own) = SCHEDULE.slot_stats(n) else {
@@ -373,11 +481,6 @@ async fn totals(out: &mut Out) {
     for (name, turn) in TURNS {
         histogram(out, name, turn, MICROS).await;
     }
-    let (gaps, longest) = watch::gaps();
-    out.line(format_args!(
-        "  gaps of own slots {gaps}, longest {longest} us"
-    ))
-    .await;
     if cfg!(feature = "b135b") {
         histogram(out, "end of a short to a slot", &watch::TO_SLOT, MILLIS).await;
     }
@@ -467,11 +570,11 @@ fn name_of(exception: u32) -> &'static str {
     let is = |interrupt: Interrupt| exception == u32::from(interrupt.number()) + 16;
     if exception == 0 {
         "tasks"
-    } else if is(board::LINE_1) {
+    } else if board::LINES_1.iter().any(|line| is(*line)) {
         "stop"
     } else if is(board::SLOT_TIMER) {
         "timer"
-    } else if is(board::LINE_0) {
+    } else if board::LINES_0.iter().any(|line| is(*line)) {
         "frames"
     } else if is(board::VALUES) {
         "values"
@@ -482,17 +585,17 @@ fn name_of(exception: u32) -> &'static str {
     }
 }
 
-async fn all_of(out: &mut Out, name: &str, slots: &Slots) {
-    for (offsets, value) in slots.offsets.iter().zip(VALUES) {
-        let mut both = String::<16>::new();
+async fn all_of(out: &mut Out, name: &str, of: impl fmt::Display, each: &[Offsets; ITEMS]) {
+    for (offsets, value) in each.iter().zip(NAMES) {
+        let mut both = String::<40>::new();
         // the names are short
-        _ = write!(both, "{name} {value}");
+        _ = write!(both, "{name} {value}{of}");
         histogram(out, &both, offsets, MICROS).await;
     }
 }
 
-/// The counts of the driver and the errors of the bus.
-async fn driver(out: &mut Out, mut bus: OneBus, peak: usize, stamps: u32, lost: RxLost) {
+/// The counts of the driver of one bus.
+async fn driver(out: &mut Out, bus: &mut OneBus, peak: usize, stamps: u32, lost: RxLost) {
     out.line(format_args!(
         "  driver: values dropped {}, restarts {}, late levels {}, refused {}, lost stamps {stamps}",
         bus.values_dropped(),

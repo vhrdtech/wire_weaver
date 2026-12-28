@@ -1,5 +1,5 @@
-//! Measures when the slots of a schedule go out on the CAN bus of two boards, how long a stop takes to its function, and
-//! what becomes of the ordinary frames meanwhile. See the README beside it.
+//! Measures when the slots of a schedule go out on the one or two CAN buses of two boards, how long a stop takes to its
+//! function, and what becomes of the ordinary frames meanwhile. See the README beside it.
 #![no_std]
 #![no_main]
 
@@ -30,7 +30,7 @@ use embassy_time::Timer;
 use rtt_target::rtt_init;
 use ww_link::can::CanNodeId;
 
-use board::{Hardware, LINE_0, LINE_1, SLOT_TIMER, TIME_DRIVER, VALUES};
+use board::{Hardware, LINES_0, LINES_1, SLOT_TIMER, TIME_DRIVER, VALUES};
 use driver::{Line0Own, TimerOwn};
 
 /// Runs the task that measures the values, above the server and below the CAN bus, as the control loop of a drive.
@@ -68,7 +68,7 @@ async fn main(spawner: Spawner) {
     cycles::start(&mut core);
 
     let Hardware {
-        can,
+        cans,
         timer,
         mut watchdog,
         #[cfg(feature = "b135b")]
@@ -76,7 +76,7 @@ async fn main(spawner: Spawner) {
     } = hardware;
     let own = CanNodeId::new(board::NODE).expect("a node id");
     node::set_bus();
-    let (parts, timer) = driver::start(can, timer, own);
+    let (parts, timer) = driver::start(cans, timer, own);
     driver::start_slots(parts.stopper, timer);
     unmask();
 
@@ -84,11 +84,13 @@ async fn main(spawner: Spawner) {
     let sources = report::Sources {
         up,
         down,
-        can: parts.can,
-        bus: parts.bus,
+        cans: parts.cans,
+        buses: parts.buses,
+        #[cfg(feature = "redundant")]
+        all: parts.stopper,
     };
     watchdog.unleash();
-    spawner.spawn(watch::run(parts.can, watchdog).expect("spawned once"));
+    spawner.spawn(watch::run(parts.cans, watchdog).expect("spawned once"));
     spawner.spawn(watch::each_second().expect("spawned once"));
     // the executor allows its interrupt itself, and wants the priority before
     set_priority(VALUES, Priority::P12);
@@ -97,6 +99,8 @@ async fn main(spawner: Spawner) {
     spawner.spawn(stops::send(parts.stopper).expect("spawned once"));
     spawner.spawn(report::run(sources, before).expect("spawned once"));
     spawner.spawn(stay_awake().expect("spawned once"));
+    #[cfg(feature = "two_buses")]
+    spawner.spawn(driver::take_back(parts.stopper).expect("spawned once"));
     #[cfg(feature = "b135b")]
     relay::start(relay);
     node::serve(parts, own, run).await
@@ -115,15 +119,17 @@ fn set_priority(interrupt: Interrupt, priority: Priority) {
 /// A stop goes before everything, then the slots, the frames, and the time of the tasks. The values share the priority of
 /// the time: a Cortex-M0+ has only four.
 fn unmask() {
-    for (interrupt, priority) in [
-        (LINE_1, Priority::P0),
-        (SLOT_TIMER, Priority::P4),
-        (LINE_0, Priority::P8),
-        (TIME_DRIVER, Priority::P12),
+    for (interrupts, priority) in [
+        (LINES_1, Priority::P0),
+        (&[SLOT_TIMER][..], Priority::P4),
+        (LINES_0, Priority::P8),
+        (&[TIME_DRIVER][..], Priority::P12),
     ] {
-        set_priority(interrupt, priority);
-        // SAFETY: the handlers below are ready, and no critical section relies on the interrupt being masked
-        unsafe { interrupt.enable() };
+        for interrupt in interrupts {
+            set_priority(*interrupt, priority);
+            // SAFETY: the handlers below are ready, and no critical section relies on the interrupt being masked
+            unsafe { interrupt.enable() };
+        }
     }
 }
 
@@ -135,24 +141,29 @@ async fn stay_awake() {
     }
 }
 
-/// The handlers, on the vectors of the board.
-macro_rules! handlers {
-    ($timer:ident, $line_0:ident, $line_1:ident) => {
+/// The handler of the slots, on the vector of the board.
+macro_rules! slot_handler {
+    ($timer:ident) => {
         #[interrupt]
         fn $timer() {
             static mut OWN: TimerOwn = TimerOwn::NEW;
             driver::on_slot_timer(OWN);
         }
+    };
+}
 
+/// The handlers of the controllers that share two vectors, by their buses.
+macro_rules! can_handlers {
+    ($line_0:ident, $line_1:ident, $buses:expr) => {
         #[interrupt]
         fn $line_0() {
             static mut OWN: Line0Own = Line0Own::NEW;
-            trace::FRAMES.run(|| driver::on_line_0(OWN));
+            trace::FRAMES.run(|| driver::on_line_0(OWN, $buses));
         }
 
         #[interrupt]
         fn $line_1() {
-            driver::on_line_1();
+            driver::on_line_1($buses);
         }
     };
 }
@@ -165,6 +176,12 @@ fn SPI1() {
 }
 
 #[cfg(feature = "b129a")]
-handlers!(TIM3_TIM4, TIM16_FDCAN_IT0, TIM17_FDCAN_IT1);
+slot_handler!(TIM3_TIM4);
+#[cfg(feature = "b129a")]
+can_handlers!(TIM16_FDCAN_IT0, TIM17_FDCAN_IT1, 0..board::BUSES);
 #[cfg(feature = "b135b")]
-handlers!(TIM3, FDCAN1_IT0, FDCAN1_IT1);
+slot_handler!(TIM3);
+#[cfg(feature = "b135b")]
+can_handlers!(FDCAN1_IT0, FDCAN1_IT1, 0..1);
+#[cfg(all(feature = "b135b", feature = "two_buses"))]
+can_handlers!(FDCAN3_IT0, FDCAN3_IT1, 1..2);

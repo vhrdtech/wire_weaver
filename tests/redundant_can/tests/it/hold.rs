@@ -14,7 +14,7 @@ use ww_can_sim::{
     Attempt, BitRate, Bus, BusConfig, Crystal, Driver, ErrorState, Fault, Field, HoldDriver, Node,
     NodeConfig, NodeKey, SendError,
 };
-use ww_device::can::hold::{CanHold, CanStop, SLOT_PRIORITY, StopState, TxFrame};
+use ww_device::can::hold::{Arming, CanHold, CanStop, SLOT_PRIORITY, StopState, TxFrame};
 use ww_device::can::mutex::NoopRawMutex;
 use ww_device::can::redundant::{RedundantCan, Slots};
 use ww_device::can::{CanQueue, CanTx};
@@ -343,7 +343,8 @@ async fn block<F: CanForm, const STOP_BUFFER: bool>(
             rig.hold.prepare_slot(frame);
             rig.bus.sleep(ns(random.below(250_000))).await;
             // the time doesn't matter here: the hardware starts it below, somewhere before the interrupt or never
-            let is_armed = rig.hold.arm_slot(ww_device::Instant::from_micros(0));
+            let arming = rig.hold.arm_slot(ww_device::Instant::from_micros(0));
+            let is_armed = arming != Arming::Never;
             if is_armed && random.one_in(3) {
                 rig.hold.start_armed();
                 rig.bus.sleep(ns(random.below(150_000))).await;

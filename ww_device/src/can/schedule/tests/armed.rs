@@ -11,6 +11,8 @@ pub(super) struct Hardware {
     pub(super) on: Cell<[bool; BUSES]>,
     /// Something else took the frame back before its time, as a stop does
     pub(super) is_called_off: Cell<bool>,
+    /// Another frame is in the way until then
+    is_busy_until: Cell<u64>,
     /// When it starts the frame
     armed: Cell<Option<u64>>,
     /// The times it was given
@@ -18,14 +20,21 @@ pub(super) struct Hardware {
 }
 
 impl Hardware {
-    pub(super) fn arm(&self, at: Instant, now: u64) -> bool {
+    pub(super) fn arm(&self, at: Instant, now: u64) -> Arming {
         let at = at.as_micros();
         let is_armed = self.on.get().contains(&true) && at > now;
+        if is_armed && now < self.is_busy_until.get() {
+            return Arming::Later;
+        }
         self.armed.set(is_armed.then_some(at));
         if is_armed {
             self.times.borrow_mut().push(at);
         }
-        is_armed && self.on.get() == [true; BUSES]
+        if is_armed && self.on.get() == [true; BUSES] {
+            Arming::Armed
+        } else {
+            Arming::Never
+        }
     }
 
     pub(super) fn is_started(&self, now: u64) -> bool {
@@ -179,5 +188,74 @@ fn a_frame_that_hardware_started_is_never_skipped() {
             assert_eq!([sent, late], expected, "end {n}");
             assert!(skipped >= u32::from(is_called_off), "end {n}");
         }
+    }
+}
+
+/// The second slot is prepared while the frame of the first one is on the wire. What became of that one is read later
+/// when there is no time for both, and the hardware starts both slots.
+#[test]
+fn the_counts_of_a_slot_do_not_delay_the_next_one() {
+    let [first, second] = starts();
+    let gap = second - first;
+    // due before the interrupt of the first slot, and some time after it
+    for lead in [gap, gap - 60] {
+        let rig = rig(Schedule::<2, EachSlot<BUSES>>::new_counting, [true; BUSES]);
+        let mut rig = Rig {
+            interrupt: rig.interrupt.with_lead(Micros::new(lead as u32)),
+            ..rig
+        };
+        rig.kept.set(0x0202, at(EVERY));
+        // both together take longer than there is between the slots
+        rig.controllers.prepares.set(gap / 2);
+        rig.controllers.looks.set(gap / 8);
+        assert_eq!(slots(rig.run(2 * EVERY - 10, 0)), [1, 2], "lead {lead}");
+        let times = rig.controllers.hardware.times.borrow();
+        assert_eq!(*times, [first, second].map(|slot| EVERY + slot), "{lead}");
+        assert_eq!(counts(rig.schedule), [2, 0, 0, 0], "lead {lead}");
+    }
+}
+
+/// The counts are read after the next frame was prepared then, and don't say on which side of the slot the stop was. It
+/// may have delayed both.
+#[test]
+fn a_stop_that_is_counted_late_is_beside_both_slots() {
+    let [first, second] = starts();
+    let gap = second - first;
+    let rig = rig(Schedule::<2, EachSlot<BUSES>>::new_counting, [true; BUSES]);
+    let mut rig = Rig {
+        interrupt: rig.interrupt.with_lead(Micros::new((gap - 60) as u32)),
+        ..rig
+    };
+    rig.kept.set(0x0202, at(EVERY));
+    rig.controllers.looks.set(gap / 8);
+    rig.run(EVERY + first - 10, 0);
+    rig.controllers.stop();
+    rig.run(2 * EVERY + 10, 0);
+    assert_eq!(troubles(&rig), [[0, 1]; 2]);
+}
+
+/// Another frame is in the way when the frame of the slot is prepared. The interrupt before the slot asks again, and
+/// starts the frame itself when that one is still there.
+#[test]
+fn a_frame_is_armed_once_the_way_is_free() {
+    const WAKE: u64 = 30;
+    for (is_busy_for, is_armed) in [(WAKE + 10, true), (0, false)] {
+        let rig = with_hardware();
+        let start = SlotStart {
+            wake_ahead: Micros::new(WAKE as u32),
+            start_ahead: Micros::new(0),
+        };
+        let mut rig = Rig {
+            interrupt: rig.interrupt.with_start(start),
+            ..rig
+        };
+        // the wait for the start reads the time until it is over
+        rig.reads.set(1);
+        let hardware = &rig.controllers.hardware;
+        hardware.is_busy_until.set(first() - is_busy_for);
+        assert_eq!(slots(rig.run(2 * EVERY - 10, 0)), [1], "{is_busy_for}");
+        let times = rig.controllers.hardware.times.borrow();
+        assert_eq!(times.len(), usize::from(is_armed), "{is_busy_for}");
+        assert_eq!(counts(rig.schedule), [1, 0, 1, 0], "{is_busy_for}");
     }
 }

@@ -42,7 +42,7 @@
 
 use canzone::{PreparedTx, TxRequest};
 use ww_device::Instant;
-use ww_device::can::hold::{Outcome, Place, TakeBack, Taken, TxFrame};
+use ww_device::can::hold::{Arming, Outcome, Place, TakeBack, Taken, TxFrame};
 
 use crate::Error;
 
@@ -879,20 +879,25 @@ impl<C: Controller, const FRAMES: usize, const STOP_BUFFER: bool> TakeBack
         self.places.prepared.is_some()
     }
 
-    fn arm(&mut self, at: Instant) -> bool {
+    fn arm(&mut self, at: Instant) -> Arming {
         // as in `start`, which the hardware can't ask at the time of the slot
         if !self.is_on_bus || STOP_BUFFER && self.open() > 0 {
-            return false;
+            return Arming::Later;
         }
         let (Some(can), Some(prepared)) = (&mut self.can, self.places.prepared.take()) else {
-            return false;
+            return Arming::Never;
         };
         let (frame, spot) = prepared.split();
         match can.arm(frame, at) {
-            Ok(frame) => self.places.armed = Some(spot.with(frame)),
-            Err(frame) => self.places.prepared = frame.map(|frame| spot.with(frame)),
+            Ok(frame) => {
+                self.places.armed = Some(spot.with(frame));
+                Arming::Armed
+            }
+            Err(frame) => {
+                self.places.prepared = frame.map(|frame| spot.with(frame));
+                Arming::Never
+            }
         }
-        self.places.armed.is_some()
     }
 
     fn armed_started(&mut self) -> Option<Place> {

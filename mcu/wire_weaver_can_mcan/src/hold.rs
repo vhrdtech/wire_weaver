@@ -27,11 +27,16 @@ use embassy_sync::blocking_mutex::Mutex;
 use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
 use embassy_time::{Timer, with_timeout};
 use ww_device::can::age::{Age, MaxAge, NoAge};
+#[cfg(any(test, feature = "slot-dma"))]
+use ww_device::can::hold::Arming;
 use ww_device::can::hold::{
     CanHold, CanStop, Hold, Outcome, SlotCounts, SlotNumbers, StopCount, StopState, TxFrame,
 };
 use ww_device::can::{CanQueue, CanQueueState, CanTx, TxStamp};
 use ww_device::{EmbassyClock, Instant};
+
+#[cfg(feature = "slot-dma")]
+use ww_si::Micros;
 
 #[cfg(feature = "tx-waits")]
 use crate::waits;
@@ -378,13 +383,13 @@ impl<R: Request, const FRAMES: usize, const LEN: usize, A: Age, const STOP_BUFFE
         (self.hold.start_slot(&mut fifo), IsFreed(false))
     }
 
-    /// Has hardware request the frame of [Self::prepare_slot] at `at`, false when it doesn't.
+    /// Has hardware request the frame of [Self::prepare_slot] at `at`, when it can.
     #[cfg(any(test, feature = "slot-dma"))]
     fn arm_slot<C: Controller<Request = R>>(
         &mut self,
         can: Option<C>,
         at: Instant,
-    ) -> (bool, IsFreed) {
+    ) -> (Arming, IsFreed) {
         self.step(can, |hold, _, fifo| hold.arm_slot(fifo, at))
     }
 
@@ -1176,6 +1181,9 @@ impl<const FRAMES: usize, const LEN: usize, A: HoldAge, const STOP_BUFFER: bool>
 
     #[cfg(feature = "slot-dma")]
     const ARMS_SLOTS: bool = true;
+    /// Measured on the STM32G0B1 and the STM32H725 in a loopback, the same on both.
+    #[cfg(feature = "slot-dma")]
+    const ARMED_AHEAD: Micros<u32> = Micros::new(2);
 
     #[cfg(feature = "slot-servo")]
     fn take_slot_start(&mut self, _bus: usize) -> Option<TxStamp> {
@@ -1201,10 +1209,10 @@ impl<const FRAMES: usize, const LEN: usize, A: HoldAge, const STOP_BUFFER: bool>
         (self.hold).step(self.can, |held, port| held.prepare_slot(port, frame));
     }
 
-    /// After [McanCan::with_slot_dma], and false without. The critical section writes about 10 registers of the timer and the
-    /// DMA.
+    /// After [McanCan::with_slot_dma], and [Arming::Never] without. The critical section writes about 10 registers of the
+    /// timer and the DMA.
     #[cfg(feature = "slot-dma")]
-    fn arm_slot(&mut self, at: Instant) -> bool {
+    fn arm_slot(&mut self, at: Instant) -> Arming {
         (self.hold).step(self.can, |held, port| held.arm_slot(port, at))
     }
 

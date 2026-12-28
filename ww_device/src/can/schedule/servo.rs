@@ -4,6 +4,8 @@
 //! that time is known one slot later. The shortest of the last [SLOTS] is what the board itself takes: a longer one waited
 //! for the bus or behind an interrupt. The servo follows it for each bus, by 1 µs at a time. When a frame took less than
 //! the present value, the value drops to that at once, as such a frame starts before its slot.
+//!
+//! Hardware that starts frames ([CanHold::arm_slot]) takes less time than the CPU, so a bus has a value for each of them.
 
 use core::sync::atomic::{AtomicU32, Ordering::Relaxed};
 
@@ -65,16 +67,27 @@ impl Bus {
 #[derive(Copy, Clone)]
 struct Sent {
     mark: u8,
-    /// When the driver was to be told
-    from: Instant,
-    is_in_time: bool,
+    /// When the driver was to be told, and whether the interrupt was there by then
+    told: (Instant, bool),
+    /// When the hardware was to start it
+    armed: Instant,
+    /// The buses where the CPU started it, a bit for each
+    by_hand: u32,
 }
 
 impl Sent {
-    /// How long after `from` the frame started, when `stamp` is that of this one.
-    fn took(&self, stamp: &TxStamp) -> Option<Micros<u32>> {
+    const fn is_by_hand(&self, bus: usize) -> bool {
+        self.by_hand & 1 << bus != 0
+    }
+
+    /// How long the start took on `bus`, when `stamp` is that of this frame.
+    fn took(&self, bus: usize, stamp: &TxStamp) -> Option<Micros<u32>> {
+        let from = match self.is_by_hand(bus) {
+            true => self.told.0,
+            false => self.armed,
+        };
         let started = stamp.started.as_micros();
-        let took = started.checked_sub(self.from.as_micros())?;
+        let took = started.checked_sub(from.as_micros())?;
         let took = Micros::new(u32::try_from(took).unwrap_or(u32::MAX));
         (stamp.mark == self.mark).then_some(took)
     }
@@ -92,7 +105,10 @@ impl Shown {
 
 /// The part of a timer interrupt that sets the start offset.
 pub(super) struct Servo {
+    /// For the frames that the CPU starts
     buses: [Bus; BUSES_MAX],
+    /// For those that the hardware starts
+    armed: [Bus; BUSES_MAX],
     /// Those whose stamps the driver may still have, the newest one first
     sent: [Option<Sent>; SLOT_STAMPS],
 }
@@ -101,9 +117,10 @@ impl Servo {
     /// The most buses it can tell apart.
     pub(super) const BUSES: usize = BUSES_MAX;
 
-    pub(super) const fn new(start: SlotStart) -> Self {
+    pub(super) const fn new(start: SlotStart, armed_ahead: Micros<u32>) -> Self {
         Servo {
             buses: [Bus::new(start.start_ahead); BUSES_MAX],
+            armed: [Bus::new(armed_ahead); BUSES_MAX],
             sent: [None; SLOT_STAMPS],
         }
     }
@@ -116,18 +133,27 @@ impl Servo {
         buses.fold(start.wake_ahead, |least, bus| least.min(bus.ahead))
     }
 
+    /// How long before a slot the hardware starts its frame, on all buses of `C`.
+    pub(super) fn armed_ahead<C: CanHold>(&self) -> Micros<u32> {
+        let buses = self.armed.iter().take(C::BUSES);
+        let least = buses.map(|bus| bus.ahead).min();
+        least.unwrap_or(C::ARMED_AHEAD)
+    }
+
     /// The mark of the frame of own slot `n`, when it is of use.
     pub(super) fn mark<C: CanHold>(start: SlotStart, n: usize) -> Option<u8> {
         // 64 slots at most, so it stays below 256
         (C::STAMPS_SLOTS && start.wake_ahead.get() > 0).then_some(SLOT_MARKS | n as u8)
     }
 
-    /// The frame of own slot `n` is sent `from` on, and the interrupt is there at `now`.
-    pub(super) fn sends(&mut self, n: usize, from: Instant, now: Instant) {
+    /// The frame of own slot `n` was started: by the CPU on the buses `by_hand`, which has a bit for each, and by the
+    /// hardware at `armed` on the others. `told` is when the CPU was to start it, and whether it was there by then.
+    pub(super) fn sends(&mut self, n: usize, told: (Instant, bool), armed: Instant, by_hand: u32) {
         let newest = Sent {
             mark: SLOT_MARKS | n as u8,
-            from,
-            is_in_time: now <= from,
+            told,
+            armed,
+            by_hand,
         };
         self.sent = [Some(newest), self.sent[0]];
     }
@@ -141,16 +167,21 @@ impl Servo {
         schedule: &Schedule<OWN, K>,
     ) {
         let shown = &schedule.starts.0;
-        for (bus, (of, shown)) in self.buses.iter_mut().zip(shown).enumerate().take(C::BUSES) {
+        let values = self.buses.iter_mut().zip(&mut self.armed);
+        for (bus, ((by_hand, armed), shown)) in values.zip(shown).enumerate().take(C::BUSES) {
             for _ in 0..SLOT_STAMPS {
                 let Some(stamp) = can.take_slot_start(bus) else {
                     break;
                 };
                 // no frame starts before its request, so the newest one that fits is the one
                 let sent = self.sent.iter().flatten();
-                let mut fits = sent.filter_map(|sent| Some((sent.took(&stamp)?, sent.is_in_time)));
-                let Some((took, is_in_time)) = fits.next() else {
+                let mut fits = sent.filter_map(|sent| Some((sent.took(bus, &stamp)?, sent)));
+                let Some((took, sent)) = fits.next() else {
                     continue;
+                };
+                let (of, is_in_time) = match sent.is_by_hand(bus) {
+                    true => (&mut *by_hand, sent.told.1),
+                    false => (&mut *armed, true),
                 };
                 of.note(took, is_in_time, start.wake_ahead);
                 shown.store(of.ahead.get().saturating_add(1), Relaxed);
@@ -161,7 +192,8 @@ impl Servo {
 
 impl<const OWN: usize, K: SlotCounting> Schedule<OWN, K> {
     /// How long before a slot `bus` is to be told to send, as the feature `slot-servo` found it. It starts at
-    /// [SlotStart::start_ahead], and [SlotStart::wake_ahead] is its limit.
+    /// [SlotStart::start_ahead], and [SlotStart::wake_ahead] is its limit. Where hardware started the last frame, it is the
+    /// value of the hardware, which starts at [CanHold::ARMED_AHEAD].
     ///
     /// `None` until the driver told the start of a slot there, and for a bus that the node doesn't have. All buses are told
     /// together, by the smallest value of them. A bus without timestamps takes part in that with

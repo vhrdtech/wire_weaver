@@ -72,7 +72,8 @@
 //! - Every call first asks whether the hardware did ([TakeBack::armed_started]), before it counts or cancels anything.
 //! - Whatever needs the queue, a stop too, first [calls the frame off](TakeBack::call_off). From then on nobody but the
 //!   CPU requests it. When the hardware was faster, the frame is one that was started, and it goes out once. Otherwise
-//!   it is prepared again as after every stop, and the interrupt starts it; or it is dropped with the block.
+//!   it is prepared again as after every stop, and [armed](Hold::arm_slot) again when there is time left. Else the
+//!   interrupt starts it, or it is dropped with the block.
 //!
 //! # The age of a value
 //!
@@ -104,7 +105,7 @@ use super::age::{Age, MaxAge, NoAge};
 use crate::time::Instant;
 use crate::{Clock, Priority};
 
-pub use steps::CanHold;
+pub use steps::{Arming, CanHold};
 
 /// The level of slots, which they share with the time sync of the bus.
 pub const SLOT_PRIORITY: Priority = Priority::saturating(6);
@@ -301,11 +302,13 @@ pub trait TakeBack {
     }
 
     /// Has hardware request the [prepared](Self::prepare) frame at `at`. From then on nothing but the three calls below
-    /// touches the place of the frame, and the driver queues no other frame there. False when it can't, or when `at` is
-    /// too close or over: the frame stays prepared. That is so by default.
-    fn arm(&mut self, at: Instant) -> bool {
+    /// touches the place of the frame, and the driver queues no other frame there.
+    ///
+    /// In every other case the frame stays prepared: [Arming::Later] when it can't right now, as another frame has to end
+    /// before. [Arming::Never] when `at` is too close or over, or without such hardware, which is so by default.
+    fn arm(&mut self, at: Instant) -> Arming {
         let _ = at;
-        false
+        Arming::Never
     }
 
     /// Where the frame of [arm](Self::arm) is once the hardware requested it, which is then
@@ -697,6 +700,8 @@ pub struct Hold<const FRAMES: usize, const LEN: usize, A: Age = NoAge> {
     len: usize,
     data: [Data<LEN>; FRAMES],
     next: Next,
+    /// When the hardware is to request the frame of `next`, until it can't any more
+    arm_at: Option<Instant>,
     watched: [Option<Watched<A::Due>>; FRAMES],
     slots: SlotCounts,
     /// The last stop that was delivered, `None` once there is a new one
@@ -757,6 +762,7 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
             len: 0,
             data: [Data([0; LEN]); FRAMES],
             next: Next::None,
+            arm_at: None,
             watched: [None; FRAMES],
             slots: SlotCounts::NEW,
             delivered: None,
@@ -1034,6 +1040,7 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
         self.settle(can);
         self.call_off(can);
         self.next = Next::None;
+        self.arm_at = None;
         let is_open = self.phase == Phase::Held && frame.data.len() <= LEN;
         if !is_open || !self.has_memory(can, Kind::Slot) {
             return false;
@@ -1044,14 +1051,38 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
     }
 
     /// See [CanHold::arm_slot]: has the hardware of the controller request the frame of
-    /// [prepare_slot](Self::prepare_slot) at `at`. False when it doesn't: then call [request_slot](Self::request_slot) at
-    /// that time. Call that one also when it says true, some time after `at`.
-    pub fn arm_slot<C: TakeBack>(&mut self, can: &mut C, at: Instant) -> bool {
+    /// [prepare_slot](Self::prepare_slot) at `at`. When it doesn't, call [request_slot](Self::request_slot) for the slot.
+    /// Call that one also when it does, some time after `at`.
+    ///
+    /// After [Arming::Later], and when a stop called the frame off, [go_on](Self::go_on) arms it as soon as it can.
+    pub fn arm_slot<C: TakeBack>(&mut self, can: &mut C, at: Instant) -> Arming {
         self.settle(can);
-        if self.next == Next::Prepared && can.is_prepared() && can.arm(at) {
-            self.next = Next::Armed;
+        match self.next {
+            Next::Armed => Arming::Armed,
+            Next::Here | Next::Prepared => {
+                self.arm_at = Some(at);
+                self.arm(can)
+            }
+            Next::None | Next::Requested(_) | Next::Started => Arming::Never,
         }
-        self.next == Next::Armed
+    }
+
+    /// Arms the frame of the next slot when the controller has it, and the hardware is to request it.
+    fn arm<C: TakeBack>(&mut self, can: &mut C) -> Arming {
+        let Some(at) = self.arm_at else {
+            return Arming::Never;
+        };
+        if self.next != Next::Prepared || !can.is_prepared() {
+            return Arming::Later;
+        }
+        let arming = can.arm(at);
+        match arming {
+            Arming::Armed => self.next = Next::Armed,
+            Arming::Later => {}
+            // its time doesn't come back
+            Arming::Never => self.arm_at = None,
+        }
+        arming
     }
 
     /// See [CanHold::is_slot_started].
@@ -1187,7 +1218,8 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
     ///
     /// 1. A stop, a sync or a slot goes to the controller, in this order, or in the order they came for the last two.
     /// 2. One that was taken back and not sent is read.
-    /// 3. During a hold, the frame of the next slot [is prepared](Self::prepare_slot).
+    /// 3. During a hold, the frame of the next slot [is prepared](Self::prepare_slot). Once it is, it
+    ///    [is armed](Self::arm_slot), which moves nothing.
     /// 4. Outside of one, the oldest ordinary frame goes back.
     ///
     /// False when nothing can be done until the next change. One that the controller refuses stays here.
@@ -1208,7 +1240,13 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
             return false;
         }
         match self.phase {
-            Phase::Held => self.prepare(can),
+            Phase::Held => {
+                let is_moved = self.prepare(can);
+                if !is_moved {
+                    self.arm(can);
+                }
+                is_moved
+            }
             Phase::Open => self.send_ordinary(can),
             Phase::Closed => false,
         }
@@ -1439,7 +1477,8 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
     ///   drop one that they have already, by its transfer count. One that wasn't read is lost: call [save](Self::save)
     ///   before.
     /// - A slot in the controller counts as dropped.
-    /// - A stop goes out again with the next [go_on](Self::go_on), and a slot that was prepared is prepared again.
+    /// - A stop goes out again with the next [go_on](Self::go_on), and a slot that was prepared is prepared again. No
+    ///   [hardware](Self::arm_slot) starts that one.
     ///   Receivers that have it drop the repeat.
     /// - A sync that was queued during the hold is lost with the controller's queue, as every other frame in it. A driver
     ///   therefore waits for the queue to empty before it resets the controller, for a limited time.
@@ -1450,6 +1489,8 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
     pub fn reset(&mut self) {
         self.watch_requested();
         self.prepare_again();
+        // the CPU starts it: a restart may last longer than the time that is left
+        self.arm_at = None;
         let missing = self.missing;
         let mut at = 0;
         while at < self.len {

@@ -54,6 +54,8 @@
 ### Features
 
 - `CanHold::arm_slot` and `is_slot_started`: hardware starts the frame of a slot on time. By default nothing changes (TR-55).
+- `Arming` is the answer of `arm_slot`: a frame behind another one is armed when that one has ended (TR-55).
+- `CanHold::ARMED_AHEAD`: `slot-servo` keeps one start offset for the hardware and one for the CPU, per bus (TR-55).
 - `TakeBack::arm`, `armed_started` and `call_off`: `Hold` stops the hardware before anything else needs the queue (TR-55).
 - Feature `slot-servo`: the start offset of a schedule's slots sets itself on each bus by the controller's timestamps (CBUS-23).
 - `CanHold::request_slot` and `start_slot_on_each`, both with defaults: a driver starts a slot apart from its bookkeeping (CBUS-23).

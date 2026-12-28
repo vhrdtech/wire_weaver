@@ -1,7 +1,21 @@
 //! The steps of a block, [CanHold], and those of several controllers at once.
 
+use ww_client_server::ww_si::Micros;
+
 use super::{SlotCounts, TxFrame};
 use crate::time::Instant;
+
+/// Whether hardware starts the frame of a slot, see [CanHold::arm_slot]. The answers are in order: on several buses, the
+/// last one of them holds for all.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Arming {
+    /// It does.
+    Armed,
+    /// Not yet, as another frame is in the way. The driver does it by itself when that one is gone, if there is time left.
+    Later,
+    /// It won't: there is no such hardware, it is too late for it, or no frame is prepared.
+    Never,
+}
 
 /// The steps of a block, for the interrupt that runs a schedule. A controller has them, and an array of controllers for
 /// a node on several buses, whose blocks start and end together. None of them waits.
@@ -30,6 +44,10 @@ pub trait CanHold {
     /// Whether the driver has an [arm_slot](Self::arm_slot). A schedule asks for a start by hardware only then. False by
     /// default.
     const ARMS_SLOTS: bool = false;
+
+    /// How long before a slot its frame is requested by [arm_slot](Self::arm_slot), for the way from the hardware to the
+    /// bus. That is a property of the chip, not of the firmware. 0 by default.
+    const ARMED_AHEAD: Micros<u32> = Micros::new(0);
 
     /// Moves at most one frame to or from a controller, with interrupts masked for that long only. False when nothing
     /// is left that can be done now. See [Hold::go_on](super::Hold::go_on). By default a step leaves nothing.
@@ -73,15 +91,18 @@ pub trait CanHold {
     /// Has hardware request the frame that was [prepared](Self::prepare_slot) at `at`, whatever the CPU does then. Call it
     /// after the preparation, when [go_on_all](Self::go_on_all) is through. On several buses each does so by itself.
     ///
-    /// When it says true, every bus has it so. The frame then starts by itself, and the calls for the start of the slot
-    /// come some µs after `at`: they enter the frame, and start it on a bus where the hardware didn't. A stop, the
-    /// [close](Self::close) and all else that needs the controller's queue end this again before anything else.
+    /// [Arming::Armed]: every bus has it so. The frame then starts by itself, and the calls for the start of the slot come
+    /// some µs after `at`: they enter the frame, and start it on a bus where the hardware didn't. A stop, the
+    /// [close](Self::close) and all else that needs the controller's queue end this again before anything else. After a
+    /// stop the driver arms the frame again by itself.
     ///
-    /// When it says false, a bus has no such hardware or no time for it: the calls for the start come at `at`, as without
-    /// this one. By default nothing happens, and it says false.
-    fn arm_slot(&mut self, at: Instant) -> bool {
+    /// Otherwise a bus isn't ready: the calls for the start come for the slot as without this one. After
+    /// [Arming::Later] call it again shortly before the slot, when the driver may have done it.
+    ///
+    /// By default nothing happens, and it says [Arming::Never].
+    fn arm_slot(&mut self, at: Instant) -> Arming {
         let _ = at;
-        false
+        Arming::Never
     }
 
     /// Whether hardware started the frame of [arm_slot](Self::arm_slot), on one bus at least. Where it didn't, it never
@@ -152,6 +173,7 @@ impl<T: CanHold, const BUSES: usize> CanHold for [T; BUSES] {
     #[cfg(feature = "slot-servo")]
     const STAMPS_SLOTS: bool = T::STAMPS_SLOTS;
     const ARMS_SLOTS: bool = T::ARMS_SLOTS;
+    const ARMED_AHEAD: Micros<u32> = T::ARMED_AHEAD;
 
     #[cfg(feature = "slot-servo")]
     fn take_slot_start(&mut self, bus: usize) -> Option<crate::can::TxStamp> {
@@ -193,13 +215,13 @@ impl<T: CanHold, const BUSES: usize> CanHold for [T; BUSES] {
         self.iter_mut().for_each(|bus| bus.prepare_slot(frame));
     }
 
-    fn arm_slot(&mut self, at: Instant) -> bool {
-        let mut is_armed = true;
+    fn arm_slot(&mut self, at: Instant) -> Arming {
+        let mut arming = Arming::Armed;
         // each one, also after one that can't
         for bus in self {
-            is_armed &= bus.arm_slot(at);
+            arming = arming.max(bus.arm_slot(at));
         }
-        is_armed
+        arming
     }
 
     fn is_slot_started(&mut self) -> bool {

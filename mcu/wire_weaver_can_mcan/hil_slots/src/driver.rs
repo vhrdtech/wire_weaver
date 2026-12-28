@@ -23,13 +23,14 @@ use wire_weaver_can_mcan::{
 };
 use ww_device::can::age::MaxAge;
 use ww_device::can::hold::{
-    CanHold, CanStop, Hold, SLOT_PRIORITY, SlotCounts, StopCount, StopState, TxFrame,
+    Arming, CanHold, CanStop, Hold, SLOT_PRIORITY, SlotCounts, StopCount, StopState, TxFrame,
 };
 use ww_device::can::schedule::{EachSlot, SlotInterrupt, SlotStart};
 use ww_device::can::{CanFilter, CanQueue, CanQueueState, CanRx, CanRxFrame, CanTx, TxStamp};
 use ww_device::{Clock, EmbassyClock, Instant};
 use ww_link::CanId;
 use ww_link::can::{ALL, CanNodeId};
+use ww_si::Micros;
 
 use crate::board::{self, BUSES, DATA, INSTANCES, NOMINAL, ROOM, SlotTimerParts};
 use crate::latency::{self, NotedTimer};
@@ -103,14 +104,8 @@ static SLOT_STARTS: [Mutex<RefCell<Deque<TxStamp, { ww_device::can::hold::SLOT_S
     [const { Mutex::new(RefCell::new(Deque::new())) }; BUSES];
 
 /// How long before a slot its interrupt comes, and how long before it the frame is started.
-#[cfg(not(any(feature = "slot-dma", feature = "start_ahead_0")))]
+#[cfg(not(feature = "start_ahead_0"))]
 pub const START: SlotStart = board::START;
-/// The interrupt that starts a frame itself, as the DMA didn't, is not made up for.
-#[cfg(all(feature = "slot-dma", not(feature = "start_ahead_0")))]
-pub const START: SlotStart = SlotStart {
-    start_ahead: board::DMA_AHEAD,
-    ..board::START
-};
 #[cfg(feature = "start_ahead_0")]
 pub const START: SlotStart = SlotStart {
     start_ahead: ww_si::Micros::new(0),
@@ -559,6 +554,7 @@ impl<T: CanHold> CanHold for Watched<T> {
     #[cfg(feature = "slot-servo")]
     const STAMPS_SLOTS: bool = T::STAMPS_SLOTS;
     const ARMS_SLOTS: bool = T::ARMS_SLOTS;
+    const ARMED_AHEAD: Micros<u32> = T::ARMED_AHEAD;
 
     /// The handler of line 0 took it from the driver.
     #[cfg(feature = "slot-servo")]
@@ -590,7 +586,7 @@ impl<T: CanHold> CanHold for Watched<T> {
         in_step(Part::Prepare, || self.half.prepare_slot(marked(frame)));
     }
 
-    fn arm_slot(&mut self, at: Instant) -> bool {
+    fn arm_slot(&mut self, at: Instant) -> Arming {
         in_step(Part::Prepare, || self.half.arm_slot(at))
     }
 

@@ -29,7 +29,7 @@ fn armed<const STOP_BUFFER: bool>(hold: fn(Driver) -> HoldDriver<STOP_BUFFER>) -
     let mut rig = Rig::with(bus, node, hold);
     rig.hold.hold();
     rig.hold.prepare_slot(slot_frame(&FRAME));
-    assert!(rig.hold.arm_slot(AT));
+    assert_eq!(rig.hold.arm_slot(AT), Arming::Armed);
     assert_eq!(rig.hold.armed(), Some(AT));
     rig
 }
@@ -88,9 +88,9 @@ async fn a_stop_at<const STOP_BUFFER: bool>(
     let mut rig = armed(hold);
     if is_first {
         assert!(rig.stop(7), "{told}");
-        assert_eq!(rig.hold.armed(), None, "{told}: stopped with the stop");
+        assert_eq!(rig.hold.armed(), Some(AT), "{told}: again, after the stop");
         rig.bus.sleep(distance).await;
-        assert!(!rig.hold.start_armed(), "{told}");
+        assert!(rig.hold.start_armed(), "{told}");
     } else {
         assert!(rig.hold.start_armed(), "{told}");
         rig.bus.sleep(distance).await;
@@ -192,7 +192,8 @@ async fn each_bus_is_started_by_its_hardware_or_by_the_interrupt() {
             let mut hold = &can;
             hold.hold();
             hold.prepare_slot(slot_frame(&FRAME));
-            assert_eq!(hold.arm_slot(AT), both, "true for all buses only");
+            let expected = if both { Arming::Armed } else { Arming::Never };
+            assert_eq!(hold.arm_slot(AT), expected, "for all buses only");
             assert_eq!(rigs[0].hold.armed(), Some(AT));
             for rig in &rigs {
                 rig.hold.start_armed();

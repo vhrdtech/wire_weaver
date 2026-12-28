@@ -55,10 +55,6 @@ pub struct SlotTimerParts {
     ),
 }
 
-/// With `slot-dma`, a frame starts 2 us after the match of the timer, measured in a loopback on both chips.
-#[cfg(all(feature = "slot-dma", not(feature = "start_ahead_0")))]
-pub const DMA_AHEAD: ww_si::Micros<u32> = ww_si::Micros::new(2);
-
 /// The bit rate of the arbitration, bit/s.
 pub const NOMINAL_RATE: u32 = if cfg!(feature = "fast") {
     1_000_000

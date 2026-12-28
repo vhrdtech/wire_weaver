@@ -95,6 +95,9 @@ pub(super) mod sealed {
         /// the counts is left for [changes](Self::changes).
         fn take_stop(&mut self, bus: usize, counts: SlotCounts) -> bool;
 
+        /// The next slot is one with a stop shortly before it.
+        fn stop_before(&mut self);
+
         /// A stop was sent after this slot, when it was the last one. False when its frame wasn't sent yet.
         fn stopped(slot: &mut Self::Slot) -> bool;
 
@@ -141,6 +144,8 @@ impl Counting for NoSlotCounts {
     fn take_stop(&mut self, _bus: usize, _counts: SlotCounts) -> bool {
         false
     }
+
+    fn stop_before(&mut self) {}
 
     fn stopped((): &mut ()) -> bool {
         false
@@ -264,6 +269,10 @@ impl<const BUSES: usize> Counting for EachSlot<BUSES> {
         has_stop
     }
 
+    fn stop_before(&mut self) {
+        self.is_stop_before = true;
+    }
+
     fn stopped(slot: &mut SlotState) -> bool {
         slot.now.has_stop |= slot.now.is_given;
         slot.now.is_given
@@ -350,20 +359,28 @@ impl<const OWN: usize, K: SlotCounting> Schedule<OWN, K> {
     }
 
     /// Finds out whether the node sent a stop since the last call. It is for the slot that was sent last and for the
-    /// next one.
-    pub(super) fn count_stops(&self, can: &mut impl CanHold) {
+    /// next one. Whether it did.
+    pub(super) fn count_stops(&self, can: &mut impl CanHold) -> bool {
+        let mut has_stop = false;
         if !K::USED {
-            return;
+            return has_stop;
         }
         for bus in 0..buses(can) {
             let counts = can.slots(bus);
             self.with(|state| {
                 if state.counting.take_stop(bus, counts) {
+                    has_stop = true;
                     let mut own = state.own.iter_mut().flatten().rev();
                     own.any(|own| K::stopped(&mut own.counts));
                 }
             });
         }
+        has_stop
+    }
+
+    /// The stop that [count_stops](Self::count_stops) found is for the slot after the last one too.
+    pub(super) fn count_stop_before(&self) {
+        self.with(|state| state.counting.stop_before());
     }
 
     /// The driver has the frame of own slot `n`.

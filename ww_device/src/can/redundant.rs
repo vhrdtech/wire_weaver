@@ -46,6 +46,7 @@ use embassy_futures::select::{Either, select, select_array};
 use embassy_sync::blocking_mutex::Mutex;
 use embassy_sync::blocking_mutex::raw::{CriticalSectionRawMutex, NoopRawMutex, RawMutex};
 use embassy_sync::waitqueue::WakerRegistration;
+use ww_client_server::ww_si::Micros;
 use ww_link::can::FD_FRAME_LEN;
 use ww_link::can::redundant::{
     Arrival, CameAt, CopyFrame, CopyMatcher, CopySender, FoundCopy, Offer, RANKS,
@@ -54,7 +55,7 @@ pub use ww_link::can::redundant::{
     CanBusHealth, CanTxHealth, CopyWindow, FirstCopy, GoOn, Majority, PassRule, Stop,
 };
 
-use super::hold::{CanHold, CanStop, SlotCounts, StopCount, StopState, TxFrame, is_stop};
+use super::hold::{Arming, CanHold, CanStop, SlotCounts, StopCount, StopState, TxFrame, is_stop};
 use super::{CanQueue, CanQueueState, CanRx, CanRxFrame, CanTx, TxStamp};
 use crate::Clock;
 use crate::time::Instant;
@@ -1191,6 +1192,7 @@ impl<M: InterruptMutex, T: CanQueue + CanHold, C: Clock, const BUSES: usize, P: 
     #[cfg(feature = "slot-servo")]
     const STAMPS_SLOTS: bool = T::STAMPS_SLOTS;
     const ARMS_SLOTS: bool = T::ARMS_SLOTS;
+    const ARMED_AHEAD: Micros<u32> = T::ARMED_AHEAD;
 
     #[cfg(feature = "slot-servo")]
     fn take_slot_start(&mut self, bus: usize) -> Option<TxStamp> {
@@ -1245,12 +1247,12 @@ impl<M: InterruptMutex, T: CanQueue + CanHold, C: Clock, const BUSES: usize, P: 
     }
 
     /// On each bus that can, also when another one can't.
-    fn arm_slot(&mut self, at: Instant) -> bool {
-        let mut is_armed = true;
+    fn arm_slot(&mut self, at: Instant) -> Arming {
+        let mut arming = Arming::Armed;
         for bus in 0..BUSES {
-            is_armed &= self.with(|shared| shared.drivers[bus].arm_slot(at));
+            arming = arming.max(self.with(|shared| shared.drivers[bus].arm_slot(at)));
         }
-        is_armed
+        arming
     }
 
     fn is_slot_started(&mut self) -> bool {

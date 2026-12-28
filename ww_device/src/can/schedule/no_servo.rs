@@ -13,7 +13,7 @@ impl Servo {
     /// No limit of its own: that of the [SlotInterrupt](super::SlotInterrupt).
     pub(super) const BUSES: usize = u32::BITS as usize;
 
-    pub(super) const fn new(_start: SlotStart) -> Self {
+    pub(super) const fn new(_start: SlotStart, _armed_ahead: Micros<u32>) -> Self {
         Servo
     }
 
@@ -23,12 +23,24 @@ impl Servo {
     }
 
     #[inline(always)]
+    pub(super) fn armed_ahead<C: CanHold>(&self) -> Micros<u32> {
+        C::ARMED_AHEAD
+    }
+
+    #[inline(always)]
     pub(super) fn mark<C: CanHold>(_start: SlotStart, _n: usize) -> Option<u8> {
         None
     }
 
     #[inline(always)]
-    pub(super) fn sends(&mut self, _n: usize, _from: Instant, _now: Instant) {}
+    pub(super) fn sends(
+        &mut self,
+        _n: usize,
+        _told: (Instant, bool),
+        _armed: Instant,
+        _by_hand: u32,
+    ) {
+    }
 
     #[inline(always)]
     pub(super) fn look<C: CanHold, const OWN: usize, K: SlotCounting>(

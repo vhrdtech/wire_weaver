@@ -12,7 +12,7 @@ use ww_link::{CanFdFraming, FramingTx};
 use ww_version::GlobalTypeId;
 
 use super::*;
-use crate::can::hold::{SlotCounts, TxFrame};
+use crate::can::hold::{Arming, SlotCounts, TxFrame};
 use wire_weaver::Priority;
 
 mod armed;
@@ -103,6 +103,8 @@ struct Controllers {
     requests: Cell<Option<[u64; BUSES]>>,
     /// How long it takes to fill and prepare one before that
     prepares: Cell<u64>,
+    /// How long it takes to read the counts of a bus, or the time of a start there, in µs
+    looks: Cell<u64>,
     /// When a frame was prepared, with the first byte of its value
     prepared: RefCell<Vec<(u64, u8)>>,
     /// Starts the frames of slots, if there is any
@@ -172,11 +174,12 @@ impl CanHold for Can {
     const BUSES: usize = BUSES;
     #[cfg(feature = "slot-servo")]
     const STAMPS_SLOTS: bool = true;
-    /// By default no bus of [armed::Hardware] has any: it says false in each call.
+    /// By default no bus of [armed::Hardware] has any: it says [Arming::Never] in each call.
     const ARMS_SLOTS: bool = true;
 
     #[cfg(feature = "slot-servo")]
     fn take_slot_start(&mut self, bus: usize) -> Option<crate::can::TxStamp> {
+        self.now.set(self.now.get() + self.controllers.looks.get());
         self.controllers.wire.take(bus, self.now.get())
     }
 
@@ -199,7 +202,7 @@ impl CanHold for Can {
         self.now.set(now + self.controllers.prepares.get());
     }
 
-    fn arm_slot(&mut self, at: Instant) -> bool {
+    fn arm_slot(&mut self, at: Instant) -> Arming {
         self.controllers.hardware.arm(at, self.now.get())
     }
 
@@ -267,6 +270,7 @@ impl CanHold for Can {
     }
 
     fn slots(&mut self, bus: usize) -> SlotCounts {
+        self.now.set(self.now.get() + self.controllers.looks.get());
         self.controllers.counts.get()[bus]
     }
 }
@@ -350,6 +354,7 @@ impl<K: SlotCounting> Rig<K> {
             takes: Cell::new(0),
             requests: Cell::new(None),
             prepares: Cell::new(0),
+            looks: Cell::new(0),
             prepared: RefCell::default(),
             hardware: armed::Hardware::default(),
             #[cfg(feature = "slot-servo")]

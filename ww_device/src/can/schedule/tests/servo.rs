@@ -149,6 +149,23 @@ fn a_start_by_hardware_is_measured_from_its_own_time() {
     assert_eq!(counts(rig.schedule)[1], 0, "none is late");
 }
 
+/// A frame that the hardware can't take starts as punctually as if there were no hardware.
+#[test]
+fn the_cpu_and_the_hardware_have_values_of_their_own() {
+    let mut rig = settled();
+    for _ in 0..2 {
+        rig.controllers.hardware.on.set([true; BUSES]);
+        rig.controllers.wire.takes_on_each(2);
+        rig.cycles(3 * WINDOW, 0, 0);
+        assert_eq!(rig.ahead(), [Some(2); BUSES], "the hardware");
+        rig.controllers.wire.started.take();
+        rig.controllers.hardware.on.set([false; BUSES]);
+        rig.controllers.wire.takes_on_each(12);
+        assert_eq!(rig.errors(10, 0, 0), [[0; BUSES]; 10], "the CPU");
+        assert_eq!(rig.ahead(), [Some(13); BUSES], "the CPU");
+    }
+}
+
 /// Settled on a bus where a frame starts 12 µs after its request.
 fn settled() -> Rig {
     let mut rig = node(0, [12, 12]);

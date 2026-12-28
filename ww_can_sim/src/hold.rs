@@ -11,7 +11,7 @@ use ww_device::Instant;
 use ww_device::blocking::LimitWait;
 use ww_device::can::age::{Age, MaxAge, NoAge};
 use ww_device::can::hold::{
-    CanHold, CanStop, Hold, Outcome, Place, SlotCounts, SlotNumbers, StopCount, StopState,
+    Arming, CanHold, CanStop, Hold, Outcome, Place, SlotCounts, SlotNumbers, StopCount, StopState,
     TakeBack, Taken, TxFrame,
 };
 #[cfg(feature = "slot-servo")]
@@ -255,13 +255,18 @@ impl<const STOP_BUFFER: bool> TakeBack for Mailboxes<'_, STOP_BUFFER> {
         has_room(self.driver.node.try_send_watched(frame, mark)).map(place)
     }
 
-    fn arm(&mut self, at: Instant) -> bool {
-        if !self.arms_slots || !self.is_open() {
-            return false;
+    fn arm(&mut self, at: Instant) -> Arming {
+        if !self.arms_slots {
+            return Arming::Never;
         }
-        let armed = self.memory.prepared.take();
-        self.memory.armed = armed.map(|(frame, mark)| (frame, mark, at));
-        self.memory.armed.is_some()
+        if !self.is_open() {
+            return Arming::Later;
+        }
+        let Some((frame, mark)) = self.memory.prepared.take() else {
+            return Arming::Never;
+        };
+        self.memory.armed = Some((frame, mark, at));
+        Arming::Armed
     }
 
     fn armed_started(&mut self) -> Option<Place> {
@@ -632,7 +637,7 @@ fn send_slot<A: Age>(
 impl<const STOP_BUFFER: bool, A: Age> CanHold for HoldDriver<STOP_BUFFER, A> {
     #[cfg(feature = "slot-servo")]
     const STAMPS_SLOTS: bool = true;
-    /// It says false in each call without [HoldDriver::with_slot_hardware].
+    /// It says [Arming::Never] in each call without [HoldDriver::with_slot_hardware].
     const ARMS_SLOTS: bool = true;
 
     #[cfg(feature = "slot-servo")]
@@ -670,7 +675,7 @@ impl<const STOP_BUFFER: bool, A: Age> CanHold for HoldDriver<STOP_BUFFER, A> {
         });
     }
 
-    fn arm_slot(&mut self, at: Instant) -> bool {
+    fn arm_slot(&mut self, at: Instant) -> Arming {
         self.piece(|hold, can, _| hold.arm_slot(can, at))
     }
 

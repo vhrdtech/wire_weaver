@@ -9,7 +9,7 @@ use super::no_servo::Servo;
 #[cfg(feature = "slot-servo")]
 use super::servo::Servo;
 use super::{Filled, NoSlotCounts, Own, Schedule, Sending, SlotCounting};
-use crate::can::hold::{CanHold, TxFrame};
+use crate::can::hold::{Arming, CanHold, TxFrame};
 use crate::time::Instant;
 
 /// How much too early a step may run, in µs: two clocks that count whole µs differ by that much.
@@ -23,6 +23,10 @@ const _: () = assert!(
     ARMED_WAKE > EARLY as u64 + 1,
     "the hardware has a µs at least"
 );
+
+/// How long the counts of a slot take until that was measured, in µs. Not less than on a small controller, so that they
+/// delay not even the first slots.
+const COUNTS_TAKE: u64 = 300;
 
 /// `micros` after `at`. A `Duration` takes a division, which is long on a small controller.
 const fn after(at: Instant, micros: u64) -> Instant {
@@ -141,8 +145,21 @@ struct Next {
     /// The end of the block, on the same clock
     until: Instant,
     filled: Filled,
-    /// When the hardware starts it, on the same clock. `None` when the interrupt does
-    armed: Option<Instant>,
+    /// When the hardware is to start it, on the same clock
+    hardware: Instant,
+    /// Whether the hardware does. After [Arming::Later] the driver sees to that by itself when it can
+    arming: Arming,
+}
+
+/// A frame that went out in its slot, and isn't counted yet.
+#[derive(Copy, Clone, Debug)]
+struct Uncounted {
+    n: usize,
+    number: u32,
+    /// The buses that were told too late, a bit for each
+    late: u32,
+    /// The next frame was prepared before this one was counted
+    is_put_off: bool,
 }
 
 /// The time of an interrupt.
@@ -202,6 +219,10 @@ pub struct SlotInterrupt<
     start: SlotStart,
     servo: Servo,
     next: Option<Next>,
+    /// With [CanHold::ARMS_SLOTS] only: the next frame is prepared before the last one is counted
+    uncounted: Option<Uncounted>,
+    /// How long the counts of the last frame took, in µs
+    counts_take: u64,
     /// The frame of `next`
     data: [u8; FD_FRAME_LEN],
 }
@@ -220,8 +241,10 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
             due: Instant::from_micros(0),
             lead: LEAD_DEFAULT,
             start: SlotStart::AT_SLOT,
-            servo: Servo::new(SlotStart::AT_SLOT),
+            servo: Servo::new(SlotStart::AT_SLOT, C::ARMED_AHEAD),
             next: None,
+            uncounted: None,
+            counts_take: COUNTS_TAKE,
             data: [0; FD_FRAME_LEN],
         }
     }
@@ -242,8 +265,9 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
     /// Runs the interrupt before each slot and waits in it for the time to start the frame, so that neither the way into
     /// the interrupt nor what delays it a little moves the frame. Without this call it is [SlotStart::AT_SLOT].
     ///
-    /// Where the driver has hardware that starts a frame ([CanHold::arm_slot]), it does so `start_ahead` before the slot.
-    /// The interrupt then comes after that and doesn't wait. `wake_ahead` is for the frames that the hardware can't take.
+    /// Where the driver has hardware that starts a frame ([CanHold::arm_slot]), that does so [CanHold::ARMED_AHEAD] before
+    /// the slot. The interrupt then comes after it and doesn't wait. Both values are for the frames that the hardware
+    /// doesn't take.
     ///
     /// Measure both values on the chip: first with a `start_ahead` of 0, where the smallest distance of a frame from its
     /// slot is the `start_ahead` to take. The wait holds up all interrupts that are not more urgent.
@@ -258,7 +282,7 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
             "a frame starts after its interrupt came"
         );
         self.start = start;
-        self.servo = Servo::new(start);
+        self.servo = Servo::new(start, C::ARMED_AHEAD);
         self
     }
 
@@ -274,16 +298,21 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
         let is_due = |next: &Next| {
             now.as_micros() + EARLY as u64 >= next.wake.as_micros() && now < next.until
         };
-        if let Some(next) = self.next.filter(is_due) {
+        if let Some(next) = self.next.filter(is_due)
+            && !self.arms_now(&next, now)
+        {
             let is_armed = next.is_armed::<C>();
+            let mut told = None;
+            if C::ARMS_SLOTS && next.arming == Arming::Later {
+                // asking the driver took some time
+                now = self.timer.now();
+            }
             if waits && !is_armed {
                 let from = before(next.at, self.servo.ahead::<C>(self.start));
-                if matches!(next.filled, Filled::Frame { .. }) {
-                    self.servo.sends(next.n, from, now);
-                }
+                told = Some((from, now <= from));
                 self.timer.wait_until(from);
             }
-            self.send(&next);
+            self.send(&next, told);
             if let Some(cycle) = &mut self.cycle {
                 cycle.sent = Some(next.step);
             }
@@ -291,8 +320,9 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
                 now = self.timer.now();
             }
         }
-        let wait = self.run(now).get().min(T::WAIT_MAX.get());
-        self.due = after(now, wait.into());
+        let wait = self.run(now).get();
+        self.count_in_time(after(now, wait.into()));
+        self.due = after(now, wait.min(T::WAIT_MAX.get()).into());
         // after the block nobody sends it any more
         let is_ahead = |next: &Next| (waits || next.is_armed::<C>()) && now < next.until;
         if let Some(next) = self.next.filter(is_ahead) {
@@ -348,6 +378,7 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
                     cycle.done = Some(step);
                 }
                 None => {
+                    self.count_last();
                     schedule.count_cycle(&mut self.can);
                     let start = cycle.start + u64::from(every);
                     let sending = schedule.begin(start, reading.as_ref());
@@ -406,6 +437,7 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
             // too late for the whole block
             order::HOLD => schedule.skip(|_, _| true),
             order::CLOSE => {
+                self.count_last();
                 if cycle.is_held {
                     self.can.close();
                     self.can.release();
@@ -430,8 +462,9 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
                         self.prepare(n, step, now);
                     }
                 } else if let Some(next) = self.next.filter(|_| is_open) {
-                    self.send(&next);
+                    self.send(&next, None);
                 } else if !self.end_armed() {
+                    self.count_last();
                     schedule.skip(|_, own| own == n);
                 }
             }
@@ -453,8 +486,13 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
 
     /// Fills the frame of own slot `n` and gives it to the driver, which doesn't send it yet.
     fn prepare(&mut self, n: usize, step: Step, now: Now<'_>) {
-        // the last slot is over, and the next one is some time away
-        self.servo.look(&mut self.can, self.start, self.schedule);
+        if let Some(last) = &mut self.uncounted {
+            // close behind the last slot: this frame has to be ready before anything else
+            last.is_put_off = true;
+        } else {
+            // the last slot is over, and the next one is some time away
+            self.servo.look(&mut self.can, self.start, self.schedule);
+        }
         // zeros behind the value go out too
         self.data = [0; FD_FRAME_LEN];
         let late = Micros::new(now.offset.saturating_sub(step.at));
@@ -477,7 +515,8 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
             wake: before(at, wake_ahead),
             until: now.own_time(self.schedule.table.close.get()),
             filled,
-            armed: None,
+            hardware: before(at, self.servo.armed_ahead::<C>()),
+            arming: Arming::Never,
         });
         if let Filled::Frame { id, len, .. } = filled
             && let Some(data) = self.data.get(..len)
@@ -491,22 +530,35 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
 
     /// Has the hardware start the frame that was prepared, where the driver can.
     fn arm(&mut self) {
-        let from = self.servo.ahead::<C>(self.start);
         if C::ARMS_SLOTS
             && let Some(next) = &mut self.next
         {
-            let from = before(next.at, from);
-            if self.can.arm_slot(from) {
-                next.armed = Some(from);
-                next.wake = after(from, ARMED_WAKE);
+            next.arming = self.can.arm_slot(next.hardware);
+            if next.arming == Arming::Armed {
+                next.wake = after(next.hardware, ARMED_WAKE);
             }
         }
+    }
+
+    /// Whether the hardware starts the frame of `next` after all, which another frame kept from being armed. Its interrupt
+    /// came to start it: with less than half of `wake_ahead` left, it does.
+    fn arms_now(&mut self, next: &Next, now: Instant) -> bool {
+        if !C::ARMS_SLOTS || next.arming != Arming::Later {
+            return false;
+        }
+        let half = u64::from(self.start.wake_ahead.get() / 2);
+        if after(now, half) >= next.hardware {
+            return false;
+        }
+        self.arm();
+        self.next.is_some_and(|next| next.is_armed::<C>())
     }
 
     /// Forgets the next slot, whose frame may not go out any more. Whether the hardware had started it: it is counted as
     /// sent then.
     fn end_armed(&mut self) -> bool {
-        let Some(next) = self.next.take().filter(Next::is_armed::<C>) else {
+        // on several buses, the hardware of one may have started it when the others have none
+        let Some(next) = self.next.take().filter(|_| C::ARMS_SLOTS) else {
             return false;
         };
         let Filled::Frame { number, .. } = next.filled else {
@@ -514,13 +566,15 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
         };
         let is_started = self.can.is_slot_started();
         if is_started {
-            self.count(next.n, number, 0);
+            self.count_last();
+            self.count(next.n, number, 0, false);
         }
         is_started
     }
 
-    /// The slot of `next` begins: sends its frame first, then counts.
-    fn send(&mut self, next: &Next) {
+    /// The slot of `next` begins: sends its frame first, then counts. `told` is when the driver was to be told, and
+    /// whether the interrupt was there by then. `None` when nobody waited for that time.
+    fn send(&mut self, next: &Next, told: Option<(Instant, bool)>) {
         let schedule = self.schedule;
         let (id, len, number) = match next.filled {
             Filled::Frame { id, len, number } if schedule.may_start() => (id, len, number),
@@ -543,32 +597,84 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
         };
         let mark = Servo::mark::<C>(self.start, next.n);
         let in_time = after(next.at, LATE_START.get().into());
-        let (timer, mut late, mut by_hand) = (&mut self.timer, 0, None);
+        let (timer, mut late, mut by_hand) = (&mut self.timer, 0, 0);
         // the time is read right after each request: what follows it delays no frame
         let started = |bus: usize| {
             let now = timer.now();
             late |= u32::from(now > in_time) << bus;
-            by_hand = Some(now);
+            by_hand |= 1 << bus;
         };
         self.can
             .start_slot_on_each(TxFrame { id, data, mark }, started);
-        if C::ARMS_SLOTS
-            && let Some(from) = next.armed
-        {
-            // on every bus in time, or none of the stamps says how long a start takes
-            self.servo.sends(next.n, from, by_hand.unwrap_or(from));
+        if C::ARMS_SLOTS {
+            // one that the hardware should have started says nothing of how long the CPU takes
+            let was_armed = next.is_armed::<C>().then_some((next.hardware, false));
+            if let Some(told) = told.or(was_armed) {
+                self.servo.sends(next.n, told, next.hardware, by_hand);
+            }
+            self.count_last();
+            self.uncounted = Some(Uncounted {
+                n: next.n,
+                number,
+                late,
+                is_put_off: false,
+            });
+        } else {
+            if let Some(told) = told {
+                self.servo.sends(next.n, told, told.0, u32::MAX);
+            }
+            self.count(next.n, number, late, false);
+            self.finish();
         }
-        self.count(next.n, number, late);
+    }
+
+    /// Counts the last frame, unless the CPU has something to do for the next one soon: that comes first then. `due` is
+    /// when the next step is.
+    fn count_in_time(&mut self, due: Instant) {
+        if !C::ARMS_SLOTS || self.uncounted.is_none() {
+            return;
+        }
+        let due = match &self.next {
+            // the hardware starts it, whatever is done here
+            Some(next) if next.is_armed::<C>() => None,
+            Some(next) => Some(next.wake.min(due)),
+            None => Some(due),
+        };
+        let done = after(self.timer.now(), self.counts_take);
+        if due.is_none_or(|due| done <= due) {
+            self.count_last();
+        }
+    }
+
+    /// Counts the last frame, if that wasn't done. It has to be before the counts of the next one and of the block.
+    fn count_last(&mut self) {
+        if !C::ARMS_SLOTS {
+            return;
+        }
+        let Some(last) = self.uncounted.take() else {
+            return;
+        };
+        let from = self.timer.now().as_micros();
+        self.count(last.n, last.number, last.late, last.is_put_off);
+        if last.is_put_off {
+            self.servo.look(&mut self.can, self.start, self.schedule);
+        }
         self.finish();
+        self.counts_take = self.timer.now().as_micros().saturating_sub(from);
     }
 
     /// The frame of own slot `n` is on its way with the value `number`, too late on each bus whose bit is set in `late`.
-    fn count(&mut self, n: usize, number: u32, late: u32) {
+    /// `is_put_off` when that was a while ago.
+    fn count(&mut self, n: usize, number: u32, late: u32, is_put_off: bool) {
         let schedule = self.schedule;
         schedule.count_sent(n, number, late);
         // a stop before it, then the slot, then what became of it
-        schedule.count_stops(&mut self.can);
+        let has_stop = schedule.count_stops(&mut self.can);
         schedule.count_given(n);
+        if has_stop && is_put_off {
+            // or it came after the slot, and may delay the next one
+            schedule.count_stop_before();
+        }
         schedule.count_slots(&mut self.can);
     }
 
@@ -579,6 +685,7 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
     fn leave(&mut self, cycle: Cycle, now: Instant) {
         let armed = self.next.map(|next| next.step);
         let started = armed.filter(|_| self.end_armed());
+        self.count_last();
         // a period from now on is after the end of the cycle
         let every = u64::from(self.schedule.every().get());
         self.schedule.leave(after(now, every));
@@ -603,7 +710,7 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
 impl Next {
     /// Whether the driver's hardware starts it.
     const fn is_armed<C: CanHold>(&self) -> bool {
-        C::ARMS_SLOTS && self.armed.is_some()
+        C::ARMS_SLOTS && matches!(self.arming, Arming::Armed)
     }
 }
 

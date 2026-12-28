@@ -93,7 +93,7 @@ const AT: Instant = Instant::from_micros(1000);
 const ACCESSES: u32 = 40;
 
 impl<A: Age, const STOP_BUFFER: bool> Node<A, STOP_BUFFER> {
-    fn arm_slot(&mut self) -> bool {
+    fn arm_slot(&mut self) -> Arming {
         self.held.arm_slot(Some(&mut self.can), AT).0
     }
 
@@ -127,7 +127,7 @@ fn armed<const STOP_BUFFER: bool>(answers: Answers) -> Node<NoAge, STOP_BUFFER> 
     assert!(node.try_send(A), "room");
     node.hold();
     node.prepare_slot();
-    assert!(node.arm_slot(), "it is prepared");
+    assert_eq!(node.arm_slot(), Arming::Armed, "it is prepared");
     assert_eq!(node.can.hardware.at, Some(AT));
     node
 }
@@ -172,11 +172,11 @@ fn the_interrupt_starts_what_the_hardware_did_not() {
 fn without_hardware_the_frame_stays_prepared() {
     let mut node = node(ANSWERS[0]);
     node.can.hardware.is_missing = true;
-    assert!(!node.arm_slot(), "outside a block");
+    assert_eq!(node.arm_slot(), Arming::Never, "outside a block");
     node.hold();
-    assert!(!node.arm_slot(), "nothing is prepared");
+    assert_eq!(node.arm_slot(), Arming::Never, "nothing is prepared");
     node.prepare_slot();
-    assert!(!node.arm_slot(), "no hardware");
+    assert_eq!(node.arm_slot(), Arming::Never, "no hardware");
     let copies = node.can.copies.get();
     assert!(node.start_slot(), "it was prepared");
     assert_eq!(node.can.copies.get(), copies, "and still is");
@@ -302,7 +302,7 @@ fn a_start_does_not_hide_the_end_of_another_frame() {
         node.send_slot();
         assert!(node.can.start(), "the first slot");
         node.prepare_slot();
-        assert!(node.arm_slot(), "behind the one on the wire");
+        assert_eq!(node.arm_slot(), Arming::Armed, "behind the one on the wire");
         node.can.end(true);
         node.can.hardware.writes_in.set(Some(moment));
         node.on_change();
@@ -322,10 +322,47 @@ fn beside_a_buffer_for_the_stop_only_an_empty_fifo_is_armed() {
     node.hold();
     assert!(node.send_stop(), "kept");
     node.prepare_slot();
-    assert!(!node.arm_slot(), "the stop is open");
+    assert_eq!(node.arm_slot(), Arming::Later, "the stop is open");
     node.send_all();
     node.go_on();
-    assert!(node.arm_slot(), "it was sent");
+    assert!(node.can.hardware.is_running.get(), "by the driver itself");
+    assert_eq!(node.arm_slot(), Arming::Armed, "it was sent");
+}
+
+/// Two slots of a node, the second one prepared while the first is on the wire. With a buffer for the stop, the end of
+/// the first one arms it, without anybody asking again.
+#[test]
+fn the_end_of_a_slot_arms_the_next_one() {
+    fn check<const STOP_BUFFER: bool>() {
+        for answers in ANSWERS {
+            let mut node = Node::<NoAge, STOP_BUFFER>::new(answers, Hold::new());
+            node.hold();
+            node.prepare_slot();
+            assert_eq!(node.arm_slot(), Arming::Armed, "the first slot");
+            assert!(node.can.hardware.write(), "at its time");
+            assert!(node.can.start(), "on the wire");
+            assert!(node.slot_interrupt(), "the hardware started it");
+            node.prepare_slot();
+            let expected = if STOP_BUFFER {
+                Arming::Later
+            } else {
+                Arming::Armed
+            };
+            assert_eq!(node.arm_slot(), expected, "ES0491 2.22.2");
+            assert_eq!(node.can.hardware.is_running.get(), !STOP_BUFFER);
+            node.end();
+            node.go_on();
+            assert!(node.can.hardware.write(), "the second one is armed");
+            assert!(node.can.start(), "on the wire");
+            assert!(node.slot_interrupt(), "the hardware started it too");
+            node.end();
+            node.send_all();
+            assert_eq!(node.can.sent, [SLOT, id(6, 1)]);
+            assert_eq!(node.slot_counts(), [2, 0]);
+        }
+    }
+    check::<false>();
+    check::<true>();
 }
 
 /// The driver stops the hardware by itself at a bus-off. The interrupt of the slot then finds a frame that waits.

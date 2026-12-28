@@ -406,8 +406,8 @@ mod tests {
         let args = |rate: &str, limit| BudgetArgs {
             path: path.clone(),
             name: None,
-            syncs: vec![("step".to_owned(), Rate::new(500_000))],
-            writes: vec![("joint.torque".to_owned(), Rate::new(500_000))],
+            syncs: vec![("step".to_owned(), Rate::new(400_000))],
+            writes: vec![("joint.torque".to_owned(), Rate::new(400_000))],
             timed: vec!["step".to_owned()],
             publishes: Vec::new(),
             nodes: Vec::new(),
@@ -420,7 +420,7 @@ mod tests {
         };
         // also with the limits and the sensors not counted
         assert!(budget(args("1M", 70)).unwrap().passed);
-        // 2500 writes of about 130 bits and 500 syncs are more than a bus at 125 kbit/s carries
+        // 2000 writes, 400 syncs and the schedule's 1400 publications are more than a bus at 125 kbit/s carries
         assert!(!budget(args("125k", 100)).unwrap().passed);
     }
 }

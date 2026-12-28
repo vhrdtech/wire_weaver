@@ -54,6 +54,10 @@ The interrupt gives a slot's frame to the controller 300 µs before the slot, an
 time it takes to fill a frame therefore doesn't delay the slot. `SlotInterrupt::with_lead` sets another lead. It has to be
 longer than everything that can delay the interrupt, and the time to prepare the frame on all buses.
 
+`SlotInterrupt::with_start` makes the slots more exact. The interrupt then comes a little before each slot, by
+`wake_ahead`, and waits in it for the moment to start the frame, which is `start_ahead` before the slot. Measure
+`start_ahead` on your chip: run with 0 first, and take the smallest distance between a frame and its slot.
+
 A value that you set after the preparation goes out in the next cycle. `Slot::before` therefore counts from the
 preparation, and the node judges the age of a value at that moment. A value on the bus is older by the lead.
 
@@ -157,11 +161,34 @@ of others. Build all boards from the same bus API.
 ## How exact a slot is
 
 On a bus where every node keeps to the schedule, a slot's frame starts at most 20 µs before and 52 µs after its time in the
-table: 20 µs of clock error, and 32 µs for a late interrupt. These are design limits. No figure is measured on an STM32
-yet. The `late` count includes the time to start the frame on every bus. A frame that is sent again after an error can delay the slots
+table: 20 µs of clock error, and 32 µs for a late interrupt. These are design limits. A
+[stop](can_stop.md) that goes out in a block delays the slots after it on top of them. The `late` count includes the time to start the frame on every bus. A frame that is sent again after an error can delay the slots
 behind it in the same block. A node without the schedule keeps to no hold, and neither does one that doesn't use its slots
 at the moment. One of its frames may be on the wire when a slot starts: at 500 kbit/s and 2 Mbit/s that is up to 452 µs
 more.
+
+## Measured on boards
+
+Two boards, an STM32G0B1 at 64 MHz and an STM32H725 at 128 MHz, ran a schedule on one bus at 500 kbit/s and 2 Mbit/s,
+with the bus full. With `with_start`, `wake_ahead` was 40 µs, and `start_ahead` was 12 µs on the STM32G0B1 and 7 µs on
+the STM32H725. The table gives how long after their time the slots started:
+
+| Board | With `with_start` | Without it |
+|---|---|---|
+| STM32G0B1 | 0 to 4 µs for 94 % of the slots | 12 to 15 µs |
+| STM32H725 | 0 to 4 µs for 99 % of the slots | 7 to 11 µs |
+
+The other slots with `with_start` started up to 0.5 ms late, behind a frame or a stop that was on the bus.
+
+A stop reached the function of the other board after these times, which include the 147 µs of the stop's frame at
+500 kbit/s and 2 Mbit/s:
+
+| Board | 500 kbit/s and 2 Mbit/s | 1 Mbit/s and 4 Mbit/s |
+|---|---|---|
+| STM32G0B1 | 171 to 225 µs | 95 to 149 µs |
+| STM32H725 | 165 to 214 µs | 89 to 130 µs |
+
+After a short of the bus for 20 to 80 ms, the slots were back within 9 to 39 ms.
 
 ## Limits
 
@@ -170,6 +197,5 @@ more.
 * A `Schedule` has room for 4 slots unless the firmware names more, up to 64.
 * On STM32G0 and STM32H7, `wire_weaver_can_mcan` has the hold (feature `hold`) and the slot timer (feature
   `slot-timer`). A test on both chips showed that the TX FIFO is empty at most 4 µs after the last cancelled frame ended,
-  and that a cancellation during bus-off ends within 6 µs. The hold and the timer themselves have not run on a board yet,
-  so slots are tested on the simulated bus only.
+  and that a cancellation during bus-off ends within 6 µs.
 * A schedule is not a safety guarantee: a broken bus carries no slot.

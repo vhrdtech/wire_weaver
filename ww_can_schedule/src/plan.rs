@@ -3,7 +3,7 @@ use core::fmt;
 use exact_units::{Bytes, Micros};
 
 use crate::frame_time::worst_case;
-use crate::message::frame_len;
+use crate::message::{SYNC_LEN, frame_len};
 use crate::{BitRates, GroupIndex, ItemIndex, MemberIndex, ScheduleTable, ScheduledItem, Slot};
 
 /// How far the clock of a node may be off while it sends in slots. A node with a worse clock publishes as without one.
@@ -53,11 +53,11 @@ pub const ITEMS_MAX: usize = 255;
 ///
 /// assert_eq!(TABLE.slots.len(), 12);
 /// // the hold, then a slot of 241 µs for each node
-/// assert_eq!(TABLE.slots[1].start, Micros::new(472 + 241));
+/// assert_eq!(TABLE.slots[1].start, Micros::new(661 + 241));
 /// ```
 ///
 /// A plan that [Plan::check] refuses does not compile in a `const`. Twelve slots of 241 µs, the hold and the reserve
-/// need 3816 µs, so this one is refused:
+/// need 4005 µs, so this one is refused:
 ///
 /// ```compile_fail,E0080
 /// use ww_can_schedule::{BitRate, BitRates, Plan, ScheduledItem, GroupIndex, ResourceId, Slot};
@@ -265,6 +265,14 @@ const fn frame_micros(len: usize, rates: BitRates) -> u64 {
     worst_case(true, len, rates).get().div_ceil(1_000)
 }
 
+/// The longest time of a time sync's frame.
+pub(crate) const fn sync_micros(rates: BitRates) -> u64 {
+    match frame_len(SYNC_LEN, rates) {
+        Some(len) => frame_micros(len, rates),
+        None => panic!("a time sync fits into one frame"),
+    }
+}
+
 const fn slot_micros(frame_len: usize, rates: BitRates) -> u64 {
     frame_micros(frame_len, rates) + LATE_START.get() as u64 + 2 * CLOCK_LIMIT.get() as u64
 }
@@ -325,6 +333,8 @@ impl<'t> Plan<'t> {
             (ERROR_FRAME_BITS as u64 * 1_000_000).div_ceil(rates.nominal.get() as u64);
         // a long foreign frame, or a slot's frame that was damaged at its end and is sent again
         let mut reserve = longest;
+        // a time sync that waits when the hold begins goes out in it, behind the frame on the wire
+        let sync = sync_micros(rates);
         let mut slots = 0;
         let mut i = 0;
         while i < self.items.len() {
@@ -351,7 +361,7 @@ impl<'t> Plan<'t> {
             slots += slot_micros(len, rates) * item.groups as u64 * item.members as u64;
             i += 1;
         }
-        let block_start = longest + CLOCK_LIMIT.get() as u64;
+        let block_start = longest + sync + CLOCK_LIMIT.get() as u64;
         let slots_end = block_start + slots;
         let close = slots_end + reserve;
         let needs = close + longest;

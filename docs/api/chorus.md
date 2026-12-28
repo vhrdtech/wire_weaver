@@ -75,10 +75,10 @@ For the bus above, a cycle has these parts:
 
 | Part    | Length            | Why                                                                          |
 |---------|-------------------|------------------------------------------------------------------------------|
-| Hold    | 472 µs            | the longest ordinary frame, 452 µs, and 20 µs of clock error                 |
+| Hold    | 661 µs            | the longest ordinary frame, 452 µs, a time sync, 189 µs, and 20 µs of clock error |
 | Slots   | 14 × 231 µs       | one for each joint: a frame of 159 µs, 32 µs for a late start, 20 µs of clock error on both sides |
 | Reserve | 452 µs            | a frame that lost its slot to an error can still go out                       |
-| Free    | the rest, 5842 µs | all other messages                                                           |
+| Free    | the rest, 5653 µs | all other messages                                                           |
 
 Each part is counted with the longest time its frames can take, with every stuff bit. The build stops with an error when:
 

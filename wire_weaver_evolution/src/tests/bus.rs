@@ -415,10 +415,10 @@ fn a_schedule_gives_each_member_its_slot() {
         assert_eq!(slots.len(), 15);
         // 8 bytes take 169 µs, a slot 241 µs
         assert!(slots.iter().all(|slot| slot.frame_len.get() == 8));
-        assert_eq!(table.hold().get(), 472);
+        assert_eq!(table.hold().get(), 661);
         let starts = slots.iter().map(|slot| slot.start.get());
-        assert!(starts.eq((0..15).map(|n| 472 + 241 * n)), "{table:?}");
-        assert_eq!(table.slots_end.get(), 472 + 3615);
+        assert!(starts.eq((0..15).map(|n| 661 + 241 * n)), "{table:?}");
+        assert_eq!(table.slots_end.get(), 661 + 3615);
         assert_eq!(table.reserve().get(), 452);
         let used = table.hold().get() + 3615 + table.reserve().get();
         assert_eq!(table.free().get(), 10_000 - used);

@@ -8,7 +8,8 @@
 //! |   hold   | slot | slot | .. |   reserve   |   free: ordinary frames   |
 //! ```
 //!
-//! * **Hold.** No ordinary frame starts. The longest one that started just before is off the bus when the slots begin.
+//! * **Hold.** No ordinary frame starts. The longest one that started just before is off the bus when the slots begin, and
+//!   a time sync that waited behind it too.
 //! * **Slots.** One frame each, without gaps: the longest time of the frame, [LATE_START] and [CLOCK_LIMIT] of two
 //!   neighbours.
 //! * **Reserve.** Room for a frame that was damaged and is sent again, or for a frame of a node without the schedule.

@@ -17,6 +17,8 @@ h7 = ["canzone/h7"]
 redundant = []
 # Waiting frames can be taken back: McanCan::split_held, for a schedule (TR-51), a stop (TR-53) and old values (TR-54)
 hold = ["ww_device/embassy-time"]
+# The timer of a schedule's slots: McanSlotTimer (CBUS-23). The firmware's embassy-stm32 names the chip
+slot-timer = ["dep:embassy-stm32", "dep:ww_si", "ww_device/schedule"]
 # How long each sent frame waited, by priority: McanCan::with_tx_waits (TR-50), for debugging a bus
 tx-waits = ["ww_device/tx-waits"]
 defmt = ["dep:defmt", "canzone/defmt", "embassy-time/defmt", "ww_device/defmt"]
@@ -25,10 +27,12 @@ defmt = ["dep:defmt", "canzone/defmt", "embassy-time/defmt", "ww_device/defmt"]
 # by git without a rev, Cargo.lock pins the commit
 canzone = { version = "0.6.0", git = "https://github.com/romixlab/canzone", default-features = false, features = ["asynchronous"] }
 defmt = { version = "1.0", optional = true }
+embassy-stm32 = { version = "0.6", default-features = false, optional = true }
 embassy-sync = "0.8"
 embassy-time = "0.5"
 heapless = "0.9"
 ww_device.workspace = true
+ww_si = { version = "0.5.0", git = "https://github.com/vhrdtech/ww_base", default-features = false, features = ["time"], optional = true }
 
 [dev-dependencies]
 # the critical section of the host tests

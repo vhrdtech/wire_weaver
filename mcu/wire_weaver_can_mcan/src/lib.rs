@@ -34,6 +34,8 @@
 //!   on the bus, by priority, for debugging a bus. Without the feature it takes no flash and no RAM.
 //! - **Schedules, stops and old values.** With the feature `hold`, `McanCan::split_held` gives a transmit half whose
 //!   waiting frames can be taken back: for a schedule, for a stop that passes them, and when a value is too old.
+//! - **Slots.** With the feature `slot-timer`, `McanSlotTimer` is the timer of a schedule: a channel of the timer that
+//!   the firmware gives it, with the interrupt priorities explained.
 //! - **Changes while running.** [McanCan::reconfigure] takes the controller off the bus for a new node id's filters
 //!   or another bit rate, and back on it.
 //! - **Frames.** Classic or CAN FD, chosen once by [TxFormat]; received frames of both kinds are read.
@@ -45,6 +47,8 @@ mod hold;
 mod received;
 #[cfg(feature = "redundant")]
 mod redundant;
+#[cfg(any(test, feature = "slot-timer"))]
+mod slot_timer;
 mod stamps;
 mod stop;
 #[cfg(feature = "tx-waits")]
@@ -74,6 +78,8 @@ pub use hold::{Buses, HoldAge, McanHeldTx, McanHold};
 pub use received::RxQueue;
 #[cfg(feature = "redundant")]
 pub use redundant::McanRedundantTx;
+#[cfg(feature = "slot-timer")]
+pub use slot_timer::McanSlotTimer;
 pub use stop::{REPEAT_WINDOW, Stop, StopReceiver, set_filters_with_stop};
 #[cfg(feature = "tx-waits")]
 pub use waits::TxWaits;

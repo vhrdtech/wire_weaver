@@ -1,0 +1,175 @@
+//! The timer of a schedule's slots (CBUS-23): a channel of a general purpose timer of the STM32, [McanSlotTimer].
+
+#[cfg(feature = "slot-timer")]
+pub use hardware::McanSlotTimer;
+
+use ww_device::Instant;
+
+/// The longest wait of the 16-bit counter at 1 MHz: less than half of its 65.5 ms, so that it is never passed twice.
+const WAIT_MAX_US: u32 = 30_000;
+
+/// With less left than this, the interrupt is raised by software: the counter may pass the compare value before it is
+/// written. Up to 2 µs early do no harm to a `SlotInterrupt`.
+///
+/// This also keeps out of ES0548 Rev 4, 2.8.2 (STM32G0B1) and ES0491 Rev 9, 2.14.2 (STM32H72x/73x), "Consecutive compare
+/// event missed in specific conditions": "if such matches occur in two consecutive counter clock cycles (as consequence
+/// of the CCR value change between the two cycles), the second compare event is missed". A new compare value is more
+/// than 2 counter cycles away from the old match.
+const SOON_US: u64 = 2;
+
+/// The compare value for a wake-up at `at`, when the counter reads `counter` at `now`. `None` when that is now or over.
+fn compare_value(now: Instant, counter: u16, at: Instant) -> Option<u16> {
+    let left = at.as_micros().saturating_sub(now.as_micros());
+    if left <= SOON_US {
+        return None;
+    }
+    let wait = left.min(WAIT_MAX_US.into()) as u16; // at most `WAIT_MAX_US`
+    Some(counter.wrapping_add(wait))
+}
+
+#[cfg(feature = "slot-timer")]
+mod hardware {
+    use embassy_stm32::Peri;
+    use embassy_stm32::time::Hertz;
+    use embassy_stm32::timer::low_level::Timer;
+    use embassy_stm32::timer::{Channel, GeneralInstance4Channel};
+    use ww_device::Instant;
+    use ww_device::can::schedule::SlotTimer;
+    use ww_si::Micros;
+
+    use super::{WAIT_MAX_US, compare_value};
+    use crate::Counter;
+
+    /// The [SlotTimer] of a schedule: one channel of a general purpose timer that counts microseconds.
+    ///
+    /// Take TIM3, on the STM32G0B1 and on the STM32H725. The same counter then gives the CAN controller its timestamps
+    /// ([McanCan::with_timestamps](crate::McanCan::with_timestamps)), so one timer does both. The other channels stay free
+    /// for other uses that take the counter as it is, and embassy's time driver needs another timer.
+    ///
+    /// # Setup
+    ///
+    /// 1. Make it with [new](Self::new), which starts the counter, and keep it: when it is dropped, the timer stops.
+    /// 2. Give it to `Schedule::interrupt` and put the `SlotInterrupt` where the vector finds it.
+    /// 3. Call `SlotInterrupt::on_interrupt` once from the start code, and from the timer's vector: `TIM3_TIM4` on the
+    ///    STM32G0B1, which TIM4 shares, `TIM3` on the STM32H725. It clears the channel's flag.
+    /// 4. Set the priorities, then unmask the vector.
+    ///
+    /// # Interrupt priority
+    ///
+    /// | Interrupt | Priority | Why |
+    /// |---|---|---|
+    /// | Line 1 of the FDCAN with a `StopReceiver` | The highest | A stop waits for nothing |
+    /// | This timer | The next one | A slot goes out late by as long as another interrupt keeps it |
+    /// | Line 0 of the FDCAN | The same or lower | It moves up to a FIFO of received frames at a time |
+    /// | embassy's time driver and all others | Lower | They only wake tasks |
+    ///
+    /// The Cortex-M0+ of the G0 has 4 priorities, so P0, P1, P2 and P3 fit exactly. On the G0 `TIM16_FDCAN_IT0` is line 0
+    /// and `TIM17_FDCAN_IT1` is line 1, of both controllers. At one priority the interrupts don't interrupt each other,
+    /// and a slot waits until the CAN handler returns.
+    ///
+    /// The steps of the schedule run in a critical section each, as does every access of the driver to its controller. A
+    /// critical section anywhere in the firmware delays all of these interrupts, whatever their priority: keep them
+    /// shorter than the guard time between slots.
+    pub struct McanSlotTimer<'d, T: GeneralInstance4Channel> {
+        timer: Timer<'d, T>,
+        channel: Channel,
+        clock: Counter,
+    }
+
+    impl<'d, T: GeneralInstance4Channel> McanSlotTimer<'d, T> {
+        /// Starts `timer` at 1 MHz over 16 bits, and enables the interrupt of `channel`.
+        ///
+        /// `clock` reads the server's clock and the counter of `timer` together, in one critical section: the function
+        /// that [McanCan::with_timestamps](crate::McanCan::with_timestamps) takes.
+        ///
+        /// # Panics
+        ///
+        /// The clock of the timer isn't a multiple of 1 MHz up to 65 536 MHz.
+        pub fn new(timer: Peri<'d, T>, channel: Channel, clock: fn() -> (Instant, u16)) -> Self {
+            let mut timer = Timer::new(timer);
+            let tick = Hertz::mhz(1);
+            assert!(
+                timer.get_clock_frequency().0.is_multiple_of(tick.0),
+                "whole microseconds"
+            );
+            timer.set_tick_freq(tick);
+            timer.set_max_compare_value(u16::MAX.into());
+            timer.enable_input_interrupt(channel, true);
+            timer.start();
+            McanSlotTimer {
+                timer,
+                channel,
+                clock,
+            }
+        }
+
+        /// The other flags stay: writing 1 to them does nothing. A read and a write would lose one that is set in between.
+        fn clear_flag(&self) {
+            self.timer.regs_gp16().sr().write(|flags| {
+                flags.0 = !0;
+                flags.set_ccif(self.channel.index(), false);
+            });
+        }
+
+        /// Raises the interrupt of the channel by software.
+        fn raise(&self) {
+            let events = self.timer.regs_gp16().egr();
+            events.write(|events| events.set_ccg(self.channel.index(), true));
+        }
+    }
+
+    impl<T: GeneralInstance4Channel> SlotTimer for McanSlotTimer<'_, T> {
+        const WAIT_MAX: Micros<u32> = Micros::new(WAIT_MAX_US);
+
+        fn now(&mut self) -> Instant {
+            (self.clock)().0
+        }
+
+        fn wake_at(&mut self, at: Instant) {
+            let (now, counter) = (self.clock)();
+            if let Some(value) = compare_value(now, counter, at) {
+                self.timer.set_compare_value(self.channel, value.into());
+                self.clear_flag();
+                // a more urgent interrupt may have come in between, and the match may be over
+                let (now, counter) = (self.clock)();
+                if compare_value(now, counter, at).is_some() {
+                    return;
+                }
+            } else {
+                self.clear_flag();
+            }
+            self.raise();
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const NOW: Instant = Instant::from_micros(1_000_000);
+
+    fn after(micros: u64) -> Instant {
+        Instant::from_micros(NOW.as_micros() + micros)
+    }
+
+    #[test]
+    fn the_counter_matches_when_the_wait_is_over() {
+        assert_eq!(compare_value(NOW, 500, after(100)), Some(600));
+        assert_eq!(compare_value(NOW, 65_500, after(100)), Some(64), "wrapped");
+    }
+
+    #[test]
+    fn a_wake_up_that_is_due_is_raised_at_once() {
+        assert_eq!(compare_value(NOW, 500, NOW), None);
+        assert_eq!(compare_value(NOW, 500, after(SOON_US)), None, "too close");
+        assert_eq!(compare_value(NOW, 500, after(SOON_US + 1)), Some(503));
+        assert_eq!(compare_value(after(9), 500, NOW), None, "over");
+    }
+
+    #[test]
+    fn a_wait_ends_before_the_counter_comes_round() {
+        let latest = compare_value(NOW, 0, after(1_000_000));
+        assert_eq!(latest, Some(WAIT_MAX_US as u16));
+    }
+}

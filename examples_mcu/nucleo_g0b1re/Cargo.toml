@@ -59,6 +59,8 @@ rtt_target = ["dep:rtt-target", "ww_device/rtt"]
 usb = ["dep:embassy-usb", "dep:wire_weaver_usb_embassy"]
 # the blinky device over CAN on B129A's FDCAN1, for the can_blinky bin
 can = ["dep:canzone", "dep:wire_weaver_can_mcan", "dep:ww_tap"]
+# the can bin switches its LED off in an interrupt when a frame of priority 7 arrives (docs/transport/can_stop.md)
+can_stop = ["can"]
 # the thermometer example device (examples/thermometer_device) on the chip's temperature sensor, for the thermometer bin
 thermometer = ["usb", "dep:thermometer_api", "dep:thermometer_device"]
 # settings_api::SettingsDemo kept in flash through ww_settings, for the settings bin

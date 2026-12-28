@@ -18,6 +18,10 @@ run-b129a-usb_blinky *args:
 run-b129a-can_blinky *args:
     cargo run --bin nucleo-g0b1re-can-blinky --no-default-features --features "b129a_cannify,defmt_rtt,can" {{args}}
 
+# can_blinky with a stop that switches the LED off in an interrupt
+run-b129a-can_stop *args:
+    cargo run --bin nucleo-g0b1re-can-blinky --no-default-features --features "b129a_cannify,defmt_rtt,can_stop" {{args}}
+
 run-nucleo-ww_rtt *args:
     cargo run --bin nucleo-g0b1re-ww-rtt --no-default-features --features "nucleo_g0b1re,rtt_target" {{args}}
 

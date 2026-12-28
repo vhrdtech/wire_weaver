@@ -11,8 +11,7 @@ use ww_si::Micros;
 // --8<-- [start:statics]
 static CLOCK: SlotClock = SlotClock::new();
 static ANGLE: Slot<Angle> = Slot::new(JointBoard::SLOT_JOINT_ANGLE);
-pub static SCHEDULE: Schedule =
-    Schedule::new(JointBoard::CHORUS_SCHEDULE, &CLOCK, &[&ANGLE]);
+pub static SCHEDULE: Schedule = Schedule::new(JointBoard::CHORUS_SCHEDULE, &CLOCK, &[&ANGLE]);
 // --8<-- [end:statics]
 
 // --8<-- [start:values]

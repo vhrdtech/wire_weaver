@@ -114,6 +114,35 @@ mod plain_api {
     );
 }
 
+/// Gives `$server` to the link: its requests go to the generated code.
+macro_rules! backend {
+    ($server:ty, $gid:ident) => {
+        impl wire_weaver::WireWeaverAsyncApiBackend for $server {
+            type Medium = ();
+            type Lock = wire_weaver::CriticalSectionRawMutex;
+
+            async fn process_bytes<'a>(
+                &mut self,
+                origin: &wire_weaver::CallContext,
+                out: &mut EventQueue<'_, Self::Lock>,
+                medium: (),
+                data: &[u8],
+                scratch: &'a mut [u8],
+            ) -> Result<&'a [u8], ShrinkWrapError> {
+                self.process_request_from(origin, data, scratch, out, medium)
+                    .await
+            }
+
+            fn version(&self) -> wire_weaver::ww_version::FullVersion<'_> {
+                can_schedule_tools_api::$gid
+            }
+        }
+    };
+}
+
+backend!(Scheduled, SCHEDULED_NODE_FULL_GID);
+backend!(Plain, PLAIN_NODE_FULL_GID);
+
 /// Serves node `$id` on `$bus` with the API `$api` for ever.
 macro_rules! serve {
     ($bus:expr, $id:expr, $api:ident, $gid:ident, $wire:ident, $backend:expr) => {{
@@ -176,12 +205,26 @@ macro_rules! serve {
 
 pub async fn serve_scheduled(bus: Bus, id: u8, backend: Scheduled) {
     use scheduled_api as api;
-    serve!(bus, id, api, SCHEDULED_NODE_FULL_GID, SCHEDULED_NODE_WIRE_VERSION, backend)
+    serve!(
+        bus,
+        id,
+        api,
+        SCHEDULED_NODE_FULL_GID,
+        SCHEDULED_NODE_WIRE_VERSION,
+        backend
+    )
 }
 
 pub async fn serve_plain(bus: Bus, id: u8) {
     use plain_api as api;
-    serve!(bus, id, api, PLAIN_NODE_FULL_GID, PLAIN_NODE_WIRE_VERSION, Plain)
+    serve!(
+        bus,
+        id,
+        api,
+        PLAIN_NODE_FULL_GID,
+        PLAIN_NODE_WIRE_VERSION,
+        Plain
+    )
 }
 
 /// The sending state of a node whose clock does not have the time of the bus.

@@ -28,7 +28,7 @@
 
 #[cfg(feature = "model")]
 extern crate alloc;
-#[cfg(feature = "std")]
+#[cfg(any(feature = "std", test))]
 extern crate std;
 
 mod fmt;

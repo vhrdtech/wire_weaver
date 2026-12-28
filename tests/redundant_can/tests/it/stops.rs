@@ -58,7 +58,7 @@ fn stop<const BUSES: usize>(mut can: &Can<BUSES>, number: u8) -> bool {
         head: CanHeadBits::default(),
         packed: true,
         destination: ALL,
-        source: CanNodeId::new(1).unwrap(),
+        source: 1,
         count: 0,
     };
     can.send_stop(TxFrame {

@@ -13,6 +13,7 @@
 
 ### Features
 
+- `CopySender::follow` and `take_stuck`: the steps of a look, for queues that are locked one at a time (TR-49).
 - `CopyMatcher::is_ahead`, `take_beside`, `all_read` and `CopyFrame::rank`: read buses whose queues are far apart (TR-49).
 - `CopySender::given_up`: the firmware dropped the frames that waited on a bus (CBUS-23).
 - `CopySender::dropped` and `emptied`: a frame too old to send, dropped before or after it was queued (TR-54).

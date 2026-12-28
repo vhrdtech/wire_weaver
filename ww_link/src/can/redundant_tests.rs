@@ -345,6 +345,22 @@ fn frames_that_are_given_up_show_nothing_of_a_bus() {
     assert!(!queues.sender.health()[1].works, "another trial");
 }
 
+/// One look may come between two steps of another one, which goes by an earlier time then.
+#[test]
+fn a_look_within_another_one_changes_nothing() {
+    let mut queues = Queues::<2>::new();
+    assert_eq!(queues.send(), [Offer::Queue; 2]);
+    queues.states[0].waiting = 0;
+    let [first, second] = queues.states;
+    let start = us(queues.now);
+    queues.sender.follow(0, start, first);
+    assert_eq!(queues.look(100), [false; 2]);
+    queues.sender.follow(1, start, second);
+    assert!(!queues.sender.take_stuck(1, start), "in its window");
+    assert_eq!(queues.look(1900), [false; 2]);
+    assert_eq!(queues.look(100), [false, true]);
+}
+
 #[test]
 fn a_stuck_bus_loses_its_frames_a_window_after_the_other_sent_them() {
     let mut queues = Queues::<2>::new();

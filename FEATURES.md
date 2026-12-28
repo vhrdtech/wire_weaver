@@ -1882,8 +1882,8 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
 - ✅ **TR-45 Receive queue of the FDCAN driver** — The interrupt of `wire_weaver_can_mcan` moves received frames from the
   controller into an `RxQueue`, a `static` whose size the firmware chooses, so a server that sends or runs a handler
   loses none. Slots and the time sync have 8 places of their own there, which ordinary frames never take, and the server
-  gets stops and slots first. Ordinary frames that find it full are dropped and counted apart. Checked on an STM32G0B1
-  for an hour, before slots had places of their own
+  gets stops and slots first. When the 8 places are full, a new slot replaces the oldest one. Ordinary frames that find
+  the queue full are dropped and counted apart. Checked on an STM32G0B1 for an hour, before slots had places of their own
   ([two boards on a real bus](docs/advanced/board_calls_board.md#two-boards-on-a-real-bus)).
   See [Requests in flight per node](docs/transport/can.md#requests-in-flight-per-node).
 - ✅ **TR-46 Bus-off wait of the FDCAN driver** — After bus-off `wire_weaver_can_mcan` waits 10 ms, then twice as

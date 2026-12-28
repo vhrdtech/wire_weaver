@@ -19,7 +19,7 @@ use ww_link::can::{ALL, CanNodeId, SourceId};
 use crate::board::{OTHER_NODE, RANK};
 use crate::driver::OneBus;
 use crate::node::{CLOCK, EVERY, TABLE};
-use crate::stats::add;
+use crate::stats::{Spread, add};
 
 /// Bytes of a published value: with its heads it fills a frame of 64.
 const VALUE_LEN: usize = 56;
@@ -36,6 +36,25 @@ pub static IS_ON: AtomicBool = AtomicBool::new(true);
 pub static FAILED: AtomicU32 = AtomicU32::new(0);
 /// Received frames that the driver had no room for.
 pub static OVERFLOWS: AtomicU32 = AtomicU32::new(0);
+
+/// What the server's task did, and for how long each time, µs: it reads no received frame while it sends or waits.
+pub static HANDLED: Turn = Turn::new(0, 5_000);
+pub static SENT_VALUE: Turn = Turn::new(0, 5_000);
+pub static SENT_SPLIT: Turn = Turn::new(0, 5_000);
+/// The other tasks of the executor ran.
+pub static YIELDED: Turn = Turn::new(0, 5_000);
+
+/// Steps of 5 ms.
+pub type Turn = Spread<20>;
+
+/// Takes the time of `what`.
+pub async fn timed<R>(turn: &Turn, what: impl Future<Output = R>) -> R {
+    let start = embassy_time::Instant::now();
+    let result = what.await;
+    let took = start.elapsed().as_micros();
+    turn.note(i32::try_from(took).unwrap_or(i32::MAX));
+    result
+}
 
 /// The two kinds of load. Their item in the role is one it doesn't have, so that no server takes them.
 pub static STREAMS: [Stream; 2] = [Stream::new("values", 6), Stream::new("split", 7)];
@@ -191,7 +210,11 @@ impl Load {
         stamp.write(data);
         let mut buf = [0; SPLIT_LEN + 16];
         let is_sent = match (to, stream.message(data, &mut buf)) {
-            (Some(to), Ok(message)) => send(tx, to, priority, message).await.is_ok(),
+            (Some(to), Ok(message)) => {
+                let turn = if is_split { &SENT_SPLIT } else { &SENT_VALUE };
+                let sent = timed(turn, send(tx, to, priority, message)).await;
+                sent.is_ok()
+            }
             _ => false,
         };
         if !is_sent {

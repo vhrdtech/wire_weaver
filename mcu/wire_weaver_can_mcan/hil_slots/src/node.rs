@@ -173,7 +173,7 @@ pub async fn serve(parts: Parts<impl CanTx, impl CanRx>, own: CanNodeId, run: u3
             let ready = server.wait_until(Some(until)).await;
             let is_due = ready.is_due();
             // without sessions nothing changes for a host
-            _ = server.handle(ready, &mut board).await;
+            _ = load::timed(&load::HANDLED, server.handle(ready, &mut board)).await;
             // the node keeps its id and its bit rates
             while server.bus_mut().take_event().is_some() {}
             if is_due {
@@ -183,7 +183,7 @@ pub async fn serve(parts: Parts<impl CanTx, impl CanRx>, own: CanNodeId, run: u3
         if is_loaded {
             load.send_next(server.tx_mut()).await;
         }
-        yield_now().await;
+        load::timed(&load::YIELDED, yield_now()).await;
     }
 }
 

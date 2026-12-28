@@ -21,6 +21,8 @@ pub(crate) const FIFO_LEN_MAX: usize = 64;
 pub(crate) const PRIORITY_BITS: u32 = 0b111 << 26;
 /// These bits of a slot or a time sync, priority 6.
 const URGENT_BITS: u32 = 0b001 << 26;
+/// The transfer count in an identifier: the only bits that differ between two frames of one kind from one node.
+const COUNT_BITS: u32 = 0x3F;
 
 /// Received frames that wait for the server, in a `static`: `FRAMES` of them with up to `LEN` data bytes, and `URGENT`
 /// more.
@@ -36,7 +38,10 @@ const URGENT_BITS: u32 = 0b001 << 26;
 /// also when other frames fill the rest. 0 without a stop receiver.
 ///
 /// `URGENT` places are for frames of priority 6, the slots of a schedule and the time of the bus: other frames never take
-/// them. Make room for the slots of one cycle that this node receives. With 0 these frames wait among the others.
+/// them. Make room for the slots of one cycle that this node receives. With 0 these frames wait among the others. When
+/// they are full, a new frame takes the place of the oldest one with its identifier, else of the oldest one: only the
+/// newest value of a slot is of use. The identifier tells the sender, but not which of its values it is. The dropped
+/// frame counts as lost. No frame takes the place of a stop.
 ///
 /// The server gets the stops first, then the urgent frames, then the others. Frames of one priority keep their order.
 /// When the others have no more room, the interrupt drops the new ones and goes on, so that an urgent frame behind them
@@ -284,6 +289,51 @@ impl<const FRAMES: usize, const LEN: usize, const STOPS: usize, const URGENT: us
         }
     }
 
+    /// Drops the urgent frame that a new one with the identifier `id` replaces: the oldest from the same sender, else the
+    /// oldest. False when only stops wait there.
+    ///
+    /// The new one goes behind the others, not into this place, so the transfer counts of a sender stay in order.
+    fn drop_older(&mut self, id: u32) -> bool {
+        let mut found = None;
+        let mut before = None;
+        let mut at = self.waiting.urgent.first.place();
+        for _ in 0..self.waiting.urgent.len {
+            let Some((place, frame)) = at.and_then(|at| Some((at, self.frame(at)?))) else {
+                break;
+            };
+            let is_same = (frame.head.id ^ id) & !COUNT_BITS == 0;
+            let is_stop = frame.head.id & PRIORITY_BITS == 0;
+            if !is_stop && (is_same || found.is_none()) {
+                found = Some((before, place));
+                if is_same {
+                    break;
+                }
+            }
+            before = Some(place);
+            at = frame.next.place();
+        }
+        let Some((before, place)) = found else {
+            return false;
+        };
+        self.unlink_after(before, place);
+        self.link(place, |queue| &mut queue.free);
+        true
+    }
+
+    /// Takes `place` out of the urgent frames, where it comes after `before`, or first.
+    fn unlink_after(&mut self, before: Option<usize>, place: usize) {
+        let next = self.frame(place).map_or(Link::NONE, |frame| frame.next);
+        match before.and_then(|before| self.frame_mut(before)) {
+            Some(before) => before.next = next,
+            None => self.waiting.urgent.first = next,
+        }
+        let urgent = &mut self.waiting.urgent;
+        if urgent.last == Link::to(place) {
+            urgent.last = before.map_or(Link::NONE, Link::to);
+        }
+        urgent.len -= 1;
+    }
+
     /// The kind of the frame that the server gets next.
     const fn next_kind(&self) -> Option<Kind> {
         if self.waiting.stops.len > 0 {
@@ -314,9 +364,9 @@ pub(crate) trait Queue: Send {
     fn is_closed(&self) -> bool;
     /// Where the data of the next frame goes. There is always a place.
     fn next_data(&mut self) -> Option<&mut [u8]>;
-    /// Adds the frame whose data was written to [next_data](Self::next_data). Without room it is dropped, and the error
-    /// tells what it was.
-    fn push(&mut self, head: CanRxFrame) -> Result<(), Kind>;
+    /// Adds the frame whose data was written to [next_data](Self::next_data). Without room a frame is lost, and this tells
+    /// its kind: an older urgent one that this one replaces, else this one.
+    fn push(&mut self, head: CanRxFrame) -> Option<Kind>;
     /// The frame that the server gets next, and its data.
     fn front(&self) -> Option<(CanRxFrame, &[u8])>;
     fn drop_front(&mut self);
@@ -354,18 +404,24 @@ impl<const FRAMES: usize, const LEN: usize, const STOPS: usize, const URGENT: us
         Some(&mut frame?.data.0)
     }
 
-    fn push(&mut self, head: CanRxFrame) -> Result<(), Kind> {
+    fn push(&mut self, head: CanRxFrame) -> Option<Kind> {
         debug_assert!(head.len <= LEN, "its data was written");
         let kind = Self::kind(&head);
-        if self.ring(kind).len >= Self::room(kind) {
+        let is_full = self.ring(kind).len >= Self::room(kind);
+        if is_full && !(kind == Kind::Urgent && self.drop_older(head.id)) {
             // the next frame is read into its place
-            return Err(kind);
+            return Some(kind);
         }
-        let place = self.reading.place().ok_or(kind)?;
-        self.frame_mut(place).ok_or(kind)?.head = head;
+        let Some(place) = self.reading.place() else {
+            return Some(kind);
+        };
+        let Some(frame) = self.frame_mut(place) else {
+            return Some(kind);
+        };
+        frame.head = head;
         self.reading = Link::NONE;
         self.link(place, |queue| queue.ring(kind));
-        Ok(())
+        is_full.then_some(kind)
     }
 
     fn front(&self) -> Option<(CanRxFrame, &[u8])> {
@@ -576,13 +632,13 @@ impl Received {
             let (now, counter) = counter();
             instant_of(now, counter, header.timestamp)
         });
-        let pushed = self.queue.push(CanRxFrame {
+        let lost = self.queue.push(CanRxFrame {
             id,
             extended,
             len,
             stamp,
         });
-        if let Err(kind) = pushed {
+        if let Some(kind) = lost {
             self.lost.add(kind);
         }
         self.peak = self.peak.max(self.queue.others());
@@ -607,17 +663,17 @@ mod tests {
         }
     }
 
-    /// Whether there was room for the frame, its data included.
+    /// Whether there was room for the frame, its data included. False also when it replaced an older one.
     fn push(queue: &mut impl Queue, id: u32, data: &[u8]) -> bool {
         let Some(to) = queue.next_data().and_then(|to| to.get_mut(..data.len())) else {
             return false;
         };
         to.copy_from_slice(data);
-        let pushed = queue.push(CanRxFrame {
+        let lost = queue.push(CanRxFrame {
             len: data.len(),
             ..head(id)
         });
-        pushed.is_ok()
+        lost.is_none()
     }
 
     fn taken(queue: &mut impl Queue) -> Option<u32> {
@@ -692,9 +748,6 @@ mod tests {
             assert!(push(&mut queue, SLOT | 1, &[round, 1]));
             assert!(push(&mut queue, STOP, &[]));
             assert!(push(&mut queue, SLOT | 2, &[round, 2]));
-            assert!(queue.next_data().is_some(), "a place to read it into");
-            let last = queue.push(head(SLOT | 3));
-            assert_eq!(last, Err(Kind::Urgent), "counted apart");
             assert_eq!(queue.others(), 3);
 
             assert_eq!(taken(&mut queue), Some(STOP));
@@ -707,6 +760,72 @@ mod tests {
             let rest = [(); 4].map(|()| taken(&mut queue));
             assert_eq!(rest, [Some(OTHER), Some(OTHER | 1), Some(OTHER | 2), None]);
         }
+    }
+
+    /// The server doesn't read for many cycles.
+    #[test]
+    fn a_new_slot_replaces_the_oldest_of_its_sender() {
+        // the source is above the count
+        let (a, b) = (SLOT | 1 << 6, SLOT | 2 << 6);
+        let mut queue = RxQueue::<1, 8, 0, 3>::new();
+        assert!(push(&mut queue, b, &[0]));
+        assert!(push(&mut queue, a | 62, &[1]));
+        assert!(push(&mut queue, a | 63, &[2]));
+        for round in 0..20u8 {
+            let to = queue.next_data().expect("there is always a place");
+            to[0] = 3 + round;
+            let lost = queue.push(CanRxFrame {
+                len: 1,
+                ..head(a | u32::from(round))
+            });
+            assert_eq!(lost, Some(Kind::Urgent), "the older one counts as lost");
+        }
+        let rest = [(); 4].map(|()| {
+            let mut buf = [0; 8];
+            let frame = take_front(&mut queue, &mut buf).unwrap();
+            frame.map(|frame| (frame.id, buf[0]))
+        });
+        let newest = [Some((b, 0)), Some((a | 18, 21)), Some((a | 19, 22)), None];
+        assert_eq!(rest, newest, "in their order, and that of B is kept");
+        assert!(push(&mut queue, a, &[]), "it has room again");
+    }
+
+    #[test]
+    fn a_new_slot_replaces_the_oldest_of_all_without_one_of_its_sender() {
+        let [a, b, c] = [1, 2, 3].map(|source| SLOT | source << 6);
+        let mut queue = RxQueue::<1, 8, 0, 2>::new();
+        assert!(push(&mut queue, a, &[]));
+        assert!(push(&mut queue, b, &[]));
+        assert!(!push(&mut queue, c, &[]));
+        // the last one of the list, and then one behind it
+        assert!(!push(&mut queue, c | 1, &[]));
+        assert!(!push(&mut queue, b | 1, &[]));
+        let rest = [(); 3].map(|()| taken(&mut queue));
+        assert_eq!(rest, [Some(c | 1), Some(b | 1), None]);
+    }
+
+    /// Without room of its own a stop waits among the slots.
+    #[test]
+    fn a_slot_never_replaces_a_stop() {
+        let mut queue = RxQueue::<1, 8, 0, 2>::new();
+        assert!(push(&mut queue, STOP, &[]));
+        assert!(push(&mut queue, SLOT, &[]));
+        assert!(!push(&mut queue, SLOT | 1 << 6, &[]));
+        assert!(!push(&mut queue, STOP | 1, &[]), "it takes that of a slot");
+        assert!(!push(&mut queue, SLOT, &[]), "only stops wait");
+        let rest = [(); 3].map(|()| taken(&mut queue));
+        assert_eq!(rest, [Some(STOP), Some(STOP | 1), None]);
+    }
+
+    #[test]
+    fn one_urgent_place_has_the_newest_slot() {
+        let mut queue = RxQueue::<1, 8, 0, 1>::new();
+        assert!(push(&mut queue, SLOT, &[]));
+        for count in 1..5 {
+            assert!(!push(&mut queue, SLOT | count, &[]));
+        }
+        assert_eq!(taken(&mut queue), Some(SLOT | 4));
+        assert_eq!(taken(&mut queue), None);
     }
 
     /// Without room of their own, slots and stops keep their place among the others, and nothing is dropped here.

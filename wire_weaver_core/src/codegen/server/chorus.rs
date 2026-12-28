@@ -1,9 +1,11 @@
 //! `CHORUS`, the table of a server that is a node of a Chorus bus (CBUS-3, `chorus = robot_bus_api::Robot`): where the
 //! bus API's roles are in the server's own API, its groups, and the staged properties each sync point commits.
 //! `ww_chorus::Node` turns a bus request into one the server's dispatcher takes, with nothing else generated for it.
+//! `CHORUS_SCHEDULE`, only of a bus with a `schedule!`, is its table of slots (CBUS-23).
 
 use proc_macro2::{Ident, Span, TokenStream};
 use quote::quote;
+use ww_self::bus_schedule::{BusPlan, BusPlanItem};
 use ww_self::{
     ApiBundleOwned, ApiItemKindOwned, ApiItemOwned, ApiLevelOwned, BusApiOwned, Multiplicity,
     PropertyAccess, TypeOwned,
@@ -50,6 +52,7 @@ pub(crate) fn chorus_items(
         .collect::<Result<Vec<_>, _>>()?;
     let (groups, group_consts) = groups(bus, bus_api)?;
     let sync_points = sync_points(api_bundle, bus_api, omissions, &served)?;
+    let schedule = schedule(api_bundle, bus, bus_api, omissions, &served)?;
     let doc = format!(
         "What this server serves of the bus `{bus_name}` (CBUS-3), for `ww_chorus::Node::new`."
     );
@@ -63,6 +66,123 @@ pub(crate) fn chorus_items(
         };
 
         #(#group_consts)*
+
+        #schedule
+    })
+}
+
+/// `CHORUS_SCHEDULE`, nothing for a bus without a schedule. The compiler computes the slots, from the same plan on
+/// every node.
+fn schedule(
+    api_bundle: &CodegenBundle,
+    bus: &ApiBundleOwned,
+    bus_api: &BusApiOwned,
+    omissions: &Omissions,
+    served: &[Served<'_>],
+) -> Result<TokenStream, String> {
+    let Some(schedule) = &bus_api.schedule else {
+        return Ok(quote! {});
+    };
+    let refused = |e: anyhow::Error| format!("chorus: schedule `{}`: {e:#}", schedule.ident);
+    let mut types = bus.clone();
+    ww_self::generics::prepare(&mut types).map_err(refused)?;
+    let Some(plan) = BusPlan::new(&types, &bus.root.items, bus_api).map_err(refused)? else {
+        return Ok(quote! {});
+    };
+    plan.check().map_err(refused)?;
+    let (every, nominal) = (plan.every.get(), plan.at_least.nominal.get());
+    let data = match plan.at_least.data {
+        Some(data) => {
+            let data = data.get();
+            quote! { ::core::option::Option::Some(schedule::BitRate::new(#data)) }
+        }
+        None => quote! { ::core::option::Option::None },
+    };
+    let items = plan.items.iter().map(scheduled_item);
+    let checks = plan
+        .items
+        .iter()
+        .map(|item| size_check(api_bundle, omissions, served, item))
+        .collect::<Result<Vec<_>, _>>()?;
+    let doc = match schedule.docs.trim() {
+        "" => format!("The bus's `{}` schedule (CBUS-23).", schedule.ident),
+        docs => docs.to_string(),
+    };
+    Ok(quote! {
+        #[doc = #doc]
+        #[allow(dead_code)]
+        pub const CHORUS_SCHEDULE: &'static ww_chorus::schedule::ScheduleTable<'static> = {
+            use ww_chorus::schedule;
+            const PLAN: schedule::Plan<'static> = schedule::Plan {
+                every: schedule::Micros::new(#every),
+                at_least: schedule::BitRates {
+                    nominal: schedule::BitRate::new(#nominal),
+                    data: #data,
+                },
+                items: &[#(#items),*],
+            };
+            const SLOTS: [schedule::Slot; PLAN.slots_len()] = PLAN.slots();
+            const TABLE: schedule::ScheduleTable<'static> = PLAN.table(&SLOTS);
+            #(#checks)*
+            &TABLE
+        };
+    })
+}
+
+fn scheduled_item(item: &BusPlanItem) -> TokenStream {
+    let gid = gid(item.trait_gid.id.0);
+    let path = item.path.iter().map(|id| id.0);
+    let (message_len, keep) = (item.message_len.get(), item.keep);
+    let (first_group, groups, members) = (item.first_group.get(), item.groups, item.members);
+    quote! {
+        schedule::ScheduledItem {
+            trait_gid: #gid,
+            path: &[#(schedule::ResourceId(#path)),*],
+            message_len: schedule::Bytes::new(#message_len),
+            keep: #keep,
+            first_group: schedule::GroupIndex::new(#first_group),
+            groups: #groups,
+            members: #members,
+        }
+    }
+}
+
+/// A check by the compiler that a value the server publishes in a slot is as long as the model of its type says.
+/// Nothing for an item of a role the server doesn't serve, or that it leaves out.
+fn size_check(
+    api_bundle: &CodegenBundle,
+    omissions: &Omissions,
+    served: &[Served<'_>],
+    scheduled: &BusPlanItem,
+) -> Result<TokenStream, String> {
+    let none = Ok(quote! {});
+    let Some(role) = served.iter().find(|s| s.gid == scheduled.trait_gid.id.0) else {
+        return none;
+    };
+    let path: Vec<u32> = scheduled.path.iter().map(|id| id.0).collect();
+    let Some(cfg_attrs) = cfg_attrs_of(api_bundle, omissions, role, &path)? else {
+        return none;
+    };
+    let item = item_at(api_bundle, role.level, &path)?;
+    let Some(ApiItemKindOwned::Property { ty, .. }) = item.map(|item| &item.kind) else {
+        return Err(format!(
+            "chorus: `{}` is in the schedule, but `{}` of this API doesn't have it",
+            scheduled.name, role.level.trait_name
+        ));
+    };
+    let size = each_size(api_bundle, ty).map_err(|e| format!("`{}`: {e}", scheduled.name))?;
+    let len = scheduled.value_len.get();
+    let message = format!(
+        "a value of `{}` is longer or shorter than its slot was made for",
+        scheduled.name
+    );
+    // 0 is a type that `each_size` gives no size, for its padding
+    Ok(quote! {
+        #cfg_attrs
+        const _: () = {
+            let size = #size;
+            assert!(size == 0 || size as u32 == #len, #message);
+        };
     })
 }
 
@@ -333,18 +453,27 @@ fn is_staged(
     level: &ApiLevelOwned,
     path: &[u32],
 ) -> Result<bool, String> {
+    Ok(item_at(api_bundle, level, path)?.is_some_and(ApiItemOwned::is_staged))
+}
+
+/// The item at `path` under `level`, outside arrays.
+fn item_at<'a>(
+    api_bundle: &'a CodegenBundle,
+    level: &'a ApiLevelOwned,
+    path: &[u32],
+) -> Result<Option<&'a ApiItemOwned>, String> {
     let [id, rest @ ..] = path else {
-        return Ok(false);
+        return Ok(None);
     };
     let Some(item) = level.items.iter().find(|item| item.id.0 == *id) else {
-        return Ok(false);
+        return Ok(None);
     };
     if rest.is_empty() {
-        return Ok(item.is_staged());
+        return Ok(Some(item));
     }
     match flat_level(api_bundle, item)? {
-        Some(child) => is_staged(api_bundle, child, rest),
-        None => Ok(false),
+        Some(child) => item_at(api_bundle, child, rest),
+        None => Ok(None),
     }
 }
 
@@ -428,9 +557,27 @@ mod tests {
     }
 
     #[test]
+    fn only_a_bus_with_a_schedule_has_its_table() {
+        let joint_board = load("chorus_node_api", "joint_board::JointBoard");
+        let mut bus = load("chorus_bus_api", "Robot");
+        let of_bus = |bus: &ApiBundleOwned| items(&joint_board, bus).expect("a node");
+        let with = of_bus(&bus);
+        assert_eq!(with.matches("CHORUS_SCHEDULE").count(), 1);
+        // the angle of the legs and that of the spine: the joint board checks the length of both
+        assert_eq!(with.matches("ScheduledItem {").count(), 2);
+        assert_eq!(with.matches("its slot was made for").count(), 2);
+        bus.bus.as_mut().expect("a bus API").schedule = None;
+        let without = of_bus(&bus);
+        assert!(!without.contains("schedule"), "{without}");
+        assert!(!without.contains("SCHEDULE"), "{without}");
+    }
+
+    #[test]
     fn a_value_with_a_lifetime_has_no_size_in_the_table() {
         let mut joint_board = load("chorus_node_api", "joint_board::JointBoard");
-        let bus = load("chorus_bus_api", "Robot");
+        let mut bus = load("chorus_bus_api", "Robot");
+        // its table names sizes too
+        bus.bus.as_mut().expect("a bus API").schedule = None;
         let sizes = |api: &ApiBundleOwned| {
             let items = items(api, &bus).expect("a node");
             let none = items.matches("size : 0").count();

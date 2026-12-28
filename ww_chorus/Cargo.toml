@@ -26,7 +26,7 @@ std = [
 
 [dependencies]
 # constants written with their unit, `fixed!(10 s)`; `q` is a proc-macro without dependencies, nothing of it in firmware
-exact_units = { workspace = true, features = ["q"] }
+exact_units = { workspace = true, features = ["information", "q", "time"] }
 wire_weaver.workspace = true
 # the table of a schedule, computed in a const
 ww_can_schedule.workspace = true

@@ -5,9 +5,10 @@
 //! on every node. A node finds its slots by its groups and ranks ([slots_of]), so a replaced board needs no other
 //! table. Nodes with the same [hash] send by the same table.
 
+pub use exact_units::{Bytes, Micros};
 pub use ww_can_schedule::{
-    BitRates, CLOCK_LIMIT, GroupIndex, ItemIndex, LATE_START, Layout, MemberIndex, Plan, Refusal,
-    ResourceId, ScheduleTable, ScheduledItem, Slot, frame_time, message,
+    BitRate, BitRates, CLOCK_LIMIT, GroupIndex, ItemIndex, LATE_START, Layout, MemberIndex, Plan,
+    Refusal, ResourceId, ScheduleTable, ScheduledItem, Slot, frame_time, message,
 };
 use ww_chorus_api::{BusBitRates, GroupId, Rank, ScheduleHash};
 use ww_client_server::ResourceIndex;

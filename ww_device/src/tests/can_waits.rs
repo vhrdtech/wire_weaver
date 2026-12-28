@@ -315,6 +315,41 @@ fn a_refused_frame_leaves_nothing_behind() {
 }
 
 #[test]
+fn frames_taken_back_count_once_they_went_out() {
+    let mut fake = Fake::new();
+    for count in 0..3 {
+        assert!(fake.send(id(count), Some(count), 0));
+    }
+    // the first one is on the wire and gets through
+    fake.transmit();
+    fake.fifo.clear();
+    fake.waits.taken_back();
+    for count in 1..3 {
+        assert!(fake.send(id(count), Some(count), 0));
+        fake.transmit();
+    }
+    assert_eq!(counts(fake.settled()), (3, 0, 0));
+    let marks: Vec<_> = fake.stamps.iter().map(|stamp| stamp.mark).collect();
+    assert_eq!(marks, [0, 1, 2]);
+    assert_eq!(fake.waits.take_marks_lost().get(), 0, "all came back");
+}
+
+#[test]
+fn a_reset_after_a_cancellation_changes_no_reason() {
+    let mut fake = Fake::new();
+    assert!(fake.send(id(0), None, 0));
+    fake.waits.taken_back();
+    fake.waits.dropped();
+    assert_eq!(counts(fake.settled()), (0, 0, 0), "it goes back");
+    fake.fifo.clear();
+    assert!(fake.send(id(1), None, 0));
+    fake.waits.cancelled();
+    fake.waits.taken_back();
+    fake.fifo.clear();
+    assert_eq!(counts(fake.settled()), (0, 1, 0), "it was given up");
+}
+
+#[test]
 fn cancelled_frames_count_as_never_sent() {
     let mut fake = Fake::new();
     for count in 0..3 {

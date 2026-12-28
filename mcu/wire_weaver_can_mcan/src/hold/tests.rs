@@ -19,6 +19,9 @@ const LEN: usize = 8;
 /// The TX FIFO of the STM32G0.
 const ROOM: usize = 3;
 
+/// Why the controller refuses frames.
+const REFUSED: Error = Error::Driver(canzone::Error::WrongDataSize);
+
 /// What an element holds, and how its request ended.
 #[derive(Debug)]
 struct Element {
@@ -58,6 +61,8 @@ struct Fake {
     on_wire: Option<Request>,
     sent: Vec<u32>,
     has_changed: bool,
+    /// For each time that frames were taken back, whether they were dropped.
+    taken_back: Vec<bool>,
     /// Frames were cancelled, and the FIFO wasn't seen empty since.
     may_have_holes: Cell<bool>,
 }
@@ -75,6 +80,7 @@ impl Fake {
             on_wire: None,
             sent: Vec::new(),
             has_changed: false,
+            taken_back: Vec::new(),
             may_have_holes: Cell::new(false),
         }
     }
@@ -172,7 +178,7 @@ impl Controller for &mut Fake {
         assert!(!self.may_have_holes.get(), "the FIFO may have holes");
         assert!(!self.is_off, "a frame for a controller off the bus");
         if self.refuses {
-            return Queued::Refused;
+            return Queued::Refused(REFUSED);
         }
         let room = if self.has_stop_buffer { 1 } else { ROOM };
         if self.fifo.len() >= room {
@@ -194,6 +200,9 @@ impl Controller for &mut Fake {
             self.fifo.len() <= 1,
             "ES0491 2.22.2: one FIFO element beside the buffer"
         );
+        if self.refuses {
+            return Queued::Refused(REFUSED);
+        }
         let element = Fake::element(frame);
         self.stop = Some(element.clone());
         Queued::Yes(element)
@@ -213,6 +222,10 @@ impl Controller for &mut Fake {
                 self.finish(request, Outcome::NotSent);
             }
         }
+    }
+
+    fn taken_back(&mut self, is_dropped: bool) {
+        self.taken_back.push(is_dropped);
     }
 
     fn read(&self, request: &Request, data: &mut [u8; DATA_LEN_MAX]) -> Option<(u32, usize)> {
@@ -258,11 +271,15 @@ impl<A: Age, const STOP_BUFFER: bool> Node<A, STOP_BUFFER> {
         }
     }
 
-    fn try_send(&mut self, id: u32) -> bool {
+    fn offer(&mut self, id: u32) -> Result<bool, Error> {
         // the data tells which frame it was
         let data = id.to_le_bytes();
         let frame = frame(id, &data);
         self.held.try_send(Some(&mut self.can), frame).0
+    }
+
+    fn try_send(&mut self, id: u32) -> bool {
+        self.offer(id).expect("the controller can send it")
     }
 
     fn change<T>(
@@ -292,10 +309,8 @@ impl<A: Age, const STOP_BUFFER: bool> Node<A, STOP_BUFFER> {
 
     fn send_stop(&mut self) -> bool {
         let id = id(7, 0);
-        let send = self.held.step(Some(&mut self.can), |hold, numbers, fifo| {
-            hold.send_stop(fifo, frame(id, &id.to_le_bytes()), numbers.as_mut())
-        });
-        send.0
+        let frame = frame(id, &id.to_le_bytes());
+        self.held.send_stop(Some(&mut self.can), frame).0
     }
 
     /// The interrupt of the controller.
@@ -569,13 +584,86 @@ fn a_refused_frame_takes_no_room() {
     let mut node = node(ANSWERS[0]);
     node.can.refuses = true;
     for _ in 0..2 * FRAMES {
-        assert!(node.try_send(A), "taken and dropped");
+        assert_eq!(node.offer(A), Err(REFUSED));
     }
+    assert_eq!(node.state().waiting, 0);
+    assert_eq!(node.held.places.refusals.count(), 2 * FRAMES as u32);
+    node.can.refuses = false;
+    assert!(node.try_send(B), "room");
+    node.send_all();
+    assert_eq!(node.can.sent, [B]);
+}
+
+/// Who sent it is gone when the hold ends, so it is counted.
+#[test]
+fn a_held_frame_that_is_refused_is_counted() {
+    let mut node = node(ANSWERS[0]);
+    assert!(node.try_send(A), "room");
+    node.hold();
+    node.can.refuses = true;
+    node.release();
+    assert_eq!(node.held.places.refusals.count(), 1);
     assert_eq!(node.state().waiting, 0);
     node.can.refuses = false;
     assert!(node.try_send(B), "room");
     node.send_all();
     assert_eq!(node.can.sent, [B]);
+}
+
+fn refuses_a_stop<const STOP_BUFFER: bool>() {
+    let mut node = Node::<NoAge, STOP_BUFFER>::new(ANSWERS[0], Hold::new());
+    node.can.refuses = true;
+    assert!(!node.send_stop(), "nobody will get it");
+    assert_eq!(node.held.places.refusals.count(), 1);
+    node.can.refuses = false;
+    node.on_change();
+    node.send_all();
+    assert!(node.can.sent.is_empty(), "it isn't offered again");
+    assert!(node.send_stop(), "the next one goes out");
+    node.send_all();
+    assert_eq!(node.can.sent.len(), 1);
+}
+
+#[test]
+fn a_refused_stop_is_told() {
+    refuses_a_stop::<false>();
+    refuses_a_stop::<true>();
+}
+
+/// It waited for the end of the frame on the wire, so the call can't tell.
+#[test]
+fn a_stop_that_is_refused_later_is_offered_once() {
+    let mut node = node(ANSWERS[0]);
+    assert!(node.try_send(A), "room");
+    assert!(node.can.start(), "a frame waits");
+    assert!(node.send_stop(), "kept");
+    node.can.refuses = true;
+    node.end();
+    node.on_change();
+    assert_eq!(node.held.places.refusals.count(), 1);
+    node.can.refuses = false;
+    assert!(node.try_send(B), "the bus goes on");
+    node.send_all();
+    assert_eq!(node.can.sent, [A, B]);
+}
+
+#[test]
+fn an_element_holds_the_longest_frame() {
+    let fd = TxFormat::Fd {
+        bit_rate_switching: true,
+    };
+    assert_element_len(8, TxFormat::Classic, 64);
+    assert_element_len(12, fd, 12);
+    assert_element_len(64, fd, 64);
+}
+
+#[test]
+#[should_panic(expected = "shorter than the frames of the hold")]
+fn a_short_element_is_refused_at_the_start() {
+    let fd = TxFormat::Fd {
+        bit_rate_switching: true,
+    };
+    assert_element_len(8, fd, 64);
 }
 
 #[test]
@@ -599,6 +687,69 @@ fn a_value_that_is_too_old_is_dropped() {
     node.send_all();
     assert_eq!(node.can.sent, [B], "a request has no age");
     assert_eq!(node.held.hold.values_dropped().get(), 1);
+}
+
+/// The waits count only the frames that nobody sends any more.
+#[test]
+fn the_controller_learns_which_frames_come_back() {
+    let mut node = node(ANSWERS[0]);
+    assert!(node.try_send(A), "room");
+    node.hold();
+    node.release();
+    assert_eq!(node.can.taken_back, [false]);
+    node.change(|hold, fifo| drop_waiting(hold, fifo));
+    assert_eq!(node.can.taken_back, [false, true]);
+}
+
+#[test]
+fn a_late_level_is_counted_once_in_a_step() {
+    let mut node = node(ANSWERS[0]);
+    assert!(node.try_send(A), "room");
+    node.hold();
+    node.can.is_level_late = true;
+    assert_eq!(node.held.places.late_levels(), 0);
+    node.release();
+    assert_eq!(node.held.places.late_levels(), 1);
+    node.on_change();
+    assert_eq!(node.held.places.late_levels(), 2);
+    node.can.is_level_late = false;
+    node.on_change();
+    node.send_all();
+    assert_eq!(node.can.sent, [A], "late, but not lost");
+    assert_eq!(node.held.places.late_levels(), 2);
+}
+
+/// Whether something that gets true at `at` µs is waited for, and how long that took, with a clock of 1 µs per look.
+fn waits_for(at: u64) -> (bool, u64) {
+    let time = Cell::new(0);
+    let now = || {
+        time.set(time.get() + 1);
+        embassy_time::Instant::from_micros(time.get())
+    };
+    let is_there = is_soon(LEVEL_WAIT_MAX, now, || time.get() >= at);
+    (is_there, time.get())
+}
+
+#[test]
+fn the_wait_for_the_level_is_a_time() {
+    assert_eq!(waits_for(0), (true, 0), "no look at the clock");
+    assert_eq!(waits_for(4), (true, 4));
+    let (is_there, took) = waits_for(1000);
+    assert!(!is_there, "given up");
+    assert!((10..=14).contains(&took), "after {took} µs");
+}
+
+/// [McanCan::reconfigure] waits until the hold is empty.
+#[test]
+fn a_frame_dropped_for_the_slots_keeps_nobody_waiting() {
+    let mut node = node(ANSWERS[0]);
+    assert!(node.try_send(A), "room");
+    assert!(!node.held.is_empty(Some(&mut node.can)).0, "it waits");
+    node.hold();
+    node.change(|hold, fifo| hold.drop_held(fifo, |frame| frame.id == A));
+    node.release();
+    assert_eq!(node.state().waiting, 1, "it wasn't sent");
+    assert!(node.held.is_empty(Some(&mut node.can)).0, "nothing is left");
 }
 
 #[derive(Default)]

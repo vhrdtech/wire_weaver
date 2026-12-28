@@ -312,6 +312,9 @@ impl McanCan {
     /// section: a free running 16-bit timer at 1 MHz (TIM3 on STM32), which the firmware selects as the controller's
     /// timestamp source (`TSCC.TSS = 10`). The controller's own counter ticks in bit times, which CAN FD changes in the
     /// middle of a frame. The interrupt must be served within 65 ms of a frame.
+    ///
+    /// A stamp is as fine as the server's clock: give embassy-time its feature `tick-hz-1_000_000`. At 32 768 Hz the stamps
+    /// are up to 30.5 µs off, and with them the bus's time and every slot.
     #[must_use]
     pub fn with_timestamps(self, counter: fn() -> (Instant, u16)) -> Self {
         received::set_counter(self.instance, counter);

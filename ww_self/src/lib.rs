@@ -89,6 +89,8 @@ pub mod units;
 #[cfg(feature = "std")]
 mod value;
 #[cfg(feature = "std")]
+pub mod value_size;
+#[cfg(feature = "std")]
 pub use value::{DEFAULT_MAX_VALUES, MAX_DECODE_DEPTH, check_args_count};
 #[cfg(feature = "std")]
 mod visitor;

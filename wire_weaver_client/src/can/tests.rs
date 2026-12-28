@@ -26,6 +26,7 @@ mod redundant;
 mod request_window;
 mod send_ticket;
 mod tap;
+mod value_size;
 
 use super::discovery::{BusDiscovery, DiscoveryConfig};
 use super::*;

@@ -14,7 +14,7 @@ The feature `hold` lets a node take its waiting frames back. `McanCan::split_hel
 
 The feature `slot-timer` adds `McanSlotTimer`, the timer of a schedule. The firmware gives it a timer, a channel and the function that `with_timestamps` takes, so TIM3 can do both. The documentation of the type explains the interrupt priorities.
 
-The feature `slot-dma` lets a timer and DMA start the frame of a slot, so that no other interrupt can delay it. `McanSlotTimer::slot_dma` takes a second channel of TIM3 and a channel of DMA1 for each controller, and `McanCan::with_slot_dma` gives them to it. The word that the DMA reads must be in memory that DMA1 reaches, so not in the DTCM of an STM32H7. This feature was not yet measured on a bus.
+The feature `slot-dma` lets a timer and DMA start the frame of a slot, so that no other interrupt can delay it. `McanSlotTimer::slot_dma` takes a second channel of TIM3 and a channel of DMA1 for each controller, and `McanCan::with_slot_dma` gives them to it. The word that the DMA reads must be in memory that DMA1 reaches, so not in the DTCM of an STM32H7. On two full buses, the first slot of a node started 0 to 4 µs after its time. Two slots close together are not measured yet.
 
 The feature `slot-servo` lets the slots of a schedule find their start offset by themselves, from the timestamps of `with_timestamps`. `SlotStart` in the firmware is then only the value to begin with.
 

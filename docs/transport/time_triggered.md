@@ -131,27 +131,33 @@ controller needs a channel of TIM3 beside the one of the interrupt, and a channe
 - **Memory:** the DMA reads the request from `SlotDmaWords`. On the STM32H725, DMA1 doesn't reach the DTCM at
   `0x2000_0000`. When the RAM of your firmware is there, put this `static` into the AXI SRAM. `slot_dma` checks the
   address and panics when it is wrong. With the data cache on, call `slot_dma` before you turn the cache on.
-- **Start offset:** set `start_ahead` to 2 µs, the time from the match to the start of the frame. It was the same on both
-  chips.
+- **Start offset:** the driver knows the 2 µs from the match to the start of the frame, `CanHold::ARMED_AHEAD`. Set
+  `start_ahead` as without this feature, as it is for the frames that the interrupt starts. With `slot-servo`, each bus
+  has one offset for the hardware and one for the interrupt.
 - **The controller** gets the result with `McanCan::with_slot_dma`, before it is split.
 - **The interrupt** comes a few µs after the start and doesn't wait. It enters the frame among those of the controller and
   counts it. A frame that the hardware started is never `late`.
+- **Two slots close together:** what became of the first frame is counted after the second one was prepared, when there is
+  no time for both before. A stop near them may then count as beside both. With a buffer for the stop, a frame can't be
+  armed before the one in front of it has ended. The driver does it at that moment by itself.
 - **When the hardware didn't start the frame**, the interrupt does so at once, and the time decides whether it was `late`.
   This happens on a bus without such hardware, when the frame was prepared too late, or when something else needed the
   queue of the controller.
 - **A stop** doesn't wait for the slot. It stops the DMA first, and is queued in the same critical section. When the DMA had
   written just before, the stop goes out behind that frame. Otherwise the frame of the slot is prepared again after the
-  stop.
+  stop, and the hardware starts it if there is time left.
 - **The end of a block, a bus-off and a change of the configuration** stop the DMA before anything else.
 
 A node that loses its node id between the preparation and the slot may still send that one frame, if the controller isn't
 reconfigured before. It counts as `sent`.
 
-In a loopback on both chips, 500 of 500 frames started 2 µs after the match, against 4 to 11 µs when the CPU starts them. It
-is not measured yet on a real bus, with the CPU under load, or on two buses.
+In a loopback on both chips, 500 of 500 frames started 2 µs after the match, against 4 to 11 µs when the CPU starts them. On
+two full buses, the first slot of a node started 0 to 4 µs after its time on both of them. With the interrupt, the second
+bus was 10 to 25 µs late. A second slot 460 µs after the first one is not measured yet.
 
 A driver of your own implements `CanHold::arm_slot` and `CanHold::is_slot_started`, and sets `CanHold::ARMS_SLOTS`. With
-`ww_device::can::hold::Hold` it implements `arm`, `armed_started` and `call_off` of `TakeBack`.
+`ww_device::can::hold::Hold` it implements `arm`, `armed_started` and `call_off` of `TakeBack`. `arm` answers
+`Arming::Later` when another frame is in the way.
 
 ## Several buses
 

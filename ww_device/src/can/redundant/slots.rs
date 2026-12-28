@@ -1,6 +1,6 @@
 //! Slots on redundant buses: what a node on several buses shares between them for its schedule (CBUS-23).
 //!
-//! The timer interrupt of a [Schedule](crate::can::schedule) holds, sends and releases on all buses together. `&RedundantCan`
+//! The timer interrupt of a `Schedule` holds, sends and releases on all buses together. `&RedundantCan`
 //! is its [CanHold](crate::can::hold::CanHold), from [with_slots](super::RedundantCan::with_slots):
 //!
 //! ```ignore

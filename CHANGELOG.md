@@ -12,8 +12,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 ## [Unreleased]
 
 - `ww bus schedule` shows a bus's cycle and each node's slot counts (CBUS-23). See `wire_weaver_cli`, `ww_chorus_api`.
-- STM32G0 and H7 firmware holds CAN frames back for a schedule, sends stops first, drops old values (TR-51, TR-53, TR-54). See `wire_weaver_can_mcan`.
-- A node on several CAN buses sends its slots on all of them and counts what became of each (CBUS-23). See `ww_device`.
+- STM32G0 and H7 firmware holds CAN frames back for a schedule (TR-51, TR-53, TR-54). See `wire_weaver_can_mcan`.
+- A node on several CAN buses sends its slots on all of them and counts their fate (CBUS-23). See `ww_device`.
 
 ## [0.27.3] - 2026-12-28
 

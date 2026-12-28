@@ -346,7 +346,7 @@ wire_weaver_tool = { layer = "runtime", workspace = "wire_weaver_tool" }
 # an empty crate under the name of ww_stdlib's, see its README
 ww_indication = { layer = "runtime", workspace = "examples_mcu/usb_stm32h725ig", no_std = true }
 wire_weaver_can_mcan = { layer = "runtime", workspace = "mcu" }
-can_mcan_hil = { layer = "runtime", workspace = "mcu/wire_weaver_can_mcan/hil", unsafe = true }
+can_mcan_hil = { layer = "runtime", workspace = "mcu/wire_weaver_can_mcan/hil" }
 can_mcan_hil_slots = { layer = "runtime", workspace = "mcu/wire_weaver_can_mcan/hil_slots", unsafe = true }
 can_slots_bench_api = { layer = "runtime", workspace = "mcu/wire_weaver_can_mcan/hil_slots", no_std = true }
 wire_weaver_usb_embassy = { layer = "runtime", workspace = "mcu" }

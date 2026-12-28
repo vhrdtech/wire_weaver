@@ -42,9 +42,8 @@ lto = "fat"
 opt-level = 3
 overflow-checks = false
 
-# Firmware: the runtime's entry is unsafe code (`unsafe = true` in layers.toml).
 [lints.rust]
-unsafe_code = "allow" # unsafe = true in layers.toml: the workspace forbids it elsewhere
+unsafe_code = "forbid"
 
 # Its own workspace: the two boards have different targets
 [workspace]

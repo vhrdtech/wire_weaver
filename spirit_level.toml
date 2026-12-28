@@ -249,7 +249,6 @@ paths = [
     "examples_mcu/nucleo_h743zi2/Cargo.toml",
     "examples_mcu/rp2/Cargo.toml",
     "examples_mcu/usb_stm32h725ig/Cargo.toml",
-    "mcu/wire_weaver_can_mcan/hil/Cargo.toml",
     "mcu/wire_weaver_can_mcan/hil_slots/Cargo.toml",
     "ww_wasm/Cargo.toml",
 ]

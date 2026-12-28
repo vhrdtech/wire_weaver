@@ -16,10 +16,10 @@
 //!
 //! # One frame at a time
 //!
-//! A stop has to wait while interrupts are masked, and copying a CAN FD frame to or from a controller takes far longer than
-//! anything else here. The steps therefore only note what is to be done, and [Hold::go_on] does it: each call moves at most
-//! one frame. A driver calls it after each step until it says false, with interrupts masked for each call by itself. Any
-//! other step may come between two calls, and a stop that comes there goes first.
+//! A stop has to wait while interrupts are masked, and copying a CAN FD frame to or from a controller takes far longer
+//! than anything else here. The steps therefore only note what is to be done, and [Hold::go_on] does it: each call
+//! moves at most one frame. A driver calls it after each step until it says false, with interrupts masked for each call
+//! by itself. Any other step may come between two calls, and a stop that comes there goes first.
 //!
 //! Between two calls, a frame that was taken back may be in the controller's memory still. The controller doesn't send
 //! it from there, and takes no other frame for its place. A frame that was sent, or is dropped, is never copied.
@@ -190,9 +190,9 @@ pub enum Outcome {
 ///
 /// **Configuration mode.** Setting `CCE` clears `TXBRP`, `TXBTO` and `TXBCF` (RM0444, "Software initialization"), so
 /// outcomes that weren't read by then are lost. A driver that takes its controller through that mode, for the filters
-/// of a new node id or for a bit rate, calls [Hold::save] until it says false before that mode, and [Hold::reset] before
-/// the controller is back on the bus and before any other call of the [Hold]. The same goes for every other reset of the controller. A bus-off keeps the registers and needs
-/// none.
+/// of a new node id or for a bit rate, calls [Hold::save] until it says false before that mode, and [Hold::reset]
+/// before the controller is back on the bus and before any other call of the [Hold]. The same goes for every other
+/// reset of the controller. A bus-off keeps the registers and needs none.
 pub trait TakeBack {
     /// How many frames the controller's queue has room for.
     const DEPTH: usize;
@@ -233,9 +233,9 @@ pub trait TakeBack {
     /// [that buffer](Self::HAS_STOP_BUFFER).
     fn cancel_stop(&mut self) {}
 
-    /// Cancels every waiting frame of the queue and hands each to `taken`, in the order they were queued, without its data.
-    /// One on the wire is among them; it ends its attempt and isn't repeated. Frames that were cancelled before are left
-    /// out, and so is one in the [buffer for the stop](Self::HAS_STOP_BUFFER).
+    /// Cancels every waiting frame of the queue and hands each to `taken`, in the order they were queued, without its
+    /// data. One on the wire is among them; it ends its attempt and isn't repeated. Frames that were cancelled before
+    /// are left out, and so is one in the [buffer for the stop](Self::HAS_STOP_BUFFER).
     ///
     /// The place of each stays taken until its [outcome](Self::outcome) was told and, when it was not sent, until
     /// [read](Self::read) or [forget](Self::forget) was called for it.
@@ -252,8 +252,8 @@ pub trait TakeBack {
 
     /// What became of the frame that was at `place`, `None` while it waits or is on the wire. It is told once.
     ///
-    /// It may tell what the last call of [waiting](Self::waiting) saw, or of one that queues, or the start of the driver's
-    /// step.
+    /// It may tell what the last call of [waiting](Self::waiting) saw, or of one that queues, or the start of the
+    /// driver's step.
     fn outcome(&mut self, place: Place) -> Option<Outcome>;
 
     /// Writes the frame of a slot to where the next one is queued, without a request to send it. False when there is no
@@ -270,8 +270,8 @@ pub trait TakeBack {
         false
     }
 
-    /// Requests to send the [prepared](Self::prepare) frame, which is then [watched](Self::queue_watched). `None` when it
-    /// is gone, or can't go now. A slot begins with this call, so it does nothing else first.
+    /// Requests to send the [prepared](Self::prepare) frame, which is then [watched](Self::queue_watched). `None` when
+    /// it is gone, or can't go now. A slot begins with this call, so it does nothing else first.
     fn start(&mut self) -> Option<Place> {
         None
     }
@@ -280,13 +280,14 @@ pub trait TakeBack {
 /// The steps of a block, for the interrupt that runs a schedule. A controller has them, and an array of controllers for
 /// a node on several buses, whose blocks start and end together. None of them waits.
 ///
-/// A step may leave frames to move, for [go_on](Self::go_on): the interrupt calls that after each step until it says false.
+/// A step may leave frames to move, for [go_on](Self::go_on): the interrupt calls that after each step until it says
+/// false.
 pub trait CanHold {
     /// How many buses these are, each with a controller of its own.
     const BUSES: usize = 1;
 
-    /// Moves at most one frame to or from a controller, with interrupts masked for that long only. False when nothing is
-    /// left that can be done now. See [Hold::go_on]. By default a step leaves nothing.
+    /// Moves at most one frame to or from a controller, with interrupts masked for that long only. False when nothing
+    /// is left that can be done now. See [Hold::go_on]. By default a step leaves nothing.
     fn go_on(&mut self) -> bool {
         false
     }
@@ -302,8 +303,8 @@ pub trait CanHold {
     /// The block of [block_starts](Self::block_starts) is over. Does nothing without one.
     fn block_ends(&mut self) {}
 
-    /// Asks `is` about one of the ordinary frames that the hold keeps, up to level 5, and drops it when it is picked; the
-    /// others keep their order. Call it until it says false: each frame is asked about once in a hold. Between
+    /// Asks `is` about one of the ordinary frames that the hold keeps, up to level 5, and drops it when it is picked;
+    /// the others keep their order. Call it until it says false: each frame is asked about once in a hold. Between
     /// [hold](Self::hold) and [release](Self::release), and nothing at another time. One that is on the wire may still
     /// be sent, but never goes back. On several buses `is` gets the frames of each bus.
     ///
@@ -318,8 +319,9 @@ pub trait CanHold {
         let _ = frame;
     }
 
-    /// The slot of the frame that was [prepared](Self::prepare_slot) begins: sends it. `frame` is the same one again, for
-    /// a driver that didn't keep it: it goes out as with [send_slot](Self::send_slot), which is what happens by default.
+    /// The slot of the frame that was [prepared](Self::prepare_slot) begins: sends it. `frame` is the same one again,
+    /// for a driver that didn't keep it: it goes out as with [send_slot](Self::send_slot), which is what happens by
+    /// default.
     fn start_slot(&mut self, frame: TxFrame<'_>) {
         self.send_slot(frame);
     }
@@ -425,8 +427,8 @@ pub trait CanStop {
     fn send_stop(&mut self, frame: TxFrame<'_>) -> bool;
 
     /// Moves at most one frame to or from the controller, as [CanHold::go_on] does, for a driver whose
-    /// [send_stop](Self::send_stop) only notes the stop so that its critical sections are short: call it after that and after
-    /// [drop_stop](Self::drop_stop) until it says false. By default those two leave nothing.
+    /// [send_stop](Self::send_stop) only notes the stop so that its critical sections are short: call it after that and
+    /// after [drop_stop](Self::drop_stop) until it says false. By default those two leave nothing.
     fn move_one(&mut self) -> bool {
         false
     }
@@ -622,8 +624,8 @@ impl At {
     }
 }
 
-/// A frame the controller doesn't have or was asked to give back, or a stop. Its data is apart, so that one that changes
-/// its place in the order doesn't move it.
+/// A frame the controller doesn't have or was asked to give back, or a stop. Its data is apart, so that one that
+/// changes its place in the order doesn't move it.
 #[derive(Copy, Clone, Debug)]
 struct Kept<D> {
     id: u32,
@@ -727,8 +729,8 @@ enum Phase {
 /// The frames of one controller during a block, see the [module docs](self). Its methods take the controller, and the
 /// driver calls them with interrupts masked:
 ///
-/// - [go_on](Self::go_on) after each of the others until it says false, each call with interrupts masked for itself. Also
-///   in the interrupt for a frame that was sent or cancelled, and for the end of a bus-off
+/// - [go_on](Self::go_on) after each of the others until it says false, each call with interrupts masked for itself.
+///   Also in the interrupt for a frame that was sent or cancelled, and for the end of a bus-off
 /// - [try_send](Self::try_send) for each frame of [CanTx](super::CanTx) and [CanQueue](super::CanQueue)
 /// - [drop_waiting](Self::drop_waiting) for [CanQueue::cancel_waiting](super::CanQueue::cancel_waiting), and in the
 ///   bus-off interrupt of a driver that drops its frames there
@@ -740,8 +742,8 @@ enum Phase {
 #[derive(Debug)]
 pub struct Hold<const FRAMES: usize, const LEN: usize, A: Age = NoAge> {
     phase: Phase,
-    /// The first `len` are in use: the stops, then the others, the oldest one of each kind first. The last one is that of
-    /// `next`, if there is one
+    /// The first `len` are in use: the stops, then the others, the oldest one of each kind first. The last one is that
+    /// of `next`, if there is one
     kept: [Kept<A::Due>; FRAMES],
     len: usize,
     data: [Data<LEN>; FRAMES],
@@ -829,8 +831,8 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
 
     /// Queues a frame that is no slot, false when it has to wait: there is no room, or a hold keeps ordinary frames
     /// back, or some of them aren't back in the controller yet. The caller tries again after the next change. During a
-    /// hold, a sync that finds the controller full is kept and goes out as soon as there is room; it gets false when the
-    /// memory is full, and while a slot is [prepared](Self::prepare_slot).
+    /// hold, a sync that finds the controller full is kept and goes out as soon as there is room; it gets false when
+    /// the memory is full, and while a slot is [prepared](Self::prepare_slot).
     ///
     /// A frame of level 7 is a stop, see [send_stop](Self::send_stop). Here it isn't compared with one that waits.
     ///
@@ -906,8 +908,8 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
     }
 
     /// When the next value is too old that waits in the controller or here. The driver calls [go_on](Self::go_on) then:
-    /// nothing else happens at that moment on a bus that is busy or down. `None` while no value waits or a hold lasts, so
-    /// ask again after each of the other calls, once [go_on](Self::go_on) said false.
+    /// nothing else happens at that moment on a bus that is busy or down. `None` while no value waits or a hold lasts,
+    /// so ask again after each of the other calls, once [go_on](Self::go_on) said false.
     pub fn next_old(&self) -> Option<Instant> {
         if !A::USED || self.phase != Phase::Open {
             return None;
@@ -1074,8 +1076,8 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
         true
     }
 
-    /// See [CanHold::prepare_slot]. The frame is kept, and [go_on](Self::go_on) gives it to the controller: at once when
-    /// there is room, else later, and again when a stop took its place there.
+    /// See [CanHold::prepare_slot]. The frame is kept, and [go_on](Self::go_on) gives it to the controller: at once
+    /// when there is room, else later, and again when a stop took its place there.
     ///
     /// False when it isn't kept, outside a hold or without memory for it. Then call [send_slot](Self::send_slot) at the
     /// slot.
@@ -1092,8 +1094,8 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
     }
 
     /// See [CanHold::start_slot]: starts the frame of [prepare_slot](Self::prepare_slot), before it does anything else.
-    /// One that the controller doesn't have ready goes the way of [send_slot](Self::send_slot), without another copy of it.
-    /// False when none was kept.
+    /// One that the controller doesn't have ready goes the way of [send_slot](Self::send_slot), without another copy of
+    /// it. False when none was kept.
     pub fn start_slot<C: TakeBack>(&mut self, can: &mut C) -> bool {
         match self.next {
             Next::None => return false,
@@ -1161,14 +1163,15 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
         self.age.resume();
     }
 
-    /// A frame was sent or cancelled: what became of it. Values that are too old are dropped. No frame is moved, that is for
-    /// [go_on](Self::go_on), which does this first.
+    /// A frame was sent or cancelled: what became of it. Values that are too old are dropped. No frame is moved, that
+    /// is for [go_on](Self::go_on), which does this first.
     pub fn on_change<C: TakeBack>(&mut self, can: &mut C) {
         self.settle(can);
         self.drop_values(can);
     }
 
-    /// Moves at most one frame between the controller and here, and says whether it did: the first of these that there is.
+    /// Moves at most one frame between the controller and here, and says whether it did: the first of these that there
+    /// is.
     ///
     /// 1. A stop, a sync or a slot goes to the controller, in this order, or in the order they came for the last two.
     /// 2. One that was taken back and not sent is read.
@@ -1199,8 +1202,8 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
         }
     }
 
-    /// Gives the first stop, sync or slot that waits here to the controller. One whose outcome or data is still missing holds
-    /// up those after it.
+    /// Gives the first stop, sync or slot that waits here to the controller. One whose outcome or data is still missing
+    /// holds up those after it.
     fn send_urgent<C: TakeBack>(&mut self, can: &mut C) -> bool {
         let is_next =
             |kept: &Kept<A::Due>| kept.kind != Kind::Ordinary && !matches!(kept.at, At::Queued(_));
@@ -1290,7 +1293,8 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
     }
 
     /// Reads one frame that was taken back, whatever its outcome, and says whether there was one. Call it until it says
-    /// false before the controller forgets its frames, while its memory can be read: [reset](Self::reset) then loses none.
+    /// false before the controller forgets its frames, while its memory can be read: [reset](Self::reset) then loses
+    /// none.
     pub fn save<C: TakeBack>(&mut self, can: &mut C) -> bool {
         self.settle(can);
         let mut kept = self.kept[..self.len].iter();
@@ -1404,7 +1408,8 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
     ///   drop one that they have already, by its transfer count. One that wasn't read is lost: call [save](Self::save)
     ///   before.
     /// - A slot in the controller counts as dropped.
-    /// - A stop goes out again with the next [go_on](Self::go_on), and a slot that was prepared is prepared again. Receivers that have it drop the repeat.
+    /// - A stop goes out again with the next [go_on](Self::go_on), and a slot that was prepared is prepared again.
+    ///   Receivers that have it drop the repeat.
     /// - A sync that was queued during the hold is lost with the controller's queue, as every other frame in it. A driver
     ///   therefore waits for the queue to empty before it resets the controller, for a limited time.
     ///
@@ -1606,8 +1611,8 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
             .for_each(|place| can.forget(place));
     }
 
-    /// Keeps a frame at `at` that was taken back, without its data. False when that isn't needed: there is a copy, or the
-    /// frame is dropped.
+    /// Keeps a frame at `at` that was taken back, without its data. False when that isn't needed: there is a copy, or
+    /// the frame is dropped.
     fn take_one(&mut self, at: usize, place: Place, taken: Taken, slots_max: &mut usize) -> bool {
         if self.cancelled(place) {
             return false;

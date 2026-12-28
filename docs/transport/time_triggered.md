@@ -164,6 +164,9 @@ started 10 to 30 µs late.
 | STM32H725 | first | 98 % | 98 % |
 | STM32H725 | second | none | 97 % |
 
+In another run the first bus was shorted six times for 20 to 80 ms. No stop was lost, no frame was sent twice, and the
+slots of the first bus started by hardware again after each bus-off.
+
 The STM32G0B1 has little time to spare there. Its slots are 460 µs apart, and in a build with a trace, which takes more
 CPU time, the second one was 140 µs late on the second bus. In the firmware of this test the feature takes 8 to 10 KB
 of flash and 0.2 KB of RAM.

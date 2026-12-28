@@ -89,8 +89,57 @@ Each part is counted with the longest time its frames can take, with every stuff
 A value that the firmware did not renew since the last cycle is not sent. `keep leg.angle` sends it again instead.
 
 `ww_chorus::schedule::hash` gives a hash of the table, `ScheduleHash`. Two nodes with the same hash have the same slots.
-The table and its checks are in `ww_can_schedule`. Nodes do not send by the table yet: this is the open part of CBUS-23
-in the [feature trackers](../reference/feature_trackers.md).
+The table and its checks are in `ww_can_schedule`.
+
+### Sending in the slots
+
+A timer interrupt of the node sends each frame at the start of its slot, so neither the tasks nor the ordinary messages
+move it. The feature `schedule` of `ww_device` has the parts, and a firmware makes a `static` of each:
+
+| Part            | What it is                                                                                  |
+|-----------------|---------------------------------------------------------------------------------------------|
+| `SlotClock`     | the shared clock, which knows how far it may be from the time of the bus                    |
+| `Slot`          | the newest value of one property, made from `Server::SLOT_JOINT_ANGLE`                      |
+| `Schedule`      | the table, the clock and the `Slot`s, with the state of the node's own slots                |
+| `SlotInterrupt` | the steps of the timer interrupt; its handler is one line, `on_interrupt()`                 |
+
+`ww_codegen!` makes a `SLOT_` const only for a property that is in the schedule, so a `Slot` for another one doesn't
+compile. The server gets the schedule with `with_schedule`, after `with_time`, and the clock is the same `SlotClock` in
+both.
+
+`ANGLE.set(angle)` gives the value for the next slot, from any task or interrupt. The newest value wins. To measure
+just in time, a task waits with `ANGLE.before(Micros::new(300)).await` until 300 µs before the slot, and sets the value
+then.
+
+Two parts depend on the chip. `SlotTimer` is one channel of a hardware timer: it tells the time and sets the next wake-up.
+`CanHold` is the CAN driver's part, which [holds ordinary frames back](../transport/can.md#holding-frames-back-for-a-schedule).
+A driver without it doesn't compile with a schedule.
+
+#### When a node does not use its slots
+
+A node sends in its slots only when it is sure to meet them. If it is not, the server publishes the same values as
+ordinary messages, once in each period. `Schedule::sending` tells which of the two it is, and why:
+
+* the node's clock doesn't have the bus's time, or may be more than 20 µs off;
+* a bit rate is below `at_least`, or the CAN FD frames don't switch to the data bit rate. The firmware tells both with
+  `Schedule::set_bus`, at the start and after each change of the bit rate;
+* the node has no node id, or more slots than its `Schedule` has room for.
+
+The clock's bound also covers a change of the time leader. When the new leader has another time, all nodes leave their
+slots until they have followed it.
+
+The node that gives the bus its time queues no sync from shortly before a hold until the end of the block. A sync that still waits
+in the controller by then goes out during the hold.
+
+`Schedule::stats` counts the frames sent, those that started late, the slots without a new value, and the slots that were
+skipped. A slot is skipped when the interrupt comes after the end of the block.
+
+#### How exact a slot is
+
+On a bus where every node keeps to the schedule, a slot's frame starts at most 20 µs before and 52 µs after its time in the
+table: 20 µs of clock error, and 32 µs for a late interrupt. A frame that is sent again after an error can delay the
+slots behind it in the same block. A node without the schedule keeps to no hold, so one of its frames may be on the wire when a slot
+starts. At 500 kbit/s and 2 Mbit/s that is up to 452 µs more.
 
 ## Messages
 

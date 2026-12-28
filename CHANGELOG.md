@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- A node sends its values in the slots of the bus's schedule, so far on the simulated bus (CBUS-23). See `ww_device`.
 - A bus API declares a time-triggered schedule, and firmware gets its slots in a `const` (CBUS-23). See `ww_can_schedule`, `wire_weaver_core`.
 - A CAN node can hold its waiting frames back for the slots of a schedule, so far on the simulated bus (TR-51).
 - The CAN time sync goes out at priority 6, was 7: old and new nodes mix on one bus (CBUS-5). See `ww_chorus`.

@@ -306,12 +306,16 @@ check-mcu:
     @cargo check -p wire_weaver_can_mcan --features h7,redundant,hold,slot-timer,defmt,embassy-stm32/stm32h725ig --target thumbv7em-none-eabihf
     @cargo check -p wire_weaver_can_mcan --features g0,redundant,hold,slot-timer,defmt,embassy-stm32/stm32g0b1re --target thumbv7em-none-eabihf
     @cargo check -p wire_weaver_can_mcan --features g0,redundant,slot-timer,slot-servo,defmt,embassy-stm32/stm32g0b1re --target thumbv7em-none-eabihf
+    @cargo check -p wire_weaver_can_mcan --features g0,redundant,slot-dma,slot-servo,defmt,embassy-stm32/stm32g0b1re --target thumbv6m-none-eabi
+    @cargo check -p wire_weaver_can_mcan --features h7,redundant,slot-dma,slot-servo,defmt,embassy-stm32/stm32h725ig --target thumbv7em-none-eabihf
     # the hardware test of cancelled frames, for both boards
     @cd wire_weaver_can_mcan/hil && cargo check --locked --features b129a --target thumbv6m-none-eabi
     @cd wire_weaver_can_mcan/hil && cargo check --locked --features b135b --target thumbv7em-none-eabihf
     # the bench of a schedule's slots, for both boards
     @cd wire_weaver_can_mcan/hil_slots && cargo check --locked --features b129a --target thumbv6m-none-eabi
     @cd wire_weaver_can_mcan/hil_slots && cargo check --locked --features b135b --target thumbv7em-none-eabihf
+    @cd wire_weaver_can_mcan/hil_slots && cargo check --locked --features b129a,two_buses,slot-dma,slot-servo --target thumbv6m-none-eabi
+    @cd wire_weaver_can_mcan/hil_slots && cargo check --locked --features b135b,two_buses,slot-dma,slot-servo --target thumbv7em-none-eabihf
 
 # cargo check and clippy the ww_wasm workspace (nightly: wasefire-interpreter) and the wasm module example, and
 # cargo check the client of a browser page (CLT-56)

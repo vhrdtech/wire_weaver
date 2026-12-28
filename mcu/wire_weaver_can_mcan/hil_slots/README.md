@@ -33,12 +33,13 @@ PROBE_RS_PROBE=VID:PID:SERIAL cargo b129a
 PROBE_RS_PROBE=VID:PID:SERIAL cargo b135b
 ```
 
-The bus runs at 500 kbit/s and 2 Mbit/s. Six features change the build. Use the same `fast`, `redundant` and `two_buses` on both boards:
+The bus runs at 500 kbit/s and 2 Mbit/s. Seven features change the build. Use the same `fast`, `redundant` and `two_buses` on both boards:
 
 - `--features fast` runs the bus at 1 Mbit/s and 4 Mbit/s.
 - `--features redundant` puts the one bus behind a `RedundantCan`, to measure its critical sections. Frames that wait at a bus-off are dropped then, as on a node with several buses.
 - `--features two_buses` adds the second bus, and turns `redundant` on. Every slot and every stop goes out on both buses. The B129A gives the buses their time. It can't be combined with `fast`, because the wire was not tested above 2 Mbit/s.
 - `--features slot-servo` lets the start offset of the slots set itself by the timestamps of their frames. It begins with the `start_ahead` of the board. Each second, `start offset` shows the present value of each bus.
+- `--features slot-dma` has a timer and DMA start the frames of the slots, on each bus with a channel of TIM3 and one of DMA1. The `start_ahead` is 2 µs then. `slots started by DMA` counts them for each bus. The interrupt of a slot comes after the start, and starts only the frames that the DMA didn't.
 - `--features start_ahead_0` begins with a `start_ahead` of 0. Without `slot-servo` it stays 0: the smallest distance between a frame and its slot is then the `start_ahead` for the board.
 - `--features trace` times each critical section and each handler. It takes about a sixth of the time of the STM32G0B1 at full load, so take all other numbers from a run without it.
 
@@ -83,6 +84,8 @@ The firmware makes a short on command only. The pulse that opens the relay start
 - **Ordinary frames:** each has a number. The receiver counts missing, repeated, and reordered ones.
 
 To check `slot-servo`, run it once with `start_ahead_0` and once without. Turn the stops off for it. The offset rises by 1 µs after 32 slots that found the bus idle, so 12 µs take about 2 s. After that, both runs must show the same `start offset`, to 1 or 2 µs. An own slot that starts before its time in the table lowers the offset at once, so that must stay rare. All buses of a board are started by the smallest of their offsets.
+
+To check `slot-dma`, compare `slots started by DMA` with the count `sent` of the slots. Without stops both rise by the same number. The offset of the slots must stay the same with the ordinary traffic on and off (`l`), and with two buses on both of them. With the stops on, a stop shortly before a slot takes the frame back from the DMA, so a few slots are started by the interrupt. `timer to TXBAR` has only those. This build was not run on the boards yet.
 
 The B135B runs at 128 MHz, slower than its product firmware. Its times in cycles of the CPU are therefore upper limits.
 

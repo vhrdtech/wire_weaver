@@ -33,6 +33,8 @@ redundant = ["ww_device/redundant"]
 two_buses = ["redundant"]
 # The start offset of the slots sets itself by their timestamps, from the `start_ahead` of the board on
 slot-servo = ["wire_weaver_can_mcan/slot-servo"]
+# A timer channel and DMA for each bus start the frames of the slots, and the interrupt only counts them (TR-55)
+slot-dma = ["wire_weaver_can_mcan/slot-dma"]
 # A `start_ahead` of 0 in place of the one of the board
 start_ahead_0 = []
 # Times each critical section and handler, and keeps what ran before the latest ones. It makes the firmware slower
@@ -40,7 +42,7 @@ trace = []
 
 [dependencies]
 can_slots_bench_api = { path = "bus_api", default-features = false }
-canzone = { version = "0.6.2", git = "https://github.com/romixlab/canzone", default-features = false, features = ["embassy", "rcc"] }
+canzone = { version = "0.6.7", git = "https://github.com/romixlab/canzone", default-features = false, features = ["embassy", "rcc"] }
 chorus_bus_api = { path = "../../../tests/chorus_bus_api", default-features = false }
 chorus_node_api = { path = "../../../tests/chorus_node_api", default-features = false }
 # without `critical-section-single-core`: `src/masked.rs` has the critical section, which it measures

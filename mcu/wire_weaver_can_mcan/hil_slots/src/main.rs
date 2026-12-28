@@ -15,6 +15,7 @@ mod node;
 #[cfg(feature = "b135b")]
 mod relay;
 mod report;
+mod slot_dma;
 mod slots;
 mod stats;
 mod stops;
@@ -69,14 +70,14 @@ async fn main(spawner: Spawner) {
 
     let Hardware {
         cans,
-        timer,
+        slot_timer,
         mut watchdog,
         #[cfg(feature = "b135b")]
         relay,
     } = hardware;
     let own = CanNodeId::new(board::NODE).expect("a node id");
     node::set_bus();
-    let (parts, timer) = driver::start(cans, timer, own);
+    let (parts, timer) = driver::start(cans, slot_timer, own);
     driver::start_slots(parts.stopper, timer);
     unmask();
 

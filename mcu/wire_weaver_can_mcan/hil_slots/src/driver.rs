@@ -14,14 +14,11 @@ use core::time::Duration;
 use canzone::config::{FrameTransmissionConfig, TimestampSource};
 use canzone::{ConfigMode, FdCan, FdCanInstance, InterruptLine};
 use critical_section::Mutex;
-use embassy_stm32::Peri;
 use embassy_stm32::pac;
-use embassy_stm32::peripherals::TIM3;
-use embassy_stm32::timer::Channel;
 use heapless::Deque;
 use static_cell::{ConstStaticCell, StaticCell};
 use wire_weaver_can_mcan::{
-    Buses, McanCan, McanHeldTx, McanHold, McanRx, McanSlotTimer, RxQueue, StopReceiver, TxFormat,
+    Buses, McanCan, McanHeldTx, McanHold, McanRx, RxQueue, StopReceiver, TxFormat,
     set_filters_with_stop,
 };
 use ww_device::can::age::MaxAge;
@@ -34,12 +31,13 @@ use ww_device::{Clock, EmbassyClock, Instant};
 use ww_link::CanId;
 use ww_link::can::{ALL, CanNodeId};
 
-use crate::board::{self, BUSES, DATA, INSTANCES, NOMINAL, ROOM};
+use crate::board::{self, BUSES, DATA, INSTANCES, NOMINAL, ROOM, SlotTimerParts};
 use crate::latency::{self, NotedTimer};
 use crate::masked::{Part, in_step};
 use crate::node::{EVERY, OWN_SLOTS, SCHEDULE};
+use crate::slot_dma::Starter;
 use crate::stats::add;
-use crate::{costs, cycles, slots, stops, trace, watch};
+use crate::{costs, cycles, slot_dma, slots, stops, trace, watch};
 
 /// The longest data.
 const LEN: usize = 64;
@@ -105,8 +103,14 @@ static SLOT_STARTS: [Mutex<RefCell<Deque<TxStamp, { ww_device::can::hold::SLOT_S
     [const { Mutex::new(RefCell::new(Deque::new())) }; BUSES];
 
 /// How long before a slot its interrupt comes, and how long before it the frame is started.
-#[cfg(not(feature = "start_ahead_0"))]
+#[cfg(not(any(feature = "slot-dma", feature = "start_ahead_0")))]
 pub const START: SlotStart = board::START;
+/// The interrupt that starts a frame itself, as the DMA didn't, is not made up for.
+#[cfg(all(feature = "slot-dma", not(feature = "start_ahead_0")))]
+pub const START: SlotStart = SlotStart {
+    start_ahead: board::DMA_AHEAD,
+    ..board::START
+};
 #[cfg(feature = "start_ahead_0")]
 pub const START: SlotStart = SlotStart {
     start_ahead: ww_si::Micros::new(0),
@@ -159,16 +163,18 @@ pub struct Parts<Tx, Rx> {
 /// Takes each controller on its bus. The handlers may run from now on, but the slots only after [start_slots].
 pub fn start(
     cans: [FdCan<ConfigMode>; BUSES],
-    timer: Peri<'static, TIM3>,
+    parts: SlotTimerParts,
     own: CanNodeId,
 ) -> (Parts<impl CanTx, impl CanRx>, NotedTimer) {
     // it starts TIM3, which the controllers take their timestamps from
-    let timer = McanSlotTimer::new(timer, Channel::Ch1, clock_and_count);
+    let (timer, starters) = slot_dma::timer(parts, clock_and_count);
     cycles::meet_timer();
 
     let mut bus = 0;
+    let mut starters = starters.into_iter();
     let started = cans.map(|can| {
-        let started = start_bus(bus, can, own);
+        let starter = starters.next().expect("one for each bus");
+        let started = start_bus(bus, can, starter, own);
         bus += 1;
         started
     });
@@ -185,7 +191,7 @@ struct Started {
     rx: Watched<McanRx<'static>>,
 }
 
-fn start_bus(bus: usize, mut can: FdCan<ConfigMode>, own: CanNodeId) -> Started {
+fn start_bus(bus: usize, mut can: FdCan<ConfigMode>, starter: Starter, own: CanNodeId) -> Started {
     can.set_nominal_bit_timing(NOMINAL);
     can.set_data_bit_timing(DATA[bus]);
     can.set_frame_transmit(FrameTransmissionConfig::AllowFdCanAndBRS);
@@ -216,6 +222,7 @@ fn start_bus(bus: usize, mut can: FdCan<ConfigMode>, own: CanNodeId) -> Started 
     } else {
         can
     };
+    let can = slot_dma::with_starter(can, starter);
     let can: &'static McanCan = CANS[bus].init(can);
     let buses = if cfg!(feature = "redundant") {
         Buses::Several
@@ -551,6 +558,7 @@ impl<T: CanHold> CanHold for Watched<T> {
     const BUSES: usize = T::BUSES;
     #[cfg(feature = "slot-servo")]
     const STAMPS_SLOTS: bool = T::STAMPS_SLOTS;
+    const ARMS_SLOTS: bool = T::ARMS_SLOTS;
 
     /// The handler of line 0 took it from the driver.
     #[cfg(feature = "slot-servo")]
@@ -582,7 +590,20 @@ impl<T: CanHold> CanHold for Watched<T> {
         in_step(Part::Prepare, || self.half.prepare_slot(marked(frame)));
     }
 
+    fn arm_slot(&mut self, at: Instant) -> bool {
+        in_step(Part::Prepare, || self.half.arm_slot(at))
+    }
+
+    fn is_slot_started(&mut self) -> bool {
+        T::ARMS_SLOTS && in_step(Part::Slot, || self.half.is_slot_started())
+    }
+
     fn request_slot(&mut self) -> bool {
+        if self.is_slot_started() {
+            // the match of the interrupt came later, so there is no time from it to the frame
+            add(&slot_dma::STARTED[self.bus], 1);
+            return in_step(Part::Slot, || self.half.request_slot());
+        }
         let mut is_requested = false;
         latency::queue_slot(|| is_requested = in_step(Part::Slot, || self.half.request_slot()));
         is_requested

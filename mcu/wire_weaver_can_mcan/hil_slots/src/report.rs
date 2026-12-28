@@ -23,7 +23,7 @@ use crate::masked::{self, Part};
 use crate::node::{SCHEDULE, TABLE, TO_VALUES, VALUES_LATE};
 use crate::slots::{self, ITEMS, OTHER, OTHER_FIRST, OWN, OWN_FIRST, Offsets, VALUES};
 use crate::stats::{Range, Spread};
-use crate::{costs, stops, trace, watch};
+use crate::{costs, slot_dma, stops, trace, watch};
 
 /// The longest line.
 const LINE_MAX: usize = 160;
@@ -241,6 +241,12 @@ async fn start(out: &mut Out, before: &crate::crash::Before) {
         }
     ))
     .await;
+    if cfg!(feature = "slot-dma") {
+        out.line(format_args!(
+            "a timer and DMA start the frames of slots, the interrupt only those that these didn't"
+        ))
+        .await;
+    }
     let time = |len| frame_time::typical(true, len, RATES).get() / 1000;
     out.line(format_args!(
         "a frame of a slot takes about {} us, that of a stop {} us",
@@ -354,6 +360,13 @@ async fn each_second(out: &mut Out, second: u32, buses: &mut [OneBus; BUSES]) {
     }
     #[cfg(feature = "slot-servo")]
     start_offsets(out).await;
+    if cfg!(feature = "slot-dma") {
+        for (bus, started) in slot_dma::STARTED.iter().enumerate() {
+            let (on, started) = (OnBus(bus), started.load(Relaxed));
+            out.line(format_args!("  slots started by DMA{on}: {started}"))
+                .await;
+        }
+    }
     together(out).await;
     out.line(format_args!(
         "  timer to handler {}, to driver {}, to TXBAR {}",

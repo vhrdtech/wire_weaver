@@ -17,7 +17,7 @@ use embassy_stm32::rcc::{
 use embassy_stm32::time::Hertz;
 use embassy_stm32::wdg::IndependentWatchdog;
 
-use super::{BUSES, Hardware, data, nominal};
+use super::{BUSES, Hardware, SlotTimerParts, data, nominal};
 use crate::relay::{self, Relay};
 use ww_device::can::schedule::SlotStart;
 use ww_si::Micros;
@@ -125,7 +125,11 @@ pub fn init() -> Hardware {
     };
     Hardware {
         cans,
-        timer: p.TIM3,
+        slot_timer: SlotTimerParts {
+            timer: p.TIM3,
+            #[cfg(feature = "slot-dma")]
+            dma: (p.DMA1_CH1, p.DMA1_CH2),
+        },
         watchdog: IndependentWatchdog::new(p.IWDG1, WATCHDOG),
         relay,
     }

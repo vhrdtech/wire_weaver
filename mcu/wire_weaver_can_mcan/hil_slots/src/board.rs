@@ -37,12 +37,27 @@ pub const TIME_RANK: u8 = if cfg!(feature = "two_buses") { 0 } else { 1 };
 pub struct Hardware {
     /// One for each bus. Only the first one has a relay.
     pub cans: [FdCan<ConfigMode>; BUSES],
-    pub timer: Peri<'static, TIM3>,
+    pub slot_timer: SlotTimerParts,
     /// Resets the board when the tasks stop. Not started yet.
     pub watchdog: Watchdog,
     #[cfg(feature = "b135b")]
     pub relay: crate::relay::Relay,
 }
+
+/// What times the slots.
+pub struct SlotTimerParts {
+    pub timer: Peri<'static, TIM3>,
+    /// One for each bus there may be. Both boards have channels with these names.
+    #[cfg(feature = "slot-dma")]
+    pub dma: (
+        Peri<'static, embassy_stm32::peripherals::DMA1_CH1>,
+        Peri<'static, embassy_stm32::peripherals::DMA1_CH2>,
+    ),
+}
+
+/// With `slot-dma`, a frame starts 2 us after the match of the timer, measured in a loopback on both chips.
+#[cfg(all(feature = "slot-dma", not(feature = "start_ahead_0")))]
+pub const DMA_AHEAD: ww_si::Micros<u32> = ww_si::Micros::new(2);
 
 /// The bit rate of the arbitration, bit/s.
 pub const NOMINAL_RATE: u32 = if cfg!(feature = "fast") {

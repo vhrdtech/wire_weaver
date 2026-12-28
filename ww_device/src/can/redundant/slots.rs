@@ -55,7 +55,7 @@ use core::time::Duration;
 use ww_link::can::FD_FRAME_LEN;
 
 use super::{CameAt, Instant};
-use crate::can::hold::{SlotNumbers, StopCount, TxFrame};
+use crate::can::hold::{SlotNumbers, StopCount, TxFrame, is_slot_level};
 use sealed::Sealed;
 
 /// How many blocks are remembered, for received frames that waited to be read.
@@ -122,6 +122,8 @@ pub struct Slots {
     blocks: [Block; BLOCKS],
     /// When the block that is on started
     since: Option<Instant>,
+    /// The identifier of the frame that waits for the start of its slot
+    prepared: Option<u32>,
     last_stop: Option<LastStop>,
 }
 
@@ -140,6 +142,7 @@ impl Slots {
             numbers: SlotNumbers::new(),
             blocks: [Block::NONE; BLOCKS],
             since: None,
+            prepared: None,
             last_stop: None,
         }
     }
@@ -151,6 +154,27 @@ impl Slots {
             // used up also when no bus has room: the count is only skipped then
             true
         });
+    }
+
+    /// The identifier of a slot's frame that every bus prepares. It is used up also when the slot is never started.
+    pub(super) fn prepare_slot(&mut self, id: u32) -> u32 {
+        let mut with = id;
+        self.number_slot(id, |id| with = id);
+        self.prepared = Some(with);
+        with
+    }
+
+    /// Starts the prepared frame on all buses at once, or queues the frame `id` when there is none.
+    pub(super) fn start_slot(&mut self, id: u32, start: impl FnOnce(u32)) {
+        match self.prepared.take() {
+            Some(id) => start(id),
+            None => self.number_slot(id, start),
+        }
+    }
+
+    /// The slots of the block are over.
+    pub(super) fn drop_prepared(&mut self) {
+        self.prepared = None;
     }
 
     /// A block starts. Does nothing in one.
@@ -352,6 +376,10 @@ impl Sealed for Slots {
         if let Some(id) = *given {
             return queue(id);
         }
+        // its count would be after that of the slot, which goes out later
+        if self.prepared.is_some() && is_slot_level(id) {
+            return Ok(false);
+        }
         let mut result = Ok(false);
         self.numbers.number(id, |id| {
             result = queue(id);
@@ -532,6 +560,28 @@ mod tests {
         assert_eq!(queued, Ok(true));
         slots.number_slot(SYNC, |_| {});
         assert!(!slots.is_passed(&other));
+    }
+
+    #[test]
+    fn a_sync_waits_while_a_slot_is_prepared() {
+        let mut slots = Slots::new();
+        let sync = |slots: &mut Slots| {
+            let mut given = None;
+            let queued = slots.number(SYNC, &mut given, |_| Ok::<_, ()>(true));
+            assert_eq!(queued, Ok(given.is_some()));
+            given.map(|id| id & 0x3F)
+        };
+        assert_eq!(sync(&mut slots), Some(0));
+        assert_eq!(slots.prepare_slot(SYNC), SYNC | 1);
+        assert_eq!(sync(&mut slots), None);
+        slots.start_slot(SYNC, |id| assert_eq!(id, SYNC | 1));
+        assert_eq!(sync(&mut slots), Some(2));
+        // one that isn't prepared gets its count at the start
+        slots.start_slot(SYNC, |id| assert_eq!(id, SYNC | 3));
+        // the count of one that never starts is skipped
+        assert_eq!(slots.prepare_slot(SYNC), SYNC | 4);
+        slots.drop_prepared();
+        assert_eq!(sync(&mut slots), Some(5));
     }
 
     #[test]

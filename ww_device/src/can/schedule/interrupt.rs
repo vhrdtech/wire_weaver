@@ -173,6 +173,7 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
                         self.can.hold();
                         self.drop_ordinary();
                         self.can.release();
+                        self.finish();
                     }
                 }
             }
@@ -197,6 +198,8 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
             order::HOLD if is_open => {
                 self.can.hold();
                 cycle.is_held = true;
+                // the sync that waits goes first
+                self.finish();
                 self.drop_ordinary();
             }
             // too late for the whole block
@@ -205,6 +208,7 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
                 if cycle.is_held {
                     self.can.close();
                     self.can.release();
+                    self.finish();
                     schedule.count_slots(&mut self.can);
                     cycle.is_held = false;
                 } else {
@@ -229,8 +233,13 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
     fn drop_ordinary(&mut self) {
         let schedule = self.schedule;
         if schedule.take_waiting() {
-            self.can.drop_held(|frame| schedule.is_ordinary(frame));
+            while self.can.drop_held(|frame| schedule.is_ordinary(frame)) {}
         }
+    }
+
+    /// Lets the driver move the frames that a step left, one at a time: a stop may come after each.
+    fn finish(&mut self) {
+        while self.can.go_on() {}
     }
 
     fn send(&mut self, n: usize, now: Instant, late: Micros<u32>) {
@@ -252,6 +261,7 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
             if late > u64::from(LATE_START.get()) {
                 self.schedule.count_late(n);
             }
+            self.finish();
             self.schedule.count_given(n);
             self.schedule.count_slots(&mut self.can);
         }
@@ -267,6 +277,7 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
         self.schedule.leave(now + Duration::from_micros(every));
         if cycle.is_held {
             self.can.release();
+            self.finish();
             self.schedule.count_slots(&mut self.can);
         } else {
             self.can.block_ends();

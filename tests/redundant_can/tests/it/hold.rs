@@ -1041,11 +1041,11 @@ async fn frames_picked_in_a_hold_do_not_go_back() {
                 rig.bus.inject(Fault::Error(Field::Crc));
             }
             // nothing is held yet
-            rig.hold.drop_held(|_| true);
+            while rig.hold.drop_held(|_| true) {}
             rig.start(0..3).await;
-            rig.hold.drop_held(|_| true);
+            while rig.hold.drop_held(|_| true) {}
             rig.hold.hold();
-            rig.hold.drop_held(|frame| frame.data[0] < 2);
+            while rig.hold.drop_held(|frame| frame.data[0] < 2) {}
             rig.slot(9);
             rig.bus.sleep(ms(1)).await;
             // one is held, and those that were dropped and not sent count until it went out
@@ -1072,7 +1072,7 @@ async fn frames_picked_on_a_dead_bus_do_not_look_sent() {
             rig.node.set_connected(false);
             rig.start(0..3).await;
             rig.hold.hold();
-            rig.hold.drop_held(|_| true);
+            while rig.hold.drop_held(|_| true) {}
             if is_reset {
                 rig.hold.reset();
             }
@@ -1106,10 +1106,10 @@ async fn only_ordinary_frames_are_picked_and_a_reset_brings_none_back() {
         rig.slot(8);
         assert!(rig.stop(9));
         let mut asked = vec![];
-        rig.hold.drop_held(|frame| {
+        while rig.hold.drop_held(|frame| {
             asked.push(frame.data[0]);
             frame.data[0] != 1
-        });
+        }) {}
         assert_eq!(asked, [0, 1, 2]);
         rig.hold.reset();
         rig.node.set_connected(true);
@@ -1142,7 +1142,7 @@ async fn all_buses_are_held_together() {
         world.sleep(us(20)).await;
         all.hold();
         assert!(all.is_held());
-        all.drop_held(|frame| frame.data[0] == 1);
+        while all.drop_held(|frame| frame.data[0] == 1) {}
         all.send_slot(TxFrame {
             id: raw::<CanFraming>(SLOT_PRIORITY, 33),
             data: &[9; 8],
@@ -1312,7 +1312,7 @@ async fn a_dropped_trial_does_not_make_a_dead_bus_work() {
                 assert!(rigs[0].node.waiting() > 0, "a frame for trial");
                 let mut hold = &can;
                 hold.hold();
-                hold.drop_held(|_| true);
+                while hold.drop_held(|_| true) {}
                 world.sleep(us(500)).await;
                 hold.release();
                 world.sleep(us(500)).await;

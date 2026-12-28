@@ -855,21 +855,30 @@ deliver the stop. A `Hold` made with `with_stops_on_every_bus` keeps it until th
 ### Writing a driver
 
 A driver implements `TakeBack` over the controller's registers and keeps a `Hold` beside its queue, in the same lock.
-`TakeBack` has five calls: how many frames wait, queue a frame, queue one and watch what becomes of it, take all frames
-back, and tell the outcome of one. Two more are for a controller with a buffer for the stop, and other drivers leave
-them out. The place of a cancelled or watched frame must stay unused until its outcome was
+`TakeBack` has these calls: how many frames wait, queue a frame, queue one and watch what becomes of it, take all frames
+back, read or forget one of those, and tell the outcome of one. Three more let a slot start on time, and two are for a
+controller with a buffer for the stop. A driver without either leaves them out. The place of a cancelled or watched frame must stay unused until its outcome was
 read, because a new request clears the two registers.
 
 The number of frames a `Hold` can keep is a parameter. It is the depth of the controller's queue and at least 3 more, so
 that a stop, a slot and a sync can wait beside a full queue. That makes 6 frames for the 3 places of an STM32G0. A
 sync leaves the places of the other two free, and a slot that of the stop.
 
-A driver has to call `Hold::reset` each time the controller forgets its frames, before it is back on the bus.
+**One frame for each critical section.** Copying a CAN FD frame to or from the controller takes longer than all the rest,
+and a stop has to wait for it. So the calls of a `Hold` only note what is to be done, and `Hold::go_on` moves at most one
+frame. The driver calls it after each of the others until it returns false, and masks interrupts for each call by itself.
+A stop that comes between two calls goes first. `CanHold::go_on` passes this on to the interrupt of the schedule.
+
+Between two such calls a frame that was taken back may still be in the controller. It counts as waiting, no other frame
+gets its place, and `Hold::go_on` reads it before any ordinary frame goes back. One that was sent after all is never read.
+
+A driver has to call `Hold::reset` each time the controller forgets its frames, before it is back on the bus. Before that
+it calls `Hold::save` until that returns false, as long as the memory of the controller can be read.
 
 For several buses it sets `CanQueue::KEEPS_STOP` and passes on `delivered_stop` and `limit_stops`. For a
 [maximum age](#how-old-a-published-value-may-get) it sets `CanTx::DROPS_OLD`, passes on `set_age`, `drop_if_old` and `has_only_dropped`, and calls
-`Hold::next_is_value` at the start of its `send_frame`. It also needs a timer that calls `Hold::drop_old` at
-the time that this call returned before. It asks for that time again after each frame it queued and after a release: on a
+`Hold::next_is_value` at the start of its `send_frame`. It also needs a timer that calls `Hold::go_on` at
+the time that `Hold::next_old` gave. It asks for that time again after each frame it queued and after a release: on a
 bus that is down, nothing else would set the timer.
 
 ## How old a published value may get

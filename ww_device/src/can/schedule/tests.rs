@@ -189,7 +189,7 @@ impl CanHold for Can {
         self.controllers.close();
     }
 
-    fn drop_held(&mut self, mut is: impl FnMut(TxFrame<'_>) -> bool) {
+    fn drop_held(&mut self, mut is: impl FnMut(TxFrame<'_>) -> bool) -> bool {
         let mut dropped = Vec::new();
         self.waiting.borrow_mut().retain(|(id, data)| {
             let is_dropped = is(TxFrame {
@@ -201,6 +201,7 @@ impl CanHold for Can {
             !is_dropped
         });
         self.did(Did::Drop(dropped));
+        false
     }
 
     fn is_held(&mut self) -> bool {

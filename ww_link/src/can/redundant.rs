@@ -1249,6 +1249,15 @@ impl<const BUSES: usize> CopySender<BUSES> {
         }
     }
 
+    /// The firmware gave up all that waited on `bus`, whatever the bus is like: the same frames on every bus that still had
+    /// them. One that gets every frame isn't behind the others by those. Else as [Self::emptied].
+    pub fn given_up(&mut self, bus: usize) {
+        match &mut self.buses[bus] {
+            bus if bus.part == Part::Full => bus.sent = bus.last,
+            bus => bus.part = Part::Out,
+        }
+    }
+
     /// The driver of `bus` refused a frame: the bus is out.
     pub fn refused(&mut self, bus: usize, now: Instant) {
         self.buses[bus].leave(now, self.newest);

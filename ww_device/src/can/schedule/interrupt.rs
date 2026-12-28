@@ -2,7 +2,7 @@
 
 use core::time::Duration;
 
-use ww_chorus::schedule::Micros;
+use ww_chorus::schedule::{LATE_START, Micros};
 use ww_link::can::FD_FRAME_LEN;
 
 use super::{NoSlotCounts, Own, Schedule, Sending, SlotCounting};
@@ -92,6 +92,8 @@ pub struct SlotInterrupt<
     can: C,
     timer: T,
     cycle: Option<Cycle>,
+    /// When it was to run next
+    due: Instant,
 }
 
 impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<C, T, OWN, K> {
@@ -103,15 +105,20 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
             can,
             timer,
             cycle: None,
+            due: Instant::from_micros(0),
         }
     }
 
     /// Does what is due, and sets the timer for the next step. One that comes too early or too often does no harm.
+    ///
+    /// Don't call it inside a critical section, as with a `critical_section::Mutex` around the [SlotInterrupt]: the
+    /// function of a stop then waits for all of it, however high its interrupt is. Let the handler own the
+    /// [SlotInterrupt], as the [example](super) does. The driver masks interrupts by itself, for each step.
     pub fn on_interrupt(&mut self) {
         let now = self.timer.now();
         let wait = self.run(now).get().min(T::WAIT_MAX.get());
-        self.timer
-            .wake_at(now + Duration::from_micros(u64::from(wait)));
+        self.due = now + Duration::from_micros(u64::from(wait));
+        self.timer.wake_at(self.due);
     }
 
     /// Does what is due at `now`, and returns how long to wait for the next step.
@@ -129,7 +136,12 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
                 if let Some(cycle) = broken {
                     self.leave(cycle, now);
                 }
-                Cycle::joined(line, time, every)
+                let joined = Cycle::joined(line, time, every);
+                let is_open = time - joined.start < u64::from(schedule.table.close.get());
+                if line == Line::Shared && is_open {
+                    self.can.block_starts();
+                }
+                joined
             }
         };
         let left = loop {
@@ -177,6 +189,11 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
         let schedule = self.schedule;
         let is_open = offset < schedule.table.close.get();
         match step.order {
+            order::HOLD if !cycle.in_slots => {
+                if is_open {
+                    self.can.block_starts();
+                }
+            }
             order::HOLD if is_open => {
                 self.can.hold();
                 cycle.is_held = true;
@@ -190,6 +207,8 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
                     self.can.release();
                     schedule.count_slots(&mut self.can);
                     cycle.is_held = false;
+                } else {
+                    self.can.block_ends();
                 }
             }
             order if order < order::SEND => schedule.ring(usize::from(order - order::RING)),
@@ -227,21 +246,37 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
                 data,
                 mark: None,
             });
+            // only now does the last bus have it
+            let took = self.timer.now().as_micros().saturating_sub(now.as_micros());
+            let late = u64::from(late.get()).saturating_add(took);
+            if late > u64::from(LATE_START.get()) {
+                self.schedule.count_late(n);
+            }
             self.schedule.count_given(n);
             self.schedule.count_slots(&mut self.can);
         }
     }
 
-    /// Ends a cycle that the clock jumped out of.
+    /// Ends a cycle that the clock jumped out of, or that is long over because the interrupt came so late.
+    ///
+    /// The slots that the cycle still had are skipped. When the interrupt was late by a cycle or more, every slot of the
+    /// node is: once, however many cycles were missed, as nobody decided how to send in those.
     fn leave(&mut self, cycle: Cycle, now: Instant) {
         // a period from now on is after the end of the cycle
-        let every = Duration::from_micros(u64::from(self.schedule.every().get()));
-        self.schedule.leave(now + every);
+        let every = u64::from(self.schedule.every().get());
+        self.schedule.leave(now + Duration::from_micros(every));
         if cycle.is_held {
             self.can.release();
             self.schedule.count_slots(&mut self.can);
+        } else {
+            self.can.block_ends();
+        }
+        if cycle.in_slots {
+            // late by a period or more then, but for the drift of the clock; a jump comes with an interrupt on time
+            let late = now.as_micros().saturating_sub(self.due.as_micros());
+            let has_missed = late > every / 2;
             self.schedule
-                .skip(|own, n| Some(Step::of_slot(own, n)) > cycle.done);
+                .skip(|own, n| has_missed || Some(Step::of_slot(own, n)) > cycle.done);
         }
     }
 }
@@ -295,8 +330,9 @@ impl<const OWN: usize, K: SlotCounting> Schedule<OWN, K> {
             ];
             let slots = state.own.iter().flatten().enumerate();
             let sends = slots.clone().map(|(n, own)| Step::of_slot(own, n));
-            let in_slots = block.into_iter().chain(sends);
-            let in_slots = in_slots.filter(|_| cycle.in_slots);
+            // the time of the block matters also to a node without slots
+            let block = block.into_iter().filter(|_| cycle.line == Line::Shared);
+            let sends = sends.filter(|_| cycle.in_slots);
             let rings = slots.filter_map(|(n, own)| {
                 let lead = self.values.get(usize::from(own.value))?.lead()?.get() % every;
                 Some(Step {
@@ -304,7 +340,7 @@ impl<const OWN: usize, K: SlotCounting> Schedule<OWN, K> {
                     order: order::RING + n as u8,
                 })
             });
-            let steps = in_slots.chain(rings);
+            let steps = block.chain(sends).chain(rings);
             steps.filter(|step| Some(*step) > cycle.done).min()
         });
         next.flatten()

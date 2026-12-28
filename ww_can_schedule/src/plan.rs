@@ -356,6 +356,7 @@ impl<'t> Plan<'t> {
             let Some(len) = self.item_frame_len(item) else {
                 return Err(Refusal::TooLong { item: index });
             };
+            // An error frame after a slot's frame is possible at any time, on classic CAN too, and the table has to hold then.
             let again = error_frame + frame_time(len, rates).get();
             if again > reserve {
                 reserve = again;

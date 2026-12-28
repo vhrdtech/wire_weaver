@@ -1,14 +1,14 @@
 //! Sends a node's values in the slots of its bus's schedule (CBUS-23).
 //!
 //! The bus API gives each value of each node a slot in a cycle of the shared clock (`schedule!`). A timer interrupt sends
-//! the frame there, so that neither the executor nor the ordinary messages move it. A firmware has four statics:
+//! the frame there, so that neither the executor nor the ordinary messages move it. A firmware has these statics:
 //!
 //! ```ignore
 //! static CLOCK: SlotClock = SlotClock::new();
 //! static ANGLE: Slot<Angle> = Slot::new(JointBoard::SLOT_JOINT_ANGLE);
 //! static SCHEDULE: Schedule = Schedule::new(JointBoard::CHORUS_SCHEDULE, &CLOCK, &[&ANGLE]);
-//! // the interrupt's own: what it needs of the CAN driver and of the timer
-//! static INTERRUPT: Mutex<RefCell<Option<SlotInterrupt<Can, Timer>>>> = Mutex::new(RefCell::new(None));
+//! // hands the interrupt over to its handler, once: `critical_section::Mutex` and `core::cell::Cell`
+//! static INTERRUPT: Mutex<Cell<Option<SlotInterrupt<Can, Timer>>>> = Mutex::new(Cell::new(None));
 //!
 //! // at the start, and after each change of the bit rate
 //! SCHEDULE.set_bus(rates, FrameFormat::FdSwitched);
@@ -16,6 +16,23 @@
 //!     .with_chorus(node, || CLOCK.shared_time(EmbassyClock.now()))
 //!     .with_time(time, &CLOCK)
 //!     .with_schedule(&SCHEDULE);
+//! let mut interrupt = SCHEDULE.interrupt(can, timer);
+//! interrupt.on_interrupt(); // sets the timer for the first time
+//! critical_section::with(|cs| INTERRUPT.borrow(cs).set(Some(interrupt)));
+//! // unmask TIM3 here
+//!
+//! #[interrupt]
+//! fn TIM3() {
+//!     // the handler's own: `cortex-m-rt` gives it as `&mut`, without a lock
+//!     static mut OWN: Option<SlotInterrupt<Can, Timer>> = None;
+//!     if OWN.is_none() {
+//!         *OWN = critical_section::with(|cs| INTERRUPT.borrow(cs).take());
+//!     }
+//!     if let Some(interrupt) = OWN {
+//!         interrupt.on_interrupt();
+//!     }
+//! }
+//!
 //! // any task, or an interrupt
 //! ANGLE.set(encoder.read(), clock.now());
 //! ```
@@ -42,8 +59,9 @@
 //!
 //! # The interrupt
 //!
-//! In each cycle it runs once for the hold, once for each slot of the node, and once for the release. It never waits and
-//! has no code that panics. Give it the level above the CAN interrupt or the same one.
+//! In each cycle it runs once for the hold, once for each slot of the node, and once for the release. A node that knows the
+//! bus's time but doesn't use its slots runs it at the start and the end of the block. It never waits and has no code that
+//! panics. Give it the level above the CAN interrupt or the same one.
 //!
 //! # Several buses
 //!
@@ -60,9 +78,7 @@ use core::fmt;
 use core::time::Duration;
 
 use critical_section::Mutex;
-use ww_chorus::schedule::{
-    CLOCK_LIMIT, GroupIndex, LATE_START, Micros, ScheduleTable, ScheduledItem, message,
-};
+use ww_chorus::schedule::{CLOCK_LIMIT, GroupIndex, Micros, ScheduleTable, ScheduledItem, message};
 use ww_chorus::time::Reading;
 use ww_chorus::ww_chorus_api::{BusBitRates, GroupId};
 use ww_client_server::ww_si::{Count, units};
@@ -166,12 +182,13 @@ impl fmt::Display for Cause {
 pub struct SlotStats {
     /// Given to the driver.
     pub sent: Count<units::Frame, u32>,
-    /// Those among them that came later than [LATE_START] after the start of the slot.
+    /// Those among them that the driver of the last bus got later than
+    /// [LATE_START](ww_chorus::schedule::LATE_START) after the start of the slot.
     pub late: Count<units::Frame, u32>,
     /// Left empty: there was no new value, or it was older than one period.
     pub empty: Count<units::Frame, u32>,
     /// Not sent, because the interrupt came after the end of the block, or the node lost its id or clock or changed its
-    /// groups in it.
+    /// groups in it. When the interrupt missed whole cycles, each slot counts once for all of them.
     pub skipped: Count<units::Frame, u32>,
 }
 
@@ -665,9 +682,6 @@ impl<const OWN: usize, K: SlotCounting> Schedule<OWN, K> {
                 *byte = head;
             }
             count(|stats| add(&mut stats.sent, 1));
-            if late > LATE_START {
-                count(|stats| add(&mut stats.late, 1));
-            }
             let id = CanId {
                 priority: SLOT_PRIORITY,
                 head: CanHeadBits {
@@ -684,6 +698,16 @@ impl<const OWN: usize, K: SlotCounting> Schedule<OWN, K> {
                 len: message::frame_len(message_len, rates)?,
             })
         })?
+    }
+
+    /// The driver of the last bus got the frame for own slot `n` later than `LATE_START`.
+    fn count_late(&self, n: usize) {
+        self.with(|state| {
+            add(&mut state.stats.late, 1);
+            if let Some(Some(own)) = state.own.get_mut(n) {
+                K::note(&mut own.counts, |stats| add(&mut stats.late, 1));
+            }
+        });
     }
 
     /// Wakes the task that waits for own slot `n`.

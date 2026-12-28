@@ -45,18 +45,27 @@ It tells the schedule the bit rates of the bus, and it sets each value before it
 --8<-- "tests/can_schedule_tools/src/firmware.rs:values"
 ```
 
-The server gets the schedule with `with_schedule`, and a timer interrupt sends the frames.
+The server gets the schedule with `with_schedule`, and a timer interrupt sends the frames. On STM32, that interrupt
+needs a priority below the stop's, at least that of FDCAN interrupt line 0, and above all others. The docs of
+`McanSlotTimer` have the table.
 [Sending in the slots](../api/chorus.md#sending-in-the-slots) describes each part.
 
 ## Several buses
 
 A node on [redundant buses](redundant_can.md) sends each slot on every bus. It makes its `RedundantCan` with
 `with_slots`, and `&RedundantCan` is the hold of the timer interrupt. A broken bus drops the slot's frame at the end of
-the block, so nothing piles up.
+the block at the latest, so nothing piles up. On STM32, each controller is split with `Buses::Several`.
 
 A block can be longer than the [copy window](redundant_can.md#how-copies-are-told-apart). The node therefore does not
-count the time of a block when it decides that a bus is stuck or that a copy is too old. Every receiver of the bus needs
-the schedule for that. A receiver without it may take a late copy for a new frame.
+count the time of a block when it decides that a bus is stuck or that a copy is too old. It does so also while it doesn't
+use its slots, as long as its clock has the bus's time.
+
+Every receiver needs the schedule and the bus's time for that. A receiver without the schedule or without any clock may
+take a late copy for a new frame.
+
+After a restart, the first frame of a node can be lost when one with the same transfer count came less than two copy
+windows before. The time of a block doesn't count there either, so by the clock this lasts longer by each block. It
+applies to a stop too.
 
 ## What a node does without a clock
 
@@ -92,7 +101,7 @@ A node shows its schedule to a host when its API mounts `ww_chorus_api::SlotSche
 --8<-- "ww_chorus_api/src/lib.rs:slot_schedule"
 ```
 
-The handlers return what the schedule holds. The test node of the command serves fixed values:
+The handlers return what the schedule holds. These are the ones of a test node of the command:
 
 ```rust
 --8<-- "tests/can_schedule_tools/src/node.rs:handlers"
@@ -103,12 +112,14 @@ and `Schedule::slot_stats` gives them. `ww bus schedule --can can0` shows them f
 
 | Count | What it counts |
 |---|---|
-| `sent` | Frames given to the controller |
-| `late` | Those among them that came more than 32 µs after the start of the slot |
+| `sent` | Frames given to the driver, which keeps one that finds no room and sends it when there is some |
+| `late` | Those among them that the driver of the last bus got more than 32 µs after the start of the slot |
 | `empty` | Slots left empty: there was no new value, or it was older than one period |
 | `skipped` | Slots not sent: the interrupt came after the end of the block, or the node lost its id or clock or changed its groups in it |
-| `not_sent` | Frames that the controller did not send |
+| `not_sent` | Those of `sent` that no bus of the node sent before the block closed |
 | `delayed` | Frames that a [stop](can.md#sending-a-stop) of the node may have delayed |
+
+When the interrupt misses several whole cycles, `skipped` counts each slot once for all of them.
 
 The counts wrap. Read them twice and take the difference. The counts `not_sent` and `delayed` of a cycle are added at the
 start of the next one.
@@ -119,7 +130,8 @@ of others. Build all boards from the same bus API.
 ## How exact a slot is
 
 On a bus where every node keeps to the schedule, a slot's frame starts at most 20 µs before and 52 µs after its time in the
-table: 20 µs of clock error, and 32 µs for a late interrupt. A frame that is sent again after an error can delay the slots
+table: 20 µs of clock error, and 32 µs for a late interrupt. These are design limits. No figure is measured on an STM32
+yet, and the `late` count does not include the time to queue the frame. A frame that is sent again after an error can delay the slots
 behind it in the same block. A node without the schedule keeps to no hold, and neither does one that doesn't use its slots
 at the moment. One of its frames may be on the wire when a slot starts: at 500 kbit/s and 2 Mbit/s that is up to 452 µs
 more.
@@ -130,5 +142,7 @@ more.
 * A scheduled property has a value of a fixed size that fits one frame.
 * A `Schedule` has room for 4 slots unless the firmware names more, up to 64.
 * On STM32G0 and STM32H7, `wire_weaver_can_mcan` has the hold (feature `hold`) and the slot timer (feature
-  `slot-timer`). Neither has run on a board yet, so slots are tested on the simulated bus only.
+  `slot-timer`). A test on both chips showed that the TX FIFO is empty at most 4 µs after the last cancelled frame ended,
+  and that a cancellation during bus-off ends within 6 µs. The hold and the timer themselves have not run on a board yet,
+  so slots are tested on the simulated bus only.
 * A schedule is not a safety guarantee: a broken bus carries no slot.

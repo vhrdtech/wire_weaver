@@ -3,7 +3,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::vec::Vec;
 
-use ww_chorus::schedule::{BitRate, BitRates, Bytes, Plan, ResourceId, SlotItem};
+use ww_chorus::schedule::{BitRate, BitRates, Bytes, LATE_START, Plan, ResourceId, SlotItem};
 use ww_chorus::time::{BusClock, Steer};
 use ww_chorus::ww_chorus_api::TimeQuality;
 use ww_client_server::ww_si::Ppb;
@@ -70,6 +70,8 @@ enum Did {
 }
 
 type Log = Rc<RefCell<Vec<(u64, Did)>>>;
+/// When blocks without a hold started and ended
+type Blocks = Rc<RefCell<Vec<(u64, bool)>>>;
 /// The identifiers and bytes of the frames that wait
 type Waiting = Rc<RefCell<Vec<(u32, Vec<u8>)>>>;
 
@@ -91,6 +93,8 @@ struct Controllers {
     fates: Cell<[Fate; BUSES]>,
     waiting: Cell<[u32; BUSES]>,
     counts: Cell<[SlotCounts; BUSES]>,
+    /// How long it takes to give them the frame of a slot, in µs
+    takes: Cell<u64>,
 }
 
 impl Controllers {
@@ -138,6 +142,7 @@ impl Controllers {
 struct Can {
     now: Rc<Cell<u64>>,
     log: Log,
+    blocks: Blocks,
     waiting: Waiting,
     controllers: Rc<Controllers>,
 }
@@ -155,6 +160,14 @@ impl CanHold for Can {
         self.did(Did::Hold);
     }
 
+    fn block_starts(&mut self) {
+        self.blocks.borrow_mut().push((self.now.get(), true));
+    }
+
+    fn block_ends(&mut self) {
+        self.blocks.borrow_mut().push((self.now.get(), false));
+    }
+
     fn send_slot(&mut self, frame: TxFrame<'_>) {
         let id = CanId::from_raw(frame.id).expect("a frame of the link");
         assert_eq!((id.source, id.destination), (5, ALL));
@@ -163,6 +176,7 @@ impl CanHold for Can {
         assert_eq!(usize::from(frame.data[0] & 0xf), 4);
         self.did(Did::Slot(frame.data[3]));
         self.controllers.send();
+        self.now.set(self.now.get() + self.controllers.takes.get());
     }
 
     fn close(&mut self) {
@@ -220,6 +234,7 @@ struct Rig<K: SlotCounting = NoSlotCounts> {
     now: Rc<Cell<u64>>,
     wake: Rc<Cell<u64>>,
     log: Log,
+    blocks: Blocks,
     waiting: Waiting,
     clock: &'static SlotClock,
     controllers: Rc<Controllers>,
@@ -262,14 +277,17 @@ impl<K: SlotCounting> Rig<K> {
         schedule.set_ranks(|group| (group == GroupId(0)).then_some(1));
         let (now, wake, log) = (Rc::default(), Rc::default(), Log::default());
         let waiting: Rc<RefCell<Vec<_>>> = Rc::default();
+        let blocks = Blocks::default();
         let controllers = Rc::new(Controllers {
             fates: Cell::new([Fate::Sent; BUSES]),
             waiting: Cell::new([0; BUSES]),
             counts: Cell::default(),
+            takes: Cell::new(0),
         });
         let can = Can {
             now: Rc::clone(&now),
             log: Rc::clone(&log),
+            blocks: Rc::clone(&blocks),
             waiting: Rc::clone(&waiting),
             controllers: Rc::clone(&controllers),
         };
@@ -281,6 +299,7 @@ impl<K: SlotCounting> Rig<K> {
             now,
             wake,
             log,
+            blocks,
             waiting,
             clock,
             controllers,
@@ -404,6 +423,51 @@ fn a_jump_of_the_clock_ends_the_block() {
 }
 
 #[test]
+fn the_time_to_give_a_frame_to_the_buses_counts_as_late() {
+    let limit = u64::from(LATE_START.get());
+    for (takes, late) in [(limit - 10, 0), (limit + 5, 1)] {
+        let mut rig = Rig::with_time();
+        rig.controllers.takes.set(takes);
+        rig.kept.set(1, at(0));
+        rig.run(2 * EVERY - 10, 0);
+        assert_eq!(counts(rig.schedule), [1, late, 1, 0], "{takes}");
+    }
+}
+
+#[test]
+fn the_slots_of_missed_cycles_are_skipped_once() {
+    let close = u64::from(TABLE.close.get());
+    let [first, _] = starts();
+    // after the block, and between the two slots
+    for (last, sent) in [(2 * EVERY - 100, 1), (EVERY + first + 10, 0)] {
+        for missed in [1, 2, 7] {
+            let mut rig = Rig::with_time();
+            rig.kept.set(1, at(0));
+            rig.run(last, 0);
+            assert_eq!(rig.schedule.sending(), Sending::Slots);
+            assert_eq!(counts(rig.schedule), [sent, 0, 1, 0]);
+            rig.now.set((2 + missed) * EVERY + close + 1);
+            rig.interrupt.on_interrupt();
+            let counted = counts(rig.schedule);
+            assert_eq!(counted, [sent, 0, 1, 2], "{missed} from {last}");
+            assert_eq!(rig.schedule.sending(), Sending::Ordinary(Cause::Waiting));
+        }
+    }
+}
+
+#[test]
+fn a_jump_of_the_clock_after_the_block_skips_no_slot() {
+    let mut rig = Rig::with_time();
+    rig.kept.set(1, at(0));
+    rig.run(2 * EVERY - 100, 0);
+    rig.steer(2 * EVERY - 100, 5_000_000);
+    rig.now.set(2 * EVERY - 99);
+    rig.interrupt.on_interrupt();
+    assert_eq!(rig.schedule.sending(), Sending::Ordinary(Cause::Waiting));
+    assert_eq!(counts(rig.schedule), [1, 0, 1, 0]);
+}
+
+#[test]
 fn without_a_clock_the_values_are_ordinary_messages() {
     let mut rig = Rig::new();
     rig.angle.set(0x0505, at(2 * EVERY));
@@ -493,6 +557,35 @@ fn a_node_says_why_it_cannot_use_its_slots() {
         rig.run(2 * EVERY + 10, 0);
         assert_eq!(rig.schedule.sending(), Sending::Ordinary(cause));
     }
+}
+
+#[test]
+fn a_node_without_slots_knows_the_time_of_each_block() {
+    let close = u64::from(TABLE.close.get());
+    let mut rig = Rig::with_time();
+    rig.schedule.keep_node(|_| false);
+    assert_eq!(rig.run(3 * EVERY - 10, 0), [], "nothing is held");
+    assert_eq!(rig.schedule.sending(), Sending::Ordinary(Cause::NoNodeId));
+    let blocks = rig.blocks.take();
+    // it joins in the block that is on
+    let expected = [0, 1, 2].map(|n| [(n * EVERY, true), (n * EVERY + close, false)]);
+    let expected = expected.as_flattened();
+    assert_eq!(blocks.len(), expected.len(), "{blocks:?}");
+    for ((at, is_start), (due, expected)) in blocks.iter().zip(expected) {
+        assert_eq!(is_start, expected, "{blocks:?}");
+        assert!(at.abs_diff(*due) <= 2, "{blocks:?}");
+    }
+    // the clock jumps in a block
+    rig.run(3 * EVERY + 100, 0);
+    rig.steer(3 * EVERY + 100, 5_000_000 + close);
+    rig.now.set(3 * EVERY + 101);
+    rig.interrupt.on_interrupt();
+    let last = rig.blocks.take().last().copied();
+    assert_eq!(last, Some((3 * EVERY + 101, false)));
+    // without the bus's time it knows of none
+    let mut rig = Rig::new();
+    rig.run(3 * EVERY, 0);
+    assert_eq!(*rig.blocks.borrow(), []);
 }
 
 #[test]
@@ -759,7 +852,9 @@ fn troubles(rig: &Rig<EachSlot<BUSES>>) -> [[u32; 2]; 2] {
 #[test]
 fn a_nodes_api_shows_each_slot() {
     use ww_chorus::ww_chorus_api as api;
-    let rig = counting([Fate::Waits; BUSES]);
+    let mut rig = counting([Fate::Waits; BUSES]);
+    // no bus sends the first slot's frame until the block is over
+    rig.run(2 * EVERY + 10, 0);
     let own = rig.schedule.slot_stats(1).expect("two slots");
     let report = api::SlotReport::from(own);
     assert_eq!(usize::from(report.slot.get()), own.index);
@@ -772,6 +867,37 @@ fn a_nodes_api_shows_each_slot() {
     assert_eq!(api::Sending::from(Sending::Slots), api::Sending::Slots);
     let ordinary = api::Sending::from(Sending::Ordinary(Cause::NoClock));
     assert_eq!(ordinary, api::Sending::Ordinary(api::Cause::NoClock));
+}
+
+#[test]
+fn each_count_keeps_its_name_in_the_api() {
+    use ww_chorus::ww_chorus_api::SlotReport;
+    let own = OwnSlotStats {
+        index: 2,
+        slot: &TABLE.slots[2],
+        stats: SlotStats {
+            sent: Count::new(11),
+            late: Count::new(12),
+            empty: Count::new(13),
+            skipped: Count::new(14),
+        },
+        not_sent: Count::new(15),
+        delayed: Count::new(16),
+    };
+    let SlotReport {
+        slot,
+        start,
+        sent,
+        late,
+        empty,
+        skipped,
+        not_sent,
+        delayed,
+    } = own.into();
+    assert_eq!(slot.get(), 2);
+    assert_eq!(start.get().0, TABLE.slots[2].start.get());
+    let counts = [sent, late, empty, skipped, not_sent, delayed];
+    assert_eq!(counts.map(|count| count.get().0), [11, 12, 13, 14, 15, 16]);
 }
 
 #[test]

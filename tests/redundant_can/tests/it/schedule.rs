@@ -24,7 +24,7 @@ use ww_can_sim::{
 };
 use ww_chorus::discovery::{IdPolicy, KeptId, NodeDiscovery};
 use ww_chorus::schedule::{self, CLOCK_LIMIT, LATE_START, ScheduleTable};
-use ww_chorus::time::{NodeTime, PERIOD, Steer, TimeSource};
+use ww_chorus::time::{HOLD, NodeTime, PERIOD, Steer, TimeSource};
 use ww_chorus::ww_chorus_api::{
     ApiHashBits, BusBitRates, Health, Heartbeat, Mode, NodeId, TimeQuality, UidHash, UniqueId,
     Uptime,
@@ -172,12 +172,18 @@ struct Listener<R> {
     rx: R,
     bus: Bus,
     heard: Rc<RefCell<Vec<Heard>>>,
+    /// It reads nothing until then
+    stalled: Rc<Cell<Duration>>,
 }
 
 impl<R: CanRx> CanRx for Listener<R> {
     type Error = R::Error;
 
     async fn receive(&mut self, buf: &mut [u8]) -> Result<CanRxFrame, Self::Error> {
+        let stalled = self.stalled.get().saturating_sub(self.bus.now());
+        if !stalled.is_zero() {
+            self.bus.sleep(stalled).await;
+        }
         let frame = self.rx.receive(buf).await?;
         self.heard.borrow_mut().push(Heard {
             id: frame.id,
@@ -219,6 +225,7 @@ struct Redundant {
 struct Board {
     id: u8,
     ppb: i32,
+    sync_period: Millis<u16>,
     bus: Bus,
     crystal: Crystal,
     /// Its controller on each bus, and what holds the frames of that
@@ -228,6 +235,8 @@ struct Board {
     clock: &'static SlotClock,
     schedule: &'static Counted,
     heard: Rc<RefCell<Vec<Heard>>>,
+    /// Until when its server reads no frame
+    stalled: Rc<Cell<Duration>>,
     tasks: Vec<JoinHandle<()>>,
 }
 
@@ -281,6 +290,8 @@ impl Drop for Board {
 /// What the server of a board runs with.
 struct Parts {
     id: u8,
+    /// Between two syncs of a leader
+    sync_period: Millis<u16>,
     crystal: Crystal,
     clock: &'static SlotClock,
     schedule: &'static Counted,
@@ -332,6 +343,7 @@ impl Board {
         let mut board = Board {
             id,
             ppb,
+            sync_period: rig.sync_period,
             bus: rig.bus.clone(),
             crystal: crystal.clone(),
             holds: Vec::new(),
@@ -340,6 +352,7 @@ impl Board {
             clock,
             schedule,
             heard: Rc::default(),
+            stalled: Rc::default(),
             tasks: vec![spawn_local(measure(angle, crystal))],
         };
         match rig.buses.len() {
@@ -371,6 +384,7 @@ impl Board {
     fn parts(&self, setup: &Setup) -> Parts {
         Parts {
             id: self.id,
+            sync_period: self.sync_period,
             crystal: self.crystal.clone(),
             clock: self.clock,
             schedule: self.schedule,
@@ -383,6 +397,7 @@ impl Board {
             rx,
             bus: self.bus.clone(),
             heard: Rc::clone(&self.heard),
+            stalled: Rc::clone(&self.stalled),
         }
     }
 
@@ -456,7 +471,7 @@ impl Board {
         let orders = redundant.orders.clone();
         Box::new(move |id| {
             // a bus that is broken has none
-            let has_room = holds.iter_mut().any(|hold| hold.state().waiting < 2);
+            let has_room = holds.iter_mut().any(has_room);
             has_room && orders.try_send(id).is_ok()
         })
     }
@@ -574,7 +589,7 @@ async fn send_orders(mut tx: impl CanTx, mut orders: mpsc::Receiver<u32>) {
 /// Runs a node's server for ever: `$with` is how it takes part in the bus's time.
 macro_rules! serve {
     ($parts:expr, $tx:expr, $rx:expr, $time:expr, $with:ident($($buses:expr)?)) => {{
-        let Parts { id, crystal, clock, schedule, discovery } = $parts;
+        let Parts { id, crystal, clock, schedule, discovery, .. } = $parts;
         let own = CanNodeId::new(id).expect("a node id");
         let (mut frame, mut assembly) = ([0; FRAME], [0; 3 * MESSAGE + FRAME]);
         let (mut scratch, mut event_scratch) = ([0; MESSAGE], [0; MESSAGE]);
@@ -627,7 +642,8 @@ macro_rules! serve {
 
 /// A node on one bus, without anything of redundancy.
 async fn serve_one(parts: Parts, tx: impl CanTx, rx: impl CanRx) {
-    serve!(parts, tx, rx, NodeTime::new(PERIOD), with_time())
+    let time = NodeTime::new(parts.sync_period);
+    serve!(parts, tx, rx, time, with_time())
 }
 
 /// A node on one bus whose firmware is a loop without an async runtime.
@@ -636,6 +652,7 @@ async fn serve_blocking(parts: Parts, tx: HoldDriver, mut rx: Listener<Driver>) 
     const TURN: (Duration, Duration) = (us(20), ms(1));
     let Parts {
         id,
+        sync_period,
         crystal,
         clock,
         schedule,
@@ -648,7 +665,7 @@ async fn serve_blocking(parts: Parts, tx: HoldDriver, mut rx: Listener<Driver>) 
     let (leg, rank) = place_of(id);
     let leg = JointBoard::CHORUS_LEG.first.0 + leg;
     node.join(ww_chorus::GroupId(leg), rank).expect("a joint");
-    let mut time = NodeTime::new(PERIOD);
+    let mut time = NodeTime::new(sync_period);
     let shared = {
         let crystal = crystal.clone();
         move || clock.shared_time(crystal.now())
@@ -707,14 +724,19 @@ async fn serve_all<const BUSES: usize>(
     rx: impl CanRx,
     syncs: &'static Syncs<BUSES>,
 ) {
-    let time = NodeTime::<BUSES>::on_buses(PERIOD);
+    let time = NodeTime::<BUSES>::on_buses(parts.sync_period);
     serve!(parts, tx, rx, time, with_time_on(syncs))
+}
+
+/// One of the places of its controller is left to the server of the node.
+fn has_room(tx: &mut impl CanQueue) -> bool {
+    tx.state().waiting < 2 || tx.has_only_dropped()
 }
 
 /// The ordinary frames of a node that alone sends through `tx`.
 fn filler_of(mut tx: impl CanQueue<Error = ww_can_sim::SendError> + 'static) -> Filler {
     Box::new(move |id| {
-        tx.state().waiting < 2
+        has_room(&mut tx)
             && (tx.try_send(id, &[0; FRAME], None)).expect("a frame of the bus's form")
     })
 }
@@ -795,6 +817,7 @@ impl Seen {
 /// The buses with an observer on each, whose clock is the right time.
 struct Rig {
     table: &'static ScheduleTable<'static>,
+    sync_period: Millis<u16>,
     buses: Vec<Bus>,
     /// The first one, whose clock is that of all.
     bus: Bus,
@@ -815,6 +838,14 @@ impl Rig {
         Self::by(TABLE, buses)
     }
 
+    /// The leader sends its time as often as it may, so a node learns it soon: for a test that keeps the buses busy
+    /// meanwhile, which takes a PC longer than the time they simulate.
+    fn quick(buses: usize) -> Self {
+        let mut rig = Self::new(buses);
+        rig.sync_period = Millis::new(100);
+        rig
+    }
+
     fn by(table: &'static ScheduleTable<'static>, buses: usize) -> Self {
         let config = || BusConfig::fd(BitRate::K500, BitRate::M2);
         let bus = Bus::new(config());
@@ -828,6 +859,7 @@ impl Rig {
         };
         Rig {
             table,
+            sync_period: PERIOD,
             observers: buses.iter().map(observe).collect(),
             buses,
             bus,
@@ -1100,25 +1132,28 @@ async fn a_leader_with_another_time_takes_the_slots_along(buses: usize) {
     /// How far its time is from that of the leader before, in µs.
     const OFF: u64 = 1_000;
     run(async {
-        let rig = Rig::new(buses);
+        let rig = Rig::quick(buses);
         let mut boards = rig.boards();
         until_in_slots(&rig, &boards).await;
-        rig.load(&boards);
-        rig.bus.sleep(ms(20)).await;
         // a better clock joins, with its slot in the next leg
         let other = Board::new(&rig, 5, 10_000);
         other.set_time(TimeSource::Line, TimeQuality::LINE, OFF);
-        boards.push(other);
-        let mut seen = Vec::new();
-        let mut seconds = 0;
-        // until all have left their slots and are back in them with the new leader
-        while seconds == 0
-            || !(boards.iter()).all(|board| board.schedule.sending() == Sending::Slots)
-        {
-            assert!(seconds < 20, "not back in their slots");
-            seen.extend(rig.watch(ms(1_000)).await);
-            seconds += 1;
+        // the leader before keeps its place for so long, and nothing changes
+        let mut passed = u64::from(HOLD.get()) / 1_000 - 100;
+        let mut seen = rig.watch(ms(passed)).await;
+        for board in &boards {
+            assert_eq!(board.schedule.sending(), Sending::Slots);
         }
+        assert_ne!(other.schedule.sending(), Sending::Slots);
+        rig.load(&boards);
+        boards.push(other);
+        // until all have left their slots and are back in them with the new leader
+        while !(boards.iter()).all(|board| board.schedule.sending() == Sending::Slots) {
+            assert!(passed < 20_000, "not back in their slots");
+            seen.extend(rig.watch(ms(100)).await);
+            passed += 100;
+        }
+        assert_in_order(&seen);
         let slots = seen.iter().filter(|seen| seen.is_slot());
         // a node that publishes ordinary messages keeps to no hold: one of its frames may be on the wire at a slot
         let ordinary = seen.iter().filter(|seen| seen.is_angle && !seen.is_slot());
@@ -1147,17 +1182,17 @@ async fn a_leader_with_another_time_takes_the_slots_along(buses: usize) {
             let (slots, ordinary) = count(&seen, board.id);
             assert!(ordinary > 10, "{ordinary} of node {}", board.id);
             let all = slots + ordinary;
-            let wanted = 100 * seconds;
+            let wanted = passed as usize / 10;
             assert!(
                 (wanted - 20..=wanted + 3).contains(&all),
                 "{all} of {wanted} of node {}",
                 board.id
             );
         }
-        let seen = rig.watch(ms(1_000)).await;
+        let seen = rig.watch(ms(300)).await;
         for board in &boards {
             let (slots, ordinary) = count(&seen, board.id);
-            assert!((99..=101).contains(&slots), "{slots} of node {}", board.id);
+            assert!((29..=31).contains(&slots), "{slots} of node {}", board.id);
             assert_eq!(ordinary, 0, "of node {}", board.id);
         }
         for slot in seen.iter().filter(|seen| seen.is_slot()) {
@@ -1169,20 +1204,29 @@ async fn a_leader_with_another_time_takes_the_slots_along(buses: usize) {
 
 async fn a_node_that_starts_late_disturbs_no_slot(buses: usize) {
     run(async {
-        let rig = Rig::new(buses);
+        let rig = Rig::quick(buses);
         let mut boards = rig.boards();
         until_in_slots(&rig, &boards).await;
         rig.load(&boards);
         rig.bus.sleep(ms(20)).await;
         boards.push(Board::new(&rig, 5, 45_000));
-        let seen = rig.watch(ms(5_000)).await;
-        assert_eq!(boards[4].schedule.sending(), Sending::Slots);
+        let (mut seen, mut passed) = (Vec::new(), 0);
+        while boards[4].schedule.sending() != Sending::Slots {
+            assert!(passed < 5_000, "not in its slots");
+            seen.extend(rig.watch(ms(100)).await);
+            passed += 100;
+        }
+        seen.extend(rig.watch(ms(500)).await);
+        passed += 500;
+        assert_in_order(&seen);
+        let wanted = passed as usize / 10;
         for slot in seen.iter().filter(|seen| seen.is_slot()) {
             assert!(slot.is_in_time(0, 0), "{slot:?} at {}", slot.offset(0));
         }
         for board in &boards[..4] {
             let (slots, ordinary) = count(&seen, board.id);
-            assert!((499..=501).contains(&slots), "{slots} of node {}", board.id);
+            let is_each = (wanted - 1..=wanted + 1).contains(&slots);
+            assert!(is_each, "{slots} of {wanted} of node {}", board.id);
             assert_eq!(ordinary, 0, "of node {}", board.id);
         }
         // ordinary messages until it has the time, then slots only
@@ -1190,8 +1234,8 @@ async fn a_node_that_starts_late_disturbs_no_slot(buses: usize) {
         let mut own = own.skip_while(|seen| !seen.is_slot());
         assert!(own.all(|seen| seen.is_slot()));
         let (slots, ordinary) = count(&seen, 5);
-        assert!(slots > 100, "{slots}");
-        assert!(ordinary > 50, "{ordinary}");
+        assert!(slots > 40, "{slots}");
+        assert!(ordinary > 20, "{ordinary}");
     })
     .await;
 }
@@ -1222,6 +1266,7 @@ async fn a_node_without_the_schedule_delays_a_slot_by_one_frame(buses: usize) {
     run(async {
         let rig = Rig::new(buses);
         let boards = rig.boards();
+        until_in_slots(&rig, &boards).await;
         // it knows of no hold and keeps each bus busy
         let senders = rig.others().into_iter().map(|other| (50, other)).collect();
         rig.set_load(spawn_local(fill(
@@ -1229,9 +1274,8 @@ async fn a_node_without_the_schedule_delays_a_slot_by_one_frame(buses: usize) {
             Priority::LOWEST,
             senders,
         )));
-        until_in_slots(&rig, &boards).await;
         rig.bus.sleep(ms(20)).await;
-        let seen = rig.watch(ms(3_000)).await;
+        let seen = rig.watch(ms(1_000)).await;
         let mut is_delayed = false;
         for slot in seen.iter().filter(|seen| seen.is_slot()) {
             assert!(
@@ -1244,7 +1288,7 @@ async fn a_node_without_the_schedule_delays_a_slot_by_one_frame(buses: usize) {
         assert!(is_delayed, "the other node keeps to no hold");
         for board in &boards {
             let (slots, _) = count(&seen, board.id);
-            assert!((299..=301).contains(&slots), "{slots} of node {}", board.id);
+            assert!((99..=101).contains(&slots), "{slots} of node {}", board.id);
         }
     })
     .await;
@@ -1590,6 +1634,80 @@ async fn a_block_longer_than_the_copy_window_loses_nothing(buses: usize) {
     .await;
 }
 
+/// A server reads no frame for more cycles than the node remembers blocks. Then it gets every one that waited.
+async fn a_server_that_was_busy_for_many_cycles_loses_nothing(buses: usize) {
+    const CYCLES: usize = 8;
+    run(async {
+        let rig = Rig::by(LONG[0], buses);
+        let boards = rig.boards();
+        until_in_slots(&rig, &boards).await;
+        rig.bus.sleep(ms(100)).await;
+        // behind the slots of a cycle
+        rig.sleep_until(8_000).await;
+        let late = |board: &Board| -> Vec<_> {
+            let health = board.health();
+            health.iter().map(|bus| bus.rx.late).collect()
+        };
+        let (busy, others) = boards.split_first().expect("four boards");
+        let before = late(busy);
+        drop(heard(busy));
+        let stall = ms(10 * CYCLES as u64);
+        busy.stalled.set(rig.bus.now() + stall);
+        let seen = rig.watch(stall).await;
+        rig.bus.sleep(ms(1)).await;
+        let heard = heard(busy);
+        for other in others {
+            assert_eq!(count(&seen, other.id), (CYCLES, 0));
+            assert_eq!(count(&heard, other.id), (CYCLES, 0), "of {}", other.id);
+        }
+        assert_eq!(late(busy), before);
+    })
+    .await;
+}
+
+/// A node that knows the bus's time but can't use its slots gets a frame once, whose copy waited for the block on one bus
+/// for longer than a receiver knows a frame.
+async fn a_node_out_of_its_slots_gets_no_frame_twice(buses: usize) {
+    /// Of the ordinary frames
+    const SOURCE: u8 = 41;
+    run(async {
+        let table = LONG[1];
+        let block = Duration::from_micros(table.close.get().into());
+        assert!(block > 2 * WINDOW.sender());
+        let rig = Rig::by(table, buses);
+        let mut boards = rig.boards();
+        boards.push(Board::new(&rig, 5, 45_000));
+        until_in_slots(&rig, &boards).await;
+        let other = &boards[4];
+        other.schedule.set_bus(RATES, FrameFormat::Fd);
+        rig.bus.sleep(ms(100)).await;
+        let cause = Sending::Ordinary(Cause::NoRateSwitch);
+        assert_eq!(other.schedule.sending(), cause);
+        let mut blocker = rig.others().pop().expect("a bus");
+        let mut sender = boards[0].filler();
+        drop(other.heard.take());
+        let mut sent = Vec::new();
+        for count in 0..20 {
+            // so short before the hold that no other frame fits in
+            rig.sleep_until(u64::from(table.every.get()) - 150).await;
+            assert!(blocker(ordinary_id(Priority::saturating(5), 50, count)));
+            rig.bus.sleep(us(10)).await;
+            let id = ordinary_id(Priority::LOWEST, SOURCE, count);
+            assert!(sender(id));
+            sent.push(id);
+            rig.sleep_until(5_000).await;
+        }
+        rig.bus.sleep(ms(20)).await;
+        let heard = other.heard.take();
+        let ids = heard.iter().map(|heard| heard.id);
+        let ids: Vec<_> = ids
+            .filter(|id| CanId::from_raw(*id).is_some_and(|id| id.source == SOURCE))
+            .collect();
+        assert_eq!(ids, sent);
+    })
+    .await;
+}
+
 async fn a_node_counts_what_became_of_its_slot(buses: usize) {
     run(async {
         let rig = Rig::new(buses);
@@ -1660,4 +1778,6 @@ on_buses! {
     a_node_counts_what_became_of_its_slot: one = 1, two = 2, three = 3;
     a_broken_bus_takes_no_slot_from_the_others: two = 2, three = 3;
     a_block_longer_than_the_copy_window_loses_nothing: two = 2, three = 3;
+    a_server_that_was_busy_for_many_cycles_loses_nothing: two = 2, three = 3;
+    a_node_out_of_its_slots_gets_no_frame_twice: two = 2, three = 3;
 }

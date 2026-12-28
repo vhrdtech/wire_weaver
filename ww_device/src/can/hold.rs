@@ -124,6 +124,11 @@ const fn level(id: u32) -> u8 {
     7 - (id >> 26 & 0b111) as u8
 }
 
+/// Whether the frame `id` is a stop for a [Hold].
+pub(super) const fn is_stop(id: u32) -> bool {
+    matches!(Kind::of(id), Kind::Stop)
+}
+
 /// A frame to send, see [CanTx::send](super::CanTx::send).
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
@@ -220,6 +225,13 @@ pub trait CanHold {
     /// block, by the time of the longest ordinary frame. Does nothing during a hold.
     fn hold(&mut self);
 
+    /// A block starts in which this node has no slots: it holds nothing, and only the time of the block matters. By default
+    /// nothing happens. `&redundant::RedundantCan` needs it, as the copies of other nodes' frames wait for the block.
+    fn block_starts(&mut self) {}
+
+    /// The block of [block_starts](Self::block_starts) is over. Does nothing without one.
+    fn block_ends(&mut self) {}
+
     /// Drops the ordinary frames that the hold keeps and `is` picks, up to level 5; the others keep their order. Between
     /// [hold](Self::hold) and [release](Self::release), and nothing at another time. One that is on the wire may still
     /// be sent, but never goes back. On several buses `is` gets the frames of each bus.
@@ -257,6 +269,14 @@ impl<T: CanHold, const BUSES: usize> CanHold for [T; BUSES] {
 
     fn hold(&mut self) {
         self.iter_mut().for_each(T::hold);
+    }
+
+    fn block_starts(&mut self) {
+        self.iter_mut().for_each(T::block_starts);
+    }
+
+    fn block_ends(&mut self) {
+        self.iter_mut().for_each(T::block_ends);
     }
 
     fn drop_held(&mut self, mut is: impl FnMut(TxFrame<'_>) -> bool) {
@@ -459,6 +479,11 @@ impl Kind {
         }
     }
 
+    /// Whether [Hold::waiting] counts such a frame.
+    const fn is_waiting(self) -> bool {
+        matches!(self, Kind::Ordinary | Kind::Sync)
+    }
+
     /// Whether such a frame leaves a place free for one of kind `other`, when none of that kind waits. A sync that is
     /// refused is tried again, a slot is dropped, and a stop must go out.
     const fn yields_to(self, other: Self) -> bool {
@@ -556,6 +581,8 @@ enum Watch<D> {
     Slot,
     /// Cancelled for good
     Dropped,
+    /// Cancelled for good too, and [missing](Hold::missing) unless it was sent all the same
+    Missing,
 }
 
 impl<D> Watch<D> {
@@ -619,6 +646,10 @@ pub struct Hold<const FRAMES: usize, const LEN: usize, A: Age = NoAge> {
     age: A,
     /// When the value is too old that is offered now, `None` for another frame
     offered: Option<A::Due>,
+    /// Frames dropped since one was last seen to go out, too old or picked by [drop_held](Self::drop_held)
+    missing: usize,
+    /// Another frame waits, or was queued, since the last one was dropped
+    has_others: bool,
 }
 
 impl<const FRAMES: usize, const LEN: usize> Default for Hold<FRAMES, LEN> {
@@ -661,6 +692,8 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
             stops_on_every_bus: false,
             age,
             offered: None,
+            missing: 0,
+            has_others: false,
         }
     }
 
@@ -706,7 +739,7 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
             _ => false,
         };
         if is_queued {
-            self.age.queued();
+            self.has_others = true;
         }
         is_queued
     }
@@ -735,7 +768,9 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
         let is_old = self.offered.is_some_and(|due| A::is_old(&due, now));
         if is_old {
             self.offered = None;
-            self.age.dropped_before();
+            self.age.dropped(1);
+            // as those that were dropped from the queue
+            self.missing += 1;
         }
         is_old
     }
@@ -886,21 +921,30 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
         self.on_change(can);
     }
 
-    /// See [CanHold::drop_held]. The frames aren't counted, and don't count as [waiting](Self::waiting) once the
-    /// controller is done with them, as after [drop_waiting](Self::drop_waiting).
+    /// See [CanHold::drop_held]. The frames aren't counted. They weren't sent, so they count as [waiting](Self::waiting)
+    /// as a value does that was dropped for its age.
     pub fn drop_held<C: TakeBack>(&mut self, can: &mut C, mut is: impl FnMut(TxFrame<'_>) -> bool) {
         self.on_change(can);
         if self.phase == Phase::Open {
             return;
         }
-        let mut at = 0;
+        let (mut at, mut is_picked) = (0, false);
         while at < self.len {
             let kept = &self.kept[at];
-            if kept.kind == Kind::Ordinary && is(kept.frame()) {
-                self.drop_kept(at);
-            } else {
+            if kept.kind != Kind::Ordinary || !is(kept.frame()) {
                 at += 1;
+                continue;
             }
+            is_picked = true;
+            let place = kept.at.place();
+            self.remove(at);
+            match place {
+                Some(place) => self.watch(place, Watch::Missing),
+                None => self.missing += 1,
+            }
+        }
+        if is_picked {
+            self.look_for_others(can);
         }
     }
 
@@ -1040,8 +1084,9 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
             }
         }
         if dropped > 0 {
-            let others_wait = self.count_waiting(can) > 0;
-            self.age.dropped(dropped, others_wait);
+            self.age.dropped(dropped);
+            self.missing += dropped;
+            self.look_for_others(can);
         }
     }
 
@@ -1063,7 +1108,13 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
             };
             self.watch(place, what);
         });
-        self.age.forget_missing();
+        // the caller knows of all of them
+        self.missing = 0;
+        for watched in self.watched.iter_mut().flatten() {
+            if watched.what == Watch::Missing {
+                watched.what = Watch::Dropped;
+            }
+        }
         self.on_change(can);
     }
 
@@ -1081,16 +1132,19 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
     /// [drop_waiting](Self::drop_waiting) before, as another node may have the old one by now, and
     /// [readdress_stops](Self::readdress_stops) after.
     pub fn reset(&mut self) {
-        for entry in &mut self.watched {
-            if entry
-                .take()
-                .is_some_and(|watched| watched.what == Watch::Slot)
-            {
-                self.slots.add(Outcome::NotSent);
-            }
-        }
         for kept in &mut self.kept[..self.len] {
             kept.at = At::Here;
+        }
+        for entry in &mut self.watched {
+            match entry.take().map(|watched| watched.what) {
+                Some(Watch::Slot) => self.slots.add(Outcome::NotSent),
+                Some(Watch::Missing) => {
+                    self.missing += 1;
+                    let mut kept = self.kept[..self.len].iter();
+                    self.has_others = kept.any(|kept| kept.kind.is_waiting());
+                }
+                Some(Watch::Value(_) | Watch::Sync | Watch::Dropped) | None => {}
+            }
         }
     }
 
@@ -1108,26 +1162,41 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
     /// [CanQueueState::waiting](super::CanQueueState::waiting) counts. Stops are left out, as one may outlast all others:
     /// see [stop](Self::stop).
     ///
-    /// A value that was dropped for its age counts too, until a frame after it was sent or all were cancelled. Who counts
-    /// what was sent by what doesn't wait any more, as `redundant::RedundantCan` does, would take it for sent and the bus
-    /// for one that works.
+    /// A frame that was dropped for its age or by [drop_held](Self::drop_held) counts too, until one after it was sent or
+    /// all were cancelled. Who counts what was sent by what doesn't wait any more, as `redundant::RedundantCan` does, would
+    /// take it for sent and the bus for one that works.
     pub fn waiting<C: TakeBack>(&mut self, can: &mut C) -> usize {
         let waiting = self.count_waiting(can);
-        waiting + self.age.missing(waiting)
+        waiting + self.missing(waiting)
     }
 
-    /// Whether [waiting](Self::waiting) counts nothing but values that were dropped: none of them was sent, and the queue is
+    /// Whether [waiting](Self::waiting) counts nothing but frames that were dropped: none of them was sent, and the queue is
     /// empty.
     pub fn has_only_dropped<C: TakeBack>(&mut self, can: &mut C) -> bool {
-        A::USED && self.count_waiting(can) == 0 && self.age.missing(0) > 0
+        self.count_waiting(can) == 0 && self.missing(0) > 0
     }
 
-    /// [Self::waiting] without the values that were dropped.
+    /// Dropped frames that still count as waiting while `waiting` others do.
+    fn missing(&mut self, waiting: usize) -> usize {
+        // the others went out, so the bus works
+        if waiting == 0 && self.has_others {
+            self.missing = 0;
+        }
+        self.missing
+    }
+
+    /// Frames were dropped: whether others still wait.
+    fn look_for_others<C: TakeBack>(&mut self, can: &mut C) {
+        let waiting = self.count_waiting(can);
+        self.has_others = waiting > self.watches(Watch::Missing);
+    }
+
+    /// [Self::waiting] without the frames that were dropped, but with those the controller isn't done with.
     fn count_waiting<C: TakeBack>(&mut self, can: &mut C) -> usize {
         let in_controller = self.in_controller(can);
         let (mut here, mut others) = (0, self.watches(Watch::Slot));
         for kept in &self.kept[..self.len] {
-            let is_counted = matches!(kept.kind, Kind::Ordinary | Kind::Sync);
+            let is_counted = kept.kind.is_waiting();
             match kept.at {
                 At::Here => here += usize::from(is_counted),
                 _ => others += usize::from(!is_counted),
@@ -1176,8 +1245,10 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
             let Some(outcome) = can.outcome(watched.place) else {
                 continue;
             };
-            if watched.what == Watch::Slot {
-                self.slots.add(outcome);
+            match watched.what {
+                Watch::Slot => self.slots.add(outcome),
+                Watch::Missing if outcome == Outcome::NotSent => self.missing += 1,
+                _ => {}
             }
             *entry = None;
             is_changed = true;
@@ -1213,7 +1284,7 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
             Slots::Dropped => 0,
             Slots::Kept { reserved } => {
                 let in_controller = self.in_controller(can);
-                let known = self.open() + self.watches(Watch::Slot) + self.watches(Watch::Dropped);
+                let known = self.open() + self.watches(Watch::Slot) + self.dropped();
                 let others = in_controller.saturating_sub(known);
                 FRAMES.saturating_sub(self.len + others + reserved)
             }
@@ -1235,7 +1306,7 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
                     kind = Kind::Slot;
                 }
                 Some(Watch::Value(value_due)) => due = Some(value_due),
-                Some(Watch::Sync | Watch::Dropped) | None => {}
+                Some(Watch::Sync | Watch::Dropped | Watch::Missing) | None => {}
             }
             let kept = Kept::new(frame, kind, At::Cancelled(place));
             self.insert(at, Kept { due, ..kept });
@@ -1265,6 +1336,11 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
         }
     }
 
+    /// Frames that were cancelled for good and are still in the controller.
+    fn dropped(&self) -> usize {
+        self.watches(Watch::Dropped) + self.watches(Watch::Missing)
+    }
+
     /// Kept frames that are in the controller too.
     fn open(&self) -> usize {
         let kept = self.kept[..self.len].iter();
@@ -1288,7 +1364,7 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
         let in_controller = self.in_controller(can);
         // counted twice
         let open = self.open();
-        let dropped = self.watches(Watch::Slot) + self.watches(Watch::Dropped);
+        let dropped = self.watches(Watch::Slot) + self.dropped();
         let needs_place = |other: &&Kind| kind.yields_to(**other) && !self.has_place(**other);
         let reserved = [Kind::Stop, Kind::Slot].iter().filter(needs_place);
         self.len + in_controller + reserved.count() < FRAMES + open + dropped

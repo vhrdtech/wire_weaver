@@ -3,8 +3,8 @@
 use wire_weaver_client::can::{CanFormat, CanFrame, CanInterface};
 use ww_can_sim::{Format, Frame, Id, Node};
 
-/// The host's controller.
-pub struct SimInterface(pub Node);
+/// The host's controller, and whether it is a CAN FD one.
+pub struct SimInterface(pub Node, pub bool);
 
 impl CanInterface for SimInterface {
     async fn send(&self, frame: &CanFrame) -> std::io::Result<()> {
@@ -34,6 +34,6 @@ impl CanInterface for SimInterface {
     }
 
     fn is_fd(&self) -> bool {
-        false
+        self.1
     }
 }

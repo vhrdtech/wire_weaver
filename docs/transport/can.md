@@ -732,8 +732,9 @@ An interrupt runs the four steps of the trait `CanHold` for each block:
 4. **Release.** The kept frames return to the controller in their old order, with their old identifiers.
 
 The simulated bus has the trait in `ww_can_sim::HoldDriver`. On an STM32G0 and an STM32H7, the feature `hold` of
-`wire_weaver_can_mcan` has it: `McanCan::split_held` gives a transmit half that holds, and `McanHold` is the `CanHold`.
-It has not run on a board yet.
+`wire_weaver_can_mcan` has it: `McanCan::split_held` gives a transmit half, `McanHeldTx`, which is the `CanHold`. A `static` `McanHold` is the memory
+for the frames it keeps.
+Slots are not yet measured on a bus of boards.
 
 ### Which level a frame has
 
@@ -777,7 +778,7 @@ copy by its transfer count. A slot that was in the controller counts as dropped.
 **A node that changes from ordinary messages to slots** may have an older value of a scheduled item waiting. After the
 release it would arrive behind a newer one that went out in a slot. `CanHold::drop_held`, called right after the hold,
 drops the ordinary frames that its caller picks. A frame that is on the wire at that moment may still get through, but
-it is not repeated.
+it is not repeated. The dropped frames count as waiting until a later one was sent, so a dead bus does not look alive.
 
 ### Sending a stop
 

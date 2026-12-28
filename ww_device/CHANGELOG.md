@@ -17,6 +17,14 @@
 
 ### Fixed
 
+- A node on several buses asks its drivers about a stop only while one may wait: shorter critical sections (TR-53).
+- A time sync that a slot passed on one of several buses counts as skipped there, not as sent (CBUS-23).
+- A dead bus of several no longer counts as working when its node changes to slots (CBUS-23).
+- A server on several buses that was busy for five cycles or more loses no received frames (CBUS-23).
+- A slot timer that stops in a block no longer makes a send on several buses wait for ever (CBUS-23).
+- A node on several buses that doesn't use its slots no longer takes a copy held by a block for a new frame (CBUS-23).
+- `SlotStats::late` includes the time to give the frame to every bus (CBUS-23).
+- `SlotStats::skipped` counts each slot once when the timer interrupt misses whole cycles (CBUS-23).
 - CAN: the first request of a new session was dropped in about 1 of 64 connections (TR-6).
 - Async `Server` sends a waiting reply on time beside a busy server of the same task (SRV-111).
 

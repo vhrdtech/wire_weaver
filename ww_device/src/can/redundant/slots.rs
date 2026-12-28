@@ -23,17 +23,34 @@
 //! that a bus sent just before it waits on the other bus until it is over. Both sides therefore go by a time without the
 //! blocks: the sender, which takes frames back, and the receiver, which knows copies for two windows.
 //!
+//! A block stops the time for 1 s at most, the longest period of a schedule. A timer whose interrupt no longer comes
+//! therefore stops no send timeout.
+//!
+//! The last blocks are remembered, for frames that waited to be read. When the server is busy for more cycles than that,
+//! the frames from before are taken to follow each other closely, so none looks older than the one before it.
+//!
 //! The clock itself goes on: a received frame keeps its timestamp, and a stop, which no block holds, is given up a window
 //! after another bus delivered it.
 //!
-//! **All receivers of the bus need the schedule for that.** One that has no blocks may get a copy a window and a block after
-//! the first one. That is later than the two windows it knows a frame for when the block is longer than the window, and
-//! then it takes the copy for a new frame.
+//! A node that knows the bus's time leaves the blocks out also when it doesn't use its slots: without a node id, or while
+//! its clock may be too far off.
+//!
+//! **All receivers of the bus need the schedule and the bus's time for that.** One without them may get a copy a window and
+//! a block after the first one. That is later than the two windows it knows a frame for when the block is longer than the
+//! window, and then it takes the copy for a new frame.
+//!
+//! # After a restart of a sender
+//!
+//! The first frame that a node sends of a priority after a restart is lost when the last one before had the same count and
+//! came less than two windows earlier, see [CopyMatcher](super::CopyMatcher). That time leaves the blocks out, so by the
+//! clock it is longer by each block in it. It is so for all priorities, also for a stop, which no block holds.
 //!
 //! # A bus that is broken
 //!
 //! A slot is offered to every bus. A broken one keeps it until the end of the block and drops it, so nothing piles up, and
 //! the bus is in the schedule again with the first block after it works.
+
+use core::time::Duration;
 
 use ww_link::can::FD_FRAME_LEN;
 
@@ -43,6 +60,10 @@ use sealed::Sealed;
 
 /// How many blocks are remembered, for received frames that waited to be read.
 const BLOCKS: usize = 4;
+
+/// A block is shorter than the longest period of a schedule. After that the time goes on: the timer's interrupt no longer
+/// comes.
+const BLOCK_MAX: Duration = Duration::from_secs(1);
 
 /// A block that is over, or `from` and `to` 0.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
@@ -104,6 +125,11 @@ pub struct Slots {
     last_stop: Option<LastStop>,
 }
 
+const fn micros(time: Duration) -> u64 {
+    // more than 500 000 years otherwise
+    time.as_micros() as u64
+}
+
 fn less(at: Instant, micros: u64) -> Instant {
     Instant::from_micros(at.as_micros().saturating_sub(micros))
 }
@@ -139,14 +165,39 @@ impl Slots {
         let Some(from) = self.since.take() else {
             return;
         };
+        // a hold that only makes room takes no time, and would take the place of a block here
+        if now <= from {
+            return;
+        }
         let [last, ..] = self.blocks;
         self.blocks.rotate_right(1);
         let [newest, ..] = &mut self.blocks;
         *newest = Block {
             from,
-            to: now.max(from),
+            to: now.min(from + BLOCK_MAX),
             before: last.total(),
         };
+    }
+
+    /// The time `at` without the blocks before it, for a frame that came after one at `last_free`. That matters only when
+    /// `at` is before all blocks that are remembered: the time is not known then, but frames of a bus keep their order.
+    fn free_after(&self, at: Instant, last_free: Instant) -> Instant {
+        let [last, ..] = &self.blocks;
+        if let Some(since) = self.since.filter(|since| at >= *since) {
+            let since = since.max(less(at, micros(BLOCK_MAX)));
+            return less(since, last.total());
+        }
+        for block in &self.blocks {
+            if at >= block.to {
+                return less(at, block.total());
+            }
+            if at >= block.from {
+                return less(block.from, block.before);
+            }
+        }
+        // some of the blocks before the oldest one here may have come after `at`
+        let oldest = self.blocks.last().map_or(0, |block| block.before);
+        less(at, oldest).max(last_free)
     }
 }
 
@@ -158,10 +209,13 @@ mod sealed {
         const USED: bool;
         /// The time a frame came, without the blocks.
         type Came: Copy;
+        /// Of no frame at all.
+        const NEVER: Self::Came;
         /// The identifier a frame got from the first bus that took it.
         type Given: Default;
 
-        fn came(free: impl FnOnce() -> CameAt) -> Self::Came;
+        /// For a frame that came `at`, after one of the same bus that came at `last`.
+        fn came(&self, at: CameAt, last: Self::Came) -> Self::Came;
 
         /// The time by which copies are told apart, `at` being the time by the clock.
         fn came_at(came: Self::Came, at: CameAt) -> CameAt;
@@ -206,10 +260,11 @@ impl MaybeSlots for Slots {}
 impl Sealed for () {
     const USED: bool = false;
     type Came = ();
+    const NEVER: () = ();
     type Given = ();
 
     #[inline(always)]
-    fn came(_free: impl FnOnce() -> CameAt) {}
+    fn came(&self, _at: CameAt, (): ()) {}
 
     #[inline(always)]
     fn came_at((): (), at: CameAt) -> CameAt {
@@ -261,10 +316,14 @@ const BLOCK_STEP: u64 = 500;
 impl Sealed for Slots {
     const USED: bool = true;
     type Came = CameAt;
+    const NEVER: CameAt = CameAt::exact(Instant::from_micros(0));
     type Given = Option<u32>;
 
-    fn came(free: impl FnOnce() -> CameAt) -> CameAt {
-        free()
+    fn came(&self, at: CameAt, last: CameAt) -> CameAt {
+        CameAt {
+            earliest: self.free_after(at.earliest, last.earliest),
+            latest: self.free_after(at.latest, last.latest),
+        }
     }
 
     fn came_at(came: CameAt, _at: CameAt) -> CameAt {
@@ -272,28 +331,14 @@ impl Sealed for Slots {
     }
 
     fn free(&self, at: Instant) -> Instant {
-        let [last, ..] = &self.blocks;
-        if let Some(since) = self.since.filter(|since| at >= *since) {
-            return less(since, last.total());
-        }
-        for block in &self.blocks {
-            if at >= block.to {
-                return less(at, block.total());
-            }
-            if at >= block.from {
-                return less(block.from, block.before);
-            }
-        }
-        // older than any copy that is still known
-        let oldest = self.blocks.last().map_or(0, |block| block.before);
-        less(at, oldest)
+        self.free_after(at, Instant::from_micros(0))
     }
 
     fn earliest(&self, free: Instant, now: impl FnOnce() -> Instant) -> Instant {
         let now = now();
         let left = free.saturating_duration_since(self.free(now));
         match self.since {
-            Some(_) => now + left.max(core::time::Duration::from_micros(BLOCK_STEP)),
+            Some(_) => now + left.max(Duration::from_micros(BLOCK_STEP)),
             None => now + left,
         }
     }
@@ -384,6 +429,20 @@ mod tests {
     }
 
     #[test]
+    fn a_block_without_an_end_stops_the_time_for_a_second() {
+        let mut slots = Slots::new();
+        slots.stop_time(at(1_000));
+        let during = [1_001_000, 1_001_001, 5_001_000].map(|at| free(&slots, at));
+        assert_eq!(during, [1_000, 1_001, 4_001_000]);
+        // a deadline comes
+        let deadline = slots.earliest(at(4_001_500), || at(5_001_000));
+        assert_eq!(deadline, at(5_001_500));
+        slots.start_time(at(5_001_000));
+        let after = [1_000, 1_001_000, 5_001_000, 5_002_000].map(|at| free(&slots, at));
+        assert_eq!(after, [1_000, 1_000, 4_001_000, 4_002_000]);
+    }
+
+    #[test]
     fn a_time_before_the_last_blocks_stays_the_same() {
         let mut slots = Slots::new();
         let mut before = Vec::new();
@@ -402,6 +461,32 @@ mod tests {
             assert!(all.is_sorted(), "{all:?}");
         }
         assert_eq!(free(&slots, 200_000), 200_000 - 20 * 4_500);
+    }
+
+    #[test]
+    fn frames_that_waited_for_many_cycles_keep_their_order() {
+        let mut slots = Slots::new();
+        let cycle = |slots: &mut Slots, n: u64| {
+            slots.stop_time(at(n * 10_000));
+            slots.start_time(at(n * 10_000 + 4_500));
+        };
+        (0..10).for_each(|n| cycle(&mut slots, n));
+        // read in time
+        let mut last = slots.came(CameAt::exact(at(96_000)), Slots::NEVER);
+        assert_eq!(last, CameAt::exact(at(96_000 - 10 * 4_500)));
+        // nothing is read for 8 cycles, in which a frame came each millisecond
+        (10..18).for_each(|n| cycle(&mut slots, n));
+        for micros in (97_000..179_000).step_by(1_000) {
+            let came = slots.came(CameAt::exact(at(micros)), last);
+            assert!(came.latest >= last.latest, "{micros}: {came:?} {last:?}");
+            assert_eq!(came.earliest, came.latest);
+            if micros >= 140_000 {
+                // the block of this cycle and those after it are remembered
+                assert_eq!(came, CameAt::exact(slots.free(at(micros))), "{micros}");
+            }
+            last = came;
+        }
+        assert_eq!(last, CameAt::exact(at(178_000 - 18 * 4_500)));
     }
 
     #[test]

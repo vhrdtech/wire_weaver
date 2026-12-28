@@ -61,7 +61,7 @@ pub type Can = OneBus;
 #[cfg(feature = "redundant")]
 pub type Can = &'static with_redundant::OnBuses;
 
-type Interrupt = SlotInterrupt<Can, NotedTimer, OWN_SLOTS, EachSlot>;
+type Interrupt = SlotInterrupt<Can, NotedTimer, OWN_SLOTS, EachSlot<BUSES>>;
 
 static CANS: [StaticCell<McanCan>; BUSES] = [const { StaticCell::new() }; BUSES];
 /// A value that waited for a whole cycle is dropped, as the next one is there.

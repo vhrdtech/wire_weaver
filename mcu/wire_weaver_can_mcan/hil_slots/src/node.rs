@@ -54,7 +54,7 @@ pub const EVERY: u32 = TABLE.every.get();
 pub static CLOCK: SlotClock = SlotClock::new();
 static ANGLE: Slot<Angle> = Slot::new(JointBoard::SLOT_JOINT_ANGLE);
 static TORQUE: Slot<JointTorque> = Slot::new(JointBoard::SLOT_JOINT_TORQUE);
-pub static SCHEDULE: Schedule<OWN_SLOTS, EachSlot> =
+pub static SCHEDULE: Schedule<OWN_SLOTS, EachSlot<{ crate::board::BUSES }>> =
     Schedule::new_counting(TABLE, &CLOCK, &[&ANGLE, &TORQUE]);
 
 #[cfg(feature = "redundant")]

@@ -57,8 +57,15 @@ A node on [redundant buses](redundant_can.md) sends each slot on every bus. It m
 the block at the latest, so nothing piles up. On STM32, each controller is split with `Buses::Several`.
 
 A block can be longer than the [copy window](redundant_can.md#how-copies-are-told-apart). The node therefore does not
-count the time of a block when it decides that a bus is stuck or that a copy is too old. Every receiver of the bus needs
-the schedule for that. A receiver without it may take a late copy for a new frame.
+count the time of a block when it decides that a bus is stuck or that a copy is too old. It does so also while it doesn't
+use its slots, as long as its clock has the bus's time.
+
+Every receiver needs the schedule and the bus's time for that. A receiver without the schedule or without any clock may
+take a late copy for a new frame.
+
+After a restart, the first frame of a node can be lost when one with the same transfer count came less than two copy
+windows before. The time of a block doesn't count there either, so by the clock this lasts longer by each block. It
+applies to a stop too.
 
 ## What a node does without a clock
 

@@ -24,7 +24,6 @@
 //! [Server::timed_timeout].
 
 use core::ops::Range;
-use core::time::Duration;
 
 use wire_weaver::{
     BlockingMessageSink, CallContext, ConnectionId, EventBuffer, EventWriter, Peer, Priority,
@@ -77,11 +76,6 @@ pub trait PacketSink {
     /// Nothing by default, for media that can't tell.
     fn mark(&mut self, mark: u8) {
         let _ = mark;
-    }
-
-    /// See [MessageTx::set_age](crate::MessageTx::set_age).
-    fn set_age(&mut self, age: Duration) {
-        let _ = age;
     }
 
     /// Write one packet, blocking until it is accepted. Should fail eventually if the other side

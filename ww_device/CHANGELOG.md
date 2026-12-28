@@ -27,7 +27,7 @@
 - `can::age::MaxAge`: a `Hold` drops published values older than a limit; `CanTx::send_frame` tells them apart (TR-54).
 - Feature `schedule`: `can::schedule` sends a node's values in the slots of its bus's schedule, from a timer interrupt (CBUS-23).
 - `with_schedule` on both servers: without a good clock a node publishes the same values as ordinary messages (CBUS-23).
-- `MessageTx::set_age` and `CanTx::set_age`: how old the next published value is already, for `can::age::MaxAge` (TR-54).
+- `CanTx::set_age`: how old the next published value is already, for `can::age::MaxAge` (TR-54).
 - `CanHold::drop_held`: drops kept ordinary frames that the caller picks, for a node that changes to slots (TR-51).
 - `can::hold`: a CAN node takes its waiting frames back for the slots of a schedule, and returns them (TR-51).
 - `can::hold`: `Hold::reset` is for a controller that forgot its frames, after a new node id or bit rate (TR-51).

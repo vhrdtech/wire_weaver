@@ -8,6 +8,9 @@ use ww_version::GlobalTypeId;
 use crate::frame_time::{FD_FRAME_LEN, padded_len};
 use crate::{BitRates, ResourceId};
 
+/// The bytes of the message that tells the bus's time.
+pub const SYNC_LEN: usize = 8;
+
 /// The nibbles of a number on the wire, 3 bits of it in each (`UNib32`).
 const fn nibbles(number: u32) -> usize {
     let mut rest = number >> 3;
@@ -59,10 +62,25 @@ pub const fn frame_len(message_len: usize, rates: BitRates) -> Option<usize> {
     if rates.data.is_none() {
         return Some(message_len);
     }
-    let head = if message_len <= 7 { 1 } else { 2 };
+    let (_, head) = frame_head(message_len, rates);
     let len = head + message_len;
     if len > FD_FRAME_LEN {
         return None;
     }
     Some(padded_len(len))
+}
+
+/// The bytes in front of a message of `message_len` bytes in the frame that carries it alone, and how many of them there
+/// are: a whole message on the channel of the bus API. None on classic CAN, where they are in the identifier.
+pub const fn frame_head(message_len: usize, rates: BitRates) -> ([u8; 2], usize) {
+    // `mmuu_0lll`, or `mmuu_10ll llll_llll` from 8 bytes on, for a whole message (0) of channel 1
+    const WHOLE: u8 = 0b0001_0000;
+    if rates.data.is_none() {
+        ([0; 2], 0)
+    } else if message_len <= 7 {
+        ([WHOLE | message_len as u8, 0], 1)
+    } else {
+        let high = WHOLE | 0b1000 | (message_len >> 8) as u8 & 0b11;
+        ([high, message_len as u8], 2)
+    }
 }

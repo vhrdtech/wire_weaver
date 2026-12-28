@@ -1,7 +1,10 @@
 //! `CHORUS`, the table of a server that is a node of a Chorus bus (CBUS-3, `chorus = robot_bus_api::Robot`): where the
 //! bus API's roles are in the server's own API, its groups, and the staged properties each sync point commits.
 //! `ww_chorus::Node` turns a bus request into one the server's dispatcher takes, with nothing else generated for it.
-//! `CHORUS_SCHEDULE`, only of a bus with a `schedule!`, is its table of slots (CBUS-23).
+//! `CHORUS_SCHEDULE`, only of a bus with a `schedule!`, is its table of slots (CBUS-23), and each `SLOT_<PROPERTY>` a
+//! property of the server that is in it.
+
+use std::collections::HashSet;
 
 use proc_macro2::{Ident, Span, TokenStream};
 use quote::quote;
@@ -104,6 +107,7 @@ fn schedule(
         .iter()
         .map(|item| size_check(api_bundle, omissions, served, item))
         .collect::<Result<Vec<_>, _>>()?;
+    let slot_items = slot_items(api_bundle, omissions, served, &plan)?;
     let doc = match schedule.docs.trim() {
         "" => format!("The bus's `{}` schedule (CBUS-23).", schedule.ident),
         docs => docs.to_string(),
@@ -126,7 +130,73 @@ fn schedule(
             #(#checks)*
             &TABLE
         };
+
+        #(#slot_items)*
     })
+}
+
+/// `SLOT_<PROPERTY>` for each property of the server that is in the schedule, once when several groups publish it.
+/// Nothing else has one, so a `Slot` of a firmware for another property doesn't compile.
+fn slot_items(
+    api_bundle: &CodegenBundle,
+    omissions: &Omissions,
+    served: &[Served<'_>],
+    plan: &BusPlan,
+) -> Result<Vec<TokenStream>, String> {
+    let (mut items, mut seen) = (vec![], HashSet::new());
+    for (index, scheduled) in plan.items.iter().enumerate() {
+        let path: Vec<u32> = scheduled.path.iter().map(|id| id.0).collect();
+        let gid = scheduled.trait_gid.id.0;
+        let Some(role) = served.iter().find(|s| s.gid == gid) else {
+            continue;
+        };
+        if !seen.insert((gid, path.clone())) {
+            continue;
+        }
+        let Some(cfg_attrs) = cfg_attrs_of(api_bundle, omissions, role, &path)? else {
+            continue;
+        };
+        let item = item_at(api_bundle, role.level, &path)?;
+        let Some(ApiItemKindOwned::Property { ty, .. }) = item.map(|item| &item.kind) else {
+            continue;
+        };
+        let of_ty = |e: anyhow::Error| format!("`{}`: {e}", scheduled.name);
+        if api_bundle.is_lifetime(ty).map_err(of_ty)? {
+            continue;
+        }
+        let ty = ty_def(api_bundle, ty, false, TyPos::Static).map_err(of_ty)?;
+        let names = [role.names.clone(), names_at(api_bundle, role.level, &path)?].concat();
+        let name = Ident::new(
+            &format!("SLOT_{}", names.join("_").to_uppercase()),
+            Span::call_site(),
+        );
+        let doc = format!(
+            "`{}` in the bus's schedule (CBUS-23): what a `ww_device::can::schedule::Slot` is made from.",
+            names.join(".")
+        );
+        items.push(quote! {
+            #[doc = #doc]
+            #cfg_attrs
+            #[allow(dead_code)]
+            pub const #name: ww_chorus::schedule::SlotItem<#ty> =
+                ww_chorus::schedule::SlotItem::new(Self::CHORUS_SCHEDULE, #index);
+        });
+    }
+    Ok(items)
+}
+
+/// The names of the items on `path` under `level`.
+fn names_at(
+    api_bundle: &CodegenBundle,
+    level: &ApiLevelOwned,
+    path: &[u32],
+) -> Result<Vec<String>, String> {
+    let mut names = vec![];
+    for len in 1..=path.len() {
+        let item = item_at(api_bundle, level, &path[..len])?;
+        names.extend(item.map(|item| item.ident.clone()));
+    }
+    Ok(names)
 }
 
 fn scheduled_item(item: &BusPlanItem) -> TokenStream {
@@ -562,14 +632,46 @@ mod tests {
         let mut bus = load("chorus_bus_api", "Robot");
         let of_bus = |bus: &ApiBundleOwned| items(&joint_board, bus).expect("a node");
         let with = of_bus(&bus);
-        assert_eq!(with.matches("CHORUS_SCHEDULE").count(), 1);
+        assert_eq!(with.matches("const CHORUS_SCHEDULE").count(), 1);
         // the angle of the legs and that of the spine: the joint board checks the length of both
         assert_eq!(with.matches("ScheduledItem {").count(), 2);
         assert_eq!(with.matches("its slot was made for").count(), 2);
+        // both groups publish the same property of this board
+        assert_eq!(with.matches("const SLOT_").count(), 1);
+        assert!(with.contains("const SLOT_JOINT_ANGLE"), "{with}");
         bus.bus.as_mut().expect("a bus API").schedule = None;
         let without = of_bus(&bus);
         assert!(!without.contains("schedule"), "{without}");
         assert!(!without.contains("SCHEDULE"), "{without}");
+        assert!(!without.contains("SLOT_"), "{without}");
+    }
+
+    #[test]
+    fn a_property_the_server_leaves_out_has_no_slot() {
+        let mut joint_board = load("chorus_node_api", "joint_board::JointBoard");
+        let bus = load("chorus_bus_api", "Robot");
+        for location in &mut joint_board.traits {
+            let ApiLevelLocationOwned::InLine { level, .. } = location else {
+                continue;
+            };
+            for item in &mut level.items {
+                item.optional = Some(OptionalOwned { group: None });
+            }
+        }
+        let slots = |omit: &[Omit]| {
+            let omissions = Omissions::resolve(&joint_board, omit).expect("optional items");
+            let crate_paths = CratePaths::default();
+            let api = CodegenBundle::new(&joint_board, &crate_paths);
+            let items = chorus_items(&api, &bus, &omissions).expect("a node");
+            let items = items.to_string().replace([' ', '\n'], "");
+            let (_, slots) = items.split_once("&TABLE};").expect("a table");
+            let conditions = slots.matches("cfg(not(feature=\"slim\"))").count();
+            (slots.matches("constSLOT_").count(), conditions)
+        };
+        assert_eq!(slots(&[]), (1, 0));
+        assert_eq!(slots(&[Omit::always("joint.angle")]), (0, 0));
+        let when = Omit::when("feature = \"slim\"", "joint.angle");
+        assert_eq!(slots(&[when]), (1, 1));
     }
 
     #[test]

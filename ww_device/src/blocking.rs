@@ -463,6 +463,50 @@ impl<
     }
 }
 
+#[cfg(feature = "schedule")]
+impl<
+    'a,
+    P: PacketSink + crate::chorus::SlotTx<S::Host>,
+    M: Copy,
+    Q,
+    F: Fn() -> ww_client_server::held::SharedTime,
+    const GROUPS: usize,
+    const SYNCS: usize,
+    const BYTES: usize,
+    const AT: usize,
+    D,
+    T: crate::chorus::Time,
+    S: Senders,
+    const N: usize,
+> Server<'a, P, M, Q, Chorus<'a, F, GROUPS, SYNCS, BYTES, AT, D, T>, S, N>
+{
+    /// Sends the node's values in its slots of the bus's schedule (CBUS-23), after `with_time`, as
+    /// `Server::with_schedule` of the async server does.
+    ///
+    /// It doesn't compile with a CAN driver that can't hold frames back
+    /// ([BlockingCanTx::IS_SCHEDULED](crate::can::BlockingCanTx::IS_SCHEDULED)).
+    pub fn with_schedule<const OWN: usize>(
+        self,
+        schedule: &'static crate::can::schedule::Schedule<OWN>,
+    ) -> Server<
+        'a,
+        P,
+        M,
+        Q,
+        crate::chorus::ChorusSlotted<'a, F, GROUPS, SYNCS, BYTES, AT, D, T, OWN>,
+        S,
+        N,
+    > {
+        const {
+            assert!(
+                P::IS_SCHEDULED,
+                "the CAN driver holds no frames back: slots need its `CanHold`"
+            )
+        };
+        self.change(|medium, timed, bus| (medium, timed, bus.with_schedule(schedule)))
+    }
+}
+
 #[cfg(feature = "chorus")]
 impl<'a, P: PacketSink, M: Copy, Q, H, S: Senders<Host: NodeKey>, const N: usize>
     Server<'a, P, M, Q, H, S, N>

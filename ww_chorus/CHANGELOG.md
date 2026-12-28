@@ -17,6 +17,9 @@
 
 ### Features
 
+- `time::BoundedClock`: a shared clock that tells how far it may be from the bus's time (CBUS-23).
+- `BusClock` has `lead` and `doubt`, which tell a clock about a change of the time leader; both do nothing by default (CBUS-23).
+- `schedule::SlotItem`: a property with a slot; it writes the message that publishes a value (CBUS-23).
 - `schedule`: the table of a bus schedule, with the slots of a group member and its hash (CBUS-23).
 - `is_publication` tells a publication from every other bus message by its first bits (TR-54).
 - `time::SYNC_PRIORITY`: the sync goes out at priority 6, was 7; nodes take it at any, so versions mix (CBUS-5).

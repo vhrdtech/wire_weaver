@@ -1,0 +1,570 @@
+//! Sends a node's values in the slots of its bus's schedule (CBUS-23).
+//!
+//! The bus API gives each value of each node a slot in a cycle of the shared clock (`schedule!`). A timer interrupt sends
+//! the frame there, so that neither the executor nor the ordinary messages move it. A firmware has four statics:
+//!
+//! ```ignore
+//! static CLOCK: SlotClock = SlotClock::new();
+//! static ANGLE: Slot<Angle> = Slot::new(JointBoard::SLOT_JOINT_ANGLE);
+//! static SCHEDULE: Schedule = Schedule::new(JointBoard::CHORUS_SCHEDULE, &CLOCK, &[&ANGLE]);
+//! // the interrupt's own: what it needs of the CAN driver and of the timer
+//! static INTERRUPT: Mutex<RefCell<Option<SlotInterrupt<Can, Timer>>>> = Mutex::new(RefCell::new(None));
+//!
+//! // at the start, and after each change of the bit rate
+//! SCHEDULE.set_bus(rates, FrameFormat::FdSwitched);
+//! let server = server
+//!     .with_chorus(node, || CLOCK.shared_time(EmbassyClock.now()))
+//!     .with_time(time, &CLOCK)
+//!     .with_schedule(&SCHEDULE);
+//! // any task, or an interrupt
+//! ANGLE.set(encoder.read());
+//! ```
+//!
+//! - [Slot]: the newest value of a property. [Slot::before] wakes a task shortly before the slot, to measure then.
+//! - [SlotClock]: the shared clock, which knows how far it may be off.
+//! - [Schedule]: the slots of this node, by the groups it is in.
+//! - [SlotInterrupt]: the steps of the timer interrupt, over a [SlotTimer] and the driver's [CanHold].
+//!
+//! # When a node can't use its slots
+//!
+//! A node sends in its slots only while its clock is within [CLOCK_LIMIT] of the bus's time and the bus is as the table
+//! needs it. Otherwise the server publishes the same values as ordinary messages, once in each period.
+//! [Schedule::sending] tells which of the two it is, and why. It changes at the start of a cycle.
+//!
+//! # The time sync
+//!
+//! The node that gives the bus its time queues no sync from shortly before a hold until the block is over. One that still
+//! waits in the controller goes out during the hold, which is long enough for it.
+//!
+//! # The interrupt
+//!
+//! In each cycle it runs once for the hold, once for each slot of the node, and once for the release. It never waits and
+//! has no code that panics. Give it the level above the CAN interrupt or the same one.
+
+use core::cell::RefCell;
+use core::fmt;
+
+use critical_section::Mutex;
+use ww_chorus::schedule::{
+    CLOCK_LIMIT, GroupIndex, LATE_START, Micros, ScheduleTable, ScheduledItem, message,
+};
+use ww_chorus::time::Reading;
+use ww_chorus::ww_chorus_api::{BusBitRates, GroupId};
+use ww_client_server::ww_si::{Count, units};
+use ww_framer::can::CanHeadBits;
+use ww_framer::traits::MessageKind;
+use ww_link::Kind;
+use ww_link::can::{ALL, CanId, CanNodeId, FD_FRAME_LEN, SourceId};
+use ww_link::{CanForm, OutOfBand};
+
+use super::hold::SLOT_PRIORITY;
+use super::{BlockingCanTx, CanSink, CanTx, UrgentEvents};
+use crate::chorus::SlotTx;
+use crate::fmt::{info, warn};
+use crate::time::Instant;
+
+pub use super::hold::CanHold;
+pub use clock::SlotClock;
+pub use interrupt::{SlotInterrupt, SlotTimer};
+pub use value::{Slot, SlotValue};
+
+mod clock;
+mod interrupt;
+mod value;
+
+/// The slots a [Schedule] has room for by default.
+pub const OWN_DEFAULT: usize = 4;
+
+/// What the frames on the bus are like.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub enum FrameFormat {
+    /// Classic CAN.
+    Classic,
+    /// CAN FD, all of it at the nominal bit rate.
+    Fd,
+    /// CAN FD whose data phase has its own bit rate.
+    FdSwitched,
+}
+
+/// How a node publishes the values that have a slot.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub enum Sending {
+    /// In its slots.
+    Slots,
+    /// As ordinary messages, once in each period.
+    Ordinary(Cause),
+}
+
+/// Why a node doesn't send in its slots.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub enum Cause {
+    /// The timer interrupt has not run yet, or the shared clock came, went or jumped: the next cycle decides.
+    Waiting,
+    /// Nobody called [Schedule::set_bus].
+    BusUnknown,
+    /// The node has no node id.
+    NoNodeId,
+    /// The table is made for the other one of classic CAN and CAN FD.
+    OtherFormat,
+    /// The CAN FD frames stay at the nominal bit rate, and the slots are too short for that.
+    NoRateSwitch,
+    /// A bit rate is below those the table is made for.
+    TooSlow,
+    /// The node has more slots than its [Schedule] has room for. Those without room are not published at all.
+    TooManySlots,
+    /// The shared clock doesn't have the bus's time.
+    NoClock,
+    /// The shared clock may be further off than [CLOCK_LIMIT].
+    ClockOff,
+}
+
+impl fmt::Display for Cause {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Cause::Waiting => "it waits for the start of a cycle",
+            Cause::BusUnknown => "the bit rates of the bus are not known",
+            Cause::NoNodeId => "the node has no node id",
+            Cause::OtherFormat => "the frames are not of the format the schedule is made for",
+            Cause::NoRateSwitch => "the CAN FD frames do not switch to the data bit rate",
+            Cause::TooSlow => "the bus is slower than the schedule allows",
+            Cause::TooManySlots => "the node has more slots than its `Schedule` has room for",
+            Cause::NoClock => "the clock does not have the time of the bus",
+            Cause::ClockOff => "the clock may be too far from the time of the bus",
+        })
+    }
+}
+
+/// What became of a node's slots so far. The counts wrap.
+///
+/// A frame that was sent into its slot can still be dropped by the controller:
+/// [SlotCounts](super::hold::SlotCounts) of the driver tells those.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub struct SlotStats {
+    /// Given to the driver.
+    pub sent: Count<units::Frame, u32>,
+    /// Those among them that came later than [LATE_START] after the start of the slot.
+    pub late: Count<units::Frame, u32>,
+    /// Left empty: there was no new value.
+    pub empty: Count<units::Frame, u32>,
+    /// Not sent, because the interrupt came after the end of the block or the node lost its id or clock in it.
+    pub skipped: Count<units::Frame, u32>,
+}
+
+impl SlotStats {
+    const NEW: Self = SlotStats {
+        sent: Count::new(0),
+        late: Count::new(0),
+        empty: Count::new(0),
+        skipped: Count::new(0),
+    };
+}
+
+fn add(count: &mut Count<units::Frame, u32>, frames: usize) {
+    *count = Count::new(count.get().wrapping_add(frames as u32));
+}
+
+/// A slot of this node.
+#[derive(Copy, Clone)]
+struct Own {
+    start: Micros<u32>,
+    /// The number of the value that went out last
+    sent: u32,
+    item: &'static ScheduledItem<'static>,
+    /// In [Schedule::values]
+    value: u8,
+}
+
+/// What the firmware and the server tell about the node and its bus.
+#[derive(Copy, Clone)]
+struct Facts {
+    bus: Option<(BusBitRates, FrameFormat)>,
+    source: Option<CanNodeId>,
+    /// The form of the frames the server sends
+    is_fd: bool,
+    has_too_many: bool,
+}
+
+impl Facts {
+    /// Why the node can't use the slots of `table`, whatever its clock shows.
+    fn cause(&self, table: &ScheduleTable<'_>) -> Option<Cause> {
+        let Some((rates, format)) = self.bus else {
+            return Some(Cause::BusUnknown);
+        };
+        if self.source.is_none() {
+            return Some(Cause::NoNodeId);
+        }
+        let is_fd = table.at_least.data.is_some();
+        if self.is_fd != is_fd || (format != FrameFormat::Classic) != is_fd {
+            return Some(Cause::OtherFormat);
+        }
+        if format == FrameFormat::Fd {
+            return Some(Cause::NoRateSwitch);
+        }
+        if !ww_chorus::schedule::runs_at(table, rates) {
+            return Some(Cause::TooSlow);
+        }
+        self.has_too_many.then_some(Cause::TooManySlots)
+    }
+}
+
+struct State<const OWN: usize> {
+    /// The first `len`, by their start
+    own: [Option<Own>; OWN],
+    facts: Facts,
+    sending: Sending,
+    /// The shared time when the current cycle started, in µs
+    cycle_start: u64,
+    stats: SlotStats,
+}
+
+/// The slots of a node, a `static` of the firmware: the server, the timer interrupt and the firmware's tasks share it.
+///
+/// `OWN` is how many slots a node can have, and each takes 16 bytes. A node has one for each scheduled property of each
+/// of its groups.
+pub struct Schedule<const OWN: usize = OWN_DEFAULT> {
+    table: &'static ScheduleTable<'static>,
+    clock: &'static SlotClock,
+    values: &'static [&'static dyn SlotValue],
+    state: Mutex<RefCell<State<OWN>>>,
+}
+
+/// What [Schedule::ordinary] found.
+pub(crate) enum Ordinary {
+    /// A message of this length is to be sent.
+    Message(usize),
+    /// Nothing new for this slot.
+    Nothing,
+    /// There is no such slot, or the node sends in its slots.
+    Over,
+}
+
+/// A frame for a slot.
+struct Filled {
+    id: u32,
+    len: usize,
+}
+
+impl<const OWN: usize> Schedule<OWN> {
+    /// The schedule `table` of the bus, `Server::CHORUS_SCHEDULE`, by `clock`. `values` are the [Slot]s of the firmware. A
+    /// slot of the table without one of them stays empty.
+    pub const fn new(
+        table: &'static ScheduleTable<'static>,
+        clock: &'static SlotClock,
+        values: &'static [&'static dyn SlotValue],
+    ) -> Self {
+        const { assert!(OWN > 0, "room for one slot at least") };
+        const { assert!(OWN <= interrupt::OWN_MAX, "64 slots at most") };
+        assert!(values.len() <= u8::MAX as usize, "255 values at most");
+        Schedule {
+            table,
+            clock,
+            values,
+            state: Mutex::new(RefCell::new(State {
+                own: [None; OWN],
+                facts: Facts {
+                    bus: None,
+                    source: None,
+                    is_fd: false,
+                    has_too_many: false,
+                },
+                sending: Sending::Ordinary(Cause::Waiting),
+                cycle_start: 0,
+                stats: SlotStats::NEW,
+            })),
+        }
+    }
+
+    /// The bit rates of the bus and the format of its frames, at the start and after each change. A bus with a data bit
+    /// rate in its schedule needs [FrameFormat::FdSwitched] of every node: a frame without the switch is longer than its
+    /// slot. It counts from the next cycle on.
+    pub fn set_bus(&self, rates: BusBitRates, format: FrameFormat) {
+        self.with(|state| state.facts.bus = Some((rates, format)));
+    }
+
+    /// Whether the node sends in its slots at the moment, or why it doesn't.
+    pub fn sending(&self) -> Sending {
+        self.with(|state| state.sending)
+            .unwrap_or(Sending::Ordinary(Cause::Waiting))
+    }
+
+    /// What became of the slots so far.
+    pub fn stats(&self) -> SlotStats {
+        self.with(|state| state.stats).unwrap_or_default()
+    }
+
+    /// How many slots the node has.
+    pub fn own_slots(&self) -> usize {
+        self.with(|state| state.own.iter().flatten().count())
+            .unwrap_or_default()
+    }
+
+    /// The timer interrupt of this schedule, with the driver's hold and the timer.
+    ///
+    /// The driver has to hold frames back, which its [CanHold] says:
+    ///
+    /// ```
+    /// use ww_device::can::schedule::{CanHold, Schedule, SlotInterrupt, SlotTimer};
+    ///
+    /// fn start<C: CanHold, T: SlotTimer>(of: &'static Schedule, can: C, timer: T) -> SlotInterrupt<C, T> {
+    ///     of.interrupt(can, timer)
+    /// }
+    /// ```
+    ///
+    /// ```compile_fail,E0277
+    /// use ww_device::can::schedule::{CanHold, Schedule, SlotInterrupt, SlotTimer};
+    ///
+    /// fn start<C, T: SlotTimer>(of: &'static Schedule, can: C, timer: T) -> SlotInterrupt<C, T> {
+    ///     of.interrupt(can, timer)
+    /// }
+    /// ```
+    pub const fn interrupt<C: CanHold, T: SlotTimer>(
+        &'static self,
+        can: C,
+        timer: T,
+    ) -> SlotInterrupt<C, T, OWN> {
+        SlotInterrupt::new(self, can, timer)
+    }
+
+    /// `None` only from inside `f`, which nothing does: so that an interrupt has no way to panic.
+    fn with<R>(&self, f: impl FnOnce(&mut State<OWN>) -> R) -> Option<R> {
+        critical_section::with(|cs| {
+            let mut state = self.state.borrow(cs).try_borrow_mut().ok()?;
+            Some(f(&mut state))
+        })
+    }
+
+    /// What the server knows of the node.
+    pub(crate) fn set_node(&self, source: Option<CanNodeId>, is_fd: bool) {
+        self.with(|state| {
+            state.facts.source = source;
+            state.facts.is_fd = is_fd;
+        });
+    }
+
+    /// The groups with a slot in the table, each once or more often.
+    pub(crate) fn groups(&self) -> impl Iterator<Item = GroupId> {
+        self.table.items.iter().flat_map(|item| {
+            let first = item.first_group.get();
+            (first..first.saturating_add(item.groups)).map(GroupId)
+        })
+    }
+
+    /// Finds the slots of the node, `rank_of` tells its rank in a group it is in.
+    pub(crate) fn set_ranks(&self, rank_of: impl Fn(GroupId) -> Option<u8>) {
+        let mut own = [None; OWN];
+        let mut places = own.iter_mut();
+        let mut has_too_many = false;
+        for slot in self.table.slots {
+            if rank_of(group_id(slot.group)) != Some(slot.rank.get()) {
+                continue;
+            }
+            let Some(item) = self.table.item(slot) else {
+                continue;
+            };
+            let mut values = self.values.iter();
+            let Some(value) = values.position(|value| value.is(item)) else {
+                continue;
+            };
+            let Some(place) = places.next() else {
+                has_too_many = true;
+                break;
+            };
+            *place = Some(Own {
+                start: slot.start,
+                sent: 0,
+                item,
+                value: value as u8,
+            });
+        }
+        self.with(|state| {
+            state.own = own;
+            state.facts.has_too_many = has_too_many;
+        });
+    }
+
+    /// The length of a cycle.
+    pub(crate) const fn every(&self) -> Micros<u32> {
+        self.table.every
+    }
+
+    /// The message that publishes the value of own slot `n` outside the slots, written into `out`.
+    pub(crate) fn ordinary(&self, n: usize, out: &mut [u8]) -> Ordinary {
+        let message = self.with(|state| {
+            if state.sending == Sending::Slots || state.facts.source.is_none() {
+                return None;
+            }
+            let own = state.own.get_mut(n)?.as_mut()?;
+            Some(self.read(own, out))
+        });
+        match message.flatten() {
+            None => Ordinary::Over,
+            Some(None) => Ordinary::Nothing,
+            Some(Some(len)) => Ordinary::Message(len),
+        }
+    }
+
+    /// The message for `own`, `None` without a new value.
+    fn read(&self, own: &mut Own, out: &mut [u8]) -> Option<usize> {
+        let sent = (!own.item.keep).then_some(own.sent);
+        let value = self.values.get(usize::from(own.value))?;
+        let message = value.read(sent, out)?;
+        own.sent = message.number;
+        Some(message.len)
+    }
+
+    /// The earliest time from `at` on, on the server's clock, at which a time sync may be queued: not shortly before a
+    /// cycle and not in its block. `now` is that clock now.
+    pub(crate) fn sync_from(&self, now: Instant, at: Instant) -> Instant {
+        let at = at.max(now);
+        let start = self.with(|state| (state.sending == Sending::Slots).then_some(state.cycle_start));
+        let (Some(start), Some(reading)) = (start.flatten(), self.clock.read(now)) else {
+            return at;
+        };
+        let ahead = at.saturating_duration_since(now).as_micros() as u64;
+        let (every, close) = (self.table.every.get(), self.table.close.get());
+        // a multiple of the period
+        let since = (reading.shared.raw() + ahead).saturating_sub(start);
+        let offset = (since % u64::from(every)) as u32;
+        let wait = if offset < close {
+            close - offset
+        } else if offset >= every - self.table.sync_guard().get() {
+            every - offset + close
+        } else {
+            0
+        };
+        at + core::time::Duration::from_micros(wait.into())
+    }
+
+    /// Decides how the node sends in the cycle that starts at `start` on the clock of `reading`.
+    fn begin(&self, start: u64, reading: Option<&Reading>) -> Sending {
+        let changed = self.with(|state| {
+            let sending = match (state.facts.cause(self.table), reading) {
+                (Some(cause), _) => Sending::Ordinary(cause),
+                (None, None) => Sending::Ordinary(Cause::NoClock),
+                (None, Some(reading)) if reading.bound > CLOCK_LIMIT => {
+                    Sending::Ordinary(Cause::ClockOff)
+                }
+                (None, Some(_)) => Sending::Slots,
+            };
+            let before = core::mem::replace(&mut state.sending, sending);
+            state.cycle_start = start;
+            (sending, before != sending)
+        });
+        let (sending, is_new) = changed.unwrap_or((Sending::Ordinary(Cause::Waiting), false));
+        if is_new {
+            match sending {
+                Sending::Slots => info!("the node sends in its slots"),
+                Sending::Ordinary(cause) => warn!("the node can't use its slots: {:?}", cause),
+            }
+        }
+        sending
+    }
+
+    /// The shared clock jumped, or went: the current cycle is over.
+    fn leave(&self) {
+        self.with(|state| state.sending = Sending::Ordinary(Cause::Waiting));
+    }
+
+    /// The frame for own slot `n`, in `data`, which is all zeros. `late` is how long the slot has lasted.
+    fn fill(&self, n: usize, late: Micros<u32>, data: &mut [u8; FD_FRAME_LEN]) -> Option<Filled> {
+        self.with(|state| {
+            let Some(source) = state.facts.source else {
+                add(&mut state.stats.skipped, 1);
+                return None;
+            };
+            let own = state.own.get_mut(n)?.as_mut()?;
+            let rates = self.table.at_least;
+            let message_len = usize::from(own.item.message_len.get());
+            let (head, head_len) = message::frame_head(message_len, rates);
+            let (in_front, body) = data.split_at_mut_checked(head_len)?;
+            if self.read(own, body).is_none() {
+                add(&mut state.stats.empty, 1);
+                return None;
+            }
+            for (byte, head) in in_front.iter_mut().zip(head) {
+                *byte = head;
+            }
+            add(&mut state.stats.sent, 1);
+            if late > LATE_START {
+                add(&mut state.stats.late, 1);
+            }
+            let id = CanId {
+                priority: SLOT_PRIORITY,
+                head: CanHeadBits {
+                    kind: MessageKind::Full,
+                    channel: Kind::Data1 as u8,
+                },
+                packed: rates.data.is_some(),
+                destination: ALL,
+                source: source.get(),
+                count: 0,
+            };
+            Some(Filled {
+                id: id.to_raw(),
+                len: message::frame_len(message_len, rates)?,
+            })
+        })?
+    }
+
+    /// Wakes the task that waits for own slot `n`.
+    fn ring(&self, n: usize) {
+        let value = self.with(|state| Some(state.own.get(n)?.as_ref()?.value));
+        let value = value.flatten().and_then(|n| self.values.get(usize::from(n)));
+        if let Some(value) = value {
+            value.ring();
+        }
+    }
+
+    /// Slots `lost` counts were not sent.
+    fn skip(&self, lost: impl Fn(&Own, usize) -> bool) {
+        self.with(|state| {
+            let own = state.own.iter().flatten().enumerate();
+            let lost = own.filter(|(n, own)| lost(own, *n)).count();
+            add(&mut state.stats.skipped, lost);
+        });
+    }
+}
+
+fn group_id(group: GroupIndex) -> GroupId {
+    GroupId(group.get())
+}
+
+/// The node id frames go out from, `None` without one.
+const fn node_of(source: SourceId) -> Option<CanNodeId> {
+    match source {
+        SourceId::Node(node) => Some(node),
+        _ => None,
+    }
+}
+
+impl<D: BlockingCanTx, F: CanForm, U: UrgentEvents> SlotTx<SourceId> for CanSink<D, F, U> {
+    const IS_SCHEDULED: bool = D::IS_SCHEDULED;
+    const IS_FD: bool = F::PACKED;
+
+    fn slot_source(&mut self) -> Option<CanNodeId> {
+        node_of(self.source())
+    }
+}
+
+impl<
+    D: CanTx,
+    F: CanForm,
+    U: UrgentEvents,
+    T: ww_tap::Tap,
+    W: ww_framer::traits::FrameWriter<UserKind = u8, OutOfBand = OutOfBand<F>>,
+> SlotTx<SourceId> for crate::FramedTx<'_, CanSink<D, F, U>, T, W>
+{
+    const IS_SCHEDULED: bool = D::IS_SCHEDULED;
+    const IS_FD: bool = F::PACKED;
+
+    fn slot_source(&mut self) -> Option<CanNodeId> {
+        node_of(self.sink_mut().source())
+    }
+}
+
+#[cfg(test)]
+mod tests;

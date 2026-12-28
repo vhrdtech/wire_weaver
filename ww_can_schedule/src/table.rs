@@ -1,6 +1,7 @@
 use exact_units::{Bytes, Index, Micros};
 use ww_version::GlobalTypeId;
 
+use crate::plan::sync_micros;
 use crate::{BitRates, units};
 
 /// A group of the bus API, by its position in the bus API's list of groups.
@@ -91,7 +92,7 @@ pub struct ScheduleTable<'t> {
 }
 
 impl<'t> ScheduleTable<'t> {
-    /// How long ordinary frames wait before the first slot.
+    /// How long ordinary frames wait before the first slot: the longest one, a time sync and the error of the clock.
     pub const fn hold(&self) -> Micros<u32> {
         self.block_start
     }
@@ -104,6 +105,13 @@ impl<'t> ScheduleTable<'t> {
     /// The time in each cycle that ordinary frames have to themselves.
     pub const fn free(&self) -> Micros<u32> {
         Micros::new(self.every.get() - self.close.get())
+    }
+
+    /// How long before a cycle no time sync is queued any more: the time of its frame. It is less when the free time is
+    /// short, so that a sync finds its moment in every cycle.
+    pub const fn sync_guard(&self) -> Micros<u32> {
+        let (sync, half) = (sync_micros(self.at_least) as u32, self.free().get() / 2);
+        Micros::new(if sync < half { sync } else { half })
     }
 
     /// Whether the slots are long enough on a bus with these bit rates.

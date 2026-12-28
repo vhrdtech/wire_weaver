@@ -6,6 +6,7 @@
 
 ### Features
 
+- Servers get `SLOT_<PROPERTY>` for each property they have in the bus's schedule, for a `Slot` of the firmware (CBUS-23).
 - `schedule!` in a `#[chorus_bus]` root; servers of such a bus get `CHORUS_SCHEDULE`, its table of slots (CBUS-23).
 - The API model accepts `custom_wire_hash`, a directive of shrink_wrap types it has no use for (SRV-121).
 - `encode_answers!` writes constant answers in a build script; `const_model = "NAME=encoded"` serves a `const` item from them (SRV-121).

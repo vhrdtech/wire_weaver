@@ -54,15 +54,16 @@ const TABLE: ScheduleTable<'static> = ROBOT.table(&SLOTS);
 fn the_robot_has_a_slot_of_241_us_for_each_node() {
     assert_eq!(TABLE.slots.len(), 15);
     assert!(TABLE.slots.iter().all(|slot| slot.frame_len.get() == 8));
-    // the longest frame takes 452 µs, a clock may be 20 µs off
-    assert_eq!(TABLE.hold(), Micros::new(472));
+    // the longest frame takes 452 µs, a time sync 189 µs, a clock may be 20 µs off
+    assert_eq!(TABLE.hold(), Micros::new(661));
+    assert_eq!(TABLE.sync_guard(), Micros::new(189));
     for (n, slot) in (0u32..).zip(TABLE.slots) {
-        assert_eq!(slot.start, Micros::new(472 + 241 * n), "slot {n}");
+        assert_eq!(slot.start, Micros::new(661 + 241 * n), "slot {n}");
     }
-    assert_eq!(TABLE.slots_end, Micros::new(472 + 3_615));
+    assert_eq!(TABLE.slots_end, Micros::new(661 + 3_615));
     assert_eq!(TABLE.reserve(), Micros::new(452));
-    assert_eq!(TABLE.close, Micros::new(4_539));
-    assert_eq!(TABLE.free(), Micros::new(5_461));
+    assert_eq!(TABLE.close, Micros::new(4_728));
+    assert_eq!(TABLE.free(), Micros::new(5_272));
 }
 
 #[test]
@@ -80,7 +81,7 @@ fn slots_go_by_item_then_group_then_rank() {
         let slots = TABLE.slots_of(GroupIndex::new(group), MemberIndex::new(rank));
         slots.map(|slot| slot.start.get()).collect()
     };
-    assert_eq!(own(1, 0), [472 + 241 * 4]);
+    assert_eq!(own(1, 0), [661 + 241 * 4]);
     // no such member
     assert_eq!(own(1, 3), [0u32; 0]);
     assert_eq!(TABLE.item(&TABLE.slots[14]), Some(&ROBOT.items[2]));
@@ -126,7 +127,7 @@ fn on_classic_can_the_reserve_holds_a_damaged_frame_too() {
     };
     let layout = plan.check().unwrap();
     // 7 bytes take 300 µs, 8 bytes 320, an error frame 46
-    assert_eq!(layout.block_start, Micros::new(340));
+    assert_eq!(layout.block_start, Micros::new(660));
     let reserve = layout.close.get() - layout.slots_end.get();
     assert_eq!(reserve, 346);
 }
@@ -146,11 +147,11 @@ fn a_plan_without_a_table_says_why() {
     }
     assert!(every(1_000_000).check().is_ok());
     // up to the end of the reserve, then the longest frame
-    let needs = Micros::new(4_539 + 452);
-    assert_eq!(refused(every(4_990)), Refusal::DoesNotFit { needs });
-    assert!(every(4_991).check().is_ok());
-    let said = refused(every(4_990)).to_string();
-    assert!(said.ends_with("they take 4991 µs"), "{said}");
+    let needs = Micros::new(4_728 + 452);
+    assert_eq!(refused(every(5_179)), Refusal::DoesNotFit { needs });
+    assert!(every(5_180).check().is_ok());
+    let said = refused(every(5_179)).to_string();
+    assert!(said.ends_with("they take 5180 µs"), "{said}");
 
     let at_least = |nominal, data: Option<u32>| Plan {
         at_least: BitRates {

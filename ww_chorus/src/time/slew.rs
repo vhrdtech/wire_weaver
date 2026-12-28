@@ -17,7 +17,7 @@ pub const STEP_FROM: Micros<u32> = Micros::new(128_000);
 /// How long after its last point a source still keeps worse ones out.
 const FRESH: u64 = 5_000_000;
 
-const PPB: i64 = 1_000_000_000;
+pub(super) const PPB: i64 = 1_000_000_000;
 
 /// A shared clock that goes to each new line slowly, so that the time it shows neither jumps nor runs backwards when
 /// the bus gets another time leader.
@@ -98,15 +98,28 @@ impl SlewClock {
 
     /// The shared time it shows at `local`, `None` before the first point.
     pub fn shared_at(&self, local: DeviceMicros<u64>) -> Option<UnixMicros<u64>> {
-        let (_, line) = self.line?;
+        let shared = self.line_at(local)?.raw();
+        let left = i64::from(self.left_at(local).get());
+        Some(UnixMicros::from_raw(shared.wrapping_add_signed(left)))
+    }
+
+    /// The line it goes to, and where that is from.
+    pub(super) fn line(&self) -> Option<(TimeSource, &Steer)> {
+        self.line.as_ref().map(|(source, line)| (*source, line))
+    }
+
+    /// How far it is ahead of its line at `local`, 0 once it is there.
+    pub(super) fn left_at(&self, local: DeviceMicros<u64>) -> Micros<i32> {
+        let Some((_, line)) = &self.line else {
+            return Micros::new(0);
+        };
         let passed = local.raw().wrapping_sub(line.local.raw()) as i64;
         let slewed = mul_ppb(Micros::new(passed.max(0)), SLEW)
             .get()
             .unsigned_abs();
-        let left = self.off.unsigned_abs().saturating_sub(slewed) as i64;
-        let off = left * self.off.signum();
-        let shared = self.line_at(local)?.raw();
-        Some(UnixMicros::from_raw(shared.wrapping_add_signed(off)))
+        // at most `STEP_FROM`
+        let left = self.off.unsigned_abs().saturating_sub(slewed) as i32;
+        Micros::new(if self.off < 0 { -left } else { left })
     }
 
     /// The shared time of its line at `local`, which it shows once it has slewed there. `None` before the first point.

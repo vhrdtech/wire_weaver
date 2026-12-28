@@ -75,7 +75,7 @@ fn every_board_has_the_same_slots() {
 
     // an angle is a frame of 6 bytes, 159 µs, in a slot of 231 µs; the first starts when the bus is quiet
     let starts = table.slots.iter().map(|slot| slot.start.get());
-    assert!(starts.eq((0..14).map(|n| 472 + 231 * n)), "{table:?}");
+    assert!(starts.eq((0..14).map(|n| 661 + 231 * n)), "{table:?}");
     // the second joint of the spine is the last one
     let of_spine: Vec<_> = schedule::slots_of(table, GroupId(4), Rank::new(1)).collect();
     assert_eq!(of_spine, [&table.slots[13]]);

@@ -4343,6 +4343,7 @@ name = "redundant_can"
 version = "0.1.0"
 dependencies = [
  "chorus",
+ "chorus_bus_api",
  "chorus_node_api",
  "critical-section",
  "embassy-futures",

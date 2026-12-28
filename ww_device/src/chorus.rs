@@ -332,6 +332,11 @@ pub use buses::{BusSyncs, ChorusTimingOn, TimingOn};
 #[cfg(all(feature = "chorus", feature = "client"))]
 pub mod caller;
 
+#[cfg(feature = "schedule")]
+mod slotted;
+#[cfg(feature = "schedule")]
+pub use slotted::{ChorusSlotted, SlotTx, Slotted};
+
 #[cfg(feature = "chorus")]
 mod node {
     use super::{
@@ -477,9 +482,24 @@ mod node {
             self.node
         }
 
-        #[cfg(feature = "redundant")]
+        #[cfg(any(feature = "redundant", feature = "schedule"))]
         pub(super) fn time_part(&mut self) -> &mut T {
             &mut self.time
+        }
+
+        /// With another part in the bus's time, made of this one.
+        #[cfg(feature = "schedule")]
+        pub(super) fn map_time<N>(
+            self,
+            map: impl FnOnce(T) -> N,
+        ) -> Chorus<'a, F, GROUPS, SYNCS, BYTES, AT, D, N> {
+            Chorus {
+                node: self.node,
+                shared: self.shared,
+                wake: self.wake,
+                discovery: self.discovery,
+                time: map(self.time),
+            }
         }
     }
 
@@ -694,6 +714,10 @@ mod node {
 
         /// When there is something to send or ask for next, on the server's clock.
         fn wake(&self, now: Instant) -> Option<Instant>;
+
+        /// Tells the node's rank in each group, before each [TimeMedium::poll_transmit]: it can change at any time.
+        #[inline(always)]
+        fn set_members(&mut self, _rank_of: impl Fn(GroupId) -> Option<u8>) {}
     }
 
     /// No part in the bus's time: the shared clock has its own source.
@@ -736,6 +760,13 @@ mod node {
     pub struct Timing<'a, C> {
         time: &'a mut NodeTime,
         clock: C,
+    }
+
+    #[cfg(feature = "schedule")]
+    impl<C> Timing<'_, C> {
+        pub(super) fn node_time(&mut self) -> &mut NodeTime {
+            self.time
+        }
     }
 
     impl<C: BusClock> Time for Timing<'_, C> {
@@ -1069,6 +1100,10 @@ mod node {
             rx: &mut Rx,
             out: &'b mut [u8],
         ) -> Option<BusReply<'b, K>> {
+            if T::SERVES {
+                let node = &*self.node;
+                self.time.set_members(|group| node.rank(group));
+            }
             // a sync is 8 bytes: `out` serves discovery once none is due
             let uid_hash = self.discovery.uid_hash();
             if T::SERVES

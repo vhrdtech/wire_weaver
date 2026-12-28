@@ -3,7 +3,7 @@
 use ww_chorus::ChorusMessage;
 use ww_chorus::discovery::Source;
 use ww_chorus::time::{
-    BusClock, Candidate, HOLD, Leadership, NodeTime, PERIOD, SlewClock, Steer, TAKEOVER,
+    BoundedClock, BusClock, Candidate, HOLD, Lead, Leadership, NodeTime, PERIOD, Steer, TAKEOVER,
     TimeLeader, TimeSource,
 };
 use ww_chorus::wire_weaver::prelude::*;
@@ -27,10 +27,12 @@ const SECOND: u64 = 1_000_000_000;
 /// A frame of 8 bytes at 1 Mbit/s.
 const FRAME: u64 = 130_000;
 
-/// A board's shared clock.
-struct Shared(SlewClock);
+/// A board's shared clock, and how often the bus steered it.
+struct Shared(BoundedClock, u32);
 
 impl BusClock for Shared {
+    const IS_BOUNDED: bool = true;
+
     fn source(&self, now: DeviceMicros<u64>) -> Option<TimeSource> {
         self.0.source(now)
     }
@@ -40,7 +42,15 @@ impl BusClock for Shared {
     }
 
     fn steer(&mut self, steer: Steer) {
-        self.0.steer_from(TimeSource::Bus, steer);
+        self.1 += u32::from(self.0.steer_from(TimeSource::Bus, steer));
+    }
+
+    fn lead(&mut self, lead: Option<Lead>) {
+        self.0.lead(lead);
+    }
+
+    fn doubt(&mut self, off: Micros<u32>) {
+        self.0.doubt(off);
     }
 }
 
@@ -67,7 +77,7 @@ impl Board {
         Board {
             id,
             time: NodeTime::new(PERIOD),
-            clock: Shared(SlewClock::new()),
+            clock: Shared(BoundedClock::new(), 0),
             own: None,
             ppm,
             boot: u64::from(id) * 7_777_777,
@@ -102,7 +112,7 @@ impl Board {
     }
 
     fn set_time(&mut self, source: TimeSource, off: i64) {
-        self.clock = Shared(SlewClock::new());
+        self.clock = Shared(BoundedClock::new(), 0);
         self.own = Some((source, off));
     }
 
@@ -269,13 +279,13 @@ impl Bus {
             let other = &mut self.boards[j];
             let stamp = other.local((start + other.delay).wrapping_add_signed(error));
             let now = other.local(start + other.delay + FRAME);
-            let before = other.clock.0;
+            let before = other.clock.1;
             assert!(
                 other
                     .time
                     .receive(now, from, Some(stamp), &bytes, &mut other.clock)
             );
-            other.steers += u32::from(other.clock.0 != before);
+            other.steers += other.clock.1 - before;
         }
     }
 
@@ -487,7 +497,7 @@ fn a_wrong_rate_is_learned_again() {
     let shared = |i: u64| EPOCH + i * 250_000 + i.min(40) * 1250;
     let local = |i: u64| DeviceMicros::from_raw(1_000_000 + i * 250_000);
     let mut time = NodeTime::new(PERIOD);
-    let mut clock = Shared(SlewClock::new());
+    let mut clock = Shared(BoundedClock::new(), 0);
     let mut buf = [0; 8];
     for i in 1..=80 {
         let sync = TimeSync {
@@ -891,4 +901,69 @@ fn two_leaders_never_both_stop() {
             }
         }
     }
+}
+
+/// How far the boards that have a bound are from each other, and what their bounds allow, at each ms of `seconds`. The
+/// largest bound at the end.
+fn check_bounds(bus: &mut Bus, seconds: u32) -> Option<u32> {
+    let mut last = None;
+    for _ in 0..seconds * 1000 {
+        bus.run(0.001);
+        let on = bus.boards.iter().filter(|board| board.on);
+        let shown: Vec<_> = on
+            .map(|board| {
+                let reading = board.clock.0.read(board.local(bus.t))?;
+                Some((board.id, board.off(bus.t), reading.bound.get()))
+            })
+            .collect();
+        let known = shown.iter().flatten();
+        for (a, a_off, a_bound) in known.clone() {
+            for (b, b_off, b_bound) in known.clone() {
+                // 2 µs for the clocks' whole µs
+                let allowed = i64::from(a_bound + b_bound) + 2;
+                let apart = (a_off - b_off).abs();
+                assert!(
+                    apart <= allowed,
+                    "{a} and {b} are {apart} µs apart, not {allowed}, at {} ms",
+                    bus.t / STEP
+                );
+            }
+        }
+        let bounds: Option<Vec<u32>> = shown.iter().map(|shown| Some(shown.as_ref()?.2)).collect();
+        last = bounds.and_then(|bounds| bounds.into_iter().max());
+    }
+    last
+}
+
+#[test]
+fn the_bounds_hold_when_a_leader_with_another_time_takes_over() {
+    let mut bus = Bus::new(vec![
+        Board::new(1, 50).with_time(TimeSource::Host, 0),
+        Board::new(2, -50),
+        Board::new(3, 20),
+        Board::new(4, 0).with_time(TimeSource::Line, 1_000),
+    ]);
+    bus.boards[3].on = false;
+    let settled = check_bounds(&mut bus, 8).expect("all have the time");
+    assert!(settled <= 20, "{settled} µs is too far for slots");
+    bus.boards[3].on = true;
+    let settled = check_bounds(&mut bus, 20).expect("all have the time");
+    assert_eq!(bus.leaders(), [4]);
+    assert!(settled <= 20, "{settled} µs is too far for slots");
+    assert!(bus.worst() >= 995, "all follow the new leader");
+}
+
+#[test]
+fn the_bounds_hold_when_a_follower_carries_the_time_on() {
+    let mut bus = Bus::new(vec![
+        Board::new(1, 50).with_time(TimeSource::Host, 0),
+        Board::new(2, -50),
+        Board::new(3, 20),
+    ]);
+    check_bounds(&mut bus, 6);
+    bus.boards[0].on = false;
+    // far longer than a node keeps a time without a leader
+    let settled = check_bounds(&mut bus, 25).expect("the new leader needs no source");
+    assert_eq!(bus.leaders(), [2]);
+    assert!(settled <= 20, "{settled} µs is too far for slots");
 }

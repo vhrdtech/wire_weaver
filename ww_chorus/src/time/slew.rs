@@ -17,7 +17,7 @@ pub const STEP_FROM: Micros<u32> = Micros::new(128_000);
 /// How long after its last point a source still keeps worse ones out.
 const FRESH: u64 = 5_000_000;
 
-pub(super) const PPB: i64 = 1_000_000_000;
+const PPB: i64 = 1_000_000_000;
 
 /// A shared clock that goes to each new line slowly, so that the time it shows neither jumps nor runs backwards when
 /// the bus gets another time leader.

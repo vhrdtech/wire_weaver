@@ -970,6 +970,8 @@ pub struct NodeTime<const BUSES: usize = 1> {
     followed: TimeQuality,
     /// Raw µs of its last sync
     synced_at: u64,
+    /// Another node sent something since the start
+    others_heard: bool,
     /// Who the node is at the last poll, `None` when it can't be leader
     own: Option<Candidate>,
     leadership: Leadership,
@@ -1013,6 +1015,7 @@ impl<const BUSES: usize> NodeTime<BUSES> {
             follower: Follower::new(),
             followed: TimeQuality::WORST,
             synced_at: 0,
+            others_heard: false,
             own: None,
             leadership: Leadership::Auto,
         }
@@ -1083,6 +1086,7 @@ impl<const BUSES: usize> NodeTime<BUSES> {
         message: &[u8],
         clock: &mut impl BusClock,
     ) -> bool {
+        self.others_heard |= matches!(from, Source::Node(_));
         let Some(sync) = wire::read_time_sync(message) else {
             if let Source::Node(from) = from
                 && let Some(claim) = wire::heartbeat_claim(message)
@@ -1162,9 +1166,9 @@ impl<const BUSES: usize> NodeTime<BUSES> {
                 let bus = steer(fit, now.raw(), TimeQuality::WORST).shared;
                 saturated(bus.raw().abs_diff(line.raw()))
             }
-            // it never heard a leader, so nobody had a time that it doesn't know of
-            _ if self.synced_at == 0 => Micros::new(0),
-            // without stamps it can't tell
+            // alone so far: nobody has a time that it doesn't know of
+            _ if !self.others_heard => Micros::new(0),
+            // the others may go on by the time of a leader before, which may have been this node before a restart
             _ => STEP_FROM,
         }
     }

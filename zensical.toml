@@ -322,6 +322,7 @@ nav = [
                     { "UART in depth" = "transport/uart.md" },
                     { "CAN" = "transport/can.md" },
                     { "Redundant CAN" = "transport/redundant_can.md" },
+                    { "Stops in an interrupt" = "transport/can_stop.md" },
                     { "Simulated CAN bus" = "transport/simulated_can.md" },
                     { "Byte streams in depth" = "transport/byte_streams.md" },
                     { "Keep-trying connections in depth" = "transport/keep_trying.md" },

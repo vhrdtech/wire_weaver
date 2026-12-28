@@ -4,12 +4,17 @@
 //! The medium is `ww_device::can` on the canzone driver (`mcu/wire_weaver_can_mcan`): frames leave in the order they
 //! were queued, a lost frame drops only the message it belonged to. Run with `just run-b129a-can_blinky` in
 //! `examples_mcu/nucleo_g0b1re`; the host side is in `docs/transport/can.md`.
+//!
+//! With the feature `can_stop`, a frame of priority 7 switches the LED off in an interrupt, before the server gets it
+//! (`docs/transport/can_stop.md`).
 #![no_std]
 #![no_main]
 #![feature(impl_trait_in_assoc_type)]
 
 use blinky_device::{Blinky, Led};
-use canzone::{FdCanInstance, FdCanInstances, InterruptLine, NominalBitTiming};
+use canzone::{
+    ConfigMode, FdCan, FdCanInstance, FdCanInstances, InterruptLine, NominalBitTiming,
+};
 use cnt as _; // the linker script cnt.x that .cargo/config.toml names comes with it
 use cortex_m::peripheral::NVIC;
 use cortex_m_rt::exception;
@@ -21,7 +26,7 @@ use embassy_stm32::rcc::mux::Fdcansel;
 use embassy_stm32::rcc::{Hse, HseMode, Pll, PllMul, PllPreDiv, PllRDiv, PllSource, Sysclk};
 use embassy_stm32::time::Hertz;
 use static_cell::{ConstStaticCell, StaticCell};
-use wire_weaver_can_mcan::{McanCan, McanRx, McanTx, RxQueue, TxFormat, set_filters};
+use wire_weaver_can_mcan::{McanCan, McanRx, McanTx, RxQueue, TxFormat};
 use ww_device::can::{CanFilter, CanSink, CanSource};
 use ww_device::transport::RxFramer;
 use ww_device::ww_link::CanFraming;
@@ -63,7 +68,10 @@ impl Buffers {
 
 static BUFFERS: ConstStaticCell<Buffers> = ConstStaticCell::new(Buffers::new());
 static CAN: StaticCell<McanCan> = StaticCell::new();
-static RX_QUEUE: ConstStaticCell<RxQueue<RX_FRAMES>> = ConstStaticCell::new(RxQueue::new());
+/// Room of the queue that only stops take.
+const STOPS: usize = if cfg!(feature = "can_stop") { 2 } else { 0 };
+type Queue = RxQueue<{ RX_FRAMES + STOPS }, CLASSIC_FRAME_LEN, STOPS>;
+static RX_QUEUE: ConstStaticCell<Queue> = ConstStaticCell::new(RxQueue::new());
 /// Hosts served at once, a session each.
 const HOSTS: usize = 2;
 type CanServer = Server<
@@ -83,17 +91,99 @@ type CanServer = Server<
 static SERVER: StaticCell<CanServer> = StaticCell::new();
 static LED: StaticCell<BoardLed> = StaticCell::new();
 
-/// The board's LED as the blinky device sees it.
-struct BoardLed(Output<'static>);
+#[cfg(feature = "can_stop")]
+use with_stop::{BoardLed, start};
+#[cfg(not(feature = "can_stop"))]
+use without_stop::{BoardLed, start};
 
-impl Led for BoardLed {
-    fn set(&mut self, on: bool) {
-        if on {
-            self.0.set_high();
-        } else {
-            self.0.set_low();
+#[cfg(not(feature = "can_stop"))]
+mod without_stop {
+    use super::*;
+    use wire_weaver_can_mcan::set_filters;
+
+    /// The board's LED as the blinky device sees it.
+    pub struct BoardLed(Output<'static>);
+
+    impl BoardLed {
+        pub fn new(led: Output<'static>) -> Self {
+            BoardLed(led)
         }
     }
+
+    impl Led for BoardLed {
+        fn set(&mut self, on: bool) {
+            self.0.set_level(on.into());
+        }
+    }
+
+    // --8<-- [start:driver]
+    /// Puts the driver on the controller. Only the frames that `filters` accept reach the RX FIFO.
+    pub fn start(mut can: FdCan<ConfigMode>, filters: &[CanFilter]) -> McanCan {
+        unwrap!(set_filters(&mut can, filters));
+        let can = unwrap!(can.into_normal().map_err(|(e, _)| e));
+        McanCan::new(can, TxFormat::Classic, RX_QUEUE.take())
+    }
+    // --8<-- [end:driver]
+}
+
+/// A stop switches the LED off without waiting for the server.
+#[cfg(feature = "can_stop")]
+mod with_stop {
+    use super::*;
+    use core::cell::RefCell;
+    use embassy_stm32::interrupt::{InterruptExt, Priority};
+    use embassy_stm32::pac::Interrupt;
+    use embassy_sync::blocking_mutex::Mutex;
+    use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
+    use wire_weaver_can_mcan::{Stop, StopReceiver, set_filters_with_stop};
+
+    // --8<-- [start:on_stop]
+    /// The LED, which the server and the interrupt of the stops switch.
+    static OUTPUT: Mutex<CriticalSectionRawMutex, RefCell<Option<Output<'static>>>> =
+        Mutex::new(RefCell::new(None));
+    pub static STOP: StopReceiver = StopReceiver::new(on_stop);
+
+    /// Runs in the interrupt. The filters let only stops to this node or to all nodes through.
+    fn on_stop(_: Stop<'_>) {
+        set_output(false);
+    }
+
+    fn set_output(on: bool) {
+        OUTPUT.lock(|output| {
+            if let Some(output) = output.borrow_mut().as_mut() {
+                output.set_level(on.into());
+            }
+        });
+    }
+    // --8<-- [end:on_stop]
+
+    /// The board's LED as the blinky device sees it.
+    pub struct BoardLed;
+
+    impl BoardLed {
+        pub fn new(led: Output<'static>) -> Self {
+            OUTPUT.lock(|output| output.replace(Some(led)));
+            BoardLed
+        }
+    }
+
+    impl Led for BoardLed {
+        fn set(&mut self, on: bool) {
+            set_output(on);
+        }
+    }
+
+    // --8<-- [start:start_with_stop]
+    /// Puts the driver on the controller. Stops have an RX FIFO and an interrupt of their own.
+    pub fn start(mut can: FdCan<ConfigMode>, filters: &[CanFilter]) -> McanCan {
+        // every other interrupt in use gives way to TIM17_FDCAN_IT1, which stays at P0
+        Interrupt::TIM16_FDCAN_IT0.set_priority(Priority::P1);
+        Interrupt::TIM2.set_priority(Priority::P1); // embassy's clock
+        unwrap!(set_filters_with_stop(&mut can, filters));
+        let can = unwrap!(can.into_normal().map_err(|(e, _)| e));
+        McanCan::new_with_stop(can, TxFormat::Classic, RX_QUEUE.take(), &STOP)
+    }
+    // --8<-- [end:start_with_stop]
 }
 
 /// CPU at 64 MHz from the 12 MHz crystal: the interrupt has to empty the RX FIFO of 3 frames before a back to back burst
@@ -126,7 +216,7 @@ async fn main(_spawner: embassy_executor::Spawner) {
     // the transceiver out of standby, for as long as the firmware runs
     let _standby = Output::new(p.PC13, Level::Low, Speed::Low);
     let led = Output::new(p.PB14, Level::Low, Speed::Low);
-    let mut blinky = Blinky::new(LED.init(BoardLed(led)));
+    let mut blinky = Blinky::new(LED.init(BoardLed::new(led)));
 
     // --8<-- [start:controller]
     canzone::embassy::configure_pins!(tx: p.PD1, rx: p.PB8);
@@ -135,15 +225,10 @@ async fn main(_spawner: embassy_executor::Spawner) {
     let mut can = unwrap!(can.into_config_mode());
     // 1 Mbit/s from 12 MHz: 12 tq (sync 1 + seg1 9 + seg2 2), sample point at 83 %
     can.set_nominal_bit_timing(unwrap!(NominalBitTiming::new(1, 9, 2, 2)));
-    // only frames for this node or for all nodes reach the RX FIFO
+    // the frames for this node and for all nodes
     let own = unwrap!(CanNodeId::new(NODE));
-    unwrap!(set_filters(
-        &mut can,
-        &[CanFilter::to_node(own), CanFilter::ALL]
-    ));
-    let can = unwrap!(can.into_normal().map_err(|(e, _)| e));
-    let can = CAN.init(McanCan::new(can, TxFormat::Classic, RX_QUEUE.take()));
-    // SAFETY: both handlers below only call the driver's interrupt handler
+    let can = CAN.init(start(can, &[CanFilter::to_node(own), CanFilter::ALL]));
+    // SAFETY: both handlers below only call the driver's interrupt handlers
     unsafe {
         NVIC::unmask(embassy_stm32::pac::Interrupt::TIM16_FDCAN_IT0);
         NVIC::unmask(embassy_stm32::pac::Interrupt::TIM17_FDCAN_IT1);
@@ -182,6 +267,15 @@ fn TIM16_FDCAN_IT0() {
     wire_weaver_can_mcan::on_interrupt(FdCanInstance::FdCan1, InterruptLine::Line0);
 }
 
+#[cfg(feature = "can_stop")]
+// --8<-- [start:stop_interrupt]
+#[interrupt]
+fn TIM17_FDCAN_IT1() {
+    with_stop::STOP.on_interrupt(FdCanInstance::FdCan1);
+}
+// --8<-- [end:stop_interrupt]
+
+#[cfg(not(feature = "can_stop"))]
 #[interrupt]
 fn TIM17_FDCAN_IT1() {
     wire_weaver_can_mcan::on_interrupt(FdCanInstance::FdCan1, InterruptLine::Line1);

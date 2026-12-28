@@ -11,6 +11,8 @@
 
 ### Features
 
+- `StopReceiver`: a frame of priority 7 calls a function of the firmware in an interrupt, before the server gets it (TR-52).
+- For `StopReceiver`, all nodes and hosts need a version after 0.27.2: older ones send the time sync at priority 7 (TR-52).
 - Feature `tx-waits`: `McanCan::with_tx_waits` measures how long each sent frame waits, by priority, for debugging a bus (TR-50).
 - Feature `redundant`: `McanCan::split_redundant` for two redundant buses; bus-off drops the waiting frames, `CanQueue` cancels them (TR-49).
 - After bus-off the driver waits 10 to 200 ms before it returns, longer while the fault stays: turn canzone's automatic recovery off (TR-46).

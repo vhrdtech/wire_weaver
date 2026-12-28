@@ -25,6 +25,8 @@
 //!   server sends or runs a handler. canzone's default global filter puts every frame that matches no filter there;
 //!   [set_filters] keeps out the frames for other nodes. A lost frame is counted by [McanRx::take_rx_overflows].
 //!   Remote frames carry no data and are skipped.
+//! - **Stops.** With a [StopReceiver], a frame of the highest priority calls a function of the firmware in an interrupt
+//!   of its own, before the server gets it. Without one nothing of it is in the build.
 //! - **Time.** With [McanCan::with_timestamps] received frames carry the time they started, and [on_interrupt] reads
 //!   when each marked frame started from the TX event FIFO, for [CanTx::take_tx_stamp]: the node follows its bus's time
 //!   and can be its leader.
@@ -40,6 +42,7 @@ mod received;
 #[cfg(feature = "redundant")]
 mod redundant;
 mod stamps;
+mod stop;
 #[cfg(feature = "tx-waits")]
 mod waits;
 
@@ -65,6 +68,7 @@ pub use bus_off::{BusOffRecovery, GOOD_AFTER};
 pub use received::RxQueue;
 #[cfg(feature = "redundant")]
 pub use redundant::McanRedundantTx;
+pub use stop::{REPEAT_WINDOW, Stop, StopReceiver, set_filters_with_stop};
 #[cfg(feature = "tx-waits")]
 pub use waits::TxWaits;
 
@@ -77,16 +81,24 @@ pub use waits::TxWaits;
 /// Fails when `can` has fewer 29-bit filters (8 on the G0, those of the message RAM layout on the H7); the frames
 /// that match none are not rejected then.
 pub fn set_filters(can: &mut FdCan<ConfigMode>, filters: &[CanFilter]) -> Result<(), Error> {
+    let all = filters.iter();
+    write_filters(can, all.map(|filter| (*filter, FilterAction::StoreInFifo0)))
+}
+
+/// Writes `filters` in their order, disables the elements after them and rejects what matches none.
+fn write_filters(
+    can: &mut FdCan<ConfigMode>,
+    mut filters: impl Iterator<Item = (CanFilter, FilterAction)>,
+) -> Result<(), Error> {
     let (_, elements) = can.filter_counts();
-    let mut filters = filters.iter();
     for index in 0..elements {
         let element = match filters.next() {
-            Some(filter) => Some(ExtendedFilter {
+            Some((filter, action)) => Some(ExtendedFilter {
                 matching: FilterMatch::Mask {
                     id: ExtendedId::new(filter.id).ok_or(Error::Identifier)?,
                     mask: ExtendedId::new(filter.mask).ok_or(Error::Identifier)?,
                 },
-                action: FilterAction::StoreInFifo0,
+                action,
             }),
             None => None,
         };
@@ -165,6 +177,8 @@ fn wakers(instance: FdCanInstance) -> &'static Wakers {
 ///
 /// On the STM32G0 FDCAN1 and FDCAN2 share both vectors (`TIM16_FDCAN_IT0`, `TIM17_FDCAN_IT1`): with both in use, each
 /// handler calls this once per instance. On the STM32H7 every instance has vectors of its own.
+///
+/// With a [StopReceiver], line 1 belongs to [StopReceiver::on_interrupt], and only line 0 calls this.
 pub fn on_interrupt(instance: FdCanInstance, line: InterruptLine) {
     canzone::on_interrupt(instance, line);
     // first, so that no waiting frame outlives a bus-off
@@ -215,10 +229,10 @@ impl McanCan {
     /// and bus-off. Both interrupt vectors of its instance must call [on_interrupt] and be unmasked in the NVIC.
     ///
     /// `rx_queue` is a `static` of the firmware, where received frames wait for the server.
-    pub fn new<const FRAMES: usize, const LEN: usize>(
+    pub fn new<const FRAMES: usize, const LEN: usize, const STOPS: usize>(
         mut can: FdCan<NormalOperationMode>,
         format: TxFormat,
-        rx_queue: &'static mut RxQueue<FRAMES, LEN>,
+        rx_queue: &'static mut RxQueue<FRAMES, LEN, STOPS>,
     ) -> Self {
         stamps::stop(can.instance());
         // enables the interrupt of a new frame
@@ -236,6 +250,24 @@ impl McanCan {
             #[cfg(feature = "redundant")]
             watch: Mutex::new(RefCell::new(redundant::Watch::new())),
         }
+    }
+
+    /// [McanCan::new] with a function of the firmware for stops, see [StopReceiver] for what else it takes. `rx_queue`
+    /// keeps room for `STOPS` of them, at least one.
+    ///
+    /// The frames of the highest priority reach the server as without `stop`, after the function ran. A stop follows
+    /// the frames that came before it, and maybe one that came while the function ran.
+    pub fn new_with_stop<const FRAMES: usize, const LEN: usize, const STOPS: usize>(
+        can: FdCan<NormalOperationMode>,
+        format: TxFormat,
+        rx_queue: &'static mut RxQueue<FRAMES, LEN, STOPS>,
+        stop: &'static StopReceiver,
+    ) -> Self {
+        const { assert!(STOPS > 0, "a full queue would lose the stop") };
+        let this = Self::new(can, format, rx_queue);
+        // after the queue is there: the first stop may wait already
+        this.lock(|can| stop.start(can));
+        this
     }
 
     /// How long a frame waits for room in the TX FIFO instead of [SEND_TIMEOUT]: longer on a slow bus with much
@@ -368,7 +400,7 @@ impl McanCan {
     }
 
     /// The most frames that waited in the [RxQueue] at once since the last call. At the queue's size frames were
-    /// probably lost: make it larger.
+    /// probably lost: make it larger. A queue with room for stops is full without that room.
     pub fn take_rx_queue_peak(&self) -> usize {
         received::take_peak(self.instance)
     }
@@ -529,12 +561,14 @@ impl CanRx for McanRx<'_> {
         .await
     }
 
-    /// The frames lost since the last call, with a full queue. A full RX FIFO 0 counts as one, since its flag (IR.RF0L)
-    /// doesn't say how many it lost.
+    /// The frames lost since the last call, with a full queue. A full RX FIFO counts as one, since the flags (IR.RF0L
+    /// and IR.RF1L, which only stops can set) don't say how many it lost.
     fn take_rx_overflows(&mut self) -> u32 {
+        let lost = Interrupts::rx_fifo_message_lost(RxFifo::Fifo0)
+            .union(Interrupts::rx_fifo_message_lost(RxFifo::Fifo1));
         let is_fifo_lost = self
             .can
-            .lock(|can| can.take_rx_fifo_message_lost(RxFifo::Fifo0))
+            .lock(|can| !can.take_interrupt_flags(lost).is_empty())
             .unwrap_or_default();
         received::take_lost(self.can.instance).saturating_add(is_fifo_lost.into())
     }

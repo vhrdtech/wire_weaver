@@ -3,7 +3,7 @@
 
 use core::cell::RefCell;
 
-use canzone::{FdCanInstance, Id, RxFifoReceiver};
+use canzone::{FdCanInstance, Id, RxFifoReceiver, RxFrameHeader};
 use embassy_sync::blocking_mutex::Mutex;
 use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
 use heapless::Deque;
@@ -13,7 +13,7 @@ use ww_device::can::{CanRxFrame, instant_of};
 use crate::Counter;
 
 /// The most data a frame carries, with CAN FD.
-const DATA_LEN_MAX: usize = 64;
+pub(crate) const DATA_LEN_MAX: usize = 64;
 
 /// Received frames that wait for the server, in a `static`: `FRAMES` of them with up to `LEN` data bytes.
 ///
@@ -22,7 +22,10 @@ const DATA_LEN_MAX: usize = 64;
 /// bytes takes 15 frames. A board that calls others needs room for one request and one answer per call in flight.
 ///
 /// `LEN` is 8 on classic CAN and 64 on CAN FD. A frame takes `LEN` + 24 bytes of RAM.
-pub struct RxQueue<const FRAMES: usize, const LEN: usize = 8> {
+///
+/// `STOPS` of the `FRAMES` are kept free for stops ([StopReceiver](crate::StopReceiver)), so a stop reaches the server
+/// also when other frames fill the rest. 0 without a stop receiver.
+pub struct RxQueue<const FRAMES: usize, const LEN: usize = 8, const STOPS: usize = 0> {
     frames: Deque<Frame<LEN>, FRAMES>,
 }
 
@@ -32,10 +35,10 @@ struct Frame<const LEN: usize> {
     data: [u8; LEN],
 }
 
-impl<const FRAMES: usize, const LEN: usize> RxQueue<FRAMES, LEN> {
+impl<const FRAMES: usize, const LEN: usize, const STOPS: usize> RxQueue<FRAMES, LEN, STOPS> {
     pub const fn new() -> Self {
         const {
-            assert!(FRAMES > 0, "a queue has room for a frame");
+            assert!(FRAMES > STOPS, "a queue has room for a frame that is no stop");
             assert!(LEN >= 8, "a classic frame has up to 8 bytes");
             assert!(LEN <= DATA_LEN_MAX, "no frame has more than 64 bytes");
         }
@@ -45,7 +48,9 @@ impl<const FRAMES: usize, const LEN: usize> RxQueue<FRAMES, LEN> {
     }
 }
 
-impl<const FRAMES: usize, const LEN: usize> Default for RxQueue<FRAMES, LEN> {
+impl<const FRAMES: usize, const LEN: usize, const STOPS: usize> Default
+    for RxQueue<FRAMES, LEN, STOPS>
+{
     fn default() -> Self {
         Self::new()
     }
@@ -55,8 +60,9 @@ impl<const FRAMES: usize, const LEN: usize> Default for RxQueue<FRAMES, LEN> {
 pub(crate) trait Queue: Send {
     /// The frames that wait.
     fn len(&self) -> usize;
+    /// Whether it has no room for a frame that is no stop.
     fn is_full(&self) -> bool;
-    /// Whether there was room for the frame, its data included.
+    /// Whether there was room for the frame, its data included. Also takes the room kept for stops.
     fn push(&mut self, head: CanRxFrame, data: &[u8]) -> bool;
     /// The oldest frame and its data.
     fn front(&self) -> Option<(CanRxFrame, &[u8])>;
@@ -64,13 +70,19 @@ pub(crate) trait Queue: Send {
     fn clear(&mut self);
 }
 
-impl<const FRAMES: usize, const LEN: usize> Queue for RxQueue<FRAMES, LEN> {
+impl<const FRAMES: usize, const LEN: usize, const STOPS: usize> Queue
+    for RxQueue<FRAMES, LEN, STOPS>
+{
     fn len(&self) -> usize {
         self.frames.len()
     }
 
     fn is_full(&self) -> bool {
-        self.frames.is_full()
+        if STOPS == 0 {
+            self.frames.is_full()
+        } else {
+            self.frames.len() >= FRAMES - STOPS
+        }
     }
 
     fn push(&mut self, head: CanRxFrame, from: &[u8]) -> bool {
@@ -146,6 +158,22 @@ pub(crate) fn read_frames(instance: FdCanInstance) {
     with(instance, Received::read);
 }
 
+/// In the interrupt of the stops: puts a stop behind the frames that came before it. Uses the room kept for stops.
+pub(crate) fn push_stop(instance: FdCanInstance, header: &RxFrameHeader, data: &[u8]) {
+    with(instance, |received| {
+        received.read();
+        received.push(header, data);
+        received.peak = received.peak.max(received.queue.len());
+    });
+}
+
+/// Counts a frame that couldn't be read.
+pub(crate) fn count_lost(instance: FdCanInstance) {
+    with(instance, |received| {
+        received.lost = received.lost.saturating_add(1);
+    });
+}
+
 /// Copies the oldest frame's data into `buf` and gives its head, `None` without a frame.
 pub(crate) fn take(
     instance: FdCanInstance,
@@ -196,26 +224,7 @@ impl Received {
         while !self.queue.is_full() {
             match self.fifo.try_receive(&mut data) {
                 Ok(Some((header, _))) if header.rtr => {}
-                Ok(Some((header, len))) => {
-                    let (id, extended) = match header.id {
-                        Id::Standard(id) => (u32::from(id.as_raw()), false),
-                        Id::Extended(id) => (id.as_raw(), true),
-                    };
-                    let stamp: Option<Instant> = self.counter.map(|counter| {
-                        let (now, counter) = counter();
-                        instant_of(now, counter, header.timestamp)
-                    });
-                    let head = CanRxFrame {
-                        id,
-                        extended,
-                        len,
-                        stamp,
-                    };
-                    let data = data.get(..len).unwrap_or(&[]);
-                    if !self.queue.push(head, data) {
-                        self.lost = self.lost.saturating_add(1);
-                    }
-                }
+                Ok(Some((header, len))) => self.push(&header, data.get(..len).unwrap_or(&[])),
                 Ok(None) => break,
                 Err(_) => {
                     self.lost = self.lost.saturating_add(1);
@@ -224,6 +233,27 @@ impl Received {
             }
         }
         self.peak = self.peak.max(self.queue.len());
+    }
+
+    /// Puts a frame into the queue, or counts it as lost.
+    fn push(&mut self, header: &RxFrameHeader, data: &[u8]) {
+        let (id, extended) = match header.id {
+            Id::Standard(id) => (u32::from(id.as_raw()), false),
+            Id::Extended(id) => (id.as_raw(), true),
+        };
+        let stamp: Option<Instant> = self.counter.map(|counter| {
+            let (now, counter) = counter();
+            instant_of(now, counter, header.timestamp)
+        });
+        let head = CanRxFrame {
+            id,
+            extended,
+            len: data.len(),
+            stamp,
+        };
+        if !self.queue.push(head, data) {
+            self.lost = self.lost.saturating_add(1);
+        }
     }
 }
 
@@ -269,6 +299,30 @@ mod tests {
         let too_short = take_front(&mut queue, &mut [0; 2]);
         assert_eq!(too_short, Err(canzone::Error::BufferTooSmall));
         assert!(take_front(&mut queue, &mut [0; 3]).unwrap().is_some());
+    }
+
+    /// Other frames fill the queue only up to the room for stops, and a stop keeps its place among them.
+    #[test]
+    fn a_full_queue_has_room_for_its_stops() {
+        let mut queue = RxQueue::<4, 8, 1>::new();
+        for id in 0..3 {
+            assert!(!queue.is_full());
+            assert!(queue.push(head(id), &[]));
+        }
+        assert!(queue.is_full(), "for frames that are no stop");
+        assert!(queue.push(head(100), &[1]), "a stop");
+        assert!(!queue.push(head(101), &[2]), "one more than it has room for");
+        let taken = |queue: &mut RxQueue<4, 8, 1>| {
+            let frame = take_front(queue, &mut [0; 8]).unwrap();
+            frame.map(|frame| frame.id)
+        };
+        assert_eq!(taken(&mut queue), Some(0));
+        assert!(queue.is_full(), "the stop still uses its room");
+        assert_eq!(taken(&mut queue), Some(1));
+        assert!(!queue.is_full());
+        assert!(queue.push(head(3), &[]));
+        let rest = [(); 4].map(|()| taken(&mut queue));
+        assert_eq!(rest, [Some(2), Some(100), Some(3), None]);
     }
 
     #[test]

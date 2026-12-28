@@ -1910,6 +1910,12 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   block of slots and returns them after it: hold, send, close and release (`ww_device::can::hold`), on any number of
   buses. The simulated bus has it as `ww_can_sim::HoldDriver`. Missing: the STM32 driver, and use with `RedundantCan`.
   See [Holding frames back](docs/transport/can.md#holding-frames-back-for-a-schedule).
+- 🚧 **TR-52 Stops in an interrupt** — A frame of priority 7 calls a function of the firmware in an interrupt of its own,
+  without waiting for the server, and then goes on to the server as any request. Repeats and the copies of redundant
+  buses don't call it again. `wire_weaver_can_mcan::StopReceiver` on the STM32G0 and H7; firmware without it keeps its
+  filters and code. Limits: a critical section delays the function, and a node must run a version whose time sync is at
+  priority 6. Missing: a run on a board with the measured delay, and the flash cost. See
+  [Stops](docs/transport/can_stop.md), `examples_mcu/nucleo_g0b1re/src/bin/can_blinky.rs`.
 - 🚧 **TR-7 UART** · `v0.5.x` — A host reaches a device over a serial line. `ww_framer::uart` makes packets of its
   bytes, COBS with a CRC-32, `ww_device::uart` serves one host, and `wire_weaver_client`'s `uart` feature opens a
   serial port. The hello has a frozen packet (`ww_link::hello::uart`), so a host that starts again connects at once.

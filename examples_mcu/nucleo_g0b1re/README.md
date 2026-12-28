@@ -49,6 +49,8 @@ Board with STM32G0B1CE, USB and CAN Bus transceiver on board.
 just run b129a usb_blinky
 just run b129a ww_rtt
 just run b129a settings
+just run b129a can_blinky
+just run b129a can_stop # can_blinky with a stop that switches the LED off in an interrupt
 ```
 
 ## Pinout

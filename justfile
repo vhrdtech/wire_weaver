@@ -348,6 +348,7 @@ check-examples-mcu-nucleo-g0b1re:
     @cargo check --no-default-features --features nucleo_g0b1re,rtt_target,settings
     @cargo check --features thermometer
     @cargo check --bin nucleo-g0b1re-can-blinky --no-default-features --features b129a_cannify,defmt_rtt,can
+    @cargo check --bin nucleo-g0b1re-can-blinky --no-default-features --features b129a_cannify,defmt_rtt,can_stop
 
 [working-directory('examples_mcu/ecc_flash_g0b1')]
 check-examples-mcu-ecc-flash-g0b1:

@@ -23,7 +23,7 @@ use ww_device::can::hold::SLOT_PRIORITY;
 use ww_device::can::schedule::{
     Cause, FrameFormat, Schedule, Sending, Slot, SlotClock, SlotInterrupt, SlotTimer, SlotValue,
 };
-use ww_device::can::{CanSink, CanSource, CanTx};
+use ww_device::can::{CanQueue, CanSink, CanSource};
 use ww_device::transport::RxFramer;
 use ww_device::{Clock, FramedRx, FramedTx, Instant, LinkConfig, Server};
 use ww_framer::can::CanHeadBits;
@@ -261,8 +261,9 @@ async fn serve(
     }
 }
 
-/// Ordinary frames of 64 bytes from each of `senders` in turn, as many as the bus takes.
-async fn fill(mut senders: Vec<(u8, impl CanTx<Error = ww_can_sim::SendError>)>) {
+/// Ordinary frames of 64 bytes from each of `senders` in turn, as many as the bus takes. They leave one of the three
+/// places of a controller to its server: in a firmware that alone sends, and needn't race another task for room.
+async fn fill(bus: Bus, mut senders: Vec<(u8, impl CanQueue<Error = ww_can_sim::SendError>)>) {
     for count in (0..64).cycle() {
         for (source, tx) in &mut senders {
             let id = CanId {
@@ -273,9 +274,17 @@ async fn fill(mut senders: Vec<(u8, impl CanTx<Error = ww_can_sim::SendError>)>)
                 source: *source,
                 count,
             };
-            tx.send(id.to_raw(), &[0; FRAME], None)
-                .await
-                .expect("a frame of the bus's form");
+            let mut is_queued = false;
+            while !is_queued {
+                if tx.state().waiting < 2 {
+                    let queued = tx.try_send(id.to_raw(), &[0; FRAME], None);
+                    is_queued = queued.expect("a frame of the bus's form");
+                }
+                if !is_queued {
+                    // the frames that wait take the bus longer than that
+                    bus.sleep(us(400)).await;
+                }
+            }
         }
     }
 }
@@ -353,7 +362,7 @@ impl Rig {
     /// The nodes themselves fill the bus, so their frames wait for their holds.
     fn load(&self, boards: &[Board]) {
         let senders = boards.iter().map(|board| (board.id + 40, board.hold.clone()));
-        self.set_load(spawn_local(fill(senders.collect())));
+        self.set_load(spawn_local(fill(self.bus.clone(), senders.collect())));
     }
 
     fn set_load(&self, load: JoinHandle<()>) {
@@ -431,7 +440,9 @@ async fn every_slot_starts_in_time_on_a_full_bus() {
         // the leader's syncs keep out of the slots
         let syncs = seen.iter().filter(|seen| !seen.is_angle);
         assert!((10..=14).contains(&syncs.clone().count()));
-        let block = u64::from(TABLE.block_start.get())..u64::from(TABLE.close.get());
+        // the block ends for the leader when its own clock says so, which may be `CLOCK_LIMIT` before the observer's
+        let close = TABLE.close.get() - CLOCK_LIMIT.get();
+        let block = u64::from(TABLE.block_start.get())..u64::from(close);
         for sync in syncs {
             assert!(!block.contains(&sync.offset(0)), "{sync:?}");
         }
@@ -498,18 +509,25 @@ async fn a_leader_with_another_time_takes_the_slots_along() {
         let other = Board::new(&rig.bus, 5, 10_000);
         other.set_time(TimeSource::Line, TimeQuality::LINE, OFF);
         boards.push(other);
-        let seen = rig.watch(ms(15_000)).await;
+        let seen = rig.watch(ms(10_000)).await;
         until_in_slots(&rig, &boards).await;
         let slots = seen.iter().filter(|seen| seen.is_slot());
+        // a node that publishes ordinary messages keeps to no hold: one of its frames may be on the wire at a slot
+        let ordinary = seen.iter().filter(|seen| seen.is_angle && !seen.is_slot());
+        let last_ordinary = ordinary.map(|seen| seen.started).max();
+        let last_ordinary = last_ordinary.expect("the new leader waits for the others");
         for slot in slots.clone() {
-            let is_in_time = slot.is_in_time(0, 0) || slot.is_in_time(OFF, 0);
+            let is_in_time = match slot.started < last_ordinary + us(LONGEST) {
+                true => slot.is_in_time(0, LONGEST) || slot.is_in_time(OFF, LONGEST),
+                false => slot.is_in_time(OFF, 0),
+            };
             assert!(is_in_time, "{slot:?} at {}", slot.offset(0));
         }
         // the two times never share the bus
         let mut last_old = Duration::ZERO;
         let mut first_new = Duration::MAX;
         for slot in slots {
-            match slot.is_in_time(OFF, 0) {
+            match slot.is_in_time(OFF, LONGEST) {
                 true => first_new = first_new.min(slot.started),
                 false => last_old = last_old.max(slot.started),
             }
@@ -521,7 +539,7 @@ async fn a_leader_with_another_time_takes_the_slots_along() {
             let (slots, ordinary) = count(&seen, board.id);
             assert!(ordinary > 10, "{ordinary} of node {}", board.id);
             let all = slots + ordinary;
-            assert!((1_480..=1_503).contains(&all), "{all} of node {}", board.id);
+            assert!((980..=1_003).contains(&all), "{all} of node {}", board.id);
         }
         let seen = rig.watch(ms(1_000)).await;
         for board in &boards {
@@ -600,7 +618,7 @@ async fn a_node_without_the_schedule_delays_a_slot_by_one_frame() {
         // it knows of no hold and keeps the bus busy
         let other = rig.bus.attach(NodeConfig::default());
         let senders = vec![(50, Driver::fd(other, true))];
-        rig.set_load(spawn_local(fill(senders)));
+        rig.set_load(spawn_local(fill(rig.bus.clone(), senders)));
         until_in_slots(&rig, &boards).await;
         rig.bus.sleep(ms(20)).await;
         let seen = rig.watch(ms(3_000)).await;

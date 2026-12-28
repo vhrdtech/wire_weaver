@@ -138,8 +138,8 @@ skipped. A slot is skipped when the interrupt comes after the end of the block.
 
 On a bus where every node keeps to the schedule, a slot's frame starts at most 20 µs before and 52 µs after its time in the
 table: 20 µs of clock error, and 32 µs for a late interrupt. A frame that is sent again after an error can delay the
-slots behind it in the same block. A node without the schedule keeps to no hold, so one of its frames may be on the wire when a slot
-starts. At 500 kbit/s and 2 Mbit/s that is up to 452 µs more.
+slots behind it in the same block. A node without the schedule keeps to no hold, and neither does one that doesn't use its slots at the
+moment. One of its frames may be on the wire when a slot starts: at 500 kbit/s and 2 Mbit/s that is up to 452 µs more.
 
 ## Messages
 

@@ -1,6 +1,6 @@
 // ww_chorus_api 0.1.0 traits and types, saved by `ww api save`.
 // Do not edit, bump the crate version and save a new snapshot instead.
-// shrink_wrap sha256: 900baf08867a91be1f925760a177c02798416699504f46eb9c58ddb1c39f9f08
+// shrink_wrap sha256: b2491cadb0559875cff515e8ec63c7ce58511744ed388aba204a02059e59fdce
 (magic: 2837124336, ww_self_version: (major: 0, minor: 19, patch: 0), root: (docs: [
     "Chorus\'s own bus roles (CBUS-2): how the nodes of a bus find each other and get their node ids.",
     "",
@@ -12,11 +12,13 @@
     "",
     "The roles have ids in the `ww_global` ledger, as every Chorus role does: a request names them by id.",
     "",
-    "[TxWaits] is no role. A node may mount it in its own API to show how long its frames wait for the bus.",
+    "[TxWaits] and [SlotSchedule] are no roles. A node may mount them in its own API: one shows how long its frames wait",
+    "for the bus, the other which schedule it sends by and what became of its slots.",
 ], crate_idx: 0, trait_name: "ww_chorus_api", items: [
     (id: 0, kind: Trait(trait_idx: 0, omitted: None), multiplicity: Flat, since: None, ident: "Allocator", docs: [], optional: None, meta: None, identity: None),
     (id: 1, kind: Trait(trait_idx: 1, omitted: None), multiplicity: Flat, since: None, ident: "BusNode", docs: [], optional: None, meta: None, identity: None),
-    (id: 2, kind: Trait(trait_idx: 2, omitted: None), multiplicity: Flat, since: None, ident: "TxWaits", docs: [], optional: None, meta: None, identity: None),
+    (id: 2, kind: Trait(trait_idx: 2, omitted: None), multiplicity: Flat, since: None, ident: "SlotSchedule", docs: [], optional: None, meta: None, identity: None),
+    (id: 3, kind: Trait(trait_idx: 3, omitted: None), multiplicity: Flat, since: None, ident: "TxWaits", docs: [], optional: None, meta: None, identity: None),
 ], compact_id: None, meta: None), types: [
     InLine(ty: Struct((size: UnsizedFinalStructure, crate_idx: 0, docs: [
         "A node\'s own 128-bit id, the same on every boot: the MCU\'s unique id, filled up with zero bytes. Nodes are",
@@ -38,16 +40,16 @@
         (ident: Some("unique_id"), default: None, since: None, ty: OutOfLine(type_idx: 0), docs: [
             "The node\'s own id.",
         ], slot: None, series_opaque: false),
-        (ident: Some("api_hash"), default: None, since: None, ty: OutOfLine(type_idx: 13), docs: [
+        (ident: Some("api_hash"), default: None, since: None, ty: OutOfLine(type_idx: 16), docs: [
             "The node\'s full API hash without doc strings (`ApiHashPair::no_docs`).",
         ], slot: None, series_opaque: false),
-        (ident: Some("bus_wire"), default: None, since: None, ty: OutOfLine(type_idx: 14), docs: [
+        (ident: Some("bus_wire"), default: None, since: None, ty: OutOfLine(type_idx: 17), docs: [
             "The wire version of the bus API the node was built for.",
         ], slot: None, series_opaque: false),
-        (ident: Some("firmware"), default: None, since: None, ty: OutOfLine(type_idx: 15), docs: [
+        (ident: Some("firmware"), default: None, since: None, ty: OutOfLine(type_idx: 18), docs: [
             "The node\'s firmware version.",
         ], slot: None, series_opaque: false),
-        (ident: Some("groups"), default: None, since: None, ty: Vec(OutOfLine(type_idx: 16)), docs: [
+        (ident: Some("groups"), default: None, since: None, ty: Vec(OutOfLine(type_idx: 19)), docs: [
             "The groups the node is a member of, with its rank in each.",
         ], slot: None, series_opaque: false),
         (ident: Some("serial"), default: Some(Bool(false)), since: None, ty: Option(some_ty: String), docs: [
@@ -70,22 +72,22 @@
         "The bit rates a node uses on its bus.",
     ], ident: "BusBitRates", generics: [], fields: Named([
         (ident: Some("nominal"), default: None, since: None, ty: Instance(type_idx: 7, args: [
-            Type(Instance(type_idx: 17, args: [
-                Type(OutOfLine(type_idx: 18)),
+            Type(Instance(type_idx: 20, args: [
+                Type(OutOfLine(type_idx: 21)),
                 Type(OutOfLine(type_idx: 8)),
             ])),
-            Type(OutOfLine(type_idx: 19)),
+            Type(OutOfLine(type_idx: 22)),
             Type(NumericAny(Base(U32))),
             Type(OutOfLine(type_idx: 10)),
         ]), docs: [
             "The arbitration bit rate, the only one of classic CAN.",
         ], slot: None, series_opaque: false),
         (ident: Some("data"), default: None, since: None, ty: Option(some_ty: Instance(type_idx: 7, args: [
-            Type(Instance(type_idx: 17, args: [
-                Type(OutOfLine(type_idx: 18)),
+            Type(Instance(type_idx: 20, args: [
+                Type(OutOfLine(type_idx: 21)),
                 Type(OutOfLine(type_idx: 8)),
             ])),
-            Type(OutOfLine(type_idx: 19)),
+            Type(OutOfLine(type_idx: 22)),
             Type(NumericAny(Base(U32))),
             Type(OutOfLine(type_idx: 10)),
         ])), docs: [
@@ -213,40 +215,126 @@
             "The bus doesn\'t switch: forget the staged switch, or return from it.",
         ], ident: "CallOff", fields: Unit, discriminant: 2, since: None),
     ], path: None, instance_of: None, future_version: Some(Off))), crate_idx: 0),
+    InLine(ty: Struct((size: UnsizedFinalStructure, crate_idx: 0, docs: [
+        "What tells the schedules of two nodes apart (`schedule!`, CBUS-23): equal on two nodes that send by the same table.",
+    ], ident: "ScheduleHash", generics: [], fields: Unnamed([
+        (ident: None, default: None, since: None, ty: NumericAny(Base(U64)), docs: [], slot: None, series_opaque: false),
+    ]), sparse: false, path: None, instance_of: None, extra: Some((transparent: true, marker: None)))), crate_idx: 0),
+    InLine(ty: Enum((size: Unsized, repr: BitAligned(4), crate_idx: 0, docs: [
+        "How a node publishes the values that have a slot.",
+    ], ident: "Sending", generics: [], variants: [
+        (docs: [
+            "In its slots.",
+        ], ident: "Slots", fields: Unit, discriminant: 0, since: None),
+        (docs: [
+            "As ordinary messages, once in each period.",
+        ], ident: "Ordinary", fields: Unnamed([
+            (ident: None, default: None, since: None, ty: OutOfLine(type_idx: 23), docs: [], slot: None, series_opaque: false),
+        ]), discriminant: 1, since: None),
+    ], path: None, instance_of: None, future_version: Some(Variant(ident: "Unknown", bits: None)))), crate_idx: 0),
+    InLine(ty: Struct((size: Unsized, crate_idx: 0, docs: [
+        "What became of one of a node\'s slots.",
+    ], ident: "SlotReport", generics: [], fields: Named([
+        (ident: Some("slot"), default: None, since: None, ty: Instance(type_idx: 24, args: [
+            Type(OutOfLine(type_idx: 25)),
+            Type(NumericAny(Base(U16))),
+            Type(OutOfLine(type_idx: 10)),
+        ]), docs: [
+            "The slot\'s place in the node\'s table.",
+        ], slot: None, series_opaque: false),
+        (ident: Some("start"), default: None, since: None, ty: Instance(type_idx: 7, args: [
+            Type(OutOfLine(type_idx: 8)),
+            Type(OutOfLine(type_idx: 9)),
+            Type(NumericAny(Base(UNib32))),
+            Type(OutOfLine(type_idx: 10)),
+        ]), docs: [
+            "When the slot starts, from the start of a cycle.",
+        ], slot: None, series_opaque: false),
+        (ident: Some("sent"), default: None, since: None, ty: Instance(type_idx: 7, args: [
+            Type(OutOfLine(type_idx: 26)),
+            Type(OutOfLine(type_idx: 22)),
+            Type(NumericAny(Base(UNib32))),
+            Type(OutOfLine(type_idx: 10)),
+        ]), docs: [
+            "Frames given to the controller.",
+        ], slot: None, series_opaque: false),
+        (ident: Some("late"), default: None, since: None, ty: Instance(type_idx: 7, args: [
+            Type(OutOfLine(type_idx: 26)),
+            Type(OutOfLine(type_idx: 22)),
+            Type(NumericAny(Base(UNib32))),
+            Type(OutOfLine(type_idx: 10)),
+        ]), docs: [
+            "Those of [SlotReport::sent] that came later in their slot than a frame may start.",
+        ], slot: None, series_opaque: false),
+        (ident: Some("empty"), default: None, since: None, ty: Instance(type_idx: 7, args: [
+            Type(OutOfLine(type_idx: 26)),
+            Type(OutOfLine(type_idx: 22)),
+            Type(NumericAny(Base(UNib32))),
+            Type(OutOfLine(type_idx: 10)),
+        ]), docs: [
+            "Slots left empty: there was no new value, or it was older than one period.",
+        ], slot: None, series_opaque: false),
+        (ident: Some("skipped"), default: None, since: None, ty: Instance(type_idx: 7, args: [
+            Type(OutOfLine(type_idx: 26)),
+            Type(OutOfLine(type_idx: 22)),
+            Type(NumericAny(Base(UNib32))),
+            Type(OutOfLine(type_idx: 10)),
+        ]), docs: [
+            "Slots not sent, because the node\'s interrupt came after the end of the block, or the node lost its id or clock",
+            "or changed its groups in it.",
+        ], slot: None, series_opaque: false),
+        (ident: Some("not_sent"), default: None, since: None, ty: Instance(type_idx: 7, args: [
+            Type(OutOfLine(type_idx: 26)),
+            Type(OutOfLine(type_idx: 22)),
+            Type(NumericAny(Base(UNib32))),
+            Type(OutOfLine(type_idx: 10)),
+        ]), docs: [
+            "Those of [SlotReport::sent] that no bus of the node sent before the block closed.",
+        ], slot: None, series_opaque: false),
+        (ident: Some("delayed"), default: None, since: None, ty: Instance(type_idx: 7, args: [
+            Type(OutOfLine(type_idx: 26)),
+            Type(OutOfLine(type_idx: 22)),
+            Type(NumericAny(Base(UNib32))),
+            Type(OutOfLine(type_idx: 10)),
+        ]), docs: [
+            "Those of [SlotReport::sent] beside which the node sent a stop, so they may have been late. A node does not see",
+            "the stops of other nodes.",
+        ], slot: None, series_opaque: false),
+    ]), sparse: false, path: None, instance_of: None, extra: None)), crate_idx: 0),
     InLine(ty: Struct((size: Unsized, crate_idx: 0, docs: [
         "How long the frames of one priority waited.",
     ], ident: "PriorityWaits", generics: [], fields: Named([
         (ident: Some("started"), default: None, since: None, ty: Instance(type_idx: 7, args: [
-            Type(OutOfLine(type_idx: 20)),
-            Type(OutOfLine(type_idx: 19)),
+            Type(OutOfLine(type_idx: 26)),
+            Type(OutOfLine(type_idx: 22)),
             Type(NumericAny(Base(UNib32))),
             Type(OutOfLine(type_idx: 10)),
         ]), docs: [
             "Frames that went out and whose start on the wire is known. The times below are theirs.",
         ], slot: None, series_opaque: false),
         (ident: Some("never_sent"), default: None, since: None, ty: Instance(type_idx: 7, args: [
-            Type(OutOfLine(type_idx: 20)),
-            Type(OutOfLine(type_idx: 19)),
+            Type(OutOfLine(type_idx: 26)),
+            Type(OutOfLine(type_idx: 22)),
             Type(NumericAny(Base(UNib32))),
             Type(OutOfLine(type_idx: 10)),
         ]), docs: [
             "Frames that never went out: cancelled, or without room in the controller for too long.",
         ], slot: None, series_opaque: false),
         (ident: Some("events_lost"), default: None, since: None, ty: Instance(type_idx: 7, args: [
-            Type(OutOfLine(type_idx: 20)),
-            Type(OutOfLine(type_idx: 19)),
+            Type(OutOfLine(type_idx: 26)),
+            Type(OutOfLine(type_idx: 22)),
             Type(NumericAny(Base(UNib32))),
             Type(OutOfLine(type_idx: 10)),
         ]), docs: [
             "Frames that went out at an unknown time, because the controller lost the event that tells it.",
         ], slot: None, series_opaque: false),
-        (ident: Some("longest"), default: None, since: None, ty: Option(some_ty: OutOfLine(type_idx: 21)), docs: [
+        (ident: Some("longest"), default: None, since: None, ty: Option(some_ty: OutOfLine(type_idx: 27)), docs: [
             "The frame that waited longest.",
         ], slot: None, series_opaque: false),
-        (ident: Some("before"), default: None, since: None, ty: Vec(OutOfLine(type_idx: 22)), docs: [
+        (ident: Some("before"), default: None, since: None, ty: Vec(OutOfLine(type_idx: 28)), docs: [
             "The waits before the controller took the frame: it had no room.",
         ], slot: None, series_opaque: false),
-        (ident: Some("in_controller"), default: None, since: None, ty: Vec(OutOfLine(type_idx: 22)), docs: [
+        (ident: Some("in_controller"), default: None, since: None, ty: Vec(OutOfLine(type_idx: 28)), docs: [
             "The waits in the controller: other frames went first, or an attempt failed and was repeated.",
         ], slot: None, series_opaque: false),
     ]), sparse: false, path: None, instance_of: None, extra: None)), crate_idx: 0),
@@ -307,11 +395,11 @@
     InLine(ty: Struct((size: Sized(size_bits: 0), crate_idx: 0, docs: [
         "A node\'s member place in one group.",
     ], ident: "Membership", generics: [], fields: Named([
-        (ident: Some("group"), default: None, since: None, ty: OutOfLine(type_idx: 23), docs: [
+        (ident: Some("group"), default: None, since: None, ty: OutOfLine(type_idx: 29), docs: [
             "The group.",
         ], slot: None, series_opaque: false),
         (ident: Some("rank"), default: None, since: None, ty: Instance(type_idx: 24, args: [
-            Type(OutOfLine(type_idx: 25)),
+            Type(OutOfLine(type_idx: 30)),
             Type(NumericAny(Base(U8))),
             Type(OutOfLine(type_idx: 10)),
         ]), docs: [
@@ -372,6 +460,71 @@
         220,
         190,
     ]),
+    InLine(ty: Enum((size: Unsized, repr: BitAligned(4), crate_idx: 0, docs: [
+        "Why a node doesn\'t send in its slots.",
+    ], ident: "Cause", generics: [], variants: [
+        (docs: [
+            "A later cycle decides: the timer interrupt has not run yet, the shared clock came, went or jumped, or the node",
+            "is still handing an ordinary message to its driver.",
+        ], ident: "Waiting", fields: Unit, discriminant: 0, since: None),
+        (docs: [
+            "The node was not told the bit rates of its bus.",
+        ], ident: "BusUnknown", fields: Unit, discriminant: 1, since: None),
+        (docs: [
+            "The node has no node id.",
+        ], ident: "NoNodeId", fields: Unit, discriminant: 2, since: None),
+        (docs: [
+            "The table is made for the other one of classic CAN and CAN FD.",
+        ], ident: "OtherFormat", fields: Unit, discriminant: 3, since: None),
+        (docs: [
+            "The CAN FD frames stay at the nominal bit rate, and the slots are too short for that.",
+        ], ident: "NoRateSwitch", fields: Unit, discriminant: 4, since: None),
+        (docs: [
+            "A bit rate is below those the table is made for.",
+        ], ident: "TooSlow", fields: Unit, discriminant: 5, since: None),
+        (docs: [
+            "The node has more slots than its firmware has room for.",
+        ], ident: "TooManySlots", fields: Unit, discriminant: 6, since: None),
+        (docs: [
+            "The node\'s clock doesn\'t have the bus\'s time.",
+        ], ident: "NoClock", fields: Unit, discriminant: 7, since: None),
+        (docs: [
+            "The node\'s clock may be further from the bus\'s time than a schedule allows.",
+        ], ident: "ClockOff", fields: Unit, discriminant: 8, since: None),
+    ], path: None, instance_of: None, future_version: Some(Variant(ident: "Unknown", bits: None)))), crate_idx: 0),
+    SkippedFullVersion(crate_idx: 1, type_name: "Index", signature: [
+        221,
+        170,
+        25,
+        41,
+        124,
+        100,
+        50,
+        122,
+        48,
+        9,
+        30,
+        190,
+        61,
+        210,
+        104,
+        51,
+    ]),
+    InLine(ty: Struct((size: Unsized, crate_idx: 0, docs: [
+        "A slot of a bus\'s schedule: `Index<ScheduleSlot, u16>` is its place in the table.",
+    ], ident: "ScheduleSlot", generics: [], fields: Unit, sparse: false, path: Some([
+        "units",
+    ]), instance_of: None, extra: Some((transparent: false, marker: Some(Base((id: (crate_name: "ww_chorus_api", name: "ScheduleSlot"), names: (symbol: "schedule slot", ascii: None, long: "schedule slot", plural: "schedule slots", aliases: "", ucum: None, prefixes: r#None), dim: (system: (crate_name: "exact_units", name: "Si"), exps: [
+        (halves: 0),
+        (halves: 0),
+        (halves: 0),
+        (halves: 0),
+        (halves: 0),
+        (halves: 0),
+        (halves: 0),
+    ], bases: [
+        (base: (crate_name: "ww_chorus_api", name: "ScheduleSlot"), exp: (halves: 2)),
+    ]), quantity: None, scale: (pow10: 0), provenance: Defined))))))), crate_idx: 0),
     SkippedFullVersion(crate_idx: 1, type_name: "units::Frame", signature: [
         36,
         224,
@@ -393,7 +546,7 @@
     InLine(ty: Struct((size: Unsized, crate_idx: 0, docs: [
         "The frame that waited longest.",
     ], ident: "LongestWait", generics: [], fields: Named([
-        (ident: Some("id"), default: None, since: None, ty: OutOfLine(type_idx: 26), docs: [
+        (ident: Some("id"), default: None, since: None, ty: OutOfLine(type_idx: 31), docs: [
             "The identifier it had on the bus.",
         ], slot: None, series_opaque: false),
         (ident: Some("before"), default: None, since: None, ty: Instance(type_idx: 7, args: [
@@ -426,8 +579,8 @@
             "of two. The node\'s last bucket has no end.",
         ], slot: None, series_opaque: false),
         (ident: Some("frames"), default: None, since: None, ty: Instance(type_idx: 7, args: [
-            Type(OutOfLine(type_idx: 20)),
-            Type(OutOfLine(type_idx: 19)),
+            Type(OutOfLine(type_idx: 26)),
+            Type(OutOfLine(type_idx: 22)),
             Type(NumericAny(Base(UNib32))),
             Type(OutOfLine(type_idx: 10)),
         ]), docs: [
@@ -440,24 +593,6 @@
     ], ident: "GroupId", generics: [], fields: Unnamed([
         (ident: None, default: None, since: None, ty: NumericAny(Base(U8)), docs: [], slot: None, series_opaque: false),
     ]), sparse: false, path: None, instance_of: None, extra: Some((transparent: true, marker: None)))), crate_idx: 0),
-    SkippedFullVersion(crate_idx: 1, type_name: "Index", signature: [
-        221,
-        170,
-        25,
-        41,
-        124,
-        100,
-        50,
-        122,
-        48,
-        9,
-        30,
-        190,
-        61,
-        210,
-        104,
-        51,
-    ]),
     InLine(ty: Struct((size: Unsized, crate_idx: 0, docs: [
         "A member of a group of nodes: `Index<Member, u8>` is its rank.",
     ], ident: "Member", generics: [], fields: Unit, sparse: false, path: Some([
@@ -530,22 +665,22 @@
         ], slot: None, series_opaque: false),
         (ident: Some("uptime"), default: None, since: None, ty: Instance(type_idx: 7, args: [
             Type(OutOfLine(type_idx: 8)),
-            Type(OutOfLine(type_idx: 19)),
+            Type(OutOfLine(type_idx: 22)),
             Type(NumericAny(Base(UB(23)))),
             Type(OutOfLine(type_idx: 10)),
         ]), docs: [
             "Time since the node started.",
         ], slot: None, series_opaque: false),
-        (ident: Some("health"), default: None, since: None, ty: OutOfLine(type_idx: 29), docs: [
+        (ident: Some("health"), default: None, since: None, ty: OutOfLine(type_idx: 34), docs: [
             "How the node is doing.",
         ], slot: None, series_opaque: false),
-        (ident: Some("mode"), default: None, since: None, ty: OutOfLine(type_idx: 31), docs: [
+        (ident: Some("mode"), default: None, since: None, ty: OutOfLine(type_idx: 36), docs: [
             "What the node is doing.",
         ], slot: None, series_opaque: false),
-        (ident: Some("uid_hash"), default: None, since: None, ty: OutOfLine(type_idx: 32), docs: [
+        (ident: Some("uid_hash"), default: None, since: None, ty: OutOfLine(type_idx: 37), docs: [
             "The hash of the node\'s unique id: two nodes that send with one node id compare it.",
         ], slot: None, series_opaque: false),
-        (ident: Some("api_hash"), default: None, since: None, ty: OutOfLine(type_idx: 28), docs: [
+        (ident: Some("api_hash"), default: None, since: None, ty: OutOfLine(type_idx: 33), docs: [
             "The first 16 bits of the node\'s API hash.",
         ], slot: None, series_opaque: false),
     ]), sparse: false, path: None, instance_of: None, extra: None)), crate_idx: 0),
@@ -571,11 +706,6 @@
         (ident: None, default: None, since: None, ty: NumericAny(Base(U16)), docs: [], slot: None, series_opaque: false),
     ]), sparse: false, path: None, instance_of: None, extra: Some((transparent: true, marker: None)))), crate_idx: 0),
     InLine(ty: Struct((size: UnsizedFinalStructure, crate_idx: 0, docs: [
-        "What tells the schedules of two nodes apart (`schedule!`, CBUS-23): equal on two nodes that send by the same table.",
-    ], ident: "ScheduleHash", generics: [], fields: Unnamed([
-        (ident: None, default: None, since: None, ty: NumericAny(Base(U64)), docs: [], slot: None, series_opaque: false),
-    ]), sparse: false, path: None, instance_of: None, extra: Some((transparent: true, marker: None)))), crate_idx: 0),
-    InLine(ty: Struct((size: UnsizedFinalStructure, crate_idx: 0, docs: [
         "How good a time leader\'s time is, by where it comes from: lower is better. It is no measured error, so it doesn\'t",
         "move with jitter, and the choice of the leader stays steady.",
     ], ident: "TimeQuality", generics: [], fields: Unnamed([
@@ -588,13 +718,13 @@
         "",
         "The field widths are set here alone, so that the frame stays one classic CAN frame.",
     ], ident: "TimeSync", generics: [], fields: Named([
-        (ident: Some("seq"), default: None, since: None, ty: Instance(type_idx: 27, args: [
-            Type(OutOfLine(type_idx: 36)),
+        (ident: Some("seq"), default: None, since: None, ty: Instance(type_idx: 32, args: [
+            Type(OutOfLine(type_idx: 40)),
             Type(NumericAny(Base(UB(4)))),
         ]), docs: [
             "This sync\'s number.",
         ], slot: None, series_opaque: false),
-        (ident: Some("quality"), default: None, since: None, ty: OutOfLine(type_idx: 34), docs: [
+        (ident: Some("quality"), default: None, since: None, ty: OutOfLine(type_idx: 38), docs: [
             "How good the leader\'s time is.",
         ], slot: None, series_opaque: false),
         (ident: Some("prev"), default: None, since: None, ty: Instance(type_idx: 5, args: [
@@ -755,6 +885,26 @@
         ], optional: None, meta: Some((claim: None, shares: [], labels: [], effects: (134), track: None, staged: false, lifecycle: None, safe: None)), identity: None),
     ], compact_id: Some(56), meta: Some((claim: None, shares: [], labels: [], effects: (2), track: None, staged: false, lifecycle: None, safe: None))), crate_idx: 0),
     InLine(level: (docs: [
+        "Which schedule a node sends by and what became of its slots (CBUS-23): an optional part of a node\'s own API, for",
+        "debugging a bus. `ww bus schedule` reads it from every node of a bus.",
+        "",
+        "```ignore",
+        "#[optional]",
+        "ww_impl!(schedule: ww_chorus_api::SlotSchedule);",
+        "```",
+    ], crate_idx: 0, trait_name: "SlotSchedule", items: [
+        (id: 0, kind: Property(ty: OutOfLine(type_idx: 12), access: ReadOnly(observe: false), write_err_ty: None, errors: None, batched: None), multiplicity: Flat, since: None, ident: "hash", docs: [
+            "The hash of the node\'s schedule table: equal on two nodes that send by the same one.",
+        ], optional: None, meta: None, identity: None),
+        (id: 1, kind: Property(ty: OutOfLine(type_idx: 13), access: ReadOnly(observe: false), write_err_ty: None, errors: None, batched: None), multiplicity: Flat, since: None, ident: "sending", docs: [
+            "Whether the node sends in its slots at the moment, or why it doesn\'t.",
+        ], optional: None, meta: None, identity: None),
+        (id: 2, kind: Property(ty: OutOfLine(type_idx: 14), access: ReadOnly(observe: false), write_err_ty: None, errors: None, batched: None), multiplicity: Array(index_type_idx: None), since: None, ident: "slots", docs: [
+            "What became of each of the node\'s own slots since it started, the first one of a cycle first. The counts wrap:",
+            "a reader takes differences.",
+        ], optional: None, meta: None, identity: None),
+    ], compact_id: None, meta: None), crate_idx: 0),
+    InLine(level: (docs: [
         "How long the frames of a node wait before they go on the bus (TR-50): an optional part of a node\'s own API, for",
         "debugging a bus. A node on several buses mounts it once for each, in an array.",
         "",
@@ -763,7 +913,7 @@
         "ww_impl!(tx_waits: ww_chorus_api::TxWaits);",
         "```",
     ], crate_idx: 0, trait_name: "TxWaits", items: [
-        (id: 0, kind: Property(ty: OutOfLine(type_idx: 12), access: ReadOnly(observe: false), write_err_ty: None, errors: None, batched: None), multiplicity: Array(index_type_idx: None), since: None, ident: "waits", docs: [
+        (id: 0, kind: Property(ty: OutOfLine(type_idx: 15), access: ReadOnly(observe: false), write_err_ty: None, errors: None, batched: None), multiplicity: Array(index_type_idx: None), since: None, ident: "waits", docs: [
             "The numbers of the frames of one priority, 0 the lowest and 7 the highest, since the node started or since",
             "[TxWaits::reset].",
         ], optional: None, meta: None, identity: None),

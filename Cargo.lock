@@ -723,6 +723,39 @@ dependencies = [
 ]
 
 [[package]]
+name = "can_schedule_tools"
+version = "0.1.0"
+dependencies = [
+ "can_schedule_tools_api",
+ "chorus",
+ "chorus_bus_api",
+ "critical-section",
+ "tests_common",
+ "tokio",
+ "wire_weaver",
+ "wire_weaver_cli",
+ "wire_weaver_client",
+ "ww_can_sim",
+ "ww_chorus",
+ "ww_chorus_api",
+ "ww_client_server",
+ "ww_device",
+ "ww_framer",
+ "ww_link",
+ "ww_si",
+ "ww_tap",
+ "ww_version",
+]
+
+[[package]]
+name = "can_schedule_tools_api"
+version = "0.1.0"
+dependencies = [
+ "ww_api",
+ "ww_chorus_api",
+]
+
+[[package]]
 name = "capture"
 version = "0.1.0"
 dependencies = [
@@ -6545,6 +6578,8 @@ dependencies = [
  "wire_weaver_client",
  "wire_weaver_core",
  "wire_weaver_evolution",
+ "ww_can_schedule",
+ "ww_chorus_api",
  "ww_chorus_decode",
  "ww_hub",
  "ww_hub_api",

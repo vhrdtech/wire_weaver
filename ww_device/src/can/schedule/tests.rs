@@ -404,6 +404,39 @@ fn a_jump_of_the_clock_ends_the_block() {
 }
 
 #[test]
+fn the_slots_of_missed_cycles_are_skipped_once() {
+    let close = u64::from(TABLE.close.get());
+    let [first, _] = starts();
+    // after the block, and between the two slots
+    for (last, sent) in [(2 * EVERY - 100, 1), (EVERY + first + 10, 0)] {
+        for missed in [1, 2, 7] {
+            let mut rig = Rig::with_time();
+            rig.kept.set(1, at(0));
+            rig.run(last, 0);
+            assert_eq!(rig.schedule.sending(), Sending::Slots);
+            assert_eq!(counts(rig.schedule), [sent, 0, 1, 0]);
+            rig.now.set((2 + missed) * EVERY + close + 1);
+            rig.interrupt.on_interrupt();
+            let counted = counts(rig.schedule);
+            assert_eq!(counted, [sent, 0, 1, 2], "{missed} from {last}");
+            assert_eq!(rig.schedule.sending(), Sending::Ordinary(Cause::Waiting));
+        }
+    }
+}
+
+#[test]
+fn a_jump_of_the_clock_after_the_block_skips_no_slot() {
+    let mut rig = Rig::with_time();
+    rig.kept.set(1, at(0));
+    rig.run(2 * EVERY - 100, 0);
+    rig.steer(2 * EVERY - 100, 5_000_000);
+    rig.now.set(2 * EVERY - 99);
+    rig.interrupt.on_interrupt();
+    assert_eq!(rig.schedule.sending(), Sending::Ordinary(Cause::Waiting));
+    assert_eq!(counts(rig.schedule), [1, 0, 1, 0]);
+}
+
+#[test]
 fn without_a_clock_the_values_are_ordinary_messages() {
     let mut rig = Rig::new();
     rig.angle.set(0x0505, at(2 * EVERY));
@@ -772,6 +805,37 @@ fn a_nodes_api_shows_each_slot() {
     assert_eq!(api::Sending::from(Sending::Slots), api::Sending::Slots);
     let ordinary = api::Sending::from(Sending::Ordinary(Cause::NoClock));
     assert_eq!(ordinary, api::Sending::Ordinary(api::Cause::NoClock));
+}
+
+#[test]
+fn each_count_keeps_its_name_in_the_api() {
+    use ww_chorus::ww_chorus_api::SlotReport;
+    let own = OwnSlotStats {
+        index: 2,
+        slot: &TABLE.slots[2],
+        stats: SlotStats {
+            sent: Count::new(11),
+            late: Count::new(12),
+            empty: Count::new(13),
+            skipped: Count::new(14),
+        },
+        not_sent: Count::new(15),
+        delayed: Count::new(16),
+    };
+    let SlotReport {
+        slot,
+        start,
+        sent,
+        late,
+        empty,
+        skipped,
+        not_sent,
+        delayed,
+    } = own.into();
+    assert_eq!(slot.get(), 2);
+    assert_eq!(start.get().0, TABLE.slots[2].start.get());
+    let counts = [sent, late, empty, skipped, not_sent, delayed];
+    assert_eq!(counts.map(|count| count.get().0), [11, 12, 13, 14, 15, 16]);
 }
 
 #[test]

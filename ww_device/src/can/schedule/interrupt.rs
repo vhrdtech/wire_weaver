@@ -92,6 +92,8 @@ pub struct SlotInterrupt<
     can: C,
     timer: T,
     cycle: Option<Cycle>,
+    /// When it was to run next
+    due: Instant,
 }
 
 impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<C, T, OWN, K> {
@@ -103,6 +105,7 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
             can,
             timer,
             cycle: None,
+            due: Instant::from_micros(0),
         }
     }
 
@@ -110,8 +113,8 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
     pub fn on_interrupt(&mut self) {
         let now = self.timer.now();
         let wait = self.run(now).get().min(T::WAIT_MAX.get());
-        self.timer
-            .wake_at(now + Duration::from_micros(u64::from(wait)));
+        self.due = now + Duration::from_micros(u64::from(wait));
+        self.timer.wake_at(self.due);
     }
 
     /// Does what is due at `now`, and returns how long to wait for the next step.
@@ -232,16 +235,24 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
         }
     }
 
-    /// Ends a cycle that the clock jumped out of.
+    /// Ends a cycle that the clock jumped out of, or that is long over because the interrupt came so late.
+    ///
+    /// The slots that the cycle still had are skipped. When the interrupt was late by a cycle or more, every slot of the
+    /// node is: once, however many cycles were missed, as nobody decided how to send in those.
     fn leave(&mut self, cycle: Cycle, now: Instant) {
         // a period from now on is after the end of the cycle
-        let every = Duration::from_micros(u64::from(self.schedule.every().get()));
-        self.schedule.leave(now + every);
+        let every = u64::from(self.schedule.every().get());
+        self.schedule.leave(now + Duration::from_micros(every));
         if cycle.is_held {
             self.can.release();
             self.schedule.count_slots(&mut self.can);
+        }
+        if cycle.in_slots {
+            // late by a period or more then, but for the drift of the clock; a jump comes with an interrupt on time
+            let late = now.as_micros().saturating_sub(self.due.as_micros());
+            let has_missed = late > every / 2;
             self.schedule
-                .skip(|own, n| Some(Step::of_slot(own, n)) > cycle.done);
+                .skip(|own, n| has_missed || Some(Step::of_slot(own, n)) > cycle.done);
         }
     }
 }

@@ -17,6 +17,7 @@
 
 ### Fixed
 
+- `SlotStats::skipped` counts each slot once when the timer interrupt misses whole cycles (CBUS-23).
 - CAN: the first request of a new session was dropped in about 1 of 64 connections (TR-6).
 - Async `Server` sends a waiting reply on time beside a busy server of the same task (SRV-111).
 

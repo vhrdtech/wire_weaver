@@ -110,6 +110,8 @@ and `Schedule::slot_stats` gives them. `ww bus schedule --can can0` shows them f
 | `not_sent` | Frames that the controller did not send |
 | `delayed` | Frames that a [stop](can.md#sending-a-stop) of the node may have delayed |
 
+When the interrupt misses several whole cycles, `skipped` counts each slot once for all of them.
+
 The counts wrap. Read them twice and take the difference. The counts `not_sent` and `delayed` of a cycle are added at the
 start of the next one.
 

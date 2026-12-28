@@ -171,7 +171,7 @@ pub struct SlotStats {
     /// Left empty: there was no new value, or it was older than one period.
     pub empty: Count<units::Frame, u32>,
     /// Not sent, because the interrupt came after the end of the block, or the node lost its id or clock or changed its
-    /// groups in it.
+    /// groups in it. When the interrupt missed whole cycles, each slot counts once for all of them.
     pub skipped: Count<units::Frame, u32>,
 }
 

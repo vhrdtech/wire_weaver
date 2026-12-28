@@ -237,6 +237,15 @@ impl Kind {
             Kind::Ordinary
         }
     }
+
+    /// What such a frame is watched for in the controller, none for one that waits for the release.
+    const fn watch(self) -> Option<Watch> {
+        match self {
+            Kind::Ordinary => None,
+            Kind::Urgent => Some(Watch::Urgent),
+            Kind::Slot => Some(Watch::Slot),
+        }
+    }
 }
 
 /// A frame the controller doesn't have, or that it was asked to give back.
@@ -348,7 +357,8 @@ impl<const FRAMES: usize, const LEN: usize> Hold<FRAMES, LEN> {
     }
 
     /// Queues a frame that is no slot, false when it has to wait: there is no room, or a hold keeps ordinary frames
-    /// back. The caller tries again after the next change.
+    /// back. The caller tries again after the next change. During a hold, a stop or a sync that finds the controller full
+    /// is kept and goes out as soon as there is room, so an interrupt that can't wait may send one.
     ///
     /// # Panics
     ///
@@ -358,10 +368,7 @@ impl<const FRAMES: usize, const LEN: usize> Hold<FRAMES, LEN> {
         if self.is_free() {
             return can.queue(frame);
         }
-        if Kind::of(frame.id) == Kind::Ordinary || self.has_urgent() || !self.has_memory(can) {
-            return false;
-        }
-        self.queue_watched(can, frame, Watch::Urgent)
+        Kind::of(frame.id) == Kind::Urgent && self.pass(can, frame, Kind::Urgent)
     }
 
     /// See [CanHold::hold].
@@ -382,16 +389,7 @@ impl<const FRAMES: usize, const LEN: usize> Hold<FRAMES, LEN> {
     /// With more than `LEN` bytes of data.
     pub fn send_slot<C: TakeBack>(&mut self, can: &mut C, frame: TxFrame<'_>) {
         self.on_change(can);
-        if self.phase != Phase::Held {
-            self.slots.add(Outcome::NotSent);
-            return;
-        }
-        if !self.has_urgent() && self.queue_watched(can, frame, Watch::Slot) {
-            return;
-        }
-        if self.has_memory(can) {
-            self.insert(self.len, Kept::new(frame, Kind::Slot, None));
-        } else {
+        if self.phase != Phase::Held || !self.pass(can, frame, Kind::Slot) {
             self.slots.add(Outcome::NotSent);
         }
     }
@@ -431,13 +429,9 @@ impl<const FRAMES: usize, const LEN: usize> Hold<FRAMES, LEN> {
         let mut at = 0;
         while at < self.len {
             let kept = &self.kept[at];
-            let watch = match kept.kind {
-                Kind::Ordinary => {
-                    at += 1;
-                    continue;
-                }
-                Kind::Urgent => Watch::Urgent,
-                Kind::Slot => Watch::Slot,
+            let Some(watch) = kept.kind.watch() else {
+                at += 1;
+                continue;
             };
             if kept.open.is_some() {
                 return;
@@ -581,12 +575,22 @@ impl<const FRAMES: usize, const LEN: usize> Hold<FRAMES, LEN> {
         kept.any(|kept| kept.kind != Kind::Ordinary)
     }
 
-    fn queue_watched<C: TakeBack>(&mut self, can: &mut C, frame: TxFrame<'_>, what: Watch) -> bool {
-        let place = can.queue_watched(frame);
-        if let Some(place) = place {
-            self.watch(place, what);
+    /// Sends a stop, a sync or a slot past the ordinary frames: to the controller, or here until that has room. False
+    /// when it could not be kept.
+    fn pass<C: TakeBack>(&mut self, can: &mut C, frame: TxFrame<'_>, kind: Kind) -> bool {
+        // also before it goes to the controller: a hold may take it back from there
+        if !self.has_memory(can) {
+            return false;
         }
-        place.is_some()
+        let place = match kind.watch() {
+            Some(what) if !self.has_urgent() => can.queue_watched(frame).map(|place| (place, what)),
+            _ => None,
+        };
+        match place {
+            Some((place, what)) => self.watch(place, what),
+            None => self.insert(self.len, Kept::new(frame, kind, None)),
+        }
+        true
     }
 
     fn watch(&mut self, place: Place, what: Watch) {
@@ -609,7 +613,10 @@ impl<const FRAMES: usize, const LEN: usize> Hold<FRAMES, LEN> {
     }
 
     fn insert(&mut self, at: usize, kept: Kept<LEN>) {
-        assert!(self.len < FRAMES, "the controller holds at most `DEPTH` frames");
+        assert!(
+            self.len < FRAMES,
+            "the controller holds at most `DEPTH` frames"
+        );
         self.kept.copy_within(at..self.len, at + 1);
         self.kept[at] = kept;
         self.len += 1;

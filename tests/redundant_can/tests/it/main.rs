@@ -6,6 +6,7 @@ mod chorus_ids;
 mod chorus_node;
 mod chorus_time;
 mod copies;
+mod hold;
 mod property;
 mod station;
 mod wakers;

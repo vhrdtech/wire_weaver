@@ -265,7 +265,10 @@ impl Node {
             if frame.is_fd() && medium.config.data_rate.is_none() {
                 return Err(SendError::ClassicBus);
             }
-            medium.node(key).queue(frame, mark, now).ok_or(SendError::Full)
+            medium
+                .node(key)
+                .queue(frame, mark, now)
+                .ok_or(SendError::Full)
         })
     }
 

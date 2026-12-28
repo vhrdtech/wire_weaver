@@ -134,3 +134,19 @@ async fn cancelled_frames_are_not_sent_later() {
     node.try_send(frame(4)).unwrap();
     assert_eq!(host.recv().await.frame.data(), [4]);
 }
+
+#[tokio::test(start_paused = true)]
+async fn a_frame_cancelled_on_the_wire_does_not_survive_a_bus_off() {
+    let bus = Bus::new(BusConfig::classic(BitRate::M1));
+    let host = bus.attach(NodeConfig::default());
+    let node = bus.attach(NodeConfig::default());
+    let frame = |n: u8| Frame::classic(Id::standard(0x10).unwrap(), &[n]).unwrap();
+    node.try_send(frame(1)).unwrap();
+    bus.sleep(Duration::from_micros(20)).await;
+    assert_eq!(node.abort_pending(), 0);
+    node.force_bus_off();
+    assert_eq!(node.waiting(), 0);
+    node.wait_error_state(ErrorState::Active).await;
+    node.try_send(frame(2)).unwrap();
+    assert_eq!(host.recv().await.frame.data(), [2]);
+}

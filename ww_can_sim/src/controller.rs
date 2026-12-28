@@ -9,7 +9,8 @@ use tokio::sync::Notify;
 
 use crate::frame::{Frame, Id};
 use crate::node::{
-    ErrorState, FifoFull, NodeConfig, Outcome, Received, Recovery, Started, Stats, TakenBack, TxOrder,
+    ErrorState, FifoFull, NodeConfig, Outcome, Received, Recovery, Started, Stats, TakenBack,
+    TxOrder,
 };
 
 /// Either error counter above this makes a node error passive

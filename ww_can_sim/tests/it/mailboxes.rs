@@ -1,4 +1,6 @@
-use ww_can_sim::{FifoFull, NodeConfig, SendError, TxOrder};
+use std::time::Duration;
+
+use ww_can_sim::{FifoFull, NodeConfig, Outcome, SendError, TxOrder};
 
 use crate::{attach, classic_bus, frame, observer, payloads};
 
@@ -89,4 +91,32 @@ async fn queued_frames_can_be_dropped() {
     assert_eq!(sender.abort_pending(), 2);
     bus.wait_idle().await;
     assert_eq!(payloads(&receiver), Vec::<Vec<u8>>::new());
+}
+
+#[tokio::test(start_paused = true)]
+async fn frames_are_taken_back_in_their_order_with_what_became_of_them() {
+    let bus = classic_bus();
+    let (sender, receiver) = (attach(&bus), observer(&bus));
+    for byte in 0..3 {
+        sender.try_send(frame(1, &[byte])).unwrap();
+    }
+    bus.sleep(Duration::from_micros(20)).await;
+    let taken = sender.take_back();
+    let bytes: Vec<_> = taken.iter().map(|back| back.frame.data()[0]).collect();
+    assert_eq!(bytes, [0, 1, 2]);
+    assert_eq!(sender.take_back(), []);
+    // the first one is on the wire
+    assert_eq!(sender.outcome(taken[0].place), None);
+    assert_eq!(sender.outcome(taken[1].place), Some(Outcome::NotSent));
+    assert_eq!(
+        sender.try_send(frame(1, &[3])),
+        Err(SendError::Full),
+        "no room before that attempt is over"
+    );
+    bus.wait_idle().await;
+    assert_eq!(sender.outcome(taken[0].place), Some(Outcome::Sent));
+    assert_eq!(sender.outcome(taken[0].place), None, "told once");
+    sender.try_send(frame(1, &[3])).unwrap();
+    bus.wait_idle().await;
+    assert_eq!(payloads(&receiver), [vec![0], vec![3]]);
 }

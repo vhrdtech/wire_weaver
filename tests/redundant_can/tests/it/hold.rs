@@ -1276,6 +1276,8 @@ async fn a_sync_that_a_slot_passed_is_skipped() {
         slot(&mut hold, 9);
         sync.await.unwrap();
         assert_eq!(can.health().map(|bus| bus.tx.skipped), [0, 1]);
+        // the slot's frame goes out behind the sync, and the release drops one that still waits
+        world.sleep(ms(1)).await;
         hold.release();
         rigs[1].node.set_connected(true);
         world.sleep(ms(5)).await;

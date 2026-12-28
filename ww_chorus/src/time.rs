@@ -60,9 +60,12 @@ use wire_weaver::shrink_wrap::un::{U4, U52};
 
 use crate::discovery::Source;
 use crate::wire;
+use bounded::saturated;
 
+pub use bounded::{BoundedClock, Lead, Reading};
 pub use slew::{SLEW, STEP_FROM, SlewClock};
 
+mod bounded;
 mod slew;
 
 /// How long the bus is without a time leader before a standby may take over.
@@ -174,6 +177,10 @@ pub struct Steer {
 
 /// A node's shared clock, which the firmware gives: the one it serves as `ww_timebase::Clock`.
 pub trait BusClock {
+    /// Whether it uses [Self::lead] and [Self::doubt], as [BoundedClock] does. False by default: a node then leaves
+    /// out the code for them.
+    const IS_BOUNDED: bool = false;
+
     /// Where its time is from at `now`, or was from last while it coasts, for [HOLDOVER]: then it is
     /// [TimeSource::Free]. `None` for a clock without the time.
     fn source(&self, now: DeviceMicros<u64>) -> Option<TimeSource>;
@@ -188,6 +195,13 @@ pub trait BusClock {
     /// that a node carried on. It slews to the point: after a change of the leader, the point can be far from the time
     /// it shows.
     fn steer(&mut self, steer: Steer);
+
+    /// The node became the bus's time leader, or `None`: it is the leader no more.
+    fn lead(&mut self, _lead: Option<Lead>) {}
+
+    /// The bus has another time leader, whose time is `off` from that of the line so far. The next [Self::steer] goes to
+    /// it.
+    fn doubt(&mut self, _off: Micros<u32>) {}
 }
 
 /// Whether a clock may be the bus's time leader, set by its owner.
@@ -726,6 +740,10 @@ impl<const BUSES: usize> TimeLeader<BUSES> {
     }
 }
 
+/// How many syncs it takes the other nodes to learn a new line, with some that got lost: 3 to see that the old one is
+/// wrong and 4 for the new one.
+const FOLLOW_SYNCS: u32 = 10;
+
 /// The sync a node waits for the time of.
 #[derive(Copy, Clone, Debug)]
 struct Last {
@@ -805,24 +823,36 @@ impl<const BUSES: usize> Follower<BUSES> {
         let mut told = self.told(bus, seq, stamp);
         let last = Last { seq, stamp, told };
         let before = self.last.get_mut(bus)?.replace(last)?;
-        let prev = sync.prev.raw().value();
-        if prev == 0
-            || seq != (before.seq + 1) & 0xf
-            || stamp.saturating_sub(before.stamp) > PAIR_MAX
-        {
-            return None;
-        }
+        let (prev, started) = pair_of(&before, sync, stamp)?;
         if told == Told::Time {
             // another bus brought this pair already
             return None;
         }
-        let fit = self.pair(&mut told, prev * 1000, before.stamp * 1000);
+        let fit = self.pair(&mut told, prev, started);
         if BUSES > 1
             && let Some(Some(last)) = self.last.get_mut(bus)
         {
             last.told = told;
         }
         Some(steer(&fit?, now.raw(), sync.quality))
+    }
+
+    /// How far the time of a new leader is from the line of the one before, which the node goes on by until it has the
+    /// new line. `before` is the sync before `sync` on this bus, which started at `stamp`. `None` when they tell no time,
+    /// and once the node has the new line.
+    fn moved(
+        &self,
+        before: Option<Last>,
+        sync: &TimeSync,
+        stamp: DeviceMicros<u64>,
+    ) -> Option<Micros<u32>> {
+        if self.fitted {
+            return None;
+        }
+        let (shared, started) = pair_of(&before?, sync, stamp.raw())?;
+        let local = started.saturating_sub(u64::from(self.delay.get()));
+        let off = self.fit?.shared_at(local).abs_diff(shared as i64);
+        Some(saturated(off.div_ceil(1000)))
     }
 
     /// What the copies of the sync `seq` on the buses other than `bus` told, one of which started about at `stamp`.
@@ -875,6 +905,15 @@ impl<const BUSES: usize> Follower<BUSES> {
         self.fitted = true;
         Some(fit)
     }
+}
+
+/// When the sync `before` started, by the leader's time and by the node's controller, in ns. `sync`, the next one, tells
+/// it; `None` when it doesn't, or isn't the next one.
+fn pair_of(before: &Last, sync: &TimeSync, stamp: u64) -> Option<(u64, u64)> {
+    let prev = sync.prev.raw().value();
+    let is_next = sync.seq.get().value() == (before.seq + 1) & 0xf;
+    let is_near = stamp.saturating_sub(before.stamp) <= PAIR_MAX;
+    (prev != 0 && is_next && is_near).then_some((prev * 1000, before.stamp * 1000))
 }
 
 /// The point of `fit` at the node's time `local`, in µs, from a clock of `quality`.
@@ -1056,10 +1095,12 @@ impl<const BUSES: usize> NodeTime<BUSES> {
             return true;
         };
         let before = self.follows();
+        let led = self.is_leader();
         let quality = self.quality(now, clock);
         if !self.leader.receive(now, self.own, quality, from, &sync) {
             return true;
         }
+        self.tell_lead(led, now, clock);
         if before != Some(from) {
             self.follower.restart();
         }
@@ -1090,28 +1131,73 @@ impl<const BUSES: usize> NodeTime<BUSES> {
             return;
         };
         if BUSES > 1 {
+            let led = self.is_leader();
             let quality = self.quality(now, clock);
             self.leader
                 .receive_on(bus, now, self.own, quality, from, &sync);
+            self.tell_lead(led, now, clock);
         }
         if self.follows() == Some(from) {
             self.follow(bus, now, &sync, stamp, clock);
         }
     }
 
-    fn follow(
+    /// Tells `clock` when the node became the time leader or is it no more. `led` is whether it was.
+    fn tell_lead<C: BusClock>(&self, led: bool, now: DeviceMicros<u64>, clock: &mut C) {
+        if !C::IS_BOUNDED || led == self.is_leader() {
+            return;
+        }
+        let lead = (!led).then(|| Lead {
+            off: self.others_off(now, clock),
+            since: now,
+            follow: self.follow_time(),
+        });
+        clock.lead(lead);
+    }
+
+    /// How far the time that the other nodes have is from the line of `clock`, at a takeover.
+    fn others_off(&self, now: DeviceMicros<u64>, clock: &impl BusClock) -> Micros<u32> {
+        match (&self.follower.fit, clock.line_at(now)) {
+            (Some(fit), Some(line)) => {
+                let bus = steer(fit, now.raw(), TimeQuality::WORST).shared;
+                saturated(bus.raw().abs_diff(line.raw()))
+            }
+            // it never heard a leader, so nobody had a time that it doesn't know of
+            _ if self.synced_at == 0 => Micros::new(0),
+            // without stamps it can't tell
+            _ => STEP_FROM,
+        }
+    }
+
+    /// How long it takes the other nodes to learn a new line.
+    fn follow_time(&self) -> Micros<u32> {
+        let period = u32::from(self.leader.period.get()) * 1000;
+        Micros::new(period * FOLLOW_SYNCS + FIT.min_span.as_micros() as u32)
+    }
+
+    fn follow<C: BusClock>(
         &mut self,
         bus: usize,
         now: DeviceMicros<u64>,
         sync: &TimeSync,
         stamp: DeviceMicros<u64>,
-        clock: &mut impl BusClock,
+        clock: &mut C,
     ) {
         let waits = self.own.is_some()
             && self
                 .quality(now, clock)
                 .is_some_and(|quality| quality < sync.quality);
-        if let Some(steer) = self.follower.receive(bus, now, sync, stamp)
+        let before = match C::IS_BOUNDED {
+            true => self.follower.last.get(bus).copied().flatten(),
+            false => None,
+        };
+        let steer = self.follower.receive(bus, now, sync, stamp);
+        if C::IS_BOUNDED
+            && let Some(off) = self.follower.moved(before, sync, stamp)
+        {
+            clock.doubt(off);
+        }
+        if let Some(steer) = steer
             && !waits
         {
             clock.steer(steer);
@@ -1128,19 +1214,34 @@ impl<const BUSES: usize> NodeTime<BUSES> {
     ) -> Option<SyncsOut<BUSES>> {
         self.own = own;
         let quality = self.quality(now, clock);
-        let syncs = self.leader.poll_each(now, own, quality)?;
+        let led = self.is_leader();
+        let syncs = self.leader.poll_each(now, own, quality);
+        if let Some([first, ..]) = syncs.as_ref().map(|syncs| syncs.as_slice()) {
+            self.steer_as_leader(now, first.quality, clock);
+        }
+        self.tell_lead(led, now, clock);
+        let syncs = syncs?;
         let first = syncs.first()?;
+        Some(SyncsOut {
+            mark: first.seq.get().value(),
+            bytes: syncs.map(|sync| wire::time_sync(&sync)),
+        })
+    }
+
+    /// The leader whose own clock has its time from the bus steers it along the line of the leader that went.
+    fn steer_as_leader(
+        &self,
+        now: DeviceMicros<u64>,
+        quality: TimeQuality,
+        clock: &mut impl BusClock,
+    ) {
         if !self.passes_on()
             && clock.source(now) == Some(TimeSource::Bus)
             && let Some(fit) = &self.follower.fit
         {
             // it carries on the line of the leader that went: its clock coasts no more
-            clock.steer(steer(fit, now.raw(), first.quality));
+            clock.steer(steer(fit, now.raw(), quality));
         }
-        Some(SyncsOut {
-            mark: first.seq.get().value(),
-            bytes: syncs.map(|sync| wire::time_sync(&sync)),
-        })
     }
 
     /// The sync marked `mark` started at `at` on the wire of `bus`, by the node's controller there.

@@ -11,7 +11,7 @@ use wire_weaver::prelude::*;
 use wire_weaver::shrink_wrap::UNib32;
 use ww_can_sim::{Bus, Crystal, Driver, HoldDriver, Node as SimNode, NodeConfig as SimConfig};
 use ww_chorus::discovery::{IdPolicy, KeptId, NodeConfig, NodeDiscovery};
-use ww_chorus::time::{Steer, TimeSource};
+use ww_chorus::time::{Leadership, NodeTime, PERIOD, Steer, TimeSource};
 use ww_chorus::ww_chorus_api::{BusBitRates, NodeId, TimeQuality, UniqueId};
 use ww_chorus::{GroupId, Node, Table};
 use ww_chorus_api::{Cause, ScheduleHash, Sending, SlotReport, units};
@@ -22,8 +22,8 @@ use ww_device::can::schedule::{
 use ww_device::can::{CanSink, CanSource};
 use ww_device::transport::RxFramer;
 use ww_device::{Clock, FramedRx, FramedTx, Instant, LinkConfig, Server};
-use ww_link::{CanFdFraming, CanFraming};
 use ww_link::can::{AnonymousId, CanSender};
+use ww_link::{CanFdFraming, CanFraming};
 use ww_si::origins::{DeviceMicros, UnixMicros};
 use ww_si::{Fixed, Index, Micros, Millis, Ppb};
 use ww_version::{Version, WireVersion};
@@ -364,8 +364,7 @@ pub async fn serve_live(bus: Bus, id: u8) {
     let driver = || Driver::fd(sim.clone(), true).with_crystal(crystal.clone());
 
     let clock: &'static SlotClock = Box::leak(Box::new(SlotClock::new()));
-    let angle: &'static Slot<Angle> =
-        Box::leak(Box::new(Slot::new(JointBoard::SLOT_JOINT_ANGLE)));
+    let angle: &'static Slot<Angle> = Box::leak(Box::new(Slot::new(JointBoard::SLOT_JOINT_ANGLE)));
     let values: &'static [&'static dyn SlotValue; 1] =
         Box::leak(Box::new([angle as &dyn SlotValue]));
     let schedule: &'static Schedule<4, EachSlot> = Box::leak(Box::new(Schedule::new_counting(
@@ -412,6 +411,9 @@ pub async fn serve_live(bus: Bus, id: u8) {
     };
     let kept = KeptId::allocated(NodeId(UNib32(id.into())));
     let mut discovery = NodeDiscovery::new(about, Some(kept), None, id.into());
+    // `keep_time` is the leader
+    let mut time = NodeTime::new(PERIOD);
+    time.set_leadership(Leadership::Never);
     let mut node = Node::<8, 4, 64, 2>::new(JointBoard::CHORUS);
     node.join(GroupId(0), 0).expect("a joint");
     let pseudo = AnonymousId::from_bits(id.into());
@@ -439,8 +441,9 @@ pub async fn serve_live(bus: Bus, id: u8) {
     )
     .with_sessions::<1>()
     .with_chorus(&mut node, shared_time)
-    .with_discovery(&mut discovery)
-    .with_schedule(schedule);
+    .with_time(&mut time, clock)
+    .with_schedule(schedule)
+    .with_discovery(&mut discovery);
     let mut backend = Live(schedule);
     loop {
         let ready = server.wait().await;

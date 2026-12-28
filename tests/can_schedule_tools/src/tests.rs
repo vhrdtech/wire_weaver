@@ -41,8 +41,12 @@ async fn the_nodes_that_differ_are_named_and_the_counts_are_read() {
                 rx_fifo_len: 1000,
                 ..NodeConfig::default()
             });
-            let host = CanBus::attach("schedule_sim", SimInterface(host, false), CanBusConfig::new())
-                .expect("a free name");
+            let host = CanBus::attach(
+                "schedule_sim",
+                SimInterface(host, false),
+                CanBusConfig::new(),
+            )
+            .expect("a free name");
             let config = ClientConfig::default().resolver(tests_common::resolver());
 
             let nodes = live(&host, &timeline, Duration::from_millis(2500), &config)

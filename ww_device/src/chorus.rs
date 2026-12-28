@@ -351,6 +351,11 @@ mod node {
     use ww_client_server::held::SharedTime;
     use ww_client_server::ww_si::origins::DeviceMicros;
 
+    const _: () = assert!(
+        SYNC_PRIORITY.level() == crate::can::hold::SLOT_PRIORITY.level(),
+        "the sync and the slots share a transfer count"
+    );
+
     /// What a reply on the bus has around the value: its kind, the seq and the kind of an error.
     const REPLY_HEAD: usize = 8;
 

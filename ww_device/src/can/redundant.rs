@@ -664,6 +664,7 @@ impl<M: RawMutex, T: CanQueue, C: Clock, const BUSES: usize, P: MaybeOwn<BUSES>>
     for RedundantTx<'_, M, T, C, BUSES, P>
 {
     type Error = RedundantError<T::Error>;
+    const IS_SCHEDULED: bool = T::IS_SCHEDULED;
 
     /// Waits for room on each bus that works, and at most until the send timeout. Fine when one bus took the frame. The
     /// mark is dropped without [OwnBytes].

@@ -1074,6 +1074,8 @@ struct TxBus {
     samples: usize,
     /// It sent this one and all before it a window ago.
     due: Number,
+    /// The last look.
+    looked: Instant,
     stats: CanTxHealth,
 }
 
@@ -1091,6 +1093,7 @@ impl TxBus {
             passed: [Passed { number: 0, at: 0 }; SAMPLES],
             samples: 0,
             due: 0,
+            looked: START,
             stats: CanTxHealth {
                 works: true,
                 times_off: 0,
@@ -1112,8 +1115,10 @@ impl TxBus {
         self.stats.works = false;
     }
 
-    /// Notes what it sent since `before`, the last look.
-    fn follow(&mut self, state: CanQueueState, before: Instant, now: Instant, window: CopyWindow) {
+    /// Notes what it sent since the last look.
+    fn follow(&mut self, state: CanQueueState, now: Instant, window: CopyWindow) {
+        let before = self.looked;
+        self.looked = now;
         if self.part != Part::Out {
             let sent = self.last.wrapping_sub(state.waiting as u32);
             if sent != self.sent && reached(sent, self.sent) {
@@ -1192,12 +1197,12 @@ const RETRY_WINDOWS: u64 = 4;
 /// | works again | one frame for trial, then all of them, once the others sent all that it missed |
 ///
 /// The caller calls [look](Self::look) before anything else and at least at [next_look](Self::next_look), then
-/// [begin](Self::begin) for a frame and [offer](Self::offer) for each bus until none has to wait.
+/// [begin](Self::begin) for a frame and [offer](Self::offer) for each bus until none has to wait. A caller that locks its
+/// queues for one bus at a time looks with [follow](Self::follow) and [take_stuck](Self::take_stuck) instead.
 pub struct CopySender<const BUSES: usize> {
     window: CopyWindow,
     /// The frame being sent, or the last one.
     newest: Number,
-    looked: Instant,
     buses: [TxBus; BUSES],
 }
 
@@ -1207,7 +1212,6 @@ impl<const BUSES: usize> CopySender<BUSES> {
         CopySender {
             window,
             newest: 0,
-            looked: Instant::from_micros(0),
             buses: [const { TxBus::new() }; BUSES],
         }
     }
@@ -1221,34 +1225,46 @@ impl<const BUSES: usize> CopySender<BUSES> {
     #[must_use = "the frames of a stuck bus have to be cancelled"]
     #[inline(always)]
     pub fn look(&mut self, now: Instant, states: [CanQueueState; BUSES]) -> [bool; BUSES] {
-        for (bus, state) in self.buses.iter_mut().zip(states) {
-            if state.times_off != bus.times_off {
-                bus.stats.times_off = state.times_off;
-            }
-            if state.times_off != bus.times_off || !state.on_bus {
-                bus.times_off = state.times_off;
-                if bus.part != Part::Out {
-                    bus.leave(now, self.newest);
-                }
-            }
-            bus.follow(state, self.looked, now, self.window);
+        for (bus, state) in states.into_iter().enumerate() {
+            self.follow(bus, now, state);
         }
-        self.looked = now;
-        core::array::from_fn(|index| {
-            let bus = &self.buses[index];
-            let oldest = bus.sent.wrapping_add(1);
-            let is_stuck = bus.part != Part::Out
-                && states[index].waiting > 0
-                && self
-                    .others(index)
-                    .any(|(_, other)| reached(other.due, oldest));
-            if is_stuck {
-                let bus = &mut self.buses[index];
+        core::array::from_fn(|bus| states[bus].waiting > 0 && self.take_stuck(bus, now))
+    }
+
+    /// The first step of a [look](Self::look), for each bus: takes in the state of its queue at `now`. Read that and call this
+    /// without a frame queued there in between.
+    #[inline(always)]
+    pub fn follow(&mut self, bus: usize, now: Instant, state: CanQueueState) {
+        let bus = &mut self.buses[bus];
+        // another look may have come between the clock and this one
+        let now = now.max(bus.looked);
+        if state.times_off != bus.times_off {
+            bus.stats.times_off = state.times_off;
+        }
+        if state.times_off != bus.times_off || !state.on_bus {
+            bus.times_off = state.times_off;
+            if bus.part != Part::Out {
                 bus.leave(now, self.newest);
-                bus.stats.cancelled = bus.stats.cancelled.wrapping_add(1);
             }
-            is_stuck
-        })
+        }
+        bus.follow(state, now, self.window);
+    }
+
+    /// The second step of a [look](Self::look), after the first one of all buses, for each bus with waiting frames: whether it
+    /// is stuck. Cancel its waiting frames then, right away.
+    #[must_use = "the frames of a stuck bus have to be cancelled"]
+    #[inline(always)]
+    pub fn take_stuck(&mut self, bus: usize, now: Instant) -> bool {
+        let this = &self.buses[bus];
+        let oldest = this.sent.wrapping_add(1);
+        let is_stuck = this.part != Part::Out
+            && (self.others(bus)).any(|(_, other)| reached(other.due, oldest));
+        if is_stuck {
+            let bus = &mut self.buses[bus];
+            bus.leave(now, self.newest);
+            bus.stats.cancelled = bus.stats.cancelled.wrapping_add(1);
+        }
+        is_stuck
     }
 
     /// The buses but `bus`, with their indexes.

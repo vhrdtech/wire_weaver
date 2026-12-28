@@ -44,6 +44,8 @@ use crate::transport::{
 pub mod hold;
 #[cfg(feature = "redundant")]
 pub mod redundant;
+#[cfg(feature = "schedule")]
+pub mod schedule;
 #[cfg(feature = "urgent")]
 mod urgent;
 #[cfg(feature = "tx-waits")]

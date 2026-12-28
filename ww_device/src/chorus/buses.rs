@@ -211,6 +211,13 @@ pub struct TimingOn<'a, C, M: RawMutex, const BUSES: usize, W = CanFraming> {
     buses: &'a BusSyncs<M, BUSES, W>,
 }
 
+#[cfg(feature = "schedule")]
+impl<C, M: RawMutex, const BUSES: usize, W> TimingOn<'_, C, M, BUSES, W> {
+    pub(super) fn node_time(&mut self) -> &mut NodeTime<BUSES> {
+        self.time
+    }
+}
+
 impl<C, M: RawMutex, const BUSES: usize, W> sealed::Sealed for TimingOn<'_, C, M, BUSES, W> {}
 
 /// A [Chorus] with a part in the bus's time on several buses: it steers the shared clock `C`.

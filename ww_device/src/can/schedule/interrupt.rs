@@ -1,0 +1,282 @@
+//! The timer interrupt of a schedule: the hold, the slots and the release of each cycle.
+
+use core::time::Duration;
+
+use ww_chorus::schedule::Micros;
+use ww_link::can::FD_FRAME_LEN;
+
+use super::{Own, Schedule, Sending};
+use crate::can::hold::{CanHold, TxFrame};
+use crate::time::Instant;
+
+/// How much too early a step may run, in µs: two clocks that count whole µs differ by that much.
+const EARLY: i64 = 2;
+
+/// How far the shared time may go back for the cycle to go on, in µs. Its clock slews, so more than that is a jump.
+const BACK_MAX: u64 = 1_000;
+
+/// The most slots of a node.
+pub(super) const OWN_MAX: usize = 64;
+
+/// The timer of a [SlotInterrupt], one channel of a hardware timer that runs on the server's clock.
+pub trait SlotTimer {
+    /// The longest wait the timer can be set to. A 16-bit counter of µs wraps after 65 ms, and one with a longer wait
+    /// passes it more than once: take less than half of that.
+    const WAIT_MAX: Micros<u32>;
+
+    /// The time now, on the clock of the server ([Clock](crate::Clock)) and of the CAN controller's timestamps.
+    fn now(&mut self) -> Instant;
+
+    /// Raises the interrupt at `at`, in place of the time set before: at once when that is now or over. `at` is at most
+    /// [Self::WAIT_MAX] after the last [now](Self::now).
+    fn wake_at(&mut self, at: Instant);
+}
+
+/// Which clock the cycles are counted by.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+enum Line {
+    Shared,
+    /// The node's own one, as long as there is no shared time
+    Own,
+}
+
+/// Something to do in a cycle, in the order it is done.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+struct Step {
+    /// µs since the start of the cycle
+    at: u32,
+    order: u8,
+}
+
+/// The orders of the steps at one time. Those of a slot have its number added.
+mod order {
+    pub(super) const HOLD: u8 = 0;
+    pub(super) const RING: u8 = 1;
+    pub(super) const SEND: u8 = 128;
+    pub(super) const CLOSE: u8 = u8::MAX;
+}
+
+const _: () = {
+    assert!(
+        OWN_MAX <= (order::SEND - order::RING) as usize,
+        "an order for each ring"
+    );
+    assert!(
+        OWN_MAX <= (order::CLOSE - order::SEND) as usize,
+        "an order for each slot"
+    );
+};
+
+#[derive(Copy, Clone, Debug)]
+struct Cycle {
+    line: Line,
+    /// When it started, µs of its clock
+    start: u64,
+    /// The last step that was done
+    done: Option<Step>,
+    in_slots: bool,
+    is_held: bool,
+}
+
+/// The timer interrupt of a [Schedule], from [Schedule::interrupt].
+///
+/// The interrupt handler of the timer calls [on_interrupt](Self::on_interrupt), and the firmware once at the start: that
+/// sets the first wake-up.
+pub struct SlotInterrupt<C, T, const OWN: usize = { super::OWN_DEFAULT }> {
+    schedule: &'static Schedule<OWN>,
+    can: C,
+    timer: T,
+    cycle: Option<Cycle>,
+}
+
+impl<C: CanHold, T: SlotTimer, const OWN: usize> SlotInterrupt<C, T, OWN> {
+    pub(super) const fn new(schedule: &'static Schedule<OWN>, can: C, timer: T) -> Self {
+        const { assert!(T::WAIT_MAX.get() > 0, "a timer that can wait") };
+        SlotInterrupt {
+            schedule,
+            can,
+            timer,
+            cycle: None,
+        }
+    }
+
+    /// Does what is due, and sets the timer for the next step. One that comes too early or too often does no harm.
+    pub fn on_interrupt(&mut self) {
+        let now = self.timer.now();
+        let wait = self.run(now).get().min(T::WAIT_MAX.get());
+        self.timer
+            .wake_at(now + Duration::from_micros(u64::from(wait)));
+    }
+
+    /// Does what is due at `now`, and returns how long to wait for the next step.
+    fn run(&mut self, now: Instant) -> Micros<u32> {
+        let schedule = self.schedule;
+        let every = schedule.every().get();
+        let reading = schedule.clock.read(now);
+        let (line, time) = match &reading {
+            Some(reading) => (Line::Shared, reading.shared.raw()),
+            None => (Line::Own, now.as_micros()),
+        };
+        let mut cycle = match self.cycle.take() {
+            Some(cycle) if cycle.goes_on(line, time, every) => cycle,
+            broken => {
+                if let Some(cycle) = broken {
+                    self.leave(cycle);
+                }
+                Cycle::joined(line, time, every)
+            }
+        };
+        let left = loop {
+            let offset = (time as i64).wrapping_sub(cycle.start as i64);
+            let next = schedule.next_step(&cycle);
+            let at = i64::from(next.map_or(every, |step| step.at));
+            if at > offset + EARLY {
+                // below two periods and `BACK_MAX`
+                break (at - offset) as u32;
+            }
+            match next {
+                Some(step) => {
+                    self.step(&mut cycle, step, offset.max(0) as u32);
+                    cycle.done = Some(step);
+                }
+                None => {
+                    let start = cycle.start + u64::from(every);
+                    let sending = schedule.begin(start, reading.as_ref());
+                    cycle = Cycle {
+                        line,
+                        start,
+                        done: None,
+                        in_slots: sending == Sending::Slots,
+                        is_held: false,
+                    };
+                }
+            }
+        };
+        self.cycle = Some(cycle);
+        match &reading {
+            Some(reading) => reading.local_span(Micros::new(left)),
+            None => Micros::new(left),
+        }
+    }
+
+    /// Does `step` at `offset` µs after the start of `cycle`.
+    fn step(&mut self, cycle: &mut Cycle, step: Step, offset: u32) {
+        let schedule = self.schedule;
+        let is_open = offset < schedule.table.close.get();
+        match step.order {
+            order::HOLD if is_open => {
+                self.can.hold();
+                cycle.is_held = true;
+            }
+            // too late for the whole block
+            order::HOLD => schedule.skip(|_, _| true),
+            order::CLOSE => {
+                if cycle.is_held {
+                    self.can.close();
+                    self.can.release();
+                    cycle.is_held = false;
+                }
+            }
+            order if order < order::SEND => schedule.ring(usize::from(order - order::RING)),
+            // counted at the hold
+            _ if !cycle.is_held => {}
+            order => {
+                let n = usize::from(order - order::SEND);
+                if is_open {
+                    self.send(n, Micros::new(offset.saturating_sub(step.at)));
+                } else {
+                    schedule.skip(|_, own| own == n);
+                }
+            }
+        }
+    }
+
+    fn send(&mut self, n: usize, late: Micros<u32>) {
+        let mut data = [0; FD_FRAME_LEN];
+        let Some(frame) = self.schedule.fill(n, late, &mut data) else {
+            return;
+        };
+        if let Some(data) = data.get(..frame.len) {
+            self.can.send_slot(TxFrame {
+                id: frame.id,
+                data,
+                mark: None,
+            });
+        }
+    }
+
+    /// Ends a cycle that the clock jumped out of.
+    fn leave(&mut self, cycle: Cycle) {
+        self.schedule.leave();
+        if cycle.is_held {
+            self.can.release();
+            self.schedule
+                .skip(|own, n| Some(Step::of_slot(own, n)) > cycle.done);
+        }
+    }
+}
+
+impl Step {
+    const fn of_slot(own: &Own, n: usize) -> Self {
+        Step {
+            at: own.start.get(),
+            order: order::SEND + n as u8,
+        }
+    }
+}
+
+impl Cycle {
+    /// The cycle that is on at `time`. The node takes part from the next one on.
+    fn joined(line: Line, time: u64, every: u32) -> Self {
+        let offset = (time % u64::from(every)) as u32;
+        Cycle {
+            line,
+            start: time - u64::from(offset),
+            done: Some(Step {
+                at: offset,
+                order: order::CLOSE,
+            }),
+            in_slots: false,
+            is_held: false,
+        }
+    }
+
+    /// Whether `time` of `line` is in this cycle or the next one.
+    fn goes_on(&self, line: Line, time: u64, every: u32) -> bool {
+        let end = self.start + 2 * u64::from(every);
+        self.line == line && (self.start.saturating_sub(BACK_MAX)..end).contains(&time)
+    }
+}
+
+impl<const OWN: usize> Schedule<OWN> {
+    /// What to do next in `cycle`, `None` when only its end is left.
+    fn next_step(&self, cycle: &Cycle) -> Option<Step> {
+        let every = self.table.every.get();
+        let next = self.with(|state| {
+            let block = [
+                Step {
+                    at: 0,
+                    order: order::HOLD,
+                },
+                Step {
+                    at: self.table.close.get(),
+                    order: order::CLOSE,
+                },
+            ];
+            let slots = state.own.iter().flatten().enumerate();
+            let sends = slots.clone().map(|(n, own)| Step::of_slot(own, n));
+            let in_slots = block.into_iter().chain(sends);
+            let in_slots = in_slots.filter(|_| cycle.in_slots);
+            let rings = slots.filter_map(|(n, own)| {
+                let lead = self.values.get(usize::from(own.value))?.lead()?.get() % every;
+                Some(Step {
+                    at: (own.start.get() + every - lead) % every,
+                    order: order::RING + n as u8,
+                })
+            });
+            let steps = in_slots.chain(rings);
+            steps.filter(|step| Some(*step) > cycle.done).min()
+        });
+        next.flatten()
+    }
+}

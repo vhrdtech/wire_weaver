@@ -685,6 +685,84 @@ impl<
     }
 }
 
+/// A [Server] whose node has slots in the schedule of its bus, from [Server::with_schedule].
+#[cfg(feature = "schedule")]
+pub type ServerSlotted<
+    'a,
+    Tx,
+    Rx,
+    C,
+    M,
+    const N: usize,
+    Q,
+    F,
+    const GROUPS: usize,
+    const SYNCS: usize,
+    const BYTES: usize,
+    const AT: usize,
+    D,
+    T,
+    const OWN: usize,
+> = Server<
+    'a,
+    Tx,
+    Rx,
+    C,
+    M,
+    N,
+    Q,
+    crate::chorus::ChorusSlotted<'a, F, GROUPS, SYNCS, BYTES, AT, D, T, OWN>,
+>;
+
+#[cfg(feature = "schedule")]
+impl<
+    'a,
+    Tx: MessageTx + crate::chorus::SlotTx<Rx::Key>,
+    Rx: MessageRx,
+    C: Clock,
+    M: Copy,
+    const N: usize,
+    Q,
+    F: Fn() -> ww_client_server::held::SharedTime,
+    const GROUPS: usize,
+    const SYNCS: usize,
+    const BYTES: usize,
+    const AT: usize,
+    D,
+    T: crate::chorus::Time,
+> Server<'a, Tx, Rx, C, M, N, Q, Chorus<'a, F, GROUPS, SYNCS, BYTES, AT, D, T>>
+{
+    /// Sends the node's values in its slots of the bus's schedule (CBUS-23), after `with_time`: `schedule` is a `static`
+    /// of the firmware, and its timer interrupt runs beside the server. The clock of `with_time` is the
+    /// [SlotClock](crate::can::schedule::SlotClock) of `schedule`.
+    ///
+    /// It doesn't compile with a CAN driver that can't hold frames back
+    /// ([CanTx::IS_SCHEDULED](crate::can::CanTx::IS_SCHEDULED)).
+    pub fn with_schedule<const OWN: usize>(
+        self,
+        schedule: &'static crate::can::schedule::Schedule<OWN>,
+    ) -> ServerSlotted<'a, Tx, Rx, C, M, N, Q, F, GROUPS, SYNCS, BYTES, AT, D, T, OWN> {
+        const {
+            assert!(
+                Tx::IS_SCHEDULED,
+                "the CAN driver holds no frames back: slots need its `CanHold`"
+            )
+        };
+        Server {
+            link: self.link,
+            out: self.out,
+            rx: self.rx,
+            clock: self.clock,
+            scratch: self.scratch,
+            event_scratch: self.event_scratch,
+            medium: self.medium,
+            timed: self.timed,
+            bus: self.bus.with_schedule(schedule),
+            peers: self.peers,
+        }
+    }
+}
+
 #[cfg(feature = "chorus")]
 impl<
     'a,

@@ -96,6 +96,10 @@ pub(super) trait Controller {
     fn transmit(&mut self, frame: TxFrame<'_>) -> Queued<Self::Request>;
     /// Puts a frame into the buffer for the stop.
     fn transmit_stop(&mut self, frame: TxFrame<'_>) -> Queued<Self::Request>;
+    /// Requests that haven't ended, in the FIFO and in the buffer for the stop.
+    fn pending(&self) -> usize;
+    /// Cancels every request that hasn't ended.
+    fn cancel_pending(&mut self);
     /// Cancels all `requests` at once. One on the wire ends its attempt.
     fn cancel<'r>(&mut self, requests: impl Iterator<Item = &'r Self::Request>)
     where
@@ -167,7 +171,7 @@ impl<R, const FRAMES: usize> Places<R, FRAMES> {
     }
 
     /// A new step of the hold: what was refused before is told by now.
-    pub(super) fn start_step(&mut self) {
+    fn start_step(&mut self) {
         self.refusals.stop = None;
         self.refusals.frame = None;
         self.is_level_late = false;
@@ -218,9 +222,14 @@ pub(super) struct Fifo<'a, C: Controller, const FRAMES: usize, const STOP_BUFFER
     pub(super) places: &'a mut Places<C::Request, FRAMES>,
     /// The frames that are taken back now are dropped for good
     pub(super) is_dropping: bool,
+    /// Neither stopped nor bus-off when the step began. A frame queued just as the controller leaves the bus is one of
+    /// those that wait there.
+    is_on_bus: bool,
 }
 
-impl<C: Controller, const FRAMES: usize, const STOP_BUFFER: bool> Fifo<'_, C, FRAMES, STOP_BUFFER> {
+impl<'a, C: Controller, const FRAMES: usize, const STOP_BUFFER: bool>
+    Fifo<'a, C, FRAMES, STOP_BUFFER>
+{
     /// The [Place] of the buffer for the stop, behind those of the FIFO.
     const STOP: Place = {
         assert!(
@@ -231,12 +240,25 @@ impl<C: Controller, const FRAMES: usize, const STOP_BUFFER: bool> Fifo<'_, C, FR
         Place(FRAMES as u8)
     };
 
-    pub(super) fn is_on_bus(&self) -> bool {
-        self.can.as_ref().is_some_and(C::is_on_bus)
+    pub(super) const fn is_on_bus(&self) -> bool {
+        self.is_on_bus
+    }
+
+    /// Frames whose outcome isn't known, with one in the buffer for the stop.
+    fn open(&self) -> usize {
+        let stop = self.places.stop.as_ref().is_some_and(Entry::is_open);
+        self.places.open() + usize::from(stop)
     }
 
     /// Reads the outcomes that are known, and frees the places of frames that nobody asks about.
+    ///
+    /// An outcome takes 5 registers of the controller, and a register up to 40 cycles on an STM32H725. So they are read
+    /// only when fewer requests are pending than frames are open here: only this module queues frames.
     fn update(&mut self) {
+        let open = self.open();
+        if open == 0 || self.can.as_ref().is_some_and(|can| can.pending() == open) {
+            return;
+        }
         let places = self.places.fifo.iter_mut();
         for place in places.chain([&mut self.places.stop]) {
             let Some(entry) = place else {
@@ -249,8 +271,22 @@ impl<C: Controller, const FRAMES: usize, const STOP_BUFFER: bool> Fifo<'_, C, FR
         }
     }
 
+    /// The controller for one step of the hold: what ended before it is known then.
+    pub(super) fn new(can: Option<C>, places: &'a mut Places<C::Request, FRAMES>) -> Self {
+        places.start_step();
+        let is_on_bus = can.as_ref().is_some_and(C::is_on_bus);
+        let mut fifo = Fifo {
+            can,
+            places,
+            is_dropping: false,
+            is_on_bus,
+        };
+        fifo.cancel_again();
+        fifo
+    }
+
     /// Cancels the cancelled frames again that still have a request, so that no bus-off can bring one back.
-    pub(super) fn cancel_again(&mut self) {
+    fn cancel_again(&mut self) {
         self.update();
         let Some(can) = &mut self.can else {
             return;
@@ -284,6 +320,17 @@ impl<C: Controller, const FRAMES: usize, const STOP_BUFFER: bool> Fifo<'_, C, FR
             self.places.late_levels = self.places.late_levels.saturating_add(1);
         }
         is_empty
+    }
+
+    /// Whether the frame at `place` was cancelled, and its outcome isn't known.
+    fn is_cancelled(&self, place: Place) -> bool {
+        let entry = if place == Self::STOP {
+            self.places.stop.as_ref()
+        } else {
+            let entry = self.places.fifo.get(usize::from(place.0));
+            entry.and_then(Option::as_ref)
+        };
+        entry.is_some_and(|entry| entry.is_open() && entry.is_cancelled)
     }
 
     fn put(&mut self, frame: TxFrame<'_>, is_watched: bool) -> Option<Place> {
@@ -326,8 +373,7 @@ impl<C: Controller, const FRAMES: usize, const STOP_BUFFER: bool> TakeBack
 
     fn waiting(&mut self) -> usize {
         self.update();
-        let stop = self.places.stop.as_ref().is_some_and(Entry::is_open);
-        self.places.open() + usize::from(stop)
+        self.open()
     }
 
     const HAS_STOP_BUFFER: bool = STOP_BUFFER;
@@ -386,7 +432,12 @@ impl<C: Controller, const FRAMES: usize, const STOP_BUFFER: bool> TakeBack
         if requests.peek().is_none() {
             return;
         }
-        can.cancel(requests);
+        if self.places.stop.is_none() {
+            // two registers instead of 5 for each frame; the frames that were cancelled before are so again
+            can.cancel_pending();
+        } else {
+            can.cancel(requests);
+        }
         can.taken_back(self.is_dropping);
         self.places.needs_empty = true;
         let mut data = [0; DATA_LEN_MAX];
@@ -409,15 +460,18 @@ impl<C: Controller, const FRAMES: usize, const STOP_BUFFER: bool> TakeBack
         }
     }
 
+    /// Of a frame that wasn't cancelled, what the last [waiting](Self::waiting) or the start of the step saw.
     fn outcome(&mut self, place: Place) -> Option<Outcome> {
+        if self.is_cancelled(place) {
+            // it ends at once when it isn't on the wire
+            self.update();
+        }
         let slot = if place == Self::STOP {
             &mut self.places.stop
         } else {
             self.places.fifo.get_mut(usize::from(place.0))?
         };
-        let entry = slot.as_mut()?;
-        entry.refresh::<C>();
-        let outcome = entry.outcome?;
+        let outcome = slot.as_ref()?.outcome?;
         *slot = None;
         Some(outcome)
     }

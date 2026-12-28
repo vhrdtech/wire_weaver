@@ -29,6 +29,8 @@ struct Element {
     data: Vec<u8>,
     outcome: Cell<Option<Outcome>>,
     is_cancelled: Cell<bool>,
+    /// How often its registers were read.
+    reads: Cell<u32>,
 }
 
 type Request = Rc<Element>;
@@ -65,6 +67,8 @@ struct Fake {
     taken_back: Vec<bool>,
     /// Frames were cancelled, and the FIFO wasn't seen empty since.
     may_have_holes: Cell<bool>,
+    /// A change wasn't taken yet at the last look.
+    is_change_open: Cell<bool>,
 }
 
 impl Fake {
@@ -82,6 +86,7 @@ impl Fake {
             has_changed: false,
             taken_back: Vec::new(),
             may_have_holes: Cell::new(false),
+            is_change_open: Cell::new(false),
         }
     }
 
@@ -91,6 +96,7 @@ impl Fake {
             data: frame.data.to_vec(),
             outcome: Cell::new(None),
             is_cancelled: Cell::new(false),
+            reads: Cell::new(0),
         })
     }
 
@@ -163,6 +169,7 @@ impl Controller for &mut Fake {
     type Request = Request;
 
     fn is_on_bus(&self) -> bool {
+        self.is_change_open.set(self.has_changed);
         !self.is_off
     }
 
@@ -208,6 +215,15 @@ impl Controller for &mut Fake {
         Queued::Yes(element)
     }
 
+    fn pending(&self) -> usize {
+        self.stop.iter().chain(&self.fifo).count()
+    }
+
+    fn cancel_pending(&mut self) {
+        let waiting: Vec<_> = self.stop.iter().chain(&self.fifo).cloned().collect();
+        self.cancel(waiting.iter());
+    }
+
     fn cancel<'r>(&mut self, requests: impl Iterator<Item = &'r Request>) {
         for request in requests {
             if request.outcome.get().is_some() {
@@ -239,6 +255,7 @@ impl Controller for &mut Fake {
     }
 
     fn outcome(request: &Request) -> Option<Outcome> {
+        request.reads.set(request.reads.get() + 1);
         request.outcome.get()
     }
 }
@@ -786,4 +803,35 @@ fn only_lengths_of_a_frame_are_taken() {
     assert!(is_frame_len(fd, 12));
     assert!(!is_frame_len(fd, 13));
     assert!(is_frame_len(fd, 64));
+}
+
+/// Each outcome takes 5 registers, which made up most of a critical section.
+#[test]
+fn a_frame_that_waits_costs_no_look_at_its_outcome() {
+    let mut node = node(ANSWERS[0]);
+    assert!([A, B, C].iter().all(|id| node.try_send(*id)), "room");
+    node.can.start();
+    let waiting = node.can.fifo.clone();
+    for _ in 0..5 {
+        assert_eq!(node.state().waiting, 3);
+        node.on_change();
+    }
+    assert!(waiting.iter().all(|frame| frame.reads.get() == 0));
+    node.end();
+    assert_eq!(node.state().waiting, 2, "one was sent");
+    let reads: Vec<_> = waiting.iter().map(|frame| frame.reads.get()).collect();
+    assert_eq!(reads, [1, 1, 1], "all of them at the change, once");
+}
+
+/// Else a change between the look and the flag would be seen by nobody.
+#[test]
+fn the_flag_of_a_change_is_taken_before_the_look() {
+    let mut node = node(ANSWERS[0]);
+    assert!([A, B].iter().all(|id| node.try_send(*id)), "room");
+    node.can.start();
+    node.can.end(true);
+    assert_eq!(node.state().waiting, 1, "seen without the interrupt");
+    assert!(node.can.is_change_open.get(), "the interrupt is to come");
+    node.on_change();
+    assert!(!node.can.is_change_open.get(), "taken before the look");
 }

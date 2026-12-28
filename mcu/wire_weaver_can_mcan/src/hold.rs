@@ -190,13 +190,7 @@ impl<R, const FRAMES: usize, const LEN: usize, A: Age, const STOP_BUFFER: bool>
     ) -> (T, IsFreed) {
         let was_free = self.hold.is_free();
         let was_on_bus = self.is_on_bus;
-        let mut fifo = Fifo {
-            can,
-            places: &mut self.places,
-            is_dropping: false,
-        };
-        fifo.places.start_step();
-        fifo.cancel_again();
+        let mut fifo = Fifo::new(can, &mut self.places);
         self.is_on_bus = fifo.is_on_bus();
         if was_on_bus && !self.is_on_bus {
             self.times_off = self.times_off.wrapping_add(1);
@@ -225,13 +219,10 @@ impl<R, const FRAMES: usize, const LEN: usize, A: Age, const STOP_BUFFER: bool>
     }
 
     /// In the interrupt, and after the driver stopped or started the controller.
-    fn on_change<C: Controller<Request = R>>(&mut self, can: Option<C>) -> ((), IsFreed) {
-        let (has_changed, is_freed) = self.step(can, |hold, _, fifo| {
-            // taken before the look, so that a change after it comes with an interrupt of its own
-            let has_changed = fifo.can.as_mut().is_some_and(C::take_changed);
-            hold.on_change(fifo);
-            has_changed
-        });
+    fn on_change<C: Controller<Request = R>>(&mut self, mut can: Option<C>) -> ((), IsFreed) {
+        // taken before the look, so that a change after it comes with an interrupt of its own
+        let has_changed = can.as_mut().is_some_and(C::take_changed);
+        let ((), is_freed) = self.step(can, |hold, _, fifo| hold.on_change(fifo));
         if has_changed {
             self.wake();
         }
@@ -466,6 +457,14 @@ impl Controller for Port<'_> {
     #[cfg(not(feature = "h7"))]
     fn transmit_stop(&mut self, _frame: TxFrame<'_>) -> Queued<TxRequest> {
         Queued::Refused(canzone::Error::TxBufferIndexOutOfRange.into())
+    }
+
+    fn pending(&self) -> usize {
+        self.controller.tx_pending_count() as usize
+    }
+
+    fn cancel_pending(&mut self) {
+        self.controller.cancel_pending();
     }
 
     fn cancel<'r>(&mut self, requests: impl Iterator<Item = &'r TxRequest>) {

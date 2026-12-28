@@ -331,12 +331,26 @@ async fn block<F: CanForm, const STOP_BUFFER: bool>(
         rig.hold.reset();
     }
     for _ in 0..random.below(4) {
-        let number = done.passing[0];
-        rig.hold.send_slot(TxFrame {
+        let data = u64::from(done.passing[0]).to_le_bytes();
+        let frame = TxFrame {
             id: raw::<F>(SLOT_PRIORITY, 0),
-            data: &u64::from(number).to_le_bytes(),
+            data: &data,
             mark: None,
-        });
+        };
+        if random.one_in(2) {
+            rig.hold.prepare_slot(frame);
+            rig.bus.sleep(ns(random.below(250_000))).await;
+            if random.one_in(4) {
+                pass::<F, STOP_BUFFER>(rig, done, true);
+                rig.bus.sleep(ns(random.below(150_000))).await;
+            }
+            if has_resets && random.one_in(6) {
+                rig.hold.reset();
+            }
+            rig.hold.start_slot(frame);
+        } else {
+            rig.hold.send_slot(frame);
+        }
         done.passing[0] += 1;
         done.slots += 1;
         if random.one_in(3) {
@@ -997,6 +1011,131 @@ async fn a_slot_goes_after_the_frame_on_the_wire() {
     .await;
 }
 
+fn slot_frame(data: &[u8; 8]) -> TxFrame<'_> {
+    TxFrame {
+        id: raw::<CanFraming>(SLOT_PRIORITY, 0),
+        data,
+        mark: None,
+    }
+}
+
+/// The frame gets a place in the full controller as soon as there is one, and no attempt starts before the slot does.
+#[tokio::test(start_paused = true)]
+async fn a_slot_prepared_on_a_full_bus_starts_when_told() {
+    run(async {
+        let mut rig = Rig::classic(NodeConfig::default());
+        let attempts = watch(&rig.bus, 0, 0);
+        rig.start(0..3).await;
+        rig.hold.hold();
+        rig.hold.prepare_slot(slot_frame(&[9; 8]));
+        // its count would be the later one
+        assert!(!rig.say(SLOT_PRIORITY, 8));
+        rig.bus.sleep(ms(1)).await;
+        assert_eq!(attempts.lock().unwrap().len(), 1, "the frame on the wire");
+        assert_eq!(rig.node.waiting(), 0);
+        let at = rig.bus.now();
+        rig.hold.start_slot(slot_frame(&[9; 8]));
+        assert!(rig.say(SLOT_PRIORITY, 8));
+        rig.bus.sleep(ms(1)).await;
+        assert_eq!(attempts.lock().unwrap()[1].0, at);
+        rig.hold.release();
+        rig.settle().await;
+        assert_eq!(rig.frames(), [0, 9, 8, 1, 2]);
+        let slots = rig.hold.slots();
+        assert_eq!((slots.sent.get(), slots.dropped.get()), (1, 0));
+    })
+    .await;
+}
+
+/// The stop takes the place of the prepared frame in the controller. `moved` frames are moved between the stop and the
+/// start: the slot's frame is back in the controller by then, or not.
+#[tokio::test(start_paused = true)]
+async fn a_stop_between_the_preparation_and_the_start_loses_neither() {
+    run(async {
+        for moved in 0..4 {
+            for is_busy in [false, true] {
+                let mut rig = Rig::classic(NodeConfig::default());
+                rig.hold = rig.hold.clone().in_pieces();
+                let rival = is_busy.then(|| rig.rival_says(5));
+                rig.start(0..0).await;
+                rig.hold.hold();
+                rig.hold.prepare_slot(slot_frame(&[9; 8]));
+                assert!(rig.hold.go_on());
+                assert!(!rig.hold.go_on());
+                assert!(rig.stop(7));
+                for _ in 0..moved {
+                    rig.hold.go_on();
+                }
+                rig.hold.start_slot(slot_frame(&[9; 8]));
+                while rig.hold.go_on() {}
+                rig.bus.sleep(ms(1)).await;
+                rig.hold.release();
+                rig.settle().await;
+                let mut frames = rig.frames();
+                assert_eq!(frames.first() == Some(&5), is_busy);
+                frames.retain(|frame| *frame != 5);
+                if moved > 0 {
+                    assert_eq!(frames, [7, 9], "{moved}, busy: {is_busy}");
+                }
+                frames.sort_unstable();
+                assert_eq!(frames, [7, 9], "{moved}, busy: {is_busy}");
+                let slots = rig.hold.slots();
+                let counts = [slots.sent, slots.dropped, slots.stops];
+                assert_eq!(counts.map(|count| count.get()), [1, 0, 1]);
+                drop(rival);
+            }
+        }
+    })
+    .await;
+}
+
+/// A frame that was prepared and never started isn't sent, and isn't counted.
+#[tokio::test(start_paused = true)]
+async fn the_close_drops_a_prepared_slot() {
+    run(async {
+        let mut rig = Rig::classic(NodeConfig::default());
+        rig.hold.hold();
+        rig.hold.prepare_slot(slot_frame(&[9; 8]));
+        rig.hold.close();
+        rig.hold.release();
+        assert!(rig.say(SLOT_PRIORITY, 8));
+        rig.settle().await;
+        assert_eq!(rig.frames(), [8]);
+        let slots = rig.hold.slots();
+        assert_eq!((slots.sent.get(), slots.dropped.get()), (0, 0));
+    })
+    .await;
+}
+
+/// A stop comes after each frame that is moved, at the hold and at the release. It goes before all that are still kept.
+#[tokio::test(start_paused = true)]
+async fn a_stop_between_two_frames_that_are_moved_goes_first() {
+    run(async {
+        for moved in 0..4 {
+            let mut rig = Rig::classic(NodeConfig::default());
+            rig.hold = rig.hold.clone().in_pieces();
+            rig.start(0..3).await;
+            rig.hold.hold();
+            for _ in 0..moved {
+                rig.hold.go_on();
+            }
+            assert!(rig.stop(7));
+            while rig.hold.go_on() {}
+            rig.bus.sleep(ms(1)).await;
+            assert_eq!(rig.frames(), [0, 7], "{moved}");
+            rig.hold.release();
+            for _ in 0..moved {
+                rig.hold.go_on();
+            }
+            assert!(rig.stop(8));
+            while rig.hold.go_on() {}
+            rig.settle().await;
+            assert_eq!(rig.frames(), [8, 1, 2], "{moved}");
+        }
+    })
+    .await;
+}
+
 /// The bus is busy with another node's frame until the block is over. A slot that is on the wire then still counts.
 #[tokio::test(start_paused = true)]
 async fn the_close_drops_a_slot_that_still_waits() {
@@ -1249,6 +1388,43 @@ fn with_slots<const BUSES: usize>() -> (World, Vec<Rig>, SlotCan<BUSES>) {
     let crystal = Crystal::new(&world.buses[0], ms(7), 0);
     let can = RedundantCan::new(holds, crystal, WINDOW).with_slots();
     (world, rigs, can)
+}
+
+/// On one of the buses a stop takes the place of the prepared frame. The frame goes out there too, with the same
+/// identifier.
+#[tokio::test(start_paused = true)]
+async fn a_slot_that_lost_its_place_on_one_bus_keeps_its_identifier() {
+    run(async {
+        let (world, mut rigs, can) = with_slots::<2>();
+        rigs[0].hold = rigs[0].hold.clone().in_pieces();
+        let mut hold = &can;
+        hold.hold();
+        // the first count is used up
+        slot(&mut hold, 6);
+        while hold.go_on() {}
+        world.sleep(ms(1)).await;
+        hold.prepare_slot(slot_frame(&[9; 8]));
+        while hold.go_on() {}
+        assert!(rigs[0].stop(7));
+        assert!(rigs[0].hold.go_on(), "the stop");
+        hold.start_slot(slot_frame(&[9; 8]));
+        while hold.go_on() {}
+        world.sleep(ms(1)).await;
+        hold.release();
+        while hold.go_on() {}
+        world.settle().await;
+        for (rig, expected) in rigs.iter().zip([&[6, 7, 9][..], &[6, 9]]) {
+            let frames = std::iter::from_fn(|| rig.host.try_recv());
+            let frames: Vec<_> = frames
+                .map(|received| (received.frame.id().raw(), received.frame.data()[0]))
+                .collect();
+            let values: Vec<_> = frames.iter().map(|(_, value)| *value).collect();
+            assert_eq!(values, expected);
+            let slot = (raw::<CanFraming>(SLOT_PRIORITY, 1), 9);
+            assert_eq!(frames.last(), Some(&slot));
+        }
+    })
+    .await;
 }
 
 /// A sync finds no room on one bus until a slot went by, so it isn't sent there. It counts as skipped there, not as sent.

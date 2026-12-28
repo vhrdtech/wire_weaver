@@ -55,6 +55,9 @@ pub enum Buses {
     One,
     /// On several, with a `RedundantCan` over them. A bus-off drops the frames that wait, except a stop, as the other
     /// bus delivers them. Slots and stops come with their transfer count, which is the same on each bus.
+    ///
+    /// **Never without the `RedundantCan`.** A schedule also takes an array of [McanHeldTx], and that compiles, but then
+    /// nobody numbers the slots: all of them go out with count 0, and receivers drop them as repeats.
     Several,
 }
 

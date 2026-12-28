@@ -125,6 +125,7 @@ const fn level(id: u32) -> u8 {
 }
 
 /// Whether the frame `id` is a stop for a [Hold].
+#[cfg(feature = "redundant")]
 pub(super) const fn is_stop(id: u32) -> bool {
     matches!(Kind::of(id), Kind::Stop)
 }

@@ -309,7 +309,8 @@ impl<A: Age, const STOP_BUFFER: bool> Node<A, STOP_BUFFER> {
 
     fn send_stop(&mut self) -> bool {
         let id = id(7, 0);
-        let frame = frame(id, &id.to_le_bytes());
+        let data = id.to_le_bytes();
+        let frame = frame(id, &data);
         self.held.send_stop(Some(&mut self.can), frame).0
     }
 

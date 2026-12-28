@@ -299,6 +299,9 @@ check-mcu:
     # the hardware test of cancelled frames, for both boards
     @cd wire_weaver_can_mcan/hil && cargo check --locked --features b129a --target thumbv6m-none-eabi
     @cd wire_weaver_can_mcan/hil && cargo check --locked --features b135b --target thumbv7em-none-eabihf
+    # the bench of a schedule's slots, for both boards
+    @cd wire_weaver_can_mcan/hil_slots && cargo check --locked --features b129a --target thumbv6m-none-eabi
+    @cd wire_weaver_can_mcan/hil_slots && cargo check --locked --features b135b --target thumbv7em-none-eabihf
 
 # cargo check and clippy the ww_wasm workspace (nightly: wasefire-interpreter) and the wasm module example, and
 # cargo check the client of a browser page (CLT-56)

@@ -347,6 +347,8 @@ wire_weaver_tool = { layer = "runtime", workspace = "wire_weaver_tool" }
 ww_indication = { layer = "runtime", workspace = "examples_mcu/usb_stm32h725ig", no_std = true }
 wire_weaver_can_mcan = { layer = "runtime", workspace = "mcu" }
 can_mcan_hil = { layer = "runtime", workspace = "mcu/wire_weaver_can_mcan/hil", unsafe = true }
+can_mcan_hil_slots = { layer = "runtime", workspace = "mcu/wire_weaver_can_mcan/hil_slots", unsafe = true }
+can_slots_bench_api = { layer = "runtime", workspace = "mcu/wire_weaver_can_mcan/hil_slots", no_std = true }
 wire_weaver_usb_embassy = { layer = "runtime", workspace = "mcu" }
 ww_wasm = { layer = "runtime", workspace = "ww_wasm", no_std = true, unsafe = true }
 ww_ecc_flash = { layer = "runtime", workspace = "mcu", unsafe = true }

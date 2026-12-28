@@ -14,7 +14,7 @@ The feature `hold` lets a node take its waiting frames back. `McanCan::split_hel
 
 The feature `slot-timer` adds `McanSlotTimer`, the timer of a schedule. The firmware gives it a timer, a channel and the function that `with_timestamps` takes, so TIM3 can do both. The documentation of the type explains the interrupt priorities.
 
-The feature `tx-waits` helps to debug a bus. `McanCan::with_tx_waits` takes a `static` `TxWaits`, and `McanCan::tx_waits` then tells for each priority how long the frames waited before they went on the bus, which frame waited longest, and how many never went out. It needs `with_timestamps`. Without the feature the driver is the same as before.
+The feature `tx-waits` helps to debug a bus. `McanCan::with_tx_waits` takes a `static` `TxWaits`, and `McanCan::tx_waits` then tells for each priority how long the frames waited before they went on the bus, which frame waited longest, and how many never went out. It needs `with_timestamps`. While the probe is on, a schedule prepares no slot ahead, so slots start later. Without the feature the driver is the same as before.
 
 A node that must react to a stop at once takes a `StopReceiver`. A frame of priority 7 then calls a function of the firmware in an interrupt of its own, before the server gets the frame. `set_filters_with_stop` puts these frames into the second RX FIFO, `McanCan::new_with_stop` takes the receiver, and `StopReceiver::on_interrupt` belongs into the vector of interrupt line 1. A node without it has the same filters and the same code as before.
 

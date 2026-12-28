@@ -33,11 +33,13 @@ PROBE_RS_PROBE=VID:PID:SERIAL cargo b129a
 PROBE_RS_PROBE=VID:PID:SERIAL cargo b135b
 ```
 
-The bus runs at 500 kbit/s and 2 Mbit/s. Four features change the build. Use the same `fast`, `redundant` and `two_buses` on both boards:
+The bus runs at 500 kbit/s and 2 Mbit/s. Six features change the build. Use the same `fast`, `redundant` and `two_buses` on both boards:
 
 - `--features fast` runs the bus at 1 Mbit/s and 4 Mbit/s.
 - `--features redundant` puts the one bus behind a `RedundantCan`, to measure its critical sections. Frames that wait at a bus-off are dropped then, as on a node with several buses.
 - `--features two_buses` adds the second bus, and turns `redundant` on. Every slot and every stop goes out on both buses. The B129A gives the buses their time. It can't be combined with `fast`, because the wire was not tested above 2 Mbit/s.
+- `--features slot-servo` lets the start offset of the slots set itself by the timestamps of their frames. It begins with the `start_ahead` of the board. Each second, `start offset` shows the present value of each bus.
+- `--features start_ahead_0` begins with a `start_ahead` of 0. Without `slot-servo` it stays 0: the smallest distance between a frame and its slot is then the `start_ahead` for the board.
 - `--features trace` times each critical section and each handler. It takes about a sixth of the time of the STM32G0B1 at full load, so take all other numbers from a run without it.
 
 A line per topic comes each second, with the smallest and the largest value of that second. The totals with their histograms come every 10 s.
@@ -79,6 +81,8 @@ The firmware makes a short on command only. The pulse that opens the relay start
 - **Two buses:** bus-off, slots sent and received, gaps and offsets come for each bus. For both together, the first copy of each slot is compared with the table. `on no bus` counts the cycles without a copy, and `not on all` the slots that only one bus carried. `stop to function` counts from the copy that called the function. The totals show the health that `RedundantCan` gives each bus.
 - **Task of the server:** how long it handled a message, sent a value or a split message, and let the other tasks run, each with a histogram in steps of 5 ms (in the totals only). It reads no received frame meanwhile. When one of them takes longer than about 40 ms, the 8 places for slots are full.
 - **Ordinary frames:** each has a number. The receiver counts missing, repeated, and reordered ones.
+
+To check `slot-servo`, run it once with `start_ahead_0` and once without. Turn the stops off for it. The offset rises by 1 µs after 32 slots that found the bus idle, so 12 µs take about 2 s. After that, both runs must show the same `start offset`, to 1 or 2 µs. An own slot that starts before its time in the table lowers the offset at once, so that must stay rare. All buses of a board are started by the smallest of their offsets.
 
 The B135B runs at 128 MHz, slower than its product firmware. Its times in cycles of the CPU are therefore upper limits.
 

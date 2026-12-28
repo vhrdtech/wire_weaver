@@ -230,6 +230,17 @@ async fn start(out: &mut Out, before: &crate::crash::Before) {
         out.line(format_args!("the controller{on} {has} timestamps of TIM3"))
             .await;
     }
+    out.line(format_args!(
+        "the interrupt of a slot comes {} us early, its frame is started {} us early{}",
+        driver::START.wake_ahead.get(),
+        driver::START.start_ahead.get(),
+        if cfg!(feature = "slot-servo") {
+            " at first"
+        } else {
+            ""
+        }
+    ))
+    .await;
     let time = |len| frame_time::typical(true, len, RATES).get() / 1000;
     out.line(format_args!(
         "a frame of a slot takes about {} us, that of a stop {} us",
@@ -341,6 +352,8 @@ async fn each_second(out: &mut Out, second: u32, buses: &mut [OneBus; BUSES]) {
             .await;
         }
     }
+    #[cfg(feature = "slot-servo")]
+    start_offsets(out).await;
     together(out).await;
     out.line(format_args!(
         "  timer to handler {}, to driver {}, to TXBAR {}",
@@ -377,6 +390,25 @@ async fn each_second(out: &mut Out, second: u32, buses: &mut [OneBus; BUSES]) {
             count(&stream.starts)
         ))
         .await;
+    }
+}
+
+/// How long before its slot a frame is started on each bus, as the schedule found it. All buses go by the smallest.
+#[cfg(feature = "slot-servo")]
+async fn start_offsets(out: &mut Out) {
+    for bus in 0..BUSES {
+        let on = OnBus(bus);
+        match SCHEDULE.start_ahead_on(bus) {
+            Some(ahead) => {
+                let ahead = ahead.get();
+                out.line(format_args!("  start offset{on}: {ahead} us"))
+                    .await;
+            }
+            None => {
+                out.line(format_args!("  start offset{on}: no slot was stamped yet"))
+                    .await;
+            }
+        }
     }
 }
 

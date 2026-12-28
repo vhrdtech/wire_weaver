@@ -28,7 +28,7 @@ use ww_device::can::age::MaxAge;
 use ww_device::can::hold::{
     CanHold, CanStop, Hold, SLOT_PRIORITY, SlotCounts, StopCount, StopState, TxFrame,
 };
-use ww_device::can::schedule::{EachSlot, SlotInterrupt};
+use ww_device::can::schedule::{EachSlot, SlotInterrupt, SlotStart};
 use ww_device::can::{CanFilter, CanQueue, CanQueueState, CanRx, CanRxFrame, CanTx, TxStamp};
 use ww_device::{Clock, EmbassyClock, Instant};
 use ww_link::CanId;
@@ -92,6 +92,26 @@ static HAS_STAMPS: [AtomicBool; BUSES] = [const { AtomicBool::new(false) }; BUSE
 
 /// Marks from here on are slots, with the item in the low bits. A time sync has marks up to 15.
 const SLOT_MARKS: u8 = 0x80;
+
+#[cfg(feature = "slot-servo")]
+const _: () = assert!(
+    SLOT_MARKS == ww_device::can::hold::SLOT_MARKS,
+    "the schedule marks its slots as the bench does"
+);
+
+/// The stamp of the newest slot of each bus, for the schedule. The handler of line 0 takes it from the driver.
+#[cfg(feature = "slot-servo")]
+static SLOT_STARTS: [Mutex<Cell<Option<TxStamp>>>; BUSES] =
+    [const { Mutex::new(Cell::new(None)) }; BUSES];
+
+/// How long before a slot its interrupt comes, and how long before it the frame is started.
+#[cfg(not(feature = "start_ahead_0"))]
+pub const START: SlotStart = board::START;
+#[cfg(feature = "start_ahead_0")]
+pub const START: SlotStart = SlotStart {
+    start_ahead: ww_si::Micros::new(0),
+    ..board::START
+};
 
 /// The clock of the server and the count of TIM3, read together.
 fn clock_and_count() -> (Instant, u16) {
@@ -307,7 +327,7 @@ mod with_redundant {
 pub fn start_slots(can: Can, timer: NotedTimer) {
     let mut interrupt = SCHEDULE
         .interrupt(can, timer)
-        .with_start(board::START)
+        .with_start(START)
         .with_lead(board::SLOT_LEAD);
     interrupt.on_interrupt(); // sets the timer for the first time
     critical_section::with(|cs| INTERRUPT.borrow(cs).set(Some(interrupt)));
@@ -361,13 +381,7 @@ fn line_0_of(bus: usize, held: &mut Option<HeldTx>) {
             break;
         };
         if stamp.mark >= SLOT_MARKS {
-            watch::own_slot(bus, stamp.started);
-            let item = usize::from(stamp.mark - SLOT_MARKS);
-            add(&slots::OWN[bus].frames, 1);
-            let start = slots::OWN[bus].started(item, stamp.started);
-            if BUSES > 1 {
-                slots::OWN_FIRST.started(item, start);
-            }
+            own_slot(bus, stamp);
         } else {
             critical_section::with(|cs| {
                 let mut stamps = SYNC_STAMPS[bus].borrow(cs).borrow_mut();
@@ -378,6 +392,23 @@ fn line_0_of(bus: usize, held: &mut Option<HeldTx>) {
                 _ = stamps.push_back(stamp);
             });
         }
+    }
+    // the driver keeps those of slots apart then
+    #[cfg(feature = "slot-servo")]
+    if let Some(stamp) = held.take_slot_start(0) {
+        own_slot(bus, stamp);
+        critical_section::with(|cs| SLOT_STARTS[bus].borrow(cs).set(Some(stamp)));
+    }
+}
+
+/// The frame of a slot of this board started on `bus`.
+fn own_slot(bus: usize, stamp: TxStamp) {
+    watch::own_slot(bus, stamp.started);
+    let item = usize::from(stamp.mark - SLOT_MARKS);
+    add(&slots::OWN[bus].frames, 1);
+    let start = slots::OWN[bus].started(item, stamp.started);
+    if BUSES > 1 {
+        slots::OWN_FIRST.started(item, start);
     }
 }
 
@@ -497,16 +528,28 @@ impl<T: CanQueue> CanQueue for Watched<T> {
     }
 }
 
-/// The frame of a slot with a mark that tells its item, for the stamp of the controller.
+/// The frame of a slot with a mark that tells its item, for the stamp of the controller. The schedule's own mark stays: it
+/// has the number of the slot, which is that of the item, as both go by the order of `schedule!`.
 fn marked(frame: TxFrame<'_>) -> TxFrame<'_> {
     let item = slots::value_of(frame.data).map(slots::item_of);
     let mark = item.map(|item| SLOT_MARKS | item as u8);
-    TxFrame { mark, ..frame }
+    TxFrame {
+        mark: frame.mark.or(mark),
+        ..frame
+    }
 }
 
 /// The steps of the timer's interrupt, each told apart in the critical sections.
 impl<T: CanHold> CanHold for Watched<T> {
     const BUSES: usize = T::BUSES;
+    #[cfg(feature = "slot-servo")]
+    const STAMPS_SLOTS: bool = T::STAMPS_SLOTS;
+
+    /// The handler of line 0 took it from the driver.
+    #[cfg(feature = "slot-servo")]
+    fn take_slot_start(&mut self, _bus: usize) -> Option<TxStamp> {
+        critical_section::with(|cs| SLOT_STARTS[self.bus].borrow(cs).take())
+    }
 
     fn hold(&mut self) {
         in_step(Part::Hold, || self.half.hold());

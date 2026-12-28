@@ -600,6 +600,10 @@ impl<R: CanRx> CanRx for Watched<R> {
         Ok(frame)
     }
 
+    fn has_urgent(&mut self) -> bool {
+        self.half.has_urgent()
+    }
+
     fn take_rx_overflows(&mut self) -> u32 {
         let lost = self.half.take_rx_overflows();
         crate::load::add_overflows(lost);

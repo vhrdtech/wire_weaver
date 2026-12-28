@@ -8,10 +8,12 @@
 
 ### Fixes
 
+- `CopyMatcher` pairs no frames 64 counts apart and passes no old frame when one bus's queue is far behind (TR-49).
 - `CanReceiver` delivers a published stop also when its count repeats, as after a restart of the sender (TR-53).
 
 ### Features
 
+- `CopyMatcher::is_ahead`, `take_beside`, `all_read` and `CopyFrame::rank`: read buses whose queues are far apart (TR-49).
 - `CopySender::given_up`: the firmware dropped the frames that waited on a bus (CBUS-23).
 - `CopySender::dropped` and `emptied`: a frame too old to send, dropped before or after it was queued (TR-54).
 - `Majority`, a `PassRule` of `CopyMatcher`: passes a frame on once two of three copies are equal (TR-49).

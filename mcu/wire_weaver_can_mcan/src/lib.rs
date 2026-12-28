@@ -633,6 +633,10 @@ impl CanRx for McanRx<'_> {
         .await
     }
 
+    fn has_urgent(&mut self) -> bool {
+        received::has_urgent(self.can.instance)
+    }
+
     /// The frames lost since the last call, with a full queue ([McanCan::rx_lost] tells which). A full RX FIFO counts as
     /// one, since the flags (IR.RF0L and IR.RF1L, which only stops can set) don't say how many it lost.
     fn take_rx_overflows(&mut self) -> u32 {

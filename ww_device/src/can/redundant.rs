@@ -45,7 +45,7 @@ use embassy_sync::blocking_mutex::Mutex;
 use embassy_sync::blocking_mutex::raw::{CriticalSectionRawMutex, NoopRawMutex, RawMutex};
 use embassy_sync::waitqueue::WakerRegistration;
 use ww_link::can::redundant::{
-    Arrival, CameAt, CopyFrame, CopyMatcher, CopySender, FoundCopy, Offer,
+    Arrival, CameAt, CopyFrame, CopyMatcher, CopySender, FoundCopy, Offer, RANKS,
 };
 pub use ww_link::can::redundant::{
     CanBusHealth, CanTxHealth, CopyWindow, FirstCopy, GoOn, Majority, PassRule, Stop,
@@ -606,8 +606,10 @@ impl<M: RawMutex, T: CanQueue, C: Clock, const BUSES: usize, P: MaybeOwn<BUSES>,
         self.tend().await
     }
 
-    /// `frame` was read now, after one of the same bus at `last`, and came after `empty_at` unless its stamp says when.
-    fn read(&self, frame: CanRxFrame, empty_at: Instant, last: S::Came) -> Read<S> {
+    /// `frame` was read now, and came after `empty_at` unless its stamp says when. `last` has the times of the last frames
+    /// of the same bus, by [rank](CopyFrame::rank).
+    fn read(&self, frame: CanRxFrame, empty_at: Instant, last: &[S::Came; RANKS]) -> Read<S> {
+        let last = last[rank(frame.id, frame.extended)];
         let at = frame.stamp.map_or_else(
             || {
                 let now = self.clock.now();
@@ -630,6 +632,45 @@ impl<M: RawMutex, T: CanQueue, C: Clock, const BUSES: usize, P: MaybeOwn<BUSES>,
                 true => self.with(|shared| shared.slots.came(at, last)),
                 false => S::NEVER,
             },
+        }
+    }
+
+    /// Takes the frame `read` of `bus` with its bytes in `data`: whether it is to pass on. `oldest` is the time of the oldest
+    /// frame that waits.
+    fn judge<const FRAMES: usize, V: PassRule>(
+        &self,
+        copies: &mut CopyMatcher<BUSES, FRAMES, V>,
+        bus: usize,
+        read: &Read<S>,
+        data: &[u8],
+        found: FoundCopy,
+        oldest: Option<Instant>,
+    ) -> bool {
+        let (mut copy, at) = read.copy(bus, data);
+        if P::USED
+            && found.arrival() != Arrival::Repeat
+            && self.own.received(bus, &read.frame(), copy.data)
+        {
+            copy.data = &[];
+        }
+        let oldest = oldest.unwrap_or(at.earliest);
+        let arrival = copies.take_beside(&copy, at, found, oldest);
+        self.with(|shared| {
+            if !S::USED {
+                copies.update_health(&mut shared.rx);
+                return;
+            }
+            // the copies go by the time without the blocks, the health by the clock
+            let mut last_frames = shared.rx.map(|health| health.last_frame);
+            last_frames[bus] = Some(read.at.latest);
+            copies.update_health(&mut shared.rx);
+            for (health, last_frame) in shared.rx.iter_mut().zip(last_frames) {
+                health.last_frame = last_frame;
+            }
+        });
+        match arrival {
+            Arrival::First { .. } => true,
+            Arrival::Copy | Arrival::Repeat | Arrival::Late | Arrival::Waits => false,
         }
     }
 
@@ -1196,6 +1237,18 @@ struct Read<S: MaybeSlots> {
 }
 
 impl<S: MaybeSlots> Read<S> {
+    /// The frame, of `bus`, with its bytes at the start of `data`.
+    #[inline(always)]
+    fn copy<'d>(&self, bus: usize, data: &'d [u8]) -> (CopyFrame<'d>, CameAt) {
+        let copy = CopyFrame {
+            bus,
+            id: self.id,
+            extended: self.extended,
+            data: &data[..usize::from(self.len)],
+        };
+        (copy, S::came_at(self.free, self.at))
+    }
+
     fn frame(&self) -> CanRxFrame {
         CanRxFrame {
             id: self.id,
@@ -1211,38 +1264,57 @@ fn after<const BUSES: usize>(bus: usize) -> usize {
     if bus + 1 == BUSES { 0 } else { bus + 1 }
 }
 
+/// See [CopyFrame::rank].
+fn rank(id: u32, extended: bool) -> usize {
+    let frame = CopyFrame {
+        bus: 0,
+        id,
+        extended,
+        data: &[],
+    };
+    frame.rank()
+}
+
+/// What [RedundantRx] takes next.
+struct Next<S: MaybeSlots> {
+    bus: usize,
+    found: FoundCopy,
+    /// A stop or a slot that passes the frame in the slot of its bus.
+    urgent: Option<Read<S>>,
+}
+
 /// The oldest frame a bus received that was not passed on yet.
 struct Slot<const LEN: usize, S: MaybeSlots> {
     read: Option<Read<S>>,
-    /// [Read::free] of the last frame, also after that was passed on.
-    last: S::Came,
+    /// [Read::free] of the last frame of each [rank](CopyFrame::rank), also after that was passed on. A slot passes older
+    /// frames in the queue, so its time isn't one that they came after.
+    last: [S::Came; RANKS],
     data: [u8; LEN],
 }
 
 impl<const LEN: usize, S: MaybeSlots> Slot<LEN, S> {
     const EMPTY: Self = Slot {
         read: None,
-        last: S::NEVER,
+        last: [S::NEVER; RANKS],
         data: [0; LEN],
     };
 
     #[inline(always)]
     fn keep(&mut self, read: Read<S>) {
-        self.last = read.free;
+        self.note(&read);
         self.read = Some(read);
+    }
+
+    /// `read` is the last frame of its rank.
+    #[inline(always)]
+    fn note(&mut self, read: &Read<S>) {
+        self.last[rank(read.id, read.extended)] = read.free;
     }
 
     /// The frame, of `bus`.
     #[inline(always)]
     fn copy(&self, bus: usize) -> Option<(CopyFrame<'_>, CameAt)> {
-        let read = self.read.as_ref()?;
-        let copy = CopyFrame {
-            bus,
-            id: read.id,
-            extended: read.extended,
-            data: &self.data[..usize::from(read.len)],
-        };
-        Some((copy, S::came_at(read.free, read.at)))
+        Some(self.read.as_ref()?.copy(bus, &self.data))
     }
 }
 
@@ -1296,21 +1368,22 @@ where
         cx: &mut Context<'_>,
         buf: &mut [u8],
     ) -> Result<Option<CanRxFrame>, RedundantError<R::Error>> {
-        while let Some((bus, found)) = self.next(cx)? {
-            if self.can.with(|shared| shared.changes) != self.changes && self.restart() {
-                continue;
-            }
-            self.turn = after::<BUSES>(bus);
-            if let Some(frame) = self.take(bus, found, buf) {
+        while let Some(next) = self.next(cx, buf)? {
+            self.turn = after::<BUSES>(next.bus);
+            let frame = match next.urgent {
+                Some(read) => self.take_urgent(next.bus, &read, next.found, buf),
+                None => self.take(next.bus, next.found, buf),
+            };
+            if let Some(frame) = frame {
                 return Ok(Some(frame));
             }
         }
         self.empty_at = self.can.clock.now();
+        self.copies.all_read();
         Ok(None)
     }
 
-    /// Goes by the new window. True while there may be frames from before it: this dropped some, or [Self::next] did not
-    /// look at every bus, as it does when no frame is known.
+    /// Goes by the new window. True while there may be frames from before it: this dropped some.
     #[cold]
     #[inline(never)]
     fn restart(&mut self) -> bool {
@@ -1330,32 +1403,73 @@ where
         is_old
     }
 
-    /// The bus whose frame goes next: the first from `turn` on whose frame follows what was passed on, or is none to
-    /// pass on. With only frames after a gap it is the one that no other bus has a frame before. Those that brought
+    /// Reads the next frame of each bus whose slot is empty. False when no bus has one.
+    fn fill(&mut self, cx: &mut Context<'_>) -> Result<bool, RedundantError<R::Error>> {
+        let mut has_any = false;
+        for (bus, (slot, driver)) in self.slots.iter_mut().zip(&mut self.drivers).enumerate() {
+            if slot.read.is_none() {
+                let read = pin!(driver.receive(&mut slot.data)).poll(cx);
+                if let Poll::Ready(read) = read {
+                    let frame = read.map_err(|error| RedundantError::Bus { bus, error })?;
+                    slot.keep(self.can.read(frame, self.empty_at, &slot.last));
+                }
+            }
+            has_any |= slot.read.is_some();
+        }
+        Ok(has_any)
+    }
+
+    /// The frame that goes next: that of the first bus from `turn` on whose frame follows what was passed on, or is none
+    /// to pass on. With only frames after a gap it is the one that no other bus has a frame before. Those that brought
     /// nothing have nothing that could go before it.
+    ///
+    /// A bus whose frame is far ahead of another one's waits until that got there, or the frames of the bus behind would
+    /// come too late. Its stops and slots don't wait: such a frame is read into `buf`.
     fn next(
         &mut self,
         cx: &mut Context<'_>,
-    ) -> Result<Option<(usize, FoundCopy)>, RedundantError<R::Error>> {
-        let mut next: Option<(usize, FoundCopy)> = None;
+        buf: &mut [u8],
+    ) -> Result<Option<Next<S>>, RedundantError<R::Error>> {
+        loop {
+            if !self.fill(cx)? {
+                return Ok(None);
+            }
+            if self.can.with(|shared| shared.changes) == self.changes || !self.restart() {
+                break;
+            }
+        }
+        let mut oldest = [None::<Instant>; RANKS];
+        for (bus, slot) in self.slots.iter().enumerate() {
+            if let Some((copy, at)) = slot.copy(bus)
+                && let Some(oldest) = oldest.get_mut(copy.rank())
+            {
+                *oldest = Some(oldest.map_or(at.latest, |oldest| oldest.min(at.latest)));
+            }
+        }
+        let mut next: Option<Next<S>> = None;
         let mut bus = self.turn;
         for _ in 0..BUSES {
-            let slot = &mut self.slots[bus];
-            if slot.read.is_none() {
-                let read = pin!(self.drivers[bus].receive(&mut slot.data)).poll(cx);
-                if let Poll::Ready(read) = read {
-                    let frame = read.map_err(|error| RedundantError::Bus { bus, error })?;
-                    slot.keep(self.can.read(frame, self.empty_at, slot.last));
-                }
-            }
             if let Some((copy, at)) = self.slots[bus].copy(bus) {
-                let found = self.copies.find_copy(&copy, at);
-                if found.arrival() != (Arrival::First { gap: true }) {
-                    return Ok(Some((bus, found)));
-                }
-                let first = next.and_then(|(bus, _)| self.slots[bus].copy(bus));
-                if first.is_none_or(|(first, _)| copy.precedes(&first)) {
-                    next = Some((bus, found));
+                let oldest = oldest.get(copy.rank()).copied().flatten();
+                if oldest.is_some_and(|oldest| self.copies.is_ahead(at, oldest)) {
+                    if let Some(urgent) = self.next_urgent(bus, cx, buf)? {
+                        return Ok(Some(urgent));
+                    }
+                } else {
+                    let found = self.copies.find_copy(&copy, at);
+                    let this = Next {
+                        bus,
+                        found,
+                        urgent: None,
+                    };
+                    if found.arrival() != (Arrival::First { gap: true }) {
+                        return Ok(Some(this));
+                    }
+                    let first = next.as_ref().map(|next| next.bus);
+                    let first = first.and_then(|bus| self.slots[bus].copy(bus));
+                    if first.is_none_or(|(first, _)| copy.precedes(&first)) {
+                        next = Some(this);
+                    }
                 }
             }
             bus = after::<BUSES>(bus);
@@ -1363,42 +1477,66 @@ where
         Ok(next)
     }
 
+    /// The stop or the slot that `bus` has behind the frame in its slot, read into `buf`.
+    fn next_urgent(
+        &mut self,
+        bus: usize,
+        cx: &mut Context<'_>,
+        buf: &mut [u8],
+    ) -> Result<Option<Next<S>>, RedundantError<R::Error>> {
+        let driver = &mut self.drivers[bus];
+        if !driver.has_urgent() {
+            return Ok(None);
+        }
+        let read = pin!(driver.receive(buf)).poll(cx);
+        let Poll::Ready(read) = read else {
+            return Ok(None);
+        };
+        let frame = read.map_err(|error| RedundantError::Bus { bus, error })?;
+        let slot = &mut self.slots[bus];
+        let read = self.can.read(frame, self.empty_at, &slot.last);
+        slot.note(&read);
+        let (copy, at) = read.copy(bus, buf);
+        let found = self.copies.find_copy(&copy, at);
+        Ok(Some(Next {
+            bus,
+            found,
+            urgent: Some(read),
+        }))
+    }
+
     /// Takes the frame out of the slot of `bus`, and into `buf` when it is to pass on.
     fn take(&mut self, bus: usize, found: FoundCopy, buf: &mut [u8]) -> Option<CanRxFrame> {
+        let oldest = self.oldest();
         let slot = &mut self.slots[bus];
-        let (mut copy, at) = slot.copy(bus)?;
-        if P::USED
-            && found.arrival() != Arrival::Repeat
-            && let Some(read) = &slot.read
-            && self.can.own.received(bus, &read.frame(), copy.data)
-        {
-            copy.data = &[];
+        let read = slot.read.take()?;
+        let is_first = (self.can).judge(&mut self.copies, bus, &read, &slot.data, found, oldest);
+        if !is_first {
+            return None;
         }
-        let arrival = self.copies.take_found(&copy, at, found);
-        let copies = &mut self.copies;
-        let came = slot.read.as_ref().map(|read| read.at.latest);
-        self.can.with(|shared| {
-            if !S::USED {
-                copies.update_health(&mut shared.rx);
-                return;
-            }
-            // the copies go by the time without the blocks, the health by the clock
-            let mut last_frames = shared.rx.map(|health| health.last_frame);
-            last_frames[bus] = came;
-            copies.update_health(&mut shared.rx);
-            for (health, last_frame) in shared.rx.iter_mut().zip(last_frames) {
-                health.last_frame = last_frame;
-            }
-        });
-        let frame = match arrival {
-            Arrival::First { .. } => slot.read.as_ref().map(Read::frame),
-            Arrival::Copy | Arrival::Repeat | Arrival::Late | Arrival::Waits => None,
-        };
-        slot.read = None;
-        if let Some(frame) = &frame {
-            buf[..frame.len].copy_from_slice(&slot.data[..frame.len]);
-        }
-        frame
+        let frame = read.frame();
+        buf[..frame.len].copy_from_slice(&slot.data[..frame.len]);
+        Some(frame)
+    }
+
+    /// Takes the frame of `bus` that [Self::next_urgent] read into `buf`.
+    fn take_urgent(
+        &mut self,
+        bus: usize,
+        read: &Read<S>,
+        found: FoundCopy,
+        buf: &[u8],
+    ) -> Option<CanRxFrame> {
+        let oldest = self.oldest();
+        let is_first = (self.can).judge(&mut self.copies, bus, read, buf, found, oldest);
+        is_first.then(|| read.frame())
+    }
+
+    /// When the oldest of the frames in the slots came.
+    fn oldest(&self) -> Option<Instant> {
+        let each = self.slots.iter().enumerate();
+        let each = each.filter_map(|(bus, slot)| Some(slot.copy(bus)?.1.earliest));
+        each.min()
     }
 
     /// Waits for a frame of any bus, with all slots empty. Takes frames back meanwhile.
@@ -1420,7 +1558,7 @@ where
         self.empty_at = can.clock.now();
         let frame = read.map_err(|error| RedundantError::Bus { bus, error })?;
         let slot = &mut self.slots[bus];
-        slot.keep(can.read(frame, self.empty_at, slot.last));
+        slot.keep(can.read(frame, self.empty_at, &slot.last));
         Ok(())
     }
 }

@@ -25,6 +25,7 @@
 
 ### Fixed
 
+- A node on several buses loses and repeats no message when one receive queue is far behind another (TR-49).
 - A prepared slot no longer passes a second stop or an earlier slot while a stop is on the wire (TR-51).
 - A node on several buses asks its drivers about a stop only while one may wait: shorter critical sections (TR-53).
 - A time sync that a slot passed on one of several buses counts as skipped there, not as sent (CBUS-23).
@@ -39,6 +40,7 @@
 
 ### Features
 
+- `CanRx::has_urgent`: a stop or slot passes a frame that waits for another bus; the default is false (TR-49).
 - `SlotInterrupt::with_start`: the interrupt comes ahead of a slot and waits, so the frame starts on time (CBUS-23).
 - `can::waits::TxWaits::taken_back`: a frame that goes back to the controller later isn't counted as never sent (TR-50).
 - `CanHold::prepare_slot` and `start_slot`: a driver has the frame before its slot; the default sends as before (TR-51).

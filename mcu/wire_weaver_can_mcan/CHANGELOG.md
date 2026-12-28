@@ -13,6 +13,7 @@
 
 ### Features
 
+- `McanRx` has `has_urgent`: with several buses a stop or slot passes a frame that waits for another bus (TR-49).
 - A new slot value or time sync replaces the oldest one when the urgent places of `RxQueue` are full (TR-45).
 - With a hold, received frames no longer wake a waiting sender, which saves time on an STM32G0 (TR-51).
 - `RxQueue` keeps 8 more places for slots and the time sync, which the server gets first; `URGENT` changes it (CBUS-23).

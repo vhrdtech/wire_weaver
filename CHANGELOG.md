@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- **Breaking:** drivers with `can::hold::Hold` call `go_on` until it says false, and implement `read` and `forget` (TR-51). See `ww_device`.
 - The start of CAN slots can set itself by the controller's timestamps (CBUS-23). See `ww_device`, `wire_weaver_can_mcan`.
 - A node on several CAN buses loses no frame when one receive queue is far behind (TR-49). See `ww_device`, `ww_link`.
 - `ww bus schedule` shows a bus's cycle and each node's slot counts (CBUS-23). See `wire_weaver_cli`, `ww_chorus_api`.

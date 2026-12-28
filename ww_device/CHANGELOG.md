@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Breaking
+
+- `can::hold::Hold` moves one frame for each call of `go_on`: call it until it says false (TR-51).
+- `TakeBack::take_back` hands out no data: drivers implement `read`, `forget` and the `Taken` argument (TR-51).
+- `CanHold::drop_held` asks about one frame for each call: repeat it until it says false (TR-51).
+- `Hold::next_old` replaces `Hold::drop_old`: it only tells the time, and `go_on` drops the values (TR-54).
+
 ### Changed
 
 - Old and new nodes share a bus: no message changed. A node without the schedule may send during the slots (CBUS-23).
@@ -11,9 +18,6 @@
 - A slot is requested on every bus before the bookkeeping of any: the second bus starts sooner after the first (CBUS-23).
 - `SlotStats::late` goes by the start on each bus; `Schedule::late_on` counts the late frames of each (CBUS-23).
 - `can::schedule` no longer divides in the slot interrupt, nor `can::age` for each value: slow on a Cortex-M0+ (CBUS-23).
-- `can::hold::Hold` moves one frame for each call of `go_on`; its other calls and `TakeBack::take_back` copy none (TR-51).
-- `CanHold::drop_held` asks about one frame for each call and says whether there was one (TR-51).
-- `Hold::next_old` replaces `Hold::drop_old`: it only tells the time, and `go_on` drops the values (TR-54).
 - The interrupt of a schedule prepares each frame 300 µs ahead and starts it at the slot: `SlotInterrupt::with_lead` (CBUS-23).
 - `Slot::before` counts from that preparation: a value set after it goes out in the next cycle (CBUS-23).
 - `RedundantCan` locks its drivers for one bus at a time when it sends: shorter critical sections (TR-49, TR-51).

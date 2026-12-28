@@ -55,6 +55,132 @@ pub const ITEMS_MAX: usize = 255;
 /// // the hold, then a slot of 241 µs for each node
 /// assert_eq!(TABLE.slots[1].start, Micros::new(472 + 241));
 /// ```
+///
+/// A plan that [Plan::check] refuses does not compile in a `const`. Twelve slots of 241 µs, the hold and the reserve
+/// need 3816 µs, so this one is refused:
+///
+/// ```compile_fail,E0080
+/// use ww_can_schedule::{BitRate, BitRates, Plan, ScheduledItem, GroupIndex, ResourceId, Slot};
+/// use exact_units::{Bytes, Micros};
+/// use ww_version::GlobalTypeId;
+///
+/// const ITEM: ScheduledItem<'static> = ScheduledItem {
+///     trait_gid: GlobalTypeId::new(517),
+///     path: &[ResourceId(1)],
+///     message_len: Bytes::new(7),
+///     keep: false,
+///     first_group: GroupIndex::new(0),
+///     groups: 4,
+///     members: 3,
+/// };
+/// const PLAN: Plan<'static> = Plan {
+///     every: Micros::new(3_800),
+///     at_least: BitRates { nominal: BitRate::new(500_000), data: Some(BitRate::new(2_000_000)) },
+///     items: &[ITEM],
+/// };
+/// const SLOTS: [Slot; PLAN.slots_len()] = PLAN.slots();
+/// assert_eq!(SLOTS.len(), 12);
+/// ```
+///
+/// A period above 1 s:
+///
+/// ```compile_fail,E0080
+/// use ww_can_schedule::{BitRate, BitRates, Plan, ScheduledItem, GroupIndex, ResourceId, Slot};
+/// use exact_units::{Bytes, Micros};
+/// use ww_version::GlobalTypeId;
+///
+/// const ITEM: ScheduledItem<'static> = ScheduledItem {
+///     trait_gid: GlobalTypeId::new(517),
+///     path: &[ResourceId(1)],
+///     message_len: Bytes::new(7),
+///     keep: false,
+///     first_group: GroupIndex::new(0),
+///     groups: 4,
+///     members: 3,
+/// };
+/// const PLAN: Plan<'static> = Plan {
+///     every: Micros::new(1_000_001),
+///     at_least: BitRates { nominal: BitRate::new(500_000), data: Some(BitRate::new(2_000_000)) },
+///     items: &[ITEM],
+/// };
+/// const SLOTS: [Slot; PLAN.slots_len()] = PLAN.slots();
+/// assert_eq!(SLOTS.len(), 12);
+/// ```
+///
+/// A value that needs two frames:
+///
+/// ```compile_fail,E0080
+/// use ww_can_schedule::{BitRate, BitRates, Plan, ScheduledItem, GroupIndex, ResourceId, Slot};
+/// use exact_units::{Bytes, Micros};
+/// use ww_version::GlobalTypeId;
+///
+/// const ITEM: ScheduledItem<'static> = ScheduledItem {
+///     trait_gid: GlobalTypeId::new(517),
+///     path: &[ResourceId(1)],
+///     message_len: Bytes::new(63),
+///     keep: false,
+///     first_group: GroupIndex::new(0),
+///     groups: 4,
+///     members: 3,
+/// };
+/// const PLAN: Plan<'static> = Plan {
+///     every: Micros::new(10_000),
+///     at_least: BitRates { nominal: BitRate::new(500_000), data: Some(BitRate::new(2_000_000)) },
+///     items: &[ITEM],
+/// };
+/// const SLOTS: [Slot; PLAN.slots_len()] = PLAN.slots();
+/// assert_eq!(SLOTS.len(), 12);
+/// ```
+///
+/// An item that is listed twice:
+///
+/// ```compile_fail,E0080
+/// use ww_can_schedule::{BitRate, BitRates, Plan, ScheduledItem, GroupIndex, ResourceId, Slot};
+/// use exact_units::{Bytes, Micros};
+/// use ww_version::GlobalTypeId;
+///
+/// const ITEM: ScheduledItem<'static> = ScheduledItem {
+///     trait_gid: GlobalTypeId::new(517),
+///     path: &[ResourceId(1)],
+///     message_len: Bytes::new(7),
+///     keep: false,
+///     first_group: GroupIndex::new(0),
+///     groups: 4,
+///     members: 3,
+/// };
+/// const PLAN: Plan<'static> = Plan {
+///     every: Micros::new(10_000),
+///     at_least: BitRates { nominal: BitRate::new(500_000), data: Some(BitRate::new(2_000_000)) },
+///     items: &[ITEM, ITEM],
+/// };
+/// const SLOTS: [Slot; PLAN.slots_len()] = PLAN.slots();
+/// assert_eq!(SLOTS.len(), 12);
+/// ```
+///
+/// The same lines with a plan that fits compile:
+///
+/// ```
+/// use ww_can_schedule::{BitRate, BitRates, Plan, ScheduledItem, GroupIndex, ResourceId, Slot};
+/// use exact_units::{Bytes, Micros};
+/// use ww_version::GlobalTypeId;
+///
+/// const ITEM: ScheduledItem<'static> = ScheduledItem {
+///     trait_gid: GlobalTypeId::new(517),
+///     path: &[ResourceId(1)],
+///     message_len: Bytes::new(7),
+///     keep: false,
+///     first_group: GroupIndex::new(0),
+///     groups: 4,
+///     members: 3,
+/// };
+/// const PLAN: Plan<'static> = Plan {
+///     every: Micros::new(10_000),
+///     at_least: BitRates { nominal: BitRate::new(500_000), data: Some(BitRate::new(2_000_000)) },
+///     items: &[ITEM],
+/// };
+/// const SLOTS: [Slot; PLAN.slots_len()] = PLAN.slots();
+/// assert_eq!(SLOTS.len(), 12);
+/// ```
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Plan<'t> {
     /// The length of a cycle, [PERIOD_MIN] to [PERIOD_MAX].

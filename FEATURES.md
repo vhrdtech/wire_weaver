@@ -2098,8 +2098,10 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
 - 🚧 **CBUS-23 Time-triggered schedule** — `schedule!` in a bus API gives each group member a slot for its values in a
   cycle of the shared clock. `ww_can_schedule` (const table, checks, hash, `frame_time`), `Server::CHORUS_SCHEDULE`;
   tests there, `tests/chorus` (`table`), `wire_weaver_evolution` (`tests::bus`). `ww_device` (feature `schedule`) sends by
-  the table from a timer interrupt; tests: `tests/redundant_can` (`schedule`), on the simulated bus. Missing: a driver for
-  a real timer, slots on redundant buses, loading a table at run time. [Docs](docs/api/chorus.md#a-schedule-of-slots).
+  the table from a timer interrupt, on one bus or on all buses of a `RedundantCan` (`with_slots`), and counts what became
+  of each slot (`Schedule::new_counting`); tests: `tests/redundant_can` (`schedule`), on the simulated bus with one to three
+  buses. Limit: on redundant buses a receiver without the schedule may take a copy that a block held back for a new frame.
+  Missing: a driver for a real timer, loading a table at run time. [Docs](docs/api/chorus.md#a-schedule-of-slots).
 
 ## Introspection (`ww_self`, `INT`)
 

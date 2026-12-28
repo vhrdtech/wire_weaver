@@ -1,9 +1,10 @@
 //! The bus and the task that moves the clock for it.
 
 use std::fmt::Write;
+use std::future::poll_fn;
 use std::pin::pin;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
-use std::task::{Context, Waker};
+use std::task::{Context, Poll, Waker};
 use std::time::Duration;
 
 use tokio::sync::Notify;
@@ -11,17 +12,17 @@ use tokio::time::Instant;
 
 use crate::fault::{Attempt, Fault};
 use crate::log::LogEntry;
-use crate::medium::Medium;
+use crate::medium::{AlarmKey, Medium};
 use crate::node::{Node, NodeConfig, NodeKey};
 use crate::timing::BitRate;
 
 /// Decides what goes wrong with a transmission
 pub(crate) type FaultHook = Box<dyn FnMut(&Attempt<'_>) -> Option<Fault> + Send>;
 
-/// How often the bus lets every other task run before it goes on. A task that yields runs again once no other task
-/// is ready, or after tokio's 61 polls, so the tasks woken by a frame, and those they wake in turn, are all done with
-/// it when the clock moves.
-const SETTLE_YIELDS: usize = 8;
+/// How often the bus lets every other task run before it goes on, after something that they can see. A task that yields
+/// runs again once no other task is ready, or after tokio's 61 polls, so the tasks woken by a frame, and those they wake
+/// in turn, are all done with it when the clock moves.
+const SETTLE_YIELDS: usize = 4;
 /// Tokio's timers fire on whole milliseconds, so the clock stops at each one for them
 const TIMER_TICK: Duration = Duration::from_millis(1);
 
@@ -77,7 +78,7 @@ pub(crate) struct Shared {
     made_at: Instant,
     /// The buses that share its driver
     group: Arc<Group>,
-    /// Woken after every step of the bus and every change of a node
+    /// Woken when the bus may have become idle: after each step that others see, and with every change of a node
     changed: Notify,
 }
 
@@ -166,7 +167,9 @@ impl Shared {
     fn step(&self, due: Duration, made_at: Instant) -> Next {
         let now = made_at.elapsed();
         if due <= now {
-            self.read(|medium| medium.process(due));
+            if !self.read(|medium| medium.process(due)) {
+                return Next::Step;
+            }
             self.changed.notify_waiters();
             return Next::Settle;
         }
@@ -175,38 +178,47 @@ impl Shared {
         }
         let into_tick = now.as_nanos() % TIMER_TICK.as_nanos();
         let tick = TIMER_TICK - Duration::from_nanos(into_tick as u64);
-        Next::Pass(tick.min(due - now))
+        match due - now {
+            // no timer of tokio's fires in the middle of a tick
+            left if left < tick => Next::Pass(left),
+            _ => Next::Tick(tick),
+        }
     }
 }
 
 /// What the driver waits for
 enum Next {
+    /// Nothing: no other task sees what happened
+    Step,
     /// The other tasks see what happened
     Settle,
-    /// This much time
+    /// This much time, with nothing in it for the other tasks
     Pass(Duration),
+    /// This much time, to a tick of tokio's timers
+    Tick(Duration),
     /// Nothing happens on the bus until then: tokio moves the clock, from one timer of the test to the next
     Quiet(Instant),
     /// A node does something
     Change,
 }
 
-/// A time the driver stops at, for as long as this lives
+/// A time the driver stops at and wakes one task, for as long as this lives
 struct Alarm<'a> {
     shared: &'a Shared,
-    at: Duration,
+    key: AlarmKey,
 }
 
 impl<'a> Alarm<'a> {
-    fn set(shared: &'a Shared, at: Duration) -> Self {
-        shared.change(|medium, _| medium.set_alarm(at));
-        Self { shared, at }
+    fn set(shared: &'a Shared, at: Duration, waker: &Waker) -> Self {
+        let key = shared.read(|medium| medium.set_alarm(at, waker));
+        shared.group.wake.notify_one();
+        Self { shared, key }
     }
 }
 
 impl Drop for Alarm<'_> {
     fn drop(&mut self) {
-        self.shared.lock_to_drop().clear_alarm(self.at);
+        self.shared.lock_to_drop().clear_alarm(self.key);
     }
 }
 
@@ -227,16 +239,22 @@ impl Drop for WakeOnPanic {
 
 async fn drive(group: Arc<Group>) {
     let _wake_on_panic = WakeOnPanic(Arc::downgrade(&group));
+    let mut is_settled = false;
     loop {
-        for _ in 0..SETTLE_YIELDS {
-            tokio::task::yield_now().await;
+        if !is_settled {
+            for _ in 0..SETTLE_YIELDS {
+                tokio::task::yield_now().await;
+            }
+            // the step below sees every change so far
+            pin!(group.wake.notified()).enable();
         }
         let Some(next) = group.step() else {
             return;
         };
+        is_settled = matches!(next, Next::Step | Next::Pass(_));
         match next {
-            Next::Settle => {}
-            Next::Pass(time) => tokio::time::advance(time).await,
+            Next::Step | Next::Settle => {}
+            Next::Pass(time) | Next::Tick(time) => tokio::time::advance(time).await,
             Next::Quiet(until) => tokio::select! {
                 () = tokio::time::sleep_until(until) => {}
                 () = group.wake.notified() => {}
@@ -299,15 +317,21 @@ impl Bus {
     /// Waits for `duration` to the nanosecond, where tokio's own timers wait for a whole millisecond. A test gets to a
     /// point in the middle of a frame with it.
     pub async fn sleep(&self, duration: Duration) {
-        let alarm = Alarm::set(&self.shared, self.now() + duration);
-        loop {
-            let mut changed = pin!(self.shared.changed.notified());
-            changed.as_mut().enable();
-            if self.now() >= alarm.at {
-                return;
+        let at = self.now() + duration;
+        let mut alarm = None;
+        poll_fn(|cx| {
+            if self.now() >= at {
+                return Poll::Ready(());
             }
-            changed.await;
-        }
+            match &alarm {
+                Some(Alarm { key, .. }) => {
+                    (self.shared).read(|medium| medium.set_waker(*key, cx.waker()))
+                }
+                None => alarm = Some(Alarm::set(&self.shared, at, cx.waker())),
+            }
+            Poll::Pending
+        })
+        .await;
     }
 
     /// Puts `fault` on the next transmission, or after the faults already waiting for one.

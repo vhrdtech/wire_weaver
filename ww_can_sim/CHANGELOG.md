@@ -4,6 +4,8 @@
 
 ### Fixes
 
+- `Bus::sleep` wakes only at its time, not with every event on the bus: tests take a third of the CPU time (TR-29).
+- Tasks that sleep until the same time wake in the order they began to (TR-29).
 - `HoldDriver` with a maximum age drops a value on time on a bus that was down before it was queued (TR-54).
 - A frame cancelled on the wire no longer goes out after a bus-off that interrupts it (TR-51).
 - A quiet bus no longer steps the clock through every millisecond: long waits in tests pass at once (TR-29).

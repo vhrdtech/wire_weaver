@@ -8,6 +8,7 @@ mod layout;
 mod mailboxes;
 mod packed;
 mod power;
+mod sleep;
 mod stamps;
 mod traffic;
 

@@ -1,0 +1,346 @@
+//! The receive queues of the buses hold frames of very different times, as after a bus was away while the server was slow.
+
+use std::cell::{Cell, RefCell};
+use std::collections::VecDeque;
+use std::convert::Infallible;
+use std::future::{Future, pending};
+use std::pin::pin;
+use std::rc::Rc;
+use std::task::{Context, Poll, Waker};
+
+use wire_weaver::Priority;
+use wire_weaver::lifecycle::Instant;
+use ww_device::Clock;
+use ww_device::can::hold::{CanHold, SlotCounts, TxFrame};
+use ww_device::can::mutex::NoopRawMutex;
+use ww_device::can::redundant::{Majority, RedundantCan, Stop};
+use ww_device::can::{CanQueue, CanQueueState, CanRx, CanRxFrame, CanTx};
+use ww_framer::can::CanHeadBits;
+use ww_link::CanFraming;
+use ww_link::can::{ALL, CanNodeId, CanTransmitter};
+
+use crate::station::WINDOW;
+
+/// Between two frames, µs.
+const EVERY: u64 = 200;
+const SLOT: Priority = Priority::saturating(6);
+/// The first byte of a slot, above the numbers of the others.
+const SLOT_BYTE: u8 = 200;
+
+/// Long after all frames came.
+struct Late;
+
+impl Clock for Late {
+    fn now(&self) -> Instant {
+        Instant::from_micros(1_000_000)
+    }
+
+    async fn wait_until(&self, _at: Instant) {
+        pending().await
+    }
+}
+
+/// Shows the time that a test sets, µs.
+#[derive(Clone)]
+struct ByHand(Rc<Cell<u64>>);
+
+impl Clock for ByHand {
+    fn now(&self) -> Instant {
+        Instant::from_micros(self.0.get())
+    }
+
+    async fn wait_until(&self, _at: Instant) {
+        pending().await
+    }
+}
+
+/// Sends nothing.
+struct NoTx;
+
+impl CanHold for NoTx {
+    fn hold(&mut self) {}
+
+    fn drop_held(&mut self, _is: impl FnMut(TxFrame<'_>) -> bool) -> bool {
+        false
+    }
+
+    fn send_slot(&mut self, _frame: TxFrame<'_>) {}
+
+    fn close(&mut self) {}
+
+    fn release(&mut self) {}
+
+    fn is_held(&mut self) -> bool {
+        false
+    }
+
+    fn slots(&mut self, _bus: usize) -> SlotCounts {
+        SlotCounts::default()
+    }
+}
+
+impl CanTx for NoTx {
+    type Error = Infallible;
+
+    async fn send(&mut self, _id: u32, _data: &[u8], _mark: Option<u8>) -> Result<(), Infallible> {
+        Ok(())
+    }
+}
+
+impl CanQueue for NoTx {
+    fn try_send(&mut self, _: u32, _: &[u8], _: Option<u8>) -> Result<bool, Infallible> {
+        Ok(true)
+    }
+
+    fn state(&mut self) -> CanQueueState {
+        CanQueueState {
+            waiting: 0,
+            on_bus: true,
+            times_off: 0,
+        }
+    }
+
+    fn cancel_waiting(&mut self) {}
+
+    fn wake_on_change(&mut self, _waker: &Waker) {}
+}
+
+#[derive(Copy, Clone)]
+struct Frame {
+    id: u32,
+    byte: u8,
+    at: u64,
+}
+
+/// A receive queue that hands out slots before the others.
+#[derive(Clone, Default)]
+struct Queue {
+    slots: Rc<RefCell<VecDeque<Frame>>>,
+    others: Rc<RefCell<VecDeque<Frame>>>,
+    is_stamped: bool,
+}
+
+impl Queue {
+    fn of(frames: &[Frame]) -> Self {
+        Queue {
+            others: Rc::new(RefCell::new(frames.iter().copied().collect())),
+            is_stamped: true,
+            ..Queue::default()
+        }
+    }
+}
+
+impl CanRx for Queue {
+    type Error = Infallible;
+
+    async fn receive(&mut self, buf: &mut [u8]) -> Result<CanRxFrame, Infallible> {
+        let slot = self.slots.borrow_mut().pop_front();
+        let Some(frame) = slot.or_else(|| self.others.borrow_mut().pop_front()) else {
+            return pending().await;
+        };
+        buf[0] = frame.byte;
+        Ok(CanRxFrame {
+            id: frame.id,
+            extended: true,
+            len: 1,
+            stamp: self.is_stamped.then(|| Instant::from_micros(frame.at)),
+        })
+    }
+
+    fn has_urgent(&mut self) -> bool {
+        !self.slots.borrow().is_empty()
+    }
+
+    fn take_rx_overflows(&mut self) -> u32 {
+        0
+    }
+}
+
+/// `count` frames of node 2, whose priority changes each 50 frames.
+fn frames(link: &mut CanTransmitter<CanFraming>, count: u8) -> Vec<Frame> {
+    let frame = |byte: u8| Frame {
+        id: id(
+            link,
+            if byte / 50 % 2 == 0 {
+                Priority::NORMAL
+            } else {
+                Priority::URGENT
+            },
+        ),
+        byte,
+        at: 1000 + u64::from(byte) * EVERY,
+    };
+    (0..count).map(frame).collect()
+}
+
+fn id(link: &mut CanTransmitter<CanFraming>, priority: Priority) -> u32 {
+    link.next_id(ALL, CanHeadBits::default(), priority).to_raw()
+}
+
+fn link() -> CanTransmitter<CanFraming> {
+    CanTransmitter::new(CanNodeId::new(2).unwrap())
+}
+
+/// The bytes of all frames that are passed on until every queue is empty.
+fn all_of(rx: &mut impl CanRx<Error: std::fmt::Debug>, mut each: impl FnMut(u8)) -> Vec<u8> {
+    let mut cx = Context::from_waker(Waker::noop());
+    let mut got = Vec::new();
+    let mut buf = [0; 8];
+    loop {
+        let read = pin!(rx.receive(&mut buf)).poll(&mut cx);
+        let Poll::Ready(read) = read else {
+            return got;
+        };
+        read.expect("no driver fails");
+        got.push(buf[0]);
+        each(buf[0]);
+    }
+}
+
+fn can<const BUSES: usize>() -> RedundantCan<NoopRawMutex, NoTx, Late, BUSES> {
+    RedundantCan::new([(); BUSES].map(|()| NoTx), Late, WINDOW)
+}
+
+#[test]
+fn a_queue_64_frames_behind_loses_and_repeats_nothing() {
+    let all = frames(&mut link(), 190);
+    let expected: Vec<u8> = (0..190).collect();
+    for ahead in [64, 100] {
+        let queues = || [Queue::of(&all[ahead..]), Queue::of(&all)];
+        for is_swapped in [false, true] {
+            let mut queues = queues();
+            if is_swapped {
+                queues.reverse();
+            }
+            let can = can::<2>();
+            let (_tx, mut rx) = can.split::<_, 63, 8>(queues);
+            assert_eq!(all_of(&mut rx, |_| {}), expected, "{ahead} {is_swapped}");
+            let health = can.health();
+            assert!(
+                health
+                    .iter()
+                    .all(|bus| bus.rx.differing == 0 && bus.rx.late == 0)
+            );
+        }
+    }
+}
+
+/// Each bus misses frames that the other one has.
+#[test]
+fn frames_that_only_the_bus_behind_has_pass_too() {
+    let all = frames(&mut link(), 190);
+    let without = |from: usize, missed: u8| {
+        let frames = all[from..].iter().copied();
+        let frames: Vec<_> = frames.filter(|frame| frame.byte % 7 != missed).collect();
+        Queue::of(&frames)
+    };
+    let can = can::<2>();
+    let (_tx, mut rx) = can.split::<_, 63, 8>([without(64, 2), without(0, 5)]);
+    let got = all_of(&mut rx, |_| {});
+    // up to there one bus is alone
+    let expected: Vec<u8> = (0..190).filter(|n| *n >= 64 || n % 7 != 5).collect();
+    // only frames of one priority have an order
+    for is_urgent in [false, true] {
+        let of = |all: &[u8]| -> Vec<u8> {
+            let all = all.iter().copied();
+            all.filter(|n| (n / 50 % 2 == 1) == is_urgent).collect()
+        };
+        assert_eq!(of(&got), of(&expected), "{is_urgent}");
+    }
+}
+
+#[test]
+fn a_vote_waits_for_the_bus_behind() {
+    let all = frames(&mut link(), 190);
+    let queues = [&all[64..], &all[..], &all[..]].map(Queue::of);
+    let can = can::<3>();
+    let (_tx, mut rx) = can.split_voting::<Majority<Stop>, _, 63, 8>(queues);
+    assert_eq!(all_of(&mut rx, |_| {}), (0..190).collect::<Vec<_>>());
+    assert!(can.health().iter().all(|bus| bus.rx.differing == 0));
+}
+
+/// The bus ahead waits for the other one with its ordinary frames, but not with a slot that comes meanwhile.
+#[test]
+fn a_slot_passes_on_the_bus_that_waits() {
+    let mut link = link();
+    let all = frames(&mut link, 190);
+    let slot = Frame {
+        id: id(&mut link, SLOT),
+        byte: SLOT_BYTE,
+        at: 1000 + 190 * EVERY,
+    };
+    let ahead = Queue::of(&all[100..]);
+    let slots = ahead.slots.clone();
+    let can = can::<2>();
+    let (_tx, mut rx) = can.split::<_, 63, 8>([ahead, Queue::of(&all)]);
+    let got = all_of(&mut rx, |byte| {
+        if byte == 10 {
+            slots.borrow_mut().push_back(slot);
+        }
+    });
+    let at = got.iter().position(|byte| *byte == SLOT_BYTE);
+    assert!(at.is_some_and(|at| at <= 13), "{got:?}");
+    let others: Vec<u8> = got.into_iter().filter(|byte| *byte != SLOT_BYTE).collect();
+    assert_eq!(others, (0..190).collect::<Vec<_>>());
+}
+
+/// Without timestamps the queues hold up to 31 frames.
+#[test]
+fn queues_without_timestamps_work_as_before() {
+    let all = frames(&mut link(), 30);
+    for stamped in [[false, false], [true, false], [false, true]] {
+        let can = can::<2>();
+        let queues = stamped.map(|is_stamped| Queue {
+            is_stamped,
+            ..Queue::of(&all)
+        });
+        let (_tx, mut rx) = can.split::<_, 63, 8>(queues);
+        let got = all_of(&mut rx, |_| {});
+        assert_eq!(got, (0..30).collect::<Vec<_>>(), "{stamped:?}");
+    }
+}
+
+/// The server was away for more blocks than are remembered. Then a slot passes the ordinary frames from before them, whose
+/// time without the blocks is a guess.
+#[test]
+fn a_slot_makes_no_frame_late_after_many_blocks() {
+    let now = Rc::new(Cell::new(0));
+    let can = RedundantCan::<NoopRawMutex, _, _, 2>::new(
+        [(); 2].map(|()| NoTx),
+        ByHand(now.clone()),
+        WINDOW,
+    )
+    .with_slots();
+    let mut link = link();
+    let mut all = Vec::new();
+    for cycle in 0..12 {
+        let start = cycle * 10_000;
+        now.set(start);
+        (&can).block_starts();
+        now.set(start + 4500);
+        (&can).block_ends();
+        for n in 0..5 {
+            all.push(Frame {
+                id: id(&mut link, Priority::NORMAL),
+                byte: all.len() as u8,
+                at: start + 5000 + n * 1000,
+            });
+        }
+    }
+    let slot = Frame {
+        id: id(&mut link, SLOT),
+        byte: SLOT_BYTE,
+        at: 111_000,
+    };
+    now.set(120_000);
+    let queues = [(); 2].map(|()| {
+        let queue = Queue::of(&all);
+        queue.slots.borrow_mut().push_back(slot);
+        queue
+    });
+    let (_tx, mut rx) = can.split::<_, 63, 8>(queues);
+    let got = all_of(&mut rx, |_| {});
+    let expected: Vec<u8> = std::iter::once(SLOT_BYTE).chain(0..60).collect();
+    assert_eq!(got, expected);
+    assert!(can.health().iter().all(|bus| bus.rx.late == 0));
+}

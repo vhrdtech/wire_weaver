@@ -277,6 +277,12 @@ pub trait CanRx {
     /// Read the next frame into `buf` (at least 8 bytes, 64 on CAN FD). Must be cancel-safe.
     fn receive(&mut self, buf: &mut [u8]) -> impl Future<Output = Result<CanRxFrame, Self::Error>>;
 
+    /// Whether [receive](Self::receive) gives a stop or a frame of priority 6 next, at once. A driver whose queue hands them
+    /// out before others implements it: with several buses they then pass a frame that has to wait for another bus.
+    fn has_urgent(&mut self) -> bool {
+        false
+    }
+
     /// How many times the controller lost frames to a full receive FIFO since the last call (M_CAN `RF0L`, bxCAN
     /// `FOVR`), at least one frame each; clears the flag.
     fn take_rx_overflows(&mut self) -> u32;

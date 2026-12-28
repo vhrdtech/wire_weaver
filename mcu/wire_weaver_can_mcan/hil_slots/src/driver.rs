@@ -529,6 +529,12 @@ impl<T: CanHold> CanHold for Watched<T> {
         in_step(Part::Prepare, || self.half.prepare_slot(marked(frame)));
     }
 
+    fn request_slot(&mut self) -> bool {
+        let mut is_requested = false;
+        latency::queue_slot(|| is_requested = in_step(Part::Slot, || self.half.request_slot()));
+        is_requested
+    }
+
     fn start_slot(&mut self, frame: TxFrame<'_>) {
         let frame = marked(frame);
         latency::queue_slot(|| in_step(Part::Slot, || self.half.start_slot(frame)));
@@ -598,6 +604,10 @@ impl<R: CanRx> CanRx for Watched<R> {
             None => {}
         }
         Ok(frame)
+    }
+
+    fn has_urgent(&mut self) -> bool {
+        self.half.has_urgent()
     }
 
     fn take_rx_overflows(&mut self) -> u32 {

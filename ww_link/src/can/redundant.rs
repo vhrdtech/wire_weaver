@@ -30,6 +30,16 @@
 //! A receiver that alone misses a frame on the bus that is ahead gets the frame after it first. The missed one then
 //! comes too late on another bus: it is dropped and counted ([CanBusHealth::late]), so the order holds.
 //!
+//! A receive queue may hand out stops and the frames of slots before the others. Each of these kinds is in order for
+//! itself, so what is late and what is forgotten is judged by the frames of the same kind ([CopyFrame::rank]).
+//!
+//! # A reader that is behind
+//!
+//! The queues of the buses may hold frames of very different times, after a bus was away or while the reader is too slow.
+//! Read the older frame first when two are further apart than a copy can be ([CopyMatcher::is_ahead]), and nothing is
+//! lost by it. A frame more than two windows older than those that were read before it is late: its copy may have been
+//! passed on and forgotten. This needs the controllers' timestamps.
+//!
 //! # Voting
 //!
 //! When a frame is passed on is a type, see [PassRule]: with the [FirstCopy], or with a [Majority] of three buses, against
@@ -113,7 +123,8 @@ pub enum Arrival {
     /// The bus brought it twice (CAN's double reception): drop it.
     Repeat,
     /// The first copy of a frame, after a later frame of its sender was passed on: drop it, the frame is lost. By its
-    /// count, or because it came more than a window before that one and waited in a queue.
+    /// count, or because it came more than a window before that one and waited in a queue. So is one that waited so long
+    /// that its copy may be forgotten.
     Late,
     /// Too few copies agree so far: drop it, a later one may be passed on. Only with a [Majority].
     Waits,
@@ -275,6 +286,9 @@ impl CameAt {
     }
 }
 
+/// How many [ranks](CopyFrame::rank) there are.
+pub const RANKS: usize = 3;
+
 /// A received frame, for [CopyMatcher].
 #[derive(Copy, Clone, Debug)]
 pub struct CopyFrame<'a> {
@@ -300,6 +314,15 @@ impl CopyFrame<'_> {
         ))
     }
 
+    /// Which frames a receive queue hands out before others: 0 for a stop, 1 for priority 6 (slots and the time sync), 2 for
+    /// all others. Below [RANKS].
+    pub const fn rank(&self) -> usize {
+        if !self.extended {
+            return RANKS - 1;
+        }
+        rank((self.id >> 26 & 0b111) as u16)
+    }
+
     /// A checksum of the bytes and of the identifier's other fields.
     fn check(&self) -> u32 {
         let mut sum = self.id;
@@ -321,6 +344,15 @@ impl CopyFrame<'_> {
     }
 }
 
+/// The rank of the priority bits of an identifier.
+const fn rank(priority: u16) -> usize {
+    match priority {
+        0 => 0,
+        1 => 1,
+        _ => RANKS - 1,
+    }
+}
+
 /// Bits 15-13 the priority, 12-6 the source, 5-0 the count.
 #[derive(Copy, Clone, Default, PartialEq, Eq)]
 struct Key(u16);
@@ -329,6 +361,11 @@ impl Key {
     /// Source and priority: frames of one stream have counts one after the other.
     fn stream(self) -> u16 {
         self.0 >> 6
+    }
+
+    /// See [CopyFrame::rank].
+    fn rank(self) -> usize {
+        rank(self.0 >> 13)
     }
 
     fn source(self) -> usize {
@@ -468,6 +505,10 @@ pub struct CopyMatcher<const BUSES: usize, const FRAMES: usize, V: PassRule = Fi
     len: usize,
     /// When a frame last came.
     newest: Instant,
+    /// By [rank](CopyFrame::rank): the frames before this were read, on every bus.
+    read_to: [Instant; RANKS],
+    /// The time of each frame so far was known.
+    is_exact: bool,
     /// By bus: a bit per source address heard there.
     heard: [[u32; 4]; BUSES],
     health: [CanBusHealth; BUSES],
@@ -509,6 +550,8 @@ impl<const BUSES: usize, const FRAMES: usize, V: PassRule> CopyMatcher<BUSES, FR
             next: 0,
             len: 0,
             newest: Instant::from_micros(0),
+            read_to: [Instant::from_micros(0); RANKS],
+            is_exact: true,
             heard: [[0; 4]; BUSES],
             health: [NO_HEALTH; BUSES],
             changed: 0,
@@ -554,10 +597,41 @@ impl<const BUSES: usize, const FRAMES: usize, V: PassRule> CopyMatcher<BUSES, FR
         self.take_found(frame, at, found)
     }
 
+    /// Whether a frame that came `at` is so far ahead of one that came at `other` on another bus that neither can be a copy
+    /// of the other. Then read the other one first. Never true when the time of `at` isn't known.
+    pub fn is_ahead(&self, at: CameAt, other: Instant) -> bool {
+        self.is_overdue(other, at.earliest)
+    }
+
+    /// Every frame of all buses was read: what came before the last one isn't expected any more, whatever its
+    /// [rank](CopyFrame::rank) is. Without this call, frames without a later one of their rank are forgotten only when
+    /// `FRAMES` others came.
+    pub fn all_read(&mut self) {
+        let last = self.read_before(0);
+        self.read_to = [last; RANKS];
+    }
+
     /// [Self::take] with what [Self::find_copy] just said about the same frame and time.
     pub fn take_found(&mut self, frame: &CopyFrame<'_>, at: CameAt, found: FoundCopy) -> Arrival {
-        // drops only frames that the search left out
-        self.expire(at.earliest);
+        self.take_beside(frame, at, found, at.earliest)
+    }
+
+    /// [Self::take_found] while frames of other buses wait to be taken, of which the oldest came at `oldest`: what they may
+    /// be copies of is kept.
+    pub fn take_beside(
+        &mut self,
+        frame: &CopyFrame<'_>,
+        at: CameAt,
+        found: FoundCopy,
+        oldest: Instant,
+    ) -> Arrival {
+        let copy_of = if let Found::Copy(index) = found.found {
+            Some(index)
+        } else {
+            None
+        };
+        self.forget(frame.rank(), at.earliest.min(oldest), copy_of);
+        self.is_exact &= at.earliest == at.latest;
         self.newest = self.newest.max(at.latest);
         self.changed |= 1 << frame.bus;
         let health = &mut self.health[frame.bus];
@@ -571,7 +645,7 @@ impl<const BUSES: usize, const FRAMES: usize, V: PassRule> CopyMatcher<BUSES, FR
             self.gone &= !(1 << frame.bus);
         }
         let waiting = if V::VOTES {
-            self.find_waiting(key, at.earliest)
+            self.find_waiting(key, at)
         } else {
             None
         };
@@ -636,13 +710,51 @@ impl<const BUSES: usize, const FRAMES: usize, V: PassRule> CopyMatcher<BUSES, FR
     /// Forgets the frames older than two windows at `now`, and counts the copies that did not come.
     pub fn expire(&mut self, now: Instant) {
         let all = self.is_stale(now);
+        self.read_to = self.read_to.map(|to| to.max(now));
+        self.drop_old(all, None);
+    }
+
+    /// Forgets the frames older than two windows once those of `rank` were read up to `to`. Not the one at `copy_of`.
+    fn forget(&mut self, rank: usize, to: Instant, copy_of: Option<usize>) {
+        // frames of a higher rank wait behind the others, so their copies may still come
+        let silence_max = match rank + 1 {
+            RANKS => u64::from(self.window.micros * 2),
+            _ => OLD_US,
+        };
+        let silent = to.as_micros().saturating_sub(self.newest.as_micros());
+        if let Some(read_to) = self.read_to.get_mut(rank) {
+            *read_to = to.max(*read_to);
+        }
+        self.drop_old(silent > silence_max, copy_of);
+    }
+
+    fn drop_old(&mut self, all: bool, copy_of: Option<usize>) {
         while self.len > 0 {
             let oldest = self.index(0);
-            if !all && self.knows(oldest, now) {
+            let read_to = self.read_before(self.keys[oldest].rank());
+            if !all && (copy_of == Some(oldest) || self.knows(oldest, read_to)) {
                 break;
             }
             self.drop_oldest();
         }
+    }
+
+    /// The time that the frames of `rank` were read up to. Those of a higher rank come after them.
+    fn read_before(&self, rank: usize) -> Instant {
+        let later = self.read_to.iter().skip(rank);
+        later.fold(Instant::from_micros(0), |last, to| last.max(*to))
+    }
+
+    /// Two windows and more after a frame that came `at`: no copy of it can come as late as `now`.
+    fn is_overdue(&self, at: Instant, now: Instant) -> bool {
+        now.as_micros().saturating_sub(at.as_micros()) > u64::from(self.window.micros * 2)
+    }
+
+    /// The frame at `index` came more than two windows after `at`. It is another one with the same count then.
+    fn is_after(&self, index: usize, at: Instant) -> bool {
+        self.is_exact
+            && at < self.newest
+            && self.age(index, at) < -((self.window.micros * 2) as i32)
     }
 
     /// Every frame is older than two windows. Ages are compared in 32 bits, which a long silence passes.
@@ -687,7 +799,7 @@ impl<const BUSES: usize, const FRAMES: usize, V: PassRule> CopyMatcher<BUSES, FR
     /// before that one, further than a bus gets behind. Its count tells nothing then, the sender may have begun again.
     fn is_from_before(&self, index: usize, at: Instant) -> bool {
         // ages wrap after 35 minutes: the full times tell first that it can be before any frame at all
-        at < self.newest && self.age(index, at) < -(self.window.micros as i32)
+        self.is_exact && at < self.newest && self.age(index, at) < -(self.window.micros as i32)
     }
 
     /// From the newest frame to the oldest: a copy is mostly one of the last.
@@ -706,6 +818,8 @@ impl<const BUSES: usize, const FRAMES: usize, V: PassRule> CopyMatcher<BUSES, FR
         // the last frame of the stream, and the last one this bus brought
         let mut newest = None;
         let mut newest_here = None;
+        // a later one with the same count was passed on
+        let mut is_passed = false;
         let mut index = self.next;
         let len = if self.is_stale(at) { 0 } else { self.len };
         for _ in 0..len {
@@ -716,11 +830,14 @@ impl<const BUSES: usize, const FRAMES: usize, V: PassRule> CopyMatcher<BUSES, FR
             }
             let is_here = self.votes[index].has(bus);
             if seen == key {
-                return if is_here {
-                    Found::Repeat
-                } else {
-                    Found::Copy(index)
-                };
+                is_passed = self.is_after(index, came.latest);
+                if !is_passed {
+                    return if is_here {
+                        Found::Repeat
+                    } else {
+                        Found::Copy(index)
+                    };
+                }
             }
             newest = newest.or(Some(index));
             if is_here {
@@ -728,6 +845,10 @@ impl<const BUSES: usize, const FRAMES: usize, V: PassRule> CopyMatcher<BUSES, FR
                 newest_here = Some(seen);
                 break;
             }
+        }
+        // what it may be a copy of is forgotten
+        if is_passed || self.is_overdue(came.latest, self.read_to[key.rank()]) {
+            return Found::Late;
         }
         let Some(newest) = newest else {
             return Found::First { gap: true };
@@ -762,9 +883,13 @@ impl<const BUSES: usize, const FRAMES: usize, V: PassRule> CopyMatcher<BUSES, FR
     }
 
     /// The frame, if it came and was not passed on yet.
-    fn find_waiting(&self, key: Key, at: Instant) -> Option<usize> {
-        let mut known = self.stream_of(key, at);
-        known.find(|index| self.keys[*index] == key && self.votes[*index].passed.number().is_none())
+    fn find_waiting(&self, key: Key, came: CameAt) -> Option<usize> {
+        let mut known = self.stream_of(key, came.earliest);
+        known.find(|index| {
+            self.keys[*index] == key
+                && self.votes[*index].passed.number().is_none()
+                && !self.is_after(*index, came.latest)
+        })
     }
 
     /// [Self::find] with a [Majority]. Frames wait for copies, so they are not known in their order, and one is late
@@ -777,7 +902,7 @@ impl<const BUSES: usize, const FRAMES: usize, V: PassRule> CopyMatcher<BUSES, FR
         for index in self.stream_of(key, at) {
             let votes = &self.votes[index];
             let passed = votes.passed.number();
-            if self.keys[index] == key {
+            if self.keys[index] == key && !self.is_after(index, came.latest) {
                 if votes.has(bus) {
                     return Found::Repeat;
                 }
@@ -794,6 +919,10 @@ impl<const BUSES: usize, const FRAMES: usize, V: PassRule> CopyMatcher<BUSES, FR
             {
                 last = Some((index, number));
             }
+        }
+        // what it may be a copy of is forgotten
+        if self.is_overdue(came.latest, self.read_to[key.rank()]) {
+            return Found::Late;
         }
         let Some((index, _)) = last else {
             return Found::First { gap: true };

@@ -704,3 +704,136 @@ fn a_vote_after_a_later_frame_was_passed_on_is_late() {
     assert_eq!(vote(&mut copies, B, 4, 1, 330), FIRST);
     assert_eq!(vote(&mut copies, C, 4, 1, 340), Arrival::Copy);
 }
+
+/// Takes a frame of node 5 that came at `at`, exactly.
+fn take_of<const BUSES: usize, V: PassRule>(
+    copies: &mut CopyMatcher<BUSES, 63, V>,
+    bus: usize,
+    priority: Priority,
+    n: u64,
+    at: u64,
+) -> Arrival {
+    let frame = CopyFrame {
+        bus,
+        id: id_of(5, priority, (n % 64) as u8),
+        extended: true,
+        data: &n.to_le_bytes(),
+    };
+    copies.take(&frame, came(at))
+}
+
+/// The queue of the last bus is 64 frames behind, so its frames have the counts of those that the others bring.
+#[test]
+fn a_frame_64_behind_is_no_copy_of_the_one_with_its_count() {
+    fn check<const BUSES: usize, V: PassRule>() {
+        let mut copies = CopyMatcher::<BUSES, 63, V>::with_rule(WINDOW);
+        let last = BUSES - 1;
+        for n in 0..500 {
+            for bus in 0..last {
+                let arrival = take_of(&mut copies, bus, Priority::NORMAL, n, n * 100);
+                assert_ne!(arrival, Arrival::Late, "{n}");
+            }
+            if let Some(old) = n.checked_sub(64) {
+                let arrival = take_of(&mut copies, last, Priority::NORMAL, old, old * 100);
+                assert_eq!(arrival, Arrival::Late, "{old}");
+            }
+        }
+        let health = copies.health();
+        assert!(health.iter().all(|bus| bus.differing == 0));
+        assert_eq!(health[last].late, 500 - 64);
+    }
+    check::<2, FirstCopy>();
+    check::<3, FirstCopy>();
+    check::<3, Majority<GoOn>>();
+    check::<3, Majority<Stop>>();
+}
+
+/// The sender changes the priority each 10 ms, longer than a frame is known.
+#[test]
+fn an_old_frame_of_a_silent_stream_does_not_pass() {
+    let mut copies = CopyMatcher::<2, 63>::new(WINDOW);
+    let of = |n: u64| match n / 100 % 2 {
+        0 => Priority::NORMAL,
+        _ => Priority::URGENT,
+    };
+    for n in 0..1000 {
+        let arrival = take_of(&mut copies, A, of(n), n, n * 100);
+        assert!(matches!(arrival, Arrival::First { .. }), "{n}: {arrival:?}");
+        if let Some(old) = n.checked_sub(150) {
+            let arrival = take_of(&mut copies, B, of(old), old, old * 100);
+            assert_eq!(arrival, Arrival::Late, "{old}");
+        }
+    }
+}
+
+/// The reader gets ordinary frames 50 ms late and slots at once: the slots make no ordinary frame late, and no copy new.
+#[test]
+fn slots_that_pass_the_others_make_none_late() {
+    let slot = Priority::saturating(6);
+    let mut copies = CopyMatcher::<2, 63>::new(WINDOW);
+    for n in 0..500 {
+        let (at, now) = (n * 500, n * 500 + 50_000);
+        for (bus, is_first) in [(A, true), (B, false)] {
+            let arrival = take_of(&mut copies, bus, slot, n, now + bus as u64);
+            let is_new = matches!(arrival, Arrival::First { .. });
+            assert_eq!(is_new, is_first, "slot {n}: {arrival:?}");
+        }
+        // bus A misses some
+        let is_missed = n % 7 == 3;
+        if !is_missed {
+            let arrival = take_of(&mut copies, A, Priority::NORMAL, n, at);
+            assert!(matches!(arrival, Arrival::First { .. }), "{n}: {arrival:?}");
+        }
+        let arrival = take_of(&mut copies, B, Priority::NORMAL, n, at + 1);
+        let is_new = matches!(arrival, Arrival::First { .. });
+        assert_eq!(is_new, is_missed, "{n}: {arrival:?}");
+    }
+    assert!(copies.health().iter().all(|bus| bus.late == 0));
+}
+
+/// Bus A has no timestamps, and the reader is 50 ms behind.
+#[test]
+fn a_bus_without_timestamps_beside_one_with_them_loses_nothing() {
+    let mut copies = CopyMatcher::<2, 63>::new(WINDOW);
+    for n in 0..500u64 {
+        let at = n * 500;
+        let is_missed = n % 7 == 3;
+        if !is_missed {
+            let frame = CopyFrame {
+                bus: A,
+                id: id_of(5, Priority::NORMAL, (n % 64) as u8),
+                extended: true,
+                data: &n.to_le_bytes(),
+            };
+            let at = CameAt {
+                earliest: us(0),
+                latest: us(at + 50_000),
+            };
+            let arrival = copies.take(&frame, at);
+            assert!(matches!(arrival, Arrival::First { .. }), "{n}: {arrival:?}");
+        }
+        let arrival = take_of(&mut copies, B, Priority::NORMAL, n, at);
+        let is_new = matches!(arrival, Arrival::First { .. });
+        assert_eq!(is_new, is_missed, "{n}: {arrival:?}");
+    }
+    assert!(copies.health().iter().all(|bus| bus.differing == 0));
+}
+
+/// Another bus still has the copy of a frame that this one would let go.
+#[test]
+fn a_frame_is_kept_while_its_copy_waits() {
+    for (oldest, arrival) in [(60, Arrival::Copy), (5000, Arrival::Late)] {
+        let mut copies = CopyMatcher::<2, 63>::new(WINDOW);
+        take_of(&mut copies, A, Priority::NORMAL, 7, 50);
+        let frame = CopyFrame {
+            bus: A,
+            id: id_of(5, Priority::URGENT, 0),
+            extended: true,
+            data: &[],
+        };
+        let at = came(5000);
+        let found = copies.find_copy(&frame, at);
+        copies.take_beside(&frame, at, found, us(oldest));
+        assert_eq!(take_of(&mut copies, B, Priority::NORMAL, 7, 60), arrival);
+    }
+}

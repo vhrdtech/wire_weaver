@@ -367,6 +367,8 @@ pub(crate) trait Queue: Send {
     /// Adds the frame whose data was written to [next_data](Self::next_data). Without room a frame is lost, and this tells
     /// its kind: an older urgent one that this one replaces, else this one.
     fn push(&mut self, head: CanRxFrame) -> Option<Kind>;
+    /// Whether the frame that the server gets next is a stop or an urgent one.
+    fn has_urgent(&self) -> bool;
     /// The frame that the server gets next, and its data.
     fn front(&self) -> Option<(CanRxFrame, &[u8])>;
     fn drop_front(&mut self);
@@ -422,6 +424,10 @@ impl<const FRAMES: usize, const LEN: usize, const STOPS: usize, const URGENT: us
         self.reading = Link::NONE;
         self.link(place, |queue| queue.ring(kind));
         is_full.then_some(kind)
+    }
+
+    fn has_urgent(&self) -> bool {
+        self.waiting.stops.len > 0 || self.waiting.urgent.len > 0
     }
 
     fn front(&self) -> Option<(CanRxFrame, &[u8])> {
@@ -519,6 +525,11 @@ pub(crate) fn push_stop(instance: FdCanInstance, header: &RxFrameHeader, data: &
 /// Counts a stop that couldn't be read.
 pub(crate) fn count_lost_stop(instance: FdCanInstance) {
     with(instance, |received| received.lost.add(Kind::Stop));
+}
+
+/// Whether [take] gives a stop or an urgent frame next.
+pub(crate) fn has_urgent(instance: FdCanInstance) -> bool {
+    with(instance, |received| received.queue.has_urgent()).unwrap_or_default()
 }
 
 /// Copies the next frame's data into `buf` and gives its head, `None` without a frame.
@@ -750,13 +761,16 @@ mod tests {
             assert!(push(&mut queue, SLOT | 2, &[round, 2]));
             assert_eq!(queue.others(), 3);
 
+            assert!(queue.has_urgent(), "the stop");
             assert_eq!(taken(&mut queue), Some(STOP));
+            assert!(queue.has_urgent(), "a slot");
             for id in 1..=2u8 {
                 let mut buf = [0; 8];
                 let slot = take_front(&mut queue, &mut buf).unwrap().unwrap();
                 assert_eq!(slot.id, SLOT | u32::from(id));
                 assert_eq!(buf[..2], [round, id]);
             }
+            assert!(!queue.has_urgent());
             let rest = [(); 4].map(|()| taken(&mut queue));
             assert_eq!(rest, [Some(OTHER), Some(OTHER | 1), Some(OTHER | 2), None]);
         }

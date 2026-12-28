@@ -8,6 +8,7 @@ mod chorus_node;
 mod chorus_time;
 mod copies;
 mod hold;
+mod lag;
 mod property;
 mod schedule;
 mod station;

@@ -52,6 +52,7 @@ pub fn report(slot: u16, start: u32, count: u32) -> SlotReport {
     }
 }
 
+// --8<-- [start:handlers]
 impl Scheduled {
     async fn get_schedule_hash(
         &mut self,
@@ -81,6 +82,7 @@ impl Scheduled {
         Value(slot.unwrap_or_else(|| report(0, 0, 0)))
     }
 }
+// --8<-- [end:handlers]
 
 /// A node without the trait.
 pub struct Plain;

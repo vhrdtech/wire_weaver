@@ -38,6 +38,7 @@
 
 ### Features
 
+- `SlotInterrupt::with_start`: the interrupt comes ahead of a slot and waits, so the frame starts on time (CBUS-23).
 - `can::waits::TxWaits::taken_back`: a frame that goes back to the controller later isn't counted as never sent (TR-50).
 - `CanHold::prepare_slot` and `start_slot`: a driver has the frame before its slot; the default sends as before (TR-51).
 - `Schedule<4, EachSlot>` counts sent, late, empty, skipped, not sent and delayed frames of each slot: `Schedule::slot_stats` (CBUS-23).

@@ -55,6 +55,17 @@ time it takes to fill a frame therefore doesn't delay the slot. `SlotInterrupt::
 longer than everything that can delay the interrupt, and the time to prepare the frame on all buses. A value on the bus
 is older by the lead.
 
+The frame still starts some time after the timer's match, because the way into the interrupt and to the controller takes
+time. `SlotInterrupt::with_start` makes up for that. Its `SlotStart` has two times:
+
+- `wake_ahead`: the interrupt comes this much before the slot and then waits. It has to be longer than the way to the
+  driver.
+- `start_ahead`: the wait ends this much before the slot, for the way from the driver to the bus. Measure with 0 first: the
+  smallest distance of a frame from its slot is the value to take.
+
+For each slot of the node, the CPU spends up to `wake_ahead` in the interrupt. Only more urgent interrupts, such as the one
+for a stop, run in that time.
+
 ## Several buses
 
 A node on [redundant buses](redundant_can.md) sends each slot on every bus. It makes its `RedundantCan` with

@@ -60,13 +60,17 @@
 //! # The interrupt
 //!
 //! In each cycle it runs once for the hold, twice for each slot of the node, and once for the release. A node that
-//! knows the bus's time but doesn't use its slots runs it at the start and the end of the block. It never waits and has
-//! no code that panics. Give it the level above the CAN interrupt or the same one.
+//! knows the bus's time but doesn't use its slots runs it at the start and the end of the block. It waits only as
+//! [SlotInterrupt::with_start] says, and has no code that panics. Give it the level above the CAN interrupt or the same one.
 //!
 //! The first run for a slot comes 300 µs before it ([SlotInterrupt::with_lead]): it takes the newest value and gives
 //! the frame to the controller. The second one comes at the slot, and before all else it tells the controller to send
 //! the frame. A value that is set in between goes out in the next cycle. A change of the shared clock in between moves
 //! the slots after this one.
+//!
+//! The frame is on the bus only some time after the timer's match: the way into the interrupt and to the controller takes
+//! more than 20 µs on a small chip. With [SlotInterrupt::with_start] the interrupt comes earlier by a fixed time and waits
+//! for the moment to start the frame.
 //!
 //! # Several buses
 //!
@@ -103,7 +107,7 @@ use crate::time::Instant;
 pub use super::hold::CanHold;
 pub use clock::SlotClock;
 pub use counts::{EachSlot, NoSlotCounts, OwnSlotStats, SlotCounting};
-pub use interrupt::{LEAD_DEFAULT, SlotInterrupt, SlotTimer};
+pub use interrupt::{LEAD_DEFAULT, SlotInterrupt, SlotStart, SlotTimer};
 use value::{Message, Wanted};
 pub use value::{Slot, SlotValue};
 

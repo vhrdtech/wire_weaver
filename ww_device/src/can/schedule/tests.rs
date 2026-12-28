@@ -227,6 +227,8 @@ impl CanHold for Can {
 struct Timer {
     now: Rc<Cell<u64>>,
     wake: Rc<Cell<u64>>,
+    /// How long it takes to read the time, in µs
+    reads: Rc<Cell<u64>>,
 }
 
 impl SlotTimer for Timer {
@@ -234,7 +236,9 @@ impl SlotTimer for Timer {
     const WAIT_MAX: Micros<u32> = Micros::new(3_000);
 
     fn now(&mut self) -> Instant {
-        Instant::from_micros(self.now.get())
+        let now = self.now.get();
+        self.now.set(now + self.reads.get());
+        Instant::from_micros(now)
     }
 
     fn wake_at(&mut self, at: Instant) {
@@ -245,6 +249,7 @@ impl SlotTimer for Timer {
 struct Rig<K: SlotCounting = NoSlotCounts> {
     now: Rc<Cell<u64>>,
     wake: Rc<Cell<u64>>,
+    reads: Rc<Cell<u64>>,
     log: Log,
     blocks: Blocks,
     waiting: Waiting,
@@ -288,6 +293,7 @@ impl<K: SlotCounting> Rig<K> {
         schedule.set_node(CanNodeId::new(5), true);
         schedule.set_ranks(|group| (group == GroupId(0)).then_some(1));
         let (now, wake, log) = (Rc::default(), Rc::default(), Log::default());
+        let reads = Rc::default();
         let waiting: Rc<RefCell<Vec<_>>> = Rc::default();
         let blocks = Blocks::default();
         let controllers = Rc::new(Controllers {
@@ -308,10 +314,12 @@ impl<K: SlotCounting> Rig<K> {
         let timer = Timer {
             now: Rc::clone(&now),
             wake: Rc::clone(&wake),
+            reads: Rc::clone(&reads),
         };
         Rig {
             now,
             wake,
+            reads,
             log,
             blocks,
             waiting,
@@ -488,6 +496,55 @@ fn a_slot_that_is_not_prepared_in_time_is_late() {
     assert!(slots[0].abs_diff(first) <= 2, "{slots:?}");
     assert!(slots[1].abs_diff(first + takes) <= 2, "{slots:?}");
     assert_eq!(counts, [2, 1, 0, 0]);
+}
+
+#[test]
+fn an_interrupt_ahead_of_its_slot_waits_for_the_start() {
+    for (late, start_ahead) in [(0, 0), (12, 0), (25, 0), (0, 13), (12, 13), (17, 13)] {
+        let rig = Rig::with_time();
+        let start = SlotStart {
+            wake_ahead: Micros::new(30),
+            start_ahead: Micros::new(start_ahead),
+        };
+        let mut rig = Rig {
+            interrupt: rig.interrupt.with_start(start),
+            ..rig
+        };
+        rig.reads.set(1);
+        rig.angle.set(0x0101, at(EVERY));
+        rig.kept.set(0x0202, at(EVERY));
+        let did = rig.run(2 * EVERY - 10, late).into_iter();
+        let slots: Vec<_> = did
+            .filter(|(_, did)| matches!(did, Did::Slot(_)))
+            .map(|(at, _)| at - EVERY)
+            .collect();
+        assert_eq!(slots.len(), 2, "each once: {slots:?}");
+        for (at, start) in slots.iter().zip(starts()) {
+            let due = start - u64::from(start_ahead);
+            assert!((due..=due + 2).contains(at), "{at}, due at {due}");
+        }
+        assert_eq!(counts(rig.schedule), [2, 0, 0, 0]);
+    }
+}
+
+#[test]
+fn an_interrupt_later_than_its_wait_starts_the_frame_at_once() {
+    let rig = Rig::with_time();
+    let start = SlotStart {
+        wake_ahead: Micros::new(30),
+        start_ahead: Micros::new(0),
+    };
+    let mut rig = Rig {
+        interrupt: rig.interrupt.with_start(start),
+        ..rig
+    };
+    rig.reads.set(1);
+    rig.kept.set(0x0202, at(EVERY));
+    let late = 30 + u64::from(LATE_START.get()) + 5;
+    let did = rig.run(2 * EVERY - 10, late);
+    assert_eq!(slots(did), [2]);
+    // the empty slot has no frame to wait for
+    assert_eq!(counts(rig.schedule), [1, 1, 1, 0]);
 }
 
 #[test]

@@ -1,0 +1,50 @@
+[package]
+name = "can_mcan_hil"
+license = "MIT"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Hardware test: what the FDCAN does after frames were cancelled, on B129A (STM32G0B1) and B135B (STM32H725)"
+
+[features]
+default = []
+# The board, one of them
+b129a = ["canzone/g0", "embassy-stm32/stm32g0b1ce", "embassy-stm32/time-driver-tim2"]
+b135b = ["canzone/h7", "embassy-stm32/stm32h725ig", "embassy-stm32/time-driver-tim12"]
+
+[dependencies]
+canzone = { version = "0.6.0", git = "https://github.com/romixlab/canzone", features = ["embassy"] }
+cortex-m = { version = "0.7", features = ["critical-section-single-core"] }
+cortex-m-rt = "0.7"
+defmt = "1.1"
+defmt-rtt = "1.3"
+embassy-stm32 = { version = "0.6", features = ["defmt", "memory-x", "unstable-pac"] }
+embassy-time = { version = "0.5", features = ["defmt", "defmt-timestamp-uptime", "tick-hz-1_000_000"] }
+heapless = "0.9"
+panic-probe = { version = "1.0", features = ["print-defmt"] }
+# thumbv6m has no compare and swap, which static_cell in canzone needs
+portable-atomic = { version = "1.15", features = ["critical-section"] }
+
+[profile.dev]
+codegen-units = 1
+debug = 2
+debug-assertions = true
+incremental = false
+opt-level = 3
+overflow-checks = true
+
+[profile.release]
+codegen-units = 1
+debug = 2
+debug-assertions = false
+incremental = false
+lto = "fat"
+opt-level = 3
+overflow-checks = false
+
+# Firmware: the runtime's entry is unsafe code (`unsafe = true` in layers.toml).
+[lints.rust]
+unsafe_code = "allow" # unsafe = true in layers.toml: the workspace forbids it elsewhere
+
+# Its own workspace: the two boards have different targets
+[workspace]

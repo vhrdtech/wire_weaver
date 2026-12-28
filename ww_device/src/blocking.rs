@@ -485,15 +485,15 @@ impl<
     ///
     /// It doesn't compile with a CAN driver that can't hold frames back
     /// ([BlockingCanTx::IS_SCHEDULED](crate::can::BlockingCanTx::IS_SCHEDULED)).
-    pub fn with_schedule<const OWN: usize>(
+    pub fn with_schedule<const OWN: usize, K: crate::can::schedule::SlotCounting>(
         self,
-        schedule: &'static crate::can::schedule::Schedule<OWN>,
+        schedule: &'static crate::can::schedule::Schedule<OWN, K>,
     ) -> Server<
         'a,
         P,
         M,
         Q,
-        crate::chorus::ChorusSlotted<'a, F, GROUPS, SYNCS, BYTES, AT, D, T, OWN>,
+        crate::chorus::ChorusSlotted<'a, F, GROUPS, SYNCS, BYTES, AT, D, T, OWN, K>,
         S,
         N,
     > {

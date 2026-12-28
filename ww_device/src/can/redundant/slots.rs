@@ -1,0 +1,479 @@
+//! Slots on redundant buses: what a node on several buses shares between them for its schedule (CBUS-23).
+//!
+//! The timer interrupt of a [Schedule](crate::can::schedule) holds, sends and releases on all buses together. `&RedundantCan`
+//! is its [CanHold](crate::can::hold::CanHold), from [with_slots](super::RedundantCan::with_slots):
+//!
+//! ```ignore
+//! let can = CAN.init(RedundantCan::new([tx_1, tx_2], EmbassyClock, window).with_slots().with_own_bytes(&SYNCS));
+//! let (tx, rx) = can.split::<_, 63, 64>([rx_1, rx_2]);
+//! let interrupt = SCHEDULE.interrupt(&*can, timer);
+//! ```
+//!
+//! # One identifier
+//!
+//! A slot's frame has the same transfer count on every bus, or its copies would be two messages. The time sync and a stop
+//! share the counts of their level with other senders of the node, so they get theirs here too, when the first bus takes
+//! them. A sync that finds no room on one bus until a slot went by is not sent there any more: its count would be older
+//! than that of the slot. A stop that is sent again while no bus delivered it keeps its count.
+//!
+//! # Time stands still in a block
+//!
+//! A frame that waits on a bus for a copy window longer than on the others shows that the bus is stuck. A block can be
+//! longer than that window: 4.5 ms and 3.5 ms at 500 kbit/s and 2 Mbit/s. A block holds the ordinary frames, so one
+//! that a bus sent just before it waits on the other bus until it is over. Both sides therefore go by a time without the
+//! blocks: the sender, which takes frames back, and the receiver, which knows copies for two windows.
+//!
+//! The clock itself goes on: a received frame keeps its timestamp, and a stop, which no block holds, is given up a window
+//! after another bus delivered it.
+//!
+//! **All receivers of the bus need the schedule for that.** One that has no blocks may get a copy a window and a block after
+//! the first one. That is later than the two windows it knows a frame for when the block is longer than the window, and
+//! then it takes the copy for a new frame.
+//!
+//! # A bus that is broken
+//!
+//! A slot is offered to every bus. A broken one keeps it until the end of the block and drops it, so nothing piles up, and
+//! the bus is in the schedule again with the first block after it works.
+
+use ww_link::can::FD_FRAME_LEN;
+
+use super::{CameAt, Instant};
+use crate::can::hold::{SlotNumbers, StopCount, TxFrame};
+use sealed::Sealed;
+
+/// How many blocks are remembered, for received frames that waited to be read.
+const BLOCKS: usize = 4;
+
+/// A block that is over, or `from` and `to` 0.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+struct Block {
+    from: Instant,
+    to: Instant,
+    /// The time of all blocks before this one, in µs
+    before: u64,
+}
+
+impl Block {
+    const NONE: Self = Block {
+        from: Instant::from_micros(0),
+        to: Instant::from_micros(0),
+        before: 0,
+    };
+
+    /// The time of all blocks up to this one, in µs.
+    fn total(&self) -> u64 {
+        self.before + self.to.as_micros().saturating_sub(self.from.as_micros())
+    }
+}
+
+/// The last stop.
+struct LastStop {
+    /// With its count
+    id: u32,
+    data: [u8; FD_FRAME_LEN],
+    len: usize,
+}
+
+impl LastStop {
+    fn of(id: u32, data: &[u8]) -> Self {
+        let mut stop = LastStop {
+            id,
+            data: [0; FD_FRAME_LEN],
+            len: data.len(),
+        };
+        for (to, from) in stop.data.iter_mut().zip(data) {
+            *to = *from;
+        }
+        stop
+    }
+
+    /// Whether `frame` is the same stop, whatever its count is.
+    fn is(&self, frame: TxFrame<'_>) -> bool {
+        SlotNumbers::is_same(self.id, frame.id) && self.data.get(..self.len) == Some(frame.data)
+    }
+}
+
+/// The part of a [RedundantCan](super::RedundantCan) that sends slots, from
+/// [with_slots](super::RedundantCan::with_slots).
+pub struct Slots {
+    numbers: SlotNumbers,
+    /// The last ones, the newest first
+    blocks: [Block; BLOCKS],
+    /// When the block that is on started
+    since: Option<Instant>,
+    last_stop: Option<LastStop>,
+}
+
+fn less(at: Instant, micros: u64) -> Instant {
+    Instant::from_micros(at.as_micros().saturating_sub(micros))
+}
+
+impl Slots {
+    pub(super) const fn new() -> Self {
+        Slots {
+            numbers: SlotNumbers::new(),
+            blocks: [Block::NONE; BLOCKS],
+            since: None,
+            last_stop: None,
+        }
+    }
+
+    /// Queues the frame of a slot on all buses at once.
+    pub(super) fn number_slot(&mut self, id: u32, queue: impl FnOnce(u32)) {
+        self.numbers.number(id, |id| {
+            queue(id);
+            // used up also when no bus has room: the count is only skipped then
+            true
+        });
+    }
+
+    /// A block starts. Does nothing in one.
+    pub(super) fn stop_time(&mut self, now: Instant) {
+        // the clock of an interrupt may be read before that of the last one
+        let [last, ..] = self.blocks;
+        self.since.get_or_insert(now.max(last.to));
+    }
+
+    /// The block is over.
+    pub(super) fn start_time(&mut self, now: Instant) {
+        let Some(from) = self.since.take() else {
+            return;
+        };
+        let [last, ..] = self.blocks;
+        self.blocks.rotate_right(1);
+        let [newest, ..] = &mut self.blocks;
+        *newest = Block {
+            from,
+            to: now.max(from),
+            before: last.total(),
+        };
+    }
+}
+
+mod sealed {
+    use super::{CameAt, Instant, StopCount, TxFrame};
+
+    /// The steps of a [RedundantCan](crate::can::redundant::RedundantCan) that a schedule changes.
+    pub trait Sealed: Sized {
+        const USED: bool;
+        /// The time a frame came, without the blocks.
+        type Came: Copy;
+        /// The identifier a frame got from the first bus that took it.
+        type Given: Default;
+
+        fn came(free: impl FnOnce() -> CameAt) -> Self::Came;
+
+        /// The time by which copies are told apart, `at` being the time by the clock.
+        fn came_at(came: Self::Came, at: CameAt) -> CameAt;
+
+        /// The time `at` without the blocks before it. It stands still in a block.
+        fn free(&self, at: Instant) -> Instant;
+
+        /// A time by the clock before which [free](Self::free) isn't `free`. In a block a later one than `now`.
+        fn earliest(&self, free: Instant, now: impl FnOnce() -> Instant) -> Instant;
+
+        /// Queues a frame on one more bus, with the identifier the others have.
+        fn number<E>(
+            &mut self,
+            id: u32,
+            given: &mut Self::Given,
+            queue: impl FnOnce(u32) -> Result<bool, E>,
+        ) -> Result<bool, E>;
+
+        /// Whether a frame with a later count of the same level was queued since `given`.
+        fn is_passed(&self, given: &Self::Given) -> bool;
+
+        /// Queues a stop on all buses at once. `queue` returns whether one took it. `delivered` is the last one that a bus
+        /// delivered.
+        fn number_stop(
+            &mut self,
+            frame: TxFrame<'_>,
+            delivered: Option<StopCount>,
+            queue: impl FnOnce(u32) -> bool,
+        );
+
+        /// Every stop that waits was given up.
+        fn drop_stop(&mut self);
+    }
+}
+
+/// Whether a [RedundantCan](super::RedundantCan) sends slots: [Slots], or `()`, which costs nothing.
+pub trait MaybeSlots: Sealed {}
+
+impl MaybeSlots for () {}
+impl MaybeSlots for Slots {}
+
+impl Sealed for () {
+    const USED: bool = false;
+    type Came = ();
+    type Given = ();
+
+    #[inline(always)]
+    fn came(_free: impl FnOnce() -> CameAt) {}
+
+    #[inline(always)]
+    fn came_at((): (), at: CameAt) -> CameAt {
+        at
+    }
+
+    #[inline(always)]
+    fn free(&self, at: Instant) -> Instant {
+        at
+    }
+
+    #[inline(always)]
+    fn earliest(&self, free: Instant, _now: impl FnOnce() -> Instant) -> Instant {
+        free
+    }
+
+    #[inline(always)]
+    fn number<E>(
+        &mut self,
+        id: u32,
+        (): &mut (),
+        queue: impl FnOnce(u32) -> Result<bool, E>,
+    ) -> Result<bool, E> {
+        queue(id)
+    }
+
+    #[inline(always)]
+    fn is_passed(&self, (): &()) -> bool {
+        false
+    }
+
+    #[inline(always)]
+    fn number_stop(
+        &mut self,
+        frame: TxFrame<'_>,
+        _delivered: Option<StopCount>,
+        queue: impl FnOnce(u32) -> bool,
+    ) {
+        queue(frame.id);
+    }
+
+    #[inline(always)]
+    fn drop_stop(&mut self) {}
+}
+
+/// How long to wait for the end of a block at least, in µs, when nothing else says when to look.
+const BLOCK_STEP: u64 = 500;
+
+impl Sealed for Slots {
+    const USED: bool = true;
+    type Came = CameAt;
+    type Given = Option<u32>;
+
+    fn came(free: impl FnOnce() -> CameAt) -> CameAt {
+        free()
+    }
+
+    fn came_at(came: CameAt, _at: CameAt) -> CameAt {
+        came
+    }
+
+    fn free(&self, at: Instant) -> Instant {
+        let [last, ..] = &self.blocks;
+        if let Some(since) = self.since.filter(|since| at >= *since) {
+            return less(since, last.total());
+        }
+        for block in &self.blocks {
+            if at >= block.to {
+                return less(at, block.total());
+            }
+            if at >= block.from {
+                return less(block.from, block.before);
+            }
+        }
+        // older than any copy that is still known
+        let oldest = self.blocks.last().map_or(0, |block| block.before);
+        less(at, oldest)
+    }
+
+    fn earliest(&self, free: Instant, now: impl FnOnce() -> Instant) -> Instant {
+        let now = now();
+        let left = free.saturating_duration_since(self.free(now));
+        match self.since {
+            Some(_) => now + left.max(core::time::Duration::from_micros(BLOCK_STEP)),
+            None => now + left,
+        }
+    }
+
+    fn number<E>(
+        &mut self,
+        id: u32,
+        given: &mut Option<u32>,
+        queue: impl FnOnce(u32) -> Result<bool, E>,
+    ) -> Result<bool, E> {
+        if let Some(id) = *given {
+            return queue(id);
+        }
+        let mut result = Ok(false);
+        self.numbers.number(id, |id| {
+            result = queue(id);
+            let is_queued = matches!(result, Ok(true));
+            *given = is_queued.then_some(id);
+            is_queued
+        });
+        result
+    }
+
+    fn is_passed(&self, given: &Option<u32>) -> bool {
+        given.is_some_and(|id| !self.numbers.is_last(id))
+    }
+
+    fn number_stop(
+        &mut self,
+        frame: TxFrame<'_>,
+        delivered: Option<StopCount>,
+        queue: impl FnOnce(u32) -> bool,
+    ) {
+        // The buses that have it keep the one they have. A further count for each call would soon be so far from theirs that
+        // the older of two stops can't be told.
+        let last = self.last_stop.as_ref().filter(|last| {
+            let count = StopCount::of(last.id);
+            last.is(frame) && !delivered.is_some_and(|delivered| count.is_up_to(delivered))
+        });
+        if let Some(id) = last.map(|last| last.id) {
+            queue(id);
+            return;
+        }
+        let mut taken = None;
+        self.numbers.number(frame.id, |id| {
+            let is_taken = queue(id);
+            taken = is_taken.then_some(id);
+            is_taken
+        });
+        if let Some(id) = taken {
+            self.last_stop = Some(LastStop::of(id, frame.data));
+        }
+    }
+
+    fn drop_stop(&mut self) {
+        self.last_stop = None;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::vec::Vec;
+
+    use super::*;
+    use crate::can::hold::SLOT_PRIORITY;
+
+    fn at(micros: u64) -> Instant {
+        Instant::from_micros(micros)
+    }
+
+    fn free(slots: &Slots, micros: u64) -> u64 {
+        slots.free(at(micros)).as_micros()
+    }
+
+    #[test]
+    fn the_time_stands_still_in_a_block() {
+        let mut slots = Slots::new();
+        assert_eq!(free(&slots, 1_000), 1_000);
+        slots.stop_time(at(1_000));
+        // a second start of the same block changes nothing
+        slots.stop_time(at(2_000));
+        let during = [900, 1_000, 3_000, 9_000].map(|at| free(&slots, at));
+        assert_eq!(during, [900, 1_000, 1_000, 1_000]);
+        slots.start_time(at(5_500));
+        slots.start_time(at(6_000));
+        let after = [900, 1_000, 3_000, 5_500, 6_000].map(|at| free(&slots, at));
+        assert_eq!(after, [900, 1_000, 1_000, 1_000, 1_500]);
+    }
+
+    #[test]
+    fn a_time_before_the_last_blocks_stays_the_same() {
+        let mut slots = Slots::new();
+        let mut before = Vec::new();
+        for cycle in 0..20 {
+            let start = cycle * 10_000;
+            before.extend((start..start + 10_000).step_by(500).map(|at| (at, None)));
+            slots.stop_time(at(start + 1_000));
+            slots.start_time(at(start + 5_500));
+            // of this cycle and the three before it, and none goes back
+            let known = before.iter_mut().rev().take(4 * 20);
+            for (at, was) in known {
+                let now = free(&slots, *at);
+                assert_eq!(*was.get_or_insert(now), now, "{at}");
+            }
+            let all: Vec<_> = before.iter().map(|(at, _)| free(&slots, *at)).collect();
+            assert!(all.is_sorted(), "{all:?}");
+        }
+        assert_eq!(free(&slots, 200_000), 200_000 - 20 * 4_500);
+    }
+
+    #[test]
+    fn a_deadline_moves_with_a_block() {
+        let mut slots = Slots::new();
+        assert_eq!(slots.earliest(at(3_000), || at(1_000)), at(3_000));
+        slots.stop_time(at(1_000));
+        assert_eq!(slots.earliest(at(3_000), || at(2_000)), at(4_000));
+        // it doesn't ask again at once when the deadline is that of the block
+        assert_eq!(slots.earliest(at(1_001), || at(2_000)), at(2_500));
+        slots.start_time(at(5_500));
+        assert_eq!(slots.earliest(at(3_000), || at(5_500)), at(7_500));
+    }
+
+    /// Level 6 and the count 0.
+    const SYNC: u32 = (7 - SLOT_PRIORITY.level() as u32) << 26;
+
+    #[test]
+    fn all_buses_get_one_count() {
+        let mut slots = Slots::new();
+        let mut given = None;
+        let queue = |slots: &mut Slots, given: &mut Option<u32>, room| {
+            let mut id = None;
+            let queued = slots.number(SYNC, given, |with| {
+                id = Some(with);
+                Ok::<_, ()>(room)
+            });
+            assert_eq!(queued, Ok(room));
+            id.expect("it was offered") & 0x3F
+        };
+        assert_eq!(queue(&mut slots, &mut given, false), 0);
+        assert_eq!(given, None, "no bus took it: the count is free");
+        slots.number_slot(SYNC, |id| assert_eq!(id, SYNC));
+        assert_eq!(queue(&mut slots, &mut given, true), 1);
+        assert_eq!(queue(&mut slots, &mut given, true), 1);
+        assert!(!slots.is_passed(&given));
+        slots.number_slot(SYNC, |_| {});
+        assert!(slots.is_passed(&given));
+        // the counts of other levels are the sender's
+        let ordinary = SYNC | 1 << 28 | 9;
+        let mut other = None;
+        let queued = slots.number(ordinary, &mut other, |id| Ok::<_, ()>(id == ordinary));
+        assert_eq!(queued, Ok(true));
+        slots.number_slot(SYNC, |_| {});
+        assert!(!slots.is_passed(&other));
+    }
+
+    #[test]
+    fn a_stop_keeps_its_count_until_a_bus_delivered_it() {
+        let mut slots = Slots::new();
+        let stop = |slots: &mut Slots, data: &[u8], delivered: Option<u32>, is_taken| {
+            let mut count = 0;
+            let frame = TxFrame {
+                id: 0,
+                data,
+                mark: None,
+            };
+            slots.number_stop(frame, delivered.map(StopCount::of), |id| {
+                count = id;
+                is_taken
+            });
+            count
+        };
+        // no bus has room
+        assert_eq!(stop(&mut slots, &[7], None, false), 0);
+        for _ in 0..100 {
+            assert_eq!(stop(&mut slots, &[7], None, true), 0);
+        }
+        assert_eq!(stop(&mut slots, &[8], None, true), 1);
+        assert_eq!(stop(&mut slots, &[8], Some(0), true), 1, "the one before");
+        assert_eq!(stop(&mut slots, &[8], Some(1), true), 2);
+        slots.drop_stop();
+        assert_eq!(stop(&mut slots, &[8], None, true), 3);
+    }
+}

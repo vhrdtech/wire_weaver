@@ -703,6 +703,7 @@ pub type ServerSlotted<
     D,
     T,
     const OWN: usize,
+    K = crate::can::schedule::NoSlotCounts,
 > = Server<
     'a,
     Tx,
@@ -711,7 +712,7 @@ pub type ServerSlotted<
     M,
     N,
     Q,
-    crate::chorus::ChorusSlotted<'a, F, GROUPS, SYNCS, BYTES, AT, D, T, OWN>,
+    crate::chorus::ChorusSlotted<'a, F, GROUPS, SYNCS, BYTES, AT, D, T, OWN, K>,
 >;
 
 #[cfg(feature = "schedule")]
@@ -738,10 +739,10 @@ impl<
     ///
     /// It doesn't compile with a CAN driver that can't hold frames back
     /// ([CanTx::IS_SCHEDULED](crate::can::CanTx::IS_SCHEDULED)).
-    pub fn with_schedule<const OWN: usize>(
+    pub fn with_schedule<const OWN: usize, K: crate::can::schedule::SlotCounting>(
         self,
-        schedule: &'static crate::can::schedule::Schedule<OWN>,
-    ) -> ServerSlotted<'a, Tx, Rx, C, M, N, Q, F, GROUPS, SYNCS, BYTES, AT, D, T, OWN> {
+        schedule: &'static crate::can::schedule::Schedule<OWN, K>,
+    ) -> ServerSlotted<'a, Tx, Rx, C, M, N, Q, F, GROUPS, SYNCS, BYTES, AT, D, T, OWN, K> {
         const {
             assert!(
                 Tx::IS_SCHEDULED,

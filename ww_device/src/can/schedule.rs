@@ -44,6 +44,16 @@
 //!
 //! In each cycle it runs once for the hold, once for each slot of the node, and once for the release. It never waits and
 //! has no code that panics. Give it the level above the CAN interrupt or the same one.
+//!
+//! # Several buses
+//!
+//! A node on redundant buses sends each slot on all of them, with one timer. Its [CanHold] is
+//! `&redundant::RedundantCan`, made with `with_slots`. The table and the rest of this page are the same.
+//!
+//! # Counts
+//!
+//! [Schedule::stats] counts what became of all slots of the node together. A `Schedule<4, EachSlot>` also counts for each
+//! slot, see [Schedule::slot_stats].
 
 use core::cell::RefCell;
 use core::fmt;
@@ -70,12 +80,15 @@ use crate::time::Instant;
 
 pub use super::hold::CanHold;
 pub use clock::SlotClock;
+pub use counts::{EachSlot, NoSlotCounts, OwnSlotStats, SlotCounting};
 pub use interrupt::{SlotInterrupt, SlotTimer};
 use value::{Message, Wanted};
 pub use value::{Slot, SlotValue};
 
 mod clock;
+mod counts;
 mod interrupt;
+mod report;
 mod value;
 
 /// The slots a [Schedule] has room for by default.
@@ -177,13 +190,14 @@ fn add(count: &mut Count<units::Frame, u32>, frames: usize) {
 
 /// A slot of this node.
 #[derive(Copy, Clone)]
-struct Own {
+struct Own<S> {
     start: Micros<u32>,
     /// The number of the value that went out last
     sent: u32,
     item: &'static ScheduledItem<'static>,
     /// In [Schedule::values]
     value: u8,
+    counts: S,
 }
 
 /// What the firmware and the server tell about the node and its bus.
@@ -219,9 +233,9 @@ impl Facts {
     }
 }
 
-struct State<const OWN: usize> {
+struct State<const OWN: usize, K: SlotCounting> {
     /// The first `len`, by their start
-    own: [Option<Own>; OWN],
+    own: [Option<Own<K::Slot>>; OWN],
     facts: Facts,
     sending: Sending,
     /// The shared time when the current cycle started, in µs
@@ -230,6 +244,7 @@ struct State<const OWN: usize> {
     is_own_new: bool,
     ordinary: OrdinaryState,
     stats: SlotStats,
+    counting: K,
 }
 
 /// What became of the values in ordinary messages.
@@ -248,12 +263,12 @@ struct OrdinaryState {
 /// The slots of a node, a `static` of the firmware: the server, the timer interrupt and the firmware's tasks share it.
 ///
 /// `OWN` is how many slots a node can have, and each takes 16 bytes. A node has one for each scheduled property of each
-/// of its groups.
-pub struct Schedule<const OWN: usize = OWN_DEFAULT> {
+/// of its groups. `K` is [EachSlot] to count what became of each.
+pub struct Schedule<const OWN: usize = OWN_DEFAULT, K: SlotCounting = NoSlotCounts> {
     table: &'static ScheduleTable<'static>,
     clock: &'static SlotClock,
     values: &'static [&'static dyn SlotValue],
-    state: Mutex<RefCell<State<OWN>>>,
+    state: Mutex<RefCell<State<OWN, K>>>,
 }
 
 /// What [Schedule::ordinary] found.
@@ -276,6 +291,31 @@ impl<const OWN: usize> Schedule<OWN> {
     /// The schedule `table` of the bus, `Server::CHORUS_SCHEDULE`, by `clock`. `values` are the [Slot]s of the firmware. A
     /// slot of the table without one of them stays empty.
     pub const fn new(
+        table: &'static ScheduleTable<'static>,
+        clock: &'static SlotClock,
+        values: &'static [&'static dyn SlotValue],
+    ) -> Self {
+        Self::with_counts(table, clock, values)
+    }
+}
+
+impl<const OWN: usize, const BUSES: usize> Schedule<OWN, EachSlot<BUSES>> {
+    /// [Schedule::new] with counts of each slot, for [slot_stats](Self::slot_stats):
+    ///
+    /// ```ignore
+    /// static SCHEDULE: Schedule<4, EachSlot> = Schedule::new_counting(TABLE, &CLOCK, &[&ANGLE]);
+    /// ```
+    pub const fn new_counting(
+        table: &'static ScheduleTable<'static>,
+        clock: &'static SlotClock,
+        values: &'static [&'static dyn SlotValue],
+    ) -> Self {
+        Self::with_counts(table, clock, values)
+    }
+}
+
+impl<const OWN: usize, K: SlotCounting> Schedule<OWN, K> {
+    const fn with_counts(
         table: &'static ScheduleTable<'static>,
         clock: &'static SlotClock,
         values: &'static [&'static dyn SlotValue],
@@ -305,6 +345,7 @@ impl<const OWN: usize> Schedule<OWN> {
                     from: Instant::from_micros(0),
                 },
                 stats: SlotStats::NEW,
+                counting: K::NEW,
             })),
         }
     }
@@ -333,6 +374,11 @@ impl<const OWN: usize> Schedule<OWN> {
             .unwrap_or_default()
     }
 
+    /// The table of the bus.
+    pub const fn table(&self) -> &'static ScheduleTable<'static> {
+        self.table
+    }
+
     /// The timer interrupt of this schedule, with the driver's hold and the timer.
     ///
     /// The driver has to hold frames back, which its [CanHold] says:
@@ -356,12 +402,12 @@ impl<const OWN: usize> Schedule<OWN> {
         &'static self,
         can: C,
         timer: T,
-    ) -> SlotInterrupt<C, T, OWN> {
+    ) -> SlotInterrupt<C, T, OWN, K> {
         SlotInterrupt::new(self, can, timer)
     }
 
     /// `None` only from inside `f`, which nothing does: so that an interrupt has no way to panic.
-    fn with<R>(&self, f: impl FnOnce(&mut State<OWN>) -> R) -> Option<R> {
+    fn with<R>(&self, f: impl FnOnce(&mut State<OWN, K>) -> R) -> Option<R> {
         critical_section::with(|cs| {
             let mut state = self.state.borrow(cs).try_borrow_mut().ok()?;
             Some(f(&mut state))
@@ -402,7 +448,7 @@ impl<const OWN: usize> Schedule<OWN> {
         let mut own = [None; OWN];
         let mut places = own.iter_mut();
         let mut has_too_many = false;
-        for slot in self.table.slots {
+        for (index, slot) in self.table.slots.iter().enumerate() {
             if rank_of(group_id(slot.group)) != Some(slot.rank.get()) {
                 continue;
             }
@@ -422,6 +468,7 @@ impl<const OWN: usize> Schedule<OWN> {
                 sent: 0,
                 item,
                 value: value as u8,
+                counts: K::slot(index),
             });
         }
         self.with(|state| {
@@ -430,6 +477,9 @@ impl<const OWN: usize> Schedule<OWN> {
                 let before = state.own.iter().flatten();
                 let same = before.filter(|before| before.value == new.value);
                 new.sent = same.map(|before| before.sent).max().unwrap_or_default();
+                for before in state.own.iter().flatten() {
+                    K::keep(&mut new.counts, &before.counts);
+                }
             }
             state.is_own_new = true;
             state.own = own;
@@ -467,7 +517,7 @@ impl<const OWN: usize> Schedule<OWN> {
     /// The message for `own` at `now`, `late` after its slot started. `None` without a new value.
     fn read(
         &self,
-        own: &mut Own,
+        own: &mut Own<K::Slot>,
         now: Instant,
         late: Micros<u32>,
         out: &mut [u8],
@@ -592,25 +642,31 @@ impl<const OWN: usize> Schedule<OWN> {
         data: &mut [u8; FD_FRAME_LEN],
     ) -> Option<Filled> {
         self.with(|state| {
+            let own = state.own.get_mut(n)?.as_mut()?;
             let Some(source) = state.facts.source.filter(|_| !state.is_own_new) else {
                 add(&mut state.stats.skipped, 1);
+                K::note(&mut own.counts, |stats| add(&mut stats.skipped, 1));
                 return None;
             };
-            let own = state.own.get_mut(n)?.as_mut()?;
             let rates = self.table.at_least;
             let message_len = usize::from(own.item.message_len.get());
             let (head, head_len) = message::frame_head(message_len, rates);
             let (in_front, body) = data.split_at_mut_checked(head_len)?;
-            if self.read(own, now, late, body).is_none() {
-                add(&mut state.stats.empty, 1);
+            let is_filled = self.read(own, now, late, body).is_some();
+            let mut count = |change: fn(&mut SlotStats)| {
+                change(&mut state.stats);
+                K::note(&mut own.counts, change);
+            };
+            if !is_filled {
+                count(|stats| add(&mut stats.empty, 1));
                 return None;
             }
             for (byte, head) in in_front.iter_mut().zip(head) {
                 *byte = head;
             }
-            add(&mut state.stats.sent, 1);
+            count(|stats| add(&mut stats.sent, 1));
             if late > LATE_START {
-                add(&mut state.stats.late, 1);
+                count(|stats| add(&mut stats.late, 1));
             }
             let id = CanId {
                 priority: SLOT_PRIORITY,
@@ -642,11 +698,14 @@ impl<const OWN: usize> Schedule<OWN> {
     }
 
     /// Slots `lost` counts were not sent.
-    fn skip(&self, lost: impl Fn(&Own, usize) -> bool) {
+    fn skip(&self, lost: impl Fn(&Own<K::Slot>, usize) -> bool) {
         self.with(|state| {
-            let own = state.own.iter().flatten().enumerate();
-            let lost = own.filter(|(n, own)| lost(own, *n)).count();
-            add(&mut state.stats.skipped, lost);
+            for (n, own) in state.own.iter_mut().flatten().enumerate() {
+                if lost(own, n) {
+                    add(&mut state.stats.skipped, 1);
+                    K::note(&mut own.counts, |stats| add(&mut stats.skipped, 1));
+                }
+            }
         });
     }
 }

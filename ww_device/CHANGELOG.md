@@ -22,6 +22,10 @@
 
 ### Features
 
+- `Schedule<4, EachSlot>` counts sent, late, empty, skipped, not sent and delayed frames of each slot: `Schedule::slot_stats` (CBUS-23).
+- `RedundantCan::with_slots`: slots go out on every bus with one identifier; a block marks no bus as stuck (CBUS-23).
+- `From` of `Sending` and `OwnSlotStats` for the types of `ww_chorus_api::SlotSchedule`, which a node's API shows (CBUS-23).
+- `CanHold` has `slots` and `BUSES`: a driver tells what became of the slots' frames on each bus (CBUS-23).
 - `can::hold::CanStop`: one frame of level 7 passes the waiting frames of its node, and is kept until acknowledged (TR-53).
 - `&RedundantCan` is a `CanStop`: after one bus delivered a stop, the others give it up a copy window later (TR-53).
 - `can::redundant::InterruptMutex`: a `RedundantCan` sends stops only with a mutex that an interrupt may lock (TR-53).

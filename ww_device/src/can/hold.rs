@@ -213,6 +213,9 @@ pub trait TakeBack {
 /// The steps of a block, for the interrupt that runs a schedule. A controller has them, and an array of controllers for
 /// a node on several buses, whose blocks start and end together. None of them waits.
 pub trait CanHold {
+    /// How many buses these are, each with a controller of its own.
+    const BUSES: usize = 1;
+
     /// Takes the waiting frames back. From now on only slots, the time sync and a stop go out. Call it before the
     /// block, by the time of the longest ordinary frame. Does nothing during a hold.
     fn hold(&mut self);
@@ -239,10 +242,19 @@ pub trait CanHold {
     /// From the hold until the last kept frame is back in the controller. The [age](super::age) of a value stands still
     /// from the hold to the release, not while it waits for room after that.
     fn is_held(&mut self) -> bool;
+
+    /// What became of the slots' frames on `bus` by now, with every outcome that the controller knows: see
+    /// [Hold::count_slots]. A controller has bus 0 alone.
+    fn slots(&mut self, bus: usize) -> SlotCounts;
 }
 
-/// All buses of a node: they get the same slots, with one identifier.
+/// Several controllers that get the same slots, with one identifier.
+///
+/// For the buses of a node whose frames go out on each of them, take `redundant::RedundantCan` instead: it also counts
+/// the frames for all buses, and leaves the held time out when it looks for a bus that is stuck.
 impl<T: CanHold, const BUSES: usize> CanHold for [T; BUSES] {
+    const BUSES: usize = BUSES * T::BUSES;
+
     fn hold(&mut self) {
         self.iter_mut().for_each(T::hold);
     }
@@ -267,6 +279,17 @@ impl<T: CanHold, const BUSES: usize> CanHold for [T; BUSES] {
 
     fn is_held(&mut self) -> bool {
         self.iter_mut().any(T::is_held)
+    }
+
+    fn slots(&mut self, bus: usize) -> SlotCounts {
+        let mut bus = bus;
+        for controllers in self {
+            if bus < T::BUSES {
+                return controllers.slots(bus);
+            }
+            bus -= T::BUSES;
+        }
+        SlotCounts::default()
     }
 }
 
@@ -315,12 +338,12 @@ pub enum StopState {
 pub struct StopCount(u8);
 
 impl StopCount {
-    const fn of(id: u32) -> Self {
+    pub(super) const fn of(id: u32) -> Self {
         StopCount((id & COUNT_MASK) as u8)
     }
 
     /// Whether `self` is `other` or an earlier stop. Of stops that wait at the same time, at most a few apart.
-    const fn is_up_to(self, other: Self) -> bool {
+    pub(super) const fn is_up_to(self, other: Self) -> bool {
         other.0.wrapping_sub(self.0) & (COUNT_MASK as u8) < 32
     }
 
@@ -361,6 +384,23 @@ impl SlotNumbers {
         }
         is_queued
     }
+
+    /// Whether no frame of the level of `id`, which was numbered here, got a count after it.
+    #[cfg(feature = "redundant")]
+    pub(super) fn is_last(&self, id: u32) -> bool {
+        let next = match level(id) {
+            SLOT_LEVEL => self.slots,
+            STOP_LEVEL => self.stops,
+            _ => return true,
+        };
+        u32::from(next) == ((id & COUNT_MASK) + 1) & COUNT_MASK
+    }
+
+    /// Whether two identifiers differ in their count alone, or not at all.
+    #[cfg(feature = "redundant")]
+    pub(super) const fn is_same(id: u32, other: u32) -> bool {
+        (id ^ other) & !COUNT_MASK == 0
+    }
 }
 
 /// What became of the slots' frames.
@@ -379,6 +419,13 @@ pub(super) fn add_one(count: &mut Count<units::Frame, u32>) {
 }
 
 impl SlotCounts {
+    /// Nothing so far.
+    pub(super) const NEW: Self = SlotCounts {
+        sent: Count::new(0),
+        dropped: Count::new(0),
+        stops: Count::new(0),
+    };
+
     fn add(&mut self, outcome: Outcome) {
         add_one(match outcome {
             Outcome::Sent => &mut self.sent,
@@ -607,11 +654,7 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
             kept: [Kept::EMPTY; FRAMES],
             len: 0,
             watched: [None; FRAMES],
-            slots: SlotCounts {
-                sent: Count::new(0),
-                dropped: Count::new(0),
-                stops: Count::new(0),
-            },
+            slots: SlotCounts::NEW,
             delivered: None,
             elsewhere: None,
             give_up: None,
@@ -1110,6 +1153,12 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
     fn stops(&self) -> usize {
         let kept = self.kept[..self.len].iter();
         kept.take_while(|kept| kept.kind == Kind::Stop).count()
+    }
+
+    /// [Self::slots], with the outcomes that the controller knows by now: for [CanHold::slots].
+    pub fn count_slots<C: TakeBack>(&mut self, can: &mut C) -> SlotCounts {
+        self.settle(can);
+        self.slots
     }
 
     /// What became of the slots' frames so far, wrapping.

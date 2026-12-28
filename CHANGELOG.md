@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- `ww bus schedule` shows a bus's cycle and each node's slot counts (CBUS-23). See `wire_weaver_cli`, `ww_chorus_api`.
 - A CAN frame of priority 7 can call a function of STM32 firmware in an interrupt (TR-52). See `wire_weaver_can_mcan`.
 - On a bus with such a stop function, all nodes and hosts need a version after 0.27.2 (TR-52).
 - A node sends values in the slots of its bus's schedule, so far simulated (CBUS-23). See `ww_device`.

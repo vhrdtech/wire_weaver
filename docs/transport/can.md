@@ -869,7 +869,7 @@ different periods take the shortest.
 
 **What counts as waiting.** The age starts when the sink hands the value to the driver. It goes on while the value waits
 for room, in the controller, and during a fault. It stands still from a hold to its release. The time before the sink
-counts only when the server tells it: `MessageTx::set_age` says how old the value in the next frame is. A value that is
+counts only when the server tells it: `CanTx::set_age` says how old the next value is. A value that is
 older than the limit by then is never queued.
 
 **What happens then.** The controller can't cancel one frame in the middle of its FIFO. The driver takes all waiting

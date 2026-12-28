@@ -6,7 +6,6 @@
 
 use core::future::Future;
 use core::marker::PhantomData;
-use core::time::Duration;
 
 use crate::SessionKey;
 use crate::time::Instant;
@@ -125,12 +124,6 @@ pub trait MessageTx {
         let _ = mark;
     }
 
-    /// The next frame holds a published value that is `age` old already. A medium that drops old values counts from there
-    /// ([MaxAge](crate::can::age::MaxAge) on CAN). By default nothing.
-    fn set_age(&mut self, age: Duration) {
-        let _ = age;
-    }
-
     /// Send the device's hello ([Transmit::Hello](crate::link::Transmit::Hello)): in the medium's frozen frame,
     /// alone, outside the framer ([Framing::hello_frame]). By default, for media without a frozen frame yet, as a
     /// [Kind::Hello] message, flushed.
@@ -235,11 +228,6 @@ pub trait PacketSink {
     /// See [MessageTx::mark].
     fn mark(&mut self, mark: u8) {
         let _ = mark;
-    }
-
-    /// See [MessageTx::set_age].
-    fn set_age(&mut self, age: Duration) {
-        let _ = age;
     }
 
     /// Write one packet. Should fail eventually if the other side does not read, so that the device
@@ -560,10 +548,6 @@ impl<P: PacketSink, T: Tap, F: FrameWriter<UserKind = u8, OutOfBand = OutOfBand<
 
     fn mark(&mut self, mark: u8) {
         self.sink.mark(mark);
-    }
-
-    fn set_age(&mut self, age: Duration) {
-        self.sink.set_age(age);
     }
 
     async fn write_hello(&mut self, hello: &Hello) -> Result<(), Self::Error> {

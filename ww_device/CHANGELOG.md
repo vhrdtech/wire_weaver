@@ -25,7 +25,7 @@
 - `can::hold::CanStop`: one frame of level 7 passes the waiting frames of its node, and is kept until acknowledged (TR-53).
 - `&RedundantCan` is a `CanStop`: after one bus delivered a stop, the others give it up a copy window later (TR-53).
 - `can::age::MaxAge`: a `Hold` drops published values older than a limit; `CanTx::send_frame` tells them apart (TR-54).
-- `MessageTx::set_age` and `CanTx::set_age`: how old the next published value is already, for `can::age::MaxAge` (TR-54).
+- `CanTx::set_age`: how old the next published value is already, for `can::age::MaxAge` (TR-54).
 - `CanHold::drop_held`: drops kept ordinary frames that the caller picks, for a node that changes to slots (TR-51).
 - `can::hold`: a CAN node takes its waiting frames back for the slots of a schedule, and returns them (TR-51).
 - `can::hold`: `Hold::reset` is for a controller that forgot its frames, after a new node id or bit rate (TR-51).

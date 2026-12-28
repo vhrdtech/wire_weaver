@@ -374,6 +374,9 @@ pub(super) struct Fifo<'a, C: Controller, const FRAMES: usize, const STOP_BUFFER
     /// those that wait there.
     is_on_bus: bool,
     has_ended: bool,
+    /// See [Self::wait_apart]
+    waits_apart: bool,
+    got_empty: bool,
 }
 
 impl<'a, C: Controller, const FRAMES: usize, const STOP_BUFFER: bool>
@@ -433,6 +436,8 @@ impl<'a, C: Controller, const FRAMES: usize, const STOP_BUFFER: bool>
             is_dropping: false,
             is_on_bus,
             has_ended: false,
+            waits_apart: false,
+            got_empty: false,
         };
         fifo.cancel_again();
         fifo
@@ -451,6 +456,8 @@ impl<'a, C: Controller, const FRAMES: usize, const STOP_BUFFER: bool>
             is_dropping: false,
             is_on_bus,
             has_ended: false,
+            waits_apart: false,
+            got_empty: false,
         }
     }
 
@@ -497,6 +504,17 @@ impl<'a, C: Controller, const FRAMES: usize, const STOP_BUFFER: bool>
         is_empty
     }
 
+    /// A step that had to wait until the FIFO told that it is empty queues no frame: that is copied in the next critical
+    /// section, see [Self::got_empty].
+    pub(super) const fn wait_apart(&mut self) {
+        self.waits_apart = true;
+    }
+
+    /// Whether a frame that found no room in this step finds it in the next one.
+    pub(super) const fn got_empty(&self) -> bool {
+        self.got_empty
+    }
+
     /// Whether the frame at `place` was cancelled, and its outcome isn't known.
     fn is_cancelled(&self, place: Place) -> bool {
         let entry = if place == Self::STOP {
@@ -524,6 +542,10 @@ impl<'a, C: Controller, const FRAMES: usize, const STOP_BUFFER: bool>
                 return None;
             }
             self.places.needs_empty = false;
+            self.got_empty = self.waits_apart;
+        }
+        if self.got_empty {
+            return None;
         }
         let mut places = self.places.fifo.iter().take(Self::DEPTH);
         places.position(Option::is_none)

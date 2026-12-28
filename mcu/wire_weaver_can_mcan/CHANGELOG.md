@@ -13,6 +13,7 @@
 
 ### Features
 
+- Waiting for an empty TX FIFO and copying the next held frame are two critical sections (TR-51, TR-53).
 - Feature `slot-servo`: the driver gives a schedule the timestamps of its slots, and the server only the others (CBUS-23).
 - `McanHeldTx` has `CanHold::request_slot`: with several buses, each starts a slot before the bookkeeping of any (CBUS-23).
 - `McanRx` has `has_urgent`: with several buses a stop or slot passes a frame that waits for another bus (TR-49).

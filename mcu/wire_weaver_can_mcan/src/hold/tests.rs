@@ -81,6 +81,8 @@ struct Fake {
     ended: Vec<Written>,
     /// Copies of a frame, in or out.
     copies: Cell<u32>,
+    /// Waits for the FIFO to tell that it is empty.
+    levels: Cell<u32>,
     has_changed: bool,
     /// For each time that frames were taken back, whether they were dropped.
     taken_back: Vec<bool>,
@@ -105,6 +107,7 @@ impl Fake {
             prepared: None,
             ended: Vec::new(),
             copies: Cell::new(0),
+            levels: Cell::new(0),
             has_changed: false,
             taken_back: Vec::new(),
             may_have_holes: Cell::new(false),
@@ -222,6 +225,7 @@ impl Controller for &mut Fake {
     }
 
     fn is_fifo_empty(&self) -> bool {
+        self.levels.set(self.levels.get() + 1);
         let is_empty = self.fifo.is_empty() && !self.is_level_late;
         if is_empty {
             self.may_have_holes.set(false);
@@ -382,12 +386,12 @@ impl<A: Age, const STOP_BUFFER: bool> Node<A, STOP_BUFFER> {
 
     /// One move, as one critical section has it.
     fn move_one(&mut self) -> bool {
-        let before = self.can.copies.get();
+        let (copies, levels) = (self.can.copies.get(), self.can.levels.get());
         let (is_moved, _) = self.held.go_on(Some(&mut self.can));
-        assert!(
-            self.can.copies.get() - before <= 1,
-            "one frame in a section"
-        );
+        let copies = self.can.copies.get() - copies;
+        assert!(copies <= 1, "one frame in a section");
+        let waits = self.can.levels.get() - levels;
+        assert!(copies + waits <= 1, "no wait in the section of a copy");
         is_moved
     }
 

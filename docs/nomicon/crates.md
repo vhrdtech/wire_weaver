@@ -20,6 +20,7 @@ and pulls in no runtime.
 | `ww_self` | The API model as a WireWeaver type. A device sends it as introspection data; snapshots and the dynamic client read it. See [the API model](model_bundle.md). |
 | `ww_snapshots` | Finds the API snapshot of a crate by name and version: in embedded sets, the per-user cache, Cargo's sources or a fetch. |
 | `wire_weaver_evolution` | The evolution checker: compares an API crate with its saved snapshots and says which version position to bump. |
+| `ww_can_schedule` | The table of a time-triggered CAN schedule, computed in a `const` from what the bus API declares, and the time a CAN frame takes. |
 | `ww_lz4` | A streaming LZ4 block encoder for `no_std` and no allocator, used for compressed introspection data and streams. |
 
 ## Layer 5: the device side

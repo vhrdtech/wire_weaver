@@ -47,6 +47,7 @@ wire_weaver_core = { layer = "api_description" }
 wire_weaver_derive = { layer = "api_description" }
 wire_weaver_evolution = { layer = "api_description" }
 ww_api = { layer = "api_description", no_std = true }
+ww_can_schedule = { layer = "api_description", no_std = true }
 ww_lz4 = { layer = "api_description", no_std = true, unsafe = true }
 ww_self = { layer = "api_description", no_std = true }
 ww_snapshots = { layer = "api_description" }

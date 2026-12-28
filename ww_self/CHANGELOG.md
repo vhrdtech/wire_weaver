@@ -6,6 +6,8 @@
 
 ### Features
 
+- Model format 0.19.0: `BusApi::schedule` with `BusSchedule`; `bus_schedule::BusPlan` computes its slots (CBUS-23).
+- `value_size`: the bytes a value of a type takes, fixed or at most, from the model alone (CBUS-23).
 - Model format 0.18.0: `Meta::lifecycle`, `Meta::safe`, and the effect `unprotect` (API-85).
 - `ApiBundleOwned::described_type`: the type a bundle of `ww_api::type_bundle!` describes (EVO-114).
 - `left_out`: what a canonical bundle leaves out (catch-alls, markers), kept beside it in a `.leftout` file (EVO-111).

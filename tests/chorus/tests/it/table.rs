@@ -1,9 +1,10 @@
 //! `CHORUS`, the table `ww_codegen!(.., chorus = ..)` generates: roles found by their global ids wherever a board has
-//! them, groups by their ids, sync points as the commits they are.
+//! them, groups by their ids, sync points as the commits they are. `CHORUS_SCHEDULE`, the slots of its schedule.
 
 use chorus::blocking_board::OwnedJointBoard;
 use chorus::{joint_board::JointBoard, torso::Torso};
-use ww_chorus::{GroupId, Groups, Table};
+use ww_chorus::ww_chorus_api::Rank;
+use ww_chorus::{GroupId, Groups, Table, schedule};
 use ww_client_server::ResourceIndex;
 
 const JOINT: u32 = 517;
@@ -62,4 +63,20 @@ fn every_group_has_its_id_on_every_board() {
         count: 1,
     };
     assert_eq!(JointBoard::CHORUS_SPINE, spine);
+}
+
+#[test]
+fn every_board_has_the_same_slots() {
+    let table = JointBoard::CHORUS_SCHEDULE;
+    assert_eq!(table, Torso::CHORUS_SCHEDULE);
+    assert_eq!(table, OwnedJointBoard::CHORUS_SCHEDULE);
+    const HASH: ww_chorus::ww_chorus_api::ScheduleHash = schedule::hash(Torso::CHORUS_SCHEDULE);
+    assert_eq!(schedule::hash(table), HASH);
+
+    // an angle is a frame of 6 bytes, 159 µs, in a slot of 231 µs; the first starts when the bus is quiet
+    let starts = table.slots.iter().map(|slot| slot.start.get());
+    assert!(starts.eq((0..14).map(|n| 472 + 231 * n)), "{table:?}");
+    // the second joint of the spine is the last one
+    let of_spine: Vec<_> = schedule::slots_of(table, GroupId(4), Rank::new(1)).collect();
+    assert_eq!(of_spine, [&table.slots[13]]);
 }

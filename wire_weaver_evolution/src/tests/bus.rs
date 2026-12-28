@@ -1,6 +1,7 @@
 //! A bus API (`#[chorus_bus]`, CBUS-1): the walker reads its groups, sync points and liveliness and refuses what a
 //! bus can't address; the checker lets new groups and sync points be appended and breaks on any other change of them,
-//! since the wire names them by position. Liveliness is not on the wire: its changes are compatible.
+//! since the wire names them by position. Liveliness is not on the wire: its changes are compatible. A schedule's
+//! changes break: every node computes the slots from its own version.
 
 use super::*;
 
@@ -343,4 +344,254 @@ fn changed_groups_and_sync_points_break() {
             .collect();
         assert_eq!(found, [(rule, message)], "{items}");
     }
+}
+
+/// The roles of a bus with a schedule: values of 4 bytes, and what a slot can't carry.
+const SCHEDULED_ROLES: &str = r#"
+    use ww_api::prelude::*;
+
+    #[ww_trait]
+    #[effect(edit)]
+    pub trait Joint {
+        property!(rw torque: i32);
+        property!(ro angle: i32);
+        property!(wo target: i32);
+        const RATIO: i32;
+        property!(ro name: &'i str);
+        property!(ro samples: [u8; 100]);
+        fn freeze();
+        ww_impl!(limits: Limits);
+    }
+
+    #[ww_trait]
+    #[effect(edit)]
+    pub trait Limits {
+        property!(rw max: i32);
+    }
+
+    #[ww_trait]
+    #[effect(read)]
+    pub trait Imu {
+        property!(ro tilt: i32);
+    }
+"#;
+
+fn load_scheduled(items: &str) -> Result<(ApiBundleOwned, wire_weaver_core::SourceNotes), String> {
+    let deps = dep_crate("chorus_bus_api", SCHEDULED_ROLES).0;
+    let groups = "
+    group!(leg[4]: Joint, members = 3);
+    group!(spine: Joint, members = 2);";
+    try_load_with_notes("0.1.0", &bus(&format!("{groups}\n{items}")), &deps)
+}
+
+/// The robot of the design: the tilt first, then all angles.
+const CONTROL: &str = "group!(head: Imu, members = 1);
+    /// The control cycle.
+    schedule!(control, every = 10 ms, at_least = 500 kbit/s / 2 Mbit/s, head.tilt, leg.angle, spine.angle);";
+
+#[test]
+fn a_schedule_gives_each_member_its_slot() {
+    let (bundle, notes) = load_scheduled(CONTROL).expect("the bus loads");
+    let bus = bundle.bus.as_ref().expect("a bus API");
+    let schedule = bus.schedule.as_ref().expect("a schedule");
+    assert_eq!(
+        (schedule.ident.as_str(), schedule.docs.as_str()),
+        ("control", "The control cycle.")
+    );
+    // a snapshot leaves the roles' definitions to their own crate
+    let all = &notes.definitions;
+    let root = all.root.items.iter().find(|i| i.ident == "Robot");
+    let roles = root
+        .and_then(|root| root.get_as_level(all).ok())
+        .expect("the bus API's root");
+    let plan = ww_self::bus_schedule::BusPlan::new(all, &roles.items, bus)
+        .expect("a plan")
+        .expect("a schedule");
+    let names: Vec<_> = plan.items.iter().map(|item| item.name.as_str()).collect();
+    assert_eq!(names, ["head.tilt", "leg.angle", "spine.angle"]);
+    plan.with_table(|table| {
+        let slots: Vec<_> = table.slots.iter().collect();
+        assert_eq!(slots.len(), 15);
+        // 8 bytes take 169 µs, a slot 241 µs
+        assert!(slots.iter().all(|slot| slot.frame_len.get() == 8));
+        assert_eq!(table.hold().get(), 472);
+        let starts = slots.iter().map(|slot| slot.start.get());
+        assert!(starts.eq((0..15).map(|n| 472 + 241 * n)), "{table:?}");
+        assert_eq!(table.slots_end.get(), 472 + 3615);
+        assert_eq!(table.reserve().get(), 452);
+        let used = table.hold().get() + 3615 + table.reserve().get();
+        assert_eq!(table.free().get(), 10_000 - used);
+    })
+    .expect("a table");
+}
+
+#[test]
+fn walker_reads_the_forms_of_a_schedule() {
+    let schedule = |items: &str| {
+        let (bundle, _) = load_scheduled(items).unwrap_or_else(|e| panic!("{items}: {e}"));
+        let bus = bundle.bus.expect("a bus API");
+        bus.schedule.expect("a schedule")
+    };
+    let classic =
+        schedule("schedule!(c, every = 20ms, at_least = 1 Mbit/s, keep leg.limits.max,);");
+    assert_eq!((classic.every.get(), classic.data), (20_000, None));
+    assert_eq!(classic.nominal.get(), 1_000_000);
+    let [item] = classic.items.as_slice() else {
+        panic!("one item");
+    };
+    let path: Vec<_> = item.path.iter().map(|id| id.0).collect();
+    assert_eq!((item.group.0, path, item.keep), (0, vec![7, 0], true));
+    // a group may stand behind the schedule that names it
+    let late = schedule(
+        "schedule!(c, every = 10 ms, at_least = 500 kbit/s, late.tilt); group!(late: Imu, members = 1);",
+    );
+    assert_eq!(late.items[0].group.0, 2);
+}
+
+#[test]
+fn walker_refuses_a_schedule_no_table_can_be_made_of() {
+    let fd = "at_least = 500 kbit/s / 2 Mbit/s";
+    for (args, expected) in [
+        // 1. everything fits into the period
+        (
+            format!("every = 4 ms, {fd}, leg.angle, spine.angle"),
+            "period",
+        ),
+        // 2. a value fits into one frame and has a fixed size
+        (format!("every = 10 ms, {fd}, leg.samples"), "`leg.samples`"),
+        (format!("every = 10 ms, {fd}, leg.name"), "no fixed size"),
+        // 3. nodes publish the item, once, in the slots of a group
+        (
+            format!("every = 10 ms, {fd}, leg.freeze"),
+            "is not a property",
+        ),
+        (
+            format!("every = 10 ms, {fd}, leg.limits"),
+            "is not a property",
+        ),
+        (
+            format!("every = 10 ms, {fd}, leg.target"),
+            "is only written",
+        ),
+        (format!("every = 10 ms, {fd}, leg.RATIO"), "never changes"),
+        (
+            format!("every = 10 ms, {fd}, leg.speed"),
+            "has no item `speed`",
+        ),
+        (format!("every = 10 ms, {fd}, leg"), "is a group"),
+        (
+            format!("every = 10 ms, {fd}, leg.angle, leg.angle"),
+            "listed twice",
+        ),
+        (
+            format!("every = 10 ms, {fd}, imu.tilt"),
+            "role `imu` has no group",
+        ),
+        (
+            format!("every = 10 ms, {fd}, joint.angle"),
+            "name a group of it, `leg` or `spine`",
+        ),
+        (
+            format!("every = 10 ms, {fd}, arm.angle"),
+            "`arm` is not a group",
+        ),
+        (format!("every = 10 ms, {fd}"), "schedule `control`"),
+        // 4. the period is between 1 ms and 1 s
+        (format!("every = 999 us, {fd}, spine.angle"), "period"),
+        (format!("every = 1001 ms, {fd}, spine.angle"), "period"),
+        // what the macro can't read
+        (
+            format!("within = 10 ms, {fd}, leg.angle"),
+            "expected `every = 10 ms`",
+        ),
+        (
+            format!("every = 10 min, {fd}, leg.angle"),
+            "`min` is no unit",
+        ),
+        (
+            "every = 10 ms, at_least = 500 baud, leg.angle".to_owned(),
+            "no unit of a bit rate",
+        ),
+        (
+            format!("every = 10 ms, {fd}, hold leg.angle"),
+            "`keep group.item`",
+        ),
+    ] {
+        let items = format!("schedule!(control, {args});");
+        let refused = match load_scheduled(&items) {
+            Ok(_) => panic!("loaded: {items}"),
+            Err(e) => e,
+        };
+        assert!(refused.contains(expected), "{items}: {refused}");
+    }
+    let one = format!("schedule!(a, every = 10 ms, {fd}, leg.angle);");
+    let two = format!("{one} schedule!(b, every = 10 ms, {fd}, spine.angle);");
+    let refused = load_scheduled(&two).err().expect("two schedules");
+    assert!(refused.contains("a bus has one schedule"), "{refused}");
+}
+
+#[test]
+fn a_changed_schedule_breaks() {
+    let load = |schedule: &str| {
+        let items = format!("group!(head: Imu, members = 1); {schedule}");
+        let (bundle, _) = load_scheduled(&items).unwrap_or_else(|e| panic!("{items}: {e}"));
+        bundle
+    };
+    let fd = "at_least = 500 kbit/s / 2 Mbit/s";
+    let base = format!("schedule!(control, every = 10 ms, {fd}, head.tilt, leg.angle);");
+    let old = load(&base);
+    let documented = load(&format!("/// The cycle.\n{base}"));
+    let report = compare(&old, &documented).unwrap();
+    assert_eq!(report.change, Change::None, "{report:#?}");
+    let changed = "bus schedule `control`: items changed";
+    for (new, rule, message) in [
+        (
+            format!("schedule!(control, every = 20 ms, {fd}, head.tilt, leg.angle);"),
+            Rule::Bus,
+            "bus schedule `control`: every 10000 µs -> 20000 µs",
+        ),
+        (
+            "schedule!(control, every = 10 ms, at_least = 500 kbit/s / 4 Mbit/s, head.tilt, leg.angle);"
+                .to_owned(),
+            Rule::Bus,
+            "bus schedule `control`: bit rates changed",
+        ),
+        (
+            format!("schedule!(control, every = 10 ms, {fd}, leg.angle, head.tilt);"),
+            Rule::Bus,
+            changed,
+        ),
+        (
+            format!("schedule!(control, every = 10 ms, {fd}, head.tilt, leg.angle, spine.angle);"),
+            Rule::Bus,
+            changed,
+        ),
+        (
+            format!("schedule!(control, every = 10 ms, {fd}, head.tilt, leg.torque);"),
+            Rule::Bus,
+            changed,
+        ),
+        (
+            format!("schedule!(control, every = 10 ms, {fd}, head.tilt, keep leg.angle);"),
+            Rule::Bus,
+            changed,
+        ),
+        (
+            format!("schedule!(step, every = 10 ms, {fd}, head.tilt, leg.angle);"),
+            Rule::Renamed,
+            "bus schedule `control` renamed to `step`",
+        ),
+        (String::new(), Rule::Bus, "bus schedule `control` removed"),
+    ] {
+        let report = compare(&old, &load(&new)).unwrap();
+        assert_eq!(report.change, Change::Breaking, "{new}: {report:#?}");
+        let found: Vec<_> = report
+            .breaking
+            .iter()
+            .map(|f| (f.rule, f.message.as_str()))
+            .collect();
+        assert_eq!(found, [(rule, message)], "{new}");
+    }
+    let report = compare(&load(""), &old).unwrap();
+    assert_eq!(report.breaking[0].message, "bus schedule `control` added");
 }

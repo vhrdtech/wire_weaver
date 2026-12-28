@@ -6596,6 +6596,7 @@ dependencies = [
  "wire_weaver_core",
  "wire_weaver_evolution",
  "ww_byte_stream",
+ "ww_can_schedule",
  "ww_can_sim",
  "ww_chorus",
  "ww_client_core",
@@ -6798,6 +6799,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "ww_can_schedule"
+version = "0.1.0"
+dependencies = [
+ "exact_units",
+ "ww_version",
+]
+
+[[package]]
 name = "ww_can_sim"
 version = "0.1.0"
 dependencies = [
@@ -6816,6 +6825,7 @@ dependencies = [
  "exact_units",
  "wire_weaver",
  "wire_weaver_evolution",
+ "ww_can_schedule",
  "ww_chorus_api",
  "ww_client_server",
  "ww_clock_fit",
@@ -7161,6 +7171,7 @@ dependencies = [
  "sha2",
  "shrink_wrap",
  "syn 3.0.3",
+ "ww_can_schedule",
  "ww_error",
  "ww_lz4",
  "ww_numeric",

@@ -1,4 +1,4 @@
-ww_self model format 0.18.0
+ww_self model format 0.19.0
 ApiBundleOwned: Struct(
     [
         Named {
@@ -648,6 +648,14 @@ BusApiOwned: Struct(
                 ),
             ),
         },
+        Named {
+            name: "schedule",
+            value: Option(
+                TypeName(
+                    "BusScheduleOwned",
+                ),
+            ),
+        },
     ],
 )
 BusGroupOwned: Struct(
@@ -687,6 +695,58 @@ BusLivelinessOwned: Struct(
         Named {
             name: "within",
             value: U32,
+        },
+    ],
+)
+BusScheduleOwned: Struct(
+    [
+        Named {
+            name: "ident",
+            value: Str,
+        },
+        Named {
+            name: "docs",
+            value: Str,
+        },
+        Named {
+            name: "every",
+            value: U32,
+        },
+        Named {
+            name: "nominal",
+            value: U32,
+        },
+        Named {
+            name: "data",
+            value: Option(
+                U32,
+            ),
+        },
+        Named {
+            name: "items",
+            value: Seq(
+                TypeName(
+                    "BusScheduledItemOwned",
+                ),
+            ),
+        },
+    ],
+)
+BusScheduledItemOwned: Struct(
+    [
+        Named {
+            name: "group",
+            value: U32,
+        },
+        Named {
+            name: "path",
+            value: Seq(
+                U32,
+            ),
+        },
+        Named {
+            name: "keep",
+            value: Bool,
         },
     ],
 )

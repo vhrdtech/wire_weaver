@@ -9,6 +9,7 @@
 
 ### Features
 
+- `ScheduleHash`: the type a node serves the hash of its schedule with (CBUS-23).
 - `TxWaits`: an optional trait that shows how long a node's CAN frames wait, for each priority (TR-50).
 - `NodeInfoOwned::serial_text`: the serial number to show, the unique id in hex without one.
 - `TimeQuality::EXPLICIT`, 0: of the time leader chosen by configuration (STD-51).

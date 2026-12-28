@@ -23,11 +23,16 @@ pub use track::TrackOwned;
 pub use track::{SERIES_DEPTH_MAX, SeriesShape};
 pub use track::{Track, TrackLayout};
 pub mod bus;
-pub use bus::{BusApi, BusGroup, BusLiveliness, BusStagedItem, BusSyncPoint};
+pub use bus::{
+    BusApi, BusGroup, BusLiveliness, BusSchedule, BusScheduledItem, BusStagedItem, BusSyncPoint,
+};
 #[cfg(feature = "std")]
 pub use bus::{
-    BusApiOwned, BusGroupOwned, BusLivelinessOwned, BusStagedItemOwned, BusSyncPointOwned,
+    BusApiOwned, BusGroupOwned, BusLivelinessOwned, BusScheduleOwned, BusScheduledItemOwned,
+    BusStagedItemOwned, BusSyncPointOwned,
 };
+#[cfg(feature = "std")]
+pub mod bus_schedule;
 #[cfg(feature = "std")]
 mod alloc;
 #[cfg(feature = "std")]
@@ -89,6 +94,8 @@ pub mod units;
 #[cfg(feature = "std")]
 mod value;
 #[cfg(feature = "std")]
+pub mod value_size;
+#[cfg(feature = "std")]
 pub use value::{DEFAULT_MAX_VALUES, MAX_DECODE_DEPTH, check_args_count};
 #[cfg(feature = "std")]
 mod visitor;
@@ -110,7 +117,7 @@ pub const MAGIC: u32 = 0xA91B_14F0;
 /// file or introspection data) was written in. Not the crate's version: it moves with every change of the model's
 /// shape (a field, a variant, a type of a dependency the model uses), which `ww_snapshots`' `model_format` test
 /// checks, and a snapshot file of another format is refused with the step that re-saves it.
-pub const VERSION: VersionTriplet = VersionTriplet::new(0, 18, 0);
+pub const VERSION: VersionTriplet = VersionTriplet::new(0, 19, 0);
 
 #[derive_shrink_wrap(
     owned(feature = "std"),

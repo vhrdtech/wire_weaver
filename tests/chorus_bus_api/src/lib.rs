@@ -1,6 +1,7 @@
 //! A bus API (CBUS-1): the robot of the Chorus page. Its roles are `Joint` and `Imu`, whose ids in the `ww_global`
 //! ledger name them on the bus (517 and 518). It has four legs of three joints and a spine of two, and a step that
-//! applies the joints' torques and limits together. The IMU publishes within 100 ms.
+//! applies the joints' torques and limits together. The IMU publishes within 100 ms,
+//! and each joint its angle every 10 ms.
 #![cfg_attr(not(feature = "std"), no_std)]
 
 use ww_api::prelude::*;
@@ -64,5 +65,7 @@ pub trait Robot {
     sync!(step: joint.torque, joint.limits.max);
     /// The balance loop needs a fresh tilt.
     liveliness!(imu, within = 100 ms);
+    /// The control cycle: every joint sends its angle in a slot of its own.
+    schedule!(control, every = 10 ms, at_least = 500 kbit/s / 2 Mbit/s, leg.angle, spine.angle);
 }
 // --8<-- [end:bus]

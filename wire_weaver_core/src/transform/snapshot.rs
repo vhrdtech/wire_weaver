@@ -241,7 +241,7 @@ pub(crate) fn load_root_in(
             ApiLevelLocationOwned::InLine { level, .. } => bus::convert_bus(
                 item_trait,
                 &level.items,
-                &scratch.root_bundle.traits,
+                &scratch.root_bundle,
                 &root_cx,
             )?,
             _ => None,
@@ -463,7 +463,7 @@ fn convert_snapshot_item(
             if let ApiLevelLocationOwned::InLine { level, .. } =
                 &scratch.root_bundle.traits[trait_idx.0 as usize]
                 && let Some(bus) =
-                    bus::convert_bus(item_trait, &level.items, &scratch.root_bundle.traits, cx)?
+                    bus::convert_bus(item_trait, &level.items, &scratch.root_bundle, cx)?
             {
                 if root.bus.is_some() {
                     return Err(anyhow!(

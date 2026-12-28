@@ -6,6 +6,8 @@
 [![spirit level](.github/spl-badge.svg)](https://spl.vhrd.tech/tiers/big/)
 [![crates.io](https://img.shields.io/crates/v/ww_connect_cli)](https://crates.io/crates/ww_connect_cli)
 [![docs.rs](https://img.shields.io/docsrs/ww_connect_cli)](https://docs.rs/ww_connect_cli)
+[![crates.io](https://img.shields.io/crates/v/ww_can_schedule)](https://crates.io/crates/ww_can_schedule)
+[![docs.rs](https://img.shields.io/docsrs/ww_can_schedule)](https://docs.rs/ww_can_schedule)
 [![crates.io](https://img.shields.io/crates/v/ww_chorus)](https://crates.io/crates/ww_chorus)
 [![docs.rs](https://img.shields.io/docsrs/ww_chorus)](https://docs.rs/ww_chorus)
 [![crates.io](https://img.shields.io/crates/v/ww_chorus_api)](https://crates.io/crates/ww_chorus_api)
@@ -45,6 +47,7 @@ This page lists the crates of the root workspace. The first table links each pub
 | `ww_json` | [![crates.io](https://img.shields.io/crates/v/ww_json)](https://crates.io/crates/ww_json) | [![docs.rs](https://img.shields.io/docsrs/ww_json)](https://docs.rs/ww_json) |
 | `ww_link` | [![crates.io](https://img.shields.io/crates/v/ww_link)](https://crates.io/crates/ww_link) | [![docs.rs](https://img.shields.io/docsrs/ww_link)](https://docs.rs/ww_link) |
 | `ww_local_socket` | [![crates.io](https://img.shields.io/crates/v/ww_local_socket)](https://crates.io/crates/ww_local_socket) | [![docs.rs](https://img.shields.io/docsrs/ww_local_socket)](https://docs.rs/ww_local_socket) |
+| `ww_can_schedule` | [![crates.io](https://img.shields.io/crates/v/ww_can_schedule)](https://crates.io/crates/ww_can_schedule) | [![docs.rs](https://img.shields.io/docsrs/ww_can_schedule)](https://docs.rs/ww_can_schedule) |
 | `ww_lz4` | [![crates.io](https://img.shields.io/crates/v/ww_lz4)](https://crates.io/crates/ww_lz4) | [![docs.rs](https://img.shields.io/docsrs/ww_lz4)](https://docs.rs/ww_lz4) |
 | `ww_plugin` | [![crates.io](https://img.shields.io/crates/v/ww_plugin)](https://crates.io/crates/ww_plugin) | [![docs.rs](https://img.shields.io/docsrs/ww_plugin)](https://docs.rs/ww_plugin) |
 | `ww_self` | [![crates.io](https://img.shields.io/crates/v/ww_self)](https://crates.io/crates/ww_self) | [![docs.rs](https://img.shields.io/docsrs/ww_self)](https://docs.rs/ww_self) |
@@ -65,6 +68,7 @@ This page lists the crates of the root workspace. The first table links each pub
 | [`wire_weaver_derive`](wire_weaver_derive) | api_description | Derive macros of wire_weaver - API code generator for microcontrollers |
 | [`wire_weaver_evolution`](wire_weaver_evolution) | api_description | WireWeaver evolution checker: compares an API crate with its saved snapshots and tells which version position to bump. |
 | [`ww_api`](ww_api) | api_description | What a WireWeaver API crate needs to describe an API: the macros, the markers and the wire format's prelude, without the runtime |
+| [`ww_can_schedule`](ww_can_schedule) | api_description | The table of a time-triggered CAN schedule and the time a CAN frame takes, for firmware consts and hosts |
 | [`ww_lz4`](ww_lz4) | api_description | Streaming LZ4 block encoder for no_std and no alloc: one standard LZ4 block per chunk, history kept across chunks |
 | [`ww_self`](ww_self) | api_description | WireWeaver AST describing API and data types, can also be serialized using ShrinkWrap for introspection |
 | [`ww_snapshots`](ww_snapshots) | api_description | API snapshots of WireWeaver crates found by crate name and version: embedded sets, the per-user cache, Cargo's sources on disk and a fetch, each file verified against what the device sent |

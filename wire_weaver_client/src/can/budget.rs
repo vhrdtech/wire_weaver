@@ -28,7 +28,7 @@ use ww_client_server::ResourceIndex;
 use ww_link::Kind;
 use ww_self::{
     ApiBundleOwned, ApiItemKindOwned, ApiItemOwned, ApiLevelOwned, BusApiOwned, BusGroupOwned,
-    Multiplicity, PropertyAccess, TypeOwned,
+    Multiplicity, PropertyAccess, TypeOwned, value_size,
 };
 use ww_si::origins::UnixMicros;
 use ww_si::prefix::{Milli, One};
@@ -38,8 +38,6 @@ use ww_version::GlobalTypeId;
 
 use super::frame_time::{typical, worst_case};
 use super::{BitRate, BusBitRates, CanFormat, TxFramer};
-
-mod size;
 
 /// How often something is sent.
 pub type Rate = Fixed<Hertz, Milli, u32>;
@@ -599,7 +597,7 @@ impl<'a> Bus<'a> {
         let mut sizes = HashMap::new();
         for (name, size) in &traffic.sizes {
             let property = self.property(name)?;
-            if size::is_fixed(self.bundle, property.ty).map_err(BudgetError::Model)? {
+            if value_size::is_fixed(self.bundle, property.ty).map_err(BudgetError::Model)? {
                 return Err(BudgetError::SizeFixed(name.clone()));
             }
             let size = usize::try_from(size.get()).unwrap_or(usize::MAX);
@@ -684,7 +682,7 @@ impl<'a> Bus<'a> {
             Some(group) => vec![group],
             None => property.role.groups.clone(),
         };
-        let each = size::each(self.bundle, property.ty).map_err(BudgetError::Model)?;
+        let each = value_size::each(self.bundle, property.ty).map_err(BudgetError::Model)?;
         if let Some(each) = each
             && !groups.is_empty()
         {
@@ -770,7 +768,7 @@ impl<'a> Bus<'a> {
     ) -> Result<TailBytesOwned, BudgetError> {
         let len = match sizes.get(&property.key()) {
             Some(len) => *len,
-            None => size::max(self.bundle, property.ty)
+            None => value_size::max(self.bundle, property.ty)
                 .map_err(BudgetError::Model)?
                 .ok_or_else(|| BudgetError::SizeUnknown(name.to_owned()))?,
         };

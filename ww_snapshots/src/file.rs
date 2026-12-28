@@ -343,7 +343,7 @@ fn binary_header(bytes: &[u8]) -> Result<BinaryHeader> {
 /// struct, field). Since each of them the model only gained fields with a `#[default]`, which RON fills in. Such a
 /// file's hash still has to match its re-encoded bytes, which holds while the new fields are at their default where
 /// the old format had nothing for them.
-const READABLE_OLDER_FORMATS: [(VersionTriplet, &[(&str, &str)]); 14] = [
+const READABLE_OLDER_FORMATS: [(VersionTriplet, &[(&str, &str)]); 15] = [
     (
         VersionTriplet::new(0, 4, 0),
         // API-58, API-71, EVO-87, EVO-97, STD-138, API-81, CBUS-1, API-66, API-85
@@ -484,7 +484,7 @@ const READABLE_OLDER_FORMATS: [(VersionTriplet, &[(&str, &str)]); 14] = [
             ("ApiBundleOwned", "bus"),
         ],
     ),
-    // API-66, CBUS-10, API-85
+    // API-66, CBUS-10, API-85, CBUS-23
     (
         VersionTriplet::new(0, 15, 0),
         &[
@@ -492,21 +492,32 @@ const READABLE_OLDER_FORMATS: [(VersionTriplet, &[(&str, &str)]); 14] = [
             ("MetaOwned", "safe"),
             ("MetaOwned", "staged"),
             ("BusApiOwned", "liveliness"),
+            ("BusApiOwned", "schedule"),
         ],
     ),
-    // CBUS-10, API-85
+    // CBUS-10, API-85, CBUS-23
     (
         VersionTriplet::new(0, 16, 0),
         &[
             ("MetaOwned", "lifecycle"),
             ("MetaOwned", "safe"),
             ("BusApiOwned", "liveliness"),
+            ("BusApiOwned", "schedule"),
         ],
     ),
-    // API-85
+    // API-85, CBUS-23
     (
         VersionTriplet::new(0, 17, 0),
-        &[("MetaOwned", "lifecycle"), ("MetaOwned", "safe")],
+        &[
+            ("MetaOwned", "lifecycle"),
+            ("MetaOwned", "safe"),
+            ("BusApiOwned", "schedule"),
+        ],
+    ),
+    // CBUS-23
+    (
+        VersionTriplet::new(0, 18, 0),
+        &[("BusApiOwned", "schedule")],
     ),
 ];
 

@@ -1,0 +1,19 @@
+[package]
+name = "ww_can_schedule"
+version = "0.1.0"
+authors.workspace = true
+description = "The table of a time-triggered CAN schedule and the time a CAN frame takes, for firmware consts and hosts"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[dependencies]
+# bit rates, times and frame lengths
+exact_units = { workspace = true, features = ["information", "time"] }
+# trait ids of the ww_global ledger
+ww_version = { workspace = true, default-features = false }
+
+[lints]
+workspace = true

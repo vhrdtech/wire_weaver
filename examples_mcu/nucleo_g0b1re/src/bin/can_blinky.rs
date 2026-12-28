@@ -12,9 +12,7 @@
 #![feature(impl_trait_in_assoc_type)]
 
 use blinky_device::{Blinky, Led};
-use canzone::{
-    ConfigMode, FdCan, FdCanInstance, FdCanInstances, InterruptLine, NominalBitTiming,
-};
+use canzone::{ConfigMode, FdCan, FdCanInstance, FdCanInstances, InterruptLine, NominalBitTiming};
 use cnt as _; // the linker script cnt.x that .cargo/config.toml names comes with it
 use cortex_m::peripheral::NVIC;
 use cortex_m_rt::exception;

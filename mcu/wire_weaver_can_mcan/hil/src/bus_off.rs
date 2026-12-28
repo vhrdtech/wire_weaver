@@ -62,7 +62,10 @@ fn ask<M: Transmit>(can: &mut FdCan<M>, kind: Kind, requested: Requested) {
     timeline.record(Duration::from_millis(1), |_| false);
 
     info!("waited {:08b}, requested in bus-off: {}", waited, element);
-    info!("cancelled at 100 us, recovery after {} ms more", STAY.as_millis());
+    info!(
+        "cancelled at 100 us, recovery after {} ms more",
+        STAY.as_millis()
+    );
     timeline.print();
     if requested == Requested::During && element.is_none() {
         info!("ANSWER 2: none, the FIFO took no frame in bus-off");
@@ -71,7 +74,10 @@ fn ask<M: Transmit>(can: &mut FdCan<M>, kind: Kind, requested: Requested) {
     } else if stayed.pending == 0 {
         let ended = timeline.first(|tx| tx.pending == 0);
         let ended = ended.map(|at| at.as_micros());
-        info!("ANSWER 2: the cancellation ENDS IN BUS-OFF, at {} us", ended);
+        info!(
+            "ANSWER 2: the cancellation ENDS IN BUS-OFF, at {} us",
+            ended
+        );
     } else {
         info!(
             "ANSWER 2: the cancellation WAITS, {:08b} pending until the recovery",

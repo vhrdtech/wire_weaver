@@ -74,7 +74,9 @@ fn check_order<M: Transmit>(can: &mut FdCan<M>) {
         // it has room: `is_full` was asked
         let _ = queued.push(element);
     }
-    let requested = queued.iter().fold(0, |mask, element| mask | 1u32 << element);
+    let requested = queued
+        .iter()
+        .fold(0, |mask, element| mask | 1u32 << element);
     // a sent bit is cleared by the request of its element
     let mut sent: Vec<u8, ROOM> = Vec::new();
     let end = Instant::now() + ALL_SENT;
@@ -87,12 +89,20 @@ fn check_order<M: Transmit>(can: &mut FdCan<M>) {
     }
     let waiting = can.cancel_pending();
     Timeline::start().record(ALL_SENT, |tx| tx.pending == 0);
-    info!("queued in elements {}, sent {}", queued.as_slice(), sent.as_slice());
+    info!(
+        "queued in elements {}, sent {}",
+        queued.as_slice(),
+        sent.as_slice()
+    );
     if waiting > 0 && sent.is_empty() {
         info!("ORDER: not checked, nobody acknowledges");
     } else if queued.len() == ROOM && queued == sent {
         info!("ORDER: right, with all the room");
     } else {
-        info!("ORDER: WRONG or less room, {} of {} queued", queued.len(), ROOM);
+        info!(
+            "ORDER: WRONG or less room, {} of {} queued",
+            queued.len(),
+            ROOM
+        );
     }
 }

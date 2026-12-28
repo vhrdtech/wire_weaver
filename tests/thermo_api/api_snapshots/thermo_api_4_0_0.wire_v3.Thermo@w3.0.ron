@@ -1,7 +1,7 @@
 // thermo_api 4.0.0: API root wire_v3::Thermo at wire w3.0 and what it reaches, saved by `ww api save`.
 // Do not edit, bump the crate version and save a new snapshot instead.
-// shrink_wrap sha256: a5beadf8aed8a876b369700ebb331d9f178aca36962120511d680c5f9d903a60
-(magic: 2837124336, ww_self_version: (major: 0, minor: 18, patch: 0), root: (docs: [
+// shrink_wrap sha256: c00bf1295c35ecdb7d81a573e1730fb80bb2e108826ff5d955d628676eb29d16
+(magic: 2837124336, ww_self_version: (major: 0, minor: 19, patch: 0), root: (docs: [
     "The API of the multi-line bench (EVO-28, EVO-42), a small temperature logger, with every wire line still in use in",
     "one crate: [wire_v2] at w2.1 and [wire_v3] at w3.0, one API root each, their wire versions in `Cargo.toml`\'s",
     "`[package.metadata.wire_weaver.roots]`. Line 1 (`wire_v1`, w1.2) is retired: its module stays behind the",

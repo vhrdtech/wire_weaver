@@ -4,7 +4,7 @@
 index_format = 1
 
 [files]
-"own_snapshot_api_0_1_0.ron" = "f8e3b0e61694882c8fc10a4b336b4cd0a7d8ed0614413362821009ad23fcf845"
+"own_snapshot_api_0_1_0.ron" = "5023f71f402c5744b02eea1cc5ac9953bdeeaaafd13057108616b4e9213cb2be"
 "superseded/own_snapshot_api_0_1_0-type-Reading-2bf5c565c55d2b51.leftout" = "a56ef711bd89d99fbe856bd794d431786593f2eab42f74412b40fba9bd92e7a3"
 "superseded/own_snapshot_api_0_1_0-type-Reading-2bf5c565c55d2b51.ww" = "2bf5c565c55d2b51ce6ac9a438060fd09c0cf94e02c5268c66096f28acc25101"
 "superseded/own_snapshot_api_0_1_0-type-Reading-883ad09537f07d9d.leftout" = "87ee7de19e72fe589eb68600ee3ba21dd278250fdfc16ddf6c30555d7fbcbe90"

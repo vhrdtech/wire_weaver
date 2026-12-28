@@ -1,7 +1,7 @@
 // ww_tap 0.1.0 traits and types, saved by `ww api save`.
 // Do not edit, bump the crate version and save a new snapshot instead.
-// shrink_wrap sha256: 033a4cb95efbb1c6e000feed883dc6a16f1eb764980d8e41ae8c2c16a4023052
-(magic: 2837124336, ww_self_version: (major: 0, minor: 18, patch: 0), root: (docs: [
+// shrink_wrap sha256: 102e39a43933709e0a9fe7fbab4d71a673ada14b5b92c48f7fd6deee30845c93
+(magic: 2837124336, ww_self_version: (major: 0, minor: 19, patch: 0), root: (docs: [
     "The link tap: what crosses a wire_weaver link, recorded at the transport edge, for monitors, statistics and",
     "captures (TR-14).",
     "",

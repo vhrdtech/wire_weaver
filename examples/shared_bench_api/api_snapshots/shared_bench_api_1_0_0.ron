@@ -1,7 +1,7 @@
 // shared_bench_api 1.0.0 traits and types, saved by `ww api save`.
 // Do not edit, bump the crate version and save a new snapshot instead.
-// shrink_wrap sha256: 354c7af4e44967797f2720e588b2d7d9bfdec46d7d384da1a9865f37d1dc0a7b
-(magic: 2837124336, ww_self_version: (major: 0, minor: 18, patch: 0), root: (docs: [
+// shrink_wrap sha256: 67e57d2b811639e7a5cfc3975bdc24f09b7a8363bef660a97892a01c67ea1ed9
+(magic: 2837124336, ww_self_version: (major: 0, minor: 19, patch: 0), root: (docs: [
     "API of the shared bench example device: a test fixture on a lab bench with two CAN buses and the supply voltage",
     "of the board under test, used by several programs at once through the ww hub (book example A10).",
     "",

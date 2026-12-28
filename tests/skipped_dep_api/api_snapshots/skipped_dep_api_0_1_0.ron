@@ -1,7 +1,7 @@
 // skipped_dep_api 0.1.0 traits and types, saved by `ww api save`.
 // Do not edit, bump the crate version and save a new snapshot instead.
-// shrink_wrap sha256: 3c3fd20a231eeeb2250f461ee913be30b45d09c0423fa43e7b82e74852b4d7a9
-(magic: 2837124336, ww_self_version: (major: 0, minor: 18, patch: 0), root: (docs: [
+// shrink_wrap sha256: ed619c95e44ffe089f287d3b267080c6da6d4db60de4a58aaf07e638025bb5a8
+(magic: 2837124336, ww_self_version: (major: 0, minor: 19, patch: 0), root: (docs: [
     "Stands in for a standard library crate (R7) in `wire_weaver_core`\'s snapshot tests: an API using these traits",
     "leaves their definitions out against this crate\'s snapshot. `Port` refers to `ww_si` quantities (which refer to",
     "`ww_numeric` and `exact_units`) and to `ww_error`\'s `CommonError`, as `ww_uart::Uart` does; `Bank` refers to",

@@ -1,7 +1,7 @@
 // ww_chorus 0.1.0 traits and types, saved by `ww api save`.
 // Do not edit, bump the crate version and save a new snapshot instead.
-// shrink_wrap sha256: 7ec6f0d6ce1bb71196d0ddc8cfa8a197d58f868021fd2070fbbeaf3a18eb1dc9
-(magic: 2837124336, ww_self_version: (major: 0, minor: 18, patch: 0), root: (docs: [
+// shrink_wrap sha256: b233a67b24e1e23d2aadeb8cb92c7f9409ff2de7c9a6746ec156aa4ef805ec8a
+(magic: 2837124336, ww_self_version: (major: 0, minor: 19, patch: 0), root: (docs: [
     "Chorus, the bus API on ww_link\'s Data1: a [ChorusMessage] is a request to every node, a group or one node, a",
     "node\'s reply to one, or a node\'s own publication. The bus address (source, destination, priority) travels in the",
     "medium\'s own header, so the message carries none of it.",
@@ -448,8 +448,8 @@
             (ident: None, default: None, since: None, ty: OutOfLine(type_idx: 20), docs: [], slot: None, series_opaque: false),
         ]), discriminant: 10, since: None),
         (docs: [
-            "The bus\'s shared time, from its time leader to All at the most urgent priority (CBUS-5): one classic CAN frame",
-            "with its kind.",
+            "The bus\'s shared time, from its time leader to All at priority 6 (CBUS-5): one classic CAN frame with its",
+            "kind.",
         ], ident: "TimeSync", fields: Unnamed([
             (ident: None, default: None, since: None, ty: OutOfLine(type_idx: 21), docs: [], slot: None, series_opaque: false),
         ]), discriminant: 11, since: None),

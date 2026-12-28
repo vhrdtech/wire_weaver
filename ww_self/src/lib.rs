@@ -32,9 +32,9 @@ pub use bus::{
     BusStagedItemOwned, BusSyncPointOwned,
 };
 #[cfg(feature = "std")]
-pub mod bus_schedule;
-#[cfg(feature = "std")]
 mod alloc;
+#[cfg(feature = "std")]
+pub mod bus_schedule;
 #[cfg(feature = "std")]
 pub use alloc::{HUMAN_DEFINITION_MAX_NODES, StreamFnRef, TRAIT_DEPTH_MAX, qualified_name};
 #[cfg(feature = "std")]

@@ -1,7 +1,7 @@
 // ww_chorus_api 0.1.0 traits and types, saved by `ww api save`.
 // Do not edit, bump the crate version and save a new snapshot instead.
-// shrink_wrap sha256: d9e41ef9a526525aaeb1f076eb3ec8760921c284bd1c53f107f7b0ddcf5b979c
-(magic: 2837124336, ww_self_version: (major: 0, minor: 18, patch: 0), root: (docs: [
+// shrink_wrap sha256: 900baf08867a91be1f925760a177c02798416699504f46eb9c58ddb1c39f9f08
+(magic: 2837124336, ww_self_version: (major: 0, minor: 19, patch: 0), root: (docs: [
     "Chorus\'s own bus roles (CBUS-2): how the nodes of a bus find each other and get their node ids.",
     "",
     "- [Heartbeat]: what every node sends once a second, in one classic CAN frame.",
@@ -571,6 +571,11 @@
         (ident: None, default: None, since: None, ty: NumericAny(Base(U16)), docs: [], slot: None, series_opaque: false),
     ]), sparse: false, path: None, instance_of: None, extra: Some((transparent: true, marker: None)))), crate_idx: 0),
     InLine(ty: Struct((size: UnsizedFinalStructure, crate_idx: 0, docs: [
+        "What tells the schedules of two nodes apart (`schedule!`, CBUS-23): equal on two nodes that send by the same table.",
+    ], ident: "ScheduleHash", generics: [], fields: Unnamed([
+        (ident: None, default: None, since: None, ty: NumericAny(Base(U64)), docs: [], slot: None, series_opaque: false),
+    ]), sparse: false, path: None, instance_of: None, extra: Some((transparent: true, marker: None)))), crate_idx: 0),
+    InLine(ty: Struct((size: UnsizedFinalStructure, crate_idx: 0, docs: [
         "How good a time leader\'s time is, by where it comes from: lower is better. It is no measured error, so it doesn\'t",
         "move with jitter, and the choice of the leader stays steady.",
     ], ident: "TimeQuality", generics: [], fields: Unnamed([
@@ -584,12 +589,12 @@
         "The field widths are set here alone, so that the frame stays one classic CAN frame.",
     ], ident: "TimeSync", generics: [], fields: Named([
         (ident: Some("seq"), default: None, since: None, ty: Instance(type_idx: 27, args: [
-            Type(OutOfLine(type_idx: 35)),
+            Type(OutOfLine(type_idx: 36)),
             Type(NumericAny(Base(UB(4)))),
         ]), docs: [
             "This sync\'s number.",
         ], slot: None, series_opaque: false),
-        (ident: Some("quality"), default: None, since: None, ty: OutOfLine(type_idx: 33), docs: [
+        (ident: Some("quality"), default: None, since: None, ty: OutOfLine(type_idx: 34), docs: [
             "How good the leader\'s time is.",
         ], slot: None, series_opaque: false),
         (ident: Some("prev"), default: None, since: None, ty: Instance(type_idx: 5, args: [

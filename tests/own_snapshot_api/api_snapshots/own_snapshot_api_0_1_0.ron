@@ -1,7 +1,7 @@
 // own_snapshot_api 0.1.0 traits and types, saved by `ww api save`.
 // Do not edit, bump the crate version and save a new snapshot instead.
-// shrink_wrap sha256: 7d50b0a6777c67593b998a54759fb7fa2c019bd7cb66a8bf809f3f80a6a4c7a9
-(magic: 2837124336, ww_self_version: (major: 0, minor: 18, patch: 0), root: (docs: [
+// shrink_wrap sha256: 42329b865c160e38d8fb96a90a13f0771bd2b43096bf3aee19cdef6299a291e7
+(magic: 2837124336, ww_self_version: (major: 0, minor: 19, patch: 0), root: (docs: [
     "Plain wire types on `w0`, the design line, with no API root: the values a recorder writes into a file, which",
     "carries this crate\'s bundle so a reader decodes them without the crate (EVO-86).",
 ], crate_idx: 0, trait_name: "own_snapshot_api", items: [], compact_id: None, meta: None), types: [

@@ -4,7 +4,7 @@
 index_format = 1
 
 [files]
-"settings_api_0_1_0.ron" = "7214322f54dfdde0f39e807ca497d496ff4a1015086b8bbf8ff3a0d238e57b97"
+"settings_api_0_1_0.ron" = "1aa712c108dba24d7eab5e02046b6f87bfa071555a330a2945fad7a33cf40eb7"
 "superseded/settings_api_0_1_0-trait-SettingsDemo-b41229ea44f289cb.leftout" = "b358f12d3a3d8f70bc05acbeb155274712fefa1a4f31aa4105e4167d8d93046f"
 "superseded/settings_api_0_1_0-trait-SettingsDemo-b41229ea44f289cb.ww" = "b41229ea44f289cbb99f881c1a95902757af4787f39fa3e0d1e6d99f00ed1e5f"
 "superseded/settings_api_0_1_0-trait-SettingsDemo-b7b3c261d44f9764.leftout" = "90938d5102d7eb354b45f5ec5f65514f809e7924aacafcf0017c7b7f0c85f43e"

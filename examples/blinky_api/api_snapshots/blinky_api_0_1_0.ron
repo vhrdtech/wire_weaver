@@ -1,7 +1,7 @@
 // blinky_api 0.1.0 traits and types, saved by `ww api save`.
 // Do not edit, bump the crate version and save a new snapshot instead.
-// shrink_wrap sha256: b2bdfc4672b48b7ebd63dbd1149b7118e7baa9a08473ba838148c3403f1bff8b
-(magic: 2837124336, ww_self_version: (major: 0, minor: 18, patch: 0), root: (docs: [
+// shrink_wrap sha256: 78cf55ed6ec1c6ade80adadb725c1dd3d36926d800094131654fec592fe9b4d0
+(magic: 2837124336, ww_self_version: (major: 0, minor: 19, patch: 0), root: (docs: [
     "API of the blinky example device: an LED that a host turns on and off, the first device of the book. Start here",
     "when new to WireWeaver; `blinky_api_evolved` shows the same API after a change.",
 ], crate_idx: 0, trait_name: "blinky_api", items: [

@@ -18,12 +18,12 @@ use wire_weaver_client::can::{CanBus, CanBusConfig};
 use ww_can_sim::{
     BitRate, Bus, BusConfig, Crystal, Driver, Event as BusEvent, Fault, Node as SimNode, NodeConfig,
 };
-use ww_chorus::{ChorusMessage, Node};
 use ww_chorus::discovery::{Event, KeptId, NodeDiscovery};
 use ww_chorus::time::{
     BusClock, Candidate, NodeTime, PERIOD, SYNC_PRIORITY, SlewClock, Steer, TimeLeader, TimeSource,
 };
 use ww_chorus::ww_chorus_api::{BusBitRates, NodeId, TimeQuality};
+use ww_chorus::{ChorusMessage, Node};
 use ww_client_server::held::SharedTime;
 use ww_device::can::{CanSink, CanSource, CanTx};
 use ww_device::{Clock, FramedTx, Server, blocking};

@@ -4,7 +4,7 @@
 index_format = 1
 
 [files]
-"shared_bench_api_1_0_0.ron" = "8a788c47a783de777b12454a1d4796cf09cdfdec4ee029148616ec26435066a9"
+"shared_bench_api_1_0_0.ron" = "918f319766682ce351984d39545394aff76f22356c3aed46bbe9539851fb5af6"
 "superseded/shared_bench_api_1_0_0-trait-Bus-11e38c2165abcc52.leftout" = "66c84905d763d60948d955c1ea6f241fd2fbca9ec1795fa9d69c5ed90435597f"
 "superseded/shared_bench_api_1_0_0-trait-Bus-11e38c2165abcc52.ww" = "11e38c2165abcc520edf47a39f3b6b2579854b44c78427d9951403748d2463ed"
 "superseded/shared_bench_api_1_0_0-trait-Bus-5e7ac84229771580.leftout" = "6caae5ffcaa0145463ac732f47bb3db0ca218e373ffde2e70eb12e96dea7e8b5"

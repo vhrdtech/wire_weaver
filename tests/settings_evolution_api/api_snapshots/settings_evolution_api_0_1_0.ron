@@ -1,7 +1,7 @@
 // settings_evolution_api 0.1.0 traits and types, saved by `ww api save`.
 // Do not edit, bump the crate version and save a new snapshot instead.
-// shrink_wrap sha256: dd48a0d8f8cb4e7fce9ad0372ba411de58417b71b58a7ce68e6296855d048d17
-(magic: 2837124336, ww_self_version: (major: 0, minor: 18, patch: 0), root: (docs: [
+// shrink_wrap sha256: 793eb945445a2142f859206f9e194a28b55a2a04c0d1a460c913230a138b881f
+(magic: 2837124336, ww_self_version: (major: 0, minor: 19, patch: 0), root: (docs: [
     "A settings group as released: `tests/settings_evolution` changes it in each way `docs/evolution/rules_settings.md`",
     "describes and checks what the evolution checker says against this version\'s snapshot (EVO-87).",
 ], crate_idx: 0, trait_name: "settings_evolution_api", items: [

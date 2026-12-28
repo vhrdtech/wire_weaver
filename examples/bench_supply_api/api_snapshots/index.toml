@@ -4,7 +4,7 @@
 index_format = 1
 
 [files]
-"bench_supply_api_1_0_0.ron" = "376b19dbe28e662a6d6cd01819b6668f7784b1d1e71fb0ee5137c1a75250ea52"
+"bench_supply_api_1_0_0.ron" = "569b4a08ba91b698bc45323c7afff91130e71952dcdad1c893b2658de89cec28"
 "superseded/bench_supply_api_1_0_0-trait-BenchSupply-04dccda35f28cf38.leftout" = "59a8e05eb9fad248c0f0fd0717f4b4e9972621673bb13b40b7692d8ce69aa843"
 "superseded/bench_supply_api_1_0_0-trait-BenchSupply-04dccda35f28cf38.ww" = "04dccda35f28cf3838c824b4b62ca3f79f1a254884ef377e1daf5c700aedaaa4"
 "superseded/bench_supply_api_1_0_0-trait-BenchSupply-0eb42db7cbf685e0.leftout" = "1bae0a09387a2386d0e800aca42676dbc57baa31d52b21a9925df6ade96ea9b9"

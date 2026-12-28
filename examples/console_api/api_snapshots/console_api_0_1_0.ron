@@ -1,7 +1,7 @@
 // console_api 0.1.0 traits and types, saved by `ww api save`.
 // Do not edit, bump the crate version and save a new snapshot instead.
-// shrink_wrap sha256: 16f7f962891a495bfadd905a24bfdb4cbe18a63633402fc2f42de02aee2df14d
-(magic: 2837124336, ww_self_version: (major: 0, minor: 18, patch: 0), root: (docs: [
+// shrink_wrap sha256: a690eb58abf1ffa477b1ee0a513f19d8e8051357bb9ae8e57ceab1619b7e8f90
+(magic: 2837124336, ww_self_version: (major: 0, minor: 19, patch: 0), root: (docs: [
     "API of the console example: a device whose shell writes text, carried to the host the way a UART carries a shell",
     "or a TUI.",
     "",

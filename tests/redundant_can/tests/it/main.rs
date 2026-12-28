@@ -9,6 +9,7 @@ mod chorus_time;
 mod copies;
 mod hold;
 mod lag;
+mod moves;
 mod property;
 mod schedule;
 mod station;

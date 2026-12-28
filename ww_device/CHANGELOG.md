@@ -4,6 +4,7 @@
 
 ### Changed
 
+- `CanHold::go_on_all`: a slot on several buses is prepared sooner, as no bus that is done is asked again (CBUS-23).
 - A slot is requested on every bus before the bookkeeping of any: the second bus starts sooner after the first (CBUS-23).
 - `SlotStats::late` goes by the start on each bus; `Schedule::late_on` counts the late frames of each (CBUS-23).
 - `can::schedule` no longer divides in the slot interrupt, nor `can::age` for each value: slow on a Cortex-M0+ (CBUS-23).

@@ -748,6 +748,7 @@ An interrupt runs the five steps of the trait `CanHold` for each block:
 3. **Start.** At the slot, the node only tells the controller to send that frame, on several buses one controller after
    the other. When a stop took its place in between,
    the frame is prepared again after the stop. When the controller doesn't have it at the slot, it is queued then.
+   A [timer and DMA](time_triggered.md#the-start-by-hardware) can do this step too.
 4. **Close.** A slot's frame that still waits is cancelled and counted as dropped. The next cycle has a newer value.
 5. **Release.** The kept frames return to the controller in their old order, with their old identifiers.
 

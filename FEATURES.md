@@ -1932,6 +1932,11 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   (`ww_device::can::age::MaxAge`), on the STM32G0 and H7 with `wire_weaver_can_mcan::McanHold`. Missing: a run on a
   board. See
   [How old a published value may get](docs/transport/can.md#how-old-a-published-value-may-get).
+- 🚧 **TR-55 Slot start by hardware** — A timer and DMA start the frame of a slot, so an interrupt or a critical section
+  of the node can't delay it. The interrupt then only counts the frame, or starts it where the hardware didn't. A stop
+  still goes out at once. `ww_device::can::hold::CanHold::arm_slot`, and on the STM32G0B1 and H725 the feature
+  `slot-dma` of `wire_weaver_can_mcan`, off by default. Not measured: a real bus, the CPU under load, two buses. See
+  [The start by hardware](docs/transport/time_triggered.md#the-start-by-hardware).
 - 🚧 **TR-7 UART** · `v0.5.x` — A host reaches a device over a serial line. `ww_framer::uart` makes packets of its
   bytes, COBS with a CRC-32, `ww_device::uart` serves one host, and `wire_weaver_client`'s `uart` feature opens a
   serial port. The hello has a frozen packet (`ww_link::hello::uart`), so a host that starts again connects at once.

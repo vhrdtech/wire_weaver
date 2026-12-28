@@ -11,6 +11,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- A timer and DMA can start a node's CAN slots; nothing changes on the wire (TR-55). See `wire_weaver_can_mcan`, `ww_device`.
+
 ## [0.28.0] - 2026-12-29
 
 - **Breaking:** drivers with `can::hold::Hold` call `go_on` until it says false, and implement `read` and `forget` (TR-51). See `ww_device`.

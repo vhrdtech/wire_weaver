@@ -115,6 +115,44 @@ The feature needs `SlotInterrupt::with_start` with a `wake_ahead` that is longer
 offset together. On STM32, turn on the feature `slot-servo` of `wire_weaver_can_mcan`, and call `McanCan::with_timestamps`.
 A driver of your own implements `CanHold::take_slot_start` and sets `CanHold::STAMPS_SLOTS`.
 
+## The start by hardware
+
+With the interrupt, a frame starts late when a more urgent interrupt or a critical section of the firmware keeps the CPU at
+that moment. A timer and DMA can start it instead. The match of the timer has the DMA write the request of the prepared
+frame into the controller, whatever the CPU does then. Nothing changes on the bus: nodes with and without it share one.
+
+On the STM32G0B1 and the STM32H725, turn on the feature `slot-dma` of `wire_weaver_can_mcan`. It is off by default. Each
+controller needs a channel of TIM3 beside the one of the interrupt, and a channel of DMA1:
+
+```rust
+--8<-- "mcu/wire_weaver_can_mcan/hil_slots/src/slot_dma.rs:slot_dma"
+```
+
+- **Memory:** the DMA reads the request from `SlotDmaWords`. On the STM32H725, DMA1 doesn't reach the DTCM at
+  `0x2000_0000`. When the RAM of your firmware is there, put this `static` into the AXI SRAM. `slot_dma` checks the
+  address and panics when it is wrong. With the data cache on, call `slot_dma` before you turn the cache on.
+- **Start offset:** set `start_ahead` to 2 µs, the time from the match to the start of the frame. It was the same on both
+  chips.
+- **The controller** gets the result with `McanCan::with_slot_dma`, before it is split.
+- **The interrupt** comes a few µs after the start and doesn't wait. It enters the frame among those of the controller and
+  counts it. A frame that the hardware started is never `late`.
+- **When the hardware didn't start the frame**, the interrupt does so at once, and the time decides whether it was `late`.
+  This happens on a bus without such hardware, when the frame was prepared too late, or when something else needed the
+  queue of the controller.
+- **A stop** doesn't wait for the slot. It stops the DMA first, and is queued in the same critical section. When the DMA had
+  written just before, the stop goes out behind that frame. Otherwise the frame of the slot is prepared again after the
+  stop.
+- **The end of a block, a bus-off and a change of the configuration** stop the DMA before anything else.
+
+A node that loses its node id between the preparation and the slot may still send that one frame, if the controller isn't
+reconfigured before. It counts as `sent`.
+
+In a loopback on both chips, 500 of 500 frames started 2 µs after the match, against 4 to 11 µs when the CPU starts them. It
+is not measured yet on a real bus, with the CPU under load, or on two buses.
+
+A driver of your own implements `CanHold::arm_slot` and `CanHold::is_slot_started`, and sets `CanHold::ARMS_SLOTS`. With
+`ww_device::can::hold::Hold` it implements `arm`, `armed_started` and `call_off` of `TakeBack`.
+
 ## Several buses
 
 A node on [redundant buses](redundant_can.md) sends each slot on every bus. It makes its `RedundantCan` with

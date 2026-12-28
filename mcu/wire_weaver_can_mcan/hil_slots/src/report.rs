@@ -365,6 +365,15 @@ async fn each_second(out: &mut Out, second: u32, buses: &mut [OneBus; BUSES]) {
             let (on, started) = (OnBus(bus), started.load(Relaxed));
             out.line(format_args!("  slots started by DMA{on}: {started}"))
                 .await;
+            let asked = &slot_dma::ARMING[bus];
+            out.line(format_args!(
+                "  arming the DMA{on}: done {}, another frame in the way {}, too late {}, refused {}",
+                asked.armed.load(Relaxed),
+                asked.later.load(Relaxed),
+                asked.too_late.load(Relaxed),
+                asked.never.load(Relaxed)
+            ))
+            .await;
         }
     }
     together(out).await;

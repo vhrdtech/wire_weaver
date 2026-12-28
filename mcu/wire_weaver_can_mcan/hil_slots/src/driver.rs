@@ -587,7 +587,10 @@ impl<T: CanHold> CanHold for Watched<T> {
     }
 
     fn arm_slot(&mut self, at: Instant) -> Arming {
-        in_step(Part::Prepare, || self.half.arm_slot(at))
+        let is_over = EmbassyClock.now() >= at;
+        let arming = in_step(Part::Prepare, || self.half.arm_slot(at));
+        slot_dma::ARMING[self.bus].note(arming, is_over);
+        arming
     }
 
     fn is_slot_started(&mut self) -> bool {

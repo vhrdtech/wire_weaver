@@ -23,7 +23,9 @@ CAN driver of `ww_device`'s `CanSink` and `CanSource`. A host reaches it through
 
 `ww_can_sim::HoldDriver` is the driver of a device on a bus with a schedule. It can
 [hold the device's frames back](can.md#holding-frames-back-for-a-schedule). `Node::set_interrupt_delay` makes the
-interrupts of a node late, as they are on a busy processor.
+interrupts of a node late, as they are on a busy processor. The driver also [sends a stop](can.md#sending-a-stop), with
+`HoldDriver::with_stop_buffer` from a dedicated transmit buffer of the simulated controller. `HoldDriver::with_max_age`
+drops [published values that are too old](can.md#how-old-a-published-value-may-get).
 
 ## Time on the bus
 

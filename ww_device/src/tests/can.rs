@@ -12,6 +12,8 @@ use core::cell::RefCell;
 use wire_weaver::Priority;
 use ww_framer::can::CanHeadBits;
 use ww_framer::traits::MessageKind;
+#[cfg(feature = "chorus")]
+use ww_link::CanForm;
 use ww_link::can::{ALL, CLASSIC_FRAME_LEN, FD_FRAME_LEN};
 use ww_link::{CanFdFraming, CanFraming, CanId};
 
@@ -732,5 +734,139 @@ mod urgent {
             // at level 5 it may not pass a split message of level 4
             assert_eq!(went_out, (vec![4, 5, 5, 5, 5], [false, true]));
         }
+    }
+}
+
+/// Which frames a [CanSink] tells its driver to be published values (TR-54).
+#[cfg(feature = "chorus")]
+mod values {
+    use super::*;
+
+    /// A driver that drops old values: it notes for each frame whether it is one.
+    #[derive(Clone, Default)]
+    struct Aged(Rc<RefCell<Vec<bool>>>);
+
+    impl CanTx for Aged {
+        type Error = ();
+        const DROPS_OLD: bool = true;
+
+        async fn send(&mut self, id: u32, data: &[u8], mark: Option<u8>) -> Result<(), ()> {
+            CanTx::send_frame(self, id, data, mark, false).await
+        }
+
+        async fn send_frame(
+            &mut self,
+            _id: u32,
+            _data: &[u8],
+            _mark: Option<u8>,
+            is_value: bool,
+        ) -> Result<(), ()> {
+            self.0.borrow_mut().push(is_value);
+            Ok(())
+        }
+    }
+
+    impl BlockingCanTx for Aged {
+        type Error = ();
+        const DROPS_OLD: bool = true;
+
+        fn send(&mut self, id: u32, data: &[u8], mark: Option<u8>) -> Result<(), ()> {
+            BlockingCanTx::send_frame(self, id, data, mark, false)
+        }
+
+        fn send_frame(
+            &mut self,
+            id: u32,
+            data: &[u8],
+            mark: Option<u8>,
+            is_value: bool,
+        ) -> Result<(), ()> {
+            block(CanTx::send_frame(self, id, data, mark, is_value))
+        }
+    }
+
+    const CHORUS: u8 = ww_link::Kind::Data1 as u8;
+    const ANSWERS: u8 = ww_link::Kind::Data2 as u8;
+    /// The first byte of a publication of an item, of one with a path, and of a call.
+    const PUBLISH: u8 = 0x60;
+    const PUBLISH_PATH: u8 = 0x70;
+    const CALL: u8 = 0x00;
+
+    /// Writes each message in frames of its own, and tells for each frame whether it was a value.
+    fn told<F: CanForm>(messages: &[(u8, &[u8])]) -> Vec<bool> {
+        let driver = Aged::default();
+        let mut frame_buf = [0u8; FD_FRAME_LEN];
+        let mut tx = FramedTx::new(
+            CanSink::<_, F>::new(driver.clone(), node(1)),
+            &mut frame_buf[..F::FRAME_LEN],
+        );
+        for (kind, message) in messages {
+            block(tx.write_message(*kind, Priority::NORMAL, message)).unwrap();
+            block(tx.flush()).unwrap();
+        }
+        driver.0.take()
+    }
+
+    #[test]
+    fn a_publication_in_one_frame_is_a_value() {
+        let messages: [(u8, &[u8]); 5] = [
+            (CHORUS, &[PUBLISH, 1, 2, 3]),
+            (CHORUS, &[PUBLISH_PATH, 1, 2, 3]),
+            (CHORUS, &[CALL, 1, 2, 3]),
+            // bytes of another protocol
+            (ANSWERS, &[PUBLISH, 1, 2, 3]),
+            (0, &[PUBLISH, 1, 2, 3]),
+        ];
+        let values = [true, true, false, false, false];
+        assert_eq!(told::<CanFraming>(&messages), values);
+        assert_eq!(told::<CanFdFraming>(&messages), values);
+    }
+
+    /// Also a padded CAN FD frame, and the longest message of a frame.
+    #[test]
+    fn a_split_publication_is_no_value() {
+        let long = [PUBLISH; 100];
+        let classic = told::<CanFraming>(&[(CHORUS, &long[..8]), (CHORUS, &long[..9])]);
+        assert_eq!(classic, [true, false, false]);
+        let fd = [(CHORUS, &long[..9]), (CHORUS, &long[..62]), (CHORUS, &long)];
+        assert_eq!(told::<CanFdFraming>(&fd), [true, true, false, false]);
+    }
+
+    /// Two messages in one CAN FD frame: the other one may be a request.
+    #[test]
+    fn a_publication_beside_another_message_is_no_value() {
+        let driver = Aged::default();
+        let mut frame_buf = [0u8; FD_FRAME_LEN];
+        let sink = CanSink::<_, CanFdFraming>::new(driver.clone(), node(1));
+        let mut tx = FramedTx::new(sink, &mut frame_buf);
+        for message in [[PUBLISH, 1, 2], [CALL, 1, 2]] {
+            block(tx.write_message(CHORUS, Priority::NORMAL, &message)).unwrap();
+        }
+        block(tx.flush()).unwrap();
+        assert_eq!(*driver.0.borrow(), [false]);
+    }
+
+    #[test]
+    fn a_frame_to_one_node_or_with_a_mark_is_no_value() {
+        let driver = Aged::default();
+        let mut sink = CanSink::<_, CanFraming>::new(driver.clone(), node(1));
+        let of_chorus = meta(MessageKind::Full, CHORUS, Priority::NORMAL);
+        block(PacketSink::write_frame(&mut sink, &[PUBLISH, 1], of_chorus)).unwrap();
+        PacketSink::mark(&mut sink, 3);
+        block(PacketSink::write_frame(&mut sink, &[PUBLISH, 1], of_chorus)).unwrap();
+        PacketSink::switch_to(&mut sink, sender(9));
+        block(PacketSink::write_frame(&mut sink, &[PUBLISH, 1], of_chorus)).unwrap();
+        assert_eq!(*driver.0.borrow(), [true, false, false]);
+    }
+
+    #[test]
+    fn a_blocking_sink_tells_the_same() {
+        let driver = Aged::default();
+        let mut sink = CanSink::<_, CanFraming>::new(driver.clone(), node(1));
+        for (channel, byte) in [(CHORUS, PUBLISH), (CHORUS, CALL), (ANSWERS, PUBLISH)] {
+            let meta = meta(MessageKind::Full, channel, Priority::NORMAL);
+            blocking::PacketSink::write_frame(&mut sink, &[byte, 1], meta).unwrap();
+        }
+        assert_eq!(*driver.0.borrow(), [true, false, false]);
     }
 }

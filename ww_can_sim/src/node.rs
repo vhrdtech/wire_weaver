@@ -54,6 +54,9 @@ pub enum Recovery {
 pub struct NodeConfig {
     /// How many frames can wait to be sent.
     pub mailboxes: usize,
+    /// One more TX buffer beside them, for a stop: the dedicated TX buffer of an M_CAN beside its TX FIFO, see
+    /// [Node::try_send_stop].
+    pub stop_buffer: bool,
     /// Which of them goes first.
     pub tx_order: TxOrder,
     /// How many received frames wait for the firmware.
@@ -77,6 +80,7 @@ impl Default for NodeConfig {
     fn default() -> Self {
         Self {
             mailboxes: 3,
+            stop_buffer: false,
             tx_order: TxOrder::default(),
             rx_fifo_len: 3,
             fifo_full: FifoFull::default(),
@@ -285,7 +289,47 @@ impl Node {
         Ok(place)
     }
 
-    /// Cancels the queued frames and returns them, in the order they were queued. One on the wire right now is among
+    /// Puts `frame` into the buffer for the stop ([NodeConfig::stop_buffer]), whose frame competes with the first one in
+    /// the mailboxes: the lower identifier goes first. The controller keeps what becomes of the frame. Returns the place
+    /// for [Self::outcome].
+    ///
+    /// # Errors
+    ///
+    /// As [Self::try_send]; [SendError::Full] also on a node without that buffer.
+    ///
+    /// # Panics
+    ///
+    /// More than one frame is pending in the mailboxes. On an STM32H72x and H73x such a use may swap them (ES0491,
+    /// 2.22.2). For the same reason, [Self::try_send] panics when another one is pending beside a stop.
+    pub fn try_send_stop(&self, frame: Frame, mark: Option<u8>) -> Result<usize, SendError> {
+        let key = self.attached.key;
+        if self.with(|controller| controller.free_stop_buffer().is_none()) {
+            // nothing changes, as in `try_queue`
+            return Err(SendError::Full);
+        }
+        self.attached.shared.change(|medium, now| {
+            if frame.is_fd() && medium.config.data_rate.is_none() {
+                return Err(SendError::ClassicBus);
+            }
+            let node = medium.node(key);
+            node.queue_stop(frame, mark, now).ok_or(SendError::Full)
+        })
+    }
+
+    /// Whether a frame is in the buffer for the stop.
+    pub fn has_stop(&self) -> bool {
+        self.with(|controller| controller.has_stop())
+    }
+
+    /// Cancels the frame in the buffer for the stop. One on the wire ends its attempt and is not repeated.
+    pub fn cancel_stop(&self) {
+        let key = self.attached.key;
+        self.attached
+            .shared
+            .change(|medium, _| medium.node(key).cancel_stop());
+    }
+
+    /// Cancels the queued frames and returns them, in the order they were queued. A stop in its buffer stays. One on the wire right now is among
     /// them: it ends its attempt and is not repeated, and until then the other mailboxes are no room, as in a TX FIFO of
     /// M_CAN ([TxOrder::Request]). Those that were cancelled before are left out.
     ///
@@ -334,7 +378,7 @@ impl Node {
             .await;
     }
 
-    /// Drops the queued frames and returns how many there were. A frame on the wire right now stays for this attempt and
+    /// Drops the queued frames, a stop in its buffer too, and returns how many there were. A frame on the wire right now stays for this attempt and
     /// is not repeated when it fails, as in M_CAN. Until it is over, the mailboxes of the others are no room
     /// ([TxOrder::Request]), as after [Self::take_back].
     pub fn abort_pending(&self) -> usize {

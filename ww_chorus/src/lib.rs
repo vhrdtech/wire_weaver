@@ -22,7 +22,10 @@ pub use table::{EachItem, GroupRole, Groups, Role, Table, each_size};
 pub use wire_weaver;
 #[cfg(feature = "std")]
 use wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned;
-use wire_weaver::{prelude::*, shrink_wrap::tail_bytes::TailBytes};
+use wire_weaver::{
+    prelude::*,
+    shrink_wrap::{BufReader, tail_bytes::TailBytes},
+};
 pub use ww_chorus_api::{self, GroupId};
 use ww_chorus_api::{Heartbeat, TimeSync};
 use ww_client_server::ResourceIndex;
@@ -237,6 +240,12 @@ pub enum ChorusError<'i> {
     /// An error this build doesn't know, with its discriminant: one from a newer version.
     #[future_version]
     Unknown(u32),
+}
+
+/// Whether `message` is a [ChorusMessage::Publish] or a [ChorusMessage::PublishPath], from its first bits.
+pub fn is_publication(message: &[u8]) -> bool {
+    let kind = BufReader::new(message).read_nib_value();
+    matches!(kind, Ok(wire::kind::PUBLISH | wire::kind::PUBLISH_PATH))
 }
 
 impl ChorusMessage<'_> {

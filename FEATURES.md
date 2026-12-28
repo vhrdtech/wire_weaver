@@ -1916,6 +1916,14 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   filters and code. Limits: a critical section delays the function, and a node must run a version whose time sync is at
   priority 6. Missing: a run on a board with the measured delay, and the flash cost. See
   [Stops](docs/transport/can_stop.md), `examples_mcu/nucleo_g0b1re/src/bin/can_blinky.rs`.
+- 🚧 **TR-53 A stop before the node's own frames** — One frame of level 7 passes all that its node has waiting, with or
+  without a schedule, also from an interrupt. A copy is kept until it is acknowledged, over a reset and a bus-off
+  (`ww_device::can::hold::CanStop`). On several buses, `RedundantCan` gives it up a copy window after one bus delivered
+  it. Missing: the STM32 driver. See [Sending a stop](docs/transport/can.md#sending-a-stop).
+- 🚧 **TR-54 Maximum age of a published value** — A value that waits longer than one publish period, or a limit of the
+  firmware, is cancelled in the CAN controller and counted, with or without a schedule and on any number of buses
+  (`ww_device::can::age::MaxAge`). Missing: the STM32 driver. See
+  [How old a published value may get](docs/transport/can.md#how-old-a-published-value-may-get).
 - 🚧 **TR-7 UART** · `v0.5.x` — A host reaches a device over a serial line. `ww_framer::uart` makes packets of its
   bytes, COBS with a CRC-32, `ww_device::uart` serves one host, and `wire_weaver_client`'s `uart` feature opens a
   serial port. The hello has a frozen packet (`ww_link::hello::uart`), so a host that starts again connects at once.

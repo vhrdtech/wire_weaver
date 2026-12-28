@@ -23,6 +23,10 @@
 //! - **Time.** Received frames keep the timestamp of the bus they came from, so a node follows a time leader on one bus.
 //!   A frame has another start on each bus, so it is the leader only with bytes of its own for each ([OwnBytes]).
 //! - **Voting.** With three buses a frame can wait until two copies agree: [RedundantCan::split_voting].
+//! - **A stop** ([CanStop](super::hold::CanStop), with drivers that keep one) goes out on every bus, also from an
+//!   interrupt. It is kept until one bus delivered it, and the others give it up a window later. A bus that
+//!   comes back later therefore doesn't send it again.
+//! - **Old values** are dropped on each bus by itself, with drivers that do so ([CanTx::DROPS_OLD]).
 //! - **Another bit rate** needs another window: [RedundantCan::set_window].
 
 use core::cell::{Cell, RefCell};
@@ -42,6 +46,7 @@ pub use ww_link::can::redundant::{
     CanBusHealth, CanTxHealth, CopyWindow, FirstCopy, GoOn, Majority, PassRule, Stop,
 };
 
+use super::hold::{CanStop, StopCount, StopState, TxFrame};
 use super::{CanQueue, CanQueueState, CanRx, CanRxFrame, CanTx, TxStamp};
 use crate::Clock;
 use crate::time::Instant;
@@ -269,7 +274,35 @@ impl<T: CanQueue, const BUSES: usize> Shared<T, BUSES> {
                 states[bus] = self.drivers[bus].state();
             }
         }
+        if T::KEEPS_STOP && self.limit_stops(now) {
+            self.look_soon(now);
+        }
         states
+    }
+
+    /// Gives up the stops that another bus delivered a window ago. Whether one still waits.
+    fn limit_stops(&mut self, now: Instant) -> bool {
+        let window = self.sender.window().sender();
+        let delivered = self
+            .drivers
+            .each_mut()
+            .map(|driver| driver.delivered_stop());
+        let mut waits = false;
+        for (bus, driver) in self.drivers.iter_mut().enumerate() {
+            let others = delivered.iter().enumerate();
+            let others = others.filter_map(|(other, last)| last.filter(|_| other != bus));
+            waits |= driver.limit_stops(others.reduce(StopCount::latest), now, window);
+        }
+        waits
+    }
+
+    /// A frame waits from now on: there is a time to look again.
+    #[inline(always)]
+    fn look_soon(&mut self, now: Instant) {
+        if self.look_at.is_none() {
+            self.look_at = Some(self.sender.look_after(now));
+            self.waker.wake();
+        }
     }
 
     /// Looks when it is time, and says when it is next.
@@ -312,6 +345,10 @@ impl<T: CanQueue, const BUSES: usize> Shared<T, BUSES> {
         states: &[CanQueueState; BUSES],
         sending: &mut Sending<'_, T::Error, impl Carried>,
     ) -> bool {
+        if T::DROPS_OLD && self.drivers[bus].drop_if_old() {
+            self.sender.skipped(bus);
+            return true;
+        }
         match self.sender.offer(bus, now, *states, sending.is_taken) {
             Offer::Wait => return false,
             Offer::Skip => self.sender.skipped(bus),
@@ -322,10 +359,7 @@ impl<T: CanQueue, const BUSES: usize> Shared<T, BUSES> {
                     Ok(true) => {
                         self.sender.queued(bus);
                         sending.is_taken = true;
-                        if self.look_at.is_none() {
-                            self.look_at = Some(self.sender.look_after(now));
-                            self.waker.wake();
-                        }
+                        self.look_soon(now);
                     }
                     Err(error) => {
                         self.sender.refused(bus, now);
@@ -611,6 +645,10 @@ impl<M: RawMutex, T: CanQueue, C: Clock, const BUSES: usize, P: MaybeOwn<BUSES>>
         if let Some(e) = sending.failed {
             return Err(e);
         }
+        if T::DROPS_OLD && sending.open == 0 {
+            // a value that got too old on every bus
+            return Ok(());
+        }
         self.with(|shared| {
             shared.sender.abandon(self.clock.now());
             for driver in &mut shared.drivers {
@@ -635,6 +673,43 @@ impl<M: RawMutex, T: CanQueue, C: Clock, const BUSES: usize, P: MaybeOwn<BUSES>>
                 return;
             }
         }
+    }
+}
+
+/// Sends a stop on every bus, from a task or an interrupt. The frame has its transfer count already, the same on each bus:
+/// one [SlotNumbers](super::hold::SlotNumbers) counts for the node.
+///
+/// A bus that doesn't deliver it gives it up a copy window after another one did, as long as one half is polled or
+/// [RedundantCan::run] runs. A firmware whose buses have different nodes keeps it on each
+/// ([Hold::with_stops_on_every_bus](super::hold::Hold::with_stops_on_every_bus)).
+impl<M: RawMutex, T: CanQueue + CanStop, C: Clock, const BUSES: usize, P: MaybeOwn<BUSES>> CanStop
+    for &RedundantCan<M, T, C, BUSES, P>
+{
+    /// True when each bus has it. After a false one, the same call again leaves out those that do.
+    fn send_stop(&mut self, frame: TxFrame<'_>) -> bool {
+        let now = self.clock.now();
+        self.with(|shared| {
+            let each = shared.drivers.iter_mut();
+            let is_sent = each.fold(true, |is_sent, bus| bus.send_stop(frame) && is_sent);
+            shared.look_soon(now);
+            is_sent
+        })
+    }
+
+    fn stop(&mut self) -> StopState {
+        let states = self.with(|shared| shared.drivers.each_mut().map(|bus| bus.stop()));
+        let waits = |state: &StopState| *state != StopState::Idle;
+        if states.iter().all(waits) {
+            StopState::Waiting
+        } else if states.iter().any(waits) {
+            StopState::SomeBuses
+        } else {
+            StopState::Idle
+        }
+    }
+
+    fn drop_stop(&mut self) {
+        self.with(|shared| shared.drivers.iter_mut().for_each(T::drop_stop));
     }
 }
 
@@ -665,11 +740,35 @@ impl<M: RawMutex, T: CanQueue, C: Clock, const BUSES: usize, P: MaybeOwn<BUSES>>
 {
     type Error = RedundantError<T::Error>;
     const IS_SCHEDULED: bool = T::IS_SCHEDULED;
+    const DROPS_OLD: bool = T::DROPS_OLD;
 
     /// Waits for room on each bus that works, and at most until the send timeout. Fine when one bus took the frame. The
     /// mark is dropped without [OwnBytes].
-    async fn send(&mut self, id: u32, data: &[u8], mark: Option<u8>) -> Result<(), Self::Error> {
-        self.can.send(id, data, mark).await
+    fn send(
+        &mut self,
+        id: u32,
+        data: &[u8],
+        mark: Option<u8>,
+    ) -> impl Future<Output = Result<(), Self::Error>> {
+        self.send_frame(id, data, mark, false)
+    }
+
+    /// A value that is too old on every bus is fine too.
+    fn send_frame(
+        &mut self,
+        id: u32,
+        data: &[u8],
+        mark: Option<u8>,
+        is_value: bool,
+    ) -> impl Future<Output = Result<(), Self::Error>> {
+        if T::DROPS_OLD {
+            self.can.with(|shared| {
+                for driver in &mut shared.drivers {
+                    driver.next_is_value(is_value);
+                }
+            });
+        }
+        self.can.send(id, data, mark)
     }
 
     /// With [OwnBytes], and when the drivers of all buses do.

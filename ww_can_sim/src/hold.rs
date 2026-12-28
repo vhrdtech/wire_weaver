@@ -1,37 +1,55 @@
-//! [HoldDriver]: a simulated node whose waiting frames an interrupt can hold back, for a schedule on the bus.
+//! [HoldDriver]: a simulated node whose waiting frames an interrupt can hold back, for a schedule on the bus, and take
+//! back for a stop.
 
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::task::Waker;
+use std::time::Duration;
 
+use ww_device::Clock;
+use ww_device::Instant;
+use ww_device::can::age::{Age, MaxAge, NoAge};
 use ww_device::can::hold::{
-    CanHold, Hold, Outcome, Place, SlotCounts, SlotNumbers, TakeBack, TxFrame,
+    CanHold, CanStop, Hold, Outcome, Place, SlotCounts, SlotNumbers, StopCount, StopState,
+    TakeBack, TxFrame,
 };
 use ww_device::can::{CanQueue, CanQueueState, CanTx, TxStamp};
 
 use crate::node;
-use crate::{Driver, ErrorState, SendError};
+use crate::{Crystal, Driver, ErrorState, SendError};
 
 /// The TX FIFO of the simulated controller, as deep as that of an STM32 FDCAN.
 const DEPTH: usize = 3;
 /// Frames a node can keep: its FIFO, a stop, a slot and a time sync.
 const FRAMES: usize = DEPTH + 3;
 
-/// [Driver] with [CanHold]. Clones are handles of one node: one for the server's sink, one for the interrupt of the
-/// schedule. [Self::run] is the node's CAN interrupt and has to run beside them.
+/// [Driver] with [CanHold] and [CanStop]. Clones are handles of one node: one for the server's sink, one for the
+/// interrupt of the schedule or of a stop. [Self::run] is the node's CAN interrupt and has to run beside them.
 ///
 /// A step of [CanHold] happens when it is called. An interrupt that runs late waits for
 /// [Node::interrupt](crate::Node::interrupt) first, as [Self::run] does.
 ///
 /// At a bus-off, frames that wait stay and go out later. With
-/// [NodeConfig::cancel_at_bus_off](crate::NodeConfig::cancel_at_bus_off) they are dropped, those that are held too.
-#[derive(Clone)]
-pub struct HoldDriver {
+/// [NodeConfig::cancel_at_bus_off](crate::NodeConfig::cancel_at_bus_off) they are dropped, those that are held too. A
+/// stop stays in both cases.
+///
+/// With `STOP_BUFFER` the node has a buffer for the stop, see [Self::with_stop_buffer]. `A` limits the age of a published
+/// value, see [Self::with_max_age].
+pub struct HoldDriver<const STOP_BUFFER: bool = false, A: Age = NoAge> {
     driver: Driver,
-    state: Arc<Mutex<State>>,
+    state: Arc<Mutex<State<A>>>,
 }
 
-struct State {
-    hold: Hold<FRAMES, 64>,
+impl<const STOP_BUFFER: bool, A: Age> Clone for HoldDriver<STOP_BUFFER, A> {
+    fn clone(&self) -> Self {
+        HoldDriver {
+            driver: self.driver.clone(),
+            state: self.state.clone(),
+        }
+    }
+}
+
+struct State<A: Age> {
+    hold: Hold<FRAMES, 64, A>,
     /// `None` when the counts of level 6 come with the frames
     numbers: Option<SlotNumbers>,
     drops_at_bus_off: bool,
@@ -40,17 +58,26 @@ struct State {
 }
 
 /// The mailboxes of the simulated controller, for [Hold].
-struct Mailboxes<'a>(&'a Driver);
+struct Mailboxes<'a, const STOP_BUFFER: bool>(&'a Driver);
 
-impl TakeBack for Mailboxes<'_> {
+impl<const STOP_BUFFER: bool> Mailboxes<'_, STOP_BUFFER> {
+    /// Whether the mailboxes take a frame: beside a stop in its buffer, one at a time.
+    fn is_open(&self) -> bool {
+        let node = &self.0.node;
+        node.error_state() != ErrorState::BusOff && !(node.has_stop() && node.waiting() > 1)
+    }
+}
+
+impl<const STOP_BUFFER: bool> TakeBack for Mailboxes<'_, STOP_BUFFER> {
     const DEPTH: usize = DEPTH;
+    const HAS_STOP_BUFFER: bool = STOP_BUFFER;
 
     fn waiting(&mut self) -> usize {
         self.0.node.waiting()
     }
 
     fn queue(&mut self, frame: TxFrame<'_>) -> bool {
-        if self.0.node.error_state() == ErrorState::BusOff {
+        if !self.is_open() {
             return false;
         }
         let queued = match frame.mark {
@@ -61,11 +88,27 @@ impl TakeBack for Mailboxes<'_> {
     }
 
     fn queue_watched(&mut self, frame: TxFrame<'_>) -> Option<Place> {
-        if self.0.node.error_state() == ErrorState::BusOff {
+        if !self.is_open() {
             return None;
         }
         let data = self.0.frame(frame.id, frame.data);
         has_room(self.0.node.try_send_watched(data, frame.mark)).map(place)
+    }
+
+    fn queue_stop(&mut self, frame: TxFrame<'_>) -> Option<Place> {
+        if !STOP_BUFFER {
+            return self.queue_watched(frame);
+        }
+        let node = &self.0.node;
+        if node.error_state() == ErrorState::BusOff || node.waiting() > 1 {
+            return None;
+        }
+        let data = self.0.frame(frame.id, frame.data);
+        has_room(node.try_send_stop(data, frame.mark)).map(place)
+    }
+
+    fn cancel_stop(&mut self) {
+        self.0.node.cancel_stop();
     }
 
     fn take_back(&mut self, mut taken: impl FnMut(Place, TxFrame<'_>)) {
@@ -89,7 +132,7 @@ impl TakeBack for Mailboxes<'_> {
 }
 
 fn place(mailbox: usize) -> Place {
-    Place(u8::try_from(mailbox).expect("three mailboxes"))
+    Place(u8::try_from(mailbox).expect("three mailboxes and the buffer for a stop"))
 }
 
 fn has_room<T>(queued: Result<T, SendError>) -> Option<T> {
@@ -101,17 +144,17 @@ fn has_room<T>(queued: Result<T, SendError>) -> Option<T> {
 }
 
 impl HoldDriver {
-    /// Holds the frames of `driver`'s node, which nothing else sends from. It gives the frames of level 6 their counts,
-    /// those of slots and those a sink sends.
+    /// Holds the frames of `driver`'s node, which nothing else sends from. It gives the frames of level 6 and 7 their
+    /// counts, those of slots and stops and those a sink sends.
     ///
     /// # Panics
     ///
-    /// The node has other than 3 TX mailboxes.
+    /// The node has other than 3 TX mailboxes, or a [buffer for the stop](crate::NodeConfig::stop_buffer).
     pub fn new(driver: Driver) -> Self {
         Self::with_numbers(driver, Some(SlotNumbers::new()))
     }
 
-    /// One of several buses of a node: the frames of level 6 come with their counts, which are the same on each bus.
+    /// One of several buses of a node: the frames of level 6 and 7 come with their counts, which are the same on each bus.
     ///
     /// # Panics
     ///
@@ -119,10 +162,59 @@ impl HoldDriver {
     pub fn one_of(driver: Driver) -> Self {
         Self::with_numbers(driver, None)
     }
+}
+
+impl HoldDriver<true> {
+    /// [HoldDriver::new] on a node with a buffer for the stop, as an STM32H72x and H73x can have.
+    ///
+    /// # Panics
+    ///
+    /// The node has other than 3 TX mailboxes, or no [buffer for the stop](crate::NodeConfig::stop_buffer).
+    pub fn with_stop_buffer(driver: Driver) -> Self {
+        Self::with_numbers(driver, Some(SlotNumbers::new()))
+    }
+}
+
+impl HoldDriver {
+    /// It keeps a stop until it delivered it, also when another bus of the node did
+    /// ([Hold::with_stops_on_every_bus]). Call it before anything else.
+    #[must_use]
+    pub fn with_stops_on_every_bus(self) -> Self {
+        self.with_hold(Hold::new().with_stops_on_every_bus())
+    }
+}
+
+impl<const STOP_BUFFER: bool> HoldDriver<STOP_BUFFER> {
+    /// Drops a published value that waited for `limit` ([MaxAge]), by the driver's [Crystal]. Call it before anything else.
+    ///
+    /// # Panics
+    ///
+    /// The driver has [no crystal](Driver::with_crystal).
+    #[must_use]
+    pub fn with_max_age(self, limit: Duration) -> HoldDriver<STOP_BUFFER, MaxAge<Crystal>> {
+        let clock = self.clock().clone();
+        self.with_hold(Hold::with_max_age(MaxAge::new(clock, limit)))
+    }
+
+    /// The same node with another hold.
+    fn with_hold<A: Age>(self, hold: Hold<FRAMES, 64, A>) -> HoldDriver<STOP_BUFFER, A> {
+        let state = self.lock();
+        let state = State {
+            hold,
+            numbers: state.numbers.clone(),
+            drops_at_bus_off: state.drops_at_bus_off,
+            times_off: state.times_off,
+        };
+        HoldDriver {
+            driver: self.driver.clone(),
+            state: Arc::new(Mutex::new(state)),
+        }
+    }
 
     fn with_numbers(driver: Driver, numbers: Option<SlotNumbers>) -> Self {
         let config = driver.node.config();
         assert_eq!(config.mailboxes, DEPTH, "the TX FIFO of an STM32 FDCAN");
+        assert_eq!(config.stop_buffer, STOP_BUFFER, "the buffer for the stop");
         let state = State {
             hold: Hold::new(),
             numbers,
@@ -134,20 +226,47 @@ impl HoldDriver {
             state: Arc::new(Mutex::new(state)),
         }
     }
+}
 
-    /// The node's CAN interrupt: it looks at every change of the controller, late by the node's interrupt delay. It never
-    /// returns and keeps the node on the bus.
+impl<const STOP_BUFFER: bool> HoldDriver<STOP_BUFFER, MaxAge<Crystal>> {
+    /// Values dropped so far because they were too old.
+    pub fn values_dropped(&self) -> u32 {
+        self.lock().hold.values_dropped().get()
+    }
+}
+
+impl<const STOP_BUFFER: bool, A: Age> HoldDriver<STOP_BUFFER, A> {
+    /// The node's CAN interrupt: it looks at every change of the controller, late by the node's interrupt delay. It is also
+    /// the timer interrupt for the next value that gets too old. It never returns and keeps the node on the bus.
     pub async fn run(self) {
         let node = self.driver.node.clone();
         let mut seen = node.changes();
-        self.on_change();
+        let mut old_at = self.drop_old();
         loop {
-            seen = node
-                .wait(|node| Some(node.changes()).filter(|changes| *changes != seen))
-                .await;
+            let changed = node.wait(|node| Some(node.changes()).filter(|now| *now != seen));
+            seen = tokio::select! {
+                changes = changed => changes,
+                () = self.until(old_at) => seen,
+            };
             node.interrupt().await;
-            self.on_change();
+            old_at = self.drop_old();
         }
+    }
+
+    fn drop_old(&self) -> Option<Instant> {
+        self.step(|state, can| state.hold.drop_old(can))
+    }
+
+    async fn until(&self, at: Option<Instant>) {
+        match at {
+            Some(at) => self.clock().wait_until(at).await,
+            None => std::future::pending().await,
+        }
+    }
+
+    fn clock(&self) -> &Crystal {
+        let crystal = self.driver.crystal.as_ref();
+        crystal.expect("a driver with a crystal, for the age of a value")
     }
 
     /// What became of the slots' frames so far.
@@ -156,21 +275,26 @@ impl HoldDriver {
     }
 
     /// Takes the controller through its configuration mode ([Node::reset](crate::Node::reset)), at once: frames that
-    /// wait in it are lost, those that are held aren't.
+    /// wait in it are lost, those that are held aren't, nor is a stop.
     pub fn reset(&self) {
+        self.reset_as(|id| id);
+    }
+
+    /// [Self::reset] for another node id: `id` gives a stop that waits its identifier from now on.
+    pub fn reset_as(&self, id: impl FnMut(u32) -> u32) {
         self.step(|state, can| {
             can.0.node.reset();
             state.hold.reset();
+            state.hold.readdress_stops(id);
             state.hold.on_change(can);
         });
     }
 
-    fn on_change(&self) {
-        self.step(|state, can| state.hold.on_change(can));
-    }
-
     /// Changes the state, and wakes those who wait for room when nothing is held any more.
-    fn step<T>(&self, change: impl FnOnce(&mut State, &mut Mailboxes<'_>) -> T) -> T {
+    fn step<T>(
+        &self,
+        change: impl FnOnce(&mut State<A>, &mut Mailboxes<'_, STOP_BUFFER>) -> T,
+    ) -> T {
         let mut state = self.lock();
         let was_free = state.hold.is_free();
         let can = &mut Mailboxes(&self.driver);
@@ -190,7 +314,7 @@ impl HoldDriver {
         result
     }
 
-    fn lock(&self) -> MutexGuard<'_, State> {
+    fn lock(&self) -> MutexGuard<'_, State<A>> {
         self.state.lock().expect("a step of the hold panicked")
     }
 
@@ -208,7 +332,7 @@ impl HoldDriver {
 }
 
 /// The interrupt of a schedule.
-impl CanHold for HoldDriver {
+impl<const STOP_BUFFER: bool, A: Age> CanHold for HoldDriver<STOP_BUFFER, A> {
     fn hold(&mut self) {
         self.step(|state, can| state.hold.hold(can));
     }
@@ -243,9 +367,28 @@ impl CanHold for HoldDriver {
     }
 }
 
-impl CanTx for HoldDriver {
+/// The interrupt that sends a stop.
+impl<const STOP_BUFFER: bool, A: Age> CanStop for HoldDriver<STOP_BUFFER, A> {
+    fn send_stop(&mut self, frame: TxFrame<'_>) -> bool {
+        self.step(|state, can| {
+            let State { hold, numbers, .. } = state;
+            hold.send_stop(can, frame, numbers.as_mut())
+        })
+    }
+
+    fn stop(&mut self) -> StopState {
+        self.step(|state, can| state.hold.stop(can))
+    }
+
+    fn drop_stop(&mut self) {
+        self.step(|state, can| state.hold.drop_stop(can));
+    }
+}
+
+impl<const STOP_BUFFER: bool, A: Age> CanTx for HoldDriver<STOP_BUFFER, A> {
     type Error = SendError;
     const IS_SCHEDULED: bool = true;
+    const DROPS_OLD: bool = A::USED;
 
     /// Sends a frame with the 29-bit `id`, waiting for room and for the end of a hold. Cancel-safe.
     ///
@@ -253,10 +396,36 @@ impl CanTx for HoldDriver {
     ///
     /// `id` is wider than 29 bits, or `data` is longer than the bus's form allows or not a DLC length.
     async fn send(&mut self, id: u32, data: &[u8], mark: Option<u8>) -> Result<(), SendError> {
+        self.send_frame(id, data, mark, false).await
+    }
+
+    /// [Self::send]. A value that is too old before there is room is dropped.
+    async fn send_frame(
+        &mut self,
+        id: u32,
+        data: &[u8],
+        mark: Option<u8>,
+        is_value: bool,
+    ) -> Result<(), SendError> {
         let frame = TxFrame { id, data, mark };
-        let sent = |_: &node::Node| self.queue(frame).then_some(());
-        self.driver.node.wait(sent).await;
-        Ok(())
+        self.next_is_value(is_value);
+        loop {
+            let old_at = self.lock().hold.old_at();
+            let done = |_: &node::Node| {
+                if self.queue(frame) || self.lock().hold.drop_if_old() {
+                    return Some(true);
+                }
+                // a hold began or ended
+                (self.lock().hold.old_at() != old_at).then_some(false)
+            };
+            let is_done = tokio::select! {
+                is_done = self.driver.node.wait(done) => is_done,
+                () = self.until(old_at) => self.lock().hold.drop_if_old(),
+            };
+            if is_done {
+                return Ok(());
+            }
+        }
     }
 
     fn stamps_tx(&self) -> bool {
@@ -268,7 +437,7 @@ impl CanTx for HoldDriver {
     }
 }
 
-impl CanQueue for HoldDriver {
+impl<const STOP_BUFFER: bool, A: Age> CanQueue for HoldDriver<STOP_BUFFER, A> {
     /// # Panics
     ///
     /// As [CanTx::send] does.
@@ -276,7 +445,7 @@ impl CanQueue for HoldDriver {
         Ok(self.queue(TxFrame { id, data, mark }))
     }
 
-    /// The frames that are held wait too.
+    /// The frames that are held wait too. A stop isn't counted.
     fn state(&mut self) -> CanQueueState {
         CanQueueState {
             waiting: self.step(|state, can| state.hold.waiting(can)),
@@ -291,5 +460,28 @@ impl CanQueue for HoldDriver {
 
     fn wake_on_change(&mut self, waker: &Waker) {
         self.driver.node.wake_on_change(waker);
+    }
+
+    fn next_is_value(&mut self, is_value: bool) {
+        self.lock().hold.next_is_value(is_value);
+    }
+
+    fn drop_if_old(&mut self) -> bool {
+        self.lock().hold.drop_if_old()
+    }
+
+    const KEEPS_STOP: bool = true;
+
+    fn delivered_stop(&mut self) -> Option<StopCount> {
+        self.step(|state, can| state.hold.delivered_stop(can))
+    }
+
+    fn limit_stops(
+        &mut self,
+        delivered: Option<StopCount>,
+        now: Instant,
+        window: Duration,
+    ) -> bool {
+        self.step(|state, can| state.hold.limit_stops(can, delivered, now, window))
     }
 }

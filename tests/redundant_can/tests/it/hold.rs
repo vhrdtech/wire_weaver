@@ -1,0 +1,661 @@
+//! Holding a node's frames back for the slots of a schedule (TR-51), against the simulated controller. A node under full
+//! load with split messages loses, repeats and reorders none of them.
+
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use tokio::task::{JoinHandle, spawn_local};
+use wire_weaver::Priority;
+use ww_can_sim::{
+    Attempt, BitRate, Bus, BusConfig, Driver, ErrorState, Fault, Field, HoldDriver, Node,
+    NodeConfig, NodeKey, SendError,
+};
+use ww_device::can::hold::{CanHold, SLOT_PRIORITY, TxFrame};
+use ww_device::can::{CanQueue, CanTx};
+use ww_framer::can::CanHeadBits;
+use ww_link::can::{ALL, CanNodeId, CanReceiver, CanSender, CanTransmitter};
+use ww_link::{CanFdFraming, CanForm, CanFraming, CanId, FramingRx, FramingTx};
+
+use crate::property::Random;
+use crate::station::{COUNTS, World, ms, run, us};
+
+/// The node whose frames are held.
+const HELD: u8 = 1;
+/// A node without a schedule, which keeps the bus busy.
+const RIVAL: u8 = 2;
+const HOST: u8 = 63;
+
+fn node_id(id: u8) -> CanNodeId {
+    CanNodeId::new(id).unwrap()
+}
+
+/// Every attempt to send a frame: when it started, whose, and its identifier.
+type Attempts = Arc<Mutex<Vec<(Duration, NodeKey, u32)>>>;
+
+/// A bus with the node [HELD] and a host that keeps all frames. The node is switched off when it is dropped.
+struct Rig {
+    bus: Bus,
+    node: Node,
+    hold: HoldDriver,
+    host: Node,
+    interrupt: JoinHandle<()>,
+}
+
+impl Drop for Rig {
+    fn drop(&mut self) {
+        self.interrupt.abort();
+    }
+}
+
+impl Rig {
+    fn new(bus: Bus, driver: impl Fn(Node) -> Driver, config: NodeConfig) -> Self {
+        let node = bus.attach(config);
+        let hold = HoldDriver::new(driver(node.clone()));
+        Self::with(bus, node, hold)
+    }
+
+    fn with(bus: Bus, node: Node, hold: HoldDriver) -> Self {
+        let host = bus.attach(NodeConfig {
+            rx_fifo_len: 100_000,
+            ..NodeConfig::default()
+        });
+        let interrupt = spawn_local(hold.clone().run());
+        Rig {
+            bus,
+            node,
+            hold,
+            host,
+            interrupt,
+        }
+    }
+
+    fn classic(config: NodeConfig) -> Self {
+        Self::new(
+            Bus::new(BusConfig::classic(BitRate::M1)),
+            Driver::new,
+            config,
+        )
+    }
+
+    /// Queues ordinary frames with these numbers, and lets the first one start.
+    async fn start(&mut self, numbers: std::ops::Range<u8>) {
+        for n in numbers {
+            assert!(self.say(Priority::NORMAL, n));
+        }
+        self.bus.sleep(us(20)).await;
+    }
+
+    /// Queues the frame `number`, whose count that is too.
+    fn say(&mut self, priority: Priority, number: u8) -> bool {
+        let id = raw::<CanFraming>(priority, number);
+        self.hold.try_send(id, &[number; 8], None).unwrap()
+    }
+
+    fn slot(&mut self, number: u8) {
+        slot(&mut self.hold, number);
+    }
+
+    /// The first bytes of the frames the host got, repeats too.
+    fn frames(&self) -> Vec<u8> {
+        std::iter::from_fn(|| self.host.try_recv())
+            .map(|received| received.frame.data()[0])
+            .collect()
+    }
+
+    /// The same without the repeats a receiver finds by their counts.
+    fn heard(&self) -> Vec<u8> {
+        let mut link = CanReceiver::<64, 3, CanFraming>::new(node_id(HOST));
+        std::iter::from_fn(|| self.host.try_recv())
+            .filter(|received| {
+                let (id, len) = (received.frame.id().raw(), received.frame.data().len());
+                link.receive(id, true, len).is_some()
+            })
+            .map(|received| received.frame.data()[0])
+            .collect()
+    }
+
+    /// Until every frame is sent, those that are held too.
+    async fn settle(&mut self) {
+        while self.hold.is_held() || self.node.waiting() > 0 {
+            self.bus.sleep(us(100)).await;
+        }
+        self.bus.wait_idle().await;
+        // the interrupt has read what became of the last one
+        self.bus.sleep(ms(1)).await;
+    }
+}
+
+fn slot(hold: &mut impl CanHold, number: u8) {
+    hold.send_slot(TxFrame {
+        id: raw::<CanFraming>(SLOT_PRIORITY, 0),
+        data: &[number; 8],
+        mark: None,
+    });
+}
+
+/// The identifier of a one-frame message of [HELD].
+fn raw<F: CanForm>(priority: Priority, count: u8) -> u32 {
+    let id = CanId {
+        priority,
+        head: CanHeadBits::default(),
+        packed: F::PACKED,
+        destination: ALL,
+        source: HELD,
+        count: count % 64,
+    };
+    id.to_raw()
+}
+
+/// Records every attempt on `bus`, and spoils one in `one_in` when that isn't 0.
+fn watch(bus: &Bus, seed: u64, one_in: u64) -> Attempts {
+    let attempts = Attempts::default();
+    let kept = attempts.clone();
+    let mut random = Random::new(seed ^ 0x5EED);
+    bus.set_faults(move |attempt: &Attempt<'_>| {
+        let started = (attempt.at, attempt.sender, attempt.frame.id().raw());
+        kept.lock().unwrap().push(started);
+        if one_in == 0 || !random.one_in(one_in) {
+            return None;
+        }
+        Some(match random.below(4) {
+            0 => Fault::Error(Field::Control),
+            1 => Fault::Error(Field::Data),
+            2 => Fault::Error(Field::Eof),
+            _ => Fault::LastEofBit { missed_by: vec![] },
+        })
+    });
+    attempts
+}
+
+/// A message of a talker: its level and bytes.
+type Message = (Priority, Vec<u8>);
+
+/// Messages of 1 to 60 bytes at the levels a server has on a bus with a schedule, most of them split.
+fn messages(random: &mut Random, source: u8, count: usize) -> Vec<Message> {
+    let mut message = |n: usize| {
+        let priority = Priority::saturating(random.below(5) as u8);
+        let len = 1 + random.below(60) as usize;
+        // different in each, so a mix of two fails its CRC
+        let bytes = (0..len).map(|at| (at * 7 + n * 31) as u8 ^ source);
+        (priority, bytes.collect())
+    };
+    (0..count).map(&mut message).collect()
+}
+
+/// Sends `messages` one after the other as fast as the bus takes them, as a server's sink does.
+async fn talk<F: CanForm>(
+    source: u8,
+    mut tx: impl CanTx<Error = SendError>,
+    messages: Vec<Message>,
+) {
+    let mut link = CanTransmitter::<F>::new(node_id(source));
+    let mut buf = [0; 64];
+    let mut framer = FramingTx::<F>::new(&mut buf[..F::FRAME_LEN]);
+    let mut last = Priority::NORMAL;
+    for (priority, message) in messages {
+        if priority != last {
+            flush::<F>(&mut framer, &mut link, &mut tx, last).await;
+            last = priority;
+        }
+        while !framer.write(0, &message).expect("a frame has room") {
+            flush::<F>(&mut framer, &mut link, &mut tx, priority).await;
+        }
+    }
+    flush::<F>(&mut framer, &mut link, &mut tx, last).await;
+}
+
+async fn flush<F: CanForm>(
+    framer: &mut FramingTx<'_, F>,
+    link: &mut CanTransmitter<F>,
+    tx: &mut impl CanTx<Error = SendError>,
+    priority: Priority,
+) {
+    let Some((len, out_of_band)) = framer.flush_frame() else {
+        return;
+    };
+    let data = &framer.buf()[..len];
+    let id = link.next_id(ALL, F::id_head(data, out_of_band), priority);
+    tx.send(id.to_raw(), data, None).await.unwrap();
+}
+
+/// The messages of `source` in `frames` (identifier and data), as a receiver with `LEVELS` classes puts them together.
+fn assemble<F: CanForm, const LEVELS: usize>(
+    frames: &[(u32, Vec<u8>)],
+    source: u8,
+) -> Vec<Message> {
+    let mut link = CanReceiver::<64, LEVELS, F>::new(node_id(HOST));
+    let mut buf = vec![0; 4096];
+    let mut rx = FramingRx::<F, CanSender, 16>::with_slots(&mut buf, 200);
+    let mut heard = Vec::new();
+    for (id, data) in frames {
+        let Some(delivery) = link.receive(*id, true, data.len()) else {
+            continue;
+        };
+        if delivery.priority >= SLOT_PRIORITY {
+            continue;
+        }
+        if delivery.gap {
+            rx.abort(delivery.sender);
+        }
+        rx.stage_with(delivery.sender, F::out_of_band(delivery.head), data)
+            .expect("the frame fits");
+        loop {
+            rx.reassemble();
+            let Some((sender, _, message)) = rx.keyed_message() else {
+                break;
+            };
+            if sender.source.get() == source {
+                heard.push((delivery.priority, message.to_vec()));
+            }
+        }
+    }
+    heard
+}
+
+/// What the interrupt of the schedule did.
+#[derive(Default)]
+struct Done {
+    /// Frames of level 6 and level 7 that were taken, each with its number in the first two bytes
+    passing: [u16; 2],
+    slots: u32,
+    /// From each hold to its release
+    held: Vec<(Duration, Duration)>,
+}
+
+/// Sends the next frame of level 6 or 7 past the schedule, as the sync and a stop go.
+fn pass<F: CanForm>(rig: &mut Rig, done: &mut Done, is_stop: bool) {
+    let number = &mut done.passing[usize::from(is_stop)];
+    let priority = match is_stop {
+        true => Priority::HIGHEST,
+        false => SLOT_PRIORITY,
+    };
+    let id = raw::<F>(priority, *number as u8);
+    let data = u64::from(*number).to_le_bytes();
+    if rig.hold.try_send(id, &data, None).unwrap() {
+        *number += 1;
+    }
+}
+
+/// One block: hold, up to three slots, close and release, each at a random time.
+async fn block<F: CanForm>(random: &mut Random, rig: &mut Rig, done: &mut Done) {
+    let ns = Duration::from_nanos;
+    rig.node.interrupt().await;
+    rig.hold.hold();
+    let from = rig.bus.now();
+    // shorter than a frame at times, so the block starts with one on the wire
+    rig.bus.sleep(ns(random.below(300_000))).await;
+    for _ in 0..random.below(4) {
+        let number = done.passing[0];
+        rig.hold.send_slot(TxFrame {
+            id: raw::<F>(SLOT_PRIORITY, 0),
+            data: &u64::from(number).to_le_bytes(),
+            mark: None,
+        });
+        done.passing[0] += 1;
+        done.slots += 1;
+        if random.one_in(6) {
+            pass::<F>(rig, done, random.one_in(2));
+        }
+        rig.bus.sleep(ns(random.below(250_000))).await;
+    }
+    if random.one_in(2) {
+        rig.hold.close();
+        rig.bus.sleep(ns(random.below(150_000))).await;
+    }
+    done.held.push((from, rig.bus.now()));
+    rig.hold.release();
+}
+
+/// The frames of level 6 or 7 in `frames` have increasing numbers, and their counts are the numbers.
+fn check_passing(frames: &[(u32, Vec<u8>)], priority: Priority, told: &str) -> Vec<u16> {
+    let ids = frames
+        .iter()
+        .map(|(id, data)| (CanId::from_raw(*id).unwrap(), data));
+    let of_level = ids.filter(|(id, _)| id.priority == priority);
+    let mut numbers: Vec<_> = of_level
+        .map(|(id, data)| {
+            let number = u16::from_le_bytes([data[0], data[1]]);
+            assert_eq!(u16::from(id.count), number % 64, "{told}");
+            number
+        })
+        .collect();
+    // an error in the last bit repeats a frame at once
+    numbers.dedup();
+    assert!(numbers.is_sorted_by(|a, b| a < b), "{told}: {numbers:?}");
+    numbers
+}
+
+async fn random_holds<F: CanForm + 'static>(seed: u64, driver: fn(Node) -> Driver, bus: Bus) {
+    let mut random = Random::new(seed);
+    let told = format!("seed {seed}, FD {}", F::PACKED);
+    let has_faults = random.one_in(2);
+    let rate = 12 + random.below(30);
+    let mut rig = Rig::new(bus, driver, NodeConfig::default());
+    let attempts = watch(&rig.bus, seed, if has_faults { rate } else { 0 });
+    let delay = random.below(150_000);
+    rig.node.set_interrupt_delay(Duration::from_nanos(delay));
+
+    let said = [HELD, RIVAL].map(|source| messages(&mut random, source, 60));
+    let rival = rig.bus.attach(NodeConfig::default());
+    let talkers = [
+        spawn_local(talk::<F>(HELD, rig.hold.clone(), said[0].clone())),
+        spawn_local(talk::<F>(RIVAL, driver(rival), said[1].clone())),
+    ];
+    let mut done = Done::default();
+    while !talkers[0].is_finished() {
+        rig.bus
+            .sleep(Duration::from_nanos(random.below(1_200_000)))
+            .await;
+        if random.one_in(5) {
+            pass::<F>(&mut rig, &mut done, random.one_in(2));
+        }
+        block::<F>(&mut random, &mut rig, &mut done).await;
+    }
+    for talker in talkers {
+        talker.await.unwrap();
+    }
+    rig.settle().await;
+
+    let frames: Vec<_> = std::iter::from_fn(|| rig.host.try_recv())
+        .map(|received| (received.frame.id().raw(), received.frame.data().to_vec()))
+        .collect();
+    for (source, said) in [HELD, RIVAL].into_iter().zip(&said) {
+        assert_eq!(&assemble::<F, 3>(&frames, source), said, "{told}, {source}");
+        assert_eq!(&assemble::<F, 5>(&frames, source), said, "{told}, {source}");
+        assert_eq!(&assemble::<F, 8>(&frames, source), said, "{told}, {source}");
+    }
+
+    let own = rig.node.key();
+    for (at, sender, id) in attempts.lock().unwrap().iter() {
+        let is_ordinary = CanId::from_raw(*id).unwrap().priority < SLOT_PRIORITY;
+        let is_held = (done.held.iter()).any(|(from, to)| from < at && at < to);
+        assert!(
+            *sender != own || !is_ordinary || !is_held,
+            "{told}: {id:#x} at {at:?}"
+        );
+    }
+
+    let stops = check_passing(&frames, Priority::HIGHEST, &told);
+    assert_eq!(
+        stops,
+        Vec::from_iter(0..done.passing[1]),
+        "{told}: no stop is lost"
+    );
+    let passed = check_passing(&frames, SLOT_PRIORITY, &told);
+    let slots = rig.hold.slots();
+    assert_eq!(slots.sent.get() + slots.dropped.get(), done.slots, "{told}");
+    // the rest of level 6 are syncs, of which none is lost
+    let heard = u32::from(done.passing[0]) - slots.dropped.get();
+    if has_faults {
+        // receivers may have a frame that its sender counts as failed
+        assert!(passed.len() as u32 >= heard, "{told}");
+    } else {
+        assert_eq!(passed.len() as u32, heard, "{told}");
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn random_holds_lose_repeat_and_reorder_nothing_on_a_classic_bus() {
+    run(async {
+        for seed in 0..40 {
+            let bus = Bus::new(BusConfig::classic(BitRate::M1));
+            random_holds::<CanFraming>(seed, Driver::new, bus).await;
+        }
+    })
+    .await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn random_holds_lose_repeat_and_reorder_nothing_on_a_can_fd_bus() {
+    run(async {
+        for seed in 100..140 {
+            let bus = Bus::new(BusConfig::fd(BitRate::M1, BitRate::M2));
+            let driver = |node| Driver::fd(node, true);
+            random_holds::<CanFdFraming>(seed, driver, bus).await;
+        }
+    })
+    .await;
+}
+
+/// The hold falls on every part of three frames, and to the nanosecond on the start and the end of each. The first one
+/// is damaged or not.
+#[tokio::test(start_paused = true)]
+async fn a_cancel_at_the_moment_of_the_start_loses_nothing() {
+    let faults = [
+        None,
+        Some(Fault::Error(Field::Crc)),
+        Some(Fault::LastEofBit { missed_by: vec![] }),
+    ];
+    run(async {
+        for fault in faults {
+            let begin = async || {
+                let mut rig = Rig::classic(NodeConfig::default());
+                if let Some(fault) = fault.clone() {
+                    rig.bus.inject(fault);
+                }
+                for n in 0..3 {
+                    assert!(rig.say(Priority::NORMAL, n));
+                }
+                rig
+            };
+            let mut times: Vec<_> = (0..700).step_by(7).map(us).collect();
+            let mut rig = begin().await;
+            rig.settle().await;
+            for received in std::iter::from_fn(|| rig.host.try_recv()) {
+                for edge in [received.started, received.at] {
+                    let ns = Duration::from_nanos(1);
+                    times.extend([edge.saturating_sub(ns), edge, edge + ns]);
+                }
+            }
+            for time in times {
+                let mut rig = begin().await;
+                rig.bus.sleep(time).await;
+                rig.hold.hold();
+                rig.bus.sleep(us(200)).await;
+                let sent = rig.node.stats().sent;
+                rig.bus.sleep(us(200)).await;
+                assert_eq!(rig.node.stats().sent, sent, "{fault:?} {time:?}");
+                rig.hold.release();
+                rig.settle().await;
+                assert_eq!(rig.heard(), [0, 1, 2], "{fault:?} {time:?}");
+            }
+        }
+    })
+    .await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_frame_that_was_sent_despite_the_cancel_is_not_queued_again() {
+    run(async {
+        let mut rig = Rig::classic(NodeConfig::default());
+        rig.start(0..2).await;
+        rig.hold.hold();
+        rig.bus.sleep(ms(1)).await;
+        assert_eq!(rig.frames(), [0]);
+        assert_eq!(rig.hold.state().waiting, 1);
+        rig.hold.release();
+        rig.settle().await;
+        assert_eq!(rig.frames(), [1]);
+    })
+    .await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_damaged_frame_waits_for_the_release() {
+    run(async {
+        let mut rig = Rig::classic(NodeConfig::default());
+        let attempts = watch(&rig.bus, 0, 0);
+        rig.bus.inject(Fault::Error(Field::Crc));
+        rig.start(0..3).await;
+        rig.hold.hold();
+        rig.bus.sleep(ms(1)).await;
+        // the damaged attempt itself isn't recorded
+        assert_eq!(attempts.lock().unwrap().len(), 0);
+        rig.hold.release();
+        rig.settle().await;
+        assert_eq!(rig.frames(), [0, 1, 2]);
+        assert_eq!(attempts.lock().unwrap().len(), 3);
+    })
+    .await;
+}
+
+/// The frames stay and go out once the node is back, or its driver drops them: as without a hold.
+#[tokio::test(start_paused = true)]
+async fn held_frames_follow_the_rule_of_the_driver_at_a_bus_off() {
+    run(async {
+        for drops in [false, true] {
+            let mut rig = Rig::classic(NodeConfig {
+                cancel_at_bus_off: drops,
+                ..NodeConfig::default()
+            });
+            rig.start(0..3).await;
+            rig.hold.hold();
+            rig.node.force_bus_off();
+            assert_eq!(rig.hold.state().waiting, if drops { 0 } else { 3 });
+            // nobody is told of a slot that can't go out
+            rig.slot(9);
+            rig.hold.close();
+            assert_eq!(rig.hold.slots().dropped.get(), 1);
+            rig.hold.release();
+            rig.node.wait_error_state(ErrorState::Active).await;
+            rig.settle().await;
+            assert!(rig.say(Priority::NORMAL, 3));
+            rig.settle().await;
+            let all: &[u8] = if drops { &[3] } else { &[0, 1, 2, 3] };
+            assert_eq!(rig.heard(), all);
+        }
+    })
+    .await;
+}
+
+/// Three frames fill the queue, and the first one is on the wire: a stop goes next, and doesn't wait for the release.
+#[tokio::test(start_paused = true)]
+async fn a_stop_is_not_held() {
+    run(async {
+        let mut rig = Rig::classic(NodeConfig::default());
+        rig.start(0..3).await;
+        rig.hold.hold();
+        assert!(rig.say(Priority::HIGHEST, 7));
+        assert!(!rig.say(Priority::NORMAL, 3));
+        rig.bus.sleep(ms(1)).await;
+        assert_eq!(rig.frames(), [0, 7]);
+        rig.hold.release();
+        rig.settle().await;
+        assert_eq!(rig.frames(), [1, 2]);
+    })
+    .await;
+}
+
+/// The path of a stop on a controller without a TX buffer of its own: a hold that ends at once.
+#[tokio::test(start_paused = true)]
+async fn a_hold_around_a_stop_lets_it_pass_the_waiting_frames() {
+    run(async {
+        let mut rig = Rig::classic(NodeConfig::default());
+        rig.start(0..3).await;
+        rig.hold.hold();
+        assert!(rig.say(Priority::HIGHEST, 7));
+        rig.hold.release();
+        rig.settle().await;
+        assert_eq!(rig.frames(), [0, 7, 1, 2]);
+    })
+    .await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_slot_goes_after_the_frame_on_the_wire() {
+    run(async {
+        let mut rig = Rig::classic(NodeConfig::default());
+        rig.start(0..3).await;
+        rig.hold.hold();
+        rig.slot(9);
+        rig.bus.sleep(ms(1)).await;
+        rig.hold.release();
+        rig.settle().await;
+        assert_eq!(rig.frames(), [0, 9, 1, 2]);
+        let slots = rig.hold.slots();
+        assert_eq!((slots.sent.get(), slots.dropped.get()), (1, 0));
+    })
+    .await;
+}
+
+/// The bus is busy with another node's frame until the block is over. A slot that is on the wire then still counts.
+#[tokio::test(start_paused = true)]
+async fn the_close_drops_a_slot_that_still_waits() {
+    run(async {
+        for (closed_after, frames, counts) in
+            [(us(20), vec![5], (0, 1)), (us(180), vec![5, 9], (1, 0))]
+        {
+            let mut rig = Rig::classic(NodeConfig::default());
+            let rival = rig.bus.attach(NodeConfig::default());
+            rig.hold.hold();
+            let mut rival = Driver::new(rival);
+            let id = raw::<CanFraming>(Priority::NORMAL, 0);
+            assert!(rival.try_send(id, &[5; 8], None).unwrap());
+            rig.bus.sleep(us(20)).await;
+            rig.slot(9);
+            rig.bus.sleep(closed_after).await;
+            rig.hold.close();
+            rig.bus.sleep(ms(1)).await;
+            rig.hold.release();
+            // not in a block
+            rig.slot(10);
+            rig.settle().await;
+            assert_eq!(rig.frames(), frames);
+            let slots = rig.hold.slots();
+            assert_eq!(
+                (slots.sent.get(), slots.dropped.get()),
+                (counts.0, counts.1 + 1)
+            );
+        }
+    })
+    .await;
+}
+
+/// The buses of a node are held together, and a slot has one identifier on all of them.
+#[tokio::test(start_paused = true)]
+async fn all_buses_are_held_together() {
+    async fn on<const BUSES: usize>() {
+        let world = World::classic(BUSES);
+        let mut rigs: Vec<_> = (world.buses.iter())
+            .map(|bus| {
+                let node = bus.attach(NodeConfig::default());
+                let hold = HoldDriver::one_of(Driver::new(node.clone()));
+                Rig::with(bus.clone(), node, hold)
+            })
+            .collect();
+        let mut all: [HoldDriver; BUSES] = std::array::from_fn(|bus| rigs[bus].hold.clone());
+        for rig in &mut rigs {
+            for n in 0..3 {
+                assert!(rig.say(Priority::NORMAL, n));
+            }
+        }
+        world.sleep(us(20)).await;
+        all.hold();
+        assert!(all.is_held());
+        all.send_slot(TxFrame {
+            id: raw::<CanFraming>(SLOT_PRIORITY, 33),
+            data: &[9; 8],
+            mark: None,
+        });
+        world.sleep(ms(1)).await;
+        all.close();
+        all.release();
+        world.settle().await;
+        assert!(!all.is_held());
+        for rig in &rigs {
+            let frames = std::iter::from_fn(|| rig.host.try_recv());
+            let frames: Vec<_> = frames
+                .map(|received| (received.frame.id().raw(), received.frame.data()[0]))
+                .collect();
+            let ordinary = |n| (raw::<CanFraming>(Priority::NORMAL, n), n);
+            let slot = (raw::<CanFraming>(SLOT_PRIORITY, 33), 9);
+            assert_eq!(frames, [ordinary(0), slot, ordinary(1), ordinary(2)]);
+        }
+    }
+    run(async {
+        assert_eq!(COUNTS, [2, 3]);
+        on::<2>().await;
+        on::<3>().await;
+    })
+    .await;
+}

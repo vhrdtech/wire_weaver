@@ -4,6 +4,7 @@
 
 ### Changed
 
+- The bus's time sync goes out at priority 6, was 7; old and new nodes follow each other on one bus (CBUS-5).
 - `can::redundant`: a frame costs a third to a half of the instructions, and 1.7 KB less flash at `opt-level = "z"` (TR-49).
 - The table of holds keeps sets of places and counts in microseconds: 1.4 KB less flash in Portwright (SRV-118).
 - Holds: what limits a write is one function for all writes and servers, 1.7 KB less flash in Portwright (SRV-118).
@@ -21,6 +22,7 @@
 
 ### Features
 
+- `can::hold`: a CAN node takes its waiting frames back for the slots of a schedule, and returns them (TR-51).
 - Feature `tx-waits`: `can::waits::TxWaits` tells how long each frame of a CAN node waited, by priority (TR-50).
 - `RedundantCan::split_voting`: with three buses a frame is passed on once two copies agree (TR-49).
 - `Server::with_time_on` and `chorus::BusSyncs`: a node on several CAN buses follows and gives the time (TR-49).

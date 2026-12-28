@@ -1906,6 +1906,10 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   Limit: the time in the controller doesn't tell other frames from failed attempts. Run on an STM32G0B1 with
   CAN FD on two buses (28 Dec 2026). Missing: the cost in interrupt time, and a run on an STM32H7. See
   [How long frames wait](docs/transport/can.md#how-long-frames-wait), `tests/tx_waits`.
+- 🚧 **TR-51 Holding frames back for a schedule** — A node takes its waiting frames back from the CAN controller before a
+  block of slots and returns them after it: hold, send, close and release (`ww_device::can::hold`), on any number of
+  buses. The simulated bus has it as `ww_can_sim::HoldDriver`. Missing: the STM32 driver, and use with `RedundantCan`.
+  See [Holding frames back](docs/transport/can.md#holding-frames-back-for-a-schedule).
 - 🚧 **TR-7 UART** · `v0.5.x` — A host reaches a device over a serial line. `ww_framer::uart` makes packets of its
   bytes, COBS with a CRC-32, `ww_device::uart` serves one host, and `wire_weaver_client`'s `uart` feature opens a
   serial port. The hello has a frozen packet (`ww_link::hello::uart`), so a host that starts again connects at once.
@@ -2026,8 +2030,8 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   Missing: a connection to a node through the hub on a real bus. Left out: a bit-rate switch through the hub, a load limit per
   program, an allocator table kept over hub restarts, another heartbeat period than 1 s.
   [Docs](docs/transport/can.md#several-programs-on-one-bus).
-- ✅ **CBUS-5 Bus time sync** — A time leader (the host's interface or a node) sends `TimeSync` at the most urgent
-  priority, 1 to 10 a second, each with the hardware time the one before started on the wire. Every node takes the
+- ✅ **CBUS-5 Bus time sync** — A time leader (the host's interface or a node) sends `TimeSync` at priority 6
+  (level 7 is the stop's), 1 to 10 a second, each with the hardware time the one before started on the wire. Every node takes the
   controller's time of the start of frame and steers its shared clock with `ww_clock_fit`, the host's estimator in
   integers. The best clock is the leader and a standby takes over after 3 s, so requests at a shared time and
   bit-rate switches need no session with any node. `ww_chorus::time`, `ww_device` `Server::with_time`,

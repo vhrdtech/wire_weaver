@@ -561,8 +561,8 @@ Requests at a shared time and the switch of a bus's bit rate need every node to 
 the time to one node over its [[link session]], but then it needs a session with every node. On the bus, one sender
 gives the time to all nodes at once, without a session (CBUS-5). That sender is the time leader.
 
-The leader sends a `TimeSync` message to every node, four times a second by default. The message goes out at the most
-urgent priority, in one classic frame:
+The leader sends a `TimeSync` message to every node, four times a second by default. The message goes out at priority 6
+(`time::SYNC_PRIORITY`), in one classic frame:
 
 | Field | Bits | What it holds |
 |---|---|---|
@@ -570,6 +570,13 @@ urgent priority, in one classic frame:
 | `seq` | 4 | A count of the leader's syncs |
 | `quality` | 4 | How good the leader's clock is; lower is better |
 | `prev` | 52 | UTC in µs when the sync before this one started on the wire, or 0 when the leader doesn't know it |
+
+Level 7, the highest, is left to a stop. Level 6 is for the sync and for the frames of a schedule. Both take their
+transfer count from one counter, in the order in which they are queued
+([Holding frames back for a schedule](#holding-frames-back-for-a-schedule)).
+
+Nodes and hosts of earlier versions send the sync at level 7. A receiver takes it at any level, so old and new versions
+work on one bus, whichever of them is the leader.
 
 A sync can't hold its own time, because the sender doesn't know when the bus becomes free. So each sync tells the time
 of the one before. The CAN controllers of the leader and of every node note when the start of a frame passed. A node
@@ -698,6 +705,87 @@ UTC. SocketCAN and gs_usb interfaces don't give it, and `BusTime::start` returns
 interface steers one node over its session, and that node gives the time to the bus.
 
 The host leaves the bus to a node on a sync line, unless `BusTime::start_with` makes it the explicit leader. It doesn't take its own time from the bus.
+
+## Holding frames back for a schedule
+
+A schedule reserves short blocks of the bus's time for frames that must go out at a set moment. Each such moment is a
+slot, and the frame that a node sends there is the slot's frame. The controller sends a node's frames in the order of
+its queue, so one ordinary frame in that queue would delay the slot. The node therefore takes its waiting frames back
+from the controller before a block, and returns them after it. `ww_device::can::hold` does this for any controller
+(TR-51). Firmware that doesn't use it pays nothing for it.
+
+An interrupt runs the four steps of the trait `CanHold` for each block:
+
+1. **Hold.** The controller gives every waiting frame back, and the node keeps them. A frame that is on the wire at
+   that moment ends its attempt, so the hold comes one longest frame before the block.
+2. **Send.** At its slot, the node queues the slot's frame.
+3. **Close.** A slot's frame that still waits is cancelled and counted as dropped. The next cycle has a newer value.
+4. **Release.** The kept frames return to the controller in their old order, with their old identifiers.
+
+The simulated bus has the trait in `ww_can_sim::HoldDriver`. The STM32 driver does not have it yet.
+
+### Which level a frame has
+
+| Level | Frames | During a block |
+|---|---|---|
+| 7 | The stop, and nothing else | Goes out at once |
+| 6 | Slots and the time sync | Go out at once |
+| 5 | Urgent events of one frame | Held |
+| 0 to 4 | All other messages, split ones too | Held |
+
+A receiver keeps the frames of a slot apart from a split message only when the message has level 4 or lower. A driver
+with a schedule therefore sets `CanTx::IS_SCHEDULED`, and `CanSink` then sends the server's messages at level 4 at
+most. Without a schedule, every message keeps its level.
+
+Slots and the sync share the transfer count of level 6. The interrupt sends the slots and the server sends the sync, so
+neither can know the count in advance. `SlotNumbers` gives a frame its count at the moment it is queued. A sync that
+waits when a hold begins goes out before the first slot, because its count is the older one.
+
+### Why no frame is lost or sent twice
+
+A frame may be cancelled while it is on the wire. The reference manuals of the STM32G0 (RM0444) and the STM32H7
+(RM0468) describe what the controller does then. The attempt goes on to its end and is not repeated. Afterwards the
+register `TXBCF` tells that the cancellation is finished, and `TXBTO` tells that the frame was sent all the same.
+
+The node waits for that answer before it decides. A frame that was sent is forgotten. A frame that was not sent is the
+first one to return at the release. Until the answer is there, no later ordinary frame is queued.
+
+The same manuals say that cancelling is "not intended for Tx FIFO operation". One frame cancelled in the middle of the
+FIFO would leave a hole in it. The hold therefore always cancels all waiting frames, which empties the FIFO, and
+queues again those that shall still go out.
+
+A node that goes [[bus-off]] during a hold treats the kept frames like waiting ones. They go out when the node is
+back, or they are dropped where the driver drops its waiting frames. A slot at that time is dropped and counted.
+
+### Several buses
+
+An array of controllers has the trait `CanHold` too, for any number of buses. All of them start and end a block
+together, and a slot has one identifier on every bus. The count of level 6 then belongs to the node, so there is one
+`SlotNumbers` for all its buses.
+
+### Writing a driver
+
+A driver implements `TakeBack` over the controller's registers and keeps a `Hold` beside its queue, in the same lock.
+`TakeBack` has five calls: how many frames wait, queue a frame, queue one and watch what becomes of it, take all frames
+back, and tell the outcome of one. The place of a cancelled or watched frame must stay unused until its outcome was
+read, because a new request clears the two registers.
+
+The number of frames a `Hold` can keep is a parameter. It must be larger than the depth of the controller's queue, so
+that a stop or a slot can be kept while the queue is full.
+
+### What else the interface serves
+
+Two later features use the same calls. Neither is built yet.
+
+- **A stop that passes waiting frames.** A stop at level 7 must not wait behind the frames that are already in the
+  controller. The node holds, queues the stop, and releases at once. The stop then follows the frame on the wire, and
+  the others follow the stop. A chip with a dedicated transmit buffer beside its FIFO could send the stop from there
+  without a hold. Check the errata first: in erratum 2.15.2 of ES0548 (STM32G0) and 2.22.2 of ES0491 (STM32H7), such a
+  buffer can change the order of the frames in the FIFO.
+- **A maximum age for published values.** A value that waited too long is worth less than none. The driver takes all
+  frames back, leaves out the one that is too old, and queues the others again in their order. `take_back` hands over
+  every frame with its place, so the driver knows which one to leave out. When that frame was on the wire, its outcome
+  tells whether it was sent.
 
 ## CAN FD
 
@@ -842,6 +930,8 @@ covers what the simulation leaves out:
 - The interrupt that empties the 3-frame RX FIFO at a CPU clock of 64 MHz, under a burst of back-to-back frames.
 - The SocketCAN and gs_usb backends of the host, against B135. `just hw-vcan` runs the SocketCAN tests on a virtual
   interface, `vcan0`, which root adds first.
+- The [hold](#holding-frames-back-for-a-schedule) on an STM32G0 and an STM32H7, once their driver has it: frames
+  cancelled at every moment of a frame, with `TXBCF` and `TXBTO` read after each.
 - The precision of [the time of the bus](#the-time-of-the-bus), with a logic analyzer on two nodes.
 - The [waits of the frames](#how-long-frames-wait) on an STM32G0 and an STM32H7, with classic CAN and CAN FD, and on two
   redundant buses.

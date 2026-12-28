@@ -84,6 +84,7 @@
 
 ### Changed
 
+- `BusTime` sends the bus's time sync at priority 6, was 7; nodes take it at any level (CBUS-5).
 - `CanBus` reassembles each source's messages itself and routes them by kind; event loops get whole messages (CBUS-2).
 - **Breaking:** `Unpack::unpack` returns `Result<_, StreamError>`, not `ShrinkWrapError`; implementations and callers handle `StreamError` (CLT-89).
 

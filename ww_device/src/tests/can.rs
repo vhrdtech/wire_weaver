@@ -602,3 +602,47 @@ fn a_stamp_is_told_by_the_server_clock_past_the_counter_wrap() {
     assert_eq!(instant_of(now, 7, 7), now);
     assert_eq!(instant_of(now, 7, 8).as_micros(), 1_000_000 - 65_535);
 }
+
+/// A bus with a schedule: [CanTx::IS_SCHEDULED].
+struct Scheduled(Driver);
+
+impl CanTx for Scheduled {
+    type Error = ();
+    const IS_SCHEDULED: bool = true;
+
+    async fn send(&mut self, id: u32, data: &[u8], mark: Option<u8>) -> Result<(), ()> {
+        CanTx::send(&mut self.0, id, data, mark).await
+    }
+}
+
+/// The levels of messages asked for at each level, the last one with a mark as the time sync has.
+fn levels_of(driver: impl CanTx<Error = ()>, wire: &Wire) -> Vec<u8> {
+    let mut frame_buf = [0u8; CLASSIC_FRAME_LEN];
+    let mut tx = FramedTx::new(
+        CanSink::<_, CanFraming>::new(driver, node(1)),
+        &mut frame_buf,
+    );
+    for level in 0..8 {
+        block(tx.write_message(0, Priority::saturating(level), &[level])).unwrap();
+        block(tx.flush()).unwrap();
+    }
+    tx.mark(1);
+    block(tx.write_message(0, Priority::saturating(6), &[6])).unwrap();
+    block(tx.flush()).unwrap();
+    let ids = wire.borrow();
+    let ids = ids.iter().map(|(id, ..)| CanId::from_raw(*id).unwrap());
+    ids.map(|id| id.priority.level()).collect()
+}
+
+#[test]
+fn a_schedule_leaves_the_levels_from_5_up_to_slots_and_the_sync() {
+    let driver = Driver::default();
+    let wire = driver.wire.clone();
+    assert_eq!(levels_of(driver, &wire), [0, 1, 2, 3, 4, 5, 6, 7, 6]);
+    let driver = Driver::default();
+    let wire = driver.wire.clone();
+    assert_eq!(
+        levels_of(Scheduled(driver), &wire),
+        [0, 1, 2, 3, 4, 4, 4, 4, 6]
+    );
+}

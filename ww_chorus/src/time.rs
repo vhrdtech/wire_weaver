@@ -55,6 +55,7 @@ use ww_clock_fit::{Estimator, EstimatorConfig, Fit, Sample};
 use ww_si::origins::{DeviceMicros, UnixMicros};
 use ww_si::{Micros, Millis, Nanos, Ppb};
 
+use wire_weaver::Priority;
 use wire_weaver::shrink_wrap::un::{U4, U52};
 
 use crate::discovery::Source;
@@ -88,6 +89,11 @@ pub const HOLDOVER: Micros<u32> = fixed!(10 s);
 /// The time between two syncs by default. Four syncs a second take about 0.05 % of the time of a 1 Mbit/s bus, and about
 /// 0.5 % of a 125 kbit/s one.
 pub const PERIOD: Millis<u16> = fixed!(250 ms);
+
+/// The priority every sync goes out at, one below the highest. Level 7 is left to a stop alone, and the frames of a
+/// schedule share level 6 and its transfer count with the sync. A receiver takes a sync at any level: nodes of
+/// versions before this constant send it at 7.
+pub const SYNC_PRIORITY: Priority = Priority::saturating(6);
 
 /// The wait of a standby after [SILENCE] for each step of its quality, in µs: the best clock starts alone.
 const WAIT_PER_QUALITY: u64 = 20_000;
@@ -333,7 +339,7 @@ impl TimeLeader {
         Self::on_buses(period)
     }
 
-    /// The next sync to send, to every node at the most urgent priority, as [TimeLeader::poll_each] on several buses.
+    /// The next sync to send, to every node at [SYNC_PRIORITY], as [TimeLeader::poll_each] on several buses.
     pub fn poll(
         &mut self,
         now: DeviceMicros<u64>,
@@ -548,7 +554,7 @@ impl<const BUSES: usize> TimeLeader<BUSES> {
         self.started = [0; BUSES];
     }
 
-    /// The next sync to send, as each bus has it, to every node at the most urgent priority. `own` is who the sender
+    /// The next sync to send, as each bus has it, to every node at [SYNC_PRIORITY]. `own` is who the sender
     /// is, `None` for one that can't be leader: without an id, or on a medium that doesn't tell when a frame started.
     /// `quality` is that of its clock now, `None` without the time.
     pub fn poll_each(
@@ -884,7 +890,7 @@ fn steer(fit: &Fit, local: u64, quality: TimeQuality) -> Steer {
     }
 }
 
-/// A sync to send, to every node at the most urgent priority.
+/// A sync to send, to every node at [SYNC_PRIORITY].
 #[derive(Debug, PartialEq, Eq)]
 pub struct SyncOut<'b> {
     /// What the medium notes the time of its frame under, for [NodeTime::started].

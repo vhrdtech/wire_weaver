@@ -345,11 +345,16 @@ mod node {
     use wire_weaver::shrink_wrap::UNib32;
     use wire_weaver::{ConnectionId, Priority};
     use ww_chorus::discovery::{self, Event, KeptId, NodeDiscovery, PseudoId, Source, Taken};
-    use ww_chorus::time::{BusClock, Candidate, NodeTime};
+    use ww_chorus::time::{BusClock, Candidate, NodeTime, SYNC_PRIORITY};
     use ww_chorus::ww_chorus_api::{NodeId, UidHash};
     use ww_chorus::{Answer, Due, GroupId, Node, Received, requester, translate};
     use ww_client_server::held::SharedTime;
     use ww_client_server::ww_si::origins::DeviceMicros;
+
+    const _: () = assert!(
+        SYNC_PRIORITY.level() == crate::can::hold::SLOT_PRIORITY.level(),
+        "the sync and the slots share a transfer count"
+    );
 
     /// What a reply on the bus has around the value: its kind, the seq and the kind of an error.
     const REPLY_HEAD: usize = 8;
@@ -882,7 +887,7 @@ mod node {
                 .poll_transmit(micros(now), own, &mut self.clock, out)?;
             Some(BusReply {
                 to: Tx::every_node()?,
-                priority: Priority::HIGHEST,
+                priority: SYNC_PRIORITY,
                 message: sync.bytes,
                 mark: Some(sync.mark),
             })

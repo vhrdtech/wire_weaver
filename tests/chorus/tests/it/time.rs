@@ -7,22 +7,30 @@ use std::time::Duration;
 use chorus::blocking_board::{BlockingBoard, BlockingJointBoard, OwnedJointBoard};
 use chorus::joint_board::JointBoard;
 use chorus_bus_api::JointTorque;
+use wire_weaver::Priority;
 use wire_weaver::shrink_wrap::UNib32;
+use wire_weaver::shrink_wrap::prelude::*;
 use wire_weaver_client::can::discovery::{
     BusDiscovery, DiscoveryConfig, SharedClock, SwitchOutcome,
 };
 use wire_weaver_client::can::time::BusTime;
 use wire_weaver_client::can::{CanBus, CanBusConfig};
-use ww_can_sim::{BitRate, Bus, BusConfig, Crystal, Driver, Fault, Node as SimNode, NodeConfig};
-use ww_chorus::Node;
+use ww_can_sim::{
+    BitRate, Bus, BusConfig, Crystal, Driver, Event as BusEvent, Fault, Node as SimNode, NodeConfig,
+};
+use ww_chorus::{ChorusMessage, Node};
 use ww_chorus::discovery::{Event, KeptId, NodeDiscovery};
-use ww_chorus::time::{BusClock, NodeTime, PERIOD, SlewClock, Steer, TimeSource};
+use ww_chorus::time::{
+    BusClock, Candidate, NodeTime, PERIOD, SYNC_PRIORITY, SlewClock, Steer, TimeLeader, TimeSource,
+};
 use ww_chorus::ww_chorus_api::{BusBitRates, NodeId, TimeQuality};
 use ww_client_server::held::SharedTime;
-use ww_device::can::{CanSink, CanSource};
+use ww_device::can::{CanSink, CanSource, CanTx};
 use ww_device::{Clock, FramedTx, Server, blocking};
-use ww_link::CanFraming;
-use ww_link::can::{ALL, AnonymousId};
+use ww_framer::can::CanHeadBits;
+use ww_framer::traits::MessageKind;
+use ww_link::can::{ALL, AnonymousId, CanId, CanTransmitter};
+use ww_link::{CanFraming, Kind};
 use ww_si::origins::{DeviceMicros, UnixMicros};
 use ww_si::{Micros, Ppb};
 
@@ -406,6 +414,96 @@ async fn a_board_with_the_time_serves_a_bus_without_a_host() {
         bus.sleep(Duration::from_secs(4)).await;
         assert_eq!(boards[0].follows.get(), Some(NodeId(UNib32(7))));
         assert!(worst(&bus, &boards) <= 3);
+    })
+    .await;
+}
+
+/// The node id of [leader_at].
+const LEADER: u8 = 9;
+
+/// A time leader that knows UTC and sends its syncs at the level in `priority`: 7 is that of versions before
+/// [SYNC_PRIORITY].
+async fn leader_at(bus: Bus, priority: Rc<Cell<Priority>>) {
+    let utc = Crystal::new(&bus, Duration::from_micros(EPOCH), 0);
+    let sim = bus.attach(NodeConfig::default());
+    let mut driver = Driver::new(sim).with_crystal(utc);
+    let mut link = CanTransmitter::<CanFraming>::new(node_id(LEADER));
+    let mut leader = TimeLeader::new(PERIOD);
+    let own = Some(Candidate {
+        node: NodeId(UNib32(LEADER.into())),
+        uid_hash: None,
+    });
+    let head = CanHeadBits {
+        kind: MessageKind::Full,
+        channel: Kind::Data1 as u8,
+    };
+    loop {
+        while let Some(stamp) = driver.take_tx_stamp() {
+            let started = UnixMicros::from_raw(stamp.started.as_micros());
+            leader.started(stamp.mark, started);
+        }
+        let now = DeviceMicros::from_raw(micros(bus.now()));
+        if let Some(sync) = leader.poll(now, own, Some(TimeQuality::HOST)) {
+            let mark = sync.seq.get().value();
+            let mut buf = [0; 8];
+            let message = ChorusMessage::TimeSync(sync);
+            let bytes = message.to_ww_bytes(&mut buf).expect("8 bytes");
+            let id = link.next_id(ALL, head, priority.get());
+            driver.send(id.to_raw(), bytes, Some(mark)).await.unwrap();
+        }
+        bus.sleep(Duration::from_millis(1)).await;
+    }
+}
+
+/// The levels node `source` sent at from `since` on, each once.
+fn levels(bus: &Bus, source: u8, since: Duration) -> Vec<Priority> {
+    let mut levels: Vec<_> = (bus.log().iter())
+        .filter(|entry| entry.at >= since)
+        .filter_map(|entry| match &entry.event {
+            BusEvent::Frame { frame, .. } => CanId::from_raw(frame.id().raw()),
+            _ => None,
+        })
+        .filter(|id| id.source == source)
+        .map(|id| id.priority)
+        .collect();
+    levels.sort();
+    levels.dedup();
+    levels
+}
+
+/// Versions mix on one bus: nodes follow a leader that sends at level 7, and go on when it is updated and sends at 6.
+/// When it leaves, one of them leads at 6.
+#[tokio::test(start_paused = true)]
+async fn boards_follow_a_leader_at_the_old_and_at_the_new_level() {
+    on_each(async |served| {
+        let bus = classic_bus();
+        let boards = [
+            plug(served, &bus, 1, 40_000, Duration::ZERO, false),
+            plug(served, &bus, 2, -40_000, Duration::ZERO, false),
+        ];
+        let level = Rc::new(Cell::new(Priority::HIGHEST));
+        let leader = tokio::task::spawn_local(leader_at(bus.clone(), level.clone()));
+        bus.sleep(Duration::from_secs(8)).await;
+        let follows = Some(NodeId(UNib32(LEADER.into())));
+        for priority in [Priority::HIGHEST, SYNC_PRIORITY] {
+            level.set(priority);
+            // a sync on the wire is over
+            bus.sleep(Duration::from_millis(1)).await;
+            let since = bus.now();
+            for _ in 0..40 {
+                bus.sleep(Duration::from_millis(97)).await;
+                let worst = worst(&bus, &boards);
+                assert!(worst <= 3, "{worst} µs at {priority:?}");
+                assert!(boards.iter().all(|board| board.follows.get() == follows));
+            }
+            assert_eq!(levels(&bus, LEADER, since), [priority]);
+        }
+        leader.abort();
+        let since = bus.now();
+        bus.sleep(Duration::from_secs(8)).await;
+        assert_eq!(boards[1].follows.get(), Some(NodeId(UNib32(1))));
+        assert_eq!(levels(&bus, 1, since), [Priority::new(6).unwrap()]);
+        assert_eq!(levels(&bus, 2, since), []);
     })
     .await;
 }

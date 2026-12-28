@@ -63,6 +63,8 @@ mod controller;
 mod device;
 mod fault;
 mod frame;
+#[cfg(feature = "ww_device")]
+mod hold;
 mod layout;
 mod log;
 mod medium;
@@ -74,9 +76,11 @@ pub use bus::{Bus, BusConfig};
 pub use device::{Crystal, Driver};
 pub use fault::{Attempt, Fault, Field};
 pub use frame::{CLASSIC_LEN_MAX, FD_LEN_MAX, Filter, Format, Frame, FrameError, Id};
+#[cfg(feature = "ww_device")]
+pub use hold::HoldDriver;
 pub use log::{Event, LogEntry};
 pub use node::{
-    ErrorState, FifoFull, Node, NodeConfig, NodeKey, Received, Recovery, SendError, Started, Stats,
-    TxOrder,
+    ErrorState, FifoFull, Node, NodeConfig, NodeKey, Outcome, Received, Recovery, SendError,
+    Started, Stats, TakenBack, TxOrder,
 };
 pub use timing::BitRate;

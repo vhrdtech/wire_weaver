@@ -41,6 +41,7 @@ use crate::transport::{
     Addressed, Destination, FrameMeta, PacketSink, PacketSource, ReceivedFrame,
 };
 
+pub mod hold;
 #[cfg(feature = "redundant")]
 pub mod redundant;
 #[cfg(feature = "urgent")]
@@ -55,6 +56,11 @@ pub use urgent::{Urgent, UrgentError, UrgentQueue};
 /// The transmit half of a CAN driver.
 pub trait CanTx {
     type Error;
+
+    /// Whether the bus has a schedule, whose slots go out at level 6 ([hold]). A [CanSink] then sends the messages of its
+    /// server at level 4 at most ([hold::ORDINARY_MAX]), apart from the time sync, so a slot may pass each of them.
+    /// Urgent events keep their level. False by default, and the levels are as they were asked for.
+    const IS_SCHEDULED: bool = false;
 
     /// Queue a frame with the 29-bit identifier `id`, a CAN FD one when `data` is longer than 8 bytes or the
     /// bus is CAN FD (its length is then one of the DLC lengths). Frames go on the bus in the order they are queued, never by
@@ -116,6 +122,9 @@ pub trait CanQueue: CanTx {
 /// The transmit half of a CAN driver for a [blocking::Server]: [CanTx] without `async`.
 pub trait BlockingCanTx {
     type Error;
+
+    /// See [CanTx::IS_SCHEDULED].
+    const IS_SCHEDULED: bool = false;
 
     /// Queue a frame, as [CanTx::send] does: in order, blocking while the controller's queue is full, but never
     /// without a limit.
@@ -316,6 +325,16 @@ impl<D, F: CanForm, U: UrgentEvents> CanSink<D, F, U> {
         }
     }
 
+    /// `meta` on a bus with a schedule: the level of a server's message is limited, that of the time sync isn't. The sync
+    /// is the one message with a mark, and a frame holds messages of one level only.
+    fn below_slots(&self, meta: FrameMeta<OutOfBand<F>>) -> FrameMeta<OutOfBand<F>> {
+        let priority = match self.mark {
+            Some(_) => meta.priority,
+            None => meta.priority.min(hold::ORDINARY_MAX),
+        };
+        FrameMeta { priority, ..meta }
+    }
+
     /// The identifier of the next frame, and its mark.
     fn identify(&mut self, frame: &[u8], meta: FrameMeta<OutOfBand<F>>) -> (u32, Option<u8>) {
         let head = F::id_head(frame, meta.out_of_band);
@@ -371,6 +390,11 @@ impl<D: CanTx, F: CanForm, U: UrgentEvents> PacketSink for CanSink<D, F, U> {
         frame: &[u8],
         meta: FrameMeta<OutOfBand<F>>,
     ) -> impl Future<Output = Result<(), D::Error>> {
+        let meta = if D::IS_SCHEDULED {
+            self.below_slots(meta)
+        } else {
+            meta
+        };
         let (id, mark) = self.identify(frame, meta);
         self.driver.send(id, frame, mark)
     }
@@ -406,6 +430,11 @@ impl<D: BlockingCanTx, F: CanForm, U: UrgentEvents> blocking::PacketSink for Can
     }
 
     fn write_frame(&mut self, frame: &[u8], meta: FrameMeta<OutOfBand<F>>) -> Result<(), D::Error> {
+        let meta = if D::IS_SCHEDULED {
+            self.below_slots(meta)
+        } else {
+            meta
+        };
         let (id, mark) = self.identify(frame, meta);
         self.driver.send(id, frame, mark)
     }

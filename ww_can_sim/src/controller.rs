@@ -8,7 +8,10 @@ use std::time::Duration;
 use tokio::sync::Notify;
 
 use crate::frame::{Frame, Id};
-use crate::node::{ErrorState, FifoFull, NodeConfig, Received, Recovery, Started, Stats, TxOrder};
+use crate::node::{
+    ErrorState, FifoFull, NodeConfig, Outcome, Received, Recovery, Started, Stats, TakenBack,
+    TxOrder,
+};
 
 /// Either error counter above this makes a node error passive
 const PASSIVE_ABOVE: u16 = 127;
@@ -29,6 +32,8 @@ pub(crate) struct Mailbox {
     mark: Option<u8>,
     /// Taken back while on the wire: this attempt is its last
     cancelled: bool,
+    /// Somebody asks for its [Outcome]
+    watched: bool,
     /// Order of the requests of this node
     order: u64,
 }
@@ -48,6 +53,11 @@ pub(crate) struct Controller {
     mailboxes: Vec<Option<Mailbox>>,
     /// The mailbox being sent
     sending: Option<usize>,
+    /// Of the watched frames that left their mailbox, by mailbox. It is free once the outcome was read
+    outcomes: Vec<Option<Outcome>>,
+    /// Mailboxes emptied by [Self::take_back] while another one was being sent: the get index of a TX FIFO is still
+    /// before them, so they are no room until that attempt is over
+    behind: Vec<bool>,
     requests: u64,
     rx: VecDeque<Received>,
     /// Marked frames that went out
@@ -63,6 +73,10 @@ pub(crate) struct Controller {
     /// An error passive node waits a little after its own transmission before it starts the next
     pub(crate) suspended_until: Duration,
     pub(crate) stats: Stats,
+    /// How late the firmware's interrupts run
+    pub(crate) interrupt_delay: Duration,
+    /// Changes so far, wrapping
+    pub(crate) changes: u64,
     /// Woken with every change a caller can wait for
     pub(crate) changed: Arc<Notify>,
     /// Woken once with the next change, for a caller that polls
@@ -75,6 +89,8 @@ impl Controller {
         assert!(config.rx_fifo_len > 0, "a node needs an RX FIFO");
         Self {
             mailboxes: vec![None; config.mailboxes],
+            outcomes: vec![None; config.mailboxes],
+            behind: vec![false; config.mailboxes],
             config,
             sending: None,
             requests: 0,
@@ -88,6 +104,8 @@ impl Controller {
             returning: None,
             suspended_until: Duration::ZERO,
             stats: Stats::default(),
+            interrupt_delay: Duration::ZERO,
+            changes: 0,
             changed: Arc::new(Notify::new()),
             waker: None,
         }
@@ -95,31 +113,93 @@ impl Controller {
 
     /// Wakes everyone who waits for a change.
     pub(crate) fn notify(&mut self) {
+        self.changes = self.changes.wrapping_add(1);
         self.changed.notify_waiters();
         if let Some(waker) = self.waker.take() {
             waker.wake();
         }
     }
 
-    /// Puts `frame` into the first free mailbox, as bxCAN does. `false` when all are taken.
-    pub(crate) fn queue(&mut self, frame: Frame, mark: Option<u8>, now: Duration) -> bool {
-        let Some(free) = self.mailboxes.iter_mut().find(|m| m.is_none()) else {
-            return false;
-        };
-        *free = Some(Mailbox {
+    /// Puts `frame` into the first free mailbox, as bxCAN does, and says which. `None` when all are taken.
+    pub(crate) fn queue(&mut self, frame: Frame, mark: Option<u8>, now: Duration) -> Option<usize> {
+        let free = self.free()?;
+        self.mailboxes[free] = Some(Mailbox {
             frame,
             queued_at: now,
             retries: 0,
             mark,
             cancelled: false,
+            watched: false,
             order: self.requests,
         });
         self.requests += 1;
-        true
+        Some(free)
+    }
+
+    /// The first mailbox with room for a frame.
+    fn free(&self) -> Option<usize> {
+        (0..self.mailboxes.len()).find(|index| {
+            self.mailboxes[*index].is_none()
+                && self.outcomes[*index].is_none()
+                && !self.behind[*index]
+        })
     }
 
     pub(crate) fn is_full(&self) -> bool {
-        self.mailboxes.iter().all(Option::is_some)
+        self.free().is_none()
+    }
+
+    /// Keeps the outcome of the frame in the mailbox `index`.
+    pub(crate) fn watch(&mut self, index: usize) {
+        if let Some(mailbox) = &mut self.mailboxes[index] {
+            mailbox.watched = true;
+        }
+    }
+
+    pub(crate) fn take_outcome(&mut self, index: usize) -> Option<Outcome> {
+        self.outcomes.get_mut(index)?.take()
+    }
+
+    /// The frame in the mailbox `index` won't be sent again.
+    fn leave(&mut self, index: usize, outcome: Outcome) -> Option<Mailbox> {
+        let mailbox = self.mailboxes[index].take()?;
+        if mailbox.watched {
+            self.outcomes[index] = Some(outcome);
+        }
+        Some(mailbox)
+    }
+
+    /// The attempt that is on the wire is over.
+    fn end_attempt(&mut self) -> Option<usize> {
+        self.behind.fill(false);
+        self.sending.take()
+    }
+
+    /// Cancels all frames that weren't cancelled yet, and returns them in the order of the requests. The one being
+    /// sent ends its attempt and is not repeated.
+    pub(crate) fn take_back(&mut self) -> Vec<TakenBack> {
+        let mut taken = Vec::new();
+        for (place, mailbox) in self.mailboxes.iter_mut().enumerate() {
+            let Some(mailbox) = mailbox.as_mut().filter(|mailbox| !mailbox.cancelled) else {
+                continue;
+            };
+            mailbox.cancelled = true;
+            mailbox.watched = true;
+            let (frame, mark) = (mailbox.frame, mailbox.mark);
+            taken.push((mailbox.order, TakenBack { place, frame, mark }));
+        }
+        if taken.is_empty() {
+            return Vec::new();
+        }
+        for (_, back) in &taken {
+            if self.sending != Some(back.place) {
+                self.leave(back.place, Outcome::NotSent);
+                self.behind[back.place] = self.sending.is_some();
+            }
+        }
+        self.notify();
+        taken.sort_by_key(|(order, _)| *order);
+        taken.into_iter().map(|(_, back)| back).collect()
     }
 
     pub(crate) fn pending(&self) -> usize {
@@ -131,10 +211,10 @@ impl Controller {
     pub(crate) fn abort_pending(&mut self) -> usize {
         let before = self.pending();
         let sending = self.sending;
-        for (index, mailbox) in self.mailboxes.iter_mut().enumerate() {
+        for index in 0..self.mailboxes.len() {
             if sending != Some(index) {
-                *mailbox = None;
-            } else if let Some(mailbox) = mailbox {
+                self.leave(index, Outcome::NotSent);
+            } else if let Some(mailbox) = &mut self.mailboxes[index] {
                 mailbox.cancelled = true;
             }
         }
@@ -176,8 +256,8 @@ impl Controller {
 
     /// The frame it sent since `started` got through.
     pub(crate) fn sent(&mut self, started: Duration) {
-        if let Some(index) = self.sending.take()
-            && let Some(mailbox) = self.mailboxes[index].take()
+        if let Some(index) = self.end_attempt()
+            && let Some(mailbox) = self.leave(index, Outcome::Sent)
             && let Some(mark) = mailbox.mark
         {
             self.started.push_back(Started { mark, at: started });
@@ -190,12 +270,12 @@ impl Controller {
     /// The transmission failed; the frame stays in its mailbox. `counted` is off for a missing ACK that an error
     /// passive node sees. Returns whether the node is off the bus with this.
     pub(crate) fn send_failed(&mut self, counted: bool, now: Duration) -> bool {
-        if let Some(index) = self.sending.take()
+        if let Some(index) = self.end_attempt()
             && let Some(mailbox) = &mut self.mailboxes[index]
         {
             mailbox.retries += 1;
             if mailbox.cancelled {
-                self.mailboxes[index] = None;
+                self.leave(index, Outcome::NotSent);
             }
         }
         self.stats.tx_errors += 1;
@@ -213,21 +293,28 @@ impl Controller {
     /// The cable breaks: a frame on the wire stays in its mailbox.
     pub(crate) fn disconnect(&mut self) {
         self.cut = true;
-        if let Some(index) = self.sending.take()
-            && self.mailboxes[index].as_ref().is_some_and(|m| m.cancelled)
-        {
-            self.mailboxes[index] = None;
-        }
+        self.break_off();
         self.notify();
     }
 
+    /// The frame on the wire breaks off: one that was cancelled is not repeated.
+    fn break_off(&mut self) {
+        if let Some(index) = self.end_attempt()
+            && self.mailboxes[index].as_ref().is_some_and(|m| m.cancelled)
+        {
+            self.leave(index, Outcome::NotSent);
+        }
+    }
+
     pub(crate) fn go_bus_off(&mut self, now: Duration) {
-        self.sending = None;
+        self.break_off();
         self.bus_off = true;
         self.bus_offs = self.bus_offs.wrapping_add(1);
         self.returning = None;
         if self.config.cancel_at_bus_off {
-            self.mailboxes.fill(None);
+            for index in 0..self.mailboxes.len() {
+                self.leave(index, Outcome::NotSent);
+            }
         }
         if self.config.recovery == Recovery::Automatic {
             self.start_return(now);

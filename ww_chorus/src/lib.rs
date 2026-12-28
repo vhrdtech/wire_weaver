@@ -165,8 +165,8 @@ pub enum ChorusMessage<'i> {
     /// A node's heartbeat, once a second to All (CBUS-2): one classic CAN frame with its kind. A node in
     /// [ww_chorus_api::Mode::Initialization] without a node id sends none.
     Heartbeat(Heartbeat) = 10,
-    /// The bus's shared time, from its time leader to All at the most urgent priority (CBUS-5): one classic CAN frame
-    /// with its kind.
+    /// The bus's shared time, from its time leader to All at priority 6 (CBUS-5): one classic CAN frame with its
+    /// kind.
     TimeSync(TimeSync) = 11,
     /// A message of a bulk transfer: the same bytes for many nodes in chunks, and the nodes' reports ([bulk]).
     Bulk(BulkMessage<'i>) = 12,

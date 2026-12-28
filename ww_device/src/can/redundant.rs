@@ -263,7 +263,8 @@ impl<T: CanQueue, const BUSES: usize> Shared<T, BUSES> {
         self.drivers.each_mut().map(|driver| driver.state())
     }
 
-    /// Takes back what has to be. Gives the state of each queue after that.
+    /// Takes back what has to be. Gives the state of each queue after that, without values that were dropped where nothing
+    /// else waits: no frame has to wait for those.
     fn look(&mut self, now: Instant) -> [CanQueueState; BUSES] {
         let mut states = self.states();
         let cancel = self.sender.look(now, states);
@@ -272,6 +273,14 @@ impl<T: CanQueue, const BUSES: usize> Shared<T, BUSES> {
             if cancel {
                 self.drivers[bus].cancel_waiting();
                 states[bus] = self.drivers[bus].state();
+            }
+        }
+        if T::DROPS_OLD {
+            for (bus, driver) in self.drivers.iter_mut().enumerate() {
+                if states[bus].waiting > 0 && driver.has_only_dropped() {
+                    states[bus].waiting = 0;
+                    self.sender.emptied(bus);
+                }
             }
         }
         if T::KEEPS_STOP && self.limit_stops(now) {
@@ -346,7 +355,7 @@ impl<T: CanQueue, const BUSES: usize> Shared<T, BUSES> {
         sending: &mut Sending<'_, T::Error, impl Carried>,
     ) -> bool {
         if T::DROPS_OLD && self.drivers[bus].drop_if_old() {
-            self.sender.skipped(bus);
+            self.sender.dropped(bus);
             return true;
         }
         match self.sender.offer(bus, now, *states, sending.is_taken) {

@@ -1225,6 +1225,26 @@ impl<const BUSES: usize> CopySender<BUSES> {
         }
     }
 
+    /// The frame is not worth sending any more, on no bus, and was not queued on `bus`. Later frames may overtake it, so a
+    /// bus that gets every frame goes on so: its driver counts the frame as [waiting](CanQueueState::waiting) until a later
+    /// one went out. [Skipped](Self::skipped) on another bus.
+    pub fn dropped(&mut self, bus: usize) {
+        if self.buses[bus].part == Part::Full {
+            self.buses[bus].last = self.newest;
+        } else {
+            self.skipped(bus);
+        }
+    }
+
+    /// The driver of `bus` dropped all that waited there, frames not worth sending any more. A frame for trial among them
+    /// shows nothing: the bus gets another one.
+    pub fn emptied(&mut self, bus: usize) {
+        let bus = &mut self.buses[bus];
+        if bus.part != Part::Full {
+            bus.part = Part::Out;
+        }
+    }
+
     /// The driver of `bus` refused a frame: the bus is out.
     pub fn refused(&mut self, bus: usize, now: Instant) {
         self.buses[bus].leave(now, self.newest);

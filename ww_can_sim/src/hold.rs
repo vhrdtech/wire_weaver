@@ -500,6 +500,10 @@ impl<const STOP_BUFFER: bool, A: Age> CanQueue for HoldDriver<STOP_BUFFER, A> {
         self.lock().hold.drop_if_old()
     }
 
+    fn has_only_dropped(&mut self) -> bool {
+        self.step(|state, can| state.hold.has_only_dropped(can))
+    }
+
     const KEEPS_STOP: bool = true;
 
     fn delivered_stop(&mut self) -> Option<StopCount> {

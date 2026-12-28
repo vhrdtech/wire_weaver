@@ -844,7 +844,7 @@ sync leaves the places of the other two free, and a slot that of the stop.
 A driver has to call `Hold::reset` each time the controller forgets its frames, before it is back on the bus.
 
 For several buses it sets `CanQueue::KEEPS_STOP` and passes on `delivered_stop` and `limit_stops`. For a
-[maximum age](#how-old-a-published-value-may-get) it sets `CanTx::DROPS_OLD`, passes on `set_age`, and calls
+[maximum age](#how-old-a-published-value-may-get) it sets `CanTx::DROPS_OLD`, passes on `set_age`, `drop_if_old` and `has_only_dropped`, and calls
 `Hold::next_is_value` at the start of its `send_frame`. It also needs a timer that calls `Hold::drop_old` at
 the time that this call returned before. It asks for that time again after each frame it queued and after a release: on a
 bus that is down, nothing else would set the timer.
@@ -881,6 +881,9 @@ attempt. If it was sent, it counts as sent. If not, it isn't repeated, and it co
 
 Receivers see a dropped value as a gap in the transfer counts of its sender. On several buses each bus drops its values
 by itself. A bus that only drops values isn't taken for one that works.
+
+When all buses are down for longer than the limit, only values are lost. Every other frame stays queued as it would
+without a limit, and once a bus works again the next frame goes out at once.
 
 ## CAN FD
 

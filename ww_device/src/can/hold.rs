@@ -682,7 +682,7 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
         let is_old = self.offered.is_some_and(|due| A::is_old(&due, now));
         if is_old {
             self.offered = None;
-            self.age.count_dropped();
+            self.age.dropped_before();
         }
         is_old
     }
@@ -1053,6 +1053,12 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
     pub fn waiting<C: TakeBack>(&mut self, can: &mut C) -> usize {
         let waiting = self.count_waiting(can);
         waiting + self.age.missing(waiting)
+    }
+
+    /// Whether [waiting](Self::waiting) counts nothing but values that were dropped: none of them was sent, and the queue is
+    /// empty.
+    pub fn has_only_dropped<C: TakeBack>(&mut self, can: &mut C) -> bool {
+        A::USED && self.count_waiting(can) == 0 && self.age.missing(0) > 0
     }
 
     /// [Self::waiting] without the values that were dropped.

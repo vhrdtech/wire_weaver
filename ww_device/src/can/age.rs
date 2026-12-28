@@ -49,8 +49,8 @@ pub trait Age: sealed::Sealed {
     fn old_at(&self, due: &Self::Due) -> Instant;
     fn pause(&mut self);
     fn resume(&mut self);
-    /// A value was dropped that was never queued.
-    fn count_dropped(&mut self);
+    /// A value was dropped that was never queued. It is missing as the queued ones are.
+    fn dropped_before(&mut self);
     /// So many queued values were dropped, and whether other frames still wait.
     fn dropped(&mut self, count: usize, others_wait: bool);
     /// A frame went to the controller.
@@ -99,7 +99,7 @@ impl Age for NoAge {
     fn resume(&mut self) {}
 
     #[inline(always)]
-    fn count_dropped(&mut self) {}
+    fn dropped_before(&mut self) {}
 
     #[inline(always)]
     fn dropped(&mut self, _count: usize, _others_wait: bool) {}
@@ -129,7 +129,7 @@ pub struct MaxAge<C> {
     held: Duration,
     /// Values dropped
     dropped: Count<units::Frame, u32>,
-    /// Values dropped from the queue since a frame was last seen to go out
+    /// Values dropped since a frame was last seen to go out, from the queue or before it
     missing: usize,
     /// Another frame waits, or was queued, since the last value was dropped
     has_others: bool,
@@ -207,13 +207,14 @@ impl<C: Clock> Age for MaxAge<C> {
         }
     }
 
-    fn count_dropped(&mut self) {
+    fn dropped_before(&mut self) {
         add_one(&mut self.dropped);
+        self.missing += 1;
     }
 
     fn dropped(&mut self, count: usize, others_wait: bool) {
         for _ in 0..count {
-            self.count_dropped();
+            add_one(&mut self.dropped);
         }
         self.missing += count;
         self.has_others = others_wait;

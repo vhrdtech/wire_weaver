@@ -731,7 +731,9 @@ An interrupt runs the four steps of the trait `CanHold` for each block:
 3. **Close.** A slot's frame that still waits is cancelled and counted as dropped. The next cycle has a newer value.
 4. **Release.** The kept frames return to the controller in their old order, with their old identifiers.
 
-The simulated bus has the trait in `ww_can_sim::HoldDriver`. The STM32 driver does not have it yet.
+The simulated bus has the trait in `ww_can_sim::HoldDriver`. On an STM32G0 and an STM32H7, the feature `hold` of
+`wire_weaver_can_mcan` has it: `McanCan::split_held` gives a transmit half that holds, and `McanHold` is the `CanHold`.
+It has not run on a board yet.
 
 ### Which level a frame has
 
@@ -826,7 +828,8 @@ that fail and are repeated, and stops of other nodes with a lower identifier.
 buffer beside its FIFO. The controller then sends the frame with the lower identifier next, whether the FIFO is full or
 not. Erratum 2.22.2 of ES0491 applies: "Two consecutive messages from the Tx FIFO may be inverted" beside a dedicated
 buffer with a higher priority. Its first workaround allows only one pending frame in the FIFO. A driver that sets
-`TakeBack::HAS_STOP_BUFFER` keeps to that while a stop is in the buffer. An STM32G0 has no dedicated buffers.
+`TakeBack::HAS_STOP_BUFFER` keeps to that while a stop is in the buffer. An STM32G0 has no dedicated buffers. On the STM32H7, `McanCan::split_held_with_stop_buffer` of
+`wire_weaver_can_mcan` uses one for the stop.
 
 ### Several buses
 
@@ -874,7 +877,7 @@ A controller repeats a frame until another node acknowledges it. A frame can the
 is cut, and it also stays in the controller during a [[bus-off]]. Requests, answers and split messages need that. A
 published value does not: its receivers would take an old value for a new one, although the next value is ready.
 
-A driver whose `Hold` has a `MaxAge` drops such a value (TR-54). It needs no schedule. The limit is one publish period,
+A driver whose `Hold` has a `MaxAge` drops such a value (TR-54), as a `McanHold` with one does. It needs no schedule. The limit is one publish period,
 given to `MaxAge::new`, and `with_limit` sets another one. The driver has one limit for all values, so values with
 different periods take the shortest.
 
@@ -1047,7 +1050,7 @@ covers what the simulation leaves out:
 - The interrupt that empties the 3-frame RX FIFO at a CPU clock of 64 MHz, under a burst of back-to-back frames.
 - The SocketCAN and gs_usb backends of the host, against B135. `just hw-vcan` runs the SocketCAN tests on a virtual
   interface, `vcan0`, which root adds first.
-- The [hold](#holding-frames-back-for-a-schedule) on an STM32G0 and an STM32H7, once their driver has it: frames
+- The [hold](#holding-frames-back-for-a-schedule) on an STM32G0 and an STM32H7: frames
   cancelled at every moment of a frame, with `TXBCF` and `TXBTO` read after each.
 - The precision of [the time of the bus](#the-time-of-the-bus), with a logic analyzer on two nodes.
 - The [waits of the frames](#how-long-frames-wait) on an STM32G0 and an STM32H7, with classic CAN and CAN FD, and on two

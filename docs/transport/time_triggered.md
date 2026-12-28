@@ -129,6 +129,6 @@ more.
 * A period is at least 1 ms and at most 1 s.
 * A scheduled property has a value of a fixed size that fits one frame.
 * A `Schedule` has room for 4 slots unless the firmware names more, up to 64.
-* The STM32 driver does not have the hold yet, so no STM32 board sends in slots. The simulated bus does
-  ([Holding frames back for a schedule](can.md#holding-frames-back-for-a-schedule)).
+* On STM32G0 and STM32H7, `wire_weaver_can_mcan` has the hold (feature `hold`) and the slot timer (feature
+  `slot-timer`). Neither has run on a board yet, so slots are tested on the simulated bus only.
 * A schedule is not a safety guarantee: a broken bus carries no slot.

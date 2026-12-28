@@ -7,7 +7,8 @@
 //!
 //! - **Order.** Frames go through the TX FIFO only, so they leave in the order they were queued (TXBC.TFQM = 0,
 //!   no dedicated TX buffers). This also keeps the frames out of ES0548 2.15.2 "Tx FIFO messages inverted under
-//!   specific buffer usage and priority setting", which needs a dedicated TX buffer next to the FIFO.
+//!   specific buffer usage and priority setting", which needs a dedicated TX buffer next to the FIFO. Only
+//!   `McanCan::split_held_with_stop_buffer` uses one, on the STM32H7, and keeps to the workaround.
 //! - **Nobody listens.** A controller repeats a frame no node acknowledges for ever, so on a bus without another
 //!   node the TX FIFO never empties. A frame that finds no room within the send timeout ([SEND_TIMEOUT], or
 //!   [McanCan::with_send_timeout]) fails with [Error::SendTimeout] and the waiting frames are dropped, so the server

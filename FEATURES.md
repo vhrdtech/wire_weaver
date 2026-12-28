@@ -1908,7 +1908,8 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   [How long frames wait](docs/transport/can.md#how-long-frames-wait), `tests/tx_waits`.
 - 🚧 **TR-51 Holding frames back for a schedule** — A node takes its waiting frames back from the CAN controller before a
   block of slots and returns them after it: hold, send, close and release (`ww_device::can::hold`), on any number of
-  buses. The simulated bus has it as `ww_can_sim::HoldDriver`. Missing: the STM32 driver, and use with `RedundantCan`.
+  buses. The simulated bus has it as `ww_can_sim::HoldDriver`, the STM32G0 and H7 as `wire_weaver_can_mcan::McanHold`.
+  Missing: a run on a board, the flash cost, and the answers of `mcu/wire_weaver_can_mcan/hil`.
   See [Holding frames back](docs/transport/can.md#holding-frames-back-for-a-schedule).
 - 🚧 **TR-52 Stops in an interrupt** — A frame of priority 7 calls a function of the firmware in an interrupt of its own,
   without waiting for the server, and then goes on to the server as any request. Repeats and the copies of redundant
@@ -1919,10 +1920,13 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
 - 🚧 **TR-53 A stop before the node's own frames** — One frame of level 7 passes all that its node has waiting, with or
   without a schedule, also from an interrupt. A copy is kept until it is acknowledged, over a reset and a bus-off
   (`ww_device::can::hold::CanStop`). On several buses, `RedundantCan` gives it up a copy window after one bus delivered
-  it. A receiver delivers the first one after a restart too. Missing: the STM32 driver. See [Sending a stop](docs/transport/can.md#sending-a-stop).
+  it. A receiver delivers the first one after a restart too. On the STM32G0 and H7 `wire_weaver_can_mcan::McanHeldTx`
+  sends it, on the H7 also from a TX buffer of its own. Missing: a run on a board. See
+  [Sending a stop](docs/transport/can.md#sending-a-stop).
 - 🚧 **TR-54 Maximum age of a published value** — A value that waits longer than one publish period, or a limit of the
   firmware, is cancelled in the CAN controller and counted, with or without a schedule and on any number of buses
-  (`ww_device::can::age::MaxAge`). Missing: the STM32 driver. See
+  (`ww_device::can::age::MaxAge`), on the STM32G0 and H7 with `wire_weaver_can_mcan::McanHold`. Missing: a run on a
+  board. See
   [How old a published value may get](docs/transport/can.md#how-old-a-published-value-may-get).
 - 🚧 **TR-7 UART** · `v0.5.x` — A host reaches a device over a serial line. `ww_framer::uart` makes packets of its
   bytes, COBS with a CRC-32, `ww_device::uart` serves one host, and `wire_weaver_client`'s `uart` feature opens a
@@ -2098,8 +2102,9 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
 - 🚧 **CBUS-23 Time-triggered schedule** — `schedule!` in a bus API gives each group member a slot for its values in a
   cycle of the shared clock. `ww_can_schedule` (const table, checks, hash, `frame_time`), `Server::CHORUS_SCHEDULE`;
   tests there, `tests/chorus` (`table`), `wire_weaver_evolution` (`tests::bus`). `ww_device` (feature `schedule`) sends by
-  the table from a timer interrupt; tests: `tests/redundant_can` (`schedule`), on the simulated bus. Missing: a driver for
-  a real timer, slots on redundant buses, loading a table at run time. [Docs](docs/api/chorus.md#a-schedule-of-slots).
+  the table from a timer interrupt; tests: `tests/redundant_can` (`schedule`), on the simulated bus.
+  `wire_weaver_can_mcan::McanSlotTimer` is the timer on an STM32. Missing: a run on a board, slots on redundant buses,
+  loading a table at run time. [Docs](docs/api/chorus.md#a-schedule-of-slots).
 
 ## Introspection (`ww_self`, `INT`)
 

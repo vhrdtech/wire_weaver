@@ -200,6 +200,7 @@ impl<R, const FRAMES: usize, const LEN: usize, A: Age, const STOP_BUFFER: bool>
             self.hold.drop_waiting(&mut fifo);
         }
         let result = change(&mut self.hold, &mut self.numbers, &mut fifo);
+        drop(fifo);
         let is_freed = !was_free && self.hold.is_free();
         if is_freed || was_on_bus != self.is_on_bus {
             self.wake();
@@ -576,7 +577,8 @@ impl McanCan {
             held.drops_at_bus_off = buses == Buses::Several;
             held.numbers = (buses == Buses::One).then(SlotNumbers::new);
         });
-        HOLDS[self.instance as usize].lock(|pair| pair.replace(Some((self, hold))));
+        let pair: Pair = (self, hold);
+        HOLDS[self.instance as usize].lock(|place| place.replace(Some(pair)));
         self.lock(|can| can.enable_interrupts(Interrupts::TX_CANCELLATION_FINISHED));
         (McanHeldTx { can: self, hold }, McanRx { can: self })
     }

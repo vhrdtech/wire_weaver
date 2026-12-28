@@ -13,6 +13,7 @@
 
 ### Features
 
+- `HoldDriver::with_slot_hardware` and `start_armed`: a node whose hardware starts the frames of slots (TR-55).
 - Feature `slot-servo`: `HoldDriver` tells a schedule when its slots started on the wire (CBUS-23).
 - `HoldDriver` has `CanHold::request_slot` (CBUS-23).
 - `HoldDriver::in_pieces`: its steps leave the frames to `CanHold::go_on`, as a driver with short critical sections (TR-51).

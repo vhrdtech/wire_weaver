@@ -63,6 +63,8 @@ struct State<A: Age> {
     memory: Memory,
     /// The steps leave frames for [CanHold::go_on]
     in_pieces: bool,
+    /// The node has hardware that starts the frame of a slot
+    arms_slots: bool,
     hold: Holding<A>,
     /// `None` when the counts of level 6 come with the frames
     numbers: Option<SlotNumbers>,
@@ -90,6 +92,19 @@ struct Memory {
     taken: [Option<Unread>; DEPTH],
     /// A frame that waits for its start
     prepared: Option<(Frame, Option<u8>)>,
+    /// One that the hardware starts, and when
+    armed: Option<(Frame, Option<u8>, Instant)>,
+    /// The mailbox of one that the hardware started, until the hold was told of it
+    started: Option<Place>,
+}
+
+impl Memory {
+    /// The hardware starts nothing any more.
+    fn stop_hardware(&mut self) {
+        if let Some((frame, mark, _)) = self.armed.take() {
+            self.prepared = Some((frame, mark));
+        }
+    }
 }
 
 struct Unread {
@@ -102,15 +117,17 @@ struct Unread {
 struct Mailboxes<'a, const STOP_BUFFER: bool> {
     driver: &'a Driver,
     memory: &'a mut Memory,
+    arms_slots: bool,
 }
 
 impl<const STOP_BUFFER: bool> Mailboxes<'_, STOP_BUFFER> {
     /// Whether the mailboxes take a frame: beside a stop in its buffer, one at a time. None while one that was taken
-    /// back is to be read, whose place it could get.
+    /// back is to be read, whose place it could get, and none while the hardware is to start one.
     fn is_open(&self) -> bool {
         let node = &self.driver.node;
         let is_read = |unread: &Unread| !unread.is_free;
         node.error_state() != ErrorState::BusOff
+            && self.memory.armed.is_none()
             && !(node.has_stop() && node.waiting() > 1)
             && self.memory.taken.iter().flatten().all(is_read)
     }
@@ -171,6 +188,8 @@ impl<const STOP_BUFFER: bool> TakeBack for Mailboxes<'_, STOP_BUFFER> {
     }
 
     fn take_back(&mut self, mut taken: impl FnMut(Place, Taken)) {
+        let is_stopped = self.memory.armed.is_none() && self.memory.started.is_none();
+        assert!(is_stopped, "the hardware is stopped before a cancellation");
         for back in self.driver.node.take_back() {
             let unread = Unread {
                 frame: back.frame,
@@ -234,6 +253,24 @@ impl<const STOP_BUFFER: bool> TakeBack for Mailboxes<'_, STOP_BUFFER> {
             return None;
         }
         has_room(self.driver.node.try_send_watched(frame, mark)).map(place)
+    }
+
+    fn arm(&mut self, at: Instant) -> bool {
+        if !self.arms_slots || !self.is_open() {
+            return false;
+        }
+        let armed = self.memory.prepared.take();
+        self.memory.armed = armed.map(|(frame, mark)| (frame, mark, at));
+        self.memory.armed.is_some()
+    }
+
+    fn armed_started(&mut self) -> Option<Place> {
+        self.memory.started.take()
+    }
+
+    fn call_off(&mut self) -> Option<Place> {
+        self.memory.stop_hardware();
+        self.memory.started.take()
     }
 }
 
@@ -308,6 +345,7 @@ impl<const STOP_BUFFER: bool> HoldDriver<STOP_BUFFER> {
         let state = State {
             memory: Memory::default(),
             in_pieces: state.in_pieces,
+            arms_slots: state.arms_slots,
             hold,
             numbers: state.numbers.clone(),
             drops_at_bus_off: state.drops_at_bus_off,
@@ -329,6 +367,7 @@ impl<const STOP_BUFFER: bool> HoldDriver<STOP_BUFFER> {
         let state = State {
             memory: Memory::default(),
             in_pieces: false,
+            arms_slots: false,
             hold: Hold::new(),
             numbers,
             drops_at_bus_off: config.cancel_at_bus_off,
@@ -359,6 +398,36 @@ impl<const STOP_BUFFER: bool, A: Age> HoldDriver<STOP_BUFFER, A> {
     pub fn in_pieces(self) -> Self {
         self.lock().in_pieces = true;
         self
+    }
+
+    /// The node has hardware that starts the frame of a slot ([CanHold::arm_slot]). [Self::start_armed] is that hardware.
+    /// Without this, the interrupt of the schedule starts every frame. For all clones.
+    #[must_use]
+    pub fn with_slot_hardware(self) -> Self {
+        self.lock().arms_slots = true;
+        self
+    }
+
+    /// When the hardware is to start a frame, `None` while there is none.
+    pub fn armed(&self) -> Option<Instant> {
+        self.lock().memory.armed.map(|(_, _, at)| at)
+    }
+
+    /// The time of [CanHold::arm_slot] has come: the hardware requests the frame, whatever the driver does. Whether there
+    /// was one. A node that is off the bus sends none, as its driver stops the hardware there.
+    pub fn start_armed(&self) -> bool {
+        let mut state = self.lock();
+        let node = &self.driver.node;
+        if node.error_state() == ErrorState::BusOff {
+            state.memory.stop_hardware();
+        }
+        let Some((frame, mark, _)) = state.memory.armed.take() else {
+            return false;
+        };
+        let started = has_room(node.try_send_watched(frame, mark)).map(place);
+        assert!(started.is_some(), "no other frame took the mailbox");
+        state.memory.started = started;
+        true
     }
 
     /// The node's CAN interrupt: it looks at every change of the controller, late by the node's interrupt delay. It is also
@@ -435,6 +504,10 @@ impl<const STOP_BUFFER: bool, A: Age> HoldDriver<STOP_BUFFER, A> {
     pub fn reset_as(&self, id: impl FnMut(u32) -> u32) {
         self.step(|hold, can, _| {
             while hold.save(can) {}
+            assert!(
+                can.memory.armed.is_none(),
+                "no frame is started from here on"
+            );
             can.driver.node.reset();
             *can.memory = Memory::default();
             hold.reset();
@@ -479,6 +552,7 @@ impl<const STOP_BUFFER: bool, A: Age> HoldDriver<STOP_BUFFER, A> {
         let mut state = self.lock();
         let State {
             memory,
+            arms_slots,
             hold,
             numbers,
             drops_at_bus_off,
@@ -486,9 +560,13 @@ impl<const STOP_BUFFER: bool, A: Age> HoldDriver<STOP_BUFFER, A> {
             ..
         } = &mut *state;
         let was_free = hold.is_free();
+        if self.driver.node.error_state() == ErrorState::BusOff {
+            memory.stop_hardware();
+        }
         let can = &mut Mailboxes {
             driver: &self.driver,
             memory,
+            arms_slots: *arms_slots,
         };
         let now_off = self.driver.node.bus_offs();
         if *times_off != now_off {
@@ -554,6 +632,8 @@ fn send_slot<A: Age>(
 impl<const STOP_BUFFER: bool, A: Age> CanHold for HoldDriver<STOP_BUFFER, A> {
     #[cfg(feature = "slot-servo")]
     const STAMPS_SLOTS: bool = true;
+    /// It says false in each call without [HoldDriver::with_slot_hardware].
+    const ARMS_SLOTS: bool = true;
 
     #[cfg(feature = "slot-servo")]
     fn take_slot_start(&mut self, _bus: usize) -> Option<TxStamp> {
@@ -588,6 +668,14 @@ impl<const STOP_BUFFER: bool, A: Age> CanHold for HoldDriver<STOP_BUFFER, A> {
                 None => prepare(frame.id),
             }
         });
+    }
+
+    fn arm_slot(&mut self, at: Instant) -> bool {
+        self.piece(|hold, can, _| hold.arm_slot(can, at))
+    }
+
+    fn is_slot_started(&mut self) -> bool {
+        self.piece(|hold, can, _| hold.is_slot_started(can))
     }
 
     /// Nothing is moved before or after it, as in a driver's interrupt.

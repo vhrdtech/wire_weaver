@@ -25,6 +25,8 @@ use ww_link::{CanFdFraming, CanForm, CanFraming, CanId, FramingRx, FramingTx};
 use crate::property::Random;
 use crate::station::{COUNTS, WINDOW, World, ms, run, us};
 
+mod armed;
+
 /// The node whose frames are held.
 const HELD: u8 = 1;
 /// A node without a schedule, which keeps the bus busy.
@@ -340,12 +342,22 @@ async fn block<F: CanForm, const STOP_BUFFER: bool>(
         if random.one_in(2) {
             rig.hold.prepare_slot(frame);
             rig.bus.sleep(ns(random.below(250_000))).await;
+            // the time doesn't matter here: the hardware starts it below, somewhere before the interrupt or never
+            let is_armed = rig.hold.arm_slot(ww_device::Instant::from_micros(0));
+            if is_armed && random.one_in(3) {
+                rig.hold.start_armed();
+                rig.bus.sleep(ns(random.below(150_000))).await;
+            }
             if random.one_in(4) {
                 pass::<F, STOP_BUFFER>(rig, done, true);
                 rig.bus.sleep(ns(random.below(150_000))).await;
             }
             if has_resets && random.one_in(6) {
                 rig.hold.reset();
+            }
+            if is_armed && random.one_in(3) {
+                rig.hold.start_armed();
+                rig.bus.sleep(ns(random.below(150_000))).await;
             }
             rig.hold.start_slot(frame);
         } else {

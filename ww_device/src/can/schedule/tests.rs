@@ -95,6 +95,10 @@ struct Controllers {
     counts: Cell<[SlotCounts; BUSES]>,
     /// How long it takes to give them the frame of a slot, in µs
     takes: Cell<u64>,
+    /// How long it takes to fill and prepare one before that
+    prepares: Cell<u64>,
+    /// When a frame was prepared, with the first byte of its value
+    prepared: RefCell<Vec<(u64, u8)>>,
 }
 
 impl Controllers {
@@ -166,6 +170,13 @@ impl CanHold for Can {
 
     fn block_ends(&mut self) {
         self.blocks.borrow_mut().push((self.now.get(), false));
+    }
+
+    fn prepare_slot(&mut self, frame: TxFrame<'_>) {
+        let now = self.now.get();
+        let mut prepared = self.controllers.prepared.borrow_mut();
+        prepared.push((now, frame.data[3]));
+        self.now.set(now + self.controllers.prepares.get());
     }
 
     fn send_slot(&mut self, frame: TxFrame<'_>) {
@@ -284,6 +295,8 @@ impl<K: SlotCounting> Rig<K> {
             waiting: Cell::new([0; BUSES]),
             counts: Cell::default(),
             takes: Cell::new(0),
+            prepares: Cell::new(0),
+            prepared: RefCell::default(),
         });
         let can = Can {
             now: Rc::clone(&now),
@@ -433,6 +446,77 @@ fn the_time_to_give_a_frame_to_the_buses_counts_as_late() {
         rig.run(2 * EVERY - 10, 0);
         assert_eq!(counts(rig.schedule), [1, late, 1, 0], "{takes}");
     }
+}
+
+/// When the slots of the second cycle started, with a new value for each. A frame takes `takes` µs to prepare.
+fn started(takes: u64, lead: Micros<u32>) -> ([u64; 2], [u32; 4]) {
+    let rig = Rig::with_time();
+    let mut rig = Rig {
+        interrupt: rig.interrupt.with_lead(lead),
+        ..rig
+    };
+    rig.controllers.prepares.set(takes);
+    rig.angle.set(0x0101, at(EVERY));
+    rig.kept.set(0x0202, at(EVERY));
+    let did = rig.run(2 * EVERY - 10, 0).into_iter();
+    let slots = did.filter(|(_, did)| matches!(did, Did::Slot(_)));
+    let slots: Vec<_> = slots.map(|(at, _)| at - EVERY).collect();
+    let slots = slots.try_into().expect("two slots");
+    (slots, counts(rig.schedule))
+}
+
+#[test]
+fn a_slot_starts_on_time_though_its_frame_takes_long() {
+    let [first, second] = starts();
+    let (slots, counts) = started(200, LEAD_DEFAULT);
+    assert!(slots[0].abs_diff(first) <= 2, "{slots:?}");
+    // prepared after the start of the first one at the earliest
+    let second = second.max(first + 200);
+    assert!(slots[1].abs_diff(second) <= 2, "{slots:?}");
+    assert_eq!(counts[0], 2);
+    let is_late = second > starts()[1] + u64::from(LATE_START.get());
+    assert_eq!(counts[1], u32::from(is_late));
+}
+
+#[test]
+fn a_slot_that_is_not_prepared_in_time_is_late() {
+    let [first, second] = starts();
+    // too long for the time between the two slots, not for the one before the first
+    let takes = second - first + u64::from(LATE_START.get()) + 5;
+    assert!(takes < first, "the table has room for that");
+    let (slots, counts) = started(takes, Micros::new(5_000));
+    assert!(slots[0].abs_diff(first) <= 2, "{slots:?}");
+    assert!(slots[1].abs_diff(first + takes) <= 2, "{slots:?}");
+    assert_eq!(counts, [2, 1, 0, 0]);
+}
+
+#[test]
+fn a_value_set_after_the_preparation_goes_out_in_the_next_cycle() {
+    let mut rig = Rig::with_time();
+    let [first, _] = starts();
+    let prepared = EVERY + first - u64::from(LEAD_DEFAULT.get());
+    rig.angle.set(0x0101, at(EVERY));
+    rig.run(prepared + 10, 0);
+    let (at_time, value) = rig.controllers.prepared.borrow()[0];
+    assert!(at_time.abs_diff(prepared) <= 2, "{at_time}");
+    assert_eq!(value, 1);
+    rig.angle.set(0x0202, at(prepared + 10));
+    assert_eq!(slots(rig.run(2 * EVERY - 10, 0)), [1]);
+    assert_eq!(slots(rig.run(3 * EVERY - 10, 0)), [2]);
+    assert_eq!(counts(rig.schedule)[0], 2);
+}
+
+#[test]
+fn a_prepared_frame_does_not_go_out_with_an_id_the_node_lost() {
+    let mut rig = Rig::with_time();
+    let [first, _] = starts();
+    rig.angle.set(0x0101, at(EVERY));
+    rig.kept.set(0x0202, at(EVERY));
+    rig.run(EVERY + first - 100, 0);
+    assert_eq!(rig.controllers.prepared.borrow().len(), 1);
+    rig.schedule.keep_node(|_| false);
+    assert_eq!(slots(rig.run(2 * EVERY - 10, 0)), Vec::<u8>::new());
+    assert_eq!(counts(rig.schedule), [0, 0, 0, 2]);
 }
 
 #[test]
@@ -634,7 +718,8 @@ fn a_task_is_woken_before_its_slot() {
     use core::future::Future;
     use core::task::{Context, Poll, Waker};
     let mut rig = Rig::with_time();
-    let [first, _] = starts();
+    // the value has to be there when the frame is prepared
+    let first = starts()[0].saturating_sub(LEAD_DEFAULT.get().into());
     let mut cx = Context::from_waker(Waker::noop());
     let angle = rig.angle;
     let mut from = 0;
@@ -655,6 +740,33 @@ fn a_task_is_woken_before_its_slot() {
         assert_eq!(before.as_mut().poll(&mut cx), Poll::Ready(()), "{lead}");
         from += EVERY;
     }
+}
+
+/// The slot is sent before all else, and the wake-up that was due before it still comes.
+#[test]
+fn a_late_slot_takes_no_wake_up_from_a_task() {
+    use core::future::Future;
+    use core::task::{Context, Poll, Waker};
+    let mut rig = Rig::with_time();
+    let [first, second] = starts();
+    let mut cx = Context::from_waker(Waker::noop());
+    // due 20 µs before the first slot, for the second one of the next cycle
+    let prepared = (second - u64::from(LEAD_DEFAULT.get())).max(first);
+    let lead = Micros::new((EVERY + prepared - (first - 20)) as u32);
+    let kept = rig.kept;
+    let mut before = core::pin::pin!(kept.before(lead));
+    assert_eq!(before.as_mut().poll(&mut cx), Poll::Pending);
+    rig.run(2 * EVERY - 10, 0);
+    rig.angle.set(0x0101, at(2 * EVERY));
+    rig.run(2 * EVERY + first - 30, 0);
+    // the wait may have ended in the cycle before
+    let _ = before.as_mut().poll(&mut cx);
+    let mut before = core::pin::pin!(kept.before(lead));
+    assert_eq!(before.as_mut().poll(&mut cx), Poll::Pending);
+    rig.now.set(2 * EVERY + first + 5);
+    rig.interrupt.on_interrupt();
+    assert_eq!(slots(rig.log.take()), [1]);
+    assert_eq!(before.as_mut().poll(&mut cx), Poll::Ready(()));
 }
 
 #[test]
@@ -778,9 +890,11 @@ fn a_change_of_the_ranks_sends_no_value_again() {
 #[test]
 fn a_value_older_than_a_period_is_not_sent() {
     let [first, _] = starts();
-    let (slot, late) = (EVERY + first, 7);
+    // when the frame is prepared
+    let slot = EVERY + first - u64::from(LEAD_DEFAULT.get());
+    let late = 7;
     for (measured, sent) in [
-        // the lateness of the slot doesn't count
+        // how late the interrupt is doesn't count
         (slot - EVERY, &[1, 2][..]),
         (slot - EVERY - 3, &[2]),
         (0, &[2]),
@@ -975,7 +1089,9 @@ fn a_stop_delays_the_slots_beside_it() {
     for (from, delayed) in [
         // before the first slot, between the two, and after the last one
         (10, [1, 0]),
+        (first - 10, [1, 0]),
         (first + 10, [1, 1]),
+        (second - 10, [1, 1]),
         (second + 10, [0, 1]),
     ] {
         let mut rig = counting([Fate::Sent; BUSES]);

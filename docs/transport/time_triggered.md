@@ -50,6 +50,11 @@ needs a priority below the stop's, at least that of FDCAN interrupt line 0, and 
 `McanSlotTimer` have the table.
 [Sending in the slots](../api/chorus.md#sending-in-the-slots) describes each part.
 
+The interrupt gives a slot's frame to the controller 300 µs before the slot, and at the slot it only starts the frame. The
+time it takes to fill a frame therefore doesn't delay the slot. `SlotInterrupt::with_lead` sets another lead. It has to be
+longer than everything that can delay the interrupt, and the time to prepare the frame on all buses. A value on the bus
+is older by the lead.
+
 ## Several buses
 
 A node on [redundant buses](redundant_can.md) sends each slot on every bus. It makes its `RedundantCan` with
@@ -113,8 +118,8 @@ and `Schedule::slot_stats` gives them. `ww bus schedule --can can0` shows them f
 | Count | What it counts |
 |---|---|
 | `sent` | Frames given to the driver, which keeps one that finds no room and sends it when there is some |
-| `late` | Those among them that the driver of the last bus got more than 32 µs after the start of the slot |
-| `empty` | Slots left empty: there was no new value, or it was older than one period |
+| `late` | Those among them that the last bus was told to send more than 32 µs after the start of the slot, for example because the frame wasn't prepared in time |
+| `empty` | Slots left empty: when the frame was to be prepared there was no new value, or it was older than one period |
 | `skipped` | Slots not sent: the interrupt came after the end of the block, or the node lost its id or clock or changed its groups in it |
 | `not_sent` | Those of `sent` that no bus of the node sent before the block closed |
 | `delayed` | Frames that a [stop](can.md#sending-a-stop) of the node may have delayed |
@@ -131,7 +136,7 @@ of others. Build all boards from the same bus API.
 
 On a bus where every node keeps to the schedule, a slot's frame starts at most 20 µs before and 52 µs after its time in the
 table: 20 µs of clock error, and 32 µs for a late interrupt. These are design limits. No figure is measured on an STM32
-yet, and the `late` count does not include the time to queue the frame. A frame that is sent again after an error can delay the slots
+yet. The `late` count includes the time to start the frame on every bus. A frame that is sent again after an error can delay the slots
 behind it in the same block. A node without the schedule keeps to no hold, and neither does one that doesn't use its slots
 at the moment. One of its frames may be on the wire when a slot starts: at 500 kbit/s and 2 Mbit/s that is up to 452 µs
 more.

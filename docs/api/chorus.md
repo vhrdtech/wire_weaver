@@ -110,9 +110,15 @@ both.
 
 `ANGLE.set(angle, clock.now())` gives the value for the next slot, from any task or interrupt, with the time of its
 measurement. The newest value wins. To measure just in time, a task waits with
-`ANGLE.before(Micros::new(300)).await` until 300 µs before the slot, and sets the value then.
+`ANGLE.before(Micros::new(300)).await`, and sets the value then. The 300 µs count from the moment when the interrupt
+prepares the frame.
 
-A value older than one period plus the late start of its slot is not sent, neither in a slot nor as an ordinary message.
+The interrupt runs twice for each slot. It takes the newest value and gives the frame to the controller 300 µs before the
+slot, and at the slot it only starts the frame. A value that is set in between goes out in the next cycle.
+`SlotInterrupt::with_lead` sets another time than 300 µs. When two slots of a node are closer together than that, the
+second frame is prepared right after the first one started. It is late if the time between them is too short.
+
+A value older than one period when its frame is prepared is not sent, neither in a slot nor as an ordinary message.
 So a value from before a sensor failed does not go out later as a new one. With `keep` an old value is repeated on
 purpose: put the time of the measurement or a state into the value when receivers have to know its age.
 

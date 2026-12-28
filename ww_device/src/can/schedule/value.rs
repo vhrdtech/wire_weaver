@@ -95,9 +95,10 @@ struct Newest<const LEN: usize> {
 /// }
 /// ```
 ///
-/// Each value goes out once in each slot the node has for the property. A slot without a new value stays empty. A value
-/// that is older than one period when its slot starts is not sent any more: a sensor that failed looks like one, also
-/// when slots were skipped.
+/// Each value goes out once in each slot the node has for the property. A slot without a new value stays empty. The
+/// value is taken when the frame is prepared, 300 µs before the slot
+/// ([SlotInterrupt::with_lead](super::SlotInterrupt::with_lead)). One that is older than one period then is not sent
+/// any more: a sensor that failed looks like one, also when slots were skipped.
 ///
 /// With `keep` in the schedule, the slot repeats the last value on purpose. It has no maximum age then: put the time of
 /// the measurement or a state into the value when receivers have to know.
@@ -135,8 +136,8 @@ impl<T, const LEN: usize> Slot<T, LEN> {
         }
     }
 
-    /// Waits until `lead` before the next slot of the node, to measure a value for it. A `lead` of a period or more counts
-    /// from the slot of a later cycle.
+    /// Waits until `lead` before the frame of the node's next slot is prepared, to measure a value for it. A `lead` of
+    /// a period or more counts from the slot of a later cycle.
     ///
     /// It wakes once in each cycle, also while the node can't use its slots, and never when the node has no slot for the
     /// property or the interrupt doesn't run. After a change of `lead` the first wait may take a cycle longer. One task

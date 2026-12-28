@@ -723,13 +723,15 @@ from the controller before a block, and returns them after it. `ww_device::can::
 (TR-51). Firmware that doesn't use it pays nothing for it. [Time-triggered CAN](time_triggered.md) tells what a
 schedule gives and how to use one; this section is about the driver.
 
-An interrupt runs the four steps of the trait `CanHold` for each block:
+An interrupt runs the five steps of the trait `CanHold` for each block:
 
 1. **Hold.** The controller gives every waiting frame back, and the node keeps them. A frame that is on the wire at
    that moment ends its attempt, so the hold comes one longest frame before the block.
-2. **Send.** At its slot, the node queues the slot's frame.
-3. **Close.** A slot's frame that still waits is cancelled and counted as dropped. The next cycle has a newer value.
-4. **Release.** The kept frames return to the controller in their old order, with their old identifiers.
+2. **Prepare.** Shortly before its slot, the node writes the slot's frame into the controller, which doesn't send it yet.
+3. **Start.** At the slot, the node only tells the controller to send that frame. When a stop took its place in between,
+   the frame is prepared again after the stop. When the controller doesn't have it at the slot, it is queued then.
+4. **Close.** A slot's frame that still waits is cancelled and counted as dropped. The next cycle has a newer value.
+5. **Release.** The kept frames return to the controller in their old order, with their old identifiers.
 
 The simulated bus has the trait in `ww_can_sim::HoldDriver`. On an STM32G0 and an STM32H7, the feature `hold` of
 `wire_weaver_can_mcan` has it: `McanCan::split_held` gives a transmit half, `McanHeldTx`, which is the `CanHold`. A `static` `McanHold` is the memory
@@ -751,7 +753,8 @@ most. Urgent events go out at level 5 at most, so none of them enters a block. W
 its level.
 
 Slots and the sync share the transfer count of level 6. The interrupt sends the slots and the server sends the sync, so
-neither can know the count in advance. `SlotNumbers` gives a frame its count at the moment it is queued. A sync that
+neither can know the count in advance. `SlotNumbers` gives a frame its count at the moment it is queued or prepared. No
+sync is queued between the preparation of a slot and its start, because its count would be the later one. A sync that
 waits when a hold begins goes out before the first slot, because its count is the older one.
 
 ### Why no frame is lost or sent twice

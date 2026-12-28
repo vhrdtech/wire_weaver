@@ -5,7 +5,7 @@
 //!
 //! The controllers only tell how many of a node's slots they sent and dropped ([SlotCounts]). Which slot that was follows
 //! from the order: the frames of slots leave a controller in the order they came, and those that are dropped are the
-//! last ones. The timer interrupt therefore reads the counts before and after each frame it gives to the driver.
+//! last ones. The timer interrupt therefore reads the counts after each frame that it sends.
 
 use ww_client_server::ww_si::{Count, units};
 
@@ -86,6 +86,13 @@ pub(super) mod sealed {
         /// The controller of `bus` has these counts now.
         fn changes(&mut self, bus: usize, counts: SlotCounts) -> Changes;
 
+        /// Whether the controller of `bus`, which has these counts now, sent a stop since the last look. The rest of
+        /// the counts is left for [changes](Self::changes).
+        fn take_stop(&mut self, bus: usize, counts: SlotCounts) -> bool;
+
+        /// A stop was sent after this slot, when it was the last one. False when its frame wasn't sent yet.
+        fn stopped(slot: &mut Self::Slot) -> bool;
+
         /// To be called for each slot, the first one first: takes a frame that was sent.
         fn take_sent(slot: &mut Self::Slot, bus: usize, changes: &mut Changes);
 
@@ -122,6 +129,14 @@ impl Counting for NoSlotCounts {
             dropped: 0,
             has_stop: false,
         }
+    }
+
+    fn take_stop(&mut self, _bus: usize, _counts: SlotCounts) -> bool {
+        false
+    }
+
+    fn stopped((): &mut ()) -> bool {
+        false
     }
 
     fn take_sent((): &mut (), _bus: usize, _changes: &mut Changes) {}
@@ -225,6 +240,21 @@ impl<const BUSES: usize> Counting for EachSlot<BUSES> {
         }
     }
 
+    fn take_stop(&mut self, bus: usize, counts: SlotCounts) -> bool {
+        let Some(seen) = self.seen.get_mut(bus) else {
+            return false;
+        };
+        let has_stop = counts.stops != seen.stops;
+        seen.stops = counts.stops;
+        self.is_stop_before |= has_stop;
+        has_stop
+    }
+
+    fn stopped(slot: &mut SlotState) -> bool {
+        slot.now.has_stop |= slot.now.is_given;
+        slot.now.is_given
+    }
+
     fn take_sent(slot: &mut SlotState, bus: usize, changes: &mut Changes) {
         if changes.sent > 0 && slot.now.open & 1 << bus != 0 {
             changes.sent -= 1;
@@ -292,6 +322,23 @@ impl<const OWN: usize, K: SlotCounting> Schedule<OWN, K> {
                 }
                 for own in state.own.iter_mut().flatten().rev() {
                     K::take_dropped(&mut own.counts, bus, &mut changes);
+                }
+            });
+        }
+    }
+
+    /// Finds out whether the node sent a stop since the last call. It is for the slot that was sent last and for the
+    /// next one.
+    pub(super) fn count_stops(&self, can: &mut impl CanHold) {
+        if !K::USED {
+            return;
+        }
+        for bus in 0..buses(can) {
+            let counts = can.slots(bus);
+            self.with(|state| {
+                if state.counting.take_stop(bus, counts) {
+                    let mut own = state.own.iter_mut().flatten().rev();
+                    own.any(|own| K::stopped(&mut own.counts));
                 }
             });
         }

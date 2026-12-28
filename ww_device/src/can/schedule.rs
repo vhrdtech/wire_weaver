@@ -59,9 +59,14 @@
 //!
 //! # The interrupt
 //!
-//! In each cycle it runs once for the hold, once for each slot of the node, and once for the release. A node that knows the
-//! bus's time but doesn't use its slots runs it at the start and the end of the block. It never waits and has no code that
-//! panics. Give it the level above the CAN interrupt or the same one.
+//! In each cycle it runs once for the hold, twice for each slot of the node, and once for the release. A node that
+//! knows the bus's time but doesn't use its slots runs it at the start and the end of the block. It never waits and has
+//! no code that panics. Give it the level above the CAN interrupt or the same one.
+//!
+//! The first run for a slot comes 300 µs before it ([SlotInterrupt::with_lead]): it takes the newest value and gives
+//! the frame to the controller. The second one comes at the slot, and before all else it tells the controller to send
+//! the frame. A value that is set in between goes out in the next cycle. A change of the shared clock in between moves
+//! the slots after this one.
 //!
 //! # Several buses
 //!
@@ -75,6 +80,7 @@
 
 use core::cell::RefCell;
 use core::fmt;
+use core::sync::atomic::{AtomicBool, Ordering};
 use core::time::Duration;
 
 use critical_section::Mutex;
@@ -97,7 +103,7 @@ use crate::time::Instant;
 pub use super::hold::CanHold;
 pub use clock::SlotClock;
 pub use counts::{EachSlot, NoSlotCounts, OwnSlotStats, SlotCounting};
-pub use interrupt::{SlotInterrupt, SlotTimer};
+pub use interrupt::{LEAD_DEFAULT, SlotInterrupt, SlotTimer};
 use value::{Message, Wanted};
 pub use value::{Slot, SlotValue};
 
@@ -182,10 +188,10 @@ impl fmt::Display for Cause {
 pub struct SlotStats {
     /// Given to the driver.
     pub sent: Count<units::Frame, u32>,
-    /// Those among them that the driver of the last bus got later than
-    /// [LATE_START](ww_chorus::schedule::LATE_START) after the start of the slot.
+    /// Those among them that the last bus was told to send later than [LATE_START](ww_chorus::schedule::LATE_START)
+    /// after the start of the slot. So is one that wasn't prepared in time, see [SlotInterrupt::with_lead].
     pub late: Count<units::Frame, u32>,
-    /// Left empty: there was no new value, or it was older than one period.
+    /// Left empty: when the frame was prepared there was no new value, or it was older than one period.
     pub empty: Count<units::Frame, u32>,
     /// Not sent, because the interrupt came after the end of the block, or the node lost its id or clock or changed its
     /// groups in it. When the interrupt missed whole cycles, each slot counts once for all of them.
@@ -286,6 +292,9 @@ pub struct Schedule<const OWN: usize = OWN_DEFAULT, K: SlotCounting = NoSlotCoun
     clock: &'static SlotClock,
     values: &'static [&'static dyn SlotValue],
     state: Mutex<RefCell<State<OWN, K>>>,
+    /// The frame filled last may go out: the node has the id and the slots it had then. Beside the state, so that the
+    /// start of a slot takes no critical section.
+    may_start: AtomicBool,
 }
 
 /// What [Schedule::ordinary] found.
@@ -298,10 +307,19 @@ pub(crate) enum Ordinary {
     Over,
 }
 
-/// A frame for a slot.
-struct Filled {
-    id: u32,
-    len: usize,
+/// What goes out in a slot.
+#[derive(Copy, Clone, Debug)]
+enum Filled {
+    Frame {
+        id: u32,
+        len: usize,
+        /// The number of its value
+        number: u32,
+    },
+    /// Nothing: there is no value to send
+    Empty,
+    /// Nothing: the node has no id, or other slots from the next cycle on
+    Lost,
 }
 
 impl<const OWN: usize> Schedule<OWN> {
@@ -364,6 +382,7 @@ impl<const OWN: usize, K: SlotCounting> Schedule<OWN, K> {
                 stats: SlotStats::NEW,
                 counting: K::NEW,
             })),
+            may_start: AtomicBool::new(false),
         }
     }
 
@@ -434,14 +453,29 @@ impl<const OWN: usize, K: SlotCounting> Schedule<OWN, K> {
     /// What the server knows of the node.
     pub(crate) fn set_node(&self, source: Option<CanNodeId>, is_fd: bool) {
         self.with(|state| {
-            state.facts.source = source;
+            self.set_source(&mut state.facts, source);
             state.facts.is_fd = is_fd;
         });
     }
 
     /// The node has another id than `source`, or none: no slot goes out with it from now on.
     pub(crate) fn keep_node(&self, is_own: impl Fn(CanNodeId) -> bool) {
-        self.with(|state| state.facts.source = state.facts.source.filter(|source| is_own(*source)));
+        self.with(|state| {
+            let source = state.facts.source.filter(|source| is_own(*source));
+            self.set_source(&mut state.facts, source);
+        });
+    }
+
+    fn set_source(&self, facts: &mut Facts, source: Option<CanNodeId>) {
+        if facts.source != source {
+            facts.source = source;
+            self.may_start.store(false, Ordering::Relaxed);
+        }
+    }
+
+    /// Whether the frame filled last may still go out.
+    fn may_start(&self) -> bool {
+        self.may_start.load(Ordering::Relaxed)
     }
 
     /// The server handed the last message of [Self::ordinary] to the driver, or gave it up.
@@ -499,6 +533,7 @@ impl<const OWN: usize, K: SlotCounting> Schedule<OWN, K> {
                 }
             }
             state.is_own_new = true;
+            self.may_start.store(false, Ordering::Relaxed);
             state.own = own;
             state.facts.has_too_many = has_too_many;
         });
@@ -519,7 +554,8 @@ impl<const OWN: usize, K: SlotCounting> Schedule<OWN, K> {
             }
             let own = state.own.get_mut(n)?.as_mut()?;
             let message = self.read(own, now, Micros::new(0), out);
-            if message.is_some() {
+            if let Some(message) = &message {
+                own.sent = message.number;
                 state.ordinary.is_in_hand = true;
             }
             Some(message)
@@ -531,10 +567,10 @@ impl<const OWN: usize, K: SlotCounting> Schedule<OWN, K> {
         }
     }
 
-    /// The message for `own` at `now`, `late` after its slot started. `None` without a new value.
+    /// The message for `own` at `now`, `late` after the time for it. `None` without a new value.
     fn read(
         &self,
-        own: &mut Own<K::Slot>,
+        own: &Own<K::Slot>,
         now: Instant,
         late: Micros<u32>,
         out: &mut [u8],
@@ -549,9 +585,7 @@ impl<const OWN: usize, K: SlotCounting> Schedule<OWN, K> {
             },
         };
         let value = self.values.get(usize::from(own.value))?;
-        let message = value.read(wanted, out)?;
-        own.sent = message.number;
-        Some(message)
+        value.read(wanted, out)
     }
 
     /// Whether only a message that the server has in hand keeps the node from its slots.
@@ -650,38 +684,30 @@ impl<const OWN: usize, K: SlotCounting> Schedule<OWN, K> {
         });
     }
 
-    /// The frame for own slot `n` at `now`, in `data`, which is all zeros. `late` is how long the slot has lasted.
+    /// The start of own slot `n` and its frame at `now`, in `data`, which is all zeros. `late` is by how much it is
+    /// filled later than planned. Nothing is counted yet.
     fn fill(
         &self,
         n: usize,
         now: Instant,
         late: Micros<u32>,
         data: &mut [u8; FD_FRAME_LEN],
-    ) -> Option<Filled> {
+    ) -> Option<(Micros<u32>, Filled)> {
         self.with(|state| {
-            let own = state.own.get_mut(n)?.as_mut()?;
+            let own = state.own.get(n)?.as_ref()?;
             let Some(source) = state.facts.source.filter(|_| !state.is_own_new) else {
-                add(&mut state.stats.skipped, 1);
-                K::note(&mut own.counts, |stats| add(&mut stats.skipped, 1));
-                return None;
+                return Some((own.start, Filled::Lost));
             };
             let rates = self.table.at_least;
             let message_len = usize::from(own.item.message_len.get());
             let (head, head_len) = message::frame_head(message_len, rates);
             let (in_front, body) = data.split_at_mut_checked(head_len)?;
-            let is_filled = self.read(own, now, late, body).is_some();
-            let mut count = |change: fn(&mut SlotStats)| {
-                change(&mut state.stats);
-                K::note(&mut own.counts, change);
+            let Some(message) = self.read(own, now, late, body) else {
+                return Some((own.start, Filled::Empty));
             };
-            if !is_filled {
-                count(|stats| add(&mut stats.empty, 1));
-                return None;
-            }
             for (byte, head) in in_front.iter_mut().zip(head) {
                 *byte = head;
             }
-            count(|stats| add(&mut stats.sent, 1));
             let id = CanId {
                 priority: SLOT_PRIORITY,
                 head: CanHeadBits {
@@ -693,19 +719,41 @@ impl<const OWN: usize, K: SlotCounting> Schedule<OWN, K> {
                 source: source.get(),
                 count: 0,
             };
-            Some(Filled {
+            let frame = Filled::Frame {
                 id: id.to_raw(),
                 len: message::frame_len(message_len, rates)?,
-            })
+                number: message.number,
+            };
+            self.may_start.store(true, Ordering::Relaxed);
+            Some((own.start, frame))
         })?
     }
 
-    /// The driver of the last bus got the frame for own slot `n` later than `LATE_START`.
-    fn count_late(&self, n: usize) {
+    /// The driver of each bus has the frame for own slot `n`, with the value `number`. `is_late`: the last one got it
+    /// later than `LATE_START`.
+    fn count_sent(&self, n: usize, number: u32, is_late: bool) {
+        self.count(n, |stats| {
+            add(&mut stats.sent, 1);
+            add(&mut stats.late, usize::from(is_late));
+        });
         self.with(|state| {
-            add(&mut state.stats.late, 1);
             if let Some(Some(own)) = state.own.get_mut(n) {
-                K::note(&mut own.counts, |stats| add(&mut stats.late, 1));
+                own.sent = number;
+            }
+        });
+    }
+
+    /// There was no value for own slot `n`.
+    fn count_empty(&self, n: usize) {
+        self.count(n, |stats| add(&mut stats.empty, 1));
+    }
+
+    /// Counts for own slot `n`, and for all.
+    fn count(&self, n: usize, change: impl Fn(&mut SlotStats)) {
+        self.with(|state| {
+            change(&mut state.stats);
+            if let Some(Some(own)) = state.own.get_mut(n) {
+                K::note(&mut own.counts, &change);
             }
         });
     }

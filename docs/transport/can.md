@@ -778,7 +778,7 @@ copy by its transfer count. A slot that was in the controller counts as dropped.
 **A node that changes from ordinary messages to slots** may have an older value of a scheduled item waiting. After the
 release it would arrive behind a newer one that went out in a slot. `CanHold::drop_held`, called right after the hold,
 drops the ordinary frames that its caller picks. A frame that is on the wire at that moment may still get through, but
-it is not repeated.
+it is not repeated. The dropped frames count as waiting until a later one was sent, so a dead bus does not look alive.
 
 ### Sending a stop
 

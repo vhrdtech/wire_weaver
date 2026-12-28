@@ -57,8 +57,15 @@ A node on [redundant buses](redundant_can.md) sends each slot on every bus. It m
 the block at the latest, so nothing piles up. On STM32, each controller is split with `Buses::Several`.
 
 A block can be longer than the [copy window](redundant_can.md#how-copies-are-told-apart). The node therefore does not
-count the time of a block when it decides that a bus is stuck or that a copy is too old. Every receiver of the bus needs
-the schedule for that. A receiver without it may take a late copy for a new frame.
+count the time of a block when it decides that a bus is stuck or that a copy is too old. It does so also while it doesn't
+use its slots, as long as its clock has the bus's time.
+
+Every receiver needs the schedule and the bus's time for that. A receiver without the schedule or without any clock may
+take a late copy for a new frame.
+
+After a restart, the first frame of a node can be lost when one with the same transfer count came less than two copy
+windows before. The time of a block doesn't count there either, so by the clock this lasts longer by each block. It
+applies to a stop too.
 
 ## What a node does without a clock
 
@@ -106,11 +113,13 @@ and `Schedule::slot_stats` gives them. `ww bus schedule --can can0` shows them f
 | Count | What it counts |
 |---|---|
 | `sent` | Frames given to the driver, which keeps one that finds no room and sends it when there is some |
-| `late` | Those among them that came more than 32 µs after the start of the slot |
+| `late` | Those among them that the driver of the last bus got more than 32 µs after the start of the slot |
 | `empty` | Slots left empty: there was no new value, or it was older than one period |
 | `skipped` | Slots not sent: the interrupt came after the end of the block, or the node lost its id or clock or changed its groups in it |
 | `not_sent` | Those of `sent` that no bus of the node sent before the block closed |
 | `delayed` | Frames that a [stop](can.md#sending-a-stop) of the node may have delayed |
+
+When the interrupt misses several whole cycles, `skipped` counts each slot once for all of them.
 
 The counts wrap. Read them twice and take the difference. The counts `not_sent` and `delayed` of a cycle are added at the
 start of the next one.

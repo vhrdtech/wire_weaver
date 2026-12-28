@@ -109,7 +109,7 @@ the stop was released:
 On redundant buses, the server can miss a stop that follows closely after a restart. The receiver takes a frame for a
 copy when the last stop from that node had the same count and came less than two
 [copy windows](redundant_can.md#how-copies-are-told-apart) before. That is 4.2 ms at 1 Mbit/s. A later stop always
-passes.
+passes. With a [schedule](time_triggered.md#several-buses), the time of the blocks in between comes on top.
 
 One `StopReceiver` serves all redundant buses of a node. Buses that are independent of each other need one each.
 

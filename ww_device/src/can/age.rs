@@ -49,16 +49,8 @@ pub trait Age: sealed::Sealed {
     fn old_at(&self, due: &Self::Due) -> Instant;
     fn pause(&mut self);
     fn resume(&mut self);
-    /// A value was dropped that was never queued. It is missing as the queued ones are.
-    fn dropped_before(&mut self);
-    /// So many queued values were dropped, and whether other frames still wait.
-    fn dropped(&mut self, count: usize, others_wait: bool);
-    /// A frame went to the controller.
-    fn queued(&mut self);
-    /// Dropped values that still count as waiting while `waiting` frames do, see [Hold::waiting](super::hold::Hold::waiting).
-    fn missing(&mut self, waiting: usize) -> usize;
-    /// None counts as waiting any more: all frames were cancelled.
-    fn forget_missing(&mut self);
+    /// So many values were dropped.
+    fn dropped(&mut self, count: usize);
 }
 
 /// A value waits as long as every other frame does.
@@ -99,21 +91,7 @@ impl Age for NoAge {
     fn resume(&mut self) {}
 
     #[inline(always)]
-    fn dropped_before(&mut self) {}
-
-    #[inline(always)]
-    fn dropped(&mut self, _count: usize, _others_wait: bool) {}
-
-    #[inline(always)]
-    fn queued(&mut self) {}
-
-    #[inline(always)]
-    fn missing(&mut self, _waiting: usize) -> usize {
-        0
-    }
-
-    #[inline(always)]
-    fn forget_missing(&mut self) {}
+    fn dropped(&mut self, _count: usize) {}
 }
 
 /// The time after which a value is dropped: one publish period by default. See the [module docs](self).
@@ -129,10 +107,6 @@ pub struct MaxAge<C> {
     held: Duration,
     /// Values dropped
     dropped: Count<units::Frame, u32>,
-    /// Values dropped since a frame was last seen to go out, from the queue or before it
-    missing: usize,
-    /// Another frame waits, or was queued, since the last value was dropped
-    has_others: bool,
 }
 
 impl<C> MaxAge<C> {
@@ -146,8 +120,6 @@ impl<C> MaxAge<C> {
             held_since: None,
             held: Duration::ZERO,
             dropped: Count::new(0),
-            missing: 0,
-            has_others: false,
         }
     }
 
@@ -207,33 +179,10 @@ impl<C: Clock> Age for MaxAge<C> {
         }
     }
 
-    fn dropped_before(&mut self) {
-        add_one(&mut self.dropped);
-        self.missing += 1;
-    }
-
-    fn dropped(&mut self, count: usize, others_wait: bool) {
+    fn dropped(&mut self, count: usize) {
         for _ in 0..count {
             add_one(&mut self.dropped);
         }
-        self.missing += count;
-        self.has_others = others_wait;
-    }
-
-    fn queued(&mut self) {
-        self.has_others = true;
-    }
-
-    fn missing(&mut self, waiting: usize) -> usize {
-        // the others went out, so the bus works
-        if waiting == 0 && self.has_others {
-            self.missing = 0;
-        }
-        self.missing
-    }
-
-    fn forget_missing(&mut self) {
-        self.missing = 0;
     }
 }
 

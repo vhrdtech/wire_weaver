@@ -203,6 +203,7 @@ macro_rules! backend {
 
 backend!(Scheduled, SCHEDULED_NODE_FULL_GID);
 backend!(Plain, PLAIN_NODE_FULL_GID);
+backend!(Live, SCHEDULED_NODE_FULL_GID);
 
 /// Serves node `$id` on `$bus` with the API `$api` for ever.
 macro_rules! serve {

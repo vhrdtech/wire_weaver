@@ -189,6 +189,9 @@ bus often run different firmware, so the checker holds both lists to what every 
 * Renaming a group or a sync point keeps the wire, but breaks code that uses the old name.
 * The period of a role (`liveliness!`) may be added, changed, or removed. It is not on the wire: only hosts act on it.
   The checker lists each change among the compatible ones, because a shorter period flags nodes with older firmware.
+* Any change of the schedule (`schedule!`) is breaking: its period, its bit rates, an item, their order, or `keep`. Each
+  node computes the slots from its own version, so nodes of two versions would send at the same time. Adding a schedule
+  or removing it breaks too, since a node without it sends in the slots of the others. Renaming it only breaks code.
 
 The roles are the root's `ww_impl!` items, so the rules for resources and
 [ww_global ids](../nomicon/addressing_global_compact.md) apply to them as to any other item.

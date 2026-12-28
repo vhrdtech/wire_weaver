@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- A bus API declares a time-triggered schedule, and firmware gets its slots in a `const` (CBUS-23). See `ww_can_schedule`, `wire_weaver_core`.
 - A CAN node shows how long its frames wait for the bus, by priority (TR-50). See `ww_device`, `wire_weaver_can_mcan`.
 - Redundant CAN keeps new frames after a stall of over 35 minutes without timestamps (`ww_link`, TR-49).
 

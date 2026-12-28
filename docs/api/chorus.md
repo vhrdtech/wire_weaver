@@ -45,6 +45,8 @@ A bus API crate declares what the nodes of one bus share. Its root is a `#[choru
   every node with the `imu` role publishes one of its items every 100 ms or more often. The period is a whole number of
   `us`, `ms`, or `s`. The host [flags a node that does not](#nodes-that-stop-publishing). Leave room for a late or lost
   message: declare two to three times the period at which the nodes really publish.
+* What the nodes send in every cycle of a control loop comes from `schedule!`, once per bus. Each member of the
+  listed groups gets [a slot of its own](#a-schedule-of-slots).
 
 The roles are ordinary traits:
 
@@ -53,8 +55,38 @@ The roles are ordinary traits:
 ```
 
 The root's wire version lives in its crate's `Cargo.toml`, as for any API root. The groups, sync points,
-and periods go into the API model (`ApiBundle::bus`). The evolution checker keeps the groups and sync points
+periods, and the schedule go into the API model (`ApiBundle::bus`). The evolution checker keeps the groups and sync points
 [append-only](../evolution/rules_api.md#a-bus-api).
+
+### A schedule of slots
+
+`schedule!(control, every = 10 ms, at_least = 500 kbit/s / 2 Mbit/s, leg.angle, spine.angle)` divides each 10 ms of the
+[shared time](../transport/can.md#the-time-of-the-bus) into slots. The first cycle starts at time 0. The items take their
+slots in the order they are listed, group by group, and in each group by rank. `at_least` is the slowest bit rate the slots
+are long enough for. The second rate is the one of the data phase, and with it the slots hold CAN FD frames.
+
+`ww_codegen!(.., chorus = chorus_bus_api::Robot)` makes the table in a `const`, `Server::CHORUS_SCHEDULE`. Every board has
+the same one, and a node finds its slots by its groups and ranks. A bus without a schedule adds nothing to the firmware.
+For the bus above, a cycle has these parts:
+
+| Part    | Length            | Why                                                                          |
+|---------|-------------------|------------------------------------------------------------------------------|
+| Hold    | 472 µs            | the longest ordinary frame, 452 µs, and 20 µs of clock error                 |
+| Slots   | 14 × 231 µs       | one for each joint: a frame of 159 µs, 32 µs for a late start, 20 µs of clock error on both sides |
+| Reserve | 452 µs            | a frame that lost its slot to an error can still go out                       |
+| Free    | the rest, 5842 µs | all other messages                                                           |
+
+Each part is counted with the longest time its frames can take, with every stuff bit. The build stops with an error when:
+
+* the parts don't fit into the period, or the period is shorter than 1 ms or longer than 1 s;
+* a value has no fixed size, or doesn't fit into one frame;
+* an item is not a property that nodes publish, is listed twice, or names a role instead of a group.
+
+A value that the firmware did not renew since the last cycle is not sent. `keep leg.angle` sends it again instead.
+
+`ww_chorus::schedule::hash` gives a hash of the table, `ScheduleHash`. Two nodes with the same hash have the same slots.
+The table and its checks are in `ww_can_schedule`. Nodes do not send by the table yet: this is the open part of CBUS-23
+in the [feature trackers](../reference/feature_trackers.md).
 
 ## Messages
 

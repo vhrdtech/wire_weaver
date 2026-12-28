@@ -48,6 +48,16 @@ It tells the schedule the bit rates of the bus, and it sets each value before it
 The server gets the schedule with `with_schedule`, and a timer interrupt sends the frames.
 [Sending in the slots](../api/chorus.md#sending-in-the-slots) describes each part.
 
+## Several buses
+
+A node on [redundant buses](redundant_can.md) sends each slot on every bus. It makes its `RedundantCan` with
+`with_slots`, and `&RedundantCan` is the hold of the timer interrupt. A broken bus drops the slot's frame at the end of
+the block, so nothing piles up.
+
+A block can be longer than the [copy window](redundant_can.md#how-copies-are-told-apart). The node therefore does not
+count the time of a block when it decides that a bus is stuck or that a copy is too old. Every receiver of the bus needs
+the schedule for that. A receiver without it may take a late copy for a new frame.
+
 ## What a node does without a clock
 
 A node sends in its slots only when it is sure to meet them. If it is not, the server publishes the same values as
@@ -88,8 +98,8 @@ The handlers return what the schedule holds. The test node of the command serves
 --8<-- "tests/can_schedule_tools/src/node.rs:handlers"
 ```
 
-A firmware that wants counts for each slot names its schedule `Schedule<4, EachSlot>`, and `Schedule::slot_stats` gives
-them. `ww bus schedule --can can0` shows them for every node:
+A firmware that wants counts for each slot makes its schedule a `Schedule<4, EachSlot>` with `Schedule::new_counting`,
+and `Schedule::slot_stats` gives them. `ww bus schedule --can can0` shows them for every node:
 
 | Count | What it counts |
 |---|---|
@@ -119,6 +129,6 @@ more.
 * A period is at least 1 ms and at most 1 s.
 * A scheduled property has a value of a fixed size that fits one frame.
 * A `Schedule` has room for 4 slots unless the firmware names more, up to 64.
-* The STM32 driver does not have the hold yet, so no STM32 board sends in slots. The simulated bus does
-  ([Holding frames back for a schedule](can.md#holding-frames-back-for-a-schedule)).
+* On STM32G0 and STM32H7, `wire_weaver_can_mcan` has the hold (feature `hold`) and the slot timer (feature
+  `slot-timer`). Neither has run on a board yet, so slots are tested on the simulated bus only.
 * A schedule is not a safety guarantee: a broken bus carries no slot.

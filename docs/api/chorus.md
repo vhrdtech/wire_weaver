@@ -118,7 +118,8 @@ purpose: put the time of the measurement or a state into the value when receiver
 
 Two parts depend on the chip. `SlotTimer` is one channel of a hardware timer: it tells the time and sets the next wake-up.
 `CanHold` is the CAN driver's part, which [holds ordinary frames back](../transport/can.md#holding-frames-back-for-a-schedule).
-A driver without it doesn't compile with a schedule.
+A driver without it doesn't compile with a schedule. On STM32, `wire_weaver_can_mcan` has both: `McanSlotTimer`
+(feature `slot-timer`) and `McanHold` (feature `hold`).
 
 #### When a node does not use its slots
 

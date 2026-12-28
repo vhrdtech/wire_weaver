@@ -7,6 +7,7 @@ use heapless::Vec;
 use wire_weaver::Priority;
 use wire_weaver::prelude::*;
 use wire_weaver::shrink_wrap::UNib32;
+use wire_weaver::shrink_wrap::tail_bytes::TailBytes;
 use ww_chorus::ChorusMessage;
 use ww_chorus::ww_chorus_api::NodeId;
 use ww_client_server::ResourceIndex;

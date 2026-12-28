@@ -264,10 +264,11 @@ fn clear() {
 /// A few lines with the smallest and largest value of this second.
 async fn each_second(out: &mut Out, second: u32) {
     let (gaps, _) = watch::gaps();
+    let lost = out.lost;
     out.line(format_args!(
         "{second} s: bus-off {}, gaps {gaps}, lines lost {}, events lost {}",
         watch::BUS_OFFS.load(Relaxed),
-        out.lost,
+        lost,
         watch::LOST_EVENTS.load(Relaxed)
     ))
     .await;

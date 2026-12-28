@@ -35,12 +35,16 @@ pub fn start(core: &mut cortex_m::Peripherals) {
         core.SYST.set_reload(MASK);
         core.SYST.clear_current();
         core.SYST.enable_counter();
+        // as a firmware that cares has it: the cache alone holds two lines
+        pac::FLASH.acr().modify(|w| w.set_prften(true));
     }
     #[cfg(feature = "b135b")]
     {
         core.DCB.enable_trace();
         cortex_m::peripheral::DWT::unlock();
         core.DWT.enable_cycle_counter();
+        // as the board's own firmware has it
+        core.SCB.enable_icache();
     }
 }
 

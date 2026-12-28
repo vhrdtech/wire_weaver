@@ -4,7 +4,6 @@
 //! controller stamps them. Coming in, it notes the slots and the stops of the other board.
 
 use core::cell::{Cell, RefCell};
-use core::num::NonZeroU32;
 use core::task::Waker;
 use core::time::Duration;
 
@@ -178,8 +177,8 @@ mod with_redundant {
     pub type OnBuses =
         RedundantCan<CriticalSectionRawMutex, OneBus, EmbassyClock, 1, Own<&'static Syncs>, Slots>;
 
-    const fn rate(rate: u32) -> NonZeroU32 {
-        NonZeroU32::new(rate).expect("a bit rate above 0")
+    const fn rate(rate: u32) -> core::num::NonZeroU32 {
+        core::num::NonZeroU32::new(rate).expect("a bit rate above 0")
     }
 
     pub fn start(bus: OneBus) -> &'static OnBuses {

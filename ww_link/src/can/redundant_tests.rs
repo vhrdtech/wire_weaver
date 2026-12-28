@@ -91,6 +91,54 @@ fn a_copy_counts_as_one_up_to_the_end_of_the_window() {
     }
 }
 
+/// A node sends stops, starts again and sends one, which has count 0 again. After two windows it is new, by either rule.
+/// Before that it is lost when the last stop had the same count, and with a majority also when an earlier one did.
+#[test]
+fn the_first_stop_after_a_restart_is_new_after_the_window() {
+    fn first_after<V: PassRule>(stops: u8, before: &[usize], after: u64) -> [Arrival; 3] {
+        let mut copies = CopyMatcher::<3, 32, V>::with_rule(WINDOW);
+        let mut take = |bus, count, at| {
+            let frame = CopyFrame {
+                bus,
+                id: id_of(5, Priority::HIGHEST, count),
+                extended: true,
+                data: &[1],
+            };
+            copies.take(&frame, came(at))
+        };
+        for count in 0..stops {
+            for bus in before {
+                take(*bus, count, 1000 + 100 * u64::from(count));
+            }
+        }
+        let last = 1000 + 100 * u64::from(stops - 1);
+        [A, B, 2].map(|bus| take(bus, 0, last + after))
+    }
+    let is_lost = |taken: [Arrival; 3]| !taken.iter().any(|a| matches!(a, Arrival::First { .. }));
+    let all = &[A, B, 2][..];
+    for stops in [1, 2, 3, 40, 65] {
+        // also when a bus missed those before
+        for before in [all, &[B, 2]] {
+            let first = first_after::<FirstCopy>(stops, before, 4155);
+            assert_eq!(first, [AFTER_GAP, Arrival::Copy, Arrival::Copy], "{stops}");
+            let voted = first_after::<Majority<GoOn>>(stops, before, 4155);
+            assert_eq!(voted, [Arrival::Waits, AFTER_GAP, Arrival::Copy], "{stops}");
+        }
+        for after in [50, 2000] {
+            let has_same_count = stops % 64 == 1;
+            let first = first_after::<FirstCopy>(stops, all, after);
+            assert_eq!(
+                is_lost(first),
+                has_same_count,
+                "{stops}, {after}: {first:?}"
+            );
+            let voted = first_after::<Majority<GoOn>>(stops, all, after);
+            let is_known = has_same_count || stops < 4;
+            assert_eq!(is_lost(voted), is_known, "{stops}, {after}: {voted:?}");
+        }
+    }
+}
+
 #[test]
 fn a_long_silence_forgets_everything() {
     let mut copies = CopyMatcher::<2, 32>::new(WINDOW);

@@ -55,7 +55,7 @@
 //!
 //! # The age of a value
 //!
-//! A `Hold` with a [MaxAge](super::age::MaxAge) drops a published value that waited too long, with a schedule or without
+//! A `Hold` with a [MaxAge] drops a published value that waited too long, with a schedule or without
 //! one, see [age](super::age). The driver calls [Hold::drop_old] when the time that it gave last has come.
 //!
 //! # Memory
@@ -70,6 +70,7 @@
 //! A new node id or bit rate takes a controller through a mode that clears its queue. What became of the frames in it is
 //! then never told, and the driver says so with [Hold::reset].
 
+use core::ops::Range;
 use core::time::Duration;
 
 use ww_client_server::ww_si::{Count, units};
@@ -174,7 +175,7 @@ pub trait TakeBack {
     /// identifier: [queue_stop](Self::queue_stop) then uses it. False by default.
     ///
     /// On an STM32H72x and H73x such a buffer beside a TX FIFO may swap two frames of the FIFO (ES0491, 2.22.2 "Tx FIFO
-    /// messages inverted under specific buffer usage and priority setting"). Its first workaround is that "only one Tx
+    /// messages inverted under specific buffer usage and priority setting"). The sheet's first remedy is that "only one Tx
     /// FIFO element is pending for transmission at any time". While the buffer is in use, a driver therefore refuses a
     /// frame for a FIFO that isn't empty, and it refuses a stop while more than one frame of the FIFO is pending. The
     /// [Hold] then takes these back and tries again.
@@ -270,15 +271,20 @@ impl<T: CanHold, const BUSES: usize> CanHold for [T; BUSES] {
 }
 
 /// Sends a stop past everything else that a node has to send. A controller with a [Hold] has it, and
-/// `&redundant::RedundantCan` for a node on several buses. None of the calls waits, so an interrupt can make them, and none needs a
-/// schedule.
+/// `&redundant::RedundantCan` for a node on several buses. None of the calls waits, so an interrupt can make them, and
+/// none needs a schedule.
+///
+/// Publish a stop, to all nodes or to a group. It can reach a server twice, so its handler has to stand a repeat: a
+/// receiver can't tell a repeat from the first stop of a node that started again and counts from 0, and delivers both. A
+/// repeated frame to one node is dropped, as it would run a call twice, and so may be such a first stop.
 pub trait CanStop {
     /// Sends a stop: one frame, whose identifier is of level 7. The node's frames that wait go after it. A copy is kept
     /// until the stop was acknowledged, and queued again after a reset of the controller or a bus-off.
     ///
     /// True when it is on its way, also when the same stop was already: two that differ in their transfer count alone
-    /// are the same. False when other stops take all the memory, which the first one never finds, or when the data is
-    /// too long for the bus.
+    /// are the same, unless another bus of the node delivered the first one. Then this one is new, and replaces it.
+    /// False when other stops take all the memory, which the first one never finds, or when the data is too long for the
+    /// bus.
     fn send_stop(&mut self, frame: TxFrame<'_>) -> bool;
 
     /// Whether a stop still waits for its acknowledgement.
@@ -335,7 +341,8 @@ pub struct SlotNumbers {
 }
 
 impl SlotNumbers {
-    /// Both start at 0.
+    /// Both start at 0, also when the node starts again. A receiver delivers a published stop with a count it had before,
+    /// so none is lost by that ([CanReceiver](ww_link::can::CanReceiver)).
     pub const fn new() -> Self {
         SlotNumbers { slots: 0, stops: 0 }
     }
@@ -556,6 +563,8 @@ pub struct Hold<const FRAMES: usize, const LEN: usize, A: Age = NoAge> {
     slots: SlotCounts,
     /// The last stop that was delivered, `None` once there is a new one
     delivered: Option<StopCount>,
+    /// The last stop known to be delivered on another bus, while one waits here
+    elsewhere: Option<StopCount>,
     /// The stops up to this one were delivered on another bus, and are given up then
     give_up: Option<(StopCount, Instant)>,
     /// Every bus has to deliver a stop
@@ -604,6 +613,7 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
                 stops: Count::new(0),
             },
             delivered: None,
+            elsewhere: None,
             give_up: None,
             stops_on_every_bus: false,
             age,
@@ -682,7 +692,7 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
         let is_old = self.offered.is_some_and(|due| A::is_old(&due, now));
         if is_old {
             self.offered = None;
-            self.age.count_dropped();
+            self.age.dropped_before();
         }
         is_old
     }
@@ -729,8 +739,13 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
         let is_same = |kept: &Kept<LEN, A::Due>| {
             (kept.id ^ frame.id) & !COUNT_MASK == 0 && kept.frame().data == frame.data
         };
-        if self.kept[..self.stops()].iter().any(is_same) {
-            return true;
+        if let Some(at) = self.kept[..self.stops()].iter().position(is_same) {
+            let count = StopCount::of(self.kept[at].id);
+            if !(self.elsewhere).is_some_and(|last| count.is_up_to(last)) {
+                return true;
+            }
+            // receivers have that one from the other bus and would take its copy for a repeat
+            self.drop_stops(can, at..at + 1);
         }
         let mut send = |id| self.pass_all(can, TxFrame { id, ..frame });
         match numbers {
@@ -751,7 +766,7 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
     /// See [CanStop::drop_stop].
     pub fn drop_stop<C: TakeBack>(&mut self, can: &mut C) {
         self.settle(can);
-        self.drop_stops(can, self.stops());
+        self.drop_stops(can, 0..self.stops());
     }
 
     /// The last stop that this bus delivered, `None` when a newer one was sent since. For [limit_stops](Self::limit_stops)
@@ -773,11 +788,13 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
         self.settle(can);
         let stops = self.stops();
         if stops == 0 || self.stops_on_every_bus {
+            self.elsewhere = None;
             self.give_up = None;
             return stops > 0;
         }
+        self.elsewhere = delivered.or(self.elsewhere);
         if self.give_up.is_none()
-            && let Some(last) = delivered
+            && let Some(last) = self.elsewhere
             && StopCount::of(self.kept[0].id).is_up_to(last)
         {
             self.give_up = Some((last, now + window));
@@ -789,21 +806,22 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
             let old = self.kept[..stops].iter();
             let old = old.take_while(|kept| StopCount::of(kept.id).is_up_to(last));
             let count = old.count();
-            self.drop_stops(can, count);
+            self.drop_stops(can, 0..count);
         }
         self.stops() > 0
     }
 
-    /// Gives up the first `count` stops.
-    fn drop_stops<C: TakeBack>(&mut self, can: &mut C, count: usize) {
+    /// Gives up the stops at `range`.
+    fn drop_stops<C: TakeBack>(&mut self, can: &mut C, range: Range<usize>) {
         let is_queued = |kept: &Kept<LEN, A::Due>| matches!(kept.at, At::Queued(_));
-        if self.kept[..count].iter().any(is_queued) {
+        if self.kept[range.clone()].iter().any(is_queued) {
             can.cancel_stop();
             self.take(can, Slots::Kept { reserved: 0 });
         }
-        for _ in 0..count {
-            let at = self.kept[0].at;
-            self.remove(0);
+        let first = range.start;
+        for _ in range {
+            let at = self.kept[first].at;
+            self.remove(first);
             if let Some(place) = at.place() {
                 self.watch(place, Watch::Dropped);
             }
@@ -1053,6 +1071,12 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
     pub fn waiting<C: TakeBack>(&mut self, can: &mut C) -> usize {
         let waiting = self.count_waiting(can);
         waiting + self.age.missing(waiting)
+    }
+
+    /// Whether [waiting](Self::waiting) counts nothing but values that were dropped: none of them was sent, and the queue is
+    /// empty.
+    pub fn has_only_dropped<C: TakeBack>(&mut self, can: &mut C) -> bool {
+        A::USED && self.count_waiting(can) == 0 && self.age.missing(0) > 0
     }
 
     /// [Self::waiting] without the values that were dropped.

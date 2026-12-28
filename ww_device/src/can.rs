@@ -168,6 +168,12 @@ pub trait CanQueue: CanTx {
         false
     }
 
+    /// Whether the frames that [wait](CanQueueState::waiting) are all values that were dropped for their age. See
+    /// [Hold::has_only_dropped](hold::Hold::has_only_dropped).
+    fn has_only_dropped(&mut self) -> bool {
+        false
+    }
+
     /// Whether the driver keeps a [stop](hold::CanStop) until it was acknowledged. It then has the two calls below. False
     /// by default.
     const KEEPS_STOP: bool = false;

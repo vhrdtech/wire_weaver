@@ -798,6 +798,13 @@ survives what ends the wait of other frames:
 `CanStop::stop` tells whether a stop still waits, and `CanStop::drop_stop` gives it up. The same stop sent again while
 it waits doesn't go out twice.
 
+Publish a stop, to all nodes or to a group, and write its handler so that a second call does no harm. A node that starts
+again counts its frames from 0 again, so its first stop can have the count of its last one before. A receiver can't tell
+that from CAN's double reception of a frame, and it delivers both. The other repeats are dropped, also a stop to a single
+node, because that is a call. On several buses the first stop after a restart is lost in one case: the last one before had
+the same count and came less than two [copy windows](redundant_can.md#how-copies-are-told-apart) earlier, which is 4.2 ms
+at 1 Mbit/s. When the receiver votes, an earlier stop within that time is enough.
+
 This path complements a stop circuit in hardware and does not replace one. A bus that is broken carries no stop.
 
 ### What a stop still waits for
@@ -834,6 +841,9 @@ bus, and `StopState::SomeBuses` tells that some of them delivered it. Two rules 
   give it up by themselves. Otherwise a bus that comes back minutes later would stop a machine that was started again.
   `RedundantCan::run` or a polled receiving half does this.
 
+The same stop, sent again after a bus delivered it, is a new one. It replaces the copy that still waits on the other
+buses, with a count of its own, and the two rules start again for it.
+
 `drop_stop` gives a stop up earlier, on all buses. When the buses of a node lead to different nodes, each of them has to
 deliver the stop. A `Hold` made with `with_stops_on_every_bus` keeps it until then, however late that is.
 
@@ -852,8 +862,10 @@ sync leaves the places of the other two free, and a slot that of the stop.
 A driver has to call `Hold::reset` each time the controller forgets its frames, before it is back on the bus.
 
 For several buses it sets `CanQueue::KEEPS_STOP` and passes on `delivered_stop` and `limit_stops`. For a
-[maximum age](#how-old-a-published-value-may-get) it sets `CanTx::DROPS_OLD`, passes on `set_age`, and calls
-`Hold::next_is_value` at the start of its `send_frame`. It also needs a timer that calls `Hold::drop_old` at the time that this call returned before.
+[maximum age](#how-old-a-published-value-may-get) it sets `CanTx::DROPS_OLD`, passes on `set_age`, `drop_if_old` and `has_only_dropped`, and calls
+`Hold::next_is_value` at the start of its `send_frame`. It also needs a timer that calls `Hold::drop_old` at
+the time that this call returned before. It asks for that time again after each frame it queued and after a release: on a
+bus that is down, nothing else would set the timer.
 
 ## How old a published value may get
 
@@ -887,6 +899,9 @@ attempt. If it was sent, it counts as sent. If not, it isn't repeated, and it co
 
 Receivers see a dropped value as a gap in the transfer counts of its sender. On several buses each bus drops its values
 by itself. A bus that only drops values isn't taken for one that works.
+
+When all buses are down for longer than the limit, only values are lost. Every other frame stays queued as it would
+without a limit, and once a bus works again the next frame goes out at once.
 
 ## CAN FD
 

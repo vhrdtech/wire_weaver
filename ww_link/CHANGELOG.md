@@ -6,8 +6,13 @@
 
 - A README and a comment on the `defmt` feature.
 
+### Fixes
+
+- `CanReceiver` delivers a published stop also when its count repeats, as after a restart of the sender (TR-53).
+
 ### Features
 
+- `CopySender::dropped` and `emptied`: a frame too old to send, dropped before or after it was queued (TR-54).
 - `Majority`, a `PassRule` of `CopyMatcher`: passes a frame on once two of three copies are equal (TR-49).
 - `CopyMatcher::restart` and `CopySender::restart`: go by another window after a change of the bit rate (TR-49).
 - `CopyMatcher::find_copy`, `take_found` and `update_health`: a receiver searches once per frame (TR-49).

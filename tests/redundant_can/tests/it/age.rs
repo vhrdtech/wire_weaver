@@ -304,6 +304,48 @@ async fn a_value_that_comes_too_old_is_not_queued() {
     .await;
 }
 
+/// The node is cut off already when a value is queued, so nothing happens on its bus that could end the wait.
+#[tokio::test(start_paused = true)]
+async fn a_value_queued_on_a_dead_bus_is_dropped_on_time() {
+    run(async {
+        for cut_before in [ms(1), ms(5), ms(50)] {
+            let mut rig = Rig::new(PERIOD);
+            rig.node.set_connected(false);
+            rig.queue(&[Other]);
+            rig.bus.sleep(cut_before).await;
+            rig.queue(&[Value]);
+            rig.bus.sleep(PERIOD - us(1)).await;
+            assert_eq!(rig.hold.values_dropped(), 0, "{cut_before:?}");
+            rig.bus.sleep(ms(1)).await;
+            assert_eq!(rig.hold.values_dropped(), 1, "{cut_before:?}");
+        }
+    })
+    .await;
+}
+
+/// A value that got too old before it was queued counts as those that were dropped from the queue do: between a frame that
+/// waits and a later one.
+#[tokio::test(start_paused = true)]
+async fn a_value_dropped_before_the_queue_counts_in_its_place() {
+    run(async {
+        let mut rig = Rig::new(PERIOD);
+        rig.node.set_connected(false);
+        rig.queue(&[Other]);
+        assert!(!rig.hold.has_only_dropped());
+        rig.hold.set_age(PERIOD);
+        rig.hold.next_is_value(true);
+        let id = raw(NODE, Priority::NORMAL, 1);
+        assert!(!rig.hold.try_send(id, &[1; 8], None).unwrap());
+        assert!(rig.hold.drop_if_old());
+        rig.queue(&[Other]);
+        assert_eq!((rig.node.waiting(), rig.hold.state().waiting), (2, 3));
+        rig.cut(ms(1)).await;
+        assert_eq!(rig.hold.state().waiting, 0);
+        assert!(!rig.hold.has_only_dropped());
+    })
+    .await;
+}
+
 /// A sync, a slot and a stop have no limit, even when the last frame before them was a value.
 #[tokio::test(start_paused = true)]
 async fn a_sync_and_a_stop_have_no_limit() {
@@ -449,6 +491,126 @@ async fn a_bus_that_drops_values_does_not_look_like_one_that_works() {
     run(async {
         on::<2>().await;
         on::<3>().await;
+    })
+    .await;
+}
+
+/// What a node sends while all its buses are cut, and what goes out afterwards.
+struct Outage {
+    /// Frames sent while no bus works, numbered from 0 on
+    during: &'static [Is],
+    /// Those of them that time out, as no queue has room
+    fails: &'static [u8],
+    /// Those of them that go out in the end
+    kept: &'static [u8],
+}
+
+/// Values get too old on all buses at once: in the controllers, and one before it was queued anywhere. Neither keeps the
+/// next frame waiting, and no other frame is lost with them.
+#[tokio::test(start_paused = true)]
+async fn values_too_old_on_all_buses_hold_nothing_up() {
+    const OUTAGES: [Outage; 5] = [
+        // three fill the controllers, the fourth one is never queued
+        Outage {
+            during: &[Value; 4],
+            fails: &[],
+            kept: &[],
+        },
+        Outage {
+            during: &[Value; 9],
+            fails: &[],
+            kept: &[],
+        },
+        // the buses are still cut when the others are queued, for longer than the send timeout
+        Outage {
+            during: &[Value, Value, Value, Value, Other, Other, Other],
+            fails: &[],
+            kept: &[4, 5, 6],
+        },
+        // frames that wait before the values and after them
+        Outage {
+            during: &[Other, Value, Value, Value, Other, Other],
+            fails: &[],
+            kept: &[0, 4, 5],
+        },
+        // the send timeout gave up all frames before, so each bus gets one frame for trial: a value
+        Outage {
+            during: &[Other, Other, Other, Other, Value, Value],
+            fails: &[3],
+            kept: &[],
+        },
+    ];
+    async fn on<const BUSES: usize>(outage: &Outage, next: Is) {
+        let buses = Buses::<BUSES>::new(PERIOD);
+        let (mut tx, _rx) = buses.can.split::<Driver, 32, 8>(std::array::from_fn(|bus| {
+            Driver::new(buses.rigs[bus].node.clone())
+        }));
+        let Outage { during, .. } = *outage;
+        let test = async {
+            buses.connect_all(false);
+            for (n, is) in (0..).zip(during) {
+                let id = raw(NODE, Priority::NORMAL, n);
+                let sent = tx.send_frame(id, &[n; 8], None, *is == Value).await;
+                assert_eq!(sent.is_err(), outage.fails.contains(&n), "{during:?}, {n}");
+            }
+            buses.world.sleep(ms(150)).await;
+            buses.connect_all(true);
+            // the frames that waited
+            buses.world.sleep(ms(1)).await;
+            for (n, is) in [(20, next), (21, Value), (22, Other)] {
+                let before = buses.world.buses[0].now();
+                let id = raw(NODE, Priority::NORMAL, n);
+                let sent = tx.send_frame(id, &[n; 8], None, is == Value).await;
+                sent.unwrap();
+                let waited = buses.world.buses[0].now() - before;
+                assert!(waited < ms(1), "{during:?}, {n}: {waited:?}");
+                buses.world.sleep(ms(1)).await;
+            }
+            assert!(buses.can.health().iter().all(|bus| bus.tx.works));
+        };
+        buses.run(test).await;
+        let after: Vec<u8> = outage.kept.iter().copied().chain(20..23).collect();
+        for rig in &buses.rigs {
+            assert_eq!(rig.heard(), after, "{during:?}, then {next:?}");
+        }
+    }
+    run(async {
+        for outage in &OUTAGES {
+            for next in [Value, Other] {
+                on::<2>(outage, next).await;
+                on::<3>(outage, next).await;
+            }
+        }
+    })
+    .await;
+}
+
+/// A bus whose frame for trial was a value that got too old is not taken for one that works.
+#[tokio::test(start_paused = true)]
+async fn a_dropped_trial_is_none() {
+    run(async {
+        let buses = Buses::<2>::new(ms(1));
+        let (mut tx, _rx) = buses.can.split::<Driver, 32, 8>(std::array::from_fn(|bus| {
+            Driver::new(buses.rigs[bus].node.clone())
+        }));
+        let test = async {
+            buses.rigs[0].node.set_connected(false);
+            for n in 0..40 {
+                let id = raw(NODE, Priority::NORMAL, n);
+                // the first one shows that the bus is cut, the values after it are for trial
+                let is_value = n > 0;
+                tx.send_frame(id, &[n; 8], None, is_value).await.unwrap();
+                assert_eq!(buses.can.health()[0].tx.works, n == 0, "{n}");
+                // longer than a window at first, and then shorter: only the drop tells of the trial
+                let pause = if is_value { us(1500) } else { us(2600) };
+                buses.world.sleep(pause).await;
+                let [cut, whole] = buses.can.health();
+                assert!(whole.tx.works && !cut.tx.works, "{n}");
+            }
+        };
+        buses.run(test).await;
+        let all: Vec<u8> = (0..40).collect();
+        assert_eq!(buses.rigs[1].heard(), all);
     })
     .await;
 }

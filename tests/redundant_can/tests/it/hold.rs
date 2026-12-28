@@ -1324,3 +1324,53 @@ async fn a_later_stop_is_not_given_up_with_an_earlier_one() {
     })
     .await;
 }
+
+/// One bus delivers a stop, and is cut before the firmware sends the same one again. No bus delivered that one, so the
+/// other bus keeps it past the window of the first, and sends it with its own count: a receiver takes it for a new one.
+#[tokio::test(start_paused = true)]
+async fn the_same_stop_again_is_not_given_up_with_the_first() {
+    async fn on<const BUSES: usize>(earlier: u8, again_after: Duration) {
+        let rig = StopRig::<BUSES>::new(false);
+        let test = async {
+            for bus in 1..BUSES {
+                rig.connect(bus, bus == 1);
+            }
+            rig.connect(0, false);
+            for number in 0..earlier {
+                rig.stop(20 + number);
+                rig.world.sleep(us(300)).await;
+            }
+            rig.stop(7);
+            rig.world.sleep(again_after).await;
+            rig.connect(1, false);
+            assert_eq!(rig.state(), StopState::SomeBuses);
+            rig.stop(7);
+            assert_eq!(rig.state(), StopState::Waiting);
+            // no bus delivered it: as often as the firmware likes, it is still the same one
+            rig.world.sleep(us(100)).await;
+            rig.stop(7);
+            rig.world.sleep(ms(100)).await;
+            assert_eq!(rig.state(), StopState::Waiting);
+            rig.connect(0, true);
+            rig.world.sleep(ms(5)).await;
+            assert_eq!(rig.state(), StopState::Idle);
+        };
+        rig.run(test).await;
+        let received = rig.rigs[0].host.try_recv().unwrap();
+        let id = CanId::from_raw(received.frame.id().raw()).unwrap();
+        assert_eq!((id.count, received.frame.data()[0]), (earlier + 1, 7));
+        assert!(rig.rigs[0].host.try_recv().is_none());
+        let first: Vec<u8> = (20..20 + earlier).chain([7]).collect();
+        assert_eq!(rig.rigs[1].frames(), first);
+    }
+    run(async {
+        for earlier in [0, 1] {
+            // before the first look at the queues, and after it
+            for again_after in [us(200), us(600), us(1800)] {
+                on::<2>(earlier, again_after).await;
+                on::<3>(earlier, again_after).await;
+            }
+        }
+    })
+    .await;
+}

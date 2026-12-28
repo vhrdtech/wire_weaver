@@ -18,6 +18,10 @@
 //! once another bus sent it a window ago. The receiver knows a frame for two windows: longer than a copy can still
 //! come, and shorter than the 64 frames a new frame with the same count takes.
 //!
+//! A sender that starts again counts from 0 again. Its first frame of a priority is lost when the last one before had the
+//! same count and came less than two windows before: 4.2 ms at 1 Mbit/s, 33 ms at 125 kbit/s. With a [Majority] an earlier
+//! one within that time is enough.
+//!
 //! # Order
 //!
 //! A receiver holds no frame back for a time, so no bus may overtake frames that only the others have. The sender sees
@@ -1222,6 +1226,26 @@ impl<const BUSES: usize> CopySender<BUSES> {
         if !reached(bus.sent, self.newest.wrapping_sub(FAR)) {
             bus.sent = self.newest.wrapping_sub(FAR);
             bus.due = bus.sent;
+        }
+    }
+
+    /// The frame is not worth sending any more, on no bus, and was not queued on `bus`. Later frames may overtake it, so a
+    /// bus that gets every frame goes on so: its driver counts the frame as [waiting](CanQueueState::waiting) until a later
+    /// one went out. [Skipped](Self::skipped) on another bus.
+    pub fn dropped(&mut self, bus: usize) {
+        if self.buses[bus].part == Part::Full {
+            self.buses[bus].last = self.newest;
+        } else {
+            self.skipped(bus);
+        }
+    }
+
+    /// The driver of `bus` dropped all that waited there, frames not worth sending any more. A frame for trial among them
+    /// shows nothing: the bus gets another one.
+    pub fn emptied(&mut self, bus: usize) {
+        let bus = &mut self.buses[bus];
+        if bus.part != Part::Full {
+            bus.part = Part::Out;
         }
     }
 

@@ -20,8 +20,9 @@ use crate::registry::Ran;
 /// The load of a CAN bus at each bit rate, from its bus API and how often its messages are sent
 ///
 /// Counts heartbeats, time syncs, syncs, writes without replies and published properties, each with the longest value
-/// its type can take. The bus API doesn't say how often they are sent, so give the rates: a sync or a staged property
-/// without one is listed as not counted. Give a request that is sent twice, with `repeat(2)`, twice its rate. Not
+/// its type can take. The publications of the bus API's `schedule!` are counted by themselves, once a period from each
+/// node, and --publish adds nothing for them. For the rest the bus API doesn't say how often it is sent, so give the
+/// rates: a sync or a staged property without one is listed as not counted. Give a request that is sent twice, with `repeat(2)`, twice its rate. Not
 /// counted, nor listed: published properties without a rate, requests with replies, link sessions and repeated frames.
 /// An item is named by a role or a group and its path in the role's trait. Exits with 1 when no bit rate fits.
 ///

@@ -2,7 +2,9 @@
 //! syncs, writes to groups and published items, each alone and all together, at each bit rate.
 //!
 //! The bus API says who is on the bus and how long the messages are, but not how often they are sent. The [Traffic]
-//! says that. What it leaves out is listed in [Budget::uncounted], never guessed.
+//! says that. What it leaves out is listed in [Budget::uncounted], never guessed. The one exception is a `schedule!`:
+//! it says that each node of its groups publishes each of its items once in each period, so these are counted without
+//! a rate, and a rate for one of them in [Traffic::publishes] adds nothing for the nodes that have a slot.
 //!
 //! The messages are the real ones, framed as the bus link frames them, and [frame_time](super::frame_time) times the
 //! frames. Three things make the result an upper bound:
@@ -26,6 +28,7 @@ use wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned;
 use ww_chorus::{ChorusMessageOwned, ChorusTargetOwned, SyncPointIndex, SyncSeq};
 use ww_client_server::ResourceIndex;
 use ww_link::Kind;
+use ww_self::bus_schedule::BusPlan;
 use ww_self::{
     ApiBundleOwned, ApiItemKindOwned, ApiItemOwned, ApiLevelOwned, BusApiOwned, BusGroupOwned,
     Multiplicity, PropertyAccess, TypeOwned, value_size,
@@ -92,7 +95,8 @@ pub struct Traffic {
     /// The syncs and writes, by their names in [Self::syncs] and [Self::writes], that run at a shared time
     /// ([BusRequest::at](super::bus_client::BusRequest::at)): the time makes their messages longer.
     pub timed: Vec<String>,
-    /// Published properties, with the rate of each node that serves the role or is in the group.
+    /// Published properties, with the rate of each node that serves the role or is in the group. A property in the
+    /// bus's `schedule!` is counted once, at the schedule's rate, without being listed here.
     pub publishes: Vec<(String, Rate)>,
     /// How many nodes serve a role, by its name. A role with groups has their members unless it is listed here.
     pub nodes: Vec<(String, NodeCount)>,
@@ -426,6 +430,12 @@ fn share(rate: u64, time: Duration) -> Share {
     Share::new(u64::try_from(parts.div_ceil(1_000_000)).unwrap_or(u64::MAX))
 }
 
+/// An item of the schedule, as `leg.angle`, and how often each of its nodes publishes it.
+struct Scheduled {
+    name: String,
+    rate: Rate,
+}
+
 /// A role of the bus.
 struct Role<'a> {
     item: &'a ApiItemOwned,
@@ -629,10 +639,66 @@ impl<'a> Bus<'a> {
         for (name, rate) in &traffic.writes {
             self.write(name, *rate, &sizes, &mut messages)?;
         }
+        let scheduled = self.scheduled()?;
+        for item in &scheduled {
+            messages.push(self.publish(&item.name, item.rate, &sizes)?);
+        }
         for (name, rate) in &traffic.publishes {
-            messages.push(self.publish(name, *rate, &sizes)?);
+            if let Some(message) = self.publish_outside(name, *rate, &sizes, &scheduled)? {
+                messages.push(message);
+            }
         }
         Ok(messages)
+    }
+
+    /// The items of the bus API's schedule: each is published once in each period, by every node of its groups.
+    fn scheduled(&self) -> Result<Vec<Scheduled>, BudgetError> {
+        let plan = BusPlan::new(self.bundle, &self.bundle.root.items, self.api);
+        let Some(plan) = plan.map_err(BudgetError::Model)? else {
+            return Ok(Vec::new());
+        };
+        // one publication in each period, in mHz
+        let every = plan.every.get().max(1);
+        let rate = Rate::new(1_000_000_000_u32.div_ceil(every));
+        let items = plan.items.into_iter().map(|item| Scheduled {
+            name: item.name,
+            rate,
+        });
+        Ok(items.collect())
+    }
+
+    /// The publications that `name` adds to those of the `scheduled` items: a node publishes such a property in its
+    /// slot, so it is not counted a second time. `None` when every node of `name` has a slot for it.
+    fn publish_outside(
+        &self,
+        name: &str,
+        rate: Rate,
+        sizes: &HashMap<PropertyKey, usize>,
+        scheduled: &[Scheduled],
+    ) -> Result<Option<Message>, BudgetError> {
+        let property = self.property(name)?;
+        let key = property.key();
+        let mut slotted = 0u32;
+        for item in scheduled {
+            let item = self.property(&item.name)?;
+            let is_same_group = match (property.group, item.group) {
+                (Some(named), Some(group)) => named.ident == group.ident,
+                _ => true,
+            };
+            if item.key() == key && is_same_group {
+                slotted = slotted.saturating_add(item.nodes()?);
+            }
+        }
+        // also checks the name, its access and its size
+        let message = self.publish(name, rate, sizes)?;
+        if slotted == 0 {
+            return Ok(Some(message));
+        }
+        let others = property.nodes()?.saturating_sub(slotted);
+        Ok((others != 0).then(|| Message {
+            rate: u64::from(rate.get()) * u64::from(others),
+            ..message
+        }))
     }
 
     /// `request` as it is sent under `name`: with the shared time it runs at, if any.

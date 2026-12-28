@@ -852,7 +852,9 @@ fn troubles(rig: &Rig<EachSlot<BUSES>>) -> [[u32; 2]; 2] {
 #[test]
 fn a_nodes_api_shows_each_slot() {
     use ww_chorus::ww_chorus_api as api;
-    let rig = counting([Fate::Waits; BUSES]);
+    let mut rig = counting([Fate::Waits; BUSES]);
+    // no bus sends the first slot's frame until the block is over
+    rig.run(2 * EVERY + 10, 0);
     let own = rig.schedule.slot_stats(1).expect("two slots");
     let report = api::SlotReport::from(own);
     assert_eq!(usize::from(report.slot.get()), own.index);

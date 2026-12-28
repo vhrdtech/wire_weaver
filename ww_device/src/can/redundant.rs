@@ -35,6 +35,7 @@
 //!   bus, and a block holds the frames on all of them. See [slots].
 
 use core::cell::{Cell, RefCell};
+use core::cmp::Ordering;
 use core::future::{Future, poll_fn};
 use core::pin::pin;
 use core::task::{Context, Poll};
@@ -1290,6 +1291,24 @@ fn rank(id: u32, extended: bool) -> usize {
     frame.rank()
 }
 
+/// Of two frames after a gap, whether `this` goes before `first`. Another bus may still have the frames that are missing
+/// before the one, behind the other. The count tells it for one sender and priority. Otherwise the stop or the slot goes
+/// first, as a queue hands them out before older frames, and then the older frame. Times that aren't known decide nothing.
+fn goes_before(this: (&CopyFrame<'_>, CameAt), first: (&CopyFrame<'_>, CameAt)) -> bool {
+    let ((this, this_at), (first, first_at)) = (this, first);
+    if this.precedes(first) {
+        return true;
+    }
+    if first.precedes(this) {
+        return false;
+    }
+    match this.rank().cmp(&first.rank()) {
+        Ordering::Less => true,
+        Ordering::Equal => this_at.latest < first_at.earliest,
+        Ordering::Greater => false,
+    }
+}
+
 /// What [RedundantRx] takes next.
 struct Next<S: MaybeSlots> {
     bus: usize,
@@ -1435,8 +1454,8 @@ where
     }
 
     /// The frame that goes next: that of the first bus from `turn` on whose frame follows what was passed on, or is none
-    /// to pass on. With only frames after a gap it is the one that no other bus has a frame before. Those that brought
-    /// nothing have nothing that could go before it.
+    /// to pass on. With only frames after a gap it is the one that no other bus has a frame before ([goes_before]). Those
+    /// that brought nothing have nothing that could go before it.
     ///
     /// A bus whose frame is far ahead of another one's waits until that got there, or the frames of the bus behind would
     /// come too late. Its stops and slots don't wait: such a frame is read into `buf`.
@@ -1482,7 +1501,7 @@ where
                     }
                     let first = next.as_ref().map(|next| next.bus);
                     let first = first.and_then(|bus| self.slots[bus].copy(bus));
-                    if first.is_none_or(|(first, _)| copy.precedes(&first)) {
+                    if first.is_none_or(|first| goes_before((&copy, at), (&first.0, first.1))) {
                         next = Some(this);
                     }
                 }
@@ -1522,7 +1541,7 @@ where
 
     /// Takes the frame out of the slot of `bus`, and into `buf` when it is to pass on.
     fn take(&mut self, bus: usize, found: FoundCopy, buf: &mut [u8]) -> Option<CanRxFrame> {
-        let oldest = self.oldest();
+        let oldest = self.oldest(self.slots[bus].read.as_ref()?);
         let slot = &mut self.slots[bus];
         let read = slot.read.take()?;
         let is_first = (self.can).judge(&mut self.copies, bus, &read, &slot.data, found, oldest);
@@ -1542,15 +1561,24 @@ where
         found: FoundCopy,
         buf: &[u8],
     ) -> Option<CanRxFrame> {
-        let oldest = self.oldest();
+        let oldest = self.oldest(read);
         let is_first = (self.can).judge(&mut self.copies, bus, read, buf, found, oldest);
         is_first.then(|| read.frame())
     }
 
-    /// When the oldest of the frames in the slots came.
-    fn oldest(&self) -> Option<Instant> {
+    /// When the oldest frame came that may still wait on any bus while `read` is taken. Behind a stop or a slot there may be
+    /// ordinary frames of any age: then it is 0.
+    fn oldest(&self, read: &Read<S>) -> Option<Instant> {
+        let taken = rank(read.id, read.extended);
         let each = self.slots.iter().enumerate();
-        let each = each.filter_map(|(bus, slot)| Some(slot.copy(bus)?.1.earliest));
+        let each = each.filter_map(|(bus, slot)| {
+            let (copy, at) = slot.copy(bus)?;
+            Some(if copy.rank() < taken {
+                Instant::from_micros(0)
+            } else {
+                at.earliest
+            })
+        });
         each.min()
     }
 

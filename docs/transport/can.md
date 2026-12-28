@@ -845,7 +845,9 @@ A driver has to call `Hold::reset` each time the controller forgets its frames, 
 
 For several buses it sets `CanQueue::KEEPS_STOP` and passes on `delivered_stop` and `limit_stops`. For a
 [maximum age](#how-old-a-published-value-may-get) it sets `CanTx::DROPS_OLD`, passes on `set_age`, and calls
-`Hold::next_is_value` at the start of its `send_frame`. It also needs a timer that calls `Hold::drop_old` at the time that this call returned before.
+`Hold::next_is_value` at the start of its `send_frame`. It also needs a timer that calls `Hold::drop_old` at
+the time that this call returned before. It asks for that time again after each frame it queued and after a release: on a
+bus that is down, nothing else would set the timer.
 
 ## How old a published value may get
 

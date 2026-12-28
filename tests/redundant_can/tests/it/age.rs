@@ -304,6 +304,25 @@ async fn a_value_that_comes_too_old_is_not_queued() {
     .await;
 }
 
+/// The node is cut off already when a value is queued, so nothing happens on its bus that could end the wait.
+#[tokio::test(start_paused = true)]
+async fn a_value_queued_on_a_dead_bus_is_dropped_on_time() {
+    run(async {
+        for cut_before in [ms(1), ms(5), ms(50)] {
+            let mut rig = Rig::new(PERIOD);
+            rig.node.set_connected(false);
+            rig.queue(&[Other]);
+            rig.bus.sleep(cut_before).await;
+            rig.queue(&[Value]);
+            rig.bus.sleep(PERIOD - us(1)).await;
+            assert_eq!(rig.hold.values_dropped(), 0, "{cut_before:?}");
+            rig.bus.sleep(ms(1)).await;
+            assert_eq!(rig.hold.values_dropped(), 1, "{cut_before:?}");
+        }
+    })
+    .await;
+}
+
 /// A sync, a slot and a stop have no limit, even when the last frame before them was a value.
 #[tokio::test(start_paused = true)]
 async fn a_sync_and_a_stop_have_no_limit() {

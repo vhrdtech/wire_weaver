@@ -5,6 +5,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::task::Waker;
 use std::time::Duration;
 
+use tokio::sync::Notify;
 use ww_device::Clock;
 use ww_device::Instant;
 use ww_device::can::age::{Age, MaxAge, NoAge};
@@ -37,6 +38,8 @@ const FRAMES: usize = DEPTH + 3;
 pub struct HoldDriver<const STOP_BUFFER: bool = false, A: Age = NoAge> {
     driver: Driver,
     state: Arc<Mutex<State<A>>>,
+    /// A value waits that the timer of [Self::run] doesn't know
+    timer: Arc<Notify>,
 }
 
 impl<const STOP_BUFFER: bool, A: Age> Clone for HoldDriver<STOP_BUFFER, A> {
@@ -44,6 +47,7 @@ impl<const STOP_BUFFER: bool, A: Age> Clone for HoldDriver<STOP_BUFFER, A> {
         HoldDriver {
             driver: self.driver.clone(),
             state: self.state.clone(),
+            timer: self.timer.clone(),
         }
     }
 }
@@ -208,6 +212,7 @@ impl<const STOP_BUFFER: bool> HoldDriver<STOP_BUFFER> {
         HoldDriver {
             driver: self.driver.clone(),
             state: Arc::new(Mutex::new(state)),
+            timer: Arc::default(),
         }
     }
 
@@ -224,6 +229,7 @@ impl<const STOP_BUFFER: bool> HoldDriver<STOP_BUFFER> {
         HoldDriver {
             driver,
             state: Arc::new(Mutex::new(state)),
+            timer: Arc::default(),
         }
     }
 }
@@ -247,6 +253,10 @@ impl<const STOP_BUFFER: bool, A: Age> HoldDriver<STOP_BUFFER, A> {
             seen = tokio::select! {
                 changes = changed => changes,
                 () = self.until(old_at) => seen,
+                () = self.timer.notified() => {
+                    old_at = self.drop_old();
+                    continue;
+                }
             };
             node.interrupt().await;
             old_at = self.drop_old();
@@ -320,14 +330,25 @@ impl<const STOP_BUFFER: bool, A: Age> HoldDriver<STOP_BUFFER, A> {
 
     /// Queues a frame, `false` when it has to wait.
     fn queue(&self, frame: TxFrame<'_>) -> bool {
-        self.step(|state, can| {
+        let is_queued = self.step(|state, can| {
             let State { hold, numbers, .. } = state;
             let mut queue = |id| hold.try_send(can, TxFrame { id, ..frame });
             match numbers {
                 Some(numbers) => numbers.number(frame.id, queue),
                 None => queue(frame.id),
             }
-        })
+        });
+        if is_queued {
+            self.set_timer();
+        }
+        is_queued
+    }
+
+    /// Lets [Self::run] ask when the next value is too old: queueing one is no change of the controller.
+    fn set_timer(&self) {
+        if A::USED {
+            self.timer.notify_one();
+        }
     }
 }
 
@@ -364,6 +385,7 @@ impl<const STOP_BUFFER: bool, A: Age> CanHold for HoldDriver<STOP_BUFFER, A> {
 
     fn release(&mut self) {
         self.step(|state, can| state.hold.release(can));
+        self.set_timer();
     }
 
     fn is_held(&mut self) -> bool {

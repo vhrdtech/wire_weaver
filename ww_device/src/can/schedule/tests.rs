@@ -576,7 +576,7 @@ fn a_change_of_the_ranks_sends_no_value_again() {
     let rest = rig.run(2 * EVERY - 10, 0);
     assert_eq!(
         slots(rest),
-        [],
+        Vec::<u8>::new(),
         "the new slots count from the next cycle on"
     );
     let did = rig.run(3 * EVERY - 10, 0);
@@ -622,7 +622,7 @@ fn a_node_that_loses_its_id_sends_in_no_further_slot() {
     rig.kept.set(0x0202, at(EVERY));
     assert_eq!(slots(rig.run(EVERY + first + 10, 0)), [1]);
     rig.schedule.keep_node(|source| source.get() != 5);
-    assert_eq!(slots(rig.run(3 * EVERY - 10, 0)), []);
+    assert_eq!(slots(rig.run(3 * EVERY - 10, 0)), Vec::<u8>::new());
     assert_eq!(rig.schedule.sending(), Sending::Ordinary(Cause::NoNodeId));
 }
 

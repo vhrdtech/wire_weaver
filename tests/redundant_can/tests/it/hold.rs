@@ -95,6 +95,14 @@ impl Rig {
         slot(&mut self.hold, number);
     }
 
+    /// Another node, which queues a frame of the lowest level. It leaves the bus when it is dropped.
+    fn rival_says(&self, number: u8) -> Driver {
+        let mut rival = Driver::new(self.bus.attach(NodeConfig::default()));
+        let id = raw::<CanFraming>(Priority::LOWEST, number);
+        assert!(rival.try_send(id, &[number; 8], None).unwrap());
+        rival
+    }
+
     /// The first bytes of the frames the host got, repeats too.
     fn frames(&self) -> Vec<u8> {
         std::iter::from_fn(|| self.host.try_recv())
@@ -258,12 +266,13 @@ struct Done {
     /// Frames of level 6 and level 7 that were taken, each with its number in the first two bytes
     passing: [u16; 2],
     slots: u32,
+    last_stop: Option<Duration>,
     /// From each hold to its release
     held: Vec<(Duration, Duration)>,
 }
 
-/// Sends the next frame of level 6 or 7 past the schedule, as the sync and a stop go.
-fn pass<F: CanForm>(rig: &mut Rig, done: &mut Done, is_stop: bool) {
+/// Sends the next frame of level 6 or 7 past the schedule, as the sync and a stop go. Whether it was taken.
+fn pass<F: CanForm>(rig: &mut Rig, done: &mut Done, is_stop: bool) -> bool {
     let number = &mut done.passing[usize::from(is_stop)];
     let priority = match is_stop {
         true => Priority::HIGHEST,
@@ -271,19 +280,26 @@ fn pass<F: CanForm>(rig: &mut Rig, done: &mut Done, is_stop: bool) {
     };
     let id = raw::<F>(priority, *number as u8);
     let data = u64::from(*number).to_le_bytes();
-    if rig.hold.try_send(id, &data, None).unwrap() {
-        *number += 1;
+    let is_taken = rig.hold.try_send(id, &data, None).unwrap();
+    *number += u16::from(is_taken);
+    if is_stop && is_taken {
+        done.last_stop = Some(rig.bus.now());
     }
+    is_taken
 }
 
-/// One block: hold, up to three slots, close and release, each at a random time.
-async fn block<F: CanForm>(random: &mut Random, rig: &mut Rig, done: &mut Done) {
+/// One block: hold, up to three slots, close and release, each at a random time. With `has_resets` the controller forgets
+/// its frames in some, and no stop or sync goes out: those in the controller would be lost.
+async fn block<F: CanForm>(random: &mut Random, rig: &mut Rig, done: &mut Done, has_resets: bool) {
     let ns = Duration::from_nanos;
     rig.node.interrupt().await;
     rig.hold.hold();
     let from = rig.bus.now();
     // shorter than a frame at times, so the block starts with one on the wire
     rig.bus.sleep(ns(random.below(300_000))).await;
+    if has_resets && random.one_in(3) {
+        rig.hold.reset();
+    }
     for _ in 0..random.below(4) {
         let number = done.passing[0];
         rig.hold.send_slot(TxFrame {
@@ -293,10 +309,18 @@ async fn block<F: CanForm>(random: &mut Random, rig: &mut Rig, done: &mut Done) 
         });
         done.passing[0] += 1;
         done.slots += 1;
-        if random.one_in(6) {
-            pass::<F>(rig, done, random.one_in(2));
+        if !has_resets && random.one_in(3) {
+            let is_stop = random.one_in(2);
+            // the one before is gone by then, also when it was repeated
+            let is_gone = |last: Duration| last + ms(5) < rig.bus.now();
+            let is_first = is_stop && done.last_stop.is_none_or(is_gone);
+            let is_taken = pass::<F>(rig, done, is_stop);
+            assert!(is_taken || !is_first, "a stop always finds room");
         }
         rig.bus.sleep(ns(random.below(250_000))).await;
+        if has_resets && random.one_in(6) {
+            rig.hold.reset();
+        }
     }
     if random.one_in(2) {
         rig.hold.close();
@@ -329,6 +353,7 @@ async fn random_holds<F: CanForm + 'static>(seed: u64, driver: fn(Node) -> Drive
     let mut random = Random::new(seed);
     let told = format!("seed {seed}, FD {}", F::PACKED);
     let has_faults = random.one_in(2);
+    let has_resets = random.one_in(3);
     let rate = 12 + random.below(30);
     let mut rig = Rig::new(bus, driver, NodeConfig::default());
     let attempts = watch(&rig.bus, seed, if has_faults { rate } else { 0 });
@@ -347,10 +372,10 @@ async fn random_holds<F: CanForm + 'static>(seed: u64, driver: fn(Node) -> Drive
         rig.bus
             .sleep(Duration::from_nanos(random.below(1_200_000)))
             .await;
-        if random.one_in(5) {
+        if !has_resets && random.one_in(5) {
             pass::<F>(&mut rig, &mut done, random.one_in(2));
         }
-        block::<F>(&mut random, &mut rig, &mut done).await;
+        block::<F>(&mut random, &mut rig, &mut done, has_resets).await;
     }
     for talker in talkers {
         talker.await.unwrap();
@@ -388,8 +413,8 @@ async fn random_holds<F: CanForm + 'static>(seed: u64, driver: fn(Node) -> Drive
     assert_eq!(slots.sent.get() + slots.dropped.get(), done.slots, "{told}");
     // the rest of level 6 are syncs, of which none is lost
     let heard = u32::from(done.passing[0]) - slots.dropped.get();
-    if has_faults {
-        // receivers may have a frame that its sender counts as failed
+    if has_faults || has_resets {
+        // receivers may have a frame that its sender counts as failed, or whose outcome it never read
         assert!(passed.len() as u32 >= heard, "{told}");
     } else {
         assert_eq!(passed.len() as u32, heard, "{told}");
@@ -530,20 +555,31 @@ async fn held_frames_follow_the_rule_of_the_driver_at_a_bus_off() {
     .await;
 }
 
-/// Three frames fill the queue, and the first one is on the wire: a stop goes next, and doesn't wait for the release.
+/// Another node waits with a frame of the lowest level while [HELD]'s first one is on the wire. The FIFO has no room for a
+/// stop before that ends, so the interrupt there queues it: in the pause between two frames, 3 us, or too late for it.
+const INTERRUPTS: [(Duration, bool); 2] =
+    [(Duration::ZERO, true), (Duration::from_micros(10), false)];
+
+/// Three frames fill the queue, and the first one is on the wire: a stop goes next, or after one frame of another node,
+/// and doesn't wait for the release.
 #[tokio::test(start_paused = true)]
 async fn a_stop_is_not_held() {
     run(async {
-        let mut rig = Rig::classic(NodeConfig::default());
-        rig.start(0..3).await;
-        rig.hold.hold();
-        assert!(rig.say(Priority::HIGHEST, 7));
-        assert!(!rig.say(Priority::NORMAL, 3));
-        rig.bus.sleep(ms(1)).await;
-        assert_eq!(rig.frames(), [0, 7]);
-        rig.hold.release();
-        rig.settle().await;
-        assert_eq!(rig.frames(), [1, 2]);
+        for (delay, is_next) in INTERRUPTS {
+            let mut rig = Rig::classic(NodeConfig::default());
+            rig.node.set_interrupt_delay(delay);
+            rig.start(0..3).await;
+            let _rival = rig.rival_says(5);
+            rig.hold.hold();
+            assert!(rig.say(Priority::HIGHEST, 7));
+            assert!(!rig.say(Priority::NORMAL, 3));
+            rig.bus.sleep(ms(1)).await;
+            let frames = if is_next { [0, 7, 5] } else { [0, 5, 7] };
+            assert_eq!(rig.frames(), frames);
+            rig.hold.release();
+            rig.settle().await;
+            assert_eq!(rig.frames(), [1, 2]);
+        }
     })
     .await;
 }
@@ -552,13 +588,150 @@ async fn a_stop_is_not_held() {
 #[tokio::test(start_paused = true)]
 async fn a_hold_around_a_stop_lets_it_pass_the_waiting_frames() {
     run(async {
+        for (delay, is_next) in INTERRUPTS {
+            let mut rig = Rig::classic(NodeConfig::default());
+            rig.node.set_interrupt_delay(delay);
+            rig.start(0..3).await;
+            let _rival = rig.rival_says(5);
+            rig.hold.hold();
+            assert!(rig.say(Priority::HIGHEST, 7));
+            rig.hold.release();
+            rig.settle().await;
+            let frames = if is_next {
+                [0, 7, 1, 2, 5]
+            } else {
+                [0, 5, 7, 1, 2]
+            };
+            assert_eq!(rig.frames(), frames);
+        }
+    })
+    .await;
+}
+
+/// What passes the frames that are held.
+#[derive(Copy, Clone, Debug)]
+enum Passing {
+    Sync,
+    Slot,
+    Stop,
+}
+
+/// Three frames fill the memory of the FIFO, and what passes them waits: in the FIFO behind another node's frame, or
+/// in the memory behind the node's own one.
+#[tokio::test(start_paused = true)]
+async fn a_stop_a_slot_and_a_sync_find_room_beside_a_full_queue() {
+    use Passing::{Slot, Stop, Sync};
+    let sequences: [&[Passing]; 8] = [
+        &[Sync, Slot, Stop],
+        &[Sync, Stop, Slot],
+        &[Slot, Sync, Stop],
+        &[Slot, Slot, Stop],
+        &[Stop, Slot],
+        &[Stop, Stop],
+        &[Stop, Stop, Slot],
+        &[Stop, Sync, Slot],
+    ];
+    run(async {
+        for (passing, is_own) in sequences.iter().flat_map(|s| [(s, false), (s, true)]) {
+            let mut rig = Rig::classic(NodeConfig::default());
+            let rival = (!is_own).then(|| rig.rival_says(5));
+            rig.bus.sleep(us(20)).await;
+            rig.start(0..3).await;
+            rig.hold.hold();
+            for (n, passing) in (10..).zip(passing.iter()) {
+                match passing {
+                    Sync => assert!(rig.say(SLOT_PRIORITY, n)),
+                    Slot => rig.slot(n),
+                    Stop => assert!(rig.say(Priority::HIGHEST, n)),
+                }
+            }
+            rig.bus.sleep(ms(1)).await;
+            rig.hold.release();
+            rig.settle().await;
+            drop(rival);
+
+            let passed = (10..).take(passing.len());
+            let frames: Vec<u8> = match is_own {
+                false => [5].into_iter().chain(passed).chain(0..3).collect(),
+                true => [0].into_iter().chain(passed).chain(1..3).collect(),
+            };
+            assert_eq!(rig.frames(), frames, "{passing:?}, own {is_own}");
+            assert_eq!(rig.hold.slots().dropped.get(), 0, "{passing:?}");
+        }
+    })
+    .await;
+}
+
+/// A second sync has to wait: the last places are for a slot and a stop.
+#[tokio::test(start_paused = true)]
+async fn a_sync_leaves_room_for_a_slot_and_a_stop() {
+    run(async {
         let mut rig = Rig::classic(NodeConfig::default());
         rig.start(0..3).await;
         rig.hold.hold();
-        assert!(rig.say(Priority::HIGHEST, 7));
+        assert!(rig.say(SLOT_PRIORITY, 10));
+        assert!(!rig.say(SLOT_PRIORITY, 11));
+        rig.slot(12);
+        assert!(rig.say(Priority::HIGHEST, 13));
+        assert!(!rig.say(Priority::HIGHEST, 14), "the memory is full");
+        rig.bus.sleep(ms(1)).await;
         rig.hold.release();
         rig.settle().await;
-        assert_eq!(rig.frames(), [0, 7, 1, 2]);
+        assert_eq!(rig.frames(), [0, 10, 12, 13, 1, 2]);
+    })
+    .await;
+}
+
+/// The controller forgets its frames at every part of a frame on the wire, and before or after the interrupt has read
+/// what became of it. The host may have got that frame: it goes out again, and is found by its count.
+#[tokio::test(start_paused = true)]
+async fn a_reset_of_the_controller_during_a_hold_loses_nothing() {
+    run(async {
+        for after in (0..250).step_by(5).map(us) {
+            let mut rig = Rig::classic(NodeConfig::default());
+            rig.node.set_interrupt_delay(us(50));
+            rig.start(0..3).await;
+            rig.hold.hold();
+            rig.bus.sleep(after).await;
+            rig.hold.reset();
+            let waiting = rig.hold.state().waiting;
+            assert!((2..=3).contains(&waiting), "{after:?}: {waiting}");
+            // the hold goes on
+            assert!(!rig.say(Priority::NORMAL, 3));
+            rig.slot(9);
+            rig.bus.sleep(ms(1)).await;
+            assert_eq!(rig.hold.slots().sent.get(), 1, "{after:?}");
+            rig.hold.release();
+            rig.settle().await;
+            assert!(rig.say(Priority::NORMAL, 3));
+            rig.settle().await;
+            let (slots, others): (Vec<_>, Vec<_>) = rig.heard().into_iter().partition(|n| *n == 9);
+            assert_eq!(slots, [9], "{after:?}");
+            assert_eq!(others, [0, 1, 2, 3], "{after:?}");
+        }
+    })
+    .await;
+}
+
+/// More resets than a [Hold](ww_device::can::hold::Hold) has places, each with a slot in the controller.
+#[tokio::test(start_paused = true)]
+async fn a_slot_the_controller_forgot_counts_as_dropped() {
+    run(async {
+        let mut rig = Rig::classic(NodeConfig::default());
+        for n in 1..=10 {
+            rig.hold.hold();
+            rig.slot(9);
+            rig.bus.sleep(us(20)).await;
+            rig.hold.reset();
+            assert_eq!(rig.hold.state().waiting, 0);
+            rig.hold.release();
+            rig.bus.sleep(ms(1)).await;
+            let slots = rig.hold.slots();
+            assert_eq!((slots.sent.get(), slots.dropped.get()), (0, n));
+        }
+        assert!(rig.say(Priority::NORMAL, 3));
+        rig.settle().await;
+        assert_eq!(rig.frames(), [3]);
     })
     .await;
 }

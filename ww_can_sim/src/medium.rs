@@ -138,6 +138,11 @@ impl Medium {
         }
     }
 
+    pub(crate) fn reset(&mut self, key: NodeKey, now: Duration) {
+        self.node(key).reset();
+        self.sender_gone(key, now);
+    }
+
     /// `key` stops driving the bus. A frame only it was sending ends there: the receivers see a stuff error after
     /// the sixth recessive bit. After the CRC the sender only sends recessive bits, so they get the frame all the
     /// same.

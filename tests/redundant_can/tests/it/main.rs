@@ -13,5 +13,6 @@ mod moves;
 mod property;
 mod schedule;
 mod station;
+mod stops;
 mod wakers;
 mod window;

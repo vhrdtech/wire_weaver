@@ -268,8 +268,8 @@ impl<R: Request, const FRAMES: usize, const LEN: usize, A: Age, const STOP_BUFFE
         (Some(is_more), is_freed)
     }
 
-    /// Reads the outcomes of the frames that ended, or moves one frame, out of the controller or back into it. Drops old
-    /// values. False when there is nothing more to do right now.
+    /// Reads the outcomes of the frames that ended, or waits until the TX FIFO tells that it is empty, or moves one frame, out
+    /// of the controller or back into it. Drops old values. False when there is nothing more to do right now.
     fn go_on<C: Controller<Request = R>>(&mut self, can: Option<C>) -> (bool, IsFreed) {
         if can.is_none() {
             // a frame in it can't be read then, and waits until it was saved
@@ -280,7 +280,8 @@ impl<R: Request, const FRAMES: usize, const LEN: usize, A: Age, const STOP_BUFFE
                 hold.on_change(fifo);
                 true
             } else {
-                hold.go_on(fifo)
+                fifo.wait_apart();
+                hold.go_on(fifo) || fifo.got_empty()
             };
             // with nothing held, another look finds nothing
             is_done && !hold.is_free()

@@ -92,7 +92,7 @@ A node shows its schedule to a host when its API mounts `ww_chorus_api::SlotSche
 --8<-- "ww_chorus_api/src/lib.rs:slot_schedule"
 ```
 
-The handlers return what the schedule holds. The test node of the command serves fixed values:
+The handlers return what the schedule holds. These are the ones of a test node of the command:
 
 ```rust
 --8<-- "tests/can_schedule_tools/src/node.rs:handlers"

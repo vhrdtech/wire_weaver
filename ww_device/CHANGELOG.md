@@ -24,6 +24,7 @@
 
 - `can::hold::CanStop`: one frame of level 7 passes the waiting frames of its node, and is kept until acknowledged (TR-53).
 - `&RedundantCan` is a `CanStop`: after one bus delivered a stop, the others give it up a copy window later (TR-53).
+- `can::redundant::InterruptMutex`: a `RedundantCan` sends stops only with a mutex that an interrupt may lock (TR-53).
 - A stop sent again after one bus delivered it is a new one, and no other bus gives it up (TR-53).
 - `can::age::MaxAge`: a `Hold` drops published values older than a limit; `CanTx::send_frame` tells them apart (TR-54).
 - `CanQueue::has_only_dropped`: values dropped on all buses of a `RedundantCan` no longer hold up the next frame (TR-54).

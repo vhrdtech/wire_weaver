@@ -11,6 +11,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- A CAN frame of priority 7 can call a function of STM32 firmware in an interrupt (TR-52). See `wire_weaver_can_mcan`.
+- On a bus with such a stop function, all nodes and hosts need a version after 0.27.2 (TR-52).
 - A bus API declares a time-triggered schedule, and firmware gets its slots in a `const` (CBUS-23). See `ww_can_schedule`, `wire_weaver_core`.
 - A CAN node can hold its waiting frames back for the slots of a schedule, so far on the simulated bus (TR-51).
 - The CAN time sync goes out at priority 6, was 7: old and new nodes mix on one bus (CBUS-5). See `ww_chorus`.

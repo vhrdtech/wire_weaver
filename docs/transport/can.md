@@ -65,10 +65,16 @@ STM32G0B1. These are its sizes:
 --8<-- "examples_mcu/nucleo_g0b1re/src/bin/can_blinky.rs:sizes"
 ```
 
-It sets up the controller and starts the driver:
+It sets up the controller:
 
 ```rust
 --8<-- "examples_mcu/nucleo_g0b1re/src/bin/can_blinky.rs:controller"
+```
+
+Its function `start` writes the filters and hands the controller to the driver:
+
+```rust
+--8<-- "examples_mcu/nucleo_g0b1re/src/bin/can_blinky.rs:driver"
 ```
 
 Then it builds the server in place, in a `static`, with a session for each of `HOSTS` hosts:
@@ -576,7 +582,9 @@ transfer count from one counter, in the order in which they are queued
 ([Holding frames back for a schedule](#holding-frames-back-for-a-schedule)).
 
 Nodes and hosts of earlier versions send the sync at level 7. A receiver takes it at any level, so old and new versions
-work on one bus, whichever of them is the leader.
+work on one bus, whichever of them is the leader. A bus with a node that
+[handles stops in an interrupt](can_stop.md) is the exception: all its nodes and hosts need a version that sends the
+sync at level 6.
 
 A sync can't hold its own time, because the sender doesn't know when the bus becomes free. So each sync tells the time
 of the one before. The CAN controllers of the leader and of every node note when the start of a frame passed. A node

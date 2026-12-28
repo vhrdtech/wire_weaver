@@ -21,6 +21,10 @@ This test sends a frame to a node that answers with the same frame:
 A device under test serves its API on a node through `ww_can_sim::Driver` (feature `ww_device`), the node as the
 CAN driver of `ww_device`'s `CanSink` and `CanSource`. A host reaches it through a `CanInterface` on another node.
 
+`ww_can_sim::HoldDriver` is the driver of a device on a bus with a schedule. It can
+[hold the device's frames back](can.md#holding-frames-back-for-a-schedule). `Node::set_interrupt_delay` makes the
+interrupts of a node late, as they are on a busy processor.
+
 ## Time on the bus
 
 The bus needs tokio's paused clock (`start_paused = true`), and no real time passes in a test. While something is on

@@ -70,6 +70,8 @@ enum Did {
 }
 
 type Log = Rc<RefCell<Vec<(u64, Did)>>>;
+/// When blocks without a hold started and ended
+type Blocks = Rc<RefCell<Vec<(u64, bool)>>>;
 /// The identifiers and bytes of the frames that wait
 type Waiting = Rc<RefCell<Vec<(u32, Vec<u8>)>>>;
 
@@ -140,6 +142,7 @@ impl Controllers {
 struct Can {
     now: Rc<Cell<u64>>,
     log: Log,
+    blocks: Blocks,
     waiting: Waiting,
     controllers: Rc<Controllers>,
 }
@@ -155,6 +158,14 @@ impl CanHold for Can {
 
     fn hold(&mut self) {
         self.did(Did::Hold);
+    }
+
+    fn block_starts(&mut self) {
+        self.blocks.borrow_mut().push((self.now.get(), true));
+    }
+
+    fn block_ends(&mut self) {
+        self.blocks.borrow_mut().push((self.now.get(), false));
     }
 
     fn send_slot(&mut self, frame: TxFrame<'_>) {
@@ -223,6 +234,7 @@ struct Rig<K: SlotCounting = NoSlotCounts> {
     now: Rc<Cell<u64>>,
     wake: Rc<Cell<u64>>,
     log: Log,
+    blocks: Blocks,
     waiting: Waiting,
     clock: &'static SlotClock,
     controllers: Rc<Controllers>,
@@ -265,6 +277,7 @@ impl<K: SlotCounting> Rig<K> {
         schedule.set_ranks(|group| (group == GroupId(0)).then_some(1));
         let (now, wake, log) = (Rc::default(), Rc::default(), Log::default());
         let waiting: Rc<RefCell<Vec<_>>> = Rc::default();
+        let blocks = Blocks::default();
         let controllers = Rc::new(Controllers {
             fates: Cell::new([Fate::Sent; BUSES]),
             waiting: Cell::new([0; BUSES]),
@@ -274,6 +287,7 @@ impl<K: SlotCounting> Rig<K> {
         let can = Can {
             now: Rc::clone(&now),
             log: Rc::clone(&log),
+            blocks: Rc::clone(&blocks),
             waiting: Rc::clone(&waiting),
             controllers: Rc::clone(&controllers),
         };
@@ -285,6 +299,7 @@ impl<K: SlotCounting> Rig<K> {
             now,
             wake,
             log,
+            blocks,
             waiting,
             clock,
             controllers,
@@ -542,6 +557,35 @@ fn a_node_says_why_it_cannot_use_its_slots() {
         rig.run(2 * EVERY + 10, 0);
         assert_eq!(rig.schedule.sending(), Sending::Ordinary(cause));
     }
+}
+
+#[test]
+fn a_node_without_slots_knows_the_time_of_each_block() {
+    let close = u64::from(TABLE.close.get());
+    let mut rig = Rig::with_time();
+    rig.schedule.keep_node(|_| false);
+    assert_eq!(rig.run(3 * EVERY - 10, 0), [], "nothing is held");
+    assert_eq!(rig.schedule.sending(), Sending::Ordinary(Cause::NoNodeId));
+    let blocks = rig.blocks.take();
+    // it joins in the block that is on
+    let expected = [0, 1, 2].map(|n| [(n * EVERY, true), (n * EVERY + close, false)]);
+    let expected = expected.as_flattened();
+    assert_eq!(blocks.len(), expected.len(), "{blocks:?}");
+    for ((at, is_start), (due, expected)) in blocks.iter().zip(expected) {
+        assert_eq!(is_start, expected, "{blocks:?}");
+        assert!(at.abs_diff(*due) <= 2, "{blocks:?}");
+    }
+    // the clock jumps in a block
+    rig.run(3 * EVERY + 100, 0);
+    rig.steer(3 * EVERY + 100, 5_000_000 + close);
+    rig.now.set(3 * EVERY + 101);
+    rig.interrupt.on_interrupt();
+    let last = rig.blocks.take().last().copied();
+    assert_eq!(last, Some((3 * EVERY + 101, false)));
+    // without the bus's time it knows of none
+    let mut rig = Rig::new();
+    rig.run(3 * EVERY, 0);
+    assert_eq!(*rig.blocks.borrow(), []);
 }
 
 #[test]

@@ -55,7 +55,8 @@ A node on [redundant buses](redundant_can.md) sends each slot on every bus. It m
 the block, so nothing piles up.
 
 A block can be longer than the [copy window](redundant_can.md#how-copies-are-told-apart). The node therefore does not
-count the time of a block when it decides that a bus is stuck or that a copy is too old. Every receiver of the bus needs
+count the time of a block when it decides that a bus is stuck or that a copy is too old. It does so also while it
+doesn't use its slots, as long as its clock has the bus's time. Every receiver of the bus needs
 the schedule for that. A receiver without it may take a late copy for a new frame.
 
 ## What a node does without a clock

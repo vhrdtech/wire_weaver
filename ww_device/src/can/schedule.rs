@@ -42,8 +42,9 @@
 //!
 //! # The interrupt
 //!
-//! In each cycle it runs once for the hold, once for each slot of the node, and once for the release. It never waits and
-//! has no code that panics. Give it the level above the CAN interrupt or the same one.
+//! In each cycle it runs once for the hold, once for each slot of the node, and once for the release. A node that knows the
+//! bus's time but doesn't use its slots runs it at the start and the end of the block. It never waits and has no code that
+//! panics. Give it the level above the CAN interrupt or the same one.
 //!
 //! # Several buses
 //!

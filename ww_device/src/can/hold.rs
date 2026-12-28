@@ -220,6 +220,13 @@ pub trait CanHold {
     /// block, by the time of the longest ordinary frame. Does nothing during a hold.
     fn hold(&mut self);
 
+    /// A block starts in which this node has no slots: it holds nothing, and only the time of the block matters. By default
+    /// nothing happens. `&redundant::RedundantCan` needs it, as the copies of other nodes' frames wait for the block.
+    fn block_starts(&mut self) {}
+
+    /// The block of [block_starts](Self::block_starts) is over. Does nothing without one.
+    fn block_ends(&mut self) {}
+
     /// Drops the ordinary frames that the hold keeps and `is` picks, up to level 5; the others keep their order. Between
     /// [hold](Self::hold) and [release](Self::release), and nothing at another time. One that is on the wire may still
     /// be sent, but never goes back. On several buses `is` gets the frames of each bus.
@@ -257,6 +264,14 @@ impl<T: CanHold, const BUSES: usize> CanHold for [T; BUSES] {
 
     fn hold(&mut self) {
         self.iter_mut().for_each(T::hold);
+    }
+
+    fn block_starts(&mut self) {
+        self.iter_mut().for_each(T::block_starts);
+    }
+
+    fn block_ends(&mut self) {
+        self.iter_mut().for_each(T::block_ends);
     }
 
     fn drop_held(&mut self, mut is: impl FnMut(TxFrame<'_>) -> bool) {

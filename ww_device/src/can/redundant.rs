@@ -930,6 +930,16 @@ impl<M: InterruptMutex, T: CanQueue + CanHold, C: Clock, const BUSES: usize, P: 
         });
     }
 
+    fn block_starts(&mut self) {
+        let now = self.clock.now();
+        self.with(|shared| shared.slots.stop_time(now));
+    }
+
+    fn block_ends(&mut self) {
+        let now = self.clock.now();
+        self.with(|shared| shared.slots.start_time(now));
+    }
+
     fn drop_held(&mut self, mut is: impl FnMut(TxFrame<'_>) -> bool) {
         self.with(|shared| {
             for driver in &mut shared.drivers {

@@ -132,7 +132,12 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
                 if let Some(cycle) = broken {
                     self.leave(cycle, now);
                 }
-                Cycle::joined(line, time, every)
+                let joined = Cycle::joined(line, time, every);
+                let is_open = time - joined.start < u64::from(schedule.table.close.get());
+                if line == Line::Shared && is_open {
+                    self.can.block_starts();
+                }
+                joined
             }
         };
         let left = loop {
@@ -180,6 +185,11 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
         let schedule = self.schedule;
         let is_open = offset < schedule.table.close.get();
         match step.order {
+            order::HOLD if !cycle.in_slots => {
+                if is_open {
+                    self.can.block_starts();
+                }
+            }
             order::HOLD if is_open => {
                 self.can.hold();
                 cycle.is_held = true;
@@ -193,6 +203,8 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
                     self.can.release();
                     schedule.count_slots(&mut self.can);
                     cycle.is_held = false;
+                } else {
+                    self.can.block_ends();
                 }
             }
             order if order < order::SEND => schedule.ring(usize::from(order - order::RING)),
@@ -252,6 +264,8 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
         if cycle.is_held {
             self.can.release();
             self.schedule.count_slots(&mut self.can);
+        } else {
+            self.can.block_ends();
         }
         if cycle.in_slots {
             // late by a period or more then, but for the drift of the clock; a jump comes with an interrupt on time
@@ -312,8 +326,9 @@ impl<const OWN: usize, K: SlotCounting> Schedule<OWN, K> {
             ];
             let slots = state.own.iter().flatten().enumerate();
             let sends = slots.clone().map(|(n, own)| Step::of_slot(own, n));
-            let in_slots = block.into_iter().chain(sends);
-            let in_slots = in_slots.filter(|_| cycle.in_slots);
+            // the time of the block matters also to a node without slots
+            let block = block.into_iter().filter(|_| cycle.line == Line::Shared);
+            let sends = sends.filter(|_| cycle.in_slots);
             let rings = slots.filter_map(|(n, own)| {
                 let lead = self.values.get(usize::from(own.value))?.lead()?.get() % every;
                 Some(Step {
@@ -321,7 +336,7 @@ impl<const OWN: usize, K: SlotCounting> Schedule<OWN, K> {
                     order: order::RING + n as u8,
                 })
             });
-            let steps = in_slots.chain(rings);
+            let steps = block.chain(sends).chain(rings);
             steps.filter(|step| Some(*step) > cycle.done).min()
         });
         next.flatten()

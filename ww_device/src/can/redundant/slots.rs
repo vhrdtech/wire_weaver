@@ -26,9 +26,12 @@
 //! The clock itself goes on: a received frame keeps its timestamp, and a stop, which no block holds, is given up a window
 //! after another bus delivered it.
 //!
-//! **All receivers of the bus need the schedule for that.** One that has no blocks may get a copy a window and a block after
-//! the first one. That is later than the two windows it knows a frame for when the block is longer than the window, and
-//! then it takes the copy for a new frame.
+//! A node that knows the bus's time leaves the blocks out also when it doesn't use its slots: without a node id, or while
+//! its clock may be too far off.
+//!
+//! **All receivers of the bus need the schedule and the bus's time for that.** One without them may get a copy a window and
+//! a block after the first one. That is later than the two windows it knows a frame for when the block is longer than the
+//! window, and then it takes the copy for a new frame.
 //!
 //! # A bus that is broken
 //!
@@ -139,12 +142,16 @@ impl Slots {
         let Some(from) = self.since.take() else {
             return;
         };
+        // a hold that only makes room takes no time, and would take the place of a block here
+        if now <= from {
+            return;
+        }
         let [last, ..] = self.blocks;
         self.blocks.rotate_right(1);
         let [newest, ..] = &mut self.blocks;
         *newest = Block {
             from,
-            to: now.max(from),
+            to: now,
             before: last.total(),
         };
     }

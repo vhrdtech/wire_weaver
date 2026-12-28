@@ -1590,6 +1590,49 @@ async fn a_block_longer_than_the_copy_window_loses_nothing(buses: usize) {
     .await;
 }
 
+/// A node that knows the bus's time but can't use its slots gets a frame once, whose copy waited for the block on one bus
+/// for longer than a receiver knows a frame.
+async fn a_node_out_of_its_slots_gets_no_frame_twice(buses: usize) {
+    /// Of the ordinary frames
+    const SOURCE: u8 = 41;
+    run(async {
+        let table = LONG[1];
+        let block = Duration::from_micros(table.close.get().into());
+        assert!(block > 2 * WINDOW.sender());
+        let rig = Rig::by(table, buses);
+        let mut boards = rig.boards();
+        boards.push(Board::new(&rig, 5, 45_000));
+        until_in_slots(&rig, &boards).await;
+        let other = &boards[4];
+        other.schedule.set_bus(RATES, FrameFormat::Fd);
+        rig.bus.sleep(ms(100)).await;
+        let cause = Sending::Ordinary(Cause::NoRateSwitch);
+        assert_eq!(other.schedule.sending(), cause);
+        let mut blocker = rig.others().pop().expect("a bus");
+        let mut sender = boards[0].filler();
+        drop(other.heard.take());
+        let mut sent = Vec::new();
+        for count in 0..20 {
+            // so short before the hold that no other frame fits in
+            rig.sleep_until(u64::from(table.every.get()) - 150).await;
+            assert!(blocker(ordinary_id(Priority::saturating(5), 50, count)));
+            rig.bus.sleep(us(10)).await;
+            let id = ordinary_id(Priority::LOWEST, SOURCE, count);
+            assert!(sender(id));
+            sent.push(id);
+            rig.sleep_until(5_000).await;
+        }
+        rig.bus.sleep(ms(20)).await;
+        let heard = other.heard.take();
+        let ids = heard.iter().map(|heard| heard.id);
+        let ids: Vec<_> = ids
+            .filter(|id| CanId::from_raw(*id).is_some_and(|id| id.source == SOURCE))
+            .collect();
+        assert_eq!(ids, sent);
+    })
+    .await;
+}
+
 async fn a_node_counts_what_became_of_its_slot(buses: usize) {
     run(async {
         let rig = Rig::new(buses);
@@ -1660,4 +1703,5 @@ on_buses! {
     a_node_counts_what_became_of_its_slot: one = 1, two = 2, three = 3;
     a_broken_bus_takes_no_slot_from_the_others: two = 2, three = 3;
     a_block_longer_than_the_copy_window_loses_nothing: two = 2, three = 3;
+    a_node_out_of_its_slots_gets_no_frame_twice: two = 2, three = 3;
 }

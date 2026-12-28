@@ -17,6 +17,7 @@
 
 ### Fixed
 
+- A node on several buses that doesn't use its slots no longer takes a copy held by a block for a new frame (CBUS-23).
 - `SlotStats::late` includes the time to give the frame to every bus (CBUS-23).
 - `SlotStats::skipped` counts each slot once when the timer interrupt misses whole cycles (CBUS-23).
 - CAN: the first request of a new session was dropped in about 1 of 64 connections (TR-6).

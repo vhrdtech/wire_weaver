@@ -78,8 +78,38 @@ time. `SlotInterrupt::with_start` makes up for that. Its `SlotStart` has two tim
 - `start_ahead`: the wait ends this much before the slot, for the way from the driver to the bus. Measure with 0 first: the
   smallest distance of a frame from its slot is the value to take.
 
+With the feature `slot-servo` of `ww_device` you don't have to measure `start_ahead`, see
+[the start that sets itself](#the-start-that-sets-itself).
+
 For each slot of the node, the CPU spends up to `wake_ahead` in the interrupt. Only more urgent interrupts, such as the one
 for a stop, run in that time.
+
+## The start that sets itself
+
+The time from the driver to the bus differs between chips, clock speeds and builds of a firmware. The feature `slot-servo`
+of `ww_device` measures it while the node runs. It is off by default, and the interrupt is then the same as without it.
+
+The controller stamps the frame of each slot when it starts on the wire. Before the interrupt prepares the next frame, it
+reads that stamp and compares it with the time at which it told the driver. For each bus it keeps a start offset of its own:
+
+- **Up:** when 32 slots in a row all took longer than the offset, it grows by 1 µs. The shortest of them counts. A longer
+  one waited for a frame of another node or behind an interrupt, and says nothing of the board.
+- **Down:** when a slot took less than the offset, the offset drops to that time at once. The frame would start before its
+  slot otherwise.
+- **Limits:** the offset is never above `wake_ahead`. A frame that took longer than `wake_ahead` waited for the bus, so the
+  32 slots start again after it. A slot whose interrupt came too late to wait doesn't count for a step up.
+
+On several buses, one wait serves all of them, and the interrupt tells one controller after the other. It goes by the
+smallest offset, so that no bus starts before the slot. The later buses stay behind the first one by the time between the
+requests.
+
+`start_ahead` is the offset to begin with. 0 is a good value: 12 µs take 384 slots then, which is about 4 s with one slot in
+a period of 10 ms. A bus whose driver gives no timestamps keeps `start_ahead`, and so it limits the other buses too.
+`Schedule::start_ahead_on` returns the present offset of a bus.
+
+The feature needs `SlotInterrupt::with_start` with a `wake_ahead` that is longer than the way into the interrupt and the
+offset together. On STM32, turn on the feature `slot-servo` of `wire_weaver_can_mcan`, and call `McanCan::with_timestamps`.
+A driver of your own implements `CanHold::take_slot_start` and sets `CanHold::STAMPS_SLOTS`.
 
 ## Several buses
 
@@ -166,6 +196,24 @@ table: 20 µs of clock error, and 32 µs for a late interrupt. These are design 
 behind it in the same block. A node without the schedule keeps to no hold, and neither does one that doesn't use its slots
 at the moment. One of its frames may be on the wire when a slot starts: at 500 kbit/s and 2 Mbit/s that is up to 452 µs
 more.
+
+### The smallest error that is possible
+
+With the [start that sets itself](#the-start-that-sets-itself), two steps are left that no start offset can take away:
+
+- **The timestamp** counts whole microseconds, as does the clock of the node. An error below 1 µs can't be seen.
+- **The bit time.** A CAN controller changes the bus at the start of its own bit time: "a bit change is expected to occur
+  within this time segment", the first time quantum of a bit (RM0444 Rev 6, 36.3.3 "Bit timing", page 1187). At 500 kbit/s
+  a bit takes 2 µs. The request comes at any place in it, so the frame starts 0 to 2 µs later than the fastest one.
+
+The offset follows the fastest frame, so 0 to 2 µs after the slot is the best to expect at 500 kbit/s, and 0 to 1 µs at
+1 Mbit/s. The stamps can show 1 µs more. The manual doesn't say how an idle controller times the start of a frame, so the
+second step is a conclusion from its bit timing, and not a value of the manual. The controller captures the timestamp "on
+start of frame reception/transmission" (RM0444 Rev 6, "Timestamp generation", page 1196), so the stamp itself has this delay
+in it.
+
+When the bit time and the slots run by the same clock, the place of the request in the bit moves slowly. The offset may
+then follow it up for a while, and one frame starts up to 2 µs early before the offset drops again.
 
 ## Measured on boards
 

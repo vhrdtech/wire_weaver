@@ -6,6 +6,10 @@ edition = "2024"
 publish = false
 description = "Hardware test: when the slots of a schedule, stops and ordinary frames of B129A (STM32G0B1) and B135B (STM32H725) go out"
 
+# Its own workspace: the two boards have different targets
+[workspace]
+members = ["bus_api"]
+
 [features]
 default = []
 # The board, one of them
@@ -54,6 +58,8 @@ wire_weaver_can_mcan = { path = "..", features = ["hold", "slot-timer"] }
 ww_can_schedule = { path = "../../../ww_can_schedule", default-features = false }
 ww_chorus = { path = "../../../ww_chorus", default-features = false }
 ww_client_server = { path = "../../../ww_client_server", default-features = false }
+# the CRC-16 of split messages with a table of 256 entries (512 bytes) in place of bit by bit; no code names it
+ww_crc = { git = "https://github.com/vhrdtech/ww_base", default-features = false, features = ["table-256"] }
 ww_device = { path = "../../../ww_device", features = ["chorus", "embassy-time", "schedule"] }
 ww_framer = { path = "../../../ww_framer" }
 ww_link = { path = "../../../ww_link" }
@@ -80,7 +86,3 @@ overflow-checks = false
 # Firmware: the vectors, the critical section and the panic handler are unsafe code (`unsafe = true` in layers.toml).
 [lints.rust]
 unsafe_code = "allow" # unsafe = true in layers.toml: the workspace forbids it elsewhere
-
-# Its own workspace: the two boards have different targets
-[workspace]
-members = ["bus_api"]

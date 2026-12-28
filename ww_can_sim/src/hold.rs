@@ -10,6 +10,8 @@ use ww_device::Clock;
 use ww_device::Instant;
 use ww_device::blocking::LimitWait;
 use ww_device::can::age::{Age, MaxAge, NoAge};
+#[cfg(feature = "slot-servo")]
+use ww_device::can::hold::SLOT_MARKS;
 use ww_device::can::hold::{
     CanHold, CanStop, Hold, Outcome, Place, SlotCounts, SlotNumbers, StopCount, StopState,
     TakeBack, Taken, TxFrame,
@@ -67,6 +69,18 @@ struct State<A: Age> {
     drops_at_bus_off: bool,
     /// Bus-offs seen so far
     times_off: u32,
+    #[cfg(feature = "slot-servo")]
+    stamps: Stamps,
+}
+
+/// The stamps that were taken from the controller.
+#[cfg(feature = "slot-servo")]
+#[derive(Default)]
+struct Stamps {
+    /// Of the newest frame of a slot, for the schedule
+    slot: Option<TxStamp>,
+    /// For the server, the oldest first
+    others: std::collections::VecDeque<TxStamp>,
 }
 
 /// What the memory of the simulated controller has beside the frames that wait.
@@ -298,6 +312,8 @@ impl<const STOP_BUFFER: bool> HoldDriver<STOP_BUFFER> {
             numbers: state.numbers.clone(),
             drops_at_bus_off: state.drops_at_bus_off,
             times_off: state.times_off,
+            #[cfg(feature = "slot-servo")]
+            stamps: Stamps::default(),
         };
         HoldDriver {
             driver: self.driver.clone(),
@@ -317,6 +333,8 @@ impl<const STOP_BUFFER: bool> HoldDriver<STOP_BUFFER> {
             numbers,
             drops_at_bus_off: config.cancel_at_bus_off,
             times_off: driver.node.bus_offs(),
+            #[cfg(feature = "slot-servo")]
+            stamps: Stamps::default(),
         };
         HoldDriver {
             driver,
@@ -380,6 +398,20 @@ impl<const STOP_BUFFER: bool, A: Age> HoldDriver<STOP_BUFFER, A> {
     fn clock(&self) -> &Crystal {
         let crystal = self.driver.crystal.as_ref();
         crystal.expect("a driver with a crystal, for the age of a value")
+    }
+
+    /// The state with the stamps of the controller in it, each with those it is for.
+    #[cfg(feature = "slot-servo")]
+    fn sorted(&self) -> MutexGuard<'_, State<A>> {
+        let mut state = self.lock();
+        let stamps = std::iter::from_fn(|| CanTx::take_tx_stamp(&mut self.driver.clone()));
+        for stamp in stamps {
+            match stamp.mark >= SLOT_MARKS {
+                true => state.stamps.slot = Some(stamp),
+                false => state.stamps.others.push_back(stamp),
+            }
+        }
+        state
     }
 
     /// What became of the slots' frames so far.
@@ -514,6 +546,14 @@ fn send_slot<A: Age>(
 
 /// The interrupt of a schedule.
 impl<const STOP_BUFFER: bool, A: Age> CanHold for HoldDriver<STOP_BUFFER, A> {
+    #[cfg(feature = "slot-servo")]
+    const STAMPS_SLOTS: bool = true;
+
+    #[cfg(feature = "slot-servo")]
+    fn take_slot_start(&mut self, _bus: usize) -> Option<TxStamp> {
+        self.sorted().stamps.slot.take()
+    }
+
     fn go_on(&mut self) -> bool {
         let is_moved = self.piece(|hold, can, _| hold.go_on(can));
         if !is_moved {
@@ -655,6 +695,12 @@ impl<const STOP_BUFFER: bool, A: Age> CanTx for HoldDriver<STOP_BUFFER, A> {
         CanTx::stamps_tx(&self.driver)
     }
 
+    #[cfg(feature = "slot-servo")]
+    fn take_tx_stamp(&mut self) -> Option<TxStamp> {
+        self.sorted().stamps.others.pop_front()
+    }
+
+    #[cfg(not(feature = "slot-servo"))]
     fn take_tx_stamp(&mut self) -> Option<TxStamp> {
         CanTx::take_tx_stamp(&mut self.driver)
     }

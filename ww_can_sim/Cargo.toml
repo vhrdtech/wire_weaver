@@ -14,6 +14,8 @@ homepage.workspace = true
 default = []
 # `Driver`: a simulated node as the CAN driver of a ww_device server or link
 ww_device = ["dep:ww_device"]
+# `HoldDriver` tells a schedule when its slots started (CBUS-23)
+slot-servo = ["ww_device", "ww_device/slot-servo"]
 
 [dependencies]
 thiserror.workspace = true

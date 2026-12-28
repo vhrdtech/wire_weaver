@@ -4,6 +4,10 @@ use ww_chorus::schedule::{LATE_START, Micros};
 use ww_chorus::time::Reading;
 use ww_link::can::FD_FRAME_LEN;
 
+#[cfg(not(feature = "slot-servo"))]
+use super::no_servo::Servo;
+#[cfg(feature = "slot-servo")]
+use super::servo::Servo;
 use super::{Filled, NoSlotCounts, Own, Schedule, Sending, SlotCounting};
 use crate::can::hold::{CanHold, TxFrame};
 use crate::time::Instant;
@@ -34,6 +38,9 @@ pub struct SlotStart {
     pub wake_ahead: Micros<u32>,
     /// The shortest time from the call of the driver to the start of the frame on an idle bus, or less. With more, the
     /// frame starts before its slot.
+    ///
+    /// With the feature `slot-servo` that is only the value to begin with, and 0 will do: the interrupt then measures the
+    /// time for each bus. It keeps this value on a bus whose driver gives it no timestamps.
     pub start_ahead: Micros<u32>,
 }
 
@@ -182,6 +189,7 @@ pub struct SlotInterrupt<
     due: Instant,
     lead: Micros<u32>,
     start: SlotStart,
+    servo: Servo,
     next: Option<Next>,
     /// The frame of `next`
     data: [u8; FD_FRAME_LEN],
@@ -192,6 +200,7 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
         const { assert!(T::WAIT_MAX.get() > 0, "a timer that can wait") };
         const { assert!(C::BUSES <= K::BUSES, "`EachSlot<BUSES>` for every bus") };
         const { assert!(C::BUSES <= u32::BITS as usize, "a bit for every bus") };
+        const { assert!(C::BUSES <= Servo::BUSES, "8 buses with `slot-servo`") };
         SlotInterrupt {
             schedule,
             can,
@@ -200,6 +209,7 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
             due: Instant::from_micros(0),
             lead: LEAD_DEFAULT,
             start: SlotStart::AT_SLOT,
+            servo: Servo::new(SlotStart::AT_SLOT),
             next: None,
             data: [0; FD_FRAME_LEN],
         }
@@ -234,6 +244,7 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
             "a frame starts after its interrupt came"
         );
         self.start = start;
+        self.servo = Servo::new(start);
         self
     }
 
@@ -251,8 +262,9 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
         };
         if let Some(next) = self.next.filter(is_due) {
             if waits {
-                self.timer
-                    .wait_until(before(next.at, self.start.start_ahead));
+                let from = before(next.at, self.servo.ahead::<C>(self.start));
+                self.servo.sends(next.n, from, now);
+                self.timer.wait_until(from);
             }
             self.send(&next);
             if let Some(cycle) = &mut self.cycle {
@@ -411,6 +423,8 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
 
     /// Fills the frame of own slot `n` and gives it to the driver, which doesn't send it yet.
     fn prepare(&mut self, n: usize, step: Step, now: Now<'_>) {
+        // the last slot is over, and the next one is some time away
+        self.servo.look(&mut self.can, self.start, self.schedule);
         // zeros behind the value go out too
         self.data = [0; FD_FRAME_LEN];
         let late = Micros::new(now.offset.saturating_sub(step.at));
@@ -437,7 +451,7 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
         if let Filled::Frame { id, len, .. } = filled
             && let Some(data) = self.data.get(..len)
         {
-            let mark = None;
+            let mark = Servo::mark::<C>(self.start, n);
             self.can.prepare_slot(TxFrame { id, data, mark });
             self.finish();
         }
@@ -457,7 +471,7 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
         let Some(data) = self.data.get(..len) else {
             return schedule.skip(|_, own| own == next.n);
         };
-        let mark = None;
+        let mark = Servo::mark::<C>(self.start, next.n);
         let in_time = after(next.at, LATE_START.get().into());
         let (timer, mut late) = (&mut self.timer, 0);
         // the time is read right after each request: what follows it delays no frame

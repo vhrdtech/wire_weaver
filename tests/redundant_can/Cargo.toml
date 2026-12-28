@@ -17,10 +17,10 @@ critical-section = { workspace = true, features = ["std"] }
 embassy-futures.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "sync", "time", "test-util"] }
 wire_weaver = { workspace = true, features = ["std"] }
-ww_can_sim = { workspace = true, features = ["ww_device"] }
+ww_can_sim = { workspace = true, features = ["slot-servo", "ww_device"] }
 ww_chorus = { workspace = true, features = ["std"] }
 ww_client_server = { workspace = true, features = ["std"] }
-ww_device = { workspace = true, features = ["chorus", "redundant", "schedule", "std"] }
+ww_device = { workspace = true, features = ["chorus", "redundant", "schedule", "slot-servo", "std"] }
 ww_framer.workspace = true
 ww_link.workspace = true
 ww_si.workspace = true

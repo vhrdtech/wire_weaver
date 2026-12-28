@@ -44,6 +44,7 @@
 
 ### Features
 
+- Feature `slot-servo`: the start offset of a schedule's slots sets itself on each bus by the controller's timestamps (CBUS-23).
 - `CanHold::request_slot` and `start_slot_on_each`, both with defaults: a driver starts a slot apart from its bookkeeping (CBUS-23).
 - `CanRx::has_urgent`: a stop or slot passes a frame that waits for another bus; the default is false (TR-49).
 - `SlotInterrupt::with_start`: the interrupt comes ahead of a slot and waits, so the frame starts on time (CBUS-23).

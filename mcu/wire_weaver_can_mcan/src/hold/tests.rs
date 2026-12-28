@@ -61,6 +61,8 @@ struct Fake {
     on_wire: Option<Request>,
     sent: Vec<u32>,
     has_changed: bool,
+    /// For each time that frames were taken back, whether they were dropped.
+    taken_back: Vec<bool>,
     /// Frames were cancelled, and the FIFO wasn't seen empty since.
     may_have_holes: Cell<bool>,
 }
@@ -78,6 +80,7 @@ impl Fake {
             on_wire: None,
             sent: Vec::new(),
             has_changed: false,
+            taken_back: Vec::new(),
             may_have_holes: Cell::new(false),
         }
     }
@@ -219,6 +222,10 @@ impl Controller for &mut Fake {
                 self.finish(request, Outcome::NotSent);
             }
         }
+    }
+
+    fn taken_back(&mut self, is_dropped: bool) {
+        self.taken_back.push(is_dropped);
     }
 
     fn read(&self, request: &Request, data: &mut [u8; DATA_LEN_MAX]) -> Option<(u32, usize)> {
@@ -680,6 +687,18 @@ fn a_value_that_is_too_old_is_dropped() {
     node.send_all();
     assert_eq!(node.can.sent, [B], "a request has no age");
     assert_eq!(node.held.hold.values_dropped().get(), 1);
+}
+
+/// The waits count only the frames that nobody sends any more.
+#[test]
+fn the_controller_learns_which_frames_come_back() {
+    let mut node = node(ANSWERS[0]);
+    assert!(node.try_send(A), "room");
+    node.hold();
+    node.release();
+    assert_eq!(node.can.taken_back, [false]);
+    node.change(|hold, fifo| drop_waiting(hold, fifo));
+    assert_eq!(node.can.taken_back, [false, true]);
 }
 
 #[test]

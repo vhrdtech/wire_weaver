@@ -16,6 +16,7 @@
 - `McanHeldTx` fails for a frame the controller can never send; `refused` counts those dropped in an interrupt (TR-51).
 - Feature `slot-timer`: `McanSlotTimer` runs a schedule's slots on a timer channel that the firmware chooses (CBUS-23).
 - `McanSlotTimer::new` panics when its clock is embassy-time with fewer than 1 000 000 ticks per second (CBUS-23).
+- `McanCan::tx_waits` no longer counts a frame that a hold takes back as never sent (TR-50).
 - Feature `hold`: `McanCan::split_held` holds waiting frames back for a schedule, on the STM32G0 and H7 (TR-51).
 - `McanHeldTx` sends a stop before the waiting frames; on the H7 `split_held_with_stop_buffer` uses a TX buffer (TR-53).
 - A `McanHold` with a `MaxAge` drops published values that waited too long, on one bus or several (TR-54).

@@ -30,6 +30,7 @@
 
 ### Features
 
+- `can::waits::TxWaits::taken_back`: a frame that goes back to the controller later isn't counted as never sent (TR-50).
 - `Schedule<4, EachSlot>` counts sent, late, empty, skipped, not sent and delayed frames of each slot: `Schedule::slot_stats` (CBUS-23).
 - `RedundantCan::with_slots`: slots go out on every bus with one identifier; a block marks no bus as stuck (CBUS-23).
 - `From` of `Sending` and `OwnSlotStats` for the types of `ww_chorus_api::SlotSchedule`, which a node's API shows (CBUS-23).

@@ -109,6 +109,12 @@ pub(crate) fn cancelled(instance: FdCanInstance) {
     with_waits(instance, TxWaits::cancelled);
 }
 
+/// Every waiting frame of the controller was cancelled, and is kept to be sent later.
+#[cfg(feature = "hold")]
+pub(crate) fn taken_back(instance: FdCanInstance) {
+    with_waits(instance, TxWaits::taken_back);
+}
+
 /// The controller went into config mode, which drops its waiting frames.
 pub(crate) fn dropped(instance: FdCanInstance) {
     with_waits(instance, TxWaits::dropped);
@@ -133,7 +139,9 @@ impl McanCan {
     /// After the last frame of a burst, a lost event or a cancelled frame shows from the second call on that finds the
     /// controller idle, 1 ms or more after the first.
     ///
-    /// With a hold, a frame that is taken back counts as cancelled, and starts again when it goes back to the controller.
+    /// With a hold, a frame that is taken back isn't counted, and starts again when it goes back to the controller. One
+    /// that the hold itself drops meanwhile isn't counted here: `McanHeldTx::values_dropped` and `CanHold::slots` have
+    /// numbers of their own.
     /// A stop in a TX buffer of its own isn't measured.
     pub fn tx_waits(&self, priority: Priority) -> Option<LevelWaits> {
         self.lock(|can| {

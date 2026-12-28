@@ -193,6 +193,7 @@ impl<R, const FRAMES: usize, const LEN: usize, A: Age, const STOP_BUFFER: bool>
         let mut fifo = Fifo {
             can,
             places: &mut self.places,
+            is_dropping: false,
         };
         fifo.places.start_step();
         fifo.cancel_again();
@@ -202,7 +203,7 @@ impl<R, const FRAMES: usize, const LEN: usize, A: Age, const STOP_BUFFER: bool>
         }
         // also at the first look after it came back: a frame could have got in just as the controller stopped
         if self.drops_at_bus_off && !(was_on_bus && self.is_on_bus) {
-            self.hold.drop_waiting(&mut fifo);
+            drop_waiting(&mut self.hold, &mut fifo);
         }
         let result = change(&mut self.hold, &mut self.numbers, &mut fifo);
         // it would be offered and refused again at each change
@@ -356,6 +357,16 @@ impl<R, const FRAMES: usize, const LEN: usize, A: Age, const STOP_BUFFER: bool>
     }
 }
 
+/// [Hold::drop_waiting]. The controller learns that these frames won't come back.
+fn drop_waiting<C: Controller, const FRAMES: usize, const LEN: usize, A: Age, const BUFFER: bool>(
+    hold: &mut Hold<FRAMES, LEN, A>,
+    fifo: &mut Fifo<'_, C, FRAMES, BUFFER>,
+) {
+    fifo.is_dropping = true;
+    hold.drop_waiting(fifo);
+    fifo.is_dropping = false;
+}
+
 /// Whether `is` gets true within `wait_max`. `now` counts whole ticks, so with a slow one it may take two of them.
 fn is_soon(
     wait_max: embassy_time::Duration,
@@ -456,9 +467,13 @@ impl Controller for Port<'_> {
         debug_assert!(is_own.is_ok(), "the requests are of this controller");
     }
 
-    fn taken_back(&mut self) {
-        #[cfg(feature = "tx-waits")]
-        waits::cancelled(self.driver.instance);
+    #[cfg(feature = "tx-waits")]
+    fn taken_back(&mut self, is_dropped: bool) {
+        if is_dropped {
+            waits::cancelled(self.driver.instance);
+        } else {
+            waits::taken_back(self.driver.instance);
+        }
     }
 
     fn read(&self, request: &TxRequest, data: &mut [u8; DATA_LEN_MAX]) -> Option<(u32, usize)> {
@@ -754,7 +769,7 @@ impl<const FRAMES: usize, const LEN: usize, A: HoldAge, const STOP_BUFFER: bool>
     ) -> Result<T, Error> {
         let configure = |can: &mut FdCan<ConfigMode>| {
             self.change(|hold, fifo| {
-                hold.drop_waiting(fifo);
+                drop_waiting(hold, fifo);
                 hold.readdress_stops(id);
             });
             f(can)
@@ -916,7 +931,7 @@ impl<const FRAMES: usize, const LEN: usize, A: HoldAge, const STOP_BUFFER: bool>
         match with_timeout(can.send_timeout, sent).await {
             Ok(result) => result,
             Err(_) => {
-                this.change(|hold, fifo| hold.drop_waiting(fifo));
+                this.change(|hold, fifo| drop_waiting(hold, fifo));
                 Err(Error::SendTimeout)
             }
         }
@@ -950,7 +965,7 @@ impl<const FRAMES: usize, const LEN: usize, A: HoldAge, const STOP_BUFFER: bool>
     }
 
     fn cancel_waiting(&mut self) {
-        self.change(|hold, fifo| hold.drop_waiting(fifo));
+        self.change(|hold, fifo| drop_waiting(hold, fifo));
     }
 
     /// Give it the waker of the task itself, see `McanRedundantTx`.

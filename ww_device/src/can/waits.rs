@@ -11,8 +11,8 @@
 //! 1. Before it queues a frame, it reports the events that wait ([TxWaits::started]), takes a marker
 //!    ([TxWaits::queued]) and puts it in the frame. When the controller refuses the frame, [TxWaits::refused].
 //! 2. In the interrupt, it reports each event ([TxWaits::started]) and passes the stamp it gets back on.
-//! 3. After it cancelled the waiting frames, [TxWaits::cancelled]. After a reset of the controller, which empties the
-//!    FIFO at once, [TxWaits::dropped].
+//! 3. After it cancelled the waiting frames, [TxWaits::cancelled], or [TxWaits::taken_back] when it sends them again
+//!    later. After a reset of the controller, which empties the FIFO at once, [TxWaits::dropped].
 //! 4. Before somebody reads the numbers of a controller without a waiting frame, [TxWaits::idle].
 
 use wire_weaver::prelude::{RefVec, UNib32};
@@ -201,7 +201,18 @@ struct Frame {
     id: u32,
     /// The mark the caller of `send` gave, for its stamp.
     mark: Option<u8>,
-    is_cancelled: bool,
+    without_event: WithoutEvent,
+}
+
+/// What it means when a frame gets no event.
+#[derive(Copy, Clone, PartialEq, Eq)]
+enum WithoutEvent {
+    /// The event was lost
+    Lost,
+    /// The frame was cancelled and never went out
+    NeverSent,
+    /// The frame was cancelled and is queued again as another one, which is counted
+    TakenBack,
 }
 
 /// The waits of one controller's frames by priority, and the frames in the controller now.
@@ -236,7 +247,7 @@ impl<const FRAMES: usize> TxWaits<FRAMES> {
             queued: Instant::from_micros(0),
             id: 0,
             mark: None,
-            is_cancelled: false,
+            without_event: WithoutEvent::Lost,
         };
         TxWaits {
             levels: [LevelWaits::NONE; PRIORITY_LEVELS],
@@ -262,7 +273,7 @@ impl<const FRAMES: usize> TxWaits<FRAMES> {
                 queued: now,
                 id,
                 mark,
-                is_cancelled: false,
+                without_event: WithoutEvent::Lost,
             };
         }
         self.len += 1;
@@ -305,10 +316,23 @@ impl<const FRAMES: usize> TxWaits<FRAMES> {
     /// comes: a frame counts as never sent once a later frame's event shows that it got none, or with
     /// [TxWaits::idle].
     pub fn cancelled(&mut self) {
+        self.cancel(WithoutEvent::NeverSent);
+    }
+
+    /// Every frame in the controller was cancelled, and goes back to it later with a [TxWaits::queued] of its own. One
+    /// that gets through all the same counts as started, the others aren't counted here.
+    pub fn taken_back(&mut self) {
+        self.cancel(WithoutEvent::TakenBack);
+    }
+
+    /// One that was cancelled before stays what it is.
+    fn cancel(&mut self, without_event: WithoutEvent) {
         for place in 0..self.len {
             let marker = self.oldest.wrapping_add(place);
-            if let Some(frame) = self.frames.get_mut(usize::from(marker) % FRAMES) {
-                frame.is_cancelled = true;
+            if let Some(frame) = self.frames.get_mut(usize::from(marker) % FRAMES)
+                && frame.without_event == WithoutEvent::Lost
+            {
+                frame.without_event = without_event;
             }
         }
     }
@@ -358,12 +382,14 @@ impl<const FRAMES: usize> TxWaits<FRAMES> {
             return;
         };
         let level = self.level(frame.id);
-        if frame.is_cancelled {
-            count(&mut level.never_sent);
-        } else {
-            count(&mut level.events_lost);
-            if frame.mark.is_some() {
-                count(&mut self.marks_lost);
+        match frame.without_event {
+            WithoutEvent::NeverSent => count(&mut level.never_sent),
+            WithoutEvent::TakenBack => {}
+            WithoutEvent::Lost => {
+                count(&mut level.events_lost);
+                if frame.mark.is_some() {
+                    count(&mut self.marks_lost);
+                }
             }
         }
     }

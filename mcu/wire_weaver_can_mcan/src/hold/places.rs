@@ -100,8 +100,8 @@ pub(super) trait Controller {
     fn cancel<'r>(&mut self, requests: impl Iterator<Item = &'r Self::Request>)
     where
         Self::Request: 'r;
-    /// All frames of the FIFO were taken back.
-    fn taken_back(&mut self) {}
+    /// All frames of the FIFO were taken back. They are sent again later, unless `is_dropped`.
+    fn taken_back(&mut self, _is_dropped: bool) {}
     /// Reads a frame back that was queued and not replaced yet: its identifier and the length of its data.
     fn read(
         &self,
@@ -220,6 +220,8 @@ impl<R, const FRAMES: usize> Places<R, FRAMES> {
 pub(super) struct Fifo<'a, C: Controller, const FRAMES: usize, const STOP_BUFFER: bool> {
     pub(super) can: Option<C>,
     pub(super) places: &'a mut Places<C::Request, FRAMES>,
+    /// The frames that are taken back now are dropped for good
+    pub(super) is_dropping: bool,
 }
 
 impl<C: Controller, const FRAMES: usize, const STOP_BUFFER: bool>
@@ -388,7 +390,7 @@ impl<C: Controller, const FRAMES: usize, const STOP_BUFFER: bool> TakeBack
             return;
         }
         can.cancel(requests);
-        can.taken_back();
+        can.taken_back(self.is_dropping);
         self.places.needs_empty = true;
         let mut data = [0; DATA_LEN_MAX];
         while let Some((at, entry)) = self.places.oldest() {

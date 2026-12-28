@@ -320,7 +320,7 @@ impl<R: Request, const FRAMES: usize, const LEN: usize, A: Age, const STOP_BUFFE
         frame: TxFrame<'_>,
     ) -> ((), IsFreed) {
         self.step(can, |hold, numbers, fifo| {
-            let prepare = |id| hold.prepare_slot(fifo, TxFrame { id, ..frame });
+            let mut prepare = |id| hold.prepare_slot(fifo, TxFrame { id, ..frame });
             match numbers {
                 Some(numbers) => numbers.number(frame.id, prepare),
                 None => prepare(frame.id),
@@ -331,7 +331,8 @@ impl<R: Request, const FRAMES: usize, const LEN: usize, A: Age, const STOP_BUFFE
     /// Starts the frame of [Self::prepare_slot], false when there is none. It comes at the time of the slot, so nothing is
     /// looked at before.
     fn start_slot<C: Controller<Request = R>>(&mut self, can: Option<C>) -> (bool, IsFreed) {
-        let mut fifo = Fifo::at_once(can, &mut self.places, self.is_on_bus);
+        let mut fifo =
+            Fifo::<_, FRAMES, STOP_BUFFER>::at_once(can, &mut self.places, self.is_on_bus);
         (self.hold.start_slot(&mut fifo), IsFreed(false))
     }
 

@@ -2,7 +2,7 @@
 
 This hardware test runs two boards as nodes on one CAN bus with a schedule. It measures when the slots go out, how long a stop takes to its function, and what happens to the ordinary frames meanwhile.
 
-Both boards run the whole path of a real node: the server of `ww_device`, Chorus with discovery and the time of the bus, `McanHold` with `MaxAge`, `McanSlotTimer` on TIM3, and a `StopReceiver`. The bus API is in `bus_api`. Its schedule gives each board two slots every 10 ms, one for an angle and one for a torque.
+Both boards run the whole path of a real node: the server of `ww_device`, Chorus with discovery and the time of the bus, `McanHold` with `MaxAge`, `McanSlotTimer` on TIM3, and a `StopReceiver`. The bus API is in `bus_api`. Its schedule gives each board two slots every 10 ms, one for an angle and one for a torque. The task that sets both values runs in an interrupt executor, above the server and below the interrupts of the CAN bus, as the control loop of a drive does.
 
 The values have 2 bytes, so the frame of a slot has 6 bytes. The API uses the role `Joint` of `tests/chorus_bus_api`, because a new role needs an id in the `ww_global` ledger.
 
@@ -84,4 +84,4 @@ A step of the shared time, for example after a reset of the B135B, makes single 
 
 ## Results
 
-It has not run yet.
+The first run was at 500 kbit/s and 2 Mbit/s with full load and stops. No frame was lost, repeated or reordered, and no bus-off came. Every slot was late: the own slots started 158 to 250 µs after their time on the B129A and 87 to 263 µs on the B135B. A stop took up to 555 µs to its function. The values were still set in the executor of the server then, which left 330 of 843 slots empty on the B129A.

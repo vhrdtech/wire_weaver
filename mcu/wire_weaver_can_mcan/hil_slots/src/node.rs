@@ -38,7 +38,7 @@ const LEVELS: usize = 3;
 const RECEIVED_MAX: usize = 16;
 /// How long the server waits for a message while the load is off.
 const IDLE: core::time::Duration = core::time::Duration::from_millis(1);
-/// How long before its slot a value is measured. The task may have to wait for the server.
+/// How long before its slot a value is measured. The task waits for the interrupts of the CAN bus at most.
 const LEAD: Micros<u32> = Micros::new(1_000);
 /// Room for the slots of this board. It has two.
 pub const OWN_SLOTS: usize = 4;
@@ -107,7 +107,7 @@ pub fn set_bus() {
 }
 
 /// Gives each slot a new value, shortly before it: angles count up from 0 and torques down from -1, so that a receiver
-/// tells them apart.
+/// tells them apart. In an executor of its own, or the server and its load would keep it waiting past the slot.
 #[embassy_executor::task]
 pub async fn measure() {
     for n in (0..=i16::MAX).cycle() {

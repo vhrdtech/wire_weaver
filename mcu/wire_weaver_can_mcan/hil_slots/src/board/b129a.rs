@@ -27,6 +27,8 @@ pub const SLOT_TIMER: Interrupt = Interrupt::TIM3_TIM4;
 pub const LINE_0: Interrupt = Interrupt::TIM16_FDCAN_IT0;
 pub const LINE_1: Interrupt = Interrupt::TIM17_FDCAN_IT1;
 pub const TIME_DRIVER: Interrupt = Interrupt::TIM2;
+/// Of the executor for the values. The bench doesn't use this SPI.
+pub const VALUES: Interrupt = Interrupt::SPI1;
 
 pub type Watchdog = IndependentWatchdog<'static, IWDG>;
 /// How long the tasks may stand still, µs.

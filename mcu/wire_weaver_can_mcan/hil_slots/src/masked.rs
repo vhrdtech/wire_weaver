@@ -35,12 +35,14 @@ pub enum Part {
     Release,
     /// The rest of the timer's interrupt: the clock, the counts, the value of a slot.
     Timer,
+    /// The task that gives the slots their values.
+    Values,
     /// All other interrupts.
     Others,
 }
 
 impl Part {
-    pub const ALL: [(Part, &str); 10] = [
+    pub const ALL: [(Part, &str); 11] = [
         (Part::Tasks, "tasks"),
         (Part::Stop, "stop"),
         (Part::Frames, "frames"),
@@ -50,6 +52,7 @@ impl Part {
         (Part::Close, "close"),
         (Part::Release, "release"),
         (Part::Timer, "timer"),
+        (Part::Values, "values"),
         (Part::Others, "others"),
     ];
 
@@ -67,6 +70,8 @@ impl Part {
             Part::Frames as u8
         } else if is(board::LINE_1) {
             Part::Stop as u8
+        } else if is(board::VALUES) {
+            Part::Values as u8
         } else {
             Part::Others as u8
         }

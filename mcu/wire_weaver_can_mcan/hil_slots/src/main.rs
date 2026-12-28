@@ -19,7 +19,7 @@ mod stats;
 mod stops;
 mod watch;
 
-use embassy_executor::Spawner;
+use embassy_executor::{InterruptExecutor, Spawner};
 use embassy_futures::yield_now;
 use embassy_stm32::interrupt;
 use embassy_stm32::interrupt::{InterruptExt, Priority};
@@ -27,8 +27,11 @@ use embassy_time::Timer;
 use rtt_target::rtt_init;
 use ww_link::can::CanNodeId;
 
-use board::{Hardware, LINE_0, LINE_1, SLOT_TIMER, TIME_DRIVER};
+use board::{Hardware, LINE_0, LINE_1, SLOT_TIMER, TIME_DRIVER, VALUES};
 use driver::{Line0Own, TimerOwn};
+
+/// Runs the task that measures the values, above the server and below the CAN bus, as the control loop of a drive.
+static ABOVE_THE_SERVER: InterruptExecutor = InterruptExecutor::new();
 
 #[embassy_executor::main]
 async fn main(spawner: Spawner) {
@@ -84,7 +87,10 @@ async fn main(spawner: Spawner) {
     watchdog.unleash();
     spawner.spawn(watch::run(parts.can, watchdog).expect("spawned once"));
     spawner.spawn(watch::each_second().expect("spawned once"));
-    spawner.spawn(node::measure().expect("spawned once"));
+    // the executor allows its interrupt itself, and wants the priority before
+    VALUES.set_priority(Priority::P3);
+    let above = ABOVE_THE_SERVER.start(VALUES);
+    above.spawn(node::measure().expect("spawned once"));
     spawner.spawn(stops::send(parts.stopper).expect("spawned once"));
     spawner.spawn(report::run(sources, before).expect("spawned once"));
     spawner.spawn(stay_awake().expect("spawned once"));
@@ -93,7 +99,8 @@ async fn main(spawner: Spawner) {
     node::serve(parts, own, run).await
 }
 
-/// A stop goes before everything, then the slots, the frames, and the time of the tasks.
+/// A stop goes before everything, then the slots, the frames, and the time of the tasks. The values share the priority of
+/// the time: a Cortex-M0+ has only four.
 fn unmask() {
     for (interrupt, priority) in [
         (LINE_1, Priority::P0),
@@ -115,7 +122,7 @@ async fn stay_awake() {
     }
 }
 
-/// The three handlers, on the vectors of the board.
+/// The handlers, on the vectors of the board.
 macro_rules! handlers {
     ($timer:ident, $line_0:ident, $line_1:ident) => {
         #[interrupt]
@@ -135,6 +142,13 @@ macro_rules! handlers {
             driver::on_line_1();
         }
     };
+}
+
+/// The vector of [VALUES], whose SPI isn't used.
+#[interrupt]
+fn SPI1() {
+    // SAFETY: only this handler calls it, and `start` is what allows the interrupt
+    unsafe { ABOVE_THE_SERVER.on_interrupt() }
 }
 
 #[cfg(feature = "b129a")]

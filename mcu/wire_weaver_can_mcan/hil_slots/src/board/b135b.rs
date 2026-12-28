@@ -30,6 +30,8 @@ pub const SLOT_TIMER: Interrupt = Interrupt::TIM3;
 pub const LINE_0: Interrupt = Interrupt::FDCAN1_IT0;
 pub const LINE_1: Interrupt = Interrupt::FDCAN1_IT1;
 pub const TIME_DRIVER: Interrupt = Interrupt::TIM8_BRK_TIM12;
+/// Of the executor for the values. The bench doesn't use this SPI.
+pub const VALUES: Interrupt = Interrupt::SPI1;
 
 pub type Watchdog = IndependentWatchdog<'static, IWDG1>;
 /// How long the tasks may stand still, µs. Short, because the relay may short the bus meanwhile.

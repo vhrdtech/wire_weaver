@@ -4,6 +4,7 @@
 
 ### Changed
 
+- Old and new nodes share a bus: no message changed. A node without the schedule may send during the slots (CBUS-23).
 - `RedundantCan` looks at its queues one bus at a time, also for `run`: shorter critical sections (TR-49).
 - `RedundantCan` locks its drivers for one bus at a time when it sends a stop: shorter critical sections (TR-53).
 - `CanHold::go_on_all`: a slot on several buses is prepared sooner, as no bus that is done is asked again (CBUS-23).

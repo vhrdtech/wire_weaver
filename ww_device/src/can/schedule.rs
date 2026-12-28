@@ -420,7 +420,8 @@ impl<const OWN: usize> Schedule<OWN> {
     /// cycle and not in its block. `now` is that clock now.
     pub(crate) fn sync_from(&self, now: Instant, at: Instant) -> Instant {
         let at = at.max(now);
-        let start = self.with(|state| (state.sending == Sending::Slots).then_some(state.cycle_start));
+        let start =
+            self.with(|state| (state.sending == Sending::Slots).then_some(state.cycle_start));
         let (Some(start), Some(reading)) = (start.flatten(), self.clock.read(now)) else {
             return at;
         };
@@ -513,7 +514,9 @@ impl<const OWN: usize> Schedule<OWN> {
     /// Wakes the task that waits for own slot `n`.
     fn ring(&self, n: usize) {
         let value = self.with(|state| Some(state.own.get(n)?.as_ref()?.value));
-        let value = value.flatten().and_then(|n| self.values.get(usize::from(n)));
+        let value = value
+            .flatten()
+            .and_then(|n| self.values.get(usize::from(n)));
         if let Some(value) = value {
             value.ring();
         }

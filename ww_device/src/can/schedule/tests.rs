@@ -3,9 +3,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::vec::Vec;
 
-use ww_chorus::schedule::{
-    BitRate, BitRates, Bytes, Plan, ResourceId, SlotItem,
-};
+use ww_chorus::schedule::{BitRate, BitRates, Bytes, Plan, ResourceId, SlotItem};
 use ww_chorus::time::{BusClock, Steer};
 use ww_chorus::ww_chorus_api::TimeQuality;
 use ww_client_server::ww_si::Ppb;
@@ -143,7 +141,8 @@ impl Rig {
         let clock: &'static SlotClock = Box::leak(Box::new(SlotClock::new()));
         let angle: &'static Slot<u16> = Box::leak(Box::new(Slot::new(SlotItem::new(&TABLE, 0))));
         let kept: &'static Slot<u16> = Box::leak(Box::new(Slot::new(SlotItem::new(&TABLE, 1))));
-        let values: &'static [&'static dyn SlotValue] = Box::leak(Box::new([angle as &dyn SlotValue, kept]));
+        let values: &'static [&'static dyn SlotValue] =
+            Box::leak(Box::new([angle as &dyn SlotValue, kept]));
         let schedule: &'static Schedule<2> =
             Box::leak(Box::new(Schedule::new(&TABLE, clock, values)));
         schedule.set_bus(RATES, FrameFormat::FdSwitched);
@@ -291,18 +290,12 @@ fn without_a_clock_the_values_are_ordinary_messages() {
     assert_eq!(messages(0), None);
     assert!(messages(1).is_some());
     assert!(messages(1).is_some(), "it is repeated");
-    assert!(matches!(
-        rig.schedule.ordinary(2, &mut out),
-        Ordinary::Over
-    ));
+    assert!(matches!(rig.schedule.ordinary(2, &mut out), Ordinary::Over));
     // with the time, a slot doesn't repeat what went out before
     rig.steer(2 * EVERY + 10, 0);
     rig.run(4 * EVERY - 10, 0);
     assert_eq!(rig.schedule.sending(), Sending::Slots);
-    assert!(matches!(
-        rig.schedule.ordinary(0, &mut out),
-        Ordinary::Over
-    ));
+    assert!(matches!(rig.schedule.ordinary(0, &mut out), Ordinary::Over));
     assert_eq!(counts(rig.schedule)[2], 1);
 }
 
@@ -368,14 +361,12 @@ fn a_node_with_more_slots_than_room_uses_none() {
     let clock: &'static SlotClock = Box::leak(Box::new(SlotClock::new()));
     let angle: &'static Slot<u16> = Box::leak(Box::new(Slot::new(SlotItem::new(&TABLE, 0))));
     let kept: &'static Slot<u16> = Box::leak(Box::new(Slot::new(SlotItem::new(&TABLE, 1))));
-    let values: &'static [&'static dyn SlotValue] = Box::leak(Box::new([angle as &dyn SlotValue, kept]));
+    let values: &'static [&'static dyn SlotValue] =
+        Box::leak(Box::new([angle as &dyn SlotValue, kept]));
     let schedule = Schedule::<1>::new(&TABLE, clock, values);
     schedule.set_ranks(|_| Some(1));
     assert_eq!(schedule.own_slots(), 1);
-    assert_eq!(
-        schedule.with(|state| state.facts.has_too_many),
-        Some(true)
-    );
+    assert_eq!(schedule.with(|state| state.facts.has_too_many), Some(true));
     schedule.set_ranks(|_| None);
     assert_eq!(schedule.own_slots(), 0);
 }
@@ -400,7 +391,10 @@ fn no_sync_is_queued_around_a_block() {
     assert_eq!(from(last + 1, 0), 2 * EVERY + close);
     // a sync of a later cycle
     assert_eq!(from(EVERY + close, 5 * EVERY + 3), 5 * EVERY + close);
-    assert_eq!(from(EVERY + close, 6 * EVERY - guard - 1), 6 * EVERY - guard - 1);
+    assert_eq!(
+        from(EVERY + close, 6 * EVERY - guard - 1),
+        6 * EVERY - guard - 1
+    );
 }
 
 #[test]

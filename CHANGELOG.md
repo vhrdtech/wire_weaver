@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- The start of CAN slots can set itself by the controller's timestamps (CBUS-23). See `ww_device`, `wire_weaver_can_mcan`.
 - A node on several CAN buses loses no frame when one receive queue is far behind (TR-49). See `ww_device`, `ww_link`.
 - `ww bus schedule` shows a bus's cycle and each node's slot counts (CBUS-23). See `wire_weaver_cli`, `ww_chorus_api`.
 - STM32G0 and H7 firmware holds CAN frames back for a schedule (TR-51, TR-53, TR-54). See `wire_weaver_can_mcan`.

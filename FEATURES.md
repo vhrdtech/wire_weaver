@@ -2107,8 +2107,9 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   cycle of the shared clock. `ww_can_schedule` (const table, checks, hash, `frame_time`), `Server::CHORUS_SCHEDULE`;
   tests there, `tests/chorus` (`table`), `wire_weaver_evolution` (`tests::bus`). `ww_device` (feature `schedule`) sends by
   the table from a timer interrupt, which prepares each frame a lead before its slot and can wait for the start
-  (`SlotInterrupt::with_start`), on one bus or on all buses of a
-  `RedundantCan` (`with_slots`), and counts what became of each slot (`Schedule::new_counting`); tests:
+  (`SlotInterrupt::with_start`), whose start offset can set itself by the controller's timestamps (feature `slot-servo`,
+  tests: `can::schedule::tests::servo`, `tests/redundant_can` (`schedule::servo`); not measured on boards), on one bus or
+  on all buses of a `RedundantCan` (`with_slots`), and counts what became of each slot (`Schedule::new_counting`); tests:
   `tests/redundant_can` (`schedule`), on the simulated bus with one to
   three buses. `wire_weaver_can_mcan::McanSlotTimer` is the timer on an STM32. `ww bus schedule`,
   `ww_chorus_api::SlotSchedule` and `ww bus budget` show the cycle, the counts and the load; tests:

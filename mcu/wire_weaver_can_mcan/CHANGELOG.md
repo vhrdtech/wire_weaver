@@ -5,6 +5,7 @@
 ### Breaking
 
 - `McanCan::split_held` panics when the TX elements of the message RAM layout are shorter than its frames (TR-51).
+- `McanHold` needs canzone's `prepare_transmit`: update canzone in the lock file of the firmware (CBUS-23).
 - Takes canzone 0.6.0; firmware that names canzone needs it too.
 - `McanCan::new` takes an `RxQueue`: a node that sends or runs a handler loses no received frames; declare one as a `static` (TR-45).
 - The driver crate is `canzone` 0.4, was `mcan`: firmware names it `canzone` in Cargo.toml and in paths.
@@ -12,6 +13,8 @@
 
 ### Features
 
+- `McanHeldTx` prepares a slot's frame ahead, so that one register write starts it at its time (CBUS-23).
+- Interrupts are masked for the copy of one frame at most, no longer for a whole FIFO (TR-51, TR-52).
 - `McanHeldTx::late_levels` counts how often the TX FIFO took over 10 µs to tell that it is empty (TR-51).
 - `McanHeldTx` fails for a frame the controller can never send; `refused` counts those dropped in an interrupt (TR-51).
 - Feature `slot-timer`: `McanSlotTimer` runs a schedule's slots on a timer channel that the firmware chooses (CBUS-23).

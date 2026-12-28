@@ -11,9 +11,25 @@
 //!   still isn't a millisecond later, the task restarts the controller ([Fifo::is_stuck]).
 //! - A cancelled frame has no outcome until the registers tell it, however long that takes. The cancellation is written
 //!   again at every change, so none goes out after a bus-off.
+//!
+//! # Between two critical sections
+//!
+//! Frames that were taken back are read one by one, each in a section of its own, and other interrupts run in between.
+//! What holds then:
+//!
+//! - Every frame that waited is cancelled, so none of them goes out except the one whose attempt runs.
+//! - No frame goes into the FIFO until each cancelled one was read, was sent or isn't wanted any more: a new one could take
+//!   its element. The buffer for the stop is none of them.
+//! - Any interrupt may go on with the next frame. The hold knows which one it is.
+//!
+//! # A frame prepared for its slot
+//!
+//! It is in the element at the put index without a request, so nothing keeps the element for it: the next frame that is
+//! queued takes it, and frames that are taken back may move the index. Both forget the prepared frame, and the hold
+//! prepares it again.
 
-use canzone::TxRequest;
-use ww_device::can::hold::{Outcome, Place, TakeBack, TxFrame};
+use canzone::{PreparedTx, TxRequest};
+use ww_device::can::hold::{Outcome, Place, TakeBack, Taken, TxFrame};
 
 use crate::Error;
 
@@ -36,6 +52,8 @@ pub(super) enum Queued<R> {
 pub(super) struct Refusals {
     /// Since the start
     count: u32,
+    /// Those of them that were stops
+    stops: u32,
     /// The last stop in this step
     stop: Option<Error>,
     /// The last other frame in this step, by its identifier
@@ -46,6 +64,7 @@ impl Refusals {
     const fn new() -> Self {
         Refusals {
             count: 0,
+            stops: 0,
             stop: None,
             frame: None,
         }
@@ -59,6 +78,7 @@ impl Refusals {
     fn add(&mut self, id: u32, error: Error) {
         self.count = self.count.saturating_add(1);
         if Self::is_stop(id) {
+            self.stops = self.stops.wrapping_add(1);
             self.stop = Some(error);
         } else {
             self.frame = Some((id, error));
@@ -79,15 +99,32 @@ impl Refusals {
         self.stop.is_some()
     }
 
+    /// Stops that were refused since the start, wrapping.
+    pub(super) const fn stops(&self) -> u32 {
+        self.stops
+    }
+
     pub(super) const fn count(&self) -> u32 {
         self.count
     }
 }
 
+/// Names one frame that was queued.
+pub(super) trait Request {
+    /// Names one that was only written, see [Controller::prepare].
+    type Prepared;
+}
+
+impl Request for TxRequest {
+    type Prepared = PreparedTx;
+}
+
+/// What the driver calls a frame that was written and not started.
+type Prepared<C> = <<C as Controller>::Request as Request>::Prepared;
+
 /// What [Fifo] needs of a controller that is not stopped.
-pub(super) trait Controller {
-    /// Names one frame that was queued.
-    type Request;
+pub(super) trait Controller: Sized {
+    type Request: Request;
 
     /// Neither bus-off nor on its way back from it.
     fn is_on_bus(&self) -> bool;
@@ -96,14 +133,22 @@ pub(super) trait Controller {
     fn transmit(&mut self, frame: TxFrame<'_>) -> Queued<Self::Request>;
     /// Puts a frame into the buffer for the stop.
     fn transmit_stop(&mut self, frame: TxFrame<'_>) -> Queued<Self::Request>;
+    /// Writes a frame into the FIFO without a request, `None` when it can't now.
+    fn prepare(&mut self, frame: TxFrame<'_>) -> Option<Prepared<Self>>;
+    /// Requests a prepared frame, `None` when its element was taken.
+    fn start(&mut self, prepared: Prepared<Self>) -> Option<Self::Request>;
+    /// Requests that haven't ended, in the FIFO and in the buffer for the stop.
+    fn pending(&self) -> usize;
+    /// Cancels every request that hasn't ended.
+    fn cancel_pending(&mut self);
     /// Cancels all `requests` at once. One on the wire ends its attempt.
     fn cancel<'r>(&mut self, requests: impl Iterator<Item = &'r Self::Request>)
     where
         Self::Request: 'r;
     /// All frames of the FIFO were taken back. They are sent again later, unless `is_dropped`.
     fn taken_back(&mut self, _is_dropped: bool) {}
-    /// Reads a frame back that was queued and not replaced yet: its identifier and the length of its data.
-    fn read(&self, request: &Self::Request, data: &mut [u8; DATA_LEN_MAX]) -> Option<(u32, usize)>;
+    /// Reads the data of a frame back that was queued and not replaced yet: its length, `None` when that isn't possible.
+    fn read(&self, request: &Self::Request, data: &mut [u8]) -> Option<usize>;
     /// Whether a frame ended, or the controller left the bus or came back, since the last call.
     fn take_changed(&mut self) -> bool;
     /// How a request ended, `None` while it is open. The controller may be stopped.
@@ -114,13 +159,18 @@ pub(super) trait Controller {
 struct Entry<R> {
     /// `None` for one that the controller refused
     request: Option<R>,
+    id: u32,
     mark: Option<u8>,
     /// Counts up with each frame, to tell the oldest one
     number: u32,
     /// Its outcome will be asked for
     is_watched: bool,
     is_cancelled: bool,
+    /// It was taken back, and its data is still wanted from the controller
+    is_unread: bool,
     outcome: Option<Outcome>,
+    /// The hold has the outcome
+    is_told: bool,
 }
 
 impl<R> Entry<R> {
@@ -139,10 +189,20 @@ impl<R> Entry<R> {
     }
 }
 
+/// A frame in the FIFO that nobody requested yet.
+struct Waiting<P> {
+    frame: P,
+    /// Free when it was prepared, and until another frame is queued
+    at: usize,
+    id: u32,
+    mark: Option<u8>,
+}
+
 /// The frames of one controller. `FRAMES` is that of the hold; the FIFO uses [Fifo::DEPTH](TakeBack::DEPTH) of them.
-pub(super) struct Places<R, const FRAMES: usize> {
+pub(super) struct Places<R: Request, const FRAMES: usize> {
     fifo: [Option<Entry<R>>; FRAMES],
     stop: Option<Entry<R>>,
+    prepared: Option<Waiting<R::Prepared>>,
     next_number: u32,
     /// Frames were taken back, and the FIFO wasn't seen empty since
     needs_empty: bool,
@@ -153,11 +213,12 @@ pub(super) struct Places<R, const FRAMES: usize> {
     pub(super) refusals: Refusals,
 }
 
-impl<R, const FRAMES: usize> Places<R, FRAMES> {
+impl<R: Request, const FRAMES: usize> Places<R, FRAMES> {
     pub(super) const fn new() -> Self {
         Places {
             fifo: [const { None }; FRAMES],
             stop: None,
+            prepared: None,
             next_number: 0,
             needs_empty: false,
             late_levels: 0,
@@ -167,7 +228,7 @@ impl<R, const FRAMES: usize> Places<R, FRAMES> {
     }
 
     /// A new step of the hold: what was refused before is told by now.
-    pub(super) fn start_step(&mut self) {
+    fn start_step(&mut self) {
         self.refusals.stop = None;
         self.refusals.frame = None;
         self.is_level_late = false;
@@ -181,7 +242,18 @@ impl<R, const FRAMES: usize> Places<R, FRAMES> {
     pub(super) fn clear(&mut self) {
         self.fifo = [const { None }; FRAMES];
         self.stop = None;
+        self.prepared = None;
         self.needs_empty = false;
+    }
+
+    /// Whether the FIFO still has to tell that it is empty, see [Fifo::is_stuck].
+    pub(super) const fn needs_empty(&self) -> bool {
+        self.needs_empty
+    }
+
+    /// Whether the data of a frame that was taken back is still in the FIFO, where a new frame could overwrite it.
+    fn has_unread(&self) -> bool {
+        self.fifo.iter().flatten().any(|entry| entry.is_unread)
     }
 
     /// Frames in the FIFO, with the one on the wire.
@@ -189,16 +261,25 @@ impl<R, const FRAMES: usize> Places<R, FRAMES> {
         self.fifo.iter().flatten().filter(|e| e.is_open()).count()
     }
 
-    fn entry(&mut self, frame: TxFrame<'_>, request: Option<R>, is_watched: bool) -> Entry<R> {
+    fn entry(
+        &mut self,
+        id: u32,
+        mark: Option<u8>,
+        request: Option<R>,
+        is_watched: bool,
+    ) -> Entry<R> {
         let number = self.next_number;
         self.next_number = number.wrapping_add(1);
         Entry {
             request,
-            mark: frame.mark,
+            id,
+            mark,
             number,
             is_watched,
             is_cancelled: false,
+            is_unread: false,
             outcome: None,
+            is_told: false,
         }
     }
 
@@ -218,9 +299,14 @@ pub(super) struct Fifo<'a, C: Controller, const FRAMES: usize, const STOP_BUFFER
     pub(super) places: &'a mut Places<C::Request, FRAMES>,
     /// The frames that are taken back now are dropped for good
     pub(super) is_dropping: bool,
+    /// Neither stopped nor bus-off when the step began. A frame queued just as the controller leaves the bus is one of
+    /// those that wait there.
+    is_on_bus: bool,
 }
 
-impl<C: Controller, const FRAMES: usize, const STOP_BUFFER: bool> Fifo<'_, C, FRAMES, STOP_BUFFER> {
+impl<'a, C: Controller, const FRAMES: usize, const STOP_BUFFER: bool>
+    Fifo<'a, C, FRAMES, STOP_BUFFER>
+{
     /// The [Place] of the buffer for the stop, behind those of the FIFO.
     const STOP: Place = {
         assert!(
@@ -231,12 +317,25 @@ impl<C: Controller, const FRAMES: usize, const STOP_BUFFER: bool> Fifo<'_, C, FR
         Place(FRAMES as u8)
     };
 
-    pub(super) fn is_on_bus(&self) -> bool {
-        self.can.as_ref().is_some_and(C::is_on_bus)
+    pub(super) const fn is_on_bus(&self) -> bool {
+        self.is_on_bus
+    }
+
+    /// Frames whose outcome isn't known, with one in the buffer for the stop.
+    fn open(&self) -> usize {
+        let stop = self.places.stop.as_ref().is_some_and(Entry::is_open);
+        self.places.open() + usize::from(stop)
     }
 
     /// Reads the outcomes that are known, and frees the places of frames that nobody asks about.
+    ///
+    /// An outcome takes 5 registers of the controller, and a register up to 40 cycles on an STM32H725. So they are read
+    /// only when fewer requests are pending than frames are open here: only this module queues frames.
     fn update(&mut self) {
+        let open = self.open();
+        if open == 0 || self.can.as_ref().is_some_and(|can| can.pending() == open) {
+            return;
+        }
         let places = self.places.fifo.iter_mut();
         for place in places.chain([&mut self.places.stop]) {
             let Some(entry) = place else {
@@ -249,8 +348,37 @@ impl<C: Controller, const FRAMES: usize, const STOP_BUFFER: bool> Fifo<'_, C, FR
         }
     }
 
+    /// The controller for one step of the hold: what ended before it is known then.
+    pub(super) fn new(can: Option<C>, places: &'a mut Places<C::Request, FRAMES>) -> Self {
+        places.start_step();
+        let is_on_bus = can.as_ref().is_some_and(C::is_on_bus);
+        let mut fifo = Fifo {
+            can,
+            places,
+            is_dropping: false,
+            is_on_bus,
+        };
+        fifo.cancel_again();
+        fifo
+    }
+
+    /// The controller for a frame that has to start at once: no look before it. `is_on_bus` is that of the last step. A
+    /// frame for a controller that left the bus since waits there, as every other, until the slots close.
+    pub(super) const fn at_once(
+        can: Option<C>,
+        places: &'a mut Places<C::Request, FRAMES>,
+        is_on_bus: bool,
+    ) -> Self {
+        Fifo {
+            can,
+            places,
+            is_dropping: false,
+            is_on_bus,
+        }
+    }
+
     /// Cancels the cancelled frames again that still have a request, so that no bus-off can bring one back.
-    pub(super) fn cancel_again(&mut self) {
+    fn cancel_again(&mut self) {
         self.update();
         let Some(can) = &mut self.can else {
             return;
@@ -286,9 +414,21 @@ impl<C: Controller, const FRAMES: usize, const STOP_BUFFER: bool> Fifo<'_, C, FR
         is_empty
     }
 
-    fn put(&mut self, frame: TxFrame<'_>, is_watched: bool) -> Option<Place> {
+    /// Whether the frame at `place` was cancelled, and its outcome isn't known.
+    fn is_cancelled(&self, place: Place) -> bool {
+        let entry = if place == Self::STOP {
+            self.places.stop.as_ref()
+        } else {
+            let entry = self.places.fifo.get(usize::from(place.0));
+            entry.and_then(Option::as_ref)
+        };
+        entry.is_some_and(|entry| entry.is_open() && entry.is_cancelled)
+    }
+
+    /// Where the next frame of the FIFO goes, `None` while it takes none.
+    fn room(&mut self) -> Option<usize> {
         self.update();
-        if !self.is_on_bus() {
+        if !self.is_on_bus() || self.places.has_unread() {
             return None;
         }
         let open = self.places.open();
@@ -303,16 +443,24 @@ impl<C: Controller, const FRAMES: usize, const STOP_BUFFER: bool> Fifo<'_, C, FR
             self.places.needs_empty = false;
         }
         let mut places = self.places.fifo.iter().take(Self::DEPTH);
-        let at = places.position(Option::is_none)?;
+        places.position(Option::is_none)
+    }
+
+    fn put(&mut self, frame: TxFrame<'_>, is_watched: bool) -> Option<Place> {
+        let at = self.room()?;
         let request = match self.can.as_mut()?.transmit(frame) {
-            Queued::Yes(request) => Some(request),
+            Queued::Yes(request) => {
+                // it took the element
+                self.places.prepared = None;
+                Some(request)
+            }
             Queued::Full => return None,
             Queued::Refused(error) => {
                 self.places.refusals.add(frame.id, error);
                 None
             }
         };
-        let entry = self.places.entry(frame, request, is_watched);
+        let entry = (self.places).entry(frame.id, frame.mark, request, is_watched);
         *self.places.fifo.get_mut(at)? = Some(entry);
         Some(Place(at as u8)) // below `FRAMES`, see `STOP`
     }
@@ -326,8 +474,7 @@ impl<C: Controller, const FRAMES: usize, const STOP_BUFFER: bool> TakeBack
 
     fn waiting(&mut self) -> usize {
         self.update();
-        let stop = self.places.stop.as_ref().is_some_and(Entry::is_open);
-        self.places.open() + usize::from(stop)
+        self.open()
     }
 
     const HAS_STOP_BUFFER: bool = STOP_BUFFER;
@@ -358,7 +505,8 @@ impl<C: Controller, const FRAMES: usize, const STOP_BUFFER: bool> TakeBack
                 None
             }
         };
-        self.places.stop = Some(self.places.entry(frame, request, true));
+        let stop = (self.places).entry(frame.id, frame.mark, request, true);
+        self.places.stop = Some(stop);
         Some(Self::STOP)
     }
 
@@ -374,7 +522,7 @@ impl<C: Controller, const FRAMES: usize, const STOP_BUFFER: bool> TakeBack
         }
     }
 
-    fn take_back(&mut self, mut taken: impl FnMut(Place, TxFrame<'_>)) {
+    fn take_back(&mut self, mut taken: impl FnMut(Place, Taken)) {
         self.update();
         // a controller on its way to the configuration mode loses its frames there
         let Some(can) = &mut self.can else {
@@ -386,40 +534,99 @@ impl<C: Controller, const FRAMES: usize, const STOP_BUFFER: bool> TakeBack
         if requests.peek().is_none() {
             return;
         }
-        can.cancel(requests);
+        if self.places.stop.is_none() {
+            // two registers instead of 5 for each frame; the frames that were cancelled before are so again
+            can.cancel_pending();
+        } else {
+            can.cancel(requests);
+        }
         can.taken_back(self.is_dropping);
         self.places.needs_empty = true;
-        let mut data = [0; DATA_LEN_MAX];
+        self.places.prepared = None;
         while let Some((at, entry)) = self.places.oldest() {
             entry.is_cancelled = true;
-            let request = entry.request.as_ref();
-            let Some((id, len)) = request.and_then(|request| can.read(request, &mut data)) else {
-                // not to happen: the element is written again only by a later frame
-                debug_assert!(false, "a frame that waits can be read back");
-                entry.is_watched = false;
-                continue;
-            };
             entry.is_watched = true;
-            let frame = TxFrame {
-                id,
-                data: data.get(..len).unwrap_or(&data),
-                mark: entry.mark,
-            };
-            taken(Place(at as u8), frame); // below `FRAMES`, see `STOP`
+            entry.is_unread = true;
+            let (id, mark) = (entry.id, entry.mark);
+            taken(Place(at as u8), Taken { id, mark }); // below `FRAMES`, see `STOP`
         }
     }
 
+    /// Also while the frame is on the wire. `None` while the controller is stopped too: its message RAM can't be read then.
+    fn read(&mut self, place: Place, data: &mut [u8]) -> Option<usize> {
+        let slot = self.places.fifo.get_mut(usize::from(place.0))?;
+        let entry = slot.as_mut().filter(|entry| entry.is_unread)?;
+        let read = |can: &C| can.read(entry.request.as_ref()?, data);
+        let len = self.can.as_ref().and_then(read);
+        debug_assert!(len.is_some(), "no other frame took its element");
+        self.forget(place);
+        len
+    }
+
+    fn forget(&mut self, place: Place) {
+        let Some(slot) = self.places.fifo.get_mut(usize::from(place.0)) else {
+            return;
+        };
+        if let Some(entry) = slot {
+            entry.is_unread = false;
+            if entry.is_told {
+                *slot = None;
+            }
+        }
+    }
+
+    /// Of a frame that wasn't cancelled, what the last [waiting](Self::waiting) or the start of the step saw.
     fn outcome(&mut self, place: Place) -> Option<Outcome> {
+        if self.is_cancelled(place) {
+            // it ends at once when it isn't on the wire
+            self.update();
+        }
         let slot = if place == Self::STOP {
             &mut self.places.stop
         } else {
             self.places.fifo.get_mut(usize::from(place.0))?
         };
-        let entry = slot.as_mut()?;
-        entry.refresh::<C>();
+        let entry = slot.as_mut().filter(|entry| !entry.is_told)?;
         let outcome = entry.outcome?;
-        *slot = None;
+        entry.is_told = true;
+        // nobody reads one that was sent
+        if outcome == Outcome::Sent || !entry.is_unread {
+            *slot = None;
+        }
         Some(outcome)
+    }
+
+    /// One that the controller refuses isn't counted here, but by [queue_watched](Self::queue_watched) in its slot.
+    fn prepare(&mut self, frame: TxFrame<'_>) -> bool {
+        self.places.prepared = None;
+        let Some(at) = self.room() else {
+            return false;
+        };
+        let prepared = self.can.as_mut().and_then(|can| can.prepare(frame));
+        self.places.prepared = prepared.map(|written| Waiting {
+            frame: written,
+            at,
+            id: frame.id,
+            mark: frame.mark,
+        });
+        self.is_prepared()
+    }
+
+    /// The first access to the controller is the request.
+    fn start(&mut self) -> Option<Place> {
+        let prepared = self.places.prepared.take()?;
+        // one FIFO frame at a time beside the buffer, see `room`
+        if !self.is_on_bus || STOP_BUFFER && self.places.open() > 0 {
+            return None;
+        }
+        let request = self.can.as_mut()?.start(prepared.frame)?;
+        let entry = (self.places).entry(prepared.id, prepared.mark, Some(request), true);
+        *self.places.fifo.get_mut(prepared.at)? = Some(entry);
+        Some(Place(prepared.at as u8)) // below `FRAMES`, see `STOP`
+    }
+
+    fn is_prepared(&self) -> bool {
+        self.places.prepared.is_some()
     }
 }
 

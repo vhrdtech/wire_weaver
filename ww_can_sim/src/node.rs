@@ -276,6 +276,12 @@ impl Node {
         })
     }
 
+    /// Whether a TX mailbox is free.
+    #[cfg(feature = "ww_device")]
+    pub(crate) fn has_room(&self) -> bool {
+        !self.with(|controller| controller.is_full())
+    }
+
     /// [Self::try_send] or [Self::try_send_marked], and the controller keeps what becomes of the frame. Returns its
     /// mailbox, which stays taken until [Self::outcome] told that.
     ///

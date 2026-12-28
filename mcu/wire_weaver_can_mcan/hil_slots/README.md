@@ -2,7 +2,7 @@
 
 This hardware test runs two boards as nodes on one CAN bus with a schedule. It measures when the slots go out, how long a stop takes to its function, and what happens to the ordinary frames meanwhile.
 
-Both boards run the whole path of a real node: the server of `ww_device`, Chorus with discovery and the time of the bus, `McanHold` with `MaxAge`, `McanSlotTimer` on TIM3, and a `StopReceiver`. The bus API is in `bus_api`. Its schedule gives each board two slots every 10 ms, one for an angle and one for a torque.
+Both boards run the whole path of a real node: the server of `ww_device`, Chorus with discovery and the time of the bus, `McanHold` with `MaxAge`, `McanSlotTimer` on TIM3, and a `StopReceiver`. The bus API is in `bus_api`. Its schedule gives each board two slots every 10 ms, one for an angle and one for a torque. The task that sets both values runs in an interrupt executor, above the server and below the interrupts of the CAN bus, as the control loop of a drive does.
 
 The values have 2 bytes, so the frame of a slot has 6 bytes. The API uses the role `Joint` of `tests/chorus_bus_api`, because a new role needs an id in the `ww_global` ledger.
 
@@ -57,8 +57,8 @@ The firmware makes a short on command only. The pulse that opens the relay start
 ## What is measured
 
 - **Slots:** the start of each frame on the wire against the table, in the shared time of the bus. The own frames have the stamps of the TX event FIFO, those of the other board the receive stamps. The histogram has steps of 5 µs.
-- **Timer to TXBAR:** from the match of TIM3 to the return of the driver, which writes `TXBAR` shortly before. The STM32H725 counts with `CYCCNT`. The STM32G0B1 has no such counter, so SysTick counts there at the clock of the CPU. Wake-ups that the timer raises by software are counted apart.
-- **Critical sections:** the longest one of each part of the firmware, measured in the implementation of `critical-section`. The part `frames` is the interrupt that empties the RX FIFO. Code that masks the interrupts without that crate isn't seen.
+- **Timer to TXBAR:** from the match of TIM3 to the return of the driver, which writes `TXBAR` shortly before. The frame is in the controller by then, unless its preparation came late. The STM32H725 counts with `CYCCNT`. The STM32G0B1 has no such counter, so SysTick counts there at the clock of the CPU. Wake-ups that the timer raises by software are counted apart.
+- **Critical sections:** the longest one of each part of the firmware, measured in the implementation of `critical-section`. The part `frames` is the interrupt that empties the RX FIFO, and `move` takes one held frame out of the controller or gives it back. No section should copy more than one frame. Code that masks the interrupts without that crate isn't seen.
 - **Stop to function:** from the start of the stop's frame to the first line of the function, so it contains the frame itself. The start of the output names the typical length of that frame. Each board sends a stop every 100 ms, each time at another moment of the cycle.
 - **Bus-off:** the number, each change of how the values go out with its cause, gaps of more than 15 ms between the own slots, and on the B135B the time from the pulse that opens the relay to the next slot.
 - **Ordinary frames:** each has a number. The receiver counts missing, repeated, and reordered ones.
@@ -84,4 +84,4 @@ A step of the shared time, for example after a reset of the B135B, makes single 
 
 ## Results
 
-It has not run yet.
+The first run was at 500 kbit/s and 2 Mbit/s with full load and stops. No frame was lost, repeated or reordered, and no bus-off came. Every slot was late: the own slots started 158 to 250 µs after their time on the B129A and 87 to 263 µs on the B135B. A stop took up to 555 µs to its function. The values were still set in the executor of the server then, which left 330 of 843 slots empty on the B129A.

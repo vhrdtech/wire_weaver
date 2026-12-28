@@ -35,8 +35,6 @@ pub const REPEAT_WINDOW: Duration = Duration::from_millis(50);
 
 /// The priority in an identifier. All bits are 0 at the highest one.
 const PRIORITY_BITS: u32 = 0b111 << 26;
-/// The most elements an RX FIFO has, 3 on the G0 and up to 64 on the H7.
-const FIFO_LEN_MAX: usize = 64;
 /// Stops remembered at once. When more come within [REPEAT_WINDOW], the repeat of an old one calls the function again.
 const REMEMBERED: usize = 4;
 
@@ -125,7 +123,7 @@ impl StopReceiver {
         mut forward: impl FnMut(&RxFrameHeader, &[u8]),
     ) -> Result<(), canzone::Error> {
         let mut data = [0; received::DATA_LEN_MAX];
-        for _ in 0..FIFO_LEN_MAX {
+        for _ in 0..received::FIFO_LEN_MAX {
             let Some((header, len)) = take(&mut data)? else {
                 break;
             };
@@ -486,7 +484,7 @@ mod tests {
         let endless = |_: &mut [u8]| Ok(Some((stop(0), 0)));
         let drained = receiver.drain(ONE, endless, || at(0), |_, _| forwarded += 1);
         assert!(drained.is_ok());
-        assert_eq!(forwarded, FIFO_LEN_MAX);
+        assert_eq!(forwarded, received::FIFO_LEN_MAX);
         assert_eq!(calls().len(), 1);
     }
 

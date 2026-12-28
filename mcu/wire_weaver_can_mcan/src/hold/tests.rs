@@ -12,6 +12,7 @@ use std::vec::Vec;
 use ww_device::Clock;
 
 use super::*;
+use ww_device::can::hold::TakeBack;
 
 const FRAMES: usize = 6;
 const LEN: usize = 8;
@@ -29,9 +30,17 @@ struct Element {
     data: Vec<u8>,
     outcome: Cell<Option<Outcome>>,
     is_cancelled: Cell<bool>,
+    /// How often its registers were read.
+    reads: Cell<u32>,
+    /// A later frame may be in its place.
+    is_overwritten: Cell<bool>,
 }
 
-type Request = Rc<Element>;
+type Written = Rc<Element>;
+
+impl Request for Written {
+    type Prepared = Written;
+}
 
 /// What the manuals leave open.
 #[derive(Copy, Clone, Debug)]
@@ -56,15 +65,23 @@ struct Fake {
     is_level_late: bool,
     /// The controller can't send the frames that come.
     refuses: bool,
-    fifo: Vec<Request>,
-    stop: Option<Request>,
-    on_wire: Option<Request>,
+    fifo: Vec<Written>,
+    stop: Option<Written>,
+    on_wire: Option<Written>,
     sent: Vec<u32>,
+    /// In the element at the put index, not requested.
+    prepared: Option<Written>,
+    /// Frames that left the FIFO, whose elements may still be read.
+    ended: Vec<Written>,
+    /// Copies of a frame, in or out.
+    copies: Cell<u32>,
     has_changed: bool,
     /// For each time that frames were taken back, whether they were dropped.
     taken_back: Vec<bool>,
     /// Frames were cancelled, and the FIFO wasn't seen empty since.
     may_have_holes: Cell<bool>,
+    /// A change wasn't taken yet at the last look.
+    is_change_open: Cell<bool>,
 }
 
 impl Fake {
@@ -79,26 +96,49 @@ impl Fake {
             stop: None,
             on_wire: None,
             sent: Vec::new(),
+            prepared: None,
+            ended: Vec::new(),
+            copies: Cell::new(0),
             has_changed: false,
             taken_back: Vec::new(),
             may_have_holes: Cell::new(false),
+            is_change_open: Cell::new(false),
         }
     }
 
-    fn element(frame: TxFrame<'_>) -> Request {
+    fn element(frame: TxFrame<'_>) -> Written {
         Rc::new(Element {
             id: frame.id,
             data: frame.data.to_vec(),
             outcome: Cell::new(None),
             is_cancelled: Cell::new(false),
+            reads: Cell::new(0),
+            is_overwritten: Cell::new(false),
         })
     }
 
-    fn finish(&mut self, element: &Request, outcome: Outcome) {
+    fn finish(&mut self, element: &Written, outcome: Outcome) {
         element.outcome.set(Some(outcome));
         self.fifo.retain(|other| !Rc::ptr_eq(other, element));
+        self.ended.push(element.clone());
         self.stop.take_if(|other| Rc::ptr_eq(other, element));
         self.has_changed = true;
+    }
+
+    /// Writes the element at the put index, over whatever was there.
+    fn write(&mut self, frame: TxFrame<'_>) -> Option<Written> {
+        assert!(!self.may_have_holes.get(), "the FIFO may have holes");
+        assert!(!self.is_off, "a frame for a controller off the bus");
+        let room = if self.has_stop_buffer { 1 } else { ROOM };
+        if self.fifo.len() >= room {
+            return None;
+        }
+        for old in self.ended.drain(..) {
+            old.is_overwritten.set(true);
+        }
+        self.copies.set(self.copies.get() + 1);
+        self.prepared = None;
+        Some(Fake::element(frame))
     }
 
     /// The next frame goes on the wire: that in the buffer first, as a stop has the lowest identifier.
@@ -123,7 +163,14 @@ impl Fake {
         }
     }
 
-    fn cancelled(&self) -> Vec<Request> {
+    /// The frames that may still go out.
+    fn pending_ids(&self) -> Vec<u32> {
+        let waiting = self.stop.iter().chain(&self.fifo);
+        let open = waiting.filter(|e| !e.is_cancelled.get());
+        open.map(|e| e.id).collect()
+    }
+
+    fn cancelled(&self) -> Vec<Written> {
         let waiting = self.stop.iter().chain(&self.fifo);
         waiting.filter(|e| e.is_cancelled.get()).cloned().collect()
     }
@@ -160,9 +207,10 @@ impl Fake {
 }
 
 impl Controller for &mut Fake {
-    type Request = Request;
+    type Request = Written;
 
     fn is_on_bus(&self) -> bool {
+        self.is_change_open.set(self.has_changed);
         !self.is_off
     }
 
@@ -174,26 +222,36 @@ impl Controller for &mut Fake {
         is_empty
     }
 
-    fn transmit(&mut self, frame: TxFrame<'_>) -> Queued<Request> {
-        assert!(!self.may_have_holes.get(), "the FIFO may have holes");
-        assert!(!self.is_off, "a frame for a controller off the bus");
+    fn transmit(&mut self, frame: TxFrame<'_>) -> Queued<Written> {
         if self.refuses {
             return Queued::Refused(REFUSED);
         }
-        let room = if self.has_stop_buffer { 1 } else { ROOM };
-        if self.fifo.len() >= room {
+        let Some(element) = self.write(frame) else {
             return Queued::Full;
-        }
+        };
         assert!(
             self.stop.is_none() || self.fifo.is_empty(),
             "ES0491 2.22.2: one FIFO element beside the buffer"
         );
-        let element = Fake::element(frame);
         self.fifo.push(element.clone());
         Queued::Yes(element)
     }
 
-    fn transmit_stop(&mut self, frame: TxFrame<'_>) -> Queued<Request> {
+    fn prepare(&mut self, frame: TxFrame<'_>) -> Option<Written> {
+        if self.refuses {
+            return None;
+        }
+        self.prepared = self.write(frame);
+        self.prepared.clone()
+    }
+
+    fn start(&mut self, prepared: Written) -> Option<Written> {
+        let element = (self.prepared).take_if(|other| Rc::ptr_eq(other, &prepared))?;
+        self.fifo.push(element.clone());
+        Some(element)
+    }
+
+    fn transmit_stop(&mut self, frame: TxFrame<'_>) -> Queued<Written> {
         assert!(self.has_stop_buffer, "a buffer for the stop");
         assert!(self.stop.is_none(), "the buffer is free");
         assert!(
@@ -208,7 +266,16 @@ impl Controller for &mut Fake {
         Queued::Yes(element)
     }
 
-    fn cancel<'r>(&mut self, requests: impl Iterator<Item = &'r Request>) {
+    fn pending(&self) -> usize {
+        self.stop.iter().chain(&self.fifo).count()
+    }
+
+    fn cancel_pending(&mut self) {
+        let waiting: Vec<_> = self.stop.iter().chain(&self.fifo).cloned().collect();
+        self.cancel(waiting.iter());
+    }
+
+    fn cancel<'r>(&mut self, requests: impl Iterator<Item = &'r Written>) {
         for request in requests {
             if request.outcome.get().is_some() {
                 continue;
@@ -228,17 +295,23 @@ impl Controller for &mut Fake {
         self.taken_back.push(is_dropped);
     }
 
-    fn read(&self, request: &Request, data: &mut [u8; DATA_LEN_MAX]) -> Option<(u32, usize)> {
+    fn read(&self, request: &Written, data: &mut [u8]) -> Option<usize> {
+        assert!(
+            !request.is_overwritten.get(),
+            "a later frame took its place"
+        );
+        self.copies.set(self.copies.get() + 1);
         let len = request.data.len();
         data.get_mut(..len)?.copy_from_slice(&request.data);
-        Some((request.id, len))
+        Some(len)
     }
 
     fn take_changed(&mut self) -> bool {
         core::mem::take(&mut self.has_changed)
     }
 
-    fn outcome(request: &Request) -> Option<Outcome> {
+    fn outcome(request: &Written) -> Option<Outcome> {
+        request.reads.set(request.reads.get() + 1);
         request.outcome.get()
     }
 }
@@ -259,7 +332,7 @@ impl Clock for TestClock {
 
 /// A controller with its hold.
 struct Node<A: Age = NoAge, const STOP_BUFFER: bool = false> {
-    held: Held<Request, FRAMES, LEN, A, STOP_BUFFER>,
+    held: Held<Written, FRAMES, LEN, A, STOP_BUFFER>,
     can: Fake,
 }
 
@@ -275,6 +348,7 @@ impl<A: Age, const STOP_BUFFER: bool> Node<A, STOP_BUFFER> {
         // the data tells which frame it was
         let data = id.to_le_bytes();
         let frame = frame(id, &data);
+        self.go_on();
         self.held.try_send(Some(&mut self.can), frame).0
     }
 
@@ -293,30 +367,65 @@ impl<A: Age, const STOP_BUFFER: bool> Node<A, STOP_BUFFER> {
         self.held.step(can, |hold, _, fifo| change(hold, fifo)).0
     }
 
+    /// One move, as one critical section has it.
+    fn move_one(&mut self) -> bool {
+        let before = self.can.copies.get();
+        let (is_moved, _) = self.held.go_on(Some(&mut self.can));
+        assert!(
+            self.can.copies.get() - before <= 1,
+            "one frame in a section"
+        );
+        is_moved
+    }
+
+    fn go_on(&mut self) {
+        let moves = (0..4 * FRAMES).take_while(|_| self.move_one()).count();
+        assert!(moves < 4 * FRAMES, "it comes to an end");
+    }
+
     fn hold(&mut self) {
         self.change(|hold, fifo| hold.hold(fifo));
+        self.go_on();
     }
 
     fn release(&mut self) {
         self.change(|hold, fifo| hold.release(fifo));
+        self.go_on();
+    }
+
+    fn prepare_slot(&mut self) {
+        let id = id(6, 0);
+        self.held
+            .prepare_slot(Some(&mut self.can), frame(id, &id.to_le_bytes()));
+        self.go_on();
+    }
+
+    /// Whether a frame was prepared.
+    fn start_slot(&mut self) -> bool {
+        self.held.start_slot(Some(&mut self.can)).0
     }
 
     fn send_slot(&mut self) {
         let id = id(6, 0);
         self.held
             .send_slot(Some(&mut self.can), frame(id, &id.to_le_bytes()));
+        self.go_on();
     }
 
     fn send_stop(&mut self) -> bool {
         let id = id(7, 0);
         let data = id.to_le_bytes();
         let frame = frame(id, &data);
-        self.held.send_stop(Some(&mut self.can), frame).0
+        let refused = self.held.places.refusals.stops();
+        let (is_kept, _) = self.held.send_stop(Some(&mut self.can), frame);
+        self.go_on();
+        is_kept && self.held.places.refusals.stops() == refused
     }
 
     /// The interrupt of the controller.
     fn on_change(&mut self) {
         self.held.on_change(Some(&mut self.can));
+        self.go_on();
     }
 
     /// The frame on the wire is acknowledged, and the interrupt comes.
@@ -338,6 +447,7 @@ impl<A: Age, const STOP_BUFFER: bool> Node<A, STOP_BUFFER> {
     /// Through the configuration mode, as the driver does it.
     fn reset(&mut self) {
         self.held.on_change(None::<&mut Fake>);
+        while self.held.save(&mut self.can).0 {}
         self.can.reset();
         self.held.forget(None::<&mut Fake>);
         self.on_change();
@@ -424,7 +534,11 @@ fn a_fifo_that_stays_full_restarts_the_controller() {
     node.hold();
     node.can.is_level_late = true;
     node.release();
-    let look = |node: &mut Node, at| node.held.stuck(Some(&mut node.can), at).0;
+    let look = |node: &mut Node, at| {
+        let (stuck, _) = node.held.stuck(Some(&mut node.can), at);
+        node.go_on();
+        stuck
+    };
     let end = start + STUCK_MAX;
     assert_eq!(look(&mut node, start), Stuck::LookAt(end));
     assert_eq!(look(&mut node, start), Stuck::LookAt(end));
@@ -447,6 +561,7 @@ fn a_look_queues_what_waited_for_an_empty_fifo() {
     node.can.is_level_late = false;
     let (stuck, _) = node.held.stuck(Some(&mut node.can), start + STUCK_MAX);
     assert_eq!(stuck, Stuck::No);
+    node.go_on();
     assert_eq!(node.held.restarts, 0);
     node.send_all();
     assert_eq!(node.can.sent, [A]);
@@ -676,15 +791,14 @@ fn a_value_that_is_too_old_is_dropped() {
     assert!(node.try_send(A), "room");
     node.held.hold.next_is_value(false);
     assert!(node.try_send(B), "room");
-    let ((next, is_earlier), _) = node.held.drop_old(Some(&mut node.can));
+    let (next, is_earlier) = node.held.next_old();
     assert_eq!(next, Some(Instant::from_micros(100)));
     assert!(is_earlier, "nobody looks yet");
     node.held.looks_at = next;
-    let ((_, is_earlier), _) = node.held.drop_old(Some(&mut node.can));
-    assert!(!is_earlier, "the receive half knows");
+    assert!(!node.held.next_old().1, "the receive half knows");
     clock.0.set(100);
-    let ((next, _), _) = node.held.drop_old(Some(&mut node.can));
-    assert_eq!(next, None, "no value is left");
+    node.go_on();
+    assert_eq!(node.held.next_old().0, None, "no value is left");
     node.send_all();
     assert_eq!(node.can.sent, [B], "a request has no age");
     assert_eq!(node.held.hold.values_dropped().get(), 1);
@@ -747,7 +861,7 @@ fn a_frame_dropped_for_the_slots_keeps_nobody_waiting() {
     assert!(node.try_send(A), "room");
     assert!(!node.held.is_empty(Some(&mut node.can)).0, "it waits");
     node.hold();
-    node.change(|hold, fifo| hold.drop_held(fifo, |frame| frame.id == A));
+    while node.change(|hold, fifo| hold.drop_held(fifo, |frame| frame.id == A)) {}
     node.release();
     assert_eq!(node.state().waiting, 1, "it wasn't sent");
     assert!(node.held.is_empty(Some(&mut node.can)).0, "nothing is left");
@@ -786,4 +900,147 @@ fn only_lengths_of_a_frame_are_taken() {
     assert!(is_frame_len(fd, 12));
     assert!(!is_frame_len(fd, 13));
     assert!(is_frame_len(fd, 64));
+}
+
+/// Each outcome takes 5 registers, which made up most of a critical section.
+#[test]
+fn a_frame_that_waits_costs_no_look_at_its_outcome() {
+    let mut node = node(ANSWERS[0]);
+    assert!([A, B, C].iter().all(|id| node.try_send(*id)), "room");
+    node.can.start();
+    let waiting = node.can.fifo.clone();
+    for _ in 0..5 {
+        assert_eq!(node.state().waiting, 3);
+        node.on_change();
+    }
+    assert!(waiting.iter().all(|frame| frame.reads.get() == 0));
+    node.end();
+    assert_eq!(node.state().waiting, 2, "one was sent");
+    let reads: Vec<_> = waiting.iter().map(|frame| frame.reads.get()).collect();
+    assert_eq!(reads, [1, 1, 1], "all of them at the change, once");
+}
+
+/// Else a change between the look and the flag would be seen by nobody.
+#[test]
+fn the_flag_of_a_change_is_taken_before_the_look() {
+    let mut node = node(ANSWERS[0]);
+    assert!([A, B].iter().all(|id| node.try_send(*id)), "room");
+    node.can.start();
+    node.can.end(true);
+    assert_eq!(node.state().waiting, 1, "seen without the interrupt");
+    assert!(node.can.is_change_open.get(), "the interrupt is to come");
+    node.on_change();
+    assert!(!node.can.is_change_open.get(), "taken before the look");
+}
+
+/// A stop that comes in between waits for one of them.
+#[test]
+fn a_critical_section_copies_one_frame() {
+    let mut node = node(ANSWERS[0]);
+    assert!([A, B, C].iter().all(|id| node.try_send(*id)), "room");
+    node.can.copies.set(0);
+    node.change(|hold, fifo| hold.hold(fifo));
+    assert_eq!(node.can.copies.get(), 0, "they are cancelled, not read");
+    assert!(
+        node.can.pending_ids().is_empty(),
+        "none goes out from here on"
+    );
+    for copies in 1..=3 {
+        assert!(node.move_one(), "a frame is left");
+        assert_eq!(node.can.copies.get(), copies);
+    }
+    assert!(!node.move_one(), "all are kept");
+    node.change(|hold, fifo| hold.release(fifo));
+    assert_eq!(node.can.copies.get(), 3, "the release copies none");
+    node.go_on();
+    assert_eq!(node.can.copies.get(), 6);
+    node.send_all();
+    assert_eq!(node.can.sent, [A, B, C]);
+}
+
+/// The interrupt of a stop between two moves of another one.
+#[test]
+fn a_stop_between_two_moves_loses_no_frame() {
+    for moves in 0..=3 {
+        let mut node = node(ANSWERS[0]);
+        assert!([A, B, C].iter().all(|id| node.try_send(*id)), "room");
+        node.change(|hold, fifo| hold.hold(fifo));
+        for _ in 0..moves {
+            assert!(node.move_one(), "a frame is left");
+        }
+        assert!(node.send_stop(), "kept");
+        node.release();
+        node.send_all();
+        assert_eq!(node.can.sent, [id(7, 0), A, B, C], "after {moves} moves");
+    }
+}
+
+/// One that is on the wire then has no outcome yet, and is read all the same.
+#[test]
+fn the_configuration_mode_loses_no_frame_that_was_taken_back() {
+    let mut node = node(ANSWERS[0]);
+    assert!([A, B].iter().all(|id| node.try_send(*id)), "room");
+    node.can.start();
+    node.change(|hold, fifo| hold.hold(fifo));
+    node.reset();
+    node.release();
+    node.send_all();
+    assert_eq!(node.can.sent, [A, B]);
+}
+
+#[test]
+fn a_prepared_slot_starts_without_a_copy() {
+    let mut node = node(ANSWERS[0]);
+    assert!(node.try_send(A), "room");
+    node.hold();
+    node.prepare_slot();
+    assert!(!node.can.start(), "nothing goes out before its slot");
+    let copies = node.can.copies.get();
+    assert!(node.start_slot(), "it was prepared");
+    assert_eq!(node.can.copies.get(), copies, "it is there already");
+    node.can.start();
+    node.end();
+    node.release();
+    node.send_all();
+    assert_eq!(node.can.sent, [id(6, 0), A]);
+    let slots = node.change(|hold, fifo| hold.count_slots(fifo));
+    assert_eq!(slots.sent.get(), 1);
+}
+
+/// The stop takes the element of the prepared frame, which is written again.
+#[test]
+fn a_stop_between_prepare_and_start_loses_neither() {
+    for is_sent_before in [false, true] {
+        let mut node = node(ANSWERS[0]);
+        node.hold();
+        node.prepare_slot();
+        assert!(node.send_stop(), "kept");
+        if is_sent_before {
+            node.send_all();
+            assert_eq!(node.can.sent, [id(7, 0)], "the slot waits for its time");
+        }
+        assert!(node.start_slot(), "it was prepared again, or is sent now");
+        node.go_on();
+        node.send_all();
+        assert_eq!(node.can.sent, [id(7, 0), id(6, 0)]);
+        node.release();
+        let slots = node.change(|hold, fifo| hold.count_slots(fifo));
+        assert_eq!((slots.sent.get(), slots.dropped.get()), (1, 0));
+    }
+}
+
+#[test]
+fn a_prepared_frame_doesnt_outlive_the_configuration_mode() {
+    let mut node = node(ANSWERS[0]);
+    node.hold();
+    node.prepare_slot();
+    node.held.on_change(None::<&mut Fake>);
+    node.can.reset();
+    node.can.prepared = None;
+    node.held.forget(None::<&mut Fake>);
+    let mut fifo =
+        Fifo::<_, FRAMES, false>::at_once(Some(&mut node.can), &mut node.held.places, true);
+    assert!(!fifo.is_prepared());
+    assert_eq!(fifo.start(), None);
+    assert!(node.can.fifo.is_empty(), "nothing was started");
 }

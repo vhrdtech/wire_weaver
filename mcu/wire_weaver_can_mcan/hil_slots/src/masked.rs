@@ -27,29 +27,38 @@ pub enum Part {
     Hold,
     /// It drops waiting values.
     Drop,
-    /// It queues the frame of a slot.
+    /// It moves one held frame, out of the controller or back into it.
+    Move,
+    /// It writes the frame of the next slot into the controller.
+    Prepare,
+    /// It starts the frame of a slot, or queues one that wasn't prepared.
     Slot,
     /// It cancels slots that still wait.
     Close,
-    /// It gives the held frames back.
+    /// It allows the held frames to go back.
     Release,
     /// The rest of the timer's interrupt: the clock, the counts, the value of a slot.
     Timer,
+    /// The task that gives the slots their values.
+    Values,
     /// All other interrupts.
     Others,
 }
 
 impl Part {
-    pub const ALL: [(Part, &str); 10] = [
+    pub const ALL: [(Part, &str); 13] = [
         (Part::Tasks, "tasks"),
         (Part::Stop, "stop"),
         (Part::Frames, "frames"),
         (Part::Hold, "hold"),
         (Part::Drop, "drop"),
+        (Part::Move, "move"),
+        (Part::Prepare, "prepare"),
         (Part::Slot, "slot"),
         (Part::Close, "close"),
         (Part::Release, "release"),
         (Part::Timer, "timer"),
+        (Part::Values, "values"),
         (Part::Others, "others"),
     ];
 
@@ -67,6 +76,8 @@ impl Part {
             Part::Frames as u8
         } else if is(board::LINE_1) {
             Part::Stop as u8
+        } else if is(board::VALUES) {
+            Part::Values as u8
         } else {
             Part::Others as u8
         }

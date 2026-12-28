@@ -104,6 +104,12 @@ fn with_waits(instance: FdCanInstance, f: impl FnOnce(&mut TxWaits)) {
     });
 }
 
+/// Whether the waits of this controller are measured.
+#[cfg(feature = "hold")]
+pub(crate) fn is_running(instance: FdCanInstance) -> bool {
+    stamps::with(instance, |stamps| stamps.waits.is_some())
+}
+
 /// Every waiting frame of the controller was cancelled.
 pub(crate) fn cancelled(instance: FdCanInstance) {
     with_waits(instance, TxWaits::cancelled);
@@ -142,6 +148,9 @@ impl McanCan {
     /// With a hold, a frame that is taken back isn't counted, and starts again when it goes back to the controller. One
     /// that the hold itself drops meanwhile isn't counted here: `McanHeldTx::values_dropped` and `CanHold::slots` have
     /// numbers of their own.
+    /// While the waits are measured, a slot isn't prepared ahead: its frame is copied at the time of the slot, and starts
+    /// that much later.
+    ///
     /// A stop in a TX buffer of its own isn't measured.
     pub fn tx_waits(&self, priority: Priority) -> Option<LevelWaits> {
         self.lock(|can| {

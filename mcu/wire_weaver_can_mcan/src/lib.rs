@@ -405,14 +405,22 @@ impl McanCan {
         #[cfg(feature = "tx-waits")]
         stamps::read_events(self.instance);
         let mut can = match taken {
-            State::Running(can) => match can.into_config_mode() {
-                Ok(can) => can,
-                Err((e, can)) => {
-                    put(State::Running(can));
-                    self.tell_change();
-                    return Err(e.into());
+            State::Running(can) => {
+                #[cfg(feature = "hold")]
+                let can = {
+                    let mut can = can;
+                    hold::save(self.instance, &mut can);
+                    can
+                };
+                match can.into_config_mode() {
+                    Ok(can) => can,
+                    Err((e, can)) => {
+                        put(State::Running(can));
+                        self.tell_change();
+                        return Err(e.into());
+                    }
                 }
-            },
+            }
             State::Stopped(can) => can,
             State::Taken => return Err(Error::OffBus),
         };

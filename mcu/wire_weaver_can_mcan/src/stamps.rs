@@ -10,6 +10,8 @@ use canzone::{FdCanInstance, TxEventReader};
 use embassy_sync::blocking_mutex::Mutex;
 use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
 use heapless::Deque;
+#[cfg(feature = "slot-servo")]
+use ww_device::can::hold::SLOT_MARKS;
 use ww_device::can::{TxStamp, instant_of};
 
 use crate::Counter;
@@ -25,6 +27,9 @@ pub(crate) struct Stamps {
     /// Where the events come from, and the clock to put them on. `None` without timestamps.
     pub(crate) source: Option<(TxEventReader, Counter)>,
     queue: Queue,
+    /// Of the newest frame of a slot
+    #[cfg(feature = "slot-servo")]
+    slot: Option<TxStamp>,
     /// The frames in the controller and how long each waited. With it every frame has a marker of the driver.
     #[cfg(feature = "tx-waits")]
     pub(crate) waits: Option<&'static mut crate::TxWaits>,
@@ -32,14 +37,8 @@ pub(crate) struct Stamps {
 
 /// One per FDCAN instance (H7 has three). A static because the interrupt handler has nothing else to reach them
 /// through: it only knows its instance.
-static STAMPS: [Mutex<CriticalSectionRawMutex, RefCell<Stamps>>; 3] = [const {
-    Mutex::new(RefCell::new(Stamps {
-        source: None,
-        queue: Queue::new(),
-        #[cfg(feature = "tx-waits")]
-        waits: None,
-    }))
-}; 3];
+static STAMPS: [Mutex<CriticalSectionRawMutex, RefCell<Stamps>>; 3] =
+    [const { Mutex::new(RefCell::new(Stamps::new())) }; 3];
 
 pub(crate) fn with<R>(instance: FdCanInstance, f: impl FnOnce(&mut Stamps) -> R) -> R {
     STAMPS[instance as usize].lock(|stamps| f(&mut stamps.borrow_mut()))
@@ -53,23 +52,16 @@ pub(crate) fn start(instance: FdCanInstance, mut reader: TxEventReader, counter:
     with(instance, |stamps| {
         *stamps = Stamps {
             source: Some((reader, counter)),
-            queue: Queue::new(),
             #[cfg(feature = "tx-waits")]
             waits: stamps.waits.take(),
+            ..Stamps::new()
         };
     });
 }
 
 /// Forgets the stamps and the clock of an earlier [McanCan](crate::McanCan).
 pub(crate) fn stop(instance: FdCanInstance) {
-    with(instance, |stamps| {
-        *stamps = Stamps {
-            source: None,
-            queue: Queue::new(),
-            #[cfg(feature = "tx-waits")]
-            waits: None,
-        };
-    });
+    with(instance, |stamps| *stamps = Stamps::new());
 }
 
 pub(crate) fn is_running(instance: FdCanInstance) -> bool {
@@ -93,6 +85,17 @@ pub(crate) fn read_events(instance: FdCanInstance) {
 }
 
 impl Stamps {
+    const fn new() -> Self {
+        Stamps {
+            source: None,
+            queue: Queue::new(),
+            #[cfg(feature = "slot-servo")]
+            slot: None,
+            #[cfg(feature = "tx-waits")]
+            waits: None,
+        }
+    }
+
     /// Takes the oldest event. False when there is none.
     fn read_one(&mut self) -> bool {
         let Some((reader, counter)) = &mut self.source else {
@@ -109,7 +112,7 @@ impl Stamps {
                 let Some(stamp) = after_waits(&mut self.waits, stamp) else {
                     return true;
                 };
-                self.queue.push(stamp);
+                self.keep(stamp);
                 true
             }
             Ok(None) => false,
@@ -119,6 +122,16 @@ impl Stamps {
                 false
             }
         }
+    }
+
+    /// The stamps of slots are the schedule's, which asks for the newest only. The others wait for the server.
+    fn keep(&mut self, stamp: TxStamp) {
+        #[cfg(feature = "slot-servo")]
+        if stamp.mark >= SLOT_MARKS {
+            self.slot = Some(stamp);
+            return;
+        }
+        self.queue.push(stamp);
     }
 
     /// Counts the events that found their FIFO full.
@@ -156,6 +169,12 @@ fn after_waits(waits: &mut Option<&'static mut crate::TxWaits>, stamp: TxStamp) 
 /// The oldest stamp.
 pub(crate) fn take(instance: FdCanInstance) -> Option<TxStamp> {
     with(instance, |stamps| stamps.queue.stamps.pop_front())
+}
+
+/// The stamp of the newest frame of a slot, once.
+#[cfg(feature = "slot-servo")]
+pub(crate) fn take_slot(instance: FdCanInstance) -> Option<TxStamp> {
+    with(instance, |stamps| stamps.slot.take())
 }
 
 /// The stamps lost since the last call.
@@ -216,6 +235,19 @@ mod tests {
             assert_eq!(queue.stamps.pop_front(), Some(stamp(mark)));
         }
         assert_eq!(queue.stamps.pop_front(), None);
+    }
+
+    /// More slots than the queue has room for take no stamp of a time sync from the server.
+    #[cfg(feature = "slot-servo")]
+    #[test]
+    fn the_stamps_of_slots_are_kept_apart() {
+        let mut stamps = Stamps::new();
+        stamps.keep(stamp(7));
+        (0..6).for_each(|n| stamps.keep(stamp(SLOT_MARKS | n)));
+        assert_eq!(stamps.slot, Some(stamp(SLOT_MARKS | 5)));
+        assert_eq!(stamps.queue.stamps.pop_front(), Some(stamp(7)));
+        assert_eq!(stamps.queue.stamps.pop_front(), None);
+        assert_eq!(stamps.queue.lost, 0);
     }
 
     /// Instances don't share stamps, and a new driver starts without those of the one before.

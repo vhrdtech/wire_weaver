@@ -19,6 +19,8 @@ redundant = []
 hold = ["ww_device/embassy-time"]
 # The timer of a schedule's slots: McanSlotTimer (CBUS-23). The firmware's embassy-stm32 names the chip
 slot-timer = ["dep:embassy-stm32", "dep:ww_si", "ww_device/schedule"]
+# The start offset of the slots sets itself by the timestamps of their frames (CBUS-23): needs McanCan::with_timestamps
+slot-servo = ["hold", "ww_device/slot-servo"]
 # How long each sent frame waited, by priority: McanCan::with_tx_waits (TR-50), for debugging a bus
 tx-waits = ["ww_device/tx-waits"]
 defmt = ["dep:defmt", "canzone/defmt", "embassy-time/defmt", "ww_device/defmt"]

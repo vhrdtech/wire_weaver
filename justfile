@@ -111,6 +111,7 @@ test-can-mcan:
     cargo test -q -p wire_weaver_can_mcan --features h7,redundant,hold
     cargo test -q -p wire_weaver_can_mcan --features g0,redundant,hold
     cargo test -q -p wire_weaver_can_mcan --features g0,hold,tx-waits
+    cargo test -q -p wire_weaver_can_mcan --features g0,slot-servo
 
 # ww_wasm's module ABI and both interpreters running the example images in a mount slot (SRV-85)
 [working-directory('ww_wasm')]
@@ -279,6 +280,7 @@ check-core:
     @cargo check -p ww_device --features redundant,defmt --target thumbv6m-none-eabi
     @cargo check -p ww_device --features schedule,defmt --target thumbv6m-none-eabi
     @cargo check -p ww_device --features schedule,redundant,client,urgent
+    @cargo check -p ww_device --features slot-servo,redundant,defmt --target thumbv6m-none-eabi
     @cargo check -p ww_device --features tx-waits,defmt --target thumbv6m-none-eabi
     # the sensor packet example as the node's firmware builds it: no_std, no allocator
     @cargo check -p sensor_packet --no-default-features --target thumbv6m-none-eabi
@@ -296,6 +298,7 @@ check-mcu:
     @cargo check -p wire_weaver_can_mcan --features h7,tx-waits,defmt --target thumbv7em-none-eabihf
     @cargo check -p wire_weaver_can_mcan --features h7,redundant,hold,slot-timer,defmt,embassy-stm32/stm32h725ig --target thumbv7em-none-eabihf
     @cargo check -p wire_weaver_can_mcan --features g0,redundant,hold,slot-timer,defmt,embassy-stm32/stm32g0b1re --target thumbv7em-none-eabihf
+    @cargo check -p wire_weaver_can_mcan --features g0,redundant,slot-timer,slot-servo,defmt,embassy-stm32/stm32g0b1re --target thumbv7em-none-eabihf
     # the hardware test of cancelled frames, for both boards
     @cd wire_weaver_can_mcan/hil && cargo check --locked --features b129a --target thumbv6m-none-eabi
     @cd wire_weaver_can_mcan/hil && cargo check --locked --features b135b --target thumbv7em-none-eabihf

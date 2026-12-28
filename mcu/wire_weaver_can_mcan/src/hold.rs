@@ -1050,6 +1050,14 @@ impl<const FRAMES: usize, const LEN: usize, A: HoldAge, const STOP_BUFFER: bool>
 impl<const FRAMES: usize, const LEN: usize, A: HoldAge, const STOP_BUFFER: bool> CanHold
     for McanHeldTx<FRAMES, LEN, A, STOP_BUFFER>
 {
+    #[cfg(feature = "slot-servo")]
+    const STAMPS_SLOTS: bool = true;
+
+    #[cfg(feature = "slot-servo")]
+    fn take_slot_start(&mut self, _bus: usize) -> Option<TxStamp> {
+        stamps::take_slot(self.can.instance)
+    }
+
     fn hold(&mut self) {
         self.change(|hold, fifo| hold.hold(fifo));
     }

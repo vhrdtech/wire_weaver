@@ -13,6 +13,7 @@
 
 ### Features
 
+- Feature `slot-servo`: the driver gives a schedule the timestamps of its slots, and the server only the others (CBUS-23).
 - `McanHeldTx` has `CanHold::request_slot`: with several buses, each starts a slot before the bookkeeping of any (CBUS-23).
 - `McanRx` has `has_urgent`: with several buses a stop or slot passes a frame that waits for another bus (TR-49).
 - A new slot value or time sync replaces the oldest one when the urgent places of `RxQueue` are full (TR-45).

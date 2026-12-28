@@ -338,12 +338,12 @@ pub enum StopState {
 pub struct StopCount(u8);
 
 impl StopCount {
-    const fn of(id: u32) -> Self {
+    pub(super) const fn of(id: u32) -> Self {
         StopCount((id & COUNT_MASK) as u8)
     }
 
     /// Whether `self` is `other` or an earlier stop. Of stops that wait at the same time, at most a few apart.
-    const fn is_up_to(self, other: Self) -> bool {
+    pub(super) const fn is_up_to(self, other: Self) -> bool {
         other.0.wrapping_sub(self.0) & (COUNT_MASK as u8) < 32
     }
 
@@ -383,6 +383,23 @@ impl SlotNumbers {
             *count = (*count + 1) & COUNT_MASK as u8;
         }
         is_queued
+    }
+
+    /// Whether no frame of the level of `id`, which was numbered here, got a count after it.
+    #[cfg(feature = "redundant")]
+    pub(super) fn is_last(&self, id: u32) -> bool {
+        let next = match level(id) {
+            SLOT_LEVEL => self.slots,
+            STOP_LEVEL => self.stops,
+            _ => return true,
+        };
+        u32::from(next) == ((id & COUNT_MASK) + 1) & COUNT_MASK
+    }
+
+    /// Whether two identifiers differ in their count alone, or not at all.
+    #[cfg(feature = "redundant")]
+    pub(super) const fn is_same(id: u32, other: u32) -> bool {
+        (id ^ other) & !COUNT_MASK == 0
     }
 }
 

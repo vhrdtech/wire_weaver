@@ -28,6 +28,8 @@
 //!   comes back later therefore doesn't send it again.
 //! - **Old values** are dropped on each bus by itself, with drivers that do so ([CanTx::DROPS_OLD]).
 //! - **Another bit rate** needs another window: [RedundantCan::set_window].
+//! - **Slots.** With [RedundantCan::with_slots], `&RedundantCan` is the [CanHold] of a schedule: a slot goes out on every
+//!   bus, and a block holds the frames on all of them. See [slots].
 
 use core::cell::{Cell, RefCell};
 use core::future::{Future, poll_fn};
@@ -46,12 +48,17 @@ pub use ww_link::can::redundant::{
     CanBusHealth, CanTxHealth, CopyWindow, FirstCopy, GoOn, Majority, PassRule, Stop,
 };
 
-use super::hold::{CanStop, StopCount, StopState, TxFrame};
+use super::hold::{CanHold, CanStop, SlotCounts, StopCount, StopState, TxFrame};
 use super::{CanQueue, CanQueueState, CanRx, CanRxFrame, CanTx, TxStamp};
 use crate::Clock;
 use crate::time::Instant;
 
-/// How long a frame waits for room when no bus sends, by default.
+use slots::MaybeSlots;
+pub use slots::Slots;
+
+pub mod slots;
+
+/// How long a frame waits for room when no bus sends, by default. The time of the blocks of a schedule doesn't count.
 pub const SEND_TIMEOUT: Duration = Duration::from_millis(100);
 
 /// The longest a frame is taken to have waited in a receive queue, in microseconds: ages are kept in 32 bits.
@@ -244,7 +251,7 @@ impl<P: OwnBytes<BUSES>, const BUSES: usize> Carried for Marked<'_, P, BUSES> {
 const FRAME_LEN_MAX: usize = 64;
 
 /// What both halves share.
-struct Shared<T, const BUSES: usize> {
+struct Shared<T, const BUSES: usize, S> {
     drivers: [T; BUSES],
     sender: CopySender<BUSES>,
     /// Of the receiving half, copied here for [RedundantCan::health].
@@ -256,9 +263,11 @@ struct Shared<T, const BUSES: usize> {
     /// How often the window changed, and when it last did.
     changes: u16,
     changed_at: Instant,
+    /// Of a schedule. The [CopySender] goes by its time without the blocks, everything else here by the clock.
+    slots: S,
 }
 
-impl<T: CanQueue, const BUSES: usize> Shared<T, BUSES> {
+impl<T: CanQueue, const BUSES: usize, S: MaybeSlots> Shared<T, BUSES, S> {
     fn states(&mut self) -> [CanQueueState; BUSES] {
         self.drivers.each_mut().map(|driver| driver.state())
     }
@@ -267,7 +276,7 @@ impl<T: CanQueue, const BUSES: usize> Shared<T, BUSES> {
     /// else waits: no frame has to wait for those.
     fn look(&mut self, now: Instant) -> [CanQueueState; BUSES] {
         let mut states = self.states();
-        let cancel = self.sender.look(now, states);
+        let cancel = self.sender.look(self.slots.free(now), states);
         self.look_at = self.sender.next_look(now, states);
         for (bus, cancel) in cancel.into_iter().enumerate() {
             if cancel {
@@ -330,7 +339,7 @@ impl<T: CanQueue, const BUSES: usize> Shared<T, BUSES> {
         &mut self,
         now: Instant,
         states: &[CanQueueState; BUSES],
-        sending: &mut Sending<'_, T::Error, impl Carried>,
+        sending: &mut Sending<'_, T::Error, impl Carried, S>,
     ) {
         // twice: a bus is skipped only once another one took the frame
         for _ in 0..2 {
@@ -352,18 +361,26 @@ impl<T: CanQueue, const BUSES: usize> Shared<T, BUSES> {
         bus: usize,
         now: Instant,
         states: &[CanQueueState; BUSES],
-        sending: &mut Sending<'_, T::Error, impl Carried>,
+        sending: &mut Sending<'_, T::Error, impl Carried, S>,
     ) -> bool {
         if T::DROPS_OLD && self.drivers[bus].drop_if_old() {
             self.sender.dropped(bus);
             return true;
         }
-        match self.sender.offer(bus, now, *states, sending.is_taken) {
+        if S::USED && self.slots.is_passed(&sending.given) {
+            // a slot with a later count is on its way there: this one would come after it
+            self.sender.dropped(bus);
+            return true;
+        }
+        let free = self.slots.free(now);
+        match self.sender.offer(bus, free, *states, sending.is_taken) {
             Offer::Wait => return false,
             Offer::Skip => self.sender.skipped(bus),
             Offer::Queue => {
-                match (sending.carried).queue(&mut self.drivers[bus], bus, sending.id, sending.data)
-                {
+                let (driver, carried, data) =
+                    (&mut self.drivers[bus], sending.carried, sending.data);
+                let queue = |id| carried.queue(driver, bus, id, data);
+                match (self.slots).number(sending.id, &mut sending.given, queue) {
                     Ok(false) => return false,
                     Ok(true) => {
                         self.sender.queued(bus);
@@ -371,7 +388,7 @@ impl<T: CanQueue, const BUSES: usize> Shared<T, BUSES> {
                         self.look_soon(now);
                     }
                     Err(error) => {
-                        self.sender.refused(bus, now);
+                        self.sender.refused(bus, free);
                         sending.failed = Some(RedundantError::Bus { bus, error });
                     }
                 }
@@ -382,7 +399,7 @@ impl<T: CanQueue, const BUSES: usize> Shared<T, BUSES> {
 }
 
 /// A frame on its way to all buses.
-struct Sending<'f, E, O> {
+struct Sending<'f, E, O, S: MaybeSlots> {
     id: u32,
     data: &'f [u8],
     carried: O,
@@ -393,14 +410,17 @@ struct Sending<'f, E, O> {
     /// A bus has it.
     is_taken: bool,
     failed: Option<RedundantError<E>>,
+    /// Its count, when the buses get it from [Slots].
+    given: S::Given,
 }
 
 /// The CAN drivers of `BUSES` buses as one, see the [module docs](self). `M` guards what its halves share:
 /// `CriticalSectionRawMutex` when they are in tasks of different executors, `NoopRawMutex` when one executor runs both.
 ///
-/// `P` is [Own] when the copies of a frame may differ, see [Self::with_own_bytes].
-pub struct RedundantCan<M: RawMutex, T, C, const BUSES: usize, P = ()> {
-    shared: Mutex<M, RefCell<Shared<T, BUSES>>>,
+/// `P` is [Own] when the copies of a frame may differ, see [Self::with_own_bytes]. `S` is [Slots] when the node sends by a
+/// schedule, see [Self::with_slots].
+pub struct RedundantCan<M: RawMutex, T, C, const BUSES: usize, P = (), S = ()> {
+    shared: Mutex<M, RefCell<Shared<T, BUSES, S>>>,
     clock: C,
     send_timeout: Duration,
     /// [Self::run] takes frames back, not the receiving half.
@@ -427,6 +447,7 @@ impl<M: RawMutex, T: CanQueue, C: Clock, const BUSES: usize> RedundantCan<M, T, 
                 waker: WakerRegistration::new(),
                 changes: 0,
                 changed_at: Instant::from_micros(0),
+                slots: (),
             })),
             clock,
             send_timeout: SEND_TIMEOUT,
@@ -434,14 +455,18 @@ impl<M: RawMutex, T: CanQueue, C: Clock, const BUSES: usize> RedundantCan<M, T, 
             own: (),
         }
     }
+}
 
+impl<M: RawMutex, T: CanQueue, C: Clock, const BUSES: usize, S: MaybeSlots>
+    RedundantCan<M, T, C, BUSES, (), S>
+{
     /// With bytes in marked frames that differ from bus to bus: it stamps the frames it sends when all its drivers do
     /// ([CanTx::stamps_tx]), and `own` gets the stamps.
     #[must_use]
     pub fn with_own_bytes<P: OwnBytes<BUSES>>(
         self,
         own: P,
-    ) -> RedundantCan<M, T, C, BUSES, Own<P>> {
+    ) -> RedundantCan<M, T, C, BUSES, Own<P>, S> {
         RedundantCan {
             shared: self.shared,
             clock: self.clock,
@@ -454,6 +479,35 @@ impl<M: RawMutex, T: CanQueue, C: Clock, const BUSES: usize> RedundantCan<M, T, 
 
 impl<M: RawMutex, T: CanQueue, C: Clock, const BUSES: usize, P: MaybeOwn<BUSES>>
     RedundantCan<M, T, C, BUSES, P>
+{
+    /// For a node that sends by a schedule: `&RedundantCan` is a [CanHold] then, whose slots go out on every bus.
+    ///
+    /// It counts the frames of level 6 and 7 for all buses, slots, the time sync and stops, whatever their count was. The
+    /// drivers must leave that count as it is. A block stops the time after which a bus is stuck or a copy too old.
+    #[must_use]
+    pub fn with_slots(self) -> RedundantCan<M, T, C, BUSES, P, Slots> {
+        let shared = self.shared.into_inner().into_inner();
+        RedundantCan {
+            shared: Mutex::new(RefCell::new(Shared {
+                drivers: shared.drivers,
+                sender: shared.sender,
+                rx: shared.rx,
+                look_at: shared.look_at,
+                waker: shared.waker,
+                changes: shared.changes,
+                changed_at: shared.changed_at,
+                slots: Slots::new(),
+            })),
+            clock: self.clock,
+            send_timeout: self.send_timeout,
+            has_own_task: self.has_own_task,
+            own: self.own,
+        }
+    }
+}
+
+impl<M: RawMutex, T: CanQueue, C: Clock, const BUSES: usize, P: MaybeOwn<BUSES>, S: MaybeSlots>
+    RedundantCan<M, T, C, BUSES, P, S>
 {
     /// How long a frame waits while no bus takes it, instead of [SEND_TIMEOUT].
     #[must_use]
@@ -472,7 +526,7 @@ impl<M: RawMutex, T: CanQueue, C: Clock, const BUSES: usize, P: MaybeOwn<BUSES>>
     pub fn split<R: CanRx, const FRAMES: usize, const LEN: usize>(
         &self,
         drivers: [R; BUSES],
-    ) -> Halves<'_, M, T, C, R, BUSES, FRAMES, LEN, P> {
+    ) -> Halves<'_, M, T, C, R, BUSES, FRAMES, LEN, P, FirstCopy, S> {
         self.split_by_rule(drivers)
     }
 
@@ -482,7 +536,7 @@ impl<M: RawMutex, T: CanQueue, C: Clock, const BUSES: usize, P: MaybeOwn<BUSES>>
     pub fn split_voting<V: PassRule, R: CanRx, const FRAMES: usize, const LEN: usize>(
         &self,
         drivers: [R; BUSES],
-    ) -> Halves<'_, M, T, C, R, BUSES, FRAMES, LEN, P, V> {
+    ) -> Halves<'_, M, T, C, R, BUSES, FRAMES, LEN, P, V, S> {
         self.split_by_rule(drivers)
     }
 
@@ -490,7 +544,7 @@ impl<M: RawMutex, T: CanQueue, C: Clock, const BUSES: usize, P: MaybeOwn<BUSES>>
     fn split_by_rule<V: PassRule, R: CanRx, const FRAMES: usize, const LEN: usize>(
         &self,
         drivers: [R; BUSES],
-    ) -> Halves<'_, M, T, C, R, BUSES, FRAMES, LEN, P, V> {
+    ) -> Halves<'_, M, T, C, R, BUSES, FRAMES, LEN, P, V, S> {
         let rx = RedundantRx {
             can: self,
             drivers,
@@ -515,7 +569,7 @@ impl<M: RawMutex, T: CanQueue, C: Clock, const BUSES: usize, P: MaybeOwn<BUSES>>
             for driver in &mut shared.drivers {
                 driver.cancel_waiting();
             }
-            shared.sender.restart(now, window);
+            shared.sender.restart(shared.slots.free(now), window);
             shared.changes = shared.changes.wrapping_add(1);
             shared.changed_at = now;
         });
@@ -540,7 +594,7 @@ impl<M: RawMutex, T: CanQueue, C: Clock, const BUSES: usize, P: MaybeOwn<BUSES>>
     }
 
     /// `frame` was read now, and came after `empty_at` unless its stamp says when.
-    fn read(&self, frame: CanRxFrame, empty_at: Instant) -> Read {
+    fn read(&self, frame: CanRxFrame, empty_at: Instant) -> Read<S> {
         let at = frame.stamp.map_or_else(
             || {
                 let now = self.clock.now();
@@ -559,11 +613,24 @@ impl<M: RawMutex, T: CanQueue, C: Clock, const BUSES: usize, P: MaybeOwn<BUSES>>
             len: frame.len as u8,
             extended: frame.extended,
             is_stamped: frame.stamp.is_some(),
+            free: S::came(|| CameAt {
+                earliest: self.free(at.earliest),
+                latest: self.free(at.latest),
+            }),
         }
     }
 
-    fn with<Y>(&self, f: impl FnOnce(&mut Shared<T, BUSES>) -> Y) -> Y {
+    fn with<Y>(&self, f: impl FnOnce(&mut Shared<T, BUSES, S>) -> Y) -> Y {
         self.shared.lock(|shared| f(&mut shared.borrow_mut()))
+    }
+
+    /// The time `at` without the blocks of a schedule.
+    #[inline(always)]
+    fn free(&self, at: Instant) -> Instant {
+        match S::USED {
+            true => self.with(|shared| shared.slots.free(at)),
+            false => at,
+        }
     }
 
     /// [Self::tend], or nothing when [Self::run] does it.
@@ -599,7 +666,7 @@ impl<M: RawMutex, T: CanQueue, C: Clock, const BUSES: usize, P: MaybeOwn<BUSES>>
     fn poll_send(
         &self,
         cx: &mut Context<'_>,
-        sending: &mut Sending<'_, T::Error, impl Carried>,
+        sending: &mut Sending<'_, T::Error, impl Carried, S>,
     ) -> Poll<()> {
         let now = self.clock.now();
         self.with(|shared| {
@@ -636,11 +703,12 @@ impl<M: RawMutex, T: CanQueue, C: Clock, const BUSES: usize, P: MaybeOwn<BUSES>>
             open: (1u16 << BUSES).wrapping_sub(1) as u8,
             is_taken: false,
             failed: None,
+            given: S::Given::default(),
         };
         let now = self.clock.now();
         self.with(|shared| {
             let states = shared.look(now);
-            shared.sender.begin(now);
+            shared.sender.begin(shared.slots.free(now));
             sending.changes = shared.changes;
             shared.offer_all(now, &states, &mut sending);
         });
@@ -659,7 +727,8 @@ impl<M: RawMutex, T: CanQueue, C: Clock, const BUSES: usize, P: MaybeOwn<BUSES>>
             return Ok(());
         }
         self.with(|shared| {
-            shared.sender.abandon(self.clock.now());
+            let now = shared.slots.free(self.clock.now());
+            shared.sender.abandon(now);
             for driver in &mut shared.drivers {
                 driver.cancel_waiting();
             }
@@ -668,17 +737,24 @@ impl<M: RawMutex, T: CanQueue, C: Clock, const BUSES: usize, P: MaybeOwn<BUSES>>
     }
 
     /// Tries until no bus is open, and at most for the send timeout from `start`.
-    async fn send_later(&self, start: Instant, sending: &mut Sending<'_, T::Error, impl Carried>) {
-        let deadline = start + self.send_timeout;
+    async fn send_later(
+        &self,
+        start: Instant,
+        sending: &mut Sending<'_, T::Error, impl Carried, S>,
+    ) {
+        let deadline = self.free(start) + self.send_timeout;
         loop {
-            let look_at = self.with(|shared| shared.look_at);
-            let look_at = look_at.unwrap_or(deadline).min(deadline);
+            let look_at = self.with(|shared| {
+                // not before the free time gets there
+                let deadline = shared.slots.earliest(deadline, || self.clock.now());
+                shared.look_at.unwrap_or(deadline).min(deadline)
+            });
             let tried = poll_fn(|cx| self.poll_send(cx, sending));
             match select(tried, self.clock.wait_until(look_at)).await {
                 Either::First(()) => return,
                 Either::Second(()) => {}
             }
-            if self.clock.now() >= deadline {
+            if self.free(self.clock.now()) >= deadline {
                 return;
             }
         }
@@ -717,8 +793,8 @@ pub trait InterruptMutex: RawMutex {}
 impl InterruptMutex for CriticalSectionRawMutex {}
 impl InterruptMutex for NoopRawMutex {}
 
-/// Sends a stop on every bus, from a task or an interrupt. The frame has its transfer count already, the same on each bus:
-/// one [SlotNumbers](super::hold::SlotNumbers) counts for the node.
+/// Sends a stop on every bus, from a task or an interrupt, with one transfer count. The frame has it already: one
+/// [SlotNumbers](super::hold::SlotNumbers) counts for the node. [With slots](RedundantCan::with_slots) it gets it here.
 ///
 /// A bus that doesn't deliver it gives it up a copy window after another one did, as long as one half is polled or
 /// [RedundantCan::run] runs. A firmware whose buses have different nodes keeps it on each
@@ -750,8 +826,14 @@ impl InterruptMutex for NoopRawMutex {}
 ///     can
 /// }
 /// ```
-impl<M: InterruptMutex, T: CanQueue + CanStop, C: Clock, const BUSES: usize, P: MaybeOwn<BUSES>>
-    CanStop for &RedundantCan<M, T, C, BUSES, P>
+impl<
+    M: InterruptMutex,
+    T: CanQueue + CanStop,
+    C: Clock,
+    const BUSES: usize,
+    P: MaybeOwn<BUSES>,
+    S: MaybeSlots,
+> CanStop for &RedundantCan<M, T, C, BUSES, P, S>
 {
     /// True when each bus has it. After a false one, the same call again leaves out those that do.
     fn send_stop(&mut self, frame: TxFrame<'_>) -> bool {
@@ -759,11 +841,26 @@ impl<M: InterruptMutex, T: CanQueue + CanStop, C: Clock, const BUSES: usize, P: 
         self.with(|shared| {
             // tells each bus what the others delivered: the same stop after that is a new one
             shared.limit_stops(now);
-            // on every bus, also after one that has no room
+            let drivers = &mut shared.drivers;
+            let delivered = match S::USED {
+                true => {
+                    let each = drivers.iter_mut();
+                    let each = each.filter_map(|driver| driver.delivered_stop());
+                    each.reduce(StopCount::latest)
+                }
+                false => None,
+            };
             let mut is_sent = true;
-            for driver in &mut shared.drivers {
-                is_sent &= driver.send_stop(frame);
-            }
+            shared.slots.number_stop(frame, delivered, |id| {
+                let mut is_taken = false;
+                // on every bus, also after one that has no room
+                for driver in drivers {
+                    let has_it = driver.send_stop(TxFrame { id, ..frame });
+                    is_sent &= has_it;
+                    is_taken |= has_it;
+                }
+                is_taken
+            });
             shared.look_soon(now);
             is_sent
         })
@@ -782,7 +879,98 @@ impl<M: InterruptMutex, T: CanQueue + CanStop, C: Clock, const BUSES: usize, P: 
     }
 
     fn drop_stop(&mut self) {
-        self.with(|shared| shared.drivers.iter_mut().for_each(T::drop_stop));
+        self.with(|shared| {
+            shared.drivers.iter_mut().for_each(T::drop_stop);
+            shared.slots.drop_stop();
+        });
+    }
+}
+
+/// The interrupt of a schedule: each step is done on every bus, under one lock. The frame of a slot has one identifier on
+/// all of them. See [slots].
+///
+/// It needs [RedundantCan::with_slots], drivers that hold their frames, and a mutex that an interrupt may lock.
+///
+/// ```
+/// # use ww_device::Clock;
+/// # use ww_device::can::CanQueue;
+/// # use ww_device::can::hold::CanHold;
+/// use ww_device::can::redundant::{InterruptMutex, RedundantCan, Slots};
+///
+/// fn hold<M: InterruptMutex, T: CanQueue + CanHold, C: Clock>(
+///     can: &RedundantCan<M, T, C, 3, (), Slots>,
+/// ) -> impl CanHold {
+///     can
+/// }
+/// ```
+///
+/// ```compile_fail,E0277
+/// # use ww_device::Clock;
+/// # use ww_device::can::CanQueue;
+/// # use ww_device::can::hold::CanHold;
+/// use ww_device::can::redundant::{InterruptMutex, RedundantCan};
+///
+/// // without `with_slots`
+/// fn hold<M: InterruptMutex, T: CanQueue + CanHold, C: Clock>(
+///     can: &RedundantCan<M, T, C, 3>,
+/// ) -> impl CanHold {
+///     can
+/// }
+/// ```
+impl<M: InterruptMutex, T: CanQueue + CanHold, C: Clock, const BUSES: usize, P: MaybeOwn<BUSES>>
+    CanHold for &RedundantCan<M, T, C, BUSES, P, Slots>
+{
+    const BUSES: usize = BUSES;
+
+    fn hold(&mut self) {
+        let now = self.clock.now();
+        self.with(|shared| {
+            shared.slots.stop_time(now);
+            shared.drivers.iter_mut().for_each(T::hold);
+        });
+    }
+
+    fn drop_held(&mut self, mut is: impl FnMut(TxFrame<'_>) -> bool) {
+        self.with(|shared| {
+            for driver in &mut shared.drivers {
+                driver.drop_held(&mut is);
+            }
+        });
+    }
+
+    /// On every bus, whatever is known of it: a slot waits for none.
+    fn send_slot(&mut self, frame: TxFrame<'_>) {
+        self.with(|shared| {
+            let drivers = &mut shared.drivers;
+            shared.slots.number_slot(frame.id, |id| {
+                for driver in drivers {
+                    driver.send_slot(TxFrame { id, ..frame });
+                }
+            });
+        });
+    }
+
+    fn close(&mut self) {
+        self.with(|shared| shared.drivers.iter_mut().for_each(T::close));
+    }
+
+    fn release(&mut self) {
+        let now = self.clock.now();
+        self.with(|shared| {
+            shared.drivers.iter_mut().for_each(T::release);
+            shared.slots.start_time(now);
+        });
+    }
+
+    fn is_held(&mut self) -> bool {
+        self.with(|shared| shared.drivers.iter_mut().any(T::is_held))
+    }
+
+    fn slots(&mut self, bus: usize) -> SlotCounts {
+        self.with(|shared| {
+            let driver = shared.drivers.get_mut(bus);
+            driver.map(|driver| driver.slots(0)).unwrap_or_default()
+        })
     }
 }
 
@@ -798,18 +986,19 @@ pub type Halves<
     const LEN: usize,
     P = (),
     V = FirstCopy,
+    S = (),
 > = (
-    RedundantTx<'a, M, T, C, BUSES, P>,
-    RedundantRx<'a, M, T, C, R, BUSES, FRAMES, LEN, P, V>,
+    RedundantTx<'a, M, T, C, BUSES, P, S>,
+    RedundantRx<'a, M, T, C, R, BUSES, FRAMES, LEN, P, V, S>,
 );
 
 /// The transmit half: sends every frame on all buses, see [RedundantCan].
-pub struct RedundantTx<'a, M: RawMutex, T, C, const BUSES: usize, P = ()> {
-    can: &'a RedundantCan<M, T, C, BUSES, P>,
+pub struct RedundantTx<'a, M: RawMutex, T, C, const BUSES: usize, P = (), S = ()> {
+    can: &'a RedundantCan<M, T, C, BUSES, P, S>,
 }
 
-impl<M: RawMutex, T: CanQueue, C: Clock, const BUSES: usize, P: MaybeOwn<BUSES>> CanTx
-    for RedundantTx<'_, M, T, C, BUSES, P>
+impl<M: RawMutex, T: CanQueue, C: Clock, const BUSES: usize, P: MaybeOwn<BUSES>, S: MaybeSlots>
+    CanTx for RedundantTx<'_, M, T, C, BUSES, P, S>
 {
     type Error = RedundantError<T::Error>;
     const IS_SCHEDULED: bool = T::IS_SCHEDULED;
@@ -879,17 +1068,18 @@ impl<M: RawMutex, T: CanQueue, C: Clock, const BUSES: usize, P: MaybeOwn<BUSES>>
 }
 
 /// A frame that was read, without its bytes: a [CanRxFrame] in half of its room.
-#[derive(Copy, Clone)]
-struct Read {
+struct Read<S: MaybeSlots> {
     at: CameAt,
     id: u32,
     len: u8,
     extended: bool,
     /// `at` is its stamp.
     is_stamped: bool,
+    /// `at` without the blocks of a schedule: the copies are told apart by it.
+    free: S::Came,
 }
 
-impl Read {
+impl<S: MaybeSlots> Read<S> {
     fn frame(&self) -> CanRxFrame {
         CanRxFrame {
             id: self.id,
@@ -906,12 +1096,12 @@ fn after<const BUSES: usize>(bus: usize) -> usize {
 }
 
 /// The oldest frame a bus received that was not passed on yet.
-struct Slot<const LEN: usize> {
-    read: Option<Read>,
+struct Slot<const LEN: usize, S: MaybeSlots> {
+    read: Option<Read<S>>,
     data: [u8; LEN],
 }
 
-impl<const LEN: usize> Slot<LEN> {
+impl<const LEN: usize, S: MaybeSlots> Slot<LEN, S> {
     const EMPTY: Self = Slot {
         read: None,
         data: [0; LEN],
@@ -927,7 +1117,7 @@ impl<const LEN: usize> Slot<LEN> {
             extended: read.extended,
             data: &self.data[..usize::from(read.len)],
         };
-        Some((copy, read.at))
+        Some((copy, S::came_at(read.free, read.at)))
     }
 }
 
@@ -947,11 +1137,12 @@ pub struct RedundantRx<
     const LEN: usize = 8,
     P = (),
     V: PassRule = FirstCopy,
+    S: MaybeSlots = (),
 > {
-    can: &'a RedundantCan<M, T, C, BUSES, P>,
+    can: &'a RedundantCan<M, T, C, BUSES, P, S>,
     drivers: [R; BUSES],
     copies: CopyMatcher<BUSES, FRAMES, V>,
-    slots: [Slot<LEN>; BUSES],
+    slots: [Slot<LEN, S>; BUSES],
     /// The bus to look at first, so that all queues are read in turn.
     turn: usize,
     /// When every queue was last seen empty. What is found waiting came after this.
@@ -960,8 +1151,8 @@ pub struct RedundantRx<
     changes: u16,
 }
 
-impl<M, T, C, R, const BUSES: usize, const FRAMES: usize, const LEN: usize, P, V>
-    RedundantRx<'_, M, T, C, R, BUSES, FRAMES, LEN, P, V>
+impl<M, T, C, R, const BUSES: usize, const FRAMES: usize, const LEN: usize, P, V, S>
+    RedundantRx<'_, M, T, C, R, BUSES, FRAMES, LEN, P, V, S>
 where
     M: RawMutex,
     T: CanQueue,
@@ -969,6 +1160,7 @@ where
     R: CanRx,
     P: MaybeOwn<BUSES>,
     V: PassRule,
+    S: MaybeSlots,
 {
     /// The next frame to pass on of those the buses already received, without waiting. None when there is none, and then
     /// all slots are empty.
@@ -1001,7 +1193,8 @@ where
             (self.can).with(|shared| (shared.changes, shared.changed_at, shared.sender.window()));
         let mut is_old = self.copies.restart(window);
         for slot in &mut self.slots {
-            if slot.read.is_some_and(|read| read.at.earliest < changed_at) {
+            let is_before = |read: &Read<S>| read.at.earliest < changed_at;
+            if slot.read.as_ref().is_some_and(is_before) {
                 slot.read = None;
                 is_old = true;
             }
@@ -1057,7 +1250,20 @@ where
         }
         let arrival = self.copies.take_found(&copy, at, found);
         let copies = &mut self.copies;
-        self.can.with(|shared| copies.update_health(&mut shared.rx));
+        let came = slot.read.as_ref().map(|read| read.at.latest);
+        self.can.with(|shared| {
+            if !S::USED {
+                copies.update_health(&mut shared.rx);
+                return;
+            }
+            // the copies go by the time without the blocks, the health by the clock
+            let mut last_frames = shared.rx.map(|health| health.last_frame);
+            last_frames[bus] = came;
+            copies.update_health(&mut shared.rx);
+            for (health, last_frame) in shared.rx.iter_mut().zip(last_frames) {
+                health.last_frame = last_frame;
+            }
+        });
         let frame = match arrival {
             Arrival::First { .. } => slot.read.as_ref().map(Read::frame),
             Arrival::Copy | Arrival::Repeat | Arrival::Late | Arrival::Waits => None,
@@ -1092,8 +1298,8 @@ where
     }
 }
 
-impl<M, T, C, R, const BUSES: usize, const FRAMES: usize, const LEN: usize, P, V> CanRx
-    for RedundantRx<'_, M, T, C, R, BUSES, FRAMES, LEN, P, V>
+impl<M, T, C, R, const BUSES: usize, const FRAMES: usize, const LEN: usize, P, V, S> CanRx
+    for RedundantRx<'_, M, T, C, R, BUSES, FRAMES, LEN, P, V, S>
 where
     M: RawMutex,
     T: CanQueue,
@@ -1101,6 +1307,7 @@ where
     R: CanRx,
     P: MaybeOwn<BUSES>,
     V: PassRule,
+    S: MaybeSlots,
 {
     type Error = RedundantError<R::Error>;
 

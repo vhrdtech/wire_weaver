@@ -17,7 +17,7 @@ use ww_chorus::discovery::{IdPolicy, KeptId, NodeConfig, NodeDiscovery};
 use ww_chorus::schedule::{BitRate, ScheduleTable};
 use ww_chorus::time::{NodeTime, PERIOD};
 use ww_chorus::ww_chorus_api::{BusBitRates, GroupId, Membership, NodeId, Rank, UniqueId};
-use ww_device::can::schedule::{EachSlot, FrameFormat, LEAD_DEFAULT, Schedule, Slot, SlotClock};
+use ww_device::can::schedule::{EachSlot, FrameFormat, Schedule, Slot, SlotClock};
 use ww_device::can::{CanRx, CanSink, CanSource, CanTx};
 use ww_device::transport::RxFramer;
 use ww_device::{Clock, EmbassyClock, FramedRx, FramedTx, LinkConfig, Server};
@@ -143,7 +143,7 @@ fn note_values() {
     let every = i64::from(EVERY);
     // below the period
     let offset = (reading.shared.raw() % u64::from(EVERY)) as i64;
-    let prepared = i64::from(first.slot.start.get()) - i64::from(LEAD_DEFAULT.get());
+    let prepared = i64::from(first.slot.start.get()) - i64::from(crate::board::SLOT_LEAD.get());
     let woken = prepared - i64::from(LEAD.get());
     let late = (offset - woken + every / 2).rem_euclid(every) - every / 2;
     // half a period at most

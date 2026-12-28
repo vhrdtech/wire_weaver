@@ -32,6 +32,8 @@ struct Element {
     is_cancelled: Cell<bool>,
     /// How often its registers were read.
     reads: Cell<u32>,
+    /// After its start at a slot
+    is_seen: Cell<bool>,
     /// A later frame may be in its place.
     is_overwritten: Cell<bool>,
 }
@@ -40,6 +42,11 @@ type Written = Rc<Element>;
 
 impl Request for Written {
     type Prepared = Written;
+
+    fn look(&self) {
+        assert!(self.outcome.get().is_none(), "the first look is too late");
+        self.is_seen.set(true);
+    }
 }
 
 /// What the manuals leave open.
@@ -113,6 +120,7 @@ impl Fake {
             outcome: Cell::new(None),
             is_cancelled: Cell::new(false),
             reads: Cell::new(0),
+            is_seen: Cell::new(false),
             is_overwritten: Cell::new(false),
         })
     }
@@ -1068,6 +1076,9 @@ fn a_requested_slot_is_known_to_the_next_step() {
             assert!(node.send_stop(), "kept");
         }
         node.go_on();
+        if !has_stop {
+            assert!(node.can.fifo[0].is_seen.get(), "while it is on the wire");
+        }
         node.send_all();
         let expected = if has_stop {
             &[id(7, 0), id(6, 0)][..]

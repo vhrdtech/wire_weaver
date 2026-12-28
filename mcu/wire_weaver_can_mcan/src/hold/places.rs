@@ -113,10 +113,18 @@ impl Refusals {
 pub(super) trait Request {
     /// Names one that was only written, see [Controller::prepare].
     type Prepared;
+    /// The first look at a frame after [Controller::start], while it is on the wire. Later it takes long: the bits of a
+    /// frame that ended look the same as those of the one before in its element, until many reads told them apart.
+    fn look(&self);
 }
 
 impl Request for TxRequest {
     type Prepared = PreparedTx;
+
+    fn look(&self) {
+        // canzone keeps what it saw, and whoever wants the outcome asks again
+        let _is_open = self.outcome();
+    }
 }
 
 /// What the driver calls a frame that was written and not started.
@@ -254,12 +262,13 @@ impl<R: Request, const FRAMES: usize> Places<R, FRAMES> {
         }
     }
 
-    /// Enters the frame that was started since the last step. That is left for later as the start of a slot on another bus
-    /// may wait for it.
+    /// Enters the frame that was started since the last step, and looks at it for the first time. That is left for later as
+    /// the start of a slot on another bus may wait for it, but only until every bus has its frame.
     fn enter_started(&mut self) {
         let Some(started) = self.started.take() else {
             return;
         };
+        started.request.look();
         let entry = self.entry(started.id, started.mark, Some(started.request), true);
         if let Some(place) = self.fifo.get_mut(started.at) {
             *place = Some(entry);

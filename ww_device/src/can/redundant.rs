@@ -1248,11 +1248,12 @@ where
         let mut bus = self.turn;
         for _ in 0..BUSES {
             let slot = &mut self.slots[bus];
-            if slot.read.is_none()
-                && let Poll::Ready(read) = pin!(self.drivers[bus].receive(&mut slot.data)).poll(cx)
-            {
-                let frame = read.map_err(|error| RedundantError::Bus { bus, error })?;
-                slot.keep(self.can.read(frame, self.empty_at, slot.last));
+            if slot.read.is_none() {
+                let read = pin!(self.drivers[bus].receive(&mut slot.data)).poll(cx);
+                if let Poll::Ready(read) = read {
+                    let frame = read.map_err(|error| RedundantError::Bus { bus, error })?;
+                    slot.keep(self.can.read(frame, self.empty_at, slot.last));
+                }
             }
             if let Some((copy, at)) = self.slots[bus].copy(bus) {
                 let found = self.copies.find_copy(&copy, at);

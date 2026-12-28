@@ -107,6 +107,9 @@ impl<'t> ScheduleTable<'t> {
     }
 
     /// Whether the slots are long enough on a bus with these bit rates.
+    ///
+    /// With a data bit rate, this holds only when every frame on the bus is a CAN FD frame that switches to it. The rates
+    /// don't tell, so a node checks its frame format too before it sends by the table.
     pub const fn runs_at(&self, rates: BitRates) -> bool {
         rates.at_least(self.at_least)
     }

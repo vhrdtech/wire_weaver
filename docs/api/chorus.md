@@ -65,6 +65,10 @@ periods, and the schedule go into the API model (`ApiBundle::bus`). The evolutio
 slots in the order they are listed, group by group, and in each group by rank. `at_least` is the slowest bit rate the slots
 are long enough for. The second rate is the one of the data phase, and with it the slots hold CAN FD frames.
 
+With a second rate, every frame on the bus has to be a CAN FD frame that switches to it. At 500 kbit/s without the
+switch, an 8-byte frame takes 340 µs, longer than its 231 µs slot. A classic frame of another device can also be longer
+than the hold allows for.
+
 `ww_codegen!(.., chorus = chorus_bus_api::Robot)` makes the table in a `const`, `Server::CHORUS_SCHEDULE`. Every board has
 the same one, and a node finds its slots by its groups and ranks. A bus without a schedule adds nothing to the firmware.
 For the bus above, a cycle has these parts:

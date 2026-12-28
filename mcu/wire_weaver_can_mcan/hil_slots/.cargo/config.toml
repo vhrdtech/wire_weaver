@@ -1,0 +1,12 @@
+# `cargo b129a` and `cargo b135b` build the bench for a board, flash it and print what it measures
+[alias]
+b129a = "run --release --target thumbv6m-none-eabi --features b129a"
+b135b = "run --release --target thumbv7em-none-eabihf --features b135b"
+
+# Pick the probe with PROBE_RS_PROBE=VID:PID[:SERIAL], as two are connected. The debugger doesn't catch faults and
+# resets: halted there, the firmware couldn't open the relay.
+[target.thumbv6m-none-eabi]
+runner = "probe-rs run --chip STM32G0B1CEUx --rtt-channel-mode no-block-skip --no-catch-hardfault --no-catch-reset"
+
+[target.thumbv7em-none-eabihf]
+runner = "probe-rs run --chip STM32H725IGKx --rtt-channel-mode no-block-skip --no-catch-hardfault --no-catch-reset"

@@ -1,6 +1,7 @@
 //! The node on the bus of the bench: the whole way a firmware goes, with the server, discovery, the time of the bus, its
 //! schedule and the load.
 
+use can_slots_bench_api as _;
 use chorus_bus_api::{Angle, JointTorque};
 use chorus_node_api::joint_board as board_api;
 use embassy_futures::yield_now;

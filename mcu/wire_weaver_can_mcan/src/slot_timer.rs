@@ -71,7 +71,8 @@ mod hardware {
     /// | Line 0 of the FDCAN | The same or lower | It copies received frames, for as long as some wait |
     /// | embassy's time driver and all others | Lower | They only wake tasks |
     ///
-    /// The Cortex-M0+ of the G0 has 4 priorities, so P0, P1, P2 and P3 fit exactly. On the G0 `TIM16_FDCAN_IT0` is line 0
+    /// The Cortex-M0+ of the G0 has 4 priorities. embassy-stm32 numbers 16 of them on every chip, and the G0 looks at the
+    /// upper two bits only: use P0, P4, P8 and P12. P1, P2 and P3 are the same as P0 there. On the G0 `TIM16_FDCAN_IT0` is line 0
     /// and `TIM17_FDCAN_IT1` is line 1, of both controllers. At one priority the interrupts don't interrupt each other,
     /// and a slot waits until the CAN handler returns.
     ///

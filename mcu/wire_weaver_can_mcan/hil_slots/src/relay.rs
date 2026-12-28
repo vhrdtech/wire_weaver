@@ -63,8 +63,8 @@ impl Relay {
 
 /// Lets the relay make shorts from now on, on command.
 pub fn start(relay: Relay) {
-    // below the interrupts of the bus and the time, above the server
-    interrupt::SWPMI1.set_priority(Priority::P4);
+    // below the interrupts of the bus, the time and the values, above the server
+    interrupt::SWPMI1.set_priority(Priority::P14);
     let spawner = EXECUTOR.start(interrupt::SWPMI1);
     spawner.spawn(run(relay).expect("the task is started once"));
 }

@@ -174,9 +174,10 @@ mod with_stop {
     // --8<-- [start:start_with_stop]
     /// Puts the driver on the controller. Stops have an RX FIFO and an interrupt of their own.
     pub fn start(mut can: FdCan<ConfigMode>, filters: &[CanFilter]) -> McanCan {
-        // every other interrupt in use gives way to TIM17_FDCAN_IT1, which stays at P0
-        Interrupt::TIM16_FDCAN_IT0.set_priority(Priority::P1);
-        Interrupt::TIM2.set_priority(Priority::P1); // embassy's clock
+        // Every other interrupt in use gives way to TIM17_FDCAN_IT1, which stays at P0. The STM32G0 has 4 levels, which
+        // embassy calls P0, P4, P8 and P12: P1 to P3 are P0 here.
+        Interrupt::TIM16_FDCAN_IT0.set_priority(Priority::P4);
+        Interrupt::TIM2.set_priority(Priority::P4); // embassy's clock
         unwrap!(set_filters_with_stop(&mut can, filters));
         let can = unwrap!(can.into_normal().map_err(|(e, _)| e));
         McanCan::new_with_stop(can, TxFormat::Classic, RX_QUEUE.take(), &STOP)

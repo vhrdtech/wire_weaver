@@ -24,6 +24,7 @@ mod watch;
 use embassy_executor::{InterruptExecutor, Spawner};
 use embassy_futures::yield_now;
 use embassy_stm32::interrupt;
+use embassy_stm32::pac::Interrupt;
 use embassy_stm32::interrupt::{InterruptExt, Priority};
 use embassy_time::Timer;
 use rtt_target::rtt_init;
@@ -90,7 +91,7 @@ async fn main(spawner: Spawner) {
     spawner.spawn(watch::run(parts.can, watchdog).expect("spawned once"));
     spawner.spawn(watch::each_second().expect("spawned once"));
     // the executor allows its interrupt itself, and wants the priority before
-    VALUES.set_priority(Priority::P3);
+    set_priority(VALUES, Priority::P12);
     let above = ABOVE_THE_SERVER.start(VALUES);
     above.spawn(node::measure().expect("spawned once"));
     spawner.spawn(stops::send(parts.stopper).expect("spawned once"));
@@ -101,16 +102,26 @@ async fn main(spawner: Spawner) {
     node::serve(parts, own, run).await
 }
 
+/// A Cortex-M0+ keeps the upper two bits of a priority only, so P1 to P3 would all be P0 there.
+fn set_priority(interrupt: Interrupt, priority: Priority) {
+    interrupt.set_priority(priority);
+    assert_eq!(
+        interrupt.get_priority(),
+        priority,
+        "this chip has the priority"
+    );
+}
+
 /// A stop goes before everything, then the slots, the frames, and the time of the tasks. The values share the priority of
 /// the time: a Cortex-M0+ has only four.
 fn unmask() {
     for (interrupt, priority) in [
         (LINE_1, Priority::P0),
-        (SLOT_TIMER, Priority::P1),
-        (LINE_0, Priority::P2),
-        (TIME_DRIVER, Priority::P3),
+        (SLOT_TIMER, Priority::P4),
+        (LINE_0, Priority::P8),
+        (TIME_DRIVER, Priority::P12),
     ] {
-        interrupt.set_priority(priority);
+        set_priority(interrupt, priority);
         // SAFETY: the handlers below are ready, and no critical section relies on the interrupt being masked
         unsafe { interrupt.enable() };
     }

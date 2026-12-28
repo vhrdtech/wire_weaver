@@ -5,7 +5,7 @@
 //! `ww_device::can::waits` does the bookkeeping. Here are its calls, each in one critical section with what it says about
 //! the controller.
 
-use canzone::{FdCan, FdCanInstance, NormalOperationMode, TxFrameHeader};
+use canzone::{FdCan, FdCanInstance, NormalOperationMode, TxFrameHeader, TxRequest};
 use ww_device::Instant;
 use ww_device::Priority;
 use ww_device::can::waits::LevelWaits;
@@ -47,7 +47,7 @@ impl Call {
     }
 
     /// A single attempt: when the controller doesn't take the frame, the caller tries again or has another bus.
-    #[cfg(feature = "redundant")]
+    #[cfg(any(feature = "redundant", feature = "hold"))]
     pub(crate) fn single(instance: FdCanInstance, id: u32, mark: Option<u8>) -> Self {
         let mut call = Call::new(instance, id, mark);
         call.counts_when_dropped = false;
@@ -60,7 +60,7 @@ impl Call {
         can: &mut FdCan<NormalOperationMode>,
         header: TxFrameHeader,
         data: &[u8],
-    ) -> Result<(), canzone::Error> {
+    ) -> Result<TxRequest, canzone::Error> {
         // so that the frames before it leave their places
         stamps::read_events(self.instance);
         let marker = stamps::with(self.instance, |stamps| {
@@ -74,9 +74,9 @@ impl Call {
             ..header
         };
         match can.transmit(header, data) {
-            Ok(_) => {
+            Ok(request) => {
                 self.counts_when_dropped = false;
-                Ok(())
+                Ok(request)
             }
             Err(e) => {
                 if marker.is_some() {
@@ -132,6 +132,9 @@ impl McanCan {
     ///
     /// After the last frame of a burst, a lost event or a cancelled frame shows from the second call on that finds the
     /// controller idle, 1 ms or more after the first.
+    ///
+    /// With a hold, a frame that is taken back counts as cancelled, and starts again when it goes back to the controller.
+    /// A stop in a TX buffer of its own isn't measured.
     pub fn tx_waits(&self, priority: Priority) -> Option<LevelWaits> {
         self.lock(|can| {
             if can.tx_pending_count() == 0 {

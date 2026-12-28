@@ -11,6 +11,9 @@
 
 ### Features
 
+- Feature `hold`: `McanCan::split_held` holds waiting frames back for a schedule, on the STM32G0 and H7 (TR-51).
+- `McanHeldTx` sends a stop before the waiting frames; on the H7 `split_held_with_stop_buffer` uses a TX buffer (TR-53).
+- A `McanHold` with a `MaxAge` drops published values that waited too long, on one bus or several (TR-54).
 - `StopReceiver`: a frame of priority 7 calls a function of the firmware in an interrupt, before the server gets it (TR-52).
 - For `StopReceiver`, all nodes and hosts need a version after 0.27.2: older ones send the time sync at priority 7 (TR-52).
 - Feature `tx-waits`: `McanCan::with_tx_waits` measures how long each sent frame waits, by priority, for debugging a bus (TR-50).

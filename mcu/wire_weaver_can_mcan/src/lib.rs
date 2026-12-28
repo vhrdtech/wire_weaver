@@ -32,12 +32,16 @@
 //!   and can be its leader.
 //! - **Waits.** With the feature `tx-waits`, `McanCan::with_tx_waits` measures how long each frame waited before it went
 //!   on the bus, by priority, for debugging a bus. Without the feature it takes no flash and no RAM.
+//! - **Schedules, stops and old values.** With the feature `hold`, `McanCan::split_held` gives a transmit half whose
+//!   waiting frames can be taken back: for a schedule, for a stop that passes them, and when a value is too old.
 //! - **Changes while running.** [McanCan::reconfigure] takes the controller off the bus for a new node id's filters
 //!   or another bit rate, and back on it.
 //! - **Frames.** Classic or CAN FD, chosen once by [TxFormat]; received frames of both kinds are read.
 #![no_std]
 
 mod bus_off;
+#[cfg(feature = "hold")]
+mod hold;
 mod received;
 #[cfg(feature = "redundant")]
 mod redundant;
@@ -65,6 +69,8 @@ use ww_device::can::{CanFilter, CanRx, CanRxFrame, CanTx, TxStamp};
 
 use bus_off::Step;
 pub use bus_off::{BusOffRecovery, GOOD_AFTER};
+#[cfg(feature = "hold")]
+pub use hold::{Buses, HoldAge, McanHeldTx, McanHold};
 pub use received::RxQueue;
 #[cfg(feature = "redundant")]
 pub use redundant::McanRedundantTx;
@@ -181,7 +187,9 @@ fn wakers(instance: FdCanInstance) -> &'static Wakers {
 /// With a [StopReceiver], line 1 belongs to [StopReceiver::on_interrupt], and only line 0 calls this.
 pub fn on_interrupt(instance: FdCanInstance, line: InterruptLine) {
     canzone::on_interrupt(instance, line);
-    // first, so that no waiting frame outlives a bus-off
+    // first: a stop and the frames that are held go back at once, and no waiting frame outlives a bus-off
+    #[cfg(feature = "hold")]
+    hold::on_change(instance);
     #[cfg(feature = "redundant")]
     redundant::on_change(instance);
     received::read_frames(instance);
@@ -350,17 +358,39 @@ impl McanCan {
         let waker = &wakers(self.instance).idle;
         let sent = poll_fn(|cx| {
             waker.register(cx.waker());
-            match self.lock(|can| can.is_idle()) {
+            let is_idle = self.lock(|can| can.is_idle());
+            #[cfg(feature = "hold")]
+            let is_idle = is_idle.map(|is_idle| is_idle && hold::is_empty(self.instance));
+            match is_idle {
                 Some(false) => Poll::Pending,
                 Some(true) | None => Poll::Ready(()),
             }
         });
         // nobody acknowledges them: they are dropped
         let _ = with_timeout(self.send_timeout, sent).await;
+        self.through_config(|can| {
+            let result = f(can);
+            received::clear(self.instance);
+            result
+        })
+    }
+
+    /// Restarts the controller as it is, because its TX FIFO doesn't get empty. Received frames stay in the [RxQueue].
+    #[cfg(feature = "hold")]
+    fn restart(&self) {
+        received::read_frames(self.instance);
+        // on an error it is still running and is looked at again, or it is stopped and the next `send` tells
+        let _ = self.through_config(|_| Ok(()));
+    }
+
+    /// Runs `f` in the configuration mode, which clears the queue of the controller.
+    fn through_config<R>(
+        &self,
+        f: impl FnOnce(&mut FdCan<ConfigMode>) -> Result<R, Error>,
+    ) -> Result<R, Error> {
         let put = |state| self.can.lock(|can| can.replace(state));
         let taken = put(State::Taken);
-        #[cfg(feature = "redundant")]
-        redundant::on_change(self.instance);
+        self.tell_change();
         // config mode empties the TX event FIFO
         #[cfg(feature = "tx-waits")]
         stamps::read_events(self.instance);
@@ -369,8 +399,7 @@ impl McanCan {
                 Ok(can) => can,
                 Err((e, can)) => {
                     put(State::Running(can));
-                    #[cfg(feature = "redundant")]
-                    redundant::on_change(self.instance);
+                    self.tell_change();
                     return Err(e.into());
                 }
             },
@@ -379,8 +408,9 @@ impl McanCan {
         };
         #[cfg(feature = "tx-waits")]
         waits::dropped(self.instance);
+        #[cfg(feature = "hold")]
+        hold::forget(self.instance);
         let result = f(&mut can);
-        received::clear(self.instance);
         let back = match can.into_normal() {
             Ok(can) => {
                 put(State::Running(can));
@@ -391,12 +421,19 @@ impl McanCan {
                 Err(Error::from(e))
             }
         };
-        #[cfg(feature = "redundant")]
-        redundant::on_change(self.instance);
+        self.tell_change();
         let wakers = wakers(self.instance);
         wakers.tx.wake();
         wakers.rx.wake();
         back.and(result)
+    }
+
+    /// The driver stopped or started the controller.
+    fn tell_change(&self) {
+        #[cfg(feature = "hold")]
+        hold::on_change(self.instance);
+        #[cfg(feature = "redundant")]
+        redundant::on_change(self.instance);
     }
 
     /// The most frames that waited in the [RxQueue] at once since the last call. At the queue's size frames were
@@ -428,8 +465,7 @@ impl McanCan {
                 // On an error it reads as stopped with the next look, and waits again.
                 let _ = self.lock(|can| can.recover_from_bus_off());
                 // Drops a frame whose request the controller took up only now.
-                #[cfg(feature = "redundant")]
-                redundant::on_change(self.instance);
+                self.tell_change();
             }
         }
     }
@@ -552,6 +588,8 @@ impl CanRx for McanRx<'_> {
             // before the look, so that a frame that comes in between still wakes this task
             wakers(instance).rx.register(cx.waker());
             self.can.keep_on_bus(cx);
+            #[cfg(feature = "hold")]
+            hold::tend(instance, cx);
             match received::take(instance, buf) {
                 Ok(Some(frame)) => Poll::Ready(Ok(frame)),
                 Ok(None) => Poll::Pending,

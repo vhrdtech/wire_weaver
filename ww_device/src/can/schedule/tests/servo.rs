@@ -118,8 +118,10 @@ impl Rig {
         let started = self.controllers.wire.started.take();
         let slot = starts()[1] as i64;
         let error = |(_, at): &(usize, u64)| ((at + off) % EVERY) as i64 - slot;
-        let slots = started.chunks_exact(BUSES);
+        let (slots, rest) = started.as_chunks::<BUSES>();
+        assert!(rest.is_empty(), "each slot starts on all buses");
         slots
+            .iter()
             .map(|on| {
                 assert!(on.iter().map(|(bus, _)| *bus).eq(0..BUSES));
                 [error(&on[0]), error(&on[1])]

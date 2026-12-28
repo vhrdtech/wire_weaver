@@ -27,6 +27,14 @@ fn compare_value(now: Instant, counter: u16, at: Instant) -> Option<u16> {
     Some(counter.wrapping_add(wait))
 }
 
+/// Whether `clock` reads the clock that `micros` reads: it is between one look at that and the next.
+#[cfg(any(test, feature = "slot-timer"))]
+fn is_clock_of(micros: impl Fn() -> u64, clock: impl FnOnce() -> (Instant, u16)) -> bool {
+    let before = micros();
+    let (now, _) = clock();
+    (before..=micros()).contains(&now.as_micros())
+}
+
 #[cfg(feature = "slot-timer")]
 mod hardware {
     use embassy_stm32::Peri;
@@ -37,7 +45,7 @@ mod hardware {
     use ww_device::can::schedule::SlotTimer;
     use ww_si::Micros;
 
-    use super::{WAIT_MAX_US, compare_value};
+    use super::{WAIT_MAX_US, compare_value, is_clock_of};
     use crate::Counter;
 
     /// The [SlotTimer] of a schedule: one channel of a general purpose timer that counts microseconds.
@@ -82,15 +90,25 @@ mod hardware {
         /// `clock` reads the server's clock and the counter of `timer` together, in one critical section: the function
         /// that [McanCan::with_timestamps](crate::McanCan::with_timestamps) takes.
         ///
+        /// The server's clock has to count microseconds. A slot starts up to one step of it early or late, and is
+        /// counted as late by the same clock. That of embassy-time does with its feature `tick-hz-1_000_000`; at 32 768
+        /// Hz a step is 30.5 µs, almost the whole [LATE_START](ww_device::can::schedule::LATE_START).
+        ///
         /// # Panics
         ///
-        /// The clock of the timer isn't a multiple of 1 MHz up to 65 536 MHz.
+        /// - The clock of the timer isn't a multiple of 1 MHz up to 65 536 MHz.
+        /// - `clock` reads embassy-time, and that has fewer than 1 000 000 ticks per second.
         pub fn new(timer: Peri<'d, T>, channel: Channel, clock: fn() -> (Instant, u16)) -> Self {
             let mut timer = Timer::new(timer);
             let tick = Hertz::mhz(1);
             assert!(
                 timer.get_clock_frequency().0.is_multiple_of(tick.0),
                 "whole microseconds"
+            );
+            let embassy_micros = || embassy_time::Instant::now().as_micros();
+            assert!(
+                embassy_time::TICK_HZ >= 1_000_000 || !is_clock_of(embassy_micros, clock),
+                "slots need embassy-time's feature tick-hz-1_000_000"
             );
             timer.set_tick_freq(tick);
             timer.set_max_compare_value(u16::MAX.into());
@@ -165,6 +183,22 @@ mod tests {
         assert_eq!(compare_value(NOW, 500, after(SOON_US)), None, "too close");
         assert_eq!(compare_value(NOW, 500, after(SOON_US + 1)), Some(503));
         assert_eq!(compare_value(after(9), 500, NOW), None, "over");
+    }
+
+    #[test]
+    fn the_servers_clock_is_known_by_its_time() {
+        // each look takes 1 µs
+        let time = core::cell::Cell::new(100);
+        let micros = || {
+            time.set(time.get() + 1);
+            time.get()
+        };
+        let same = || (Instant::from_micros(micros()), 0);
+        let another = || (Instant::from_micros(micros() + 5_000), 0);
+        assert!(is_clock_of(micros, same));
+        assert!(!is_clock_of(micros, another));
+        let slow = || 30;
+        assert!(is_clock_of(slow, || (Instant::from_micros(30), 0)), "in one tick");
     }
 
     #[test]

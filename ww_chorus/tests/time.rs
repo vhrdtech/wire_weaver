@@ -972,8 +972,12 @@ fn the_bounds_hold_when_a_follower_carries_the_time_on() {
 fn the_bounds_hold_when_the_leader_restarts_with_another_time() {
     let mut bus = Bus::new(vec![
         Board::new(1, 50).with_time(TimeSource::Host, 0),
-        Board::new(2, -50).with_uid(2).with_leadership(Leadership::Never),
-        Board::new(3, 20).with_uid(3).with_leadership(Leadership::Never),
+        Board::new(2, -50)
+            .with_uid(2)
+            .with_leadership(Leadership::Never),
+        Board::new(3, 20)
+            .with_uid(3)
+            .with_leadership(Leadership::Never),
     ]);
     let settled = check_bounds(&mut bus, 8).expect("all have the time");
     assert!(settled <= 20, "{settled} µs is too far for slots");

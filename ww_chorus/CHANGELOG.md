@@ -29,6 +29,7 @@
 
 ### Fixes
 
+- `time::BoundedClock`: a leader that restarts with another time stays out of its slots until the others follow (CBUS-23).
 - A time leader of a minute waits `HOLD` again also after a takeover from a silent leader (STD-51).
 - A leader whose sync line or PC went gives the bus to a better clock after `HOLDOVER`: `TimeSource::Free` (STD-51).
 - A PC that comes back steers the bus again through a node that followed it: `Steer::quality` (STD-51).

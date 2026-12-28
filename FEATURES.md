@@ -2109,7 +2109,7 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   the table from a timer interrupt, which prepares each frame a lead before its slot and can wait for the start
   (`SlotInterrupt::with_start`), whose start offset can set itself by the controller's timestamps (feature `slot-servo`,
   tests: `can::schedule::tests::servo`, `tests/redundant_can` (`schedule::servo`); measured on an STM32G0B1 and an STM32H725 with one
-  bus, not with two), on one bus or on all buses of a
+  and two buses), on one bus or on all buses of a
   `RedundantCan` (`with_slots`), and counts what became of each slot (`Schedule::new_counting`); tests:
   `tests/redundant_can` (`schedule`), on the simulated bus with one to
   three buses. `wire_weaver_can_mcan::McanSlotTimer` is the timer on an STM32. `ww bus schedule`,

@@ -1,8 +1,10 @@
 //! The start offset that sets itself, against controllers whose frames start some time after they are requested.
 
+use std::collections::VecDeque;
+
 use super::*;
 use crate::can::TxStamp;
-use crate::can::hold::SLOT_MARKS;
+use crate::can::hold::{SLOT_MARKS, SLOT_STAMPS};
 
 /// How long before a slot its interrupt comes.
 const WAKE: u32 = 40;
@@ -20,7 +22,8 @@ pub(super) struct Wire {
     lasts: Cell<u64>,
     /// How much longer the next frames wait for others: one entry for each, the last one first
     busy: RefCell<Vec<u64>>,
-    stamps: Cell<[Option<TxStamp>; BUSES]>,
+    /// The oldest first
+    stamps: RefCell<[VecDeque<TxStamp>; BUSES]>,
     /// Each start, with its bus
     started: RefCell<Vec<(usize, u64)>>,
 }
@@ -32,11 +35,12 @@ impl Wire {
     }
 
     pub(super) fn take(&self, bus: usize, now: u64) -> Option<TxStamp> {
-        let mut stamps = self.stamps.get();
-        let has_ended = |stamp: &mut TxStamp| stamp.started.as_micros() + self.lasts.get() <= now;
-        let stamp = stamps[bus].take_if(has_ended);
-        self.stamps.set(stamps);
-        stamp
+        let mut stamps = self.stamps.borrow_mut();
+        let has_ended = |stamp: &TxStamp| stamp.started.as_micros() + self.lasts.get() <= now;
+        if !stamps[bus].front().is_some_and(has_ended) {
+            return None;
+        }
+        stamps[bus].pop_front()
     }
 }
 
@@ -55,12 +59,18 @@ impl Can {
         }
         let started = self.now.get() + wire.takes.get()[bus] + waits.unwrap_or(0);
         wire.started.borrow_mut().push((bus, started));
-        let mut stamps = wire.stamps.get();
-        stamps[bus] = frame.mark.map(|mark| TxStamp {
+        let Some(mark) = frame.mark else {
+            return;
+        };
+        let mut stamps = wire.stamps.borrow_mut();
+        // as a driver does
+        if stamps[bus].len() == SLOT_STAMPS {
+            stamps[bus].pop_front();
+        }
+        stamps[bus].push_back(TxStamp {
             mark,
             started: Instant::from_micros(started),
         });
-        self.controllers.wire.stamps.set(stamps);
     }
 }
 
@@ -168,7 +178,9 @@ fn slots_as_close_as_the_lead_settle() {
         if has_second {
             rig.kept.set(0x0202, at(EVERY));
         }
-        for _ in 0..20 * WINDOW {
+        // 13 steps of 32 slots, of which a cycle has one or two
+        let windows = if has_second { 7 } else { 14 };
+        for _ in 0..windows * WINDOW {
             // it goes out once for each new value
             rig.angle.set(0x0101, at(rig.now.get()));
             rig.cycles(1, 0, 0);
@@ -293,10 +305,12 @@ fn an_old_stamp_says_nothing() {
         started: at(0),
     };
     rig.controllers.fates.set([Fate::Waits; 2]);
-    rig.controllers.wire.stamps.set([Some(old); 2]);
+    let olds = std::array::from_fn(|_| VecDeque::from([old]));
+    rig.controllers.wire.stamps.replace(olds);
     rig.errors(2, 0, 0);
     assert_eq!(rig.ahead(), [Some(13); 2]);
-    assert_eq!(rig.controllers.wire.stamps.get(), [None; 2]);
+    let stamps = rig.controllers.wire.stamps.take();
+    assert!(stamps.iter().all(VecDeque::is_empty), "{stamps:?}");
 }
 
 #[test]

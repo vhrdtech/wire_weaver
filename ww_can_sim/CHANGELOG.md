@@ -13,6 +13,7 @@
 
 ### Features
 
+- `HoldDriver` is a `BlockingCanTx` too, for a blocking server with a schedule (CBUS-23).
 - `HoldDriver` tells a schedule what became of its slots' frames (CBUS-23).
 - `NodeConfig::stop_buffer` and `Node::try_send_stop`: a dedicated TX buffer beside the FIFO; `HoldDriver` sends stops (TR-53).
 - `HoldDriver::with_max_age` drops old published values, `with_stops_on_every_bus` keeps a stop on each bus (TR-54, TR-53).

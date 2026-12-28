@@ -9,6 +9,7 @@ use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use chorus::blocking_board::{BlockingBoard, BlockingJointBoard};
 use chorus::joint_board::{JointBoard, api_impl};
 use chorus_bus_api::Angle;
 use chorus_node_api::joint_board as board_api;
@@ -39,7 +40,7 @@ use ww_device::can::schedule::{
 use ww_device::can::{CanQueue, CanRx, CanRxFrame, CanSink, CanSource, CanTx, TxStamp};
 use ww_device::chorus::BusSyncs;
 use ww_device::transport::RxFramer;
-use ww_device::{Clock, FramedRx, FramedTx, Instant, LinkConfig, MessageTx, Server};
+use ww_device::{Clock, FramedRx, FramedTx, Instant, LinkConfig, MessageTx, Server, blocking};
 use ww_framer::can::CanHeadBits;
 use ww_link::can::{ALL, CanNodeId, CanSender};
 use ww_link::{CanFdFraming, CanId, Kind};
@@ -238,6 +239,8 @@ struct Setup {
     stamps: bool,
     /// Its server takes part in discovery, with a node id of its own that it can lose.
     has_discovery: bool,
+    /// Its firmware has no async runtime. On one bus only.
+    is_blocking: bool,
 }
 
 impl Setup {
@@ -247,6 +250,7 @@ impl Setup {
             ppb,
             stamps: true,
             has_discovery: false,
+            is_blocking: false,
         }
     }
 
@@ -392,8 +396,12 @@ impl Board {
         let node = self.nodes[0].clone();
         let on_interrupt = move || interrupt.on_interrupt();
         let timer = on_timer(node, self.crystal.clone(), wake, on_interrupt);
-        let server = serve_one(self.parts(setup), hold.clone(), self.listener(driver()));
-        self.tasks.extend([spawn_local(timer), spawn_local(server)]);
+        let (parts, rx) = (self.parts(setup), self.listener(driver()));
+        let server = match setup.is_blocking {
+            true => spawn_local(serve_blocking(parts, hold.clone(), rx)),
+            false => spawn_local(serve_one(parts, hold.clone(), rx)),
+        };
+        self.tasks.extend([spawn_local(timer), server]);
         self.holds.push(hold);
     }
 
@@ -620,6 +628,76 @@ macro_rules! serve {
 /// A node on one bus, without anything of redundancy.
 async fn serve_one(parts: Parts, tx: impl CanTx, rx: impl CanRx) {
     serve!(parts, tx, rx, NodeTime::new(PERIOD), with_time())
+}
+
+/// A node on one bus whose firmware is a loop without an async runtime.
+async fn serve_blocking(parts: Parts, tx: HoldDriver, mut rx: Listener<Driver>) {
+    /// How long a turn of the loop takes at least, and how long it sleeps at most.
+    const TURN: (Duration, Duration) = (us(20), ms(1));
+    let Parts {
+        id,
+        crystal,
+        clock,
+        schedule,
+        ..
+    } = parts;
+    let own = CanNodeId::new(id).expect("a node id");
+    let (mut frame, mut assembly) = ([0; FRAME], [0; 3 * MESSAGE + FRAME]);
+    let (mut scratch, mut event_scratch) = ([0; MESSAGE], [0; MESSAGE]);
+    let mut node = Node::<8, 4, 64, 2>::new(BlockingJointBoard::CHORUS);
+    let (leg, rank) = place_of(id);
+    let leg = JointBoard::CHORUS_LEG.first.0 + leg;
+    node.join(ww_chorus::GroupId(leg), rank).expect("a joint");
+    let mut time = NodeTime::new(PERIOD);
+    let shared = {
+        let crystal = crystal.clone();
+        move || clock.shared_time(crystal.now())
+    };
+    let config = LinkConfig::new(
+        board_api::JOINT_BOARD_FULL_GID,
+        board_api::JOINT_BOARD_WIRE_VERSION,
+        api_impl::api_hash(),
+        api_impl::image_facts(),
+        ww_client_server::COMPACT_VERSION,
+    );
+    let mut server = blocking::Server::on_bus::<_, 3>(
+        config,
+        CanSink::<_, CanFdFraming>::new(tx, own),
+        CanSource::<(), 64, 3, CanFdFraming>::new((), own).with_groups(),
+        &mut frame,
+        &mut assembly,
+        &mut scratch,
+        &mut event_scratch,
+    )
+    .with_chorus(&mut node, shared)
+    .with_time(&mut time, clock)
+    .with_schedule(schedule);
+    let mut board = BlockingJointBoard::new(JointBoard::new());
+    loop {
+        let now = crystal.now();
+        if !server.is_transport_up() {
+            server.on_transport_up(now);
+        }
+        let timers = [server.poll_timeout(), server.timed_timeout()];
+        let wake = timers
+            .into_iter()
+            .flatten()
+            .fold(now + TURN.1, Instant::min);
+        let mut data = [0; FRAME];
+        let received = tokio::select! {
+            biased;
+            received = rx.receive(&mut data) => Some(received.expect("it never fails")),
+            () = crystal.wait_until(wake.max(now + TURN.0)) => None,
+        };
+        let lost = rx.take_rx_overflows();
+        let now = crystal.now();
+        server.source_mut().count_rx_lost(lost);
+        if let Some(frame) = received {
+            server.on_can_frame(now, frame, &data[..frame.len], &mut board);
+        }
+        server.poll(now);
+        server.poll_timed(now, &mut board);
+    }
 }
 
 /// A node on `BUSES` buses.
@@ -1295,6 +1373,51 @@ async fn the_slots_begin_on_a_bus_that_lets_no_ordinary_message_through(buses: u
             assert!((16..=20).contains(&slots), "{slots} of node {}", board.id);
             assert_eq!(ordinary, 0, "of node {}", board.id);
         }
+    })
+    .await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn nodes_without_an_async_runtime_send_in_their_slots() {
+    run(async {
+        let rig = Rig::new(1);
+        let board = |id, ppb, stamps| {
+            let setup = Setup {
+                stamps,
+                is_blocking: true,
+                ..Setup::new(id, ppb)
+            };
+            Board::with(&rig, setup)
+        };
+        let ppb = [50_000, -50_000, 20_000, -30_000];
+        let boards: Vec<_> = (1..=4)
+            .zip(ppb)
+            .map(|(id, ppb)| board(id, ppb, true))
+            .collect();
+        boards[0].set_time(TimeSource::Host, TimeQuality::HOST, 0);
+        until_in_slots(&rig, &boards).await;
+        rig.load(&boards);
+        rig.bus.sleep(ms(50)).await;
+        let before: Vec<_> = boards.iter().map(stats).collect();
+        let seen = rig.watch(ms(1_000)).await;
+        assert_slots(&boards, &seen, 99..=101, "blocking");
+        for (board, before) in boards.iter().zip(before) {
+            assert_eq!(
+                stats(board)[1..],
+                before[1..],
+                "none is late, empty or skipped"
+            );
+        }
+        // one that never learns the time publishes the same values as ordinary messages
+        rig.set_load(spawn_local(async {}));
+        let blind = board(5, 45_000, false);
+        rig.bus.sleep(ms(50)).await;
+        assert_eq!(blind.schedule.sending(), Sending::Ordinary(Cause::NoClock));
+        let seen = rig.watch(ms(1_000)).await;
+        let (slots, ordinary) = count(&seen, 5);
+        assert_eq!(slots, 0);
+        assert!((97..=101).contains(&ordinary), "{ordinary}");
+        assert!(boards.iter().all(|board| count(&seen, board.id).0 >= 99));
     })
     .await;
 }

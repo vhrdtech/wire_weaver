@@ -607,7 +607,7 @@ impl Controller for Port<'_> {
     }
 
     fn start(&mut self, prepared: PreparedTx) -> Option<TxRequest> {
-        self.controller.start_transmit(prepared).ok()
+        self.controller.start_transmit_at_once(prepared).ok()
     }
 
     fn pending(&self) -> usize {

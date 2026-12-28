@@ -87,11 +87,16 @@ impl<const BUSES: usize> Drop for Rig<BUSES> {
 impl<const BUSES: usize> Rig<BUSES> {
     fn new() -> Self {
         let world = World::classic(BUSES);
-        let attach = || -> Vec<_> {
+        let attach = |config: NodeConfig| -> Vec<_> {
             let buses = world.buses.iter();
-            buses.map(|bus| bus.attach(NodeConfig::default())).collect()
+            buses.map(|bus| bus.attach(config.clone())).collect()
         };
-        let (nodes, hosts) = (attach(), attach());
+        let nodes = attach(NodeConfig::default());
+        // a host reads after the last one
+        let hosts = attach(NodeConfig {
+            rx_fifo_len: 100,
+            ..NodeConfig::default()
+        });
         let drivers: [_; BUSES] =
             std::array::from_fn(|bus| HoldDriver::one_of(Driver::new(nodes[bus].clone())));
         let tasks = drivers

@@ -77,7 +77,8 @@ pub(super) async fn schedule(args: ScheduleArgs, selection: &Selection) -> Resul
     let timeline = Timeline::load(&args.api, args.name)?;
     let nodes = if selection.can_bus().is_some() {
         let bus = open_selected(selection, "schedule").await?;
-        Some(live(&bus, &timeline, listen_time(args.listen_ms)).await?)
+        let config = ClientConfig::default();
+        Some(live(&bus, &timeline, listen_time(args.listen_ms), &config).await?)
     } else {
         None
     };
@@ -365,30 +366,40 @@ pub struct NodeSchedule {
     pub slots: Vec<SlotRow>,
 }
 
-/// Asks every node heard on `bus` within `listen` for its schedule, over a session of its own.
+/// Asks every node heard on `bus` within `listen` for its schedule, over a session of its own made from `config`.
 ///
 /// # Errors
 ///
 /// The bus closed while it was listened to. A node that can't be asked has its own [Verdict].
-pub async fn live(bus: &CanBus, timeline: &Timeline, listen: Duration) -> Result<Vec<NodeSchedule>> {
+pub async fn live(
+    bus: &CanBus,
+    timeline: &Timeline,
+    listen: Duration,
+    config: &ClientConfig,
+) -> Result<Vec<NodeSchedule>> {
     let heard = discovery::listen(bus, listen, true).await;
     warn_heard(&heard);
     heard_to_the_end(&heard)?;
     let mut nodes = Vec::new();
     for node in &heard.nodes {
-        nodes.push(ask(bus.name(), node, timeline).await);
+        nodes.push(ask(bus.name(), node, timeline, config).await);
     }
     Ok(nodes)
 }
 
-async fn ask(bus: &str, heard: &HeardNode, timeline: &Timeline) -> NodeSchedule {
+async fn ask(
+    bus: &str,
+    heard: &HeardNode,
+    timeline: &Timeline,
+    config: &ClientConfig,
+) -> NodeSchedule {
     let id = heard.member.node.0.0;
     let answer = u8::try_from(id)
         .ok()
         .and_then(CanNodeId::new)
         .ok_or_else(|| anyhow!("{id} is no node id of a CAN bus"));
     let answer = match answer {
-        Ok(node) => read_node(bus, node, timeline).await,
+        Ok(node) => read_node(config.clone().can(bus, node), timeline).await,
         Err(e) => Err(e),
     };
     let node = u8::try_from(id).unwrap_or(u8::MAX);
@@ -409,11 +420,9 @@ async fn ask(bus: &str, heard: &HeardNode, timeline: &Timeline) -> NodeSchedule 
 }
 
 async fn read_node(
-    bus: &str,
-    node: CanNodeId,
+    config: ClientConfig,
     timeline: &Timeline,
 ) -> Result<(Verdict, Option<String>, Vec<SlotRow>)> {
-    let config = ClientConfig::default().can(bus, node);
     let device = DynClient::from_config(config)
         .connect()
         .await

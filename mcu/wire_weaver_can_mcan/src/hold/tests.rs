@@ -19,6 +19,9 @@ const LEN: usize = 8;
 /// The TX FIFO of the STM32G0.
 const ROOM: usize = 3;
 
+/// Why the controller refuses frames.
+const REFUSED: Error = Error::Driver(canzone::Error::WrongDataSize);
+
 /// What an element holds, and how its request ended.
 #[derive(Debug)]
 struct Element {
@@ -172,7 +175,7 @@ impl Controller for &mut Fake {
         assert!(!self.may_have_holes.get(), "the FIFO may have holes");
         assert!(!self.is_off, "a frame for a controller off the bus");
         if self.refuses {
-            return Queued::Refused;
+            return Queued::Refused(REFUSED);
         }
         let room = if self.has_stop_buffer { 1 } else { ROOM };
         if self.fifo.len() >= room {
@@ -194,6 +197,9 @@ impl Controller for &mut Fake {
             self.fifo.len() <= 1,
             "ES0491 2.22.2: one FIFO element beside the buffer"
         );
+        if self.refuses {
+            return Queued::Refused(REFUSED);
+        }
         let element = Fake::element(frame);
         self.stop = Some(element.clone());
         Queued::Yes(element)
@@ -258,11 +264,15 @@ impl<A: Age, const STOP_BUFFER: bool> Node<A, STOP_BUFFER> {
         }
     }
 
-    fn try_send(&mut self, id: u32) -> bool {
+    fn offer(&mut self, id: u32) -> Result<bool, Error> {
         // the data tells which frame it was
         let data = id.to_le_bytes();
         let frame = frame(id, &data);
         self.held.try_send(Some(&mut self.can), frame).0
+    }
+
+    fn try_send(&mut self, id: u32) -> bool {
+        self.offer(id).expect("the controller can send it")
     }
 
     fn change<T>(
@@ -292,10 +302,8 @@ impl<A: Age, const STOP_BUFFER: bool> Node<A, STOP_BUFFER> {
 
     fn send_stop(&mut self) -> bool {
         let id = id(7, 0);
-        let send = self.held.step(Some(&mut self.can), |hold, numbers, fifo| {
-            hold.send_stop(fifo, frame(id, &id.to_le_bytes()), numbers.as_mut())
-        });
-        send.0
+        let frame = frame(id, &id.to_le_bytes());
+        self.held.send_stop(Some(&mut self.can), frame).0
     }
 
     /// The interrupt of the controller.
@@ -569,13 +577,86 @@ fn a_refused_frame_takes_no_room() {
     let mut node = node(ANSWERS[0]);
     node.can.refuses = true;
     for _ in 0..2 * FRAMES {
-        assert!(node.try_send(A), "taken and dropped");
+        assert_eq!(node.offer(A), Err(REFUSED));
     }
+    assert_eq!(node.state().waiting, 0);
+    assert_eq!(node.held.places.refusals.count(), 2 * FRAMES as u32);
+    node.can.refuses = false;
+    assert!(node.try_send(B), "room");
+    node.send_all();
+    assert_eq!(node.can.sent, [B]);
+}
+
+/// Who sent it is gone when the hold ends, so it is counted.
+#[test]
+fn a_held_frame_that_is_refused_is_counted() {
+    let mut node = node(ANSWERS[0]);
+    assert!(node.try_send(A), "room");
+    node.hold();
+    node.can.refuses = true;
+    node.release();
+    assert_eq!(node.held.places.refusals.count(), 1);
     assert_eq!(node.state().waiting, 0);
     node.can.refuses = false;
     assert!(node.try_send(B), "room");
     node.send_all();
     assert_eq!(node.can.sent, [B]);
+}
+
+fn refuses_a_stop<const STOP_BUFFER: bool>() {
+    let mut node = Node::<NoAge, STOP_BUFFER>::new(ANSWERS[0], Hold::new());
+    node.can.refuses = true;
+    assert!(!node.send_stop(), "nobody will get it");
+    assert_eq!(node.held.places.refusals.count(), 1);
+    node.can.refuses = false;
+    node.on_change();
+    node.send_all();
+    assert!(node.can.sent.is_empty(), "it isn't offered again");
+    assert!(node.send_stop(), "the next one goes out");
+    node.send_all();
+    assert_eq!(node.can.sent.len(), 1);
+}
+
+#[test]
+fn a_refused_stop_is_told() {
+    refuses_a_stop::<false>();
+    refuses_a_stop::<true>();
+}
+
+/// It waited for the end of the frame on the wire, so the call can't tell.
+#[test]
+fn a_stop_that_is_refused_later_is_offered_once() {
+    let mut node = node(ANSWERS[0]);
+    assert!(node.try_send(A), "room");
+    assert!(node.can.start(), "a frame waits");
+    assert!(node.send_stop(), "kept");
+    node.can.refuses = true;
+    node.end();
+    node.on_change();
+    assert_eq!(node.held.places.refusals.count(), 1);
+    node.can.refuses = false;
+    assert!(node.try_send(B), "the bus goes on");
+    node.send_all();
+    assert_eq!(node.can.sent, [A, B]);
+}
+
+#[test]
+fn an_element_holds_the_longest_frame() {
+    let fd = TxFormat::Fd {
+        bit_rate_switching: true,
+    };
+    assert_element_len(8, TxFormat::Classic, 64);
+    assert_element_len(12, fd, 12);
+    assert_element_len(64, fd, 64);
+}
+
+#[test]
+#[should_panic(expected = "shorter than the frames of the hold")]
+fn a_short_element_is_refused_at_the_start() {
+    let fd = TxFormat::Fd {
+        bit_rate_switching: true,
+    };
+    assert_element_len(8, fd, 64);
 }
 
 #[test]

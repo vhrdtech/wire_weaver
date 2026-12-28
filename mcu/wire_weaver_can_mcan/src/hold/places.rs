@@ -15,6 +15,8 @@
 use canzone::TxRequest;
 use ww_device::can::hold::{Outcome, Place, TakeBack, TxFrame};
 
+use crate::Error;
+
 /// The places a hold has beside those of the FIFO: for a stop, a slot and a sync.
 pub(super) const PASSING: usize = 3;
 
@@ -27,7 +29,59 @@ pub(super) enum Queued<R> {
     /// No room right now
     Full,
     /// The controller can never send it
-    Refused,
+    Refused(Error),
+}
+
+/// The frames that the controller refused because it can never send them.
+pub(super) struct Refusals {
+    /// Since the start
+    count: u32,
+    /// The last stop in this step
+    stop: Option<Error>,
+    /// The last other frame in this step, by its identifier
+    frame: Option<(u32, Error)>,
+}
+
+impl Refusals {
+    const fn new() -> Self {
+        Refusals {
+            count: 0,
+            stop: None,
+            frame: None,
+        }
+    }
+
+    /// Whether a frame with `id` is of the highest priority: the first 3 of the 29 bits are 0.
+    const fn is_stop(id: u32) -> bool {
+        id >> 26 == 0
+    }
+
+    fn add(&mut self, id: u32, error: Error) {
+        self.count = self.count.saturating_add(1);
+        if Self::is_stop(id) {
+            self.stop = Some(error);
+        } else {
+            self.frame = Some((id, error));
+        }
+    }
+
+    /// Why the frame with `id` was refused in this step. For a stop, why any was: what refuses one refuses all.
+    pub(super) fn of(&self, id: u32) -> Option<Error> {
+        if Self::is_stop(id) {
+            return self.stop;
+        }
+        let (refused, error) = self.frame?;
+        (refused == id).then_some(error)
+    }
+
+    /// Whether a stop was refused in this step.
+    pub(super) const fn has_stop(&self) -> bool {
+        self.stop.is_some()
+    }
+
+    pub(super) const fn count(&self) -> u32 {
+        self.count
+    }
 }
 
 /// What [Fifo] needs of a controller that is not stopped.
@@ -96,6 +150,7 @@ pub(super) struct Places<R, const FRAMES: usize> {
     next_number: u32,
     /// Frames were taken back, and the FIFO wasn't seen empty since
     needs_empty: bool,
+    pub(super) refusals: Refusals,
 }
 
 impl<R, const FRAMES: usize> Places<R, FRAMES> {
@@ -105,7 +160,14 @@ impl<R, const FRAMES: usize> Places<R, FRAMES> {
             stop: None,
             next_number: 0,
             needs_empty: false,
+            refusals: Refusals::new(),
         }
+    }
+
+    /// A new step of the hold: what was refused before is told by now.
+    pub(super) fn start_step(&mut self) {
+        self.refusals.stop = None;
+        self.refusals.frame = None;
     }
 
     /// The controller went through its configuration mode, and every outcome was read or is of no interest.
@@ -218,7 +280,10 @@ impl<C: Controller, const FRAMES: usize, const STOP_BUFFER: bool>
         let request = match can.transmit(frame) {
             Queued::Yes(request) => Some(request),
             Queued::Full => return None,
-            Queued::Refused => None,
+            Queued::Refused(error) => {
+                self.places.refusals.add(frame.id, error);
+                None
+            }
         };
         let entry = self.places.entry(frame, request, is_watched);
         *self.places.fifo.get_mut(at)? = Some(entry);
@@ -261,7 +326,10 @@ impl<C: Controller, const FRAMES: usize, const STOP_BUFFER: bool> TakeBack
         let request = match can.transmit_stop(frame) {
             Queued::Yes(request) => Some(request),
             Queued::Full => return None,
-            Queued::Refused => None,
+            Queued::Refused(error) => {
+                self.places.refusals.add(frame.id, error);
+                None
+            }
         };
         self.places.stop = Some(self.places.entry(frame, request, true));
         Some(Self::STOP)

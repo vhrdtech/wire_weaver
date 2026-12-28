@@ -28,8 +28,8 @@ const FRAMES: usize = DEPTH + 3;
 /// interrupt of the schedule or of a stop. [Self::run] is the node's CAN interrupt and has to run beside them.
 ///
 /// A step of [CanHold] happens when it is called. An interrupt that runs late waits for
-/// [Node::interrupt](crate::Node::interrupt) first, as [Self::run] does. With [Self::in_pieces] it leaves the frames that
-/// are to be moved to [CanHold::go_on].
+/// [Node::interrupt](crate::Node::interrupt) first, as [Self::run] does. With [Self::in_pieces] it leaves the frames
+/// that are to be moved to [CanHold::go_on].
 ///
 /// At a bus-off, frames that wait stay and go out later. With
 /// [NodeConfig::cancel_at_bus_off](crate::NodeConfig::cancel_at_bus_off) they are dropped, those that are held too. A
@@ -91,8 +91,8 @@ struct Mailboxes<'a, const STOP_BUFFER: bool> {
 }
 
 impl<const STOP_BUFFER: bool> Mailboxes<'_, STOP_BUFFER> {
-    /// Whether the mailboxes take a frame: beside a stop in its buffer, one at a time. None while one that was taken back is
-    /// to be read, whose place it could get.
+    /// Whether the mailboxes take a frame: beside a stop in its buffer, one at a time. None while one that was taken
+    /// back is to be read, whose place it could get.
     fn is_open(&self) -> bool {
         let node = &self.driver.node;
         let is_read = |unread: &Unread| !unread.is_free;
@@ -334,8 +334,9 @@ impl<const STOP_BUFFER: bool> HoldDriver<STOP_BUFFER, MaxAge<Crystal>> {
 }
 
 impl<const STOP_BUFFER: bool, A: Age> HoldDriver<STOP_BUFFER, A> {
-    /// The steps of [CanHold] and [CanStop] move no frame, as those of a driver whose critical sections are to be short: the
-    /// caller has to do it with [CanHold::go_on] or [CanStop::move_one], one after the other. Without this, a step does everything itself. For all clones.
+    /// The steps of [CanHold] and [CanStop] move no frame, as those of a driver whose critical sections are to be
+    /// short: the caller has to do it with [CanHold::go_on] or [CanStop::move_one], one after the other. Without this,
+    /// a step does everything itself. For all clones.
     #[must_use]
     pub fn in_pieces(self) -> Self {
         self.lock().in_pieces = true;
@@ -431,7 +432,8 @@ impl<const STOP_BUFFER: bool, A: Age> HoldDriver<STOP_BUFFER, A> {
         while self.piece(|hold, can, _| hold.go_on(can)) {}
     }
 
-    /// One critical section of a driver: changes the state, and wakes those who wait for room when nothing is held any more.
+    /// One critical section of a driver: changes the state, and wakes those who wait for room when nothing is held any
+    /// more.
     fn piece<T>(
         &self,
         change: impl FnOnce(&mut Holding<A>, &mut Mailboxes<'_, STOP_BUFFER>, Numbers<'_>) -> T,

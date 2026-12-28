@@ -7,6 +7,10 @@
 - `can::hold::Hold` moves one frame for each call of `go_on`; its other calls and `TakeBack::take_back` copy none (TR-51).
 - `CanHold::drop_held` asks about one frame for each call and says whether there was one (TR-51).
 - `Hold::next_old` replaces `Hold::drop_old`: it only tells the time, and `go_on` drops the values (TR-54).
+- The interrupt of a schedule prepares each frame 300 µs ahead and starts it at the slot: `SlotInterrupt::with_lead` (CBUS-23).
+- `Slot::before` counts from that preparation: a value set after it goes out in the next cycle (CBUS-23).
+- `RedundantCan` locks its drivers for one bus at a time when it sends: shorter critical sections (TR-49, TR-51).
+- `can::age::MaxAge` counts in microseconds, without a 64-bit division in a critical section (TR-54).
 - The bus's time sync goes out at priority 6, was 7; old and new nodes follow each other on one bus (CBUS-5).
 - `can::redundant`: a frame costs a third to a half of the instructions, and 1.7 KB less flash at `opt-level = "z"` (TR-49).
 - The table of holds keeps sets of places and counts in microseconds: 1.4 KB less flash in Portwright (SRV-118).
@@ -34,6 +38,7 @@
 ### Features
 
 - `can::waits::TxWaits::taken_back`: a frame that goes back to the controller later isn't counted as never sent (TR-50).
+- `CanHold::prepare_slot` and `start_slot`: a driver has the frame before its slot; the default sends as before (TR-51).
 - `Schedule<4, EachSlot>` counts sent, late, empty, skipped, not sent and delayed frames of each slot: `Schedule::slot_stats` (CBUS-23).
 - `RedundantCan::with_slots`: slots go out on every bus with one identifier; a block marks no bus as stuck (CBUS-23).
 - `From` of `Sending` and `OwnSlotStats` for the types of `ww_chorus_api::SlotSchedule`, which a node's API shows (CBUS-23).

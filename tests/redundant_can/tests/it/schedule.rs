@@ -404,7 +404,7 @@ impl Board {
     /// Starts it on its only bus, without anything of redundancy.
     fn start(&mut self, setup: &Setup) {
         let driver = || self.driver(&self.nodes[0], setup.stamps);
-        let hold = HoldDriver::new(driver());
+        let hold = HoldDriver::new(driver()).in_pieces();
         let timer = self.timer();
         let wake = Rc::clone(&timer.wake);
         let mut interrupt = self.schedule.interrupt(hold.clone(), timer);
@@ -424,7 +424,7 @@ impl Board {
         let drivers = || -> [Driver; BUSES] {
             std::array::from_fn(|bus| self.driver(&self.nodes[bus], setup.stamps))
         };
-        let holds = drivers().map(HoldDriver::one_of);
+        let holds = drivers().map(|driver| HoldDriver::one_of(driver).in_pieces());
         let syncs: &'static Syncs<BUSES> = leaked(BusSyncs::new());
         let can = RedundantCan::<NoopRawMutex, _, _, BUSES>::new(
             holds.clone(),
@@ -493,7 +493,12 @@ impl Board {
         };
         let is_sent = match &self.redundant {
             Some(redundant) => redundant.can.stop_all(frame),
-            None => self.holds[0].clone().send_stop(frame),
+            None => {
+                let mut hold = self.holds[0].clone();
+                let is_sent = hold.send_stop(frame);
+                while hold.move_one() {}
+                is_sent
+            }
         };
         assert!(is_sent, "each controller has room");
     }

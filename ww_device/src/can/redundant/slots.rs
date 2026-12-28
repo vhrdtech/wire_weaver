@@ -14,7 +14,8 @@
 //! A slot's frame has the same transfer count on every bus, or its copies would be two messages. The time sync and a stop
 //! share the counts of their level with other senders of the node, so they get theirs here too, when the first bus takes
 //! them. A sync that finds no room on one bus until a slot went by is not sent there any more: its count would be older
-//! than that of the slot. A stop that is sent again while no bus delivered it keeps its count.
+//! than that of the slot. A slot that is prepared has its count already, so no sync goes out between that and its
+//! start. A stop that is sent again while no bus delivered it keeps its count.
 //!
 //! # Time stands still in a block
 //!
@@ -102,8 +103,8 @@ impl LastStop {
             data: [0; FD_FRAME_LEN],
             len: data.len(),
         };
-        for (to, from) in stop.data.iter_mut().zip(data) {
-            *to = *from;
+        if let Some(to) = stop.data.get_mut(..data.len()) {
+            to.copy_from_slice(data);
         }
         stop
     }
@@ -360,11 +361,12 @@ impl Sealed for Slots {
 
     fn earliest(&self, free: Instant, now: impl FnOnce() -> Instant) -> Instant {
         let now = now();
-        let left = free.saturating_duration_since(self.free(now));
-        match self.since {
-            Some(_) => now + left.max(Duration::from_micros(BLOCK_STEP)),
-            None => now + left,
-        }
+        let left = (free.as_micros()).saturating_sub(self.free(now).as_micros());
+        let left = match self.since {
+            Some(_) => left.max(BLOCK_STEP),
+            None => left,
+        };
+        Instant::from_micros(now.as_micros().saturating_add(left))
     }
 
     fn number<E>(

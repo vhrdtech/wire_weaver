@@ -1910,6 +1910,10 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   block of slots and returns them after it: hold, send, close and release (`ww_device::can::hold`), on any number of
   buses. The simulated bus has it as `ww_can_sim::HoldDriver`. Missing: the STM32 driver, and use with `RedundantCan`.
   See [Holding frames back](docs/transport/can.md#holding-frames-back-for-a-schedule).
+- 🚧 **TR-53 A stop before the node's own frames** — One frame of level 7 passes all that its node has waiting, with or
+  without a schedule, also from an interrupt. A copy is kept until it is acknowledged, over a reset and a bus-off
+  (`ww_device::can::hold::CanStop`). Missing: the STM32 driver. See
+  [Sending a stop](docs/transport/can.md#sending-a-stop).
 - 🚧 **TR-7 UART** · `v0.5.x` — A host reaches a device over a serial line. `ww_framer::uart` makes packets of its
   bytes, COBS with a CRC-32, `ww_device::uart` serves one host, and `wire_weaver_client`'s `uart` feature opens a
   serial port. The hello has a frozen packet (`ww_link::hello::uart`), so a host that starts again connects at once.

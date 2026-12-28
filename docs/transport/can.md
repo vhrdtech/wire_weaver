@@ -728,7 +728,7 @@ The simulated bus has the trait in `ww_can_sim::HoldDriver`. The STM32 driver do
 
 | Level | Frames | During a block |
 |---|---|---|
-| 7 | The stop, and nothing else | Goes out at once |
+| 7 | [The stop](#sending-a-stop), and nothing else | Goes out at once, before all others of its node |
 | 6 | Slots and the time sync | Go out at once |
 | 4 and 5 | Urgent events of one frame | Held |
 | 0 to 4 | All other messages, split ones too | Held |
@@ -763,27 +763,67 @@ A new node id or bit rate takes the controller through its configuration mode, w
 an answer then counts as not sent and goes out again at the release. Receivers that have it already drop the second
 copy by its transfer count. A slot that was in the controller counts as dropped.
 
-### A stop behind the node's own frame
+### Sending a stop
 
-A cancelled frame gives its place in the FIFO back at once only when it is the first one there. While a frame of the
-node itself is on the wire, that frame is the first one. The places behind it stay taken until it ends, so a full FIFO
-has no room for a stop or a slot until then. The interrupt at the end of the frame queues it.
+A stop is one frame of level 7. A node sends it with `CanStop::send_stop`, from a task or from an interrupt (TR-53). No
+hold and no schedule is needed for it.
 
-The pause between two frames is 3 bits long, which is 6 µs at 500 kbit/s. When the interrupt needs more time than that,
-a waiting frame of another node goes first, whatever its level. A stop therefore waits for at most the node's own frame
-and one more. When another node's frame is on the wire, the FIFO has room at once, and the stop goes next.
+A frame of level 7 wins against every other node's frame. On its own node it would still wait behind the frames that
+are in the controller already, because the FIFO keeps its order. The node therefore takes these back, queues the stop,
+and queues the others again behind it. They keep their order and their identifiers. A slot of the node waits too, and
+it is not dropped as long as there is memory for it. `SlotCounts::stops` counts the stops that were sent during a block,
+since each may have delayed a slot by its own length.
+
+The node keeps a copy of the stop until the controller reports that another node acknowledged it. The stop therefore
+survives what ends the wait of other frames:
+
+- **A reset of the controller**, for a new bit rate or node id. The stop is queued again. With a new node id,
+  `Hold::readdress_stops` gives it the new source.
+- **A bus-off.** The stop goes out when the node is back, also with a driver that drops its other frames.
+- **A cancel** of all waiting frames, as `CanQueue::cancel_waiting` does it.
+
+`CanStop::stop` tells whether a stop still waits, and `CanStop::drop_stop` gives it up. The same stop sent again while
+it waits doesn't go out twice.
+
+This path complements a stop circuit in hardware and does not replace one. A bus that is broken carries no stop.
+
+### What a stop still waits for
+
+**The frame on the wire.** CAN never interrupts a frame, so the stop waits for its end. When it is a frame of another
+node, the stop goes next.
+
+**One more frame, in one case.** A cancelled frame gives its place in the FIFO back at once only when it is the first
+one there. While a frame of the node itself is on the wire, that frame is the first one, and the places behind it stay
+taken until it ends. A FIFO that was full has no room for the stop until then. The interrupt at the end of the frame
+queues it. The pause between two frames is 3 bits long, which is 6 µs at 500 kbit/s. When the interrupt needs more time
+than that, a waiting frame of another node goes first, whatever its level. The same holds for a slot.
+
+Three more things delay a stop, and none of them is a queue: critical sections of the firmware before the call, attempts
+that fail and are repeated, and stops of other nodes with a lower identifier.
+
+**A controller with a buffer for the stop** has no such second case. An STM32H72x or H73x can have a dedicated transmit
+buffer beside its FIFO. The controller then sends the frame with the lower identifier next, whether the FIFO is full or
+not. Erratum 2.22.2 of ES0491 applies: "Two consecutive messages from the Tx FIFO may be inverted" beside a dedicated
+buffer with a higher priority. Its first workaround allows only one pending frame in the FIFO. A driver that sets
+`TakeBack::HAS_STOP_BUFFER` keeps to that while a stop is in the buffer. An STM32G0 has no dedicated buffers.
 
 ### Several buses
 
 An array of controllers has the trait `CanHold` too, for any number of buses. All of them start and end a block
 together, and a slot has one identifier on every bus. The count of level 6 then belongs to the node, so there is one
-`SlotNumbers` for all its buses.
+`SlotNumbers` for all its buses. It has the count of level 7 too.
+
+The array also has the trait `CanStop`. The stop goes out on every bus, and `StopState::SomeBuses` tells that at least
+one of them delivered it. A bus that is down keeps its stop and sends it when it works again, which may be much later.
+A node that doesn't want that calls `drop_stop` some time after another bus delivered the stop. Give the slower buses
+at least the [copy window](redundant_can.md) before, or a node that hears only one of them misses the stop.
 
 ### Writing a driver
 
 A driver implements `TakeBack` over the controller's registers and keeps a `Hold` beside its queue, in the same lock.
 `TakeBack` has five calls: how many frames wait, queue a frame, queue one and watch what becomes of it, take all frames
-back, and tell the outcome of one. The place of a cancelled or watched frame must stay unused until its outcome was
+back, and tell the outcome of one. Two more are for a controller with a buffer for the stop, and other drivers leave
+them out. The place of a cancelled or watched frame must stay unused until its outcome was
 read, because a new request clears the two registers.
 
 The number of frames a `Hold` can keep is a parameter. It is the depth of the controller's queue and at least 3 more, so
@@ -791,21 +831,6 @@ that a stop, a slot and a sync can wait beside a full queue. That makes 6 frames
 sync leaves the places of the other two free, and a slot that of the stop.
 
 A driver has to call `Hold::reset` each time the controller forgets its frames, before it is back on the bus.
-
-### What else the interface serves
-
-Two later features use the same calls. Neither is built yet.
-
-- **A stop that passes waiting frames.** A stop at level 7 must not wait behind the frames that are already in the
-  controller. The node holds, queues the stop, and releases at once. The stop then follows the frame on the wire
-  ([with one exception](#a-stop-behind-the-nodes-own-frame)), and
-  the others follow the stop. A chip with a dedicated transmit buffer beside its FIFO could send the stop from there
-  without a hold. Check the errata first: in erratum 2.15.2 of ES0548 (STM32G0) and 2.22.2 of ES0491 (STM32H7), such a
-  buffer can change the order of the frames in the FIFO.
-- **A maximum age for published values.** A value that waited too long is worth less than none. The driver takes all
-  frames back, leaves out the one that is too old, and queues the others again in their order. `take_back` hands over
-  every frame with its place, so the driver knows which one to leave out. When that frame was on the wire, its outcome
-  tells whether it was sent.
 
 ## CAN FD
 

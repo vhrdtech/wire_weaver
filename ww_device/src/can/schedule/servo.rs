@@ -11,17 +11,13 @@ use ww_chorus::schedule::Micros;
 
 use super::{Schedule, SlotCounting, SlotStart};
 use crate::can::TxStamp;
-use crate::can::hold::{CanHold, SLOT_MARKS};
+use crate::can::hold::{CanHold, SLOT_MARKS, SLOT_STAMPS};
 use crate::time::Instant;
 
 /// How many slots in a row the shortest time is taken of, before the value goes up by 1 µs.
 const SLOTS: u8 = 32;
 
 const BUSES_MAX: usize = 8;
-
-/// The controller stamps a frame when it has ended, and the next slot may be prepared before that. The stamp then comes
-/// with the next look, and at most one other frame was sent by then.
-const SENT_MAX: usize = 2;
 
 /// What the servo knows of a bus.
 #[derive(Copy, Clone)]
@@ -97,8 +93,8 @@ impl Shown {
 /// The part of a timer interrupt that sets the start offset.
 pub(super) struct Servo {
     buses: [Bus; BUSES_MAX],
-    /// The newest one first
-    sent: [Option<Sent>; SENT_MAX],
+    /// Those whose stamps the driver may still have, the newest one first
+    sent: [Option<Sent>; SLOT_STAMPS],
 }
 
 impl Servo {
@@ -108,7 +104,7 @@ impl Servo {
     pub(super) const fn new(start: SlotStart) -> Self {
         Servo {
             buses: [Bus::new(start.start_ahead); BUSES_MAX],
-            sent: [None; SENT_MAX],
+            sent: [None; SLOT_STAMPS],
         }
     }
 
@@ -136,8 +132,8 @@ impl Servo {
         self.sent = [Some(newest), self.sent[0]];
     }
 
-    /// Looks when the last frame that has ended started on each bus. Call it when there is time: before the next slot is
-    /// prepared.
+    /// Looks when the last frames that have ended started on each bus. Call it when there is time: before the next slot
+    /// is prepared.
     pub(super) fn look<C: CanHold, const OWN: usize, K: SlotCounting>(
         &mut self,
         can: &mut C,
@@ -146,17 +142,19 @@ impl Servo {
     ) {
         let shown = &schedule.starts.0;
         for (bus, (of, shown)) in self.buses.iter_mut().zip(shown).enumerate().take(C::BUSES) {
-            let Some(stamp) = can.take_slot_start(bus) else {
-                continue;
-            };
-            // no frame starts before its request, so the newest one that fits is the one
-            let sent = self.sent.iter().flatten();
-            let mut fits = sent.filter_map(|sent| Some((sent.took(&stamp)?, sent.is_in_time)));
-            let Some((took, is_in_time)) = fits.next() else {
-                continue;
-            };
-            of.note(took, is_in_time, start.wake_ahead);
-            shown.store(of.ahead.get().saturating_add(1), Relaxed);
+            for _ in 0..SLOT_STAMPS {
+                let Some(stamp) = can.take_slot_start(bus) else {
+                    break;
+                };
+                // no frame starts before its request, so the newest one that fits is the one
+                let sent = self.sent.iter().flatten();
+                let mut fits = sent.filter_map(|sent| Some((sent.took(&stamp)?, sent.is_in_time)));
+                let Some((took, is_in_time)) = fits.next() else {
+                    continue;
+                };
+                of.note(took, is_in_time, start.wake_ahead);
+                shown.store(of.ahead.get().saturating_add(1), Relaxed);
+            }
         }
     }
 }

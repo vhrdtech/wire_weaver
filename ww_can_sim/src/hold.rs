@@ -10,12 +10,12 @@ use ww_device::Clock;
 use ww_device::Instant;
 use ww_device::blocking::LimitWait;
 use ww_device::can::age::{Age, MaxAge, NoAge};
-#[cfg(feature = "slot-servo")]
-use ww_device::can::hold::SLOT_MARKS;
 use ww_device::can::hold::{
     CanHold, CanStop, Hold, Outcome, Place, SlotCounts, SlotNumbers, StopCount, StopState,
     TakeBack, Taken, TxFrame,
 };
+#[cfg(feature = "slot-servo")]
+use ww_device::can::hold::{SLOT_MARKS, SLOT_STAMPS};
 use ww_device::can::{BlockingCanTx, CanQueue, CanQueueState, CanTx, TxStamp};
 
 use crate::node;
@@ -77,8 +77,8 @@ struct State<A: Age> {
 #[cfg(feature = "slot-servo")]
 #[derive(Default)]
 struct Stamps {
-    /// Of the newest frame of a slot, for the schedule
-    slot: Option<TxStamp>,
+    /// Of the last frames of slots, for the schedule, the oldest first
+    slots: std::collections::VecDeque<TxStamp>,
     /// For the server, the oldest first
     others: std::collections::VecDeque<TxStamp>,
 }
@@ -407,7 +407,13 @@ impl<const STOP_BUFFER: bool, A: Age> HoldDriver<STOP_BUFFER, A> {
         let stamps = std::iter::from_fn(|| CanTx::take_tx_stamp(&mut self.driver.clone()));
         for stamp in stamps {
             match stamp.mark >= SLOT_MARKS {
-                true => state.stamps.slot = Some(stamp),
+                true => {
+                    let slots = &mut state.stamps.slots;
+                    if slots.len() == SLOT_STAMPS {
+                        slots.pop_front();
+                    }
+                    slots.push_back(stamp);
+                }
                 false => state.stamps.others.push_back(stamp),
             }
         }
@@ -551,7 +557,7 @@ impl<const STOP_BUFFER: bool, A: Age> CanHold for HoldDriver<STOP_BUFFER, A> {
 
     #[cfg(feature = "slot-servo")]
     fn take_slot_start(&mut self, _bus: usize) -> Option<TxStamp> {
-        self.sorted().stamps.slot.take()
+        self.sorted().stamps.slots.pop_front()
     }
 
     fn go_on(&mut self) -> bool {

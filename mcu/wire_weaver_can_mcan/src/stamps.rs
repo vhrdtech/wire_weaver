@@ -11,7 +11,7 @@ use embassy_sync::blocking_mutex::Mutex;
 use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
 use heapless::Deque;
 #[cfg(feature = "slot-servo")]
-use ww_device::can::hold::SLOT_MARKS;
+use ww_device::can::hold::{SLOT_MARKS, SLOT_STAMPS};
 use ww_device::can::{TxStamp, instant_of};
 
 use crate::Counter;
@@ -26,10 +26,10 @@ const EVENTS_MAX: usize = 32;
 pub(crate) struct Stamps {
     /// Where the events come from, and the clock to put them on. `None` without timestamps.
     pub(crate) source: Option<(TxEventReader, Counter)>,
-    queue: Queue,
-    /// Of the newest frame of a slot
+    queue: Queue<QUEUED>,
+    /// Of the last frames of slots
     #[cfg(feature = "slot-servo")]
-    slot: Option<TxStamp>,
+    slots: Queue<SLOT_STAMPS>,
     /// The frames in the controller and how long each waited. With it every frame has a marker of the driver.
     #[cfg(feature = "tx-waits")]
     pub(crate) waits: Option<&'static mut crate::TxWaits>,
@@ -90,7 +90,7 @@ impl Stamps {
             source: None,
             queue: Queue::new(),
             #[cfg(feature = "slot-servo")]
-            slot: None,
+            slots: Queue::new(),
             #[cfg(feature = "tx-waits")]
             waits: None,
         }
@@ -124,14 +124,22 @@ impl Stamps {
         }
     }
 
-    /// The stamps of slots are the schedule's, which asks for the newest only. The others wait for the server.
+    /// The stamps of slots are the schedule's, which asks for the last ones only. The others wait for the server.
     fn keep(&mut self, stamp: TxStamp) {
         #[cfg(feature = "slot-servo")]
         if stamp.mark >= SLOT_MARKS {
-            self.slot = Some(stamp);
+            self.slots.push(stamp);
             return;
         }
         self.queue.push(stamp);
+    }
+
+    /// Those lost since the last call, of slots too.
+    fn take_lost(&mut self) -> u32 {
+        let lost = core::mem::take(&mut self.queue.lost);
+        #[cfg(feature = "slot-servo")]
+        let lost = lost.saturating_add(core::mem::take(&mut self.slots.lost));
+        lost
     }
 
     /// Counts the events that found their FIFO full.
@@ -171,24 +179,24 @@ pub(crate) fn take(instance: FdCanInstance) -> Option<TxStamp> {
     with(instance, |stamps| stamps.queue.stamps.pop_front())
 }
 
-/// The stamp of the newest frame of a slot, once.
+/// The oldest stamp of a slot.
 #[cfg(feature = "slot-servo")]
 pub(crate) fn take_slot(instance: FdCanInstance) -> Option<TxStamp> {
-    with(instance, |stamps| stamps.slot.take())
+    with(instance, |stamps| stamps.slots.stamps.pop_front())
 }
 
 /// The stamps lost since the last call.
 pub(crate) fn take_lost(instance: FdCanInstance) -> u32 {
-    with(instance, |stamps| core::mem::take(&mut stamps.queue.lost))
+    with(instance, Stamps::take_lost)
 }
 
 /// The newest stamps, oldest first.
-struct Queue {
-    stamps: Deque<TxStamp, QUEUED>,
+struct Queue<const N: usize> {
+    stamps: Deque<TxStamp, N>,
     lost: u32,
 }
 
-impl Queue {
+impl<const N: usize> Queue<N> {
     const fn new() -> Self {
         Self {
             stamps: Deque::new(),
@@ -196,7 +204,7 @@ impl Queue {
         }
     }
 
-    /// Drops the oldest stamp when nobody took any: the newest is of use to the bus's time.
+    /// Drops the oldest stamp when nobody took any: the newest is of use to the bus's time and to the schedule.
     fn push(&mut self, stamp: TxStamp) {
         if self.stamps.is_full() {
             self.stamps.pop_front();
@@ -226,7 +234,7 @@ mod tests {
 
     #[test]
     fn a_full_queue_keeps_the_newest_stamps() {
-        let mut queue = Queue::new();
+        let mut queue = Queue::<QUEUED>::new();
         for mark in 0..6 {
             queue.push(stamp(mark));
         }
@@ -244,10 +252,28 @@ mod tests {
         let mut stamps = Stamps::new();
         stamps.keep(stamp(7));
         (0..6).for_each(|n| stamps.keep(stamp(SLOT_MARKS | n)));
-        assert_eq!(stamps.slot, Some(stamp(SLOT_MARKS | 5)));
+        assert_eq!(stamps.queue.lost, 0);
         assert_eq!(stamps.queue.stamps.pop_front(), Some(stamp(7)));
         assert_eq!(stamps.queue.stamps.pop_front(), None);
-        assert_eq!(stamps.queue.lost, 0);
+        for n in [4, 5] {
+            let oldest = stamps.slots.stamps.pop_front();
+            assert_eq!(oldest, Some(stamp(SLOT_MARKS | n)));
+        }
+        assert_eq!(stamps.slots.stamps.pop_front(), None);
+        assert_eq!((stamps.take_lost(), stamps.take_lost()), (4, 0));
+    }
+
+    /// The interrupt comes only when both frames have ended.
+    #[cfg(feature = "slot-servo")]
+    #[test]
+    fn two_slots_in_one_interrupt_keep_both_stamps() {
+        let mut stamps = Stamps::new();
+        (0..2).for_each(|n| stamps.keep(stamp(SLOT_MARKS | n)));
+        for n in [0, 1] {
+            let oldest = stamps.slots.stamps.pop_front();
+            assert_eq!(oldest, Some(stamp(SLOT_MARKS | n)));
+        }
+        assert_eq!(stamps.take_lost(), 0);
     }
 
     /// Instances don't share stamps, and a new driver starts without those of the one before.

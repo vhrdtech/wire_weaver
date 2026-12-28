@@ -17,6 +17,7 @@
 
 ### Fixed
 
+- A time sync that a slot passed on one of several buses counts as skipped there, not as sent (CBUS-23).
 - A dead bus of several no longer counts as working when its node changes to slots (CBUS-23).
 - A server on several buses that was busy for five cycles or more loses no received frames (CBUS-23).
 - A slot timer that stops in a block no longer makes a send on several buses wait for ever (CBUS-23).

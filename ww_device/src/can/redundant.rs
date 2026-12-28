@@ -368,8 +368,9 @@ impl<T: CanQueue, const BUSES: usize, S: MaybeSlots> Shared<T, BUSES, S> {
             return true;
         }
         if S::USED && self.slots.is_passed(&sending.given) {
-            // a slot with a later count is on its way there: this one would come after it
-            self.sender.dropped(bus);
+            // a slot with a later count is on its way there: this one would come after it. No driver counts it as waiting, so
+            // the bus is one that missed a frame.
+            self.sender.skipped(bus);
             return true;
         }
         let free = self.slots.free(now);

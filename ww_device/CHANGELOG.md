@@ -4,6 +4,7 @@
 
 ### Changed
 
+- `can::schedule` no longer divides in the slot interrupt, nor `can::age` for each value: slow on a Cortex-M0+ (CBUS-23).
 - `can::hold::Hold` moves one frame for each call of `go_on`; its other calls and `TakeBack::take_back` copy none (TR-51).
 - `CanHold::drop_held` asks about one frame for each call and says whether there was one (TR-51).
 - `Hold::next_old` replaces `Hold::drop_old`: it only tells the time, and `go_on` drops the values (TR-54).
@@ -24,6 +25,7 @@
 
 ### Fixed
 
+- A prepared slot no longer passes a second stop or an earlier slot while a stop is on the wire (TR-51).
 - A node on several buses asks its drivers about a stop only while one may wait: shorter critical sections (TR-53).
 - A time sync that a slot passed on one of several buses counts as skipped there, not as sent (CBUS-23).
 - A dead bus of several no longer counts as working when its node changes to slots (CBUS-23).
@@ -37,6 +39,7 @@
 
 ### Features
 
+- `SlotInterrupt::with_start`: the interrupt comes ahead of a slot and waits, so the frame starts on time (CBUS-23).
 - `can::waits::TxWaits::taken_back`: a frame that goes back to the controller later isn't counted as never sent (TR-50).
 - `CanHold::prepare_slot` and `start_slot`: a driver has the frame before its slot; the default sends as before (TR-51).
 - `Schedule<4, EachSlot>` counts sent, late, empty, skipped, not sent and delayed frames of each slot: `Schedule::slot_stats` (CBUS-23).

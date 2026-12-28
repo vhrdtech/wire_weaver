@@ -17,6 +17,7 @@
 use core::fmt::Debug;
 use core::time::Duration;
 
+use wire_weaver::lifecycle::micros_of;
 use ww_client_server::ww_si::{Count, units};
 
 use super::hold::add_one;
@@ -116,7 +117,7 @@ impl<C> MaxAge<C> {
     pub const fn new(clock: C, publish_period: Duration) -> Self {
         MaxAge {
             clock,
-            limit: micros(publish_period),
+            limit: micros_of(publish_period),
             age: 0,
             held_since: None,
             held: 0,
@@ -127,7 +128,7 @@ impl<C> MaxAge<C> {
     /// Another limit than the publish period.
     #[must_use]
     pub const fn with_limit(mut self, limit: Duration) -> Self {
-        self.limit = micros(limit);
+        self.limit = micros_of(limit);
         self
     }
 
@@ -147,7 +148,7 @@ impl<C: Clock> Age for MaxAge<C> {
     }
 
     fn set_age(&mut self, age: Duration) {
-        self.age = micros(age);
+        self.age = micros_of(age);
     }
 
     fn due(&mut self) -> Option<Instant> {
@@ -188,9 +189,4 @@ impl<C: Clock> Age for MaxAge<C> {
             add_one(&mut self.dropped);
         }
     }
-}
-
-const fn micros(time: Duration) -> u64 {
-    // more than 500 000 years otherwise
-    time.as_micros() as u64
 }

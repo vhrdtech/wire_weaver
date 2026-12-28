@@ -60,13 +60,17 @@
 //! # The interrupt
 //!
 //! In each cycle it runs once for the hold, twice for each slot of the node, and once for the release. A node that
-//! knows the bus's time but doesn't use its slots runs it at the start and the end of the block. It never waits and has
-//! no code that panics. Give it the level above the CAN interrupt or the same one.
+//! knows the bus's time but doesn't use its slots runs it at the start and the end of the block. It waits only as
+//! [SlotInterrupt::with_start] says, and has no code that panics. Give it the level above the CAN interrupt or the same one.
 //!
 //! The first run for a slot comes 300 µs before it ([SlotInterrupt::with_lead]): it takes the newest value and gives
 //! the frame to the controller. The second one comes at the slot, and before all else it tells the controller to send
 //! the frame. A value that is set in between goes out in the next cycle. A change of the shared clock in between moves
 //! the slots after this one.
+//!
+//! The frame is on the bus only some time after the timer's match: the way into the interrupt and to the controller takes
+//! more than 20 µs on a small chip. With [SlotInterrupt::with_start] the interrupt comes earlier by a fixed time and waits
+//! for the moment to start the frame.
 //!
 //! # Several buses
 //!
@@ -85,7 +89,7 @@ use core::time::Duration;
 
 use critical_section::Mutex;
 use ww_chorus::schedule::{CLOCK_LIMIT, GroupIndex, Micros, ScheduleTable, ScheduledItem, message};
-use ww_chorus::time::Reading;
+use ww_chorus::time::{Divisor, Reading};
 use ww_chorus::ww_chorus_api::{BusBitRates, GroupId};
 use ww_client_server::ww_si::{Count, units};
 use ww_framer::can::CanHeadBits;
@@ -103,7 +107,7 @@ use crate::time::Instant;
 pub use super::hold::CanHold;
 pub use clock::SlotClock;
 pub use counts::{EachSlot, NoSlotCounts, OwnSlotStats, SlotCounting};
-pub use interrupt::{LEAD_DEFAULT, SlotInterrupt, SlotTimer};
+pub use interrupt::{LEAD_DEFAULT, SlotInterrupt, SlotStart, SlotTimer};
 use value::{Message, Wanted};
 pub use value::{Slot, SlotValue};
 
@@ -289,6 +293,9 @@ struct OrdinaryState {
 /// of its groups. `K` is [EachSlot] to count what became of each.
 pub struct Schedule<const OWN: usize = OWN_DEFAULT, K: SlotCounting = NoSlotCounts> {
     table: &'static ScheduleTable<'static>,
+    /// The period, computed once as the next one: a division takes long on a small CPU
+    period: Divisor,
+    sync_guard: Micros<u32>,
     clock: &'static SlotClock,
     values: &'static [&'static dyn SlotValue],
     state: Mutex<RefCell<State<OWN, K>>>,
@@ -360,6 +367,8 @@ impl<const OWN: usize, K: SlotCounting> Schedule<OWN, K> {
         assert!(values.len() <= u8::MAX as usize, "255 values at most");
         Schedule {
             table,
+            period: Divisor::new(table.every.get()),
+            sync_guard: table.sync_guard(),
             clock,
             values,
             state: Mutex::new(RefCell::new(State {
@@ -563,7 +572,11 @@ impl<const OWN: usize, K: SlotCounting> Schedule<OWN, K> {
         match message.flatten() {
             None => Ordinary::Over,
             Some(None) => Ordinary::Nothing,
-            Some(Some(message)) => Ordinary::Message(message.len, message.age),
+            Some(Some(message)) => {
+                let age = Instant::from_micros(message.age.get());
+                let age = age.saturating_duration_since(Instant::from_micros(0));
+                Ordinary::Message(message.len, age)
+            }
         }
     }
 
@@ -581,7 +594,7 @@ impl<const OWN: usize, K: SlotCounting> Schedule<OWN, K> {
             false => Wanted::New {
                 sent: own.sent,
                 now,
-                age_max: Duration::from_micros(age_max),
+                age_max: Micros::new(age_max),
             },
         };
         let value = self.values.get(usize::from(own.value))?;
@@ -630,19 +643,19 @@ impl<const OWN: usize, K: SlotCounting> Schedule<OWN, K> {
         let (Some(start), Some(reading)) = (start.flatten(), self.clock.read(now)) else {
             return at;
         };
-        let ahead = at.saturating_duration_since(now).as_micros() as u64;
+        let ahead = at.as_micros() - now.as_micros();
         let (every, close) = (self.table.every.get(), self.table.close.get());
         // a multiple of the period
         let since = (reading.shared.raw() + ahead).saturating_sub(start);
-        let offset = (since % u64::from(every)) as u32;
+        let offset = self.period.remainder(since);
         let wait = if offset < close {
             close - offset
-        } else if offset >= every - self.table.sync_guard().get() {
+        } else if offset >= every - self.sync_guard.get() {
             every - offset + close
         } else {
             0
         };
-        at + Duration::from_micros(wait.into())
+        Instant::from_micros(at.as_micros().saturating_add(wait.into()))
     }
 
     /// Decides how the node sends in the cycle that starts at `start` on the clock of `reading`.

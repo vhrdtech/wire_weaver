@@ -6,7 +6,7 @@ use ww_chorus_api::TimeQuality;
 use ww_si::origins::{DeviceMicros, UnixMicros};
 use ww_si::{Micros, Ppb};
 
-use super::{BusClock, HOLDOVER, Steer, TimeSource};
+use super::{BusClock, Divisor, HOLDOVER, Steer, TimeSource};
 
 /// How fast a [SlewClock] goes to a new line: 0.5 % faster or slower than the line itself.
 pub const SLEW: Ppb<i32> = Ppb::new(5_000_000);
@@ -18,6 +18,18 @@ pub const STEP_FROM: Micros<u32> = Micros::new(128_000);
 const FRESH: u64 = 5_000_000;
 
 const PPB: i64 = 1_000_000_000;
+
+/// The odd part of [PPB], after a shift by [PPB_SHIFT].
+const PPB_ODD: Divisor = Divisor::new((PPB >> PPB_SHIFT) as u32);
+const PPB_SHIFT: u32 = PPB.trailing_zeros();
+
+/// The time in which it slews by 1 µs, in µs.
+const SLEW_PERIOD: u32 = (PPB / SLEW.get() as i64) as u32;
+const SLEWED: Divisor = Divisor::new(SLEW_PERIOD);
+/// The longest slew, in µs.
+const SLEW_MAX: u64 = STEP_FROM.get() as u64 * SLEW_PERIOD as u64;
+
+const _: () = assert!(PPB % SLEW.get() as i64 == 0, "whole microseconds");
 
 /// A shared clock that goes to each new line slowly, so that the time it shows neither jumps nor runs backwards when
 /// the bus gets another time leader.
@@ -98,8 +110,17 @@ impl SlewClock {
 
     /// The shared time it shows at `local`, `None` before the first point.
     pub fn shared_at(&self, local: DeviceMicros<u64>) -> Option<UnixMicros<u64>> {
+        self.shared_with(local, self.left_at(local))
+    }
+
+    /// [Self::shared_at] with what [Self::left_at] says for `local`.
+    pub(super) fn shared_with(
+        &self,
+        local: DeviceMicros<u64>,
+        left: Micros<i32>,
+    ) -> Option<UnixMicros<u64>> {
         let shared = self.line_at(local)?.raw();
-        let left = i64::from(self.left_at(local).get());
+        let left = i64::from(left.get());
         Some(UnixMicros::from_raw(shared.wrapping_add_signed(left)))
     }
 
@@ -114,9 +135,12 @@ impl SlewClock {
             return Micros::new(0);
         };
         let passed = local.raw().wrapping_sub(line.local.raw()) as i64;
-        let slewed = mul_ppb(Micros::new(passed.max(0)), SLEW)
-            .get()
-            .unsigned_abs();
+        let passed = passed.max(0) as u64;
+        if self.off == 0 || passed >= SLEW_MAX {
+            return Micros::new(0);
+        }
+        // to the nearest µs
+        let slewed = SLEWED.divide(passed + u64::from(SLEW_PERIOD / 2));
         // at most `STEP_FROM`
         let left = self.off.unsigned_abs().saturating_sub(slewed) as i32;
         Micros::new(if self.off < 0 { -left } else { left })
@@ -157,8 +181,21 @@ impl BusClock for &Cell<SlewClock> {
 }
 
 /// How far a clock off by `rate` gets in `span`, rounded to the nearest µs.
+///
+/// Every reading of the clock needs it. It takes no division when that is less than 1100 µs, as in 11 s at 100 ppm.
 fn mul_ppb(span: Micros<i64>, rate: Ppb<i32>) -> Micros<i64> {
     let (span, rate) = (span.get(), i64::from(rate.get()));
+    if rate == 0 {
+        return Micros::new(0);
+    }
+    if let Ok(span) = i32::try_from(span) {
+        let scaled = (i64::from(span) * rate + PPB / 2) >> PPB_SHIFT;
+        // rounded down also below 0
+        return Micros::new(match scaled < 0 {
+            true => !(PPB_ODD.divide(!scaled as u64) as i64),
+            false => PPB_ODD.divide(scaled as u64) as i64,
+        });
+    }
     Micros::new(span / PPB * rate + (span % PPB * rate + PPB / 2).div_euclid(PPB))
 }
 
@@ -181,6 +218,94 @@ mod tests {
     fn off(clock: &SlewClock, local: u64) -> i64 {
         let shown = clock.shared_at(DeviceMicros::from_raw(local));
         shown.expect("has the time").raw() as i64 - (EPOCH + local) as i64
+    }
+
+    /// The same with divisions only.
+    fn mul_ppb_by_division(span: i64, rate: i32) -> i64 {
+        let exact = i128::from(span) * i128::from(rate) + i128::from(PPB / 2);
+        exact.div_euclid(PPB.into()) as i64
+    }
+
+    #[test]
+    fn a_rate_is_applied_as_with_a_division() {
+        let spans = [
+            0,
+            1,
+            99,
+            100,
+            101,
+            199,
+            200,
+            201,
+            4_999,
+            5_000,
+            5_001,
+            999_999,
+            1_000_000,
+            9_999_999,
+            10_737_418,
+            10_737_419,
+            21_474_836,
+            2_147_483_647,
+            2_147_483_648,
+            604_800_000_000,
+        ];
+        let rates = [
+            0,
+            1,
+            49,
+            50,
+            1_000,
+            33_333,
+            99_999,
+            100_000,
+            200_000,
+            5_000_000,
+            999_999_999,
+            i32::MAX,
+        ];
+        for span in spans {
+            for rate in rates {
+                for (span, rate) in [(span, rate), (-span, rate), (span, -rate), (-span, -rate)] {
+                    let got = mul_ppb(Micros::new(span), Ppb::new(rate)).get();
+                    let expected = mul_ppb_by_division(span, rate);
+                    assert_eq!(got, expected, "{span} µs at {rate} ppb");
+                }
+            }
+        }
+        // where the rounding changes: half a microsecond more or less
+        for micros in -1_200..1_200_i64 {
+            for rate in [100_000, -100_000, 31_250] {
+                let middle = (micros * PPB + PPB / 2) / i64::from(rate);
+                for span in middle - 2..=middle + 2 {
+                    let got = mul_ppb(Micros::new(span), Ppb::new(rate)).get();
+                    assert_eq!(got, mul_ppb_by_division(span, rate), "{span} at {rate}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_slew_ends_as_with_a_division() {
+        for to in [1, -1, 77, 1_000, -1_000, 128_000, -128_000] {
+            let mut clock = SlewClock::new();
+            clock.steer_from(TimeSource::Bus, point(0, 0));
+            clock.steer_from(TimeSource::Bus, point(0, to));
+            let end = to.unsigned_abs() * u64::from(SLEW_PERIOD);
+            let near_end = end.saturating_sub(450)..end + 450;
+            let all = (0..end).step_by(end as usize / 500 + 1);
+            for passed in all
+                .chain(near_end)
+                .chain([SLEW_MAX - 1, SLEW_MAX, 1 << 31, 1 << 40])
+            {
+                let slewed = mul_ppb_by_division(passed as i64, SLEW.get());
+                let left = to.unsigned_abs().saturating_sub(slewed as u64) as i32;
+                // it showed the old line, which is behind a line further on
+                let left = if to > 0 { -left } else { left };
+                let got = clock.left_at(DeviceMicros::from_raw(passed)).get();
+                assert_eq!(got, left, "{passed} µs of {to}");
+            }
+        }
     }
 
     #[test]

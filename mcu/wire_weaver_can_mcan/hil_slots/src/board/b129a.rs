@@ -12,6 +12,8 @@ use embassy_stm32::time::Hertz;
 use embassy_stm32::wdg::IndependentWatchdog;
 
 use super::{Hardware, data, nominal};
+use ww_device::can::schedule::SlotStart;
+use ww_si::Micros;
 
 pub const NAME: &str = "B129A, STM32G0B1 at 64 MHz";
 pub const CPU_MHZ: u32 = 64;
@@ -23,6 +25,12 @@ pub const NODE: u8 = 1;
 pub const OTHER_NODE: u8 = 2;
 pub const RANK: u8 = 0;
 
+/// The interrupt of a slot comes 40 us early and waits. A frame starts 12 us after the driver is told to, measured with a
+/// `start_ahead` of 0.
+pub const START: SlotStart = SlotStart {
+    wake_ahead: Micros::new(40),
+    start_ahead: Micros::new(12),
+};
 pub const SLOT_TIMER: Interrupt = Interrupt::TIM3_TIM4;
 pub const LINE_0: Interrupt = Interrupt::TIM16_FDCAN_IT0;
 pub const LINE_1: Interrupt = Interrupt::TIM17_FDCAN_IT1;

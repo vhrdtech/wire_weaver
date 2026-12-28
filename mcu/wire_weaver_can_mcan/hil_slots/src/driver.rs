@@ -192,7 +192,7 @@ mod with_redundant {
 
 /// Starts the slots, before their interrupt is unmasked.
 pub fn start_slots(can: Can, timer: NotedTimer) {
-    let mut interrupt = SCHEDULE.interrupt(can, timer);
+    let mut interrupt = SCHEDULE.interrupt(can, timer).with_start(board::START);
     interrupt.on_interrupt(); // sets the timer for the first time
     critical_section::with(|cs| INTERRUPT.borrow(cs).set(Some(interrupt)));
 }

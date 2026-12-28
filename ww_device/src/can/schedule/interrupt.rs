@@ -330,12 +330,12 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
             let at = i64::from(next.map_or(every, |step| step.at));
             // a frame may start a little before its slot
             let is_sent = next.is_some() && next == cycle.sent;
+            if !is_sent && let Some(wait) = self.waits_for_hardware(next, now) {
+                break wait;
+            }
             if at > offset + EARLY && !is_sent {
                 // below two periods and `BACK_MAX`
                 break (at - offset) as u32;
-            }
-            if !is_sent && let Some(wait) = self.waits_for_hardware(next, now) {
-                break wait;
             }
             match next {
                 Some(step) => {

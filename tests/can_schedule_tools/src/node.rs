@@ -151,7 +151,7 @@ impl Plain {
 mod scheduled_api {
     wire_weaver::ww_codegen!(
         can_schedule_tools_api :: ScheduledNode for super::Scheduled,
-        server = true, no_alloc = true, use_async = true,
+        server = true, no_alloc = true, use_async = true, introspect = "no_docs",
         method_model = "_=immediate",
         property_model = "_=get_set",
     );
@@ -160,7 +160,7 @@ mod scheduled_api {
 mod live_api {
     wire_weaver::ww_codegen!(
         can_schedule_tools_api :: ScheduledNode for super::Live,
-        server = true, no_alloc = true, use_async = true,
+        server = true, no_alloc = true, use_async = true, introspect = "no_docs",
         method_model = "_=immediate",
         property_model = "_=get_set",
     );
@@ -169,7 +169,7 @@ mod live_api {
 mod plain_api {
     wire_weaver::ww_codegen!(
         can_schedule_tools_api :: PlainNode for super::Plain,
-        server = true, no_alloc = true, use_async = true,
+        server = true, no_alloc = true, use_async = true, introspect = "no_docs",
         method_model = "_=immediate",
         property_model = "_=get_set",
     );

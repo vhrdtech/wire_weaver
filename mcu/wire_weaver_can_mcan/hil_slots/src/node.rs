@@ -1,6 +1,8 @@
 //! The node on the bus of the bench: the whole way a firmware goes, with the server, discovery, the time of the bus, its
 //! schedule and the load.
 
+use core::sync::atomic::AtomicU32;
+
 use can_slots_bench_api as _;
 use chorus_bus_api::{Angle, JointTorque};
 use chorus_node_api::joint_board as board_api;
@@ -15,7 +17,7 @@ use ww_chorus::discovery::{IdPolicy, KeptId, NodeConfig, NodeDiscovery};
 use ww_chorus::schedule::{BitRate, ScheduleTable};
 use ww_chorus::time::{NodeTime, PERIOD};
 use ww_chorus::ww_chorus_api::{BusBitRates, GroupId, Membership, NodeId, Rank, UniqueId};
-use ww_device::can::schedule::{EachSlot, FrameFormat, Schedule, Slot, SlotClock};
+use ww_device::can::schedule::{EachSlot, FrameFormat, LEAD_DEFAULT, Schedule, Slot, SlotClock};
 use ww_device::can::{CanRx, CanSink, CanSource, CanTx};
 use ww_device::transport::RxFramer;
 use ww_device::{Clock, EmbassyClock, FramedRx, FramedTx, LinkConfig, Server};
@@ -29,6 +31,7 @@ use crate::board::BUSES;
 use crate::board::{self, DATA_RATE, NOMINAL_RATE};
 use crate::driver::Parts;
 use crate::load::{self, Checked, Load};
+use crate::stats::add;
 
 /// The longest message.
 const MESSAGE: usize = 256;
@@ -43,6 +46,10 @@ const RECEIVED_MAX: usize = 16;
 const IDLE: core::time::Duration = core::time::Duration::from_millis(1);
 /// How long before its slot a value is measured. The task waits for the interrupts of the CAN bus at most.
 const LEAD: Micros<u32> = Micros::new(1_000);
+/// From the time that the task of the values is to wake up until it has set them, µs. With the time of the bus only.
+pub static TO_VALUES: load::Turn = load::Turn::new(0, 100);
+/// Values that were set after the frame of this board's first slot was prepared, so that the slot stayed empty.
+pub static VALUES_LATE: AtomicU32 = AtomicU32::new(0);
 /// Room for the slots of this board. It has two.
 pub const OWN_SLOTS: usize = 4;
 
@@ -121,6 +128,28 @@ pub async fn measure() {
         let now = EmbassyClock.now();
         ANGLE.set(Angle::new(n), now);
         TORQUE.set(JointTorque::new(-1 - n), now);
+        note_values();
+    }
+}
+
+/// The values are set: notes how long after the wake-up that is. A delay of over half a period shows as a negative one.
+fn note_values() {
+    let Some(reading) = CLOCK.read(EmbassyClock.now()) else {
+        return;
+    };
+    let Some(first) = SCHEDULE.slot_stats(0) else {
+        return;
+    };
+    let every = i64::from(EVERY);
+    // below the period
+    let offset = (reading.shared.raw() % u64::from(EVERY)) as i64;
+    let prepared = i64::from(first.slot.start.get()) - i64::from(LEAD_DEFAULT.get());
+    let woken = prepared - i64::from(LEAD.get());
+    let late = (offset - woken + every / 2).rem_euclid(every) - every / 2;
+    // half a period at most
+    TO_VALUES.note(late as i32);
+    if late > i64::from(LEAD.get()) {
+        add(&VALUES_LATE, 1);
     }
 }
 

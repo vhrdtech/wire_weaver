@@ -20,7 +20,7 @@ use crate::driver::{self, OnBus, OneBus};
 use crate::latency::{AT_ONCE, TO_DRIVER, TO_HANDLER, TO_QUEUED};
 use crate::load::{self, STREAMS};
 use crate::masked::{self, Part};
-use crate::node::{SCHEDULE, TABLE};
+use crate::node::{SCHEDULE, TABLE, TO_VALUES, VALUES_LATE};
 use crate::slots::{self, ITEMS, OTHER, OTHER_FIRST, OWN, OWN_FIRST, Offsets, VALUES};
 use crate::stats::{Range, Spread};
 use crate::{costs, stops, trace, watch};
@@ -35,11 +35,12 @@ const TOTALS_EVERY: u32 = 10;
 const READ_MAX: Duration = Duration::from_millis(50);
 
 /// What the task of the server does while it reads no received frame.
-const TURNS: [(&str, &load::Turn); 4] = [
+const TURNS: [(&str, &load::Turn); 5] = [
     ("handled a message", &load::HANDLED),
     ("sent a value", &load::SENT_VALUE),
     ("sent a split message", &load::SENT_SPLIT),
     ("other tasks", &load::YIELDED),
+    ("wake-up to values", &TO_VALUES),
 ];
 
 const NAMES: [&str; ITEMS] = ["angle", "torque"];
@@ -346,6 +347,12 @@ async fn each_second(out: &mut Out, second: u32, buses: &mut [OneBus; BUSES]) {
         recent(&TO_HANDLER, CYCLES),
         recent(&TO_DRIVER, CYCLES),
         recent(&TO_QUEUED, CYCLES)
+    ))
+    .await;
+    out.line(format_args!(
+        "  wake-up to values {}, too late for the first slot {}",
+        recent(&TO_VALUES, MICROS),
+        VALUES_LATE.load(Relaxed)
     ))
     .await;
     out.line(format_args!(

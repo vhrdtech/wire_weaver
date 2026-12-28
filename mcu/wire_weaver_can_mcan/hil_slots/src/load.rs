@@ -44,7 +44,7 @@ pub static SENT_SPLIT: Turn = Turn::new(0, 5_000);
 /// The other tasks of the executor ran.
 pub static YIELDED: Turn = Turn::new(0, 5_000);
 
-/// Steps of 5 ms.
+/// Twenty steps.
 pub type Turn = Spread<20>;
 
 /// Takes the time of `what`.

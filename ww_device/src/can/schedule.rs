@@ -88,6 +88,7 @@ pub use value::{Slot, SlotValue};
 mod clock;
 mod counts;
 mod interrupt;
+mod report;
 mod value;
 
 /// The slots a [Schedule] has room for by default.

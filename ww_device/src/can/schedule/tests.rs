@@ -757,6 +757,24 @@ fn troubles(rig: &Rig<EachSlot<BUSES>>) -> [[u32; 2]; 2] {
 }
 
 #[test]
+fn a_nodes_api_shows_each_slot() {
+    use ww_chorus::ww_chorus_api as api;
+    let rig = counting([Fate::Dropped; BUSES]);
+    let own = rig.schedule.slot_stats(1).expect("two slots");
+    let report = api::SlotReport::from(own);
+    assert_eq!(usize::from(report.slot.get()), own.index);
+    assert_eq!(u64::from(report.start.get().0), starts()[1]);
+    let counts = [report.sent, report.late, report.empty, report.skipped];
+    assert_eq!(counts.map(|count| count.get().0), numbers(own.stats));
+    assert_eq!(report.not_sent.get().0, own.not_sent.get());
+    assert_eq!(report.delayed.get().0, own.delayed.get());
+    assert!(own.not_sent.get() > 0, "it shows which count is which");
+    assert_eq!(api::Sending::from(Sending::Slots), api::Sending::Slots);
+    let ordinary = api::Sending::from(Sending::Ordinary(Cause::NoClock));
+    assert_eq!(ordinary, api::Sending::Ordinary(api::Cause::NoClock));
+}
+
+#[test]
 fn each_slot_has_its_place_and_its_counts() {
     let mut rig = counting([Fate::Sent; BUSES]);
     // no new angle, then a late one

@@ -88,13 +88,22 @@ not wait and must not panic.
 
 A sender repeats a frame when it saw an error, and [redundant buses](redundant_can.md) bring one copy each. The
 first frame calls the function. A frame with the same identifier and the same data within 50 ms is a repeat and doesn't
-call it. The server still gets every frame and drops the repeats itself, so the counts of the link stay right.
+call it. The server still gets every frame, so the counts of the link stay right.
 
 After 50 ms, the same frame calls the function again. A sender that restarts begins its count at 0 again, and its stop
 must not be taken for an old one. Two calls for one stop are better than none.
 
-Write the function so that a second call does no harm. Also expect a late one: a redundant bus that was down can deliver
-its copy when it works again, which may be long after the stop was released.
+The [[handler]] of the server can also run twice for one stop. The server drops a repeated frame by its count, but not a
+stop that is published to all nodes or to a group. Such a stop can be the first one after a restart of its sender, with
+the count of the last one before. A stop sent to one node is a call, and its repeat is dropped.
+
+Write the function and the handler so that a second run does no harm. Also expect a late one: a redundant bus that was
+down can deliver its copy when it works again, which may be long after the stop was released.
+
+On redundant buses, the server can miss a stop that follows closely after a restart. The receiver takes a frame for a
+copy when the last stop from that node had the same count and came less than two
+[copy windows](redundant_can.md#how-copies-are-told-apart) before. That is 4.2 ms at 1 Mbit/s. A later stop always
+passes.
 
 One `StopReceiver` serves all redundant buses of a node. Buses that are independent of each other need one each.
 

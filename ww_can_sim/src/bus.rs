@@ -22,7 +22,7 @@ pub(crate) type FaultHook = Box<dyn FnMut(&Attempt<'_>) -> Option<Fault> + Send>
 /// How often the bus lets every other task run before it goes on, after something that they can see. A task that yields
 /// runs again once no other task is ready, or after tokio's 61 polls, so the tasks woken by a frame, and those they wake
 /// in turn, are all done with it when the clock moves.
-const SETTLE_YIELDS: usize = 4;
+const SETTLE_YIELDS: usize = 8;
 /// Tokio's timers fire on whole milliseconds, so the clock stops at each one for them
 const TIMER_TICK: Duration = Duration::from_millis(1);
 

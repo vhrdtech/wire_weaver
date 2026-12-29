@@ -1896,7 +1896,7 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   Chorus. Simulated with two and three buses. Two cost 8.6 KB of flash and 0.9 KB of RAM on a Cortex-M0+ at `fw-z`,
   one bus nothing. A bus that lags keeps the frames that no other bus sent (`CanQueue::cancel_all_but`).
   Limit: when others keep a bus busy for several milliseconds and the last other bus breaks before it sent all, the
-  rest is lost. A bus that is back waits up to 64 windows for one that others keep busy, 4 when nobody acknowledges
+  rest is lost. A bus that is back waits up to 32 windows for one that others keep busy, 4 when nobody acknowledges
   there. A Chorus node on several buses follows the bus's time, leads it and passes it on to a bus without it
   (`BusSyncs`, `with_time_on`). With three buses a node can wait until two copies agree (`split_voting`); a frame is
   then lost when the deciding copy comes after a later frame. Two boards on

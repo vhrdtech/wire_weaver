@@ -281,7 +281,9 @@ async fn with_failing_buses(buses: usize, rule: Rule, seeds: Range<u64>) {
                             to.id, from.id
                         );
                         assert!(!heard.contains(&WRONG), "seed {seed}: wrong bytes");
-                        lost += usize::from(said) - heard.len();
+                        // nothing tells a node of messages before the first one it hears
+                        let first = heard.first().copied().unwrap_or(said);
+                        lost += usize::from(said - first) - heard.len();
                     }
                 }
                 let (gaps, _) = to.link.get();
@@ -326,6 +328,8 @@ seeds! {
     all_of_two_fail_2: with_all_buses_failing_nothing_runs_twice(2, 1025..1050);
     all_of_two_fail_3: with_all_buses_failing_nothing_runs_twice(2, 1050..1075);
     all_of_two_fail_4: with_all_buses_failing_nothing_runs_twice(2, 1075..1100);
+    all_of_two_fail_5: with_all_buses_failing_nothing_runs_twice(2, 108_160..108_185);
+    all_of_two_fail_6: with_all_buses_failing_nothing_runs_twice(2, 108_710..108_735);
     all_of_three_fail_1: with_all_buses_failing_nothing_runs_twice(3, 1000..1025);
     all_of_three_fail_2: with_all_buses_failing_nothing_runs_twice(3, 1025..1050);
     all_of_three_fail_3: with_all_buses_failing_nothing_runs_twice(3, 1050..1075);

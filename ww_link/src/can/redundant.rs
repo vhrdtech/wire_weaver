@@ -1229,8 +1229,9 @@ pub enum Cancel {
 /// Windows without a frame sent after which a bus with waiting frames counts as stuck, whatever the others did, when its
 /// controller is error passive or the driver doesn't know.
 const STUCK_WINDOWS: u64 = 4;
-/// The same for a controller that is not: its frames wait behind those of a higher priority.
-const BUSY_WINDOWS: u64 = 64;
+/// The same for a controller that is not: its frames wait behind those of a higher priority. That is 66 ms at 1 Mbit/s:
+/// a send that waits for it has to end before the send timeout of 100 ms, which drops the frames of every bus.
+const BUSY_WINDOWS: u64 = 32;
 /// Windows after which a bus that was out gets a frame for trial even when another one always has frames waiting.
 const RETRY_WINDOWS: u64 = 4;
 

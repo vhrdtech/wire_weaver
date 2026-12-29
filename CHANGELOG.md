@@ -11,6 +11,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+## [0.28.1] - 2026-12-29
+
 - A Chorus node on CAN wakes only for the groups it is in: `CanFilters::of_node` (CBUS-24). See `ww_link`.
 - An STM32G0 with CAN slots loses few received frames in its controller; nothing changes on the wire (TR-51). See `ww_device`.
 - CAN drivers on a Cortex-M0+ keep interrupts masked for half the time; nothing changes on the wire (TR-51). See `ww_device`.

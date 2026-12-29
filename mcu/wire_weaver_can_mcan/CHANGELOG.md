@@ -14,6 +14,7 @@
 
 ### Changed
 
+- During a hold the CAN interrupt leaves waiting frames to the interrupt of the schedule, which gives way between them (TR-51).
 - `set_filters_with_stop`: filters for several groups share one stop filter, which also takes the stops to other groups (CBUS-24).
 - `McanHeldTx` reads received frames for the interrupt of a schedule: fewer are lost on an STM32G0 (TR-51).
 - On an STM32G0B1 with two buses the longest critical section takes 74 µs instead of 160 µs (TR-51, TR-54).

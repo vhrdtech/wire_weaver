@@ -1861,6 +1861,13 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
         kept.any(|kept| kept.kind == kind)
     }
 
+    /// Whether what [go_on](Self::go_on) has to do can wait for the interrupt of the schedule: during a hold, with
+    /// ordinary frames left only. An interrupt of the controller that moves them all would keep the task waiting that
+    /// sets the values of the slots.
+    pub fn can_wait(&self) -> bool {
+        self.phase == Phase::Held && self.next != Next::Here && !self.has_urgent()
+    }
+
     /// Whether a frame that goes before a new one of level 6 or 7 is kept.
     fn has_urgent(&self) -> bool {
         let mut kept = self.kept[..self.len].iter();

@@ -285,7 +285,7 @@ impl<R: Request, const FRAMES: usize, const LEN: usize, A: Age, const STOP_BUFFE
         if !can.as_mut().is_some_and(C::take_changed) {
             return (None, IsFreed(false));
         }
-        let (is_more, is_freed) = self.go_on(can);
+        let (is_more, is_freed) = self.go_on_in_interrupt(can);
         self.wake();
         (Some(is_more), is_freed)
     }
@@ -294,6 +294,23 @@ impl<R: Request, const FRAMES: usize, const LEN: usize, A: Age, const STOP_BUFFE
     /// of the controller or back into it, or does one step of dropping old values. False when there is nothing more to do
     /// right now.
     fn go_on<C: Controller<Request = R>>(&mut self, can: Option<C>) -> (bool, IsFreed) {
+        self.go_on_unless(can, |_| false)
+    }
+
+    /// [Self::go_on] for the interrupt of the controller: leaves what [can wait](Hold::can_wait).
+    fn go_on_in_interrupt<C: Controller<Request = R>>(
+        &mut self,
+        can: Option<C>,
+    ) -> (bool, IsFreed) {
+        self.go_on_unless(can, Hold::can_wait)
+    }
+
+    /// [Self::go_on]. Moves no frame when `is_left` says so, but reads the outcomes.
+    fn go_on_unless<C: Controller<Request = R>>(
+        &mut self,
+        can: Option<C>,
+        is_left: impl FnOnce(&Hold<FRAMES, LEN, A>) -> bool,
+    ) -> (bool, IsFreed) {
         if can.is_none() {
             // a frame in it can't be read then, and waits until it was saved
             return (false, IsFreed(false));
@@ -302,6 +319,8 @@ impl<R: Request, const FRAMES: usize, const LEN: usize, A: Age, const STOP_BUFFE
             let is_done = if fifo.has_ended() {
                 hold.read_outcomes(fifo);
                 true
+            } else if is_left(hold) {
+                false
             } else {
                 fifo.wait_apart();
                 hold.go_on(fifo) || fifo.got_empty()
@@ -833,7 +852,11 @@ impl<const FRAMES: usize, const LEN: usize, A: HoldAge, const STOP_BUFFER: bool>
     fn on_interrupt(&self, can: &McanCan) -> bool {
         let is_more = self.step(can, |held, port| held.on_interrupt(port));
         if is_more == Some(true) {
-            self.go_on(can);
+            for _ in 0..Self::MOVES_MAX {
+                if !self.step(can, |held, port| held.go_on_in_interrupt(port)) {
+                    break;
+                }
+            }
         }
         is_more.is_some()
     }

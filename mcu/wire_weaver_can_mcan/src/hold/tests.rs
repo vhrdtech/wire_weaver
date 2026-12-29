@@ -239,6 +239,10 @@ impl Controller for &mut Fake {
         !self.is_off
     }
 
+    fn is_error_passive(&self) -> bool {
+        false
+    }
+
     fn is_fifo_empty(&self) -> bool {
         self.levels.set(self.levels.get() + 1);
         let is_empty = self.fifo.is_empty() && !self.is_level_late;

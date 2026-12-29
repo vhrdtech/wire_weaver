@@ -6,7 +6,7 @@
 
 - `McanCan::split_held` panics when the TX elements of the message RAM layout are shorter than its frames (TR-51).
 - `McanHold` needs canzone's `prepare_transmit`: update canzone in the lock file of the firmware (CBUS-23).
-- Needs canzone 0.6.7: update canzone in the lock file of the firmware (TR-55).
+- Needs canzone 0.6.9: update canzone in the lock file of the firmware (TR-55).
 - Takes canzone 0.6.0; firmware that names canzone needs it too.
 - `McanCan::new` takes an `RxQueue`: a node that sends or runs a handler loses no received frames; declare one as a `static` (TR-45).
 - The driver crate is `canzone` 0.4, was `mcan`: firmware names it `canzone` in Cargo.toml and in paths.

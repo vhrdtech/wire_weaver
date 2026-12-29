@@ -1004,6 +1004,9 @@ pub struct CanQueueState {
     /// The controller takes part in the bus: not bus-off, and not stopped by the firmware. A bus where nobody
     /// acknowledges still counts as one it takes part in.
     pub on_bus: bool,
+    /// The controller is error passive, as after 16 attempts that nobody acknowledged. It is not when frames of a higher
+    /// priority keep its own waiting.
+    pub is_error_passive: bool,
     /// How often the controller left the bus since it was made (bus-off or stopped), wrapping. It tells of a bus-off
     /// that began and ended between two looks.
     pub times_off: u32,
@@ -1181,8 +1184,11 @@ pub enum Offer {
     Wait,
 }
 
-/// Windows without a frame sent after which a bus with waiting frames counts as stuck, whatever the others did.
+/// Windows without a frame sent after which a bus with waiting frames counts as stuck, whatever the others did, when its
+/// controller is error passive.
 const STUCK_WINDOWS: u64 = 4;
+/// The same for a controller that is not: its frames wait behind those of a higher priority.
+const BUSY_WINDOWS: u64 = 64;
 /// Windows after which a bus that was out gets a frame for trial even when another one always has frames waiting.
 const RETRY_WINDOWS: u64 = 4;
 
@@ -1331,9 +1337,15 @@ impl<const BUSES: usize> CopySender<BUSES> {
         // every frame it lacks has to be out on the others, or this one would overtake them
         let window = u64::from(self.window.micros);
         let is_all_sent = self.others(index).all(|(index, other)| {
-            states[index].waiting == 0
+            let state = states[index];
+            let windows = if state.is_error_passive {
+                STUCK_WINDOWS
+            } else {
+                BUSY_WINDOWS
+            };
+            state.waiting == 0
                 || reached(other.sent, bus.lacks)
-                || is_past(other.moved, window * STUCK_WINDOWS, now)
+                || is_past(other.moved, window * windows, now)
         });
         if is_all_sent {
             return Offer::Queue;

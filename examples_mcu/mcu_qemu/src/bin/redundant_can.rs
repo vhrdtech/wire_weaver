@@ -159,6 +159,7 @@ mod redundant {
             CanQueueState {
                 waiting: critical_section::with(|cs| self.sent.borrow(cs).get()) as usize,
                 on_bus: true,
+                is_error_passive: false,
                 times_off: 0,
             }
         }

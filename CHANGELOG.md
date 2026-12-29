@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- Redundant CAN loses no waiting frame on a full bus; nothing changes on the wire (TR-49). See `ww_link`.
 - A CAN node with filters drops no new frame as a repeat; nothing changes on the wire (TR-57). See `ww_link`.
 
 ## [0.28.1] - 2026-12-29

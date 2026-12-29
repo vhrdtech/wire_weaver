@@ -186,6 +186,7 @@ impl CanQueue for Driver {
         CanQueueState {
             waiting: self.node.waiting(),
             on_bus: self.node.error_state() != ErrorState::BusOff,
+            is_error_passive: self.node.error_state() == ErrorState::Passive,
             times_off: self.node.bus_offs(),
         }
     }

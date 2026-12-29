@@ -45,6 +45,7 @@ pub(crate) fn on_change(instance: FdCanInstance) {
 pub(crate) trait Controller {
     /// Neither bus-off nor on its way back from it.
     fn is_on_bus(&self) -> bool;
+    fn is_error_passive(&self) -> bool;
     /// No room for a frame.
     fn is_full(&self) -> bool;
     /// Frames queued and not finished, with the one on the wire.
@@ -58,6 +59,10 @@ pub(crate) trait Controller {
 impl Controller for FdCan<NormalOperationMode> {
     fn is_on_bus(&self) -> bool {
         self.bus_off_state() == BusOffState::OnBus
+    }
+
+    fn is_error_passive(&self) -> bool {
+        FdCan::is_error_passive(self)
     }
 
     fn is_full(&self) -> bool {
@@ -151,6 +156,7 @@ impl Watch {
     fn state<C: Controller>(&mut self, mut can: Option<&mut C>) -> CanQueueState {
         CanQueueState {
             on_bus: self.look(can.as_deref_mut()),
+            is_error_passive: can.as_ref().is_some_and(|can| can.is_error_passive()),
             waiting: can.map_or(0, |can| can.waiting()),
             times_off: self.times_off,
         }
@@ -271,6 +277,10 @@ mod tests {
             !self.is_off
         }
 
+        fn is_error_passive(&self) -> bool {
+            false
+        }
+
         fn is_full(&self) -> bool {
             self.frames.len() >= ROOM
         }
@@ -332,6 +342,7 @@ mod tests {
         CanQueueState {
             waiting,
             on_bus,
+            is_error_passive: false,
             times_off,
         }
     }

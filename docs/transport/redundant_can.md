@@ -141,7 +141,8 @@ that is stuck delays the sender once, for at most a window and a half after its 
 Mbit/s. After that the sender skips it.
 
 A bus that works again joins in by itself. It first gets one frame for trial, and only after the other buses sent every
-frame that it missed. It therefore never overtakes them.
+frame that it missed. It therefore never overtakes them. It stops waiting for a bus that sends nothing: after 4 windows
+when nobody acknowledges there, and after 64 windows, 133 ms at 1 Mbit/s, when other nodes keep that bus busy.
 
 ## Time on several buses
 

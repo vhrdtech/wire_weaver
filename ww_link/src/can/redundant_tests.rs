@@ -274,6 +274,7 @@ impl<const BUSES: usize> Queues<BUSES> {
         let state = CanQueueState {
             waiting: 0,
             on_bus: true,
+            is_error_passive: false,
             times_off: 0,
         };
         Queues {
@@ -389,6 +390,32 @@ fn two_stuck_buses_keep_their_frames() {
     }
 }
 
+/// Bus A holds a frame that bus B missed and sends nothing for `later`: whether B gets the next one.
+fn joins(is_error_passive: bool, later: u64) -> bool {
+    let mut queues = Queues::<2>::new();
+    queues.states[1].on_bus = false;
+    queues.states[1].times_off = 1;
+    assert_eq!(queues.send(), [Offer::Queue, Offer::Skip]);
+    queues.states[1].on_bus = true;
+    queues.states[0].is_error_passive = is_error_passive;
+    for _ in 0..later / 500 {
+        queues.look(500);
+    }
+    queues.send()[1] == Offer::Queue
+}
+
+#[test]
+fn frames_that_wait_for_higher_priorities_are_not_overtaken() {
+    let window = u64::from(WINDOW.micros);
+    // nobody acknowledges on bus A
+    assert!(!joins(true, 3 * window));
+    assert!(joins(true, 5 * window));
+    // others send there, for a while or for ever
+    assert!(!joins(false, 5 * window));
+    assert!(!joins(false, 60 * window));
+    assert!(joins(false, 70 * window));
+}
+
 /// The other bus always has frames waiting: the one that is back gets in all the same.
 #[test]
 fn a_bus_comes_back_beside_a_busy_one() {
@@ -399,6 +426,7 @@ fn a_bus_comes_back_beside_a_busy_one() {
     queues.states[1] = CanQueueState {
         waiting: 0,
         on_bus: false,
+        is_error_passive: false,
         times_off: 1,
     };
     assert_eq!(queues.send(), [Offer::Queue, Offer::Skip]);
@@ -509,6 +537,7 @@ fn a_bus_that_is_back_overtakes_none_of_the_others() {
     queues.states[B] = CanQueueState {
         waiting: 0,
         on_bus: false,
+        is_error_passive: false,
         times_off: 1,
     };
     assert_eq!(queues.send(), [Offer::Queue, Offer::Skip, Offer::Queue]);

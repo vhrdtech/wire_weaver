@@ -83,6 +83,7 @@ impl CanQueue for Moves {
         CanQueueState {
             waiting: 0,
             on_bus: true,
+            is_error_passive: false,
             times_off: 0,
         }
     }

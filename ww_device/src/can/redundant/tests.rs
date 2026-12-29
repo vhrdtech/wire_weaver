@@ -48,6 +48,7 @@ impl CanQueue for Fake<'_> {
         CanQueueState {
             waiting: 0,
             on_bus: true,
+            is_error_passive: false,
             times_off: 0,
         }
     }
@@ -161,6 +162,7 @@ impl CanQueue for Busy<'_> {
         CanQueueState {
             waiting: 0,
             on_bus: true,
+            is_error_passive: false,
             times_off: 0,
         }
     }

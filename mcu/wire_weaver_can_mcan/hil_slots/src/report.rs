@@ -398,6 +398,17 @@ async fn each_second(out: &mut Out, second: u32, buses: &mut [OneBus; BUSES]) {
         stops::UNKNOWN.load(Relaxed)
     ))
     .await;
+    for handler in trace::HANDLERS.iter().filter(|_| !trace::IS_ON) {
+        let [runs, micros, went_by] = handler.load();
+        out.line(format_args!(
+            "  handler {}: {} runs, {} us each, {} permille of the CPU",
+            handler.name,
+            runs,
+            micros / runs.max(1),
+            u64::from(micros) * 1000 / u64::from(went_by.max(1))
+        ))
+        .await;
+    }
     for stream in &STREAMS {
         let count = |count: &AtomicU32| count.load(Relaxed);
         out.line(format_args!(

@@ -110,10 +110,25 @@ fn add_masked(entry: [u32; 5]) {
     }
 }
 
-/// The longest run of a handler, with all that interrupted it.
+/// The time that a handler takes.
 pub struct Handler {
     pub name: &'static str,
+    /// Of one run, with all that interrupted it
     longest: AtomicU32,
+    runs: AtomicU32,
+    /// Of all runs, without what interrupted them, wrapping
+    micros: AtomicU32,
+    /// The cycles that don't fill a microsecond yet
+    rest: AtomicU32,
+}
+
+/// The cycles of all handlers that ended, wrapping.
+static ENDED: AtomicU32 = AtomicU32::new(0);
+/// When the counts began, µs, wrapping.
+static SINCE: AtomicU32 = AtomicU32::new(0);
+
+fn micros() -> u32 {
+    embassy_time::Instant::now().as_micros() as u32 // wraps after 71 minutes
 }
 
 pub static STOP: Handler = Handler::new("stop");
@@ -127,16 +142,42 @@ impl Handler {
         Handler {
             name,
             longest: AtomicU32::new(0),
+            runs: AtomicU32::new(0),
+            micros: AtomicU32::new(0),
+            rest: AtomicU32::new(0),
         }
+    }
+
+    /// A run that began at `start`, when [ENDED] was `ended`.
+    #[inline(always)]
+    fn count(&self, start: u32, ended: u32) {
+        let took = cycles::since(start);
+        let own = took.wrapping_sub(ENDED.load(Relaxed).wrapping_sub(ended));
+        ENDED.store(ended.wrapping_add(took), Relaxed);
+        let cycles = self.rest.load(Relaxed).wrapping_add(own);
+        let micros = self.micros.load(Relaxed);
+        self.micros
+            .store(micros.wrapping_add(cycles / cycles::MICRO), Relaxed);
+        self.rest.store(cycles % cycles::MICRO, Relaxed);
+        let runs = self.runs.load(Relaxed);
+        self.runs.store(runs.wrapping_add(1), Relaxed);
+    }
+
+    /// Since the last [clear]: the runs, the microseconds they took, and those that went by.
+    pub fn load(&self) -> [u32; 3] {
+        let went_by = micros().wrapping_sub(SINCE.load(Relaxed));
+        [self.runs.load(Relaxed), self.micros.load(Relaxed), went_by]
     }
 
     /// Runs `f`, the whole handler.
     #[inline(always)]
     pub fn run<R>(&self, f: impl FnOnce() -> R) -> R {
+        let (start, ended) = (cycles::now(), ENDED.load(Relaxed));
         if !IS_ON {
-            return f();
+            let result = f();
+            self.count(start, ended);
+            return result;
         }
-        let start = cycles::now();
         let exception = exception();
         add_masked([start, 0, STARTS | exception, 0, 0]);
         let result = f();
@@ -319,7 +360,15 @@ pub fn next() -> usize {
 /// Forgets the longest and the latest ones.
 pub fn clear() {
     for handler in HANDLERS {
-        handler.longest.store(0, Relaxed);
+        for count in [
+            &handler.longest,
+            &handler.runs,
+            &handler.micros,
+            &handler.rest,
+        ] {
+            count.store(0, Relaxed);
+        }
     }
+    SINCE.store(micros(), Relaxed);
     cortex_m::interrupt::free(|_| LATEST.iter().for_each(|latest| latest.clear()));
 }

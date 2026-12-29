@@ -353,9 +353,9 @@ impl McanCan {
     /// [McanCan::split_held], whose [McanHeldTx] then has `CanHold::arm_slot`: the interrupt of a slot comes after the
     /// frame started, and only counts it.
     ///
-    /// Without this call the interrupt starts the frames, as with the feature `slot-interrupt` alone. So it does for one slot when a
-    /// stop or a bus-off came in between, or when the preparation took too long. With [McanCan::with_tx_waits] no frame is
-    /// prepared, so it always does.
+    /// Without this call the interrupt starts the frames, as with the feature `slot-interrupt` alone. So it does for one
+    /// slot when a stop or a bus-off came in between, or when the preparation took too long. With
+    /// [McanCan::with_tx_waits] no frame is prepared, so it always does.
     #[cfg(feature = "slot-dma")]
     #[must_use]
     pub fn with_slot_dma(self, dma: McanSlotDma) -> Self {

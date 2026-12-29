@@ -58,6 +58,8 @@ pub(crate) trait Controller {
 
     /// Neither bus-off nor on its way back from it.
     fn is_on_bus(&self) -> bool;
+    /// An error counter is past its limit, as after 16 attempts that nobody acknowledged.
+    fn is_error_passive(&self) -> bool;
     /// No room for a frame.
     fn is_full(&self) -> bool;
     /// Frames queued and not finished, with the one on the wire.
@@ -82,6 +84,10 @@ impl Controller for FdCan<NormalOperationMode> {
 
     fn is_on_bus(&self) -> bool {
         self.bus_off_state() == BusOffState::OnBus
+    }
+
+    fn is_error_passive(&self) -> bool {
+        FdCan::is_error_passive(self)
     }
 
     fn is_full(&self) -> bool {
@@ -228,7 +234,7 @@ impl<R> Watch<R> {
     fn state<C: Controller<Request = R>>(&mut self, mut can: Option<&mut C>) -> CanQueueState {
         CanQueueState {
             on_bus: self.look(can.as_deref_mut()),
-            is_error_passive: crate::IS_ERROR_PASSIVE,
+            is_error_passive: can.as_ref().map(|can| can.is_error_passive()),
             waiting: can.map_or(0, |can| can.waiting()),
             times_off: self.times_off,
             unsent_at_off: self.unsent_at_off,
@@ -373,6 +379,10 @@ mod tests {
             !self.is_off
         }
 
+        fn is_error_passive(&self) -> bool {
+            false
+        }
+
         fn is_full(&self) -> bool {
             self.elements.len() >= ROOM
         }
@@ -482,7 +492,7 @@ mod tests {
         CanQueueState {
             waiting,
             on_bus,
-            is_error_passive: None,
+            is_error_passive: Some(false),
             times_off,
             unsent_at_off: None,
         }
@@ -659,7 +669,11 @@ mod tests {
     fn a_stopped_controller_is_off_the_bus() {
         let (mut watch, mut can) = (Watch::new(), Fake::default());
         watch.on_change(None::<&mut Fake>);
-        assert_eq!(watch.state(None::<&mut Fake>), state(0, false, 1));
+        let stopped = CanQueueState {
+            is_error_passive: None,
+            ..state(0, false, 1)
+        };
+        assert_eq!(watch.state(None::<&mut Fake>), stopped);
         let never = |_: &mut Fake| panic!("nothing to queue in");
         assert_eq!(watch.try_send(None, never), Ok(false));
         watch.on_change(Some(&mut can));

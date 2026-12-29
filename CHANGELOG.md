@@ -11,7 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
-- A redundant CAN bus that is back waits longer for a busy one, not yet on STM32 (TR-49). See `ww_link`.
+- A redundant CAN bus that is back waits longer for a busy one, so fewer values are lost (TR-49). See `ww_link`.
 - Redundant CAN no longer loses frames that no bus sent, when a bus leaves while the other lags (TR-49). See `ww_device`.
 - Redundant CAN delivers no frame twice that one bus sent right before its bus-off (TR-49). See `ww_link`.
 - After a crash of the hub a client comes back without a wait of 15 s (CLT-40). See `wire_weaver_client`.

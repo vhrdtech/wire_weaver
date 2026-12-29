@@ -481,11 +481,12 @@ impl<R: Request, const FRAMES: usize, const LEN: usize, A: Age, const STOP_BUFFE
     }
 
     fn state<C: Controller<Request = R>>(&mut self, can: Option<C>) -> (CanQueueState, IsFreed) {
+        let is_error_passive = can.as_ref().map(C::is_error_passive);
         let (waiting, is_freed) = self.step(can, |hold, _, fifo| hold.waiting(fifo));
         let state = CanQueueState {
             waiting,
             on_bus: self.is_on_bus,
-            is_error_passive: crate::IS_ERROR_PASSIVE,
+            is_error_passive,
             times_off: self.times_off,
             unsent_at_off: self.unsent_at_off,
         };
@@ -663,6 +664,10 @@ impl Controller for Port<'_> {
 
     fn is_on_bus(&self) -> bool {
         self.controller.bus_off_state() == BusOffState::OnBus
+    }
+
+    fn is_error_passive(&self) -> bool {
+        self.controller.is_error_passive()
     }
 
     fn is_fifo_empty(&self) -> bool {

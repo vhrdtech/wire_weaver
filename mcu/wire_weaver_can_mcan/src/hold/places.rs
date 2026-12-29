@@ -179,6 +179,8 @@ pub(super) trait Controller: Sized {
 
     /// Neither bus-off nor on its way back from it.
     fn is_on_bus(&self) -> bool;
+    /// An error counter is past its limit, as after 16 attempts that nobody acknowledged.
+    fn is_error_passive(&self) -> bool;
     /// Whether every element of the TX FIFO is free, by the FIFO's own count. Waits a few microseconds for it.
     fn is_fifo_empty(&self) -> bool;
     fn transmit(&mut self, frame: TxFrame<'_>) -> Queued<Self::Request>;

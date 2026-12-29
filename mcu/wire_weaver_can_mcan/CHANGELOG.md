@@ -5,7 +5,7 @@
 ### Breaking
 
 - `McanCan::split_held` panics when the TX elements of the message RAM layout are shorter than its frames (TR-51).
-- Needs canzone 0.6.9: update canzone in the lock file of the firmware (TR-51).
+- Needs canzone 0.6.11: update canzone in the lock file of the firmware (TR-51).
 - Takes canzone 0.6.0; firmware that names canzone needs it too.
 - `McanCan::new` takes an `RxQueue`: a node that sends or runs a handler loses no received frames; declare one as a `static` (TR-45).
 - The driver crate is `canzone` 0.4, was `mcan`: firmware names it `canzone` in Cargo.toml and in paths.
@@ -13,7 +13,7 @@
 
 ### Changed
 
-- Known limit: `CanQueueState::is_error_passive` is `None` until canzone tells it, so a busy bus is given up early (TR-49).
+- `McanRedundantTx` and `McanHeldTx` tell whether the node is error passive, so a busy bus isn't taken for a broken one (TR-49).
 - `McanRedundantTx` and `McanHeldTx` cancel only the oldest frames when no other bus sent the later ones (TR-49).
 - `McanRedundantTx` and `McanHeldTx` tell how many frames were unsent at a bus-off, `CanQueueState::unsent_at_off` (TR-49).
 - The hold reads the controller once in each step, and only the outcomes of ended frames: shorter interrupts (TR-51).

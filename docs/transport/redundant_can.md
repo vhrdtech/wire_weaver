@@ -203,8 +203,6 @@ on one.
   bus still sends them. When that last other bus breaks before it sent them all, the rest is lost.
 - A driver of your own needs `CanQueue::cancel_all_but`. Without it, a bus that is behind gives up all of its frames
   when the other bus breaks, also those that neither bus sent.
-- `wire_weaver_can_mcan` can't tell yet that other nodes keep a bus busy. A bus that is back waits only 4 windows for it,
-  and the frames that still wait on the busy bus can then be lost.
 - One receiver alone can miss a frame on the bus that is ahead. The late copy is then dropped and counted, never
   delivered out of order.
 - A session survives as long as one bus works. With all of them gone, the caller cannot know whether a call without an

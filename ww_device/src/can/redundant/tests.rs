@@ -172,6 +172,95 @@ impl CanQueue for Busy<'_> {
     fn wake_on_change(&mut self, _waker: &Waker) {}
 }
 
+/// A queue that the test sets, and whether its driver can cancel a part of it.
+struct Queue<'a> {
+    state: &'a Cell<CanQueueState>,
+    has_part: bool,
+}
+
+impl CanTx for Queue<'_> {
+    type Error = Infallible;
+
+    async fn send(&mut self, _id: u32, _data: &[u8], _mark: Option<u8>) -> Result<(), Infallible> {
+        Ok(())
+    }
+}
+
+impl Queue<'_> {
+    fn keep(&self, waiting: usize) {
+        let state = self.state.get();
+        self.state.set(CanQueueState { waiting, ..state });
+    }
+}
+
+impl CanQueue for Queue<'_> {
+    fn try_send(&mut self, _: u32, _: &[u8], _: Option<u8>) -> Result<bool, Infallible> {
+        self.keep(self.state.get().waiting + 1);
+        Ok(true)
+    }
+
+    fn state(&mut self) -> CanQueueState {
+        self.state.get()
+    }
+
+    fn cancel_waiting(&mut self) {
+        self.keep(0);
+    }
+
+    fn cancel_all_but(&mut self, newest: usize) -> bool {
+        if self.has_part {
+            self.keep(newest);
+        }
+        self.has_part
+    }
+
+    fn wake_on_change(&mut self, _waker: &Waker) {}
+}
+
+/// Bus 0 sent the first of 3 frames and left. A driver that can't cancel that one alone gives up all, and its bus gets
+/// one frame for trial then.
+#[test]
+fn a_driver_that_cancels_no_part_cancels_all() {
+    let window = CopyWindow::classic(NonZeroU32::new(1_000_000).expect("not zero"));
+    for (has_part, waiting) in [(true, 2), (false, 0)] {
+        let state = Cell::new(CanQueueState {
+            waiting: 0,
+            on_bus: true,
+            times_off: 0,
+            unsent_at_off: None,
+        });
+        let states = [state.clone(), state];
+        let bus = |at: usize| Queue {
+            state: &states[at],
+            has_part,
+        };
+        let can: RedundantCan<NoopRawMutex, _, _, 2> =
+            RedundantCan::new([bus(0), bus(1)], Stopped, window);
+        for _ in 0..3 {
+            let send = pin!(can.send(1, &[7], None));
+            let sent = send.poll(&mut Context::from_waker(Waker::noop()));
+            assert_eq!(sent, Poll::Ready(Ok(())), "there is room");
+        }
+        assert_eq!(states[1].get().waiting, 3);
+        states[0].set(CanQueueState {
+            waiting: 0,
+            on_bus: false,
+            times_off: 1,
+            unsent_at_off: Some(2),
+        });
+        can.look(NOW);
+        assert_eq!(states[1].get().waiting, 3, "within the window");
+        let look = can.look(NOW + Duration::from_millis(3));
+        assert_eq!(look.states[1].waiting, waiting, "{has_part}");
+        assert_eq!(states[1].get().waiting, waiting);
+        // the bus takes the next frame in either case
+        let send = pin!(can.send(1, &[7], None));
+        let sent = send.poll(&mut Context::from_waker(Waker::noop()));
+        assert_eq!(sent, Poll::Ready(Ok(())));
+        assert_eq!(states[1].get().waiting, waiting + 1, "{has_part}");
+    }
+}
+
 /// No change follows the work of the driver, so a frame that waited for one would wait forever.
 #[test]
 fn a_frame_is_tried_again_while_its_driver_has_work() {

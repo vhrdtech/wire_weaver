@@ -176,6 +176,25 @@ async fn a_bus_off_is_part_of_the_wait() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn the_newest_frame_goes_out_when_the_others_are_cancelled() {
+    let bus = classic_bus();
+    let mut own = Driven::new(&bus);
+    let observer = observer(&bus);
+    for count in 0..3 {
+        own.send(Priority::NORMAL, count, None).await;
+    }
+    own.node.abort_all_but(1);
+    own.waits.cancelled_all_but(1);
+    bus.wait_idle().await;
+    let waits = own.settled(Priority::NORMAL).await;
+    let arrived = starts(&observer, &own.clock).len() as u32;
+    assert!((1..=2).contains(&arrived), "with the one on the wire");
+    assert_eq!(waits.started.get(), arrived);
+    assert_eq!(waits.never_sent.get(), 3 - arrived);
+    assert_eq!(waits.events_lost.get(), 0);
+}
+
+#[tokio::test(start_paused = true)]
 async fn cancelled_frames_are_never_sent() {
     let bus = classic_bus();
     let mut own = Driven::new(&bus);

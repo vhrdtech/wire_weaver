@@ -49,7 +49,7 @@ use embassy_sync::waitqueue::WakerRegistration;
 use ww_client_server::ww_si::Micros;
 use ww_link::can::FD_FRAME_LEN;
 use ww_link::can::redundant::{
-    Arrival, CameAt, CopyFrame, CopyMatcher, CopySender, FoundCopy, Offer, RANKS,
+    Arrival, CameAt, Cancel, CopyFrame, CopyMatcher, CopySender, FoundCopy, Offer, RANKS,
 };
 pub use ww_link::can::redundant::{
     CanBusHealth, CanTxHealth, CopyWindow, FirstCopy, GoOn, Majority, PassRule, Stop,
@@ -321,13 +321,20 @@ impl<T: CanQueue, const BUSES: usize, S: MaybeSlots> Shared<T, BUSES, S> {
         state
     }
 
-    /// Whether `bus` is stuck: its frames are taken back then.
+    /// Whether `bus` is stuck: its frames are taken back then, or those that another bus sent.
     fn take_back(&mut self, bus: usize, now: Instant) -> bool {
-        let is_stuck = self.sender.take_stuck(bus, self.slots.free(now));
-        if is_stuck {
-            self.drivers[bus].cancel_waiting();
+        let now = self.slots.free(now);
+        let driver = &mut self.drivers[bus];
+        match self.sender.take_stuck(bus, now) {
+            Cancel::Nothing => return false,
+            Cancel::AllBut(newest) if driver.cancel_all_but(newest) => {}
+            Cancel::AllBut(_) => {
+                driver.cancel_waiting();
+                self.sender.refused(bus, now);
+            }
+            Cancel::All => driver.cancel_waiting(),
         }
-        is_stuck
+        true
     }
 
     /// Whether all that waits on `bus` was dropped: no frame has to wait for that.

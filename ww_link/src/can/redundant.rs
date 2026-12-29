@@ -1154,7 +1154,7 @@ impl TxBus {
     fn follow(&mut self, state: CanQueueState, now: Instant, window: CopyWindow) {
         if self.part != Part::Out && self.count_sent(state.waiting, now, window) {
             // also a trial that went out
-            self.stats.works |= state.waiting == 0;
+            self.stats.works |= state.waiting == 0 || self.part == Part::Full;
         }
         self.looked = now;
         if state.waiting == 0 {
@@ -1209,6 +1209,19 @@ pub enum Offer {
     Wait,
 }
 
+/// Which of the frames that wait on a bus to cancel, see [CopySender::take_stuck].
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+#[must_use = "the frames of a stuck bus have to be cancelled"]
+pub enum Cancel {
+    Nothing,
+    /// All but this many of the newest ones, which no other bus is known to have sent. More than 0, and the bus goes on
+    /// with them.
+    AllBut(usize),
+    /// All: the bus gets no frames for now.
+    All,
+}
+
 /// Windows without a frame sent after which a bus with waiting frames counts as stuck, whatever the others did.
 const STUCK_WINDOWS: u64 = 4;
 /// Windows after which a bus that was out gets a frame for trial even when another one always has frames waiting.
@@ -1221,6 +1234,7 @@ const RETRY_WINDOWS: u64 = 4;
 /// |---|---|
 /// | left the bus | its driver dropped the frames; it gets none until it is back |
 /// | stuck: another one sent its oldest frame a window ago | its frames are taken back; it gets none |
+/// | stuck, and that other one doesn't get every frame itself | only what the other sent is taken back; it goes on |
 /// | all stuck | nothing is taken back early; the caller's send timeout ends it ([abandon](Self::abandon)) |
 /// | works again | one frame for trial, then all of them, once the others sent all that it missed |
 ///
@@ -1249,14 +1263,17 @@ impl<const BUSES: usize> CopySender<BUSES> {
         core::array::from_fn(|bus| self.buses[bus].stats)
     }
 
-    /// Takes in the state of every queue at `now`. Cancel the waiting frames of each bus it says true for, right away.
+    /// Takes in the state of every queue at `now`. Cancel what it says for each bus, right away.
     #[must_use = "the frames of a stuck bus have to be cancelled"]
     #[inline(always)]
-    pub fn look(&mut self, now: Instant, states: [CanQueueState; BUSES]) -> [bool; BUSES] {
+    pub fn look(&mut self, now: Instant, states: [CanQueueState; BUSES]) -> [Cancel; BUSES] {
         for (bus, state) in states.into_iter().enumerate() {
             self.follow(bus, now, state);
         }
-        core::array::from_fn(|bus| states[bus].waiting > 0 && self.take_stuck(bus, now))
+        core::array::from_fn(|bus| match states[bus].waiting {
+            0 => Cancel::Nothing,
+            _ => self.take_stuck(bus, now),
+        })
     }
 
     /// The first step of a [look](Self::look), for each bus: takes in the state of its queue at `now`. Read that and call this
@@ -1272,21 +1289,53 @@ impl<const BUSES: usize> CopySender<BUSES> {
         bus.follow(state, now, self.window);
     }
 
-    /// The second step of a [look](Self::look), after the first one of all buses, for each bus with waiting frames: whether it
-    /// is stuck. Cancel its waiting frames then, right away.
-    #[must_use = "the frames of a stuck bus have to be cancelled"]
+    /// The second step of a [look](Self::look), after the first one of all buses, for each bus with waiting frames: which of
+    /// them to cancel, right away, as the bus is stuck.
+    ///
+    /// Another bus that gets every frame sends the later ones too, so all are cancelled. When the others are out or lack
+    /// frames, the later ones may wait here only, and these stay. A driver that can't cancel a part of its frames cancels
+    /// all of them, and the caller says so with [refused](Self::refused).
     #[inline(always)]
-    pub fn take_stuck(&mut self, bus: usize, now: Instant) -> bool {
+    pub fn take_stuck(&mut self, bus: usize, now: Instant) -> Cancel {
         let this = &self.buses[bus];
         let oldest = this.sent.wrapping_add(1);
         let is_stuck = this.part != Part::Out
             && (self.others(bus)).any(|(_, other)| reached(other.due, oldest));
         if is_stuck {
-            let bus = &mut self.buses[bus];
-            bus.leave(now, self.newest);
-            bus.stats.cancelled = bus.stats.cancelled.wrapping_add(1);
+            self.cancel_stuck(bus, now)
+        } else {
+            Cancel::Nothing
         }
-        is_stuck
+    }
+
+    /// [Self::take_stuck] for a bus that is.
+    #[inline(never)]
+    fn cancel_stuck(&mut self, bus: usize, now: Instant) -> Cancel {
+        let this = &self.buses[bus];
+        let (oldest, last) = (this.sent.wrapping_add(1), this.last);
+        // the last frame that another bus sent a window ago
+        let mut due = this.sent;
+        let mut has_rest = false;
+        for (_, other) in self.others(bus) {
+            if reached(other.due, oldest) {
+                has_rest |= other.part == Part::Full;
+                due = if reached(other.due, due) {
+                    other.due
+                } else {
+                    due
+                };
+            }
+        }
+        let newest = self.newest;
+        let bus = &mut self.buses[bus];
+        bus.stats.cancelled = bus.stats.cancelled.wrapping_add(1);
+        if has_rest || reached(due, last) {
+            bus.leave(now, newest);
+            return Cancel::All;
+        }
+        bus.sent = due;
+        bus.stats.works = false;
+        Cancel::AllBut(last.wrapping_sub(due) as usize)
     }
 
     /// The buses but `bus`, with their indexes.
@@ -1372,11 +1421,12 @@ impl<const BUSES: usize> CopySender<BUSES> {
     /// The frame was queued on `bus`.
     pub fn queued(&mut self, bus: usize) {
         let bus = &mut self.buses[bus];
+        // the trial went out
+        bus.stats.works |= bus.part == Part::Trial;
         bus.part = match bus.part {
             Part::Out | Part::Behind => Part::Trial,
             Part::Trial | Part::Full => Part::Full,
         };
-        bus.stats.works |= bus.part == Part::Full;
         bus.last = self.newest;
         // its queue was empty when it was not in full part
         if bus.part == Part::Trial {
@@ -1425,7 +1475,7 @@ impl<const BUSES: usize> CopySender<BUSES> {
         }
     }
 
-    /// The driver of `bus` refused a frame: the bus is out.
+    /// The driver of `bus` refused a frame, or cancelled all where a [part](Cancel::AllBut) was asked for: the bus is out.
     pub fn refused(&mut self, bus: usize, now: Instant) {
         self.buses[bus].leave(now, self.newest);
     }

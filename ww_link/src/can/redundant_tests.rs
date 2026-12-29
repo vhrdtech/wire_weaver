@@ -284,16 +284,21 @@ impl<const BUSES: usize> Queues<BUSES> {
         }
     }
 
-    /// Looks after `later`, and drops what has to be cancelled.
+    /// Looks after `later`, and drops what has to be cancelled. Whether that is all, for each bus.
     fn look(&mut self, later: u64) -> [bool; BUSES] {
         self.now += later;
         let cancel = self.sender.look(us(self.now), self.states);
         for (state, cancel) in self.states.iter_mut().zip(cancel) {
-            if cancel {
-                state.waiting = 0;
+            match cancel {
+                Cancel::Nothing => {}
+                Cancel::AllBut(newest) => {
+                    assert!((1..=state.waiting).contains(&newest), "{newest} stay");
+                    state.waiting = newest;
+                }
+                Cancel::All => state.waiting = 0,
             }
         }
-        cancel
+        cancel.map(|cancel| cancel == Cancel::All)
     }
 
     /// Sends a frame, and says what became of it on each bus.
@@ -357,7 +362,8 @@ fn a_look_within_another_one_changes_nothing() {
     queues.sender.follow(0, start, first);
     assert_eq!(queues.look(100), [false; 2]);
     queues.sender.follow(1, start, second);
-    assert!(!queues.sender.take_stuck(1, start), "in its window");
+    let cancel = queues.sender.take_stuck(1, start);
+    assert_eq!(cancel, Cancel::Nothing, "in its window");
     assert_eq!(queues.look(1900), [false; 2]);
     assert_eq!(queues.look(100), [false, true]);
 }
@@ -876,6 +882,77 @@ fn a_frame_that_a_lost_bus_did_not_send_stays_on_the_other() {
     for _ in 0..40 {
         assert_eq!(queues.look(100), [false; 2], "it takes back both frames");
     }
+    assert_eq!(queues.states[1].waiting, 1, "only the frame that was sent");
+    let health = queues.sender.health()[1];
+    assert_eq!((health.cancelled, health.works), (1, false));
+    // the bus goes on, with the later frames behind that one
+    assert_eq!(queues.send()[1], Offer::Queue);
+    assert!(!queues.sender.health()[1].works, "nothing went out");
+    queues.states[1].waiting = 1;
+    assert_eq!(queues.look(100), [false; 2]);
+    assert!(queues.sender.health()[1].works);
+}
+
+/// Bus A sent the first of 4 frames and left. Then bus C sends `more` of them, or is out too.
+#[test]
+fn the_frames_are_taken_back_that_any_bus_sent() {
+    for (more, is_c_out, all, waiting) in [
+        // bus C still has the others, so it sends them
+        (2, false, true, 0),
+        (2, true, false, 2),
+        (0, true, false, 3),
+        (4, true, true, 0),
+    ] {
+        let mut queues = Queues::<3>::new();
+        for _ in 0..4 {
+            assert_eq!(queues.send(), [Offer::Queue; 3]);
+        }
+        let left = |unsent| CanQueueState {
+            waiting: 0,
+            on_bus: false,
+            times_off: 1,
+            unsent_at_off: Some(unsent),
+        };
+        queues.states[A] = left(3);
+        queues.states[C] = match is_c_out {
+            true => left(4 - more),
+            false => CanQueueState {
+                waiting: 4 - more,
+                ..queues.states[C]
+            },
+        };
+        queues.look(100);
+        let is_all = queues.look(2077)[B];
+        let case = (more, is_c_out);
+        assert_eq!(
+            (is_all, queues.states[B].waiting),
+            (all, waiting),
+            "{case:?}"
+        );
+    }
+}
+
+/// Bus A is back for one frame, the trial, and sends it. Bus B has two later ones that bus A never got.
+#[test]
+fn the_frames_after_a_trial_stay_on_the_other_bus() {
+    let mut queues = Queues::<2>::new();
+    queues.states[A] = CanQueueState {
+        waiting: 0,
+        on_bus: false,
+        times_off: 1,
+        unsent_at_off: Some(0),
+    };
+    assert_eq!(queues.send(), [Offer::Skip, Offer::Queue]);
+    queues.states[A].on_bus = true;
+    queues.states[B].waiting = 0;
+    assert_eq!(queues.send(), [Offer::Queue; 2]);
+    for _ in 0..2 {
+        assert_eq!(queues.send(), [Offer::Skip, Offer::Queue]);
+    }
+    queues.states[A].waiting = 0;
+    assert_eq!(queues.look(100), [false; 2]);
+    assert_eq!(queues.look(2077), [false; 2]);
+    assert_eq!(queues.states[B].waiting, 2);
 }
 
 /// Bus A sends a frame and leaves the bus before the next look. Its copy on bus B would come after receivers forgot it.

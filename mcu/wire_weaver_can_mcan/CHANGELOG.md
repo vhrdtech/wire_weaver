@@ -13,6 +13,7 @@
 
 ### Changed
 
+- `McanRedundantTx` and `McanHeldTx` cancel only the oldest frames when no other bus sent the later ones (TR-49).
 - `McanRedundantTx` and `McanHeldTx` tell how many frames were unsent at a bus-off, `CanQueueState::unsent_at_off` (TR-49).
 - The hold reads the controller once in each step, and only the outcomes of ended frames: shorter interrupts (TR-51).
 - During a hold the CAN interrupt leaves waiting frames to the interrupt of the schedule, which gives way between them (TR-51).

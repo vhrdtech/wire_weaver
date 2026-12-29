@@ -4,6 +4,7 @@
 
 ### Fixes
 
+- `RedundantCan` keeps the frames that no bus sent when a bus leaves while the other one lags (TR-49).
 - `RedundantCan` delivers no frame twice that one bus sent right before its bus-off (TR-49).
 - A node on CAN loses no new frame whose count came round behind its filters (TR-57).
 - The interrupt of a `Schedule` gives way between the frames it takes back: a slot's value is set in time (TR-51).
@@ -19,6 +20,8 @@
 
 ### Changed
 
+- `CanQueue::cancel_all_but`: a CAN driver without it cancels all frames as before; a wrapper has to pass it on (TR-49).
+- `Hold::drop_all_but` drops the oldest frames that wait, and `TxWaits::cancelled_all_but` counts them as never sent (TR-49, TR-50).
 - `can::hold::Hold` reads outcomes, takes frames back and drops an old value in separate steps: shorter critical sections (TR-51).
 - `CanQueue::tries_again`: a wrapper of a CAN driver has to pass it on, or old values delay a frame (TR-54).
 - The interrupt of a `Schedule` also reads received frames, so few are lost where a controller has room for 3 (TR-51).

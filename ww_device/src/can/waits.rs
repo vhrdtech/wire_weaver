@@ -316,18 +316,24 @@ impl<const FRAMES: usize> TxWaits<FRAMES> {
     /// comes: a frame counts as never sent once a later frame's event shows that it got none, or with
     /// [TxWaits::idle].
     pub fn cancelled(&mut self) {
-        self.cancel(WithoutEvent::NeverSent);
+        self.cancel(self.len, WithoutEvent::NeverSent);
+    }
+
+    /// [Self::cancelled] for all but the `newest` frames.
+    pub fn cancelled_all_but(&mut self, newest: usize) {
+        let newest = u8::try_from(newest).unwrap_or(u8::MAX);
+        self.cancel(self.len.saturating_sub(newest), WithoutEvent::NeverSent);
     }
 
     /// Every frame in the controller was cancelled, and goes back to it later with a [TxWaits::queued] of its own. One
     /// that gets through all the same counts as started, the others aren't counted here.
     pub fn taken_back(&mut self) {
-        self.cancel(WithoutEvent::TakenBack);
+        self.cancel(self.len, WithoutEvent::TakenBack);
     }
 
-    /// One that was cancelled before stays what it is.
-    fn cancel(&mut self, without_event: WithoutEvent) {
-        for place in 0..self.len {
+    /// The `oldest` frames. One that was cancelled before stays what it is.
+    fn cancel(&mut self, oldest: u8, without_event: WithoutEvent) {
+        for place in 0..oldest {
             let marker = self.oldest.wrapping_add(place);
             if let Some(frame) = self.frames.get_mut(usize::from(marker) % FRAMES)
                 && frame.without_event == WithoutEvent::Lost

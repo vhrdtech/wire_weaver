@@ -93,6 +93,32 @@ async fn queued_frames_can_be_dropped() {
     assert_eq!(payloads(&receiver), Vec::<Vec<u8>>::new());
 }
 
+#[tokio::test(start_paused = true)]
+async fn the_oldest_frames_can_be_dropped() {
+    for is_on_wire in [false, true] {
+        let bus = classic_bus();
+        let (sender, receiver) = (attach(&bus), observer(&bus));
+        for byte in 0..3 {
+            sender.try_send(frame(1, &[byte])).unwrap();
+        }
+        if is_on_wire {
+            bus.sleep(Duration::from_micros(20)).await;
+        }
+        assert_eq!(sender.abort_all_but(3), 0);
+        // the one on the wire ends its attempt
+        let dropped = if is_on_wire { 1 } else { 2 };
+        assert_eq!(sender.abort_all_but(1), dropped);
+        assert_eq!(sender.try_send(frame(1, &[3])).is_ok(), !is_on_wire);
+        bus.wait_idle().await;
+        let sent: &[&[u8]] = if is_on_wire {
+            &[&[0], &[2]]
+        } else {
+            &[&[2], &[3]]
+        };
+        assert_eq!(payloads(&receiver), sent);
+    }
+}
+
 /// The get index of a TX FIFO stays at the frame on the wire. Without a FIFO each mailbox is free at once.
 #[tokio::test(start_paused = true)]
 async fn cancelled_frames_behind_one_on_the_wire_keep_their_places() {

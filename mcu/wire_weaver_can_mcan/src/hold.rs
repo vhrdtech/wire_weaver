@@ -1472,6 +1472,12 @@ impl<const FRAMES: usize, const LEN: usize, A: HoldAge, const STOP_BUFFER: bool>
         self.change(|hold, fifo| drop_waiting(hold, fifo));
     }
 
+    /// The controller gives all frames back, and the interrupt puts the newest ones into it again, one by one.
+    fn cancel_all_but(&mut self, newest: usize) -> bool {
+        self.change(|hold, fifo| hold.drop_all_but(fifo, newest));
+        true
+    }
+
     /// Give it the waker of the task itself, see `McanRedundantTx`.
     fn wake_on_change(&mut self, waker: &Waker) {
         self.hold

@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- Redundant CAN no longer loses frames that no bus sent, when a bus leaves while the other lags (TR-49). See `ww_device`.
 - Redundant CAN delivers no frame twice that one bus sent right before its bus-off (TR-49). See `ww_link`.
 - After a crash of the hub a client comes back without a wait of 15 s (CLT-40). See `wire_weaver_client`.
 - A CAN node with filters drops no new frame as a repeat; nothing changes on the wire (TR-57). See `ww_link`.

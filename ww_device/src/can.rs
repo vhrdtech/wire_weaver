@@ -158,6 +158,19 @@ pub trait CanQueue: CanTx {
     /// repeated when that fails (M_CAN: `TXBCR` for all buffers with a request).
     fn cancel_waiting(&mut self);
 
+    /// Cancels the oldest frames that wait, as [cancel_waiting](Self::cancel_waiting) does, but keeps the `newest` ones,
+    /// which still go out in their order. With no more than `newest` frames it does nothing. No later frame may overtake
+    /// those that stay: a FIFO has no room while a cancelled frame leaves a hole in it. One that was cancelled on the wire
+    /// still counts as [waiting](CanQueueState::waiting) until its attempt ended.
+    ///
+    /// False when the driver can't do this and cancelled nothing, which is the default. The caller then cancels all
+    /// frames, as before this call existed. When a bus is stuck and the only other one has just left, that loses the
+    /// frames that neither had sent. A type that wraps a driver has to pass this on.
+    fn cancel_all_but(&mut self, newest: usize) -> bool {
+        let _ = newest;
+        false
+    }
+
     /// Wakes `waker` once with the next change of [state](Self::state): a frame that went out or was cancelled, the
     /// controller off the bus or back. It replaces the waker given before; one task at a time waits here, and
     /// [CanRx::receive] of the same controller must not take its place.

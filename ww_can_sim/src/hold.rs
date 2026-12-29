@@ -895,6 +895,11 @@ impl<const STOP_BUFFER: bool, A: Age> CanQueue for HoldDriver<STOP_BUFFER, A> {
         self.step(|hold, can, _| hold.drop_waiting(can));
     }
 
+    fn cancel_all_but(&mut self, newest: usize) -> bool {
+        self.step(|hold, can, _| hold.drop_all_but(can, newest));
+        true
+    }
+
     fn wake_on_change(&mut self, waker: &Waker) {
         self.driver.node.wake_on_change(waker);
     }

@@ -858,6 +858,28 @@ async fn a_bus_off_tells_how_many_frames_were_unsent() {
     .await;
 }
 
+/// The first frame is on the wire when the oldest ones are cancelled, also during a hold.
+#[tokio::test(start_paused = true)]
+async fn the_newest_frames_stay_when_the_others_are_cancelled() {
+    run(async {
+        for is_held in [false, true] {
+            let mut rig = Rig::classic(NodeConfig::default());
+            rig.start(0..3).await;
+            if is_held {
+                rig.hold.hold();
+            }
+            assert!(rig.hold.cancel_all_but(1));
+            assert_eq!(rig.hold.state().waiting, 2, "with the one on the wire");
+            rig.bus.sleep(ms(1)).await;
+            rig.hold.release();
+            rig.settle().await;
+            assert_eq!(rig.frames(), [0, 2], "{is_held}");
+            assert_eq!(rig.hold.state().waiting, 0);
+        }
+    })
+    .await;
+}
+
 /// Different stops go out in their order. One that is given up doesn't, and the other frames still do.
 #[tokio::test(start_paused = true)]
 async fn stops_go_in_order_until_they_are_dropped() {

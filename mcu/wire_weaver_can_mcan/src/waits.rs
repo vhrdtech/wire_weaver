@@ -115,6 +115,12 @@ pub(crate) fn cancelled(instance: FdCanInstance) {
     with_waits(instance, TxWaits::cancelled);
 }
 
+/// The waiting frames of the controller were cancelled without the `newest` ones.
+#[cfg(feature = "redundant")]
+pub(crate) fn cancelled_all_but(instance: FdCanInstance, newest: usize) {
+    with_waits(instance, |waits| waits.cancelled_all_but(newest));
+}
+
 /// Every waiting frame of the controller was cancelled, and is kept to be sent later.
 #[cfg(feature = "hold")]
 pub(crate) fn taken_back(instance: FdCanInstance) {

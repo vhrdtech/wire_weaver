@@ -93,6 +93,7 @@
 //! then never told, and the driver says so with [Hold::reset]. Before that it gets those that are still in the
 //! controller's memory with [Hold::save].
 
+mod partial;
 mod steps;
 
 use core::ops::Range;
@@ -691,6 +692,7 @@ enum Phase {
 /// - [try_send](Self::try_send) for each frame of [CanTx](super::CanTx) and [CanQueue](super::CanQueue)
 /// - [drop_waiting](Self::drop_waiting) for [CanQueue::cancel_waiting](super::CanQueue::cancel_waiting), and in the
 ///   bus-off interrupt of a driver that drops its frames there
+/// - [drop_all_but](Self::drop_all_but) for [CanQueue::cancel_all_but](super::CanQueue::cancel_all_but)
 /// - [save](Self::save) before the controller forgets its frames, and [reset](Self::reset) after
 /// - the steps of [CanHold]
 /// - the calls of [CanStop]

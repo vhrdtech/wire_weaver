@@ -289,12 +289,21 @@ impl Controller {
     /// Drops the frames not being sent right now, and says how many there were. The one being sent ends its attempt and
     /// is not repeated.
     pub(crate) fn abort_pending(&mut self) -> usize {
+        self.abort_all_but(0)
+    }
+
+    /// [Self::abort_pending] without the `newest` frames.
+    pub(crate) fn abort_all_but(&mut self, newest: usize) -> usize {
         let before = self.pending();
-        let sending = self.sending;
-        for index in 0..self.mailboxes.len() {
-            if sending != Some(index) {
-                self.cancel(index);
-            } else if let Some(mailbox) = &mut self.mailboxes[index] {
+        let mailboxes = self.mailboxes.iter().enumerate();
+        let mut waiting: Vec<_> = mailboxes
+            .filter_map(|(index, mailbox)| Some((mailbox.as_ref()?.order, index)))
+            .collect();
+        waiting.sort_unstable();
+        for (_, index) in &waiting[..before.saturating_sub(newest)] {
+            if self.sending != Some(*index) {
+                self.cancel(*index);
+            } else if let Some(mailbox) = &mut self.mailboxes[*index] {
                 mailbox.cancelled = true;
             }
         }

@@ -131,6 +131,7 @@ Voting has limits:
 | Fault | What happens |
 |---|---|
 | A short, or another cause of bus-off | The driver drops the frames that wait on that bus. The other bus delivers them. After the recovery, only fresh frames go out on it |
+| A bus-off while the other bus is behind | The other bus keeps the frames that neither bus sent, and sends them later |
 | A broken wire, so that nobody acknowledges | The frames wait. The sender takes them back once another bus delivered them and a window passed |
 | A break in the middle of a long message | The other bus delivers every frame of the message, and no call fails |
 | One receiver misses a frame on the bus that is ahead | It gets the next frame first. The late copy from another bus is dropped and counted, so the order holds |
@@ -197,8 +198,10 @@ on one.
 
 - A break can hide from the sender. A third node may acknowledge on bus 1 while the receiver is cut off from it. The
   copy on bus 2 arrives, so nothing is lost unless bus 2 fails too.
-- A bus that other nodes overload for longer than a window counts as stuck, and its frames are taken back. When the
-  last other bus breaks within those few milliseconds, frames are lost.
+- A bus that other nodes overload for longer than a window counts as stuck, and its frames are taken back while another
+  bus still sends them. When that last other bus breaks before it sent them all, the rest is lost.
+- A driver of your own needs `CanQueue::cancel_all_but`. Without it, a bus that is behind gives up all of its frames
+  when the other bus breaks, also those that neither bus sent.
 - One receiver alone can miss a frame on the bus that is ahead. The late copy is then dropped and counted, never
   delivered out of order.
 - A session survives as long as one bus works. With all of them gone, the caller cannot know whether a call without an

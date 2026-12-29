@@ -777,6 +777,83 @@ fn the_frames_that_a_bus_off_drops_are_counted() {
     }
 }
 
+/// The oldest one is on the wire or not, and its attempt fails or not.
+#[test]
+fn the_newest_frames_stay_when_the_others_are_dropped() {
+    for answers in ANSWERS {
+        for attempt in [None, Some(false), Some(true)] {
+            let mut node = node(answers);
+            assert!([A, B, C].iter().all(|id| node.try_send(*id)), "room");
+            if attempt.is_some() {
+                node.can.start();
+            }
+            node.change(|hold, fifo| hold.drop_all_but(fifo, 3));
+            assert!(node.can.taken_back.is_empty(), "all of them stay");
+            node.change(|hold, fifo| hold.drop_all_but(fifo, 1));
+            node.go_on();
+            let on_wire = usize::from(attempt.is_some());
+            assert_eq!(node.state().waiting, 1 + on_wire, "{attempt:?}");
+            // again, before the attempt ended
+            node.change(|hold, fifo| hold.drop_all_but(fifo, 1));
+            if let Some(is_acknowledged) = attempt {
+                node.can.end(is_acknowledged);
+            }
+            node.on_change();
+            assert_eq!(node.state().waiting, 1, "{attempt:?}");
+            assert!(node.try_send(id(2, 4)), "room");
+            node.send_all();
+            let sent: &[u32] = match attempt {
+                Some(true) => &[A, C, id(2, 4)],
+                _ => &[C, id(2, 4)],
+            };
+            assert_eq!(node.can.sent, sent, "{answers:?} {attempt:?}");
+            assert_eq!(node.state().waiting, 0);
+        }
+    }
+}
+
+#[test]
+fn the_newest_held_frames_stay_beside_a_slot_and_a_stop() {
+    let mut node = node(ANSWERS[0]);
+    assert!([A, B, C].iter().all(|id| node.try_send(*id)), "room");
+    node.hold();
+    node.send_slot();
+    assert!(node.send_stop(), "kept");
+    node.change(|hold, fifo| hold.drop_all_but(fifo, 2));
+    node.go_on();
+    assert_eq!(node.state().waiting, 2);
+    node.send_all();
+    node.release();
+    node.send_all();
+    assert!(node.can.sent.contains(&id(7, 0)), "the stop went out");
+    assert!(node.can.sent.contains(&id(6, 0)), "and the slot");
+    let ordinary = node.can.sent.iter().filter(|id| **id >= A);
+    assert_eq!(ordinary.copied().collect::<Vec<_>>(), [B, C]);
+}
+
+/// Which of the frames it was is not known any more, so it is taken for the newest one.
+#[test]
+fn a_frame_dropped_before_counts_among_the_newest() {
+    for (newest, sent) in [(1, &[][..]), (2, &[C][..])] {
+        let mut node = node(ANSWERS[0]);
+        assert!([A, B, C].iter().all(|id| node.try_send(*id)), "room");
+        node.hold();
+        while node.change(|hold, fifo| hold.drop_held(fifo, |frame| frame.id == B)) {}
+        assert_eq!(node.state().waiting, 3, "it wasn't sent");
+        node.change(|hold, fifo| hold.drop_all_but(fifo, newest));
+        assert_eq!(node.state().waiting, newest);
+        let is_empty = sent.is_empty();
+        assert_eq!(
+            node.change(|hold, fifo| hold.has_only_dropped(fifo)),
+            is_empty
+        );
+        node.release();
+        node.send_all();
+        assert_eq!(node.can.sent, sent);
+        assert_eq!(node.state().waiting, usize::from(is_empty));
+    }
+}
+
 #[test]
 fn the_configuration_mode_repeats_no_sent_frame_and_keeps_the_stop() {
     let mut node = node(ANSWERS[0]);

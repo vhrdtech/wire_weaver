@@ -197,6 +197,13 @@ impl CanQueue for Driver {
         }
     }
 
+    fn cancel_all_but(&mut self, newest: usize) -> bool {
+        if !self.keeps_stale {
+            self.node.abort_all_but(newest);
+        }
+        true
+    }
+
     fn wake_on_change(&mut self, waker: &Waker) {
         self.node.wake_on_change(waker);
     }

@@ -394,6 +394,14 @@ impl Node {
             .change(|medium, _| medium.node(key).abort_pending())
     }
 
+    /// [Self::abort_pending] for the oldest frames: the `newest` ones stay, in their order.
+    pub fn abort_all_but(&self, newest: usize) -> usize {
+        let key = self.attached.key;
+        self.attached
+            .shared
+            .change(|medium, _| medium.node(key).abort_all_but(newest))
+    }
+
     /// Frames queued and not finished yet, with the one on the wire.
     pub fn waiting(&self) -> usize {
         self.with(|controller| controller.pending())

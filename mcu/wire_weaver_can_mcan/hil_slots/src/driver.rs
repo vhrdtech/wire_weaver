@@ -540,6 +540,10 @@ impl<T: CanQueue> CanQueue for Watched<T> {
         self.half.cancel_waiting();
     }
 
+    fn cancel_all_but(&mut self, newest: usize) -> bool {
+        self.half.cancel_all_but(newest)
+    }
+
     fn wake_on_change(&mut self, waker: &Waker) {
         self.half.wake_on_change(waker);
     }

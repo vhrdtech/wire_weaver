@@ -64,6 +64,38 @@ async fn a_stale_frame_is_never_delivered() {
     .await;
 }
 
+/// Bus 1 is cut. Bus 0 sends the first frame and leaves, so only bus 1 has the later ones, and sends them when it is back.
+#[tokio::test(start_paused = true)]
+async fn the_frames_that_no_bus_sent_stay() {
+    run(async {
+        for (cut, taken) in [(1, 0), (5, 1), (40, 1)] {
+            let world = World::classic(2);
+            let setup = Setup {
+                tx_queue: 8,
+                ..Setup::default()
+            };
+            let [node, host] = [1, 2].map(|id| Station::new(&world, id, setup));
+            node.nodes[1].set_connected(false);
+            for n in 0..6 {
+                node.say(n);
+            }
+            // the first frame is over, and the second one is on the wire
+            world.sleep(us(200)).await;
+            node.nodes[0].force_bus_off();
+            world.sleep(ms(cut)).await;
+            assert_eq!(node.nodes[1].waiting(), 6 - taken, "{cut} ms");
+            assert_eq!(node.health()[1].tx.cancelled, taken as u32);
+            node.nodes[1].set_connected(true);
+            world.settle().await;
+            assert_eq!(host.heard(&node), [0, 1, 2, 3, 4, 5], "{cut} ms");
+            assert_eq!(host.link.get(), (0, 0));
+            assert_eq!(node.failed.get(), 0);
+            assert!(node.health()[1].tx.works);
+        }
+    })
+    .await;
+}
+
 /// Bus 1 is stuck for any time around the window: what waits there comes in time as a copy, or not at all.
 #[tokio::test(start_paused = true)]
 async fn a_bus_stuck_for_any_time_repeats_nothing() {

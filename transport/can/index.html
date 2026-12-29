@@ -9083,6 +9083,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#one-frame-for-each-critical-section" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        One frame for each critical section
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -16133,6 +16144,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#one-frame-for-each-critical-section" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        One frame for each critical section
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -17432,7 +17454,8 @@ schedule gives and how to use one; this section is about the driver.</p>
 <li><strong>Prepare.</strong> Shortly before its slot, the node writes the slot's frame into the controller, which doesn't send it yet.</li>
 <li><strong>Start.</strong> At the slot, the node only tells the controller to send that frame, on several buses one controller after
    the other. When a stop took its place in between,
-   the frame is prepared again after the stop. When the controller doesn't have it at the slot, it is queued then.</li>
+   the frame is prepared again after the stop. When the controller doesn't have it at the slot, it is queued then.
+   A <a href="../time_triggered/#the-start-by-hardware">timer and <abbr title="direct memory access">DMA</abbr></a> can do this step too.</li>
 <li><strong>Close.</strong> A slot's frame that still waits is cancelled and counted as dropped. The next cycle has a newer value.</li>
 <li><strong>Release.</strong> The kept frames return to the controller in their old order, with their old identifiers.</li>
 </ol>
@@ -17567,10 +17590,15 @@ read, because a new request clears the two registers.</p>
 <p>The number of frames a <code>Hold</code> can keep is a parameter. It is the depth of the controller's queue and at least 3 more, so
 that a stop, a slot and a sync can wait beside a full queue. That makes 6 frames for the 3 places of an STM32G0. A
 sync leaves the places of the other two free, and a slot that of the stop.</p>
-<p><strong>One frame for each critical section.</strong> Copying a <abbr title="Controller Area Network">CAN</abbr> <abbr title="flexible data rate, as in CAN FD">FD</abbr> frame to or from the controller takes longer than all the rest,
+<h3 id="one-frame-for-each-critical-section">One frame for each critical section<a class="headerlink" href="#one-frame-for-each-critical-section" title="Permanent link">&para;</a></h3>
+<p>Copying a <abbr title="Controller Area Network">CAN</abbr> <abbr title="flexible data rate, as in CAN FD">FD</abbr> frame to or from the controller takes longer than all the rest,
 and a stop has to wait for it. So the calls of a <code>Hold</code> only note what is to be done, and <code>Hold::go_on</code> moves at most one
 frame. The driver calls it after each of the others until it returns false, and masks interrupts for each call by itself.
 A stop that comes between two calls goes first. <code>CanHold::go_on</code> passes this on to the interrupt of the schedule.</p>
+<p>Other long work is split in the same way. A call takes the frames back that a stop has to pass, or takes them back for a
+value that is too old, or drops one such value. A driver that offers a new frame uses <code>Hold::try_send_step</code>: it returns
+<code>None</code> while old values are in the way, and <code>Hold::tidy_step</code> then removes them. Behind a <code>RedundantCan</code> the driver does
+that in <code>CanQueue::tries_again</code>.</p>
 <p>Between two such calls a frame that was taken back may still be in the controller. It counts as waiting, no other frame
 gets its place, and <code>Hold::go_on</code> reads it before any ordinary frame goes back. One that was sent after all is never read.</p>
 <p>A driver has to call <code>Hold::reset</code> each time the controller forgets its frames, before it is back on the bus. Before that
@@ -17914,7 +17942,7 @@ covers what the simulation leaves out:</p>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798490982">wire_weaver 0.28.0 · 538de72 · built 2026-12-28 20:49 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798558138">wire_weaver 0.28.1 · 458d7ff · built 2026-12-29 15:28 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

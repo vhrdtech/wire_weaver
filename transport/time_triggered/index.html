@@ -8815,6 +8815,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#the-start-by-hardware" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The start by hardware
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#several-buses" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -15418,6 +15429,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#the-start-by-hardware" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The start by hardware
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#several-buses" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -15788,6 +15810,91 @@ a period of 10 ms. A bus whose driver gives no timestamps keeps <code>start_ahea
 <p>The feature needs <code>SlotInterrupt::with_start</code> with a <code>wake_ahead</code> that is longer than the way into the interrupt and the
 offset together. On STM32, turn on the feature <code>slot-servo</code> of <code>wire_weaver_can_mcan</code>, and call <code>McanCan::with_timestamps</code>.
 A driver of your own implements <code>CanHold::take_slot_start</code> and sets <code>CanHold::STAMPS_SLOTS</code>.</p>
+<h2 id="the-start-by-hardware">The start by hardware<a class="headerlink" href="#the-start-by-hardware" title="Permanent link">&para;</a></h2>
+<p>With the interrupt, a frame starts late when a more urgent interrupt or a critical section of the firmware keeps the CPU at
+that moment. A timer and <abbr title="direct memory access">DMA</abbr> can start it instead. The match of the timer has the <abbr title="direct memory access">DMA</abbr> write the request of the prepared
+frame into the controller, whatever the CPU does then. Nothing changes on the bus: nodes with and without it share one.</p>
+<p>On the STM32G0B1 and the STM32H725, this is the default of <code>wire_weaver_can_mcan</code>: its feature <code>slot-timer</code> includes it.
+Each controller needs a channel of TIM3 beside the one of the interrupt, and a channel of DMA1. A firmware that needs them
+for something else leaves out <code>with_slot_dma</code>, and the interrupt starts its frames. With the feature <code>slot-interrupt</code> in
+place of <code>slot-timer</code>, the code for the <abbr title="direct memory access">DMA</abbr> is left out too:</p>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="c1">// in the AXI SRAM of the STM32H725, which is the RAM of its memory.x</span>
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="k">static</span><span class="w"> </span><span class="no">WORDS</span><span class="p">:</span><span class="w"> </span><span class="nc">SlotDmaWords</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">SlotDmaWords</span><span class="p">::</span><span class="nf">new</span><span class="p">();</span>
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">timer</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nc">McanSlotTimer</span><span class="p">::</span><span class="nf">new</span><span class="p">(</span><span class="n">parts</span><span class="p">.</span><span class="n">timer</span><span class="p">,</span><span class="w"> </span><span class="nc">Channel</span><span class="p">::</span><span class="nc">Ch1</span><span class="p">,</span><span class="w"> </span><span class="n">clock</span><span class="p">);</span>
+</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="kd">let</span><span class="w"> </span><span class="p">(</span><span class="n">first</span><span class="p">,</span><span class="w"> </span><span class="n">second</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">parts</span><span class="p">.</span><span class="n">dma</span><span class="p">;</span>
+</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="kd">let</span><span class="w"> </span><span class="n">first</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">timer</span><span class="p">.</span><span class="nf">slot_dma</span><span class="p">(</span><span class="nc">Channel</span><span class="p">::</span><span class="nc">Ch2</span><span class="p">,</span><span class="w"> </span><span class="n">first</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="no">WORDS</span><span class="p">);</span>
+</span></code></pre></div>
+<ul>
+<li><strong>Memory:</strong> the <abbr title="direct memory access">DMA</abbr> reads the request from <code>SlotDmaWords</code>. On the STM32H725, DMA1 doesn't reach the DTCM at
+  <code>0x2000_0000</code>. When the RAM of your firmware is there, put this <code>static</code> into the AXI <abbr title="static random-access memory">SRAM</abbr>. <code>slot_dma</code> checks the
+  address and panics when it is wrong. With the data cache on, call <code>slot_dma</code> before you turn the cache on.</li>
+<li><strong>Start offset:</strong> the driver knows the 2 µs from the match to the start of the frame, <code>CanHold::ARMED_AHEAD</code>. Set
+  <code>start_ahead</code> as without this feature, as it is for the frames that the interrupt starts. With <code>slot-servo</code>, each bus
+  has one offset for the hardware and one for the interrupt.</li>
+<li><strong>The controller</strong> gets the result with <code>McanCan::with_slot_dma</code>, before it is split.</li>
+<li><strong>The interrupt</strong> comes a few µs after the start and doesn't wait. It enters the frame among those of the controller and
+  counts it. A frame that the hardware started is never <code>late</code>.</li>
+<li><strong>Two slots close together:</strong> what became of the first frame is counted after the second one was prepared, when there is
+  no time for both before. A stop near them may then count as beside both. With a buffer for the stop, a frame can't be
+  armed before the one in front of it has ended. The driver does it at that moment by itself.</li>
+<li><strong>When the hardware didn't start the frame</strong>, the interrupt does so at once, and the time decides whether it was <code>late</code>.
+  This happens on a bus without such hardware, when the frame was prepared too late, or when something else needed the
+  queue of the controller.</li>
+<li><strong>A stop</strong> doesn't wait for the slot. It stops the <abbr title="direct memory access">DMA</abbr> first, and is queued in the same critical section. When the <abbr title="direct memory access">DMA</abbr> had
+  written just before, the stop goes out behind that frame. Otherwise the frame of the slot is prepared again after the
+  stop, and the hardware starts it if there is time left.</li>
+<li><strong>The end of a block, a bus-off and a change of the configuration</strong> stop the <abbr title="direct memory access">DMA</abbr> before anything else.</li>
+</ul>
+<p>A node that loses its node id between the preparation and the slot may still send that one frame, if the controller isn't
+reconfigured before. It counts as <code>sent</code>.</p>
+<p>In a loopback on both chips, 500 of 500 frames started 2 µs after the match, against 4 to 11 µs when the CPU starts them.</p>
+<p>Two boards then ran for a minute on two full buses, each with two slots in a cycle. The table has the share of the slots
+that started -1 to 4 µs after their time, on the worst slot of each bus. With the interrupt, the slots of the second bus
+started 10 to 30 µs late.</p>
+<table>
+<thead>
+<tr>
+<th>Board</th>
+<th>Bus</th>
+<th>Start by interrupt</th>
+<th>Start by hardware</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>STM32G0B1</td>
+<td>first</td>
+<td>95 %</td>
+<td>97 %</td>
+</tr>
+<tr>
+<td>STM32G0B1</td>
+<td>second</td>
+<td>none</td>
+<td>96 %</td>
+</tr>
+<tr>
+<td>STM32H725</td>
+<td>first</td>
+<td>98 %</td>
+<td>98 %</td>
+</tr>
+<tr>
+<td>STM32H725</td>
+<td>second</td>
+<td>none</td>
+<td>97 %</td>
+</tr>
+</tbody>
+</table>
+<p>In another run the first bus was shorted six times for 20 to 80 ms. No stop was lost, no frame was sent twice, and the
+slots of the first bus started by hardware again after each bus-off.</p>
+<p>The STM32G0B1 has little time to spare there. Its slots are 460 µs apart, and in a build with a trace, which takes more
+CPU time, the second one was 140 µs late on the second bus. In the firmware of this test the feature takes 8 to 10 <abbr title="kilobyte">KB</abbr>
+of flash and 0.2 <abbr title="kilobyte">KB</abbr> of RAM.</p>
+<p>A driver of your own implements <code>CanHold::arm_slot</code> and <code>CanHold::is_slot_started</code>, and sets <code>CanHold::ARMS_SLOTS</code>. With
+<code>ww_device::can::hold::Hold</code> it implements <code>arm</code>, <code>armed_started</code> and <code>call_off</code> of <code>TakeBack</code>. <code>arm</code> answers
+<code>Arming::Later</code> when another frame is in the way.</p>
 <h2 id="several-buses">Several buses<a class="headerlink" href="#several-buses" title="Permanent link">&para;</a></h2>
 <p>A node on <a href="../redundant_can/">redundant buses</a> sends each slot on every bus. It makes its <code>RedundantCan</code> with
 <code>with_slots</code>, and <code>&amp;RedundantCan</code> is the hold of the timer interrupt. A broken bus drops the slot's frame at the end of
@@ -15822,51 +15929,51 @@ still waits in the controller by then goes out during the hold.</p>
 <p><code>Schedule::stats</code> counts the frames sent, those that started late, the slots without a new value, and the slots that were
 skipped. A slot is skipped when the interrupt comes after the end of the block.</p>
 <p>A node shows its schedule to a host when its API mounts <code>ww_chorus_api::SlotSchedule</code>:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="cp">#[ww_trait]</span>
-</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="nc">SlotSchedule</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">    </span><span class="sd">/// The hash of the node&#39;s schedule table: equal on two nodes that send by the same one.</span>
-</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">    </span><span class="fm">property!</span><span class="p">(</span><span class="n">ro</span><span class="w"> </span><span class="n">hash</span><span class="p">:</span><span class="w"> </span><span class="nc">ScheduleHash</span><span class="p">);</span>
-</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>
-</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="w">    </span><span class="sd">/// Whether the node sends in its slots at the moment, or why it doesn&#39;t.</span>
-</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="w">    </span><span class="fm">property!</span><span class="p">(</span><span class="n">ro</span><span class="w"> </span><span class="n">sending</span><span class="p">:</span><span class="w"> </span><span class="nc">Sending</span><span class="p">);</span>
-</span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a>
-</span><span id="__span-3-9"><a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="w">    </span><span class="sd">/// What became of each of the node&#39;s own slots since it started, the first one of a cycle first. The counts wrap:</span>
-</span><span id="__span-3-10"><a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="w">    </span><span class="sd">/// a reader takes differences.</span>
-</span><span id="__span-3-11"><a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a><span class="w">    </span><span class="fm">property!</span><span class="p">(</span><span class="n">ro</span><span class="w"> </span><span class="n">slots</span><span class="p">[]:</span><span class="w"> </span><span class="nc">SlotReport</span><span class="p">);</span>
-</span><span id="__span-3-12"><a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a><span class="p">}</span>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="cp">#[ww_trait]</span>
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="k">pub</span><span class="w"> </span><span class="k">trait</span><span class="w"> </span><span class="nc">SlotSchedule</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">    </span><span class="sd">/// The hash of the node&#39;s schedule table: equal on two nodes that send by the same one.</span>
+</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="w">    </span><span class="fm">property!</span><span class="p">(</span><span class="n">ro</span><span class="w"> </span><span class="n">hash</span><span class="p">:</span><span class="w"> </span><span class="nc">ScheduleHash</span><span class="p">);</span>
+</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a>
+</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="w">    </span><span class="sd">/// Whether the node sends in its slots at the moment, or why it doesn&#39;t.</span>
+</span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="w">    </span><span class="fm">property!</span><span class="p">(</span><span class="n">ro</span><span class="w"> </span><span class="n">sending</span><span class="p">:</span><span class="w"> </span><span class="nc">Sending</span><span class="p">);</span>
+</span><span id="__span-4-8"><a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a>
+</span><span id="__span-4-9"><a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="w">    </span><span class="sd">/// What became of each of the node&#39;s own slots since it started, the first one of a cycle first. The counts wrap:</span>
+</span><span id="__span-4-10"><a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a><span class="w">    </span><span class="sd">/// a reader takes differences.</span>
+</span><span id="__span-4-11"><a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a><span class="w">    </span><span class="fm">property!</span><span class="p">(</span><span class="n">ro</span><span class="w"> </span><span class="n">slots</span><span class="p">[]:</span><span class="w"> </span><span class="nc">SlotReport</span><span class="p">);</span>
+</span><span id="__span-4-12"><a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a><span class="p">}</span>
 </span></code></pre></div>
 <p>The handlers return what the schedule holds. These are the ones of a test node of the command:</p>
-<div class="language-rust highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="k">impl</span><span class="w"> </span><span class="nc">Live</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">    </span><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">get_schedule_hash</span><span class="p">(</span>
-</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">        </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">,</span>
-</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="w">        </span><span class="n">_cx</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="nc">Context</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="p">,</span><span class="w"> </span><span class="k">impl</span><span class="w"> </span><span class="nc">EventOut</span><span class="o">&gt;</span><span class="p">,</span>
-</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w">    </span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">GetResult</span><span class="o">&lt;</span><span class="nc">ScheduleHash</span><span class="p">,</span><span class="w"> </span><span class="nc">CommonError</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="w">        </span><span class="nc">Value</span><span class="p">(</span><span class="n">ww_chorus</span><span class="p">::</span><span class="n">schedule</span><span class="p">::</span><span class="nf">hash</span><span class="p">(</span><span class="bp">self</span><span class="p">.</span><span class="mf">0.</span><span class="nf">table</span><span class="p">()))</span>
-</span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="w">    </span><span class="p">}</span>
-</span><span id="__span-4-8"><a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a>
-</span><span id="__span-4-9"><a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="w">    </span><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">get_schedule_sending</span><span class="p">(</span>
-</span><span id="__span-4-10"><a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a><span class="w">        </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">,</span>
-</span><span id="__span-4-11"><a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a><span class="w">        </span><span class="n">_cx</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="nc">Context</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="p">,</span><span class="w"> </span><span class="k">impl</span><span class="w"> </span><span class="nc">EventOut</span><span class="o">&gt;</span><span class="p">,</span>
-</span><span id="__span-4-12"><a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a><span class="w">    </span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">GetResult</span><span class="o">&lt;</span><span class="nc">Sending</span><span class="p">,</span><span class="w"> </span><span class="nc">CommonError</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-4-13"><a id="__codelineno-4-13" name="__codelineno-4-13" href="#__codelineno-4-13"></a><span class="w">        </span><span class="nc">Value</span><span class="p">(</span><span class="bp">self</span><span class="p">.</span><span class="mf">0.</span><span class="nf">sending</span><span class="p">().</span><span class="nf">into</span><span class="p">())</span>
-</span><span id="__span-4-14"><a id="__codelineno-4-14" name="__codelineno-4-14" href="#__codelineno-4-14"></a><span class="w">    </span><span class="p">}</span>
-</span><span id="__span-4-15"><a id="__codelineno-4-15" name="__codelineno-4-15" href="#__codelineno-4-15"></a>
-</span><span id="__span-4-16"><a id="__codelineno-4-16" name="__codelineno-4-16" href="#__codelineno-4-16"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">valid_indices_root_schedule_slots</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">ValidIndices</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-4-17"><a id="__codelineno-4-17" name="__codelineno-4-17" href="#__codelineno-4-17"></a><span class="w">        </span><span class="nc">ValidIndices</span><span class="p">::</span><span class="nf">range_u32</span><span class="p">(</span><span class="mi">0</span><span class="o">..</span><span class="bp">self</span><span class="p">.</span><span class="mf">0.</span><span class="nf">own_slots</span><span class="p">()</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="kt">u32</span><span class="p">)</span>
-</span><span id="__span-4-18"><a id="__codelineno-4-18" name="__codelineno-4-18" href="#__codelineno-4-18"></a><span class="w">    </span><span class="p">}</span>
-</span><span id="__span-4-19"><a id="__codelineno-4-19" name="__codelineno-4-19" href="#__codelineno-4-19"></a>
-</span><span id="__span-4-20"><a id="__codelineno-4-20" name="__codelineno-4-20" href="#__codelineno-4-20"></a><span class="w">    </span><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">get_schedule_slots</span><span class="p">(</span>
-</span><span id="__span-4-21"><a id="__codelineno-4-21" name="__codelineno-4-21" href="#__codelineno-4-21"></a><span class="w">        </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">,</span>
-</span><span id="__span-4-22"><a id="__codelineno-4-22" name="__codelineno-4-22" href="#__codelineno-4-22"></a><span class="w">        </span><span class="n">_cx</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="nc">Context</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="p">,</span><span class="w"> </span><span class="k">impl</span><span class="w"> </span><span class="nc">EventOut</span><span class="o">&gt;</span><span class="p">,</span>
-</span><span id="__span-4-23"><a id="__codelineno-4-23" name="__codelineno-4-23" href="#__codelineno-4-23"></a><span class="w">        </span><span class="n">index_chain</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="n">ww_client_server</span><span class="p">::</span><span class="nc">ResourceIndex</span><span class="p">;</span><span class="w"> </span><span class="mi">1</span><span class="p">],</span>
-</span><span id="__span-4-24"><a id="__codelineno-4-24" name="__codelineno-4-24" href="#__codelineno-4-24"></a><span class="w">    </span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">GetResult</span><span class="o">&lt;</span><span class="nc">SlotReport</span><span class="p">,</span><span class="w"> </span><span class="nc">CommonError</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-4-25"><a id="__codelineno-4-25" name="__codelineno-4-25" href="#__codelineno-4-25"></a><span class="w">        </span><span class="k">match</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="mf">0.</span><span class="nf">slot_stats</span><span class="p">(</span><span class="n">index_chain</span><span class="p">[</span><span class="mi">0</span><span class="p">].</span><span class="nf">get</span><span class="p">().</span><span class="mi">0</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="kt">usize</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-4-26"><a id="__codelineno-4-26" name="__codelineno-4-26" href="#__codelineno-4-26"></a><span class="w">            </span><span class="nb">Some</span><span class="p">(</span><span class="n">own</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="nc">Value</span><span class="p">(</span><span class="n">own</span><span class="p">.</span><span class="nf">into</span><span class="p">()),</span>
-</span><span id="__span-4-27"><a id="__codelineno-4-27" name="__codelineno-4-27" href="#__codelineno-4-27"></a><span class="w">            </span><span class="c1">// the node lost the slot since the client asked for the indices</span>
-</span><span id="__span-4-28"><a id="__codelineno-4-28" name="__codelineno-4-28" href="#__codelineno-4-28"></a><span class="w">            </span><span class="nb">None</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="nc">GetResult</span><span class="p">::</span><span class="nc">Unimplemented</span><span class="p">,</span>
-</span><span id="__span-4-29"><a id="__codelineno-4-29" name="__codelineno-4-29" href="#__codelineno-4-29"></a><span class="w">        </span><span class="p">}</span>
-</span><span id="__span-4-30"><a id="__codelineno-4-30" name="__codelineno-4-30" href="#__codelineno-4-30"></a><span class="w">    </span><span class="p">}</span>
-</span><span id="__span-4-31"><a id="__codelineno-4-31" name="__codelineno-4-31" href="#__codelineno-4-31"></a><span class="p">}</span>
+<div class="language-rust highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="k">impl</span><span class="w"> </span><span class="nc">Live</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">    </span><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">get_schedule_hash</span><span class="p">(</span>
+</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">        </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">,</span>
+</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="w">        </span><span class="n">_cx</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="nc">Context</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="p">,</span><span class="w"> </span><span class="k">impl</span><span class="w"> </span><span class="nc">EventOut</span><span class="o">&gt;</span><span class="p">,</span>
+</span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="w">    </span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">GetResult</span><span class="o">&lt;</span><span class="nc">ScheduleHash</span><span class="p">,</span><span class="w"> </span><span class="nc">CommonError</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-5-6"><a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="w">        </span><span class="nc">Value</span><span class="p">(</span><span class="n">ww_chorus</span><span class="p">::</span><span class="n">schedule</span><span class="p">::</span><span class="nf">hash</span><span class="p">(</span><span class="bp">self</span><span class="p">.</span><span class="mf">0.</span><span class="nf">table</span><span class="p">()))</span>
+</span><span id="__span-5-7"><a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="w">    </span><span class="p">}</span>
+</span><span id="__span-5-8"><a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a>
+</span><span id="__span-5-9"><a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a><span class="w">    </span><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">get_schedule_sending</span><span class="p">(</span>
+</span><span id="__span-5-10"><a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a><span class="w">        </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">,</span>
+</span><span id="__span-5-11"><a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a><span class="w">        </span><span class="n">_cx</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="nc">Context</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="p">,</span><span class="w"> </span><span class="k">impl</span><span class="w"> </span><span class="nc">EventOut</span><span class="o">&gt;</span><span class="p">,</span>
+</span><span id="__span-5-12"><a id="__codelineno-5-12" name="__codelineno-5-12" href="#__codelineno-5-12"></a><span class="w">    </span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">GetResult</span><span class="o">&lt;</span><span class="nc">Sending</span><span class="p">,</span><span class="w"> </span><span class="nc">CommonError</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-5-13"><a id="__codelineno-5-13" name="__codelineno-5-13" href="#__codelineno-5-13"></a><span class="w">        </span><span class="nc">Value</span><span class="p">(</span><span class="bp">self</span><span class="p">.</span><span class="mf">0.</span><span class="nf">sending</span><span class="p">().</span><span class="nf">into</span><span class="p">())</span>
+</span><span id="__span-5-14"><a id="__codelineno-5-14" name="__codelineno-5-14" href="#__codelineno-5-14"></a><span class="w">    </span><span class="p">}</span>
+</span><span id="__span-5-15"><a id="__codelineno-5-15" name="__codelineno-5-15" href="#__codelineno-5-15"></a>
+</span><span id="__span-5-16"><a id="__codelineno-5-16" name="__codelineno-5-16" href="#__codelineno-5-16"></a><span class="w">    </span><span class="k">fn</span><span class="w"> </span><span class="nf">valid_indices_root_schedule_slots</span><span class="p">(</span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">ValidIndices</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-5-17"><a id="__codelineno-5-17" name="__codelineno-5-17" href="#__codelineno-5-17"></a><span class="w">        </span><span class="nc">ValidIndices</span><span class="p">::</span><span class="nf">range_u32</span><span class="p">(</span><span class="mi">0</span><span class="o">..</span><span class="bp">self</span><span class="p">.</span><span class="mf">0.</span><span class="nf">own_slots</span><span class="p">()</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="kt">u32</span><span class="p">)</span>
+</span><span id="__span-5-18"><a id="__codelineno-5-18" name="__codelineno-5-18" href="#__codelineno-5-18"></a><span class="w">    </span><span class="p">}</span>
+</span><span id="__span-5-19"><a id="__codelineno-5-19" name="__codelineno-5-19" href="#__codelineno-5-19"></a>
+</span><span id="__span-5-20"><a id="__codelineno-5-20" name="__codelineno-5-20" href="#__codelineno-5-20"></a><span class="w">    </span><span class="k">async</span><span class="w"> </span><span class="k">fn</span><span class="w"> </span><span class="nf">get_schedule_slots</span><span class="p">(</span>
+</span><span id="__span-5-21"><a id="__codelineno-5-21" name="__codelineno-5-21" href="#__codelineno-5-21"></a><span class="w">        </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="bp">self</span><span class="p">,</span>
+</span><span id="__span-5-22"><a id="__codelineno-5-22" name="__codelineno-5-22" href="#__codelineno-5-22"></a><span class="w">        </span><span class="n">_cx</span><span class="p">:</span><span class="w"> </span><span class="o">&amp;</span><span class="k">mut</span><span class="w"> </span><span class="nc">Context</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="p">,</span><span class="w"> </span><span class="k">impl</span><span class="w"> </span><span class="nc">EventOut</span><span class="o">&gt;</span><span class="p">,</span>
+</span><span id="__span-5-23"><a id="__codelineno-5-23" name="__codelineno-5-23" href="#__codelineno-5-23"></a><span class="w">        </span><span class="n">index_chain</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="n">ww_client_server</span><span class="p">::</span><span class="nc">ResourceIndex</span><span class="p">;</span><span class="w"> </span><span class="mi">1</span><span class="p">],</span>
+</span><span id="__span-5-24"><a id="__codelineno-5-24" name="__codelineno-5-24" href="#__codelineno-5-24"></a><span class="w">    </span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">GetResult</span><span class="o">&lt;</span><span class="nc">SlotReport</span><span class="p">,</span><span class="w"> </span><span class="nc">CommonError</span><span class="o">&lt;&#39;</span><span class="nb">_</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-5-25"><a id="__codelineno-5-25" name="__codelineno-5-25" href="#__codelineno-5-25"></a><span class="w">        </span><span class="k">match</span><span class="w"> </span><span class="bp">self</span><span class="p">.</span><span class="mf">0.</span><span class="nf">slot_stats</span><span class="p">(</span><span class="n">index_chain</span><span class="p">[</span><span class="mi">0</span><span class="p">].</span><span class="nf">get</span><span class="p">().</span><span class="mi">0</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="kt">usize</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-5-26"><a id="__codelineno-5-26" name="__codelineno-5-26" href="#__codelineno-5-26"></a><span class="w">            </span><span class="nb">Some</span><span class="p">(</span><span class="n">own</span><span class="p">)</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="nc">Value</span><span class="p">(</span><span class="n">own</span><span class="p">.</span><span class="nf">into</span><span class="p">()),</span>
+</span><span id="__span-5-27"><a id="__codelineno-5-27" name="__codelineno-5-27" href="#__codelineno-5-27"></a><span class="w">            </span><span class="c1">// the node lost the slot since the client asked for the indices</span>
+</span><span id="__span-5-28"><a id="__codelineno-5-28" name="__codelineno-5-28" href="#__codelineno-5-28"></a><span class="w">            </span><span class="nb">None</span><span class="w"> </span><span class="o">=&gt;</span><span class="w"> </span><span class="nc">GetResult</span><span class="p">::</span><span class="nc">Unimplemented</span><span class="p">,</span>
+</span><span id="__span-5-29"><a id="__codelineno-5-29" name="__codelineno-5-29" href="#__codelineno-5-29"></a><span class="w">        </span><span class="p">}</span>
+</span><span id="__span-5-30"><a id="__codelineno-5-30" name="__codelineno-5-30" href="#__codelineno-5-30"></a><span class="w">    </span><span class="p">}</span>
+</span><span id="__span-5-31"><a id="__codelineno-5-31" name="__codelineno-5-31" href="#__codelineno-5-31"></a><span class="p">}</span>
 </span></code></pre></div>
 <p>A firmware that wants counts for each slot makes its schedule a <code>Schedule&lt;4, EachSlot&gt;</code> with <code>Schedule::new_counting</code>,
 and <code>Schedule::slot_stats</code> gives them. <code>ww bus schedule --can can0</code> shows them for every node:</p>
@@ -16119,7 +16226,7 @@ shorted five times for 30 to 80 ms: the second bus carried every slot of that ti
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798490982">wire_weaver 0.28.0 · 538de72 · built 2026-12-28 20:49 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798558138">wire_weaver 0.28.1 · 458d7ff · built 2026-12-29 15:28 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

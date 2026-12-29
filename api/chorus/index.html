@@ -16587,10 +16587,16 @@ default: such a node refuses every <code>At</code> and has no code for it. The t
 the Unix epoch. The nodes get the time from the bus itself, see
 <a href="../../transport/can/#the-time-of-the-bus">the time of the bus</a>, or from a host with a session.</p>
 <h3 id="filtering-in-the-can-controller">Filtering in the <abbr title="Controller Area Network">CAN</abbr> controller<a class="headerlink" href="#filtering-in-the-can-controller" title="Permanent link">&para;</a></h3>
-<p>A node on a busy bus should not wake for frames that are meant for others. <code>ww_link::can::CanFilter</code> gives the
-identifier and mask pairs for the controller's filters: <code>to_node(own)</code> for the node itself, and <code>MULTICAST</code> for the
-groups and all. On the STM32G0 and H7, <code>wire_weaver_can_mcan::set_filters</code> writes them.
-A node that gets another node id or bit rate while it runs writes them again in <code>McanCan::reconfigure</code>.</p>
+<p>A node on a busy bus should not wake for frames that are meant for others. <code>ww_device::can::CanFilters</code> makes the
+identifier and mask pairs for the controller's filters: <code>CanFilters::&lt;8&gt;::of_node(Some(own), groups)</code> takes the frames
+to the node itself, to all nodes and to its groups, where <code>groups</code> is <code>node.groups().map(|group| group.0)</code>. With more
+groups than the 8 filters have room for, it takes the frames of every group, and the node drops those it is not in.
+On the STM32G0 and H7, <code>wire_weaver_can_mcan::set_filters</code> writes them.
+A node that gets another node id, bit rate or group while it runs writes them again in <code>McanCan::reconfigure</code>.</p>
+<p>The filters also hide the counts of the frames they reject. A node drops a new frame as a repeat when its count equals the
+last one it heard from that sender at that priority, 64 hidden frames later, and then misses the value in it. Narrower
+filters hide more frames, so this happens more often than with <code>CanFilter::MULTICAST</code>, see
+<a href="../../transport/can/#lost-and-repeated-frames">Lost and repeated frames</a>.</p>
 <h3 id="what-it-costs">What it costs<a class="headerlink" href="#what-it-costs" title="Permanent link">&para;</a></h3>
 <p>The figures are of the joint board above, for a Cortex-M0+ in <abbr title="Quick Emulator">QEMU</abbr>, with <abbr title="Controller Area Network">CAN</abbr> frames passed in memory. They count
 instructions, not cycles, from the first received frame until the reply is queued. <code>just chorus-budget</code> measures
@@ -16943,7 +16949,7 @@ message with its nodes, role, item and values. The <code>ww_chorus_decode</code>
       Zensical
     </a>
   
-  <div class="book-stamp" data-built="1798490982">wire_weaver 0.28.0 · 538de72 · built 2026-12-28 20:49 UTC (<span class="book-stamp-age">just built</span>)</div>
+  <div class="book-stamp" data-built="1798558138">wire_weaver 0.28.1 · 458d7ff · built 2026-12-29 15:28 UTC (<span class="book-stamp-age">just built</span>)</div>
 </div>
       
         

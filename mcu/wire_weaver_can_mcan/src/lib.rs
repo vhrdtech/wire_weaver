@@ -205,7 +205,7 @@ pub fn on_interrupt(instance: FdCanInstance, line: InterruptLine) {
     let has_changed = true;
     #[cfg(feature = "redundant")]
     redundant::on_change(instance);
-    received::read_frames(instance);
+    read_all_frames(instance);
     stamps::read_events(instance);
     let wakers = wakers(instance);
     // a received frame makes no room, and a sender that is woken tries again, which takes long on an STM32G0
@@ -214,6 +214,17 @@ pub fn on_interrupt(instance: FdCanInstance, line: InterruptLine) {
         wakers.idle.wake();
     }
     wakers.rx.wake();
+}
+
+/// Takes the received frames out of `instance`. On the STM32G0 also out of the other controller, whose interrupt waits
+/// for this one: its FIFO holds 3 frames, and the work for one controller can take longer than those need to come.
+fn read_all_frames(instance: FdCanInstance) {
+    received::read_frames(instance);
+    #[cfg(feature = "g0")]
+    match instance {
+        FdCanInstance::FdCan1 => received::read_frames(FdCanInstance::FdCan2),
+        FdCanInstance::FdCan2 => received::read_frames(FdCanInstance::FdCan1),
+    }
 }
 
 /// Where the controller is.

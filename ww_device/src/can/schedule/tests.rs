@@ -114,6 +114,8 @@ struct Controllers {
     moves: RefCell<Vec<u64>>,
     /// When the interrupt made room for received frames
     reads: RefCell<Vec<u64>>,
+    /// The received frames that wait in the controllers
+    received: Cell<u32>,
     /// When a frame was prepared, with the first byte of its value
     prepared: RefCell<Vec<(u64, u8)>>,
     /// Starts the frames of slots, if there is any
@@ -187,8 +189,11 @@ impl CanHold for Can {
     const ARMS_SLOTS: bool = true;
     const READS_RECEIVED: bool = true;
 
-    fn read_received(&mut self) {
+    fn read_received(&mut self) -> bool {
         self.controllers.reads.borrow_mut().push(self.now.get());
+        let left = self.controllers.received.get().checked_sub(1);
+        self.controllers.received.set(left.unwrap_or_default());
+        left.is_some()
     }
 
     #[cfg(feature = "slot-servo")]
@@ -383,6 +388,7 @@ impl<K: SlotCounting> Rig<K> {
             left: Cell::new(0),
             moves: RefCell::default(),
             reads: RefCell::default(),
+            received: Cell::default(),
             prepared: RefCell::default(),
             hardware: armed::Hardware::default(),
             #[cfg(feature = "slot-servo")]
@@ -506,6 +512,38 @@ fn received_frames_are_read_between_the_steps() {
     assert!(near(EVERY), "after the hold: {reads:?}");
     let close = EVERY + u64::from(TABLE.close.get());
     assert!(near(close), "after the release: {reads:?}");
+}
+
+#[test]
+fn every_received_frame_that_waits_is_read() {
+    let mut rig = Rig::with_time();
+    rig.angle.set(0x0101, at(0));
+    rig.run(EVERY - 10, 0);
+    rig.controllers.received.set(3);
+    // the hold is the only step until then
+    rig.run(EVERY + 5, 0);
+    assert_eq!(rig.controllers.received.get(), 0);
+}
+
+#[test]
+fn received_frames_are_read_before_and_after_the_counts_of_a_slot() {
+    let mut rig = Rig::of(Schedule::<2, EachSlot<BUSES>>::new_counting);
+    rig.steer(0, 0);
+    rig.kept.set(0x0202, at(0));
+    let slot = EVERY + starts()[1];
+    rig.run(slot - 5, 0);
+    rig.controllers.looks.set(20);
+    rig.controllers.reads.take();
+    rig.run(slot + 5, 0);
+    let end = rig.now.get();
+    assert!(end >= slot + 20 * BUSES as u64, "the counts took no time");
+    let reads = rig.controllers.reads.take();
+    // the counts are the only thing that takes time here, so the first ones were before them
+    assert!(
+        reads.contains(&slot),
+        "before the counts: {reads:?}, slot at {slot}"
+    );
+    assert_eq!(reads.last(), Some(&end), "after the counts, slot at {slot}");
 }
 
 #[test]

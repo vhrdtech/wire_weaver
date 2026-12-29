@@ -4,6 +4,7 @@
 
 ### Fixes
 
+- The interrupt of a `Schedule` reads every waiting received frame, also after its counts: controllers with room for 3 lose fewer (TR-51).
 - `RedundantCan` keeps the order when frames reach two buses' queues while it looks at them; it dropped one as late (TR-49).
 - `RedundantCan` keeps the frames that no bus sent when a bus leaves while the other one lags (TR-49).
 - `RedundantCan` delivers no frame twice that one bus sent right before its bus-off (TR-49).
@@ -13,6 +14,7 @@
 
 ### Breaking
 
+- `CanHold::read_received` tells whether there was a frame: a CAN driver returns it, a wrapper passes it on (TR-51).
 - `CanQueueState` has the field `is_error_passive`: a CAN driver fills it, or sets it to `None` (TR-49).
 - `CanQueueState` has the field `unsent_at_off`: a CAN driver fills it, or sets it to `None` (TR-49).
 - `can::hold::Hold` moves one frame for each call of `go_on`: call it until it says false (TR-51).

@@ -54,8 +54,11 @@ pub trait CanHold {
 
     /// Takes one received frame out of each controller, into the queue of the driver, where the server gets it from. The
     /// interrupt of a schedule holds up the one that does so otherwise, and a controller may have room for 3 frames only:
-    /// between its steps it calls this. The driver still wakes the server afterwards. By default nothing happens.
-    fn read_received(&mut self) {}
+    /// between its steps it calls this, until it says false: no controller had one. The driver still wakes the server
+    /// afterwards. By default there is none.
+    fn read_received(&mut self) -> bool {
+        false
+    }
 
     /// Moves at most one frame to or from a controller, with interrupts masked for that long only. False when nothing
     /// is left that can be done now. See [Hold::go_on](super::Hold::go_on). By default a step leaves nothing.
@@ -184,8 +187,10 @@ impl<T: CanHold, const BUSES: usize> CanHold for [T; BUSES] {
     const ARMED_AHEAD: Micros<u32> = T::ARMED_AHEAD;
     const READS_RECEIVED: bool = T::READS_RECEIVED;
 
-    fn read_received(&mut self) {
-        self.iter_mut().for_each(T::read_received);
+    fn read_received(&mut self) -> bool {
+        // each of them, so no `any`
+        self.iter_mut()
+            .fold(false, |has_read, can| can.read_received() || has_read)
     }
 
     #[cfg(feature = "slot-servo")]

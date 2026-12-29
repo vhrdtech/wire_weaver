@@ -75,6 +75,10 @@ const BACK_MAX: u64 = 1_000;
 /// comes first when it is due within that time.
 pub(super) const READ_TAKES: u64 = 50;
 
+/// The most received frames of each bus read in one go: those of a controller with room for 3, and one that came
+/// meanwhile.
+const READS_MAX: usize = 4;
+
 /// The most slots of a node.
 pub(super) const OWN_MAX: usize = 64;
 
@@ -340,6 +344,8 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
         }
         let wait = self.run(now).get();
         self.count_in_time(after(now, wait.into()));
+        // the counts take long
+        self.read_received();
         self.due = after(now, wait.min(T::WAIT_MAX.get()).into());
         // after the block nobody sends it any more
         let is_ahead = |next: &Next| (waits || next.is_armed::<C>()) && now < next.until;
@@ -504,13 +510,17 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
         if !C::READS_RECEIVED {
             return;
         }
-        if let Some(next) = self.next.filter(|next| !next.is_armed::<C>()) {
-            let takes = READ_TAKES * C::BUSES as u64;
-            if after(self.timer.now(), takes) >= next.wake {
+        for _ in 0..READS_MAX {
+            if let Some(next) = self.next.filter(|next| !next.is_armed::<C>()) {
+                let takes = READ_TAKES * C::BUSES as u64;
+                if after(self.timer.now(), takes) >= next.wake {
+                    return;
+                }
+            }
+            if !self.can.read_received() {
                 return;
             }
         }
-        self.can.read_received();
     }
 
     /// Drops the ordinary messages with values that wait, during a hold: the slots have newer ones.
@@ -723,6 +733,8 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
             return;
         };
         let from = self.timer.now().as_micros();
+        // none were read since the slot was prepared, and the counts take long
+        self.read_received();
         self.count(last.n, last.number, last.late, last.is_put_off);
         if last.is_put_off {
             self.servo.look(&mut self.can, self.start, self.schedule);

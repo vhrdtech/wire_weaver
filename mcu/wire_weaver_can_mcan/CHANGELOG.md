@@ -62,4 +62,5 @@
 
 ### Fixes
 
+- An STM32G0 loses fewer received frames: the CAN interrupt reads both controllers between the waiting frames it moves (TR-51).
 - The docs name interrupt levels that an STM32G0 has: P0, P4, P8, P12. With P1 to P3 a stop waited (TR-52).

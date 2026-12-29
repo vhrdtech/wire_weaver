@@ -874,6 +874,8 @@ impl<const FRAMES: usize, const LEN: usize, A: HoldAge, const STOP_BUFFER: bool>
         let is_more = self.step(can, |held, port| held.on_interrupt(port));
         if is_more == Some(true) {
             for _ in 0..Self::MOVES_MAX {
+                // moving all of them takes longer than a FIFO of 3 received frames needs to fill
+                crate::read_all_frames(can.instance);
                 if !self.step(can, |held, port| held.go_on_in_interrupt(port)) {
                     break;
                 }
@@ -1287,8 +1289,8 @@ impl<const FRAMES: usize, const LEN: usize, A: HoldAge, const STOP_BUFFER: bool>
         stamps::take_slot(self.can.instance)
     }
 
-    fn read_received(&mut self) {
-        crate::received::read_frame(self.can.instance);
+    fn read_received(&mut self) -> bool {
+        crate::received::read_frame(self.can.instance)
     }
 
     fn hold(&mut self) {

@@ -1225,8 +1225,10 @@ impl<M: InterruptMutex, T: CanQueue + CanHold, C: Clock, const BUSES: usize, P: 
     const ARMED_AHEAD: Micros<u32> = T::ARMED_AHEAD;
     const READS_RECEIVED: bool = T::READS_RECEIVED;
 
-    fn read_received(&mut self) {
-        self.on_each(T::read_received);
+    fn read_received(&mut self) -> bool {
+        let mut has_read = false;
+        self.on_each(|can| has_read |= can.read_received());
+        has_read
     }
 
     #[cfg(feature = "slot-servo")]

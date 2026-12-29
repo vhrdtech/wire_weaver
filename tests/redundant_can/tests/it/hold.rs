@@ -828,6 +828,36 @@ async fn a_stop_outlasts_a_bus_off_and_a_cancel() {
     .await;
 }
 
+/// The frames that the node holds and those in its controller, without the one that went out before.
+#[tokio::test(start_paused = true)]
+async fn a_bus_off_tells_how_many_frames_were_unsent() {
+    run(async {
+        for is_held in [false, true] {
+            for (after, unsent) in [(us(0), 3), (us(150), 2)] {
+                let mut rig = Rig::classic(NodeConfig {
+                    cancel_at_bus_off: true,
+                    ..NodeConfig::default()
+                });
+                rig.start(0..3).await;
+                rig.bus.sleep(after).await;
+                if is_held {
+                    rig.hold.hold();
+                }
+                // only the first frame had the time to go out
+                rig.node.force_bus_off();
+                let state = rig.hold.state();
+                assert_eq!(state.waiting, 0, "dropped");
+                assert_eq!(state.unsent_at_off, Some(unsent), "{after:?} {is_held}");
+                rig.hold.release();
+                rig.node.wait_error_state(ErrorState::Active).await;
+                assert!(rig.say(Priority::NORMAL, 3));
+                assert_eq!(rig.hold.state().unsent_at_off, None);
+            }
+        }
+    })
+    .await;
+}
+
 /// Different stops go out in their order. One that is given up doesn't, and the other frames still do.
 #[tokio::test(start_paused = true)]
 async fn stops_go_in_order_until_they_are_dropped() {

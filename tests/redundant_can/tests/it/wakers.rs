@@ -48,6 +48,7 @@ impl CanQueue for NoTx {
             waiting: 0,
             on_bus: true,
             times_off: 0,
+            unsent_at_off: None,
         }
     }
 

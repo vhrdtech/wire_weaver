@@ -4,12 +4,14 @@
 
 ### Fixes
 
+- `RedundantCan` delivers no frame twice that one bus sent right before its bus-off (TR-49).
 - A node on CAN loses no new frame whose count came round behind its filters (TR-57).
 - The interrupt of a `Schedule` gives way between the frames it takes back: a slot's value is set in time (TR-51).
 - `Hold` asks for no outcomes when none can be new; drivers can implement `TakeBack::has_outcomes` for it (TR-51).
 
 ### Breaking
 
+- `CanQueueState` has the field `unsent_at_off`: a CAN driver fills it, or sets it to `None` (TR-49).
 - `can::hold::Hold` moves one frame for each call of `go_on`: call it until it says false (TR-51).
 - `TakeBack::take_back` hands out no data: drivers implement `read`, `forget` and the `Taken` argument (TR-51).
 - `CanHold::drop_held` asks about one frame for each call: repeat it until it says false (TR-51).

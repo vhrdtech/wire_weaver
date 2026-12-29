@@ -275,6 +275,7 @@ impl<const BUSES: usize> Queues<BUSES> {
             waiting: 0,
             on_bus: true,
             times_off: 0,
+            unsent_at_off: None,
         };
         Queues {
             sender: CopySender::new(WINDOW),
@@ -400,6 +401,7 @@ fn a_bus_comes_back_beside_a_busy_one() {
         waiting: 0,
         on_bus: false,
         times_off: 1,
+        unsent_at_off: Some(3),
     };
     assert_eq!(queues.send(), [Offer::Queue, Offer::Skip]);
     queues.states[1].on_bus = true;
@@ -510,6 +512,7 @@ fn a_bus_that_is_back_overtakes_none_of_the_others() {
         waiting: 0,
         on_bus: false,
         times_off: 1,
+        unsent_at_off: Some(1),
     };
     assert_eq!(queues.send(), [Offer::Queue, Offer::Skip, Offer::Queue]);
     queues.states[B].on_bus = true;
@@ -868,8 +871,38 @@ fn a_frame_that_a_lost_bus_did_not_send_stays_on_the_other() {
         waiting: 0,
         on_bus: false,
         times_off: 1,
+        unsent_at_off: Some(1),
     };
     for _ in 0..40 {
         assert_eq!(queues.look(100), [false; 2], "it takes back both frames");
+    }
+}
+
+/// Bus A sends a frame and leaves the bus before the next look. Its copy on bus B would come after receivers forgot it.
+#[test]
+fn a_frame_sent_right_before_a_bus_off_counts_as_sent() {
+    // the count of the driver, how often the controller left the bus, and whether the copy is taken back
+    let cases = [
+        (Some(0), 1, true),
+        (Some(1), 1, false),
+        (None, 1, false),
+        // the count is that of the second time
+        (Some(0), 2, false),
+    ];
+    for (unsent_at_off, times_off, is_taken) in cases {
+        for on_bus in [false, true] {
+            let mut queues = Queues::<2>::new();
+            assert_eq!(queues.send(), [Offer::Queue; 2]);
+            queues.states[A] = CanQueueState {
+                waiting: 0,
+                on_bus,
+                times_off,
+                unsent_at_off,
+            };
+            assert_eq!(queues.look(100), [false; 2], "within the window");
+            let case = (unsent_at_off, times_off, on_bus);
+            assert_eq!(queues.look(2077), [false, is_taken], "{case:?}");
+            assert_eq!(queues.sender.health()[A].times_off, times_off);
+        }
     }
 }

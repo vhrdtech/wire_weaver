@@ -89,6 +89,8 @@ pub(crate) struct Watch {
     /// At the last look.
     on_bus: bool,
     times_off: u32,
+    /// See [CanQueueState::unsent_at_off]
+    unsent_at_off: Option<usize>,
     /// Woken once with the next change. The interrupt's other wakers belong to [McanRx] and `send`.
     waker: Option<Waker>,
 }
@@ -98,6 +100,7 @@ impl Watch {
         Self {
             on_bus: true,
             times_off: 0,
+            unsent_at_off: None,
             waker: None,
         }
     }
@@ -109,14 +112,18 @@ impl Watch {
     fn look<C: Controller>(&mut self, can: Option<&mut C>) -> bool {
         let was_on_bus = self.on_bus;
         self.on_bus = false;
+        let mut unsent = None;
         if let Some(can) = can {
             self.on_bus = can.is_on_bus();
             if !(was_on_bus && self.on_bus) {
+                // before the cancellation: a frame that went out has no request any more
+                unsent = Some(can.waiting());
                 can.cancel();
             }
         }
         if was_on_bus && !self.on_bus {
             self.times_off = self.times_off.wrapping_add(1);
+            self.unsent_at_off = unsent;
         }
         self.on_bus
     }
@@ -142,10 +149,15 @@ impl Watch {
         if !self.look(can.as_deref_mut()) {
             return Ok(false);
         }
-        match can {
-            Some(can) if !can.is_full() => queue(can),
-            Some(_) | None => Ok(false),
+        let Some(can) = can.filter(|can| !can.is_full()) else {
+            return Ok(false);
+        };
+        let queued = queue(can);
+        if queued == Ok(true) {
+            // the count was without this frame
+            self.unsent_at_off = None;
         }
+        queued
     }
 
     fn state<C: Controller>(&mut self, mut can: Option<&mut C>) -> CanQueueState {
@@ -153,6 +165,7 @@ impl Watch {
             on_bus: self.look(can.as_deref_mut()),
             waiting: can.map_or(0, |can| can.waiting()),
             times_off: self.times_off,
+            unsent_at_off: self.unsent_at_off,
         }
     }
 
@@ -333,6 +346,15 @@ mod tests {
             waiting,
             on_bus,
             times_off,
+            unsent_at_off: None,
+        }
+    }
+
+    /// Off the bus, which it left with `unsent` frames.
+    fn off(times_off: u32, unsent: usize) -> CanQueueState {
+        CanQueueState {
+            unsent_at_off: Some(unsent),
+            ..state(0, false, times_off)
         }
     }
 
@@ -362,7 +384,7 @@ mod tests {
         watch.on_change(Some(&mut can));
         assert!(can.frames.is_empty(), "dropped in the interrupt");
         assert!(!try_send(&mut watch, &mut can, 4), "off the bus");
-        assert_eq!(watch.state(Some(&mut can)), state(0, false, 1));
+        assert_eq!(watch.state(Some(&mut can)), off(1, 3));
 
         can.set_off(false);
         watch.on_change(Some(&mut can));
@@ -380,14 +402,34 @@ mod tests {
             can.set_off(is_off);
             watch.on_change(Some(&mut can));
         }
-        assert_eq!(watch.state(Some(&mut can)), state(0, true, 1));
+        let back = CanQueueState {
+            on_bus: true,
+            ..off(1, 0)
+        };
+        assert_eq!(watch.state(Some(&mut can)), back);
 
         // the caller sees it before the interrupt does
         assert!(try_send(&mut watch, &mut can, 0));
         can.set_off(true);
-        assert_eq!(watch.state(Some(&mut can)), state(0, false, 2));
+        assert_eq!(watch.state(Some(&mut can)), off(2, 1));
         watch.on_change(Some(&mut can));
-        assert_eq!(watch.state(Some(&mut can)), state(0, false, 2));
+        assert_eq!(watch.state(Some(&mut can)), off(2, 1));
+    }
+
+    /// The interrupt of the bus-off is the first one after the frame went out.
+    #[test]
+    fn a_frame_sent_right_before_the_bus_off_is_not_unsent() {
+        let (mut watch, mut can) = (Watch::new(), Fake::default());
+        for frame in 0..3 {
+            assert!(try_send(&mut watch, &mut can, frame));
+        }
+        can.is_sending = true;
+        can.finish(true);
+        can.is_sending = true;
+        can.set_off(true);
+        watch.on_change(Some(&mut can));
+        assert_eq!(can.sent, [0]);
+        assert_eq!(watch.state(Some(&mut can)), off(1, 2));
     }
 
     #[test]

@@ -1007,6 +1007,12 @@ pub struct CanQueueState {
     /// How often the controller left the bus since it was made (bus-off or stopped), wrapping. It tells of a bus-off
     /// that began and ended between two looks.
     pub times_off: u32,
+    /// How many of its frames were unsent when the controller last left the bus, counted as in `waiting` before the driver
+    /// dropped them. So what went out right before that counts as sent, although no look saw it.
+    ///
+    /// `None` when the driver doesn't know it, and once it queued a frame after that. Too many are fine, too few are not:
+    /// a frame would count as sent that no receiver got.
+    pub unsent_at_off: Option<usize>,
 }
 
 /// A frame's number among all that were sent, wrapping.
@@ -1115,20 +1121,42 @@ impl TxBus {
         self.stats.works = false;
     }
 
+    /// The controller left the bus since the last look, or is off it.
+    #[inline(never)]
+    fn left(&mut self, state: &CanQueueState, now: Instant, newest: Number, window: CopyWindow) {
+        let is_next = state.times_off == self.times_off.wrapping_add(1);
+        self.times_off = state.times_off;
+        self.stats.times_off = state.times_off;
+        if self.part == Part::Out {
+            return;
+        }
+        // after more than one bus-off, the count is that of the last one
+        if let Some(unsent) = state.unsent_at_off.filter(|_| is_next) {
+            self.count_sent(unsent, now, window);
+        }
+        self.leave(now, newest);
+    }
+
+    /// All but the last `unsent` frames went out since the last look, or before. Whether that is news.
+    #[inline(always)]
+    fn count_sent(&mut self, unsent: usize, now: Instant, window: CopyWindow) -> bool {
+        let sent = self.last.wrapping_sub(unsent as u32);
+        let is_new = sent != self.sent && reached(sent, self.sent);
+        if is_new {
+            self.sent = sent;
+            self.moved = now;
+            self.sample(self.looked, window);
+        }
+        is_new
+    }
+
     /// Notes what it sent since the last look.
     fn follow(&mut self, state: CanQueueState, now: Instant, window: CopyWindow) {
-        let before = self.looked;
-        self.looked = now;
-        if self.part != Part::Out {
-            let sent = self.last.wrapping_sub(state.waiting as u32);
-            if sent != self.sent && reached(sent, self.sent) {
-                self.sent = sent;
-                self.moved = now;
-                // also a trial that went out
-                self.stats.works |= state.waiting == 0;
-                self.sample(before, window);
-            }
+        if self.part != Part::Out && self.count_sent(state.waiting, now, window) {
+            // also a trial that went out
+            self.stats.works |= state.waiting == 0;
         }
+        self.looked = now;
         if state.waiting == 0 {
             self.moved = now;
         }
@@ -1238,14 +1266,8 @@ impl<const BUSES: usize> CopySender<BUSES> {
         let bus = &mut self.buses[bus];
         // another look may have come between the clock and this one
         let now = now.max(bus.looked);
-        if state.times_off != bus.times_off {
-            bus.stats.times_off = state.times_off;
-        }
         if state.times_off != bus.times_off || !state.on_bus {
-            bus.times_off = state.times_off;
-            if bus.part != Part::Out {
-                bus.leave(now, self.newest);
-            }
+            bus.left(&state, now, self.newest, self.window);
         }
         bus.follow(state, now, self.window);
     }

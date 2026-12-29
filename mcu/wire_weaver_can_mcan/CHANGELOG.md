@@ -13,6 +13,7 @@
 
 ### Changed
 
+- `McanRedundantTx` and `McanHeldTx` tell how many frames were unsent at a bus-off, `CanQueueState::unsent_at_off` (TR-49).
 - The hold reads the controller once in each step, and only the outcomes of ended frames: shorter interrupts (TR-51).
 - During a hold the CAN interrupt leaves waiting frames to the interrupt of the schedule, which gives way between them (TR-51).
 - `set_filters_with_stop`: filters for several groups share one stop filter, which also takes the stops to other groups (CBUS-24).

@@ -168,6 +168,8 @@ struct Held<
     /// At the last look
     is_on_bus: bool,
     times_off: u32,
+    /// See [CanQueueState::unsent_at_off]
+    unsent_at_off: Option<usize>,
     /// Woken once with the next change
     waker: Option<Waker>,
     /// When the receive half looks for a value that is too old
@@ -213,6 +215,7 @@ impl<R: Request, const FRAMES: usize, const LEN: usize, A: Age, const STOP_BUFFE
             stop_buffer: None,
             is_on_bus: true,
             times_off: 0,
+            unsent_at_off: None,
             waker: None,
             looks_at: None,
             looks_waker: None,
@@ -239,6 +242,9 @@ impl<R: Request, const FRAMES: usize, const LEN: usize, A: Age, const STOP_BUFFE
         self.is_on_bus = fifo.is_on_bus();
         if was_on_bus && !self.is_on_bus {
             self.times_off = self.times_off.wrapping_add(1);
+            // before they are dropped, and unknown when the firmware stopped the controller
+            let counts = self.drops_at_bus_off && fifo.can.is_some();
+            self.unsent_at_off = counts.then(|| self.hold.waiting(&mut fifo));
         }
         // also at the first look after it came back: a frame could have got in just as the controller stopped
         if self.drops_at_bus_off && !(was_on_bus && self.is_on_bus) {
@@ -369,6 +375,10 @@ impl<R: Request, const FRAMES: usize, const LEN: usize, A: Age, const STOP_BUFFE
             }
         });
         self.left = left;
+        if matches!(tried.0, Ok(Some(true))) {
+            // the count was without this frame
+            self.unsent_at_off = None;
+        }
         tried
     }
 
@@ -476,6 +486,7 @@ impl<R: Request, const FRAMES: usize, const LEN: usize, A: Age, const STOP_BUFFE
             waiting,
             on_bus: self.is_on_bus,
             times_off: self.times_off,
+            unsent_at_off: self.unsent_at_off,
         };
         (state, is_freed)
     }

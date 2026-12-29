@@ -160,6 +160,7 @@ mod redundant {
                 waiting: critical_section::with(|cs| self.sent.borrow(cs).get()) as usize,
                 on_bus: true,
                 times_off: 0,
+                unsent_at_off: None,
             }
         }
 

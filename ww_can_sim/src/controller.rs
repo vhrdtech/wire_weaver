@@ -70,6 +70,8 @@ pub(crate) struct Controller {
     pub(crate) cut: bool,
     /// Times it went bus-off, wrapping
     pub(crate) bus_offs: u32,
+    /// Frames that were in the mailboxes at the last bus-off, `None` once another one came after it
+    pub(crate) unsent_at_off: Option<usize>,
     pub(crate) returning: Option<Returning>,
     /// An error passive node waits a little after its own transmission before it starts the next
     pub(crate) suspended_until: Duration,
@@ -103,6 +105,7 @@ impl Controller {
             bus_off: false,
             cut: false,
             bus_offs: 0,
+            unsent_at_off: None,
             returning: None,
             suspended_until: Duration::ZERO,
             stats: Stats::default(),
@@ -165,6 +168,7 @@ impl Controller {
             order: self.requests,
         });
         self.requests += 1;
+        self.unsent_at_off = None;
         // the remedy for erratum 2.22.2 in ES0491, without which the controller may swap frames of the FIFO
         assert!(
             !self.has_stop() || self.pending() <= 2,
@@ -392,6 +396,7 @@ impl Controller {
         self.bus_off = true;
         self.bus_offs = self.bus_offs.wrapping_add(1);
         self.returning = None;
+        self.unsent_at_off = Some(self.pending());
         if self.config.cancel_at_bus_off {
             for index in 0..self.mailboxes.len() {
                 self.leave(index, Outcome::NotSent);

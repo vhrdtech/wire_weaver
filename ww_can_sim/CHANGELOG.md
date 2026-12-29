@@ -13,6 +13,7 @@
 
 ### Features
 
+- `Driver` and `HoldDriver` tell how many frames were unsent at a bus-off, `CanQueueState::unsent_at_off` (TR-49).
 - `HoldDriver::with_slot_hardware` and `start_armed`: a node whose hardware starts the frames of slots (TR-55).
 - Feature `slot-servo`: `HoldDriver` tells a schedule when its slots started on the wire (CBUS-23).
 - `HoldDriver` has `CanHold::request_slot` (CBUS-23).

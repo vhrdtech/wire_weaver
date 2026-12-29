@@ -71,6 +71,8 @@ struct State<A: Age> {
     drops_at_bus_off: bool,
     /// Bus-offs seen so far
     times_off: u32,
+    /// See [CanQueueState::unsent_at_off]
+    unsent_at_off: Option<usize>,
     #[cfg(feature = "slot-servo")]
     stamps: Stamps,
 }
@@ -355,6 +357,7 @@ impl<const STOP_BUFFER: bool> HoldDriver<STOP_BUFFER> {
             numbers: state.numbers.clone(),
             drops_at_bus_off: state.drops_at_bus_off,
             times_off: state.times_off,
+            unsent_at_off: state.unsent_at_off,
             #[cfg(feature = "slot-servo")]
             stamps: Stamps::default(),
         };
@@ -377,6 +380,7 @@ impl<const STOP_BUFFER: bool> HoldDriver<STOP_BUFFER> {
             numbers,
             drops_at_bus_off: config.cancel_at_bus_off,
             times_off: driver.node.bus_offs(),
+            unsent_at_off: None,
             #[cfg(feature = "slot-servo")]
             stamps: Stamps::default(),
         };
@@ -562,6 +566,7 @@ impl<const STOP_BUFFER: bool, A: Age> HoldDriver<STOP_BUFFER, A> {
             numbers,
             drops_at_bus_off,
             times_off,
+            unsent_at_off,
             ..
         } = &mut *state;
         let was_free = hold.is_free();
@@ -575,8 +580,13 @@ impl<const STOP_BUFFER: bool, A: Age> HoldDriver<STOP_BUFFER, A> {
         };
         let now_off = self.driver.node.bus_offs();
         if *times_off != now_off {
+            let is_next = now_off == times_off.wrapping_add(1);
             *times_off = now_off;
+            *unsent_at_off = None;
             if *drops_at_bus_off {
+                // the controller dropped its own at once, and those that are held are still here
+                let in_controller = self.driver.node.unsent_at_off().filter(|_| is_next);
+                *unsent_at_off = in_controller.map(|unsent| unsent + hold.waiting(can));
                 hold.drop_waiting(can);
             }
         }
@@ -603,6 +613,8 @@ impl<const STOP_BUFFER: bool, A: Age> HoldDriver<STOP_BUFFER, A> {
             }
         });
         if is_queued {
+            // the count was without this frame
+            self.lock().unsent_at_off = None;
             self.set_timer();
         }
         is_queued
@@ -869,10 +881,13 @@ impl<const STOP_BUFFER: bool, A: Age> CanQueue for HoldDriver<STOP_BUFFER, A> {
 
     /// The frames that are held wait too. A stop isn't counted.
     fn state(&mut self) -> CanQueueState {
+        // the step looks for a bus-off
+        let waiting = self.step(|hold, can, _| hold.waiting(can));
         CanQueueState {
-            waiting: self.step(|hold, can, _| hold.waiting(can)),
+            waiting,
             on_bus: self.driver.node.error_state() != ErrorState::BusOff,
             times_off: self.driver.node.bus_offs(),
+            unsent_at_off: self.lock().unsent_at_off,
         }
     }
 

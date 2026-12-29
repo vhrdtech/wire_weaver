@@ -187,6 +187,7 @@ impl CanQueue for Driver {
             waiting: self.node.waiting(),
             on_bus: self.node.error_state() != ErrorState::BusOff,
             times_off: self.node.bus_offs(),
+            unsent_at_off: self.node.unsent_at_off(),
         }
     }
 

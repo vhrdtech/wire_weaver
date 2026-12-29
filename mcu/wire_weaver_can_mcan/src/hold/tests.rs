@@ -754,6 +754,29 @@ fn one_of_several_buses_drops_all_but_the_stop_at_bus_off() {
     }
 }
 
+/// A goes out right before that, and the interrupt comes after both.
+#[test]
+fn the_frames_that_a_bus_off_drops_are_counted() {
+    for answers in ANSWERS {
+        let mut node = node(answers);
+        node.held.numbers = None;
+        node.held.drops_at_bus_off = true;
+        assert!([A, B, C].iter().all(|id| node.try_send(*id)), "room");
+        assert_eq!(node.state().unsent_at_off, None);
+        node.can.start();
+        node.can.end(true);
+        node.can.start();
+        node.can.set_off();
+        node.on_change();
+        assert_eq!(node.state().unsent_at_off, Some(2), "{answers:?}");
+        node.can.set_on();
+        node.on_change();
+        assert_eq!(node.state().unsent_at_off, Some(2), "{answers:?}");
+        assert!(node.try_send(A), "room");
+        assert_eq!(node.state().unsent_at_off, None, "without this frame");
+    }
+}
+
 #[test]
 fn the_configuration_mode_repeats_no_sent_frame_and_keeps_the_stop() {
     let mut node = node(ANSWERS[0]);

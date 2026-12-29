@@ -404,6 +404,11 @@ impl Node {
         self.with(|controller| controller.bus_offs)
     }
 
+    /// Frames that waited at the last bus-off, `None` before the first one and once another frame was queued.
+    pub(crate) fn unsent_at_off(&self) -> Option<usize> {
+        self.with(|controller| controller.unsent_at_off)
+    }
+
     /// Wakes `waker` once with the next change of the controller. It replaces the waker given before.
     pub fn wake_on_change(&self, waker: &Waker) {
         self.with(|controller| match &mut controller.waker {

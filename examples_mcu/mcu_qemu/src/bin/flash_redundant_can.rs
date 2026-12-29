@@ -80,6 +80,7 @@ mod redundant {
                 waiting: 0,
                 on_bus: true,
                 times_off: 0,
+                unsent_at_off: None,
             };
             black_box((self.0, state)).1
         }

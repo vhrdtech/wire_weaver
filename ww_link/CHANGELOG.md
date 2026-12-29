@@ -8,12 +8,14 @@
 
 ### Breaking
 
+- `CanQueueState` has the field `is_error_passive`: a driver says whether its controller is, or `None` (TR-49).
 - `CopySender::look` and `take_stuck` return a `Cancel`: nothing, all but the newest frames, or all (TR-49).
 - `CanQueueState` has the field `unsent_at_off`: a CAN driver fills it, or sets it to `None` (TR-49).
 - `CanReceiver::receive` takes the frame's data instead of its length, `RxCounts::check` a `FrameHash` (TR-57).
 
 ### Fixes
 
+- A redundant bus that is back does not overtake frames that wait behind higher priorities on another bus (TR-49).
 - `CopySender` takes back only frames that another bus sent, when that bus is out or lacks frames (TR-49).
 - `CopySender` counts a frame as sent that went out right before its controller left the bus (TR-49).
 - A new CAN frame with the count last heard is not dropped as a repeat unless its content is equal (TR-57).

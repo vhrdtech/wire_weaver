@@ -274,6 +274,7 @@ impl<const BUSES: usize> Queues<BUSES> {
         let state = CanQueueState {
             waiting: 0,
             on_bus: true,
+            is_error_passive: None,
             times_off: 0,
             unsent_at_off: None,
         };
@@ -396,6 +397,34 @@ fn two_stuck_buses_keep_their_frames() {
     }
 }
 
+/// Bus A holds a frame that bus B missed and sends nothing for `later`: whether B gets the next one.
+fn joins(is_error_passive: Option<bool>, later: u64) -> bool {
+    let mut queues = Queues::<2>::new();
+    queues.states[B].on_bus = false;
+    queues.states[B].times_off = 1;
+    assert_eq!(queues.send(), [Offer::Queue, Offer::Skip]);
+    queues.states[B].on_bus = true;
+    queues.states[A].is_error_passive = is_error_passive;
+    for _ in 0..later / 500 {
+        queues.look(500);
+    }
+    queues.send()[B] == Offer::Queue
+}
+
+#[test]
+fn frames_that_wait_for_higher_priorities_are_not_overtaken() {
+    let window = u64::from(WINDOW.micros);
+    // nobody acknowledges on bus A, or the driver can't tell
+    for is_error_passive in [Some(true), None] {
+        assert!(!joins(is_error_passive, 3 * window));
+        assert!(joins(is_error_passive, 5 * window));
+    }
+    // others send there, for a while or for ever
+    assert!(!joins(Some(false), 5 * window));
+    assert!(!joins(Some(false), 60 * window));
+    assert!(joins(Some(false), 70 * window));
+}
+
 /// The other bus always has frames waiting: the one that is back gets in all the same.
 #[test]
 fn a_bus_comes_back_beside_a_busy_one() {
@@ -406,6 +435,7 @@ fn a_bus_comes_back_beside_a_busy_one() {
     queues.states[1] = CanQueueState {
         waiting: 0,
         on_bus: false,
+        is_error_passive: None,
         times_off: 1,
         unsent_at_off: Some(3),
     };
@@ -517,6 +547,7 @@ fn a_bus_that_is_back_overtakes_none_of_the_others() {
     queues.states[B] = CanQueueState {
         waiting: 0,
         on_bus: false,
+        is_error_passive: None,
         times_off: 1,
         unsent_at_off: Some(1),
     };
@@ -876,6 +907,7 @@ fn a_frame_that_a_lost_bus_did_not_send_stays_on_the_other() {
     queues.states[0] = CanQueueState {
         waiting: 0,
         on_bus: false,
+        is_error_passive: None,
         times_off: 1,
         unsent_at_off: Some(1),
     };
@@ -910,6 +942,7 @@ fn the_frames_are_taken_back_that_any_bus_sent() {
         let left = |unsent| CanQueueState {
             waiting: 0,
             on_bus: false,
+            is_error_passive: None,
             times_off: 1,
             unsent_at_off: Some(unsent),
         };
@@ -939,6 +972,7 @@ fn the_frames_after_a_trial_stay_on_the_other_bus() {
     queues.states[A] = CanQueueState {
         waiting: 0,
         on_bus: false,
+        is_error_passive: None,
         times_off: 1,
         unsent_at_off: Some(0),
     };
@@ -973,6 +1007,7 @@ fn a_frame_sent_right_before_a_bus_off_counts_as_sent() {
             queues.states[A] = CanQueueState {
                 waiting: 0,
                 on_bus,
+                is_error_passive: None,
                 times_off,
                 unsent_at_off,
             };

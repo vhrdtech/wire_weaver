@@ -13,6 +13,7 @@
 
 ### Features
 
+- `Driver` and `HoldDriver` tell whether the controller is error passive, `CanQueueState::is_error_passive` (TR-49).
 - `Node::abort_all_but` drops the oldest frames; `Driver` and `HoldDriver` have `CanQueue::cancel_all_but` (TR-49).
 - `Driver` and `HoldDriver` tell how many frames were unsent at a bus-off, `CanQueueState::unsent_at_off` (TR-49).
 - `HoldDriver::with_slot_hardware` and `start_armed`: a node whose hardware starts the frames of slots (TR-55).

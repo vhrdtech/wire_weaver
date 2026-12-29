@@ -48,6 +48,7 @@ impl CanQueue for Fake<'_> {
         CanQueueState {
             waiting: 0,
             on_bus: true,
+            is_error_passive: None,
             times_off: 0,
             unsent_at_off: None,
         }
@@ -162,6 +163,7 @@ impl CanQueue for Busy<'_> {
         CanQueueState {
             waiting: 0,
             on_bus: true,
+            is_error_passive: None,
             times_off: 0,
             unsent_at_off: None,
         }
@@ -226,6 +228,7 @@ fn a_driver_that_cancels_no_part_cancels_all() {
         let state = Cell::new(CanQueueState {
             waiting: 0,
             on_bus: true,
+            is_error_passive: None,
             times_off: 0,
             unsent_at_off: None,
         });
@@ -245,6 +248,7 @@ fn a_driver_that_cancels_no_part_cancels_all() {
         states[0].set(CanQueueState {
             waiting: 0,
             on_bus: false,
+            is_error_passive: None,
             times_off: 1,
             unsent_at_off: Some(2),
         });

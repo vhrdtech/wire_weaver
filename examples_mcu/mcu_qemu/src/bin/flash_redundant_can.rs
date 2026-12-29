@@ -79,6 +79,7 @@ mod redundant {
             let state = CanQueueState {
                 waiting: 0,
                 on_bus: true,
+                is_error_passive: None,
                 times_off: 0,
                 unsent_at_off: None,
             };

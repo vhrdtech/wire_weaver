@@ -90,6 +90,13 @@ pub use stop::{REPEAT_WINDOW, Stop, StopReceiver, set_filters_with_stop};
 #[cfg(feature = "tx-waits")]
 pub use waits::TxWaits;
 
+/// [is_error_passive](ww_device::can::CanQueueState::is_error_passive), which the driver doesn't know: each read of
+/// canzone 0.6.10 that tells it also resets the error codes or the error count that the firmware may want. A bus whose
+/// frames wait for higher priorities is therefore given up as early as one where nobody acknowledges.
+// TODO(TR-49): `FdCan::is_error_passive` of the next canzone
+#[cfg(any(feature = "redundant", feature = "hold"))]
+pub(crate) const IS_ERROR_PASSIVE: Option<bool> = None;
+
 /// Takes the extended frames `filters` accept into RX FIFO 0 and rejects every other frame in the controller, so that
 /// the node is not interrupted by the traffic of others. The filters written before are dropped.
 ///

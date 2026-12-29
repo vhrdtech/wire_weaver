@@ -12,6 +12,7 @@
 
 ### Breaking
 
+- `CanQueueState` has the field `is_error_passive`: a CAN driver fills it, or sets it to `None` (TR-49).
 - `CanQueueState` has the field `unsent_at_off`: a CAN driver fills it, or sets it to `None` (TR-49).
 - `can::hold::Hold` moves one frame for each call of `go_on`: call it until it says false (TR-51).
 - `TakeBack::take_back` hands out no data: drivers implement `read`, `forget` and the `Taken` argument (TR-51).

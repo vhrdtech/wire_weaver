@@ -228,6 +228,7 @@ impl<R> Watch<R> {
     fn state<C: Controller<Request = R>>(&mut self, mut can: Option<&mut C>) -> CanQueueState {
         CanQueueState {
             on_bus: self.look(can.as_deref_mut()),
+            is_error_passive: crate::IS_ERROR_PASSIVE,
             waiting: can.map_or(0, |can| can.waiting()),
             times_off: self.times_off,
             unsent_at_off: self.unsent_at_off,
@@ -481,6 +482,7 @@ mod tests {
         CanQueueState {
             waiting,
             on_bus,
+            is_error_passive: None,
             times_off,
             unsent_at_off: None,
         }

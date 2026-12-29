@@ -189,6 +189,40 @@ async fn a_frame_only_the_receiver_missed_on_the_faster_bus_is_counted_as_late()
     .await;
 }
 
+/// Others keep bus 0 busy for about 20 ms, with 3 frames of the node behind theirs. Bus 1 comes back and doesn't pass them.
+#[tokio::test(start_paused = true)]
+async fn a_bus_that_is_back_waits_for_a_busy_one() {
+    run(async {
+        for buses in COUNTS {
+            let world = World::classic(buses);
+            let [node, host] = [1, 2].map(|id| Station::new(&world, id, Setup::default()));
+            let old = Station::single(&world, 4, Setup::default());
+            for n in 0..150 {
+                old.say_with(n, Priority::URGENT, 8);
+            }
+            world.sleep(us(20)).await;
+            for bus in &node.nodes[1..] {
+                bus.force_bus_off();
+            }
+            for n in 0..3 {
+                node.say(n);
+            }
+            world.sleep(ms(10)).await;
+            assert_eq!(node.nodes[0].waiting(), 3, "bus 0 is busy");
+            assert_eq!(node.nodes[1].error_state(), ErrorState::Active);
+            for n in 3..6 {
+                node.say(n);
+            }
+            world.sleep(ms(40)).await;
+            assert_eq!(host.heard(&node), numbers(0..6));
+            assert_eq!(host.heard(&old), numbers(0..150));
+            assert_eq!(node.failed.get(), 0);
+            assert!(node.health()[1].tx.works);
+        }
+    })
+    .await;
+}
+
 #[tokio::test(start_paused = true)]
 async fn a_node_without_any_bus_fails_its_sends_and_goes_on_later() {
     run(async {

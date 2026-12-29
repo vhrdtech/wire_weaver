@@ -485,6 +485,7 @@ impl<R: Request, const FRAMES: usize, const LEN: usize, A: Age, const STOP_BUFFE
         let state = CanQueueState {
             waiting,
             on_bus: self.is_on_bus,
+            is_error_passive: crate::IS_ERROR_PASSIVE,
             times_off: self.times_off,
             unsent_at_off: self.unsent_at_off,
         };

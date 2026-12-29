@@ -886,6 +886,7 @@ impl<const STOP_BUFFER: bool, A: Age> CanQueue for HoldDriver<STOP_BUFFER, A> {
         CanQueueState {
             waiting,
             on_bus: self.driver.node.error_state() != ErrorState::BusOff,
+            is_error_passive: Some(self.driver.node.error_state() != ErrorState::Active),
             times_off: self.driver.node.bus_offs(),
             unsent_at_off: self.lock().unsent_at_off,
         }

@@ -1894,9 +1894,10 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   so a bus that breaks fails no call and nothing runs twice; no byte is added.
   `ww_device::can::redundant::RedundantCan` (feature `redundant`) makes one driver of several, for sessions and
   Chorus. Simulated with two and three buses. Two cost 8.6 KB of flash and 0.9 KB of RAM on a Cortex-M0+ at `fw-z`,
-  one bus nothing. Limit: a bus whose other traffic lets a node send nothing for several milliseconds counts as stuck,
-  and frames are lost when the last other bus breaks just then. A Chorus node on several buses follows the bus's time,
-  leads it and passes it on to a bus without it (`BusSyncs`, `with_time_on`). With three buses a node can wait until two
+  one bus nothing. A bus that lags keeps the frames that no other bus sent (`CanQueue::cancel_all_but`). Limit: on
+  boards, a bus that is back waits 4 windows for one that others keep busy, not 64, and frames can be lost: canzone
+  has to tell that a node is error passive. When others keep a bus busy for several milliseconds and the last other bus
+  breaks before it sent all, the rest is lost. A Chorus node on several buses follows the bus's time, leads it and passes it on to a bus without it (`BusSyncs`, `with_time_on`). With three buses a node can wait until two
   copies agree (`split_voting`); a frame is then lost when the deciding copy comes after a later frame. Two boards on
   real buses: a shorted bus fails no call (`docs/transport/redundant_can.md`). Limit: two boards with one id on different buses are not found. Open: a
   bridge that is on several buses for its host, blocking servers, and voting on real buses. See

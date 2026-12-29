@@ -24,7 +24,7 @@ A node that must react to a stop at once takes a `StopReceiver`. A frame of prio
 
 Choose the chip family with the `g0` or `h7` feature. Without a `StopReceiver`, both interrupt vectors of the instance must call `wire_weaver_can_mcan::on_interrupt`. On an STM32G0, FDCAN1 and FDCAN2 share both vectors, so with both in use each handler calls it once per instance.
 
-On an STM32H7, the interrupts spend most of their time on memory. Put the `static`s of this driver into the DTCM, or the whole RAM of the firmware. The AXI SRAM is slow without the data cache: on an STM32H725 at 128 MHz, the interrupt of a slot took 237 µs with the data there and 115 µs with the data in the DTCM, and that of a frame 40 µs and 23 µs. `canzone` has `static`s too, which only a linker script can move. The word for the DMA stays in the AXI SRAM.
+On an STM32H7, the interrupts spend most of their time on memory. Put the `static`s of this driver into the DTCM, or the whole RAM of the firmware. The AXI SRAM is slow without the data cache: on an STM32H725 at 128 MHz, the interrupt of a slot took 237 µs with the data there and 115 µs with the data in the DTCM, and that of a frame 40 µs and 23 µs. The `static`s of `canzone` 0.6.10 can go there with a line in the linker script, see its README. The word for the DMA stays in the AXI SRAM.
 
 The directory `hil` has a hardware test for two boards. It shows what the controller does after frames were cancelled. The directory `hil_slots` has another one, which measures the slots of a schedule, stops, and ordinary traffic on a bus of two boards.
 

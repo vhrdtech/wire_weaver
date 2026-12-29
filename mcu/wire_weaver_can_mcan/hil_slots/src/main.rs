@@ -94,7 +94,7 @@ async fn main(spawner: Spawner) {
     spawner.spawn(watch::run(parts.cans, watchdog).expect("spawned once"));
     spawner.spawn(watch::each_second().expect("spawned once"));
     // the executor allows its interrupt itself, and wants the priority before
-    set_priority(VALUES, Priority::P12);
+    set_priority(VALUES, board::VALUES_PRIORITY);
     let above = ABOVE_THE_SERVER.start(VALUES);
     above.spawn(node::measure().expect("spawned once"));
     spawner.spawn(stops::send(parts.stopper).expect("spawned once"));
@@ -117,8 +117,8 @@ fn set_priority(interrupt: Interrupt, priority: Priority) {
     );
 }
 
-/// A stop goes before everything, then the slots, the frames, and the time of the tasks. The values share the priority of
-/// the time: a Cortex-M0+ has only four.
+/// A stop goes before everything, then the slots, the frames, and the time of the tasks. The values have a priority of the
+/// board's own.
 fn unmask() {
     for (interrupts, priority) in [
         (LINES_1, Priority::P0),

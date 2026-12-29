@@ -1,5 +1,9 @@
 ## Unreleased
 
+### Fixes
+
+- A host on CAN loses no message whose count came round after frames to other nodes (TR-57).
+
 ### Breaking
 
 - `internal::Command::Forward` has a `check`, asked when the request goes out: add `check: None` (SRV-118).

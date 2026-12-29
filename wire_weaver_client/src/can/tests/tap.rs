@@ -131,7 +131,7 @@ async fn a_connection_records_its_frames<F: CanForm>(
     for bytes in &one.tx {
         let (id, data) = split_can_frame(bytes).unwrap();
         let frame = CanFrame::with_format(id, true, format, data).unwrap();
-        let delivery = receiver.receive(id, true, data.len()).unwrap();
+        let delivery = receiver.receive(id, true, data).unwrap();
         assert_eq!(delivery.sender.source.get(), 1);
         assembly.take(delivery, &frame, |kind, message| {
             messages.push((kind, message.to_vec()));

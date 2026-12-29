@@ -468,9 +468,10 @@ pub struct CanSender {
 pub enum Sequence {
     /// The count after the last one of the sender's level, or the sender's first frame.
     Next,
-    /// The same count and level as the last frame: CAN's double reception, the frame is dropped.
+    /// The same count, level and content as the last frame: CAN's double reception, the frame is dropped.
     Duplicate,
-    /// Frames are missing before this one: sent to other nodes, or lost. A split message being assembled for the
+    /// Frames are missing before this one: sent to other nodes, or lost. Also when exactly 63 are, and the count is the
+    /// last one again. A split message being assembled for the
     /// sender's class is incomplete.
     Gap,
     /// The sender's class went on with another level than its last frame's, whose count says nothing about this
@@ -483,15 +484,42 @@ pub enum Sequence {
 const UNHEARD: u8 = 0xFF;
 
 /// The last transfer count heard per source and priority class, a byte each: `SOURCES` sources from address 0
-/// (64 covers every node id) and `LEVELS` classes (3..=8, see [priority_class]). A host keeps 64 x 8 (512 B), a node
-/// that only talks to a few hosts fewer.
+/// (64 covers every node id) and `LEVELS` classes (3..=8, see [priority_class]). With each goes a [FrameHash]. A host
+/// keeps 64 x 8 (1.5 KB), a node that only talks to a few hosts fewer.
 ///
 /// Counts run per level and the entry keeps the level's place in its class beside the count, so frames of two
-/// levels of one class are never taken for duplicates. A count that matches after exactly 64 frames to other
-/// destinations is taken for one; a request it loses is answered by the caller's timeout.
+/// levels of one class are never taken for duplicates.
+///
+/// A count comes back after 64 frames, and those between may have gone to other nodes. So a frame with the count last heard
+/// is a repeat only when its hash is the same too. No time decides: a sender that left the bus with a frame half
+/// acknowledged repeats it when it is back.
 #[derive(Clone, Debug)]
 pub struct RxCounts<const SOURCES: usize, const LEVELS: usize> {
     last: [[u8; LEVELS]; SOURCES],
+    hashes: [[FrameHash; LEVELS]; SOURCES],
+}
+
+/// 16 bits of a frame's destination, head and data, to tell a repeat, which has the same, from a new frame.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub struct FrameHash(u16);
+
+impl FrameHash {
+    /// Of the frame with the 29-bit identifier `id`.
+    pub fn new(id: u32, data: &[u8]) -> Self {
+        // one multiplication for each word: a Cortex-M0+ has it in one cycle, and no carry-less one
+        const ODD: u32 = 0x9E37_79B1;
+        let mix = |hash: u32, word: u32| (hash.rotate_left(5) ^ word).wrapping_mul(ODD);
+        let (words, rest) = data.as_chunks::<4>();
+        let start = mix(data.len() as u32, id);
+        let hash = words
+            .iter()
+            .fold(start, |hash, word| mix(hash, u32::from_le_bytes(*word)));
+        let hash = rest
+            .iter()
+            .fold(hash, |hash, byte| mix(hash, u32::from(*byte)));
+        FrameHash((hash >> 16) as u16)
+    }
 }
 
 impl<const SOURCES: usize, const LEVELS: usize> Default for RxCounts<SOURCES, LEVELS> {
@@ -511,20 +539,26 @@ impl<const SOURCES: usize, const LEVELS: usize> RxCounts<SOURCES, LEVELS> {
         };
         RxCounts {
             last: [[UNHEARD; LEVELS]; SOURCES],
+            hashes: [[FrameHash(0); LEVELS]; SOURCES],
         }
     }
 
-    /// Takes in the count of a frame of `source` and `priority`; None for a source past the table.
-    pub fn check(&mut self, source: u8, priority: Priority, count: u8) -> Option<Sequence> {
+    /// Takes in the count and the hash of a frame of `source` and `priority`; None for a source past the table.
+    pub fn check(
+        &mut self,
+        source: u8,
+        priority: Priority,
+        count: u8,
+        hash: FrameHash,
+    ) -> Option<Sequence> {
         let (class, offset) = priority_class::<LEVELS>(priority);
-        let entry = self
-            .last
-            .get_mut(usize::from(source))?
-            .get_mut(usize::from(class))?;
+        let (source, class) = (usize::from(source), usize::from(class));
+        let entry = self.last.get_mut(source)?.get_mut(class)?;
+        let before = core::mem::replace(self.hashes.get_mut(source)?.get_mut(class)?, hash);
         let heard = offset << 6 | (count & COUNT_MASK as u8);
         let sequence = if *entry == UNHEARD {
             Sequence::Next
-        } else if *entry == heard {
+        } else if *entry == heard && before == hash {
             Sequence::Duplicate
         } else if *entry >> 6 != offset {
             Sequence::Switched
@@ -700,11 +734,11 @@ impl<const SOURCES: usize, const LEVELS: usize, F: CanForm> CanReceiver<SOURCES,
         }
     }
 
-    /// A received frame with identifier `id` (`extended` for 29 bits) and `len` bytes: its sender and head when it
+    /// A received frame with identifier `id` (`extended` for 29 bits) and `data`: its sender and head when it
     /// is for this node, None when it is dropped (counted in [CanStats]).
-    pub fn receive(&mut self, id: u32, extended: bool, len: usize) -> Option<Delivery> {
+    pub fn receive(&mut self, id: u32, extended: bool, data: &[u8]) -> Option<Delivery> {
         let Some(can_id) = CanId::from_raw(id)
-            .filter(|i| extended && i.packed == F::PACKED && len <= F::FRAME_LEN)
+            .filter(|i| extended && i.packed == F::PACKED && data.len() <= F::FRAME_LEN)
         else {
             self.stats.foreign = self.stats.foreign.wrapping_add(1);
             return None;
@@ -713,10 +747,12 @@ impl<const SOURCES: usize, const LEVELS: usize, F: CanForm> CanReceiver<SOURCES,
             self.stats.not_for_us = self.stats.not_for_us.wrapping_add(1);
             return None;
         };
-        let gap = match self
-            .counts
-            .check(source.get(), can_id.priority, can_id.count)
-        {
+        let gap = match self.counts.check(
+            source.get(),
+            can_id.priority,
+            can_id.count,
+            FrameHash::new(id, data),
+        ) {
             None => {
                 self.stats.not_for_us = self.stats.not_for_us.wrapping_add(1);
                 return None;
@@ -899,10 +935,61 @@ mod tests {
         );
     }
 
+    const SAME: FrameHash = FrameHash(7);
+
+    #[test]
+    fn a_count_that_came_round_is_no_repeat() {
+        for (channel, destination) in [(Kind::Data0, 5), (Kind::Data1, ALL)] {
+            let mut rx = CanReceiver::<8, 3>::new(CanNodeId::new(5).unwrap());
+            let id = CanId {
+                priority: level(4),
+                head: CanHeadBits {
+                    kind: MessageKind::Full,
+                    channel: channel as u8,
+                },
+                packed: false,
+                destination,
+                source: 1,
+                count: 9,
+            };
+            // 63 frames to other nodes between each two of them
+            let new = (0..=255).filter(|n| rx.receive(id.to_raw(), true, &[*n, 1, 2]).is_some());
+            assert_eq!(new.count(), 256);
+            let last = [255, 1, 2];
+            assert!(rx.receive(id.to_raw(), true, &last).is_none());
+            assert_eq!(rx.stats().duplicates, 1);
+        }
+    }
+
+    #[test]
+    fn frames_that_differ_a_little_differ_in_their_hash() {
+        let data: [u8; 64] = core::array::from_fn(|i| (i * 7) as u8);
+        for len in 0..=64 {
+            let hash = FrameHash::new(0x1234_5678, &data[..len]);
+            assert_eq!(hash, FrameHash::new(0x1234_5678, &data[..len]));
+            assert_ne!(hash, FrameHash::new(0x1235_5678, &data[..len]), "{len}");
+            for bit in 0..len * 8 {
+                let mut other = data;
+                other[bit / 8] ^= 1 << (bit % 8);
+                assert_ne!(
+                    hash,
+                    FrameHash::new(0x1234_5678, &other[..len]),
+                    "{len} {bit}"
+                );
+            }
+        }
+        // a value that counts up: 1 in 65536 would be by chance
+        let of = |n: u32| FrameHash::new(0, &n.to_le_bytes());
+        for step in [1, 63, 64, 256, 1000] {
+            let same = (0..100_000).filter(|n| of(*n) == of(n + step)).count();
+            assert!(same < 30, "{step}: {same}");
+        }
+    }
+
     #[test]
     fn counts_tell_repeats_and_gaps() {
         let mut counts = RxCounts::<4, 3>::new();
-        let mut check = |level_: u8, count| counts.check(1, level(level_), count);
+        let mut check = |level_: u8, count| counts.check(1, level(level_), count, SAME);
         assert_eq!(check(2, 5), Some(Sequence::Next));
         assert_eq!(check(2, 6), Some(Sequence::Next));
         assert_eq!(check(2, 6), Some(Sequence::Duplicate));
@@ -916,7 +1003,7 @@ mod tests {
         // the count wraps at 64
         assert_eq!(check(1, 63), Some(Sequence::Gap));
         assert_eq!(check(1, 0), Some(Sequence::Next));
-        assert_eq!(counts.check(4, level(0), 0), None);
+        assert_eq!(counts.check(4, level(0), 0, SAME), None);
     }
 
     #[test]
@@ -924,12 +1011,21 @@ mod tests {
         let mut counts = RxCounts::<4, 3>::new();
         let hello_class = priority_class::<3>(level(2)).0;
         for (source, level_) in [(1, 2), (1, 7), (2, 7)] {
-            assert_eq!(counts.check(source, level(level_), 9), Some(Sequence::Next));
+            assert_eq!(
+                counts.check(source, level(level_), 9, SAME),
+                Some(Sequence::Next)
+            );
         }
         counts.forget(1, hello_class);
-        assert_eq!(counts.check(1, level(7), 9), Some(Sequence::Next));
-        assert_eq!(counts.check(1, level(2), 9), Some(Sequence::Duplicate));
-        assert_eq!(counts.check(2, level(7), 9), Some(Sequence::Duplicate));
+        assert_eq!(counts.check(1, level(7), 9, SAME), Some(Sequence::Next));
+        assert_eq!(
+            counts.check(1, level(2), 9, SAME),
+            Some(Sequence::Duplicate)
+        );
+        assert_eq!(
+            counts.check(2, level(7), 9, SAME),
+            Some(Sequence::Duplicate)
+        );
         // a source past the table has no counts
         counts.forget(4, hello_class);
     }
@@ -977,7 +1073,7 @@ mod tests {
             }
             .to_raw()
         };
-        let start = rx.receive(id(MessageKind::Start, 5, 0x3F, 0), true, 8);
+        let start = rx.receive(id(MessageKind::Start, 5, 0x3F, 0), true, &[0; 8]);
         assert_eq!(
             start,
             Some(Delivery {
@@ -996,11 +1092,11 @@ mod tests {
         );
         // to every node
         assert!(
-            rx.receive(id(MessageKind::Full, ALL, 0x3F, 1), true, 1)
+            rx.receive(id(MessageKind::Full, ALL, 0x3F, 1), true, &[0; 1])
                 .is_some()
         );
         // a Continue after a lost frame
-        let continued = rx.receive(id(MessageKind::Continue, 5, 0x3F, 3), true, 8);
+        let continued = rx.receive(id(MessageKind::Continue, 5, 0x3F, 3), true, &[0; 8]);
         assert_eq!(continued.map(|d| d.gap), Some(true));
         // a sender switching levels inside a class starts a message, or frames were lost
         let mut rx = CanReceiver::<64, 3>::new(node);
@@ -1010,38 +1106,38 @@ mod tests {
             raw
         };
         assert_eq!(
-            rx.receive(at(MessageKind::Full, 2, 0), true, 8)
+            rx.receive(at(MessageKind::Full, 2, 0), true, &[0; 8])
                 .map(|d| d.gap),
             Some(false)
         );
         assert_eq!(
-            rx.receive(at(MessageKind::Start, 1, 7), true, 8)
+            rx.receive(at(MessageKind::Start, 1, 7), true, &[0; 8])
                 .map(|d| d.gap),
             Some(false)
         );
         assert_eq!(
-            rx.receive(at(MessageKind::End, 0, 3), true, 8)
+            rx.receive(at(MessageKind::End, 0, 3), true, &[0; 8])
                 .map(|d| d.gap),
             Some(true)
         );
         assert_eq!(rx.stats().gaps, 1);
         // dropped: packed, too long, from an anonymous source, from itself, to another node
         let packed = id(MessageKind::Full, 5, 0x3F, 9) | 1 << 20;
-        assert!(rx.receive(packed, true, 8).is_none());
+        assert!(rx.receive(packed, true, &[0; 8]).is_none());
         assert!(
-            rx.receive(id(MessageKind::Full, 5, 0x3F, 9), true, 9)
+            rx.receive(id(MessageKind::Full, 5, 0x3F, 9), true, &[0; 9])
                 .is_none()
         );
         assert!(
-            rx.receive(id(MessageKind::Full, 5, FIRST_ANONYMOUS, 0), true, 1)
+            rx.receive(id(MessageKind::Full, 5, FIRST_ANONYMOUS, 0), true, &[0; 1])
                 .is_none()
         );
         assert!(
-            rx.receive(id(MessageKind::Full, 5, 5, 0), true, 1)
+            rx.receive(id(MessageKind::Full, 5, 5, 0), true, &[0; 1])
                 .is_none()
         );
         assert!(
-            rx.receive(id(MessageKind::Full, 6, 0x3F, 9), true, 1)
+            rx.receive(id(MessageKind::Full, 6, 0x3F, 9), true, &[0; 1])
                 .is_none()
         );
         assert_eq!(
@@ -1080,7 +1176,7 @@ mod tests {
                 priority: Priority::HIGHEST,
                 ..CanId::from_raw(data1(destination, 7, count)).unwrap()
             };
-            let mut receive = |id: CanId| rx.receive(id.to_raw(), true, 8).map(|d| d.gap);
+            let mut receive = |id: CanId| rx.receive(id.to_raw(), true, &[0; 8]).map(|d| d.gap);
             assert_eq!(receive(stop(0)), Some(false));
             // three starts in a row, each with one stop
             for _ in 0..3 {
@@ -1138,8 +1234,8 @@ mod tests {
         ];
         for id in others {
             let mut rx = CanReceiver::<64, 8>::new(own).with_groups();
-            assert!(rx.receive(id.to_raw(), true, 8).is_some(), "{id:?}");
-            assert!(rx.receive(id.to_raw(), true, 8).is_none(), "{id:?}");
+            assert!(rx.receive(id.to_raw(), true, &[0; 8]).is_some(), "{id:?}");
+            assert!(rx.receive(id.to_raw(), true, &[0; 8]).is_none(), "{id:?}");
             assert_eq!(rx.stats().duplicates, 1, "{id:?}");
         }
     }
@@ -1148,15 +1244,18 @@ mod tests {
     fn a_node_without_an_id_takes_frames_to_every_node() {
         let mut rx = CanReceiver::<64, 8>::unaddressed();
         assert_eq!(rx.own(), None);
-        assert!(rx.receive(data1(ALL, 0x3F, 0), true, 8).is_some());
+        assert!(rx.receive(data1(ALL, 0x3F, 0), true, &[0; 8]).is_some());
         // to a node, to the allocator, from an anonymous source
-        assert!(rx.receive(data1(5, 0x3F, 1), true, 8).is_none());
-        assert!(rx.receive(data1(ALLOCATOR, 0x3F, 2), true, 8).is_none());
-        assert!(rx.receive(data1(ALL, 0x61, 0), true, 8).is_none());
+        assert!(rx.receive(data1(5, 0x3F, 1), true, &[0; 8]).is_none());
+        assert!(
+            rx.receive(data1(ALLOCATOR, 0x3F, 2), true, &[0; 8])
+                .is_none()
+        );
+        assert!(rx.receive(data1(ALL, 0x61, 0), true, &[0; 8]).is_none());
         assert_eq!(rx.stats().not_for_us, 3);
         // allocated
         rx.set_own(CanNodeId::new(5));
-        assert!(rx.receive(data1(5, 0x3F, 3), true, 8).is_some());
+        assert!(rx.receive(data1(5, 0x3F, 3), true, &[0; 8]).is_some());
     }
 
     #[test]
@@ -1166,20 +1265,29 @@ mod tests {
         let anonymous = AnonymousId::from_bits(0xFFE1);
         assert_eq!(anonymous.get(), 0x61);
         assert_eq!(
-            rx.receive(data1(ALLOCATOR, 0x61, 0), true, 8)
+            rx.receive(data1(ALLOCATOR, 0x61, 0), true, &[0; 8])
                 .map(|d| d.sender.source),
             Some(SourceId::Anonymous(anonymous))
         );
-        assert!(rx.receive(data1(ALLOCATOR, 0x05, 0), true, 8).is_some());
+        assert!(
+            rx.receive(data1(ALLOCATOR, 0x05, 0), true, &[0; 8])
+                .is_some()
+        );
         // an anonymous source to another destination
-        assert!(rx.receive(data1(ALL, 0x61, 1), true, 8).is_none());
-        assert!(rx.receive(data1(0x3F, 0x61, 2), true, 8).is_none());
+        assert!(rx.receive(data1(ALL, 0x61, 1), true, &[0; 8]).is_none());
+        assert!(rx.receive(data1(0x3F, 0x61, 2), true, &[0; 8]).is_none());
         // without the allocator
         let mut rx = CanReceiver::<128, 8>::new(host);
-        assert!(rx.receive(data1(ALLOCATOR, 0x61, 0), true, 8).is_none());
+        assert!(
+            rx.receive(data1(ALLOCATOR, 0x61, 0), true, &[0; 8])
+                .is_none()
+        );
         // a table too short for anonymous sources
         let mut rx = CanReceiver::<64, 8>::new(host).with_allocator();
-        assert!(rx.receive(data1(ALLOCATOR, 0x61, 0), true, 8).is_none());
+        assert!(
+            rx.receive(data1(ALLOCATOR, 0x61, 0), true, &[0; 8])
+                .is_none()
+        );
     }
 
     #[test]
@@ -1187,14 +1295,14 @@ mod tests {
         let node = CanNodeId::new(5).unwrap();
         let mut rx = CanReceiver::<64, 8>::new(node);
         assert_eq!(
-            rx.receive(data1(ALL, 5, 0), true, 8)
+            rx.receive(data1(ALL, 5, 0), true, &[0; 8])
                 .map(|d| d.sender.source),
             Some(SourceId::Node(node))
         );
         // Data0, or to another destination than every node
         let data0 = data1(ALL, 5, 1) & !(0b11 << 24);
-        assert!(rx.receive(data0, true, 8).is_none());
-        assert!(rx.receive(data1(0x3F, 5, 2), true, 8).is_none());
+        assert!(rx.receive(data0, true, &[0; 8]).is_none());
+        assert!(rx.receive(data1(0x3F, 5, 2), true, &[0; 8]).is_none());
     }
 
     #[test]
@@ -1238,7 +1346,7 @@ mod tests {
             };
             let raw = id.to_raw();
             let taken = |rx: &mut CanReceiver<64, 8>| {
-                let delivery = rx.receive(raw, true, 1)?;
+                let delivery = rx.receive(raw, true, &[0; 1])?;
                 assert_eq!(delivery.priority, Priority::URGENT);
                 Some(delivery.destination)
             };
@@ -1348,11 +1456,11 @@ mod tests {
             }
             .to_raw()
         };
-        assert!(rx.receive(id(true, 0), true, 64).is_some());
-        assert!(rx.receive(id(true, 1), true, 12).is_some());
+        assert!(rx.receive(id(true, 0), true, &[0; 64]).is_some());
+        assert!(rx.receive(id(true, 1), true, &[0; 12]).is_some());
         // dropped: a classic frame of the bus link, a frame longer than CAN FD's
-        assert!(rx.receive(id(false, 2), true, 8).is_none());
-        assert!(rx.receive(id(true, 2), true, 65).is_none());
+        assert!(rx.receive(id(false, 2), true, &[0; 8]).is_none());
+        assert!(rx.receive(id(true, 2), true, &[0; 65]).is_none());
         assert_eq!(
             rx.stats(),
             CanStats {

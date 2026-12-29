@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixes
+
+- A frame whose count only came round is no longer shown as repeated (TR-57).
+
 ### Features
 
 - Data2 frames show as client-server messages, as Data0 ones do (EVO-113).

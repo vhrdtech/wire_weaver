@@ -188,9 +188,11 @@ impl<T: CanHold, const BUSES: usize> CanHold for [T; BUSES] {
     const READS_RECEIVED: bool = T::READS_RECEIVED;
 
     fn read_received(&mut self) -> bool {
-        // each of them, so no `any`
-        self.iter_mut()
-            .fold(false, |has_read, can| can.read_received() || has_read)
+        let mut has_read = false;
+        for can in self {
+            has_read |= can.read_received();
+        }
+        has_read
     }
 
     #[cfg(feature = "slot-servo")]

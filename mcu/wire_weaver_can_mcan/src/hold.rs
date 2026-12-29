@@ -1244,7 +1244,7 @@ impl<const FRAMES: usize, const LEN: usize, A: HoldAge, const STOP_BUFFER: bool>
     }
 
     fn read_received(&mut self) {
-        received::read_frame(self.can.instance);
+        crate::received::read_frame(self.can.instance);
     }
 
     fn hold(&mut self) {

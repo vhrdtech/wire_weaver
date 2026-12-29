@@ -158,6 +158,36 @@ impl CanRx for Queue {
     }
 }
 
+/// A receive queue that an interrupt fills right after it was found empty, together with the queue of another bus.
+struct FilledLate {
+    queue: Queue,
+    other: Queue,
+    /// The frames that the interrupt brings to `queue` and to `other`
+    arriving: Option<[Vec<Frame>; 2]>,
+}
+
+impl CanRx for FilledLate {
+    type Error = Infallible;
+
+    async fn receive(&mut self, buf: &mut [u8]) -> Result<CanRxFrame, Infallible> {
+        let is_empty = self.queue.others.borrow().is_empty();
+        if is_empty && let Some([here, there]) = self.arriving.take() {
+            self.queue.others.borrow_mut().extend(here);
+            self.other.others.borrow_mut().extend(there);
+            return pending().await;
+        }
+        self.queue.receive(buf).await
+    }
+
+    fn has_urgent(&mut self) -> bool {
+        self.queue.has_urgent()
+    }
+
+    fn take_rx_overflows(&mut self) -> u32 {
+        0
+    }
+}
+
 /// `count` frames of node 2, whose priority changes each 50 frames.
 fn frames(link: &mut CanTransmitter<CanFraming>, count: u8) -> Vec<Frame> {
     let frame = |byte: u8| Frame {
@@ -225,6 +255,28 @@ fn a_queue_64_frames_behind_loses_and_repeats_nothing() {
             );
         }
     }
+}
+
+/// The second bus works again with a frame whose predecessor only the first one brought. One interrupt brings both frames
+/// after the first queue was found empty and before the second one is looked at.
+#[test]
+fn frames_that_come_between_the_looks_at_two_queues_keep_their_order() {
+    let all = frames(&mut link(), 5);
+    let second = Queue::of(&[]);
+    let first = FilledLate {
+        queue: Queue::of(&all[..1]),
+        other: second.clone(),
+        arriving: Some([all[1..].to_vec(), all[2..].to_vec()]),
+    };
+    let second = FilledLate {
+        queue: second,
+        other: Queue::default(),
+        arriving: None,
+    };
+    let can = can::<2>();
+    let (_tx, mut rx) = can.split::<_, 63, 8>([first, second]);
+    assert_eq!(all_of(&mut rx, |_| {}), [0, 1, 2, 3, 4]);
+    assert!(can.health().iter().all(|bus| bus.rx.late == 0));
 }
 
 /// Each bus misses frames that the other one has.

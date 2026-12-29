@@ -4,6 +4,7 @@
 
 ### Fixes
 
+- `RedundantCan` keeps the order when frames reach two buses' queues while it looks at them; it dropped one as late (TR-49).
 - `RedundantCan` keeps the frames that no bus sent when a bus leaves while the other one lags (TR-49).
 - `RedundantCan` delivers no frame twice that one bus sent right before its bus-off (TR-49).
 - A node on CAN loses no new frame whose count came round behind its filters (TR-57).

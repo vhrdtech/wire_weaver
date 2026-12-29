@@ -1536,6 +1536,13 @@ struct Next<S: MaybeSlots> {
     urgent: Option<Read<S>>,
 }
 
+impl<S: MaybeSlots> Next<S> {
+    /// It is to pass on, but frames before it may still wait on another bus. Not a stop or a slot, which waits for none.
+    fn is_after_gap(&self) -> bool {
+        self.urgent.is_none() && self.found.arrival() == (Arrival::First { gap: true })
+    }
+}
+
 /// The oldest frame a bus received that was not passed on yet.
 struct Slot<const LEN: usize, S: MaybeSlots> {
     read: Option<Read<S>>,
@@ -1693,6 +1700,32 @@ where
                 break;
             }
         }
+        loop {
+            let next = self.choose(cx, buf)?;
+            let is_after_gap = next.as_ref().is_some_and(Next::is_after_gap);
+            let filled = self.filled();
+            if !is_after_gap || filled == BUSES {
+                return Ok(next);
+            }
+            // an interrupt may have brought the frames before it to a bus after `fill` found nothing there
+            self.fill(cx)?;
+            if self.filled() == filled {
+                return Ok(next);
+            }
+        }
+    }
+
+    /// How many buses have a frame in their slot.
+    fn filled(&self) -> usize {
+        self.slots.iter().filter(|slot| slot.read.is_some()).count()
+    }
+
+    /// [Self::next] of the frames in the slots.
+    fn choose(
+        &mut self,
+        cx: &mut Context<'_>,
+        buf: &mut [u8],
+    ) -> Result<Option<Next<S>>, RedundantError<R::Error>> {
         let mut oldest = [None::<Instant>; RANKS];
         for (bus, slot) in self.slots.iter().enumerate() {
             if let Some((copy, at)) = slot.copy(bus)

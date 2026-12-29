@@ -510,10 +510,18 @@ pub(crate) fn clear(instance: FdCanInstance) {
 /// oldest one. A frame that comes after the last look raises the interrupt again.
 pub(crate) fn read_frames(instance: FdCanInstance) {
     for _ in 0..FIFO_LEN_MAX {
-        if with(instance, Received::read_one) != Some(true) {
+        if !read_frame(instance) {
             break;
         }
     }
+}
+
+/// Takes the oldest frame out of the controller. False when there is none, or it has to stay there.
+///
+/// Another interrupt may do so too: the flag of a new frame stays, so the controller's own one still comes and wakes the
+/// server.
+pub(crate) fn read_frame(instance: FdCanInstance) -> bool {
+    with(instance, Received::read_one) == Some(true)
 }
 
 /// In the interrupt of the stops: uses the room kept for them. The frames that came before stay in the controller for

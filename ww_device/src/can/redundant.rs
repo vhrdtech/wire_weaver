@@ -101,7 +101,8 @@ pub struct BusHealth {
 /// What differs between the copies of a frame: bytes of its own for each bus, as the time of the bus in a sync of Chorus.
 /// Given to [RedundantCan::with_own_bytes]. It is for `BUSES` buses, as the [RedundantCan] is.
 ///
-/// The methods are called while the buses are locked: they are short and don't send.
+/// [started](Self::started) and [received](Self::received) are called while the buses are locked: they are short and don't
+/// send. [fill](Self::fill) isn't, but a send in it would come before the frame.
 pub trait OwnBytes<const BUSES: usize> {
     /// False only for `()`, which costs nothing.
     const USED: bool;
@@ -167,7 +168,7 @@ impl<P: OwnBytes<BUSES>, const BUSES: usize> OwnBytes<BUSES> for Own<P> {
 }
 
 mod sealed {
-    use super::{CanQueue, OwnBytes};
+    use super::OwnBytes;
 
     /// Whether a [RedundantCan](super::RedundantCan) has [OwnBytes].
     pub trait MaybeOwn<const BUSES: usize>: OwnBytes<BUSES> {
@@ -180,14 +181,17 @@ mod sealed {
     }
 
     pub trait Carried: Copy {
-        /// [CanQueue::try_send] with the own bytes of `bus`.
-        fn queue<T: CanQueue>(
+        /// Memory for a copy of the frame.
+        type Copy;
+        const EMPTY: Self::Copy;
+
+        /// The data and the mark that `bus` gets, before the buses are locked: that takes too long with interrupts masked.
+        fn fill<'d>(
             self,
-            driver: &mut T,
             bus: usize,
-            id: u32,
-            data: &[u8],
-        ) -> Result<bool, T::Error>;
+            data: &'d [u8],
+            copy: &'d mut Self::Copy,
+        ) -> (&'d [u8], Option<u8>);
     }
 }
 use sealed::{Carried, MaybeOwn};
@@ -199,15 +203,12 @@ impl<const BUSES: usize> MaybeOwn<BUSES> for () {
 }
 
 impl Carried for () {
+    type Copy = ();
+    const EMPTY: () = ();
+
     #[inline(always)]
-    fn queue<T: CanQueue>(
-        self,
-        driver: &mut T,
-        _bus: usize,
-        id: u32,
-        data: &[u8],
-    ) -> Result<bool, T::Error> {
-        driver.try_send(id, data, None)
+    fn fill<'d>(self, _bus: usize, data: &'d [u8], (): &'d mut ()) -> (&'d [u8], Option<u8>) {
+        (data, None)
     }
 }
 
@@ -237,21 +238,22 @@ impl<P, const BUSES: usize> Clone for Marked<'_, P, BUSES> {
 }
 
 impl<P: OwnBytes<BUSES>, const BUSES: usize> Carried for Marked<'_, P, BUSES> {
-    fn queue<T: CanQueue>(
+    type Copy = [u8; FRAME_LEN_MAX];
+    const EMPTY: Self::Copy = [0; FRAME_LEN_MAX];
+
+    fn fill<'d>(
         self,
-        driver: &mut T,
         bus: usize,
-        id: u32,
-        data: &[u8],
-    ) -> Result<bool, T::Error> {
-        let mut copy = [0; FRAME_LEN_MAX];
+        data: &'d [u8],
+        copy: &'d mut Self::Copy,
+    ) -> (&'d [u8], Option<u8>) {
         match (self.mark, copy.get_mut(..data.len())) {
             (Some(mark), Some(copy)) => {
                 copy.copy_from_slice(data);
                 self.own.fill(bus, mark, copy);
-                driver.try_send(id, copy, Some(mark))
+                (copy, Some(mark))
             }
-            _ => driver.try_send(id, data, None),
+            _ => (data, None),
         }
     }
 }
@@ -417,12 +419,13 @@ impl<T: CanQueue, const BUSES: usize, S: MaybeSlots> Shared<T, BUSES, S> {
     }
 
     /// One try to get the frame to `bus`. `states` may be from before the frame went to
-    /// other buses: only frames before it count.
+    /// other buses: only frames before it count. `data` and `mark` are those of [Carried::fill].
     fn offer(
         &mut self,
         bus: usize,
         now: Instant,
         states: &[CanQueueState; BUSES],
+        (data, mark): (&[u8], Option<u8>),
         sending: &mut Sending<'_, T::Error, impl Carried, S>,
     ) -> Tried {
         if T::DROPS_OLD && self.drivers[bus].drop_if_old() {
@@ -440,9 +443,8 @@ impl<T: CanQueue, const BUSES: usize, S: MaybeSlots> Shared<T, BUSES, S> {
             Offer::Wait => return Tried::Waits,
             Offer::Skip => self.sender.skipped(bus),
             Offer::Queue => {
-                let (driver, carried, data) =
-                    (&mut self.drivers[bus], sending.carried, sending.data);
-                let queue = |id| carried.queue(driver, bus, id, data);
+                let driver = &mut self.drivers[bus];
+                let queue = |id| driver.try_send(id, data, mark);
                 match (self.slots).number(sending.id, &mut sending.given, queue) {
                     Ok(false) => return Tried::Refused,
                     Ok(true) => {
@@ -886,11 +888,11 @@ impl<M: RawMutex, T: CanQueue, C: Clock, const BUSES: usize, P: MaybeOwn<BUSES>,
     }
 
     /// One try to get the frame to the buses that are still open, with the lock taken for each bus by itself.
-    fn offer_all(
+    fn offer_all<O: Carried>(
         &self,
         mut now: Instant,
         mut look: Look<BUSES>,
-        sending: &mut Sending<'_, T::Error, impl Carried, S>,
+        sending: &mut Sending<'_, T::Error, O, S>,
     ) {
         // twice: a bus is skipped only once another one took the frame
         for _ in 0..2 {
@@ -898,6 +900,8 @@ impl<M: RawMutex, T: CanQueue, C: Clock, const BUSES: usize, P: MaybeOwn<BUSES>,
                 if sending.open & 1 << bus == 0 {
                     continue;
                 }
+                let mut copy = O::EMPTY;
+                let filled = sending.carried.fill(bus, sending.data, &mut copy);
                 let is_decided = loop {
                     let tried = self.with(|shared| {
                         if sending.changes != shared.changes {
@@ -909,7 +913,7 @@ impl<M: RawMutex, T: CanQueue, C: Clock, const BUSES: usize, P: MaybeOwn<BUSES>,
                             sending.changes = shared.changes;
                         }
                         let is_new = look.number == shared.looks;
-                        is_new.then(|| shared.offer(bus, now, &look.states, sending))
+                        is_new.then(|| shared.offer(bus, now, &look.states, filled, sending))
                     });
                     match tried {
                         Some(Tried::Decided) => break true,

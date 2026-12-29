@@ -1913,7 +1913,8 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   per critical section, on any number of buses. The simulated bus has it as `ww_can_sim::HoldDriver`, the STM32G0 and H7
   as `wire_weaver_can_mcan::McanHold`.
   On both chips the TX FIFO is empty after a cancellation, also in bus-off (`mcu/wire_weaver_can_mcan/hil`). `hil_slots`
-  beside it ran the hold on an STM32G0B1 and an STM32H725, on one and two buses. Missing: the flash cost.
+  beside it ran the hold on an STM32G0B1 and an STM32H725, on one and two buses. Between its steps the interrupt reads
+  received frames, since the controller of the G0 has room for 3. Missing: the flash cost.
   See [Holding frames back](docs/transport/can.md#holding-frames-back-for-a-schedule).
 - 🚧 **TR-52 Stops in an interrupt** — A frame of priority 7 calls a function of the firmware in an interrupt of its own,
   without waiting for the server, and then goes on to the server as any request. Repeats and the copies of redundant

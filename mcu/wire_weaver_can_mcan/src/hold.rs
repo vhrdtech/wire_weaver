@@ -1236,9 +1236,15 @@ impl<const FRAMES: usize, const LEN: usize, A: HoldAge, const STOP_BUFFER: bool>
     #[cfg(feature = "slot-dma")]
     const ARMED_AHEAD: Micros<u32> = Micros::new(2);
 
+    const READS_RECEIVED: bool = true;
+
     #[cfg(feature = "slot-servo")]
     fn take_slot_start(&mut self, _bus: usize) -> Option<TxStamp> {
         stamps::take_slot(self.can.instance)
+    }
+
+    fn read_received(&mut self) {
+        crate::received::read_frame(self.can.instance);
     }
 
     fn hold(&mut self) {

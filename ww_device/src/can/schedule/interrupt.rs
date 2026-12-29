@@ -68,6 +68,10 @@ impl SlotStart {
 /// How far the shared time may go back for the cycle to go on, in µs. Its clock slews, so more than that is a jump.
 const BACK_MAX: u64 = 1_000;
 
+/// How long a driver takes at most to read a received frame of each bus, in µs for one bus. A frame that the CPU starts
+/// comes first when it is due within that time.
+pub(super) const READ_TAKES: u64 = 50;
+
 /// The most slots of a node.
 pub(super) const OWN_MAX: usize = 64;
 
@@ -376,6 +380,7 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
                     };
                     self.step(&mut cycle, step, now);
                     cycle.done = Some(step);
+                    self.read_received();
                 }
                 None => {
                     self.count_last();
@@ -397,6 +402,7 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
                         self.can.release();
                         self.finish();
                     }
+                    self.read_received();
                 }
             }
         };
@@ -469,6 +475,21 @@ impl<C: CanHold, T: SlotTimer, const OWN: usize, K: SlotCounting> SlotInterrupt<
                 }
             }
         }
+    }
+
+    /// Makes room in the controllers after a step: at the start of a block the slots of all nodes come close together, and
+    /// this interrupt works for longer than a few of them take.
+    fn read_received(&mut self) {
+        if !C::READS_RECEIVED {
+            return;
+        }
+        if let Some(next) = self.next.filter(|next| !next.is_armed::<C>()) {
+            let takes = READ_TAKES * C::BUSES as u64;
+            if after(self.timer.now(), takes) >= next.wake {
+                return;
+            }
+        }
+        self.can.read_received();
     }
 
     /// Drops the ordinary messages with values that wait, during a hold: the slots have newer ones.

@@ -11,6 +11,7 @@ use ww_client_server::ww_si::origins::{DeviceMicros, UnixMicros};
 use ww_link::{CanFdFraming, FramingTx};
 use ww_version::GlobalTypeId;
 
+use super::interrupt::READ_TAKES;
 use super::*;
 use crate::can::hold::{Arming, SlotCounts, TxFrame};
 use wire_weaver::Priority;
@@ -105,6 +106,8 @@ struct Controllers {
     prepares: Cell<u64>,
     /// How long it takes to read the counts of a bus, or the time of a start there, in µs
     looks: Cell<u64>,
+    /// When the interrupt made room for received frames
+    reads: RefCell<Vec<u64>>,
     /// When a frame was prepared, with the first byte of its value
     prepared: RefCell<Vec<(u64, u8)>>,
     /// Starts the frames of slots, if there is any
@@ -176,6 +179,11 @@ impl CanHold for Can {
     const STAMPS_SLOTS: bool = true;
     /// By default no bus of [armed::Hardware] has any: it says [Arming::Never] in each call.
     const ARMS_SLOTS: bool = true;
+    const READS_RECEIVED: bool = true;
+
+    fn read_received(&mut self) {
+        self.controllers.reads.borrow_mut().push(self.now.get());
+    }
 
     #[cfg(feature = "slot-servo")]
     fn take_slot_start(&mut self, bus: usize) -> Option<crate::can::TxStamp> {
@@ -355,6 +363,7 @@ impl<K: SlotCounting> Rig<K> {
             requests: Cell::new(None),
             prepares: Cell::new(0),
             looks: Cell::new(0),
+            reads: RefCell::default(),
             prepared: RefCell::default(),
             hardware: armed::Hardware::default(),
             #[cfg(feature = "slot-servo")]
@@ -463,6 +472,39 @@ fn a_cycle_is_a_hold_the_slots_and_a_release() {
     let again = again.map(|(at, did)| (at + EVERY, did.clone()));
     near(rig.run(3 * EVERY - 10, 0), &again);
     assert_eq!(counts(rig.schedule), [3, 0, 1, 0]);
+}
+
+#[test]
+fn received_frames_are_read_between_the_steps() {
+    let mut rig = Rig::with_time();
+    rig.angle.set(0x0101, at(0));
+    rig.run(EVERY - 10, 0);
+    rig.controllers.reads.take();
+    rig.angle.set(0x0202, at(EVERY));
+    rig.run(2 * EVERY - 10, 0);
+    let reads = rig.controllers.reads.take();
+    let near = |due: u64| reads.iter().any(|read| read.abs_diff(due) <= 2);
+    assert!(near(EVERY), "after the hold: {reads:?}");
+    let close = EVERY + u64::from(TABLE.close.get());
+    assert!(near(close), "after the release: {reads:?}");
+}
+
+#[test]
+fn a_slot_comes_before_received_frames() {
+    let mut rig = Rig::with_time();
+    rig.angle.set(0x0101, at(0));
+    rig.run(EVERY - 10, 0);
+    rig.angle.set(0x0202, at(EVERY));
+    // the preparation ends just before the slot, and no hardware starts it
+    rig.controllers
+        .prepares
+        .set(u64::from(LEAD_DEFAULT.get()) - READ_TAKES);
+    rig.controllers.reads.take();
+    rig.run(2 * EVERY - 10, 0);
+    let slot = EVERY + starts()[0];
+    let is_close = |read: &u64| (slot - READ_TAKES - 2..slot).contains(read);
+    let reads = rig.controllers.reads.take();
+    assert!(!reads.iter().any(is_close), "{reads:?}, slot at {slot}");
 }
 
 #[test]

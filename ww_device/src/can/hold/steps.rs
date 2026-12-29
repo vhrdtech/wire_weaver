@@ -49,6 +49,14 @@ pub trait CanHold {
     /// bus. That is a property of the chip, not of the firmware. 0 by default.
     const ARMED_AHEAD: Micros<u32> = Micros::new(0);
 
+    /// Whether the driver has a [read_received](Self::read_received). False by default.
+    const READS_RECEIVED: bool = false;
+
+    /// Takes one received frame out of each controller, into the queue of the driver, where the server gets it from. The
+    /// interrupt of a schedule holds up the one that does so otherwise, and a controller may have room for 3 frames only:
+    /// between its steps it calls this. The driver still wakes the server afterwards. By default nothing happens.
+    fn read_received(&mut self) {}
+
     /// Moves at most one frame to or from a controller, with interrupts masked for that long only. False when nothing
     /// is left that can be done now. See [Hold::go_on](super::Hold::go_on). By default a step leaves nothing.
     fn go_on(&mut self) -> bool {
@@ -174,6 +182,11 @@ impl<T: CanHold, const BUSES: usize> CanHold for [T; BUSES] {
     const STAMPS_SLOTS: bool = T::STAMPS_SLOTS;
     const ARMS_SLOTS: bool = T::ARMS_SLOTS;
     const ARMED_AHEAD: Micros<u32> = T::ARMED_AHEAD;
+    const READS_RECEIVED: bool = T::READS_RECEIVED;
+
+    fn read_received(&mut self) {
+        self.iter_mut().for_each(T::read_received);
+    }
 
     #[cfg(feature = "slot-servo")]
     fn take_slot_start(&mut self, bus: usize) -> Option<crate::can::TxStamp> {

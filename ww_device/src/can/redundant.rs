@@ -1216,6 +1216,11 @@ impl<M: InterruptMutex, T: CanQueue + CanHold, C: Clock, const BUSES: usize, P: 
     const STAMPS_SLOTS: bool = T::STAMPS_SLOTS;
     const ARMS_SLOTS: bool = T::ARMS_SLOTS;
     const ARMED_AHEAD: Micros<u32> = T::ARMED_AHEAD;
+    const READS_RECEIVED: bool = T::READS_RECEIVED;
+
+    fn read_received(&mut self) {
+        self.on_each(T::read_received);
+    }
 
     #[cfg(feature = "slot-servo")]
     fn take_slot_start(&mut self, bus: usize) -> Option<TxStamp> {

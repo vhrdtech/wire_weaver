@@ -13,6 +13,7 @@
 
 - `can::hold::Hold` reads outcomes, takes frames back and drops an old value in separate steps: shorter critical sections (TR-51).
 - `CanQueue::tries_again`: a wrapper of a CAN driver has to pass it on, or old values delay a frame (TR-54).
+- The interrupt of a `Schedule` also reads received frames, so few are lost where a controller has room for 3 (TR-51).
 - `RedundantCan` calls `OwnBytes::fill` before it locks the buses (TR-49).
 - Shorter critical sections change no message: old and new nodes still share a bus (TR-51).
 - Starting slots by hardware changes no message: old and new nodes still share a bus (TR-55).

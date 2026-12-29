@@ -586,6 +586,11 @@ impl<T: CanHold> CanHold for Watched<T> {
     const STAMPS_SLOTS: bool = T::STAMPS_SLOTS;
     const ARMS_SLOTS: bool = T::ARMS_SLOTS;
     const ARMED_AHEAD: Micros<u32> = T::ARMED_AHEAD;
+    const READS_RECEIVED: bool = T::READS_RECEIVED;
+
+    fn read_received(&mut self) {
+        self.half.read_received();
+    }
 
     /// The handler of line 0 took it from the driver.
     #[cfg(feature = "slot-servo")]

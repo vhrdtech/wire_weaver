@@ -1515,8 +1515,13 @@ fn rank(id: u32, extended: bool) -> usize {
 /// Of two frames that are both after a gap or both not, whether `this` goes before `first`. Another bus may still have the
 /// frames that are missing before the one, behind the other. The count tells it for one sender and priority. Otherwise the stop or the slot goes
 /// first, as a queue hands them out before older frames, and then the older frame. Times that aren't known decide nothing.
-fn goes_before(this: (&CopyFrame<'_>, CameAt), first: (&CopyFrame<'_>, CameAt)) -> bool {
-    let ((this, this_at), (first, first_at)) = (this, first);
+///
+/// The times are those of the clock. Without the blocks of a schedule all frames in one have the same time, and a node that
+/// doesn't know the schedule yet sends there too.
+fn goes_before(
+    (this, this_at): &(CopyFrame<'_>, CameAt),
+    (first, first_at): &(CopyFrame<'_>, CameAt),
+) -> bool {
     if this.precedes(first) {
         return true;
     }
@@ -1577,6 +1582,13 @@ impl<const LEN: usize, S: MaybeSlots> Slot<LEN, S> {
     #[inline(always)]
     fn copy(&self, bus: usize) -> Option<(CopyFrame<'_>, CameAt)> {
         Some(self.read.as_ref()?.copy(bus, &self.data))
+    }
+
+    /// [Self::copy] with the time by the clock.
+    #[inline(always)]
+    fn on_clock(&self, bus: usize) -> Option<(CopyFrame<'_>, CameAt)> {
+        let read = self.read.as_ref()?;
+        Some((read.copy(bus, &self.data).0, read.at))
     }
 }
 
@@ -1767,8 +1779,10 @@ where
                     };
                     let first = if gap { &mut after_gap } else { &mut next };
                     let other = first.as_ref().map(|first| first.bus);
-                    let other = other.and_then(|bus| self.slots[bus].copy(bus));
-                    if other.is_none_or(|other| goes_before((&copy, at), (&other.0, other.1))) {
+                    let other = other.and_then(|bus| self.slots[bus].on_clock(bus));
+                    let this_one = self.slots[bus].on_clock(bus);
+                    if other.is_none_or(|other| this_one.is_some_and(|it| goes_before(&it, &other)))
+                    {
                         *first = Some(this);
                     }
                 }

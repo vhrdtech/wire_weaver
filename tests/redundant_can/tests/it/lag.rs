@@ -297,6 +297,21 @@ fn older_frames_of_another_priority_pass_first() {
         let (_tx, mut rx) = can.split::<_, 63, 8>(queues.map(|frames| Queue::of(frames)));
         assert_eq!(all_of(&mut rx, |_| {}), [0, 1, 2, 3, 4, 5, 6]);
         assert!(can.health().iter().all(|bus| bus.rx.late == 0));
+
+        // a node that doesn't know the schedule yet sends them in a block
+        let now = Rc::new(Cell::new(0));
+        let can = RedundantCan::<NoopRawMutex, _, _, 2>::new(
+            [(); 2].map(|()| NoTx),
+            ByHand(now.clone()),
+            WINDOW,
+        )
+        .with_slots();
+        now.set(500);
+        (&can).block_starts();
+        now.set(4500);
+        (&can).block_ends();
+        let (_tx, mut rx) = can.split::<_, 63, 8>(queues.map(|frames| Queue::of(frames)));
+        assert_eq!(all_of(&mut rx, |_| {}), [0, 1, 2, 3, 4, 5, 6], "in a block");
     }
 }
 

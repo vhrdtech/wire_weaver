@@ -230,8 +230,22 @@ impl Fake {
     }
 }
 
+impl Pending<Written> for Vec<Written> {
+    fn count(&self) -> usize {
+        self.len()
+    }
+
+    fn contains(&self, request: &Written) -> bool {
+        self.iter().any(|other| Rc::ptr_eq(other, request))
+    }
+}
+
 impl Controller for &mut Fake {
     type Request = Written;
+    type Pending<'p>
+        = Vec<Written>
+    where
+        Self: 'p;
 
     fn is_on_bus(&self) -> bool {
         self.hardware.access();
@@ -328,9 +342,9 @@ impl Controller for &mut Fake {
         Queued::Yes(element)
     }
 
-    fn pending(&self) -> usize {
+    fn pending(&self) -> Vec<Written> {
         self.hardware.access();
-        self.requests().count()
+        self.requests().cloned().collect()
     }
 
     fn cancel_pending(&mut self) {
@@ -1100,7 +1114,28 @@ fn a_frame_that_waits_costs_no_look_at_its_outcome() {
     node.end();
     assert_eq!(node.state().waiting, 2, "one was sent");
     let reads: Vec<_> = waiting.iter().map(|frame| frame.reads.get()).collect();
-    assert_eq!(reads, [1, 1, 1], "all of them at the change, once");
+    assert_eq!(reads, [1, 0, 0], "only the one that ended, once");
+}
+
+/// Most steps come from the tasks and the slots while nothing has ended.
+#[test]
+fn only_a_frame_that_ended_has_an_outcome_to_ask_for() {
+    let mut node = node(ANSWERS[0]);
+    assert!([A, B].iter().all(|id| node.try_send(*id)), "room");
+    node.can.start();
+    node.change(|_, fifo| assert!(!fifo.has_outcomes(), "both wait"));
+    node.can.end(true);
+    node.can.start();
+    // the hold asks in the same step, so the change sees that all is told
+    node.change(|_, fifo| assert!(!fifo.has_outcomes(), "A was told"));
+    assert_eq!(node.state().waiting, 1);
+    node.hold();
+    node.change(|_, fifo| assert!(fifo.has_outcomes(), "B is cancelled on the wire"));
+    node.can.end(false);
+    node.go_on();
+    node.release();
+    node.send_all();
+    assert_eq!(node.can.sent, [A, B], "neither was lost");
 }
 
 /// Each received frame raises the interrupt too.

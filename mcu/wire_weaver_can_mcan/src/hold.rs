@@ -21,7 +21,7 @@ use core::time::Duration;
 
 use canzone::{
     BusOffState, ConfigMode, ExtendedId, FdCan, FdCanInstance, Interrupts, NormalOperationMode,
-    PreparedTx, TxBufferIdx, TxRequest,
+    PreparedTx, TxBufferIdx, TxPending, TxRequest,
 };
 use embassy_sync::blocking_mutex::Mutex;
 use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
@@ -41,7 +41,7 @@ use ww_si::Micros;
 #[cfg(feature = "tx-waits")]
 use crate::waits;
 use crate::{Error, McanCan, McanRx, TxFormat, stamps, wakers};
-use places::{Controller, DATA_LEN_MAX, Fifo, Places, Queued, Request};
+use places::{Controller, DATA_LEN_MAX, Fifo, Pending, Places, Queued, Request};
 
 /// How long the TX FIFO may say that it isn't empty after all its frames were taken back and have ended. Then the
 /// controller is restarted. The FIFO needs a few clock cycles.
@@ -644,6 +644,10 @@ impl Port<'_> {
 
 impl Controller for Port<'_> {
     type Request = TxRequest;
+    type Pending<'p>
+        = TxPending<'p>
+    where
+        Self: 'p;
 
     fn is_on_bus(&self) -> bool {
         self.controller.bus_off_state() == BusOffState::OnBus
@@ -775,8 +779,8 @@ impl Controller for Port<'_> {
         match armed {}
     }
 
-    fn pending(&self) -> usize {
-        self.controller.tx_pending_count() as usize
+    fn pending(&self) -> TxPending<'_> {
+        self.controller.tx_pending()
     }
 
     fn cancel_pending(&mut self) {

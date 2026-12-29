@@ -13,6 +13,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 - After a crash of the hub a client comes back without a wait of 15 s (CLT-40). See `wire_weaver_client`.
 - A CAN node with filters drops no new frame as a repeat; nothing changes on the wire (TR-57). See `ww_link`.
+- The CAN interrupts of STM32 nodes take up to 10 % less time; nothing changes on the wire (TR-51). See `wire_weaver_can_mcan`.
 
 ## [0.28.1] - 2026-12-29
 

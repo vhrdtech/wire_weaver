@@ -42,7 +42,7 @@ trace = []
 
 [dependencies]
 can_slots_bench_api = { path = "bus_api", default-features = false }
-canzone = { version = "0.6.7", git = "https://github.com/romixlab/canzone", default-features = false, features = ["embassy", "rcc"] }
+canzone = { version = "0.6.9", git = "https://github.com/romixlab/canzone", default-features = false, features = ["embassy", "rcc"] }
 chorus_bus_api = { path = "../../../tests/chorus_bus_api", default-features = false }
 chorus_node_api = { path = "../../../tests/chorus_node_api", default-features = false }
 # without `critical-section-single-core`: `src/masked.rs` has the critical section, which it measures

@@ -121,8 +121,10 @@ With the interrupt, a frame starts late when a more urgent interrupt or a critic
 that moment. A timer and DMA can start it instead. The match of the timer has the DMA write the request of the prepared
 frame into the controller, whatever the CPU does then. Nothing changes on the bus: nodes with and without it share one.
 
-On the STM32G0B1 and the STM32H725, turn on the feature `slot-dma` of `wire_weaver_can_mcan`. It is off by default. Each
-controller needs a channel of TIM3 beside the one of the interrupt, and a channel of DMA1:
+On the STM32G0B1 and the STM32H725, this is the default of `wire_weaver_can_mcan`: its feature `slot-timer` includes it.
+Each controller needs a channel of TIM3 beside the one of the interrupt, and a channel of DMA1. A firmware that needs them
+for something else leaves out `with_slot_dma`, and the interrupt starts its frames. With the feature `slot-interrupt` in
+place of `slot-timer`, the code for the DMA is left out too:
 
 ```rust
 --8<-- "mcu/wire_weaver_can_mcan/hil_slots/src/slot_dma.rs:slot_dma"

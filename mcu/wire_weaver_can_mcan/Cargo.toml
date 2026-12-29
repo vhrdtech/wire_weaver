@@ -17,12 +17,14 @@ h7 = ["canzone/h7"]
 redundant = []
 # Waiting frames can be taken back: McanCan::split_held, for a schedule (TR-51), a stop (TR-53) and old values (TR-54)
 hold = ["ww_device/embassy-time"]
-# The timer of a schedule's slots: McanSlotTimer (CBUS-23). The firmware's embassy-stm32 names the chip
-slot-timer = ["dep:embassy-stm32", "dep:ww_si", "ww_device/schedule"]
+# The timer of a schedule's slots, McanSlotTimer (CBUS-23), with the start by DMA. The firmware's embassy-stm32 names the chip
+slot-timer = ["slot-interrupt", "slot-dma"]
+# The same timer without the DMA code, for a firmware that needs the channels or the flash: the interrupt starts the frames
+slot-interrupt = ["dep:embassy-stm32", "dep:ww_si", "ww_device/schedule"]
 # The start offset of the slots sets itself by the timestamps of their frames (CBUS-23): needs McanCan::with_timestamps
 slot-servo = ["hold", "ww_device/slot-servo"]
 # A timer channel and DMA start the frame of a slot, whatever the CPU does then: McanCan::with_slot_dma (TR-55)
-slot-dma = ["hold", "slot-timer", "embassy-stm32/unstable-pac"]
+slot-dma = ["hold", "slot-interrupt", "embassy-stm32/unstable-pac"]
 # How long each sent frame waited, by priority: McanCan::with_tx_waits (TR-50), for debugging a bus
 tx-waits = ["ww_device/tx-waits"]
 defmt = ["dep:defmt", "canzone/defmt", "embassy-time/defmt", "ww_device/defmt"]

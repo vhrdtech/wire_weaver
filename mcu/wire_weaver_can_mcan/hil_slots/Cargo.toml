@@ -60,7 +60,7 @@ portable-atomic = { version = "1.15", features = ["critical-section"] }
 rtt-target = "0.6"
 static_cell = "2.1"
 wire_weaver = { path = "../../../wire_weaver", default-features = false }
-wire_weaver_can_mcan = { path = "..", features = ["hold", "slot-timer"] }
+wire_weaver_can_mcan = { path = "..", features = ["hold", "slot-interrupt"] }
 ww_can_schedule = { path = "../../../ww_can_schedule", default-features = false }
 ww_chorus = { path = "../../../ww_chorus", default-features = false }
 ww_client_server = { path = "../../../ww_client_server", default-features = false }

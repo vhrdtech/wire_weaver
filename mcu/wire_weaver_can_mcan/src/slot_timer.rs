@@ -1,6 +1,6 @@
 //! The timer of a schedule's slots (CBUS-23): a channel of a general purpose timer of the STM32, [McanSlotTimer].
 
-#[cfg(feature = "slot-timer")]
+#[cfg(feature = "slot-interrupt")]
 pub use hardware::McanSlotTimer;
 
 use ww_device::Instant;
@@ -28,14 +28,14 @@ pub(crate) fn compare_value(now: Instant, counter: u16, at: Instant) -> Option<u
 }
 
 /// Whether `clock` reads the clock that `micros` reads: it is between one look at that and the next.
-#[cfg(any(test, feature = "slot-timer"))]
+#[cfg(any(test, feature = "slot-interrupt"))]
 fn is_clock_of(micros: impl Fn() -> u64, clock: impl FnOnce() -> (Instant, u16)) -> bool {
     let before = micros();
     let (now, _) = clock();
     (before..=micros()).contains(&now.as_micros())
 }
 
-#[cfg(feature = "slot-timer")]
+#[cfg(feature = "slot-interrupt")]
 mod hardware {
     use embassy_stm32::Peri;
     use embassy_stm32::time::Hertz;

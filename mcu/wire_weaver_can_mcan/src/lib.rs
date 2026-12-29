@@ -36,8 +36,8 @@
 //! - **Schedules, stops and old values.** With the feature `hold`, `McanCan::split_held` gives a transmit half whose
 //!   waiting frames can be taken back: for a schedule, for a stop that passes them, and when a value is too old.
 //! - **Slots.** With the feature `slot-timer`, `McanSlotTimer` is the timer of a schedule: a channel of the timer that
-//!   the firmware gives it, with the interrupt priorities explained. With `slot-dma`, `McanCan::with_slot_dma` has another
-//!   channel of that timer and a DMA channel start the frames of slots, whatever the CPU does then.
+//!   the firmware gives it, with the interrupt priorities explained. `McanCan::with_slot_dma` has another channel of that
+//!   timer and a DMA channel start the frames of slots, whatever the CPU does then. `slot-interrupt` leaves the DMA out.
 //! - **Changes while running.** [McanCan::reconfigure] takes the controller off the bus for a new node id's filters
 //!   or another bit rate, and back on it.
 //! - **Frames.** Classic or CAN FD, chosen once by [TxFormat]; received frames of both kinds are read.
@@ -51,7 +51,7 @@ mod received;
 mod redundant;
 #[cfg(any(test, feature = "slot-dma"))]
 mod slot_dma;
-#[cfg(any(test, feature = "slot-timer"))]
+#[cfg(any(test, feature = "slot-interrupt"))]
 mod slot_timer;
 mod stamps;
 mod stop;
@@ -84,7 +84,7 @@ pub use received::{RxLost, RxQueue};
 pub use redundant::McanRedundantTx;
 #[cfg(feature = "slot-dma")]
 pub use slot_dma::{McanSlotDma, SlotDmaChannel, SlotDmaWords};
-#[cfg(feature = "slot-timer")]
+#[cfg(feature = "slot-interrupt")]
 pub use slot_timer::McanSlotTimer;
 pub use stop::{REPEAT_WINDOW, Stop, StopReceiver, set_filters_with_stop};
 #[cfg(feature = "tx-waits")]
@@ -353,7 +353,7 @@ impl McanCan {
     /// [McanCan::split_held], whose [McanHeldTx] then has `CanHold::arm_slot`: the interrupt of a slot comes after the
     /// frame started, and only counts it.
     ///
-    /// Without this call the interrupt starts the frames, as without the feature `slot-dma`. So it does for one slot when a
+    /// Without this call the interrupt starts the frames, as with the feature `slot-interrupt` alone. So it does for one slot when a
     /// stop or a bus-off came in between, or when the preparation took too long. With [McanCan::with_tx_waits] no frame is
     /// prepared, so it always does.
     #[cfg(feature = "slot-dma")]

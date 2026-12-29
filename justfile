@@ -303,11 +303,11 @@ check-mcu:
     @cargo check -p wire_weaver_can_mcan --features h7,defmt --target thumbv7em-none-eabihf
     @cargo check -p wire_weaver_can_mcan --features h7,redundant,defmt --target thumbv7em-none-eabihf
     @cargo check -p wire_weaver_can_mcan --features h7,tx-waits,defmt --target thumbv7em-none-eabihf
-    @cargo check -p wire_weaver_can_mcan --features h7,redundant,hold,slot-timer,defmt,embassy-stm32/stm32h725ig --target thumbv7em-none-eabihf
-    @cargo check -p wire_weaver_can_mcan --features g0,redundant,hold,slot-timer,defmt,embassy-stm32/stm32g0b1re --target thumbv7em-none-eabihf
+    @cargo check -p wire_weaver_can_mcan --features h7,redundant,hold,slot-interrupt,defmt,embassy-stm32/stm32h725ig --target thumbv7em-none-eabihf
+    @cargo check -p wire_weaver_can_mcan --features g0,redundant,hold,slot-interrupt,defmt,embassy-stm32/stm32g0b1re --target thumbv7em-none-eabihf
+    @cargo check -p wire_weaver_can_mcan --features g0,redundant,slot-interrupt,slot-servo,defmt,embassy-stm32/stm32g0b1re --target thumbv7em-none-eabihf
     @cargo check -p wire_weaver_can_mcan --features g0,redundant,slot-timer,slot-servo,defmt,embassy-stm32/stm32g0b1re --target thumbv7em-none-eabihf
-    @cargo check -p wire_weaver_can_mcan --features g0,redundant,slot-dma,slot-servo,defmt,embassy-stm32/stm32g0b1re --target thumbv7em-none-eabihf
-    @cargo check -p wire_weaver_can_mcan --features h7,redundant,slot-dma,slot-servo,defmt,embassy-stm32/stm32h725ig --target thumbv7em-none-eabihf
+    @cargo check -p wire_weaver_can_mcan --features h7,redundant,slot-timer,slot-servo,defmt,embassy-stm32/stm32h725ig --target thumbv7em-none-eabihf
     # the hardware test of cancelled frames, for both boards
     @cd wire_weaver_can_mcan/hil && cargo check --locked --features b129a --target thumbv6m-none-eabi
     @cd wire_weaver_can_mcan/hil && cargo check --locked --features b135b --target thumbv7em-none-eabihf

@@ -853,3 +853,23 @@ fn a_frame_is_kept_while_its_copy_waits() {
         assert_eq!(take_of(&mut copies, B, Priority::NORMAL, 7, 60), arrival);
     }
 }
+
+/// Bus A sends the first of two frames and leaves the bus with the second one unsent. Bus B, which lags, is the only one left
+/// to send that.
+#[test]
+fn a_frame_that_a_lost_bus_did_not_send_stays_on_the_other() {
+    let mut queues = Queues::<2>::new();
+    assert_eq!(queues.send(), [Offer::Queue; 2]);
+    assert_eq!(queues.send(), [Offer::Queue; 2]);
+    queues.states[0].waiting = 1;
+    assert_eq!(queues.look(100), [false; 2]);
+    // its driver drops the second frame
+    queues.states[0] = CanQueueState {
+        waiting: 0,
+        on_bus: false,
+        times_off: 1,
+    };
+    for _ in 0..40 {
+        assert_eq!(queues.look(100), [false; 2], "it takes back both frames");
+    }
+}

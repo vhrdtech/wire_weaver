@@ -1927,10 +1927,10 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   it. A receiver delivers the first one after a restart too. On the STM32G0 and H7 `wire_weaver_can_mcan::McanHeldTx`
   sends it, on the H7 also from a TX buffer of its own. Missing: a run on a board. See
   [Sending a stop](docs/transport/can.md#sending-a-stop).
-- 🚧 **TR-54 Maximum age of a published value** — A value that waits longer than one publish period, or a limit of the
+- ✅ **TR-54 Maximum age of a published value** — A value that waits longer than one publish period, or a limit of the
   firmware, is cancelled in the CAN controller and counted, with or without a schedule and on any number of buses
-  (`ww_device::can::age::MaxAge`), on the STM32G0 and H7 with `wire_weaver_can_mcan::McanHold`. Missing: a run on a
-  board. See
+  (`ww_device::can::age::MaxAge`), on the STM32G0 and H7 with `wire_weaver_can_mcan::McanHold`. It ran on an
+  STM32G0B1 with two full buses and shorts of one. See
   [How old a published value may get](docs/transport/can.md#how-old-a-published-value-may-get).
 - ✅ **TR-55 Slot start by hardware** — A timer and DMA start the frame of a slot, so an interrupt or a critical
   section of the node can't delay it. The interrupt then only counts the frame, or starts it where the hardware

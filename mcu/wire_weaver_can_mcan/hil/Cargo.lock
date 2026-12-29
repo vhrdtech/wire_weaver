@@ -112,8 +112,8 @@ dependencies = [
 
 [[package]]
 name = "canzone"
-version = "0.6.7"
-source = "git+https://github.com/romixlab/canzone#4f4fd9baf67cdbb28af1306171ff3372b8c98d9b"
+version = "0.6.8"
+source = "git+https://github.com/romixlab/canzone#c6512ecec74c3757be9347a1dad23952fea9e508"
 dependencies = [
  "bitfield-struct",
  "cortex-m",
@@ -121,7 +121,6 @@ dependencies = [
  "defmt 1.2.0",
  "embassy-sync",
  "exact_units",
- "portable-atomic",
  "static_cell",
 ]
 

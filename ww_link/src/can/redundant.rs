@@ -1222,7 +1222,7 @@ pub enum Cancel {
     /// All but this many of the newest ones, which no other bus is known to have sent. More than 0, and the bus goes on
     /// with them.
     AllBut(usize),
-    /// All: the bus gets no frames for now.
+    /// All: the bus gets no frames until one goes there for trial.
     All,
 }
 

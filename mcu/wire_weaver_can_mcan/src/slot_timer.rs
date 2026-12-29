@@ -68,6 +68,7 @@ mod hardware {
     /// |---|---|---|
     /// | Line 1 of the FDCAN with a `StopReceiver` | The highest | A stop waits for nothing |
     /// | This timer | The next one | A slot goes out late by as long as another interrupt keeps it |
+    /// | An executor for the task that sets a slot's value | Between the timer and line 0 | On a full bus, line 0 can run for over 1 ms without a break |
     /// | Line 0 of the FDCAN | The same or lower | It copies received frames, for as long as some wait |
     /// | embassy's time driver and all others | Lower | They only wake tasks |
     ///
@@ -75,6 +76,10 @@ mod hardware {
     /// upper two bits only: use P0, P4, P8 and P12. P1, P2 and P3 are the same as P0 there. On the G0 `TIM16_FDCAN_IT0` is line 0
     /// and `TIM17_FDCAN_IT1` is line 1, of both controllers. At one priority the interrupts don't interrupt each other,
     /// and a slot waits until the CAN handler returns.
+    ///
+    /// A task that waits with `Slot::before` for the time to set its value needs that executor, embassy's
+    /// `InterruptExecutor` on an unused vector. In an executor below line 0 it comes too late on a full bus, and the slot
+    /// stays empty. A G0 has no priority left for it: there it takes that of the time driver.
     ///
     /// The steps of the schedule run in a critical section each, as does every access of the driver to its controller.
     /// None of the driver's sections copies more than one frame, so a stop comes in between two of them. A critical

@@ -56,6 +56,10 @@ longer than everything that can delay the interrupt, and the time to prepare the
 isn't over in time delays its own slot, and each bus makes it longer. It also takes longer when a frame of the node ended
 shortly before, because the interrupt then reads what became of that one first.
 
+At the start of the block the interrupt takes the waiting frames back one at a time, and gives way to other interrupts
+and tasks after each. A task that sets a slot's value then still runs in time. What is left twice the lead before the
+first slot, it takes back at once.
+
 `SlotInterrupt::with_start` makes the slots more exact. The interrupt then comes a little before each slot, by
 `wake_ahead`, and waits in it for the moment to start the frame, which is `start_ahead` before the slot. Measure
 `start_ahead` on your chip: run with 0 first, and take the smallest distance between a frame and its slot.

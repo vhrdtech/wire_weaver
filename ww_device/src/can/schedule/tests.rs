@@ -80,6 +80,9 @@ type Blocks = Rc<RefCell<Vec<(u64, bool)>>>;
 /// The identifiers and bytes of the frames that wait
 type Waiting = Rc<RefCell<Vec<(u32, Vec<u8>)>>>;
 
+/// How long it takes to take a frame back, in µs.
+const MOVE_TAKES: u64 = 20;
+
 /// The buses of the node.
 const BUSES: usize = 2;
 
@@ -106,6 +109,9 @@ struct Controllers {
     prepares: Cell<u64>,
     /// How long it takes to read the counts of a bus, or the time of a start there, in µs
     looks: Cell<u64>,
+    /// The frames that a hold still has to take back, 20 µs each, and when it did so
+    left: Cell<u32>,
+    moves: RefCell<Vec<u64>>,
     /// When the interrupt made room for received frames
     reads: RefCell<Vec<u64>>,
     /// When a frame was prepared, with the first byte of its value
@@ -189,6 +195,17 @@ impl CanHold for Can {
     fn take_slot_start(&mut self, bus: usize) -> Option<crate::can::TxStamp> {
         self.now.set(self.now.get() + self.controllers.looks.get());
         self.controllers.wire.take(bus, self.now.get())
+    }
+
+    fn go_on(&mut self) -> bool {
+        let Some(left) = self.controllers.left.get().checked_sub(1) else {
+            return false;
+        };
+        self.controllers.left.set(left);
+        let now = self.now.get();
+        self.controllers.moves.borrow_mut().push(now);
+        self.now.set(now + MOVE_TAKES);
+        true
     }
 
     fn hold(&mut self) {
@@ -363,6 +380,8 @@ impl<K: SlotCounting> Rig<K> {
             requests: Cell::new(None),
             prepares: Cell::new(0),
             looks: Cell::new(0),
+            left: Cell::new(0),
+            moves: RefCell::default(),
             reads: RefCell::default(),
             prepared: RefCell::default(),
             hardware: armed::Hardware::default(),
@@ -593,6 +612,43 @@ fn started(takes: u64, lead: Micros<u32>) -> ([u64; 2], [u32; 4]) {
     let slots: Vec<_> = slots.map(|(at, _)| at - EVERY).collect();
     let slots = slots.try_into().expect("two slots");
     (slots, counts(rig.schedule))
+}
+
+/// A task that sets the value of the first slot runs in between.
+#[test]
+fn a_hold_gives_way_between_the_frames_it_takes_back() {
+    const LEAD: u64 = 100;
+    let [first, _] = starts();
+    let until = EVERY + first - 2 * LEAD;
+    // some, and more than there is time for one by one
+    for left in [4, ((first - 2 * LEAD) / (2 * MOVE_TAKES)) as u32 + 4] {
+        let rig = Rig::with_time();
+        let mut rig = Rig {
+            interrupt: rig.interrupt.with_lead(Micros::new(LEAD as u32)),
+            ..rig
+        };
+        rig.run(EVERY - 10, 0);
+        rig.controllers.left.set(left);
+        rig.angle.set(0x0101, at(EVERY));
+        let (mut done, mut free) = (0, 0);
+        while rig.wake.get() < until {
+            free += rig.wake.get().saturating_sub(rig.now.get());
+            rig.run(rig.wake.get() + 1, 0);
+            let moves = rig.controllers.moves.borrow().len();
+            assert!(moves <= done + 1, "one frame in an interrupt");
+            done = moves;
+        }
+        assert!(
+            free >= done as u64 * MOVE_TAKES,
+            "{free} µs for others, {done} frames"
+        );
+        rig.run(2 * EVERY - 10, 0);
+        assert_eq!(rig.controllers.left.get(), 0, "of {left}");
+        let last = rig.controllers.moves.borrow().last().copied();
+        let (prepared, _) = rig.controllers.prepared.borrow()[0];
+        assert!(last.is_some_and(|last| last < prepared), "before the slot");
+        assert_eq!(counts(rig.schedule), [1, 0, 1, 0]);
+    }
 }
 
 #[test]

@@ -7,6 +7,7 @@ use canzone::{
     ConfigMode, DataBitTiming, DataFieldSize, FdCan, FdCanInstance, FdCanInstances,
     MessageRamBuilder, MessageRamLayout, NominalBitTiming, RamBuilderInitialState,
 };
+use embassy_stm32::interrupt::Priority;
 use embassy_stm32::pac::Interrupt;
 use embassy_stm32::pac::rcc::vals::{Pllm, Plln, Pllsrc};
 use embassy_stm32::peripherals::IWDG1;
@@ -53,6 +54,8 @@ pub const LINES_1: &[Interrupt] = &[Interrupt::FDCAN1_IT1, Interrupt::FDCAN3_IT1
 pub const TIME_DRIVER: Interrupt = Interrupt::TIM8_BRK_TIM12;
 /// Of the executor for the values. The bench doesn't use this SPI.
 pub const VALUES: Interrupt = Interrupt::SPI1;
+/// Between the slots and the frames, whose interrupt runs for over 1 ms without a break on two full buses.
+pub const VALUES_PRIORITY: Priority = Priority::P6;
 
 pub type Watchdog = IndependentWatchdog<'static, IWDG1>;
 /// How long the tasks may stand still, µs. Short, because the relay may short the bus meanwhile.

@@ -2,6 +2,7 @@
 
 use canzone::{DataBitTiming, FdCanInstance, FdCanInstances, NominalBitTiming};
 use embassy_stm32::gpio::{Level, Output, Speed};
+use embassy_stm32::interrupt::Priority;
 use embassy_stm32::pac::Interrupt;
 use embassy_stm32::peripherals::IWDG;
 use embassy_stm32::rcc::mux::Fdcansel;
@@ -43,6 +44,8 @@ pub const LINES_1: &[Interrupt] = &[Interrupt::TIM17_FDCAN_IT1];
 pub const TIME_DRIVER: Interrupt = Interrupt::TIM2;
 /// Of the executor for the values. The bench doesn't use this SPI.
 pub const VALUES: Interrupt = Interrupt::SPI1;
+/// That of the time driver: a Cortex-M0+ has only four.
+pub const VALUES_PRIORITY: Priority = Priority::P12;
 
 pub type Watchdog = IndependentWatchdog<'static, IWDG>;
 /// How long the tasks may stand still, µs.

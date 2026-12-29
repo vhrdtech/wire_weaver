@@ -1118,6 +1118,29 @@ fn a_received_frame_costs_the_hold_nothing() {
     assert_eq!(node.state().waiting, 1);
 }
 
+/// The interrupt of the schedule takes the frames back, and gives way to the tasks in between.
+#[test]
+fn the_controllers_interrupt_leaves_the_frames_of_a_hold() {
+    let mut node = node(ANSWERS[0]);
+    assert!([A, B, C].iter().all(|id| node.try_send(*id)), "room");
+    node.can.copies.set(0);
+    node.change(|hold, fifo| hold.hold(fifo));
+    node.held.on_interrupt(Some(&mut node.can));
+    while node.held.go_on_in_interrupt(Some(&mut node.can)).0 {}
+    assert_eq!(node.can.copies.get(), 0, "they can wait");
+    // a slot's frame that needs their room can't
+    let slot = id(6, 0);
+    let data = slot.to_le_bytes();
+    (node.held).prepare_slot(Some(&mut node.can), frame(slot, &data));
+    while node.held.go_on_in_interrupt(Some(&mut node.can)).0 {}
+    assert_eq!(node.can.copies.get(), 4);
+    assert!(node.start_slot(), "it was prepared");
+    node.send_all();
+    node.release();
+    node.send_all();
+    assert_eq!(node.can.sent, [slot, A, B, C]);
+}
+
 /// The outcomes and the copy of a frame take too long for one of them.
 #[test]
 fn a_critical_section_reads_outcomes_or_queues_a_frame() {

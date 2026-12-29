@@ -195,7 +195,9 @@ pub struct Latest {
 pub static LATEST_TIMER: Latest = Latest::new("slot timer");
 /// The stop that took longest to its function, in µs.
 pub static LATEST_STOP: Latest = Latest::new("stop");
-pub static LATEST: [&Latest; 2] = [&LATEST_TIMER, &LATEST_STOP];
+/// The handler that found a full RX FIFO with frames lost, the last one. In the number of such handlers since [clear].
+pub static LATEST_LOSS: Latest = Latest::new("full RX FIFO");
+pub static LATEST: [&Latest; 3] = [&LATEST_TIMER, &LATEST_STOP, &LATEST_LOSS];
 
 impl Latest {
     const fn new(name: &'static str) -> Self {
@@ -230,6 +232,12 @@ impl Latest {
         self.late.store(late, Relaxed);
         self.writes.store(1 - self.writes.load(Relaxed), Relaxed);
         self.is_told.store(false, Relaxed);
+    }
+
+    /// The next one, which counts instead of being later: what ran before a handler that began at `at`.
+    pub fn count(&self, next: usize, at: u32) {
+        self.note(next, at);
+        self.keep(self.late.load(Relaxed).wrapping_add(1));
     }
 
     /// The entries of the latest one, once. The newest one is first. With the interrupts masked for the copy, which takes

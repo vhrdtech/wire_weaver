@@ -12,7 +12,8 @@ use core::task::Waker;
 use core::time::Duration;
 
 use canzone::config::{FrameTransmissionConfig, TimestampSource};
-use canzone::{ConfigMode, FdCan, FdCanInstance, InterruptLine};
+use canzone::interrupt::Interrupts;
+use canzone::{ConfigMode, FdCan, FdCanInstance, InterruptLine, RxFifo};
 use critical_section::Mutex;
 use embassy_stm32::pac;
 use heapless::Deque;
@@ -48,6 +49,14 @@ const FRAMES: usize = ROOM + 3;
 const STOPS: usize = 2;
 /// Received frames that wait for the server.
 const RX_FRAMES: usize = 64;
+
+/// The registers of each controller.
+#[cfg(not(feature = "two_buses"))]
+const REGISTERS: [pac::can::Fdcan; BUSES] = [pac::FDCAN1];
+#[cfg(feature = "two_buses")]
+const REGISTERS: [pac::can::Fdcan; BUSES] = [pac::FDCAN1, board::SECOND];
+/// Whether the flag of a lost frame was set at the last look.
+static HAD_LOST: [AtomicBool; BUSES] = [const { AtomicBool::new(false) }; BUSES];
 
 type Age = MaxAge<EmbassyClock>;
 type HeldTx = McanHeldTx<FRAMES, LEN, Age>;
@@ -362,9 +371,27 @@ pub fn on_slot_timer(own: &mut TimerOwn) {
 
 /// The handler of line 0 of the controllers of `buses`.
 pub fn on_line_0(own: &mut Line0Own, buses: Range<usize>) {
+    if trace::IS_ON {
+        note_loss(buses.clone());
+    }
     let each = own.0.iter_mut().enumerate();
     for (bus, held) in each.skip(buses.start).take(buses.len()) {
         line_0_of(bus, held);
+    }
+}
+
+/// Notes what ran before this handler when a controller lost a received frame since the last look. The server clears the
+/// flag of the driver now and then, which is what makes a new loss visible.
+fn note_loss(buses: Range<usize>) {
+    let (next, at) = (trace::next(), cycles::now());
+    let lost = Interrupts::rx_fifo_message_lost(RxFifo::Fifo0).bits();
+    let each = REGISTERS.iter().zip(&HAD_LOST);
+    for (registers, had_lost) in each.skip(buses.start).take(buses.len()) {
+        let has_lost = registers.ir().read().0 & lost != 0;
+        if has_lost && !had_lost.load(Relaxed) {
+            trace::LATEST_LOSS.count(next, at);
+        }
+        had_lost.store(has_lost, Relaxed);
     }
 }
 

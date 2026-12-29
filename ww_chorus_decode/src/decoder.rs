@@ -3,7 +3,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use ww_link::can::{CLASSIC_FRAME_LEN, CanId};
+use ww_link::can::{CLASSIC_FRAME_LEN, CanId, Instant};
 use ww_link::{Kind, Priority};
 
 use crate::assembly::Outcome;

@@ -8,7 +8,7 @@
 
 ### Breaking
 
-- `CanReceiver::receive` and `RxCounts::check` take the time of the frame, `RxCounts::new` a `CopyWindow` (TR-57).
+- `CanReceiver::receive` and `RxCounts::check` take the frame's time, `RxCounts::new` a `CopyWindow` (TR-57).
 
 ### Fixes
 

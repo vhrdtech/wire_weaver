@@ -148,7 +148,8 @@ impl Handler {
         }
     }
 
-    /// A run that began at `start`, when [ENDED] was `ended`.
+    /// A run that began at `start`, when [ENDED] was `ended`. Only with the interrupts masked: a handler that ends between
+    /// two of these reads would count twice.
     #[inline(always)]
     fn count(&self, start: u32, ended: u32) {
         let took = cycles::since(start);
@@ -175,7 +176,7 @@ impl Handler {
         let (start, ended) = (cycles::now(), ENDED.load(Relaxed));
         if !IS_ON {
             let result = f();
-            self.count(start, ended);
+            cortex_m::interrupt::free(|_| self.count(start, ended));
             return result;
         }
         let exception = exception();

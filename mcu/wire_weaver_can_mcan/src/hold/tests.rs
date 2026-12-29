@@ -230,8 +230,22 @@ impl Fake {
     }
 }
 
+impl Pending<Written> for Vec<Written> {
+    fn count(&self) -> usize {
+        self.len()
+    }
+
+    fn contains(&self, request: &Written) -> bool {
+        self.iter().any(|other| Rc::ptr_eq(other, request))
+    }
+}
+
 impl Controller for &mut Fake {
     type Request = Written;
+    type Pending<'p>
+        = Vec<Written>
+    where
+        Self: 'p;
 
     fn is_on_bus(&self) -> bool {
         self.hardware.access();
@@ -328,9 +342,9 @@ impl Controller for &mut Fake {
         Queued::Yes(element)
     }
 
-    fn pending(&self) -> usize {
+    fn pending(&self) -> Vec<Written> {
         self.hardware.access();
-        self.requests().count()
+        self.requests().cloned().collect()
     }
 
     fn cancel_pending(&mut self) {
@@ -1100,7 +1114,7 @@ fn a_frame_that_waits_costs_no_look_at_its_outcome() {
     node.end();
     assert_eq!(node.state().waiting, 2, "one was sent");
     let reads: Vec<_> = waiting.iter().map(|frame| frame.reads.get()).collect();
-    assert_eq!(reads, [1, 1, 1], "all of them at the change, once");
+    assert_eq!(reads, [1, 0, 0], "only the one that ended, once");
 }
 
 /// Each received frame raises the interrupt too.

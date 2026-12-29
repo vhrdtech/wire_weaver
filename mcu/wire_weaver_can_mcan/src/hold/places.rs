@@ -40,7 +40,7 @@
 //! - Whoever needs the FIFO first stops the DMA, in the same critical section. After that the DMA has written, and the
 //!   frame is one of those in the controller, or it never will, and the frame is a prepared one again.
 
-use canzone::{PreparedTx, TxRequest};
+use canzone::{PreparedTx, TxPending, TxRequest};
 use ww_device::Instant;
 use ww_device::can::hold::{Arming, Outcome, Place, TakeBack, Taken, TxFrame};
 
@@ -147,6 +147,22 @@ impl Request for TxRequest {
     }
 }
 
+/// The requests that hadn't ended at one look at the controller.
+pub(super) trait Pending<R> {
+    fn count(&self) -> usize;
+    fn contains(&self, request: &R) -> bool;
+}
+
+impl Pending<TxRequest> for TxPending<'_> {
+    fn count(&self) -> usize {
+        self.count() as usize
+    }
+
+    fn contains(&self, request: &TxRequest) -> bool {
+        self.contains(request)
+    }
+}
+
 /// What the driver calls a frame that was written and not started.
 type Prepared<C> = <<C as Controller>::Request as Request>::Prepared;
 
@@ -156,6 +172,10 @@ type Armed<C> = <<C as Controller>::Request as Request>::Armed;
 /// What [Fifo] needs of a controller that is not stopped.
 pub(super) trait Controller: Sized {
     type Request: Request;
+    /// See [pending](Self::pending)
+    type Pending<'p>: Pending<Self::Request>
+    where
+        Self: 'p;
 
     /// Neither bus-off nor on its way back from it.
     fn is_on_bus(&self) -> bool;
@@ -184,7 +204,7 @@ pub(super) trait Controller: Sized {
     /// The frame that the hardware didn't request before it was stopped, `None` when the controller lost it.
     fn release(&mut self, armed: Armed<Self>) -> Option<Prepared<Self>>;
     /// Requests that haven't ended, in the FIFO and in the buffer for the stop.
-    fn pending(&self) -> usize;
+    fn pending(&self) -> Self::Pending<'_>;
     /// Cancels every request that hasn't ended.
     fn cancel_pending(&mut self);
     /// Cancels all `requests` at once. One on the wire ends its attempt.
@@ -533,8 +553,8 @@ impl<'a, C: Controller, const FRAMES: usize, const STOP_BUFFER: bool>
     /// Reads the outcomes that are known, and frees the places of frames that nobody asks about.
     ///
     /// An outcome takes 5 registers of the controller, and a register up to 40 cycles on an STM32H725. So they are read
-    /// only when fewer requests are pending than frames are open here: only this module queues frames, and the hardware
-    /// that it armed.
+    /// only when fewer requests are pending than frames are open here, and only for those that aren't pending: only this
+    /// module queues frames, and the hardware that it armed.
     ///
     /// Once in a step: what ends after that has an interrupt of its own. A frame that was cancelled or refused in this
     /// step ends at once, so whoever does that has the next call look again.
@@ -547,18 +567,25 @@ impl<'a, C: Controller, const FRAMES: usize, const STOP_BUFFER: bool>
             return;
         }
         // before the look at the hardware: one that ended may not be made up for by one that is requested just now
-        let pending = self.can.as_ref().map(C::pending);
+        let pending = self.can.as_ref().map(|can| can.pending().count());
         self.look_at_hardware();
         let open = self.open();
         if open == 0 || pending == Some(open) {
             return;
         }
+        let pending = self.can.as_ref().map(C::pending);
         let places = self.places.fifo.iter_mut().take(Self::DEPTH);
         for place in places.chain([&mut self.places.stop]) {
             let Some(entry) = place else {
                 continue;
             };
             let was_open = entry.is_open();
+            if let (Some(pending), Some(request)) = (&pending, &entry.request)
+                && was_open
+                && pending.contains(request)
+            {
+                continue;
+            }
             entry.refresh::<C>();
             self.has_ended |= was_open && !entry.is_open();
             if !entry.is_open() && !entry.is_watched {

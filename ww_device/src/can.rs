@@ -31,8 +31,8 @@ use ww_link::{CanForm, CanFraming, OutOfBand};
 #[cfg(feature = "chorus")]
 use shrink_wrap::BufReader;
 use wire_weaver::{ConnectionId, NodeId, Peer, WireWeaverApiBackend};
-pub use ww_link::can::CanFilter;
 pub use ww_link::can::redundant::CanQueueState;
+pub use ww_link::can::{CanFilter, CanFilters};
 
 use crate::Priority;
 use crate::blocking;

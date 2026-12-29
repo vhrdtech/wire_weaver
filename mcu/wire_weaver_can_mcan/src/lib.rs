@@ -93,8 +93,7 @@ pub use waits::TxWaits;
 /// Takes the extended frames `filters` accept into RX FIFO 0 and rejects every other frame in the controller, so that
 /// the node is not interrupted by the traffic of others. The filters written before are dropped.
 ///
-/// A node takes `CanFilter::to_node(own)` and `CanFilter::ALL`, a Chorus node `CanFilter::to_node(own)` and
-/// `CanFilter::MULTICAST`.
+/// `ww_device::can::CanFilters::of_node` makes those of a node, for itself, for all nodes and for the groups it is in.
 ///
 /// Fails when `can` has fewer 29-bit filters (8 on the G0, those of the message RAM layout on the H7); the frames
 /// that match none are not rejected then.

@@ -52,6 +52,8 @@ pub static TO_VALUES: load::Turn = load::Turn::new(0, 100);
 pub static VALUES_LATE: AtomicU32 = AtomicU32::new(0);
 /// Room for the slots of this board. It has two.
 pub const OWN_SLOTS: usize = 4;
+/// The group both boards are in.
+pub const GROUP: GroupId = GroupId(JointBoard::CHORUS_BOARDS.first.0);
 
 /// The slots of the bus.
 pub const TABLE: &ScheduleTable<'static> = JointBoard::CHORUS_SCHEDULE;
@@ -158,7 +160,7 @@ pub async fn serve(parts: Parts<impl CanTx, impl CanRx>, own: CanNodeId, run: u3
     let Parts { tx, rx, buses, .. } = parts;
     let buffers = BUFFERS.take();
     let mut node = Node::<8, 4, 64, 2>::new(JointBoard::CHORUS);
-    node.join(GroupId(JointBoard::CHORUS_BOARDS.first.0), board::RANK)
+    node.join(GROUP, board::RANK)
         .expect("the group has a member for each board");
     let source = CanSource::<_, SOURCES, LEVELS, CanFdFraming>::new(rx, own).with_groups();
     let rx = FramedRx::<'_, _, NoTap, RxFramer<'_, CanFdFraming, CanSender, LEVELS>>::with_slots(

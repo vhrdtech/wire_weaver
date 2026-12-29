@@ -40,8 +40,8 @@ const REMEMBERED: usize = 4;
 /// A frame of the highest priority, as the function of a [StopReceiver] gets it.
 #[derive(Copy, Clone, Debug)]
 pub struct Stop<'a> {
-    /// Who sent it and to whom. [CanFilter::MULTICAST] lets frames to every group through, so a node in groups looks at
-    /// `destination` before it acts.
+    /// Who sent it and to whom. Stops to every group may come, also to those the node isn't in: look at `destination`
+    /// before acting.
     pub id: CanId,
     /// The data of the frame as it was on the bus. `id.head` tells what it is, and on CAN FD the message heads are in
     /// it.
@@ -221,8 +221,11 @@ fn sum(data: &[u8]) -> u32 {
 /// Of the frames that `filters` accept, those of the highest priority go there and the others into RX FIFO 0. The
 /// interrupt of RX FIFO 1 goes to line 1, all others go to line 0.
 ///
-/// Every filter takes two elements, of the 8 on the G0 or of those in the message RAM layout on the H7. The layout of
-/// an H7 also needs an RX FIFO 1 with the data size of the bus: without one, `into_normal` fails with
+/// The filters take their elements, of the 8 on the G0 or of those in the message RAM layout on the H7, and the stops one
+/// more for each. Filters for groups and for all share one, which also takes the stops to other groups: a G0 has room for
+/// `CanFilters::<6>`, the node, all and 4 groups.
+///
+/// The layout of an H7 also needs an RX FIFO 1 with the data size of the bus: without one, `into_normal` fails with
 /// `canzone::Error::RxFifoWatermarkOutOfRange`.
 ///
 /// Call it again in [McanCan::reconfigure](crate::McanCan::reconfigure) for another node id. After
@@ -245,10 +248,20 @@ pub fn set_filters_with_stop(
 
 /// The stops first: the first filter that matches decides.
 fn with_stops(filters: &[CanFilter]) -> impl Iterator<Item = (CanFilter, FilterAction)> + '_ {
-    let stops = filters.iter().filter_map(|filter| stops_of(*filter));
+    let to_many = |filter: &&CanFilter| is_multicast(**filter) && stops_of(**filter).is_some();
+    let is_shared = filters.iter().filter(to_many).nth(1).is_some();
+    let own = (filters.iter()).filter(move |filter| !(is_shared && is_multicast(**filter)));
+    let shared = is_shared.then_some(&CanFilter::MULTICAST);
+    let stops = own.chain(shared).filter_map(|filter| stops_of(*filter));
     let stops = stops.map(|filter| (filter, FilterAction::StoreInFifo1));
     let all = filters.iter();
     stops.chain(all.map(|filter| (*filter, FilterAction::StoreInFifo0)))
+}
+
+/// `filter` takes only frames that [CanFilter::MULTICAST] takes too.
+const fn is_multicast(filter: CanFilter) -> bool {
+    let wide = CanFilter::MULTICAST;
+    filter.mask & wide.mask == wide.mask && wide.accepts(filter.id)
 }
 
 /// The frames of `filter` with the highest priority, `None` when it takes only others.
@@ -271,6 +284,7 @@ mod tests {
     use canzone::{ExtendedId, StandardId};
     use std::vec::Vec;
     use ww_device::Priority;
+    use ww_device::can::CanFilters;
     use ww_device::ww_link::can::{ALL, CanNodeId, FIRST_GROUP};
 
     const OWN: u8 = 16;
@@ -354,6 +368,27 @@ mod tests {
             }
         }
         assert_eq!(with_stops(&filters).count(), 4, "of the 8 of a G0");
+    }
+
+    #[test]
+    fn the_filters_of_four_groups_fit_a_g0_with_their_stops() {
+        let own = CanNodeId::new(OWN).unwrap();
+        let filters = CanFilters::<6>::of_node(Some(own), [0, 1, 2, 3]);
+        let filters = filters.as_slice();
+        assert_eq!(filters.len(), 6);
+        assert_eq!(with_stops(filters).count(), 8);
+        for destination in [OWN, FIRST_GROUP, FIRST_GROUP + 3, ALL] {
+            let stop = action(with_stops(filters), id(7, destination, 0));
+            assert_eq!(stop, Some(FilterAction::StoreInFifo1));
+            let other = action(with_stops(filters), id(6, destination, 0));
+            assert_eq!(other, Some(FilterAction::StoreInFifo0));
+        }
+        // a stop to another group comes too, its other frames don't
+        let foreign = FIRST_GROUP + 4;
+        let stop = action(with_stops(filters), id(7, foreign, 0));
+        assert_eq!(stop, Some(FilterAction::StoreInFifo1));
+        assert_eq!(action(with_stops(filters), id(6, foreign, 0)), None);
+        assert_eq!(action(with_stops(filters), id(7, OWN + 1, 0)), None);
     }
 
     #[test]

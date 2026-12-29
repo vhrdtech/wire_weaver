@@ -27,7 +27,7 @@ use ww_device::can::hold::{
     Arming, CanHold, CanStop, Hold, SLOT_PRIORITY, SlotCounts, StopCount, StopState, TxFrame,
 };
 use ww_device::can::schedule::{EachSlot, SlotInterrupt, SlotStart};
-use ww_device::can::{CanFilter, CanQueue, CanQueueState, CanRx, CanRxFrame, CanTx, TxStamp};
+use ww_device::can::{CanFilters, CanQueue, CanQueueState, CanRx, CanRxFrame, CanTx, TxStamp};
 use ww_device::{Clock, EmbassyClock, Instant};
 use ww_link::CanId;
 use ww_link::can::{ALL, CanNodeId};
@@ -202,7 +202,9 @@ fn start_bus(bus: usize, mut can: FdCan<ConfigMode>, starter: Starter, own: CanN
     can.set_timestamp_counter_source(TimestampSource::FromTIM3);
     can.set_automatic_bus_off_recovery(false); // the driver waits longer each time
     let mut can = if bus == 0 { costs::measure(can) } else { can };
-    set_filters_with_stop(&mut can, &[CanFilter::to_node(own), CanFilter::MULTICAST])
+    // six filters and the two of the stops are all that the B129A has
+    let filters = CanFilters::<6>::of_node(Some(own), [crate::node::GROUP.0]);
+    set_filters_with_stop(&mut can, filters.as_slice())
         .expect("two filter elements for each filter");
     let can = can
         .into_normal()

@@ -2110,6 +2110,11 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
 - ✅ **CBUS-14 Chorus on servers with `no_alloc = false`** — The table of the `chorus` argument of `ww_codegen!` has the
   same paths and sizes there; a property type with a lifetime has no size and is refused in a `WriteEach`. Tests: the
   scenarios of `tests/chorus` on `OwnedJointBoard`.
+- ✅ **CBUS-24 Filters for the groups of a node** — `CanFilters::of_node` makes the controller's filters for a node, for
+  all nodes and for the groups it is in; without room for all of them, for every group. Before, a node woke for the frames
+  of all 30 groups. Stops share one filter for all groups, so a G0 has room for 4 groups. Tests in `ww_link` and
+  `wire_weaver_can_mcan`. Measured on an STM32G0B1 on two full buses, half of the frames for another group: 1 frame lost
+  in the controller in 18 s, 5076 before. [Docs](docs/api/chorus.md#filtering-in-the-can-controller).
 - 🚧 **CBUS-23 Time-triggered schedule** — `schedule!` in a bus API gives each group member a slot for its values in a
   cycle of the shared clock. `ww_can_schedule` (const table, checks, hash, `frame_time`), `Server::CHORUS_SCHEDULE`;
   tests there, `tests/chorus` (`table`), `wire_weaver_evolution` (`tests::bus`). `ww_device` (feature `schedule`) sends by

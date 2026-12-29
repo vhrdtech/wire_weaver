@@ -304,10 +304,12 @@ the Unix epoch. The nodes get the time from the bus itself, see
 
 ### Filtering in the CAN controller
 
-A node on a busy bus should not wake for frames that are meant for others. `ww_link::can::CanFilter` gives the
-identifier and mask pairs for the controller's filters: `to_node(own)` for the node itself, and `MULTICAST` for the
-groups and all. On the STM32G0 and H7, `wire_weaver_can_mcan::set_filters` writes them.
-A node that gets another node id or bit rate while it runs writes them again in `McanCan::reconfigure`.
+A node on a busy bus should not wake for frames that are meant for others. `ww_device::can::CanFilters` makes the
+identifier and mask pairs for the controller's filters: `CanFilters::<8>::of_node(Some(own), groups)` takes the frames
+to the node itself, to all nodes and to its groups, where `groups` is `node.groups().map(|group| group.0)`. With more
+groups than the 8 filters have room for, it takes the frames of every group, and the node drops those it is not in.
+On the STM32G0 and H7, `wire_weaver_can_mcan::set_filters` writes them.
+A node that gets another node id, bit rate or group while it runs writes them again in `McanCan::reconfigure`.
 
 ### What it costs
 

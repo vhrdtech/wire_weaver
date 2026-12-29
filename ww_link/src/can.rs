@@ -186,8 +186,8 @@ impl CanId {
 }
 
 /// An acceptance filter for a CAN controller: it takes a 29-bit identifier that equals `id` in the bits set in
-/// `mask`. A node with [to_node](Self::to_node) and [MULTICAST](Self::MULTICAST), or [ALL](Self::ALL) without
-/// groups, is not interrupted by the frames of other nodes.
+/// `mask`. A node with [to_node](Self::to_node), [ALL](Self::ALL) and one [to_group](Self::to_group) for each group it is
+/// in is not interrupted by frames for others: [CanFilters::of_node].
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct CanFilter {
@@ -207,6 +207,14 @@ impl CanFilter {
         Self::to(own.0, ADDRESS_MASK as u8)
     }
 
+    /// The frames to the group number `group`, from 0. None above the last one, [LAST_GROUP].
+    pub const fn to_group(group: u8) -> Option<Self> {
+        if group > LAST_GROUP - FIRST_GROUP {
+            return None;
+        }
+        Some(Self::to(FIRST_GROUP + group, ADDRESS_MASK as u8))
+    }
+
     const fn to(destination: u8, mask: u8) -> Self {
         CanFilter {
             id: OURS | (destination as u32) << 13,
@@ -217,6 +225,58 @@ impl CanFilter {
     /// Whether a frame with the 29-bit identifier `id` passes.
     pub const fn accepts(self, id: u32) -> bool {
         (id ^ self.id) & self.mask == 0
+    }
+}
+
+/// The acceptance filters of one node, at most `N`: as many as its CAN controller has room for.
+#[derive(Copy, Clone, Debug)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub struct CanFilters<const N: usize> {
+    filters: [CanFilter; N],
+    len: usize,
+}
+
+impl<const N: usize> CanFilters<N> {
+    /// Takes the frames to `own`, to every node and to the group numbers `groups`, from 0.
+    ///
+    /// When there are more groups than places, it takes the frames to all groups ([CanFilter::MULTICAST]): the node wakes
+    /// for more of them, and misses none. `own` is `None` for a node without a node id. Set the filters again when the node
+    /// joins another group.
+    pub fn of_node(own: Option<CanNodeId>, groups: impl IntoIterator<Item = u8>) -> Self {
+        const { assert!(N >= 2, "one place for the node and one for all others") };
+        let mut taken = CanFilters {
+            filters: [CanFilter::ALL; N],
+            len: 0,
+        };
+        if let Some(own) = own {
+            taken.push(CanFilter::to_node(own));
+        }
+        let shared = taken.len;
+        taken.push(CanFilter::ALL);
+        for group in groups {
+            let has_room = CanFilter::to_group(group).is_some_and(|filter| taken.push(filter));
+            if !has_room {
+                taken.len = shared;
+                taken.push(CanFilter::MULTICAST);
+                break;
+            }
+        }
+        taken
+    }
+
+    /// False when it is full.
+    fn push(&mut self, filter: CanFilter) -> bool {
+        let Some(place) = self.filters.get_mut(self.len) else {
+            return false;
+        };
+        *place = filter;
+        self.len += 1;
+        true
+    }
+
+    /// The filters, in any order.
+    pub fn as_slice(&self) -> &[CanFilter] {
+        self.filters.get(..self.len).unwrap_or(&self.filters)
     }
 }
 
@@ -1196,6 +1256,43 @@ mod tests {
             // a Cyphal frame passes none
             assert!(!CanFilter::MULTICAST.accepts(raw & !(1 << 23)));
         }
+    }
+
+    #[test]
+    fn the_filters_of_a_node_take_only_its_groups() {
+        let node = CanNodeId::new(5).unwrap();
+        let taken = |filters: &[CanFilter]| {
+            let id = |destination| CanId {
+                priority: Priority::NORMAL,
+                head: CanHeadBits::default(),
+                packed: false,
+                destination,
+                source: 0x3F,
+                count: 7,
+            };
+            let all = (0..=0x7F).filter(|to| filters.iter().any(|f| f.accepts(id(*to).to_raw())));
+            all.collect::<std::vec::Vec<u8>>()
+        };
+        let every_group: std::vec::Vec<u8> = (FIRST_GROUP..=ALL).collect();
+        let to_node_and = |others: &[u8]| [&[5], others].concat();
+
+        let filters = CanFilters::<4>::of_node(Some(node), []);
+        assert_eq!(taken(filters.as_slice()), [5, ALL]);
+        let filters = CanFilters::<4>::of_node(None, [29]);
+        assert_eq!(taken(filters.as_slice()), [LAST_GROUP, ALL]);
+        let filters = CanFilters::<4>::of_node(Some(node), [0, 7]);
+        assert_eq!(
+            taken(filters.as_slice()),
+            [5, FIRST_GROUP, FIRST_GROUP + 7, ALL]
+        );
+        // no place for the third group: all of them
+        let filters = CanFilters::<4>::of_node(Some(node), [0, 7, 9]);
+        assert_eq!(filters.as_slice().len(), 2);
+        assert_eq!(taken(filters.as_slice()), to_node_and(&every_group));
+        // not a group
+        let filters = CanFilters::<4>::of_node(Some(node), [30]);
+        assert_eq!(taken(filters.as_slice()), to_node_and(&every_group));
+        assert_eq!(CanFilter::to_group(30), None);
     }
 
     #[test]

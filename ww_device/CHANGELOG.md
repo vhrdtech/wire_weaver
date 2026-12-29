@@ -58,6 +58,7 @@
 
 ### Features
 
+- `can::CanFilters`, from `ww_link`: the filters of a node and its groups (CBUS-24).
 - `CanHold::arm_slot` and `is_slot_started`: hardware starts the frame of a slot on time. By default nothing changes (TR-55).
 - `Arming` is the answer of `arm_slot`: a frame behind another one is armed when that one has ended (TR-55).
 - `CanHold::ARMED_AHEAD`: `slot-servo` keeps one start offset for the hardware and one for the CPU, per bus (TR-55).

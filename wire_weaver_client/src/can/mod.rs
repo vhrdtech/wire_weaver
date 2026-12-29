@@ -51,7 +51,8 @@ use ww_can_schedule::frame_time::DLC_LENS;
 use ww_framer::can::CanHeadBits;
 use ww_framer::prefix::FrameReport;
 use ww_link::can::{
-    CLASSIC_FRAME_LEN, CanId, CanReceiver, CanTransmitter, Delivery, PRIORITY_LEVELS, TxCounts,
+    CLASSIC_FRAME_LEN, CanId, CanReceiver, CanTransmitter, Delivery, Heard, PRIORITY_LEVELS,
+    TxCounts,
 };
 use ww_link::{CanFdFraming, CanForm, CanFraming, FramingRxOwned, FramingTxOwned, Kind};
 
@@ -1053,6 +1054,7 @@ async fn receive_frames<I: CanInterface, F: CanForm>(
 ) {
     let mut receiver = CanReceiver::<SOURCES, PRIORITY_LEVELS, F>::new(config.own).with_allocator();
     let mut assemblies = HashMap::new();
+    let start = Instant::now();
     loop {
         let frame = match interface.receive().await {
             Ok(frame) => frame,
@@ -1063,7 +1065,11 @@ async fn receive_frames<I: CanInterface, F: CanForm>(
         };
         receiver.count_rx_lost(interface.take_rx_overflows());
         trace!("rx CAN {:08X}#{:02x?}", frame.id, frame.data());
-        if let Some(delivery) = receiver.receive(frame.id, frame.extended, frame.data().len()) {
+        let read_at = u64::try_from(start.elapsed().as_micros()).unwrap_or(u64::MAX);
+        let heard = Heard::Read(wire_weaver::lifecycle::Instant::from_micros(read_at));
+        if let Some(delivery) =
+            receiver.receive(frame.id, frame.extended, frame.data().len(), heard)
+        {
             let sender = delivery.sender;
             let source = sender.source;
             let mut has_hello = false;

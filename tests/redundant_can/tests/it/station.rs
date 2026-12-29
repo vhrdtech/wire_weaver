@@ -227,7 +227,7 @@ async fn receive<F: CanForm>(own: u8, mut rx: impl CanRx, shared: Shared) {
         let Ok(frame) = rx.receive(&mut buf).await else {
             panic!("a simulated driver doesn't fail");
         };
-        if let Some(delivery) = link.receive(frame.id, frame.extended, frame.len) {
+        if let Some(delivery) = link.receive(frame.id, frame.extended, frame.len, frame.heard()) {
             let is_right = buf[2..frame.len].iter().all(|byte| *byte == FILL);
             shared.got.borrow_mut().push(Got {
                 from: delivery.sender.source.get(),

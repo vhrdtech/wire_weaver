@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use ww_link::can::CanId;
+use ww_link::can::{CanId, Instant};
 
 use crate::assembly::{Assembler, Outcome, Sender};
 use crate::event::Foreign;
@@ -55,6 +55,7 @@ impl Interfaces {
         interface: &Arc<str>,
         id: CanId,
         data: &[u8],
+        at: Instant,
     ) -> Result<Vec<Outcome>, Foreign> {
         if !self.assemblers.contains_key(interface) && self.assemblers.len() == INTERFACES_MAX {
             return Err(Foreign::TooManyInterfaces);
@@ -69,7 +70,7 @@ impl Interfaces {
             self.held -= before.held;
         }
         self.frames += 1;
-        let outcomes = assembler.push(self.frames, id, data);
+        let outcomes = assembler.push(self.frames, id, data, at);
         if let Some(after) = assembler.open(sender) {
             self.open.insert(after.first_frame, (interface, sender));
             self.held += after.held;
@@ -128,7 +129,12 @@ mod tests {
     }
 
     fn push(interfaces: &mut Interfaces, name: &str, frame: &Sent) -> Vec<Outcome> {
-        let outcomes = interfaces.push(&Arc::from(name), frame.id, &frame.data);
+        let outcomes = interfaces.push(
+            &Arc::from(name),
+            frame.id,
+            &frame.data,
+            Instant::from_micros(0),
+        );
         outcomes.expect("few interfaces")
     }
 

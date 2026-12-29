@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixes
+
+- A node on CAN with timestamps loses no new frame whose count came round behind its filters (TR-57).
+
 ### Breaking
 
 - `can::hold::Hold` moves one frame for each call of `go_on`: call it until it says false (TR-51).

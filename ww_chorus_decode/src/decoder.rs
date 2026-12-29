@@ -109,7 +109,8 @@ impl Decoder {
         id: CanId,
         data: &[u8],
     ) -> Result<Vec<EventKind>, Foreign> {
-        let outcomes = self.interfaces.push(interface, id, data)?;
+        let at = Instant::from_micros(u64::try_from(self.now.as_micros()).unwrap_or(u64::MAX));
+        let outcomes = self.interfaces.push(interface, id, data, at)?;
         let kinds = outcomes
             .into_iter()
             .map(|outcome| self.event(interface, id, outcome));

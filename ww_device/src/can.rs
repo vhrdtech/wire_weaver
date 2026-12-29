@@ -24,14 +24,14 @@ use ww_framer::traits::{Head, HeadLen};
 use ww_link::Kind;
 use ww_link::can::{
     ALL, AnonymousId, CanNodeId, CanReceiver, CanSender, CanStats, CanTransmitter, FIRST_GROUP,
-    SourceId,
+    Heard, SourceId,
 };
 use ww_link::{CanForm, CanFraming, OutOfBand};
 
 #[cfg(feature = "chorus")]
 use shrink_wrap::BufReader;
 use wire_weaver::{ConnectionId, NodeId, Peer, WireWeaverApiBackend};
-pub use ww_link::can::redundant::CanQueueState;
+pub use ww_link::can::redundant::{CanQueueState, CopyWindow};
 pub use ww_link::can::{CanFilter, CanFilters};
 
 use crate::Priority;
@@ -276,6 +276,13 @@ pub struct CanRxFrame {
     /// ([Clock](crate::Clock)): a node follows the time of its bus with it (CBUS-5). `None` from a driver without
     /// timestamps, never a time read by software.
     pub stamp: Option<Instant>,
+}
+
+impl CanRxFrame {
+    /// Its time for the check of repeats: [Heard::Unknown] without a timestamp.
+    pub fn heard(&self) -> Heard {
+        self.stamp.map_or(Heard::Unknown, Heard::Stamped)
+    }
 }
 
 /// The receive half of a CAN driver.
@@ -630,7 +637,7 @@ impl<D: BlockingCanTx, F: CanForm, U: UrgentEvents> blocking::SwitchTo<SourceId>
 
 /// [PacketSource] on CAN: keeps the frames for this node, by sender (source and priority class, see
 /// `ww_link::can::RxCounts`). `SOURCES` node ids from 0 have a count table entry, `LEVELS` (3..=8) priority
-/// classes: a node that serves hosts up to id 7 on 3 classes keeps `CanSource<D, 8, 3>` (24 B). `F` is the bus's
+/// classes: a node that serves hosts up to id 7 on 3 classes keeps `CanSource<D, 8, 3>` (40 B). `F` is the bus's
 /// form: frames of the other one are dropped as foreign.
 pub struct CanSource<D, const SOURCES: usize = 64, const LEVELS: usize = 8, F = CanFraming> {
     driver: D,
@@ -666,6 +673,15 @@ impl<D, const SOURCES: usize, const LEVELS: usize, F: CanForm> CanSource<D, SOUR
         }
     }
 
+    /// Knows CAN's repeats for the `window` of the bus's bit rate, see [CanReceiver::with_window].
+    #[must_use]
+    pub fn with_window(self, window: CopyWindow) -> Self {
+        CanSource {
+            receiver: self.receiver.with_window(window),
+            ..self
+        }
+    }
+
     /// The node id frames are kept for, besides those to every node.
     pub fn own(&self) -> Option<CanNodeId> {
         self.receiver.own()
@@ -696,7 +712,9 @@ impl<D, const SOURCES: usize, const LEVELS: usize, F: CanForm> CanSource<D, SOUR
         &mut self,
         frame: &CanRxFrame,
     ) -> Option<ReceivedFrame<CanSender, OutOfBand<F>>> {
-        let delivery = self.receiver.receive(frame.id, frame.extended, frame.len)?;
+        let delivery = self
+            .receiver
+            .receive(frame.id, frame.extended, frame.len, frame.heard())?;
         self.addressed = Addressed {
             to: match delivery.destination {
                 ALL => Destination::All,

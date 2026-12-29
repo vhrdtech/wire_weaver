@@ -4,7 +4,10 @@ use std::collections::BTreeMap;
 
 use ww_framer::pieces::{Piece, pieces_out_of_band, verify_split};
 use ww_framer::traits::MessageKind;
-use ww_link::can::{CanFdFraming, CanForm, CanFraming, CanId, PRIORITY_LEVELS, RxCounts, Sequence};
+use ww_link::can::redundant::CopyWindow;
+use ww_link::can::{
+    CanFdFraming, CanForm, CanFraming, CanId, Instant, PRIORITY_LEVELS, RxCounts, Sequence,
+};
 
 use crate::event::Broken;
 
@@ -67,7 +70,6 @@ impl From<&Partial> for Open {
 }
 
 /// Puts together the messages of all senders of one interface. It holds at most one message per sender and priority.
-#[derive(Default)]
 pub(crate) struct Assembler {
     counts: RxCounts<SOURCES, PRIORITY_LEVELS>,
     slots: BTreeMap<Sender, Slot>,
@@ -75,13 +77,27 @@ pub(crate) struct Assembler {
     frame: u64,
 }
 
+impl Default for Assembler {
+    fn default() -> Self {
+        // the shortest window: a capture does not tell the bit rate
+        Self {
+            counts: RxCounts::new(CopyWindow::FASTEST_FD),
+            slots: BTreeMap::new(),
+            frame: 0,
+        }
+    }
+}
+
 impl Assembler {
-    /// Takes the next frame of the interface, frame number `frame` of the capture.
-    pub(crate) fn push(&mut self, frame: u64, id: CanId, data: &[u8]) -> Vec<Outcome> {
+    /// Takes the next frame of the interface, frame number `frame` of the capture, on the bus at `at`.
+    pub(crate) fn push(&mut self, frame: u64, id: CanId, data: &[u8], at: Instant) -> Vec<Outcome> {
         self.frame = frame;
         let mut out = Vec::new();
         let sender = (id.source, id.priority.level());
-        match self.counts.check(id.source, id.priority, id.count) {
+        match self
+            .counts
+            .check(id.source, id.priority, id.count, Some(at))
+        {
             Some(Sequence::Duplicate) => return vec![Outcome::Repeated],
             Some(Sequence::Gap) => {
                 out.push(Outcome::Lost);
@@ -262,9 +278,10 @@ mod tests {
     use crate::testing::{Frames, HOST, Sent};
 
     const NODE: u8 = 1;
+    const START: Instant = Instant::from_micros(0);
 
     fn push(assembler: &mut Assembler, frame: &Sent) -> Vec<Outcome> {
-        assembler.push(0, frame.id, &frame.data)
+        assembler.push(0, frame.id, &frame.data, START)
     }
 
     fn push_all(assembler: &mut Assembler, frames: &[Sent]) -> Vec<Outcome> {
@@ -383,7 +400,7 @@ mod tests {
         let mut frames = Frames::new(HOST, false);
         let mut assembler = Assembler::default();
         let sent = frames.message(NODE, 1, &bytes(20));
-        assembler.push(7, sent[0].id, &sent[0].data);
+        assembler.push(7, sent[0].id, &sent[0].data, START);
         let sender = (HOST, sent[0].id.priority.level());
         let open = assembler.evict(sender).expect("an open message");
         assert_eq!((open.first_frame, open.to), (7, NODE));
@@ -413,7 +430,7 @@ mod tests {
             let longest = if id.packed { 65 } else { 9 };
             let len = next() as usize % longest;
             let data: Vec<u8> = (0..len).map(|_| next() as u8).collect();
-            for outcome in assembler.push(i.into(), id, &data) {
+            for outcome in assembler.push(i.into(), id, &data, START) {
                 if let Outcome::Message { bytes, .. } = outcome {
                     assert!(bytes.len() <= MESSAGE_MAX);
                 }

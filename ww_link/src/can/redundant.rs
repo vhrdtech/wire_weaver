@@ -60,6 +60,8 @@ const FD_DATA_BITS_MIN: u32 = 32;
 /// Frames a copy may be behind: half of what the 6-bit count tells apart.
 const FRAMES_BEHIND_MAX: u64 = 31;
 const COUNTS: u8 = 64;
+const M1: NonZeroU32 = NonZeroU32::new(1_000_000).expect("not zero");
+const M8: NonZeroU32 = NonZeroU32::new(8_000_000).expect("not zero");
 
 /// How long a copy may be behind the first one, see the [module docs](self#times). It holds the one bit rate of all
 /// buses, and all nodes use the same.
@@ -70,6 +72,15 @@ pub struct CopyWindow {
 }
 
 impl CopyWindow {
+    /// The window of the fastest classic bus, 1 Mbit/s: no longer than that of any other.
+    pub const FASTEST_CLASSIC: Self = Self::classic(M1);
+    /// The window of the fastest CAN FD bus, 1 and 8 Mbit/s.
+    pub const FASTEST_FD: Self = Self::fd(M1, M8);
+
+    pub(super) const fn as_micros(self) -> u64 {
+        self.micros as u64
+    }
+
     /// The window of classic buses, 2.077 ms at 1 Mbit/s. `bit_rate` is in bits per second.
     pub const fn classic(bit_rate: NonZeroU32) -> Self {
         Self::of_frames(CLASSIC_BITS_MIN, bit_rate, 0, bit_rate)

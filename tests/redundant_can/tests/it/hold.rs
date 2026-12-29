@@ -19,7 +19,7 @@ use ww_device::can::mutex::NoopRawMutex;
 use ww_device::can::redundant::{RedundantCan, Slots};
 use ww_device::can::{CanQueue, CanTx};
 use ww_framer::can::CanHeadBits;
-use ww_link::can::{ALL, CanNodeId, CanReceiver, CanSender, CanTransmitter};
+use ww_link::can::{ALL, CanNodeId, CanReceiver, CanSender, CanTransmitter, Heard};
 use ww_link::{CanFdFraming, CanForm, CanFraming, CanId, FramingRx, FramingTx};
 
 use crate::property::Random;
@@ -131,7 +131,7 @@ impl<const STOP_BUFFER: bool> Rig<STOP_BUFFER> {
         std::iter::from_fn(|| self.host.try_recv())
             .filter(|received| {
                 let (id, len) = (received.frame.id().raw(), received.frame.data().len());
-                link.receive(id, true, len).is_some()
+                link.receive(id, true, len, Heard::Unknown).is_some()
             })
             .map(|received| received.frame.data()[0])
             .collect()
@@ -259,7 +259,7 @@ fn assemble<F: CanForm, const LEVELS: usize>(
     let mut rx = FramingRx::<F, CanSender, 16>::with_slots(&mut buf, 200);
     let mut heard = Vec::new();
     for (id, data) in frames {
-        let Some(delivery) = link.receive(*id, true, data.len()) else {
+        let Some(delivery) = link.receive(*id, true, data.len(), Heard::Unknown) else {
             continue;
         };
         if delivery.priority >= SLOT_PRIORITY {

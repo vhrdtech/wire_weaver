@@ -7,7 +7,9 @@ use std::time::Duration;
 use ww_can_sim::{BitRate, Bus, BusConfig, Fault, Frame, Node, NodeConfig, TxOrder};
 use ww_framer::can::CanHeadBits;
 use ww_framer::traits::MessageKind;
-use ww_link::can::{CanNodeId, CanReceiver, CanSender, CanStats, CanTransmitter, FD_FRAME_LEN};
+use ww_link::can::{
+    CanNodeId, CanReceiver, CanSender, CanStats, CanTransmitter, FD_FRAME_LEN, Heard,
+};
 use ww_link::{CanFdFraming, CanFraming, CanId, FramingRx, FramingTx, OutOfBand, Priority};
 
 use crate::{extended, observer};
@@ -67,8 +69,12 @@ fn receive(host: &Node) -> (Vec<(u8, u8, Vec<u8>)>, CanStats) {
     while let Some(received) = host.try_recv() {
         let frame = received.frame;
         let id = frame.id();
-        let Some(delivery) = receiver.receive(id.raw(), id.is_extended(), frame.data().len())
-        else {
+        let Some(delivery) = receiver.receive(
+            id.raw(),
+            id.is_extended(),
+            frame.data().len(),
+            Heard::Unknown,
+        ) else {
             continue;
         };
         if delivery.gap {

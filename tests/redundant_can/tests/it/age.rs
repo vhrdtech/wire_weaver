@@ -16,7 +16,7 @@ use ww_device::can::mutex::NoopRawMutex;
 use ww_device::can::redundant::RedundantCan;
 use ww_device::can::{CanQueue, CanTx};
 use ww_framer::can::CanHeadBits;
-use ww_link::can::{ALL, CanNodeId, CanReceiver};
+use ww_link::can::{ALL, CanNodeId, CanReceiver, Heard};
 use ww_link::{CanFraming, CanId};
 
 use crate::station::{WINDOW, World, ms, run, us};
@@ -113,7 +113,7 @@ impl Rig {
         std::iter::from_fn(|| self.host.try_recv())
             .filter(|received| {
                 let (id, len) = (received.frame.id().raw(), received.frame.data().len());
-                let delivery = link.receive(id, true, len);
+                let delivery = link.receive(id, true, len, Heard::Unknown);
                 delivery.is_some_and(|delivery| delivery.sender.source.get() == NODE)
             })
             .map(|received| received.frame.data()[0])

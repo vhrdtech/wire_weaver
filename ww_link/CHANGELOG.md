@@ -6,8 +6,13 @@
 
 - A README and a comment on the `defmt` feature.
 
+### Breaking
+
+- `CanReceiver::receive` and `RxCounts::check` take the time of the frame, `RxCounts::new` a `CopyWindow` (TR-57).
+
 ### Fixes
 
+- A CAN frame with the count last heard is a repeat only shortly after it, not 64 frames later (TR-57).
 - `CopyMatcher` pairs no frames 64 counts apart and passes no old frame when one bus's queue is far behind (TR-49).
 - `CanReceiver` delivers a published stop also when its count repeats, as after a restart of the sender (TR-53).
 

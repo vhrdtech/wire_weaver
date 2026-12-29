@@ -976,13 +976,19 @@ catches a frame that was lost or repeated in a way the counts did not show.
 
 These limits remain:
 
-- A sender's counts run per priority level, across all destinations. After exactly 64 frames to other nodes at the
-  same level, a frame's count matches the last one heard, and the frame is dropped as a repeat. A request it belongs
-  to is answered by its timeout.
+- A sender's counts run per priority level, across all destinations, and come back after 64 frames. A frame with the
+  count last heard is a repeat only shortly after the first one: for 31 of the shortest frames at least, 2 ms at
+  1 Mbit/s, and less than 62. A later one is new. This needs the controller's timestamps (`CanRxFrame::stamp`). With a
+  driver that has none, a node drops a frame after exactly 64 frames that it did not receive. A request it belongs to
+  is answered by its timeout, but a published value is lost.
+- A repeat that waits longer than that, behind frames of a higher priority, is delivered twice. On a bus slower than
+  1 Mbit/s, or than 1 and 8 Mbit/s on CAN FD, set the window of its bit rate with `CanSource::with_window`.
+- A host knows only when it read a frame. It uses that for bus messages. An answer after exactly 64 other frames is
+  still dropped, and the request ends with its timeout.
 - A [[link session]] starts with a message that makes the receiver forget the sender's old counts, so no request or
-  answer of a new session is taken for a repeat. Bus messages have no session. A host starts its counts at random, so
-  its first bus message after a restart is dropped about one time in 64. A node starts its counts at 0 after a reset.
-  If the others last heard 0 from it, its first bus message is dropped.
+  answer of a new session is taken for a repeat. Bus messages have no session. Their first one after a restart
+  is taken for a repeat only by a receiver without timestamps, when its count is the last one heard. A host starts its
+  counts at random, and a node at 0.
 
 ## How long frames wait
 

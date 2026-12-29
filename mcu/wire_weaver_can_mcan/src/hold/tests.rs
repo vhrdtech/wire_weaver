@@ -1133,7 +1133,7 @@ fn only_a_frame_that_ended_has_an_outcome_to_ask_for() {
     node.change(|_, fifo| assert!(fifo.has_outcomes(), "B is cancelled on the wire"));
     node.can.end(false);
     node.go_on();
-    node.change(|hold, fifo| hold.release(fifo));
+    node.release();
     node.send_all();
     assert_eq!(node.can.sent, [A, B], "neither was lost");
 }

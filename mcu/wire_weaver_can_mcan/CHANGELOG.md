@@ -15,6 +15,7 @@
 ### Features
 
 - Feature `slot-timer` includes the start by timer and DMA, `McanCan::with_slot_dma`; `slot-interrupt` leaves it out (TR-55).
+- A firmware with `slot-timer` takes more flash, also without `with_slot_dma`: use `slot-interrupt` to avoid that (TR-55).
 - Starting slots by DMA changes no message: old and new nodes still share a bus (TR-55).
 - Waiting for an empty TX FIFO and copying the next held frame are two critical sections (TR-51, TR-53).
 - Feature `slot-servo`: the driver gives a schedule the timestamps of its slots, and the server only the others (CBUS-23).

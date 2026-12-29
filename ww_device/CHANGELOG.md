@@ -6,6 +6,7 @@
 
 - A node on CAN loses no new frame whose count came round behind its filters (TR-57).
 - The interrupt of a `Schedule` gives way between the frames it takes back: a slot's value is set in time (TR-51).
+- `Hold` asks for no outcomes when none can be new; drivers can implement `TakeBack::has_outcomes` for it (TR-51).
 
 ### Breaking
 

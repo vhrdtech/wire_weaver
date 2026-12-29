@@ -21,7 +21,7 @@ use core::time::Duration;
 
 use canzone::{
     BusOffState, ConfigMode, ExtendedId, FdCan, FdCanInstance, Interrupts, NormalOperationMode,
-    PreparedTx, TxBufferIdx, TxRequest,
+    PreparedTx, TxBufferIdx, TxPending, TxRequest,
 };
 use embassy_sync::blocking_mutex::Mutex;
 use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
@@ -644,6 +644,10 @@ impl Port<'_> {
 
 impl Controller for Port<'_> {
     type Request = TxRequest;
+    type Pending<'p>
+        = TxPending<'p>
+    where
+        Self: 'p;
 
     fn is_on_bus(&self) -> bool {
         self.controller.bus_off_state() == BusOffState::OnBus
@@ -775,8 +779,8 @@ impl Controller for Port<'_> {
         match armed {}
     }
 
-    fn pending(&self) -> usize {
-        self.controller.tx_pending_count() as usize
+    fn pending(&self) -> TxPending<'_> {
+        self.controller.tx_pending()
     }
 
     fn cancel_pending(&mut self) {

@@ -12,6 +12,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 ## [Unreleased]
 
 - A client comes back at once after a crash of the hub, instead of up to 15 s later (CLT-40). See `wire_weaver_client`.
+- A CAN node with filters drops no new frame as a repeat; nothing changes on the wire (TR-57). See `ww_link`.
 
 ## [0.28.1] - 2026-12-29
 

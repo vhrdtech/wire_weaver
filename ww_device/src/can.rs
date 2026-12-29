@@ -630,7 +630,7 @@ impl<D: BlockingCanTx, F: CanForm, U: UrgentEvents> blocking::SwitchTo<SourceId>
 
 /// [PacketSource] on CAN: keeps the frames for this node, by sender (source and priority class, see
 /// `ww_link::can::RxCounts`). `SOURCES` node ids from 0 have a count table entry, `LEVELS` (3..=8) priority
-/// classes: a node that serves hosts up to id 7 on 3 classes keeps `CanSource<D, 8, 3>` (24 B). `F` is the bus's
+/// classes: a node that serves hosts up to id 7 on 3 classes keeps `CanSource<D, 8, 3>` (72 B). `F` is the bus's
 /// form: frames of the other one are dropped as foreign.
 pub struct CanSource<D, const SOURCES: usize = 64, const LEVELS: usize = 8, F = CanFraming> {
     driver: D,
@@ -695,8 +695,14 @@ impl<D, const SOURCES: usize, const LEVELS: usize, F: CanForm> CanSource<D, SOUR
     pub(crate) fn accept(
         &mut self,
         frame: &CanRxFrame,
+        data: &[u8],
     ) -> Option<ReceivedFrame<CanSender, OutOfBand<F>>> {
-        let delivery = self.receiver.receive(frame.id, frame.extended, frame.len)?;
+        debug_assert!(
+            frame.len <= data.len(),
+            "a driver's length is that of its data"
+        );
+        let data = &data[..frame.len.min(data.len())];
+        let delivery = self.receiver.receive(frame.id, frame.extended, data)?;
         self.addressed = Addressed {
             to: match delivery.destination {
                 ALL => Destination::All,
@@ -730,7 +736,7 @@ impl<D: CanRx, const SOURCES: usize, const LEVELS: usize, F: CanForm>
         loop {
             let frame = self.driver.receive(buf).await?;
             self.receiver.count_rx_lost(self.driver.take_rx_overflows());
-            if let Some(received) = self.accept(&frame) {
+            if let Some(received) = self.accept(&frame, buf) {
                 return Ok(received);
             }
         }
@@ -766,7 +772,7 @@ where
         data: &[u8],
         backend: &mut B,
     ) -> Option<LinkEvent> {
-        let received = self.source_mut().accept(&frame)?;
+        let received = self.source_mut().accept(&frame, data)?;
         let addressed = self.source_mut().accepted_for();
         self.on_received(now, data, received, addressed, backend)
     }

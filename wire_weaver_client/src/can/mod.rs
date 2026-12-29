@@ -1063,7 +1063,7 @@ async fn receive_frames<I: CanInterface, F: CanForm>(
         };
         receiver.count_rx_lost(interface.take_rx_overflows());
         trace!("rx CAN {:08X}#{:02x?}", frame.id, frame.data());
-        if let Some(delivery) = receiver.receive(frame.id, frame.extended, frame.data().len()) {
+        if let Some(delivery) = receiver.receive(frame.id, frame.extended, frame.data()) {
             let sender = delivery.sender;
             let source = sender.source;
             let mut has_hello = false;

@@ -6,8 +6,13 @@
 
 - A README and a comment on the `defmt` feature.
 
+### Breaking
+
+- `CanReceiver::receive` takes the frame's data instead of its length, `RxCounts::check` a `FrameHash` (TR-57).
+
 ### Fixes
 
+- A new CAN frame with the count last heard is not dropped as a repeat unless its content is equal (TR-57).
 - `CopyMatcher` pairs no frames 64 counts apart and passes no old frame when one bus's queue is far behind (TR-49).
 - `CanReceiver` delivers a published stop also when its count repeats, as after a restart of the sender (TR-53).
 

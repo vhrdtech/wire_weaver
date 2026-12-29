@@ -67,8 +67,7 @@ fn receive(host: &Node) -> (Vec<(u8, u8, Vec<u8>)>, CanStats) {
     while let Some(received) = host.try_recv() {
         let frame = received.frame;
         let id = frame.id();
-        let Some(delivery) = receiver.receive(id.raw(), id.is_extended(), frame.data().len())
-        else {
+        let Some(delivery) = receiver.receive(id.raw(), id.is_extended(), frame.data()) else {
             continue;
         };
         if delivery.gap {

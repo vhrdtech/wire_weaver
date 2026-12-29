@@ -157,7 +157,7 @@ async fn receive_all(rx: &mut impl CanRx, own: CanNodeId) {
     let mut buf = [0; 8];
     loop {
         if let Ok(frame) = rx.receive(&mut buf).await {
-            black_box(link.receive(frame.id, frame.extended, frame.len).is_some());
+            black_box(link.receive(frame.id, frame.extended, &buf[..frame.len]).is_some());
         }
     }
 }

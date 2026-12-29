@@ -311,9 +311,8 @@ groups than the 8 filters have room for, it takes the frames of every group, and
 On the STM32G0 and H7, `wire_weaver_can_mcan::set_filters` writes them.
 A node that gets another node id, bit rate or group while it runs writes them again in `McanCan::reconfigure`.
 
-The filters also hide the counts of the frames they reject. A node drops a new frame as a repeat when its count equals the
-last one it heard from that sender at that priority, 64 hidden frames later, and then misses the value in it. Narrower
-filters hide more frames, so this happens more often than with `CanFilter::MULTICAST`, see
+The filters also hide the counts of the frames they reject. When exactly 63 of a sender's frames are hidden and the next
+one has the same content as the last one heard, the node drops it as a repeat, and keeps the equal value it has. See
 [Lost and repeated frames](../transport/can.md#lost-and-repeated-frames).
 
 ### What it costs

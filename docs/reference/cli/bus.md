@@ -242,9 +242,9 @@ Nothing in the capture stops the command. These show in their place:
 | `error frame` | An error that the CAN interface reports. |
 | `line 12: ...` | A line of the file that is no frame. |
 
-A repeated frame is known only by the sender's frame counter, which counts to 63 and starts again at 0. So a sender that
-started again at the same count, or exactly 63 lost frames, also shows as `repeated frame dropped`, and that frame is
-missing from its message.
+A repeated frame is known by its content and by the sender's frame counter, which counts to 63 and starts again at 0. So
+a frame equal to the one before also shows as `repeated frame dropped` when the sender started again at the same count,
+or when exactly 63 frames between them were lost.
 
 The messages whose end has not come take 64 MiB of memory together at most. Above that, `ww` gives up the oldest one and
 shows it as a `broken message` with the reason `given up, too much was unfinished at once`.

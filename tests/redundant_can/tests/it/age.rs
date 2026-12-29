@@ -112,8 +112,8 @@ impl Rig {
         let mut link = CanReceiver::<64, 3, CanFraming>::new(host);
         std::iter::from_fn(|| self.host.try_recv())
             .filter(|received| {
-                let (id, len) = (received.frame.id().raw(), received.frame.data().len());
-                let delivery = link.receive(id, true, len);
+                let id = received.frame.id().raw();
+                let delivery = link.receive(id, true, received.frame.data());
                 delivery.is_some_and(|delivery| delivery.sender.source.get() == NODE)
             })
             .map(|received| received.frame.data()[0])

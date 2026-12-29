@@ -4,7 +4,9 @@ use std::collections::BTreeMap;
 
 use ww_framer::pieces::{Piece, pieces_out_of_band, verify_split};
 use ww_framer::traits::MessageKind;
-use ww_link::can::{CanFdFraming, CanForm, CanFraming, CanId, PRIORITY_LEVELS, RxCounts, Sequence};
+use ww_link::can::{
+    CanFdFraming, CanForm, CanFraming, CanId, FrameHash, PRIORITY_LEVELS, RxCounts, Sequence,
+};
 
 use crate::event::Broken;
 
@@ -81,7 +83,12 @@ impl Assembler {
         self.frame = frame;
         let mut out = Vec::new();
         let sender = (id.source, id.priority.level());
-        match self.counts.check(id.source, id.priority, id.count) {
+        match self.counts.check(
+            id.source,
+            id.priority,
+            id.count,
+            FrameHash::new(id.to_raw(), data),
+        ) {
             Some(Sequence::Duplicate) => return vec![Outcome::Repeated],
             Some(Sequence::Gap) => {
                 out.push(Outcome::Lost);

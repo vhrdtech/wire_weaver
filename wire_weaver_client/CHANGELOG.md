@@ -90,6 +90,7 @@
 
 ### Fixes
 
+- A host on CAN loses no message whose count came round after frames to other nodes (TR-57).
 - After a crash of the hub a client no longer waits up to 15 s for it before it starts a new one (CLT-40).
 - A bus budget counts a schedule's publications without a rate, and once with one (CBUS-23).
 - A long answer over a slow byte stream no longer ends the connection after 10 s (SRV-120).

@@ -90,8 +90,9 @@ address. A reply goes to the host that asked, and an [[event]] of a [[stream]] g
 
 A receiver checks each frame's count against the last count heard from the same sender. A sender is a source node and
 a priority class. `LEVELS` classes split the 8 priority levels: with 3 classes, levels 0 to 2, 3 to 5, and 6 and 7
-each share one. The count table holds one byte per sender, `SOURCES` times `LEVELS` bytes. The node above keeps
-64 x 3 = 192 B, enough for any host. A host keeps 64 x 8 = 512 B.
+each share one. A repeat has the same count and the same content, which the
+receiver compares by a hash of 16 bits. The count table holds 3 bytes per sender, so 3 times `SOURCES` times `LEVELS`
+bytes. The node above keeps 64 x 3 x 3 = 576 B, enough for any host. A host keeps 64 x 8 x 3 = 1.5 KB.
 
 Each class assembles one split message at a time. A message of a higher class can therefore arrive while a long one
 of a lower class is still coming in. The assembly buffer holds a message slot for each class.
@@ -132,7 +133,7 @@ Measured on the `can_blinky` firmware with `opt-level = "z"` and fat LTO, the re
 | Flash of the RTT blinky on the same board, for comparison | 46,340 B |
 | The main task's stack frame | 1,032 B |
 | The stack frame of `McanTx::send` | 136 B |
-| The count table, in RAM | 192 B |
+| The count table, in RAM | 576 B |
 
 Building the server by value and moving it into place made the main task's frame 2,288 B. `Server::init` builds it
 in place instead.
@@ -417,7 +418,7 @@ Some conflicts take longer to show:
   its table has on that id keeps it, else the one with the lower unique id. For fixed ids, a person calls
   `set_node_id`.
 - **Overlapping answers.** A node waits a random 0 to 65 ms before it answers an info read, because two answers at the
-  same time would interleave from one source and the link would drop the second as a repeat. About one time in 64 the
+  same time would interleave from one source and spoil each other. About one time in 64 the
   two answers still overlap, and the next roll call catches the conflict.
 - **A lost heartbeat.** A node that misses the other board's heartbeat while it listens starts to use the id. The next
   heartbeat shows the conflict, and the hashes decide it.
@@ -965,7 +966,7 @@ The receiver counts what it drops in `CanStats`. A node reads them with `CanSour
 | Field | Frames |
 |---|---|
 | `rx_lost` | Lost by the controller to a full receive FIFO, as its driver reports them |
-| `duplicates` | Dropped as repeats: CAN's [[double reception]] |
+| `duplicates` | Dropped as repeats, by count and content: CAN's [[double reception]] |
 | `gaps` | After a gap in their sender's counts: frames to other destinations, or lost ones |
 | `foreign` | Of other protocols: a standard identifier, bit 23 clear (Cyphal), or a frame of the other form |
 | `not_for_us` | Of the bus link to another destination, or from a source that is no node id |
@@ -976,13 +977,14 @@ catches a frame that was lost or repeated in a way the counts did not show.
 
 These limits remain:
 
-- A sender's counts run per priority level, across all destinations. After exactly 64 frames to other nodes at the
-  same level, a frame's count matches the last one heard, and the frame is dropped as a repeat. A request it belongs
-  to is answered by its timeout.
+- A sender's counts run per priority level, across all destinations, and come back after 64 frames. A frame with the
+  count last heard is a repeat only when its content is the same too, by a hash of 16 bits. A new request always differs,
+  because its sequence number does. A published value that is equal to the last one received is dropped when exactly 63
+  frames to other nodes were between the two.
 - A [[link session]] starts with a message that makes the receiver forget the sender's old counts, so no request or
-  answer of a new session is taken for a repeat. Bus messages have no session. A host starts its counts at random, so
-  its first bus message after a restart is dropped about one time in 64. A node starts its counts at 0 after a reset.
-  If the others last heard 0 from it, its first bus message is dropped.
+  answer of a new session is taken for a repeat. Bus messages have no session. The first one after a
+  restart is dropped when both its count and its content are those of the last one heard. A host starts its counts at
+  random, and a node at 0.
 
 ## How long frames wait
 

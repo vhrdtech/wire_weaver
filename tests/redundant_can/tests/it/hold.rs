@@ -130,8 +130,8 @@ impl<const STOP_BUFFER: bool> Rig<STOP_BUFFER> {
         let mut link = CanReceiver::<64, 3, CanFraming>::new(node_id(HOST));
         std::iter::from_fn(|| self.host.try_recv())
             .filter(|received| {
-                let (id, len) = (received.frame.id().raw(), received.frame.data().len());
-                link.receive(id, true, len).is_some()
+                let id = received.frame.id().raw();
+                link.receive(id, true, received.frame.data()).is_some()
             })
             .map(|received| received.frame.data()[0])
             .collect()
@@ -259,7 +259,7 @@ fn assemble<F: CanForm, const LEVELS: usize>(
     let mut rx = FramingRx::<F, CanSender, 16>::with_slots(&mut buf, 200);
     let mut heard = Vec::new();
     for (id, data) in frames {
-        let Some(delivery) = link.receive(*id, true, data.len()) else {
+        let Some(delivery) = link.receive(*id, true, data) else {
             continue;
         };
         if delivery.priority >= SLOT_PRIORITY {

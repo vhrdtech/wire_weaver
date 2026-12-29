@@ -1939,6 +1939,11 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   feature `slot-timer` of `wire_weaver_can_mcan`; `slot-interrupt` leaves it out. Measured with both boards on two
   full buses, also with shorts of the first one. See [The start by
   hardware](docs/transport/time_triggered.md#the-start-by-hardware).
+- ✅ **TR-57 A repeat is known by its content** — A CAN frame with the count last heard is dropped as a repeat only when
+  its content is the same too, so a node with filters loses no new frame after 63 that it did not see. It takes 2 bytes
+  per source and priority class (`ww_link::can::RxCounts`). See [Lost and repeated
+  frames](docs/transport/can.md#lost-and-repeated-frames). Measured with an
+  STM32G0B1 and an H725 on two buses: no value missing.
 - 🚧 **TR-7 UART** · `v0.5.x` — A host reaches a device over a serial line. `ww_framer::uart` makes packets of its
   bytes, COBS with a CRC-32, `ww_device::uart` serves one host, and `wire_weaver_client`'s `uart` feature opens a
   serial port. The hello has a frozen packet (`ww_link::hello::uart`), so a host that starts again connects at once.

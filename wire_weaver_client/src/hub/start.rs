@@ -142,11 +142,14 @@ pub async fn ensure_running(start: bool) -> Result<PathBuf, HubUnavailable> {
     let socket = dir.join(HUB_SOCKET);
     if lock_held(&dir.join(HUB_LOCK)) {
         // it may have just taken the lock and not listen yet
-        let running = wait_ready(&dir, &socket, None).await?;
-        if start && let Some(running) = running {
-            replace_older(&dir, &socket, &running).await;
+        let is_gone = || hub_is_gone(&dir);
+        if let Some(running) = wait_running(&socket, is_gone).await? {
+            if start {
+                replace_older(&dir, &socket, &running).await;
+            }
+            return Ok(socket);
         }
-        return Ok(socket);
+        debug!("ww hub: the running one is gone");
     }
     if !start {
         return Err(HubUnavailable::NotRunning);
@@ -154,7 +157,11 @@ pub async fn ensure_running(start: bool) -> Result<PathBuf, HubUnavailable> {
     let _start_lock = start_lock(&dir).await?;
     if lock_held(&dir.join(HUB_LOCK)) {
         debug!("ww hub: started by another program meanwhile");
-        return wait_ready(&dir, &socket, None).await.map(|_| socket);
+        // the start lock is held here, so nobody else starts one
+        let is_gone = || !lock_held(&dir.join(HUB_LOCK));
+        if wait_running(&socket, is_gone).await?.is_some() {
+            return Ok(socket);
+        }
     }
     // nobody holds hub.lock: a socket file there is left over from a hub that is gone
     #[cfg(unix)]
@@ -177,7 +184,7 @@ pub async fn ensure_running(start: bool) -> Result<PathBuf, HubUnavailable> {
         candidate.source,
         child.id()
     );
-    let ready = wait_ready(&dir, &socket, Some((&mut child, &candidate.exe))).await;
+    let ready = wait_started(&dir, &socket, &mut child, &candidate.exe).await;
     // the hub outlives us or exits when idle: someone has to reap it
     std::thread::spawn(move || child.wait());
     ready.map(|_| socket)
@@ -294,28 +301,68 @@ async fn start_lock(dir: &Path) -> Result<File, HubUnavailable> {
     }
 }
 
-/// Polls the socket until the hub answers a preamble, [READY_TIMEOUT] at most; the hub's version. A started hub
-/// that exits early fails it, unless another hub took `hub.lock` (two starters raced, the other one won).
-async fn wait_ready(
+/// No hub holds `hub.lock` in `dir` and no program is about to start or replace one. The start lock comes first: a hub
+/// that is being replaced lets go of `hub.lock` for a moment, while the program replacing it holds the start lock.
+fn hub_is_gone(dir: &Path) -> bool {
+    !lock_held(&dir.join(HUB_START_LOCK)) && !lock_held(&dir.join(HUB_LOCK))
+}
+
+/// What a wait for the hub came to.
+enum Waited<E> {
+    /// It answers, with this version.
+    Answers(String),
+    /// There is none to wait for any more.
+    Ended(E),
+}
+
+/// Waits until the hub that holds `hub.lock` answers; its version, `None` once `is_gone` says that there is none any
+/// more. The system closes the connections of a killed hub before it frees its lock, so a client that lost its
+/// connection may still find the lock held.
+async fn wait_running(
+    socket: &Path,
+    is_gone: impl Fn() -> bool,
+) -> Result<Option<String>, HubUnavailable> {
+    match wait_ready(socket, || is_gone().then_some(())).await? {
+        Waited::Answers(version) => Ok(Some(version)),
+        Waited::Ended(()) => Ok(None),
+    }
+}
+
+/// Waits until the hub started as `child` answers. One that exits early fails it, unless another hub took `hub.lock`
+/// (two starters raced, the other one won).
+async fn wait_started(
     dir: &Path,
     socket: &Path,
-    mut started: Option<(&mut Child, &PathBuf)>,
-) -> Result<Option<String>, HubUnavailable> {
+    child: &mut Child,
+    exe: &Path,
+) -> Result<(), HubUnavailable> {
+    let exit = || match child.try_wait() {
+        Ok(Some(status)) if !lock_held(&dir.join(HUB_LOCK)) => Some(status),
+        _ => None,
+    };
+    match wait_ready(socket, exit).await? {
+        Waited::Answers(_) => Ok(()),
+        Waited::Ended(status) => Err(HubUnavailable::StartFailed {
+            exe: exe.to_path_buf(),
+            why: format!("exited with {status}, see {}", dir.join(HUB_LOG).display()),
+        }),
+    }
+}
+
+/// Polls the socket until the hub answers a preamble or `ended` says that none will, [READY_TIMEOUT] at most.
+async fn wait_ready<E>(
+    socket: &Path,
+    mut ended: impl FnMut() -> Option<E>,
+) -> Result<Waited<E>, HubUnavailable> {
     let deadline = Instant::now() + READY_TIMEOUT;
     loop {
         // any answer is a hub that listens; a refusal of the hub API itself (preamble version) is the tunnel's to
         // report
         if let Some(version) = probe(socket).await {
-            return Ok(Some(version));
+            return Ok(Waited::Answers(version));
         }
-        if let Some((child, exe)) = started.as_mut()
-            && let Ok(Some(status)) = child.try_wait()
-            && !lock_held(&dir.join(HUB_LOCK))
-        {
-            return Err(HubUnavailable::StartFailed {
-                exe: exe.to_path_buf(),
-                why: format!("exited with {status}, see {}", dir.join(HUB_LOG).display()),
-            });
+        if let Some(end) = ended() {
+            return Ok(Waited::Ended(end));
         }
         if Instant::now() >= deadline {
             return Err(HubUnavailable::NotReady {
@@ -527,6 +574,68 @@ pub(crate) mod tests {
             assert!(hub_running());
             drop(lock);
             assert!(!hub_running());
+        });
+    }
+
+    /// A killed hub: its connections are closed, its lock is freed a moment later. No socket answers here, so without
+    /// a look at the lock the wait ends with [HubUnavailable::NotReady].
+    #[test]
+    fn a_wait_ends_when_the_running_hub_frees_its_lock() {
+        with_runtime_dir(|dir| {
+            let lock = File::create(dir.join(HUB_LOCK)).unwrap();
+            lock.lock().unwrap();
+            let mut lock = Some(lock);
+            let mut looks = 0;
+            let socket = dir.join(HUB_SOCKET);
+            let waited = wait_ready(&socket, || {
+                looks += 1;
+                let is_gone = hub_is_gone(dir);
+                // held at the first look, free at the second
+                lock.take();
+                is_gone.then_some(())
+            });
+            let runtime = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .unwrap();
+            assert!(matches!(runtime.block_on(waited), Ok(Waited::Ended(()))));
+            assert_eq!(looks, 2);
+        });
+    }
+
+    #[test]
+    fn a_hub_that_is_being_replaced_is_not_gone() {
+        with_runtime_dir(|dir| {
+            assert!(hub_is_gone(dir));
+            let starting = File::create(dir.join(HUB_START_LOCK)).unwrap();
+            starting.lock().unwrap();
+            assert!(!hub_is_gone(dir));
+            drop(starting);
+            assert!(hub_is_gone(dir));
+        });
+    }
+
+    /// The whole way of a client whose hub was killed: it finds the lock held, and goes on when it is free.
+    #[test]
+    fn a_killed_hub_is_not_waited_for() {
+        with_runtime_dir(|dir| {
+            let lock = File::create(dir.join(HUB_LOCK)).unwrap();
+            lock.lock().unwrap();
+            let runtime = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .unwrap();
+            let found = runtime.block_on(async {
+                let free_later = async {
+                    tokio::task::yield_now().await;
+                    drop(lock);
+                };
+                tokio::join!(ensure_running(false), free_later).0
+            });
+            assert!(
+                matches!(found, Err(HubUnavailable::NotRunning)),
+                "{found:?}"
+            );
         });
     }
 

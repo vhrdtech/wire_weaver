@@ -421,8 +421,8 @@ fn frames_that_wait_for_higher_priorities_are_not_overtaken() {
     }
     // others send there, for a while or for ever
     assert!(!joins(Some(false), 5 * window));
-    assert!(!joins(Some(false), 60 * window));
-    assert!(joins(Some(false), 70 * window));
+    assert!(!joins(Some(false), 30 * window));
+    assert!(joins(Some(false), 35 * window));
 }
 
 /// The other bus always has frames waiting: the one that is back gets in all the same.

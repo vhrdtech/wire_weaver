@@ -281,6 +281,11 @@ pub trait TakeBack {
     /// driver's step.
     fn outcome(&mut self, place: Place) -> Option<Outcome>;
 
+    /// False when [outcome](Self::outcome) has nothing to tell of any place, which saves asking for each. True by default.
+    fn has_outcomes(&self) -> bool {
+        true
+    }
+
     /// Writes the frame of a slot to where the next one is queued, without a request to send it. False when there is no
     /// room or the controller can't, which is so by default. It takes the place of one that was prepared before.
     ///
@@ -1672,6 +1677,9 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
         let mut is_changed = started.is_some();
         if let Some(place) = started {
             self.enter_started(place);
+        }
+        if !can.has_outcomes() {
+            return is_changed;
         }
         for entry in &mut self.watched {
             let Some(watched) = *entry else {

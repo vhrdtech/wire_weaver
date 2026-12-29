@@ -288,12 +288,31 @@ struct Started<R> {
 struct Counts {
     /// Their outcome isn't known
     open: usize,
+    /// Of these, the cancelled ones
+    cancelled: usize,
+    /// Their outcome is known, and the hold hasn't asked for it
+    untold: usize,
     /// Their data is still wanted from the controller
     unread: usize,
 }
 
 impl Counts {
-    const NONE: Self = Counts { open: 0, unread: 0 };
+    const NONE: Self = Counts {
+        open: 0,
+        cancelled: 0,
+        untold: 0,
+        unread: 0,
+    };
+
+    fn add<R>(&mut self, entry: &Entry<R>) {
+        if entry.is_open() {
+            self.open += 1;
+            self.cancelled += usize::from(entry.is_cancelled);
+        } else {
+            self.untold += usize::from(!entry.is_told);
+        }
+        self.unread += usize::from(entry.is_unread);
+    }
 }
 
 /// The frames of one controller. `FRAMES` is that of the hold; the FIFO uses [Self::DEPTH] of them.
@@ -431,8 +450,7 @@ impl<R: Request, const FRAMES: usize> Places<R, FRAMES> {
     fn count(&self) -> Counts {
         let mut counts = Counts::NONE;
         for entry in self.used().iter().flatten() {
-            counts.open += usize::from(entry.is_open());
-            counts.unread += usize::from(entry.is_unread);
+            counts.add(entry);
         }
         counts
     }
@@ -489,6 +507,8 @@ pub(super) struct Fifo<'a, C: Controller, const FRAMES: usize, const STOP_BUFFER
     /// See [Self::wait_apart]
     waits_apart: bool,
     got_empty: bool,
+    /// See [Self::update]
+    is_up_to_date: bool,
 }
 
 impl<'a, C: Controller, const FRAMES: usize, const STOP_BUFFER: bool>
@@ -515,7 +535,14 @@ impl<'a, C: Controller, const FRAMES: usize, const STOP_BUFFER: bool>
     /// An outcome takes 5 registers of the controller, and a register up to 40 cycles on an STM32H725. So they are read
     /// only when fewer requests are pending than frames are open here: only this module queues frames, and the hardware
     /// that it armed.
+    ///
+    /// Once in a step: what ends after that has an interrupt of its own. A frame that was cancelled or refused in this
+    /// step ends at once, so whoever does that has the next call look again.
     fn update(&mut self) {
+        if self.is_up_to_date {
+            return;
+        }
+        self.is_up_to_date = true;
         if self.places.armed.is_none() && self.open() == 0 {
             return;
         }
@@ -554,6 +581,7 @@ impl<'a, C: Controller, const FRAMES: usize, const STOP_BUFFER: bool>
             has_taken: false,
             waits_apart: false,
             got_empty: false,
+            is_up_to_date: false,
         };
         if !fifo.is_on_bus {
             fifo.stop_hardware();
@@ -582,6 +610,7 @@ impl<'a, C: Controller, const FRAMES: usize, const STOP_BUFFER: bool>
         };
         if can.stop_hardware() {
             let request = can.requested(frame);
+            self.is_up_to_date &= request.is_some();
             self.places.enter(spot.at, spot.id, spot.mark, request);
             self.places.by_hardware = Some(Place(spot.at as u8)); // below `FRAMES`, see `STOP`
         } else {
@@ -605,6 +634,7 @@ impl<'a, C: Controller, const FRAMES: usize, const STOP_BUFFER: bool>
             has_taken: false,
             waits_apart: false,
             got_empty: false,
+            is_up_to_date: false,
         }
     }
 
@@ -622,15 +652,24 @@ impl<'a, C: Controller, const FRAMES: usize, const STOP_BUFFER: bool>
     /// Cancels the cancelled frames again that still have a request, so that no bus-off can bring one back.
     fn cancel_again(&mut self) {
         self.update();
+        if !self.has_cancelled() {
+            return;
+        }
         let Some(can) = &mut self.can else {
             return;
         };
+        self.is_up_to_date = false;
         let places = self.places.used().iter().chain([&self.places.stop]);
         let cancelled = places.flatten().filter(|e| e.is_open() && e.is_cancelled);
         let mut requests = cancelled.filter_map(|e| e.request.as_ref()).peekable();
         if requests.peek().is_some() {
             can.cancel(requests);
         }
+    }
+
+    /// Whether a frame was cancelled whose outcome isn't known.
+    fn has_cancelled(&self) -> bool {
+        self.places.counts().cancelled > 0 || self.is_cancelled(Self::STOP)
     }
 
     /// Whether every frame that was taken back has ended, but the FIFO doesn't say that it is empty.
@@ -718,6 +757,7 @@ impl<'a, C: Controller, const FRAMES: usize, const STOP_BUFFER: bool>
             Queued::Full => return None,
             Queued::Refused(error) => {
                 self.places.refusals.add(frame.id, error);
+                self.is_up_to_date = false;
                 None
             }
         };
@@ -764,6 +804,7 @@ impl<C: Controller, const FRAMES: usize, const STOP_BUFFER: bool> TakeBack
             Queued::Full => return None,
             Queued::Refused(error) => {
                 self.places.refusals.add(frame.id, error);
+                self.is_up_to_date = false;
                 None
             }
         };
@@ -781,6 +822,7 @@ impl<C: Controller, const FRAMES: usize, const STOP_BUFFER: bool> TakeBack
             && stop.is_open()
         {
             can.cancel(stop.request.iter());
+            self.is_up_to_date = false;
         }
     }
 
@@ -807,6 +849,7 @@ impl<C: Controller, const FRAMES: usize, const STOP_BUFFER: bool> TakeBack
             can.cancel(requests);
         }
         self.has_taken = true;
+        self.is_up_to_date = false;
         can.taken_back(self.is_dropping);
         self.places.needs_empty = true;
         self.places.prepared = None;
@@ -848,6 +891,7 @@ impl<C: Controller, const FRAMES: usize, const STOP_BUFFER: bool> TakeBack
     fn outcome(&mut self, place: Place) -> Option<Outcome> {
         if self.is_cancelled(place) {
             // it ends at once when it isn't on the wire
+            self.is_up_to_date = false;
             self.update();
         }
         let slot = if place == Self::STOP {
@@ -861,9 +905,16 @@ impl<C: Controller, const FRAMES: usize, const STOP_BUFFER: bool> TakeBack
         // nobody reads one that was sent
         if outcome == Outcome::Sent || !entry.is_unread {
             *slot = None;
-            self.places.recount();
         }
+        self.places.recount();
         Some(outcome)
+    }
+
+    fn has_outcomes(&self) -> bool {
+        let is_untold = |stop: &Entry<_>| !stop.is_open() && !stop.is_told;
+        self.places.counts().untold > 0
+            || self.has_cancelled()
+            || self.places.stop.as_ref().is_some_and(is_untold)
     }
 
     /// One that the controller refuses isn't counted here, but by [queue_watched](Self::queue_watched) in its slot.

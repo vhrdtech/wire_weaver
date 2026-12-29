@@ -5,8 +5,7 @@
 ### Breaking
 
 - `McanCan::split_held` panics when the TX elements of the message RAM layout are shorter than its frames (TR-51).
-- `McanHold` needs canzone's `prepare_transmit`: update canzone in the lock file of the firmware (CBUS-23).
-- Needs canzone 0.6.7: update canzone in the lock file of the firmware (TR-55).
+- Needs canzone 0.6.9: update canzone in the lock file of the firmware (TR-51).
 - Takes canzone 0.6.0; firmware that names canzone needs it too.
 - `McanCan::new` takes an `RxQueue`: a node that sends or runs a handler loses no received frames; declare one as a `static` (TR-45).
 - The driver crate is `canzone` 0.4, was `mcan`: firmware names it `canzone` in Cargo.toml and in paths.
@@ -14,6 +13,7 @@
 
 ### Changed
 
+- The hold reads the controller once in each step, and only the outcomes of ended frames: shorter interrupts (TR-51).
 - During a hold the CAN interrupt leaves waiting frames to the interrupt of the schedule, which gives way between them (TR-51).
 - `set_filters_with_stop`: filters for several groups share one stop filter, which also takes the stops to other groups (CBUS-24).
 - `McanHeldTx` reads received frames for the interrupt of a schedule: fewer are lost on an STM32G0 (TR-51).

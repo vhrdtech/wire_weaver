@@ -15,6 +15,7 @@
 
 - `CanFilters::of_node` and `CanFilter::to_group`: a CAN controller takes only the frames to the groups of its node (CBUS-24).
 - Filters change no message: old and new nodes still share a bus (CBUS-24).
+- Known limit of `CanFilters::of_node`: a new frame is dropped as a repeat more often than with `CanFilter::MULTICAST` (CBUS-24).
 - `CopySender::follow` and `take_stuck`: the steps of a look, for queues that are locked one at a time (TR-49).
 - `CopyMatcher::is_ahead`, `take_beside`, `all_read` and `CopyFrame::rank`: read buses whose queues are far apart (TR-49).
 - `CopySender::given_up`: the firmware dropped the frames that waited on a bus (CBUS-23).

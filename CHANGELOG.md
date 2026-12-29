@@ -12,6 +12,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 ## [Unreleased]
 
 - An STM32G0 on two CAN buses loses fewer received frames while its interrupts run long (TR-51). See `ww_device`.
+- Redundant CAN loses no split message when a reader is behind and one bus lacks frames (TR-49). See `ww_device`.
 - A redundant CAN bus that is back waits longer for a busy one: fewer lost values (TR-49). See `ww_link`.
 - Redundant CAN keeps the frames that no bus sent when a bus leaves while another lags (TR-49). See `ww_device`.
 - Redundant CAN delivers no frame twice that one bus sent right before its bus-off (TR-49). See `ww_link`.

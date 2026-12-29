@@ -279,6 +279,27 @@ fn frames_that_come_between_the_looks_at_two_queues_keep_their_order() {
     assert!(can.health().iter().all(|bus| bus.rx.late == 0));
 }
 
+/// The second bus works again with a split message, while the first one's queue still holds older frames of another
+/// priority. In the middle of the message they would end it for a receiver with one class for both priorities.
+#[test]
+fn older_frames_of_another_priority_pass_first() {
+    let mut link = link();
+    let priorities = [3, 4, 4, 4, 3, 3, 3].map(Priority::saturating);
+    let frame = |(byte, priority): (u8, Priority)| Frame {
+        id: id(&mut link, priority),
+        byte,
+        at: 1000 + u64::from(byte) * EVERY,
+    };
+    let all: Vec<_> = (0..).zip(priorities).map(frame).collect();
+    let second = [&all[..2], &all[4..]].concat();
+    for queues in [[&all, &second], [&second, &all]] {
+        let can = can::<2>();
+        let (_tx, mut rx) = can.split::<_, 63, 8>(queues.map(|frames| Queue::of(frames)));
+        assert_eq!(all_of(&mut rx, |_| {}), [0, 1, 2, 3, 4, 5, 6]);
+        assert!(can.health().iter().all(|bus| bus.rx.late == 0));
+    }
+}
+
 /// Each bus misses frames that the other one has.
 #[test]
 fn frames_that_only_the_bus_behind_has_pass_too() {

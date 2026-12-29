@@ -1512,8 +1512,8 @@ fn rank(id: u32, extended: bool) -> usize {
     frame.rank()
 }
 
-/// Of two frames after a gap, whether `this` goes before `first`. Another bus may still have the frames that are missing
-/// before the one, behind the other. The count tells it for one sender and priority. Otherwise the stop or the slot goes
+/// Of two frames that are both after a gap or both not, whether `this` goes before `first`. Another bus may still have the
+/// frames that are missing before the one, behind the other. The count tells it for one sender and priority. Otherwise the stop or the slot goes
 /// first, as a queue hands them out before older frames, and then the older frame. Times that aren't known decide nothing.
 fn goes_before(this: (&CopyFrame<'_>, CameAt), first: (&CopyFrame<'_>, CameAt)) -> bool {
     let ((this, this_at), (first, first_at)) = (this, first);
@@ -1681,9 +1681,12 @@ where
         Ok(has_any)
     }
 
-    /// The frame that goes next: that of the first bus from `turn` on whose frame follows what was passed on, or is none
-    /// to pass on. With only frames after a gap it is the one that no other bus has a frame before ([goes_before]). Those
-    /// that brought nothing have nothing that could go before it.
+    /// The frame that goes next: that of the first bus from `turn` on whose frame is none to pass on. Else the one that no
+    /// other bus has a frame before ([goes_before]), of those that follow what was passed on, or of those after a gap when
+    /// there are no others. Buses that brought nothing have nothing that could go before it.
+    ///
+    /// The counts tell the order of one priority only, so the older frame goes first: a frame of another priority in the
+    /// middle of a split message would end it for a receiver that has one class for both.
     ///
     /// A stop or a slot passes the ordinary frames of the other buses ([Self::urgent_rank]).
     ///
@@ -1738,6 +1741,7 @@ where
         }
         let only = self.urgent_rank();
         let mut next: Option<Next<S>> = None;
+        let mut after_gap: Option<Next<S>> = None;
         let mut bus = self.turn;
         for _ in 0..BUSES {
             if let Some((copy, at)) = self.slots[bus].copy(bus)
@@ -1758,19 +1762,20 @@ where
                         found,
                         urgent: None,
                     };
-                    if found.arrival() != (Arrival::First { gap: true }) {
+                    let Arrival::First { gap } = found.arrival() else {
                         return Ok(Some(this));
-                    }
-                    let first = next.as_ref().map(|next| next.bus);
-                    let first = first.and_then(|bus| self.slots[bus].copy(bus));
-                    if first.is_none_or(|first| goes_before((&copy, at), (&first.0, first.1))) {
-                        next = Some(this);
+                    };
+                    let first = if gap { &mut after_gap } else { &mut next };
+                    let other = first.as_ref().map(|first| first.bus);
+                    let other = other.and_then(|bus| self.slots[bus].copy(bus));
+                    if other.is_none_or(|other| goes_before((&copy, at), (&other.0, other.1))) {
+                        *first = Some(this);
                     }
                 }
             }
             bus = after::<BUSES>(bus);
         }
-        Ok(next)
+        Ok(next.or(after_gap))
     }
 
     /// The rank of the stop or the slot that goes before the frames of higher ranks in all slots. None without one, and

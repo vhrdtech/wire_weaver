@@ -296,8 +296,9 @@ impl Counts {
     const NONE: Self = Counts { open: 0, unread: 0 };
 }
 
-/// The frames of one controller. `FRAMES` is that of the hold; the FIFO uses [Fifo::DEPTH](TakeBack::DEPTH) of them.
+/// The frames of one controller. `FRAMES` is that of the hold; the FIFO uses [Self::DEPTH] of them.
 pub(super) struct Places<R: Request, const FRAMES: usize> {
+    /// Only the first [DEPTH](Self::DEPTH) are used, see [used](Self::used)
     fifo: [Option<Entry<R>>; FRAMES],
     stop: Option<Entry<R>>,
     prepared: Option<Waiting<R::Prepared>>,
@@ -319,6 +320,24 @@ pub(super) struct Places<R: Request, const FRAMES: usize> {
 }
 
 impl<R: Request, const FRAMES: usize> Places<R, FRAMES> {
+    /// The frames that the FIFO gets at most: the rest of the hold is for what passes them.
+    const DEPTH: usize = {
+        assert!(
+            FRAMES > PASSING,
+            "room for the FIFO beside a stop, a slot and a sync"
+        );
+        FRAMES - PASSING
+    };
+
+    /// The places that a frame can be at. A walk over the others takes time with interrupts masked.
+    fn used(&self) -> &[Option<Entry<R>>] {
+        &self.fifo[..Self::DEPTH]
+    }
+
+    fn used_mut(&mut self) -> &mut [Option<Entry<R>>] {
+        &mut self.fifo[..Self::DEPTH]
+    }
+
     pub(super) const fn new() -> Self {
         Places {
             fifo: [const { None }; FRAMES],
@@ -411,7 +430,7 @@ impl<R: Request, const FRAMES: usize> Places<R, FRAMES> {
 
     fn count(&self) -> Counts {
         let mut counts = Counts::NONE;
-        for entry in self.fifo.iter().flatten() {
+        for entry in self.used().iter().flatten() {
             counts.open += usize::from(entry.is_open());
             counts.unread += usize::from(entry.is_unread);
         }
@@ -448,7 +467,7 @@ impl<R: Request, const FRAMES: usize> Places<R, FRAMES> {
     /// The oldest frame of the FIFO that wasn't cancelled.
     fn oldest(&mut self) -> Option<(usize, &mut Entry<R>)> {
         let next = self.next_number;
-        let open = self.fifo.iter_mut().enumerate();
+        let open = self.used_mut().iter_mut().enumerate();
         let open = open.filter_map(|(at, entry)| Some((at, entry.as_mut()?)));
         open.filter(|(_, entry)| entry.is_open() && !entry.is_cancelled)
             .max_by_key(|(_, entry)| next.wrapping_sub(entry.number))
@@ -465,6 +484,8 @@ pub(super) struct Fifo<'a, C: Controller, const FRAMES: usize, const STOP_BUFFER
     /// those that wait there.
     is_on_bus: bool,
     has_ended: bool,
+    /// Frames were taken back in this step
+    has_taken: bool,
     /// See [Self::wait_apart]
     waits_apart: bool,
     got_empty: bool,
@@ -475,10 +496,6 @@ impl<'a, C: Controller, const FRAMES: usize, const STOP_BUFFER: bool>
 {
     /// The [Place] of the buffer for the stop, behind those of the FIFO.
     const STOP: Place = {
-        assert!(
-            FRAMES > PASSING,
-            "room for the FIFO beside a stop, a slot and a sync"
-        );
         assert!(FRAMES < u8::MAX as usize, "a number for each place");
         Place(FRAMES as u8)
     };
@@ -509,7 +526,7 @@ impl<'a, C: Controller, const FRAMES: usize, const STOP_BUFFER: bool>
         if open == 0 || pending == Some(open) {
             return;
         }
-        let places = self.places.fifo.iter_mut();
+        let places = self.places.fifo.iter_mut().take(Self::DEPTH);
         for place in places.chain([&mut self.places.stop]) {
             let Some(entry) = place else {
                 continue;
@@ -534,6 +551,7 @@ impl<'a, C: Controller, const FRAMES: usize, const STOP_BUFFER: bool>
             is_dropping: false,
             is_on_bus,
             has_ended: false,
+            has_taken: false,
             waits_apart: false,
             got_empty: false,
         };
@@ -584,6 +602,7 @@ impl<'a, C: Controller, const FRAMES: usize, const STOP_BUFFER: bool>
             is_dropping: false,
             is_on_bus,
             has_ended: false,
+            has_taken: false,
             waits_apart: false,
             got_empty: false,
         }
@@ -595,13 +614,18 @@ impl<'a, C: Controller, const FRAMES: usize, const STOP_BUFFER: bool>
         self.has_ended
     }
 
+    /// Whether this step took frames back, which leaves no time to do more in its critical section.
+    pub(super) const fn has_taken(&self) -> bool {
+        self.has_taken
+    }
+
     /// Cancels the cancelled frames again that still have a request, so that no bus-off can bring one back.
     fn cancel_again(&mut self) {
         self.update();
         let Some(can) = &mut self.can else {
             return;
         };
-        let places = self.places.fifo.iter().chain([&self.places.stop]);
+        let places = self.places.used().iter().chain([&self.places.stop]);
         let cancelled = places.flatten().filter(|e| e.is_open() && e.is_cancelled);
         let mut requests = cancelled.filter_map(|e| e.request.as_ref()).peekable();
         if requests.peek().is_some() {
@@ -679,7 +703,7 @@ impl<'a, C: Controller, const FRAMES: usize, const STOP_BUFFER: bool>
         if self.got_empty {
             return None;
         }
-        let mut places = self.places.fifo.iter().take(Self::DEPTH);
+        let mut places = self.places.used().iter();
         places.position(Option::is_none)
     }
 
@@ -708,7 +732,7 @@ impl<C: Controller, const FRAMES: usize, const STOP_BUFFER: bool> TakeBack
     for Fifo<'_, C, FRAMES, STOP_BUFFER>
 {
     /// A longer FIFO isn't filled further than that, and a shorter one refuses frames earlier.
-    const DEPTH: usize = FRAMES - PASSING;
+    const DEPTH: usize = Places::<C::Request, FRAMES>::DEPTH;
 
     fn waiting(&mut self) -> usize {
         self.update();
@@ -770,7 +794,7 @@ impl<C: Controller, const FRAMES: usize, const STOP_BUFFER: bool> TakeBack
         let Some(can) = &mut self.can else {
             return;
         };
-        let open = self.places.fifo.iter().flatten();
+        let open = self.places.used().iter().flatten();
         let open = open.filter(|e| e.is_open() && !e.is_cancelled);
         let mut requests = open.filter_map(|e| e.request.as_ref()).peekable();
         if requests.peek().is_none() {
@@ -782,6 +806,7 @@ impl<C: Controller, const FRAMES: usize, const STOP_BUFFER: bool> TakeBack
         } else {
             can.cancel(requests);
         }
+        self.has_taken = true;
         can.taken_back(self.is_dropping);
         self.places.needs_empty = true;
         self.places.prepared = None;

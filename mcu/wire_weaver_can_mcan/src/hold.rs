@@ -177,6 +177,19 @@ struct Held<
     /// Since when [Fifo::is_stuck]
     stuck_since: Option<embassy_time::Instant>,
     restarts: u32,
+    /// What the last [Self::try_send] needs before it is called again
+    left: Left,
+}
+
+/// Why a frame wasn't queued in the critical section that tried it.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+enum Left {
+    /// It was, or has to wait
+    Nothing,
+    /// The outcomes of other frames were read instead, or the frames were dropped as the bus went off
+    Again,
+    /// Values are too old and have to be dropped first
+    Old,
 }
 
 /// What to do about a FIFO that doesn't get empty.
@@ -205,6 +218,7 @@ impl<R: Request, const FRAMES: usize, const LEN: usize, A: Age, const STOP_BUFFE
             looks_waker: None,
             stuck_since: None,
             restarts: 0,
+            left: Left::Nothing,
         }
     }
 
@@ -253,7 +267,8 @@ impl<R: Request, const FRAMES: usize, const LEN: usize, A: Age, const STOP_BUFFE
     fn on_change<C: Controller<Request = R>>(&mut self, mut can: Option<C>) -> (bool, IsFreed) {
         // taken before the look, so that a change after it comes with an interrupt of its own
         let has_changed = can.as_mut().is_some_and(C::take_changed);
-        let ((), is_freed) = self.step(can, |hold, _, fifo| hold.on_change(fifo));
+        // `go_on` does the rest
+        let ((), is_freed) = self.step(can, |hold, _, fifo| hold.read_outcomes(fifo));
         if has_changed {
             self.wake();
         }
@@ -276,7 +291,8 @@ impl<R: Request, const FRAMES: usize, const LEN: usize, A: Age, const STOP_BUFFE
     }
 
     /// Reads the outcomes of the frames that ended, or waits until the TX FIFO tells that it is empty, or moves one frame, out
-    /// of the controller or back into it. Drops old values. False when there is nothing more to do right now.
+    /// of the controller or back into it, or does one step of dropping old values. False when there is nothing more to do
+    /// right now.
     fn go_on<C: Controller<Request = R>>(&mut self, can: Option<C>) -> (bool, IsFreed) {
         if can.is_none() {
             // a frame in it can't be read then, and waits until it was saved
@@ -284,33 +300,45 @@ impl<R: Request, const FRAMES: usize, const LEN: usize, A: Age, const STOP_BUFFE
         }
         self.step(can, |hold, _, fifo| {
             let is_done = if fifo.has_ended() {
-                hold.on_change(fifo);
+                hold.read_outcomes(fifo);
                 true
             } else {
                 fifo.wait_apart();
                 hold.go_on(fifo) || fifo.got_empty()
             };
-            // with nothing held, another look finds nothing
-            is_done && !hold.is_free()
+            // with nothing held and no old value, another look finds nothing
+            is_done && (!hold.is_free() || hold.has_old())
         })
     }
 
     /// Queues a frame of the server, false when it has to wait. An error when the controller can never send it. `None`
-    /// when this only read the outcomes of frames that ended: then try again, in a critical section of its own.
+    /// when this only read the outcomes of frames that ended, or found values that are too old: then call
+    /// [Self::tries_again] and this once more, each in a critical section of its own.
     fn try_send<C: Controller<Request = R>>(
         &mut self,
         can: Option<C>,
         frame: TxFrame<'_>,
     ) -> (Result<Option<bool>, Error>, IsFreed) {
-        self.step(can, |hold, numbers, fifo| {
+        let mut left = Left::Nothing;
+        let tried = self.step(can, |hold, numbers, fifo| {
+            if fifo.has_taken() {
+                // the bus went off, and the frames that waited were dropped
+                left = Left::Again;
+                return Ok(None);
+            }
             if fifo.has_ended() {
-                hold.on_change(fifo);
+                hold.read_outcomes(fifo);
+                left = Left::Again;
                 return Ok(None);
             }
             let mut queued_as = frame.id;
             let mut queue = |id| {
                 queued_as = id;
-                hold.try_send(fifo, TxFrame { id, ..frame })
+                let is_queued = hold.try_send_step(fifo, TxFrame { id, ..frame });
+                if is_queued.is_none() {
+                    left = Left::Old;
+                }
+                is_queued == Some(true)
             };
             let is_queued = match numbers {
                 Some(numbers) => numbers.number(frame.id, queue),
@@ -318,9 +346,23 @@ impl<R: Request, const FRAMES: usize, const LEN: usize, A: Age, const STOP_BUFFE
             };
             match fifo.places.refusals.of(queued_as) {
                 Some(error) => Err(error),
-                None => Ok(Some(is_queued)),
+                None => Ok((left == Left::Nothing).then_some(is_queued)),
             }
-        })
+        });
+        self.left = left;
+        tried
+    }
+
+    /// Whether to call [Self::try_send] again at once. Does a step of dropping old values before when it needs one.
+    fn tries_again<C: Controller<Request = R>>(&mut self, can: Option<C>) -> (bool, IsFreed) {
+        match core::mem::replace(&mut self.left, Left::Nothing) {
+            Left::Nothing => (false, IsFreed(false)),
+            Left::Again => (true, IsFreed(false)),
+            Left::Old => {
+                // an interrupt may have done it meanwhile, and a stopped controller gives no frame back
+                self.step(can, |hold, _, fifo| hold.tidy_step(fifo) || !hold.has_old())
+            }
+        }
     }
 
     /// Keeps a stop, which [Self::go_on] then gives to the controller, or puts it into its buffer at once. False when it
@@ -1151,6 +1193,10 @@ impl<const FRAMES: usize, const LEN: usize, A: HoldAge, const STOP_BUFFER: bool>
             }
             let tried = (self.hold).step(self.can, |held, port| held.try_send(port, frame))?;
             let Some(is_queued) = tried else {
+                // the `RedundantCan` masks interrupts around this, and asks by itself
+                if self.hold.look(|held| held.drops_at_bus_off) || !self.asks_again() {
+                    return Ok(false);
+                }
                 continue;
             };
             if is_queued {
@@ -1158,6 +1204,11 @@ impl<const FRAMES: usize, const LEN: usize, A: HoldAge, const STOP_BUFFER: bool>
             }
             return Ok(is_queued);
         }
+    }
+
+    /// See [CanQueue::tries_again].
+    fn asks_again(&self) -> bool {
+        (self.hold).step(self.can, |held, port| held.tries_again(port))
     }
 
     /// Has the receive half look when the next value is too old.
@@ -1362,6 +1413,10 @@ impl<const FRAMES: usize, const LEN: usize, A: HoldAge, const STOP_BUFFER: bool>
     fn try_send(&mut self, id: u32, data: &[u8], mark: Option<u8>) -> Result<bool, Error> {
         self.check(id, data)?;
         self.queue(TxFrame { id, data, mark })
+    }
+
+    fn tries_again(&mut self) -> bool {
+        self.asks_again()
     }
 
     /// The frames that are held wait too. A stop isn't counted.

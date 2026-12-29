@@ -11,6 +11,9 @@
 
 ### Changed
 
+- `can::hold::Hold` reads outcomes, takes frames back and drops an old value in separate steps: shorter critical sections (TR-51).
+- `CanQueue::tries_again`: a wrapper of a CAN driver has to pass it on, or old values delay a frame (TR-54).
+- Shorter critical sections change no message: old and new nodes still share a bus (TR-51).
 - Starting slots by hardware changes no message: old and new nodes still share a bus (TR-55).
 - Old and new nodes share a bus: no message changed. A node without the schedule may send during the slots (CBUS-23).
 - `RedundantCan` looks at its queues one bus at a time, also for `run`: shorter critical sections (TR-49).

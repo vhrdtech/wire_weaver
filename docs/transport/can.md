@@ -889,10 +889,17 @@ The number of frames a `Hold` can keep is a parameter. It is the depth of the co
 that a stop, a slot and a sync can wait beside a full queue. That makes 6 frames for the 3 places of an STM32G0. A
 sync leaves the places of the other two free, and a slot that of the stop.
 
-**One frame for each critical section.** Copying a CAN FD frame to or from the controller takes longer than all the rest,
+### One frame for each critical section
+
+Copying a CAN FD frame to or from the controller takes longer than all the rest,
 and a stop has to wait for it. So the calls of a `Hold` only note what is to be done, and `Hold::go_on` moves at most one
 frame. The driver calls it after each of the others until it returns false, and masks interrupts for each call by itself.
 A stop that comes between two calls goes first. `CanHold::go_on` passes this on to the interrupt of the schedule.
+
+Other long work is split in the same way. A call takes the frames back that a stop has to pass, or takes them back for a
+value that is too old, or drops one such value. A driver that offers a new frame uses `Hold::try_send_step`: it returns
+`None` while old values are in the way, and `Hold::tidy_step` then removes them. Behind a `RedundantCan` the driver does
+that in `CanQueue::tries_again`.
 
 Between two such calls a frame that was taken back may still be in the controller. It counts as waiting, no other frame
 gets its place, and `Hold::go_on` reads it before any ordinary frame goes back. One that was sent after all is never read.

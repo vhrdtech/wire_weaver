@@ -143,6 +143,14 @@ pub trait CanQueue: CanTx {
     /// off the bus, and the frame is then not queued.
     fn try_send(&mut self, id: u32, data: &[u8], mark: Option<u8>) -> Result<bool, Self::Error>;
 
+    /// Called after [try_send](Self::try_send) said false, in a critical section of its own. When the driver has work to do
+    /// before it can tell whether there is room, it does a piece of it here and says true: then try again at once, as no
+    /// change follows that would wake the task. That keeps interrupts masked for a short time only. A type that wraps a
+    /// driver has to pass this on. False by default.
+    fn tries_again(&mut self) -> bool {
+        false
+    }
+
     /// The queue right now, all fields read together (in one critical section).
     fn state(&mut self) -> CanQueueState;
 

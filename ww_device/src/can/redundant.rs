@@ -416,7 +416,7 @@ impl<T: CanQueue, const BUSES: usize, S: MaybeSlots> Shared<T, BUSES, S> {
         }
     }
 
-    /// One try to get the frame to `bus`, and whether that is decided. `states` may be from before the frame went to
+    /// One try to get the frame to `bus`. `states` may be from before the frame went to
     /// other buses: only frames before it count.
     fn offer(
         &mut self,
@@ -424,27 +424,27 @@ impl<T: CanQueue, const BUSES: usize, S: MaybeSlots> Shared<T, BUSES, S> {
         now: Instant,
         states: &[CanQueueState; BUSES],
         sending: &mut Sending<'_, T::Error, impl Carried, S>,
-    ) -> bool {
+    ) -> Tried {
         if T::DROPS_OLD && self.drivers[bus].drop_if_old() {
             self.sender.dropped(bus);
-            return true;
+            return Tried::Decided;
         }
         if S::USED && self.slots.is_passed(&sending.given) {
             // a slot with a later count is on its way there: this one would come after it. No driver counts it as waiting, so
             // the bus is one that missed a frame.
             self.sender.skipped(bus);
-            return true;
+            return Tried::Decided;
         }
         let free = self.slots.free(now);
         match self.sender.offer(bus, free, *states, sending.is_taken) {
-            Offer::Wait => return false,
+            Offer::Wait => return Tried::Waits,
             Offer::Skip => self.sender.skipped(bus),
             Offer::Queue => {
                 let (driver, carried, data) =
                     (&mut self.drivers[bus], sending.carried, sending.data);
                 let queue = |id| carried.queue(driver, bus, id, data);
                 match (self.slots).number(sending.id, &mut sending.given, queue) {
-                    Ok(false) => return false,
+                    Ok(false) => return Tried::Refused,
                     Ok(true) => {
                         self.sender.queued(bus);
                         self.may_have_stop |= T::KEEPS_STOP && is_stop(sending.id);
@@ -458,7 +458,7 @@ impl<T: CanQueue, const BUSES: usize, S: MaybeSlots> Shared<T, BUSES, S> {
                 }
             }
         }
-        true
+        Tried::Decided
     }
 }
 
@@ -482,6 +482,17 @@ impl<T: CanQueue + CanStop, const BUSES: usize, S: MaybeSlots> Shared<T, BUSES, 
         self.may_have_stop = true;
         self.look_soon(now);
     }
+}
+
+/// What became of one try to get a frame to a bus.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+enum Tried {
+    /// The bus has it, or never gets it
+    Decided,
+    /// Until the next change
+    Waits,
+    /// The driver didn't queue it, and may have work to do first, see [CanQueue::tries_again]
+    Refused,
 }
 
 /// A frame on its way to all buses.
@@ -893,15 +904,23 @@ impl<M: RawMutex, T: CanQueue, C: Clock, const BUSES: usize, P: MaybeOwn<BUSES>,
                             if sending.is_taken {
                                 // it was in flight when the window changed
                                 sending.open = 0;
-                                return Some(true);
+                                return Some(Tried::Decided);
                             }
                             sending.changes = shared.changes;
                         }
                         let is_new = look.number == shared.looks;
                         is_new.then(|| shared.offer(bus, now, &look.states, sending))
                     });
-                    if let Some(is_decided) = tried {
-                        break is_decided;
+                    match tried {
+                        Some(Tried::Decided) => break true,
+                        Some(Tried::Waits) => break false,
+                        Some(Tried::Refused)
+                            if self.with(|shared| shared.drivers[bus].tries_again()) =>
+                        {
+                            continue;
+                        }
+                        Some(Tried::Refused) => break false,
+                        None => {}
                     }
                     now = self.clock.now();
                     look = self.look(now);

@@ -499,6 +499,10 @@ impl<T: CanQueue> CanQueue for Watched<T> {
         self.half.try_send(id, data, mark)
     }
 
+    fn tries_again(&mut self) -> bool {
+        self.half.tries_again()
+    }
+
     fn state(&mut self) -> CanQueueState {
         self.half.state()
     }

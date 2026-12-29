@@ -413,10 +413,13 @@ impl<A: Age, const STOP_BUFFER: bool> Node<A, STOP_BUFFER> {
         let frame = frame(id, &data);
         self.go_on();
         loop {
-            // `None` after a look at the frames that ended
+            // `None` after a look at the frames that ended, or with old values
             let (tried, _) = self.held.try_send(Some(&mut self.can), frame);
             if let Some(is_queued) = tried? {
                 return Ok(is_queued);
+            }
+            if !self.held.tries_again(Some(&mut self.can)).0 {
+                return Ok(false);
             }
         }
     }
@@ -874,6 +877,112 @@ fn a_value_that_is_too_old_is_dropped() {
     assert_eq!(node.held.hold.values_dropped().get(), 1);
 }
 
+/// Two values that are too old, and a request between them.
+fn with_old_values() -> Node<MaxAge<TestClock>> {
+    let clock = TestClock::default();
+    let max_age = MaxAge::new(clock.clone(), Duration::from_micros(100));
+    let mut node = Node::<_, false>::new(ANSWERS[0], Hold::with_max_age(max_age));
+    for (frame, is_value) in [(A, true), (B, false), (C, true)] {
+        node.held.hold.next_is_value(is_value);
+        assert!(node.try_send(frame), "room");
+    }
+    node.held.hold.next_is_value(false);
+    clock.0.set(100);
+    node
+}
+
+fn dropped(node: &Node<MaxAge<TestClock>>) -> u32 {
+    node.held.hold.values_dropped().get()
+}
+
+/// Taking the frames back and dropping the values takes too long for one of them.
+#[test]
+fn a_critical_section_drops_one_old_value() {
+    let mut node = with_old_values();
+    assert!(node.move_one(), "all are taken back");
+    assert!(node.can.pending_ids().is_empty(), "none goes out");
+    assert_eq!(dropped(&node), 0);
+    assert!(node.move_one(), "their outcomes are read");
+    for count in 1..=2 {
+        assert_eq!(dropped(&node), count - 1);
+        assert!(node.move_one(), "a value is left");
+        assert_eq!(dropped(&node), count);
+        assert_eq!(node.can.copies.get(), 3, "no copy beside it");
+    }
+    node.go_on();
+    node.send_all();
+    assert_eq!(node.can.sent, [B]);
+}
+
+/// Nothing is held then, and no other interrupt comes for the values that stay behind it.
+#[test]
+fn a_frame_that_ends_with_old_values_behind_it_asks_for_another_step() {
+    let mut node = with_old_values();
+    node.can.start();
+    node.can.end(true);
+    let (is_more, _) = node.held.on_interrupt(Some(&mut node.can));
+    assert_eq!(is_more, Some(true));
+    node.go_on();
+    assert_eq!(dropped(&node), 1, "the other one was sent");
+}
+
+/// The frame that finds old values isn't copied in the section that takes them back.
+#[test]
+fn a_frame_waits_for_old_values_to_be_dropped() {
+    let mut node = with_old_values();
+    let last = id(2, 4);
+    let data = last.to_le_bytes();
+    let (tried, _) = (node.held).try_send(Some(&mut node.can), frame(last, &data));
+    assert_eq!(tried, Ok(None));
+    assert_eq!(node.can.pending_ids().len(), 3, "only a look");
+    assert!(node.held.tries_again(Some(&mut node.can)).0);
+    assert!(node.can.pending_ids().is_empty(), "taken back");
+    assert!(node.try_send(last), "room after that");
+    node.send_all();
+    assert_eq!(node.can.sent, [B, last]);
+    assert_eq!(dropped(&node), 2);
+}
+
+/// Else the task would try forever.
+#[test]
+fn a_stopped_controller_is_not_tried_again_for_old_values() {
+    let mut node = with_old_values();
+    let data = A.to_le_bytes();
+    let (tried, _) = node.held.try_send(None::<&mut Fake>, frame(A, &data));
+    assert_eq!(tried, Ok(None));
+    assert!(!node.held.tries_again(None::<&mut Fake>).0);
+}
+
+/// Values that were too old when the hold began are dropped during it. Those that weren't wait for its end.
+#[test]
+fn a_hold_drops_the_values_that_were_too_old() {
+    let mut node = with_old_values();
+    node.change(|hold, fifo| hold.hold(fifo));
+    assert_eq!(dropped(&node), 0, "not in the section of the hold");
+    node.go_on();
+    assert_eq!(dropped(&node), 2);
+    node.release();
+    node.send_all();
+    assert_eq!(node.can.sent, [B]);
+}
+
+/// The section that keeps a stop is long enough without the frames that it passes.
+#[test]
+fn a_stop_takes_the_frames_back_in_the_next_step() {
+    let mut node = node(ANSWERS[0]);
+    assert!([A, B, C].iter().all(|id| node.try_send(*id)), "room");
+    let stop = id(7, 0);
+    let data = stop.to_le_bytes();
+    let (is_kept, _) = (node.held).send_stop(Some(&mut node.can), frame(stop, &data));
+    assert!(is_kept, "memory for it");
+    assert_eq!(node.can.pending_ids().len(), 3);
+    assert!(node.move_one(), "they are taken back");
+    assert!(node.can.pending_ids().is_empty(), "none goes before it");
+    node.go_on();
+    node.send_all();
+    assert_eq!(node.can.sent, [stop, A, B, C]);
+}
+
 /// The waits count only the frames that nobody sends any more.
 #[test]
 fn the_controller_learns_which_frames_come_back() {
@@ -1053,6 +1162,8 @@ fn a_critical_section_copies_one_frame() {
         node.can.pending_ids().is_empty(),
         "none goes out from here on"
     );
+    assert!(node.move_one(), "their outcomes are read");
+    assert_eq!(node.can.copies.get(), 0, "and nothing else");
     for copies in 1..=3 {
         assert!(node.move_one(), "a frame is left");
         assert_eq!(node.can.copies.get(), copies);

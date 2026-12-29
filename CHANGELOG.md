@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- CAN drivers on a Cortex-M0+ keep interrupts masked for half the time; nothing changes on the wire (TR-51). See `ww_device`.
 - A timer and DMA can start a node's CAN slots; nothing changes on the wire (TR-55). See `wire_weaver_can_mcan`, `ww_device`.
 
 ## [0.28.0] - 2026-12-29

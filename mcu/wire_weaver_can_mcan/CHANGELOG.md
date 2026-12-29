@@ -12,6 +12,10 @@
 - The driver crate is `canzone` 0.4, was `mcan`: firmware names it `canzone` in Cargo.toml and in paths.
 - `McanCan::new` takes no `FdCanInstance`: drop the argument, the driver knows its instance (CBUS-3).
 
+### Changed
+
+- On an STM32G0B1 with two buses the longest critical section takes 74 µs instead of 160 µs (TR-51, TR-54).
+
 ### Features
 
 - Feature `slot-timer` includes the start by timer and DMA, `McanCan::with_slot_dma`; `slot-interrupt` leaves it out (TR-55).

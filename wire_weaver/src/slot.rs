@@ -656,7 +656,8 @@ impl<'a> SlotView<'a> {
     /// sees, after its open: a denied one is dropped, and the first denial is the answer once the sink closed.
     /// An observe is asked as observing the level, then as the read of each of its properties: one denial denies it.
     /// A hook's answer holds for what was mounted when it was asked, also for an API without a hash and for an empty
-    /// slot: with another module mounted meanwhile, nothing runs. A device that tells no hash of its API can't be told
+    /// slot: with another module mounted meanwhile, nothing runs. A request that names an API is refused without asking
+    /// a hook while that API isn't mounted. A device that tells no hash of its API can't be told
     /// from the next one on the same connection.
     ///
     /// # Errors
@@ -681,14 +682,16 @@ impl<'a> SlotView<'a> {
         let backend = serving.backend(&self.backend);
         let was_up = is_up(&backend.presence());
         let mounted = backend.api_tag();
-        if mounted.is_some() {
-            built_for.check(mounted, load_of(&self.backend.presence()))?;
+        if mounted.is_none() && !was_up && built_for.tag().is_some() {
+            return Err(empty());
         }
+        // a named API that isn't there is refused before the hook too: it could come while the hook decides
+        built_for.check(mounted, load_of(&self.backend.presence()))?;
         let api = backend.api();
-        let judged = match (mounted, built_for) {
+        let judged = match mounted {
             // also when the caller didn't say: the hook decides on this API, so no other one serves
-            (Some(tag), _) | (None, BuiltFor::Api(tag)) => Judged::Api(tag),
-            (None, BuiltFor::Untagged | BuiltFor::Unsaid) => Judged::Unnamed { serving, was_up },
+            Some(tag) => Judged::Api(tag),
+            None => Judged::Unnamed { serving, was_up },
         };
         let judged = &judged;
         // the hook is asked about what is done, also in a slot of the mounted API

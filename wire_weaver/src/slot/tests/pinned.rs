@@ -423,6 +423,34 @@ fn a_module_mounted_while_the_hook_decides_serves_nothing_of_an_unnamed_api() {
     }
 }
 
+/// The API that a request names isn't there: the hook isn't asked, for that API could come while it decides, and the
+/// hook would have seen nothing of it.
+#[test]
+fn a_named_api_that_is_not_mounted_is_refused_before_the_hook() {
+    for has_unnamed in [false, true] {
+        for op in every_op() {
+            let new = Module::new(2);
+            let cell = Arc::new(MountCell::new());
+            if has_unnamed {
+                cell.mount(Module::with_hash(Vec::new()));
+            }
+            let hook = from_fn(|_: &CallContext, _: &Resource<'_>| {
+                cell.mount(new.clone());
+                Ok::<(), Denied>(())
+            });
+            let view = SlotView::new(cell.clone()).for_tag(tag(2));
+            let view = view.__gated(&hook, Vec::new());
+            let error = run(view.request(&CallContext::local(), &[0], op))
+                .expect_err("the named API isn't mounted");
+            assert_eq!(error.kind(), ErrorKind::Unavailable);
+            let changed = has_unnamed.then(|| MountChanged::new(Some(tag(2)), None));
+            assert_eq!(MountChanged::of(&error), changed.as_ref());
+            assert_eq!(new.served(), 0);
+            assert_eq!(cell.api_tag(), None, "the hook wasn't asked");
+        }
+    }
+}
+
 /// Behind a hook a slot that nothing changes answers as before: an API without a hash serves, an empty slot is empty.
 #[test]
 fn an_unnamed_api_serves_behind_a_hook() {

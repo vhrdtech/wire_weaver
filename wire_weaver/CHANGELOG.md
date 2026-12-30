@@ -2,6 +2,7 @@
 
 ### Fixes
 
+- A `SlotView` refuses a named API that isn't mounted before it asks a hook: nothing runs unseen (SRV-129).
 - `lifecycle::micros_of`, and `Instant` in times below 1 s: no 64-bit division, slow on small CPUs (CBUS-23).
 - `MountCell` drops ended `presence_changes` streams when a new one opens, not only at the next mount (SRV-114).
 - `api_id::with_label` leaves out a label without room for one character, and stays within 126 characters (SRV-112).

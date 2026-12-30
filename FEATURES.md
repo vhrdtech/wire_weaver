@@ -1441,6 +1441,14 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   in a super loop without `async`, with the types of the async client.
 - 📋 **CLT-132 Batched streams in firmware's client** · `v0.5.x` — A stream with batched or compressed items has no
   method in `client = "embedded"`. Done means its items are unpacked one by one into the ring, in bounded RAM.
+- 📋 **CLT-135 The client tells a device restart from a link gap** · `v0.5.x` — `DeviceInfo` has nothing that changes
+  with each start, so after any reconnect a commit through a mount view answers `StagedLost`, and the program stages its
+  values again though the device may still have them. Done: the link setup carries a value of the device's boot, and a
+  short gap without a restart loses nothing. Pointers: `wire_weaver_client` `client/mount_tags.rs`, SRV-129.
+- 📋 **CLT-136 Introspection data is asked for with a seq** · `v0.5.x` — the client asks with seq 0, so it can't tell the
+  `Close` after the data from one that ends an observed level at the same path. A program that gives up a slow download
+  can lose the level it observes there. Done: the request has a seq, each chunk extends its timeout, and a `Close` with
+  that seq ends no level. Pointers: `send_introspect`, `event_loop/rx_dispatcher.rs`, API-63.
 - 🚧 **CLT-14 `no_std` client** · `v0.5.x` — A client for firmware, without `std` or an allocator, that writes into
   buffers the caller gives. First users: a bootloader, and nodes on a CAN bus that call each other (TR-6, TR-28). Done:
   the description of the requests it is built on (CLT-117), the host side of a link and the request table, shared with

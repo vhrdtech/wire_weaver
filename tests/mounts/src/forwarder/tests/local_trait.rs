@@ -263,14 +263,16 @@ async fn a_request_for_the_api_before_is_refused() {
 
     // the view of the device's slot compares too
     let add = || PathOp::Call(add_args(1, 2));
-    let other = mounted.request_for(&cx, &tv_api, &[ADD], add()).await;
+    let other = mounted.request_for(&cx, Some(&tv_api), &[ADD], add()).await;
     let now = MountChanged::new(Some(tv_api), Some(hub_api.clone()));
     assert_eq!(changed(&other.unwrap_err()), Some(now));
     assert!(
         hub.hung.2.lock().unwrap().is_empty(),
         "no refused add reached the hub"
     );
-    let sum = mounted.request_for(&cx, &hub_api, &[ADD], add()).await;
+    let sum = mounted
+        .request_for(&cx, Some(&hub_api), &[ADD], add())
+        .await;
     let sum = sum.unwrap().into_bytes().unwrap();
     assert_eq!(u32::from_ww_bytes(&sum).unwrap(), 3);
 

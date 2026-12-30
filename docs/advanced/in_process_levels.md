@@ -215,8 +215,8 @@ learns the new API. A handler that passes on the presence of a `MountCell` has a
 sends a presence without a count gets requests without a name, and has to take them.
 
 A path through a slot in a slot takes a name for each, the innermost first: `op.in_mount(inner).in_mount(outer)`. A
-`Commander` takes one for each slot inside its device. It learns the slot's API for each such request, so a
-program with many of them uses a mount view of the slot.
+`Commander` takes one for each slot inside its device. It learns the slot's API at the first such request and keeps
+that view, so the next requests take one round trip each. It keeps the views of the 16 slots used last.
 
 Wrap an `Authorized` implementor to have its hook asked, with the same paths and items as for the typed calls.
 `with_api` gives the wrapper the API's model, which `ByPath::api` answers. A sink's item that doesn't decode ends the

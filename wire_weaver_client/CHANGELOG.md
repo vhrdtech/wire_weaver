@@ -50,7 +50,7 @@
 
 ### Added
 
-- A `Commander` takes `PathOp::in_mount` for a slot inside its device, through a view of that slot (SRV-129).
+- A `Commander` takes `PathOp::in_mount` for a slot inside its device, through a view it keeps for later requests (SRV-129).
 - Requests of a mount view name the API they were built for; after a module change they fail with `Error::MountChanged` (SRV-129).
 - A raw path into a slot that needs a view fails with `Error::NeedsMountView`, naming that slot (SRV-129).
 - A commit in a mount view fails with `Error::StagedLost`, naming the values, when a reload lost some (SRV-129).

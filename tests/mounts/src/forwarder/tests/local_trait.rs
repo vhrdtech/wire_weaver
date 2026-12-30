@@ -60,8 +60,13 @@ impl LocalTv for LocalTvImpl {
 }
 
 pub(super) async fn client(tv: &TvProcess) -> Client {
+    client_at(&tv.path).await
+}
+
+/// A client of the TV that serves at `path`.
+pub(super) async fn client_at(path: &str) -> Client {
     Client::config(|c| {
-        c.in_process_path(tv.path.clone())
+        c.in_process_path(path.to_owned())
             .resolver(tests_common::resolver())
     })
     .connect()

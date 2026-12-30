@@ -10,7 +10,8 @@ use wire_weaver::by_path::{ByPath, PathOp, observable};
 use wire_weaver::call::{self, ErrorKind, ItemStream};
 use wire_weaver::observe::{ObserveEnd, ObserveMode as ByPathMode, ObserveProperty, Observed};
 use wire_weaver::slot::{MountBackend, MountCell, MountChanged};
-use wire_weaver::ww_api::mount::MountPresenceOwned;
+use wire_weaver::ww_api::mount::{ApiTag, MountPresenceOwned};
+use wire_weaver_client::ConnectionState;
 
 fn lamp_on() -> Vec<ObserveProperty> {
     vec![ObserveProperty {
@@ -238,6 +239,59 @@ async fn a_path_into_a_slot_of_a_device_names_both_apis() {
 
     hub.stop().await;
     ends(&mut updates).await;
+    std::fs::remove_dir_all(socket.parent().unwrap()).unwrap();
+}
+
+/// Polling an item in a device's slot by path: the client learns what is mounted once, not at each request. The kept view
+/// doesn't keep the connection open.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn polling_through_a_slot_of_a_device_learns_it_once() {
+    let socket = socket_path("poll-nested");
+    let hub = HubProcess::start(&socket);
+    let asked = Asked::default();
+    let guard = hook(asked.clone(), Arc::default());
+    let tv = TvProcess::start_with("mounts/forwarder/poll-nested", Peer::Local, Some(guard));
+    tv.mount_hub(&socket);
+    tv.hub_up(true).await;
+    let client = client(&tv).await;
+    let hub_api = ApiTag::of(&hub::api_impl::api_hash()).expect("the hub's hash");
+    let connection = client.cmd.clone();
+    let mut state = connection.connection_state().expect("it is kept up");
+    drop(client);
+
+    let cx = CallContext::default();
+    let on = [HUB_API.as_slice(), &[LAMP, ON]].concat();
+    let poll = async || {
+        let read = PathOp::Read.in_mount(hub_api);
+        let value = connection.request(&cx, &on, read).await.expect("read");
+        assert!(!bool::from_ww_bytes(&value.into_bytes().unwrap()).unwrap());
+    };
+    for _ in 0..6 {
+        poll().await;
+    }
+    // each view of the slot starts with observing its presence
+    let of_slot = (Access::Observe, vec!["hub".to_owned()]);
+    let views = asked
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|a| **a == of_slot)
+        .count();
+    assert_eq!(views, 1);
+
+    drop(connection);
+    soon("the disconnect", async {
+        while matches!(
+            *state.borrow_and_update(),
+            ConnectionState::Connected { .. }
+        ) {
+            if state.changed().await.is_err() {
+                break;
+            }
+        }
+    })
+    .await;
+    hub.stop().await;
     std::fs::remove_dir_all(socket.parent().unwrap()).unwrap();
 }
 

@@ -13,6 +13,7 @@ use crate::client::arming::tell::{HubLink, TellTarget};
 use crate::client::hold::claim::ClaimTarget;
 use crate::client::hold::kept::Asking;
 use crate::client::hold::state::HoldRegistry;
+use crate::client::inner_views::InnerViews;
 use crate::client::introspect::Downloads;
 use crate::client::keyed::KeyCaches;
 use crate::client::mount_tags::{MountBinding, MountFacts, MountTags, ThroughHub, ViewState};
@@ -137,6 +138,9 @@ pub struct Commander {
     /// The connection's own clock steering (CLT-46), see [Commander::clock_sync]
     #[cfg(feature = "clock_sync")]
     clock_sync: Option<Arc<crate::clock_sync::auto::Shared>>,
+    /// Views of the slots in this API that requests by path went through. The last field: a view holds clones of a
+    /// Commander, which disconnect once this one's `clones` is gone.
+    inner_views: InnerViews,
 }
 
 #[derive(Clone)]
@@ -301,6 +305,8 @@ impl WeakCommander {
                 Some(weak) => Some(weak.upgrade()?),
                 None => None,
             },
+            // for as long as this handle lives: a task's
+            inner_views: InnerViews::default(),
         })
     }
 }
@@ -468,6 +474,7 @@ impl Commander {
             loop_thread: current_thread_runtime(),
             #[cfg(feature = "clock_sync")]
             clock_sync: None,
+            inner_views: InnerViews::default(),
         }
     }
 
@@ -1554,6 +1561,7 @@ impl Commander {
             // the device's clock is the link's
             #[cfg(feature = "clock_sync")]
             clock_sync: None,
+            inner_views: InnerViews::default(),
         };
         view.detail_renderers.set(&view.prefix, None);
         view
@@ -1818,9 +1826,11 @@ impl Commander {
     }
 
     /// A clone for the slots in this API: it follows what the view learns, also where this one is [fixed](Self::fixed),
-    /// and takes absolute paths, also where this one is a trait client's or knows traits alone.
+    /// and takes absolute paths, also where this one is a trait client's or knows traits alone. It shares no
+    /// [kept views](InnerViews): one of them may hold it.
     pub(crate) fn live(&self) -> Commander {
         let mut live = self.clone();
+        live.inner_views = InnerViews::default();
         live.base_path = None;
         live.traits_only = false;
         if let Some(view) = &self.view {
@@ -1890,6 +1900,11 @@ impl Commander {
             Some(view) => MountBinding::new(view.clone(), facts.mount.tags.clone()),
             None => MountBinding::of_device(self.facts.clone()),
         }
+    }
+
+    /// The views kept of the slots in this API.
+    pub(crate) fn inner_views(&self) -> &InnerViews {
+        &self.inner_views
     }
 
     /// What a mount view knows of its slot, `None` for the connected device's own API.

@@ -3,9 +3,10 @@
 //! mounts. Requests by path go out as raw calls, reads, writes, stream opens and sinks of the Commander. One built
 //! for an API ([MountBackend::request_for]) is compared with the API the connection or the view learned last, and
 //! refused as [MountChanged] when it is another one (SRV-129), as is one that the device's slot refuses. One for a slot
-//! inside the device ([PathOp::InMount]) goes through a view of that slot, made for the request.
+//! inside the device ([PathOp::InMount]) goes through a view of that slot, kept for the next one ([InnerViews]).
 
 use crate::client::dyn_positioned::EntryBytes;
+use crate::client::inner_views::InnerViews;
 use crate::client::keyed::as_ref;
 use crate::client::observe_path;
 use crate::client::positioned::Second;
@@ -348,7 +349,7 @@ async fn request(
     })
 }
 
-fn absolute(path: &[u32]) -> PathKindOwned {
+pub(crate) fn absolute(path: &[u32]) -> PathKindOwned {
     PathKindOwned::Absolute {
         path: path
             .iter()
@@ -358,8 +359,8 @@ fn absolute(path: &[u32]) -> PathKindOwned {
 }
 
 /// `op` in the first mount slot that `path` goes into, built for the API `built_for` there. A view of the
-/// slot learns what is mounted, compares it and names it to the device; streams and observations keep the view, which
-/// resumes them.
+/// slot knows what is mounted, compares it and names it to the device; streams and observations hold the view, which
+/// resumes them. A slot that counts its loads refuses a request for a module that went before the view learned it.
 async fn in_slot(
     cmd: &Commander,
     cx: &CallContext,
@@ -378,8 +379,12 @@ async fn in_slot(
             "the path {path:?} goes into no mount slot, and the request names the API of one"
         )));
     };
-    let slot = absolute(&path[..below - 1]);
-    let view = cmd.mount_slot(as_ref(&slot))?.view().await?;
+    let slot = &path[..below - 1];
+    let mut view = InnerViews::view(cmd, slot).await?;
+    if view.api_tag() != Some(built_for) {
+        // the caller may have read the API of a module that the kept view hasn't learned yet
+        view = InnerViews::view_again(cmd, slot).await?;
+    }
     let built_for = BuiltFor::Api(built_for);
     let answer = view.request_for(cx, built_for, &path[below..], op).await?;
     Ok(match answer {

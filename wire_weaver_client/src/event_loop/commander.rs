@@ -1287,8 +1287,8 @@ impl Commander {
             )?;
             let (done_tx, done_rx) = oneshot::channel();
             let cmd = Command::OpenStream {
+                done_tx: mount.watch(done_tx, &bytes),
                 bytes,
-                done_tx: mount.watch(done_tx),
                 timeout: self.default_timeout,
                 hook: Box::new(StreamOpenHook::new::<()>(
                     shared.clone(),
@@ -1846,11 +1846,11 @@ impl Commander {
         }
     }
 
-    /// What requests built from `facts` are for: nothing to say in the device's own API.
+    /// What requests built from `facts` are for: in the device's own API they carry no tags.
     pub(crate) fn binding(&self, facts: &DeviceFacts) -> MountBinding {
         match &self.view {
             Some(view) => MountBinding::new(view.clone(), facts.mount.tags.clone()),
-            None => MountBinding::default(),
+            None => MountBinding::of_device(self.facts.clone()),
         }
     }
 
@@ -2402,13 +2402,11 @@ impl TransportCommander {
         done_tx: ResponseSender,
         timeout: Option<Duration>,
     ) -> Result<(), Error> {
+        let done_tx = self.mount.watch(done_tx, &bytes);
         self.cmd_tx
             .send(Command::SendMessage {
                 bytes,
-                done_tx: Some((
-                    self.mount.watch(done_tx),
-                    timeout.unwrap_or(self.default_timeout),
-                )),
+                done_tx: Some((done_tx, timeout.unwrap_or(self.default_timeout))),
                 trace: self.trace,
             })
             .await
@@ -2421,13 +2419,11 @@ impl TransportCommander {
         done_tx: ResponseSender,
         timeout: Option<Duration>,
     ) -> Result<(), Error> {
+        let done_tx = self.mount.watch(done_tx, &bytes);
         self.cmd_tx
             .blocking_send(Command::SendMessage {
                 bytes,
-                done_tx: Some((
-                    self.mount.watch(done_tx),
-                    timeout.unwrap_or(self.default_timeout),
-                )),
+                done_tx: Some((done_tx, timeout.unwrap_or(self.default_timeout))),
                 trace: self.trace,
             })
             .map_err(|_| Error::EventLoopNotRunning)
@@ -2653,9 +2649,10 @@ impl TransportCommander {
             },
         )?;
         let (done_tx, done_rx) = oneshot::channel();
+        let done_tx = self.mount.watch(done_tx, &req);
         let cmd = Command::SendMessage {
             bytes: req,
-            done_tx: Some((self.mount.watch(done_tx), self.default_timeout)),
+            done_tx: Some((done_tx, self.default_timeout)),
             trace: None,
         };
         Ok((cmd, done_rx))
@@ -2669,9 +2666,10 @@ impl TransportCommander {
     ) -> Result<Command, Error> {
         let req = self.request(path_kind, RequestKindOwned::StreamSideband { sideband })?;
         let (done_tx, _done_rx) = oneshot::channel();
+        let done_tx = self.mount.watch(done_tx, &req);
         Ok(Command::SendMessage {
             bytes: req,
-            done_tx: Some((self.mount.watch(done_tx), self.default_timeout)),
+            done_tx: Some((done_tx, self.default_timeout)),
             trace: None,
         })
     }

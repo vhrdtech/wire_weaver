@@ -107,13 +107,11 @@ async fn request_for(
         .map_err(|e| changed(e, built_for))
 }
 
-/// `error` as [MountChanged] when the device's slot refused the request for its API, else as it is.
+/// `error` as [MountChanged] when the view's slot refused the request for its API, else as it is: a slot further in
+/// that refuses it ([Error::NeedsMountView]) says nothing of this API, nor does a device about its own.
 fn changed(error: call::Error, built_for: Option<&ApiHashOwned>) -> call::Error {
-    let refused = match error.cause().and_then(|cause| cause.downcast_ref()) {
-        Some(Error::RemoteError(remote)) => matches!(remote.kind, ErrorKindOwned::MountChanged),
-        Some(Error::MountChanged { .. }) => true,
-        _ => false,
-    };
+    let cause = error.cause().and_then(|cause| cause.downcast_ref());
+    let refused = matches!(cause, Some(Error::MountChanged { .. }));
     if refused {
         // the device doesn't say what it has now, and the view may not have learned it yet
         MountChanged::new(built_for.cloned(), None).into()
@@ -482,13 +480,9 @@ mod tests {
     }
 
     #[test]
-    fn a_devices_mount_changed_is_the_slots() {
+    fn only_the_views_own_change_is_the_slots() {
         let built_for = ApiHashOwned { hash: vec![7; 8] };
-        let error = changed(answered(ErrorKindOwned::MountChanged), Some(&built_for));
-        assert_eq!(error.kind(), call::ErrorKind::Unavailable);
         let expected = MountChanged::new(Some(built_for.clone()), None);
-        assert_eq!(MountChanged::of(&error), Some(&expected));
-
         let of_view = Error::MountChanged {
             slot: vec![0],
             now: None,
@@ -497,11 +491,33 @@ mod tests {
         assert_eq!(error.kind(), call::ErrorKind::Unavailable);
         assert_eq!(MountChanged::of(&error), Some(&expected));
 
-        let other = changed(answered(ErrorKindOwned::Unavailable), Some(&built_for));
-        assert_eq!(MountChanged::of(&other), None);
-        let cause = other
-            .cause()
-            .and_then(|cause| cause.downcast_ref::<Error>());
-        assert!(matches!(cause, Some(Error::RemoteError(_))), "kept whole");
+        let further_in = Error::NeedsMountView {
+            slot: vec![0, 1, 3],
+        };
+        let others = [
+            (further_in.into(), call::ErrorKind::Unimplemented),
+            // without the API of the device: a slot in it, for the device's own API has no tag
+            (
+                answered(ErrorKindOwned::MountChanged),
+                call::ErrorKind::Unavailable,
+            ),
+            (
+                answered(ErrorKindOwned::Unavailable),
+                call::ErrorKind::Unavailable,
+            ),
+        ];
+        for (error, kind) in others {
+            let error = changed(error, Some(&built_for));
+            assert_eq!(MountChanged::of(&error), None);
+            assert_eq!(error.kind(), kind);
+            let cause = error.cause().and_then(|cause| cause.downcast_ref());
+            assert!(
+                matches!(
+                    cause,
+                    Some(Error::RemoteError(_) | Error::NeedsMountView { .. })
+                ),
+                "kept whole"
+            );
+        }
     }
 }

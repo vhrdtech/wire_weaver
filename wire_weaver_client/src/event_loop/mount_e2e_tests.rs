@@ -25,12 +25,12 @@ use ww_client_server::util::{
     ser_err_event, ser_stream_data_bytes_event, ser_stream_sideband_event, ser_value_event,
 };
 use ww_client_server::{
-    Error as WwError, ErrorKind, Event, EventKind, PathKind, PathKindOwned, RequestKindOwned,
-    RequestOwned, ResourceIndex, StreamSideband,
+    Error as WwError, ErrorKind, ErrorKindOwned, Event, EventKind, PathKind, PathKindOwned,
+    RequestKindOwned, RequestOwned, ResourceIndex, StreamSideband,
 };
 use ww_device::{LinkConfig, LinkEvent};
 use ww_numeric::NumericValue;
-use ww_self::ValueOwned;
+use ww_self::{ApiBundleOwned, ValueOwned};
 use ww_version::{
     ApiHashOwned, ApiHashPair, ApiHashPairOwned, CompactVersion, FullVersion, FullVersionOwned,
     GlobalTypeId, Version, VersionOwned,
@@ -40,6 +40,8 @@ use super::device_e2e_tests::{
     DevSink, DevSource, HostRx, HostTx, PACKET, Packet, PipeTransport, RxFramer, TokioClock,
     TxFramer, WIRE,
 };
+use crate::client::introspect::ApiOf;
+use crate::config::IntrospectBundle;
 use crate::event_loop::command::Command;
 use crate::event_loop::transport::Opened as TransportOpened;
 use crate::locked::Locked;
@@ -58,10 +60,17 @@ const LEVEL: u32 = 1;
 /// `on` of the first module, observed.
 const ON: u32 = 2;
 
+/// The slot in the mounted API of [RACK].
+const BAY: u32 = 1;
+
 const LAMP: &str = "#[ww_api_root]\n#[effect(edit)]\npub trait Lamp {\n    fn add(a: u8) -> u8;\n    #[staged]\n    \
                     property!(rw level: u8);\n    property!(ro+observe on: bool);\n}";
 const DISK: &str =
     "#[ww_api_root]\n#[effect(edit)]\npub trait Disk {\n    fn erase(a: u8) -> u8;\n}";
+
+const RACK: &str = "#[ww_api_root]\n#[effect(edit)]\npub trait Rack {\n    fn add(a: u8) -> u8;\n    mount!(bay);\n}";
+/// The device's own API, which it doesn't tell: a test that needs it gives it to the client.
+const FRONT: &str = "#[ww_api_root]\npub trait Front {\n    mount!(slot);\n}";
 
 /// An API as the slot serves it.
 #[derive(Clone)]
@@ -77,6 +86,18 @@ impl Module {
         // its own directory for each: the tests may share a process
         let name = format!("mounted_{}", MADE.fetch_add(1, Ordering::Relaxed));
         let bundle = crate::compat::tests::bundle(&name, "0.1.0", source);
+        Self::of(crate_id, &bundle)
+    }
+
+    /// Of an API with mount slots, whose presence type is in `ww_api`.
+    fn with_slots(crate_id: &'static str, source: &str) -> Self {
+        let ww_api = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../ww_api");
+        let ww_api = format!("ww_api = {{ path = {:?} }}", ww_api.canonicalize().unwrap());
+        let bundle = crate::compat::tests::bundle_with(crate_id, "0.1.0", source, &ww_api);
+        Self::of(crate_id, &bundle)
+    }
+
+    fn of(crate_id: &'static str, bundle: &ApiBundleOwned) -> Self {
         let introspection = bundle.to_ww_bytes_owned().unwrap();
         let hash = ApiHashOwned {
             hash: ww_self::hash::api_hash(&introspection).to_vec(),
@@ -97,6 +118,10 @@ impl Module {
 
     fn disk() -> Self {
         Self::new("disk", DISK)
+    }
+
+    fn rack() -> Self {
+        Self::with_slots("rack", RACK)
     }
 
     fn tag(&self) -> ApiTag {
@@ -163,7 +188,9 @@ impl Slot {
             }
             ([SLOT, API, below @ ..], kind) => {
                 let expected = Vec::from_iter(self.load.map(|_| self.module.tag()));
-                let ran = tags == expected;
+                // the bay counts its loads, and no test here asks it with its tag
+                let is_in_bay = self.module.crate_id == "rack" && below.starts_with(&[BAY, API]);
+                let ran = tags == expected && !is_in_bay;
                 let data = match &kind {
                     RequestKindOwned::Call { args } => args.0.clone(),
                     RequestKindOwned::Write { data } => data.0.clone(),
@@ -461,7 +488,12 @@ fn path(ids: &[u32]) -> Vec<ResourceIndex> {
 
 /// Calls the method with id 0 of the mounted API, whichever that is.
 async fn call(cmd: &Commander, arg: u8) -> Result<u8, Error> {
-    let first = path(&[FIRST]);
+    call_at(cmd, &[FIRST], arg).await
+}
+
+/// Calls the method at `ids`, a path in the API of `cmd`.
+async fn call_at(cmd: &Commander, ids: &[u32], arg: u8) -> Result<u8, Error> {
+    let first = path(ids);
     cmd.prepare_call::<u8, Error>(PathKind::absolute(&first), Ok(vec![arg]), "first")
         .call()
         .await
@@ -531,6 +563,62 @@ async fn a_refused_request_is_an_error_and_never_sent_again() {
             seen(disk.tag(), true, 3),
         ]
     );
+}
+
+/// The slot that [Error::NeedsMountView] names.
+#[track_caller]
+fn needs_view<T: std::fmt::Debug>(result: Result<T, Error>) -> Vec<u32> {
+    match result {
+        Err(Error::NeedsMountView { slot }) => slot,
+        other => panic!("no slot is named: {other:?}"),
+    }
+}
+
+/// A path through the mounted API into a slot of it carries the tag of the mounted API alone, and the inner slot
+/// refuses it. The error names that slot, and the view goes on at once: its own API is the one it knows.
+#[tokio::test]
+async fn a_slot_further_in_is_named_and_the_view_goes_on() {
+    let rack = Module::rack();
+    let b = bench(rack.clone(), Some(1), crate::DEFAULT_MAX_SEQ).await;
+    let view = b.view().await.unwrap();
+    let cmd = view.commander();
+    for arg in [1, 2] {
+        let inside = call_at(cmd, &[BAY, API, FIRST], arg).await;
+        assert_eq!(needs_view(inside), [SLOT, API, BAY]);
+        assert_eq!(call(cmd, arg).await.unwrap(), arg);
+    }
+    let inside = b.seen().into_iter().filter(|s| s.path[0] == BAY);
+    let tags: Vec<_> = inside.map(|s| s.tags).collect();
+    assert_eq!(tags, [[rack.tag()], [rack.tag()]], "each sent once");
+
+    // the view's own slot is still told from it
+    b.load(Module::lamp());
+    assert_eq!(changed(call(cmd, 3).await), None);
+    handled(&view, "lamp", Some(2)).await;
+}
+
+/// The same from the device's own API, whose requests carry no tag. A client that doesn't know that API gets the
+/// device's error.
+#[tokio::test]
+async fn a_slot_asked_without_a_view_is_named() {
+    let b = bench(Module::lamp(), Some(1), crate::DEFAULT_MAX_SEQ).await;
+    let into_slot = [SLOT, API, FIRST];
+    let unknown = call_at(&b.cmd, &into_slot, 1).await;
+    assert!(
+        matches!(&unknown, Err(Error::RemoteError(e)) if matches!(e.kind, ErrorKindOwned::MountChanged)),
+        "{unknown:?}"
+    );
+
+    let front = Module::with_slots("front", FRONT);
+    let sent = ApiBundleOwned::from_ww_bytes_owned(&front.introspection).unwrap();
+    let whose = ApiOf::Device { client: None };
+    let api = IntrospectBundle::from_sent(sent, front.hash, 0, crate::test_resolver(), whose);
+    b.cmd.set_device_introspect(api.unwrap());
+    assert_eq!(needs_view(call_at(&b.cmd, &into_slot, 2).await), [SLOT]);
+
+    // a slot that doesn't count its loads takes it, as ever
+    b.slot.locked().load = None;
+    assert_eq!(call_at(&b.cmd, &into_slot, 3).await.unwrap(), 3);
 }
 
 /// From a refusal until the new API is known, the view refuses calls itself.

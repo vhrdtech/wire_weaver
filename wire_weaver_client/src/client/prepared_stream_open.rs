@@ -447,8 +447,8 @@ impl<R: StreamOpenResult, S: StreamHandle> PreparedStreamOpen<R, S> {
             .unwrap_or(self.transport_cmd_tx.default_timeout());
         let Some(delivery) = self.delivery else {
             let cmd = Command::SendMessage {
+                done_tx: Some((mount.watch(done_tx, &request), timeout)),
                 bytes: request,
-                done_tx: Some((mount.watch(done_tx), timeout)),
                 trace: None,
             };
             let parts = Parts::Plain {
@@ -477,8 +477,8 @@ impl<R: StreamOpenResult, S: StreamHandle> PreparedStreamOpen<R, S> {
             mount.clone(),
         );
         let cmd = Command::OpenStream {
+            done_tx: mount.watch(done_tx, &request),
             bytes: request,
-            done_tx: mount.watch(done_tx),
             timeout,
             hook: Box::new(StreamOpenHook {
                 shared: shared.clone(),

@@ -227,6 +227,17 @@ pub enum Error {
         /// The API mounted there now, `None` while the view learns it.
         now: Option<Box<FullVersionOwned>>,
     },
+    /// The request went by its path through a mount slot that runs only what names the API it was built for
+    /// (SRV-129), and it named none: nothing was done. Requests of a view of that slot name it, see
+    /// [Commander::mount_slot](crate::Commander::mount_slot).
+    #[error(
+        "mount slot {slot:?} takes only requests that name the API they were built for, nothing was done: make a \
+         view of that slot and send the request through it"
+    )]
+    NeedsMountView {
+        /// Path of the slot's level, as the device names it.
+        slot: Vec<u32>,
+    },
     /// A commit of `#[staged]` values, some written to a module that was replaced since: they went with it, and
     /// nothing was committed (SRV-129). Write them again, then commit.
     #[error(
@@ -552,9 +563,9 @@ impl Error {
     pub fn call_kind(&self) -> CallErrorKind {
         use ErrorKindOwned as Remote;
         match self {
-            Error::NotImplementedByDevice { .. } | Error::Unsupported { .. } => {
-                CallErrorKind::Unimplemented
-            }
+            Error::NotImplementedByDevice { .. }
+            | Error::Unsupported { .. }
+            | Error::NeedsMountView { .. } => CallErrorKind::Unimplemented,
             Error::RemoteError(e) => match &e.kind {
                 Remote::Unimplemented
                 | Remote::TraitNotFound

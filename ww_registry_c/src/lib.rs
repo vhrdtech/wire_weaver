@@ -13,7 +13,7 @@
 mod app;
 mod error;
 mod item;
-#[cfg(feature = "port-lock")]
+#[cfg(all(feature = "port-lock", target_os = "none"))]
 mod port_lock;
 mod units;
 

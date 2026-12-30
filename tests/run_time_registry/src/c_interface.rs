@@ -12,6 +12,7 @@ use ww_registry_c::{
 };
 use ww_sketch::Port;
 
+use crate::app_handle::Handle;
 use crate::device::Bench;
 use crate::sim_port::{Interrupt, SimPort};
 
@@ -50,19 +51,6 @@ fn receive() -> Option<Vec<u8>> {
             .then(|| port.read_packet(&mut packet))??;
         Some(packet[..len].to_vec())
     })
-}
-
-/// The app of the C firmware, for the interrupt.
-#[derive(Clone, Copy)]
-struct Handle(*mut WwApp);
-
-// SAFETY: the header allows calls for one app from several contexts
-unsafe impl Send for Handle {}
-
-impl Handle {
-    fn pointer(&self) -> *mut WwApp {
-        self.0
-    }
 }
 
 fn now_us() -> u64 {
@@ -106,7 +94,7 @@ async fn a_client_uses_a_firmware_in_c() {
     *PORT.lock().expect("no test panics with it") = Some(SimPort::new(path));
     let mut error = u8::MAX;
     // SAFETY: a function of the test's C code; the app it gives is only used through the C interface
-    let app = Handle(unsafe { oven_start(send, null_mut(), &mut error) });
+    let app = Handle::new(unsafe { oven_start(send, null_mut(), &mut error) });
     assert_eq!(error, WW_OK);
     let _interrupt = Interrupt::start(move || {
         let app = app.pointer();

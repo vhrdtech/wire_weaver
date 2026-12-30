@@ -1,5 +1,6 @@
 //! The modules a test loads into the TV's hub slot.
 
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 
 use crate::rig::RigModule;
@@ -8,6 +9,7 @@ use wire_weaver::ww_api::mount::{MountName, MountPresence};
 use wire_weaver::ww_api::ww_error::CommonErrorOwned;
 use ww_client_server::ResourceIndex;
 use ww_client_server::mount::{MountAnswer, MountRequest};
+use ww_device::mount::flat::Introspections;
 use ww_device::mount::{
     Linked, ModelModule, Module, ModuleError, Outbox, PropertyRefusal, PropertyTable,
 };
@@ -291,8 +293,11 @@ impl Module for Broken {
 }
 
 /// The dissector of `keyed_api` with one flow, at index 0 whatever key it is asked for: answers `flow_keys.index_of` and
-/// `flow[0].bytes`, fails at anything else.
-pub struct Flows;
+/// `flow[0].bytes`, and sends its model; fails at anything else.
+#[derive(Default)]
+pub struct Flows {
+    introspections: Introspections,
+}
 
 impl Flows {
     /// Bytes of the flow.
@@ -307,11 +312,16 @@ impl Module for Flows {
     fn process<'r>(
         &mut self,
         request: &[u8],
-        _events: &mut Outbox<'_>,
+        events: &mut Outbox<'_>,
         reply: &'r mut [u8],
     ) -> Result<&'r [u8], ModuleError> {
         let request =
             ww_client_server::Request::from_ww_bytes(request).map_err(|_| ModuleError::Fault)?;
+        if let ww_client_server::RequestKind::Introspect = request.kind {
+            self.introspections.add(request.seq.0);
+            self.poll(events)?;
+            return Ok(&[]);
+        }
         let ww_client_server::PathKind::Absolute { path } = &request.path_kind else {
             return Err(ModuleError::Fault);
         };
@@ -331,6 +341,12 @@ impl Module for Flows {
         let value = value.map_err(|_| ModuleError::Fault)?;
         ww_client_server::util::ser_value_event(reply, request.seq.0, &value)
             .map_err(|_| ModuleError::ReplyTooLong)
+    }
+
+    fn poll(&mut self, events: &mut Outbox<'_>) -> Result<(), ModuleError> {
+        self.introspections
+            .send(&models::flows::DISSECTOR_BUNDLE, events);
+        Ok(())
     }
 }
 
@@ -405,6 +421,37 @@ pub enum Loaded {
     Registry(Box<ww_registry::FrozenModule>),
     Rig(RigModule),
     Flows(Flows),
+    Counted(Box<Counted>),
+}
+
+/// A module, and how many requests reached it.
+pub struct Counted {
+    pub module: Loaded,
+    pub requests: Arc<AtomicU32>,
+}
+
+impl Module for Counted {
+    fn model(&self) -> &[u8] {
+        self.module.model()
+    }
+
+    fn process<'r>(
+        &mut self,
+        request: &[u8],
+        events: &mut Outbox<'_>,
+        reply: &'r mut [u8],
+    ) -> Result<&'r [u8], ModuleError> {
+        self.requests.fetch_add(1, Ordering::SeqCst);
+        self.module.process(request, events, reply)
+    }
+
+    fn poll(&mut self, events: &mut Outbox<'_>) -> Result<(), ModuleError> {
+        self.module.poll(events)
+    }
+
+    fn unsent(&mut self) {
+        self.module.unsent();
+    }
 }
 
 impl Module for Loaded {
@@ -417,6 +464,7 @@ impl Module for Loaded {
             Loaded::Registry(m) => Module::model(&**m),
             Loaded::Rig(m) => m.model(),
             Loaded::Flows(m) => m.model(),
+            Loaded::Counted(m) => m.model(),
         }
     }
 
@@ -434,6 +482,7 @@ impl Module for Loaded {
             Loaded::Registry(m) => m.process(request, events, reply),
             Loaded::Rig(m) => m.process(request, events, reply),
             Loaded::Flows(m) => m.process(request, events, reply),
+            Loaded::Counted(m) => m.process(request, events, reply),
         }
     }
 
@@ -446,6 +495,7 @@ impl Module for Loaded {
             Loaded::Registry(m) => m.poll(events),
             Loaded::Rig(m) => m.poll(events),
             Loaded::Flows(m) => m.poll(events),
+            Loaded::Counted(m) => m.poll(events),
         }
     }
 
@@ -458,6 +508,7 @@ impl Module for Loaded {
             Loaded::Registry(m) => m.unsent(),
             Loaded::Rig(m) => m.unsent(),
             Loaded::Flows(m) => m.unsent(),
+            Loaded::Counted(m) => m.unsent(),
         }
     }
 }

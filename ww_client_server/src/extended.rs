@@ -452,4 +452,84 @@ mod tests {
             RequestKindOwned::Unknown(timed::AT_DISCRIMINANT)
         ));
     }
+
+    /// `kind` as a dispatcher of an API with mount slots gets it.
+    fn served(kind: RequestKindOwned) -> (RequestKindOwned, Option<ApiTag>) {
+        let request = crate::RequestOwned {
+            seq: wire_weaver::shrink_wrap::UVlq32Backfill(1),
+            priority: wire_weaver::Priority::NORMAL.to_wire(),
+            context: None,
+            path_kind: crate::PathKindOwned::Absolute { path: vec![] },
+            kind,
+        };
+        let bytes = request.to_ww_bytes_owned().unwrap();
+        let request = crate::Request::from_ww_bytes(&bytes).unwrap();
+        let plain = request.clone().at_once().unwrap();
+        let (opened, api) = request.at_once_in_mount().unwrap();
+        let is_refused = matches!(plain.kind, RequestKind::Unknown(EXTENDED_DISCRIMINANT));
+        assert!(
+            api.is_none() || is_refused,
+            "a server without slots takes no tag"
+        );
+        (opened.kind.make_owned().unwrap(), api)
+    }
+
+    #[test]
+    fn a_dispatcher_with_slots_takes_off_one_layer() {
+        assert!(matches!(
+            served(write()),
+            (RequestKindOwned::Write { .. }, None)
+        ));
+        let (kind, api) = served(write().in_mount(tag(1)));
+        assert!(matches!(kind, RequestKindOwned::Write { .. }));
+        assert_eq!(api, Some(tag(1)));
+        // the inner slot's wrapper stays on
+        let (kind, api) = served(write().in_mount(tag(2)).in_mount(tag(1)));
+        assert_eq!(api, Some(tag(1)));
+        let (kind, api) = served(kind);
+        assert!(matches!(kind, RequestKindOwned::Write { .. }));
+        assert_eq!(api, Some(tag(2)));
+    }
+
+    #[test]
+    fn a_dispatcher_with_slots_opens_a_timed_request_that_is_due() {
+        let at = |t, kind| RequestKindOwned::At {
+            t: ww_si::origins::UnixMicros::from_raw(t),
+            kind: Box::new(kind),
+        };
+        let twice = || write().in_mount(tag(2)).in_mount(tag(1));
+        let (kind, api) = served(at(0, twice()));
+        assert_eq!(api, Some(tag(1)));
+        assert!(matches!(
+            served(kind),
+            (RequestKindOwned::Write { .. }, Some(inner)) if inner == tag(2)
+        ));
+        // not due, not to be kept, and a time inside of a wrapper
+        for kind in [
+            at(1, twice()),
+            at(0, RequestKindOwned::Introspect.in_mount(tag(1))),
+        ] {
+            assert!(matches!(
+                served(kind),
+                (RequestKindOwned::Unknown(timed::AT_DISCRIMINANT), None)
+            ));
+        }
+        assert!(matches!(
+            served(at(0, write()).in_mount(tag(1))),
+            (RequestKindOwned::Unknown(timed::AT_DISCRIMINANT), Some(_))
+        ));
+    }
+
+    #[test]
+    fn a_dispatcher_with_slots_takes_no_hold() {
+        let hold = || RequestKindOwned::from_hold(HoldOpOwned::Describe);
+        assert!(matches!(
+            served(hold()),
+            (RequestKindOwned::Unknown(EXTENDED_DISCRIMINANT), None)
+        ));
+        assert!(matches!(
+            served(hold().in_mount(tag(1))),
+            (RequestKindOwned::Unknown(EXTENDED_DISCRIMINANT), Some(_))
+        ));
+    }
 }

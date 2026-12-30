@@ -19,8 +19,11 @@ use ww_client_server::{
 use crate::modules::{Broken, Flows, HubControl, HubModule, Loaded, TvModule, hub_impl, tv_impl};
 use crate::tv::{Control, start};
 
+mod late;
 mod model;
+mod queued;
 mod registry;
+mod reload;
 
 mod clients {
     use wire_weaver_client::{ClientConfig, Commander, WwClient};
@@ -294,7 +297,8 @@ async fn presence_follows_load_and_unload() {
     let (hub, hub_control) = hub_module();
     control.lock().unwrap().next = Some(Some(hub));
     status.wait_for(|p| hash_of(p).is_some()).await.unwrap();
-    let sum = raw(&cmd, &[HUB, API, ADD], add_args(1, 2)).await.unwrap();
+    let add = add_args(1, 2).in_mount(reload::tag_of(&hub_module().0));
+    let sum = raw(&cmd, &[HUB, API, ADD], add).await.unwrap();
     assert_eq!(u32::from_ww_bytes(&sum).unwrap(), 3);
 
     let line = clients::hub::Client::client_line();
@@ -335,7 +339,7 @@ async fn an_element_stays_with_its_api() {
     let control = Arc::new(Mutex::new(Control::default()));
     let device = start("mount_module/element", control.clone());
     let tv = connect(&device).await;
-    control.lock().unwrap().next = Some(Some(Loaded::Flows(Flows)));
+    control.lock().unwrap().next = Some(Some(Loaded::Flows(Flows::default())));
     wait_presence(&tv, true).await;
     // a view of no client: it learns any API that comes
     let view = tv.hub().unwrap().view().await.unwrap();
@@ -494,13 +498,15 @@ async fn a_misbehaving_module_never_reaches_the_parent() {
     control.lock().unwrap().next = Some(Some(Loaded::Broken(Broken)));
     wait_presence(&tv, true).await;
 
+    let broken = reload::tag_of(&Loaded::Broken(Broken));
     // the hub's `hang`, id 1: not `add`, at which the module fails
     let answer = raw(
         &cmd,
         &[HUB, API, 1],
         RequestKindOwned::Call {
             args: wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned(vec![]),
-        },
+        }
+        .in_mount(broken),
     )
     .await;
     assert!(matches!(
@@ -509,7 +515,7 @@ async fn a_misbehaving_module_never_reaches_the_parent() {
     ));
     tv.mute().call().await.unwrap();
 
-    let failed = raw(&cmd, &[HUB, API, ADD], add_args(1, 1)).await;
+    let failed = raw(&cmd, &[HUB, API, ADD], add_args(1, 1).in_mount(broken)).await;
     assert!(matches!(kind_of(failed), Some(ErrorKindOwned::Unavailable)));
     wait_presence(&tv, false).await;
     tv.mute().call().await.unwrap();
@@ -605,6 +611,7 @@ async fn a_slot_reply_needs_no_event_room() {
         started: std::time::Instant::now(),
     };
     let (hub, _) = hub_module();
+    let api = reload::tag_of(&hub);
     assert!(tv.hub.load(hub).is_ok(), "the hub module loads");
     let request = RequestOwned {
         seq: UVlq32Backfill(7),
@@ -613,7 +620,7 @@ async fn a_slot_reply_needs_no_event_room() {
         path_kind: PathKindOwned::Absolute {
             path: path(&[HUB, API, ADD]),
         },
-        kind: add_args(2, 3),
+        kind: add_args(2, 3).in_mount(api),
     }
     .to_ww_bytes_owned()
     .unwrap();

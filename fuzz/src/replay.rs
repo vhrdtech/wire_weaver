@@ -90,3 +90,22 @@ fn bus_caller() {
     assert!(seen.sent > 0 && seen.answers > 0, "{seen:?}");
     assert!(seen.overflow > 0, "no node was left out: {seen:?}");
 }
+
+#[test]
+fn mount_reload() {
+    let mut seen = crate::mount::Seen::default();
+    for input in seeds("mount-reload")
+        .into_iter()
+        .chain(generated(GENERATED))
+    {
+        let one = crate::mount::reload(&input);
+        seen.served += one.served;
+        seen.changed += one.changed;
+        seen.lost_commits += one.lost_commits;
+        seen.same_api += one.same_api;
+    }
+    assert!(seen.served > 0, "{seen:?}");
+    assert!(seen.changed > 0, "{seen:?}");
+    assert!(seen.lost_commits > 0, "{seen:?}");
+    assert!(seen.same_api > 0, "{seen:?}");
+}

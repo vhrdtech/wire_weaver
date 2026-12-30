@@ -10,6 +10,8 @@
 //! decoded with the mounted API's types. Seqs pass through unchanged, since one front connection owns its backend
 //! connection. Events going back to the client get the slot's path in front of theirs ([MountPrefix::event_out]).
 
+#[cfg(feature = "mounts")]
+use wire_weaver::shrink_wrap::ref_box::RefBox;
 use wire_weaver::shrink_wrap::{DeserializeShrinkWrap, RefVec, SerializeShrinkWrap, UNib32};
 pub use wire_weaver::ww_api::mount::{ApiTag, LoadCount};
 
@@ -80,7 +82,6 @@ pub struct MountRequest<'a, 'i> {
     /// `Introspect` there asks for the backend's introspection data).
     pub path: &'a [ResourceIndex],
     /// The API the request says it was built for, `None` when it doesn't say.
-    // TODO(SRV-129): the generated dispatch takes the tag off the request and fills this in, always `None` until then
     pub api: Option<ApiTag>,
 }
 
@@ -200,6 +201,49 @@ pub fn request_at<'b>(
     let len = at.to_ww_bytes(buf).map_err(RewriteError::TooBig)?.len();
     let bytes = Request::set_seq(&mut buf[..len], request.seq.0).map_err(RewriteError::TooBig)?;
     Ok(bytes)
+}
+
+/// [request_at] for a request that goes into the slot with the API `api` though it doesn't say so: a global path is
+/// looked up in the API mounted now, so its ids are right for that one (SRV-129). The tag goes around what the request
+/// does and inside of a [RequestKind::At].
+///
+/// # Errors
+///
+/// [RewriteError::Unreadable] when what a [RequestKind::At] holds doesn't decode, [RewriteError::TooBig] when the
+/// request doesn't fit `buf`.
+#[cfg(feature = "mounts")]
+pub fn request_into<'b>(
+    request: &Request<'_>,
+    path: &[ResourceIndex],
+    api: ApiTag,
+    buf: &'b mut [u8],
+) -> Result<&'b [u8], RewriteError> {
+    #[cfg(feature = "timed")]
+    if let RequestKind::At { t, kind } = &request.kind {
+        let kind = kind.read().map_err(RewriteError::Unreadable)?;
+        let op = crate::extended::ExtendedKind::InMount {
+            api,
+            kind: RefBox::new(&kind),
+        };
+        let inner = RequestKind::Extended {
+            op: RefBox::new(&op),
+        };
+        let mut at = request.clone();
+        at.kind = RequestKind::At {
+            t: *t,
+            kind: RefBox::new(&inner),
+        };
+        return request_at(&at, path, buf);
+    }
+    let op = crate::extended::ExtendedKind::InMount {
+        api,
+        kind: RefBox::new(&request.kind),
+    };
+    let mut at = request.clone();
+    at.kind = RequestKind::Extended {
+        op: RefBox::new(&op),
+    };
+    request_at(&at, path, buf)
 }
 
 /// [request_at] of the request in `bytes`.

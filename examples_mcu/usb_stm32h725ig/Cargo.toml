@@ -15,8 +15,8 @@ flash-async = []
 only-plain = []
 only-fixed = []
 # the wasm slot firmware's interpreters (`src/bin/wasm_slot`): either one alone for its flash and RAM
-wasefire = ["dep:ww_wasm", "ww_wasm/wasefire"]
-wasmi = ["dep:ww_wasm", "ww_wasm/wasmi"]
+wasefire = ["dep:ww_wasm", "ww_device/mounts", "ww_wasm/wasefire"]
+wasmi = ["dep:ww_wasm", "ww_device/mounts", "ww_wasm/wasmi"]
 
 [dependencies]
 cortex-m-rt = "0.7"

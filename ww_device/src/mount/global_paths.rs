@@ -13,11 +13,12 @@ use core::ops::ControlFlow;
 use shrink_wrap::UNib32;
 use shrink_wrap::prelude::DeserializeShrinkWrap;
 use ww_client_server::dispatch::version_compatible;
-use ww_client_server::mount::{PathArray, PathStore, request_at};
+use ww_client_server::mount::{ApiTag, PathArray, PathStore, request_into};
 use ww_client_server::{PathKind, Request, ResourceIndex};
 use ww_self::{ApiBundle, TraitAt, TraitWalk};
 
-use super::{LoadError, Module, ModuleSlot, PATH_IDS_MAX};
+use super::Module;
+use super::slot::{LoadError, ModuleSlot, PATH_IDS_MAX};
 
 /// Traits of a module a global path can reach, each crate and name once: more refuse the module's load.
 pub const MODULE_TRAITS_MAX: usize = 16;
@@ -164,6 +165,23 @@ impl TraitTable {
     }
 }
 
+/// A slot with a module, as [ModuleTraits] looks through it.
+#[derive(Clone, Copy)]
+struct SlotTraits<'a> {
+    api_path: &'a [ResourceIndex],
+    /// The tag of the module's API, for a request the slot takes (SRV-129).
+    api: Option<ApiTag>,
+    traits: &'a TraitTable,
+}
+
+impl SlotTraits<'_> {
+    const EMPTY: Self = SlotTraits {
+        api_path: &[],
+        api: None,
+        traits: &TraitTable::EMPTY,
+    };
+}
+
 /// The modules loaded in a firmware's slots, for global trait paths into them: up to `N` slots, each the path of its
 /// `api` and its module's traits, kept in path order. Built for one request from the server's slots, in the backend's
 /// [global_into_mount](wire_weaver::WireWeaverAsyncApiBackend::global_into_mount):
@@ -176,7 +194,7 @@ impl TraitTable {
 /// }
 /// ```
 pub struct ModuleTraits<'a, const N: usize> {
-    slots: [(&'a [ResourceIndex], &'a TraitTable); N],
+    slots: [SlotTraits<'a>; N],
     len: usize,
 }
 
@@ -190,7 +208,7 @@ impl<'a, const N: usize> ModuleTraits<'a, N> {
     /// No slots.
     pub const fn new() -> Self {
         ModuleTraits {
-            slots: [(&[], &TraitTable::EMPTY); N],
+            slots: [SlotTraits::EMPTY; N],
             len: 0,
         }
     }
@@ -213,10 +231,14 @@ impl<'a, const N: usize> ModuleTraits<'a, N> {
         // path order: depth first, in id order
         let at = self.slots[..self.len]
             .iter()
-            .position(|(other, _)| path_ids(other).gt(path_ids(api_path)))
+            .position(|other| path_ids(other.api_path).gt(path_ids(api_path)))
             .unwrap_or(self.len);
         self.slots.copy_within(at..self.len, at + 1);
-        self.slots[at] = (api_path, slot.traits());
+        self.slots[at] = SlotTraits {
+            api_path,
+            api: slot.api_tag(),
+            traits: slot.traits(),
+        };
         self.len += 1;
         self
     }
@@ -230,6 +252,15 @@ impl<'a, const N: usize> ModuleTraits<'a, N> {
         path: &PathKind<'_>,
         own: impl Fn(&PathKind<'_>) -> bool,
     ) -> Option<PathArray<PATH_IDS_MAX>> {
+        Some(self.find(path, own)?.0)
+    }
+
+    /// [resolve](Self::resolve), with the slot the path goes into.
+    fn find(
+        &self,
+        path: &PathKind<'_>,
+        own: impl Fn(&PathKind<'_>) -> bool,
+    ) -> Option<(PathArray<PATH_IDS_MAX>, &SlotTraits<'a>)> {
         let from_trait = match path {
             PathKind::Absolute { .. } => return None,
             PathKind::GlobalFull {
@@ -242,21 +273,22 @@ impl<'a, const N: usize> ModuleTraits<'a, N> {
         if own(path) {
             return None;
         }
-        let (api_path, in_module) = self.slots[..self.len]
+        let (slot, in_module) = self.slots[..self.len]
             .iter()
-            .find_map(|(api_path, traits)| Some((api_path, traits.find(path)?)))?;
+            .find_map(|slot| Some((slot, slot.traits.find(path)?)))?;
         let mut front = PathArray::new();
-        for id in api_path.iter().chain(in_module) {
+        for id in slot.api_path.iter().chain(in_module) {
             front.push(*id).ok()?;
         }
         for id in from_trait.iter() {
             front.push(id.ok()?).ok()?;
         }
-        Some(front)
+        Some((front, slot))
     }
 
     /// The request in `request` with the front's absolute path into a slot in place of its global path, written into
-    /// `buf` ([resolve](Self::resolve)); `None` when it stays as it is: not a request, not into a module, or longer
+    /// `buf` ([resolve](Self::resolve)). It names the module's API, as the slot asks for (SRV-129): the trait was looked
+    /// up in the module loaded now. `None` when it stays as it is: not a request, not into a module, or longer
     /// than `buf`.
     pub fn request_into_mount<'b>(
         &self,
@@ -269,8 +301,8 @@ impl<'a, const N: usize> ModuleTraits<'a, N> {
             return None;
         }
         let decoded = Request::from_ww_bytes(request).ok()?;
-        let path = self.resolve(&decoded.path_kind, own)?;
-        request_at(&decoded, PathStore::as_slice(&path), buf).ok()
+        let (path, slot) = self.find(&decoded.path_kind, own)?;
+        request_into(&decoded, PathStore::as_slice(&path), slot.api?, buf).ok()
     }
 }
 

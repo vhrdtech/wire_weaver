@@ -3,6 +3,7 @@
 pub mod bus;
 pub mod client;
 pub mod keyed;
+pub mod mount;
 pub mod uart;
 
 #[cfg(test)]

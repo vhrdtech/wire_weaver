@@ -7,6 +7,7 @@
 
 ### Features
 
+- Servers take the API's tag off a request into a mount slot: `MountRequest::api`; a tag elsewhere is refused (SRV-129).
 - `<Root>ByPath` passes a request with `PathOp::in_mount` to the slot's view for that API (SRV-129).
 - Servers answer `MountAnswer::Changed` of a slot's handler with `MountChanged`, or `Unavailable` without the feature `mounts` (SRV-129).
 - Clients get `arm(who)` for a level that mounts `ww_arming::Arming`, unless an item has that name (SRV-122).

@@ -6,8 +6,11 @@ use wire_weaver::shrink_wrap::{
     BufReader, BufWriter, DeserializeShrinkWrap, RefBox, RefVec, SerializeShrinkWrap, UNib32,
     UVlq32Backfill,
 };
+use wire_weaver::ww_version::{ApiHash, ApiHashPair};
 use ww_arming::{ArmId, ArmState, End, EndRecord, Ended, Granted, NotArmed, Take};
 use ww_client_server::builder::{PlainKind, RequestWriter, StreamKind, write_request};
+use ww_client_server::extended::ExtendedKind;
+use ww_client_server::mount::ApiTag;
 use ww_client_server::observe::{ObserveEntry, ObserveMode, ObserveRequest};
 use ww_client_server::util::{Reply, read_reply};
 use ww_client_server::{
@@ -127,6 +130,27 @@ pub fn at_time(ms: u64, request: &[u8]) -> Vec<u8> {
     Request::set_seq(&mut buf[..len], plain.seq.0)
         .unwrap()
         .to_vec()
+}
+
+/// `request`, built for some API in a mount slot.
+pub fn in_slot(request: &[u8]) -> Vec<u8> {
+    let plain = Request::from_ww_bytes(request).unwrap();
+    let hash = ApiHashPair {
+        no_docs: ApiHash::new(&[1, 2, 3, 4]),
+        with_docs: ApiHash::new(&[]),
+    };
+    let op = ExtendedKind::InMount {
+        api: ApiTag::of(&hash).unwrap(),
+        kind: RefBox::new(&plain.kind),
+    };
+    let mut tagged = plain.clone();
+    tagged.kind = RequestKind::Extended {
+        op: RefBox::new(&op),
+    };
+    let mut buf = [0; 128];
+    let len = tagged.to_ww_bytes(&mut buf).unwrap().len();
+    let request = Request::set_seq(&mut buf[..len], plain.seq.0);
+    request.unwrap().to_vec()
 }
 
 /// Observes the property `state` of a level: every change of it.

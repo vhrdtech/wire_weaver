@@ -11,9 +11,11 @@ cargo-fuzz = true
 [dependencies]
 libfuzzer-sys = "0.4"
 arbitrary = { version = "1", features = ["derive"] }
+wire_weaver = { path = "../wire_weaver" }
 ww_chorus = { path = "../ww_chorus" }
 ww_client_core = { path = "../ww_client_core" }
-ww_device = { path = "../ww_device", features = ["client-streams", "std"] }
+ww_client_server = { path = "../ww_client_server" }
+ww_device = { path = "../ww_device", features = ["client-streams", "mounts", "std"] }
 ww_framer = { path = "../ww_framer", features = ["large", "very_large"] }
 ww_link = { path = "../ww_link", features = ["std"] }
 ww_self = { path = "../ww_self" }
@@ -93,6 +95,13 @@ bench = false
 [[bin]]
 name = "uart-line"
 path = "src/uart_line.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "mount-reload"
+path = "src/mount_reload.rs"
 test = false
 doc = false
 bench = false

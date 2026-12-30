@@ -37,7 +37,7 @@ ww_device = { version = "0.28.1", path = "../ww_device", optional = true }
 wat = "1"
 wire_weaver = { version = "0.28.1", path = "../wire_weaver", features = ["std"] }
 ww_client_server = { version = "0.2.0", path = "../ww_client_server" }
-ww_device = { version = "0.28.1", path = "../ww_device" }
+ww_device = { version = "0.28.1", path = "../ww_device", features = ["mounts"] }
 
 # The guest's exports are unsafe code (`unsafe = true` in layers.toml); every unsafe block has a `// SAFETY:` comment.
 [lints.rust]
@@ -45,4 +45,8 @@ unsafe_code = "allow" # unsafe = true in layers.toml: the workspace forbids it e
 
 [[test]]
 name = "interpreters"
+required-features = ["wasefire", "wasmi"]
+
+[[test]]
+name = "allocations"
 required-features = ["wasefire", "wasmi"]

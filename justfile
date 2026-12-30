@@ -326,6 +326,7 @@ check-core:
     @cargo check -p ww_device --features=defmt,embassy-time,timed,chorus
     @cargo check -p ww_device --features=defmt,embassy-time,timed,chorus,urgent,waiting,lifecycle
     @cargo check -p ww_device --features=defmt,embassy-time,arming
+    @cargo check -p ww_device --features=defmt,mounts --target thumbv6m-none-eabi
     @cargo check -p ww_device --features=defmt,embassy-time,timed,waiting,arming,send-limit
     @cargo check -p ww_device --features=defmt,embassy-net,ws,udp
     # firmware's client: its routes, and a bus node that asks others, on a core without compare-and-swap (CLT-127, CLT-130)
@@ -768,6 +769,11 @@ fuzz-client-routes:
 [working-directory('fuzz')]
 fuzz-bus-caller:
     cargo +nightly-2026-11-19 fuzz run bus-caller corpus/bus-caller seeds/bus-caller -- -max_len=1024
+
+# Fuzz a mount slot whose module is replaced while requests are on their way (SRV-129)
+[working-directory('fuzz')]
+fuzz-mount-reload:
+    cargo +nightly-2026-11-19 fuzz run mount-reload corpus/mount-reload seeds/mount-reload -- -max_len=512
 
 # Fuzz the link setup hello (EVO-23)
 [working-directory('fuzz')]

@@ -600,8 +600,9 @@ impl<const PLACES: usize> Arms<PLACES> {
             let is_arming = *arming == Some(*item);
             Some((at, at.element_at(level).filter(|_| is_arming)?))
         })?;
-        let args = match &request.kind {
-            RequestKind::Call { args } => args.as_slice(),
+        // a request into a mount slot is judged by what it does there (SRV-129)
+        let args = match request.kind.innermost().ok()? {
+            RequestKind::Call { args } => args.0,
             #[cfg(feature = "timed")]
             RequestKind::At { .. } => return Some(Asked::Later),
             // the dispatcher says that a method doesn't take it
@@ -948,13 +949,7 @@ fn changes(request: &[u8], gone: u32, levels: &'static [Level]) -> bool {
         return false;
     };
     let path = ids_of(&request.path_kind);
-    let only_reads = request.at_once().is_ok_and(|request| {
-        matches!(
-            request.kind,
-            RequestKind::Read | RequestKind::Observe { .. } | RequestKind::Introspect
-        )
-    });
-    if only_reads {
+    if request.only_reads() {
         return false;
     }
     // a path the table doesn't know may lead to any level

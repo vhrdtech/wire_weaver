@@ -6,7 +6,7 @@
 //! `forward_blocking` of the `ticks` stream open, `poll_blocking` with one tick queued, then global trait paths (SRV-82):
 //! `ModuleTraits::request_into_mount` of an absolute request (what every request of a server with slots pays) and of
 //! a `GlobalFull` path to the hub's `Lamp` (the parent's own table first, then the module's model walked), and
-//! `forward_blocking` of the rewritten request. Each step also prints its
+//! `forward_blocking` of the rewritten request, last one built for another API, which the slot refuses (SRV-129). Each step also prints its
 //! stack high-water mark below `main`'s frame, measured by painting the stack below it, and the bytes it sent to the
 //! parent's event out. The size of the slot comes first.
 #![no_main]
@@ -23,7 +23,8 @@ use wire_weaver::prelude::*;
 use wire_weaver::shrink_wrap::UVlq32Backfill;
 use wire_weaver::shrink_wrap::tail_bytes::TailBytes;
 use ww_client_server::dispatch::{GlobalTrait, global_full_path};
-use ww_client_server::mount::{MountAnswer, MountRequest};
+use ww_client_server::extended::ExtendedKind;
+use ww_client_server::mount::{ApiTag, MountAnswer, MountRequest};
 use ww_client_server::{PathKind, Priority, Request, RequestKind, ResourceIndex, resource_path};
 use ww_device::mount::{Forwarding, Module, ModuleError, ModuleSlot, ModuleTraits, Outbox};
 
@@ -198,18 +199,10 @@ fn into_mount<'b>(
 fn forward(
     slot: &mut ModuleSlot<HubModule, MSG, OUT>,
     sink: &mut Sink,
-    request: &Request<'_>,
-    below: &[ResourceIndex],
+    request: &MountRequest<'_, '_>,
 ) -> Forwarding {
-    let mut cx = Context::new(request.seq.0, (), &mut *sink);
-    let forwarding = slot.start_forward_blocking(
-        &mut cx,
-        &MountRequest {
-            request,
-            path: below,
-            api: None,
-        },
-    );
+    let mut cx = Context::new(request.request.seq.0, (), &mut *sink);
+    let forwarding = slot.start_forward_blocking(&mut cx, request);
     if let MountAnswer::Replied(reply) = slot.answer(forwarding) {
         sink.bytes += reply.len();
         black_box(reply);
@@ -292,11 +285,27 @@ fn main() -> ! {
     let stack = high_water(top);
     writeln!(stdout, "presence: up {up}, stack {stack} B").expect("semihosting write");
 
+    let wire_weaver::ww_api::mount::MountPresence::Up { hash, .. } = slot.presence() else {
+        panic!("nothing is loaded");
+    };
+    let api = ApiTag::of(&hash);
+    let add_request = &add;
+    let add = MountRequest {
+        request: add_request,
+        path: &add_below,
+        api,
+    };
+    let ticks = MountRequest {
+        request: &ticks,
+        path: &ticks_below,
+        api,
+    };
+
     for run in 0..2 {
         sink.bytes = 0;
         let top = paint();
         mark_start();
-        let answer = forward(slot, &mut sink, black_box(&add), &add_below);
+        let answer = forward(slot, &mut sink, black_box(&add));
         mark_end();
         let stack = high_water(top);
         writeln!(
@@ -310,7 +319,7 @@ fn main() -> ! {
     sink.bytes = 0;
     let top = paint();
     mark_start();
-    let answer = forward(slot, &mut sink, black_box(&ticks), &ticks_below);
+    let answer = forward(slot, &mut sink, black_box(&ticks));
     mark_end();
     let stack = high_water(top);
     writeln!(
@@ -334,7 +343,7 @@ fn main() -> ! {
     .expect("semihosting write");
 
     let mut add_bytes = [0u8; MSG];
-    let add_bytes = add.to_ww_bytes(&mut add_bytes).expect("fits");
+    let add_bytes = add_request.to_ww_bytes(&mut add_bytes).expect("fits");
     let toggle_below: [ResourceIndex; 1] = resource_path([0]);
     let lamp = Request {
         seq: UVlq32Backfill(9),
@@ -388,16 +397,51 @@ fn main() -> ! {
         below[below_len] = id.expect("decodes");
         below_len += 1;
     }
+    // the hook named the module's API in it: the parent's dispatch hands the slot what is inside
+    let RequestKind::Extended { op } = &rewritten.kind else {
+        panic!("a tagged request");
+    };
+    let Ok(ExtendedKind::InMount { api, kind }) = op.read() else {
+        panic!("a tagged request");
+    };
+    let rewritten = Request {
+        seq: rewritten.seq,
+        priority: rewritten.priority,
+        context: Default::default(),
+        path_kind: PathKind::Absolute { path },
+        kind: kind.read().expect("decodes"),
+    };
+    let lamp = MountRequest {
+        request: &rewritten,
+        path: &below[..below_len],
+        api: Some(api),
+    };
     sink.bytes = 0;
     let top = paint();
     mark_start();
-    let answer = forward(slot, &mut sink, black_box(&rewritten), &below[..below_len]);
+    let answer = forward(slot, &mut sink, black_box(&lamp));
     mark_end();
     let stack = high_water(top);
     writeln!(
         stdout,
         "forward Lamp toggle {:?}: {answer:?}, sent {} B, stack {stack} B",
         &below[..below_len],
+        sink.bytes
+    )
+    .expect("semihosting write");
+    let old = MountRequest {
+        api: Some(ApiTag([0; 4])),
+        ..add
+    };
+    sink.bytes = 0;
+    let top = paint();
+    mark_start();
+    let answer = forward(slot, &mut sink, black_box(&old));
+    mark_end();
+    let stack = high_water(top);
+    writeln!(
+        stdout,
+        "forward for another API: {answer:?}, sent {} B, stack {stack} B",
         sink.bytes
     )
     .expect("semihosting write");

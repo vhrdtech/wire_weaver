@@ -7,9 +7,9 @@ use std::vec::Vec;
 use wire_weaver::by_path::PathOp;
 use wire_weaver::observe::ObserveProperty;
 use wire_weaver::shrink_wrap;
-use wire_weaver::slot;
+use wire_weaver::{Failure, slot};
 
-use crate::dispatch::{Failure, failure_error};
+use crate::dispatch::failure_error;
 use crate::extended::ExtendedKind;
 use crate::mount::{ApiTag, MOUNT_LAYERS_MAX, MountRequest};
 use crate::observe::ObserveRequest;

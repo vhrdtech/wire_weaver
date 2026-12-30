@@ -402,8 +402,10 @@ version = "0.0.0"
 dependencies = [
  "arbitrary",
  "libfuzzer-sys",
+ "wire_weaver",
  "ww_chorus",
  "ww_client_core",
+ "ww_client_server",
  "ww_device",
  "ww_framer",
  "ww_link",

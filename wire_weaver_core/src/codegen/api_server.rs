@@ -498,7 +498,9 @@ pub fn gen_server(
         config.observe_outbox,
     );
     let observe_methods = observe.methods(api_bundle, cx.handlers, &medium_ty, config.no_alloc);
-    let not_into_mount = not_into_mount(api_bundle, api_level);
+    let into_mount = into_mount(api_bundle, api_level);
+    // a request into a slot is the mounted API's: it takes the tree walk to the slot's handler, which sends it on
+    let not_into_mount = maybe_quote(into_mount.is_some(), quote! { if !into_mount() });
     let staged = match Staged::collect(api_bundle, &omissions, &cx, config.staged_elements) {
         Ok(staged) => staged,
         Err(e) => return quote! { compile_error!(#e); },
@@ -511,7 +513,7 @@ pub fn gen_server(
             RequestKind::Commit #not_into_mount => self.ww_commit(&mut wr, &d, &mut cx)#maybe_await,
         }
     });
-    let mounts = has_mount_slots(api_bundle, api_level);
+    let mounts = into_mount.is_some();
     let observe_arm = if observe.is_enabled() {
         let es = fixed_err_seq("OBSERVE_MALFORMED");
         // a server forwarding to the local traits opens watches with the request's call context (CLT-58)
@@ -596,6 +598,7 @@ pub fn gen_server(
     let maybe_multi_req = maybe_quote_cl(cx.multi_req, || {
         multi_req_handlers(&root_await, &cx.process_fn("root"), mounts)
     });
+    let require_mounts = maybe_quote(mounts, quote! { ww_client_server::__ww_require_mounts!(); });
     // the multi requests are behind ww_client_server's `multi`: say so instead of failing on its types
     let require_multi = maybe_quote(
         cx.multi_req,
@@ -611,7 +614,7 @@ pub fn gen_server(
         commit_call: &commit_call,
         root_await: &root_await,
         multi,
-        mounts,
+        into_mount: into_mount.as_ref(),
     };
     let mut entries = entry_fn(&exclusive, false, false);
     entries.extend(entry_fn(&exclusive, false, true));
@@ -642,7 +645,7 @@ pub fn gen_server(
     } else {
         entries.extend(no_shared_entries(&maybe_async, &out_trait, &medium_ty));
     }
-    let reply_room = reply_room(&cx, observe.props_max());
+    let reply_room = reply_room(&cx, observe.props_max(), mounts);
     let growable_reply_helpers = maybe_quote(
         !config.no_alloc,
         quote! {
@@ -666,6 +669,7 @@ pub fn gen_server(
     );
     quote! {
         #require_multi
+        #require_mounts
         #args_structs
         #max_len_consts
 
@@ -740,7 +744,7 @@ pub fn gen_server(
 
 /// `reply_room(bytes, limit)`: how long a scratch buffer a request needs, for a host runtime whose limit is far longer
 /// than nearly every reply. A `no_alloc` server writes every reply into it, so it needs the limit.
-fn reply_room(cx: &ApiServerCGContext<'_>, observed_max: usize) -> TokenStream {
+fn reply_room(cx: &ApiServerCGContext<'_>, observed_max: usize, mounts: bool) -> TokenStream {
     if cx.no_alloc {
         return quote! {
             /// How long a `scratch` the request in `_bytes` needs: `limit`, a `no_alloc` server's reply has no other
@@ -754,6 +758,11 @@ fn reply_room(cx: &ApiServerCGContext<'_>, observed_max: usize) -> TokenStream {
     // the grant of an observe request: an index and a mode with two durations for each property of the level, and at
     // most 16 refused entries
     let room = (observed_max * 24 + 16 * 16 + 64).max(4096);
+    let opened = if mounts {
+        quote! { request.at_once_in_mount().map(|(request, _)| request) }
+    } else {
+        quote! { request.at_once() }
+    };
     quote! {
         /// How long a `scratch` the request in `bytes` needs, at most `limit`, the longest message of the link. A
         /// longer reply is sent from a buffer of its own; the elements of a multi request and the answer of a
@@ -762,7 +771,7 @@ fn reply_room(cx: &ApiServerCGContext<'_>, observed_max: usize) -> TokenStream {
         pub fn reply_room(bytes: &[u8], limit: usize) -> usize {
             const ROOM: usize = #room;
             let mut rd = BufReader::new(bytes);
-            let whole = match Request::des_shrink_wrap(&mut rd).and_then(|request| request.at_once()) {
+            let whole = match Request::des_shrink_wrap(&mut rd).and_then(|request| #opened) {
                 Ok(request) => matches!(
                     request.kind,
                     RequestKind::MultiCall { .. }
@@ -789,8 +798,9 @@ struct EntryParts<'a> {
     commit_call: &'a TokenStream,
     root_await: &'a TokenStream,
     multi: bool,
-    /// The API has mount slots, whose reply is answered whole (`WrAction::Whole`).
-    mounts: bool,
+    /// Whether the request's `path` goes into a mount slot, `None` for an API without one. A slot's reply is answered
+    /// whole (`WrAction::Whole`), and only a request into one may name the API it was built for (SRV-129)
+    into_mount: Option<&'a TokenStream>,
 }
 
 /// The shared entries of a server without a receiver model (SRV-65): nothing is shared, `is_shared` says no to
@@ -874,10 +884,10 @@ fn entry_fn(parts: &EntryParts<'_>, shared: bool, from_origin: bool) -> TokenStr
         commit_call,
         root_await,
         multi,
-        mounts,
+        into_mount,
     } = parts;
     // a mount slot's reply is written whole over the started one; without mount slots no handler answers whole
-    let deferred_arms = if *mounts {
+    let deferred_arms = if into_mount.is_some() {
         quote! {
             WrAction::Deferred => Ok(&[]),
             WrAction::Whole => wr.finish_and_take(),
@@ -892,6 +902,22 @@ fn entry_fn(parts: &EntryParts<'_>, shared: bool, from_origin: bool) -> TokenStr
     } else {
         (quote! { &mut self }, quote! { process_root }, "request")
     };
+    let refuse_kind = quote! {{
+        wr.write(&Error::not_supported(#es_kind_unknown))?;
+        event_builder.finish(false, &mut wr);
+        wr.finish_and_take()
+    }};
+    let (request, at_once) = match into_mount {
+        Some(_) => (quote! { (request, api) }, quote! { at_once_in_mount }),
+        None => (quote! { request }, quote! { at_once }),
+    };
+    let built_for = maybe_quote(into_mount.is_some(), quote! { .built_for(api) });
+    let is_into_mount = into_mount.map(|expr| quote! { let into_mount = || #expr; });
+    // a request that names the API of a slot but goes into none: the same answer as from a server without slots
+    let refuse_mount = maybe_quote(
+        into_mount.is_some(),
+        quote! { _ if api.is_some() && !into_mount() => #refuse_kind },
+    );
     let serve = quote! { self.#root(&mut iter, &mut wr, &d, &mut cx)#root_await };
     let serve = if commit_call.is_empty() {
         serve
@@ -962,9 +988,9 @@ fn entry_fn(parts: &EntryParts<'_>, shared: bool, from_origin: bool) -> TokenStr
             medium: #medium_ty,
         ) -> Result<&'a [u8], ShrinkWrapError> {
             // the reader ends here: kept, it would take 24 bytes of the future while a handler waits
-            let request = {
+            let #request = {
                 let mut rd = BufReader::new(bytes);
-                Request::des_shrink_wrap(&mut rd)?.at_once()?
+                Request::des_shrink_wrap(&mut rd)?.#at_once()?
             };
             #make_cx
 
@@ -996,22 +1022,15 @@ fn entry_fn(parts: &EntryParts<'_>, shared: bool, from_origin: bool) -> TokenStr
             let path = &path_arr[..path_len];
             let mut iter = path.iter();
             let before_process = wr.save_state();
+            #is_into_mount
             match &request.kind {
                 // newer, or left out of this build (`multi`, `streams` features): nothing past the kind was read
-                RequestKind::Unknown(_) => {
-                    wr.write(&Error::not_supported(#es_kind_unknown))?;
-                    event_builder.finish(false, &mut wr);
-                    wr.finish_and_take()
-                }
+                RequestKind::Unknown(_) => #refuse_kind
+                #refuse_mount
                 #multi_req
                 #observe_arm
                 _ => {
-                    let d = ww_client_server::dispatch::Dispatch::<'_, #multi> {
-                        request: &request,
-                        path,
-                        before: before_process,
-                        in_multi: false,
-                    };
+                    let d = ww_client_server::__ww_dispatch!(#multi, &request, path, before_process)#built_for;
                     match #serve {
                         WrAction::WrittenOk => {
                             if request.seq.0 == 0 {
@@ -1762,12 +1781,7 @@ fn multi_req_handlers(
                             path_kind: PathKind::Absolute { path: wire_weaver::shrink_wrap::RefVec::Slice { slice: &[] } },
                             kind,
                         };
-                        let d = ww_client_server::dispatch::Dispatch::<'_, true> {
-                            request: &item_request,
-                            path,
-                            before: item_start,
-                            in_multi: true,
-                        };
+                        let d = ww_client_server::__ww_dispatch!(true, &item_request, path, item_start, element);
                         match self.#process_root(&mut iter, &mut wr, &d, &mut cx)#maybe_await {
                             #multi_deferred_arms
                             action => action,
@@ -2536,26 +2550,15 @@ fn handle_keys(
     }
 }
 
-/// Whether `api_level` or a level under it has a mount slot (SRV-76): only then may a handler answer whole
-/// (`WrAction::Whole`, a slot's reply, SRV-66), so a server without one carries no code for it.
-fn has_mount_slots(api_bundle: &CodegenBundle, api_level: &ApiLevelOwned) -> bool {
+/// Whether the request's `path` goes to or below the `api` of a mount slot (SRV-76) in `api_level` or a level under
+/// it: an expression, `None` without mount slots. Only a server with one has code for what a slot answers.
+fn into_mount(api_bundle: &CodegenBundle, api_level: &ApiLevelOwned) -> Option<TokenStream> {
     let mut patterns = vec![];
     mount_api_patterns(api_bundle, api_level, &mut vec![], &mut patterns);
-    !patterns.is_empty()
-}
-
-/// Guard of the `Observe` arm of a server with mount slots (SRV-76): a path below a slot's `api` is the mounted API's,
-/// so the request takes the tree walk to the slot's handler, which forwards it, instead of the server's own observe
-/// table. Empty without mount slots.
-fn not_into_mount(api_bundle: &CodegenBundle, api_level: &ApiLevelOwned) -> TokenStream {
-    let mut patterns = vec![];
-    mount_api_patterns(api_bundle, api_level, &mut vec![], &mut patterns);
-    let Some(depth) = patterns.iter().map(|(len, _)| *len).max() else {
-        return TokenStream::new();
-    };
+    let depth = patterns.iter().map(|(len, _)| *len).max()?;
     let patterns = patterns.iter().map(|(_, pattern)| pattern);
-    quote! {
-        if !{
+    Some(quote! {
+        {
             let mut numbers = [0u32; #depth];
             let len = path.len().min(#depth);
             for (n, index) in numbers.iter_mut().zip(path) {
@@ -2563,7 +2566,7 @@ fn not_into_mount(api_bundle: &CodegenBundle, api_level: &ApiLevelOwned) -> Toke
             }
             matches!(&numbers[..len], #(#patterns)|*)
         }
-    }
+    })
 }
 
 /// Slice patterns of the paths below each mount slot's `api` in `level` and the levels under it, `at` the path of
@@ -2640,13 +2643,14 @@ fn handle_mount(
     let gate = maybe_quote(
         !gate.is_empty(),
         quote! {
+            // a request into a slot of the mounted API is judged by what it does there
             if !matches!(
-                &request.kind,
-                RequestKind::Read
+                request.kind.innermost(),
+                Ok(RequestKind::Read
                     | RequestKind::Introspect
                     | RequestKind::Observe { .. }
                     | RequestKind::StreamOpen { .. }
-                    | RequestKind::StreamSideband { .. }
+                    | RequestKind::StreamSideband { .. })
             ) {
                 #gate
             }
@@ -2688,7 +2692,7 @@ fn handle_mount(
                 self.#request_fn(
                     cx,
                     #maybe_index_chain_arg
-                    ww_client_server::mount::MountRequest { request, path: path_iter.as_slice(), api: None },
+                    ww_client_server::mount::MountRequest { request, path: path_iter.as_slice(), api: d.api() },
                 )
             },
         );
@@ -5006,6 +5010,19 @@ pub(crate) mod tests {
             assert!(!without.contains(whole), "{whole}: {without}");
             assert!(without.contains(joined), "{joined}: {without}");
         }
+    }
+
+    /// SRV-129: only a server with mount slots reads the tag a request names its API by, also where it looks for the
+    /// kind of a request to size the reply.
+    #[test]
+    fn only_a_server_with_slots_opens_tagged_requests() {
+        let with_slots = server_code("mounts_api", "Tv");
+        let without = server_code("properties_api", "Properties");
+        for tagged in ["at_once_in_mount", "built_for", "__ww_require_mounts"] {
+            assert!(with_slots.contains(tagged), "{tagged}: {with_slots}");
+            assert!(!without.contains(tagged), "{tagged}: {without}");
+        }
+        assert!(!with_slots.contains("at_once ()"), "{with_slots}");
     }
 
     /// API-66: a `no_alloc` server can't keep a value that borrows from a request until the commit, and says which. A

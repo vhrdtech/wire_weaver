@@ -54,7 +54,7 @@ pub(crate) struct LinkParams {
     /// sends are ones that client reads. `None` reads none of those added since `w2.0`.
     pub model_wire: Option<WireVersion>,
     /// The API the backend must serve, else the link ends with [LinkDown::OtherApi] before any request goes out on
-    /// it (SRV-129). `None` takes any.
+    /// it (SRV-129). `None` takes any. One without a hash is told from another by crate and version alone.
     pub api: Option<ServedApi>,
 }
 

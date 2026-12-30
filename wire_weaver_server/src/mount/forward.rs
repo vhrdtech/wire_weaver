@@ -66,8 +66,14 @@ const PATH_ID_LEN_MAX: usize = 6;
 /// request it didn't answer is answered `Unavailable`, and every stream opened and every trait level observed under
 /// the slot gets a `Close` sideband at its path, which ends the client's stream or observers.
 ///
-/// A request built for another API than the backend's never reaches it (SRV-129): it is answered `MountChanged`,
-/// also when the backend was replaced while the request waited for the link.
+/// A request built for another API than the backend's isn't sent to it (SRV-129): it is answered `MountChanged`. Each
+/// link checks the backend's API again before anything goes out on it, by its hash. A backend that tells no hash is
+/// known by its crate and version alone: another build of the same version, in its place before the mount table
+/// noticed, is taken for the old one.
+///
+/// A backend replaced while requests waited for the link ran none of them. They are answered `MountChanged` when the
+/// other API is known by then, else `Unavailable`: whether the link or the table notices first decides that. Requests
+/// that went out on the link are answered `Unavailable`, as they may have run.
 pub struct Forwarder<C: Connect, K: Clock> {
     mounts: Mounts<C>,
     clock: K,
@@ -484,7 +490,7 @@ impl<C: Connect, K: Clock> Forwarder<C, K> {
 
     /// `front`'s backend is gone, its link down for `why`: what it didn't answer is answered `Unavailable`, its
     /// streams and observed levels are closed, all in the next [poll](Self::poll). Requests that waited for the
-    /// link while another API took the slot never ran: they are answered `MountChanged`.
+    /// link never ran: they are answered `MountChanged` when another API is known to have taken the slot.
     fn gone(&mut self, front: FrontLink<C>, why: Option<&LinkDown>) {
         let has_other_api = matches!(why, Some(LinkDown::OtherApi))
             || self

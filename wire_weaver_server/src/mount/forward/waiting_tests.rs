@@ -1,4 +1,5 @@
-//! Requests that wait for the link to their backend: it never opens here, so nothing reaches a backend.
+//! Requests that wait for the link to their backend, and what becomes of them. The link never opens here, so nothing
+//! reaches a backend.
 
 use futures_util::FutureExt;
 use wire_weaver::shrink_wrap::UNib32;
@@ -181,4 +182,29 @@ fn opens_that_only_waited_are_answered_and_not_closed() {
     let is_expected =
         |kind: &ErrorKind<'_>| matches!(kind, ErrorKind::Unavailable | ErrorKind::Cancelled);
     assert_eq!(got.refused(is_expected), [2, 1]);
+}
+
+/// Another API is up in the slot before the poll: a request that went to the old backend may have run there, one that
+/// only waited for the link did not.
+#[test]
+fn a_request_that_may_have_run_is_unavailable_not_changed() {
+    for was_up in [true, false] {
+        let mut forwarder = forwarder();
+        forward(&mut forwarder, 1, 4, RequestKind::Read);
+        if was_up {
+            let front = forwarder.links.get_mut(&HUB[..]).expect("just opened");
+            front.opened.link_up();
+        }
+        forwarder
+            .mounts
+            .came_up(&path(&HUB), device_info(&[2; 8], 1));
+        forwarder.wait().now_or_never().expect("the table changed");
+        let got = poll(&mut forwarder);
+        let refused = got.refused(|kind| match kind {
+            ErrorKind::Unavailable => was_up,
+            ErrorKind::MountChanged => !was_up,
+            _ => false,
+        });
+        assert_eq!(refused, [1], "was_up: {was_up}");
+    }
 }

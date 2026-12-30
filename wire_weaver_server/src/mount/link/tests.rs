@@ -124,3 +124,17 @@ fn bytes_of_an_answer_put_the_peer_timeout_off() {
         Some(LinkEvent::Down(LinkDown::PeerTimeout))
     ));
 }
+
+/// A backend is told from another by its hash, whatever its version; one that tells none, by its version.
+#[test]
+fn a_served_api_is_told_by_its_hash_then_by_its_version() {
+    let hashed = ServedApi::of(&device_info(&[1; 8], 1));
+    assert!(hashed.is_served_by(&device_info(&[1; 8], 1)));
+    assert!(hashed.is_served_by(&device_info(&[1; 8], 2)));
+    assert!(!hashed.is_served_by(&device_info(&[2; 8], 1)));
+    assert!(!hashed.is_served_by(&device_info(&[], 1)));
+    let unhashed = ServedApi::of(&device_info(&[], 1));
+    assert!(unhashed.is_served_by(&device_info(&[], 1)));
+    assert!(!unhashed.is_served_by(&device_info(&[], 2)));
+    assert!(!unhashed.is_served_by(&device_info(&[1; 8], 1)));
+}

@@ -36,7 +36,11 @@ impl Tags {
             let Ok(inner) = inner.read() else {
                 break;
             };
-            kind = inner;
+            // the load a commit names is the slot's to compare; the hub sends no commit of its own
+            kind = match inner.in_load() {
+                Ok(Some((_, inside))) => inside,
+                Ok(None) | Err(_) => inner,
+            };
         }
         Tags(tags)
     }
@@ -88,6 +92,7 @@ pub(crate) mod tests {
     use wire_weaver::shrink_wrap::SerializeShrinkWrapOwned;
     use wire_weaver::shrink_wrap::{SerializeShrinkWrap, UVlq32};
     use wire_weaver::ww_version::{ApiHashOwned, ApiHashPairOwned};
+    use ww_client_server::mount::LoadCount;
     use ww_client_server::{Error, ErrorKind, Event};
 
     use super::*;
@@ -157,6 +162,22 @@ pub(crate) mod tests {
         };
         let request = envelope::request(&[8, 1, 4], Priority::NORMAL, kind).unwrap();
         assert_eq!(Tags::of_request(&request), tags);
+    }
+
+    /// A commit names the load of its values in each slot: its tags are those of any other request, and it goes out as it
+    /// came.
+    #[test]
+    fn the_tags_of_a_commit_are_around_its_loads() {
+        let tags = tags(&[1, 2]);
+        let inside_out = tags.0.iter().rev().zip([7, 5]);
+        let commit = inside_out.fold(RequestKindOwned::Commit, |kind, (tag, load)| {
+            kind.in_load(LoadCount(load)).in_mount(*tag)
+        });
+        let request = envelope::request(&[8, 1, 4, 1], Priority::NORMAL, commit).unwrap();
+        assert_eq!(Tags::of_request(&request), tags);
+        let read = Request::from_ww_bytes(&request).unwrap();
+        assert!(matches!(read.kind.innermost(), Ok(RequestKind::Commit)));
+        assert!(matches!(envelope::classify(&request), envelope::Op::Other));
     }
 
     #[test]

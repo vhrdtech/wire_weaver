@@ -5,6 +5,7 @@ use wire_weaver::DisconnectReason;
 use wire_weaver::shrink_wrap::tail_bytes::{TailBytes, TailBytesOwned};
 use wire_weaver::shrink_wrap::{RefVec, SerializeShrinkWrap, UVlq32};
 use wire_weaver_client::in_process::{DeviceRx, DeviceTx, TokioClock, device};
+use wire_weaver_client::internal::ForwardSink;
 use wire_weaver_client::ww_client_server::{Event, EventKind};
 use ww_client_server::resource_path;
 use ww_device::link::{Received, Transmit};
@@ -12,6 +13,7 @@ use ww_device::ww_link::{ApiHashPair, ImageFacts};
 use ww_device::{Clock, DeviceLink, LinkConfig, MessageRx, MessageTx};
 
 use super::*;
+use crate::forwards;
 use crate::tests::{config, runtime_dir};
 use crate::tunnel::{KEPT_BYTES_MAX, QUEUE_DATA_BYTES, cost};
 

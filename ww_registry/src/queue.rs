@@ -359,7 +359,7 @@ impl Runner {
     }
 
     /// Wait until a reply is there to be sent: for the one task of an async server, which then calls
-    /// [send_replies_async](crate::Frozen::send_replies_async).
+    /// [poll_async](crate::Frozen::poll_async).
     pub async fn replied(&self) {
         poll_fn(|cx| ready(&self.queue.on_reply, cx, || self.queue.has_reply())).await;
     }

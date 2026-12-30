@@ -15,7 +15,7 @@ use ww_self::writer::parts::{
 use ww_self::writer::{BundleHead, BundleSource, ItemList, TypeList, write_bundle};
 use ww_self::{NumericBaseType, PropertyAccess};
 
-use crate::error::SetupErrorKind;
+use crate::error::{SetupErrorKind, is_setup_error};
 use crate::range::{Limits, NumberType};
 use crate::registry::{Entry, Kind, Slot, Table};
 use crate::value::{ChoiceDef, NumberShape, Quantity, Shape};
@@ -103,6 +103,7 @@ impl Definitions {
         for entry in entries.iter().filter_map(Slot::entry) {
             match entry.kind {
                 Kind::Property { source, limits, .. } => all.add_shape(source.shape(), &limits),
+                Kind::Stream { source, .. } => all.add_shape(source.shape(), &Limits::None),
                 Kind::Method { callee, .. } => {
                     for shape in (0..ARGUMENTS_MAX).map_while(|at| callee.argument(at)) {
                         all.add_shape(shape, &Limits::None);
@@ -286,6 +287,8 @@ struct Items<'a> {
     entries: &'a Table,
     definitions: &'a Definitions,
     with_docs: bool,
+    /// The properties can be observed: all but the text of a mistake.
+    observe: bool,
 }
 
 impl Items<'_> {
@@ -311,12 +314,18 @@ impl Items<'_> {
                 limits,
                 writable,
             } => {
+                let observe = self.observe;
                 let access = match writable {
-                    true => PropertyAccess::ReadWrite { observe: false },
-                    false => PropertyAccess::ReadOnly { observe: false },
+                    true => PropertyAccess::ReadWrite { observe },
+                    false => PropertyAccess::ReadOnly { observe },
                 };
                 with_type(self.definitions, source.shape(), &limits, &mut |ty| {
                     list.property(&head, ty, access)
+                })
+            }
+            Kind::Stream { source, .. } => {
+                with_type(self.definitions, source.shape(), &none, &mut |ty| {
+                    list.batched_stream(&head, ty)
                 })
             }
             Kind::Method {
@@ -466,6 +475,7 @@ pub(crate) fn write_model(
         entries,
         definitions: &definitions,
         with_docs: doc.is_some(),
+        observe: !is_setup_error(entries),
     };
     write_bundle(buf, &head, &source)
         .map(<[u8]>::len)

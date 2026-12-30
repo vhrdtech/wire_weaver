@@ -15,6 +15,7 @@ use core::hint::black_box;
 use cortex_m_rt::entry;
 use cortex_m_semihosting::debug;
 use wire_weaver::CallContext;
+use ww_registry::Instant;
 
 #[entry]
 fn main() -> ! {
@@ -26,7 +27,7 @@ fn main() -> ! {
     let origin = black_box(CallContext::new(1));
     _ = black_box(app.process_request(&origin, request, &mut scratch, &mut out));
     black_box(app.runner().run());
-    black_box(app.send_replies(|_| true, &mut out));
+    black_box(app.poll(Instant::from_millis(1), |_| true, &mut out));
     debug::exit(debug::EXIT_SUCCESS);
     loop {}
 }

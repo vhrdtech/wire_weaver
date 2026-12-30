@@ -3,23 +3,25 @@
 use core::ops::Range;
 
 use shrink_wrap::BufWriter;
-use shrink_wrap::prelude::ShrinkWrapError;
+use shrink_wrap::prelude::{DeserializeShrinkWrap, ShrinkWrapError};
 use wire_weaver::ww_version::{ApiHash, ApiHashPair, FullVersion, ImageFacts, Version};
 use wire_weaver::{
     BlockingEventOut, BlockingEventQueue, CallContext, CommonError, ConnectionId,
     CriticalSectionRawMutex, EventOut, EventQueue, WireWeaverApiBackend, WireWeaverAsyncApiBackend,
 };
-use ww_device::LinkConfig;
+use ww_client_server::Request;
 use ww_device::mount::flat::{
-    Answered, Called, FlatApi, FlatItem, Introspections, Refusal, answer, introspect_chunk,
+    Answered, Called, FlatApi, FlatItem, Introspections, Refusal, answer_request, introspect_chunk,
     introspect_failed,
 };
 use ww_device::mount::{Module, ModuleError, Outbox};
+use ww_device::{Instant, LinkConfig};
 use ww_self::hash::{SIGNATURE_LEN, api_hash};
 
 use crate::cell::too_long;
 use crate::error::{SETUP_ERROR, SetupError, SetupErrorKind};
 use crate::model::{WIRE, has_docs, write_model};
+use crate::observe::{Ask, Attempt, Watches};
 use crate::queue::{CallQueue, REPLY_LEN_MAX, Runner};
 use crate::registry::{Entry, Kind, Runs, Table};
 
@@ -34,8 +36,12 @@ pub(crate) const HASHES_LEN: usize = 2 * SIGNATURE_LEN;
 ///
 /// # Methods
 ///
-/// The firmware's loop runs them with the [runner](Self::runner), and [send_replies](Self::send_replies) beside each
-/// poll of the server sends what they returned.
+/// The firmware's loop runs them with the [runner](Self::runner), and [poll](Self::poll) beside each poll of the server
+/// sends what they returned.
+///
+/// # Live values
+///
+/// The same [poll](Self::poll) sends observed properties that changed and the batches of open streams.
 pub struct Frozen {
     entries: &'static Table,
     calls: &'static CallQueue,
@@ -46,6 +52,7 @@ pub struct Frozen {
     hashes: ApiHashPair<'static>,
     version: FullVersion<'static>,
     error: Option<SetupError>,
+    watches: Watches,
 }
 
 /// An API put together by a [Registry](crate::Registry), served in a mount slot of a device with an API of its own.
@@ -57,6 +64,7 @@ pub struct FrozenModule {
     /// The API's identity is its hash.
     no_docs: &'static [u8],
     introspections: Introspections,
+    clock: fn() -> Instant,
 }
 
 /// What a [Registry](crate::Registry) hands over.
@@ -116,12 +124,13 @@ fn write_models(
 }
 
 impl FrozenModule {
-    pub(crate) fn new(finished: Finished) -> Self {
+    pub(crate) fn new(finished: Finished, clock: fn() -> Instant) -> Self {
         let (api, no_docs) = Frozen::build(finished, Keep::Both);
         FrozenModule {
             api,
             no_docs,
             introspections: Introspections::default(),
+            clock,
         }
     }
 
@@ -159,7 +168,7 @@ impl Frozen {
             }
         }
         if error.is_some() {
-            entries = SETUP_ERROR;
+            entries = &SETUP_ERROR;
             written = write_models(buf, &mut made, &version, "", entries, keep).ok();
         }
         let written = written.unwrap_or(Written {
@@ -191,6 +200,7 @@ impl Frozen {
             },
             version,
             error,
+            watches: Watches::new(),
         };
         (api, no_docs)
     }
@@ -215,17 +225,26 @@ impl Frozen {
         Runner::new(self.entries, self.calls)
     }
 
-    /// Send the replies of the methods that ran, and forget the calls that wait for a client that is gone: beside each
-    /// poll of a blocking server. Whether there was a reply; the server's `flush` then sends it at once.
+    /// Whether a client observes a property or has a stream open: until it stops, an async firmware polls every few
+    /// milliseconds, as changed cells and pushed items wake nobody.
+    pub fn is_watched(&self) -> bool {
+        self.watches.is_any(self.entries)
+    }
+
+    /// Send what is due, beside each poll of a blocking server at `now`: the replies of the methods that ran, the
+    /// observed properties that changed, and the batches of the streams. Whether there was something; the server's
+    /// `flush` then sends it at once.
     ///
     /// `is_here` tells the connections of clients that are still there: `server.link().connection()` while the server
-    /// `is_up`. A server of one's own without connections says `true`.
-    pub fn send_replies(
+    /// `is_up`. A client that is gone is forgotten: its calls that wait, what it observed and the streams it had open.
+    /// A server of one's own without connections says `true`.
+    pub fn poll(
         &mut self,
+        now: Instant,
         is_here: impl Fn(ConnectionId) -> bool,
         out: &mut impl BlockingEventOut,
     ) -> bool {
-        self.calls.forget_gone(is_here);
+        self.calls.forget_gone(&is_here);
         let mut buf = [0; REPLY_LEN_MAX];
         let mut has_sent = false;
         while let Some((route, len)) = self.calls.reply(&mut buf) {
@@ -234,22 +253,40 @@ impl Frozen {
             has_sent |= !reply.is_empty() && out.send_reply_bytes_blocking(route, reply).is_ok();
             self.calls.remove_reply();
         }
+        let mut turn = self.watches.start(self.entries, now, &is_here);
+        while let Some(item) = self.watches.next(self.entries, &mut turn) {
+            let mut attempt = Attempt::default();
+            let event = |free: &mut [u8]| attempt.write(&self.watches, self.entries, item, free);
+            let is_sent = out.send_with_blocking(event).is_ok();
+            has_sent |= is_sent;
+            self.watches.done(self.entries, attempt, is_sent, &mut turn);
+        }
         has_sent
     }
 
-    /// [send_replies](Self::send_replies) for an async server; [Runner::replied] waits for the next.
-    pub async fn send_replies_async(
+    /// [poll](Self::poll) for an async server. [Runner::replied] waits for the next reply; while
+    /// [is_watched](Self::is_watched) a timer polls too.
+    pub async fn poll_async(
         &mut self,
+        now: Instant,
         is_here: impl Fn(ConnectionId) -> bool,
         out: &mut impl EventOut,
     ) -> bool {
-        self.calls.forget_gone(is_here);
+        self.calls.forget_gone(&is_here);
         let mut buf = [0; REPLY_LEN_MAX];
         let mut has_sent = false;
         while let Some((route, len)) = self.calls.reply(&mut buf) {
             let reply = buf.get(..len).unwrap_or_default();
             has_sent |= !reply.is_empty() && out.send_reply_bytes(route, reply).await.is_ok();
             self.calls.remove_reply();
+        }
+        let mut turn = self.watches.start(self.entries, now, &is_here);
+        while let Some(item) = self.watches.next(self.entries, &mut turn) {
+            let mut attempt = Attempt::default();
+            let event = |free: &mut [u8]| attempt.write(&self.watches, self.entries, item, free);
+            let is_sent = out.send_with(event).await.is_ok();
+            has_sent |= is_sent;
+            self.watches.done(self.entries, attempt, is_sent, &mut turn);
         }
         has_sent
     }
@@ -266,7 +303,8 @@ impl Frozen {
     }
 
     /// Answer the encoded request `data` that came as `origin` says: the reply is written into `scratch` and returned,
-    /// the model a client asks for goes to `out`. A method that waits for the loop has no reply yet: an empty one. What a generated server's `process_request` does, for a transport of one's own.
+    /// the model a client asks for goes to `out`. A method that waits for the loop has no reply yet: an empty one. What
+    /// a generated server's `process_request` does, for a transport of one's own.
     ///
     /// # Errors
     ///
@@ -278,7 +316,7 @@ impl Frozen {
         scratch: &'a mut [u8],
         out: &mut impl BlockingEventOut,
     ) -> Result<&'a [u8], ShrinkWrapError> {
-        let (seq, reply) = match answer(&mut self.serving(origin), data, scratch)? {
+        let (seq, reply) = match self.answer(origin, data, scratch, true)? {
             Answered::Reply(reply) => return Ok(reply),
             Answered::Introspect { seq, reply } => (seq, reply),
         };
@@ -312,7 +350,7 @@ impl Frozen {
         scratch: &'a mut [u8],
         out: &mut impl EventOut,
     ) -> Result<&'a [u8], ShrinkWrapError> {
-        let (seq, reply) = match answer(&mut self.serving(origin), data, scratch)? {
+        let (seq, reply) = match self.answer(origin, data, scratch, true)? {
             Answered::Reply(reply) => return Ok(reply),
             Answered::Introspect { seq, reply } => (seq, reply),
         };
@@ -334,11 +372,45 @@ impl Frozen {
         }
     }
 
-    fn serving<'a>(&'a self, origin: &'a CallContext) -> Serving<'a> {
-        Serving {
+    /// The answer to the encoded request `data`; `can_introspect`: there is room to send the model.
+    fn answer<'a>(
+        &mut self,
+        origin: &CallContext,
+        data: &[u8],
+        reply: &'a mut [u8],
+        can_introspect: bool,
+    ) -> Result<Answered<'a>, ShrinkWrapError> {
+        let request = Request::from_ww_bytes(data)?;
+        if let Some(ask) = Ask::of(&request, self.entries) {
+            let can_observe = self.error.is_none();
+            let to = (request.seq.0, reply);
+            return self
+                .watches
+                .answer(self.entries, ask, origin.connection, can_observe, to)
+                .map(Answered::Reply);
+        }
+        let mut serving = Serving {
             api: self,
             origin,
-            can_introspect: true,
+            can_introspect,
+        };
+        answer_request(&mut serving, &request, reply)
+    }
+
+    /// The events of [poll](Self::poll) for a slot, whose buffer takes a few at a time: the others wait for its next
+    /// turn. The slot forgets clients itself.
+    fn send_watched(&mut self, now: Instant, events: &mut Outbox<'_>) {
+        let mut turn = self.watches.start(self.entries, now, |_| true);
+        while let Some(item) = self.watches.next(self.entries, &mut turn) {
+            let len_max = self.watches.len_max(self.entries, item);
+            if events.room() < len_max.min(events.max_message_len()) {
+                return self.watches.stop(&mut turn);
+            }
+            let mut attempt = Attempt::default();
+            let event = |free: &mut [u8]| attempt.write(&self.watches, self.entries, item, free);
+            let is_sent = events.send_with_blocking(event).is_ok();
+            self.watches
+                .done(self.entries, attempt, is_sent, &mut turn);
         }
     }
 
@@ -364,6 +436,11 @@ impl FlatApi for Serving<'_> {
                 writable,
             }),
             Kind::Method { .. } => Some(FlatItem::Method),
+            // what a stream takes was answered before
+            Kind::Stream { .. } => Some(FlatItem::Property {
+                readable: false,
+                writable: false,
+            }),
         }
     }
 
@@ -465,11 +542,8 @@ impl Module for FrozenModule {
     ) -> Result<&'r [u8], ModuleError> {
         // the slot keeps whom each answer is for
         let origin = CallContext::new(0);
-        let mut serving = Serving {
-            can_introspect: !self.introspections.is_full(),
-            ..self.api.serving(&origin)
-        };
-        match answer(&mut serving, request, reply) {
+        let can_introspect = !self.introspections.is_full();
+        match self.api.answer(&origin, request, reply, can_introspect) {
             Ok(Answered::Reply(reply)) => Ok(reply),
             Ok(Answered::Introspect { seq, .. }) => {
                 self.introspections.add(seq);
@@ -491,6 +565,7 @@ impl Module for FrozenModule {
             self.api.calls.remove_reply();
         }
         self.introspections.send(self.api.model, events);
+        self.api.send_watched((self.clock)(), events);
         Ok(())
     }
 }

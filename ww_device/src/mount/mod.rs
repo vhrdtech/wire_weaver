@@ -38,15 +38,17 @@ use ww_self::hash::{SIGNATURE_LEN, api_hash};
 
 use crate::sub_range;
 
+pub mod flat;
 mod global_paths;
 #[cfg(feature = "model")]
 mod model;
+pub use flat::INTROSPECT_CHUNK_MAX;
 use global_paths::TraitTable;
 pub use global_paths::{
     MODULE_TRAIT_DEPTH_MAX, MODULE_TRAIT_IDS_MAX, MODULE_TRAITS_MAX, ModuleTraits,
 };
 #[cfg(feature = "model")]
-pub use model::{INTROSPECT_CHUNK_MAX, ModelError, ModelModule, PropertyRefusal, PropertyTable};
+pub use model::{ModelError, ModelModule, PropertyRefusal, PropertyTable};
 
 /// Ids in the front's path of anything under a slot: the slot's `api` and the path below it.
 pub const PATH_IDS_MAX: usize = 16;
@@ -187,8 +189,7 @@ impl<'b> Outbox<'b> {
     }
 
     /// Bytes a message may have to fit what is left.
-    #[cfg(feature = "model")]
-    fn room(&mut self) -> usize {
+    pub fn room(&mut self) -> usize {
         self.with_queue(|queue| queue.buffer().room())
     }
 }

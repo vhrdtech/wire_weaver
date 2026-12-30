@@ -77,6 +77,6 @@ pub use port::{Home, MESSAGE_LEN, PACKET_LEN_MAX, Port};
 pub use rtt::RttPort;
 pub use sketch::{ITEMS, MODEL_LEN, Sketch};
 pub use ww_registry::{
-    Cell, CommonError, Registry, SetupError, SetupErrorKind, Storage, Text, Trigger, Value, choice,
-    stream::Stream,
+    Cell, CommonError, Item, Method, Millis, Property, Registry, SetupError, SetupErrorKind,
+    Storage, Text, Trigger, Value, choice, stream::Stream,
 };

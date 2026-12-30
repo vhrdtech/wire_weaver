@@ -67,11 +67,11 @@ impl App {
         }
     }
 
-    /// Show a mistake of the setup on an LED, which `led` switches on and off: [SetupError::blinks] blinks, a pause, and
-    /// again. Clients are served meanwhile and read `setup_error`.
+    /// Show a mistake of the setup on an LED, which `led` switches on and off: [SetupError::blinks] blinks, a pause,
+    /// and again. Clients are served meanwhile and read `setup_error`.
     ///
-    /// It returns at once when there is no mistake, and never when there is one: the loop after it would run without its
-    /// API.
+    /// It returns at once when there is no mistake, and never when there is one: the loop after it would run without
+    /// its API.
     pub fn blink_error(&self, mut led: impl FnMut(bool)) {
         let Some(error) = self.error else {
             return;

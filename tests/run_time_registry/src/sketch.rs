@@ -10,9 +10,10 @@ use wire_weaver_client::ww_numeric::NumericValue;
 use wire_weaver_client::ww_self::ValueOwned;
 use ww_client_server::ErrorKindOwned;
 use ww_device::Instant;
+use ww_quantity::DynQuantity;
 use ww_registry::CALLS;
 use ww_sketch::units::{Celsius, Volts};
-use ww_sketch::{App, Cell, RttPort, Sketch, Trigger};
+use ww_sketch::{App, Cell, Millis, RttPort, Sketch, Stream, Trigger};
 
 use crate::device::Bench;
 use crate::rtt_ring::{Rings, channels};
@@ -230,6 +231,33 @@ async fn a_caller_that_is_gone_is_forgotten() {
     let _loop = Interrupt::start(move || assert!(app.run(), "nothing else runs methods"));
     bench.call("count", &[]).await.expect("it runs");
     assert_eq!(runs.load(Ordering::Relaxed), 1);
+}
+
+/// Numbers the loop pushes reach a client in their order and with their unit, beside its other requests.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_plot_follows_the_loop() {
+    static TEMPERATURE: Stream<Celsius, 32> = Stream::new();
+    static LED: Cell<bool> = Cell::new(false);
+
+    let path = "run_time_registry/sketch_plot";
+    let mut app = Sketch::new("oven");
+    app.plot("temperature", &TEMPERATURE)
+        .batched(Millis::new(0));
+    app.property("led", &LED);
+    let app = app.start(SimPort::new(path));
+    assert_eq!(app.error(), None);
+    let _interrupt = Interrupt::start(poll);
+    let bench = Bench::connect(path).await;
+    let resource = bench.root().child("temperature").expect("a known stream");
+    let mut plot = resource.stream(bench.cmd()).await.expect("it opens");
+    for number in 0..100_u8 {
+        assert!(TEMPERATURE.push(f32::from(number)), "the client keeps up");
+        let item = plot.recv().await.expect("an item");
+        let shown = DynQuantity::from_value(&item, plot.ty(), bench.root().bundle());
+        let shown = shown.expect("it has a unit").to_string();
+        assert_eq!(shown, format!("{number} °C"));
+    }
+    assert_eq!(bench.read("led").await, "Bool(false)");
 }
 
 /// A mistake reaches the person at the board as a number of blinks and the one at a client in words.

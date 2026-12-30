@@ -1,8 +1,10 @@
 //! The API of a sketch.
 
 use static_cell::ConstStaticCell;
-use ww_registry::stream::{Stream, StreamSource};
-use ww_registry::{Cell, Frozen, Handler, Method, Property, Registry, Storage, Trigger, Value};
+use ww_registry::stream::StreamSource;
+use ww_registry::{
+    Cell, Frozen, Handler, Item, Method, Property, Registry, Storage, Trigger, Value,
+};
 
 use crate::app::App;
 use crate::beside::{Running, start};
@@ -73,22 +75,25 @@ impl Sketch {
         self.registry.trigger(name, trigger)
     }
 
-    /// Numbers clients plot as a line, pushed by the loop: [Stream::push] takes a plain number and never waits. A `bool`
-    /// plots as 0 and 1. The unit comes from the type of the stream.
+    /// Numbers clients plot as a line: the loop calls [push](ww_registry::stream::Stream::push) with a plain number,
+    /// which never waits. A `bool` plots as 0 and 1. The unit comes from the type of the stream.
+    ///
+    /// Clients get them in batches, every 50 ms unless [Item::batched] says otherwise. `N` numbers wait at most; more
+    /// are dropped and counted.
     ///
     /// ```
     /// # let mut app = ww_sketch::Sketch::new("oven");
-    /// use ww_sketch::{Stream, units::Celsius};
+    /// use ww_sketch::{Millis, Stream, units::Celsius};
     ///
     /// static TEMPERATURE: Stream<Celsius, 32> = Stream::new();
-    /// app.plot("temperature", &TEMPERATURE);
+    /// app.plot("temperature", &TEMPERATURE).batched(Millis::new(20));
     /// TEMPERATURE.push(21.5);
     /// ```
     pub fn plot<T: Value<Raw: Into<f64>>, const N: usize>(
         &mut self,
         name: &'static str,
-        stream: &'static Stream<T, N>,
-    ) -> &mut Self {
+        stream: &'static ww_registry::stream::Stream<T, N>,
+    ) -> Item<'_> {
         self.stream(name, stream)
     }
 
@@ -109,8 +114,9 @@ impl Sketch {
     /// # Panics
     ///
     /// The second time on one type of port.
-    pub fn start<P: Port>(self, port: P) -> App {
+    pub fn start<P: Port>(self, mut port: P) -> App {
         let api: Frozen = self.registry.freeze();
+        port.start(&api.link_config());
         let app = App::new(api.runner(), api.error(), port.context());
         let home = P::home();
         let buffers = home.buffers.take();

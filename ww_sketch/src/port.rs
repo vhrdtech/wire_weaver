@@ -2,7 +2,7 @@
 
 use static_cell::{ConstStaticCell, StaticCell};
 use ww_device::blocking::PacketSink;
-use ww_device::{Instant, RxBuffer};
+use ww_device::{Instant, LinkConfig, RxBuffer};
 
 use crate::beside::Running;
 
@@ -16,13 +16,19 @@ pub const MESSAGE_LEN: usize = 256;
 ///
 /// # Contract
 ///
-/// - Everything is called from [poll](crate::poll), in whatever context that runs.
+/// - Everything but [start](Self::start) is called from [poll](crate::poll), in whatever context that runs.
 /// - Its [PacketSink] may wait for room while a client reads, and fails 50 ms after the client stopped: the link goes
 ///   down and clients connect again. Nothing else is sent before that, so a client that is gone costs this once.
 ///   [write_packet](PacketSink::write_packet) gets at most [PACKET_LEN_MAX] bytes.
 /// - Received packets are kept between two polls, by the hardware or an interrupt of the port's own.
 /// - Each type of port has one [Home], a `static` inside its [home](Self::home).
 pub trait Port: PacketSink + Send + Sized + 'static {
+    /// Called once by [Sketch::start](crate::Sketch::start), before any of the others, with the API that is served from
+    /// now on: a USB device tells its name, version and hash to hosts that list devices, and connects only here.
+    fn start(&mut self, api: &LinkConfig<'static>) {
+        _ = api;
+    }
+
     /// The time since any fixed moment. It never goes back.
     fn now(&mut self) -> Instant;
 

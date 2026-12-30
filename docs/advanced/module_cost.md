@@ -18,17 +18,18 @@ The `qemu-mount-module` bench in `examples_mcu/mcu_qemu` measures a slot with `m
 
 | Step                                        | `fw-z` instructions | `fw-z` stack | `fw-3` instructions | `fw-3` stack |
 |---------------------------------------------|--------------------:|-------------:|--------------------:|-------------:|
-| `load` (decode model, trait table, hash)    |              99 565 |      5 240 B |              91 559 |      5 736 B |
-| `presence`                                  |                 148 |         64 B |                 132 |         64 B |
-| `forward_blocking` of a call                |               4 537 |      1 672 B |               2 965 |      1 304 B |
-| `forward_blocking` of a stream open         |               5 531 |      1 672 B |               3 487 |      1 304 B |
-| `poll_blocking`, one item                   |               3 058 |        752 B |               1 818 |        580 B |
-| `global_into_mount`, an absolute path       |                 576 |        528 B |                 467 |        504 B |
-| `global_into_mount`, `GlobalFull` to `Lamp` |               4 854 |      1 056 B |               3 481 |        968 B |
+| `load` (decode model, trait table, hash)    |             112 624 |      6 176 B |              99 963 |      6 712 B |
+| `presence`                                  |                 290 |         96 B |                 523 |         88 B |
+| `forward_blocking` of a call                |               5 523 |      1 780 B |               3 463 |      1 488 B |
+| `forward_blocking` of a stream open         |               6 841 |      1 780 B |               4 159 |      1 488 B |
+| `forward_blocking`, refused `MountChanged`  |                 750 |      1 568 B |                 375 |        836 B |
+| `poll_blocking`, one item                   |               3 398 |        768 B |               2 004 |        724 B |
+| `global_into_mount`, an absolute path       |                 729 |        636 B |                 515 |        480 B |
+| `global_into_mount`, `GlobalFull` to `Lamp` |               6 356 |      1 128 B |               4 357 |      1 024 B |
 
-The slot takes 2 920 B of RAM at these sizes, 584 B of it the trait table. Most of `load`'s stack is the decode of the [[borrowed]] `ApiBundle`. A walk of the model per [[request]] instead of the table would cost about 69 000 instructions and 8 KB of stack each time.
+The slot takes 3 304 B of RAM at these sizes, 584 B of it the trait table. Most of `load`'s stack is the decode of the [[borrowed]] `ApiBundle`. A walk of the model per [[request]] instead of the table would cost about 69 000 instructions and 8 KB of stack each time.
 
-The whole bench is 76 750 B of flash at `fw-z`. The slot's code is about 12 KB of it, the SHA-256 of the model hash 7 KB, and decoding the model at `load` 8 KB. Global paths add about 9 KB. Of that, 3.2 KB decodes the model's items, and 1.1 KB decodes a `Request`, which a firmware's dispatch has already.
+The whole bench is 88 890 B of flash at `fw-z`. The slot's code is about 12 KB of it, the SHA-256 of the model hash 7 KB, and decoding the model at `load` 8 KB. Global paths add about 9 KB. Of that, 3.2 KB decodes the model's items, and 1.1 KB decodes a `Request`, which a firmware's dispatch has already.
 
 ## The interpreters on B135B
 

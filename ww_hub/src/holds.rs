@@ -74,6 +74,12 @@ enum Secret {
     Arming(ArmId),
 }
 
+impl Secret {
+    fn is_arming(self) -> bool {
+        matches!(self, Secret::Arming(_))
+    }
+}
+
 /// By which requests a program has a level.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Protocol {
@@ -176,6 +182,8 @@ pub(crate) struct Taken {
     life: Arc<Life>,
     since: UnixMillis,
     fed: UnixMillis,
+    /// Its program disarmed it, and the device didn't answer yet: it is no loss any more, and still in the way of others
+    ending: bool,
 }
 
 /// A request about a hold or an armed level, to be matched with the device's answer.
@@ -185,6 +193,8 @@ pub(crate) enum Asked {
     Feed(u32, Instant, Protocol),
     /// The program ends it: forgotten already, and back when the device refuses
     End(Option<Box<Taken>>),
+    /// The program disarms it: free once the device says so, armed as before when it refuses
+    Disarm(u32),
     /// The hub asks for the longest hold time of the level
     Terms(u32),
     /// A person ends it through the hub's API
@@ -304,6 +314,7 @@ impl Holds {
             life,
             since: now(),
             fed: now(),
+            ending: false,
         };
         taken.tunnel = self.moved(secret, tunnel);
         match act {
@@ -313,6 +324,8 @@ impl Holds {
                 taken.time = Some(Duration::ZERO);
                 taken.life = Arc::default();
                 let before = self.take_out(secret, &taken.level);
+                // armed anew behind its end
+                let before = before.filter(|before| !before.ending);
                 if let Some(before) = &before {
                     taken.since = before.since;
                     taken.time = before.time;
@@ -332,6 +345,13 @@ impl Holds {
                     return Some(Asked::Feed(held.id, asked_at, protocol));
                 }
                 Some(Asked::Feed(self.note(taken), asked_at, protocol))
+            }
+            // without a seq no answer comes
+            Act::End if secret.is_arming() && request.seq.0 != 0 => {
+                let mut known = self.taken.iter_mut();
+                let held = known.find(|held| held.is(secret, &taken.level))?;
+                held.ending = true;
+                Some(Asked::Disarm(held.id))
             }
             Act::End => Some(Asked::End(
                 self.take_out(secret, &taken.level).map(Box::new),
@@ -355,6 +375,20 @@ impl Holds {
             self.told.call(tunnel, &request),
             Some((_, ArmingCall::Ping { .. } | ArmingCall::Disarm { .. }))
         )
+    }
+
+    /// The seq of a request of `tunnel` that arms, pings or disarms a level later than at once, see [Told::late].
+    pub(crate) fn late_arming(&self, tunnel: u32, request: &[u8]) -> Option<u32> {
+        self.told.late(tunnel, request)
+    }
+
+    /// The level that `request` of `tunnel` arms, as its program told it.
+    pub(crate) fn arms(&self, tunnel: u32, request: &[u8]) -> Option<&[u32]> {
+        let request = Request::from_ww_bytes(request).ok()?;
+        match self.told.call(tunnel, &request)? {
+            (told, ArmingCall::Arm { .. }) => Some(&told.level),
+            _ => None,
+        }
     }
 
     /// The device answered with `event`. `here`: the program that asked is still connected. Returns a request of the
@@ -405,6 +439,13 @@ impl Holds {
                     self.taken.extend(taken.map(|taken| *taken));
                 }
             }
+            Asked::Disarm(id) => {
+                let protocol = Protocol::Arming { mount: 0 };
+                match value.is_ok_and(|answer| protocol.is_ended(answer)) {
+                    true => self.forget(id),
+                    false => self.goes_on(id),
+                }
+            }
             Asked::ByHub { id, protocol, done } => {
                 let ended = value.as_ref().is_ok_and(|answer| protocol.is_ended(answer));
                 if ended {
@@ -431,6 +472,7 @@ impl Holds {
                     self.taken.extend(taken.map(|taken| *taken));
                 }
             }
+            Asked::Disarm(id) => self.goes_on(id),
             Asked::ByHub { done, .. } => done.tell(Err(NotEnded::NoAnswer)),
         }
     }
@@ -447,7 +489,7 @@ impl Holds {
         self.past.retain(|(_, past)| *past != tunnel);
         self.told.forget(tunnel);
         let gone = self.taken.extract_if(.., |held| held.tunnel == tunnel);
-        let mut gone: Vec<Taken> = gone.collect();
+        let mut gone: Vec<Taken> = gone.filter(|held| !held.ending).collect();
         gone.sort_by_cached_key(|held| {
             let path = held.place.as_ref().and_then(&path_of);
             std::cmp::Reverse(path.map_or(usize::MAX, |path| path.len()))
@@ -576,6 +618,13 @@ impl Holds {
         }
     }
 
+    /// The device didn't disarm `id`.
+    fn goes_on(&mut self, id: u32) {
+        if let Some(held) = self.taken.iter_mut().find(|held| held.id == id) {
+            held.ending = false;
+        }
+    }
+
     /// The device ended the hold `id`.
     fn lost(&mut self, id: u32) {
         if let Some(held) = self.taken.iter().find(|held| held.id == id) {
@@ -599,7 +648,8 @@ impl Holds {
             .taken
             .iter()
             .filter(|held| held.tunnel == tunnel || self.past.contains(&(held.secret, tunnel)));
-        let over = own.filter(|held| !held.life.is_over(now)).map(|held| Over {
+        let lives = |held: &&Taken| !held.ending && !held.life.is_over(now);
+        let over = own.filter(lives).map(|held| Over {
             level: held.place.as_ref().and_then(&path_of),
             life: held.life.clone(),
         });

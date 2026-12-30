@@ -105,6 +105,7 @@ pub mod api_impl {
         method_model = "_=immediate",
         property_model = "_=get_set",
         introspect = "no_docs",
+        multi_req = true,
         debug_to_file = "../../target/tests_mount_module_tv.rs"
     );
 }
@@ -203,6 +204,10 @@ impl wire_weaver::WireWeaverAsyncApiBackend for Served {
         self.0
             .process_request_from(origin, data, scratch, out, medium)
             .await
+    }
+
+    fn global_into_mount<'b>(&self, request: &[u8], buf: &'b mut [u8]) -> Option<&'b [u8]> {
+        TestProcessEventsAsync::global_into_mount(&self.0, request, buf)
     }
 
     fn version(&self) -> FullVersion<'_> {

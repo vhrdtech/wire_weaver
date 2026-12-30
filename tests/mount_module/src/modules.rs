@@ -4,6 +4,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 
 use crate::rig::RigModule;
+use crate::staged::Stage;
 use wire_weaver::prelude::*;
 use wire_weaver::ww_api::mount::{MountName, MountPresence};
 use wire_weaver::ww_api::ww_error::CommonErrorOwned;
@@ -421,6 +422,7 @@ pub enum Loaded {
     Registry(Box<ww_registry::FrozenModule>),
     Rig(RigModule),
     Flows(Flows),
+    Stage(Box<Linked<Stage>>),
     Counted(Box<Counted>),
 }
 
@@ -464,6 +466,7 @@ impl Module for Loaded {
             Loaded::Registry(m) => Module::model(&**m),
             Loaded::Rig(m) => m.model(),
             Loaded::Flows(m) => m.model(),
+            Loaded::Stage(m) => m.model(),
             Loaded::Counted(m) => m.model(),
         }
     }
@@ -482,6 +485,7 @@ impl Module for Loaded {
             Loaded::Registry(m) => m.process(request, events, reply),
             Loaded::Rig(m) => m.process(request, events, reply),
             Loaded::Flows(m) => m.process(request, events, reply),
+            Loaded::Stage(m) => m.process(request, events, reply),
             Loaded::Counted(m) => m.process(request, events, reply),
         }
     }
@@ -495,6 +499,7 @@ impl Module for Loaded {
             Loaded::Registry(m) => m.poll(events),
             Loaded::Rig(m) => m.poll(events),
             Loaded::Flows(m) => m.poll(events),
+            Loaded::Stage(m) => m.poll(events),
             Loaded::Counted(m) => m.poll(events),
         }
     }
@@ -508,6 +513,7 @@ impl Module for Loaded {
             Loaded::Registry(m) => m.unsent(),
             Loaded::Rig(m) => m.unsent(),
             Loaded::Flows(m) => m.unsent(),
+            Loaded::Stage(m) => m.unsent(),
             Loaded::Counted(m) => m.unsent(),
         }
     }

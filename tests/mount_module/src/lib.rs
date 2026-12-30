@@ -4,6 +4,7 @@
 
 pub mod modules;
 pub mod rig;
+pub mod staged;
 pub mod tv;
 
 #[cfg(test)]

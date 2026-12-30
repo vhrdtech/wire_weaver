@@ -4,17 +4,19 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 
 use wire_weaver::prelude::*;
+use wire_weaver::shrink_wrap::either_any_vec::EitherAnyVec;
 use wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned;
 use wire_weaver::ww_api::mount::{LoadCount, MountPresence};
 use wire_weaver::ww_version::{ApiHash, ApiHashPair};
 use ww_client_server::mount::ApiTag;
 use ww_client_server::observe::ObserveRequestOwned;
 use ww_client_server::{
-    ErrorKindOwned, EventKindOwned, EventOwned, PathKindOwned, RequestKindOwned, RequestOwned,
-    StreamSideband,
+    ErrorKindOwned, ErrorOwned, EventKindOwned, EventOwned, MultiArgsOwned, MultiIndexOwned,
+    PathKindOwned, RequestKindOwned, RequestOwned, StreamSideband,
 };
 use ww_device::mount::Module;
 use ww_registry::{Cell, Instant, Registry, Storage};
+use ww_si::Bytes;
 
 use super::{ADD, API, HUB, PRESENCE, add_args, connect, hub_module, kind_of, path, raw};
 use crate::modules::{Counted, Loaded, TvModule};
@@ -33,7 +35,7 @@ pub(super) fn supply(name: &'static str, value: &'static Cell<u16>) -> (Loaded, 
     counted(Loaded::Registry(Box::new(app)))
 }
 
-fn counted(module: Loaded) -> (Loaded, Arc<AtomicU32>) {
+pub(super) fn counted(module: Loaded) -> (Loaded, Arc<AtomicU32>) {
     let requests = Arc::new(AtomicU32::new(0));
     let module = Counted {
         module,
@@ -242,6 +244,39 @@ fn kinds() -> Vec<(&'static str, RequestKindOwned)> {
             },
         ),
         (
+            "sink item of several units",
+            RequestKindOwned::SinkWriteUnits {
+                units: UVlq64(3),
+                pos: UVlq32(0),
+                data: TailBytesOwned(vec![1]),
+            },
+        ),
+        ("frame sync", sideband(StreamSideband::FrameSync)),
+        ("size hint", sideband(StreamSideband::SizeHint(UNib32(4)))),
+        ("user sideband", sideband(StreamSideband::User(UNib32(1)))),
+        (
+            "ack",
+            sideband(StreamSideband::Ack {
+                backfill: None,
+                have: UVlq64(1),
+                grant: Bytes::new(UVlq32(64)),
+            }),
+        ),
+        (
+            "resend",
+            sideband(StreamSideband::Resend {
+                from: UVlq64(1),
+                grant: Bytes::new(UVlq32(64)),
+            }),
+        ),
+        (
+            "query",
+            sideband(StreamSideband::Query {
+                backfill: None,
+                sent: UVlq64(1),
+            }),
+        ),
+        (
             "observe",
             RequestKindOwned::Observe {
                 cfg: Box::new(ObserveRequestOwned {
@@ -297,6 +332,37 @@ async fn no_kind_of_request_reaches_another_api() {
                 stale += 1;
                 assert_eq!(device.stale(), stale, "{name}, {how}, seq {seq}");
             }
+        }
+    }
+    // each element of a multi request is refused at the slot, whatever API it names
+    let multi_idx = MultiIndexOwned::List(path(&[LEVEL]));
+    let multi = RequestKindOwned::MultiWrite {
+        multi_idx: multi_idx.clone(),
+        in_each_array_id: None,
+        multi_data: MultiArgsOwned::Same(vec![1, 0]),
+    };
+    let multi_read = RequestKindOwned::MultiRead {
+        multi_idx,
+        in_each_array_id: None,
+    };
+    for kind in [multi, multi_read] {
+        for request in [
+            kind.clone(),
+            kind.clone().in_mount(old_api),
+            kind.in_mount(api),
+        ] {
+            let answer = device.ask(1, &[HUB, API], request).await;
+            let Some(Ok(EventKindOwned::Value { data })) = answer else {
+                panic!("{answer:?}");
+            };
+            let items = EitherAnyVec::des_shrink_wrap(&mut BufReader::new(&data.0)).unwrap();
+            let item: Result<(), ErrorOwned> =
+                items.iter().next_owned::<ErrorOwned, ()>().unwrap().into();
+            let refused = item.map_err(|error| error.kind);
+            assert!(
+                matches!(refused, Err(ErrorKindOwned::OperationNotSupported)),
+                "{refused:?}"
+            );
         }
     }
     assert_eq!(requests.load(Ordering::SeqCst), 1, "none of them arrived");

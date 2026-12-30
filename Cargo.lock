@@ -3543,6 +3543,7 @@ dependencies = [
  "mount_model_api",
  "mounts_api",
  "python_arming_api",
+ "staged_api",
  "tests_common",
  "tokio",
  "tracing-subscriber",

@@ -24,6 +24,7 @@ mod model;
 mod queued;
 mod registry;
 mod reload;
+mod staged;
 
 mod clients {
     use wire_weaver_client::{ClientConfig, Commander, WwClient};
@@ -68,6 +69,11 @@ mod clients {
         flows,
         keyed_api::Dissector,
         "../../target/tests_mount_module_flows_client.rs"
+    );
+    client!(
+        staged,
+        staged_api::Staged,
+        "../../target/tests_mount_module_staged_client.rs"
     );
 }
 

@@ -9,9 +9,12 @@ use std::task::{Context, Poll, Waker};
 use std::time::Duration;
 
 use wire_weaver::prelude::*;
+use wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned;
 use wire_weaver::ww_api::mount::LoadCount;
 use ww_client_server::timed::{AtQueue, SharedTime};
-use ww_client_server::{EventKindOwned, EventOwned, PathKindOwned, RequestKindOwned, RequestOwned};
+use ww_client_server::{
+    ErrorKindOwned, EventKindOwned, EventOwned, PathKindOwned, RequestKindOwned, RequestOwned,
+};
 use ww_device::timed::Timed;
 use ww_device::waiting::{RequestQueue, Waiting};
 use ww_device::ww_link::can::CanNodeId;
@@ -19,8 +22,8 @@ use ww_device::ww_link::{Hello, Kind, LinkSetup, Message, Role};
 use ww_device::{Clock, Instant, LinkConfig, LinkEvent, MessageRx, MessageTx, Server};
 use ww_si::origins::UnixMicros;
 
-use super::reload::{Answer, LEVEL, cell, is_changed, is_written, supply, tag_of, write};
-use super::{API, HUB, path};
+use super::reload::{Answer, LEVEL, cell, counted, is_changed, is_written, supply, tag_of, write};
+use super::{API, HUB, TOGGLE, global, hub_module, path};
 use crate::modules::Loaded;
 use crate::tv::{MSG, Served, api_impl, tv};
 
@@ -197,13 +200,22 @@ impl Device {
     }
 
     fn send(&self, seq: u32, priority: Priority, kind: RequestKindOwned) {
+        let path = path(&[HUB, API, LEVEL]);
+        self.send_at(seq, priority, PathKindOwned::Absolute { path }, kind);
+    }
+
+    fn send_at(
+        &self,
+        seq: u32,
+        priority: Priority,
+        path_kind: PathKindOwned,
+        kind: RequestKindOwned,
+    ) {
         let mut bytes = RequestOwned {
             seq: UVlq32Backfill(0),
             priority: priority.to_wire(),
             context: None,
-            path_kind: PathKindOwned::Absolute {
-                path: path(&[HUB, API, LEVEL]),
-            },
+            path_kind,
             kind,
         }
         .to_ww_bytes_owned()
@@ -365,5 +377,49 @@ fn a_commit_that_waits_over_a_reload_is_refused() {
         let answer = device.answer(2);
         assert!(is_changed(&answer), "{answer:?}");
         assert_eq!(requests.load(Ordering::SeqCst), 1);
+    }
+}
+
+/// A request by a global path names no API: the trait is looked up when its turn comes, in the module loaded then.
+#[test]
+fn a_global_path_goes_into_the_module_of_its_turn() {
+    for has_lamp in [false, true] {
+        let mut device = Device::connected();
+        let (old, before) = counted(hub_module().0);
+        let old_api = tag_of(&old);
+        device.load(old);
+        let toggle = RequestKindOwned::Call {
+            args: TailBytesOwned(vec![]),
+        };
+        let lamp = global(mount_backend_api::HUB_FULL_GID, "Lamp", &[TOGGLE]);
+        device.send_at(1, Priority::LOWEST, lamp, toggle);
+        let read = |api| RequestKindOwned::Read.in_mount(api);
+        device.send(2, Priority::URGENT, read(old_api));
+        while device.answer(2).is_none() {
+            device.step().expect("the read is served");
+        }
+        assert!(device.answer(1).is_none(), "it waits");
+
+        let (module, after) = match has_lamp {
+            true => counted(hub_module().0),
+            false => supply("limit", cell(1)),
+        };
+        device.load(module);
+        device.run();
+        let answer = device.answer(1);
+        assert_eq!(before.load(Ordering::SeqCst), 1, "the read");
+        if has_lamp {
+            assert!(
+                matches!(answer, Some(Ok(EventKindOwned::Value { .. }))),
+                "{answer:?}"
+            );
+            assert_eq!(after.load(Ordering::SeqCst), 1);
+        } else {
+            assert!(
+                matches!(answer, Some(Err(ErrorKindOwned::TraitNotFound))),
+                "{answer:?}"
+            );
+            assert_eq!(after.load(Ordering::SeqCst), 0);
+        }
     }
 }

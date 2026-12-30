@@ -27,6 +27,8 @@ mount_model_api.workspace = true
 mounts_api.workspace = true
 # the API of the `rig` module, whose motor programs arm (SRV-122)
 python_arming_api.workspace = true
+# the API of a module with staged properties (SRV-129)
+staged_api = { workspace = true, features = ["std"] }
 tests_common = { workspace = true, features = ["local_socket"] }
 tokio = { workspace = true, features = ["sync", "rt-multi-thread", "rt", "macros", "time"] }
 tracing-subscriber.workspace = true

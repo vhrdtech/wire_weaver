@@ -75,8 +75,8 @@ const PATH_ID_LEN_MAX: usize = 6;
 /// other API is known by then, else `Unavailable`: whether the link or the table notices first decides that. Requests
 /// that went out on the link are answered `Unavailable`, as they may have run.
 ///
-/// A commit can name the load of the slot that its values were staged in. It goes to that load only, also when it waits
-/// for the link: once the table knows of another load, the commit is answered `MountChanged`.
+/// A commit names the load of the slot that its values were staged in, else it is answered `MountChanged`. It goes to
+/// that load only, also when it waits for the link: once the table knows of another load, it is answered the same.
 pub struct Forwarder<C: Connect, K: Clock> {
     mounts: Mounts<C>,
     clock: K,
@@ -238,7 +238,7 @@ impl<C: Connect, K: Clock> Forwarder<C, K> {
     /// Send `request` on to the backend mounted at its slot; for a slot's `<slot>_request` handler, with its
     /// `cx.call()`. `Unavailable` when nothing is up there; `Changed` when the request was built for another API than
     /// the one there, or doesn't say for which, except an `Introspect` of the whole API, and when it is a commit for
-    /// another load of the slot. Errors found on the way (too long, too many waiting) are answered in the next
+    /// another load of the slot, or for none. Errors found on the way (too long, too many waiting) are answered in the next
     /// [poll](Self::poll).
     ///
     /// The request goes with `call.peer`, the client as this server sees it, in its context's `forwarded_for`
@@ -267,7 +267,12 @@ impl<C: Connect, K: Clock> Forwarder<C, K> {
         }
         // a wrapper that doesn't decode goes on as it is: the backend knows no loads and refuses it
         let in_load = request.request.kind.in_load().ok().flatten();
-        if in_load.as_ref().is_some_and(|(load, _)| *load != up.load) {
+        let is_for_this_load = match &in_load {
+            Some((load, _)) => *load == up.load,
+            // also one for a slot further in: each slot on the way has a load of its own
+            None => !matches!(request.request.kind.innermost(), Ok(RequestKind::Commit)),
+        };
+        if !is_for_this_load {
             return MountAnswer::Changed;
         }
         let now = self.clock.now();

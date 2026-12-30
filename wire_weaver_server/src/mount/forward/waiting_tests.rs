@@ -274,15 +274,27 @@ fn a_commit_goes_to_the_load_it_names() {
     for load in [0, 2, 255] {
         assert_eq!(commit(&mut forwarder, 1, load), MountAnswer::Changed);
     }
+    // one that names no load, also when it names one of a slot further in
+    let nameless = ask(&mut forwarder, 1, 4, RequestKind::Commit);
+    assert_eq!(nameless, MountAnswer::Changed);
+    let tag = ApiTag::of_owned(&info().hash).expect("8 bytes");
+    let inner = || RequestKindOwned::Commit.in_load(LoadCount(9)).in_mount(tag);
+    let bytes = inner().to_ww_bytes_owned().expect("a kind serializes");
+    let kind = RequestKind::from_ww_bytes(&bytes).expect("written above");
+    assert_eq!(ask(&mut forwarder, 1, 4, kind), MountAnswer::Changed);
     assert!(forwarder.links.is_empty(), "nothing was sent");
     assert_eq!(commit(&mut forwarder, 2, 1), MountAnswer::Forwarded);
-    // one that names no load goes on as before
-    forward(&mut forwarder, 3, 4, RequestKind::Commit);
+    // the load of a slot further in is for that slot to check
+    let both = inner().in_load(LoadCount(1)).to_ww_bytes_owned();
+    let both = both.expect("a kind serializes");
+    let kind = RequestKind::from_ww_bytes(&both).expect("written above");
+    forward(&mut forwarder, 3, 4, kind);
     let mut waits = forwarder.links[&HUB[..]].link.waits();
-    for seq in [2, 3] {
+    for (seq, kind) in [(2, RequestKindOwned::Commit), (3, inner())] {
         let sent = Request::from_ww_bytes(waits.next().expect("sent on")).expect("a request");
         assert_eq!(sent.seq.0, seq);
-        assert!(matches!(sent.kind, RequestKind::Commit), "{:?}", sent.kind);
+        let sent = sent.kind.make_owned().expect("decodes");
+        assert_eq!(sent.to_ww_bytes_owned(), kind.to_ww_bytes_owned());
     }
 }
 

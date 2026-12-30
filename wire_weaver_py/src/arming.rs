@@ -2,12 +2,13 @@
 //! [Arming](wire_weaver_client::ww_arming::Arming).
 
 use crate::locked::Locked;
-use crate::{ArmingLost, Conn, WireWeaverError, client_err, ended};
+use crate::{ArmingLost, Conn, WireWeaverError, client_err};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::PyTuple;
 use std::sync::{Arc, Mutex};
 use wire_weaver_client::ww_arming::{End, Ended};
+use wire_weaver_client::ww_client_server::ErrorKindOwned;
 use wire_weaver_client::ww_si::Millis;
 use wire_weaver_client::{ArmingLoss, DynResource, Error};
 
@@ -56,15 +57,21 @@ pub(crate) fn refuse_hold(py: Python<'_>, res: &DynResource, conn: &Conn) -> PyR
     if res.arming().is_none() {
         return Ok(());
     }
+    let armed = || {
+        WireWeaverError::new_err(format!(
+            "'{}' is armed through the trait Arming, it takes no hold: use arm(who)",
+            name(res)
+        ))
+    };
     let cmd = conn.client.cmd();
     let described = res.prepare_hold(cmd, "").map_err(client_err)?.describe();
     match py.detach(|| described.blocking_send()) {
         Ok(description) if description.terms.is_some() => Ok(()),
-        Err(e) if matches!(e, Error::Timeout) || ended::is_link_gone(&e) => Err(client_err(e)),
-        _ => Err(WireWeaverError::new_err(format!(
-            "'{}' is armed through the trait Arming, it takes no hold: use arm(who)",
-            name(res)
-        ))),
+        Ok(_) => Err(armed()),
+        Err(Error::RemoteError(e)) if matches!(e.kind, ErrorKindOwned::OperationNotSupported) => {
+            Err(armed())
+        }
+        Err(e) => Err(client_err(e)),
     }
 }
 

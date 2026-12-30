@@ -77,6 +77,9 @@ pub struct Forwarder<C: Connect, K: Clock> {
     links: BTreeMap<Vec<u32>, FrontLink<C>>,
     /// Errors this side answers with itself, sent in the next [poll](Self::poll).
     answers: VecDeque<(u32, Route, u32, ErrorKind<'static>)>,
+    /// Paths (the front's) of streams and trait levels whose backend is gone, sent a `Close` in the next
+    /// [poll](Self::poll).
+    closes: Vec<Vec<u32>>,
     /// Requests and events are rewritten here.
     buf: GrowBuffer,
 }
@@ -209,6 +212,7 @@ impl<C: Connect, K: Clock> Forwarder<C, K> {
                 .and_then(|version| version.model_wire),
             links: BTreeMap::new(),
             answers: VecDeque::new(),
+            closes: Vec::new(),
             buf: GrowBuffer::new(connection.message_len_max),
         }
     }
@@ -349,7 +353,11 @@ impl<C: Connect, K: Clock> Forwarder<C, K> {
     /// Completes when there is something to send: a backend's event or link change, a change of the mount table,
     /// an answer of this side's own. Cancel-safe.
     pub async fn wait(&mut self) {
-        if !self.answers.is_empty() || !self.changes.is_empty() || self.lagged {
+        if !self.answers.is_empty()
+            || !self.closes.is_empty()
+            || !self.changes.is_empty()
+            || self.lagged
+        {
             return;
         }
         let ready: Vec<_> = self
@@ -409,17 +417,18 @@ impl<C: Connect, K: Clock> Forwarder<C, K> {
             .map(|(key, _)| key.clone())
             .collect();
         for key in stale {
-            if let Some(front) = self.links.remove(&key) {
-                self.gone(front, out).await;
-            }
+            self.drop_link(&key);
         }
+        // before anything of a new link to the same slot
+        self.send_closes(out).await;
         let keys: Vec<Vec<u32>> = self.links.keys().cloned().collect();
         for key in keys {
             let front = self.links.get_mut(&key).expect("keys of the map");
             let down = pass_on(front, now, out, &mut self.buf, &mut self.answers).await;
             if down {
                 let front = self.links.remove(&key).expect("keys of the map");
-                self.gone(front, out).await;
+                self.gone(front);
+                self.send_closes(out).await;
             } else {
                 front.link.flush().await;
             }
@@ -446,21 +455,13 @@ impl<C: Connect, K: Clock> Forwarder<C, K> {
 
     fn drop_link(&mut self, key: &[u32]) {
         if let Some(front) = self.links.remove(key) {
-            // answered in the next poll: the requests it had are gone with it
-            for (seq, route) in front.in_flight {
-                self.answers.push_back((
-                    seq,
-                    route,
-                    err_seq::MOUNT_BACKEND_GONE,
-                    ErrorKind::Unavailable,
-                ));
-            }
+            self.gone(front);
         }
     }
 
     /// `front`'s backend is gone: what it didn't answer is answered `Unavailable`, its streams and observed levels
-    /// are closed.
-    async fn gone(&mut self, front: FrontLink<C>, out: &mut EventWriter<'_, impl MessageSink>) {
+    /// are closed, all in the next [poll](Self::poll).
+    fn gone(&mut self, front: FrontLink<C>) {
         for (seq, route) in front.in_flight {
             self.answers.push_back((
                 seq,
@@ -469,7 +470,12 @@ impl<C: Connect, K: Clock> Forwarder<C, K> {
                 ErrorKind::Unavailable,
             ));
         }
-        for path in front.opened.into_closes() {
+        self.closes.extend(front.opened.into_closes());
+    }
+
+    /// Tell the client that the streams and levels of backends that are gone ended.
+    async fn send_closes(&mut self, out: &mut EventWriter<'_, impl MessageSink>) {
+        for path in std::mem::take(&mut self.closes) {
             let path: Vec<ResourceIndex> = path
                 .iter()
                 .map(|id| ResourceIndex::new(wire_weaver::shrink_wrap::UNib32(*id)))

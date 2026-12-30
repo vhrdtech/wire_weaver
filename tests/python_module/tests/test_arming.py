@@ -4,6 +4,7 @@ how fast the PC is; a test that loses a level asks for a short time and waits un
 import gc
 import os
 import signal
+import subprocess
 import sys
 import threading
 
@@ -150,6 +151,20 @@ def test_the_arming_keeps_its_connection(arming_server):
     gc.collect()
     armed.ping()
     armed.disarm()
+
+
+def test_a_trait_the_bundle_only_names_is_armed(arming_server, tmp_path):
+    """With no snapshot of `ww_arming` to be had, the client knows the trait by its name only."""
+    script = """
+import sys, wire_weaver as ww
+dev = ww.connect(local_socket=sys.argv[1], timeout=20.0)
+assert "state" not in dir(dev.motor.arming), "the trait was found after all: this test proves nothing"
+with dev.motor.arm("bench") as armed:
+    armed.ping()
+"""
+    nothing = {name: str(tmp_path) for name in ("HOME", "CARGO_HOME", "WIRE_WEAVER_HOME")}
+    env = os.environ | nothing | {"WW_OFFLINE": "1"}
+    subprocess.run([sys.executable, "-c", script, str(arming_server.socket)], cwd=tmp_path, env=env, check=True)
 
 
 def test_a_level_that_is_armed_takes_no_hold(rig):

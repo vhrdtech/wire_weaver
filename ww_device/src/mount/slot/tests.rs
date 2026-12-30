@@ -343,12 +343,12 @@ fn send(
     let mount = MountRequest {
         request: &request,
         path: &path[API.len()..],
-        api: None,
+        api: slot.api_tag(),
     };
     let mut cx = Context::new(seq, (), &mut *out);
     match slot.forward_blocking(&mut cx, &mount) {
         MountAnswer::Unavailable => Answer::Unavailable,
-        MountAnswer::Changed => panic!("the slot checks no API"),
+        MountAnswer::Changed => panic!("the request names the API loaded"),
         MountAnswer::Forwarded => Answer::Forwarded,
         // the parent sends it as the request's reply, after the events
         MountAnswer::Replied(reply) => {
@@ -1145,6 +1145,18 @@ fn more_slots_than_room_panics() {
     traits.slot(&API, &slot).slot(&API, &slot);
 }
 
+/// `kind` reads a property of the mounted `api`.
+fn assert_is_read_for(kind: &RequestKind<'_>, api: ApiTag) {
+    let RequestKind::Extended { op } = kind else {
+        panic!("{kind:?}");
+    };
+    let Ok(ExtendedKind::InMount { api: named, kind }) = op.read() else {
+        panic!("{op:?}");
+    };
+    assert!(named == api);
+    assert!(matches!(kind.read(), Ok(RequestKind::Read)));
+}
+
 #[test]
 fn request_goes_on_at_the_slots_path() {
     let slot = with_model(model_with_player());
@@ -1171,6 +1183,26 @@ fn request_goes_on_at_the_slots_path() {
     };
     let path: Vec<u32> = path.iter().map(|id| id.unwrap().get().0).collect();
     assert_eq!(path, [3, 1, 2, 4]);
+    assert_is_read_for(&back.kind, slot.api_tag().unwrap());
+
+    // the tag goes inside of a time
+    let timed = Request {
+        kind: RequestKind::At {
+            t: ww_client_server::timed::AT_ONCE,
+            kind: RefBox::new(&RequestKind::Read),
+        },
+        path_kind: player(3, &from),
+        ..request
+    };
+    let timed = timed.to_ww_bytes(&mut buf).unwrap().to_vec();
+    let rewritten = traits
+        .request_into_mount(&timed, |_| false, &mut out)
+        .expect("into the slot");
+    let back = Request::from_ww_bytes(rewritten).unwrap();
+    let RequestKind::At { kind, .. } = back.kind else {
+        panic!("{:?}", back.kind);
+    };
+    assert_is_read_for(&kind.read().unwrap(), slot.api_tag().unwrap());
     assert!(
         traits
             .request_into_mount(&[0xff], |_| false, &mut out)

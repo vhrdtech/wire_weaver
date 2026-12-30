@@ -6,15 +6,16 @@ use core::ptr::addr_of_mut;
 use shrink_wrap::prelude::{DeserializeShrinkWrap, ShrinkWrapError};
 use shrink_wrap::ref_box::RefBox;
 use shrink_wrap::{BufReader, RefVec, UVlq32Backfill};
-use wire_weaver::ww_api::mount::MountPresence;
+use wire_weaver::ww_api::mount::{MountPresence, units::Load};
 use wire_weaver::ww_version::{ApiHash, ApiHashPair, FullVersion, Version, WireVersion};
 use wire_weaver::{
     BlockingEventOut, ConnectionId, Context, EventBuffer, EventOut, Priority, Route,
 };
 use ww_client_server::mount::{
-    MountAnswer, MountPrefix, MountRequest, PathArray, PathStore, RewriteError, request_at,
+    ApiTag, MountAnswer, MountPrefix, MountRequest, PathArray, PathStore, RewriteError, request_at,
 };
 use ww_client_server::observe::ObserveRequest;
+use ww_client_server::ww_si::Seq;
 use ww_client_server::{
     Error, ErrorKind, PathKind, Request, RequestKind, ResourceIndex, StreamSideband, err_seq,
 };
@@ -49,11 +50,11 @@ pub enum LoadError {
     Model,
     /// The crate name, pre-release and build metadata of the model are past [IDENTITY_TEXT_MAX] bytes together.
     NameTooLong,
-    /// The model has more traits a global path can reach than [MODULE_TRAITS_MAX], or their paths take more than
-    /// [MODULE_TRAIT_IDS_MAX] ids together.
+    /// The model has more traits a global path can reach than [MODULE_TRAITS_MAX](super::MODULE_TRAITS_MAX), or their
+    /// paths take more than [MODULE_TRAIT_IDS_MAX](super::MODULE_TRAIT_IDS_MAX) ids together.
     TooManyTraits,
     /// The model has more trait items than `ww_self::TRAIT_WALK_ITEMS_MAX`, or a trait deeper than
-    /// [MODULE_TRAIT_DEPTH_MAX] levels.
+    /// [MODULE_TRAIT_DEPTH_MAX](super::MODULE_TRAIT_DEPTH_MAX) levels.
     TraitsTooDeep,
 }
 
@@ -75,6 +76,10 @@ pub struct ModuleCounters {
     pub lost_answers: u32,
     /// Times the module failed and was unloaded.
     pub faults: u32,
+    /// Requests built for another API than the loaded module's, or that don't say for which, and commits of values
+    /// written before the module was loaded: the module never sees them (SRV-129). Answered `MountChanged`, or not at
+    /// all when they expect no answer.
+    pub stale: u32,
 }
 
 /// An answer of the slot's own.
@@ -176,6 +181,10 @@ pub struct ModuleSlot<M, const MSG: usize, const OUT: usize> {
     module: Option<M>,
     /// The hash of the loaded module's model.
     hash: [u8; SIGNATURE_LEN],
+    /// The loads so far, for the presence: a client sees by it that a module with the same API is a new one.
+    loads: Seq<Load, u8>,
+    /// A write reached the module since its load: only then can a commit have something to apply.
+    is_written: bool,
     /// The loaded module's API, read from its model at load: the model is never decoded again.
     identity: Identity,
     /// The loaded module's traits for global paths, read from its model at load.
@@ -228,6 +237,8 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
             let ModuleSlot {
                 module: _,
                 hash: _,
+                loads: _,
+                is_written: _,
                 identity: _,
                 traits: _,
                 prefix: _,
@@ -262,6 +273,8 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
             addr_of_mut!((*at).hash)
                 .cast::<u8>()
                 .write_bytes(0, SIGNATURE_LEN);
+            addr_of_mut!((*at).loads).write(Seq::new(0));
+            addr_of_mut!((*at).is_written).write(false);
             addr_of_mut!((*at).identity).write(Identity::EMPTY);
             addr_of_mut!((*at).traits).write(TraitTable::EMPTY);
             addr_of_mut!((*at).prefix).write(None);
@@ -311,6 +324,8 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
         ModuleSlot {
             module: None,
             hash: [0; SIGNATURE_LEN],
+            loads: Seq::new(0),
+            is_written: false,
             identity: Identity::EMPTY,
             traits: TraitTable::EMPTY,
             prefix: None,
@@ -342,13 +357,15 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
                 refused: 0,
                 lost_answers: 0,
                 faults: 0,
+                stale: 0,
             },
         }
     }
 
     /// Load `module`, in place of the one loaded before, which is returned: its requests are answered `Unavailable`
     /// and its streams and observed levels closed, as by [unload](Self::unload). The slot's `presence` turns `Up`
-    /// with the module's API and the hash of its model, so a client relearns this slot's API when it differs.
+    /// with the module's API and the hash of its model, so a client relearns this slot's API when it differs, and its
+    /// load counter moves. A request on its way that was built for another API is answered `MountChanged` from then on.
     ///
     /// # Errors
     ///
@@ -366,6 +383,8 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
         let hash = api_hash(module.model());
         let old = self.unload();
         self.hash = hash;
+        self.loads = self.loads.next();
+        self.is_written = false;
         self.identity = identity;
         self.traits = traits;
         self.module = Some(module);
@@ -480,17 +499,37 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
         };
         MountPresence::Up {
             api,
-            hash: ApiHashPair {
-                no_docs: ApiHash {
-                    hash: RefVec::Slice { slice: &self.hash },
-                },
-                with_docs: ApiHash {
-                    hash: RefVec::Slice { slice: &[] },
-                },
-            },
+            hash: self.api_hash(),
             wire,
-            // TODO(SRV-129): the slot counts its loads once it checks the API of its requests
-            load: None,
+            load: Some(self.loads),
+        }
+    }
+
+    /// The hash of the loaded module's model, as the presence names it.
+    fn api_hash(&self) -> ApiHashPair<'_> {
+        ApiHashPair {
+            no_docs: ApiHash {
+                hash: RefVec::Slice { slice: &self.hash },
+            },
+            with_docs: ApiHash {
+                hash: RefVec::Slice { slice: &[] },
+            },
+        }
+    }
+
+    /// The tag of the loaded module's API, which requests into the slot carry.
+    pub(super) fn api_tag(&self) -> Option<ApiTag> {
+        ApiTag::of(&self.api_hash())
+    }
+
+    /// Whether `request` was built for the loaded module (SRV-129). One that doesn't say is not, but for an
+    /// `Introspect` of the slot's `api`: it asks what the API is.
+    fn is_for_this_api(&self, request: &MountRequest<'_, '_>) -> bool {
+        match request.api {
+            Some(api) => self.api_tag() == Some(api),
+            None => {
+                request.path.is_empty() && matches!(request.request.kind, RequestKind::Introspect)
+            }
         }
     }
 
@@ -631,6 +670,17 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
             return MountAnswer::Unavailable;
         }
         let seq = request.request.seq.0;
+        // in a slot of the module's own API a request may name that API: what it does there counts
+        let kind = request.request.kind.innermost().ok();
+        // what was staged before the load is gone with the module before: the commit would apply nothing
+        let is_lost_commit = matches!(kind, Some(RequestKind::Commit)) && !self.is_written;
+        if is_lost_commit || !self.is_for_this_api(request) {
+            self.counters.stale = self.counters.stale.saturating_add(1);
+            return match seq {
+                0 => MountAnswer::Forwarded,
+                _ => MountAnswer::Changed,
+            };
+        }
         let route = Route::reply(Priority::from(request.request.priority), connection);
         match request.prefix_in(PathArray::new()) {
             Ok(Some(prefix)) => self.prefix = Some(prefix),
@@ -641,9 +691,7 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
         // the module's answer can't reach the wrong one
         let is_busy = seq != 0
             && (self.in_flight_len >= IN_FLIGHT_MAX || self.in_flight_route(seq).is_some());
-        // what the slot can't remember it could never close
-        // in a slot of the module's own API a request may name that API; one whose wrappers don't open opens nothing
-        let kind = request.request.kind.innermost().ok();
+        // what the slot can't remember it could never close; a request whose wrappers don't open opens nothing
         let opens = kind.as_ref().and_then(opens);
         if is_busy || (opens == Some(true) && !self.can_track(request.path)) {
             self.refuse(seq, route, Refusal::Overloaded);
@@ -668,6 +716,7 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
         if let Some(opens) = opens {
             self.track(request.request, request.path, opens);
         }
+        self.is_written |= matches!(kind, Some(RequestKind::Write { .. }));
         self.reply_seq = seq;
         if let Err(ModuleError::ReplyTooLong) = self.call_module(range)
             && self.take_in_flight(seq).is_some()
@@ -1088,7 +1137,6 @@ fn fill(store: &mut PathArray<PATH_IDS_MAX>, path: &[ResourceIndex]) -> Result<(
     Ok(())
 }
 
-/// The crate, version and wire version of a model's root; `None` when it isn't a model.
 /// The crate, version and wire version of a module's model, copied out of it.
 #[derive(Clone, Copy)]
 struct Identity {
@@ -1167,6 +1215,7 @@ impl Identity {
     }
 }
 
+/// The crate, version and wire version of a model's root; `None` when it isn't a model.
 fn root_identity<'m>(
     bundle: &ww_self::ApiBundle<'m>,
 ) -> Option<(FullVersion<'m>, Option<WireVersion>)> {

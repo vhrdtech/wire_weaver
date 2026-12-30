@@ -6,7 +6,7 @@ use wire_weaver::shrink_wrap::tail_bytes::TailBytes;
 use wire_weaver::shrink_wrap::{RefVec, UNib32, UVlq32Backfill};
 use wire_weaver::ww_api::mount::MountPresence;
 use wire_weaver::{BlockingEventOut, Context, Priority, Route, SendError};
-use ww_client_server::mount::{MountAnswer, MountRequest};
+use ww_client_server::mount::{ApiTag, MountAnswer, MountRequest};
 use ww_client_server::{
     ErrorKind, Event, EventKind, PathKind, Request, RequestKind, ResourceIndex, resource_path,
 };
@@ -69,12 +69,32 @@ enum Answer {
     Error(&'static str),
 }
 
+/// The tag of the API in the slot.
+fn api_of<M: Module>(slot: &ModuleSlot<M, MSG, OUT>) -> Option<ApiTag> {
+    match slot.presence() {
+        MountPresence::Up { hash, .. } => ApiTag::of(&hash),
+        _ => None,
+    }
+}
+
+/// A call built for the API in the slot.
 fn call<M: Module>(
     slot: &mut ModuleSlot<M, MSG, OUT>,
     seq: u32,
     method: u32,
     a: u32,
     b: u32,
+) -> Answer {
+    let api = api_of(slot);
+    call_built_for(slot, api, seq, method, [a, b])
+}
+
+fn call_built_for<M: Module>(
+    slot: &mut ModuleSlot<M, MSG, OUT>,
+    api: Option<ApiTag>,
+    seq: u32,
+    method: u32,
+    [a, b]: [u32; 2],
 ) -> Answer {
     let mut args = [0u8; 32];
     let args = TwoArgs { a, b }.to_ww_bytes(&mut args).unwrap();
@@ -94,7 +114,7 @@ fn call<M: Module>(
     let mount = MountRequest {
         request: &request,
         path: &path[API.len()..],
-        api: None,
+        api,
     };
     let mut out = Collect::default();
     let mut cx = Context::new(seq, (), &mut out);
@@ -147,6 +167,8 @@ fn calls_reload_and_trap<M: Module>(load: fn(&'static [u8]) -> M) {
     assert_eq!(call(&mut slot, 1, ADD, 2, 3), Answer::Value(5));
     assert_eq!(call(&mut slot, 2, ADD, u32::MAX, 2), Answer::Value(1));
     assert_eq!(call(&mut slot, 3, MUL, 2, 3), Answer::Error("bad path"));
+    let old = api_of(&slot);
+    assert!(old.is_some());
 
     assert!(slot.load(load(CALC_EVOLVED)).is_ok());
     assert!(slot.take_changed());
@@ -155,6 +177,11 @@ fn calls_reload_and_trap<M: Module>(load: fn(&'static [u8]) -> M) {
         Some("wasm_module_api_evolved")
     );
     assert_eq!(call(&mut slot, 4, MUL, 6, 7), Answer::Value(42));
+    for api in [old, None] {
+        let answer = call_built_for(&mut slot, api, 4, ADD, [2, 3]);
+        assert_eq!(answer, Answer::Error("changed"));
+    }
+    assert_eq!(slot.counters().stale, 2);
 
     assert_eq!(call(&mut slot, 5, TRAP, 0, 0), Answer::Error("unavailable"));
     assert!(!slot.is_loaded(), "a trap unloads the module");

@@ -37,6 +37,9 @@ framer-keyed = []
 # requests at a shared time (API-66): qemu-staged needs them, qemu-flash-staged-link is weighed with and without; the
 # flash and dispatch budgets build without them, as a firmware with no shared clock does
 timed = ["ww_device/timed"]
+# a mount slot (SRV-81): qemu-mount-module and qemu-mount-prefix; every other bin builds without, as a firmware with no
+# slot does
+mounts = ["ww_device/mounts"]
 # holds on trait levels (SRV-118): qemu-flash-holds is weighed without the feature, with it and no declaration, and with
 # levels that can be held; `holds-five` has five levels instead of one,
 # `holds-no-values` no room for the holder's own values
@@ -288,6 +291,7 @@ bench = false
 [[bin]]
 name = "qemu-mount-module"
 path = "src/bin/mount_module.rs"
+required-features = ["mounts"]
 test = false
 doctest = false
 bench = false

@@ -1,5 +1,6 @@
 //! The modules a test loads into the TV's hub slot.
 
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 
 use crate::rig::RigModule;
@@ -357,6 +358,37 @@ pub enum Loaded {
     Model(Box<ModelModule<SettingsTable>>),
     Registry(Box<ww_registry::FrozenModule>),
     Rig(RigModule),
+    Counted(Box<Counted>),
+}
+
+/// A module, and how many requests reached it.
+pub struct Counted {
+    pub module: Loaded,
+    pub requests: Arc<AtomicU32>,
+}
+
+impl Module for Counted {
+    fn model(&self) -> &[u8] {
+        self.module.model()
+    }
+
+    fn process<'r>(
+        &mut self,
+        request: &[u8],
+        events: &mut Outbox<'_>,
+        reply: &'r mut [u8],
+    ) -> Result<&'r [u8], ModuleError> {
+        self.requests.fetch_add(1, Ordering::SeqCst);
+        self.module.process(request, events, reply)
+    }
+
+    fn poll(&mut self, events: &mut Outbox<'_>) -> Result<(), ModuleError> {
+        self.module.poll(events)
+    }
+
+    fn unsent(&mut self) {
+        self.module.unsent();
+    }
 }
 
 impl Module for Loaded {
@@ -368,6 +400,7 @@ impl Module for Loaded {
             Loaded::Model(m) => m.model(),
             Loaded::Registry(m) => Module::model(&**m),
             Loaded::Rig(m) => m.model(),
+            Loaded::Counted(m) => m.model(),
         }
     }
 
@@ -384,6 +417,7 @@ impl Module for Loaded {
             Loaded::Model(m) => m.process(request, events, reply),
             Loaded::Registry(m) => m.process(request, events, reply),
             Loaded::Rig(m) => m.process(request, events, reply),
+            Loaded::Counted(m) => m.process(request, events, reply),
         }
     }
 
@@ -395,6 +429,7 @@ impl Module for Loaded {
             Loaded::Model(m) => m.poll(events),
             Loaded::Registry(m) => m.poll(events),
             Loaded::Rig(m) => m.poll(events),
+            Loaded::Counted(m) => m.poll(events),
         }
     }
 
@@ -406,6 +441,7 @@ impl Module for Loaded {
             Loaded::Model(m) => m.unsent(),
             Loaded::Registry(m) => m.unsent(),
             Loaded::Rig(m) => m.unsent(),
+            Loaded::Counted(m) => m.unsent(),
         }
     }
 }

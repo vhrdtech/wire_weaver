@@ -157,7 +157,7 @@ impl TestProcessEventsAsync for Tv {
 }
 
 /// The TV, its hub slot empty, `ext` with the one empty slot 0.
-fn tv(control: Arc<Mutex<Control>>) -> Tv {
+pub(crate) fn tv(control: Arc<Mutex<Control>>) -> Tv {
     Tv {
         hub: Box::new(ModuleSlot::new()),
         control,
@@ -175,6 +175,54 @@ pub fn start_ipc(socket: &std::path::Path, control: Arc<Mutex<Control>>) -> Test
         mounts_api::TV_FULL_GID,
         mounts_api::TV_WIRE_VERSION,
         tests_common::api!(api_impl),
+    )
+}
+
+/// The TV behind the traits of `ww_device::Server`, for the tests that build their device's link themselves.
+pub struct Served(pub Tv);
+
+impl Served {
+    /// The TV's turn between two requests.
+    pub async fn turn(&mut self, out: &mut impl EventOut) {
+        TestProcessEventsAsync::poll(&mut self.0, out, 0).await;
+    }
+}
+
+impl wire_weaver::WireWeaverAsyncApiBackend for Served {
+    type Medium = ();
+    type Lock = wire_weaver::CriticalSectionRawMutex;
+
+    async fn process_bytes<'a>(
+        &mut self,
+        origin: &wire_weaver::CallContext,
+        out: &mut wire_weaver::EventQueue<'_, Self::Lock>,
+        medium: (),
+        data: &[u8],
+        scratch: &'a mut [u8],
+    ) -> Result<&'a [u8], ShrinkWrapError> {
+        self.0
+            .process_request_from(origin, data, scratch, out, medium)
+            .await
+    }
+
+    fn version(&self) -> FullVersion<'_> {
+        mounts_api::TV_FULL_GID
+    }
+}
+
+/// The TV on the in-process UDP link at `path`, its datagrams from the host through `impair`.
+pub fn start_udp(
+    path: &str,
+    control: Arc<Mutex<Control>>,
+    impair: tests_common::Impair,
+) -> TestDevice {
+    tests_common::start_device_async_udp(
+        path,
+        tv(control),
+        mounts_api::TV_FULL_GID,
+        mounts_api::TV_WIRE_VERSION,
+        tests_common::api!(api_impl),
+        impair,
     )
 }
 

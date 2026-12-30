@@ -28,7 +28,7 @@ tracing-subscriber.workspace = true
 wire_weaver.workspace = true
 wire_weaver_client = { workspace = true, features = ["in_process", "rtt", "uart"] }
 ww_client_server.workspace = true
-ww_device = { workspace = true, features = ["udp"] }
+ww_device = { workspace = true, features = ["mounts", "udp"] }
 ww_link.workspace = true
 ww_quantity.workspace = true
 ww_registry = { workspace = true, features = ["live", "std"] }

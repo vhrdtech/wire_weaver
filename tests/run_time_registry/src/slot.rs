@@ -6,7 +6,8 @@ use wire_weaver::shrink_wrap::option_any_vec::OptionAnyVec;
 use wire_weaver::shrink_wrap::ref_box::RefBox;
 use wire_weaver::shrink_wrap::series::Series;
 use wire_weaver::shrink_wrap::tail_bytes::TailBytes;
-use ww_client_server::mount::{MountAnswer, MountRequest};
+use wire_weaver::ww_api::mount::MountPresence;
+use ww_client_server::mount::{ApiTag, MountAnswer, MountRequest};
 use ww_client_server::observe::{ObserveEntry, ObserveRequest};
 use ww_client_server::{
     Event, EventKind, PathKind, Priority, Request, RequestKind, ResourceIndex, resource_path,
@@ -59,10 +60,14 @@ impl Front {
             path_kind: PathKind::absolute(&path),
             kind,
         };
+        let MountPresence::Up { hash, .. } = self.slot.presence() else {
+            panic!("nothing is loaded");
+        };
+        let api = ApiTag::of(&hash).expect("a whole hash");
         let request = MountRequest {
             request: &request,
             path: &path[API.len()..],
-            api: None,
+            api: Some(api),
         };
         let mut cx = Context::new(1, (), &mut self.link);
         let MountAnswer::Replied(reply) = self.slot.forward_blocking(&mut cx, &request) else {

@@ -18,6 +18,8 @@
 //!
 //! On a host, feature `model` adds `ModelModule`: a module serving an API built at run time as a `ww_self` model,
 //! its properties' values in a table of the host's (SRV-92).
+//!
+//! [EventOut]: wire_weaver::EventOut
 
 use shrink_wrap::prelude::ShrinkWrapError;
 use wire_weaver::{
@@ -26,16 +28,20 @@ use wire_weaver::{
 };
 
 pub mod flat;
+#[cfg(feature = "mounts")]
 mod global_paths;
 #[cfg(feature = "model")]
 mod model;
+#[cfg(feature = "mounts")]
 mod slot;
 pub use flat::INTROSPECT_CHUNK_MAX;
+#[cfg(feature = "mounts")]
 pub use global_paths::{
     MODULE_TRAIT_DEPTH_MAX, MODULE_TRAIT_IDS_MAX, MODULE_TRAITS_MAX, ModuleTraits,
 };
 #[cfg(feature = "model")]
 pub use model::{ModelError, ModelModule, PropertyRefusal, PropertyTable};
+#[cfg(feature = "mounts")]
 pub use slot::{
     CLOSABLE_MAX, Forwarding, IDENTITY_TEXT_MAX, LoadError, ModuleCounters, ModuleSlot,
     PATH_IDS_MAX,
@@ -139,6 +145,7 @@ pub struct Outbox<'b> {
 }
 
 impl<'b> Outbox<'b> {
+    #[cfg(feature = "mounts")]
     fn new(buf: &'b mut [u8]) -> Self {
         Outbox {
             buf,
@@ -149,6 +156,7 @@ impl<'b> Outbox<'b> {
     }
 
     /// For a slot that passes on events of `len_max` bytes at most.
+    #[cfg(feature = "mounts")]
     fn limited_to(mut self, len_max: usize) -> Self {
         self.len_max = len_max;
         self

@@ -7,8 +7,9 @@ use std::cell::Cell;
 use wire_weaver::shrink_wrap::prelude::*;
 use wire_weaver::shrink_wrap::tail_bytes::TailBytes;
 use wire_weaver::shrink_wrap::{RefVec, UNib32, UVlq32Backfill};
+use wire_weaver::ww_api::mount::MountPresence;
 use wire_weaver::{BlockingEventOut, Context, Priority, Route, SendError};
-use ww_client_server::mount::{MountAnswer, MountRequest};
+use ww_client_server::mount::{ApiTag, MountAnswer, MountRequest};
 use ww_client_server::{PathKind, Request, RequestKind, ResourceIndex, resource_path};
 use ww_device::mount::{Module, ModuleSlot};
 use ww_wasm::wasefire::WasefireModule;
@@ -79,6 +80,10 @@ struct TwoArgs {
 fn allocations_per_call<M: Module>(module: M, calls: u32) -> Vec<usize> {
     let mut slot = Box::new(ModuleSlot::<M, MSG, OUT>::new());
     assert!(slot.load(module).is_ok());
+    let MountPresence::Up { hash, .. } = slot.presence() else {
+        panic!("nothing is loaded");
+    };
+    let api = ApiTag::of(&hash).expect("a whole hash");
     let mut path = API.to_vec();
     path.push(ResourceIndex::new(UNib32(ADD)));
     let mut counts = vec![];
@@ -99,7 +104,7 @@ fn allocations_per_call<M: Module>(module: M, calls: u32) -> Vec<usize> {
         let mount = MountRequest {
             request: &request,
             path: &path[API.len()..],
-            api: None,
+            api: Some(api),
         };
         let mut out = Discard;
         let mut cx = Context::new(seq, (), &mut out);

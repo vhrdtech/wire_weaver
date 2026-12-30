@@ -26,18 +26,22 @@ mounts_api.workspace = true
 # the API of the `rig` module, whose motor programs arm (SRV-122)
 python_arming_api.workspace = true
 tests_common = { workspace = true, features = ["local_socket"] }
-tokio = { workspace = true, features = ["sync", "rt-multi-thread", "rt", "macros"] }
+tokio = { workspace = true, features = ["sync", "rt-multi-thread", "rt", "macros", "time"] }
 tracing-subscriber.workspace = true
 wire_weaver.workspace = true
-wire_weaver_client = { workspace = true, features = ["in_process"] }
+wire_weaver_client = { workspace = true, features = ["can", "in_process"] }
 ww_arming = { workspace = true, features = ["std"] }
 ww_client_server.workspace = true
-ww_device = { workspace = true, features = ["model"] }
+ww_device = { workspace = true, features = ["model", "mounts", "redundant", "timed", "waiting"] }
 ww_keyed = { workspace = true, features = ["std"] }
 ww_registry = { workspace = true, features = ["live", "std"] }
 ww_self = { workspace = true, features = ["std"] }
 ww_si = { workspace = true, features = ["std"] }
 ww_stream.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
+ww_can_sim = { workspace = true, features = ["ww_device"] }
 
 [lints]
 workspace = true

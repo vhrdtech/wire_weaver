@@ -1,0 +1,319 @@
+//! Requests that wait in the device while its module is replaced (SRV-129): for their time, and for their turn.
+
+use std::cell::{Cell, RefCell};
+use std::collections::VecDeque;
+use std::pin::pin;
+use std::rc::Rc;
+use std::sync::atomic::Ordering;
+use std::task::{Context, Poll, Waker};
+use std::time::Duration;
+
+use wire_weaver::prelude::*;
+use ww_client_server::timed::{AtQueue, SharedTime};
+use ww_client_server::{EventKindOwned, EventOwned, PathKindOwned, RequestKindOwned, RequestOwned};
+use ww_device::timed::Timed;
+use ww_device::waiting::{RequestQueue, Waiting};
+use ww_device::ww_link::can::CanNodeId;
+use ww_device::ww_link::{Hello, Kind, LinkSetup, Message, Role};
+use ww_device::{Clock, Instant, LinkConfig, LinkEvent, MessageRx, MessageTx, Server};
+use ww_si::origins::UnixMicros;
+
+use super::reload::{Answer, LEVEL, cell, is_changed, is_written, supply, tag_of, write};
+use super::{API, HUB, path};
+use crate::modules::Loaded;
+use crate::tv::{MSG, Served, api_impl, tv};
+
+/// The shared time when the device's clock is at 0, in ms.
+const EPOCH_MS: u64 = 1_700_000_000_000;
+const HOST: CanNodeId = CanNodeId::new(1).unwrap();
+const TOKEN: u64 = 0x5EED;
+
+/// Whole messages between the host and the device.
+#[derive(Default)]
+struct Wire {
+    to_device: VecDeque<(u8, Vec<u8>)>,
+    to_host: Vec<(u8, Vec<u8>)>,
+}
+
+type SharedWire = Rc<RefCell<Wire>>;
+
+struct Rx {
+    wire: SharedWire,
+    current: Option<(u8, Vec<u8>)>,
+}
+
+impl MessageRx for Rx {
+    type Error = ();
+    type Key = CanNodeId;
+
+    async fn wait_message(&mut self) -> Result<(), ()> {
+        if self.current.is_none() {
+            self.current = self.wire.borrow_mut().to_device.pop_front();
+        }
+        if self.current.is_none() {
+            std::future::pending::<()>().await;
+        }
+        Ok(())
+    }
+
+    fn message(&self) -> Option<(CanNodeId, u8, &[u8])> {
+        let (kind, bytes) = self.current.as_ref()?;
+        Some((HOST, *kind, bytes))
+    }
+
+    fn consume(&mut self) {
+        self.current = None;
+    }
+
+    async fn wait_connected(&mut self) {}
+
+    fn reset(&mut self) {
+        self.current = None;
+    }
+
+    fn max_message_len(&self) -> usize {
+        MSG
+    }
+}
+
+struct Tx(SharedWire);
+
+impl MessageTx for Tx {
+    type Error = ();
+    type Key = CanNodeId;
+    type PeerState = ();
+
+    async fn write_message(&mut self, kind: u8, _: Priority, message: &[u8]) -> Result<(), ()> {
+        self.0.borrow_mut().to_host.push((kind, message.to_vec()));
+        Ok(())
+    }
+
+    async fn flush(&mut self) -> Result<(), ()> {
+        Ok(())
+    }
+
+    fn reset(&mut self) {}
+
+    fn switch_to(&mut self, _to: CanNodeId, _state: ()) {}
+}
+
+/// A clock the test moves.
+#[derive(Clone)]
+struct HandClock(Rc<Cell<u64>>);
+
+impl Clock for HandClock {
+    fn now(&self) -> Instant {
+        Instant::from_millis(self.0.get())
+    }
+
+    async fn wait_until(&self, at: Instant) {
+        let is_over = |_: &mut Context<'_>| match self.now() < at {
+            true => Poll::Pending,
+            false => Poll::Ready(()),
+        };
+        std::future::poll_fn(is_over).await;
+    }
+}
+
+fn poll<F: Future>(future: std::pin::Pin<&mut F>) -> Poll<F::Output> {
+    future.poll(&mut Context::from_waker(Waker::noop()))
+}
+
+fn leak<T>(value: T) -> &'static mut T {
+    Box::leak(Box::new(value))
+}
+
+type Shared = Box<dyn Fn() -> SharedTime>;
+type Queues = Waiting<'static, Timed<'static, Shared, 4, 256>, 8, 512>;
+
+/// A device that keeps requests for their time and serves the others by priority.
+struct Device {
+    server: Server<'static, Tx, Rx, HandClock, (), 1, Queues>,
+    wire: SharedWire,
+    clock: HandClock,
+    tv: Served,
+}
+
+impl Device {
+    fn connected() -> Self {
+        let (wire, clock) = (SharedWire::default(), HandClock(Rc::new(Cell::new(1000))));
+        let mut config = LinkConfig::new(
+            mounts_api::TV_FULL_GID,
+            mounts_api::TV_WIRE_VERSION,
+            api_impl::api_hash(),
+            api_impl::image_facts(),
+            ww_client_server::COMPACT_VERSION,
+        );
+        config.peer_timeout = Duration::from_secs(3000);
+        let rx = Rx {
+            wire: wire.clone(),
+            current: None,
+        };
+        let time = clock.clone();
+        let shared: Shared = Box::new(move || {
+            SharedTime::Locked(UnixMicros::from_raw((EPOCH_MS + time.0.get()) * 1000))
+        });
+        let (scratch, events) = (leak([0; MSG]), leak([0; MSG]));
+        let server = Server::new(config, Tx(wire.clone()), rx, clock.clone(), scratch, events)
+            .with_timed(leak(AtQueue::<4, 256>::new()), shared)
+            .with_waiting(leak(RequestQueue::<8, 512>::new()));
+        let mut device = Device {
+            server,
+            wire,
+            clock,
+            tv: Served(tv(Default::default())),
+        };
+        device.push(&Message::Hello(Hello::new(
+            Role::Host,
+            ww_client_server::GENERATION,
+            TOKEN,
+        )));
+        device.push(&Message::LinkSetup(LinkSetup {
+            host_user_version: mounts_api::TV_FULL_GID,
+            host_max_message_len: MSG as u32,
+            token: TOKEN,
+            client_meta: None,
+            host_user_wire: Some(mounts_api::TV_WIRE_VERSION),
+            host_model_wire: None,
+        }));
+        let mut is_up = false;
+        while let Some(event) = device.step() {
+            is_up |= event == Some(LinkEvent::Up);
+        }
+        assert!(is_up);
+        device
+    }
+
+    fn load(&mut self, module: Loaded) {
+        assert!(self.tv.0.hub.load(module).is_ok(), "the module loads");
+    }
+
+    fn push(&self, message: &Message<'_>) {
+        let mut buf = [0; MSG];
+        let (kind, payload) = message.encode(&mut buf).unwrap();
+        let message = (kind, payload.to_vec());
+        self.wire.borrow_mut().to_device.push_back(message);
+    }
+
+    fn send(&self, seq: u32, priority: Priority, kind: RequestKindOwned) {
+        let mut bytes = RequestOwned {
+            seq: UVlq32Backfill(0),
+            priority: priority.to_wire(),
+            context: None,
+            path_kind: PathKindOwned::Absolute {
+                path: path(&[HUB, API, LEVEL]),
+            },
+            kind,
+        }
+        .to_ww_bytes_owned()
+        .unwrap();
+        ww_client_server::Request::set_seq(&mut bytes, seq).unwrap();
+        let bytes = &bytes;
+        self.push(&Message::Data { channel: 0, bytes });
+    }
+
+    /// One turn of the server's loop, `None` when nothing is ready.
+    fn step(&mut self) -> Option<Option<LinkEvent>> {
+        let Poll::Ready(ready) = poll(pin!(self.server.wait())) else {
+            return None;
+        };
+        let Poll::Ready(event) = poll(pin!(self.server.handle(ready, &mut self.tv))) else {
+            panic!("this medium never waits");
+        };
+        Some(event.map(|event| event.event))
+    }
+
+    fn run(&mut self) {
+        while self.step().is_some() {}
+    }
+
+    /// The last answer to the request `seq`.
+    fn answer(&self, seq: u32) -> Answer {
+        let wire = self.wire.borrow();
+        let events = wire.to_host.iter().rev();
+        let mut events = events
+            .filter(|(kind, _)| *kind == Kind::Data2 as u8)
+            .map(|(_, bytes)| EventOwned::from_ww_bytes_owned(bytes).unwrap());
+        let event = events.find(|event| event.seq.0 == seq)?;
+        Some(event.result.map_err(|error| error.kind))
+    }
+}
+
+/// A write for the shared time in half a second is checked then, against the module that is loaded then.
+#[test]
+fn a_timed_request_is_checked_when_it_is_due() {
+    for is_same in [false, true] {
+        let mut device = Device::connected();
+        let (old, _) = supply("limit", cell(1));
+        let old_api = tag_of(&old);
+        device.load(old);
+        let at = RequestKindOwned::At {
+            t: UnixMicros::from_raw((EPOCH_MS + device.clock.0.get() + 500) * 1000),
+            kind: Box::new(write(500).in_mount(old_api)),
+        };
+        device.send(1, Priority::NORMAL, at);
+        device.run();
+        let answer = device.answer(1);
+        assert!(
+            matches!(answer, Some(Ok(EventKindOwned::Queued { .. }))),
+            "{answer:?}"
+        );
+
+        let value = cell(2);
+        let (module, requests) = supply(if is_same { "limit" } else { "power" }, value);
+        let read = RequestKindOwned::Read.in_mount(tag_of(&module));
+        device.load(module);
+        device.send(2, Priority::NORMAL, read);
+        device.run();
+        assert!(matches!(device.answer(2), Some(Ok(_))));
+        assert_eq!(requests.load(Ordering::SeqCst), 1);
+
+        device.clock.0.set(device.clock.0.get() + 500);
+        device.run();
+        let answer = device.answer(1);
+        if is_same {
+            assert!(is_written(&answer), "{answer:?}");
+            assert_eq!(value.get(), 500);
+        } else {
+            assert!(is_changed(&answer), "{answer:?}");
+            assert_eq!((requests.load(Ordering::SeqCst), value.get()), (1, 2));
+        }
+    }
+}
+
+/// The device took an old write in and keeps it for its turn, which comes after the reload and after a newer, more
+/// urgent request.
+#[test]
+fn a_request_that_waits_for_its_turn_is_checked_then() {
+    let mut device = Device::connected();
+    let (old, _) = supply("limit", cell(1));
+    let old_api = tag_of(&old);
+    device.load(old);
+    device.send(1, Priority::LOWEST, write(500).in_mount(old_api));
+    let read = |api| RequestKindOwned::Read.in_mount(api);
+    device.send(2, Priority::URGENT, read(old_api));
+    while device.answer(2).is_none() {
+        device.step().expect("the read is served");
+    }
+    let (is_taken_in, is_waiting) = (
+        device.wire.borrow().to_device.is_empty(),
+        device.answer(1).is_none(),
+    );
+    assert!(is_taken_in);
+    assert!(is_waiting);
+
+    let power = cell(2);
+    let (module, requests) = supply("power", power);
+    let api = tag_of(&module);
+    device.load(module);
+    device.send(3, Priority::URGENT, read(api));
+    while device.answer(3).is_none() {
+        device.step().expect("the read is served");
+    }
+    assert!(device.answer(1).is_none(), "the urgent one overtook it");
+    assert_eq!(requests.load(Ordering::SeqCst), 1);
+    device.run();
+    let answer = device.answer(1);
+    assert!(is_changed(&answer), "{answer:?}");
+    assert_eq!((requests.load(Ordering::SeqCst), power.get()), (1, 2));
+}

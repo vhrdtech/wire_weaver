@@ -25,6 +25,8 @@
 
 ### Features
 
+- `ModuleSlot` counts its loads in its presence, and refused requests in `ModuleCounters::stale` (SRV-129).
+- `ModuleTraits::request_into_mount` names the loaded module's API in the request (SRV-129).
 - `mount::flat::answer_request` answers a request that is already decoded (SRV-124).
 - `ModuleSlot::link_lost` closes a module's streams and observed levels once no client is left (SRV-124).
 - `Module::unsent` tells a module that the parent refused events it had counted as sent (SRV-124).
@@ -36,6 +38,8 @@
 
 ### Breaking
 
+- `ModuleSlot` and `ModuleTraits` need the feature `mounts`: turn it on in firmware with a slot (SRV-129).
+- A `ModuleSlot` answers `MountChanged` to requests built for another API or without a tag: update clients first (SRV-129).
 - `CanHold::read_received` tells whether there was a frame: a CAN driver returns it, a wrapper passes it on (TR-51).
 - `CanQueueState` has the field `is_error_passive`: a CAN driver fills it, or sets it to `None` (TR-49).
 - `CanQueueState` has the field `unsent_at_off`: a CAN driver fills it, or sets it to `None` (TR-49).

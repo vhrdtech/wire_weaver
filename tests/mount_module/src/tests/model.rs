@@ -35,7 +35,7 @@ fn built() -> ApiBundleOwned {
     model
 }
 
-fn module() -> (ModelModule<SettingsTable>, Arc<Mutex<Settings>>) {
+pub(super) fn module() -> (ModelModule<SettingsTable>, Arc<Mutex<Settings>>) {
     let table = SettingsTable::default();
     let settings = table.0.clone();
     (
@@ -53,8 +53,10 @@ async fn a_model_built_at_run_time_serves_the_slot() {
     let device = start("mount_module/model", control.clone());
     let tv = connect(&device).await;
     let (module, settings) = module();
+    let module = Loaded::Model(Box::new(module));
+    let api = super::reload::tag_of(&module);
     let hash = ww_self::hash::api_hash(Module::model(&module));
-    control.lock().unwrap().next = Some(Some(Loaded::Model(Box::new(module))));
+    control.lock().unwrap().next = Some(Some(module));
 
     let view = tv.hub().unwrap().view().await.unwrap();
     let mut status = view.status();
@@ -107,16 +109,18 @@ async fn a_model_built_at_run_time_serves_the_slot() {
 
     // what a generated server answers: no such id, the wrong access, the table's refusal
     let cmd = tv.cmd.clone();
-    let missing = raw(&cmd, &[HUB, API, 9], RequestKindOwned::Read).await;
+    let read = || RequestKindOwned::Read.in_mount(api);
+    let missing = raw(&cmd, &[HUB, API, 9], read()).await;
     assert!(matches!(kind_of(missing), Some(ErrorKindOwned::BadPath)));
-    let wo = raw(&cmd, &[HUB, API, START], RequestKindOwned::Read).await;
+    let wo = raw(&cmd, &[HUB, API, START], read()).await;
     assert!(matches!(
         kind_of(wo),
         Some(ErrorKindOwned::OperationNotSupported)
     ));
     let ro = RequestKindOwned::Write {
         data: TailBytesOwned(vec![0, 0]),
-    };
+    }
+    .in_mount(api);
     let ro = raw(&cmd, &[HUB, API, RUN_TIME], ro).await;
     assert!(matches!(
         kind_of(ro),

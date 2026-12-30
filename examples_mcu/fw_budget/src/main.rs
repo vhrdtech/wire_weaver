@@ -9,6 +9,7 @@
 //! cargo run --release -- --detail [--qemu-host HOST]   # a refusal with a text detail against a typed one (API-80)
 //! cargo run --release -- --answers                       # a constant answer encoded per call against ready bytes (SRV-121)
 //! cargo run --release -- --holds                         # holds on trait levels, and a device without a declaration (SRV-118)
+//! cargo run --release -- --arming [--qemu-host HOST]   # levels armed through the trait Arming (SRV-122), after --holds too
 //! cargo run --release -- --staged [--qemu-host HOST]   # staged properties, a commit and the queue of requests at a time (API-66)
 //! cargo run --release -- --chorus [--qemu-host HOST]   # a Chorus node on CAN (CBUS-3)
 //! cargo run --release -- --request-table [--qemu-host HOST]   # a client's request table (CLT-118)
@@ -33,6 +34,7 @@
 //! firmware; `--no-qemu` skips the QEMU run on a PC without it.
 
 mod answers;
+mod arming;
 mod attribute;
 mod chorus;
 mod client;
@@ -91,6 +93,8 @@ struct Args {
     answers: bool,
     /// Holds on trait levels (SRV-118, `holds.rs`).
     holds: bool,
+    /// Levels armed through the trait `Arming` (SRV-122, `arming.rs`).
+    arming: bool,
     /// Staged properties, a commit and the queue of requests at a shared time (API-66, `staged.rs`).
     staged: bool,
     /// A Chorus node on CAN (CBUS-3, `chorus.rs`).
@@ -144,6 +148,7 @@ fn parse_args() -> Res<Args> {
         detail: false,
         answers: false,
         holds: false,
+        arming: false,
         staged: false,
         chorus: false,
         request_table: false,
@@ -188,6 +193,7 @@ fn parse_args() -> Res<Args> {
             "--detail" => args.detail = true,
             "--answers" => args.answers = true,
             "--holds" => args.holds = true,
+            "--arming" => args.arming = true,
             "--staged" => args.staged = true,
             "--chorus" => args.chorus = true,
             "--request-table" => args.request_table = true,
@@ -414,7 +420,15 @@ fn run(args: &Args) -> Res<()> {
         return answers::run(&args.filter(), &qemu_dir);
     }
     if args.holds {
-        return holds::run(&args.filter(), &qemu_dir);
+        holds::run(&args.filter(), &qemu_dir)?;
+    }
+    if args.holds || args.arming {
+        let bench = arming::Bench {
+            root: &root,
+            qemu_host: args.qemu_host.as_deref(),
+            qemu: !args.no_qemu,
+        };
+        return arming::run(&bench, &args.filter());
     }
     if args.staged {
         return staged::run(
@@ -630,13 +644,42 @@ fn collect(samples: impl Iterator<Item = (String, u64, u64, u64)>) -> Vec<Cost> 
     costs
 }
 
-/// Runs `qemu_icount` on the ELF, here or on `host` over ssh.
+/// A core and a board that QEMU has with it.
+pub(crate) struct Machine {
+    cpu: &'static str,
+    board: &'static str,
+}
+
+impl Machine {
+    pub const CORTEX_M3: Self = Self {
+        cpu: "cortex-m3",
+        board: "lm3s6965evb",
+    };
+    pub const CORTEX_M7: Self = Self {
+        cpu: "cortex-m7",
+        board: "mps2-an500",
+    };
+}
+
+/// Runs `qemu_icount` on the ELF on a Cortex-M3, here or on `host` over ssh.
 pub(crate) fn qemu_icount(root: &Path, elf: &Path, host: Option<&str>) -> Res<String> {
-    let args = ["cortex-m3", "lm3s6965evb"];
-    let limits = [
+    qemu_icount_on(root, elf, host, &Machine::CORTEX_M3, &[])
+}
+
+/// Runs `qemu_icount` on the ELF on `machine` with `options`, here or on `host` over ssh.
+pub(crate) fn qemu_icount_on(
+    root: &Path,
+    elf: &Path,
+    host: Option<&str>,
+    machine: &Machine,
+    options: &[&str],
+) -> Res<String> {
+    let args = [machine.cpu, machine.board];
+    let mut limits = vec![
         "--max-insns=50000000".to_string(),
         format!("--timeout={TIMEOUT_S}"),
     ];
+    limits.extend(options.iter().map(|option| option.to_string()));
     let Some(host) = host else {
         return output(
             cargo(&root.join("qemu_icount"))

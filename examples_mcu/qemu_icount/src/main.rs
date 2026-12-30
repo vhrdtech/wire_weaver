@@ -4,7 +4,7 @@
 //! so no `nm` is needed.
 //!
 //! ```text
-//! cargo run --release -- <cpu> <machine> <elf> [--profile] [--pcs=<fn>] [--max-insns=N] [--timeout=SECONDS]
+//! cargo run --release -- <cpu> <machine> <elf> [--profile] [--pcs=<fn>] [--frames] [--max-insns=N] [--timeout=SECONDS]
 //! cargo run --release -- cortex-m3 lm3s6965evb ../mcu_qemu/target/thumbv7m-none-eabi/release/qemu-series-encode-cpu-fixed-delta
 //! ```
 //!
@@ -13,12 +13,16 @@
 //! instructions spent in each function (its own instructions only, not its callees'), most first.
 //! `--pcs=<part of a function name>` adds, per bracket, how often each instruction of the functions whose name has
 //! that part ran, by address: next to `llvm-objdump -d` of the ELF, where the time goes inside a function.
+//! `--frames` adds, per bracket, the largest stack frames of the functions called in it, from the ELF's `.stack_sizes`
+//! (built with `-Z emit-stack-sizes`): which function to look at when a call takes much stack.
 //!
 //! The trace is read from QEMU's stderr as it comes, never written to a file (one line per instruction is
 //! gigabytes for a long run). A bin that doesn't exit is stopped after `--max-insns=N` traced instructions
 //! (default 200 million) or `--timeout=SECONDS` (default 600), and the run fails saying so.
 
-use std::collections::HashMap;
+mod frames;
+
+use std::collections::{HashMap, HashSet};
 use std::io::{BufRead, BufReader};
 use std::process::{Command, ExitCode, Stdio};
 use std::sync::mpsc;
@@ -33,6 +37,7 @@ const TIMEOUT_S: u64 = 600;
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let profile = args.iter().any(|a| a == "--profile");
+    let frames = args.iter().any(|a| a == "--frames");
     let pcs = args.iter().find_map(|a| a.strip_prefix("--pcs="));
     let max_insns = match args.iter().find_map(|a| a.strip_prefix("--max-insns=")) {
         Some(n) => match n.parse() {
@@ -57,10 +62,17 @@ fn main() -> ExitCode {
     let pos: Vec<&String> = args.iter().filter(|a| !a.starts_with("--")).collect();
     let [cpu, machine, elf] = pos[..] else {
         eprintln!(
-            "usage: qemu_icount <cpu> <machine> <elf> [--profile] [--pcs=<function name part>] [--max-insns=N] \
-             [--timeout=SECONDS]"
+            "usage: qemu_icount <cpu> <machine> <elf> [--profile] [--pcs=<function name part>] [--frames] \
+             [--max-insns=N] [--timeout=SECONDS]"
         );
         return ExitCode::FAILURE;
+    };
+    let frames = match frames.then(|| frames::Frames::read(elf)).transpose() {
+        Ok(frames) => frames,
+        Err(e) => {
+            eprintln!("--frames, {elf}: {e}");
+            return ExitCode::FAILURE;
+        }
     };
     // no -D: QEMU writes the trace to its stderr, read here line by line as it comes, never to a file
     let child = Command::new("qemu-system-arm")
@@ -148,6 +160,11 @@ fn main() -> ExitCode {
     };
     for (i, b) in brackets.iter().enumerate().skip(1) {
         println!("bracket {i}: {} instructions", b.count - calibration);
+        if let Some(frames) = &frames {
+            for (bytes, name) in frames.largest(&b.entered) {
+                println!("frame {i}: {bytes} {name}");
+            }
+        }
         if profile {
             let mut fns: Vec<_> = b.per_fn.iter().collect();
             fns.sort_by(|a, b| b.1.cmp(a.1).then(a.0.cmp(b.0)));
@@ -165,11 +182,14 @@ fn main() -> ExitCode {
     }
     ExitCode::SUCCESS
 }
+
 #[derive(Default)]
 struct Bracket {
     count: usize,
     per_fn: HashMap<String, usize>,
     per_pc: HashMap<u64, usize>,
+    /// Where the trace got into another function: its first instruction for a call, a later one for a return
+    entered: HashSet<u64>,
 }
 
 /// The symbol of a trace line, `Trace 0: 0x.. [../pc/../..] symbol`, demangled without its hash.
@@ -186,7 +206,7 @@ fn pc(line: &str) -> Option<u64> {
 }
 
 /// `name` with generic arguments nested two deep or more left out (`<..>`), so a profile line stays readable.
-fn short(name: &str) -> String {
+pub(crate) fn short(name: &str) -> String {
     let mut out = String::new();
     let mut depth = 0usize;
     for c in name.chars() {
@@ -254,6 +274,9 @@ impl Tracer {
         if let Some(b) = self.open.as_mut() {
             // the rest of mark_start after its first instruction, and the call of mark_end, count as overhead
             b.count += 1;
+            if entered {
+                b.entered.extend(pc(line));
+            }
             *b.per_fn.entry(name.clone()).or_default() += 1;
             if let (Some(part), Some(pc)) = (self.pcs.as_deref(), pc(line))
                 && name.contains(part)

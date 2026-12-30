@@ -713,18 +713,13 @@ where
         now: Instant,
         backend: &mut B,
     ) -> Option<LinkEvent> {
-        let mut acts = false;
         if Q::HOLDS {
             self.core.timed.expire(now, false);
-            acts = self.core.timed.wake().is_some_and(|wake| wake <= now);
         }
         // the dispatcher's frame only when it has work
         if Q::TURNS && self.core.timed.waits() {
             self.core.run(now, Arrived::Turn, backend);
-        } else if acts
-            || self.core.timed.due()
-            || self.core.bus_wake().is_some_and(|wake| wake <= now)
-        {
+        } else if self.core.is_due(now) {
             self.core.run(now, Arrived::Nothing, backend);
         }
         self.core.finish(now)
@@ -926,7 +921,9 @@ where
         while Q::TURNS && self.timed.turn_before(kind, message) {
             self.run(now, Arrived::Turn, backend);
         }
-        let arrived = if H::SERVES && kind == ww_link::Kind::Data1 as u8 {
+        let is_call = kind == ww_link::Kind::Data1 as u8;
+        let of_bus = H::SERVES && (is_call || matches!(addressed.to, Destination::Group(_)));
+        let arrived = if H::SERVES && is_call {
             // no session: the caller needn't have one (CBUS-3)
             if !self.link.is_transport_up() {
                 warn!("message received while transport is down, ignoring");
@@ -938,7 +935,7 @@ where
             reply.map_or(Arrived::Nothing, |reply| {
                 Arrived::Reply(InScratch::new(reply))
             })
-        } else if H::SERVES && matches!(addressed.to, Destination::Group(_)) {
+        } else if of_bus {
             debug!("a message of kind {} to a group, dropped", kind);
             Arrived::Nothing
         } else {
@@ -955,11 +952,22 @@ where
             ctx.receive(host, kind, message, &mut self.timed, backend, self.scratch)
                 .map_or(Arrived::Nothing, Arrived::Request)
         };
-        self.run(now, arrived, backend);
+        // a ping of a program is answered by now: it comes often, and doesn't need the dispatcher's frame (SRV-122)
+        let is_served = Q::HOLDS && !of_bus && matches!(arrived, Arrived::Nothing);
+        if !is_served || self.is_due(now) {
+            self.run(now, arrived, backend);
+        }
         if Q::HOLDS {
             self.timed.expire(now, true);
         }
         self.finish(now)
+    }
+
+    /// Whether [run](Self::run) has something to do though nothing arrived: the way of a level to its safe values, or
+    /// a request whose time came. One that waits for its turn doesn't count.
+    fn is_due(&self, now: Instant) -> bool {
+        let is_over = |wake: Option<Instant>| wake.is_some_and(|wake| wake <= now);
+        Q::HOLDS && is_over(self.timed.wake()) || self.timed.due() || is_over(self.bus_wake())
     }
 
     /// Answers the requests that waited for a level whose hold ended: they never run (SRV-118).

@@ -925,10 +925,12 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   disarm` list and stop programs. In Python `with level.arm(who)` arms a level; `ArmingLost` says why it was lost.
   Firmware arms a level of another board with `ww_device::client::arming`, async and blocking, without a heap.
   `examples/bench_supply` is armed (`bench_supply_arm`).
+  `just holds-budget` counts what arming costs on Cortex-M0+ and M7, and fails when a ping needs a frame over 1 KB.
   Pointers: `ww_arming`, `ww_device/src/arming.rs`, `wire_weaver_client/src/client/arming.rs`, `ww_hub/src/arming.rs`,
   `ww_hub/src/device/arming_tests.rs`, `wire_weaver_core/src/codegen/server/arming.rs`, `tests/arming`,
   `wire_weaver_client/src/client/declared.rs`, `ww_device/src/client/arming.rs`, `tests/board_peers`,
-  `wire_weaver_cli/src/cmd/guard.rs`, `wire_weaver_cli/src/cmd/lifecycle/armed.rs`, `wire_weaver_py/src/arming.rs`.
+  `wire_weaver_cli/src/cmd/guard.rs`, `wire_weaver_cli/src/cmd/lifecycle/armed.rs`, `wire_weaver_py/src/arming.rs`,
+  `examples_mcu/fw_budget/src/arming.rs`, `examples_mcu/qemu_icount/arming_fw`.
   Pages: `docs/advanced/arming.md`, holds in `docs/advanced/holds.md`.
 - 📋 **SRV-119 Holds into a mounted module** — a hold on a level of a module in a mount slot is refused as not
   supported: the holds stand in front of the dispatcher, which finds the module. Done: such a level can be held, and a

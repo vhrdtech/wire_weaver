@@ -46,3 +46,7 @@ unsafe_code = "allow" # unsafe = true in layers.toml: the workspace forbids it e
 [[test]]
 name = "interpreters"
 required-features = ["wasefire", "wasmi"]
+
+[[test]]
+name = "allocations"
+required-features = ["wasefire", "wasmi"]

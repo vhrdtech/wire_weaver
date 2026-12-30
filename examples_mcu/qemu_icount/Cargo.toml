@@ -7,6 +7,7 @@ publish = false
 description = "Counts instructions between marker calls of a bare-metal ELF run under QEMU (TEST-23 benches)"
 
 [dependencies]
+object = { version = "0.37", default-features = false, features = ["read", "std"] }
 rustc-demangle = "0.1"
 
 [lints.rust]

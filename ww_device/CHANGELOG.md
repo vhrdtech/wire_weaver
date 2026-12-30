@@ -4,6 +4,7 @@
 
 ### Fixes
 
+- The blocking server answers a ping of an armed level without its dispatcher's stack frame, 616 B less on Cortex-M0+ (SRV-122).
 - `Hold::limit_stops` gives each stop a window of its own: the second of two went out again after a bus-off (TR-49).
 - A module's `Outbox` takes only events the slot can pass on, `ModuleSlot::event_len_max` long (SRV-124).
 - A slot refuses more than `CLOSABLE_MAX` (8) open streams and observed levels with `Overloaded`, and closes every one (SRV-124).

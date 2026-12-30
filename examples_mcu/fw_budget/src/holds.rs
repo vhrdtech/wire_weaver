@@ -2,7 +2,7 @@
 //! memory of a server with one and with five levels that can be held, over the same server without a declaration. Both
 //! the blocking and the async server. `qemu-flash-holds-board` is a whole board: three levels in an API that also
 //! observes and streams, served by two async servers; `qemu-flash-holds-board-blocking` is the same board with one blocking server.
-//! Both are also weighed with the trait `Arming` (SRV-122) in the levels.
+//! Both are also weighed with the trait `Arming` (SRV-122) in the levels; what a ping takes is in `arming.rs`.
 //!
 //! A firmware without a declaration leaves the feature `lifecycle` of `ww_device` off, so it has nothing of holds. The
 //! first row says what the feature adds when it is on and no level is declared.

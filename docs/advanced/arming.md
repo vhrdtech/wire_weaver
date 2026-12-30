@@ -369,14 +369,56 @@ The firmware can offer two settings for each level, and keep them in its [settin
 
 ## What it costs
 
-The rows with "the trait Arming" below come from the same board as those for holds, with three armed levels. Each size
-is the difference to a firmware that takes no holds. A first column is flash, the second static memory.
+An armed level costs flash for the calls and the table, static memory for each level, and some time for
+each ping. The numbers below come from a board with three such levels, which also observes a property and streams. Its
+twin without the trait `Arming` has the same resources.
+
+The steps in the lower half run in QEMU, with a program on its link and all three levels armed. For each step you see
+three numbers:
+
+- The instructions, from the packet that arrives to the answer that leaves. QEMU doesn't count cycles, and a Cortex-M7
+  needs another number of them.
+- The stack that the step uses below the task's own frame.
+- The largest stack frame that one of the called functions can have, with its name. A function that returns early may
+  use less than its frame.
 
 --8<-- "docs/generated/measured/holds_commit.txt"
 
+These are the blocking server's costs at the firmware's profile `fw-z` (`opt-level = "z"`):
+
 ```console
---8<-- "docs/generated/measured/holds.txt"
+--8<-- "docs/generated/measured/holds.txt:58:75"
+
+--8<-- "docs/generated/measured/holds.txt:134:151"
 ```
+
+??? note "The async server at `fw-z`"
+
+    ```console
+    --8<-- "docs/generated/measured/holds.txt:77:94"
+
+    --8<-- "docs/generated/measured/holds.txt:153:170"
+    ```
+
+??? note "Both servers at `fw-3`"
+
+    ```console
+    --8<-- "docs/generated/measured/holds.txt:96:132"
+
+    --8<-- "docs/generated/measured/holds.txt:172:208"
+    ```
+
+The client library sends a ping each quarter of the level's time. A level with 500 ms gets eight pings a second, and the
+row with three levels adds them up. The blocking server looks at the deadlines in a call of its own, so its rows for
+pings include one deadline check for each ping.
+
+A ping stays off the dispatcher, the function that decodes requests and calls your handlers. This keeps its stack
+small: no function in the path of a ping has a frame over 1 KB. The measurement fails when one does. Leave stack
+for the write of a safe value all the same, because that one runs your handler.
+
+[What holds cost](holds.md#what-it-costs) compares the trait with holds on the same board, and has the row for a limit
+on a stuck send. To measure again, run `just holds-budget`, or `cargo run --release -- --arming` in
+`examples_mcu/fw_budget` for this part alone.
 
 ## Where to go next
 

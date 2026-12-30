@@ -1524,7 +1524,12 @@ impl Commander {
         let view = Commander {
             transport_cmd_tx: self.transport_cmd_tx.clone(),
             base_path: None,
-            view: Some(ViewState::new(prefix.clone(), facts.clone(), outer)),
+            view: Some(ViewState::new(
+                prefix.clone(),
+                facts.clone(),
+                outer,
+                self.holds.clone(),
+            )),
             prefix,
             default_timeout: self.default_timeout,
             default_priority: self.default_priority,

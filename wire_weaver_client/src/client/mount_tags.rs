@@ -7,6 +7,7 @@
 //! again.
 
 use crate::Error;
+use crate::client::hold::state::HoldRegistry;
 use crate::client::mount::Status;
 use crate::config::IntrospectBundle;
 use crate::event_loop::commander::{DeviceFacts, FactsCell};
@@ -268,8 +269,15 @@ struct Others {
 /// Their name in [Error::StagedLost].
 const OTHERS: &str = "others";
 
-/// The loads of the slots on the way to an API, the innermost first: another one of any of them is another module.
-type Loads = Vec<Option<LoadCount>>;
+/// Which modules a value was written to: another load of any slot on the way is another module, and so may be the
+/// same load behind another link, as a device that starts again counts from the beginning.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Loads {
+    /// The loads of the slots on the way to the API, the innermost first
+    counts: Vec<Option<LoadCount>>,
+    /// See [HoldRegistry::links_ended]
+    links_ended: u64,
+}
 
 /// A staged value in a request that is on its way.
 #[derive(Debug)]
@@ -389,6 +397,8 @@ pub(crate) struct ViewState {
     /// Names the staged values of a view of a generated client whose device tells no API.
     client: OnceLock<IntrospectBundle>,
     staged: Mutex<StagedValues>,
+    /// What the program shares with its event loops: counts its links
+    program: HoldRegistry,
     /// The slot refused a request: the view's follower learns the API again.
     relearn: Notify,
     /// The status of the view while something keeps it
@@ -408,6 +418,7 @@ impl ViewState {
         api: Arc<[ResourceIndex]>,
         facts: FactsCell,
         outer: MountBinding,
+        program: HoldRegistry,
     ) -> Arc<Self> {
         Arc::new(ViewState {
             api,
@@ -415,6 +426,7 @@ impl ViewState {
             outer,
             client: OnceLock::new(),
             staged: Mutex::default(),
+            program,
             relearn: Notify::new(),
             status: OnceLock::new(),
         })
@@ -529,13 +541,16 @@ impl ViewState {
 
     /// The loads now: that of this view's slot, then those of the slots around it, as their views know them.
     fn loads(&self) -> Loads {
-        let mut loads = vec![self.live().mount.load];
+        let mut counts = vec![self.live().mount.load];
         let mut outer = self.outer.clone();
         while let Some(bound) = outer.bound().cloned() {
-            loads.push(bound.view.live().mount.load);
+            counts.push(bound.view.live().mount.load);
             outer = bound.view.outer.clone();
         }
-        loads
+        Loads {
+            counts,
+            links_ended: self.program.links_ended(),
+        }
     }
 
     /// Notes the staged values among `targets`, which a request about to be sent writes. What it returns takes its
@@ -621,10 +636,20 @@ impl ViewState {
 
     /// Refuses a commit at `path` where values went with a load before, and forgets those. The others stay until a
     /// commit succeeded, see [Self::committed].
-    fn on_commit(&self, path: &[ResourceIndex], loads: &[Option<LoadCount>]) -> Result<(), Error> {
+    fn on_commit(&self, path: &[ResourceIndex], loads: &Loads) -> Result<(), Error> {
         let mut staged = self.staged.locked();
         let is_lost = |s: &Staged| s.loads != *loads && s.path.starts_with(path);
         let are_lost = |o: &Others| o.loads != *loads;
+        self.take_lost(&mut staged, is_lost, are_lost)
+            .map_or(Ok(()), Err)
+    }
+
+    /// Refuses `commit` as it goes out where values went with a link that ended while it waited.
+    fn on_sending(&self, commit: &Commit) -> Result<(), Error> {
+        let mut staged = self.staged.locked();
+        let links_ended = self.program.links_ended();
+        let is_lost = |s: &Staged| s.loads.links_ended != links_ended && commit.has(s);
+        let are_lost = |o: &Others| o.loads.links_ended != links_ended && o.write <= commit.writes;
         self.take_lost(&mut staged, is_lost, are_lost)
             .map_or(Ok(()), Err)
     }
@@ -805,7 +830,7 @@ impl MountBinding {
                 // what is left was staged in `loads`
                 bound.view.on_commit(path, &loads)?;
             }
-            return Ok(self.tags().wrap_commit(kind, &loads));
+            return Ok(self.tags().wrap_commit(kind, &loads.counts));
         }
         Ok(self.wrap(kind))
     }
@@ -978,6 +1003,15 @@ pub(crate) struct Refusal {
 }
 
 impl Refusal {
+    /// Whether the request may still go out. A commit that waited while the link went doesn't: the device may have
+    /// started again without the values, and would answer that it applied them.
+    pub(crate) fn may_go(&self) -> Result<(), Error> {
+        let (Some((view, _)), Some(commit)) = (&self.view, &self.commit) else {
+            return Ok(());
+        };
+        view.on_sending(commit)
+    }
+
     /// `answer` as the program gets it. The request is never sent again: it was built for an API that is gone, or
     /// for none.
     pub(crate) fn read(self, answer: Result<Vec<u8>, Error>) -> Result<Vec<u8>, Error> {
@@ -1119,7 +1153,20 @@ pub(crate) mod tests {
         let api = ww_client_server::resource_path([0, 1]);
         let facts = crate::Commander::new(tokio::sync::mpsc::channel(1).0).facts();
         let facts = Arc::new(RwLock::new(facts));
-        ViewState::new(Arc::new(api), facts, MountBinding::default())
+        ViewState::new(
+            Arc::new(api),
+            facts,
+            MountBinding::default(),
+            HoldRegistry::default(),
+        )
+    }
+
+    /// Written to load `count` on the first link.
+    fn loads(count: u8) -> Loads {
+        Loads {
+            counts: vec![Some(LoadCount(count))],
+            links_ended: 0,
+        }
     }
 
     fn lost(error: Error) -> Vec<String> {
@@ -1138,7 +1185,6 @@ pub(crate) mod tests {
             let ids = ids.iter().map(|id| ResourceIndex::new(UNib32(*id)));
             view.api.iter().copied().chain(ids).collect()
         };
-        let loads = |load| vec![Some(LoadCount(load))];
         let write = |path, load| {
             if let Some(write) = view.note(path, "known".into(), loads(load), 0) {
                 view.written(&write);
@@ -1178,7 +1224,6 @@ pub(crate) mod tests {
     fn an_item_refused_in_a_multi_write_changes_nothing() {
         let view = view_state();
         let at = |id| ww_client_server::resource_path([0, 1, id]).to_vec();
-        let loads = |load| vec![Some(LoadCount(load))];
         let note = |id: u32, load| {
             let item = id as usize;
             view.note(at(id), format!("v{id}"), loads(load), item)
@@ -1193,6 +1238,30 @@ pub(crate) mod tests {
         assert_eq!(lost(error), ["v1"]);
         let error = view.on_commit(&api, &loads(3)).unwrap_err();
         assert_eq!(lost(error), ["v0"], "v2 was never staged");
+    }
+
+    /// A commit built on one link and sent on the next one: the module there may be a new one with the same load.
+    #[test]
+    fn a_commit_that_waited_for_another_link_is_not_sent() {
+        let view = view_state();
+        let path = ww_client_server::resource_path([0, 1, 0]).to_vec();
+        let written = view.note(path, "level".into(), loads(1), 0).unwrap();
+        view.written(&written);
+        let refusal = Refusal {
+            view: Some((view.clone(), MountTags::default())),
+            inner: None,
+            commit: Some(Commit {
+                path: view.api.to_vec(),
+                writes: 1,
+            }),
+            writes: vec![],
+            is_multi: false,
+        };
+        let (done_tx, _done_rx) = tokio::sync::oneshot::channel();
+        let done_tx = ResponseSender::from(done_tx).watched_by(refusal);
+        done_tx.may_go().unwrap();
+        view.program.link_ended();
+        assert_eq!(lost(done_tx.may_go().unwrap_err()), ["level"]);
     }
 
     #[test]

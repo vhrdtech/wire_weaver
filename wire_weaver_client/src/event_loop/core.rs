@@ -172,6 +172,8 @@ pub(crate) enum ToRx {
         keep_streams_on_loss: bool,
         /// See [Command::Connect]`::peer_timeout`
         peer_timeout: Option<Millis<u32>>,
+        /// [Command::Holds]: hears that the link ended
+        holds: crate::client::hold::state::HoldRegistry,
     },
     /// The link goes on over a new medium, through the ww hub that adopted the device (CLT-44, [TxCore::relink]):
     /// expect link setup with this token, keeping the dispatcher (requests in flight, streams) as it is.
@@ -2802,6 +2804,7 @@ pub(crate) mod tests {
                     link,
                     keep_streams_on_loss: false,
                     peer_timeout: Some(ww_client_core::PEER_TIMEOUT),
+                    holds: Default::default(),
                 })
                 .unwrap();
 

@@ -43,7 +43,7 @@ use super::device_e2e_tests::{
 use crate::client::introspect::ApiOf;
 use crate::client::prepared_connection::learn_mounted;
 use crate::config::IntrospectBundle;
-use crate::event_loop::command::Command;
+use crate::event_loop::command::{Command, EventLoopResidual};
 use crate::event_loop::transport::Opened as TransportOpened;
 use crate::locked::Locked;
 use crate::observe::on_change;
@@ -426,8 +426,10 @@ async fn run_device(
 
 struct Bench {
     cmd: Commander,
+    cmd_tx: mpsc::Sender<Command>,
     slot: Arc<Mutex<Slot>>,
     events: mpsc::UnboundedSender<Vec<u8>>,
+    residual: oneshot::Receiver<EventLoopResidual>,
 }
 
 /// A device with `module` in its slot, whose client has `max_seq` requests in flight at most.
@@ -442,6 +444,31 @@ async fn bench(module: Module, load: Option<u8>, max_seq: u32) -> Bench {
         write_fails: false,
         knows_no_loads: false,
     }));
+    let (cmd_tx, cmd_rx) = mpsc::channel::<Command>(64);
+    let mut cmd = Commander::new(cmd_tx.clone());
+    cmd.resolver = crate::test_resolver();
+    let (events, residual) = connect(&slot, &cmd, &cmd_tx, cmd_rx, max_seq).await;
+    Bench {
+        cmd,
+        cmd_tx,
+        slot,
+        events,
+        residual,
+    }
+}
+
+/// Starts a device with `slot` and an event loop on `cmd_rx` that connects to it. The way out for the device's events,
+/// and what is left of the event loop once it ends.
+async fn connect(
+    slot: &Arc<Mutex<Slot>>,
+    cmd: &Commander,
+    cmd_tx: &mpsc::Sender<Command>,
+    cmd_rx: mpsc::Receiver<Command>,
+    max_seq: u32,
+) -> (
+    mpsc::UnboundedSender<Vec<u8>>,
+    oneshot::Receiver<EventLoopResidual>,
+) {
     let (events, events_rx) = mpsc::unbounded_channel();
     let (host_to_dev_tx, host_to_dev_rx) = mpsc::channel::<Packet>(4);
     let (dev_to_host_tx, dev_to_host_rx) = mpsc::channel::<Packet>(64);
@@ -450,7 +477,6 @@ async fn bench(module: Module, load: Option<u8>, max_seq: u32) -> Bench {
         events: events.clone(),
     };
     tokio::spawn(run_device(dev, events_rx, dev_to_host_tx, host_to_dev_rx));
-    let (cmd_tx, cmd_rx) = mpsc::channel::<Command>(64);
     tokio::spawn(crate::event_loop::core::worker(
         cmd_rx,
         PipeTransport(Some(TransportOpened {
@@ -464,9 +490,10 @@ async fn bench(module: Module, load: Option<u8>, max_seq: u32) -> Bench {
             },
         })),
     ));
-    let mut cmd = Commander::new(cmd_tx.clone());
-    cmd.resolver = crate::test_resolver();
     let (connected_tx, connected_rx) = oneshot::channel();
+    let (residual_tx, residual) = oneshot::channel();
+    let holds = Command::Holds(cmd.holds.clone());
+    cmd_tx.send(holds).await.unwrap();
     cmd_tx
         .send(Command::Connect {
             handle: Box::new(()),
@@ -482,16 +509,32 @@ async fn bench(module: Module, load: Option<u8>, max_seq: u32) -> Bench {
             keep_streams_on_loss: false,
             peer_timeout: Some(ww_client_core::PEER_TIMEOUT),
             connected_tx: Some(connected_tx),
-            failed_tx: None,
+            failed_tx: Some(residual_tx),
         })
         .await
         .unwrap();
     let info = connected_rx.await.unwrap();
     cmd.with_facts(|f| f.connected_device = info.result.expect("connected"));
-    Bench { cmd, slot, events }
+    (events, residual)
 }
 
 impl Bench {
+    /// The link goes and comes back, with the same slot behind it.
+    async fn reconnect(&mut self) {
+        self.cmd.disconnect().keep_streams().await.unwrap();
+        let residual = (&mut self.residual).await.unwrap();
+        let max_seq = crate::DEFAULT_MAX_SEQ;
+        let link = connect(
+            &self.slot,
+            &self.cmd,
+            &self.cmd_tx,
+            residual.cmd_rx,
+            max_seq,
+        );
+        (self.events, self.residual) = link.await;
+        self.cmd.resume_streams().await.unwrap();
+    }
+
     async fn view(&self) -> Result<MountView, Error> {
         let slot = path(&[SLOT]);
         self.cmd.mount_slot(PathKind::absolute(&slot))?.view().await
@@ -1170,6 +1213,25 @@ async fn a_value_staged_again_is_not_lost() {
     handled(&view, "lamp", Some(2)).await;
     write_level(view.commander(), 5).await.unwrap();
     commit(view.commander()).await.unwrap();
+}
+
+/// A device that starts again counts the first load again, with nothing staged. Link setup doesn't tell that from a gap,
+/// so after any reconnect the values count as lost.
+#[tokio::test]
+async fn a_reconnect_loses_the_staged_values() {
+    let lamp = Module::lamp();
+    let mut b = bench(lamp.clone(), Some(1), crate::DEFAULT_MAX_SEQ).await;
+    let view = b.view().await.unwrap();
+    let cmd = view.commander();
+    write_level(cmd, 5).await.unwrap();
+    b.reconnect().await;
+    lost_level(commit(cmd).await, &[SLOT]);
+
+    write_level(cmd, 6).await.unwrap();
+    commit(cmd).await.unwrap();
+    // the only commit that got there; the view may still ask for its slot's presence after it
+    let is_commit = |s: &Seen| s.ran && s.path.is_empty() && s.tags == [lamp.tag()];
+    assert!(b.seen().iter().any(is_commit));
 }
 
 /// A write that the module refused stages nothing: the value written before the reload is lost still, and one never

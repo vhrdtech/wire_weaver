@@ -17,6 +17,7 @@ use ww_link::DisconnectReason;
 
 use super::{GENERATIONS, ToRx, ToTx, compact_to_full};
 use crate::SeqTy;
+use crate::client::hold::state::HoldRegistry;
 use crate::client::prepared_connection::spans;
 use crate::device_info::{ConnectionInfo, DeviceApiInfo};
 use crate::event_loop::command::EventLoopExitReason;
@@ -106,6 +107,8 @@ pub(crate) struct RxCore {
     disconnecting: bool,
     /// [ToRx::Relink]: link setup with the hub that adopted the device, the dispatcher is connected already
     relinking: bool,
+    /// [ToRx::TransportUp]`::holds`
+    holds: HoldRegistry,
     /// Why this rx exited: a [ToRx::TransportUp] queued before tx learned of it gets this answer
     exited: Option<Ended>,
 }
@@ -158,6 +161,7 @@ impl RxCore {
             keep_streams_on_loss: false,
             disconnecting: false,
             relinking: false,
+            holds: HoldRegistry::default(),
             exited: None,
         }
     }
@@ -323,7 +327,9 @@ impl RxCore {
                 link,
                 keep_streams_on_loss,
                 peer_timeout,
+                holds,
             } => {
+                self.holds = holds;
                 self.connected_tx = connected_tx;
                 if let Some(ended) = &self.exited {
                     // the medium ended before tx said it was up: rx exited, nobody else answers this connect
@@ -647,6 +653,9 @@ impl RxCore {
         );
         if lost && self.keep_streams_on_loss {
             self.dispatcher.keep_streams = true;
+        }
+        if self.link.is_up() || self.relinking {
+            self.holds.link_ended();
         }
         if self.link.is_up() {
             self.dispatcher.handle_msg(DispatcherMessage::Disconnected);

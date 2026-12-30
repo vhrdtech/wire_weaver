@@ -97,6 +97,10 @@ The client remembers which staged values it wrote. A commit that would miss some
 `Error::StagedLost`, which lists their names. Write those values again and send the commit again. A commit that ran
 before the module was replaced succeeds as usual, also when its answer comes later.
 
+After a reconnect the client counts every staged value of a mounted API as lost. The device may have started again, and
+then its slot counts the first load again, with nothing staged. The link doesn't tell a start from a short gap, so a
+commit after a gap fails too.
+
 A device that counts loads but is too old to know them in a commit refuses the commit with `OperationNotSupported`.
 
 The count is one byte and wraps. A module replaced exactly 256 times, or a multiple of that, while one commit is on its

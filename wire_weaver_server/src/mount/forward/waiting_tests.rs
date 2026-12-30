@@ -3,7 +3,7 @@
 
 use futures_util::FutureExt;
 use wire_weaver::shrink_wrap::{SerializeShrinkWrapOwned, UNib32};
-use wire_weaver::ww_api::mount::LoadCount;
+use wire_weaver::ww_api::mount::{LoadCount, MountPresenceOwned};
 use wire_weaver::{ConnectionId, Peer, SerializedEvent, ServerTag};
 use ww_client_server::RequestKindOwned;
 use ww_device::PeerMeta;
@@ -313,4 +313,64 @@ fn a_waiting_commit_does_not_go_to_the_next_load() {
     assert_eq!(got.kinds(gone), [2]);
     assert_eq!(commit(&mut forwarder, 3, 1), MountAnswer::Changed);
     assert_eq!(commit(&mut forwarder, 4, 2), MountAnswer::Forwarded);
+}
+
+/// The load the hub's slot announces.
+fn announced(forwarder: &Forwarder<Silent, StoppedAt>) -> Option<LoadCount> {
+    match forwarder.mounts.presence(&path(&HUB)) {
+        MountPresenceOwned::Up { load, .. } => load,
+        other => panic!("{other:?}"),
+    }
+}
+
+/// A link that was up fails while the table still knows the hub as up: what was staged through it is lost, also when
+/// the hub itself lives on. A commit of it doesn't go out on the next link. What is staged after the refusal commits.
+#[test]
+fn a_commit_of_values_that_went_with_a_link_is_refused() {
+    let late = Instant::from_millis(60_000);
+    for found_by_poll in [true, false] {
+        let mut forwarder = forwarder();
+        forward(&mut forwarder, 1, 4, RequestKind::Read);
+        let up = forwarder.mounts.now_up(&path(&HUB)).expect("it is up");
+        let front = forwarder.links.get_mut(&HUB[..]).expect("just opened");
+        front.opened.link_up();
+        forwarder.clock = StoppedAt(late);
+        if found_by_poll {
+            poll(&mut forwarder);
+            assert!(forwarder.links.is_empty());
+        } else {
+            let down = front.link.next_event(late);
+            assert!(matches!(down, Some(LinkEvent::Down(_))));
+            assert!(front.link.is_down());
+        }
+        assert_eq!(commit(&mut forwarder, 2, 1), MountAnswer::Changed);
+        assert!(forwarder.links.is_empty(), "nothing was sent");
+
+        // the refused client learns that its values are lost from the count, and the hub's other links stay
+        assert_eq!(announced(&forwarder), Some(LoadCount(2)));
+        let now = forwarder.mounts.now_up(&path(&HUB)).expect("still up");
+        assert_eq!(now.id, up.id);
+        forwarder.wait().now_or_never().expect("the table changed");
+        assert_eq!(commit(&mut forwarder, 3, 1), MountAnswer::Changed);
+        assert_eq!(announced(&forwarder), Some(LoadCount(2)), "counted once");
+        assert_eq!(commit(&mut forwarder, 4, 2), MountAnswer::Forwarded);
+
+        // the next backend counts on
+        forwarder.mounts.came_up(&path(&HUB), info());
+        assert_eq!(announced(&forwarder), Some(LoadCount(3)));
+    }
+}
+
+/// Only a commit that names the load is refused after a link failed: other requests open the next link.
+#[test]
+fn a_failed_link_leaves_other_requests_alone() {
+    let mut forwarder = forwarder();
+    forward(&mut forwarder, 1, 4, RequestKind::Read);
+    forwarder.clock = StoppedAt(Instant::from_millis(60_000));
+    poll(&mut forwarder);
+    assert!(forwarder.links.is_empty());
+    forward(&mut forwarder, 2, 4, RequestKind::Read);
+    // by a global path: it names no load
+    forward(&mut forwarder, 3, 4, RequestKind::Commit);
+    assert_eq!(announced(&forwarder), Some(LoadCount(1)));
 }

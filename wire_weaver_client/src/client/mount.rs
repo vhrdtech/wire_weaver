@@ -4,10 +4,11 @@
 
 use crate::blocking::off_runtime;
 use crate::client::keyed::{as_ref, path_mut, to_owned};
+use crate::client::mount_tags::{MountBinding, MountFacts, MountTags, ViewState};
 use crate::client::observe::{
     LevelUpdate, ObserveEvent, Observer, PreparedObserve, Second, on_change,
 };
-use crate::client::prepared_connection::learn_mounted;
+use crate::client::prepared_connection::{learn_mounted, publish_mounted};
 use crate::config::IntrospectBundle;
 use crate::device_info::DeviceApiInfo;
 use crate::event_loop::commander::WeakCommander;
@@ -28,9 +29,15 @@ use ww_client_server::{PathKind, PathKindOwned, ResourceIndex};
 use ww_self::mount::{API, PRESENCE};
 use ww_version::ApiHashOwned;
 
+/// How often a view asks again what is mounted when another module came while it learned the API.
+const LEARN_TRIES_MAX: usize = 4;
+
 /// A mount slot of the connected device: generated `<slot>()` and `<slots>_by(&name)` accessors hand one out.
 pub struct MountSlot<'c> {
-    cmd: &'c Commander,
+    /// Knows the API that [Self::slot] is a path in.
+    cmd: Cow<'c, Commander>,
+    /// The same, following the API the slot is in: for a view, which outlives this.
+    link: &'c Commander,
     /// Path of the slot's level as the client names it, before the Commander resolves it.
     slot: PathKindOwned,
 }
@@ -39,13 +46,27 @@ impl Commander {
     /// The mount slot whose level is at `slot`.
     pub fn mount_slot(&self, slot: PathKind<'_>) -> Result<MountSlot<'_>, Error> {
         Ok(MountSlot {
-            cmd: self,
+            cmd: Cow::Borrowed(self),
+            link: self,
             slot: to_owned(slot)?,
         })
     }
 }
 
-impl MountSlot<'_> {
+impl<'c> MountSlot<'c> {
+    /// The slot at `slot` in the API with the tags `found`, an error once `cmd` knows another one.
+    pub(crate) fn found(
+        cmd: &'c Commander,
+        found: Option<&MountTags>,
+        slot: PathKind<'_>,
+    ) -> Result<Self, Error> {
+        Ok(MountSlot {
+            cmd: cmd.as_found(found)?,
+            link: cmd,
+            slot: to_owned(slot)?,
+        })
+    }
+
     /// Path of the slot's level.
     pub fn path(&self) -> &PathKindOwned {
         &self.slot
@@ -75,6 +96,11 @@ impl MountSlot<'_> {
 /// lives: it learns the API when a backend comes `Up`, again when its hashes change (CLT-81 per mount), and resumes
 /// its streams, sinks and observers on the first `Up` after the link came back. [Self::status] tells the program,
 /// apart from the link's state.
+///
+/// At a slot that counts its loads each request names the API it was built for (SRV-129), and the slot refuses the ones
+/// for another API: they fail with [Error::MountChanged] and are never sent again. The view learns the API anew and
+/// refuses calls itself meanwhile. A commit of values staged in a module that was replaced fails with
+/// [Error::StagedLost].
 #[derive(Clone)]
 pub struct MountView {
     /// The link's Commander: reads the slot's `presence`.
@@ -83,6 +109,8 @@ pub struct MountView {
     view: Commander,
     /// Path of the slot's level as the device names it.
     slot: Vec<ResourceIndex>,
+    /// What requests to the slot's own items are built for: the API the slot is in.
+    outer: MountBinding,
     /// The slot's presence as the view last handled it: `Up` once its API is learned.
     status: watch::Receiver<MountPresenceOwned>,
     learning: Learning,
@@ -97,6 +125,7 @@ struct Parts {
     link: Commander,
     view: Commander,
     slot: Vec<ResourceIndex>,
+    outer: MountBinding,
     learning: Learning,
 }
 
@@ -132,6 +161,8 @@ impl MountSlot<'_> {
     }
 
     fn parts(&self) -> Result<Parts, Error> {
+        // before the path is resolved: a slot that moved since refuses the requests, instead of taking them
+        let outer = self.cmd.binding(&self.cmd.facts());
         let (slot, _) = self.cmd.to_ww_client_server_path(as_ref(&self.slot))?;
         let PathKindOwned::Absolute { path: slot } = slot else {
             return Err(Error::User(format!(
@@ -140,11 +171,12 @@ impl MountSlot<'_> {
         };
         let mut api = slot.clone();
         api.push(ResourceIndex::new(UNib32(API)));
-        let view = self.cmd.mount_view(api);
+        let view = self.cmd.mount_view(api, outer.clone());
         Ok(Parts {
-            link: self.cmd.clone(),
+            link: self.link.clone(),
             view,
             slot,
+            outer,
             learning: Arc::new(Semaphore::new(1)),
         })
     }
@@ -177,41 +209,92 @@ impl Parts {
     /// Observing the slot's `presence`, on the link.
     fn observe(&self) -> PreparedObserve<PresenceUpdate, MountPresenceOwned> {
         let modes = DynConfig(BTreeMap::from([(PRESENCE, on_change(Duration::ZERO))]));
-        self.link.prepare_observe(
+        let mut observe = self.link.prepare_observe(
             as_ref(&PathKindOwned::Absolute {
                 path: self.slot.clone(),
             }),
             modes,
             |update: PresenceUpdate| update.0,
-        )
+        );
+        observe.transport.mount = self.outer.clone();
+        observe
     }
 
     fn presence_read(&self) -> PreparedRead<MountPresenceOwned> {
         let mut path = self.slot.clone();
         path.push(ResourceIndex::new(UNib32(PRESENCE)));
-        self.link
+        let mut read = self
+            .link
             .untimed()
-            .prepare_read(as_ref(&PathKindOwned::Absolute { path }))
+            .prepare_read(as_ref(&PathKindOwned::Absolute { path }));
+        read.transport_cmd_tx.mount = self.outer.clone();
+        read
     }
 
     /// Reads the slot's `presence` and learns the API mounted there, see [learn_mounted].
     async fn learn(&self) -> Result<MountPresenceOwned, Error> {
         let _turn = self.learning.acquire().await.map_err(never_closed)?;
-        let presence = self.presence_read().read().await?;
-        if let Some(info) = self.mounted_info(&presence) {
-            learn_mounted(&self.view, info).await?;
-        }
-        Ok(presence)
+        let presence = self.presence_read().read().await;
+        self.learned(presence).await
     }
 
     fn learn_blocking(&self) -> Result<MountPresenceOwned, Error> {
         let _turn =
             futures_lite::future::block_on(self.learning.acquire()).map_err(never_closed)?;
-        let presence = self.presence_read().blocking_read()?;
-        if let Some(info) = self.mounted_info(&presence) {
-            futures_lite::future::block_on(learn_mounted(&self.view, info))?;
+        let presence = self.presence_read().blocking_read();
+        futures_lite::future::block_on(self.learned(presence))
+    }
+
+    /// Learns the API that `presence` names, read just now, and opens the view for requests again. After an error too,
+    /// unless the API there is none for this view: then its requests are refused until the slot's presence changes.
+    async fn learned(
+        &self,
+        presence: Result<MountPresenceOwned, Error>,
+    ) -> Result<MountPresenceOwned, Error> {
+        let learned = match presence {
+            Ok(presence) => self.settle(presence).await,
+            Err(e) => Err(e),
+        };
+        let is_for_good = matches!(
+            learned,
+            Err(Error::ReconnectedOnAnotherLine { .. } | Error::HelloWireMismatch { .. })
+        );
+        if !is_for_good && let Some(state) = self.view.view_state() {
+            state.not_refused();
         }
-        Ok(presence)
+        learned
+    }
+
+    /// Learns the API that `presence` names, or the one that came while it was learned: the facts and the tags of the
+    /// view are of one module.
+    async fn settle(&self, mut presence: MountPresenceOwned) -> Result<MountPresenceOwned, Error> {
+        for _ in 0..LEARN_TRIES_MAX {
+            let Some(info) = self.mounted_info(&presence) else {
+                return Ok(presence);
+            };
+            let mount = MountFacts::of(&self.outer.tags(), &presence);
+            if mount.tags.is_tagged() {
+                self.link.through_hub.takes_tags()?;
+            }
+            let Some(facts) = learn_mounted(&self.view, info).await? else {
+                self.view.remount(mount);
+                return Ok(presence);
+            };
+            // a slot that counts its loads tells when the module went that was asked for its API
+            if mount.load.is_some() {
+                let now = self.presence_read().read().await?;
+                if !MountFacts::of(&self.outer.tags(), &now).is_same(&mount) {
+                    presence = now;
+                    continue;
+                }
+            }
+            publish_mounted(&self.view, facts, mount);
+            return Ok(presence);
+        }
+        Err(Error::Other(format!(
+            "mount slot {:?}: another module came {LEARN_TRIES_MAX} times while its API was learned",
+            self.slot
+        )))
     }
 
     /// The device facts of the mounted API `presence` names, over the link's: `None` while the slot is empty.
@@ -240,10 +323,13 @@ impl Parts {
             reason: format!("it follows its slot on a tokio runtime: {e}"),
         })?;
         let (tx, status) = watch::channel(presence);
+        let state = self.view.view_state().cloned();
         let follower = Follower {
             link: self.link.downgrade(),
             view: self.view.downgrade(),
+            state: state.ok_or_else(|| Error::Other("a mount view without a slot".into()))?,
             slot: self.slot.clone(),
+            outer: self.outer.clone(),
             learning: self.learning.clone(),
         };
         crate::rt::spawn(follower.run(observer, tx));
@@ -251,6 +337,7 @@ impl Parts {
             link: self.link,
             view: self.view,
             slot: self.slot,
+            outer: self.outer,
             status,
             learning: self.learning,
         })
@@ -261,7 +348,9 @@ impl Parts {
 struct Follower {
     link: WeakCommander,
     view: WeakCommander,
+    state: Arc<ViewState>,
     slot: Vec<ResourceIndex>,
+    outer: MountBinding,
     learning: Learning,
 }
 
@@ -270,6 +359,21 @@ fn mounted_hash(presence: &MountPresenceOwned) -> Option<&ApiHashOwned> {
     match presence {
         MountPresenceOwned::Up { hash, .. } => Some(&hash.no_docs),
         _ => None,
+    }
+}
+
+/// Whether the module of the presence `now` is another than that of `before`, by the slot's count of its loads.
+fn is_reloaded(before: &MountPresenceOwned, now: &MountPresenceOwned) -> bool {
+    match (before, now) {
+        (
+            MountPresenceOwned::Up {
+                load: Some(before), ..
+            },
+            MountPresenceOwned::Up {
+                load: Some(now), ..
+            },
+        ) => before != now,
+        _ => false,
     }
 }
 
@@ -290,7 +394,13 @@ impl Follower {
             let event = tokio::select! {
                 () = tx.closed() => return,
                 event = observer.recv_event() => event,
+                // the slot refused a request of the view: what is there now
+                () = self.state.refused() => Ok(ObserveEvent::Dropped { events: 0 }),
             };
+            if matches!(event, Ok(ObserveEvent::Resumed)) {
+                // the slot holds in the API it is in now, else observing it had ended
+                self.outer.move_to(observer.mount());
+            }
             let fresh = match event {
                 Ok(ObserveEvent::Update(observed)) => Some(observed.value),
                 Ok(ObserveEvent::Disconnected) => {
@@ -304,6 +414,11 @@ impl Follower {
             let Some(parts) = self.parts() else {
                 return;
             };
+            if let Some(fresh @ MountPresenceOwned::Up { .. }) = &fresh {
+                // before the API is read: a commit from now on knows what the module before took with it
+                self.state
+                    .note_load(&MountFacts::of(&self.outer.tags(), fresh));
+            }
             let presence = match &fresh {
                 Some(MountPresenceOwned::Up { .. }) | None => match parts.learn().await {
                     Ok(presence) => presence,
@@ -315,10 +430,16 @@ impl Follower {
                         continue;
                     }
                 },
-                Some(gone) => gone.clone(),
+                Some(gone) => {
+                    // its slot answers now
+                    self.state.not_refused();
+                    gone.clone()
+                }
             };
             // what the update told of went already: the streams at the module there now are to be opened again
             gap |= fresh.is_some_and(|fresh| mounted_hash(&fresh) != mounted_hash(&presence));
+            // a reload the slot counted, without an empty slot in between: the same for its streams
+            gap |= is_reloaded(&tx.borrow(), &presence);
             let was_up = !gap && matches!(*tx.borrow(), MountPresenceOwned::Up { .. });
             if matches!(presence, MountPresenceOwned::Up { .. }) {
                 if !was_up {
@@ -339,6 +460,7 @@ impl Follower {
             link: self.link.upgrade()?,
             view: self.view.upgrade()?,
             slot: self.slot.clone(),
+            outer: self.outer.clone(),
             learning: self.learning.clone(),
         })
     }
@@ -404,6 +526,7 @@ impl MountView {
             link: self.link.clone(),
             view: self.view.clone(),
             slot: self.slot.clone(),
+            outer: self.outer.clone(),
             learning: self.learning.clone(),
         }
     }

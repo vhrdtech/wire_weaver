@@ -1,3 +1,4 @@
+use crate::client::mount_tags::Refusal;
 use crate::client::observe::{LevelRoute, ObserveRouteHook};
 use crate::client::positioned::Shared;
 use crate::client::prepared_stream_open::decode_opened;
@@ -31,6 +32,8 @@ pub struct ResponseSender {
     done: oneshot::Sender<Result<Vec<u8>, Error>>,
     /// Told when the device keeps a timed request until its time (API-66), dropped with the answer otherwise.
     queued: Option<oneshot::Sender<()>>,
+    /// The request went into a mount slot (SRV-129): reads the slot's refusal.
+    refusal: Option<Box<Refusal>>,
 }
 
 impl ResponseSender {
@@ -41,12 +44,24 @@ impl ResponseSender {
         let sender = ResponseSender {
             done,
             queued: Some(queued),
+            refusal: None,
         };
         (sender, done_rx, queued_rx)
     }
 
+    /// The answer passes `refusal` first, also when nobody waits for it anymore.
+    pub(crate) fn watched_by(self, refusal: Refusal) -> Self {
+        ResponseSender {
+            refusal: Some(Box::new(refusal)),
+            ..self
+        }
+    }
+
     pub(crate) fn send(self, answer: Result<Vec<u8>, Error>) -> Result<(), Result<Vec<u8>, Error>> {
-        self.done.send(answer)
+        self.done.send(match self.refusal {
+            Some(refusal) => refusal.read(answer),
+            None => answer,
+        })
     }
 
     /// Nobody waits for the answer anymore.
@@ -64,7 +79,11 @@ impl ResponseSender {
 
 impl From<oneshot::Sender<Result<Vec<u8>, Error>>> for ResponseSender {
     fn from(done: oneshot::Sender<Result<Vec<u8>, Error>>) -> Self {
-        ResponseSender { done, queued: None }
+        ResponseSender {
+            done,
+            queued: None,
+            refusal: None,
+        }
     }
 }
 
@@ -857,12 +876,13 @@ impl RxDispatcher {
                 return false;
             }
             while let Some(sideband) = inner.poll(now_ms) {
+                let kind = RequestKindOwned::StreamSideband { sideband };
                 let req = ww_client_server::RequestOwned {
                     seq: UVlq32Backfill(0),
                     priority: ww_client_server::Priority::NORMAL.to_wire(),
                     context: None,
                     path_kind: PathKindOwned::Absolute { path: path.clone() },
-                    kind: RequestKindOwned::StreamSideband { sideband },
+                    kind: shared.mount.wrap(kind),
                 };
                 match req.to_ww_bytes_owned() {
                     Ok(bytes) => out.push(bytes),

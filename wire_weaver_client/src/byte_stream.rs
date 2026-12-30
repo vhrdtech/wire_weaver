@@ -266,10 +266,6 @@ pub(crate) struct Tunnel {
     /// The medium the tap records
     tap_medium: ww_tap::Medium,
     /// What the hub (or the serving process) says its version is
-    #[cfg_attr(
-        not(feature = "hub"),
-        allow(dead_code, reason = "only used with the `hub` feature")
-    )]
     pub(crate) hub_version: String,
     /// Held for a device that takes one host at a time ([ClientConfig::ipc_exclusive](
     /// crate::ClientConfig::ipc_exclusive)), for as long as the link lives

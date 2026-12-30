@@ -301,6 +301,23 @@ async fn the_dynamic_client_holds() {
     .await;
 }
 
+/// All holds of a program have one token: the device can't tell the end of the old one from that of the new one.
+#[tokio::test(start_paused = true)]
+async fn an_old_handle_ends_no_new_hold() {
+    local(async {
+        let (device, _) = start("lifecycle/old_handle");
+        let client = Client::connect(&device).await;
+        let old = client.motor().hold("bench").take().await.unwrap();
+        sleep(700 * MS).await;
+        lost(old.check());
+        let new = client.motor().hold("bench").take().await.unwrap();
+        lost(old.end(HoldEnd::Closed).send().await);
+        assert!(is_held(&new).await);
+        new.end(HoldEnd::Closed).send().await.unwrap();
+    })
+    .await;
+}
+
 #[tokio::test(start_paused = true)]
 async fn a_hold_is_taken_by_a_promise() {
     local(async {

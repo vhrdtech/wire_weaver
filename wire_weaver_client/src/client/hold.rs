@@ -31,6 +31,9 @@ use ww_client_server::{PathKindOwned, RequestKindOwned};
 /// What an answer changes for the hold it is about; gets when the request was sent.
 type OnAnswer<T> = Box<dyn FnOnce(&T, StdInstant) + Send + Sync>;
 
+/// Whether a request may still go out, asked as it is sent.
+type MaySend = Box<dyn FnOnce() -> Result<(), Error> + Send + Sync>;
+
 /// One [HoldOpOwned] for a level, answered with a `T`.
 #[must_use = "PreparedHoldOp does nothing, unless send() or blocking_send() is used"]
 pub struct PreparedHoldOp<T> {
@@ -38,6 +41,7 @@ pub struct PreparedHoldOp<T> {
     path_kind: Result<PathKindOwned, Error>,
     op: HoldOpOwned,
     timeout_override: Option<Duration>,
+    may_send: Option<MaySend>,
     on_answer: Option<OnAnswer<T>>,
     _phantom: PhantomData<T>,
 }
@@ -54,12 +58,20 @@ impl<T: DeserializeShrinkWrapOwned + Debug> PreparedHoldOp<T> {
         self
     }
 
+    fn only_if(mut self, may: impl FnOnce() -> Result<(), Error> + Send + Sync + 'static) -> Self {
+        self.may_send = Some(Box::new(may));
+        self
+    }
+
     /// Send it, await its answer (or timeout).
     ///
     /// # Errors
     ///
     /// The device's refusal, [Error::Common] or [Error::RemoteError], or the link's.
     pub async fn send(self) -> Result<T, Error> {
+        if let Some(may_send) = self.may_send {
+            may_send()?;
+        }
         let kind = RequestKindOwned::from_hold(self.op);
         let sent = clock::now();
         let answer = self
@@ -76,6 +88,9 @@ impl<T: DeserializeShrinkWrapOwned + Debug> PreparedHoldOp<T> {
     ///
     /// As [send](Self::send).
     pub fn blocking_send(self) -> Result<T, Error> {
+        if let Some(may_send) = self.may_send {
+            may_send()?;
+        }
         let kind = RequestKindOwned::from_hold(self.op);
         let sent = clock::now();
         let answer = self.transport_cmd_tx.send_request_blocking(
@@ -227,6 +242,7 @@ impl Level<HoldRequests> {
             path_kind: Ok(self.path_kind.clone()),
             op,
             timeout_override: None,
+            may_send: None,
             on_answer: None,
             _phantom: PhantomData,
         }
@@ -274,6 +290,7 @@ impl PreparedHold {
             path_kind: self.path_kind,
             op: HoldOpOwned::Describe,
             timeout_override: None,
+            may_send: None,
             on_answer: None,
             _phantom: PhantomData,
         }
@@ -455,10 +472,15 @@ impl Hold {
     ///
     /// Dropped before it is sent, or not answered, or refused (a level that must not run without a host refuses
     /// [HoldEnd::Leave]), the hold ends as a dropped one does: lost.
+    ///
+    /// One that is over already sends nothing and fails with [Error::HoldLost]: this program may have taken the level
+    /// again since.
     pub fn end(self, how: HoldEnd) -> PreparedHoldOp<HoldStateOwned> {
         let ending: Ending<_> = self.kept.ending();
         let token = ending.level().speaks.token;
+        let shared = ending.shared.clone();
         let end = ending.level().op(HoldOpOwned::End { token, how });
+        let end = end.only_if(move || shared.may_end());
         end.on_answer(move |state: &HoldStateOwned, _| {
             ending.answered(matches!(
                 state,

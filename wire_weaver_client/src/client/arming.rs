@@ -353,7 +353,8 @@ impl Armed {
         self.kept.stop_signs();
     }
 
-    /// End the arming: [End::Closed] when the program is done, [End::Leave] to keep the outputs as they are.
+    /// End the arming: [End::Closed] when the program is done, [End::Leave] to keep the outputs as they are. One that is
+    /// over already sends nothing: this program may have armed the level again since.
     ///
     /// Dropped before it is sent, or not answered, or refused (a level that must not run without a program refuses
     /// [End::Leave]), the arming ends as a dropped one does: lost.
@@ -387,6 +388,7 @@ impl PreparedDisarm {
     ///
     /// [Error::ArmingLost] when the arming ended before, the device's refusal, or the link's.
     pub async fn send(self) -> Result<(), Error> {
+        self.ending.shared.may_end()?;
         let level = self.ending.level();
         let (path_kind, kind) = level.speaks.disarm(&level.path_kind, self.how)?;
         let transport = level.transport_cmd_tx.clone();
@@ -403,6 +405,7 @@ impl PreparedDisarm {
     ///
     /// As [send](Self::send).
     pub fn blocking_send(self) -> Result<(), Error> {
+        self.ending.shared.may_end()?;
         let level = self.ending.level();
         let (path_kind, kind) = level.speaks.disarm(&level.path_kind, self.how)?;
         let answer =

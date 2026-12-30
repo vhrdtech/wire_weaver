@@ -11,18 +11,22 @@ use ww_registry::stream::{
 };
 use ww_registry::{NumberType, SetupErrorKind, Shape};
 
-use crate::app::{WwApp, text, with};
+use crate::app::{WwApp, is_close, text, with};
 use crate::error::{WW_BAD_LENGTH, WW_BAD_TYPE, WW_NULL, WW_OK, WW_QUEUE_FULL, WW_WRONG_TIME};
 use crate::raw::{CType, Plain, TYPES};
 use crate::units;
 
 /// What the header's `WW_STREAM` counts before the items.
-pub(crate) const STREAM_LEN: usize = 32 + 16 * size_of::<usize>();
+pub(crate) const STREAM_LEN: usize = 8 + 12 * size_of::<usize>();
 
 const _: () = {
     assert!(
         size_of::<WwStream>() <= STREAM_LEN,
         "WW_STREAM_LEN is too small"
+    );
+    assert!(
+        is_close(STREAM_LEN, size_of::<WwStream>()),
+        "WW_STREAM_LEN is too large"
     );
     assert!(
         align_of::<WwStream>() <= align_of::<u64>(),

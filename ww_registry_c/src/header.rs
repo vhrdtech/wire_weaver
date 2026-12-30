@@ -395,9 +395,9 @@ fn the_formulas_are_the_same() {
             formula(64, 24),
         ),
         (
-            "#define WW_STREAM_LEN (32 + 16 * sizeof(void *))",
+            "#define WW_STREAM_LEN (8 + 12 * sizeof(void *))",
             crate::stream::STREAM_LEN,
-            formula(32, 16),
+            formula(8, 12),
         ),
         (
             "#define WW_ITEMS_CHOICE(names) (2 + ((names) + 3) / 4)",

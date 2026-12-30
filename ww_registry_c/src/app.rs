@@ -32,15 +32,25 @@ const MODEL_LEN_MIN: usize = 256;
 pub(crate) const APP_LEN: usize = 1920 + 192 * size_of::<usize>();
 pub(crate) const ITEM_LEN: usize = 64 + 24 * size_of::<usize>();
 
+/// Bytes of the pieces as [Parts] puts them one after another, with what aligns the next one.
+const APP_USED: usize = padded::<WwApp>() + padded::<Buffers>();
+const ITEM_USED: usize = padded::<Item>() + padded::<Slot>();
+
+const fn padded<T>() -> usize {
+    size_of::<T>().next_multiple_of(align_of::<u64>())
+}
+
+/// Whether `len` wastes at most an eighth of the bytes `used`. The header's formulas are made for 32-bit cores, so
+/// others pass.
+pub(crate) const fn is_close(len: usize, used: usize) -> bool {
+    size_of::<usize>() != 4 || len <= used + used / 8
+}
+
 const _: () = {
-    assert!(
-        size_of::<WwApp>() + size_of::<Buffers>() <= APP_LEN,
-        "WW_APP_LEN is too small"
-    );
-    assert!(
-        size_of::<Item>() + size_of::<Slot>() <= ITEM_LEN,
-        "WW_ITEM_LEN is too small"
-    );
+    assert!(APP_USED <= APP_LEN, "WW_APP_LEN is too small");
+    assert!(ITEM_USED <= ITEM_LEN, "WW_ITEM_LEN is too small");
+    assert!(is_close(APP_LEN, APP_USED), "WW_APP_LEN is too large");
+    assert!(is_close(ITEM_LEN, ITEM_USED), "WW_ITEM_LEN is too large");
 };
 
 /// Stands for an item there is no memory for.

@@ -95,7 +95,7 @@ extern "C" {
     static uint64_t name[(WW_APP_LEN + (items) * WW_ITEM_LEN + (model_len) + 7) / 8]
 
 /* Memory for a stream whose queue holds `count` items of the C type `type`. */
-#define WW_STREAM_LEN (32 + 16 * sizeof(void *))
+#define WW_STREAM_LEN (8 + 12 * sizeof(void *))
 #define WW_STREAM(name, type, count) static uint64_t name[(WW_STREAM_LEN + (count) * sizeof(type) + 7) / 8]
 
 /* Memory of ww_start_udp. */

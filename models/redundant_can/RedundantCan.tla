@@ -42,9 +42,9 @@ CONSTANTS
   LookAlways,     \* afc76e871: look again before a frame that follows its priority passes, too
   Stops,          \* how many stops the sender sends, each at any time
   SlotAt,         \* when its slots are, in ticks after BlockAt: <<>> for a sender that doesn't know the schedule
-  AgesByRank,     \* 6a90e06ba: what is late or far ahead goes by the frames of the same rank
-  UrgentFirst,    \* 3e56cdac3: a stop or a slot passes the ordinary frames of the other buses
-  SlotWaits,      \* 078c3b66d: a prepared slot doesn't pass what waits behind the first stop
+  AgesByRank,     \* 6a90e06bab: what is late or far ahead goes by the frames of the same rank
+  UrgentFirst,    \* 3e56cdac3a: a stop or a slot passes the ordinary frames of the other buses
+  SlotWaits,      \* 078c3b66dc: a prepared slot doesn't pass what waits behind the first stop
   DropsSlots,     \* a slot that still waits at the end of the block is dropped (Hold::close)
   StopsWaitAlone, \* each stop has a time of its own after which a bus gives it up (Kept::give_up)
   ShowsEachRank   \* a bus shows its first frame of each rank: when it shows one alone, that hides older ones of other ranks
@@ -589,15 +589,22 @@ Fill(front, q, count, last, isNew) ==
            \cup IF front = <<>> \/ last = count \/ Rank(q[late].n) >= Rank(q[next].n) THEN {}
                 ELSE Fill(Append(front, q[late]), RemoveAt(q, late), last - 1, last - 1, TRUE)
 FillAll(front, q, has) ==
-  UNION {Fill(front, q, c[1], c[2], FALSE) : c \in {c \in Seen(q, has) \X Seen(q, has) : c[1] <= c[2]}}
+  LET seen == Seen(q, has)
+      last == IF HasUrgent THEN seen ELSE {Len(q)}
+  IN  UNION {Fill(front, q, c[1], c[2], FALSE) : c \in {c \in seen \X last : c[1] <= c[2]}}
 CountOf(sl) == Cardinality({p \in Bus \X (1..3) : p[2] <= Len(sl[p[1]])})
+
+\* How many frames of each queue the receiver finds, when it asks whether a stop or a slot is behind the frame that a bus shows
+UrgentCounts(q, has) ==
+  IF ShowsEachRank \/ ~HasUrgent THEN {[b \in Bus |-> 0]}
+  ELSE {c \in [Bus -> UNION {{0} \cup Seen(q[b], has) : b \in Bus}] :
+          \A b \in Bus : c[b] \in (IF IsUrgent(q[b], Len(q[b])) THEN Seen(q[b], has) ELSE {0})}
 
 \* RedundantRx::next after a look at all buses: take the chosen frame, or look again first. `q` and `has` are the queues and
 \* `brought` by now. Without `ShowsEachRank` that look may bring a stop or a slot behind the frame that a bus shows, and the
 \* frame that was chosen goes all the same.
 Decide(sl, q, has) ==
-  \E count \in {c \in [Bus -> UNION {{0} \cup Seen(q[b], has) : b \in Bus}] :
-                 \A b \in Bus : c[b] \in (IF ~ShowsEachRank /\ IsUrgent(q[b], Len(q[b])) THEN Seen(q[b], has) ELSE {0})} :
+  \E count \in UrgentCounts(q, has) :
   LET urgent == {b \in Bus : IsUrgent(q[b], count[b])}
       row == IF ShowsEachRank THEN Row(sl, MinOf({Rank(f.n) : f \in UNION {Range(sl[b]) : b \in Bus}}))
              ELSE [b \in Bus |-> IF sl[b] = <<>> THEN Empty ELSE sl[b][1]]

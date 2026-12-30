@@ -580,12 +580,97 @@ async fn pass_on<C: Connect>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::mount::global_paths::tests::{tags, tv};
+    use std::future::Pending;
+    use std::io;
     use std::net::SocketAddr;
     use wire_weaver::shrink_wrap::UNib32;
-    use wire_weaver::{Peer, PeerKey, Principal, TraceContext, TraceFlags, TraceId};
+    use wire_weaver::{
+        ConnectionId, Peer, PeerKey, Principal, ServerTag, TraceContext, TraceFlags, TraceId,
+    };
+    use ww_byte_stream::Target;
     use ww_client_server::RequestContext;
     use ww_client_server::forwarded::{ForwardedPeer, ForwardedPrincipal};
     use ww_client_server::ww_si::Millis;
+    use ww_device::PeerMeta;
+
+    /// A backend whose link never opens.
+    struct Silent;
+
+    impl Connect for Silent {
+        type Stream = futures_util::io::Cursor<Vec<u8>>;
+        type Opening = Pending<io::Result<Self::Stream>>;
+
+        fn connect(&self) -> Self::Opening {
+            std::future::pending()
+        }
+    }
+
+    struct Stopped;
+
+    impl Clock for Stopped {
+        fn now(&self) -> Instant {
+            Instant::from_millis(100)
+        }
+
+        async fn wait_until(&self, _: Instant) {
+            std::future::pending().await
+        }
+    }
+
+    /// A request that finds its slot's backend gone before the poll does ends the streams of the old link too.
+    #[test]
+    fn a_request_that_finds_the_backend_gone_closes_its_streams() {
+        let connection = Connection {
+            id: ConnectionId(1),
+            peer: Peer::Local,
+            server: ServerTag::NONE,
+            client: PeerMeta::default(),
+            client_version: None,
+            message_len_max: 512,
+            pumps: (),
+        };
+        let mut forwarder = Forwarder::new(&Mounts::new(tv()), &connection, Stopped);
+        let at = |ids: &[u32]| -> Vec<ResourceIndex> {
+            ids.iter()
+                .map(|id| ResourceIndex::new(UNib32(*id)))
+                .collect()
+        };
+        let (slot, stream) = (vec![0, 1], vec![0, 1, 3]);
+        let params = LinkParams {
+            target: Target::Device(String::new()),
+            message_len_max: 512,
+            model_wire: None,
+            api: None,
+        };
+        let front = FrontLink {
+            link: BackendLink::open(&Silent, params, Stopped.now()),
+            up: 1,
+            tag: tags()[0],
+            was_up: true,
+            prefix: MountPrefix::from_vec(at(&slot)),
+            reads_context: false,
+            message_len_max: 512,
+            in_flight: BTreeMap::new(),
+            closable: BTreeSet::from([stream.clone()]),
+        };
+        forwarder.links.insert(slot, front);
+
+        let path = at(&stream);
+        let request = Request {
+            path_kind: PathKind::absolute(&path),
+            ..request(None)
+        };
+        let asked = MountRequest {
+            request: &request,
+            path: &path[2..],
+            api: Some(tags()[0]),
+        };
+        let answer = forwarder.forward(&CallContext::new(3), &asked);
+        assert_eq!(answer, MountAnswer::Unavailable);
+        assert!(forwarder.links.is_empty());
+        assert_eq!(forwarder.closes, [stream]);
+    }
 
     fn request<'a>(context: Option<&'a RequestContext>) -> Request<'a> {
         Request {

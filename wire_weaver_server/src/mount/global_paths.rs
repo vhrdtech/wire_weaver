@@ -275,7 +275,7 @@ impl<'a> Wanted<'a> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use wire_weaver::shrink_wrap::{RefVec, SerializeShrinkWrapOwned, UVlq32Backfill};
     use wire_weaver::ww_version::{
         ApiHash, ApiHashPair, CompactVersion, FullVersion, GlobalTypeId, Version,
@@ -361,7 +361,7 @@ mod tests {
     }
 
     /// `Tv`: `mount!(hub)` at 0, `mounts!(ext)` at 1, `info: Info` at 2.
-    fn tv() -> Arc<ApiBundleOwned> {
+    pub(in crate::mount) fn tv() -> Arc<ApiBundleOwned> {
         let mount = || ApiItemKindOwned::Mount {
             expects: None,
             presence_ty: TypeOwned::OutOfLine {
@@ -421,7 +421,7 @@ mod tests {
     const HUB: [ResourceIndex; 2] = resource_path([0, 1]);
 
     /// The tag of the hub's API, and of another one.
-    fn tags() -> [ApiTag; 2] {
+    pub(in crate::mount) fn tags() -> [ApiTag; 2] {
         let tag = |hash: &'static [u8]| {
             ApiTag::of(&ApiHashPair {
                 no_docs: ApiHash::new(hash),

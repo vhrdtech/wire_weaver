@@ -1512,14 +1512,10 @@ pub(crate) async fn learn_mounted(
 pub(crate) fn publish_mounted(view: &Commander, mut facts: DeviceFacts, mount: MountFacts) {
     let before = view.facts();
     facts.mount = mount;
-    let forget = || {
-        view.clear_const_cache();
-        view.keys.clear();
-    };
-    forget();
+    view.forget_instance();
     view.publish(facts);
     // again: an answer of the API before may have come until then (SRV-129)
-    forget();
+    view.forget_instance();
     if before.learned {
         view.end_shifted(&before);
     }
@@ -1828,8 +1824,8 @@ fn create_commander_blocking(
 }
 
 /// What `commander` learns of the device `info` describes, as a connect does, without publishing it: its
-/// introspection data unless the client has it, the global trait paths, how the client's resources match the
-/// device's. A reconnect onto another revision of the device's API learns it the same way (CLT-81). What reads files
+/// introspection data unless the client has it, how the client's resources match the device's. A reconnect onto another
+/// revision of the device's API learns it the same way (CLT-81). What reads files
 /// runs on the blocking pool, so the runtime's other tasks go on meanwhile.
 async fn learn_facts(
     commander: &Commander,
@@ -1889,8 +1885,8 @@ fn learn_sent(
     let Learning {
         mut facts, checked, ..
     } = learning;
-    let no_introspection = sent.is_some_and(|sent| take_sent(commander, &mut facts, sent));
-    finish_learning(commander, facts, no_introspection, checked)
+    facts.no_introspection = sent.is_some_and(|sent| take_sent(commander, &mut facts, sent));
+    finish_learning(commander, facts, checked)
 }
 
 /// What a connect learned before of the device's API with this client, kept in the cache ([crate::learned]).
@@ -1953,15 +1949,14 @@ fn take_sent(
     }
 }
 
-/// The global trait paths and the API match of `facts`, now that its introspection data is known; `checked`: the
-/// comparison a learned record kept. A fresh put-back is kept as a learned record.
+/// The API match of `facts`, now that its introspection data is known; `checked`: the comparison a learned record kept.
+/// A fresh put-back is kept as a learned record. Changes nothing of `commander`: facts that are refused or dropped
+/// leave it as it was, [Commander::publish] takes them.
 fn finish_learning(
     commander: &Commander,
     mut facts: DeviceFacts,
-    no_introspection: bool,
     checked: Option<ApiCompat>,
 ) -> Result<DeviceFacts, crate::Error> {
-    attach_global_paths(commander, &facts, no_introspection);
     facts.resolve_api_match_with(commander.client_introspect(), checked, commander.resolver)?;
     if let Some(device) = &mut facts.device_introspect {
         let compat = match &facts.api_match {
@@ -1972,21 +1967,6 @@ fn finish_learning(
     }
     facts.learned = true;
     Ok(facts)
-}
-
-/// Tell the connection's global trait paths (SRV-53) how to reach the device, and its API if the connection has it.
-fn attach_global_paths(commander: &Commander, facts: &DeviceFacts, no_introspection: bool) {
-    let api = match &facts.device_introspect {
-        Some(bundle) => Some(Some(bundle)),
-        None if no_introspection => Some(None),
-        None => None,
-    };
-    commander.global_paths.attach(
-        commander.transport().downgrade(),
-        facts.connected_device.user_api_version.clone(),
-        facts.connected_device.user_api_hash.clone(),
-        api,
-    );
 }
 
 fn check_interfaces(config: &ValidatedConfig) -> Result<Vec<InterfaceKind>> {

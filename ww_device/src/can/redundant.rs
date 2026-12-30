@@ -36,7 +36,6 @@
 //!   bus, and a block holds the frames on all of them. See [slots].
 
 use core::cell::{Cell, RefCell};
-use core::cmp::Ordering;
 use core::future::{Future, poll_fn};
 use core::pin::pin;
 use core::task::{Context, Poll};
@@ -57,8 +56,8 @@ pub use ww_link::can::redundant::{
 
 use super::hold::{Arming, CanHold, CanStop, SlotCounts, StopCount, StopState, TxFrame, is_stop};
 use super::{CanQueue, CanQueueState, CanRx, CanRxFrame, CanTx, TxStamp};
-use crate::Clock;
 use crate::time::Instant;
+use crate::{Clock, Priority};
 
 pub use slots::Slots;
 use slots::{MaybeSlots, StopCopy};
@@ -665,7 +664,7 @@ impl<M: RawMutex, T: CanQueue, C: Clock, const BUSES: usize, P: MaybeOwn<BUSES>,
             can: self,
             drivers,
             copies: CopyMatcher::with_rule(self.with(|shared| shared.sender.window())),
-            slots: [const { Slot::EMPTY }; BUSES],
+            fronts: [const { Fronts::EMPTY }; BUSES],
             turn: 0,
             empty_at: Instant::from_micros(0),
             changes: 0,
@@ -1483,7 +1482,12 @@ impl<S: MaybeSlots> Read<S> {
             extended: self.extended,
             data: &data[..usize::from(self.len)],
         };
-        (copy, S::came_at(self.free, self.at))
+        (copy, self.on_schedule())
+    }
+
+    /// `at` without the blocks of a schedule.
+    fn on_schedule(&self) -> CameAt {
+        S::came_at(self.free, self.at)
     }
 
     fn frame(&self) -> CanRxFrame {
@@ -1494,6 +1498,11 @@ impl<S: MaybeSlots> Read<S> {
             stamp: self.is_stamped.then_some(self.at.latest),
         }
     }
+}
+
+/// The [rank](CopyFrame::rank) of a 29-bit identifier with `priority`.
+fn rank_of(priority: Priority) -> usize {
+    usize::from(Priority::HIGHEST.level() - priority.level()).min(RANKS - 1)
 }
 
 /// The bus after `bus`, in turn.
@@ -1512,21 +1521,9 @@ fn rank(id: u32, extended: bool) -> usize {
     frame.rank()
 }
 
-/// Whether the frame in the slot of the bus `this` goes before that of the bus `first`.
-fn is_before<const LEN: usize, S: MaybeSlots>(
-    slots: &[Slot<LEN, S>],
-    this: usize,
-    first: usize,
-) -> bool {
-    let on_clock = |bus: usize| slots.get(bus)?.on_clock(bus);
-    on_clock(this)
-        .zip(on_clock(first))
-        .is_some_and(|(this, first)| goes_before(&this, &first))
-}
-
-/// Of two frames that are to pass on, whether `this` goes before `first`. Another bus may still have the frames that are
-/// missing before the one, behind the other. The count tells it for one sender and priority. Otherwise the stop or the slot goes
-/// first, as a queue hands them out before older frames, and then the older frame. Times that aren't known decide nothing.
+/// Of two frames of one [rank](CopyFrame::rank) that are to pass on, whether `this` goes before `first`. Another bus may still
+/// have the frames that are missing before the one, behind the other. The count tells it for one sender and priority, and
+/// otherwise the older frame goes first. Times that aren't known decide nothing.
 ///
 /// The times are those of the clock. Without the blocks of a schedule all frames in one have the same time, and a node that
 /// doesn't know the schedule yet sends there too.
@@ -1534,74 +1531,122 @@ fn goes_before(
     (this, this_at): &(CopyFrame<'_>, CameAt),
     (first, first_at): &(CopyFrame<'_>, CameAt),
 ) -> bool {
-    if this.precedes(first) {
-        return true;
-    }
-    if first.precedes(this) {
-        return false;
-    }
-    match this.rank().cmp(&first.rank()) {
-        Ordering::Less => true,
-        Ordering::Equal => this_at.latest < first_at.earliest,
-        Ordering::Greater => false,
-    }
+    this.precedes(first) || (!first.precedes(this) && this_at.latest < first_at.earliest)
 }
 
 /// What [RedundantRx] takes next.
-struct Next<S: MaybeSlots> {
+#[derive(Copy, Clone)]
+struct Next {
     bus: usize,
+    /// In [Fronts::places] of the bus.
+    place: usize,
     found: FoundCopy,
-    /// A stop or a slot that passes the frame in the slot of its bus.
-    urgent: Option<Read<S>>,
 }
 
-impl<S: MaybeSlots> Next<S> {
-    /// It is to pass on, but frames before it may still wait on another bus. Not a stop or a slot that passes the frame in
-    /// the slot of its bus: it waits for none.
+impl Next {
+    /// It is to pass on, but frames before it may still wait on another bus.
     fn is_to_pass(&self) -> bool {
-        self.urgent.is_none() && matches!(self.found.arrival(), Arrival::First { .. })
+        matches!(self.found.arrival(), Arrival::First { .. })
     }
 }
 
-/// The oldest frame a bus received that was not passed on yet.
+/// A frame of a bus that was not passed on yet.
 struct Slot<const LEN: usize, S: MaybeSlots> {
     read: Option<Read<S>>,
-    /// [Read::free] of the last frame of each [rank](CopyFrame::rank), also after that was passed on. A slot passes older
-    /// frames in the queue, so its time isn't one that they came after.
-    last: [S::Came; RANKS],
+    /// [Fronts::reads] at that time.
+    order: u8,
     data: [u8; LEN],
 }
 
 impl<const LEN: usize, S: MaybeSlots> Slot<LEN, S> {
     const EMPTY: Self = Slot {
         read: None,
-        last: [S::NEVER; RANKS],
+        order: 0,
         data: [0; LEN],
     };
 
-    #[inline(always)]
-    fn keep(&mut self, read: Read<S>) {
-        self.note(&read);
-        self.read = Some(read);
+    fn rank(&self) -> Option<usize> {
+        let read = self.read.as_ref()?;
+        Some(rank(read.id, read.extended))
+    }
+}
+
+/// The first frame of each [rank](CopyFrame::rank) that a bus received and that was not passed on yet. A driver hands out
+/// stops and slots before older frames, so one frame alone would hide older ones of another rank.
+///
+/// Any place holds any rank: an interrupt may bring a stop after the driver told that an ordinary frame is next. Then the bus
+/// has two stops here for a while.
+struct Fronts<const LEN: usize, S: MaybeSlots> {
+    places: [Slot<LEN, S>; RANKS],
+    /// Frames read so far, wrapping.
+    reads: u8,
+    /// [Read::free] of the last frame of each rank, also after that was passed on. A slot passes older frames in the queue,
+    /// so its time isn't one that they came after.
+    last: [S::Came; RANKS],
+}
+
+impl<const LEN: usize, S: MaybeSlots> Fronts<LEN, S> {
+    const EMPTY: Self = Fronts {
+        places: [const { Slot::EMPTY }; RANKS],
+        reads: 0,
+        last: [S::NEVER; RANKS],
+    };
+
+    fn is_empty(&self) -> bool {
+        self.places.iter().all(|slot| slot.read.is_none())
     }
 
-    /// `read` is the last frame of its rank.
+    /// The place of the frame of `rank` that was read first.
+    fn first(&self, rank: usize) -> Option<usize> {
+        let of_rank = |(_, slot): &(usize, &Slot<LEN, S>)| slot.rank() == Some(rank);
+        let each = self.places.iter().enumerate().filter(of_rank);
+        let first = each.max_by_key(|(_, slot)| self.reads.wrapping_sub(slot.order));
+        first.map(|(place, _)| place)
+    }
+
+    /// Where the next frame of the driver goes: a frame of the rank `next`, `None` when the driver doesn't tell it. None
+    /// without room, and while a frame of that rank is here.
+    fn room_for(&self, next: impl FnOnce() -> Option<usize>) -> Option<usize> {
+        if self.is_empty() {
+            return Some(0);
+        }
+        let free = self.places.iter().position(|slot| slot.read.is_none())?;
+        let next = next()?;
+        self.first(next).is_none().then_some(free)
+    }
+
     #[inline(always)]
-    fn note(&mut self, read: &Read<S>) {
+    fn keep(&mut self, place: usize, read: Read<S>) {
         self.last[rank(read.id, read.extended)] = read.free;
+        self.reads = self.reads.wrapping_add(1);
+        let slot = &mut self.places[place];
+        slot.order = self.reads;
+        slot.read = Some(read);
     }
 
-    /// The frame, of `bus`.
+    /// The frame at `place`, of `bus`.
     #[inline(always)]
-    fn copy(&self, bus: usize) -> Option<(CopyFrame<'_>, CameAt)> {
-        Some(self.read.as_ref()?.copy(bus, &self.data))
+    fn copy(&self, bus: usize, place: usize) -> Option<(CopyFrame<'_>, CameAt)> {
+        let slot = self.places.get(place)?;
+        Some(slot.read.as_ref()?.copy(bus, &slot.data))
     }
 
     /// [Self::copy] with the time by the clock.
     #[inline(always)]
-    fn on_clock(&self, bus: usize) -> Option<(CopyFrame<'_>, CameAt)> {
-        let read = self.read.as_ref()?;
-        Some((read.copy(bus, &self.data).0, read.at))
+    fn on_clock(&self, bus: usize, place: usize) -> Option<(CopyFrame<'_>, CameAt)> {
+        let slot = self.places.get(place)?;
+        let read = slot.read.as_ref()?;
+        Some((read.copy(bus, &slot.data).0, read.at))
+    }
+
+    /// When the oldest frame of `rank` came that may still wait on this bus. A driver that doesn't tell what is next may have
+    /// one behind the frame that is here.
+    fn oldest(&self, rank: usize) -> Option<Instant> {
+        let earliest = |slot: &Slot<LEN, S>| Some(slot.read.as_ref()?.on_schedule().earliest);
+        match self.first(rank) {
+            Some(place) => earliest(&self.places[place]),
+            None => self.places.iter().filter_map(earliest).min(),
+        }
     }
 }
 
@@ -1626,7 +1671,7 @@ pub struct RedundantRx<
     can: &'a RedundantCan<M, T, C, BUSES, P, S>,
     drivers: [R; BUSES],
     copies: CopyMatcher<BUSES, FRAMES, V>,
-    slots: [Slot<LEN, S>; BUSES],
+    fronts: [Fronts<LEN, S>; BUSES],
     /// The bus to look at first, so that all queues are read in turn.
     turn: usize,
     /// When every queue was last seen empty. What is found waiting came after this.
@@ -1655,13 +1700,9 @@ where
         cx: &mut Context<'_>,
         buf: &mut [u8],
     ) -> Result<Option<CanRxFrame>, RedundantError<R::Error>> {
-        while let Some(next) = self.next(cx, buf)? {
+        while let Some(next) = self.next(cx)? {
             self.turn = after::<BUSES>(next.bus);
-            let frame = match next.urgent {
-                Some(read) => self.take_urgent(next.bus, &read, next.found, buf),
-                None => self.take(next.bus, next.found, buf),
-            };
-            if let Some(frame) = frame {
+            if let Some(frame) = self.take(next, buf) {
                 return Ok(Some(frame));
             }
         }
@@ -1677,7 +1718,7 @@ where
         let (changes, changed_at, window) =
             (self.can).with(|shared| (shared.changes, shared.changed_at, shared.sender.window()));
         let mut is_old = self.copies.restart(window);
-        for slot in &mut self.slots {
+        for slot in self.fronts.iter_mut().flat_map(|front| &mut front.places) {
             let is_before = |read: &Read<S>| read.at.earliest < changed_at;
             if slot.read.as_ref().is_some_and(is_before) {
                 slot.read = None;
@@ -1690,175 +1731,120 @@ where
         is_old
     }
 
-    /// Reads the next frame of each bus whose slot is empty. False when no bus has one.
+    /// Reads on until every bus shows its first frame of each rank, as far as its driver tells what is next. True when it read
+    /// one.
     fn fill(&mut self, cx: &mut Context<'_>) -> Result<bool, RedundantError<R::Error>> {
-        let mut has_any = false;
-        for (bus, (slot, driver)) in self.slots.iter_mut().zip(&mut self.drivers).enumerate() {
-            if slot.read.is_none() {
-                let read = pin!(driver.receive(&mut slot.data)).poll(cx);
-                if let Poll::Ready(read) = read {
-                    let frame = read.map_err(|error| RedundantError::Bus { bus, error })?;
-                    slot.keep(self.can.read(frame, self.empty_at, &slot.last));
-                }
+        let mut has_read = false;
+        for (bus, (front, driver)) in self.fronts.iter_mut().zip(&mut self.drivers).enumerate() {
+            // each round fills a place
+            while let Some(place) = front.room_for(|| driver.next_priority().map(rank_of)) {
+                let read = pin!(driver.receive(&mut front.places[place].data)).poll(cx);
+                let Poll::Ready(read) = read else {
+                    break;
+                };
+                let frame = read.map_err(|error| RedundantError::Bus { bus, error })?;
+                let read = self.can.read(frame, self.empty_at, &front.last);
+                front.keep(place, read);
+                has_read = true;
             }
-            has_any |= slot.read.is_some();
         }
-        Ok(has_any)
+        Ok(has_read)
     }
 
-    /// The frame that goes next: that of the first bus from `turn` on whose frame is none to pass on. Else the one that no
-    /// other bus has a frame before ([goes_before]). Where that tells nothing, one that follows what was passed on goes before
-    /// one after a gap. Buses that brought nothing have nothing that could go before it.
-    ///
-    /// The counts tell the order of one priority only, so the older frame goes first: a frame of another priority in the
-    /// middle of a split message would end it for a receiver that has one class for both.
-    ///
-    /// A stop or a slot passes the ordinary frames of the other buses ([Self::urgent_rank]).
-    ///
-    /// A bus whose frame is far ahead of another one's waits until that got there, or the frames of the bus behind would
-    /// come too late. Its stops and slots don't wait: such a frame is read into `buf`.
-    fn next(
-        &mut self,
-        cx: &mut Context<'_>,
-        buf: &mut [u8],
-    ) -> Result<Option<Next<S>>, RedundantError<R::Error>> {
+    /// The frame that goes next, see [Self::choose].
+    fn next(&mut self, cx: &mut Context<'_>) -> Result<Option<Next>, RedundantError<R::Error>> {
         loop {
-            if !self.fill(cx)? {
-                return Ok(None);
-            }
+            self.fill(cx)?;
             if self.can.with(|shared| shared.changes) == self.changes || !self.restart() {
                 break;
             }
         }
         loop {
-            let next = self.choose(cx, buf)?;
+            let Some(rank) = self.first_rank() else {
+                return Ok(None);
+            };
+            let next = self.choose(rank);
             let is_to_pass = next.as_ref().is_some_and(Next::is_to_pass);
-            let filled = self.filled();
-            if !is_to_pass || filled == BUSES {
+            let is_shown = |front: &Fronts<LEN, S>| front.first(rank).is_some();
+            if !is_to_pass || self.fronts.iter().all(is_shown) {
                 return Ok(next);
             }
-            // an interrupt may have brought frames before it, of any priority, to a bus after `fill` found nothing there
-            self.fill(cx)?;
-            if self.filled() == filled {
+            // an interrupt may have brought frames before it to a bus after `fill` found nothing there
+            if !self.fill(cx)? {
                 return Ok(next);
             }
         }
     }
 
-    /// How many buses have a frame in their slot.
-    fn filled(&self) -> usize {
-        self.slots.iter().filter(|slot| slot.read.is_some()).count()
+    /// The lowest rank of all frames that were read. None without a frame.
+    fn first_rank(&self) -> Option<usize> {
+        let slots = self.fronts.iter().flat_map(|front| &front.places);
+        slots.filter_map(Slot::rank).min()
     }
 
-    /// [Self::next] of the frames in the slots.
-    fn choose(
-        &mut self,
-        cx: &mut Context<'_>,
-        buf: &mut [u8],
-    ) -> Result<Option<Next<S>>, RedundantError<R::Error>> {
-        let mut oldest = [None::<Instant>; RANKS];
-        for (bus, slot) in self.slots.iter().enumerate() {
-            if let Some((copy, at)) = slot.copy(bus)
-                && let Some(oldest) = oldest.get_mut(copy.rank())
-            {
-                *oldest = Some(oldest.map_or(at.latest, |oldest| oldest.min(at.latest)));
-            }
-        }
-        let only = self.urgent_rank();
-        let mut next: Option<Next<S>> = None;
-        let mut after_gap: Option<Next<S>> = None;
+    /// The frame of `rank` that goes next: that of the first bus from `turn` on whose frame is none to pass on. Else the one
+    /// that no other bus has a frame before ([goes_before]). Where that tells nothing, one that follows what was passed on
+    /// goes before one after a gap. Buses that brought nothing have nothing that could go before it.
+    ///
+    /// The counts tell the order of one priority only, so the older frame goes first: a frame of another priority in the
+    /// middle of a split message would end it for a receiver that has one class for both.
+    ///
+    /// Stops go before slots and slots before the others, and only frames of one rank are compared: nothing tells whether a
+    /// slot is older than an ordinary frame that it passed in one queue and not in the other.
+    ///
+    /// A bus whose frame is far ahead of another one's waits until that got there, or the frames of the bus behind would
+    /// come too late.
+    fn choose(&self, rank: usize) -> Option<Next> {
+        let first = |bus: usize| {
+            let front = self.fronts.get(bus)?;
+            let place = front.first(rank)?;
+            front.copy(bus, place).map(|(copy, at)| (place, copy, at))
+        };
+        let oldest = (0..BUSES).filter_map(|bus| Some(first(bus)?.2.latest));
+        let oldest = oldest.min()?;
+        let mut next: Option<Next> = None;
+        let mut after_gap: Option<Next> = None;
         let mut bus = self.turn;
         for _ in 0..BUSES {
-            if let Some((copy, at)) = self.slots[bus].copy(bus)
-                && only.is_none_or(|rank| rank == copy.rank())
+            if let Some((place, copy, at)) = first(bus)
+                && !self.copies.is_ahead(at, oldest)
             {
-                let oldest = oldest.get(copy.rank()).copied().flatten();
-                if oldest.is_some_and(|oldest| self.copies.is_ahead(at, oldest)) {
-                    // one behind a stop or a slot is later than that, not to pass before it
-                    if copy.rank() + 1 == RANKS
-                        && let Some(urgent) = self.next_urgent(bus, cx, buf)?
-                    {
-                        return Ok(Some(urgent));
-                    }
-                } else {
-                    let found = self.copies.find_copy(&copy, at);
-                    let this = Next {
-                        bus,
-                        found,
-                        urgent: None,
-                    };
-                    let Arrival::First { gap } = found.arrival() else {
-                        return Ok(Some(this));
-                    };
-                    let first = if gap { &mut after_gap } else { &mut next };
-                    if first
-                        .as_ref()
-                        .is_none_or(|first| is_before(&self.slots, bus, first.bus))
-                    {
-                        *first = Some(this);
-                    }
+                let found = self.copies.find_copy(&copy, at);
+                let this = Next { bus, place, found };
+                let Arrival::First { gap } = found.arrival() else {
+                    return Some(this);
+                };
+                let first = if gap { &mut after_gap } else { &mut next };
+                if first.is_none_or(|first| self.is_before(&this, &first)) {
+                    *first = Some(this);
                 }
             }
             bus = after::<BUSES>(bus);
         }
         // a gap is one of its own priority: the frame may still be older than one that follows
         if let (Some(follows), Some(gap)) = (&next, &after_gap)
-            && is_before(&self.slots, gap.bus, follows.bus)
+            && self.is_before(gap, follows)
         {
-            return Ok(after_gap);
+            return after_gap;
         }
-        Ok(next.or(after_gap))
+        next.or(after_gap)
     }
 
-    /// The rank of the stop or the slot that goes before the frames of higher ranks in all slots. None without one, and
-    /// while another bus has one behind the frame in its slot: that may be from before this one, so it has to get there
-    /// first.
-    fn urgent_rank(&mut self) -> Option<usize> {
-        let ranks = self.slots.each_ref().map(|slot| {
-            let read = slot.read.as_ref()?;
-            Some(rank(read.id, read.extended))
-        });
-        let first = ranks.iter().flatten().min().copied()?;
-        if first + 1 == RANKS {
-            return None;
-        }
-        let mut others = ranks.iter().zip(&mut self.drivers);
-        let is_behind = others.any(|(rank, driver)| *rank != Some(first) && driver.has_urgent());
-        (!is_behind).then_some(first)
+    /// See [goes_before].
+    fn is_before(&self, this: &Next, first: &Next) -> bool {
+        let on_clock = |next: &Next| self.fronts[next.bus].on_clock(next.bus, next.place);
+        on_clock(this)
+            .zip(on_clock(first))
+            .is_some_and(|(this, first)| goes_before(&this, &first))
     }
 
-    /// The stop or the slot that `bus` has behind the frame in its slot, read into `buf`.
-    fn next_urgent(
-        &mut self,
-        bus: usize,
-        cx: &mut Context<'_>,
-        buf: &mut [u8],
-    ) -> Result<Option<Next<S>>, RedundantError<R::Error>> {
-        let driver = &mut self.drivers[bus];
-        if !driver.has_urgent() {
-            return Ok(None);
-        }
-        let read = pin!(driver.receive(buf)).poll(cx);
-        let Poll::Ready(read) = read else {
-            return Ok(None);
-        };
-        let frame = read.map_err(|error| RedundantError::Bus { bus, error })?;
-        let slot = &mut self.slots[bus];
-        let read = self.can.read(frame, self.empty_at, &slot.last);
-        slot.note(&read);
-        let (copy, at) = read.copy(bus, buf);
-        let found = self.copies.find_copy(&copy, at);
-        Ok(Some(Next {
-            bus,
-            found,
-            urgent: Some(read),
-        }))
-    }
-
-    /// Takes the frame out of the slot of `bus`, and into `buf` when it is to pass on.
-    fn take(&mut self, bus: usize, found: FoundCopy, buf: &mut [u8]) -> Option<CanRxFrame> {
-        let oldest = self.oldest(self.slots[bus].read.as_ref()?);
-        let slot = &mut self.slots[bus];
+    /// Takes the frame out of its place, and into `buf` when it is to pass on.
+    fn take(&mut self, next: Next, buf: &mut [u8]) -> Option<CanRxFrame> {
+        let Next { bus, place, found } = next;
+        let rank = self.fronts[bus].places[place].rank()?;
+        let oldest = self.fronts.iter().filter_map(|front| front.oldest(rank));
+        let oldest = oldest.min();
+        let slot = &mut self.fronts[bus].places[place];
         let read = slot.read.take()?;
         let is_first = (self.can).judge(&mut self.copies, bus, &read, &slot.data, found, oldest);
         if !is_first {
@@ -1869,43 +1855,14 @@ where
         Some(frame)
     }
 
-    /// Takes the frame of `bus` that [Self::next_urgent] read into `buf`.
-    fn take_urgent(
-        &mut self,
-        bus: usize,
-        read: &Read<S>,
-        found: FoundCopy,
-        buf: &[u8],
-    ) -> Option<CanRxFrame> {
-        let oldest = self.oldest(read);
-        let is_first = (self.can).judge(&mut self.copies, bus, read, buf, found, oldest);
-        is_first.then(|| read.frame())
-    }
-
-    /// When the oldest frame came that may still wait on any bus while `read` is taken. Behind a stop or a slot there may be
-    /// ordinary frames of any age: then it is 0.
-    fn oldest(&self, read: &Read<S>) -> Option<Instant> {
-        let taken = rank(read.id, read.extended);
-        let each = self.slots.iter().enumerate();
-        let each = each.filter_map(|(bus, slot)| {
-            let (copy, at) = slot.copy(bus)?;
-            Some(if copy.rank() < taken {
-                Instant::from_micros(0)
-            } else {
-                at.earliest
-            })
-        });
-        each.min()
-    }
-
     /// Waits for a frame of any bus, with all slots empty. Takes frames back meanwhile.
     async fn wait(&mut self) -> Result<(), RedundantError<R::Error>> {
         let can = self.can;
         let (read, bus) = {
-            let mut each = self.drivers.iter_mut().zip(&mut self.slots);
+            let mut each = self.drivers.iter_mut().zip(&mut self.fronts);
             let mut reads = pin!(select_array(core::array::from_fn::<_, BUSES, _>(|_| {
-                let (driver, slot) = each.next().expect("a driver and a slot for each bus");
-                driver.receive(&mut slot.data)
+                let (driver, front) = each.next().expect("a driver and its frames for each bus");
+                driver.receive(&mut front.places[0].data)
             })));
             let mut tend = pin!(can.tend_unless_run());
             poll_fn(|cx| match reads.as_mut().poll(cx) {
@@ -1916,8 +1873,8 @@ where
         };
         self.empty_at = can.clock.now();
         let frame = read.map_err(|error| RedundantError::Bus { bus, error })?;
-        let slot = &mut self.slots[bus];
-        slot.keep(can.read(frame, self.empty_at, &slot.last));
+        let front = &mut self.fronts[bus];
+        front.keep(0, can.read(frame, self.empty_at, &front.last));
         Ok(())
     }
 }

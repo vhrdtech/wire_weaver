@@ -103,7 +103,7 @@
 - `TakeBack::arm`, `armed_started` and `call_off`: `Hold` stops the hardware before anything else needs the queue (TR-55).
 - Feature `slot-servo`: the start offset of a schedule's slots sets itself on each bus by the controller's timestamps (CBUS-23).
 - `CanHold::request_slot` and `start_slot_on_each`, both with defaults: a driver starts a slot apart from its bookkeeping (CBUS-23).
-- `CanRx::has_urgent`: a stop or slot passes a frame that waits for another bus; the default is false (TR-49).
+- `CanRx::next_priority` and `CanRxFrame::priority`: redundant buses lose no frame behind one of another priority (TR-49).
 - `SlotInterrupt::with_start`: the interrupt comes ahead of a slot and waits, so the frame starts on time (CBUS-23).
 - `can::waits::TxWaits::taken_back`: a frame that goes back to the controller later isn't counted as never sent (TR-50).
 - `CanHold::prepare_slot` and `start_slot`: a driver has the frame before its slot; the default sends as before (TR-51).

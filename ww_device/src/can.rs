@@ -291,6 +291,16 @@ pub struct CanRxFrame {
     pub stamp: Option<Instant>,
 }
 
+impl CanRxFrame {
+    /// Its priority on the bus link; normal for a frame with an 11-bit identifier.
+    pub fn priority(&self) -> Priority {
+        match self.extended {
+            true => Priority::saturating(Priority::HIGHEST.level() - (self.id >> 26 & 0b111) as u8),
+            false => Priority::NORMAL,
+        }
+    }
+}
+
 /// The receive half of a CAN driver.
 pub trait CanRx {
     type Error;
@@ -298,13 +308,13 @@ pub trait CanRx {
     /// Read the next frame into `buf` (at least 8 bytes, 64 on CAN FD). Must be cancel-safe.
     fn receive(&mut self, buf: &mut [u8]) -> impl Future<Output = Result<CanRxFrame, Self::Error>>;
 
-    /// Whether [receive](Self::receive) gives a stop or a frame of priority 6 next, at once. A driver whose queue hands them
-    /// out before others implements it: with several buses they then pass a frame that has to wait for another bus.
+    /// The priority of the frame that [receive](Self::receive) gives next, at once ([CanRxFrame::priority]); `None` without one.
+    /// A driver whose queue hands stops and slots out before others implements it: with several buses, one of these may
+    /// otherwise hide an older frame of its bus, which then comes too late and is lost.
     ///
-    /// By default it says no. Then a stop or a slot of another bus passes the frames of this one at once, also while an
-    /// earlier one of the same sender waits here: that comes too late and is dropped, unless another bus brought it.
-    fn has_urgent(&mut self) -> bool {
-        false
+    /// By default it says `None`, and then only one frame of the bus is looked at.
+    fn next_priority(&mut self) -> Option<Priority> {
+        None
     }
 
     /// How many times the controller lost frames to a full receive FIFO since the last call (M_CAN `RF0L`, bxCAN

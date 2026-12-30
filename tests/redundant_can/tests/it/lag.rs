@@ -130,6 +130,14 @@ impl Queue {
             ..Queue::default()
         }
     }
+
+    /// An interrupt puts `frames` into it, the stops and slots before the others.
+    fn bring(&self, frames: Vec<Frame>) {
+        let (slots, others): (Vec<_>, Vec<_>) =
+            (frames.into_iter()).partition(|frame| frame.byte >= SLOT_BYTE);
+        self.slots.borrow_mut().extend(slots);
+        self.others.borrow_mut().extend(others);
+    }
 }
 
 impl CanRx for Queue {
@@ -149,8 +157,10 @@ impl CanRx for Queue {
         })
     }
 
-    fn has_urgent(&mut self) -> bool {
-        !self.slots.borrow().is_empty()
+    fn next_priority(&mut self) -> Option<Priority> {
+        let (slots, others) = (self.slots.borrow(), self.others.borrow());
+        let next = slots.front().or_else(|| others.front())?;
+        Some(Priority::saturating(7 - (next.id >> 26) as u8))
     }
 
     fn take_rx_overflows(&mut self) -> u32 {
@@ -172,15 +182,44 @@ impl CanRx for FilledLate {
     async fn receive(&mut self, buf: &mut [u8]) -> Result<CanRxFrame, Infallible> {
         let is_empty = self.queue.others.borrow().is_empty();
         if is_empty && let Some([here, there]) = self.arriving.take() {
-            self.queue.others.borrow_mut().extend(here);
-            self.other.others.borrow_mut().extend(there);
+            self.queue.bring(here);
+            self.other.bring(there);
             return pending().await;
         }
         self.queue.receive(buf).await
     }
 
-    fn has_urgent(&mut self) -> bool {
-        self.queue.has_urgent()
+    fn next_priority(&mut self) -> Option<Priority> {
+        self.queue.next_priority()
+    }
+
+    fn take_rx_overflows(&mut self) -> u32 {
+        0
+    }
+}
+
+/// A receive queue that an interrupt fills right after it told what is next, together with the queue of another bus.
+struct Between {
+    queue: Queue,
+    other: Queue,
+    /// The frames that the interrupt brings to `queue` and to `other`
+    arriving: Option<[Vec<Frame>; 2]>,
+}
+
+impl CanRx for Between {
+    type Error = Infallible;
+
+    async fn receive(&mut self, buf: &mut [u8]) -> Result<CanRxFrame, Infallible> {
+        self.queue.receive(buf).await
+    }
+
+    fn next_priority(&mut self) -> Option<Priority> {
+        let next = self.queue.next_priority();
+        if let Some([here, there]) = self.arriving.take() {
+            self.queue.bring(here);
+            self.other.bring(there);
+        }
+        next
     }
 
     fn take_rx_overflows(&mut self) -> u32 {
@@ -360,6 +399,98 @@ fn a_frame_that_comes_between_two_looks_passes_before_one_that_follows() {
     let can = can::<2>();
     let (_tx, mut rx) = can.split::<_, 63, 8>([first, second]);
     assert_eq!(all_of(&mut rx, |_| {}), [0, 1, 2, 3]);
+    assert!(can.health().iter().all(|bus| bus.rx.late == 0));
+}
+
+/// The second bus was off and lacks the first of two slots, or of two stops. An ordinary frame of the first bus was read
+/// before they came, and may not hide the first one: it would come too late after the second.
+#[test]
+fn a_slot_or_a_stop_behind_an_ordinary_frame_is_not_lost() {
+    for priority in [SLOT, Priority::saturating(7)] {
+        let mut link = link();
+        let mut frame = |byte: u8, priority: Priority, after: u64| Frame {
+            id: id(&mut link, priority),
+            byte,
+            at: 1000 + after * EVERY,
+        };
+        let ordinary = frame(0, Priority::NORMAL, 0);
+        let urgent = [1, 2].map(|n: u8| frame(SLOT_BYTE + n, priority, u64::from(n)));
+        let first = Queue::of(&[ordinary]);
+        let second = FilledLate {
+            queue: Queue::of(&[]),
+            other: first.clone(),
+            arriving: Some([urgent[1..].to_vec(), urgent.to_vec()]),
+        };
+        let first = FilledLate {
+            queue: first,
+            other: Queue::default(),
+            arriving: None,
+        };
+        let can = can::<2>();
+        let (_tx, mut rx) = can.split::<_, 63, 8>([first, second]);
+        let got = all_of(&mut rx, |_| {});
+        assert_eq!(got, [SLOT_BYTE + 1, SLOT_BYTE + 2, 0], "{priority:?}");
+        assert!(can.health().iter().all(|bus| bus.rx.late == 0));
+    }
+}
+
+/// The second bus was off and lacks the first of two ordinary frames. Both buses brought a slot after them, which the driver
+/// of the first bus hands out first. It may not hide the first frame: that would come too late after the second.
+#[test]
+fn an_ordinary_frame_behind_a_slot_is_not_lost() {
+    let mut link = link();
+    let mut frame = |byte: u8, priority: Priority| Frame {
+        id: id(&mut link, priority),
+        byte,
+        at: 1000 + u64::from(byte % SLOT_BYTE) * EVERY,
+    };
+    let [first, second] = [0, 1].map(|n| frame(n, Priority::NORMAL));
+    let slot = frame(SLOT_BYTE + 2, SLOT);
+    let here = Queue::of(&[first]);
+    here.bring(vec![slot]);
+    let there = Queue::of(&[second]);
+    let first = Between {
+        queue: here,
+        other: there.clone(),
+        arriving: Some([vec![], vec![slot]]),
+    };
+    let second = Between {
+        queue: there,
+        other: Queue::default(),
+        arriving: None,
+    };
+    let can = can::<2>();
+    let (_tx, mut rx) = can.split::<_, 63, 8>([first, second]);
+    assert_eq!(all_of(&mut rx, |_| {}), [SLOT_BYTE + 2, 0, 1]);
+    assert!(can.health().iter().all(|bus| bus.rx.late == 0));
+}
+
+/// An interrupt brings a second stop after the driver told that an ordinary frame is next.
+#[test]
+fn a_stop_between_the_question_and_the_read_keeps_its_place() {
+    let mut link = link();
+    let mut frame = |byte: u8, priority: Priority| Frame {
+        id: id(&mut link, priority),
+        byte,
+        at: 1000 + u64::from(byte % SLOT_BYTE) * EVERY,
+    };
+    let ordinary = frame(0, Priority::NORMAL);
+    let [one, two] = [1, 2].map(|n| frame(SLOT_BYTE + n, Priority::HIGHEST));
+    let queue = Queue::of(&[ordinary]);
+    queue.bring(vec![one]);
+    let first = Between {
+        queue,
+        other: Queue::default(),
+        arriving: Some([vec![two], vec![]]),
+    };
+    let second = Between {
+        queue: Queue::of(&[]),
+        other: Queue::default(),
+        arriving: None,
+    };
+    let can = can::<2>();
+    let (_tx, mut rx) = can.split::<_, 63, 8>([first, second]);
+    assert_eq!(all_of(&mut rx, |_| {}), [SLOT_BYTE + 1, SLOT_BYTE + 2, 0]);
     assert!(can.health().iter().all(|bus| bus.rx.late == 0));
 }
 

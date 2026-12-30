@@ -3,13 +3,14 @@
 //! One test per API root of `tests/*_api` and `examples/*_api`. [LEFT_OUT] names those without one, and
 //! `every_api_crate_has_a_test` fails for a new root in neither.
 //!
-//! Not covered here: whether rustc takes the printed source, whose macros read the same syntax as the walker, and
+//! rustc compiles three printed crates (`printed_crates_compile`). Not covered here: whether it takes the others, and
 //! what the model leaves out (the value of a field's `#[default]`, derives, `#[cfg]`s, a trait's module).
 
 use std::{
     fmt::Debug,
     fs,
     path::{Path, PathBuf},
+    process::Command,
 };
 
 use shrink_wrap::DeserializeShrinkWrapOwned;
@@ -416,10 +417,8 @@ choice! {
     pub enum Mode { Off, Heat, Hold }
 }
 
-/// The API of a prototype that no source declares: `ww_registry` wrote its model at start. The book shows it and the
-/// crate printed from it (`docs/advanced/prototype_to_project.md`).
-#[test]
-fn book_output_registry_as_a_crate() {
+/// The API of a prototype that no source declares: `ww_registry` wrote its model at start.
+fn oven() -> ApiBundleOwned {
     static SETPOINT: Cell<Celsius> = Cell::new(20.0);
     static LED: Cell<bool> = Cell::new(false);
     static MODE: Cell<Mode> = Cell::new(Mode::Off);
@@ -441,9 +440,13 @@ fn book_output_registry_as_a_crate() {
     // --8<-- [end:prototype]
     let app = app.freeze();
     assert_eq!(app.error(), None);
+    ApiBundleOwned::from_ww_bytes_owned(app.introspection()).expect("the model decodes")
+}
 
-    let bundle =
-        ApiBundleOwned::from_ww_bytes_owned(app.introspection()).expect("the model decodes");
+/// The book shows the prototype and the crate printed from it (`docs/advanced/prototype_to_project.md`).
+#[test]
+fn book_output_registry_as_a_crate() {
+    let bundle = oven();
     let printed = trait_print::print(&bundle).unwrap_or_else(|e| panic!("printing: {e:#}"));
     assert_eq!(printed.name, "oven");
     assert!(
@@ -624,6 +627,77 @@ fn without_meta(level: &mut ApiLevelOwned) {
     for item in &mut level.items {
         item.meta = None;
     }
+}
+
+/// The printed manifest with the crates of this repository by path. Those of other repositories stay as printed: the
+/// copied `Cargo.lock` pins them to the commits this repository uses.
+fn checkable_manifest(printed: &PrintedCrate) -> String {
+    let text = fs::read_to_string(repository().join("Cargo.toml")).unwrap();
+    let workspace: DocumentMut = text.parse().unwrap();
+    let mut manifest: DocumentMut = printed.manifest.parse().unwrap();
+    for dependency in &printed.dependencies {
+        let name = dependency.name.as_str();
+        let known = &workspace["workspace"]["dependencies"][name];
+        let Some(path) = known.get("path").and_then(Item::as_str) else {
+            continue;
+        };
+        let path = repository().join(path);
+        let line = manifest["dependencies"][name]
+            .as_inline_table_mut()
+            .expect("a printed dependency is an inline table");
+        line.remove("git");
+        line.insert("path", path.to_str().expect("a UTF-8 path").into());
+    }
+    manifest.to_string()
+}
+
+/// rustc takes the printed crates, macros expanded: the oven, a prototype with units of its own, and an API with a
+/// unit, defaults and bounds.
+///
+/// Cargo builds `ww_api` and its macros again in a target directory of its own, longer than nextest's hang limit on a
+/// clean checkout, so `just test-printed-crates` runs this one.
+#[test]
+#[ignore = "run by `just test-printed-crates`"]
+fn printed_crates_compile() {
+    let shop = walk("check_source", &fixture("shop", SHOP), None, "Shop");
+    let bundles = [oven(), shelf(), shop];
+    // the same directory each time: only the first run builds the dependencies
+    let dir = repository().join("target/ww_trait_print/check");
+    let mut members = Array::new();
+    for bundle in &bundles {
+        let printed = trait_print::print(bundle).unwrap_or_else(|e| panic!("printing: {e:#}"));
+        let member = dir.join(&printed.name);
+        fs::create_dir_all(member.join("src")).unwrap();
+        fs::write(member.join("Cargo.toml"), checkable_manifest(&printed)).unwrap();
+        fs::write(member.join("src/lib.rs"), &printed.lib_rs).unwrap();
+        members.push(printed.name);
+    }
+    let workspace = format!("[workspace]\nresolver = \"3\"\nmembers = {members}\n");
+    fs::write(dir.join("Cargo.toml"), workspace).unwrap();
+    fs::copy(repository().join("Cargo.lock"), dir.join("Cargo.lock")).unwrap();
+
+    let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
+    let mut command = Command::new(cargo);
+    // what the cargo that runs this test says about this crate
+    for (key, _) in std::env::vars_os() {
+        let key = key.to_string_lossy();
+        if (key.starts_with("CARGO_") && key != "CARGO_HOME") || key.starts_with("RUSTFLAGS") {
+            command.env_remove(key.as_ref());
+        }
+    }
+    let output = command
+        .args(["check", "--workspace", "--offline", "--target-dir"])
+        .arg(dir.join("target"))
+        .env("CARGO_BUILD_BUILD_DIR", dir.join("target"))
+        .current_dir(&dir)
+        .output()
+        .expect("running cargo check");
+    assert!(
+        output.status.success(),
+        "cargo check of the printed crates in {}:\n{}",
+        dir.display(),
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 /// The definitions of the API's own crate. Those of exact_units come from its source for the printed crate, and from

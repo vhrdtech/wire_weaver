@@ -17,6 +17,7 @@
 ### Features
 
 - `mount::flat`: the answers of an API without a generated server, for a `Module` of one's own; `Outbox::room` is public (SRV-123).
+- `mount::flat::late_reply`: a `FlatApi` answers a call later (SRV-123).
 
 ### Breaking
 

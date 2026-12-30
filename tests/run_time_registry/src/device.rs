@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use tests_common::{DeviceApi, TestDevice, TestProcessEventsAsync};
+use tests_common::{DeviceApi, TestDevice, TestProcessEventsAsync, Wakeup};
 use wire_weaver::CallContext;
 use wire_weaver::prelude::*;
 use wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned;
@@ -30,13 +30,34 @@ impl TestProcessEventsAsync for Served {
 
     async fn process_request_from<'a>(
         &mut self,
-        _origin: &CallContext,
+        origin: &CallContext,
         bytes: &[u8],
         scratch: &'a mut [u8],
         out: &mut impl EventOut,
         _medium: (),
     ) -> Result<&'a [u8], ShrinkWrapError> {
-        self.0.process_request_async(bytes, scratch, out).await
+        self.0
+            .process_request_async(origin, bytes, scratch, out)
+            .await
+    }
+
+    async fn poll(&mut self, out: &mut impl EventOut, _now_ms: u64) {
+        self.0.send_replies_async(|_| true, out).await;
+    }
+
+    /// The device sleeps until a method ran: nothing polls it for that.
+    fn wakeup(&mut self) -> Option<Wakeup> {
+        let runner = self.0.runner();
+        Some(Box::pin(async move { runner.replied().await }))
+    }
+}
+
+/// A task that ends with its owner.
+struct AbortOnDrop(tokio::task::JoinHandle<()>);
+
+impl Drop for AbortOnDrop {
+    fn drop(&mut self) {
+        self.0.abort();
     }
 }
 
@@ -44,6 +65,8 @@ impl TestProcessEventsAsync for Served {
 pub struct Bench {
     /// It runs until this is dropped; `None` for one that runs by itself.
     _device: Option<TestDevice>,
+    /// The task of the firmware that runs the methods.
+    _methods: Option<AbortOnDrop>,
     client: DynClient,
     root: DynResource,
 }
@@ -67,10 +90,18 @@ impl Bench {
         let (version, wire) = (config.user_api_version, config.user_api_wire);
         let wire = wire.expect("a registry has a wire version");
         let path = format!("run_time_registry/{name}");
+        let runner = app.runner();
+        let methods = tokio::spawn(async move {
+            loop {
+                runner.called().await;
+                assert!(runner.run(), "nothing else runs methods");
+            }
+        });
         let device = tests_common::start_device_async(&path, Served(app), version, wire, api);
         let path = device.path().to_owned();
         Bench {
             _device: Some(device),
+            _methods: Some(AbortOnDrop(methods)),
             ..Bench::connect(&path).await
         }
     }
@@ -92,6 +123,7 @@ impl Bench {
         let root = DynResource::root(bundle.api_bundle.clone());
         Bench {
             _device: None,
+            _methods: None,
             client,
             root,
         }

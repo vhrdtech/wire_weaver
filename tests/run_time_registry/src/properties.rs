@@ -268,7 +268,7 @@ fn every_mistake_names_its_item() {
     static WIDE: Cell<u64> = Cell::new(0);
     static DUTY: Cell<Fixed<Ratio, Centi, u8, Range<0, 100>>> = Cell::new(5);
     type Make = fn(&mut ww_registry::Registry);
-    let cases: [(Make, SetupErrorKind, &str); 12] = [
+    let cases: [(Make, SetupErrorKind, &str); 14] = [
         (
             |r| _ = r.property("Temp", &A),
             SetupErrorKind::BadName,
@@ -325,6 +325,16 @@ fn every_mistake_names_its_item() {
             SetupErrorKind::TableFull,
             "e",
         ),
+        (
+            |r| _ = r.method("m", |_: Text<30>, _: Text<30>| {}),
+            SetupErrorKind::CallTooLong,
+            "m",
+        ),
+        (
+            |r| _ = r.method("m", || Text::<61>::new()),
+            SetupErrorKind::CallTooLong,
+            "m",
+        ),
     ];
     for (make, kind, item) in cases {
         let mut app = ww_registry::Registry::new(storage::<4, 1024>(), "oven");
@@ -334,6 +344,10 @@ fn every_mistake_names_its_item() {
         app.property("Another Mistake", &A);
         assert_eq!(app.freeze().error(), error);
     }
+    let mut fits = ww_registry::Registry::new(storage::<4, 1024>(), "oven");
+    fits.method("a", |_: Text<60>| Text::<60>::new());
+    fits.method_in_interrupt("b", |_: Text<90>| {});
+    assert_eq!(fits.error(), None);
     let nameless = ww_registry::Registry::new(storage::<4, 256>(), "My Oven").freeze();
     assert_eq!(nameless.error().map(|e| e.item), Some("My Oven"));
     assert!(

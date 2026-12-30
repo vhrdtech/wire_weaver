@@ -20,6 +20,8 @@ fn main() {
         .std("c++11")
         .flag("-fno-exceptions")
         .flag("-fno-rtti")
+        // a board whose delay() calls yield()
+        .define("ARDUINO_ARCH_SAMD", None)
         .include("c")
         .include(library)
         .file("c/sketch.cpp")

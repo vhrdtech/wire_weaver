@@ -25,6 +25,7 @@ async fn a_registry_serves_the_slot() {
     app.property("led", &LED);
     app.method("reset", || SETPOINT.set(20.0));
     let app = app.freeze_module();
+    let runner = app.api().runner();
     assert_eq!(app.api().error(), None);
     // longer than the slot's event buffer: it goes out in several turns
     assert!(app.api().introspection().len() > 512);
@@ -64,7 +65,14 @@ async fn a_registry_serves_the_slot() {
     setpoint.write(cmd, &warm).await.unwrap();
     assert_eq!(SETPOINT.get(), 21.5);
     assert_eq!(setpoint.read(cmd).await.unwrap(), warm);
-    root.child("reset").unwrap().call(cmd, &[]).await.unwrap();
+    // the method runs in the firmware's loop, its reply goes through the slot at a later poll
+    let reset = root.child("reset").unwrap();
+    let firmware = async {
+        runner.called().await;
+        assert!(runner.run());
+    };
+    let (reply, ()) = tokio::join!(reset.call(cmd, &[]), firmware);
+    reply.unwrap();
     assert_eq!(SETPOINT.get(), 20.0);
     LED.set(true);
     let led = root.child("led").unwrap().read(cmd).await.unwrap();

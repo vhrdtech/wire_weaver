@@ -30,9 +30,17 @@
 //!
 //! # Where the code runs
 //!
-//! Reads, writes and method callbacks run where the server is polled, which may be an interrupt. A callback sets
-//! cells or starts something and returns; it never waits. For longer work register a [Trigger], which the main loop
-//! takes. The only lock is a critical section around the copy of one value.
+//! Reads and writes are a copy of the value where the server is polled, which may be an interrupt. A method runs in the
+//! firmware's loop: its call waits in a queue of the [Storage] until the loop calls [Runner::run], and its reply goes
+//! out at the next poll. So a method may take its time, and clients are served meanwhile.
+//!
+//! - A full queue refuses a call with `Overloaded`.
+//! - A client that waits longer than its own timeout gives up. The call still runs when the loop comes to it.
+//! - A call that waits when its caller disconnects is forgotten. One that asked for no reply still runs.
+//! - [Registry::method_in_interrupt] is for the few short things that can't wait, such as a stop. A [Trigger] answers at
+//!   once and leaves the work to the loop.
+//!
+//! The only lock is a critical section around the copy of one value or call.
 #![cfg_attr(not(feature = "std"), no_std)]
 
 mod call;
@@ -41,6 +49,7 @@ mod choice;
 mod error;
 mod frozen;
 mod model;
+mod queue;
 mod range;
 mod registry;
 pub mod stream;
@@ -51,8 +60,9 @@ pub use cell::{Cell, Source};
 pub use error::{SetupError, SetupErrorKind};
 pub use frozen::{Frozen, FrozenModule};
 pub use model::TYPES_MAX;
+pub use queue::{CALL_LEN_MAX, CallPlace, CallQueue, Runner};
 pub use range::{Limits, Number, NumberType};
-pub use registry::{Item, Method, NAME_LEN_MAX, Property, Registry, Slot, Storage};
+pub use registry::{CALLS, Item, Method, NAME_LEN_MAX, Property, Registry, Slot, Storage};
 pub use value::{ChoiceDef, NumberShape, Quantity, Shape, Text, Value};
 pub use wire_weaver::CommonError;
 pub use ww_device::mount::flat::Refusal;

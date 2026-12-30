@@ -2,7 +2,6 @@
 //!
 //! ```no_run
 //! # fn read_sensor() -> f32 { 0.0 }
-//! # fn delay_ms(_: u32) {}
 //! # fn run(port: impl ww_sketch::Port) -> ! {
 //! use ww_sketch::{Cell, Sketch, units::Celsius};
 //!
@@ -13,10 +12,10 @@
 //! app.property("setpoint", &SETPOINT).range(0.0..=100.0);
 //! app.property("heater", &HEATER).read_only();
 //! app.method("reset", || SETPOINT.set(20.0));
-//! app.start(port);
+//! let app = app.start(port);
 //! loop {
 //!     HEATER.set(read_sensor() < SETPOINT.get());
-//!     delay_ms(10);
+//!     app.delay_ms(10);
 //! }
 //! # }
 //! ```
@@ -28,15 +27,19 @@
 //! interrupts on, and puts it back. A [poll] that finds it gone, inside another one, returns at once: nothing waits
 //! for a lock.
 //!
-//! The loop shares only its cells with clients. A method's callback runs inside [poll]:
+//! [App::delay_ms] calls [poll] too. A sketch that never blocks elsewhere for long needs no interrupt.
 //!
-//! - It sets cells or starts something and returns. For longer work register a
-//!   [trigger](Sketch::trigger), which the loop takes.
-//! - While it runs nothing else is served, and interrupts of the same or a lower priority wait. A callback of 100 ms
-//!   delays every reply by that much, and the client notices nothing else.
-//! - One that runs longer than the client's request timeout (a second by default) is an error for the caller though
-//!   it ran. After 10 s without a sign of the device the client takes the
-//!   link for lost and connects again.
+//! # Methods run in the loop
+//!
+//! A method a client calls waits in a queue until the loop calls [App::run] or [App::delay_ms]. It runs there, between
+//! two lines of the loop, so it may take its time, use what the loop uses, and wait with [App::delay_ms] itself. [poll]
+//! serves the clients meanwhile and sends the reply afterwards.
+//!
+//! - The queue holds [CALLS](ww_registry::CALLS) calls. One more is refused with `Overloaded`.
+//! - A loop that comes to neither leaves its callers waiting. Each gives up after its own timeout, a second by default,
+//!   and the method still runs when the loop comes to it. A caller that disconnected is forgotten.
+//! - [Sketch::method_in_interrupt] is for the few short things that can't wait, such as a stop. It runs inside [poll]:
+//!   nothing else is served, and interrupts of the same or a lower priority wait.
 //!
 //! # Memory
 //!
@@ -44,11 +47,13 @@
 //! a storage of one's own with [Sketch::with_storage]. What isn't used takes no RAM.
 #![cfg_attr(not(feature = "std"), no_std)]
 
+mod app;
 mod beside;
 mod port;
 mod sketch;
 pub mod units;
 
+pub use app::App;
 pub use beside::{Beside, PACKETS_MAX, poll};
 pub use port::{Home, MESSAGE_LEN, PACKET_LEN_MAX, Port};
 pub use sketch::{ITEMS, MODEL_LEN, Sketch};

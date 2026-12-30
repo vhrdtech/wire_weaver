@@ -7,7 +7,7 @@ use critical_section::Mutex;
 use shrink_wrap::{BufReader, BufWriter};
 use ww_registry::{Callee, Limits, Refusal, Shape, Source, Value};
 
-use crate::app::WwRun;
+use crate::app::WwCallback;
 
 /// A type of C variables: its bits tell a change.
 pub(crate) trait Plain: Value<Raw = Self> + Copy {
@@ -92,11 +92,11 @@ impl<T: Plain> Source for Variable<T> {
 
 /// A C function behind a method.
 pub(crate) struct Function {
-    pub run: WwRun,
+    pub run: WwCallback,
     pub context: *mut c_void,
 }
 
-// SAFETY: `context` is only handed back to the C function, which the header says runs inside `ww_received`
+// SAFETY: `context` is only handed back to the C function, which the header says where it runs
 unsafe impl Sync for Function {}
 
 impl Callee for Function {
@@ -120,4 +120,5 @@ pub(crate) enum Item {
     Bool(Variable<bool>),
     F32(Variable<f32>),
     Method(Function),
+    MethodInInterrupt(Function),
 }

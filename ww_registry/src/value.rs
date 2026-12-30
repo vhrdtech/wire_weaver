@@ -68,6 +68,21 @@ pub enum Shape {
     Choice(&'static ChoiceDef),
 }
 
+impl Shape {
+    /// Bytes of the longest value on the wire, at least.
+    pub(crate) fn len_max(&self) -> usize {
+        match self {
+            Shape::Bool => 1,
+            Shape::Number(number) => number.base.len(),
+            // and the length behind it
+            Shape::Text(len_max) => {
+                usize::try_from(*len_max).map_or(usize::MAX, |len| len.saturating_add(4))
+            }
+            Shape::Choice(_) => 4,
+        }
+    }
+}
+
 /// A number of a [Shape].
 #[derive(Debug, Clone, Copy)]
 pub struct NumberShape {

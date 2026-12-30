@@ -6,12 +6,12 @@ use shrink_wrap::BufWriter;
 use shrink_wrap::prelude::ShrinkWrapError;
 use wire_weaver::ww_version::{ApiHash, ApiHashPair, FullVersion, ImageFacts, Version};
 use wire_weaver::{
-    BlockingEventOut, BlockingEventQueue, CallContext, CommonError, CriticalSectionRawMutex,
-    EventOut, EventQueue, WireWeaverApiBackend, WireWeaverAsyncApiBackend,
+    BlockingEventOut, BlockingEventQueue, CallContext, CommonError, ConnectionId,
+    CriticalSectionRawMutex, EventOut, EventQueue, WireWeaverApiBackend, WireWeaverAsyncApiBackend,
 };
 use ww_device::LinkConfig;
 use ww_device::mount::flat::{
-    Answered, FlatApi, FlatItem, Introspections, Refusal, answer, introspect_chunk,
+    Answered, Called, FlatApi, FlatItem, Introspections, Refusal, answer, introspect_chunk,
     introspect_failed,
 };
 use ww_device::mount::{Module, ModuleError, Outbox};
@@ -20,7 +20,8 @@ use ww_self::hash::{SIGNATURE_LEN, api_hash};
 use crate::cell::too_long;
 use crate::error::{SETUP_ERROR, SetupError, SetupErrorKind};
 use crate::model::{WIRE, has_docs, write_model};
-use crate::registry::{Entry, Kind, Table};
+use crate::queue::{CallQueue, REPLY_LEN_MAX, Runner};
+use crate::registry::{Entry, Kind, Runs, Table};
 
 /// Bytes at the front of a storage's model buffer: the hashes of the model without and with docs.
 pub(crate) const HASHES_LEN: usize = 2 * SIGNATURE_LEN;
@@ -30,8 +31,14 @@ pub(crate) const HASHES_LEN: usize = 2 * SIGNATURE_LEN;
 ///
 /// After a mistake while the API was put together it serves the read-only property `setup_error` alone, a text that
 /// names the item and says what is wrong: ``two items are named `temp` ``.
+///
+/// # Methods
+///
+/// The firmware's loop runs them with the [runner](Self::runner), and [send_replies](Self::send_replies) beside each
+/// poll of the server sends what they returned.
 pub struct Frozen {
     entries: &'static Table,
+    calls: &'static CallQueue,
     /// What clients get, with docs.
     model: &'static [u8],
     /// Bytes of the storage's buffer in use.
@@ -55,6 +62,7 @@ pub struct FrozenModule {
 /// What a [Registry](crate::Registry) hands over.
 pub(crate) struct Finished {
     pub entries: &'static Table,
+    pub calls: &'static CallQueue,
     pub model: &'static mut [u8],
     pub name: &'static str,
     pub doc: &'static str,
@@ -132,6 +140,7 @@ impl Frozen {
     fn build(finished: Finished, keep: Keep) -> (Self, &'static [u8]) {
         let Finished {
             mut entries,
+            calls,
             model,
             name,
             doc,
@@ -173,6 +182,7 @@ impl Frozen {
         };
         let api = Frozen {
             entries,
+            calls,
             model,
             model_len: HASHES_LEN + end,
             hashes: ApiHashPair {
@@ -200,6 +210,50 @@ impl Frozen {
         self.model_len
     }
 
+    /// Runs the methods clients called, for the firmware's loop.
+    pub fn runner(&self) -> Runner {
+        Runner::new(self.entries, self.calls)
+    }
+
+    /// Send the replies of the methods that ran, and forget the calls that wait for a client that is gone: beside each
+    /// poll of a blocking server. Whether there was a reply; the server's `flush` then sends it at once.
+    ///
+    /// `is_here` tells the connections of clients that are still there: `server.link().connection()` while the server
+    /// `is_up`. A server of one's own without connections says `true`.
+    pub fn send_replies(
+        &mut self,
+        is_here: impl Fn(ConnectionId) -> bool,
+        out: &mut impl BlockingEventOut,
+    ) -> bool {
+        self.calls.forget_gone(is_here);
+        let mut buf = [0; REPLY_LEN_MAX];
+        let mut has_sent = false;
+        while let Some((route, len)) = self.calls.reply(&mut buf) {
+            let reply = buf.get(..len).unwrap_or_default();
+            // one the link doesn't take is lost with the link, and its caller times out
+            has_sent |= !reply.is_empty() && out.send_reply_bytes_blocking(route, reply).is_ok();
+            self.calls.remove_reply();
+        }
+        has_sent
+    }
+
+    /// [send_replies](Self::send_replies) for an async server; [Runner::replied] waits for the next.
+    pub async fn send_replies_async(
+        &mut self,
+        is_here: impl Fn(ConnectionId) -> bool,
+        out: &mut impl EventOut,
+    ) -> bool {
+        self.calls.forget_gone(is_here);
+        let mut buf = [0; REPLY_LEN_MAX];
+        let mut has_sent = false;
+        while let Some((route, len)) = self.calls.reply(&mut buf) {
+            let reply = buf.get(..len).unwrap_or_default();
+            has_sent |= !reply.is_empty() && out.send_reply_bytes(route, reply).await.is_ok();
+            self.calls.remove_reply();
+        }
+        has_sent
+    }
+
     /// What a server of `ww_device` tells clients about this API, with the default timings.
     pub fn link_config(&self) -> LinkConfig<'static> {
         LinkConfig::new(
@@ -211,19 +265,20 @@ impl Frozen {
         )
     }
 
-    /// Answer the encoded request `data`: the reply is written into `scratch` and returned, the model a client asks
-    /// for goes to `out`. What a generated server's `process_request` does, for a transport of one's own.
+    /// Answer the encoded request `data` that came as `origin` says: the reply is written into `scratch` and returned,
+    /// the model a client asks for goes to `out`. A method that waits for the loop has no reply yet: an empty one. What a generated server's `process_request` does, for a transport of one's own.
     ///
     /// # Errors
     ///
     /// When the request doesn't decode, or not even an error fits `scratch`.
     pub fn process_request<'a>(
         &mut self,
+        origin: &CallContext,
         data: &[u8],
         scratch: &'a mut [u8],
         out: &mut impl BlockingEventOut,
     ) -> Result<&'a [u8], ShrinkWrapError> {
-        let (seq, reply) = match answer(self, data, scratch)? {
+        let (seq, reply) = match answer(&mut self.serving(origin), data, scratch)? {
             Answered::Reply(reply) => return Ok(reply),
             Answered::Introspect { seq, reply } => (seq, reply),
         };
@@ -252,11 +307,12 @@ impl Frozen {
     /// Those of [process_request](Self::process_request).
     pub async fn process_request_async<'a>(
         &mut self,
+        origin: &CallContext,
         data: &[u8],
         scratch: &'a mut [u8],
         out: &mut impl EventOut,
     ) -> Result<&'a [u8], ShrinkWrapError> {
-        let (seq, reply) = match answer(self, data, scratch)? {
+        let (seq, reply) = match answer(&mut self.serving(origin), data, scratch)? {
             Answered::Reply(reply) => return Ok(reply),
             Answered::Introspect { seq, reply } => (seq, reply),
         };
@@ -278,16 +334,31 @@ impl Frozen {
         }
     }
 
+    fn serving<'a>(&'a self, origin: &'a CallContext) -> Serving<'a> {
+        Serving {
+            api: self,
+            origin,
+            can_introspect: true,
+        }
+    }
+
     fn entry(&self, id: u32) -> Option<&'static Entry> {
         self.entries.get(usize::try_from(id).ok()?)?.entry()
     }
 }
 
-impl FlatApi for Frozen {
+/// An API with the request it serves.
+struct Serving<'a> {
+    api: &'a Frozen,
+    origin: &'a CallContext,
+    can_introspect: bool,
+}
+
+impl FlatApi for Serving<'_> {
     type Common = CommonError<'static>;
 
     fn item(&self, id: u32) -> Option<FlatItem> {
-        match self.entry(id)?.kind {
+        match self.api.entry(id)?.kind {
             Kind::Property { writable, .. } => Some(FlatItem::Property {
                 readable: true,
                 writable,
@@ -296,27 +367,46 @@ impl FlatApi for Frozen {
         }
     }
 
+    fn can_introspect(&self) -> bool {
+        self.can_introspect
+    }
+
     fn read(&mut self, id: u32, value: &mut BufWriter<'_>) -> Result<(), Refusal> {
-        if let Some(error) = self.error {
+        if let Some(error) = self.api.error {
             return error.write(value).map_err(too_long);
         }
-        match self.entry(id).map(|entry| entry.kind) {
+        match self.api.entry(id).map(|entry| entry.kind) {
             Some(Kind::Property { source, .. }) => source.read(value),
             _ => Err(Refusal::Unimplemented),
         }
     }
 
     fn write(&mut self, id: u32, value: &[u8]) -> Result<(), Refusal> {
-        match self.entry(id).map(|entry| entry.kind) {
+        match self.api.entry(id).map(|entry| entry.kind) {
             Some(Kind::Property { source, limits, .. }) => source.write(value, &limits),
             _ => Err(Refusal::Unimplemented),
         }
     }
 
-    fn call(&mut self, id: u32, args: &[u8], output: &mut BufWriter<'_>) -> Result<(), Refusal> {
-        match self.entry(id).map(|entry| entry.kind) {
-            Some(Kind::Method { callee, .. }) => callee.call(args, output),
-            _ => Err(Refusal::Unimplemented),
+    fn call(
+        &mut self,
+        seq: u32,
+        id: u32,
+        args: &[u8],
+        output: &mut BufWriter<'_>,
+    ) -> Result<Called, Refusal> {
+        let Some(Kind::Method { callee, runs, .. }) = self.api.entry(id).map(|entry| entry.kind)
+        else {
+            return Err(Refusal::Unimplemented);
+        };
+        match runs {
+            Runs::InPoll => callee.call(args, output).map(|()| Called::Returned),
+            Runs::InLoop => {
+                let calls = self.api.calls;
+                calls
+                    .push(self.origin, seq, id, args)
+                    .map(|()| Called::Later)
+            }
         }
     }
 }
@@ -327,13 +417,13 @@ impl WireWeaverApiBackend for Frozen {
 
     fn process_bytes<'a>(
         &mut self,
-        _origin: &CallContext,
+        origin: &CallContext,
         out: &mut BlockingEventQueue<'_>,
         _medium: (),
         data: &[u8],
         scratch: &'a mut [u8],
     ) -> Result<&'a [u8], ShrinkWrapError> {
-        self.process_request(data, scratch, out)
+        self.process_request(origin, data, scratch, out)
     }
 
     fn version(&self) -> FullVersion<'_> {
@@ -348,41 +438,17 @@ impl WireWeaverAsyncApiBackend for Frozen {
 
     async fn process_bytes<'a>(
         &mut self,
-        _origin: &CallContext,
+        origin: &CallContext,
         out: &mut EventQueue<'_, Self::Lock>,
         _medium: (),
         data: &[u8],
         scratch: &'a mut [u8],
     ) -> Result<&'a [u8], ShrinkWrapError> {
-        self.process_request_async(data, scratch, out).await
+        self.process_request_async(origin, data, scratch, out).await
     }
 
     fn version(&self) -> FullVersion<'_> {
         self.version
-    }
-}
-
-impl FlatApi for FrozenModule {
-    type Common = CommonError<'static>;
-
-    fn item(&self, id: u32) -> Option<FlatItem> {
-        self.api.item(id)
-    }
-
-    fn can_introspect(&self) -> bool {
-        !self.introspections.is_full()
-    }
-
-    fn read(&mut self, id: u32, value: &mut BufWriter<'_>) -> Result<(), Refusal> {
-        self.api.read(id, value)
-    }
-
-    fn write(&mut self, id: u32, value: &[u8]) -> Result<(), Refusal> {
-        self.api.write(id, value)
-    }
-
-    fn call(&mut self, id: u32, args: &[u8], output: &mut BufWriter<'_>) -> Result<(), Refusal> {
-        self.api.call(id, args, output)
     }
 }
 
@@ -397,7 +463,13 @@ impl Module for FrozenModule {
         events: &mut Outbox<'_>,
         reply: &'r mut [u8],
     ) -> Result<&'r [u8], ModuleError> {
-        match answer(self, request, reply) {
+        // the slot keeps whom each answer is for
+        let origin = CallContext::new(0);
+        let mut serving = Serving {
+            can_introspect: !self.introspections.is_full(),
+            ..self.api.serving(&origin)
+        };
+        match answer(&mut serving, request, reply) {
             Ok(Answered::Reply(reply)) => Ok(reply),
             Ok(Answered::Introspect { seq, .. }) => {
                 self.introspections.add(seq);
@@ -409,6 +481,15 @@ impl Module for FrozenModule {
     }
 
     fn poll(&mut self, events: &mut Outbox<'_>) -> Result<(), ModuleError> {
+        let mut buf = [0; REPLY_LEN_MAX];
+        while let Some((_, len)) = self.api.calls.reply(&mut buf) {
+            let reply = buf.get(..len).unwrap_or_default();
+            // the others wait for the slot's next turn
+            if !reply.is_empty() && (len > events.room() || events.push(reply).is_err()) {
+                return Ok(());
+            }
+            self.api.calls.remove_reply();
+        }
         self.introspections.send(self.api.model, events);
         Ok(())
     }

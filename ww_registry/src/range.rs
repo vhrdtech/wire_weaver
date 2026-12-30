@@ -82,6 +82,18 @@ pub enum NumberType {
     F64,
 }
 
+impl NumberType {
+    /// Bytes on the wire.
+    pub(crate) const fn len(self) -> usize {
+        match self {
+            NumberType::U8 | NumberType::I8 => 1,
+            NumberType::U16 | NumberType::I16 => 2,
+            NumberType::U32 | NumberType::I32 | NumberType::F32 => 4,
+            NumberType::U64 | NumberType::I64 | NumberType::F64 => 8,
+        }
+    }
+}
+
 /// A number a range can be given for.
 pub trait Number: Value<Raw = Self> + Copy + Send {
     /// How it is stored.

@@ -2,10 +2,9 @@
 
 use static_cell::ConstStaticCell;
 use ww_registry::stream::StreamSource;
-use ww_registry::{
-    Cell, Frozen, Handler, Method, Property, Registry, SetupError, Storage, Trigger, Value,
-};
+use ww_registry::{Cell, Frozen, Handler, Method, Property, Registry, Storage, Trigger, Value};
 
+use crate::app::App;
 use crate::beside::{Running, start};
 use crate::port::Port;
 
@@ -35,9 +34,9 @@ impl Sketch {
         Self::with_storage(STORAGE.take(), name)
     }
 
-    /// An empty API in memory of one's own, for more items or less RAM.
-    pub fn with_storage<const N: usize, const MODEL: usize>(
-        storage: &'static mut Storage<N, MODEL>,
+    /// An empty API in memory of one's own, for more items and calls or less RAM.
+    pub fn with_storage<const N: usize, const MODEL: usize, const WAITING: usize>(
+        storage: &'static mut Storage<N, MODEL, WAITING>,
         name: &'static str,
     ) -> Self {
         Sketch {
@@ -54,12 +53,22 @@ impl Sketch {
         self.registry.property(name, cell)
     }
 
-    /// A function clients call. It runs in [poll](crate::poll) and never waits.
+    /// A function clients call. The loop runs it, inside [App::run] or [App::delay_ms].
     pub fn method<F: Handler<S>, S: 'static>(&mut self, name: &'static str, run: F) -> Method<'_> {
         self.registry.method(name, run)
     }
 
-    /// A method that only tells the loop, which asks [Trigger::take] and does the work.
+    /// A function that can't wait for the loop, such as a stop. It runs in [poll](crate::poll), often in an interrupt:
+    /// it sets cells or a pin and returns, and never waits.
+    pub fn method_in_interrupt<F: Handler<S>, S: 'static>(
+        &mut self,
+        name: &'static str,
+        run: F,
+    ) -> Method<'_> {
+        self.registry.method_in_interrupt(name, run)
+    }
+
+    /// A method that answers at once and only tells the loop, which asks [Trigger::take] and does the work.
     pub fn trigger(&mut self, name: &'static str, trigger: &'static Trigger) -> Method<'_> {
         self.registry.trigger(name, trigger)
     }
@@ -75,19 +84,18 @@ impl Sketch {
         &mut self.registry
     }
 
-    /// Fix the API and serve it on `port` from the next [poll](crate::poll) on.
-    ///
-    /// Gives the mistake clients see as `setup_error`, for an LED: [SetupError::blinks].
+    /// Fix the API and serve it on `port` from the next [poll](crate::poll) on. The loop keeps the [App], to run the
+    /// methods clients call.
     ///
     /// # Panics
     ///
     /// The second time on one type of port.
-    pub fn start<P: Port>(self, port: P) -> Option<SetupError> {
+    pub fn start<P: Port>(self, port: P) -> App {
         let api: Frozen = self.registry.freeze();
-        let error = api.error();
+        let app = App::new(api.runner(), api.error());
         let home = P::home();
         let buffers = home.buffers.take();
         start(home.running.init_with(|| Running::new(port, api, buffers)));
-        error
+        app
     }
 }

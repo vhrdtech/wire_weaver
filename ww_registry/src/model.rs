@@ -319,7 +319,9 @@ impl Items<'_> {
                     list.property(&head, ty, access)
                 })
             }
-            Kind::Method { callee, arguments } => {
+            Kind::Method {
+                callee, arguments, ..
+            } => {
                 let mut push = |args: &mut ArgumentList<'_, '_>| {
                     for (at, default) in ARGUMENT_NAMES.into_iter().enumerate() {
                         let Some(shape) = callee.argument(at) else {

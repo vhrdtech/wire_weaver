@@ -11,6 +11,10 @@
 //     }
 //     void loop() { WireWeaver.poll(); }
 //
+// loop() may block in delay(). On SAMD, STM32 and Renesas boards delay() calls yield(), which this header defines to
+// serve the PC meanwhile. Other boards have WireWeaver.delay(). A sketch with a yield() of its own defines
+// WIRE_WEAVER_NO_YIELD before the include and calls WireWeaver.poll() there.
+//
 // A mistake, such as two properties of one name, needs no check: the PC then sees one property, `setup_error`, which
 // says in words what is wrong. `error()` is its number, to blink an LED.
 #ifndef WIRE_WEAVER_H
@@ -73,9 +77,15 @@ class WireWeaverClass {
     return WireWeaverItem(app_);
   }
 
-  // A function the PC calls. It runs in poll() and returns soon: no delay() in it.
+  // A function the PC calls. It runs in loop(), inside poll() or delay(), and may take its time.
   WireWeaverItem method(const char *name, void (*run)()) {
     ww_method(app_, name, call, reinterpret_cast<void *>(run));
+    return WireWeaverItem(app_);
+  }
+  // The same for a sketch that calls serve() in an interrupt: a function that can't wait for loop(), such as a stop. It
+  // runs in that interrupt and returns soon: no delay() in it.
+  WireWeaverItem methodInInterrupt(const char *name, void (*run)()) {
+    ww_method_in_interrupt(app_, name, call, reinterpret_cast<void *>(run));
     return WireWeaverItem(app_);
   }
 
@@ -85,9 +95,26 @@ class WireWeaverClass {
     error_ = ww_start(app_, send, &transport);
   }
 
-  // Serves what the PC sent. Call it in every loop().
+  // Serves what the PC sent and runs the methods it called. Call it in every loop().
   void poll() {
-    if (transport_ == nullptr) return;
+    serve();
+    // inside a method nothing happens here: a second one doesn't start in the middle of it
+    ww_run(app_);
+  }
+
+  // Waits, and does the same as poll() meanwhile.
+  void delay(uint32_t ms) {
+    uint32_t start = static_cast<uint32_t>(millis());
+    do {
+      poll();
+    } while (static_cast<uint32_t>(millis()) - start < ms);
+  }
+
+  // The part of poll() without the methods, for a timer interrupt: the PC is then served while loop() blocks.
+  void serve() {
+    // a transport that waits calls yield(): what it receives meanwhile would find the library busy
+    if (transport_ == nullptr || is_serving_) return;
+    is_serving_ = true;
     uint8_t packet[WW_PACKET_LEN_MAX];
     // a few at a time: loop() goes on under load
     for (int i = 0; i < 8; i++) {
@@ -96,6 +123,7 @@ class WireWeaverClass {
       ww_received(app_, packet, len, now());
     }
     ww_poll(app_, now());
+    is_serving_ = false;
   }
 
   // The first mistake, WW_OK without one; known after start().
@@ -118,9 +146,16 @@ class WireWeaverClass {
   WireWeaverTransport *transport_ = nullptr;
   uint64_t now_ = 0;
   uint8_t error_ = WW_OK;
+  volatile bool is_serving_ = false;
 };
 
 // In every file that includes the header its own; a sketch is one file.
 static WireWeaverClass WireWeaver;
+
+// The cores whose delay() calls a yield() that a sketch may define.
+#if !defined(WIRE_WEAVER_NO_YIELD) && \
+    (defined(ARDUINO_ARCH_SAMD) || defined(ARDUINO_ARCH_STM32) || defined(ARDUINO_ARCH_RENESAS))
+extern "C" void yield(void) { WireWeaver.poll(); }
+#endif
 
 #endif

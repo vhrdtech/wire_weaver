@@ -2,7 +2,7 @@
 //!
 //! Each step is bracketed by `mark_start` / `mark_end` for `qemu_icount`: the empty calibration pair, then registering
 //! the items, `freeze` (writes the model twice and hashes it), a read and a write of `setpoint`, a call of
-//! `add_cycles`, and `introspect` (sends the whole model). Each step prints its stack high-water mark below `main`'s
+//! `add_cycles` in three steps (the poll takes it, the loop runs it, the next poll sends its reply), and `introspect` (sends the whole model). Each step prints its stack high-water mark below `main`'s
 //! frame, measured by painting the stack below it.
 //!
 //! Only for `thumbv6m-none-eabi`, whose critical section this crate has; QEMU's Cortex-M3 runs its code.
@@ -22,11 +22,12 @@ use cortex_m_rt::{ExceptionFrame, entry, exception};
 use cortex_m_semihosting::{debug, hio};
 use registry_app::AppStorage;
 use registry_sink::Sink;
+use wire_weaver::CallContext;
 use wire_weaver::prelude::*;
 use wire_weaver::shrink_wrap::UVlq32Backfill;
 use wire_weaver::shrink_wrap::tail_bytes::TailBytes;
 use ww_client_server::{PathKind, Priority, Request, RequestKind, ResourceIndex, resource_path};
-use ww_registry::{Frozen, Registry};
+use ww_registry::{Frozen, Registry, Runner};
 
 /// Bytes of stack painted below `main`'s frame before each measured step: more than any step here takes.
 const PAINT_BYTES: usize = 16 * 1024;
@@ -105,7 +106,8 @@ fn serve(app: &mut Frozen, name: &str, id: u32, kind: RequestKind<'_>) {
     let mut scratch = [0u8; 64];
     let mut sink = Sink::new();
     let (reply, stack) = measured(|| {
-        let reply = app.process_request(black_box(bytes), &mut scratch, &mut sink);
+        let origin = CallContext::new(7);
+        let reply = app.process_request(&origin, black_box(bytes), &mut scratch, &mut sink);
         reply.map_or(0, |reply| black_box(reply).len())
     });
     let mut stdout = hio::hstdout().expect("semihosting stdout");
@@ -115,6 +117,18 @@ fn serve(app: &mut Frozen, name: &str, id: u32, kind: RequestKind<'_>) {
         "{name}: stack {stack} B, reply {reply} B, events {sent} B"
     )
     .expect("semihosting write");
+}
+
+/// The loop's step, with a frame of its own.
+#[inline(never)]
+fn run(runner: Runner) -> bool {
+    runner.run()
+}
+
+/// The next poll's, too.
+#[inline(never)]
+fn send_replies(app: &mut Frozen, sink: &mut Sink) -> bool {
+    app.send_replies(|_| true, sink)
 }
 
 #[entry]
@@ -166,6 +180,17 @@ fn main() -> ! {
             args: TailBytes(more),
         },
     );
+    let runner = app.runner();
+    let ((), stack) = measured(|| _ = black_box(run(runner)));
+    writeln!(stdout, "run: stack {stack} B").expect("semihosting write");
+    let mut sink = Sink::new();
+    let (has_sent, stack) = measured(|| send_replies(&mut app, &mut sink));
+    let sent = sink.bytes;
+    writeln!(
+        stdout,
+        "reply: stack {stack} B, sent {has_sent}, events {sent} B"
+    )
+    .expect("semihosting write");
     serve(&mut app, "introspect", 0, RequestKind::Introspect);
     debug::exit(debug::EXIT_SUCCESS);
     loop {}

@@ -7,8 +7,8 @@ use std::sync::Mutex;
 use ww_device::blocking::PacketSink;
 use ww_registry_c::{
     WW_BAD_LENGTH, WW_BAD_TEXT, WW_BUSY, WW_NULL, WW_OK, WW_PACKET_LEN_MAX, WW_WRONG_TIME, WwApp,
-    WwSend, ww_doc, ww_method, ww_new, ww_poll, ww_property_bool, ww_property_f32, ww_range_f32,
-    ww_received, ww_start,
+    WwSend, ww_doc, ww_method, ww_method_in_interrupt, ww_new, ww_poll, ww_property_bool,
+    ww_property_f32, ww_range_f32, ww_received, ww_run, ww_start,
 };
 use ww_sketch::Port;
 
@@ -25,6 +25,7 @@ unsafe extern "C" {
     fn oven_setpoint() -> f32;
     fn oven_set_heater(is_on: bool);
     fn oven_polled_inside() -> u8;
+    fn oven_run_inside() -> u8;
     // c/sketch.cpp
     fn sketch_setup();
     fn sketch_loop();
@@ -52,6 +53,7 @@ fn receive() -> Option<Vec<u8>> {
 }
 
 /// The app of the C firmware, for the interrupt.
+#[derive(Clone, Copy)]
 struct Handle(*mut WwApp);
 
 // SAFETY: the header allows calls for one app from several contexts
@@ -91,8 +93,13 @@ extern "C" fn micros() -> c_ulong {
     now_us()
 }
 
-/// A C program registers its variables and a function, and a client uses them. A poll inside a callback is told that
-/// the app is busy.
+#[unsafe(no_mangle)]
+extern "C" fn millis() -> c_ulong {
+    now_us() / 1000
+}
+
+/// A C program registers its variables and functions, and a client uses them. The method in the interrupt runs beside
+/// a stuck loop, the other in the loop. A poll inside the first and a run inside the second find the app busy.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_client_uses_a_firmware_in_c() {
     let path = "run_time_registry/oven_c";
@@ -121,10 +128,16 @@ async fn a_client_uses_a_firmware_in_c() {
     // SAFETY: as above
     unsafe { oven_set_heater(true) };
     assert_eq!(bench.read("heater").await, "Bool(true)");
+    bench.call("stop", &[]).await.expect("runs");
+    assert_eq!(bench.read("heater").await, "Bool(false)");
+    // SAFETY: the app of `ww_new`
+    let _loop = Interrupt::start(move || assert_eq!(unsafe { ww_run(app.pointer()) }, WW_OK));
     bench.call("reset", &[]).await.expect("runs");
     assert_eq!(bench.read("setpoint").await, "20 °C");
     // SAFETY: as above
     assert_eq!(unsafe { oven_polled_inside() }, WW_BUSY);
+    // SAFETY: as above
+    assert_eq!(unsafe { oven_run_inside() }, WW_BUSY);
 }
 
 /// The Arduino library: `setup()` and `loop()` of a sketch, and a client that uses it.
@@ -144,6 +157,14 @@ async fn a_client_uses_an_arduino_sketch() {
     assert_eq!(bench.read("supply").await, "3.3 V");
     bench.call("toggle", &[]).await.expect("runs");
     assert_eq!(bench.read("led").await, "Bool(true)");
+    // it runs until the PC writes `go`, which reaches the sketch through the delay() of the method
+    let go = async {
+        while bench.read("running").await != "Bool(true)" {}
+        bench.write("go", "true").await.expect("no range");
+    };
+    let (home, ()) = tokio::join!(bench.call("home", &[]), go);
+    home.expect("it ran");
+    assert_eq!(bench.read("running").await, "Bool(false)");
 }
 
 /// A storage as `WW_STORAGE` makes it, that lives as long as the test process.
@@ -193,7 +214,10 @@ fn misuse_gives_an_error() {
             WW_BAD_TEXT
         );
         assert_eq!(ww_doc(one, not_text.as_ptr()), WW_BAD_TEXT);
+        assert_eq!(ww_method_in_interrupt(one, name, None, null_mut()), WW_NULL);
         assert_eq!(ww_poll(one, 0), WW_WRONG_TIME);
+        assert_eq!(ww_run(one), WW_WRONG_TIME);
+        assert_eq!(ww_run(null_mut()), WW_NULL);
         assert_eq!(ww_start(one, None, null_mut()), WW_NULL);
 
         // nothing of the above counts as an item or a mistake

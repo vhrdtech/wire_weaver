@@ -21,7 +21,8 @@ pub trait Callee: Sync {
     /// How clients see the return value, `None` when there is none.
     fn returns(&self) -> Option<Shape>;
 
-    /// Decode `args`, run, write the return value. It runs where the server is polled, so it never waits.
+    /// Decode `args`, run, write the return value. In the firmware's loop, or where the server is polled for one
+    /// registered [in the interrupt](crate::Registry::callee_in_interrupt), which never waits.
     ///
     /// # Errors
     ///
@@ -143,7 +144,8 @@ impl<F: Handler<S>, S: 'static> Callee for Function<F, S> {
     }
 }
 
-/// A method that only leaves a mark, for work the main loop does.
+/// A method that only leaves a mark for the loop. Its caller has the answer before the work is done, and several calls
+/// are one piece of work.
 ///
 /// ```
 /// use ww_registry::Trigger;

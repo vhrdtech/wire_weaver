@@ -3,6 +3,7 @@
 use core::cell::Cell;
 
 use critical_section::Mutex;
+use ww_device::Instant;
 use ww_device::blocking::Server;
 use ww_registry::Frozen;
 
@@ -23,6 +24,11 @@ pub fn poll() -> bool {
     SKETCH.poll()
 }
 
+/// The time of the last poll in µs, by the clock of the sketch's port.
+pub(crate) fn time() -> u64 {
+    critical_section::with(|cs| SKETCH.time.borrow(cs).get())
+}
+
 pub(crate) fn start(server: &'static mut dyn Polled) {
     SKETCH.put(server);
 }
@@ -33,12 +39,14 @@ pub(crate) fn start(server: &'static mut dyn Polled) {
 /// itself runs with interrupts on.
 pub struct Beside {
     server: Mutex<Cell<Option<&'static mut dyn Polled>>>,
+    /// When the last poll was, in µs.
+    time: Mutex<Cell<u64>>,
 }
 
 /// What a [Beside] runs.
 pub trait Polled: Send {
-    /// Do what there is to do and return.
-    fn poll(&mut self);
+    /// Do what there is to do and return, with the time it is.
+    fn poll(&mut self) -> Instant;
 }
 
 impl Beside {
@@ -46,6 +54,7 @@ impl Beside {
     pub const fn new() -> Self {
         Beside {
             server: Mutex::new(Cell::new(None)),
+            time: Mutex::new(Cell::new(0)),
         }
     }
 
@@ -59,7 +68,8 @@ impl Beside {
         let Some(server) = critical_section::with(|cs| self.server.borrow(cs).take()) else {
             return false;
         };
-        server.poll();
+        let now = server.poll().as_micros();
+        critical_section::with(|cs| self.time.borrow(cs).set(now));
         self.put(server);
         true
     }
@@ -97,7 +107,7 @@ impl<P: Port> Running<P> {
 }
 
 impl<P: Port> Polled for Running<P> {
-    fn poll(&mut self) {
+    fn poll(&mut self) -> Instant {
         let now = self.server.sink_mut().now();
         let is_connected = self.server.sink_mut().is_connected();
         // a failed write takes the transport down too: up again, the next hello starts a session
@@ -114,6 +124,17 @@ impl<P: Port> Polled for Running<P> {
             _ = self.server.on_packet(now, packet, &mut self.api);
         }
         let now = self.server.sink_mut().now();
+        let link = self.server.link();
+        let here = link.is_up().then(|| link.connection());
+        let mut out = self.server.sink(now);
+        if self
+            .api
+            .send_replies(|caller| Some(caller) == here, &mut out)
+        {
+            // a failed write takes the transport down, which the next poll sees
+            _ = out.sink.flush();
+        }
         _ = self.server.poll(now);
+        now
     }
 }

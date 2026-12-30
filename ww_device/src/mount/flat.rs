@@ -54,6 +54,17 @@ pub enum Refusal<C = CommonError<'static>> {
     Unimplemented,
     /// The value read or returned doesn't fit the reply.
     TooLong,
+    /// No room for the call among those that wait for their turn.
+    Overloaded,
+}
+
+/// How a [FlatApi] took a call.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Called {
+    /// It ran, its return value is written.
+    Returned,
+    /// It runs later: its answer is the event of [late_reply], under the call's seq.
+    Later,
 }
 
 /// The items of an API, all at its root, reached by their ids.
@@ -83,18 +94,20 @@ pub trait FlatApi {
     /// The refusal the client gets in place of `Written`.
     fn write(&mut self, id: u32, value: &[u8]) -> Result<(), Refusal<Self::Common>>;
 
-    /// Call the method `id` with the serialized `args`, its return value goes to `output`; nothing by default.
+    /// Call the method `id` with the serialized `args`, its return value goes to `output`; nothing by default. `seq` is
+    /// the request's, for an answer that comes [Later](Called::Later); 0 when the client wants none.
     ///
     /// # Errors
     ///
     /// The refusal the client gets in place of the return value.
     fn call(
         &mut self,
+        seq: u32,
         id: u32,
         args: &[u8],
         output: &mut BufWriter<'_>,
-    ) -> Result<(), Refusal<Self::Common>> {
-        _ = (id, args, output);
+    ) -> Result<Called, Refusal<Self::Common>> {
+        _ = (seq, id, args, output);
         Err(Refusal::Unimplemented)
     }
 }
@@ -166,7 +179,9 @@ pub fn answer<'r, A: FlatApi>(
             Ok(Answered::Reply(&[]))
         }
         (RequestKind::Read, FlatItem::Property { readable: true, .. }) => {
-            value_reply(reply, seq, item, |value| api.read(id, value))
+            value_reply(reply, seq, item, |value| {
+                api.read(id, value).map(|()| Called::Returned)
+            })
         }
         (RequestKind::Write { data }, FlatItem::Property { writable: true, .. }) => {
             match api.write(id, data.as_slice()) {
@@ -176,7 +191,7 @@ pub fn answer<'r, A: FlatApi>(
             }
         }
         (RequestKind::Call { args }, FlatItem::Method) => value_reply(reply, seq, item, |output| {
-            api.call(id, args.as_slice(), output)
+            api.call(seq, id, args.as_slice(), output)
         }),
         (RequestKind::Unknown(_), _) => refuse(
             reply,
@@ -327,17 +342,17 @@ fn value_reply<'r, C: AsCommon>(
     reply: &'r mut [u8],
     seq: u32,
     item: FlatItem,
-    write: impl FnOnce(&mut BufWriter<'_>) -> Result<(), Refusal<C>>,
+    write: impl FnOnce(&mut BufWriter<'_>) -> Result<Called, Refusal<C>>,
 ) -> Result<Answered<'r>, ShrinkWrapError> {
     // written in place, the value never lies anywhere else
     let mut wr = BufWriter::new(&mut *reply);
     let event = EventBuilder::new(seq, &mut wr)?;
     let kind = EventKindBuilder::new(&mut wr)?;
     let written = write(&mut wr);
-    if seq == 0 {
+    if seq == 0 || matches!(written, Ok(Called::Later)) {
         return Ok(Answered::Reply(&[]));
     }
-    let len = written.and_then(|()| {
+    let len = written.and_then(|_| {
         kind.finish_with_kind(EventKindDiscriminants::Value, &mut wr);
         event.finish(true, &mut wr);
         wr.finish_and_take()
@@ -347,6 +362,31 @@ fn value_reply<'r, C: AsCommon>(
     match len {
         Ok(len) => Ok(Answered::Reply(reply.get(..len).unwrap_or_default())),
         Err(refusal) => refused(reply, seq, item, &refusal),
+    }
+}
+
+/// The answer to a call that a [FlatApi] took for [Later](Called::Later): the event with the value `write` writes, or
+/// with its refusal, `ResponseSerFailed` where that doesn't fit `reply`. Empty for the seq 0; `write` runs then too.
+///
+/// # Errors
+///
+/// When not even that error fits `reply`.
+pub fn late_reply<C: AsCommon>(
+    reply: &mut [u8],
+    seq: u32,
+    write: impl FnOnce(&mut BufWriter<'_>) -> Result<(), Refusal<C>>,
+) -> Result<&[u8], ShrinkWrapError> {
+    let write = |output: &mut BufWriter<'_>| write(output).map(|()| Called::Returned);
+    let len = match value_reply(&mut *reply, seq, FlatItem::Method, write) {
+        Ok(Answered::Reply(event)) => Some(event.len()),
+        Ok(Answered::Introspect { .. }) | Err(_) => None,
+    };
+    match len {
+        Some(len) => Ok(reply.get(..len).unwrap_or_default()),
+        None => {
+            let error = Error::new(err_seq::method::OUTPUT, ErrorKind::ResponseSerFailed);
+            ser_err_event(reply, seq, error)
+        }
     }
 }
 
@@ -391,6 +431,7 @@ fn refused<'r, C: AsCommon>(
         ),
         Refusal::Unimplemented => (err_seq::property::HANDLER, ErrorKind::Unimplemented),
         Refusal::TooLong => (err_seq::property::VALUE, ErrorKind::ResponseSerFailed),
+        Refusal::Overloaded => (err_seq::property::HANDLER, ErrorKind::Overloaded),
     };
     refuse(reply, seq, es, kind)
 }

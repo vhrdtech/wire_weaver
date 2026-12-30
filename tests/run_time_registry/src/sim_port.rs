@@ -1,4 +1,4 @@
-//! A device's end of simulated USB, driven without waiting, and the interrupt that does it.
+//! A device's end of simulated USB, driven without waiting, and what runs beside the test: an interrupt, a loop.
 
 use std::sync::mpsc;
 use std::time::Duration;
@@ -66,7 +66,7 @@ impl Port for SimPort {
     }
 }
 
-/// The interrupt: runs every millisecond with `poll` until it is dropped.
+/// The interrupt of the board, or the firmware's loop: runs `poll` every millisecond until it is dropped.
 pub struct Interrupt(Option<(mpsc::Sender<()>, std::thread::JoinHandle<()>)>);
 
 impl Interrupt {

@@ -9,7 +9,10 @@ use critical_section::Mutex;
 use ww_device::blocking::{PacketSink, Server};
 use ww_device::{Instant, RxBuffer};
 use ww_link::UsbFraming;
-use ww_registry::{Frozen, Number, NumberType, Registry, SetupErrorKind, Slot, Trigger};
+use ww_registry::{
+    CALLS, CallPlace, CallQueue, Frozen, Number, NumberType, Registry, Runner, SetupErrorKind,
+    Slot, Trigger,
+};
 
 use crate::error::{WW_BAD_LENGTH, WW_BAD_TEXT, WW_BUSY, WW_NULL, WW_OK, WW_WRONG_TIME, code};
 use crate::item::{Function, Item, Variable};
@@ -25,7 +28,7 @@ const MESSAGE_LEN: usize = 256;
 const MODEL_LEN_MIN: usize = 256;
 
 /// What the header's `WW_STORAGE` counts for an app and for an item.
-const APP_LEN: usize = 1024 + 192 * size_of::<usize>();
+const APP_LEN: usize = 1536 + 192 * size_of::<usize>();
 const ITEM_LEN: usize = 48 + 16 * size_of::<usize>();
 
 const _: () = {
@@ -45,13 +48,15 @@ static PULLED_BY_NONE: Trigger = Trigger::new();
 /// Sends one packet to the client, `ww_send` of the header.
 pub type WwSend = unsafe extern "C" fn(*mut c_void, *const u8, usize) -> bool;
 
-/// What a method runs, `ww_run` of the header.
-pub type WwRun = unsafe extern "C" fn(*mut c_void);
+/// What a method runs, `ww_callback` of the header.
+pub type WwCallback = unsafe extern "C" fn(*mut c_void);
 
 /// An app, `ww_app` of the header.
 pub struct WwApp {
     /// A call is running.
     is_busy: Mutex<Cell<bool>>,
+    /// Runs the methods, from the start on. Beside `inner`, so that the app is polled while a method runs.
+    runner: Mutex<Cell<Option<Runner>>>,
     inner: UnsafeCell<Inner>,
 }
 
@@ -59,7 +64,7 @@ struct Inner {
     stage: Stage,
     /// Memory for the items of the C side, those not used yet.
     free: &'static mut [MaybeUninit<Item>],
-    buffers: Option<&'static mut Buffers>,
+    buffers: Option<ServerBuffers>,
 }
 
 /// Where an app is.
@@ -82,6 +87,15 @@ struct Buffers {
     rx: RxBuffer<WW_PACKET_LEN_MAX, MESSAGE_LEN>,
     scratch: [u8; MESSAGE_LEN],
     events: [u8; MESSAGE_LEN],
+    calls: CallQueue<[CallPlace; CALLS]>,
+}
+
+/// Those of [Buffers] the server takes.
+struct ServerBuffers {
+    tx_frame: &'static mut [u8],
+    rx: &'static mut RxBuffer<WW_PACKET_LEN_MAX, MESSAGE_LEN>,
+    scratch: &'static mut [u8],
+    events: &'static mut [u8],
 }
 
 /// The firmware's `send`.
@@ -176,31 +190,46 @@ pub unsafe extern "C" fn ww_new(
     };
 
     // SAFETY: `Parts` puts the pieces one after another inside the storage, each aligned for its type, as the start is
-    // aligned to 8. Zeros are valid bytes. The caller gives the storage away for good, so the references are the only
+    // aligned to 8. Zeros are valid bytes; the queue among them is written. The caller gives the storage away for good, so the references are the only
     // ones and live as long as the firmware. Items stay `MaybeUninit`; each slot is written before it is referenced.
     let (buffers, free, slots, model) = unsafe {
         start.write_bytes(0, storage_len);
+        let buffers = start.add(parts.buffers).cast::<Buffers>();
+        (&raw mut (*buffers).calls).write(CallQueue::new());
         let slots = start.add(parts.slots).cast::<Slot>();
         for at in 0..items {
             slots.add(at).write(Slot::FREE);
         }
         (
-            &mut *start.add(parts.buffers).cast::<Buffers>(),
+            &mut *buffers,
             core::slice::from_raw_parts_mut(start.add(parts.items).cast(), items),
             core::slice::from_raw_parts_mut(slots, items),
             core::slice::from_raw_parts_mut(start.add(parts.model), storage_len - parts.model),
         )
     };
+    let Buffers {
+        tx_frame,
+        rx,
+        scratch,
+        events,
+        calls,
+    } = buffers;
     let app = start.cast::<WwApp>();
     let inner = Inner {
-        stage: Stage::Setup(Registry::in_parts(slots, model, name)),
+        stage: Stage::Setup(Registry::in_parts(slots, model, calls, name)),
         free,
-        buffers: Some(buffers),
+        buffers: Some(ServerBuffers {
+            tx_frame,
+            rx,
+            scratch,
+            events,
+        }),
     };
     // SAFETY: the front of the storage is the app's and aligned
     unsafe {
         app.write(WwApp {
             is_busy: Mutex::new(Cell::new(false)),
+            runner: Mutex::new(Cell::new(None)),
             inner: UnsafeCell::new(inner),
         });
     }
@@ -273,18 +302,50 @@ pub unsafe extern "C" fn ww_property_f32(
     }
 }
 
-/// A function clients call.
+/// A function clients call, run by [ww_run].
 ///
 /// # Safety
 ///
 /// `app` is null or from [ww_new]. `name` is null or a string ending with 0 that stays as it is. `run` may be called
-/// with `context` from where [ww_received] is called.
+/// with `context` from where [ww_run] is called.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn ww_method(
     app: *mut WwApp,
     name: *const c_char,
-    run: Option<WwRun>,
+    run: Option<WwCallback>,
     context: *mut c_void,
+) -> u8 {
+    // SAFETY: by this function's own conditions
+    unsafe { method(app, name, run, context, Item::Method) }
+}
+
+/// A function clients call that can't wait for [ww_run].
+///
+/// # Safety
+///
+/// As for [ww_method], with [ww_received] in place of [ww_run].
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ww_method_in_interrupt(
+    app: *mut WwApp,
+    name: *const c_char,
+    run: Option<WwCallback>,
+    context: *mut c_void,
+) -> u8 {
+    // SAFETY: by this function's own conditions
+    unsafe { method(app, name, run, context, Item::MethodInInterrupt) }
+}
+
+/// Register the function as the `kind` of item.
+///
+/// # Safety
+///
+/// As for [ww_method] or [ww_method_in_interrupt], by the `kind`.
+unsafe fn method(
+    app: *mut WwApp,
+    name: *const c_char,
+    run: Option<WwCallback>,
+    context: *mut c_void,
+    kind: fn(Function) -> Item,
 ) -> u8 {
     let Some(run) = run else {
         return WW_NULL;
@@ -295,7 +356,7 @@ pub unsafe extern "C" fn ww_method(
             Ok(name) => name,
             Err(code) => return code,
         };
-        let item = Item::Method(Function { run, context });
+        let item = kind(Function { run, context });
         with(app, |inner| inner.add(name, item))
     }
 }
@@ -355,7 +416,36 @@ pub unsafe extern "C" fn ww_start(
         return WW_NULL;
     };
     // SAFETY: by this function's own condition
-    unsafe { with(app, |inner| inner.start(Sender { send, context })) }
+    unsafe {
+        with(app, |inner| {
+            let code = inner.start(Sender { send, context });
+            if let Stage::Served { api, .. } = &inner.stage {
+                let runner = api.runner();
+                // only the start writes it, and `with` found the app
+                critical_section::with(|cs| (*app).runner.borrow(cs).set(Some(runner)));
+            }
+            code
+        })
+    }
+}
+
+/// Run the methods clients called.
+///
+/// # Safety
+///
+/// `app` is null or from [ww_new].
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn ww_run(app: *mut WwApp) -> u8 {
+    if app.is_null() {
+        return WW_NULL;
+    }
+    // SAFETY: from `ww_new`, which wrote it for good; only shared references to it exist
+    let app = unsafe { &*app };
+    match critical_section::with(|cs| app.runner.borrow(cs).get()) {
+        None => WW_WRONG_TIME,
+        Some(runner) if runner.run() => WW_OK,
+        Some(_) => WW_BUSY,
+    }
 }
 
 /// Take a packet the client sent.
@@ -444,6 +534,9 @@ impl Inner {
             Item::Bool(variable) => registry.source(name, variable).error(),
             Item::F32(variable) => registry.source(name, variable).error(),
             Item::Method(function) => registry.callee(name, function).error(),
+            Item::MethodInInterrupt(function) => {
+                registry.callee_in_interrupt(name, function).error()
+            }
         }
         .map_or(WW_OK, |error| code(Some(error)))
     }
@@ -473,10 +566,10 @@ impl Inner {
         let server = Server::new(
             api.link_config(),
             sender,
-            &mut buffers.tx_frame,
+            buffers.tx_frame,
             buffers.rx.assembly_buf(WW_PACKET_LEN_MAX),
-            &mut buffers.scratch,
-            &mut buffers.events,
+            buffers.scratch,
+            buffers.events,
         );
         self.stage = Stage::Served { server, api };
         code(error)
@@ -493,6 +586,13 @@ impl Inner {
         }
         if let Some(packet) = packet {
             _ = server.on_packet(now, packet, api);
+        }
+        let link = server.link();
+        let here = link.is_up().then(|| link.connection());
+        let mut out = server.sink(now);
+        if api.send_replies(|caller| Some(caller) == here, &mut out) {
+            // a packet that was not sent takes the transport down, which the next call sees
+            _ = out.sink.flush();
         }
         _ = server.poll(now);
         WW_OK

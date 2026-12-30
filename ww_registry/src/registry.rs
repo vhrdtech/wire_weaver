@@ -9,6 +9,7 @@ use crate::call::{Callee, Function, Handler, Trigger};
 use crate::cell::{Cell, Source};
 use crate::error::{SetupError, SetupErrorKind};
 use crate::frozen::{Finished, Frozen, FrozenModule};
+use crate::queue::{CALL_LEN_MAX, CallPlace, CallQueue};
 use crate::range::{Limits, Number};
 use crate::stream::StreamSource;
 use crate::value::Value;
@@ -19,7 +20,11 @@ pub const NAME_LEN_MAX: usize = 32;
 /// Bytes a storage's model buffer has at least: the model of a registry with an error fits.
 const MODEL_LEN_MIN: usize = 256;
 
-/// The memory of a [Registry], in a `static` of the firmware: room for `ITEMS` items and `MODEL` bytes of model.
+/// Calls that wait for the loop at once, unless a [Storage] says otherwise.
+pub const CALLS: usize = 4;
+
+/// The memory of a [Registry], in a `static` of the firmware: room for `ITEMS` items, `MODEL` bytes of model and
+/// `WAITING` calls that wait for the loop.
 ///
 /// A `static_cell::ConstStaticCell` hands it out: it is made at build time and takes no flash, while a value made at
 /// start is built on the stack first.
@@ -27,12 +32,15 @@ const MODEL_LEN_MIN: usize = 256;
 /// The model takes about 70 bytes, 10 per item and its name and doc. The first number with a unit or a range adds 200
 /// to 550 bytes, another unit about 170. [Frozen::model_len] is what an API took. A model that doesn't fit is a
 /// [SetupErrorKind::ModelTooLong].
-pub struct Storage<const ITEMS: usize, const MODEL: usize> {
+///
+/// A call takes 116 bytes. One that finds no room is refused with `Overloaded`.
+pub struct Storage<const ITEMS: usize, const MODEL: usize, const WAITING: usize = CALLS> {
     entries: [Slot; ITEMS],
+    calls: CallQueue<[CallPlace; WAITING]>,
     model: [u8; MODEL],
 }
 
-impl<const ITEMS: usize, const MODEL: usize> Storage<ITEMS, MODEL> {
+impl<const ITEMS: usize, const MODEL: usize, const WAITING: usize> Storage<ITEMS, MODEL, WAITING> {
     /// Empty storage.
     pub const fn new() -> Self {
         const {
@@ -40,12 +48,15 @@ impl<const ITEMS: usize, const MODEL: usize> Storage<ITEMS, MODEL> {
         };
         Storage {
             entries: [const { Slot::FREE }; ITEMS],
+            calls: CallQueue::new(),
             model: [0; MODEL],
         }
     }
 }
 
-impl<const ITEMS: usize, const MODEL: usize> Default for Storage<ITEMS, MODEL> {
+impl<const ITEMS: usize, const MODEL: usize, const WAITING: usize> Default
+    for Storage<ITEMS, MODEL, WAITING>
+{
     fn default() -> Self {
         Self::new()
     }
@@ -70,7 +81,17 @@ pub(crate) enum Kind {
     Method {
         callee: &'static dyn Callee,
         arguments: &'static [&'static str],
+        runs: Runs,
     },
+}
+
+/// Where a method runs.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Runs {
+    /// In the firmware's loop, by a [Runner](crate::Runner).
+    InLoop,
+    /// Where the server is polled.
+    InPoll,
 }
 
 /// A place of the table.
@@ -121,6 +142,7 @@ pub(crate) type Table = [Slot];
 /// firmware needs no error handling of its own: [freeze](Self::freeze) gives a device that tells it.
 pub struct Registry {
     entries: &'static mut Table,
+    calls: &'static CallQueue,
     model: &'static mut [u8],
     len: usize,
     name: &'static str,
@@ -132,22 +154,30 @@ pub struct Registry {
 impl Registry {
     /// An API without items named `name`, by the rules of [SetupErrorKind::BadName]: clients see it as the name of
     /// the API's crate.
-    pub fn new<const ITEMS: usize, const MODEL: usize>(
-        storage: &'static mut Storage<ITEMS, MODEL>,
+    pub fn new<const ITEMS: usize, const MODEL: usize, const WAITING: usize>(
+        storage: &'static mut Storage<ITEMS, MODEL, WAITING>,
         name: &'static str,
     ) -> Self {
-        Self::in_parts(&mut storage.entries, &mut storage.model, name)
+        Self::in_parts(
+            &mut storage.entries,
+            &mut storage.model,
+            &storage.calls,
+            name,
+        )
     }
 
     /// [new](Self::new) in memory whose size is known only at start, as the C interface gets it: a slot for each item,
-    /// and the buffer of the model, 256 bytes at least. In a shorter one the device can't even tell a mistake.
+    /// the buffer of the model, 256 bytes at least, and the calls that wait. In a shorter buffer the device can't even
+    /// tell a mistake.
     pub fn in_parts(
         slots: &'static mut [Slot],
         model: &'static mut [u8],
+        calls: &'static CallQueue,
         name: &'static str,
     ) -> Self {
         let mut registry = Registry {
             entries: slots,
+            calls,
             model,
             len: 0,
             name,
@@ -187,7 +217,10 @@ impl Registry {
     }
 
     /// A method that runs `function`: a function or a closure without captures, of up to four arguments, see
-    /// [Handler]. It runs where the server is polled, so it never waits.
+    /// [Handler].
+    ///
+    /// A call waits until the loop runs it with [Runner::run](crate::Runner::run), so it may take its time, and clients
+    /// are served meanwhile. The arguments and the return value take [CALL_LEN_MAX] bytes at most.
     ///
     /// ```
     /// # use ww_registry::{Registry, Storage};
@@ -204,9 +237,19 @@ impl Registry {
         self.callee(name, Function::<F, S>::of(function))
     }
 
-    /// A method without arguments that pulls `trigger`, for work the main loop does.
+    /// A method that doesn't wait for the loop, such as a stop: it runs where the server is polled, which may be an
+    /// interrupt. It sets cells or a pin and returns. While it runs no client is served.
+    pub fn method_in_interrupt<F: Handler<S>, S: 'static>(
+        &mut self,
+        name: &'static str,
+        function: F,
+    ) -> Method<'_> {
+        self.callee_in_interrupt(name, Function::<F, S>::of(function))
+    }
+
+    /// A method without arguments that pulls `trigger` and answers at once, before the loop did the work.
     pub fn trigger(&mut self, name: &'static str, trigger: &'static Trigger) -> Method<'_> {
-        self.callee(name, trigger)
+        self.callee_in_interrupt(name, trigger)
     }
 
     /// A stream clients open, its items pushed into `stream`. Not served yet: [SetupErrorKind::Unsupported]
@@ -234,9 +277,35 @@ impl Registry {
 
     /// [method](Self::method) for a function known without its types.
     pub fn callee(&mut self, name: &'static str, callee: &'static dyn Callee) -> Method<'_> {
+        let mut method = self.any_callee(name, callee, Runs::InLoop);
+        let args = (0..).map_while(|at| callee.argument(at));
+        let args_len = args.fold(0usize, |len, shape| len.saturating_add(shape.len_max()));
+        let output_len = callee.returns().map_or(0, |shape| shape.len_max());
+        if args_len.max(output_len) > CALL_LEN_MAX {
+            method.item.fail(SetupErrorKind::CallTooLong);
+        }
+        method
+    }
+
+    /// [method_in_interrupt](Self::method_in_interrupt) for a function known without its types.
+    pub fn callee_in_interrupt(
+        &mut self,
+        name: &'static str,
+        callee: &'static dyn Callee,
+    ) -> Method<'_> {
+        self.any_callee(name, callee, Runs::InPoll)
+    }
+
+    fn any_callee(
+        &mut self,
+        name: &'static str,
+        callee: &'static dyn Callee,
+        runs: Runs,
+    ) -> Method<'_> {
         let kind = Kind::Method {
             callee,
             arguments: &[],
+            runs,
         };
         Method {
             item: self.add(name, kind),
@@ -277,6 +346,7 @@ impl Registry {
         let entries: &'static Table = self.entries;
         Finished {
             entries: entries.get(..self.len).unwrap_or_default(),
+            calls: self.calls,
             model: self.model,
             name: self.name,
             doc: self.doc,
@@ -433,7 +503,9 @@ impl Method<'_> {
     /// The names of the arguments, in order; `arg0`, `arg1`, .. without this call.
     pub fn arguments(mut self, names: &'static [&'static str]) -> Self {
         let Some(Entry {
-            kind: Kind::Method { callee, arguments },
+            kind: Kind::Method {
+                callee, arguments, ..
+            },
             ..
         }) = self.item.entry()
         else {

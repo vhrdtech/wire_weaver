@@ -41,6 +41,9 @@ pub enum SetupErrorKind {
     TooManyTypes = 8,
     /// This build of the registry doesn't serve such an item.
     Unsupported = 9,
+    /// The arguments or the return value of a method that waits for the loop take more than
+    /// [CALL_LEN_MAX](crate::CALL_LEN_MAX) bytes.
+    CallTooLong = 10,
 }
 
 impl SetupErrorKind {
@@ -65,6 +68,10 @@ impl SetupErrorKind {
             ),
             Self::TooManyTypes => ("`", "` has too many different units, scales and enums"),
             Self::Unsupported => ("`", "` is of a kind this firmware can't serve"),
+            Self::CallTooLong => (
+                "`",
+                "` takes or returns more than 64 bytes: use a property for long values",
+            ),
         }
     }
 }

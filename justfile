@@ -356,6 +356,7 @@ check-examples-mcu-qemu:
     @cargo check --features framer-keyed
     @cargo check --features timed
     @cargo check --target thumbv6m-none-eabi --features client-async
+    @cargo check --target thumbv6m-none-eabi --features registry
 
 [working-directory('examples_mcu/nucleo_h743zi2')]
 check-examples-mcu-nucleo-h743zi2:
@@ -572,6 +573,16 @@ units-elf *args:
 [working-directory('examples_mcu/fw_budget')]
 flash-budget *args:
     cargo run -q --release -- --flash {{ args }}
+
+# What an API built at start takes on a Cortex-M0+ (SRV-123): flash of the image against a server of one method, RAM,
+# stack of each step. The second build has the short SHA-256
+[working-directory('examples_mcu/mcu_qemu')]
+registry-budget profile='fw-z':
+    cargo build -q --profile {{ profile }} --target thumbv6m-none-eabi --features registry --bin qemu-registry --bin qemu-flash-registry --bin qemu-flash-floor
+    size target/thumbv6m-none-eabi/{{ profile }}/qemu-flash-registry target/thumbv6m-none-eabi/{{ profile }}/qemu-flash-floor
+    timeout 20 qemu-system-arm -cpu cortex-m3 -machine lm3s6965evb -nographic -semihosting-config enable=on,target=native -kernel target/thumbv6m-none-eabi/{{ profile }}/qemu-registry
+    CARGO_TARGET_DIR=target/compact CARGO_TARGET_THUMBV6M_NONE_EABI_RUSTFLAGS='--cfg sha2_backend_soft="compact"' cargo build -q --profile {{ profile }} --target thumbv6m-none-eabi --features registry --bin qemu-flash-registry
+    size target/compact/thumbv6m-none-eabi/{{ profile }}/qemu-flash-registry
 
 # The no-float guard (TEST-33): a fixture firmware calling every device-relevant ww_si operation, built on Cortex-M0 and
 # M4F at `fw-z` and `fw-3` with each number-feature set firmware uses; fails on code its group forbids

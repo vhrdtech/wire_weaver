@@ -569,6 +569,7 @@ dependencies = [
  "ww_global",
  "ww_keyed",
  "ww_link",
+ "ww_registry",
  "ww_si",
  "ww_stream",
  "ww_tap",
@@ -1304,6 +1305,20 @@ dependencies = [
  "defmt",
  "serde",
  "shrink_wrap",
+]
+
+[[package]]
+name = "ww_registry"
+version = "0.28.1"
+dependencies = [
+ "critical-section",
+ "exact_units",
+ "shrink_wrap",
+ "wire_weaver",
+ "ww_client_server",
+ "ww_device",
+ "ww_numeric",
+ "ww_self",
 ]
 
 [[package]]

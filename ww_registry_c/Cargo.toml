@@ -15,14 +15,32 @@ default = []
 std = ["critical-section/std", "ww_registry/std"]
 # the critical section of the static library is the firmware's `ww_port_lock` and `ww_port_unlock`
 port-lock = ["critical-section/restore-state-u32"]
+# the static library's panic handler: the firmware's `ww_port_panic`
+panic-handler = []
 
 [dependencies]
 critical-section.workspace = true
-exact_units = { workspace = true, features = ["dimensionless", "electrical", "shrink_wrap"] }
+exact_units = { workspace = true, features = [
+    "angle",
+    "chemical",
+    "dimensionless",
+    "electrical",
+    "information",
+    "levels",
+    "mechanical",
+    "photometric",
+    "shrink_wrap",
+    "thermal",
+    "time",
+] }
 shrink_wrap.workspace = true
 ww_device.workspace = true
+ww_error.workspace = true
 ww_link.workspace = true
 ww_registry.workspace = true
+
+[dev-dependencies]
+critical-section = { workspace = true, features = ["std"] }
 
 # The workspace lints, copied: this crate holds unsafe code (`unsafe = true` in layers.toml), which the workspace
 # forbids. Every unsafe block has a `// SAFETY:` comment.

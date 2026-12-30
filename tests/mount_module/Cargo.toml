@@ -19,8 +19,11 @@ default = ["std"]
 std = []
 
 [dependencies]
+anyhow.workspace = true
 # an API with a keyed array, for the element handles of a generated client on a view (SRV-129)
 keyed_api.workspace = true
+# the API of the module whose motor programs hold (SRV-118)
+lifecycle_api.workspace = true
 mount_backend_api.workspace = true
 # the template the model tests and `mount_pytest_device` build their model from (SRV-92)
 mount_model_api.workspace = true
@@ -29,10 +32,12 @@ mounts_api.workspace = true
 python_arming_api.workspace = true
 # the API of a module with staged properties (SRV-129)
 staged_api = { workspace = true, features = ["std"] }
-tests_common = { workspace = true, features = ["local_socket"] }
+tests_common = { workspace = true, features = ["local_socket", "ws"] }
 tokio = { workspace = true, features = ["sync", "rt-multi-thread", "rt", "macros", "time"] }
 tracing-subscriber.workspace = true
 wire_weaver.workspace = true
+# the binary `ww_mounted`, the `ww` of the tests
+wire_weaver_cli.workspace = true
 wire_weaver_client = { workspace = true, features = ["can", "in_process"] }
 ww_arming = { workspace = true, features = ["std"] }
 ww_client_server.workspace = true
@@ -44,8 +49,7 @@ ww_si = { workspace = true, features = ["std"] }
 ww_stream.workspace = true
 
 [dev-dependencies]
-tokio = { workspace = true, features = ["test-util"] }
-wire_weaver_cli.workspace = true
+tokio = { workspace = true, features = ["io-util", "process", "test-util"] }
 ww_can_sim = { workspace = true, features = ["ww_device"] }
 
 [lints]

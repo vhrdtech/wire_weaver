@@ -23,14 +23,21 @@ doctest = false
 pyo3.workspace = true
 wire_weaver_py.workspace = true
 
-# `examples/arming_pytest_device.rs`, the device of `tests/test_arming.py`
+# `examples/arming_pytest_device.rs`, the device of `tests/test_arming.py`, and `examples/forwarder_pytest_device.rs`,
+# the box of `tests/test_forwarded.py`
 [dev-dependencies]
+anyhow.workspace = true
+media_box.workspace = true
 python_arming_api.workspace = true
 tests_common = { workspace = true, features = ["local_socket"] }
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "sync"] }
 wire_weaver = { workspace = true, features = ["std"] }
+wire_weaver_client = { workspace = true, features = ["in_process"] }
+wire_weaver_server = { workspace = true, features = ["local_socket", "tokio"] }
 ww_arming = { workspace = true, features = ["std"] }
 ww_client_server = { workspace = true, features = ["std"] }
 ww_device = { workspace = true, features = ["arming"] }
+ww_local_socket = { workspace = true, features = ["socket"] }
 ww_stream = { workspace = true, features = ["std"] }
 
 [lints]

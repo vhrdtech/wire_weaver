@@ -1,6 +1,7 @@
 """The program on the other side, a process of its own per test: `local_socket_server` of tests/local_socket, or the
-device with holds, `hold_pytest_device`, the one whose levels are armed, `examples/arming_pytest_device.rs` here, or
-the one with mount slots, `mount_pytest_device` of tests/mount_module."""
+device with holds, `hold_pytest_device`, the one whose levels are armed, `examples/arming_pytest_device.rs` here,
+the one with mount slots, `mount_pytest_device` of tests/mount_module, or the box that forwards to another program,
+`examples/forwarder_pytest_device.rs` here."""
 
 import json
 import subprocess
@@ -41,6 +42,11 @@ def arming_exe():
 @pytest.fixture(scope="session")
 def tv_exe():
     return build("mount_module", "mount_pytest_device")
+
+
+@pytest.fixture(scope="session")
+def box_exe():
+    return build("python_module", "forwarder_pytest_device", "--example")
 
 
 class Server:
@@ -89,5 +95,12 @@ def arming_server(arming_exe, tmp_path):
 @pytest.fixture
 def tv_server(tv_exe, tmp_path):
     server = Server(tv_exe, tmp_path / "tv.sock")
+    yield server
+    server.kill()
+
+
+@pytest.fixture
+def box_server(box_exe, tmp_path):
+    server = Server(box_exe, tmp_path / "box.sock")
     yield server
     server.kill()

@@ -8,6 +8,8 @@ from server import (  # noqa: F401 (fixtures)
     arming_server,
     bench_exe,
     bench_server,
+    box_exe,
+    box_server,
     server,
     server_exe,
     tv_exe,
@@ -44,4 +46,11 @@ def rig(arming_server):
 def tv(tv_server):
     """The TV with a `hub` slot, empty until `tv_server.tell("load ..")`."""
     with ww.connect(local_socket=tv_server.socket, timeout=20.0) as dev:
+        yield dev
+
+
+@pytest.fixture
+def box(box_server):
+    """The box whose `hub` slot forwards to another server, none until `box_server.tell("serve ..")`."""
+    with ww.connect(local_socket=box_server.socket, timeout=20.0) as dev:
         yield dev

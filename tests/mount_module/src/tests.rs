@@ -24,6 +24,7 @@ mod model;
 mod queued;
 mod registry;
 mod reload;
+mod replaced;
 mod staged;
 mod ww;
 

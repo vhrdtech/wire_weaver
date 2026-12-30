@@ -4,6 +4,7 @@
 //! Each line on its stdin changes the slot, answered `done` once the next request finds it so:
 //!
 //! - `load hub`, `load tv`, `load settings`, `load rig`: that module, in place of the one there;
+//! - `overtake settings`: that module once the next call, read or write arrives, before it runs;
 //! - `unload`: an empty slot;
 //! - `tick N`: the loaded hub sends N on its open stream.
 
@@ -48,6 +49,10 @@ fn main() -> std::io::Result<()> {
             "load tv" => Some(Some(Loaded::Tv(Box::new(TvModule::linked())))),
             "load settings" => Some(Some(settings()?)),
             "load rig" => Some(Some(Loaded::Rig(RigModule::default()))),
+            "overtake settings" => {
+                locked(&control).overtake = Some(settings()?);
+                None
+            }
             "unload" => Some(None),
             other => {
                 let tick = other.strip_prefix("tick ").and_then(|n| n.parse().ok());

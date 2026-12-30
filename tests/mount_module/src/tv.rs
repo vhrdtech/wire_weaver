@@ -6,8 +6,8 @@ use std::sync::{Arc, Mutex};
 use tests_common::{TestDevice, TestProcessEventsAsync};
 use wire_weaver::prelude::*;
 use wire_weaver::ww_api::mount::{MountName, MountPresence};
-use ww_client_server::ResourceIndex;
 use ww_client_server::mount::{MountAnswer, MountRequest};
+use ww_client_server::{RequestKind, ResourceIndex};
 use ww_device::mount::{ModuleCounters, ModuleSlot, ModuleTraits};
 
 use crate::modules::Loaded;
@@ -21,6 +21,9 @@ pub const OUT: usize = 1024;
 pub struct Control {
     /// Loaded at the next poll; `Some(None)` unloads.
     pub next: Option<Option<Loaded>>,
+    /// Loaded when the next request that does something arrives, before that request runs: a module replaced while a
+    /// request to the one before is on its way.
+    pub overtake: Option<Loaded>,
     /// The slot's counters after its last request or poll.
     pub counters: ModuleCounters,
 }
@@ -34,6 +37,12 @@ pub struct Tv {
 }
 
 impl Tv {
+    fn load(&mut self, module: Loaded) {
+        if let Err((error, _)) = self.hub.load(module) {
+            panic!("the test's modules load: {error:?}");
+        }
+    }
+
     async fn get_hub_presence(
         &mut self,
         _cx: &mut Context<'_, impl EventOut>,
@@ -46,6 +55,12 @@ impl Tv {
         cx: &mut Context<'_, impl EventOut>,
         request: MountRequest<'_, '_>,
     ) -> MountAnswer<'_> {
+        if !matches!(request.request.kind, RequestKind::Introspect) {
+            let module = self.control.lock().unwrap().overtake.take();
+            if let Some(module) = module {
+                self.load(module);
+            }
+        }
         // the answer borrows the slot's reply: the counters are read after the module's turn, before it
         let forwarding = self.hub.start_forward(cx, &request).await;
         self.control.lock().unwrap().counters = self.hub.counters();
@@ -138,11 +153,7 @@ impl TestProcessEventsAsync for Tv {
     async fn poll(&mut self, out: &mut impl EventOut, _now_ms: u64) {
         let next = self.control.lock().unwrap().next.take();
         match next {
-            Some(Some(module)) => {
-                if let Err((error, _)) = self.hub.load(module) {
-                    panic!("the test's modules load: {error:?}");
-                }
-            }
+            Some(Some(module)) => self.load(module),
             Some(None) => {
                 self.hub.unload();
             }
@@ -170,6 +181,24 @@ pub(crate) fn tv(control: Arc<Mutex<Control>>) -> Tv {
         observe: api_impl::ObserveState::new(Default::default()),
         started: std::time::Instant::now(),
     }
+}
+
+/// The TV on a WebSocket at `listener`, as a task of the caller's `LocalSet`. Its slot starts with `module`: the TV has
+/// no turns to load one in until a program connects.
+pub fn start_ws(
+    listener: std::net::TcpListener,
+    control: Arc<Mutex<Control>>,
+    module: Loaded,
+) -> TestDevice {
+    let mut tv = tv(control);
+    tv.load(module);
+    tests_common::start_device_async_ws_tcp(
+        listener,
+        tv,
+        mounts_api::TV_FULL_GID,
+        mounts_api::TV_WIRE_VERSION,
+        tests_common::api!(api_impl),
+    )
 }
 
 /// The TV on a local socket at `socket`, one program at a time.

@@ -3,6 +3,7 @@
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 
+use crate::held::HeldModule;
 use crate::rig::RigModule;
 use crate::staged::Stage;
 use wire_weaver::prelude::*;
@@ -32,6 +33,8 @@ pub mod models {
 #[derive(Default)]
 pub struct HubControl {
     pub ticks: Vec<u8>,
+    /// The lamp is switched, as somebody at the lamp does.
+    pub switch_lamp: bool,
     /// Requests of `hang` the module holds.
     pub hung: usize,
 }
@@ -137,11 +140,19 @@ impl Module for HubModule {
     }
 
     fn poll(&mut self, events: &mut Outbox<'_>) -> Result<(), ModuleError> {
-        let ticks = std::mem::take(&mut self.control.lock().unwrap().ticks);
-        if self.ticking {
-            for tick in ticks {
-                _ = hub_impl::stream_data_ser().ticks_send_blocking(&[tick], events);
-            }
+        let (ticks, switch_lamp) = {
+            let mut control = self.control.lock().unwrap();
+            let switch_lamp = std::mem::take(&mut control.switch_lamp);
+            // a tick waits for the stream
+            let ticks = self.ticking.then(|| std::mem::take(&mut control.ticks));
+            (ticks.unwrap_or_default(), switch_lamp)
+        };
+        if switch_lamp {
+            self.lamp_on = !self.lamp_on;
+            self.mark_changed_lamp_on();
+        }
+        for tick in ticks {
+            _ = hub_impl::stream_data_ser().ticks_send_blocking(&[tick], events);
         }
         let now_us = self.started.elapsed().as_micros() as u64;
         let mut buf = [0u8; 64];
@@ -421,6 +432,7 @@ pub enum Loaded {
     Model(Box<ModelModule<SettingsTable>>),
     Registry(Box<ww_registry::FrozenModule>),
     Rig(RigModule),
+    Held(HeldModule),
     Flows(Flows),
     Stage(Box<Linked<Stage>>),
     Counted(Box<Counted>),
@@ -473,6 +485,7 @@ impl Module for Loaded {
             Loaded::Model(m) => m.model(),
             Loaded::Registry(m) => Module::model(&**m),
             Loaded::Rig(m) => m.model(),
+            Loaded::Held(m) => m.model(),
             Loaded::Flows(m) => m.model(),
             Loaded::Stage(m) => m.model(),
             Loaded::Counted(m) => m.model(),
@@ -492,6 +505,7 @@ impl Module for Loaded {
             Loaded::Model(m) => m.process(request, events, reply),
             Loaded::Registry(m) => m.process(request, events, reply),
             Loaded::Rig(m) => m.process(request, events, reply),
+            Loaded::Held(m) => m.process(request, events, reply),
             Loaded::Flows(m) => m.process(request, events, reply),
             Loaded::Stage(m) => m.process(request, events, reply),
             Loaded::Counted(m) => m.process(request, events, reply),
@@ -506,6 +520,7 @@ impl Module for Loaded {
             Loaded::Model(m) => m.poll(events),
             Loaded::Registry(m) => m.poll(events),
             Loaded::Rig(m) => m.poll(events),
+            Loaded::Held(m) => m.poll(events),
             Loaded::Flows(m) => m.poll(events),
             Loaded::Stage(m) => m.poll(events),
             Loaded::Counted(m) => m.poll(events),
@@ -520,6 +535,7 @@ impl Module for Loaded {
             Loaded::Model(m) => m.unsent(),
             Loaded::Registry(m) => m.unsent(),
             Loaded::Rig(m) => m.unsent(),
+            Loaded::Held(m) => m.unsent(),
             Loaded::Flows(m) => m.unsent(),
             Loaded::Stage(m) => m.unsent(),
             Loaded::Counted(m) => m.unsent(),

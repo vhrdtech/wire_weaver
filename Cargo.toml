@@ -341,6 +341,7 @@ large_messages_api = { version = "0.1.0", path = "./tests/large_messages_api" }
 lifecycle_api = { version = "0.1.0", path = "./tests/lifecycle_api", default-features = false }
 local_socket = { version = "0.1.0", path = "./tests/local_socket" }
 local_socket_api = { version = "0.1.0", path = "./tests/local_socket_api" }
+media_box = { version = "0.1.0", path = "./examples/media_box" }
 media_box_api = { version = "0.1.0", path = "./examples/media_box_api" }
 media_hub_api = { version = "0.1.0", path = "./examples/media_hub_api" }
 methods_api = { version = "0.1.0", path = "./tests/methods_api" }

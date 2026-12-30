@@ -1,6 +1,6 @@
 //! A module with a level that programs arm (SRV-122): the bench of `python_arming_api`. `ww_device`'s table of armings
 //! runs in a device's link, not in a module, so this one answers `arm`, `ping`, `disarm` and `state` of its motor itself.
-//! It ends no arming by time: an hour is longer than any test.
+//! It ends no arming by a clock: an hour is longer than any test, and one that is to run out of time does at a ping.
 
 use wire_weaver::shrink_wrap::{
     ArrayString, DeserializeShrinkWrap, Error as ShrinkWrapError, SerializeShrinkWrap, UNib32,
@@ -24,6 +24,8 @@ const ENABLED: u32 = 1;
 const STATE: u32 = 3;
 /// The time of the motor's author.
 const TIME: Millis<UNib32> = Millis::new(UNib32(3_600_000));
+/// The time of a motor whose arming runs out, see [RigModule::time_over_at_ping].
+const SHORT_TIME: Millis<UNib32> = Millis::new(UNib32(200));
 
 type Name = ArrayString<NAME_LEN_MAX>;
 
@@ -32,16 +34,32 @@ type Name = ArrayString<NAME_LEN_MAX>;
 pub struct RigModule {
     armed: Option<(ArmId, Name)>,
     ended: Option<(ArmId, Name, EndRecord)>,
+    /// The motor's output.
+    enabled: bool,
+    /// Pings left until one comes too late, `None` when none does.
+    pings_left: Option<u32>,
     /// Clients that still get the model.
     introspections: Introspections,
 }
 
 impl RigModule {
+    /// A motor that takes the `nth` ping of an arming as one that came too late, so no clock decides.
+    pub fn time_over_at_ping(nth: u32) -> Self {
+        RigModule {
+            pings_left: Some(nth),
+            ..RigModule::default()
+        }
+    }
+
+    fn time(&self) -> Millis<UNib32> {
+        self.pings_left.map_or(TIME, |_| SHORT_TIME)
+    }
+
     fn arm(&mut self, args: &[u8]) -> Result<Granted, ShrinkWrapError> {
         let ArmArgs { id, take } = ArmArgs::from_ww_bytes(args)?;
         self.armed = Some((id, Name::try_from(take.who).unwrap_or_default()));
         Ok(Granted {
-            time: take.time.unwrap_or(TIME),
+            time: take.time.unwrap_or(self.time()),
             keeps_going: false,
         })
     }
@@ -58,7 +76,13 @@ impl RigModule {
         self.armed.as_ref().is_some_and(|(of, _)| *of == id)
     }
 
-    fn ping(&self, id: ArmId) -> Result<(), NotArmed> {
+    fn ping(&mut self, id: ArmId) -> Result<(), NotArmed> {
+        if let Some(left) = &mut self.pings_left {
+            *left = left.saturating_sub(1);
+            if *left == 0 {
+                self.end(Ended::TimeOver, false);
+            }
+        }
         if self.has(id) {
             Ok(())
         } else {
@@ -76,15 +100,23 @@ impl RigModule {
             End::Stopped => Ended::Stopped,
             _ => Ended::Lost,
         };
+        self.end(why, how == End::Leave);
+        Ok(())
+    }
+
+    /// Ends the arming there is, the output safe unless it is `kept`.
+    fn end(&mut self, why: Ended, kept: bool) {
         let end = EndRecord {
             why,
             done: true,
-            kept: how == End::Leave,
+            kept,
             steps: Steps::Fine,
             failed: Fixed::new(UNib32(0)),
         };
-        self.ended = self.armed.take().map(|(id, by)| (id, by, end));
-        Ok(())
+        if let Some((id, by)) = self.armed.take() {
+            self.ended = Some((id, by, end));
+            self.enabled &= kept;
+        }
     }
 
     fn state(&self) -> ArmState {
@@ -92,7 +124,7 @@ impl RigModule {
         match (&self.armed, &self.ended) {
             (Some((_, by)), _) => ArmState::Armed {
                 by: *by,
-                time: TIME,
+                time: self.time(),
                 ago,
             },
             (None, Some((_, by, end))) => ArmState::Ended {
@@ -160,8 +192,16 @@ impl Module for RigModule {
                     .to_ww_bytes(&mut value)
                     .map_err(|_| ModuleError::Fault)?,
             ),
-            // the output is nothing here: a test only looks at whether the write gets through
-            (RequestKind::Write { .. }, &[MOTOR, ENABLED]) => None,
+            (RequestKind::Read, &[MOTOR, ENABLED]) => Some(
+                self.enabled
+                    .to_ww_bytes(&mut value)
+                    .map_err(|_| ModuleError::Fault)?,
+            ),
+            (RequestKind::Write { data }, &[MOTOR, ENABLED]) => {
+                self.enabled =
+                    bool::from_ww_bytes(data.as_slice()).map_err(|_| ModuleError::Fault)?;
+                None
+            }
             _ => return Err(ModuleError::Fault),
         };
         // a dropped arming says its end without asking for an answer

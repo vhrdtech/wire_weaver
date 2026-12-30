@@ -3538,7 +3538,9 @@ dependencies = [
 name = "mount_module"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
  "keyed_api",
+ "lifecycle_api",
  "mount_backend_api",
  "mount_model_api",
  "mounts_api",
@@ -3574,6 +3576,7 @@ dependencies = [
  "tokio",
  "tracing-subscriber",
  "wire_weaver",
+ "wire_weaver_cli",
  "wire_weaver_client",
  "wire_weaver_server",
  "ww_client_server",
@@ -4219,14 +4222,20 @@ dependencies = [
 name = "python_module"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
+ "media_box",
  "pyo3",
  "python_arming_api",
  "tests_common",
+ "tokio",
  "wire_weaver",
+ "wire_weaver_client",
  "wire_weaver_py",
+ "wire_weaver_server",
  "ww_arming",
  "ww_client_server",
  "ww_device",
+ "ww_local_socket",
  "ww_stream",
 ]
 

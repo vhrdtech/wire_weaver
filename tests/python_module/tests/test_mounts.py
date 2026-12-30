@@ -93,13 +93,24 @@ def test_a_reload_with_another_api(tv, tv_server):
     tv_server.tell("load settings")
     # the slot follows, a resource of the old API is refused and nothing is sent for it
     assert slot.duty.read() == Q("0 %")
-    with pytest.raises(ww.WireWeaverError, match="'hub.lamp.toggle' belongs to an API that was replaced"):
+    assert issubclass(ww.SlotChanged, ww.WireWeaverError)
+    with pytest.raises(ww.SlotChanged, match="'hub.lamp.toggle' belongs to an API that was replaced"):
         toggle()
     with pytest.raises(AttributeError):
         slot.lamp
     tv_server.tell("load hub")
     assert slot.lamp.toggle() is True
     assert toggle() is False
+
+
+def test_a_reload_while_a_call_is_on_its_way(tv, tv_server):
+    tv_server.tell("load hub")
+    toggle = tv.hub.lamp.toggle
+    tv_server.tell("overtake settings")
+    # the device refuses it: the module it was for is gone, and the one there now never sees it
+    with pytest.raises(ww.SlotChanged, match="nothing was done"):
+        toggle()
+    assert tv.hub.duty.read() == Q("0 %")
 
 
 def test_a_slot_in_a_mounted_api(tv, tv_server):

@@ -38,6 +38,7 @@ futures-lite.workspace = true
 serve_trait.workspace = true
 serve_trait_levels_api = { workspace = true, features = ["local"] }
 wire_weaver = { workspace = true, features = ["json"] }
+wire_weaver_cli.workspace = true
 ww_local_socket = { workspace = true, features = ["socket"] }
 
 [lints]

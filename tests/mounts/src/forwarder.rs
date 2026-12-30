@@ -412,6 +412,7 @@ mod tests {
     mod other_api;
     mod refused_write;
     mod slot_over_wire;
+    mod ww;
     use std::path::Path;
     use std::time::Duration;
 

@@ -16,4 +16,10 @@ Split4 == {<< <<1, 1>>, <<2, 2>>, <<2, 2>>, <<1, 3>> >>}
 \* The split message comes last, behind frames of another priority: the order of the test of eb4976844
 SplitLast == {<< <<1, 1>>, <<2, 2>>, <<1, 3>>, <<1, 3>> >>}
 Both4 == Split4 \cup SplitLast
+
+\* The slots of the sender in the block, ticks after it began
+NoSlots  == <<>>
+OneSlot  == <<1>>
+TwoSlots == <<1, 2>>
+ThreeSlots == <<1, 2, 3>>
 =============================================================================

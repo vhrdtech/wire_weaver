@@ -278,6 +278,15 @@ impl Bench {
     }
 }
 
+/// Its first request may be refused at once, and the refusal needs the tunnel.
+#[tokio::test]
+async fn a_client_is_told_of_a_tunnel_that_gets_answers() {
+    let (bench, _flood) = Bench::new("bounds_joined").await;
+    let state = bench.device.device.state.lock().await;
+    let joined: Vec<u32> = state.tunnels.keys().copied().collect();
+    assert_eq!(joined, IDS);
+}
+
 /// The hub waits for something else meanwhile, as when the device takes no request.
 #[tokio::test]
 async fn a_device_that_floods_a_busy_hub_loses_its_link() {

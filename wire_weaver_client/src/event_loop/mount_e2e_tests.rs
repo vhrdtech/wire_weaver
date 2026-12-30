@@ -924,6 +924,24 @@ async fn a_reload_around_a_slot_loses_its_staged_values() {
     lost_level(commit(view.commander()).await, &[SLOT, API, BAY]);
 }
 
+/// A slot found through a trait client, whose paths start at the trait: the view reads the slot by its absolute path.
+#[tokio::test]
+async fn a_view_of_a_slot_in_a_trait() {
+    let b = bench(Module::lamp(), Some(1), crate::DEFAULT_MAX_SEQ).await;
+    let mut front = b.cmd.clone();
+    front.set_base_path(vec![]);
+    let slot = path(&[SLOT]);
+    let in_trait = PathKind::GlobalFull {
+        gid: FullVersion::new("test_api", Version::new(0, 3, 1)),
+        trait_name: "Front",
+        path_from_trait: RefVec::Slice { slice: &slot },
+    };
+    let slot_in_trait = front.mount_slot(in_trait).unwrap();
+    let view = slot_in_trait.view().await.unwrap();
+    assert_eq!(view.slot_path(), slot);
+    assert_eq!(call(view.commander(), 1).await.unwrap(), 1);
+}
+
 /// Two views of a slot share an observed level. The one that observed it first may go: the other one's requests for the
 /// level go on in the next API, and it is the one that learns when the slot refuses them.
 #[tokio::test]

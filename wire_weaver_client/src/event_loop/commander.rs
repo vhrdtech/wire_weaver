@@ -1817,9 +1817,12 @@ impl Commander {
         fixed
     }
 
-    /// A clone that follows what the view learns, also where this one is [fixed](Self::fixed).
+    /// A clone for the slots in this API: it follows what the view learns, also where this one is [fixed](Self::fixed),
+    /// and takes absolute paths, also where this one is a trait client's or knows traits alone.
     pub(crate) fn live(&self) -> Commander {
         let mut live = self.clone();
+        live.base_path = None;
+        live.traits_only = false;
         if let Some(view) = &self.view {
             live.facts = view.facts().clone();
         }

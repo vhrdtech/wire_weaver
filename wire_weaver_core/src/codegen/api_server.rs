@@ -1993,16 +1993,10 @@ fn level_awaits(
                         awaits
                     })
                 }
-                // the `&self` tree has no mount slot
                 ApiItemKindOwned::Mount { .. } => {
-                    !cx.shared && {
-                        level_path.push(item.ident.clone());
-                        let awaits = MOUNT_HANDLER_ITEMS
-                            .iter()
-                            .any(|ident| cx.handlers.is_async(&dotted(level_path, ident)));
-                        level_path.pop();
-                        awaits
-                    }
+                    // the `&self` tree has no mount slot;
+                    // a reply longer than the scratch buffer goes out as an event, whatever the handlers are
+                    !cx.shared && cx.use_async
                 }
                 kind => {
                     in_tree(level_path, &item.ident, kind)

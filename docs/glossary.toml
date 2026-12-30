@@ -451,8 +451,8 @@ chapter = "../advanced/stream_compression/"
 [[term]]
 name = "hold"
 forms = ["holds"]
-short = "A program's sign to a device that it is in charge of a trait level: when its signs of life stop, the device writes the level's safe values by itself."
-chapter = "../advanced/lifecycle/"
+short = "The older way to arm a level, with requests of its own: when a program's signs of life stop, the device writes the level's safe values by itself."
+chapter = "../advanced/holds/"
 
 [[term]]
 name = "hub"

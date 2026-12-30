@@ -2,7 +2,8 @@
 //! fixed resistance. Ctrl-C stops it.
 //!
 //! `cargo run -p bench_supply --example bench_supply_sim`, then in a second terminal
-//! `cargo run -p bench_supply --example bench_supply_bench`.
+//! `cargo run -p bench_supply --example bench_supply_bench`. With `-- --holds` it serves programs that take holds
+//! (SRV-118) instead of arming.
 
 use anyhow::Result;
 use clap::Parser;
@@ -15,6 +16,9 @@ struct Args {
     /// TCP port of the WebSocket server; 0 takes a free one, which the first line names
     #[arg(long, default_value_t = 8081)]
     port: u16,
+    /// Serve holds, for programs of the older way, and refuse every arming
+    #[arg(long)]
+    holds: bool,
 }
 
 fn main() -> Result<()> {
@@ -32,7 +36,11 @@ fn main() -> Result<()> {
         let stop = async {
             _ = tokio::signal::ctrl_c().await;
         };
-        bench_supply::simulated(incoming(listener), stop).await;
+        if args.holds {
+            bench_supply::simulated_holds(incoming(listener), stop).await;
+        } else {
+            bench_supply::simulated(incoming(listener), stop).await;
+        }
         println!("stopped");
         Ok(())
     })

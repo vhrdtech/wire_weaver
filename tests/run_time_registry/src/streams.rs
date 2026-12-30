@@ -495,7 +495,10 @@ fn only_numbers_are_streamed() {
     let mut app = registry("tank");
     app.stream("modes", &Modes);
     let error = app.error().expect("a mistake");
-    assert_eq!((error.kind, error.item), (SetupErrorKind::Unsupported, "modes"));
+    assert_eq!(
+        (error.kind, error.item),
+        (SetupErrorKind::Unsupported, "modes")
+    );
 }
 
 fn number(value: u16) -> ValueOwned {
@@ -503,7 +506,11 @@ fn number(value: u16) -> ValueOwned {
 }
 
 /// Open the stream `name` as `ww stream` does.
-async fn stream(bench: &Bench, name: &str, resume: Option<StreamCursor>) -> DynPositionedStream {
+pub async fn stream(
+    bench: &Bench,
+    name: &str,
+    resume: Option<StreamCursor>,
+) -> DynPositionedStream {
     let stream = bench.root().child(name).expect("a known stream");
     let opened = stream
         .positioned_stream(bench.cmd(), &[], AckMode::OnReceive, resume)
@@ -515,7 +522,7 @@ async fn stream(bench: &Bench, name: &str, resume: Option<StreamCursor>) -> DynP
 }
 
 /// Observe every property on change, as `ww observe` does.
-async fn observe(bench: &Bench) -> DynObserver {
+pub async fn observe(bench: &Bench) -> DynObserver {
     let properties = bench.root().observable_properties().expect("a level");
     let modes = BTreeMap::from_iter(properties.iter().map(|(id, ..)| (*id, on_change(0))));
     let observer = bench.root().observe(bench.cmd(), modes).await;
@@ -523,7 +530,7 @@ async fn observe(bench: &Bench) -> DynObserver {
 }
 
 /// Wait until the observer is told `value` of `name`.
-async fn until(observer: &mut DynObserver, name: &str, value: &ValueOwned) {
+pub async fn until(observer: &mut DynObserver, name: &str, value: &ValueOwned) {
     loop {
         let update = observer.recv().await.expect("an update");
         if update.values.iter().any(|(n, v)| n == name && v == value) {
@@ -544,7 +551,8 @@ async fn a_client_counts_every_item() {
     app.stream("fast", &FAST)
         .batched(Millis::new(1))
         .doc("As fast as it goes.");
-    app.stream("temperature", &TEMPERATURE).batched(Millis::new(1));
+    app.stream("temperature", &TEMPERATURE)
+        .batched(Millis::new(1));
     let bench = Bench::start("streams", app.freeze()).await;
     let doc = &bench.root().bundle().root.items[0].docs;
     assert_eq!(*doc, ["As fast as it goes."]);

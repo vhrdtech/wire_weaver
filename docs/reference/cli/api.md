@@ -4,7 +4,7 @@ level: advanced
 
 # `ww api` { #ww-api }
 
-`ww api` works on the source code of an [[API crate]] instead of a device. It parses the crate the same way that
+`ww api` works on the source code of an [[API crate]] instead of a device. Only `ww api trait` reads a device. It parses the crate the same way that
 `ww_codegen!` does, so it needs no device and no build. It finds traits only in `src/lib.rs`. It resolves a dependency
 reached through the re-export of another crate only for the ones that `wire_weaver` re-exports (`ww_version`,
 `shrink_wrap`). It cannot load a crate whose version comes from the workspace.
@@ -35,6 +35,25 @@ one.
 
 ```text title="ww api ast --help"
 --8<-- "docs/generated/cli/api_ast.txt"
+```
+
+## `ww api trait` { #ww-api-trait }
+
+`ww api trait` goes the other way: it prints the source of an [[API crate]] from a model. It connects like every
+device command, or takes a saved model: a [[snapshot]] (`.ron`) or a bundle that a client cached (`.ww`). The output
+is the root trait with its docs, the nested traits, the types and the units of the API.
+
+```sh
+ww api trait --out oven_api
+ww api trait api_snapshots/oven_api_0_1_0.ron
+```
+
+With `--out`, the command writes `Cargo.toml` and `src/lib.rs` into the directory, and stops when one of them exists.
+Notes on standard error name what the model doesn't tell. A part that a trait can't declare is an error with its name.
+[From a prototype to a project](../../advanced/prototype_to_project.md) shows the steps that follow.
+
+```text title="ww api trait --help"
+--8<-- "docs/generated/cli/api_trait.txt"
 ```
 
 ## `ww api scaffold` { #ww-api-scaffold }

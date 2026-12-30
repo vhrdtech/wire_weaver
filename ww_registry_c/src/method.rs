@@ -936,7 +936,9 @@ mod tests {
         };
         let mut buf = [0; 32];
         let mut args = BufWriter::new(&mut buf);
-        f32::PLAIN.write(1.5f32.to_bits().into(), &mut args).expect("it fits");
+        f32::PLAIN
+            .write(1.5f32.to_bits().into(), &mut args)
+            .expect("it fits");
         u16::PLAIN.write(300, &mut args).expect("it fits");
         args.write_str("left").expect("it fits");
         args.write_unib32(1).expect("it fits");
@@ -948,11 +950,24 @@ mod tests {
         assert!(matches!(call(&ran, &args[..3]), Err(Refusal::Undecodable)));
         for run in [refuses as WwFunction, forgets] {
             let refused = call(&function(run), &args);
-            assert!(matches!(refused, Err(Refusal::Common(CommonError::Refused { .. }))));
+            assert!(matches!(
+                refused,
+                Err(Refusal::Common(CommonError::Refused { .. }))
+            ));
         }
         let codes = vec![
-            WW_OK, WW_OK, WW_OK, WW_OK, WW_BAD_TYPE, WW_BAD_TYPE, WW_NULL, WW_NULL, WW_BAD_LENGTH,
-            WW_BAD_TYPE, WW_OK, WW_WRONG_TIME,
+            WW_OK,
+            WW_OK,
+            WW_OK,
+            WW_OK,
+            WW_BAD_TYPE,
+            WW_BAD_TYPE,
+            WW_NULL,
+            WW_NULL,
+            WW_BAD_LENGTH,
+            WW_BAD_TYPE,
+            WW_OK,
+            WW_WRONG_TIME,
         ];
         let expected = Seen {
             position: 1.5,

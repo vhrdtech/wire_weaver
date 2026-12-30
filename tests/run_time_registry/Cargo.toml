@@ -20,12 +20,13 @@ mount_model_api.workspace = true
 # the channels of the simulated chip
 rtt-target.workspace = true
 tests_common.workspace = true
-tokio = { workspace = true, features = ["macros", "rt", "rt-multi-thread", "sync"] }
+tokio = { workspace = true, features = ["io-util", "macros", "rt", "rt-multi-thread", "sync"] }
+tokio-util.workspace = true
 tracing-subscriber.workspace = true
 wire_weaver.workspace = true
-wire_weaver_client = { workspace = true, features = ["in_process", "rtt"] }
+wire_weaver_client = { workspace = true, features = ["in_process", "rtt", "uart"] }
 ww_client_server.workspace = true
-ww_device.workspace = true
+ww_device = { workspace = true, features = ["udp"] }
 ww_link.workspace = true
 ww_quantity.workspace = true
 ww_registry = { workspace = true, features = ["std"] }

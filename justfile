@@ -231,12 +231,29 @@ dispatch-golden-update:
     DISPATCH_GOLDEN=update cargo nextest run -p dispatch_golden corpus client_requests
 
 # Observe cells under miri: the ring's writer and reader on two threads over many interleavings (about a minute), and
-# the slots and rings of the client for firmware (CLT-14, CLT-127): a dropped call, the loop and the caller on two threads;
+# the slots and rings of the client for firmware (CLT-14, CLT-127): a dropped call, the loop and the caller on two threads,
+# the unsafe code of the registry's C interface (SRV-126);
 # shrink_wrap's SeriesCells round trips run under miri in its own repository (`just miri` there)
 miri:
     cargo +nightly-2026-11-19 miri test -p ww_stream --features std --lib in_place
     MIRIFLAGS="-Zmiri-many-seeds=0..16" cargo +nightly-2026-11-19 miri test -p ww_stream --features std --lib cells_tests
     MIRIFLAGS="-Zmiri-many-seeds=0..8" cargo +nightly-2026-11-19 miri test -p ww_device --features client-streams --lib -- client::slot client::ring client::lend
+    cargo +nightly-2026-11-19 miri test -p ww_registry_c --features std --lib
+
+# The static library of the registry's C interface (SRV-126) for each kind of core, beside its header in
+# target/registry-c/out
+registry-c *targets='thumbv6m-none-eabi thumbv7m-none-eabi thumbv7em-none-eabihf thumbv8m.main-none-eabihf riscv32imc-unknown-none-elf':
+    #!/usr/bin/env bash
+    set -euo pipefail
+    rustup target add {{ targets }}
+    out=target/registry-c/out
+    mkdir -p "$out"
+    cp ww_registry_c/include/ww_registry.h "$out/"
+    for target in {{ targets }}; do
+        RUSTFLAGS='--cfg sha2_backend_soft="compact"' cargo rustc -q --locked -p ww_registry_c --lib --crate-type staticlib --profile registry-c --features port-lock,panic-handler --target "$target" --target-dir target/registry-c
+        mkdir -p "$out/$target"
+        cp "target/registry-c/$target/registry-c/libww_registry_c.a" "$out/$target/"
+    done
 
 # ww_settings power cuts at every step of every write and erase (release; `just test` samples them in debug)
 test-power-cut:
@@ -292,7 +309,9 @@ check-core:
     @cargo check -p ww_device --features tx-waits,defmt --target thumbv6m-none-eabi
     # an API built at start: the registry, the sketch over it, and the C interface as its static library is built (SRV-123)
     @cargo check -p ww_registry -p ww_sketch --features ww_registry/defmt,ww_sketch/no-cas --target thumbv6m-none-eabi
-    @cargo check -p ww_registry_c --features port-lock --target thumbv6m-none-eabi
+    @cargo check -p ww_registry_c --features port-lock,panic-handler --target thumbv6m-none-eabi
+    @cargo check -p ww_device --features rtt-init --target thumbv6m-none-eabi
+    @cargo check -p ww_sketch --features rtt-init,no-cas --target thumbv6m-none-eabi
     # the sensor packet example as the node's firmware builds it: no_std, no allocator
     @cargo check -p sensor_packet --no-default-features --target thumbv6m-none-eabi
 
@@ -340,6 +359,7 @@ check-examples-mcu:
     @just check-examples-mcu-nucleo-g0b1re
     @just check-examples-mcu-stm32h725ig
     @just check-examples-mcu-rp2
+    @just check-examples-mcu-sketch-rp2
     @just check-examples-mcu-ecc-flash-g0b1
     @just check-examples-mcu-ecc-flash-h7
     @just check-examples-mcu-size-bench-reply
@@ -428,6 +448,14 @@ check-examples-mcu-stm32h725ig:
     # Checking usb_stm32h725ig
     @cargo check
     @cargo check --features wasefire,wasmi --bin stm32h725ig-wasm-slot
+
+[working-directory('examples_mcu/sketch_rp2')]
+check-examples-mcu-sketch-rp2:
+    # Checking sketch_rp2: Pico 2 and Pico, over USB and RTT
+    @cargo check
+    @cargo check --no-default-features --features pico2,rtt
+    @cargo check --target thumbv6m-none-eabi --no-default-features --features pico,usb
+    @cargo check --target thumbv6m-none-eabi --no-default-features --features pico,rtt
 
 [working-directory('examples_mcu/rp2')]
 check-examples-mcu-rp2:

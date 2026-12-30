@@ -104,8 +104,8 @@ impl Source for ChoiceVariable {
     }
 
     fn write(&self, value: &[u8], _limits: &Limits) -> Result<(), Refusal> {
-        let new = read(self.def, &mut BufReader::new(value))
-            .map_err(|_: Error| Refusal::Undecodable)?;
+        let new =
+            read(self.def, &mut BufReader::new(value)).map_err(|_: Error| Refusal::Undecodable)?;
         // SAFETY: as in `get`
         critical_section::with(|_| unsafe { Plain::BYTE.store(self.value, new.into()) });
         Ok(())

@@ -343,10 +343,22 @@ mod tests {
             let too_short = ww_stream(app, name, memory, STREAM_LEN + 3, i32_type, unit);
             assert_eq!(too_short, WW_BAD_LENGTH);
             let odd = memory.byte_add(4);
-            assert_eq!(ww_stream(app, name, odd, stream_len - 4, i32_type, unit), WW_BAD_LENGTH);
-            assert_eq!(ww_stream(app, name, memory, stream_len, 11, unit), WW_BAD_TYPE);
-            assert_eq!(ww_stream(app, name, memory, stream_len, i32_type, unit), WW_OK);
-            assert_eq!(ww_stream(app, name, memory, stream_len, i32_type, unit), WW_WRONG_TIME);
+            assert_eq!(
+                ww_stream(app, name, odd, stream_len - 4, i32_type, unit),
+                WW_BAD_LENGTH
+            );
+            assert_eq!(
+                ww_stream(app, name, memory, stream_len, 11, unit),
+                WW_BAD_TYPE
+            );
+            assert_eq!(
+                ww_stream(app, name, memory, stream_len, i32_type, unit),
+                WW_OK
+            );
+            assert_eq!(
+                ww_stream(app, name, memory, stream_len, i32_type, unit),
+                WW_WRONG_TIME
+            );
             assert_eq!(ww_push_f32(memory, 1.0), WW_BAD_TYPE);
 
             let stream = &*memory.cast::<WwStream>();

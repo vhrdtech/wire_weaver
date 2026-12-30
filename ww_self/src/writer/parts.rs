@@ -10,7 +10,10 @@ use shrink_wrap::prelude::*;
 use ww_numeric::{NumericBaseType, NumericValue};
 
 use super::{ItemList, TypeList};
-use crate::{ApiItemKind, Argument, Batching, Delivery, Fields, GenericArg, GenericParam, MarkerDef, Type, Variant};
+use crate::{
+    ApiItemKind, Argument, Batching, Delivery, Fields, GenericArg, GenericParam, MarkerDef, Type,
+    Variant,
+};
 use crate::{Length, Multiplicity, PropertyAccess, ReferenceDef, ReferenceHow, Repr, Value};
 
 type Written = Result<(), ShrinkWrapError>;

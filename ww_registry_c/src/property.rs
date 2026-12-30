@@ -145,7 +145,9 @@ unsafe fn range(app: *mut WwApp, ends: Ends) -> u8 {
     unsafe {
         with(app, |inner| {
             // what is no number has no range
-            let limits = inner.last_number().map_or(Limits::Invalid, |base| ends.limits(base));
+            let limits = inner
+                .last_number()
+                .map_or(Limits::Invalid, |base| ends.limits(base));
             inner.last(|mut item| match limits {
                 Limits::Invalid => item.fail(SetupErrorKind::BadRange),
                 limits => _ = item.limits(limits),

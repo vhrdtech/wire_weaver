@@ -3,13 +3,12 @@
 use core::alloc::Layout;
 use core::cell::{Cell, UnsafeCell};
 use core::ffi::{CStr, c_char, c_void};
-use core::mem::MaybeUninit;
 
 use critical_section::Mutex;
 use ww_device::{Instant, RxBuffer};
 use ww_registry::{
-    CALLS, CallPlace, CallQueue, Frozen, NumberType, Registry, Runner, SetupErrorKind, Slot, Source,
-    Trigger,
+    CALLS, CallPlace, CallQueue, Frozen, NumberType, Registry, Runner, SetupErrorKind, Slot,
+    Source, Trigger,
 };
 
 use crate::error::{WW_BAD_LENGTH, WW_BAD_TEXT, WW_BUSY, WW_NULL, WW_OK, WW_WRONG_TIME, code};
@@ -555,7 +554,12 @@ mod tests {
                 // the first mistake stays, so the rest is in a storage of its own
                 let app = ww_new(storage.as_mut_ptr().cast(), len, 14, c"all".as_ptr());
                 let codes = [
-                    ww_property_i64(app, c"n".as_ptr(), (&raw mut *number).cast(), c"ms".as_ptr()),
+                    ww_property_i64(
+                        app,
+                        c"n".as_ptr(),
+                        (&raw mut *number).cast(),
+                        c"ms".as_ptr(),
+                    ),
                     ww_range_i64(app, -5, 5),
                     ww_property_text(app, c"text".as_ptr(), (&raw mut *text).cast(), 8),
                     ww_property_choice(
@@ -566,7 +570,13 @@ mod tests {
                         c"Off, Heat, Hold".as_ptr(),
                     ),
                     ww_method(app, c"reset".as_ptr(), Some(nothing), null_mut()),
-                    ww_method_with(app, c"go".as_ptr(), Some(no_call), null_mut(), c"to".as_ptr()),
+                    ww_method_with(
+                        app,
+                        c"go".as_ptr(),
+                        Some(no_call),
+                        null_mut(),
+                        c"to".as_ptr(),
+                    ),
                     ww_argument(app, 9, c"mm".as_ptr()),
                     ww_returns_text(app, 16),
                     ww_stream(app, c"s".as_ptr(), stream, stream_len, 9, c"V".as_ptr()),

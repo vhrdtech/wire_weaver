@@ -6,7 +6,7 @@
 //!
 //! The model comes from a device, so every name and text in it is checked before it becomes source ([names]).
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 use anyhow::{Context, Result, anyhow, bail};
@@ -268,7 +268,7 @@ mod tests {
     #[test]
     fn a_name_twice_is_refused() {
         let mut module = Module::default();
-        module.own.taken = BTreeSet::from(["Flow".to_owned()]);
+        module.own.taken = std::collections::BTreeSet::from(["Flow".to_owned()]);
         let level = ApiLevelOwned {
             docs: vec![],
             crate_idx: shrink_wrap::UNib32(0),

@@ -25,9 +25,7 @@ pub(crate) fn shape(size: usize) -> Option<Shape> {
 /// The bytes before the first 0.
 pub(crate) fn until_nul(array: &[u8]) -> &[u8] {
     let len = array.iter().position(|byte| *byte == 0);
-    array
-        .get(..len.unwrap_or(array.len()))
-        .unwrap_or_default()
+    array.get(..len.unwrap_or(array.len())).unwrap_or_default()
 }
 
 /// The text in `bytes`. A character cut at the end, as `snprintf` does, is left out; `None` when it is not UTF-8.
@@ -96,8 +94,7 @@ impl Source for TextVariable {
         critical_section::with(|_| {
             // SAFETY: the text and its 0 are at most as long as the array, which only the lock's holder uses
             unsafe {
-                self.value
-                    .copy_from_nonoverlapping(new.as_ptr(), new.len());
+                self.value.copy_from_nonoverlapping(new.as_ptr(), new.len());
                 self.value.add(new.len()).write(0);
             }
         });

@@ -93,10 +93,18 @@ macro_rules! rust_type {
 }
 
 macro_rules! c_name {
-    (chars) => { Chars::NAME };
-    (const_chars) => { ConstChars::NAME };
-    (signed_byte) => { SignedByte::NAME };
-    ($ty:ty) => { <$ty as InC>::NAME };
+    (chars) => {
+        Chars::NAME
+    };
+    (const_chars) => {
+        ConstChars::NAME
+    };
+    (signed_byte) => {
+        SignedByte::NAME
+    };
+    ($ty:ty) => {
+        <$ty as InC>::NAME
+    };
 }
 
 /// Each call by its name with its types in C; doesn't compile when the call has other types.
@@ -263,7 +271,9 @@ fn without_name(argument: &str) -> (String, String) {
 /// The numbers the header defines by a literal.
 fn numbers() -> BTreeMap<String, usize> {
     let code = code();
-    let defines = code.lines().filter_map(|line| line.strip_prefix("#define "));
+    let defines = code
+        .lines()
+        .filter_map(|line| line.strip_prefix("#define "));
     let numbers = defines.filter_map(|line| {
         let (name, value) = line.split_once(' ')?;
         Some((name.to_owned(), value.trim().parse().ok()?))

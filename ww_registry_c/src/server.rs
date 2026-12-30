@@ -52,7 +52,7 @@ pub(crate) struct ServerBuffers {
 }
 
 /// Put `server` into its room.
-fn place<S: Serve>(room: &'static mut ServerRoom, server: S) -> &'static mut dyn Serve {
+fn place<S: Serve + 'static>(room: &'static mut ServerRoom, server: S) -> &'static mut dyn Serve {
     const {
         assert!(
             size_of::<S>() <= size_of::<ServerRoom>(),

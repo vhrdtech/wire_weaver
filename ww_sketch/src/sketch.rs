@@ -1,8 +1,10 @@
 //! The API of a sketch.
 
 use static_cell::ConstStaticCell;
-use ww_registry::stream::StreamSource;
-use ww_registry::{Cell, Frozen, Handler, Item, Method, Property, Registry, Storage, Trigger, Value};
+use ww_registry::stream::{Stream, StreamSource};
+use ww_registry::{
+    Cell, Frozen, Handler, Item, Method, Property, Registry, Storage, Trigger, Value,
+};
 
 use crate::app::App;
 use crate::beside::{Running, start};
@@ -87,11 +89,14 @@ impl Sketch {
     /// app.plot("temperature", &TEMPERATURE).batched(Millis::new(20));
     /// TEMPERATURE.push(21.5);
     /// ```
-    pub fn plot<T: Value<Raw: Into<f64>>, const N: usize>(
+    pub fn plot<T: Value, const N: usize>(
         &mut self,
         name: &'static str,
-        stream: &'static ww_registry::stream::Stream<T, N>,
-    ) -> Item<'_> {
+        stream: &'static Stream<T, N>,
+    ) -> Item<'_>
+    where
+        Stream<T, N>: StreamSource,
+    {
         self.stream(name, stream)
     }
 

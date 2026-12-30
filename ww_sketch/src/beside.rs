@@ -156,10 +156,7 @@ impl<P: Port> Polled for Running<P> {
         let link = self.server.link();
         let here = link.is_up().then(|| link.connection());
         let mut out = self.server.sink(now);
-        if self
-            .api
-            .poll(now, |caller| Some(caller) == here, &mut out)
-        {
+        if self.api.poll(now, |caller| Some(caller) == here, &mut out) {
             // a failed write takes the transport down, which the next poll sees
             _ = out.sink.flush();
         }

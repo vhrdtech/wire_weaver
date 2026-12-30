@@ -3,8 +3,9 @@ use super::parts::{
 };
 use super::*;
 use crate::{
-    ApiBundle, ApiItemKind, Batching, Delivery, Field, Fields, FutureVersion, GenericParam, GenericParamKind, ItemEnum,
-    ItemStruct, ItemStructExtra, Multiplicity, PropertyAccess, Repr, Type, Variant,
+    ApiBundle, ApiItemKind, Batching, Delivery, Field, Fields, FutureVersion, GenericParam,
+    GenericParamKind, ItemEnum, ItemStruct, ItemStructExtra, Multiplicity, PropertyAccess, Repr,
+    Type, Variant,
 };
 use shrink_wrap::ref_box::RefBox;
 use ww_numeric::{NumericAnyType, NumericBaseType};

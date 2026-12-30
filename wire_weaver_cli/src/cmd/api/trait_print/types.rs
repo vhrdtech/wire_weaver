@@ -3,8 +3,9 @@
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use anyhow::{Context, Result, anyhow, bail};
+use shrink_wrap::ElementSize;
 use wire_weaver_client::ww_self::{
-    ApiBundleOwned, ElementSize, FieldOwned, FieldsOwned, FutureVersionOwned, GenericArgOwned,
+    ApiBundleOwned, FieldOwned, FieldsOwned, FutureVersionOwned, GenericArgOwned,
     GenericParamKindOwned, GenericParamOwned, ItemEnumOwned, ItemStructOwned, Length,
     NumericBaseType, Repr, TypeLocationOwned, TypeOwned, ValueOwned, VariantOwned, enum_set,
 };
@@ -734,7 +735,7 @@ impl<'b> Printer<'b> {
         else {
             return Ok(None);
         };
-        let bounds = self.definition(*type_idx)?;
+        let bounds = self.definition(type_idx.0)?;
         let bounds = self.def_path(&bounds)?;
         if path != "ww_si::Fixed" || !matches!(bounds.as_str(), "ww_si::Range" | "ww_si::RangeU64")
         {

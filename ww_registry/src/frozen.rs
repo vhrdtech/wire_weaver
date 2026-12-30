@@ -409,8 +409,7 @@ impl Frozen {
             let mut attempt = Attempt::default();
             let event = |free: &mut [u8]| attempt.write(&self.watches, self.entries, item, free);
             let is_sent = events.send_with_blocking(event).is_ok();
-            self.watches
-                .done(self.entries, attempt, is_sent, &mut turn);
+            self.watches.done(self.entries, attempt, is_sent, &mut turn);
         }
     }
 

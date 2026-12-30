@@ -378,7 +378,10 @@ async fn a_client_uses_the_lab(medium: u8, end: impl Wire + 'static, config: Cli
         // SAFETY: the app of `ww_new`, and bytes with their length
         unsafe {
             while let Some(bytes) = wire(|wire| wire.receive(ww_is_connected(app))) {
-                assert_eq!(ww_received(app, bytes.as_ptr(), bytes.len(), now_us()), WW_OK);
+                assert_eq!(
+                    ww_received(app, bytes.as_ptr(), bytes.len(), now_us()),
+                    WW_OK
+                );
             }
             assert_eq!(ww_poll(app, now_us()), WW_OK);
         }
@@ -389,11 +392,26 @@ async fn a_client_uses_the_lab(medium: u8, end: impl Wire + 'static, config: Cli
     let bench = Bench::connect_with(config).await;
     for (name, before, text, after) in [
         ("period", "500 ms", "q!(20 ms)", "20 ms"),
-        ("count", "Numeric(U32(7))", "4000000000", "Numeric(U32(4000000000))"),
+        (
+            "count",
+            "Numeric(U32(7))",
+            "4000000000",
+            "Numeric(U32(4000000000))",
+        ),
         ("trim", "-3", "q!(-10)", "-10"),
-        ("offset", "Numeric(I64(-5000000000))", "1", "Numeric(I64(1))"),
+        (
+            "offset",
+            "Numeric(I64(-5000000000))",
+            "1",
+            "Numeric(I64(1))",
+        ),
         ("gain", "1.5", "q!(2.25)", "2.25"),
-        ("label", "String(\"bench\")", "\"seven.7\"", "String(\"seven.7\")"),
+        (
+            "label",
+            "String(\"bench\")",
+            "\"seven.7\"",
+            "String(\"seven.7\")",
+        ),
     ] {
         assert_eq!(bench.read(name).await, before, "{name}");
         bench.write(name, text).await.expect("a value in its range");
@@ -429,7 +447,12 @@ async fn a_client_uses_the_lab(medium: u8, end: impl Wire + 'static, config: Cli
     // what the firmware or another client changes reaches an observer
     let mut observer = observe(&bench).await;
     bench.write("count", "8").await.expect("no range");
-    until(&mut observer, "count", &ValueOwned::Numeric(NumericValue::U32(8))).await;
+    until(
+        &mut observer,
+        "count",
+        &ValueOwned::Numeric(NumericValue::U32(8)),
+    )
+    .await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

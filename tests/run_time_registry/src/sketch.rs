@@ -18,6 +18,7 @@ use ww_sketch::{App, Cell, Millis, RttPort, Sketch, Stream, Trigger};
 use crate::device::Bench;
 use crate::rtt_ring::{Rings, channels};
 use crate::sim_port::{Interrupt, SimPort};
+use crate::streams::stream;
 
 /// What the interrupt of the board does.
 fn poll() {
@@ -248,8 +249,7 @@ async fn a_plot_follows_the_loop() {
     assert_eq!(app.error(), None);
     let _interrupt = Interrupt::start(poll);
     let bench = Bench::connect(path).await;
-    let resource = bench.root().child("temperature").expect("a known stream");
-    let mut plot = resource.stream(bench.cmd()).await.expect("it opens");
+    let mut plot = stream(&bench, "temperature", None).await;
     for number in 0..100_u8 {
         assert!(TEMPERATURE.push(f32::from(number)), "the client keeps up");
         let item = plot.recv().await.expect("an item");

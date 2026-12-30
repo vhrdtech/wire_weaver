@@ -524,7 +524,11 @@ impl Item<'_> {
     }
 
     fn entry(&mut self) -> Option<&mut Entry> {
-        self.registry.entries.get_mut(self.index?)?.place.entry_mut()
+        self.registry
+            .entries
+            .get_mut(self.index?)?
+            .place
+            .entry_mut()
     }
 }
 

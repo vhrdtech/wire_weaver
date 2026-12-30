@@ -19,7 +19,13 @@ use crate::tv::{Control, start};
 /// The module's clock.
 fn now() -> Instant {
     static START: LazyLock<std::time::Instant> = LazyLock::new(std::time::Instant::now);
-    Instant::from_micros(START.elapsed().as_micros().try_into().expect("a test is short"))
+    Instant::from_micros(
+        START
+            .elapsed()
+            .as_micros()
+            .try_into()
+            .expect("a test is short"),
+    )
 }
 
 /// The slot announces the registry by its hash; the dynamic client learns it through the slot, with units, range

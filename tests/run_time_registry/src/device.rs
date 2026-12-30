@@ -117,14 +117,15 @@ impl Bench {
 
     /// Connect to the device at `path`, knowing nothing of its API.
     pub async fn connect(path: &str) -> Bench {
-        let client = DynClient::from_config(
-            ClientConfig::new()
-                .in_process_path(path.to_owned())
-                .resolver(no_cache()),
-        )
-        .connect()
-        .await
-        .expect("connect");
+        Bench::connect_with(ClientConfig::new().in_process_path(path.to_owned())).await
+    }
+
+    /// Connect to the device `config` selects, knowing nothing of its API.
+    pub async fn connect_with(config: ClientConfig) -> Bench {
+        let client = DynClient::from_config(config.resolver(no_cache()))
+            .connect()
+            .await
+            .expect("connect");
         let bundle = client
             .cmd()
             .device_introspect()

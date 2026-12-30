@@ -280,7 +280,7 @@ impl<'b> Printer<'b> {
         let Some(parent) = parent else {
             bail!("it is above an origin that the model doesn't list");
         };
-        let Some(added) = def.offset.checked_sub(parent.offset) else {
+        let Some(added) = def.offset.checked_add(parent.offset.neg()) else {
             bail!("its offset from {} is out of range", parent.id.name);
         };
         Ok(format!(

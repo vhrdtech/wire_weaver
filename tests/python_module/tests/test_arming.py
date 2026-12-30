@@ -158,7 +158,12 @@ def test_a_trait_the_bundle_only_names_is_armed(arming_server, tmp_path):
     script = """
 import sys, wire_weaver as ww
 dev = ww.connect(local_socket=sys.argv[1], timeout=20.0)
-assert "state" not in dir(dev.motor.arming), "the trait was found after all: this test proves nothing"
+try:
+    dir(dev.motor.arming)
+except AttributeError as e:
+    assert "is not inlined" in str(e), e
+else:
+    raise SystemExit("the trait was found after all: this test proves nothing")
 with dev.motor.arm("bench") as armed:
     armed.ping()
 """

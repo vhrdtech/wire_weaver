@@ -53,9 +53,10 @@ fn name(res: &DynResource) -> &str {
 }
 
 /// Refuses a hold on a level that the device arms instead. Where the level mounts the trait, the device is asked: a
-/// firmware that still serves holds there goes on serving them.
+/// firmware that still serves holds there goes on serving them. The link answers that, also for a level in a slot that is
+/// empty now: the level itself says whether it is there.
 pub(crate) fn refuse_hold(py: Python<'_>, res: &DynResource, conn: &Conn) -> PyResult<()> {
-    if res.arming().is_none() {
+    if !res.can_arm() {
         return Ok(());
     }
     let armed = || {
@@ -67,13 +68,18 @@ pub(crate) fn refuse_hold(py: Python<'_>, res: &DynResource, conn: &Conn) -> PyR
     let cmd = conn.client.cmd();
     let described = res.prepare_hold(cmd, "").map_err(client_err)?.describe();
     match py.detach(|| described.blocking_send()) {
-        Ok(description) if description.terms.is_some() => Ok(()),
-        Ok(_) => Err(armed()),
-        Err(Error::RemoteError(e)) if matches!(e.kind, ErrorKindOwned::OperationNotSupported) => {
-            Err(armed())
-        }
-        Err(e) => Err(client_err(e)),
+        Ok(description) if description.terms.is_some() => return Ok(()),
+        Ok(_) => {}
+        Err(Error::RemoteError(e)) if matches!(e.kind, ErrorKindOwned::OperationNotSupported) => {}
+        Err(e) => return Err(client_err(e)),
     }
+    // an API that only names the trait has no such property
+    let state = res.arming().and_then(|arming| arming.child("state").ok());
+    if let Some(state) = state {
+        py.detach(|| state.read_blocking(cmd, None))
+            .map_err(client_err)?;
+    }
+    Err(armed())
 }
 
 /// Seconds as the time of an arming.
@@ -125,7 +131,7 @@ impl Armed {
         time: Option<f64>,
         auto_ping: bool,
     ) -> PyResult<Self> {
-        if res.arming().is_none() {
+        if !res.can_arm() {
             let held = res
                 .item()
                 .and_then(|item| item.lifecycle(res.bundle()))

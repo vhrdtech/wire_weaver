@@ -8,6 +8,7 @@ use wire_weaver::shrink_wrap::{
 use ww_arming::calls::{ARM, ArmArgs, DISARM, DisarmArgs, PING, PingArgs};
 use ww_arming::{ArmId, ArmState, End, EndRecord, Ended, Granted, NAME_LEN_MAX, NotArmed, Steps};
 use ww_client_server::{EventKind, PathKind, Request, RequestKind};
+use ww_device::mount::flat::Introspections;
 use ww_device::mount::{Module, ModuleError, Outbox};
 use ww_si::{Fixed, Millis};
 
@@ -31,6 +32,8 @@ type Name = ArrayString<NAME_LEN_MAX>;
 pub struct RigModule {
     armed: Option<(ArmId, Name)>,
     ended: Option<(ArmId, Name, EndRecord)>,
+    /// Clients that still get the model.
+    introspections: Introspections,
 }
 
 impl RigModule {
@@ -133,7 +136,7 @@ impl Module for RigModule {
     fn process<'r>(
         &mut self,
         request: &[u8],
-        _events: &mut Outbox<'_>,
+        events: &mut Outbox<'_>,
         reply: &'r mut [u8],
     ) -> Result<&'r [u8], ModuleError> {
         let request = Request::from_ww_bytes(request).map_err(|_| ModuleError::Fault)?;
@@ -142,6 +145,11 @@ impl Module for RigModule {
         };
         let path: Result<Vec<u32>, _> = path.iter().map(|id| id.map(|id| id.get().0)).collect();
         let path = path.map_err(|_| ModuleError::Fault)?;
+        if matches!(request.kind, RequestKind::Introspect) {
+            self.introspections.add(request.seq.0);
+            self.introspections.send(&model::BENCH_BUNDLE, events);
+            return Ok(&[]);
+        }
         let mut value = [0; 64];
         let answer = match (&request.kind, path.as_slice()) {
             (RequestKind::Call { args }, &[MOTOR, ARMING, method]) => {
@@ -165,5 +173,10 @@ impl Module for RigModule {
             None => ww_client_server::util::ser_ok_event(reply, request.seq.0, EventKind::Written),
         }
         .map_err(|_| ModuleError::ReplyTooLong)
+    }
+
+    fn poll(&mut self, events: &mut Outbox<'_>) -> Result<(), ModuleError> {
+        self.introspections.send(&model::BENCH_BUNDLE, events);
+        Ok(())
     }
 }

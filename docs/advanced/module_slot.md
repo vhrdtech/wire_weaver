@@ -57,7 +57,7 @@ A blocking parent calls `forward_blocking` and `poll_blocking` instead. The pare
 --8<-- "examples_mcu/usb_stm32h725ig/src/bin/wasm_slot/main.rs:turn"
 ```
 
-A [[mount module]] can't see that a [[client]] went away without closing its [[streams]]. When the firmware's last session goes down, it calls `link_lost()` on each slot. The slot then sends the module a `Close` for each open stream and an empty `Observe` for each [[observed]] level.
+A [[mount module]] can't see that a [[client]] went away without closing its [[streams]]. When the firmware's last session goes down, it calls `link_lost()` on each slot. The slot then sends the module a `Close` for each open stream and an empty `Observe` for each [[observed]] level. All [[clients]] together have at most 8 streams open and levels observed under one slot (`CLOSABLE_MAX`), and the slot refuses one more with `Overloaded`.
 
 When the parent's `EventOut` refuses an [[event]] of the module, the slot counts it and calls the module's `unsent()` before the next `poll`. A module that sends the last value of something, as a registry does, sends it again.
 

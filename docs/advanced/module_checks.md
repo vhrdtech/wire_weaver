@@ -18,6 +18,7 @@ The model must decode as a `ww_self::ApiBundle` that names a crate for its root.
 - The slot drops a joined path past 16 ids (`PATH_IDS_MAX`), and a message that doesn't fit the slot's buffers.
 - The slot answers a reply that doesn't decode with `ResponseSerFailed`, under its request's seq.
 - The slot refuses more than 8 requests in flight (`IN_FLIGHT_MAX`) with `Overloaded`, and a request longer than `MSG` with `ResponseSerFailed`.
+- The slot remembers at most 8 open [[streams]] and [[observed]] levels together (`CLOSABLE_MAX`), so that it can close them later. It refuses a request for a ninth with `Overloaded`, and one whose path on the front is longer than 16 ids.
 
 The module never sees a request's context. The slot clears it, so a [[client]] can't tell a module who it is.
 

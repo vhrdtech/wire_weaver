@@ -79,6 +79,8 @@ enum Behave {
     Trap,
     /// More events than the outbox holds.
     Flood,
+    /// An error under the request's seq.
+    Refuse,
 }
 
 #[derive(Debug)]
@@ -128,6 +130,15 @@ fn value(seq: u32, data: &[u8]) -> Vec<u8> {
     )
 }
 
+fn refusal(seq: u32) -> Vec<u8> {
+    let mut buf = [0u8; 256];
+    let refused = Event {
+        seq: UVlq32(seq),
+        result: Err(Error::new(err_seq::LEVEL_BAD_PATH, ErrorKind::BadPath)),
+    };
+    refused.to_ww_bytes(&mut buf).unwrap().to_vec()
+}
+
 fn stream_data(path: &[ResourceIndex]) -> Vec<u8> {
     event(
         0,
@@ -166,7 +177,10 @@ impl Module for Fake {
             _ => {}
         }
         let path_bytes: Vec<u8> = path.iter().map(|i| *i as u8).collect();
-        let answer = value(seq, &path_bytes);
+        let answer = match self.behave {
+            Behave::Refuse => refusal(seq),
+            _ => value(seq, &path_bytes),
+        };
         match self.behave {
             Behave::Echo => {
                 events.push(&stream_data(&resource_path([2]))).unwrap();
@@ -193,6 +207,7 @@ impl Module for Fake {
                 return Ok(&FOREIGN);
             }
             Behave::Trap => return Err(ModuleError::Fault),
+            Behave::Refuse => {}
             Behave::Flood => {
                 let item = stream_data(&resource_path([2]));
                 while events.push(&item).is_ok() {}
@@ -519,10 +534,19 @@ fn a_module_hears_of_lost_events() {
     assert_eq!(slot.module().unwrap().unsent, 1);
 }
 
-/// Open the stream `[2]` and observe the level `[4]`.
-fn watch(slot: &mut Slot, out: &mut Collect) {
-    let sideband = StreamSideband::Open;
-    send(slot, out, 6, &[2], RequestKind::StreamSideband { sideband });
+/// Send the sideband `sideband` to the stream at `below`.
+fn tell(slot: &mut Slot, out: &mut Collect, seq: u32, below: &[u32], sideband: StreamSideband) {
+    send(
+        slot,
+        out,
+        seq,
+        below,
+        RequestKind::StreamSideband { sideband },
+    );
+}
+
+/// Observe the level at `below`.
+fn observe(slot: &mut Slot, out: &mut Collect, seq: u32, below: &[u32]) {
     let entries = [ObserveEntry {
         index: ResourceIndex::new(UNib32(0)),
         mode: ObserveMode::Off,
@@ -533,7 +557,120 @@ fn watch(slot: &mut Slot, out: &mut Collect) {
         budget: None,
     };
     let cfg = RefBox::new(&request);
-    send(slot, out, 7, &[4], RequestKind::Observe { cfg });
+    send(slot, out, seq, below, RequestKind::Observe { cfg });
+}
+
+/// Open the stream `[2]` and observe the level `[4]`.
+fn watch(slot: &mut Slot, out: &mut Collect) {
+    tell(slot, out, 6, &[2], StreamSideband::Open);
+    observe(slot, out, 7, &[4]);
+}
+
+/// A slot with as much open as it can remember: a level at `[0]`, streams at `[1]` and up.
+fn full(out: &mut Collect) -> Slot {
+    let mut slot = loaded(Behave::Echo);
+    observe(&mut slot, out, 1, &[0]);
+    for id in 1..CLOSABLE_MAX as u32 {
+        tell(&mut slot, out, 1 + id, &[id], StreamSideband::Open);
+    }
+    assert_eq!(slot.module().unwrap().seen.len(), CLOSABLE_MAX);
+    assert_eq!(slot.counters().refused, 0);
+    out.0.clear();
+    slot
+}
+
+/// The slot refuses to open more than it can close again, and the module never sees such a request.
+#[test]
+fn too_much_open_is_refused() {
+    let mut out = Collect::default();
+    let mut slot = full(&mut out);
+    tell(&mut slot, &mut out, 20, &[30], StreamSideband::Open);
+    observe(&mut slot, &mut out, 21, &[31]);
+    let open = RequestKind::StreamOpen {
+        resume: None,
+        max_age: None,
+        raw: false,
+        args: TailBytes(&[]),
+    };
+    send(&mut slot, &mut out, 22, &[32], open);
+    let refused = |seq| Seen::Error(seq, err_seq::MOUNT_QUEUE_FULL, "overloaded");
+    assert_eq!(seen(&out), [refused(20), refused(21), refused(22)]);
+    out.0.clear();
+    tell(&mut slot, &mut out, 0, &[30], StreamSideband::Open);
+    assert_eq!(seen(&out), [], "nobody asked for an answer");
+    assert_eq!(slot.counters().refused, 4);
+    assert_eq!(slot.module().unwrap().seen.len(), CLOSABLE_MAX);
+
+    slot.unload();
+    slot.poll_blocking(&mut out);
+    let closed = seen(&out);
+    assert_eq!(closed.len(), CLOSABLE_MAX, "{closed:?}");
+    for id in 0..CLOSABLE_MAX as u32 {
+        assert!(closed.contains(&Seen::Close(vec![3, 1, id])), "{id}");
+    }
+}
+
+/// At the limit other requests pass, what is open can be opened again, and closing one makes room for one.
+#[test]
+fn a_close_makes_room_for_an_open() {
+    let mut out = Collect::default();
+    let mut slot = full(&mut out);
+    let passed = |slot: &mut Slot| slot.module().unwrap().seen.len() - CLOSABLE_MAX;
+    call(&mut slot, &mut out, 20, &[30]);
+    tell(&mut slot, &mut out, 21, &[3], StreamSideband::Open);
+    observe(&mut slot, &mut out, 22, &[0]);
+    tell(&mut slot, &mut out, 23, &[30], StreamSideband::Close);
+    assert_eq!(passed(&mut slot), 4);
+    assert_eq!(slot.counters().refused, 0);
+
+    tell(&mut slot, &mut out, 24, &[3], StreamSideband::Close);
+    tell(&mut slot, &mut out, 25, &[30], StreamSideband::Open);
+    assert_eq!(passed(&mut slot), 6);
+    tell(&mut slot, &mut out, 26, &[3], StreamSideband::Open);
+    assert_eq!(passed(&mut slot), 6, "full again");
+    assert_eq!(slot.counters().refused, 1);
+}
+
+/// An open that the module answers with an error opened nothing, so it takes no room, unless it was open before.
+#[test]
+fn a_refused_open_takes_no_room() {
+    let mut slot = loaded(Behave::Echo);
+    let mut out = Collect::default();
+    tell(&mut slot, &mut out, 1, &[2], StreamSideband::Open);
+    slot.module().unwrap().behave = Behave::Refuse;
+    tell(&mut slot, &mut out, 2, &[2], StreamSideband::Open);
+    let tries = 2 * CLOSABLE_MAX as u32;
+    for id in 0..tries {
+        tell(
+            &mut slot,
+            &mut out,
+            10 + id,
+            &[40 + id],
+            StreamSideband::Open,
+        );
+    }
+    assert_eq!(slot.counters().refused, 0);
+    slot.unload();
+    out.0.clear();
+    slot.poll_blocking(&mut out);
+    assert_eq!(seen(&out), [Seen::Close(vec![3, 1, 2])]);
+}
+
+/// The slot can't remember a path longer than its own store, so nothing is opened there; a call still passes.
+#[test]
+fn an_open_at_a_long_path_is_refused() {
+    let mut slot = loaded(Behave::Echo);
+    let mut out = Collect::default();
+    let longest = [1; PATH_IDS_MAX - API.len()];
+    let too_long = [1; PATH_IDS_MAX - API.len() + 1];
+    tell(&mut slot, &mut out, 1, &longest, StreamSideband::Open);
+    call(&mut slot, &mut out, 2, &too_long);
+    assert_eq!(slot.module().unwrap().seen.len(), 2);
+    out.0.clear();
+    tell(&mut slot, &mut out, 3, &too_long, StreamSideband::Open);
+    let refused = Seen::Error(3, err_seq::MOUNT_QUEUE_FULL, "overloaded");
+    assert_eq!(seen(&out), [refused]);
+    assert_eq!(slot.module().unwrap().seen.len(), 2);
 }
 
 /// With the last client gone the module is asked to close what that one left open, and nobody gets an answer.

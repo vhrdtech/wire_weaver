@@ -399,7 +399,7 @@ fn entries_come_in_any_order() {
         assert_eq!(server.observe(1, &request, None), (vec![0, 2, 4], vec![]));
         let start = [0, 2, 4].map(|id| Sent::Value(id, LEVELS[0].get()));
         assert_eq!(server.poll(1_000), start);
-        LEVELS.each_ref().map(|level| level.set(level.get() + 1));
+        LEVELS.iter().for_each(|level| level.set(level.get() + 1));
         let now = LEVELS[0].get();
         assert_eq!(
             server.poll(1_100),

@@ -921,7 +921,7 @@ fn level_of(
     let tags = mount.tags();
     if let Some(level) = levels.get(path).filter(|l| !l.is_ended()) {
         let level = level.clone().level();
-        // spirit-level: allow(nested-locks) lock order: the observe registry, then a level; no path takes a level first
+        // lock order: the observe registry, then a level; no path takes a level first
         let is_same = level.lock().tags.is_same(&tags);
         return match is_same {
             true => Ok(level),
@@ -1045,7 +1045,7 @@ impl<U: LevelUpdate, T> PreparedObserve<U, T> {
             .lock()
             .unwrap_or_else(|e| e.into_inner());
         let level = level_of(&mut levels, &self.path, &self.transport.mount)?;
-        // spirit-level: allow(nested-locks) lock order: the observe registry, then a level; no path takes a level first
+        // lock order: the observe registry, then a level; no path takes a level first
         let mut state = level.lock();
         let id = state.next_id;
         state.next_id += 1;
@@ -1369,7 +1369,7 @@ impl<U: LevelUpdate, T> Drop for Observer<U, T> {
     fn drop(&mut self) {
         let registry = &self.transport.observes;
         let mut levels = registry.lock().unwrap_or_else(|e| e.into_inner());
-        // spirit-level: allow(nested-locks) lock order: the observe registry, then a level; no path takes a level first
+        // lock order: the observe registry, then a level; no path takes a level first
         let mut state = self.level.lock();
         state.observers.remove(&self.id);
         // an ended level may have been replaced by a new subscription to its path meanwhile

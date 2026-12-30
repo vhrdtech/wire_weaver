@@ -316,6 +316,8 @@ pub(crate) struct DeviceFacts {
     /// Learned from the device: false only for what a keep-trying connection expects before its first connect
     /// (CLT-75).
     pub(crate) learned: bool,
+    /// The device was asked for its introspection data and has none.
+    pub(crate) no_introspection: bool,
     /// Of a mount view: the tags of the requests built from these facts, and the slot's load (SRV-129).
     pub(crate) mount: MountFacts,
 }
@@ -439,6 +441,7 @@ impl Commander {
                 device_introspect: None,
                 api_match: ApiMatch::NoClientApi,
                 learned: true,
+                no_introspection: false,
                 mount: MountFacts::default(),
             }))),
             traits_only: false,
@@ -1505,6 +1508,7 @@ impl Commander {
             device_introspect: None,
             api_match: ApiMatch::NoClientApi,
             learned: false,
+            no_introspection: false,
             mount: MountFacts {
                 tags: outer.tags().untagged_inside(),
                 ..MountFacts::default()
@@ -1873,7 +1877,27 @@ impl Commander {
                 .as_ref()
                 .and_then(|b| crate::DetailRenderer::from_bundle(&b.api_bundle)),
         );
+        if facts.learned {
+            // before the facts: who builds a request reads the facts first, so none has the tags of this API and a
+            // path of the one before
+            self.attach_global_paths(&facts);
+        }
         *self.facts.write_locked() = Arc::new(facts);
+    }
+
+    /// Tells the global trait paths (SRV-53) how to reach the device, and its API if that is known.
+    fn attach_global_paths(&self, facts: &DeviceFacts) {
+        let api = match &facts.device_introspect {
+            Some(bundle) => Some(Some(bundle)),
+            None if facts.no_introspection => Some(None),
+            None => None,
+        };
+        self.global_paths.attach(
+            self.transport_for(facts).downgrade(),
+            facts.connected_device.user_api_version.clone(),
+            facts.connected_device.user_api_hash.clone(),
+            api,
+        );
     }
 
     /// The facts of `info` before its API is learned: the client's introspection data as the device's when its API
@@ -1887,6 +1911,7 @@ impl Commander {
             connected_device: info,
             api_match: ApiMatch::NoClientApi,
             learned: false,
+            no_introspection: false,
             // of the same slot, until its presence says more
             mount: self.facts().mount.clone(),
         }

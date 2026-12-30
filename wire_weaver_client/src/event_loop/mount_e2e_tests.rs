@@ -41,6 +41,7 @@ use super::device_e2e_tests::{
     TxFramer, WIRE,
 };
 use crate::client::introspect::ApiOf;
+use crate::client::prepared_connection::learn_mounted;
 use crate::config::IntrospectBundle;
 use crate::event_loop::command::Command;
 use crate::event_loop::transport::Opened as TransportOpened;
@@ -899,6 +900,36 @@ async fn a_dynamic_resource_stays_with_its_api() {
     assert_eq!(b.seen_at(FIRST).len(), 1, "it wasn't sent");
     let erase = slot.mounted_root(&view).unwrap().child("erase").unwrap();
     assert!(erase.call(cmd, &one).await.unwrap().is_some());
+}
+
+/// An API that was learned and not taken (its module went again meanwhile, or it was refused) leaves the global trait
+/// paths of the view as they were.
+#[tokio::test]
+async fn an_api_not_taken_leaves_the_global_paths() {
+    let (lamp, disk) = (Module::lamp(), Module::disk());
+    let b = bench(lamp.clone(), Some(1), crate::DEFAULT_MAX_SEQ).await;
+    let view = b.view().await.unwrap();
+    let cmd = view.commander();
+    let first = path(&[FIRST]);
+    let add = |arg| {
+        let of_lamp = PathKind::GlobalFull {
+            gid: FullVersion::new("test_api", Version::new(0, 1, 0)),
+            trait_name: "Lamp",
+            path_from_trait: RefVec::Slice { slice: &first },
+        };
+        cmd.prepare_call::<u8, Error>(of_lamp, Ok(vec![arg]), "add")
+            .call()
+    };
+    assert_eq!(add(1).await.unwrap(), 1);
+
+    let mut info = cmd.device_api_info();
+    info.user_api_hash = disk.hash.clone();
+    b.slot.locked().module = disk;
+    let learned = learn_mounted(cmd, info).await.unwrap();
+    assert!(learned.is_some(), "the disk is another API");
+    drop(learned);
+    b.slot.locked().module = lamp;
+    assert_eq!(add(2).await.unwrap(), 2);
 }
 
 /// A fixed clone stays with the API it was made in, while the view goes on.

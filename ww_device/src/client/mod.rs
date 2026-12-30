@@ -13,6 +13,7 @@
 //! - [Observed] and [Samples]: a property of the board that a task follows; `Stream`, `Sink` and `SinkFrom`, with the
 //!   feature `client-streams`: its streams and sinks. Each is a `static`, and the loop has a list of them:
 //!   [PeerLink::with_routes].
+//! - `arming`, with the feature `arming`: a level of the board that goes to safe values when this one is gone.
 //! - [CallError]: why a call failed, one enum for every call.
 //! - [LinkConfig]: whom the client expects at the other end, and its timeouts.
 //!

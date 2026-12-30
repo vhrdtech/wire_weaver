@@ -17,6 +17,8 @@ use ww_link::WireVersion;
 
 use super::CallError;
 use super::answer::{Returned, decode, returned};
+#[cfg(feature = "arming")]
+use super::arming::ArmingCall;
 use super::error::Failure;
 use super::pool::{self, LinkState, Pool, Room};
 use super::session::{Request, WriteArgs, write_request};
@@ -75,7 +77,7 @@ impl<'p, C> Caller<'p, C> {
         }
     }
 
-    #[cfg(feature = "lifecycle")]
+    #[cfg(feature = "safe-levels")]
     pub(super) fn clock(&self) -> &'p C {
         self.clock
     }
@@ -202,8 +204,24 @@ impl<'p, C: Clock> Caller<'p, C> {
     ) -> Result<Reply<'p, R>, Failure> {
         let deadline = self.deadline(timeout);
         let room = self.claim(None, deadline).await?;
-        let call = submit_hold(room, path, op, deadline)?;
+        let call = submit_ahead(room, deadline, |buf, max| {
+            super::hold::write_request(buf, 1, path, op, max)
+        })?;
         self.answer(call).await.map(Reply::new)
+    }
+
+    /// Waits for a slot, sends a call of the trait `Arming` and waits for its answer. Apart from [Self::exchange]: a
+    /// client that arms nothing links none of it.
+    #[cfg(feature = "arming")]
+    pub(super) async fn arming_exchange(
+        &self,
+        request: ArmingCall<'_>,
+        timeout: Option<Millis<u32>>,
+    ) -> Result<Answer<'p>, Failure> {
+        let deadline = self.deadline(timeout);
+        let room = self.claim(None, deadline).await?;
+        let call = submit_ahead(room, deadline, |buf, max| request.write(buf, 1, max))?;
+        self.answer(call).await
     }
 
     /// Waits for the end of a call.
@@ -234,13 +252,13 @@ impl<'p, C: Clock> Caller<'p, C> {
 }
 
 /// The answer in its slot, which it keeps.
-struct Answer<'p> {
+pub(super) struct Answer<'p> {
     slot: Claimed<'p>,
     ended: Ended,
 }
 
 impl Answer<'_> {
-    fn returned(&self) -> Result<Returned<'_>, Failure> {
+    pub(super) fn returned(&self) -> Result<Returned<'_>, Failure> {
         let answer = self.slot.bytes().get(self.slot.range()).unwrap_or(&[]);
         match self.ended {
             Ended::Cut => Ok(Returned::Common(BufReader::new(answer))),
@@ -269,13 +287,12 @@ fn submit<'p>(
     Ok(room.slot.submit(&range, deadline))
 }
 
-/// [submit] for a hold operation.
-#[cfg(feature = "lifecycle")]
-fn submit_hold<'p>(
+/// [submit] for a request of a hold or an arming, which `write` puts into the slot, at most as long as it is told.
+#[cfg(feature = "safe-levels")]
+fn submit_ahead<'p>(
     mut room: Room<'p>,
-    path: &[ResourceIndex],
-    op: &HoldOp<'_>,
     deadline: u64,
+    write: impl FnOnce(&mut [u8], u32) -> Result<usize, Failure>,
 ) -> Result<Submitted<'p>, Failure> {
     let buf = room
         .slot
@@ -285,7 +302,7 @@ fn submit_hold<'p>(
     let max = room
         .message_len_max
         .min(u32::try_from(buf.len()).unwrap_or(u32::MAX));
-    let len = super::hold::write_request(buf, 1, path, op, max)?;
+    let len = write(buf, max)?;
     let range: Range<usize> = SEQ_ROOM..SEQ_ROOM + len;
     // a slow call must not hold back a sign of life
     room.slot.jump_queue();

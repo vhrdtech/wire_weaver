@@ -298,6 +298,66 @@ fn an_observation_ends_when_its_module_is_replaced() {
     assert!(matches!(now(&mut observation.updates), Some(None)), "ended");
 }
 
+/// What came and went while nobody read a stream isn't kept alive by it: it tells the newest load, once.
+#[test]
+fn unread_streams_keep_no_module_that_left() {
+    let cell = Arc::new(MountCell::new());
+    let mut changes = cell.presence_changes();
+    let first = Endless::new(1);
+    cell.mount(first.clone());
+    let mut unread_from_first = cell.presence_changes();
+    let mut items = open(&SlotView::new(cell.clone()).for_tag(tag(1)));
+    let modules = [2, 3, 4].map(Module::new);
+    for module in &modules {
+        cell.mount(module.clone());
+    }
+    assert_eq!(Arc::strong_count(&first), 1, "only the test has it");
+    for left in &modules[..2] {
+        assert_eq!(Arc::strong_count(left), 1, "only the test has it");
+    }
+    for changes in [&mut changes, &mut unread_from_first] {
+        let Some(Some(Ok(told))) = now(changes) else {
+            panic!("the newest load is told");
+        };
+        assert_eq!(load(told), Some(LoadCount(4)));
+        assert!(now(changes).is_none(), "once");
+    }
+    let last = now(&mut items).flatten().expect("it tells why it ends");
+    assert_eq!(refused(last), MountChanged::new(Some(tag(1)), Some(tag(4))));
+
+    drop(cell);
+    assert!(matches!(now(&mut changes), Some(None)), "the cell is gone");
+}
+
+/// Who waits for a change is woken by it, and by the end of the cell.
+#[test]
+fn a_change_wakes_who_waits_for_it() {
+    #[derive(Default)]
+    struct Woken(Mutex<usize>);
+    impl std::task::Wake for Woken {
+        fn wake(self: Arc<Self>) {
+            *self.0.lock().expect("not poisoned") += 1;
+        }
+    }
+    let woken = Arc::new(Woken::default());
+    let waker = core::task::Waker::from(woken.clone());
+    let cell = MountCell::new();
+    let mut changes = cell.presence_changes();
+    let mut poll = || {
+        let mut cx = Context::from_waker(&waker);
+        changes.as_mut().poll_next(&mut cx).map(drop)
+    };
+    assert_eq!(poll(), Poll::Ready(()), "absent");
+    assert_eq!(poll(), Poll::Pending);
+    cell.mount(Module::new(1));
+    assert_eq!(*woken.0.lock().expect("not poisoned"), 1);
+    assert_eq!(poll(), Poll::Ready(()), "the load");
+    assert_eq!(poll(), Poll::Pending);
+    drop(cell);
+    assert_eq!(*woken.0.lock().expect("not poisoned"), 2);
+    assert_eq!(poll(), Poll::Ready(()), "the end");
+}
+
 /// A stream goes on when the program drops the cell and keeps the stream.
 #[test]
 fn a_dropped_cell_leaves_its_streams_open() {

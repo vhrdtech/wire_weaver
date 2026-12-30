@@ -2,6 +2,7 @@
 
 ### Fixes
 
+- An unread stream of a `MountCell` tells the newest load only, and keeps no backend that left (SRV-129).
 - `MountCell` never tells two loads by the same count, whatever its backends count themselves (SRV-129).
 - A hook sees a request's items from the model of the API that serves it, also when modules change meanwhile (SRV-129).
 - A `SlotView` refuses a named API that isn't mounted before it asks a hook: nothing runs unseen (SRV-129).

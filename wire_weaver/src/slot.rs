@@ -13,12 +13,10 @@
 
 use core::pin::Pin;
 use core::sync::atomic::{AtomicU8, Ordering};
-use core::task::{Context, Poll};
+use core::task::{Context, Poll, Waker};
 use std::fmt;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::vec::Vec;
-
-use futures_channel::mpsc::{UnboundedReceiver, UnboundedSender};
 
 use ww_api::mount::{ApiTag, LoadCount, MountPresenceOwned};
 use ww_self::{ApiBundleOwned, Effects, mount};
@@ -144,7 +142,8 @@ pub trait MountBackend: ByPath {
     /// no API ([BuiltFor::Unsaid]), and clients on the wire name one. Without it they name none, and it serves them.
     fn presence(&self) -> MountPresenceOwned;
 
-    /// The presence now, then each change, until the backend is dropped.
+    /// The presence now, then each change, until the backend is dropped. Of changes that nobody read in time the last
+    /// one is enough.
     fn presence_changes(&self) -> ItemStream<MountPresenceOwned>;
 
     /// Tag of the API that [ByPath::api] describes and requests reach now; `None` when nothing is mounted or the hash
@@ -976,19 +975,94 @@ fn with_load(presence: MountPresenceOwned, told: LoadCount) -> MountPresenceOwne
 struct CellState {
     loaded: Option<Loaded>,
     counts: Arc<Counts>,
-    /// Sent each new load, `None` for an empty cell; the senders of dropped receivers go when one is added and on each
-    /// change.
-    watchers: Vec<UnboundedSender<Option<Loaded>>>,
+    /// Told each new load, `None` for an empty cell; those of dropped streams go when one is added and on each change.
+    watchers: Vec<Watcher>,
 }
 
 impl CellState {
-    /// Tells each change of the cell from now on.
-    fn watch(&mut self) -> UnboundedReceiver<Option<Loaded>> {
-        let (tx, changed) = futures_channel::mpsc::unbounded();
-        // a sender keeps the last waker of its stream, and with it the task that read it (SRV-114)
-        self.watchers.retain(|watcher| !watcher.is_closed());
-        self.watchers.push(tx);
-        changed
+    /// Tells the changes of the cell from now on, after `newest` if there is one to begin with.
+    fn watch(&mut self, newest: Option<Option<Loaded>>) -> Changed {
+        let place = Arc::new(Mutex::new(Place {
+            newest,
+            ..Place::default()
+        }));
+        self.watchers.retain(Watcher::has_reader);
+        self.watchers.push(Watcher(place.clone()));
+        Changed(place)
+    }
+}
+
+/// Where a cell leaves its newest change for one stream. A stream that nobody reads keeps no load but that one, which is
+/// in the cell itself.
+#[derive(Default)]
+struct Place {
+    /// `None` once it was read.
+    newest: Option<Option<Loaded>>,
+    /// Who waits for the next change.
+    reader: Option<Waker>,
+    /// The cell is gone.
+    is_over: bool,
+}
+
+fn locked(place: &Mutex<Place>) -> MutexGuard<'_, Place> {
+    // each value stands alone: a panic can't leave them half written
+    place.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// The cell's end of a [Place].
+struct Watcher(Arc<Mutex<Place>>);
+
+impl Watcher {
+    fn has_reader(&self) -> bool {
+        Arc::strong_count(&self.0) > 1
+    }
+
+    /// Leaves `change` in place of one that wasn't read. Answers who to wake, once the cell isn't locked any more.
+    fn tell(&self, change: Option<Loaded>) -> Option<Waker> {
+        let mut place = locked(&self.0);
+        let unread = place.newest.replace(change);
+        let reader = place.reader.take();
+        drop(place);
+        drop(unread);
+        reader
+    }
+}
+
+impl Drop for Watcher {
+    fn drop(&mut self) {
+        let mut place = locked(&self.0);
+        place.is_over = true;
+        let reader = place.reader.take();
+        drop(place);
+        if let Some(reader) = reader {
+            reader.wake();
+        }
+    }
+}
+
+/// The changes of a cell that one stream reads, of those it missed the last one.
+struct Changed(Arc<Mutex<Place>>);
+
+impl Changed {
+    /// The cell's load after the next change, `None` once the cell is gone.
+    fn poll_next(&mut self, cx: &mut Context<'_>) -> Poll<Option<Option<Loaded>>> {
+        let mut place = locked(&self.0);
+        if let Some(newest) = place.newest.take() {
+            return Poll::Ready(Some(newest));
+        }
+        if place.is_over {
+            return Poll::Ready(None);
+        }
+        place.reader = Some(cx.waker().clone());
+        Poll::Pending
+    }
+}
+
+impl Drop for Changed {
+    fn drop(&mut self) {
+        // the waker keeps the task that read the stream (SRV-114), and the change its backend: neither waits for the cell
+        let left = core::mem::take(&mut *locked(&self.0));
+        drop(left);
     }
 }
 
@@ -1020,14 +1094,20 @@ impl MountCell {
     fn set(&self, backend: Option<Arc<dyn MountBackend>>) {
         let mut state = self.lock();
         let loaded = backend.map(|backend| Loaded::new(backend, state.counts.clone()));
-        state
-            .watchers
-            .retain(|watcher| watcher.unbounded_send(loaded.clone()).is_ok());
-        state.loaded = loaded;
+        state.watchers.retain(Watcher::has_reader);
+        let tell = |watcher: &Watcher| watcher.tell(loaded.clone());
+        let readers = state.watchers.iter().filter_map(tell).collect::<Vec<_>>();
+        let before = core::mem::replace(&mut state.loaded, loaded);
+        drop(state);
+        // a backend and a waker run code of their own
+        drop(before);
+        for reader in readers {
+            reader.wake();
+        }
     }
 
     /// The backend for `op`, and what tells when it left the slot if `op` opens something that has to end then.
-    fn take(&self, op: &PathOp) -> Option<(Arc<dyn MountBackend>, Option<Left>)> {
+    fn take(&self, op: &PathOp) -> Option<(Arc<dyn MountBackend>, Option<Changed>)> {
         let mut state = self.lock();
         let backend = state.loaded.as_ref()?.backend.clone();
         let stays_open = matches!(
@@ -1035,7 +1115,7 @@ impl MountCell {
             PathOp::Open(_) | PathOp::Resume(_) | PathOp::Observe(_)
         );
         // under one lock: no change between the two is missed
-        let left = stays_open.then(|| state.watch());
+        let left = stays_open.then(|| state.watch(None));
         Some((backend, left))
     }
 
@@ -1044,9 +1124,6 @@ impl MountCell {
         self.state.lock().unwrap_or_else(|e| e.into_inner())
     }
 }
-
-/// The changes of a cell since a stream was opened: the first one ends it.
-type Left = UnboundedReceiver<Option<Loaded>>;
 
 impl fmt::Debug for MountCell {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -1090,10 +1167,10 @@ impl MountBackend for MountCell {
 
     fn presence_changes(&self) -> ItemStream<MountPresenceOwned> {
         let mut state = self.lock();
-        let changed = state.watch();
+        let now = state.loaded.clone();
         Box::pin(CellChanges {
-            changed,
-            inner: Some(Inner::Now(state.loaded.clone())),
+            changed: state.watch(Some(now)),
+            inner: None,
         })
     }
 
@@ -1170,7 +1247,7 @@ impl MountBackend for MountCell {
 }
 
 /// `answer`, its items for as long as the backend with the API `api` that gives them is in the cell.
-fn until_left(answer: PathAnswer, api: Option<ApiTag>, left: Option<Left>) -> PathAnswer {
+fn until_left(answer: PathAnswer, api: Option<ApiTag>, left: Option<Changed>) -> PathAnswer {
     let Some(left) = left else {
         return answer;
     };
@@ -1207,8 +1284,9 @@ struct UntilLeft<T> {
     /// `None` once they ended.
     items: Option<ItemStream<T>>,
     api: Option<ApiTag>,
-    /// `None` once the cell is gone: its backend stays then.
-    left: Option<Left>,
+    /// The changes of the cell since the items were asked for: the first one ends them. `None` once the cell is gone: its
+    /// backend stays then.
+    left: Option<Changed>,
     /// The last item, from the API of the backend and that of the one after it.
     last: fn(Option<ApiTag>, Option<ApiTag>) -> Result<T, Error>,
 }
@@ -1217,7 +1295,7 @@ impl<T: 'static> UntilLeft<T> {
     fn of(
         items: ItemStream<T>,
         api: Option<ApiTag>,
-        left: Left,
+        left: Changed,
         last: fn(Option<ApiTag>, Option<ApiTag>) -> Result<T, Error>,
     ) -> ItemStream<T> {
         Box::pin(UntilLeft {
@@ -1238,7 +1316,7 @@ impl<T> futures_core::Stream for UntilLeft<T> {
             return Poll::Ready(None);
         };
         if let Some(left) = this.left.as_mut() {
-            match Pin::new(left).poll_next(cx) {
+            match left.poll_next(cx) {
                 Poll::Ready(Some(next)) => {
                     let now = next.and_then(|loaded| loaded.backend.api_tag());
                     this.items = None;
@@ -1259,9 +1337,9 @@ impl<T> futures_core::Stream for UntilLeft<T> {
 
 /// [MountBackend::presence_changes] of a [MountCell].
 struct CellChanges {
-    /// The cell's load after each change; ends when the cell is dropped.
-    changed: UnboundedReceiver<Option<Loaded>>,
-    /// `None` after the backend's changes ended, until the cell changes.
+    /// The cell's load now and after each change; ends when the cell is dropped.
+    changed: Changed,
+    /// `None` before the first load was read, and after the backend's changes ended until the cell changes.
     inner: Option<Inner>,
 }
 
@@ -1278,7 +1356,7 @@ impl futures_core::Stream for CellChanges {
     fn poll_next(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
         let this = &mut *self;
         loop {
-            match Pin::new(&mut this.changed).poll_next(cx) {
+            match this.changed.poll_next(cx) {
                 Poll::Ready(Some(loaded)) => {
                     this.inner = Some(Inner::Now(loaded));
                     continue;
@@ -1393,6 +1471,8 @@ mod tests {
         }
         // the kept stream's and at most the last dropped one's
         assert!(cell.lock().watchers.len() <= 2);
+        cell.unmount();
+        assert_eq!(cell.lock().watchers.len(), 1);
         drop(kept);
     }
 

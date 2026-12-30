@@ -342,7 +342,7 @@ impl DynResource {
         })
     }
 
-    fn level(&self) -> Result<&ApiLevelOwned, Error> {
+    pub(crate) fn level(&self) -> Result<&ApiLevelOwned, Error> {
         match &self.node {
             Node::Level { trait_idx: None } => Ok(&self.bundle.root),
             Node::Level {
@@ -392,7 +392,7 @@ impl DynResource {
         }
     }
 
-    fn property(&self) -> Result<(&TypeOwned, PropertyAccess), Error> {
+    pub(crate) fn property(&self) -> Result<(&TypeOwned, PropertyAccess), Error> {
         match self.kind()? {
             DynResourceKind::Property { ty, access } => Ok((ty, access)),
             _ => Err(self.not_a("property")),

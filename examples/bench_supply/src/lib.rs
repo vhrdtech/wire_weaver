@@ -502,8 +502,8 @@ where
     let conn = WsConnection::new(IoSocket::new(incoming));
     let mut buffers = Box::new(WsBuffers::<MAX_MESSAGE_LEN>::new());
     // --8<-- [start:serve_holds]
-    let mut ww_server = ws_server(link_config(), &conn, TokioClock::new(), &mut buffers)
-        .with_lifecycle(holds);
+    let mut ww_server =
+        ws_server(link_config(), &conn, TokioClock::new(), &mut buffers).with_lifecycle(holds);
     // --8<-- [end:serve_holds]
     serve!(ww_server, server, stop)
 }

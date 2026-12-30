@@ -2,7 +2,12 @@ use super::*;
 
 fn target() -> TellTarget {
     let level = ww_client_server::resource_path([4, 1]);
-    TellTarget::new(HubLink::Kept(Weak::new()), &level, UNib32(2), "bench".into())
+    TellTarget::new(
+        HubLink::Kept(Weak::new()),
+        &level,
+        UNib32(2),
+        "bench".into(),
+    )
 }
 
 /// A hub from before `Hub::armed` answers that it has no such item: the program goes on, with one warning.

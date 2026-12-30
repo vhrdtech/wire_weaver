@@ -87,6 +87,19 @@ text.
 --8<-- "docs/generated/cli/hub_lend.txt"
 ```
 
+## `armed` and `disarm` { #armed }
+
+`ww hub armed` shows which program has armed which level through the hub, and when it last pinged. `ww hub disarm DEVICE
+ID` stops that program there: the device writes the level's safe values. It asks first; `--yes` answers for a script.
+
+```text title="ww hub armed --help"
+--8<-- "docs/generated/cli/hub_armed.txt"
+```
+
+```text title="ww hub disarm --help"
+--8<-- "docs/generated/cli/hub_disarm.txt"
+```
+
 ## `holds` and `end-hold` { #holds }
 
 `ww hub holds` shows which program holds which level through the hub, and since when. When a person wants a program out,

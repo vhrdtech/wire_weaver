@@ -90,9 +90,7 @@ impl TestProcessEventsAsync for Server {
 
     async fn poll(&mut self, out: &mut impl EventOut, now_ms: u64) {
         let mut buf = [0; 128];
-        let sent = self
-            .poll_properties(out, (), now_ms * 1000, &mut buf)
-            .await;
+        let sent = self.poll_properties(out, (), now_ms * 1000, &mut buf).await;
         sent.expect("room for an update");
     }
 

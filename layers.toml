@@ -200,6 +200,7 @@ pins_dep = { layer = "runtime", no_std = true }
 power_stage_api = { layer = "runtime", no_std = true }
 properties = { layer = "runtime" }
 properties_api = { layer = "runtime" }
+python_arming_api = { layer = "runtime", no_std = true }
 python_module = { layer = "runtime" }
 python_native = { layer = "runtime" }
 quantities = { layer = "runtime" }
@@ -392,6 +393,7 @@ crates = [
     "global_fixture_api",
     "global_paths_api",
     "lifecycle_api",
+    "python_arming_api",
     "skipped_dep_api",
     "skipped_root_api",
     "story_05_two_cables_api",

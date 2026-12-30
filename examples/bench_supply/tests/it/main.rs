@@ -56,7 +56,10 @@ async fn with_device<F: Future<Output = ()>>(path: &str, test: impl FnOnce(Bench
 }
 
 /// [with_device] for a device that serves holds.
-async fn with_holds_device<F: Future<Output = ()>>(path: &str, test: impl FnOnce(BenchSupply) -> F) {
+async fn with_holds_device<F: Future<Output = ()>>(
+    path: &str,
+    test: impl FnOnce(BenchSupply) -> F,
+) {
     let (stop_tx, stop_rx) = oneshot::channel::<()>();
     let incoming = in_process::ws_device(path);
     let serve = bench_supply::simulated_holds(incoming, async {

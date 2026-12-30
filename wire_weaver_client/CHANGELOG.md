@@ -159,6 +159,13 @@
 
 ### Features
 
+- `DynResource::arming` and `prepare_arm`: arm a level of an API known only at run time (SRV-122).
+- `PreparedArm::promise`: arm a level from an immediate mode UI (SRV-122).
+- `declared_safe`: a level's declared safe values, as the bytes the device writes, or why they are not known (SRV-122).
+- Programs connected with `connect_blocking()` or arming a mounted API tell the ww hub too (SRV-122).
+- `arm`, `ping` and `disarm` at a shared time or in a multi request are refused before they are sent (SRV-122).
+- Recorded, traced and logged messages have zeros in place of an arming id; raw frames keep it (SRV-122).
+- `Commander::note_arming`: name a level whose arming calls others send through this connection (SRV-122).
 - `DynResource::mount_slot` and `mounted_root` are public, for a program that keeps its `MountView`; `MountPresenceOwned` is re-exported (TOOL-49).
 - `Commander::prepare_arm`, `PreparedArm`, `Armed`: arm a level through the trait `Arming`, with pings, claim and `disarm` (SRV-122).
 - `ww_arming` is exported: the types a program disarms with and reads (SRV-122).

@@ -324,9 +324,9 @@ async fn end_of(armed: &Armed) -> EndRecord {
         loop {
             // without an answer in time it asks again
             if let Err(Error::ArmingLost(lost)) = armed.alive().await
-                && let ArmingLoss::Ended(end) = lost.why
+                && let ArmingLoss::Ended(end) = lost.why()
             {
-                break end;
+                break *end;
             }
             tokio::task::yield_now().await;
         }

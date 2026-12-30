@@ -8,6 +8,8 @@
 
 ### Features
 
+- `level.arm(who)` arms a level, `Armed` pings and disarms it, `ArmingLost` tells of a loss (SRV-122).
+- `hold()` on a level the device arms raises an error that names `arm(who)` (SRV-122).
 - The resources of an API mounted in a slot are attributes: `dev.hub.lamp.toggle()`; each look follows a reload (TOOL-49).
 - `SlotEmpty`, a `WireWeaverError`, is raised for a slot with nothing mounted (TOOL-49).
 - `repr()` and `describe()` show what is mounted in a slot: `describe()` under `mounted` (TOOL-49).

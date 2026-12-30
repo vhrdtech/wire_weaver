@@ -19,6 +19,11 @@
 
 ### Features
 
+- `Armed::tell` answers `NoSuchLevel` where the hub has the device's API and no `Arming` is there (SRV-122).
+- An `arm` is refused by another program's claim at, above or under the level; pings and disarms pass it (SRV-122).
+- `arm`, `ping` and `disarm` at a shared time or in a multi request are refused at once (SRV-122).
+- A disarmed level stays in the way of claims until the device answered (SRV-122).
+- Captures have zeros in place of the arming id, once the program told the hub of the level (SRV-122).
 - A program that told the hub of a level it arms is disarmed as lost when its connection closes (SRV-122).
 - A program that leaves the hub loses its holds on the device at once (SRV-118).
 - A claim or a lend is refused where another program has a hold; the holder's requests pass any claim (SRV-118).

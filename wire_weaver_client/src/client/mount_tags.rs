@@ -532,3 +532,120 @@ impl Refusal {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned;
+    use ww_si::origins::UnixMicros;
+    use ww_version::{ApiHashOwned, ApiHashPairOwned, FullVersionOwned, VersionOwned};
+
+    fn hash(byte: u8) -> ApiHashPairOwned {
+        let hash = ApiHashOwned {
+            hash: vec![byte; 16],
+        };
+        ApiHashPairOwned {
+            no_docs: hash.clone(),
+            with_docs: hash,
+        }
+    }
+
+    fn up(byte: u8, load: Option<u8>) -> MountPresenceOwned {
+        MountPresenceOwned::Up {
+            api: FullVersionOwned::new("mounted".into(), VersionOwned::new(0, 1, 0)),
+            hash: hash(byte),
+            wire: None,
+            load: load.map(Seq::new),
+        }
+    }
+
+    fn call() -> RequestKindOwned {
+        RequestKindOwned::Call {
+            args: TailBytesOwned(vec![1]),
+        }
+    }
+
+    /// The tags around `kind`, the outermost first.
+    fn tags_of(mut kind: &RequestKindOwned) -> Vec<ApiTag> {
+        let mut tags = vec![];
+        while let RequestKindOwned::Extended { op } = kind
+            && let ExtendedKindOwned::InMount { api, kind: inside } = &**op
+        {
+            tags.push(*api);
+            kind = inside;
+        }
+        tags
+    }
+
+    fn tag(byte: u8) -> ApiTag {
+        ApiTag::of_owned(&hash(byte)).unwrap()
+    }
+
+    #[test]
+    fn the_outermost_slots_tag_is_outside() {
+        let tags = MountTags::default()
+            .inside(&up(1, Some(0)))
+            .inside(&up(2, Some(0)));
+        let wrapped = tags.wrap(call());
+        assert_eq!(tags_of(&wrapped), [tag(1), tag(2)]);
+        assert!(matches!(innermost(&wrapped), RequestKindOwned::Call { .. }));
+        assert!(tags.is_tagged());
+    }
+
+    #[test]
+    fn the_time_stays_around_the_tags() {
+        let at = RequestKindOwned::At {
+            t: UnixMicros::from_raw(7),
+            kind: Box::new(call()),
+        };
+        let wrapped = MountTags::default().inside(&up(1, Some(0))).wrap(at);
+        let RequestKindOwned::At { kind, .. } = &wrapped else {
+            panic!("the time is inside: {wrapped:?}");
+        };
+        assert_eq!(tags_of(kind), [tag(1)]);
+        assert!(matches!(action(&wrapped), RequestKindOwned::Call { .. }));
+        assert!(matches!(innermost(&wrapped), RequestKindOwned::At { .. }));
+    }
+
+    /// Inside a slot that doesn't count its loads nothing more is tagged: it couldn't take the wrapper off. The tags
+    /// of the slots before it stay.
+    #[test]
+    fn a_slot_without_a_count_ends_the_tags() {
+        let old = MountTags::default().inside(&up(1, None));
+        assert!(!old.is_tagged());
+        let inside = old.inside(&up(2, Some(0)));
+        assert!(!inside.is_tagged());
+        assert!(tags_of(&inside.wrap(call())).is_empty());
+
+        let new = MountTags::default().inside(&up(1, Some(0)));
+        let inside = new.inside(&up(2, None)).inside(&up(3, Some(0)));
+        assert_eq!(tags_of(&inside.wrap(call())), [tag(1)]);
+        assert!(!inside.is_tagged());
+    }
+
+    #[test]
+    fn no_more_layers_than_a_slot_opens() {
+        let mut tags = MountTags::default();
+        for _ in 0..=MOUNT_LAYERS_MAX {
+            tags = tags.inside(&up(1, Some(0)));
+        }
+        assert_eq!(tags_of(&tags.wrap(call())).len(), MOUNT_LAYERS_MAX);
+    }
+
+    #[test]
+    fn a_hub_of_this_version_takes_tags_and_an_old_one_doesnt() {
+        let hub = ThroughHub::default();
+        hub.takes_tags().unwrap();
+        hub.set(Some(env!("CARGO_PKG_VERSION").into()), None);
+        hub.takes_tags().unwrap();
+        hub.set(Some("0.1.0".into()), None);
+        assert!(matches!(hub.takes_tags(), Err(Error::Unsupported { .. })));
+
+        let (route, through) = watch::channel(true);
+        hub.set(Some("0.1.0".into()), Some(through));
+        assert!(hub.takes_tags().is_err());
+        // a live move to the device
+        route.send_replace(false);
+        hub.takes_tags().unwrap();
+    }
+}

@@ -12,7 +12,7 @@ use crate::codegen::ty_def::TyPos;
 use crate::codegen::util::{dotted, maybe_quote};
 use proc_macro2::{Ident, TokenStream};
 use quote::{format_ident, quote};
-use ww_self::{ApiBundleOwned, ApiItemKindOwned, ApiItemOwned, ApiLevelOwned};
+use ww_self::{ApiBundleOwned, ApiItemKindOwned, ApiItemOwned, ApiLevelOwned, LifecycleDeclOwned};
 
 /// The property with who has the level.
 const STATE: &str = "state";
@@ -25,32 +25,51 @@ pub(crate) fn is_arming(bundle: &ApiBundleOwned, level: &ApiLevelOwned) -> bool 
             .is_ok_and(|name| name == "ww_arming")
 }
 
-/// A mount of the trait: the names of the items on the way to its level, its item there and the trait's level.
-type Found<'b> = (Vec<String>, &'b ApiItemOwned, &'b ApiLevelOwned);
+/// A mount of the trait.
+struct Found<'b> {
+    /// Of the items on the way to its level
+    names: Vec<String>,
+    /// Its item there
+    item: &'b ApiItemOwned,
+    /// The trait's level
+    level: &'b ApiLevelOwned,
+    /// Its level says for how long a program has it: `hold = ..`
+    is_held: bool,
+}
 
 fn find_all(bundle: &ApiBundleOwned) -> Vec<Found<'_>> {
     let mut found = vec![];
-    collect(bundle, &bundle.root, &mut vec![], &mut found);
+    let root = bundle.root.meta.as_ref();
+    let decl = root.and_then(|meta| meta.lifecycle.as_ref());
+    collect(bundle, (&bundle.root, decl), &mut vec![], &mut found);
     found
 }
 
-/// Every mount of the trait: the names of the items on the way to its level, and its item id there.
-pub(crate) fn mounts(bundle: &ApiBundleOwned) -> impl Iterator<Item = (Vec<String>, u32)> {
+/// The mounts of the trait a server leaves out: the names of the items on the way to its level, and its item id there.
+///
+/// Without armed levels (`holds = false`) that is every one. With them it is an `#[optional]` one in a level that
+/// doesn't say for how long a program has it: a trait of a library offers the arming, and each API decides.
+pub(crate) fn left_out(
+    bundle: &ApiBundleOwned,
+    holds: bool,
+) -> impl Iterator<Item = (Vec<String>, u32)> {
     let found = find_all(bundle).into_iter();
-    found.map(|(names, item, _)| (names, item.id.0))
+    found
+        .filter(move |found| !holds || (found.item.optional.is_some() && !found.is_held))
+        .map(|found| (found.names, found.item.id.0))
 }
 
 /// The dotted path of each mount.
 pub(crate) fn mount_paths(bundle: &ApiBundleOwned) -> Vec<String> {
     let found = find_all(bundle).into_iter();
     found
-        .map(|(names, item, _)| dotted(&names, &item.ident))
+        .map(|found| dotted(&found.names, &found.item.ident))
         .collect()
 }
 
 fn collect<'b>(
     bundle: &'b ApiBundleOwned,
-    level: &'b ApiLevelOwned,
+    (level, decl): (&'b ApiLevelOwned, Option<&LifecycleDeclOwned>),
     path: &mut Vec<String>,
     found: &mut Vec<Found<'b>>,
 ) {
@@ -62,10 +81,15 @@ fn collect<'b>(
             continue;
         };
         if is_arming(bundle, child) {
-            found.push((path.clone(), item, child));
+            found.push(Found {
+                names: path.clone(),
+                item,
+                level: child,
+                is_held: decl.is_some_and(|decl| decl.none.is_none() && decl.hold.is_some()),
+            });
         }
         path.push(item.ident.clone());
-        collect(bundle, child, path, found);
+        collect(bundle, (child, item.lifecycle(bundle)), path, found);
         path.pop();
     }
 }
@@ -274,9 +298,10 @@ pub(crate) fn has_observed_state(
     bundle: &ApiBundleOwned,
     observable: &std::collections::BTreeSet<String>,
 ) -> bool {
-    find_all(bundle).iter().any(|(names, item, _)| {
-        let prefix: String = names.iter().map(|name| format!("{name}_")).collect();
-        observable.contains(&format!("{prefix}{}_{STATE}", item.ident))
+    find_all(bundle).iter().any(|found| {
+        let names = found.names.iter();
+        let prefix: String = names.map(|name| format!("{name}_")).collect();
+        observable.contains(&format!("{prefix}{}_{STATE}", found.item.ident))
     })
 }
 
@@ -285,7 +310,7 @@ fn arming_trait(
     api_bundle: &CodegenBundle,
     cx: &ApiServerCGContext<'_>,
 ) -> Option<(u32, TokenStream)> {
-    let (_, _, level) = find_all(api_bundle).into_iter().next()?;
+    let level = find_all(api_bundle).into_iter().next()?.level;
     let state = level.items.iter().find(|item| item.ident == STATE)?;
     let ApiItemKindOwned::Property { ty, .. } = &state.kind else {
         return None;

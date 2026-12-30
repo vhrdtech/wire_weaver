@@ -218,7 +218,7 @@ impl Lifecycle {
         if effects.contains(Effects::RESET) {
             gate.extend(quote! {
                 if self.lifecycle_gate().any_held() {
-                    let refusal = ww_client_server::hold::HoldRefusal::InUse { by: "a hold" };
+                    let refusal = ww_client_server::terms::HoldRefusal::InUse { by: "a hold" };
                     return ww_hold_refused(wr, d, WwClosed::Hold(refusal));
                 }
             });
@@ -336,7 +336,7 @@ impl Lifecycle {
             /// Why a request that changes something may not run.
             #[allow(dead_code)]
             enum WwClosed {
-                Hold(ww_client_server::hold::HoldRefusal<'static>),
+                Hold(ww_client_server::terms::HoldRefusal<'static>),
                 /// The element is past the places: nothing would bring it to its safe state.
                 NoPlace(u32),
             }
@@ -351,7 +351,7 @@ impl Lifecycle {
                 element: u32,
                 required: bool,
             ) -> Option<WwClosed> {
-                use ww_client_server::hold::HoldRefusal;
+                use ww_client_server::terms::HoldRefusal;
                 if element >= u32::from(elements) {
                     return Some(WwClosed::NoPlace(element));
                 }
@@ -1468,6 +1468,26 @@ mod tests {
         let motor = format!("{ARMED} ww_impl!(again: ww_arming::Arming);");
         let code = arming_code("arming_twice", &held, &motor);
         refused(&code, &["`motor.again`", "is a second"]);
+    }
+
+    /// A trait of a library offers the arming, and each API that mounts it decides.
+    #[test]
+    fn an_optional_arming_is_left_out_where_no_program_can_have_the_level() {
+        let motor = "#[optional] ww_impl!(arming: ww_arming::Arming); property!(rw on: bool);";
+        let none = "#[lifecycle(none = \"drives nothing\")] ww_impl!(motor: Motor);";
+        for (name, root) in [("plain", "ww_impl!(motor: Motor);"), ("none", none)] {
+            let left_out = arming_code(&format!("arming_optional_{name}"), root, motor);
+            assert!(left_out.contains("fn process_request_from"), "{left_out}");
+            for absent in ["compile_error", "static ARMING", "arming_state", "PLACES"] {
+                assert!(!left_out.contains(absent), "{absent}: {left_out}");
+            }
+        }
+        // the same trait, once with a time and once without
+        let root = format!("{HELD} ww_impl!(motor: Motor); ww_impl!(idle: Motor);");
+        let one = arming_code("arming_optional_one", &root, motor);
+        assert!(one.contains("static ARMING"), "{one}");
+        assert!(one.contains("get_motor_arming_state"), "{one}");
+        assert!(!one.contains("idle_arming_state"), "{one}");
     }
 
     /// Two programs would drive the same outputs.

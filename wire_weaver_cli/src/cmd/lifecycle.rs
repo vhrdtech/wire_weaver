@@ -4,6 +4,7 @@
 
 use crate::cmd::guard::Guard;
 use crate::registry::{BoxFuture, CommandDef, Connection, DeviceUse, GlobalFlags, Ran, Run};
+use crate::slot::explain_changed;
 use crate::untrusted::escape;
 use crate::util::display_path;
 use crate::value_fmt::fmt_value;
@@ -1226,7 +1227,8 @@ fn run(run: Run<'_>) -> BoxFuture<'_, Result<Ran>> {
                     &mut |question| confirmed(yes, question, terminal()),
                     &mut |line| eprintln!("{line}"),
                 )
-                .await;
+                .await
+                .map_err(|e| explain_changed(e, Some(&client)));
                 let disconnected = client.disconnect().asynch().await;
                 let report = report?;
                 disconnected?;

@@ -18,6 +18,7 @@
 
 ### Features
 
+- A command whose mount slot got another module meanwhile says so in one line, and that nothing ran (SRV-129).
 - `ww arm LEVEL -- PROGRAM` runs a program with a level armed, and disarms the level when it exits (SRV-122).
 - `ww lifecycle show` and `test` work on levels that programs arm, and say what a device doesn't show (SRV-122).
 - `ww lifecycle test` prints "not checked" for a declared value it can't work out, and never passes then (SRV-122).

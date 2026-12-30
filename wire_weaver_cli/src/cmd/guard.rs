@@ -4,6 +4,7 @@
 use crate::cmd::hold::{holder, run_program};
 use crate::cmd::lifecycle::{connect, device_and_level};
 use crate::registry::{Ran, Run};
+use crate::slot::explain_changed;
 use crate::util::display_path;
 use anyhow::{Context, Result, anyhow, bail};
 use console::style;
@@ -177,15 +178,17 @@ pub(crate) async fn run(run: &Run<'_>, order: Order<'_>) -> Result<Ran> {
     let level = &walked.resource;
     let who = holder(program.first().map(String::as_str).unwrap_or_default());
     let guard = if command == "arm" {
-        crate::cmd::arm::take(level, &cmd, who, time).await?
+        crate::cmd::arm::take(level, &cmd, who, time).await
     } else if level.can_arm() {
         bail!(
             "'{0}' is armed, not held, on this device: use `ww arm {0} -- ..`",
             display_path(path)
         );
     } else {
-        Guard::Held(crate::cmd::hold::take(level, &cmd, who, time).await?)
+        let hold = crate::cmd::hold::take(level, &cmd, who, time).await;
+        hold.map(Guard::Held)
     };
+    let guard = guard.map_err(|e| explain_changed(e, Some(&device)))?;
     let prefix = style(format!("ww {command}")).bold();
     let warning = style("warning:").yellow();
     let has = match &guard {

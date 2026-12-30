@@ -14,6 +14,7 @@ pub mod complete;
 mod locked;
 pub mod plugin;
 pub mod registry;
+pub mod slot;
 pub mod util;
 mod value_fmt;
 

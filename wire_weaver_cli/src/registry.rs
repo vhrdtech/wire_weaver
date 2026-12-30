@@ -299,7 +299,8 @@ pub async fn forward(
         program: run.program,
         device_use,
     };
-    let ran = (def.run)(forwarded).await?;
+    let ran = (def.run)(forwarded).await;
+    let ran = ran.map_err(|e| crate::slot::explain_changed(e, device.as_ref()))?;
     if ran.disconnect
         && let Some(device) = device
     {
@@ -497,6 +498,7 @@ pub(crate) async fn run() -> Result<()> {
             device_use,
         };
         let ran = (def.run)(run).await;
+        let ran = ran.map_err(|e| crate::slot::explain_changed(e, device.as_ref()));
         let disconnected = match (&ran, device) {
             (Ok(ran), Some(device)) if ran.disconnect => device.disconnect().asynch().await,
             _ => Ok(()),

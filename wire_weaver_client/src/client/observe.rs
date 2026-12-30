@@ -787,8 +787,8 @@ impl Level {
             route,
             request: Some((
                 Command::SendMessage {
+                    done_tx: Some((self.mount.watch(done_tx, &bytes), timeout)),
                     bytes,
-                    done_tx: Some((self.mount.watch(done_tx), timeout)),
                     trace: None,
                 },
                 done_rx,

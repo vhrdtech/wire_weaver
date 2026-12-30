@@ -13,11 +13,14 @@ use crate::event_loop::rx_dispatcher::ResponseSender;
 use crate::locked::{Locked, RwLocked};
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
 use tokio::sync::{Notify, watch};
-use wire_weaver::shrink_wrap::UNib32;
+use wire_weaver::shrink_wrap::{DeserializeShrinkWrap, UNib32};
 use wire_weaver::ww_api::mount::{LoadCount, MountPresenceOwned};
 use ww_client_server::extended::ExtendedKindOwned;
 use ww_client_server::mount::{ApiTag, MOUNT_LAYERS_MAX};
-use ww_client_server::{ErrorKindOwned, PathKindOwned, RequestKindOwned, ResourceIndex};
+use ww_client_server::{
+    ErrorKindOwned, PathKind, PathKindOwned, Request, RequestKindOwned, ResourceIndex,
+};
+use ww_self::{ApiBundleOwned, ApiItemKindOwned};
 
 /// Staged values a view remembers by name; the ones past it are named together.
 const STAGED_MAX: usize = 256;
@@ -114,6 +117,24 @@ fn action(kind: &RequestKindOwned) -> &RequestKindOwned {
     match kind {
         RequestKindOwned::At { kind, .. } => innermost(kind),
         kind => innermost(kind),
+    }
+}
+
+/// How many ids of `path`, a path in `api`, lead to the level of the first mount slot whose mounted API it goes into;
+/// `None` for a path that stays in `api`, or that `api` doesn't have.
+fn slot_on_way(api: &ApiBundleOwned, path: &[ResourceIndex]) -> Option<usize> {
+    let mut level = &api.root;
+    let mut at = 0;
+    loop {
+        let id = path.get(at)?.get().0;
+        let item = level.items.iter().find(|item| item.id.0 == id)?;
+        // an array's id, then the element's index
+        at += if item.is_array() { 2 } else { 1 };
+        if matches!(item.kind, ApiItemKindOwned::Mount { .. }) {
+            let is_inside = path.get(at)?.get().0 == ww_self::mount::API;
+            return is_inside.then_some(at);
+        }
+        level = item.get_as_level(api).ok()?;
     }
 }
 
@@ -403,9 +424,30 @@ impl ViewState {
 }
 
 /// What the requests of a handle and its clones are built for: the tags they carry, and the view to tell when the slot
-/// refuses one. Empty for the device's own API.
-#[derive(Clone, Debug, Default)]
-pub struct MountBinding(Option<Arc<Bound>>);
+/// refuses one.
+#[derive(Clone, Default)]
+pub struct MountBinding(BuiltFor);
+
+#[derive(Clone, Default)]
+enum BuiltFor {
+    /// No tags, and nothing known of the API.
+    #[default]
+    Unknown,
+    /// The device's own API: no tags. Its facts name a slot that a request goes into without a view of it.
+    Device(FactsCell),
+    View(Arc<Bound>),
+}
+
+impl std::fmt::Debug for MountBinding {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut tuple = f.debug_tuple("MountBinding");
+        match &self.0 {
+            BuiltFor::Unknown => tuple.finish(),
+            BuiltFor::Device(_) => tuple.field(&"device").finish(),
+            BuiltFor::View(bound) => tuple.field(bound).finish(),
+        }
+    }
+}
 
 #[derive(Debug)]
 struct Bound {
@@ -416,14 +458,26 @@ struct Bound {
 
 impl MountBinding {
     pub(crate) fn new(view: Arc<ViewState>, tags: MountTags) -> Self {
-        MountBinding(Some(Arc::new(Bound {
+        MountBinding(BuiltFor::View(Arc::new(Bound {
             view,
             tags: RwLock::new(tags),
         })))
     }
 
-    pub(crate) fn tags(&self) -> MountTags {
+    /// For requests to the device's own API, whose `facts` these are.
+    pub(crate) fn of_device(facts: FactsCell) -> Self {
+        MountBinding(BuiltFor::Device(facts))
+    }
+
+    fn bound(&self) -> Option<&Arc<Bound>> {
         match &self.0 {
+            BuiltFor::View(bound) => Some(bound),
+            BuiltFor::Unknown | BuiltFor::Device(_) => None,
+        }
+    }
+
+    pub(crate) fn tags(&self) -> MountTags {
+        match self.bound() {
             Some(bound) => bound.tags.read_locked().clone(),
             None => MountTags::default(),
         }
@@ -436,12 +490,12 @@ impl MountBinding {
 
     /// Whether both are of one view.
     pub(crate) fn is_of_view(&self, other: &MountBinding) -> bool {
-        matches!((&self.0, &other.0), (Some(a), Some(b)) if Arc::ptr_eq(&a.view, &b.view))
+        matches!((self.bound(), other.bound()), (Some(a), Some(b)) if Arc::ptr_eq(&a.view, &b.view))
     }
 
     /// The handle's resource holds in the API `now` is for: its requests are for that one from now on.
     pub(crate) fn move_to(&self, now: &MountBinding) {
-        if let Some(bound) = &self.0 {
+        if let Some(bound) = self.bound() {
             let tags = now.tags();
             *bound.tags.write_locked() = tags;
         }
@@ -450,7 +504,7 @@ impl MountBinding {
     /// Refuses what the slot would: a request built for another API than the view knows now, and any after the slot
     /// refused one, until the view learned.
     pub(crate) fn check(&self) -> Result<(), Error> {
-        let Some(bound) = &self.0 else {
+        let Some(bound) = self.bound() else {
             return Ok(());
         };
         bound.view.outer.check()?;
@@ -464,7 +518,7 @@ impl MountBinding {
 
     /// The error for a request of this handle that is refused before it is built.
     pub(crate) fn changed(&self) -> Error {
-        match &self.0 {
+        match self.bound() {
             Some(bound) => bound.view.changed(&self.tags()),
             None => Error::MountChanged {
                 slot: vec![],
@@ -480,7 +534,7 @@ impl MountBinding {
         kind: RequestKindOwned,
     ) -> Result<RequestKindOwned, Error> {
         self.check()?;
-        if let (Some(bound), PathKindOwned::Absolute { path }) = (&self.0, path_kind) {
+        if let (Some(bound), PathKindOwned::Absolute { path }) = (self.bound(), path_kind) {
             bound.view.note_staged(path, &kind)?;
         }
         Ok(self.wrap(kind))
@@ -489,7 +543,7 @@ impl MountBinding {
     /// `kind` with the tags around it, whatever the view knows by now: for what the event loop writes (an
     /// acknowledgement, a close), which the slot refuses once it is late.
     pub(crate) fn wrap(&self, kind: RequestKindOwned) -> RequestKindOwned {
-        match &self.0 {
+        match self.bound() {
             Some(bound) => bound.tags.read_locked().wrap(kind),
             None => kind,
         }
@@ -498,41 +552,77 @@ impl MountBinding {
     /// The API the slot is in, for an `Introspect` of the slot's `api`: it goes without the slot's own tag, as it is
     /// how a client learns an API it doesn't know.
     pub(crate) fn outer(&self) -> MountBinding {
-        match &self.0 {
+        match self.bound() {
             Some(bound) => bound.view.outer().clone(),
             None => MountBinding::default(),
         }
     }
 
-    /// `done_tx` for a request built with these tags: a refusal by the slot becomes [Error::MountChanged], and the
-    /// view learns again.
-    pub(crate) fn watch(&self, done_tx: impl Into<ResponseSender>) -> ResponseSender {
+    /// `done_tx` for `request`, built with these tags: a refusal by the slot becomes [Error::MountChanged], and the
+    /// view learns again. One by a slot further in, whose API the request doesn't name, becomes
+    /// [Error::NeedsMountView]. Which slot refused isn't in the answer, so the path tells: without the introspection
+    /// data of the API it is taken as the view's own.
+    pub(crate) fn watch(
+        &self,
+        done_tx: impl Into<ResponseSender>,
+        request: &[u8],
+    ) -> ResponseSender {
         let done_tx = done_tx.into();
-        match &self.0 {
-            Some(bound) => done_tx.watched_by(Refusal {
-                view: bound.view.clone(),
-                tags: self.tags(),
-            }),
-            None => done_tx,
+        let view = self.bound().map(|bound| (bound.view.clone(), self.tags()));
+        let inner = self.inner_slot(request);
+        if view.is_none() && inner.is_none() {
+            return done_tx;
         }
+        done_tx.watched_by(Refusal { view, inner })
+    }
+
+    /// Path of the slot that `request` goes into past the API these tags are for, as the device names it.
+    fn inner_slot(&self, request: &[u8]) -> Option<Vec<u32>> {
+        let (facts, root, client) = match &self.0 {
+            BuiltFor::Unknown => return None,
+            BuiltFor::Device(facts) => (facts.read_locked().clone(), &[][..], None),
+            BuiltFor::View(bound) => {
+                let view = &bound.view;
+                (view.live(), &*view.api, view.client.get())
+            }
+        };
+        let api = facts.device_introspect.as_ref().or(client)?;
+        let request = Request::from_ww_bytes(request).ok()?;
+        let PathKind::Absolute { path } = &request.path_kind else {
+            return None;
+        };
+        let path: Vec<ResourceIndex> = path.iter().collect::<Result<_, _>>().ok()?;
+        let below = path.strip_prefix(root)?;
+        let len = root.len() + slot_on_way(&api.api_bundle, below)?;
+        Some(path[..len].iter().map(|id| id.get().0).collect())
     }
 }
 
-/// The view a request belongs to and the tags it went out with.
+/// What a refusal of a request for its API means.
 #[derive(Debug)]
 pub(crate) struct Refusal {
-    view: Arc<ViewState>,
-    tags: MountTags,
+    /// The view the request belongs to and the tags it went out with
+    view: Option<(Arc<ViewState>, MountTags)>,
+    /// The slot it goes into without its tag. That one refuses it whatever is mounted there, if it counts its loads:
+    /// the API doesn't say whether it does, so the request is sent
+    inner: Option<Vec<u32>>,
 }
 
 impl Refusal {
-    /// `answer` as the program gets it. The request is never sent again: it was built for an API that is gone.
+    /// `answer` as the program gets it. The request is never sent again: it was built for an API that is gone, or
+    /// for none.
     pub(crate) fn read(self, answer: Result<Vec<u8>, Error>) -> Result<Vec<u8>, Error> {
-        match answer {
-            Err(Error::RemoteError(e)) if matches!(e.kind, ErrorKindOwned::MountChanged) => {
-                Err(self.view.on_refused(&self.tags))
+        match (answer, self.inner, self.view) {
+            (Err(Error::RemoteError(e)), inner, view)
+                if matches!(e.kind, ErrorKindOwned::MountChanged) =>
+            {
+                Err(match (inner, view) {
+                    (Some(slot), _) => Error::NeedsMountView { slot },
+                    (None, Some((view, tags))) => view.on_refused(&tags),
+                    (None, None) => Error::RemoteError(e),
+                })
             }
-            answer => answer,
+            (answer, ..) => answer,
         }
     }
 }

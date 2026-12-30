@@ -3,7 +3,7 @@
 ### Breaking
 
 - `adopt::LinkResidualOwned` has a field `streams_in_slots`: set it to `vec![]` where you build one (SRV-129).
-- `Error` has the variants `MountChanged` and `StagedLost`: add them where you match every variant (SRV-129).
+- `Error` has the variants `MountChanged`, `NeedsMountView` and `StagedLost`: add them where you match every variant (SRV-129).
 - `internal::Command::Forward` has a `check`, asked when the request goes out: add `check: None` (SRV-118).
 - The tag of `internal::Command::Forward` is a `ForwardTag`: `Some(n)` is `Answered(n)`, a request without an answer `Unanswered(n)` (SRV-118).
 - `BusTime::is_leader` and `leader` were `is_master` and `master` (STD-51).
@@ -51,6 +51,7 @@
 ### Added
 
 - Requests of a mount view name the API they were built for; after a module change they fail with `Error::MountChanged` (SRV-129).
+- A raw path into a slot that needs a view fails with `Error::NeedsMountView`, naming that slot (SRV-129).
 - A commit in a mount view fails with `Error::StagedLost`, naming the values, when a reload lost some (SRV-129).
 - A resource found by `DynResource::walk_mounted` fails with `Error::MountChanged` once another API is mounted: walk again (SRV-129).
 - A mount view through a `ww` hub older than its slot's API tags is refused with the way out (SRV-129).

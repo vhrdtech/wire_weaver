@@ -829,8 +829,46 @@ fn a_jump_of_the_clock_after_the_block_skips_no_slot() {
 }
 
 #[test]
+fn a_node_that_starts_keeps_its_values_until_it_has_the_time() {
+    let rig = Rig::new();
+    let mut out = [0; 8];
+    let mut is_sent = |now| {
+        rig.kept.set(0x0606, at(now));
+        matches!(
+            rig.schedule.ordinary(1, at(now), &mut out),
+            Ordinary::Message(..)
+        )
+    };
+    let max = u64::from(JOIN_MAX.get());
+    assert!(!is_sent(50));
+    assert!(rig.schedule.is_joining(at(50 + max - 1)));
+    assert!(!is_sent(50 + max - 1));
+    // no leader gives the time
+    assert!(is_sent(50 + max));
+    assert!(!rig.schedule.is_joining(at(50 + max)));
+}
+
+#[test]
+fn a_node_that_had_the_time_keeps_no_value() {
+    let mut rig = Rig::new();
+    assert!(rig.schedule.is_joining(at(0)));
+    rig.steer(0, 0);
+    rig.run(2 * EVERY - 10, 0);
+    assert_eq!(rig.schedule.sending(), Sending::Slots);
+    assert!(!rig.schedule.is_joining(at(2 * EVERY)));
+}
+
+#[test]
+fn a_node_that_can_have_no_slots_keeps_no_value() {
+    let rig = Rig::new();
+    rig.schedule.set_node(None, false);
+    assert!(!rig.schedule.is_joining(at(0)));
+}
+
+#[test]
 fn without_a_clock_the_values_are_ordinary_messages() {
     let mut rig = Rig::new();
+    rig.schedule.end_joining();
     rig.angle.set(0x0505, at(2 * EVERY));
     rig.kept.set(0x0606, at(0));
     assert_eq!(rig.run(2 * EVERY + 10, 0), []);
@@ -1089,6 +1127,7 @@ fn frame_of(message: &[u8], priority: Priority) -> (u32, Vec<u8>) {
 #[test]
 fn the_slots_begin_without_an_older_value_that_waits() {
     let mut rig = Rig::with_time();
+    rig.schedule.end_joining();
     rig.run(10, 0);
     rig.angle.set(0x0101, at(0));
     rig.kept.set(0x0202, at(0));
@@ -1178,6 +1217,7 @@ fn a_value_older_than_a_period_is_not_sent() {
         (slot + 100, &[1, 2]),
     ] {
         let mut rig = Rig::with_time();
+        rig.schedule.end_joining();
         rig.angle.set(0x0101, at(measured));
         rig.kept.set(0x0202, at(0));
         assert_eq!(slots(rig.run(2 * EVERY - 10, late)), sent, "{measured}");
@@ -1187,6 +1227,7 @@ fn a_value_older_than_a_period_is_not_sent() {
     let mut out = [0; 8];
     for (now, is_sent) in [(100 + EVERY, true), (101 + EVERY, false)] {
         let rig = Rig::new();
+        rig.schedule.end_joining();
         rig.angle.set(0x0101, at(100));
         let message = rig.schedule.ordinary(0, at(now), &mut out);
         assert_eq!(matches!(message, Ordinary::Message(..)), is_sent, "{now}");

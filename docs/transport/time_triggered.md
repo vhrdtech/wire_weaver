@@ -208,6 +208,13 @@ ordinary messages, once in each period. `Schedule::sending` tells which of the t
   `Schedule::set_bus`, at the start and after each change of the bit rate;
 * the node has no node id, or more slots than its `Schedule` has room for.
 
+A node that just started keeps these values back until it has the bus's time, for 1 s at most. It doesn't know the blocks
+before that, and its messages would delay the slots of others and fill their controllers. A firmware that sends much by
+itself asks `Schedule::is_joining` and waits too. Stops, heartbeats, the time sync and answers go out at once. When the time
+is lost later, for example with the time leader, no value is kept back.
+
+Without a time leader, the nodes stay in their slots by their own clocks for up to 10 s. A standby takes over within 3.3 s.
+
 The clock's bound also covers a change of the time leader. When the new leader has another time, all nodes leave their
 slots until they have followed it. A leader that restarts among running nodes also waits for them before it uses its slots.
 

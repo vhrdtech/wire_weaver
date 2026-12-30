@@ -48,6 +48,9 @@
 //! needs it. Otherwise the server publishes the same values as ordinary messages, once in each period.
 //! [Schedule::sending] tells which of the two it is, and why. It changes at the start of a cycle.
 //!
+//! A node that just started doesn't publish them before it has the bus's time, for [JOIN_MAX] at most: it would send into
+//! the blocks of the others. [Schedule::is_joining] tells firmware to wait with messages of its own.
+//!
 //! No receiver gets an older value of a property after a newer one. An ordinary message with a value that still waits
 //! when the slots begin is dropped, as the slot has the newest one. While the server is handing such a message to the
 //! driver, the slots wait for a later cycle, and those before it in the driver are dropped to make room for it.
@@ -95,6 +98,7 @@ use critical_section::Mutex;
 use ww_chorus::schedule::{CLOCK_LIMIT, GroupIndex, Micros, ScheduleTable, ScheduledItem, message};
 use ww_chorus::time::{Divisor, Reading};
 use ww_chorus::ww_chorus_api::{BusBitRates, GroupId};
+use ww_client_server::ww_si::exact_units::fixed;
 use ww_client_server::ww_si::{Count, units};
 use ww_framer::can::CanHeadBits;
 use ww_framer::traits::MessageKind;
@@ -268,6 +272,21 @@ impl Facts {
     }
 }
 
+/// How long a node that starts keeps its values back while it doesn't have the time of the bus, see
+/// [Schedule::is_joining]. A sync comes every 250 ms by default. On a bus without a time leader the values then go out as
+/// ordinary messages.
+pub const JOIN_MAX: Micros<u32> = fixed!(1 s);
+
+/// A node that starts waits for the time of the bus.
+#[derive(Copy, Clone)]
+enum Joining {
+    /// It had no node id yet
+    NoId,
+    Until(Instant),
+    /// It sent in its slots, or waited for [JOIN_MAX]
+    Over,
+}
+
 struct State<const OWN: usize, K: SlotCounting> {
     /// The first `len`, by their start
     own: [Option<Own<K::Slot>>; OWN],
@@ -278,8 +297,32 @@ struct State<const OWN: usize, K: SlotCounting> {
     /// `own` changed in this cycle: it counts from the next one on, so that no value goes out twice in a cycle
     is_own_new: bool,
     ordinary: OrdinaryState,
+    joining: Joining,
     stats: SlotStats,
     counting: K,
+}
+
+impl<const OWN: usize, K: SlotCounting> State<OWN, K> {
+    /// See [Schedule::is_joining].
+    fn is_joining(&mut self, now: Instant, table: &ScheduleTable<'_>) -> bool {
+        // no time brings such a node into its slots
+        if self.facts.cause(table).is_some() {
+            return false;
+        }
+        let until = match self.joining {
+            Joining::Over => return false,
+            Joining::Until(until) => until,
+            Joining::NoId => {
+                let until = now + Duration::from_micros(JOIN_MAX.get().into());
+                self.joining = Joining::Until(until);
+                until
+            }
+        };
+        if now >= until {
+            self.joining = Joining::Over;
+        }
+        now < until
+    }
 }
 
 /// What became of the values in ordinary messages.
@@ -398,6 +441,7 @@ impl<const OWN: usize, K: SlotCounting> Schedule<OWN, K> {
                     is_over: false,
                     from: Instant::from_micros(0),
                 },
+                joining: Joining::NoId,
                 stats: SlotStats::NEW,
                 counting: K::NEW,
             })),
@@ -418,6 +462,22 @@ impl<const OWN: usize, K: SlotCounting> Schedule<OWN, K> {
     pub fn sending(&self) -> Sending {
         self.with(|state| state.sending)
             .unwrap_or(Sending::Ordinary(Cause::Waiting))
+    }
+
+    /// Whether the node just started and still waits for the time of the bus, for [JOIN_MAX] at most. It doesn't know the
+    /// blocks of the schedule then, so what it sends delays the slots of the others and fills their controllers while they
+    /// send. `now` is the server's clock.
+    ///
+    /// The server keeps the values of the schedule back meanwhile. Firmware that sends much by itself does the same, with
+    /// all that can wait. A stop never waits.
+    pub fn is_joining(&self, now: Instant) -> bool {
+        self.with(|state| state.is_joining(now, self.table))
+            .unwrap_or_default()
+    }
+
+    #[cfg(test)]
+    fn end_joining(&self) {
+        self.with(|state| state.joining = Joining::Over);
     }
 
     /// What became of the slots so far.
@@ -573,6 +633,9 @@ impl<const OWN: usize, K: SlotCounting> Schedule<OWN, K> {
             if is_over || state.facts.source.is_none() || now < state.ordinary.from {
                 return None;
             }
+            if state.is_joining(now, self.table) {
+                return None;
+            }
             let own = state.own.get_mut(n)?.as_mut()?;
             let message = self.read(own, now, Micros::new(0), out);
             if let Some(message) = &message {
@@ -684,6 +747,9 @@ impl<const OWN: usize, K: SlotCounting> Schedule<OWN, K> {
             };
             state.ordinary.is_over = sending == Sending::Ordinary(Cause::Waiting);
             state.is_own_new = false;
+            if sending == Sending::Slots {
+                state.joining = Joining::Over;
+            }
             let before = core::mem::replace(&mut state.sending, sending);
             state.cycle_start = start;
             (sending, before != sending)

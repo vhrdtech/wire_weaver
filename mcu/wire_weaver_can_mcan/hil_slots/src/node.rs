@@ -200,7 +200,8 @@ pub async fn serve(parts: Parts<impl CanTx, impl CanRx>, own: CanNodeId, run: u3
     let mut board = JointBoard::new();
     let mut load = Load::new(run, buses);
     loop {
-        let is_loaded = load::IS_ON.load(core::sync::atomic::Ordering::Relaxed);
+        let is_loaded = load::IS_ON.load(core::sync::atomic::Ordering::Relaxed)
+            && !SCHEDULE.is_joining(EmbassyClock.now());
         for _ in 0..RECEIVED_MAX {
             let mut until = EmbassyClock.now();
             if !is_loaded {

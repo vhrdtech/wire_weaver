@@ -4,6 +4,7 @@
 
 ### Fixes
 
+- A node that starts keeps its scheduled values back until it has the bus's time, 1 s at most: `Schedule::is_joining` (TR-51).
 - The interrupt of a `Schedule` reads every waiting received frame, also after its counts: controllers with room for 3 lose fewer (TR-51).
 - `RedundantCan` keeps the order when frames reach two buses' queues while it looks at them; it dropped one as late (TR-49).
 - `RedundantCan` passes the older frame first when two buses bring different ones: a split message stays in one piece (TR-49).

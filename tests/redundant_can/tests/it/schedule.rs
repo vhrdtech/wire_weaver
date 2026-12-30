@@ -35,8 +35,8 @@ use ww_device::can::hold::{CanStop, SLOT_PRIORITY, TxFrame};
 use ww_device::can::mutex::NoopRawMutex;
 use ww_device::can::redundant::{BusHealth, CopyWindow, Own, RedundantCan, RedundantTx, Slots};
 use ww_device::can::schedule::{
-    Cause, EachSlot, FrameFormat, Schedule, Sending, Slot, SlotClock, SlotStart, SlotTimer,
-    SlotValue,
+    Cause, EachSlot, FrameFormat, JOIN_MAX, Schedule, Sending, Slot, SlotClock, SlotStart,
+    SlotTimer, SlotValue,
 };
 use ww_device::can::{CanQueue, CanRx, CanRxFrame, CanSink, CanSource, CanTx, TxStamp};
 use ww_device::chorus::BusSyncs;
@@ -1282,13 +1282,10 @@ async fn a_node_that_starts_late_disturbs_no_slot(buses: usize) {
             assert!(is_each, "{slots} of {wanted} of node {}", board.id);
             assert_eq!(ordinary, 0, "of node {}", board.id);
         }
-        // ordinary messages until it has the time, then slots only
-        let own = seen.iter().filter(|seen| seen.is_angle && seen.from == 5);
-        let mut own = own.skip_while(|seen| !seen.is_slot());
-        assert!(own.all(|seen| seen.is_slot()));
+        // nothing until it has the time, then slots only
         let (slots, ordinary) = count(&seen, 5);
         assert!(slots > 40, "{slots}");
-        assert!(ordinary > 20, "{ordinary}");
+        assert_eq!(ordinary, 0);
     })
     .await;
 }
@@ -1510,6 +1507,10 @@ async fn nodes_without_an_async_runtime_send_in_their_slots() {
         let blind = board(5, 45_000, false);
         rig.bus.sleep(ms(50)).await;
         assert_eq!(blind.schedule.sending(), Sending::Ordinary(Cause::NoClock));
+        let joining = u64::from(JOIN_MAX.get()) / 1_000;
+        let seen = rig.watch(ms(joining - 100)).await;
+        assert_eq!(count(&seen, 5), (0, 0), "it waits for the time");
+        rig.bus.sleep(ms(100)).await;
         let seen = rig.watch(ms(1_000)).await;
         let (slots, ordinary) = count(&seen, 5);
         assert_eq!(slots, 0);

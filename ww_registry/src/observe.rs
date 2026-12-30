@@ -50,9 +50,9 @@ const BATCH_LEN_MIN: usize = HEAD_LEN_MAX + 16;
 /// Bytes around the value of an update, at most.
 const UPDATE_HEAD_LEN_MAX: usize = 20;
 
-/// The shortest and the longest time between two updates of a property, in microseconds.
-const PERIOD_MIN: u32 = 1_000;
-const PERIOD_MAX: u32 = 3_600_000_000;
+/// The shortest and the longest time between two updates of a property.
+const PERIOD_MIN: Micros<u32> = Micros::new(1_000);
+const PERIOD_MAX: Micros<u32> = Micros::new(3_600_000_000);
 
 /// Bytes per second for updates: without a wish of the client, and at most.
 const BUDGET_DEFAULT: u32 = 5_000;
@@ -429,7 +429,7 @@ impl Watches {
             live_from: UVlq64(watch.next),
             ..StreamOpened::closed()
         };
-        Ok(opened.with_max_age(Some(Micros::new(UNib32(interval)))))
+        Ok(opened.with_max_age(Some(Micros::new(UNib32(interval.get())))))
     }
 
     fn close(&mut self, entries: &Table, item: usize, connection: ConnectionId) {
@@ -599,7 +599,7 @@ impl Watches {
             }
             (Watch::Streamed(watch), Some(Kind::Stream { source, interval })) => {
                 let batch = source.waiting(usize::MAX);
-                let has_waited = self.now.wrapping_sub(watch.sent_at) >= interval;
+                let has_waited = self.now.wrapping_sub(watch.sent_at) >= interval.get();
                 let is_time = match turn.batches {
                     0 => has_waited || batch.is_pressing,
                     batches => batches < BATCHES_MAX,
@@ -941,8 +941,11 @@ impl Wish<'_> {
 
 /// `mode` with its times within the limits, `None` for `Off`.
 fn granted_mode(mode: ObserveMode) -> Option<ObserveMode> {
-    let within =
-        |time: Micros<UNib32>| Micros::new(UNib32(time.get().0.clamp(PERIOD_MIN, PERIOD_MAX)));
+    let within = |time: Micros<UNib32>| {
+        Micros::new(UNib32(
+            time.get().0.clamp(PERIOD_MIN.get(), PERIOD_MAX.get()),
+        ))
+    };
     match mode {
         ObserveMode::OnChange { min } => Some(ObserveMode::OnChange { min: within(min) }),
         ObserveMode::Periodic { every } => Some(ObserveMode::Periodic {

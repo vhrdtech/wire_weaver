@@ -4,7 +4,7 @@ use core::marker::PhantomData;
 use core::ops::RangeInclusive;
 
 use wire_weaver::ww_version::Version;
-use ww_client_server::ww_si::Millis;
+use ww_client_server::ww_si::{Micros, Millis};
 use ww_device::Instant;
 
 use crate::call::{Callee, Function, Handler, Trigger};
@@ -95,8 +95,8 @@ pub(crate) enum Kind {
     )]
     Stream {
         source: &'static dyn StreamSource,
-        /// Microseconds between two batches, at least.
-        interval: u32,
+        /// The time between two batches, at least.
+        interval: Micros<u32>,
     },
 }
 
@@ -428,8 +428,8 @@ impl Registry {
 
 #[cfg(feature = "live")]
 impl Registry {
-    /// Microseconds between two batches of a stream, unless [Item::batched] says otherwise.
-    const BATCH_INTERVAL: u32 = 50_000;
+    /// The time between two batches of a stream, unless [Item::batched] says otherwise.
+    const BATCH_INTERVAL: Micros<u32> = Micros::new(50_000);
 
     /// Numbers clients plot, pushed into `stream` by the firmware and sent in batches: every 50 ms, or as
     /// [Item::batched] says. A stream of texts or enums is [SetupErrorKind::Unsupported], and one stream under two
@@ -515,11 +515,13 @@ impl Item<'_> {
     /// every poll. Nothing for another item.
     pub fn batched(mut self, interval: Millis<u16>) -> Self {
         if let Some(Entry {
-            kind: Kind::Stream { interval: us, .. },
+            kind: Kind::Stream {
+                interval: least, ..
+            },
             ..
         }) = self.entry()
         {
-            *us = u32::from(interval.get()) * 1000;
+            *least = Micros::new(u32::from(interval.get()) * 1000);
         }
         self
     }

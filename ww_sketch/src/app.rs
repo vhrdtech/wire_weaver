@@ -1,13 +1,13 @@
 //! A sketch that is served, in the hands of its loop.
 
-use ww_registry::{Runner, SetupError};
+use ww_registry::{Millis, Runner, SetupError};
 
 use crate::beside::{is_inside_poll, poll, time};
 
-/// How long [App::blink_error] leaves the LED on and off, in ms.
-const BLINK_MS: u32 = 200;
+/// How long [App::blink_error] leaves the LED on and off.
+const BLINK: Millis<u32> = Millis::new(200);
 
-/// Dark steps of [BLINK_MS] between two rounds of blinks, on top of the one that ends each blink.
+/// Dark steps of [BLINK] between two rounds of blinks, on top of the one that ends each blink.
 const PAUSE_STEPS: u32 = 4;
 
 /// The sketch while it is served, from [Sketch::start](crate::Sketch::start): the loop runs what clients called.
@@ -80,7 +80,7 @@ impl App {
         loop {
             led(is_lit(error.blinks(), step));
             step = (step + 1) % steps(error.blinks());
-            if !self.delay_ms(BLINK_MS) {
+            if !self.delay_ms(BLINK.get()) {
                 // inside a poll, which has to go on
                 return;
             }
@@ -88,7 +88,7 @@ impl App {
     }
 }
 
-/// Steps of [BLINK_MS] in a round of `blinks`.
+/// Steps of [BLINK] in a round of `blinks`.
 fn steps(blinks: u8) -> u32 {
     2 * u32::from(blinks) + PAUSE_STEPS
 }

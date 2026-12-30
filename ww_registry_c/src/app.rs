@@ -286,7 +286,7 @@ pub unsafe extern "C" fn ww_received(
     // SAFETY: not null and `len` bytes long by this function's own conditions
     unsafe {
         let bytes = core::slice::from_raw_parts(bytes, len);
-        poll(app, now_us, Some(bytes))
+        poll(app, Instant::from_micros(now_us), Some(bytes))
     }
 }
 
@@ -301,7 +301,7 @@ const RECEIVED_LEN_MAX: usize = 0x7fff;
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn ww_poll(app: *mut WwApp, now_us: u64) -> u8 {
     // SAFETY: by this function's own condition
-    unsafe { poll(app, now_us, None) }
+    unsafe { poll(app, Instant::from_micros(now_us), None) }
 }
 
 /// Serve what was received and what is due.
@@ -309,14 +309,14 @@ pub unsafe extern "C" fn ww_poll(app: *mut WwApp, now_us: u64) -> u8 {
 /// # Safety
 ///
 /// `app` is null or from [ww_new].
-unsafe fn poll(app: *mut WwApp, now_us: u64, received: Option<&[u8]>) -> u8 {
+unsafe fn poll(app: *mut WwApp, now: Instant, received: Option<&[u8]>) -> u8 {
     // SAFETY: by this function's own condition; `with` runs the closure only when there is an app
     unsafe {
         with(app, |inner| {
             let Stage::Served { server, api } = &mut inner.stage else {
                 return WW_WRONG_TIME;
             };
-            let code = server.poll(Instant::from_micros(now_us), received, api);
+            let code = server.poll(now, received, api);
             let is_connected = server.is_connected();
             critical_section::with(|cs| (*app).is_connected.borrow(cs).set(is_connected));
             code

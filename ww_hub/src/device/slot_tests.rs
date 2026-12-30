@@ -1,7 +1,11 @@
 //! Requests into a mount slot (SRV-129): what the hub shares between its clients, and what it sends itself.
 
 use wire_weaver::shrink_wrap::tail_bytes::{TailBytes, TailBytesOwned};
-use wire_weaver::shrink_wrap::{RefVec, SerializeShrinkWrap, UNib32, UVlq32};
+use wire_weaver::shrink_wrap::{
+    DeserializeShrinkWrapOwned, RefVec, SerializeShrinkWrap, SerializeShrinkWrapOwned, UNib32,
+    UVlq32,
+};
+use wire_weaver_client::adopt::{LinkResidualOwned, SlotStreamOwned};
 use wire_weaver_client::internal::ForwardSink;
 use ww_client_server::observe::{ObserveEntry, ObserveMode, ObserveRequestOwned};
 use ww_client_server::ww_si::Micros;
@@ -9,7 +13,7 @@ use ww_client_server::{Error, Event, EventKind, ResourceIndex, StreamSideband, r
 
 use super::bounds_tests::two_clients;
 use super::*;
-use crate::in_slot::tests::{changed, tagged, tags};
+use crate::in_slot::tests::{changed, listed, tagged, tags};
 
 /// The `api` of a mount slot.
 const API: [u32; 2] = [8, 1];
@@ -342,4 +346,119 @@ fn a_late_answer_ends_no_newer_observe() {
     answers(&mut state, &old, envelope::written(1));
     answers(&mut state, &new, envelope::written(1));
     assert_eq!(gets(&mut state, &queues, update(&[1])), [false, true]);
+}
+
+/// Client 1 hands its link over, as it arrives at the hub: a plain stream at `[7]`, the stream at [API] open in each of
+/// `apis`, and what it observes.
+fn hands_over(state: &mut State, apis: &[u8], observed: Vec<Vec<u8>>) {
+    let in_slot = |api: &u8| SlotStreamOwned {
+        path: API.to_vec(),
+        tags: listed(tags(&[*api])),
+    };
+    let link = LinkResidualOwned {
+        token: 7,
+        device_info: vec![],
+        ping_in_ms: 1000,
+        last_rx_ms_ago: 3,
+        next_seq: 5,
+        max_seq: 1024,
+        in_flight: vec![],
+        full_only: vec![],
+        streams: vec![vec![7]],
+        observed,
+        streams_in_slots: apis.iter().map(in_slot).collect(),
+    };
+    let bytes = link.to_ww_bytes_owned().unwrap();
+    let link = LinkResidualOwned::from_ww_bytes_owned(&bytes).unwrap();
+    state.goes_on_with(1, link);
+    assert!(sent(state).is_empty(), "the device hears nothing of it");
+}
+
+/// The closes among what was sent since the last call, sorted by their path.
+fn closed(state: &mut State) -> Vec<(Vec<u32>, Tags)> {
+    let commands = sent(state);
+    let spots =
+        commands
+            .iter()
+            .filter_map(|command| match envelope::classify(forwarded(command).0) {
+                Op::StreamClose(spot) => Some((spot.path, spot.tags)),
+                _ => None,
+            });
+    let mut spots: Vec<_> = spots.collect();
+    spots.sort_by(|a, b| a.0.cmp(&b.0));
+    spots
+}
+
+/// The program that handed its link over leaves: the closes reach the device with the tag of the slot, and without
+/// one outside a slot.
+#[test]
+fn a_stream_handed_over_is_closed_with_its_tag() {
+    let (mut state, _queues) = two_clients();
+    hands_over(&mut state, &[1], vec![]);
+    state.leave(1).unwrap();
+    let plain = (vec![7], Tags::default());
+    assert_eq!(closed(&mut state), [plain, (API.to_vec(), tags(&[1]))]);
+}
+
+/// A program of the same API reads the stream that was handed over, one of another API doesn't.
+#[test]
+fn a_stream_handed_over_is_shared_by_programs_of_its_api() {
+    let (mut state, queues) = two_clients();
+    hands_over(&mut state, &[1], vec![]);
+    asks(&mut state, 2, open(1, 2), changed(1));
+    assert_eq!(gets(&mut state, &queues, data(0, &[1])), [true, false]);
+    asks(&mut state, 2, open(2, 1), envelope::written(2));
+    assert_eq!(gets(&mut state, &queues, data(0, &[2])), [true, true]);
+    state.request(1, close_of(1, 1)).unwrap();
+    assert!(sent(&mut state).is_empty(), "the other one reads it");
+    state.leave(2).unwrap();
+    assert_closes(&asked(&mut state), 1);
+}
+
+/// The holder still had a handle of a module that is gone: the hub can't tell which one the device has open, and
+/// closes both. The device refuses the wrong one.
+#[test]
+fn a_stream_handed_over_for_two_apis_is_closed_in_both() {
+    let both = [(API.to_vec(), tags(&[1])), (API.to_vec(), tags(&[2]))];
+    let (mut state, _queues) = two_clients();
+    hands_over(&mut state, &[1, 2], vec![]);
+    state.leave(1).unwrap();
+    assert_eq!(closed(&mut state)[1..], both);
+
+    // the old handle goes first, then the program
+    let (mut state, queues) = two_clients();
+    hands_over(&mut state, &[1, 2], vec![]);
+    asks(&mut state, 1, close_of(1, 1), changed(1));
+    assert_eq!(gets(&mut state, &queues, data(0, &[1])), [true, false]);
+    state.leave(1).unwrap();
+    assert_eq!(closed(&mut state)[1..], [(API.to_vec(), tags(&[2]))]);
+}
+
+/// Opening the stream again for the module that is gone is refused: the other one stays open, and is closed when the
+/// program left meanwhile.
+#[test]
+fn a_refused_reopen_leaves_the_stream_handed_over() {
+    let (mut state, queues) = two_clients();
+    hands_over(&mut state, &[1, 2], vec![]);
+    asks(&mut state, 1, open(1, 1), changed(1));
+    assert_eq!(gets(&mut state, &queues, data(0, &[1])), [true, false]);
+
+    let (mut state, _queues) = two_clients();
+    hands_over(&mut state, &[1, 2], vec![]);
+    state.request(1, open(1, 1)).unwrap();
+    let reopen = asked(&mut state);
+    state.leave(1).unwrap();
+    assert_eq!(closed(&mut state), [(vec![7], Tags::default())]);
+    answers(&mut state, &reopen, changed(1));
+    assert_closes(&asked(&mut state), 2);
+}
+
+/// What a program observed in a slot goes on with its tag.
+#[test]
+fn a_level_handed_over_is_observed_in_its_api() {
+    let (mut state, _queues) = two_clients();
+    hands_over(&mut state, &[], vec![observe(0, 1, 3)]);
+    asks(&mut state, 2, observe(1, 2, 4), changed(1));
+    state.request(2, observe(2, 1, 5)).unwrap();
+    assert_eq!(observed(&asked(&mut state), 1), [3, 5]);
 }

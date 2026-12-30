@@ -119,6 +119,10 @@ A live [[handover]] needs a hub with the same minor version of `wire_weaver_clie
 that crate's internal state. On other OSes, for other media such as RTT, and with `WW_LIVE_HANDOVER=off` in the
 holder's environment, the handover is the release and reopen above.
 
+A mount slot can check which API a request was built for. A holder with [[streams|stream]] or observed levels in such a
+slot asks the hub with a method of its own, `Adopt::prepare_in_slots`. A hub built before that method would lose them.
+It refuses while the holder still has the device, and the handover is a release and reopen.
+
 | What happens | Result |
 |---|---|
 | The hub refuses: another version, the device busy, an older hub | the holder takes the device back and hands it over by release and reopen |

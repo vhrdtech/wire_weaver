@@ -358,16 +358,9 @@ impl RxDispatcher {
         true
     }
 
-    /// Paths of the streams with a listener or open as counted / reliable ones, sorted (CLT-44 link residual).
-    pub fn open_stream_paths(&self) -> Vec<Vec<u32>> {
-        let mut paths: Vec<Vec<u32>> = self.open_streams().into_iter().map(|(p, _)| p).collect();
-        paths.dedup();
-        paths
-    }
-
-    /// The streams of [Self::open_stream_paths], each with the tags of the mount slots its requests carry now, the
-    /// outermost first (SRV-129). Sorted by path; a path is there once per API it was opened for: a handle of a
-    /// module that is gone may still be around.
+    /// The streams with a listener or open as counted / reliable ones (CLT-44 link residual), each with the tags of
+    /// the mount slots its requests carry now, the outermost first (SRV-129). Sorted by path; a path is there once
+    /// per API it was opened for: a handle of a module that is gone may still be around.
     pub fn open_streams(&self) -> Vec<(Vec<u32>, Vec<ApiTag>)> {
         let plain = self
             .stream_handlers
@@ -1099,7 +1092,7 @@ mod tests {
         assert_eq!(rx.open_streams(), streams(2));
     }
 
-    /// A handle of the module before is still around: the path is there with both tags, and once as a path.
+    /// A handle of the module before is still around: the path is there with both tags.
     #[test]
     fn a_path_open_for_two_apis_is_there_with_both() {
         let mut rx = RxDispatcher::default();
@@ -1110,6 +1103,5 @@ mod tests {
             rx.open_streams(),
             [(vec![0, 1, 2], vec![tag(1)]), (vec![0, 1, 2], vec![tag(2)]),]
         );
-        assert_eq!(rx.open_stream_paths(), [vec![0, 1, 2]]);
     }
 }

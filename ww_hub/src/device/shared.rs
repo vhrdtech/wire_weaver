@@ -3,6 +3,7 @@
 
 use std::collections::BTreeMap;
 
+use wire_weaver_client::adopt::LinkResidualOwned;
 use wire_weaver_client::ww_client_server::observe::{
     Budget, ObserveEntry, ObserveMode, ObserveRequestOwned,
 };
@@ -10,7 +11,7 @@ use wire_weaver_client::ww_client_server::{Priority, Request, RequestKindOwned, 
 use ww_device::ww_link::Kind;
 
 use super::{HUB_ITSELF, Purpose, State, WAITING_MAX};
-use crate::envelope;
+use crate::envelope::{self, Op};
 use crate::in_slot::{Spot, Tags};
 
 /// A stream at one path, opened on the device.
@@ -24,14 +25,28 @@ pub(super) struct Stream {
     pub(super) opening: bool,
     /// Opens that wait for its answer: client and request
     pub(super) waiting: Vec<(u32, Vec<u8>)>,
-    /// The API it is of, where it is in a mount slot. `None`: it came with a handover, and the hub can't tell
-    pub(super) tags: Option<Tags>,
+    /// The API it is of, where it is in a mount slot. More than one only after a handover from a program that still had
+    /// a handle of a module that is gone: the device has the stream open in one of them
+    pub(super) tags: Vec<Tags>,
 }
 
 impl Stream {
     /// Whether a request built for `tags` can be about this stream.
     pub(super) fn is_of(&self, tags: &Tags) -> bool {
-        self.tags.as_ref().is_none_or(|own| own == tags)
+        self.tags.contains(tags)
+    }
+
+    /// Where the device may have it open, the stream being at `path`.
+    pub(super) fn spots(&self, path: &[u32]) -> impl Iterator<Item = Spot> {
+        self.tags.iter().map(|tags| Spot {
+            path: path.to_vec(),
+            tags: tags.clone(),
+        })
+    }
+
+    /// Whether only `tunnel` has it, and the hub can't tell of which API it is.
+    fn is_unsure_of(&self, tunnel: u32) -> bool {
+        self.tags.len() > 1 && self.subs == [tunnel] && !self.opening && self.waiting.is_empty()
     }
 
     /// Whether `tunnel` is the first client, or there is none.
@@ -110,6 +125,25 @@ impl Level {
 }
 
 impl State {
+    /// Client `tunnel` handed its link to the hub: its open streams and what it observes go on.
+    pub(super) fn goes_on_with(&mut self, tunnel: u32, link: LinkResidualOwned) {
+        let plain = link.streams.into_iter().map(|path| (path, vec![]));
+        let in_slots = link.streams_in_slots.into_iter().map(|s| (s.path, s.tags));
+        for (path, tags) in plain.chain(in_slots) {
+            let stream = self.streams.entry(path).or_default();
+            stream.join(tunnel);
+            let tags = Tags::from(tags);
+            if !stream.is_of(&tags) {
+                stream.tags.push(tags);
+            }
+        }
+        for request in link.observed {
+            if let Op::Observe(spot, cfg) = envelope::classify(&request) {
+                self.observes(tunnel, &spot, &cfg);
+            }
+        }
+    }
+
     pub(super) fn stream_open(
         &mut self,
         id: u32,
@@ -126,7 +160,7 @@ impl State {
             return self.forward(id, seq, rest, Purpose::StreamAlone(spot));
         }
         let new = || Stream {
-            tags: Some(spot.tags.clone()),
+            tags: vec![spot.tags.clone()],
             ..Default::default()
         };
         let stream = self.streams.entry(spot.path.clone()).or_insert_with(new);
@@ -173,6 +207,11 @@ impl State {
         let forward = match stream.filter(|stream| stream.is_of(&spot.tags)) {
             // another API's, or not opened through the hub's accounting (e.g. by a trait path): as it is
             None => !self.is_awaited(spot),
+            Some(stream) if stream.is_unsure_of(id) => {
+                // the device refuses it if it is of a module that is gone: the other one stays open then
+                stream.tags.retain(|tags| *tags != spot.tags);
+                true
+            }
             Some(stream) => {
                 stream.subs.retain(|t| *t != id);
                 let last = stream.subs.is_empty() && !stream.opening && stream.waiting.is_empty();
@@ -204,10 +243,15 @@ impl State {
         };
         stream.opening = false;
         let waiting = std::mem::take(&mut stream.waiting);
+        let is_open_elsewhere = stream.tags.len() > 1 && stream.is_first(tunnel);
         match opened {
             Some(opened) => {
-                stream.tags = Some(spot.tags.clone());
+                stream.tags = vec![spot.tags.clone()];
                 stream.opened = Some(opened);
+            }
+            None if is_open_elsewhere => {
+                // the one who handed it over: it may have it open for the other API
+                stream.tags.retain(|tags| *tags != spot.tags);
             }
             None => {
                 stream.subs.retain(|t| *t != tunnel);
@@ -217,10 +261,13 @@ impl State {
             }
         }
         if stream.subs.is_empty() && waiting.is_empty() {
-            let is_open = stream.opened.is_some();
+            // its client left before the answer
+            let open: Vec<Spot> = match stream.opened.is_some() || is_open_elsewhere {
+                true => stream.spots(&spot.path).collect(),
+                false => vec![],
+            };
             self.streams.remove(&spot.path);
-            if is_open {
-                // its client left before the answer
+            for spot in open {
                 self.close_stream(&spot);
             }
         }
@@ -238,7 +285,7 @@ impl State {
         };
         if self.tunnels.contains_key(&tunnel) {
             let stream = self.streams.entry(spot.path).or_default();
-            stream.tags = Some(spot.tags);
+            stream.tags = vec![spot.tags];
             stream.join(tunnel);
             stream.opened = Some(opened);
         } else if !is_shared && !self.is_awaited(&spot) {

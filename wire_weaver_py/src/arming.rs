@@ -141,7 +141,9 @@ impl Armed {
             )));
         }
         let time = time.map(millis).transpose()?;
-        let mut prepared = res.prepare_arm(conn.client.cmd(), who).map_err(client_err)?;
+        let mut prepared = res
+            .prepare_arm(conn.client.cmd(), who)
+            .map_err(client_err)?;
         if let Some(time) = time {
             prepared = prepared.time(time);
         }

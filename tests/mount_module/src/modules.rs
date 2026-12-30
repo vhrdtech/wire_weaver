@@ -2,12 +2,12 @@
 
 use std::sync::{Arc, Mutex};
 
+use crate::rig::RigModule;
 use wire_weaver::prelude::*;
 use wire_weaver::ww_api::mount::{MountName, MountPresence};
 use wire_weaver::ww_api::ww_error::CommonErrorOwned;
 use ww_client_server::ResourceIndex;
 use ww_client_server::mount::{MountAnswer, MountRequest};
-use crate::rig::RigModule;
 use ww_device::mount::{
     Linked, ModelModule, Module, ModuleError, Outbox, PropertyRefusal, PropertyTable,
 };

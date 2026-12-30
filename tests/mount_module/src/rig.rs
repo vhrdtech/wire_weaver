@@ -162,9 +162,7 @@ impl Module for RigModule {
         }
         match answer {
             Some(data) => ww_client_server::util::ser_value_event(reply, request.seq.0, data),
-            None => {
-                ww_client_server::util::ser_ok_event(reply, request.seq.0, EventKind::Written)
-            }
+            None => ww_client_server::util::ser_ok_event(reply, request.seq.0, EventKind::Written),
         }
         .map_err(|_| ModuleError::ReplyTooLong)
     }

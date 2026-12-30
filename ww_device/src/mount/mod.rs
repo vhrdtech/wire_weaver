@@ -662,7 +662,7 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
         let request = Request {
             seq: UVlq32Backfill(0),
             priority: Priority::NORMAL.to_wire(),
-            context: None,
+            context: Default::default(),
             path_kind: PathKind::absolute(below),
             kind,
         };

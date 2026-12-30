@@ -6,10 +6,19 @@
 //! taken off. The parent's API hash covers only the declaration, never the mounted API: that one has its own
 //! introspection, hash and version, in [MountPresence::Up].
 
+use exact_units::Seq;
 use shrink_wrap::prelude::*;
 use ww_version::{ApiHashPair, FullVersion, WireVersion};
 #[cfg(feature = "std")]
 use ww_version::{ApiHashPairOwned, FullVersionOwned};
+
+/// The unit of [MountPresence::Up]'s load counter.
+pub mod units {
+    exact_units::unit! {
+        /// A count of the times a backend was put into a mount slot, load.
+        pub struct Load = "load" (long "load"), base;
+    }
+}
 
 /// Whether a mount slot has a backend, and which API it serves.
 #[derive_shrink_wrap(owned(feature = "std"), derive(Clone, Debug), ww_repr = nib)]
@@ -24,6 +33,10 @@ pub enum MountPresence<'i> {
         hash: ApiHashPair<'i>,
         /// Wire version of the mounted API crate, `None` when it declares none.
         wire: Option<WireVersion>,
+        /// Which load of the slot this is, so a client sees that a backend with the same API replaced the one before.
+        /// It wraps. `None`: the slot doesn't count its loads, and doesn't check which API a request was built for.
+        #[default = None]
+        load: Option<Seq<units::Load, u8>>,
     },
 }
 

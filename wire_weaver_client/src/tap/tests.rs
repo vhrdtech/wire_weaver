@@ -138,8 +138,10 @@ mod tokens {
     use wire_weaver::Priority;
     use wire_weaver::prelude::{DeserializeShrinkWrap, SerializeShrinkWrap};
     use wire_weaver::shrink_wrap::{RefBox, UVlq32Backfill};
+    use wire_weaver::ww_version::{ApiHash, ApiHashPair};
     use ww_client_server::extended::ExtendedKind;
     use ww_client_server::hold::{HeldWrite, HoldEnd, HoldOp, HoldToken, Millis};
+    use ww_client_server::mount::ApiTag;
     use ww_client_server::{PathKind, Request, RequestKind, resource_path, timed};
 
     const SECRET: u64 = 0x0123_4567_89ab_cdef;
@@ -250,6 +252,42 @@ mod tokens {
             panic!("not timed");
         };
         assert!(kind.read().unwrap().hold().is_some());
+    }
+
+    #[test]
+    fn a_hold_in_a_mounted_api_shows_no_token() {
+        let tag = [9, 8, 7, 6];
+        let tag = ApiTag::of(&ApiHashPair {
+            no_docs: ApiHash {
+                hash: RefVec::Slice { slice: &tag },
+            },
+            with_docs: ApiHash::new(&[]),
+        })
+        .unwrap();
+        let in_mount = |kind: &RequestKind<'_>| {
+            let op = ExtendedKind::InMount {
+                api: tag,
+                kind: RefBox::new(kind),
+            };
+            request(RequestKind::Extended {
+                op: RefBox::new(&op),
+            })
+        };
+        let op = HoldOp::Feed {
+            token: HoldToken::from_random(SECRET),
+        };
+        let hold = ExtendedKind::Hold { op };
+        let hold = RequestKind::Extended {
+            op: RefBox::new(&hold),
+        };
+        let recorded = blanked(&in_mount(&hold));
+        let kind = Request::from_ww_bytes(&recorded).unwrap().kind;
+        assert!(kind.innermost().unwrap().hold().is_some());
+
+        // any other request into a slot is recorded as it is
+        let read = in_mount(&RequestKind::Read);
+        let kept = without_token(REQUESTS, &read);
+        assert!(matches!(kept, Cow::Borrowed(b) if b == read), "{kept:?}");
     }
 
     #[test]

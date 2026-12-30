@@ -216,7 +216,10 @@ impl Parts {
 
     /// The device facts of the mounted API `presence` names, over the link's: `None` while the slot is empty.
     fn mounted_info(&self, presence: &MountPresenceOwned) -> Option<DeviceApiInfo> {
-        let MountPresenceOwned::Up { api, hash, wire } = presence else {
+        let MountPresenceOwned::Up {
+            api, hash, wire, ..
+        } = presence
+        else {
             return None;
         };
         let mut info = self.link.device_api_info();

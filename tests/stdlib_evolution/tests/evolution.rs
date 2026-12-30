@@ -268,7 +268,7 @@ fn superseded_definitions_load() {
                 Kind::Trait => (0..snapshot.traits.len() as u32).find_map(|idx| {
                     match &snapshot.traits[idx as usize] {
                         ApiLevelLocationOwned::InLine { level, .. } if level.trait_name == name => {
-                            Some(trait_signatures(snapshot, idx, &resolve).unwrap())
+                            known_signatures(trait_signatures(snapshot, idx, &resolve))
                         }
                         _ => None,
                     }
@@ -279,13 +279,13 @@ fn superseded_definitions_load() {
                             ty: TypeOwned::Struct(s),
                             ..
                         } if s.qualified_name() == name => {
-                            Some(type_signatures(snapshot, idx, &resolve).unwrap())
+                            known_signatures(type_signatures(snapshot, idx, &resolve))
                         }
                         TypeLocationOwned::InLine {
                             ty: TypeOwned::Enum(e),
                             ..
                         } if e.qualified_name() == name => {
-                            Some(type_signatures(snapshot, idx, &resolve).unwrap())
+                            known_signatures(type_signatures(snapshot, idx, &resolve))
                         }
                         _ => None,
                     }
@@ -296,6 +296,21 @@ fn superseded_definitions_load() {
                 "{file_name}: the snapshot has it, it is not superseded"
             );
         }
+    }
+}
+
+/// The signatures of a definition a snapshot has now, `None` for one that reaches `TailBytes`: it has no form in the
+/// model (INT-9), so nothing but a walk of the source can calculate them.
+fn known_signatures<E: std::fmt::Display>(signatures: Result<Signatures, E>) -> Option<Signatures> {
+    match signatures {
+        Ok(signatures) => Some(signatures),
+        Err(e)
+            if e.to_string()
+                .contains("shrink_wrap::tail_bytes::TailBytes is needed") =>
+        {
+            None
+        }
+        Err(e) => panic!("{e}"),
     }
 }
 

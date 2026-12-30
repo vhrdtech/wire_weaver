@@ -304,6 +304,7 @@ pub struct Forwarding(ForwardingKind);
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum ForwardingKind {
     Unavailable,
+    Changed,
     Forwarded,
     /// The reply is in `rewrite_buf`, `reply_len` long.
     Replied,
@@ -313,7 +314,8 @@ impl From<MountAnswer<'static>> for Forwarding {
     fn from(answer: MountAnswer<'static>) -> Self {
         Forwarding(match answer {
             MountAnswer::Unavailable => ForwardingKind::Unavailable,
-            // `start` hands back nothing but these two
+            MountAnswer::Changed => ForwardingKind::Changed,
+            // `start` hands back no reply
             MountAnswer::Forwarded | MountAnswer::Replied(_) => ForwardingKind::Forwarded,
         })
     }
@@ -590,6 +592,8 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
                 },
             },
             wire,
+            // TODO(SRV-129): the slot counts its loads once it checks the API of its requests
+            load: None,
         }
     }
 
@@ -681,6 +685,7 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
     pub fn answer(&self, forwarding: Forwarding) -> MountAnswer<'_> {
         match forwarding.0 {
             ForwardingKind::Unavailable => MountAnswer::Unavailable,
+            ForwardingKind::Changed => MountAnswer::Changed,
             ForwardingKind::Forwarded => MountAnswer::Forwarded,
             ForwardingKind::Replied => match self.rewrite_buf.get(..self.reply_len) {
                 Some(reply) if !reply.is_empty() => MountAnswer::Replied(reply),

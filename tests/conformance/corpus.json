@@ -1373,6 +1373,14 @@
       "note": "ww_client_server ErrorKind::Internal (SRV-47, feature std), appended after Overloaded: a server failure the request did not cause; sent only to a client whose model is w2.1 or later, an older one gets UserStr"
     },
     {
+      "name": "client_server.error.mount_changed",
+      "type": "Error",
+      "value": {"err_seq": 11, "kind": "MountChanged"},
+      "bytes": "b11a01",
+      "gaps": {"dynamic": "ww_client_server's Error is the error answer of a request, not a type of an API in the model; a consumer built on the model reads API types (TEST-49)", "explain": "ww_client_server's Error is the error answer of a request, not a type of an API in the model; a consumer built on the model reads API types (TEST-49)", "python": "ww_client_server's Error is the error answer of a request, not a type of an API in the model; a consumer built on the model reads API types (TEST-49)", "c": "ww_client_server's Error is the error answer of a request, not a type of an API in the model; a consumer built on the model reads API types (TEST-49)"},
+      "note": "ww_client_server ErrorKind::MountChanged (SRV-129, feature mounts): the request was built for another API than the mounted one; an older client gets UserStr"
+    },
+    {
       "name": "client_server.error.unavailable",
       "type": "Error",
       "value": {"err_seq": 2, "kind": "Unavailable"},
@@ -1833,6 +1841,38 @@
       "bytes": "8080808000403f0411",
       "gaps": {"dynamic": "ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)", "explain": "ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)", "python": "ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)", "c": "ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail)"},
       "note": "what the level does at each event and who holds it (SRV-118)"
+    },
+    {
+      "name": "client_server.request.in_mount_call",
+      "type": "Request",
+      "value": {"seq": 0, "priority": 2, "context": null, "path_kind": {"Absolute": {"path": [3, 1, 2]}}, "kind": {"Extended": {"op": {"InMount": {"api": [1, 2, 3, 4], "kind": {"Call": {"args": []}}}}}}},
+      "bytes": "808080800040312f1001020304000173",
+      "gaps": {"dynamic": "ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (TEST-49)", "explain": "ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (TEST-49)", "python": "ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (TEST-49)", "c": "ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (TEST-49)"},
+      "note": "a call into a mount slot that names the API it was built for (SRV-129): the first 4 bytes of its hash, then a plain request kind"
+    },
+    {
+      "name": "client_server.request.in_mount_write",
+      "type": "Request",
+      "value": {"seq": 0, "priority": 2, "context": null, "path_kind": {"Absolute": {"path": [3, 1, 2]}}, "kind": {"Extended": {"op": {"InMount": {"api": [1, 2, 3, 4], "kind": {"Write": {"data": [7]}}}}}}},
+      "bytes": "808080800040312f10010203044007020093",
+      "gaps": {"dynamic": "ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (TEST-49)", "explain": "ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (TEST-49)", "python": "ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (TEST-49)", "c": "ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (TEST-49)"},
+      "note": "a property write into a mount slot that names the API it was built for (SRV-129)"
+    },
+    {
+      "name": "client_server.request.in_two_mounts_write",
+      "type": "Request",
+      "value": {"seq": 0, "priority": 2, "context": null, "path_kind": {"Absolute": {"path": [3, 1, 2, 1, 4]}}, "kind": {"Extended": {"op": {"InMount": {"api": [1, 2, 3, 4], "kind": {"Extended": {"op": {"InMount": {"api": [5, 6, 7, 8], "kind": {"Write": {"data": [7]}}}}}}}}}}},
+      "bytes": "80808080004031214f1001020304f01005060708400702092900a5",
+      "gaps": {"dynamic": "ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (TEST-49)", "explain": "ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (TEST-49)", "python": "ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (TEST-49)", "c": "ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (TEST-49)"},
+      "note": "a write into a slot inside a mounted API (SRV-129): a wrapper for each slot, the outermost first"
+    },
+    {
+      "name": "client_server.request.at_in_mount_write",
+      "type": "Request",
+      "value": {"seq": 0, "priority": 2, "context": null, "path_kind": {"Absolute": {"path": [3, 1, 2]}}, "kind": {"At": {"t": 1700000000000000, "kind": {"Extended": {"op": {"InMount": {"api": [1, 2, 3, 4], "kind": {"Write": {"data": [7]}}}}}}}}},
+      "bytes": "808080800040312e00401e18240a0600f01001020304400702090293",
+      "gaps": {"dynamic": "ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (TEST-49)", "explain": "ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (TEST-49)", "python": "ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (TEST-49)", "c": "ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (TEST-49)"},
+      "note": "a timed write into a mount slot (SRV-129): the time is around the wrapper"
     },
     {
       "name": "client_server.request.extended_unknown",
@@ -2773,10 +2813,28 @@
     {
       "name": "api.mount.presence.up",
       "type": "mount_presence",
-      "value": {"Up": {"api": {"crate_id": "hub_api", "version": {"major": 0, "minor": 3, "patch": 1, "pre": null, "build": null}}, "hash": {"no_docs": {"hash": [1, 2, 3, 4]}, "with_docs": {"hash": [5, 6]}}, "wire": {"line": 1, "revision": 2}}},
+      "value": {"Up": {"api": {"crate_id": "hub_api", "version": {"major": 0, "minor": 3, "patch": 1, "pre": null, "build": null}}, "hash": {"no_docs": {"hash": [1, 2, 3, 4]}, "with_docs": {"hash": [5, 6]}}, "wire": {"line": 1, "revision": 2}, "load": null}},
       "bytes": "106875625f6170690310010203040506812247",
+      "direction": "decode",
+      "wire_change": "EVO-117 / the bytes of a device from before the appended load, read as None; encoding None now writes its flag",
       "gaps": {"c": "no generated C for this type yet: C from the ww_self model (API-26)"},
       "note": "a mount slot whose backend serves hub_api 0.3.1 with wire w1.2: its hashes, not the parent API, describe it (SRV-76)"
+    },
+    {
+      "name": "api.mount.presence.up_no_load",
+      "type": "mount_presence",
+      "value": {"Up": {"api": {"crate_id": "hub_api", "version": {"major": 0, "minor": 3, "patch": 1, "pre": null, "build": null}}, "hash": {"no_docs": {"hash": [1, 2, 3, 4]}, "with_docs": {"hash": [5, 6]}}, "wire": {"line": 1, "revision": 2}, "load": null}},
+      "bytes": "106875625f617069031001020304050681200247",
+      "gaps": {"c": "no generated C for this type yet: C from the ww_self model (API-26)"},
+      "note": "a slot that doesn't count its loads (EVO-117): it checks no request for the API it was built for"
+    },
+    {
+      "name": "api.mount.presence.up_loaded",
+      "type": "mount_presence",
+      "value": {"Up": {"api": {"crate_id": "hub_api", "version": {"major": 0, "minor": 3, "patch": 1, "pre": null, "build": null}}, "hash": {"no_docs": {"hash": [1, 2, 3, 4]}, "with_docs": {"hash": [5, 6]}}, "wire": {"line": 1, "revision": 2}, "load": {"seq": 200}}},
+      "bytes": "106875625f61706903100102030405068128c80247",
+      "gaps": {"c": "no generated C for this type yet: C from the ww_self model (API-26)"},
+      "note": "the slot's load 200, a counter that wraps (EVO-117)"
     },
     {
       "name": "api.mount.name",

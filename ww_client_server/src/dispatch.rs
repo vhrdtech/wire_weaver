@@ -130,6 +130,21 @@ pub fn err<const MULTI: bool>(
     write_err(wr, &d.before, err_seq, kind)
 }
 
+/// The answer to a request into a mount slot that was built for another API than the mounted one
+/// ([MountAnswer::Changed](crate::mount::MountAnswer::Changed)): `MountChanged`, or `Unavailable` from a firmware built
+/// without the feature `mounts`, which has no such error.
+pub fn mount_changed<const MULTI: bool>(
+    wr: &mut BufWriter<'_>,
+    d: &Dispatch<'_, MULTI>,
+    err_seq: u32,
+) -> WrAction {
+    #[cfg(feature = "mounts")]
+    let kind = ErrorKindDiscriminants::MountChanged;
+    #[cfg(not(feature = "mounts"))]
+    let kind = ErrorKindDiscriminants::Unavailable;
+    err(wr, d, err_seq, kind)
+}
+
 /// [err] for a site whose [ErrorKind] is only known at run time.
 #[inline(always)]
 pub fn err_kind<const MULTI: bool>(
@@ -172,6 +187,8 @@ fn write_err(
         D::Unavailable => ErrorKind::Unavailable,
         D::ClockNotLocked => ErrorKind::ClockNotLocked,
         D::AtQueueFull => ErrorKind::AtQueueFull,
+        #[cfg(feature = "mounts")]
+        D::MountChanged => ErrorKind::MountChanged,
         // written with its payload by `common_error`, never through here; nor is a kind of a newer version
         D::Common | D::Unknown(_) => ErrorKind::OperationNotSupported,
         // a host server's own answers (SRV-47), never a dispatcher's

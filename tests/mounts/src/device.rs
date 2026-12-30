@@ -155,6 +155,7 @@ fn up() -> MountPresence<'static> {
             },
         },
         wire: Some(HUB_WIRE),
+        load: None,
     }
 }
 
@@ -164,6 +165,7 @@ fn backend_up() -> MountPresence<'static> {
         api: mounts_api::TV_FULL_GID,
         hash: backend_server::api_impl::api_hash(),
         wire: Some(mounts_api::TV_WIRE_VERSION),
+        load: None,
     }
 }
 

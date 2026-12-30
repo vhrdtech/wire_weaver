@@ -46,6 +46,8 @@ pub const TOO_LONG: u32 = 7;
 /// A deferred method in a multi request (CLT-15), or a request under a mount slot in one (SRV-76), refused before
 /// the handler runs.
 pub const DEFERRED_IN_MULTI: u32 = 9;
+/// A request into a mount slot, built for another API than the mounted one (SRV-129).
+pub const API_CHANGED: u32 = 11;
 /// A write to a `#[staged]` property under a resource array (API-66): every shadow holds another element's value.
 /// Answered with [Overloaded](crate::ErrorKind::Overloaded); a commit frees them.
 pub const STAGED_FULL: u32 = 10;
@@ -117,6 +119,8 @@ pub mod mount {
     pub const IN_MULTI: u32 = super::DEFERRED_IN_MULTI;
     /// The backend's reply, handed back whole, didn't fit into the answer.
     pub const REPLY: u32 = super::ENCODE;
+    /// The slot's handler answered `Changed`: the request was built for another API, nothing ran.
+    pub const CHANGED: u32 = super::API_CHANGED;
 }
 
 /// `<method>_ser_return_event`: the return value didn't fit into the scratch buffer.
@@ -295,6 +299,7 @@ impl Site {
                     8 => "credit sink position (firmware before API-34)",
                     DEFERRED_IN_MULTI => "deferred method or mount slot in a multi request",
                     STAGED_FULL => "no free shadow for the array element",
+                    API_CHANGED => "built for another API than the mounted one",
                     _ => return None,
                 });
             }
@@ -393,7 +398,7 @@ mod tests {
             "level site 40 (no such item)"
         );
         // every site in a range has a name
-        for seq in (0..=STAGED_FULL).chain(ITEM_END..=ARM_AT_ONCE) {
+        for seq in (0..=API_CHANGED).chain(ITEM_END..=ARM_AT_ONCE) {
             let site = Site::of(seq);
             if !matches!(site, Site::Unknown(_)) {
                 assert!(site.name().is_some(), "{seq}");

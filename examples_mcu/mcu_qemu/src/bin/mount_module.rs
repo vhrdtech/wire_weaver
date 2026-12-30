@@ -207,6 +207,7 @@ fn forward(
         &MountRequest {
             request,
             path: below,
+            api: None,
         },
     );
     if let MountAnswer::Replied(reply) = slot.answer(forwarding) {

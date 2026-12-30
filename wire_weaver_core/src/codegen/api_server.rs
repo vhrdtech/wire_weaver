@@ -2665,6 +2665,7 @@ fn handle_mount(
     let es_unavailable = item_err_seq("mount", "HANDLER");
     let es_multi = item_err_seq("mount", "IN_MULTI");
     let es_reply = item_err_seq("mount", "REPLY");
+    let es_changed = item_err_seq("mount", "CHANGED");
     let reply_whole = if cx.no_alloc {
         quote! { ww_client_server::dispatch::whole_event(wr, d, event, #es_reply) }
     } else {
@@ -2687,7 +2688,7 @@ fn handle_mount(
                 self.#request_fn(
                     cx,
                     #maybe_index_chain_arg
-                    ww_client_server::mount::MountRequest { request, path: path_iter.as_slice() },
+                    ww_client_server::mount::MountRequest { request, path: path_iter.as_slice(), api: None },
                 )
             },
         );
@@ -2704,6 +2705,9 @@ fn handle_mount(
                         match #request_call {
                             ww_client_server::mount::MountAnswer::Unavailable => {
                                 ww_err(wr, d, #es_unavailable, ErrorKindDiscriminants::Unavailable)
+                            }
+                            ww_client_server::mount::MountAnswer::Changed => {
+                                ww_client_server::dispatch::mount_changed(wr, d, #es_changed)
                             }
                             ww_client_server::mount::MountAnswer::Forwarded => WrAction::Deferred,
                             ww_client_server::mount::MountAnswer::Replied(event) => {

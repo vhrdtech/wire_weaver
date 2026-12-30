@@ -293,10 +293,12 @@ fn send(
     let mount = MountRequest {
         request: &request,
         path: &path[API.len()..],
+        api: None,
     };
     let mut cx = Context::new(seq, (), &mut *out);
     match slot.forward_blocking(&mut cx, &mount) {
         MountAnswer::Unavailable => Answer::Unavailable,
+        MountAnswer::Changed => panic!("the slot checks no API"),
         MountAnswer::Forwarded => Answer::Forwarded,
         // the parent sends it as the request's reply, after the events
         MountAnswer::Replied(reply) => {
@@ -341,7 +343,10 @@ fn presence_comes_from_the_model() {
     let mut slot = loaded(Behave::Echo);
     assert!(slot.take_changed());
     assert!(!slot.take_changed());
-    let MountPresence::Up { api, hash, wire } = slot.presence() else {
+    let MountPresence::Up {
+        api, hash, wire, ..
+    } = slot.presence()
+    else {
         panic!("up");
     };
     assert_eq!(api, FullVersion::new("mod_api", Version::new(0, 2, 1)));

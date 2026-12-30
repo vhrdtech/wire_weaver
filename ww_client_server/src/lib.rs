@@ -8,7 +8,7 @@
 pub mod builder;
 pub mod dispatch;
 pub mod err_seq;
-#[cfg(feature = "lifecycle")]
+#[cfg(any(feature = "lifecycle", feature = "mounts"))]
 pub mod extended;
 pub mod forwarded;
 pub mod held;
@@ -160,7 +160,11 @@ pub const GENERATION: u8 = wire_weaver::shrink_wrap::generation_from_manifest!()
 /// Wire version of this API model, `[package.metadata.wire_weaver] wire` in its `Cargo.toml` (a test keeps the two
 /// equal). A client sends it in link setup (`ww_link::LinkSetup::host_model_wire`), so a server knows which forms the
 /// client reads: the error kinds of [CONTEXT_SINCE] and later.
-pub const WIRE_VERSION: WireVersion = WireVersion::new(GENERATION as u32, 2);
+pub const WIRE_VERSION: WireVersion = WireVersion::new(GENERATION as u32, 3);
+
+/// The wire version that added requests naming the API mounted in a slot (SRV-129): [RequestKind::Extended] with
+/// `ExtendedKind::InMount` and the error kind `MountChanged`.
+pub const MOUNT_TAGS_SINCE: WireVersion = WireVersion::new(3, 3);
 
 /// The wire version that added holds on trait levels (SRV-118): [RequestKind::Extended] with `ExtendedKind::Hold`.
 pub const HOLD_SINCE: WireVersion = WireVersion::new(3, 2);
@@ -444,10 +448,10 @@ pub enum RequestKind<'i> {
     /// A kind past the last free number: 15 is the escape, new kinds go into [ExtendedKind] from now on.
     ///
     /// `op` is decoded when it is read: the same bytes as a plain [ExtendedKind]. A firmware without any of them (the
-    /// feature `lifecycle`) reads the kind as [RequestKind::Unknown] and has no code for it. The answer is the same
-    /// as to an unknown [ExtendedKind]: [ErrorKind::OperationNotSupported]. The first kind outside `lifecycle` widens
-    /// the `cfg` of this variant.
-    #[cfg(feature = "lifecycle")]
+    /// features `lifecycle` and `mounts`) reads the kind as [RequestKind::Unknown] and has no code for it. The answer
+    /// is the same as to an unknown [ExtendedKind]: [ErrorKind::OperationNotSupported]. A kind of another feature
+    /// widens the `cfg` of this variant.
+    #[cfg(any(feature = "lifecycle", feature = "mounts"))]
     Extended {
         op: RefBox<'i, extended::ExtendedKind<'i>>,
     } = 15,
@@ -745,6 +749,11 @@ pub enum ErrorKind<'i> {
     /// A [RequestKind::At] was refused: every slot of the device's queue holds one that waits (API-66). Nothing ran.
     #[since = "w3.1"]
     AtQueueFull = 25,
+    /// The request went into a mount slot and was built for another API than the one mounted there now, or doesn't
+    /// say for which (SRV-129): nothing ran. The slot's `presence` names the API to build it for. Feature `mounts`.
+    #[cfg(feature = "mounts")]
+    #[since = "w3.3"]
+    MountChanged = 26,
 }
 
 // Optional shaper configuration request.
@@ -880,6 +889,10 @@ impl<'i> ErrorKind<'i> {
             ErrorKind::Unavailable => Some(("unavailable", MOUNTS_SINCE)),
             ErrorKind::ClockNotLocked => Some(("shared clock not locked", STAGED_SINCE)),
             ErrorKind::AtQueueFull => Some(("queue of timed requests full", STAGED_SINCE)),
+            ErrorKind::MountChanged => Some((
+                "another module is mounted there now: rebuild this program",
+                MOUNT_TAGS_SINCE,
+            )),
             _ => None,
         }
     }
@@ -971,6 +984,7 @@ impl ErrorKindOwned {
             K::AtQueueFull => {
                 "every slot of the device's queue of timed requests is taken: nothing ran"
             }
+            K::MountChanged => "built for another API than the one mounted there now: nothing ran",
             _ => return None,
         })
     }
@@ -1025,6 +1039,7 @@ impl Error<'_> {
             ErrorKind::Unavailable => ErrorKindOwned::Unavailable,
             ErrorKind::ClockNotLocked => ErrorKindOwned::ClockNotLocked,
             ErrorKind::AtQueueFull => ErrorKindOwned::AtQueueFull,
+            ErrorKind::MountChanged => ErrorKindOwned::MountChanged,
             ErrorKind::UserBytes(bytes) => ErrorKindOwned::UserBytes(bytes.to_vec()),
             ErrorKind::UserStr(s) => ErrorKindOwned::UserStr(s.to_string()),
             ErrorKind::Common(c) => {
@@ -1112,6 +1127,11 @@ impl RequestKind<'_> {
             RequestKind::MultiCall { .. }
             | RequestKind::MultiRead { .. }
             | RequestKind::MultiWrite { .. } => true,
+            #[cfg(feature = "mounts")]
+            RequestKind::Extended { .. } => match self.innermost() {
+                Ok(RequestKind::Extended { .. }) | Err(_) => false,
+                Ok(kind) => kind.can_wait(),
+            },
             _ => false,
         }
     }
@@ -1139,7 +1159,8 @@ impl RequestKind<'_> {
             // the answer of its kind comes later, under the same seq
             #[cfg(feature = "timed")]
             RequestKind::At { .. } => EventKindDiscriminants::Queued,
-            #[cfg(feature = "lifecycle")]
+            // of a request into a mount slot too: what it is answered with is up to the kind inside
+            #[cfg(any(feature = "lifecycle", feature = "mounts"))]
             RequestKind::Extended { .. } => EventKindDiscriminants::Value,
             // not answered: acknowledged by sideband, only an error comes back
             #[cfg(feature = "streams")]
@@ -1258,9 +1279,13 @@ impl RequestKind<'_> {
                     kind => kind.make_owned()?,
                 }),
             },
-            RequestKind::Extended { op } => RequestKindOwned::Extended {
-                op: Box::new(op.read()?.make_owned()?),
-            },
+            RequestKind::Extended { op } => {
+                // refuses more layers than a request has, before following them
+                self.innermost()?;
+                RequestKindOwned::Extended {
+                    op: Box::new(op.read()?.make_owned()?),
+                }
+            }
             RequestKind::Unknown(d) => RequestKindOwned::Unknown(*d),
         };
         Ok(req)
@@ -1271,10 +1296,10 @@ impl<'i> Request<'i> {
     /// The request a dispatcher serves: a [RequestKind::At] for [AT_ONCE](timed::AT_ONCE) turned into what it does,
     /// any other into [RequestKind::Unknown], for nothing in front of the dispatcher keeps it until its time. A
     /// [RequestKind::Extended] too: what serves holds stands in front of the dispatcher and answers it there. Without
-    /// the features `timed` and `lifecycle` a plain copy.
+    /// the features `timed`, `lifecycle` and `mounts` a plain copy.
     #[inline(always)]
     #[cfg_attr(
-        not(any(feature = "timed", feature = "lifecycle")),
+        not(any(feature = "timed", feature = "lifecycle", feature = "mounts")),
         expect(unused_mut, reason = "changed in place")
     )]
     pub fn at_once(mut self) -> Result<Request<'i>, shrink_wrap::Error> {
@@ -1285,7 +1310,7 @@ impl<'i> Request<'i> {
                 _ => RequestKind::Unknown(timed::AT_DISCRIMINANT),
             };
         }
-        #[cfg(feature = "lifecycle")]
+        #[cfg(any(feature = "lifecycle", feature = "mounts"))]
         if let RequestKind::Extended { .. } = &self.kind {
             self.kind = RequestKind::Unknown(extended::EXTENDED_DISCRIMINANT);
         }
@@ -1487,6 +1512,22 @@ mod tests {
             assert!(matches!(
                 ErrorKind::Unavailable.for_client(client),
                 ErrorKind::Unavailable
+            ));
+        }
+    }
+
+    #[test]
+    fn mount_changed_reaches_only_clients_that_read_it() {
+        for client in [None, Some(HOLD_SINCE)] {
+            assert!(matches!(
+                ErrorKind::MountChanged.for_client(client),
+                ErrorKind::UserStr("another module is mounted there now: rebuild this program")
+            ));
+        }
+        for client in [Some(MOUNT_TAGS_SINCE), Some(WIRE_VERSION)] {
+            assert!(matches!(
+                ErrorKind::MountChanged.for_client(client),
+                ErrorKind::MountChanged
             ));
         }
     }

@@ -547,7 +547,9 @@ impl Error {
                 Remote::DeadlineExceeded => CallErrorKind::DeadlineExceeded,
                 Remote::Cancelled => CallErrorKind::Cancelled,
                 Remote::Internal => CallErrorKind::Internal,
-                Remote::Unavailable | Remote::ClockNotLocked => CallErrorKind::Unavailable,
+                Remote::Unavailable | Remote::ClockNotLocked | Remote::MountChanged => {
+                    CallErrorKind::Unavailable
+                },
                 Remote::Common(c) => CallErrorKind::of_common(c),
             },
             Error::Common(c) => CallErrorKind::of_common(c.common()),

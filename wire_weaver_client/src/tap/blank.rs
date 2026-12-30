@@ -36,6 +36,11 @@ fn secret(request: &[u8]) -> Option<Range<usize>> {
         let later = later.read().ok()?;
         kind = later;
     }
+    // a hold may be in the API of a mount slot; wrappers that can't be opened count as unreadable themselves
+    let kind = match kind.innermost() {
+        Ok(RequestKind::At { .. }) | Err(_) => kind,
+        Ok(inner) => inner,
+    };
     let RequestKind::Extended { op } = kind else {
         return None;
     };
@@ -48,7 +53,7 @@ fn secret(request: &[u8]) -> Option<Range<usize>> {
             HoldOp::Describe => return None,
             HoldOp::Unknown(_) => None,
         },
-        Ok(ExtendedKind::Unknown(_)) | Err(_) => None,
+        Ok(ExtendedKind::InMount { .. } | ExtendedKind::Unknown(_)) | Err(_) => None,
     };
     let RefBox::Buf { buf } = op else {
         return None;

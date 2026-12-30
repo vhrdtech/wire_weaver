@@ -3,12 +3,20 @@
 #[cfg(test)]
 mod blocking_tests;
 #[cfg(test)]
+mod client_tests;
+#[cfg(test)]
 mod device;
 #[cfg(test)]
 mod engine_tests;
+#[cfg(test)]
+mod hub_tests;
+#[cfg(test)]
+mod live;
 #[cfg(test)]
 mod machine;
 #[cfg(test)]
 mod requests;
 #[cfg(test)]
 mod scaffold_tests;
+#[cfg(test)]
+mod ww_tests;

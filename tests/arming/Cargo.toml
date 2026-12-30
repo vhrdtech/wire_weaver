@@ -7,7 +7,7 @@ rust-version.workspace = true
 authors.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "Tests of levels armed through the trait Arming (SRV-122), on a clock set by hand"
+description = "Tests of levels armed through the trait Arming (SRV-122), on a clock set by hand and through the client library and the hub"
 
 [features]
 default = ["std"]
@@ -16,12 +16,21 @@ std = []
 
 [dev-dependencies]
 arming_api = { workspace = true, features = ["std"] }
+futures-util.workspace = true
 lifecycle_api = { workspace = true, features = ["std"] }
+tests_common = { workspace = true, features = ["local_socket"] }
+tokio = { workspace = true, features = ["sync", "rt-multi-thread", "rt", "macros", "test-util"] }
 wire_weaver.workspace = true
+wire_weaver_cli.workspace = true
+wire_weaver_client = { workspace = true, features = ["hub", "in_process", "local_socket"] }
 wire_weaver_core.workspace = true
 ww_arming = { workspace = true, features = ["std"] }
+ww_byte_stream.workspace = true
 ww_client_server = { workspace = true, features = ["hold-terms", "multi", "timed"] }
 ww_device = { workspace = true, features = ["arming", "send-limit", "timed", "waiting"] }
+ww_hub.workspace = true
+ww_hub_api = { workspace = true, features = ["std"] }
+ww_local_socket = { workspace = true, features = ["socket"] }
 ww_si.workspace = true
 ww_stream = { workspace = true, features = ["std"] }
 

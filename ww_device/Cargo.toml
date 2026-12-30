@@ -47,7 +47,7 @@ timed = ["ww_client_server/timed"]
 # holds on trait levels: `with_lifecycle` gives a server its table (SRV-118)
 lifecycle = ["safe-levels", "ww_client_server/lifecycle", "ww_client_core?/lifecycle"]
 # levels armed through the trait `ww_arming::Arming`: `with_arming` gives a server its table (SRV-122)
-arming = ["safe-levels", "dep:ww_arming"]
+arming = ["safe-levels", "dep:ww_arming", "ww_client_core?/signs"]
 # what those two share in the servers: turned on by them, not by hand
 safe-levels = ["ww_client_server/hold-terms", "dep:embassy-sync"]
 # a write to a medium that takes too long is given up: `with_send_limit` (SRV-122)

@@ -8,6 +8,8 @@ use wire_weaver::lifecycle::{Event, Levels};
 #[cfg(feature = "safe-levels")]
 use wire_weaver::lifecycle::{Gate, Place};
 use wire_weaver::{ConnectionId, Priority};
+#[cfg(feature = "safe-levels")]
+use ww_client_server::terms::Millis;
 
 /// What a server asks about requests that run later. Implemented by [NoTimed] and [Timed], sealed.
 pub trait TimedRequests: sealed::Sealed {
@@ -150,10 +152,24 @@ pub trait TimedRequests: sealed::Sealed {
         OwnGate::default()
     }
 
-    /// Whether a hold was taken or fed last on `connection`.
+    /// Whether a program that is in charge of a level gave its last sign of life on `connection`.
     fn holds_on(&self, _connection: ConnectionId) -> bool {
         false
     }
+}
+
+/// Milliseconds from `at` to `now`.
+#[cfg(feature = "safe-levels")]
+pub(crate) fn ago(at: Instant, now: Instant) -> Millis<u32> {
+    let ago = now.as_micros().saturating_sub(at.as_micros()) / 1000;
+    Millis::new(u32::try_from(ago).unwrap_or(u32::MAX))
+}
+
+/// `time` after `at`.
+#[cfg(feature = "safe-levels")]
+#[inline(never)]
+pub(crate) fn after(at: Instant, time: Millis<u32>) -> Instant {
+    Instant::from_micros(at.as_micros() + u64::from(time.get()) * 1000)
 }
 
 /// Takes out one request that is named by its bytes, `None` once none is left.

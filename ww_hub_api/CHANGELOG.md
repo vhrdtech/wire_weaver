@@ -4,6 +4,7 @@
 
 ### Features
 
+- `Hub::armed`: `tell` names a level the caller arms, `list` shows the armed ones, `disarm` stops a program (SRV-122).
 - `ClaimError::InUse` with claim id 0 names the hold of another program (SRV-118).
 - `Hub::holds`: `list` shows who holds the levels of a device, `end` ends a hold as lost (SRV-118).
 - `DeviceEntry::board`: number and revision of a USB device's board; `None` from an older hub (SRV-112).

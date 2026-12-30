@@ -1,0 +1,383 @@
+// ww_arming 0.1.0 traits and types, saved by `ww api save`.
+// Do not edit, bump the crate version and save a new snapshot instead.
+// shrink_wrap sha256: af633d70bca0b2d1cd5323821760535d2f02edc93b63223ca59f502c48526ce2
+(magic: 2837124336, ww_self_version: (major: 0, minor: 19, patch: 0), root: (docs: [
+    "A program arms a level of a device\'s API, and the device writes the level\'s safe values when the program\'s pings",
+    "stop (SRV-122).",
+    "",
+    "An API mounts [Arming] in each trait level that has to go safe without its program. The level says for how long the",
+    "device waits and which values are safe:",
+    "",
+    "```ignore",
+    "#[ww_trait]",
+    "#[lifecycle(hold = required, time = \"500 ms\")]",
+    "trait Motor {",
+    "    ww_impl!(arming: ww_arming::Arming);",
+    "    #[safe(false)]",
+    "    property!(rw enabled: bool);",
+    "}",
+    "```",
+    "",
+    "The code generator binds the trait to the level, so a firmware has no handler for it: `ww_device::arming` has the",
+    "device\'s side.",
+], crate_idx: 0, trait_name: "ww_arming", items: [
+    (id: 0, kind: Trait(trait_idx: 0, omitted: None), multiplicity: Flat, since: None, ident: "Arming", docs: [], optional: None, meta: None, identity: None),
+], compact_id: None, meta: None), types: [
+    InLine(ty: Struct((size: UnsizedFinalStructure, crate_idx: 0, docs: [
+        "The secret of one program for all levels it arms: 64 random bits it drew. Who has it can ping and disarm.",
+        "",
+        "`Debug` doesn\'t show it. Never log it, print it or list it.",
+    ], ident: "ArmId", generics: [], fields: Unnamed([
+        (ident: None, default: None, since: None, ty: NumericAny(Base(U64)), docs: [], slot: None, series_opaque: false),
+    ]), sparse: false, path: None, instance_of: None, extra: Some((transparent: true, marker: None)))), crate_idx: 0),
+    InLine(ty: Struct((size: Unsized, crate_idx: 0, docs: [
+        "The terms of a program that takes a level.",
+    ], ident: "Take", generics: [], fields: Named([
+        (ident: Some("time"), default: None, since: None, ty: Option(some_ty: Instance(type_idx: 6, args: [
+            Type(OutOfLine(type_idx: 7)),
+            Type(OutOfLine(type_idx: 8)),
+            Type(NumericAny(Base(UNib32))),
+            Type(OutOfLine(type_idx: 9)),
+        ])), docs: [
+            "How long the device waits for a ping, `None` for the time of the API\'s author or the one a person chose. A",
+            "longer one than the level allows is cut.",
+        ], slot: None, series_opaque: false),
+        (ident: Some("who"), default: None, since: None, ty: String, docs: [
+            "Name of the program, shown to others. The device keeps [NAME_LEN_MAX] bytes.",
+        ], slot: None, series_opaque: false),
+    ]), sparse: false, path: None, instance_of: None, extra: None)), crate_idx: 0),
+    InLine(ty: Struct((size: Unsized, crate_idx: 0, docs: [
+        "The terms a device gives a program.",
+    ], ident: "Granted", generics: [], fields: Named([
+        (ident: Some("time"), default: None, since: None, ty: Instance(type_idx: 6, args: [
+            Type(OutOfLine(type_idx: 7)),
+            Type(OutOfLine(type_idx: 8)),
+            Type(NumericAny(Base(UNib32))),
+            Type(OutOfLine(type_idx: 9)),
+        ]), docs: [
+            "How long the device waits for a ping.",
+        ], slot: None, series_opaque: false),
+        (ident: Some("keeps_going"), default: None, since: None, ty: Bool, docs: [
+            "The outputs stay as they are when the program is gone: a person chose so, where the API\'s author allows it. A",
+            "program that relies on the safe values looks at this first.",
+        ], slot: None, series_opaque: false),
+    ]), sparse: false, path: None, instance_of: None, extra: None)), crate_idx: 0),
+    InLine(ty: Enum((size: Unsized, repr: Nibble, crate_idx: 0, docs: [
+        "The program doesn\'t have the level.",
+    ], ident: "NotArmed", generics: [], variants: [
+        (docs: [
+            "The device doesn\'t know the id at this level: it restarted, another program had the level since, or the program",
+            "never armed it.",
+        ], ident: "UnknownId", fields: Unit, discriminant: 0, since: None),
+        (docs: [
+            "The arming ended.",
+        ], ident: "Ended", fields: Unnamed([
+            (ident: None, default: None, since: None, ty: OutOfLine(type_idx: 10), docs: [], slot: None, series_opaque: false),
+        ]), discriminant: 1, since: None),
+    ], path: None, instance_of: None, future_version: Some(Variant(ident: "Unknown", bits: None)))), crate_idx: 0),
+    InLine(ty: Enum((size: Unsized, repr: Nibble, crate_idx: 0, docs: [
+        "How a program ends an arming.",
+    ], ident: "End", generics: [], variants: [
+        (docs: [
+            "The program is done.",
+        ], ident: "Closed", fields: Unit, discriminant: 0, since: None),
+        (docs: [
+            "The program is gone: said for it by a hub.",
+        ], ident: "Lost", fields: Unit, discriminant: 1, since: None),
+        (docs: [
+            "The outputs stay as they are, nobody watches from here on.",
+        ], ident: "Leave", fields: Unit, discriminant: 2, since: None),
+        (docs: [
+            "A person ended it over the program\'s head: said by a hub.",
+        ], ident: "Stopped", fields: Unit, discriminant: 3, since: None),
+    ], path: None, instance_of: None, future_version: Some(Variant(ident: "Unknown", bits: None)))), crate_idx: 0),
+    InLine(ty: Enum((size: Unsized, repr: Nibble, crate_idx: 0, docs: [
+        "State of a level.",
+    ], ident: "ArmState", generics: [], variants: [
+        (docs: [
+            "Nobody had it, and nothing was written since the device started.",
+        ], ident: "Free", fields: Unit, discriminant: 0, since: None),
+        (docs: [
+            "The program `by` has it.",
+        ], ident: "Armed", fields: Named([
+            (ident: Some("by"), default: None, since: None, ty: MaxLen(max_len: Fixed(16), ty: String), docs: [], slot: None, series_opaque: false),
+            (ident: Some("time"), default: None, since: None, ty: Instance(type_idx: 6, args: [
+                Type(OutOfLine(type_idx: 7)),
+                Type(OutOfLine(type_idx: 8)),
+                Type(NumericAny(Base(UNib32))),
+                Type(OutOfLine(type_idx: 9)),
+            ]), docs: [
+                "How long the device waits for a ping.",
+            ], slot: None, series_opaque: false),
+            (ident: Some("ago"), default: None, since: None, ty: Instance(type_idx: 6, args: [
+                Type(OutOfLine(type_idx: 7)),
+                Type(OutOfLine(type_idx: 8)),
+                Type(NumericAny(Base(UNib32))),
+                Type(OutOfLine(type_idx: 9)),
+            ]), docs: [
+                "How long ago it took the level, when this value was sent.",
+            ], slot: None, series_opaque: false),
+        ]), discriminant: 1, since: None),
+        (docs: [
+            "Nobody has it any more. `by` is empty when no program had it.",
+        ], ident: "Ended", fields: Named([
+            (ident: Some("by"), default: None, since: None, ty: MaxLen(max_len: Fixed(16), ty: String), docs: [], slot: None, series_opaque: false),
+            (ident: Some("ago"), default: None, since: None, ty: Instance(type_idx: 6, args: [
+                Type(OutOfLine(type_idx: 7)),
+                Type(OutOfLine(type_idx: 8)),
+                Type(NumericAny(Base(UNib32))),
+                Type(OutOfLine(type_idx: 9)),
+            ]), docs: [
+                "How long ago the arming ended, when this value was sent.",
+            ], slot: None, series_opaque: false),
+            (ident: Some("end"), default: None, since: None, ty: OutOfLine(type_idx: 10), docs: [], slot: None, series_opaque: false),
+        ]), discriminant: 2, since: None),
+    ], path: None, instance_of: None, future_version: Some(Variant(ident: "Unknown", bits: None)))), crate_idx: 0),
+    SkippedFullVersion(crate_idx: 1, type_name: "Fixed", signature: [
+        223,
+        197,
+        254,
+        246,
+        200,
+        72,
+        219,
+        255,
+        57,
+        191,
+        136,
+        69,
+        91,
+        13,
+        152,
+        171,
+    ]),
+    SkippedFullVersion(crate_idx: 1, type_name: "units::Second", signature: [
+        69,
+        174,
+        83,
+        238,
+        109,
+        162,
+        120,
+        76,
+        70,
+        202,
+        150,
+        168,
+        232,
+        22,
+        118,
+        154,
+    ]),
+    SkippedFullVersion(crate_idx: 1, type_name: "prefix::Milli", signature: [
+        217,
+        126,
+        125,
+        246,
+        122,
+        94,
+        47,
+        96,
+        91,
+        89,
+        237,
+        163,
+        1,
+        239,
+        19,
+        77,
+    ]),
+    SkippedFullVersion(crate_idx: 1, type_name: "Unbounded", signature: [
+        231,
+        21,
+        225,
+        237,
+        67,
+        14,
+        89,
+        241,
+        222,
+        63,
+        201,
+        74,
+        234,
+        249,
+        90,
+        148,
+    ]),
+    InLine(ty: Struct((size: Unsized, crate_idx: 0, docs: [
+        "The end of an arming, and how far the device came with the safe values.",
+    ], ident: "EndRecord", generics: [], fields: Named([
+        (ident: Some("why"), default: None, since: None, ty: OutOfLine(type_idx: 11), docs: [
+            "Why it ended.",
+        ], slot: None, series_opaque: false),
+        (ident: Some("done"), default: None, since: None, ty: Bool, docs: [
+            "The device is through with the safe values. Until then the level refuses every write.",
+        ], slot: None, series_opaque: false),
+        (ident: Some("kept"), default: None, since: None, ty: Bool, docs: [
+            "The outputs stayed as they were: the program left them on, or a person chose that they stay without one.",
+        ], slot: None, series_opaque: false),
+        (ident: Some("steps"), default: None, since: None, ty: OutOfLine(type_idx: 12), docs: [
+            "What came of the steps before the safe values.",
+        ], slot: None, series_opaque: false),
+        (ident: Some("failed"), default: None, since: None, ty: Instance(type_idx: 6, args: [
+            Type(OutOfLine(type_idx: 13)),
+            Type(OutOfLine(type_idx: 14)),
+            Type(NumericAny(Base(UNib32))),
+            Type(OutOfLine(type_idx: 9)),
+        ]), docs: [
+            "Safe values the device could not write: an output may still be on.",
+        ], slot: None, series_opaque: false),
+    ]), sparse: false, path: None, instance_of: None, extra: None)), crate_idx: 0),
+    InLine(ty: Enum((size: Unsized, repr: Nibble, crate_idx: 0, docs: [
+        "Why an arming ended.",
+    ], ident: "Ended", generics: [], variants: [
+        (docs: [
+            "The program was done.",
+        ], ident: "Closed", fields: Unit, discriminant: 0, since: None),
+        (docs: [
+            "No ping came in time.",
+        ], ident: "TimeOver", fields: Unit, discriminant: 1, since: None),
+        (docs: [
+            "A hub said that the program is gone, or its end came after its connection was lost.",
+        ], ident: "Lost", fields: Unit, discriminant: 2, since: None),
+        (docs: [
+            "A person ended it.",
+        ], ident: "Stopped", fields: Unit, discriminant: 3, since: None),
+        (docs: [
+            "The program left the outputs on.",
+        ], ident: "Left", fields: Unit, discriminant: 4, since: None),
+        (docs: [
+            "The device was about to restart, to take an update or to lose its power.",
+        ], ident: "GoingDown", fields: Unit, discriminant: 5, since: None),
+        (docs: [
+            "The device started.",
+        ], ident: "Start", fields: Unit, discriminant: 6, since: None),
+    ], path: None, instance_of: None, future_version: Some(Variant(ident: "Unknown", bits: None)))), crate_idx: 0),
+    InLine(ty: Enum((size: Unsized, repr: Nibble, crate_idx: 0, docs: [
+        "How the steps before the safe values went, such as a ramp down.",
+    ], ident: "Steps", generics: [], variants: [
+        (docs: [
+            "Nothing went wrong, also while they still run or when the level has none.",
+        ], ident: "Fine", fields: Unit, discriminant: 0, since: None),
+        (docs: [
+            "One failed: the safe values were written without the ones after it.",
+        ], ident: "Failed", fields: Unit, discriminant: 1, since: None),
+        (docs: [
+            "They took longer than their limit: the safe values were written then.",
+        ], ident: "Late", fields: Unit, discriminant: 2, since: None),
+    ], path: None, instance_of: None, future_version: Some(Variant(ident: "Unknown", bits: None)))), crate_idx: 0),
+    SkippedFullVersion(crate_idx: 1, type_name: "units::Item", signature: [
+        171,
+        78,
+        165,
+        230,
+        55,
+        63,
+        58,
+        231,
+        95,
+        11,
+        200,
+        167,
+        241,
+        250,
+        125,
+        110,
+    ]),
+    SkippedFullVersion(crate_idx: 1, type_name: "prefix::One", signature: [
+        3,
+        215,
+        251,
+        47,
+        111,
+        152,
+        131,
+        52,
+        101,
+        190,
+        109,
+        192,
+        225,
+        204,
+        220,
+        190,
+    ]),
+    InLine(ty: Struct((size: Unsized, crate_idx: 0, docs: [
+        "The arguments of [Arming::arm](crate::Arming::arm).",
+    ], ident: "ArmArgs", generics: [], fields: Named([
+        (ident: Some("id"), default: None, since: None, ty: OutOfLine(type_idx: 0), docs: [
+            "The secret of the program.",
+        ], slot: None, series_opaque: false),
+        (ident: Some("take"), default: None, since: None, ty: OutOfLine(type_idx: 1), docs: [
+            "Its terms.",
+        ], slot: None, series_opaque: false),
+    ]), sparse: false, path: Some([
+        "calls",
+    ]), instance_of: None, extra: None)), crate_idx: 0),
+    InLine(ty: Struct((size: Unsized, crate_idx: 0, docs: [
+        "The arguments of [Arming::disarm](crate::Arming::disarm).",
+    ], ident: "DisarmArgs", generics: [], fields: Named([
+        (ident: Some("id"), default: None, since: None, ty: OutOfLine(type_idx: 0), docs: [
+            "The secret of the program.",
+        ], slot: None, series_opaque: false),
+        (ident: Some("how"), default: None, since: None, ty: OutOfLine(type_idx: 4), docs: [
+            "How its arming ends.",
+        ], slot: None, series_opaque: false),
+    ]), sparse: false, path: Some([
+        "calls",
+    ]), instance_of: None, extra: None)), crate_idx: 0),
+    InLine(ty: Struct((size: Unsized, crate_idx: 0, docs: [
+        "The arguments of [Arming::ping](crate::Arming::ping).",
+    ], ident: "PingArgs", generics: [], fields: Named([
+        (ident: Some("id"), default: None, since: None, ty: OutOfLine(type_idx: 0), docs: [
+            "The secret of the program.",
+        ], slot: None, series_opaque: false),
+    ]), sparse: false, path: Some([
+        "calls",
+    ]), instance_of: None, extra: None)), crate_idx: 0),
+], traits: [
+    InLine(level: (docs: [
+        "Who has the level it is mounted in, and until when.",
+        "",
+        "`arm`, `ping` and `disarm` run as they arrive. A device refuses them at a shared time, in a multi request and from",
+        "the bus: one that waits in the device could outlive its program and keep an output on.",
+        "",
+        "A program uses `arm(who)` of its generated client. The calls here have nothing of what that adds: the pings, the claim",
+        "in the ww hub, and the refusal of the program\'s own writes once it lost the level.",
+    ], crate_idx: 0, trait_name: "Arming", items: [
+        (id: 0, kind: Method(args: [
+            (ident: "id", ty: OutOfLine(type_idx: 0), default: None, flatten: false),
+            (ident: "take", ty: OutOfLine(type_idx: 1), default: None, flatten: false),
+        ], return_ty: Some(OutOfLine(type_idx: 2)), errors: None), multiplicity: Flat, since: None, ident: "arm", docs: [
+            "Takes the level for the program `id`, or changes the time and the name of its arming. Sent again after a lost",
+            "answer it does the same. Returns the terms in force: a program pings every quarter of the time.",
+            "",
+            "`InUse` with the program\'s name while another one has the level, and while the level is on its way to its safe",
+            "values.",
+        ], optional: None, meta: Some((claim: None, shares: [], labels: [], effects: (2), track: None, staged: false, lifecycle: None, safe: None)), identity: None),
+        (id: 1, kind: Method(args: [
+            (ident: "id", ty: OutOfLine(type_idx: 0), default: None, flatten: false),
+        ], return_ty: Some(Result(ok_ty: Tuple([]), err_ty: OutOfLine(type_idx: 3))), errors: None), multiplicity: Flat, since: None, ident: "ping", docs: [
+            "A sign of life. It never takes the level: a program that was gone for too long has to arm it again.",
+        ], optional: None, meta: Some((claim: None, shares: [], labels: [], effects: (2), track: None, staged: false, lifecycle: None, safe: None)), identity: None),
+        (id: 2, kind: Method(args: [
+            (ident: "id", ty: OutOfLine(type_idx: 0), default: None, flatten: false),
+            (ident: "how", ty: OutOfLine(type_idx: 4), default: None, flatten: false),
+        ], return_ty: Some(Result(ok_ty: Tuple([]), err_ty: OutOfLine(type_idx: 3))), errors: None), multiplicity: Flat, since: None, ident: "disarm", docs: [
+            "Ends the arming of the program `id`. The answer comes before the safe values are written: [NotArmed] of a later",
+            "ping says when they are. Sent again after a lost answer it does nothing more.",
+            "",
+            "`Refused` for [End::Leave] where the level must not run without a program.",
+        ], optional: None, meta: Some((claim: None, shares: [], labels: [], effects: (2), track: None, staged: false, lifecycle: None, safe: None)), identity: None),
+        (id: 3, kind: Property(ty: OutOfLine(type_idx: 5), access: ReadOnly(observe: true), write_err_ty: None, errors: None, batched: None), multiplicity: Flat, since: None, ident: "state", docs: [
+            "Who has the level, and how the last arming ended. A ping doesn\'t change it, so observers hear only of a program",
+            "that comes or goes.",
+        ], optional: Some((group: None)), meta: None, identity: None),
+    ], compact_id: None, meta: None), crate_idx: 0),
+], ext_crates: [
+    (crate_id: "ww_arming", version: (major: 0, minor: 1, patch: 0, pre: None, build: None)),
+    (crate_id: "exact_units", version: (major: 0, minor: 3, patch: 1, pre: None, build: None)),
+], root_omitted: None, wire: Some((line: 1, revision: 0)), ext_wire: Some([
+    Some((line: 1, revision: 0)),
+]), settings: None, moved_types: None, detail: None, short_name: None, bus: None)

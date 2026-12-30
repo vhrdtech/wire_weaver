@@ -8,13 +8,14 @@
 #![cfg_attr(not(feature = "std"), no_std)]
 
 use ww_api::prelude::*;
+use ww_api::ww_version::WireVersion;
 #[cfg(feature = "std")]
 use ww_chorus_api::NodeInfoOwned;
 use ww_chorus_api::{BusBitRates, NodeId, NodeInfo, UniqueId};
 use ww_si::origins::UnixMillis;
 use ww_si::prefix::One;
 use ww_si::units::Record;
-use ww_si::{Bytes, Fixed, Nanos, RangeU64};
+use ww_si::{Bytes, Fixed, Millis, Nanos, RangeU64};
 
 #[ww_api_root]
 pub trait Hub {
@@ -58,7 +59,120 @@ pub trait Hub {
 
     /// Who holds the levels of a device, and ending a hold for its program (SRV-118).
     ww_impl!(holds: Holds);
+
+    /// Who has armed the levels of a device, and stopping a program there (SRV-122).
+    ww_impl!(armed: Armed);
 }
+
+/// Levels of devices that programs arm through the trait `ww_arming::Arming` (SRV-122): a program in charge of a level
+/// pings the device, and the device writes the level's safe values when the pings stop. The hub passes them on and never
+/// makes one. When a program's connection closes with a level armed, the hub tells the device at once. A handover, a
+/// restart or a lend ends no arming.
+///
+/// `arm`, `ping` and `disarm` are ordinary calls of the device's API, so the hub knows them only from [Armed::tell].
+/// To [Claims] `arm` is a write: another program's claim at, above or under the level refuses it. A ping and a disarm
+/// pass, for the device compares the secret they carry.
+#[ww_trait]
+pub trait Armed {
+    /// The caller is about to arm the level at `level` of the device `key`, or has it armed: before the first `arm`, and
+    /// after each reconnect to a hub. The client library says it by itself, for the connection of the same program.
+    ///
+    /// `arming` is the item id of the trait's mount in the level, `of` the trait it is. `who` is the program's name, `time`
+    /// the time in force, `None` when the program doesn't know it yet. The program's secret is never in it.
+    #[effect(edit)]
+    fn tell(
+        key: &'i str,
+        level: RefVec<'i, UNib32>,
+        arming: UNib32,
+        of: TraitId<'i>,
+        who: &'i str,
+        time: Option<Millis<UNib32>>,
+    ) -> Result<(), TellError>;
+
+    /// The levels of the device `key` that programs behind this hub have armed, as far as they told it. The device alone
+    /// knows whether a time ran out since the last ping ([ArmedEntry::pinged]).
+    #[effect(read)]
+    fn list(key: &'i str) -> RefVec<'i, ArmedEntry<'i>>;
+
+    /// Stops the program that has the level `id` of the device `key` armed: the device writes the level's safe values.
+    /// Any program may do this, whoever has the claim. The stopped one hears it at its next ping. It stays connected and
+    /// can arm the level again.
+    #[effect(actuate)]
+    fn disarm(key: &'i str, id: ArmedId) -> Result<(), DisarmError<'i>>;
+}
+
+/// A trait of a crate on one line of its wire format.
+#[derive_shrink_wrap(owned(feature = "std"), derive(Clone, Debug, PartialEq, Eq))]
+pub struct TraitId<'i> {
+    /// Name of the crate: `ww_arming`.
+    pub crate_id: &'i str,
+    /// Name of the trait: `Arming`.
+    pub name: &'i str,
+    /// The crate's wire version.
+    pub wire: WireVersion,
+}
+
+/// An armed level of one device, unique while the hub has the device open. Another one after a program armed the level
+/// again.
+#[derive_shrink_wrap(
+    borrowed,
+    owned(feature = "std"),
+    transparent,
+    derive(Clone, Copy, Debug, PartialEq, Eq, Hash)
+)]
+pub struct ArmedId(pub u32);
+
+/// One armed level, see [Armed::list].
+#[derive_shrink_wrap(owned(feature = "std"), derive(Clone, Debug, PartialEq, Eq))]
+pub struct ArmedEntry<'i> {
+    /// Its id for [Armed::disarm].
+    pub id: ArmedId,
+    /// The level: resource ids from the device's root, array indices included.
+    pub path: RefVec<'i, UNib32>,
+    /// The name of the program.
+    pub who: &'i str,
+    /// How long the device waits for a ping, `None` while the hub doesn't know it.
+    pub time: Option<Millis<UNib32>>,
+    /// The connection the last ping came through.
+    pub client: ClientEntry<'i>,
+    /// When the hub first heard of the arming.
+    pub since: UnixMillis<u64>,
+    /// When the hub passed on the last ping.
+    pub pinged: UnixMillis<u64>,
+}
+
+/// Why [Armed::tell] failed. The program arms the level all the same, without the hub's help.
+#[derive_shrink_wrap(
+    borrowed,
+    owned(feature = "std"),
+    derive(Clone, Copy, Debug, PartialEq, Eq),
+    ww_repr = unib32
+)]
+pub enum TellError {
+    /// The hub can't read the calls of this trait, or of this version of it
+    UnknownTrait,
+    /// By the device's API there is no such trait at this level
+    NoSuchLevel,
+    /// The caller has no connection to this device through this hub
+    NotConnected,
+}
+
+ww_api::api_error!(TellError);
+
+/// Why [Armed::disarm] failed.
+#[derive_shrink_wrap(owned(feature = "std"), derive(Clone, Debug, PartialEq, Eq), ww_repr = unib32)]
+pub enum DisarmError<'i> {
+    /// No such level: it was disarmed, or its program left
+    UnknownId,
+    /// The device didn't answer: the level may be armed still
+    NoAnswer,
+    /// The device refused (why)
+    Refused { why: &'i str },
+}
+
+ww_api::api_error!(DisarmError<'i>);
+#[cfg(feature = "std")]
+ww_api::api_error!(DisarmErrorOwned);
 
 /// Holds on the levels of devices (SRV-118): a program in charge of a level gives the device signs of life, and the
 /// device takes the level to its safe state when they stop. The hub passes them on and never makes one. When a

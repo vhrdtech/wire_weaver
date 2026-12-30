@@ -8,6 +8,7 @@ use ww_api::prelude::*;
 #[ww_api_root]
 #[effect(actuate)]
 trait Machine {
+    #[claim]
     ww_impl!(motor: Motor);
     #[lifecycle(hold = required, time = "1 s")]
     ww_impl!(axis[]: Axis);

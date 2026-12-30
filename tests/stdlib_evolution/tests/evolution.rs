@@ -1,4 +1,4 @@
-//! The framework crates with API snapshots (`ww_link`, `ww_client_server`, `ww_chorus`, `ww_timebase`, `ww_tap`) checked against
+//! The framework crates with API snapshots (`ww_link`, `ww_client_server`, `ww_arming`, `ww_chorus`, `ww_timebase`, `ww_tap`) checked against
 //! their own `api_snapshots/` (docs/evolution/checking_every_commit.md), one test per crate, from this crate rather than each
 //! crate's own `tests/evolution.rs` (TOOL-31): the `wire_weaver_evolution` dev-dependency turns on wide number
 //! features in shared deps (`ww_numeric`, `exact_units`) through cargo's feature unification, which broke narrow
@@ -94,8 +94,8 @@ fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-/// The crates whose `api_snapshots/` are saved here: ww_tap, ww_link, ww_timebase, ww_client_server, ww_chorus,
-/// ww_chorus_api and ww_trace_context, then the ww_base crates from the checkout `Cargo.lock` pins.
+/// The crates whose `api_snapshots/` are saved here: ww_tap, ww_link, ww_timebase, ww_client_server, ww_arming,
+/// ww_chorus, ww_chorus_api and ww_trace_context, then the ww_base crates from the checkout `Cargo.lock` pins.
 fn crate_dirs() -> Vec<PathBuf> {
     let root = root();
     let mut crate_dirs = vec![
@@ -103,6 +103,7 @@ fn crate_dirs() -> Vec<PathBuf> {
         root.join("ww_link"),
         root.join("ww_timebase"),
         root.join("ww_client_server"),
+        root.join("ww_arming"),
         root.join("ww_chorus"),
         root.join("ww_chorus_api"),
         root.join("ww_trace_context"),
@@ -154,6 +155,11 @@ fn saved_snapshots_evolve_correctly() {
                 .unwrap_or_else(|e| panic!("{}: {e}: {:?}", crate_dir.display(), report.breaking));
         }
     }
+}
+
+#[test]
+fn ww_arming() {
+    check_at(Path::new("ww_arming"));
 }
 
 #[test]

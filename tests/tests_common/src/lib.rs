@@ -22,6 +22,7 @@ use wire_weaver::{
 };
 use wire_weaver_client::in_process::{self, TokioClock};
 use ww_client_server::timed::{AtQueue, SharedTime};
+use ww_device::arming::Arms;
 
 /// Message buffers of the test device (`ww_device::Server` scratch, in-process link).
 pub const MAX_MESSAGE_LEN: usize = 1024;
@@ -167,6 +168,12 @@ pub trait TestProcessEventsAsync {
         None
     }
 
+    /// The levels programs arm through the trait `Arming` (SRV-122), [ARM_PLACES] of them. `None`, the default: every
+    /// arming is refused, as by a device without a table.
+    fn arms(&self) -> Option<&'static Arms<ARM_PLACES>> {
+        None
+    }
+
     /// The server's levels, see `WireWeaverAsyncApiBackend::levels`. `None` by default.
     fn levels(&mut self) -> Option<&mut dyn wire_weaver::lifecycle::Levels> {
         None
@@ -185,6 +192,9 @@ pub type Wakeup = Pin<Box<dyn Future<Output = ()> + Send>>;
 
 /// A test device's shared time, see [TestProcessEventsAsync::shared_clock].
 pub type SharedClock = Arc<dyn Fn() -> SharedTime + Send + Sync>;
+
+/// Places in the table of a test device whose levels programs arm, see [TestProcessEventsAsync::arms].
+pub const ARM_PLACES: usize = 5;
 
 /// Timed requests that can wait on a test device at once.
 pub const AT_SLOTS: usize = 2;
@@ -559,6 +569,10 @@ trait Process {
         None
     }
 
+    fn arms(&self) -> Option<&'static Arms<ARM_PLACES>> {
+        None
+    }
+
     fn levels(&mut self) -> Option<&mut dyn wire_weaver::lifecycle::Levels> {
         None
     }
@@ -626,6 +640,10 @@ impl<S: TestProcessEventsAsync> Process for AsyncServer<S> {
 
     fn holds(&self) -> Option<&'static dyn ww_device::lifecycle::HoldTable> {
         self.0.holds()
+    }
+
+    fn arms(&self) -> Option<&'static Arms<ARM_PLACES>> {
+        self.0.arms()
     }
 
     fn levels(&mut self) -> Option<&mut dyn wire_weaver::lifecycle::Levels> {
@@ -1068,6 +1086,9 @@ async fn serve<S: Process, Rx: ww_device::MessageRx<Key: ww_device::SessionKey>>
         &mut event_scratch,
     )
     .with_medium(medium);
+    if let Some(arms) = backend.server.arms() {
+        return run(server.with_arming(arms), backend, from_test, links).await;
+    }
     match (backend.server.shared_clock(), backend.server.holds()) {
         (None, Some(holds)) => {
             run(server.with_lifecycle(holds), backend, from_test, links).await;

@@ -9,6 +9,7 @@ use crate::codegen::client::observe as client_observe;
 pub use crate::codegen::client::request::SlotLen;
 use crate::codegen::client::request::{self, LevelMods, LevelPath, Requests};
 use crate::codegen::index_chain::IndexChain;
+use crate::codegen::server::arming::is_arming;
 use crate::codegen::server::introspect::{IntrospectTs, introspect_prepare, track_files};
 use crate::codegen::ty_def::{TyPos, ty_def, ty_def_by_idx};
 use crate::codegen::util;
@@ -433,6 +434,13 @@ fn client_structs_recursive(
     if has_hold && api_level.items.iter().all(|item| item.ident != "hold") {
         methods.extend(hold_fn(ctx, &index_chain));
     }
+    // here too: the level is armed through `Commander::prepare_arm` then
+    if has_hold
+        && api_level.items.iter().all(|item| item.ident != "arm")
+        && let Some(mount) = arming_mount(api_bundle, api_level)
+    {
+        methods.extend(arm_fn(ctx, &index_chain, mount));
+    }
 
     let mut maybe_signature = quote! {};
     let mut maybe_doc = quote! {};
@@ -620,6 +628,32 @@ fn hold_fn(ctx: &Ctx, index_chain: &TokenStream) -> TokenStream {
             let index_chain = #index_chain;
             let path_kind = #path_kind;
             self.cmd.prepare_hold(path_kind, who)
+        }
+    }
+}
+
+/// The item id of the trait `ww_arming::Arming` in `level` (SRV-122), `None` where it isn't mounted.
+pub(crate) fn arming_mount(api_bundle: &CodegenBundle, level: &ApiLevelOwned) -> Option<u32> {
+    let mut items = level.items.iter();
+    let mount = items.find(|item| {
+        matches!(item.kind, ApiItemKindOwned::Trait { .. })
+            && item
+                .get_as_level(api_bundle)
+                .is_ok_and(|level| is_arming(api_bundle, level))
+    });
+    mount.map(|item| item.id.0)
+}
+
+/// `arm(who)` of a level with `#[lifecycle(hold = ..)]` that mounts `ww_arming::Arming` as its item `mount` (SRV-122).
+fn arm_fn(ctx: &Ctx, index_chain: &TokenStream, mount: u32) -> TokenStream {
+    let path_kind = &ctx.path_kind;
+    quote! {
+        /// Arms this level for the program named `who`, with `send()`: from then on the device writes the level's safe
+        /// values when this program is gone.
+        pub fn arm(&self, who: &str) -> wire_weaver_client::PreparedArm {
+            let index_chain = #index_chain;
+            let path_kind = #path_kind;
+            self.cmd.prepare_arm(path_kind, UNib32(#mount), who)
         }
     }
 }

@@ -1,4 +1,5 @@
-//! What a connection knows of the holds taken on it, and which requests it refuses once one is lost.
+//! What a connection knows of the levels this program has, and which requests it refuses once one is lost. It is the
+//! same for a hold (SRV-118) and for a level armed through the trait `Arming` (SRV-122).
 
 use super::clock;
 use crate::Error;
@@ -11,6 +12,7 @@ use wire_weaver::Priority;
 use wire_weaver::shrink_wrap::{
     DeserializeShrinkWrapOwned, SerializeShrinkWrapOwned, UNib32, UVlq32Backfill,
 };
+use ww_arming::ArmId;
 use ww_client_core::Feeding;
 use ww_client_server::hold::{
     HoldEvent, HoldOpOwned, HoldRecordOwned, HoldStateOwned, HoldToken, Millis,
@@ -19,12 +21,41 @@ use ww_client_server::{
     MultiIndexOwned, PathKindOwned, RequestKindOwned, RequestOwned, ResourceIndex,
 };
 
-/// A hold this program had and has no more: on which level, since when and why. See [Error::HoldLost].
+/// A level this program had and has no more: which one, since when and why. [HoldLost] of a hold,
+/// [ArmingLost](crate::ArmingLost) of an armed one.
 #[derive(Clone, Debug)]
-pub struct HoldLost {
+pub struct LevelLost<W> {
     level: String,
     since: StdInstant,
-    why: HoldLoss,
+    why: W,
+}
+
+/// A hold this program had and has no more: on which level, since when and why. See [Error::HoldLost].
+pub type HoldLost = LevelLost<HoldLoss>;
+
+/// Why a level is lost, as its protocol tells it.
+pub trait Loss: Clone + std::fmt::Debug + Send + Sync + 'static {
+    /// What the program did to have a level: "has a hold on".
+    const HAS: &'static str;
+
+    /// No sign of life was answered within `time`.
+    fn silent(time: Millis<u32>) -> Self;
+
+    /// The loss of `level`, for people: `ago` is the time since then.
+    fn describe(&self, level: &str, ago: Duration, f: &mut Formatter<'_>) -> std::fmt::Result;
+
+    /// It as the client's error.
+    fn into_error(lost: LevelLost<Self>) -> Error;
+}
+
+/// What the answer to a sign of life says.
+pub(crate) enum Sign<W> {
+    /// The program has the level on
+    Kept,
+    /// It has not: why, and how long ago it ended where the device says so
+    Over { why: W, ago: Option<Duration> },
+    /// A newer device's answer: not one that keeps the level
+    Unclear,
 }
 
 /// Why a hold is lost.
@@ -43,28 +74,42 @@ pub enum HoldLoss {
     },
 }
 
-impl HoldLost {
+impl<W> LevelLost<W> {
     /// The level, by its name in the API: `supply[1]`.
     pub fn level(&self) -> &str {
         &self.level
     }
 
     /// Why.
-    pub fn why(&self) -> &HoldLoss {
+    pub fn why(&self) -> &W {
         &self.why
     }
 
-    /// The time since the hold ended. For [HoldLoss::Unknown], since this program learned of it.
+    /// The time since it ended, or since this program learned of it where nobody knows more.
     pub fn ago(&self) -> Duration {
         clock::now().saturating_duration_since(self.since)
     }
 }
 
-impl Display for HoldLost {
+impl<W: Loss> Display for LevelLost<W> {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let ago = Duration::from_millis(self.ago().as_millis().try_into().unwrap_or(u64::MAX));
-        write!(f, "the hold on {} was lost {ago:?} ago: ", self.level)?;
-        match &self.why {
+        self.why.describe(&self.level, ago, f)
+    }
+}
+
+impl<W: Loss> std::error::Error for LevelLost<W> {}
+
+impl Loss for HoldLoss {
+    const HAS: &'static str = "has a hold on";
+
+    fn silent(time: Millis<u32>) -> Self {
+        HoldLoss::Silent { time }
+    }
+
+    fn describe(&self, level: &str, ago: Duration, f: &mut Formatter<'_>) -> std::fmt::Result {
+        write!(f, "the hold on {level} was lost {ago:?} ago: ")?;
+        match self {
             HoldLoss::Ended(record) => f.write_str(match record.event {
                 HoldEvent::Lost => "the device got no sign of life in time",
                 HoldEvent::Closed => "it was ended",
@@ -83,26 +128,31 @@ impl Display for HoldLost {
             }
         }
     }
+
+    fn into_error(lost: HoldLost) -> Error {
+        Error::HoldLost(Box::new(lost))
+    }
 }
 
-impl std::error::Error for HoldLost {}
-
-/// One hold, shared by its handle, what feeds it and the connection's [HoldRegistry].
-pub(crate) struct HoldShared {
+/// One level this program has, shared by its handle, what signs for it and the connection's [HoldRegistry].
+pub(crate) struct Shared<W> {
     path: PathKindOwned,
     /// Its level for people.
     level: String,
     time: Millis<u32>,
     /// When it was asked for
     taken: StdInstant,
-    state: Mutex<State>,
+    state: Mutex<State<W>>,
 }
 
-struct State {
+/// A held level.
+pub(crate) type HoldShared = Shared<HoldLoss>;
+
+struct State<W> {
     /// When the newest answered sign of life was sent: the device's time runs from there at the earliest.
     answered: StdInstant,
     /// The loss, once the device or the program was told of it: from then on the hold is never open again.
-    lost: Option<HoldLost>,
+    lost: Option<LevelLost<W>>,
     signs: Signs,
 }
 
@@ -118,15 +168,15 @@ enum Signs {
     Gone,
 }
 
-impl HoldShared {
-    /// A hold granted for `time`, asked for at `taken`.
+impl<W: Loss> Shared<W> {
+    /// A level granted for `time`, asked for at `taken`.
     pub(crate) fn new(
         path: PathKindOwned,
         level: String,
         time: Millis<u32>,
         taken: StdInstant,
     ) -> Self {
-        HoldShared {
+        Shared {
             path,
             level,
             time,
@@ -156,11 +206,11 @@ impl HoldShared {
     }
 
     /// The device answered the sign of life sent at `sent`.
-    pub(crate) fn fed(&self, sent: StdInstant, answer: &HoldStateOwned) {
+    pub(crate) fn signed(&self, sent: StdInstant, answer: Sign<W>) {
         let now = clock::now();
+        let mut state = self.state.locked();
         let (why, ago) = match answer {
-            HoldStateOwned::Held => {
-                let mut state = self.state.locked();
+            Sign::Kept => {
                 state.answered = state.answered.max(sent);
                 // the device counts from when a sign arrives, so it may hold for a moment longer than was told
                 if state.lost.is_some() && state.signs == Signs::Wanted {
@@ -168,25 +218,24 @@ impl HoldShared {
                 }
                 return;
             }
-            HoldStateOwned::Ended { record } => (
-                HoldLoss::Ended(record.clone()),
-                Duration::from_millis(record.ago.get().0.into()),
-            ),
-            HoldStateOwned::NotHeld => (HoldLoss::Unknown, Duration::ZERO),
-            // a newer device's: not an answer that keeps the hold
-            HoldStateOwned::Unknown(_) => return,
+            Sign::Over { why, ago } => (why, ago),
+            Sign::Unclear => return,
         };
-        let lost = HoldLost {
-            level: self.level.clone(),
-            since: now.checked_sub(ago).unwrap_or(now),
-            why,
-        };
-        let mut state = self.state.locked();
-        if state.signs != Signs::Gone {
-            // the device knows better than the clock here
-            state.lost = Some(lost);
-            state.signs = Signs::Gone;
+        if state.signs == Signs::Gone {
+            return;
         }
+        let since = match ago {
+            Some(ago) => now.checked_sub(ago).unwrap_or(now),
+            // no later than when the last answered sign ran out
+            None => now.min(self.lost_at(&state)),
+        };
+        // the device knows better than the clock here
+        state.lost = Some(LevelLost {
+            level: self.level.clone(),
+            since,
+            why,
+        });
+        state.signs = Signs::Gone;
     }
 
     /// The hold is over for good: the device said so, or another one was asked for in its place.
@@ -209,7 +258,7 @@ impl HoldShared {
     }
 
     /// [check](Self::check) for the program: a loss it is told of stays one, whatever the device answers later.
-    pub(crate) fn tell(&self, now: StdInstant) -> Result<(), HoldLost> {
+    pub(crate) fn tell(&self, now: StdInstant) -> Result<(), LevelLost<W>> {
         let mut state = self.state.locked();
         let checked = self.check_state(&state, now);
         state.lost = checked.as_ref().err().cloned();
@@ -218,31 +267,104 @@ impl HoldShared {
 
     /// Whether the hold is open at `now`, as far as this program can know: `Err` once the device ended it, or once it
     /// must have.
-    pub(crate) fn check(&self, now: StdInstant) -> Result<(), HoldLost> {
+    pub(crate) fn check(&self, now: StdInstant) -> Result<(), LevelLost<W>> {
         self.check_state(&self.state.locked(), now)
     }
 
-    fn is_open(&self, now: StdInstant) -> bool {
-        self.check(now).is_ok()
+    /// From when on the device may have ended it, without another answer.
+    fn lost_at(&self, state: &State<W>) -> StdInstant {
+        Feeding::new(self.time, state.answered).lost_at()
     }
 
-    fn check_state(&self, state: &State, now: StdInstant) -> Result<(), HoldLost> {
+    fn check_state(&self, state: &State<W>, now: StdInstant) -> Result<(), LevelLost<W>> {
         if let Some(lost) = &state.lost {
             return Err(lost.clone());
         }
-        let lost_at = Feeding::new(self.time, state.answered).lost_at();
+        let lost_at = self.lost_at(state);
         if now < lost_at {
             return Ok(());
         }
-        Err(HoldLost {
+        Err(LevelLost {
             level: self.level.clone(),
             since: lost_at,
-            why: HoldLoss::Silent { time: self.time },
+            why: W::silent(self.time),
         })
     }
 }
 
-/// The holds of this program on a device: shared by its Commander's clones and mount views, and kept over a new
+impl HoldShared {
+    /// The device answered the sign of life sent at `sent`.
+    pub(crate) fn fed(&self, sent: StdInstant, answer: &HoldStateOwned) {
+        self.signed(sent, Sign::from(answer));
+    }
+}
+
+impl From<&HoldStateOwned> for Sign<HoldLoss> {
+    fn from(answer: &HoldStateOwned) -> Self {
+        match answer {
+            HoldStateOwned::Held => Sign::Kept,
+            HoldStateOwned::Ended { record } => Sign::Over {
+                why: HoldLoss::Ended(record.clone()),
+                ago: Some(Duration::from_millis(record.ago.get().0.into())),
+            },
+            HoldStateOwned::NotHeld => Sign::Over {
+                why: HoldLoss::Unknown,
+                ago: Some(Duration::ZERO),
+            },
+            HoldStateOwned::Unknown(_) => Sign::Unclear,
+        }
+    }
+}
+
+/// A level this program has, whichever way it took it.
+trait Kept: Send + Sync {
+    fn path_kind(&self) -> &PathKindOwned;
+    fn path(&self) -> Option<&[ResourceIndex]>;
+    /// When it was asked for.
+    fn taken(&self) -> StdInstant;
+    /// Since when it is lost at `now`, `None` while the program has it.
+    fn lost_since(&self, now: StdInstant) -> Option<StdInstant>;
+    /// [Shared::tell] with the client's error.
+    fn tell(&self, now: StdInstant) -> Result<(), Error>;
+    /// [Shared::give_up].
+    fn give_up(&self, now: StdInstant) -> bool;
+}
+
+impl<W: Loss> Kept for Shared<W> {
+    fn path_kind(&self) -> &PathKindOwned {
+        &self.path
+    }
+
+    fn path(&self) -> Option<&[ResourceIndex]> {
+        self.path()
+    }
+
+    fn taken(&self) -> StdInstant {
+        self.taken
+    }
+
+    fn lost_since(&self, now: StdInstant) -> Option<StdInstant> {
+        self.check(now).err().map(|lost| lost.since)
+    }
+
+    fn tell(&self, now: StdInstant) -> Result<(), Error> {
+        self.tell(now).map_err(W::into_error)
+    }
+
+    fn give_up(&self, now: StdInstant) -> bool {
+        self.give_up(now)
+    }
+}
+
+/// One of the calls of the trait `Arming`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ArmingCall {
+    Arm,
+    Ping,
+    Disarm,
+}
+
+/// The levels this program has on a device, held or armed: shared by its Commander's clones and mount views, and kept over a new
 /// connection.
 #[derive(Clone)]
 pub struct HoldRegistry(Arc<Program>);
@@ -251,7 +373,12 @@ struct Program {
     /// One for all the holds: by it the device knows that a level above or under a held one is taken by the same
     /// program.
     token: HoldToken,
+    /// The same for the levels it arms.
+    arm_id: ArmId,
     known: Mutex<Vec<Entry>>,
+    /// Where the trait `Arming` is mounted in the levels this program armed: its calls there are no commands. One
+    /// entry a level of the API at most
+    armings: Mutex<Vec<Vec<ResourceIndex>>>,
     /// The lowest priority a call or write was sent with
     lowest: Mutex<Priority>,
 }
@@ -260,29 +387,31 @@ enum Entry {
     /// Asked for, not answered yet
     Taking(PathKindOwned),
     /// Taken, for as long as its handle lives
-    Taken(Arc<HoldShared>),
+    Taken(Arc<dyn Kept>),
 }
 
 impl Default for HoldRegistry {
     fn default() -> Self {
         HoldRegistry(Arc::new(Program {
             token: HoldToken::from_random(crate::rt::random()),
+            arm_id: ArmId::from_random(crate::rt::random()),
             known: Mutex::default(),
+            armings: Mutex::default(),
             lowest: Mutex::new(Priority::HIGHEST),
         }))
     }
 }
 
-/// The place of a hold in its [HoldRegistry]: from before it is asked for until its handle goes.
-pub(crate) struct Place {
+/// The place of a level in its [HoldRegistry]: from before it is asked for until its handle goes.
+pub(crate) struct Place<W = HoldLoss> {
     registry: HoldRegistry,
     path: PathKindOwned,
-    hold: Option<Arc<HoldShared>>,
+    hold: Option<Arc<Shared<W>>>,
 }
 
-impl Place {
-    /// The hold is taken.
-    pub(crate) fn taken(&mut self, hold: Arc<HoldShared>) {
+impl<W: Loss> Place<W> {
+    /// The program has the level.
+    pub(crate) fn taken(&mut self, hold: Arc<Shared<W>>) {
         let mut known = self.registry.0.known.locked();
         known.retain(|entry| !matches!(entry, Entry::Taking(path) if same(path, &self.path)));
         known.push(Entry::Taken(hold.clone()));
@@ -290,11 +419,13 @@ impl Place {
     }
 }
 
-impl Drop for Place {
+impl<W> Drop for Place<W> {
     fn drop(&mut self) {
         let mut known = self.registry.0.known.locked();
         known.retain(|entry| match (entry, &self.hold) {
-            (Entry::Taken(other), Some(hold)) => !Arc::ptr_eq(other, hold),
+            (Entry::Taken(other), Some(hold)) => {
+                !std::ptr::addr_eq(Arc::as_ptr(other), Arc::as_ptr(hold))
+            }
             (Entry::Taking(path), None) => !same(path, &self.path),
             _ => true,
         });
@@ -307,8 +438,43 @@ impl HoldRegistry {
         self.0.token
     }
 
-    /// Every hold taken and not dropped.
-    fn taken(&self) -> Vec<Arc<HoldShared>> {
+    /// The program's id for the levels it arms on this device. Never logged.
+    pub(crate) fn arm_id(&self) -> ArmId {
+        self.0.arm_id
+    }
+
+    /// The trait `Arming` is mounted at `path`: its calls there pass a loss and keep their place among the writes.
+    pub(crate) fn note_arming(&self, path: Vec<ResourceIndex>) {
+        let mut armings = self.0.armings.locked();
+        if !armings.contains(&path) {
+            armings.push(path);
+        }
+    }
+
+    /// Which call of a trait `Arming` that this program noted a request of `kind` to `path` is.
+    pub(crate) fn arming_call(
+        &self,
+        path: &[ResourceIndex],
+        kind: &RequestKindOwned,
+    ) -> Option<ArmingCall> {
+        let RequestKindOwned::Call { .. } = kind else {
+            return None;
+        };
+        let (method, mount) = path.split_last()?;
+        let armings = self.0.armings.locked();
+        if !armings.iter().any(|arming| arming == mount) {
+            return None;
+        }
+        match method.get().0 {
+            ww_arming::calls::ARM => Some(ArmingCall::Arm),
+            ww_arming::calls::PING => Some(ArmingCall::Ping),
+            ww_arming::calls::DISARM => Some(ArmingCall::Disarm),
+            _ => None,
+        }
+    }
+
+    /// Every level taken and not dropped.
+    fn taken(&self) -> Vec<Arc<dyn Kept>> {
         let known = self.0.known.locked();
         let taken = known.iter().filter_map(|entry| match entry {
             Entry::Taken(hold) => Some(hold.clone()),
@@ -317,16 +483,26 @@ impl HoldRegistry {
         taken.collect()
     }
 
-    /// Makes a place for a hold on the level at `path`, before it is asked for. One this program lost there is over for
-    /// good.
+    /// [place](Self::place) of a hold.
+    #[cfg(test)]
+    pub(crate) fn take(&self, path: PathKindOwned, level: &str) -> Result<Place, Error> {
+        self.place(path, level)
+    }
+
+    /// Makes a place for the level at `path`, before it is asked for. One this program lost there is over for good.
     ///
     /// # Errors
     ///
     /// When this program has the level already, or is taking it. A level above or under it is no error.
-    pub(crate) fn take(&self, path: PathKindOwned, level: &str) -> Result<Place, Error> {
-        let again = || Error::User(format!("this program has a hold on {level} already"));
+    pub(crate) fn place<W: Loss>(
+        &self,
+        path: PathKindOwned,
+        level: &str,
+    ) -> Result<Place<W>, Error> {
+        let again = || Error::User(format!("this program {} {level} already", W::HAS));
         let now = clock::now();
-        for hold in self.taken().iter().filter(|hold| same(&hold.path, &path)) {
+        let taken = self.taken();
+        for hold in taken.iter().filter(|hold| same(hold.path_kind(), &path)) {
             if !hold.give_up(now) {
                 return Err(again());
             }
@@ -345,16 +521,26 @@ impl HoldRegistry {
         })
     }
 
-    /// The priority a request of `kind` goes out with, when its sender asked for `asked`. The end of a hold passes no
-    /// call or write sent before it: one that still waits would run after the safe state. A take passes no end: that of a
-    /// lost hold would end the new one, which has the same token.
-    pub(crate) fn priority(&self, asked: Priority, kind: &RequestKindOwned) -> Priority {
+    /// The priority a request of `kind` to `path` goes out with, when its sender asked for `asked`. The end of a hold or
+    /// of an arming passes no call or write sent before it: one that still waits would run after the safe state. A take
+    /// passes no end: that of a lost level would end the new one, which has the same secret.
+    pub(crate) fn priority(
+        &self,
+        asked: Priority,
+        path: Option<&[ResourceIndex]>,
+        kind: &RequestKindOwned,
+    ) -> Priority {
+        let arming = path.and_then(|path| self.arming_call(path, kind));
         let mut lowest = self.0.lowest.locked();
-        if matches!(
+        let is_last = matches!(
             kind.hold(),
             Some(HoldOpOwned::End { .. } | HoldOpOwned::Take { .. })
-        ) {
+        ) || matches!(arming, Some(ArmingCall::Arm | ArmingCall::Disarm));
+        if is_last {
             return asked.min(*lowest);
+        }
+        if arming.is_some() {
+            return asked;
         }
         // whatever acts on a level acts at or under the root
         if reaches(&[], &[], kind) {
@@ -371,18 +557,21 @@ impl HoldRegistry {
         kind: &RequestKindOwned,
     ) -> Result<(), Error> {
         let taken = self.taken();
+        if taken.is_empty() || self.arming_call(path, kind).is_some() {
+            return Ok(());
+        }
         let now = clock::now();
         for hold in &taken {
             let Some(level) = hold.path().filter(|level| reaches(level, path, kind)) else {
                 continue;
             };
-            let Err(lost) = hold.check(now) else {
+            let Some(lost_since) = hold.lost_since(now) else {
                 continue;
             };
-            let open = taken.iter().filter(|other| other.is_open(now));
-            let open: Vec<_> = open.filter_map(|o| Some((o.path()?, o.taken))).collect();
+            let open = taken.iter().filter(|other| other.lost_since(now).is_none());
+            let open: Vec<_> = open.filter_map(|o| Some((o.path()?, o.taken()))).collect();
             let again = |(at, taken): &(&[ResourceIndex], StdInstant)| {
-                level.starts_with(at) && *taken >= lost.since
+                level.starts_with(at) && *taken >= lost_since
             };
             let held_inside = |target: &[ResourceIndex]| {
                 let inside =
@@ -390,8 +579,7 @@ impl HoldRegistry {
                 open.iter().any(|(at, _)| inside(at))
             };
             if !open.iter().any(again) && !all_targets(level, path, kind, held_inside) {
-                let told = hold.tell(now);
-                told.map_err(|lost| Error::HoldLost(Box::new(lost)))?;
+                hold.tell(now)?;
             }
         }
         Ok(())
@@ -401,7 +589,11 @@ impl HoldRegistry {
     /// meanwhile, and the request would run after the safe state.
     pub(crate) fn allow_waiting(&self, request: &[u8]) -> Result<(), Error> {
         let now = clock::now();
-        if self.taken().iter().all(|hold| hold.is_open(now)) {
+        if self
+            .taken()
+            .iter()
+            .all(|hold| hold.lost_since(now).is_none())
+        {
             return Ok(());
         }
         // the last byte of the place is a whole seq 0

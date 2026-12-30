@@ -18,15 +18,16 @@ use wire_weaver_client::local_socket::device::{DeviceRx, DeviceTx};
 use wire_weaver_server::opened::{OpenedListener, OpenedSender};
 use wire_weaver_server::{Connection, Limits, Listener, PumpId, Pumps};
 use ww_hub_api::{
-    AdoptErrorOwned, BusAddress, BusAttached, BusEntryOwned, BusErrorOwned, BusPart, BusPriority,
-    CaptureErrorOwned, CaptureId, CaptureOptions, CapturePageOwned, ClaimEntryOwned,
-    ClaimErrorOwned, ClientEntryOwned, DeviceEntryOwned, EndHoldErrorOwned, GiveErrorOwned,
-    GivenBackOwned, HandoverError, HoldEntryOwned, HoldId, HubInfoOwned, HubStatusOwned,
-    MAX_WATCHES, Message, Pressure, RamMax, ReleaseError, SaveInfoOwned, SyncEntryOwned,
-    TakeErrorOwned, WatchId,
+    AdoptErrorOwned, ArmedEntryOwned, ArmedId, BusAddress, BusAttached, BusEntryOwned,
+    BusErrorOwned, BusPart, BusPriority, CaptureErrorOwned, CaptureId, CaptureOptions,
+    CapturePageOwned, ClaimEntryOwned, ClaimErrorOwned, ClientEntryOwned, DeviceEntryOwned,
+    DisarmErrorOwned, EndHoldErrorOwned, GiveErrorOwned, GivenBackOwned, HandoverError,
+    HoldEntryOwned, HoldId, HubInfoOwned, HubStatusOwned, MAX_WATCHES, Message, Pressure, RamMax,
+    ReleaseError, SaveInfoOwned, SyncEntryOwned, TakeErrorOwned, TellError, TraitIdOwned, WatchId,
 };
 
 use crate::Hub;
+use crate::arming::ToldLevel;
 use crate::bus::access::Asker;
 use crate::captures::{Act, HostWatch, WatchCount};
 
@@ -380,6 +381,60 @@ mod server {
             let key = crate::bus::device_key(&hub, key);
             RpcResult::Ready(
                 to_end(async move { hub.end_hold(&key, id).await })
+                    .await
+                    .map_err(Into::into),
+            )
+        }
+
+        #[expect(
+            clippy::too_many_arguments,
+            reason = "the arguments of the API's method"
+        )]
+        async fn armed_tell(
+            &mut self,
+            _cx: &mut Context<'_, impl EventOut>,
+            key: String,
+            level: Vec<UNib32>,
+            arming: UNib32,
+            of: TraitIdOwned,
+            who: String,
+            time: Option<ww_si::Millis<UNib32>>,
+        ) -> RpcResult<Result<(), wire_weaver::Error<'_, TellError>>> {
+            let (hub, id) = (self.hub.clone(), self.id);
+            let key = crate::bus::device_key(&hub, key);
+            let level = ToldLevel {
+                level: level.iter().map(|n| n.0).collect(),
+                mount: arming.0,
+                who,
+                time: time.map(|time| Duration::from_millis(time.get().0.into())),
+            };
+            RpcResult::Ready(
+                to_end(async move { hub.tell(id, &key, &of, level).await })
+                    .await
+                    .map_err(Into::into),
+            )
+        }
+
+        async fn armed_list(
+            &mut self,
+            _cx: &mut Context<'_, impl EventOut>,
+            key: String,
+        ) -> RpcResult<Vec<ArmedEntryOwned>> {
+            let hub = self.hub.clone();
+            let key = crate::bus::device_key(&hub, key);
+            RpcResult::Ready(to_end(async move { hub.armed_on(&key).await }).await)
+        }
+
+        async fn armed_disarm(
+            &mut self,
+            _cx: &mut Context<'_, impl EventOut>,
+            key: String,
+            id: ArmedId,
+        ) -> RpcResult<Result<(), wire_weaver::Error<'_, DisarmErrorOwned>>> {
+            let hub = self.hub.clone();
+            let key = crate::bus::device_key(&hub, key);
+            RpcResult::Ready(
+                to_end(async move { hub.disarm(&key, id).await })
                     .await
                     .map_err(Into::into),
             )

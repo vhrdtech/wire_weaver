@@ -305,9 +305,7 @@ pub fn gen_server(
         Ok(omissions) => omissions,
         Err(e) => return quote! { compile_error!(#e); },
     };
-    if !config.holds {
-        omissions.leave_out_arming(api_bundle);
-    }
+    omissions.leave_out_arming(api_bundle, config.holds);
     let omissions = omissions;
     let arming = arming::mount_paths(api_bundle);
     // owned argument structs of a `no_alloc = false` server are read with `des_shrink_wrap_owned` (API-21)

@@ -160,6 +160,11 @@
 ### Features
 
 - `DynResource::mount_slot` and `mounted_root` are public, for a program that keeps its `MountView`; `MountPresenceOwned` is re-exported (TOOL-49).
+- `Commander::prepare_arm`, `PreparedArm`, `Armed`: arm a level through the trait `Arming`, with pings, claim and `disarm` (SRV-122).
+- `ww_arming` is exported: the types a program disarms with and reads (SRV-122).
+- Programs behind the ww hub tell it which levels they arm; an older hub gives one warning (SRV-122).
+- `Error::ArmingLost`: what later calls and writes to a lost level fail with, until the program arms it again (SRV-122).
+- `HoldLost` is `LevelLost<HoldLoss>`, a type it shares with `ArmingLost`; nothing changes in its use (SRV-122).
 - `PreparedHold::take` gives a `Hold`: fed by the client on request, kept over a reconnect, lost when dropped (SRV-118).
 - Recorded, traced and logged messages show a hold's token as zeros; raw frames still hold it (SRV-118).
 - `PreparedHold::without_claim` takes a hold without the claim of a level with `#[claim]` (SRV-118).

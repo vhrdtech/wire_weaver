@@ -6,6 +6,9 @@
 
 ### Features
 
+- Clients get `arm(who)` for a level that mounts `ww_arming::Arming`, unless an item has that name (SRV-122).
+- Clients of firmware get `arm_path()` for such a level: the path of the trait in it (SRV-122).
+- An `#[optional]` mount of `Arming` is left out in a level without `hold = ..`; it was an error (SRV-122).
 - Servers get `SLOT_<PROPERTY>` for each property they have in the bus's schedule, for a `Slot` of the firmware (CBUS-23).
 - `schedule!` in a `#[chorus_bus]` root; servers of such a bus get `CHORUS_SCHEDULE`, its table of slots (CBUS-23).
 - The API model accepts `custom_wire_hash`, a directive of shrink_wrap types it has no use for (SRV-121).
@@ -31,6 +34,7 @@
 
 ### Fixes
 
+- `commit_staged()` of async firmware clients compiles: its path had one element too many (CLT-14).
 - An API crate nested inside another crate's directory finds its workspace.
 - A held level without a writable property no longer gives an `unreachable_code` warning in the generated server (SRV-118).
 - Generated `next_wake` pauses when the link did not take the end of a removed observed element (SRV-118).

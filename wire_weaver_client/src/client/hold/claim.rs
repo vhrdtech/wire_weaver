@@ -3,7 +3,7 @@
 
 use super::run_on_loop;
 use crate::client::prepared_connection::Reconnect;
-use crate::connection_event::{ConnectionState, Route};
+use crate::connection_event::is_through_hub;
 use crate::event_loop::command::Command;
 use crate::hub::HubClient;
 use crate::{CallError, Error};
@@ -134,16 +134,6 @@ impl ClaimTarget {
             }
         }
     }
-}
-
-fn is_through_hub(state: &ConnectionState) -> bool {
-    matches!(
-        state,
-        ConnectionState::Connected {
-            route: Route::Hub,
-            ..
-        }
-    )
 }
 
 struct Claimed {

@@ -1,6 +1,8 @@
 //! Tests of `client = "embedded", use_async = true` (CLT-14) and of `Server::with_peers`, see the README.
 
 #[cfg(test)]
+mod arming_tests;
+#[cfg(test)]
 mod board;
 #[cfg(test)]
 mod bus;

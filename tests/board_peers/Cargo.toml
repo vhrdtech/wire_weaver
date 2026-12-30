@@ -10,6 +10,7 @@ repository.workspace = true
 description = "Tests the async client of firmware (CLT-14): dropped calls, full slots, timeouts, lost links, and two boards that call each other on CAN"
 
 [dev-dependencies]
+arming_api = { workspace = true, features = ["std"] }
 board_peers_api = { workspace = true, features = ["std"] }
 board_sim.workspace = true
 book_outputs.workspace = true
@@ -19,10 +20,11 @@ lifecycle_api = { workspace = true, features = ["std"] }
 tests_common = { workspace = true, features = ["blocking_line"] }
 tokio = { workspace = true, features = ["macros", "rt", "sync", "time", "test-util"] }
 wire_weaver.workspace = true
+ww_arming = { workspace = true, features = ["std"] }
 ww_can_sim = { workspace = true, features = ["ww_device"] }
 ww_client_core.workspace = true
 ww_client_server = { workspace = true, features = ["lifecycle"] }
-ww_device = { workspace = true, features = ["client", "lifecycle"] }
+ww_device = { workspace = true, features = ["arming", "client", "lifecycle"] }
 ww_link.workspace = true
 ww_si = { workspace = true, features = ["electrical", "time"] }
 

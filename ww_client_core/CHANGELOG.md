@@ -9,6 +9,7 @@
 
 ### Features
 
+- Feature `signs`: `Feeding` without hold requests, for programs that arm levels; `lifecycle` turns it on (SRV-122).
 - Feature `lifecycle`: `Feeding`, when a holder gives its next sign of life, `FEEDS_PER_TIME` in a hold time (SRV-118).
 - `LinkRx::set_peer_timeout`: how long a device may be silent, `None` for no limit; `PEER_TIMEOUT` is public (CLT-123).
 - `LinkRx::handle` reads a device's info as `DeviceInfo` or as the shorter `DeviceBrief`, by `DeviceAnswer` (CLT-14).

@@ -121,9 +121,10 @@ impl Omissions {
         Ok(omissions)
     }
 
-    /// Leaves out every `ww_arming::Arming` of the API (SRV-122), for a server without armed levels.
-    pub(crate) fn leave_out_arming(&mut self, bundle: &ApiBundleOwned) {
-        for (path, id) in arming::mounts(bundle) {
+    /// Leaves out each `ww_arming::Arming` of the API that nobody can arm (SRV-122): all of them for a server without
+    /// armed levels (`holds` is false), and an optional one in a level that doesn't say for how long a program has it.
+    pub(crate) fn leave_out_arming(&mut self, bundle: &ApiBundleOwned, holds: bool) {
+        for (path, id) in arming::left_out(bundle, holds) {
             self.levels.entry(path).or_default().insert(id, None);
         }
     }

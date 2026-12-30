@@ -2004,6 +2004,22 @@
       "note": "for the time of the API's author, without a name"
     },
     {
+      "name": "arming.granted",
+      "type": "arm_granted",
+      "value": {"time": {"value": 500}, "keeps_going": false},
+      "bytes": "ce70",
+      "gaps": {"c": "no generated C for this type yet: C from the ww_self model (API-26)"},
+      "note": "the terms the device gives: silent for 500 ms, then the safe values (SRV-122)"
+    },
+    {
+      "name": "arming.granted.keeps_going",
+      "type": "arm_granted",
+      "value": {"time": {"value": 2000}, "keeps_going": true},
+      "bytes": "8af380",
+      "gaps": {"c": "no generated C for this type yet: C from the ww_self model (API-26)"},
+      "note": "a person chose that the outputs stay on without a program"
+    },
+    {
       "name": "arming.end.closed",
       "type": "arm_end",
       "value": "Closed",
@@ -2020,6 +2036,14 @@
       "note": "the outputs stay as they are"
     },
     {
+      "name": "arming.end.stopped",
+      "type": "arm_end",
+      "value": "Stopped",
+      "bytes": "30",
+      "gaps": {"c": "no generated C for this type yet: C from the ww_self model (API-26)"},
+      "note": "a person ended it through the hub"
+    },
+    {
       "name": "arming.refusal.unknown_id",
       "type": "arm_refusal",
       "value": "UnknownId",
@@ -2030,10 +2054,19 @@
     {
       "name": "arming.refusal.ended",
       "type": "arm_refusal",
-      "value": {"Ended": {"why": "Lost", "done": false, "failed": {"value": 0}}},
-      "bytes": "1010000103",
+      "value": {"Ended": {"why": "Lost", "done": false, "kept": false, "steps": "Late", "failed": {"value": 0}}},
+      "bytes": "10200020001105",
       "gaps": {"c": "no generated C for this type yet: C from the ww_self model (API-26)"},
+      "wire_change": "EVO-116 / ww_arming on w1.0: the time in force, ages, the result of the steps and whether the outputs were kept",
       "note": "a ping after the end, the safe values are still written"
+    },
+    {
+      "name": "arming.refusal.kept",
+      "type": "arm_refusal",
+      "value": {"Ended": {"why": "TimeOver", "done": true, "kept": true, "steps": "Fine", "failed": {"value": 0}}},
+      "bytes": "1010c000001105",
+      "gaps": {"c": "no generated C for this type yet: C from the ww_self model (API-26)"},
+      "note": "a ping after the time ran out, the outputs stayed on as a person chose"
     },
     {
       "name": "arming.state.free",
@@ -2046,17 +2079,19 @@
     {
       "name": "arming.state.armed",
       "type": "arm_state",
-      "value": {"Armed": {"by": "bench"}},
-      "bytes": "1062656e636805",
+      "value": {"Armed": {"by": "bench", "time": {"value": 500}, "ago": {"value": 180000}}},
+      "bytes": "1062656e6368ce78ccfb55",
       "gaps": {"c": "no generated C for this type yet: C from the ww_self model (API-26)"},
+      "wire_change": "EVO-116 / ww_arming on w1.0: the time in force, ages, the result of the steps and whether the outputs were kept",
       "note": "a program has the level"
     },
     {
       "name": "arming.state.ended",
       "type": "arm_state",
-      "value": {"Ended": {"by": "bench", "end": {"why": "GoingDown", "done": true, "failed": {"value": 2}}}},
-      "bytes": "2062656e636830820135",
+      "value": {"Ended": {"by": "bench", "ago": {"value": 1250}, "end": {"why": "GoingDown", "done": true, "kept": false, "steps": "Late", "failed": {"value": 2}}}},
+      "bytes": "2062656e6368acb2508020201155",
       "gaps": {"c": "no generated C for this type yet: C from the ww_self model (API-26)"},
+      "wire_change": "EVO-116 / ww_arming on w1.0: the time in force, ages, the result of the steps and whether the outputs were kept",
       "note": "ended by the device, two safe values were not written"
     }
 ,

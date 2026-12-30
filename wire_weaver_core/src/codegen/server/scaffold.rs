@@ -102,9 +102,7 @@ pub fn gen_server_scaffold(
 
     let omit: Vec<Omit> = config.omit.iter().map(Omit::always).collect();
     let mut omissions = Omissions::resolve(api_bundle, &omit).map_err(|e| anyhow!(e))?;
-    if !config.holds {
-        omissions.leave_out_arming(api_bundle);
-    }
+    omissions.leave_out_arming(api_bundle, config.holds);
     let mut observed = super::observe::Observe::collect(
         api_bundle,
         &omissions,

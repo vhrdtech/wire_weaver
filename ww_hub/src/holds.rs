@@ -1,30 +1,37 @@
-//! Holds of the programs behind the hub (SRV-118): the hub passes their signs of life on and never makes one. When a
+//! The levels of the programs behind the hub, taken with hold requests (SRV-118) or armed through the trait `Arming`
+//! (SRV-122, [arming](crate::arming)): the hub passes their signs of life on and never makes one. When a
 //! program is gone, the hub drops what it still had queued and tells the device at once, instead of letting the hold
 //! time run out.
 //!
-//! The hub sees the tokens of the holds pass. They stay in [Taken]: no list, log line or error carries one.
+//! The hub sees the secrets of the programs pass. They stay in [Taken]: no list, log line or error carries one.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use tokio::sync::oneshot;
+use wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned;
 use wire_weaver::shrink_wrap::{
     DeserializeShrinkWrap, SerializeShrinkWrapOwned, UNib32, UVlq32Backfill,
 };
 use wire_weaver_client::internal::ForwardCheck;
+use ww_arming::calls::{self, DisarmArgs};
+use ww_arming::{ArmId, End, Granted, NotArmed};
 use ww_client_server::hold::{
     HoldDescription, HoldEnd, HoldGranted, HoldOp, HoldOpOwned, HoldState, HoldToken, holder_name,
 };
 use ww_client_server::target::{self, Place};
 use ww_client_server::{
     Event, EventKind, PathKindOwned, Priority, Request, RequestKindOwned, RequestOwned,
+    ResourceIndex,
 };
-use ww_hub_api::{EndHoldErrorOwned, HoldEntryOwned, HoldId};
+use ww_hub_api::{DisarmErrorOwned, EndHoldErrorOwned, HoldEntryOwned, HoldId};
 use ww_si::origins::UnixMillis;
 
 use crate::Hub;
+use crate::arming::{self, ArmingCall, Told, ToldLevel};
 use crate::device::ToDevice;
+use crate::envelope;
 use crate::locked::Locked;
 use crate::tunnel::TunnelQueue;
 pub(crate) use acts::Acts;
@@ -52,13 +59,96 @@ pub(crate) struct Holds {
     /// requests on the way
     lowest: BTreeMap<u32, Priority>,
     /// Tunnels a program with this token left for a newer one: what is still read from them takes no hold back
-    past: Vec<(HoldToken, u32)>,
+    past: Vec<(Secret, u32)>,
+    /// Which levels the programs arm: their calls there are read like hold requests
+    told: Told,
     clock: HoldClock,
     /// The id the last one got
     last_id: u32,
 }
 
-/// A hold a program took, as far as the hub heard. Without `Debug`: it has the token.
+/// The secret of a program for all its levels on a device. Without `Debug`.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Secret {
+    Hold(HoldToken),
+    Arming(ArmId),
+}
+
+/// By which requests a program has a level.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Protocol {
+    Hold,
+    /// Calls of the trait `Arming`, whose item id in the level this is
+    Arming {
+        mount: u32,
+    },
+}
+
+/// What the device's answer to a sign of life says.
+enum Heard {
+    Open,
+    Over,
+    Else,
+}
+
+impl Protocol {
+    /// The time granted with a level.
+    fn granted(self, answer: &[u8]) -> Option<Duration> {
+        let time = match self {
+            Protocol::Hold => HoldGranted::from_ww_bytes(answer).ok()?.time,
+            Protocol::Arming { .. } => Granted::from_ww_bytes(answer).ok()?.time,
+        };
+        Some(Duration::from_millis(time.get().0.into()))
+    }
+
+    fn heard(self, answer: &[u8]) -> Heard {
+        match self {
+            Protocol::Hold => match HoldState::from_ww_bytes(answer) {
+                Ok(HoldState::Held) => Heard::Open,
+                Ok(HoldState::Ended { .. } | HoldState::NotHeld) => Heard::Over,
+                _ => Heard::Else,
+            },
+            Protocol::Arming { .. } => match Result::<(), NotArmed>::from_ww_bytes(answer) {
+                Ok(Ok(())) => Heard::Open,
+                Ok(Err(NotArmed::Ended(_) | NotArmed::UnknownId)) => Heard::Over,
+                _ => Heard::Else,
+            },
+        }
+    }
+
+    /// Whether the answer to an end says that the level is over.
+    fn is_ended(self, answer: &[u8]) -> bool {
+        match (self, self.heard(answer)) {
+            (_, Heard::Over) => true,
+            // a disarm is answered with nothing when it worked
+            (Protocol::Arming { .. }, Heard::Open) => true,
+            _ => false,
+        }
+    }
+}
+
+/// What a request says about a level.
+struct Said<'t, 'r> {
+    secret: Secret,
+    protocol: Protocol,
+    /// The level it is about
+    path: PathKindOwned,
+    place: Option<Place>,
+    /// The program's name and the time in force, as it told the hub before
+    told: Option<&'t ToldLevel>,
+    act: Act<'r>,
+}
+
+enum Act<'r> {
+    /// Taken for the program with this name
+    Take(&'r str),
+    Sign,
+    End,
+    /// Something else that only the program can say
+    Else,
+}
+
+/// A hold a program took, or a level it armed, as far as the hub heard. Without `Debug`: it has the secret.
 pub(crate) struct Taken {
     id: u32,
     /// The tunnel its last sign of life came through: a program that reconnects takes its holds along
@@ -66,7 +156,8 @@ pub(crate) struct Taken {
     path: PathKindOwned,
     /// `path` as on the wire, to compare it
     level: Vec<u8>,
-    token: HoldToken,
+    secret: Secret,
+    protocol: Protocol,
     /// Empty when the hub saw only signs of life: the hold is older than the hub or the program's way through it
     who: String,
     /// The device said so
@@ -87,11 +178,11 @@ pub(crate) struct Taken {
     fed: UnixMillis,
 }
 
-/// A request about a hold, to be matched with the device's answer.
+/// A request about a hold or an armed level, to be matched with the device's answer.
 pub(crate) enum Asked {
     /// With when, and the hold it replaces, which goes on when the device refuses
-    Take(u32, Instant, Option<Box<Taken>>),
-    Feed(u32, Instant),
+    Take(u32, Instant, Option<Box<Taken>>, Protocol),
+    Feed(u32, Instant, Protocol),
     /// The program ends it: forgotten already, and back when the device refuses
     End(Option<Box<Taken>>),
     /// The hub asks for the longest hold time of the level
@@ -99,8 +190,61 @@ pub(crate) enum Asked {
     /// A person ends it through the hub's API
     ByHub {
         id: u32,
-        done: oneshot::Sender<Result<(), EndHoldErrorOwned>>,
+        protocol: Protocol,
+        done: Done,
     },
+}
+
+/// Which levels a list of the hub's API has.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Listed {
+    Held,
+    Armed,
+}
+
+/// Whoever ended a level through the hub's API.
+pub(crate) enum Done {
+    Hold(oneshot::Sender<Result<(), EndHoldErrorOwned>>),
+    Arming(oneshot::Sender<Result<(), DisarmErrorOwned>>),
+}
+
+impl Done {
+    /// How it went; they may be gone.
+    pub(crate) fn tell(self, ended: Result<(), NotEnded>) {
+        match self {
+            Done::Hold(done) => _ = done.send(ended.map_err(Into::into)),
+            Done::Arming(done) => _ = done.send(ended.map_err(Into::into)),
+        }
+    }
+}
+
+/// Why a level is not ended by a person.
+#[derive(Debug)]
+pub(crate) enum NotEnded {
+    /// The list has no such level any more
+    UnknownId,
+    NoAnswer,
+    Refused(String),
+}
+
+impl From<NotEnded> for EndHoldErrorOwned {
+    fn from(e: NotEnded) -> Self {
+        match e {
+            NotEnded::UnknownId => EndHoldErrorOwned::UnknownHold,
+            NotEnded::NoAnswer => EndHoldErrorOwned::NoAnswer,
+            NotEnded::Refused(why) => EndHoldErrorOwned::Refused { why },
+        }
+    }
+}
+
+impl From<NotEnded> for DisarmErrorOwned {
+    fn from(e: NotEnded) -> Self {
+        match e {
+            NotEnded::UnknownId => DisarmErrorOwned::UnknownId,
+            NotEnded::NoAnswer => DisarmErrorOwned::NoAnswer,
+            NotEnded::Refused(why) => DisarmErrorOwned::Refused { why },
+        }
+    }
 }
 
 /// An open hold for a list.
@@ -111,8 +255,10 @@ pub(crate) struct Held {
     /// `None`: the program named the level by its trait
     pub(crate) path: Option<Vec<u32>>,
     pub(crate) who: String,
-    since: UnixMillis,
-    fed: UnixMillis,
+    /// The time in force, where the hub knows it
+    pub(crate) time: Option<Duration>,
+    pub(crate) since: UnixMillis,
+    pub(crate) fed: UnixMillis,
 }
 
 fn now() -> UnixMillis {
@@ -126,37 +272,47 @@ impl Holds {
         let request = Request::from_ww_bytes(bytes).ok()?;
         let priority = Priority::from_wire(request.priority);
         self.used(tunnel, priority);
-        let op = request.kind.hold()?;
-        let path = request.path_kind.make_owned().ok()?;
+        let Said {
+            secret,
+            protocol,
+            path,
+            place,
+            told,
+            act,
+        } = said(&self.told, tunnel, bytes, &request)?;
         let level = path.to_ww_bytes_owned().ok()?;
-        let place = target::target(bytes).ok().map(|target| target.place);
-        let tunnel = match token_of(&request) {
-            Some(token) => self.moved(token, tunnel),
-            None => tunnel,
-        };
         let asked_at = self.clock.now();
-        let taken = |token, who: &str| Taken {
+        let life = Arc::<Life>::default();
+        let told_time = told.and_then(|told| told.time);
+        if let Some(time) = told_time {
+            life.timed(time);
+        }
+        let mut taken = Taken {
             id: 0,
             tunnel,
-            path: path.clone(),
-            level: level.clone(),
-            token,
-            who: holder_name(who).to_string(),
+            path,
+            level,
+            secret,
+            protocol,
+            who: told.map(|told| told.who.clone()).unwrap_or_default(),
             open: false,
             standing: false,
-            time: None,
+            // a hold's is asked for later, an armed level has only what its program told
+            time: told.map(|_| told_time.unwrap_or_default()),
             fed_at: asked_at,
-            place: place.clone(),
-            life: Arc::default(),
+            place,
+            life,
             since: now(),
             fed: now(),
         };
-        match op {
-            HoldOp::Take { token, who, .. } => {
-                let mut taken = taken(token, who);
+        taken.tunnel = self.moved(secret, tunnel);
+        match act {
+            Act::Take(who) => {
+                taken.who = holder_name(who).to_string();
                 taken.standing = true;
                 taken.time = Some(Duration::ZERO);
-                let before = self.take_out(token, &level);
+                taken.life = Arc::default();
+                let before = self.take_out(secret, &taken.level);
                 if let Some(before) = &before {
                     taken.since = before.since;
                     taken.time = before.time;
@@ -165,22 +321,40 @@ impl Holds {
                     }
                 }
                 let id = self.note(taken);
-                Some(Asked::Take(id, asked_at, before.map(Box::new)))
+                Some(Asked::Take(id, asked_at, before.map(Box::new), protocol))
             }
-            HoldOp::Feed { token } => {
-                let known = self.taken.iter_mut().find(|held| held.is(token, &level));
+            Act::Sign => {
+                let mut known = self.taken.iter_mut();
+                let known = known.find(|held| held.is(secret, &taken.level));
                 if let Some(held) = known {
                     held.fed = now();
                     held.fed_at = asked_at;
-                    return Some(Asked::Feed(held.id, asked_at));
+                    return Some(Asked::Feed(held.id, asked_at, protocol));
                 }
-                Some(Asked::Feed(self.note(taken(token, "")), asked_at))
+                Some(Asked::Feed(self.note(taken), asked_at, protocol))
             }
-            HoldOp::End { token, .. } => {
-                Some(Asked::End(self.take_out(token, &level).map(Box::new)))
-            }
-            HoldOp::Values { .. } | HoldOp::Describe | HoldOp::Unknown(_) => None,
+            Act::End => Some(Asked::End(
+                self.take_out(secret, &taken.level).map(Box::new),
+            )),
+            Act::Else => None,
         }
+    }
+
+    /// The program behind `tunnel` arms this level: from now on its calls of the trait there are known.
+    pub(crate) fn tell(&mut self, tunnel: u32, level: ToldLevel) {
+        self.told.tell(tunnel, level);
+    }
+
+    /// Whether a request of `tunnel` is only for who has armed the level already, a ping or its end: what
+    /// [is_holders_own] says of a hold request.
+    pub(crate) fn is_pinging(&self, tunnel: u32, request: &[u8]) -> bool {
+        let Ok(request) = Request::from_ww_bytes(request) else {
+            return false;
+        };
+        matches!(
+            self.told.call(tunnel, &request),
+            Some((_, ArmingCall::Ping { .. } | ArmingCall::Disarm { .. }))
+        )
     }
 
     /// The device answered with `event`. `here`: the program that asked is still connected. Returns a request of the
@@ -198,29 +372,26 @@ impl Holds {
             Ok(Err(e)) => Err(format!("{:?}", e.kind)),
             Err(e) => Err(format!("unreadable: {e:?}")),
         };
-        let state = value.as_ref().ok().map(|v| HoldState::from_ww_bytes(v));
-        let ended = matches!(
-            state,
-            Some(Ok(HoldState::Ended { .. } | HoldState::NotHeld))
-        );
         match asked {
-            Asked::Take(id, asked_at, before) => match value {
+            Asked::Take(id, asked_at, before, protocol) => match value {
                 Ok(granted) => {
                     self.opened(id);
-                    let time = HoldGranted::from_ww_bytes(granted).ok();
-                    let time = time.map(|g| Duration::from_millis(g.time.get().0.into()));
+                    let time = protocol.granted(granted);
                     self.renewed(id);
                     self.timed(id, time);
                     self.heard(id, asked_at);
                 }
                 Err(_) => self.refused(id, before),
             },
-            Asked::Feed(id, _) if ended => self.lost(id),
-            Asked::Feed(id, asked_at) => {
-                if matches!(state, Some(Ok(HoldState::Held))) {
-                    self.opened(id);
-                    self.heard(id, asked_at);
-                    return self.ask_terms(id);
+            Asked::Feed(id, asked_at, protocol) => {
+                match value.map_or(Heard::Else, |answer| protocol.heard(answer)) {
+                    Heard::Open => {
+                        self.opened(id);
+                        self.heard(id, asked_at);
+                        return self.ask_terms(id);
+                    }
+                    Heard::Over => self.lost(id),
+                    Heard::Else => {}
                 }
             }
             Asked::Terms(id) => {
@@ -234,17 +405,17 @@ impl Holds {
                     self.taken.extend(taken.map(|taken| *taken));
                 }
             }
-            Asked::ByHub { id, done } => {
+            Asked::ByHub { id, protocol, done } => {
+                let ended = value.as_ref().is_ok_and(|answer| protocol.is_ended(answer));
                 if ended {
                     self.lost(id);
                 }
                 let result = match value {
                     Ok(_) if ended => Ok(()),
-                    Ok(_) => Err("the hold goes on".to_string()),
+                    Ok(_) => Err("the device goes on for the program".to_string()),
                     Err(why) => Err(why),
                 };
-                // whoever asked may be gone
-                _ = done.send(result.map_err(|why| EndHoldErrorOwned::Refused { why }));
+                done.tell(result.map_err(NotEnded::Refused));
             }
         }
         None
@@ -260,8 +431,7 @@ impl Holds {
                     self.taken.extend(taken.map(|taken| *taken));
                 }
             }
-            // whoever asked may be gone
-            Asked::ByHub { done, .. } => _ = done.send(Err(EndHoldErrorOwned::NoAnswer)),
+            Asked::ByHub { done, .. } => done.tell(Err(NotEnded::NoAnswer)),
         }
     }
 
@@ -275,6 +445,7 @@ impl Holds {
     ) -> Vec<Vec<u8>> {
         let lowest = self.lowest.remove(&tunnel).unwrap_or(Priority::NORMAL);
         self.past.retain(|(_, past)| *past != tunnel);
+        self.told.forget(tunnel);
         let gone = self.taken.extract_if(.., |held| held.tunnel == tunnel);
         let mut gone: Vec<Taken> = gone.collect();
         gone.sort_by_cached_key(|held| {
@@ -288,6 +459,7 @@ impl Holds {
     /// time runs out.
     pub(crate) fn handed_on(&mut self, tunnel: u32) {
         self.taken.retain(|held| held.tunnel != tunnel);
+        self.told.forget(tunnel);
     }
 
     /// Whether a level is named by its trait: the order of the ends needs the device's API then.
@@ -296,16 +468,31 @@ impl Holds {
         self.taken.iter().any(by_trait)
     }
 
-    /// The request that ends the hold `id` as lost, `None` without such a hold.
-    pub(crate) fn end(&self, id: u32) -> Option<Vec<u8>> {
-        let held = self.taken.iter().find(|held| held.id == id)?;
+    /// The request with which a person ends the hold or the arming `id`, and how its answer is read. `None` without such
+    /// a level.
+    pub(crate) fn end(&self, of: Listed, id: u32) -> Option<(Vec<u8>, Protocol)> {
+        let mut listed = self.taken.iter().filter(|held| held.is_in(of));
+        let held = listed.find(|held| held.id == id)?;
         let lowest = self.lowest.get(&held.tunnel);
-        held.lost(lowest.copied().unwrap_or(Priority::NORMAL))
+        let lowest = lowest.copied().unwrap_or(Priority::NORMAL);
+        let end = match held.secret {
+            // a hold has no word for a person
+            Secret::Hold(_) => held.lost(lowest),
+            Secret::Arming(id) => held.disarm(lowest, id, End::Stopped),
+        };
+        Some((end?, held.protocol))
     }
 
     /// The holds the device granted, as far as their programs asked about them.
+    #[cfg(test)]
     pub(crate) fn list(&self) -> Vec<Held> {
-        let open = self.taken.iter().filter(|held| held.open);
+        self.open(Listed::Held)
+    }
+
+    /// The levels the device gave programs, as far as they asked about them, or told the hub that they arm them.
+    pub(crate) fn open(&self, of: Listed) -> Vec<Held> {
+        let open = self.taken.iter();
+        let open = open.filter(|held| held.open && held.is_in(of));
         open.map(|held| Held {
             id: held.id,
             tunnel: held.tunnel,
@@ -314,6 +501,7 @@ impl Holds {
                 _ => None,
             },
             who: held.who.clone(),
+            time: held.time.filter(|time| !time.is_zero()),
             since: held.since,
             fed: held.fed,
         })
@@ -410,7 +598,7 @@ impl Holds {
         let own = self
             .taken
             .iter()
-            .filter(|held| held.tunnel == tunnel || self.past.contains(&(held.token, tunnel)));
+            .filter(|held| held.tunnel == tunnel || self.past.contains(&(held.secret, tunnel)));
         let over = own.filter(|held| !held.life.is_over(now)).map(|held| Over {
             level: held.place.as_ref().and_then(&path_of),
             life: held.life.clone(),
@@ -459,8 +647,8 @@ impl Holds {
         self.taken.retain(|held| held.id != id);
     }
 
-    fn take_out(&mut self, token: HoldToken, level: &[u8]) -> Option<Taken> {
-        let at = self.taken.iter().position(|held| held.is(token, level))?;
+    fn take_out(&mut self, secret: Secret, level: &[u8]) -> Option<Taken> {
+        let at = self.taken.iter().position(|held| held.is(secret, level))?;
         Some(self.taken.remove(at))
     }
 
@@ -470,21 +658,21 @@ impl Holds {
         *lowest = priority.min(*lowest);
     }
 
-    /// The program with `token` asks through `tunnel`: all its holds go with this connection from now on, unless it is
+    /// The program with `secret` asks through `tunnel`: all its levels go with this connection from now on, unless it is
     /// one the program left before. Returns the tunnel they go with.
-    fn moved(&mut self, token: HoldToken, tunnel: u32) -> u32 {
-        let Some(from) = self.taken.iter().find(|held| held.token == token) else {
+    fn moved(&mut self, secret: Secret, tunnel: u32) -> u32 {
+        let Some(from) = self.taken.iter().find(|held| held.secret == secret) else {
             return tunnel;
         };
         let from = from.tunnel;
-        if from == tunnel || self.past.contains(&(token, tunnel)) {
+        if from == tunnel || self.past.contains(&(secret, tunnel)) {
             return from;
         }
-        self.past.push((token, from));
+        self.past.push((secret, from));
         if let Some(lowest) = self.lowest.get(&from).copied() {
             self.used(tunnel, lowest);
         }
-        for held in self.taken.iter_mut().filter(|held| held.token == token) {
+        for held in self.taken.iter_mut().filter(|held| held.secret == secret) {
             held.tunnel = tunnel;
         }
         tunnel
@@ -492,17 +680,36 @@ impl Holds {
 }
 
 impl Taken {
-    fn is(&self, token: HoldToken, level: &[u8]) -> bool {
-        self.token == token && self.level == level
+    fn is_in(&self, of: Listed) -> bool {
+        matches!(self.protocol, Protocol::Arming { .. }) == (of == Listed::Armed)
+    }
+
+    fn is(&self, secret: Secret, level: &[u8]) -> bool {
+        self.secret == secret && self.level == level
     }
 
     /// Tells the device that the program is gone. Seq placeholder in front.
     fn lost(&self, priority: Priority) -> Option<Vec<u8>> {
-        let op = HoldOpOwned::End {
-            token: self.token,
-            how: HoldEnd::Lost,
+        match self.secret {
+            Secret::Hold(token) => {
+                let how = HoldEnd::Lost;
+                self.request(priority, HoldOpOwned::End { token, how })
+            }
+            Secret::Arming(id) => self.disarm(priority, id, End::Lost),
+        }
+    }
+
+    /// Ends the arming of the program `id`. Seq placeholder in front.
+    fn disarm(&self, priority: Priority, id: ArmId, how: End) -> Option<Vec<u8>> {
+        let (Protocol::Arming { mount }, Some(Place::Absolute(level))) =
+            (self.protocol, &self.place)
+        else {
+            return None;
         };
-        self.request(priority, op)
+        let args = DisarmArgs { id, how }.to_ww_bytes_owned().ok()?;
+        let args = TailBytesOwned(args);
+        let path = arming::call_path(level, mount, calls::DISARM);
+        envelope::request(&path, priority, RequestKindOwned::Call { args })
     }
 
     /// Asks the device about this level. Seq placeholder in front.
@@ -528,15 +735,46 @@ pub(crate) struct Standing {
     pub(crate) since: UnixMillis,
 }
 
-/// The token a request about a hold carries.
-fn token_of(request: &Request<'_>) -> Option<HoldToken> {
-    match request.kind.hold()? {
-        HoldOp::Take { token, .. }
-        | HoldOp::Feed { token }
-        | HoldOp::Values { token, .. }
-        | HoldOp::End { token, .. } => Some(token),
-        HoldOp::Describe | HoldOp::Unknown(_) => None,
+/// What `request`, whose bytes these are, says about a level: a hold request, or a call of the trait `Arming` in a level
+/// that the program behind `tunnel` told the hub.
+fn said<'t, 'r>(
+    told: &'t Told,
+    tunnel: u32,
+    bytes: &[u8],
+    request: &Request<'r>,
+) -> Option<Said<'t, 'r>> {
+    if let Some((level, call)) = told.call(tunnel, request) {
+        let (id, act) = match call {
+            ArmingCall::Arm { id, who } => (id, Act::Take(who)),
+            ArmingCall::Ping { id } => (id, Act::Sign),
+            ArmingCall::Disarm { id } => (id, Act::End),
+        };
+        let path = level.level.iter();
+        let path = path.map(|n| ResourceIndex::new(UNib32(*n))).collect();
+        return Some(Said {
+            secret: Secret::Arming(id),
+            protocol: Protocol::Arming { mount: level.mount },
+            path: PathKindOwned::Absolute { path },
+            place: Some(Place::Absolute(level.level.clone())),
+            told: Some(level),
+            act,
+        });
     }
+    let (token, act) = match request.kind.hold()? {
+        HoldOp::Take { token, who, .. } => (token, Act::Take(who)),
+        HoldOp::Feed { token } => (token, Act::Sign),
+        HoldOp::End { token, .. } => (token, Act::End),
+        HoldOp::Values { token, .. } => (token, Act::Else),
+        HoldOp::Describe | HoldOp::Unknown(_) => return None,
+    };
+    Some(Said {
+        secret: Secret::Hold(token),
+        protocol: Protocol::Hold,
+        path: request.path_kind.make_owned().ok()?,
+        place: target::target(bytes).ok().map(|target| target.place),
+        told: None,
+        act,
+    })
 }
 
 /// Whether a request is only for who has the hold already: a sign of life, its values or its end. The device compares
@@ -551,17 +789,25 @@ pub(crate) fn is_holders_own(request: &[u8]) -> bool {
     )
 }
 
-/// Why the hub has nothing to say about a device's holds.
-enum Unasked {
+/// Why the hub has nothing to say about a device's levels.
+pub(crate) enum Unasked {
     NotOpen,
     NoAnswer,
+}
+
+impl From<Unasked> for NotEnded {
+    fn from(e: Unasked) -> Self {
+        match e {
+            Unasked::NotOpen => NotEnded::UnknownId,
+            Unasked::NoAnswer => NotEnded::NoAnswer,
+        }
+    }
 }
 
 impl Hub {
     /// `Holds::list`: the open ones on `key`. A device the hub doesn't hold open has none.
     pub(crate) async fn holds_on(&self, key: &str) -> Vec<HoldEntryOwned> {
-        let asked = self.ask_open(key, |reply| ToDevice::Holds { reply }).await;
-        let held = asked.unwrap_or_default();
+        let held = self.levels_of(key, Listed::Held).await;
         let state = self.state.locked();
         held.into_iter()
             .map(|held| HoldEntryOwned {
@@ -580,13 +826,18 @@ impl Hub {
         let ask = |done| ToDevice::EndHold { id: id.0, done };
         match self.ask_open(key, ask).await {
             Ok(ended) => ended,
-            Err(Unasked::NotOpen) => Err(EndHoldErrorOwned::UnknownHold),
-            Err(Unasked::NoAnswer) => Err(EndHoldErrorOwned::NoAnswer),
+            Err(e) => Err(NotEnded::from(e).into()),
         }
     }
 
+    /// The levels of the device `key` for a list, none for a device the hub doesn't hold open.
+    pub(crate) async fn levels_of(&self, key: &str, of: Listed) -> Vec<Held> {
+        let asked = self.ask_open(key, |reply| ToDevice::Levels { of, reply });
+        asked.await.unwrap_or_default()
+    }
+
     /// Asks the task of the device `key`, which isn't opened for it.
-    async fn ask_open<T>(
+    pub(crate) async fn ask_open<T>(
         &self,
         key: &str,
         ask: impl FnOnce(oneshot::Sender<T>) -> ToDevice,

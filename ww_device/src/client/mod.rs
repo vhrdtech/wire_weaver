@@ -20,6 +20,8 @@
 //! checks.
 
 mod answer;
+#[cfg(feature = "arming")]
+pub mod arming;
 pub mod blocking;
 mod call;
 /// Whatever a board sends to open routes, for the unit tests and the `client-routes` fuzz target.

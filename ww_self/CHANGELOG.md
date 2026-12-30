@@ -6,6 +6,7 @@
 
 ### Features
 
+- `writer::write_bundle`: writes introspection data into a fixed buffer without a heap, with the feature `writer` (SRV-123).
 - Model format 0.19.0: `BusApi::schedule` with `BusSchedule`; `bus_schedule::BusPlan` computes its slots (CBUS-23).
 - `value_size`: the bytes a value of a type takes, fixed or at most, from the model alone (CBUS-23).
 - Model format 0.18.0: `Meta::lifecycle`, `Meta::safe`, and the effect `unprotect` (API-85).

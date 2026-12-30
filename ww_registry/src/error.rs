@@ -44,6 +44,8 @@ pub enum SetupErrorKind {
     /// The arguments or the return value of a method that waits for the loop take more than
     /// [CALL_LEN_MAX](crate::CALL_LEN_MAX) bytes.
     CallTooLong = 10,
+    /// Another item has the same stream: its numbers would go to whichever is polled first.
+    DuplicateStream = 11,
 }
 
 impl SetupErrorKind {
@@ -72,6 +74,7 @@ impl SetupErrorKind {
                 "`",
                 "` takes or returns more than 64 bytes: use a property for long values",
             ),
+            Self::DuplicateStream => ("the stream of `", "` has another name already"),
         }
     }
 }

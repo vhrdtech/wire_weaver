@@ -574,6 +574,23 @@ fn updates_keep_to_the_budget() {
     assert!(counts[0].abs_diff(counts[1]) <= 2, "{counts:?}");
 }
 
+/// One stream under two names is a mistake of the registration: its items would be shared out among the two.
+#[test]
+fn a_stream_has_one_name() {
+    static LEVEL: Stream<u16, 8> = Stream::new();
+    static OTHER: Stream<u16, 8> = Stream::new();
+    let mut app = registry("tank");
+    app.stream("level", &LEVEL);
+    app.stream("other", &OTHER);
+    assert_eq!(app.error(), None);
+    app.stream("height", &LEVEL);
+    let error = app.error().expect("a mistake");
+    let expected = (SetupErrorKind::DuplicateStream, "height");
+    assert_eq!((error.kind, error.item), expected);
+    let text = "the stream of `height` has another name already";
+    assert_eq!(error.to_string(), text);
+}
+
 /// A stream of texts or enums is a mistake of the registration.
 #[test]
 fn only_numbers_are_streamed() {

@@ -293,7 +293,8 @@ impl Registry {
     }
 
     /// Numbers clients plot, pushed into `stream` by the firmware and sent in batches: every 50 ms, or as
-    /// [Item::batched] says. A stream of texts or enums is [SetupErrorKind::Unsupported].
+    /// [Item::batched] says. A stream of texts or enums is [SetupErrorKind::Unsupported], and one stream under two
+    /// names [SetupErrorKind::DuplicateStream].
     ///
     /// ```
     /// # use ww_registry::{Celsius, Millis, Registry, Storage, stream::Stream};
@@ -310,9 +311,12 @@ impl Registry {
             source: stream,
             interval: BATCH_INTERVAL,
         };
+        let is_known = self.has_stream(stream);
         let mut item = self.add(name, kind);
         if !matches!(stream.shape(), Shape::Bool | Shape::Number(_)) {
             item.fail(SetupErrorKind::Unsupported);
+        } else if is_known {
+            item.fail(SetupErrorKind::DuplicateStream);
         }
         item
     }
@@ -411,6 +415,17 @@ impl Registry {
             version: self.version,
             error: self.error,
         }
+    }
+
+    /// Whether an item has this very `stream`. One without a size has no address of its own to tell it by.
+    fn has_stream(&self, stream: &'static dyn StreamSource) -> bool {
+        let used = self.entries.get(..self.len).unwrap_or_default();
+        let mut items = used.iter().filter_map(Slot::entry);
+        size_of_val(stream) != 0
+            && items.any(|entry| match entry.kind {
+                Kind::Stream { source, .. } => core::ptr::addr_eq(source, stream),
+                _ => false,
+            })
     }
 
     fn add(&mut self, name: &'static str, kind: Kind) -> Item<'_> {

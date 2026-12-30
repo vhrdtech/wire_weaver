@@ -350,6 +350,10 @@ fn the_numbers_are_the_same() {
         ("WW_TOO_MANY_TYPES", SetupErrorKind::TooManyTypes as usize),
         ("WW_UNSUPPORTED", SetupErrorKind::Unsupported as usize),
         ("WW_CALL_TOO_LONG", SetupErrorKind::CallTooLong as usize),
+        (
+            "WW_DUPLICATE_STREAM",
+            SetupErrorKind::DuplicateStream as usize,
+        ),
         ("WW_NULL", WW_NULL.into()),
         ("WW_BAD_TEXT", WW_BAD_TEXT.into()),
         ("WW_BUSY", WW_BUSY.into()),

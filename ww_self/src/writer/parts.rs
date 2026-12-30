@@ -10,7 +10,7 @@ use shrink_wrap::prelude::*;
 use ww_numeric::{NumericBaseType, NumericValue};
 
 use super::{ItemList, TypeList};
-use crate::{ApiItemKind, Argument, Fields, GenericArg, GenericParam, MarkerDef, Type, Variant};
+use crate::{ApiItemKind, Argument, Batching, Delivery, Fields, GenericArg, GenericParam, MarkerDef, Type, Variant};
 use crate::{Length, Multiplicity, PropertyAccess, ReferenceDef, ReferenceHow, Repr, Value};
 
 type Written = Result<(), ShrinkWrapError>;
@@ -177,6 +177,26 @@ impl ItemList<'_, '_> {
         })
     }
 
+    /// Write a stream without arguments, `Counted`, its items of type `ty` in untimed batches.
+    ///
+    /// # Errors
+    ///
+    /// When it doesn't fit the buffer.
+    #[inline(never)]
+    pub fn batched_stream(&mut self, head: &ItemHead<'_>, ty: &TypeRef<'_>) -> Written {
+        self.item(head, &mut |wr| {
+            wr.write_nib_masked(item_kind::STREAM_FN)?;
+            write_type(wr, ty)?;
+            wr.write(&Delivery::Counted)?;
+            RefVecBuilder::<Argument<'static>>::new(wr)?.finish(wr)?;
+            // return_ty, errors
+            write_nones(wr, 2)?;
+            wr.write(&Some(Batching::Untimed))?;
+            // batch_item_ty
+            write_nones(wr, 1)
+        })
+    }
+
     /// Write a method: `arguments` pushes its arguments in order.
     ///
     /// # Errors
@@ -285,6 +305,7 @@ mod type_kind {
 mod item_kind {
     pub const METHOD: u8 = 0;
     pub const PROPERTY: u8 = 1;
+    pub const STREAM_FN: u8 = 5;
 }
 
 /// The numbers of the [MarkerDef]s written here.

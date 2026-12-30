@@ -3,7 +3,7 @@ use super::parts::{
 };
 use super::*;
 use crate::{
-    ApiBundle, ApiItemKind, Field, Fields, FutureVersion, GenericParam, GenericParamKind, ItemEnum,
+    ApiBundle, ApiItemKind, Batching, Delivery, Field, Fields, FutureVersion, GenericParam, GenericParamKind, ItemEnum,
     ItemStruct, ItemStructExtra, Multiplicity, PropertyAccess, Repr, Type, Variant,
 };
 use shrink_wrap::ref_box::RefBox;
@@ -34,10 +34,25 @@ fn item(id: u32, ident: &'static str, docs: &'static [&'static str]) -> ApiItem<
     }
 }
 
-fn items() -> [ApiItem<'static>; 2] {
+fn items() -> [ApiItem<'static>; 3] {
+    let level = ApiItem {
+        kind: ApiItemKind::StreamFn {
+            ty: Type::OutOfLine {
+                type_idx: UNib32(1),
+            },
+            delivery: Delivery::Counted,
+            args: RefVec::Slice { slice: &[] },
+            return_ty: None,
+            errors: None,
+            batched: Some(Batching::Untimed),
+            batch_item_ty: None,
+        },
+        ..item(2, "level", &["Of the tank."])
+    };
     [
         item(0, "led", &[]),
         item(1, "setpoint", &["Target.", "Of the oven."]),
+        level,
     ]
 }
 
@@ -118,7 +133,13 @@ impl BundleSource for Two {
             )
         };
         property(0, "led", &[])?;
-        property(1, "setpoint", &["Target.", "Of the oven."])
+        property(1, "setpoint", &["Target.", "Of the oven."])?;
+        let level = ItemHead {
+            id: 2,
+            ident: "level",
+            docs: &["Of the tank."],
+        };
+        list.batched_stream(&level, &TypeRef::OutOfLine(1))
     }
 
     fn types(&self, list: &mut TypeList<'_, '_>) -> Result<(), ShrinkWrapError> {

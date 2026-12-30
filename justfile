@@ -774,6 +774,7 @@ fuzz-bus-caller:
 # Fuzz a mount slot whose module is replaced while requests are on their way (SRV-129)
 [working-directory('fuzz')]
 fuzz-mount-reload:
+    mkdir -p corpus/mount-reload
     cargo +nightly-2026-11-19 fuzz run mount-reload corpus/mount-reload seeds/mount-reload -- -max_len=512
 
 # Fuzz the link setup hello (EVO-23)

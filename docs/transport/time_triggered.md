@@ -239,7 +239,7 @@ skipped. A slot is skipped when the interrupt comes after the end of the block.
 A node shows its schedule to a host when its API mounts `ww_chorus_api::SlotSchedule`:
 
 ```rust
---8<-- "ww_chorus_api/src/lib.rs:slot_schedule"
+--8<-- "ww_chorus_api/src/schedule.rs:slot_schedule"
 ```
 
 The handlers return what the schedule holds. These are the ones of a test node of the command:

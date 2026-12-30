@@ -16,6 +16,7 @@ use super::util::{
 };
 use anyhow::{Context, Result, anyhow};
 use cargo_toml::{Dependency, DepsSet, Inheritable, Manifest};
+use convert_case::{Case, Casing};
 use shrink_wrap::UNib32;
 use std::cell::{OnceCell, RefCell};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
@@ -297,7 +298,7 @@ impl CratePaths {
         self.lifetime_free = scratch.lifetime_free.clone();
         self.local_traits = scratch.local_traits.clone();
         self.trait_modules = scratch
-            .trait_modules
+            .public_trait_modules
             .iter()
             .filter(|(_, modules)| !modules.is_empty())
             .map(|(k, v)| (k.clone(), v.clone()))
@@ -830,8 +831,10 @@ pub(crate) struct Scratch {
     pub(crate) root: Option<(FullVersionOwned, Option<WireVersion>)>,
     /// `#[ww_api_root(own_definitions = "..")]` of the API root being loaded (INT-31).
     pub(crate) own_definitions: OwnDefinitions,
-    /// Module of every trait converted, by crate and trait name ([CratePaths::trait_module]).
+    /// Module that defines each trait converted, by crate and trait name: tells two traits of one name apart.
     pub(crate) trait_modules: BTreeMap<(String, String), Vec<String>>,
+    /// Modules by which other crates name each of them ([CratePaths::trait_module]).
+    pub(crate) public_trait_modules: BTreeMap<(String, String), Vec<String>>,
     /// Name of the local trait of every trait converted with `#[ww_trait(local = "..")]`, by crate and trait name
     /// ([CratePaths::local_trait]).
     pub(crate) local_traits: BTreeMap<(String, String), String>,
@@ -1111,6 +1114,8 @@ impl Scratch {
             .context(cx.err_context()),
             Some(_) => Ok(()),
             None => {
+                let public = cx.trait_public_modules(trait_name, self);
+                self.public_trait_modules.insert(key.clone(), public);
                 self.trait_modules.insert(key, modules);
                 Ok(())
             }
@@ -1760,6 +1765,23 @@ impl CrateContext {
             self.qualified_name(ident)
         )
         .context(self.err_context()))
+    }
+
+    /// The modules by which other crates name `trait_name`, a trait of this module, and the consts next to it
+    /// (API-88): its own ones while all are `pub`, else those of the shortest re-export of `<TRAIT>_FULL_GID`, which
+    /// `pub use inner::*` brings along. Its own ones without such a re-export: the crate itself can name them.
+    fn trait_public_modules(&self, trait_name: &str, scratch: &mut Scratch) -> Vec<String> {
+        if self.mod_path.iter().all(|m| m.public) {
+            return self.module_names();
+        }
+        let gid = format!("{trait_name}_FULL_GID").to_case(Case::Constant);
+        match self.public_path(&gid, scratch) {
+            Ok(mut path) if path.last() == Some(&gid) => {
+                path.pop();
+                path
+            }
+            _ => self.module_names(),
+        }
     }
 
     /// Path by which other crates name the last of `modules` (a chain from the crate root), `None` when they can't:

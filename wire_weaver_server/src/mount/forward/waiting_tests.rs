@@ -119,12 +119,42 @@ impl MessageSink for Client {
     }
 }
 
-/// What the client gets from one poll: the seqs answered with an error of a kind `is_kind` takes. Any other event
-/// fails the test.
-fn answered(
-    forwarder: &mut Forwarder<Silent, StoppedAt>,
-    is_kind: impl Fn(&ErrorKind<'_>) -> bool,
-) -> Vec<u32> {
+impl Client {
+    fn events(&self) -> Vec<Event<'_>> {
+        self.0
+            .iter()
+            .map(|bytes| Event::from_ww_bytes(bytes).expect("an event"))
+            .collect()
+    }
+
+    /// The seqs answered with an error of a kind `is_kind` takes; an answer of another kind fails the test.
+    fn refused(&self, is_kind: impl Fn(&ErrorKind<'_>) -> bool) -> Vec<u32> {
+        let answers = self.events().into_iter().filter(|event| event.seq.0 != 0);
+        answers
+            .map(|event| match &event.result {
+                Err(e) if is_kind(&e.kind) => event.seq.0,
+                other => panic!("{other:?}"),
+            })
+            .collect()
+    }
+
+    /// The paths of the streams and levels closed.
+    fn closed(&self) -> Vec<Vec<u32>> {
+        self.events()
+            .iter()
+            .filter_map(|event| match &event.result {
+                Ok(EventKind::StreamSideband {
+                    path,
+                    sideband: StreamSideband::Close,
+                }) => Some(path.iter().map(|id| id.unwrap().get().0).collect()),
+                _ => None,
+            })
+            .collect()
+    }
+}
+
+/// What the client gets from one poll.
+fn poll(forwarder: &mut Forwarder<Silent, StoppedAt>) -> Client {
     let mut scratch = [0; 256];
     let mut out = EventWriter::new(Client::default(), &mut scratch);
     forwarder
@@ -132,16 +162,6 @@ fn answered(
         .now_or_never()
         .expect("nothing to wait for");
     out.sink
-        .0
-        .iter()
-        .map(|bytes| {
-            let event = Event::from_ww_bytes(bytes).expect("an event");
-            match &event.result {
-                Err(e) if is_kind(&e.kind) => event.seq.0,
-                other => panic!("{other:?}"),
-            }
-        })
-        .collect()
 }
 
 /// A cancelled request leaves the queue and is answered; the cancels themselves never wait, however many come.
@@ -162,9 +182,32 @@ fn cancels_of_waiting_requests_take_no_room() {
         forwarder.cancel(2);
     }
     assert_eq!(waiting(&forwarder), WAITING_MAX - 2);
-    let cancelled = answered(&mut forwarder, |kind| matches!(kind, ErrorKind::Cancelled));
+    let got = poll(&mut forwarder);
+    let cancelled = got.refused(|kind| matches!(kind, ErrorKind::Cancelled));
     assert_eq!(cancelled, [1, 2], "each answered once");
     // their places are free again
     forward(&mut forwarder, requests + 1, 4, RequestKind::Read);
     assert_eq!(waiting(&forwarder), WAITING_MAX - 1);
+}
+
+/// A stream whose open never reached the backend isn't closed: the client gets the answer of its open alone. An open
+/// without a seq gets no answer, so its stream is closed.
+#[test]
+fn opens_that_only_waited_are_answered_and_not_closed() {
+    let open = || RequestKind::StreamSideband {
+        sideband: StreamSideband::Open,
+    };
+    let mut forwarder = forwarder();
+    forward(&mut forwarder, 1, 3, open());
+    forward(&mut forwarder, 2, 4, open());
+    forward(&mut forwarder, 0, 5, open());
+    forwarder.cancel(2);
+    // the link's setup takes too long
+    forwarder.clock = StoppedAt(Instant::from_millis(60_000));
+    let got = poll(&mut forwarder);
+    assert!(forwarder.links.is_empty());
+    assert_eq!(got.closed(), [[0, 1, 5]]);
+    let is_expected =
+        |kind: &ErrorKind<'_>| matches!(kind, ErrorKind::Unavailable | ErrorKind::Cancelled);
+    assert_eq!(got.refused(is_expected), [2, 1]);
 }

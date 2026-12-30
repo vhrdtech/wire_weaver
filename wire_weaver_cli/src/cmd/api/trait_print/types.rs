@@ -912,6 +912,12 @@ pub(super) fn own_name(ident: &str) -> Result<String> {
     names::ident(ident)
 }
 
+/// Whether the type at `path` is an alias of `Fixed` that [Printer::ty] writes.
+pub(super) fn is_fixed_alias(path: &str) -> bool {
+    path.strip_prefix("ww_si::")
+        .is_some_and(|name| FIXED_ALIASES.iter().any(|(_, _, alias, _)| *alias == name))
+}
+
 /// The number of a const argument.
 fn limit(arg: &GenericArgOwned) -> Option<i128> {
     match arg {

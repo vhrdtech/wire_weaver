@@ -200,13 +200,20 @@ pub(super) fn expression(text: &str) -> Result<String> {
     Ok(text.trim().to_owned())
 }
 
-/// The type an expression starts with by a name alone: `Voltage` of `Voltage :: bounded (0)`.
-pub(super) fn leading_type(text: &str) -> Option<&str> {
-    let (first, _) = text.split_once("::")?;
+/// The type an expression starts with by a name alone, and what follows its `::`: `Voltage` and ` bounded (0)` of
+/// `Voltage :: bounded (0)`.
+pub(super) fn leading_type(text: &str) -> Option<(&str, &str)> {
+    let (first, rest) = text.split_once("::")?;
     let first = first.trim();
     let is_type =
         first.starts_with(|c: char| c.is_uppercase()) && ident(first).is_ok_and(|i| i == first);
-    is_type.then_some(first)
+    is_type.then_some((first, rest))
+}
+
+/// The path that a type starts with, when it starts with a mark: `ww_si::Fixed` of a `Fixed<Volt, Milli, u16>`.
+pub(super) fn leading_path(ty: &str) -> Option<&str> {
+    let (path, _) = ty.strip_prefix(PATH.0)?.split_once(PATH.1)?;
+    Some(path)
 }
 
 /// What a module defines itself.
@@ -298,7 +305,8 @@ pub(super) fn finish(text: &str, own: &Own) -> Result<(String, String)> {
     Ok((lines, out))
 }
 
-fn last(path: &str) -> &str {
+/// `Volt` of `ww_si::units::Volt`.
+pub(super) fn last(path: &str) -> &str {
     path.rsplit_once("::").map_or(path, |(_, ident)| ident)
 }
 
@@ -424,7 +432,10 @@ mod tests {
         }
         assert_eq!(ident("type").unwrap(), "r#type");
         assert_eq!(ident("r#type").unwrap(), "r#type");
-        assert_eq!(leading_type("Voltage :: bounded (0)"), Some("Voltage"));
+        assert_eq!(
+            leading_type("Voltage :: bounded (0)"),
+            Some(("Voltage", " bounded (0)"))
+        );
         assert_eq!(leading_type("i8::MIN"), None);
     }
 }

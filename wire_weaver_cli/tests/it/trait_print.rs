@@ -545,6 +545,7 @@ pub trait Shop {
     /// On the shelf.
     property!(rw stock: Fixed<Widget, One, u32, Range<0, 100>>);
     property!(rw limits: Limits);
+    fn wait(#[default = Fixed::new(5)] timeout: Millis<u16>);
     fn raise(#[default = Level::new(7)] level: Fixed<Volt, Milli, u16>);
     fn pause(#[default = Pause::new(9)] pause: Millis<u32>);
 }
@@ -591,6 +592,31 @@ fn a_bounded_fields_default_is_within_its_bounds() {
     }
     let again = walk("limits", &printed, None, "Shop");
     assert_same(bundle, again, &printed);
+}
+
+/// The values of two types can start with one name, `Fixed` among them: each is printed with a name of its own.
+#[test]
+fn defaults_of_several_types_have_several_names() {
+    let mut bundle = walk("names_source", &fixture("shop", SHOP), None, "Shop");
+    // two modules of a device's source can have an alias of one name
+    let pause = bundle.root.items.iter_mut().find(|i| i.ident == "pause");
+    let ApiItemKindOwned::Method { args, .. } = &mut pause.expect("the method pause").kind else {
+        panic!("pause is a method");
+    };
+    args[0].default = Some("Level :: new (9)".to_owned());
+
+    let printed = trait_print::print(&bundle).unwrap_or_else(|e| panic!("printing: {e:#}"));
+    let source: String = printed.lib_rs.split_whitespace().collect();
+    for text in [
+        "fnwait(#[default=Fixed::new(5)]timeout:Millis<u16>);",
+        "fnraise(#[default=Level::new(7)]level:Fixed<Volt,Milli,u16>);",
+        "fnpause(#[default=Level2::new(9)]pause:Millis<u32>);",
+        "pubtypeLevel=Fixed<Volt,Milli,u16>;",
+        "pubtypeLevel2=Millis<u32>;",
+    ] {
+        assert!(source.contains(text), "{text}: {}", printed.lib_rs);
+    }
+    assert!(!source.contains("pubtypeFixed"), "{}", printed.lib_rs);
 }
 
 fn without_meta(level: &mut ApiLevelOwned) {

@@ -1262,7 +1262,7 @@ mod tests {
         let bundle = wire_weaver_core::load(&api, Some("Machine".into()), false)
             .expect("tests/lifecycle_api loads");
         let root = DynResource::root(std::sync::Arc::new(bundle));
-        let above = |path| covered_above(root.clone(), path);
+        let above = |path| covered_above(root.clone(), path).map(|cover| cover.path);
         assert_eq!(above("axis[0].brake").as_deref(), Some("axis[0]"));
         assert_eq!(above("axis[0]"), None);
         assert_eq!(above(""), None);

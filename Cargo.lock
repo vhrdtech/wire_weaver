@@ -4220,6 +4220,7 @@ dependencies = [
  "ww_arming",
  "ww_client_server",
  "ww_device",
+ "ww_stream",
 ]
 
 [[package]]

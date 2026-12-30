@@ -505,11 +505,8 @@ impl Gen<'_> {
                             PathOp::Read => Ok(PathAnswer::Bytes(bp::encode(&view.presence(cx).await?)?)),
                             op => Err(bp::not_done(&op, path)),
                         },
-                        Some((&wire_weaver::ww_self::mount::API, rest)) => match op {
-                            // the caller names the API its path below the slot is of
-                            PathOp::InMount { api, op } => view.for_api_hash(api).request(cx, rest, *op).await,
-                            op => view.request(cx, rest, op).await,
-                        },
+                        // the caller may name the API its path below the slot is of: the view takes that off
+                        Some((&wire_weaver::ww_self::mount::API, rest)) => view.enter(cx, rest, op).await,
                         _ => Err(bp::no_item(path)),
                     }
                 }

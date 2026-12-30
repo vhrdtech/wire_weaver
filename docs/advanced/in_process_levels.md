@@ -97,6 +97,7 @@ about the slot:
 | `presence(cx)` | whether a backend is mounted, and which API it serves |
 | `presence_changes(cx)` | an `ItemStream` of the presence now and after each change |
 | `api(cx)` | the mounted API's model, `None` while nothing is mounted or the model is unknown |
+| `api_with_tag(cx)` | the same model with the tag that names its API in requests |
 | `request(cx, path, op)` | a call, read, write, stream open or resume, sink, or observe at `path` in the mounted API |
 
 Requests go by path, with arguments and values as their bytes, because no Rust type of the mounted API is known when
@@ -104,19 +105,29 @@ the parent is compiled. A path starts at the mounted API's root. The helpers `ca
 `resume`, `sink`, and `observe` wrap `request`.
 
 A path means something only in the API it was read from, so a view has to know that API before it sends a request.
-`api(cx)` names the API whose model it hands out, and `for_api(&hash)` names one the program knows already. Without
-either, or once another API is mounted, a request fails with `ErrorKind::Unavailable` and the cause
-`slot::MountChanged`, and nothing runs. Call `api(cx)` again and take the paths from the new model. A program that
-keeps paths longer than the view keeps `api_hash_named()` beside them, for `for_api_hash` of the next view. One that
-mounted the backend itself can ask that for the hash:
+`api(cx)` names the API whose model it hands out, and `for_api(&hash)` names one the program knows already. Once
+another API is mounted, a request fails with `ErrorKind::Unavailable` and the cause `slot::MountChanged`, and nothing
+runs. `MountChanged::of(&error)` finds that cause. Call `api(cx)` again and take the paths from the new model.
+
+A view remembers one API, so a program must not share one view between tasks that call `api(cx)`. A program that
+shares a view, or keeps paths longer than the view, asks for the model and its tag in one call. It keeps both
+together and names the tag in each request:
 
 ```rust
 --8<-- "tests/mounts/src/forwarder/tests/local_trait.rs:slot_named"
 ```
 
+A view that names no API is refused by a slot that counts its loads. The count is `load` in the slot's presence, and a
+`MountCell` always has one. Clients on the wire name the API of their requests to such a slot by themselves. A slot
+without a count serves a view that names nothing, and clients name nothing there.
+
 An API without a hash serves a view that names none. A device that doesn't tell the hash of its API has none, and so
 has a backend that serves while its presence is `Absent` or has an empty hash. Nothing protects a caller there: the
 paths of one such API reach the next one.
+
+A stream or an observation is checked when it opens. One opened through a `MountCell` ends when its backend leaves the
+cell, also when the same API is mounted again. A stream ends with an error, which is `MountChanged` when another API
+came. An observation ends with `Observed::Ended`.
 
 On the [[client]], the view reaches the device's own slot through the client's mount view, so this asks
 the hub that the TV process mounts:
@@ -188,14 +199,15 @@ and encodes the answer as the wire carries it:
 | a mount slot | its presence at `[slot, 0]`; a request at `[slot, 1, ..]`, with `PathOp::in_mount`, goes to the slot's view |
 
 A path into a mount slot has ids of two APIs, and only the caller knows which API it read the second part from.
-`PathOp::in_mount` names it by the hash that `SlotView::api_hash_named` or the slot's presence gives. The slot
-refuses the request without that name, unless the parent's trait names the API itself with `for_api`:
+`PathOp::in_mount` names it by the tag that `SlotView::api_with_tag` gives. `ApiTag::of_owned` makes one from the hash
+in the slot's presence. A slot that counts its loads refuses the request without that name, unless the parent's trait
+names the API itself with `for_api`:
 
 ```rust
 --8<-- "tests/mounts/src/forwarder/tests/local_trait.rs:in_mount"
 ```
 
-A path through a slot in a slot takes a name for each, the innermost first: `op.in_mount(&inner).in_mount(&outer)`. A
+A path through a slot in a slot takes a name for each, the innermost first: `op.in_mount(inner).in_mount(outer)`. A
 `Commander` takes one for each slot inside its device. It learns the slot's API for each such request, so a
 program with many of them uses a mount view of the slot.
 

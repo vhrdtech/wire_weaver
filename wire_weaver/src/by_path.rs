@@ -16,11 +16,11 @@ use std::vec::Vec;
 
 use shrink_wrap::{DeserializeShrinkWrapOwned, SerializeShrinkWrapOwned};
 
+use ww_api::mount::ApiTag;
 use ww_self::{
     ApiBundleOwned, ApiItemKindOwned, ApiItemOwned, ApiLevelOwned, Multiplicity, PropertyAccess,
     TypeOwned, ValueOwned,
 };
-use ww_version::ApiHashOwned;
 
 use crate::CallContext;
 use crate::authorize::{Access, PayloadKind};
@@ -50,11 +50,11 @@ pub enum PathOp {
     /// Observes properties of the trait level at the path (the root: an empty path), which [observable] lists:
     /// answers [PathAnswer::Observed] (CLT-111).
     Observe(Vec<ObserveProperty>),
-    /// Does `op` in a mount slot the path goes into, which refuses it unless the API with the hash `api` is mounted
-    /// there (SRV-129). [PathOp::in_mount] makes it.
+    /// Does `op` in a mount slot the path goes into, which refuses it unless the API with the tag `api` is mounted
+    /// there (SRV-129). [PathOp::in_mount] makes it. Who decides by what a request does looks at [PathOp::innermost].
     InMount {
-        /// Hash, without docs, of the API that the path below the slot was read from. An empty one names none.
-        api: ApiHashOwned,
+        /// Tag of the API that the path below the slot was read from.
+        api: ApiTag,
         /// What is done there: another layer for a slot further in.
         op: Box<PathOp>,
     },
@@ -80,22 +80,33 @@ impl core::fmt::Debug for PathOp {
 }
 
 impl PathOp {
-    /// The same for a path into a mount slot, built for the API with this hash there: the one
-    /// [SlotView::api_hash_named](crate::slot::SlotView::api_hash_named) gives, or `no_docs` of a slot's presence. The
-    /// slot answers [MountChanged](crate::slot::MountChanged) while another API is mounted, and nothing runs.
+    /// The same for a path into a mount slot, built for the API with this tag there: the one that
+    /// [SlotView::api_with_tag](crate::slot::SlotView::api_with_tag) answers with the model, or [ApiTag::of_owned] of
+    /// the hash that a slot's presence has. The slot answers [MountChanged](crate::slot::MountChanged) while another
+    /// API is mounted, and nothing runs.
     ///
     /// A path through several slots takes one layer for each, the innermost slot's first:
-    /// `op.in_mount(&inner).in_mount(&outer)`.
+    /// `op.in_mount(inner).in_mount(outer)`.
     #[must_use]
-    pub fn in_mount(self, api: &ApiHashOwned) -> PathOp {
+    pub fn in_mount(self, api: ApiTag) -> PathOp {
         PathOp::InMount {
-            api: api.clone(),
+            api,
             op: Box::new(self),
         }
     }
 
+    /// What it does in the innermost mount slot it goes into: the operation inside every [PathOp::InMount], itself for
+    /// any other. A write into a slot is found as a write only here.
+    pub fn innermost(&self) -> &PathOp {
+        let mut op = self;
+        while let PathOp::InMount { op: inside, .. } = op {
+            op = inside;
+        }
+        op
+    }
+
     /// What it does in the innermost slot, and the layers around that, the outermost slot's first.
-    pub(crate) fn without_mounts(self) -> (PathOp, Vec<ApiHashOwned>) {
+    pub(crate) fn without_mounts(self) -> (PathOp, Vec<ApiTag>) {
         let mut layers = Vec::new();
         let mut op = self;
         while let PathOp::InMount { api, op: inside } = op {
@@ -106,8 +117,8 @@ impl PathOp {
     }
 
     /// Puts the layers of [Self::without_mounts] around it again.
-    pub(crate) fn with_mounts(self, layers: &[ApiHashOwned]) -> PathOp {
-        layers.iter().rev().fold(self, |op, api| op.in_mount(api))
+    pub(crate) fn with_mounts(self, layers: &[ApiTag]) -> PathOp {
+        layers.iter().rev().fold(self, |op, api| op.in_mount(*api))
     }
 
     /// The bytes it carries and what they are, as an authorization hook sees them: empty arguments for a resume, none

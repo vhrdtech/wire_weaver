@@ -161,8 +161,8 @@ async fn a_forwarding_slot_observes_by_path() {
     let by_path = TvByPath::new(&local);
     let lamp = [HUB_API.as_slice(), &[LAMP]].concat();
 
-    let hub_api = mounted.api_hash().expect("the hub's hash");
-    let of_lamp = || PathOp::Observe(lamp_on()).in_mount(&hub_api);
+    let hub_api = mounted.api_tag().expect("the hub's tag");
+    let of_lamp = || PathOp::Observe(lamp_on()).in_mount(hub_api);
 
     let mut updates = observe_as(&by_path, &lamp, of_lamp())
         .await
@@ -180,7 +180,7 @@ async fn a_forwarding_slot_observes_by_path() {
     assert_eq!(*asked.lock().unwrap(), asks_of_an_observe());
     let cx = CallContext::default();
     let view = LocalTv::hub(&local, &cx).await.expect("the slot's view");
-    let view = view.for_api_hash(hub_api.clone());
+    let view = view.for_tag(hub_api);
     let denied = view.observe(&cx, &[LAMP], lamp_on()).await.unwrap_err();
     assert_eq!(denied.kind(), ErrorKind::Denied);
 
@@ -201,14 +201,14 @@ async fn a_path_into_a_slot_of_a_device_names_both_apis() {
     let client = client(&tv).await;
     let mounted = client.hub().unwrap().view().await.expect("the view");
     let connection: Arc<dyn MountBackend> = Arc::new(client.cmd.clone());
-    let hub_api = mounted.api_hash().expect("the hub's hash");
-    let tv_api = connection.api_hash().expect("the TV's hash");
+    let hub_api = mounted.api_tag().expect("the hub's tag");
+    let tv_api = connection.api_tag().expect("the TV's tag");
     let cell = Arc::new(MountCell::new());
     cell.mount(connection);
     let by_path = TvByPath::new(LocalTvImpl { hub: cell });
     let cx = CallContext::default();
     let at = |rest: &[u32]| [HUB_API.as_slice(), &HUB_API, rest].concat();
-    let named = |op: PathOp| op.in_mount(&hub_api).in_mount(&tv_api);
+    let named = |op: PathOp| op.in_mount(hub_api).in_mount(tv_api);
 
     let of_lamp = named(PathOp::Observe(lamp_on()));
     let mut updates = observe_as(&by_path, &at(&[LAMP]), of_lamp)
@@ -224,9 +224,9 @@ async fn a_path_into_a_slot_of_a_device_names_both_apis() {
     lamp_is(&mut updates, true).await;
 
     // the inner slot has the hub, not the API named: the lamp stays on
-    let wrong = call().in_mount(&tv_api).in_mount(&tv_api);
+    let wrong = call().in_mount(tv_api).in_mount(tv_api);
     let refused = by_path.request(&cx, &toggle, wrong).await.unwrap_err();
-    let changed = MountChanged::new(Some(tv_api.clone()), Some(hub_api.clone()));
+    let changed = MountChanged::new(Some(tv_api), Some(hub_api));
     assert_eq!(MountChanged::of(&refused), Some(&changed));
     let on = named(PathOp::Read);
     let on = by_path.request(&cx, &at(&[LAMP, ON]), on).await.unwrap();

@@ -1,11 +1,13 @@
 //! Requests of a view are for the API it handed out (SRV-129): with another one mounted, nothing of them runs.
 
+mod reload;
+
 use std::borrow::ToOwned;
 
 use super::*;
 use crate::prelude::UNib32;
 use ww_self::ApiLevelOwned;
-use ww_version::{FullVersionOwned, VersionOwned};
+use ww_version::{ApiHashOwned, FullVersionOwned, VersionOwned};
 
 /// A module whose API is named by a number; keeps the requests that reached it.
 struct Module {
@@ -13,7 +15,7 @@ struct Module {
     model: Option<Arc<ApiBundleOwned>>,
     served: Mutex<Vec<Vec<u32>>>,
     /// The layers for slots further in that the last request came with.
-    layers: Mutex<Vec<ApiHashOwned>>,
+    layers: Mutex<Vec<ApiTag>>,
 }
 
 impl Module {
@@ -45,6 +47,11 @@ impl Module {
     fn served(&self) -> usize {
         self.served.lock().expect("not poisoned").len()
     }
+}
+
+/// The tag of the API that [Module] names by `api`.
+fn tag(api: u8) -> ApiTag {
+    ApiTag::of_owned(&Module::new(api).hash).expect("8 bytes")
 }
 
 /// The model of an API without items.
@@ -166,10 +173,7 @@ fn a_request_for_the_api_before_never_reaches_the_new_one() {
     cell.mount(new.clone());
     for op in every_op() {
         let answer = run(view.request(&CallContext::local(), &[0], op));
-        let changed = MountChanged::new(
-            Some(old.hash.no_docs.clone()),
-            Some(new.hash.no_docs.clone()),
-        );
+        let changed = MountChanged::new(Some(tag(1)), Some(tag(2)));
         assert_eq!(refused(answer), changed);
     }
     assert_eq!((old.served(), new.served()), (1, 0));
@@ -228,10 +232,9 @@ fn a_view_that_named_no_api_is_refused() {
     assert_eq!(MountChanged::of(&empty), None);
     cell.mount(module.clone());
     for view in [view.clone(), view.clone().__gated(&hook, Vec::new())] {
-        assert_eq!(view.api_hash_named(), None);
         for op in every_op() {
             let changed = refused(run(view.request(&CallContext::local(), &[0], op)));
-            assert_eq!(changed, MountChanged::new(None, module.api_hash()));
+            assert_eq!(changed, MountChanged::new(None, Some(tag(1))));
             let text = changed.to_string();
             assert!(text.contains("SlotView::api") && text.contains("SlotView::for_api"));
         }
@@ -239,7 +242,6 @@ fn a_view_that_named_no_api_is_refused() {
     assert_eq!(module.served(), 0);
 
     let view = view.for_api(&module.hash);
-    assert_eq!(view.api_hash_named(), module.api_hash());
     write(&view).expect("the API it named");
     assert_eq!(module.served(), 1);
 }
@@ -256,7 +258,7 @@ fn a_hook_is_asked_what_is_done_further_in() {
     let module = Module::new(1);
     let (_cell, view) = learned(&module);
     let view = view.__gated(&hook, Vec::new());
-    let [outer, inner] = [2, 3].map(|api| ApiHashOwned { hash: vec![api; 8] });
+    let [outer, inner] = [2, 3].map(tag);
     let items = Items(vec![vec![1], vec![2]].into_iter());
     let property = ObserveProperty {
         index: 4,
@@ -276,12 +278,12 @@ fn a_hook_is_asked_what_is_done_further_in() {
         (PathOp::Write(vec![1]), vec![Access::Write]),
     ];
     for (op, expected) in cases {
-        let op = op.in_mount(&inner).in_mount(&outer);
+        let op = op.in_mount(inner).in_mount(outer);
         run(view.request(&CallContext::local(), &[0], op)).expect("allowed");
         let asked = core::mem::take(&mut *asked.lock().expect("not poisoned"));
         assert_eq!(asked, expected);
         let layers = module.layers.lock().expect("not poisoned").clone();
-        assert_eq!(layers, [outer.clone(), inner.clone()]);
+        assert_eq!(layers, [outer, inner]);
     }
 }
 
@@ -342,11 +344,11 @@ fn a_module_without_a_model_leaves_the_view_as_it_was() {
     let api = run(view.api(&CallContext::local())).expect("nobody denies it");
     assert!(api.is_none());
     let changed = refused(write(&view));
-    assert_eq!(changed.now, Some(new.hash.no_docs.clone()));
+    assert_eq!(changed.now, Some(tag(2)));
     assert_eq!(new.served(), 0);
 }
 
-/// A slot whose module comes while it is asked for its model: no hash before, a model and a hash after.
+/// A slot whose module comes while it is asked for its model: no tag before, a model and a tag after.
 struct Arrives {
     module: Arc<Module>,
     is_there: Mutex<bool>,
@@ -381,18 +383,17 @@ impl MountBackend for Arrives {
     }
 }
 
-/// The view never hands out a model without knowing which API it is of.
+/// The view never hands out a model without the tag of the API it is of.
 #[test]
-fn a_model_that_came_after_the_question_is_not_handed_out() {
+fn a_model_that_came_with_the_question_has_its_own_tag() {
     let slot = Arc::new(Arrives {
         module: Module::new(1),
         is_there: Mutex::new(false),
     });
     let view = SlotView::new(slot);
-    let ask = || run(view.api(&CallContext::local())).expect("nobody denies it");
-    assert!(ask().is_none(), "nothing was mounted when it was asked");
-    assert!(ask().is_some());
-    assert_eq!(*view.built_for(), Some(ApiHashOwned { hash: vec![1; 8] }));
+    let api = run(view.api_with_tag(&CallContext::local())).expect("nobody denies it");
+    assert_eq!(api.expect("the module came").tag, Some(tag(1)));
+    assert_eq!(*view.built_for(), BuiltFor::Unsaid, "the view is as it was");
 }
 
 /// What the hook allowed was for an empty slot, or for an API that no hash tells from another: a module mounted while
@@ -414,7 +415,7 @@ fn a_module_mounted_while_the_hook_decides_serves_nothing_of_an_unnamed_api() {
                 let view = SlotView::new(cell.clone()).__gated(&hook, Vec::new());
                 let op = every_op().swap_remove(op);
                 let changed = refused(run(view.request(&CallContext::local(), &[0], op)));
-                assert_eq!(changed, MountChanged::new(None, new.api_hash()));
+                assert_eq!(changed, MountChanged::new(None, new.api_tag()));
                 let served_before = old.as_ref().map_or(0, |old| old.served());
                 assert_eq!((served_before, new.served()), (0, 0));
             }

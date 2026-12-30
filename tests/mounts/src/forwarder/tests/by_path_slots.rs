@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 use wire_weaver::by_path::{ByPath, PathAnswer, PathOp};
 use wire_weaver::call::{self, BoxFuture, ErrorKind, ItemStream};
 use wire_weaver::slot::{MountBackend, MountCell, MountChanged, SlotView};
-use wire_weaver::ww_api::mount::{MountNameOwned, MountPresenceOwned};
+use wire_weaver::ww_api::mount::{ApiTag, MountNameOwned, MountPresenceOwned};
 use wire_weaver::ww_version::{ApiHashOwned, ApiHashPairOwned, FullVersionOwned, VersionOwned};
 use wire_weaver::{CallContext, ValidIndicesOwned};
 use ww_keyed::KeyEvent;
@@ -23,6 +23,10 @@ fn hash(api: u8) -> ApiHashPairOwned {
         no_docs: hash.clone(),
         with_docs: hash,
     }
+}
+
+fn tag(api: u8) -> ApiTag {
+    ApiTag::of_owned(&hash(api)).expect("8 bytes")
 }
 
 /// The path of `rest` in the API of the extension at `index`.
@@ -168,45 +172,27 @@ async fn an_array_of_slots_serves_the_named_api_only() {
     let (first, second) = (fill(&slots[0], 1), fill(&slots[1], 2));
     let tv = TvByPath::new(rack);
     let cx = &CallContext::default();
-    let (one, two) = (hash(1).no_docs, hash(2).no_docs);
+    let (one, two) = (tag(1), tag(2));
     let to = |index, op| {
         let tv = &tv;
         async move { tv.request(cx, &ext(index, &[5]), op).await }
     };
 
-    to(0, call().in_mount(&one)).await.unwrap();
-    to(1, call().in_mount(&two)).await.unwrap();
+    to(0, call().in_mount(one)).await.unwrap();
+    to(1, call().in_mount(two)).await.unwrap();
     assert_eq!(first.paths(), [[5]]);
     assert_eq!(second.paths(), [[5]]);
 
     // the first API's paths with the second one in the slot
     let next = fill(&slots[0], 2);
-    let changed = refused(to(0, call().in_mount(&one)).await);
-    assert_eq!(
-        changed,
-        MountChanged::new(Some(one.clone()), Some(two.clone()))
-    );
+    let changed = refused(to(0, call().in_mount(one)).await);
+    assert_eq!(changed, MountChanged::new(Some(one), Some(two)));
     // and with nobody saying whose they are
     let unnamed = refused(to(0, call()).await);
-    assert_eq!(unnamed, MountChanged::new(None, Some(two.clone())));
+    assert_eq!(unnamed, MountChanged::new(None, Some(two)));
     assert!(next.paths().is_empty());
-    to(0, call().in_mount(&two)).await.unwrap();
+    to(0, call().in_mount(two)).await.unwrap();
     assert_eq!(next.paths(), [[5]]);
-}
-
-/// A view tells the hash to keep beside the paths.
-#[tokio::test]
-async fn a_view_tells_which_api_it_is_for() {
-    let rack = Rack::default();
-    fill(&rack.slots[0], 1);
-    let cx = &CallContext::default();
-    let view = rack.ext(cx, 0).await.unwrap();
-    assert_eq!(view.api_hash_named(), None);
-    let named = view.for_api(&hash(1)).api_hash_named();
-    assert_eq!(named, Some(hash(1).no_docs));
-    let empty = ApiHashOwned { hash: vec![] };
-    let view = rack.ext(cx, 0).await.unwrap().for_api_hash(empty);
-    assert_eq!(view.api_hash_named(), None);
 }
 
 /// A parent whose slot always takes one API names it itself, and its callers' paths need no layer.
@@ -223,10 +209,10 @@ async fn a_parent_with_fixed_paths_names_the_api_itself() {
 
     let other = fill(&hub, 2);
     let changed = refused(tv.request(cx, &path, call()).await);
-    let (one, two) = (hash(1).no_docs, hash(2).no_docs);
-    assert_eq!(changed, MountChanged::new(Some(one), Some(two.clone())));
+    let (one, two) = (tag(1), tag(2));
+    assert_eq!(changed, MountChanged::new(Some(one), Some(two)));
     // what the caller names goes before what the parent does
-    let named = call().in_mount(&two);
+    let named = call().in_mount(two);
     tv.request(cx, &path, named).await.unwrap();
     assert_eq!(other.paths(), [[5]]);
 }
@@ -248,34 +234,28 @@ async fn nested_slots_take_a_layer_each() {
     let tv = TvByPath::new(outer);
     let cx = &CallContext::default();
     let path = &ext(0, &ext(1, &[5]));
-    let (one, two) = (hash(1).no_docs, hash(2).no_docs);
+    let (one, two) = (tag(1), tag(2));
 
-    let both = || call().in_mount(&two).in_mount(&one);
+    let both = || call().in_mount(two).in_mount(one);
     tv.request(cx, path, both()).await.unwrap();
     assert_eq!(served.paths(), [[5]]);
     // an item of the API between them takes the outer layer alone
     let mute = &ext(0, &[MUTE]);
-    let named = call().in_mount(&one);
+    let named = call().in_mount(one);
     tv.request(cx, mute, named).await.unwrap();
     assert_eq!(*muted.lock().unwrap(), 1);
 
     // without the inner slot's layer that slot refuses
-    let outer_only = tv.request(cx, path, call().in_mount(&one)).await;
-    assert_eq!(
-        refused(outer_only),
-        MountChanged::new(None, Some(two.clone()))
-    );
+    let outer_only = tv.request(cx, path, call().in_mount(one)).await;
+    assert_eq!(refused(outer_only), MountChanged::new(None, Some(two)));
     // in the wrong order the outer one does
     let swapped = tv
-        .request(cx, path, call().in_mount(&one).in_mount(&two))
+        .request(cx, path, call().in_mount(one).in_mount(two))
         .await;
-    assert_eq!(
-        refused(swapped),
-        MountChanged::new(Some(two.clone()), Some(one.clone()))
-    );
+    assert_eq!(refused(swapped), MountChanged::new(Some(two), Some(one)));
     let next = fill(&inside[1], 3);
     let changed = refused(tv.request(cx, path, both()).await);
-    assert_eq!(changed, MountChanged::new(Some(two), Some(hash(3).no_docs)));
+    assert_eq!(changed, MountChanged::new(Some(two), Some(tag(3))));
     assert_eq!(served.paths().len(), 1);
     assert!(next.paths().is_empty());
 }
@@ -287,12 +267,12 @@ async fn a_layer_without_a_slot_runs_nothing() {
     let muted = rack.muted.clone();
     let tv = TvByPath::new(rack);
     let cx = &CallContext::default();
-    let named = call().in_mount(&hash(1).no_docs);
+    let named = call().in_mount(tag(1));
     let answer = tv.request(cx, &[MUTE], named).await;
     assert_eq!(answer.unwrap_err().kind(), ErrorKind::Unimplemented);
     // nor is it a read of the array's indices, or of a slot's presence
     for path in [vec![EXT], vec![EXT, 0, ww_self::mount::PRESENCE]] {
-        let named = PathOp::Read.in_mount(&hash(1).no_docs);
+        let named = PathOp::Read.in_mount(tag(1));
         assert!(tv.request(cx, &path, named).await.is_err());
     }
     assert_eq!(*muted.lock().unwrap(), 0);

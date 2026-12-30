@@ -27,11 +27,10 @@ use wire_weaver::observe::Observation;
 use wire_weaver::prelude::UNib32;
 use wire_weaver::shrink_wrap::BufReader;
 use wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned;
-use wire_weaver::slot::{MountBackend, MountChanged, known_hash};
-use wire_weaver::ww_api::mount::MountPresenceOwned;
+use wire_weaver::slot::{BuiltFor, MountBackend, MountChanged};
+use wire_weaver::ww_api::mount::{ApiTag, LoadCount, MountPresenceOwned};
 use ww_client_server::{ErrorKindOwned, PathKind, PathKindOwned, ResourceIndex};
 use ww_self::{ApiBundleOwned, ApiItemKindOwned, Delivery, TypeOwned};
-use ww_version::ApiHashOwned;
 
 /// A connection as a slot's backend: its device's API, `Up` while connected. A connection made without keeping
 /// it up (no [Commander::connection_state]) counts as connected for as long as it lives.
@@ -76,48 +75,71 @@ impl MountBackend for Commander {
     }
 
     /// The device's API as [ByPath::api] gives it, also while the link is down.
-    fn api_hash(&self) -> Option<ApiHashOwned> {
-        known_hash(self.device_api_info().user_api_hash)
+    fn api_tag(&self) -> Option<ApiTag> {
+        ApiTag::of_owned(&self.device_api_info().user_api_hash)
     }
 
     fn request_for<'a>(
         &'a self,
         cx: &'a CallContext,
-        built_for: Option<&'a ApiHashOwned>,
+        built_for: BuiltFor,
         path: &'a [u32],
         op: PathOp,
     ) -> BoxFuture<'a, Result<PathAnswer, call::Error>> {
-        Box::pin(request_for(self, cx, built_for, path, op))
+        // a connection counts no loads
+        Box::pin(request_for(self, cx, (built_for, None), path, op))
     }
 }
 
-/// `op` at `path` through `cmd`, refused when `cmd` learned another API than `built_for`. What is compared is what the
-/// request is sent with, also when the view learns another API meanwhile.
+/// `op` at `path` through `cmd`, refused when `cmd` learned another API than `built_for`, in a slot with the count of
+/// loads beside it. What is compared is what the request is sent with, also when the view learns another API meanwhile.
 async fn request_for(
     cmd: &Commander,
     cx: &CallContext,
-    built_for: Option<&ApiHashOwned>,
+    (built_for, load): (BuiltFor, Option<LoadCount>),
     path: &[u32],
     op: PathOp,
 ) -> Result<PathAnswer, call::Error> {
     let cmd = &cmd.fixed();
-    let now = cmd.api_hash();
-    if now.as_ref() != built_for {
-        return Err(MountChanged::new(built_for.cloned(), now).into());
-    }
-    request(cmd, cx, path, op)
+    built_for.check(cmd.api_tag(), load)?;
+    let api = built_for.tag();
+    let answer = request(cmd, cx, path, op)
         .await
-        .map_err(|e| changed(e, built_for))
+        .map_err(|e| changed(e, api))?;
+    Ok(match answer {
+        PathAnswer::Bytes(bytes) => PathAnswer::Bytes(bytes),
+        PathAnswer::Stream { opened, items } => PathAnswer::Stream {
+            opened,
+            items: ends_changed(items, api),
+        },
+        PathAnswer::Positioned { opened, items } => PathAnswer::Positioned {
+            opened,
+            items: ends_changed(items, api),
+        },
+        PathAnswer::Observed(observation) => PathAnswer::Observed(Observation {
+            updates: ends_changed(observation.updates, api),
+            granted: observation.granted,
+            refused: observation.refused,
+        }),
+    })
+}
+
+/// `items`, an error of theirs told as [changed] tells a request's.
+fn ends_changed<T: Send + 'static>(
+    items: ItemStream<T>,
+    built_for: Option<ApiTag>,
+) -> ItemStream<T> {
+    Box::pin(items.map(move |item| item.map_err(|e| changed(e, built_for))))
 }
 
 /// `error` as [MountChanged] when the view's slot refused the request for its API, else as it is: a slot further in
 /// that refuses it ([Error::NeedsMountView]) says nothing of this API, nor does a device about its own.
-fn changed(error: call::Error, built_for: Option<&ApiHashOwned>) -> call::Error {
+fn changed(error: call::Error, built_for: Option<ApiTag>) -> call::Error {
     let cause = error.cause().and_then(|cause| cause.downcast_ref());
     let refused = matches!(cause, Some(Error::MountChanged { .. }));
     if refused {
         // the device doesn't say what it has now, and the view may not have learned it yet
-        MountChanged::new(built_for.cloned(), None).into()
+        MountChanged::new(built_for, None).into()
     } else {
         error
     }
@@ -163,10 +185,10 @@ impl ByPath for MountView {
 }
 
 impl MountView {
-    /// Refuses a request while nothing is mounted in the device's slot.
-    fn filled(&self) -> Result<(), call::Error> {
+    /// The count of loads of the device's slot, if it counts them; refuses a request while nothing is mounted there.
+    fn filled(&self) -> Result<Option<LoadCount>, call::Error> {
         match self.presence() {
-            MountPresenceOwned::Up { .. } => Ok(()),
+            MountPresenceOwned::Up { load, .. } => Ok(load),
             _ => Err(call::Error::unavailable(
                 "nothing is mounted in the device's slot",
             )),
@@ -184,9 +206,9 @@ impl MountBackend for MountView {
     }
 
     /// The API the view learned last, which [ByPath::api] gives: its status follows a moment later.
-    fn api_hash(&self) -> Option<ApiHashOwned> {
+    fn api_tag(&self) -> Option<ApiTag> {
         match self.presence() {
-            MountPresenceOwned::Up { .. } => self.commander().api_hash(),
+            MountPresenceOwned::Up { .. } => self.commander().api_tag(),
             _ => None,
         }
     }
@@ -194,13 +216,13 @@ impl MountBackend for MountView {
     fn request_for<'a>(
         &'a self,
         cx: &'a CallContext,
-        built_for: Option<&'a ApiHashOwned>,
+        built_for: BuiltFor,
         path: &'a [u32],
         op: PathOp,
     ) -> BoxFuture<'a, Result<PathAnswer, call::Error>> {
         Box::pin(async move {
-            self.filled()?;
-            request_for(self.commander(), cx, built_for, path, op).await
+            let load = self.filled()?;
+            request_for(self.commander(), cx, (built_for, load), path, op).await
         })
     }
 }
@@ -322,7 +344,7 @@ async fn request(
         PathOp::Observe(properties) => {
             PathAnswer::Observed(observe_path::observe(cmd, cx, path, properties).await?)
         }
-        PathOp::InMount { api, op } => in_slot(cmd, cx, path, &api, *op).await?,
+        PathOp::InMount { api, op } => in_slot(cmd, cx, path, api, *op).await?,
     })
 }
 
@@ -335,14 +357,14 @@ fn absolute(path: &[u32]) -> PathKindOwned {
     }
 }
 
-/// `op` in the first mount slot that `path` goes into, built for the API with the hash `built_for` there. A view of the
+/// `op` in the first mount slot that `path` goes into, built for the API `built_for` there. A view of the
 /// slot learns what is mounted, compares it and names it to the device; streams and observations keep the view, which
 /// resumes them.
 async fn in_slot(
     cmd: &Commander,
     cx: &CallContext,
     path: &[u32],
-    built_for: &ApiHashOwned,
+    built_for: ApiTag,
     op: PathOp,
 ) -> Result<PathAnswer, call::Error> {
     let Some(api) = cmd.api() else {
@@ -358,8 +380,8 @@ async fn in_slot(
     };
     let slot = absolute(&path[..below - 1]);
     let view = cmd.mount_slot(as_ref(&slot))?.view().await?;
-    let named = Some(built_for).filter(|hash| !hash.hash.is_empty());
-    let answer = view.request_for(cx, named, &path[below..], op).await?;
+    let built_for = BuiltFor::Api(built_for);
+    let answer = view.request_for(cx, built_for, &path[below..], op).await?;
     Ok(match answer {
         PathAnswer::Bytes(bytes) => PathAnswer::Bytes(bytes),
         PathAnswer::Stream { opened, items } => PathAnswer::Stream {
@@ -536,6 +558,7 @@ fn stream_at(cmd: &Commander, path: &[u32]) -> Result<Option<StreamAt>, call::Er
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ww_version::{ApiHashOwned, ApiHashPairOwned};
 
     fn answered(kind: ErrorKindOwned) -> call::Error {
         Error::RemoteError(ww_client_server::ErrorOwned::new(1, kind)).into()
@@ -543,13 +566,17 @@ mod tests {
 
     #[test]
     fn only_the_views_own_change_is_the_slots() {
-        let built_for = ApiHashOwned { hash: vec![7; 8] };
-        let expected = MountChanged::new(Some(built_for.clone()), None);
+        let hash = ApiHashOwned { hash: vec![7; 8] };
+        let built_for = ApiTag::of_owned(&ApiHashPairOwned {
+            no_docs: hash.clone(),
+            with_docs: hash,
+        });
+        let expected = MountChanged::new(built_for, None);
         let of_view = Error::MountChanged {
             slot: vec![0],
             now: None,
         };
-        let error = changed(of_view.into(), Some(&built_for));
+        let error = changed(of_view.into(), built_for);
         assert_eq!(error.kind(), call::ErrorKind::Unavailable);
         assert_eq!(MountChanged::of(&error), Some(&expected));
 
@@ -569,7 +596,7 @@ mod tests {
             ),
         ];
         for (error, kind) in others {
-            let error = changed(error, Some(&built_for));
+            let error = changed(error, built_for);
             assert_eq!(MountChanged::of(&error), None);
             assert_eq!(error.kind(), kind);
             let cause = error.cause().and_then(|cause| cause.downcast_ref());

@@ -8,10 +8,10 @@ use serve_trait::levels::{LIMIT_MAX, LocalPlant, server as plant};
 use serve_trait_levels_api::{Level, PlantError};
 use wire_weaver::by_path::{ByPath, PathOp, Written, write_error};
 use wire_weaver::slot::{MountBackend, MountCell};
-use wire_weaver::ww_version::ApiHashOwned;
+use wire_weaver::ww_api::mount::ApiTag;
 
 /// A request, told which API it is for.
-type Named = fn(PathOp, &ApiHashOwned) -> PathOp;
+type Named = fn(PathOp, ApiTag) -> PathOp;
 
 /// The plant's `unit[1].limit`.
 fn limit(api: &ApiBundleOwned) -> Vec<u32> {
@@ -74,7 +74,7 @@ async fn a_mount_view_answers_a_refused_write() {
     let api = mounted.api().expect("the plant's model");
     let limit = &limit(&api);
     assert!(write_error(&api, limit).is_some());
-    let plant = &mounted.api_hash().expect("the plant's hash");
+    let plant = mounted.api_tag().expect("the plant's tag");
 
     let cell = Arc::new(MountCell::new());
     let mounted: Arc<dyn MountBackend> = Arc::new(mounted);

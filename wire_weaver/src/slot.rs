@@ -9,7 +9,7 @@
 //!
 //! A path means something only in the API it was read from. A view therefore remembers the API it handed out last
 //! ([SlotView::api]), and the backend refuses its requests with [MountChanged] once another API is mounted
-//! (SRV-129). A view that names no API is refused too, unless the mounted API has no hash.
+//! (SRV-129). A slot that counts its loads, as a [MountCell] does, refuses a view that names no API too.
 
 use core::pin::Pin;
 use core::task::{Context, Poll};
@@ -19,9 +19,9 @@ use std::vec::Vec;
 
 use futures_channel::mpsc::{UnboundedReceiver, UnboundedSender};
 
-use ww_api::mount::MountPresenceOwned;
+use ww_api::mount::{ApiTag, LoadCount, MountPresenceOwned};
 use ww_self::{ApiBundleOwned, Effects, mount};
-use ww_version::{ApiHashOwned, ApiHashPairOwned};
+use ww_version::ApiHashPairOwned;
 
 use crate::CallContext;
 use crate::authorize::{
@@ -30,8 +30,11 @@ use crate::authorize::{
 };
 use crate::by_path::{ByPath, PathAnswer, PathOp, Written, sink_payload_kind};
 use crate::call::{BoxFuture, Error, ItemSource, ItemStream};
-use crate::observe::{Observation, ObserveProperty};
+use crate::observe::{Observation, ObserveEnd, ObserveProperty, Observed};
 use crate::stream::{Cursor, Positioned};
+
+/// How often a view asks a backend for its model when another API came while it asked.
+const MODEL_TRIES_MAX: usize = 4;
 
 /// A request into a slot was built for another API than the one mounted there now: nothing ran (SRV-129).
 ///
@@ -40,15 +43,15 @@ use crate::stream::{Cursor, Positioned};
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct MountChanged {
-    /// Hash, without docs, of the API the request was built for; `None` when the caller named none.
-    pub built_for: Option<ApiHashOwned>,
-    /// Hash, without docs, of the API mounted now; `None` when it isn't known.
-    pub now: Option<ApiHashOwned>,
+    /// The API the request was built for; `None` when the caller named none.
+    pub built_for: Option<ApiTag>,
+    /// The API mounted now; `None` when it isn't known.
+    pub now: Option<ApiTag>,
 }
 
 impl MountChanged {
     /// The refusal of a request built for `built_for` by a slot that has `now`.
-    pub fn new(built_for: Option<ApiHashOwned>, now: Option<ApiHashOwned>) -> Self {
+    pub fn new(built_for: Option<ApiTag>, now: Option<ApiTag>) -> Self {
         MountChanged { built_for, now }
     }
 
@@ -63,14 +66,14 @@ impl fmt::Display for MountChanged {
         if let (None, Some(now)) = (&self.built_for, &self.now) {
             return write!(
                 f,
-                "the request names no API, and the slot has one ({now}): nothing ran; call `SlotView::api` or \
+                "the request names no API, and the slot has one ({now:?}): nothing ran; call `SlotView::api` or \
                  `SlotView::for_api` before `request`, or name the API of a path into a slot with `PathOp::in_mount`"
             );
         }
         f.write_str("the request was built for another API than the one mounted in the slot now")?;
         match (&self.built_for, &self.now) {
-            (Some(built_for), Some(now)) => write!(f, " ({built_for}, now {now})")?,
-            (Some(built_for), None) => write!(f, " ({built_for})")?,
+            (Some(built_for), Some(now)) => write!(f, " ({built_for:?}, now {now:?})")?,
+            (Some(built_for), None) => write!(f, " ({built_for:?})")?,
             (None, _) => {}
         }
         f.write_str(": nothing ran")
@@ -85,19 +88,69 @@ impl From<MountChanged> for Error {
     }
 }
 
+/// Which API a request into a slot was built for, as far as its caller said (SRV-129).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BuiltFor {
+    /// The API with this tag: any other refuses it.
+    Api(ApiTag),
+    /// An API without a tag, as its hash isn't known: one with a tag refuses it.
+    Untagged,
+    /// The caller didn't say. A slot that counts its loads refuses it, for its presence promises callers that it
+    /// checks. Any other serves it, as its presence tells callers to name nothing.
+    Unsaid,
+}
+
+impl BuiltFor {
+    /// The API with this hash, [BuiltFor::Untagged] for a hash too short to tell it from another.
+    pub fn of(hash: &ApiHashPairOwned) -> Self {
+        Self::tagged(ApiTag::of_owned(hash))
+    }
+
+    fn tagged(tag: Option<ApiTag>) -> Self {
+        tag.map_or(BuiltFor::Untagged, BuiltFor::Api)
+    }
+
+    /// The tag of the API named, `None` when there is none.
+    pub fn tag(self) -> Option<ApiTag> {
+        match self {
+            BuiltFor::Api(tag) => Some(tag),
+            BuiltFor::Untagged | BuiltFor::Unsaid => None,
+        }
+    }
+
+    /// Lets the API with the tag `now` serve the request, in a slot whose presence has the count `load`.
+    ///
+    /// # Errors
+    ///
+    /// [MountChanged] when the request is for another API, or names none and has to.
+    pub fn check(self, now: Option<ApiTag>, load: Option<LoadCount>) -> Result<(), MountChanged> {
+        let is_served = match self {
+            BuiltFor::Api(tag) => now == Some(tag),
+            BuiltFor::Untagged => now.is_none(),
+            BuiltFor::Unsaid => now.is_none() || load.is_none(),
+        };
+        if is_served {
+            Ok(())
+        } else {
+            Err(MountChanged::new(self.tag(), now))
+        }
+    }
+}
+
 /// What fills a mount slot: an API reached by path ([ByPath]) that says whether it is there.
 pub trait MountBackend: ByPath {
-    /// Whether a backend is mounted, and which API it serves.
+    /// Whether a backend is mounted, and which API it serves. With a count of loads the slot refuses requests that name
+    /// no API ([BuiltFor::Unsaid]), and clients on the wire name one. Without it they name none, and it serves them.
     fn presence(&self) -> MountPresenceOwned;
 
     /// The presence now, then each change, until the backend is dropped.
     fn presence_changes(&self) -> ItemStream<MountPresenceOwned>;
 
-    /// Hash, without docs, of the API that [ByPath::api] describes and requests reach now; `None` when nothing is
-    /// mounted or the hash isn't known. By default the one of [Self::presence], unless that is empty.
-    fn api_hash(&self) -> Option<ApiHashOwned> {
+    /// Tag of the API that [ByPath::api] describes and requests reach now; `None` when nothing is mounted or the hash
+    /// isn't known. By default the one of [Self::presence].
+    fn api_tag(&self) -> Option<ApiTag> {
         match self.presence() {
-            MountPresenceOwned::Up { hash, .. } => known_hash(hash),
+            MountPresenceOwned::Up { hash, .. } => ApiTag::of_owned(&hash),
             _ => None,
         }
     }
@@ -109,26 +162,55 @@ pub trait MountBackend: ByPath {
         Serving::Itself
     }
 
-    /// Does `op` at `path` when the API with the hash `built_for` is the one that serves it, else answers
-    /// [MountChanged] and does nothing (SRV-129). `None` is an API whose hash isn't known: one with a hash refuses it.
+    /// Does `op` at `path` when the API that serves it is the one it was built for, else answers [MountChanged] and does
+    /// nothing (SRV-129). The slot's own name is `built_for`: a [PathOp::InMount] in `op` is of a slot further in.
     ///
-    /// By default it compares with [Self::api_hash], then calls [ByPath::request]. That is right for a backend that
-    /// serves one API for as long as it lives. One whose API can change between the two steps overrides this, so
-    /// that the API it compared is the API that serves.
+    /// By default it asks [BuiltFor::check] with [Self::api_tag] and the count of [Self::presence], then calls
+    /// [ByPath::request]. That is right for a backend that serves one API for as long as it lives. One whose API can
+    /// change between the two steps overrides this, so that the API it compared is the API that serves.
     fn request_for<'a>(
         &'a self,
         cx: &'a CallContext,
-        built_for: Option<&'a ApiHashOwned>,
+        built_for: BuiltFor,
         path: &'a [u32],
         op: PathOp,
     ) -> BoxFuture<'a, Result<PathAnswer, Error>> {
         Box::pin(async move {
-            let now = self.api_hash();
-            if now.as_ref() != built_for {
-                return Err(MountChanged::new(built_for.cloned(), now).into());
-            }
+            built_for.check(self.api_tag(), load_of(&self.presence()))?;
             self.request(cx, path, op).await
         })
+    }
+
+    /// Does `op` at `path` in an API without a tag, when `serving` still serves: what a view does after its hook
+    /// decided about `serving`, which no tag names. By default it compares with [Self::serving] and asks that backend.
+    /// One that passes requests on to another that can be replaced overrides this together with [Self::serving].
+    fn request_served_by<'a>(
+        &'a self,
+        cx: &'a CallContext,
+        serving: &'a Serving,
+        path: &'a [u32],
+        op: PathOp,
+    ) -> BoxFuture<'a, Result<PathAnswer, Error>> {
+        Box::pin(async move {
+            if !self.serving().is_same(serving) {
+                return Err(MountChanged::new(None, self.api_tag()).into());
+            }
+            match serving {
+                Serving::Itself => self.request_for(cx, BuiltFor::Untagged, path, op).await,
+                Serving::Other(backend) => {
+                    backend.request_for(cx, BuiltFor::Untagged, path, op).await
+                }
+                Serving::Nothing => Err(empty()),
+            }
+        })
+    }
+}
+
+/// The count of loads a slot with this presence announces.
+fn load_of(presence: &MountPresenceOwned) -> Option<LoadCount> {
+    match presence {
+        MountPresenceOwned::Up { load, .. } => *load,
+        _ => None,
     }
 }
 
@@ -144,6 +226,14 @@ pub enum Serving {
 }
 
 impl Serving {
+    /// The backend that serves, for what `asked` answered: that one unless it named another.
+    fn backend<'s>(&'s self, asked: &'s Arc<dyn MountBackend>) -> &'s Arc<dyn MountBackend> {
+        match self {
+            Serving::Other(backend) => backend,
+            Serving::Itself | Serving::Nothing => asked,
+        }
+    }
+
     /// Whether both are the same backend, or both nothing.
     fn is_same(&self, other: &Serving) -> bool {
         match (self, other) {
@@ -164,12 +254,6 @@ impl fmt::Debug for Serving {
     }
 }
 
-/// The hash without docs of `hash`, `None` for an empty one: a backend whose API isn't known has it, and it tells no
-/// API from another.
-pub fn known_hash(hash: ApiHashPairOwned) -> Option<ApiHashOwned> {
-    Some(hash.no_docs).filter(|hash| !hash.hash.is_empty())
-}
-
 impl<B: MountBackend + ?Sized> MountBackend for Arc<B> {
     fn presence(&self) -> MountPresenceOwned {
         (**self).presence()
@@ -179,8 +263,8 @@ impl<B: MountBackend + ?Sized> MountBackend for Arc<B> {
         (**self).presence_changes()
     }
 
-    fn api_hash(&self) -> Option<ApiHashOwned> {
-        (**self).api_hash()
+    fn api_tag(&self) -> Option<ApiTag> {
+        (**self).api_tag()
     }
 
     fn serving(&self) -> Serving {
@@ -190,19 +274,29 @@ impl<B: MountBackend + ?Sized> MountBackend for Arc<B> {
     fn request_for<'a>(
         &'a self,
         cx: &'a CallContext,
-        built_for: Option<&'a ApiHashOwned>,
+        built_for: BuiltFor,
         path: &'a [u32],
         op: PathOp,
     ) -> BoxFuture<'a, Result<PathAnswer, Error>> {
         (**self).request_for(cx, built_for, path, op)
     }
+
+    fn request_served_by<'a>(
+        &'a self,
+        cx: &'a CallContext,
+        serving: &'a Serving,
+        path: &'a [u32],
+        op: PathOp,
+    ) -> BoxFuture<'a, Result<PathAnswer, Error>> {
+        (**self).request_served_by(cx, serving, path, op)
+    }
 }
 
 /// What the hook was asked about, the only thing that may serve the request.
 enum Judged {
-    /// The API with this hash.
-    Api(ApiHashOwned),
-    /// An API whose hash isn't known, or nothing: told from another by what served then, and whether it was up.
+    /// The API with this tag.
+    Api(ApiTag),
+    /// An API without a tag, or nothing: told from another by what served then, and whether it was up.
     Unnamed { serving: Serving, was_up: bool },
 }
 
@@ -317,20 +411,20 @@ impl Gate<'_> {
 ///
 /// From its first [Self::api] on, the view's requests are for the API that call found mounted. Once another API is
 /// mounted, they answer [MountChanged] and nothing runs, until [Self::api] is called again. The same API mounted
-/// again serves them. [Self::for_api] names the API of a program that has its model already, or kept
-/// [Self::api_hash_named] beside its paths. Requests of a view that did neither answer [MountChanged] as well.
+/// again serves them. [Self::for_api] and [Self::for_tag] name the API of a program that has its model already.
 ///
-/// Only an API without a hash serves a view that names none, and nothing protects the caller there: the next API
-/// without a hash gets the paths of the one before. It is that of a device that tells no hash of its API, and of a
-/// [MountBackend] whose presence is `Absent` or has an empty hash while it serves. A generated API always has a hash.
+/// A view that did neither says nothing of its paths. A slot that counts its loads, as a [MountCell] does, answers it
+/// [MountChanged] as well. One without a count serves it, and nothing protects the caller there. Nor does it with an API
+/// whose hash isn't known: the next API without one gets the paths of the one before. A generated API always has a hash.
 ///
-/// A clone starts with the API of its original and then goes its own way: give each task that keeps paths a clone,
-/// or one task's [Self::api] vouches for the old paths of another.
+/// The view remembers one API, so tasks must not share one that [Self::api] is called on: one task's call would vouch
+/// for the old paths of another. Give each task a clone, which starts with the API of its original and then goes its own
+/// way, or keep the tag of [Self::api_with_tag] beside each model and name it with [Self::for_tag].
 pub struct SlotView<'a> {
     backend: Arc<dyn MountBackend>,
     gates: Vec<Gate<'a>>,
-    /// Hash of the API the caller's paths are of, `None` while it didn't say.
-    built_for: Mutex<Option<ApiHashOwned>>,
+    /// The API the caller's paths are of.
+    built_for: Mutex<BuiltFor>,
 }
 
 impl Clone for SlotView<'_> {
@@ -338,7 +432,7 @@ impl Clone for SlotView<'_> {
         SlotView {
             backend: self.backend.clone(),
             gates: self.gates.clone(),
-            built_for: Mutex::new(self.built_for().clone()),
+            built_for: Mutex::new(*self.built_for()),
         }
     }
 }
@@ -353,13 +447,22 @@ impl fmt::Debug for SlotView<'_> {
     }
 }
 
+/// The model of a mounted API and its tag, of one module ([SlotView::api_with_tag]).
+#[derive(Debug, Clone)]
+pub struct TaggedApi {
+    /// The API's model, which the caller takes its paths from.
+    pub model: Arc<ApiBundleOwned>,
+    /// What names the API in requests with those paths, `None` for one whose hash isn't known.
+    pub tag: Option<ApiTag>,
+}
+
 impl SlotView<'static> {
     /// The view of a slot filled by `backend`.
     pub fn new(backend: Arc<dyn MountBackend>) -> Self {
         SlotView {
             backend,
             gates: Vec::new(),
-            built_for: Mutex::new(None),
+            built_for: Mutex::new(BuiltFor::Unsaid),
         }
     }
 }
@@ -371,32 +474,26 @@ impl<'a> SlotView<'a> {
     }
 
     /// The same view for requests built for the API with this hash, as a slot's presence or saved introspection data
-    /// names it: they answer [MountChanged] while another API is mounted (SRV-129). An empty hash names none.
+    /// names it: they answer [MountChanged] while another API is mounted (SRV-129).
     #[must_use]
     pub fn for_api(self, hash: &ApiHashPairOwned) -> Self {
-        self.for_api_hash(hash.no_docs.clone())
+        self.built(BuiltFor::of(hash))
     }
 
-    /// [Self::for_api] with the hash without docs alone, as [Self::api_hash_named] gives it.
+    /// [Self::for_api] with the API's tag: of [Self::api_with_tag], or of a request that came over the wire.
     #[must_use]
-    pub fn for_api_hash(self, hash: ApiHashOwned) -> Self {
-        let named = Some(hash).filter(|hash| !hash.hash.is_empty());
+    pub fn for_tag(self, tag: ApiTag) -> Self {
+        self.built(BuiltFor::Api(tag))
+    }
+
+    fn built(self, built_for: BuiltFor) -> Self {
         SlotView {
-            built_for: Mutex::new(named),
+            built_for: Mutex::new(built_for),
             ..self
         }
     }
 
-    /// Hash, without docs, of the API the view's requests are for: the one [Self::api] handed out last, or that
-    /// [Self::for_api] named. `None` before either, and for an API without a hash.
-    ///
-    /// Keep it beside the model and the paths read from it: [Self::for_api_hash] of a later view, and
-    /// [PathOp::in_mount] of a request by path through the slot's parent, take it.
-    pub fn api_hash_named(&self) -> Option<ApiHashOwned> {
-        self.built_for().clone()
-    }
-
-    fn built_for(&self) -> MutexGuard<'_, Option<ApiHashOwned>> {
+    fn built_for(&self) -> MutexGuard<'_, BuiltFor> {
         // one value, replaced whole: a panic can't leave it half written
         self.built_for.lock().unwrap_or_else(|e| e.into_inner())
     }
@@ -410,23 +507,16 @@ impl<'a> SlotView<'a> {
         op: PathOp,
     ) -> BoxFuture<'r, Result<PathAnswer, Error>> {
         let (serving, was_up) = match judged {
-            Judged::Api(hash) => return self.backend.request_for(cx, Some(hash), path, op),
+            Judged::Api(tag) => {
+                return self.backend.request_for(cx, BuiltFor::Api(*tag), path, op);
+            }
             Judged::Unnamed { serving, was_up } => (serving, *was_up),
         };
-        // the backend compared is the one that serves, whatever the slot gets meanwhile
-        let backend = match serving {
-            Serving::Other(backend) => backend,
-            Serving::Itself | Serving::Nothing => &self.backend,
-        };
-        let came_up = !was_up && is_up(&backend.presence());
-        if came_up || !self.backend.serving().is_same(serving) {
-            let changed = MountChanged::new(None, self.backend.api_hash());
+        if !was_up && is_up(&serving.backend(&self.backend).presence()) {
+            let changed = MountChanged::new(None, self.backend.api_tag());
             return Box::pin(core::future::ready(Err(changed.into())));
         }
-        match serving {
-            Serving::Nothing => Box::pin(core::future::ready(Err(empty()))),
-            Serving::Itself | Serving::Other(_) => backend.request_for(cx, None, path, op),
-        }
+        self.backend.request_served_by(cx, serving, path, op)
     }
 
     /// The same view, asking `hook` first, which sees the slot at the end of `at`. Generated code calls it.
@@ -501,33 +591,64 @@ impl<'a> SlotView<'a> {
 
     /// The mounted API's model, with the effects its backend declares; `None` while nothing is mounted or its model
     /// isn't known: introspection of the slot's `api`. The view's later requests are for the API of the model it
-    /// answers (SRV-129). `None` leaves them for the API they were for before; an API without a hash takes requests
-    /// from any view that got its model.
+    /// answers (SRV-129). `None` leaves them for the API they were for before.
     ///
     /// # Errors
     ///
-    /// `Denied` by a hook.
+    /// `Denied` by a hook, `Unavailable` with the cause [MountChanged] when one API after another came meanwhile.
     pub async fn api(&self, cx: &CallContext) -> Result<Option<Arc<ApiBundleOwned>>, Error> {
-        self.ask(cx, Access::Introspect, Below::Api).await?;
-        // the hash first: a change between the two then refuses the new API's paths, and never lets old ones through
-        let presence = self.backend.presence();
-        let mounted = self.backend.api_hash();
-        let Some(api) = self.backend.api() else {
+        let Some(TaggedApi { model, tag }) = self.api_with_tag(cx).await? else {
             // the caller got no new paths: the ones it has are of the API before
             return Ok(None);
         };
-        match mounted {
-            Some(mounted) => *self.built_for() = Some(mounted),
-            // the model is of a module that came after the question
-            None if self.backend.api_hash().is_some() => return Ok(None),
-            // mounted without a hash: nothing tells this API from another
-            None if matches!(&presence, MountPresenceOwned::Up { hash, .. } if hash.no_docs.hash.is_empty()) =>
-            {
-                *self.built_for() = None;
+        *self.built_for() = BuiltFor::tagged(tag);
+        Ok(Some(model))
+    }
+
+    /// [Self::api] with the tag of the same API, for a program that keeps both together, or that shares the view
+    /// between tasks. The view stays for the API it was for: name this one with [Self::for_tag] of a clone, or with
+    /// [PathOp::in_mount] in a request by path through the slot's parent.
+    ///
+    /// # Errors
+    ///
+    /// As [Self::api].
+    pub async fn api_with_tag(&self, cx: &CallContext) -> Result<Option<TaggedApi>, Error> {
+        self.ask(cx, Access::Introspect, Below::Api).await?;
+        // one backend is asked for both, whatever the slot gets meanwhile
+        let serving = self.backend.serving();
+        let backend = serving.backend(&self.backend);
+        let mut tag = backend.api_tag();
+        for _ in 0..MODEL_TRIES_MAX {
+            let Some(model) = backend.api() else {
+                return Ok(None);
+            };
+            let now = backend.api_tag();
+            if now == tag {
+                return Ok(Some(TaggedApi { model, tag }));
             }
-            None => {}
+            // the backend's own API changed between the two: the model may be of either
+            tag = now;
         }
-        Ok(Some(api))
+        Err(MountChanged::new(None, tag).into())
+    }
+
+    /// [Self::request] with an `op` that may name this slot's API itself: its outermost [PathOp::InMount] is taken off
+    /// and compared like [Self::for_tag]'s. It is how a request comes in from the slot's parent: by path, or from a
+    /// client over the wire. Without one the request is for the API that the view is for.
+    ///
+    /// # Errors
+    ///
+    /// As [Self::request].
+    pub async fn enter(
+        &self,
+        cx: &CallContext,
+        path: &[u32],
+        op: PathOp,
+    ) -> Result<PathAnswer, Error> {
+        match op {
+            PathOp::InMount { api, op } => self.clone().for_tag(api).request(cx, path, *op).await,
+            op => self.request(cx, path, op).await,
+        }
     }
 
     /// Does `op` at `path` in the mounted API. A hook sees the mounted API's items with their effects when its
@@ -541,37 +662,33 @@ impl<'a> SlotView<'a> {
     /// # Errors
     ///
     /// `Denied` by a hook, `Unavailable` while nothing is mounted, `Unavailable` with the cause [MountChanged] when
-    /// the request is for another API than the mounted one or names none ([Self::api], [Self::for_api]), and whatever
-    /// the backend answers.
+    /// the request is for another API than the mounted one, or names none in a slot that counts its loads
+    /// ([Self::api], [Self::for_api]), and whatever the backend answers.
+    ///
+    /// A [PathOp::InMount] in `op` names the API of a slot further in; [Self::enter] takes one of this slot.
     pub async fn request(
         &self,
         cx: &CallContext,
         path: &[u32],
         op: PathOp,
     ) -> Result<PathAnswer, Error> {
-        let built_for = self.built_for().clone();
+        let built_for = *self.built_for();
         if self.gates.is_empty() {
-            // a view that names no API is refused by an API with a hash
-            return self
-                .backend
-                .request_for(cx, built_for.as_ref(), path, op)
-                .await;
+            return self.backend.request_for(cx, built_for, path, op).await;
         }
-        // what serves, then its hash, then its model: the hook is asked about what serves, or nothing is served
+        // what serves, then its tag, then its model: the hook is asked about what serves, or nothing is served
         let serving = self.backend.serving();
-        let backend = match &serving {
-            Serving::Other(backend) => backend,
-            Serving::Itself | Serving::Nothing => &self.backend,
-        };
+        let backend = serving.backend(&self.backend);
         let was_up = is_up(&backend.presence());
-        let mounted = backend.api_hash();
-        if mounted.is_some() && mounted != built_for {
-            return Err(MountChanged::new(built_for, mounted).into());
+        let mounted = backend.api_tag();
+        if mounted.is_some() {
+            built_for.check(mounted, load_of(&self.backend.presence()))?;
         }
         let api = backend.api();
-        let judged = match built_for {
-            Some(hash) => Judged::Api(hash),
-            None => Judged::Unnamed { serving, was_up },
+        let judged = match (mounted, built_for) {
+            // also when the caller didn't say: the hook decides on this API, so no other one serves
+            (Some(tag), _) | (None, BuiltFor::Api(tag)) => Judged::Api(tag),
+            (None, BuiltFor::Untagged | BuiltFor::Unsaid) => Judged::Unnamed { serving, was_up },
         };
         let judged = &judged;
         // the hook is asked about what is done, also in a slot of the mounted API
@@ -718,19 +835,78 @@ impl<'a> SlotView<'a> {
 /// A mount slot's backend a program fills and empties at run time: [Self::mount] puts a backend in, [Self::unmount]
 /// takes it out. Empty, its presence is `Absent` and requests fail with
 /// [ErrorKind::Unavailable](crate::call::ErrorKind::Unavailable); [MountBackend::presence_changes] follows the
-/// backend in it, `Absent` while there is none. A request for one API ([MountBackend::request_for]) goes to the
-/// backend that was in the slot when it was compared, never to the next one.
+/// backend in it, `Absent` while there is none.
+///
+/// Its presence counts the loads, so that clients on the wire name the API of their requests, and those that name none
+/// are refused ([BuiltFor]). A request for one API ([MountBackend::request_for]) goes to the backend that was in the slot
+/// when it was compared, never to the next one. A stream or an observation ends when its backend leaves the slot, also
+/// when another one with the same API replaces it: a stream with an error, [MountChanged] when another API came.
 #[derive(Default)]
 pub struct MountCell {
     state: Mutex<CellState>,
 }
 
-#[derive(Default)]
+/// A backend in a [MountCell], and which of its loads it is.
+#[derive(Clone)]
+struct Loaded {
+    backend: Arc<dyn MountBackend>,
+    load: LoadCount,
+}
+
+impl Loaded {
+    fn presence(&self) -> MountPresenceOwned {
+        counted(self.backend.presence(), self.load)
+    }
+}
+
+/// The presence of a backend that is the `cell`'s load: a reload of a slot inside the backend counts too.
+fn counted(presence: MountPresenceOwned, cell: LoadCount) -> MountPresenceOwned {
+    match presence {
+        MountPresenceOwned::Up {
+            api,
+            hash,
+            wire,
+            load,
+        } => MountPresenceOwned::Up {
+            api,
+            hash,
+            wire,
+            load: Some(LoadCount(
+                cell.0.wrapping_add(load.map_or(0, |inner| inner.0)),
+            )),
+        },
+        other => other,
+    }
+}
+
 struct CellState {
-    backend: Option<Arc<dyn MountBackend>>,
-    /// Streams of [MountBackend::presence_changes], sent each new backend; dropped streams' senders go when
-    /// one opens and on each new backend.
-    watchers: Vec<UnboundedSender<Option<Arc<dyn MountBackend>>>>,
+    loaded: Option<Loaded>,
+    /// The count of the last load, whether it is there or not.
+    last: LoadCount,
+    /// Sent each new load, `None` for an empty cell; the senders of dropped receivers go when one is added and on each
+    /// change.
+    watchers: Vec<UnboundedSender<Option<Loaded>>>,
+}
+
+impl Default for CellState {
+    fn default() -> Self {
+        CellState {
+            loaded: None,
+            last: LoadCount(0),
+            watchers: Vec::new(),
+        }
+    }
+}
+
+impl CellState {
+    /// Tells each change of the cell from now on.
+    fn watch(&mut self) -> UnboundedReceiver<Option<Loaded>> {
+        let (tx, changed) = futures_channel::mpsc::unbounded();
+        // a sender keeps the last waker of its stream, and with it the task that read it (SRV-114)
+        self.watchers.retain(|watcher| !watcher.is_closed());
+        self.watchers.push(tx);
+        changed
+    }
 }
 
 impl MountCell {
@@ -751,15 +927,37 @@ impl MountCell {
 
     /// The backend in the slot, `None` while it is empty.
     pub fn backend(&self) -> Option<Arc<dyn MountBackend>> {
-        self.lock().backend.clone()
+        Some(self.loaded()?.backend)
+    }
+
+    fn loaded(&self) -> Option<Loaded> {
+        self.lock().loaded.clone()
     }
 
     fn set(&self, backend: Option<Arc<dyn MountBackend>>) {
         let mut state = self.lock();
+        if backend.is_some() {
+            state.last = state.last.next();
+        }
+        let load = state.last;
+        let loaded = backend.map(|backend| Loaded { backend, load });
         state
             .watchers
-            .retain(|watcher| watcher.unbounded_send(backend.clone()).is_ok());
-        state.backend = backend;
+            .retain(|watcher| watcher.unbounded_send(loaded.clone()).is_ok());
+        state.loaded = loaded;
+    }
+
+    /// The backend for `op`, and what tells when it left the slot if `op` opens something that has to end then.
+    fn take(&self, op: &PathOp) -> Option<(Arc<dyn MountBackend>, Option<Left>)> {
+        let mut state = self.lock();
+        let backend = state.loaded.as_ref()?.backend.clone();
+        let stays_open = matches!(
+            op.innermost(),
+            PathOp::Open(_) | PathOp::Resume(_) | PathOp::Observe(_)
+        );
+        // under one lock: no change between the two is missed
+        let left = stays_open.then(|| state.watch());
+        Some((backend, left))
     }
 
     fn lock(&self) -> MutexGuard<'_, CellState> {
@@ -767,6 +965,9 @@ impl MountCell {
         self.state.lock().unwrap_or_else(|e| e.into_inner())
     }
 }
+
+/// The changes of a cell since a stream was opened: the first one ends it.
+type Left = UnboundedReceiver<Option<Loaded>>;
 
 impl fmt::Debug for MountCell {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -787,10 +988,11 @@ impl ByPath for MountCell {
         path: &'a [u32],
         op: PathOp,
     ) -> BoxFuture<'a, Result<PathAnswer, Error>> {
-        match self.backend() {
-            Some(backend) => Box::pin(async move { backend.request(cx, path, op).await }),
-            None => Box::pin(core::future::ready(Err(empty()))),
-        }
+        Box::pin(async move {
+            let (backend, left) = self.take(&op).ok_or_else(empty)?;
+            let answer = backend.request(cx, path, op).await?;
+            Ok(until_left(answer, backend.api_tag(), left))
+        })
     }
 }
 
@@ -801,26 +1003,23 @@ fn empty() -> Error {
 
 impl MountBackend for MountCell {
     fn presence(&self) -> MountPresenceOwned {
-        match self.backend() {
-            Some(backend) => backend.presence(),
+        match self.loaded() {
+            Some(loaded) => loaded.presence(),
             None => MountPresenceOwned::Absent,
         }
     }
 
     fn presence_changes(&self) -> ItemStream<MountPresenceOwned> {
-        let (tx, changed) = futures_channel::mpsc::unbounded();
         let mut state = self.lock();
-        // a sender keeps the last waker of its stream, and with it the task that read it (SRV-114)
-        state.watchers.retain(|watcher| !watcher.is_closed());
-        state.watchers.push(tx);
+        let changed = state.watch();
         Box::pin(CellChanges {
             changed,
-            inner: Some(Inner::Now(state.backend.clone())),
+            inner: Some(Inner::Now(state.loaded.clone())),
         })
     }
 
-    fn api_hash(&self) -> Option<ApiHashOwned> {
-        self.backend()?.api_hash()
+    fn api_tag(&self) -> Option<ApiTag> {
+        self.backend()?.api_tag()
     }
 
     fn serving(&self) -> Serving {
@@ -837,33 +1036,161 @@ impl MountBackend for MountCell {
     fn request_for<'a>(
         &'a self,
         cx: &'a CallContext,
-        built_for: Option<&'a ApiHashOwned>,
+        built_for: BuiltFor,
         path: &'a [u32],
         op: PathOp,
     ) -> BoxFuture<'a, Result<PathAnswer, Error>> {
-        // one backend compares and serves, whatever the cell gets meanwhile
-        match self.backend() {
-            Some(backend) => {
-                Box::pin(async move { backend.request_for(cx, built_for, path, op).await })
+        Box::pin(async move {
+            // one backend compares and serves, whatever the cell gets meanwhile
+            let (backend, left) = self.take(&op).ok_or_else(empty)?;
+            let built_for = match built_for {
+                // the cell counts its loads: only an API without a tag serves it, which the backend compares
+                BuiltFor::Unsaid => match backend.api_tag() {
+                    None => BuiltFor::Untagged,
+                    now => return Err(MountChanged::new(None, now).into()),
+                },
+                said => said,
+            };
+            let answer = backend.request_for(cx, built_for, path, op).await?;
+            Ok(until_left(answer, built_for.tag(), left))
+        })
+    }
+
+    fn request_served_by<'a>(
+        &'a self,
+        cx: &'a CallContext,
+        serving: &'a Serving,
+        path: &'a [u32],
+        op: PathOp,
+    ) -> BoxFuture<'a, Result<PathAnswer, Error>> {
+        Box::pin(async move {
+            // one backend is compared and serves, whatever the cell gets meanwhile
+            let Some((backend, left)) = self.take(&op) else {
+                return Err(match serving {
+                    Serving::Nothing => empty(),
+                    Serving::Itself | Serving::Other(_) => MountChanged::new(None, None).into(),
+                });
+            };
+            let answer = match (backend.serving(), serving) {
+                (Serving::Itself, Serving::Other(judged)) if Arc::ptr_eq(&backend, judged) => {
+                    backend
+                        .request_for(cx, BuiltFor::Untagged, path, op)
+                        .await?
+                }
+                (Serving::Itself, _) => {
+                    return Err(MountChanged::new(None, backend.api_tag()).into());
+                }
+                // a cell in the cell compares in turn
+                (Serving::Other(_) | Serving::Nothing, _) => {
+                    backend.request_served_by(cx, serving, path, op).await?
+                }
+            };
+            Ok(until_left(answer, None, left))
+        })
+    }
+}
+
+/// `answer`, its items for as long as the backend with the API `api` that gives them is in the cell.
+fn until_left(answer: PathAnswer, api: Option<ApiTag>, left: Option<Left>) -> PathAnswer {
+    let Some(left) = left else {
+        return answer;
+    };
+    match answer {
+        PathAnswer::Bytes(bytes) => PathAnswer::Bytes(bytes),
+        PathAnswer::Stream { opened, items } => PathAnswer::Stream {
+            opened,
+            items: UntilLeft::of(items, api, left, stream_left),
+        },
+        PathAnswer::Positioned { opened, items } => PathAnswer::Positioned {
+            opened,
+            items: UntilLeft::of(items, api, left, stream_left),
+        },
+        PathAnswer::Observed(observation) => PathAnswer::Observed(Observation {
+            updates: UntilLeft::of(observation.updates, api, left, |_, _| {
+                Ok(Observed::Ended(ObserveEnd::LevelGone))
+            }),
+            granted: observation.granted,
+            refused: observation.refused,
+        }),
+    }
+}
+
+/// The last item of a stream of the API `api`, whose backend left the cell for one with the API `now`.
+fn stream_left<T>(api: Option<ApiTag>, now: Option<ApiTag>) -> Result<T, Error> {
+    Err(match now {
+        Some(_) if api.is_some() && now != api => MountChanged::new(api, now).into(),
+        _ => Error::unavailable("the backend the stream was opened in left the slot"),
+    })
+}
+
+/// Items of a backend in a [MountCell], until it leaves the cell.
+struct UntilLeft<T> {
+    /// `None` once they ended.
+    items: Option<ItemStream<T>>,
+    api: Option<ApiTag>,
+    /// `None` once the cell is gone: its backend stays then.
+    left: Option<Left>,
+    /// The last item, from the API of the backend and that of the one after it.
+    last: fn(Option<ApiTag>, Option<ApiTag>) -> Result<T, Error>,
+}
+
+impl<T: 'static> UntilLeft<T> {
+    fn of(
+        items: ItemStream<T>,
+        api: Option<ApiTag>,
+        left: Left,
+        last: fn(Option<ApiTag>, Option<ApiTag>) -> Result<T, Error>,
+    ) -> ItemStream<T> {
+        Box::pin(UntilLeft {
+            items: Some(items),
+            api,
+            left: Some(left),
+            last,
+        })
+    }
+}
+
+impl<T> futures_core::Stream for UntilLeft<T> {
+    type Item = Result<T, Error>;
+
+    fn poll_next(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
+        let this = &mut *self;
+        let Some(items) = this.items.as_mut() else {
+            return Poll::Ready(None);
+        };
+        if let Some(left) = this.left.as_mut() {
+            match Pin::new(left).poll_next(cx) {
+                Poll::Ready(Some(next)) => {
+                    let now = next.and_then(|loaded| loaded.backend.api_tag());
+                    this.items = None;
+                    this.left = None;
+                    return Poll::Ready(Some((this.last)(this.api, now)));
+                }
+                Poll::Ready(None) => this.left = None,
+                Poll::Pending => {}
             }
-            None => Box::pin(core::future::ready(Err(empty()))),
         }
+        let next = items.as_mut().poll_next(cx);
+        if matches!(next, Poll::Ready(None)) {
+            this.items = None;
+        }
+        next
     }
 }
 
 /// [MountBackend::presence_changes] of a [MountCell].
 struct CellChanges {
-    /// The cell's backend after each change; ends when the cell is dropped.
-    changed: UnboundedReceiver<Option<Arc<dyn MountBackend>>>,
+    /// The cell's load after each change; ends when the cell is dropped.
+    changed: UnboundedReceiver<Option<Loaded>>,
     /// `None` after the backend's changes ended, until the cell changes.
     inner: Option<Inner>,
 }
 
 enum Inner {
-    /// The backend to follow from now on: `None` gives `Absent`.
-    Now(Option<Arc<dyn MountBackend>>),
-    /// The presence changes of the backend in the cell.
-    Following(ItemStream<MountPresenceOwned>),
+    /// The load to follow from now on: `None` gives `Absent`.
+    Now(Option<Loaded>),
+    /// The presence changes of the backend in the cell, and its load.
+    Following(ItemStream<MountPresenceOwned>, LoadCount),
 }
 
 impl futures_core::Stream for CellChanges {
@@ -873,8 +1200,8 @@ impl futures_core::Stream for CellChanges {
         let this = &mut *self;
         loop {
             match Pin::new(&mut this.changed).poll_next(cx) {
-                Poll::Ready(Some(backend)) => {
-                    this.inner = Some(Inner::Now(backend));
+                Poll::Ready(Some(loaded)) => {
+                    this.inner = Some(Inner::Now(loaded));
                     continue;
                 }
                 Poll::Ready(None) => return Poll::Ready(None),
@@ -886,14 +1213,17 @@ impl futures_core::Stream for CellChanges {
                 Some(Inner::Now(None)) => {
                     return Poll::Ready(Some(Ok(MountPresenceOwned::Absent)));
                 }
-                Some(Inner::Now(Some(backend))) => {
-                    this.inner = Some(Inner::Following(backend.presence_changes()));
+                Some(Inner::Now(Some(Loaded { backend, load }))) => {
+                    this.inner = Some(Inner::Following(backend.presence_changes(), load));
                 }
-                Some(Inner::Following(mut changes)) => {
+                Some(Inner::Following(mut changes, load)) => {
                     let next = changes.as_mut().poll_next(cx);
-                    this.inner = Some(Inner::Following(changes));
+                    this.inner = Some(Inner::Following(changes, load));
                     match next {
-                        Poll::Ready(Some(item)) => return Poll::Ready(Some(item)),
+                        Poll::Ready(Some(item)) => {
+                            let item = item.map(|presence| counted(presence, load));
+                            return Poll::Ready(Some(item));
+                        }
                         // the backend's changes ended: wait for the cell to change
                         Poll::Ready(None) => this.inner = None,
                         Poll::Pending => {}

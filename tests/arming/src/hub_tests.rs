@@ -656,4 +656,34 @@ async fn a_program_arms_behind_an_older_hub() {
     bench.stop().await;
 }
 
+/// A hub that wasn't told of the level yet, as the next one right after a handover, refuses the pings for another
+/// program's claim. The device never got them and the level is armed: no error for the program.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_ping_that_a_claim_keeps_out_is_no_loss() {
+    let mut bench = Bench::start("kept-out");
+    let (socket, _server, _asked) = older_hub(&bench);
+    let program = connect(socket, bench.key.clone(), "bench").await;
+    let armed = program.motor().arm("bench").without_claim().send().await;
+    let armed = armed.unwrap();
+    assert_eq!(bench.call().await, "arm");
+    let hub = hub(bench.socket()).await;
+    let claims = hub.claims();
+    let claim = claims.claim(bench.key.clone(), vec![], "calibration".into(), None);
+    let claim = claim.call().await.expect("the hub knows of no arming");
+
+    armed.alive().await.expect("the level is armed");
+    armed.check().expect("the level is armed");
+    // another call does say who is in the way
+    let refused = program.motor().write_enabled(true).write().await;
+    let refused = format!("{:?}", refused.expect_err("claimed"));
+    assert!(refused.contains("InUse"), "{refused}");
+
+    claims.release(claim).call().await.unwrap();
+    armed.alive().await.unwrap();
+    assert_eq!(bench.call().await, "ping", "the first one that got through");
+    armed.disarm(End::Closed).send().await.unwrap();
+    assert_eq!(bench.call().await, "disarm Closed");
+    bench.stop().await;
+}
+
 mod blocking_tests;

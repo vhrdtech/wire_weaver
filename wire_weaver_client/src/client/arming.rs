@@ -11,6 +11,7 @@ use wire_weaver::shrink_wrap::{DeserializeShrinkWrapOwned, SerializeShrinkWrapOw
 use ww_arming::calls::{self, ArmArgsOwned, DisarmArgs, PingArgs};
 use ww_arming::{ArmId, End, EndRecord, Ended, Granted, NotArmed, TakeOwned};
 use ww_client_server::{PathKindOwned, RequestKindOwned, ResourceIndex};
+use ww_error::RawCommonErrorOwned;
 use ww_self::{ApiBundleOwned, ApiItemKindOwned, ApiItemOwned, ApiLevelLocationOwned};
 use ww_si::Millis;
 
@@ -189,6 +190,12 @@ impl Protocol for ArmingCalls {
         Ok(Sign::Over { why, ago: None })
     }
 
+    /// A device never answers a ping with `InUse`. The ww hub does, for another program's claim, until it was told of the
+    /// level: right after a handover, or always where it is older than `Hub::armed`.
+    fn is_kept_out(e: &Error) -> bool {
+        matches!(e.common(), Some(RawCommonErrorOwned::InUse { .. }))
+    }
+
     fn lost(&self, level: &PathKindOwned) -> Result<Ask, Error> {
         self.disarm(level, End::Lost)
     }
@@ -321,7 +328,8 @@ impl Armed {
     }
 
     /// A ping, for the program's own loop: call it every [ping_every](Self::ping_every). It waits as long at most, and a
-    /// lost message or link is no error while the level may still be armed.
+    /// lost message or link is no error while the level may still be armed, nor is a ping that another program's claim
+    /// keeps out at the ww hub.
     ///
     /// # Errors
     ///

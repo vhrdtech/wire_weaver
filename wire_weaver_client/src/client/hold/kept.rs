@@ -46,6 +46,11 @@ pub(crate) trait Protocol: Clone + Send + Sync + 'static {
     /// What the device's answer to it says.
     fn signed(answer: &[u8]) -> Result<Sign<Self::Loss>, Error>;
 
+    /// Whether a sign that failed with this error never reached the device, so that it says nothing about the level.
+    fn is_kept_out(_: &Error) -> bool {
+        false
+    }
+
     /// The program is gone.
     fn lost(&self, level: &PathKindOwned) -> Result<Ask, Error>;
 }
@@ -445,6 +450,10 @@ impl<P: Protocol> KeptLevel<P> {
         // no answer is no loss yet: what is known decides
         self.check()?;
         match answer {
+            Err(e) if P::is_kept_out(&e) => {
+                tracing::debug!("a sign of life did not reach the device: {e}");
+                Ok(())
+            }
             Err(e) if is_refusal(&e) => Err(e),
             _ => Ok(()),
         }

@@ -11,7 +11,7 @@ use wire_weaver_client::ww_self::{ApiBundleOwned, ValueOwned};
 use wire_weaver_client::{ClientConfig, Commander, DynClient, DynResource, Error};
 use ww_client_server::{PathKindOwned, RequestKindOwned, RequestOwned};
 use ww_quantity::DynQuantity;
-use ww_registry::{Frozen, Registry, Storage};
+use ww_registry::{Frozen, Instant, Registry, Storage};
 
 /// An empty registry with room for the items of any test.
 pub fn registry(name: &'static str) -> Registry {
@@ -41,14 +41,23 @@ impl TestProcessEventsAsync for Served {
             .await
     }
 
-    async fn poll(&mut self, out: &mut impl EventOut, _now_ms: u64) {
-        self.0.send_replies_async(|_| true, out).await;
+    async fn poll(&mut self, out: &mut impl EventOut, now_ms: u64) {
+        let now = Instant::from_millis(now_ms);
+        self.0.poll_async(now, |_| true, out).await;
     }
 
-    /// The device sleeps until a method ran: nothing polls it for that.
+    /// The device sleeps until a method ran, and polls every millisecond only while a client watches something.
     fn wakeup(&mut self) -> Option<Wakeup> {
         let runner = self.0.runner();
-        Some(Box::pin(async move { runner.replied().await }))
+        let is_watched = self.0.is_watched();
+        Some(Box::pin(async move {
+            if is_watched {
+                // a reply or the end of the millisecond, whichever is first
+                _ = tokio::time::timeout(Duration::from_millis(1), runner.replied()).await;
+            } else {
+                runner.replied().await;
+            }
+        }))
     }
 }
 

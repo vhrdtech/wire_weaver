@@ -10,3 +10,5 @@ mod properties;
 mod sim_port;
 #[cfg(test)]
 mod sketch;
+#[cfg(test)]
+mod streams;

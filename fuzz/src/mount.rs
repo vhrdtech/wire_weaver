@@ -499,10 +499,10 @@ impl Run {
         let reply = self
             .parent
             .process_request_bytes(&sent.bytes, &mut scratch, &mut Discard, ());
-        let error = match reply {
+        let answer = match reply {
             Ok(reply) if !reply.is_empty() => {
                 let event = Event::from_ww_bytes(reply).expect("the server sends events");
-                event.result.err().map(|error| error.kind)
+                Some(event.result.map(|_| ()).map_err(|error| error.kind))
             }
             Ok(_) | Err(_) => None,
         };
@@ -517,16 +517,18 @@ impl Run {
                 .iter_mut()
                 .for_each(|layer| layer.is_written = None);
         } else {
-            self.check(
-                &sent,
-                matches!(error, Some(ErrorKind::MountChanged)),
-                &reached,
-            );
+            self.check(&sent, answer.as_ref(), &reached);
         }
     }
 
     /// The slots took or refused a request that arrived as it was sent exactly when the books say so.
-    fn check(&mut self, sent: &Sent, is_changed: bool, reached: &[usize]) {
+    fn check(
+        &mut self,
+        sent: &Sent,
+        answer: Option<&Result<(), ErrorKind<'_>>>,
+        reached: &[usize],
+    ) {
+        let is_changed = matches!(answer, Some(Err(ErrorKind::MountChanged)));
         let is_commit = sent.kind == COMMIT;
         let refused_at = sent
             .names
@@ -549,8 +551,9 @@ impl Run {
         if sent.kind == WRITE {
             let passed = refused_at.unwrap_or(sent.names.len());
             for now in self.layers.iter_mut().take(passed) {
-                // without an answer nothing tells whether it was taken
-                if !reached.is_empty() || !sent.is_answered {
+                // a module that fails took nothing, its slot's error is an event; a write without a seq gets no
+                // answer, so nothing tells whether it was taken
+                if answer.is_some_and(Result::is_ok) || !sent.is_answered {
                     now.is_written = Some(true);
                 }
             }

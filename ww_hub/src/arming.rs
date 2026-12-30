@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use crate::Hub;
 use crate::claims::Target;
-use crate::device::ToDevice;
+use crate::device::{Device, ToDevice};
 use crate::holds::{Acts, Listed, NotEnded};
 use crate::locked::Locked;
 
@@ -263,13 +263,15 @@ impl Hub {
         if !is_known(of) {
             return Err(TellError::UnknownTrait);
         }
-        let api = tokio::time::timeout(API_TIMEOUT, self.known_api(key)).await;
-        if let Ok(Some(api)) = api {
-            let mut mount = level.level.clone();
-            mount.push(level.mount);
-            if has_trait(&api, &mount) == Some(false) {
-                return Err(TellError::NoSuchLevel);
-            }
+        let device = self.open_device(key).await;
+        let device = device.ok_or(TellError::NotConnected)?;
+        let mut mount = level.level.clone();
+        mount.push(level.mount);
+        let api = tokio::time::timeout(API_TIMEOUT, device.known_api()).await;
+        if let Ok(Some(api)) = api
+            && has_trait(&api, &mount) == Some(false)
+        {
+            return Err(TellError::NoSuchLevel);
         }
         let tunnels = {
             let state = self.state.locked();
@@ -284,16 +286,21 @@ impl Hub {
             reply,
         };
         match self.ask_open(key, ask).await {
-            Ok(true) => Ok(()),
+            Ok(true) => {
+                // the program arms the level after this answer: a capture of the device has no id of it
+                let mount: Vec<_> = mount.into_iter().map(UNib32).collect();
+                device.cmd.note_arming(&mount);
+                Ok(())
+            }
             Ok(false) | Err(_) => Err(TellError::NotConnected),
         }
     }
 
-    /// The API of the device `key`, if the hub has it already.
-    async fn known_api(&self, key: &str) -> Option<Arc<ApiBundleOwned>> {
+    /// The device `key`, if the hub has it open.
+    async fn open_device(&self, key: &str) -> Option<Arc<Device>> {
         let slot = self.devices.locked().get(key).cloned()?;
-        let device = slot.lock().await.as_ref()?.device.clone();
-        device.known_api().await
+        let handle = slot.lock().await;
+        handle.as_ref().map(|open| open.device.clone())
     }
 
     /// `Armed::list`: the ones on `key`.

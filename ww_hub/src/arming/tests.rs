@@ -21,7 +21,10 @@ use crate::holds::tests::answer;
 use crate::holds::{Asked, Holds, NotEnded};
 
 /// The secret of the arming tests, and how it would look in a text.
-pub(crate) const ID: ArmId = ArmId::from_random(7_340_912_655_113);
+const ID_BITS: u64 = 7_340_912_655_113;
+pub(crate) const ID: ArmId = ArmId::from_random(ID_BITS);
+/// As it is in a request.
+pub(crate) const ID_BYTES: [u8; 8] = ID_BITS.to_le_bytes();
 pub(crate) const ID_TEXT: &str = "7340912655113";
 const OTHER_ID: ArmId = ArmId::from_random(50);
 /// An element of an array of levels.

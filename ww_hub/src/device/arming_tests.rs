@@ -15,8 +15,8 @@ use ww_hub_api::{ClientEntryOwned, DisarmErrorOwned, TellError, TraitIdOwned};
 use super::bounds_tests::{Bench, IDS, two_clients};
 use super::*;
 use crate::arming::tests::{
-    ID, ID_TEXT, MOTOR, MOUNT, all_calls, api, arm, at_time, disarm, disarmed, granted, kept,
-    not_armed, ping, request, told, write_to,
+    ID, ID_BYTES, ID_TEXT, MOTOR, MOUNT, all_calls, api, arm, at_time, disarm, disarmed, granted,
+    kept, not_armed, ping, request, told, write_to,
 };
 use crate::claims::{Instance, NewClaim, Owner, Principal, Resource};
 
@@ -722,6 +722,53 @@ async fn a_wrong_level_is_told_where_the_hub_has_the_api() {
     let other = TraitIdOwned { name, ..of };
     let unknown = Err(TellError::UnknownTrait);
     assert_eq!(hub.tell(program, key, &other, told()).await, unknown);
+}
+
+/// The messages of a link, as a capture gets them.
+struct Recorder(mpsc::UnboundedSender<Vec<u8>>);
+
+impl ww_tap::Tap for Recorder {
+    fn session(&mut self, _: &ww_tap::Session<'_>) {}
+
+    fn frame(&mut self, _: ww_tap::Dir, _: &[u8]) {}
+
+    fn message(&mut self, _: ww_tap::Dir, _: u8, bytes: &[u8]) {
+        // a test that is over doesn't look any more
+        _ = self.0.send(bytes.to_vec());
+    }
+
+    fn link_event(&mut self, _: &ww_tap::LinkEvent<'_>) {}
+}
+
+#[tokio::test]
+async fn no_capture_has_the_id() {
+    let (mut bench, _flood) = Bench::new("arming_capture").await;
+    let [program, _] = IDS;
+    connected(&bench, program);
+    let (tx, mut records) = mpsc::unbounded_channel();
+    let source = wire_weaver_client::tap::TapSource::new(move || Box::new(Recorder(tx.clone())));
+    let tap = Command::SetTap { tap: Some(source) };
+    assert!(bench.device.device.cmd.send(tap).await.is_ok());
+    let key = bench.device.device.key.clone();
+    let hub = bench.bound.hub.clone();
+    let told = hub.tell(program, &key, &arming_trait(), told()).await;
+    assert_eq!(told, Ok(()));
+    let has_id = |bytes: &[u8]| bytes.windows(8).any(|at| at == ID_BYTES);
+    for passes in [arm(1), ping(2)] {
+        asked(&bench, program, passes).await;
+        assert!(has_id(&arrived(&mut bench).await), "the device gets it");
+    }
+    gone(&bench, program).await;
+    assert!(
+        has_id(&arrived(&mut bench).await),
+        "in the hub's disarm too"
+    );
+    let mut recorded = 0;
+    while let Ok(bytes) = records.try_recv() {
+        assert!(!has_id(&bytes), "{bytes:?}");
+        recorded += 1;
+    }
+    assert!(recorded >= 3, "only {recorded} messages");
 }
 
 /// Every log line of the thread, its fields included.

@@ -6,6 +6,8 @@
 
 ### Features
 
+- Clients get `arm(who)` for a level that mounts `ww_arming::Arming`, unless an item has that name (SRV-122).
+- Clients of firmware get `arm_path()` for such a level: the path of the trait in it (SRV-122).
 - An `#[optional]` mount of `Arming` is left out in a level without `hold = ..`; it was an error (SRV-122).
 - Servers get `SLOT_<PROPERTY>` for each property they have in the bus's schedule, for a `Slot` of the firmware (CBUS-23).
 - `schedule!` in a `#[chorus_bus]` root; servers of such a bus get `CHORUS_SCHEDULE`, its table of slots (CBUS-23).

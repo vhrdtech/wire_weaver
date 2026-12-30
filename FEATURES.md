@@ -865,8 +865,11 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   a hold. `ww_device::arming` has the table, one deadline for each level, for async and blocking servers; `send-limit`
   gives up a write to a host that no longer reads. A level without the trait costs nothing.
   `Arms::armed` and `last_end` show the whole device. `ww_arming` is on `w1`.
-  Missing: arming from the client library, the hub, a firmware client, `ww` and Python.
-  Pointers: `ww_arming`, `ww_device/src/arming.rs`, `wire_weaver_core/src/codegen/server/arming.rs`, `tests/arming`,
+  Generated clients have `arm(who)`, and `ww_hub_api`'s `Hub::armed` names, lists and stops armed programs.
+  The client library tells the hub by itself; behind an older hub it goes on alone, with a warning.
+  Missing: a firmware client, `ww`, Python, promises and mounts found at run time in the client library.
+  Pointers: `ww_arming`, `ww_device/src/arming.rs`, `wire_weaver_client/src/client/arming.rs`, `ww_hub/src/arming.rs`,
+  `wire_weaver_core/src/codegen/server/arming.rs`, `tests/arming`,
   `docs/advanced/arming.md`.
 - 📋 **SRV-119 Holds into a mounted module** — a hold on a level of a module in a mount slot is refused as not
   supported: the holds stand in front of the dispatcher, which finds the module. Done: such a level can be held, and a

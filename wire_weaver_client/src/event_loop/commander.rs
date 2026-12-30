@@ -1,12 +1,16 @@
 use crate::Error;
 use crate::Introspect;
+use crate::PreparedArm;
 use crate::PreparedCall;
 use crate::PreparedCommit;
 use crate::PreparedDisconnect;
 use crate::PreparedHold;
 use crate::Stream;
 #[cfg(feature = "hub")]
+use crate::client::arming::tell::TellTarget;
+#[cfg(feature = "hub")]
 use crate::client::hold::claim::ClaimTarget;
+use crate::client::hold::kept::Asking;
 use crate::client::hold::state::HoldRegistry;
 use crate::client::keyed::KeyCaches;
 use crate::client::observe::{
@@ -41,8 +45,8 @@ use std::time::Duration;
 use tokio::sync::{mpsc, oneshot};
 use tracing::{debug, warn};
 use wire_weaver::prelude::{DeserializeShrinkWrapOwned, UVlq32Backfill};
-use wire_weaver::shrink_wrap::SerializeShrinkWrapOwned;
 use wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned;
+use wire_weaver::shrink_wrap::{SerializeShrinkWrapOwned, UNib32};
 use ww_client_server::ResourceIndex;
 use ww_client_server::{PathKind, PathKindOwned, Priority, RequestKindOwned, StreamSideband};
 use ww_self::{ApiBundleOwned, ApiItemOwned};
@@ -607,11 +611,28 @@ impl Commander {
     /// A hold (SRV-118) on the level at `path`, for the program named `who`: once taken, the device brings the level
     /// to its safe state when the signs of life stop.
     pub fn prepare_hold(&self, path: PathKind<'_>, who: &str) -> PreparedHold {
+        self.asking(path, who).into()
+    }
+
+    /// Arms (SRV-122) the level at `path` for the program named `who`: from then on the device writes the level's safe
+    /// values when the pings stop. `mount` is the item id of the trait `ww_arming::Arming` in the level.
+    pub fn prepare_arm(&self, path: PathKind<'_>, mount: UNib32, who: &str) -> PreparedArm {
+        let asking = self.asking(path, who);
+        #[cfg(feature = "hub")]
+        let asking = Asking {
+            tell: self.tell_target(&asking.path_kind, mount, who),
+            ..asking
+        };
+        PreparedArm { asking, mount }
+    }
+
+    /// The level at `path` for the program named `who`, with the author's terms.
+    fn asking(&self, path: PathKind<'_>, who: &str) -> Asking {
         let path_kind = self.resolve_path(path);
         let mut transport_cmd_tx = self.transport();
-        // a hold starts when it is asked for, `at` or not
+        // a program has a level from when it asks for it, `at` or not
         transport_cmd_tx.at = None;
-        PreparedHold {
+        Asking {
             transport_cmd_tx,
             level: path_kind
                 .as_ref()
@@ -624,8 +645,10 @@ impl Commander {
             path_kind,
             who: who.to_string(),
             time: None,
-            auto_feed: false,
+            signs_itself: false,
             connection: self.connection_state(),
+            #[cfg(feature = "hub")]
+            tell: None,
         }
     }
 
@@ -680,6 +703,20 @@ impl Commander {
         };
         self.on_the_way(path_kind, |api, chain| chain.last()?.0.claim_mode(api))??;
         Some(ClaimTarget::new(self.retry_handle(), path))
+    }
+
+    /// What to tell the ww hub of a level this program arms, for a connection that may go through one.
+    #[cfg(feature = "hub")]
+    fn tell_target(
+        &self,
+        path_kind: &Result<PathKindOwned, Error>,
+        mount: UNib32,
+        who: &str,
+    ) -> Option<TellTarget> {
+        self.reconnect.as_ref()?;
+        let level = path_kind_path(path_kind.as_ref().ok()?)?;
+        let who = who.to_owned();
+        Some(TellTarget::new(self.retry_handle(), level, mount, who))
     }
 
     pub(crate) fn transport(&self) -> TransportCommander {
@@ -2173,12 +2210,15 @@ impl TransportCommander {
 
     /// The bytes of a request of `kind` to `path_kind`, at this handle's priority. The event loop writes the seq.
     fn request(&self, path_kind: PathKindOwned, kind: RequestKindOwned) -> Result<Vec<u8>, Error> {
-        if let PathKindOwned::Absolute { path } = &path_kind {
+        if let Some(path) = path_kind_path(&path_kind) {
             self.holds.allow(path, &kind)?;
         }
         let request = ww_client_server::RequestOwned {
             seq: UVlq32Backfill(0),
-            priority: self.holds.priority(self.priority, &kind).to_wire(),
+            priority: self
+                .holds
+                .priority(self.priority, path_kind_path(&path_kind), &kind)
+                .to_wire(),
             context: None,
             path_kind,
             kind,
@@ -2554,4 +2594,12 @@ fn tokio_thread() -> Option<std::thread::ThreadId> {
     let rt = tokio::runtime::Handle::try_current().ok()?;
     (rt.runtime_flavor() == tokio::runtime::RuntimeFlavor::CurrentThread)
         .then(|| std::thread::current().id())
+}
+
+/// The path of a request that names its resource by one.
+fn path_kind_path(path_kind: &PathKindOwned) -> Option<&[ResourceIndex]> {
+    match path_kind {
+        PathKindOwned::Absolute { path } => Some(path),
+        _ => None,
+    }
 }

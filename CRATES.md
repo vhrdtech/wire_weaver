@@ -76,7 +76,7 @@ This page lists the crates of the root workspace. The first table links each pub
 | [`alias_paths_types`](tests/alias_paths_types) | runtime | Type aliases over ww_si and standalone_units, used by tests/alias_paths_api without depending on their crates |
 | [`args_evolution`](tests/args_evolution) | runtime | Tests EVO-22 (arguments that evolve): trailing defaulted arguments and #[flatten] struct arguments, through the generated and dynamic clients |
 | [`args_evolution_api`](tests/args_evolution_api) | runtime | API of the argument-evolution tests (EVO-22): trailing arguments with defaults and a #[flatten] struct argument |
-| [`arming`](tests/arming) | runtime | Tests of levels armed through the trait Arming (SRV-122), on a clock set by hand |
+| [`arming`](tests/arming) | runtime | Tests of levels armed through the trait Arming (SRV-122), on a clock set by hand and through the client library and the hub |
 | [`arming_api`](tests/arming_api) | runtime | Test API of tests/arming: a machine whose levels are armed through the trait Arming (SRV-122) |
 | [`array_of_streams`](tests/array_of_streams) | runtime | Tests array_of_streams_api's server dispatch: nested arrays of sub-traits, each with a stream and an array of streams |
 | [`array_of_streams_api`](tests/array_of_streams_api) | runtime | Test API of tests/array_of_streams: nested arrays of sub-traits, each with a stream and an array of streams |
@@ -277,7 +277,7 @@ This page lists the crates of the root workspace. The first table links each pub
 | [`standalone`](tests/standalone) | runtime | Host-side tests of standalone_api's types through a generated client, where the dependency isn't a wire_weaver API crate (API-60). |
 | [`standalone_api`](tests/standalone_api) | runtime | Test API using standalone_units' types, a dependency that isn't a wire_weaver API crate (API-60); used by tests/standalone. |
 | [`standalone_units`](tests/standalone_units) | runtime | A crate not built on wire_weaver (API-60): plain data types with shrink_wrap only as an optional dependency, used by tests/standalone_api. |
-| [`stdlib_evolution`](tests/stdlib_evolution) | runtime | Checks ww_link, ww_client_server, ww_chorus, ww_timebase, ww_tap, ww_trace_context and the ww_base crates (from the checkout Cargo.lock pins) against its api_snapshots/ (TOOL-31, EVO-71): one test per crate, kept out of each crate's own Cargo.toml so a narrow feature-set test of theirs (ww_si, ww_numeric) never unifies with wire_weaver_evolution's own wide feature needs. |
+| [`stdlib_evolution`](tests/stdlib_evolution) | runtime | Checks ww_link, ww_client_server, ww_arming, ww_chorus, ww_timebase, ww_tap, ww_trace_context and the ww_base crates (from the checkout Cargo.lock pins) against its api_snapshots/ (TOOL-31, EVO-71): one test per crate, kept out of each crate's own Cargo.toml so a narrow feature-set test of theirs (ww_si, ww_numeric) never unifies with wire_weaver_evolution's own wide feature needs. |
 | [`stm32_dfu_host`](stm32_dfu_host) | runtime | Host for the STM32 system bootloader's USB DFU (DfuSe) in Rust on nusb: list, read the memory layout, erase, write with read-back verify, jump to flash |
 | [`story_05_two_cables`](stories/05_two_cables) | runtime | Story 05: a burn-wire command that arrives although one of two CAN cables breaks in the middle of it |
 | [`story_05_two_cables_api`](stories/05_two_cables/api) | runtime | API of story 05: the burn wires of the rover's avionics |

@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- Generated clients arm a level with `arm(who)`; the hub lists armed programs and disarms lost ones (SRV-122). See `ww_hub_api`.
 - **Breaking:** `ww_arming` is on `w1`: ages, step results and three reasons for a loss; rebuild device and host together (SRV-122).
 - An STM32G0 on two CAN buses loses fewer received frames while its interrupts run long (TR-51). See `ww_device`.
 - Redundant CAN loses no split message when a reader is behind and one bus lacks frames (TR-49). See `ww_device`.

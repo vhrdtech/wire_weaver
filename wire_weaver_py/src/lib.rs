@@ -25,6 +25,7 @@
 //! wheel is another class. The two calculate, compare and are written like one, by their numbers and units;
 //! [`AnyQuantity`] takes either as an argument.
 
+mod arming;
 mod columns;
 mod convert;
 mod describe;

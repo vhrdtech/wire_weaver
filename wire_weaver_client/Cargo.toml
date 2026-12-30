@@ -112,6 +112,7 @@ tokio = { workspace = true, features = ["sync", "macros"] }
 tracing.workspace = true
 wire_weaver = { workspace = true, features = ["std"] }
 wire_weaver_evolution.workspace = true
+ww_arming = { workspace = true, features = ["std"] }
 ww_byte_stream = { workspace = true, optional = true }
 # the sans-IO parts of discovery on a CAN bus
 ww_can_schedule = { workspace = true, optional = true }

@@ -1,5 +1,7 @@
+pub mod arming;
 pub mod attachment;
 pub mod batch;
+mod declared;
 mod device_time;
 pub mod dyn_client;
 pub mod dyn_observe;

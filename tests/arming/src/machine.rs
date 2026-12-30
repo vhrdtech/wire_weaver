@@ -374,6 +374,11 @@ impl AsyncMachine {
         sent.expect("room for an update");
     }
 
+    /// The table, for the server that serves the machine.
+    pub fn arms_table(&self) -> &'static MachineArms {
+        self.arms
+    }
+
     // --8<-- [start:state]
     /// The generated server reads the property `state` here.
     fn arming(&self) -> &MachineArms {

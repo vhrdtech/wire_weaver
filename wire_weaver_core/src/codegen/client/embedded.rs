@@ -17,7 +17,8 @@ use ww_version::WireVersion;
 
 use crate::codegen::CodegenBundle;
 use crate::codegen::api_client::{
-    GenClientConfigRaw, client_struct_name, error_list_doc, reaches_staged, trait_gid_paths,
+    GenClientConfigRaw, arming_mount, client_struct_name, error_list_doc, reaches_staged,
+    trait_gid_paths,
 };
 use crate::codegen::api_common::args_struct_ident;
 use crate::codegen::client::embedded_sink::SinkItem;
@@ -247,6 +248,11 @@ fn level_client(
     }
     if is_holdable {
         methods.push(hold_path(path));
+        if level.items.iter().all(|item| item.ident != "arm_path")
+            && let Some(mount) = arming_mount(api_bundle, level)
+        {
+            methods.push(arm_path(path, mount));
+        }
     }
     let client = match front {
         Front::Blocking => client_struct(level, &mod_name, path, root, &methods),
@@ -281,6 +287,19 @@ fn hold_path(path: &LevelPath) -> TokenStream {
         /// The path of this level, which `take_hold` of `ww_device`'s client takes a hold on it with (SRV-118).
         pub fn hold_path(&self) -> [ResourceIndex; #len] {
             #chain
+        }
+    }
+}
+
+/// The method that gives the path of the trait `ww_arming::Arming`, mounted as item `mount` of a level (SRV-122).
+fn arm_path(path: &LevelPath, mount: u32) -> TokenStream {
+    let of_level = path.chain().len();
+    let len = of_level + 1;
+    let level = (0..of_level).map(|i| quote! { self.index_chain[#i], });
+    quote! {
+        /// The path of the trait `Arming` in this level, which `arm` of `ww_device`'s client arms it with (SRV-122).
+        pub fn arm_path(&self) -> [ResourceIndex; #len] {
+            [#(#level)* ResourceIndex::new(UNib32(#mount))]
         }
     }
 }

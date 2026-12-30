@@ -53,6 +53,7 @@ pub mod untrusted;
 
 #[cfg(feature = "byte_stream")]
 pub use byte_stream::{ByteStream, StreamOpener};
+pub use client::arming::{Armed, ArmingLoss, ArmingLost, PreparedArm, PreparedDisarm};
 pub use client::attachment::Attachment;
 pub use client::batch::{Batch, BatchItem, ItemTime, Unpack, unpack_timed, unpack_untimed};
 pub use client::dyn_client::DynClient;
@@ -62,7 +63,7 @@ pub use client::dynamic::{
     DynMultiArgs, DynMultiValue, DynResource, DynResourceKind, DynSink, DynStream, DynWalked,
     PathStep, parse_path,
 };
-pub use client::hold::state::{HoldLoss, HoldLost};
+pub use client::hold::state::{HoldLoss, HoldLost, LevelLost, Loss};
 pub use client::hold::{Hold, PreparedHold, PreparedHoldOp};
 pub use client::introspect::{Introspect, cache_introspection, decode_introspection, inline_known};
 pub use client::keyed::{KEY_CACHE_ENTRIES_MAX, KeyStream, Keyed};
@@ -162,6 +163,7 @@ pub const DEFAULT_MAX_SEQ: SeqTy = (1 << 21) - 1;
 pub use error::{CallError, DecodeReply, Error, OutcomeError, Overrun};
 pub use error_list::{ErrorList, set_strict_error_lists};
 
+pub use ww_arming;
 pub use ww_client_server;
 /// The common error every item can answer with (`CallError::Common`, `Error::common`).
 pub use ww_error;

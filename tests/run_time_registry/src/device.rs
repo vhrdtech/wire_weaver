@@ -3,9 +3,9 @@
 use std::time::Duration;
 
 use tests_common::{DeviceApi, TestDevice, TestProcessEventsAsync, Wakeup};
-use wire_weaver::CallContext;
 use wire_weaver::prelude::*;
 use wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned;
+use wire_weaver::{CallContext, ConnectionId};
 use wire_weaver_client::internal::Command;
 use wire_weaver_client::ww_self::{ApiBundleOwned, ValueOwned};
 use wire_weaver_client::{ClientConfig, Commander, DynClient, DynResource, Error};
@@ -23,7 +23,11 @@ pub fn storage<const ITEMS: usize, const MODEL: usize>() -> &'static mut Storage
     Box::leak(Box::new(Storage::new()))
 }
 
-struct Served(Frozen);
+struct Served {
+    app: Frozen,
+    /// The connection of the client that is there; the others are gone.
+    connection: Option<ConnectionId>,
+}
 
 impl TestProcessEventsAsync for Served {
     type Medium = ();
@@ -36,20 +40,26 @@ impl TestProcessEventsAsync for Served {
         out: &mut impl EventOut,
         _medium: (),
     ) -> Result<&'a [u8], ShrinkWrapError> {
-        self.0
+        self.app
             .process_request_async(origin, bytes, scratch, out)
             .await
     }
 
     async fn poll(&mut self, out: &mut impl EventOut, now_ms: u64) {
         let now = Instant::from_millis(now_ms);
-        self.0.poll_async(now, |_| true, out).await;
+        let here = self.connection;
+        let is_here = |connection| Some(connection) == here;
+        self.app.poll_async(now, is_here, out).await;
+    }
+
+    fn connected(&mut self, connection: ConnectionId) {
+        self.connection = Some(connection);
     }
 
     /// The device sleeps until a method ran, and polls every millisecond only while a client watches something.
     fn wakeup(&mut self) -> Option<Wakeup> {
-        let runner = self.0.runner();
-        let is_watched = self.0.is_watched();
+        let runner = self.app.runner();
+        let is_watched = self.app.is_watched();
         Some(Box::pin(async move {
             if is_watched {
                 // a reply or the end of the millisecond, whichever is first
@@ -106,11 +116,35 @@ impl Bench {
                 assert!(runner.run(), "nothing else runs methods");
             }
         });
-        let device = tests_common::start_device_async(&path, Served(app), version, wire, api);
+        let served = Served {
+            app,
+            connection: None,
+        };
+        let device = tests_common::start_device_async(&path, served, version, wire, api);
         let path = device.path().to_owned();
         Bench {
             _device: Some(device),
             _methods: Some(AbortOnDrop(methods)),
+            ..Bench::connect(&path).await
+        }
+    }
+
+    /// The device of [start](Self::start) with another client. The link of this one goes first, so what it holds open
+    /// is never closed.
+    pub async fn reconnect(self) -> Bench {
+        let Bench {
+            _device: device,
+            _methods: methods,
+            client,
+            root,
+        } = self;
+        let left = client.disconnect().asynch().await;
+        left.expect("the link was up");
+        drop(root);
+        let path = device.as_ref().expect("it runs here").path().to_owned();
+        Bench {
+            _device: device,
+            _methods: methods,
             ..Bench::connect(&path).await
         }
     }

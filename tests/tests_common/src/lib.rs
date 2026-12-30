@@ -149,6 +149,12 @@ pub trait TestProcessEventsAsync {
         async {}
     }
 
+    /// Told the connection of the link before each [poll](Self::poll), which happens only while the link is up: where a
+    /// server forgets what clients of earlier connections left open. Nothing by default.
+    fn connected(&mut self, connection: wire_weaver::ConnectionId) {
+        _ = connection;
+    }
+
     /// An event-driven device (SRV-25): what the device waits for before its next [poll](Self::poll), asked anew
     /// before every wait (its next-wake timer on a [FakeClock], its wake signal). `None`, the default: a poll every
     /// millisecond.
@@ -559,6 +565,10 @@ trait Process {
         now_ms: u64,
     ) -> impl Future<Output = ()>;
 
+    fn connected(&mut self, connection: wire_weaver::ConnectionId) {
+        _ = connection;
+    }
+
     fn wakeup(&mut self) -> Option<Wakeup>;
 
     fn shared_clock(&self) -> Option<SharedClock> {
@@ -628,6 +638,10 @@ impl<S: TestProcessEventsAsync> Process for AsyncServer<S> {
 
     async fn poll(&mut self, out: &mut EventWriter<'_, impl MessageSink>, now_ms: u64) {
         self.0.poll(out, now_ms).await
+    }
+
+    fn connected(&mut self, connection: wire_weaver::ConnectionId) {
+        self.0.connected(connection);
     }
 
     fn wakeup(&mut self) -> Option<Wakeup> {
@@ -1153,6 +1167,7 @@ async fn run<
             _ = due => {
                 if server.is_up() {
                     let now_ms = started.elapsed().as_millis() as u64;
+                    backend.server.connected(server.link().connection(0));
                     backend.server.poll(&mut server.sink(), now_ms).await;
                 }
             }

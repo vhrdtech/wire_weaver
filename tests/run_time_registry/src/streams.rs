@@ -753,6 +753,30 @@ async fn a_client_observes_cells() {
     until(&mut observer, "limit", &written).await;
 }
 
+/// Clients of an async server that leave without a word are forgotten once the next one is there: more of them come
+/// and go than there is room for at once.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn lost_clients_make_room() {
+    static LEVEL: Stream<u16, 8> = Stream::new();
+    static LIMIT: Cell<u16> = Cell::new(5);
+    let mut app = registry("tank");
+    app.stream("level", &LEVEL).batched(Millis::new(1));
+    app.property("limit", &LIMIT);
+    let mut bench = Bench::start("streams_lost", app.freeze()).await;
+    for client in 0..=CLIENTS_MAX {
+        let value = u16::try_from(client).expect("a few");
+        let mut level = stream(&bench, "level", None).await;
+        assert!(LEVEL.push(value), "there is room");
+        // a poll sent it, and with that forgot the client before
+        while level.recv().await.expect("an item") != number(value) {}
+        let mut observer = observe(&bench).await;
+        until(&mut observer, "limit", &number(5)).await;
+        bench = bench.reconnect().await;
+        // only now: with the link up they would tell the device
+        drop((level, observer));
+    }
+}
+
 /// On a sketch: a stream opened twice goes on in the newer handle, and a client that comes back with its position gets
 /// the items it missed counted. Another one starts from now.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

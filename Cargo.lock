@@ -3548,6 +3548,7 @@ dependencies = [
  "tokio",
  "tracing-subscriber",
  "wire_weaver",
+ "wire_weaver_cli",
  "wire_weaver_client",
  "ww_arming",
  "ww_can_sim",

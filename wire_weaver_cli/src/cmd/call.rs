@@ -27,29 +27,30 @@ pub async fn call(device: &DynClient, what: &str) -> Result<String> {
         .device_introspect()
         .ok_or_else(|| anyhow!("the device sent no introspection data: `ww call` needs it"))?
         .api_bundle;
-    let root = DynResource::root(bundle.clone());
-    let cmd = device.cmd();
+    let root = DynResource::root(bundle);
     // a key step (`flow[FlowKey { .. }]`) asks the device for the element's index
     let walk = async |path: &str| {
-        let walked = root
-            .walk_mounted(cmd, path)
+        root.walk_mounted(device.cmd(), path)
             .await
-            .with_context(|| format!("'{}'", display_path(path)))?;
-        anyhow::Ok(walked.resource)
+            .with_context(|| format!("'{}'", display_path(path)))
     };
-    let (resource, args) = match expr::parse_call(what)? {
+    let (walked, args) = match expr::parse_call(what)? {
         Call::Method { path, args } => (walk(&path).await?, Some(args)),
         Call::Write { path, value } => {
-            let resource = walk(&path).await?;
+            let walked = walk(&path).await?;
+            let resource = &walked.resource;
             let DynResourceKind::Property { ty, .. } = resource.kind()? else {
                 bail!("'{}' is not a property", display_path(&path));
             };
-            let value = expr::value_from_expr(&value, ty, &bundle)?;
-            resource.write(cmd, &value).await?;
+            let value = expr::value_from_expr(&value, ty, resource.bundle())?;
+            resource.write(walked.cmd(device.cmd()), &value).await?;
             return Ok("()".to_owned());
         }
         Call::Path { path } => (walk(&path).await?, None),
     };
+    // what is mounted in a slot has a link and types of its own
+    let (resource, cmd) = (&walked.resource, walked.cmd(device.cmd()));
+    let bundle = resource.bundle();
     let path = display_path(resource.path());
     match resource.kind()? {
         DynResourceKind::Method {
@@ -59,13 +60,13 @@ pub async fn call(device: &DynClient, what: &str) -> Result<String> {
         } => {
             let exprs = args.unwrap_or_default();
             // a #[flatten] argument's struct fields in its place; trailing arguments with a default can be left out
-            let fields = ArgumentOwned::as_fields(defs, &bundle)?;
+            let fields = ArgumentOwned::as_fields(defs, bundle)?;
             check_args_count(exprs.len(), &fields).with_context(|| format!("'{path}'"))?;
             let values = exprs
                 .iter()
                 .zip(&fields)
                 .map(|(e, f)| {
-                    expr::value_from_expr(e, &f.ty, &bundle)
+                    expr::value_from_expr(e, &f.ty, bundle)
                         .with_context(|| format!("argument {}", f.ident.as_deref().unwrap_or("_")))
                 })
                 .collect::<Result<Vec<_>>>()?;
@@ -75,16 +76,16 @@ pub async fn call(device: &DynClient, what: &str) -> Result<String> {
                 Some(value @ ValueOwned::Result(Err(_))) => {
                     bail!(
                         "'{path}' failed: {}",
-                        fmt_value(&value, return_ty.as_ref(), &bundle)
+                        fmt_value(&value, return_ty.as_ref(), bundle)
                     )
                 }
-                Some(value) => Ok(fmt_value(&value, return_ty.as_ref(), &bundle)),
+                Some(value) => Ok(fmt_value(&value, return_ty.as_ref(), bundle)),
             }
         }
         DynResourceKind::Property { ty, .. } if args.is_none() => {
             let ty = ty.clone();
             let value = resource.read(cmd).await?;
-            Ok(fmt_value(&value, Some(&ty), &bundle))
+            Ok(fmt_value(&value, Some(&ty), bundle))
         }
         DynResourceKind::Property { .. } => {
             bail!("'{path}' is a property: read it as `{path}`, write it as `'{path} = VALUE'`")

@@ -25,6 +25,7 @@ mod queued;
 mod registry;
 mod reload;
 mod staged;
+mod ww;
 
 mod clients {
     use wire_weaver_client::{ClientConfig, Commander, WwClient};

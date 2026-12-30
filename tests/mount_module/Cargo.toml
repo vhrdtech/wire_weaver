@@ -45,6 +45,7 @@ ww_stream.workspace = true
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["test-util"] }
+wire_weaver_cli.workspace = true
 ww_can_sim = { workspace = true, features = ["ww_device"] }
 
 [lints]

@@ -2,6 +2,7 @@
 
 ### Fixes
 
+- `ww call` of an item in a mount slot reaches the mounted API, not the device's own item with that id (TOOL-41).
 - `ww hold` no longer logs how it connects into the output of the program it runs (SRV-118).
 - `ww lifecycle show` says that a device without holds refuses what needs one (SRV-118).
 - `ww lifecycle test` fails on failed writes a device only counts, and stops before one that describes no values (SRV-118).

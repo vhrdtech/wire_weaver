@@ -38,8 +38,8 @@ CONSTANTS
   OlderFirst,     \* eb4976844: the older frame of two buses first
   ByClock,        \* b1beac630: that order goes by the clock, not by the time without the blocks
   CountAtOff,     \* 016d8d9e7: count what a bus sent right before it left
-  OldestOfAll,    \* an older frame after a gap goes before one that follows its priority, too (found by this model)
-  LookAlways      \* look again before a frame that follows its priority passes, too (found by this model)
+  OldestOfAll,    \* afc76e871: an older frame after a gap goes before one that follows its priority, too
+  LookAlways      \* afc76e871: look again before a frame that follows its priority passes, too
 
 ASSUME Buses \in 2..8 /\ Good \in 0..Buses
 \* a sixth is the least that leaves room for a look and a cancelled frame on the wire
@@ -56,7 +56,7 @@ VARIABLES
   \* the block of the schedule: when it began, -1 before that
   block,
   \* what happened: delivered frames, faults left, the documented limits
-  out, left, missed, excused, overloaded,
+  out, left, missed, strays, excused, overloaded,
   \* whose turn it is in this tick: "buses", with the sender, or "receiver"
   phase,
   \* an interrupt ran in this tick: it brought every frame of the ticks before to the queues, on all buses
@@ -64,7 +64,7 @@ VARIABLES
 
 senderVars == <<script, newest, tx, cur, lookSet, mustLook>>
 rxVars     == <<slot, turn, pc, ring, lastCame, readTo, out>>
-limitVars  == <<missed, excused>>
+limitVars  == <<missed, strays, excused>>
 vars == <<now, senderVars, drv, rxq, rxVars, block, left, limitVars, overloaded, phase, brought>>
 
 Bus == 1..Buses
@@ -268,10 +268,13 @@ CameBefore(n) ==
   \/ n \in Range(out)
   \/ \E b \in Bus : (slot[b].n = n /\ slot[b].at < now) \/ \E k \in DOMAIN rxq[b] : rxq[b][k].n = n /\ rxq[b][k].at < now
 
-\* Frame n came to the receiver on bus i. A frame that the receiver alone missed there comes too late on another bus.
+\* Frame n came to the receiver on bus i. A frame that the receiver alone missed there comes behind it on another bus:
+\* too late when both have one priority, else out of its place.
 Arrives(n, i) ==
   /\ rxq' = [rxq EXCEPT ![i] = Append(@, [n |-> n, at |-> now])]
-  /\ excused' = excused \cup {m \in missed[i] : m < n /\ Prio(m) = Prio(n) /\ ~CameBefore(m)}
+  /\ LET late == {m \in missed[i] : m < n /\ ~CameBefore(m)}
+     IN  /\ strays' = strays \cup late
+         /\ excused' = excused \cup {m \in late : Prio(m) = Prio(n)}
   /\ UNCHANGED missed
 
 Sends(i) ==
@@ -290,7 +293,7 @@ Sends(i) ==
         /\ drv' = [drv EXCEPT ![i] = sent]
         /\ missed' = [missed EXCEPT ![i] = @ \cup {n}]
         /\ left' = [left EXCEPT !.missed = @ - 1]
-        /\ UNCHANGED <<rxq, excused>>
+        /\ UNCHANGED <<rxq, strays, excused>>
      \* an error in the last bit: the receiver has it, and the sender repeats it unless it was cancelled
      \/ /\ i # Good /\ left.twice > 0
         /\ drv' = [drv EXCEPT ![i] = IF d.ghost # 0 THEN sent ELSE [d EXCEPT !.wire = FALSE]]
@@ -533,6 +536,7 @@ Init ==
   /\ out = <<>>
   /\ left = [delay |-> MaxDelay, off |-> MaxOff, breaks |-> MaxBreaks, missed |-> MaxMissed, twice |-> MaxTwice]
   /\ missed = [i \in Bus |-> {}]
+  /\ strays = {}
   /\ excused = {}
   /\ overloaded = FALSE
   /\ phase = "buses"
@@ -555,6 +559,12 @@ Spec == Init /\ [][Next]_vars
 \* 1. No message is delivered twice.
 DeliveredOnce == \A i, j \in DOMAIN out : i < j => out[i] # out[j]
 
+\* What is left of it when a sender repeats a frame that the receiver has (MaxTwice): no other frame of the priority came
+\* in between, so RxCounts, behind the merge, sees the last count and the same bytes again and drops the frame.
+RepeatsAreSeen ==
+  \A i, j \in DOMAIN out : i < j /\ out[i] = out[j] =>
+    \A k \in i..j : Prio(out[k]) = Prio(out[i]) => out[k] = out[i]
+
 \* 3. Frames of one priority arrive in their order.
 InOrder == \A i, j \in DOMAIN out : i < j /\ Prio(out[i]) = Prio(out[j]) => out[i] <= out[j]
 
@@ -568,10 +578,12 @@ IsOnItsWay(n) ==
 NothingLost ==
   Good # 0 /\ ~overloaded => \A n \in 1..Len(script) : n \in Range(out) \/ n \in excused \/ IsOnItsWay(n)
 
-\* 4. No other frame comes between two frames of a split message.
+\* 4. No other frame comes between two frames of a split message. The documented limit is `strays`: the receiver alone
+\* missed the frame, or a later part of the message, on the bus that is ahead.
 SplitWhole ==
   \A i, j, k \in DOMAIN out :
-    i < j /\ j < k /\ Msg(out[i]) = Msg(out[k]) => Msg(out[j]) = Msg(out[i])
+    i < j /\ j < k /\ Msg(out[i]) = Msg(out[k]) =>
+      Msg(out[j]) = Msg(out[i]) \/ out[j] \in strays \/ out[k] \in strays
 
 ----------------------------------------------------------------------------
 (* The view: states that differ only in what no later step can tell apart are one state. A time counts by its age, up  *)
@@ -605,7 +617,7 @@ RECURSIVE Forgotten(_, _)
 Forgotten(k, to) == IF k < Len(ring) /\ to - Free(ring[k + 1].at) > Known THEN Forgotten(k + 1, to) ELSE k
 
 View ==
-  << script, newest, lookSet, mustLook, turn, pc, out, left, missed, excused, overloaded, phase, brought,
+  << script, newest, lookSet, mustLook, turn, pc, out, left, missed, strays, excused, overloaded, phase, brought,
      [i \in Bus |-> IF drv[i].offs = 1 THEN drv[i] ELSE [drv[i] EXCEPT !.unsent = -1]],
      [i \in Bus |-> ViewOfTx(i)],
      <<cur.n, cur.open, cur.taken, IF cur.n = 0 THEN 0 ELSE AgeUpTo(cur.start, SendTimeout)>>,

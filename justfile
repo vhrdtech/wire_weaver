@@ -237,6 +237,29 @@ miri:
     MIRIFLAGS="-Zmiri-many-seeds=0..16" cargo +nightly-2026-11-19 miri test -p ww_stream --features std --lib cells_tests
     MIRIFLAGS="-Zmiri-many-seeds=0..8" cargo +nightly-2026-11-19 miri test -p ww_device --features client-streams --lib -- client::slot client::ring client::lend
 
+# Where TLC (tla2tools.jar) and a Java runtime (jre/) are, for the TLA+ models
+tla := env_var_or_default('TLA_HOME', env_var('HOME') / ".cache/tla")
+# Memory for TLC; a large configuration keeps the rest of its states on disk
+tla_heap := "2g"
+
+# The model of how redundant CAN merges its buses, and each known fault with its fix off (models/redundant_can/README.md)
+model-redundant-can:
+    @if [ -f "{{tla}}/tla2tools.jar" ] && [ -x "{{tla}}/jre/bin/java" ]; then just model-redundant-can-all; else echo "skipped: TLC missing"; fi
+
+[private]
+model-redundant-can-all: (model-redundant-can-one "two_buses_off") (model-redundant-can-one "two_buses_split") (model-redundant-can-one "two_buses_block") (model-redundant-can-one "two_buses_slow") (model-redundant-can-one "two_buses_breaks") (model-redundant-can-one "two_buses_wrap") (model-redundant-can-one "three_buses") (model-redundant-can-one "fault_look_again" "12") (model-redundant-can-one "fault_older_first" "12") (model-redundant-can-one "fault_by_clock" "12") (model-redundant-can-one "fault_count_at_off" "12") (model-redundant-can-one "fault_oldest_of_all" "12") (model-redundant-can-one "fault_look_always" "12")
+
+# TLC exits with 12 when a property doesn't hold, which is what a fault_* configuration is for.
+# One configuration of that model; its log, with the counterexample, goes to target/tla
+model-redundant-can-one name expected="0":
+    #!/usr/bin/env bash
+    mkdir -p target/tla; log="$PWD/target/tla/{{name}}.log"; cd models/redundant_can
+    "{{tla}}/jre/bin/java" -Xmx{{tla_heap}} -XX:+UseParallelGC -cp "{{tla}}/tla2tools.jar" tlc2.TLC -workers 3 \
+        -metadir "../../target/tla/{{name}}" -noGenerateSpecTE -config "{{name}}.cfg" MC.tla > "$log" 2>&1
+    got=$?
+    echo "{{name}}: $(grep -E 'is violated|distinct states found,|^Finished in' "$log" | tail -n 3 | tr '\n' ' ')"
+    if [ "$got" != "{{expected}}" ]; then echo "error: TLC exited with $got, not {{expected}}: see $log" >&2; exit 1; fi
+
 # ww_settings power cuts at every step of every write and erase (release; `just test` samples them in debug)
 test-power-cut:
     cargo nextest run -p ww_settings --release --profile power-cut --test power_cut

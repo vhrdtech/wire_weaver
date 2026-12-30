@@ -13,7 +13,7 @@
 //! frames up to 64 bytes with several messages each).
 
 use core::future::Future;
-use core::task::Waker;
+use core::task::{Context, Waker};
 use core::time::Duration;
 
 use ww_framer::can::CanHeadBits;
@@ -314,6 +314,20 @@ pub trait CanRx {
     ///
     /// By default it says `None`, and then only one frame of the bus is looked at.
     fn next_priority(&mut self) -> Option<Priority> {
+        None
+    }
+
+    /// Whether [receive](Self::receive) has a frame at once; `None` from a driver that doesn't tell, as by default.
+    /// With several buses most looks find nothing, so a driver whose `receive` does more than look implements it.
+    ///
+    /// Without `upkeep` it is only a short look at the queue: no waker is registered. With the context of the task it
+    /// first does all that a poll of `receive` does besides taking a frame: it registers the waker, and brings the
+    /// controller back after a bus-off. The frame stays in the queue in both cases.
+    ///
+    /// A driver that says `Some` has to do that work, and a wrapper passes the whole call on. A wrapper without this
+    /// method still works, only slower.
+    fn has_frame(&mut self, upkeep: Option<&mut Context<'_>>) -> Option<bool> {
+        let _ = upkeep;
         None
     }
 

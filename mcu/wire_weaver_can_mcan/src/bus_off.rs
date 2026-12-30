@@ -82,6 +82,11 @@ impl Tracker {
         }
     }
 
+    /// Whether [Self::step] has nothing to do, whatever the time is.
+    pub(crate) const fn is_settled(&self, seen: BusOffState) -> bool {
+        matches!((seen, &self.phase), (BusOffState::OnBus, Phase::OnBus(_)))
+    }
+
     pub(crate) fn step(&mut self, seen: BusOffState, now: Instant) -> Step {
         match (seen, &self.phase) {
             (BusOffState::OnBus, Phase::OnBus(_)) => Step::Nothing,
@@ -184,6 +189,18 @@ mod tests {
         let back = stop(&mut tracker, 100);
         // the recovery ended and the node went bus-off again between two looks
         assert_eq!(stop(&mut tracker, back + 3) - (back + 3), 20);
+    }
+
+    #[test]
+    fn only_a_controller_that_stays_on_the_bus_is_settled() {
+        let mut tracker = Tracker::new(BusOffRecovery::DEFAULT);
+        assert!(tracker.is_settled(OnBus));
+        assert!(!tracker.is_settled(Stopped));
+        stop(&mut tracker, 100);
+        // the tracker has to note the end of the recovery
+        assert!(!tracker.is_settled(OnBus));
+        assert_eq!(tracker.step(OnBus, at(200)), Step::Nothing);
+        assert!(tracker.is_settled(OnBus));
     }
 
     #[test]

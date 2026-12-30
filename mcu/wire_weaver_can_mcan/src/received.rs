@@ -367,6 +367,8 @@ pub(crate) trait Queue: Send {
     /// Adds the frame whose data was written to [next_data](Self::next_data). Without room a frame is lost, and this tells
     /// its kind: an older urgent one that this one replaces, else this one.
     fn push(&mut self, head: CanRxFrame) -> Option<Kind>;
+    /// Whether no frame waits for the server, of any kind.
+    fn is_empty(&self) -> bool;
     /// The frame that the server gets next, and its data.
     fn front(&self) -> Option<(CanRxFrame, &[u8])>;
     fn drop_front(&mut self);
@@ -422,6 +424,10 @@ impl<const FRAMES: usize, const LEN: usize, const STOPS: usize, const URGENT: us
         self.reading = Link::NONE;
         self.link(place, |queue| queue.ring(kind));
         is_full.then_some(kind)
+    }
+
+    fn is_empty(&self) -> bool {
+        self.next_kind().is_none()
     }
 
     fn front(&self) -> Option<(CanRxFrame, &[u8])> {
@@ -527,6 +533,11 @@ pub(crate) fn push_stop(instance: FdCanInstance, header: &RxFrameHeader, data: &
 /// Counts a stop that couldn't be read.
 pub(crate) fn count_lost_stop(instance: FdCanInstance) {
     with(instance, |received| received.lost.add(Kind::Stop));
+}
+
+/// Whether [take] gives a frame.
+pub(crate) fn has_frame(instance: FdCanInstance) -> bool {
+    with(instance, |received| !received.queue.is_empty()) == Some(true)
 }
 
 /// The priority of the frame that [take] gives next.
@@ -729,6 +740,18 @@ mod tests {
         let too_short = take_front(&mut queue, &mut [0; 2]);
         assert_eq!(too_short, Err(canzone::Error::BufferTooSmall));
         assert!(take_front(&mut queue, &mut [0; 3]).unwrap().is_some());
+    }
+
+    #[test]
+    fn a_queue_is_empty_without_a_frame_of_any_kind() {
+        let mut queue = RxQueue::<2, 8, 1>::new();
+        assert!(queue.is_empty());
+        for id in [STOP, SLOT, OTHER] {
+            assert!(push(&mut queue, id, &[]));
+            assert!(!queue.is_empty());
+            assert_eq!(taken(&mut queue), Some(id));
+            assert!(queue.is_empty());
+        }
     }
 
     /// Other frames fill the queue only up to the room for stops, and a stop passes them.

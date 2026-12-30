@@ -666,6 +666,7 @@ impl<M: RawMutex, T: CanQueue, C: Clock, const BUSES: usize, P: MaybeOwn<BUSES>,
             copies: CopyMatcher::with_rule(self.with(|shared| shared.sender.window())),
             fronts: [const { Fronts::EMPTY }; BUSES],
             turn: 0,
+            tended: 0,
             empty_at: Instant::from_micros(0),
             changes: 0,
         };
@@ -1674,6 +1675,8 @@ pub struct RedundantRx<
     fronts: [Fronts<LEN, S>; BUSES],
     /// The bus to look at first, so that all queues are read in turn.
     turn: usize,
+    /// A bit per bus whose driver did its upkeep in this poll of the task, see [CanRx::has_frame].
+    tended: u8,
     /// When every queue was last seen empty. What is found waiting came after this.
     empty_at: Instant,
     /// [Shared::changes] as `copies` knows it.
@@ -1691,11 +1694,30 @@ where
     V: PassRule,
     S: MaybeSlots,
 {
+    /// [Self::next_received], and the upkeep of the drivers unless [Self::wait] follows, which does it: a bus that is off
+    /// comes back also while another one brings frames without a pause.
+    fn poll_received(
+        &mut self,
+        cx: &mut Context<'_>,
+        buf: &mut [u8],
+    ) -> Result<Option<CanRxFrame>, RedundantError<R::Error>> {
+        let received = self.next_received(cx, buf);
+        if !matches!(received, Ok(None)) {
+            for (bus, driver) in self.drivers.iter_mut().enumerate() {
+                if self.tended & 1 << bus == 0 {
+                    // a frame that came meanwhile is for the next call, which looks again
+                    let _ = driver.has_frame(Some(cx));
+                }
+            }
+        }
+        received
+    }
+
     /// The next frame to pass on of those the buses already received, without waiting. None when there is none, and then
     /// all slots are empty.
     ///
     /// The drivers are polled with the waker of the task: one that recovers from bus-off starts a timer with it.
-    fn poll_received(
+    fn next_received(
         &mut self,
         cx: &mut Context<'_>,
         buf: &mut [u8],
@@ -1733,11 +1755,20 @@ where
 
     /// Reads on until every bus shows its first frame of each rank, as far as its driver tells what is next. True when it read
     /// one.
+    ///
+    /// A driver that tells that it has nothing is not polled, so no waker is registered here. No wake-up is lost by that:
+    /// before the task waits, [Self::wait] polls every driver, which registers the waker first and looks at its queue after
+    /// that. A frame that came since the look here is found then, and a later one wakes the task.
     fn fill(&mut self, cx: &mut Context<'_>) -> Result<bool, RedundantError<R::Error>> {
         let mut has_read = false;
         for (bus, (front, driver)) in self.fronts.iter_mut().zip(&mut self.drivers).enumerate() {
             // each round fills a place
             while let Some(place) = front.room_for(|| driver.next_priority().map(rank_of)) {
+                // with a frame here, `room_for` has asked the driver already
+                if front.is_empty() && driver.has_frame(None) == Some(false) {
+                    break;
+                }
+                self.tended |= 1 << bus;
                 let read = pin!(driver.receive(&mut front.places[place].data)).poll(cx);
                 let Poll::Ready(read) = read else {
                     break;
@@ -1871,6 +1902,8 @@ where
             })
             .await
         };
+        // the last poll went from the first bus to this one, and is the one that goes on now
+        self.tended = (0..=bus).fold(0, |tended, bus| tended | 1 << bus);
         self.empty_at = can.clock.now();
         let frame = read.map_err(|error| RedundantError::Bus { bus, error })?;
         let front = &mut self.fronts[bus];
@@ -1894,6 +1927,7 @@ where
 
     /// Waits for a frame that is not a copy. Cancel-safe.
     async fn receive(&mut self, buf: &mut [u8]) -> Result<CanRxFrame, Self::Error> {
+        self.tended = 0;
         loop {
             if let Some(frame) = poll_fn(|cx| Poll::Ready(self.poll_received(cx, buf))).await? {
                 return Ok(frame);

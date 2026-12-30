@@ -45,7 +45,8 @@ The `can` module of `ww_device` is the device's end. A CAN driver gives it two h
   identifier would send it before the frames that come before it. A bxCAN controller needs `TXFP = 1`, and an M_CAN
   controller sends from its TX FIFO.
 - `CanRx` reads a frame. It also says how often the controller lost frames to a full receive FIFO (M_CAN's `RF0L`,
-  bxCAN's `FOVR`).
+  bxCAN's `FOVR`). `has_frame` is optional. It says whether a frame waits, so that
+  [redundant buses](redundant_can.md) spend little time on an empty one.
 
 Both halves can also note when a frame started on the wire, which [the time of the bus](#the-time-of-the-bus) needs.
 

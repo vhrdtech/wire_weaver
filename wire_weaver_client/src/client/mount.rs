@@ -14,6 +14,7 @@ use crate::device_info::DeviceApiInfo;
 use crate::event_loop::commander::WeakCommander;
 use crate::rt::StdInstant as Instant;
 use crate::{ClientLine, Commander, DynConfig, Error, PreparedRead, WwClient};
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::Duration;

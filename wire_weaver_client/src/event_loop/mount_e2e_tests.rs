@@ -17,7 +17,7 @@ use wire_weaver::shrink_wrap::{
     DeserializeShrinkWrapOwned, Error as ShrinkWrapError, RefVec, SerializeShrinkWrap,
     SerializeShrinkWrapOwned, UNib32, UVlq32,
 };
-use wire_weaver::ww_api::mount::{MountPresenceOwned, units::Load};
+use wire_weaver::ww_api::mount::{MountPresence, MountPresenceOwned, units::Load};
 use ww_client_server::extended::ExtendedKindOwned;
 use ww_client_server::mount::ApiTag;
 use ww_client_server::observe::{Budget, ObserveGranted, ObserveRefused};
@@ -59,9 +59,9 @@ const LEVEL: u32 = 1;
 /// `on` of the first module, observed.
 const ON: u32 = 2;
 
-const LAMP: &str = "#[ww_api_root]\ntrait Lamp {\n    fn add(a: u8) -> u8;\n    #[staged]\n    \
+const LAMP: &str = "#[ww_api_root]\npub trait Lamp {\n    fn add(a: u8) -> u8;\n    #[staged]\n    \
                     property!(rw level: u8);\n    property!(ro+observe on: bool);\n}";
-const DISK: &str = "#[ww_api_root]\ntrait Disk {\n    fn erase(a: u8) -> u8;\n}";
+const DISK: &str = "#[ww_api_root]\npub trait Disk {\n    fn erase(a: u8) -> u8;\n}";
 
 /// An API as the slot serves it.
 #[derive(Clone)]
@@ -251,9 +251,9 @@ fn granted(seq: u32, entries: &[ww_client_server::observe::ObserveEntry]) -> Vec
 
 /// The slot's level in an update.
 #[wire_weaver::shrink_wrap::derive_shrink_wrap(sparse, owned, derive(Debug))]
-struct SlotLevel {
+struct SlotLevel<'i> {
     #[slot = 0]
-    presence: Option<MountPresenceOwned>,
+    presence: Option<MountPresence<'i>>,
 }
 
 /// The device's program: the slot, and the way out for its events.
@@ -403,7 +403,7 @@ impl Bench {
     /// Observers of the slot get its presence.
     fn announce(&self) {
         let presence = Some(self.slot.locked().presence());
-        let data = SlotLevel { presence }.to_ww_bytes_owned().unwrap();
+        let data = SlotLevelOwned { presence }.to_ww_bytes_owned().unwrap();
         let level = path(&[SLOT]);
         let mut buf = [0u8; 256];
         let update = Event {

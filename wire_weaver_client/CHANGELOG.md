@@ -96,6 +96,7 @@
 
 ### Fixes
 
+- An observe request that can't be built returns its error, it no longer blocks the caller for good (SRV-129).
 - `disarm` and `Hold::end` of a lost level send nothing and fail with the loss (SRV-122).
 - `alive` counts answers slower than a quarter of the time; after a known loss it ends the level (SRV-122).
 - Programs connected with `connect_blocking()` through the ww hub take the claim with a hold or an arming (SRV-122).

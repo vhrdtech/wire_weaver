@@ -369,7 +369,7 @@ The firmware can offer two settings for each level, and keep them in its [settin
 
 ## What it costs
 
-A level that can be armed costs flash for the calls and the table, static memory for each level, and a little time for
+An armed level costs flash for the calls and the table, static memory for each level, and some time for
 each ping. The numbers below come from a board with three such levels, which also observes a property and streams. Its
 twin without the trait `Arming` has the same resources.
 
@@ -413,7 +413,7 @@ row with three levels adds them up. The blocking server looks at the deadlines i
 pings include one deadline check for each ping.
 
 A ping stays off the dispatcher, the function that decodes requests and calls your handlers. This keeps its stack
-small: no function in the path of a ping has a frame over 1 KB, and the measurement fails when one does. Leave stack
+small: no function in the path of a ping has a frame over 1 KB. The measurement fails when one does. Leave stack
 for the write of a safe value all the same, because that one runs your handler.
 
 [What holds cost](holds.md#what-it-costs) compares the trait with holds on the same board, and has the row for a limit

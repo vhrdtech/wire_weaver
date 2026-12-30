@@ -103,9 +103,15 @@ create_exception!(
     "Nothing is mounted in the slot, or what was mounted there is gone: nothing ran. The slot's `presence` says when something is there again."
 );
 
+create_exception!(
+    wire_weaver,
+    SlotChanged,
+    WireWeaverError,
+    "Another API was mounted in the slot since the resource was taken from it: nothing ran. Take the resource from the device again, `dev.hub.lamp`: it is looked up in what is mounted now."
+);
+
 /// The Python exception for a client's error: `TimeoutError`, `Disconnected`, `HoldLost`, `ArmingLost`, `SlotEmpty`,
-/// `RemoteError`
-/// for a common error, `WireWeaverError` for the rest.
+/// `SlotChanged`, `RemoteError` for a common error, `WireWeaverError` for the rest.
 pub fn client_err(e: Error) -> PyErr {
     match e {
         Error::Timeout => PyTimeoutError::new_err("no response from device"),
@@ -115,6 +121,7 @@ pub fn client_err(e: Error) -> PyErr {
         Error::HoldLost(lost) => Python::attach(|py| hold::lost_error(py, &lost)),
         Error::ArmingLost(lost) => Python::attach(|py| arming::lost_error(py, &lost)),
         e if mount::is_empty(&e) => SlotEmpty::new_err(err_msg(e)),
+        e @ Error::MountChanged { .. } => SlotChanged::new_err(err_msg(e)),
         Error::Common(reply) => Python::attach(|py| common_error(py, &reply)),
         e => match e.common() {
             Some(c) => Python::attach(|py| common_error(py, &c.clone().into())),
@@ -597,5 +604,6 @@ pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("HoldLost", m.py().get_type::<HoldLost>())?;
     m.add("ArmingLost", m.py().get_type::<ArmingLost>())?;
     m.add("SlotEmpty", m.py().get_type::<SlotEmpty>())?;
+    m.add("SlotChanged", m.py().get_type::<SlotChanged>())?;
     Ok(())
 }

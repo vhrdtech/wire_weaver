@@ -191,8 +191,8 @@ resources.
 - **Reload.** Each look into a slot, such as `tv.hub.lamp`, asks the device what is there now, so it finds a module
   that was loaded again. This costs one [[request]]: in a tight loop, keep the resource in a variable.
 - **Kept resources.** A resource in a variable works on when the same API comes back. Once the slot has another API,
-  using the resource raises `WireWeaverError`, so take it from the slot again. The module learns of the change from the
-  device a moment after it happens.
+  using the resource raises `ww.SlotChanged`, a subclass of `WireWeaverError`, so take it from the slot again. A call
+  that was on its way when the API changed raises it too. In both cases nothing ran.
 
 `repr(tv)` names the crate and version mounted in each slot, or says `(empty)`. In `describe()`, a slot has `mounted`:
 the crate, version, items and types of the API there, or `None`. The slots of an array share one description, so
@@ -207,6 +207,7 @@ describe such a slot by itself, as in `tv.ext["lights"].describe()`.
   went away, or you called `disconnect()`. A `for` loop over a stream or an observer ends instead, and the next call
   raises it.
 - A request into an empty mount slot raises `ww.SlotEmpty`, a subclass of `WireWeaverError`.
+- A request to an API that was replaced in its mount slot raises `ww.SlotChanged`, a subclass of `WireWeaverError`.
 - Values that don't fit the API types raise `TypeError` or `ValueError` before anything is sent, e.g.
   `add() argument 'a': -1 is out of range for u32`.
 

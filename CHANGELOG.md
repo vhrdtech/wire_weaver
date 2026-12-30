@@ -17,6 +17,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 - Clients name the API a mount slot's requests were built for, once the slot counts its loads (SRV-129). See `wire_weaver_client`.
 - A mount view works inside another mount view and ends with the slot it is in (SRV-129). See `wire_weaver_client`.
 - A cancel of a request that waits for a mounted backend is answered at once (SRV-78). See `wire_weaver_server`.
+- Python raises `SlotChanged` when a mount slot holds another API now, and `ww` says so (SRV-129). See `wire_weaver_py`.
 - The ww hub keeps programs built for different modules of a mount slot apart (SRV-129). See `ww_hub`.
 - Breaking: a mount slot that counts loads answers `MountChanged` to requests without its API's tag (SRV-129). See `ww_client_server`.
 - Breaking: requests in process into a slot name its API with `for_api`, `for_tag` or `in_mount` (SRV-129). See `wire_weaver`.

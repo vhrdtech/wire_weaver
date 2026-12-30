@@ -12,6 +12,7 @@
 - `hold()` on a level the device arms raises an error that names `arm(who)` (SRV-122).
 - The resources of an API mounted in a slot are attributes: `dev.hub.lamp.toggle()`; each look follows a reload (TOOL-49).
 - `SlotEmpty`, a `WireWeaverError`, is raised for a slot with nothing mounted (TOOL-49).
+- `SlotChanged`, a `WireWeaverError`, is raised for a resource whose slot holds another API now; nothing ran (SRV-129).
 - `repr()` and `describe()` show what is mounted in a slot: `describe()` under `mounted` (TOOL-49).
 - `with node.hold(who):` holds a level: closed at a normal exit, lost at an exception; `HoldLost` at the next call (SRV-118).
 - `list_devices()` lines have `board=b135b` for a USB device that names its board (SRV-112).

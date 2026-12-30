@@ -6,7 +6,7 @@
 
 use crate::locked::Locked;
 use crate::tree::{Node, conn as connected, wrap};
-use crate::{Conn, SlotEmpty, WireWeaverError, client_err};
+use crate::{Conn, SlotChanged, SlotEmpty, WireWeaverError, client_err};
 use pyo3::prelude::*;
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
@@ -61,7 +61,7 @@ impl Mounts {
         if api_hash(&inside.view.commander().device_api_info()) == &inside.hash {
             return Ok(());
         }
-        Err(WireWeaverError::new_err(format!(
+        Err(SlotChanged::new_err(format!(
             "'{}' belongs to an API that was replaced in its slot: take it from the device again",
             res.path()
         )))

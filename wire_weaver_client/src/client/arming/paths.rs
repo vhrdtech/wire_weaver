@@ -8,8 +8,10 @@ use wire_weaver::shrink_wrap::UNib32;
 use ww_arming::calls;
 use ww_client_server::{PathKindOwned, RequestKindOwned, ResourceIndex};
 
-/// The mounts a connection knows of, shared by its commanders, its event loop and its recordings. One entry a mount of the
-/// device's API at most.
+/// More levels than a device has: a hub notes what programs name, also where it can't look into the device's API.
+const MOUNTS_MAX: usize = 4096;
+
+/// The mounts a connection knows of, shared by its commanders, its event loop and its recordings: [MOUNTS_MAX] at most.
 #[derive(Clone, Default)]
 pub(crate) struct ArmingPaths(Arc<Mutex<Vec<Vec<ResourceIndex>>>>);
 
@@ -32,9 +34,14 @@ impl ArmingPaths {
     /// The trait is mounted at `mount`.
     pub(crate) fn note(&self, mount: Vec<ResourceIndex>) {
         let mut mounts = self.0.locked();
-        if !mounts.contains(&mount) {
-            mounts.push(mount);
+        if mounts.contains(&mount) {
+            return;
         }
+        if mounts.len() == MOUNTS_MAX {
+            tracing::warn!("too many levels to arm: recordings show the arming id of further ones");
+            return;
+        }
+        mounts.push(mount);
     }
 
     pub(crate) fn has(&self, mount: &[ResourceIndex]) -> bool {
@@ -105,5 +112,23 @@ fn calls_at(
         }
         RequestKindOwned::At { kind, .. } => calls_at(mount, path, kind, which),
         _ => false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_mounts_have_a_limit() {
+        let paths = ArmingPaths::default();
+        let mount = |id| vec![ResourceIndex::new(UNib32(id))];
+        // each of them twice
+        for id in (0..MOUNTS_MAX as u32 + 1).chain(0..MOUNTS_MAX as u32) {
+            paths.note(mount(id));
+        }
+        assert_eq!(paths.0.locked().len(), MOUNTS_MAX);
+        assert!(paths.has(&mount(0)));
+        assert!(!paths.has(&mount(MOUNTS_MAX as u32)));
     }
 }

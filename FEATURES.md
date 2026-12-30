@@ -671,8 +671,8 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   4 bytes of the API's hash (`ExtendedKind::InMount`, `ApiTag`), and the slot refuses one for another API, or without a
   tag, with `MountChanged` before anything runs. `presence` has a load counter, so a reload of the same API shows too.
   A commit names the load its values were staged in too (`ExtendedKind::InLoad`).
-  Works: the types, their wire form (w3.3, feature `mounts`) and `RequestKind::innermost`. Missing: the clients, the
-  hub, generated servers, `ModuleSlot` and the host's forwarder; until then nothing sends or checks a tag. Done: a
+  Works: the types, their wire form (w3.3, feature `mounts`), clients and their mount views, the hub with its live
+  handover, generated servers, `ModuleSlot`, the host's forwarder and `SlotView` in process. Missing: Python and `ww`. Done: a
   request built for the module before is refused on every way into a slot, a timed one and one through the hub included.
   Pointers: `ww_client_server` `extended`, `mount`, conformance cases `client_server.request.in_mount_*`
   and `in_load_*`.

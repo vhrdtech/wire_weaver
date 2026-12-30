@@ -16,7 +16,7 @@
 
 ### Breaking
 
-- `MountPresence::Up` has a field `load`: `None` where you build one, `..` where you match it (EVO-117).
+- `MountPresence::Up` has a field `load`, a `LoadCount`: `None` where you build one, `..` where you match it (EVO-117).
 - `Error<'i, E, D = Infallible>`: `D` is the device's detail type of common errors (SRV-98).
 - Declares `rust-version = "1.99"`: cargo of an older Rust refuses the crate.
 - The prelude has no `HasCommon` (STD-16); every API error enum declares `api_error!(XError)` so handlers can `?` it into `Error<'_, XError>`.

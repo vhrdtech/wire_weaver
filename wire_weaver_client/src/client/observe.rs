@@ -1117,7 +1117,7 @@ impl<U: LevelUpdate, T> PreparedObserve<U, T> {
 }
 
 impl<U: LevelUpdate, T> Observer<U, T> {
-    /// What this observer's requests are built for now: the level's API, asked for by its own view.
+    /// What this observer's requests are built for at this moment: the level's API, asked for by its own view.
     pub(crate) fn mount(&self) -> MountBinding {
         let tags = self.level.lock().tags.clone();
         self.transport.mount.with_tags(tags)

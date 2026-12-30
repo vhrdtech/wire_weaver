@@ -197,6 +197,24 @@ between two answers was 11 ms.
 On CAN FD, between an STM32G0B1 and an STM32H725, a node makes about 750 calls a second on two buses, against 1160
 on one.
 
+## What was checked with a model
+
+Some orders of events are too rare for a test on boards. A [model of the sender, the buses, and the
+receiver](https://github.com/vhrdtech/wire_weaver/tree/master/models/redundant_can) therefore has the same rules in
+TLA+, a language for such models. A program tries every order of events for a few frames, and looks for one that breaks
+a promise. While one bus works all the time and another one goes bus-off once, it finds none for these promises:
+
+- Every message and every [stop](can_stop.md) arrives, and only once.
+- The value of a [slot](time_triggered.md) arrives at most once, and never after a newer value. No bus starts to send it
+  after its block.
+- Messages of one priority arrive in their order, and so do stops.
+- No other ordinary frame comes into a split message. A stop or a slot value may.
+- A stop or a slot value that was received goes before ordinary frames.
+
+This holds for the small cases in the model: two or three buses, one sender, at most seven frames, and receive queues
+that never overflow. The model's page lists each case, and the limits that it takes over from this page. It is written
+by hand beside the Rust code, so it checks the rules and not the code itself.
+
 ## What it can't do
 
 - A break can hide from the sender. A third node may acknowledge on bus 1 while the receiver is cut off from it. The

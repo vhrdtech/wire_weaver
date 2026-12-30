@@ -1637,8 +1637,7 @@ impl State {
             Unsolicited::Data(path) => (self.streams.get(&path).map(|s| s.subs.clone()), true),
             Unsolicited::Sideband { path, close } => {
                 let subs = match close {
-                    // the device ended it: the next open goes to the device again
-                    true => self.streams.remove(&path).map(|s| s.subs),
+                    true => self.stream_ended(&path),
                     false => self.streams.get(&path).map(|s| s.subs.clone()),
                 };
                 (subs, false)

@@ -1,6 +1,6 @@
 // bench_supply_api 1.0.0 traits and types, saved by `ww api save`.
 // Do not edit, bump the crate version and save a new snapshot instead.
-// shrink_wrap sha256: c2cc74509e4d93f6fc7926bc1fa509b517c778d46fefc621cb9f9a5690191f31
+// shrink_wrap sha256: e58c2c7a075ea6279d3244e81db5e96f0395713f5a7f337a17cefccde12ba3b2
 (magic: 2837124336, ww_self_version: (major: 0, minor: 19, patch: 0), root: (docs: [
     "API of the bench supply example device: a lab instrument with independent output channels, each with a",
     "voltage and current limit, and an output switch that refuses instead of overloading the load (EX-19).",
@@ -170,7 +170,7 @@
         "The bench supply.",
     ], crate_idx: 0, trait_name: "BenchSupply", items: [
         (id: 0, kind: Trait(trait_idx: 1, omitted: None), multiplicity: Array(index_type_idx: None), since: None, ident: "channel", docs: [
-            "The output channels, 0-based on the wire. A script claims one to drive it alone, and holds one so that its",
+            "The output channels, 0-based on the wire. A script claims one to drive it alone, and arms one so that its",
             "output goes off when the script is gone.",
         ], optional: None, meta: Some((claim: Some(Exclusive), shares: [], labels: [
             "CH1, left terminals",
@@ -230,10 +230,34 @@
         (id: 7, kind: Property(ty: OutOfLine(type_idx: 7), access: Const, write_err_ty: None, errors: None, batched: None), multiplicity: Flat, since: None, ident: "RATING", docs: [
             "The highest limits the channel\'s hardware takes.",
         ], optional: None, meta: None, identity: None),
+        (id: 8, kind: Trait(trait_idx: 2, omitted: None), multiplicity: Flat, since: None, ident: "arming", docs: [
+            "Lets a program take the channel, so that the output goes off when the program is gone.",
+        ], optional: None, meta: None, identity: None),
     ], compact_id: None, meta: Some((claim: None, shares: [], labels: [], effects: (2), track: None, staged: false, lifecycle: None, safe: None))), crate_idx: 0),
+    SkippedFullVersion(crate_idx: 2, trait_name: "Arming", signature: [
+        239,
+        106,
+        157,
+        252,
+        38,
+        74,
+        80,
+        152,
+        106,
+        202,
+        54,
+        185,
+        229,
+        196,
+        116,
+        201,
+    ]),
 ], ext_crates: [
     (crate_id: "bench_supply_api", version: (major: 1, minor: 0, patch: 0, pre: None, build: None)),
     (crate_id: "exact_units", version: (major: 0, minor: 3, patch: 1, pre: None, build: None)),
+    (crate_id: "ww_arming", version: (major: 0, minor: 1, patch: 0, pre: None, build: None)),
 ], root_omitted: None, wire: Some((line: 1, revision: 0)), ext_wire: Some([
+    Some((line: 1, revision: 0)),
+    None,
     Some((line: 1, revision: 0)),
 ]), settings: None, moved_types: None, detail: None, short_name: None, bus: None)

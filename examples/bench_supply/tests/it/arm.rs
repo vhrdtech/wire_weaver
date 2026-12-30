@@ -28,8 +28,8 @@ async fn goes_off(device: &BenchSupply) {
     timeout(ARM_TIME / 2, off).await.expect("switched off");
 }
 
-async fn set_limits(device: &BenchSupply, channel: u32) {
-    let channel = device.channel(channel);
+async fn set_limits(device: &BenchSupply) {
+    let channel = device.channel(0);
     let voltage = Voltage::bounded(5_000);
     let current = Current::bounded(1_000);
     channel.write_voltage_limit(voltage).write().await.unwrap();
@@ -51,7 +51,7 @@ async fn a_pinged_channel_keeps_the_output_on() {
 #[tokio::test(start_paused = true)]
 async fn a_program_that_hangs_loses_the_output() {
     with_device("bench_supply/arm_hangs", |b| async move {
-        set_limits(&b, 0).await;
+        set_limits(&b).await;
         let channel = b.channel(0);
         // nobody pings: the program hangs from here on
         let armed = channel.arm("hangs").send().await.unwrap();
@@ -130,8 +130,12 @@ async fn a_program_that_does_not_arm_leaves_the_output_on() {
 #[tokio::test(start_paused = true)]
 async fn arming_one_channel_does_not_touch_the_other() {
     with_device("bench_supply/arm_other", |b| async move {
-        set_limits(&b, 1).await;
         let other = b.channel(1);
+        // its load of 2 Ω draws 500 mA
+        let voltage = Voltage::bounded(1_000);
+        other.write_voltage_limit(voltage).write().await.unwrap();
+        let current = Current::bounded(1_000);
+        other.write_current_limit(current).write().await.unwrap();
         other.set_output(true).call().await.unwrap();
         let armed = arm_example::switch_on(&b).await.unwrap();
         drop(armed);

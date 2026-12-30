@@ -4,7 +4,7 @@
 index_format = 1
 
 [files]
-"bench_supply_api_1_0_0.ron" = "569b4a08ba91b698bc45323c7afff91130e71952dcdad1c893b2658de89cec28"
+"bench_supply_api_1_0_0.ron" = "9e22664db3c1b90b4935fa4b1952da842f57e0e76002da503a0bf9b3fdc0e550"
 "superseded/bench_supply_api_1_0_0-trait-BenchSupply-04dccda35f28cf38.leftout" = "59a8e05eb9fad248c0f0fd0717f4b4e9972621673bb13b40b7692d8ce69aa843"
 "superseded/bench_supply_api_1_0_0-trait-BenchSupply-04dccda35f28cf38.ww" = "04dccda35f28cf3838c824b4b62ca3f79f1a254884ef377e1daf5c700aedaaa4"
 "superseded/bench_supply_api_1_0_0-trait-BenchSupply-0eb42db7cbf685e0.leftout" = "1bae0a09387a2386d0e800aca42676dbc57baa31d52b21a9925df6ade96ea9b9"
@@ -23,6 +23,8 @@ index_format = 1
 "superseded/bench_supply_api_1_0_0-trait-BenchSupply-9678888cbabf2e50.ww" = "9678888cbabf2e509c37309194e7f574d418a77e3d9422c284760279150ee236"
 "superseded/bench_supply_api_1_0_0-trait-BenchSupply-ae874509ae22a756.leftout" = "7e3f22a8fbac7ba2b59f5e6fc602e6252e196aed0e059dbe78584c344797081c"
 "superseded/bench_supply_api_1_0_0-trait-BenchSupply-ae874509ae22a756.ww" = "ae874509ae22a7562bd35e4866e6867426465a2acb51f1a5d3553c1d8d012022"
+"superseded/bench_supply_api_1_0_0-trait-BenchSupply-e3cc9c67fd61c998.leftout" = "0db748164d834b19bc7fa31c31d0ac736b0c6ea6e98af477dd0c66c44793923f"
+"superseded/bench_supply_api_1_0_0-trait-BenchSupply-e3cc9c67fd61c998.ww" = "e3cc9c67fd61c998d86aa5bb2d9748b374c0ad6f92b1e7f2f124fa0cfd773ffd"
 "superseded/bench_supply_api_1_0_0-trait-Channel-0f67fbde9e248296.leftout" = "2237378bf70c3b580e514b039f8be538b4757a3faea7541bff9ee57c6395dc96"
 "superseded/bench_supply_api_1_0_0-trait-Channel-0f67fbde9e248296.ww" = "0f67fbde9e24829697411f1fa6afda6b3659704eae3110447be271021e31636d"
 "superseded/bench_supply_api_1_0_0-trait-Channel-3be815e9d8c452c3.leftout" = "30130408a66fa5d90b468b84536f407f8fce5576d71e2780ca6a07150527ab96"
@@ -31,6 +33,8 @@ index_format = 1
 "superseded/bench_supply_api_1_0_0-trait-Channel-a63280a3e5d2ff0b.ww" = "a63280a3e5d2ff0b42e42613e3539266a0b8ca2b30d0d272997c80e130547985"
 "superseded/bench_supply_api_1_0_0-trait-Channel-a722ffce7187e7cf.leftout" = "7e3260588cbacb1fe4d6d1b8a31ccf31af39fec5774ac3ff7cd9c5dea7736656"
 "superseded/bench_supply_api_1_0_0-trait-Channel-a722ffce7187e7cf.ww" = "a722ffce7187e7cfec7a1186892d9bbb308518a156477ffb930c317fc42651b1"
+"superseded/bench_supply_api_1_0_0-trait-Channel-b3c2af5be5a14445.leftout" = "494e6309f9c02f8797896f4e78c94a2582afefa2b562cfc786dc247d5b67d47e"
+"superseded/bench_supply_api_1_0_0-trait-Channel-b3c2af5be5a14445.ww" = "b3c2af5be5a144458c717f6350515b88a53e18593c511eee4def9bda8127e13d"
 "superseded/bench_supply_api_1_0_0-trait-Channel-bfa0fca7b57c0f75.leftout" = "62248e35f72541395fb6f7777e0d6841a2a0a98531c31233755611cd4d4d6616"
 "superseded/bench_supply_api_1_0_0-trait-Channel-bfa0fca7b57c0f75.ww" = "bfa0fca7b57c0f7533dbf7e478eb3999ff6c8f6f9090e8163728d8be14bfbc9f"
 "superseded/bench_supply_api_1_0_0-trait-Channel-c5a51347e8a1b3fa.leftout" = "103c859fe2a5868e1da62c69b18390850cd968e321cf9a4e7f92d38843a78538"

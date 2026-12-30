@@ -309,11 +309,11 @@ impl Run {
 
         // refused for its API exactly when it isn't the loaded one's
         let is_same = |now: Loaded| sent.built_for.is_some_and(|old| old.api == now.api);
-        let is_lost = match sent.load {
-            // the count of the slot wraps
-            Some(load) => u32::from(load.0) != self.loads % 256,
-            None => sent.kind == COMMIT && !self.is_written,
-        };
+        // the count of the slot wraps
+        let is_other_load = sent
+            .load
+            .is_some_and(|load| u32::from(load.0) != self.loads % 256);
+        let is_lost = is_other_load || (sent.kind == COMMIT && !self.is_written);
         let expected = self.loaded.is_some_and(|now| !is_same(now) || is_lost);
         assert_eq!(is_stale, expected, "kind {}", sent.kind);
         let Some(now) = self.loaded else { return };

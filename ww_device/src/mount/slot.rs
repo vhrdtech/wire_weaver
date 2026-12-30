@@ -673,13 +673,16 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
             return MountAnswer::Unavailable;
         }
         let seq = request.request.seq.0;
-        // in a slot of the module's own API a request may name that API: what it does there counts
-        let kind = request.request.kind.innermost().ok();
-        // what was staged before the load is gone with the module before: a commit that names no load would apply
-        // nothing
-        let is_lost_commit = matches!(kind, Some(RequestKind::Commit)) && !self.is_written;
         // a commit may say in which load its values were staged; what is inside goes to the module
         let in_load = request.request.kind.in_load().ok().flatten();
+        let inside = in_load
+            .as_ref()
+            .map_or(&request.request.kind, |(_, kind)| kind);
+        // in a slot of the module's own API a request may name that API: what it does there counts
+        let kind = inside.innermost().ok();
+        // what was staged before the load is gone with the module before, so the commit would apply nothing. The load
+        // it names doesn't tell: the count starts again with the device
+        let is_lost_commit = matches!(kind, Some(RequestKind::Commit)) && !self.is_written;
         let is_other_load = in_load
             .as_ref()
             .is_some_and(|(load, _)| *load != self.loads);

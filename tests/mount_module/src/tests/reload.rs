@@ -434,6 +434,32 @@ async fn a_commit_runs_only_in_the_load_it_names() {
     assert_eq!(device.stale(), 4);
 }
 
+/// The count starts again with the device: a commit from before a restart can name the load of now, and what it is for
+/// is gone all the same.
+#[tokio::test]
+async fn a_commit_from_before_a_restart_is_refused() {
+    let commit = |api| RequestKindOwned::Commit.in_load(LoadCount(1)).in_mount(api);
+    let load = |device: &mut Direct| {
+        let (module, requests) = supply("limit", cell(1));
+        let api = tag_of(&module);
+        device.load(module);
+        assert_eq!(device.loads(), 1);
+        (api, requests)
+    };
+    let mut before = Direct::new();
+    let (api, requests) = load(&mut before);
+    before.api(&[LEVEL], write(5).in_mount(api)).await;
+    let answer = before.api(&[], commit(api)).await;
+    assert!(!is_changed(&answer), "{answer:?}");
+    assert_eq!(requests.load(Ordering::SeqCst), 2);
+
+    let mut after = Direct::new();
+    let (api, requests) = load(&mut after);
+    let answer = after.api(&[], commit(api)).await;
+    assert!(is_changed(&answer), "{answer:?}");
+    assert_eq!((requests.load(Ordering::SeqCst), after.stale()), (0, 1));
+}
+
 /// A commit for a slot further in names the load of each slot on its way.
 #[tokio::test]
 async fn a_commit_names_the_load_of_each_slot() {

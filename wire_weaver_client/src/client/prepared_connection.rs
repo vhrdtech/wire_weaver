@@ -1512,14 +1512,10 @@ pub(crate) async fn learn_mounted(
 pub(crate) fn publish_mounted(view: &Commander, mut facts: DeviceFacts, mount: MountFacts) {
     let before = view.facts();
     facts.mount = mount;
-    let forget = || {
-        view.clear_const_cache();
-        view.keys.clear();
-    };
-    forget();
+    view.forget_instance();
     view.publish(facts);
     // again: an answer of the API before may have come until then (SRV-129)
-    forget();
+    view.forget_instance();
     if before.learned {
         view.end_shifted(&before);
     }

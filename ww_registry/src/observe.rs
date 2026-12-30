@@ -490,7 +490,8 @@ impl Watches {
                 slot.set_watch(slot.watch().without(gone));
             }
         }
-        let now = (now.as_micros() & 0xFFFF_FFFF) as u32;
+        let [a, b, c, d, ..] = now.as_micros().to_le_bytes();
+        let now = u32::from_le_bytes([a, b, c, d]);
         let earned = u64::from(now.wrapping_sub(self.now)) * u64::from(self.budget);
         let burst = i64::from((self.budget / 10).max(BURST_MIN)) * CREDIT_PER_BYTE;
         self.credit = self.credit.saturating_add_unsigned(earned).min(burst);

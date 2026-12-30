@@ -21,7 +21,7 @@ wire_weaver_py.workspace = true
 
 # `examples/arming_pytest_device.rs`, the device of `tests/test_arming.py`
 [dev-dependencies]
-python_arming_api = { version = "0.1.0", path = "arming_api", features = ["std"] }
+python_arming_api.workspace = true
 tests_common = { workspace = true, features = ["local_socket"] }
 wire_weaver = { workspace = true, features = ["std"] }
 ww_arming = { workspace = true, features = ["std"] }

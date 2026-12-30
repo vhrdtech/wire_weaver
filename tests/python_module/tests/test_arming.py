@@ -1,8 +1,10 @@
 """`with node.arm(who)` against a device in another process (SRV-122). Its times are an hour, so that no test depends on
 how fast the PC is; a test that loses a level asks for a short time and waits until it is lost."""
 
+import gc
 import os
 import signal
+import subprocess
 import sys
 import threading
 
@@ -138,6 +140,39 @@ def test_misuse_is_refused(rig):
     with pytest.raises(ww.WireWeaverError, match="disarmed"):
         with armed:
             pass
+    assert ended(rig.motor) == ("Closed", "bench")
+
+
+def test_the_arming_keeps_its_connection(arming_server):
+    def start():
+        return ww.connect(local_socket=arming_server.socket, timeout=20.0).motor.arm("bench")
+
+    armed = start()
+    gc.collect()
+    armed.ping()
+    armed.disarm()
+
+
+def test_a_trait_the_bundle_only_names_is_armed(arming_server, tmp_path):
+    """With no snapshot of `ww_arming` to be had, the client knows the trait by its name only."""
+    script = """
+import sys, wire_weaver as ww
+dev = ww.connect(local_socket=sys.argv[1], timeout=20.0)
+assert "state" not in dir(dev.motor.arming), "the trait was found after all: this test proves nothing"
+with dev.motor.arm("bench") as armed:
+    armed.ping()
+"""
+    nothing = {name: str(tmp_path) for name in ("HOME", "CARGO_HOME", "WIRE_WEAVER_HOME")}
+    env = os.environ | nothing | {"WW_OFFLINE": "1"}
+    subprocess.run([sys.executable, "-c", script, str(arming_server.socket)], cwd=tmp_path, env=env, check=True)
+
+
+def test_a_second_block_on_an_arming_is_refused(rig):
+    with rig.motor.arm("bench") as armed:
+        with pytest.raises(ww.WireWeaverError, match="block already"):
+            with armed:
+                pass
+        armed.ping()
     assert ended(rig.motor) == ("Closed", "bench")
 
 

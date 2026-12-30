@@ -2,14 +2,14 @@
 //! [Arming](wire_weaver_client::ww_arming::Arming).
 
 use crate::locked::Locked;
-use crate::{ArmingLost, Conn, WireWeaverError, client_err, ended};
+use crate::{ArmingLost, Conn, WireWeaverError, client_err};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::PyTuple;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use wire_weaver_client::ww_arming::{End, Ended};
-use wire_weaver_client::ww_client_server::PathKind;
-use wire_weaver_client::ww_self::{ApiItemKindOwned, ApiItemOwned};
+use wire_weaver_client::ww_client_server::ErrorKindOwned;
 use wire_weaver_client::ww_si::Millis;
 use wire_weaver_client::{ArmingLoss, DynResource, Error};
 
@@ -44,22 +44,6 @@ fn ended_name(why: Ended) -> &'static str {
     }
 }
 
-/// The item of `res`, a level, that mounts `ww_arming::Arming`, unless the device leaves it out.
-fn mount(res: &DynResource) -> Option<&ApiItemOwned> {
-    let is_arming = |item: &&ApiItemOwned| {
-        matches!(item.kind, ApiItemKindOwned::Trait { .. })
-            && item.get_as_level(res.bundle()).is_ok_and(|level| {
-                level.trait_name == "Arming"
-                    && level
-                        .crate_name(res.bundle())
-                        .is_ok_and(|name| name == "ww_arming")
-            })
-    };
-    let item = res.children().iter().find(is_arming)?;
-    let is_omitted = res.child(&item.ident).is_ok_and(|child| child.is_omitted());
-    (!is_omitted).then_some(item)
-}
-
 /// A level for people, the API's root by name.
 fn name(res: &DynResource) -> &str {
     match res.path() {
@@ -71,18 +55,24 @@ fn name(res: &DynResource) -> &str {
 /// Refuses a hold on a level that the device arms instead. Where the level mounts the trait, the device is asked: a
 /// firmware that still serves holds there goes on serving them.
 pub(crate) fn refuse_hold(py: Python<'_>, res: &DynResource, conn: &Conn) -> PyResult<()> {
-    if mount(res).is_none() {
+    if res.arming().is_none() {
         return Ok(());
     }
+    let armed = || {
+        WireWeaverError::new_err(format!(
+            "'{}' is armed through the trait Arming, it takes no hold: use arm(who)",
+            name(res)
+        ))
+    };
     let cmd = conn.client.cmd();
     let described = res.prepare_hold(cmd, "").map_err(client_err)?.describe();
     match py.detach(|| described.blocking_send()) {
         Ok(description) if description.terms.is_some() => Ok(()),
-        Err(e) if matches!(e, Error::Timeout) || ended::is_link_gone(&e) => Err(client_err(e)),
-        _ => Err(WireWeaverError::new_err(format!(
-            "'{}' is armed through the trait Arming, it takes no hold: use arm(who)",
-            name(res)
-        ))),
+        Ok(_) => Err(armed()),
+        Err(Error::RemoteError(e)) if matches!(e.kind, ErrorKindOwned::OperationNotSupported) => {
+            Err(armed())
+        }
+        Err(e) => Err(client_err(e)),
     }
 }
 
@@ -119,6 +109,10 @@ pub struct Armed {
     level: String,
     who: String,
     armed: Mutex<Option<Arc<wire_weaver_client::Armed>>>,
+    /// A `with` block is open
+    entered: AtomicBool,
+    /// Keeps the link for as long as this lives; after `armed`, whose drop still has to send over it
+    _conn: Arc<Conn>,
 }
 
 impl Armed {
@@ -126,12 +120,12 @@ impl Armed {
     pub(crate) fn arm(
         py: Python<'_>,
         res: &DynResource,
-        conn: &Conn,
+        conn: &Arc<Conn>,
         who: &str,
         time: Option<f64>,
         auto_ping: bool,
     ) -> PyResult<Self> {
-        let Some(mount) = mount(res) else {
+        if res.arming().is_none() {
             let held = res
                 .item()
                 .and_then(|item| item.lifecycle(res.bundle()))
@@ -145,10 +139,9 @@ impl Armed {
                 "'{}' can't be armed, the device serves no ww_arming::Arming there{hint}",
                 name(res)
             )));
-        };
+        }
         let time = time.map(millis).transpose()?;
-        let path = PathKind::absolute(res.index_chain());
-        let mut prepared = conn.client.cmd().prepare_arm(path, mount.id, who);
+        let mut prepared = res.prepare_arm(conn.client.cmd(), who).map_err(client_err)?;
         if let Some(time) = time {
             prepared = prepared.time(time);
         }
@@ -160,6 +153,8 @@ impl Armed {
             level: name(res).to_owned(),
             who: who.to_owned(),
             armed: Mutex::new(Some(Arc::new(armed))),
+            entered: AtomicBool::new(false),
+            _conn: conn.clone(),
         })
     }
 
@@ -237,7 +232,14 @@ impl Armed {
     }
 
     fn __enter__(slf: Py<Self>, py: Python<'_>) -> PyResult<Py<Self>> {
-        slf.get().get(py)?;
+        let this = slf.get();
+        this.get(py)?;
+        if this.entered.swap(true, Ordering::Relaxed) {
+            return Err(WireWeaverError::new_err(format!(
+                "'{}' is armed in a `with` block already",
+                this.level
+            )));
+        }
         Ok(slf)
     }
 

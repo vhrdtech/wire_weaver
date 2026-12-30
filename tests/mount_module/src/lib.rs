@@ -3,6 +3,7 @@
 //! into the test (the hub of `mount_backend_api`, a second TV) and one that misbehaves.
 
 pub mod modules;
+pub mod rig;
 pub mod tv;
 
 #[cfg(test)]

@@ -101,7 +101,24 @@ about the slot:
 
 Requests go by path, with arguments and values as their bytes, because no Rust type of the mounted API is known when
 the parent is compiled. A path starts at the mounted API's root. The helpers `call`, `read`, `write`, `open`,
-`resume`, `sink`, and `observe` wrap `request`. On the [[client]], the view reaches the device's own slot through the client's mount view, so this asks
+`resume`, `sink`, and `observe` wrap `request`.
+
+A path means something only in the API it was read from, so a view has to know that API before it sends a request.
+`api(cx)` names the API whose model it hands out, and `for_api(&hash)` names one the program knows already. Without
+either, or once another API is mounted, a request fails with `ErrorKind::Unavailable` and the cause
+`slot::MountChanged`, and nothing runs. Call `api(cx)` again and take the paths from the new model. A program that
+keeps paths longer than the view keeps `api_hash_named()` beside them, for `for_api_hash` of the next view. One that
+mounted the backend itself can ask that for the hash:
+
+```rust
+--8<-- "tests/mounts/src/forwarder/tests/local_trait.rs:slot_named"
+```
+
+An API without a hash serves a view that names none. A device that doesn't tell the hash of its API has none, and so
+has a backend that serves while its presence is `Absent` or has an empty hash. Nothing protects a caller there: the
+paths of one such API reach the next one.
+
+On the [[client]], the view reaches the device's own slot through the client's mount view, so this asks
 the hub that the TV process mounts:
 
 ```rust
@@ -129,7 +146,7 @@ every item with the `edit` effect, so the hub's `add` is denied before it reache
 --8<-- "tests/mounts/src/forwarder/tests/local_trait.rs:slot_fill"
 ```
 
-The program mounts a backend whenever it has one, and the view follows:
+The program mounts a backend whenever it has one. The view's presence follows, and its requests go to the API it names:
 
 ```rust
 --8<-- "tests/mounts/src/forwarder/tests/local_trait.rs:slot_mount"
@@ -168,7 +185,19 @@ and encodes the answer as the wire carries it:
 | an array's id, `PathOp::Read` | its valid indices |
 | a `keyed!` companion | `index_of`, `key`, and `keys` by their ids under the companion |
 | a level's own path, `PathOp::Observe` | the values of its properties as they change, as `PathAnswer::Observed` |
-| a mount slot | its presence at `[slot, 0]`; a request at `[slot, 1, ..]` goes to the slot's view |
+| a mount slot | its presence at `[slot, 0]`; a request at `[slot, 1, ..]`, with `PathOp::in_mount`, goes to the slot's view |
+
+A path into a mount slot has ids of two APIs, and only the caller knows which API it read the second part from.
+`PathOp::in_mount` names it by the hash that `SlotView::api_hash_named` or the slot's presence gives. The slot
+refuses the request without that name, unless the parent's trait names the API itself with `for_api`:
+
+```rust
+--8<-- "tests/mounts/src/forwarder/tests/local_trait.rs:in_mount"
+```
+
+A path through a slot in a slot takes a name for each, the innermost first: `op.in_mount(&inner).in_mount(&outer)`. A
+`Commander` takes one for each slot inside its device. It learns the slot's API for each such request, so a
+program with many of them uses a mount view of the slot.
 
 Wrap an `Authorized` implementor to have its hook asked, with the same paths and items as for the typed calls.
 `with_api` gives the wrapper the API's model, which `ByPath::api` answers. A sink's item that doesn't decode ends the

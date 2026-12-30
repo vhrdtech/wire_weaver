@@ -5,6 +5,9 @@
 //! [Place::Absolute](crate::authorize::Place::Absolute) has them. The bytes are shrink_wrap's: a method's arguments
 //! as the struct of its arguments, its answer as its return type (a `Result` included), a property's value as its
 //! type, a sink's item as its type (a byte slice's item as the bytes themselves).
+//!
+//! A path that goes into a mount slot has ids of two APIs. [PathOp::in_mount] names the one mounted there, so that the
+//! slot refuses the request once it has another (SRV-129).
 
 use std::boxed::Box;
 use std::format;
@@ -17,6 +20,7 @@ use ww_self::{
     ApiBundleOwned, ApiItemKindOwned, ApiItemOwned, ApiLevelOwned, Multiplicity, PropertyAccess,
     TypeOwned, ValueOwned,
 };
+use ww_version::ApiHashOwned;
 
 use crate::CallContext;
 use crate::authorize::{Access, PayloadKind};
@@ -46,6 +50,14 @@ pub enum PathOp {
     /// Observes properties of the trait level at the path (the root: an empty path), which [observable] lists:
     /// answers [PathAnswer::Observed] (CLT-111).
     Observe(Vec<ObserveProperty>),
+    /// Does `op` in a mount slot the path goes into, which refuses it unless the API with the hash `api` is mounted
+    /// there (SRV-129). [PathOp::in_mount] makes it.
+    InMount {
+        /// Hash, without docs, of the API that the path below the slot was read from. An empty one names none.
+        api: ApiHashOwned,
+        /// What is done there: another layer for a slot further in.
+        op: Box<PathOp>,
+    },
 }
 
 impl core::fmt::Debug for PathOp {
@@ -58,23 +70,61 @@ impl core::fmt::Debug for PathOp {
             PathOp::Resume(cursor) => f.debug_tuple("Resume").field(cursor).finish(),
             PathOp::Sink(_) => f.debug_tuple("Sink").finish_non_exhaustive(),
             PathOp::Observe(properties) => f.debug_tuple("Observe").field(properties).finish(),
+            PathOp::InMount { api, op } => f
+                .debug_struct("InMount")
+                .field("api", api)
+                .field("op", op)
+                .finish(),
         }
     }
 }
 
 impl PathOp {
+    /// The same for a path into a mount slot, built for the API with this hash there: the one
+    /// [SlotView::api_hash_named](crate::slot::SlotView::api_hash_named) gives, or `no_docs` of a slot's presence. The
+    /// slot answers [MountChanged](crate::slot::MountChanged) while another API is mounted, and nothing runs.
+    ///
+    /// A path through several slots takes one layer for each, the innermost slot's first:
+    /// `op.in_mount(&inner).in_mount(&outer)`.
+    #[must_use]
+    pub fn in_mount(self, api: &ApiHashOwned) -> PathOp {
+        PathOp::InMount {
+            api: api.clone(),
+            op: Box::new(self),
+        }
+    }
+
+    /// What it does in the innermost slot, and the layers around that, the outermost slot's first.
+    pub(crate) fn without_mounts(self) -> (PathOp, Vec<ApiHashOwned>) {
+        let mut layers = Vec::new();
+        let mut op = self;
+        while let PathOp::InMount { api, op: inside } = op {
+            layers.push(api);
+            op = *inside;
+        }
+        (op, layers)
+    }
+
+    /// Puts the layers of [Self::without_mounts] around it again.
+    pub(crate) fn with_mounts(self, layers: &[ApiHashOwned]) -> PathOp {
+        layers.iter().rev().fold(self, |op, api| op.in_mount(api))
+    }
+
     /// The bytes it carries and what they are, as an authorization hook sees them: empty arguments for a resume, none
-    /// for a read or an observe, and none for a sink's open, whose items are asked one by one.
+    /// for a read or an observe, and none for a sink's open, whose items are asked one by one. In a mount slot those of
+    /// what is done there.
     pub fn payload(&self) -> Option<(PayloadKind, &[u8])> {
         match self {
             PathOp::Call(args) | PathOp::Open(args) => Some((PayloadKind::Args, args)),
             PathOp::Resume(_) => Some((PayloadKind::Args, &[])),
             PathOp::Write(value) => Some((PayloadKind::Value, value)),
             PathOp::Read | PathOp::Sink(_) | PathOp::Observe(_) => None,
+            PathOp::InMount { op, .. } => op.payload(),
         }
     }
 
-    /// Whether it reads the property at the path, or an array's valid indices.
+    /// Whether it reads the property at the path, or an array's valid indices. A read in a mount slot is none of the
+    /// API the path starts in, so it doesn't count.
     pub fn is_read(&self) -> bool {
         matches!(self, PathOp::Read)
     }
@@ -88,6 +138,7 @@ impl PathOp {
             // a sink's open, as a server asks it; each item is then asked as a write
             PathOp::Open(_) | PathOp::Resume(_) | PathOp::Sink(_) => Access::Stream,
             PathOp::Observe(_) => Access::Observe,
+            PathOp::InMount { op, .. } => op.access(),
         }
     }
 }
@@ -327,6 +378,7 @@ pub fn not_done(op: &PathOp, path: &[u32]) -> Error {
         PathOp::Resume(_) => "resumed",
         PathOp::Sink(_) => "written as a sink",
         PathOp::Observe(_) => "a level to observe",
+        PathOp::InMount { .. } => "in a mount slot",
     };
     Error::unimplemented(format!("the item at the path {path:?} isn't {what}"))
 }

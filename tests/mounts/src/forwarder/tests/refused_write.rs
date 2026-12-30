@@ -8,6 +8,10 @@ use serve_trait::levels::{LIMIT_MAX, LocalPlant, server as plant};
 use serve_trait_levels_api::{Level, PlantError};
 use wire_weaver::by_path::{ByPath, PathOp, Written, write_error};
 use wire_weaver::slot::{MountBackend, MountCell};
+use wire_weaver::ww_version::ApiHashOwned;
+
+/// A request, told which API it is for.
+type Named = fn(PathOp, &ApiHashOwned) -> PathOp;
 
 /// The plant's `unit[1].limit`.
 fn limit(api: &ApiBundleOwned) -> Vec<u32> {
@@ -70,15 +74,24 @@ async fn a_mount_view_answers_a_refused_write() {
     let api = mounted.api().expect("the plant's model");
     let limit = &limit(&api);
     assert!(write_error(&api, limit).is_some());
+    let plant = &mounted.api_hash().expect("the plant's hash");
 
     let cell = Arc::new(MountCell::new());
     let mounted: Arc<dyn MountBackend> = Arc::new(mounted);
     cell.mount(mounted.clone());
     let local = TvByPath::new(LocalTvImpl { hub: cell });
     let below = &[HUB_API.as_slice(), limit].concat();
-    let slots: [(&dyn ByPath, &[u32]); 2] = [(&*mounted, limit), (&local, below)];
-    for (slot, at) in slots {
-        let write = |level: Level| PathOp::Write(level.to_ww_bytes_owned().unwrap());
+    // the local TV is told which API the path below its slot is of
+    let as_it_is: Named = |op, _| op;
+    let slots: [(&dyn ByPath, &[u32], Named); 2] = [
+        (&*mounted, limit, as_it_is),
+        (&local, below, PathOp::in_mount),
+    ];
+    for (slot, at, named) in slots {
+        let write = |level: Level| {
+            let write = PathOp::Write(level.to_ww_bytes_owned().unwrap());
+            named(write, plant)
+        };
         let done = slot.request(cx, at, write(LIMIT_MAX)).await.unwrap();
         assert_eq!(done.into_written().unwrap(), Written::Done);
         let over = write(Level(LIMIT_MAX.0 + 1));
@@ -98,8 +111,9 @@ async fn a_mount_view_answers_a_refused_write() {
     // the plant is gone: an `Err`, neither done nor refused
     served.abort();
     tv.hub_up(false).await;
-    for (slot, at) in slots {
+    for (slot, at, named) in slots {
         let write = PathOp::Write(LIMIT_MAX.to_ww_bytes_owned().unwrap());
+        let write = named(write, plant);
         let gone = soon("the answer", slot.request(cx, at, write)).await;
         assert!(gone.is_err(), "{gone:?}");
     }

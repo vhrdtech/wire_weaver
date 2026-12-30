@@ -9,7 +9,7 @@ use wire_weaver::authorize::{Access, Authorized};
 use wire_weaver::by_path::{ByPath, PathOp, observable};
 use wire_weaver::call::{self, ErrorKind, ItemStream};
 use wire_weaver::observe::{ObserveEnd, ObserveMode as ByPathMode, ObserveProperty, Observed};
-use wire_weaver::slot::{MountBackend, MountCell};
+use wire_weaver::slot::{MountBackend, MountCell, MountChanged};
 use wire_weaver::ww_api::mount::MountPresenceOwned;
 
 fn lamp_on() -> Vec<ObserveProperty> {
@@ -22,8 +22,17 @@ fn lamp_on() -> Vec<ObserveProperty> {
 }
 
 async fn observe(slot: &dyn ByPath, path: &[u32]) -> Result<ItemStream<Observed>, call::Error> {
+    observe_as(slot, path, PathOp::Observe(lamp_on())).await
+}
+
+/// `op`, an observe of the lamp with the APIs of the slots on the way.
+async fn observe_as(
+    slot: &dyn ByPath,
+    path: &[u32],
+    op: PathOp,
+) -> Result<ItemStream<Observed>, call::Error> {
     let cx = CallContext::default();
-    let answer = slot.request(&cx, path, PathOp::Observe(lamp_on())).await?;
+    let answer = slot.request(&cx, path, op).await?;
     let observation = answer.into_observation()?;
     assert_eq!(observation.granted.len(), 1, "{observation:?}");
     assert_eq!(observation.granted[0].index, ON);
@@ -152,7 +161,12 @@ async fn a_forwarding_slot_observes_by_path() {
     let by_path = TvByPath::new(&local);
     let lamp = [HUB_API.as_slice(), &[LAMP]].concat();
 
-    let mut updates = observe(&by_path, &lamp).await.expect("observed");
+    let hub_api = mounted.api_hash().expect("the hub's hash");
+    let of_lamp = || PathOp::Observe(lamp_on()).in_mount(&hub_api);
+
+    let mut updates = observe_as(&by_path, &lamp, of_lamp())
+        .await
+        .expect("observed");
     assert_eq!(*asked.lock().unwrap(), asks_of_an_observe());
     lamp_is(&mut updates, false).await;
     toggle(&*mounted).await;
@@ -160,13 +174,67 @@ async fn a_forwarding_slot_observes_by_path() {
 
     *refuse.lock().unwrap() = true;
     asked.lock().unwrap().clear();
-    let denied = observe(&by_path, &lamp).await.err().expect("refused");
+    let denied = observe_as(&by_path, &lamp, of_lamp()).await;
+    let denied = denied.err().expect("refused");
     assert_eq!(denied.kind(), ErrorKind::Denied);
     assert_eq!(*asked.lock().unwrap(), asks_of_an_observe());
     let cx = CallContext::default();
     let view = LocalTv::hub(&local, &cx).await.expect("the slot's view");
+    let view = view.for_api_hash(hub_api.clone());
     let denied = view.observe(&cx, &[LAMP], lamp_on()).await.unwrap_err();
     assert_eq!(denied.kind(), ErrorKind::Denied);
+
+    hub.stop().await;
+    ends(&mut updates).await;
+    std::fs::remove_dir_all(socket.parent().unwrap()).unwrap();
+}
+
+/// The slot of a local TV holds a connection to the TV process, whose own slot holds the hub: a path through both names
+/// the API of each. The connection opens a view of the process's slot for the inner one.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_path_into_a_slot_of_a_device_names_both_apis() {
+    let socket = socket_path("observe-nested");
+    let hub = HubProcess::start(&socket);
+    let tv = TvProcess::start("mounts/forwarder/observe-nested");
+    tv.mount_hub(&socket);
+    tv.hub_up(true).await;
+    let client = client(&tv).await;
+    let mounted = client.hub().unwrap().view().await.expect("the view");
+    let connection: Arc<dyn MountBackend> = Arc::new(client.cmd.clone());
+    let hub_api = mounted.api_hash().expect("the hub's hash");
+    let tv_api = connection.api_hash().expect("the TV's hash");
+    let cell = Arc::new(MountCell::new());
+    cell.mount(connection);
+    let by_path = TvByPath::new(LocalTvImpl { hub: cell });
+    let cx = CallContext::default();
+    let at = |rest: &[u32]| [HUB_API.as_slice(), &HUB_API, rest].concat();
+    let named = |op: PathOp| op.in_mount(&hub_api).in_mount(&tv_api);
+
+    let of_lamp = named(PathOp::Observe(lamp_on()));
+    let mut updates = observe_as(&by_path, &at(&[LAMP]), of_lamp)
+        .await
+        .expect("observed");
+    lamp_is(&mut updates, false).await;
+    let toggle = at(&[LAMP, TOGGLE]);
+    let call = || PathOp::Call(vec![]);
+    by_path
+        .request(&cx, &toggle, named(call()))
+        .await
+        .expect("toggled");
+    lamp_is(&mut updates, true).await;
+
+    // the inner slot has the hub, not the API named: the lamp stays on
+    let wrong = call().in_mount(&tv_api).in_mount(&tv_api);
+    let refused = by_path.request(&cx, &toggle, wrong).await.unwrap_err();
+    let changed = MountChanged::new(Some(tv_api.clone()), Some(hub_api.clone()));
+    assert_eq!(MountChanged::of(&refused), Some(&changed));
+    let on = named(PathOp::Read);
+    let on = by_path.request(&cx, &at(&[LAMP, ON]), on).await.unwrap();
+    assert!(bool::from_ww_bytes(&on.into_bytes().unwrap()).unwrap());
+    // a layer for a slot at an item of the TV itself
+    let mute = [HUB_API.as_slice(), &[MUTE]].concat();
+    let none = by_path.request(&cx, &mute, named(call())).await;
+    assert_eq!(none.unwrap_err().kind(), ErrorKind::Unimplemented);
 
     hub.stop().await;
     ends(&mut updates).await;

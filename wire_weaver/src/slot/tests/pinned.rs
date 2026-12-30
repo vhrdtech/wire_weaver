@@ -12,6 +12,8 @@ struct Module {
     hash: ApiHashPairOwned,
     model: Option<Arc<ApiBundleOwned>>,
     served: Mutex<Vec<Vec<u32>>>,
+    /// The layers for slots further in that the last request came with.
+    layers: Mutex<Vec<ApiHashOwned>>,
 }
 
 impl Module {
@@ -36,6 +38,7 @@ impl Module {
             },
             model,
             served: Mutex::default(),
+            layers: Mutex::default(),
         }
     }
 
@@ -80,9 +83,14 @@ impl ByPath for Module {
         &'a self,
         _cx: &'a CallContext,
         path: &'a [u32],
-        _op: PathOp,
+        op: PathOp,
     ) -> BoxFuture<'a, Result<PathAnswer, Error>> {
         Box::pin(async move {
+            let (op, layers) = op.without_mounts();
+            if let PathOp::Sink(mut items) = op {
+                while next_item(&mut items).await.is_some() {}
+            }
+            *self.layers.lock().expect("not poisoned") = layers;
             let mut served = self.served.lock().expect("not poisoned");
             served.push(path.to_vec());
             Ok(PathAnswer::Bytes(Vec::new()))
@@ -207,20 +215,74 @@ fn an_api_without_a_hash_serves_a_view_that_asked_for_it() {
     assert_eq!(unnamed.served(), 1);
 }
 
+/// Nobody said which API the paths are of: nothing runs, and the hook isn't asked.
 #[test]
-fn a_view_that_named_no_api_follows_the_slot() {
-    let (old, new) = (Module::new(1), Module::new(2));
+fn a_view_that_named_no_api_is_refused() {
+    let hook = from_fn(|_: &CallContext, _: &Resource<'_>| -> Result<(), Denied> {
+        panic!("nothing is to be decided")
+    });
+    let module = Module::new(1);
     let cell = Arc::new(MountCell::new());
     let view = SlotView::new(cell.clone());
-    cell.mount(old.clone());
-    write(&view).expect("whatever is mounted");
-    cell.mount(new.clone());
-    write(&view).expect("whatever is mounted");
-    assert_eq!((old.served(), new.served()), (1, 1));
+    let empty = write(&view).expect_err("nothing is mounted");
+    assert_eq!(MountChanged::of(&empty), None);
+    cell.mount(module.clone());
+    for view in [view.clone(), view.clone().__gated(&hook, Vec::new())] {
+        assert_eq!(view.api_hash_named(), None);
+        for op in every_op() {
+            let changed = refused(run(view.request(&CallContext::local(), &[0], op)));
+            assert_eq!(changed, MountChanged::new(None, module.api_hash()));
+            let text = changed.to_string();
+            assert!(text.contains("SlotView::api") && text.contains("SlotView::for_api"));
+        }
+    }
+    assert_eq!(module.served(), 0);
 
-    // the same view for the first module's API
-    refused(write(&view.for_api(&old.hash)));
-    assert_eq!(new.served(), 1);
+    let view = view.for_api(&module.hash);
+    assert_eq!(view.api_hash_named(), module.api_hash());
+    write(&view).expect("the API it named");
+    assert_eq!(module.served(), 1);
+}
+
+/// Of a request into a slot of the mounted API the hook is asked what is done there: each item of a sink, each
+/// property observed. The module gets the layers as they were.
+#[test]
+fn a_hook_is_asked_what_is_done_further_in() {
+    let asked = Mutex::new(Vec::new());
+    let hook = from_fn(|_: &CallContext, resource: &Resource<'_>| {
+        asked.lock().expect("not poisoned").push(resource.access);
+        Ok::<(), Denied>(())
+    });
+    let module = Module::new(1);
+    let (_cell, view) = learned(&module);
+    let view = view.__gated(&hook, Vec::new());
+    let [outer, inner] = [2, 3].map(|api| ApiHashOwned { hash: vec![api; 8] });
+    let items = Items(vec![vec![1], vec![2]].into_iter());
+    let property = ObserveProperty {
+        index: 4,
+        mode: crate::observe::ObserveMode::OnChange {
+            min: exact_units::Micros::new(0),
+        },
+    };
+    let cases = [
+        (
+            PathOp::Sink(Box::pin(items)),
+            vec![Access::Stream, Access::Write, Access::Write],
+        ),
+        (
+            PathOp::Observe(vec![property]),
+            vec![Access::Observe, Access::Read],
+        ),
+        (PathOp::Write(vec![1]), vec![Access::Write]),
+    ];
+    for (op, expected) in cases {
+        let op = op.in_mount(&inner).in_mount(&outer);
+        run(view.request(&CallContext::local(), &[0], op)).expect("allowed");
+        let asked = core::mem::take(&mut *asked.lock().expect("not poisoned"));
+        assert_eq!(asked, expected);
+        let layers = module.layers.lock().expect("not poisoned").clone();
+        assert_eq!(layers, [outer.clone(), inner.clone()]);
+    }
 }
 
 #[test]
@@ -253,8 +315,7 @@ fn a_changed_api_is_refused_before_the_hook() {
     assert_eq!(new.served(), 0);
 }
 
-/// The hook allows what it was asked about: a module mounted while it decides serves nothing of it, also for a view
-/// that named no API.
+/// The hook allows what it was asked about: a module mounted while it decides serves nothing of it.
 #[test]
 fn an_api_mounted_while_the_hook_decides_serves_nothing() {
     for op in every_op() {
@@ -265,7 +326,8 @@ fn an_api_mounted_while_the_hook_decides_serves_nothing() {
             cell.mount(new.clone());
             Ok::<(), Denied>(())
         });
-        let view = SlotView::new(cell.clone()).__gated(&hook, Vec::new());
+        let view = SlotView::new(cell.clone()).for_api(&old.hash);
+        let view = view.__gated(&hook, Vec::new());
         refused(run(view.request(&CallContext::local(), &[0], op)));
         assert_eq!((old.served(), new.served()), (0, 0));
     }

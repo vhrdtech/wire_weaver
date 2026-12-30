@@ -2,7 +2,8 @@
 //! ([MountView]) are [MountBackend]s, so a local implementation fills its slot with a device or with what a device
 //! mounts. Requests by path go out as raw calls, reads, writes, stream opens and sinks of the Commander. One built
 //! for an API ([MountBackend::request_for]) is compared with the API the connection or the view learned last, and
-//! refused as [MountChanged] when it is another one (SRV-129), as is one that the device's slot refuses.
+//! refused as [MountChanged] when it is another one (SRV-129), as is one that the device's slot refuses. One for a slot
+//! inside the device ([PathOp::InMount]) goes through a view of that slot, made for the request.
 
 use crate::client::dyn_positioned::EntryBytes;
 use crate::client::keyed::as_ref;
@@ -17,10 +18,12 @@ use futures_lite::StreamExt;
 use std::sync::Arc;
 use tokio::sync::watch;
 use wire_weaver::CallContext;
+use wire_weaver::authorize::walk;
 use wire_weaver::by_path::{
     ByPath, PathAnswer, PathOp, encode, item_at, refused_write, write_error,
 };
 use wire_weaver::call::{self, BoxFuture, ItemSource, ItemStream, next_item};
+use wire_weaver::observe::Observation;
 use wire_weaver::prelude::UNib32;
 use wire_weaver::shrink_wrap::BufReader;
 use wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned;
@@ -236,12 +239,7 @@ async fn request(
     path: &[u32],
     op: PathOp,
 ) -> Result<PathAnswer, call::Error> {
-    let kind = PathKindOwned::Absolute {
-        path: path
-            .iter()
-            .map(|&id| ResourceIndex::new(UNib32(id)))
-            .collect(),
-    };
+    let kind = absolute(path);
     let at = as_ref(&kind);
     Ok(match op {
         PathOp::Call(args) => {
@@ -326,7 +324,71 @@ async fn request(
         PathOp::Observe(properties) => {
             PathAnswer::Observed(observe_path::observe(cmd, cx, path, properties).await?)
         }
+        PathOp::InMount { api, op } => in_slot(cmd, cx, path, &api, *op).await?,
     })
+}
+
+fn absolute(path: &[u32]) -> PathKindOwned {
+    PathKindOwned::Absolute {
+        path: path
+            .iter()
+            .map(|&id| ResourceIndex::new(UNib32(id)))
+            .collect(),
+    }
+}
+
+/// `op` in the first mount slot that `path` goes into, built for the API with the hash `built_for` there. A view of the
+/// slot learns what is mounted, compares it and names it to the device; streams and observations keep the view, which
+/// resumes them.
+async fn in_slot(
+    cmd: &Commander,
+    cx: &CallContext,
+    path: &[u32],
+    built_for: &ApiHashOwned,
+    op: PathOp,
+) -> Result<PathAnswer, call::Error> {
+    let Some(api) = cmd.api() else {
+        return Err(call::Error::unimplemented(
+            "the device's API isn't known, and it tells where the path goes into a mount slot",
+        ));
+    };
+    // the length of the path to the slot's `api`, whose id is the last
+    let Some(below) = walk(&api, path, None).mount_at else {
+        return Err(call::Error::unimplemented(format!(
+            "the path {path:?} goes into no mount slot, and the request names the API of one"
+        )));
+    };
+    let slot = absolute(&path[..below - 1]);
+    let view = cmd.mount_slot(as_ref(&slot))?.view().await?;
+    let named = Some(built_for).filter(|hash| !hash.hash.is_empty());
+    let answer = view.request_for(cx, named, &path[below..], op).await?;
+    Ok(match answer {
+        PathAnswer::Bytes(bytes) => PathAnswer::Bytes(bytes),
+        PathAnswer::Stream { opened, items } => PathAnswer::Stream {
+            opened,
+            items: keeping(items, view),
+        },
+        PathAnswer::Positioned { opened, items } => PathAnswer::Positioned {
+            opened,
+            items: keeping(items, view),
+        },
+        PathAnswer::Observed(observation) => PathAnswer::Observed(Observation {
+            updates: keeping(observation.updates, view),
+            granted: observation.granted,
+            refused: observation.refused,
+        }),
+    })
+}
+
+/// `items`, with `view` following its slot for as long as they are read.
+fn keeping<T: Send + 'static>(items: ItemStream<T>, view: MountView) -> ItemStream<T> {
+    Box::pin(futures_lite::stream::unfold(
+        (items, view),
+        |(mut items, view)| async move {
+            let item = items.next().await?;
+            Some((item, (items, view)))
+        },
+    ))
 }
 
 /// The bytes a write answers with, as a local implementation's: the `Result<(), E>` of a property with an error type,

@@ -9,7 +9,7 @@
 //!
 //! A path means something only in the API it was read from. A view therefore remembers the API it handed out last
 //! ([SlotView::api]), and the backend refuses its requests with [MountChanged] once another API is mounted
-//! (SRV-129).
+//! (SRV-129). A view that names no API is refused too, unless the mounted API has no hash.
 
 use core::pin::Pin;
 use core::task::{Context, Poll};
@@ -40,7 +40,7 @@ use crate::stream::{Cursor, Positioned};
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct MountChanged {
-    /// Hash, without docs, of the API the request was built for; `None` when the caller didn't say.
+    /// Hash, without docs, of the API the request was built for; `None` when the caller named none.
     pub built_for: Option<ApiHashOwned>,
     /// Hash, without docs, of the API mounted now; `None` when it isn't known.
     pub now: Option<ApiHashOwned>,
@@ -60,12 +60,18 @@ impl MountChanged {
 
 impl fmt::Display for MountChanged {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if let (None, Some(now)) = (&self.built_for, &self.now) {
+            return write!(
+                f,
+                "the request names no API, and the slot has one ({now}): nothing ran; call `SlotView::api` or \
+                 `SlotView::for_api` before `request`, or name the API of a path into a slot with `PathOp::in_mount`"
+            );
+        }
         f.write_str("the request was built for another API than the one mounted in the slot now")?;
         match (&self.built_for, &self.now) {
             (Some(built_for), Some(now)) => write!(f, " ({built_for}, now {now})")?,
             (Some(built_for), None) => write!(f, " ({built_for})")?,
-            (None, Some(now)) => write!(f, " (now {now})")?,
-            (None, None) => {}
+            (None, _) => {}
         }
         f.write_str(": nothing ran")
     }
@@ -311,8 +317,12 @@ impl Gate<'_> {
 ///
 /// From its first [Self::api] on, the view's requests are for the API that call found mounted. Once another API is
 /// mounted, they answer [MountChanged] and nothing runs, until [Self::api] is called again. The same API mounted
-/// again serves them. [Self::for_api] names the API of a program that has its model already. A view that did neither
-/// sends its requests to whatever is mounted.
+/// again serves them. [Self::for_api] names the API of a program that has its model already, or kept
+/// [Self::api_hash_named] beside its paths. Requests of a view that did neither answer [MountChanged] as well.
+///
+/// Only an API without a hash serves a view that names none, and nothing protects the caller there: the next API
+/// without a hash gets the paths of the one before. It is that of a device that tells no hash of its API, and of a
+/// [MountBackend] whose presence is `Absent` or has an empty hash while it serves. A generated API always has a hash.
 ///
 /// A clone starts with the API of its original and then goes its own way: give each task that keeps paths a clone,
 /// or one task's [Self::api] vouches for the old paths of another.
@@ -364,10 +374,26 @@ impl<'a> SlotView<'a> {
     /// names it: they answer [MountChanged] while another API is mounted (SRV-129). An empty hash names none.
     #[must_use]
     pub fn for_api(self, hash: &ApiHashPairOwned) -> Self {
+        self.for_api_hash(hash.no_docs.clone())
+    }
+
+    /// [Self::for_api] with the hash without docs alone, as [Self::api_hash_named] gives it.
+    #[must_use]
+    pub fn for_api_hash(self, hash: ApiHashOwned) -> Self {
+        let named = Some(hash).filter(|hash| !hash.hash.is_empty());
         SlotView {
-            built_for: Mutex::new(known_hash(hash.clone())),
+            built_for: Mutex::new(named),
             ..self
         }
+    }
+
+    /// Hash, without docs, of the API the view's requests are for: the one [Self::api] handed out last, or that
+    /// [Self::for_api] named. `None` before either, and for an API without a hash.
+    ///
+    /// Keep it beside the model and the paths read from it: [Self::for_api_hash] of a later view, and
+    /// [PathOp::in_mount] of a request by path through the slot's parent, take it.
+    pub fn api_hash_named(&self) -> Option<ApiHashOwned> {
+        self.built_for().clone()
     }
 
     fn built_for(&self) -> MutexGuard<'_, Option<ApiHashOwned>> {
@@ -515,7 +541,8 @@ impl<'a> SlotView<'a> {
     /// # Errors
     ///
     /// `Denied` by a hook, `Unavailable` while nothing is mounted, `Unavailable` with the cause [MountChanged] when
-    /// the request is for another API than the mounted one, and whatever the backend answers.
+    /// the request is for another API than the mounted one or names none ([Self::api], [Self::for_api]), and whatever
+    /// the backend answers.
     pub async fn request(
         &self,
         cx: &CallContext,
@@ -524,14 +551,11 @@ impl<'a> SlotView<'a> {
     ) -> Result<PathAnswer, Error> {
         let built_for = self.built_for().clone();
         if self.gates.is_empty() {
-            return match &built_for {
-                Some(_) => {
-                    self.backend
-                        .request_for(cx, built_for.as_ref(), path, op)
-                        .await
-                }
-                None => self.backend.request(cx, path, op).await,
-            };
+            // a view that names no API is refused by an API with a hash
+            return self
+                .backend
+                .request_for(cx, built_for.as_ref(), path, op)
+                .await;
         }
         // what serves, then its hash, then its model: the hook is asked about what serves, or nothing is served
         let serving = self.backend.serving();
@@ -541,17 +565,17 @@ impl<'a> SlotView<'a> {
         };
         let was_up = is_up(&backend.presence());
         let mounted = backend.api_hash();
-        if let (Some(built_for), Some(now)) = (&built_for, &mounted)
-            && built_for != now
-        {
-            return Err(MountChanged::new(Some(built_for.clone()), mounted).into());
+        if mounted.is_some() && mounted != built_for {
+            return Err(MountChanged::new(built_for, mounted).into());
         }
         let api = backend.api();
-        let judged = match built_for.or(mounted) {
+        let judged = match built_for {
             Some(hash) => Judged::Api(hash),
             None => Judged::Unnamed { serving, was_up },
         };
         let judged = &judged;
+        // the hook is asked about what is done, also in a slot of the mounted API
+        let (op, layers) = op.without_mounts();
         let below = Below::Request(path, api.as_deref(), op.payload());
         let mut cx = self.ask(cx, op.access(), below).await?;
         if let PathOp::Observe(properties) = &op {
@@ -564,6 +588,7 @@ impl<'a> SlotView<'a> {
             }
         }
         let PathOp::Sink(items) = op else {
+            let op = op.with_mounts(&layers);
             return self.serve(&cx, judged, path, op).await;
         };
         let api = api.as_deref();
@@ -575,7 +600,8 @@ impl<'a> SlotView<'a> {
             (item, allowed)
         };
         check_items(ask, items, |checked| {
-            self.serve(cx, judged, path, PathOp::Sink(Box::pin(checked)))
+            let op = PathOp::Sink(Box::pin(checked)).with_mounts(&layers);
+            self.serve(cx, judged, path, op)
         })
         .await
     }

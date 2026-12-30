@@ -8,6 +8,8 @@
 
 ### Breaking
 
+- Requests of a `SlotView` that names no API fail with `MountChanged`: call `api` or `for_api` first (SRV-129).
+- `PathOp::InMount` is a new variant: write `op.in_mount(&hash)` for paths into a slot, extend exhaustive matches (SRV-129).
 - `lifecycle::Level` has a new field `key`: add it where you write one by hand (SRV-118).
 - `api_id::ApiId` has a `board` field: add it where you build one by hand (SRV-112).
 - `SlotView::write` returns `Written`: a typed refusal is `Ok(Written::Refused)`, no longer an `Err` (CLT-114).
@@ -24,6 +26,7 @@
 
 ### Features
 
+- `SlotView::api_hash_named` tells the API a view's requests are for; `for_api_hash` takes it (SRV-129).
 - After `SlotView::api`, requests are for that API: another one mounted refuses them with `slot::MountChanged`, nothing runs (SRV-129).
 - `SlotView::for_api` names the API by its hash; `MountBackend::request_for` compares and serves in one step (SRV-129).
 - `MountBackend::serving` names what serves now: a request a hook allowed never runs in a module mounted meanwhile (SRV-129).

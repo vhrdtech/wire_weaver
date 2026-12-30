@@ -50,6 +50,7 @@
 
 ### Added
 
+- A `Commander` takes `PathOp::in_mount` for a slot inside its device, through a view of that slot (SRV-129).
 - Requests of a mount view name the API they were built for; after a module change they fail with `Error::MountChanged` (SRV-129).
 - A commit in a mount view fails with `Error::StagedLost`, naming the values, when a reload lost some (SRV-129).
 - A resource found by `DynResource::walk_mounted` fails with `Error::MountChanged` once another API is mounted: walk again (SRV-129).

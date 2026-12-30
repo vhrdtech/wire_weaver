@@ -167,6 +167,10 @@ async fn an_authorized_local_slot_asks_the_hook() {
     // --8<-- [end:slot_mount]
     let up = soon("the hub's presence", changes.next()).await;
     assert!(is_up(&up.unwrap().unwrap()));
+    // --8<-- [start:slot_named]
+    let hub_api = mounted.api_hash().expect("the hub's hash");
+    let view = view.for_api_hash(hub_api.clone());
+    // --8<-- [end:slot_named]
 
     seen.lock().unwrap().clear();
     let denied = view.call(&cx, &[ADD], add_args(1, 2)).await.unwrap_err();
@@ -199,12 +203,14 @@ async fn an_authorized_local_slot_asks_the_hook() {
     let up = MountPresenceOwned::from_ww_bytes_owned(&up.into_bytes().unwrap()).unwrap();
     assert!(is_up(&up));
     let lamp_on = [HUB_API.as_slice(), &[LAMP, ON]].concat();
-    let on = by_path.request(&cx, &lamp_on, PathOp::Read).await.unwrap();
+    // --8<-- [start:in_mount]
+    let read = PathOp::Read.in_mount(&hub_api);
+    let on = by_path.request(&cx, &lamp_on, read).await.unwrap();
+    // --8<-- [end:in_mount]
     assert!(!bool::from_ww_bytes(&on.into_bytes().unwrap()).unwrap());
     let add = [HUB_API.as_slice(), &[ADD]].concat();
-    let denied = by_path
-        .request(&cx, &add, PathOp::Call(add_args(1, 2)))
-        .await;
+    let call = PathOp::Call(add_args(1, 2)).in_mount(&hub_api);
+    let denied = by_path.request(&cx, &add, call).await;
     assert_eq!(denied.err().map(|e| e.kind()), Some(ErrorKind::Denied));
     assert_eq!(
         *seen.lock().unwrap(),

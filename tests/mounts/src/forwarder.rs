@@ -354,6 +354,7 @@ pub fn hub_api_path() -> Vec<ResourceIndex> {
 mod tests {
     use super::*;
 
+    mod by_path_slots;
     mod local_trait;
     mod observe_path;
     mod refused_write;

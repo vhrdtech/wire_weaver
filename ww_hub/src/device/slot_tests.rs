@@ -109,6 +109,56 @@ fn the_api_in_a_slot_is_asked_for_each_time() {
     assert!(queues[0].is_empty());
 }
 
+/// One program observes the root level of a mounted API, another one reads that API's introspection data, which comes at
+/// the same path and ends with a `Close`: only the reader hears it, with and without a seq, and nobody when the reader
+/// left before the end. The level goes on.
+#[test]
+fn a_level_goes_on_when_another_program_reads_its_api() {
+    for (seq, is_gone) in [(5, false), (0, false), (5, true), (0, true)] {
+        let (mut state, queues) = two_clients();
+        let (mut router, routes, mut sink) = wiring();
+        *routes.tunnels.locked() = state.tunnels.clone();
+        state.routes = routes;
+        asks(&mut state, 1, observe(1, 1, 0), envelope::written(1));
+        let introspect = request(seq, &API, RequestKindOwned::Introspect);
+        state.request(2, introspect).unwrap();
+        // with a seq on the device, so the events don't go to everyone at the path
+        let tag = answered_tag(&asked(&mut state));
+        heard(&queues);
+        if is_gone {
+            state.leave(2).unwrap();
+        }
+        for (event, last) in [(data(9, &[1]), false), (close(9), true)] {
+            let reply = Forwarded::Reply { tag, event, last };
+            router.forward(reply).unwrap();
+            while let Some(forwarded) = sink.try_recv() {
+                state.on_forwarded(forwarded).unwrap();
+            }
+        }
+        let expected = match is_gone {
+            true => vec![],
+            false => vec![data(seq, &[1]), close(seq)],
+        };
+        assert_eq!(got(&queues[1]), expected, "seq {seq}");
+        assert!(queues[0].is_empty(), "seq {seq}: not what it asked for");
+        assert_eq!(gets(&mut state, &queues, update(&[1])), [true, false]);
+        state.leave(1).unwrap();
+        assert!(observed(&asked(&mut state), 1).is_empty());
+    }
+}
+
+/// A program hands its link over while it reads the introspection data of a mounted API: it asked the device without a
+/// seq, and its reader is among the streams handed over. The rest of the data and its `Close` are only its own.
+#[test]
+fn a_level_goes_on_when_a_reader_of_its_api_is_handed_over() {
+    let (mut state, queues) = two_clients();
+    hands_over(&mut state, &[1], vec![]);
+    asks(&mut state, 2, observe(1, 1, 0), envelope::written(1));
+    assert_eq!(gets(&mut state, &queues, data(0, &[1])), [true, false]);
+    assert_eq!(gets(&mut state, &queues, close(0)), [true, false]);
+    assert_eq!(gets(&mut state, &queues, update(&[1])), [false, true]);
+}
+
 /// A stream open at [API], built for `api`.
 fn open(seq: u32, api: u8) -> Vec<u8> {
     let kind = RequestKindOwned::StreamOpen {

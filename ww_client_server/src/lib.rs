@@ -98,6 +98,27 @@ macro_rules! __ww_require_multi {
     };
 }
 
+/// Called by a server generated with a mount slot: a compile error that says what to turn on when this crate is built
+/// without its `mounts` feature.
+#[cfg(feature = "mounts")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __ww_require_mounts {
+    () => {};
+}
+
+#[cfg(not(feature = "mounts"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __ww_require_mounts {
+    () => {
+        compile_error!(
+            "this server has a mount slot, which needs the `mounts` feature of ww_client_server: add \
+             `features = [\"mounts\"]` to the firmware's ww_device dependency (hosts have it through `std`)"
+        );
+    };
+}
+
 /// Called by a server generated with a counted or reliable stream or a credit sink, named by `$item`: a compile error
 /// that says what to turn on when this crate is built without its `streams` feature.
 #[cfg(feature = "streams")]
@@ -1299,20 +1320,76 @@ impl<'i> Request<'i> {
     /// the features `timed`, `lifecycle` and `mounts` a plain copy.
     #[inline(always)]
     #[cfg_attr(
-        not(any(feature = "timed", feature = "lifecycle", feature = "mounts")),
+        not(any(feature = "lifecycle", feature = "mounts")),
         expect(unused_mut, reason = "changed in place")
     )]
-    pub fn at_once(mut self) -> Result<Request<'i>, shrink_wrap::Error> {
+    pub fn at_once(self) -> Result<Request<'i>, shrink_wrap::Error> {
+        let mut request = self.due()?;
+        #[cfg(any(feature = "lifecycle", feature = "mounts"))]
+        if let RequestKind::Extended { .. } = &request.kind {
+            request.kind = RequestKind::Unknown(extended::EXTENDED_DISCRIMINANT);
+        }
+        Ok(request)
+    }
+
+    /// [at_once](Self::at_once) for a server with mount slots: a request that names the API of its slot
+    /// ([ExtendedKind::InMount](extended::ExtendedKind::InMount)) turned into what it does there, with that API. Only
+    /// the outer wrapper comes off: what is inside may name the API of a slot further in.
+    ///
+    /// # Errors
+    ///
+    /// When what the request holds doesn't decode.
+    #[cfg(feature = "mounts")]
+    #[inline(always)]
+    pub fn at_once_in_mount(
+        self,
+    ) -> Result<(Request<'i>, Option<mount::ApiTag>), shrink_wrap::Error> {
+        let mut request = self.due()?;
+        let RequestKind::Extended { op } = &request.kind else {
+            return Ok((request, None));
+        };
+        let Ok(extended::ExtendedKind::InMount { api, kind }) = op.read() else {
+            request.kind = RequestKind::Unknown(extended::EXTENDED_DISCRIMINANT);
+            return Ok((request, None));
+        };
+        request.kind = match kind.read()? {
+            #[cfg(feature = "timed")]
+            RequestKind::At { .. } => RequestKind::Unknown(timed::AT_DISCRIMINANT),
+            // the wrapper of a slot further in is that slot's to open
+            RequestKind::Extended { op }
+                if !matches!(op.read(), Ok(extended::ExtendedKind::InMount { .. })) =>
+            {
+                RequestKind::Unknown(extended::EXTENDED_DISCRIMINANT)
+            }
+            kind => kind,
+        };
+        Ok((request, Some(api)))
+    }
+
+    /// Whether the request only reads, also in a mount slot (`ExtendedKind::InMount`) or as a [RequestKind::At] for now:
+    /// a safe state that comes in between leaves it as right as before.
+    pub fn only_reads(&self) -> bool {
+        let kind = self.clone().due().and_then(|due| due.kind.innermost());
+        matches!(
+            kind,
+            Ok(RequestKind::Read | RequestKind::Observe { .. } | RequestKind::Introspect)
+        )
+    }
+
+    /// The request with a [RequestKind::At] for now turned into what it does, a later one into
+    /// [RequestKind::Unknown].
+    #[inline(always)]
+    #[cfg_attr(
+        not(feature = "timed"),
+        expect(unused_mut, reason = "changed in place")
+    )]
+    fn due(mut self) -> Result<Request<'i>, shrink_wrap::Error> {
         #[cfg(feature = "timed")]
         if let RequestKind::At { t, kind } = &self.kind {
             self.kind = match kind.read()? {
                 kind if *t == timed::AT_ONCE && kind.can_wait() => kind,
                 _ => RequestKind::Unknown(timed::AT_DISCRIMINANT),
             };
-        }
-        #[cfg(any(feature = "lifecycle", feature = "mounts"))]
-        if let RequestKind::Extended { .. } = &self.kind {
-            self.kind = RequestKind::Unknown(extended::EXTENDED_DISCRIMINANT);
         }
         Ok(self)
     }

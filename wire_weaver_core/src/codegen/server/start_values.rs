@@ -84,12 +84,7 @@ pub(super) fn write_start_values(
                 #split
                 let request = ww_client_server::dispatch::own_request();
                 let mut wr = BufWriter::new(scratch);
-                let d = ww_client_server::dispatch::Dispatch::<'_, #multi> {
-                    request: &request,
-                    path: &[],
-                    before: wr.save_state(),
-                    in_multi: false,
-                };
+                let d = ww_client_server::dispatch::Dispatch::<'_, #multi>::new(&request, &[], wr.save_state());
                 let mut cx = wire_weaver::Context::new(0, medium, out);
                 let mut written = Ok(());
                 #writes

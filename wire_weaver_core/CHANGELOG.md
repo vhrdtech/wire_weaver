@@ -6,6 +6,7 @@
 
 ### Features
 
+- Servers take the API's tag off a request into a mount slot: `MountRequest::api`; a tag elsewhere is refused (SRV-129).
 - Servers answer `MountAnswer::Changed` of a slot's handler with `MountChanged`, or `Unavailable` without the feature `mounts` (SRV-129).
 - Clients get `arm(who)` for a level that mounts `ww_arming::Arming`, unless an item has that name (SRV-122).
 - Clients of firmware get `arm_path()` for such a level: the path of the trait in it (SRV-122).

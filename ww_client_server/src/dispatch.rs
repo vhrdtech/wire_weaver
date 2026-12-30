@@ -109,9 +109,52 @@ pub struct Dispatch<'d, const MULTI: bool> {
     pub before: BufWriterState,
     /// The request is an element of a multi request: no event kind of its own, values written as elements.
     pub in_multi: bool,
+    /// The API the request says it was built for, see [api](Self::api).
+    #[cfg(feature = "mounts")]
+    pub(crate) api: Option<crate::mount::ApiTag>,
 }
 
-impl<const MULTI: bool> Dispatch<'_, MULTI> {
+impl<'d, const MULTI: bool> Dispatch<'d, MULTI> {
+    /// A request of its own for the resource at `path`, its reply starting at `before`.
+    #[inline(always)]
+    pub fn new(
+        request: &'d Request<'d>,
+        path: &'d [ResourceIndex],
+        before: BufWriterState,
+    ) -> Self {
+        Dispatch {
+            request,
+            path,
+            before,
+            in_multi: false,
+            #[cfg(feature = "mounts")]
+            api: None,
+        }
+    }
+
+    /// The same as an element of a multi request.
+    #[inline(always)]
+    pub fn element(self) -> Self {
+        Dispatch {
+            in_multi: true,
+            ..self
+        }
+    }
+
+    /// The same for a request that names the API of its mount slot (SRV-129).
+    #[cfg(feature = "mounts")]
+    #[inline(always)]
+    pub fn built_for(self, api: Option<crate::mount::ApiTag>) -> Self {
+        Dispatch { api, ..self }
+    }
+
+    /// The API of the mount slot the request says it was built for, `None` when it doesn't say.
+    #[cfg(feature = "mounts")]
+    #[inline(always)]
+    pub fn api(&self) -> Option<crate::mount::ApiTag> {
+        self.api
+    }
+
     #[inline(always)]
     fn in_multi(&self) -> bool {
         MULTI && self.in_multi
@@ -1184,12 +1227,7 @@ mod tests {
         let mut buf = [0u8; 32];
         let mut wr = BufWriter::new(&mut buf);
         wr.write_u8(0xAA).unwrap();
-        let d: Dispatch<'_, false> = Dispatch {
-            request: &request,
-            path: &[],
-            before: wr.save_state(),
-            in_multi: false,
-        };
+        let d = Dispatch::<'_, false>::new(&request, &[], wr.save_state());
         wr.write_u8(0xBB).unwrap();
         assert_eq!(
             err(&mut wr, &d, 42, ErrorKindDiscriminants::BadPath),
@@ -1226,12 +1264,7 @@ mod tests {
         };
         let mut buf = [0u8; 32];
         let mut wr = BufWriter::new(&mut buf);
-        let d: Dispatch<'_, false> = Dispatch {
-            request: &request,
-            path: &[],
-            before: wr.save_state(),
-            in_multi: false,
-        };
+        let d = Dispatch::<'_, false>::new(&request, &[], wr.save_state());
         let held = CommonError::InUse {
             by: Detail::Typed(Holder::Led { index: 3 }),
         };

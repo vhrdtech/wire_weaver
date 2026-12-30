@@ -3,6 +3,7 @@
 ### Breaking
 
 - `mount::MountRequest` has a field `api`: set it to `None` where you build one (SRV-129).
+- `dispatch::Dispatch` is built with `Dispatch::new`: it also carries the API a request names (SRV-129).
 - `mount::MountAnswer` has a variant `Changed`: add it where you match every variant (SRV-129).
 
 ### Changed
@@ -22,6 +23,8 @@
 
 ### Features
 
+- `Request::at_once_in_mount`: what a dispatcher with mount slots serves, and the API the request names (SRV-129).
+- A server with a mount slot, built without the feature `mounts`, is a compile error that names it (SRV-129).
 - `ExtendedKind::InMount`, `mount::ApiTag`, wire version w3.3: a request names the API of its mount slot; feature `mounts` (SRV-129).
 - `ErrorKind::MountChanged` and `dispatch::mount_changed`: the refusal of a request built for another API (SRV-129).
 - `RequestKind::innermost` finds what a request does through up to 8 mount slots; `target` uses it (SRV-129).

@@ -34,12 +34,8 @@ fn written<const MULTI: bool>(
     for &bit in lead {
         wr.write_bool(bit).expect("the bit fits");
     }
-    let d = Dispatch {
-        request: &request,
-        path: &[],
-        before: wr.save_state(),
-        in_multi: MULTI,
-    };
+    let mut d = Dispatch::<'_, MULTI>::new(&request, &[], wr.save_state());
+    d.in_multi = MULTI;
     assert_eq!(reply(&mut wr, &d), WrAction::WrittenOk);
     wr.finish_and_take().expect("the reply fits").to_vec()
 }

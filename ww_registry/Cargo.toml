@@ -9,6 +9,10 @@ license.workspace = true
 repository.workspace = true
 homepage.workspace = true
 
+[package.metadata.cargo-machete]
+# named only to turn on its feature for the ends of a range
+ignored = ["ww_numeric"]
+
 [features]
 default = []
 # build against std instead of no_std: a simulator, tests

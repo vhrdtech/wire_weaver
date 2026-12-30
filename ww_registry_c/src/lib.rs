@@ -26,7 +26,7 @@ mod memory;
 mod method;
 #[cfg(all(feature = "panic-handler", target_os = "none"))]
 mod panic_handler;
-#[cfg(feature = "port-lock")]
+#[cfg(all(feature = "port-lock", target_os = "none"))]
 mod port_lock;
 mod property;
 mod raw;

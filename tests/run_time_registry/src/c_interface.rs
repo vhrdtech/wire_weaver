@@ -22,6 +22,7 @@ use ww_registry_c::{
 };
 use ww_sketch::Port;
 
+use crate::app_handle::Handle;
 use crate::device::Bench;
 use crate::sim_port::{Interrupt, SimPort};
 use crate::streams::{observe, stream, until};
@@ -68,19 +69,6 @@ fn receive() -> Option<Vec<u8>> {
     })
 }
 
-/// The app of the C firmware, for the interrupt.
-#[derive(Clone, Copy)]
-struct Handle(*mut WwApp);
-
-// SAFETY: the header allows calls for one app from several contexts
-unsafe impl Send for Handle {}
-
-impl Handle {
-    fn pointer(&self) -> *mut WwApp {
-        self.0
-    }
-}
-
 fn now_us() -> u64 {
     port(|port| port.now().as_micros())
 }
@@ -122,7 +110,7 @@ async fn a_client_uses_a_firmware_in_c() {
     *PORT.lock().expect("no test panics with it") = Some(SimPort::new(path));
     let mut error = u8::MAX;
     // SAFETY: a function of the test's C code; the app it gives is only used through the C interface
-    let app = Handle(unsafe { oven_start(send, null_mut(), &mut error) });
+    let app = Handle::new(unsafe { oven_start(send, null_mut(), &mut error) });
     assert_eq!(error, WW_OK);
     let _interrupt = Interrupt::start(move || {
         let app = app.pointer();
@@ -369,7 +357,7 @@ async fn a_client_uses_the_lab(medium: u8, end: impl Wire + 'static, config: Cli
     *WIRE.lock().expect("no test panics with it") = Some(Box::new(end));
     let mut error = u8::MAX;
     // SAFETY: a function of the test's C code; the app it gives is only used through the C interface
-    let app = Handle(unsafe { lab_start(medium, wire_send, null_mut(), &mut error) });
+    let app = Handle::new(unsafe { lab_start(medium, wire_send, null_mut(), &mut error) });
     assert_eq!(error, WW_OK);
     let since = std::time::Instant::now();
     let now_us = move || u64::try_from(since.elapsed().as_micros()).expect("a test is short");

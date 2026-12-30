@@ -14,12 +14,12 @@ use crate::event_loop::rx_dispatcher::ResponseSender;
 use crate::locked::{Locked, RwLocked};
 use std::sync::{Arc, Mutex, OnceLock, RwLock, Weak};
 use tokio::sync::{Notify, watch};
-use wire_weaver::shrink_wrap::{DeserializeShrinkWrap, UNib32};
+use wire_weaver::shrink_wrap::{DeserializeShrinkWrap, DeserializeShrinkWrapOwned, UNib32};
 use wire_weaver::ww_api::mount::{LoadCount, MountPresenceOwned};
 use ww_client_server::extended::ExtendedKindOwned;
 use ww_client_server::mount::{ApiTag, MOUNT_LAYERS_MAX};
 use ww_client_server::{
-    ErrorKindOwned, PathKind, PathKindOwned, Request, RequestKindOwned, ResourceIndex,
+    ErrorKindOwned, PathKind, PathKindOwned, Request, RequestKindOwned, RequestOwned, ResourceIndex,
 };
 use ww_self::{ApiBundleOwned, ApiItemKindOwned};
 
@@ -221,8 +221,29 @@ impl MountFacts {
 struct Staged {
     path: Vec<ResourceIndex>,
     name: String,
-    /// The load of the slot it was written to
-    load: LoadCount,
+    /// The loads it was written to, see [ViewState::loads]
+    loads: Loads,
+    /// Which write of the view it was, see [StagedValues::writes]
+    write: u64,
+}
+
+/// The loads of the slots on the way to an API, the innermost first: another one of any of them is another module.
+type Loads = Vec<Option<LoadCount>>;
+
+/// What a view knows to be staged in the module.
+#[derive(Debug, Default)]
+struct StagedValues {
+    values: Vec<Staged>,
+    /// Staged values written so far
+    writes: u64,
+}
+
+/// A commit on its way: once it succeeded, what was written before it isn't staged anymore.
+#[derive(Debug)]
+pub(crate) struct Commit {
+    path: Vec<ResourceIndex>,
+    /// [StagedValues::writes] when it was sent
+    writes: u64,
 }
 
 /// What a view, its clones and every handle made of them share about the slot.
@@ -235,7 +256,7 @@ pub(crate) struct ViewState {
     outer: MountBinding,
     /// Names the staged values of a view of a generated client whose device tells no API.
     client: OnceLock<IntrospectBundle>,
-    staged: Mutex<Vec<Staged>>,
+    staged: Mutex<StagedValues>,
     /// The slot refused a request: the view's follower learns the API again.
     relearn: Notify,
     /// The status of the view while something keeps it
@@ -374,6 +395,17 @@ impl ViewState {
         })
     }
 
+    /// The loads now: `own` of this view's slot, then those of the slots around it, as their views know them.
+    fn loads(&self, own: LoadCount) -> Loads {
+        let mut loads = vec![Some(own)];
+        let mut outer = self.outer.clone();
+        while let Some(bound) = outer.bound().cloned() {
+            loads.push(bound.view.live().mount.load);
+            outer = bound.view.outer.clone();
+        }
+        loads
+    }
+
     /// Remembers a write to `#[staged]` properties, and refuses a commit of values that went with a load before.
     fn note_staged(&self, path: &[ResourceIndex], kind: &RequestKindOwned) -> Result<(), Error> {
         let kind = action(kind);
@@ -399,42 +431,60 @@ impl ViewState {
         let Some(load) = facts.mount.load else {
             return Ok(());
         };
+        let loads = self.loads(load);
         if matches!(kind, RequestKindOwned::Commit) {
-            return self.on_commit(path, load);
+            return self.on_commit(path, &loads);
         }
         for target in targets {
             if let Some(name) = self.staged_name(&facts, &target) {
-                self.remember(target, name, load);
+                self.remember(target, name, loads.clone());
             }
         }
         Ok(())
     }
 
-    fn remember(&self, path: Vec<ResourceIndex>, name: String, load: LoadCount) {
+    fn remember(&self, path: Vec<ResourceIndex>, name: String, loads: Loads) {
         let mut staged = self.staged.locked();
+        staged.writes += 1;
+        let write = staged.writes;
+        let values = &mut staged.values;
         // written again after a reload, it isn't lost anymore
-        if let Some(known) = staged.iter_mut().find(|s| s.path == path) {
-            known.load = load;
+        if let Some(known) = values.iter_mut().find(|s| s.path == path) {
+            known.loads = loads;
+            known.write = write;
             return;
         }
-        match staged.len() {
-            0..STAGED_MAX => staged.push(Staged { path, name, load }),
+        match values.len() {
+            0..STAGED_MAX => values.push(Staged {
+                path,
+                name,
+                loads,
+                write,
+            }),
             // at the root: only a commit of the whole API ends it
-            STAGED_MAX => staged.push(Staged {
+            STAGED_MAX => values.push(Staged {
                 path: self.api.to_vec(),
                 name: "others".into(),
-                load,
+                loads,
+                write,
             }),
-            _ => {}
+            _ => {
+                // the loads stay: what was written to an earlier one is lost all the same
+                if let Some(others) = values.iter_mut().find(|s| *s.path == *self.api) {
+                    others.write = write;
+                }
+            }
         }
     }
 
-    fn on_commit(&self, path: &[ResourceIndex], load: LoadCount) -> Result<(), Error> {
+    /// Refuses a commit at `path` where values went with a load before, and forgets those. The others stay until a
+    /// commit succeeded, see [Self::committed].
+    fn on_commit(&self, path: &[ResourceIndex], loads: &[Option<LoadCount>]) -> Result<(), Error> {
         let mut staged = self.staged.locked();
-        let is_lost = |s: &mut Staged| s.load != load && s.path.starts_with(path);
-        let lost: Vec<String> = staged.extract_if(.., is_lost).map(|s| s.name).collect();
+        let is_lost = |s: &mut Staged| s.loads != *loads && s.path.starts_with(path);
+        let lost = staged.values.extract_if(.., is_lost);
+        let lost: Vec<String> = lost.map(|s| s.name).collect();
         if lost.is_empty() {
-            staged.retain(|s| !s.path.starts_with(path));
             return Ok(());
         }
         drop(staged);
@@ -442,6 +492,14 @@ impl ViewState {
             slot: self.slot(),
             values: lost,
         })
+    }
+
+    /// The device took `commit`: what was written before it is applied. After one that failed the values stay known, so
+    /// that the next commit still tells when a reload took them.
+    fn committed(&self, commit: &Commit) {
+        let mut staged = self.staged.locked();
+        let is_applied = |s: &Staged| s.write <= commit.writes && s.path.starts_with(&commit.path);
+        staged.values.retain(|s| !is_applied(s));
     }
 }
 
@@ -604,7 +662,50 @@ impl MountBinding {
         if view.is_none() && inner.is_none() {
             return done_tx;
         }
-        done_tx.watched_by(Refusal { view, inner })
+        let commit = self.commit_in(request);
+        done_tx.watched_by(Refusal {
+            view,
+            inner,
+            commit,
+        })
+    }
+
+    /// The commit that `kind` to `path_kind` is, `None` for any other request and where the view knows of nothing
+    /// staged. [Self::committed] takes it.
+    pub(crate) fn commit_of(
+        &self,
+        path_kind: &PathKindOwned,
+        kind: &RequestKindOwned,
+    ) -> Option<Commit> {
+        let bound = self.bound()?;
+        let PathKindOwned::Absolute { path } = path_kind else {
+            return None;
+        };
+        if !matches!(action(kind), RequestKindOwned::Commit) {
+            return None;
+        }
+        let staged = bound.view.staged.locked();
+        (!staged.values.is_empty()).then(|| Commit {
+            path: path.clone(),
+            writes: staged.writes,
+        })
+    }
+
+    /// `commit` was sent and nothing answers it: it counts as done.
+    pub(crate) fn committed(&self, commit: Option<Commit>) {
+        if let (Some(bound), Some(commit)) = (self.bound(), commit) {
+            bound.view.committed(&commit);
+        }
+    }
+
+    /// [Self::commit_of] a request as it is sent.
+    fn commit_in(&self, request: &[u8]) -> Option<Commit> {
+        // few views have staged values: the others don't read each request again
+        if self.bound()?.view.staged.locked().values.is_empty() {
+            return None;
+        }
+        let request = RequestOwned::from_ww_bytes_owned(request).ok()?;
+        self.commit_of(&request.path_kind, &request.kind)
     }
 
     /// Path of the slot that `request` goes into past the API these tags are for, as the device names it.
@@ -629,7 +730,7 @@ impl MountBinding {
     }
 }
 
-/// What a refusal of a request for its API means.
+/// What the answer of a request says of its API: what a refusal means, and that a commit is done.
 #[derive(Debug)]
 pub(crate) struct Refusal {
     /// The view the request belongs to and the tags it went out with
@@ -637,6 +738,8 @@ pub(crate) struct Refusal {
     /// The slot it goes into without its tag. That one refuses it whatever is mounted there, if it counts its loads:
     /// the API doesn't say whether it does, so the request is sent
     inner: Option<Vec<u32>>,
+    /// The request is a commit of the view
+    commit: Option<Commit>,
 }
 
 impl Refusal {
@@ -652,6 +755,12 @@ impl Refusal {
                     (None, Some((view, tags))) => view.on_refused(&tags),
                     (None, None) => Error::RemoteError(e),
                 })
+            }
+            (Ok(answer), _, Some((view, _))) => {
+                if let Some(commit) = &self.commit {
+                    view.committed(commit);
+                }
+                Ok(answer)
             }
             (answer, ..) => answer,
         }

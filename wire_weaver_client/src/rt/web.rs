@@ -189,11 +189,23 @@ impl<T> JoinHandle<T> {
     }
 }
 
+/// The task was stopped before it ended.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+#[error("task was cancelled")]
+pub(crate) struct JoinError;
+
+impl JoinError {
+    /// As tokio's. A panic ends the page's program, so none arrives here.
+    pub(crate) const fn is_panic(self) -> bool {
+        false
+    }
+}
+
 impl<T> Future for JoinHandle<T> {
-    /// An error when the task was stopped before it ended. A panic ends the page's program, so none arrives here.
-    type Output = Result<T, oneshot::error::RecvError>;
+    type Output = Result<T, JoinError>;
 
     fn poll(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
-        Pin::new(&mut self.done).poll(cx)
+        // the task drops its sender without a value only when it was stopped
+        Pin::new(&mut self.done).poll(cx).map_err(|_| JoinError)
     }
 }

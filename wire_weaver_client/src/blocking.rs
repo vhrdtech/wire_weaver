@@ -20,9 +20,28 @@ async fn on_pool<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> T
         Ok(done) => done,
         Err(e) => match e.try_into_panic() {
             Ok(panic) => std::panic::resume_unwind(panic),
-            Err(_) => unreachable!(
-                "a blocking task is cancelled only by its runtime shutting down, which drops the task awaiting it"
-            ),
+            // cancelled: the runtime shuts down. It drops the task that waits here, but may still poll it before that
+            Err(_) => std::future::pending().await,
         },
+    }
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod tests {
+    use std::pin::pin;
+    use std::task::{Context, Waker};
+
+    use super::*;
+
+    /// A runtime that shuts down may poll a task once more, and cancels the work that the task starts then.
+    #[test]
+    fn work_for_a_runtime_that_shuts_down_does_not_panic() {
+        let runtime = tokio::runtime::Runtime::new().expect("a runtime");
+        let handle = runtime.handle().clone();
+        runtime.shutdown_background();
+        let _entered = handle.enter();
+        let mut wait = pin!(off_runtime(|| ()));
+        let mut cx = Context::from_waker(Waker::noop());
+        assert!(wait.as_mut().poll(&mut cx).is_pending());
     }
 }

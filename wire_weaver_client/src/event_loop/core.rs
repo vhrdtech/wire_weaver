@@ -290,7 +290,10 @@ pub(crate) async fn worker<T: Transport + 'static>(cmd_rx: mpsc::Receiver<Comman
     let rx_core = match rx_task.await {
         Ok(rx_core) => rx_core,
         Err(e) => {
-            warn!("rx task panicked: {e}");
+            // cancelled with the runtime, which ends this task too
+            if e.is_panic() {
+                warn!("rx task panicked: {e}");
+            }
             RxCore::new()
         }
     };

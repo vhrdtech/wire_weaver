@@ -33,7 +33,6 @@ use ww_device::Instant;
 use crate::cell::Source;
 use crate::registry::{Entry, Kind, Slot, Table};
 use crate::stream::{Batch, StreamSource};
-use crate::value::Shape;
 
 /// Clients that have streams open or observe at once, each on a connection of its own. The next one is refused with
 /// `Overloaded`.
@@ -570,21 +569,15 @@ impl Watches {
     /// Bytes the next event of `item` may take: a batch fits less too, this is one of a single item.
     pub fn len_max(&self, entries: &Table, item: usize) -> usize {
         match kind(entries, item) {
-            Some(Kind::Property { source, .. }) => source
-                .shape()
-                .len_max()
-                .saturating_add(UPDATE_HEAD_LEN_MAX),
+            Some(Kind::Property { source, .. }) => {
+                source.shape().len_max().saturating_add(UPDATE_HEAD_LEN_MAX)
+            }
             _ => BATCH_LEN_MIN,
         }
     }
 
     /// Write the next event of `item` into `scratch`: the value of a property, or as many items of a stream as fit.
-    fn message(
-        &self,
-        entries: &Table,
-        item: usize,
-        scratch: &mut [u8],
-    ) -> Result<Message, Error> {
+    fn message(&self, entries: &Table, item: usize, scratch: &mut [u8]) -> Result<Message, Error> {
         let Ok(id) = u32::try_from(item) else {
             return Err(Error::LenTooLong);
         };
@@ -715,13 +708,9 @@ fn update_event(id: u32, source: &dyn Source, scratch: &mut [u8]) -> Result<Mess
     let event = ser_property_update_event(scratch, &[], None, None, None, |free| {
         let mut wr = BufWriter::new(free);
         let mut update = OptionAnyVecBuilder::new(&mut wr, [id])?;
-        match source.shape() {
-            Shape::Text(_) => update.write(id, &WithLen(source), &mut wr)?,
-            _ => {
-                update.start_slot(id)?;
-                read(source, &mut wr)?;
-            }
-        }
+        // no value here needs a length around it: a text brings its own
+        update.start_slot(id)?;
+        read(source, &mut wr)?;
         update.finish(&mut wr)?;
         Ok(wr.finish()?.len())
     })?;
@@ -729,17 +718,6 @@ fn update_event(id: u32, source: &dyn Source, scratch: &mut [u8]) -> Result<Mess
         len: event.len(),
         what: What::Value(revision),
     })
-}
-
-/// A value whose type puts its length around it.
-struct WithLen<'a>(&'a dyn Source);
-
-impl SerializeShrinkWrap for WithLen<'_> {
-    const ELEMENT_SIZE: ElementSize = ElementSize::Unsized;
-
-    fn ser_shrink_wrap(&self, wr: &mut BufWriter) -> Result<(), Error> {
-        read(self.0, wr)
-    }
 }
 
 /// The value of `source`. A source that refuses has none to send, as one whose value doesn't fit.
@@ -774,11 +752,7 @@ fn event<'a>(
     let len: Result<usize, Error> = write_event(&mut *reply);
     match len {
         Ok(len) => Ok(reply.get(..len).unwrap_or_default()),
-        Err(_) => ser_err_event(
-            reply,
-            seq,
-            Refused::new(es, ErrorKind::ResponseSerFailed),
-        ),
+        Err(_) => ser_err_event(reply, seq, Refused::new(es, ErrorKind::ResponseSerFailed)),
     }
 }
 
@@ -814,7 +788,8 @@ fn observed_item<'t>(
 
 /// `mode` with its times within the limits, `None` for `Off`.
 fn granted_mode(mode: ObserveMode) -> Option<ObserveMode> {
-    let within = |time: Micros<UNib32>| Micros::new(UNib32(time.get().0.clamp(PERIOD_MIN, PERIOD_MAX)));
+    let within =
+        |time: Micros<UNib32>| Micros::new(UNib32(time.get().0.clamp(PERIOD_MIN, PERIOD_MAX)));
     match mode {
         ObserveMode::OnChange { min } => Some(ObserveMode::OnChange { min: within(min) }),
         ObserveMode::Periodic { every } => Some(ObserveMode::Periodic {

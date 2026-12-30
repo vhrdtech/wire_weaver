@@ -348,8 +348,10 @@ fn a_module_without_a_model_leaves_the_view_as_it_was() {
     assert_eq!(new.served(), 0);
 }
 
-/// A slot whose module comes while it is asked for its model: no tag before, a model and a tag after.
+/// A slot whose module comes while it is asked for its model: the tag of what was there before, then a model and a tag
+/// of the module.
 struct Arrives {
+    before: Option<Arc<Module>>,
     module: Arc<Module>,
     is_there: Mutex<bool>,
 }
@@ -374,7 +376,10 @@ impl MountBackend for Arrives {
     fn presence(&self) -> MountPresenceOwned {
         match *self.is_there.lock().expect("not poisoned") {
             true => self.module.presence(),
-            false => MountPresenceOwned::Absent,
+            false => match &self.before {
+                Some(before) => before.presence(),
+                None => MountPresenceOwned::Absent,
+            },
         }
     }
 
@@ -387,6 +392,7 @@ impl MountBackend for Arrives {
 #[test]
 fn a_model_that_came_with_the_question_has_its_own_tag() {
     let slot = Arc::new(Arrives {
+        before: None,
         module: Module::new(1),
         is_there: Mutex::new(false),
     });
@@ -394,6 +400,26 @@ fn a_model_that_came_with_the_question_has_its_own_tag() {
     let api = run(view.api_with_tag(&CallContext::local())).expect("nobody denies it");
     assert_eq!(api.expect("the module came").tag, Some(tag(1)));
     assert_eq!(*view.built_for(), BuiltFor::Unsaid, "the view is as it was");
+}
+
+/// The hook never sees the items of one API for a request to another.
+#[test]
+fn a_model_of_another_api_is_not_shown_to_the_hook() {
+    let hook = from_fn(|_: &CallContext, _: &Resource<'_>| -> Result<(), Denied> {
+        panic!("the model is of the module that came")
+    });
+    for op in every_op() {
+        let slot = Arc::new(Arrives {
+            before: Some(Module::new(1)),
+            module: Module::new(2),
+            is_there: Mutex::new(false),
+        });
+        let view = SlotView::new(slot.clone()).for_tag(tag(1));
+        let view = view.__gated(&hook, Vec::new());
+        let changed = refused(run(view.request(&CallContext::local(), &[0], op)));
+        assert_eq!(changed, MountChanged::new(Some(tag(1)), Some(tag(2))));
+        assert_eq!(slot.module.served(), 0);
+    }
 }
 
 /// What the hook allowed was for an empty slot, or for an API that no hash tells from another: a module mounted while

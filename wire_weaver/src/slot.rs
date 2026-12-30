@@ -304,6 +304,27 @@ fn is_up(presence: &MountPresenceOwned) -> bool {
     matches!(presence, MountPresenceOwned::Up { .. })
 }
 
+/// The tag of the API that `backend` serves and its model, both of one API; no model when it isn't known.
+///
+/// # Errors
+///
+/// [MountChanged] when one API after another came while it was asked.
+fn tag_and_model(
+    backend: &Arc<dyn MountBackend>,
+) -> Result<(Option<ApiTag>, Option<Arc<ApiBundleOwned>>), MountChanged> {
+    let mut tag = backend.api_tag();
+    for _ in 0..MODEL_TRIES_MAX {
+        let model = backend.api();
+        let now = backend.api_tag();
+        if now == tag {
+            return Ok((tag, model));
+        }
+        // the backend's own API changed between the two: the model may be of either
+        tag = now;
+    }
+    Err(MountChanged::new(None, tag))
+}
+
 /// One hook a view asks: the [Authorized](crate::authorize::Authorized) wrapper that handed it out.
 #[derive(Clone)]
 struct Gate<'a> {
@@ -616,20 +637,8 @@ impl<'a> SlotView<'a> {
         self.ask(cx, Access::Introspect, Below::Api).await?;
         // one backend is asked for both, whatever the slot gets meanwhile
         let serving = self.backend.serving();
-        let backend = serving.backend(&self.backend);
-        let mut tag = backend.api_tag();
-        for _ in 0..MODEL_TRIES_MAX {
-            let Some(model) = backend.api() else {
-                return Ok(None);
-            };
-            let now = backend.api_tag();
-            if now == tag {
-                return Ok(Some(TaggedApi { model, tag }));
-            }
-            // the backend's own API changed between the two: the model may be of either
-            tag = now;
-        }
-        Err(MountChanged::new(None, tag).into())
+        let (tag, model) = tag_and_model(serving.backend(&self.backend))?;
+        Ok(model.map(|model| TaggedApi { model, tag }))
     }
 
     /// [Self::request] with an `op` that may name this slot's API itself: its outermost [PathOp::InMount] is taken off
@@ -677,17 +686,16 @@ impl<'a> SlotView<'a> {
         if self.gates.is_empty() {
             return self.backend.request_for(cx, built_for, path, op).await;
         }
-        // what serves, then its tag, then its model: the hook is asked about what serves, or nothing is served
+        // the hook is asked about what serves, or nothing is served
         let serving = self.backend.serving();
         let backend = serving.backend(&self.backend);
         let was_up = is_up(&backend.presence());
-        let mounted = backend.api_tag();
+        let (mounted, api) = tag_and_model(backend)?;
         if mounted.is_none() && !was_up && built_for.tag().is_some() {
             return Err(empty());
         }
         // a named API that isn't there is refused before the hook too: it could come while the hook decides
         built_for.check(mounted, load_of(&self.backend.presence()))?;
-        let api = backend.api();
         let judged = match mounted {
             // also when the caller didn't say: the hook decides on this API, so no other one serves
             Some(tag) => Judged::Api(tag),

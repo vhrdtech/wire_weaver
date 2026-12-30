@@ -100,6 +100,7 @@
 
 ### Fixes
 
+- An observed level shared by two views of a mount slot goes on when the first view is dropped (SRV-129).
 - A mount view forgets keys and `const` values as soon as its slot announces a reload of the same API (SRV-129).
 - Global trait paths stay those of the API in use when another one was learned and refused (SRV-129).
 - A mount view made through another mount view works, and goes on when the outer module is replaced (SRV-129).

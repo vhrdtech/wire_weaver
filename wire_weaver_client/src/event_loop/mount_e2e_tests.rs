@@ -73,6 +73,9 @@ const RACK: &str = "#[ww_api_root]\n#[effect(edit)]\npub trait Rack {\n    fn ad
 /// The same slot in another API.
 const WIDE_RACK: &str = "#[ww_api_root]\n#[effect(edit)]\npub trait Rack {\n    fn add(a: u8) -> u8;\n    mount!(bay);\n    \
                          fn more() -> u8;\n}";
+/// [LAMP] with one method more: what the lamp has holds in it.
+const WIDE_LAMP: &str = "#[ww_api_root]\n#[effect(edit)]\npub trait Lamp {\n    fn add(a: u8) -> u8;\n    #[staged]\n    \
+                         property!(rw level: u8);\n    property!(ro+observe on: bool);\n    fn more() -> u8;\n}";
 /// The device's own API, which it doesn't tell: a test that needs it gives it to the client.
 const FRONT: &str = "#[ww_api_root]\npub trait Front {\n    mount!(slot);\n}";
 
@@ -851,6 +854,31 @@ async fn a_reload_of_the_same_api_loses_only_staged_values() {
     write_level(cmd, 6).await.unwrap();
     commit(cmd).await.unwrap();
     assert!(b.seen().iter().all(|s| s.ran && s.tags == [lamp.tag()]));
+}
+
+/// Two views of a slot share an observed level. The one that observed it first may go: the other one's requests for the
+/// level go on in the next API, and it is the one that learns when the slot refuses them.
+#[tokio::test]
+async fn a_shared_level_outlives_the_view_that_was_first() {
+    let wide = Module::new("wide_lamp", WIDE_LAMP);
+    let b = bench(Module::lamp(), Some(1), crate::DEFAULT_MAX_SEQ).await;
+    let (first, second) = (b.view().await.unwrap(), b.view().await.unwrap());
+    let every = |ms| BTreeMap::from([(ON, on_change(Duration::from_millis(ms)))]);
+    let root = DynResource::root(second.commander().device_introspect().unwrap().api_bundle);
+    let on_first = root.observe(first.commander(), every(10)).await.unwrap();
+    let on = root.observe(second.commander(), every(10)).await.unwrap();
+    drop((on_first, first));
+
+    b.load(wide.clone());
+    b.announce();
+    handled(&second, "wide_lamp", Some(2)).await;
+    on.configure(every(20)).await.unwrap();
+    let last = b.seen().pop().unwrap();
+    assert!(last.ran && last.path.is_empty() && last.tags == [wide.tag()]);
+
+    b.load(Module::disk());
+    assert_eq!(changed(on.configure(every(30)).await), None);
+    handled(&second, "disk", Some(3)).await;
 }
 
 /// The keys learned of a module go as soon as the slot tells of the next one, before the view learned that one: the same

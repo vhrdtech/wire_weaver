@@ -418,7 +418,7 @@ impl Follower {
             };
             if matches!(event, Ok(ObserveEvent::Resumed)) {
                 // the slot holds in the API it is in now, else observing it had ended
-                self.outer.move_to(observer.mount());
+                self.outer.move_to(&observer.mount());
                 // the module there is a new instance, though its API and its load may be the same
                 gap = true;
             }

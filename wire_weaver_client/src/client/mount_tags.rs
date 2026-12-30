@@ -505,6 +505,15 @@ impl MountBinding {
         }
     }
 
+    /// This binding's view with the `tags` of what it shares with other views (an observed level): a refusal is told to
+    /// the view that asks.
+    pub(crate) fn with_tags(&self, tags: MountTags) -> MountBinding {
+        match self.bound() {
+            Some(bound) => MountBinding::new(bound.view.clone(), tags),
+            None => self.clone(),
+        }
+    }
+
     /// Whether requests of both carry the same tags.
     pub(crate) fn is_same(&self, other: &MountBinding) -> bool {
         self.tags().is_same(&other.tags())

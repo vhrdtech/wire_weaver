@@ -455,7 +455,7 @@ impl<C: Connect> Mounts<C> {
                 locked(&self.routes.0).unmount(api_path);
                 return;
             };
-            let load = table
+            let load = *table
                 .loads
                 .entry(key.to_vec())
                 .and_modify(|load| *load = load.next())
@@ -464,11 +464,12 @@ impl<C: Connect> Mounts<C> {
                 api: info.user_api_version.clone(),
                 hash,
                 wire: info.user_api_wire,
-                load: Some(*load),
+                load: Some(load),
             };
             slot.up = Some(Up {
                 id,
                 tag,
+                load,
                 api: ServedApi::of(&info),
                 request_context: info.request_context,
                 dev_max_message_len: info.dev_max_message_len,
@@ -555,6 +556,8 @@ pub(crate) struct Up {
     pub id: u64,
     /// The tag a request into the slot must carry: of the hash the slot's presence announces (SRV-129).
     pub tag: ApiTag,
+    /// The load the slot's presence announces: a commit that names another one is refused (SRV-129).
+    pub load: LoadCount,
     /// The API a front link must find at the backend.
     pub api: ServedApi,
     /// The backend reads request contexts and cancels.

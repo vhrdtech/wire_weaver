@@ -442,6 +442,12 @@ impl<C: Connect> BackendLink<C> {
         self.early.len()
     }
 
+    /// The requests waiting for the link to come up, in the order they go out.
+    #[cfg(test)]
+    pub fn waits(&self) -> impl Iterator<Item = &[u8]> {
+        self.early.iter().map(Vec::as_slice)
+    }
+
     /// Takes the request `seq` out of those waiting for the link to come up: it is never sent. False when it doesn't
     /// wait.
     pub fn take_waiting(&mut self, seq: u32) -> bool {

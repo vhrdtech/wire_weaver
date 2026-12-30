@@ -2,8 +2,10 @@
 //! reaches a backend.
 
 use futures_util::FutureExt;
-use wire_weaver::shrink_wrap::UNib32;
+use wire_weaver::shrink_wrap::{SerializeShrinkWrapOwned, UNib32};
+use wire_weaver::ww_api::mount::LoadCount;
 use wire_weaver::{ConnectionId, Peer, SerializedEvent, ServerTag};
+use ww_client_server::RequestKindOwned;
 use ww_device::PeerMeta;
 use ww_link::DeviceInfoOwned;
 
@@ -120,6 +122,15 @@ impl Client {
                 Err(e) if is_kind(&e.kind) => event.seq.0,
                 other => panic!("{other:?}"),
             })
+            .collect()
+    }
+
+    /// The seqs answered with an error of a kind `is_kind` takes, whatever else was answered.
+    fn kinds(&self, is_kind: impl Fn(&ErrorKind<'_>) -> bool) -> Vec<u32> {
+        let events = self.events().into_iter();
+        events
+            .filter(|event| matches!(&event.result, Err(e) if is_kind(&e.kind)))
+            .map(|event| event.seq.0)
             .collect()
     }
 
@@ -240,4 +251,56 @@ fn a_request_that_finds_the_hub_gone_closes_its_streams() {
     assert_eq!(got.closed(), [[0, 1, 3]]);
     let refused = got.refused(|kind| matches!(kind, ErrorKind::Unavailable));
     assert_eq!(refused, [1]);
+}
+
+/// The answer to a commit at the hub's root for what was staged in its load `load`.
+fn commit(
+    forwarder: &mut Forwarder<Silent, StoppedAt>,
+    seq: u32,
+    load: u8,
+) -> MountAnswer<'static> {
+    let bytes = RequestKindOwned::Commit
+        .in_load(LoadCount(load))
+        .to_ww_bytes_owned()
+        .expect("a kind serializes");
+    let kind = RequestKind::from_ww_bytes(&bytes).expect("written above");
+    ask(forwarder, seq, 4, kind)
+}
+
+/// A commit goes to the load it names, without the wrapper, which no backend reads; one for another load goes nowhere.
+#[test]
+fn a_commit_goes_to_the_load_it_names() {
+    let mut forwarder = forwarder();
+    for load in [0, 2, 255] {
+        assert_eq!(commit(&mut forwarder, 1, load), MountAnswer::Changed);
+    }
+    assert!(forwarder.links.is_empty(), "nothing was sent");
+    assert_eq!(commit(&mut forwarder, 2, 1), MountAnswer::Forwarded);
+    // one that names no load goes on as before
+    forward(&mut forwarder, 3, 4, RequestKind::Commit);
+    let mut waits = forwarder.links[&HUB[..]].link.waits();
+    for seq in [2, 3] {
+        let sent = Request::from_ww_bytes(waits.next().expect("sent on")).expect("a request");
+        assert_eq!(sent.seq.0, seq);
+        assert!(matches!(sent.kind, RequestKind::Commit), "{:?}", sent.kind);
+    }
+}
+
+/// The hub is loaded again with the same API while requests wait for the link: none goes to the new load, also when the
+/// poll comes before the table's event is received. Only the commit that names the old load is told of the change.
+#[test]
+fn a_waiting_commit_does_not_go_to_the_next_load() {
+    let mut forwarder = forwarder();
+    assert_eq!(commit(&mut forwarder, 1, 1), MountAnswer::Forwarded);
+    forward(&mut forwarder, 2, 4, RequestKind::Read);
+    forwarder.mounts.came_up(&path(&HUB), info());
+    let got = poll(&mut forwarder);
+    assert!(forwarder.links.is_empty());
+    let changed = |kind: &ErrorKind<'_>| matches!(kind, ErrorKind::MountChanged);
+    let gone = |kind: &ErrorKind<'_>| matches!(kind, ErrorKind::Unavailable);
+    assert_eq!(got.refused(|kind| changed(kind) || gone(kind)), [1, 2]);
+    assert_eq!(got.kinds(changed), [1]);
+    assert_eq!(got.kinds(gone), [2]);
+    assert_eq!(commit(&mut forwarder, 3, 1), MountAnswer::Changed);
+    assert_eq!(commit(&mut forwarder, 4, 2), MountAnswer::Forwarded);
 }

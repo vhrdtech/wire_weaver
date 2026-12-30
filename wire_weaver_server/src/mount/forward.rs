@@ -74,6 +74,9 @@ const PATH_ID_LEN_MAX: usize = 6;
 /// A backend replaced while requests waited for the link ran none of them. They are answered `MountChanged` when the
 /// other API is known by then, else `Unavailable`: whether the link or the table notices first decides that. Requests
 /// that went out on the link are answered `Unavailable`, as they may have run.
+///
+/// A commit can name the load of the slot that its values were staged in. It goes to that load only, also when it waits
+/// for the link: once the table knows of another load, the commit is answered `MountChanged`.
 pub struct Forwarder<C: Connect, K: Clock> {
     mounts: Mounts<C>,
     clock: K,
@@ -110,6 +113,8 @@ struct FrontLink<C: Connect> {
     /// Requests sent on and not answered yet, with the route of their replies.
     in_flight: BTreeMap<u32, Route>,
     opened: Opened,
+    /// Seqs of the commits that name the slot's load and came before the link was up. At most [WAITING_MAX].
+    commits: BTreeSet<u32>,
 }
 
 /// The streams open and the trait levels observed under one slot: each is sent a `Close` sideband when the backend
@@ -232,8 +237,9 @@ impl<C: Connect, K: Clock> Forwarder<C, K> {
 
     /// Send `request` on to the backend mounted at its slot; for a slot's `<slot>_request` handler, with its
     /// `cx.call()`. `Unavailable` when nothing is up there; `Changed` when the request was built for another API than
-    /// the one there, or doesn't say for which, except an `Introspect` of the whole API. Errors found on the way (too
-    /// long, too many waiting) are answered in the next [poll](Self::poll).
+    /// the one there, or doesn't say for which, except an `Introspect` of the whole API, and when it is a commit for
+    /// another load of the slot. Errors found on the way (too long, too many waiting) are answered in the next
+    /// [poll](Self::poll).
     ///
     /// The request goes with `call.peer`, the client as this server sees it, in its context's `forwarded_for`
     /// (SRV-79): whatever the client put there is replaced. A backend that trusts this server's connections
@@ -257,6 +263,11 @@ impl<C: Connect, K: Clock> Forwarder<C, K> {
             && request.path.is_empty()
             && matches!(request.request.kind, RequestKind::Introspect);
         if request.api != Some(up.tag) && !asks_which {
+            return MountAnswer::Changed;
+        }
+        // a wrapper that doesn't decode goes on as it is: the backend knows no loads and refuses it
+        let in_load = request.request.kind.in_load().ok().flatten();
+        if in_load.as_ref().is_some_and(|(load, _)| *load != up.load) {
             return MountAnswer::Changed;
         }
         let now = self.clock.now();
@@ -286,6 +297,7 @@ impl<C: Connect, K: Clock> Forwarder<C, K> {
             message_len_max: usize::try_from(up.dev_max_message_len).unwrap_or(usize::MAX),
             in_flight: BTreeMap::new(),
             opened: Opened::default(),
+            commits: BTreeSet::new(),
         });
         let seq = request.request.seq.0;
         let route = Route::reply(Priority::from(request.request.priority), call.connection);
@@ -303,6 +315,10 @@ impl<C: Connect, K: Clock> Forwarder<C, K> {
             );
         }
         let mut sent = request.request.clone();
+        let names_load = in_load.is_some();
+        if let Some((_, inside)) = in_load {
+            sent.kind = inside;
+        }
         let context = front
             .reads_context
             .then(|| forwarded_context(call.peer, call.principal, request.request))
@@ -324,6 +340,9 @@ impl<C: Connect, K: Clock> Forwarder<C, K> {
         }
         if seq != 0 {
             front.in_flight.insert(seq, route);
+            if names_load && !front.opened.was_up {
+                front.commits.insert(seq);
+            }
         }
         let path = ids(front
             .prefix
@@ -351,6 +370,7 @@ impl<C: Connect, K: Clock> Forwarder<C, K> {
         };
         if front.link.take_waiting(seq) {
             front.opened.cancelled(seq);
+            front.commits.remove(&seq);
             if let Some(route) = front.in_flight.remove(&seq) {
                 self.answers.push_back((
                     seq,
@@ -453,6 +473,14 @@ impl<C: Connect, K: Clock> Forwarder<C, K> {
         let keys: Vec<Vec<u32>> = self.links.keys().cloned().collect();
         for key in keys {
             let front = self.links.get_mut(&key).expect("keys of the map");
+            // what waited for a load that is gone doesn't go to the next one: checked here, as the link may come up
+            // before the table's change is received
+            let up = self.mounts.now_up(front.prefix.path());
+            if !front.opened.was_up && up.is_none_or(|(id, _)| id != front.up) {
+                self.drop_link(&key);
+                self.send_closes(out).await;
+                continue;
+            }
             let down = pass_on(front, now, out, &mut self.buf, &mut self.answers).await;
             if let Some(why) = down {
                 let front = self.links.remove(&key).expect("keys of the map");
@@ -490,15 +518,16 @@ impl<C: Connect, K: Clock> Forwarder<C, K> {
 
     /// `front`'s backend is gone, its link down for `why`: what it didn't answer is answered `Unavailable`, its
     /// streams and observed levels are closed, all in the next [poll](Self::poll). Requests that waited for the
-    /// link never ran: they are answered `MountChanged` when another API is known to have taken the slot.
+    /// link never ran: they are answered `MountChanged` when another API is known to have taken the slot, a commit that
+    /// names its load also when the same API was loaded again.
     fn gone(&mut self, front: FrontLink<C>, why: Option<&LinkDown>) {
-        let has_other_api = matches!(why, Some(LinkDown::OtherApi))
-            || self
-                .mounts
-                .now_up(front.prefix.path())
-                .is_some_and(|(_, tag)| tag != front.tag);
+        let up = self.mounts.now_up(front.prefix.path());
+        let has_other_api =
+            matches!(why, Some(LinkDown::OtherApi)) || up.is_some_and(|(_, tag)| tag != front.tag);
+        let has_other_load = up.is_some_and(|(id, _)| id != front.up);
         for (seq, route) in front.in_flight {
-            let (site, kind) = if has_other_api && !front.opened.was_up {
+            let is_for_the_old = has_other_api || (has_other_load && front.commits.contains(&seq));
+            let (site, kind) = if is_for_the_old && !front.opened.was_up {
                 (err_seq::mount::CHANGED, ErrorKind::MountChanged)
             } else {
                 (err_seq::MOUNT_BACKEND_GONE, ErrorKind::Unavailable)
@@ -732,6 +761,7 @@ mod tests {
                 paths: BTreeSet::from([stream.clone()]),
                 ..Opened::default()
             },
+            commits: BTreeSet::new(),
         };
         forwarder.links.insert(slot, front);
 

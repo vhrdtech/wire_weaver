@@ -19,7 +19,7 @@ use futures_util::future::{Either, select};
 use futures_util::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, ReadHalf, WriteHalf};
 use futures_util::pin_mut;
 use wire_weaver::DisconnectReason;
-use wire_weaver::ww_version::{FullVersion, Version, WireVersion};
+use wire_weaver::ww_version::{ApiHashOwned, FullVersion, FullVersionOwned, Version, WireVersion};
 use ww_byte_stream::{Answer, AnswerError, MessageReader, MessageWriter, Preamble, Status, Target};
 use ww_device::Instant;
 use ww_link::hello::{Generations, Hello, Mismatch, Role};
@@ -51,6 +51,33 @@ pub(crate) struct LinkParams {
     /// The `ww_client_server` wire version the backend answers for: the front client's, so the error kinds it
     /// sends are ones that client reads. `None` reads none of those added since `w2.0`.
     pub model_wire: Option<WireVersion>,
+    /// The API the backend must serve, else the link ends with [LinkDown::OtherApi] before any request goes out on
+    /// it (SRV-129). `None` takes any.
+    pub api: Option<ServedApi>,
+}
+
+/// Which API a backend serves, as far as its `DeviceInfo` tells.
+#[derive(Clone, Debug)]
+pub(crate) struct ServedApi {
+    hash: ApiHashOwned,
+    version: FullVersionOwned,
+}
+
+impl ServedApi {
+    /// The API of the backend with these facts.
+    pub fn of(info: &DeviceInfoOwned) -> Self {
+        ServedApi {
+            hash: info.hash.no_docs.clone(),
+            version: info.user_api_version.clone(),
+        }
+    }
+
+    /// Whether `info` is of a backend with this API: by the hash, which leaves docs out, or by the version when the
+    /// backend tells no hash.
+    fn is_served_by(&self, info: &DeviceInfoOwned) -> bool {
+        self.hash == info.hash.no_docs
+            && (!self.hash.hash.is_empty() || self.version == info.user_api_version)
+    }
 }
 
 /// Why a link went down, or never came up.
@@ -66,6 +93,8 @@ pub enum LinkDown {
     Refused(Status),
     /// The other side speaks another generation of a layer (EVO-23).
     Generations(Mismatch),
+    /// The backend serves another API than its slot learned: it was replaced since (SRV-129).
+    OtherApi,
     /// Link setup took longer than it may.
     SetupTimeout,
     /// Nothing came from the backend for too long.
@@ -90,6 +119,7 @@ impl fmt::Display for LinkDown {
                 m.theirs,
                 m.ours
             ),
+            LinkDown::OtherApi => write!(f, "the backend serves another API than its slot learned"),
             LinkDown::SetupTimeout => write!(f, "link setup timed out"),
             LinkDown::PeerTimeout => write!(f, "the backend went quiet"),
             LinkDown::Disconnect(reason) => write!(f, "the backend disconnected: {reason:?}"),
@@ -181,7 +211,7 @@ impl<C: Connect> BackendLink<C> {
             io: Io::Connecting(Mutex::new(Box::pin(connector.connect()))),
             phase: Phase::Opening,
             params,
-            token: new_setup_token(),
+            token: random_nonzero(),
             info: None,
             down: None,
             held: false,
@@ -348,6 +378,10 @@ impl<C: Connect> BackendLink<C> {
                     self.consume();
                     match then {
                         Then::Nothing => {}
+                        Then::Setup if self.serves_other_api() => {
+                            self.fail(LinkDown::OtherApi);
+                            return self.down.take().map(LinkEvent::Down);
+                        }
                         Then::Setup => {
                             let setup = self.link_setup();
                             self.push(&Message::LinkSetup(setup), now);
@@ -362,6 +396,14 @@ impl<C: Connect> BackendLink<C> {
                 // a kind of a newer backend, or a malformed message: dropped, as a device drops them
                 Err(_) => self.consume(),
             }
+        }
+    }
+
+    /// Whether the backend, whose facts came, serves another API than this link is for.
+    fn serves_other_api(&self) -> bool {
+        match (&self.params.api, &self.info) {
+            (Some(api), Some(info)) => !api.is_served_by(info),
+            _ => false,
         }
     }
 
@@ -584,8 +626,9 @@ fn preamble(target: &Target) -> Vec<u8> {
         .encode()
 }
 
-/// A random, non-zero setup token for one link: it only has to differ from an earlier session's.
-fn new_setup_token() -> u64 {
+/// A random, non-zero number that differs from the ones before: a link's setup token, or what tells backends apart
+/// that tell no hash of their API.
+pub(crate) fn random_nonzero() -> u64 {
     use std::hash::{BuildHasher, Hasher};
     let mut h = std::hash::RandomState::new().build_hasher();
     h.write_u32(std::process::id());

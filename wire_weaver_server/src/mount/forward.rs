@@ -14,7 +14,9 @@ use wire_weaver::shrink_wrap::{
 use wire_weaver::ww_version::WireVersion;
 use wire_weaver::{CallContext, EventOut, EventWriter, MessageSink, Priority, Route};
 use ww_client_server::forwarded::forwarded_context;
-use ww_client_server::mount::{MountAnswer, MountPrefix, MountRequest, RewriteError, request_at};
+use ww_client_server::mount::{
+    ApiTag, MountAnswer, MountPrefix, MountRequest, RewriteError, request_at,
+};
 use ww_client_server::{
     Error, ErrorKind, Event, EventKind, PathKind, Request, RequestKind, ResourceIndex,
     StreamSideband, err_seq,
@@ -22,7 +24,7 @@ use ww_client_server::{
 use ww_device::{Clock, Instant};
 
 use super::connect::Connect;
-use super::link::{BackendLink, LinkEvent, LinkParams};
+use super::link::{BackendLink, LinkDown, LinkEvent, LinkParams};
 use super::table::{MountEvent, Mounts, ids};
 use crate::Connection;
 use crate::fanout::Subscription;
@@ -63,6 +65,9 @@ const PATH_ID_LEN_MAX: usize = 6;
 /// pass through unchanged. While it comes up, requests wait (at most 64). When the backend goes, every
 /// request it didn't answer is answered `Unavailable`, and every stream opened and every trait level observed under
 /// the slot gets a `Close` sideband at its path, which ends the client's stream or observers.
+///
+/// A request built for another API than the backend's never reaches it (SRV-129): it is answered `MountChanged`,
+/// also when the backend was replaced while the request waited for the link.
 pub struct Forwarder<C: Connect, K: Clock> {
     mounts: Mounts<C>,
     clock: K,
@@ -77,6 +82,9 @@ pub struct Forwarder<C: Connect, K: Clock> {
     links: BTreeMap<Vec<u32>, FrontLink<C>>,
     /// Errors this side answers with itself, sent in the next [poll](Self::poll).
     answers: VecDeque<(u32, Route, u32, ErrorKind<'static>)>,
+    /// Paths (the front's) of streams and trait levels whose backend is gone, sent a `Close` in the next
+    /// [poll](Self::poll).
+    closes: Vec<Vec<u32>>,
     /// Requests and events are rewritten here.
     buf: GrowBuffer,
 }
@@ -84,8 +92,12 @@ pub struct Forwarder<C: Connect, K: Clock> {
 /// One front connection's link to one slot's backend.
 struct FrontLink<C: Connect> {
     link: BackendLink<C>,
-    /// The mount this link belongs to: another one at the same slot makes it stale.
-    epoch: u64,
+    /// Which time the slot's backend came up this link belongs to: another one makes it stale.
+    up: u64,
+    /// The tag of the API its requests were built for.
+    tag: ApiTag,
+    /// The link came up, so what waited for it went to the backend.
+    was_up: bool,
     prefix: MountPrefix<Vec<ResourceIndex>>,
     /// The backend reads request contexts and cancels.
     reads_context: bool,
@@ -115,13 +127,15 @@ impl<C: Connect, K: Clock> Forwarder<C, K> {
                 .and_then(|version| version.model_wire),
             links: BTreeMap::new(),
             answers: VecDeque::new(),
+            closes: Vec::new(),
             buf: GrowBuffer::new(connection.message_len_max),
         }
     }
 
     /// Send `request` on to the backend mounted at its slot; for a slot's `<slot>_request` handler, with its
-    /// `cx.call()`. `Unavailable` when nothing is up there. Errors found on the way (too long, too many waiting) are
-    /// answered in the next [poll](Self::poll).
+    /// `cx.call()`. `Unavailable` when nothing is up there; `Changed` when the request was built for another API than
+    /// the one there, or doesn't say for which, except an `Introspect` of the whole API. Errors found on the way (too
+    /// long, too many waiting) are answered in the next [poll](Self::poll).
     ///
     /// The request goes with `call.peer`, the client as this server sees it, in its context's `forwarded_for`
     /// (SRV-79): whatever the client put there is replaced. A backend that trusts this server's connections
@@ -136,15 +150,22 @@ impl<C: Connect, K: Clock> Forwarder<C, K> {
             return MountAnswer::Unavailable;
         };
         let key = ids(&prefix);
-        let Some((connector, options, epoch, facts)) = self.mounts.backend(&prefix) else {
+        let Some((connector, options, up)) = self.mounts.backend(&prefix) else {
             self.drop_link(&key);
             return MountAnswer::Unavailable;
         };
+        // how a client learns which API is there
+        let asks_which = request.api.is_none()
+            && request.path.is_empty()
+            && matches!(request.request.kind, RequestKind::Introspect);
+        if request.api != Some(up.tag) && !asks_which {
+            return MountAnswer::Changed;
+        }
         let now = self.clock.now();
         if self
             .links
             .get(&key)
-            .is_some_and(|front| front.epoch != epoch || front.link.is_down())
+            .is_some_and(|front| front.up != up.id || front.link.is_down())
         {
             self.drop_link(&key);
         }
@@ -155,13 +176,17 @@ impl<C: Connect, K: Clock> Forwarder<C, K> {
                     target: options.target,
                     message_len_max: self.message_len_max,
                     model_wire: self.model_wire,
+                    // the backend may be replaced before the table hears of it
+                    api: Some(up.api),
                 },
                 now,
             ),
-            epoch,
+            up: up.id,
+            tag: up.tag,
+            was_up: false,
             prefix: MountPrefix::from_vec(prefix),
-            reads_context: facts.request_context,
-            message_len_max: usize::try_from(facts.dev_max_message_len).unwrap_or(usize::MAX),
+            reads_context: up.request_context,
+            message_len_max: usize::try_from(up.dev_max_message_len).unwrap_or(usize::MAX),
             in_flight: BTreeMap::new(),
             closable: BTreeSet::new(),
         });
@@ -207,7 +232,11 @@ impl<C: Connect, K: Clock> Forwarder<C, K> {
             .prefix
             .join(request.path)
             .expect("a Vec store holds any path"));
-        match &request.request.kind {
+        // in a slot of the backend's own API it may be wrapped once more; one that doesn't open opens nothing
+        let Ok(kind) = request.request.kind.innermost() else {
+            return MountAnswer::Forwarded;
+        };
+        match &kind {
             RequestKind::StreamOpen { .. }
             | RequestKind::StreamSideband {
                 sideband: StreamSideband::Open,
@@ -264,7 +293,11 @@ impl<C: Connect, K: Clock> Forwarder<C, K> {
     /// Completes when there is something to send: a backend's event or link change, a change of the mount table,
     /// an answer of this side's own. Cancel-safe.
     pub async fn wait(&mut self) {
-        if !self.answers.is_empty() || !self.changes.is_empty() || self.lagged {
+        if !self.answers.is_empty()
+            || !self.closes.is_empty()
+            || !self.changes.is_empty()
+            || self.lagged
+        {
             return;
         }
         let ready: Vec<_> = self
@@ -319,22 +352,26 @@ impl<C: Connect, K: Clock> Forwarder<C, K> {
             .iter()
             .filter(|(_, front)| {
                 (lagged || changes.iter().any(|change| touches(change, front)))
-                    && self.mounts.epoch_up(front.prefix.path()) != Some(front.epoch)
+                    && self
+                        .mounts
+                        .now_up(front.prefix.path())
+                        .is_none_or(|(id, _)| id != front.up)
             })
             .map(|(key, _)| key.clone())
             .collect();
         for key in stale {
-            if let Some(front) = self.links.remove(&key) {
-                self.gone(front, out).await;
-            }
+            self.drop_link(&key);
         }
+        // before anything of a new link to the same slot
+        self.send_closes(out).await;
         let keys: Vec<Vec<u32>> = self.links.keys().cloned().collect();
         for key in keys {
             let front = self.links.get_mut(&key).expect("keys of the map");
             let down = pass_on(front, now, out, &mut self.buf, &mut self.answers).await;
-            if down {
+            if let Some(why) = down {
                 let front = self.links.remove(&key).expect("keys of the map");
-                self.gone(front, out).await;
+                self.gone(front, Some(&why));
+                self.send_closes(out).await;
             } else {
                 front.link.flush().await;
             }
@@ -361,30 +398,33 @@ impl<C: Connect, K: Clock> Forwarder<C, K> {
 
     fn drop_link(&mut self, key: &[u32]) {
         if let Some(front) = self.links.remove(key) {
-            // answered in the next poll: the requests it had are gone with it
-            for (seq, route) in front.in_flight {
-                self.answers.push_back((
-                    seq,
-                    route,
-                    err_seq::MOUNT_BACKEND_GONE,
-                    ErrorKind::Unavailable,
-                ));
-            }
+            self.gone(front, None);
         }
     }
 
-    /// `front`'s backend is gone: what it didn't answer is answered `Unavailable`, its streams and observed levels
-    /// are closed.
-    async fn gone(&mut self, front: FrontLink<C>, out: &mut EventWriter<'_, impl MessageSink>) {
+    /// `front`'s backend is gone, its link down for `why`: what it didn't answer is answered `Unavailable`, its
+    /// streams and observed levels are closed, all in the next [poll](Self::poll). Requests that waited for the
+    /// link while another API took the slot never ran: they are answered `MountChanged`.
+    fn gone(&mut self, front: FrontLink<C>, why: Option<&LinkDown>) {
+        let has_other_api = matches!(why, Some(LinkDown::OtherApi))
+            || self
+                .mounts
+                .now_up(front.prefix.path())
+                .is_some_and(|(_, tag)| tag != front.tag);
         for (seq, route) in front.in_flight {
-            self.answers.push_back((
-                seq,
-                route,
-                err_seq::MOUNT_BACKEND_GONE,
-                ErrorKind::Unavailable,
-            ));
+            let (site, kind) = if has_other_api && !front.was_up {
+                (err_seq::mount::CHANGED, ErrorKind::MountChanged)
+            } else {
+                (err_seq::MOUNT_BACKEND_GONE, ErrorKind::Unavailable)
+            };
+            self.answers.push_back((seq, route, site, kind));
         }
-        for path in front.closable {
+        self.closes.extend(front.closable);
+    }
+
+    /// Tell the client that the streams and levels of backends that are gone ended.
+    async fn send_closes(&mut self, out: &mut EventWriter<'_, impl MessageSink>) {
+        for path in std::mem::take(&mut self.closes) {
             let path: Vec<ResourceIndex> = path
                 .iter()
                 .map(|id| ResourceIndex::new(wire_weaver::shrink_wrap::UNib32(*id)))
@@ -436,18 +476,22 @@ fn rewritten_request<'b>(
     Some(&buf.bytes()[start..start + len])
 }
 
-/// Send what `front`'s backend sent on to the client, rewritten with the slot's prefix. True when its link is down.
+/// Send what `front`'s backend sent on to the client, rewritten with the slot's prefix. Why its link is down, once
+/// it is.
 async fn pass_on<C: Connect>(
     front: &mut FrontLink<C>,
     now: Instant,
     out: &mut EventWriter<'_, impl MessageSink>,
     buf: &mut GrowBuffer,
     answers: &mut VecDeque<(u32, Route, u32, ErrorKind<'static>)>,
-) -> bool {
+) -> Option<LinkDown> {
     while let Some(event) = front.link.next_event(now) {
         let bytes = match event {
-            LinkEvent::Up => continue,
-            LinkEvent::Down(_) => return true,
+            LinkEvent::Up => {
+                front.was_up = true;
+                continue;
+            }
+            LinkEvent::Down(why) => return Some(why),
             LinkEvent::Data(bytes) => bytes,
         };
         let Ok(Event { seq, result }) = Event::from_ww_bytes(bytes) else {
@@ -530,18 +574,103 @@ async fn pass_on<C: Connect>(
             ));
         }
     }
-    false
+    None
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::mount::global_paths::tests::{tags, tv};
+    use std::future::Pending;
+    use std::io;
     use std::net::SocketAddr;
     use wire_weaver::shrink_wrap::UNib32;
-    use wire_weaver::{Peer, PeerKey, Principal, TraceContext, TraceFlags, TraceId};
+    use wire_weaver::{
+        ConnectionId, Peer, PeerKey, Principal, ServerTag, TraceContext, TraceFlags, TraceId,
+    };
+    use ww_byte_stream::Target;
     use ww_client_server::RequestContext;
     use ww_client_server::forwarded::{ForwardedPeer, ForwardedPrincipal};
     use ww_client_server::ww_si::Millis;
+    use ww_device::PeerMeta;
+
+    /// A backend whose link never opens.
+    struct Silent;
+
+    impl Connect for Silent {
+        type Stream = futures_util::io::Cursor<Vec<u8>>;
+        type Opening = Pending<io::Result<Self::Stream>>;
+
+        fn connect(&self) -> Self::Opening {
+            std::future::pending()
+        }
+    }
+
+    struct Stopped;
+
+    impl Clock for Stopped {
+        fn now(&self) -> Instant {
+            Instant::from_millis(100)
+        }
+
+        async fn wait_until(&self, _: Instant) {
+            std::future::pending().await
+        }
+    }
+
+    /// A request that finds its slot's backend gone before the poll does ends the streams of the old link too.
+    #[test]
+    fn a_request_that_finds_the_backend_gone_closes_its_streams() {
+        let connection = Connection {
+            id: ConnectionId(1),
+            peer: Peer::Local,
+            server: ServerTag::NONE,
+            client: PeerMeta::default(),
+            client_version: None,
+            message_len_max: 512,
+            pumps: (),
+        };
+        let mut forwarder = Forwarder::new(&Mounts::new(tv()), &connection, Stopped);
+        let at = |ids: &[u32]| -> Vec<ResourceIndex> {
+            ids.iter()
+                .map(|id| ResourceIndex::new(UNib32(*id)))
+                .collect()
+        };
+        let (slot, stream) = (vec![0, 1], vec![0, 1, 3]);
+        let params = LinkParams {
+            target: Target::Device(String::new()),
+            message_len_max: 512,
+            model_wire: None,
+            api: None,
+        };
+        let front = FrontLink {
+            link: BackendLink::open(&Silent, params, Stopped.now()),
+            up: 1,
+            tag: tags()[0],
+            was_up: true,
+            prefix: MountPrefix::from_vec(at(&slot)),
+            reads_context: false,
+            message_len_max: 512,
+            in_flight: BTreeMap::new(),
+            closable: BTreeSet::from([stream.clone()]),
+        };
+        forwarder.links.insert(slot, front);
+
+        let path = at(&stream);
+        let request = Request {
+            path_kind: PathKind::absolute(&path),
+            ..request(None)
+        };
+        let asked = MountRequest {
+            request: &request,
+            path: &path[2..],
+            api: Some(tags()[0]),
+        };
+        let answer = forwarder.forward(&CallContext::new(3), &asked);
+        assert_eq!(answer, MountAnswer::Unavailable);
+        assert!(forwarder.links.is_empty());
+        assert_eq!(forwarder.closes, [stream]);
+    }
 
     fn request<'a>(context: Option<&'a RequestContext>) -> Request<'a> {
         Request {

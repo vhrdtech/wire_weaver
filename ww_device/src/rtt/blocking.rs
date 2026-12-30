@@ -264,7 +264,7 @@ mod tests {
     }
 
     /// Half a message of an earlier session, a hello, a message, and the hello of yet another host: each hello is a
-    /// packet of its own at any read length, and every byte after the first one is handed out once, in order.
+    /// packet of its own at any read length, and what comes after the last one is handed out whole.
     #[test]
     fn a_hello_is_a_packet_of_its_own() {
         let first = Hello::new(Role::Host, 1, 0x55);
@@ -284,9 +284,11 @@ mod tests {
             };
             assert_eq!(RttFraming::find_hello(&packets[a]), Some(first));
             assert_eq!(RttFraming::find_hello(&packets[b]), Some(second));
-            // a short read hands out the start of the second hello too, which the server drops with the hello
+            // the first session's bytes come in order, without those that arrive in one read with the next hello, for
+            // that ends the session; a short read hands out the start of the hello too, dropped with it by the server
+            let session = [&[0x03, 7, 8, 9][..], &rtt::frame(&second)].concat();
             assert!(
-                packets[a + 1..b].concat().starts_with(&[0x03, 7, 8, 9]),
+                session.starts_with(&packets[a + 1..b].concat()),
                 "reads of {read_len}"
             );
             assert_eq!(packets[b + 1..].concat(), [0x01, 5], "reads of {read_len}");

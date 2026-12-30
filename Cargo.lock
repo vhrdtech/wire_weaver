@@ -7074,6 +7074,7 @@ dependencies = [
  "wire_weaver",
  "wire_weaver_client",
  "wire_weaver_server",
+ "ww_arming",
  "ww_byte_stream",
  "ww_chorus",
  "ww_client_server",

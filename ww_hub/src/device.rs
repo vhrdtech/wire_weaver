@@ -33,11 +33,12 @@ use ww_byte_stream::Status;
 use ww_device::ww_link::Kind;
 
 use crate::Hub;
+use crate::arming::ToldLevel;
 use crate::bus::NodeHold;
 use crate::claims::{self, Target};
 use crate::envelope::{self, Op, Unsolicited};
 use crate::forwards::{self, Fetched, ForwardRx, ForwardTx};
-use crate::holds::{Acts, Asked, Held, Holds, Standing};
+use crate::holds::{Acts, Asked, Done, Held, Holds, Listed, NotEnded, Standing};
 use crate::tunnel::{Closing, DeviceLinkInfo, TunnelQueue};
 use ww_client_server::target::{self, Access, Place, Unplaced};
 
@@ -107,14 +108,27 @@ pub(crate) enum ToDevice {
     Tunnels {
         reply: oneshot::Sender<Vec<u32>>,
     },
-    /// The open holds on the device's levels (SRV-118)
-    Holds {
+    /// The levels of the device that programs hold (SRV-118) or have armed (SRV-122)
+    Levels {
+        of: Listed,
         reply: oneshot::Sender<Vec<Held>>,
     },
     /// A person ends the hold `id`: the device hears that its holder is lost
     EndHold {
         id: u32,
         done: oneshot::Sender<Result<(), ww_hub_api::EndHoldErrorOwned>>,
+    },
+    /// A person stops the program that has armed the level `id`: the device hears it
+    Disarm {
+        id: u32,
+        done: oneshot::Sender<Result<(), ww_hub_api::DisarmErrorOwned>>,
+    },
+    /// A program arms this level: its calls there through `tunnels` are read (SRV-122). The answer: whether one of them
+    /// is open
+    Tell {
+        tunnels: Vec<u32>,
+        level: ToldLevel,
+        reply: oneshot::Sender<bool>,
     },
     /// Whether the device is steered changed (SRV-31): its linger is looked at again
     Recheck,
@@ -802,7 +816,11 @@ impl Device {
             // no claim comes between the look at the claims and the note of a hold
             let verdict = {
                 let mut holds = self.holds.locked();
-                let verdict = self.refused(&state, id, &bytes, decoded.take());
+                let verdict = if holds.is_pinging(id, &bytes) {
+                    Verdict::Go
+                } else {
+                    self.refused(&state, id, &bytes, decoded.take())
+                };
                 if matches!(verdict, Verdict::Go) {
                     asked = holds.sent(id, &bytes);
                 }
@@ -1254,16 +1272,26 @@ impl State {
                     self.forward(HUB_ITSELF, 0, &request, Purpose::Introspect)?;
                 }
             },
-            ToDevice::Holds { reply } => _ = reply.send(self.holds.locked().list()),
-            ToDevice::EndHold { id, done } => match self.end_of(id) {
-                // in line with the holder's requests: it lives, and they are not dropped
-                Some(end) => {
-                    let rest = envelope::split_seq(&end).map(|(_, rest)| rest.to_vec());
-                    let asked = Purpose::Hold(Asked::ByHub { id, done });
-                    self.forward(HUB_ITSELF, 1, &rest.unwrap_or_default(), asked)?;
+            ToDevice::Levels { of, reply } => _ = reply.send(self.holds.locked().open(of)),
+            ToDevice::EndHold { id, done } => {
+                self.end_level(Listed::Held, id, Done::Hold(done))?;
+            }
+            ToDevice::Disarm { id, done } => {
+                self.end_level(Listed::Armed, id, Done::Arming(done))?;
+            }
+            ToDevice::Tell {
+                tunnels,
+                level,
+                reply,
+            } => {
+                let open = tunnels.into_iter();
+                let open: Vec<u32> = open.filter(|id| self.tunnels.contains_key(id)).collect();
+                let mut holds = self.holds.locked();
+                for tunnel in &open {
+                    holds.tell(*tunnel, level.clone());
                 }
-                None => _ = done.send(Err(ww_hub_api::EndHoldErrorOwned::UnknownHold)),
-            },
+                _ = reply.send(!open.is_empty());
+            }
             ToDevice::Recheck => {}
             ToDevice::Capture(capture, tap) => {
                 if !is_current(&self.capture, &capture) {
@@ -1307,9 +1335,17 @@ impl State {
         Ok(())
     }
 
-    /// The request that ends the hold `id`, see [Holds::end].
-    fn end_of(&self, id: u32) -> Option<Vec<u8>> {
-        self.holds.locked().end(id)
+    /// A person ends the level `id` of a list, see [Holds::end].
+    fn end_level(&mut self, of: Listed, id: u32, done: Done) -> Result<(), ()> {
+        let end = self.holds.locked().end(of, id);
+        let Some((end, protocol)) = end else {
+            done.tell(Err(NotEnded::UnknownId));
+            return Ok(());
+        };
+        // in line with the program's requests: it lives, and they are not dropped
+        let rest = envelope::split_seq(&end).map(|(_, rest)| rest.to_vec());
+        let asked = Purpose::Hold(Asked::ByHub { id, protocol, done });
+        self.forward(HUB_ITSELF, 1, &rest.unwrap_or_default(), asked)
     }
 
     /// A client's request that no claim has to be asked about.
@@ -1922,6 +1958,9 @@ impl State {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod arming_tests;
 
 #[cfg(test)]
 mod bounds_tests;

@@ -116,7 +116,7 @@ tokio = { workspace = true, features = ["rt", "macros", "time", "sync", "net"] }
 # the critical section of the event queue, which nothing else links when this crate's tests are built alone
 wire_weaver = { workspace = true, features = ["std"] }
 # the slot of `mount`, also when this crate's tests are built alone
-ww_device = { path = ".", features = ["mounts"] }
+ww_device = { workspace = true, features = ["mounts"] }
 ww_version.workspace = true
 
 # The workspace lints, copied: this crate holds unsafe code (`unsafe = true` in layers.toml), which the workspace

@@ -1184,25 +1184,6 @@ fn request_goes_on_at_the_slots_path() {
     let path: Vec<u32> = path.iter().map(|id| id.unwrap().get().0).collect();
     assert_eq!(path, [3, 1, 2, 4]);
     assert_is_read_for(&back.kind, slot.api_tag().unwrap());
-
-    // the tag goes inside of a time
-    let timed = Request {
-        kind: RequestKind::At {
-            t: ww_client_server::timed::AT_ONCE,
-            kind: RefBox::new(&RequestKind::Read),
-        },
-        path_kind: player(3, &from),
-        ..request
-    };
-    let timed = timed.to_ww_bytes(&mut buf).unwrap().to_vec();
-    let rewritten = traits
-        .request_into_mount(&timed, |_| false, &mut out)
-        .expect("into the slot");
-    let back = Request::from_ww_bytes(rewritten).unwrap();
-    let RequestKind::At { kind, .. } = back.kind else {
-        panic!("{:?}", back.kind);
-    };
-    assert_is_read_for(&kind.read().unwrap(), slot.api_tag().unwrap());
     assert!(
         traits
             .request_into_mount(&[0xff], |_| false, &mut out)
@@ -1213,4 +1194,34 @@ fn request_goes_on_at_the_slots_path() {
             .request_into_mount(&bytes, |_| false, &mut out)
             .is_none()
     );
+}
+
+/// The tag goes inside of a time.
+#[cfg(feature = "timed")]
+#[test]
+fn a_timed_request_gets_the_tag_inside() {
+    let slot = with_model(model_with_player());
+    let mut traits = ModuleTraits::<1>::new();
+    traits.slot(&API, &slot);
+    let from = resource_path([4]);
+    let (mut buf, mut out) = ([0u8; 64], [0u8; 64]);
+    let timed = Request {
+        seq: UVlq32Backfill(9),
+        priority: Priority::NORMAL.to_wire(),
+        context: Default::default(),
+        path_kind: player(3, &from),
+        kind: RequestKind::At {
+            t: ww_client_server::timed::AT_ONCE,
+            kind: RefBox::new(&RequestKind::Read),
+        },
+    };
+    let timed = timed.to_ww_bytes(&mut buf).unwrap().to_vec();
+    let rewritten = traits
+        .request_into_mount(&timed, |_| false, &mut out)
+        .expect("into the slot");
+    let back = Request::from_ww_bytes(rewritten).unwrap();
+    let RequestKind::At { kind, .. } = back.kind else {
+        panic!("{:?}", back.kind);
+    };
+    assert_is_read_for(&kind.read().unwrap(), slot.api_tag().unwrap());
 }

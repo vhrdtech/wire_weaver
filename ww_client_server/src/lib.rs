@@ -1402,7 +1402,7 @@ impl<'i> Request<'i> {
         Ok((request, Some(api)))
     }
 
-    /// Whether the request only reads, also in a mount slot (`ExtendedKind::InMount`) or as a [RequestKind::At] for now:
+    /// Whether the request only reads, also in a mount slot (`ExtendedKind::InMount`) or as a [RequestKind::At] that is due:
     /// a safe state that comes in between leaves it as right as before.
     pub fn only_reads(&self) -> bool {
         let kind = self.clone().due().and_then(|due| due.kind.innermost());
@@ -1412,7 +1412,7 @@ impl<'i> Request<'i> {
         )
     }
 
-    /// The request with a [RequestKind::At] for now turned into what it does, a later one into
+    /// The request with a [RequestKind::At] that is due turned into what it does, a later one into
     /// [RequestKind::Unknown].
     #[inline(always)]
     #[cfg_attr(

@@ -125,6 +125,23 @@ no mistake, it returns at once and the loop runs. These are the numbers a sketch
 | 4 | A range is empty or wider than its type. |
 | 7 | The names and the descriptions are too long together. |
 
+### The PC doesn't find the board
+
+First look at the LED: when it blinks a number from the table above, the USB still works, and `ww` can read
+`setup_error`. When `ww list` shows no board at all, the cable or the computer may be the cause. Some USB cables carry
+only power.
+
+Two errata of the RP2040, the chip of the first Pico, look the same. The
+[RP2040 datasheet](https://datasheets.raspberrypi.com/rp2040/rp2040-datasheet.pdf) lists them in appendix B, and the
+RP2350 of the Pico 2 has neither:
+
+- **RP2040-E5**, "USB device fails to exit RESET state on busy USB bus", on the chip versions B0 and B1. It happens
+  beside a busy device on the same USB hub, such as a USB serial port. The datasheet says: "Connecting the RP2040 to a
+  separate USB hub to any busy devices will also fix the problem."
+- **RP2040-E15**, "USB Device controller will hang if certain bus errors occur during an IN transfer", on every version.
+  It is known from the ports of a Raspberry Pi 4 or 400. The datasheet's remedy is newer firmware for the USB
+  controller of that computer: run `sudo rpi-eeprom-update -a` on it.
+
 ## A debug probe instead of USB
 
 A board without USB can use the debug probe as its cable, over [RTT](rtt.md). The sketch stays the same, and only the

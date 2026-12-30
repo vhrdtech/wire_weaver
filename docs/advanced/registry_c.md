@@ -106,7 +106,7 @@ An interrupt that receives a packet while the loop is inside the library gets `W
 
 ## Errors
 
-Every call returns a number, and `WW_OK` is 0. The numbers from 1 to 10 are mistakes of the registration. The first one stays: later calls return it too, and the device serves the property `setup_error`, which explains it in words. A firmware may therefore ignore the results.
+Every call returns a number, and `WW_OK` is 0. The numbers from 1 to 11 are mistakes of the registration. The first one stays: later calls return it too, and the device serves the property `setup_error`, which explains it in words. A firmware may therefore ignore the results.
 
 The numbers from 100 on concern only the call that returned them, such as a null pointer or a call at the wrong time. That call did nothing.
 
@@ -121,6 +121,8 @@ The numbers from 100 on concern only the call that returned them, such as a null
 | `thumbv7em-none-eabihf` | Cortex-M4F, M7F | STM32F4, SAMD51, nRF52 |
 | `thumbv8m.main-none-eabihf` | Cortex-M33F | RP2350 |
 | `riscv32imc-unknown-none-elf` | RV32IMC | ESP32-C3 |
+
+A firmware without streams and observed properties saves about 10 KB of flash with a library built without the cargo feature `live`: add `--no-default-features` to the `cargo rustc` line of the recipe. The calls `ww_stream` and `ww_push_*` are missing from that library.
 
 The firmware provides three functions. `ww_port_lock` turns interrupts off and returns their state before, and `ww_port_unlock` restores it. Pairs of them may be inside each other. `ww_port_panic` runs when the library finds a fault in itself. It brings the outputs to their safe state and resets the chip.
 

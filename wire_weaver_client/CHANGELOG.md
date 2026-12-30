@@ -159,6 +159,7 @@
 
 ### Features
 
+- `in_process::rtt_device` connects a test's simulated RTT rings through the real RTT transport (SRV-125).
 - `expr::parse_value` takes a `Point` as `"25 °C"`, and `to_expr` prints it as `q!("25 °C")` (CLT-134).
 - `DynResource::mount_slot` and `mounted_root` are public, for a program that keeps its `MountView`; `MountPresenceOwned` is re-exported (TOOL-49).
 - `Commander::prepare_arm`, `PreparedArm`, `Armed`: arm a level through the trait `Arming`, with pings, claim and `disarm` (SRV-122).

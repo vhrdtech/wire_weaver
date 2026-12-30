@@ -4,8 +4,8 @@ level: advanced
 
 # `ww api` { #ww-api }
 
-`ww api` works on the source code of an [[API crate]] instead of a device. Only `ww api trait` reads a device. It parses the crate the same way that
-`ww_codegen!` does, so it needs no device and no build. It finds traits only in `src/lib.rs`. It resolves a dependency
+`ww api` works on the source code of an [[API crate]] instead of a device. Only `ww api trait` reads a device. The other
+commands parse the crate the same way that `ww_codegen!` does, so they need no device and no build. `ww` finds traits only in `src/lib.rs`. It resolves a dependency
 reached through the re-export of another crate only for the ones that `wire_weaver` re-exports (`ww_version`,
 `shrink_wrap`). It cannot load a crate whose version comes from the workspace.
 

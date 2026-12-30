@@ -12,6 +12,7 @@
 
 ### Features
 
+- `ww api trait` prints the API crate of a connected device or a saved bundle; `--out` writes it (SRV-128).
 - `ww call 'setpoint = "25 °C"'` writes a temperature or a timestamp as `ww` prints it (CLT-134).
 - `ww bus schedule` draws a bus's cycle and compares each node's table and slot counts (CBUS-23).
 - `ww bus budget` counts the schedule's publications without `--publish` (CBUS-23).

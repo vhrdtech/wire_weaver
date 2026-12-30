@@ -1558,17 +1558,8 @@ impl State {
             }
             !last
         });
-        // nobody else reads them: closed on the device as the client would have
         for path in close {
-            if let Some(req) = envelope::request(
-                &path,
-                Priority::NORMAL,
-                RequestKindOwned::StreamSideband {
-                    sideband: StreamSideband::Close,
-                },
-            ) {
-                self.send_own(req)?;
-            }
+            self.close_stream(&path);
         }
         let mut changed = vec![];
         self.observed.retain(|path, level| {
@@ -1731,13 +1722,28 @@ impl State {
             }
         }
         if stream.subs.is_empty() && waiting.is_empty() {
+            let is_open = stream.opened.is_some();
             self.streams.remove(&path);
+            if is_open {
+                // its client left before the answer
+                self.close_stream(&path);
+            }
         }
         // answered from the cache, or the next one opens it
         for (t, bytes) in waiting {
             if self.request(t, bytes).is_err() {
                 return;
             }
+        }
+    }
+
+    /// Closes a stream on the device that nobody reads any more, as its client would have.
+    fn close_stream(&mut self, path: &[u32]) {
+        let sideband = StreamSideband::Close;
+        let kind = RequestKindOwned::StreamSideband { sideband };
+        if let Some(close) = envelope::request(path, Priority::NORMAL, kind) {
+            // only queued here: an event loop that is gone is noticed when it is sent
+            _ = self.send_own(close);
         }
     }
 

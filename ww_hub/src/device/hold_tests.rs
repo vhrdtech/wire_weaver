@@ -139,6 +139,44 @@ fn a_stream_close_is_not_the_clients_own() {
     }
 }
 
+/// Its client left, or closed it, before the device answered the open: nobody would close it later.
+#[test]
+fn a_stream_that_opens_for_nobody_is_closed() {
+    let kind = RequestKindOwned::StreamOpen {
+        resume: None,
+        max_age: None,
+        raw: false,
+        args: wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned(vec![]),
+    };
+    let open = envelope::request(&[PROPERTY], Priority::NORMAL, kind).unwrap();
+    let (_, rest) = envelope::split_seq(&open).unwrap();
+    for is_open in [true, false] {
+        let (mut state, _queues) = two_clients();
+        state.request(1, envelope::with_seq(1, rest)).unwrap();
+        let tag = answered_tag(&sent(&mut state)[0]);
+        state.leave(1).unwrap();
+        assert!(sent(&mut state).is_empty(), "not known yet");
+        if is_open {
+            let event = envelope::written(1);
+            let last = true;
+            let reply = Forwarded::Reply { tag, event, last };
+            state.on_forwarded(reply).unwrap();
+        } else {
+            let error = wire_weaver_client::Error::Timeout;
+            let failed = Forwarded::Failed { tag, error };
+            state.on_forwarded(failed).unwrap();
+        }
+        assert!(state.streams.is_empty());
+        let out = sent(&mut state);
+        assert_eq!(out.len(), usize::from(is_open));
+        if let Some(close) = out.first() {
+            let (bytes, tag) = forwarded(close);
+            assert!(matches!(envelope::classify(bytes), Op::StreamClose(p) if p == [PROPERTY]));
+            assert_eq!(tag, HUB_OWN);
+        }
+    }
+}
+
 #[test]
 fn a_person_ends_a_holder() {
     let (mut state, _queues) = two_clients();

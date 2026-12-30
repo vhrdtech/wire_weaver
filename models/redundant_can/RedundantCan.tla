@@ -44,9 +44,9 @@ CONSTANTS
   SlotAt,         \* when its slots are, in ticks after BlockAt: <<>> for a sender that doesn't know the schedule
   AgesByRank,     \* 6a90e06ba: what is late or far ahead goes by the frames of the same rank
   UrgentFirst,    \* 3e56cdac3: a stop or a slot passes the ordinary frames of the other buses
-  KeepsBehind,    \* 33fa6d7ff: behind a stop or a slot there may be ordinary frames of any age
   SlotWaits,      \* 078c3b66d: a prepared slot doesn't pass what waits behind the first stop
   DropsSlots,     \* a slot that still waits at the end of the block is dropped (Hold::close)
+  StopsWaitAlone, \* each stop has a time of its own after which a bus gives it up (Kept::give_up)
   ShowsEachRank   \* a bus shows its first frame of each rank: when it shows one alone, that hides older ones of other ranks
 
 ASSUME Buses \in 2..8 /\ Good \in 0..Buses
@@ -122,8 +122,6 @@ SenderNow == IF SlotAt = <<>> THEN now ELSE Free(now)
 \* Hold::waiting: without the stops that wait, and without slots
 Waiting(d) == Len(d.q) + (IF d.ghost = 0 \/ Rank(d.ghost) = 1 THEN 0 ELSE 1)
 
-NoGiveUp == [last |-> 0, at |-> 0]
-
 Leave(b, last) == [b EXCEPT !.part = "Out", !.lacks = last, !.outSince = SenderNow]
 
 \* TxBus::sample. One sample for each quarter of a window.
@@ -182,16 +180,21 @@ Cancel(d, keep) ==
       gone == Len(d.q) - kept
   IN  EndAttempt(d, [d EXCEPT !.q = SubSeq(d.q, gone + 1, Len(d.q)), !.slots = IF keep = 0 THEN <<>> ELSE @], 2)
 
-\* Hold::limit_stops: another bus delivered the stops up to `delivered`, 0 for none
+\* Hold::limit_stops: another bus delivered the stops up to `delivered`, 0 for none. `giveUp` has the times after which this bus
+\* drops the stops up to `last`. Without `StopsWaitAlone` it has one time only, and a later stop gets one when that is over.
 LimitStops(d, delivered) ==
-  IF d.stops = <<>> THEN [d EXCEPT !.elsewhere = 0, !.giveUp = NoGiveUp]
+  IF d.stops = <<>> THEN [d EXCEPT !.elsewhere = 0, !.giveUp = <<>>]
   ELSE
     LET last == IF delivered # 0 THEN delivered ELSE d.elsewhere
-        due  == IF d.giveUp.last = 0 /\ last # 0 /\ d.stops[1] <= last
-                THEN [last |-> last, at |-> now + Window] ELSE d.giveUp
+        waits == d.giveUp
+        isNew == IF waits = <<>> THEN d.stops[1] <= last ELSE StopsWaitAlone /\ last > waits[Len(waits)].last
+        due  == IF isNew THEN Append(waits, [last |-> last, at |-> now + Window]) ELSE waits
         d1   == [d EXCEPT !.elsewhere = last, !.giveUp = due]
-    IN  IF due.last = 0 \/ now < due.at THEN d1
-        ELSE EndAttempt(d1, [d1 EXCEPT !.giveUp = NoGiveUp, !.stops = SelectSeq(@, LAMBDA n : n > due.last)], 2)
+        over == {0} \cup {w.last : w \in {w \in Range(due) : now >= w.at}}
+        drops == CHOOSE n \in over : \A o \in over : n >= o
+    IN  IF drops = 0 THEN d1
+        ELSE EndAttempt(d1, [d1 EXCEPT !.giveUp = SelectSeq(@, LAMBDA w : w.last > drops),
+                                       !.stops = SelectSeq(@, LAMBDA n : n > drops)], 2)
 
 \* The last stop that a bus but `i` delivered
 DeliveredBeside(drivers, i) ==
@@ -367,7 +370,7 @@ Arrives(n, i) ==
   /\ LET late == {m \in missed[i] : m < n /\ (Rank(n) = 2 \/ Prio(m) = Prio(n)) /\ ~CameBefore(m)}
      IN  /\ strays' = strays \cup late
          /\ excused' = excused \cup {m \in late : Prio(m) = Prio(n)}
-                               \cup {m \in SlotNo(1)..(n - 1) : Rank(n) = 1 /\ ~CameBefore(m)}
+                               \cup {m \in SlotNo(1)..(n - 1) : Rank(n) = 1 /\ ~CameBefore(m) /\ m \notin Range(drv[i].slots)}
   /\ UNCHANGED missed
 
 Sends(i) ==
@@ -486,7 +489,7 @@ OldestBeside(sl, f) ==
         IF ShowsEachRank
         THEN LET first == Row(sl, rank)[b] IN
              IF first.n # 0 THEN Free(first.at) ELSE MinOf({Free(g.at) : g \in Range(sl[b])})
-        ELSE IF KeepsBehind /\ Rank(sl[b][1].n) < rank THEN 0 ELSE Free(sl[b][1].at)
+        ELSE IF Rank(sl[b][1].n) < rank THEN 0 ELSE Free(sl[b][1].at)
   IN  MinOf({Free(f.at)} \cup {At(b) : b \in {b \in Bus : sl[b] # <<>>}})
 
 \* The frame `f` came to its controller in this tick or in the last one: an interrupt brings it
@@ -715,7 +718,7 @@ Init ==
   /\ lookSet = FALSE
   /\ mustLook = FALSE
   /\ drv = [i \in Bus |-> [q |-> <<>>, slots |-> <<>>, stops |-> <<>>, lock |-> 0, delivered |-> 0,
-                           elsewhere |-> 0, giveUp |-> NoGiveUp, ghost |-> 0, ghostLeft |-> 0, on |-> TRUE, broken |-> FALSE,
+                           elsewhere |-> 0, giveUp |-> <<>>, ghost |-> 0, ghostLeft |-> 0, on |-> TRUE, broken |-> FALSE,
                            wire |-> FALSE, offs |-> 0, unsent |-> -1]]
   /\ rxq = [i \in Bus |-> <<>>]
   /\ slot = [i \in Bus |-> <<>>]
@@ -794,7 +797,16 @@ SlotOnce == Once(1)
 SlotsInOrder == Ordered(1)
 SlotArrives == Good # 0 => \A k \in DOMAIN SlotAt : block >= 0 /\ now >= block + SlotAt[k] => Comes(SlotNo(k))
 
-\* 11. The receiver delivers no ordinary frame while it has read a stop or a slot, nor while one waits behind a frame that is
+\* 11. No slot value is sent late: at most the attempt goes on that was on the wire as the block ended.
+SlotsInTime ==
+  \A b \in Bus : \A f \in Range(slot[b]) \cup Range(rxq[b]) : Rank(f.n) = 1 => f.at <= block + BlockLen
+
+\* 12. Each bus sends stops and slots in their order. Without it, the copy of another bus could hide the fault.
+UrgentInOrder ==
+  \A b \in Bus : \A j, k \in DOMAIN rxq[b] :
+    j < k /\ Rank(rxq[b][j].n) < 2 /\ Rank(rxq[b][j].n) = Rank(rxq[b][k].n) => rxq[b][j].n <= rxq[b][k].n
+
+\* 13. The receiver delivers no ordinary frame while it has read a stop or a slot, nor while one waits behind a frame that is
 \* too far ahead to go.
 UrgentPasses ==
   [][ LET hasOrdinary == Len(out') > Len(out) /\ Rank(out'[Len(out')]) = 2
@@ -844,7 +856,7 @@ CameAhead(t) == Max(t - Oldest, -Known - 1)
 \* What a bus delivered counts while a stop waits on another one
 ViewOfDriver(i) ==
   LET d == drv[i] IN
-  << [d EXCEPT !.unsent = IF d.offs = 1 THEN @ ELSE -1, !.giveUp.at = IF d.giveUp.last = 0 THEN 0 ELSE @ - now,
+  << [d EXCEPT !.unsent = IF d.offs = 1 THEN @ ELSE -1, !.giveUp = [k \in DOMAIN @ |-> <<@[k].last, @[k].at - now>>],
                !.elsewhere = IF d.stops = <<>> THEN 0 ELSE @,
                !.delivered = IF \E o \in Bus \ {i} : drv[o].stops # <<>> THEN @ ELSE 0] >>
 

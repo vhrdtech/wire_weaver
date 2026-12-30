@@ -28,6 +28,12 @@ The command connects like every other device command, so `--rtt`, `--udp`, and t
 --8<-- "docs/generated/api_trait/oven.rs"
 ```
 
+The manifest keeps the version of the device's API and names the crates that the trait uses:
+
+```toml title="Cargo.toml"
+--8<-- "docs/generated/api_trait/oven.toml"
+```
+
 Every item keeps its name, its number, its type, and its documentation. A unit becomes a type of `ww_si`, and the range of a property becomes the bounds of that type. The crate also keeps the name and the version that the device reports, because they identify the API.
 
 A device isn't needed when its model is in a file. The command also takes a [[snapshot]] (`.ron`) or a bundle that a client cached (`.ww`):

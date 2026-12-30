@@ -4,7 +4,7 @@
 //! was printed from. Whatever the model doesn't tell, such as the value of a field's default, is a note; whatever has
 //! no spelling in a trait is an error that names it.
 //!
-//! The model comes from a device, so every name and text in it is checked before it becomes source ([names]).
+//! The model comes from a device, so every name and text in it is checked before it becomes source (`names`).
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;

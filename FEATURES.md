@@ -666,15 +666,16 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   project. What the model lacks is a note, what a trait can't say an error. The printed crate's own model equals the
   device's but for the crate's name. Pointers: [Docs](docs/advanced/prototype_to_project.md), `wire_weaver_cli`
   `trait_print`, `just test-printed-crates`.
-- 🚧 **SRV-129 Requests into a slot name the API they were built for** — a request that comes after the module in a mount
+- ✅ **SRV-129 Requests into a slot name the API they were built for** — a request that comes after the module in a mount
   slot was replaced can reach another item of the new module, whose ids start again. The request then carries the first
   4 bytes of the API's hash (`ExtendedKind::InMount`, `ApiTag`), and the slot refuses one for another API, or without a
   tag, with `MountChanged` before anything runs. `presence` has a load counter, so a reload of the same API shows too.
   A commit names the load its values were staged in too (`ExtendedKind::InLoad`).
   Works: the types, their wire form (w3.3, feature `mounts`), clients and their mount views, the hub with its live
   handover, generated servers, `ModuleSlot`, the host's forwarder and `SlotView` in process, `ww` and Python through a
-  `ModuleSlot`. Missing: a Python exception of its own for a changed slot, `ww` and Python tested over the forwarder. Done: a
-  request built for the module before is refused on every way into a slot, a timed one and one through the hub included.
+  `ModuleSlot` and over the forwarder. A request built for the module before is refused on every way into a slot, a
+  timed one and one through the hub included. `ww` says so in one line, Python raises `SlotChanged`. Docs
+  `docs/advanced/mounts.md#which-api-a-request-is-for`.
   Pointers: `ww_client_server` `extended`, `mount`, conformance cases `client_server.request.in_mount_*`
   and `in_load_*`.
 - 📋 **SRV-130 Requests into a slot inside a mounted API are authorized** — the host server's walk to a request's items
@@ -3011,8 +3012,9 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   `examples/blinky_api` keeps the template), and every use in it has a real reason. Docs
   `docs/evolution/checker_tool.md#unit-suffix-hints`.
 - ✅ **TOOL-49 Mounted APIs in Python** — The API mounted in a slot (SRV-76) is reached by name, `dev.hub.lamp.toggle()`,
-  with reads, writes, calls, streams, observers and holds. An empty slot raises `SlotEmpty`, each look follows a reload,
-  and `repr()` and `describe()` show what is mounted. Test `tests/python_module` `test_mounts.py`. Docs
+  with reads, writes, calls, streams, observers and holds. An empty slot raises `SlotEmpty`, another API in it `SlotChanged`,
+  each look follows a reload,
+  and `repr()` and `describe()` show what is mounted. Test `tests/python_module` `test_mounts.py`, `test_forwarded.py`. Docs
   `docs/python.md#what-is-mounted-in-a-slot`.
 - ✅ **TOOL-48 `wire_weaver_py` inside another extension module** — `wire_weaver_py::register(m)` adds the classes and
   exceptions to a pyo3 module of the caller's, `device()` shows an open connection of a generated client as the dynamic

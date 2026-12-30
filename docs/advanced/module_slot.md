@@ -63,6 +63,8 @@ When the parent's `EventOut` refuses an [[event]] of the module, the slot counts
 
 `presence` is `Up` with the [[mount module]]'s API while a module is loaded, and `Absent` otherwise. When a module is replaced or unloaded, the slot answers the old module's requests `Unavailable`. The old module's [[streams]] and [[observed]] levels get a `Close` [[sideband]], as when a [[backend]] process goes.
 
+A [[request]] names the API that it was built for, and the slot checks the name before the module gets the request. After another module took the place, a late request for the old one is answered `MountChanged`. So is a request that names no API, such as one from a program built before 0.29.0. A module that is loaded again with the same API gets the late requests, and `load` in `presence` counts one more. [Which API a request is for](mounts.md#which-api-a-request-is-for) says what a program does then.
+
 ## Global paths into modules
 
 A [[global trait path]] reaches a [[mount module]]'s traits as it reaches a [[backend]] process's, in the same order:

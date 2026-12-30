@@ -42,7 +42,7 @@ A [`MountView`] is how a [[client]] works with the API [[mounted]] at a slot. It
 - `view()` makes a view for the [[dynamic client]] and tools, with no line to check against.
 - `status()` is a `watch` of the presence the view handled last. It says `Up` only once the API is learned. It doesn't change while the link is down: `Commander::connection_state` tells that.
 
-The view follows the slot's `presence` while one of its clones lives. When a [[backend]] comes up, the view learns its API. Another hash later means another revision of the backend. The view learns it again as a reconnect learns a device's, and the view's kept streams, [[sinks]] and [[observers]] that don't hold on it end.
+The view follows the slot's `presence` while one of its clones lives. When a [[backend]] comes up, the view learns its API. Another hash later means another revision of the backend. The view learns it again as a reconnect learns a device's, and the view's kept streams, [[sinks]] and [[observers]] that don't hold on it end. A call that was on its way then fails with `Error::MountChanged`, and [Which API a request is for](mounts.md#which-api-a-request-is-for) shows how a program goes on.
 
 When the link was down for a while, the view resumes its streams, sinks and observers on the first `Up`. It doesn't learn the device's own API again.
 
@@ -66,8 +66,15 @@ The [[dynamic client]] reaches a [[mounted]] item by name with `DynResource::wal
 - `hub.presence` stays the slot's own item, and `hub.api.presence` reaches an item of the mounted API named so.
 - A name after a `mounts!` [[array]] picks a slot by name: `apps.lights.lamp` is `apps[MountName("lights")].lamp`.
 
-`ww observe` and `ww stream` walk this way. So does [Python](../python.md#what-is-mounted-in-a-slot), one attribute at
-a time.
+`ww call`, `ww observe`, `ww stream`, `ww arm`, and `ww lifecycle` walk this way. So does [Python](../python.md#what-is-mounted-in-a-slot), one attribute at a time.
+
+When the module in the slot is replaced between the walk and the [[request]], the command ends with exit code 1 and one line:
+
+```console
+Error: the module in `hub` was replaced while the command ran: the request for the old one did nothing
+```
+
+Run the command again: it looks up the name in the API that is mounted now.
 
 ## Where to go next
 

@@ -28,6 +28,12 @@ The rewrite lives in `ww_client_server::mount`. `MountRequest::forward_into` wri
 
 `request_at` writes any request at another absolute path, and `request_bytes_at` does the same from bytes. A message that doesn't decode or doesn't fit the buffer is a `RewriteError`.
 
+## Checking the API
+
+A [[client]] names the API that it built a [[request]] for, as [Which API a request is for](mounts.md#which-api-a-request-is-for) explains. The [[forwarder]] compares the name with the API that the [[mount table]] learned from the [[backend]]. When they differ, or when the request names none, it answers `MountChanged` and sends nothing on. Otherwise it takes the name off, so the backend gets an ordinary request.
+
+The backend can be replaced before the mount table hears of it. The forwarder therefore checks the API once more when it opens a client's link to the backend, and sends no request over a link to another API.
+
 ## Forwarding in firmware
 
 The rewrite needs no heap. A `MountPrefix` keeps the slot's path and the joined path of the last [[event]] in a path store. A host uses a `Vec` (`MountPrefix::from_vec`, no limit of its own). A firmware uses a `PathArray<N>` of at most `N` ids, in a `static` with the [[forwarder]]'s other state. Both run the same code and give the same bytes.
@@ -72,6 +78,7 @@ The forwarder also refuses what it can't carry:
 
 | What | Answer |
 |---|---|
+| a request that names another API than the backend's, or none | `MountChanged` |
 | more than 64 requests waiting for the link, or 256 in flight | `Overloaded` |
 | a request longer than the backend takes, or a reply longer than the front's link takes | `ResponseSerFailed` |
 

@@ -52,10 +52,10 @@ Every slot is a fixed level of two items, the same for `mount!` and for each ele
 
 | Id | Item       | What it is                                                                                         |
 |----|------------|----------------------------------------------------------------------------------------------------|
-| 0  | `presence` | a read-only, observable `MountPresence`: `Absent`, or `Up { api, hash, wire }`                      |
+| 0  | `presence` | a read-only, observable `MountPresence`: `Absent`, or `Up { api, hash, wire, load }`                |
 | 1  | `api`      | the root of the mounted API: a request below it goes to the backend, with the slot's path taken off |
 
-`Up` carries the [[mounted]] API's crate and version, the hashes of its [[introspection]] data and its [[wire version]]. A [[client]] relearns the slot's API only when the hashes change. `Absent` means no [[backend]] answers: a [[request]] into the slot then fails with `Unavailable`.
+`Up` carries the [[mounted]] API's crate and version, the hashes of its [[introspection]] data, its [[wire version]], and `load`, a counter that goes up each time the slot gets a [[backend]]. A [[client]] relearns the slot's API only when the hashes change. `Absent` means no [[backend]] answers: a [[request]] into the slot then fails with `Unavailable`.
 
 The parent's model holds the declaration only, one `Mount` item per slot with the expected crate. Mounting another backend never changes the parent's hash. That is why `ww introspect` of the box shows its slots, but nothing of what is mounted in them:
 
@@ -64,6 +64,43 @@ The parent's model holds the declaration only, one `Mount` item per slot with th
 ```
 
 An `Introspect` request at a slot's `api` asks for the mounted API's own introspection data. A client does that when the slot comes up, as [Clients of a slot](mount_clients.md) shows.
+
+## Which API a request is for
+
+A slot can get another [[backend]] while a [[request]] is on its way to it. The path in the request is a list of ids, and ids count from the root of the [[mounted]] API. In the new API, the same ids can name another item. A write of a brightness could then set a motor's speed.
+
+So a [[client]] names the API that it built the request for, with the first 4 bytes of the API's hash. The slot compares them with the hash of what is mounted now, before anything runs. When they differ, the slot answers `MountChanged`, and the new backend never sees the request. The box's own items need no such name, because the box's API stays the same for the whole [[connection]].
+
+A [[mount view]] names the API by itself, so generated clients, the [[dynamic client]], `ww`, and Python all do. The client library never sends a refused request again, because only the program knows whether it still makes sense. The call fails with `Error::MountChanged`, and the view learns the new API. A program that wants to go on waits for that, then makes the call again:
+
+```rust
+--8<-- "tests/mount_module/src/tests/replaced.rs:switch_lamp"
+```
+
+What the program holds from before the change ends or goes on as follows:
+
+| What | The same API was mounted again | Another API is mounted now |
+|---|---|---|
+| a call, read, or write on its way | runs in the new backend | fails with `MountChanged`, nothing ran |
+| a later one with a generated client | runs | runs when the item is the same in both APIs, else fails with `IncompatibleResource` |
+| a later one with a `DynResource` | runs | fails with `MountChanged`: walk to the resource again |
+| a [[stream]] or an [[observer]] | ends | ends |
+| values staged for a commit | lost, the commit fails with `StagedLost` | lost, the commit fails with `StagedLost` or `MountChanged` |
+
+[Staged values in a mount slot](staged.md#staged-values-in-a-mount-slot) explains the last row.
+
+## Programs and devices from before 0.29.0
+
+WireWeaver 0.29.0 added the name of the API to requests. A slot in a device built with it refuses each request that names none, because it can't tell what the request was built for. Only an `Introspect` at `api` needs no name, since that is how a client learns the API.
+
+| Program | Device | What works |
+|---|---|---|
+| before 0.29.0 | 0.29.0 | The device's own items. Each request into a slot is answered `MountChanged`: build the program with 0.29.0. |
+| 0.29.0 | before 0.29.0 | Everything. The device's `presence` has no `load`, so the client names no API, and a request can still reach the wrong item after a change. |
+
+The `ww` [[hub]] between them has to know the name too. A client of 0.29.0 refuses to open a view through an older hub, so update the hub together with the programs. A device that forwards to a slot of another device needs 0.29.0 itself before the inner device gets it.
+
+A program that builds requests by path, without a view, gets `Error::NeedsMountView` for one into a slot. Make a view of the slot, as [Clients of a slot](mount_clients.md) shows, and send the request through its `commander()`.
 
 ## The chapter
 

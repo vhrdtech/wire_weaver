@@ -20,6 +20,7 @@ use wire_weaver_client::ww_self::{
     order::canonical_order,
 };
 use ww_registry::{Cell, Celsius, Registry, Storage, choice};
+use ww_si::{Fixed, Range, prefix::One};
 use ww_snapshots::cargo::CargoSources;
 
 /// API roots without a test, and why.
@@ -454,6 +455,48 @@ fn book_output_registry_as_a_crate() {
     assert_eq!(expected.ext_crates.first(), again.ext_crates.first());
     assert_same_text(&expected.root, &again.root, &printed);
     assert_same_text(&own_types(&expected), &own_types(&again), &printed);
+}
+
+ww_si::unit! {
+    /// A widget on the shelf.
+    pub struct Widget = "widget", base;
+    /// Twelve widgets.
+    pub struct Box12 = "box", base(Widget), Exact(12 / 1);
+}
+
+/// The model that `ww_registry` writes for a prototype with units of its own.
+fn shelf() -> ApiBundleOwned {
+    static STOCK: Cell<Fixed<Widget, One, u16, Range<5, 90>>> = Cell::new(5);
+    static BOXES: Cell<Fixed<Box12, One, u8>> = Cell::new(0);
+
+    let storage: &'static mut Storage<8, 4096> = Box::leak(Box::new(Storage::new()));
+    let mut app = Registry::new(storage, "shelf");
+    app.property("stock", &STOCK);
+    app.property("boxes", &BOXES);
+    let app = app.freeze();
+    assert_eq!(app.error(), None);
+    ApiBundleOwned::from_ww_bytes_owned(app.introspection()).expect("the model decodes")
+}
+
+/// The ids of a prototype's own units name the firmware's crate, here this test's, and the model lists only the
+/// registry's name: the units are still the printed crate's own.
+#[test]
+fn a_prototypes_own_units_are_printed() {
+    let bundle = shelf();
+    let printed = trait_print::print(&bundle).unwrap_or_else(|e| panic!("printing: {e:#}"));
+    for line in [
+        "pub struct Widget = \"widget\", base;",
+        "pub struct Box12 = \"box\", base(Widget), ",
+    ] {
+        assert!(printed.lib_rs.contains(line), "{}", printed.lib_rs);
+    }
+    let mut again = walk("shelf", &printed, None, &bundle.root.trait_name);
+    let mut expected = bundle;
+    for bundle in [&mut expected, &mut again] {
+        canonical_order(bundle);
+        without_meta(&mut bundle.root);
+    }
+    assert_same_text(&expected.root, &again.root, &printed);
 }
 
 fn without_meta(level: &mut ApiLevelOwned) {

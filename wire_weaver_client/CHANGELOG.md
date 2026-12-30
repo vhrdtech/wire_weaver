@@ -164,6 +164,7 @@
 
 ### Features
 
+- Recordings leave out hold tokens and arming ids inside a mount slot too; a capture titles such requests `InMount` (SRV-129).
 - `DynResource::arming` and `prepare_arm`: arm a level of an API known only at run time (SRV-122).
 - `DynResource::can_arm`: whether programs arm a level, also where its API only names the trait (SRV-122).
 - `PreparedArm::promise`: arm a level from an immediate mode UI (SRV-122).

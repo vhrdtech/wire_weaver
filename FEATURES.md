@@ -666,6 +666,17 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   project. What the model lacks is a note, what a trait can't say an error. The printed crate's own model equals the
   device's but for the crate's name. Pointers: [Docs](docs/advanced/prototype_to_project.md), `wire_weaver_cli`
   `trait_print`, `just test-printed-crates`.
+- 🚧 **SRV-129 Requests into a slot name the API they were built for** — a request that comes after the module in a mount
+  slot was replaced can reach another item of the new module, whose ids start again. The request then carries the first
+  4 bytes of the API's hash (`ExtendedKind::InMount`, `ApiTag`), and the slot refuses one for another API, or without a
+  tag, with `MountChanged` before anything runs. `presence` has a load counter, so a reload of the same API shows too.
+  Works: the types, their wire form (w3.3, feature `mounts`) and `RequestKind::innermost`. Missing: the clients, the
+  hub, generated servers, `ModuleSlot` and the host's forwarder; until then nothing sends or checks a tag. Done: a
+  request built for the module before is refused on every way into a slot, a timed one and one through the hub included.
+  Pointers: `ww_client_server` `extended`, `mount`, conformance cases `client_server.request.in_mount_*`.
+- 📋 **SRV-130 Requests into a slot inside a mounted API are authorized** — the host server's walk to a request's items
+  knows one mounted API, so a request through a second slot has no items and a hook refuses it. Done: the hook gets the
+  items, effects and payload model of a request through two slots, tested over a forwarder and in process. After SRV-129.
 - ✅ **SRV-83 Two borrowed observable slot presences** — An async `no_alloc` server whose observed getters return values
   borrowed from the server (two slots' `MountPresence<'_>`) compiles, as each getter is read where its value is used. It
   costs 0.4 KiB of flash for 4 observed properties on a Cortex-M0+ at `fw-z`. Pointers:
@@ -2393,6 +2404,9 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   returns `Granted`, a missed ping, a lost program and a person's stop are three reasons, `EndRecord` has the steps and
   whether the outputs were kept, and `ArmState` has the time in force and ages. Wire line `w1.0` with a snapshot, checked
   by `tests/stdlib_evolution`. Conformance cases `arming.*`.
+- ✅ **EVO-117 A mount slot counts its loads** · `v0.5.x` — `MountPresence::Up` gets `load` at its end, a counter that
+  wraps, `None` for a slot that doesn't count. An older device's presence reads as `None`, and an older client skips the
+  field; its Rust variant has a field more. Conformance cases `api.mount.presence.up_*`.
 - ✅ **EVO-74 Root items for traits in a `pub mod`** · `v0.5` — A `#[ww_trait]` in a `pub mod` at any depth gets its own
   root item in a whole-crate snapshot, as types do (API-46), so other crates can name it (`a_crate::SubTrait`, as in
   `tests/io_can_group_api`'s `ww_impl!(can: ww_can_bus::CanGroup)`). Test `wire_weaver_core`
@@ -3506,6 +3520,10 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   registered, the joint board behind it. `info`, `call`, `introspect` and `list --roll-call` reach the board, and the
   interface records its close. A stopped `ww` (SIGINT) still closes it and exits 130. The test found a bus dropped
   unclosed by `ww info`: a dropped bus now closes itself, and `can::close_all` awaits that.
+- 📋 **TEST-49 Conformance of the protocol's messages through the model** — `Request`, `Event`, `Error` and the link's
+  messages aren't types of an API in the model, so only the Rust derive checks their cases; the dynamic client, the
+  explainer, Python and C skip them with a gap. Done: a model of `ww_client_server` and `ww_link` feeds those consumers,
+  and the gaps that name this item are gone.
 - 📋 **TEST-43 Fuzz smoke runs for every target** — Only `framer-keyed` and `uart-line` replay in
   `just test` (`test-fuzz-smoke`). `framer-tx-rx`, `framer-lossy`, `link-hello`, `introspection`, `series-dynamic` and
   `batch-seal` have no smoke run and no seeds in git, and the last three build only under `cargo fuzz` (`cfg(fuzzing)`

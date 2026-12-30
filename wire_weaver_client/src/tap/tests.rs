@@ -140,8 +140,10 @@ mod tokens {
     use wire_weaver::prelude::{DeserializeShrinkWrap, SerializeShrinkWrap};
     use wire_weaver::shrink_wrap::tail_bytes::TailBytes;
     use wire_weaver::shrink_wrap::{RefBox, UVlq32Backfill};
+    use wire_weaver::ww_version::{ApiHash, ApiHashPair};
     use ww_client_server::extended::ExtendedKind;
     use ww_client_server::hold::{HeldWrite, HoldEnd, HoldOp, HoldToken, Millis};
+    use ww_client_server::mount::ApiTag;
     use ww_client_server::{
         MultiArgs, MultiIndex, PathKind, Request, RequestKind, ResourceIndex, resource_path, timed,
     };
@@ -262,6 +264,41 @@ mod tokens {
         assert!(kind.read().unwrap().hold().is_some());
     }
 
+    /// The request `kind` at `path`, into a mount slot whose API it names.
+    fn in_mount(path: &[ResourceIndex], kind: &RequestKind<'_>) -> Vec<u8> {
+        let api = ApiTag::of(&ApiHashPair {
+            no_docs: ApiHash::new(&[9, 8, 7, 6]),
+            with_docs: ApiHash::new(&[]),
+        })
+        .unwrap();
+        let op = ExtendedKind::InMount {
+            api,
+            kind: RefBox::new(kind),
+        };
+        let op = RefBox::new(&op);
+        request_to(path, RequestKind::Extended { op })
+    }
+
+    #[test]
+    fn a_hold_in_a_mounted_api_shows_no_token() {
+        let path = resource_path([1, 20]);
+        let op = HoldOp::Feed {
+            token: HoldToken::from_random(SECRET),
+        };
+        let hold = ExtendedKind::Hold { op };
+        let hold = RequestKind::Extended {
+            op: RefBox::new(&hold),
+        };
+        let recorded = blanked(&in_mount(&path, &hold));
+        let kind = Request::from_ww_bytes(&recorded).unwrap().kind;
+        assert!(kind.innermost().unwrap().hold().is_some());
+
+        // any other request into a slot is recorded as it is
+        let read = in_mount(&path, &RequestKind::Read);
+        let kept = without_secret(REQUESTS, &read, &ArmingPaths::default());
+        assert!(matches!(kept, Cow::Borrowed(b) if b == read), "{kept:?}");
+    }
+
     #[test]
     fn an_operation_of_a_newer_client_is_left_out() {
         let op = HoldOp::Feed {
@@ -357,6 +394,18 @@ mod tokens {
         // a call of a newer version of the trait: the id may be anywhere in it
         let sent = arming(5);
         assert_eq!(recorded_armed(&sent), zeros(&sent, 11));
+    }
+
+    #[test]
+    fn an_arming_in_a_mounted_api_shows_no_id() {
+        let args = SECRET.to_le_bytes();
+        let call = RequestKind::Call {
+            args: TailBytes(&args),
+        };
+        let sent = in_mount(&resource_path([1, 20, 1]), &call);
+        assert_eq!(recorded_armed(&sent), zeros(&sent, 8));
+        let elsewhere = in_mount(&resource_path([1, 21, 1]), &call);
+        assert_eq!(recorded_armed(&elsewhere), elsewhere);
     }
 
     #[test]

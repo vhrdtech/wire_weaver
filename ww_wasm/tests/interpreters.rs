@@ -94,12 +94,14 @@ fn call<M: Module>(
     let mount = MountRequest {
         request: &request,
         path: &path[API.len()..],
+        api: None,
     };
     let mut out = Collect::default();
     let mut cx = Context::new(seq, (), &mut out);
     match slot.forward_blocking(&mut cx, &mount) {
         // an empty slot: the parent's handler answers `Unavailable` itself
         MountAnswer::Unavailable => return Answer::Error("unavailable"),
+        MountAnswer::Changed => return Answer::Error("changed"),
         // the parent sends it as the request's reply
         MountAnswer::Replied(reply) => out.0.push(reply.to_vec()),
         MountAnswer::Forwarded => {}

@@ -10,9 +10,82 @@
 //! decoded with the mounted API's types. Seqs pass through unchanged, since one front connection owns its backend
 //! connection. Events going back to the client get the slot's path in front of theirs ([MountPrefix::event_out]).
 
+use wire_weaver::prelude::derive_shrink_wrap;
 use wire_weaver::shrink_wrap::{DeserializeShrinkWrap, RefVec, SerializeShrinkWrap, UNib32};
+use wire_weaver::ww_version::ApiHashPair;
+#[cfg(feature = "std")]
+use wire_weaver::ww_version::ApiHashPairOwned;
 
-use crate::{Event, EventKind, PathKind, Request, ResourceIndex, StreamSideband};
+use crate::{Event, EventKind, PathKind, Request, RequestKind, ResourceIndex, StreamSideband};
+
+/// Slots a request may go through, one inside the other: `RequestKind::innermost` reads no more layers.
+pub const MOUNT_LAYERS_MAX: usize = 8;
+
+/// Which API a request into a mount slot was built for (SRV-129): the first 4 bytes of the mounted API's hash without
+/// docs, as the slot's `presence` names it. [of](Self::of) and [of_owned](Self::of_owned) make it, nothing else does.
+///
+/// It tells a request that comes after the module was replaced from one built for the module there now. It guards
+/// against that accident, not against a module that lies about its API.
+#[derive_shrink_wrap(
+    borrowed,
+    owned(feature = "std"),
+    derive(Clone, Copy, PartialEq, Eq, Hash),
+    transparent
+)]
+pub struct ApiTag([u8; 4]);
+
+impl ApiTag {
+    /// The tag of the API with this hash, `None` for a hash of fewer than 4 bytes: such an API can't be told from
+    /// another one.
+    pub fn of(hash: &ApiHashPair<'_>) -> Option<Self> {
+        let mut bytes = hash.no_docs.hash.iter();
+        let mut tag = [0; 4];
+        for byte in &mut tag {
+            *byte = bytes.next()?.ok()?;
+        }
+        Some(ApiTag(tag))
+    }
+
+    /// [of](Self::of) for the owned form of a hash.
+    #[cfg(feature = "std")]
+    pub fn of_owned(hash: &ApiHashPairOwned) -> Option<Self> {
+        hash.no_docs.hash.first_chunk().copied().map(ApiTag)
+    }
+}
+
+impl core::fmt::Debug for ApiTag {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(f, "ApiTag({:08x})", u32::from_be_bytes(self.0))
+    }
+}
+
+impl<'i> RequestKind<'i> {
+    /// What the request does in the innermost mount slot it goes into: the kind inside every `ExtendedKind::InMount`,
+    /// the kind itself for any other. Who decides on a request by its kind looks at this one. A [RequestKind::At] is
+    /// not opened: it is around the wrappers. Without the feature `mounts` always the kind itself.
+    ///
+    /// # Errors
+    ///
+    /// `NestingTooDeep` for more than [MOUNT_LAYERS_MAX] wrappers, any other when one doesn't decode.
+    pub fn innermost(&self) -> Result<RequestKind<'i>, wire_weaver::shrink_wrap::Error> {
+        #[cfg(not(feature = "mounts"))]
+        return Ok(self.clone());
+        #[cfg(feature = "mounts")]
+        {
+            let mut kind = self.clone();
+            for _ in 0..=MOUNT_LAYERS_MAX {
+                let RequestKind::Extended { op } = &kind else {
+                    return Ok(kind);
+                };
+                let crate::extended::ExtendedKind::InMount { kind: inner, .. } = op.read()? else {
+                    return Ok(kind);
+                };
+                kind = inner.read()?;
+            }
+            Err(wire_weaver::shrink_wrap::Error::NestingTooDeep)
+        }
+    }
+}
 
 /// A request under a mount slot's `api`: the whole request and the part of its path below the slot.
 #[derive(Debug, Clone, Copy)]
@@ -22,6 +95,9 @@ pub struct MountRequest<'a, 'i> {
     /// The path below the slot's `api`: the request's path as the mounted backend sees it, empty for its root (an
     /// `Introspect` there asks for the backend's introspection data).
     pub path: &'a [ResourceIndex],
+    /// The API the request says it was built for, `None` when it doesn't say.
+    // TODO(SRV-129): the generated dispatch takes the tag off the request and fills this in, always `None` until then
+    pub api: Option<ApiTag>,
 }
 
 /// What the handler of a mount slot did with a request.
@@ -36,6 +112,9 @@ pub enum MountAnswer<'r> {
     /// The backend answered at once: its reply, a whole [Event] under the request's seq, is the
     /// request's own reply. It needs no room among the server's events, so it can be as long as a reply can.
     Replied(&'r [u8]),
+    /// The request was built for another API than the mounted one, or doesn't say for which: nothing ran, it is
+    /// answered with `ErrorKind::MountChanged`.
+    Changed,
 }
 
 impl wire_weaver::handler::SyncReturn for MountAnswer<'_> {}
@@ -439,6 +518,7 @@ mod tests {
         let mount = MountRequest {
             request: &req,
             path: &front[2..],
+            api: None,
         };
         let mut buf = [0u8; 64];
         let bytes = mount.forward_into(&mut buf).unwrap();
@@ -795,6 +875,7 @@ mod tests {
         let at = |path| MountRequest {
             request: &req,
             path,
+            api: None,
         };
         let fitting = at(&below).prefix_in(PathArray::<2>::new()).unwrap();
         assert_eq!(fitting.map(|p| p.path().to_vec()), at(&below).prefix());

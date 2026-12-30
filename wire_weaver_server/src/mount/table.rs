@@ -446,6 +446,7 @@ impl<C: Connect> Mounts<C> {
                 api: info.user_api_version.clone(),
                 hash: info.hash.clone(),
                 wire: info.user_api_wire,
+                load: None,
             };
             slot.info = Some(info);
         }

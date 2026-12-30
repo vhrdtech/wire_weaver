@@ -190,7 +190,10 @@ async fn a_module_serves_the_slot() {
         .await
         .unwrap()
         .clone();
-    let MountPresenceOwned::Up { api, hash, wire } = &up else {
+    let MountPresenceOwned::Up {
+        api, hash, wire, ..
+    } = &up
+    else {
         unreachable!("waited for Up");
     };
     assert_eq!(api.crate_id, "mount_backend_api");

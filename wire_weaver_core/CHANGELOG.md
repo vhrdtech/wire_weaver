@@ -6,6 +6,7 @@
 
 ### Features
 
+- Servers answer `MountAnswer::Changed` of a slot's handler with `MountChanged`, or `Unavailable` without the feature `mounts` (SRV-129).
 - Clients get `arm(who)` for a level that mounts `ww_arming::Arming`, unless an item has that name (SRV-122).
 - Clients of firmware get `arm_path()` for such a level: the path of the trait in it (SRV-122).
 - An `#[optional]` mount of `Arming` is left out in a level without `hold = ..`; it was an error (SRV-122).

@@ -93,7 +93,10 @@ mod tests {
     }
 
     fn assert_up(presence: &MountPresenceOwned) {
-        let MountPresenceOwned::Up { api, hash, wire } = presence else {
+        let MountPresenceOwned::Up {
+            api, hash, wire, ..
+        } = presence
+        else {
             panic!("not mounted: {presence:?}");
         };
         let (major, minor, patch) = HUB_VERSION;

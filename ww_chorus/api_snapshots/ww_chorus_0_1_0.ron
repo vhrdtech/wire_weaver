@@ -1,6 +1,6 @@
 // ww_chorus 0.1.0 traits and types, saved by `ww api save`.
 // Do not edit, bump the crate version and save a new snapshot instead.
-// shrink_wrap sha256: b233a67b24e1e23d2aadeb8cb92c7f9409ff2de7c9a6746ec156aa4ef805ec8a
+// shrink_wrap sha256: f230f216b6f11543eafe1e34b92a1096e412078925d22c5b07005ccc42dca018
 (magic: 2837124336, ww_self_version: (major: 0, minor: 19, patch: 0), root: (docs: [
     "Chorus, the bus API on ww_link\'s Data1: a [ChorusMessage] is a request to every node, a group or one node, a",
     "node\'s reply to one, or a node\'s own publication. The bus address (source, destination, priority) travels in the",
@@ -265,22 +265,22 @@
         ], ident: "TargetNotSupported", fields: Unit, discriminant: 8, since: None),
     ], path: None, instance_of: None, future_version: Some(Variant(ident: "Unknown", bits: None)))), crate_idx: 0),
     SkippedFullVersion(crate_idx: 3, type_name: "Error", signature: [
-        13,
-        255,
-        142,
-        237,
-        221,
-        200,
-        82,
-        183,
-        133,
-        20,
-        24,
-        89,
-        239,
-        140,
-        78,
-        106,
+        252,
+        236,
+        137,
+        75,
+        50,
+        241,
+        179,
+        75,
+        26,
+        184,
+        38,
+        165,
+        35,
+        188,
+        103,
+        195,
     ]),
     InLine(ty: Enum((size: UnsizedFinalStructure, repr: Nibble, crate_idx: 0, docs: [
         "One Chorus message on Data1: its kind first, then only what that kind needs.",
@@ -861,7 +861,7 @@
     Some((line: 1, revision: 0)),
     None,
     Some((line: 1, revision: 0)),
-    Some((line: 3, revision: 2)),
+    Some((line: 3, revision: 3)),
     Some((line: 1, revision: 0)),
     Some((line: 1, revision: 0)),
 ]), settings: None, moved_types: None, detail: None, short_name: None, bus: None)

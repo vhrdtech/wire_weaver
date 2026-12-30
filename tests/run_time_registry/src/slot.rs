@@ -62,6 +62,7 @@ impl Front {
         let request = MountRequest {
             request: &request,
             path: &path[API.len()..],
+            api: None,
         };
         let mut cx = Context::new(1, (), &mut self.link);
         let MountAnswer::Replied(reply) = self.slot.forward_blocking(&mut cx, &request) else {

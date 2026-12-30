@@ -9,9 +9,10 @@ use shrink_wrap::prelude::{DeserializeShrinkWrap, SerializeShrinkWrap};
 use shrink_wrap::ref_box::RefBox;
 use shrink_wrap::tail_bytes::TailBytes;
 use shrink_wrap::{RefVec, UNib32, UVlq32, UVlq32Backfill};
-use wire_weaver::ww_version::{FullVersion, Version, WireVersion};
+use wire_weaver::ww_version::{ApiHash, ApiHashPair, FullVersion, Version, WireVersion};
 use wire_weaver::{BlockingEventOut, Context, Priority, Route, SendError};
-use ww_client_server::mount::{MountAnswer, MountRequest};
+use ww_client_server::extended::ExtendedKind;
+use ww_client_server::mount::{ApiTag, MountAnswer, MountRequest};
 use ww_client_server::observe::{ObserveEntry, ObserveMode, ObserveRequest};
 use ww_client_server::{
     ErrorKind, Event, EventKind, PathKind, Request, RequestKind, ResourceIndex, StreamSideband,
@@ -341,10 +342,12 @@ fn send(
     let mount = MountRequest {
         request: &request,
         path: &path[API.len()..],
+        api: None,
     };
     let mut cx = Context::new(seq, (), &mut *out);
     match slot.forward_blocking(&mut cx, &mount) {
         MountAnswer::Unavailable => Answer::Unavailable,
+        MountAnswer::Changed => panic!("the slot checks no API"),
         MountAnswer::Forwarded => Answer::Forwarded,
         // the parent sends it as the request's reply, after the events
         MountAnswer::Replied(reply) => {
@@ -389,7 +392,10 @@ fn presence_comes_from_the_model() {
     let mut slot = loaded(Behave::Echo);
     assert!(slot.take_changed());
     assert!(!slot.take_changed());
-    let MountPresence::Up { api, hash, wire } = slot.presence() else {
+    let MountPresence::Up {
+        api, hash, wire, ..
+    } = slot.presence()
+    else {
         panic!("up");
     };
     assert_eq!(api, FullVersion::new("mod_api", Version::new(0, 2, 1)));
@@ -608,6 +614,46 @@ fn too_much_open_is_refused() {
     for id in 0..CLOSABLE_MAX as u32 {
         assert!(closed.contains(&Seen::Close(vec![3, 1, id])), "{id}");
     }
+}
+
+/// A request that names the API of a slot inside the module's opens what its kind opens: it counts against the limit,
+/// and it is closed as a stream or as a level when the module goes.
+#[test]
+fn a_request_into_an_inner_slot_opens_what_it_carries() {
+    let hash = ApiHashPair {
+        no_docs: ApiHash::new(&[1, 2, 3, 4]),
+        with_docs: ApiHash::new(&[]),
+    };
+    let api = ApiTag::of(&hash).unwrap();
+    let send_tagged = |slot: &mut Slot, out: &mut Collect, seq, below: &[u32], kind| {
+        let op = ExtendedKind::InMount {
+            api,
+            kind: RefBox::new(&kind),
+        };
+        let op = RefBox::new(&op);
+        send(slot, out, seq, below, RequestKind::Extended { op })
+    };
+    let open = || RequestKind::StreamSideband {
+        sideband: StreamSideband::Open,
+    };
+    let request = ObserveRequest {
+        entries: RefVec::Slice { slice: &[] },
+        patch: true,
+        budget: None,
+    };
+
+    let mut out = Collect::default();
+    let mut slot = full(&mut out);
+    send_tagged(&mut slot, &mut out, 20, &[30], open());
+    let refused = |seq| Seen::Error(seq, err_seq::MOUNT_QUEUE_FULL, "overloaded");
+    assert_eq!(seen(&out), [refused(20)]);
+
+    let mut slot = loaded(Behave::Echo);
+    send_tagged(&mut slot, &mut out, 1, &[2], open());
+    let cfg = RefBox::new(&request);
+    send_tagged(&mut slot, &mut out, 2, &[4], RequestKind::Observe { cfg });
+    slot.link_lost();
+    assert_eq!(slot.module().unwrap().ended, ["level [4]", "stream [2]"]);
 }
 
 /// At the limit other requests pass, what is open can be opened again, and closing one makes room for one.

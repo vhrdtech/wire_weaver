@@ -23,6 +23,7 @@ use wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned;
 use wire_weaver::shrink_wrap::{
     BufReader, DeserializeShrinkWrap, SerializeShrinkWrapOwned, UVlq32, UVlq32Backfill,
 };
+use ww_client_server::extended::ExtendedKind;
 use ww_client_server::observe::{ObserveEntry, ObserveGranted, ObserveMode};
 use ww_client_server::{
     EventKind, PathKind, PathKindOwned, Request, RequestContext, RequestKind, RequestKindOwned,
@@ -787,6 +788,9 @@ pub fn request_variant(kind: &RequestKind) -> &'static str {
         RequestKind::Commit => "Commit",
         RequestKind::At { .. } => "At",
         RequestKind::Extended { .. } if kind.hold().is_some() => "Hold",
+        RequestKind::Extended { op } if matches!(op.read(), Ok(ExtendedKind::InMount { .. })) => {
+            "InMount"
+        }
         RequestKind::Extended { .. } => "Extended",
         RequestKind::Unknown(_) => "Unknown",
     }

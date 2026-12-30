@@ -36,7 +36,17 @@ pub enum Unplaced {
     NoResource,
 }
 
-/// What the request in `request` does where.
+/// What a request of `kind` does in the end: a timed one when its time comes, one into a mount slot in the API there.
+fn done<'r>(kind: &RequestKind<'r>) -> Result<RequestKind<'r>, Unplaced> {
+    let unreadable = |_| Unplaced::Unreadable;
+    match kind {
+        RequestKind::At { kind, .. } => kind.read().map_err(unreadable)?.innermost(),
+        kind => kind.innermost(),
+    }
+    .map_err(unreadable)
+}
+
+/// What the request in `request` does where. The path of one into a mount slot is the whole path, through the slot.
 ///
 /// # Errors
 ///
@@ -44,12 +54,7 @@ pub enum Unplaced {
 /// harmless.
 pub fn target(request: &[u8]) -> Result<Target<'_>, Unplaced> {
     let req = Request::from_ww_bytes(request).map_err(|_| Unplaced::Unreadable)?;
-    // a timed request is what it does when its time comes
-    let timed = match &req.kind {
-        RequestKind::At { kind, .. } => Some(kind.read().map_err(|_| Unplaced::Unreadable)?),
-        _ => None,
-    };
-    let (access, multi, payload) = match timed.as_ref().unwrap_or(&req.kind) {
+    let (access, multi, payload) = match done(&req.kind)? {
         RequestKind::Call { args } => (Access::Call, false, Some((PayloadKind::Args, args.0))),
         RequestKind::MultiCall { .. } => (Access::Call, true, None),
         RequestKind::Write { data } => (Access::Write, false, Some((PayloadKind::Value, data.0))),
@@ -72,11 +77,13 @@ pub fn target(request: &[u8]) -> Result<Target<'_>, Unplaced> {
                 op: HoldOp::Describe,
             } => (Access::Read, true, None),
             ExtendedKind::Hold { .. } => (Access::Write, true, None),
-            // a kind of a newer version: nobody here knows what it reaches
-            ExtendedKind::Unknown(_) => return Err(Unplaced::NoResource),
+            // a kind of a newer version: nobody here knows what it reaches; `done` leaves no wrapper
+            ExtendedKind::InMount { .. } | ExtendedKind::Unknown(_) => {
+                return Err(Unplaced::NoResource);
+            }
         },
         RequestKind::Introspect => (Access::Introspect, false, None),
-        // an `At` in an `At` is refused by every server
+        // an `At` in an `At` or in an `InMount` is refused by every server
         RequestKind::Cancel { .. } | RequestKind::At { .. } | RequestKind::Unknown(_) => {
             return Err(Unplaced::NoResource);
         }
@@ -121,11 +128,7 @@ pub fn target(request: &[u8]) -> Result<Target<'_>, Unplaced> {
 /// [Unplaced::Unreadable] when the request doesn't decode with this build.
 pub fn observed(request: &[u8]) -> Result<Vec<u32>, Unplaced> {
     let req = Request::from_ww_bytes(request).map_err(|_| Unplaced::Unreadable)?;
-    let timed = match &req.kind {
-        RequestKind::At { kind, .. } => Some(kind.read().map_err(|_| Unplaced::Unreadable)?),
-        _ => None,
-    };
-    let RequestKind::Observe { cfg } = timed.as_ref().unwrap_or(&req.kind) else {
+    let RequestKind::Observe { cfg } = done(&req.kind)? else {
         return Ok(Vec::new());
     };
     let cfg = cfg.read().map_err(|_| Unplaced::Unreadable)?;
@@ -224,6 +227,49 @@ mod tests {
         );
     }
 
+    /// Who decides on a request sees what one into a mount slot does there, through every layer.
+    #[test]
+    fn a_request_into_a_slot_is_placed_as_its_kind() {
+        use crate::hold::HoldOpOwned;
+        use crate::mount::{ApiTag, MOUNT_LAYERS_MAX};
+        use wire_weaver::ww_version::{ApiHashOwned, ApiHashPairOwned};
+        let tag = ApiTag::of_owned(&ApiHashPairOwned {
+            no_docs: ApiHashOwned {
+                hash: vec![1, 2, 3, 4, 5],
+            },
+            with_docs: ApiHashOwned { hash: vec![] },
+        })
+        .unwrap();
+        let at = |kind| RequestKindOwned::At {
+            t: crate::timed::AT_ONCE,
+            kind: Box::new(kind),
+        };
+        let bytes = |b: &[u8]| wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned(b.to_vec());
+        for kind in [
+            RequestKindOwned::Read,
+            RequestKindOwned::Commit,
+            RequestKindOwned::Call { args: bytes(&[7]) },
+            RequestKindOwned::Write { data: bytes(&[9]) },
+            RequestKindOwned::from_hold(HoldOpOwned::Describe),
+        ] {
+            let plain = request(&[2, 1, 4], kind.clone());
+            let one = request(&[2, 1, 4], kind.clone().in_mount(tag));
+            let two = request(&[2, 1, 4], kind.clone().in_mount(tag).in_mount(tag));
+            let timed = request(&[2, 1, 4], at(kind.clone().in_mount(tag)));
+            for wrapped in [one, two, timed] {
+                assert!(target(&plain).is_ok());
+                assert_eq!(target(&wrapped), target(&plain), "{kind:?}");
+            }
+        }
+        let read = || RequestKindOwned::Read;
+        assert_eq!(
+            target(&request(&[2], at(read()).in_mount(tag))),
+            Err(Unplaced::NoResource)
+        );
+        let deep = (0..=MOUNT_LAYERS_MAX).fold(read(), |kind, _| kind.in_mount(tag));
+        assert_eq!(target(&request(&[2], deep)), Err(Unplaced::Unreadable));
+    }
+
     #[test]
     fn a_hold_is_a_write_under_its_level() {
         use crate::hold::{HoldOpOwned, HoldToken};
@@ -269,6 +315,15 @@ mod tests {
             kind: Box::new(observe()),
         };
         assert_eq!(observed(&request(&[1], timed)), Ok(vec![2, 4]));
+        let hash = wire_weaver::ww_version::ApiHashOwned {
+            hash: vec![1, 2, 3, 4],
+        };
+        let tag = crate::mount::ApiTag::of_owned(&wire_weaver::ww_version::ApiHashPairOwned {
+            no_docs: hash.clone(),
+            with_docs: hash,
+        });
+        let in_slot = observe().in_mount(tag.unwrap());
+        assert_eq!(observed(&request(&[1], in_slot)), Ok(vec![2, 4]));
         assert_eq!(observed(&request(&[1], RequestKindOwned::Read)), Ok(vec![]));
         assert_eq!(observed(&[0xff; 3]), Err(Unplaced::Unreadable));
     }

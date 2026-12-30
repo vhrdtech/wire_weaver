@@ -112,6 +112,8 @@ ww_tap.workspace = true
 tokio = { workspace = true, features = ["rt", "macros", "time", "sync", "net"] }
 # the critical section of the event queue, which nothing else links when this crate's tests are built alone
 wire_weaver = { workspace = true, features = ["std"] }
+# requests that name the API of a slot, which the tests of `mount` send
+ww_client_server = { workspace = true, features = ["mounts"] }
 ww_version.workspace = true
 
 # The workspace lints, copied: this crate holds unsafe code (`unsafe = true` in layers.toml), which the workspace

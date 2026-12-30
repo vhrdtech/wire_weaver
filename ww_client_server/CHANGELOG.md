@@ -1,5 +1,10 @@
 ## Unreleased
 
+### Breaking
+
+- `mount::MountRequest` has a field `api`: set it to `None` where you build one (SRV-129).
+- `mount::MountAnswer` has a variant `Changed`: add it where you match every variant (SRV-129).
+
 ### Changed
 
 - Module `terms` has what holds and `Arming` share, such as `HoldRefusal`; `hold` still exports it (SRV-122).
@@ -17,6 +22,9 @@
 
 ### Features
 
+- `ExtendedKind::InMount`, `mount::ApiTag`, wire version w3.3: a request names the API of its mount slot; feature `mounts` (SRV-129).
+- `ErrorKind::MountChanged` and `dispatch::mount_changed`: the refusal of a request built for another API (SRV-129).
+- `RequestKind::innermost` finds what a request does through up to 8 mount slots; `target` uses it (SRV-129).
 - `err_seq::ARM_AT_ONCE` and `dispatch::write_arming_refused` answer a call of `Arming` that would run later (SRV-122).
 - Feature `hold-terms`: `Millis`, `HoldRefusal` and what else holds share with `Arming`, without the engine's requests (SRV-122).
 - `dispatch::write_needs_hold`, `own_request` and `StartNotWritten` serve generated servers without holds (SRV-118).

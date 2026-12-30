@@ -76,6 +76,7 @@ fn connection_presence(cmd: &Commander, connected: Option<bool>) -> MountPresenc
                 api: info.user_api_version,
                 hash: info.user_api_hash,
                 wire: info.user_api_wire,
+                load: None,
             }
         }
     }

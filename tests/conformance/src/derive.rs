@@ -884,6 +884,13 @@ pub fn table() -> Vec<Typed> {
                 ww_client_server::ErrorKindOwned::AtQueueFull,
             )
         }),
+        // a request into a mount slot, built for another API than the mounted one (SRV-129)
+        case_debug("client_server.error.mount_changed", || {
+            ww_client_server::ErrorOwned::new(
+                ww_client_server::err_seq::mount::CHANGED,
+                ww_client_server::ErrorKindOwned::MountChanged,
+            )
+        }),
         // a host server's own answers (SRV-47), appended after Overloaded
         case_debug("client_server.error.denied", || {
             ww_client_server::ErrorOwned::new(
@@ -1437,7 +1444,11 @@ pub fn table() -> Vec<Typed> {
         case_debug("api.mount.presence.absent", || {
             wire_weaver::ww_api::mount::MountPresenceOwned::Absent
         }),
-        case_debug("api.mount.presence.up", mount_up),
+        case_debug("api.mount.presence.up", || mount_up(None)),
+        case_debug("api.mount.presence.up_no_load", || mount_up(None)),
+        case_debug("api.mount.presence.up_loaded", || {
+            mount_up(Some(ww_si::Seq::new(200)))
+        }),
         case(
             "api.mount.name",
             wire_weaver::ww_api::mount::MountNameOwned(
@@ -1816,6 +1827,27 @@ pub fn table() -> Vec<Typed> {
         }),
         case_debug("client_server.request.hold_describe", || {
             hold_request(HoldOpOwned::Describe)
+        }),
+        case_debug("client_server.request.in_mount_call", || {
+            let args = TailBytesOwned(vec![]);
+            let call = ww_client_server::RequestKindOwned::Call { args };
+            staging_request(&[3, 1, 2], call.in_mount(mount_tag(1)))
+        }),
+        case_debug("client_server.request.in_mount_write", || {
+            let data = TailBytesOwned(vec![7]);
+            let write = ww_client_server::RequestKindOwned::Write { data };
+            staging_request(&[3, 1, 2], write.in_mount(mount_tag(1)))
+        }),
+        case_debug("client_server.request.in_two_mounts_write", || {
+            let data = TailBytesOwned(vec![7]);
+            let write = ww_client_server::RequestKindOwned::Write { data };
+            let inner = write.in_mount(mount_tag(5));
+            staging_request(&[3, 1, 2, 1, 4], inner.in_mount(mount_tag(1)))
+        }),
+        case_debug("client_server.request.at_in_mount_write", || {
+            let data = TailBytesOwned(vec![7]);
+            let write = ww_client_server::RequestKindOwned::Write { data };
+            staging_request(&[3, 1, 2], at(write.in_mount(mount_tag(1))))
         }),
         case_debug("client_server.request.extended_unknown", || {
             let op = Box::new(ExtendedKindOwned::Unknown(1000));
@@ -2491,8 +2523,22 @@ impl crate::Consumer for Derive {
     }
 }
 
-/// A mount slot's presence with a backend mounted (SRV-76): crate, version, hashes and wire version.
-fn mount_up() -> wire_weaver::ww_api::mount::MountPresenceOwned {
+/// The tag of an API whose hash without docs is `first` and the numbers after it (SRV-129).
+fn mount_tag(first: u8) -> ww_client_server::mount::ApiTag {
+    use wire_weaver::ww_version::{ApiHashOwned, ApiHashPairOwned};
+    let hash = ApiHashPairOwned {
+        no_docs: ApiHashOwned {
+            hash: (first..first + 8).collect(),
+        },
+        with_docs: ApiHashOwned { hash: vec![] },
+    };
+    ww_client_server::mount::ApiTag::of_owned(&hash).expect("a hash of 8 bytes")
+}
+
+/// A mount slot's presence with a backend mounted (SRV-76): crate, version, hashes, wire version and which load it is.
+fn mount_up(
+    load: Option<ww_si::Seq<wire_weaver::ww_api::mount::units::Load, u8>>,
+) -> wire_weaver::ww_api::mount::MountPresenceOwned {
     use wire_weaver::ww_version::{
         ApiHashOwned, ApiHashPairOwned, FullVersionOwned, VersionOwned, WireVersion,
     };
@@ -2505,6 +2551,7 @@ fn mount_up() -> wire_weaver::ww_api::mount::MountPresenceOwned {
             with_docs: ApiHashOwned { hash: vec![5, 6] },
         },
         wire: Some(WireVersion::new(1, 2)),
+        load,
     }
 }
 

@@ -349,6 +349,7 @@ pub struct Forwarding(ForwardingKind);
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum ForwardingKind {
     Unavailable,
+    Changed,
     Forwarded,
     /// The reply is in `rewrite_buf`, `reply_len` long.
     Replied,
@@ -358,7 +359,8 @@ impl From<MountAnswer<'static>> for Forwarding {
     fn from(answer: MountAnswer<'static>) -> Self {
         Forwarding(match answer {
             MountAnswer::Unavailable => ForwardingKind::Unavailable,
-            // `start` hands back nothing but these two
+            MountAnswer::Changed => ForwardingKind::Changed,
+            // `start` hands back no reply
             MountAnswer::Forwarded | MountAnswer::Replied(_) => ForwardingKind::Forwarded,
         })
     }
@@ -714,6 +716,8 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
                 },
             },
             wire,
+            // TODO(SRV-129): the slot counts its loads once it checks the API of its requests
+            load: None,
         }
     }
 
@@ -805,6 +809,7 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
     pub fn answer(&self, forwarding: Forwarding) -> MountAnswer<'_> {
         match forwarding.0 {
             ForwardingKind::Unavailable => MountAnswer::Unavailable,
+            ForwardingKind::Changed => MountAnswer::Changed,
             ForwardingKind::Forwarded => MountAnswer::Forwarded,
             ForwardingKind::Replied => match self.rewrite_buf.get(..self.reply_len) {
                 Some(reply) if !reply.is_empty() => MountAnswer::Replied(reply),
@@ -864,7 +869,9 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
         let is_busy = seq != 0
             && (self.in_flight_len >= IN_FLIGHT_MAX || self.in_flight_route(seq).is_some());
         // what the slot can't remember it could never close
-        let opens = opens(&request.request.kind);
+        // in a slot of the module's own API a request may name that API; one whose wrappers don't open opens nothing
+        let kind = request.request.kind.innermost().ok();
+        let opens = kind.as_ref().and_then(opens);
         if is_busy || (opens == Some(true) && !self.can_track(request.path)) {
             self.refuse(seq, route, Refusal::Overloaded);
             return MountAnswer::Forwarded;
@@ -989,7 +996,8 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
                 if let Some(slot) = self.closable.get_mut(self.closable_len)
                     && fill(&mut slot.path, path).is_ok()
                 {
-                    slot.is_level = matches!(request.kind, RequestKind::Observe { .. });
+                    let kind = request.kind.innermost();
+                    slot.is_level = matches!(kind, Ok(RequestKind::Observe { .. }));
                     slot.opening = request.seq.0;
                     self.closable_len += 1;
                 }

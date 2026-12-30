@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- Requests into a mount slot can name the API they were built for; nothing checks it yet (SRV-129). See `ww_client_server`.
 - An API built at start streams numbers in batches, and clients observe its properties (SRV-124). See `ww_registry`.
 - A sketch builds for a Raspberry Pi Pico or Pico 2, over USB or a debug probe (SRV-125). See `ww_sketch`.
 - C firmware registers all number types, texts, enums, methods with arguments, and streams over three mediums (SRV-126). See `ww_registry_c`.

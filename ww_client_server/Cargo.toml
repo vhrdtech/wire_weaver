@@ -11,7 +11,7 @@ homepage.workspace = true
 
 [package.metadata.wire_weaver]
 # its line is the GENERATION in the link setup hello (EVO-23): a wire break bumps it
-wire = "w3.2"
+wire = "w3.3"
 
 [features]
 default = ["std"]
@@ -24,6 +24,7 @@ std = [
     "streams",
     "timed",
     "lifecycle",
+    "mounts",
 ]
 # MultiCall, MultiRead, MultiWrite (MultiIndex, MultiArgs): needed by a server generated with `multi_req = true`
 multi = []
@@ -36,6 +37,9 @@ timed = []
 lifecycle = ["hold-terms"]
 # the types and refusals of holds without that request kind: levels armed through a trait (SRV-122)
 hold-terms = []
+# requests into a mount slot that name the API they were built for (ExtendedKind::InMount) and the refusal of one built
+# for another API: a firmware with a slot
+mounts = []
 
 [dependencies]
 wire_weaver.workspace = true

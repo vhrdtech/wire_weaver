@@ -99,6 +99,7 @@ fn allocations_per_call<M: Module>(module: M, calls: u32) -> Vec<usize> {
         let mount = MountRequest {
             request: &request,
             path: &path[API.len()..],
+            api: None,
         };
         let mut out = Discard;
         let mut cx = Context::new(seq, (), &mut out);

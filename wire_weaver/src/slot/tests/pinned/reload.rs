@@ -1,7 +1,6 @@
 //! What a reload of the slot means for a program that is in the middle of something (SRV-129): a shared view, an open
 //! stream, a slot that counts its loads and one that doesn't.
 
-
 use super::*;
 
 /// A module whose streams and observations stay open.
@@ -165,6 +164,23 @@ fn a_reload_further_in_counts_too() {
     let before = load(outer.presence());
     inner.mount(Module::new(1));
     assert_ne!(load(outer.presence()), before);
+}
+
+/// The first module counts two loads of its own, the next one a single one: the sums must differ all the same.
+#[test]
+fn a_module_with_a_lower_count_is_another_load() {
+    let nested = |loads: u8| {
+        let inner = Arc::new(MountCell::new());
+        for _ in 0..loads {
+            inner.mount(Module::new(1));
+        }
+        inner
+    };
+    let cell = MountCell::new();
+    cell.mount(nested(2));
+    let before = load(cell.presence());
+    cell.mount(nested(1));
+    assert_ne!(load(cell.presence()), before);
 }
 
 /// Its presence tells clients to name nothing, so it takes what they send.

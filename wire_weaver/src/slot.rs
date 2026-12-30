@@ -871,12 +871,15 @@ fn counted(presence: MountPresenceOwned, cell: LoadCount) -> MountPresenceOwned 
             api,
             hash,
             wire,
-            load: Some(LoadCount(
-                cell.0.wrapping_add(load.map_or(0, |inner| inner.0)),
-            )),
+            load: Some(told_load(cell, load)),
         },
         other => other,
     }
+}
+
+/// The count a cell tells for its load `cell` of a backend that counts `inner` itself.
+fn told_load(cell: LoadCount, inner: Option<LoadCount>) -> LoadCount {
+    LoadCount(cell.0.wrapping_add(inner.map_or(0, |inner| inner.0)))
 }
 
 struct CellState {
@@ -935,9 +938,16 @@ impl MountCell {
     }
 
     fn set(&self, backend: Option<Arc<dyn MountBackend>>) {
+        // asked before the lock: a backend's presence is its own code
+        let inner = backend.as_ref().map(|backend| load_of(&backend.presence()));
+        let told = load_of(&self.presence());
         let mut state = self.lock();
-        if backend.is_some() {
+        if let Some(inner) = inner {
             state.last = state.last.next();
+            // the backends' own counts can make up for the step: this load has to differ from the one before
+            if told == Some(told_load(state.last, inner)) {
+                state.last = state.last.next();
+            }
         }
         let load = state.last;
         let loaded = backend.map(|backend| Loaded { backend, load });

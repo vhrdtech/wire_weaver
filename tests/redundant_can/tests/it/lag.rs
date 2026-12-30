@@ -130,6 +130,14 @@ impl Queue {
             ..Queue::default()
         }
     }
+
+    /// An interrupt puts `frames` into it, the stops and slots before the others.
+    fn bring(&self, frames: Vec<Frame>) {
+        let (slots, others): (Vec<_>, Vec<_>) =
+            (frames.into_iter()).partition(|frame| frame.byte >= SLOT_BYTE);
+        self.slots.borrow_mut().extend(slots);
+        self.others.borrow_mut().extend(others);
+    }
 }
 
 impl CanRx for Queue {
@@ -172,8 +180,8 @@ impl CanRx for FilledLate {
     async fn receive(&mut self, buf: &mut [u8]) -> Result<CanRxFrame, Infallible> {
         let is_empty = self.queue.others.borrow().is_empty();
         if is_empty && let Some([here, there]) = self.arriving.take() {
-            self.queue.others.borrow_mut().extend(here);
-            self.other.others.borrow_mut().extend(there);
+            self.queue.bring(here);
+            self.other.bring(there);
             return pending().await;
         }
         self.queue.receive(buf).await
@@ -361,6 +369,38 @@ fn a_frame_that_comes_between_two_looks_passes_before_one_that_follows() {
     let (_tx, mut rx) = can.split::<_, 63, 8>([first, second]);
     assert_eq!(all_of(&mut rx, |_| {}), [0, 1, 2, 3]);
     assert!(can.health().iter().all(|bus| bus.rx.late == 0));
+}
+
+/// The second bus was off and lacks the first of two slots, or of two stops. An ordinary frame of the first bus was read
+/// before they came. The second one may not pass it alone: the first one, which waits behind it, would come too late.
+#[test]
+fn a_slot_or_a_stop_behind_an_ordinary_frame_is_not_lost() {
+    for priority in [SLOT, Priority::saturating(7)] {
+        let mut link = link();
+        let mut frame = |byte: u8, priority: Priority, after: u64| Frame {
+            id: id(&mut link, priority),
+            byte,
+            at: 1000 + after * EVERY,
+        };
+        let ordinary = frame(0, Priority::NORMAL, 0);
+        let urgent = [1, 2].map(|n: u8| frame(SLOT_BYTE + n, priority, u64::from(n)));
+        let first = Queue::of(&[ordinary]);
+        let second = FilledLate {
+            queue: Queue::of(&[]),
+            other: first.clone(),
+            arriving: Some([urgent[1..].to_vec(), urgent.to_vec()]),
+        };
+        let first = FilledLate {
+            queue: first,
+            other: Queue::default(),
+            arriving: None,
+        };
+        let can = can::<2>();
+        let (_tx, mut rx) = can.split::<_, 63, 8>([first, second]);
+        let got = all_of(&mut rx, |_| {});
+        assert_eq!(got, [0, SLOT_BYTE + 1, SLOT_BYTE + 2], "{priority:?}");
+        assert!(can.health().iter().all(|bus| bus.rx.late == 0));
+    }
 }
 
 /// Each bus misses frames that the other one has.

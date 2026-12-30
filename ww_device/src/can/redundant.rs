@@ -1713,7 +1713,7 @@ where
     /// The counts tell the order of one priority only, so the older frame goes first: a frame of another priority in the
     /// middle of a split message would end it for a receiver that has one class for both.
     ///
-    /// A stop or a slot passes the ordinary frames of the other buses ([Self::urgent_rank]).
+    /// A stop or a slot passes the ordinary frames of the other buses, unless one waits behind them ([Self::next_rank]).
     ///
     /// A bus whose frame is far ahead of another one's waits until that got there, or the frames of the bus behind would
     /// come too late. Its stops and slots don't wait: such a frame is read into `buf`.
@@ -1764,13 +1764,13 @@ where
                 *oldest = Some(oldest.map_or(at.latest, |oldest| oldest.min(at.latest)));
             }
         }
-        let only = self.urgent_rank();
+        let only = self.next_rank();
         let mut next: Option<Next<S>> = None;
         let mut after_gap: Option<Next<S>> = None;
         let mut bus = self.turn;
         for _ in 0..BUSES {
             if let Some((copy, at)) = self.slots[bus].copy(bus)
-                && only.is_none_or(|rank| rank == copy.rank())
+                && only == Some(copy.rank())
             {
                 let oldest = oldest.get(copy.rank()).copied().flatten();
                 if oldest.is_some_and(|oldest| self.copies.is_ahead(at, oldest)) {
@@ -1810,21 +1810,22 @@ where
         Ok(next.or(after_gap))
     }
 
-    /// The rank of the stop or the slot that goes before the frames of higher ranks in all slots. None without one, and
-    /// while another bus has one behind the frame in its slot: that may be from before this one, so it has to get there
-    /// first.
-    fn urgent_rank(&mut self) -> Option<usize> {
-        let ranks = self.slots.each_ref().map(|slot| {
-            let read = slot.read.as_ref()?;
-            Some(rank(read.id, read.extended))
-        });
-        let first = ranks.iter().flatten().min().copied()?;
-        if first + 1 == RANKS {
-            return None;
+    /// The [rank](CopyFrame::rank) of the frame that goes next. The lowest one in the slots, so that a stop or a slot goes
+    /// before the others. But a bus may have one behind the frame in its slot, and that may be from before the one of
+    /// another bus, which would make it late. So the frame it waits behind goes first. None when all slots are empty.
+    fn next_rank(&mut self) -> Option<usize> {
+        let (mut lowest, mut blocking) = (None::<usize>, None::<usize>);
+        for (slot, driver) in self.slots.iter().zip(&mut self.drivers) {
+            let Some(read) = &slot.read else {
+                continue;
+            };
+            let rank = rank(read.id, read.extended);
+            lowest = Some(lowest.map_or(rank, |lowest| lowest.min(rank)));
+            if rank > 0 && driver.has_urgent() {
+                blocking = blocking.max(Some(rank));
+            }
         }
-        let mut others = ranks.iter().zip(&mut self.drivers);
-        let is_behind = others.any(|(rank, driver)| *rank != Some(first) && driver.has_urgent());
-        (!is_behind).then_some(first)
+        blocking.or(lowest)
     }
 
     /// The stop or the slot that `bus` has behind the frame in its slot, read into `buf`.

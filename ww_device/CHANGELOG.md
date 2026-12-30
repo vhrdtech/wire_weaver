@@ -12,6 +12,7 @@
 - `RedundantCan` keeps the order when frames reach two buses' queues while it looks at them; it dropped one as late (TR-49).
 - `RedundantCan` passes the older frame first when two buses bring different ones: a split message stays in one piece (TR-49).
 - `RedundantCan` also passes an older frame of another priority first when that one's predecessor is missing (TR-49).
+- `RedundantCan` loses no stop or slot that waits behind an ordinary frame while a bus that is back brings the next one (TR-49).
 - `RedundantCan` keeps the frames that no bus sent when a bus leaves while the other one lags (TR-49).
 - `RedundantCan` delivers no frame twice that one bus sent right before its bus-off (TR-49).
 - A node on CAN loses no new frame whose count came round behind its filters (TR-57).

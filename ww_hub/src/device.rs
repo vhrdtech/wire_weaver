@@ -37,6 +37,7 @@ use crate::claims::{self, Target};
 use crate::envelope::{self, Op, Unsolicited};
 use crate::forwards::{Fetched, ForwardRx};
 use crate::holds::{Acts, Asked, Done, Held, Holds, Listed, NotEnded, Standing};
+use crate::in_slot::Tags;
 use crate::tunnel::{Closing, DeviceLinkInfo, TunnelQueue};
 use router::{DIRECT, Routes, direct_tag, direct_tags, wiring};
 use ww_client_server::target::{self, Access, Place, Unplaced};
@@ -1371,7 +1372,10 @@ impl State {
             return None;
         }
         let acts = Acts::of(bytes, path_of(&asked.place, bundle));
-        holds.check((id, seq), queue, acts, |level| path_of(level, bundle))
+        let tags = Tags::of_request(bytes);
+        holds.check((id, seq), queue, (acts, &tags), |level| {
+            path_of(level, bundle)
+        })
     }
 
     fn stream_open(&mut self, id: u32, seq: u32, bytes: Vec<u8>, path: Vec<u32>) -> Result<(), ()> {

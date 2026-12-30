@@ -19,6 +19,8 @@ use crate::claims;
 use crate::envelope;
 use crate::holds::tests::answer;
 use crate::holds::{Asked, Holds, NotEnded};
+use crate::in_slot::Tags;
+use crate::in_slot::tests::{changed, tagged, tags};
 
 /// The secret of the arming tests, and how it would look in a text.
 const ID_BITS: u64 = 7_340_912_655_113;
@@ -141,7 +143,7 @@ pub(crate) fn disarmed(request: &[u8]) -> (Vec<u32>, ArmId, End) {
     let [level @ .., MOUNT, calls::DISARM] = path.as_slice() else {
         panic!("{path:?} is no disarm");
     };
-    let RequestKind::Call { args } = request.kind else {
+    let RequestKind::Call { args } = request.kind.innermost().unwrap() else {
         panic!("not a call");
     };
     let args = DisarmArgs::from_ww_bytes(args.0).unwrap();
@@ -802,4 +804,95 @@ fn the_api_names_the_calls_nobody_told_of() {
     assert!(to_claims(None, &call(calls::PING), None).is_none());
     let several = Target::Under(vec![4, 1, MOUNT]);
     assert!(seen(&several).is_none());
+}
+
+/// What a program sends that has the level in a slot of a module in a mount slot.
+fn in_slot(request: &[u8]) -> Vec<u8> {
+    tagged(request, &tags(&[1, 2]))
+}
+
+/// `tunnel` armed [MOTOR] in a mount slot.
+fn armed_in_slot(tunnel: u32) -> Holds {
+    let mut holds = Holds::default();
+    holds.tell(tunnel, told());
+    let asked = holds.sent(tunnel, &in_slot(&arm(1)));
+    holds.answered(asked.expect("a call the hub knows"), &granted(1), true);
+    assert!(is_armed(&holds));
+    holds
+}
+
+/// Claims let the pings pass and stop the arm, and what the hub sends for the program or a person reaches the slot.
+#[test]
+fn a_level_in_a_mount_slot_is_one_as_any_other() {
+    let mut holds = armed_in_slot(1);
+    assert!(holds.is_pinging(1, &in_slot(&ping(2))));
+    assert!(holds.is_pinging(1, &in_slot(&disarm(2, End::Closed))));
+    assert!(!holds.is_pinging(1, &in_slot(&arm(2))));
+    assert_eq!(holds.arms(1, &in_slot(&arm(2))), Some(&MOTOR[..]));
+    assert_eq!(holds.standing(path_of).len(), 1, "in the way of claims");
+    let asked = holds.sent(1, &in_slot(&ping(2))).unwrap();
+    holds.answered(asked, &kept(2), true);
+    assert_eq!(holds.open(Listed::Armed).len(), 1, "the same level");
+
+    let id = holds.open(Listed::Armed)[0].id;
+    let (stop, _) = holds.end(Listed::Armed, id).unwrap();
+    let lost = left(&mut holds, 1);
+    assert_eq!(lost.len(), 1);
+    for (end, how) in [(&stop, End::Stopped), (&lost[0], End::Lost)] {
+        assert!(disarmed(end) == (MOTOR.to_vec(), ID, how));
+        assert_eq!(Tags::of_request(end), tags(&[1, 2]));
+    }
+}
+
+#[test]
+fn a_call_for_later_in_a_mount_slot_is_known() {
+    let mut levels = Told::default();
+    levels.tell(1, told());
+    let trait_at = [MOTOR[0], MOTOR[1], MOUNT];
+    let arm_at = call_path(&MOTOR, MOUNT, calls::ARM);
+    let slot = tags(&[1]);
+    let send = |path: &[u32], kind| request(7, Priority::NORMAL, path, kind);
+    let several = slot.wrap(all_calls());
+    let one = slot.wrap(call_kind(&arm_args(ID)));
+    assert_eq!(levels.late(1, &send(&trait_at, several.clone())), Some(7));
+    let later = send(&trait_at, at_time(true, several));
+    assert_eq!(levels.late(1, &later), Some(7));
+    let later = send(&arm_at, at_time(true, one.clone()));
+    assert_eq!(levels.late(1, &later), Some(7));
+    assert_eq!(levels.late(1, &send(&arm_at, one)), None, "at once");
+}
+
+/// The module with the level is gone: nothing is left to disarm, whatever the program asked for.
+#[test]
+fn a_level_ends_with_its_module() {
+    for asks in [arm(2), ping(2), disarm(2, End::Closed)] {
+        let mut holds = armed_in_slot(1);
+        let asked = holds.sent(1, &in_slot(&asks)).unwrap();
+        holds.answered(asked, &changed(2), true);
+        assert!(!is_armed(&holds));
+        assert!(holds.standing(path_of).is_empty());
+        assert!(left(&mut holds, 1).is_empty());
+    }
+}
+
+/// The program goes on with the next module of the slot. A late answer about the one before changes nothing there.
+#[test]
+fn a_level_of_the_next_module_is_another_one() {
+    let mut holds = armed_in_slot(1);
+    let late = holds.sent(1, &in_slot(&ping(2))).unwrap();
+    let next = tags(&[1, 3]);
+    let asked = holds.sent(1, &tagged(&arm(3), &next)).unwrap();
+    holds.answered(late, &changed(2), true);
+    holds.answered(asked, &granted(3), true);
+    assert_eq!(holds.open(Listed::Armed).len(), 1);
+    let lost = left(&mut holds, 1);
+    assert_eq!(lost.len(), 1);
+    assert_eq!(Tags::of_request(&lost[0]), next);
+
+    // granted before the hub heard that the first one is gone
+    let mut holds = armed_in_slot(1);
+    let asked = holds.sent(1, &tagged(&arm(2), &next)).unwrap();
+    holds.answered(asked, &granted(2), true);
+    assert_eq!(holds.open(Listed::Armed).len(), 1);
+    assert_eq!(left(&mut holds, 1).len(), 1);
 }

@@ -7,8 +7,8 @@ use wire_weaver::shrink_wrap::{
 };
 use ww_client_server::observe::ObserveRequestOwned;
 use ww_client_server::{
-    Event, EventKind, PathKind, PathKindOwned, Priority, Request, RequestKind, RequestKindOwned,
-    RequestOwned, StreamSideband,
+    ErrorKind, Event, EventKind, PathKind, PathKindOwned, Priority, Request, RequestKind,
+    RequestKindOwned, RequestOwned, StreamSideband,
 };
 
 /// The seq at the start of a request or an event, and how many bytes it takes.
@@ -184,6 +184,14 @@ pub(crate) fn introspection_bytes(events: &[Vec<u8>]) -> Vec<u8> {
 /// Whether an answer says the request worked: a value, `Written` or a sideband, not an error.
 pub(crate) fn is_ok(event: &[u8]) -> bool {
     Event::from_ww_bytes(event).is_ok_and(|e| e.result.is_ok())
+}
+
+/// Whether an answer says that another API is mounted in the slot than the one the request was built for (SRV-129).
+pub(crate) fn is_mount_changed(event: &[u8]) -> bool {
+    Event::from_ww_bytes(event).is_ok_and(|event| {
+        let error = event.result.err();
+        error.is_some_and(|error| matches!(error.kind, ErrorKind::MountChanged))
+    })
 }
 
 #[cfg(test)]

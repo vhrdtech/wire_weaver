@@ -24,6 +24,7 @@
 
 ### Features
 
+- Holds, armed levels and claims work through a mount slot that checks which API a request was built for (SRV-129).
 - `Armed::tell` answers `NoSuchLevel` where the hub has the device's API and no `Arming` is there (SRV-122).
 - An `arm` is refused by another program's claim at, above or under the level; pings and disarms pass it (SRV-122).
 - `arm`, `ping` and `disarm` at a shared time or in a multi request are refused at once (SRV-122).

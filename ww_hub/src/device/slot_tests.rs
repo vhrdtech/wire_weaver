@@ -296,6 +296,46 @@ fn a_stream_of_the_mounted_api_that_opens_for_nobody_is_closed() {
     assert!(state.streams.is_empty(), "the old one is over too");
 }
 
+/// The device ends a stream while its client opens it again and another one waits for that answer: the open goes on
+/// for both.
+#[test]
+fn a_stream_that_ends_during_a_reopen_is_opened_for_all() {
+    let reopens = || {
+        let (mut state, queues) = two_clients();
+        asks(&mut state, 1, open(1, 1), envelope::written(1));
+        state.request(1, open(2, 1)).unwrap();
+        let reopen = asked(&mut state);
+        state.request(2, open(1, 1)).unwrap();
+        assert!(sent(&mut state).is_empty(), "waits for the answer");
+        assert_eq!(gets(&mut state, &queues, close(0)), [true, false]);
+        (state, queues, reopen)
+    };
+    let (mut state, queues, reopen) = reopens();
+    answers(&mut state, &reopen, envelope::written(1));
+    assert_eq!(heard(&queues), [true, true], "both opens are answered");
+    assert_eq!(gets(&mut state, &queues, data(0, &[1])), [true, true]);
+    state.leave(1).unwrap();
+    assert!(sent(&mut state).is_empty(), "the other one reads it");
+    state.leave(2).unwrap();
+    assert_closes(&asked(&mut state), 1);
+
+    // refused: the one that waited asks the device itself
+    let (mut state, queues, reopen) = reopens();
+    answers(&mut state, &reopen, event(1, Err(Error::not_supported(1))));
+    let next = asked(&mut state);
+    answers(&mut state, &next, envelope::written(1));
+    assert_eq!(gets(&mut state, &queues, data(0, &[1])), [false, true]);
+
+    // both left before the answer
+    let (mut state, _queues, reopen) = reopens();
+    state.leave(1).unwrap();
+    state.leave(2).unwrap();
+    assert!(sent(&mut state).is_empty(), "not known yet");
+    answers(&mut state, &reopen, envelope::written(1));
+    assert_closes(&asked(&mut state), 1);
+    assert!(state.streams.is_empty());
+}
+
 /// Programs of one API observe a level together, and the hub's own observes are for the slot too.
 #[test]
 fn a_level_in_a_slot_is_observed_for_programs_of_one_api() {

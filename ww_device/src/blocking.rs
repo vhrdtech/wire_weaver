@@ -92,6 +92,17 @@ pub trait PacketSink {
         let _ = meta;
         self.write_packet(frame)
     }
+
+    /// Whether [write_message](Self::write_message) takes the messages, on a medium that is a stream of bytes: the
+    /// server's framer then stays empty, and only the hello goes to [write_packet](Self::write_packet).
+    const WHOLE_MESSAGES: bool = false;
+
+    /// Write one message with its head, checksum and tail, never split, blocking as `write_packet` does. `false` when it
+    /// is too long for the head; nothing is written then. Called only with [WHOLE_MESSAGES](Self::WHOLE_MESSAGES).
+    fn write_message(&mut self, kind: u8, message: &[u8]) -> Result<bool, Self::Error> {
+        let _ = (kind, message);
+        Ok(false)
+    }
 }
 
 /// A medium whose writes end in time, which `with_lifecycle` of the blocking [Server] asks for: a host that no longer
@@ -1524,6 +1535,9 @@ impl<'a, P: SwitchTo<K>, K: SessionKey> Ctx<'_, 'a, P, K> {
             self.send_frame()?;
             self.out.priority = priority;
         }
+        if P::WHOLE_MESSAGES {
+            return self.write_whole(kind, message);
+        }
         loop {
             match self.out.framer.write(kind, message) {
                 Ok(true) => return Ok(()),
@@ -1537,6 +1551,26 @@ impl<'a, P: SwitchTo<K>, K: SessionKey> Ctx<'_, 'a, P, K> {
                     error!("framing error: message too big");
                     return Err(SendError::TooBig);
                 }
+            }
+        }
+    }
+
+    /// A message to a medium that takes it as it is, past the framer.
+    #[inline(always)]
+    fn write_whole(&mut self, kind: u8, message: &[u8]) -> Result<(), SendError> {
+        let start = self.limit_wait();
+        let written = self.out.sink.write_message(kind, message);
+        self.waited(start);
+        match written {
+            Ok(true) => Ok(()),
+            Ok(false) => {
+                error!("framing error: message too big");
+                Err(SendError::TooBig)
+            }
+            Err(_) => {
+                warn!("write failed, transport down");
+                self.link.on_transport_down();
+                Err(SendError::Transport)
             }
         }
     }

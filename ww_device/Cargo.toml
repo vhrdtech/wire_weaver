@@ -25,6 +25,8 @@ log = ["dep:log"]
 embassy-time = ["dep:embassy-time"]
 # RTT (SEGGER Real-Time Transfer) medium on top of rtt-target channels
 rtt = ["dep:rtt-target"]
+# `rtt::init_channels`: this crate makes the RTT control block, which a firmware has once (so not beside defmt-rtt)
+rtt-init = ["rtt"]
 # WebSocket medium over any TCP-like socket
 ws = [
     "dep:edge-ws",

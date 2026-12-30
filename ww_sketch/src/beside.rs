@@ -7,7 +7,7 @@ use ww_device::Instant;
 use ww_device::blocking::Server;
 use ww_registry::Frozen;
 
-use crate::port::{Buffers, PACKET_LEN_MAX, Port};
+use crate::port::{Buffers, PACKET_LEN_MAX, Port, here};
 
 /// Packets one poll takes at most, so that a busy host leaves time to the loop.
 pub const PACKETS_MAX: usize = 8;
@@ -29,6 +29,12 @@ pub(crate) fn time() -> u64 {
     critical_section::with(|cs| SKETCH.time.borrow(cs).get())
 }
 
+/// Whether the poll that runs now, if one does, is of `context`: then the caller is inside of it, or interrupted it,
+/// and it goes on only after the caller returned.
+pub(crate) fn is_inside_poll(context: usize) -> bool {
+    critical_section::with(|cs| SKETCH.polled_in.borrow(cs).get()) == Some(context)
+}
+
 pub(crate) fn start(server: &'static mut dyn Polled) {
     SKETCH.put(server);
 }
@@ -39,6 +45,8 @@ pub(crate) fn start(server: &'static mut dyn Polled) {
 /// itself runs with interrupts on.
 pub struct Beside {
     server: Mutex<Cell<Option<&'static mut dyn Polled>>>,
+    /// The [context](Polled::context) of the poll that runs.
+    polled_in: Mutex<Cell<Option<usize>>>,
     /// When the last poll was, in µs.
     time: Mutex<Cell<u64>>,
 }
@@ -47,6 +55,11 @@ pub struct Beside {
 pub trait Polled: Send {
     /// Do what there is to do and return, with the time it is.
     fn poll(&mut self) -> Instant;
+
+    /// What this runs in, see [Port::context].
+    fn context(&self) -> usize {
+        here()
+    }
 }
 
 impl Beside {
@@ -54,18 +67,27 @@ impl Beside {
     pub const fn new() -> Self {
         Beside {
             server: Mutex::new(Cell::new(None)),
+            polled_in: Mutex::new(Cell::new(None)),
             time: Mutex::new(Cell::new(0)),
         }
     }
 
     /// Give it the server, in place of the one it has.
     pub fn put(&self, server: &'static mut dyn Polled) {
-        critical_section::with(|cs| self.server.borrow(cs).set(Some(server)));
+        critical_section::with(|cs| {
+            self.server.borrow(cs).set(Some(server));
+            self.polled_in.borrow(cs).set(None);
+        });
     }
 
     /// Run the server once; `false` when it isn't there, as another context is running it.
     pub fn poll(&self) -> bool {
-        let Some(server) = critical_section::with(|cs| self.server.borrow(cs).take()) else {
+        let server = critical_section::with(|cs| {
+            let server = self.server.borrow(cs).take()?;
+            self.polled_in.borrow(cs).set(Some(server.context()));
+            Some(server)
+        });
+        let Some(server) = server else {
             return false;
         };
         let now = server.poll().as_micros();
@@ -84,12 +106,14 @@ impl Default for Beside {
 /// A sketch's API and its server on the port `P`.
 pub(crate) struct Running<P: Port> {
     server: Server<'static, P>,
+    context: fn() -> usize,
     api: Frozen,
     packet: [u8; PACKET_LEN_MAX],
 }
 
 impl<P: Port> Running<P> {
     pub fn new(port: P, api: Frozen, buffers: &'static mut Buffers) -> Self {
+        let context = port.context();
         let server = Server::new(
             api.link_config(),
             port,
@@ -100,6 +124,7 @@ impl<P: Port> Running<P> {
         );
         Running {
             server,
+            context,
             api,
             packet: [0; PACKET_LEN_MAX],
         }
@@ -107,6 +132,10 @@ impl<P: Port> Running<P> {
 }
 
 impl<P: Port> Polled for Running<P> {
+    fn context(&self) -> usize {
+        (self.context)()
+    }
+
     fn poll(&mut self) -> Instant {
         let now = self.server.sink_mut().now();
         let is_connected = self.server.sink_mut().is_connected();

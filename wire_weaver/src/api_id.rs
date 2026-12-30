@@ -86,21 +86,28 @@ macro_rules! api_id_string {
 /// If the string is longer than [USB_STRING_MAX_CHARS] or `short_name` breaks [ww_self::short_name::check]: a
 /// compile error in const context.
 pub const fn encoded_len(api: &FullVersion<'_>, hash: &[u8], short_name: Option<&str>) -> usize {
-    let mut len = PREFIX.len() + api.crate_id.len() + 1 + version_len(&api.version);
-    if !hash.is_empty() {
-        len += HASH_KEY.len() + 2 * min(hash.len(), HASH_LEN);
-    }
     if let Some(short_name) = short_name {
         assert!(
             ww_self::short_name::check(short_name).is_ok(),
             "a short name has 1 to 16 lower-case letters and digits, a letter first"
         );
-        len += SHORT_NAME_KEY.len() + short_name.len();
     }
+    let len = id_len(api, hash, short_name);
     assert!(
         len <= USB_STRING_MAX_CHARS,
         "API id string does not fit into USB string descriptor"
     );
+    len
+}
+
+const fn id_len(api: &FullVersion<'_>, hash: &[u8], short_name: Option<&str>) -> usize {
+    let mut len = PREFIX.len() + api.crate_id.len() + 1 + version_len(&api.version);
+    if !hash.is_empty() {
+        len += HASH_KEY.len() + 2 * min(hash.len(), HASH_LEN);
+    }
+    if let Some(short_name) = short_name {
+        len += SHORT_NAME_KEY.len() + short_name.len();
+    }
     len
 }
 
@@ -112,25 +119,97 @@ pub const fn encode<const N: usize>(
     short_name: Option<&str>,
 ) -> [u8; N] {
     let mut buf = [0u8; N];
-    let mut pos = copy(&mut buf, 0, PREFIX);
-    pos = copy(&mut buf, pos, api.crate_id.as_bytes());
-    pos = copy(&mut buf, pos, b"@");
+    let len = write(&mut buf, api, hash, short_name);
+    assert!(len == N, "wrong API id string length");
+    buf
+}
+
+/// Why [encode_into] wrote no string.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EncodeError {
+    /// The string has `len` bytes, more than the buffer or than [USB_STRING_MAX_CHARS].
+    TooLong { len: usize },
+    /// The short name breaks a rule.
+    ShortName(ww_self::short_name::ShortNameError),
+}
+
+impl core::fmt::Display for EncodeError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::TooLong { len } => write!(
+                f,
+                "the API id string has {len} bytes, more than there is room for"
+            ),
+            Self::ShortName(_) => write!(
+                f,
+                "a short name has 1 to 16 lower-case letters and digits, a letter first"
+            ),
+        }
+    }
+}
+
+impl core::error::Error for EncodeError {}
+
+/// Writes API identity string at run time, for an API that isn't known before: the bytes are those of [encode]. A
+/// buffer of [USB_STRING_MAX_CHARS] bytes has room for any.
+///
+/// ```
+/// use wire_weaver::api_id::{USB_STRING_MAX_CHARS, encode_into};
+/// use wire_weaver::ww_version::{FullVersion, Version};
+///
+/// let api = FullVersion::new("oven", Version::new(0, 1, 0));
+/// let mut buf = [0; USB_STRING_MAX_CHARS];
+/// assert_eq!(encode_into(&api, &[], None, &mut buf), Ok("ww:oven@0.1.0"));
+/// ```
+///
+/// # Errors
+///
+/// When the string doesn't fit, or `short_name` is none. Nothing is written then.
+pub fn encode_into<'b>(
+    api: &FullVersion<'_>,
+    hash: &[u8],
+    short_name: Option<&str>,
+    buf: &'b mut [u8],
+) -> Result<&'b str, EncodeError> {
+    if let Some(short_name) = short_name {
+        ww_self::short_name::check(short_name).map_err(EncodeError::ShortName)?;
+    }
+    let len = id_len(api, hash, short_name);
+    let too_long = EncodeError::TooLong { len };
+    if len > USB_STRING_MAX_CHARS {
+        return Err(too_long);
+    }
+    let buf = buf.get_mut(..len).ok_or(too_long)?;
+    write(buf, api, hash, short_name);
+    Ok(core::str::from_utf8(buf).expect("whole strings and ASCII digits were written"))
+}
+
+/// Writes the string to the front of `buf`, which has room for it, and gives its length.
+const fn write(
+    buf: &mut [u8],
+    api: &FullVersion<'_>,
+    hash: &[u8],
+    short_name: Option<&str>,
+) -> usize {
+    let mut pos = copy(buf, 0, PREFIX);
+    pos = copy(buf, pos, api.crate_id.as_bytes());
+    pos = copy(buf, pos, b"@");
     let v = &api.version;
-    pos = write_u32(&mut buf, pos, v.major.0);
-    pos = copy(&mut buf, pos, b".");
-    pos = write_u32(&mut buf, pos, v.minor.0);
-    pos = copy(&mut buf, pos, b".");
-    pos = write_u32(&mut buf, pos, v.patch.0);
+    pos = write_u32(buf, pos, v.major.0);
+    pos = copy(buf, pos, b".");
+    pos = write_u32(buf, pos, v.minor.0);
+    pos = copy(buf, pos, b".");
+    pos = write_u32(buf, pos, v.patch.0);
     if let Some(pre) = v.pre {
-        pos = copy(&mut buf, pos, b"-");
-        pos = copy(&mut buf, pos, pre.as_bytes());
+        pos = copy(buf, pos, b"-");
+        pos = copy(buf, pos, pre.as_bytes());
     }
     if let Some(build) = v.build {
-        pos = copy(&mut buf, pos, b"+");
-        pos = copy(&mut buf, pos, build.as_bytes());
+        pos = copy(buf, pos, b"+");
+        pos = copy(buf, pos, build.as_bytes());
     }
     if !hash.is_empty() {
-        pos = copy(&mut buf, pos, HASH_KEY);
+        pos = copy(buf, pos, HASH_KEY);
         let mut i = 0;
         while i < min(hash.len(), HASH_LEN) {
             buf[pos] = hex_digit(hash[i] >> 4);
@@ -140,11 +219,10 @@ pub const fn encode<const N: usize>(
         }
     }
     if let Some(short_name) = short_name {
-        pos = copy(&mut buf, pos, SHORT_NAME_KEY);
-        pos = copy(&mut buf, pos, short_name.as_bytes());
+        pos = copy(buf, pos, SHORT_NAME_KEY);
+        pos = copy(buf, pos, short_name.as_bytes());
     }
-    assert!(pos == N, "wrong API id string length");
-    buf
+    pos
 }
 
 /// Longest board text (number and revision), in bytes (one byte per character).
@@ -494,6 +572,45 @@ mod tests {
         assert_eq!(parsed.crate_id, "my-api");
         assert_eq!(parsed.version, API.version);
         assert_eq!(parsed.hash, None);
+    }
+
+    /// At run time the string has the bytes of the one made at build time. One that doesn't fit is an error, and
+    /// nothing of it is written.
+    #[test]
+    fn encode_at_run_time() {
+        const API: FullVersion = FullVersion::new(
+            "my-api",
+            Version::full(12, 345, 6789, Some("alpha.1"), Some("zstd.1.5")),
+        );
+        const LEN: usize = encoded_len(&API, &HASH, Some("oven"));
+        const ID: [u8; LEN] = encode(&API, &HASH, Some("oven"));
+        let mut buf = [0u8; USB_STRING_MAX_CHARS];
+        let id = encode_into(&API, &HASH, Some("oven"), &mut buf).unwrap();
+        assert_eq!(id.as_bytes(), ID);
+        let mut exact = [0u8; LEN];
+        assert_eq!(
+            encode_into(&API, &HASH, Some("oven"), &mut exact)
+                .unwrap()
+                .as_bytes(),
+            ID
+        );
+
+        let mut short = [0u8; LEN - 1];
+        assert_eq!(
+            encode_into(&API, &HASH, Some("oven"), &mut short),
+            Err(EncodeError::TooLong { len: LEN })
+        );
+        assert_eq!(short, [0; LEN - 1]);
+        assert!(matches!(
+            encode_into(&API, &HASH, Some("Oven"), &mut buf),
+            Err(EncodeError::ShortName(_))
+        ));
+        let name = "a".repeat(USB_STRING_MAX_CHARS);
+        let long = FullVersion::new(&name, Version::new(0, 1, 0));
+        assert!(matches!(
+            encode_into(&long, &[], None, &mut [0; 256]),
+            Err(EncodeError::TooLong { .. })
+        ));
     }
 
     #[test]

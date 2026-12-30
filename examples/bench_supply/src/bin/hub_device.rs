@@ -5,22 +5,29 @@
 //! Run directly by a pytest fixture (`WW_RUNTIME_DIR` set to a private temp dir, killed at teardown): every
 //! client connects with `connect(hub_device=DEVICE_KEY)`, never starting a hub of its own.
 
-use bench_supply::{ChannelHolds, DEVICE_KEY, DEVICE_PATH, Server};
+use bench_supply::{ChannelArms, DEVICE_KEY, DEVICE_PATH, Server, api_impl, serve_arming};
+use wire_weaver_client::in_process;
 
-// --8<-- [start:holds]
-/// Who holds which channel.
-static HOLDS: ChannelHolds = ChannelHolds::new();
-// --8<-- [end:holds]
+// --8<-- [start:arms]
+/// Who has armed which channel.
+static ARMS: ChannelArms = ChannelArms::new(&api_impl::ARMING);
+// --8<-- [end:arms]
 
 fn main() {
-    // registered in this process, reached by the hub as `inproc:bench-supply` (ww_hub's device.rs config_for)
-    let _device = tests_common::start_device_async(
-        DEVICE_PATH,
-        Server::with_holds(&HOLDS),
-        bench_supply_api::BENCH_SUPPLY_FULL_GID,
-        bench_supply_api::BENCH_SUPPLY_WIRE_VERSION,
-        tests_common::api!(bench_supply::api_impl),
-    );
+    // registered in this process before the hub asks for it, reached as `inproc:bench-supply` (ww_hub's device.rs
+    // config_for)
+    let incoming = in_process::ws_device(DEVICE_PATH);
+    let _device = std::thread::spawn(move || {
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("a runtime for the device");
+        rt.block_on(serve_arming(
+            Server::with_arms(&ARMS),
+            incoming,
+            std::future::pending(),
+        ));
+    });
 
     let config = ww_hub::HubConfig::from_env().expect("hub config from the environment");
     eprintln!(

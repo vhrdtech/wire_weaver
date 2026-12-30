@@ -15,10 +15,11 @@ wire = "w1.0"
 
 [features]
 # build against std instead of no_std, with owned types
-std = ["ww_api/std", "ww_si/std"]
+std = ["ww_api/std", "ww_arming/std", "ww_si/std"]
 
 [dependencies]
 ww_api.workspace = true
+ww_arming.workspace = true
 ww_si = { workspace = true, features = ["electrical"] }
 
 [dev-dependencies]

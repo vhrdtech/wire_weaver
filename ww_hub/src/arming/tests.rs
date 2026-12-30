@@ -298,6 +298,21 @@ fn a_level_the_program_disarmed_is_not_lost() {
     assert_eq!(left(&mut holds, 1).len(), 1, "nobody knows");
 }
 
+/// What the program had queued is dropped when one of its levels is lost, the disarm of another one with it.
+#[test]
+fn a_disarm_that_waits_is_made_up_for() {
+    let mut holds = armed(1);
+    holds.tell(1, told_of(&FAN));
+    holds.sent(1, &arm_level(2, &FAN, ID));
+    holds.sent(1, &disarm_level(3, &FAN, ID, End::Closed));
+    let ends = left(&mut holds, 1);
+    let mut levels: Vec<Vec<u32>> = ends.iter().map(|end| disarmed(end).0).collect();
+    levels.sort();
+    let mut both = [MOTOR.to_vec(), FAN.to_vec()];
+    both.sort();
+    assert_eq!(levels, both);
+}
+
 /// The safe values are not written before the device says so.
 #[test]
 fn a_disarmed_level_is_free_once_the_device_answered() {

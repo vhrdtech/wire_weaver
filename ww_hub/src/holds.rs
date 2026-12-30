@@ -493,7 +493,12 @@ impl Holds {
         self.past.retain(|(_, past)| *past != tunnel);
         self.told.forget(tunnel);
         let gone = self.taken.extract_if(.., |held| held.tunnel == tunnel);
-        let mut gone: Vec<Taken> = gone.filter(|held| !held.ending).collect();
+        let mut gone: Vec<Taken> = gone.collect();
+        if gone.iter().all(|held| held.ending) {
+            // the disarms the program asked for go out by themselves
+            return vec![];
+        }
+        // else they are dropped with all it had queued, so their levels are disarmed here too
         gone.sort_by_cached_key(|held| {
             let path = held.place.as_ref().and_then(&path_of);
             std::cmp::Reverse(path.map_or(usize::MAX, |path| path.len()))

@@ -29,6 +29,8 @@ trait ModulePaths {
     property!(rw renamed: Renamed);
     /// `x` limited to `0..=10`, then moved by `shift.start`
     fn clamp(shift: Range<i32>, x: limits::Range<0, 10>) -> limits::Range<0, 10>;
+    /// A trait of a private module, re-exported at the root
+    ww_impl!(lamp: Lamp);
 }
 // --8<-- [end:modules_trait]
 
@@ -70,6 +72,28 @@ pub mod other {
         pub y: i16,
     }
 }
+
+/// A trait with its type, in a file of its own in an API split into several
+mod lamp {
+    use ww_api::prelude::*;
+
+    #[ww_trait]
+    #[effect(edit)]
+    pub trait Lamp {
+        /// Lights the lamp, returns how bright it is
+        fn light(level: LampLevel) -> LampLevel;
+    }
+
+    #[derive_shrink_wrap(
+        borrowed,
+        owned(feature = "std"),
+        derive(Debug, PartialEq, Clone, Copy)
+    )]
+    pub struct LampLevel {
+        pub step: u8,
+    }
+}
+pub use lamp::*;
 
 mod hidden {
     use ww_api::prelude::*;

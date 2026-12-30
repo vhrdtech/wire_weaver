@@ -39,7 +39,8 @@ impl ByPath for Uses {
                 return self.slot.route(cx, path, op).await;
             }
             self.module.request(cx, path, op).await?;
-            self.slot.write(cx, &[0], vec![1]).await?;
+            let written = self.slot.write(cx, &[0], vec![1]).await?;
+            assert_eq!(written, crate::by_path::Written::Done);
             Ok(PathAnswer::Bytes(Vec::new()))
         })
     }

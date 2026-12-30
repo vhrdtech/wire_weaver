@@ -115,7 +115,7 @@ pub struct Commander {
     /// Keys of keyed arrays the client learned (CLT-72), see [Commander::keyed].
     pub(crate) keys: KeyCaches,
     observes: ObserveRegistry,
-    holds: HoldRegistry,
+    pub(crate) holds: HoldRegistry,
     /// The ww hub the link goes through, for the mount views (SRV-129)
     pub(crate) through_hub: ThroughHub,
     /// Introspection downloads take turns, those of the mount views too

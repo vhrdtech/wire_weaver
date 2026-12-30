@@ -1051,9 +1051,9 @@ struct CellState {
 impl CellState {
     /// Tells the changes of the cell from now on, after `newest` if there is one to begin with.
     fn watch(&mut self, newest: Option<Option<Loaded>>) -> Changed {
-        let place = Arc::new(Mutex::new(Place {
+        let place = Arc::new(Mutex::new(Newest {
             newest,
-            ..Place::default()
+            ..Newest::default()
         }));
         self.watchers.retain(Watcher::has_reader);
         self.watchers.push(Watcher(place.clone()));
@@ -1064,7 +1064,7 @@ impl CellState {
 /// Where a cell leaves its newest change for one stream. A stream that nobody reads keeps no load but that one, which is
 /// in the cell itself.
 #[derive(Default)]
-struct Place {
+struct Newest {
     /// `None` once it was read.
     newest: Option<Option<Loaded>>,
     /// Who waits for the next change.
@@ -1073,13 +1073,13 @@ struct Place {
     is_over: bool,
 }
 
-fn locked(place: &Mutex<Place>) -> MutexGuard<'_, Place> {
+fn locked(place: &Mutex<Newest>) -> MutexGuard<'_, Newest> {
     // each value stands alone: a panic can't leave them half written
     place.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// The cell's end of a [Place].
-struct Watcher(Arc<Mutex<Place>>);
+/// The cell's end of a [Newest].
+struct Watcher(Arc<Mutex<Newest>>);
 
 impl Watcher {
     fn has_reader(&self) -> bool {
@@ -1110,7 +1110,7 @@ impl Drop for Watcher {
 }
 
 /// The changes of a cell that one stream reads, of those it missed the last one.
-struct Changed(Arc<Mutex<Place>>);
+struct Changed(Arc<Mutex<Newest>>);
 
 impl Changed {
     /// The cell's load after the next change, `None` once the cell is gone.

@@ -38,3 +38,22 @@ async fn ww_calls_what_is_mounted() {
     assert!(duty.contains("42"), "{duty}");
     assert!(call(&ww, "hub.add(2, 3)").await.is_err());
 }
+
+/// Its ids count from the root of the mounted API: on the device's own link they name another item, here the `mute` of
+/// the TV around the slot.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_mounted_resource_is_refused_on_the_devices_own_link() {
+    let control = Arc::new(Mutex::new(Control::default()));
+    let device = start("mount_module/ww_own_link", control.clone());
+    let ww = ww(&device).await;
+    reload::load(&control, Loaded::Tv(Box::new(TvModule::linked()))).await;
+    let bundle = ww.device_introspect().unwrap().api_bundle.clone();
+    let walked = DynResource::root(bundle)
+        .walk_mounted(ww.cmd(), "hub.mute")
+        .await
+        .unwrap();
+    let refused = walked.resource.call(ww.cmd(), &[]).await.unwrap_err();
+    assert!(refused.to_string().contains("mount slot"), "{refused}");
+    let through = walked.cmd(ww.cmd());
+    walked.resource.call(through, &[]).await.unwrap();
+}

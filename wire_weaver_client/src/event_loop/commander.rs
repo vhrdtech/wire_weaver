@@ -1863,10 +1863,18 @@ impl Commander {
     }
 
     /// This Commander for a resource found in the API with the tags `found`: [fixed](Self::fixed) to them, an error
-    /// where the view knows another API by now. As it is for the device's own API, and where nothing tells the tags.
+    /// where the view knows another API by now, and where this is no view: the ids of a mounted API name other items
+    /// of the device's own. As it is for the device's own API, and where nothing tells the tags.
     pub(crate) fn as_found(&self, found: Option<&MountTags>) -> Result<Cow<'_, Commander>, Error> {
-        let (Some(view), Some(found)) = (&self.view, found) else {
+        let Some(found) = found else {
             return Ok(Cow::Borrowed(self));
+        };
+        let Some(view) = &self.view else {
+            return Err(Error::Other(
+                "the resource is in the API mounted in a mount slot, nothing was sent: use the commander of the \
+                 slot's view (DynWalked::cmd)"
+                    .into(),
+            ));
         };
         let facts = self.facts();
         if !facts.mount.tags.is_same(found) {

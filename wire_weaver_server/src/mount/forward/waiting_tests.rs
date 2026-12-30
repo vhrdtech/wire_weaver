@@ -59,13 +59,13 @@ fn forwarder() -> Forwarder<Silent, StoppedAt> {
     forwarder
 }
 
-/// Forwards the request `seq` of `kind` to the item `item` of the hub.
-fn forward(
+/// The answer to forwarding the request `seq` of `kind` to the item `item` of the hub.
+fn ask(
     forwarder: &mut Forwarder<Silent, StoppedAt>,
     seq: u32,
     item: u32,
     kind: RequestKind<'_>,
-) {
+) -> MountAnswer<'static> {
     let path = path(&[HUB[0], HUB[1], item]);
     let request = Request {
         seq: UVlq32Backfill(seq),
@@ -79,7 +79,17 @@ fn forward(
         path: &path[HUB.len()..],
         api: ApiTag::of_owned(&info().hash),
     };
-    let answer = forwarder.forward(&CallContext::new(seq), &asked);
+    forwarder.forward(&CallContext::new(seq), &asked)
+}
+
+/// Forwards a request as [ask] does, to a hub that is up.
+fn forward(
+    forwarder: &mut Forwarder<Silent, StoppedAt>,
+    seq: u32,
+    item: u32,
+    kind: RequestKind<'_>,
+) {
+    let answer = ask(forwarder, seq, item, kind);
     assert_eq!(answer, MountAnswer::Forwarded);
 }
 
@@ -210,4 +220,24 @@ fn a_request_that_may_have_run_is_unavailable_not_changed() {
         });
         assert_eq!(refused, [1], "was_up: {was_up}");
     }
+}
+
+/// A request finds the hub gone before a poll does: the streams of the old link are closed all the same.
+#[test]
+fn a_request_that_finds_the_hub_gone_closes_its_streams() {
+    let mut forwarder = forwarder();
+    let open = RequestKind::StreamSideband {
+        sideband: StreamSideband::Open,
+    };
+    forward(&mut forwarder, 1, 3, open);
+    let front = forwarder.links.get_mut(&HUB[..]).expect("just opened");
+    front.opened.link_up();
+    assert!(forwarder.mounts.unmount(&path(&HUB)));
+    let answer = ask(&mut forwarder, 2, 4, RequestKind::Read);
+    assert_eq!(answer, MountAnswer::Unavailable);
+    assert!(forwarder.links.is_empty());
+    let got = poll(&mut forwarder);
+    assert_eq!(got.closed(), [[0, 1, 3]]);
+    let refused = got.refused(|kind| matches!(kind, ErrorKind::Unavailable));
+    assert_eq!(refused, [1]);
 }

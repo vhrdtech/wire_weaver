@@ -9,7 +9,8 @@ use board_sim::tasks::{Mailbox, SimClock, World};
 use embassy_futures::select::{Either, Either3, select, select3};
 use tests_common::blocking_line::{Packets, Sim};
 use wire_weaver::lifecycle::{
-    ArmTable, CheckError, Event, HoldRule, Level, LevelKey, Levels, Place, SafeValue, Step,
+    ArmTable, CheckError, Event, GoingDown, HoldRule, Level, LevelKey, Levels, Place, SafeValue,
+    Step,
 };
 use wire_weaver::prelude::*;
 use wire_weaver::shrink_wrap::{Error as ShrinkWrapError, UNib32};
@@ -452,6 +453,32 @@ fn a_blocking_client_that_stops_pinging_loses_its_level() {
     let mut again = remote.link().arm(&me, &path, None).expect("armed again");
     assert_eq!(remote.link().ping(&mut armed), silent);
     assert_eq!(remote.link().ping(&mut again), Ok(()));
+}
+
+#[test]
+fn a_board_that_goes_down_ends_the_arming() {
+    let arms = new_arms();
+    let world = Machines::with_arming(device_config(), Machine, arms);
+    let mut buffers = Buffers::<{ remote_blocking::MESSAGE_LEN }>::new();
+    let mut remote = remote_blocking::Remote::connect(
+        world.line(),
+        world.clone(),
+        remote_blocking::link_config(token),
+        &mut buffers,
+    )
+    .expect("connect");
+    let path = remote.motor().arm_path();
+    let me = Program::new(7, "remote");
+    let mut armed = remote.link().arm(&me, &path, None).expect("armed");
+
+    world.device().go_down(GoingDown::Reboot);
+    assert_eq!(end_of(arms, MOTOR).why, Ended::GoingDown);
+    world.pass(Duration::from_millis(130));
+    let lost = remote.link().ping(&mut armed).expect_err("it is over");
+    assert!(
+        matches!(lost, ArmingLost::NotArmed(NotArmed::Ended(end)) if end.why == Ended::GoingDown),
+        "{lost:?}"
+    );
 }
 
 #[test]

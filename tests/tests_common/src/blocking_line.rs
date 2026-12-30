@@ -2,12 +2,12 @@
 //! server on [ww_device::blocking::Server], the packets or bytes between the two, and a clock that moves only while
 //! the client waits. Nothing runs in a thread and nothing takes real time.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::rc::Rc;
 use std::time::Duration;
 
-use wire_weaver::lifecycle::Levels;
+use wire_weaver::lifecycle::{GoingDown, Levels};
 use wire_weaver::prelude::*;
 use wire_weaver::shrink_wrap::{BufReader, Error as ShrinkWrapError};
 use wire_weaver::ww_version::FullVersion;
@@ -339,6 +339,36 @@ impl<M: Medium, B: WireWeaverApiBackend<Medium = ()>, Q: TimedRequests> Device<M
         // the holds whose time is over; it does not flush what `poll` does
         self.links
             .extend(self.server.poll_timed(now, &mut self.backend));
+    }
+}
+
+/// The clock of a server that waits: each look at it takes [IDLE].
+fn tick(now: &Cell<Instant>) -> Instant {
+    now.set(now.get() + IDLE);
+    now.get()
+}
+
+impl<M: Medium, B: WireWeaverApiBackend<Medium = ()>> Device<M, B, WithHolds<NoTimed>> {
+    /// The device is about to restart or lose power: it ends every hold and writes the safe values. Time passes
+    /// while the levels' steps wait.
+    pub fn go_down(&mut self, why: GoingDown) {
+        let now = Cell::new(self.now);
+        self.server
+            .on_going_down(why, || tick(&now), &mut self.backend);
+        self.now = now.get();
+    }
+}
+
+impl<M: Medium, B: WireWeaverApiBackend<Medium = ()>, const PLACES: usize>
+    Device<M, B, WithArms<NoTimed, PLACES>>
+{
+    /// The device is about to restart or lose power: it ends every arming and writes the safe values. Time passes
+    /// while the levels' steps wait.
+    pub fn go_down(&mut self, why: GoingDown) {
+        let now = Cell::new(self.now);
+        self.server
+            .on_going_down(why, || tick(&now), &mut self.backend);
+        self.now = now.get();
     }
 }
 

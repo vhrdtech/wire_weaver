@@ -47,7 +47,11 @@ arrays (`[0; 4]`, `vec![..]`, `b"bytes"`, `0xa102` for bytes), ranges and negati
 `ww introspect` and `ww observe` print use the same syntax, so you can paste them back.
 
 Quantities go in `q!(..)`: `q!(3300 mV)`, or `q!(1.2e-4 N*m/(rad/s))`, with `*` for `·` and `u` for `µ`, and a string
-for other symbols, such as `q!("20 °C")`. A plain number is in the unit itself.
+for other symbols, such as `q!("20 °C")`. The string alone, `"20 °C"`, means the same. A plain number is in the unit
+itself.
+
+A [[point]], such as a temperature or a timestamp, is written as it is read, `"20 °C"`, or from the zero of its unit,
+`q!(293.15 K)`. A plain number is refused there, as it could mean either.
 
 Into an [`exact_units::Fixed`](../../std_library/units_in_tools.md#a-fixed-in-ww), a quantity converts exactly into its
 scale and number type: `q!(5 ms)` into `Fixed<Second, Micro, u64>` is 5000. A quantity that does not convert is an error

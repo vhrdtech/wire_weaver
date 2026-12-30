@@ -1999,7 +1999,8 @@ mod tests {
             "voltage: q!(3300 mV)",
             "damping: q!(0.00012 N·m/(rad/s))",
             "timeout: q!(250 ms)",
-            "heading: Point { coord: q!(\"90 °\") }",
+            "heading: q!(\"90 °\")",
+            "board_temp: q!(\"25.5 °C\")",
             "uptime: q!(1730000000000000 µs)",
             "shunt: q!(100 mΩ)",
             "input: 2",
@@ -2010,6 +2011,38 @@ mod tests {
                 written.iter().any(|w| w == expected),
                 "{expected} in {written:#?}"
             );
+        }
+    }
+
+    /// CLT-134: a point is written as it is read, or from the zero of its unit; a number alone could be either.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn points_written_as_they_are_read() {
+        use wire_weaver_client::expr::parse_value;
+        let (device, _values) = start("quantities/point_write");
+        let (client, root) = connect(&device).await;
+        let (_, ty) = read(&client, &root, "board_temp").await;
+        let parse = |text: &str| parse_value(text, &ty, root.bundle());
+        let shown = |text: &str| {
+            let value = parse(text).unwrap_or_else(|e| panic!("`{text}`: {e:#}"));
+            let q = DynQuantity::from_value(&value, &ty, root.bundle());
+            q.expect("a point").to_string()
+        };
+        for text in [
+            "\"21.5 °C\"",
+            "q!(\"21.5 °C\")",
+            "q!(294.65 K)",
+            "Point { coord: q!(-3.5 K) }",
+        ] {
+            assert_eq!(shown(text), "21.5 °C", "{text}");
+        }
+        for (text, expected) in [
+            ("25", "`25` needs its unit, such as \"25 °C\""),
+            ("-3.5", "`-3.5` needs its unit"),
+            ("\"25 V\"", "expected a number in °C"),
+            ("\"200 °C\"", "out of range for i16"),
+        ] {
+            let error = parse(text).expect_err(text).to_string();
+            assert!(error.contains(expected), "{text}: {error}");
         }
     }
 
@@ -2102,6 +2135,11 @@ mod tests {
         assert!(err.ends_with("not a whole number of KiB"), "{err}");
         let err = write("buffer", "q!(4 V)").await.unwrap_err().to_string();
         assert!(err.contains("expected a quantity in Byte"), "{err}");
+        // a string alone is the same as in `q!(..)`
+        assert_eq!(
+            write("buffer", "\"2 MiB\"").await.unwrap().to_string(),
+            "2048 KiB"
+        );
         // a quantity read from one Fixed written into another of the same unit
         let (_, timeout) = read(&client, &root, "timeout").await;
         let q = read_quantity(&client, &root, "uptime").await;

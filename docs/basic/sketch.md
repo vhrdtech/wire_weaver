@@ -97,14 +97,14 @@ The PC finds a USB device called `thermostat`. On Linux it needs a permission fi
 ```sh
 ww introspect                                       # every item, with its unit and range
 ww call setpoint                                    # read a property
-ww call 'setpoint = Point { coord: q!(25 K) }'      # write 25 °C
+ww call 'setpoint = "25 °C"'                        # write it
 ww call reset                                       # call the method
 ww stream temperature                               # print each number until Ctrl+C
 ```
 
-A write names the temperature as a [[point]] that lies 25 K above 0 °C, since a degree Celsius is one kelvin wide.
-[Temperatures and timestamps](temperatures.md) explains why. Python connects to the board in the same way as in
-[From Python](python.md).
+A write names the unit, because `25` alone could also mean kelvin. A value outside the range of 0 to 60 °C is refused.
+[Temperatures and timestamps](temperatures.md) explains how such readings differ from other numbers. Python connects
+to the board in the same way as in [From Python](python.md).
 
 Hold a finger on the chip, and the numbers rise. The sensor can be several degrees off, so set the setpoint near the
 values you see, and the LED switches.

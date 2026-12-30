@@ -1787,6 +1787,10 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   `reconnect()` picks the new line's client; kept streams end, because their paths assumed the old line. The
   hub-supervised reconnect (CLT-40) gives up with the same message. See `docs/evolution/multi_line_host.md`; test
   `tests/thermo` `lines::reconnect_after_a_dfu_to_another_line`.
+- ✅ **CLT-134 Points written as they are read** — `ww` and `wire_weaver_client::expr` take a `Point` as `"25 °C"`,
+  `q!("25 °C")` or `q!(298.15 K)`, and print it as `q!("25 °C")`. A plain number is refused, as it could be either; a
+  string alone works for every quantity. Pointers: [Docs](docs/reference/cli/explain.md#writing-values), `ww_quantity`
+  `expr.rs`, `tests/quantities` `points_written_as_they_are_read`.
 - 💡 **CLT-69 Write of a `Point` into a different origin through `DynQuantity::to_value`** — CLT-65's `to_value`
   writes a `Point<O, Fixed<U, P, T, B>>` back only when the `DynQuantity`'s own origin is the same `O`, so the offset
   cancels. A point of a different origin (°F into a °C field) needs the full affine between them (both origins'

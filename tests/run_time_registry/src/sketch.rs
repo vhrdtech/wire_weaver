@@ -60,7 +60,7 @@ async fn a_client_is_served_beside_a_blocked_loop() {
         let bench = Bench::connect(path).await;
         assert_eq!(bench.read("setpoint").await, "20 °C");
         bench
-            .write("setpoint", "Point { coord: q!(21.5 K) }")
+            .write("setpoint", "\"21.5 °C\"")
             .await
             .expect("in range");
         assert_eq!(SETPOINT.get(), 21.5);
@@ -417,7 +417,7 @@ async fn use_the_oven(path: &str, round: u32) {
     let bench = Bench::connect(path).await;
     for value in 0..20 {
         bench
-            .write("setpoint", &format!("Point {{ coord: q!({value}.5 K) }}"))
+            .write("setpoint", &format!("\"{value}.5 °C\""))
             .await
             .expect("in range");
         assert_eq!(bench.read("setpoint").await, format!("{value}.5 °C"));

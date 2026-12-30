@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- `ww` writes a temperature as it shows it: `setpoint = "25 °C"` (CLT-134). See `ww_quantity`.
 - A firmware can build its API at start with a few calls, without a macro (SRV-123). See `ww_registry`.
 - A prototype serves clients beside its blocking loop (SRV-125). See `ww_sketch`.
 - C firmware and Arduino sketches register variables and functions as an API, a first part (SRV-126, SRV-127). See `ww_registry_c`.

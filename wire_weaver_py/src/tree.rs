@@ -1,6 +1,7 @@
 //! Python objects mirroring the API tree: traits are attributes, arrays are indexed with `[]`, methods are callable,
 //! properties are read and written with `read()` / `write()`, streams are iterated.
 
+use crate::arming::{self, Armed};
 use crate::columns::decode_columns;
 use crate::convert::{prefix_err, to_py, to_value, type_name};
 use crate::ended::{self, Open, RecvError};
@@ -346,10 +347,39 @@ impl Node {
     ///
     /// The module gives the signs of life in the background, for as long as the process runs. With `auto_feed=False`
     /// the program gives them itself, `feed()` every quarter of the time, so that a script that hangs counts as lost too.
+    ///
+    /// A level that mounts `ww_arming::Arming` is armed instead, with [arm](Self::arm).
     #[pyo3(signature = (who, *, time=None, auto_feed=true))]
-    fn hold(&self, who: String, time: Option<f64>, auto_feed: bool) -> PyResult<Hold> {
+    fn hold(
+        &self,
+        py: Python<'_>,
+        who: String,
+        time: Option<f64>,
+        auto_feed: bool,
+    ) -> PyResult<Hold> {
         let conn = conn(&self.res, &self.conn)?.clone();
+        arming::refuse_hold(py, &self.res, &conn)?;
         Hold::new(self.res.clone(), conn, who, time, auto_feed)
+    }
+
+    /// Arm this level for the program named `who` (SRV-122): `with dev.motor.arm("bench", time=0.5): ...`. While it is
+    /// armed, the device writes the level's safe values when this program is gone for `time` seconds; without `time`,
+    /// for as long as the API says. A normal end of the `with` block ends the arming as closed, an exception as lost.
+    ///
+    /// The module pings in the background, for as long as the process runs. With `auto_ping=False` the program pings
+    /// itself, `ping()` every quarter of the time, so that a script that hangs counts as lost too.
+    ///
+    /// For a level that mounts `ww_arming::Arming`; one that only has holds takes [hold](Self::hold).
+    #[pyo3(signature = (who, *, time=None, auto_ping=true))]
+    fn arm(
+        &self,
+        py: Python<'_>,
+        who: &str,
+        time: Option<f64>,
+        auto_ping: bool,
+    ) -> PyResult<Armed> {
+        let conn = conn(&self.res, &self.conn)?;
+        Armed::arm(py, &self.res, conn, who, time, auto_ping)
     }
 }
 

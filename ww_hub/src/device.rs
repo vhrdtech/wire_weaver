@@ -33,7 +33,7 @@ use ww_byte_stream::Status;
 use ww_device::ww_link::Kind;
 
 use crate::Hub;
-use crate::arming::ToldLevel;
+use crate::arming::{self, ToClaims, ToldLevel};
 use crate::bus::NodeHold;
 use crate::claims::{self, Target};
 use crate::envelope::{self, Op, Unsolicited};
@@ -816,10 +816,12 @@ impl Device {
             // no claim comes between the look at the claims and the note of a hold
             let verdict = {
                 let mut holds = self.holds.locked();
-                let verdict = if holds.is_pinging(id, &bytes) {
+                let verdict = if let Some(seq) = holds.late_arming(id, &bytes) {
+                    Verdict::Refused(seq, arming::late_reply(seq))
+                } else if holds.is_pinging(id, &bytes) {
                     Verdict::Go
                 } else {
-                    self.refused(&state, id, &bytes, decoded.take())
+                    self.refused(&state, id, &bytes, holds.arms(id, &bytes), decoded.take())
                 };
                 if matches!(verdict, Verdict::Go) {
                     asked = holds.sent(id, &bytes);
@@ -851,12 +853,13 @@ impl Device {
 
     /// Whether another program's claim refuses a client's request (SRV-34). When the device's API decides it and is
     /// not decoded yet, the verdict is its decode: the caller awaits it without the state lock and asks again with
-    /// what it gave in `decoded`.
+    /// what it gave in `decoded`. `arms`: the level the request arms.
     fn refused(
         &self,
         state: &State,
         id: u32,
         bytes: &[u8],
+        arms: Option<&[u32]>,
         decoded: Option<Option<Arc<ApiBundleOwned>>>,
     ) -> Verdict {
         let owner = {
@@ -885,7 +888,12 @@ impl Device {
                     },
                 };
                 let target = claims_target(&place, multi, bundle.as_deref());
-                (target.access_seen(access, bundle.as_deref()), target)
+                let call = Some(&target).filter(|_| access == Access::Call);
+                match call.and_then(|call| arming::to_claims(arms, call, bundle.as_deref())) {
+                    Some(ToClaims::Own) => return Verdict::Go,
+                    Some(ToClaims::Arms(level)) => (access, level),
+                    None => (target.access_seen(access, bundle.as_deref()), target),
+                }
             }
             // a newer envelope than this build: it can't be placed, so not past a claim
             Err(Unplaced::Unreadable | Unplaced::NoResource) => (Access::Call, Target::Anywhere),
@@ -909,6 +917,15 @@ impl Device {
             self.key
         );
         Verdict::Refused(seq, claims::in_use_reply(&by, seq))
+    }
+
+    /// The device's API, if its introspection data went through the hub already.
+    pub(crate) async fn known_api(&self) -> Option<Arc<ApiBundleOwned>> {
+        let api = self.state.lock().await.api();
+        match api {
+            Api::Known(bundle) => bundle,
+            Api::Decoding(decoding) => decoding.await.ok().flatten(),
+        }
     }
 
     // spirit-level: allow(lock-held-across) the async state lock keeps requests in seq order into the event loop: seq is assigned and the request sent under one guard

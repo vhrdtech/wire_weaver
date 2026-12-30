@@ -64,7 +64,7 @@ impl Acts {
     }
 
     /// Whether some of it is at or under `level`.
-    pub(super) fn reaches(&self, level: &[u32]) -> bool {
+    pub(crate) fn reaches(&self, level: &[u32]) -> bool {
         match self {
             Acts::On(path) => path.starts_with(level),
             Acts::Each {

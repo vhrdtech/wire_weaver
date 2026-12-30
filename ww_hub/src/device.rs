@@ -1344,6 +1344,13 @@ impl State {
                     self.forward(id, seq, rest, Purpose::Introspect)
                 }
             },
+            // with a seq on the device also when the client gave none: it brings the data to this client alone
+            Op::IntrospectSlot => self.send(Command::Forward {
+                bytes: envelope::with_placeholder(rest),
+                tag: ForwardTag::Answered(direct_tag(id, seq)),
+                timeout: FORWARD_TIMEOUT,
+                check: None,
+            }),
             Op::Other => self.forward_checked(id, seq, rest, own, check),
         }
     }
@@ -1632,7 +1639,10 @@ impl State {
             .iter()
             .filter_map(|(device, tag)| {
                 let seq = match tag & DIRECT != 0 {
-                    true => (((tag >> 32) as u32 & 0x7FFF_FFFF) == tunnel).then_some(*tag as u32),
+                    // without a seq: the program can't tell its answers by one
+                    true => (((tag >> 32) as u32 & 0x7FFF_FFFF) == tunnel)
+                        .then_some(*tag as u32)
+                        .filter(|seq| *seq != 0),
                     false => self
                         .pending
                         .get(tag)
@@ -1879,3 +1889,6 @@ mod hold_tests;
 
 #[cfg(test)]
 mod key_tests;
+
+#[cfg(test)]
+mod slot_tests;

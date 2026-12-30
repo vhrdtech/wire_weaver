@@ -29,6 +29,7 @@ a device has. It never links the device's [[API crate]]: it reads only a [[reque
   The latest setting of a property wins, and the budget is the largest asked for. Updates go to every program that
   observes the level.
 - **[[Introspection|introspection]]** is fetched from the device once and answered from the hub's copy afterwards.
+  That of a [[mount slot]] is fetched each time, as another module can be mounted there.
 - **Queues.** What goes to a program waits in its queue. Stream data and property updates beyond 1 MiB are dropped
   and counted. A program that doesn't read thus can't hold up the device or the others. Answers and stream sidebands
   are never dropped.

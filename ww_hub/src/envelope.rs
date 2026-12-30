@@ -49,7 +49,10 @@ pub(crate) enum Op {
     StreamSideband(Vec<u32>),
     /// Observes properties of the trait level at the path
     Observe(Vec<u32>, ObserveRequestOwned),
+    /// The device's own API, at its root
     Introspect,
+    /// The API mounted in a slot, which another one can replace: always asked for anew
+    IntrospectSlot,
     /// Anything else, or a request this build can't decode (a newer envelope): forwarded as it is
     Other,
 }
@@ -60,7 +63,10 @@ pub(crate) fn classify(request: &[u8]) -> Op {
         return Op::Other;
     };
     if matches!(req.kind, RequestKind::Introspect) {
-        return Op::Introspect;
+        return match &req.path_kind {
+            PathKind::Absolute { path } if path.is_empty() => Op::Introspect,
+            _ => Op::IntrospectSlot,
+        };
     }
     let PathKind::Absolute { path } = &req.path_kind else {
         return Op::Other;
@@ -237,8 +243,12 @@ mod tests {
 
     #[test]
     fn requests_and_events_classified() {
-        let open = request(&[3, 1], Priority::NORMAL, RequestKindOwned::Introspect).unwrap();
-        assert!(matches!(classify(&open), Op::Introspect));
+        let introspect = |path: &[u32]| {
+            request(path, Priority::NORMAL, RequestKindOwned::Introspect).unwrap()
+        };
+        assert!(matches!(classify(&introspect(&[])), Op::Introspect));
+        let in_slot = introspect(&[3, 1]);
+        assert!(matches!(classify(&in_slot), Op::IntrospectSlot));
         let close = request(
             &[3, 1],
             Priority::NORMAL,

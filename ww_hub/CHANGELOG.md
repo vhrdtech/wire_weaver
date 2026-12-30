@@ -4,6 +4,7 @@
 
 ### Fixes
 
+- Introspection of a mount slot reaches the mounted API; the hub answered with the device's own API (SRV-29).
 - A stream whose only client leaves before the device answers its open is closed on the device (SRV-29).
 - A level whose disarm fails after its program left is ended as lost (SRV-122).
 - A level that ended before a refused repeated arm is no longer listed as armed (SRV-122).

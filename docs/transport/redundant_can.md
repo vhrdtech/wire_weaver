@@ -134,7 +134,7 @@ Voting has limits:
 | A bus-off while the other bus is behind | The other bus keeps the frames that neither bus sent, and sends them later |
 | A broken wire, so that nobody acknowledges | The frames wait. The sender takes them back once another bus delivered them and a window passed |
 | A break in the middle of a long message | The other bus delivers every frame of the message, and no call fails |
-| One receiver misses a frame on the bus that is ahead | It gets the next frame first. The late copy from another bus is dropped and counted, so the order holds |
+| One receiver misses a frame on the bus that is ahead | It gets the next frame first. When that one has the same priority, the late copy from another bus is dropped and counted, so the order holds |
 | Every bus is broken | No frame is taken back early. The send timeout ends the send, and the session ends as it does on one bus |
 
 A bus that is full is normal in a long message, so the sender waits for room as long as that bus still sends. A bus
@@ -205,8 +205,9 @@ on one.
   bus still sends them. When that last other bus breaks before it sent them all, the rest is lost.
 - A driver of your own needs `CanQueue::cancel_all_but`. Without it, a bus that is behind gives up all of its frames
   when the other bus breaks, also those that neither bus sent.
-- One receiver alone can miss a frame on the bus that is ahead. The late copy is then dropped and counted, never
-  delivered out of order.
+- One receiver alone can miss a frame on the bus that is ahead. The late copy is dropped and counted only when a later
+  frame of the same priority was passed on. After a later frame of another priority it is passed on, and it can then end
+  a split message for a receiver that has one class for both priorities.
 - A session survives as long as one bus works. With all of them gone, the caller cannot know whether a call without an
   answer ran.
 - Two time leaders of the same quality on different buses, each with its own source of time, both stay. The two

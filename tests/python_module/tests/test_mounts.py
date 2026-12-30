@@ -112,6 +112,37 @@ def test_a_slot_in_a_mounted_api(tv, tv_server):
         tv.hub.hub.lamp
 
 
+def test_arming_in_a_slot(tv, tv_server):
+    tv_server.tell("load rig")
+    motor = tv.hub.motor
+    with motor.arm("bench") as armed:
+        assert armed.time == 3600.0
+        armed.ping()
+        motor.enabled.write(True)
+        assert motor.arming.state.read()["Armed"]["by"] == "bench"
+    last = motor.arming.state.read()["Ended"]
+    assert (last["end"]["why"], last["by"]) == ("Closed", "bench")
+
+
+def test_an_unload_while_armed_is_a_loss(tv, tv_server):
+    tv_server.tell("load rig")
+    motor = tv.hub.motor
+    armed = motor.arm("bench", auto_ping=False)
+    tv_server.tell("unload")
+    # an empty slot says nothing about the arming, whose time is an hour
+    with pytest.raises(ww.SlotEmpty):
+        armed.ping()
+    # the module that comes back knows of no program
+    tv_server.tell("load rig")
+    with pytest.raises(ww.ArmingLost, match="the arming of motor was lost") as e:
+        armed.ping()
+    assert e.value.why == "unknown_id"
+    with pytest.raises(ww.ArmingLost):
+        motor.enabled.write(True)
+    with motor.arm("bench"):
+        motor.enabled.write(True)
+
+
 def test_slots_by_name_and_index(tv):
     assert tv.ext.valid_indices() == [0]
     with pytest.raises(ww.SlotEmpty, match=r"'ext\[0\]'"):

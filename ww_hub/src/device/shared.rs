@@ -297,6 +297,33 @@ impl State {
         }
     }
 
+    /// The device ended the stream at `path`: the next open goes to the device again. One on its way there already stays,
+    /// with the clients that wait for its answer. Returns who had the stream, `None` when the hub knows of none.
+    pub(super) fn stream_ended(&mut self, path: &[u32]) -> Option<Vec<u32>> {
+        let pending = self.pending.values();
+        let opens = pending.filter_map(|pending| match &pending.purpose {
+            Purpose::StreamOpen(spot) if spot.path == path => Some((pending.tunnel, &spot.tags)),
+            _ => None,
+        });
+        let opens: Vec<(u32, &Tags)> = opens.collect();
+        let stream = self.streams.get_mut(path)?;
+        let had = stream.subs.clone();
+        if opens.is_empty() {
+            let waiting = std::mem::take(&mut stream.waiting);
+            self.streams.remove(path);
+            self.ask_again(waiting);
+            return Some(had);
+        }
+        stream.opened = None;
+        stream.opening = true;
+        stream.subs.retain(|t| opens.iter().any(|(id, _)| id == t));
+        // it is open in no other API any more
+        stream
+            .tags
+            .retain(|tags| opens.iter().any(|(_, of)| *of == tags));
+        Some(had)
+    }
+
     /// Opens that waited for the answer to another one: answered from the cache now, or the next one opens the stream.
     fn ask_again(&mut self, waiting: Vec<(u32, Vec<u8>)>) {
         for (tunnel, bytes) in waiting {

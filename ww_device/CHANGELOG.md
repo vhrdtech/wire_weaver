@@ -4,6 +4,7 @@
 
 ### Fixes
 
+- Armed and held levels judge a request that names a mounted API by what it does there: calls and waiting reads (SRV-129).
 - `Hold::limit_stops` gives each stop a window of its own: the second of two went out again after a bus-off (TR-49).
 - A module's `Outbox` takes only events the slot can pass on, `ModuleSlot::event_len_max` long (SRV-124).
 - A slot refuses more than `CLOSABLE_MAX` (8) open streams and observed levels with `Overloaded`, and closes every one (SRV-124).

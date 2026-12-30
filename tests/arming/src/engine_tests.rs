@@ -159,6 +159,39 @@ fn what_waits_is_dropped_before_the_safe_values() {
     device.answer(HOST_B, kept).ran();
 }
 
+/// SRV-129: the tag of a mounted API is around what a request does, which decides here as without it.
+#[test]
+fn a_ping_that_names_a_mounted_api_counts() {
+    let mut device = Device::connected();
+    device.arm(HOST_A, AXIS_0, A, "bench");
+    device.advance(900);
+    let seq = device.queue(HOST_A, |seq| in_slot(&ping(seq, AXIS_0, A)));
+    device.run();
+    device.answer(HOST_A, seq).done().unwrap();
+    device.advance(900);
+    assert!(device.ran().is_empty(), "the ping came in time");
+}
+
+/// SRV-129: a read into a slot changes nothing, so it waits for its time over an end. A call there is dropped.
+#[test]
+fn a_waiting_read_that_names_a_mounted_api_is_kept() {
+    let mut device = Device::connected();
+    device.arm(HOST_A, AXIS_0, A, "bench");
+    let at = device.clock.ms() + 1500;
+    let read = device.queue(HOST_A, |seq| {
+        at_time(at, &in_slot(&read(seq, AXIS_0_SPEED)))
+    });
+    let call = device.queue(HOST_A, |seq| at_time(at, &in_slot(&call(seq, AXIS_0_JOG))));
+    device.advance(1000);
+    assert_eq!(device.ran(), ["axis[0].speed 0"]);
+    device.answer(HOST_A, call).refused(err_seq::HOLD_IN_USE);
+    device.advance(500);
+    // it ran: the dispatcher of an API without a slot there takes no tag
+    device
+        .answer(HOST_A, read)
+        .refused(err_seq::REQUEST_KIND_UNKNOWN);
+}
+
 #[test]
 fn a_write_by_priority_that_waits_past_the_end_is_dropped() {
     let mut device = Device::connected();

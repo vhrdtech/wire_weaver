@@ -92,8 +92,7 @@ use ww_client_server::hold::{
 use ww_client_server::util::{ErrorBytes, Reply, read_reply, ser_err_event};
 use ww_client_server::ww_si::Index;
 use ww_client_server::{
-    Error, ErrorKind, ErrorKindDiscriminants, PathKind, Request, RequestKind, ResourceIndex,
-    err_seq,
+    Error, ErrorKind, ErrorKindDiscriminants, PathKind, Request, ResourceIndex, err_seq,
 };
 
 use crate::fmt::{error, warn};
@@ -1551,17 +1550,6 @@ fn not_written() -> u8 {
     ErrorKindDiscriminants::ResponseSerFailed.discriminant()
 }
 
-/// Whether a request that waits can change nothing: it may run after the safe state.
-fn only_reads(request: Request<'_>) -> bool {
-    let request = request.at_once();
-    request.is_ok_and(|request| {
-        matches!(
-            request.kind,
-            RequestKind::Read | RequestKind::Observe { .. } | RequestKind::Introspect
-        )
-    })
-}
-
 /// What a server asks its holds, whatever their size. Sealed: [Holds] implements it.
 pub trait HoldTable: Sync + private::Table {
     /// The number of a server that begins to use the holds, its link.
@@ -1971,7 +1959,7 @@ impl<const PLACES: usize, const BYTES: usize, const SERVERS: usize, const REPORT
         let request = Request::from_ww_bytes(request).ok()?;
         // a path the holds don't know may lead to any level
         let path = Path::of(&request.path_kind);
-        if only_reads(request) {
+        if request.only_reads() {
             return None;
         }
         self.lock(|table| {

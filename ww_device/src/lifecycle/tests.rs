@@ -13,6 +13,7 @@ use super::*;
 use crate::blocking;
 use crate::tests::{Packets, config, get_device_info, link_setup};
 use crate::waiting::{RequestQueue, Waiting};
+use ww_client_server::RequestKind;
 
 const LEVELS: &[Level] = &[Level {
     key: LevelKey::new(1),

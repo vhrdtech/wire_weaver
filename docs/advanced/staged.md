@@ -86,6 +86,22 @@ The device answers a commit with `Written` once every handler ran. A commit with
 `Written`. When a handler returns an error, the commit still runs the handlers after it, and it answers with the first
 error. A commit to a path with no staged property under it is refused with `OperationNotSupported`.
 
+### Staged values in a mount slot
+
+Values staged in a [[mount module]] go when the module is replaced, also by the same module loaded again. A slot that
+counts its loads tells the two apart, and a [[client]] names the count in each commit that it sends there. The slot
+compares it before the commit runs. When the count is another one, the slot applies nothing and answers
+`MountChanged`.
+
+The client remembers which staged values it wrote. A commit that would miss some of them fails with
+`Error::StagedLost`, which lists their names. Write those values again and send the commit again. A commit that ran
+before the module was replaced succeeds as usual, also when its answer comes later.
+
+A device that counts loads but is too old to know them in a commit refuses the commit with `OperationNotSupported`.
+
+The count is one byte and wraps. A module replaced exactly 256 times, or a multiple of that, while one commit is on its
+way isn't noticed.
+
 ## Requests at a shared time
 
 A timed request carries a time and another request: `RequestKind::At { t, kind }`. The time is UTC in microseconds, as

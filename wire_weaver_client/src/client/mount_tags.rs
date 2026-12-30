@@ -7,17 +7,21 @@
 //! again.
 
 use crate::Error;
+use crate::client::mount::Status;
 use crate::config::IntrospectBundle;
 use crate::event_loop::commander::{DeviceFacts, FactsCell};
 use crate::event_loop::rx_dispatcher::ResponseSender;
 use crate::locked::{Locked, RwLocked};
-use std::sync::{Arc, Mutex, OnceLock, RwLock};
+use std::sync::{Arc, Mutex, OnceLock, RwLock, Weak};
 use tokio::sync::{Notify, watch};
-use wire_weaver::shrink_wrap::UNib32;
+use wire_weaver::shrink_wrap::{DeserializeShrinkWrap, DeserializeShrinkWrapOwned, UNib32};
 use wire_weaver::ww_api::mount::{LoadCount, MountPresenceOwned};
 use ww_client_server::extended::ExtendedKindOwned;
 use ww_client_server::mount::{ApiTag, MOUNT_LAYERS_MAX};
-use ww_client_server::{ErrorKindOwned, PathKindOwned, RequestKindOwned, ResourceIndex};
+use ww_client_server::{
+    ErrorKindOwned, PathKind, PathKindOwned, Request, RequestKindOwned, RequestOwned, ResourceIndex,
+};
+use ww_self::{ApiBundleOwned, ApiItemKindOwned};
 
 /// Staged values a view remembers by name; the ones past it are named together.
 const STAGED_MAX: usize = 256;
@@ -96,6 +100,28 @@ impl MountTags {
                 .fold(kind, |kind, tag| kind.in_mount(*tag)),
         }
     }
+
+    /// [Self::wrap] for a commit of what was staged in `loads`, the innermost slot's first: each slot whose tag it
+    /// carries is told its load too, and refuses the commit when it counts another one by then.
+    fn wrap_commit(&self, kind: RequestKindOwned, loads: &[Option<LoadCount>]) -> RequestKindOwned {
+        match kind {
+            RequestKindOwned::At { t, kind } => RequestKindOwned::At {
+                t,
+                kind: Box::new(self.wrap_commit(*kind, loads)),
+            },
+            kind => {
+                // paired from the outside: the innermost slots may carry no tag, and are told no load
+                let slots: Vec<_> = self.tags.iter().zip(loads.iter().rev()).collect();
+                slots.into_iter().rev().fold(kind, |kind, (tag, load)| {
+                    let kind = match load {
+                        Some(load) => kind.in_load(*load),
+                        None => kind,
+                    };
+                    kind.in_mount(*tag)
+                })
+            }
+        }
+    }
 }
 
 /// What the request `kind` does in the innermost slot it goes into: `RequestKind::innermost` for the owned form, which
@@ -104,7 +130,14 @@ pub(crate) fn innermost(mut kind: &RequestKindOwned) -> &RequestKindOwned {
     while let RequestKindOwned::Extended { op } = kind
         && let ExtendedKindOwned::InMount { kind: inside, .. } = &**op
     {
-        kind = inside;
+        // a commit names the load of its slot right inside of it
+        kind = match &**inside {
+            RequestKindOwned::Extended { op } => match &**op {
+                ExtendedKindOwned::InLoad { kind, .. } => kind,
+                _ => inside,
+            },
+            _ => inside,
+        };
     }
     kind
 }
@@ -114,6 +147,24 @@ fn action(kind: &RequestKindOwned) -> &RequestKindOwned {
     match kind {
         RequestKindOwned::At { kind, .. } => innermost(kind),
         kind => innermost(kind),
+    }
+}
+
+/// How many ids of `path`, a path in `api`, lead to the level of the first mount slot whose mounted API it goes into;
+/// `None` for a path that stays in `api`, or that `api` doesn't have.
+fn slot_on_way(api: &ApiBundleOwned, path: &[ResourceIndex]) -> Option<usize> {
+    let mut level = &api.root;
+    let mut at = 0;
+    loop {
+        let id = path.get(at)?.get().0;
+        let item = level.items.iter().find(|item| item.id.0 == id)?;
+        // an array's id, then the element's index
+        at += if item.is_array() { 2 } else { 1 };
+        if matches!(item.kind, ApiItemKindOwned::Mount { .. }) {
+            let is_inside = path.get(at)?.get().0 == ww_self::mount::API;
+            return is_inside.then_some(at);
+        }
+        level = item.get_as_level(api).ok()?;
     }
 }
 
@@ -199,8 +250,37 @@ impl MountFacts {
 struct Staged {
     path: Vec<ResourceIndex>,
     name: String,
-    /// The load of the slot it was written to
-    load: LoadCount,
+    /// The loads it was written to, see [ViewState::loads]
+    loads: Loads,
+    /// Which write of the view it was, see [StagedValues::writes]
+    write: u64,
+}
+
+/// The loads of the slots on the way to an API, the innermost first: another one of any of them is another module.
+type Loads = Vec<Option<LoadCount>>;
+
+/// What a view knows to be staged in the module.
+#[derive(Debug, Default)]
+struct StagedValues {
+    values: Vec<Staged>,
+    /// Staged values written so far
+    writes: u64,
+}
+
+/// A commit on its way: once it succeeded, what was written before it isn't staged anymore, and once a slot refused it,
+/// that is lost.
+#[derive(Debug)]
+pub(crate) struct Commit {
+    path: Vec<ResourceIndex>,
+    /// [StagedValues::writes] when it was sent
+    writes: u64,
+}
+
+impl Commit {
+    /// Whether it applies the value `staged`: written before it, at or under its path.
+    fn has(&self, staged: &Staged) -> bool {
+        staged.write <= self.writes && staged.path.starts_with(&self.path)
+    }
 }
 
 /// What a view, its clones and every handle made of them share about the slot.
@@ -213,9 +293,11 @@ pub(crate) struct ViewState {
     outer: MountBinding,
     /// Names the staged values of a view of a generated client whose device tells no API.
     client: OnceLock<IntrospectBundle>,
-    staged: Mutex<Vec<Staged>>,
+    staged: Mutex<StagedValues>,
     /// The slot refused a request: the view's follower learns the API again.
     relearn: Notify,
+    /// The status of the view while something keeps it
+    status: OnceLock<Weak<watch::Receiver<MountPresenceOwned>>>,
 }
 
 impl std::fmt::Debug for ViewState {
@@ -239,7 +321,24 @@ impl ViewState {
             client: OnceLock::new(),
             staged: Mutex::default(),
             relearn: Notify::new(),
+            status: OnceLock::new(),
         })
+    }
+
+    /// The view follows its slot from now on.
+    pub(crate) fn set_status(&self, status: &Status) {
+        // a view starts to follow once
+        _ = self.status.set(Arc::downgrade(status));
+    }
+
+    /// Keeps the view following its slot, `None` when it doesn't anymore.
+    pub(crate) fn status(&self) -> Option<Status> {
+        self.status.get()?.upgrade()
+    }
+
+    /// The view's own facts, see [Self::facts].
+    pub(crate) fn facts(&self) -> &FactsCell {
+        &self.facts
     }
 
     fn live(&self) -> Arc<DeviceFacts> {
@@ -306,14 +405,16 @@ impl ViewState {
         }
     }
 
-    /// The slot counts another load of the API with the same tags: values staged before are lost from now on.
-    pub(crate) fn note_load(&self, mount: &MountFacts) {
+    /// Whether the slot counts another load of the API with the same tags: values staged before are lost from now on.
+    pub(crate) fn note_load(&self, mount: &MountFacts) -> bool {
         let mut facts = self.facts.write_locked();
-        if facts.mount.tags.is_same(&mount.tags) && facts.mount.load != mount.load {
+        let is_reloaded = facts.mount.tags.is_same(&mount.tags) && facts.mount.load != mount.load;
+        if is_reloaded {
             let mut reloaded = DeviceFacts::clone(&facts);
             reloaded.mount.load = mount.load;
             *facts = Arc::new(reloaded);
         }
+        is_reloaded
     }
 
     /// The name of the `#[staged]` property at `path`, `None` for anything else.
@@ -331,10 +432,20 @@ impl ViewState {
         })
     }
 
-    /// Remembers a write to `#[staged]` properties, and refuses a commit of values that went with a load before.
-    fn note_staged(&self, path: &[ResourceIndex], kind: &RequestKindOwned) -> Result<(), Error> {
-        let kind = action(kind);
-        let targets: Vec<Vec<ResourceIndex>> = match kind {
+    /// The loads now: that of this view's slot, then those of the slots around it, as their views know them.
+    fn loads(&self) -> Loads {
+        let mut loads = vec![self.live().mount.load];
+        let mut outer = self.outer.clone();
+        while let Some(bound) = outer.bound().cloned() {
+            loads.push(bound.view.live().mount.load);
+            outer = bound.view.outer.clone();
+        }
+        loads
+    }
+
+    /// Remembers a write to `#[staged]` properties.
+    fn note_staged(&self, path: &[ResourceIndex], kind: &RequestKindOwned) {
+        let targets: Vec<Vec<ResourceIndex>> = match action(kind) {
             RequestKindOwned::Write { .. } => vec![path.to_vec()],
             RequestKindOwned::MultiWrite {
                 multi_idx,
@@ -349,63 +460,116 @@ impl ViewState {
                 let indices = multi_idx.iter_u32().take(STAGED_MAX + 1);
                 indices.map(|index| element(index).collect()).collect()
             }
-            RequestKindOwned::Commit => vec![],
-            _ => return Ok(()),
+            _ => return,
         };
         let facts = self.live();
-        let Some(load) = facts.mount.load else {
-            return Ok(());
-        };
-        if matches!(kind, RequestKindOwned::Commit) {
-            return self.on_commit(path, load);
-        }
-        for target in targets {
-            if let Some(name) = self.staged_name(&facts, &target) {
-                self.remember(target, name, load);
-            }
-        }
-        Ok(())
-    }
-
-    fn remember(&self, path: Vec<ResourceIndex>, name: String, load: LoadCount) {
-        let mut staged = self.staged.locked();
-        // written again after a reload, it isn't lost anymore
-        if let Some(known) = staged.iter_mut().find(|s| s.path == path) {
-            known.load = load;
+        if facts.mount.load.is_none() {
             return;
         }
-        match staged.len() {
-            0..STAGED_MAX => staged.push(Staged { path, name, load }),
-            // at the root: only a commit of the whole API ends it
-            STAGED_MAX => staged.push(Staged {
-                path: self.api.to_vec(),
-                name: "others".into(),
-                load,
-            }),
-            _ => {}
+        let loads = self.loads();
+        for target in targets {
+            if let Some(name) = self.staged_name(&facts, &target) {
+                self.remember(target, name, loads.clone());
+            }
         }
     }
 
-    fn on_commit(&self, path: &[ResourceIndex], load: LoadCount) -> Result<(), Error> {
+    fn remember(&self, path: Vec<ResourceIndex>, name: String, loads: Loads) {
         let mut staged = self.staged.locked();
-        let is_lost = |s: &mut Staged| s.load != load && s.path.starts_with(path);
-        let lost: Vec<String> = staged.extract_if(.., is_lost).map(|s| s.name).collect();
-        if lost.is_empty() {
-            staged.retain(|s| !s.path.starts_with(path));
-            return Ok(());
+        staged.writes += 1;
+        let write = staged.writes;
+        let values = &mut staged.values;
+        // written again after a reload, it isn't lost anymore
+        if let Some(known) = values.iter_mut().find(|s| s.path == path) {
+            known.loads = loads;
+            known.write = write;
+            return;
         }
-        drop(staged);
-        Err(Error::StagedLost {
+        match values.len() {
+            0..STAGED_MAX => values.push(Staged {
+                path,
+                name,
+                loads,
+                write,
+            }),
+            // at the root: only a commit of the whole API ends it
+            STAGED_MAX => values.push(Staged {
+                path: self.api.to_vec(),
+                name: "others".into(),
+                loads,
+                write,
+            }),
+            _ => {
+                // the loads stay: what was written to an earlier one is lost all the same
+                if let Some(others) = values.iter_mut().find(|s| *s.path == *self.api) {
+                    others.write = write;
+                }
+            }
+        }
+    }
+
+    /// Refuses a commit at `path` where values went with a load before, and forgets those. The others stay until a
+    /// commit succeeded, see [Self::committed].
+    fn on_commit(&self, path: &[ResourceIndex], loads: &[Option<LoadCount>]) -> Result<(), Error> {
+        let mut staged = self.staged.locked();
+        let is_lost = |s: &Staged| s.loads != *loads && s.path.starts_with(path);
+        self.take_lost(&mut staged, is_lost).map_or(Ok(()), Err)
+    }
+
+    /// A slot refused `commit`: the module that held what was written before it is gone. The error that names those
+    /// values, which are forgotten; `None` when the view knew of none.
+    fn commit_refused(&self, commit: &Commit) -> Option<Error> {
+        let mut staged = self.staged.locked();
+        self.take_lost(&mut staged, |s| commit.has(s))
+    }
+
+    /// Forgets the values that are lost: the error that names them, `None` without any.
+    fn take_lost(
+        &self,
+        staged: &mut StagedValues,
+        is_lost: impl Fn(&Staged) -> bool,
+    ) -> Option<Error> {
+        let lost = staged.values.extract_if(.., |s| is_lost(s));
+        let values: Vec<String> = lost.map(|s| s.name).collect();
+        (!values.is_empty()).then(|| Error::StagedLost {
             slot: self.slot(),
-            values: lost,
+            values,
         })
+    }
+
+    /// The device took `commit`: what was written before it is applied. After one that failed the values stay known, so
+    /// that the next commit still tells when a reload took them.
+    fn committed(&self, commit: &Commit) {
+        let mut staged = self.staged.locked();
+        staged.values.retain(|s| !commit.has(s));
     }
 }
 
 /// What the requests of a handle and its clones are built for: the tags they carry, and the view to tell when the slot
-/// refuses one. Empty for the device's own API.
-#[derive(Clone, Debug, Default)]
-pub struct MountBinding(Option<Arc<Bound>>);
+/// refuses one.
+#[derive(Clone, Default)]
+pub struct MountBinding(BuiltFor);
+
+#[derive(Clone, Default)]
+enum BuiltFor {
+    /// No tags, and nothing known of the API.
+    #[default]
+    Unknown,
+    /// The device's own API: no tags. Its facts name a slot that a request goes into without a view of it.
+    Device(FactsCell),
+    View(Arc<Bound>),
+}
+
+impl std::fmt::Debug for MountBinding {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut tuple = f.debug_tuple("MountBinding");
+        match &self.0 {
+            BuiltFor::Unknown => tuple.finish(),
+            BuiltFor::Device(_) => tuple.field(&"device").finish(),
+            BuiltFor::View(bound) => tuple.field(bound).finish(),
+        }
+    }
+}
 
 #[derive(Debug)]
 struct Bound {
@@ -416,16 +580,37 @@ struct Bound {
 
 impl MountBinding {
     pub(crate) fn new(view: Arc<ViewState>, tags: MountTags) -> Self {
-        MountBinding(Some(Arc::new(Bound {
+        MountBinding(BuiltFor::View(Arc::new(Bound {
             view,
             tags: RwLock::new(tags),
         })))
     }
 
-    pub(crate) fn tags(&self) -> MountTags {
+    /// For requests to the device's own API, whose `facts` these are.
+    pub(crate) fn of_device(facts: FactsCell) -> Self {
+        MountBinding(BuiltFor::Device(facts))
+    }
+
+    fn bound(&self) -> Option<&Arc<Bound>> {
         match &self.0 {
+            BuiltFor::View(bound) => Some(bound),
+            BuiltFor::Unknown | BuiltFor::Device(_) => None,
+        }
+    }
+
+    pub(crate) fn tags(&self) -> MountTags {
+        match self.bound() {
             Some(bound) => bound.tags.read_locked().clone(),
             None => MountTags::default(),
+        }
+    }
+
+    /// This binding's view with the `tags` of what it shares with other views (an observed level): a refusal is told to
+    /// the view that asks.
+    pub(crate) fn with_tags(&self, tags: MountTags) -> MountBinding {
+        match self.bound() {
+            Some(bound) => MountBinding::new(bound.view.clone(), tags),
+            None => self.clone(),
         }
     }
 
@@ -436,12 +621,12 @@ impl MountBinding {
 
     /// Whether both are of one view.
     pub(crate) fn is_of_view(&self, other: &MountBinding) -> bool {
-        matches!((&self.0, &other.0), (Some(a), Some(b)) if Arc::ptr_eq(&a.view, &b.view))
+        matches!((self.bound(), other.bound()), (Some(a), Some(b)) if Arc::ptr_eq(&a.view, &b.view))
     }
 
     /// The handle's resource holds in the API `now` is for: its requests are for that one from now on.
     pub(crate) fn move_to(&self, now: &MountBinding) {
-        if let Some(bound) = &self.0 {
+        if let Some(bound) = self.bound() {
             let tags = now.tags();
             *bound.tags.write_locked() = tags;
         }
@@ -450,7 +635,7 @@ impl MountBinding {
     /// Refuses what the slot would: a request built for another API than the view knows now, and any after the slot
     /// refused one, until the view learned.
     pub(crate) fn check(&self) -> Result<(), Error> {
-        let Some(bound) = &self.0 else {
+        let Some(bound) = self.bound() else {
             return Ok(());
         };
         bound.view.outer.check()?;
@@ -464,7 +649,7 @@ impl MountBinding {
 
     /// The error for a request of this handle that is refused before it is built.
     pub(crate) fn changed(&self) -> Error {
-        match &self.0 {
+        match self.bound() {
             Some(bound) => bound.view.changed(&self.tags()),
             None => Error::MountChanged {
                 slot: vec![],
@@ -473,15 +658,31 @@ impl MountBinding {
         }
     }
 
-    /// `kind` as it goes on the wire to `path_kind`, with the tags around it.
+    /// `kind` as it goes on the wire to `path_kind`, with the tags around it. A commit names the loads its values were
+    /// staged in too: the view may hear of a reload only after the commit left.
     pub(crate) fn build(
         &self,
         path_kind: &PathKindOwned,
         kind: RequestKindOwned,
     ) -> Result<RequestKindOwned, Error> {
         self.check()?;
-        if let (Some(bound), PathKindOwned::Absolute { path }) = (&self.0, path_kind) {
-            bound.view.note_staged(path, &kind)?;
+        let Some(bound) = self.bound() else {
+            return Ok(kind);
+        };
+        let path = match path_kind {
+            PathKindOwned::Absolute { path } => Some(path),
+            _ => None,
+        };
+        if matches!(action(&kind), RequestKindOwned::Commit) {
+            let loads = bound.view.loads();
+            if let Some(path) = path {
+                // what is left was staged in `loads`
+                bound.view.on_commit(path, &loads)?;
+            }
+            return Ok(self.tags().wrap_commit(kind, &loads));
+        }
+        if let Some(path) = path {
+            bound.view.note_staged(path, &kind);
         }
         Ok(self.wrap(kind))
     }
@@ -489,7 +690,7 @@ impl MountBinding {
     /// `kind` with the tags around it, whatever the view knows by now: for what the event loop writes (an
     /// acknowledgement, a close), which the slot refuses once it is late.
     pub(crate) fn wrap(&self, kind: RequestKindOwned) -> RequestKindOwned {
-        match &self.0 {
+        match self.bound() {
             Some(bound) => bound.tags.read_locked().wrap(kind),
             None => kind,
         }
@@ -498,41 +699,132 @@ impl MountBinding {
     /// The API the slot is in, for an `Introspect` of the slot's `api`: it goes without the slot's own tag, as it is
     /// how a client learns an API it doesn't know.
     pub(crate) fn outer(&self) -> MountBinding {
-        match &self.0 {
+        match self.bound() {
             Some(bound) => bound.view.outer().clone(),
             None => MountBinding::default(),
         }
     }
 
-    /// `done_tx` for a request built with these tags: a refusal by the slot becomes [Error::MountChanged], and the
-    /// view learns again.
-    pub(crate) fn watch(&self, done_tx: impl Into<ResponseSender>) -> ResponseSender {
+    /// `done_tx` for `request`, built with these tags: a refusal by the slot becomes [Error::MountChanged], or
+    /// [Error::StagedLost] for a commit of staged values, and the view learns again. One by a slot further in, whose
+    /// API the request doesn't name, becomes [Error::NeedsMountView]. Which slot refused isn't in the answer, so the
+    /// path tells: without the introspection data of the API it is taken as the view's own.
+    pub(crate) fn watch(
+        &self,
+        done_tx: impl Into<ResponseSender>,
+        request: &[u8],
+    ) -> ResponseSender {
         let done_tx = done_tx.into();
-        match &self.0 {
-            Some(bound) => done_tx.watched_by(Refusal {
-                view: bound.view.clone(),
-                tags: self.tags(),
-            }),
-            None => done_tx,
+        let view = self.bound().map(|bound| (bound.view.clone(), self.tags()));
+        let inner = self.inner_slot(request);
+        if view.is_none() && inner.is_none() {
+            return done_tx;
         }
+        let commit = self.commit_in(request);
+        done_tx.watched_by(Refusal {
+            view,
+            inner,
+            commit,
+        })
+    }
+
+    /// The commit that `kind` to `path_kind` is, `None` for any other request and where the view knows of nothing
+    /// staged. [Self::committed] takes it.
+    pub(crate) fn commit_of(
+        &self,
+        path_kind: &PathKindOwned,
+        kind: &RequestKindOwned,
+    ) -> Option<Commit> {
+        let bound = self.bound()?;
+        let PathKindOwned::Absolute { path } = path_kind else {
+            return None;
+        };
+        if !matches!(action(kind), RequestKindOwned::Commit) {
+            return None;
+        }
+        let staged = bound.view.staged.locked();
+        (!staged.values.is_empty()).then(|| Commit {
+            path: path.clone(),
+            writes: staged.writes,
+        })
+    }
+
+    /// `commit` was sent and nothing answers it: it counts as done.
+    pub(crate) fn committed(&self, commit: Option<Commit>) {
+        if let (Some(bound), Some(commit)) = (self.bound(), commit) {
+            bound.view.committed(&commit);
+        }
+    }
+
+    /// [Self::commit_of] a request as it is sent.
+    fn commit_in(&self, request: &[u8]) -> Option<Commit> {
+        // few views have staged values: the others don't read each request again
+        if self.bound()?.view.staged.locked().values.is_empty() {
+            return None;
+        }
+        let request = RequestOwned::from_ww_bytes_owned(request).ok()?;
+        self.commit_of(&request.path_kind, &request.kind)
+    }
+
+    /// Path of the slot that `request` goes into past the API these tags are for, as the device names it.
+    fn inner_slot(&self, request: &[u8]) -> Option<Vec<u32>> {
+        let (facts, root, client) = match &self.0 {
+            BuiltFor::Unknown => return None,
+            BuiltFor::Device(facts) => (facts.read_locked().clone(), &[][..], None),
+            BuiltFor::View(bound) => {
+                let view = &bound.view;
+                (view.live(), &*view.api, view.client.get())
+            }
+        };
+        let api = facts.device_introspect.as_ref().or(client)?;
+        let request = Request::from_ww_bytes(request).ok()?;
+        let PathKind::Absolute { path } = &request.path_kind else {
+            return None;
+        };
+        let path: Vec<ResourceIndex> = path.iter().collect::<Result<_, _>>().ok()?;
+        let below = path.strip_prefix(root)?;
+        let len = root.len() + slot_on_way(&api.api_bundle, below)?;
+        Some(path[..len].iter().map(|id| id.get().0).collect())
     }
 }
 
-/// The view a request belongs to and the tags it went out with.
+/// What the answer of a request says of its API: what a refusal means, and what became of a commit.
 #[derive(Debug)]
 pub(crate) struct Refusal {
-    view: Arc<ViewState>,
-    tags: MountTags,
+    /// The view the request belongs to and the tags it went out with
+    view: Option<(Arc<ViewState>, MountTags)>,
+    /// The slot it goes into without its tag. That one refuses it whatever is mounted there, if it counts its loads:
+    /// the API doesn't say whether it does, so the request is sent
+    inner: Option<Vec<u32>>,
+    /// The request is a commit of the view
+    commit: Option<Commit>,
 }
 
 impl Refusal {
-    /// `answer` as the program gets it. The request is never sent again: it was built for an API that is gone.
+    /// `answer` as the program gets it. The request is never sent again: it was built for an API that is gone, or
+    /// for none.
     pub(crate) fn read(self, answer: Result<Vec<u8>, Error>) -> Result<Vec<u8>, Error> {
-        match answer {
-            Err(Error::RemoteError(e)) if matches!(e.kind, ErrorKindOwned::MountChanged) => {
-                Err(self.view.on_refused(&self.tags))
+        match (answer, self.inner, self.view) {
+            (Err(Error::RemoteError(e)), inner, view)
+                if matches!(e.kind, ErrorKindOwned::MountChanged) =>
+            {
+                Err(match (inner, view) {
+                    (Some(slot), _) => Error::NeedsMountView { slot },
+                    (None, Some((view, tags))) => {
+                        let changed = view.on_refused(&tags);
+                        let lost = self.commit.and_then(|commit| view.commit_refused(&commit));
+                        lost.unwrap_or(changed)
+                    }
+                    (None, None) => Error::RemoteError(e),
+                })
             }
-            answer => answer,
+            (Ok(answer), _, Some((view, _))) => {
+                if let Some(commit) = &self.commit {
+                    view.committed(commit);
+                }
+                Ok(answer)
+            }
+            (answer, ..) => answer,
         }
     }
 }
@@ -540,6 +832,7 @@ impl Refusal {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    use wire_weaver::shrink_wrap::SerializeShrinkWrapOwned;
     use wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned;
     use ww_si::origins::UnixMicros;
     use ww_version::{ApiHashOwned, ApiHashPairOwned, FullVersionOwned, VersionOwned};
@@ -594,6 +887,51 @@ pub(crate) mod tests {
         assert_eq!(tags_of(&wrapped), [tag(1), tag(2)]);
         assert!(matches!(innermost(&wrapped), RequestKindOwned::Call { .. }));
         assert!(tags.is_tagged());
+    }
+
+    /// Every slot is told its own load, right inside of its tag. One that carries no tag is told none.
+    #[test]
+    fn a_commit_names_the_load_of_each_tagged_slot() {
+        let commit = || RequestKindOwned::Commit;
+        let one = MountTags::default().inside(&up(1, Some(3)));
+        let two = one.inside(&up(2, Some(4)));
+        let loads = [Some(LoadCount(4)), Some(LoadCount(3))];
+        let inner = commit().in_load(LoadCount(4)).in_mount(tag(2));
+        let expected = inner.in_load(LoadCount(3)).in_mount(tag(1));
+        let wrapped = two.wrap_commit(commit(), &loads);
+        assert_eq!(bytes(&wrapped), bytes(&expected));
+        assert!(matches!(innermost(&wrapped), RequestKindOwned::Commit));
+
+        // the inner slot counts no loads
+        let untagged = one.inside(&up(2, None));
+        let wrapped = untagged.wrap_commit(commit(), &[None, Some(LoadCount(3))]);
+        let expected = commit().in_load(LoadCount(3)).in_mount(tag(1));
+        assert_eq!(bytes(&wrapped), bytes(&expected));
+
+        let old = MountTags::default().inside(&up(1, None));
+        let plain = old.wrap_commit(commit(), &[None]);
+        assert!(matches!(plain, RequestKindOwned::Commit));
+    }
+
+    /// The time of a timed commit stays outside: the slot compares when it comes.
+    #[test]
+    fn a_timed_commit_names_its_load_inside_the_time() {
+        let at = RequestKindOwned::At {
+            t: UnixMicros::from_raw(7),
+            kind: Box::new(RequestKindOwned::Commit),
+        };
+        let tags = MountTags::default().inside(&up(1, Some(3)));
+        let wrapped = tags.wrap_commit(at, &[Some(LoadCount(3))]);
+        let RequestKindOwned::At { kind, .. } = &wrapped else {
+            panic!("the time is inside: {wrapped:?}");
+        };
+        let expected = RequestKindOwned::Commit.in_load(LoadCount(3));
+        assert_eq!(bytes(kind), bytes(&expected.in_mount(tag(1))));
+        assert!(matches!(action(&wrapped), RequestKindOwned::Commit));
+    }
+
+    fn bytes(kind: &RequestKindOwned) -> Vec<u8> {
+        kind.to_ww_bytes_owned().unwrap()
     }
 
     #[test]

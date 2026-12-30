@@ -1875,6 +1875,22 @@
       "note": "a timed write into a mount slot (SRV-129): the time is around the wrapper"
     },
     {
+      "name": "client_server.request.in_load_commit",
+      "type": "Request",
+      "value": {"seq": 0, "priority": 2, "context": null, "path_kind": {"Absolute": {"path": [3, 1]}}, "kind": {"Extended": {"op": {"InMount": {"api": [1, 2, 3, 4], "kind": {"Extended": {"op": {"InLoad": {"load": 5, "kind": "Commit"}}}}}}}}},
+      "bytes": "80808080004031f01001020304f02005d00104060492",
+      "gaps": {"dynamic": "ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (TEST-49)", "explain": "ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (TEST-49)", "python": "ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (TEST-49)", "c": "ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (TEST-49)"},
+      "note": "a commit into a mount slot that names the load its values were staged in (SRV-129): right inside the wrapper of the slot"
+    },
+    {
+      "name": "client_server.request.in_two_loads_commit",
+      "type": "Request",
+      "value": {"seq": 0, "priority": 2, "context": null, "path_kind": {"Absolute": {"path": [3, 1, 1, 1]}}, "kind": {"Extended": {"op": {"InMount": {"api": [1, 2, 3, 4], "kind": {"Extended": {"op": {"InLoad": {"load": 5, "kind": {"Extended": {"op": {"InMount": {"api": [5, 6, 7, 8], "kind": {"Extended": {"op": {"InLoad": {"load": 7, "kind": "Commit"}}}}}}}}}}}}}}}}},
+      "bytes": "8080808000403111f01001020304f02005f01005060708f02007d001040649691a3a01b4",
+      "gaps": {"dynamic": "ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (TEST-49)", "explain": "ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (TEST-49)", "python": "ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (TEST-49)", "c": "ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (TEST-49)"},
+      "note": "a commit into a slot inside a mounted API (SRV-129): each slot's API, then its load"
+    },
+    {
       "name": "client_server.request.extended_unknown",
       "type": "Request",
       "value": {"seq": 0, "priority": 2, "context": null, "path_kind": {"Absolute": {"path": [3]}}, "kind": {"Extended": {"op": "<unknown 1000>"}}},

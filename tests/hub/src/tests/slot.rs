@@ -164,6 +164,8 @@ fn opened(mut kind: RequestKindOwned) -> (Vec<ApiTag>, RequestKindOwned) {
                 tags.push(api);
                 kind = *inside;
             }
+            // of a commit, right inside its slot's
+            ExtendedKindOwned::InLoad { kind: inside, .. } if !tags.is_empty() => kind = *inside,
             op => return (tags, RequestKindOwned::Extended { op: Box::new(op) }),
         }
     }

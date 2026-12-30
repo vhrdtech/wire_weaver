@@ -18,6 +18,7 @@ use wire_weaver::shrink_wrap::{
 use ww_chorus as chorus;
 use ww_client_server::extended::ExtendedKindOwned;
 use ww_client_server::hold::{self, HoldOpOwned};
+use ww_client_server::mount::LoadCount;
 use ww_client_server::{ErrorKindOwned, ErrorOwned};
 
 type Enc = Box<dyn Fn() -> Result<Vec<u8>, String>>;
@@ -1848,6 +1849,17 @@ pub fn table() -> Vec<Typed> {
             let data = TailBytesOwned(vec![7]);
             let write = ww_client_server::RequestKindOwned::Write { data };
             staging_request(&[3, 1, 2], at(write.in_mount(mount_tag(1))))
+        }),
+        case_debug("client_server.request.in_load_commit", || {
+            let commit = ww_client_server::RequestKindOwned::Commit;
+            let commit = commit.in_load(LoadCount(5)).in_mount(mount_tag(1));
+            staging_request(&[3, 1], commit)
+        }),
+        case_debug("client_server.request.in_two_loads_commit", || {
+            let commit = ww_client_server::RequestKindOwned::Commit;
+            let inner = commit.in_load(LoadCount(7)).in_mount(mount_tag(5));
+            let commit = inner.in_load(LoadCount(5)).in_mount(mount_tag(1));
+            staging_request(&[3, 1, 1, 1], commit)
         }),
         case_debug("client_server.request.extended_unknown", || {
             let op = Box::new(ExtendedKindOwned::Unknown(1000));

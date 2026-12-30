@@ -16,7 +16,7 @@
 use crate::Error;
 use crate::StreamError;
 use crate::client::device_time::DeviceTime;
-use crate::client::mount_tags::MountBinding;
+use crate::client::mount_tags::{MountBinding, MountTags};
 use crate::event_loop::command::Command;
 use crate::event_loop::commander::TransportCommander;
 use crate::event_loop::event_queue::events_max;
@@ -534,8 +534,6 @@ impl MountedObserves {
 /// An observed level, whatever types its observers decode its updates with: they share its one subscription.
 pub(crate) struct Level {
     path: Vec<ResourceIndex>,
-    /// What its requests are built for: every observer's are built for the same API (SRV-129)
-    mount: MountBinding,
     state: Mutex<LevelState>,
 }
 
@@ -564,6 +562,9 @@ impl<U: LevelUpdate> LatestCache for Latest<U> {
 }
 
 struct LevelState {
+    /// The tags of its requests: every observer's are built for the same API, though the views they are of may differ
+    /// (SRV-129)
+    tags: MountTags,
     observers: BTreeMap<u64, (ObserveConfig, Arc<Queue>)>,
     next_id: u64,
     /// By update type of the observers so far
@@ -721,13 +722,14 @@ impl LevelRoute for Level {
         now: &MountBinding,
         timeout: Duration,
     ) -> Result<Option<Pending>, Error> {
+        let tags = now.tags();
         let mut state = self.lock();
         if state.observers.is_empty() {
             return Ok(None);
         }
-        self.mount.move_to(now);
+        state.tags = tags;
         state.resuming = true;
-        self.pending(&mut state, timeout, true).map(Some)
+        self.pending(&mut state, now, timeout, true).map(Some)
     }
 
     fn resumed(&self, generation: u64, answer: Result<Vec<u8>, Error>) -> Result<(), Error> {
@@ -736,7 +738,7 @@ impl LevelRoute for Level {
 
     fn sent_request(&self) -> Option<Vec<u8>> {
         let state = self.lock();
-        request_bytes(&self.mount, &self.path, state.sent.as_ref()?).ok()
+        request_bytes(&state.tags, &self.path, state.sent.as_ref()?).ok()
     }
 }
 
@@ -751,10 +753,11 @@ pub(crate) struct Pending {
 
 impl Level {
     /// Commands that bring the device in line with the observers: the route if not registered on this connection,
-    /// and the merged settings if they changed (or `force`).
+    /// and the merged settings if they changed (or `force`). `mount` is of the view that asks: it is told of a refusal.
     fn pending(
         self: &Arc<Self>,
         state: &mut LevelState,
+        mount: &MountBinding,
         timeout: Duration,
         force: bool,
     ) -> Result<Pending, Error> {
@@ -776,7 +779,8 @@ impl Level {
                 request: None,
             });
         }
-        let bytes = request_bytes(&self.mount, &self.path, &merged)?;
+        let bytes = request_bytes(&state.tags, &self.path, &merged)?;
+        let mount = mount.with_tags(state.tags.clone());
         let (done_tx, done_rx) = oneshot::channel();
         state
             .last
@@ -787,8 +791,8 @@ impl Level {
             route,
             request: Some((
                 Command::SendMessage {
+                    done_tx: Some((mount.watch(done_tx, &bytes), timeout)),
                     bytes,
-                    done_tx: Some((self.mount.watch(done_tx), timeout)),
                     trace: None,
                 },
                 done_rx,
@@ -829,7 +833,7 @@ impl Level {
 }
 
 fn request_bytes(
-    mount: &MountBinding,
+    tags: &MountTags,
     path: &[ResourceIndex],
     cfg: &ObserveConfig,
 ) -> Result<Vec<u8>, Error> {
@@ -848,7 +852,7 @@ fn request_bytes(
         path_kind: PathKindOwned::Absolute {
             path: path.to_vec(),
         },
-        kind: mount.wrap(RequestKindOwned::Observe {
+        kind: tags.wrap(RequestKindOwned::Observe {
             cfg: Box::new(ObserveRequestOwned {
                 entries,
                 patch: false,
@@ -914,17 +918,20 @@ fn level_of(
     path: &[ResourceIndex],
     mount: &MountBinding,
 ) -> Result<Arc<Level>, Error> {
+    let tags = mount.tags();
     if let Some(level) = levels.get(path).filter(|l| !l.is_ended()) {
         let level = level.clone().level();
-        return match level.mount.is_same(mount) {
+        // spirit-level: allow(nested-locks) lock order: the observe registry, then a level; no path takes a level first
+        let is_same = level.lock().tags.is_same(&tags);
+        return match is_same {
             true => Ok(level),
             false => Err(mount.changed()),
         };
     }
     let level = Arc::new(Level {
         path: path.to_vec(),
-        mount: mount.clone(),
         state: Mutex::new(LevelState {
+            tags,
             observers: BTreeMap::new(),
             next_id: 0,
             latest: HashMap::new(),
@@ -1057,7 +1064,7 @@ impl<U: LevelUpdate, T> PreparedObserve<U, T> {
         let timeout = self
             .timeout
             .unwrap_or_else(|| self.transport.default_timeout());
-        let pending = level.pending(&mut state, timeout, force);
+        let pending = level.pending(&mut state, &self.transport.mount, timeout, force);
         drop(state);
         let observer = Observer {
             level: level.clone(),
@@ -1110,9 +1117,10 @@ impl<U: LevelUpdate, T> PreparedObserve<U, T> {
 }
 
 impl<U: LevelUpdate, T> Observer<U, T> {
-    /// What the level's requests are built for now.
-    pub(crate) fn mount(&self) -> &MountBinding {
-        &self.level.mount
+    /// What this observer's requests are built for now: the level's API, asked for by its own view.
+    pub(crate) fn mount(&self) -> MountBinding {
+        let tags = self.level.lock().tags.clone();
+        self.transport.mount.with_tags(tags)
     }
 
     /// The update each of its properties' values was last in when it came, by resource index: older than everything
@@ -1285,7 +1293,7 @@ impl<U: LevelUpdate, T> Observer<U, T> {
     ) -> Result<Wait, Error> {
         let entries = cfg.to_entries();
         check_samples_taken(self.image_facts, &entries)?;
-        self.level.mount.check()?;
+        self.mount().check()?;
         let mut state = self.level.lock();
         if state.ended {
             return Err(Error::User(format!(
@@ -1299,9 +1307,12 @@ impl<U: LevelUpdate, T> Observer<U, T> {
                 own.budget = budget;
             }
         }
-        let pending = self
-            .level
-            .pending(&mut state, self.transport.default_timeout(), false)?;
+        let pending = self.level.pending(
+            &mut state,
+            &self.transport.mount,
+            self.transport.default_timeout(),
+            false,
+        )?;
         Ok(send_pending(permits, pending))
     }
 
@@ -1379,10 +1390,12 @@ impl<U: LevelUpdate, T> Drop for Observer<U, T> {
             );
             return;
         };
-        match self
-            .level
-            .pending(&mut state, self.transport.default_timeout(), false)
-        {
+        match self.level.pending(
+            &mut state,
+            &self.transport.mount,
+            self.transport.default_timeout(),
+            false,
+        ) {
             // nobody waits for the answer
             Ok(pending) => _ = send_pending(permits, pending),
             Err(e) => debug!("observe request not built: {e:?}"),

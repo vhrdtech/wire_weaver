@@ -3,8 +3,12 @@
 use crate::servers::{Applied, blocking, hosted};
 use staged_api::{Duty, LimitError};
 use wire_weaver::prelude::*;
+use wire_weaver::shrink_wrap::ref_box::RefBox;
 use wire_weaver::shrink_wrap::tail_bytes::TailBytes;
 use wire_weaver::shrink_wrap::{SerializeShrinkWrap, UVlq32, UVlq32Backfill};
+use wire_weaver::ww_version::{ApiHash, ApiHashPair};
+use ww_client_server::extended::ExtendedKind;
+use ww_client_server::mount::{ApiTag, LoadCount};
 use ww_client_server::{
     ErrorKindOwned, EventKindOwned, EventOwned, PathKind, Priority, Request, RequestKind, err_seq,
     resource_path,
@@ -171,6 +175,44 @@ fn a_path_without_a_staged_property_is_refused() {
             "{error:?}"
         );
     }
+}
+
+/// A device that doesn't take commits which name the load of a mount slot answers as for any kind it doesn't know: the
+/// commit doesn't run, and what is staged stays there.
+#[test]
+fn a_commit_for_a_load_is_refused_and_not_run() {
+    let applied = Applied::default();
+    let mut server = blocking::Server::new(applied.clone());
+    server.write([VOLTAGE], &1000u16).unwrap();
+    let commit = RequestKind::Commit;
+    let in_load = ExtendedKind::InLoad {
+        load: LoadCount(1),
+        kind: RefBox::new(&commit),
+    };
+    let for_a_load = RequestKind::Extended {
+        op: RefBox::new(&in_load),
+    };
+    let hash = ApiHashPair {
+        no_docs: ApiHash::new(&[1, 2, 3, 4]),
+        with_docs: ApiHash::new(&[]),
+    };
+    let in_mount = ExtendedKind::InMount {
+        api: ApiTag::of(&hash).unwrap(),
+        kind: RefBox::new(&for_a_load),
+    };
+    let in_a_slot = RequestKind::Extended {
+        op: RefBox::new(&in_mount),
+    };
+    for kind in [for_a_load.clone(), in_a_slot] {
+        let error = server.serve(&request([], kind)).unwrap_err();
+        assert!(
+            matches!(error.kind, ErrorKindOwned::OperationNotSupported),
+            "{error:?}"
+        );
+        assert!(applied.take().is_empty());
+    }
+    server.commit([]).unwrap();
+    assert_eq!(applied.take(), ["voltage 1000"]);
 }
 
 #[test]

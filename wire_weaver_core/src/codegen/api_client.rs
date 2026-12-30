@@ -477,7 +477,7 @@ fn client_structs_recursive(
         /// This level's trait attachment point: its device, resource path and trait, for a driver written
         /// against the trait alone (CLT-13).
         pub fn attachment(&self) -> wire_weaver_client::Attachment {
-            let mut cmd = self.cmd.clone();
+            let mut cmd = wire_weaver_client::Commander::clone(&self.cmd);
             cmd.set_base_path(#index_chain);
             wire_weaver_client::Attachment::new(
                 cmd,
@@ -532,7 +532,7 @@ fn client_structs_recursive(
         let struct_and_impls = quote! {
             pub struct #client_struct_name<'i> {
                 #maybe_index_chain_field
-                pub cmd: &'i wire_weaver_client::Commander,
+                pub cmd: std::borrow::Cow<'i, wire_weaver_client::Commander>,
             }
 
             impl<'i> #client_struct_name<'i> {
@@ -801,7 +801,7 @@ fn level_method(
                     #index_chain_push
                     #mod_name::#client_struct_name {
                         index_chain,
-                        cmd: &self.cmd,
+                        cmd: self.cmd.for_level(),
                     }
                 }
             }
@@ -875,7 +875,7 @@ fn handle_keys(
     let args_structs = args_structs(api_bundle, &level_of_keys, false, &quote! {});
     let args_ident = crate::codegen::api_common::args_struct_ident("index_of", false);
 
-    // the element's client, as the array's own accessor makes it
+    // the element's client, as the array's own accessor makes it, on the `cmd` its index was found with
     let push = path.call(&Ident::new(array_ident, Span::call_site()), "path", true);
     let (handle_ty, handle) = if let ApiItemKindOwned::Trait { .. } = &array.kind {
         let level = array.get_as_level(api_bundle)?;
@@ -885,7 +885,7 @@ fn handle_keys(
                 quote! { #client<'_> },
                 quote! {
                     #push
-                    #client { index_chain: index_chain.to_vec(), cmd: &self.cmd }
+                    #client { index_chain: index_chain.to_vec(), cmd }
                 },
             )
         } else {
@@ -895,7 +895,7 @@ fn handle_keys(
                 quote! { #mod_name::#client_struct_name<'_> },
                 quote! {
                     #push
-                    #mod_name::#client_struct_name { index_chain, cmd: &self.cmd }
+                    #mod_name::#client_struct_name { index_chain, cmd }
                 },
             )
         }
@@ -906,7 +906,7 @@ fn handle_keys(
             quote! {
                 #push
                 let path_kind = #path_kind;
-                self.cmd.mount_slot(path_kind)?
+                wire_weaver_client::MountSlot::in_api(cmd, path_kind)?
             },
         )
     } else {
@@ -927,10 +927,13 @@ fn handle_keys(
         " Elements of `{array_ident}` as they appear and go away (`keys` stream); the key cache follows them."
     );
     Ok(quote! {
-        fn #keyed_fn(&self) -> Result<wire_weaver_client::Keyed<'_>, wire_weaver_client::Error> {
+        fn #keyed_fn<'c>(
+            &self,
+            cmd: &'c wire_weaver_client::Commander,
+        ) -> Result<wire_weaver_client::Keyed<'c>, wire_weaver_client::Error> {
             #index_chain_push
             let path_kind = #path_kind;
-            self.cmd.keyed(path_kind, #of_id)
+            cmd.keyed(path_kind, #of_id)
         }
 
         fn #args_fn(key: &#key_ty) -> Result<Vec<u8>, wire_weaver_client::Error> {
@@ -942,45 +945,50 @@ fn handle_keys(
         #[doc = #index_of_doc]
         pub async fn #index_of_fn(&self, key: &#key_ty) -> Result<Option<u32>, wire_weaver_client::Error> {
             let args = Self::#args_fn(key);
-            self.#keyed_fn()?.index_of::<#key_ty, #index_ty>(key, args).await
+            self.#keyed_fn(&self.cmd)?.index_of::<#key_ty, #index_ty>(key, args).await
         }
 
         #[doc = #index_of_doc]
         pub fn #index_of_blocking(&self, key: &#key_ty) -> Result<Option<u32>, wire_weaver_client::Error> {
             let args = Self::#args_fn(key);
-            self.#keyed_fn()?.index_of_blocking::<#key_ty, #index_ty>(key, args)
+            self.#keyed_fn(&self.cmd)?.index_of_blocking::<#key_ty, #index_ty>(key, args)
         }
 
         #[doc = #by_doc]
         pub async fn #by(&self, key: &#key_ty) -> Result<Option<#handle_ty>, wire_weaver_client::Error> {
-            let index = self.#index_of_fn(key).await?;
+            // the index is one of this API's: the element's requests say so
+            let cmd = self.cmd.for_found();
+            let args = Self::#args_fn(key);
+            let index = self.#keyed_fn(&cmd)?.index_of::<#key_ty, #index_ty>(key, args).await?;
             index.map(|index| -> Result<_, wire_weaver_client::Error> { Ok({ #handle }) }).transpose()
         }
 
         #[doc = #by_doc]
         pub fn #by_blocking(&self, key: &#key_ty) -> Result<Option<#handle_ty>, wire_weaver_client::Error> {
-            let index = self.#index_of_blocking(key)?;
+            let cmd = self.cmd.for_found();
+            let args = Self::#args_fn(key);
+            let index = self.#keyed_fn(&cmd)?.index_of_blocking::<#key_ty, #index_ty>(key, args)?;
             index.map(|index| -> Result<_, wire_weaver_client::Error> { Ok({ #handle }) }).transpose()
         }
 
         #[doc = #key_doc]
         pub async fn #key_fn(&self, #index_arg) -> Result<#key_ty, wire_weaver_client::Error> {
-            self.#keyed_fn()?.key(#index_u32).await
+            self.#keyed_fn(&self.cmd)?.key(#index_u32).await
         }
 
         #[doc = #key_doc]
         pub fn #key_blocking(&self, #index_arg) -> Result<#key_ty, wire_weaver_client::Error> {
-            self.#keyed_fn()?.key_blocking(#index_u32)
+            self.#keyed_fn(&self.cmd)?.key_blocking(#index_u32)
         }
 
         #[doc = #keys_doc]
         pub async fn #keys_fn(&self) -> Result<wire_weaver_client::KeyStream<#index_ty, #key_ty>, wire_weaver_client::Error> {
-            self.#keyed_fn()?.keys().await
+            self.#keyed_fn(&self.cmd)?.keys().await
         }
 
         #[doc = #keys_doc]
         pub fn #keys_blocking(&self) -> Result<wire_weaver_client::KeyStream<#index_ty, #key_ty>, wire_weaver_client::Error> {
-            self.#keyed_fn()?.keys_blocking()
+            self.#keyed_fn(&self.cmd)?.keys_blocking()
         }
     })
 }
@@ -1727,7 +1735,7 @@ fn shared_accessor(
             #index_chain_push
             #client {
                 index_chain: index_chain.to_vec(),
-                cmd: &self.cmd,
+                cmd: self.cmd.for_level(),
             }
         }
     })

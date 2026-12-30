@@ -8,6 +8,7 @@ pub mod dyn_observe;
 pub mod dyn_positioned;
 pub mod dynamic;
 pub mod hold;
+pub(crate) mod inner_views;
 pub mod introspect;
 pub mod keyed;
 pub mod mount;

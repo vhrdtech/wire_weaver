@@ -13,6 +13,7 @@ use crate::client::arming::tell::{HubLink, TellTarget};
 use crate::client::hold::claim::ClaimTarget;
 use crate::client::hold::kept::Asking;
 use crate::client::hold::state::HoldRegistry;
+use crate::client::inner_views::InnerViews;
 use crate::client::introspect::Downloads;
 use crate::client::keyed::KeyCaches;
 use crate::client::mount_tags::{MountBinding, MountFacts, MountTags, ThroughHub, ViewState};
@@ -137,6 +138,9 @@ pub struct Commander {
     /// The connection's own clock steering (CLT-46), see [Commander::clock_sync]
     #[cfg(feature = "clock_sync")]
     clock_sync: Option<Arc<crate::clock_sync::auto::Shared>>,
+    /// Views of the slots in this API that requests by path went through. The last field: a view holds clones of a
+    /// Commander, which disconnect once this one's `clones` is gone.
+    inner_views: InnerViews,
 }
 
 #[derive(Clone)]
@@ -301,6 +305,8 @@ impl WeakCommander {
                 Some(weak) => Some(weak.upgrade()?),
                 None => None,
             },
+            // for as long as this handle lives: a task's
+            inner_views: InnerViews::default(),
         })
     }
 }
@@ -316,6 +322,8 @@ pub(crate) struct DeviceFacts {
     /// Learned from the device: false only for what a keep-trying connection expects before its first connect
     /// (CLT-75).
     pub(crate) learned: bool,
+    /// The device was asked for its introspection data and has none.
+    pub(crate) no_introspection: bool,
     /// Of a mount view: the tags of the requests built from these facts, and the slot's load (SRV-129).
     pub(crate) mount: MountFacts,
 }
@@ -439,6 +447,7 @@ impl Commander {
                 device_introspect: None,
                 api_match: ApiMatch::NoClientApi,
                 learned: true,
+                no_introspection: false,
                 mount: MountFacts::default(),
             }))),
             traits_only: false,
@@ -465,6 +474,7 @@ impl Commander {
             loop_thread: current_thread_runtime(),
             #[cfg(feature = "clock_sync")]
             clock_sync: None,
+            inner_views: InnerViews::default(),
         }
     }
 
@@ -1287,8 +1297,8 @@ impl Commander {
             )?;
             let (done_tx, done_rx) = oneshot::channel();
             let cmd = Command::OpenStream {
+                done_tx: mount.watch(done_tx, &bytes),
                 bytes,
-                done_tx: mount.watch(done_tx),
                 timeout: self.default_timeout,
                 hook: Box::new(StreamOpenHook::new::<()>(
                     shared.clone(),
@@ -1505,6 +1515,7 @@ impl Commander {
             device_introspect: None,
             api_match: ApiMatch::NoClientApi,
             learned: false,
+            no_introspection: false,
             mount: MountFacts {
                 tags: outer.tags().untagged_inside(),
                 ..MountFacts::default()
@@ -1550,6 +1561,7 @@ impl Commander {
             // the device's clock is the link's
             #[cfg(feature = "clock_sync")]
             clock_sync: None,
+            inner_views: InnerViews::default(),
         };
         view.detail_renderers.set(&view.prefix, None);
         view
@@ -1813,6 +1825,38 @@ impl Commander {
         fixed
     }
 
+    /// A clone for the slots in this API: it follows what the view learns, also where this one is [fixed](Self::fixed),
+    /// and takes absolute paths, also where this one is a trait client's or knows traits alone. It shares no
+    /// [kept views](InnerViews): one of them may hold it.
+    pub(crate) fn live(&self) -> Commander {
+        let mut live = self.clone();
+        live.inner_views = InnerViews::default();
+        live.base_path = None;
+        live.traits_only = false;
+        if let Some(view) = &self.view {
+            live.facts = view.facts().clone();
+        }
+        live
+    }
+
+    /// This Commander for the client of a level below, for generated code and a level's client made by hand.
+    #[doc(hidden)]
+    pub fn for_level(&self) -> Cow<'_, Commander> {
+        Cow::Borrowed(self)
+    }
+
+    /// This Commander for what is looked up now and used later (the element with a key), for generated code. In a mount
+    /// view whose slot tells its APIs apart it stays with the API of now: an index of another one is never sent.
+    #[doc(hidden)]
+    pub fn for_found(&self) -> Cow<'_, Commander> {
+        let facts = self.facts();
+        if facts.mount.tags.is_tagged() {
+            Cow::Owned(self.fixed_at(facts))
+        } else {
+            Cow::Borrowed(self)
+        }
+    }
+
     /// This Commander for a resource found in the API with the tags `found`: [fixed](Self::fixed) to them, an error
     /// where the view knows another API by now. As it is for the device's own API, and where nothing tells the tags.
     pub(crate) fn as_found(&self, found: Option<&MountTags>) -> Result<Cow<'_, Commander>, Error> {
@@ -1840,18 +1884,27 @@ impl Commander {
             is_reloaded
         };
         if is_reloaded {
-            // another instance has its own elements
-            self.clear_const_cache();
-            self.keys.clear();
+            self.forget_instance();
         }
     }
 
-    /// What requests built from `facts` are for: nothing to say in the device's own API.
+    /// Another instance of the API answers: it has its own `const` values and elements.
+    pub(crate) fn forget_instance(&self) {
+        self.clear_const_cache();
+        self.keys.clear();
+    }
+
+    /// What requests built from `facts` are for: in the device's own API they carry no tags.
     pub(crate) fn binding(&self, facts: &DeviceFacts) -> MountBinding {
         match &self.view {
             Some(view) => MountBinding::new(view.clone(), facts.mount.tags.clone()),
-            None => MountBinding::default(),
+            None => MountBinding::of_device(self.facts.clone()),
         }
+    }
+
+    /// The views kept of the slots in this API.
+    pub(crate) fn inner_views(&self) -> &InnerViews {
+        &self.inner_views
     }
 
     /// What a mount view knows of its slot, `None` for the connected device's own API.
@@ -1869,7 +1922,27 @@ impl Commander {
                 .as_ref()
                 .and_then(|b| crate::DetailRenderer::from_bundle(&b.api_bundle)),
         );
+        if facts.learned {
+            // before the facts: who builds a request reads the facts first, so none has the tags of this API and a
+            // path of the one before
+            self.attach_global_paths(&facts);
+        }
         *self.facts.write_locked() = Arc::new(facts);
+    }
+
+    /// Tells the global trait paths (SRV-53) how to reach the device, and its API if that is known.
+    fn attach_global_paths(&self, facts: &DeviceFacts) {
+        let api = match &facts.device_introspect {
+            Some(bundle) => Some(Some(bundle)),
+            None if facts.no_introspection => Some(None),
+            None => None,
+        };
+        self.global_paths.attach(
+            self.transport_for(facts).downgrade(),
+            facts.connected_device.user_api_version.clone(),
+            facts.connected_device.user_api_hash.clone(),
+            api,
+        );
     }
 
     /// The facts of `info` before its API is learned: the client's introspection data as the device's when its API
@@ -1883,6 +1956,7 @@ impl Commander {
             connected_device: info,
             api_match: ApiMatch::NoClientApi,
             learned: false,
+            no_introspection: false,
             // of the same slot, until its presence says more
             mount: self.facts().mount.clone(),
         }
@@ -2133,6 +2207,10 @@ fn level_holds(
     let Some(ids) = devices.and_then(|d| d.property_ids(path)) else {
         return Err("the level isn't in the device's API before, or that API is unknown".into());
     };
+    if ids.is_empty() && !path.is_empty() {
+        // a mount slot: the API names the slot, not the `presence` in it
+        return kept_resource_holds(now, devices, path);
+    }
     for id in ids {
         let mut property = path.to_vec();
         property.push(ResourceIndex::new(wire_weaver::prelude::UNib32(id)));
@@ -2402,13 +2480,11 @@ impl TransportCommander {
         done_tx: ResponseSender,
         timeout: Option<Duration>,
     ) -> Result<(), Error> {
+        let done_tx = self.mount.watch(done_tx, &bytes);
         self.cmd_tx
             .send(Command::SendMessage {
                 bytes,
-                done_tx: Some((
-                    self.mount.watch(done_tx),
-                    timeout.unwrap_or(self.default_timeout),
-                )),
+                done_tx: Some((done_tx, timeout.unwrap_or(self.default_timeout))),
                 trace: self.trace,
             })
             .await
@@ -2421,13 +2497,11 @@ impl TransportCommander {
         done_tx: ResponseSender,
         timeout: Option<Duration>,
     ) -> Result<(), Error> {
+        let done_tx = self.mount.watch(done_tx, &bytes);
         self.cmd_tx
             .blocking_send(Command::SendMessage {
                 bytes,
-                done_tx: Some((
-                    self.mount.watch(done_tx),
-                    timeout.unwrap_or(self.default_timeout),
-                )),
+                done_tx: Some((done_tx, timeout.unwrap_or(self.default_timeout))),
                 trace: self.trace,
             })
             .map_err(|_| Error::EventLoopNotRunning)
@@ -2519,8 +2593,12 @@ impl TransportCommander {
         path_kind: PathKindOwned,
         kind: RequestKindOwned,
     ) -> Result<(), Error> {
-        self.send_command(self.forget_command(path_kind, self.timed(kind))?)
-            .await
+        let kind = self.timed(kind);
+        let commit = self.mount.commit_of(&path_kind, &kind);
+        self.send_command(self.forget_command(path_kind, kind)?)
+            .await?;
+        self.mount.committed(commit);
+        Ok(())
     }
 
     /// Blocking variant of [Self::send_request_forget].
@@ -2529,7 +2607,11 @@ impl TransportCommander {
         path_kind: PathKindOwned,
         kind: RequestKindOwned,
     ) -> Result<(), Error> {
-        self.send_command_blocking(self.forget_command(path_kind, self.timed(kind))?)
+        let kind = self.timed(kind);
+        let commit = self.mount.commit_of(&path_kind, &kind);
+        self.send_command_blocking(self.forget_command(path_kind, kind)?)?;
+        self.mount.committed(commit);
+        Ok(())
     }
 
     /// [Self::send_request], with what tells that the device keeps the request until its time.
@@ -2653,9 +2735,10 @@ impl TransportCommander {
             },
         )?;
         let (done_tx, done_rx) = oneshot::channel();
+        let done_tx = self.mount.watch(done_tx, &req);
         let cmd = Command::SendMessage {
             bytes: req,
-            done_tx: Some((self.mount.watch(done_tx), self.default_timeout)),
+            done_tx: Some((done_tx, self.default_timeout)),
             trace: None,
         };
         Ok((cmd, done_rx))
@@ -2669,9 +2752,10 @@ impl TransportCommander {
     ) -> Result<Command, Error> {
         let req = self.request(path_kind, RequestKindOwned::StreamSideband { sideband })?;
         let (done_tx, _done_rx) = oneshot::channel();
+        let done_tx = self.mount.watch(done_tx, &req);
         Ok(Command::SendMessage {
             bytes: req,
-            done_tx: Some((self.mount.watch(done_tx), self.default_timeout)),
+            done_tx: Some((done_tx, self.default_timeout)),
             trace: None,
         })
     }

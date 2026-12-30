@@ -1030,7 +1030,7 @@ fn entry_fn(parts: &EntryParts<'_>, shared: bool, from_origin: bool) -> TokenStr
                 #multi_req
                 #observe_arm
                 _ => {
-                    let d = ww_client_server::dispatch::Dispatch::<'_, #multi>::new(&request, path, before_process)#built_for;
+                    let d = ww_client_server::__ww_dispatch!(#multi, &request, path, before_process)#built_for;
                     match #serve {
                         WrAction::WrittenOk => {
                             if request.seq.0 == 0 {
@@ -1781,7 +1781,7 @@ fn multi_req_handlers(
                             path_kind: PathKind::Absolute { path: wire_weaver::shrink_wrap::RefVec::Slice { slice: &[] } },
                             kind,
                         };
-                        let d = ww_client_server::dispatch::Dispatch::<'_, true>::new(&item_request, path, item_start).element();
+                        let d = ww_client_server::__ww_dispatch!(true, &item_request, path, item_start, element);
                         match self.#process_root(&mut iter, &mut wr, &d, &mut cx)#maybe_await {
                             #multi_deferred_arms
                             action => action,

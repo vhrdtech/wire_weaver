@@ -98,6 +98,42 @@ macro_rules! __ww_require_multi {
     };
 }
 
+/// The [dispatch::Dispatch] of a generated server, whose const parameter comes first. Without `mounts` it is a plain
+/// struct: `Dispatch::new`, though inlined, changes the flash of a server without slots by some bytes.
+#[cfg(feature = "mounts")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __ww_dispatch {
+    ($multi:literal, $request:expr, $path:expr, $before:expr) => {
+        $crate::dispatch::Dispatch::<'_, $multi>::new($request, $path, $before)
+    };
+    ($multi:literal, $request:expr, $path:expr, $before:expr, element) => {
+        $crate::dispatch::Dispatch::<'_, $multi>::new($request, $path, $before).element()
+    };
+}
+
+#[cfg(not(feature = "mounts"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __ww_dispatch {
+    ($multi:literal, $request:expr, $path:expr, $before:expr) => {
+        $crate::dispatch::Dispatch::<'_, $multi> {
+            request: $request,
+            path: $path,
+            before: $before,
+            in_multi: false,
+        }
+    };
+    ($multi:literal, $request:expr, $path:expr, $before:expr, element) => {
+        $crate::dispatch::Dispatch::<'_, $multi> {
+            request: $request,
+            path: $path,
+            before: $before,
+            in_multi: true,
+        }
+    };
+}
+
 /// Called by a server generated with a mount slot: a compile error that says what to turn on when this crate is built
 /// without its `mounts` feature.
 #[cfg(feature = "mounts")]

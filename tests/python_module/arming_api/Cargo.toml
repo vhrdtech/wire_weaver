@@ -15,10 +15,10 @@ wire = "w1.0"
 
 [features]
 default = ["std"]
-std = ["ww_arming/std"]
+std = ["ww_api/std", "ww_arming/std"]
 
 [dependencies]
-ww_api = { workspace = true, features = ["std"] }
+ww_api.workspace = true
 ww_arming.workspace = true
 
 [lints]

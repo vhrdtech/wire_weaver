@@ -17,7 +17,8 @@ use ww_client_server::mount::{PathArray, PathStore, request_at};
 use ww_client_server::{PathKind, Request, ResourceIndex};
 use ww_self::{ApiBundle, TraitAt, TraitWalk};
 
-use super::{LoadError, Module, ModuleSlot, PATH_IDS_MAX};
+use super::Module;
+use super::slot::{LoadError, ModuleSlot, PATH_IDS_MAX};
 
 /// Traits of a module a global path can reach, each crate and name once: more refuse the module's load.
 pub const MODULE_TRAITS_MAX: usize = 16;

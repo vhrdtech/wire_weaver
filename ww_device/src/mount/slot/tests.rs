@@ -20,6 +20,7 @@ use ww_client_server::{
 };
 
 use super::*;
+use crate::mount::ModuleTraits;
 
 /// The slot's `api` on the front: `mount!(hub)` at id 3.
 const API: [ResourceIndex; 2] = resource_path([3, 1]);

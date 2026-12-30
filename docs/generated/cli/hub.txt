@@ -14,9 +14,13 @@ Commands:
   lend      Lend a device to a program that isn't a WireWeaver one (probe-rs, dfu-util, a serial terminal): the hub
             closes it (programs reaching it through the hub see their connection end and wait), runs the command, and
             opens it again after. Ctrl+C goes to the command. Exits with the command's exit code
-  holds     Who holds which level of a device through the hub (SRV-118), with the id `end-hold` takes
+  armed     Which levels of a device programs have armed through the hub (SRV-122), with the id `disarm` takes
+  disarm    Disarm a level in the place of its program: the device writes the level's safe values. The program hears
+            that a person stopped it. Asks before it does
+  holds     Who holds which level of a device through the hub (SRV-118), with the id `end-hold` takes. Levels that
+            programs arm are in `ww hub armed`
   end-hold  End a program's hold on a level: the device takes the level to its safe state, as if the program were lost.
-            The program hears it and may take the level again. Asks before it does
+            The program hears it and may take the level again. Asks before it does. For an armed level: `ww hub disarm`
   keep      Keep the hub (and what it holds open) up without programs for a while, for a bench: `30m`, `2h`, `1d`, plain
             seconds, `forever` until stopped, `off` back to the idle timeout
   help      Print this message or the help of the given subcommand(s)

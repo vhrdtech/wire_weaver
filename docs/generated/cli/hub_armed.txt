@@ -1,0 +1,19 @@
+Which levels of a device programs have armed through the hub (SRV-122), with the id `disarm` takes
+
+The hub knows them from the programs. Whether a time ran out since the last ping only the device knows: `ww lifecycle
+show` asks it. Levels under a hold are in `ww hub holds`.
+
+Example: ww hub armed 0B135A01
+
+Usage: ww hub armed [DEVICE]
+
+Arguments:
+  [DEVICE]
+          Only this device: its key (usb:VID:PID:SERIAL) or the serial number of a WireWeaver USB device
+
+Options:
+  -h, --help
+          Print help (see a summary with '-h')
+
+  -V, --version
+          Print version

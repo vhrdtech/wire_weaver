@@ -1,0 +1,23 @@
+Disarm a level in the place of its program: the device writes the level's safe values. The program hears that a person
+stopped it. Asks before it does
+
+Example: ww hub disarm 0B135A01 3
+
+Usage: ww hub disarm [OPTIONS] <DEVICE> <ID>
+
+Arguments:
+  <DEVICE>
+          Device key as the hub lists it (usb:VID:PID:SERIAL), or the serial number of a WireWeaver USB device
+
+  <ID>
+          The level's id, as `ww hub armed` shows it
+
+Options:
+  -y, --yes
+          Don't ask before disarming it
+
+  -h, --help
+          Print help (see a summary with '-h')
+
+  -V, --version
+          Print version

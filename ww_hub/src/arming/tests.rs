@@ -563,8 +563,11 @@ fn a_late_call_is_refused_as_the_device_does() {
     assert_eq!(event.seq.0, 7);
     let error = event.result.expect_err("refused");
     let expected = arming_refusal();
-    assert_eq!(error.err_seq, err_seq::ARM_AT_ONCE);
-    assert_eq!(format!("{:?}", error.kind), format!("{:?}", expected.kind));
+    assert_eq!(error.err_seq(), err_seq::ARM_AT_ONCE);
+    assert_eq!(
+        format!("{:?}", error.kind()),
+        format!("{:?}", expected.kind())
+    );
 }
 
 fn item(id: u32, kind: ApiItemKindOwned, multiplicity: Multiplicity) -> ApiItemOwned {

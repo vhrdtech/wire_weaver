@@ -382,6 +382,35 @@ fn the_last_value_always_arrives() {
     assert!(!server.app.is_watched());
 }
 
+/// The entries of a request may come in any order: each item gets the mode of its own entry, gaps between them stay.
+#[test]
+fn entries_come_in_any_order() {
+    static LEVELS: [Cell<u16>; 5] = [const { Cell::new(0) }; 5];
+    let mut app = registry("tank");
+    for (name, level) in ["a", "b", "c", "d", "e"].into_iter().zip(&LEVELS) {
+        app.property(name, level);
+    }
+    let mut server = Server::new(app.freeze());
+    let slow = on_change(500);
+    for request in [
+        [(0, slow), (2, on_change(1)), (4, on_change(1))],
+        [(4, on_change(1)), (0, slow), (2, on_change(1))],
+    ] {
+        assert_eq!(server.observe(1, &request, None), (vec![0, 2, 4], vec![]));
+        let start = [0, 2, 4].map(|id| Sent::Value(id, LEVELS[0].get()));
+        assert_eq!(server.poll(1_000), start);
+        LEVELS.each_ref().map(|level| level.set(level.get() + 1));
+        let now = LEVELS[0].get();
+        assert_eq!(
+            server.poll(1_100),
+            [2, 4].map(|id| Sent::Value(id, now)),
+            "0 waits for its longer time"
+        );
+        assert_eq!(server.poll(1_500), [Sent::Value(0, now)]);
+        assert_eq!(server.observe(1, &[], None).0, [0; 0]);
+    }
+}
+
 /// Each entry that can't be observed is refused with its reason, the others are. A refused request changes nothing.
 #[test]
 fn what_cannot_be_observed_is_refused() {

@@ -4,7 +4,7 @@
 //! the items, `freeze` (writes the model twice and hashes it), a read and a write of `setpoint`, a call of
 //! `add_cycles` in three steps (the poll takes it, the loop runs it, the next poll sends its reply), `introspect` (sends
 //! the whole model), and the live values: a poll while nobody watches, opening the stream, a push of one item, a poll
-//! that sends a batch of 10 `f32`, observing `temperature`, a poll that sends its change and one with nothing to send.
+//! that sends a batch of 10 `f32`, observing `temperature`, a poll that sends its change, one with nothing to send, and observing all 8 properties.
 //! Each step prints its stack high-water mark below `main`'s frame, measured by painting the stack below it.
 //!
 //! Only for `thumbv6m-none-eabi`, whose critical section this crate has; QEMU's Cortex-M3 runs its code.
@@ -106,9 +106,9 @@ fn serve(app: &mut Frozen, name: &str, id: u32, kind: RequestKind<'_>) {
         },
         kind,
     };
-    let mut bytes = [0u8; 64];
+    let mut bytes = [0u8; 128];
     let bytes = request.to_ww_bytes(&mut bytes).expect("fits");
-    let mut scratch = [0u8; 64];
+    let mut scratch = [0u8; 128];
     let mut sink = Sink::new();
     let (reply, stack) = measured(|| {
         let origin = CallContext::new(7);
@@ -190,6 +190,16 @@ fn live_values(app: &mut Frozen) {
     registry_app::TEMPERATURE.set(22.5);
     polled(app, "poll update", 30);
     polled(app, "poll watched", 31);
+    let entries: [_; 8] = core::array::from_fn(|id| ObserveEntry {
+        index: ResourceIndex::new(UNib32(id as u32)),
+        ..entries[0].clone()
+    });
+    let request = ObserveRequest {
+        entries: RefVec::Slice { slice: &entries },
+        ..request
+    };
+    let cfg = RefBox::new(&request);
+    serve(app, "observe 8", 0, RequestKind::Observe { cfg });
 }
 
 #[entry]

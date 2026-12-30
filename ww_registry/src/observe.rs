@@ -446,8 +446,15 @@ impl Watches {
         connection: ConnectionId,
         can_observe: bool,
     ) -> Answer<Wish<'r>> {
-        if request.entries.iter().any(|entry| entry.is_err()) {
-            return Err((err_seq::OBSERVE_MALFORMED, ErrorKind::ArgsDesFailed));
+        let mut is_ascending = true;
+        let mut last = None;
+        for entry in request.entries.iter() {
+            let Ok(entry) = entry else {
+                return Err((err_seq::OBSERVE_MALFORMED, ErrorKind::ArgsDesFailed));
+            };
+            let index = Some(entry.index.get().0);
+            is_ascending &= last < index;
+            last = index;
         }
         // more than there are items: each entry is compared with those before it, which has to end soon
         if request.entries.len() > entries.len() {
@@ -461,6 +468,7 @@ impl Watches {
         });
         Ok(Wish {
             request,
+            is_ascending,
             client,
             can_observe,
             budget,
@@ -481,8 +489,8 @@ impl Watches {
             let error = Refused::new(err_seq::OBSERVE_SER, ErrorKind::ResponseSerFailed);
             return ser_err_event(reply, seq, error);
         };
-        for (id, slot) in (0..).zip(entries) {
-            slot.set_watch(wish.after(entries, id, slot));
+        for (_, slot, after) in wish.watches(entries) {
+            slot.set_watch(after);
         }
         self.budget = wish.budget;
         Ok(reply.get(..len).unwrap_or_default())
@@ -816,6 +824,8 @@ fn write_event(
 /// A checked request to observe.
 struct Wish<'r> {
     request: ObserveRequest<'r>,
+    /// Each entry has a larger index than the one before it, so none is listed twice.
+    is_ascending: bool,
     /// The bit of the client.
     client: u8,
     /// The properties can be observed.
@@ -826,18 +836,33 @@ struct Wish<'r> {
 }
 
 impl Wish<'_> {
-    /// The watch of `slot`, the item `id`, once this is done.
-    fn after(&self, entries: &Table, id: u32, slot: &Slot) -> Watch {
+    /// Every item with its id and its watch once this is done.
+    ///
+    /// To decode an entry takes about 1000 instructions, so a request in the order of the items, what clients send, is
+    /// read once beside them. One in another order is searched for each item.
+    fn watches<'s>(&'s self, entries: &'s Table) -> impl Iterator<Item = (u32, &'s Slot, Watch)> {
+        let mut ahead = self.request.entries.iter().flatten().peekable();
+        (0..).zip(entries).map(move |(id, slot)| {
+            let is_asked = |entry: &ObserveEntry| entry.index.get().0 == id;
+            // a second entry of an item is refused
+            let entry = match self.is_ascending {
+                true => ahead.next_if(is_asked),
+                false => self.request.entries.iter().flatten().find(is_asked),
+            };
+            (id, slot, self.after(slot, entry))
+        })
+    }
+
+    /// The watch of `slot` once its `entry` of the request is done.
+    fn after(&self, slot: &Slot, entry: Option<ObserveEntry>) -> Watch {
         let before = match slot.watch() {
             watch @ Watch::Observed(_) if !self.request.patch => watch.without(self.client),
             watch => watch,
         };
-        // a second entry of an item is refused
-        let mut asked = self.request.entries.iter().flatten().enumerate();
-        let Some((at, entry)) = asked.find(|(_, entry)| entry.index.get().0 == id) else {
+        let Some(entry) = entry else {
             return before;
         };
-        if self.refusal(entries, at, &entry).is_some() {
+        if self.refusal(Some(slot), &entry).is_some() {
             return before;
         }
         match granted_mode(entry.mode) {
@@ -853,10 +878,9 @@ impl Wish<'_> {
         }
     }
 
-    /// Why the entry at the place `at` of the request isn't observed, `None` when it is.
-    fn refusal(&self, entries: &Table, at: usize, entry: &ObserveEntry) -> Option<ObserveRefusal> {
-        let index = usize::try_from(entry.index.get().0).unwrap_or(usize::MAX);
-        let Some(slot) = entries.get(index) else {
+    /// Why `entry`, the first about `slot`, isn't observed, `None` when it is.
+    fn refusal(&self, slot: Option<&Slot>, entry: &ObserveEntry) -> Option<ObserveRefusal> {
+        let Some(slot) = slot else {
             return Some(ObserveRefusal::NoSuchIndex);
         };
         let is_property = matches!(
@@ -875,18 +899,21 @@ impl Wish<'_> {
         ) {
             return Some(ObserveRefusal::ModeNotSupported);
         }
+        None
+    }
+
+    /// Whether the entry at the place `at` of the request is about an item that one before it is about.
+    fn is_repeated(&self, at: usize, entry: &ObserveEntry) -> bool {
         let mut earlier = self.request.entries.iter().flatten().take(at);
-        earlier
-            .any(|earlier| earlier.index == entry.index)
-            .then_some(ObserveRefusal::Duplicate)
+        !self.is_ascending && earlier.any(|earlier| earlier.index == entry.index)
     }
 
     /// Write the `ObserveGranted`: every property observed after this, in order, and the entries refused.
     fn write_granted(&self, entries: &Table, wr: &mut BufWriter<'_>) -> Result<(), Error> {
         wr.align_byte();
         let mut granted = RefVecBuilder::<ObserveEntry>::new(wr)?;
-        for (id, slot) in (0..).zip(entries) {
-            if let Watch::Observed(watch) = self.after(entries, id, slot) {
+        for (id, _, after) in self.watches(entries) {
+            if let Watch::Observed(watch) = after {
                 let entry = ObserveEntry {
                     index: ResourceIndex::new(UNib32(id)),
                     mode: watch.mode,
@@ -897,8 +924,13 @@ impl Wish<'_> {
         granted.finish(wr)?;
         let mut refused = RefVecBuilder::<ObserveRefused>::new(wr)?;
         for (at, entry) in self.request.entries.iter().flatten().enumerate() {
-            if let Some(reason) = self.refusal(entries, at, &entry) {
-                let index = entry.index;
+            let index = entry.index;
+            let slot = usize::try_from(index.get().0).ok();
+            let refusal = self.refusal(slot.and_then(|slot| entries.get(slot)), &entry);
+            let repeated = || self.is_repeated(at, &entry);
+            if let Some(reason) =
+                refusal.or_else(|| repeated().then_some(ObserveRefusal::Duplicate))
+            {
                 refused.push(wr, &ObserveRefused { index, reason })?;
             }
         }

@@ -4,6 +4,7 @@
 
 ### Fixes
 
+- A refusal of a program's very first request to a device is no longer lost (SRV-29).
 - A long request from a slow client no longer ends its tunnel after 10 s (SRV-120).
 - A device that floods the hub loses its link, and its programs hear `GapReason::DeviceOverrun` (SRV-113).
 - A client that floods the hub or leaves its answers unread loses its own tunnel, not the device (SRV-113).

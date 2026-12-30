@@ -77,6 +77,8 @@ pub(crate) enum ToDevice {
     Join {
         id: u32,
         queue: Arc<TunnelQueue>,
+        /// Answered once the tunnel gets answers: a request before that would lose its own
+        joined: oneshot::Sender<()>,
     },
     Leave {
         id: u32,
@@ -259,28 +261,40 @@ pub(crate) async fn join(
     id: u32,
     queue: &Arc<TunnelQueue>,
 ) -> Result<DeviceHandle, Status> {
+    let (joined_tx, joined) = oneshot::channel();
+    let handle = join_soon(hub, key, id, queue, joined_tx).await?;
+    // a device that closes meanwhile closes the tunnel too
+    _ = joined.await;
+    Ok(handle)
+}
+
+/// [join], which `joined` hears of: the device's task takes the tunnel once it comes to it.
+async fn join_soon(
+    hub: &Arc<Hub>,
+    key: &str,
+    id: u32,
+    queue: &Arc<TunnelQueue>,
+    joined: oneshot::Sender<()>,
+) -> Result<DeviceHandle, Status> {
+    let mut join = ToDevice::Join {
+        id,
+        queue: queue.clone(),
+        joined,
+    };
     let slot = hub.device_slot(key);
     let mut guard = slot.lock().await;
-    if let Some(handle) = guard.as_ref()
-        && handle
-            .tx
-            .send(ToDevice::Join {
-                id,
-                queue: queue.clone(),
-            })
-            .is_ok()
-    {
-        return Ok(handle.clone());
+    if let Some(handle) = guard.as_ref() {
+        match handle.tx.send(join) {
+            Ok(()) => return Ok(handle.clone()),
+            Err(mpsc::error::SendError(unsent)) => join = unsent,
+        }
     }
     if hub.lent_to(key).is_some() {
         return Err(Status::Lent);
     }
     // spirit-level: allow(lock-held-across) the slot's async lock is held until the device's task is in it, so one task opens a device; the send is an unbounded channel's and never waits
     let handle = open(hub, key, slot.clone()).await?;
-    let _ = handle.tx.send(ToDevice::Join {
-        id,
-        queue: queue.clone(),
-    });
+    let _ = handle.tx.send(join);
     *guard = Some(handle.clone());
     Ok(handle)
 }
@@ -1120,9 +1134,11 @@ async fn decode(
 impl State {
     fn on_message(&mut self, msg: ToDevice) -> Result<(), ()> {
         match msg {
-            ToDevice::Join { id, queue } => {
+            ToDevice::Join { id, queue, joined } => {
                 self.tunnels.insert(id, queue.clone());
                 self.routes.tunnels.locked().insert(id, queue);
+                // a client that is gone already leaves next
+                _ = joined.send(());
             }
             ToDevice::Leave { id } => self.leave(id)?,
             ToDevice::Keep => self.keep = true,

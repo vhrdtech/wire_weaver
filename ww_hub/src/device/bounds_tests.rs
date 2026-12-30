@@ -56,7 +56,13 @@ pub(super) fn two_clients() -> (State, [Arc<TunnelQueue>; 2]) {
     let queues = [TunnelQueue::new(), TunnelQueue::new()];
     for (id, queue) in (1..).zip(&queues) {
         let queue = queue.clone();
-        state.on_message(ToDevice::Join { id, queue }).unwrap();
+        state
+            .on_message(ToDevice::Join {
+                id,
+                queue,
+                joined: oneshot::channel().0,
+            })
+            .unwrap();
     }
     (state, queues)
 }

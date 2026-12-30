@@ -19,7 +19,8 @@ use wire_weaver::ww_api::mount::{LoadCount, MountPresenceOwned};
 use ww_client_server::extended::ExtendedKindOwned;
 use ww_client_server::mount::{ApiTag, MOUNT_LAYERS_MAX};
 use ww_client_server::{
-    ErrorKindOwned, PathKind, PathKindOwned, Request, RequestKindOwned, RequestOwned, ResourceIndex,
+    ErrorKindOwned, PathKind, PathKindOwned, Request, RequestKind, RequestKindOwned, RequestOwned,
+    ResourceIndex,
 };
 use ww_self::{ApiBundleOwned, ApiItemKindOwned};
 
@@ -270,6 +271,46 @@ const OTHERS: &str = "others";
 /// The loads of the slots on the way to an API, the innermost first: another one of any of them is another module.
 type Loads = Vec<Option<LoadCount>>;
 
+/// A staged value in a request that is on its way.
+#[derive(Debug)]
+pub(crate) struct Write {
+    path: Vec<ResourceIndex>,
+    name: String,
+    loads: Loads,
+    /// Which write of the view it is, see [StagedValues::writes]
+    write: u64,
+    /// Its place among the items of a multi write
+    item: usize,
+}
+
+/// The paths a write or a multi write goes to; none for any other request.
+fn write_targets(path: &[ResourceIndex], kind: &RequestKindOwned) -> Vec<Vec<ResourceIndex>> {
+    match action(kind) {
+        RequestKindOwned::Write { .. } => vec![path.to_vec()],
+        RequestKindOwned::MultiWrite {
+            multi_idx,
+            in_each_array_id,
+            ..
+        } => {
+            let element = |index| {
+                let ids = [Some(ResourceIndex::new(UNib32(index))), *in_each_array_id];
+                path.iter().copied().chain(ids.into_iter().flatten())
+            };
+            // one more than has a place, so that the rest is known to be there
+            let indices = multi_idx.iter_u32().take(STAGED_MAX + 1);
+            indices.map(|index| element(index).collect()).collect()
+        }
+        _ => vec![],
+    }
+}
+
+/// Whether item `item` of a multi request succeeded: its answer starts with a bit for each, the first one highest, 0
+/// for an error.
+fn is_item_ok(answer: &[u8], item: usize) -> bool {
+    let bits = answer.get(item / 8).copied().unwrap_or_default();
+    bits & (0x80 >> (item % 8)) != 0
+}
+
 /// What a view knows to be staged in the module.
 #[derive(Debug, Default)]
 struct StagedValues {
@@ -278,9 +319,26 @@ struct StagedValues {
     others: Vec<Others>,
     /// Staged values written so far
     writes: u64,
+    /// The last commit that applied its values, or named them as lost
+    settled: Option<Commit>,
 }
 
 impl StagedValues {
+    /// Whether the value is known by path now, not one past [STAGED_MAX].
+    fn add(&mut self, write: &Write) -> bool {
+        let is_known = self.values.len() < STAGED_MAX;
+        match is_known {
+            true => self.values.push(Staged {
+                path: write.path.clone(),
+                name: write.name.clone(),
+                loads: write.loads.clone(),
+                write: write.write,
+            }),
+            false => self.add_other(write.loads.clone(), write.write),
+        }
+        is_known
+    }
+
     fn is_empty(&self) -> bool {
         self.values.is_empty() && self.others.is_empty()
     }
@@ -301,7 +359,7 @@ impl StagedValues {
 
 /// A commit on its way: once it succeeded, what was written before it isn't staged anymore, and once a slot refused it,
 /// that is lost.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub(crate) struct Commit {
     path: Vec<ResourceIndex>,
     /// [StagedValues::writes] when it was sent
@@ -309,9 +367,14 @@ pub(crate) struct Commit {
 }
 
 impl Commit {
-    /// Whether it applies the value `staged`: written before it, at or under its path.
+    /// Whether it applies the value `staged`.
     fn has(&self, staged: &Staged) -> bool {
-        staged.write <= self.writes && staged.path.starts_with(&self.path)
+        self.covers(&staged.path, staged.write)
+    }
+
+    /// Whether write number `write` to `path` came before it, at or under its path.
+    fn covers(&self, path: &[ResourceIndex], write: u64) -> bool {
+        write <= self.writes && path.starts_with(&self.path)
     }
 }
 
@@ -475,57 +538,84 @@ impl ViewState {
         loads
     }
 
-    /// Remembers a write to `#[staged]` properties.
-    fn note_staged(&self, path: &[ResourceIndex], kind: &RequestKindOwned) {
-        let targets: Vec<Vec<ResourceIndex>> = match action(kind) {
-            RequestKindOwned::Write { .. } => vec![path.to_vec()],
-            RequestKindOwned::MultiWrite {
-                multi_idx,
-                in_each_array_id,
-                ..
-            } => {
-                let element = |index| {
-                    let ids = [Some(ResourceIndex::new(UNib32(index))), *in_each_array_id];
-                    path.iter().copied().chain(ids.into_iter().flatten())
-                };
-                // one more than has a place, so that the rest is known to be there
-                let indices = multi_idx.iter_u32().take(STAGED_MAX + 1);
-                indices.map(|index| element(index).collect()).collect()
-            }
-            _ => return,
-        };
+    /// Notes the staged values among `targets`, which a request about to be sent writes. What it returns takes its
+    /// answer: until then a value written before counts as staged where it was, as the device may refuse the new one.
+    fn note_writes(&self, targets: Vec<Vec<ResourceIndex>>) -> Vec<Write> {
         let facts = self.live();
         if facts.mount.load.is_none() {
-            return;
+            return vec![];
         }
         let loads = self.loads();
-        for target in targets {
-            if let Some(name) = self.staged_name(&facts, &target) {
-                self.remember(target, name, loads.clone());
+        let targets = targets.into_iter().enumerate();
+        targets
+            .filter_map(|(item, path)| {
+                let name = self.staged_name(&facts, &path)?;
+                self.note(path, name, loads.clone(), item)
+            })
+            .collect()
+    }
+
+    /// `None` for a value past [STAGED_MAX]: it isn't known by path, so its answer changes nothing.
+    fn note(
+        &self,
+        path: Vec<ResourceIndex>,
+        name: String,
+        loads: Loads,
+        item: usize,
+    ) -> Option<Write> {
+        let mut staged = self.staged.locked();
+        staged.writes += 1;
+        let write = Write {
+            path,
+            name,
+            loads,
+            write: staged.writes,
+            item,
+        };
+        let is_known = staged.values.iter().any(|s| s.path == write.path);
+        (is_known || staged.add(&write)).then_some(write)
+    }
+
+    /// The device took `write`: written again after a reload, the value isn't lost anymore.
+    fn written(&self, write: &Write) {
+        let mut staged = self.staged.locked();
+        match staged.values.iter_mut().find(|s| s.path == write.path) {
+            Some(known) if known.write <= write.write => {
+                known.loads = write.loads.clone();
+                known.write = write.write;
+            }
+            Some(_) => {}
+            // a commit sent after it was answered first, or a commit named the value as lost meanwhile
+            None => {
+                let is_settled = staged.settled.as_ref();
+                if !is_settled.is_some_and(|commit| commit.covers(&write.path, write.write)) {
+                    staged.add(write);
+                }
             }
         }
     }
 
-    fn remember(&self, path: Vec<ResourceIndex>, name: String, loads: Loads) {
+    /// The device refused `write`: what was staged before it is as it was.
+    fn write_refused(&self, write: &Write) {
         let mut staged = self.staged.locked();
-        staged.writes += 1;
-        let write = staged.writes;
-        let values = &mut staged.values;
-        // written again after a reload, it isn't lost anymore
-        if let Some(known) = values.iter_mut().find(|s| s.path == path) {
-            known.loads = loads;
-            known.write = write;
-            return;
-        }
-        if values.len() < STAGED_MAX {
-            values.push(Staged {
-                path,
-                name,
-                loads,
-                write,
-            });
-        } else {
-            staged.add_other(loads, write);
+        let is_it = |s: &Staged| s.write == write.write && s.path == write.path;
+        staged.values.retain(|s| !is_it(s));
+    }
+
+    /// `answer` to the request with `writes`.
+    fn writes_answered(&self, writes: &[Write], answer: &Result<Vec<u8>, Error>, is_multi: bool) {
+        for write in writes {
+            let is_taken = match answer {
+                Ok(data) if is_multi => is_item_ok(data, write.item),
+                Ok(_) => true,
+                Err(Error::RemoteError(_) | Error::Common(_)) => false,
+                // nobody knows: a value written before counts as it was, a new one as staged
+                Err(_) => continue,
+            };
+            match is_taken {
+                true => self.written(write),
+                false => self.write_refused(write),
+            }
         }
     }
 
@@ -543,6 +633,7 @@ impl ViewState {
     /// values, which are forgotten; `None` when the view knew of none.
     fn commit_refused(&self, commit: &Commit) -> Option<Error> {
         let mut staged = self.staged.locked();
+        staged.settled = Some(commit.clone());
         let are_lost = |o: &Others| o.write <= commit.writes;
         self.take_lost(&mut staged, |s| commit.has(s), are_lost)
     }
@@ -571,6 +662,7 @@ impl ViewState {
     /// that the next commit still tells when a reload took them.
     fn committed(&self, commit: &Commit) {
         let mut staged = self.staged.locked();
+        staged.settled = Some(commit.clone());
         staged.values.retain(|s| !commit.has(s));
         // which level each of them is in isn't known: only a commit of the whole API has them all
         if self.api.starts_with(&commit.path) {
@@ -715,9 +807,6 @@ impl MountBinding {
             }
             return Ok(self.tags().wrap_commit(kind, &loads));
         }
-        if let Some(path) = path {
-            bound.view.note_staged(path, &kind);
-        }
         Ok(self.wrap(kind))
     }
 
@@ -755,11 +844,61 @@ impl MountBinding {
             return done_tx;
         }
         let commit = self.commit_in(request);
+        let (writes, is_multi) = self.writes_in(request).unwrap_or_default();
         done_tx.watched_by(Refusal {
             view,
             inner,
             commit,
+            writes,
+            is_multi,
         })
+    }
+
+    /// The staged values `request` writes, noted as it is sent, and whether it is a multi write.
+    fn writes_in(&self, request: &[u8]) -> Option<(Vec<Write>, bool)> {
+        let view = &self.bound()?.view;
+        view.live().mount.load?;
+        let read = Request::from_ww_bytes(request).ok()?;
+        let kind = match &read.kind {
+            RequestKind::At { kind, .. } => kind.read().ok()?,
+            kind => kind.clone(),
+        };
+        let PathKind::Absolute { path } = &read.path_kind else {
+            return None;
+        };
+        let (targets, is_multi) = match kind.innermost().ok()? {
+            RequestKind::Write { .. } => (
+                vec![path.iter().collect::<Result<Vec<_>, _>>().ok()?],
+                false,
+            ),
+            RequestKind::MultiWrite { .. } => {
+                let request = RequestOwned::from_ww_bytes_owned(request).ok()?;
+                (Self::targets(&request.path_kind, &request.kind), true)
+            }
+            _ => return None,
+        };
+        Some((view.note_writes(targets), is_multi))
+    }
+
+    /// The paths that a request of `kind` to `path_kind` writes to.
+    pub(crate) fn targets(
+        path_kind: &PathKindOwned,
+        kind: &RequestKindOwned,
+    ) -> Vec<Vec<ResourceIndex>> {
+        match path_kind {
+            PathKindOwned::Absolute { path } => write_targets(path, kind),
+            _ => vec![],
+        }
+    }
+
+    /// A request that writes to `targets` was sent and nothing answers it: it counts as done.
+    pub(crate) fn wrote(&self, targets: Vec<Vec<ResourceIndex>>) {
+        let Some(bound) = self.bound() else {
+            return;
+        };
+        for write in bound.view.note_writes(targets) {
+            bound.view.written(&write);
+        }
     }
 
     /// The commit that `kind` to `path_kind` is, `None` for any other request and where the view knows of nothing
@@ -832,12 +971,19 @@ pub(crate) struct Refusal {
     inner: Option<Vec<u32>>,
     /// The request is a commit of the view
     commit: Option<Commit>,
+    /// The staged values it writes
+    writes: Vec<Write>,
+    /// It is a multi write, whose answer tells of each item
+    is_multi: bool,
 }
 
 impl Refusal {
     /// `answer` as the program gets it. The request is never sent again: it was built for an API that is gone, or
     /// for none.
     pub(crate) fn read(self, answer: Result<Vec<u8>, Error>) -> Result<Vec<u8>, Error> {
+        if let Some((view, _)) = &self.view {
+            view.writes_answered(&self.writes, &answer, self.is_multi);
+        }
         match (answer, self.inner, self.view) {
             (Err(Error::RemoteError(e)), inner, view)
                 if matches!(e.kind, ErrorKindOwned::MountChanged) =>
@@ -993,12 +1139,17 @@ pub(crate) mod tests {
             view.api.iter().copied().chain(ids).collect()
         };
         let loads = |load| vec![Some(LoadCount(load))];
+        let write = |path, load| {
+            if let Some(write) = view.note(path, "known".into(), loads(load), 0) {
+                view.written(&write);
+            }
+        };
         let count = u32::try_from(STAGED_MAX).unwrap();
         let fill = |load| {
             for i in 0..count {
-                view.remember(at(&[1, i]), format!("known{i}"), loads(load));
+                write(at(&[1, i]), load);
             }
-            view.remember(at(&[2, 0]), "past".into(), loads(load));
+            write(at(&[2, 0]), load);
         };
         let commit = |path| Commit {
             path,
@@ -1009,7 +1160,7 @@ pub(crate) mod tests {
         view.committed(&commit(at(&[2])));
         view.on_commit(&at(&[2]), &loads(1)).unwrap();
         // written after the reload, they don't hide the ones before
-        view.remember(at(&[2, 1]), "past too".into(), loads(2));
+        write(at(&[2, 1]), 2);
         let error = view.on_commit(&at(&[2]), &loads(2)).unwrap_err();
         assert_eq!(lost(error), ["others"]);
         view.on_commit(&at(&[2]), &loads(2)).unwrap();
@@ -1020,6 +1171,28 @@ pub(crate) mod tests {
         fill(3);
         view.committed(&commit(at(&[])));
         view.on_commit(&at(&[]), &loads(4)).unwrap();
+    }
+
+    /// The answer to a multi write tells of each item: the refused one stays where it was staged before.
+    #[test]
+    fn an_item_refused_in_a_multi_write_changes_nothing() {
+        let view = view_state();
+        let at = |id| ww_client_server::resource_path([0, 1, id]).to_vec();
+        let loads = |load| vec![Some(LoadCount(load))];
+        let note = |id: u32, load| {
+            let item = id as usize;
+            view.note(at(id), format!("v{id}"), loads(load), item)
+                .unwrap()
+        };
+        let before = [note(0, 1), note(1, 1)];
+        view.writes_answered(&before, &Ok(vec![0b1100_0000]), true);
+        let again = [note(0, 2), note(1, 2), note(2, 2)];
+        view.writes_answered(&again, &Ok(vec![0b1000_0000]), true);
+        let api = view.api.to_vec();
+        let error = view.on_commit(&api, &loads(2)).unwrap_err();
+        assert_eq!(lost(error), ["v1"]);
+        let error = view.on_commit(&api, &loads(3)).unwrap_err();
+        assert_eq!(lost(error), ["v0"], "v2 was never staged");
     }
 
     #[test]

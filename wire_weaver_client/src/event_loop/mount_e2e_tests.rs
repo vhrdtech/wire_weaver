@@ -196,6 +196,8 @@ struct Slot {
     late: VecDeque<Vec<u8>>,
     /// The module can't commit: its handler fails.
     commit_fails: bool,
+    /// The module refuses each write.
+    write_fails: bool,
     /// The device is of a build that doesn't know `ExtendedKind::InLoad`.
     knows_no_loads: bool,
 }
@@ -276,6 +278,9 @@ impl Slot {
                     _ if is_unknown => failed(seq, ErrorKind::OperationNotSupported),
                     _ if !ran => failed(seq, ErrorKind::MountChanged),
                     RequestKindOwned::Commit if self.commit_fails => {
+                        failed(seq, ErrorKind::Unavailable)
+                    }
+                    RequestKindOwned::Write { .. } if self.write_fails => {
                         failed(seq, ErrorKind::Unavailable)
                     }
                     RequestKindOwned::Call { .. } => value(seq, &data),
@@ -434,6 +439,7 @@ async fn bench(module: Module, load: Option<u8>, max_seq: u32) -> Bench {
         hold: None,
         late: VecDeque::new(),
         commit_fails: false,
+        write_fails: false,
         knows_no_loads: false,
     }));
     let (events, events_rx) = mpsc::unbounded_channel();
@@ -1164,6 +1170,30 @@ async fn a_value_staged_again_is_not_lost() {
     handled(&view, "lamp", Some(2)).await;
     write_level(view.commander(), 5).await.unwrap();
     commit(view.commander()).await.unwrap();
+}
+
+/// A write that the module refused stages nothing: the value written before the reload is lost still, and one never
+/// taken isn't there to be lost.
+#[tokio::test]
+async fn a_refused_write_stages_nothing() {
+    let lamp = Module::lamp();
+    let b = bench(lamp.clone(), Some(1), crate::DEFAULT_MAX_SEQ).await;
+    let view = b.view().await.unwrap();
+    let cmd = view.commander();
+    let reload = async |load| {
+        b.load(lamp.clone());
+        b.announce();
+        handled(&view, "lamp", Some(load)).await;
+    };
+    write_level(cmd, 5).await.unwrap();
+    reload(2).await;
+    b.slot.locked().write_fails = true;
+    write_level(cmd, 6).await.unwrap_err();
+    lost_level(commit(cmd).await, &[SLOT]);
+
+    write_level(cmd, 7).await.unwrap_err();
+    reload(3).await;
+    commit(cmd).await.unwrap();
 }
 
 /// A slot that doesn't count its loads gets the requests it always got, and its view learns another API as before.

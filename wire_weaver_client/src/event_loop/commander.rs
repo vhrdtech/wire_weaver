@@ -2595,9 +2595,11 @@ impl TransportCommander {
     ) -> Result<(), Error> {
         let kind = self.timed(kind);
         let commit = self.mount.commit_of(&path_kind, &kind);
+        let writes = MountBinding::targets(&path_kind, &kind);
         self.send_command(self.forget_command(path_kind, kind)?)
             .await?;
         self.mount.committed(commit);
+        self.mount.wrote(writes);
         Ok(())
     }
 
@@ -2609,8 +2611,10 @@ impl TransportCommander {
     ) -> Result<(), Error> {
         let kind = self.timed(kind);
         let commit = self.mount.commit_of(&path_kind, &kind);
+        let writes = MountBinding::targets(&path_kind, &kind);
         self.send_command_blocking(self.forget_command(path_kind, kind)?)?;
         self.mount.committed(commit);
+        self.mount.wrote(writes);
         Ok(())
     }
 

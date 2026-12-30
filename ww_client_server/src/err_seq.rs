@@ -201,7 +201,8 @@ pub const REQUEST_DENIED: u32 = 66;
 /// A request a mount forwarder (SRV-78) sent on lost its answer: the backend's link went down, or never came up.
 /// Answered with [Unavailable](crate::ErrorKind::Unavailable).
 pub const MOUNT_BACKEND_GONE: u32 = 67;
-/// A request a mount forwarder refused: too many of the connection's requests wait for the backend's link.
+/// A request a mount refused: too many of the connection's requests wait for the backend, or a module's slot has as
+/// many streams open and levels observed as it can remember, or can't remember one at so long a path.
 /// Answered with [Overloaded](crate::ErrorKind::Overloaded).
 pub const MOUNT_QUEUE_FULL: u32 = 68;
 /// A request or its answer longer than the other side of a mount takes. Answered with
@@ -340,7 +341,7 @@ impl Site {
             REQUEST_CANCELLED => "dropped by a host server for the client's cancel",
             REQUEST_DENIED => "refused by a host server's policy",
             MOUNT_BACKEND_GONE => "mount: the backend's link went down",
-            MOUNT_QUEUE_FULL => "mount: too many requests wait for the backend",
+            MOUNT_QUEUE_FULL => "mount: too many requests waiting or streams open",
             MOUNT_TOO_LONG => "mount: longer than the other side takes",
             OBSERVE_WATCH => "observe request: the property's watch failed to open",
             AT_CLOCK => "timed request: shared clock not locked",

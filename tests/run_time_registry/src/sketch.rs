@@ -1,19 +1,24 @@
 //! A sketch: its API served by `ww_device`'s blocking server beside a loop that blocks.
 
-use std::sync::OnceLock;
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
+use std::sync::{LazyLock, OnceLock, mpsc};
 
 use futures_util::FutureExt;
 use wire_weaver_client::Error;
+use wire_weaver_client::in_process::rtt_device;
 use wire_weaver_client::ww_numeric::NumericValue;
 use wire_weaver_client::ww_self::ValueOwned;
 use ww_client_server::ErrorKindOwned;
+use ww_device::Instant;
+use ww_quantity::DynQuantity;
 use ww_registry::CALLS;
 use ww_sketch::units::{Celsius, Volts};
-use ww_sketch::{App, Cell, Sketch, Trigger};
+use ww_sketch::{App, Cell, Millis, RttPort, Sketch, Stream, Trigger};
 
 use crate::device::Bench;
+use crate::rtt_ring::{Rings, channels};
 use crate::sim_port::{Interrupt, SimPort};
+use crate::streams::stream;
 
 /// What the interrupt of the board does.
 fn poll() {
@@ -55,7 +60,7 @@ async fn a_client_is_served_beside_a_blocked_loop() {
         let bench = Bench::connect(path).await;
         assert_eq!(bench.read("setpoint").await, "20 °C");
         bench
-            .write("setpoint", "Point { coord: q!(21.5 K) }")
+            .write("setpoint", "\"21.5 °C\"")
             .await
             .expect("in range");
         assert_eq!(SETPOINT.get(), 21.5);
@@ -148,7 +153,7 @@ async fn a_slow_method_stalls_nobody() {
 async fn delays_serve_the_clients() {
     let path = "run_time_registry/sketch_delay";
     let app = sketch_with_a_slow_method(path);
-    let _loop = Interrupt::start(|| app.delay_ms(2));
+    let _loop = Interrupt::start(|| _ = app.delay_ms(2));
     a_client_ends_a_slow_method(path).await;
 }
 
@@ -229,6 +234,32 @@ async fn a_caller_that_is_gone_is_forgotten() {
     assert_eq!(runs.load(Ordering::Relaxed), 1);
 }
 
+/// Numbers the loop pushes reach a client in their order and with their unit, beside its other requests.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_plot_follows_the_loop() {
+    static TEMPERATURE: Stream<Celsius, 32> = Stream::new();
+    static LED: Cell<bool> = Cell::new(false);
+
+    let path = "run_time_registry/sketch_plot";
+    let mut app = Sketch::new("oven");
+    app.plot("temperature", &TEMPERATURE)
+        .batched(Millis::new(0));
+    app.property("led", &LED);
+    let app = app.start(SimPort::new(path));
+    assert_eq!(app.error(), None);
+    let _interrupt = Interrupt::start(poll);
+    let bench = Bench::connect(path).await;
+    let mut plot = stream(&bench, "temperature", None).await;
+    for number in 0..100_u8 {
+        assert!(TEMPERATURE.push(f32::from(number)), "the client keeps up");
+        let item = plot.recv().await.expect("an item");
+        let shown = DynQuantity::from_value(&item, plot.ty(), bench.root().bundle());
+        let shown = shown.expect("it has a unit").to_string();
+        assert_eq!(shown, format!("{number} °C"));
+    }
+    assert_eq!(bench.read("led").await, "Bool(false)");
+}
+
 /// A mistake reaches the person at the board as a number of blinks and the one at a client in words.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_mistake_is_the_only_property() {
@@ -250,4 +281,176 @@ async fn a_mistake_is_the_only_property() {
             .contains("two items are named `led`"),
         "the person sees what is wrong"
     );
+}
+
+/// A sketch whose methods wait and run others, in the loop and in the interrupt.
+fn sketch_with_delays(path: &str) -> &'static App {
+    static APP: OnceLock<App> = OnceLock::new();
+    static LED: Cell<bool> = Cell::new(false);
+    fn app() -> &'static App {
+        APP.get().expect("it started")
+    }
+
+    let mut sketch = Sketch::new("delays");
+    sketch.property("led", &LED);
+    // longer than any test: a wait that ends is one that never began
+    sketch.method_in_interrupt("delay_in_interrupt", || app().delay_ms(u32::MAX));
+    sketch.method_in_interrupt("run_in_interrupt", || app().run());
+    sketch.method("delay_in_loop", || app().delay_ms(1));
+    let started = sketch.start(SimPort::new(path));
+    assert_eq!(started.error(), None);
+    APP.get_or_init(|| started)
+}
+
+/// The time stands still inside a poll. A delay there gives `false` at once, no method of the loop starts there, and the
+/// link goes on. The same delay in the loop waits.
+async fn a_delay_in_the_interrupt_returns(path: &str) {
+    let bench = Bench::connect(path).await;
+    for (method, waited) in [
+        ("delay_in_interrupt", false),
+        ("run_in_interrupt", false),
+        ("delay_in_loop", true),
+        ("delay_in_interrupt", false),
+    ] {
+        let answer = bench.call(method, &[]).await.expect("it returns");
+        assert_eq!(answer, Some(ValueOwned::Bool(waited)), "{method}");
+    }
+    assert_eq!(bench.read("led").await, "Bool(false)");
+}
+
+/// The poll is an interrupt beside the loop.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_delay_in_an_interrupt_returns_at_once() {
+    let path = "run_time_registry/sketch_delay_in_interrupt";
+    let app = sketch_with_delays(path);
+    let _interrupt = Interrupt::start(|| _ = ww_sketch::poll());
+    let _loop = Interrupt::start(|| _ = app.run());
+    a_delay_in_the_interrupt_returns(path).await;
+}
+
+/// The poll is in the loop's own delay.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_delay_in_the_poll_of_a_delay_returns_at_once() {
+    let path = "run_time_registry/sketch_delay_in_delay";
+    let app = sketch_with_delays(path);
+    let _loop = Interrupt::start(|| _ = app.delay_ms(2));
+    a_delay_in_the_interrupt_returns(path).await;
+}
+
+/// The LED blinks the number of the mistake again and again, and clients read it in words meanwhile. Without a mistake
+/// the loop goes on at once.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_mistake_blinks() {
+    static A: Cell<bool> = Cell::new(false);
+
+    let path = "run_time_registry/sketch_blinks";
+    let mut app = Sketch::new("oven");
+    app.property("led", &A);
+    app.property("led", &A);
+    let app = app.start(SimPort::new(path));
+    let (led, steps) = mpsc::channel();
+    // it never returns: it ends with the process of this test
+    std::thread::spawn(move || app.blink_error(|on| _ = led.send(on)));
+    let bench = Bench::connect(path).await;
+    assert!(bench.read("setup_error").await.contains("`led`"));
+    let blinks = tokio::task::spawn_blocking(move || Vec::from_iter(steps.iter().take(4)));
+    assert_eq!(
+        blinks.await.expect("it doesn't panic"),
+        [true, false, true, false]
+    );
+}
+
+/// A sketch without a mistake has nothing to blink.
+#[test]
+fn no_mistake_no_blinks() {
+    static LED: Cell<bool> = Cell::new(false);
+
+    let mut app = Sketch::new("oven");
+    app.property("led", &LED);
+    let app = app.start(SimPort::new("run_time_registry/sketch_no_blinks"));
+    app.blink_error(|_| panic!("there is no mistake"));
+}
+
+/// The time of a board whose timer interrupt is [tick_and_poll]. It stands still while a poll runs, so no wait for the
+/// host's thread ends by the clock of this PC.
+static TICKS: AtomicU64 = AtomicU64::new(0);
+
+fn ticks() -> Instant {
+    Instant::from_micros(TICKS.load(Ordering::Relaxed) * 1000)
+}
+
+fn tick_and_poll() {
+    TICKS.fetch_add(1, Ordering::Relaxed);
+    poll();
+}
+
+/// The clock of this PC, for a board that has no interrupt.
+fn pc_time() -> Instant {
+    static START: LazyLock<std::time::Instant> = LazyLock::new(std::time::Instant::now);
+    let since = START.elapsed().as_micros();
+    Instant::from_micros(since.try_into().expect("a test is short"))
+}
+
+/// An oven on RTT channels with rings of these lengths.
+fn oven_on_rtt(up_len: usize, now: fn() -> Instant) -> (App, Rings) {
+    static SETPOINT: Cell<Celsius> = Cell::new(20.0);
+    static ROUNDS: Cell<u32> = Cell::new(0);
+
+    let (up, down, rings) = channels(up_len, 64);
+    let mut app = Sketch::new("oven");
+    app.property("setpoint", &SETPOINT)
+        .range(0.0..=100.0)
+        .doc("Target of the oven.");
+    app.property("rounds", &ROUNDS).read_only();
+    app.method("reset", || {
+        SETPOINT.set(20.0);
+        ROUNDS.set(ROUNDS.get() + 1);
+        ROUNDS.get()
+    });
+    let app = app.start(RttPort::new(up, down, now));
+    assert_eq!(app.error(), None);
+    (app, rings)
+}
+
+/// What a client does with the oven, more bytes than a ring holds. `round` counts from 1.
+async fn use_the_oven(path: &str, round: u32) {
+    let bench = Bench::connect(path).await;
+    for value in 0..20 {
+        bench
+            .write("setpoint", &format!("\"{value}.5 °C\""))
+            .await
+            .expect("in range");
+        assert_eq!(bench.read("setpoint").await, format!("{value}.5 °C"));
+    }
+    let answer = bench.call("reset", &[]).await.expect("it runs");
+    assert_eq!(answer, run_number(round));
+    assert_eq!(bench.read("setpoint").await, "20 °C");
+}
+
+/// The port against the client's own RTT stream, over rings that wrap around all the time. The first client comes after
+/// a host that left in the middle of a message, with bytes in both rings; the second one after the first.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn clients_come_and_go_over_rtt() {
+    let path = "run_time_registry/sketch_rtt";
+    // room for the longest message, but not for two
+    let (app, mut rings) = oven_on_rtt(ww_sketch::MESSAGE_LEN + 44, ticks);
+    rings.fill_up(&[0x08, 20, 1, 2, 3]);
+    assert_eq!(rings.write_down(&[0x08, 20, 1, 2, 3]), 5);
+    let _device = rtt_device(path, rings);
+    let _interrupt = Interrupt::start(tick_and_poll);
+    let _loop = Interrupt::start(move || _ = app.run());
+    use_the_oven(path, 1).await;
+    use_the_oven(path, 2).await;
+}
+
+/// The same without an interrupt: a loop that is in `delay_ms` for good serves RTT alone, and runs the methods.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_long_delay_serves_rtt() {
+    let path = "run_time_registry/sketch_rtt_delay";
+    let (app, rings) = oven_on_rtt(1024, pc_time);
+    let _device = rtt_device(path, rings);
+    // it ends with the process of this test
+    std::thread::spawn(move || app.delay_ms(u32::MAX));
+    use_the_oven(path, 1).await;
+    use_the_oven(path, 2).await;
 }

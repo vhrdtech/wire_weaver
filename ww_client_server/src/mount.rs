@@ -16,7 +16,7 @@ use wire_weaver::ww_version::ApiHashPair;
 #[cfg(feature = "std")]
 use wire_weaver::ww_version::ApiHashPairOwned;
 
-use crate::{Event, EventKind, PathKind, Request, ResourceIndex, StreamSideband};
+use crate::{Event, EventKind, PathKind, Request, RequestKind, ResourceIndex, StreamSideband};
 
 /// Slots a request may go through, one inside the other: `RequestKind::innermost` reads no more layers.
 pub const MOUNT_LAYERS_MAX: usize = 8;
@@ -59,6 +59,34 @@ impl ApiTag {
 impl core::fmt::Debug for ApiTag {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         write!(f, "ApiTag({:08x})", u32::from_be_bytes(self.0))
+    }
+}
+
+impl<'i> RequestKind<'i> {
+    /// What the request does in the innermost mount slot it goes into: the kind inside every `ExtendedKind::InMount`,
+    /// the kind itself for any other. Who decides on a request by its kind looks at this one. A [RequestKind::At] is
+    /// not opened: it is around the wrappers. Without the feature `mounts` always the kind itself.
+    ///
+    /// # Errors
+    ///
+    /// `NestingTooDeep` for more than [MOUNT_LAYERS_MAX] wrappers, any other when one doesn't decode.
+    pub fn innermost(&self) -> Result<RequestKind<'i>, wire_weaver::shrink_wrap::Error> {
+        #[cfg(not(feature = "mounts"))]
+        return Ok(self.clone());
+        #[cfg(feature = "mounts")]
+        {
+            let mut kind = self.clone();
+            for _ in 0..=MOUNT_LAYERS_MAX {
+                let RequestKind::Extended { op } = &kind else {
+                    return Ok(kind);
+                };
+                let crate::extended::ExtendedKind::InMount { kind: inner, .. } = op.read()? else {
+                    return Ok(kind);
+                };
+                kind = inner.read()?;
+            }
+            Err(wire_weaver::shrink_wrap::Error::NestingTooDeep)
+        }
     }
 }
 

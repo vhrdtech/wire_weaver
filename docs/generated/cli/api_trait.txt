@@ -1,0 +1,34 @@
+Print the API crate of a device: its trait, types, units and docs as Rust source
+
+Connects to a device like every device command, or reads a saved bundle. Works for every device with introspection, also
+for one that builds its API at start. What the device doesn't tell, such as the value of a field's default, is a note on
+stderr; what a trait can't say is an error that names it.
+
+Examples:
+
+ww api trait                      print the trait of the connected device
+
+ww api trait --out oven_api       write a crate, for `ww api scaffold oven_api`
+
+ww api trait api_snapshots/oven_api_0_1_0.ron
+
+Usage: ww api trait [OPTIONS] [BUNDLE]
+
+Arguments:
+  [BUNDLE]
+          A saved bundle instead of a device: a snapshot (`.ron`) or a cached bundle (`.ww`)
+
+Options:
+      --out <DIR>
+          Write a crate with its Cargo.toml into this directory. Files that exist are not overwritten
+
+  -h, --help
+          Print help (see a summary with '-h')
+
+  -V, --version
+          Print version
+
+Device selection (flags > env variables > ww.toml): -s/--serial, -l/--label, -p/--product, --manufacturer, --api,
+--vid-pid, --usb-path, --rtt, --websocket, --can, --probe, --elf, --probe-speed-khz, --timeout-ms,
+--link-setup-timeout-ms, --config, --no-config
+Global flags: `-h` shows them with their help, `ww --help` in full.

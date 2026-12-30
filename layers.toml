@@ -344,6 +344,7 @@ mcu_qemu_m4f = { layer = "runtime", workspace = "examples_mcu/mcu_qemu_m4f", uns
 nucleo_h743zi2 = { layer = "runtime", workspace = "examples_mcu/nucleo_h743zi2", unsafe = true }
 qemu_icount = { layer = "runtime", workspace = "examples_mcu/qemu_icount" }
 rp2 = { layer = "runtime", workspace = "examples_mcu/rp2", unsafe = true }
+sketch_rp2 = { layer = "runtime", workspace = "examples_mcu/sketch_rp2", unsafe = true }
 size_bench_reply = { layer = "runtime", workspace = "examples_mcu/size_bench_reply" }
 usb_fdcan_h725ig = { layer = "runtime", workspace = "examples_mcu/usb_stm32h725ig", unsafe = true }
 wire_weaver_tool = { layer = "runtime", workspace = "wire_weaver_tool" }

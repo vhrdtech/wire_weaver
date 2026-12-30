@@ -14,11 +14,18 @@ homepage.workspace = true
 ignored = ["portable-atomic"]
 
 [features]
-default = []
+default = ["live"]
+# live values: clients observe properties and open streams (SRV-124). Without it a poll only sends the replies of
+# methods, 10 KB of flash less on a Cortex-M0+
+live = ["ww_registry/live"]
 # build against std instead of no_std: a simulator, tests
 std = ["critical-section/std", "exact_units/std", "ww_registry/std"]
 # defmt formatting for the setup errors
 defmt = ["ww_device/defmt", "ww_registry/defmt"]
+# the medium RTT, through a debug probe: `RttPort` over two channels of `rtt-target`
+rtt = ["dep:rtt-target", "ww_device/rtt"]
+# `RttPort::init` makes the channels too; a firmware has one RTT control block, so not beside defmt-rtt
+rtt-init = ["rtt", "ww_device/rtt-init"]
 # for a core without compare-and-swap (Cortex-M0+): the statics take the critical section instead
 no-cas = ["dep:portable-atomic", "portable-atomic/critical-section"]
 
@@ -27,6 +34,7 @@ critical-section.workspace = true
 # the units a sketch names, `units`
 exact_units = { workspace = true, features = ["dimensionless", "electrical", "mechanical", "shrink_wrap", "time"] }
 portable-atomic = { workspace = true, optional = true }
+rtt-target = { workspace = true, optional = true }
 static_cell.workspace = true
 ww_device.workspace = true
 ww_registry.workspace = true

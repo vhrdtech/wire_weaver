@@ -39,7 +39,22 @@
 //! - A loop that comes to neither leaves its callers waiting. Each gives up after its own timeout, a second by default,
 //!   and the method still runs when the loop comes to it. A caller that disconnected is forgotten.
 //! - [Sketch::method_in_interrupt] is for the few short things that can't wait, such as a stop. It runs inside [poll]:
-//!   nothing else is served, and interrupts of the same or a lower priority wait.
+//!   nothing else is served, and interrupts of the same or a lower priority wait. [App::delay_ms] can't wait there and
+//!   returns `false` at once.
+//!
+//! # Mediums
+//!
+//! A [Port] is the medium: packets both ways and a clock.
+//!
+//! - `RttPort` (feature `rtt`) needs nothing of the board: a debug probe reads and writes two rings in RAM. With the
+//!   feature `rtt-init`, `RttPort::init` makes the rings too.
+//! - USB, a serial line and the like belong to a chip, and this crate names no HAL: such a port is code of the board,
+//!   as `examples_mcu/sketch_rp2` has it for the USB of the RP2040 and the RP2350.
+//!
+//! # Mistakes
+//!
+//! Two items of one name, a range the type can't hold: the device then serves one property, `setup_error`, with the
+//! mistake in words, and [App::blink_error] blinks an LED for a person without a client.
 //!
 //! # Memory
 //!
@@ -50,14 +65,18 @@
 mod app;
 mod beside;
 mod port;
+#[cfg(feature = "rtt")]
+mod rtt;
 mod sketch;
 pub mod units;
 
 pub use app::App;
 pub use beside::{Beside, PACKETS_MAX, poll};
 pub use port::{Home, MESSAGE_LEN, PACKET_LEN_MAX, Port};
+#[cfg(feature = "rtt")]
+pub use rtt::RttPort;
 pub use sketch::{ITEMS, MODEL_LEN, Sketch};
 pub use ww_registry::{
-    Cell, CommonError, Registry, SetupError, SetupErrorKind, Storage, Text, Trigger, Value, choice,
-    stream::Stream,
+    Cell, CommonError, Item, Method, Millis, Property, Registry, SetupError, SetupErrorKind,
+    Storage, Text, Trigger, Value, choice, stream::Stream,
 };

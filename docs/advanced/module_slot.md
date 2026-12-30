@@ -13,6 +13,7 @@ A [[mount module]] is bytes in and bytes out, so an interpreter can implement th
 - `model()` returns the module's model: its [[server]]'s [[introspection]] data, without docs and uncompressed.
 - `process(request, events, reply)` serves one [[request]] at the module's own absolute path, and writes the reply into `reply`.
 - `poll(events)` gives the module a turn outside of a request, for [[stream]] items, [[observed]] updates and deferred replies.
+- `unsent()` tells the module that the parent refused one of its events. It does nothing by default.
 
 A server linked into the firmware implements it in a few lines. The `qemu-mount-module` bench in `examples_mcu/mcu_qemu` serves the hub of `mount_backend_api` as a module:
 
@@ -24,7 +25,7 @@ A server linked into the firmware implements it in a few lines. The `qemu-mount-
 
 ## The slot
 
-`ModuleSlot<M, MSG, OUT>` holds a [[mount module]] of type `M`. `MSG` is the longest message in and out, normally the front link's message limit, and `OUT` is the room for the module's [[events]] in one turn. The slot is big, so it lives in a `static`, built in place by `ModuleSlot::init`:
+`ModuleSlot<M, MSG, OUT>` holds a [[mount module]] of type `M`. `MSG` is the longest message in and out, normally the front link's message limit, and `OUT` is the room for the module's [[events]] in one turn. An event gets the slot's path in front, so the module may send one a few bytes shorter than `MSG`: `Outbox::max_message_len` tells how long. The slot is big, so it lives in a `static`, built in place by `ModuleSlot::init`:
 
 ```rust
 --8<-- "examples_mcu/usb_stm32h725ig/src/bin/wasm_slot/main.rs:slots"
@@ -55,6 +56,10 @@ A blocking parent calls `forward_blocking` and `poll_blocking` instead. The pare
 ```rust
 --8<-- "examples_mcu/usb_stm32h725ig/src/bin/wasm_slot/main.rs:turn"
 ```
+
+A [[mount module]] can't see that a [[client]] went away without closing its [[streams]]. When the firmware's last session goes down, it calls `link_lost()` on each slot. The slot then sends the module a `Close` for each open stream and an empty `Observe` for each [[observed]] level. All [[clients]] together have at most 8 streams open and levels observed under one slot (`CLOSABLE_MAX`), and the slot refuses one more with `Overloaded`.
+
+When the parent's `EventOut` refuses an [[event]] of the module, the slot counts it and calls the module's `unsent()` before the next `poll`. A module that sends the last value of something, as a registry does, sends it again.
 
 `presence` is `Up` with the [[mount module]]'s API while a module is loaded, and `Absent` otherwise. When a module is replaced or unloaded, the slot answers the old module's requests `Unavailable`. The old module's [[streams]] and [[observed]] levels get a `Close` [[sideband]], as when a [[backend]] process goes.
 

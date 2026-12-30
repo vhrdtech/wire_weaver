@@ -10,7 +10,10 @@ use shrink_wrap::prelude::*;
 use ww_numeric::{NumericBaseType, NumericValue};
 
 use super::{ItemList, TypeList};
-use crate::{ApiItemKind, Argument, Fields, GenericArg, GenericParam, MarkerDef, Type, Variant};
+use crate::{
+    ApiItemKind, Argument, Batching, Delivery, Fields, GenericArg, GenericParam, MarkerDef, Type,
+    Variant,
+};
 use crate::{Length, Multiplicity, PropertyAccess, ReferenceDef, ReferenceHow, Repr, Value};
 
 type Written = Result<(), ShrinkWrapError>;
@@ -47,6 +50,8 @@ pub enum ArgRef<'a> {
     Type(TypeRef<'a>),
     /// The value of a constant parameter of `i64`.
     Int(i64),
+    /// The value of a constant parameter of `i8`.
+    Int8(i8),
 }
 
 /// A [GenericParam].
@@ -56,6 +61,8 @@ pub enum ParamRef<'a> {
     Type(&'a str),
     /// A constant of `i64`.
     Int(&'a str),
+    /// A constant of `i8`.
+    Int8(&'a str),
 }
 
 /// A [MarkerDef], from the consts of `exact_units`.
@@ -177,6 +184,26 @@ impl ItemList<'_, '_> {
         })
     }
 
+    /// Write a stream without arguments, `Counted`, its items of type `ty` in untimed batches.
+    ///
+    /// # Errors
+    ///
+    /// When it doesn't fit the buffer.
+    #[inline(never)]
+    pub fn batched_stream(&mut self, head: &ItemHead<'_>, ty: &TypeRef<'_>) -> Written {
+        self.item(head, &mut |wr| {
+            wr.write_nib_masked(item_kind::STREAM_FN)?;
+            write_type(wr, ty)?;
+            wr.write(&Delivery::Counted)?;
+            RefVecBuilder::<Argument<'static>>::new(wr)?.finish(wr)?;
+            // return_ty, errors
+            write_nones(wr, 2)?;
+            wr.write(&Some(Batching::Untimed))?;
+            // batch_item_ty
+            write_nones(wr, 1)
+        })
+    }
+
     /// Write a method: `arguments` pushes its arguments in order.
     ///
     /// # Errors
@@ -285,6 +312,7 @@ mod type_kind {
 mod item_kind {
     pub const METHOD: u8 = 0;
     pub const PROPERTY: u8 = 1;
+    pub const STREAM_FN: u8 = 5;
 }
 
 /// The numbers of the [MarkerDef]s written here.
@@ -368,13 +396,16 @@ fn write_arg(wr: &mut BufWriter<'_>, arg: &ArgRef<'_>) -> Written {
             wr.write_un8(2, 0)?;
             write_type(wr, ty)
         }
-        ArgRef::Int(value) => {
-            wr.write_un8(2, 1)?;
-            nested(wr, |wr| {
-                wr.write_unib32(1)?;
-                wr.write(&NumericValue::I64(*value))
-            })
-        }
+        ArgRef::Int(value) => write_const(wr, &NumericValue::I64(*value)),
+        ArgRef::Int8(value) => write_const(wr, &NumericValue::I8(*value)),
+    })
+}
+
+fn write_const(wr: &mut BufWriter<'_>, value: &NumericValue) -> Written {
+    wr.write_un8(2, 1)?;
+    nested(wr, |wr| {
+        wr.write_unib32(1)?;
+        wr.write(value)
     })
 }
 
@@ -383,13 +414,17 @@ fn write_generics(wr: &mut BufWriter<'_>, generics: &[ParamRef<'_>]) -> Written 
     wr.write_rev_len(generics.len())?;
     generics.iter().try_for_each(|param| {
         nested(wr, |wr| {
-            let (ParamRef::Type(ident) | ParamRef::Int(ident)) = param;
+            let (ident, constant) = match param {
+                ParamRef::Type(ident) => (ident, None),
+                ParamRef::Int(ident) => (ident, Some(NumericBaseType::I64)),
+                ParamRef::Int8(ident) => (ident, Some(NumericBaseType::I8)),
+            };
             wr.write(ident)?;
-            nested(wr, |wr| match param {
-                ParamRef::Type(_) => wr.write_bool(false),
-                ParamRef::Int(_) => {
-                    wr.write_bool(true)?;
-                    write_type(wr, &TypeRef::Number(&NumericBaseType::I64))
+            nested(wr, |wr| {
+                wr.write_bool(constant.is_some())?;
+                match &constant {
+                    Some(number) => write_type(wr, &TypeRef::Number(number)),
+                    None => Ok(()),
                 }
             })
         })

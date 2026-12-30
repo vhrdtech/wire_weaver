@@ -1,8 +1,12 @@
 //! The API of a sketch.
 
 use static_cell::ConstStaticCell;
-use ww_registry::stream::StreamSource;
 use ww_registry::{Cell, Frozen, Handler, Method, Property, Registry, Storage, Trigger, Value};
+#[cfg(feature = "live")]
+use ww_registry::{
+    Item,
+    stream::{Stream, StreamSource},
+};
 
 use crate::app::App;
 use crate::beside::{Running, start};
@@ -73,10 +77,37 @@ impl Sketch {
         self.registry.trigger(name, trigger)
     }
 
-    /// Numbers clients plot, pushed by the loop. Served with SRV-124; a mistake before.
-    pub fn stream(&mut self, name: &'static str, stream: &'static dyn StreamSource) -> &mut Self {
-        self.registry.stream(name, stream);
-        self
+    /// Numbers clients plot as a line: the loop calls [push](ww_registry::stream::Stream::push) with a plain number,
+    /// which never waits. A `bool` plots as 0 and 1. The unit comes from the type of the stream.
+    ///
+    /// Clients get them in batches, every 50 ms unless [Item::batched] says otherwise. `N` numbers wait at most; more
+    /// are dropped and counted.
+    ///
+    /// ```
+    /// # let mut app = ww_sketch::Sketch::new("oven");
+    /// use ww_sketch::{Millis, Stream, units::Celsius};
+    ///
+    /// static TEMPERATURE: Stream<Celsius, 32> = Stream::new();
+    /// app.plot("temperature", &TEMPERATURE).batched(Millis::new(20));
+    /// TEMPERATURE.push(21.5);
+    /// ```
+    #[cfg(feature = "live")]
+    pub fn plot<T: Value, const N: usize>(
+        &mut self,
+        name: &'static str,
+        stream: &'static Stream<T, N>,
+    ) -> Item<'_>
+    where
+        Stream<T, N>: StreamSource,
+    {
+        self.stream(name, stream)
+    }
+
+    /// Numbers clients plot, pushed into `stream` by the loop or an interrupt and sent in batches, every 50 ms unless
+    /// [Item::batched] says otherwise.
+    #[cfg(feature = "live")]
+    pub fn stream(&mut self, name: &'static str, stream: &'static dyn StreamSource) -> Item<'_> {
+        self.registry.stream(name, stream)
     }
 
     /// The registry itself, for what a sketch has no short form of.
@@ -90,9 +121,10 @@ impl Sketch {
     /// # Panics
     ///
     /// The second time on one type of port.
-    pub fn start<P: Port>(self, port: P) -> App {
+    pub fn start<P: Port>(self, mut port: P) -> App {
         let api: Frozen = self.registry.freeze();
-        let app = App::new(api.runner(), api.error());
+        port.start(&api.link_config());
+        let app = App::new(api.runner(), api.error(), port.context());
         let home = P::home();
         let buffers = home.buffers.take();
         start(home.running.init_with(|| Running::new(port, api, buffers)));

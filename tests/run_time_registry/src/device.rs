@@ -3,15 +3,15 @@
 use std::time::Duration;
 
 use tests_common::{DeviceApi, TestDevice, TestProcessEventsAsync, Wakeup};
-use wire_weaver::CallContext;
 use wire_weaver::prelude::*;
 use wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned;
+use wire_weaver::{CallContext, ConnectionId};
 use wire_weaver_client::internal::Command;
 use wire_weaver_client::ww_self::{ApiBundleOwned, ValueOwned};
 use wire_weaver_client::{ClientConfig, Commander, DynClient, DynResource, Error};
 use ww_client_server::{PathKindOwned, RequestKindOwned, RequestOwned};
 use ww_quantity::DynQuantity;
-use ww_registry::{Frozen, Registry, Storage};
+use ww_registry::{Frozen, Instant, Registry, Storage};
 
 /// An empty registry with room for the items of any test.
 pub fn registry(name: &'static str) -> Registry {
@@ -23,7 +23,11 @@ pub fn storage<const ITEMS: usize, const MODEL: usize>() -> &'static mut Storage
     Box::leak(Box::new(Storage::new()))
 }
 
-struct Served(Frozen);
+struct Served {
+    app: Frozen,
+    /// The connection of the client that is there; the others are gone.
+    connection: Option<ConnectionId>,
+}
 
 impl TestProcessEventsAsync for Served {
     type Medium = ();
@@ -36,19 +40,34 @@ impl TestProcessEventsAsync for Served {
         out: &mut impl EventOut,
         _medium: (),
     ) -> Result<&'a [u8], ShrinkWrapError> {
-        self.0
+        self.app
             .process_request_async(origin, bytes, scratch, out)
             .await
     }
 
-    async fn poll(&mut self, out: &mut impl EventOut, _now_ms: u64) {
-        self.0.send_replies_async(|_| true, out).await;
+    async fn poll(&mut self, out: &mut impl EventOut, now_ms: u64) {
+        let now = Instant::from_millis(now_ms);
+        let here = self.connection;
+        let is_here = |connection| Some(connection) == here;
+        self.app.poll_async(now, is_here, out).await;
     }
 
-    /// The device sleeps until a method ran: nothing polls it for that.
+    fn connected(&mut self, connection: ConnectionId) {
+        self.connection = Some(connection);
+    }
+
+    /// The device sleeps until a method ran, and polls every millisecond only while a client watches something.
     fn wakeup(&mut self) -> Option<Wakeup> {
-        let runner = self.0.runner();
-        Some(Box::pin(async move { runner.replied().await }))
+        let runner = self.app.runner();
+        let is_watched = self.app.is_watched();
+        Some(Box::pin(async move {
+            if is_watched {
+                // a reply or the end of the millisecond, whichever is first
+                _ = tokio::time::timeout(Duration::from_millis(1), runner.replied()).await;
+            } else {
+                runner.replied().await;
+            }
+        }))
     }
 }
 
@@ -97,7 +116,11 @@ impl Bench {
                 assert!(runner.run(), "nothing else runs methods");
             }
         });
-        let device = tests_common::start_device_async(&path, Served(app), version, wire, api);
+        let served = Served {
+            app,
+            connection: None,
+        };
+        let device = tests_common::start_device_async(&path, served, version, wire, api);
         let path = device.path().to_owned();
         Bench {
             _device: Some(device),
@@ -106,16 +129,37 @@ impl Bench {
         }
     }
 
+    /// The device of [start](Self::start) with another client. The link of this one goes first, so what it holds open
+    /// is never closed.
+    pub async fn reconnect(self) -> Bench {
+        let Bench {
+            _device: device,
+            _methods: methods,
+            client,
+            root,
+        } = self;
+        let left = client.disconnect().asynch().await;
+        left.expect("the link was up");
+        drop(root);
+        let path = device.as_ref().expect("it runs here").path().to_owned();
+        Bench {
+            _device: device,
+            _methods: methods,
+            ..Bench::connect(&path).await
+        }
+    }
+
     /// Connect to the device at `path`, knowing nothing of its API.
     pub async fn connect(path: &str) -> Bench {
-        let client = DynClient::from_config(
-            ClientConfig::new()
-                .in_process_path(path.to_owned())
-                .resolver(no_cache()),
-        )
-        .connect()
-        .await
-        .expect("connect");
+        Bench::connect_with(ClientConfig::new().in_process_path(path.to_owned())).await
+    }
+
+    /// Connect to the device `config` selects, knowing nothing of its API.
+    pub async fn connect_with(config: ClientConfig) -> Bench {
+        let client = DynClient::from_config(config.resolver(no_cache()))
+            .connect()
+            .await
+            .expect("connect");
         let bundle = client
             .cmd()
             .device_introspect()

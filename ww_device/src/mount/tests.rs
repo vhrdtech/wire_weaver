@@ -6,11 +6,14 @@ use std::vec;
 use std::vec::Vec;
 
 use shrink_wrap::prelude::{DeserializeShrinkWrap, SerializeShrinkWrap};
+use shrink_wrap::ref_box::RefBox;
 use shrink_wrap::tail_bytes::TailBytes;
 use shrink_wrap::{RefVec, UNib32, UVlq32, UVlq32Backfill};
-use wire_weaver::ww_version::{FullVersion, Version, WireVersion};
+use wire_weaver::ww_version::{ApiHash, ApiHashPair, FullVersion, Version, WireVersion};
 use wire_weaver::{BlockingEventOut, Context, Priority, Route, SendError};
-use ww_client_server::mount::{MountAnswer, MountRequest};
+use ww_client_server::extended::ExtendedKind;
+use ww_client_server::mount::{ApiTag, MountAnswer, MountRequest};
+use ww_client_server::observe::{ObserveEntry, ObserveMode, ObserveRequest};
 use ww_client_server::{
     ErrorKind, Event, EventKind, PathKind, Request, RequestKind, ResourceIndex, StreamSideband,
     err_seq, resource_path,
@@ -77,6 +80,8 @@ enum Behave {
     Trap,
     /// More events than the outbox holds.
     Flood,
+    /// An error under the request's seq.
+    Refuse,
 }
 
 #[derive(Debug)]
@@ -87,6 +92,10 @@ struct Fake {
     seen: Vec<(u32, Vec<u32>)>,
     /// Events the module sends at its next poll.
     later: Vec<Vec<u8>>,
+    /// Streams closed and levels no longer observed, as the module was told.
+    ended: Vec<std::string::String>,
+    /// Times the slot told of an event that got lost.
+    unsent: u32,
 }
 
 impl Fake {
@@ -96,6 +105,8 @@ impl Fake {
             behave,
             seen: vec![],
             later: vec![],
+            ended: vec![],
+            unsent: 0,
         }
     }
 }
@@ -118,6 +129,15 @@ fn value(seq: u32, data: &[u8]) -> Vec<u8> {
             data: TailBytes(data),
         },
     )
+}
+
+fn refusal(seq: u32) -> Vec<u8> {
+    let mut buf = [0u8; 256];
+    let refused = Event {
+        seq: UVlq32(seq),
+        result: Err(Error::new(err_seq::LEVEL_BAD_PATH, ErrorKind::BadPath)),
+    };
+    refused.to_ww_bytes(&mut buf).unwrap().to_vec()
 }
 
 fn stream_data(path: &[ResourceIndex]) -> Vec<u8> {
@@ -148,8 +168,20 @@ impl Module for Fake {
         let path: Vec<u32> = path.iter().map(|i| i.unwrap().get().0).collect();
         let seq = request.seq.0;
         self.seen.push((seq, path.clone()));
+        match &request.kind {
+            RequestKind::StreamSideband {
+                sideband: StreamSideband::Close,
+            } => self.ended.push(std::format!("stream {path:?}")),
+            RequestKind::Observe { cfg } if cfg.read().unwrap().entries.is_empty() => {
+                self.ended.push(std::format!("level {path:?}"));
+            }
+            _ => {}
+        }
         let path_bytes: Vec<u8> = path.iter().map(|i| *i as u8).collect();
-        let answer = value(seq, &path_bytes);
+        let answer = match self.behave {
+            Behave::Refuse => refusal(seq),
+            _ => value(seq, &path_bytes),
+        };
         match self.behave {
             Behave::Echo => {
                 events.push(&stream_data(&resource_path([2]))).unwrap();
@@ -176,6 +208,7 @@ impl Module for Fake {
                 return Ok(&FOREIGN);
             }
             Behave::Trap => return Err(ModuleError::Fault),
+            Behave::Refuse => {}
             Behave::Flood => {
                 let item = stream_data(&resource_path([2]));
                 while events.push(&item).is_ok() {}
@@ -194,11 +227,27 @@ impl Module for Fake {
         }
         Ok(())
     }
+
+    fn unsent(&mut self) {
+        self.unsent += 1;
+    }
 }
 
 /// What the parent sends: each message and whether it went as a reply.
 #[derive(Default)]
 struct Collect(Vec<(Vec<u8>, bool)>);
+
+/// A parent whose link is full.
+struct Full;
+
+impl BlockingEventOut for Full {
+    fn send_with_blocking<F>(&mut self, _ser: F) -> Result<(), SendError>
+    where
+        F: FnMut(&mut [u8]) -> Result<usize, ShrinkWrapError>,
+    {
+        Err(SendError::Sink)
+    }
+}
 
 impl BlockingEventOut for Collect {
     fn send_with_blocking<F>(&mut self, mut ser: F) -> Result<(), SendError>
@@ -457,6 +506,260 @@ fn deferred_replies_come_from_poll() {
     assert_eq!(slot.counters().stray, 1);
 }
 
+/// The module hears of its events that the parent refused, once and at its next turn; a refused answer is the slot's
+/// matter.
+#[test]
+fn a_module_hears_of_lost_events() {
+    let mut slot = loaded(Behave::Defer);
+    let mut out = Collect::default();
+    let item = stream_data(&resource_path([2]));
+    slot.module().unwrap().later = vec![item.clone(), item];
+    slot.poll_blocking(&mut Full);
+    assert_eq!(
+        slot.counters().unsent,
+        0,
+        "no request gave the slot's path yet"
+    );
+    call(&mut slot, &mut out, 1, &[]);
+    slot.poll_blocking(&mut Full);
+    assert_eq!(
+        slot.counters().unsent,
+        2,
+        "the reply, then the error for it"
+    );
+    slot.poll_blocking(&mut out);
+    assert_eq!(slot.module().unwrap().unsent, 0, "not an event");
+
+    let item = stream_data(&resource_path([2]));
+    slot.module().unwrap().later = vec![item.clone(), item];
+    slot.poll_blocking(&mut Full);
+    assert_eq!(slot.counters().unsent, 4);
+    assert_eq!(slot.module().unwrap().unsent, 0, "not before its next turn");
+    slot.poll_blocking(&mut out);
+    slot.poll_blocking(&mut out);
+    assert_eq!(slot.module().unwrap().unsent, 1);
+}
+
+/// Send the sideband `sideband` to the stream at `below`.
+fn tell(slot: &mut Slot, out: &mut Collect, seq: u32, below: &[u32], sideband: StreamSideband) {
+    send(
+        slot,
+        out,
+        seq,
+        below,
+        RequestKind::StreamSideband { sideband },
+    );
+}
+
+/// Observe the level at `below`.
+fn observe(slot: &mut Slot, out: &mut Collect, seq: u32, below: &[u32]) {
+    let entries = [ObserveEntry {
+        index: ResourceIndex::new(UNib32(0)),
+        mode: ObserveMode::Off,
+    }];
+    let request = ObserveRequest {
+        entries: RefVec::Slice { slice: &entries },
+        patch: true,
+        budget: None,
+    };
+    let cfg = RefBox::new(&request);
+    send(slot, out, seq, below, RequestKind::Observe { cfg });
+}
+
+/// Open the stream `[2]` and observe the level `[4]`.
+fn watch(slot: &mut Slot, out: &mut Collect) {
+    tell(slot, out, 6, &[2], StreamSideband::Open);
+    observe(slot, out, 7, &[4]);
+}
+
+/// A slot with as much open as it can remember: a level at `[0]`, streams at `[1]` and up.
+fn full(out: &mut Collect) -> Slot {
+    let mut slot = loaded(Behave::Echo);
+    observe(&mut slot, out, 1, &[0]);
+    for id in 1..CLOSABLE_MAX as u32 {
+        tell(&mut slot, out, 1 + id, &[id], StreamSideband::Open);
+    }
+    assert_eq!(slot.module().unwrap().seen.len(), CLOSABLE_MAX);
+    assert_eq!(slot.counters().refused, 0);
+    out.0.clear();
+    slot
+}
+
+/// The slot refuses to open more than it can close again, and the module never sees such a request.
+#[test]
+fn too_much_open_is_refused() {
+    let mut out = Collect::default();
+    let mut slot = full(&mut out);
+    tell(&mut slot, &mut out, 20, &[30], StreamSideband::Open);
+    observe(&mut slot, &mut out, 21, &[31]);
+    let open = RequestKind::StreamOpen {
+        resume: None,
+        max_age: None,
+        raw: false,
+        args: TailBytes(&[]),
+    };
+    send(&mut slot, &mut out, 22, &[32], open);
+    let refused = |seq| Seen::Error(seq, err_seq::MOUNT_QUEUE_FULL, "overloaded");
+    assert_eq!(seen(&out), [refused(20), refused(21), refused(22)]);
+    out.0.clear();
+    tell(&mut slot, &mut out, 0, &[30], StreamSideband::Open);
+    assert_eq!(seen(&out), [], "nobody asked for an answer");
+    assert_eq!(slot.counters().refused, 4);
+    assert_eq!(slot.module().unwrap().seen.len(), CLOSABLE_MAX);
+
+    slot.unload();
+    slot.poll_blocking(&mut out);
+    let closed = seen(&out);
+    assert_eq!(closed.len(), CLOSABLE_MAX, "{closed:?}");
+    for id in 0..CLOSABLE_MAX as u32 {
+        assert!(closed.contains(&Seen::Close(vec![3, 1, id])), "{id}");
+    }
+}
+
+/// A request that names the API of a slot inside the module's opens what its kind opens: it counts against the limit,
+/// and it is closed as a stream or as a level when the module goes.
+#[test]
+fn a_request_into_an_inner_slot_opens_what_it_carries() {
+    let hash = ApiHashPair {
+        no_docs: ApiHash::new(&[1, 2, 3, 4]),
+        with_docs: ApiHash::new(&[]),
+    };
+    let api = ApiTag::of(&hash).unwrap();
+    let send_tagged = |slot: &mut Slot, out: &mut Collect, seq, below: &[u32], kind| {
+        let op = ExtendedKind::InMount {
+            api,
+            kind: RefBox::new(&kind),
+        };
+        let op = RefBox::new(&op);
+        send(slot, out, seq, below, RequestKind::Extended { op })
+    };
+    let open = || RequestKind::StreamSideband {
+        sideband: StreamSideband::Open,
+    };
+    let request = ObserveRequest {
+        entries: RefVec::Slice { slice: &[] },
+        patch: true,
+        budget: None,
+    };
+
+    let mut out = Collect::default();
+    let mut slot = full(&mut out);
+    send_tagged(&mut slot, &mut out, 20, &[30], open());
+    let refused = |seq| Seen::Error(seq, err_seq::MOUNT_QUEUE_FULL, "overloaded");
+    assert_eq!(seen(&out), [refused(20)]);
+
+    let mut slot = loaded(Behave::Echo);
+    send_tagged(&mut slot, &mut out, 1, &[2], open());
+    let cfg = RefBox::new(&request);
+    send_tagged(&mut slot, &mut out, 2, &[4], RequestKind::Observe { cfg });
+    slot.link_lost();
+    assert_eq!(slot.module().unwrap().ended, ["level [4]", "stream [2]"]);
+}
+
+/// At the limit other requests pass, what is open can be opened again, and closing one makes room for one.
+#[test]
+fn a_close_makes_room_for_an_open() {
+    let mut out = Collect::default();
+    let mut slot = full(&mut out);
+    let passed = |slot: &mut Slot| slot.module().unwrap().seen.len() - CLOSABLE_MAX;
+    call(&mut slot, &mut out, 20, &[30]);
+    tell(&mut slot, &mut out, 21, &[3], StreamSideband::Open);
+    observe(&mut slot, &mut out, 22, &[0]);
+    tell(&mut slot, &mut out, 23, &[30], StreamSideband::Close);
+    assert_eq!(passed(&mut slot), 4);
+    assert_eq!(slot.counters().refused, 0);
+
+    tell(&mut slot, &mut out, 24, &[3], StreamSideband::Close);
+    tell(&mut slot, &mut out, 25, &[30], StreamSideband::Open);
+    assert_eq!(passed(&mut slot), 6);
+    tell(&mut slot, &mut out, 26, &[3], StreamSideband::Open);
+    assert_eq!(passed(&mut slot), 6, "full again");
+    assert_eq!(slot.counters().refused, 1);
+}
+
+/// An open that the module answers with an error opened nothing, so it takes no room, unless it was open before.
+#[test]
+fn a_refused_open_takes_no_room() {
+    let mut slot = loaded(Behave::Echo);
+    let mut out = Collect::default();
+    tell(&mut slot, &mut out, 1, &[2], StreamSideband::Open);
+    slot.module().unwrap().behave = Behave::Refuse;
+    tell(&mut slot, &mut out, 2, &[2], StreamSideband::Open);
+    let tries = 2 * CLOSABLE_MAX as u32;
+    for id in 0..tries {
+        tell(
+            &mut slot,
+            &mut out,
+            10 + id,
+            &[40 + id],
+            StreamSideband::Open,
+        );
+    }
+    assert_eq!(slot.counters().refused, 0);
+    slot.unload();
+    out.0.clear();
+    slot.poll_blocking(&mut out);
+    assert_eq!(seen(&out), [Seen::Close(vec![3, 1, 2])]);
+}
+
+/// The slot can't remember a path longer than its own store, so nothing is opened there; a call still passes.
+#[test]
+fn an_open_at_a_long_path_is_refused() {
+    let mut slot = loaded(Behave::Echo);
+    let mut out = Collect::default();
+    let longest = [1; PATH_IDS_MAX - API.len()];
+    let too_long = [1; PATH_IDS_MAX - API.len() + 1];
+    tell(&mut slot, &mut out, 1, &longest, StreamSideband::Open);
+    call(&mut slot, &mut out, 2, &too_long);
+    assert_eq!(slot.module().unwrap().seen.len(), 2);
+    out.0.clear();
+    tell(&mut slot, &mut out, 3, &too_long, StreamSideband::Open);
+    let refused = Seen::Error(3, err_seq::MOUNT_QUEUE_FULL, "overloaded");
+    assert_eq!(seen(&out), [refused]);
+    assert_eq!(slot.module().unwrap().seen.len(), 2);
+}
+
+/// With the last client gone the module is asked to close what that one left open, and nobody gets an answer.
+#[test]
+fn a_lost_link_closes_what_is_open() {
+    let mut slot = loaded(Behave::Echo);
+    let mut out = Collect::default();
+    watch(&mut slot, &mut out);
+    assert_eq!(slot.module().unwrap().ended, [""; 0]);
+    slot.link_lost();
+    let module = slot.module().unwrap();
+    assert_eq!(module.ended, ["level [4]", "stream [2]"]);
+    assert_eq!(module.seen[2..], [(0, vec![4]), (0, vec![2])]);
+    slot.link_lost();
+    assert_eq!(slot.module().unwrap().ended.len(), 2, "once");
+
+    out.0.clear();
+    slot.poll_blocking(&mut out);
+    let item = || Seen::Data(vec![3, 1, 2]);
+    assert_eq!(seen(&out), [item(), item()], "events, but no answers");
+    slot.unload();
+    out.0.clear();
+    slot.poll_blocking(&mut out);
+    assert!(out.0.is_empty(), "nothing was open");
+    assert_eq!(slot.counters(), ModuleCounters::default());
+}
+
+/// A module that fails when it is asked to close something is unloaded, once.
+#[test]
+fn a_module_may_fail_at_a_lost_link() {
+    let mut slot = loaded(Behave::Echo);
+    let mut out = Collect::default();
+    watch(&mut slot, &mut out);
+    slot.module().unwrap().behave = Behave::Trap;
+    slot.link_lost();
+    assert!(!slot.is_loaded());
+    assert_eq!(slot.counters().faults, 1);
+    slot.link_lost();
+    out.0.clear();
+    slot.poll_blocking(&mut out);
+    assert_eq!(seen(&out), [Seen::Close(vec![3, 1, 2])]);
+}
+
 /// Past `IN_FLIGHT_MAX` unanswered requests the slot refuses before the module sees one.
 #[test]
 fn too_many_in_flight_are_refused() {
@@ -484,6 +787,44 @@ fn a_flood_is_cut_at_the_outbox() {
     assert_eq!(all.last(), Some(&Seen::Value(3, vec![])));
     assert!(all.len() > 2);
     assert_eq!(slot.counters().dropped, 1);
+}
+
+/// An event as long as the slot tells the module passes with the slot's path in front, whatever the two paths are.
+#[test]
+fn the_longest_event_passes() {
+    let deep = [ResourceIndex::new(UNib32(7)); 12];
+    let far = resource_path([0, 70_000, 1]);
+    for api in [&API[..], &deep, &far] {
+        let mut slot = Slot::new();
+        slot.prefix = Some(MountPrefix::new(PathArray::new(), api).expect("it fits"));
+        let len_max = slot.event_len_max();
+        let mut prefix = slot.prefix.take().expect("set above");
+        for below in [&[][..], &resource_path([2]), &resource_path([9, 1, 300])] {
+            let mut is_reached = false;
+            for len in 0..MSG {
+                let data = [7; MSG];
+                let data = TailBytes(&data[..len]);
+                let path = RefVec::Slice { slice: below };
+                let update = EventKind::PropertyUpdate {
+                    path,
+                    t: None,
+                    missed: None,
+                    sample_times: None,
+                    data,
+                };
+                for kind in [EventKind::StreamData { path, data }, update] {
+                    let message = event(0, kind);
+                    if message.len() <= len_max {
+                        let mut buf = [0; MSG];
+                        let passed = prefix.rewrite(&message, &mut buf);
+                        assert!(passed.is_ok(), "{} of {len_max} bytes", message.len());
+                    }
+                    is_reached |= message.len() == len_max;
+                }
+            }
+            assert!(is_reached, "no event of {len_max} bytes");
+        }
+    }
 }
 
 /// A reload takes the old module's requests and streams with it, and names the new model's hash.

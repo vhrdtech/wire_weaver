@@ -23,7 +23,8 @@ use core::mem::MaybeUninit;
 use core::ptr::addr_of_mut;
 
 use shrink_wrap::prelude::{DeserializeShrinkWrap, ShrinkWrapError};
-use shrink_wrap::{BufReader, RefVec};
+use shrink_wrap::ref_box::RefBox;
+use shrink_wrap::{BufReader, RefVec, UVlq32Backfill};
 use wire_weaver::ww_api::mount::MountPresence;
 use wire_weaver::ww_version::{ApiHash, ApiHashPair, FullVersion, Version, WireVersion};
 use wire_weaver::{
@@ -33,7 +34,10 @@ use wire_weaver::{
 use ww_client_server::mount::{
     MountAnswer, MountPrefix, MountRequest, PathArray, PathStore, RewriteError, request_at,
 };
-use ww_client_server::{Error, ErrorKind, RequestKind, ResourceIndex, StreamSideband, err_seq};
+use ww_client_server::observe::ObserveRequest;
+use ww_client_server::{
+    Error, ErrorKind, PathKind, Request, RequestKind, ResourceIndex, StreamSideband, err_seq,
+};
 use ww_self::hash::{SIGNATURE_LEN, api_hash};
 
 use crate::sub_range;
@@ -54,8 +58,12 @@ pub use model::{ModelError, ModelModule, PropertyRefusal, PropertyTable};
 pub const PATH_IDS_MAX: usize = 16;
 /// Requests sent to a module and not answered yet; more are refused `Overloaded`.
 pub const IN_FLIGHT_MAX: usize = 8;
-/// Streams opened and trait levels observed under a slot, closed when the module goes.
+/// Streams open and trait levels observed under a slot at once. The slot remembers each one, to close it when the
+/// module or the last client goes, and refuses to open more with `Overloaded`.
 pub const CLOSABLE_MAX: usize = 8;
+/// Bytes the slot's path in front of a module's own takes beyond its ids, at most: a longer count of ids, a longer
+/// length around them, and the alignment before and behind.
+const PATH_EXTRA_MAX: usize = 3;
 /// Answers of the slot's own (refusals, requests a gone module left) waiting to be sent.
 const ANSWERS_MAX: usize = 2 * IN_FLIGHT_MAX + 2;
 /// Bytes of a module's crate name, pre-release and build metadata together, kept by the slot for its `presence`.
@@ -100,6 +108,10 @@ pub trait Module {
         _ = events;
         Ok(())
     }
+
+    /// The parent refused an event of the module that the slot had taken: called once before the next
+    /// [poll](Self::poll). A module that sends the last value of something sends it again. Nothing by default.
+    fn unsent(&mut self) {}
 }
 
 /// Why a [Module] couldn't serve a request.
@@ -144,8 +156,13 @@ impl<S: WireWeaverApiBackend<Medium = ()>> Module for Linked<S> {
 /// ([wire_weaver::EventBuffer::in_band]), sent through a [wire_weaver::EventQueue], the one type a linked server's
 /// dispatcher takes ([Outbox::with_queue]). A message that doesn't fit is dropped and counted
 /// ([ModuleCounters::dropped]).
+///
+/// An event with a path gets the slot's path in front, so the longest one is that much shorter than the slot's `MSG`:
+/// [room](Self::room) and `max_message_len` count with it.
 pub struct Outbox<'b> {
     buf: &'b mut [u8],
+    /// The longest event the slot passes on.
+    len_max: usize,
     written: usize,
     dropped: u32,
 }
@@ -154,19 +171,26 @@ impl<'b> Outbox<'b> {
     fn new(buf: &'b mut [u8]) -> Self {
         Outbox {
             buf,
+            len_max: usize::MAX,
             written: 0,
             dropped: 0,
         }
     }
 
+    /// For a slot that passes on events of `len_max` bytes at most.
+    fn limited_to(mut self, len_max: usize) -> Self {
+        self.len_max = len_max;
+        self
+    }
+
     /// Queue `message`, an encoded `Event`: what a wasm interpreter's host call does with the bytes the module
-    /// hands it.
+    /// hands it. One without a path may be as long as the slot's `MSG`: whether the slot can pass it on shows later.
     ///
     /// # Errors
     ///
     /// [OutboxFull] when it doesn't fit; it is counted as dropped.
     pub fn push(&mut self, message: &[u8]) -> Result<(), OutboxFull> {
-        self.with_queue(|queue| {
+        self.with_limit(usize::MAX, |queue| {
             queue.send_with_blocking(|free| {
                 let to = free
                     .get_mut(..message.len())
@@ -180,17 +204,28 @@ impl<'b> Outbox<'b> {
 
     /// Run `f` with a queue over what is left of the buffer, for a server's dispatcher.
     pub fn with_queue<R>(&mut self, f: impl FnOnce(&mut BlockingEventQueue<'_>) -> R) -> R {
+        self.with_limit(self.max_message_len(), f)
+    }
+
+    /// [with_queue](Self::with_queue) for messages of `len_max` bytes at most.
+    fn with_limit<R>(
+        &mut self,
+        len_max: usize,
+        f: impl FnOnce(&mut BlockingEventQueue<'_>) -> R,
+    ) -> R {
         let free = self.buf.get_mut(self.written..).unwrap_or_default();
-        let buffer = BlockingEventBuffer::in_band_blocking(free);
+        let buffer = BlockingEventBuffer::in_band_blocking(free).max_message_len(len_max);
         let result = f(&mut buffer.queue());
         self.written += buffer.queued_bytes();
-        self.dropped = self.dropped.saturating_add(buffer.dropped());
+        let dropped = buffer.dropped().saturating_add(buffer.refused());
+        self.dropped = self.dropped.saturating_add(dropped);
         result
     }
 
-    /// Bytes a message may have to fit what is left.
+    /// Bytes an event may have to fit what is left, and to be passed on by the slot.
     pub fn room(&mut self) -> usize {
-        self.with_queue(|queue| queue.buffer().room())
+        let len_max = self.len_max;
+        self.with_queue(|queue| queue.buffer().room()).min(len_max)
     }
 }
 
@@ -200,11 +235,18 @@ impl<'b> Outbox<'b> {
 pub struct OutboxFull;
 
 impl BlockingEventOut for Outbox<'_> {
-    fn send_with_blocking<F>(&mut self, ser: F) -> Result<(), wire_weaver::SendError>
+    /// `ser` gets no more bytes than the slot passes on, so a batch it fills them with arrives.
+    fn send_with_blocking<F>(&mut self, mut ser: F) -> Result<(), wire_weaver::SendError>
     where
         F: FnMut(&mut [u8]) -> Result<usize, ShrinkWrapError>,
     {
-        self.with_queue(|queue| queue.send_with_blocking(ser))
+        let len_max = self.len_max;
+        self.with_queue(|queue| {
+            queue.send_with_blocking(|free| {
+                let len = free.len().min(len_max);
+                ser(free.get_mut(..len).unwrap_or_default())
+            })
+        })
     }
 
     fn send_reply_with_blocking<F>(
@@ -215,11 +257,14 @@ impl BlockingEventOut for Outbox<'_> {
     where
         F: FnMut(&mut [u8]) -> Result<usize, ShrinkWrapError>,
     {
-        self.with_queue(|queue| queue.send_reply_with_blocking(route, ser))
+        // no path goes in front of a reply
+        self.with_limit(usize::MAX, |queue| {
+            queue.send_reply_with_blocking(route, ser)
+        })
     }
 
     fn max_message_len(&self) -> usize {
-        wire_weaver::in_band_capacity(self.buf.len())
+        wire_weaver::in_band_capacity(self.buf.len()).min(self.len_max)
     }
 }
 
@@ -251,7 +296,7 @@ pub struct ModuleCounters {
     pub dropped: u32,
     /// Messages the parent's [EventOut] refused.
     pub unsent: u32,
-    /// Requests refused before the module saw them: too many in flight, too long.
+    /// Requests refused before the module saw them: too many in flight, too much open, too long.
     pub refused: u32,
     /// Answers of the slot's own that didn't fit their queue: such a request is never answered.
     pub lost_answers: u32,
@@ -264,7 +309,7 @@ pub struct ModuleCounters {
 enum Refusal {
     /// The module is gone, or never was.
     Gone,
-    /// Too many requests in flight.
+    /// Too many requests in flight, or too much open.
     Overloaded,
     /// The request, the reply or the rewritten message is too long.
     TooLong,
@@ -321,9 +366,30 @@ impl From<MountAnswer<'static>> for Forwarding {
     }
 }
 
+/// What a client left open under a slot, by its front path.
+struct Closable {
+    path: PathArray<PATH_IDS_MAX>,
+    /// An observed trait level, not a stream.
+    is_level: bool,
+    /// The request that opened it, until it is answered: with an error, nothing is open. 0 for none.
+    opening: u32,
+}
+
+impl Closable {
+    const EMPTY: Closable = Closable {
+        path: PathArray::new(),
+        is_level: false,
+        opening: 0,
+    };
+}
+
 /// A [Module] at one mount slot, for one front connection, with every buffer it needs: set it up in place in a
 /// `static` with [ModuleSlot::init]. `MSG` is the longest message in and out (the front link's message limit), `OUT`
 /// the bytes of the module's events per turn.
+///
+/// Clients have at most [CLOSABLE_MAX] streams open and trait levels observed under the slot, counted together. A
+/// request for one more is refused with `Overloaded` and never reaches the module, and so is one whose path on the
+/// front is longer than [PATH_IDS_MAX] ids. A path that is open already can be opened again.
 ///
 /// ```ignore
 /// async fn hub_request(&mut self, cx: &mut Context<'_, impl EventOut>, request: MountRequest<'_, '_>) -> MountAnswer<'_> {
@@ -345,8 +411,8 @@ pub struct ModuleSlot<M, const MSG: usize, const OUT: usize> {
     prefix: Option<MountPrefix<PathArray<PATH_IDS_MAX>>>,
     in_flight: [(u32, Route); IN_FLIGHT_MAX],
     in_flight_len: usize,
-    /// Front paths of the streams open and the trait levels observed under the slot.
-    closable: [PathArray<PATH_IDS_MAX>; CLOSABLE_MAX],
+    /// The streams open and the trait levels observed under the slot.
+    closable: [Closable; CLOSABLE_MAX],
     closable_len: usize,
     /// Front paths a gone module left open: each is sent a `Close` sideband.
     closing: [PathArray<PATH_IDS_MAX>; CLOSABLE_MAX],
@@ -368,6 +434,8 @@ pub struct ModuleSlot<M, const MSG: usize, const OUT: usize> {
     out_len: usize,
     out_read: usize,
     changed: bool,
+    /// The parent refused an event, and the module doesn't know yet.
+    has_unsent: bool,
     counters: ModuleCounters,
 }
 
@@ -409,6 +477,7 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
                 out_len: _,
                 out_read: _,
                 changed: _,
+                has_unsent: _,
                 counters: _,
             } = s;
         };
@@ -428,10 +497,10 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
                 in_flight.add(i).write((0, Route::EVENT));
             }
             addr_of_mut!((*at).in_flight_len).write(0);
-            let closable = addr_of_mut!((*at).closable).cast::<PathArray<PATH_IDS_MAX>>();
+            let closable = addr_of_mut!((*at).closable).cast::<Closable>();
             let closing = addr_of_mut!((*at).closing).cast::<PathArray<PATH_IDS_MAX>>();
             for i in 0..CLOSABLE_MAX {
-                closable.add(i).write(PathArray::new());
+                closable.add(i).write(Closable::EMPTY);
                 closing.add(i).write(PathArray::new());
             }
             addr_of_mut!((*at).closable_len).write(0);
@@ -458,6 +527,7 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
             addr_of_mut!((*at).out_len).write(0);
             addr_of_mut!((*at).out_read).write(0);
             addr_of_mut!((*at).changed).write(false);
+            addr_of_mut!((*at).has_unsent).write(false);
             addr_of_mut!((*at).counters).write(ModuleCounters::default());
             slot.assume_init_mut()
         }
@@ -473,7 +543,7 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
             prefix: None,
             in_flight: [(0, Route::EVENT); IN_FLIGHT_MAX],
             in_flight_len: 0,
-            closable: [const { PathArray::new() }; CLOSABLE_MAX],
+            closable: [const { Closable::EMPTY }; CLOSABLE_MAX],
             closable_len: 0,
             closing: [const { PathArray::new() }; CLOSABLE_MAX],
             closing_len: 0,
@@ -490,6 +560,7 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
             out_len: 0,
             out_read: 0,
             changed: false,
+            has_unsent: false,
             counters: ModuleCounters {
                 malformed: 0,
                 stray: 0,
@@ -543,7 +614,7 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
         for i in 0..self.closable_len {
             match self.closing.get_mut(self.closing_len) {
                 Some(slot) => {
-                    slot.clone_from(&self.closable[i]);
+                    slot.clone_from(&self.closable[i].path);
                     self.closing_len += 1;
                 }
                 None => self.counters.lost_answers = self.counters.lost_answers.saturating_add(1),
@@ -554,7 +625,60 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
         self.out_len = 0;
         self.out_read = 0;
         self.reply = (0, 0);
+        self.has_unsent = false;
         Some(module)
+    }
+
+    /// No client is left: the module closes its streams and stops what is observed, as when each client had said so.
+    /// For the firmware to call once its last session is down; a module can't see that itself.
+    ///
+    /// It gets a `Close` for each stream and an empty `Observe` for each trait level, without a seq. What it sends
+    /// meanwhile goes out at the next [poll](Self::poll).
+    pub fn link_lost(&mut self) {
+        // a module that fails here is unloaded, with everything that is open
+        while let Some(last) = self.closable_len.checked_sub(1) {
+            self.closable_len = last;
+            let Some(range) = self.closing_request(last) else {
+                // can't happen: the request that opened it fitted, and this one is no longer
+                self.counters.refused = self.counters.refused.saturating_add(1);
+                continue;
+            };
+            self.reply_seq = 0;
+            // nobody waits for an answer, whatever the module says to it
+            _ = self.call_module(range);
+            self.reply = (0, 0);
+        }
+    }
+
+    /// Write the request that ends `closable[at]` into `request_buf`, for the module: its place there.
+    fn closing_request(&mut self, at: usize) -> Option<(usize, usize)> {
+        let closable = self.closable.get(at)?;
+        let slot_ids = self.prefix.as_ref()?.path().len();
+        let below = PathStore::as_slice(&closable.path).get(slot_ids..)?;
+        let nothing = ObserveRequest {
+            entries: RefVec::Slice { slice: &[] },
+            patch: false,
+            budget: None,
+        };
+        let kind = if closable.is_level {
+            RequestKind::Observe {
+                cfg: RefBox::new(&nothing),
+            }
+        } else {
+            RequestKind::StreamSideband {
+                sideband: StreamSideband::Close,
+            }
+        };
+        let request = Request {
+            seq: UVlq32Backfill(0),
+            priority: Priority::NORMAL.to_wire(),
+            context: Default::default(),
+            path_kind: PathKind::absolute(below),
+            kind,
+        };
+        let base = self.request_buf.as_ptr() as usize;
+        let bytes = request_at(&request, below, &mut self.request_buf).ok()?;
+        sub_range(base, MSG, bytes)
     }
 
     /// Whether a module is loaded.
@@ -742,8 +866,13 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
         // TODO(TR-24): a module's effect caps are checked here, before it sees the request; every effect passes now
         // two hosts of a device pick their seqs alone (TR-28): a second request under a seq in flight is refused, so
         // the module's answer can't reach the wrong one
-        if seq != 0 && (self.in_flight_len >= IN_FLIGHT_MAX || self.in_flight_route(seq).is_some())
-        {
+        let is_busy = seq != 0
+            && (self.in_flight_len >= IN_FLIGHT_MAX || self.in_flight_route(seq).is_some());
+        // what the slot can't remember it could never close
+        // in a slot of the module's own API a request may name that API; one whose wrappers don't open opens nothing
+        let kind = request.request.kind.innermost().ok();
+        let opens = kind.as_ref().and_then(opens);
+        if is_busy || (opens == Some(true) && !self.can_track(request.path)) {
             self.refuse(seq, route, Refusal::Overloaded);
             return MountAnswer::Forwarded;
         }
@@ -763,7 +892,9 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
             self.in_flight[self.in_flight_len] = (seq, route);
             self.in_flight_len += 1;
         }
-        self.track(&request.request.kind, request.path);
+        if let Some(opens) = opens {
+            self.track(request.request, request.path, opens);
+        }
         self.reply_seq = seq;
         if let Err(ModuleError::ReplyTooLong) = self.call_module(range)
             && self.take_in_flight(seq).is_some()
@@ -774,8 +905,16 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
         MountAnswer::Forwarded
     }
 
+    /// The longest event of the module that fits `MSG` bytes with the slot's path in front of its own.
+    fn event_len_max(&self) -> usize {
+        let ids = self.prefix.as_ref().map_or(&[][..], MountPrefix::path);
+        let nibbles: usize = ids.iter().map(|id| id.get().len_nibbles()).sum();
+        MSG.saturating_sub(nibbles.div_ceil(2) + PATH_EXTRA_MAX)
+    }
+
     /// Call the module with the request at `range` of `request_buf`; its events land after those not sent yet.
     fn call_module(&mut self, range: (usize, usize)) -> Result<(), ModuleError> {
+        let len_max = self.event_len_max();
         let Some(module) = self.module.as_mut() else {
             return Err(ModuleError::Fault);
         };
@@ -784,7 +923,7 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
             .get(range.0..range.0 + range.1)
             .unwrap_or_default();
         let free = self.out_buf.get_mut(self.out_len..).unwrap_or_default();
-        let mut outbox = Outbox::new(free);
+        let mut outbox = Outbox::new(free).limited_to(len_max);
         let base = self.reply_buf.as_ptr() as usize;
         let result = module.process(request, &mut outbox, &mut self.reply_buf);
         let (written, dropped) = (outbox.written, outbox.dropped);
@@ -812,11 +951,15 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
     }
 
     fn poll_module(&mut self) {
+        let len_max = self.event_len_max();
         let Some(module) = self.module.as_mut() else {
             return;
         };
         let free = self.out_buf.get_mut(self.out_len..).unwrap_or_default();
-        let mut outbox = Outbox::new(free);
+        let mut outbox = Outbox::new(free).limited_to(len_max);
+        if core::mem::take(&mut self.has_unsent) {
+            module.unsent();
+        }
         let result = module.poll(&mut outbox);
         let (written, dropped) = (outbox.written, outbox.dropped);
         self.counters.dropped = self.counters.dropped.saturating_add(dropped);
@@ -831,46 +974,42 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
         self.unload();
     }
 
-    /// Remember a stream opened or a trait level observed under the slot, to close it when the module goes.
-    fn track(&mut self, kind: &RequestKind<'_>, below: &[ResourceIndex]) {
-        let Some(prefix) = self.prefix.as_mut() else {
-            return;
+    /// Whether there is room to remember what is opened at `below`, or it is known already.
+    fn can_track(&mut self, below: &[ResourceIndex]) -> bool {
+        let Some(Ok(path)) = self.prefix.as_mut().map(|prefix| prefix.join(below)) else {
+            return false;
         };
-        let Ok(path) = prefix.join(below) else {
+        let mut tracked = self.closable[..self.closable_len].iter();
+        self.closable_len < CLOSABLE_MAX || tracked.any(|c| PathStore::as_slice(&c.path) == path)
+    }
+
+    /// Remember what `request` opens at `below`, to close it when the module goes, or forget what it closes.
+    fn track(&mut self, request: &Request<'_>, below: &[ResourceIndex], opens: bool) {
+        let Some(Ok(path)) = self.prefix.as_mut().map(|prefix| prefix.join(below)) else {
             return;
-        };
-        let opens = match kind {
-            RequestKind::StreamOpen { .. }
-            | RequestKind::StreamSideband {
-                sideband: StreamSideband::Open,
-            } => true,
-            RequestKind::StreamSideband {
-                sideband: StreamSideband::Close,
-            } => false,
-            // `entries: [], patch: false` stops observing the level; one that doesn't decode may start it
-            RequestKind::Observe { cfg } => !cfg
-                .read()
-                .is_ok_and(|cfg| cfg.entries.is_empty() && !cfg.patch),
-            _ => return,
         };
         let known = self.closable[..self.closable_len]
             .iter()
-            .position(|p| PathStore::as_slice(p) == path);
+            .position(|c| PathStore::as_slice(&c.path) == path);
         match (opens, known) {
-            (true, None) if self.closable_len < CLOSABLE_MAX => {
-                let slot = &mut self.closable[self.closable_len];
-                if fill(slot, path).is_ok() {
+            (true, None) => {
+                if let Some(slot) = self.closable.get_mut(self.closable_len)
+                    && fill(&mut slot.path, path).is_ok()
+                {
+                    let kind = request.kind.innermost();
+                    slot.is_level = matches!(kind, Ok(RequestKind::Observe { .. }));
+                    slot.opening = request.seq.0;
                     self.closable_len += 1;
                 }
             }
-            (false, Some(i)) => {
-                self.closable.swap(i, self.closable_len - 1);
-                self.closable_len -= 1;
-            }
-            _ => {}
+            // two requests opened it: an error for one of them doesn't close it
+            (true, Some(at)) => self.closable[at].opening = 0,
+            (false, Some(at)) => self.untrack(at),
+            (false, None) => {}
         }
     }
 
+    /// Forget what is open at the path of the event just rewritten: the module closed it.
     fn forget_closable(&mut self) {
         let Some(prefix) = self.prefix.as_ref() else {
             return;
@@ -878,14 +1017,30 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
         let path = prefix.joined();
         if let Some(i) = self.closable[..self.closable_len]
             .iter()
-            .position(|p| PathStore::as_slice(p) == path)
+            .position(|c| PathStore::as_slice(&c.path) == path)
         {
-            self.closable.swap(i, self.closable_len - 1);
-            self.closable_len -= 1;
+            self.untrack(i);
         }
     }
 
+    /// Forget `closable[at]`.
+    fn untrack(&mut self, at: usize) {
+        self.closable.swap(at, self.closable_len - 1);
+        self.closable_len -= 1;
+    }
+
+    /// What the request `seq` opened, until that request is answered: its place in `closable`.
+    fn opening(&self, seq: u32) -> Option<usize> {
+        self.closable[..self.closable_len]
+            .iter()
+            .position(|c| seq != 0 && c.opening == seq)
+    }
+
+    /// Take the request `seq`, which gets its answer now.
     fn take_in_flight(&mut self, seq: u32) -> Option<Route> {
+        if let Some(at) = self.opening(seq) {
+            self.closable[at].opening = 0;
+        }
         let i = self.in_flight[..self.in_flight_len]
             .iter()
             .position(|(s, _)| *s == seq)?;
@@ -952,9 +1107,10 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
     }
 
     /// The parent refused a message: a request it ended is answered `ResponseSerFailed`, unless that is what was
-    /// refused.
+    /// refused. The module is told of an event at its next turn.
     fn unsent(&mut self, reply: Option<Answering>) {
         self.counters.unsent = self.counters.unsent.saturating_add(1);
+        self.has_unsent |= reply.is_none();
         if let Some(answering) = reply.filter(|a| a.ends) {
             self.answer_refused(answering.seq, answering.route, Refusal::TooLong);
         }
@@ -1059,6 +1215,7 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
         } else {
             BufReader::new(bytes).read_uvlq32().ok()
         };
+        let is_error = is_error(bytes);
         let rewritten = match self.prefix.as_mut() {
             Some(prefix) => prefix.rewrite(bytes, &mut self.rewrite_buf).ok(),
             None => None,
@@ -1089,11 +1246,16 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
                 }
                 None
             }
-            seq if seq != 0 && last => self.take_in_flight(seq).map(|route| Answering {
-                route,
-                seq,
-                ends: true,
-            }),
+            seq if seq != 0 && last => {
+                if is_error && let Some(at) = self.opening(seq) {
+                    self.untrack(at);
+                }
+                self.take_in_flight(seq).map(|route| Answering {
+                    route,
+                    seq,
+                    ends: true,
+                })
+            }
             seq if seq != 0 => self.in_flight_route(seq).map(|route| Answering {
                 route,
                 seq,
@@ -1110,6 +1272,31 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
         }
         Some((len, reply))
     }
+}
+
+/// Whether a request opens a stream or observes a level (`true`), or ends that (`false`); `None` for any other.
+fn opens(kind: &RequestKind<'_>) -> Option<bool> {
+    match kind {
+        RequestKind::StreamOpen { .. }
+        | RequestKind::StreamSideband {
+            sideband: StreamSideband::Open,
+        } => Some(true),
+        RequestKind::StreamSideband {
+            sideband: StreamSideband::Close,
+        } => Some(false),
+        // `entries: [], patch: false` stops observing the level; one that doesn't decode may start it
+        RequestKind::Observe { cfg } => Some(
+            !cfg.read()
+                .is_ok_and(|cfg| cfg.entries.is_empty() && !cfg.patch),
+        ),
+        _ => None,
+    }
+}
+
+/// Whether `event` is an error, by the flag after its seq.
+fn is_error(event: &[u8]) -> bool {
+    let mut rd = BufReader::new(event);
+    rd.read_uvlq32().is_ok() && rd.read_bool() == Ok(false)
 }
 
 fn copy_into(message: &[u8], scratch: &mut [u8]) -> Result<usize, ShrinkWrapError> {

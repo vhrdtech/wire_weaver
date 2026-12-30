@@ -1,7 +1,7 @@
 //! Request kinds past the 16 a [RequestKind] has numbers for: [RequestKind::Extended] carries one.
 
 use wire_weaver::prelude::derive_shrink_wrap;
-#[cfg(any(feature = "mounts", feature = "std"))]
+#[cfg(feature = "std")]
 use wire_weaver::shrink_wrap;
 use wire_weaver::shrink_wrap::wire_hash::{WireHash, mix, named};
 
@@ -13,7 +13,7 @@ use crate::hold::HoldOp;
 #[cfg(feature = "std")]
 use crate::hold::HoldOpOwned;
 #[cfg(feature = "mounts")]
-use crate::mount::{ApiTag, MOUNT_LAYERS_MAX};
+use crate::mount::ApiTag;
 
 /// The wire discriminant of [RequestKind::Extended].
 pub(crate) const EXTENDED_DISCRIMINANT: u32 = 15;
@@ -76,30 +76,6 @@ impl<'i> RequestKind<'i> {
             Ok(ExtendedKind::Hold { op }) => Some(op),
             Ok(_) | Err(_) => None,
         }
-    }
-}
-
-#[cfg(feature = "mounts")]
-impl<'i> RequestKind<'i> {
-    /// What the request does in the innermost mount slot it goes into: the kind inside every
-    /// [ExtendedKind::InMount], the kind itself for any other. Who decides on a request by its kind looks at this
-    /// one. A [RequestKind::At] is not opened: it is around the wrappers.
-    ///
-    /// # Errors
-    ///
-    /// `NestingTooDeep` for more than [MOUNT_LAYERS_MAX] wrappers, any other when one doesn't decode.
-    pub fn innermost(&self) -> Result<RequestKind<'i>, shrink_wrap::Error> {
-        let mut kind = self.clone();
-        for _ in 0..=MOUNT_LAYERS_MAX {
-            let RequestKind::Extended { op } = &kind else {
-                return Ok(kind);
-            };
-            let ExtendedKind::InMount { kind: inner, .. } = op.read()? else {
-                return Ok(kind);
-            };
-            kind = inner.read()?;
-        }
-        Err(shrink_wrap::Error::NestingTooDeep)
     }
 }
 
@@ -175,6 +151,7 @@ mod tests {
 
     use super::*;
     use crate::hold::HoldOpOwned;
+    use crate::mount::MOUNT_LAYERS_MAX;
     use crate::timed;
 
     fn tag(first: u8) -> ApiTag {

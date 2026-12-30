@@ -96,8 +96,15 @@ pub trait MountBackend: ByPath {
         }
     }
 
+    /// What serves the requests now: a view asks its hook about that and lets nothing else serve the request
+    /// (SRV-129). By default the backend itself. One that passes requests on to another that can be replaced, as a
+    /// [MountCell] does, overrides this.
+    fn serving(&self) -> Serving {
+        Serving::Itself
+    }
+
     /// Does `op` at `path` when the API with the hash `built_for` is the one that serves it, else answers
-    /// [MountChanged] and does nothing (SRV-129).
+    /// [MountChanged] and does nothing (SRV-129). `None` is an API whose hash isn't known: one with a hash refuses it.
     ///
     /// By default it compares with [Self::api_hash], then calls [ByPath::request]. That is right for a backend that
     /// serves one API for as long as it lives. One whose API can change between the two steps overrides this, so
@@ -105,17 +112,49 @@ pub trait MountBackend: ByPath {
     fn request_for<'a>(
         &'a self,
         cx: &'a CallContext,
-        built_for: &'a ApiHashOwned,
+        built_for: Option<&'a ApiHashOwned>,
         path: &'a [u32],
         op: PathOp,
     ) -> BoxFuture<'a, Result<PathAnswer, Error>> {
         Box::pin(async move {
             let now = self.api_hash();
-            if now.as_ref() != Some(built_for) {
-                return Err(MountChanged::new(Some(built_for.clone()), now).into());
+            if now.as_ref() != built_for {
+                return Err(MountChanged::new(built_for.cloned(), now).into());
             }
             self.request(cx, path, op).await
         })
+    }
+}
+
+/// What serves the requests of a [MountBackend] at one moment ([MountBackend::serving]).
+#[derive(Clone)]
+pub enum Serving {
+    /// The backend asked.
+    Itself,
+    /// Nothing: the slot is empty.
+    Nothing,
+    /// The backend that is in the slot.
+    Other(Arc<dyn MountBackend>),
+}
+
+impl Serving {
+    /// Whether both are the same backend, or both nothing.
+    fn is_same(&self, other: &Serving) -> bool {
+        match (self, other) {
+            (Serving::Itself, Serving::Itself) | (Serving::Nothing, Serving::Nothing) => true,
+            (Serving::Other(a), Serving::Other(b)) => Arc::ptr_eq(a, b),
+            _ => false,
+        }
+    }
+}
+
+impl fmt::Debug for Serving {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Serving::Itself => f.write_str("Itself"),
+            Serving::Nothing => f.write_str("Nothing"),
+            Serving::Other(backend) => f.debug_tuple("Other").field(&backend.presence()).finish(),
+        }
     }
 }
 
@@ -138,15 +177,31 @@ impl<B: MountBackend + ?Sized> MountBackend for Arc<B> {
         (**self).api_hash()
     }
 
+    fn serving(&self) -> Serving {
+        (**self).serving()
+    }
+
     fn request_for<'a>(
         &'a self,
         cx: &'a CallContext,
-        built_for: &'a ApiHashOwned,
+        built_for: Option<&'a ApiHashOwned>,
         path: &'a [u32],
         op: PathOp,
     ) -> BoxFuture<'a, Result<PathAnswer, Error>> {
         (**self).request_for(cx, built_for, path, op)
     }
+}
+
+/// What the hook was asked about, the only thing that may serve the request.
+enum Judged {
+    /// The API with this hash.
+    Api(ApiHashOwned),
+    /// An API whose hash isn't known, or nothing: told from another by what served then, and whether it was up.
+    Unnamed { serving: Serving, was_up: bool },
+}
+
+fn is_up(presence: &MountPresenceOwned) -> bool {
+    matches!(presence, MountPresenceOwned::Up { .. })
 }
 
 /// One hook a view asks: the [Authorized](crate::authorize::Authorized) wrapper that handed it out.
@@ -320,17 +375,31 @@ impl<'a> SlotView<'a> {
         self.built_for.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    /// Sends `op` to the backend, which refuses it when it serves another API than `built_for`.
+    /// Sends `op` to the backend, which refuses it when anything else than what the hook `judged` serves it now.
     fn serve<'r>(
         &'r self,
         cx: &'r CallContext,
-        built_for: Option<&'r ApiHashOwned>,
+        judged: &'r Judged,
         path: &'r [u32],
         op: PathOp,
     ) -> BoxFuture<'r, Result<PathAnswer, Error>> {
-        match built_for {
-            Some(built_for) => self.backend.request_for(cx, built_for, path, op),
-            None => self.backend.request(cx, path, op),
+        let (serving, was_up) = match judged {
+            Judged::Api(hash) => return self.backend.request_for(cx, Some(hash), path, op),
+            Judged::Unnamed { serving, was_up } => (serving, *was_up),
+        };
+        // the backend compared is the one that serves, whatever the slot gets meanwhile
+        let backend = match serving {
+            Serving::Other(backend) => backend,
+            Serving::Itself | Serving::Nothing => &self.backend,
+        };
+        let came_up = !was_up && is_up(&backend.presence());
+        if came_up || !self.backend.serving().is_same(serving) {
+            let changed = MountChanged::new(None, self.backend.api_hash());
+            return Box::pin(core::future::ready(Err(changed.into())));
+        }
+        match serving {
+            Serving::Nothing => Box::pin(core::future::ready(Err(empty()))),
+            Serving::Itself | Serving::Other(_) => backend.request_for(cx, None, path, op),
         }
     }
 
@@ -405,9 +474,9 @@ impl<'a> SlotView<'a> {
     }
 
     /// The mounted API's model, with the effects its backend declares; `None` while nothing is mounted or its model
-    /// isn't known: introspection of the slot's `api`. The view's later requests are for this API (SRV-129). Nothing
-    /// mounted leaves them for the API they were for before; an API without a hash takes requests from any view that
-    /// asked for it.
+    /// isn't known: introspection of the slot's `api`. The view's later requests are for the API of the model it
+    /// answers (SRV-129). `None` leaves them for the API they were for before; an API without a hash takes requests
+    /// from any view that got its model.
     ///
     /// # Errors
     ///
@@ -416,8 +485,15 @@ impl<'a> SlotView<'a> {
         self.ask(cx, Access::Introspect, Below::Api).await?;
         // the hash first: a change between the two then refuses the new API's paths, and never lets old ones through
         let presence = self.backend.presence();
-        match self.backend.api_hash() {
+        let mounted = self.backend.api_hash();
+        let Some(api) = self.backend.api() else {
+            // the caller got no new paths: the ones it has are of the API before
+            return Ok(None);
+        };
+        match mounted {
             Some(mounted) => *self.built_for() = Some(mounted),
+            // the model is of a module that came after the question
+            None if self.backend.api_hash().is_some() => return Ok(None),
             // mounted without a hash: nothing tells this API from another
             None if matches!(&presence, MountPresenceOwned::Up { hash, .. } if hash.no_docs.hash.is_empty()) =>
             {
@@ -425,14 +501,16 @@ impl<'a> SlotView<'a> {
             }
             None => {}
         }
-        Ok(self.backend.api())
+        Ok(Some(api))
     }
 
     /// Does `op` at `path` in the mounted API. A hook sees the mounted API's items with their effects when its
     /// model is known, and no items otherwise. A sink's items are asked one by one, each as the write a server
     /// sees, after its open: a denied one is dropped, and the first denial is the answer once the sink closed.
     /// An observe is asked as observing the level, then as the read of each of its properties: one denial denies it.
-    /// A hook's answer holds for the API it was asked about: with another one mounted meanwhile, nothing runs.
+    /// A hook's answer holds for what was mounted when it was asked, also for an API without a hash and for an empty
+    /// slot: with another module mounted meanwhile, nothing runs. A device that tells no hash of its API can't be told
+    /// from the next one on the same connection.
     ///
     /// # Errors
     ///
@@ -446,18 +524,34 @@ impl<'a> SlotView<'a> {
     ) -> Result<PathAnswer, Error> {
         let built_for = self.built_for().clone();
         if self.gates.is_empty() {
-            return self.serve(cx, built_for.as_ref(), path, op).await;
+            return match &built_for {
+                Some(_) => {
+                    self.backend
+                        .request_for(cx, built_for.as_ref(), path, op)
+                        .await
+                }
+                None => self.backend.request(cx, path, op).await,
+            };
         }
-        // the hash first, as in `api`: the hook is asked about the API that serves, or nothing is served
-        let mounted = self.backend.api_hash();
+        // what serves, then its hash, then its model: the hook is asked about what serves, or nothing is served
+        let serving = self.backend.serving();
+        let backend = match &serving {
+            Serving::Other(backend) => backend,
+            Serving::Itself | Serving::Nothing => &self.backend,
+        };
+        let was_up = is_up(&backend.presence());
+        let mounted = backend.api_hash();
         if let (Some(built_for), Some(now)) = (&built_for, &mounted)
             && built_for != now
         {
             return Err(MountChanged::new(Some(built_for.clone()), mounted).into());
         }
-        let built_for = built_for.or(mounted);
-        let built_for = built_for.as_ref();
-        let api = self.backend.api();
+        let api = backend.api();
+        let judged = match built_for.or(mounted) {
+            Some(hash) => Judged::Api(hash),
+            None => Judged::Unnamed { serving, was_up },
+        };
+        let judged = &judged;
         let below = Below::Request(path, api.as_deref(), op.payload());
         let mut cx = self.ask(cx, op.access(), below).await?;
         if let PathOp::Observe(properties) = &op {
@@ -470,7 +564,7 @@ impl<'a> SlotView<'a> {
             }
         }
         let PathOp::Sink(items) = op else {
-            return self.serve(&cx, built_for, path, op).await;
+            return self.serve(&cx, judged, path, op).await;
         };
         let api = api.as_deref();
         let kind = sink_payload_kind(api, path);
@@ -481,7 +575,7 @@ impl<'a> SlotView<'a> {
             (item, allowed)
         };
         check_items(ask, items, |checked| {
-            self.serve(cx, built_for, path, PathOp::Sink(Box::pin(checked)))
+            self.serve(cx, judged, path, PathOp::Sink(Box::pin(checked)))
         })
         .await
     }
@@ -703,10 +797,21 @@ impl MountBackend for MountCell {
         self.backend()?.api_hash()
     }
 
+    fn serving(&self) -> Serving {
+        match self.backend() {
+            // a cell in the cell passes on in turn
+            Some(backend) => match backend.serving() {
+                Serving::Itself => Serving::Other(backend),
+                inner => inner,
+            },
+            None => Serving::Nothing,
+        }
+    }
+
     fn request_for<'a>(
         &'a self,
         cx: &'a CallContext,
-        built_for: &'a ApiHashOwned,
+        built_for: Option<&'a ApiHashOwned>,
         path: &'a [u32],
         op: PathOp,
     ) -> BoxFuture<'a, Result<PathAnswer, Error>> {

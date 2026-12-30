@@ -80,7 +80,7 @@ impl MountBackend for Commander {
     fn request_for<'a>(
         &'a self,
         cx: &'a CallContext,
-        built_for: &'a ApiHashOwned,
+        built_for: Option<&'a ApiHashOwned>,
         path: &'a [u32],
         op: PathOp,
     ) -> BoxFuture<'a, Result<PathAnswer, call::Error>> {
@@ -93,18 +93,18 @@ impl MountBackend for Commander {
 async fn request_for(
     cmd: &Commander,
     cx: &CallContext,
-    built_for: &ApiHashOwned,
+    built_for: Option<&ApiHashOwned>,
     path: &[u32],
     op: PathOp,
 ) -> Result<PathAnswer, call::Error> {
     let cmd = &cmd.fixed();
     let now = cmd.api_hash();
-    if now.as_ref() != Some(built_for) {
-        return Err(MountChanged::new(Some(built_for.clone()), now).into());
+    if now.as_ref() != built_for {
+        return Err(MountChanged::new(built_for.cloned(), now).into());
     }
     request(cmd, cx, path, op)
         .await
-        .map_err(|e| changed(e, Some(built_for)))
+        .map_err(|e| changed(e, built_for))
 }
 
 /// `error` as [MountChanged] when the device's slot refused the request for its API, else as it is.
@@ -193,7 +193,7 @@ impl MountBackend for MountView {
     fn request_for<'a>(
         &'a self,
         cx: &'a CallContext,
-        built_for: &'a ApiHashOwned,
+        built_for: Option<&'a ApiHashOwned>,
         path: &'a [u32],
         op: PathOp,
     ) -> BoxFuture<'a, Result<PathAnswer, call::Error>> {

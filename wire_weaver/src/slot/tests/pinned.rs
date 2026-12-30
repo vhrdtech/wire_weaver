@@ -3,11 +3,14 @@
 use std::borrow::ToOwned;
 
 use super::*;
+use crate::prelude::UNib32;
+use ww_self::ApiLevelOwned;
 use ww_version::{FullVersionOwned, VersionOwned};
 
 /// A module whose API is named by a number; keeps the requests that reached it.
 struct Module {
     hash: ApiHashPairOwned,
+    model: Option<Arc<ApiBundleOwned>>,
     served: Mutex<Vec<Vec<u32>>>,
 }
 
@@ -17,13 +20,23 @@ impl Module {
     }
 
     fn with_hash(hash: Vec<u8>) -> Arc<Self> {
-        Arc::new(Module {
+        Arc::new(Self::build(hash, Some(Arc::new(model()))))
+    }
+
+    /// A module that doesn't tell its model.
+    fn without_model(api: u8) -> Arc<Self> {
+        Arc::new(Self::build(vec![api; 8], None))
+    }
+
+    fn build(hash: Vec<u8>, model: Option<Arc<ApiBundleOwned>>) -> Self {
+        Module {
             hash: ApiHashPairOwned {
                 no_docs: ApiHashOwned { hash },
                 with_docs: ApiHashOwned { hash: vec![] },
             },
+            model,
             served: Mutex::default(),
-        })
+        }
     }
 
     fn served(&self) -> usize {
@@ -31,9 +44,36 @@ impl Module {
     }
 }
 
+/// The model of an API without items.
+fn model() -> ApiBundleOwned {
+    ApiBundleOwned {
+        magic: ww_self::MAGIC,
+        ww_self_version: ww_self::VERSION,
+        root: ApiLevelOwned {
+            docs: vec![],
+            crate_idx: UNib32(0),
+            trait_name: "Module".to_owned(),
+            items: vec![],
+            compact_id: None,
+            meta: None,
+        },
+        types: vec![],
+        traits: vec![],
+        ext_crates: vec![],
+        root_omitted: None,
+        wire: None,
+        ext_wire: None,
+        settings: None,
+        moved_types: None,
+        detail: None,
+        short_name: None,
+        bus: None,
+    }
+}
+
 impl ByPath for Module {
     fn api(&self) -> Option<Arc<ApiBundleOwned>> {
-        None
+        self.model.clone()
     }
 
     fn request<'a>(
@@ -148,7 +188,8 @@ fn an_empty_slot_keeps_what_the_view_is_for() {
     let empty = write(&view).expect_err("nothing is mounted");
     assert_eq!(empty.kind(), ErrorKind::Unavailable);
     assert_eq!(MountChanged::of(&empty), None);
-    run(view.api(&CallContext::local())).expect("nobody denies it");
+    let api = run(view.api(&CallContext::local())).expect("nobody denies it");
+    assert!(api.is_none());
     cell.mount(new.clone());
     refused(write(&view));
     assert_eq!(new.served(), 0);
@@ -228,4 +269,111 @@ fn an_api_mounted_while_the_hook_decides_serves_nothing() {
         refused(run(view.request(&CallContext::local(), &[0], op)));
         assert_eq!((old.served(), new.served()), (0, 0));
     }
+}
+
+/// `api` that hands out no model gives the caller no paths: the ones it keeps are still of the API before.
+#[test]
+fn a_module_without_a_model_leaves_the_view_as_it_was() {
+    let new = Module::without_model(2);
+    let (cell, view) = learned(&Module::new(1));
+    cell.mount(new.clone());
+    let api = run(view.api(&CallContext::local())).expect("nobody denies it");
+    assert!(api.is_none());
+    let changed = refused(write(&view));
+    assert_eq!(changed.now, Some(new.hash.no_docs.clone()));
+    assert_eq!(new.served(), 0);
+}
+
+/// A slot whose module comes while it is asked for its model: no hash before, a model and a hash after.
+struct Arrives {
+    module: Arc<Module>,
+    is_there: Mutex<bool>,
+}
+
+impl ByPath for Arrives {
+    fn api(&self) -> Option<Arc<ApiBundleOwned>> {
+        *self.is_there.lock().expect("not poisoned") = true;
+        self.module.api()
+    }
+
+    fn request<'a>(
+        &'a self,
+        cx: &'a CallContext,
+        path: &'a [u32],
+        op: PathOp,
+    ) -> BoxFuture<'a, Result<PathAnswer, Error>> {
+        self.module.request(cx, path, op)
+    }
+}
+
+impl MountBackend for Arrives {
+    fn presence(&self) -> MountPresenceOwned {
+        match *self.is_there.lock().expect("not poisoned") {
+            true => self.module.presence(),
+            false => MountPresenceOwned::Absent,
+        }
+    }
+
+    fn presence_changes(&self) -> ItemStream<MountPresenceOwned> {
+        self.module.presence_changes()
+    }
+}
+
+/// The view never hands out a model without knowing which API it is of.
+#[test]
+fn a_model_that_came_after_the_question_is_not_handed_out() {
+    let slot = Arc::new(Arrives {
+        module: Module::new(1),
+        is_there: Mutex::new(false),
+    });
+    let view = SlotView::new(slot);
+    let ask = || run(view.api(&CallContext::local())).expect("nobody denies it");
+    assert!(ask().is_none(), "nothing was mounted when it was asked");
+    assert!(ask().is_some());
+    assert_eq!(*view.built_for(), Some(ApiHashOwned { hash: vec![1; 8] }));
+}
+
+/// What the hook allowed was for an empty slot, or for an API that no hash tells from another: a module mounted while
+/// it decides serves nothing of it, with a hash or without.
+#[test]
+fn a_module_mounted_while_the_hook_decides_serves_nothing_of_an_unnamed_api() {
+    let unnamed = || Module::with_hash(Vec::new());
+    for op in 0..every_op().len() {
+        for old in [None, Some(unnamed())] {
+            for new in [Module::new(2), unnamed()] {
+                let cell = Arc::new(MountCell::new());
+                if let Some(old) = &old {
+                    cell.mount(old.clone());
+                }
+                let hook = from_fn(|_: &CallContext, _: &Resource<'_>| {
+                    cell.mount(new.clone());
+                    Ok::<(), Denied>(())
+                });
+                let view = SlotView::new(cell.clone()).__gated(&hook, Vec::new());
+                let op = every_op().swap_remove(op);
+                let changed = refused(run(view.request(&CallContext::local(), &[0], op)));
+                assert_eq!(changed, MountChanged::new(None, new.api_hash()));
+                let served_before = old.as_ref().map_or(0, |old| old.served());
+                assert_eq!((served_before, new.served()), (0, 0));
+            }
+        }
+    }
+}
+
+/// Behind a hook a slot that nothing changes answers as before: an API without a hash serves, an empty slot is empty.
+#[test]
+fn an_unnamed_api_serves_behind_a_hook() {
+    let hook = from_fn(|_: &CallContext, _: &Resource<'_>| Ok::<(), Denied>(()));
+    let unnamed = Module::with_hash(Vec::new());
+    let inner = Arc::new(MountCell::new());
+    let cell = Arc::new(MountCell::new());
+    // a cell in the cell passes requests on in turn
+    cell.mount(inner.clone());
+    let view = SlotView::new(cell).__gated(&hook, Vec::new());
+    let empty = write(&view).expect_err("nothing is mounted");
+    assert_eq!(empty.kind(), ErrorKind::Unavailable);
+    assert_eq!(MountChanged::of(&empty), None);
+    inner.mount(unnamed.clone());
+    write(&view).expect("the module it asked the hook about");
+    assert_eq!(unnamed.served(), 1);
 }

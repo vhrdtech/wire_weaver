@@ -1,0 +1,35 @@
+[package]
+name = "ww_sketch"
+version.workspace = true
+authors.workspace = true
+description = "Prototypes in a few lines: cells, methods and plots of a sketch, served beside its blocking loop"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[features]
+default = []
+# build against std instead of no_std: a simulator, tests
+std = ["critical-section/std", "exact_units/std", "ww_registry/std"]
+# defmt formatting for the setup errors
+defmt = ["ww_device/defmt", "ww_registry/defmt"]
+# for a core without compare-and-swap (Cortex-M0+): the statics take the critical section instead
+no-cas = ["dep:portable-atomic", "portable-atomic/critical-section"]
+
+[dependencies]
+critical-section.workspace = true
+# the units a sketch names, `units`
+exact_units = { workspace = true, features = ["dimensionless", "electrical", "mechanical", "shrink_wrap", "time"] }
+portable-atomic = { workspace = true, optional = true }
+static_cell.workspace = true
+ww_device.workspace = true
+ww_registry.workspace = true
+
+[dev-dependencies]
+# the lock of the tests and the examples in the docs
+critical-section = { workspace = true, features = ["std"] }
+
+[lints]
+workspace = true

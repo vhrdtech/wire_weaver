@@ -11,18 +11,21 @@ description = "Tests of ww_registry: an API built at start, served as the whole 
 [dependencies]
 
 [dev-dependencies]
+exact_units = { workspace = true, features = ["electrical", "shrink_wrap", "std", "thermal"] }
+futures-util.workspace = true
 mount_model_api.workspace = true
 tests_common.workspace = true
-tracing-subscriber.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "rt-multi-thread", "sync"] }
+tracing-subscriber.workspace = true
 wire_weaver.workspace = true
 wire_weaver_client = { workspace = true, features = ["in_process"] }
 ww_client_server.workspace = true
 ww_device.workspace = true
+ww_link.workspace = true
 ww_quantity.workspace = true
-ww_self = { workspace = true, features = ["std"] }
-exact_units = { workspace = true, features = ["electrical", "shrink_wrap", "std", "thermal"] }
 ww_registry = { workspace = true, features = ["std"] }
+ww_self = { workspace = true, features = ["std"] }
+ww_sketch = { workspace = true, features = ["std"] }
 
 [lints]
 workspace = true

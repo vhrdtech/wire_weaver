@@ -12,7 +12,14 @@ homepage.workspace = true
 [features]
 default = []
 # build against std instead of no_std: a simulator, tests
-std = ["critical-section/std", "exact_units/std", "shrink_wrap/std", "wire_weaver/std", "ww_numeric/std", "ww_self/std"]
+std = [
+    "critical-section/std",
+    "exact_units/std",
+    "shrink_wrap/std",
+    "wire_weaver/std",
+    "ww_numeric/std",
+    "ww_self/std",
+]
 # defmt formatting for the setup errors
 defmt = ["dep:defmt", "ww_device/defmt"]
 

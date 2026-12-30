@@ -323,6 +323,7 @@ ww_quantity = { layer = "runtime" }
 ww_registry = { layer = "runtime", no_std = true, unsafe = true }
 ww_hub_api = { layer = "runtime", no_std = true }
 ww_link = { layer = "runtime", no_std = true }
+ww_sketch = { layer = "runtime", no_std = true }
 ww_local_socket = { layer = "runtime", unsafe = true }
 ww_plugin = { layer = "runtime" }
 ww_settings = { layer = "runtime", no_std = true, unsafe = true }

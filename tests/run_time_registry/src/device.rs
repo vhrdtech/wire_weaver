@@ -42,8 +42,8 @@ impl TestProcessEventsAsync for Served {
 
 /// A device and its client.
 pub struct Bench {
-    /// It runs until this is dropped.
-    _device: TestDevice,
+    /// It runs until this is dropped; `None` for one that runs by itself.
+    _device: Option<TestDevice>,
     client: DynClient,
     root: DynResource,
 }
@@ -68,9 +68,18 @@ impl Bench {
         let wire = wire.expect("a registry has a wire version");
         let path = format!("run_time_registry/{name}");
         let device = tests_common::start_device_async(&path, Served(app), version, wire, api);
+        let path = device.path().to_owned();
+        Bench {
+            _device: Some(device),
+            ..Bench::connect(&path).await
+        }
+    }
+
+    /// Connect to the device at `path`, knowing nothing of its API.
+    pub async fn connect(path: &str) -> Bench {
         let client = DynClient::from_config(
             ClientConfig::new()
-                .in_process_path(device.path())
+                .in_process_path(path.to_owned())
                 .resolver(no_cache()),
         )
         .connect()
@@ -82,7 +91,7 @@ impl Bench {
             .expect("the device sent its model");
         let root = DynResource::root(bundle.api_bundle.clone());
         Bench {
-            _device: device,
+            _device: None,
             client,
             root,
         }

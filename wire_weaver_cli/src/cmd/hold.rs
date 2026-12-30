@@ -1,18 +1,16 @@
 //! `ww hold DEVICE LEVEL -- CMD`: runs a program under a hold on a trait level (SRV-118), so that the device goes to
 //! its safe state when the program fails or dies.
 
-use crate::cmd::lifecycle::{connect, device_and_level};
+use crate::cmd::guard::{self, Guard, Order, guard_while};
 use crate::registry::{BoxFuture, CommandDef, Connection, GlobalFlags, Ran, Run};
 use crate::util::display_path;
-use anyhow::{Context, Result, anyhow};
+use anyhow::{Context, Result};
 use clap::{Args, FromArgMatches, ValueHint};
 use clap_complete::ArgValueCandidates;
-use console::style;
 use std::future::Future;
 use std::path::Path;
-use tokio::time::MissedTickBehavior;
-use wire_weaver_client::ww_client_server::hold::{HoldEnd, Millis};
-use wire_weaver_client::{DynResource, Error, Hold};
+use wire_weaver_client::ww_client_server::hold::Millis;
+use wire_weaver_client::{DynResource, Hold};
 
 #[derive(Args)]
 pub(crate) struct HoldArgs {
@@ -40,37 +38,7 @@ pub async fn hold_while(
     program: impl Future<Output = Result<i32>>,
     note: &mut dyn FnMut(&str),
 ) -> Result<i32> {
-    let mut every = tokio::time::interval(hold.feed_every());
-    every.set_missed_tick_behavior(MissedTickBehavior::Delay);
-    let mut program = std::pin::pin!(program);
-    let mut open = true;
-    let code = loop {
-        tokio::select! {
-            biased;
-            code = &mut program => break code,
-            // waits no longer than until the next one is due, so that after two lost signs the third is in time
-            _ = every.tick(), if open => match hold.alive().await {
-                Ok(()) => {}
-                Err(e @ Error::HoldLost(_)) => {
-                    open = false;
-                    note(&format!("{e}: the program runs on without protection"));
-                }
-                Err(e) => note(&format!("a sign of life failed: {e}")),
-            },
-        }
-    };
-    if open {
-        let how = match &code {
-            Ok(0) => HoldEnd::Closed,
-            _ => HoldEnd::Lost,
-        };
-        if let Err(e) = hold.end(how).send().await {
-            note(&format!(
-                "ending the hold failed, the device ends it by itself: {e}"
-            ));
-        }
-    }
-    code
+    guard_while(Guard::Held(hold), program, note).await
 }
 
 /// Takes the hold of `level` as `who`, asking for `time` when given.
@@ -95,7 +63,7 @@ pub async fn take(
 }
 
 /// The name the hold is taken by: the program's, without its directory.
-fn holder(program: &str) -> &str {
+pub(crate) fn holder(program: &str) -> &str {
     Path::new(program)
         .file_name()
         .and_then(|name| name.to_str())
@@ -105,7 +73,7 @@ fn holder(program: &str) -> &str {
 /// Runs `command` with this terminal and waits for it. Ctrl+C reaches it from the terminal (its process group, its
 /// console); this program only keeps running meanwhile, to end the hold after. SIGTERM and SIGHUP sent to this
 /// program are passed on to it, so that it doesn't run on without its hold.
-async fn run_program(command: &[String]) -> Result<i32> {
+pub(crate) async fn run_program(command: &[String]) -> Result<i32> {
     let (program, args) = command.split_first().context("no command to run")?;
     // before the program starts: none of them may end this one and leave it behind
     #[cfg(unix)]
@@ -176,6 +144,8 @@ fn command() -> clap::Command {
              `ww` takes the hold, gives the signs of life while the program runs and ends the hold when it exits: \
              closed with exit code 0, lost otherwise. It exits with the program's exit code. When `ww` itself dies, \
              the device acts after the hold time.\n\n\
+             `ww arm` does the same, also on a device whose levels are armed through the trait Arming, which takes no \
+             holds.\n\n\
              Examples:\n\n  ww hold 0B135A01 motor -- ./sweep.sh\n\n  \
              ww hold 0B135A01 supply[0] --time 200 -- python3 measure.py",
         )
@@ -184,37 +154,13 @@ fn command() -> clap::Command {
 fn run(run: Run<'_>) -> BoxFuture<'_, Result<Ran>> {
     Box::pin(async move {
         let args = HoldArgs::from_arg_matches(&run.matches)?;
-        let (device, path) = device_and_level(&args.target)?;
-        let device = connect(&run, device).await?;
-        let bundle = device
-            .device_introspect()
-            .ok_or_else(|| anyhow!("the device sent no introspection data: `ww hold` needs it"))?
-            .api_bundle
-            .clone();
-        let walked = DynResource::root(bundle)
-            .walk_mounted(device.cmd(), path)
-            .await
-            .with_context(|| format!("'{}'", display_path(path)))?;
-        let cmd = walked.cmd(device.cmd()).clone();
-        let program = args.command.first().map(String::as_str).unwrap_or_default();
-        let hold = take(&walked.resource, &cmd, holder(program), args.time).await?;
-        let prefix = style("ww hold").bold();
-        eprintln!(
-            "{prefix} holds {} ({} ms)",
-            display_path(path),
-            hold.time().get()
-        );
-        let code = hold_while(hold, run_program(&args.command), &mut |line| {
-            eprintln!("{prefix}: {} {line}", style("warning:").yellow());
-        })
-        .await;
-        let disconnected = device.disconnect().asynch().await;
-        let code = code?;
-        disconnected?;
-        if code != 0 {
-            std::process::exit(code);
-        }
-        Ok(Ran::DONE)
+        let order = Order {
+            command: "hold",
+            target: &args.target,
+            time: args.time,
+            program: &args.command,
+        };
+        guard::run(&run, order).await
     })
 }
 

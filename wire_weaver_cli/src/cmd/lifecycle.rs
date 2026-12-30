@@ -195,7 +195,7 @@ impl Node {
     }
 }
 
-fn level_decl(resource: &DynResource) -> Option<LifecycleDeclOwned> {
+pub(crate) fn level_decl(resource: &DynResource) -> Option<LifecycleDeclOwned> {
     let bundle = resource.bundle();
     match resource.item() {
         Some(item) => item.lifecycle(bundle).cloned(),

@@ -7,6 +7,7 @@ pub mod call;
 pub mod config;
 pub(crate) mod elf;
 pub(crate) mod explain;
+pub mod guard;
 pub mod hold;
 pub(crate) mod hub;
 pub mod hub_holds;

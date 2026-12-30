@@ -5,6 +5,7 @@ use wire_weaver::DisconnectReason;
 use wire_weaver::shrink_wrap::tail_bytes::{TailBytes, TailBytesOwned};
 use wire_weaver::shrink_wrap::{RefVec, SerializeShrinkWrap, UVlq32};
 use wire_weaver_client::in_process::{DeviceRx, DeviceTx, TokioClock, device};
+use wire_weaver_client::internal::ForwardSink;
 use wire_weaver_client::ww_client_server::{Event, EventKind};
 use ww_client_server::resource_path;
 use ww_device::link::{Received, Transmit};
@@ -12,6 +13,7 @@ use ww_device::ww_link::{ApiHashPair, ImageFacts};
 use ww_device::{Clock, DeviceLink, LinkConfig, MessageRx, MessageTx};
 
 use super::*;
+use crate::forwards;
 use crate::tests::{config, runtime_dir};
 use crate::tunnel::{KEPT_BYTES_MAX, QUEUE_DATA_BYTES, cost};
 
@@ -54,7 +56,13 @@ pub(super) fn two_clients() -> (State, [Arc<TunnelQueue>; 2]) {
     let queues = [TunnelQueue::new(), TunnelQueue::new()];
     for (id, queue) in (1..).zip(&queues) {
         let queue = queue.clone();
-        state.on_message(ToDevice::Join { id, queue }).unwrap();
+        state
+            .on_message(ToDevice::Join {
+                id,
+                queue,
+                joined: oneshot::channel().0,
+            })
+            .unwrap();
     }
     (state, queues)
 }
@@ -268,6 +276,15 @@ impl Bench {
         let slot = self.bound.hub.device_slot(&self.device.device.key);
         assert!(slot.lock().await.is_none(), "the next tunnel opens it anew");
     }
+}
+
+/// Its first request may be refused at once, and the refusal needs the tunnel.
+#[tokio::test]
+async fn a_client_is_told_of_a_tunnel_that_gets_answers() {
+    let (bench, _flood) = Bench::new("bounds_joined").await;
+    let state = bench.device.device.state.lock().await;
+    let joined: Vec<u32> = state.tunnels.keys().copied().collect();
+    assert_eq!(joined, IDS);
 }
 
 /// The hub waits for something else meanwhile, as when the device takes no request.

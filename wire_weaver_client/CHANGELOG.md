@@ -90,6 +90,11 @@
 
 ### Fixes
 
+- `disarm` and `Hold::end` of a lost level send nothing and fail with the loss (SRV-122).
+- `alive` counts answers slower than a quarter of the time; after a known loss it ends the level (SRV-122).
+- Programs connected with `connect_blocking()` through the ww hub take the claim with a hold or an arming (SRV-122).
+- Recordings show no arming id in a call that names a trait around `Arming` by its global id (SRV-122).
+- A recording leaves out the arguments of calls to unknown mounts once a connection names over 4096 (SRV-122).
 - Introspection downloads that overlap each get a whole answer; the later one could fail or find none (CLT-84).
 - A `MountView` keeps the newest API after quick reloads: `learn()` and its follower take turns (CLT-84).
 - A host on CAN loses no message whose count came round after frames to other nodes (TR-57).
@@ -159,13 +164,22 @@
 
 ### Features
 
-- Recordings leave out the token of a hold inside a mount slot too; a capture titles such requests `InMount` (SRV-129).
+- Recordings leave out hold tokens and arming ids inside a mount slot too; a capture titles such requests `InMount` (SRV-129).
+- `DynResource::arming` and `prepare_arm`: arm a level of an API known only at run time (SRV-122).
+- `DynResource::can_arm`: whether programs arm a level, also where its API only names the trait (SRV-122).
+- `PreparedArm::promise`: arm a level from an immediate mode UI (SRV-122).
+- `declared_safe`: a level's declared safe values, as the bytes the device writes, or why they are not known (SRV-122).
+- Programs connected with `connect_blocking()` or arming a mounted API tell the ww hub too (SRV-122).
+- `arm`, `ping` and `disarm` at a shared time or in a multi request are refused before they are sent (SRV-122).
+- Recorded, traced and logged messages have zeros in place of an arming id; raw frames keep it (SRV-122).
+- `Commander::note_arming`: name a level whose arming calls others send through this connection (SRV-122).
 - `in_process::rtt_device` connects a test's simulated RTT rings through the real RTT transport (SRV-125).
 - `expr::parse_value` takes a `Point` as `"25 °C"`, and `to_expr` prints it as `q!("25 °C")` (CLT-134).
 - `DynResource::mount_slot` and `mounted_root` are public, for a program that keeps its `MountView`; `MountPresenceOwned` is re-exported (TOOL-49).
 - `Commander::prepare_arm`, `PreparedArm`, `Armed`: arm a level through the trait `Arming`, with pings, claim and `disarm` (SRV-122).
 - `ww_arming` is exported: the types a program disarms with and reads (SRV-122).
 - Programs behind the ww hub tell it which levels they arm; an older hub gives one warning (SRV-122).
+- A ping that another program's claim keeps out at the ww hub is no error while the level is armed (SRV-122).
 - `Error::ArmingLost`: what later calls and writes to a lost level fail with, until the program arms it again (SRV-122).
 - `HoldLost` is `LevelLost<HoldLoss>`, a type it shares with `ArmingLost`; nothing changes in its use (SRV-122).
 - `PreparedHold::take` gives a `Hold`: fed by the client on request, kept over a reconnect, lost when dropped (SRV-118).

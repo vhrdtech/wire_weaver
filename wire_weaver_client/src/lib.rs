@@ -56,6 +56,7 @@ pub use byte_stream::{ByteStream, StreamOpener};
 pub use client::arming::{Armed, ArmingLoss, ArmingLost, PreparedArm, PreparedDisarm};
 pub use client::attachment::Attachment;
 pub use client::batch::{Batch, BatchItem, ItemTime, Unpack, unpack_timed, unpack_untimed};
+pub use client::declared::{DeclaredSafe, NotKnown, SafeValue, declared_safe};
 pub use client::dyn_client::DynClient;
 pub use client::dyn_observe::{DynConfig, DynObserved, DynObserver, DynSamples};
 pub use client::dyn_positioned::{DynPositionedStream, DynStreamOpen, seconds};

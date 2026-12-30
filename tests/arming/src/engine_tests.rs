@@ -656,6 +656,53 @@ fn the_last_end_says_when_the_outputs_are_safe() {
     assert_ne!(device.arms.changes(), changes);
 }
 
+/// [Arms::changes], [Arms::armed_changes] and [Arms::end_changes] of `device`.
+fn counters(device: &Device) -> (u32, u32, u32) {
+    let arms = device.arms;
+    (arms.changes(), arms.armed_changes(), arms.end_changes())
+}
+
+/// A property over the armed levels isn't sent again when safe values are written.
+#[test]
+fn armed_changes_counts_what_is_armed() {
+    let mut device = Device::connected();
+    let start = counters(&device);
+    device.arm(HOST_A, MOTOR, A, "bench");
+    let armed = counters(&device);
+    assert_ne!(armed.1, start.1);
+    device.ping(HOST_A, MOTOR, A).done().unwrap();
+    assert_eq!(counters(&device), armed, "a ping changes nothing");
+    device.arm(HOST_A, MOTOR, A, "other terms");
+    let again = counters(&device);
+    assert_ne!(again.1, armed.1);
+    device.disarm(HOST_A, MOTOR, A, End::Lost).done().unwrap();
+    let ended = counters(&device);
+    assert_ne!(ended.1, again.1);
+    device.advance(800);
+    let safe = counters(&device);
+    assert_eq!(safe.1, ended.1, "the safe values are no change of it");
+    let sums = [start.0, armed.0, again.0, ended.0, safe.0];
+    assert!(sums.is_sorted_by(|a, b| a < b), "each event is a change");
+}
+
+/// A property over the last end isn't sent again when a level is only armed.
+#[test]
+fn end_changes_counts_what_ended() {
+    let mut device = Device::connected();
+    let start = counters(&device);
+    device.arm(HOST_A, MOTOR, A, "bench");
+    device.arm(HOST_A, MOTOR, A, "other terms");
+    assert_eq!(counters(&device).2, start.2, "no arming ended");
+    device.disarm(HOST_A, MOTOR, A, End::Lost).done().unwrap();
+    let ended = counters(&device);
+    assert_ne!(ended.2, start.2);
+    device.advance(800);
+    let safe = counters(&device);
+    assert_ne!(safe.2, ended.2, "its safe values are written");
+    device.arm(HOST_A, MOTOR, A, "bench");
+    assert_eq!(counters(&device).2, safe.2, "the last end is the same one");
+}
+
 #[test]
 fn a_call_that_does_not_decode_is_refused() {
     let mut device = Device::connected();

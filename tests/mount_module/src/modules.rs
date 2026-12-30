@@ -2,6 +2,7 @@
 
 use std::sync::{Arc, Mutex};
 
+use crate::rig::RigModule;
 use wire_weaver::prelude::*;
 use wire_weaver::ww_api::mount::{MountName, MountPresence};
 use wire_weaver::ww_api::ww_error::CommonErrorOwned;
@@ -355,6 +356,7 @@ pub enum Loaded {
     Broken(Broken),
     Model(Box<ModelModule<SettingsTable>>),
     Registry(Box<ww_registry::FrozenModule>),
+    Rig(RigModule),
 }
 
 impl Module for Loaded {
@@ -365,6 +367,7 @@ impl Module for Loaded {
             Loaded::Broken(m) => m.model(),
             Loaded::Model(m) => m.model(),
             Loaded::Registry(m) => Module::model(&**m),
+            Loaded::Rig(m) => m.model(),
         }
     }
 
@@ -380,6 +383,7 @@ impl Module for Loaded {
             Loaded::Broken(m) => m.process(request, events, reply),
             Loaded::Model(m) => m.process(request, events, reply),
             Loaded::Registry(m) => m.process(request, events, reply),
+            Loaded::Rig(m) => m.process(request, events, reply),
         }
     }
 
@@ -390,6 +394,7 @@ impl Module for Loaded {
             Loaded::Broken(m) => m.poll(events),
             Loaded::Model(m) => m.poll(events),
             Loaded::Registry(m) => m.poll(events),
+            Loaded::Rig(m) => m.poll(events),
         }
     }
 
@@ -400,6 +405,7 @@ impl Module for Loaded {
             Loaded::Broken(m) => m.unsent(),
             Loaded::Model(m) => m.unsent(),
             Loaded::Registry(m) => m.unsent(),
+            Loaded::Rig(m) => m.unsent(),
         }
     }
 }

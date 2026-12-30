@@ -6,8 +6,9 @@ use crate::PreparedCommit;
 use crate::PreparedDisconnect;
 use crate::PreparedHold;
 use crate::Stream;
+use crate::client::arming::is_arming;
 #[cfg(feature = "hub")]
-use crate::client::arming::tell::TellTarget;
+use crate::client::arming::tell::{HubLink, TellTarget};
 #[cfg(feature = "hub")]
 use crate::client::hold::claim::ClaimTarget;
 use crate::client::hold::kept::Asking;
@@ -117,6 +118,10 @@ pub struct Commander {
     /// The configuration and the stopped event loop's command channel, for [Commander::reconnect]; None for a
     /// Commander made by hand or connected with `connect_blocking`.
     reconnect: Option<Arc<Reconnect>>,
+    /// The way to the ww hub, for what it has to know of an armed level (SRV-122); `None` where no hub is on the way,
+    /// and for a Commander made by hand.
+    #[cfg(feature = "hub")]
+    hub_link: Option<HubLink>,
     /// Shared by all clones: the one that drops last disconnects, see the `Drop` impl, unless this is true: the event
     /// loop was stopped by [Commander::disconnect] (`asynch` or `blocking`) and has not run again since.
     clones: Arc<AtomicBool>,
@@ -237,6 +242,8 @@ pub(crate) struct WeakCommander {
     /// Introspection downloads take turns, those of the mount views too
     downloads: Downloads,
     mounted_observes: MountedObserves,
+    #[cfg(feature = "hub")]
+    hub_link: Option<HubLink>,
     #[cfg(feature = "clock_sync")]
     clock_sync: Option<Weak<crate::clock_sync::auto::Shared>>,
 }
@@ -273,6 +280,8 @@ impl WeakCommander {
             mounted_observes: self.mounted_observes.clone(),
             // the keeper holds the Reconnect itself
             reconnect: None,
+            #[cfg(feature = "hub")]
+            hub_link: self.hub_link.clone(),
             #[cfg(feature = "clock_sync")]
             clock_sync: match &self.clock_sync {
                 Some(weak) => Some(weak.upgrade()?),
@@ -431,6 +440,8 @@ impl Commander {
             downloads: Downloads::default(),
             mounted_observes: MountedObserves::default(),
             reconnect: None,
+            #[cfg(feature = "hub")]
+            hub_link: None,
             clones: Arc::new(AtomicBool::new(false)),
             loop_thread: current_thread_runtime(),
             #[cfg(feature = "clock_sync")]
@@ -522,6 +533,7 @@ impl Commander {
             (Ok(path_kind), Ok(args)) => (Ok(()), path_kind, args),
             (Err(e), _) | (_, Err(e)) => (Err(e), PathKindOwned::Absolute { path: vec![] }, vec![]),
         };
+        self.note_arming_call(&path_kind);
         PreparedCall {
             postpone_err,
             transport_cmd_tx: self.transport(),
@@ -638,6 +650,34 @@ impl Commander {
         PreparedArm { asking, mount }
     }
 
+    /// The trait `ww_arming::Arming` is mounted at `mount`, a path of the device's own API (SRV-122): its calls there have
+    /// a secret in front, which recordings and logs of this connection leave out from now on. For a program that passes on
+    /// the requests of others, like the ww hub; what this one arms or calls by itself is known.
+    pub fn note_arming(&self, mount: &[UNib32]) {
+        let mount = mount.iter().map(|id| ResourceIndex::new(*id)).collect();
+        self.holds.note_arming(mount);
+    }
+
+    /// Learns the mount from a call of the trait `Arming` that goes past [Self::prepare_arm].
+    fn note_arming_call(&self, path_kind: &PathKindOwned) {
+        let Some((_, mount)) = path_kind_path(path_kind).and_then(<[_]>::split_last) else {
+            return;
+        };
+        if self.holds.arming_paths().has(mount) {
+            return;
+        }
+        let mount = mount.to_vec();
+        let mount_kind = PathKindOwned::Absolute {
+            path: mount.clone(),
+        };
+        let is_arming = self.on_the_way(&mount_kind, |api, chain| {
+            chain.last().is_some_and(|(item, _)| is_arming(api, item))
+        });
+        if is_arming == Some(true) {
+            self.holds.note_arming(mount);
+        }
+    }
+
     /// The level at `path` for the program named `who`, with the author's terms.
     fn asking(&self, path: PathKind<'_>, who: &str) -> Asking {
         let path_kind = self.resolve_path(path);
@@ -706,15 +746,18 @@ impl Commander {
     }
 
     /// The claim to take with a hold on the level at `path_kind`: where the level has `#[claim]`, for a connection that
-    /// may go through the ww hub.
+    /// may go through the ww hub. None for a view of a mounted API.
     #[cfg(feature = "hub")]
     fn claim_target(&self, path_kind: &PathKindOwned) -> Option<ClaimTarget> {
-        self.reconnect.as_ref()?;
+        if !self.prefix.is_empty() {
+            return None;
+        }
+        let link = self.hub_link.clone()?;
         let PathKindOwned::Absolute { path } = path_kind else {
             return None;
         };
         self.on_the_way(path_kind, |api, chain| chain.last()?.0.claim_mode(api))??;
-        Some(ClaimTarget::new(self.retry_handle(), path))
+        Some(ClaimTarget::new(link, path))
     }
 
     /// What to tell the ww hub of a level this program arms, for a connection that may go through one.
@@ -725,10 +768,9 @@ impl Commander {
         mount: UNib32,
         who: &str,
     ) -> Option<TellTarget> {
-        self.reconnect.as_ref()?;
+        let link = self.hub_link.clone()?;
         let level = path_kind_path(path_kind.as_ref().ok()?)?;
-        let who = who.to_owned();
-        Some(TellTarget::new(self.retry_handle(), level, mount, who))
+        Some(TellTarget::new(link, level, mount, who.to_owned()))
     }
 
     pub(crate) fn transport(&self) -> TransportCommander {
@@ -1347,7 +1389,15 @@ impl Commander {
     }
 
     pub(crate) fn set_reconnect(&mut self, reconnect: Arc<Reconnect>) {
+        #[cfg(feature = "hub")]
+        self.set_hub_link(HubLink::Kept(Arc::downgrade(&reconnect)));
         self.reconnect = Some(reconnect);
+    }
+
+    /// The connection goes through the ww hub, or may.
+    #[cfg(feature = "hub")]
+    pub(crate) fn set_hub_link(&mut self, link: HubLink) {
+        self.hub_link = Some(link);
     }
 
     /// What happens to the connection (CLT-40): the link went, a reconnect through the ww hub attempted, done or
@@ -1432,6 +1482,9 @@ impl Commander {
             mounted_observes: self.mounted_observes.clone(),
             // the link's Commander reconnects, the view learns the mounted API again
             reconnect: None,
+            // its levels are the device's, the hub names them by their whole path
+            #[cfg(feature = "hub")]
+            hub_link: self.hub_link.clone(),
             clones: self.clones.clone(),
             loop_thread: self.loop_thread,
             // the device's clock is the link's
@@ -1476,6 +1529,8 @@ impl Commander {
             holds: self.holds.clone(),
             downloads: self.downloads.clone(),
             mounted_observes: self.mounted_observes.clone(),
+            #[cfg(feature = "hub")]
+            hub_link: self.hub_link.clone(),
             #[cfg(feature = "clock_sync")]
             clock_sync: self.clock_sync.as_ref().map(Arc::downgrade),
         }
@@ -2231,6 +2286,7 @@ impl TransportCommander {
 
     /// The bytes of a request of `kind` to `path_kind`, at this handle's priority. The event loop writes the seq.
     fn request(&self, path_kind: PathKindOwned, kind: RequestKindOwned) -> Result<Vec<u8>, Error> {
+        self.holds.allow_arming(&path_kind, &kind)?;
         if let Some(path) = path_kind_path(&path_kind) {
             self.holds.allow(path, &kind)?;
         }

@@ -55,6 +55,12 @@ const SILENCE_MAX: Duration = Duration::from_secs(10);
 #[derive(Default)]
 pub(crate) struct Holds {
     taken: Vec<Taken>,
+    /// What a request replaced that takes a level again, until its answer: one of [Holds::taken] goes on as this when
+    /// the device refuses
+    replaced: Vec<Replaced>,
+    /// Levels whose programs left before the device answered their disarm, with the priority of their loss: it is told
+    /// when the device doesn't disarm them
+    leaving: Vec<(Taken, Priority)>,
     /// The lowest priority each connected program used: its loss is told with this one, so it overtakes none of its
     /// requests on the way
     lowest: BTreeMap<u32, Priority>,
@@ -72,6 +78,12 @@ pub(crate) struct Holds {
 enum Secret {
     Hold(HoldToken),
     Arming(ArmId),
+}
+
+impl Secret {
+    fn is_arming(self) -> bool {
+        matches!(self, Secret::Arming(_))
+    }
 }
 
 /// By which requests a program has a level.
@@ -176,15 +188,27 @@ pub(crate) struct Taken {
     life: Arc<Life>,
     since: UnixMillis,
     fed: UnixMillis,
+    /// Its program disarmed it, and the device didn't answer yet: it is no loss any more, and still in the way of others
+    ending: bool,
+}
+
+/// A level as it was before its program asked for it again.
+struct Replaced {
+    /// The id it has since then
+    by: u32,
+    held: Taken,
 }
 
 /// A request about a hold or an armed level, to be matched with the device's answer.
 pub(crate) enum Asked {
-    /// With when, and the hold it replaces, which goes on when the device refuses
-    Take(u32, Instant, Option<Box<Taken>>, Protocol),
+    /// With when. What it replaces goes on when the device refuses
+    Take(u32, Instant, Protocol),
     Feed(u32, Instant, Protocol),
     /// The program ends it: forgotten already, and back when the device refuses
     End(Option<Box<Taken>>),
+    /// The program disarms it: free once the device says so, armed as before when it refuses, and lost when the program
+    /// is gone by then
+    Disarm(u32),
     /// The hub asks for the longest hold time of the level
     Terms(u32),
     /// A person ends it through the hub's API
@@ -304,8 +328,12 @@ impl Holds {
             life,
             since: now(),
             fed: now(),
+            ending: false,
         };
         taken.tunnel = self.moved(secret, tunnel);
+        // it is back
+        self.leaving
+            .retain(|(held, _)| !held.is(secret, &taken.level));
         match act {
             Act::Take(who) => {
                 taken.who = holder_name(who).to_string();
@@ -313,7 +341,8 @@ impl Holds {
                 taken.time = Some(Duration::ZERO);
                 taken.life = Arc::default();
                 let before = self.take_out(secret, &taken.level);
-                if let Some(before) = &before {
+                // else armed anew behind its end
+                if let Some(before) = before.as_ref().filter(|before| !before.ending) {
                     taken.since = before.since;
                     taken.time = before.time;
                     if !before.life.is_over(asked_at) {
@@ -321,7 +350,9 @@ impl Holds {
                     }
                 }
                 let id = self.note(taken);
-                Some(Asked::Take(id, asked_at, before.map(Box::new), protocol))
+                let replaced = before.map(|held| Replaced { by: id, held });
+                self.replaced.extend(replaced);
+                Some(Asked::Take(id, asked_at, protocol))
             }
             Act::Sign => {
                 let mut known = self.taken.iter_mut();
@@ -332,6 +363,18 @@ impl Holds {
                     return Some(Asked::Feed(held.id, asked_at, protocol));
                 }
                 Some(Asked::Feed(self.note(taken), asked_at, protocol))
+            }
+            // without a seq no answer comes
+            Act::End if secret.is_arming() && request.seq.0 != 0 => {
+                let mut known = self.taken.iter_mut();
+                let known = known.find(|held| held.is(secret, &taken.level));
+                if let Some(held) = known {
+                    held.ending = true;
+                    return Some(Asked::Disarm(held.id));
+                }
+                // armed before this hub, or over already: the answer tells
+                taken.ending = true;
+                Some(Asked::Disarm(self.note(taken)))
             }
             Act::End => Some(Asked::End(
                 self.take_out(secret, &taken.level).map(Box::new),
@@ -357,6 +400,20 @@ impl Holds {
         )
     }
 
+    /// The seq of a request of `tunnel` that arms, pings or disarms a level later than at once, see [Told::late].
+    pub(crate) fn late_arming(&self, tunnel: u32, request: &[u8]) -> Option<u32> {
+        self.told.late(tunnel, request)
+    }
+
+    /// The level that `request` of `tunnel` arms, as its program told it.
+    pub(crate) fn arms(&self, tunnel: u32, request: &[u8]) -> Option<&[u32]> {
+        let request = Request::from_ww_bytes(request).ok()?;
+        match self.told.call(tunnel, &request)? {
+            (told, ArmingCall::Arm { .. }) => Some(&told.level),
+            _ => None,
+        }
+    }
+
     /// The device answered with `event`. `here`: the program that asked is still connected. Returns a request of the
     /// hub's own that this calls for, with a seq placeholder in front.
     pub(crate) fn answered(
@@ -373,15 +430,16 @@ impl Holds {
             Err(e) => Err(format!("unreadable: {e:?}")),
         };
         match asked {
-            Asked::Take(id, asked_at, before, protocol) => match value {
+            Asked::Take(id, asked_at, protocol) => match value {
                 Ok(granted) => {
+                    _ = self.replaced_by(id);
                     self.opened(id);
                     let time = protocol.granted(granted);
                     self.renewed(id);
                     self.timed(id, time);
                     self.heard(id, asked_at);
                 }
-                Err(_) => self.refused(id, before),
+                Err(_) => self.refused(id),
             },
             Asked::Feed(id, asked_at, protocol) => {
                 match value.map_or(Heard::Else, |answer| protocol.heard(answer)) {
@@ -405,6 +463,14 @@ impl Holds {
                     self.taken.extend(taken.map(|taken| *taken));
                 }
             }
+            Asked::Disarm(id) => {
+                let protocol = Protocol::Arming { mount: 0 };
+                if !value.is_ok_and(|answer| protocol.is_ended(answer)) {
+                    return self.goes_on(id);
+                }
+                self.forget(id);
+                _ = self.left_behind(id);
+            }
             Asked::ByHub { id, protocol, done } => {
                 let ended = value.as_ref().is_ok_and(|answer| protocol.is_ended(answer));
                 if ended {
@@ -421,18 +487,22 @@ impl Holds {
         None
     }
 
-    /// No answer comes: the request never went out, or the device said nothing for long.
-    pub(crate) fn unanswered(&mut self, asked: Asked, here: bool) {
+    /// No answer comes: the request never went out, or the device said nothing for long. Returns a request as
+    /// [Holds::answered] does.
+    pub(crate) fn unanswered(&mut self, asked: Asked, here: bool) -> Option<(Vec<u8>, Asked)> {
         match asked {
-            Asked::Take(..) | Asked::Feed(..) => {}
+            Asked::Take(id, ..) => _ = self.replaced_by(id),
+            Asked::Feed(..) => {}
             Asked::Terms(id) => self.timed(id, None),
             Asked::End(taken) => {
                 if here {
                     self.taken.extend(taken.map(|taken| *taken));
                 }
             }
+            Asked::Disarm(id) => return self.goes_on(id),
             Asked::ByHub { done, .. } => done.tell(Err(NotEnded::NoAnswer)),
         }
+        None
     }
 
     /// `tunnel` is gone: the requests that tell the device its holds are lost, a level before the ones above it. All
@@ -448,6 +518,14 @@ impl Holds {
         self.told.forget(tunnel);
         let gone = self.taken.extract_if(.., |held| held.tunnel == tunnel);
         let mut gone: Vec<Taken> = gone.collect();
+        self.replaced.retain(|before| before.held.tunnel != tunnel);
+        if gone.iter().all(|held| held.ending) {
+            // the disarms the program asked for go out by themselves, and their answers decide
+            self.leaving
+                .extend(gone.into_iter().map(|held| (held, lowest)));
+            return vec![];
+        }
+        // else they are dropped with all it had queued, so their levels are disarmed here too
         gone.sort_by_cached_key(|held| {
             let path = held.place.as_ref().and_then(&path_of);
             std::cmp::Reverse(path.map_or(usize::MAX, |path| path.len()))
@@ -459,6 +537,7 @@ impl Holds {
     /// time runs out.
     pub(crate) fn handed_on(&mut self, tunnel: u32) {
         self.taken.retain(|held| held.tunnel != tunnel);
+        self.replaced.retain(|before| before.held.tunnel != tunnel);
         self.told.forget(tunnel);
     }
 
@@ -541,8 +620,25 @@ impl Holds {
         self.last_id
     }
 
+    /// All levels, also the ones asked for again.
+    fn all(&mut self) -> impl Iterator<Item = &mut Taken> {
+        let replaced = self.replaced.iter_mut().map(|before| &mut before.held);
+        self.taken.iter_mut().chain(replaced)
+    }
+
+    /// The level `id`. An answer can come after its program asked for the level again.
+    fn known(&mut self, id: u32) -> Option<&mut Taken> {
+        self.all().find(|held| held.id == id)
+    }
+
+    /// Takes out what the level `id` replaced.
+    fn replaced_by(&mut self, id: u32) -> Option<Taken> {
+        let at = self.replaced.iter().position(|before| before.by == id)?;
+        Some(self.replaced.remove(at).held)
+    }
+
     fn opened(&mut self, id: u32) {
-        if let Some(held) = self.taken.iter_mut().find(|held| held.id == id) {
+        if let Some(held) = self.known(id) {
             held.open = true;
             held.standing = true;
         }
@@ -550,7 +646,7 @@ impl Holds {
 
     /// The device granted `time` to the hold `id`, or at most this. `None`: it didn't say.
     fn timed(&mut self, id: u32, time: Option<Duration>) {
-        if let Some(held) = self.taken.iter_mut().find(|held| held.id == id) {
+        if let Some(held) = self.known(id) {
             held.time = Some(time.unwrap_or_default());
             if let Some(time) = time {
                 held.life.timed(time);
@@ -559,8 +655,8 @@ impl Holds {
     }
 
     /// The device answered the sign of life that came through the hub at `asked_at`.
-    fn heard(&self, id: u32, asked_at: Instant) {
-        if let Some(held) = self.taken.iter().find(|held| held.id == id) {
+    fn heard(&mut self, id: u32, asked_at: Instant) {
+        if let Some(held) = self.known(id) {
             held.life.heard(asked_at);
         }
     }
@@ -569,16 +665,31 @@ impl Holds {
     /// in between: what waited since then goes with that one.
     fn renewed(&mut self, id: u32) {
         let now = self.clock.now();
-        let renewed = self.taken.iter_mut().find(|held| held.id == id);
-        if let Some(held) = renewed.filter(|held| held.life.is_over(now)) {
+        if let Some(held) = self.known(id).filter(|held| held.life.is_over(now)) {
             held.life.lose();
             held.life = Arc::default();
         }
     }
 
+    /// The device didn't disarm `id`, as far as the hub knows. Returns what tells it that the program is gone, when it is.
+    fn goes_on(&mut self, id: u32) -> Option<(Vec<u8>, Asked)> {
+        if let Some(held) = self.known(id) {
+            held.ending = false;
+            return None;
+        }
+        let (held, lowest) = self.left_behind(id)?;
+        Some((held.lost(lowest)?, Asked::End(None)))
+    }
+
+    /// Takes out the level `id` of a program that left while it was disarmed.
+    fn left_behind(&mut self, id: u32) -> Option<(Taken, Priority)> {
+        let at = self.leaving.iter().position(|(held, _)| held.id == id)?;
+        Some(self.leaving.remove(at))
+    }
+
     /// The device ended the hold `id`.
     fn lost(&mut self, id: u32) {
-        if let Some(held) = self.taken.iter().find(|held| held.id == id) {
+        if let Some(held) = self.known(id) {
             held.life.lose();
         }
         self.forget(id);
@@ -599,7 +710,8 @@ impl Holds {
             .taken
             .iter()
             .filter(|held| held.tunnel == tunnel || self.past.contains(&(held.secret, tunnel)));
-        let over = own.filter(|held| !held.life.is_over(now)).map(|held| Over {
+        let lives = |held: &&Taken| !held.ending && !held.life.is_over(now);
+        let over = own.filter(lives).map(|held| Over {
             level: held.place.as_ref().and_then(&path_of),
             life: held.life.clone(),
         });
@@ -621,16 +733,22 @@ impl Holds {
         self.taken.is_empty()
     }
 
-    /// The device refused to take the hold `id` again: the one `before` goes on, with the program that has it now.
-    fn refused(&mut self, id: u32, before: Option<Box<Taken>>) {
-        let Some(at) = self.taken.iter().position(|held| held.id == id) else {
+    /// The device refused to take the hold `id` again: the one before goes on, with the program that has it now. One
+    /// that ended meanwhile doesn't.
+    fn refused(&mut self, id: u32) {
+        let before = self.replaced_by(id);
+        let Some(refused) = self.known(id) else {
             return;
         };
-        let refused = self.taken.remove(at);
-        self.taken.extend(before.map(|before| Taken {
-            tunnel: refused.tunnel,
-            ..*before
-        }));
+        match before {
+            Some(before) => {
+                *refused = Taken {
+                    tunnel: refused.tunnel,
+                    ..before
+                }
+            }
+            None => self.forget(id),
+        }
     }
 
     /// Asks once for the longest time of a hold whose grant the hub didn't hear. Until the answer it stands however
@@ -645,6 +763,7 @@ impl Holds {
 
     fn forget(&mut self, id: u32) {
         self.taken.retain(|held| held.id != id);
+        self.replaced.retain(|before| before.held.id != id);
     }
 
     fn take_out(&mut self, secret: Secret, level: &[u8]) -> Option<Taken> {
@@ -672,7 +791,7 @@ impl Holds {
         if let Some(lowest) = self.lowest.get(&from).copied() {
             self.used(tunnel, lowest);
         }
-        for held in self.taken.iter_mut().filter(|held| held.secret == secret) {
+        for held in self.all().filter(|held| held.secret == secret) {
             held.tunnel = tunnel;
         }
         tunnel

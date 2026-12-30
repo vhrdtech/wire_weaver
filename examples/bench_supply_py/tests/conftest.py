@@ -37,9 +37,11 @@ def sim_exe():
 
 
 @pytest.fixture
-def sim_url(sim_exe):
-    """A simulated bench supply on a free port, stopped after the test: each test starts from a fresh device."""
-    sim = subprocess.Popen([sim_exe, "--port", "0"], stdout=subprocess.PIPE, text=True)
+def sim_url(sim_exe, request):
+    """A simulated bench supply on a free port, stopped after the test: each test starts from a fresh device. Its
+    channels are armed, except for the tests of holds, which get the one that serves holds (`--holds`)."""
+    holds = ["--holds"] if request.path.name == "test_hold.py" else []
+    sim = subprocess.Popen([sim_exe, "--port", "0", *holds], stdout=subprocess.PIPE, text=True)
     try:
         line = sim.stdout.readline()
         assert line.startswith("bench supply at "), line

@@ -1,0 +1,39 @@
+Run a program with a trait level armed for it (SRV-122).
+
+`ww` arms the level, pings the device while the program runs and disarms the level when it exits: closed with exit code
+0, lost otherwise. The device then writes the level's safe values. `ww` exits with the program's exit code. When `ww`
+itself dies, the device acts once the time is over, and at once behind the ww hub.
+
+A device that takes holds instead gets one, as with `ww hold`.
+
+Examples:
+
+  ww arm 0B135A01 motor -- ./sweep.sh
+
+  ww arm 0B135A01 supply[0] --time 200 -- python3 measure.py
+
+Usage: ww arm [OPTIONS] [DEVICE] LEVEL -- <COMMAND>...
+
+Arguments:
+  <TARGET>...
+          [DEVICE] LEVEL: the device's serial number or hub key (usb:VID:PID:SERIAL), left out when a flag, variable or
+          ww.toml selects it; then the path to a trait level that can be armed, e.g. "motor" or "supply[0]"
+
+  <COMMAND>...
+          The program and its arguments, after `--`
+
+Options:
+      --time <MS>
+          Ask for this time in milliseconds instead of the author's: the device waits that long for a ping, and cuts a
+          longer time to what the level allows
+
+  -h, --help
+          Print help (see a summary with '-h')
+
+  -V, --version
+          Print version
+
+Device selection (flags > env variables > ww.toml): -s/--serial, -l/--label, -p/--product, --manufacturer, --api,
+--vid-pid, --usb-path, --rtt, --websocket, --can, --probe, --elf, --probe-speed-khz, --timeout-ms,
+--link-setup-timeout-ms, --config, --no-config
+Global flags: `-h` shows them with their help, `ww --help` in full.

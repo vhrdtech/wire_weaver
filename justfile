@@ -331,6 +331,8 @@ check-core:
     # firmware's client: its routes, and a bus node that asks others, on a core without compare-and-swap (CLT-127, CLT-130)
     @cargo check -p ww_device -p ww_stream --features ww_device/client-streams,ww_device/embassy-time,ww_device/defmt,portable-atomic/critical-section --target thumbv6m-none-eabi
     @cargo check -p ww_device --features client,chorus,lifecycle,embassy-time,defmt --target thumbv6m-none-eabi
+    # a board that arms levels of others and has none of its own (SRV-122)
+    @cargo check -p ww_device --features client,arming,embassy-time,defmt --target thumbv6m-none-eabi
     @cargo check -p ww_device --features redundant,defmt --target thumbv6m-none-eabi
     @cargo check -p ww_device --features schedule,defmt --target thumbv6m-none-eabi
     @cargo check -p ww_device --features schedule,redundant,client,urgent

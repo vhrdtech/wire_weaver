@@ -20,7 +20,7 @@ pub type Current = Fixed<Ampere, Milli, u16, Range<0, 5_000>>;
 #[ww_api_root]
 #[effect(edit)]
 pub trait BenchSupply {
-    /// The output channels, 0-based on the wire. A script claims one to drive it alone, and holds one so that its
+    /// The output channels, 0-based on the wire. A script claims one to drive it alone, and arms one so that its
     /// output goes off when the script is gone.
     // --8<-- [start:hold]
     #[lifecycle(hold = optional, time = "2 s", time_max = "10 s", keep_going = allowed)]
@@ -77,6 +77,10 @@ pub trait Channel {
     /// The highest limits the channel's hardware takes.
     const RATING: Limits;
     // --8<-- [end:rating]
+    // --8<-- [start:arming]
+    /// Lets a program take the channel, so that the output goes off when the program is gone.
+    ww_impl!(arming: ww_arming::Arming);
+    // --8<-- [end:arming]
     // --8<-- [start:channel_end]
 }
 // --8<-- [end:channel_end]

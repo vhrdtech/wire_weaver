@@ -1,0 +1,44 @@
+"""Keeps an output of the bench supply on for as long as this script runs. The script arms the channel, so the device
+switches the output off by itself when the script is gone. Kill it to see that.
+
+Run the simulated device first (`cargo run -p bench_supply --example bench_supply_sim`), then
+`python arm.py`, or `python arm.py ws://ADDRESS:PORT/ww` for another address.
+"""
+
+import sys
+import time
+
+import wire_weaver as ww
+
+
+def set_limits(channel):
+    channel.voltage_limit.write(5_000)
+    channel.current_limit.write(1_000)
+
+
+def soak(channel, rounds):
+    # --8<-- [start:loop]
+    with channel.arm("soak test", time=10, auto_ping=False) as armed:
+        channel.set_output(True)
+        for _ in range(rounds):
+            print(channel.measured.read()["voltage"])
+            armed.ping()
+            time.sleep(0.5)
+    # --8<-- [end:loop]
+
+
+def main(url):
+    dev = ww.connect(websocket_url=url)
+    channel = dev.channel[0]
+    set_limits(channel)
+    # --8<-- [start:arm]
+    with channel.arm("soak test"):
+        channel.set_output(True)
+        print("output on, Enter disarms the channel", flush=True)
+        input()
+    # --8<-- [end:arm]
+    dev.disconnect()
+
+
+if __name__ == "__main__":
+    main(sys.argv[1] if len(sys.argv) > 1 else "ws://127.0.0.1:8081/ww")

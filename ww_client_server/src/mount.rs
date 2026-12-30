@@ -21,9 +21,6 @@ use crate::{Event, EventKind, PathKind, Request, RequestKind, ResourceIndex, Str
 /// Slots a request may go through, one inside the other: `RequestKind::innermost` reads no more layers.
 pub const MOUNT_LAYERS_MAX: usize = 8;
 
-/// Bytes of an [ApiTag].
-const TAG_LEN: usize = 4;
-
 /// Which API a request into a mount slot was built for (SRV-129): the first 4 bytes of the mounted API's hash without
 /// docs, as the slot's `presence` names it. [of](Self::of) and [of_owned](Self::of_owned) make it, nothing else does.
 ///
@@ -35,14 +32,14 @@ const TAG_LEN: usize = 4;
     derive(Clone, Copy, PartialEq, Eq, Hash),
     transparent
 )]
-pub struct ApiTag([u8; TAG_LEN]);
+pub struct ApiTag([u8; 4]);
 
 impl ApiTag {
     /// The tag of the API with this hash, `None` for a hash of fewer than 4 bytes: such an API can't be told from
     /// another one.
     pub fn of(hash: &ApiHashPair<'_>) -> Option<Self> {
         let mut bytes = hash.no_docs.hash.iter();
-        let mut tag = [0; TAG_LEN];
+        let mut tag = [0; 4];
         for byte in &mut tag {
             *byte = bytes.next()?.ok()?;
         }

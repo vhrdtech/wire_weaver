@@ -8,9 +8,14 @@ trait BenchSupply bench_supply_api@1.0.0
 │  ├─ 4 #[effect(actuate)] #[safe(lost = false, start = false)] rw property output_on: bool observable
 │  ├─ 5 #[effect(edit)] fn set_limits(limits: Limits)
 │  ├─ 6 #[effect(actuate)] fn reset(clear_limits: bool)
-│  └─ 7 const property RATING: Limits
+│  ├─ 7 const property RATING: Limits
+│  └─ 8 impl arming: ww_arming::Arming
+│     ├─ 0 #[effect(edit)] fn arm(id: ArmId, take: Take) -> Granted
+│     ├─ 1 #[effect(edit)] fn ping(id: ArmId) -> Result<(), NotArmed>
+│     ├─ 2 #[effect(edit)] fn disarm(id: ArmId, how: End) -> Result<(), NotArmed>
+│     └─ 3 #[optional] ro property state: ArmState observable
 └─ 1 const property SERIAL: String = "BS-0042"
 
-10 resources, 1 traits, 12 types, 8295 bytes full, 2199 bytes sent
-crates: bench_supply_api@1.0.0, exact_units@0.3.1
-api hash: f258bde6fa9df91c
+15 resources, 2 traits, 27 types, 17617 bytes full, 2339 bytes sent
+crates: bench_supply_api@1.0.0, exact_units@0.3.1, ww_arming@0.1.0
+api hash: b1928fe5e43c4c84

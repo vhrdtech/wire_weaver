@@ -140,6 +140,7 @@ dependencies = [
 name = "arming"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
  "arming_api",
  "futures-util",
  "lifecycle_api",
@@ -284,12 +285,12 @@ dependencies = [
  "embassy-futures",
  "futures-util",
  "serde_json",
- "tests_common",
  "tokio",
  "tokio-util",
  "wire_weaver",
  "wire_weaver_cli",
  "wire_weaver_client",
+ "ww_arming",
  "ww_client_server",
  "ww_device",
  "ww_hub",
@@ -306,6 +307,7 @@ dependencies = [
  "wire_weaver_core",
  "wire_weaver_evolution",
  "ww_api",
+ "ww_arming",
  "ww_si",
 ]
 
@@ -3539,11 +3541,13 @@ dependencies = [
  "mount_backend_api",
  "mount_model_api",
  "mounts_api",
+ "python_arming_api",
  "tests_common",
  "tokio",
  "tracing-subscriber",
  "wire_weaver",
  "wire_weaver_client",
+ "ww_arming",
  "ww_client_server",
  "ww_device",
  "ww_keyed",
@@ -4200,11 +4204,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "python_arming_api"
+version = "0.1.0"
+dependencies = [
+ "ww_api",
+ "ww_arming",
+]
+
+[[package]]
 name = "python_module"
 version = "0.1.0"
 dependencies = [
  "pyo3",
+ "python_arming_api",
+ "tests_common",
+ "wire_weaver",
  "wire_weaver_py",
+ "ww_arming",
+ "ww_client_server",
+ "ww_device",
+ "ww_stream",
 ]
 
 [[package]]

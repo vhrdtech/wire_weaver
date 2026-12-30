@@ -38,6 +38,8 @@ use ww_link::hello::HELLO_FRAME_MAX;
 use ww_link::{DisconnectReason, Framing, Hello, Kind, OutOfBand, WireVersion};
 
 use super::answer::{Returned, decode, returned};
+#[cfg(feature = "arming")]
+use super::arming::ArmingCall;
 use super::error::Failure;
 use super::session::{Event, Prepared, Request, Session};
 use super::{CallError, DisconnectCause, LINK_MESSAGE_LEN_MAX, LinkConfig};
@@ -340,16 +342,30 @@ impl<'b, L: Line, C: Clock> Client<'b, L, C> {
         timeout: Option<Millis<u32>>,
     ) -> Result<Returned<'_>, Failure> {
         let timeout = timeout.unwrap_or(self.port.session.call_timeout());
-        let prepared = self.prepare_hold(path, op);
+        let prepared =
+            self.prepare_with(|buf, seq, max| super::hold::write_request(buf, seq, path, op, max));
         self.call(prepared, timeout)
     }
 
-    /// [Self::prepare] for a hold operation.
-    #[cfg(feature = "lifecycle")]
-    fn prepare_hold(
+    /// Sends a call of the trait `Arming` and runs the loop until its answer is there; `timeout` in place of the call
+    /// timeout.
+    #[cfg(feature = "arming")]
+    pub(super) fn arming_exchange(
         &mut self,
-        path: &[ResourceIndex],
-        op: &HoldOp<'_>,
+        request: ArmingCall<'_>,
+        timeout: Option<Millis<u32>>,
+    ) -> Result<Returned<'_>, Failure> {
+        let timeout = timeout.unwrap_or(self.port.session.call_timeout());
+        let prepared = self.prepare_with(|buf, seq, max| request.write(buf, seq, max));
+        self.call(prepared, timeout)
+    }
+
+    /// [Self::prepare] for a request of a hold or an arming, which `write` puts into the buffer: under the number and
+    /// at most as long as it is told.
+    #[cfg(feature = "safe-levels")]
+    fn prepare_with(
+        &mut self,
+        write: impl FnOnce(&mut [u8], u32, u32) -> Result<usize, Failure>,
     ) -> Result<Prepared, Failure> {
         self.settle()?;
         let port = &mut self.port;
@@ -357,12 +373,12 @@ impl<'b, L: Line, C: Clock> Client<'b, L, C> {
         let now = port.now();
         let seq = port.session.number(now).ok_or(Failure::NoFreeSlot)?;
         let device = port.session.device().ok_or(Failure::NotConnected)?;
-        let len = super::hold::write_request(port.scratch, seq, path, op, device.message_len_max)?;
+        let len = write(port.scratch, seq, device.message_len_max)?;
         Ok(Prepared { seq, len })
     }
 
     /// Now, by the client's clock.
-    #[cfg(feature = "lifecycle")]
+    #[cfg(feature = "safe-levels")]
     pub(super) fn time(&self) -> Instant {
         self.port.clock.now()
     }

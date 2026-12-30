@@ -1,7 +1,8 @@
-Show what each level does at each event, who holds it and how its last hold ended
+Show what each level does at each event, who has it and how that last ended
 
-Without LEVEL every level of the API that declares something, is covered by another level's hold or drives something
-without a declaration. With LEVEL that one and what is under it.
+Without LEVEL every level of the API that declares something, is covered by another level or drives something without a
+declaration. With LEVEL that one and what is under it. For a level that programs arm (`ww arm`) the values come from the
+API; what the device doesn't show is listed as such.
 
 Examples:
 

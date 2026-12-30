@@ -17,6 +17,7 @@
 //! # }
 //! ```
 
+use crate::client::arming::is_arming;
 use crate::client::dyn_observe::{DynConfig, DynObserver, DynUpdate, LevelSchema};
 use crate::client::dyn_positioned::{DynPositionedStream, DynStreamOpen};
 use crate::client::keyed::KeyNotes;
@@ -24,9 +25,9 @@ use crate::client::prepared_stream_open::RawOpenResult;
 use crate::error_list;
 use crate::observe::{ObserveMode, PreparedObserve};
 use crate::{
-    AckMode, BatchItem, Commander, CreditConfig, Error, Hold, PositionedStream, PreparedCommit,
-    PreparedHold, PreparedRead, PreparedStreamOpen, RawStreamEvent, Sink, Stream, StreamCursor,
-    StreamError, TypedStreamEvent,
+    AckMode, BatchItem, Commander, CreditConfig, Error, Hold, PositionedStream, PreparedArm,
+    PreparedCommit, PreparedHold, PreparedRead, PreparedStreamOpen, RawStreamEvent, Sink, Stream,
+    StreamCursor, StreamError, TypedStreamEvent,
 };
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -342,7 +343,7 @@ impl DynResource {
         })
     }
 
-    fn level(&self) -> Result<&ApiLevelOwned, Error> {
+    pub(crate) fn level(&self) -> Result<&ApiLevelOwned, Error> {
         match &self.node {
             Node::Level { trait_idx: None } => Ok(&self.bundle.root),
             Node::Level {
@@ -392,7 +393,7 @@ impl DynResource {
         }
     }
 
-    fn property(&self) -> Result<(&TypeOwned, PropertyAccess), Error> {
+    pub(crate) fn property(&self) -> Result<(&TypeOwned, PropertyAccess), Error> {
         match self.kind()? {
             DynResourceKind::Property { ty, access } => Ok((ty, access)),
             _ => Err(self.not_a("property")),
@@ -607,6 +608,44 @@ impl DynResource {
     pub fn prepare_hold(&self, cmd: &Commander, who: &str) -> Result<PreparedHold, Error> {
         self.level()?;
         Ok(cmd.prepare_hold(self.path_kind()?, who))
+    }
+
+    /// The trait `ww_arming::Arming` (SRV-122) in this level: who has it armed. `None` in a level that isn't armed by
+    /// itself, where the device leaves the trait out, and where the API only names the trait
+    /// ([can_arm](Self::can_arm) tells).
+    pub fn arming(&self) -> Option<DynResource> {
+        self.child(&self.arming_item()?.ident).ok()
+    }
+
+    /// Whether programs arm this level (SRV-122): it has the trait `ww_arming::Arming`. That takes no definition of the
+    /// trait, only its name in the API.
+    pub fn can_arm(&self) -> bool {
+        self.arming_item().is_some()
+    }
+
+    fn arming_item(&self) -> Option<&ApiItemOwned> {
+        let mut items = self.level().ok()?.items.iter();
+        let mount = items.find(|item| is_arming(&self.bundle, item))?;
+        let is_there = !self.is_omitted() && !self.omitted_ids().contains(&mount.id);
+        is_there.then_some(mount)
+    }
+
+    /// Arms this level (SRV-122), see [Commander::prepare_arm].
+    ///
+    /// # Errors
+    ///
+    /// [Error::User] for a level that no program arms: it has no `ww_arming::Arming`, or the device leaves the trait
+    /// out. [Error::NotImplementedByDevice] when the device leaves the level out, [Error::Other] when this is none.
+    pub fn prepare_arm(&self, cmd: &Commander, who: &str) -> Result<PreparedArm, Error> {
+        self.level()?;
+        let level = self.path_kind()?;
+        let mount = self.arming_item().ok_or_else(|| {
+            Error::User(format!(
+                "'{}' can't be armed: the device has no ww_arming::Arming in it",
+                self.display_path()
+            ))
+        })?;
+        Ok(cmd.prepare_arm(level, mount.id, who))
     }
 
     /// This property's `value` for [Hold::values], under the level that is held.

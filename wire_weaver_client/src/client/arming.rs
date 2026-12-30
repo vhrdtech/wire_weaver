@@ -3,7 +3,7 @@
 
 use crate::client::hold::kept::{Ask, Asking, Ending, KeptLevel, Protocol, Terms};
 use crate::client::hold::state::{HoldRegistry, LevelLost, Loss, Sign};
-use crate::{CallError, DecodeReply, Error};
+use crate::{CallError, DecodeReply, Error, Promise};
 use std::fmt::{Debug, Formatter};
 use std::time::Duration;
 use wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned;
@@ -11,8 +11,11 @@ use wire_weaver::shrink_wrap::{DeserializeShrinkWrapOwned, SerializeShrinkWrapOw
 use ww_arming::calls::{self, ArmArgsOwned, DisarmArgs, PingArgs};
 use ww_arming::{ArmId, End, EndRecord, Ended, Granted, NotArmed, TakeOwned};
 use ww_client_server::{PathKindOwned, RequestKindOwned, ResourceIndex};
+use ww_error::RawCommonErrorOwned;
+use ww_self::{ApiBundleOwned, ApiItemKindOwned, ApiItemOwned, ApiLevelLocationOwned};
 use ww_si::Millis;
 
+pub(crate) mod paths;
 #[cfg(feature = "hub")]
 pub(crate) mod tell;
 
@@ -74,6 +77,25 @@ impl Loss for ArmingLoss {
     fn into_error(lost: ArmingLost) -> Error {
         Error::ArmingLost(Box::new(lost))
     }
+}
+
+/// Whether `item` of an API is the trait `Arming`, also where `bundle` only names it. The trait arms one level, so an array
+/// of it is none.
+pub(crate) fn is_arming(bundle: &ApiBundleOwned, item: &ApiItemOwned) -> bool {
+    let ApiItemKindOwned::Trait { trait_idx, .. } = &item.kind else {
+        return false;
+    };
+    let (crate_idx, name) = match bundle.traits.get(trait_idx.0 as usize) {
+        Some(ApiLevelLocationOwned::InLine { level, .. }) => (level.crate_idx, &level.trait_name),
+        Some(ApiLevelLocationOwned::SkippedFullVersion {
+            crate_idx,
+            trait_name,
+            ..
+        }) => (*crate_idx, trait_name),
+        _ => return false,
+    };
+    let its_crate = bundle.crate_name(crate_idx.0);
+    name == "Arming" && !item.is_array() && its_crate.is_ok_and(|name| name == "ww_arming")
 }
 
 /// Where the trait is mounted in the level at `level`: the place of [Commander::prepare_arm].
@@ -168,13 +190,19 @@ impl Protocol for ArmingCalls {
         Ok(Sign::Over { why, ago: None })
     }
 
+    /// A device never answers a ping with `InUse`. The ww hub does, for another program's claim, until it was told of the
+    /// level: right after a handover, or always where it is older than `Hub::armed`.
+    fn is_kept_out(e: &Error) -> bool {
+        matches!(e.common(), Some(RawCommonErrorOwned::InUse { .. }))
+    }
+
     fn lost(&self, level: &PathKindOwned) -> Result<Ask, Error> {
         self.disarm(level, End::Lost)
     }
 }
 
 /// A level to arm, see [Commander::prepare_arm](crate::Commander::prepare_arm).
-#[must_use = "PreparedArm does nothing, unless send() or blocking_send() is used"]
+#[must_use = "PreparedArm does nothing, unless send(), blocking_send() or promise() is used"]
 pub struct PreparedArm {
     pub(crate) asking: Asking,
     /// The item id of the trait's mount in the level
@@ -215,6 +243,8 @@ impl PreparedArm {
     ///
     /// Dropping the future ends an arming the device already gave.
     ///
+    /// No claim is taken for a level of an API mounted in a slot: claims are for the device's own API.
+    ///
     /// # Errors
     ///
     /// `InUse` with the other program's name while it has the level or its claim, [Error::User] while this program has
@@ -234,6 +264,17 @@ impl PreparedArm {
         let calls = ArmingCalls::mounted_at(self.mount);
         let kept = self.asking.blocking_take(calls)?;
         Ok(Armed { kept })
+    }
+
+    /// [send](Self::send) as a promise named `name`, for an immediate mode UI. Such a program usually asks for
+    /// [auto_ping](Self::auto_ping) too, as it may not draw for longer than the time.
+    #[must_use = "dropping a Promise cancels its arming"]
+    pub fn promise(self, name: &'static str) -> Promise<Armed> {
+        match self.asking.transport_cmd_tx.promises.get() {
+            // sent once: trying again is the program's decision
+            Ok(runtime) => Promise::spawn(&runtime, name, self.send()),
+            Err(e) => Promise::error(e, name),
+        }
     }
 }
 
@@ -289,7 +330,10 @@ impl Armed {
     }
 
     /// A ping, for the program's own loop: call it every [ping_every](Self::ping_every). It waits as long at most, and a
-    /// lost message or link is no error while the level may still be armed.
+    /// lost message or link is no error while the level may still be armed, nor is a ping that another program's claim
+    /// keeps out at the ww hub. The answer of a ping that takes longer than that still counts.
+    ///
+    /// Once the program knows that the arming is lost, this pings no more: it ends what the device may have armed still.
     ///
     /// # Errors
     ///
@@ -313,7 +357,8 @@ impl Armed {
         self.kept.stop_signs();
     }
 
-    /// End the arming: [End::Closed] when the program is done, [End::Leave] to keep the outputs as they are.
+    /// End the arming: [End::Closed] when the program is done, [End::Leave] to keep the outputs as they are. One that is
+    /// over already sends nothing: this program may have armed the level again since.
     ///
     /// Dropped before it is sent, or not answered, or refused (a level that must not run without a program refuses
     /// [End::Leave]), the arming ends as a dropped one does: lost.
@@ -347,6 +392,7 @@ impl PreparedDisarm {
     ///
     /// [Error::ArmingLost] when the arming ended before, the device's refusal, or the link's.
     pub async fn send(self) -> Result<(), Error> {
+        self.ending.shared.may_end()?;
         let level = self.ending.level();
         let (path_kind, kind) = level.speaks.disarm(&level.path_kind, self.how)?;
         let transport = level.transport_cmd_tx.clone();
@@ -363,6 +409,7 @@ impl PreparedDisarm {
     ///
     /// As [send](Self::send).
     pub fn blocking_send(self) -> Result<(), Error> {
+        self.ending.shared.may_end()?;
         let level = self.ending.level();
         let (path_kind, kind) = level.speaks.disarm(&level.path_kind, self.how)?;
         let answer =

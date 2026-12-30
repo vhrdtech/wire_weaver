@@ -2,7 +2,7 @@
 level: advanced
 ---
 
-# `ww list`, `ww introspect`, `ww call`, `ww lifecycle` and `ww hold`
+# `ww list`, `ww introspect`, `ww call`, `ww lifecycle`, `ww arm` and `ww hold`
 
 These commands find a device, show what it offers, and use it. None of them needs code that was generated for
 the API: `introspect` and `call` build everything from the [[introspection]] data that the device sends.
@@ -216,6 +216,20 @@ ww --websocket ws://127.0.0.1:8080/ww lifecycle test motor
 
 ```text title="ww lifecycle test --help"
 --8<-- "docs/generated/cli/lifecycle_test.txt"
+```
+
+## `ww arm` { #ww-arm }
+
+`ww arm [DEVICE] LEVEL -- CMD` runs any program with a level [armed](../../advanced/arming.md) for it. `ww` pings the
+device while the program runs. It disarms the level as closed when the program exits with code 0, and as lost otherwise,
+then exits with the program's code. On a device that takes [holds](../../advanced/holds.md) it takes one.
+
+```sh
+ww arm 0B135A01 motor -- ./sweep.sh
+```
+
+```text title="ww arm --help"
+--8<-- "docs/generated/cli/arm.txt"
 ```
 
 ## `ww hold` { #ww-hold }

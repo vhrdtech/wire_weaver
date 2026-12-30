@@ -902,7 +902,7 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   values and the detailed report (`SmallHolds`), or takes no holds at all (`holds = false`).
   Missing: holds of the bus client (`embedded_bus`).
   Pointers: `ww_client_server/src/hold.rs`, `ww_device/src/lifecycle.rs`, `ww_device/src/client/hold.rs`,
-  `tests/lifecycle`, `tests/board_peers`. Page and example: `docs/advanced/lifecycle.md`,
+  `tests/lifecycle`, `tests/board_peers`. Pages and example: `docs/advanced/holds.md`, `docs/advanced/lifecycle.md`,
   `examples/bench_supply/examples/hold.rs`, `examples/bench_supply_py/hold.py`.
 - ✅ **SRV-121 Constant answers made at build time** — a handler or a `const` item gives `Encoded<T>`, bytes the build
   script made with the ordinary encoder, so the firmware links no encoder of `T` and keeps no second copy. A build
@@ -916,10 +916,19 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   `Arms::armed` and `last_end` show the whole device. `ww_arming` is on `w1`.
   Generated clients have `arm(who)`, and `ww_hub_api`'s `Hub::armed` names, lists and stops armed programs.
   The client library tells the hub by itself; behind an older hub it goes on alone, with a warning.
-  Missing: a firmware client, `ww`, Python, promises and mounts found at run time in the client library.
+  The dynamic client arms with `DynResource::prepare_arm`, an immediate mode UI with a promise. `declared_safe` gives a
+  level's declared values as bytes. Recordings and logs show no arming id, raw frames do.
+  The hub refuses an arm past another program's claim and late arming calls, and passes pings and disarms. A gone
+  program's queue is dropped, then its levels are disarmed as lost, then its streams close; a handover ends nothing.
+  `ww arm` runs a program with a level armed, `ww lifecycle` shows and tests armed levels, `ww hub armed` and `ww hub
+  disarm` list and stop programs. In Python `with level.arm(who)` arms a level; `ArmingLost` says why it was lost.
+  Firmware arms a level of another board with `ww_device::client::arming`, async and blocking, without a heap.
+  `examples/bench_supply` is armed (`bench_supply_arm`).
   Pointers: `ww_arming`, `ww_device/src/arming.rs`, `wire_weaver_client/src/client/arming.rs`, `ww_hub/src/arming.rs`,
-  `wire_weaver_core/src/codegen/server/arming.rs`, `tests/arming`,
-  `docs/advanced/arming.md`.
+  `ww_hub/src/device/arming_tests.rs`, `wire_weaver_core/src/codegen/server/arming.rs`, `tests/arming`,
+  `wire_weaver_client/src/client/declared.rs`, `ww_device/src/client/arming.rs`, `tests/board_peers`,
+  `wire_weaver_cli/src/cmd/guard.rs`, `wire_weaver_cli/src/cmd/lifecycle/armed.rs`, `wire_weaver_py/src/arming.rs`.
+  Pages: `docs/advanced/arming.md`, holds in `docs/advanced/holds.md`.
 - 📋 **SRV-119 Holds into a mounted module** — a hold on a level of a module in a mount slot is refused as not
   supported: the holds stand in front of the dispatcher, which finds the module. Done: such a level can be held, and a
   module that leaves ends the hold.

@@ -8,7 +8,7 @@ use tokio::time::{sleep, timeout};
 use wire_weaver_client::Error;
 use ww_client_server::hold::HoldEnd;
 
-use crate::{hold_example, with_device};
+use crate::{hold_example, with_holds_device as with_device};
 
 /// The author's hold time of a channel.
 const HOLD_TIME: Duration = Duration::from_secs(2);

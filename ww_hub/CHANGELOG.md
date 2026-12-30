@@ -4,6 +4,9 @@
 
 ### Fixes
 
+- A level whose disarm fails after its program left is ended as lost (SRV-122).
+- A level that ended before a refused repeated arm is no longer listed as armed (SRV-122).
+- A refusal of a program's very first request to a device is no longer lost (SRV-29).
 - A long request from a slow client no longer ends its tunnel after 10 s (SRV-120).
 - A device that floods the hub loses its link, and its programs hear `GapReason::DeviceOverrun` (SRV-113).
 - A client that floods the hub or leaves its answers unread loses its own tunnel, not the device (SRV-113).
@@ -19,6 +22,11 @@
 
 ### Features
 
+- `Armed::tell` answers `NoSuchLevel` where the hub has the device's API and no `Arming` is there (SRV-122).
+- An `arm` is refused by another program's claim at, above or under the level; pings and disarms pass it (SRV-122).
+- `arm`, `ping` and `disarm` at a shared time or in a multi request are refused at once (SRV-122).
+- A disarmed level stays in the way of claims until the device answered (SRV-122).
+- Captures have zeros in place of the arming id, once the program told the hub of the level (SRV-122).
 - A program that told the hub of a level it arms is disarmed as lost when its connection closes (SRV-122).
 - A program that leaves the hub loses its holds on the device at once (SRV-118).
 - A claim or a lend is refused where another program has a hold; the holder's requests pass any claim (SRV-118).

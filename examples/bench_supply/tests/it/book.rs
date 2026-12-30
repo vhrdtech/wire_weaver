@@ -3,6 +3,7 @@
 
 use std::cell::Cell;
 use std::rc::Rc;
+use std::time::Duration;
 
 use tokio::sync::oneshot;
 use wire_weaver_cli::cmd::call::call;
@@ -119,7 +120,10 @@ async fn book_output_multi() {
 /// What `bench_supply_dump` prints: every property of the device, from its introspection data alone.
 #[tokio::test(start_paused = true)]
 async fn book_output_dump() {
+    // the page shows how long ago the device started: connecting takes longer where the API isn't cached yet
+    let connected = tokio::time::Instant::now() + Duration::from_secs(1);
     with_dyn_device("bench_supply/book_dump", |dev| async move {
+        tokio::time::sleep_until(connected).await;
         let mut out = Vec::new();
         crate::dump_example::run(&dev, &mut out)
             .await

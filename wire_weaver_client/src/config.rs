@@ -1319,8 +1319,8 @@ impl ClientConfig {
     }
 
     /// Report what crosses each link this client opens to a tap of `source` (TR-14): sessions, link events,
-    /// messages and frames. The token of a hold (SRV-118) is zeros in the messages, but not in the frames, see
-    /// [Tap::wants_frames](ww_tap::Tap::wants_frames).
+    /// messages and frames. The token of a hold (SRV-118) and the id of a program that arms a level (SRV-122) are
+    /// zeros in the messages, but not in the frames, see [Tap::wants_frames](ww_tap::Tap::wants_frames).
     pub fn tap(self, source: impl Into<crate::tap::TapSource>) -> Self {
         let mut c = self;
         c.tap = Some(source.into());

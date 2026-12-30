@@ -32,6 +32,11 @@ mod errors_example;
 #[expect(dead_code, reason = "main runs from cargo run, not here")]
 mod hold_example;
 
+#[path = "../../examples/arm.rs"]
+#[expect(dead_code, reason = "main runs from cargo run, not here")]
+mod arm_example;
+
+mod arm;
 mod hold;
 
 use bench_supply::BenchSupply;
@@ -40,14 +45,37 @@ use tokio::sync::oneshot;
 use wire_weaver_client::observe::on_change;
 use wire_weaver_client::{CallError, in_process};
 
-/// Runs `test` against a simulated bench supply at `path`.
+/// Runs `test` against a simulated bench supply at `path`, which programs arm.
 async fn with_device<F: Future<Output = ()>>(path: &str, test: impl FnOnce(BenchSupply) -> F) {
-    let local = tokio::task::LocalSet::new();
     let (stop_tx, stop_rx) = oneshot::channel::<()>();
     let incoming = in_process::ws_device(path);
-    let device = local.spawn_local(bench_supply::simulated(incoming, async {
+    let serve = bench_supply::simulated(incoming, async {
         _ = stop_rx.await;
-    }));
+    });
+    run_with_device(path, serve, stop_tx, test).await;
+}
+
+/// [with_device] for a device that serves holds.
+async fn with_holds_device<F: Future<Output = ()>>(
+    path: &str,
+    test: impl FnOnce(BenchSupply) -> F,
+) {
+    let (stop_tx, stop_rx) = oneshot::channel::<()>();
+    let incoming = in_process::ws_device(path);
+    let serve = bench_supply::simulated_holds(incoming, async {
+        _ = stop_rx.await;
+    });
+    run_with_device(path, serve, stop_tx, test).await;
+}
+
+async fn run_with_device<F: Future<Output = ()>>(
+    path: &str,
+    serve: impl Future<Output = ()> + 'static,
+    stop_tx: oneshot::Sender<()>,
+    test: impl FnOnce(BenchSupply) -> F,
+) {
+    let local = tokio::task::LocalSet::new();
+    let device = local.spawn_local(serve);
     local
         .run_until(async {
             let host = BenchSupply::config(|c| c.in_process_path(path.to_owned()).no_ww_usb())

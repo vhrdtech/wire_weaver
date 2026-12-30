@@ -2,6 +2,7 @@
 
 ### Fixes
 
+- `ww hold` no longer logs how it connects into the output of the program it runs (SRV-118).
 - `ww lifecycle show` says that a device without holds refuses what needs one (SRV-118).
 - `ww lifecycle test` fails on failed writes a device only counts, and stops before one that describes no values (SRV-118).
 - `ww bus watch` shows a node that joins right after the start; it could miss it on a busy PC (CBUS-10).
@@ -10,8 +11,16 @@
 - `ww` closes the CAN buses a command opened, so a `ww_can` channel gets its configuration back (TR-40).
 - `ww hub who` keys a USB device without a serial number by its port (`usb:<vid>:<pid>@<bus>-<ports>`), so two such boards show apart (STD-139).
 
+### Breaking
+
+- `LevelView` has `arming` and `covered_by_arming`, `CheckView` has `checked`: code that builds them must set them (SRV-122).
+
 ### Features
 
+- `ww arm LEVEL -- PROGRAM` runs a program with a level armed, and disarms the level when it exits (SRV-122).
+- `ww lifecycle show` and `test` work on levels that programs arm, and say what a device doesn't show (SRV-122).
+- `ww lifecycle test` prints "not checked" for a declared value it can't work out, and never passes then (SRV-122).
+- `ww hub armed` lists the armed levels, `ww hub disarm` stops a program on one after a yes (SRV-122).
 - `ww api trait` prints the API crate of a connected device or a saved bundle; `--out` writes it (SRV-128).
 - `ww call 'setpoint = "25 °C"'` writes a temperature or a timestamp as `ww` prints it (CLT-134).
 - `ww bus schedule` draws a bus's cycle and compares each node's table and slot counts (CBUS-23).

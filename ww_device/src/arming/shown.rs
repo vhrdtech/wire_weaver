@@ -127,6 +127,18 @@ impl<const PLACES: usize> Arms<PLACES> {
     /// Counts what [armed](Self::armed) and [last_end](Self::last_end) show: a level that is armed or gets other terms,
     /// an arming that ended, its safe values written. Never a ping.
     pub fn changes(&self) -> u32 {
-        self.lock(|table| table.changes)
+        // an event counts in one of the two or in both, each time upwards: it never leaves the sum as it was
+        self.lock(|table| table.armed_changes.wrapping_add(table.end_changes))
+    }
+
+    /// Counts what [armed](Self::armed) shows: a level that is armed or gets other terms, an arming that ended.
+    pub fn armed_changes(&self) -> u32 {
+        self.lock(|table| table.armed_changes)
+    }
+
+    /// Counts what [last_end](Self::last_end) shows: an arming that ended, its safe values written. Never a level that
+    /// is armed, so a property over the last end isn't sent again for one.
+    pub fn end_changes(&self) -> u32 {
+        self.lock(|table| table.end_changes)
     }
 }

@@ -93,6 +93,8 @@
 
 ### Features
 
+- Firmware arms a level of another board: `arm`, `ping` and `disarm` of the async and blocking client, `client::arming` (SRV-122).
+- `Arms::armed_changes` and `end_changes`: a property of the last end is not sent again when a level is armed (SRV-122).
 - `Arms::armed`, `last_end` and `changes`: a firmware shows all armed levels in one property (SRV-122).
 - The link session of an armed program is never given to a new host (SRV-122).
 - `Arming` tells a missed ping, a lost program and a person's stop apart, and reports steps, ages and kept outputs (SRV-122).

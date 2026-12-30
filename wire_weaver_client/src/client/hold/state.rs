@@ -3,6 +3,7 @@
 
 use super::clock;
 use crate::Error;
+use crate::client::arming::paths::{ArmingPaths, Calls};
 use crate::locked::Locked;
 use crate::rt::StdInstant;
 use std::fmt::{Display, Formatter};
@@ -243,6 +244,24 @@ impl<W: Loss> Shared<W> {
         self.state.locked().signs == Signs::Gone
     }
 
+    /// Whether an end of this hold may go out: once it is over for good, the end could only reach the one that took its
+    /// place, which has the same token.
+    ///
+    /// # Errors
+    ///
+    /// The loss, when it is over.
+    pub(crate) fn may_end(&self) -> Result<(), Error> {
+        if !self.is_over() {
+            return Ok(());
+        }
+        self.tell(clock::now()).map_err(W::into_error)
+    }
+
+    /// Whether the program knows that it lost the level: from then on nothing may keep the level on for it.
+    pub(crate) fn is_known_lost(&self) -> bool {
+        self.state.locked().lost.is_some()
+    }
+
     /// Whether another sign of life may go out.
     pub(crate) fn wants_signs(&self) -> bool {
         self.state.locked().signs == Signs::Wanted
@@ -376,9 +395,8 @@ struct Program {
     /// The same for the levels it arms.
     arm_id: ArmId,
     known: Mutex<Vec<Entry>>,
-    /// Where the trait `Arming` is mounted in the levels this program armed: its calls there are no commands. One
-    /// entry a level of the API at most
-    armings: Mutex<Vec<Vec<ResourceIndex>>>,
+    /// Where the trait `Arming` is mounted: its calls there are no commands, and have a secret in them
+    armings: ArmingPaths,
     /// The lowest priority a call or write was sent with
     lowest: Mutex<Priority>,
 }
@@ -396,7 +414,7 @@ impl Default for HoldRegistry {
             token: HoldToken::from_random(crate::rt::random()),
             arm_id: ArmId::from_random(crate::rt::random()),
             known: Mutex::default(),
-            armings: Mutex::default(),
+            armings: ArmingPaths::default(),
             lowest: Mutex::new(Priority::HIGHEST),
         }))
     }
@@ -445,10 +463,27 @@ impl HoldRegistry {
 
     /// The trait `Arming` is mounted at `path`: its calls there pass a loss and keep their place among the writes.
     pub(crate) fn note_arming(&self, path: Vec<ResourceIndex>) {
-        let mut armings = self.0.armings.locked();
-        if !armings.contains(&path) {
-            armings.push(path);
+        self.0.armings.note(path);
+    }
+
+    /// Where the trait `Arming` is mounted, as far as this connection learned it: it learns more.
+    pub(crate) fn arming_paths(&self) -> &ArmingPaths {
+        &self.0.armings
+    }
+
+    /// Refuses `arm`, `ping` and `disarm` at a shared time or in a multi request, as the device does (SRV-122): they run
+    /// only as they arrive.
+    pub(crate) fn allow_arming(
+        &self,
+        path_kind: &PathKindOwned,
+        kind: &RequestKindOwned,
+    ) -> Result<(), Error> {
+        let is_alone = matches!(kind, RequestKindOwned::Call { .. });
+        if is_alone || !self.0.armings.are_called(path_kind, kind, Calls::Known) {
+            return Ok(());
         }
+        let refusal = ww_client_server::dispatch::arming_refusal().make_owned()?;
+        Err(Error::from_item(refusal, None))
     }
 
     /// Which call of a trait `Arming` that this program noted a request of `kind` to `path` is.
@@ -461,8 +496,7 @@ impl HoldRegistry {
             return None;
         };
         let (method, mount) = path.split_last()?;
-        let armings = self.0.armings.locked();
-        if !armings.iter().any(|arming| arming == mount) {
+        if !self.0.armings.has(mount) {
             return None;
         }
         match method.get().0 {
@@ -699,7 +733,7 @@ fn all_targets(
     }
 }
 
-fn holds_index(indices: &MultiIndexOwned, index: &ResourceIndex) -> bool {
+pub(crate) fn holds_index(indices: &MultiIndexOwned, index: &ResourceIndex) -> bool {
     let number = index.get().0;
     match indices {
         MultiIndexOwned::Range(range) => (range.start.0..range.end.0).contains(&number),

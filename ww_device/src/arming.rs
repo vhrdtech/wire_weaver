@@ -117,8 +117,10 @@ struct Table<const PLACES: usize> {
     changed: u32,
     /// The latest time a server gave: the property `state` is read without a clock
     now: Instant,
-    /// Counts what [Arms::armed] and [Arms::last_end] show
-    changes: u32,
+    /// See [Arms::armed_changes]
+    armed_changes: u32,
+    /// See [Arms::end_changes]
+    end_changes: u32,
     last: Last,
     /// What the whole device acts for, in the places with [Ended::GoingDown] and [Ended::Start]
     device: Option<Event>,
@@ -372,7 +374,8 @@ impl<const PLACES: usize> Arms<PLACES> {
                 closed: false,
                 changed: 0,
                 now: Instant::from_micros(0),
-                changes: 0,
+                armed_changes: 0,
+                end_changes: 0,
                 last: Last::NONE,
                 device: None,
             })),
@@ -453,7 +456,6 @@ impl<const PLACES: usize> Arms<PLACES> {
     /// that would reset the device waits for them.
     fn mark(&self, table: &mut Table<PLACES>, number: usize) {
         table.changed |= bit(number);
-        table.changes = table.changes.wrapping_add(1);
         let (mut held, mut acting) = (0, 0);
         for (number, slot) in table.slots.iter().enumerate() {
             match slot.phase {
@@ -490,6 +492,8 @@ impl<const PLACES: usize> Arms<PLACES> {
         slot.next = Way::First;
         slot.end = table.ends;
         table.last.ended(number, slot);
+        table.armed_changes = table.armed_changes.wrapping_add(1);
+        table.end_changes = table.end_changes.wrapping_add(1);
         if kept {
             slot.phase = Phase::Ended;
         } else {
@@ -530,6 +534,7 @@ impl<const PLACES: usize> Arms<PLACES> {
                 time: Millis::new(UNib32(slot.time.get())),
                 keeps_going: slot.keeps(rule),
             };
+            table.armed_changes = table.armed_changes.wrapping_add(1);
             self.mark(table, number);
             Answer::Granted(granted)
         })
@@ -856,6 +861,7 @@ impl<const PLACES: usize> Arms<PLACES> {
             for drop in &mut table.drop {
                 *drop |= bit(number);
             }
+            table.end_changes = table.end_changes.wrapping_add(1);
             self.mark(table, number);
         });
     }

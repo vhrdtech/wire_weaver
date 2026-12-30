@@ -1,7 +1,7 @@
 """Keeps an output of the bench supply on for as long as this script runs. The script holds the channel, so the
 device switches the output off by itself when the script is gone. Kill it to see that.
 
-Run the simulated device first (`cargo run -p bench_supply --example bench_supply_sim`), then
+Run the simulated device first (`cargo run -p bench_supply --example bench_supply_sim -- --holds`), then
 `python hold.py`, or `python hold.py ws://ADDRESS:PORT/ww` for another address.
 """
 

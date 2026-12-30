@@ -3,7 +3,7 @@
 //!
 //! Each line on its stdin changes the slot, answered `done` once the next request finds it so:
 //!
-//! - `load hub`, `load tv`, `load settings`: that module, in place of the one there;
+//! - `load hub`, `load tv`, `load settings`, `load rig`: that module, in place of the one there;
 //! - `unload`: an empty slot;
 //! - `tick N`: the loaded hub sends N on its open stream.
 
@@ -11,6 +11,7 @@ use std::io::{BufRead, Error, Write};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use mount_module::modules::{HubControl, HubModule, Loaded, SettingsTable, TvModule};
+use mount_module::rig::RigModule;
 use mount_module::tv::{Control, start_ipc};
 use wire_weaver::prelude::DeserializeShrinkWrapOwned;
 use ww_device::mount::ModelModule;
@@ -46,6 +47,7 @@ fn main() -> std::io::Result<()> {
             "load hub" => Some(Some(Loaded::Hub(HubModule::new(hub.clone())))),
             "load tv" => Some(Some(Loaded::Tv(Box::new(TvModule::linked())))),
             "load settings" => Some(Some(settings()?)),
+            "load rig" => Some(Some(Loaded::Rig(RigModule::default()))),
             "unload" => Some(None),
             other => {
                 let tick = other.strip_prefix("tick ").and_then(|n| n.parse().ok());

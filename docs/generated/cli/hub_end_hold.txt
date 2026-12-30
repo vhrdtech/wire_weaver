@@ -1,5 +1,5 @@
 End a program's hold on a level: the device takes the level to its safe state, as if the program were lost. The program
-hears it and may take the level again. Asks before it does
+hears it and may take the level again. Asks before it does. For an armed level: `ww hub disarm`
 
 Example: ww hub end-hold 0B135A01 3
 

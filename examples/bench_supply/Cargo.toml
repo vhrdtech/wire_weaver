@@ -21,12 +21,12 @@ path = "src/bin/hub_device.rs"
 bench_supply_api = { workspace = true, features = ["std"] }
 embassy-futures.workspace = true
 futures-util.workspace = true
-tests_common.workspace = true
 tokio = { workspace = true, features = ["sync", "rt", "time", "macros"] }
 wire_weaver.workspace = true
 wire_weaver_client = { workspace = true, features = ["hub", "in_process", "usb", "ws"] }
+ww_arming = { workspace = true, features = ["std"] }
 ww_client_server = { workspace = true, features = ["lifecycle", "std"] }
-ww_device = { workspace = true, features = ["futures-io", "lifecycle"] }
+ww_device = { workspace = true, features = ["arming", "futures-io", "lifecycle", "send-limit"] }
 ww_hub.workspace = true
 ww_si = { workspace = true, features = ["std"] }
 ww_stream = { workspace = true, features = ["std"] }
@@ -70,6 +70,10 @@ path = "examples/json.rs"
 [[example]]
 name = "bench_supply_hold"
 path = "examples/hold.rs"
+
+[[example]]
+name = "bench_supply_arm"
+path = "examples/arm.rs"
 
 [[example]]
 name = "bench_supply_multi"

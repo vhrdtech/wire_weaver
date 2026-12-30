@@ -1,0 +1,51 @@
+[package]
+name = "ww_registry"
+version.workspace = true
+authors.workspace = true
+description = "A device API built at start with a few calls, no macro and no heap: properties on static cells, methods as functions, units from the types"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[features]
+default = []
+# build against std instead of no_std: a simulator, tests
+std = [
+    "critical-section/std",
+    "exact_units/std",
+    "shrink_wrap/std",
+    "wire_weaver/std",
+    "ww_numeric/std",
+    "ww_self/std",
+]
+# defmt formatting for the setup errors
+defmt = ["dep:defmt", "ww_device/defmt"]
+
+[dependencies]
+critical-section.workspace = true
+defmt = { workspace = true, optional = true }
+# `dimensionless`: a plain number with a range is described as a `Ratio`; `thermal`: °C
+exact_units = { workspace = true, features = ["dimensionless", "shrink_wrap", "thermal"] }
+shrink_wrap.workspace = true
+wire_weaver.workspace = true
+ww_client_server.workspace = true
+ww_device.workspace = true
+# `i64`: the ends of a range in the model
+ww_numeric = { workspace = true, features = ["i64"] }
+ww_self = { workspace = true, features = ["hash", "writer"] }
+
+[dev-dependencies]
+# the lock of the tests and the examples in the docs
+critical-section = { workspace = true, features = ["std"] }
+exact_units = { workspace = true, features = ["electrical", "std"] }
+
+# The workspace lints, copied: this crate holds unsafe code (`unsafe = true` in layers.toml), which the workspace
+# forbids. Every unsafe block has a `// SAFETY:` comment.
+[lints.cargo]
+unused_workspace_dependencies = "deny"
+
+[lints.rust]
+unsafe_code = "allow" # unsafe = true in layers.toml: the workspace forbids it elsewhere
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(fuzzing)'] }

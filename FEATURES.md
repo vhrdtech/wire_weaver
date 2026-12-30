@@ -628,6 +628,34 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   server's answers, the slot's presence carries the model's hash, and the model with docs goes out in chunks over the
   slot's polls. Pointers: [Docs](docs/advanced/model_module.md), `tests/mount_module` `tests::model`, `ww_device`
   `mount::model::tests`.
+- ✅ **SRV-123 API built at start, without a macro** — `ww_registry`: a firmware registers `static` cells as properties
+  and functions as methods with a few calls, `no_std` and without a heap, and serves the result as the whole device or
+  in a mount slot (SRV-81). Clients see units, ranges, enums and docs as of any API. After a mistake the device serves
+  the property `setup_error`, which names the item in words. A method waits in a queue and runs in the firmware's loop;
+  `method_in_interrupt` runs one where the server is polled. 8 properties and 2 methods on a Cortex-M0+ at `fw-z`:
+  51.1 KB of flash for the whole image, 3.2 KB of RAM, 2.2 KB of stack once at start, 0.7 KB at most later.
+  Pointers: [Docs](docs/advanced/run_time_registry.md), `ww_registry`, `ww_self::writer`, `ww_device::mount::flat`,
+  `tests/run_time_registry`, `tests/mount_module` `tests::registry`, `just registry-budget`.
+- 📋 **SRV-124 Streams and observed properties of a registry** — numbers pushed into a `ww_registry::stream::Stream` reach
+  clients in batches at a set rate, and a changed cell reaches observing clients without code in the firmware. Done: a
+  test streams and observes a registry as a whole device and through a slot, a full queue drops items and counts them,
+  unloading the module closes both, and the costs on a Cortex-M0+ are known. The queue and the traits are there;
+  `Registry::stream` refuses the item.
+- 🚧 **SRV-125 Prototype layer over the registry** — `ww_sketch`: cells, methods and plots beside a blocking loop, the
+  server started in one call. Works: `Sketch`, `App::run` and `App::delay_ms`, `poll` from an interrupt, `Port` for a medium of one's own. Missing: RTT
+  first, then USB on RP2040 and RP2350, plots (SRV-124), blinks for a mistake. Done: a sketch runs on a board, its loop
+  blocks in `delay_ms` and the link stays up. Pointers: `ww_sketch`, `tests/run_time_registry` `sketch`.
+- 🚧 **SRV-126 C interface of the registry** — a static library with a header, no heap: properties on C variables, methods
+  as C callbacks, bytes in and out. Works: `ww_registry.h` with `bool` and `float` properties, methods without
+  arguments, run by `ww_run`, USB packets, a C program built in the tests and used by a client. Missing: the other types and units,
+  arguments and returns, streams, UART and UDP framing, the static library per chip family, a check of the header
+  against the Rust code, the unsafe code under Miri. Pointers: `ww_registry_c`, `tests/run_time_registry` `c_interface`.
+- 🚧 **SRV-127 Arduino library** — `WireWeaver.h`, a thin C++ layer over SRV-126 with a static library for each chip
+  family. Works: the header, compiled and served on a PC by a test. Missing: transports, the compiled library. Done: a
+  sketch builds in the Arduino IDE for an RP2040 and a client uses it. Pointers: `arduino/WireWeaver`.
+- 📋 **SRV-128 A trait printed from a device** — `ww api trait` prints the API crate of a connected device or a saved
+  bundle: the `#[ww_api_root]` trait with its docs, units, enums and types, so that a prototype built at start becomes a
+  project. Done: the printed crate's own model equals the device's but for the crate's name.
 - ✅ **SRV-83 Two borrowed observable slot presences** — An async `no_alloc` server whose observed getters return values
   borrowed from the server (two slots' `MountPresence<'_>`) compiles, as each getter is read where its value is used. It
   costs 0.4 KiB of flash for 4 observed properties on a Cortex-M0+ at `fw-z`. Pointers:

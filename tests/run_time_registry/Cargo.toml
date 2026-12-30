@@ -1,0 +1,41 @@
+[package]
+name = "run_time_registry"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+publish = false
+license.workspace = true
+repository.workspace = true
+description = "Tests of ww_registry: an API built at start, served as the whole device and in a mount slot"
+
+[dependencies]
+
+[build-dependencies]
+cc.workspace = true
+
+[dev-dependencies]
+exact_units = { workspace = true, features = ["electrical", "shrink_wrap", "std", "thermal"] }
+futures-util.workspace = true
+mount_model_api.workspace = true
+tests_common.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "rt-multi-thread", "sync"] }
+tracing-subscriber.workspace = true
+wire_weaver.workspace = true
+wire_weaver_client = { workspace = true, features = ["in_process"] }
+ww_client_server.workspace = true
+ww_device.workspace = true
+ww_link.workspace = true
+ww_quantity.workspace = true
+ww_registry = { workspace = true, features = ["std"] }
+ww_registry_c = { workspace = true, features = ["std"] }
+ww_self = { workspace = true, features = ["std"] }
+ww_sketch = { workspace = true, features = ["std"] }
+
+# The workspace lints, copied: this crate holds unsafe code (`unsafe = true` in layers.toml), which the workspace
+# forbids. Every unsafe block has a `// SAFETY:` comment.
+[lints.cargo]
+unused_workspace_dependencies = "deny"
+
+[lints.rust]
+unsafe_code = "allow" # unsafe = true in layers.toml: the workspace forbids it elsewhere
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(fuzzing)'] }

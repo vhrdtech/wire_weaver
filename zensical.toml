@@ -254,6 +254,7 @@ nav = [
                             "advanced/mount_clients.md"
                         ]
                     },
+                    "advanced/run_time_registry.md",
                     { "Wasm modules" = [
                             "advanced/modules.md",
                             "advanced/module_slot.md",

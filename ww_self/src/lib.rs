@@ -101,6 +101,8 @@ pub use value::{DEFAULT_MAX_VALUES, MAX_DECODE_DEPTH, check_args_count};
 mod visitor;
 #[cfg(feature = "std")]
 pub use visitor::{visit, visit_mut};
+#[cfg(feature = "writer")]
+pub mod writer;
 
 use shrink_wrap::prelude::*;
 pub use ww_numeric::{NumericAnyType, NumericBaseType};

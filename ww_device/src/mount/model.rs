@@ -11,27 +11,13 @@ use alloc::string::String;
 use alloc::vec::Vec;
 use core::fmt;
 
+use shrink_wrap::BufWriter;
 use shrink_wrap::prelude::{DeserializeShrinkWrap, SerializeShrinkWrapOwned, ShrinkWrapError};
-use ww_client_server::util::{
-    ser_err_event, ser_ok_event, ser_stream_data_bytes_event, ser_stream_sideband_event,
-    ser_value_event,
-};
-use ww_client_server::{
-    Error, ErrorKind, EventKind, PathKind, Request, RequestKind, StreamSideband, err_seq,
-};
-use ww_error::{CommonError, CommonErrorOwned};
+use ww_error::{CommonErrorOwned, RawCommonError};
 use ww_self::{ApiBundleOwned, ApiItemKindOwned, MAGIC, Multiplicity, PropertyAccess};
 
+use super::flat::{Answered, AsCommon, FlatApi, FlatItem, Introspections, Refusal, answer};
 use super::{Module, ModuleError, Outbox};
-
-/// Bytes of the model in one `StreamData` event of an `Introspect` answer: what a generated server sends.
-pub const INTROSPECT_CHUNK_MAX: usize = 128;
-
-/// Bytes of a `StreamData` event around its chunk: the seq, the flags, the kind, the empty path and their sizes.
-const CHUNK_EVENT_HEAD_MAX: usize = 32;
-
-/// `Introspect` requests answered at once; the slot holds no more requests in flight than this.
-const INTROSPECTIONS_MAX: usize = super::IN_FLIGHT_MAX;
 
 /// The values of a [ModelModule]'s properties, by the property's id in the model (its `ApiItem::id`).
 pub trait PropertyTable {
@@ -138,7 +124,7 @@ struct Entry {
 /// Requests get the answers a generated server of the same API sends: `Value` and `Written`, `BadPath` for an id
 /// the model doesn't have, `OperationNotSupported` for a write to a read-only property, a call or a stream open,
 /// and the [PropertyRefusal] of the table. `Introspect` at the root sends the model with its docs in chunks of
-/// [INTROSPECT_CHUNK_MAX] bytes, as many as fit the slot's event buffer (`OUT` of the
+/// [INTROSPECT_CHUNK_MAX](super::flat::INTROSPECT_CHUNK_MAX) bytes, as many as fit the slot's event buffer (`OUT` of the
 /// [ModuleSlot](super::ModuleSlot)) at a time and the rest at the slot's next polls: `OUT` must hold one chunk
 /// with its event, 160 bytes. A request without a seq gets no answer, a write without one is still written;
 /// `Introspect`, which a client sends without one, is answered all the same.
@@ -152,8 +138,7 @@ pub struct ModelModule<T> {
     with_docs: Vec<u8>,
     /// The value a read takes from the table, kept for the next one.
     value: Vec<u8>,
-    /// `Introspect` requests not answered whole yet: the seq and the bytes of the model sent.
-    introspecting: Vec<(u32, usize)>,
+    introspections: Introspections,
 }
 
 impl<T: PropertyTable> ModelModule<T> {
@@ -230,7 +215,7 @@ impl<T: PropertyTable> ModelModule<T> {
             no_docs,
             with_docs,
             value: Vec::new(),
-            introspecting: Vec::new(),
+            introspections: Introspections::default(),
         })
     }
 
@@ -253,169 +238,61 @@ impl<T: PropertyTable> ModelModule<T> {
     pub fn introspection_len(&self) -> usize {
         self.with_docs.len()
     }
+}
 
-    /// The answer to `request` in `reply`; empty when it has none.
-    fn answer<'r>(
+impl<T: PropertyTable> FlatApi for ModelModule<T> {
+    type Common = CommonErrorOwned;
+
+    fn item(&self, id: u32) -> Option<FlatItem> {
+        let entry = self.entries.iter().find(|e| e.id == id)?;
+        Some(match entry.omitted {
+            true => FlatItem::Omitted,
+            false => FlatItem::Property {
+                readable: entry.readable,
+                writable: entry.writable,
+            },
+        })
+    }
+
+    fn can_introspect(&self) -> bool {
+        !self.introspections.is_full()
+    }
+
+    fn read(
         &mut self,
-        request: &Request<'_>,
-        events: &mut Outbox<'_>,
-        reply: &'r mut [u8],
+        id: u32,
+        value: &mut BufWriter<'_>,
+    ) -> Result<(), Refusal<CommonErrorOwned>> {
+        self.value.clear();
+        self.table.read(id, &mut self.value)?;
+        value
+            .write_raw_slice(&self.value)
+            .map_err(|_| Refusal::TooLong)
+    }
+
+    fn write(&mut self, id: u32, value: &[u8]) -> Result<(), Refusal<CommonErrorOwned>> {
+        Ok(self.table.write(id, value)?)
+    }
+}
+
+impl From<PropertyRefusal> for Refusal<CommonErrorOwned> {
+    fn from(refusal: PropertyRefusal) -> Self {
+        match refusal {
+            PropertyRefusal::Common(common) => Refusal::Common(common),
+            PropertyRefusal::Undecodable => Refusal::Undecodable,
+            PropertyRefusal::Unimplemented => Refusal::Unimplemented,
+        }
+    }
+}
+
+impl AsCommon for CommonErrorOwned {
+    fn with_common<'r>(
+        &self,
+        write: impl FnOnce(RawCommonError<'_>) -> Result<&'r [u8], ShrinkWrapError>,
     ) -> Result<&'r [u8], ShrinkWrapError> {
-        let seq = request.seq.0;
-        let refuse =
-            |reply: &'r mut [u8], es: u32, kind: ErrorKind<'_>| refuse(reply, seq, es, kind);
-        let PathKind::Absolute { path } = &request.path_kind else {
-            // the slot turns global paths into absolute ones before they reach a module
-            return refuse(
-                reply,
-                err_seq::LEVEL_NOT_SUPPORTED,
-                ErrorKind::PathKindNotSupported,
-            );
-        };
-        let mut ids = path.iter();
-        let first = match ids.next() {
-            None => None,
-            Some(Ok(id)) => Some(id.get().0),
-            Some(Err(_)) => {
-                return refuse(reply, err_seq::LEVEL_BAD_PATH, ErrorKind::PathDesFailed);
-            }
-        };
-        if let RequestKind::Observe { .. } = request.kind {
-            return refuse(reply, err_seq::OBSERVE_PATH, ErrorKind::BadPath);
-        }
-        let Some(id) = first else {
-            return match request.kind {
-                RequestKind::Introspect if self.introspecting.len() >= INTROSPECTIONS_MAX => {
-                    refuse(reply, err_seq::INTROSPECT, ErrorKind::Overloaded)
-                }
-                // a client introspects without a seq: the answer is stream data at the root
-                RequestKind::Introspect => {
-                    self.introspecting.push((seq, 0));
-                    self.introspect(events);
-                    Ok(&[])
-                }
-                RequestKind::Unknown(_) => refuse(
-                    reply,
-                    err_seq::REQUEST_KIND_UNKNOWN,
-                    ErrorKind::OperationNotSupported,
-                ),
-                _ => refuse(
-                    reply,
-                    err_seq::LEVEL_NOT_SUPPORTED,
-                    ErrorKind::OperationNotSupported,
-                ),
-            };
-        };
-        let Some(entry) = self.entries.iter().find(|e| e.id == id).copied() else {
-            return refuse(reply, err_seq::LEVEL_BAD_PATH, ErrorKind::BadPath);
-        };
-        if entry.omitted {
-            return refuse(reply, err_seq::LEVEL_OMITTED, ErrorKind::Unimplemented);
-        }
-        if ids.next().is_some() {
-            // a property has nothing below it
-            return refuse(reply, err_seq::LEVEL_BAD_PATH, ErrorKind::BadPath);
-        }
-        match &request.kind {
-            RequestKind::Read if entry.readable => {
-                if seq == 0 {
-                    return Ok(&[]);
-                }
-                self.value.clear();
-                match self.table.read(id, &mut self.value) {
-                    Ok(()) => ser_value_event(reply, seq, &self.value),
-                    Err(refusal) => refused(reply, seq, &refusal),
-                }
-            }
-            RequestKind::Write { data } if entry.writable => {
-                match self.table.write(id, data.as_slice()) {
-                    _ if seq == 0 => Ok(&[]),
-                    Ok(()) => ser_ok_event(reply, seq, EventKind::Written),
-                    Err(refusal) => refused(reply, seq, &refusal),
-                }
-            }
-            RequestKind::Unknown(_) => refuse(
-                reply,
-                err_seq::REQUEST_KIND_UNKNOWN,
-                ErrorKind::OperationNotSupported,
-            ),
-            _ => refuse(
-                reply,
-                err_seq::KIND_NOT_TAKEN,
-                ErrorKind::OperationNotSupported,
-            ),
-        }
-    }
-
-    /// The model with docs in `StreamData` chunks at the root under each pending `Introspect`'s seq, then `Close`:
-    /// a generated server's answer to `Introspect`. Sends what fits `events`, the rest at the next call.
-    fn introspect(&mut self, events: &mut Outbox<'_>) {
-        let mut scratch = [0u8; INTROSPECT_CHUNK_MAX + CHUNK_EVENT_HEAD_MAX];
-        while let Some((seq, sent)) = self.introspecting.first_mut() {
-            let rest = self.with_docs.get(*sent..).unwrap_or_default();
-            let chunk = rest.get(..INTROSPECT_CHUNK_MAX).unwrap_or(rest);
-            let event = if chunk.is_empty() {
-                ser_stream_sideband_event(&mut scratch, *seq, &[], StreamSideband::Close)
-            } else {
-                ser_stream_data_bytes_event(&mut scratch, *seq, &[], chunk)
-            };
-            let Ok(event) = event else {
-                // can't happen with the head's margin: the client's request times out
-                self.introspecting.remove(0);
-                continue;
-            };
-            if event.len() > events.room() || events.push(event).is_err() {
-                return;
-            }
-            if chunk.is_empty() {
-                self.introspecting.remove(0);
-            } else {
-                *sent += chunk.len();
-            }
-        }
-    }
-}
-
-/// The error event of `kind` at `es` under `seq`; nothing for a request without a seq.
-fn refuse<'r>(
-    reply: &'r mut [u8],
-    seq: u32,
-    es: u32,
-    kind: ErrorKind<'_>,
-) -> Result<&'r [u8], ShrinkWrapError> {
-    if seq == 0 {
-        return Ok(&[]);
-    }
-    ser_err_event(reply, seq, Error::new(es, kind))
-}
-
-/// The error event of `refusal` under `seq`.
-fn refused<'r>(
-    reply: &'r mut [u8],
-    seq: u32,
-    refusal: &PropertyRefusal,
-) -> Result<&'r [u8], ShrinkWrapError> {
-    match refusal {
-        PropertyRefusal::Common(common) => {
-            // the protocol carries the borrowed form: the owned one goes through its bytes
-            let bytes = common.to_ww_bytes_owned()?;
-            let common = CommonError::from_ww_bytes(&bytes)?;
-            let error = Error::new(err_seq::property::HANDLER, ErrorKind::Common(common));
-            ser_err_event(reply, seq, error)
-        }
-        PropertyRefusal::Undecodable => ser_err_event(
-            reply,
-            seq,
-            Error::new(
-                err_seq::property::WRITE_DECODE,
-                ErrorKind::PropertyDesFailed,
-            ),
-        ),
-        PropertyRefusal::Unimplemented => ser_err_event(
-            reply,
-            seq,
-            Error::new(err_seq::property::HANDLER, ErrorKind::Unimplemented),
-        ),
+        // the protocol carries the borrowed form: the owned one goes through its bytes
+        let bytes = self.to_ww_bytes_owned()?;
+        write(RawCommonError::from_ww_bytes(&bytes)?)
     }
 }
 
@@ -439,7 +316,7 @@ impl<T: PropertyTable> Module for ModelModule<T> {
     }
 
     fn poll(&mut self, events: &mut Outbox<'_>) -> Result<(), ModuleError> {
-        self.introspect(events);
+        self.introspections.send(&self.with_docs, events);
         Ok(())
     }
 
@@ -450,9 +327,15 @@ impl<T: PropertyTable> Module for ModelModule<T> {
         reply: &'r mut [u8],
     ) -> Result<&'r [u8], ModuleError> {
         // a request that doesn't decode is answered `ResponseSerFailed` by the slot, as for a generated server
-        let request = Request::from_ww_bytes(request).map_err(|_| ModuleError::ReplyTooLong)?;
-        self.answer(&request, events, reply)
-            .map_err(|_| ModuleError::ReplyTooLong)
+        let answered = answer(self, request, reply).map_err(|_| ModuleError::ReplyTooLong)?;
+        match answered {
+            Answered::Reply(reply) => Ok(reply),
+            Answered::Introspect { seq, .. } => {
+                self.introspections.add(seq);
+                self.introspections.send(&self.with_docs, events);
+                Ok(&[])
+            }
+        }
     }
 }
 

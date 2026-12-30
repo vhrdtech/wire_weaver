@@ -3547,6 +3547,7 @@ dependencies = [
  "ww_client_server",
  "ww_device",
  "ww_keyed",
+ "ww_registry",
  "ww_self",
  "ww_si",
  "ww_stream",
@@ -4012,6 +4013,9 @@ name = "portable-atomic"
 version = "1.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "05c8b63e8d9609db387f0324918f81d68fe27748f084ef092fb35954d0539a85"
+dependencies = [
+ "critical-section",
+]
 
 [[package]]
 name = "portable-atomic-util"
@@ -4508,6 +4512,29 @@ dependencies = [
  "critical-section",
  "portable-atomic",
  "ufmt-write",
+]
+
+[[package]]
+name = "run_time_registry"
+version = "0.28.1"
+dependencies = [
+ "cc",
+ "exact_units",
+ "futures-util",
+ "mount_model_api",
+ "tests_common",
+ "tokio",
+ "tracing-subscriber",
+ "wire_weaver",
+ "wire_weaver_client",
+ "ww_client_server",
+ "ww_device",
+ "ww_link",
+ "ww_quantity",
+ "ww_registry",
+ "ww_registry_c",
+ "ww_self",
+ "ww_sketch",
 ]
 
 [[package]]
@@ -7217,6 +7244,33 @@ dependencies = [
 ]
 
 [[package]]
+name = "ww_registry"
+version = "0.28.1"
+dependencies = [
+ "critical-section",
+ "defmt 1.1.1",
+ "exact_units",
+ "shrink_wrap",
+ "wire_weaver",
+ "ww_client_server",
+ "ww_device",
+ "ww_numeric",
+ "ww_self",
+]
+
+[[package]]
+name = "ww_registry_c"
+version = "0.28.1"
+dependencies = [
+ "critical-section",
+ "exact_units",
+ "shrink_wrap",
+ "ww_device",
+ "ww_link",
+ "ww_registry",
+]
+
+[[package]]
 name = "ww_self"
 version = "0.3.0"
 dependencies = [
@@ -7266,6 +7320,18 @@ dependencies = [
  "exact_units",
  "shrink_wrap",
  "ww_numeric",
+]
+
+[[package]]
+name = "ww_sketch"
+version = "0.28.1"
+dependencies = [
+ "critical-section",
+ "exact_units",
+ "portable-atomic",
+ "static_cell",
+ "ww_device",
+ "ww_registry",
 ]
 
 [[package]]

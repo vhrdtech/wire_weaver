@@ -18,6 +18,11 @@
 - The interrupt of a `Schedule` gives way between the frames it takes back: a slot's value is set in time (TR-51).
 - `Hold` asks for no outcomes when none can be new; drivers can implement `TakeBack::has_outcomes` for it (TR-51).
 
+### Features
+
+- `mount::flat`: the answers of an API without a generated server, for a `Module` of one's own; `Outbox::room` is public (SRV-123).
+- `mount::flat::late_reply`: a `FlatApi` answers a call later (SRV-123).
+
 ### Breaking
 
 - `CanHold::read_received` tells whether there was a frame: a CAN driver returns it, a wrapper passes it on (TR-51).

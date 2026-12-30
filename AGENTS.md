@@ -239,6 +239,8 @@ The codegen pipeline (read `wire_weaver_derive`, then `wire_weaver_core`):
 - **Transport and device**: `ww_link` (link layer), `ww_framer` (packs small messages into packets and splits big
   ones), `ww_device` (sans-IO `DeviceLink`, async `Server` with `wait()`/`handle()`, `blocking::Server`; RTT,
   WebSocket, UDP and `embassy-net` behind features), `mcu/wire_weaver_usb_embassy` (embassy-usb class).
+- **APIs built at start** (SRV-123): `ww_registry` (cells and functions, no macro, no heap), `ww_sketch` (prototypes),
+  `ww_registry_c` with `arduino/WireWeaver`; their tests are in `tests/run_time_registry`.
 - **Device-side crates**: `ww_stream` (streams, observe), `ww_settings`, `mcu/ww_ecc_flash` (`EccSafeFlash`,
   `docs/advanced/ecc_flash.md`), `ww_lz4`.
 - **Host tools**: `wire_weaver_cli` (library: the generic `ww` commands and the registry each command registers

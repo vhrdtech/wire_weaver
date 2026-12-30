@@ -9,6 +9,10 @@ license.workspace = true
 repository.workspace = true
 description = "Tests of the Python module (TOOL-27, TOOL-46, TOOL-47, TOOL-49): wire_weaver_py as an extension module, built by maturin."
 
+[package.metadata.cargo-machete]
+# the code ww_codegen! generates names them
+ignored = ["ww_arming", "ww_client_server", "ww_stream"]
+
 [lib]
 crate-type = ["cdylib"]
 # a Python extension module: its tests are the pytest files beside it, `just test-module-py`
@@ -28,10 +32,6 @@ ww_arming = { workspace = true, features = ["std"] }
 ww_client_server = { workspace = true, features = ["std"] }
 ww_device = { workspace = true, features = ["arming"] }
 ww_stream = { workspace = true, features = ["std"] }
-
-[package.metadata.cargo-machete]
-# the code ww_codegen! generates names them
-ignored = ["ww_arming", "ww_client_server", "ww_stream"]
 
 [lints]
 workspace = true

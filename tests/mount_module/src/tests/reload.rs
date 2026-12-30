@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 
 use wire_weaver::prelude::*;
 use wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned;
-use wire_weaver::ww_api::mount::MountPresence;
+use wire_weaver::ww_api::mount::{LoadCount, MountPresence};
 use wire_weaver::ww_version::{ApiHash, ApiHashPair};
 use ww_client_server::mount::ApiTag;
 use ww_client_server::observe::ObserveRequestOwned;
@@ -391,6 +391,78 @@ async fn a_commit_after_a_reload_needs_a_write() {
     let answer = device.api(&[], commit()).await;
     assert!(!is_changed(&answer), "{answer:?}");
     assert_eq!(after.load(Ordering::SeqCst), 2);
+}
+
+/// Values staged on both sides of a reload: a commit that names its load can't say `Written` for the ones that are gone.
+#[tokio::test]
+async fn a_commit_runs_only_in_the_load_it_names() {
+    let mut device = Direct::new();
+    let (module, _) = supply("limit", cell(1));
+    let api = tag_of(&module);
+    device.load(module);
+    device.api(&[LEVEL], write(5).in_mount(api)).await;
+    let old = LoadCount(device.loads());
+    let (module, requests) = supply("limit", cell(1));
+    device.load(module);
+    device.api(&[LEVEL], write(6).in_mount(api)).await;
+    assert_eq!(requests.load(Ordering::SeqCst), 1);
+
+    let commit = |load| RequestKindOwned::Commit.in_load(load).in_mount(api);
+    for request in [commit(old), now(commit(old)), commit(old.next().next())] {
+        let answer = device.api(&[], request).await;
+        assert!(is_changed(&answer), "{answer:?}");
+    }
+    let ids = [HUB, API];
+    assert!(device.ask(0, &ids, commit(old)).await.is_none());
+    assert_eq!((requests.load(Ordering::SeqCst), device.stale()), (1, 4));
+
+    // the module gets a plain commit, as without a load
+    let plain = device
+        .api(&[], RequestKindOwned::Commit.in_mount(api))
+        .await;
+    for request in [commit(old.next()), now(commit(old.next()))] {
+        let answer = device.api(&[], request).await;
+        assert_eq!(format!("{answer:?}"), format!("{plain:?}"));
+    }
+    assert!(!is_changed(&plain), "{plain:?}");
+    assert_eq!(requests.load(Ordering::SeqCst), 4);
+
+    // nothing but a commit names a load
+    let other = write(7).in_load(old.next()).in_mount(api);
+    let answer = device.api(&[LEVEL], other).await;
+    assert!(is_not_supported(&answer), "{answer:?}");
+    assert_eq!(device.stale(), 4);
+}
+
+/// A commit for a slot further in names the load of each slot on its way.
+#[tokio::test]
+async fn a_commit_names_the_load_of_each_slot() {
+    let mut device = Direct::new();
+    let (module, requests) = counted(Loaded::Tv(Box::new(TvModule::linked())));
+    let (outer, inner) = (tag_of(&module), tag_of(&hub_module().0));
+    device.load(module);
+    let load = LoadCount(device.loads());
+    // the outer module has to have been written to
+    device
+        .api(&[HUB, API, 0], write(1).in_mount(inner).in_mount(outer))
+        .await;
+    assert_eq!(requests.load(Ordering::SeqCst), 1);
+    let commit = |load: LoadCount| {
+        let inside = RequestKindOwned::Commit
+            .in_load(LoadCount(1))
+            .in_mount(inner);
+        inside.in_load(load).in_mount(outer)
+    };
+    let answer = device.api(&[HUB, API], commit(load.next())).await;
+    assert!(is_changed(&answer), "{answer:?}");
+    assert_eq!(requests.load(Ordering::SeqCst), 1);
+    // it reaches the inner slot, where nothing is loaded
+    let answer = device.api(&[HUB, API], commit(load)).await;
+    assert!(
+        matches!(answer, Some(Err(ErrorKindOwned::Unavailable))),
+        "{answer:?}"
+    );
+    assert_eq!(requests.load(Ordering::SeqCst), 2);
 }
 
 /// Modules of each sort in place of each other: a linked server, a registry, a model built at run time.

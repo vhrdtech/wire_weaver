@@ -1394,10 +1394,7 @@ impl<'i> Request<'i> {
         request.kind = match kind.read()? {
             #[cfg(feature = "timed")]
             RequestKind::At { .. } => RequestKind::Unknown(timed::AT_DISCRIMINANT),
-            // the wrapper of a slot further in is that slot's to open
-            RequestKind::Extended { op }
-                if !matches!(op.read(), Ok(extended::ExtendedKind::InMount { .. })) =>
-            {
+            RequestKind::Extended { op } if !op.read().is_ok_and(|op| is_for_a_slot(&op)) => {
                 RequestKind::Unknown(extended::EXTENDED_DISCRIMINANT)
             }
             kind => kind,
@@ -1431,6 +1428,23 @@ impl<'i> Request<'i> {
             };
         }
         Ok(self)
+    }
+}
+
+/// Whether what a request holds in its slot is a slot's to open: the wrapper of a slot further in, or a commit that
+/// names its load, also one for a slot further in.
+#[cfg(feature = "mounts")]
+fn is_for_a_slot(op: &extended::ExtendedKind<'_>) -> bool {
+    match op {
+        extended::ExtendedKind::InMount { .. } => true,
+        extended::ExtendedKind::InLoad { kind, .. } => match kind.read() {
+            Ok(RequestKind::Commit) => true,
+            Ok(RequestKind::Extended { op }) => {
+                matches!(op.read(), Ok(extended::ExtendedKind::InMount { .. }))
+            }
+            _ => false,
+        },
+        _ => false,
     }
 }
 

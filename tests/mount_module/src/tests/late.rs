@@ -12,6 +12,7 @@ use tokio::sync::mpsc;
 use tokio::task::LocalSet;
 use wire_weaver::prelude::*;
 use wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned;
+use wire_weaver::ww_api::mount::LoadCount;
 use wire_weaver_client::can::{CanBus, CanBusConfig, CanFrame, CanInterface};
 use wire_weaver_client::internal::Command;
 use wire_weaver_client::{Commander, Error};
@@ -322,6 +323,41 @@ async fn the_other_bus_brings_an_old_request_late() {
             buses.release(&buses.host[1..]).await;
             assert!(is_changed(late.await.unwrap()));
             assert_eq!((requests.load(Ordering::SeqCst), power.get()), (1, 2));
+            assert_eq!(buses.control.lock().unwrap().counters.stale, 1);
+        })
+        .await;
+}
+
+/// The first bus misses an urgent commit. The second one brings it once the same API was loaded again and something was
+/// written there.
+#[tokio::test(start_paused = true)]
+async fn the_other_bus_brings_an_old_commit_late() {
+    LocalSet::new()
+        .run_until(async {
+            let buses = TwoBuses::new("mount_late_commit").await;
+            let (old, _) = supply("limit", cell(1));
+            let api = tag_of(&old);
+            load(&buses.control, old).await;
+            let staged = super::reload::write(5).in_mount(api);
+            let answer = send(&buses.client.cmd, Priority::NORMAL, staged).await;
+            assert!(answer.is_ok(), "{answer:?}");
+            buses.hold(Priority::URGENT, 0);
+            let cmd = buses.client.cmd.clone();
+            let commit = RequestKindOwned::Commit.in_load(LoadCount(1)).in_mount(api);
+            let late =
+                tokio::task::spawn_local(async move { send(&cmd, Priority::URGENT, commit).await });
+            buses.wait_held(1).await;
+
+            let (module, requests) = supply("limit", cell(1));
+            load(&buses.control, module).await;
+            let write = super::reload::write(6).in_mount(api);
+            let answer = send(&buses.client.cmd, Priority::LOWEST, write).await;
+            assert!(answer.is_ok(), "{answer:?}");
+
+            assert!(!late.is_finished());
+            buses.release(&buses.host[1..]).await;
+            assert!(is_changed(late.await.unwrap()));
+            assert_eq!(requests.load(Ordering::SeqCst), 1);
             assert_eq!(buses.control.lock().unwrap().counters.stale, 1);
         })
         .await;

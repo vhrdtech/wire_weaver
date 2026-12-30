@@ -26,6 +26,7 @@
 ### Features
 
 - `ModuleSlot` counts its loads in its presence, and refused requests in `ModuleCounters::stale` (SRV-129).
+- `ModuleSlot` runs a commit that names its load only in that load, else it answers `MountChanged` (SRV-129).
 - `ModuleTraits::request_into_mount` names the loaded module's API in the request (SRV-129).
 - `mount::flat::answer_request` answers a request that is already decoded (SRV-124).
 - `ModuleSlot::link_lost` closes a module's streams and observed levels once no client is left (SRV-124).

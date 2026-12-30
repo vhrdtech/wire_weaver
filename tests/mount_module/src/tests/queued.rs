@@ -9,6 +9,7 @@ use std::task::{Context, Poll, Waker};
 use std::time::Duration;
 
 use wire_weaver::prelude::*;
+use wire_weaver::ww_api::mount::LoadCount;
 use ww_client_server::timed::{AtQueue, SharedTime};
 use ww_client_server::{EventKindOwned, EventOwned, PathKindOwned, RequestKindOwned, RequestOwned};
 use ww_device::timed::Timed;
@@ -316,4 +317,53 @@ fn a_request_that_waits_for_its_turn_is_checked_then() {
     let answer = device.answer(1);
     assert!(is_changed(&answer), "{answer:?}");
     assert_eq!((requests.load(Ordering::SeqCst), power.get()), (1, 2));
+}
+
+/// The same API is loaded again while a commit waits, and something is written to the new module before its turn: the
+/// commit was for the values of the old one.
+#[test]
+fn a_commit_that_waits_over_a_reload_is_refused() {
+    for is_timed in [false, true] {
+        let mut device = Device::connected();
+        let (old, _) = supply("limit", cell(1));
+        let api = tag_of(&old);
+        device.load(old);
+        device.send(1, Priority::NORMAL, write(5).in_mount(api));
+        device.run();
+        let commit = RequestKindOwned::Commit.in_load(LoadCount(1)).in_mount(api);
+        let read = || RequestKindOwned::Read.in_mount(api);
+        if is_timed {
+            let at = EPOCH_MS + device.clock.0.get() + 500;
+            let commit = RequestKindOwned::At {
+                t: UnixMicros::from_raw(at * 1000),
+                kind: Box::new(commit),
+            };
+            device.send(2, Priority::NORMAL, commit);
+            device.run();
+            let answer = device.answer(2);
+            assert!(
+                matches!(answer, Some(Ok(EventKindOwned::Queued { .. }))),
+                "{answer:?}"
+            );
+        } else {
+            device.send(2, Priority::LOWEST, commit);
+            device.send(3, Priority::URGENT, read());
+            while device.answer(3).is_none() {
+                device.step().expect("the read is served");
+            }
+            assert!(device.answer(2).is_none(), "it waits");
+        }
+
+        let (module, requests) = supply("limit", cell(1));
+        device.load(module);
+        device.send(4, Priority::URGENT, write(6).in_mount(api));
+        while device.answer(4).is_none() {
+            device.step().expect("the write is served");
+        }
+        device.clock.0.set(device.clock.0.get() + 500);
+        device.run();
+        let answer = device.answer(2);
+        assert!(is_changed(&answer), "{answer:?}");
+        assert_eq!(requests.load(Ordering::SeqCst), 1);
+    }
 }

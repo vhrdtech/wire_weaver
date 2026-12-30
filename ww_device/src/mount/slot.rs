@@ -76,7 +76,7 @@ pub struct ModuleCounters {
     /// Times the module failed and was unloaded.
     pub faults: u32,
     /// Requests built for another API than the loaded module's, or that don't say for which, and commits of values
-    /// written before the module was loaded: the module never sees them (SRV-129). Answered `MountChanged`, or not at
+    /// staged before the module was loaded: the module never sees them (SRV-129). Answered `MountChanged`, or not at
     /// all when they expect no answer.
     pub stale: u32,
 }
@@ -365,6 +365,10 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
     /// and its streams and observed levels closed, as by [unload](Self::unload). The slot's `presence` turns `Up`
     /// with the module's API and the hash of its model, so a client relearns this slot's API when it differs, and its
     /// load counter moves. A request on its way that was built for another API is answered `MountChanged` from then on.
+    ///
+    /// Values staged in the module before are lost. A commit that names its load (`ExtendedKind::InLoad`) is answered
+    /// `MountChanged` then. One that names none, as by a global path, is too, but only until something is written to
+    /// the new module: from then on it applies that and says nothing of the values lost.
     ///
     /// # Errors
     ///
@@ -671,9 +675,15 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
         let seq = request.request.seq.0;
         // in a slot of the module's own API a request may name that API: what it does there counts
         let kind = request.request.kind.innermost().ok();
-        // what was staged before the load is gone with the module before: the commit would apply nothing
+        // what was staged before the load is gone with the module before: a commit that names no load would apply
+        // nothing
         let is_lost_commit = matches!(kind, Some(RequestKind::Commit)) && !self.is_written;
-        if is_lost_commit || !self.is_for_this_api(request) {
+        // a commit may say in which load its values were staged; what is inside goes to the module
+        let in_load = request.request.kind.in_load().ok().flatten();
+        let is_other_load = in_load
+            .as_ref()
+            .is_some_and(|(load, _)| *load != self.loads);
+        if is_lost_commit || is_other_load || !self.is_for_this_api(request) {
             self.counters.stale = self.counters.stale.saturating_add(1);
             return match seq {
                 0 => MountAnswer::Forwarded,
@@ -699,6 +709,9 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
         // a firmware reads no context, and a client's word on who it is never reaches the module
         let mut sent = request.request.clone();
         sent.context = Default::default();
+        if let Some((_, kind)) = in_load {
+            sent.kind = kind;
+        }
         let base = self.request_buf.as_ptr() as usize;
         let range = match request_at(&sent, request.path, &mut self.request_buf) {
             Ok(bytes) => sub_range(base, MSG, bytes),

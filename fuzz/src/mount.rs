@@ -8,9 +8,10 @@ use wire_weaver::shrink_wrap::prelude::*;
 use wire_weaver::shrink_wrap::ref_box::RefBox;
 use wire_weaver::shrink_wrap::tail_bytes::TailBytes;
 use wire_weaver::shrink_wrap::{RefVec, UNib32, UVlq32, UVlq32Backfill};
-use wire_weaver::ww_api::mount::MountPresence;
+use wire_weaver::ww_api::mount::{LoadCount, MountPresence};
 use wire_weaver::ww_version::{FullVersion, Version, WireVersion};
 use wire_weaver::{BlockingEventOut, Context, Priority, SendError};
+use ww_client_server::extended::ExtendedKind;
 use ww_client_server::mount::{ApiTag, MountAnswer, MountRequest};
 use ww_client_server::observe::{ObserveEntry, ObserveMode, ObserveRequest};
 use ww_client_server::{
@@ -31,7 +32,7 @@ pub struct Seen {
     pub served: usize,
     /// Requests refused because their module was replaced.
     pub changed: usize,
-    /// Commits refused because nothing was written since the load.
+    /// Commits refused because what they are for was staged in another load, or nothing was since the load.
     pub lost_commits: usize,
     /// Requests that reached a later load of the same API.
     pub same_api: usize,
@@ -44,6 +45,8 @@ struct Sent {
     number: u32,
     built_for: Option<Loaded>,
     tag: Option<ApiTag>,
+    /// The load a commit names.
+    load: Option<LoadCount>,
     kind: u8,
     is_answered: bool,
 }
@@ -215,15 +218,17 @@ impl Run {
         if self.queue.len() == QUEUE_MAX {
             return;
         }
-        let tag = match self.slot.presence() {
-            MountPresence::Up { hash, .. } if arg < 0xE0 => ApiTag::of(&hash),
-            _ => None,
+        let (tag, load) = match self.slot.presence() {
+            MountPresence::Up { hash, load, .. } if arg < 0xE0 => (ApiTag::of(&hash), load),
+            _ => (None, None),
         };
+        let kind = arg % 8;
         let sent = Sent {
             number: u32::try_from(self.sent.len()).expect("a short run"),
             built_for: self.loaded.filter(|_| tag.is_some()),
             tag,
-            kind: arg % 8,
+            load: load.filter(|_| kind == COMMIT && arg < 0x80),
+            kind,
             is_answered: what % 2 == 0,
         };
         self.sent.push(sent);
@@ -268,6 +273,16 @@ impl Run {
             },
             _ => RequestKind::Introspect,
         };
+        let in_load = sent.load.map(|load| ExtendedKind::InLoad {
+            load,
+            kind: RefBox::new(&kind),
+        });
+        let kind = match &in_load {
+            Some(op) => RequestKind::Extended {
+                op: RefBox::new(op),
+            },
+            None => kind.clone(),
+        };
         let path = [3, 1, sent.number].map(|id| ResourceIndex::new(UNib32(id)));
         let seq = if sent.is_answered { sent.number + 1 } else { 0 };
         let request = Request {
@@ -294,7 +309,11 @@ impl Run {
 
         // refused for its API exactly when it isn't the loaded one's
         let is_same = |now: Loaded| sent.built_for.is_some_and(|old| old.api == now.api);
-        let is_lost = sent.kind == COMMIT && !self.is_written;
+        let is_lost = match sent.load {
+            // the count of the slot wraps
+            Some(load) => u32::from(load.0) != self.loads % 256,
+            None => sent.kind == COMMIT && !self.is_written,
+        };
         let expected = self.loaded.is_some_and(|now| !is_same(now) || is_lost);
         assert_eq!(is_stale, expected, "kind {}", sent.kind);
         let Some(now) = self.loaded else { return };

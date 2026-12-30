@@ -159,17 +159,20 @@ fn what_waits_is_dropped_before_the_safe_values() {
     device.answer(HOST_B, kept).ran();
 }
 
-/// SRV-129: the tag of a mounted API is around what a request does, which decides here as without it.
+/// SRV-129: the level is the device's own, so no slot compares the API that the ping names. It is refused as any other
+/// request that names one outside a slot, and it is no sign of life.
 #[test]
-fn a_ping_that_names_a_mounted_api_counts() {
+fn a_ping_that_names_a_mounted_api_is_refused() {
     let mut device = Device::connected();
     device.arm(HOST_A, AXIS_0, A, "bench");
     device.advance(900);
     let seq = device.queue(HOST_A, |seq| in_slot(&ping(seq, AXIS_0, A)));
     device.run();
-    device.answer(HOST_A, seq).done().unwrap();
+    device
+        .answer(HOST_A, seq)
+        .refused(err_seq::REQUEST_KIND_UNKNOWN);
     device.advance(900);
-    assert!(device.ran().is_empty(), "the ping came in time");
+    assert_eq!(device.ran(), ["axis[0].speed 0"], "the ping did not count");
 }
 
 /// SRV-129: a read into a slot changes nothing, so it waits for its time over an end. A call there is dropped.

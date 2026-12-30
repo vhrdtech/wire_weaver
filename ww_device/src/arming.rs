@@ -600,12 +600,12 @@ impl<const PLACES: usize> Arms<PLACES> {
             let is_arming = *arming == Some(*item);
             Some((at, at.element_at(level).filter(|_| is_arming)?))
         })?;
-        // a request into a mount slot is judged by what it does there (SRV-129)
-        let args = match request.kind.innermost().ok()? {
-            RequestKind::Call { args } => args.0,
+        let args = match &request.kind {
+            RequestKind::Call { args } => args.as_slice(),
             #[cfg(feature = "timed")]
             RequestKind::At { .. } => return Some(Asked::Later),
-            // the dispatcher says that a method doesn't take it
+            // the dispatcher says that a method doesn't take it. A call that names the API of a mount slot is refused
+            // there too: these levels are the device's own, so no slot has compared that API (SRV-129)
             _ => return None,
         };
         let (Some(place), Some(rule)) = (level.place(element), &level.hold) else {

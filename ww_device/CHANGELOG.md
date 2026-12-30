@@ -9,7 +9,7 @@
 ### Fixes
 
 - A global path too long for the scratch buffer with its path into a slot is answered so, not `TraitNotFound` (SRV-129).
-- Armed and held levels judge a request that names a mounted API by what it does there: calls and waiting reads (SRV-129).
+- Armed and held levels keep a waiting read that names a mounted API; an arming call that names one is refused (SRV-129).
 - The blocking server answers a ping of an armed level without its dispatcher's stack frame, 616 B less on Cortex-M0+ (SRV-122).
 - `Hold::limit_stops` gives each stop a window of its own: the second of two went out again after a bus-off (TR-49).
 - A module's `Outbox` takes only events the slot can pass on, `ModuleSlot::event_len_max` long (SRV-124).

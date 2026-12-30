@@ -69,6 +69,9 @@ const DISK: &str =
     "#[ww_api_root]\n#[effect(edit)]\npub trait Disk {\n    fn erase(a: u8) -> u8;\n}";
 
 const RACK: &str = "#[ww_api_root]\n#[effect(edit)]\npub trait Rack {\n    fn add(a: u8) -> u8;\n    mount!(bay);\n}";
+/// The same slot in another API.
+const WIDE_RACK: &str = "#[ww_api_root]\n#[effect(edit)]\npub trait Rack {\n    fn add(a: u8) -> u8;\n    mount!(bay);\n    \
+                         fn more() -> u8;\n}";
 /// The device's own API, which it doesn't tell: a test that needs it gives it to the client.
 const FRONT: &str = "#[ww_api_root]\npub trait Front {\n    mount!(slot);\n}";
 
@@ -78,7 +81,11 @@ struct Module {
     crate_id: &'static str,
     introspection: Vec<u8>,
     hash: ApiHashPairOwned,
+    /// What is in its slot [BAY], which counts its loads: always the first one, [BAY_LOAD].
+    bay: Option<Box<Module>>,
 }
+
+const BAY_LOAD: u8 = 7;
 
 impl Module {
     fn new(crate_id: &'static str, source: &str) -> Self {
@@ -109,6 +116,7 @@ impl Module {
                 no_docs: hash.clone(),
                 with_docs: hash,
             },
+            bay: None,
         }
     }
 
@@ -121,7 +129,41 @@ impl Module {
     }
 
     fn rack() -> Self {
-        Self::with_slots("rack", RACK)
+        let mut rack = Self::with_slots("rack", RACK);
+        rack.bay = Some(Box::new(Self::lamp()));
+        rack
+    }
+
+    fn wide_rack() -> Self {
+        let mut rack = Self::with_slots("wide_rack", WIDE_RACK);
+        rack.bay = Some(Box::new(Self::lamp()));
+        rack
+    }
+
+    fn presence(&self, load: Option<u8>) -> MountPresenceOwned {
+        MountPresenceOwned::Up {
+            api: FullVersionOwned::new(self.crate_id.into(), VersionOwned::new(0, 1, 0)),
+            hash: self.hash.clone(),
+            wire: None,
+            load: load.map(LoadCount),
+        }
+    }
+
+    /// The events that answer an `Introspect` at `path`.
+    fn introspection(&self, path: &[ResourceIndex]) -> Vec<Vec<u8>> {
+        let chunks = self.introspection.chunks(128);
+        let mut events: Vec<Vec<u8>> = chunks
+            .map(|chunk| {
+                let mut buf = [0u8; 256];
+                ser_stream_data_bytes_event(&mut buf, 0, path, chunk)
+                    .unwrap()
+                    .to_vec()
+            })
+            .collect();
+        let mut buf = [0u8; 64];
+        let close = ser_stream_sideband_event(&mut buf, 0, path, StreamSideband::Close).unwrap();
+        events.push(close.to_vec());
+        events
     }
 
     fn tag(&self) -> ApiTag {
@@ -152,12 +194,7 @@ struct Slot {
 
 impl Slot {
     fn presence(&self) -> MountPresenceOwned {
-        MountPresenceOwned::Up {
-            api: FullVersionOwned::new(self.module.crate_id.into(), VersionOwned::new(0, 1, 0)),
-            hash: self.module.hash.clone(),
-            wire: None,
-            load: self.load.map(LoadCount),
-        }
+        self.module.presence(self.load)
     }
 
     /// The events that answer the request in `data`, none for one held back.
@@ -184,13 +221,25 @@ impl Slot {
             }
             ([SLOT, API], RequestKindOwned::Introspect) => {
                 assert!(tags.is_empty(), "an API is asked for without knowing it");
-                self.introspection(path)
+                self.module.introspection(path)
             }
             ([SLOT, API, below @ ..], kind) => {
-                let expected = Vec::from_iter(self.load.map(|_| self.module.tag()));
-                // the bay counts its loads, and no test here asks it with its tag
-                let is_in_bay = self.module.crate_id == "rack" && below.starts_with(&[BAY, API]);
-                let ran = tags == expected && !is_in_bay;
+                let mut expected = Vec::from_iter(self.load.map(|_| self.module.tag()));
+                if let Some(bay) = &self.module.bay {
+                    match (below, &kind) {
+                        ([BAY, PRESENCE], RequestKindOwned::Read) if tags == expected => {
+                            let presence = bay.presence(Some(BAY_LOAD));
+                            return vec![value(seq, &presence.to_ww_bytes_owned().unwrap())];
+                        }
+                        // without the bay's own tag, as at the slot
+                        ([BAY, API], RequestKindOwned::Introspect) if tags == expected => {
+                            return bay.introspection(path);
+                        }
+                        ([BAY, API, ..], _) => expected.push(bay.tag()),
+                        _ => {}
+                    }
+                }
+                let ran = tags == expected;
                 let data = match &kind {
                     RequestKindOwned::Call { args } => args.0.clone(),
                     RequestKindOwned::Write { data } => data.0.clone(),
@@ -212,22 +261,6 @@ impl Slot {
             }
             (ids, kind) => panic!("nothing at {ids:?} for {kind:?}"),
         }
-    }
-
-    fn introspection(&self, path: &[ResourceIndex]) -> Vec<Vec<u8>> {
-        let chunks = self.module.introspection.chunks(128);
-        let mut events: Vec<Vec<u8>> = chunks
-            .map(|chunk| {
-                let mut buf = [0u8; 256];
-                ser_stream_data_bytes_event(&mut buf, 0, path, chunk)
-                    .unwrap()
-                    .to_vec()
-            })
-            .collect();
-        let mut buf = [0u8; 64];
-        let close = ser_stream_sideband_event(&mut buf, 0, path, StreamSideband::Close).unwrap();
-        events.push(close.to_vec());
-        events
     }
 }
 
@@ -595,6 +628,78 @@ async fn a_slot_further_in_is_named_and_the_view_goes_on() {
     b.load(Module::lamp());
     assert_eq!(changed(call(cmd, 3).await), None);
     handled(&view, "lamp", Some(2)).await;
+}
+
+/// A view of the slot in the module of [SLOT]; the view it is made through is dropped.
+async fn bay_view(b: &Bench) -> MountView {
+    let rack = b.view().await.unwrap();
+    let bay = path(&[BAY]);
+    let slot = rack.commander().mount_slot(PathKind::absolute(&bay));
+    slot.unwrap().view().await.unwrap()
+}
+
+/// Waits until the level [ON] in the bay is observed with `tags` for the `nth` time.
+async fn observed_in_bay(b: &Bench, tags: &[ApiTag], nth: usize) {
+    let is_it = |s: &&Seen| s.path == [BAY, API] && s.ran && s.tags == tags;
+    let observed = async {
+        while b.seen().iter().filter(is_it).count() < nth {
+            tokio::task::yield_now().await;
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(10), observed)
+        .await
+        .expect("the level is observed again");
+}
+
+/// A view inside a view: its requests carry the tags of both slots, and it goes on when the module around it is
+/// replaced, though its own API and load stay as they are. What it observed is opened again in the new module.
+#[tokio::test]
+async fn a_slot_in_a_slot_follows_both() {
+    let (rack, wide) = (Module::rack(), Module::wide_rack());
+    let lamp = rack.bay.as_ref().unwrap().tag();
+    let b = bench(rack.clone(), Some(1), crate::DEFAULT_MAX_SEQ).await;
+    let view = bay_view(&b).await;
+    assert_eq!(view.slot_path(), path(&[SLOT, API, BAY]));
+    let cmd = view.commander();
+    assert_eq!(cmd.device_api_info().user_api_version.crate_id, "lamp");
+    assert_eq!(call(cmd, 1).await.unwrap(), 1);
+    let root = DynResource::root(cmd.device_introspect().unwrap().api_bundle);
+    let _on = root
+        .observe(cmd, BTreeMap::from([(ON, on_change(Duration::ZERO))]))
+        .await
+        .unwrap();
+    observed_in_bay(&b, &[rack.tag(), lamp], 1).await;
+
+    // the same API around it: another instance all the same
+    b.load(rack.clone());
+    b.announce();
+    observed_in_bay(&b, &[rack.tag(), lamp], 2).await;
+    assert_eq!(call(cmd, 2).await.unwrap(), 2);
+
+    // another API around it, which has the slot too
+    b.load(wide.clone());
+    b.announce();
+    observed_in_bay(&b, &[wide.tag(), lamp], 1).await;
+    assert_eq!(call(cmd, 3).await.unwrap(), 3);
+    handled(&view, "lamp", Some(BAY_LOAD)).await;
+}
+
+/// A module without the slot takes the view of it away: the view ends, and its requests fail here.
+#[tokio::test]
+async fn a_view_ends_with_the_slot_it_is_in() {
+    let b = bench(Module::rack(), Some(1), crate::DEFAULT_MAX_SEQ).await;
+    let view = bay_view(&b).await;
+    let mut status = view.status();
+    b.load(Module::disk());
+    b.announce();
+    let ended = async { while status.changed().await.is_ok() {} };
+    tokio::time::timeout(Duration::from_secs(10), ended)
+        .await
+        .expect("the view stops following");
+    let refused = call(view.commander(), 1).await;
+    assert_eq!(changed(refused).as_deref(), Some("disk"));
+    let sent = b.seen().iter().any(|s| s.path == [BAY, API, FIRST]);
+    assert!(!sent, "it wasn't sent");
 }
 
 /// The same from the device's own API, whose requests carry no tag. A client that doesn't know that API gets the

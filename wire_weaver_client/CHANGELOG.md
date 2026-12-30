@@ -100,6 +100,8 @@
 
 ### Fixes
 
+- A mount view made through another mount view works, and goes on when the outer module is replaced (SRV-129).
+- Observing a mount slot's `presence` ends when the API around it loses the slot (SRV-129).
 - An observe request that can't be built returns its error, it no longer blocks the caller for good (SRV-129).
 - `disarm` and `Hold::end` of a lost level send nothing and fail with the loss (SRV-122).
 - `alive` counts answers slower than a quarter of the time; after a known loss it ends the level (SRV-122).

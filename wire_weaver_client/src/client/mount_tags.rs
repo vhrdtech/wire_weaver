@@ -7,11 +7,12 @@
 //! again.
 
 use crate::Error;
+use crate::client::mount::Status;
 use crate::config::IntrospectBundle;
 use crate::event_loop::commander::{DeviceFacts, FactsCell};
 use crate::event_loop::rx_dispatcher::ResponseSender;
 use crate::locked::{Locked, RwLocked};
-use std::sync::{Arc, Mutex, OnceLock, RwLock};
+use std::sync::{Arc, Mutex, OnceLock, RwLock, Weak};
 use tokio::sync::{Notify, watch};
 use wire_weaver::shrink_wrap::{DeserializeShrinkWrap, UNib32};
 use wire_weaver::ww_api::mount::{LoadCount, MountPresenceOwned};
@@ -237,6 +238,8 @@ pub(crate) struct ViewState {
     staged: Mutex<Vec<Staged>>,
     /// The slot refused a request: the view's follower learns the API again.
     relearn: Notify,
+    /// The status of the view while something keeps it
+    status: OnceLock<Weak<watch::Receiver<MountPresenceOwned>>>,
 }
 
 impl std::fmt::Debug for ViewState {
@@ -260,7 +263,19 @@ impl ViewState {
             client: OnceLock::new(),
             staged: Mutex::default(),
             relearn: Notify::new(),
+            status: OnceLock::new(),
         })
+    }
+
+    /// The view follows its slot from now on.
+    pub(crate) fn set_status(&self, status: &Status) {
+        // a view starts to follow once
+        _ = self.status.set(Arc::downgrade(status));
+    }
+
+    /// Keeps the view following its slot, `None` when it doesn't anymore.
+    pub(crate) fn status(&self) -> Option<Status> {
+        self.status.get()?.upgrade()
     }
 
     fn live(&self) -> Arc<DeviceFacts> {

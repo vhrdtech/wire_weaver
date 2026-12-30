@@ -1840,10 +1840,14 @@ impl Commander {
             is_reloaded
         };
         if is_reloaded {
-            // another instance has its own elements
-            self.clear_const_cache();
-            self.keys.clear();
+            self.forget_instance();
         }
+    }
+
+    /// Another instance of the API answers: it has its own `const` values and elements.
+    pub(crate) fn forget_instance(&self) {
+        self.clear_const_cache();
+        self.keys.clear();
     }
 
     /// What requests built from `facts` are for: in the device's own API they carry no tags.
@@ -2133,6 +2137,10 @@ fn level_holds(
     let Some(ids) = devices.and_then(|d| d.property_ids(path)) else {
         return Err("the level isn't in the device's API before, or that API is unknown".into());
     };
+    if ids.is_empty() && !path.is_empty() {
+        // a mount slot: the API names the slot, not the `presence` in it
+        return kept_resource_holds(now, devices, path);
+    }
     for id in ids {
         let mut property = path.to_vec();
         property.push(ResourceIndex::new(wire_weaver::prelude::UNib32(id)));

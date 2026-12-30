@@ -296,6 +296,73 @@ fn a_stream_of_the_mounted_api_that_opens_for_nobody_is_closed() {
     assert!(state.streams.is_empty(), "the old one is over too");
 }
 
+/// Two programs of the new module open a stream at once while the hub knows the old one's: the device is asked once, a
+/// second open would start the stream again for the first program.
+#[test]
+fn programs_of_the_new_api_that_open_at_once_share_the_stream() {
+    let opens = || {
+        let (mut state, queues) = two_clients();
+        let third = TunnelQueue::new();
+        let join = ToDevice::Join {
+            id: 3,
+            queue: third.clone(),
+            joined: oneshot::channel().0,
+        };
+        state.on_message(join).unwrap();
+        asks(&mut state, 1, open(1, 1), envelope::written(1));
+        state.request(2, open(1, 2)).unwrap();
+        let new = asked(&mut state);
+        state.request(3, open(1, 2)).unwrap();
+        assert!(sent(&mut state).is_empty(), "waits for the answer");
+        heard(&queues);
+        (state, queues, third, new)
+    };
+    let (mut state, queues, third, new) = opens();
+    answers(&mut state, &new, envelope::written(1));
+    assert!(sent(&mut state).is_empty(), "answered by the hub");
+    assert_eq!(got(&third), [envelope::written(1)]);
+    assert_eq!(gets(&mut state, &queues, data(0, &[1])), [false, true]);
+    assert_eq!(got(&third), [data(0, &[1])]);
+
+    // the old stream ended meanwhile
+    let (mut state, queues, third, new) = opens();
+    gets(&mut state, &queues, close(0));
+    state.request(3, open(2, 2)).unwrap();
+    assert!(sent(&mut state).is_empty(), "waits for the same answer");
+    answers(&mut state, &new, envelope::written(1));
+    assert_eq!(got(&third).len(), 2);
+
+    // refused: the next one asks the device itself
+    let (mut state, _queues, third, new) = opens();
+    answers(&mut state, &new, changed(1));
+    let next = asked(&mut state);
+    answers(&mut state, &next, changed(1));
+    assert_eq!(got(&third), [changed(1)]);
+
+    // the first one closes it again before the answer: the next one's open goes out after that close
+    let (mut state, _queues, _third, _new) = opens();
+    state.request(2, close_of(2, 2)).unwrap();
+    let commands = sent(&mut state);
+    assert_eq!(commands.len(), 2);
+    assert_closes(&commands[0], 2);
+    let next = envelope::classify(forwarded(&commands[1]).0);
+    assert!(matches!(next, Op::StreamOpen(spot) if spot.tags == tags(&[2])));
+
+    // the one that waits closes it: its open is over too
+    let (mut state, _queues, third, new) = opens();
+    state.request(3, close_of(2, 2)).unwrap();
+    assert_eq!(got(&third), [envelope::written(1), envelope::written(2)]);
+    answers(&mut state, &new, envelope::written(1));
+    state.leave(2).unwrap();
+    assert_closes(&asked(&mut state), 2);
+
+    // nobody waits any more
+    let (mut state, _queues, third, new) = opens();
+    state.leave(3).unwrap();
+    answers(&mut state, &new, envelope::written(1));
+    assert!(sent(&mut state).is_empty() && third.is_empty());
+}
+
 /// The device ends a stream while its client opens it again and another one waits for that answer: the open goes on
 /// for both.
 #[test]

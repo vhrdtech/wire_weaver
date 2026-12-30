@@ -4,6 +4,7 @@
 
 ### Fixes
 
+- Programs that open a stream of a newly mounted API at once share it; each restarted it for the other (SRV-129).
 - A stream the device ends while a client opens it again still opens, also for the clients that waited (SRV-29).
 - Introspection of a mount slot reaches the mounted API; the hub answered with the device's own API (SRV-29).
 - A stream whose only client leaves before the device answers its open is closed on the device (SRV-29).

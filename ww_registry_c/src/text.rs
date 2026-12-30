@@ -51,17 +51,25 @@ pub(crate) struct TextVariable {
 unsafe impl Sync for TextVariable {}
 
 impl TextVariable {
-    /// Run `with` on the text up to its 0, in a critical section.
-    fn with<R>(&self, with: impl FnOnce(&[u8]) -> R) -> R {
-        critical_section::with(|_| {
-            // SAFETY: an array of this size that stays and is written under the lock only, by the condition of
-            // `ww_property_text`; the reference ends with the critical section
-            let array = unsafe { core::slice::from_raw_parts(self.value, self.size) };
-            // the last byte is the 0's, also when the firmware forgot it
-            let (_, array) = array.split_last().unwrap_or((&0, &[]));
-            with(until_nul(array))
-        })
+    /// The text up to its 0, copied into `copy` in a critical section, which does nothing but that: checks, hashes and
+    /// the wire work on the copy.
+    fn copied<'c>(&self, copy: &'c mut [u8; WW_TEXT_SIZE_MAX]) -> &'c [u8] {
+        // the last byte is the 0's, also when the firmware forgot it
+        let len = self.size.saturating_sub(1).min(copy.len());
+        let to = copy.as_mut_ptr();
+        // SAFETY: `len` bytes are in the array, which stays and is written under the lock only by the condition of
+        // `ww_property_text`, and in the copy, which is the caller's own
+        critical_section::with(|_| unsafe { to.copy_from_nonoverlapping(self.value, len) });
+        until_nul(copy.get(..len).unwrap_or_default())
     }
+}
+
+/// The 32-bit FNV-1a of `bytes`: a small core has no 64-bit multiplication, and this runs in every poll while the text
+/// is observed. Two texts of one length that differ in a single byte never have the same hash.
+fn hash(bytes: &[u8]) -> u32 {
+    bytes.iter().fold(0x811c_9dc5, |hash, byte| {
+        (hash ^ u32::from(*byte)).wrapping_mul(0x0100_0193)
+    })
 }
 
 impl Source for TextVariable {
@@ -74,13 +82,14 @@ impl Source for TextVariable {
     }
 
     fn read(&self, value: &mut BufWriter<'_>) -> Result<(), Refusal> {
-        self.with(|bytes| match as_text(bytes) {
+        let mut copy = [0; WW_TEXT_SIZE_MAX];
+        match as_text(self.copied(&mut copy)) {
             Some(text) => value.write_str(text).map_err(|_: Error| Refusal::TooLong),
             None => {
                 let reason = Detail::text("the firmware's text is not UTF-8");
                 Err(Refusal::Common(CommonError::WrongState { reason }))
             }
-        })
+        }
     }
 
     fn write(&self, value: &[u8], _limits: &Limits) -> Result<(), Refusal> {
@@ -102,13 +111,10 @@ impl Source for TextVariable {
     }
 
     fn revision(&self) -> u16 {
-        // FNV-1a: two texts of one hash one after another would be a missed change, 1 in 2^64
-        let hash = self.with(|bytes| {
-            bytes.iter().fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| {
-                (hash ^ u64::from(*byte)).wrapping_mul(0x0100_0000_01b3)
-            })
-        });
-        self.seen.revision(hash)
+        // a new text with the hash of the one before it is a missed change, about 1 in 4 billion: observers then show
+        // the old one until the next change, and a read gives the new one
+        let mut copy = [0; WW_TEXT_SIZE_MAX];
+        self.seen.revision(hash(self.copied(&mut copy)).into())
     }
 }
 
@@ -165,4 +171,46 @@ pub(crate) unsafe fn copy_out(text: &str, to: *mut c_char, size: usize) -> u8 {
         to.add(text.len()).write(0);
     }
     WW_OK
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::memory::Memory;
+
+    /// The published values of the 32-bit FNV-1a.
+    #[test]
+    fn the_hash_is_fnv_1a() {
+        let hashes = [b"".as_slice(), b"a", b"foobar"].map(hash);
+        assert_eq!(hashes, [0x811c_9dc5, 0xe40c_292c, 0xbf9c_f968]);
+    }
+
+    /// The longest array, without a 0 at first: each change of the text is a new revision, one behind its 0 is none.
+    #[test]
+    fn a_changed_text_is_a_new_revision() {
+        static ARRAY: Memory<{ WW_TEXT_SIZE_MAX / 8 }> = Memory::new();
+        let value = ARRAY.take().as_mut_ptr().cast::<u8>();
+        let text = TextVariable {
+            value,
+            size: WW_TEXT_SIZE_MAX,
+            seen: Seen::new(),
+        };
+        // SAFETY: inside the array of this test, which one thread uses
+        let set = |at: usize, byte: u8| unsafe { value.add(at).write(byte) };
+        (0..WW_TEXT_SIZE_MAX).for_each(|at| set(at, b'x'));
+        let mut copy = [0; WW_TEXT_SIZE_MAX];
+        assert_eq!(text.copied(&mut copy), [b'x'; WW_TEXT_SIZE_MAX - 1]);
+
+        let first = text.revision();
+        assert_eq!(text.revision(), first);
+        set(WW_TEXT_SIZE_MAX - 2, b'y');
+        let second = text.revision();
+        assert_ne!(second, first);
+        set(3, 0);
+        let third = text.revision();
+        assert_ne!(third, second);
+        set(5, b'z');
+        assert_eq!(text.revision(), third);
+        assert_eq!(text.copied(&mut copy), b"xxx");
+    }
 }

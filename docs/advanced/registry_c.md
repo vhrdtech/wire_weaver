@@ -18,6 +18,8 @@ The memory comes from the firmware. `WW_STORAGE(memory, 6, 1024)` declares room 
 
 Each variable stays an ordinary C variable. The library copies it between `ww_port_lock` and `ww_port_unlock`, two functions that the firmware provides. The firmware takes the same lock where it needs more than one access of the CPU, such as for a `double` on a 32-bit core or for a text.
 
+The library does nothing but copy while it holds the lock for a property. The longest text takes the longest, 200 bytes in one copy. The library checks and encodes the text after it has released the lock.
+
 ## Types and units
 
 There is one call for each type, from `ww_property_bool` to `ww_property_f64`. The last argument is the symbol of the unit, such as `"V"`, `"ms"`, or `"%"`. A symbol that the library doesn't know is an error, not a new unit.

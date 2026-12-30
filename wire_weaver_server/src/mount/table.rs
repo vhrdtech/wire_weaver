@@ -703,7 +703,7 @@ mod tests {
         };
         let load = |slot: &[ResourceIndex]| match mounts.presence(slot) {
             MountPresenceOwned::Up { load, .. } => load,
-            MountPresenceOwned::Absent => None,
+            MountPresenceOwned::Absent | MountPresenceOwned::Unknown(_) => None,
         };
         up(&hub);
         assert_eq!(load(&hub), Some(LoadCount(1)));

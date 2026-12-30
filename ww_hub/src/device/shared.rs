@@ -372,7 +372,7 @@ impl State {
     }
 
     /// Opens that waited for the answer to another one: answered from the cache now, or the next one opens the stream.
-    fn ask_again(&mut self, waiting: Vec<(u32, Vec<u8>)>) {
+    pub(super) fn ask_again(&mut self, waiting: Vec<(u32, Vec<u8>)>) {
         for (tunnel, bytes) in waiting {
             if self.request(tunnel, bytes).is_err() {
                 return;

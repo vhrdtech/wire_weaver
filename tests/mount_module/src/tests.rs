@@ -372,6 +372,65 @@ async fn a_reload_relearns_only_its_slot() {
     assert_eq!(after.user_api_version, own.user_api_version);
 }
 
+/// Lets the other tasks run `turns` times: the starts of two things that are to meet at different points.
+async fn after(turns: usize) {
+    for _ in 0..turns {
+        tokio::task::yield_now().await;
+    }
+}
+
+/// A download of a module's introspection data that starts while another is on its way, of the same view or of another
+/// one, gets its answer whole and not the other's tail: both are stream data at one path.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_download_during_another_gets_its_whole_answer() {
+    let control = Arc::new(Mutex::new(Control::default()));
+    let device = start("mount_module/downloads", control.clone());
+    let tv = connect(&device).await;
+    control.lock().unwrap().next = Some(Some(hub_module().0));
+    wait_presence(&tv, true).await;
+    let slot = tv.hub().unwrap();
+    let (one, other) = (slot.view().await.unwrap(), slot.view().await.unwrap());
+    let whole = one.commander().device_introspect().expect("learned");
+    let late = async |view: &wire_weaver_client::MountView, turns| {
+        after(turns).await;
+        view.commander().introspect().download().await
+    };
+    for turns in (0..400).step_by(10) {
+        let (a, b, c) = tokio::join!(late(&one, 0), late(&one, turns), late(&other, 2 * turns));
+        for got in [a, b, c] {
+            let got = got.expect("a whole answer").expect("introspection data");
+            assert_eq!(got.root.items.len(), whole.api_bundle.root.items.len());
+        }
+    }
+}
+
+/// A program that asks a view to learn while the view's follower learns the same change: the view has the facts of the
+/// module that is there, with its introspection data, after each reload.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn learning_at_once_keeps_the_newest_facts() {
+    let control = Arc::new(Mutex::new(Control::default()));
+    let device = start("mount_module/learning", control.clone());
+    let tv = connect(&device).await;
+    let view = tv.hub().unwrap().view().await.unwrap();
+    for i in 0..60 {
+        let (module, name) = match i % 2 {
+            0 => (hub_module().0, "mount_backend_api"),
+            _ => (Loaded::Tv(Box::new(TvModule::linked())), "mounts_api"),
+        };
+        control.lock().unwrap().next = Some(Some(module));
+        // the device takes it before it serves another request
+        while control.lock().unwrap().next.is_some() {
+            tokio::task::yield_now().await;
+        }
+        after(10 * i).await;
+        let presence = view.learn().await.unwrap();
+        assert!(hash_of(&presence).is_some());
+        let cmd = view.commander();
+        assert_eq!(cmd.device_api_info().user_api_version.crate_id, name);
+        assert!(cmd.device_introspect().is_some(), "learned whole");
+    }
+}
+
 /// A module that misbehaves never reaches the TV's own tree: its garbage and stray replies are dropped and counted,
 /// its unreadable answer is answered `ResponseSerFailed`, and when it fails it is unloaded while the TV goes on.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- A mount view learns a reloaded API whole when two callers ask at once (CLT-84). See `wire_weaver_client`.
 - An STM32G0 on two CAN buses loses fewer received frames while its interrupts run long (TR-51). See `ww_device`.
 - Redundant CAN loses no split message when a reader is behind and one bus lacks frames (TR-49). See `ww_device`.
 - A redundant CAN bus that is back waits longer for a busy one: fewer lost values (TR-49). See `ww_link`.

@@ -315,6 +315,54 @@ fn older_frames_of_another_priority_pass_first() {
     }
 }
 
+/// A frame of another priority, and then a split message of the priority of the frame before it.
+fn one_before_a_split_message() -> Vec<Frame> {
+    let mut link = link();
+    let priorities = [4, 3, 4, 4].map(Priority::saturating);
+    let frame = |(byte, priority): (u8, Priority)| Frame {
+        id: id(&mut link, priority),
+        byte,
+        at: 1000 + u64::from(byte) * EVERY,
+    };
+    (0..).zip(priorities).map(frame).collect()
+}
+
+/// The second bus went off with the first two frames in its queue. The first frame of the message follows one that was
+/// passed on, and the older frame is the first of its priority.
+#[test]
+fn an_older_frame_after_a_gap_passes_before_one_that_follows() {
+    let all = one_before_a_split_message();
+    let second = all[2..].to_vec();
+    for queues in [[&all, &second], [&second, &all]] {
+        let can = can::<2>();
+        let (_tx, mut rx) = can.split::<_, 63, 8>(queues.map(|frames| Queue::of(frames)));
+        assert_eq!(all_of(&mut rx, |_| {}), [0, 1, 2, 3]);
+        assert!(can.health().iter().all(|bus| bus.rx.late == 0));
+    }
+}
+
+/// The second bus lacks the frame before the message. One interrupt brings that and the message after the first queue was
+/// found empty and before the second one is looked at.
+#[test]
+fn a_frame_that_comes_between_two_looks_passes_before_one_that_follows() {
+    let all = one_before_a_split_message();
+    let second = Queue::of(&[]);
+    let first = FilledLate {
+        queue: Queue::of(&all[..1]),
+        other: second.clone(),
+        arriving: Some([all[1..].to_vec(), all[2..].to_vec()]),
+    };
+    let second = FilledLate {
+        queue: second,
+        other: Queue::default(),
+        arriving: None,
+    };
+    let can = can::<2>();
+    let (_tx, mut rx) = can.split::<_, 63, 8>([first, second]);
+    assert_eq!(all_of(&mut rx, |_| {}), [0, 1, 2, 3]);
+    assert!(can.health().iter().all(|bus| bus.rx.late == 0));
+}
+
 /// Each bus misses frames that the other one has.
 #[test]
 fn frames_that_only_the_bus_behind_has_pass_too() {

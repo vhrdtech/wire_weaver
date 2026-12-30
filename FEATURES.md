@@ -1625,8 +1625,8 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   Pointers: `wire_weaver_client` (`Command::Device`, `event_loop::core::tests::a_slow_device_*`).
 - ✅ **CLT-84 Mount views** · `v0.5` — A client reaches an API mounted at a slot (SRV-76) through a `MountView`,
   which learns the mounted API through the slot, follows its backends as they come and go (CLT-81 per mount) and
-  resumes its streams after a gap. Generated clients, the dynamic client, `ww observe` and `ww stream` reach into
-  mounts. See [Clients of a slot](docs/advanced/mount_clients.md); tested in `tests/mounts`. Not covered: a facade
+  resumes its streams after a gap. Generated clients, the dynamic client, `ww observe`, `ww stream` and Python
+  (TOOL-49) reach into mounts. See [Clients of a slot](docs/advanced/mount_clients.md); tested in `tests/mounts`. Not covered: a facade
   of several wire lines on a view, `ww call` (vhrdtech/ww_tools).
 - ✅ **CLT-85 `ww` and Python over WebSocket** · `v0.5` — `ww --websocket ws://HOST:PORT/PATH` and Python's
   `connect(websocket_url=..)` reach a device at one WebSocket address, such as a device simulated on the PC
@@ -2953,6 +2953,10 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   to write one (Q37). This repository opts in (`strict(true)` in `tests/stdlib_evolution` and `tests/thermo_api`;
   `examples/blinky_api` keeps the template), and every use in it has a real reason. Docs
   `docs/evolution/checker_tool.md#unit-suffix-hints`.
+- ✅ **TOOL-49 Mounted APIs in Python** — The API mounted in a slot (SRV-76) is reached by name, `dev.hub.lamp.toggle()`,
+  with reads, writes, calls, streams, observers and holds. An empty slot raises `SlotEmpty`, each look follows a reload,
+  and `repr()` and `describe()` show what is mounted. Test `tests/python_module` `test_mounts.py`. Docs
+  `docs/python.md#what-is-mounted-in-a-slot`.
 - ✅ **TOOL-48 `wire_weaver_py` inside another extension module** — `wire_weaver_py::register(m)` adds the classes and
   exceptions to a pyo3 module of the caller's, `device()` shows an open connection of a generated client as the dynamic
   tree, and `runtime()` is the one runtime both connect on. Quantities of two such modules calculate and compare with

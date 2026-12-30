@@ -1197,9 +1197,15 @@ async fn a_leader_with_another_time_takes_the_slots_along(buses: usize) {
         for board in &boards {
             assert_eq!(board.schedule.sending(), Sending::Slots);
         }
-        assert_ne!(other.schedule.sending(), Sending::Slots);
+        // in its slots by the bus's time, its own beside it
+        assert_eq!(other.schedule.sending(), Sending::Slots);
         rig.load(&boards);
         boards.push(other);
+        while boards[4].schedule.sending() == Sending::Slots {
+            assert!(passed < 20_000, "it doesn't take over");
+            seen.extend(rig.watch(ms(100)).await);
+            passed += 100;
+        }
         // until all have left their slots and are back in them with the new leader
         while !(boards.iter()).all(|board| board.schedule.sending() == Sending::Slots) {
             assert!(passed < 20_000, "not back in their slots");
@@ -1288,6 +1294,28 @@ async fn a_node_that_starts_late_disturbs_no_slot(buses: usize) {
         assert_eq!(ordinary, 0);
     })
     .await;
+}
+
+/// The leader sends its time at the default period, and the node starts at any moment between two of its syncs.
+async fn a_node_that_starts_has_the_time_before_its_wait_ends(buses: usize) {
+    for phase in [0, 125] {
+        run(async {
+            let rig = Rig::new(buses);
+            let boards = rig.boards();
+            until_in_slots(&rig, &boards).await;
+            rig.bus.sleep(ms(phase)).await;
+            let late = Board::new(&rig, 5, 45_000);
+            let (mut seen, mut passed) = (Vec::new(), 0);
+            while late.schedule.sending() != Sending::Slots {
+                assert!(passed < 5_000, "not in its slots");
+                seen.extend(rig.watch(ms(50)).await);
+                passed += 50;
+            }
+            let (_, ordinary) = count(&seen, 5);
+            assert_eq!(ordinary, 0, "it started {phase} ms later, {passed} ms");
+        })
+        .await;
+    }
 }
 
 async fn a_node_without_a_clock_publishes_ordinary_messages(buses: usize) {
@@ -1824,6 +1852,7 @@ on_buses! {
     a_damaged_frame_is_sent_again_in_the_block: one = 1, two = 2, three = 3;
     a_leader_with_another_time_takes_the_slots_along: one = 1, two = 2, three = 3;
     a_node_that_starts_late_disturbs_no_slot: one = 1, two = 2, three = 3;
+    a_node_that_starts_has_the_time_before_its_wait_ends: one = 1, two = 2, three = 3;
     a_node_without_a_clock_publishes_ordinary_messages: one = 1, two = 2, three = 3;
     a_node_without_the_schedule_delays_a_slot_by_one_frame: one = 1, two = 2, three = 3;
     a_bus_the_table_is_not_made_for_has_no_slots: one = 1, two = 2, three = 3;

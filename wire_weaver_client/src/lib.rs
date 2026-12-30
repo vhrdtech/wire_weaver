@@ -83,6 +83,7 @@ pub use client::prepared_stream_open::{
 };
 pub use client::prepared_write::PreparedWrite;
 pub use im_promise::{self, Failure};
+pub use wire_weaver::ww_api::mount::MountPresenceOwned;
 /// A call, read, write or introspection download for an immediate mode UI ([im_promise::Promise]), failing with
 /// this crate's [Error] unless the item has an error type of its own.
 pub type Promise<T, E = Error> = im_promise::Promise<T, E>;

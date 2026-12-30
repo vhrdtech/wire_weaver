@@ -1512,8 +1512,20 @@ fn rank(id: u32, extended: bool) -> usize {
     frame.rank()
 }
 
-/// Of two frames that are both after a gap or both not, whether `this` goes before `first`. Another bus may still have the
-/// frames that are missing before the one, behind the other. The count tells it for one sender and priority. Otherwise the stop or the slot goes
+/// Whether the frame in the slot of the bus `this` goes before that of the bus `first`.
+fn is_before<const LEN: usize, S: MaybeSlots>(
+    slots: &[Slot<LEN, S>],
+    this: usize,
+    first: usize,
+) -> bool {
+    let on_clock = |bus: usize| slots.get(bus)?.on_clock(bus);
+    on_clock(this)
+        .zip(on_clock(first))
+        .is_some_and(|(this, first)| goes_before(&this, &first))
+}
+
+/// Of two frames that are to pass on, whether `this` goes before `first`. Another bus may still have the frames that are
+/// missing before the one, behind the other. The count tells it for one sender and priority. Otherwise the stop or the slot goes
 /// first, as a queue hands them out before older frames, and then the older frame. Times that aren't known decide nothing.
 ///
 /// The times are those of the clock. Without the blocks of a schedule all frames in one have the same time, and a node that
@@ -1544,9 +1556,10 @@ struct Next<S: MaybeSlots> {
 }
 
 impl<S: MaybeSlots> Next<S> {
-    /// It is to pass on, but frames before it may still wait on another bus. Not a stop or a slot, which waits for none.
-    fn is_after_gap(&self) -> bool {
-        self.urgent.is_none() && self.found.arrival() == (Arrival::First { gap: true })
+    /// It is to pass on, but frames before it may still wait on another bus. Not a stop or a slot that passes the frame in
+    /// the slot of its bus: it waits for none.
+    fn is_to_pass(&self) -> bool {
+        self.urgent.is_none() && matches!(self.found.arrival(), Arrival::First { .. })
     }
 }
 
@@ -1694,8 +1707,8 @@ where
     }
 
     /// The frame that goes next: that of the first bus from `turn` on whose frame is none to pass on. Else the one that no
-    /// other bus has a frame before ([goes_before]), of those that follow what was passed on, or of those after a gap when
-    /// there are no others. Buses that brought nothing have nothing that could go before it.
+    /// other bus has a frame before ([goes_before]). Where that tells nothing, one that follows what was passed on goes before
+    /// one after a gap. Buses that brought nothing have nothing that could go before it.
     ///
     /// The counts tell the order of one priority only, so the older frame goes first: a frame of another priority in the
     /// middle of a split message would end it for a receiver that has one class for both.
@@ -1719,12 +1732,12 @@ where
         }
         loop {
             let next = self.choose(cx, buf)?;
-            let is_after_gap = next.as_ref().is_some_and(Next::is_after_gap);
+            let is_to_pass = next.as_ref().is_some_and(Next::is_to_pass);
             let filled = self.filled();
-            if !is_after_gap || filled == BUSES {
+            if !is_to_pass || filled == BUSES {
                 return Ok(next);
             }
-            // an interrupt may have brought the frames before it to a bus after `fill` found nothing there
+            // an interrupt may have brought frames before it, of any priority, to a bus after `fill` found nothing there
             self.fill(cx)?;
             if self.filled() == filled {
                 return Ok(next);
@@ -1778,16 +1791,21 @@ where
                         return Ok(Some(this));
                     };
                     let first = if gap { &mut after_gap } else { &mut next };
-                    let other = first.as_ref().map(|first| first.bus);
-                    let other = other.and_then(|bus| self.slots[bus].on_clock(bus));
-                    let this_one = self.slots[bus].on_clock(bus);
-                    if other.is_none_or(|other| this_one.is_some_and(|it| goes_before(&it, &other)))
+                    if first
+                        .as_ref()
+                        .is_none_or(|first| is_before(&self.slots, bus, first.bus))
                     {
                         *first = Some(this);
                     }
                 }
             }
             bus = after::<BUSES>(bus);
+        }
+        // a gap is one of its own priority: the frame may still be older than one that follows
+        if let (Some(follows), Some(gap)) = (&next, &after_gap)
+            && is_before(&self.slots, gap.bus, follows.bus)
+        {
+            return Ok(after_gap);
         }
         Ok(next.or(after_gap))
     }

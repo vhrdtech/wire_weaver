@@ -179,7 +179,7 @@ pub struct Steer {
 
 /// A node's shared clock, which the firmware gives: the one it serves as `ww_timebase::Clock`.
 pub trait BusClock {
-    /// Whether it uses [Self::lead] and [Self::doubt], as [BoundedClock] does. False by default: a node then leaves
+    /// Whether it uses [Self::lead], [Self::doubt] and [Self::overhear], as [BoundedClock] does. False by default: a node then leaves
     /// out the code for them.
     const IS_BOUNDED: bool = false;
 
@@ -204,6 +204,10 @@ pub trait BusClock {
     /// The bus has another time leader, whose time is `off` from that of the line so far. The next [Self::steer] goes to
     /// it.
     fn doubt(&mut self, _off: Micros<u32>) {}
+
+    /// A point of the bus's time as in [Self::steer], which the node doesn't follow: its own clock is better, and it waits
+    /// to become the time leader.
+    fn overhear(&mut self, _steer: Steer) {}
 }
 
 /// Whether a clock may be the bus's time leader, set by its owner.
@@ -1203,10 +1207,10 @@ impl<const BUSES: usize> NodeTime<BUSES> {
         {
             clock.doubt(off);
         }
-        if let Some(steer) = steer
-            && !waits
-        {
-            clock.steer(steer);
+        match steer {
+            Some(steer) if !waits => clock.steer(steer),
+            Some(steer) if C::IS_BOUNDED => clock.overhear(steer),
+            _ => {}
         }
     }
 

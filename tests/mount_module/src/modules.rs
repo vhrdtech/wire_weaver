@@ -30,12 +30,13 @@ pub struct HubControl {
 }
 
 /// The hub of `mount_backend_api` as a module: a blocking `no_alloc` server whose poll sends the ticks the test
-/// queued while its stream is open.
+/// queued while its stream is open, and the lamp's state to who observes it.
 pub struct HubModule {
     pub control: Arc<Mutex<HubControl>>,
     pub lamp_on: bool,
     pub ticking: bool,
     pub observe: hub_impl::ObserveState,
+    pub started: std::time::Instant,
 }
 
 impl HubModule {
@@ -45,6 +46,7 @@ impl HubModule {
             lamp_on: false,
             ticking: false,
             observe: hub_impl::ObserveState::new(Default::default()),
+            started: std::time::Instant::now(),
         }
     }
 
@@ -85,6 +87,7 @@ impl HubModule {
 
     fn lamp_toggle(&mut self, _cx: &mut Context<'_, impl BlockingEventOut>) -> RpcResult<bool> {
         self.lamp_on = !self.lamp_on;
+        self.mark_changed_lamp_on();
         Ready(self.lamp_on)
     }
 
@@ -133,7 +136,10 @@ impl Module for HubModule {
                 _ = hub_impl::stream_data_ser().ticks_send_blocking(&[tick], events);
             }
         }
-        Ok(())
+        let now_us = self.started.elapsed().as_micros() as u64;
+        let mut buf = [0u8; 64];
+        self.poll_properties(events, (), now_us, &mut buf)
+            .map_err(|_| ModuleError::Fault)
     }
 }
 

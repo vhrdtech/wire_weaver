@@ -156,19 +156,34 @@ impl TestProcessEventsAsync for Tv {
     }
 }
 
-/// The TV on the in-process link at `path`, its hub slot empty, `ext` with the one empty slot 0.
-pub fn start(path: &str, control: Arc<Mutex<Control>>) -> TestDevice {
-    let _ = tracing_subscriber::fmt::try_init();
-    let tv = Tv {
+/// The TV, its hub slot empty, `ext` with the one empty slot 0.
+fn tv(control: Arc<Mutex<Control>>) -> Tv {
+    Tv {
         hub: Box::new(ModuleSlot::new()),
         control,
         valid: vec![UNib32(0)],
         observe: api_impl::ObserveState::new(Default::default()),
         started: std::time::Instant::now(),
-    };
+    }
+}
+
+/// The TV on a local socket at `socket`, one program at a time.
+pub fn start_ipc(socket: &std::path::Path, control: Arc<Mutex<Control>>) -> TestDevice {
+    tests_common::start_device_async_ipc(
+        socket,
+        tv(control),
+        mounts_api::TV_FULL_GID,
+        mounts_api::TV_WIRE_VERSION,
+        tests_common::api!(api_impl),
+    )
+}
+
+/// The TV on the in-process link at `path`.
+pub fn start(path: &str, control: Arc<Mutex<Control>>) -> TestDevice {
+    let _ = tracing_subscriber::fmt::try_init();
     tests_common::start_device_async(
         path,
-        tv,
+        tv(control),
         mounts_api::TV_FULL_GID,
         mounts_api::TV_WIRE_VERSION,
         tests_common::api!(api_impl),

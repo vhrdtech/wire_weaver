@@ -8,6 +8,9 @@
 
 ### Features
 
+- The resources of an API mounted in a slot are attributes: `dev.hub.lamp.toggle()`; each look follows a reload (TOOL-49).
+- `SlotEmpty`, a `WireWeaverError`, is raised for a slot with nothing mounted (TOOL-49).
+- `repr()` and `describe()` show what is mounted in a slot: `describe()` under `mounted` (TOOL-49).
 - `with node.hold(who):` holds a level: closed at a normal exit, lost at an exception; `HoldLost` at the next call (SRV-118).
 - `list_devices()` lines have `board=b135b` for a USB device that names its board (SRV-112).
 - `ww.Quantity` adds, subtracts, multiplies, divides, compares and hashes by the rules of `exact_units` (TOOL-46).

@@ -168,6 +168,36 @@ for item in dev.describe()["items"]:
 
 Blocking calls release the GIL, and Ctrl+C interrupts a wait on a [[stream]].
 
+### What is mounted in a slot
+
+A [mount slot](advanced/mounts.md) holds an API that the device learns only at run time, such as a home hub in a TV
+box or a WebAssembly module in firmware. The resources of the [[mounted]] API are attributes of the slot, next to the
+slot's own `presence`:
+
+```python title="the lamp of the hub mounted in a TV"
+tv.hub.presence.read()                 # "Absent", or {"Up": {...}} with the API's crate, version and hash
+tv.hub.lamp.toggle()                   # a call into the mounted API
+tv.hub.api.lamp                        # the same lamp; `api` is the mounted API's root
+tv.ext["lights"].lamp                  # a slot of an array, by its name or its index
+tv.hub                                 # the tree of the slot and of the API mounted there
+```
+
+Write `api` for a resource of the mounted API that has a name of the slot or of a Python attribute, such as
+`tv.hub.api.presence`. Reads, writes, calls, streams, sinks, `observe()` and `hold()` work as on the device's own
+resources.
+
+- **Empty slot.** A resource of a slot with nothing mounted raises `ww.SlotEmpty`, a subclass of `WireWeaverError`. So
+  does a call to an API that went away. A `for` loop over one of its streams ends.
+- **Reload.** Each look into a slot, such as `tv.hub.lamp`, asks the device what is there now, so it finds a module
+  that was loaded again. This costs one [[request]]: in a tight loop, keep the resource in a variable.
+- **Kept resources.** A resource in a variable works on when the same API comes back. Once the slot has another API,
+  using the resource raises `WireWeaverError`, so take it from the slot again. The module learns of the change from the
+  device a moment after it happens.
+
+`repr(tv)` names the crate and version mounted in each slot, or says `(empty)`. In `describe()`, a slot has `mounted`:
+the crate, version, items and types of the API there, or `None`. The slots of an array share one description, so
+describe such a slot by itself, as in `tv.ext["lights"].describe()`.
+
 ### Errors
 
 - A [[method]] returning `Result<T, E>` returns `T`, or raises `ww.RemoteError` with `E` in its `value` attribute.
@@ -176,6 +206,7 @@ Blocking calls release the GIL, and Ctrl+C interrupts a wait on a [[stream]].
 - A connection that is gone raises `ww.Disconnected`, a subclass of `WireWeaverError`: the other side closed it or
   went away, or you called `disconnect()`. A `for` loop over a stream or an observer ends instead, and the next call
   raises it.
+- A request into an empty mount slot raises `ww.SlotEmpty`, a subclass of `WireWeaverError`.
 - Values that don't fit the API types raise `TypeError` or `ValueError` before anything is sent, e.g.
   `add() argument 'a': -1 is out of range for u32`.
 

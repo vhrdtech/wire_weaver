@@ -198,7 +198,7 @@ web-time = { version = "1", default-features = false }
 widestring = { version = "1", default-features = false, features = ["std"] }
 windows-sys = { version = "0.61", default-features = false }
 # Avahi over D-Bus (ww_dns_sd avahi): async proxies driven by zbus::block_on on its own runtime
-zbus = { version = "6", default-features = false, features = ["default-rt", "proxy"] }
+zbus = { version = "6.10", default-features = false, features = ["default-rt", "proxy"] }
 
 # exact_units and shrink_wrap live in their own repositories, taken by git: Cargo.lock pins the commit
 # (`cargo update -p exact_units` / `-p shrink_wrap` moves it); to build against a local checkout, put a [patch] in

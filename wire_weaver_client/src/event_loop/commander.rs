@@ -8,6 +8,7 @@ use crate::Stream;
 #[cfg(feature = "hub")]
 use crate::client::hold::claim::ClaimTarget;
 use crate::client::hold::state::HoldRegistry;
+use crate::client::introspect::Downloads;
 use crate::client::keyed::KeyCaches;
 use crate::client::observe::{
     LevelRoute, LevelUpdate, MountedObserves, ObserveConfig, ObserveRegistry, Pending,
@@ -105,6 +106,8 @@ pub struct Commander {
     pub(crate) keys: KeyCaches,
     observes: ObserveRegistry,
     holds: HoldRegistry,
+    /// Introspection downloads take turns, those of the mount views too
+    downloads: Downloads,
     /// The registries of the mount views by their prefix, for the views of one slot share theirs
     mounted_observes: MountedObserves,
     /// The configuration and the stopped event loop's command channel, for [Commander::reconnect]; None for a
@@ -143,6 +146,8 @@ pub struct TransportCommander {
     pub(crate) observes: ObserveRegistry,
     /// The holds taken on this connection, which refuse calls and writes once they are lost (SRV-118).
     pub(crate) holds: HoldRegistry,
+    /// Introspection downloads take turns, those of the mount views too
+    pub(crate) downloads: Downloads,
     /// The caller's trace, sent with the requests' deadline to a device that reads request contexts (SRV-47); set
     /// by `with_call_context`.
     pub(crate) trace: Option<wire_weaver::TraceContext>,
@@ -167,6 +172,8 @@ pub(crate) struct WeakTransport {
     keys: KeyCaches,
     observes: ObserveRegistry,
     holds: HoldRegistry,
+    /// Introspection downloads take turns, those of the mount views too
+    downloads: Downloads,
     root: Arc<[ResourceIndex]>,
     detail_renderers: Arc<DetailRenderers>,
     /// The runtime this connection's promises run on, shared by every clone (see [Commander::set_promise_runtime]).
@@ -185,6 +192,7 @@ impl WeakTransport {
             keys: self.keys.clone(),
             observes: self.observes.clone(),
             holds: self.holds.clone(),
+            downloads: self.downloads.clone(),
             trace: None,
             root: self.root.clone(),
             detail_renderers: self.detail_renderers.clone(),
@@ -222,6 +230,8 @@ pub(crate) struct WeakCommander {
     keys: KeyCaches,
     observes: ObserveRegistry,
     holds: HoldRegistry,
+    /// Introspection downloads take turns, those of the mount views too
+    downloads: Downloads,
     mounted_observes: MountedObserves,
     #[cfg(feature = "clock_sync")]
     clock_sync: Option<Weak<crate::clock_sync::auto::Shared>>,
@@ -255,6 +265,7 @@ impl WeakCommander {
             keys: self.keys.clone(),
             observes: self.observes.clone(),
             holds: self.holds.clone(),
+            downloads: self.downloads.clone(),
             mounted_observes: self.mounted_observes.clone(),
             // the keeper holds the Reconnect itself
             reconnect: None,
@@ -413,6 +424,7 @@ impl Commander {
             keys: KeyCaches::default(),
             observes: ObserveRegistry::default(),
             holds: HoldRegistry::default(),
+            downloads: Downloads::default(),
             mounted_observes: MountedObserves::default(),
             reconnect: None,
             clones: Arc::new(AtomicBool::new(false)),
@@ -693,6 +705,7 @@ impl Commander {
             keys: self.keys.clone(),
             observes: self.observes.clone(),
             holds: self.holds.clone(),
+            downloads: self.downloads.clone(),
             trace: None,
             root: self.prefix.clone(),
             detail_renderers: self.detail_renderers.clone(),
@@ -1378,6 +1391,7 @@ impl Commander {
             observes,
             // the paths of its holds start with the slot's
             holds: self.holds.clone(),
+            downloads: self.downloads.clone(),
             mounted_observes: self.mounted_observes.clone(),
             // the link's Commander reconnects, the view learns the mounted API again
             reconnect: None,
@@ -1423,6 +1437,7 @@ impl Commander {
             keys: self.keys.clone(),
             observes: self.observes.clone(),
             holds: self.holds.clone(),
+            downloads: self.downloads.clone(),
             mounted_observes: self.mounted_observes.clone(),
             #[cfg(feature = "clock_sync")]
             clock_sync: self.clock_sync.as_ref().map(Arc::downgrade),
@@ -2045,6 +2060,11 @@ impl TransportCommander {
         self.default_timeout
     }
 
+    /// What an introspection download at this root waits for, see [Downloads].
+    pub(crate) fn download_turn(&self) -> Arc<tokio::sync::Semaphore> {
+        self.downloads.turn(&self.root)
+    }
+
     pub(crate) fn downgrade(&self) -> WeakTransport {
         WeakTransport {
             cmd_tx: self.cmd_tx.downgrade(),
@@ -2055,6 +2075,7 @@ impl TransportCommander {
             keys: self.keys.clone(),
             observes: self.observes.clone(),
             holds: self.holds.clone(),
+            downloads: self.downloads.clone(),
             root: self.root.clone(),
             detail_renderers: self.detail_renderers.clone(),
             promises: self.promises.clone(),

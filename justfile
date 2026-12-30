@@ -181,7 +181,8 @@ test-lz4-c:
 test-conformance-py:
     uv run --group dev pytest -q tests
 
-# The Python module by itself (TOOL-27, TOOL-46, TOOL-47): quantities, a server process on a local socket, an API as data
+# The Python module by itself (TOOL-27, TOOL-46, TOOL-47, TOOL-49): quantities, a server process on a local socket, an
+# API as data, mount slots
 [working-directory('tests/python_module')]
 test-module-py:
     uv run --group dev pytest -q tests

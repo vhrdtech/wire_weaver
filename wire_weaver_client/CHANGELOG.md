@@ -101,6 +101,7 @@
 
 ### Fixes
 
+- A request naming an absent API of an inner slot no longer drops the view that other requests share (SRV-129).
 - A mount view of a slot found through a trait client works: it failed on the slot's absolute path (CLT-84).
 - After a failed commit and a reload of the module, the next commit names the staged values that were lost (SRV-129).
 - A commit under way while its module is loaded again fails with `Error::StagedLost`; a slot applies none of it (SRV-129).

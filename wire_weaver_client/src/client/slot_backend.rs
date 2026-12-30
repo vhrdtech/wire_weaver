@@ -380,11 +380,7 @@ async fn in_slot(
         )));
     };
     let slot = &path[..below - 1];
-    let mut view = InnerViews::view(cmd, slot).await?;
-    if view.api_tag() != Some(built_for) {
-        // the caller may have read the API of a module that the kept view hasn't learned yet
-        view = InnerViews::view_again(cmd, slot).await?;
-    }
+    let view = InnerViews::view_for(cmd, slot, built_for).await?;
     let built_for = BuiltFor::Api(built_for);
     let answer = view.request_for(cx, built_for, &path[below..], op).await?;
     Ok(match answer {

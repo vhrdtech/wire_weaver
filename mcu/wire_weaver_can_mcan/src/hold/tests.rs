@@ -3,6 +3,7 @@
 extern crate std;
 
 mod armed;
+mod wakes;
 
 use core::cell::Cell;
 use std::rc::Rc;

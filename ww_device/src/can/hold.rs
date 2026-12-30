@@ -1875,6 +1875,16 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
         self.phase == Phase::Held && self.next != Next::Here && !self.has_urgent()
     }
 
+    /// Of what [can wait](Self::can_wait), whether there is anything: a frame to read, a value to drop, or the frame of the
+    /// next slot, which the controller has lost or doesn't start by itself yet. The next [go_on](Self::go_on) does it, and
+    /// the driver has a task call that: the interrupt of the schedule may come only at the slot.
+    pub fn has_left<C: TakeBack>(&self, can: &C) -> bool {
+        let mut kept = self.kept[..self.len].iter();
+        kept.any(|kept| matches!(kept.at, At::Unread(_)))
+            || self.old_kept().is_some()
+            || (self.next == Next::Prepared && (self.arm_at.is_some() || !can.is_prepared()))
+    }
+
     /// Whether a frame that goes before a new one of level 6 or 7 is kept.
     fn has_urgent(&self) -> bool {
         let mut kept = self.kept[..self.len].iter();

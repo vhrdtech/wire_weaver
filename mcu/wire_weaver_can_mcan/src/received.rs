@@ -3,13 +3,13 @@
 
 use core::cell::RefCell;
 
-use canzone::{FdCanInstance, Id, RxFifoReceiver, RxFrameHeader};
+use canzone::{FdCanInstance, Id, RxFifoReceiver, RxFrameHeader, StatusReader};
 use embassy_sync::blocking_mutex::Mutex;
 use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
 use ww_device::can::{CanRxFrame, instant_of};
 use ww_device::{Instant, Priority};
 
-use crate::Counter;
+use crate::{Counter, bus_off, wakers};
 
 /// The most data a frame carries, with CAN FD.
 pub(crate) const DATA_LEN_MAX: usize = 64;
@@ -459,6 +459,8 @@ impl<const FRAMES: usize, const LEN: usize, const STOPS: usize, const URGENT: us
 /// The frames of one instance.
 struct Received {
     fifo: RxFifoReceiver,
+    status: StatusReader,
+    bus_off: bus_off::Watch,
     queue: &'static mut dyn Queue,
     /// The clock to put the controller's timestamps on. `None` without timestamps.
     counter: Option<Counter>,
@@ -479,11 +481,18 @@ fn with<R>(instance: FdCanInstance, f: impl FnOnce(&mut Received) -> R) -> Optio
     RECEIVED[instance as usize].lock(|received| received.borrow_mut().as_mut().map(f))
 }
 
-/// The frames of `fifo` go into `queue` from now on.
-pub(crate) fn start(instance: FdCanInstance, fifo: RxFifoReceiver, queue: &'static mut dyn Queue) {
+/// The frames of `fifo` go into `queue` from now on. `status` is that of the same controller.
+pub(crate) fn start(
+    instance: FdCanInstance,
+    fifo: RxFifoReceiver,
+    status: StatusReader,
+    queue: &'static mut dyn Queue,
+) {
     queue.clear();
     let received = Received {
         fifo,
+        status,
+        bus_off: bus_off::Watch::new(),
         queue,
         counter: None,
         lost: RxLost::NONE,
@@ -504,24 +513,45 @@ pub(crate) fn clear(instance: FdCanInstance) {
 }
 
 /// In the interrupt: takes the frames out of the controller, each in a critical section of its own, so that a stop waits
-/// for one of them at most.
+/// for one of them at most. Wakes the receive half when there was one.
 ///
 /// Another interrupt may come in between and take the next ones: they keep their order, as each section takes the
 /// oldest one. A frame that comes after the last look raises the interrupt again.
 pub(crate) fn read_frames(instance: FdCanInstance) {
-    for _ in 0..FIFO_LEN_MAX {
-        if !read_frame(instance) {
-            break;
-        }
-    }
+    read_up_to(
+        FIFO_LEN_MAX,
+        || with(instance, Received::read_one) == Some(true),
+        || wakers(instance).rx.wake(),
+    );
 }
 
-/// Takes the oldest frame out of the controller. False when there is none, or it has to stay there.
-///
-/// Another interrupt may do so too: the flag of a new frame stays, so the controller's own one still comes and wakes the
-/// server.
+/// Takes the oldest frame out of the controller, and wakes the receive half. False when there is none, or it has to stay
+/// there.
 pub(crate) fn read_frame(instance: FdCanInstance) -> bool {
-    with(instance, Received::read_one) == Some(true)
+    read_up_to(
+        1,
+        || with(instance, Received::read_one) == Some(true),
+        || wakers(instance).rx.wake(),
+    )
+}
+
+/// Calls `read_one` until it finds no frame, `frames_max` times at most, then `wake` if it found any. Whether it did.
+///
+/// Whoever reads a frame wakes the receive half for it. The controller's own interrupt still comes after another one read
+/// the frame, but finds nothing then, and can't tell that somebody has to be woken.
+fn read_up_to(frames_max: usize, mut read_one: impl FnMut() -> bool, wake: impl FnOnce()) -> bool {
+    let has_read = (0..frames_max).take_while(|_| read_one()).count() > 0;
+    if has_read {
+        wake();
+    }
+    has_read
+}
+
+/// In the interrupt: whether the receive half has to look at the bus-off state, see [bus_off::Watch].
+pub(crate) fn is_bus_off_due(instance: FdCanInstance) -> bool {
+    with(instance, |received| {
+        received.bus_off.is_due(received.status.is_bus_off())
+    }) == Some(true)
 }
 
 /// In the interrupt of the stops: uses the room kept for them. The frames that came before stay in the controller for
@@ -561,7 +591,8 @@ pub(crate) fn take(
         return Ok(None);
     };
     if was_closed {
-        // the interrupt left frames in the controller, and doesn't come for them again
+        // The interrupt left frames in the controller, and doesn't come for them again. This wakes the task that is running
+        // now, which costs one more poll, only after a queue was full.
         read_frames(instance);
     }
     taken
@@ -674,6 +705,8 @@ impl Received {
 
 #[cfg(test)]
 mod tests {
+    use core::cell::Cell;
+
     use super::*;
 
     /// An identifier of priority 7, 6 and 0.
@@ -865,6 +898,47 @@ mod tests {
         }
         assert_eq!(taken(&mut queue), Some(SLOT | 4));
         assert_eq!(taken(&mut queue), None);
+    }
+
+    /// Reads out of `fifo`, and counts in `woken`.
+    fn read(fifo: &Cell<usize>, woken: &Cell<usize>, frames_max: usize) -> bool {
+        let read_one = || {
+            let left = fifo.get().checked_sub(1);
+            fifo.set(left.unwrap_or(0));
+            left.is_some()
+        };
+        read_up_to(frames_max, read_one, || woken.set(woken.get() + 1))
+    }
+
+    #[test]
+    fn frames_wake_the_receiver_once_and_an_empty_controller_never() {
+        let (fifo, woken) = (Cell::new(0), Cell::new(0));
+        assert!(!read(&fifo, &woken, FIFO_LEN_MAX));
+        assert_eq!(woken.get(), 0, "the interrupt of a sent frame");
+        fifo.set(3);
+        assert!(read(&fifo, &woken, FIFO_LEN_MAX));
+        assert_eq!((fifo.get(), woken.get()), (0, 1));
+    }
+
+    /// The interrupt of a schedule, or that of the other controller of an STM32G0, comes first. The controller's own one
+    /// finds nothing after that.
+    #[test]
+    fn a_frame_that_another_interrupt_reads_wakes_the_receiver() {
+        let (fifo, woken) = (Cell::new(1), Cell::new(0));
+        assert!(read(&fifo, &woken, 1));
+        assert_eq!(woken.get(), 1);
+        assert!(!read(&fifo, &woken, FIFO_LEN_MAX));
+        assert_eq!(woken.get(), 1);
+    }
+
+    /// Frames that come as fast as they are read.
+    #[test]
+    fn the_receiver_is_woken_also_when_the_reading_ends_at_its_limit() {
+        for frames_max in [1, FIFO_LEN_MAX] {
+            let (fifo, woken) = (Cell::new(1000), Cell::new(0));
+            assert!(read(&fifo, &woken, frames_max));
+            assert_eq!((fifo.get(), woken.get()), (1000 - frames_max, 1));
+        }
     }
 
     /// Without room of their own, slots and stops keep their place among the others, and nothing is dropped here.

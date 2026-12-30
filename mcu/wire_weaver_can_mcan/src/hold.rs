@@ -130,15 +130,22 @@ impl<const FRAMES: usize, const LEN: usize, A: HoldAge, const STOP_BUFFER: bool>
     }
 
     /// The most frames moved in one go. Each of them comes out of the controller and goes back once; the rest is for what
-    /// other interrupts add meanwhile. What is left after that is moved at the next change.
+    /// other interrupts add meanwhile. What is left after that is moved at the next change, or by the receive half,
+    /// which [Self::wake_to_tend] wakes for it.
     const MOVES_MAX: usize = 4 * FRAMES;
 
-    /// Moves the frames that can go now, each in a critical section of its own.
-    fn go_on(&self, can: &McanCan) {
-        for _ in 0..Self::MOVES_MAX {
-            if !self.step(can, |held, port| held.go_on(port)) {
-                break;
-            }
+    /// Moves the frames that can go now, each in a critical section of its own. Whether more can go, after the most moves.
+    fn go_on(&self, can: &McanCan) -> bool {
+        go_on_while(true, Self::MOVES_MAX, || {
+            self.step(can, |held, port| held.go_on(port))
+        })
+    }
+
+    /// After the changes of the controller were taken: wakes the receive half when [Handler::tend] has something to do.
+    /// `is_more` when the moves came to their limit. Whoever takes the changes calls this, as no interrupt tells them again.
+    fn wake_to_tend(&self, can: &McanCan, is_more: bool) {
+        if is_more || self.look(|held| held.is_due()) {
+            wakers(can.instance).rx.wake();
         }
     }
 
@@ -146,6 +153,17 @@ impl<const FRAMES: usize, const LEN: usize, A: HoldAge, const STOP_BUFFER: bool>
     fn look<T>(&self, f: impl FnOnce(&mut Held<TxRequest, FRAMES, LEN, A, STOP_BUFFER>) -> T) -> T {
         self.held.lock(|held| f(&mut held.borrow_mut()))
     }
+}
+
+/// Calls `go_on` while there `is_more` to do, `moves_max` times at most. Whether there still is.
+fn go_on_while(mut is_more: bool, moves_max: usize, mut go_on: impl FnMut() -> bool) -> bool {
+    for _ in 0..moves_max {
+        if !is_more {
+            break;
+        }
+        is_more = go_on();
+    }
+    is_more
 }
 
 /// Whether the last held frame went back to the controller, so that new ones may follow.
@@ -181,6 +199,8 @@ struct Held<
     restarts: u32,
     /// What the last [Self::try_send] needs before it is called again
     left: Left,
+    /// The last [Self::go_on_unless] left something to do, see [Hold::has_left]
+    has_left: bool,
 }
 
 /// Why a frame wasn't queued in the critical section that tried it.
@@ -222,6 +242,7 @@ impl<R: Request, const FRAMES: usize, const LEN: usize, A: Age, const STOP_BUFFE
             stuck_since: None,
             restarts: 0,
             left: Left::Nothing,
+            has_left: false,
         }
     }
 
@@ -321,11 +342,13 @@ impl<R: Request, const FRAMES: usize, const LEN: usize, A: Age, const STOP_BUFFE
             // a frame in it can't be read then, and waits until it was saved
             return (false, IsFreed(false));
         }
-        self.step(can, |hold, _, fifo| {
+        let mut has_left = false;
+        let result = self.step(can, |hold, _, fifo| {
             let is_done = if fifo.has_ended() {
                 hold.read_outcomes(fifo);
                 true
             } else if is_left(hold) {
+                has_left = hold.has_left(fifo);
                 false
             } else {
                 fifo.wait_apart();
@@ -333,7 +356,9 @@ impl<R: Request, const FRAMES: usize, const LEN: usize, A: Age, const STOP_BUFFE
             };
             // with nothing held and no old value, another look finds nothing
             is_done && (!hold.is_free() || hold.has_old())
-        })
+        });
+        self.has_left = has_left;
+        result
     }
 
     /// Queues a frame of the server, false when it has to wait. An error when the controller can never send it. `None`
@@ -507,6 +532,21 @@ impl<R: Request, const FRAMES: usize, const LEN: usize, A: Age, const STOP_BUFFE
         let next = self.hold.next_old();
         let is_earlier = next.is_some_and(|next| self.looks_at.is_none_or(|at| next < at));
         (next, is_earlier)
+    }
+
+    /// Whether the receive half has to look after the hold, once the interrupt did its part. It is woken for one of these, and
+    /// not for a frame that just went out:
+    ///
+    /// - **The FIFO** didn't tell yet that it is empty. No interrupt comes when it does, or when it never does and the
+    ///   controller has to be restarted: only a timer of a task finds that ([Self::stuck]).
+    /// - **A value** gets too old before the timer of the receive half ends. Nothing else happens at that time on a bus that
+    ///   is busy. A value has no such time while its attempt ends for a stop or a hold, so the timer may be off by then.
+    /// - **Work of a hold** that the interrupt left to the tasks ([Hold::can_wait]). The interrupt of the schedule does it too,
+    ///   but maybe only at the slot, which is late then.
+    ///
+    /// Frames that wait for room need no task: the interrupt of the frame before them moves them.
+    fn is_due(&self) -> bool {
+        !self.is_fifo_fine() || self.has_left || self.next_old().1
     }
 
     /// Whether the receive half has nothing to do for the task of `waker`: no frame is held, the FIFO works, and no value
@@ -839,7 +879,8 @@ impl Controller for Port<'_> {
 trait Handler: Sync {
     /// After the driver stopped or started the controller.
     fn on_change(&self, can: &McanCan);
-    /// In the interrupt. Whether a frame ended, or the controller left the bus or came back.
+    /// In the interrupt. Whether a frame ended, or the controller left the bus or came back. Wakes the receive half when
+    /// [Self::tend] has something to do after that.
     fn on_interrupt(&self, can: &McanCan) -> bool;
     /// Every frame of the server went out or was dropped.
     fn is_empty(&self, can: &McanCan) -> bool;
@@ -861,7 +902,8 @@ impl<const FRAMES: usize, const LEN: usize, A: HoldAge, const STOP_BUFFER: bool>
 {
     fn on_change(&self, can: &McanCan) {
         let has_changed = self.step(can, |held, port| held.on_change(port));
-        self.go_on(can);
+        let is_more = self.go_on(can);
+        self.wake_to_tend(can, is_more);
         if has_changed {
             // the interrupt doesn't see this change any more
             let wakers = wakers(can.instance);
@@ -871,17 +913,16 @@ impl<const FRAMES: usize, const LEN: usize, A: HoldAge, const STOP_BUFFER: bool>
     }
 
     fn on_interrupt(&self, can: &McanCan) -> bool {
-        let is_more = self.step(can, |held, port| held.on_interrupt(port));
-        if is_more == Some(true) {
-            for _ in 0..Self::MOVES_MAX {
-                // moving all of them takes longer than a FIFO of 3 received frames needs to fill
-                crate::read_all_frames(can.instance);
-                if !self.step(can, |held, port| held.go_on_in_interrupt(port)) {
-                    break;
-                }
-            }
-        }
-        is_more.is_some()
+        let Some(is_more) = self.step(can, |held, port| held.on_interrupt(port)) else {
+            return false;
+        };
+        let is_more = go_on_while(is_more, Self::MOVES_MAX, || {
+            // moving all of them takes longer than a FIFO of 3 received frames needs to fill
+            crate::read_all_frames(can.instance);
+            self.step(can, |held, port| held.go_on_in_interrupt(port))
+        });
+        self.wake_to_tend(can, is_more);
+        true
     }
 
     fn is_empty(&self, can: &McanCan) -> bool {

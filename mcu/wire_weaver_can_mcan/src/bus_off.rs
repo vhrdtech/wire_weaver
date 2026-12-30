@@ -127,6 +127,29 @@ impl Tracker {
     }
 }
 
+/// Tells the interrupt when the receive half has to look, which waits for the end of a bus-off with a timer of its task.
+///
+/// By the state, not by the interrupt's flag: whoever sees the flag first clears it, also a task.
+pub(crate) struct Watch {
+    /// At the last interrupt
+    was_off: bool,
+}
+
+impl Watch {
+    pub(crate) const fn new() -> Self {
+        Watch { was_off: false }
+    }
+
+    /// With each interrupt, as one comes with every change. True while the controller `is_off` the bus, also when nothing
+    /// seems to have changed: it may have come back and left again in between. True once more when it came back, so that
+    /// [Tracker] notes since when it is on the bus.
+    pub(crate) const fn is_due(&mut self, is_off: bool) -> bool {
+        let was_off = self.was_off;
+        self.was_off = is_off;
+        is_off || was_off
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -201,6 +224,39 @@ mod tests {
         assert!(!tracker.is_settled(OnBus));
         assert_eq!(tracker.step(OnBus, at(200)), Step::Nothing);
         assert!(tracker.is_settled(OnBus));
+    }
+
+    #[test]
+    fn an_interrupt_on_the_bus_wakes_nobody() {
+        let mut watch = Watch::new();
+        assert!(!watch.is_due(false));
+        assert!(watch.is_due(true), "it left the bus");
+        assert!(watch.is_due(true), "and maybe once more");
+        assert!(watch.is_due(false), "it came back");
+        assert!(!watch.is_due(false));
+    }
+
+    /// Every order of states that 8 interrupts find. The receive half looks only when it is woken.
+    #[test]
+    fn no_bus_off_stays_unseen() {
+        for states in 0..1u32 << 8 {
+            let mut watch = Watch::new();
+            let mut tracker = Tracker::new(BusOffRecovery::DEFAULT);
+            for n in 0..8 {
+                let is_off = states >> n & 1 == 1;
+                let seen = if is_off { Stopped } else { OnBus };
+                let is_woken = watch.is_due(is_off);
+                if is_woken {
+                    let step = tracker.step(seen, at(u64::from(n)));
+                    let has_timer = matches!(step, Step::WaitUntil(_));
+                    assert_eq!(has_timer, is_off, "interrupt {n} of {states:#b}");
+                }
+                assert!(
+                    is_woken || tracker.is_settled(seen),
+                    "interrupt {n} of {states:#b}"
+                );
+            }
+        }
     }
 
     #[test]

@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- On an STM32 a sent CAN frame no longer wakes the receiver of redundant buses (TR-49). See `wire_weaver_can_mcan`.
 - Receiving on redundant CAN buses asks an empty bus with a short look, which takes less CPU time (TR-49). See `ww_device`.
 - Requests into a mount slot can name the API they were built for; nothing checks it yet (SRV-129). See `ww_client_server`.
 - The model of redundant CAN covers stops and slots, and found two faults in their order (TR-49). See `models/redundant_can`.

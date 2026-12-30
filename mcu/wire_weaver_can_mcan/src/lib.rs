@@ -189,14 +189,27 @@ fn wakers(instance: FdCanInstance) -> &'static Wakers {
 }
 
 /// Interrupt handler. Call it from both interrupt vectors of the instance instead of [canzone::on_interrupt]: it
-/// runs that, takes the received frames and the stamps of the marked frames that went out, then wakes the instance's
-/// [McanTx] and [McanRx].
+/// runs that, takes the received frames and the stamps of the marked frames that went out, and wakes the instance's
+/// [McanTx] and [McanRx] when there is something for them to do.
 ///
 /// On the STM32G0 FDCAN1 and FDCAN2 share both vectors (`TIM16_FDCAN_IT0`, `TIM17_FDCAN_IT1`): with both in use, each
 /// handler calls this once per instance. On the STM32H7 every instance has vectors of its own.
 ///
 /// With a [StopReceiver], line 1 belongs to [StopReceiver::on_interrupt], and only line 0 calls this.
 pub fn on_interrupt(instance: FdCanInstance, line: InterruptLine) {
+    // What wakes the receive half, which is the server's task. A reason that is missing here hangs the server:
+    //
+    // - A frame was put into the queue. Whoever reads it out of the controller wakes for it, in `received::read_frames` and
+    //   `read_frame`: this interrupt, that of the other controller on an STM32G0, or that of a schedule. A stop does so in
+    //   `StopReceiver::on_interrupt`.
+    // - The controller is off the bus or came back. `McanCan::keep_on_bus` then waits with a timer of the task, and only a
+    //   poll starts that. An error passive controller needs nothing: it stays on the bus.
+    // - `hold::tend` has something to do that no interrupt does, see `Held::is_due`. A value that is queued with an
+    //   earlier end than the timer has wakes by itself, in `McanHeldTx::set_timer`.
+    // - The controller was reconfigured or restarted, in `McanCan::through_config`.
+    //
+    // A frame that went out or was cancelled is none: the transmit half waits for that with wakers of its own. Nor is a
+    // stamp: the time of the bus asks for it at a time of its own (`TimeLeader::poll_at`).
     canzone::on_interrupt(instance, line);
     // first: a stop and the frames that are held go back at once, and no waiting frame outlives a bus-off
     #[cfg(feature = "hold")]
@@ -213,7 +226,10 @@ pub fn on_interrupt(instance: FdCanInstance, line: InterruptLine) {
         wakers.tx.wake();
         wakers.idle.wake();
     }
-    wakers.rx.wake();
+    // the last look: a change after it comes with an interrupt of its own
+    if received::is_bus_off_due(instance) {
+        wakers.rx.wake();
+    }
 }
 
 /// Takes the received frames out of `instance`. On the STM32G0 also out of the other controller, whose interrupt waits
@@ -274,7 +290,7 @@ impl McanCan {
         stamps::stop(can.instance());
         // enables the interrupt of a new frame
         let fifo = can.rx_fifo_receiver(RxFifo::Fifo0);
-        received::start(can.instance(), fifo, rx_queue);
+        received::start(can.instance(), fifo, can.status_reader(), rx_queue);
         can.enable_interrupts(Interrupts::TX_COMPLETED.union(Interrupts::BUS_OFF));
         #[cfg(feature = "redundant")]
         can.enable_interrupts(Interrupts::TX_CANCELLATION_FINISHED);
@@ -476,6 +492,8 @@ impl McanCan {
                     Err((e, can)) => {
                         put(State::Running(can));
                         self.tell_change();
+                        // a bus-off meanwhile found no controller to look at
+                        wakers(self.instance).rx.wake();
                         return Err(e.into());
                     }
                 }

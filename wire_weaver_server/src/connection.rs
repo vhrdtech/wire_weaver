@@ -74,7 +74,7 @@ impl<P> Connection<P> {
 const POOL_BUFFERS_MAX: usize = 4;
 
 /// Bytes a request gets longer by at most when its global path becomes an absolute one: the ids of the deepest path
-/// a server answers (16 of at most 6 bytes), their number and the longest `seq`.
+/// a server answers (16 of at most 6 bytes), their number, the longest `seq` and the tag of the slot's API.
 const REROUTE_ADDED_MAX: usize = 128;
 
 /// What a loopback reply has before its data.
@@ -119,6 +119,8 @@ enum Why {
     Cancelled,
     /// The server's [Authorize](crate::Authorize) hook denied it (SRV-46), with the reason it gave (SRV-94).
     Denied(Denied),
+    /// It goes into a mount slot and was built for another API than the one there (SRV-129).
+    OtherApi,
 }
 
 impl Why {
@@ -137,6 +139,9 @@ impl Why {
                     reason: denied.reason(),
                 },
             ),
+            Why::OtherApi => {
+                ww_client_server::Error::new(err_seq::mount::CHANGED, ErrorKind::MountChanged)
+            }
         }
     }
 }
@@ -663,7 +668,9 @@ impl<Tx: MessageTx, Rx: MessageRx, C: Clock, S: PumpSetOps> Conn<'_, Tx, Rx, C, 
     }
 
     /// Whether `queued` may run, as the server's hook says: `None` when it was denied, answered `Denied` here;
-    /// `Some` with the verdict to run it by, pending or allowed ([approved]).
+    /// `Some` with the verdict to run it by, pending or allowed ([approved]). A request into a mount slot built for
+    /// another API than the hook would judge it by is answered `MountChanged`, and the hook isn't asked; the slot
+    /// checks again when the request runs, since an approval can take long.
     async fn admit(
         &mut self,
         queued: &Queued,
@@ -674,6 +681,12 @@ impl<Tx: MessageTx, Rx: MessageRx, C: Clock, S: PumpSetOps> Conn<'_, Tx, Rx, C, 
             return Some(Verdict::Allow);
         };
         let priority = Request::peek_priority(&queued.request).unwrap_or_default();
+        let routes = self.checks.routes.as_ref();
+        if routes.is_some_and(|routes| routes.is_for_other_api(&queued.request)) {
+            self.answer_error(queued.seq, priority, &Why::OtherApi)
+                .await;
+            return None;
+        }
         let mut call = queued.call(origin, self.clock.now());
         call.seq = queued.seq;
         call.priority = priority;

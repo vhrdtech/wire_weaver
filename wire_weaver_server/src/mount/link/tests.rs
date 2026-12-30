@@ -58,6 +58,7 @@ fn bytes_of_an_answer_put_the_peer_timeout_off() {
         target: Target::Device(String::new()),
         message_len_max: 4096,
         model_wire: None,
+        api: None,
     };
     let mut link = BackendLink::open(&Opener, params, t0);
     // the first 7 bytes of a message of 1000

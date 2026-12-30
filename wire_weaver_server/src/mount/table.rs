@@ -14,7 +14,10 @@ use wire_weaver::shrink_wrap::{
     DeserializeShrinkWrap, DeserializeShrinkWrapOwned, SerializeShrinkWrap, UNib32, UVlq32Backfill,
 };
 use wire_weaver::ww_api::mount::MountPresenceOwned;
+use wire_weaver::ww_version::{ApiHashOwned, ApiHashPairOwned};
 use ww_byte_stream::Target;
+use ww_client_server::mount::ApiTag;
+use ww_client_server::ww_si::Seq;
 use ww_client_server::{
     Event, EventKind, PathKind, Priority, Request, RequestKind, ResourceIndex, StreamSideband,
 };
@@ -24,7 +27,7 @@ use ww_self::ApiBundleOwned;
 
 use super::MountedTraits;
 use super::connect::Connect;
-use super::link::{BackendLink, LinkDown, LinkEvent, LinkParams};
+use super::link::{BackendLink, LinkDown, LinkEvent, LinkParams, ServedApi, random_nonzero};
 use crate::fanout::{Fanout, Subscription};
 use crate::sync::locked;
 
@@ -86,10 +89,22 @@ impl MountRoutes {
         MountRoutes(Arc::new(Mutex::new(MountedTraits::new(own))))
     }
 
-    /// A backend at the slot whose `api` is at `api_path` came up serving `api`.
+    /// A backend at the slot whose `api` is at `api_path` came up serving `api`, whose tag is a made up one.
     #[cfg(test)]
     pub(crate) fn learned(&self, api_path: &[u32], api: Arc<ApiBundleOwned>) {
-        locked(&self.0).mount(&paths(api_path), api);
+        let (_, tag) = announced(&ApiHashPairOwned {
+            no_docs: ApiHashOwned {
+                hash: vec![1, 2, 3, 4],
+            },
+            with_docs: ApiHashOwned { hash: Vec::new() },
+        });
+        locked(&self.0).mount(&paths(api_path), api, tag);
+    }
+
+    /// Whether `request` goes into a slot whose learned API isn't the one it was built for, or doesn't say for which
+    /// ([MountedTraits::is_for_other_api]): refused before the server's hook would judge it by the wrong API.
+    pub(crate) fn is_for_other_api(&self, request: &[u8]) -> bool {
+        locked(&self.0).is_for_other_api(request)
     }
 
     /// The API learned from the backend of the slot `path` goes into, with the path of the slot's `api`.
@@ -140,6 +155,8 @@ struct Table<C> {
     slots: BTreeMap<Vec<u32>, Slot<C>>,
     /// Bumped on every mount and unmount, so that [Mounts::run] sees the change.
     version: u64,
+    /// How often a backend came up, in any slot: [Up::id] of the last one.
+    ups: u64,
     /// [Mounts::run] waits on this for a change.
     waker: Option<Waker>,
 }
@@ -151,8 +168,8 @@ pub(crate) struct Slot<C> {
     /// Tells this mount from an earlier one at the same slot.
     pub epoch: u64,
     pub presence: MountPresenceOwned,
-    /// The backend's facts while it is up.
-    pub info: Option<DeviceInfoOwned>,
+    /// The backend, while it is up.
+    pub up: Option<Up>,
     /// Why its control link last went down or failed to come up.
     pub last_down: Option<String>,
 }
@@ -164,6 +181,7 @@ impl<C: Connect> Mounts<C> {
             table: Arc::new(Mutex::new(Table {
                 slots: BTreeMap::new(),
                 version: 0,
+                ups: 0,
                 waker: None,
             })),
             events: Fanout::new(EVENTS_QUEUED_MAX),
@@ -199,7 +217,7 @@ impl<C: Connect> Mounts<C> {
                     options,
                     epoch,
                     presence: MountPresenceOwned::Absent,
-                    info: None,
+                    up: None,
                     last_down: None,
                 },
             );
@@ -272,32 +290,19 @@ impl<C: Connect> Mounts<C> {
         self.events.subscribe()
     }
 
-    /// The slot's backend, its options, its epoch and its facts, while it is up.
-    pub(crate) fn backend(
-        &self,
-        api_path: &[ResourceIndex],
-    ) -> Option<(Arc<C>, MountOptions, u64, BackendFacts)> {
+    /// The slot's backend, how to reach it and its options, while it is up.
+    pub(crate) fn backend(&self, api_path: &[ResourceIndex]) -> Option<(Arc<C>, MountOptions, Up)> {
         let table = locked(&self.table);
         let slot = table.slots.get(&ids(api_path))?;
-        slot.info.as_ref().map(|info| {
-            let facts = BackendFacts {
-                request_context: info.request_context,
-                dev_max_message_len: info.dev_max_message_len,
-            };
-            (
-                slot.connector.clone(),
-                slot.options.clone(),
-                slot.epoch,
-                facts,
-            )
-        })
+        let up = slot.up.clone()?;
+        Some((slot.connector.clone(), slot.options.clone(), up))
     }
 
-    /// The epoch of the slot's mount while its backend is up: a front link of another epoch is stale.
-    pub(crate) fn epoch_up(&self, api_path: &[ResourceIndex]) -> Option<u64> {
+    /// [Up::id] and [Up::tag] of the slot's backend while it is up: a front link of another id is stale.
+    pub(crate) fn now_up(&self, api_path: &[ResourceIndex]) -> Option<(u64, ApiTag)> {
         let table = locked(&self.table);
-        let slot = table.slots.get(&ids(api_path))?;
-        slot.info.as_ref().map(|_| slot.epoch)
+        let up = table.slots.get(&ids(api_path))?.up.as_ref()?;
+        Some((up.id, up.tag))
     }
 
     /// Keeps a control link to each mounted backend: its presence follows the link, its API is learned for global
@@ -358,6 +363,7 @@ impl<C: Connect> Mounts<C> {
                 target: control.target.clone(),
                 message_len_max: CONTROL_MESSAGE_LEN_MAX,
                 model_wire: Some(ww_client_server::WIRE_VERSION),
+                api: None,
             };
             control.link = Some(BackendLink::open(&*control.connector, params, now));
         }
@@ -426,16 +432,19 @@ impl<C: Connect> Mounts<C> {
         if !current(&locked(&self.table)) {
             return;
         }
+        let (hash, tag) = announced(&info.hash);
         // learned before the slot is up: no request reaches the backend before the hook can see its effects
         {
             let mut routes = locked(&self.routes.0);
             match api {
-                Some(api) => routes.mount(api_path, Arc::new(api)),
+                Some(api) => routes.mount(api_path, Arc::new(api), tag),
                 None => routes.unmount(api_path),
             }
         }
         {
             let mut table = locked(&self.table);
+            table.ups += 1;
+            let id = table.ups;
             let Some(slot) = table.slots.get_mut(key).filter(|slot| slot.epoch == epoch) else {
                 drop(table);
                 // mounted again or unmounted meanwhile; only `run` learns, so nothing newer is undone
@@ -444,11 +453,18 @@ impl<C: Connect> Mounts<C> {
             };
             slot.presence = MountPresenceOwned::Up {
                 api: info.user_api_version.clone(),
-                hash: info.hash.clone(),
+                hash,
                 wire: info.user_api_wire,
-                load: None,
+                // it wraps, as the counter of the wire form does
+                load: Some(Seq::new(id.to_le_bytes()[0])),
             };
-            slot.info = Some(info);
+            slot.up = Some(Up {
+                id,
+                tag,
+                api: ServedApi::of(&info),
+                request_context: info.request_context,
+                dev_max_message_len: info.dev_max_message_len,
+            });
         }
         self.events.send(MountEvent::Presence {
             api_path: api_path.to_vec(),
@@ -463,7 +479,7 @@ impl<C: Connect> Mounts<C> {
                 return;
             };
             slot.last_down = Some(why.to_string());
-            if slot.info.take().is_none() {
+            if slot.up.take().is_none() {
                 // was not up: nothing changes for the clients
                 return;
             }
@@ -516,13 +532,35 @@ impl<C: Connect> Mounts<C> {
     }
 }
 
-/// What a front link needs of its backend, from the control link's `DeviceInfo`.
-#[derive(Copy, Clone, Debug)]
-pub(crate) struct BackendFacts {
+/// A backend that is up, as its slot's control link found it: what a front link needs of it.
+#[derive(Clone, Debug)]
+pub(crate) struct Up {
+    /// Tells this time a backend came up from every other, in this slot and the others.
+    pub id: u64,
+    /// The tag a request into the slot must carry: of the hash the slot's presence announces (SRV-129).
+    pub tag: ApiTag,
+    /// The API a front link must find at the backend.
+    pub api: ServedApi,
     /// The backend reads request contexts and cancels.
     pub request_context: bool,
     /// The longest request it takes.
     pub dev_max_message_len: u32,
+}
+
+/// The hash a slot announces for a backend that tells `hash`, and the tag of it. A backend without one gets a random
+/// hash each time it comes up: requests built before are refused, also when its API is the same.
+fn announced(hash: &ApiHashPairOwned) -> (ApiHashPairOwned, ApiTag) {
+    if let Some(tag) = ApiTag::of_owned(hash) {
+        return (hash.clone(), tag);
+    }
+    let random = ApiHashPairOwned {
+        no_docs: ApiHashOwned {
+            hash: random_nonzero().to_be_bytes().to_vec(),
+        },
+        with_docs: hash.with_docs.clone(),
+    };
+    let tag = ApiTag::of_owned(&random).expect("a tag is shorter than 8 bytes");
+    (random, tag)
 }
 
 /// A slot's control link and what it learns.
@@ -605,4 +643,31 @@ fn paths(key: &[u32]) -> Vec<ResourceIndex> {
     key.iter()
         .map(|id| ResourceIndex::new(UNib32(*id)))
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A backend that tells no hash can't be told from another one: each time it comes up it has another tag.
+    #[test]
+    fn a_backend_without_a_hash_gets_a_new_one_each_time() {
+        let pair = |no_docs: &[u8]| ApiHashPairOwned {
+            no_docs: ApiHashOwned {
+                hash: no_docs.to_vec(),
+            },
+            with_docs: ApiHashOwned { hash: vec![9; 8] },
+        };
+        let own = pair(&[1, 2, 3, 4, 5, 6, 7, 8]);
+        let (hash, tag) = announced(&own);
+        assert_eq!(hash.no_docs, own.no_docs);
+        assert_eq!(Some(tag), ApiTag::of_owned(&own));
+        for none in [pair(&[]), pair(&[1, 2, 3])] {
+            let (first, first_tag) = announced(&none);
+            let (second, second_tag) = announced(&none);
+            assert_eq!(Some(first_tag), ApiTag::of_owned(&first));
+            assert_ne!(first.no_docs, second.no_docs);
+            assert_ne!(first_tag, second_tag);
+        }
+    }
 }

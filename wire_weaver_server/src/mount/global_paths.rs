@@ -13,10 +13,11 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use wire_weaver::shrink_wrap::{DeserializeShrinkWrap, UNib32};
+use wire_weaver::shrink_wrap::{DeserializeShrinkWrap, RefBox, UNib32};
 use wire_weaver::ww_version::{FullVersionOwned, VersionOwned};
-use ww_client_server::mount::{RewriteError, request_at};
-use ww_client_server::{PathKind, Request, ResourceIndex};
+use ww_client_server::extended::ExtendedKind;
+use ww_client_server::mount::{ApiTag, RewriteError, request_at};
+use ww_client_server::{PathKind, Request, RequestKind, ResourceIndex};
 use ww_self::{ApiBundleOwned, ApiLevelOwned};
 
 /// The traits of the APIs mounted in a server's slots, for global paths into them.
@@ -25,7 +26,14 @@ pub struct MountedTraits {
     /// The server's own API, whose traits come first.
     own: Arc<ApiBundleOwned>,
     /// The mounted APIs by the path of their slot's `api`: in path order, which is depth first in id order.
-    slots: BTreeMap<Vec<u32>, Arc<ApiBundleOwned>>,
+    slots: BTreeMap<Vec<u32>, Learned>,
+}
+
+/// A mounted API and the tag of requests built for it.
+#[derive(Debug, Clone)]
+struct Learned {
+    api: Arc<ApiBundleOwned>,
+    tag: ApiTag,
 }
 
 impl MountedTraits {
@@ -38,9 +46,10 @@ impl MountedTraits {
     }
 
     /// A backend came up in the slot whose `api` is at `api_path` and serves `api`, its learned introspection data
-    /// (with the types it left out put back): it replaces what was mounted there.
-    pub fn mount(&mut self, api_path: &[ResourceIndex], api: Arc<ApiBundleOwned>) {
-        self.slots.insert(ids(api_path), api);
+    /// (with the types it left out put back): it replaces what was mounted there. `tag` is of the hash the slot's
+    /// presence announces: what requests into the slot carry (SRV-129).
+    pub fn mount(&mut self, api_path: &[ResourceIndex], api: Arc<ApiBundleOwned>, tag: ApiTag) {
+        self.slots.insert(ids(api_path), Learned { api, tag });
     }
 
     /// The slot whose `api` is at `api_path` has nothing mounted any more.
@@ -53,7 +62,33 @@ impl MountedTraits {
         self.slots
             .iter()
             .find(|(slot, _)| path.len() > slot.len() && path.starts_with(slot))
-            .map(|(slot, api)| (slot.clone(), api.clone()))
+            .map(|(slot, learned)| (slot.clone(), learned.api.clone()))
+    }
+
+    /// Whether the absolute path of `request` goes into a slot whose API here isn't the one the request was built
+    /// for, or the request doesn't say for which. An `Introspect` at the slot's `api` needn't say: it asks which
+    /// API is there. False for a request that doesn't decode, which others answer.
+    pub(crate) fn is_for_other_api(&self, request: &[u8]) -> bool {
+        let Ok(request) = Request::from_ww_bytes(request) else {
+            return false;
+        };
+        let PathKind::Absolute { path } = &request.path_kind else {
+            return false;
+        };
+        let Ok(path) = path
+            .iter()
+            .map(|id| id.map(|id| id.get().0))
+            .collect::<Result<Vec<_>, _>>()
+        else {
+            return false;
+        };
+        let Some((slot, learned)) = self.slots.iter().find(|(slot, _)| path.starts_with(slot))
+        else {
+            return false;
+        };
+        let asks_which =
+            path.len() == slot.len() && matches!(request.kind, RequestKind::Introspect);
+        !asks_which && tag_of(&request.kind) != Some(learned.tag)
     }
 
     /// The front's absolute path of the global path `path`, when it reaches into a mounted API: the slot's `api`,
@@ -61,6 +96,11 @@ impl MountedTraits {
     /// server's own tree has (its dispatch or the client resolves it, as without mounts), and for one no mounted
     /// API has.
     pub fn resolve(&self, path: &PathKind<'_>) -> Option<Vec<ResourceIndex>> {
+        self.resolve_tagged(path).map(|(path, _)| path)
+    }
+
+    /// [resolve](Self::resolve), with the tag of the API the path goes into.
+    fn resolve_tagged(&self, path: &PathKind<'_>) -> Option<(Vec<ResourceIndex>, ApiTag)> {
         let (wanted, from_trait) = Wanted::of(path)?;
         if self
             .own
@@ -69,9 +109,11 @@ impl MountedTraits {
         {
             return None;
         }
-        let (slot, found) = self.slots.iter().find_map(|(slot, api)| {
-            api.trait_path(|level, api| wanted.matches(level, api))
-                .map(|found| (slot, found))
+        let (slot, tag, found) = self.slots.iter().find_map(|(slot, learned)| {
+            learned
+                .api
+                .trait_path(|level, api| wanted.matches(level, api))
+                .map(|found| (slot, learned.tag, found))
         })?;
         let mut front: Vec<ResourceIndex> = slot
             .iter()
@@ -81,11 +123,12 @@ impl MountedTraits {
         for id in from_trait.iter() {
             front.push(id.ok()?);
         }
-        Some(front)
+        Some((front, tag))
     }
 
     /// The request in `request` with the front's absolute path into a slot instead of its global path, written into
-    /// `buf` ([MountedTraits::resolve]); `None` when it stays as it is.
+    /// `buf` ([MountedTraits::resolve]), built for the API there: its ids come from that one, so it carries its tag
+    /// (SRV-129). `None` when it stays as it is.
     ///
     /// # Errors
     ///
@@ -97,11 +140,72 @@ impl MountedTraits {
         buf: &'b mut [u8],
     ) -> Result<Option<&'b [u8]>, RewriteError> {
         let decoded = Request::from_ww_bytes(request).map_err(RewriteError::Unreadable)?;
-        match self.resolve(&decoded.path_kind) {
-            Some(path) => request_at(&decoded, &path, buf).map(Some),
+        match self.resolve_tagged(&decoded.path_kind) {
+            Some((path, tag)) => tagged_at(&decoded, tag, &path, buf).map(Some),
             None => Ok(None),
         }
     }
+}
+
+/// The API `kind` says it was built for in the outermost slot it goes into, also when it waits for a time.
+fn tag_of(kind: &RequestKind<'_>) -> Option<ApiTag> {
+    match kind {
+        RequestKind::At { kind, .. } => match kind.read().ok()? {
+            // never valid, and not followed
+            RequestKind::At { .. } => None,
+            kind => tag_of(&kind),
+        },
+        RequestKind::Extended { op } => match op.read().ok()? {
+            ExtendedKind::InMount { api, .. } => Some(api),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// `request` at `path`, built for the API `tag`, written into `buf`. The time of a timed request stays outside, where
+/// the queue of the server that runs it reads it.
+fn tagged_at<'b>(
+    request: &Request<'_>,
+    tag: ApiTag,
+    path: &[ResourceIndex],
+    buf: &'b mut [u8],
+) -> Result<&'b [u8], RewriteError> {
+    if let RequestKind::At { t, kind } = &request.kind {
+        let kind = kind.read().map_err(RewriteError::Unreadable)?;
+        let op = ExtendedKind::InMount {
+            api: tag,
+            kind: RefBox::new(&kind),
+        };
+        let kind = RequestKind::Extended {
+            op: RefBox::new(&op),
+        };
+        let kind = RequestKind::At {
+            t: *t,
+            kind: RefBox::new(&kind),
+        };
+        return with_kind_at(request, kind, path, buf);
+    }
+    let op = ExtendedKind::InMount {
+        api: tag,
+        kind: RefBox::new(&request.kind),
+    };
+    let kind = RequestKind::Extended {
+        op: RefBox::new(&op),
+    };
+    with_kind_at(request, kind, path, buf)
+}
+
+/// `request` with `kind` instead of its own, at `path`, written into `buf`.
+fn with_kind_at<'b>(
+    request: &Request<'_>,
+    kind: RequestKind<'_>,
+    path: &[ResourceIndex],
+    buf: &'b mut [u8],
+) -> Result<&'b [u8], RewriteError> {
+    let mut request = request.clone();
+    request.kind = kind;
+    request_at(&request, path, buf)
 }
 
 fn ids(path: &[ResourceIndex]) -> Vec<u32> {
@@ -173,7 +277,9 @@ impl<'a> Wanted<'a> {
 #[cfg(test)]
 mod tests {
     use wire_weaver::shrink_wrap::{RefVec, SerializeShrinkWrapOwned, UVlq32Backfill};
-    use wire_weaver::ww_version::{CompactVersion, FullVersion, GlobalTypeId, Version};
+    use wire_weaver::ww_version::{
+        ApiHash, ApiHashPair, CompactVersion, FullVersion, GlobalTypeId, Version,
+    };
     use ww_client_server::{PathKindOwned, RequestKindOwned, RequestOwned, resource_path};
     use ww_self::{ApiItemKindOwned, ApiItemOwned, Multiplicity, TypeOwned};
 
@@ -314,13 +420,25 @@ mod tests {
 
     const HUB: [ResourceIndex; 2] = resource_path([0, 1]);
 
+    /// The tag of the hub's API, and of another one.
+    fn tags() -> [ApiTag; 2] {
+        let tag = |hash: &'static [u8]| {
+            ApiTag::of(&ApiHashPair {
+                no_docs: ApiHash::new(hash),
+                with_docs: ApiHash::new(&[]),
+            })
+            .expect("4 bytes")
+        };
+        [tag(&[1, 2, 3, 4]), tag(&[5, 6, 7, 8])]
+    }
+
     #[test]
     fn global_path_reaches_into_a_mount() {
         let from = resource_path([1]);
         let player = full("player_api", 3, "Player", &from);
         let mut traits = MountedTraits::new(tv());
         assert_eq!(resolved(&traits, &player), None, "nothing mounted");
-        traits.mount(&HUB, hub());
+        traits.mount(&HUB, hub(), tags()[0]);
         assert_eq!(resolved(&traits, &player), Some(vec![0, 1, 3, 1]));
         // another minor before 1.0 is another protocol
         assert_eq!(
@@ -345,8 +463,8 @@ mod tests {
     #[test]
     fn own_tree_first_then_slots_in_path_order() {
         let mut traits = MountedTraits::new(tv());
-        traits.mount(&resource_path([1, 2, 1]), hub());
-        traits.mount(&HUB, hub());
+        traits.mount(&resource_path([1, 2, 1]), hub(), tags()[1]);
+        traits.mount(&HUB, hub(), tags()[0]);
         assert_eq!(resolved(&traits, &full("info_api", 2, "Info", &[])), None);
         assert_eq!(
             resolved(&traits, &full("player_api", 3, "Player", &[])),
@@ -359,21 +477,23 @@ mod tests {
         );
     }
 
+    fn request(path_kind: PathKindOwned, kind: RequestKindOwned) -> Vec<u8> {
+        RequestOwned {
+            seq: UVlq32Backfill(9),
+            priority: wire_weaver::Priority::NORMAL.to_wire(),
+            context: None,
+            path_kind,
+            kind,
+        }
+        .to_ww_bytes_owned()
+        .expect("a request serializes")
+    }
+
     #[test]
     fn request_gets_the_absolute_path_into_the_slot() {
-        let request = |path_kind| {
-            RequestOwned {
-                seq: UVlq32Backfill(9),
-                priority: wire_weaver::Priority::NORMAL.to_wire(),
-                context: None,
-                path_kind,
-                kind: RequestKindOwned::Read,
-            }
-            .to_ww_bytes_owned()
-            .expect("a request serializes")
-        };
+        let request = |path_kind| request(path_kind, RequestKindOwned::Read);
         let mut traits = MountedTraits::new(tv());
-        traits.mount(&HUB, hub());
+        traits.mount(&HUB, hub(), tags()[0]);
         let global = request(PathKindOwned::GlobalFull {
             gid: FullVersionOwned::new("player_api".to_owned(), VersionOwned::new(0, 3, 0)),
             trait_name: "Player".to_owned(),
@@ -398,5 +518,80 @@ mod tests {
         let absolute = request(PathKindOwned::Absolute { path: HUB.to_vec() });
         assert_eq!(traits.request_into_mount(&absolute, &mut buf), Ok(None));
         assert!(traits.request_into_mount(&[0xff], &mut buf).is_err());
+    }
+
+    /// The ids of a global path come from the API mounted now, so the request is one built for it. A time stays
+    /// outside, a tag for a slot further in stays inside.
+    #[test]
+    fn a_rerouted_request_carries_the_tag_of_its_slot() {
+        let [hub_tag, inner_tag] = tags();
+        let mut traits = MountedTraits::new(tv());
+        traits.mount(&HUB, hub(), hub_tag);
+        let at = |kind| RequestKindOwned::At {
+            t: ww_client_server::timed::AT_ONCE,
+            kind: Box::new(kind),
+        };
+        let read = || RequestKindOwned::Read;
+        for (sent, expected) in [
+            (read(), read().in_mount(hub_tag)),
+            (at(read()), at(read().in_mount(hub_tag))),
+            (
+                read().in_mount(inner_tag),
+                read().in_mount(inner_tag).in_mount(hub_tag),
+            ),
+        ] {
+            let global = PathKindOwned::GlobalFull {
+                gid: FullVersionOwned::new("player_api".to_owned(), VersionOwned::new(0, 3, 0)),
+                trait_name: "Player".to_owned(),
+                path_from_trait: vec![],
+            };
+            let mut buf = [0u8; 64];
+            let bytes = traits
+                .request_into_mount(&request(global, sent), &mut buf)
+                .expect("rewritten")
+                .expect("into the hub");
+            let absolute = PathKindOwned::Absolute {
+                path: resource_path([0, 1, 3]).to_vec(),
+            };
+            assert_eq!(bytes, request(absolute, expected));
+            assert!(!traits.is_for_other_api(bytes));
+        }
+    }
+
+    /// What goes into the slot says for which API; only the question which one is there needn't.
+    #[test]
+    fn requests_for_another_api_are_told_apart() {
+        let [hub_tag, other_tag] = tags();
+        let mut traits = MountedTraits::new(tv());
+        let other = |traits: &MountedTraits, path: &[u32], kind| {
+            let path = path.iter().map(|id| ResourceIndex::new(UNib32(*id)));
+            let path_kind = PathKindOwned::Absolute {
+                path: path.collect(),
+            };
+            traits.is_for_other_api(&request(path_kind, kind))
+        };
+        let read = || RequestKindOwned::Read;
+        let at = |kind| RequestKindOwned::At {
+            t: ww_client_server::timed::AT_ONCE,
+            kind: Box::new(kind),
+        };
+        assert!(!other(&traits, &[0, 1, 4], read()), "nothing is learned");
+        traits.mount(&HUB, hub(), hub_tag);
+        for path in [&[0, 1][..], &[0, 1, 4]] {
+            assert!(!other(&traits, path, read().in_mount(hub_tag)));
+            assert!(!other(&traits, path, at(read().in_mount(hub_tag))));
+            assert!(other(&traits, path, read()));
+            assert!(other(&traits, path, at(read())));
+            assert!(other(&traits, path, read().in_mount(other_tag)));
+            // the outermost tag counts, not one for a slot inside the hub
+            let nested = read().in_mount(hub_tag).in_mount(other_tag);
+            assert!(other(&traits, path, nested));
+        }
+        assert!(!other(&traits, &[0, 1], RequestKindOwned::Introspect));
+        assert!(other(&traits, &[0, 1, 4], RequestKindOwned::Introspect));
+        // the slot's presence and the server's own items
+        assert!(!other(&traits, &[0, 0], read()));
+        assert!(!other(&traits, &[2], read()));
+        assert!(!traits.is_for_other_api(&[0xff]));
     }
 }

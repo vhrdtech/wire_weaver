@@ -1464,6 +1464,7 @@ impl State {
                 );
                 // the client times out on its own; what waited on it is tried again
                 match pending.purpose {
+                    // a level stays noted: the device may have taken the observe, only its answer is missing
                     Purpose::Plain | Purpose::Shared | Purpose::Observe(..) => {}
                     Purpose::StreamAlone(_, waiting) => self.ask_again(waiting),
                     Purpose::Hold(asked) => {

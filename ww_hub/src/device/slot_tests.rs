@@ -442,6 +442,30 @@ fn a_level_is_observed_for_the_programs_of_the_mounted_api() {
     assert!(observed(&asked(&mut state), 2).is_empty());
 }
 
+/// A program of the old module observes again: until the device refuses it, it gets nothing of the mounted one.
+#[test]
+fn an_unanswered_observe_gets_no_values_of_another_api() {
+    let (mut state, queues) = two_clients();
+    asks(&mut state, 2, observe(1, 2, 3), envelope::written(1));
+    state.request(1, observe(1, 1, 0)).unwrap();
+    let old = asked(&mut state);
+    assert_eq!(gets(&mut state, &queues, update(&[1])), [false, true]);
+    answers(&mut state, &old, changed(1));
+    assert_eq!(gets(&mut state, &queues, update(&[2])), [false, true]);
+
+    // the module of client 1 is back: its values go to it from the answer on
+    state.request(1, observe(2, 1, 0)).unwrap();
+    let back = asked(&mut state);
+    answers(&mut state, &back, envelope::written(2));
+    assert_eq!(gets(&mut state, &queues, update(&[3])), [true, false]);
+
+    // handed over: it was observed there
+    let (mut state, queues) = two_clients();
+    hands_over(&mut state, &[], vec![observe(0, 1, 3)]);
+    state.request(2, observe(1, 2, 4)).unwrap();
+    assert_eq!(gets(&mut state, &queues, update(&[1])), [true, false]);
+}
+
 /// The answer to an older observe says nothing about the ones after it: the module can have come between them.
 #[test]
 fn a_late_answer_ends_no_newer_observe() {

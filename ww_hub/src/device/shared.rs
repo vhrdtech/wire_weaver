@@ -71,6 +71,8 @@ pub(super) struct Level {
     pub(super) tags: Tags,
     /// The stamp of the last request about it
     asked: u64,
+    /// The device said last that this API is mounted, or the level was handed over
+    is_mounted: bool,
 }
 
 impl Level {
@@ -140,6 +142,10 @@ impl State {
         for request in link.observed {
             if let Op::Observe(spot, cfg) = envelope::classify(&request) {
                 self.observes(tunnel, &spot, &cfg);
+                let levels = self.observed.get_mut(&spot.path);
+                for level in levels.into_iter().flatten() {
+                    level.is_mounted |= level.tags == spot.tags;
+                }
             }
         }
     }
@@ -462,15 +468,26 @@ impl State {
             // one asked for since is answered later
             !is_over || level.asked > stamp
         });
+        for level in levels.iter_mut() {
+            match level.tags == spot.tags {
+                true if is_ok => level.is_mounted = true,
+                true if is_changed => level.is_mounted = false,
+                false if is_ok => level.is_mounted = false,
+                _ => {}
+            }
+        }
         if levels.is_empty() {
             self.observed.remove(&spot.path);
         }
     }
 
-    /// The clients that observe the level at `path`, each once. `None`: the hub knows of none.
+    /// The clients that observe the level at `path`, each once: those of the mounted API once the device said which one
+    /// that is. Its answer to an observe comes before the first update. `None`: the hub knows of none.
     pub(super) fn observers(&self, path: &[u32]) -> Option<Vec<u32>> {
         let levels = self.observed.get(path)?;
-        let mut tunnels: Vec<u32> = levels.iter().flat_map(Level::tunnels).collect();
+        let is_known = levels.iter().any(|level| level.is_mounted);
+        let levels = levels.iter().filter(|level| level.is_mounted || !is_known);
+        let mut tunnels: Vec<u32> = levels.flat_map(Level::tunnels).collect();
         tunnels.sort_unstable();
         tunnels.dedup();
         Some(tunnels)

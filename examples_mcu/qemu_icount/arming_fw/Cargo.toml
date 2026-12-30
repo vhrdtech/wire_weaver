@@ -1,0 +1,82 @@
+[package]
+name = "arming_fw"
+license = "MIT"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Firmware images that show what levels armed through the trait Arming cost, on Cortex-M0+ and Cortex-M7 (SRV-122)"
+
+# Built for bare-metal targets with a nightly toolchain, so not a member of the repo root workspace.
+[workspace]
+
+[features]
+# levels armed through `ww_arming::Arming`; without it the same API without the trait, for the difference
+arming = ["ww_device/arming", "dep:ww_arming"]
+# the boards without the property `state`
+arming-no-state = ["arming"]
+# `arming-steps` with the async server instead of the blocking one
+use-async = []
+
+[dependencies]
+# its critical section is the lock of the table
+cortex-m = { version = "0.7", features = ["critical-section-single-core"] }
+cortex-m-rt = "0.7"
+cortex-m-semihosting = "0.6"
+critical-section = "1.2"
+embassy-futures = { version = "0.1", default-features = false }
+panic-semihosting = { version = "0.7", features = ["exit"] }
+static_cell = "2.1"
+
+flash_budget_api = { path = "../../../tests/flash_budget_api", default-features = false }
+wire_weaver = { path = "../../../wire_weaver", default-features = false, features = ["defmt"] }
+ww_arming = { path = "../../../ww_arming", default-features = false, optional = true }
+ww_client_server = { path = "../../../ww_client_server", default-features = false }
+ww_device = { path = "../../../ww_device" }
+ww_link = { path = "../../../ww_link" }
+ww_stream = { path = "../../../ww_stream", default-features = false }
+
+# Cortex-M0+ has no compare-and-swap: ww_stream's atomics go through critical sections there
+[target.thumbv6m-none-eabi.dependencies]
+portable-atomic = { version = "1", default-features = false, features = ["critical-section"] }
+
+[[bin]]
+name = "arming-steps"
+path = "src/main.rs"
+test = false
+doctest = false
+bench = false
+
+# the boards of `fw_budget --holds`, built here for a Cortex-M7 too: weighed, never run
+[[bin]]
+name = "arming-board"
+path = "../../mcu_qemu/src/bin/flash_holds_board.rs"
+test = false
+doctest = false
+bench = false
+
+[[bin]]
+name = "arming-board-blocking"
+path = "../../mcu_qemu/src/bin/flash_holds_board_blocking.rs"
+test = false
+doctest = false
+bench = false
+
+# the profile of the shipped firmware (usb_stm32h725ig's release)
+[profile.fw-z]
+inherits = "release"
+codegen-units = 1
+lto = "fat"
+opt-level = "z"
+
+# the same at opt-level 3, to see what `z` costs in speed
+[profile.fw-3]
+inherits = "fw-z"
+opt-level = 3
+
+# Firmware: the runtime's entry, the painted stack and the interrupt handlers are unsafe code.
+[lints.rust]
+unsafe_code = "allow"
+# features of mcu_qemu that the boards' sources ask for
+unexpected_cfgs = { level = "warn", check-cfg = [
+    'cfg(feature, values("arming-send-limit", "holds-choices", "holds-declared", "holds-false", "holds-no-report", "holds-no-values", "holds-shown"))',
+] }

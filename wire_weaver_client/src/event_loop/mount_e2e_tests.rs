@@ -196,6 +196,8 @@ struct Slot {
     late: VecDeque<Vec<u8>>,
     /// The module can't commit: its handler fails.
     commit_fails: bool,
+    /// The device is of a build that doesn't know `ExtendedKind::InLoad`.
+    knows_no_loads: bool,
 }
 
 impl Slot {
@@ -215,7 +217,7 @@ impl Slot {
             return vec![];
         }
         let seq = request.seq.0;
-        let (tags, kind) = opened(request.kind);
+        let (tags, loads, kind) = opened(request.kind);
         match (&ids[..], kind) {
             ([SLOT, PRESENCE], RequestKindOwned::Read) => {
                 assert!(tags.is_empty(), "the slot's own items carry no tag of it");
@@ -231,6 +233,7 @@ impl Slot {
             }
             ([SLOT, API, below @ ..], kind) => {
                 let mut expected = Vec::from_iter(self.load.map(|_| self.module.tag()));
+                let mut expected_loads = Vec::from_iter(self.load);
                 if let Some(bay) = &self.module.bay {
                     match (below, &kind) {
                         ([BAY, PRESENCE], RequestKindOwned::Read) if tags == expected => {
@@ -241,11 +244,19 @@ impl Slot {
                         ([BAY, API], RequestKindOwned::Introspect) if tags == expected => {
                             return bay.introspection(path);
                         }
-                        ([BAY, API, ..], _) => expected.push(bay.tag()),
+                        ([BAY, API, ..], _) => {
+                            expected.push(bay.tag());
+                            expected_loads.push(BAY_LOAD);
+                        }
                         _ => {}
                     }
                 }
-                let ran = tags == expected;
+                if !matches!(kind, RequestKindOwned::Commit) {
+                    // only a commit names loads
+                    expected_loads.clear();
+                }
+                let is_unknown = self.knows_no_loads && !loads.is_empty();
+                let ran = tags == expected && loads == expected_loads && !is_unknown;
                 let data = match &kind {
                     RequestKindOwned::Call { args } => args.0.clone(),
                     RequestKindOwned::Write { data } => data.0.clone(),
@@ -262,8 +273,11 @@ impl Slot {
                     return vec![];
                 }
                 vec![match kind {
-                    _ if !ran => refused(seq),
-                    RequestKindOwned::Commit if self.commit_fails => failed(seq),
+                    _ if is_unknown => failed(seq, ErrorKind::OperationNotSupported),
+                    _ if !ran => failed(seq, ErrorKind::MountChanged),
+                    RequestKindOwned::Commit if self.commit_fails => {
+                        failed(seq, ErrorKind::Unavailable)
+                    }
                     RequestKindOwned::Call { .. } => value(seq, &data),
                     RequestKindOwned::Observe { cfg } => granted(seq, &cfg.entries),
                     RequestKindOwned::Write { .. } | RequestKindOwned::Commit => written(seq),
@@ -275,17 +289,28 @@ impl Slot {
     }
 }
 
-/// The tags around a request's kind, the outermost first, and the kind inside.
-fn opened(mut kind: RequestKindOwned) -> (Vec<ApiTag>, RequestKindOwned) {
-    let mut tags = vec![];
+/// The tags around a request's kind and the loads right inside of them, the outermost first, and the kind inside.
+fn opened(mut kind: RequestKindOwned) -> (Vec<ApiTag>, Vec<u8>, RequestKindOwned) {
+    let (mut tags, mut loads) = (vec![], vec![]);
     while let RequestKindOwned::Extended { op } = kind {
-        let ExtendedKindOwned::InMount { api, kind: inside } = *op else {
-            panic!("these tests hold nothing");
+        kind = match *op {
+            ExtendedKindOwned::InMount { api, kind } => {
+                tags.push(api);
+                *kind
+            }
+            ExtendedKindOwned::InLoad { load, kind } => {
+                loads.push(load.0);
+                assert_eq!(
+                    loads.len(),
+                    tags.len(),
+                    "a load is inside of its slot's tag"
+                );
+                *kind
+            }
+            other => panic!("these tests hold nothing: {other:?}"),
         };
-        tags.push(api);
-        kind = *inside;
     }
-    (tags, kind)
+    (tags, loads, kind)
 }
 
 fn value(seq: u32, data: &[u8]) -> Vec<u8> {
@@ -293,15 +318,9 @@ fn value(seq: u32, data: &[u8]) -> Vec<u8> {
     ser_value_event(&mut buf, seq, data).unwrap().to_vec()
 }
 
-fn refused(seq: u32) -> Vec<u8> {
+fn failed(seq: u32, kind: ErrorKind<'_>) -> Vec<u8> {
     let mut buf = [0u8; 64];
-    let error = WwError::new(0, ErrorKind::MountChanged);
-    ser_err_event(&mut buf, seq, error).unwrap().to_vec()
-}
-
-fn failed(seq: u32) -> Vec<u8> {
-    let mut buf = [0u8; 64];
-    let error = WwError::new(0, ErrorKind::Unavailable);
+    let error = WwError::new(0, kind);
     ser_err_event(&mut buf, seq, error).unwrap().to_vec()
 }
 
@@ -415,6 +434,7 @@ async fn bench(module: Module, load: Option<u8>, max_seq: u32) -> Bench {
         hold: None,
         late: VecDeque::new(),
         commit_fails: false,
+        knows_no_loads: false,
     }));
     let (events, events_rx) = mpsc::unbounded_channel();
     let (host_to_dev_tx, host_to_dev_rx) = mpsc::channel::<Packet>(4);
@@ -511,13 +531,38 @@ impl Bench {
 
     /// The device takes what it held back, and holds back nothing more.
     fn release(&self) {
+        self.answer(self.run_held());
+    }
+
+    /// [Self::release] without the answers, which are still under way.
+    fn run_held(&self) -> Vec<Vec<u8>> {
         let mut slot = self.slot.locked();
         slot.hold = None;
+        let mut answers = vec![];
         while let Some(request) = slot.late.pop_front() {
-            for event in slot.take(&request) {
-                self.events.send(event).unwrap();
-            }
+            answers.extend(slot.take(&request));
         }
+        answers
+    }
+
+    fn answer(&self, answers: Vec<Vec<u8>>) {
+        for answer in answers {
+            self.events.send(answer).unwrap();
+        }
+    }
+
+    /// A commit of the whole mounted API in `cmd`, whose path from the device is `ids`, that the device got but holds
+    /// back.
+    async fn held_commit(
+        &self,
+        cmd: &Commander,
+        ids: &[u32],
+    ) -> tokio::task::JoinHandle<Result<(), Error>> {
+        self.hold(ids);
+        let cmd = cmd.clone();
+        let committed = tokio::spawn(async move { commit(&cmd).await });
+        self.held().await;
+        committed
     }
 
     fn seen(&self) -> Vec<Seen> {
@@ -922,6 +967,123 @@ async fn a_reload_around_a_slot_loses_its_staged_values() {
     b.announce();
     handled(&around, "rack", Some(2)).await;
     lost_level(commit(view.commander()).await, &[SLOT, API, BAY]);
+}
+
+/// The same API is loaded again while a commit is under way, before it arrives: it isn't applied, though its tag is
+/// right, and the program is told what it lost. The view hears of the reload only by the refusal.
+#[tokio::test]
+async fn a_commit_that_arrives_after_a_reload_is_not_applied() {
+    let lamp = Module::lamp();
+    let b = bench(lamp.clone(), Some(255), crate::DEFAULT_MAX_SEQ).await;
+    let view = b.view().await.unwrap();
+    let cmd = view.commander();
+    write_level(cmd, 5).await.unwrap();
+    let committed = b.held_commit(cmd, &[SLOT, API]).await;
+    b.load(lamp.clone());
+    b.release();
+    lost_level(committed.await.unwrap(), &[SLOT]);
+    let last = b.seen().pop().unwrap();
+    assert!(!last.ran && last.path.is_empty() && last.tags == [lamp.tag()]);
+
+    handled(&view, "lamp", Some(0)).await;
+    write_level(cmd, 6).await.unwrap();
+    commit(cmd).await.unwrap();
+    assert!(b.seen().pop().unwrap().ran);
+}
+
+/// The other order: the commit ran, then the module was loaded again, and the view hears of that before the answer. The
+/// values were applied, so the commit is done and nothing is lost.
+#[tokio::test]
+async fn a_commit_that_ran_before_a_reload_is_done() {
+    let lamp = Module::lamp();
+    let b = bench(lamp.clone(), Some(1), crate::DEFAULT_MAX_SEQ).await;
+    let view = b.view().await.unwrap();
+    let cmd = view.commander();
+    write_level(cmd, 5).await.unwrap();
+    let committed = b.held_commit(cmd, &[SLOT, API]).await;
+    let answers = b.run_held();
+    assert!(b.seen().pop().unwrap().ran);
+    b.load(lamp);
+    b.announce();
+    handled(&view, "lamp", Some(2)).await;
+    b.answer(answers);
+    committed.await.unwrap().unwrap();
+    commit(cmd).await.unwrap();
+}
+
+/// A value staged again after the reload doesn't let a commit for the load before through: the slot compares the load,
+/// not whether something is staged. What was written since stays known.
+#[tokio::test]
+async fn a_late_commit_doesnt_apply_what_was_staged_since() {
+    let lamp = Module::lamp();
+    let b = bench(lamp.clone(), Some(1), crate::DEFAULT_MAX_SEQ).await;
+    let view = b.view().await.unwrap();
+    let cmd = view.commander();
+    write_level(cmd, 5).await.unwrap();
+    let committed = b.held_commit(cmd, &[SLOT, API]).await;
+    b.slot.locked().hold = None;
+    b.load(lamp.clone());
+    b.announce();
+    handled(&view, "lamp", Some(2)).await;
+    write_level(cmd, 6).await.unwrap();
+    b.release();
+    // `level` was written again, so it isn't among the lost ones
+    assert_eq!(changed(committed.await.unwrap()), None);
+    assert!(!b.seen().pop().unwrap().ran);
+
+    b.load(lamp);
+    b.announce();
+    handled(&view, "lamp", Some(3)).await;
+    lost_level(commit(cmd).await, &[SLOT]);
+}
+
+/// The module around the inner slot is loaded again under a commit: the inner slot counts the same load, the outer one
+/// doesn't.
+#[tokio::test]
+async fn a_commit_in_a_slot_in_a_slot_names_both_loads() {
+    let rack = Module::rack();
+    let b = bench(rack.clone(), Some(1), crate::DEFAULT_MAX_SEQ).await;
+    let around = b.view().await.unwrap();
+    let bay = path(&[BAY]);
+    let slot = around.commander().mount_slot(PathKind::absolute(&bay));
+    let view = slot.unwrap().view().await.unwrap();
+    let cmd = view.commander();
+    write_level(cmd, 5).await.unwrap();
+    commit(cmd).await.unwrap();
+    assert!(b.seen().pop().unwrap().ran);
+
+    write_level(cmd, 6).await.unwrap();
+    let committed = b.held_commit(cmd, &[SLOT, API, BAY, API]).await;
+    b.load(rack);
+    b.release();
+    lost_level(committed.await.unwrap(), &[SLOT, API, BAY]);
+    assert!(!b.seen().pop().unwrap().ran);
+}
+
+/// A device that counts loads but doesn't know a commit that names one refuses it as any kind it doesn't know. The commit
+/// is an error, and its values stay known.
+#[tokio::test]
+async fn a_device_that_knows_no_loads_applies_no_commit() {
+    let lamp = Module::lamp();
+    let b = bench(lamp.clone(), Some(1), crate::DEFAULT_MAX_SEQ).await;
+    b.slot.locked().knows_no_loads = true;
+    let view = b.view().await.unwrap();
+    let cmd = view.commander();
+    write_level(cmd, 5).await.unwrap();
+    match commit(cmd).await {
+        Err(Error::RemoteError(e)) => {
+            assert!(
+                matches!(e.kind, ErrorKindOwned::OperationNotSupported),
+                "{e:?}"
+            );
+        }
+        other => panic!("not refused: {other:?}"),
+    }
+    assert!(!b.seen().pop().unwrap().ran);
+    b.load(lamp);
+    b.announce();
+    handled(&view, "lamp", Some(2)).await;
+    lost_level(commit(cmd).await, &[SLOT]);
 }
 
 /// A slot found through a trait client, whose paths start at the trait: the view reads the slot by its absolute path.

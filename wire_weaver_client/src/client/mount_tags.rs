@@ -100,6 +100,28 @@ impl MountTags {
                 .fold(kind, |kind, tag| kind.in_mount(*tag)),
         }
     }
+
+    /// [Self::wrap] for a commit of what was staged in `loads`, the innermost slot's first: each slot whose tag it
+    /// carries is told its load too, and refuses the commit when it counts another one by then.
+    fn wrap_commit(&self, kind: RequestKindOwned, loads: &[Option<LoadCount>]) -> RequestKindOwned {
+        match kind {
+            RequestKindOwned::At { t, kind } => RequestKindOwned::At {
+                t,
+                kind: Box::new(self.wrap_commit(*kind, loads)),
+            },
+            kind => {
+                // paired from the outside: the innermost slots may carry no tag, and are told no load
+                let slots: Vec<_> = self.tags.iter().zip(loads.iter().rev()).collect();
+                slots.into_iter().rev().fold(kind, |kind, (tag, load)| {
+                    let kind = match load {
+                        Some(load) => kind.in_load(*load),
+                        None => kind,
+                    };
+                    kind.in_mount(*tag)
+                })
+            }
+        }
+    }
 }
 
 /// What the request `kind` does in the innermost slot it goes into: `RequestKind::innermost` for the owned form, which
@@ -108,7 +130,14 @@ pub(crate) fn innermost(mut kind: &RequestKindOwned) -> &RequestKindOwned {
     while let RequestKindOwned::Extended { op } = kind
         && let ExtendedKindOwned::InMount { kind: inside, .. } = &**op
     {
-        kind = inside;
+        // a commit names the load of its slot right inside of it
+        kind = match &**inside {
+            RequestKindOwned::Extended { op } => match &**op {
+                ExtendedKindOwned::InLoad { kind, .. } => kind,
+                _ => inside,
+            },
+            _ => inside,
+        };
     }
     kind
 }
@@ -238,12 +267,20 @@ struct StagedValues {
     writes: u64,
 }
 
-/// A commit on its way: once it succeeded, what was written before it isn't staged anymore.
+/// A commit on its way: once it succeeded, what was written before it isn't staged anymore, and once a slot refused it,
+/// that is lost.
 #[derive(Debug)]
 pub(crate) struct Commit {
     path: Vec<ResourceIndex>,
     /// [StagedValues::writes] when it was sent
     writes: u64,
+}
+
+impl Commit {
+    /// Whether it applies the value `staged`: written before it, at or under its path.
+    fn has(&self, staged: &Staged) -> bool {
+        staged.write <= self.writes && staged.path.starts_with(&self.path)
+    }
 }
 
 /// What a view, its clones and every handle made of them share about the slot.
@@ -395,9 +432,9 @@ impl ViewState {
         })
     }
 
-    /// The loads now: `own` of this view's slot, then those of the slots around it, as their views know them.
-    fn loads(&self, own: LoadCount) -> Loads {
-        let mut loads = vec![Some(own)];
+    /// The loads now: that of this view's slot, then those of the slots around it, as their views know them.
+    fn loads(&self) -> Loads {
+        let mut loads = vec![self.live().mount.load];
         let mut outer = self.outer.clone();
         while let Some(bound) = outer.bound().cloned() {
             loads.push(bound.view.live().mount.load);
@@ -406,10 +443,9 @@ impl ViewState {
         loads
     }
 
-    /// Remembers a write to `#[staged]` properties, and refuses a commit of values that went with a load before.
-    fn note_staged(&self, path: &[ResourceIndex], kind: &RequestKindOwned) -> Result<(), Error> {
-        let kind = action(kind);
-        let targets: Vec<Vec<ResourceIndex>> = match kind {
+    /// Remembers a write to `#[staged]` properties.
+    fn note_staged(&self, path: &[ResourceIndex], kind: &RequestKindOwned) {
+        let targets: Vec<Vec<ResourceIndex>> = match action(kind) {
             RequestKindOwned::Write { .. } => vec![path.to_vec()],
             RequestKindOwned::MultiWrite {
                 multi_idx,
@@ -424,23 +460,18 @@ impl ViewState {
                 let indices = multi_idx.iter_u32().take(STAGED_MAX + 1);
                 indices.map(|index| element(index).collect()).collect()
             }
-            RequestKindOwned::Commit => vec![],
-            _ => return Ok(()),
+            _ => return,
         };
         let facts = self.live();
-        let Some(load) = facts.mount.load else {
-            return Ok(());
-        };
-        let loads = self.loads(load);
-        if matches!(kind, RequestKindOwned::Commit) {
-            return self.on_commit(path, &loads);
+        if facts.mount.load.is_none() {
+            return;
         }
+        let loads = self.loads();
         for target in targets {
             if let Some(name) = self.staged_name(&facts, &target) {
                 self.remember(target, name, loads.clone());
             }
         }
-        Ok(())
     }
 
     fn remember(&self, path: Vec<ResourceIndex>, name: String, loads: Loads) {
@@ -481,16 +512,28 @@ impl ViewState {
     /// commit succeeded, see [Self::committed].
     fn on_commit(&self, path: &[ResourceIndex], loads: &[Option<LoadCount>]) -> Result<(), Error> {
         let mut staged = self.staged.locked();
-        let is_lost = |s: &mut Staged| s.loads != *loads && s.path.starts_with(path);
-        let lost = staged.values.extract_if(.., is_lost);
-        let lost: Vec<String> = lost.map(|s| s.name).collect();
-        if lost.is_empty() {
-            return Ok(());
-        }
-        drop(staged);
-        Err(Error::StagedLost {
+        let is_lost = |s: &Staged| s.loads != *loads && s.path.starts_with(path);
+        self.take_lost(&mut staged, is_lost).map_or(Ok(()), Err)
+    }
+
+    /// A slot refused `commit`: the module that held what was written before it is gone. The error that names those
+    /// values, which are forgotten; `None` when the view knew of none.
+    fn commit_refused(&self, commit: &Commit) -> Option<Error> {
+        let mut staged = self.staged.locked();
+        self.take_lost(&mut staged, |s| commit.has(s))
+    }
+
+    /// Forgets the values that are lost: the error that names them, `None` without any.
+    fn take_lost(
+        &self,
+        staged: &mut StagedValues,
+        is_lost: impl Fn(&Staged) -> bool,
+    ) -> Option<Error> {
+        let lost = staged.values.extract_if(.., |s| is_lost(s));
+        let values: Vec<String> = lost.map(|s| s.name).collect();
+        (!values.is_empty()).then(|| Error::StagedLost {
             slot: self.slot(),
-            values: lost,
+            values,
         })
     }
 
@@ -498,8 +541,7 @@ impl ViewState {
     /// that the next commit still tells when a reload took them.
     fn committed(&self, commit: &Commit) {
         let mut staged = self.staged.locked();
-        let is_applied = |s: &Staged| s.write <= commit.writes && s.path.starts_with(&commit.path);
-        staged.values.retain(|s| !is_applied(s));
+        staged.values.retain(|s| !commit.has(s));
     }
 }
 
@@ -616,15 +658,31 @@ impl MountBinding {
         }
     }
 
-    /// `kind` as it goes on the wire to `path_kind`, with the tags around it.
+    /// `kind` as it goes on the wire to `path_kind`, with the tags around it. A commit names the loads its values were
+    /// staged in too: the view may hear of a reload only after the commit left.
     pub(crate) fn build(
         &self,
         path_kind: &PathKindOwned,
         kind: RequestKindOwned,
     ) -> Result<RequestKindOwned, Error> {
         self.check()?;
-        if let (Some(bound), PathKindOwned::Absolute { path }) = (self.bound(), path_kind) {
-            bound.view.note_staged(path, &kind)?;
+        let Some(bound) = self.bound() else {
+            return Ok(kind);
+        };
+        let path = match path_kind {
+            PathKindOwned::Absolute { path } => Some(path),
+            _ => None,
+        };
+        if matches!(action(&kind), RequestKindOwned::Commit) {
+            let loads = bound.view.loads();
+            if let Some(path) = path {
+                // what is left was staged in `loads`
+                bound.view.on_commit(path, &loads)?;
+            }
+            return Ok(self.tags().wrap_commit(kind, &loads));
+        }
+        if let Some(path) = path {
+            bound.view.note_staged(path, &kind);
         }
         Ok(self.wrap(kind))
     }
@@ -647,10 +705,10 @@ impl MountBinding {
         }
     }
 
-    /// `done_tx` for `request`, built with these tags: a refusal by the slot becomes [Error::MountChanged], and the
-    /// view learns again. One by a slot further in, whose API the request doesn't name, becomes
-    /// [Error::NeedsMountView]. Which slot refused isn't in the answer, so the path tells: without the introspection
-    /// data of the API it is taken as the view's own.
+    /// `done_tx` for `request`, built with these tags: a refusal by the slot becomes [Error::MountChanged], or
+    /// [Error::StagedLost] for a commit of staged values, and the view learns again. One by a slot further in, whose
+    /// API the request doesn't name, becomes [Error::NeedsMountView]. Which slot refused isn't in the answer, so the
+    /// path tells: without the introspection data of the API it is taken as the view's own.
     pub(crate) fn watch(
         &self,
         done_tx: impl Into<ResponseSender>,
@@ -730,7 +788,7 @@ impl MountBinding {
     }
 }
 
-/// What the answer of a request says of its API: what a refusal means, and that a commit is done.
+/// What the answer of a request says of its API: what a refusal means, and what became of a commit.
 #[derive(Debug)]
 pub(crate) struct Refusal {
     /// The view the request belongs to and the tags it went out with
@@ -752,7 +810,11 @@ impl Refusal {
             {
                 Err(match (inner, view) {
                     (Some(slot), _) => Error::NeedsMountView { slot },
-                    (None, Some((view, tags))) => view.on_refused(&tags),
+                    (None, Some((view, tags))) => {
+                        let changed = view.on_refused(&tags);
+                        let lost = self.commit.and_then(|commit| view.commit_refused(&commit));
+                        lost.unwrap_or(changed)
+                    }
                     (None, None) => Error::RemoteError(e),
                 })
             }
@@ -770,6 +832,7 @@ impl Refusal {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    use wire_weaver::shrink_wrap::SerializeShrinkWrapOwned;
     use wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned;
     use ww_si::origins::UnixMicros;
     use ww_version::{ApiHashOwned, ApiHashPairOwned, FullVersionOwned, VersionOwned};
@@ -824,6 +887,51 @@ pub(crate) mod tests {
         assert_eq!(tags_of(&wrapped), [tag(1), tag(2)]);
         assert!(matches!(innermost(&wrapped), RequestKindOwned::Call { .. }));
         assert!(tags.is_tagged());
+    }
+
+    /// Every slot is told its own load, right inside of its tag. One that carries no tag is told none.
+    #[test]
+    fn a_commit_names_the_load_of_each_tagged_slot() {
+        let commit = || RequestKindOwned::Commit;
+        let one = MountTags::default().inside(&up(1, Some(3)));
+        let two = one.inside(&up(2, Some(4)));
+        let loads = [Some(LoadCount(4)), Some(LoadCount(3))];
+        let inner = commit().in_load(LoadCount(4)).in_mount(tag(2));
+        let expected = inner.in_load(LoadCount(3)).in_mount(tag(1));
+        let wrapped = two.wrap_commit(commit(), &loads);
+        assert_eq!(bytes(&wrapped), bytes(&expected));
+        assert!(matches!(innermost(&wrapped), RequestKindOwned::Commit));
+
+        // the inner slot counts no loads
+        let untagged = one.inside(&up(2, None));
+        let wrapped = untagged.wrap_commit(commit(), &[None, Some(LoadCount(3))]);
+        let expected = commit().in_load(LoadCount(3)).in_mount(tag(1));
+        assert_eq!(bytes(&wrapped), bytes(&expected));
+
+        let old = MountTags::default().inside(&up(1, None));
+        let plain = old.wrap_commit(commit(), &[None]);
+        assert!(matches!(plain, RequestKindOwned::Commit));
+    }
+
+    /// The time of a timed commit stays outside: the slot compares when it comes.
+    #[test]
+    fn a_timed_commit_names_its_load_inside_the_time() {
+        let at = RequestKindOwned::At {
+            t: UnixMicros::from_raw(7),
+            kind: Box::new(RequestKindOwned::Commit),
+        };
+        let tags = MountTags::default().inside(&up(1, Some(3)));
+        let wrapped = tags.wrap_commit(at, &[Some(LoadCount(3))]);
+        let RequestKindOwned::At { kind, .. } = &wrapped else {
+            panic!("the time is inside: {wrapped:?}");
+        };
+        let expected = RequestKindOwned::Commit.in_load(LoadCount(3));
+        assert_eq!(bytes(kind), bytes(&expected.in_mount(tag(1))));
+        assert!(matches!(action(&wrapped), RequestKindOwned::Commit));
+    }
+
+    fn bytes(kind: &RequestKindOwned) -> Vec<u8> {
+        kind.to_ww_bytes_owned().unwrap()
     }
 
     #[test]

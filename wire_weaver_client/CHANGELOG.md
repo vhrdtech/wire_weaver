@@ -103,6 +103,7 @@
 
 - A mount view of a slot found through a trait client works: it failed on the slot's absolute path (CLT-84).
 - After a failed commit and a reload of the module, the next commit names the staged values that were lost (SRV-129).
+- A commit under way while its module is loaded again fails with `Error::StagedLost`; a slot applies none of it (SRV-129).
 - A commit in a view inside another view names the values lost with a reload of the outer module (SRV-129).
 - An observed level shared by two views of a mount slot goes on when the first view is dropped (SRV-129).
 - A mount view forgets keys and `const` values as soon as its slot announces a reload of the same API (SRV-129).

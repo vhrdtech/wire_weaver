@@ -104,6 +104,8 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   two definitions. A type no other crate can reach is an error naming it. The path is part of signatures, so it changes
   introspection data and API hashes. Tests `tests/module_paths`, `tests/generics`, `wire_weaver_core` unit tests; docs
   `docs/advanced/types_from_crates.md#types-in-modules`.
+- ✅ **API-88 Traits in private modules** — A trait of a private module that the crate re-exports with
+  `pub use inner::*` is named by that path in generated code, so an API crate can be split into files freely.
 - ✅ **API-31 Stream functions** — `#[stream(T, counted)] fn name(args) -> Result<A, E>` and `#[counted]` / `#[reliable]
   stream!(name: T)`: every stream is opened by a call with typed arguments and result, which the device's handler
   accepts or refuses. Counted and reliable streams resume by cursor and report a `StreamStatus`; reliable ones resend on

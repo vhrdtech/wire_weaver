@@ -362,6 +362,36 @@ async fn one_program_has_a_level() {
     .await;
 }
 
+/// All armings of a program have one id: the device can't tell the end of the old one from that of the new one.
+#[tokio::test(start_paused = true)]
+async fn an_old_handle_ends_no_new_arming() {
+    local(async {
+        let (device, _) = start("arming/old_handle");
+        let program = Client::connect(&device).await;
+        let arm = || async {
+            let armed = program.fan().arm("bench").time(Millis::new(400));
+            armed.send().await.unwrap()
+        };
+        for blocking in [false, true] {
+            let old = arm().await;
+            sleep(STOPPED).await;
+            lost(old.check());
+            let new = arm().await;
+            let end = old.disarm(End::Leave);
+            lost(match blocking {
+                true => end.blocking_send(),
+                false => end.send().await,
+            });
+            let fan = program.fan().arming().read_state().read().await.unwrap();
+            assert!(matches!(fan, ArmState::Armed { .. }), "{fan:?}");
+            new.alive().await.unwrap();
+            new.disarm(End::Closed).send().await.unwrap();
+            sleep(STOPPED).await;
+        }
+    })
+    .await;
+}
+
 #[tokio::test(start_paused = true)]
 async fn the_device_cuts_the_time() {
     local(async {

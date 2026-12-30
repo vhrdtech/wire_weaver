@@ -244,6 +244,24 @@ impl<W: Loss> Shared<W> {
         self.state.locked().signs == Signs::Gone
     }
 
+    /// Whether an end of this hold may go out: once it is over for good, the end could only reach the one that took its
+    /// place, which has the same token.
+    ///
+    /// # Errors
+    ///
+    /// The loss, when it is over.
+    pub(crate) fn may_end(&self) -> Result<(), Error> {
+        if !self.is_over() {
+            return Ok(());
+        }
+        self.tell(clock::now()).map_err(W::into_error)
+    }
+
+    /// Whether the program knows that it lost the level: from then on nothing may keep the level on for it.
+    pub(crate) fn is_known_lost(&self) -> bool {
+        self.state.locked().lost.is_some()
+    }
+
     /// Whether another sign of life may go out.
     pub(crate) fn wants_signs(&self) -> bool {
         self.state.locked().signs == Signs::Wanted

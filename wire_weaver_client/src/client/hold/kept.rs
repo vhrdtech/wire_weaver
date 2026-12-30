@@ -130,10 +130,21 @@ pub(crate) struct Level<P> {
 
 impl<P: Protocol> Level<P> {
     /// One sign of life that passes what waits to be sent; `shared` learns from its answer, which it waits `wait` for.
+    ///
+    /// Once the program knows of the loss, the end goes out in its place: the device may have the level on still, and
+    /// a sign would keep it on. The answer has the device's record of a level that was over before.
     pub(crate) async fn sign(&self, wait: Duration, shared: &Shared<P::Loss>) -> Result<(), Error> {
+        // the program may have asked for the level anew since: this end would reach the new one
+        if !shared.wants_signs() {
+            return Ok(());
+        }
         let mut transport = self.transport_cmd_tx.clone();
         transport.priority = Priority::URGENT;
-        let (path, kind) = self.speaks.sign(&self.path_kind)?;
+        let (path, kind) = if shared.is_known_lost() {
+            self.speaks.lost(&self.path_kind)?
+        } else {
+            self.speaks.sign(&self.path_kind)?
+        };
         let sent = clock::now();
         let answered = async {
             let answer = transport.send_request(path, kind, Some(wait)).await?;
@@ -145,6 +156,21 @@ impl<P: Protocol> Level<P> {
             .unwrap_or(Err(Error::Timeout))?;
         shared.signed(sent, P::signed(&answer)?);
         Ok(())
+    }
+
+    /// [sign](Self::sign), waited for until the `next` one is due, so that two may be lost. An answer that takes longer
+    /// still counts, for as long as it can keep the level: on a slow link all of them do.
+    async fn sign_until(self, next: Duration, shared: Arc<Shared<P::Loss>>) -> Result<(), Error> {
+        let (done, answer) = oneshot::channel();
+        crate::rt::spawn(async move {
+            let time = Duration::from_millis(shared.time().get().into());
+            // the program may have gone on without it
+            _ = done.send(self.sign(time, &shared).await);
+        });
+        match crate::rt::timeout(next, answer).await {
+            Ok(answer) => answer.unwrap_or(Err(Error::Disconnected)),
+            Err(_) => Err(Error::Timeout),
+        }
     }
 }
 
@@ -424,9 +450,8 @@ impl<P: Protocol> KeptLevel<P> {
         if !self.shared.wants_signs() {
             return self.check();
         }
-        // it waits until the next one is due, so that two may be lost
-        let answer = self.level().sign(self.sign_every(), &self.shared).await;
-        self.after_sign(answer)
+        let (level, shared) = (self.level().clone(), self.shared.clone());
+        self.after_sign(level.sign_until(self.sign_every(), shared).await)
     }
 
     /// Blocking variant of [Self::alive].
@@ -435,10 +460,10 @@ impl<P: Protocol> KeptLevel<P> {
             return self.check();
         }
         let (done, answer) = oneshot::channel();
-        let (level, shared, wait) = (self.level().clone(), self.shared.clone(), self.sign_every());
+        let (level, shared, next) = (self.level().clone(), self.shared.clone(), self.sign_every());
         // on the event loop's runtime, whose timer ends the wait
         let command = run_on_loop(move || async move {
-            _ = done.send(level.sign(wait, &shared).await);
+            _ = done.send(level.sign_until(next, shared).await);
         });
         self.level()
             .transport_cmd_tx
@@ -530,3 +555,6 @@ impl<P: Protocol> Ending<P> {
 fn sign_every(time: Millis<u32>) -> Duration {
     Duration::from_millis(time.get().into()) / FEEDS_PER_TIME
 }
+
+#[cfg(test)]
+mod tests;

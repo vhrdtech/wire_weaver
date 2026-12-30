@@ -6,10 +6,12 @@ use crate::requests::*;
 use std::cell::RefCell;
 use std::rc::Rc;
 use wire_weaver::lifecycle::Instant;
+use ww_client_server::timed::{AtQueue, SharedTime};
 use ww_device::arming::WithArms;
 use ww_device::blocking::{LimitWait, PacketSink, Server};
-use ww_device::timed::NoTimed;
+use ww_device::timed::{NoTimed, Timed, TimedRequests};
 use ww_device::ww_link::{Message, UsbFraming};
+use ww_si::origins::UnixMicros;
 
 /// The medium of a device.
 struct Wire {
@@ -53,8 +55,11 @@ impl LimitWait for Sink {
     }
 }
 
-struct Device {
-    server: Server<'static, Sink, (), WithArms<NoTimed, PLACES>>,
+type Plain = Server<'static, Sink>;
+type Shared = Box<dyn Fn() -> SharedTime>;
+
+struct Device<Q: TimedRequests = NoTimed> {
+    server: Server<'static, Sink, (), WithArms<Q, PLACES>>,
     machine: BlockingMachine,
     arms: &'static MachineArms,
     sink: Sink,
@@ -63,6 +68,23 @@ struct Device {
 
 impl Device {
     fn new() -> Self {
+        Self::build(|server, _| server)
+    }
+}
+
+impl Device<Timed<'static, Shared, 4, 256>> {
+    /// With a queue for requests at a shared time.
+    fn with_timed() -> Self {
+        Self::build(|server, clock| {
+            let time = move || UnixMicros::from_raw((EPOCH_MS + clock.ms()) * 1000);
+            let shared: Shared = Box::new(move || SharedTime::Locked(time()));
+            server.with_timed(leak(AtQueue::new()), shared)
+        })
+    }
+}
+
+impl<Q: TimedRequests> Device<Q> {
+    fn build(queue: impl FnOnce(Plain, HandClock) -> Server<'static, Sink, (), Q>) -> Self {
         let arms: &'static MachineArms = leak(MachineArms::new(BlockingMachine::TABLE));
         let clock = HandClock::new();
         let sink = Sink(Rc::new(RefCell::new(Wire {
@@ -80,7 +102,7 @@ impl Device {
             leak([0; 512]),
         );
         let mut device = Device {
-            server: server.with_arming(arms),
+            server: queue(server, clock.clone()).with_arming(arms),
             machine: BlockingMachine::new(arms),
             arms,
             sink,
@@ -158,6 +180,33 @@ fn a_ping_that_arrived_counts() {
     assert!(device.machine.ran().is_empty());
     device.advance(1);
     assert_eq!(device.machine.ran(), ["laser.power 0"]);
+}
+
+/// A ping needs no dispatcher, but what is due runs with it: a loop that is busy with packets comes to the rest late.
+#[test]
+fn a_ping_also_goes_on_with_a_level_that_acts() {
+    let mut device = Device::new();
+    device.arm(MOTOR);
+    device.arm(LASER);
+    device.advance(500);
+    device.ping(LASER);
+    assert!(device.machine.ran().is_empty(), "the motor ramps down");
+    device.clock.advance(800);
+    device.ping(LASER);
+    assert_eq!(device.machine.ran(), ["motor.enabled false"]);
+}
+
+#[test]
+fn a_ping_also_runs_a_request_whose_time_came() {
+    let mut device = Device::with_timed();
+    device.arm(AXIS_0);
+    device.send(&call_at(2, device.clock.ms() + 400, AXIS_0_JOG));
+    device.clock.advance(399);
+    device.ping(AXIS_0);
+    assert!(device.machine.ran().is_empty());
+    device.clock.advance(1);
+    device.ping(AXIS_0);
+    assert_eq!(device.machine.ran(), ["axis[0].jog"]);
 }
 
 #[test]

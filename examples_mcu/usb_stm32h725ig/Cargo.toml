@@ -14,9 +14,11 @@ flash-async = []
 # the units budget (`mcu_qemu/src/unit_budget.rs`) with only the plain cases / only the Fixed cases
 only-plain = []
 only-fixed = []
-# the wasm slot firmware's interpreters (`src/bin/wasm_slot`): either one alone for its flash and RAM
-wasefire = ["dep:ww_wasm", "ww_device/mounts", "ww_wasm/wasefire"]
-wasmi = ["dep:ww_wasm", "ww_device/mounts", "ww_wasm/wasmi"]
+# the wasm slot firmware (`src/bin/wasm_slot`), by itself without an interpreter
+wasm-slot = ["ww_device/mounts", "dep:bedrock_led", "dep:embedded-alloc", "dep:wasm_slot_api"]
+# its interpreters: either one alone for its flash and RAM
+wasefire = ["wasm-slot", "dep:ww_wasm", "ww_wasm/wasefire"]
+wasmi = ["wasm-slot", "dep:ww_wasm", "ww_wasm/wasmi"]
 
 [dependencies]
 cortex-m-rt = "0.7"
@@ -41,7 +43,7 @@ embassy-sync = { version = "0.8", features = ["defmt"] }
 embassy-futures = "0.1"
 embassy-usb = { version = "0.6", features = ["defmt"] }
 static_cell = "2.1"
-bedrock_led = { git = "https://github.com/romixlab/embedded_bedrock", features = ["embassy", "defmt"] }
+bedrock_led = { git = "https://github.com/romixlab/embedded_bedrock", features = ["embassy", "defmt"], optional = true }
 
 blinky_device = { path = "../../examples/blinky_device", features = ["defmt"] }
 foc_observe_api = { path = "../../examples/foc_observe_api", default-features = false }
@@ -51,10 +53,10 @@ wire_weaver = { path = "../../wire_weaver", default-features = false, features =
 ww_client_server = { path = "../../ww_client_server", default-features = false }
 ww_stream = { path = "../../ww_stream", default-features = false }
 flash_budget_api = { path = "../../tests/flash_budget_api", default-features = false }
-wasm_slot_api = { path = "../../examples/wasm_slot_api", default-features = false }
+wasm_slot_api = { path = "../../examples/wasm_slot_api", default-features = false, optional = true }
 ww_device = { path = "../../ww_device", features = ["defmt"] }
 ww_wasm = { path = "../../ww_wasm", features = ["defmt"], optional = true }
-embedded-alloc = { version = "0.7", default-features = false, features = ["llff"] }
+embedded-alloc = { version = "0.7", default-features = false, features = ["llff"], optional = true }
 ww_si = { git = "https://github.com/vhrdtech/ww_base", default-features = false, features = ["electrical", "angle", "dimensionless", "time", "f32", "u32", "i32"] }
 
 [[bin]]
@@ -197,6 +199,7 @@ unsafe_code = "allow" # unsafe = true in layers.toml: the workspace forbids it e
 [[bin]]
 name = "stm32h725ig-wasm-slot"
 path = "src/bin/wasm_slot/main.rs"
+required-features = ["wasm-slot"]
 test = false
 doctest = false
 bench = false

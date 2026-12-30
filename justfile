@@ -480,6 +480,7 @@ hw-socketcan:
 check-examples-mcu-stm32h725ig:
     # Checking usb_stm32h725ig
     @cargo check
+    @cargo check --features wasm-slot --bin stm32h725ig-wasm-slot
     @cargo check --features wasefire,wasmi --bin stm32h725ig-wasm-slot
 
 [working-directory('examples_mcu/sketch_rp2')]

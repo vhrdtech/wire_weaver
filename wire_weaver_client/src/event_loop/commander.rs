@@ -15,6 +15,7 @@ use crate::client::hold::kept::Asking;
 use crate::client::hold::state::HoldRegistry;
 use crate::client::introspect::Downloads;
 use crate::client::keyed::KeyCaches;
+use crate::client::mount_tags::{MountBinding, MountFacts, MountTags, ThroughHub, ViewState};
 use crate::client::observe::{
     LevelRoute, LevelUpdate, MountedObserves, ObserveConfig, ObserveRegistry, Pending,
     PreparedObserve, send_pending,
@@ -39,6 +40,7 @@ use crate::{
     AckMode, DEFAULT_REQUEST_TIMEOUT, PositionedStream, PreparedRead, PreparedStreamOpen,
     PreparedWrite, Sink, StreamHandle,
 };
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::marker::PhantomData;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -74,6 +76,8 @@ pub struct Commander {
     /// Path of a mount slot's `api` this Commander is a view of (CLT-84), put in front of every request path after it
     /// was resolved and checked in the mounted API; empty for the connected device's own API.
     prefix: Arc<[ResourceIndex]>,
+    /// What a view and its clones know of its slot (SRV-129); `None` for the connected device's own API.
+    view: Option<Arc<ViewState>>,
 
     default_timeout: Duration,
     /// Priority of requests that don't set their own, see [Commander::set_default_priority]
@@ -111,6 +115,8 @@ pub struct Commander {
     pub(crate) keys: KeyCaches,
     observes: ObserveRegistry,
     holds: HoldRegistry,
+    /// The ww hub the link goes through, for the mount views (SRV-129)
+    pub(crate) through_hub: ThroughHub,
     /// Introspection downloads take turns, those of the mount views too
     downloads: Downloads,
     /// The registries of the mount views by their prefix, for the views of one slot share theirs
@@ -163,6 +169,8 @@ pub struct TransportCommander {
     /// Path of the API root: a mount view's prefix (CLT-84), empty for the device's own API. Introspection data is
     /// asked for there.
     pub(crate) root: Arc<[ResourceIndex]>,
+    /// What its requests are built for in a mount view: the tags they carry (SRV-129), shared by its clones.
+    pub(crate) mount: MountBinding,
     /// The Commander's [DetailRenderers], for the items of multi requests (CLT-93).
     detail_renderers: Arc<DetailRenderers>,
     /// The runtime this connection's promises run on, shared by every clone (see [Commander::set_promise_runtime]).
@@ -184,6 +192,7 @@ pub(crate) struct WeakTransport {
     /// Introspection downloads take turns, those of the mount views too
     downloads: Downloads,
     root: Arc<[ResourceIndex]>,
+    mount: MountBinding,
     detail_renderers: Arc<DetailRenderers>,
     /// The runtime this connection's promises run on, shared by every clone (see [Commander::set_promise_runtime]).
     pub(crate) promises: crate::client::promise::Promises,
@@ -204,6 +213,7 @@ impl WeakTransport {
             downloads: self.downloads.clone(),
             trace: None,
             root: self.root.clone(),
+            mount: self.mount.clone(),
             detail_renderers: self.detail_renderers.clone(),
             promises: self.promises.clone(),
         })
@@ -218,6 +228,7 @@ pub(crate) struct WeakCommander {
     loop_thread: Option<std::thread::ThreadId>,
     base_path: Option<Vec<ResourceIndex>>,
     prefix: Arc<[ResourceIndex]>,
+    view: Option<Arc<ViewState>>,
     default_timeout: Duration,
     default_priority: Priority,
     /// When the calls, reads, writes and commits run, see [Commander::at]
@@ -239,6 +250,7 @@ pub(crate) struct WeakCommander {
     keys: KeyCaches,
     observes: ObserveRegistry,
     holds: HoldRegistry,
+    through_hub: ThroughHub,
     /// Introspection downloads take turns, those of the mount views too
     downloads: Downloads,
     mounted_observes: MountedObserves,
@@ -257,6 +269,7 @@ impl WeakCommander {
             loop_thread: self.loop_thread,
             base_path: self.base_path.clone(),
             prefix: self.prefix.clone(),
+            view: self.view.clone(),
             default_timeout: self.default_timeout,
             default_priority: self.default_priority,
             at: self.at,
@@ -276,6 +289,7 @@ impl WeakCommander {
             keys: self.keys.clone(),
             observes: self.observes.clone(),
             holds: self.holds.clone(),
+            through_hub: self.through_hub.clone(),
             downloads: self.downloads.clone(),
             mounted_observes: self.mounted_observes.clone(),
             // the keeper holds the Reconnect itself
@@ -302,6 +316,8 @@ pub(crate) struct DeviceFacts {
     /// Learned from the device: false only for what a keep-trying connection expects before its first connect
     /// (CLT-75).
     pub(crate) learned: bool,
+    /// Of a mount view: the tags of the requests built from these facts, and the slot's load (SRV-129).
+    pub(crate) mount: MountFacts,
 }
 
 impl DeviceFacts {
@@ -413,6 +429,7 @@ impl Commander {
             transport_cmd_tx,
             base_path: None,
             prefix: Arc::new([]),
+            view: None,
             default_timeout: DEFAULT_REQUEST_TIMEOUT,
             default_priority: Priority::NORMAL,
             at: None,
@@ -422,6 +439,7 @@ impl Commander {
                 device_introspect: None,
                 api_match: ApiMatch::NoClientApi,
                 learned: true,
+                mount: MountFacts::default(),
             }))),
             traits_only: false,
             any_api: false,
@@ -437,6 +455,7 @@ impl Commander {
             keys: KeyCaches::default(),
             observes: ObserveRegistry::default(),
             holds: HoldRegistry::default(),
+            through_hub: ThroughHub::default(),
             downloads: Downloads::default(),
             mounted_observes: MountedObserves::default(),
             reconnect: None,
@@ -528,15 +547,16 @@ impl Commander {
         args: Result<Vec<u8>, Error>,
         resource: &'static str,
     ) -> PreparedCall<T, E> {
+        let facts = self.facts();
         // postpone error return to have a better syntax (one ? instead of two)
-        let (postpone_err, path_kind, args) = match (self.resolve_path(path), args) {
+        let (postpone_err, path_kind, args) = match (self.resolve_path(&facts, path), args) {
             (Ok(path_kind), Ok(args)) => (Ok(()), path_kind, args),
             (Err(e), _) | (_, Err(e)) => (Err(e), PathKindOwned::Absolute { path: vec![] }, vec![]),
         };
         self.note_arming_call(&path_kind);
         PreparedCall {
             postpone_err,
-            transport_cmd_tx: self.transport(),
+            transport_cmd_tx: self.transport_for(&facts),
             path_kind,
             args,
             timeout_override: None,
@@ -550,15 +570,16 @@ impl Commander {
         &self,
         path: PathKind<'_>,
     ) -> PreparedRead<T> {
+        let facts = self.facts();
         // postpone error return to have a better syntax
         let path_kind = self.to_api_path(path);
         let version_check = match &path_kind {
-            Ok((path_kind, false)) => self.check_resource(path_kind),
+            Ok((path_kind, false)) => Self::check_resource(&facts, path_kind),
             Ok((_, true)) | Err(_) => Ok(()),
         };
         let path_kind = path_kind.and_then(|(path_kind, _)| self.on_front(path_kind));
         PreparedRead {
-            transport_cmd_tx: self.transport(),
+            transport_cmd_tx: self.transport_for(&facts),
             version_check,
             path_kind,
             timeout_override: None,
@@ -595,13 +616,14 @@ impl Commander {
         value: Result<Vec<u8>, Error>,
         resource: &'static str,
     ) -> PreparedWrite<E> {
-        let (postpone_err, path_kind, value) = match (self.resolve_path(path), value) {
+        let facts = self.facts();
+        let (postpone_err, path_kind, value) = match (self.resolve_path(&facts, path), value) {
             (Ok(path_kind), Ok(value)) => (Ok(()), path_kind, value),
             (Err(e), _) | (_, Err(e)) => (Err(e), PathKindOwned::Absolute { path: vec![] }, vec![]),
         };
         PreparedWrite {
             postpone_err,
-            transport_cmd_tx: self.transport(),
+            transport_cmd_tx: self.transport_for(&facts),
             path_kind,
             kind: RequestKindOwned::Write {
                 data: TailBytesOwned(value),
@@ -616,13 +638,14 @@ impl Commander {
     /// Commit (API-66): the device applies every `#[staged]` property written at or under `path` since the last
     /// commit, in the order they are declared. The root's path applies all of them.
     pub fn prepare_commit(&self, path: PathKind<'_>) -> PreparedCommit {
-        let (postpone_err, path_kind) = match self.resolve_path(path) {
+        let facts = self.facts();
+        let (postpone_err, path_kind) = match self.resolve_path(&facts, path) {
             Ok(path_kind) => (Ok(()), path_kind),
             Err(e) => (Err(e), PathKindOwned::Absolute { path: vec![] }),
         };
         PreparedCommit::new(PreparedWrite {
             postpone_err,
-            transport_cmd_tx: self.transport(),
+            transport_cmd_tx: self.transport_for(&facts),
             path_kind,
             kind: RequestKindOwned::Commit,
             timeout_override: None,
@@ -680,8 +703,9 @@ impl Commander {
 
     /// The level at `path` for the program named `who`, with the author's terms.
     fn asking(&self, path: PathKind<'_>, who: &str) -> Asking {
-        let path_kind = self.resolve_path(path);
-        let mut transport_cmd_tx = self.transport();
+        let facts = self.facts();
+        let path_kind = self.resolve_path(&facts, path);
+        let mut transport_cmd_tx = self.transport_for(&facts);
         // a program has a level from when it asks for it, `at` or not
         transport_cmd_tx.at = None;
         Asking {
@@ -774,7 +798,13 @@ impl Commander {
     }
 
     pub(crate) fn transport(&self) -> TransportCommander {
+        self.transport_for(&self.facts())
+    }
+
+    /// The transport of a request whose path was found and checked in `facts`: the same facts tell its tags.
+    fn transport_for(&self, facts: &DeviceFacts) -> TransportCommander {
         TransportCommander {
+            mount: self.binding(facts),
             cmd_tx: self.transport_cmd_tx.clone(),
             default_timeout: self.default_timeout,
             priority: self.default_priority,
@@ -813,13 +843,14 @@ impl Commander {
         delivery: Option<ww_self::Delivery>,
         args: Result<Vec<u8>, Error>,
     ) -> PreparedStreamOpen<R, S> {
-        let (postpone_err, path_kind, args) = match (self.resolve_path(path), args) {
+        let facts = self.facts();
+        let (postpone_err, path_kind, args) = match (self.resolve_path(&facts, path), args) {
             (Ok(path_kind), Ok(args)) => (Ok(()), path_kind, args),
             (Err(e), _) | (_, Err(e)) => (Err(e), PathKindOwned::Absolute { path: vec![] }, vec![]),
         };
         PreparedStreamOpen {
             postpone_err,
-            transport_cmd_tx: self.transport(),
+            transport_cmd_tx: self.transport_for(&facts),
             path_kind,
             delivery,
             args,
@@ -871,7 +902,7 @@ impl Commander {
         let transport = self.transport();
         for route in self.observed_levels() {
             let permits = transport.reserve(2).await?;
-            if let Some(wait) = Self::resume_level(permits, &route)? {
+            if let Some(wait) = Self::resume_level(permits, &route, &transport.mount)? {
                 let (done_rx, generation) = wait;
                 let answer = done_rx.await.unwrap_or(Err(Error::EventLoopNotRunning));
                 resumed += Self::level_resumed(&route, generation, answer);
@@ -881,6 +912,7 @@ impl Commander {
             let Some((path_kind, queue_bytes, cursor)) = link.kept() else {
                 continue;
             };
+            link.mount.move_to(&transport.mount);
             let sideband_rx = transport
                 .register(&path_kind, queue_bytes, Some(link.clone()))
                 .await?;
@@ -1027,7 +1059,7 @@ impl Commander {
         let transport = self.transport();
         for route in self.observed_levels() {
             let permits = futures_lite::future::block_on(transport.reserve(2))?;
-            if let Some(wait) = Self::resume_level(permits, &route)? {
+            if let Some(wait) = Self::resume_level(permits, &route, &transport.mount)? {
                 let (done_rx, generation) = wait;
                 let answer = done_rx
                     .blocking_recv()
@@ -1039,6 +1071,7 @@ impl Commander {
             let Some((path_kind, queue_bytes, cursor)) = link.kept() else {
                 continue;
             };
+            link.mount.move_to(&transport.mount);
             let sideband_rx =
                 transport.register_blocking(&path_kind, queue_bytes, Some(link.clone()))?;
             let answer = match cursor {
@@ -1098,8 +1131,9 @@ impl Commander {
     fn resume_level(
         permits: mpsc::PermitIterator<'_, Command>,
         route: &Arc<dyn LevelRoute>,
+        now: &MountBinding,
     ) -> Result<crate::client::observe::Wait, Error> {
-        let pending: Option<Pending> = route.clone().resume(DEFAULT_REQUEST_TIMEOUT)?;
+        let pending: Option<Pending> = route.clone().resume(now, DEFAULT_REQUEST_TIMEOUT)?;
         Ok(pending.and_then(|p| send_pending(permits, p)))
     }
 
@@ -1152,12 +1186,13 @@ impl Commander {
         cfg: U::Config,
         extract: crate::observe::Extract<U, T>,
     ) -> PreparedObserve<U, T> {
+        let facts = self.facts();
         let entries = crate::observe::LevelConfig::to_entries(&cfg);
-        let image_facts = self.image_facts();
+        let image_facts = facts.connected_device.image_facts;
         let resolved = self
             .check_observe_supported()
             .and_then(|()| crate::client::observe::check_samples_taken(image_facts, &entries))
-            .and_then(|()| self.resolve_path(path));
+            .and_then(|()| self.resolve_path(&facts, path));
         let (postpone_err, path) = match resolved {
             Ok(PathKindOwned::Absolute { path }) => (Ok(()), path),
             Ok(other) => (
@@ -1170,7 +1205,7 @@ impl Commander {
         };
         PreparedObserve {
             postpone_err,
-            transport: self.transport(),
+            transport: self.transport_for(&facts),
             image_facts,
             path,
             cfg: ObserveConfig {
@@ -1210,6 +1245,7 @@ impl Commander {
             streams.retain(|s| s.strong_count() > 0);
             streams.iter().filter_map(Weak::upgrade).collect()
         };
+        let now = self.binding(&self.facts());
         let mut commands = vec![];
         for shared in streams {
             let inner = shared.lock();
@@ -1224,13 +1260,24 @@ impl Commander {
             let max_age_us = inner.max_age_us();
             let (delivery, compression) = inner.compression();
             drop(inner);
+            let mount = &shared.mount;
+            mount.move_to(&now);
             let priority = self.default_priority;
             let path_kind = PathKindOwned::Absolute { path: path.clone() };
             let open = |raw| {
-                stream_open_request(&path_kind, priority, Some(cursor), max_age_us, raw, vec![])
+                stream_open_request(
+                    mount,
+                    &path_kind,
+                    priority,
+                    Some(cursor),
+                    max_age_us,
+                    raw,
+                    vec![],
+                )
             };
             let bytes = open(!compression)?;
             let raw_reopen = raw_reopen(
+                mount,
                 delivery,
                 compression,
                 &path,
@@ -1241,7 +1288,7 @@ impl Commander {
             let (done_tx, done_rx) = oneshot::channel();
             let cmd = Command::OpenStream {
                 bytes,
-                done_tx: done_tx.into(),
+                done_tx: mount.watch(done_tx),
                 timeout: self.default_timeout,
                 hook: Box::new(StreamOpenHook::new::<()>(
                     shared.clone(),
@@ -1268,13 +1315,14 @@ impl Commander {
         &self,
         path: PathKind<'_>,
     ) -> Result<Stream<T>, Error> {
-        let path_kind = self.resolve_path(path)?;
-        let rx = self
-            .transport()
+        let facts = self.facts();
+        let path_kind = self.resolve_path(&facts, path)?;
+        let transport_cmd_tx = self.transport_for(&facts);
+        let rx = transport_cmd_tx
             .register_stream(&path_kind, self.stream_queue_bytes)
             .await?;
         Ok(Stream {
-            transport_cmd_tx: self.transport(),
+            transport_cmd_tx,
             path_kind,
             rx,
             unpacker: crate::client::batch::Unpacker::new(None),
@@ -1287,12 +1335,12 @@ impl Commander {
         &self,
         path: PathKind<'_>,
     ) -> Result<Stream<T>, Error> {
-        let path_kind = self.resolve_path(path)?;
-        let rx = self
-            .transport()
-            .register_stream_blocking(&path_kind, self.stream_queue_bytes)?;
+        let facts = self.facts();
+        let path_kind = self.resolve_path(&facts, path)?;
+        let transport_cmd_tx = self.transport_for(&facts);
+        let rx = transport_cmd_tx.register_stream_blocking(&path_kind, self.stream_queue_bytes)?;
         Ok(Stream {
-            transport_cmd_tx: self.transport(),
+            transport_cmd_tx,
             path_kind,
             rx,
             unpacker: crate::client::batch::Unpacker::new(None),
@@ -1332,29 +1380,33 @@ impl Commander {
     }
 
     async fn sink<T>(&self, path: PathKind<'_>, credit: bool) -> Result<Sink<T>, Error> {
-        let path_kind = self.resolve_path(path)?;
-        let link = self.sink_link(&path_kind);
-        let rx = self
-            .transport()
+        let facts = self.facts();
+        let path_kind = self.resolve_path(&facts, path)?;
+        let transport = self.transport_for(&facts);
+        let link = self.sink_link(&path_kind, &transport.mount);
+        let rx = transport
             .register(&path_kind, self.stream_queue_bytes, Some(link.clone()))
             .await?;
-        Ok(Sink::new(self.transport(), path_kind, rx, credit, link))
+        Ok(Sink::new(transport, path_kind, rx, credit, link))
     }
 
     fn sink_blocking<T>(&self, path: PathKind<'_>, credit: bool) -> Result<Sink<T>, Error> {
-        let path_kind = self.resolve_path(path)?;
-        let link = self.sink_link(&path_kind);
-        let rx = self.transport().register_blocking(
-            &path_kind,
-            self.stream_queue_bytes,
-            Some(link.clone()),
-        )?;
-        Ok(Sink::new(self.transport(), path_kind, rx, credit, link))
+        let facts = self.facts();
+        let path_kind = self.resolve_path(&facts, path)?;
+        let transport = self.transport_for(&facts);
+        let link = self.sink_link(&path_kind, &transport.mount);
+        let rx =
+            transport.register_blocking(&path_kind, self.stream_queue_bytes, Some(link.clone()))?;
+        Ok(Sink::new(transport, path_kind, rx, credit, link))
     }
 
-    /// A new sink's link, in the registry for [Self::resume_streams].
-    fn sink_link(&self, path_kind: &PathKindOwned) -> Arc<SinkLink> {
-        let link = Arc::new(SinkLink::new(path_kind.clone(), self.stream_queue_bytes));
+    /// A new sink's link, in the registry for [Self::resume_streams]; it shares `mount` with the sink's handle.
+    fn sink_link(&self, path_kind: &PathKindOwned, mount: &MountBinding) -> Arc<SinkLink> {
+        let link = Arc::new(SinkLink::new(
+            path_kind.clone(),
+            self.stream_queue_bytes,
+            mount.clone(),
+        ));
         let mut sinks = self.sinks.lock().unwrap_or_else(|e| e.into_inner());
         sinks.retain(|s| s.strong_count() > 0);
         sinks.push(Arc::downgrade(&link));
@@ -1444,23 +1496,30 @@ impl Commander {
     /// A view of the API mounted at `api` (CLT-84), the path of a slot's `api` as the device names it: the same link,
     /// its own device facts (nothing learned yet), trait paths, `const` values, keys and kept streams and sinks. The
     /// observed levels are shared by the slot's views, as the device has one subscription per level. Requests go out
-    /// with `api` in front of their path.
-    pub(crate) fn mount_view(&self, api: Vec<ResourceIndex>) -> Commander {
+    /// with `api` in front of their path. `outer` is what `api` was found with, a binding of this Commander.
+    pub(crate) fn mount_view(&self, api: Vec<ResourceIndex>, outer: MountBinding) -> Commander {
         let observes = self.mounted_observes.of(&api);
+        let prefix: Arc<[ResourceIndex]> = api.into();
+        let facts: FactsCell = Arc::new(RwLock::new(Arc::new(DeviceFacts {
+            connected_device: DeviceApiInfo::empty(),
+            device_introspect: None,
+            api_match: ApiMatch::NoClientApi,
+            learned: false,
+            mount: MountFacts {
+                tags: outer.tags().untagged_inside(),
+                ..MountFacts::default()
+            },
+        })));
         let view = Commander {
             transport_cmd_tx: self.transport_cmd_tx.clone(),
             base_path: None,
-            prefix: api.into(),
+            view: Some(ViewState::new(prefix.clone(), facts.clone(), outer)),
+            prefix,
             default_timeout: self.default_timeout,
             default_priority: self.default_priority,
             at: self.at,
             client_introspect: None,
-            facts: Arc::new(RwLock::new(Arc::new(DeviceFacts {
-                connected_device: DeviceApiInfo::empty(),
-                device_introspect: None,
-                api_match: ApiMatch::NoClientApi,
-                learned: false,
-            }))),
+            facts,
             traits_only: false,
             any_api: false,
             global_paths: GlobalPaths::new(self.resolver),
@@ -1478,6 +1537,7 @@ impl Commander {
             observes,
             // the paths of its holds start with the slot's
             holds: self.holds.clone(),
+            through_hub: self.through_hub.clone(),
             downloads: self.downloads.clone(),
             mounted_observes: self.mounted_observes.clone(),
             // the link's Commander reconnects, the view learns the mounted API again
@@ -1508,6 +1568,7 @@ impl Commander {
             loop_thread: self.loop_thread,
             base_path: self.base_path.clone(),
             prefix: self.prefix.clone(),
+            view: self.view.clone(),
             default_timeout: self.default_timeout,
             default_priority: self.default_priority,
             at: self.at,
@@ -1527,6 +1588,7 @@ impl Commander {
             keys: self.keys.clone(),
             observes: self.observes.clone(),
             holds: self.holds.clone(),
+            through_hub: self.through_hub.clone(),
             downloads: self.downloads.clone(),
             mounted_observes: self.mounted_observes.clone(),
             #[cfg(feature = "hub")]
@@ -1701,6 +1763,9 @@ impl Commander {
     pub(crate) fn set_client_introspect(&mut self, client_bundle: IntrospectBundle) {
         self.detail_renderers
             .set(&self.prefix, client_bundle.detail.clone());
+        if let Some(view) = &self.view {
+            view.set_client(client_bundle.clone());
+        }
         self.client_introspect = Some(client_bundle);
     }
 
@@ -1735,6 +1800,65 @@ impl Commander {
         self.facts.read_locked().clone()
     }
 
+    /// A clone that keeps the facts of now, whatever is learned later: what is compared with them, the ids found in
+    /// them and the tags of its requests are of one API (SRV-129). A slot that serves another one by then refuses its
+    /// requests, and the view this was made from learns again.
+    pub(crate) fn fixed(&self) -> Commander {
+        self.fixed_at(self.facts())
+    }
+
+    fn fixed_at(&self, facts: Arc<DeviceFacts>) -> Commander {
+        let mut fixed = self.clone();
+        fixed.facts = Arc::new(RwLock::new(facts));
+        fixed
+    }
+
+    /// This Commander for a resource found in the API with the tags `found`: [fixed](Self::fixed) to them, an error
+    /// where the view knows another API by now. As it is for the device's own API, and where nothing tells the tags.
+    pub(crate) fn as_found(&self, found: Option<&MountTags>) -> Result<Cow<'_, Commander>, Error> {
+        let (Some(view), Some(found)) = (&self.view, found) else {
+            return Ok(Cow::Borrowed(self));
+        };
+        let facts = self.facts();
+        if !facts.mount.tags.is_same(found) {
+            return Err(MountBinding::new(view.clone(), found.clone()).changed());
+        }
+        Ok(Cow::Owned(self.fixed_at(facts)))
+    }
+
+    /// The slot has another load of the API known already, or the same one: its requests carry the same tags.
+    pub(crate) fn remount(&self, mount: MountFacts) {
+        let is_reloaded = {
+            let mut facts = self.facts.write_locked();
+            if facts.mount.is_same(&mount) {
+                return;
+            }
+            let is_reloaded = facts.mount.load != mount.load;
+            let mut now = DeviceFacts::clone(&facts);
+            now.mount = mount;
+            *facts = Arc::new(now);
+            is_reloaded
+        };
+        if is_reloaded {
+            // another instance has its own elements
+            self.clear_const_cache();
+            self.keys.clear();
+        }
+    }
+
+    /// What requests built from `facts` are for: nothing to say in the device's own API.
+    pub(crate) fn binding(&self, facts: &DeviceFacts) -> MountBinding {
+        match &self.view {
+            Some(view) => MountBinding::new(view.clone(), facts.mount.tags.clone()),
+            None => MountBinding::default(),
+        }
+    }
+
+    /// What a mount view knows of its slot, `None` for the connected device's own API.
+    pub(crate) fn view_state(&self) -> Option<&Arc<ViewState>> {
+        self.view.as_ref()
+    }
+
     /// Replaces the device facts for this Commander and every clone of it.
     pub(crate) fn publish(&self, facts: DeviceFacts) {
         // the device's own detail type, for a client that doesn't know it at build time (CLT-93)
@@ -1759,6 +1883,8 @@ impl Commander {
             connected_device: info,
             api_match: ApiMatch::NoClientApi,
             learned: false,
+            // of the same slot, until its presence says more
+            mount: self.facts().mount.clone(),
         }
     }
 
@@ -1786,6 +1912,11 @@ impl Commander {
     /// The holds the connection's event loop knows too.
     pub(crate) fn set_holds(&mut self, holds: HoldRegistry) {
         self.holds = holds;
+    }
+
+    /// The ww hub the connection goes through, which what connects it tells.
+    pub(crate) fn set_through_hub(&mut self, through_hub: ThroughHub) {
+        self.through_hub = through_hub;
     }
 
     /// The device facts were learned from a device already (CLT-75).
@@ -1931,22 +2062,27 @@ impl Commander {
         Ok(Some(path))
     }
 
-    fn resolve_path(&self, path: PathKind<'_>) -> Result<PathKindOwned, Error> {
+    /// The request path for `path`, checked against `facts`: those its request is built from.
+    fn resolve_path(
+        &self,
+        facts: &DeviceFacts,
+        path: PathKind<'_>,
+    ) -> Result<PathKindOwned, Error> {
         let (path_kind, from_global) = self.to_api_path(path)?;
         // a path resolved from a global one is in the device's tree, not the client's API (SRV-53)
         if !from_global && !self.any_api {
-            self.check_resource(&path_kind)?;
+            Self::check_resource(facts, &path_kind)?;
         }
         self.on_front(path_kind)
     }
 
     /// Check that the connected device has a compatible resource at the path, see [Commander::resolve_api_match].
     /// Only absolute paths are checked, trait paths without a base path can't be mapped onto the client's API.
-    fn check_resource(&self, path_kind: &PathKindOwned) -> Result<(), Error> {
+    fn check_resource(facts: &DeviceFacts, path_kind: &PathKindOwned) -> Result<(), Error> {
         let PathKindOwned::Absolute { path } = path_kind else {
             return Ok(());
         };
-        check_resource(&self.facts(), path)
+        check_resource(facts, path)
     }
 
     pub fn disconnect(&self) -> PreparedDisconnect {
@@ -2131,6 +2267,7 @@ impl TransportCommander {
 
     /// Cached response bytes of a `const` item read, see [Commander::prepare_const_read].
     pub(crate) fn cached_const(&self, path_kind: &PathKindOwned) -> Option<Vec<u8>> {
+        self.mount.check().ok()?;
         let key = path_kind.to_ww_bytes_owned().ok()?;
         self.consts
             .lock()
@@ -2140,7 +2277,10 @@ impl TransportCommander {
     }
 
     pub(crate) fn cache_const(&self, path_kind: &PathKindOwned, response: &[u8]) {
-        if let Ok(key) = path_kind.to_ww_bytes_owned() {
+        // an answer that comes after the view learned another API is none of that one's
+        if self.mount.check().is_ok()
+            && let Ok(key) = path_kind.to_ww_bytes_owned()
+        {
             self.consts
                 .lock()
                 .unwrap_or_else(|e| e.into_inner())
@@ -2169,6 +2309,7 @@ impl TransportCommander {
             holds: self.holds.clone(),
             downloads: self.downloads.clone(),
             root: self.root.clone(),
+            mount: self.mount.clone(),
             detail_renderers: self.detail_renderers.clone(),
             promises: self.promises.clone(),
         }
@@ -2212,6 +2353,7 @@ impl TransportCommander {
                 stream_event_tx: tx,
                 registered_tx,
                 sink,
+                mount: self.mount.clone(),
             })
             .await
             .map_err(|_| Error::RxDispatcherNotRunning)?;
@@ -2245,6 +2387,7 @@ impl TransportCommander {
                 stream_event_tx: tx,
                 registered_tx,
                 sink,
+                mount: self.mount.clone(),
             })
             .map_err(|_| Error::RxDispatcherNotRunning)?;
         registered_rx
@@ -2262,7 +2405,10 @@ impl TransportCommander {
         self.cmd_tx
             .send(Command::SendMessage {
                 bytes,
-                done_tx: Some((done_tx, timeout.unwrap_or(self.default_timeout))),
+                done_tx: Some((
+                    self.mount.watch(done_tx),
+                    timeout.unwrap_or(self.default_timeout),
+                )),
                 trace: self.trace,
             })
             .await
@@ -2278,27 +2424,32 @@ impl TransportCommander {
         self.cmd_tx
             .blocking_send(Command::SendMessage {
                 bytes,
-                done_tx: Some((done_tx, timeout.unwrap_or(self.default_timeout))),
+                done_tx: Some((
+                    self.mount.watch(done_tx),
+                    timeout.unwrap_or(self.default_timeout),
+                )),
                 trace: self.trace,
             })
             .map_err(|_| Error::EventLoopNotRunning)
     }
 
-    /// The bytes of a request of `kind` to `path_kind`, at this handle's priority. The event loop writes the seq.
+    /// The bytes of a request of `kind` to `path_kind`, at this handle's priority. The event loop writes the seq. In a
+    /// mount view it carries the tags of the slots on its way, those the handle was made with (SRV-129).
     fn request(&self, path_kind: PathKindOwned, kind: RequestKindOwned) -> Result<Vec<u8>, Error> {
         self.holds.allow_arming(&path_kind, &kind)?;
         if let Some(path) = path_kind_path(&path_kind) {
             self.holds.allow(path, &kind)?;
         }
+        let priority = self
+            .holds
+            .priority(self.priority, path_kind_path(&path_kind), &kind)
+            .to_wire();
         let request = ww_client_server::RequestOwned {
             seq: UVlq32Backfill(0),
-            priority: self
-                .holds
-                .priority(self.priority, path_kind_path(&path_kind), &kind)
-                .to_wire(),
+            priority,
             context: None,
+            kind: self.mount.build(&path_kind, kind)?,
             path_kind,
-            kind,
         };
         Ok(request.to_ww_bytes_owned()?)
     }
@@ -2319,6 +2470,13 @@ impl TransportCommander {
     pub(crate) fn join(&mut self, items: &[TransportCommander]) -> Result<(), Error> {
         for item in items {
             self.priority = self.priority.max(item.priority);
+            if !item.mount.is_same(&self.mount) {
+                return Err(match item.mount.is_of_view(&self.mount) {
+                    // the API was learned again between the first item and this one
+                    true => self.mount.changed(),
+                    false => Error::MultiReq("resources must be in the same API".into()),
+                });
+            }
             if item.at != self.at {
                 return Err(Error::MultiReq(
                     "resources must run at the same time (at)".into(),
@@ -2497,7 +2655,7 @@ impl TransportCommander {
         let (done_tx, done_rx) = oneshot::channel();
         let cmd = Command::SendMessage {
             bytes: req,
-            done_tx: Some((done_tx.into(), self.default_timeout)),
+            done_tx: Some((self.mount.watch(done_tx), self.default_timeout)),
             trace: None,
         };
         Ok((cmd, done_rx))
@@ -2513,7 +2671,7 @@ impl TransportCommander {
         let (done_tx, _done_rx) = oneshot::channel();
         Ok(Command::SendMessage {
             bytes: req,
-            done_tx: Some((done_tx.into(), self.default_timeout)),
+            done_tx: Some((self.mount.watch(done_tx), self.default_timeout)),
             trace: None,
         })
     }
@@ -2555,16 +2713,24 @@ impl TransportCommander {
             .map_err(|_| Error::EventLoopNotRunning)
     }
 
+    /// The request for the introspection data at [Self::root]. A mounted API is asked for it without its own slot's
+    /// tag: this is how the client learns an API it doesn't know.
+    fn introspect_request(&self) -> Result<Vec<u8>, Error> {
+        let path_kind = PathKindOwned::Absolute {
+            path: self.root.to_vec(),
+        };
+        let outer = TransportCommander {
+            mount: self.mount.outer(),
+            ..self.clone()
+        };
+        outer.request(path_kind, RequestKindOwned::Introspect)
+    }
+
     pub(crate) async fn send_introspect(
         &self,
         _timeout: Option<Duration>,
     ) -> Result<StreamUpdateReceiver, Error> {
-        let req = self.request(
-            PathKindOwned::Absolute {
-                path: self.root.to_vec(),
-            },
-            RequestKindOwned::Introspect,
-        )?;
+        let req = self.introspect_request()?;
         // introspection data must not be dropped: a device that sends more than a bundle may have loses the link
         let (stream_event_tx, stream_event_rx) = bulk_queue(ww_self::compressed::MAX_LEN);
         self.cmd_tx
@@ -2576,6 +2742,7 @@ impl TransportCommander {
                 // the request is sent after this, its events can't overtake the registration
                 registered_tx: oneshot::channel().0,
                 sink: None,
+                mount: self.mount.outer(),
             })
             .await
             .map_err(|_| Error::EventLoopNotRunning)?;
@@ -2594,12 +2761,7 @@ impl TransportCommander {
         &self,
         _timeout: Option<Duration>,
     ) -> Result<StreamUpdateReceiver, Error> {
-        let req = self.request(
-            PathKindOwned::Absolute {
-                path: self.root.to_vec(),
-            },
-            RequestKindOwned::Introspect,
-        )?;
+        let req = self.introspect_request()?;
         // introspection data must not be dropped: a device that sends more than a bundle may have loses the link
         let (stream_event_tx, stream_event_rx) = bulk_queue(ww_self::compressed::MAX_LEN);
         self.cmd_tx
@@ -2611,6 +2773,7 @@ impl TransportCommander {
                 // the request is sent after this, its events can't overtake the registration
                 registered_tx: oneshot::channel().0,
                 sink: None,
+                mount: self.mount.outer(),
             })
             .map_err(|_| Error::EventLoopNotRunning)?;
         self.cmd_tx

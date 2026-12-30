@@ -96,8 +96,6 @@ struct FrontLink<C: Connect> {
     up: u64,
     /// The tag of the API its requests were built for.
     tag: ApiTag,
-    /// The link came up, so what waited for it went to the backend.
-    was_up: bool,
     prefix: MountPrefix<Vec<ResourceIndex>>,
     /// The backend reads request contexts and cancels.
     reads_context: bool,
@@ -105,9 +103,103 @@ struct FrontLink<C: Connect> {
     message_len_max: usize,
     /// Requests sent on and not answered yet, with the route of their replies.
     in_flight: BTreeMap<u32, Route>,
-    /// Paths (the front's) of the streams open and the trait levels observed under the slot: each is sent a
-    /// `Close` sideband when the backend goes.
-    closable: BTreeSet<Vec<u32>>,
+    opened: Opened,
+}
+
+/// The streams open and the trait levels observed under one slot: each is sent a `Close` sideband when the backend
+/// goes. Paths are the front's.
+#[derive(Default)]
+struct Opened {
+    /// The link came up, so what waited for it went to the backend.
+    was_up: bool,
+    /// Requests that still wait for the link: they open and close nothing until it is up. At most [WAITING_MAX], as
+    /// the requests themselves.
+    held: Vec<Held>,
+    paths: BTreeSet<Vec<u32>>,
+}
+
+/// A request that waits for the link, by what it does at its path.
+struct Held {
+    seq: u32,
+    path: Vec<u32>,
+    effect: Effect,
+}
+
+/// What a request does to the stream or the trait level at its path.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Effect {
+    Opens,
+    Closes,
+}
+
+impl Effect {
+    /// The effect of a request of `kind`, `None` for one that opens and closes nothing.
+    fn of(kind: &RequestKind<'_>) -> Option<Self> {
+        match kind {
+            RequestKind::StreamOpen { .. }
+            | RequestKind::StreamSideband {
+                sideband: StreamSideband::Open,
+            } => Some(Effect::Opens),
+            RequestKind::StreamSideband {
+                sideband: StreamSideband::Close,
+            } => Some(Effect::Closes),
+            RequestKind::Observe { cfg } => {
+                // `entries: [], patch: false` stops observing the level; one that doesn't decode may start it
+                let stops = cfg
+                    .read()
+                    .is_ok_and(|cfg| cfg.entries.is_empty() && !cfg.patch);
+                Some(if stops { Effect::Closes } else { Effect::Opens })
+            }
+            _ => None,
+        }
+    }
+}
+
+impl Opened {
+    /// The request `seq` with `effect` at `path` was given to the link.
+    fn sent(&mut self, seq: u32, path: Vec<u32>, effect: Effect) {
+        if self.was_up {
+            self.apply(path, effect);
+        } else {
+            self.held.push(Held { seq, path, effect });
+        }
+    }
+
+    fn apply(&mut self, path: Vec<u32>, effect: Effect) {
+        match effect {
+            Effect::Opens if self.paths.len() < CLOSABLE_MAX => {
+                self.paths.insert(path);
+            }
+            Effect::Opens => {}
+            Effect::Closes => {
+                self.paths.remove(&path);
+            }
+        }
+    }
+
+    /// The link came up: what waited for it went out.
+    fn link_up(&mut self) {
+        self.was_up = true;
+        for held in std::mem::take(&mut self.held) {
+            self.apply(held.path, held.effect);
+        }
+    }
+
+    /// The request `seq` was cancelled while it waited for the link.
+    fn cancelled(&mut self, seq: u32) {
+        self.held.retain(|held| held.seq != seq);
+    }
+
+    /// The paths to close now that the backend is gone. A request that still waited opened nothing, and its answer
+    /// says so; only one without a seq, which gets no answer, is told by the `Close`.
+    fn into_closes(mut self) -> BTreeSet<Vec<u32>> {
+        for held in std::mem::take(&mut self.held) {
+            if held.seq == 0 || held.effect == Effect::Closes {
+                self.apply(held.path, held.effect);
+            }
+        }
+        self.paths
+    }
 }
 
 impl<C: Connect, K: Clock> Forwarder<C, K> {
@@ -183,12 +275,11 @@ impl<C: Connect, K: Clock> Forwarder<C, K> {
             ),
             up: up.id,
             tag: up.tag,
-            was_up: false,
             prefix: MountPrefix::from_vec(prefix),
             reads_context: up.request_context,
             message_len_max: usize::try_from(up.dev_max_message_len).unwrap_or(usize::MAX),
             in_flight: BTreeMap::new(),
-            closable: BTreeSet::new(),
+            opened: Opened::default(),
         });
         let seq = request.request.seq.0;
         let route = Route::reply(Priority::from(request.request.priority), call.connection);
@@ -233,39 +324,16 @@ impl<C: Connect, K: Clock> Forwarder<C, K> {
             .join(request.path)
             .expect("a Vec store holds any path"));
         // in a slot of the backend's own API it may be wrapped once more; one that doesn't open opens nothing
-        let Ok(kind) = request.request.kind.innermost() else {
-            return MountAnswer::Forwarded;
-        };
-        match &kind {
-            RequestKind::StreamOpen { .. }
-            | RequestKind::StreamSideband {
-                sideband: StreamSideband::Open,
-            } if front.closable.len() < CLOSABLE_MAX => {
-                front.closable.insert(path);
-            }
-            RequestKind::StreamSideband {
-                sideband: StreamSideband::Close,
-            } => {
-                front.closable.remove(&path);
-            }
-            RequestKind::Observe { cfg } => {
-                // `entries: [], patch: false` stops observing the level; one that doesn't decode may start it
-                let stops = cfg
-                    .read()
-                    .is_ok_and(|cfg| cfg.entries.is_empty() && !cfg.patch);
-                if stops {
-                    front.closable.remove(&path);
-                } else if front.closable.len() < CLOSABLE_MAX {
-                    front.closable.insert(path);
-                }
-            }
-            _ => {}
+        let kind = request.request.kind.innermost();
+        if let Some(effect) = kind.ok().as_ref().and_then(Effect::of) {
+            front.opened.sent(seq, path, effect);
         }
         MountAnswer::Forwarded
     }
 
     /// The client cancelled its request `seq`, which the connection doesn't hold ([Backend::cancel](
-    /// crate::Backend::cancel)): sent on to the backend that has it, when it reads cancels.
+    /// crate::Backend::cancel)): sent on to the backend that has it, when it reads cancels. One that still waits for
+    /// the backend's link never runs: it is answered `Cancelled` in the next [poll](Self::poll).
     pub fn cancel(&mut self, seq: u32) {
         let now = self.clock.now();
         let Some(front) = self
@@ -275,6 +343,18 @@ impl<C: Connect, K: Clock> Forwarder<C, K> {
         else {
             return;
         };
+        if front.link.take_waiting(seq) {
+            front.opened.cancelled(seq);
+            if let Some(route) = front.in_flight.remove(&seq) {
+                self.answers.push_back((
+                    seq,
+                    route,
+                    err_seq::REQUEST_CANCELLED,
+                    ErrorKind::Cancelled,
+                ));
+            }
+            return;
+        }
         if !front.reads_context {
             return;
         }
@@ -412,14 +492,14 @@ impl<C: Connect, K: Clock> Forwarder<C, K> {
                 .now_up(front.prefix.path())
                 .is_some_and(|(_, tag)| tag != front.tag);
         for (seq, route) in front.in_flight {
-            let (site, kind) = if has_other_api && !front.was_up {
+            let (site, kind) = if has_other_api && !front.opened.was_up {
                 (err_seq::mount::CHANGED, ErrorKind::MountChanged)
             } else {
                 (err_seq::MOUNT_BACKEND_GONE, ErrorKind::Unavailable)
             };
             self.answers.push_back((seq, route, site, kind));
         }
-        self.closes.extend(front.closable);
+        self.closes.extend(front.opened.into_closes());
     }
 
     /// Tell the client that the streams and levels of backends that are gone ended.
@@ -488,7 +568,7 @@ async fn pass_on<C: Connect>(
     while let Some(event) = front.link.next_event(now) {
         let bytes = match event {
             LinkEvent::Up => {
-                front.was_up = true;
+                front.opened.link_up();
                 continue;
             }
             LinkEvent::Down(why) => return Some(why),
@@ -520,7 +600,7 @@ async fn pass_on<C: Connect>(
                 .collect();
             let mut full = ids(front.prefix.path());
             full.extend(below);
-            front.closable.remove(&full);
+            front.opened.paths.remove(&full);
         }
         // a backend answers only what it was sent: a reply under another seq could pose as the answer to a request
         // of the same client to the front itself or to another slot
@@ -576,6 +656,9 @@ async fn pass_on<C: Connect>(
     }
     None
 }
+
+#[cfg(test)]
+mod waiting_tests;
 
 #[cfg(test)]
 mod tests {
@@ -647,12 +730,15 @@ mod tests {
             link: BackendLink::open(&Silent, params, Stopped.now()),
             up: 1,
             tag: tags()[0],
-            was_up: true,
             prefix: MountPrefix::from_vec(at(&slot)),
             reads_context: false,
             message_len_max: 512,
             in_flight: BTreeMap::new(),
-            closable: BTreeSet::from([stream.clone()]),
+            opened: Opened {
+                was_up: true,
+                paths: BTreeSet::from([stream.clone()]),
+                ..Opened::default()
+            },
         };
         forwarder.links.insert(slot, front);
 

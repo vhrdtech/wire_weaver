@@ -7,6 +7,7 @@ use wire_weaver::DisconnectReason;
 use ww_client_server::PathKindOwned;
 use ww_si::Millis;
 
+use crate::client::mount_tags::MountBinding;
 use crate::client::observe::ObserveRouteHook;
 use crate::client::positioned::Shared;
 use crate::client::prepared_stream_open::{StreamOpenResult, is_open};
@@ -124,6 +125,8 @@ pub enum Command {
         registered_tx: oneshot::Sender<()>,
         /// A sink's link, told when the connection goes (`keep_streams` or not)
         sink: Option<Arc<SinkLink>>,
+        /// The API in a mount slot that the stream is of (SRV-129)
+        mount: MountBinding,
     },
 
     /// Route `PropertyUpdate` events of a trait level to its observers (CLT-28), on this connection.

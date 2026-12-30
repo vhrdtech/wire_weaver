@@ -4,6 +4,7 @@
 
 ### Features
 
+- `Adopt::prepare_in_slots` takes a live link with streams or observed levels in mount slots; an older hub has no such method (SRV-129).
 - `Hub::armed`: `tell` names a level the caller arms, `list` shows the armed ones, `disarm` stops a program (SRV-122).
 - `ClaimError::InUse` with claim id 0 names the hold of another program (SRV-118).
 - `Hub::holds`: `list` shows who holds the levels of a device, `end` ends a hold as lost (SRV-118).

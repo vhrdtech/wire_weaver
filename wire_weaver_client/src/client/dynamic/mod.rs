@@ -21,6 +21,7 @@ use crate::client::arming::is_arming;
 use crate::client::dyn_observe::{DynConfig, DynObserver, DynUpdate, LevelSchema};
 use crate::client::dyn_positioned::{DynPositionedStream, DynStreamOpen};
 use crate::client::keyed::KeyNotes;
+use crate::client::mount_tags::MountTags;
 use crate::client::prepared_stream_open::RawOpenResult;
 use crate::error_list;
 use crate::observe::{ObserveMode, PreparedObserve};
@@ -29,6 +30,7 @@ use crate::{
     PreparedCommit, PreparedHold, PreparedRead, PreparedStreamOpen, RawStreamEvent, Sink, Stream,
     StreamCursor, StreamError, TypedStreamEvent,
 };
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::Duration;
@@ -62,6 +64,9 @@ pub struct DynResource {
     omitted: bool,
     /// Its part in a keyed array (CLT-72), `None` for most resources.
     keyed: Option<KeyedRole>,
+    /// The tags of the mounted API it was found in (SRV-129): once the view knows another API, requests to it fail with
+    /// [Error::MountChanged]. `None` where it was made of a bundle alone.
+    found: Option<MountTags>,
 }
 
 #[derive(Clone, Debug)]
@@ -117,6 +122,7 @@ impl DynResource {
             node: Node::Level { trait_idx: None },
             omitted: false,
             keyed: None,
+            found: None,
         }
     }
 
@@ -133,7 +139,13 @@ impl DynResource {
             },
             omitted: false,
             keyed: None,
+            found: None,
         }
+    }
+
+    /// `cmd` for requests to this resource, in the API it was found in: its ids mean something else in another one.
+    fn on<'c>(&self, cmd: &'c Commander) -> Result<Cow<'c, Commander>, Error> {
+        cmd.as_found(self.found.as_ref())
     }
 
     pub fn bundle(&self) -> &Arc<ApiBundleOwned> {
@@ -272,6 +284,7 @@ impl DynResource {
             node,
             omitted: self.omitted || self.omitted_ids().contains(&item.id),
             keyed,
+            found: self.found.clone(),
         })
     }
 
@@ -319,6 +332,7 @@ impl DynResource {
                 .keyed
                 .clone()
                 .filter(|role| matches!(role, KeyedRole::Companion(_))),
+            found: self.found.clone(),
         })
     }
 
@@ -494,6 +508,7 @@ impl DynResource {
         cmd: &Commander,
         args: &[ValueOwned],
     ) -> Result<Option<ValueOwned>, Error> {
+        let cmd = &*self.on(cmd)?;
         let bytes = self.call_args(args)?;
         let reply = cmd
             .prepare_call::<TailBytesOwned, Error>(self.path_kind()?, Ok(bytes), "")
@@ -509,6 +524,7 @@ impl DynResource {
         args: &[ValueOwned],
         timeout: Option<Duration>,
     ) -> Result<Option<ValueOwned>, Error> {
+        let cmd = &*self.on(cmd)?;
         let bytes = self.call_args(args)?;
         let mut call = cmd.prepare_call::<TailBytesOwned, Error>(self.path_kind()?, Ok(bytes), "");
         if let Some(timeout) = timeout {
@@ -525,6 +541,7 @@ impl DynResource {
     }
 
     fn prepare_read(&self, cmd: &Commander) -> Result<PreparedRead<TailBytesOwned>, Error> {
+        let cmd = &*self.on(cmd)?;
         let (_, access) = self.property()?;
         Ok(if matches!(access, PropertyAccess::Const) {
             cmd.prepare_const_read(self.path_kind()?)
@@ -566,6 +583,7 @@ impl DynResource {
 
     /// Write a property.
     pub async fn write(&self, cmd: &Commander, value: &ValueOwned) -> Result<(), Error> {
+        let cmd = &*self.on(cmd)?;
         let bytes = self.encode_property(value)?;
         let result = cmd
             .prepare_write::<Error>(self.path_kind()?, Ok(bytes), "")
@@ -581,6 +599,7 @@ impl DynResource {
         value: &ValueOwned,
         timeout: Option<Duration>,
     ) -> Result<(), Error> {
+        let cmd = &*self.on(cmd)?;
         let bytes = self.encode_property(value)?;
         let mut write = cmd.prepare_write::<Error>(self.path_kind()?, Ok(bytes), "");
         if let Some(timeout) = timeout {
@@ -606,6 +625,7 @@ impl DynResource {
 
     /// A hold on this level (SRV-118), see [Commander::prepare_hold].
     pub fn prepare_hold(&self, cmd: &Commander, who: &str) -> Result<PreparedHold, Error> {
+        let cmd = &*self.on(cmd)?;
         self.level()?;
         Ok(cmd.prepare_hold(self.path_kind()?, who))
     }
@@ -637,6 +657,7 @@ impl DynResource {
     /// [Error::User] for a level that no program arms: it has no `ww_arming::Arming`, or the device leaves the trait
     /// out. [Error::NotImplementedByDevice] when the device leaves the level out, [Error::Other] when this is none.
     pub fn prepare_arm(&self, cmd: &Commander, who: &str) -> Result<PreparedArm, Error> {
+        let cmd = &*self.on(cmd)?;
         self.level()?;
         let level = self.path_kind()?;
         let mount = self.arming_item().ok_or_else(|| {
@@ -655,17 +676,20 @@ impl DynResource {
         hold: &Hold,
         value: &ValueOwned,
     ) -> Result<HeldWriteOwned, Error> {
+        let cmd = &*self.on(cmd)?;
         let bytes = self.encode_property(value)?;
         hold.held_write(cmd.prepare_write::<Error>(self.path_kind()?, Ok(bytes), ""))
     }
 
     fn prepare_commit(&self, cmd: &Commander) -> Result<PreparedCommit, Error> {
+        let cmd = &*self.on(cmd)?;
         self.level()?;
         Ok(cmd.prepare_commit(self.path_kind()?))
     }
 
     /// Read which indices are valid for an array of resources.
     pub async fn valid_indices(&self, cmd: &Commander) -> Result<ValidIndicesOwned, Error> {
+        let cmd = &*self.on(cmd)?;
         if !matches!(self.node, Node::Array(_)) {
             return Err(self.not_a("array"));
         }
@@ -676,6 +700,7 @@ impl DynResource {
 
     /// Read which indices are valid for an array of resources.
     pub fn valid_indices_blocking(&self, cmd: &Commander) -> Result<ValidIndicesOwned, Error> {
+        let cmd = &*self.on(cmd)?;
         if !matches!(self.node, Node::Array(_)) {
             return Err(self.not_a("array"));
         }
@@ -707,6 +732,7 @@ impl DynResource {
         cmd: &Commander,
         entries: BTreeMap<u32, ObserveMode>,
     ) -> Result<DynObserver, Error> {
+        let cmd = &*self.on(cmd)?;
         let schema = Arc::new(self.observe_schema()?);
         let prepared = observe_prepared(cmd, self.path_kind()?, entries);
         Ok(DynObserver::new(prepared.subscribe().await?, schema))
@@ -718,6 +744,7 @@ impl DynResource {
         cmd: &Commander,
         entries: BTreeMap<u32, ObserveMode>,
     ) -> Result<DynObserver, Error> {
+        let cmd = &*self.on(cmd)?;
         let schema = Arc::new(self.observe_schema()?);
         let prepared = observe_prepared(cmd, self.path_kind()?, entries);
         Ok(DynObserver::new(prepared.subscribe_blocking()?, schema))
@@ -762,6 +789,7 @@ impl DynResource {
         cmd: &Commander,
         args: &[ValueOwned],
     ) -> Result<PreparedStreamOpen<RawOpenResult, Stream<TailBytesOwned>>, Error> {
+        let cmd = &*self.on(cmd)?;
         self.stream_ty(true)?;
         if self.delivery().is_some() {
             return Err(self.not_a("plain stream"));
@@ -900,6 +928,7 @@ impl DynResource {
         ack_mode: AckMode,
         resume: Option<StreamCursor>,
     ) -> Result<PreparedStreamOpen<RawOpenResult, PositionedStream<TailBytesOwned>>, Error> {
+        let cmd = &*self.on(cmd)?;
         let delivery = self
             .delivery()
             .ok_or_else(|| self.not_a("counted or reliable stream"))?;
@@ -952,6 +981,7 @@ impl DynResource {
 
     /// Sink on a device.
     pub async fn sink(&self, cmd: &Commander) -> Result<DynSink, Error> {
+        let cmd = &*self.on(cmd)?;
         let (ty, flow) = self.stream_ty(false)?;
         let ty = ty.clone();
         let sink = match flow {
@@ -963,6 +993,7 @@ impl DynResource {
 
     /// Sink on a device.
     pub fn sink_blocking(&self, cmd: &Commander) -> Result<DynSink, Error> {
+        let cmd = &*self.on(cmd)?;
         let (ty, flow) = self.stream_ty(false)?;
         let ty = ty.clone();
         let sink = match flow {
@@ -1065,6 +1096,7 @@ impl DynResource {
         multi_idx: MultiIndexOwned,
         child: Option<&str>,
     ) -> Result<Vec<Result<ValueOwned, Error>>, Error> {
+        let cmd = &*self.on(cmd)?;
         let path = self.array_path()?;
         let (in_each_array_id, ty) = self.array_property(child)?;
         let ty = ty.clone();
@@ -1093,6 +1125,7 @@ impl DynResource {
         child: Option<&str>,
         values: DynMultiValue<'_>,
     ) -> Result<Vec<Result<(), Error>>, Error> {
+        let cmd = &*self.on(cmd)?;
         let path = self.array_path()?;
         let (in_each_array_id, ty) = self.array_property(child)?;
         let count = multi_idx.len();
@@ -1124,6 +1157,7 @@ impl DynResource {
         child: Option<&str>,
         args: DynMultiArgs<'_>,
     ) -> Result<Vec<Result<Option<ValueOwned>, Error>>, Error> {
+        let cmd = &*self.on(cmd)?;
         let path = self.array_path()?;
         let (in_each_array_id, defs, return_ty) = self.array_method(child)?;
         let defs = defs.to_vec();

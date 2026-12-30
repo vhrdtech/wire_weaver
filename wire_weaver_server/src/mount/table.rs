@@ -13,11 +13,10 @@ use futures_util::pin_mut;
 use wire_weaver::shrink_wrap::{
     DeserializeShrinkWrap, DeserializeShrinkWrapOwned, SerializeShrinkWrap, UNib32, UVlq32Backfill,
 };
-use wire_weaver::ww_api::mount::MountPresenceOwned;
+use wire_weaver::ww_api::mount::{LoadCount, MountPresenceOwned};
 use wire_weaver::ww_version::{ApiHashOwned, ApiHashPairOwned};
 use ww_byte_stream::Target;
 use ww_client_server::mount::ApiTag;
-use ww_client_server::ww_si::Seq;
 use ww_client_server::{
     Event, EventKind, PathKind, Priority, Request, RequestKind, ResourceIndex, StreamSideband,
 };
@@ -456,7 +455,7 @@ impl<C: Connect> Mounts<C> {
                 hash,
                 wire: info.user_api_wire,
                 // it wraps, as the counter of the wire form does
-                load: Some(Seq::new(id.to_le_bytes()[0])),
+                load: Some(LoadCount(id.to_le_bytes()[0])),
             };
             slot.up = Some(Up {
                 id,
@@ -469,6 +468,14 @@ impl<C: Connect> Mounts<C> {
         self.events.send(MountEvent::Presence {
             api_path: api_path.to_vec(),
         });
+    }
+
+    /// The backend mounted at `api_path` came up with `info` and introspection off, as [run](Self::run) finds it.
+    #[cfg(test)]
+    pub(crate) fn came_up(&self, api_path: &[ResourceIndex], info: DeviceInfoOwned) {
+        let key = ids(api_path);
+        let epoch = locked(&self.table).slots[&key].epoch;
+        self.up(&key, api_path, epoch, info, None);
     }
 
     /// The slot's backend went away, or never came up.

@@ -27,7 +27,7 @@ impl TvProcess {
         match self.mounts.presence(&hub_api_path()) {
             MountPresenceOwned::Up { hash, load, .. } => Some((
                 ApiTag::of_owned(&hash).expect("a slot always announces a hash"),
-                load.expect("the slot counts its loads").get(),
+                load.expect("the slot counts its loads").0,
             )),
             _ => None,
         }

@@ -636,20 +636,28 @@ mod server {
             _cx: &mut Context<'_, impl EventOut>,
             snapshot: Vec<u8>,
         ) -> RpcResult<Result<u64, wire_weaver::Error<'_, AdoptErrorOwned>>> {
+            RpcResult::Ready(self.prepare(snapshot).await.map_err(Into::into))
+        }
+
+        /// The same: this hub reads the slots of any handover.
+        async fn adopt_prepare_in_slots(
+            &mut self,
+            _cx: &mut Context<'_, impl EventOut>,
+            snapshot: Vec<u8>,
+        ) -> RpcResult<Result<u64, wire_weaver::Error<'_, AdoptErrorOwned>>> {
+            RpcResult::Ready(self.prepare(snapshot).await.map_err(Into::into))
+        }
+
+        async fn prepare(&mut self, snapshot: Vec<u8>) -> Result<u64, AdoptErrorOwned> {
             if self.adopting.is_some() {
-                return RpcResult::Ready(Err(AdoptErrorOwned::Busy.into()));
+                return Err(AdoptErrorOwned::Busy);
             }
             let hub = self.hub.clone();
             let prepared =
-                to_end(async move { crate::adopt::prepare(&hub, &snapshot).await }).await;
-            RpcResult::Ready(match prepared {
-                Ok(prepared) => {
-                    let id = prepared.id;
-                    self.adopting = Some(prepared);
-                    Ok(id)
-                }
-                Err(e) => Err(e.into()),
-            })
+                to_end(async move { crate::adopt::prepare(&hub, &snapshot).await }).await?;
+            let id = prepared.id;
+            self.adopting = Some(prepared);
+            Ok(id)
         }
 
         async fn adopt_commit(

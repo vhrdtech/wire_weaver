@@ -19,8 +19,10 @@ use futures_util::future::{Either, select};
 use futures_util::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, ReadHalf, WriteHalf};
 use futures_util::pin_mut;
 use wire_weaver::DisconnectReason;
+use wire_weaver::shrink_wrap::DeserializeShrinkWrap;
 use wire_weaver::ww_version::{ApiHashOwned, FullVersion, FullVersionOwned, Version, WireVersion};
 use ww_byte_stream::{Answer, AnswerError, MessageReader, MessageWriter, Preamble, Status, Target};
+use ww_client_server::Request;
 use ww_device::Instant;
 use ww_link::hello::{Generations, Hello, Mismatch, Role};
 use ww_link::{DeviceInfoOwned, Kind, LinkSetup, Message, PEER_TIMEOUT_MS, PING_INTERVAL_MS};
@@ -438,6 +440,15 @@ impl<C: Connect> BackendLink<C> {
     /// Requests waiting for the link to come up.
     pub fn waiting(&self) -> usize {
         self.early.len()
+    }
+
+    /// Takes the request `seq` out of those waiting for the link to come up: it is never sent. False when it doesn't
+    /// wait.
+    pub fn take_waiting(&mut self, seq: u32) -> bool {
+        let at = self.early.iter().position(|bytes| {
+            Request::from_ww_bytes(bytes).is_ok_and(|request| request.seq.0 == seq)
+        });
+        at.is_some_and(|at| self.early.remove(at).is_some())
     }
 
     /// Writes what was pushed. Cancel-safe.

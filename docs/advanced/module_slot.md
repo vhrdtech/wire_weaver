@@ -77,7 +77,7 @@ The parent's backend rewrites such a [[request]] in `global_into_mount`, before 
 --8<-- "examples_mcu/usb_stm32h725ig/src/bin/wasm_slot/main.rs:global"
 ```
 
-`ww_device`'s `Server` and `blocking::Server` call it for every request. The generated dispatch then routes the rewritten request to the slot's [[handler]]. The slot reads a module's traits from its model once, at `load`, into a table of fixed size. Reaching an item of the model decodes everything before it, so a walk per request would cost a decode each time. A request with an absolute path is only peeked at, which costs every request about 500 instructions.
+`ww_device`'s `Server` and `blocking::Server` call it for every request. The generated dispatch then routes the rewritten request to the slot's [[handler]]. The slot reads a module's traits from its model once, at `load`, into a table of fixed size. Reaching an item of the model decodes everything before it, so a walk per request would cost a decode each time. A request that doesn't fit the server's `scratch` with the slot's path is answered `ResponseSerFailed`, and no [[handler]] runs. A request with an absolute path is only peeked at, which costs every request about 500 instructions.
 
 ## Where to go next
 

@@ -125,7 +125,11 @@ impl TestProcessEventsAsync for Tv {
             .await
     }
 
-    fn global_into_mount<'b>(&self, request: &[u8], buf: &'b mut [u8]) -> Option<&'b [u8]> {
+    fn global_into_mount<'b>(
+        &self,
+        request: &[u8],
+        buf: &'b mut [u8],
+    ) -> Result<Option<&'b [u8]>, ShrinkWrapError> {
         ModuleTraits::<1>::new()
             .slot(&api_impl::HUB_API_PATH, &self.hub)
             .request_into_mount(request, api_impl::has_global_trait, buf)
@@ -206,7 +210,11 @@ impl wire_weaver::WireWeaverAsyncApiBackend for Served {
             .await
     }
 
-    fn global_into_mount<'b>(&self, request: &[u8], buf: &'b mut [u8]) -> Option<&'b [u8]> {
+    fn global_into_mount<'b>(
+        &self,
+        request: &[u8],
+        buf: &'b mut [u8],
+    ) -> Result<Option<&'b [u8]>, ShrinkWrapError> {
         TestProcessEventsAsync::global_into_mount(&self.0, request, buf)
     }
 

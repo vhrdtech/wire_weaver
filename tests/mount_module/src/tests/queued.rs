@@ -14,6 +14,7 @@ use wire_weaver::ww_api::mount::LoadCount;
 use ww_client_server::timed::{AtQueue, SharedTime};
 use ww_client_server::{
     ErrorKindOwned, EventKindOwned, EventOwned, PathKindOwned, RequestKindOwned, RequestOwned,
+    err_seq,
 };
 use ww_device::timed::Timed;
 use ww_device::waiting::{RequestQueue, Waiting};
@@ -140,6 +141,11 @@ struct Device {
 
 impl Device {
     fn connected() -> Self {
+        Self::with_scratch(MSG)
+    }
+
+    /// A device that takes requests longer than its `scratch` buffer.
+    fn with_scratch(scratch_len: usize) -> Self {
         let (wire, clock) = (SharedWire::default(), HandClock(Rc::new(Cell::new(1000))));
         let mut config = LinkConfig::new(
             mounts_api::TV_FULL_GID,
@@ -157,7 +163,7 @@ impl Device {
         let shared: Shared = Box::new(move || {
             SharedTime::Locked(UnixMicros::from_raw((EPOCH_MS + time.0.get()) * 1000))
         });
-        let (scratch, events) = (leak([0; MSG]), leak([0; MSG]));
+        let (scratch, events) = (vec![0; scratch_len].leak(), leak([0; MSG]));
         let server = Server::new(config, Tx(wire.clone()), rx, clock.clone(), scratch, events)
             .with_timed(leak(AtQueue::<4, 256>::new()), shared)
             .with_waiting(leak(RequestQueue::<8, 512>::new()));
@@ -242,13 +248,17 @@ impl Device {
 
     /// The last answer to the request `seq`.
     fn answer(&self, seq: u32) -> Answer {
+        let event = self.answer_event(seq)?;
+        Some(event.result.map_err(|error| error.kind))
+    }
+
+    fn answer_event(&self, seq: u32) -> Option<EventOwned> {
         let wire = self.wire.borrow();
         let events = wire.to_host.iter().rev();
         let mut events = events
             .filter(|(kind, _)| *kind == Kind::Data2 as u8)
             .map(|(_, bytes)| EventOwned::from_ww_bytes_owned(bytes).unwrap());
-        let event = events.find(|event| event.seq.0 == seq)?;
-        Some(event.result.map_err(|error| error.kind))
+        events.find(|event| event.seq.0 == seq)
     }
 }
 
@@ -422,4 +432,33 @@ fn a_global_path_goes_into_the_module_of_its_turn() {
             assert_eq!(after.load(Ordering::SeqCst), 0);
         }
     }
+}
+
+/// Calls by a global path, longer each time: with the path into the slot a long one no longer fits the device's
+/// buffer, and its answer says that it didn't run.
+#[test]
+fn a_global_path_too_long_for_the_slot_runs_nothing() {
+    let mut device = Device::with_scratch(MSG / 2);
+    let (hub, requests) = counted(hub_module().0);
+    device.load(hub);
+    let (mut ran, mut refused) = (0, 0);
+    for (seq, len) in (MSG / 2 - 40..MSG / 2).enumerate() {
+        let seq = seq as u32 + 1;
+        let lamp = global(mount_backend_api::HUB_FULL_GID, "Lamp", &[TOGGLE]);
+        let args = TailBytesOwned(vec![0; len]);
+        let kind = RequestKindOwned::Call { args };
+        device.send_at(seq, Priority::NORMAL, lamp, kind);
+        device.run();
+        let event = device.answer_event(seq).expect("an answer");
+        match event.result {
+            Err(error) if error.err_seq.0 == err_seq::MOUNT_REQUEST_TOO_LONG => {
+                assert!(matches!(error.kind, ErrorKindOwned::ResponseSerFailed));
+                refused += 1;
+            }
+            _ => ran += 1,
+        }
+        assert_eq!(requests.load(Ordering::SeqCst), ran, "{len} bytes");
+    }
+    assert!(ran > 0, "none fits");
+    assert!(refused > 0, "each fits");
 }

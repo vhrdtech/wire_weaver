@@ -191,6 +191,7 @@ fn into_mount<'b>(
     ModuleTraits::<1>::new()
         .slot(&API_PATH, slot)
         .request_into_mount(request, parent_has, buf)
+        .expect("room for the path")
 }
 
 /// Hand `request` to the slot as the parent's `hub_request` handler would, and send a `Replied` reply into `sink`

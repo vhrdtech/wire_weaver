@@ -10,10 +10,10 @@
 
 use core::ops::ControlFlow;
 
-use shrink_wrap::UNib32;
 use shrink_wrap::prelude::DeserializeShrinkWrap;
+use shrink_wrap::{Error as ShrinkWrapError, UNib32};
 use ww_client_server::dispatch::version_compatible;
-use ww_client_server::mount::{ApiTag, PathArray, PathStore, request_into};
+use ww_client_server::mount::{ApiTag, PathArray, PathStore, RewriteError, request_into};
 use ww_client_server::{PathKind, Request, ResourceIndex};
 use ww_self::{ApiBundle, TraitAt, TraitWalk};
 
@@ -187,7 +187,7 @@ impl SlotTraits<'_> {
 /// [global_into_mount](wire_weaver::WireWeaverAsyncApiBackend::global_into_mount):
 ///
 /// ```ignore
-/// fn global_into_mount<'b>(&self, request: &[u8], buf: &'b mut [u8]) -> Option<&'b [u8]> {
+/// fn global_into_mount<'b>(&self, request: &[u8], buf: &'b mut [u8]) -> Result<Option<&'b [u8]>, ShrinkWrapError> {
 ///     ModuleTraits::<1>::new()
 ///         .slot(&api_impl::HUB_API_PATH, &self.hub)
 ///         .request_into_mount(request, api_impl::has_global_trait, buf)
@@ -288,21 +288,36 @@ impl<'a, const N: usize> ModuleTraits<'a, N> {
 
     /// The request in `request` with the front's absolute path into a slot in place of its global path, written into
     /// `buf` ([resolve](Self::resolve)). It names the module's API, as the slot asks for (SRV-129): the trait was looked
-    /// up in the module loaded now. `None` when it stays as it is: not a request, not into a module, or longer
-    /// than `buf`.
+    /// up in the module loaded now. `None` when it stays as it is: not a request, or not into a module.
+    ///
+    /// # Errors
+    ///
+    /// When the request with the slot's path and the module's API doesn't fit `buf`.
     pub fn request_into_mount<'b>(
         &self,
         request: &[u8],
         own: impl Fn(&PathKind<'_>) -> bool,
         buf: &'b mut [u8],
-    ) -> Option<&'b [u8]> {
+    ) -> Result<Option<&'b [u8]>, ShrinkWrapError> {
         // most requests have an absolute path: a peek, not a decode
-        if self.len == 0 || !Request::peek_is_global(request).ok()? {
-            return None;
+        if self.len == 0 || !Request::peek_is_global(request).unwrap_or(false) {
+            return Ok(None);
         }
-        let decoded = Request::from_ww_bytes(request).ok()?;
-        let (path, slot) = self.find(&decoded.path_kind, own)?;
-        request_into(&decoded, PathStore::as_slice(&path), slot.api?, buf).ok()
+        let Ok(decoded) = Request::from_ww_bytes(request) else {
+            return Ok(None);
+        };
+        let Some((path, slot)) = self.find(&decoded.path_kind, own) else {
+            return Ok(None);
+        };
+        let Some(api) = slot.api else {
+            return Ok(None);
+        };
+        match request_into(&decoded, PathStore::as_slice(&path), api, buf) {
+            Ok(rewritten) => Ok(Some(rewritten)),
+            Err(RewriteError::TooBig(e)) => Err(e),
+            // dispatch says what is wrong with it
+            Err(RewriteError::Unreadable(_) | RewriteError::PathTooLong { .. }) => Ok(None),
+        }
     }
 }
 

@@ -116,7 +116,11 @@ impl WireWeaverAsyncApiBackend for ServerState {
     }
 
     // --8<-- [start:global]
-    fn global_into_mount<'b>(&self, request: &[u8], buf: &'b mut [u8]) -> Option<&'b [u8]> {
+    fn global_into_mount<'b>(
+        &self,
+        request: &[u8],
+        buf: &'b mut [u8],
+    ) -> Result<Option<&'b [u8]>, shrink_wrap::Error> {
         ModuleTraits::<2>::new()
             .slot(&server_impl::WASEFIRE_API_PATH, self.wasefire.slot)
             .slot(&server_impl::WASMI_API_PATH, self.wasmi.slot)

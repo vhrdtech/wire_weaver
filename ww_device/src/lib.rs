@@ -130,27 +130,62 @@ pub fn overloaded_reply<'s>(request: &[u8], scratch: &'s mut [u8]) -> Option<&'s
 
 /// `request`, or the request `rewrite` wrote into `scratch` in its place (a global path into a mount slot,
 /// [WireWeaverAsyncApiBackend::global_into_mount](wire_weaver::WireWeaverAsyncApiBackend::global_into_mount)), moved
-/// to the end of `scratch`; and the rest of `scratch` for the reply. A rewritten request answers in events from the
-/// slot, so its reply is short.
+/// to the end of `scratch`; and the rest of `scratch` for the reply.
+#[inline(always)]
 pub(crate) fn into_mount<'r>(
     request: &'r [u8],
     scratch: &'r mut [u8],
-    rewrite: impl for<'b> FnOnce(&[u8], &'b mut [u8]) -> Option<&'b [u8]>,
-) -> (&'r [u8], &'r mut [u8]) {
+    rewrite: impl for<'b> FnOnce(&[u8], &'b mut [u8]) -> Result<Option<&'b [u8]>, shrink_wrap::Error>,
+) -> IntoMount<'r> {
+    let as_it_is = |scratch, is_too_long| IntoMount {
+        request,
+        scratch,
+        is_too_long,
+    };
     let (base, size) = (scratch.as_ptr() as usize, scratch.len());
-    let found = rewrite(request, scratch).and_then(|rewritten| sub_range(base, size, rewritten));
+    let found = match rewrite(request, scratch) {
+        Ok(rewritten) => rewritten.and_then(|rewritten| sub_range(base, size, rewritten)),
+        Err(_) => return as_it_is(scratch, true),
+    };
     let Some((start, len)) = found.filter(|(_, len)| *len > 0) else {
-        return (request, scratch);
+        return as_it_is(scratch, false);
     };
     let Some(at) = scratch.len().checked_sub(len) else {
-        return (request, scratch);
+        return as_it_is(scratch, false);
     };
     if start.checked_add(len).is_none_or(|end| end > scratch.len()) {
-        return (request, scratch);
+        return as_it_is(scratch, false);
     }
     scratch.copy_within(start..start + len, at);
     let (reply, rewritten) = scratch.split_at_mut(at);
-    (rewritten, reply)
+    IntoMount {
+        request: rewritten,
+        scratch: reply,
+        is_too_long: false,
+    }
+}
+
+/// What [into_mount] made of a request.
+pub(crate) struct IntoMount<'r> {
+    pub request: &'r [u8],
+    pub scratch: &'r mut [u8],
+    /// It doesn't fit `scratch` with the path into the slot: to be answered with [too_long_for_mount_reply].
+    pub is_too_long: bool,
+}
+
+/// The answer to a request by a global path that doesn't fit the scratch buffer with its path into a mount slot:
+/// `ResponseSerFailed` at [MOUNT_REQUEST_TOO_LONG](ww_client_server::err_seq::MOUNT_REQUEST_TOO_LONG), no handler ran.
+/// Empty if the request has no seq (no reply expected) or `scratch` is too small.
+pub(crate) fn too_long_for_mount_reply<'s>(request: &[u8], scratch: &'s mut [u8]) -> &'s [u8] {
+    let error = ww_client_server::Error::response_ser_failed(
+        ww_client_server::err_seq::MOUNT_REQUEST_TOO_LONG,
+    );
+    match ww_client_server::Request::peek_seq(request) {
+        Ok(seq) if seq != 0 => {
+            ww_client_server::util::ser_err_event(scratch, seq, error).unwrap_or_default()
+        }
+        _ => &[],
+    }
 }
 
 /// Where `part`, a slice of the buffer of `len` bytes at the address `base`, starts in it, and its length; `None`

@@ -247,6 +247,9 @@ pub const HOLD_VALUES_PATH: u32 = 82;
 /// A call of `ww_arming::Arming` (SRV-122) that would run later than it arrives, or not through the armed levels of the
 /// device: at a shared time, in a multi request, from the bus. Answered with `Refused`.
 pub const ARM_AT_ONCE: u32 = 83;
+/// A request by a global trait path into a mount slot that is longer than the device's scratch buffer once it has the
+/// slot's path and API. Answered with [ResponseSerFailed](crate::ErrorKind::ResponseSerFailed); no handler ran.
+pub const MOUNT_REQUEST_TOO_LONG: u32 = 84;
 
 /// `ww_device`'s answer when the server failed without an error to send.
 pub const GENERIC: u32 = u32::MAX;
@@ -277,7 +280,7 @@ impl Site {
             0..ITEM_END => Site::Item(err_seq),
             DEFERRED_OUTPUT_SER..=DEFERRED_EVENT_FINISH => Site::DeferredReturn(err_seq),
             LEVEL_BAD_PATH..=REPLY_START => Site::Level(err_seq),
-            REQUEST_TRAIT_NOT_FOUND..=ARM_AT_ONCE => Site::Request(err_seq),
+            REQUEST_TRAIT_NOT_FOUND..=MOUNT_REQUEST_TOO_LONG => Site::Request(err_seq),
             GENERIC => Site::Generic,
             _ => Site::Unknown(err_seq),
         }
@@ -357,6 +360,9 @@ impl Site {
             HOLD_VALUES_FULL => "hold: no room for the value",
             HOLD_VALUES_PATH => "hold: no property of the level",
             ARM_AT_ONCE => "arming: runs only as it arrives",
+            MOUNT_REQUEST_TOO_LONG => {
+                "mount: request too long with the path into the slot, nothing ran"
+            }
             _ => return None,
         })
     }
@@ -399,7 +405,7 @@ mod tests {
             "level site 40 (no such item)"
         );
         // every site in a range has a name
-        for seq in (0..=API_CHANGED).chain(ITEM_END..=ARM_AT_ONCE) {
+        for seq in (0..=API_CHANGED).chain(ITEM_END..=MOUNT_REQUEST_TOO_LONG) {
             let site = Site::of(seq);
             if !matches!(site, Site::Unknown(_)) {
                 assert!(site.name().is_some(), "{seq}");

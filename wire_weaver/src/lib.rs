@@ -122,9 +122,17 @@ pub trait WireWeaverAsyncApiBackend {
     /// `buf`, when the path names a trait of a module this server serves in process and none of its own (SRV-82,
     /// `ww_device::mount::ModuleTraits`). `ww_device`'s servers ask before dispatch. `None`, the default: the
     /// request goes on as it is.
-    fn global_into_mount<'b>(&self, request: &[u8], buf: &'b mut [u8]) -> Option<&'b [u8]> {
+    ///
+    /// # Errors
+    ///
+    /// When the request with that path doesn't fit `buf`: it is answered so, and no handler runs.
+    fn global_into_mount<'b>(
+        &self,
+        request: &[u8],
+        buf: &'b mut [u8],
+    ) -> Result<Option<&'b [u8]>, ShrinkWrapError> {
         _ = (request, buf);
-        None
+        Ok(None)
     }
 
     /// The generated server, when its API declares a `#[lifecycle(..)]` or `#[safe(..)]` (SRV-118): `Some(&mut
@@ -215,9 +223,17 @@ pub trait WireWeaverApiBackend {
     /// `buf`, when the path names a trait of a module this server serves in process and none of its own (SRV-82,
     /// `ww_device::mount::ModuleTraits`). `ww_device`'s servers ask before dispatch. `None`, the default: the
     /// request goes on as it is.
-    fn global_into_mount<'b>(&self, request: &[u8], buf: &'b mut [u8]) -> Option<&'b [u8]> {
+    ///
+    /// # Errors
+    ///
+    /// When the request with that path doesn't fit `buf`: it is answered so, and no handler runs.
+    fn global_into_mount<'b>(
+        &self,
+        request: &[u8],
+        buf: &'b mut [u8],
+    ) -> Result<Option<&'b [u8]>, ShrinkWrapError> {
         _ = (request, buf);
-        None
+        Ok(None)
     }
 
     /// The generated server, when its API declares a `#[lifecycle(..)]` or `#[safe(..)]` (SRV-118): `Some(&mut

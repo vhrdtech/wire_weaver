@@ -32,6 +32,7 @@ use wire_weaver::{
 use ww_framer::prefix::FrameCtx;
 use ww_link::{CONTROL_PRIORITY, OutOfBand};
 
+use crate::IntoMount;
 #[cfg(feature = "chorus")]
 use crate::chorus::{
     Bulking, Chorus, ChorusTiming, Discovering, DiscoveryRx, DiscoveryTx, Member, NoDiscovery,
@@ -1398,11 +1399,17 @@ impl<'a, P: SwitchTo<K>, K: SessionKey> Ctx<'_, 'a, P, K> {
         } = scratch;
         let (base, size) = (scratch.as_ptr() as usize, scratch.len());
         let (scratch, later) = H::split(scratch, answers);
-        let (request, scratch) = crate::into_mount(call.request, scratch, |request, buf| {
+        let IntoMount {
+            request,
+            scratch,
+            is_too_long,
+        } = crate::into_mount(call.request, scratch, |request, buf| {
             backend.global_into_mount(request, buf)
         });
         // the events the handlers send go out at once, then the reply
-        let reply = {
+        let reply = if is_too_long {
+            Ok(crate::too_long_for_mount_reply(request, scratch))
+        } else {
             let mut sink = Sink {
                 ctx: self.reborrow(),
                 later,

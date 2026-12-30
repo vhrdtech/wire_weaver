@@ -1197,6 +1197,7 @@ fn request_goes_on_at_the_slots_path() {
     let mut out = [0u8; 64];
     let rewritten = traits
         .request_into_mount(&bytes, |_| false, &mut out)
+        .expect("fits")
         .expect("into the slot");
     let back = Request::from_ww_bytes(rewritten).unwrap();
     assert_eq!(back.seq.0, 9);
@@ -1209,13 +1210,16 @@ fn request_goes_on_at_the_slots_path() {
     assert!(
         traits
             .request_into_mount(&[0xff], |_| false, &mut out)
-            .is_none()
+            .is_ok_and(|rewritten| rewritten.is_none())
     );
     assert!(
         ModuleTraits::<1>::new()
             .request_into_mount(&bytes, |_| false, &mut out)
-            .is_none()
+            .is_ok_and(|rewritten| rewritten.is_none())
     );
+    let mut alone = [0u8; 8];
+    let rewritten = traits.request_into_mount(&bytes, |_| false, &mut alone);
+    assert!(rewritten.is_err(), "no room for the request");
 }
 
 /// The tag goes inside of a time.
@@ -1240,6 +1244,7 @@ fn a_timed_request_gets_the_tag_inside() {
     let timed = timed.to_ww_bytes(&mut buf).unwrap().to_vec();
     let rewritten = traits
         .request_into_mount(&timed, |_| false, &mut out)
+        .expect("fits")
         .expect("into the slot");
     let back = Request::from_ww_bytes(rewritten).unwrap();
     let RequestKind::At { kind, .. } = back.kind else {

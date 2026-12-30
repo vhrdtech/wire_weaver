@@ -8,6 +8,7 @@
 
 ### Breaking
 
+- `global_into_mount` returns `Result<Option<&[u8]>, ShrinkWrapError>`: write `Ok(None)` for `None`, pass on what `ModuleTraits` returns (SRV-129).
 - A `SlotView` that names no API gets `MountChanged` from a slot that counts loads: call `api` or `for_api` first (SRV-129).
 - Streams and observations opened through a `MountCell` end when its backend leaves or is replaced: open them again (SRV-129).
 - `PathOp::InMount` is a new variant: write `op.in_mount(tag)` for paths into a slot, extend exhaustive matches (SRV-129).

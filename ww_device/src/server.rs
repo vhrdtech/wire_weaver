@@ -20,6 +20,7 @@ use wire_weaver::{
     SerializedEvent, WireWeaverAsyncApiBackend,
 };
 
+use crate::IntoMount;
 #[cfg(feature = "chorus")]
 use crate::chorus::Chorus;
 use crate::chorus::{BusMedium, BusNext, BusReply, BusRequests, InScratch, LaterReplies, NoChorus};
@@ -2227,12 +2228,18 @@ where
     K: Copy + PartialEq,
 {
     let (base, size) = (scratch.as_ptr() as usize, scratch.len());
-    let (request, scratch) = crate::into_mount(request, scratch, |request, buf| {
+    let IntoMount {
+        request,
+        scratch,
+        is_too_long,
+    } = crate::into_mount(request, scratch, |request, buf| {
         backend.global_into_mount(request, buf)
     });
     let mut out = events.queue();
     // pinned where it is built: `serve` would copy a future taken by value
-    let reply = {
+    let reply = if is_too_long {
+        Ok(crate::too_long_for_mount_reply(request, scratch))
+    } else {
         let dispatch =
             core::pin::pin!(backend.process_bytes(origin, &mut out, medium, request, scratch));
         events.serve(dispatch, &mut *sink).await

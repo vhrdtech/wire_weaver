@@ -187,9 +187,13 @@ pub trait TestProcessEventsAsync {
 
     /// A global trait path into a module the server serves in process (SRV-82): see
     /// `WireWeaverAsyncApiBackend::global_into_mount`. `None` by default.
-    fn global_into_mount<'b>(&self, request: &[u8], buf: &'b mut [u8]) -> Option<&'b [u8]> {
+    fn global_into_mount<'b>(
+        &self,
+        request: &[u8],
+        buf: &'b mut [u8],
+    ) -> Result<Option<&'b [u8]>, ShrinkWrapError> {
         _ = (request, buf);
-        None
+        Ok(None)
     }
 }
 
@@ -587,9 +591,13 @@ trait Process {
         None
     }
 
-    fn global_into_mount<'b>(&self, request: &[u8], buf: &'b mut [u8]) -> Option<&'b [u8]> {
+    fn global_into_mount<'b>(
+        &self,
+        request: &[u8],
+        buf: &'b mut [u8],
+    ) -> Result<Option<&'b [u8]>, ShrinkWrapError> {
         _ = (request, buf);
-        None
+        Ok(None)
     }
 }
 
@@ -664,7 +672,11 @@ impl<S: TestProcessEventsAsync> Process for AsyncServer<S> {
         self.0.levels()
     }
 
-    fn global_into_mount<'b>(&self, request: &[u8], buf: &'b mut [u8]) -> Option<&'b [u8]> {
+    fn global_into_mount<'b>(
+        &self,
+        request: &[u8],
+        buf: &'b mut [u8],
+    ) -> Result<Option<&'b [u8]>, ShrinkWrapError> {
         self.0.global_into_mount(request, buf)
     }
 }
@@ -1283,7 +1295,11 @@ impl<S: Process> WireWeaverAsyncApiBackend for TestBackend<S> {
         self.version
     }
 
-    fn global_into_mount<'b>(&self, request: &[u8], buf: &'b mut [u8]) -> Option<&'b [u8]> {
+    fn global_into_mount<'b>(
+        &self,
+        request: &[u8],
+        buf: &'b mut [u8],
+    ) -> Result<Option<&'b [u8]>, ShrinkWrapError> {
         self.server.global_into_mount(request, buf)
     }
 

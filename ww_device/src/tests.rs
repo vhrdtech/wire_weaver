@@ -1925,22 +1925,25 @@ fn hello_outside_the_framer() {
 fn a_request_into_a_mount_moves_to_the_end_of_scratch() {
     let request = [9u8, 9];
     let mut scratch = [0u8; 8];
-    let (req, reply) = crate::into_mount(&request, &mut scratch, |_, buf| {
+    let into = crate::into_mount(&request, &mut scratch, |_, buf| {
         buf[..3].copy_from_slice(&[1, 2, 3]);
-        Some(&buf[..3])
+        Ok(Some(&buf[..3]))
     });
-    assert_eq!(req, [1, 2, 3]);
-    assert_eq!(reply.len(), 5);
+    assert_eq!(into.request, [1, 2, 3]);
+    assert_eq!(into.scratch.len(), 5);
+    assert!(!into.is_too_long);
     static FOREIGN: [u8; 2] = [7, 7];
-    for rewrite in [None, Some(0), Some(1)] {
+    for rewrite in [None, Some(0), Some(1), Some(2)] {
         let mut scratch = [0u8; 8];
-        let (req, reply) = crate::into_mount(&request, &mut scratch, |_, buf| match rewrite {
-            None => None,
-            Some(0) => Some(&buf[..0]),
-            Some(_) => Some(&FOREIGN[..]),
+        let into = crate::into_mount(&request, &mut scratch, |_, buf| match rewrite {
+            None => Ok(None),
+            Some(0) => Ok(Some(&buf[..0])),
+            Some(1) => Ok(Some(&FOREIGN[..])),
+            Some(_) => Err(ShrinkWrapError::OutOfBoundsWriteRawSlice),
         });
-        assert_eq!(req, request);
-        assert_eq!(reply.len(), 8);
+        assert_eq!(into.request, request);
+        assert_eq!(into.scratch.len(), 8);
+        assert_eq!(into.is_too_long, rewrite == Some(2));
     }
 }
 
@@ -1965,13 +1968,22 @@ impl WireWeaverApiBackend for Rerouting {
         EchoBackend.version()
     }
 
-    fn global_into_mount<'b>(&self, request: &[u8], buf: &'b mut [u8]) -> Option<&'b [u8]> {
-        if request != [6, 0x4A] {
-            return None;
+    fn global_into_mount<'b>(
+        &self,
+        request: &[u8],
+        buf: &'b mut [u8],
+    ) -> Result<Option<&'b [u8]>, ShrinkWrapError> {
+        if request == [6, 0x4B] {
+            return Err(ShrinkWrapError::OutOfBoundsWriteRawSlice);
         }
-        let rewritten = buf.get_mut(..3)?;
+        if request != [6, 0x4A] {
+            return Ok(None);
+        }
+        let rewritten = buf
+            .get_mut(..3)
+            .ok_or(ShrinkWrapError::OutOfBoundsWriteRawSlice)?;
         rewritten.copy_from_slice(&[6, 0x4C, 0x4D]);
-        Some(rewritten)
+        Ok(Some(rewritten))
     }
 }
 
@@ -2014,6 +2026,10 @@ fn blocking_server_routes_a_global_path_into_a_mount() {
                 channel: 0,
                 bytes: &[1, 0x4A],
             },
+            Message::Data {
+                channel: 0,
+                bytes: &[6, 0x4B],
+            },
         ];
         for p in host.packets(&requests) {
             server.on_packet(now, &p, &mut backend);
@@ -2027,7 +2043,12 @@ fn blocking_server_routes_a_global_path_into_a_mount() {
         .filter(|(kind, _)| *kind == Kind::Data2)
         .map(|(_, bytes)| Event::from_ww_bytes(bytes).unwrap())
         .collect();
-    assert_eq!(events.len(), 2);
+    assert_eq!(events.len(), 3);
+    let error = events[2].result.as_ref().expect_err("it doesn't fit");
+    assert_eq!(
+        error.err_seq(),
+        ww_client_server::err_seq::MOUNT_REQUEST_TOO_LONG
+    );
     assert_eq!(events[0].seq, UVlq32(6));
     assert!(
         matches!(&events[0].result, Ok(EventKind::Value { data }) if data.0 == [0x4C, 0x4D]),

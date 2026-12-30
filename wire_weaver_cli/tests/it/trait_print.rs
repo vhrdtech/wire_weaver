@@ -374,9 +374,10 @@ choice! {
     pub enum Mode { Off, Heat, Hold }
 }
 
-/// The API of a prototype that no source declares: `ww_registry` wrote its model at start.
+/// The API of a prototype that no source declares: `ww_registry` wrote its model at start. The book shows it and the
+/// crate printed from it (`docs/advanced/prototype_to_project.md`).
 #[test]
-fn a_registry_becomes_a_crate() {
+fn book_output_registry_as_a_crate() {
     static SETPOINT: Cell<Celsius> = Cell::new(20.0);
     static LED: Cell<bool> = Cell::new(false);
     static MODE: Cell<Mode> = Cell::new(Mode::Off);
@@ -385,6 +386,7 @@ fn a_registry_becomes_a_crate() {
 
     let storage: &'static mut Storage<8, 4096> = Box::leak(Box::new(Storage::new()));
     let mut app = Registry::new(storage, "oven");
+    // --8<-- [start:prototype]
     app.version(1, 2, 3).doc("A test oven.");
     app.property("setpoint", &SETPOINT)
         .range(0.0..=100.0)
@@ -394,6 +396,7 @@ fn a_registry_becomes_a_crate() {
     app.property("gain", &GAIN).range(0.5..=2.25);
     app.property("steps", &STEPS).read_only();
     app.method("reset", || SETPOINT.set(20.0));
+    // --8<-- [end:prototype]
     let app = app.freeze();
     assert_eq!(app.error(), None);
 
@@ -414,6 +417,14 @@ fn a_registry_becomes_a_crate() {
         "{:?}",
         printed.notes
     );
+    let notes: String = printed
+        .notes
+        .iter()
+        .map(|note| format!("note: {note}\n"))
+        .collect();
+    book_outputs::check("api_trait/oven.rs", &printed.lib_rs);
+    book_outputs::check("api_trait/oven.toml", &printed.manifest);
+    book_outputs::check("api_trait/notes.txt", &notes);
     let mut again = walk("registry", &printed, None, &bundle.root.trait_name);
 
     // the registry says no effects, a trait must

@@ -14,11 +14,10 @@ use crate::locked::{Locked, RwLocked};
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
 use tokio::sync::{Notify, watch};
 use wire_weaver::shrink_wrap::UNib32;
-use wire_weaver::ww_api::mount::{MountPresenceOwned, units::Load};
+use wire_weaver::ww_api::mount::{LoadCount, MountPresenceOwned};
 use ww_client_server::extended::ExtendedKindOwned;
 use ww_client_server::mount::{ApiTag, MOUNT_LAYERS_MAX};
 use ww_client_server::{ErrorKindOwned, PathKindOwned, RequestKindOwned, ResourceIndex};
-use ww_si::Seq;
 
 /// Staged values a view remembers by name; the ones past it are named together.
 const STAGED_MAX: usize = 256;
@@ -166,7 +165,7 @@ impl ThroughHub {
 pub(crate) struct MountFacts {
     pub(crate) tags: MountTags,
     /// The slot's load counter, `None` for one that doesn't count.
-    pub(crate) load: Option<Seq<Load, u8>>,
+    pub(crate) load: Option<LoadCount>,
     /// The slot refused a request built for this API, and the view hasn't learned since.
     pub(crate) changed: bool,
 }
@@ -196,7 +195,7 @@ struct Staged {
     path: Vec<ResourceIndex>,
     name: String,
     /// The load of the slot it was written to
-    load: Seq<Load, u8>,
+    load: LoadCount,
 }
 
 /// What a view, its clones and every handle made of them share about the slot.
@@ -363,7 +362,7 @@ impl ViewState {
         Ok(())
     }
 
-    fn remember(&self, path: Vec<ResourceIndex>, name: String, load: Seq<Load, u8>) {
+    fn remember(&self, path: Vec<ResourceIndex>, name: String, load: LoadCount) {
         let mut staged = self.staged.locked();
         // written again after a reload, it isn't lost anymore
         if let Some(known) = staged.iter_mut().find(|s| s.path == path) {
@@ -382,7 +381,7 @@ impl ViewState {
         }
     }
 
-    fn on_commit(&self, path: &[ResourceIndex], load: Seq<Load, u8>) -> Result<(), Error> {
+    fn on_commit(&self, path: &[ResourceIndex], load: LoadCount) -> Result<(), Error> {
         let mut staged = self.staged.locked();
         let is_lost = |s: &mut Staged| s.load != load && s.path.starts_with(path);
         let lost: Vec<String> = staged.extract_if(.., is_lost).map(|s| s.name).collect();
@@ -555,7 +554,7 @@ mod tests {
             api: FullVersionOwned::new("mounted".into(), VersionOwned::new(0, 1, 0)),
             hash: hash(byte),
             wire: None,
-            load: load.map(Seq::new),
+            load: load.map(LoadCount),
         }
     }
 

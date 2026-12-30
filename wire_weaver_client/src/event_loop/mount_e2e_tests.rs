@@ -17,7 +17,7 @@ use wire_weaver::shrink_wrap::{
     DeserializeShrinkWrapOwned, Error as ShrinkWrapError, RefVec, SerializeShrinkWrap,
     SerializeShrinkWrapOwned, UNib32, UVlq32,
 };
-use wire_weaver::ww_api::mount::{MountPresence, MountPresenceOwned, units::Load};
+use wire_weaver::ww_api::mount::{LoadCount, MountPresence, MountPresenceOwned};
 use ww_client_server::extended::ExtendedKindOwned;
 use ww_client_server::mount::ApiTag;
 use ww_client_server::observe::{Budget, ObserveGranted, ObserveRefused};
@@ -31,7 +31,6 @@ use ww_client_server::{
 use ww_device::{LinkConfig, LinkEvent};
 use ww_numeric::NumericValue;
 use ww_self::ValueOwned;
-use ww_si::Seq;
 use ww_version::{
     ApiHashOwned, ApiHashPair, ApiHashPairOwned, CompactVersion, FullVersion, FullVersionOwned,
     GlobalTypeId, Version, VersionOwned,
@@ -132,7 +131,7 @@ impl Slot {
             api: FullVersionOwned::new(self.module.crate_id.into(), VersionOwned::new(0, 1, 0)),
             hash: self.module.hash.clone(),
             wire: None,
-            load: self.load.map(Seq::<Load, u8>::new),
+            load: self.load.map(LoadCount),
         }
     }
 
@@ -484,7 +483,7 @@ async fn handled(view: &MountView, crate_id: &str, load: Option<u8>) {
     let mut status: watch::Receiver<MountPresenceOwned> = view.status();
     let is_it = |presence: &MountPresenceOwned| {
         matches!(presence, MountPresenceOwned::Up { api, load: at, .. }
-            if api.crate_id == crate_id && *at == load.map(Seq::new))
+            if api.crate_id == crate_id && *at == load.map(LoadCount))
     };
     tokio::time::timeout(Duration::from_secs(10), status.wait_for(is_it))
         .await

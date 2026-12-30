@@ -29,7 +29,7 @@ enumset = ["shrink_wrap/enumset"]
 
 [dependencies]
 defmt = { workspace = true, optional = true }
-exact_units = { workspace = true, features = ["shrink_wrap"] }
+exact_units.workspace = true
 shrink_wrap = { workspace = true, default-features = false }
 wire_weaver_derive.workspace = true
 ww_error = { workspace = true, default-features = false }

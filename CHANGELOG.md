@@ -11,7 +11,9 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
-- A firmware can build its API at start with a few calls, without a macro or a heap (SRV-123). See `ww_registry`.
+- A firmware can build its API at start with a few calls, without a macro (SRV-123). See `ww_registry`.
+- A prototype serves clients beside its blocking loop (SRV-125). See `ww_sketch`.
+- C firmware and Arduino sketches register variables and functions as an API, a first part (SRV-126, SRV-127). See `ww_registry_c`.
 - An STM32G0 on two CAN buses loses fewer received frames while its interrupts run long (TR-51). See `ww_device`.
 - Redundant CAN loses no split message when a reader is behind and one bus lacks frames (TR-49). See `ww_device`.
 - A redundant CAN bus that is back waits longer for a busy one: fewer lost values (TR-49). See `ww_link`.

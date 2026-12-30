@@ -125,4 +125,4 @@ just flash-budget
 just size-bench-reply
 ```
 
-Used in: [Proving `Fixed` free from the binaries](../nomicon/fixed_proof.md).
+Used in: [Arming a level](../advanced/arming.md), [Proving `Fixed` free from the binaries](../nomicon/fixed_proof.md).

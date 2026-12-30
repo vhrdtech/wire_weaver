@@ -43,9 +43,10 @@ enum Sent {
 
 /// A link that keeps what it is given.
 #[derive(Default)]
-struct Link {
-    messages: Vec<Vec<u8>>,
-    is_full: bool,
+pub struct Link {
+    pub messages: Vec<Vec<u8>>,
+    /// It refuses every message.
+    pub is_full: bool,
 }
 
 impl BlockingEventOut for Link {
@@ -198,7 +199,7 @@ fn sent(message: &[u8]) -> Sent {
     }
 }
 
-fn on_change(ms: u32) -> ObserveMode {
+pub fn on_change(ms: u32) -> ObserveMode {
     ObserveMode::OnChange {
         min: Micros::new(UNib32(ms * 1000)),
     }

@@ -481,6 +481,44 @@ fn a_flood_is_cut_at_the_outbox() {
     assert_eq!(slot.counters().dropped, 1);
 }
 
+/// An event as long as the slot tells the module passes with the slot's path in front, whatever the two paths are.
+#[test]
+fn the_longest_event_passes() {
+    let deep = [ResourceIndex::new(UNib32(7)); 12];
+    let far = resource_path([0, 70_000, 1]);
+    for api in [&API[..], &deep, &far] {
+        let mut slot = Slot::new();
+        slot.prefix = Some(MountPrefix::new(PathArray::new(), api).expect("it fits"));
+        let len_max = slot.event_len_max();
+        let mut prefix = slot.prefix.take().expect("set above");
+        for below in [&[][..], &resource_path([2]), &resource_path([9, 1, 300])] {
+            let mut is_reached = false;
+            for len in 0..MSG {
+                let data = [7; MSG];
+                let data = TailBytes(&data[..len]);
+                let path = RefVec::Slice { slice: below };
+                let update = EventKind::PropertyUpdate {
+                    path,
+                    t: None,
+                    missed: None,
+                    sample_times: None,
+                    data,
+                };
+                for kind in [EventKind::StreamData { path, data }, update] {
+                    let message = event(0, kind);
+                    if message.len() <= len_max {
+                        let mut buf = [0; MSG];
+                        let passed = prefix.rewrite(&message, &mut buf);
+                        assert!(passed.is_ok(), "{} of {len_max} bytes", message.len());
+                    }
+                    is_reached |= message.len() == len_max;
+                }
+            }
+            assert!(is_reached, "no event of {len_max} bytes");
+        }
+    }
+}
+
 /// A reload takes the old module's requests and streams with it, and names the new model's hash.
 #[test]
 fn a_reload_replaces_the_module() {

@@ -56,6 +56,9 @@ pub const PATH_IDS_MAX: usize = 16;
 pub const IN_FLIGHT_MAX: usize = 8;
 /// Streams opened and trait levels observed under a slot, closed when the module goes.
 pub const CLOSABLE_MAX: usize = 8;
+/// Bytes the slot's path in front of a module's own takes beyond its ids, at most: a longer count of ids, a longer
+/// length around them, and the alignment before and behind.
+const PATH_EXTRA_MAX: usize = 3;
 /// Answers of the slot's own (refusals, requests a gone module left) waiting to be sent.
 const ANSWERS_MAX: usize = 2 * IN_FLIGHT_MAX + 2;
 /// Bytes of a module's crate name, pre-release and build metadata together, kept by the slot for its `presence`.
@@ -144,8 +147,13 @@ impl<S: WireWeaverApiBackend<Medium = ()>> Module for Linked<S> {
 /// ([wire_weaver::EventBuffer::in_band]), sent through a [wire_weaver::EventQueue], the one type a linked server's
 /// dispatcher takes ([Outbox::with_queue]). A message that doesn't fit is dropped and counted
 /// ([ModuleCounters::dropped]).
+///
+/// An event with a path gets the slot's path in front, so the longest one is that much shorter than the slot's `MSG`:
+/// [room](Self::room) and `max_message_len` count with it.
 pub struct Outbox<'b> {
     buf: &'b mut [u8],
+    /// The longest event the slot passes on.
+    len_max: usize,
     written: usize,
     dropped: u32,
 }
@@ -154,19 +162,26 @@ impl<'b> Outbox<'b> {
     fn new(buf: &'b mut [u8]) -> Self {
         Outbox {
             buf,
+            len_max: usize::MAX,
             written: 0,
             dropped: 0,
         }
     }
 
+    /// For a slot that passes on events of `len_max` bytes at most.
+    fn limited_to(mut self, len_max: usize) -> Self {
+        self.len_max = len_max;
+        self
+    }
+
     /// Queue `message`, an encoded `Event`: what a wasm interpreter's host call does with the bytes the module
-    /// hands it.
+    /// hands it. One without a path may be as long as the slot's `MSG`: whether the slot can pass it on shows later.
     ///
     /// # Errors
     ///
     /// [OutboxFull] when it doesn't fit; it is counted as dropped.
     pub fn push(&mut self, message: &[u8]) -> Result<(), OutboxFull> {
-        self.with_queue(|queue| {
+        self.with_limit(usize::MAX, |queue| {
             queue.send_with_blocking(|free| {
                 let to = free
                     .get_mut(..message.len())
@@ -180,17 +195,28 @@ impl<'b> Outbox<'b> {
 
     /// Run `f` with a queue over what is left of the buffer, for a server's dispatcher.
     pub fn with_queue<R>(&mut self, f: impl FnOnce(&mut BlockingEventQueue<'_>) -> R) -> R {
+        self.with_limit(self.max_message_len(), f)
+    }
+
+    /// [with_queue](Self::with_queue) for messages of `len_max` bytes at most.
+    fn with_limit<R>(
+        &mut self,
+        len_max: usize,
+        f: impl FnOnce(&mut BlockingEventQueue<'_>) -> R,
+    ) -> R {
         let free = self.buf.get_mut(self.written..).unwrap_or_default();
-        let buffer = BlockingEventBuffer::in_band_blocking(free);
+        let buffer = BlockingEventBuffer::in_band_blocking(free).max_message_len(len_max);
         let result = f(&mut buffer.queue());
         self.written += buffer.queued_bytes();
-        self.dropped = self.dropped.saturating_add(buffer.dropped());
+        let dropped = buffer.dropped().saturating_add(buffer.refused());
+        self.dropped = self.dropped.saturating_add(dropped);
         result
     }
 
-    /// Bytes a message may have to fit what is left.
+    /// Bytes an event may have to fit what is left, and to be passed on by the slot.
     pub fn room(&mut self) -> usize {
-        self.with_queue(|queue| queue.buffer().room())
+        let len_max = self.len_max;
+        self.with_queue(|queue| queue.buffer().room()).min(len_max)
     }
 }
 
@@ -200,11 +226,18 @@ impl<'b> Outbox<'b> {
 pub struct OutboxFull;
 
 impl BlockingEventOut for Outbox<'_> {
-    fn send_with_blocking<F>(&mut self, ser: F) -> Result<(), wire_weaver::SendError>
+    /// `ser` gets no more bytes than the slot passes on, so a batch it fills them with arrives.
+    fn send_with_blocking<F>(&mut self, mut ser: F) -> Result<(), wire_weaver::SendError>
     where
         F: FnMut(&mut [u8]) -> Result<usize, ShrinkWrapError>,
     {
-        self.with_queue(|queue| queue.send_with_blocking(ser))
+        let len_max = self.len_max;
+        self.with_queue(|queue| {
+            queue.send_with_blocking(|free| {
+                let len = free.len().min(len_max);
+                ser(free.get_mut(..len).unwrap_or_default())
+            })
+        })
     }
 
     fn send_reply_with_blocking<F>(
@@ -215,11 +248,14 @@ impl BlockingEventOut for Outbox<'_> {
     where
         F: FnMut(&mut [u8]) -> Result<usize, ShrinkWrapError>,
     {
-        self.with_queue(|queue| queue.send_reply_with_blocking(route, ser))
+        // no path goes in front of a reply
+        self.with_limit(usize::MAX, |queue| {
+            queue.send_reply_with_blocking(route, ser)
+        })
     }
 
     fn max_message_len(&self) -> usize {
-        wire_weaver::in_band_capacity(self.buf.len())
+        wire_weaver::in_band_capacity(self.buf.len()).min(self.len_max)
     }
 }
 
@@ -769,8 +805,16 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
         MountAnswer::Forwarded
     }
 
+    /// The longest event of the module that fits `MSG` bytes with the slot's path in front of its own.
+    fn event_len_max(&self) -> usize {
+        let ids = self.prefix.as_ref().map_or(&[][..], MountPrefix::path);
+        let nibbles: usize = ids.iter().map(|id| id.get().len_nibbles()).sum();
+        MSG.saturating_sub(nibbles.div_ceil(2) + PATH_EXTRA_MAX)
+    }
+
     /// Call the module with the request at `range` of `request_buf`; its events land after those not sent yet.
     fn call_module(&mut self, range: (usize, usize)) -> Result<(), ModuleError> {
+        let len_max = self.event_len_max();
         let Some(module) = self.module.as_mut() else {
             return Err(ModuleError::Fault);
         };
@@ -779,7 +823,7 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
             .get(range.0..range.0 + range.1)
             .unwrap_or_default();
         let free = self.out_buf.get_mut(self.out_len..).unwrap_or_default();
-        let mut outbox = Outbox::new(free);
+        let mut outbox = Outbox::new(free).limited_to(len_max);
         let base = self.reply_buf.as_ptr() as usize;
         let result = module.process(request, &mut outbox, &mut self.reply_buf);
         let (written, dropped) = (outbox.written, outbox.dropped);
@@ -807,11 +851,12 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
     }
 
     fn poll_module(&mut self) {
+        let len_max = self.event_len_max();
         let Some(module) = self.module.as_mut() else {
             return;
         };
         let free = self.out_buf.get_mut(self.out_len..).unwrap_or_default();
-        let mut outbox = Outbox::new(free);
+        let mut outbox = Outbox::new(free).limited_to(len_max);
         let result = module.poll(&mut outbox);
         let (written, dropped) = (outbox.written, outbox.dropped);
         self.counters.dropped = self.counters.dropped.saturating_add(dropped);

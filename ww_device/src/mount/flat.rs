@@ -290,7 +290,9 @@ impl Introspections {
                 self.remove_first();
                 continue;
             };
-            if event.len() > events.room() || events.push(event).is_err() {
+            // one the slot never passes on goes to it all the same: it answers the request with an error
+            let len = event.len().min(events.max_message_len());
+            if len > events.room() || events.push(event).is_err() {
                 return;
             }
             *sent += len;

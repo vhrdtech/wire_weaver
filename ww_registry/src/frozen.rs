@@ -558,7 +558,8 @@ impl Module for FrozenModule {
         while let Some((_, len)) = self.api.calls.reply(&mut buf) {
             let reply = buf.get(..len).unwrap_or_default();
             // the others wait for the slot's next turn
-            if !reply.is_empty() && (len > events.room() || events.push(reply).is_err()) {
+            let room = len.min(events.max_message_len());
+            if !reply.is_empty() && (room > events.room() || events.push(reply).is_err()) {
                 return Ok(());
             }
             self.api.calls.remove_reply();

@@ -2,8 +2,10 @@
 //!
 //! Each step is bracketed by `mark_start` / `mark_end` for `qemu_icount`: the empty calibration pair, then registering
 //! the items, `freeze` (writes the model twice and hashes it), a read and a write of `setpoint`, a call of
-//! `add_cycles` in three steps (the poll takes it, the loop runs it, the next poll sends its reply), and `introspect` (sends the whole model). Each step prints its stack high-water mark below `main`'s
-//! frame, measured by painting the stack below it.
+//! `add_cycles` in three steps (the poll takes it, the loop runs it, the next poll sends its reply), `introspect` (sends
+//! the whole model), and the live values: a poll while nobody watches, opening the stream, a push of one item, a poll
+//! that sends a batch of 10 `f32`, observing `temperature`, a poll that sends its change and one with nothing to send.
+//! Each step prints its stack high-water mark below `main`'s frame, measured by painting the stack below it.
 //!
 //! Only for `thumbv6m-none-eabi`, whose critical section this crate has; QEMU's Cortex-M3 runs its code.
 #![no_main]
@@ -25,9 +27,12 @@ use registry_sink::Sink;
 use wire_weaver::CallContext;
 use wire_weaver::prelude::*;
 use wire_weaver::shrink_wrap::UVlq32Backfill;
+use wire_weaver::shrink_wrap::ref_box::RefBox;
 use wire_weaver::shrink_wrap::tail_bytes::TailBytes;
+use ww_client_server::observe::{ObserveEntry, ObserveMode, ObserveRequest};
 use ww_client_server::{PathKind, Priority, Request, RequestKind, ResourceIndex, resource_path};
-use ww_registry::{Frozen, Registry, Runner};
+use ww_registry::{Frozen, Instant, Registry, Runner};
+use ww_si::Micros;
 
 /// Bytes of stack painted below `main`'s frame before each measured step: more than any step here takes.
 const PAINT_BYTES: usize = 16 * 1024;
@@ -96,7 +101,7 @@ fn serve(app: &mut Frozen, name: &str, id: u32, kind: RequestKind<'_>) {
         priority: Priority::NORMAL.to_wire(),
         context: Default::default(),
         path_kind: match kind {
-            RequestKind::Introspect => PathKind::absolute(&nothing),
+            RequestKind::Introspect | RequestKind::Observe { .. } => PathKind::absolute(&nothing),
             _ => PathKind::absolute(&path),
         },
         kind,
@@ -127,8 +132,64 @@ fn run(runner: Runner) -> bool {
 
 /// The next poll's, too.
 #[inline(never)]
-fn send_replies(app: &mut Frozen, sink: &mut Sink) -> bool {
-    app.send_replies(|_| true, sink)
+fn poll(app: &mut Frozen, ms: u64, sink: &mut Sink) -> bool {
+    app.poll(Instant::from_millis(ms), |_| true, sink)
+}
+
+/// Poll at `ms` and print what it took.
+#[inline(never)]
+fn polled(app: &mut Frozen, name: &str, ms: u64) {
+    let mut sink = Sink::new();
+    let (has_sent, stack) = measured(|| poll(app, ms, &mut sink));
+    let sent = sink.bytes;
+    let mut stdout = hio::hstdout().expect("semihosting stdout");
+    writeln!(
+        stdout,
+        "{name}: stack {stack} B, sent {has_sent}, events {sent} B"
+    )
+    .expect("semihosting write");
+}
+
+/// The live values: a stream of 10 items in a batch and an observed property.
+#[inline(never)]
+fn live_values(app: &mut Frozen) {
+    let mut stdout = hio::hstdout().expect("semihosting stdout");
+    polled(app, "poll unwatched", 2);
+    serve(
+        app,
+        "open stream",
+        10,
+        RequestKind::StreamOpen {
+            resume: None,
+            max_age: None,
+            raw: false,
+            args: TailBytes(&[]),
+        },
+    );
+    let (is_queued, stack) = measured(|| registry_app::SAMPLES.push(black_box(20.0)));
+    writeln!(stdout, "push: stack {stack} B, queued {is_queued}").expect("semihosting write");
+    for _ in 1..10 {
+        registry_app::SAMPLES.push(21.0);
+    }
+    polled(app, "poll batch", 20);
+    let entries = [ObserveEntry {
+        index: ResourceIndex::new(UNib32(1)),
+        mode: ObserveMode::OnChange {
+            min: Micros::new(UNib32(1_000)),
+        },
+    }];
+    let request = ObserveRequest {
+        entries: RefVec::Slice { slice: &entries },
+        patch: false,
+        budget: None,
+    };
+    let cfg = RefBox::new(&request);
+    serve(app, "observe", 0, RequestKind::Observe { cfg });
+    // the value of the start
+    poll(app, 21, &mut Sink::new());
+    registry_app::TEMPERATURE.set(22.5);
+    polled(app, "poll update", 30);
+    polled(app, "poll watched", 31);
 }
 
 #[entry]
@@ -183,15 +244,9 @@ fn main() -> ! {
     let runner = app.runner();
     let ((), stack) = measured(|| _ = black_box(run(runner)));
     writeln!(stdout, "run: stack {stack} B").expect("semihosting write");
-    let mut sink = Sink::new();
-    let (has_sent, stack) = measured(|| send_replies(&mut app, &mut sink));
-    let sent = sink.bytes;
-    writeln!(
-        stdout,
-        "reply: stack {stack} B, sent {has_sent}, events {sent} B"
-    )
-    .expect("semihosting write");
+    polled(&mut app, "reply", 1);
     serve(&mut app, "introspect", 0, RequestKind::Introspect);
+    live_values(&mut app);
     debug::exit(debug::EXIT_SUCCESS);
     loop {}
 }

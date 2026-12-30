@@ -123,6 +123,7 @@ ww_app *lab_start(uint8_t medium, ww_send send, void *context, uint8_t *error) {
 static uint32_t properties(void) {
     static uint8_t byte;
     static float number;
+    static uint64_t big;
     static char text[WW_TEXT_SIZE_MAX + 1];
     FRESH(app, 8);
     FRESH(unit, 2);
@@ -130,6 +131,9 @@ static uint32_t properties(void) {
     FRESH(huge, 2);
     FRESH(fraction, 2);
     FRESH(no_number, 2);
+    FRESH(last_end, 2);
+    FRESH(above_i64, 2);
+    FRESH(whole_u64, 2);
     FRESH(full_enum, 2);
     FRESH(bad_enum, 8);
     FRESH(same_value, 8);
@@ -158,6 +162,13 @@ static uint32_t properties(void) {
     EXPECT(WW_BAD_RANGE, ww_range_f64(fraction, 0.0, 1.0));
     ww_property_text(no_number, "a", text, 8);
     EXPECT(WW_BAD_RANGE, ww_range_u64(no_number, 0, 1));
+    /* the ends are kept as `int64_t` */
+    ww_property_u64(last_end, "a", &big, NULL);
+    EXPECT(WW_OK, ww_range_u64(last_end, 0, INT64_MAX));
+    ww_property_u64(above_i64, "a", &big, NULL);
+    EXPECT(WW_BAD_RANGE, ww_range_u64(above_i64, 0, (uint64_t)INT64_MAX + 1));
+    ww_property_u64(whole_u64, "a", &big, NULL);
+    EXPECT(WW_BAD_RANGE, ww_range_u64(whole_u64, 0, UINT64_MAX));
 
     EXPECT(WW_TABLE_FULL, ww_property_choice(full_enum, "a", &byte, "Mode", "Off, Heat, Hold"));
     EXPECT(WW_BAD_NAME, ww_property_choice(bad_enum, "a", &byte, "Mode", "Off, heat"));

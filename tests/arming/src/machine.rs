@@ -27,16 +27,20 @@ pub type MachineArms = Arms<PLACES>;
 pub const PLACES: usize = async_impl::PLACES;
 
 // --8<-- [start:hook]
-/// Brings the motor to a stop before its bridge goes off: one wait of 100 ms.
+/// Brings the motor to a stop before its bridge goes off: asks again every 100 ms whether it stands still.
 #[derive(Default)]
 pub struct Brake {
     fails: bool,
+    is_still: bool,
 }
 
 impl Lifecycle for Brake {
     fn on_host_lost(&mut self, _now: Instant) -> Step {
         if self.fails {
             return Step::Failed;
+        }
+        if self.is_still {
+            return Step::Done;
         }
         Step::Again(Millis::new(100))
     }
@@ -372,6 +376,11 @@ impl AsyncMachine {
         let mut buf = [0; 128];
         let sent = self.poll_properties(out, (), now_us, &mut buf).await;
         sent.expect("room for an update");
+    }
+
+    /// The motor stands still whenever its brake looks, else it never does.
+    pub fn stand_still(&mut self) {
+        self.brake.is_still = true;
     }
 
     /// The table, for the server that serves the machine.

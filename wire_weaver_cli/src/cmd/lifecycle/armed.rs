@@ -60,7 +60,7 @@ fn events(level: &DynResource) -> Result<Vec<EventView>> {
             format!("{} = {value}", name_from(level, &safe.property))
         });
         EventView {
-            event: *name,
+            event: name,
             writes: writes.collect(),
             from_api: true,
         }

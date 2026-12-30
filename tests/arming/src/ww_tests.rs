@@ -47,8 +47,10 @@ struct Tested {
 
 impl Tested {
     fn new(bridge: Bridge) -> Self {
+        let mut machine = machine();
+        machine.stand_still();
         Tested {
-            machine: machine(),
+            machine,
             bridge,
             outputs: HashMap::new(),
         }

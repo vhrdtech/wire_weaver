@@ -44,6 +44,11 @@ fn refused_at<T>(result: Result<T, Error>, site: u32) -> String {
             assert_eq!(e.to_remote().err_seq(), site, "{e}");
             format!("{:?}", e.common())
         }
+        // a refusal without a word about why, only its place
+        Err(Error::RemoteError(e)) => {
+            assert_eq!(e.err_seq(), site, "{e:?}");
+            format!("{:?}", e.kind)
+        }
         Err(e) => panic!("{e:?} instead of a refusal"),
         Ok(_) => panic!("not refused"),
     }

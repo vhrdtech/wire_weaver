@@ -308,8 +308,8 @@ The driver implements [`wire_weaver::lifecycle::Lifecycle`], and the device call
 --8<-- "tests/arming/src/machine.rs:hook"
 ```
 
-This driver asks for another call after 100 ms each time and never finishes, so the limit of 800 ms ends its work. The
-device writes the safe values in any case, also when a step fails.
+This driver asks for another call after 100 ms, until the motor stands still. When the motor never does, the limit of
+800 ms ends the wait. The device writes the safe values in any case, also when a step fails.
 
 ### Showing all levels in one place
 

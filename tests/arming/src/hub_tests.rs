@@ -1,11 +1,9 @@
-//! Programs behind a ww hub. The device writes down each call of the trait `Arming` it gets, so no test asks the clock
-//! whether the hub or the time ended an arming.
+//! Programs behind a ww hub. The device writes down each call of the trait `Arming` it gets, and waits [PATIENCE] for a
+//! ping: no time runs out in a test, so no test asks the clock whether the hub or the time ended an arming.
 
-use crate::live::{Client, start_for_hub};
+use crate::live::{Client, PATIENCE, start_for_hub};
 use futures_util::io::{AsyncReadExt, AsyncWriteExt};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 use tests_common::TestDevice;
 use tokio::sync::{broadcast, mpsc};
@@ -35,8 +33,6 @@ struct Bench {
     _device: TestDevice,
     /// The calls of the trait in the motor and the writes to its bridge that reached the device, as they came
     calls: mpsc::UnboundedReceiver<String>,
-    /// The device gets none of them any more, they are only written down
-    deaf: Arc<AtomicBool>,
     dir: PathBuf,
     key: String,
     hub: tokio::task::JoinHandle<Exit>,
@@ -88,15 +84,12 @@ impl Bench {
         let path = format!("arming/hub-{name}");
         let device = start_for_hub(&path);
         let (tx, calls) = mpsc::unbounded_channel();
-        let deaf = Arc::new(AtomicBool::new(false));
-        let is_deaf = deaf.clone();
         device.filter_requests(move |bytes| {
-            let Some(call) = arming_call(bytes) else {
-                return false;
-            };
-            // a test that is over doesn't look any more
-            _ = tx.send(call);
-            is_deaf.load(Ordering::Relaxed)
+            if let Some(call) = arming_call(bytes) {
+                // a test that is over doesn't look any more
+                _ = tx.send(call);
+            }
+            false
         });
         let dir = format!("ww-arming-{}-{name}", std::process::id());
         let dir = std::env::temp_dir().join(dir);
@@ -107,7 +100,6 @@ impl Bench {
         Bench {
             _device: device,
             calls,
-            deaf,
             dir,
             key: format!("inproc:{path}"),
             shutdown: bound.shutdown_handle(),
@@ -154,8 +146,7 @@ impl Bench {
         hub.armed().list(self.key.clone()).call().await.unwrap()
     }
 
-    /// The program pings until one of its pings is on the device. The answer may say that the time ran out on a slow
-    /// PC: what counts is what the hub passed on.
+    /// The program pings until one of its pings is on the device.
     async fn ping(&mut self, armed: &Armed) {
         let mut call = std::pin::pin!(self.call());
         let call = loop {
@@ -293,7 +284,7 @@ async fn a_person_disarms_through_the_hub() {
         (entry.who.as_str(), &entry.path[..]),
         ("bench", &[UNib32(MOTOR)][..])
     );
-    assert_eq!(entry.time.map(|time| time.get().0), Some(500));
+    assert_eq!(entry.time.map(|time| time.get().0), Some(PATIENCE.get()));
     let id = entry.id;
     hub.armed()
         .disarm(bench.key.clone(), id)
@@ -352,12 +343,16 @@ async fn a_stopped_program_hears_why() {
         panic!("{state:?} instead of an end");
     };
     assert_eq!((by.as_str(), end.why), ("bench", heard.why));
-    // on a PC that slept over the time the device was first
-    assert!(
-        matches!(heard.why, Ended::Stopped | Ended::TimeOver),
-        "{heard:?}"
-    );
+    assert_eq!(heard.why, Ended::Stopped);
     drop(armed);
+    // no program gets the level before its safe values are written
+    let is_safe = async {
+        let done = |state| matches!(state, ArmState::Ended { end, .. } if end.done);
+        while !done(program.motor().arming().read_state().read().await.unwrap()) {
+            tokio::task::yield_now().await;
+        }
+    };
+    tokio::time::timeout(HANG, is_safe).await.expect("safe");
     let again = program.motor().arm("bench").send().await.unwrap();
     assert_eq!(
         bench.call_but_pings().await,
@@ -390,8 +385,7 @@ async fn an_unknown_level_is_not_disarmed() {
         let e = format!("{:?}", stopped.expect_err("no such level"));
         assert!(e.contains("UnknownId"), "{e}");
     }
-    // the answer may say that the time ran out on a slow PC
-    _ = armed.disarm(End::Closed).send().await;
+    armed.disarm(End::Closed).send().await.unwrap();
     assert_eq!(bench.call().await, "arm");
     assert_eq!(bench.call().await, "disarm Closed", "no other end");
     bench.stop().await;
@@ -415,8 +409,7 @@ async fn a_viewer_that_leaves_disarms_nothing() {
     tokio::time::timeout(HANG, gone).await.expect("it left");
     // answered by the device's task, which took the leave first
     assert_eq!(bench.armed(&hub).await.len(), 1);
-    // the answer may say that the time ran out on a slow PC: what counts is that the hub sent no end
-    _ = armed.disarm(End::Closed).send().await;
+    armed.disarm(End::Closed).send().await.unwrap();
     assert_eq!(bench.call().await, "arm");
     assert_eq!(bench.call().await, "disarm Closed", "no other end");
     bench.stop().await;
@@ -463,8 +456,6 @@ async fn the_next_hub_disarms_for_a_killed_program() {
     let (program, armed): &'static (Client, Armed) = Box::leak(Box::new(program.await.unwrap()));
     assert_eq!(bench.call().await, "arm");
     let mut events = program.cmd.connection_events();
-    // from here on the device answers no arming call: the time may be over, and no test asks the clock
-    bench.deaf.store(true, Ordering::Relaxed);
     bench.hand_over().await;
     reconnected(&mut events).await;
     let hub = hub(bench.socket()).await;
@@ -502,8 +493,7 @@ async fn a_claim_never_goes_over_an_armed_level() {
         assert!(e.contains("InUse"), "{e}");
         assert!(e.contains("bench"), "it names the program: {e}");
     }
-    // the answer may say that the time ran out on a slow PC
-    _ = armed.disarm(End::Closed).send().await;
+    armed.disarm(End::Closed).send().await.unwrap();
     assert_eq!(bench.call().await, "arm");
     assert_eq!(bench.call().await, "disarm Closed", "no other end");
     claim().call().await.expect("nobody has it armed any more");
@@ -530,8 +520,7 @@ async fn a_claim_stops_the_arm_of_another_program() {
 
     hub.claims().release(claim).call().await.unwrap();
     let armed = program.motor().arm("bench").send().await.unwrap();
-    // the answer may say that the time ran out on a slow PC
-    _ = armed.disarm(End::Closed).send().await;
+    armed.disarm(End::Closed).send().await.unwrap();
     assert_eq!(bench.call().await, "arm", "the last one");
     assert_eq!(bench.call().await, "disarm Closed");
     bench.stop().await;
@@ -583,9 +572,9 @@ async fn the_program_under_ww_arm_writes_a_claimed_level() {
         .expect("motor");
     let guard = wire_weaver_cli::cmd::arm::take(&walked.resource, ww.cmd(), "program", None);
     let guard = guard.await.expect("arm it");
-    // the answer may say that the time ran out on a slow PC: what counts is that no claim is in the way
-    _ = program.motor().write_enabled(true).write().await;
-    _ = guard.end(true).await;
+    let written = program.motor().write_enabled(true).write().await;
+    written.expect("no claim is in the way");
+    guard.end(true).await.expect("disarmed");
     assert_eq!(bench.call().await, "arm");
     assert_eq!(bench.call_but_pings().await, "write");
     assert_eq!(bench.call_but_pings().await, "disarm Closed");

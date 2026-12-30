@@ -888,7 +888,7 @@ impl Device {
                     },
                 };
                 let target = claims_target(&place, multi, bundle.as_deref());
-                let call = Some(&target).filter(|_| access == Access::Call);
+                let call = (access == Access::Call).then_some(&target);
                 match call.and_then(|call| arming::to_claims(arms, call, bundle.as_deref())) {
                     Some(ToClaims::Own) => return Verdict::Go,
                     Some(ToClaims::Arms(level)) => (access, level),

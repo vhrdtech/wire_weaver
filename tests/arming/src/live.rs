@@ -5,9 +5,10 @@ use crate::machine::{AsyncMachine, Machine as _, MachineArms, async_impl};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use tests_common::{ARM_PLACES, Fate, TestDevice, TestProcessEventsAsync};
-use wire_weaver::lifecycle::Levels;
+use wire_weaver::lifecycle::{ArmTable, Levels};
 use wire_weaver::prelude::*;
 use wire_weaver_client::{ClientConfig, Commander, Error, WwClient};
+use ww_client_server::terms::Millis;
 use ww_device::arming::Arms;
 
 /// A program with the generated client of the machine.
@@ -77,11 +78,28 @@ pub fn machine() -> AsyncMachine {
     AsyncMachine::new(arms)
 }
 
-/// Behind a hub, which finds it as `inproc:PATH`.
+/// How long the device of [start_for_hub] waits for a ping: longer than any test runs.
+pub const PATIENCE: Millis<u32> = Millis::new(600_000);
+
+/// A machine at rest that waits [PATIENCE] for a ping of a program that asks for no time.
+fn patient_machine() -> AsyncMachine {
+    let mut levels = AsyncMachine::TABLE.levels.to_vec();
+    for rule in levels.iter_mut().filter_map(|level| level.hold.as_mut()) {
+        (rule.time, rule.time_max) = (PATIENCE, PATIENCE);
+    }
+    let table = ArmTable {
+        levels: levels.leak(),
+        ..*AsyncMachine::TABLE
+    };
+    let arms: &'static MachineArms = Box::leak(Box::new(Arms::new(Box::leak(Box::new(table)))));
+    AsyncMachine::new(arms)
+}
+
+/// Behind a hub, which finds it as `inproc:PATH`. It serves real time, so it is patient.
 pub fn start_for_hub(path: &str) -> TestDevice {
     tests_common::start_device_async(
         path,
-        machine(),
+        patient_machine(),
         arming_api::MACHINE_FULL_GID,
         arming_api::MACHINE_WIRE_VERSION,
         tests_common::api!(async_impl),

@@ -17,7 +17,7 @@ use ww_si::{Micros, Ppb};
 use crate::board::{BUSES, RANK, TIME_RANK, Watchdog};
 use crate::node::{CLOCK, SCHEDULE};
 use crate::stats::{Spread, add};
-use crate::{crash, driver};
+use crate::{crash, driver, load};
 
 /// Two slots of this board that are further apart than this, µs, make a gap. A whole cycle is 10 ms.
 const GAP: u32 = 15_000;
@@ -98,6 +98,8 @@ pub enum What {
     BusOff { bus: usize, times: u32 },
     /// A gap between two slots of this board, µs.
     Gap(u32),
+    /// The server saw that a controller lost received frames this many more times, its RX FIFO was full.
+    RxLost(u32),
     /// The relay gets the pulse that ends a short.
     #[cfg_attr(feature = "b129a", expect(dead_code, reason = "it has no relay"))]
     ShortEnds,
@@ -120,6 +122,7 @@ impl fmt::Display for What {
                 f,
                 "no slot of this board for {gap} us on the buses with timestamps"
             ),
+            What::RxLost(times) => write!(f, "a full RX FIFO lost frames, {times} times"),
             What::ShortEnds => f.write_str("the relay ends the short"),
         }
     }
@@ -173,7 +176,7 @@ pub fn clear() {
 /// Looks each millisecond, and keeps the watchdog from resetting the board.
 #[embassy_executor::task]
 pub async fn run(cans: [&'static McanCan; BUSES], mut watchdog: Watchdog) {
-    let (mut sending, mut gaps) = (None, 0);
+    let (mut sending, mut gaps, mut overflows) = (None, 0, 0);
     let mut ticker = Ticker::every(embassy_time::Duration::from_millis(1));
     loop {
         watchdog.pet();
@@ -193,6 +196,11 @@ pub async fn run(cans: [&'static McanCan; BUSES], mut watchdog: Watchdog) {
         if count != gaps {
             gaps = count;
             tell(What::Gap(GAPS.last.load(Relaxed)));
+        }
+        let lost = load::OVERFLOWS.load(Relaxed);
+        if lost != overflows {
+            tell(What::RxLost(lost.wrapping_sub(overflows)));
+            overflows = lost;
         }
         ticker.next().await;
     }

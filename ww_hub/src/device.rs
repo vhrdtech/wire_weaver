@@ -34,7 +34,7 @@ use crate::claims::{self, Target};
 use crate::envelope::{self, Op, Unsolicited};
 use crate::forwards::{Fetched, ForwardRx};
 use crate::holds::{Acts, Asked, Done, Held, Holds, Listed, NotEnded, Standing};
-use crate::in_slot::Tags;
+use crate::in_slot::{Spot, Tags};
 use crate::tunnel::{Closing, DeviceLinkInfo, TunnelQueue};
 use router::{DIRECT, Routes, direct_tag, direct_tags, wiring};
 use shared::{Level, Stream};
@@ -404,14 +404,8 @@ pub(crate) async fn adopt(
             );
         }
         for request in observed {
-            if let Op::Observe(path, cfg) = envelope::classify(&request) {
-                state.stamp += 1;
-                let stamp = state.stamp;
-                state
-                    .observed
-                    .entry(path)
-                    .or_default()
-                    .apply(tunnel, &cfg, stamp);
+            if let Op::Observe(spot, cfg) = envelope::classify(&request) {
+                state.observes(tunnel, &spot, &cfg);
             }
         }
     })
@@ -489,8 +483,12 @@ enum Purpose {
     Shared,
     /// About a hold: the answer says whether it is open
     Hold(Asked),
-    /// Opens the stream at the path: the first client's, others are answered with its answer
-    StreamOpen(Vec<u32>),
+    /// Opens the stream there: the first client's, others are answered with its answer
+    StreamOpen(Spot),
+    /// Opens the stream there in another API than the one of the stream the hub knows at that path (SRV-129)
+    StreamAlone(Spot),
+    /// Observes a level for all its clients, with its stamp: goes out even when its client left
+    Observe(Spot, u64),
     Introspect,
 }
 
@@ -533,7 +531,9 @@ struct State {
     streams: HashMap<Vec<u32>, Stream>,
     /// Taken through the hub, ended when their program is gone. Shared with [Device]
     holds: Arc<Mutex<Holds>>,
-    observed: HashMap<Vec<u32>, Level>,
+    /// At each path one level per API that clients observe it in: more than one only until the device says which is
+    /// mounted
+    observed: HashMap<Vec<u32>, Vec<Level>>,
     introspect: Introspect,
     /// The device's API decoded from the cached introspection data, once someone needed it (SRV-34), see
     /// [State::api]
@@ -1191,60 +1191,17 @@ impl State {
             None => Purpose::Plain,
         };
         match envelope::classify(&bytes) {
-            Op::StreamOpen(path) => self.stream_open(id, seq, bytes, path),
-            Op::StreamClose(path) => {
-                let forward = match self.streams.get_mut(&path) {
-                    // not opened through the hub's accounting (e.g. by a trait path): as it is
-                    None => true,
-                    Some(stream) => {
-                        stream.subs.retain(|t| *t != id);
-                        let last =
-                            stream.subs.is_empty() && !stream.opening && stream.waiting.is_empty();
-                        if last {
-                            self.streams.remove(&path);
-                        }
-                        last
-                    }
-                };
-                if forward {
-                    self.forward(id, seq, rest, Purpose::Shared)
-                } else {
-                    self.answer_written(id, seq);
-                    Ok(())
-                }
-            }
-            Op::StreamSideband(path) => match self.streams.get(&path) {
+            Op::StreamOpen(spot) => self.stream_open(id, seq, bytes, spot),
+            Op::StreamClose(spot) => self.stream_close(id, seq, rest, &spot),
+            Op::StreamSideband(spot) => match self.streams.get(&spot.path) {
                 // acknowledgements, resends and credit of a shared stream are the first client's
-                Some(stream) if stream.subs.first().is_some_and(|t| *t != id) => {
+                Some(stream) if stream.is_of(&spot.tags) && !stream.is_first(id) => {
                     self.answer_written(id, seq);
                     Ok(())
                 }
                 _ => self.forward(id, seq, rest, Purpose::Plain),
             },
-            Op::Observe(path, cfg) => {
-                self.stamp += 1;
-                let level = self.observed.entry(path.clone()).or_default();
-                level.apply(id, &cfg, self.stamp);
-                let merged = level.merged();
-                if level.entries.is_empty() {
-                    self.observed.remove(&path);
-                }
-                let priority = Request::peek_priority(&bytes).unwrap_or_default();
-                match envelope::request(
-                    &path,
-                    priority,
-                    RequestKindOwned::Observe {
-                        cfg: Box::new(merged),
-                    },
-                ) {
-                    // the device answers what it grants for all of them
-                    Some(req) => {
-                        let rest = envelope::split_seq(&req).map(|(_, r)| r.to_vec());
-                        self.forward(id, seq, &rest.unwrap_or_default(), Purpose::Shared)
-                    }
-                    None => self.forward(id, seq, rest, Purpose::Shared),
-                }
-            }
+            Op::Observe(spot, cfg) => self.observe(id, seq, &bytes, spot, &cfg),
             Op::Introspect => match &mut self.introspect {
                 Introspect::Cached(events) => {
                     if let Some(queue) = self.tunnels.get(&id) {
@@ -1374,7 +1331,7 @@ impl State {
     ) -> Result<(), ()> {
         let tag = match (seq, purpose) {
             // a hold its program ended is ended, also when the program leaves right after
-            (0, Purpose::Shared | Purpose::Hold(Asked::End(_))) => HUB_OWN,
+            (0, Purpose::Shared | Purpose::Observe(..) | Purpose::Hold(Asked::End(_))) => HUB_OWN,
             (0, _) if id == HUB_ITSELF => HUB_OWN,
             (0, _) => ForwardTag::Unanswered(direct_tag(id, 0)),
             (_, Purpose::Plain) => ForwardTag::Answered(direct_tag(id, seq)),
@@ -1421,7 +1378,8 @@ impl State {
         })?;
         let goes = |p: &Pending| {
             let hold = matches!(p.purpose, Purpose::Hold(Asked::Take(..) | Asked::Feed(..)));
-            p.tunnel == id && (hold || matches!(p.purpose, Purpose::StreamOpen(_)))
+            let open = matches!(p.purpose, Purpose::StreamOpen(_) | Purpose::StreamAlone(_));
+            p.tunnel == id && (hold || open)
         };
         let tags = self.pending.iter().filter(|(_, p)| goes(p));
         let tags: Vec<u64> = tags.map(|(tag, _)| *tag).collect();
@@ -1456,29 +1414,35 @@ impl State {
             stream.waiting.retain(|(t, _)| *t != id);
             let last = stream.subs.is_empty() && !stream.opening && stream.waiting.is_empty();
             if last {
-                close.push(path.clone());
+                close.push(Spot {
+                    path: path.clone(),
+                    tags: stream.tags.clone().unwrap_or_default(),
+                });
             }
             !last
         });
-        for path in close {
-            self.close_stream(&path);
+        for spot in close {
+            self.close_stream(&spot);
         }
         let mut changed = vec![];
-        self.observed.retain(|path, level| {
-            if level.remove(id) {
-                changed.push((path.clone(), level.merged()));
-            }
-            !level.entries.is_empty()
+        self.observed.retain(|path, levels| {
+            levels.retain_mut(|level| {
+                if level.remove(id) {
+                    let spot = Spot {
+                        path: path.clone(),
+                        tags: level.tags.clone(),
+                    };
+                    changed.push((spot, level.merged()));
+                }
+                !level.entries.is_empty()
+            });
+            !levels.is_empty()
         });
-        for (path, merged) in changed {
-            if let Some(req) = envelope::request(
-                &path,
-                Priority::NORMAL,
-                RequestKindOwned::Observe {
-                    cfg: Box::new(merged),
-                },
-            ) {
-                self.send_own(req)?;
+        for (spot, merged) in changed {
+            let cfg = Box::new(merged);
+            let observe = spot.request(Priority::NORMAL, RequestKindOwned::Observe { cfg });
+            if let Some(observe) = observe {
+                self.send_own(observe)?;
             }
         }
         if let Introspect::Fetching {
@@ -1513,13 +1477,16 @@ impl State {
                 );
                 // the client times out on its own; what waited on it is tried again
                 match pending.purpose {
-                    Purpose::Plain | Purpose::Shared => {}
+                    Purpose::Plain
+                    | Purpose::Shared
+                    | Purpose::StreamAlone(_)
+                    | Purpose::Observe(..) => {}
                     Purpose::Hold(asked) => {
                         let here = self.tunnels.contains_key(&pending.tunnel);
                         let more = self.holds.locked().unanswered(asked, here);
                         self.ask_more(more);
                     }
-                    Purpose::StreamOpen(path) => self.opened(pending.tunnel, path, None),
+                    Purpose::StreamOpen(spot) => self.opened(pending.tunnel, spot, None),
                     Purpose::Introspect => self.introspected(None),
                 }
             }
@@ -1579,10 +1546,17 @@ impl State {
                 let here = self.tunnels.contains_key(&tunnel);
                 self.hold_answered(asked, &event, here);
             }
-            Purpose::StreamOpen(path) => {
+            Purpose::StreamOpen(spot) => {
                 let opened = envelope::is_ok(&event).then(|| rest.to_vec());
-                self.opened(tunnel, path, opened);
+                self.opened(tunnel, spot, opened);
             }
+            Purpose::StreamAlone(spot) => {
+                // refused: the stream the hub knows goes on
+                if envelope::is_ok(&event) {
+                    self.opened_alone(tunnel, spot, rest.to_vec());
+                }
+            }
+            Purpose::Observe(spot, stamp) => self.observe_answered(&spot, stamp, &event),
             Purpose::Introspect => self.introspected(Some(())),
         }
         Ok(())
@@ -1688,10 +1662,7 @@ impl State {
                 };
                 (subs, false)
             }
-            Unsolicited::PropertyUpdate(path) => (
-                self.observed.get(&path).map(|l| l.tunnels().collect()),
-                true,
-            ),
+            Unsolicited::PropertyUpdate(path) => (self.observers(&path), true),
             Unsolicited::Other => (None, false),
         };
         let send = |queue: &TunnelQueue, bytes: Vec<u8>| match data {

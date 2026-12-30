@@ -11,6 +11,8 @@ use ww_client_server::{
     RequestKindOwned, RequestOwned, StreamSideband,
 };
 
+use crate::in_slot::{Spot, Tags};
+
 /// The seq at the start of a request or an event, and how many bytes it takes.
 pub(crate) fn split_seq(bytes: &[u8]) -> Option<(u32, &[u8])> {
     let mut rd = BufReader::new(bytes);
@@ -42,13 +44,13 @@ pub(crate) fn with_placeholder(rest: &[u8]) -> Vec<u8> {
 #[derive(Debug)]
 pub(crate) enum Op {
     /// Opens a stream (any delivery) at the path
-    StreamOpen(Vec<u32>),
+    StreamOpen(Spot),
     /// Closes the stream at the path
-    StreamClose(Vec<u32>),
+    StreamClose(Spot),
     /// Another sideband of the stream at the path (`Ack`, `Resend`, `Query`, user sidebands)
-    StreamSideband(Vec<u32>),
+    StreamSideband(Spot),
     /// Observes properties of the trait level at the path
-    Observe(Vec<u32>, ObserveRequestOwned),
+    Observe(Spot, ObserveRequestOwned),
     /// The device's own API, at its root
     Introspect,
     /// The API mounted in a slot, which another one can replace: always asked for anew
@@ -57,12 +59,16 @@ pub(crate) enum Op {
     Other,
 }
 
-/// Reads the path and kind of a request; absolute paths only, the events the hub fans out carry those.
+/// Reads the path and kind of a request, inside its tags for mount slots; absolute paths only, the events the hub fans
+/// out carry those.
 pub(crate) fn classify(request: &[u8]) -> Op {
     let Ok(req) = Request::from_ww_bytes(request) else {
         return Op::Other;
     };
-    if matches!(req.kind, RequestKind::Introspect) {
+    let Ok(kind) = req.kind.innermost() else {
+        return Op::Other;
+    };
+    if matches!(kind, RequestKind::Introspect) {
         return match &req.path_kind {
             PathKind::Absolute { path } if path.is_empty() => Op::Introspect,
             _ => Op::IntrospectSlot,
@@ -78,14 +84,16 @@ pub(crate) fn classify(request: &[u8]) -> Op {
     else {
         return Op::Other;
     };
-    match &req.kind {
-        RequestKind::StreamOpen { .. } => Op::StreamOpen(path),
+    let tags = Tags::of(&req.kind);
+    let spot = Spot { path, tags };
+    match &kind {
+        RequestKind::StreamOpen { .. } => Op::StreamOpen(spot),
         RequestKind::StreamSideband {
             sideband: StreamSideband::Close,
-        } => Op::StreamClose(path),
-        RequestKind::StreamSideband { .. } => Op::StreamSideband(path),
+        } => Op::StreamClose(spot),
+        RequestKind::StreamSideband { .. } => Op::StreamSideband(spot),
         RequestKind::Observe { cfg } => match cfg.read().and_then(|cfg| cfg.make_owned()) {
-            Ok(cfg) => Op::Observe(path, cfg),
+            Ok(cfg) => Op::Observe(spot, cfg),
             Err(_) => Op::Other,
         },
         _ => Op::Other,
@@ -197,6 +205,7 @@ pub(crate) fn is_mount_changed(event: &[u8]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::in_slot::tests::{tagged, tags};
     use wire_weaver::shrink_wrap::{RefVec, SerializeShrinkWrapOwned};
 
     #[test]
@@ -265,7 +274,12 @@ mod tests {
             },
         )
         .unwrap();
-        assert!(matches!(classify(&close), Op::StreamClose(p) if p == [3, 1]));
+        assert!(matches!(classify(&close), Op::StreamClose(s) if s.path == [3, 1]));
+        let slot = tags(&[1, 2]);
+        let close = tagged(&close, &slot);
+        assert!(matches!(classify(&close), Op::StreamClose(s) if s.tags == slot));
+        let in_inner_slot = tagged(&in_slot, &slot);
+        assert!(matches!(classify(&in_inner_slot), Op::IntrospectSlot));
         assert!(matches!(classify(&[0xFF, 0xFF]), Op::Other));
 
         let event = Event {

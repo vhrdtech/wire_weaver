@@ -1,12 +1,15 @@
 //! Requests into a mount slot (SRV-129): what the hub shares between its clients, and what it sends itself.
 
-use wire_weaver::shrink_wrap::tail_bytes::TailBytes;
-use wire_weaver::shrink_wrap::{DeserializeShrinkWrap, RefVec, SerializeShrinkWrap, UVlq32};
+use wire_weaver::shrink_wrap::tail_bytes::{TailBytes, TailBytesOwned};
+use wire_weaver::shrink_wrap::{RefVec, SerializeShrinkWrap, UNib32, UVlq32};
 use wire_weaver_client::internal::ForwardSink;
-use ww_client_server::{Error, Event, EventKind, StreamSideband, resource_path};
+use ww_client_server::observe::{ObserveEntry, ObserveMode, ObserveRequestOwned};
+use ww_client_server::ww_si::Micros;
+use ww_client_server::{Error, Event, EventKind, ResourceIndex, StreamSideband, resource_path};
 
 use super::bounds_tests::two_clients;
 use super::*;
+use crate::in_slot::tests::{changed, tagged, tags};
 
 /// The `api` of a mount slot.
 const API: [u32; 2] = [8, 1];
@@ -100,4 +103,243 @@ fn the_api_in_a_slot_is_asked_for_each_time() {
     // an empty slot: without a seq the client is told nothing, as by the device
     reply(0, event(5, Err(Error::not_supported(1))), true);
     assert!(queues[0].is_empty());
+}
+
+/// A stream open at [API], built for `api`.
+fn open(seq: u32, api: u8) -> Vec<u8> {
+    let kind = RequestKindOwned::StreamOpen {
+        resume: None,
+        max_age: None,
+        raw: false,
+        args: TailBytesOwned(vec![]),
+    };
+    tagged(&request(seq, &API, kind), &tags(&[api]))
+}
+
+fn close_of(seq: u32, api: u8) -> Vec<u8> {
+    let sideband = StreamSideband::Close;
+    let kind = RequestKindOwned::StreamSideband { sideband };
+    tagged(&request(seq, &API, kind), &tags(&[api]))
+}
+
+/// Observes the property `index` of the level at [API], built for `api`.
+fn observe(seq: u32, api: u8, index: u32) -> Vec<u8> {
+    let min = Micros::new(UNib32(0));
+    let entry = ObserveEntry {
+        index: ResourceIndex::new(UNib32(index)),
+        mode: ObserveMode::OnChange { min },
+    };
+    let cfg = Box::new(ObserveRequestOwned {
+        entries: vec![entry],
+        patch: false,
+        budget: None,
+    });
+    let kind = RequestKindOwned::Observe { cfg };
+    tagged(&request(seq, &API, kind), &tags(&[api]))
+}
+
+/// A property update of the level at [API].
+fn update(bytes: &[u8]) -> Vec<u8> {
+    let path = resource_path(API);
+    let kind = EventKind::PropertyUpdate {
+        path: RefVec::Slice { slice: &path },
+        t: None,
+        missed: None,
+        sample_times: None,
+        data: TailBytes(bytes),
+    };
+    event(0, Ok(kind))
+}
+
+/// The only request to the device since the last call.
+#[track_caller]
+fn asked(state: &mut State) -> Command {
+    let mut commands = sent(state);
+    assert_eq!(commands.len(), 1);
+    commands.remove(0)
+}
+
+/// The device answers `command`.
+fn answers(state: &mut State, command: &Command, event: Vec<u8>) {
+    let tag = answered_tag(command);
+    let last = true;
+    let reply = Forwarded::Reply { tag, event, last };
+    state.on_forwarded(reply).unwrap();
+}
+
+/// Client `id` sends `request`, and the device answers it with `event`.
+#[track_caller]
+fn asks(state: &mut State, id: u32, request: Vec<u8>, event: Vec<u8>) {
+    state.request(id, request).unwrap();
+    let command = asked(state);
+    answers(state, &command, event);
+}
+
+/// Which of the two clients got something since the last call.
+fn heard(queues: &[Arc<TunnelQueue>; 2]) -> [bool; 2] {
+    [&queues[0], &queues[1]].map(|queue| !got(queue).is_empty())
+}
+
+/// Who gets an event of the device.
+fn gets(state: &mut State, queues: &[Arc<TunnelQueue>; 2], event: Vec<u8>) -> [bool; 2] {
+    heard(queues);
+    state.on_forwarded(Forwarded::Event(event)).unwrap();
+    heard(queues)
+}
+
+/// The observe in `command`: the properties, and the tags are the ones of `api`.
+#[track_caller]
+fn observed(command: &Command, api: u8) -> Vec<u32> {
+    let Op::Observe(spot, cfg) = envelope::classify(forwarded(command).0) else {
+        panic!("no observe");
+    };
+    assert_eq!((spot.path, spot.tags), (API.to_vec(), tags(&[api])));
+    let indices = cfg.entries.iter().map(|entry| entry.index.get().0);
+    indices.collect()
+}
+
+#[track_caller]
+fn assert_closes(command: &Command, api: u8) {
+    let Op::StreamClose(spot) = envelope::classify(forwarded(command).0) else {
+        panic!("no close");
+    };
+    assert_eq!((spot.path, spot.tags), (API.to_vec(), tags(&[api])));
+}
+
+/// Programs of the same API share a stream in a slot, and the hub closes it there.
+#[test]
+fn a_stream_in_a_slot_is_shared_by_programs_of_one_api() {
+    let (mut state, queues) = two_clients();
+    asks(&mut state, 1, open(1, 1), envelope::written(1));
+    state.request(2, open(1, 1)).unwrap();
+    assert!(sent(&mut state).is_empty(), "answered by the hub");
+    assert_eq!(heard(&queues), [true, true]);
+    assert_eq!(gets(&mut state, &queues, data(0, &[1])), [true, true]);
+    state.request(1, close_of(2, 1)).unwrap();
+    assert!(sent(&mut state).is_empty(), "the other one reads it");
+    state.leave(2).unwrap();
+    let close = asked(&mut state);
+    assert_closes(&close, 1);
+    assert_eq!(forwarded(&close).1, HUB_OWN);
+}
+
+/// Another module was mounted, and the hub didn't hear of it: the program of the new one gets its stream, the old one
+/// is refused.
+#[test]
+fn a_stream_goes_to_the_program_of_the_mounted_api() {
+    let (mut state, queues) = two_clients();
+    asks(&mut state, 1, open(1, 1), envelope::written(1));
+    asks(&mut state, 2, open(1, 2), envelope::written(1));
+    assert_eq!(gets(&mut state, &queues, data(0, &[1])), [false, true]);
+    asks(&mut state, 1, open(2, 1), changed(2));
+    assert_eq!(got(&queues[0]), [changed(2)]);
+    assert_eq!(gets(&mut state, &queues, data(0, &[2])), [false, true]);
+    // the old one's close is not the new one's
+    asks(&mut state, 1, close_of(3, 1), changed(3));
+    assert_eq!(gets(&mut state, &queues, data(0, &[3])), [false, true]);
+    state.leave(2).unwrap();
+    assert_closes(&asked(&mut state), 2);
+}
+
+/// The program of a module that is gone, or not there yet, takes nothing from the others.
+#[test]
+fn a_refused_stream_leaves_the_shared_one_alone() {
+    let (mut state, queues) = two_clients();
+    asks(&mut state, 1, open(1, 1), envelope::written(1));
+    asks(&mut state, 2, open(1, 2), changed(1));
+    assert_eq!(gets(&mut state, &queues, data(0, &[1])), [true, false]);
+    state.leave(2).unwrap();
+    assert!(sent(&mut state).is_empty());
+    state.leave(1).unwrap();
+    assert_closes(&asked(&mut state), 1);
+}
+
+/// Both opens are on their way, and the device answers the one of the mounted API last or first.
+#[test]
+fn streams_of_two_apis_opened_at_once_go_to_the_right_one() {
+    for is_old_first in [true, false] {
+        let (mut state, queues) = two_clients();
+        state.request(1, open(1, 1)).unwrap();
+        let old = asked(&mut state);
+        state.request(2, open(1, 2)).unwrap();
+        let new = asked(&mut state);
+        if is_old_first {
+            answers(&mut state, &old, changed(1));
+            answers(&mut state, &new, envelope::written(1));
+        } else {
+            answers(&mut state, &new, envelope::written(1));
+            answers(&mut state, &old, changed(1));
+        }
+        assert_eq!(gets(&mut state, &queues, data(0, &[1])), [false, true]);
+        state.leave(1).unwrap();
+        assert!(sent(&mut state).is_empty());
+        state.leave(2).unwrap();
+        assert_closes(&asked(&mut state), 2);
+    }
+}
+
+/// Its client left before the answer: nobody would close the stream later.
+#[test]
+fn a_stream_of_the_mounted_api_that_opens_for_nobody_is_closed() {
+    let (mut state, _queues) = two_clients();
+    asks(&mut state, 1, open(1, 1), envelope::written(1));
+    state.request(2, open(1, 2)).unwrap();
+    let new = asked(&mut state);
+    state.leave(2).unwrap();
+    assert!(sent(&mut state).is_empty(), "not known yet");
+    answers(&mut state, &new, envelope::written(1));
+    assert_closes(&asked(&mut state), 2);
+    assert!(state.streams.is_empty(), "the old one is over too");
+}
+
+/// Programs of one API observe a level together, and the hub's own observes are for the slot too.
+#[test]
+fn a_level_in_a_slot_is_observed_for_programs_of_one_api() {
+    let (mut state, queues) = two_clients();
+    asks(&mut state, 1, observe(1, 1, 0), envelope::written(1));
+    state.request(2, observe(1, 1, 3)).unwrap();
+    let both = asked(&mut state);
+    assert_eq!(observed(&both, 1), [0, 3]);
+    answers(&mut state, &both, envelope::written(1));
+    assert_eq!(gets(&mut state, &queues, update(&[1])), [true, true]);
+    state.leave(1).unwrap();
+    let rest = asked(&mut state);
+    assert_eq!(observed(&rest, 1), [3]);
+    assert_eq!(forwarded(&rest).1, HUB_OWN);
+}
+
+/// What programs of another API observe is not mixed in, and only those of the mounted one get the values.
+#[test]
+fn a_level_is_observed_for_the_programs_of_the_mounted_api() {
+    let (mut state, queues) = two_clients();
+    asks(&mut state, 1, observe(1, 1, 0), envelope::written(1));
+    state.request(2, observe(1, 2, 3)).unwrap();
+    let new = asked(&mut state);
+    assert_eq!(observed(&new, 2), [3]);
+    answers(&mut state, &new, envelope::written(1));
+    assert_eq!(gets(&mut state, &queues, update(&[1])), [false, true]);
+
+    // refused, also where the program doesn't ask for an answer
+    for seq in [2, 0] {
+        asks(&mut state, 1, observe(seq, 1, 0), changed(1));
+        assert_eq!(heard(&queues), [seq != 0, false]);
+        assert_eq!(gets(&mut state, &queues, update(&[2])), [false, true]);
+    }
+    state.leave(1).unwrap();
+    assert!(sent(&mut state).is_empty());
+    state.leave(2).unwrap();
+    assert!(observed(&asked(&mut state), 2).is_empty());
+}
+
+/// The answer to an older observe says nothing about the ones after it: the module can have come between them.
+#[test]
+fn a_late_answer_ends_no_newer_observe() {
+    let (mut state, queues) = two_clients();
+    state.request(1, observe(1, 1, 0)).unwrap();
+    let old = asked(&mut state);
+    state.request(2, observe(1, 2, 3)).unwrap();
+    let new = asked(&mut state);
+    answers(&mut state, &old, envelope::written(1));
+    answers(&mut state, &new, envelope::written(1));
+    assert_eq!(gets(&mut state, &queues, update(&[1])), [false, true]);
 }

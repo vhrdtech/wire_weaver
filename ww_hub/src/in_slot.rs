@@ -52,6 +52,10 @@ impl Tags {
         inside_out.fold(kind, |kind, tag| kind.in_mount(*tag))
     }
 
+    pub(crate) fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
     /// Whether both can hold at once: the same APIs in every slot that is on the way of both.
     pub(crate) fn agrees(&self, other: &Tags) -> bool {
         self.0.iter().zip(&other.0).all(|(one, two)| one == two)

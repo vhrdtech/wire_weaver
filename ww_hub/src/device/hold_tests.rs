@@ -172,7 +172,7 @@ fn a_stream_that_opens_for_nobody_is_closed() {
         assert_eq!(out.len(), usize::from(is_open));
         if let Some(close) = out.first() {
             let (bytes, tag) = forwarded(close);
-            assert!(matches!(envelope::classify(bytes), Op::StreamClose(p) if p == [PROPERTY]));
+            assert!(matches!(envelope::classify(bytes), Op::StreamClose(s) if s.path == [PROPERTY]));
             assert_eq!(tag, HUB_OWN);
         }
     }

@@ -143,6 +143,23 @@ impl From<MountAnswer<'static>> for Forwarding {
     }
 }
 
+/// A request the module didn't answer yet.
+#[derive(Debug, Clone, Copy)]
+struct InFlight {
+    seq: u32,
+    route: Route,
+    /// It writes a property, which may be a staged one.
+    is_write: bool,
+}
+
+impl InFlight {
+    const EMPTY: InFlight = InFlight {
+        seq: 0,
+        route: Route::EVENT,
+        is_write: false,
+    };
+}
+
 /// What a client left open under a slot, by its front path.
 struct Closable {
     path: PathArray<PATH_IDS_MAX>,
@@ -182,7 +199,7 @@ pub struct ModuleSlot<M, const MSG: usize, const OUT: usize> {
     hash: [u8; SIGNATURE_LEN],
     /// The loads so far, for the presence: a client sees by it that a module with the same API is a new one.
     loads: LoadCount,
-    /// A write reached the module since its load: only then can a commit have something to apply.
+    /// The module took a write since its load: only then can a commit have something to apply.
     is_written: bool,
     /// The loaded module's API, read from its model at load: the model is never decoded again.
     identity: Identity,
@@ -190,7 +207,7 @@ pub struct ModuleSlot<M, const MSG: usize, const OUT: usize> {
     traits: TraitTable,
     /// The front's path of the slot's `api`, from the requests under it.
     prefix: Option<MountPrefix<PathArray<PATH_IDS_MAX>>>,
-    in_flight: [(u32, Route); IN_FLIGHT_MAX],
+    in_flight: [InFlight; IN_FLIGHT_MAX],
     in_flight_len: usize,
     /// The streams open and the trait levels observed under the slot.
     closable: [Closable; CLOSABLE_MAX],
@@ -277,9 +294,9 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
             addr_of_mut!((*at).identity).write(Identity::EMPTY);
             addr_of_mut!((*at).traits).write(TraitTable::EMPTY);
             addr_of_mut!((*at).prefix).write(None);
-            let in_flight = addr_of_mut!((*at).in_flight).cast::<(u32, Route)>();
+            let in_flight = addr_of_mut!((*at).in_flight).cast::<InFlight>();
             for i in 0..IN_FLIGHT_MAX {
-                in_flight.add(i).write((0, Route::EVENT));
+                in_flight.add(i).write(InFlight::EMPTY);
             }
             addr_of_mut!((*at).in_flight_len).write(0);
             let closable = addr_of_mut!((*at).closable).cast::<Closable>();
@@ -328,7 +345,7 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
             identity: Identity::EMPTY,
             traits: TraitTable::EMPTY,
             prefix: None,
-            in_flight: [(0, Route::EVENT); IN_FLIGHT_MAX],
+            in_flight: [InFlight::EMPTY; IN_FLIGHT_MAX],
             in_flight_len: 0,
             closable: [const { Closable::EMPTY }; CLOSABLE_MAX],
             closable_len: 0,
@@ -402,7 +419,7 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
         let module = self.module.take()?;
         self.changed = true;
         for i in 0..self.in_flight_len {
-            let (seq, route) = self.in_flight[i];
+            let InFlight { seq, route, .. } = self.in_flight[i];
             self.answer_refused(seq, route, Refusal::Gone);
         }
         self.in_flight_len = 0;
@@ -682,7 +699,7 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
         let kind = inside.innermost().ok();
         // what was staged before the load is gone with the module before, so the commit would apply nothing. The load
         // it names doesn't tell: the count starts again with the device
-        let is_lost_commit = matches!(kind, Some(RequestKind::Commit)) && !self.is_written;
+        let is_lost_commit = matches!(kind, Some(RequestKind::Commit)) && !self.may_have_staged();
         let is_other_load = in_load
             .as_ref()
             .is_some_and(|(load, _)| *load != self.loads);
@@ -724,17 +741,24 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
             self.refuse(seq, route, Refusal::TooLong);
             return MountAnswer::Forwarded;
         };
-        if seq != 0 {
-            self.in_flight[self.in_flight_len] = (seq, route);
+        let is_write = kind.as_ref().is_some_and(is_write);
+        if seq == 0 {
+            // nothing tells whether the module takes it
+            self.is_written |= is_write;
+        } else {
+            self.in_flight[self.in_flight_len] = InFlight {
+                seq,
+                route,
+                is_write,
+            };
             self.in_flight_len += 1;
         }
         if let Some(opens) = opens {
             self.track(request.request, request.path, opens);
         }
-        self.is_written |= matches!(kind, Some(RequestKind::Write { .. }));
         self.reply_seq = seq;
         if let Err(ModuleError::ReplyTooLong) = self.call_module(range)
-            && self.take_in_flight(seq).is_some()
+            && self.take_in_flight(seq, false).is_some()
         {
             self.refuse(seq, route, Refusal::TooLong);
         }
@@ -873,15 +897,18 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
             .position(|c| seq != 0 && c.opening == seq)
     }
 
-    /// Take the request `seq`, which gets its answer now.
-    fn take_in_flight(&mut self, seq: u32) -> Option<Route> {
+    /// Take the request `seq`, which gets its answer now, an error of the module's or not.
+    fn take_in_flight(&mut self, seq: u32, is_error: bool) -> Option<Route> {
         if let Some(at) = self.opening(seq) {
             self.closable[at].opening = 0;
         }
         let i = self.in_flight[..self.in_flight_len]
             .iter()
-            .position(|(s, _)| *s == seq)?;
-        let route = self.in_flight[i].1;
+            .position(|request| request.seq == seq)?;
+        let InFlight {
+            route, is_write, ..
+        } = self.in_flight[i];
+        self.is_written |= is_write && !is_error;
         self.in_flight.swap(i, self.in_flight_len - 1);
         self.in_flight_len -= 1;
         Some(route)
@@ -890,8 +917,14 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
     fn in_flight_route(&self, seq: u32) -> Option<Route> {
         self.in_flight[..self.in_flight_len]
             .iter()
-            .find(|(s, _)| *s == seq)
-            .map(|(_, p)| *p)
+            .find(|request| request.seq == seq)
+            .map(|request| request.route)
+    }
+
+    /// Whether a commit can have something to apply: the module took a write since its load, or didn't answer one yet.
+    fn may_have_staged(&self) -> bool {
+        let mut in_flight = self.in_flight[..self.in_flight_len].iter();
+        self.is_written || in_flight.any(|request| request.is_write)
     }
 
     fn refuse(&mut self, seq: u32, route: Route, refusal: Refusal) {
@@ -1061,7 +1094,7 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
             self.counters.malformed = self.counters.malformed.saturating_add(1);
             // a request whose answer can't pass is answered here, so the client doesn't wait for it
             if let Some(seq) = peeked.filter(|seq| *seq != 0)
-                && let Some(route) = self.take_in_flight(seq)
+                && let Some(route) = self.take_in_flight(seq, is_error)
             {
                 self.answer_refused(seq, route, Refusal::TooLong);
             }
@@ -1087,7 +1120,7 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
                 if is_error && let Some(at) = self.opening(seq) {
                     self.untrack(at);
                 }
-                self.take_in_flight(seq).map(|route| Answering {
+                self.take_in_flight(seq, is_error).map(|route| Answering {
                     route,
                     seq,
                     ends: true,
@@ -1128,6 +1161,11 @@ fn opens(kind: &RequestKind<'_>) -> Option<bool> {
         ),
         _ => None,
     }
+}
+
+/// Whether a request writes a property.
+fn is_write(kind: &RequestKind<'_>) -> bool {
+    matches!(kind, RequestKind::Write { .. })
 }
 
 /// Whether `event` is an error, by the flag after its seq.

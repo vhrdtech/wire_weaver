@@ -507,6 +507,28 @@ fn deferred_replies_come_from_poll() {
     assert_eq!(slot.counters().stray, 1);
 }
 
+/// A commit goes on while a write before it has no answer yet: the module may have staged it. Once the write is refused,
+/// nothing is staged.
+#[test]
+fn a_write_without_an_answer_may_be_committed() {
+    let write = || RequestKind::Write {
+        data: TailBytes(&[1]),
+    };
+    let mut slot = loaded(Behave::Defer);
+    let mut out = Collect::default();
+    send(&mut slot, &mut out, 1, &[0], write());
+    let answer = send(&mut slot, &mut out, 2, &[], RequestKind::Commit);
+    assert_eq!(answer, Answer::Forwarded);
+    slot.module().unwrap().later = vec![refusal(1), value(2, &[])];
+    slot.poll_blocking(&mut out);
+    assert!(!slot.may_have_staged());
+
+    send(&mut slot, &mut out, 3, &[0], write());
+    slot.poll_blocking(&mut out);
+    assert!(slot.may_have_staged());
+    assert_eq!(slot.counters().stale, 0);
+}
+
 /// The module hears of its events that the parent refused, once and at its next turn; a refused answer is the slot's
 /// matter.
 #[test]

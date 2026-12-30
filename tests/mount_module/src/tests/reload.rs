@@ -434,6 +434,40 @@ async fn a_commit_runs_only_in_the_load_it_names() {
     assert_eq!(device.stale(), 4);
 }
 
+/// A write the module refuses leaves nothing to commit after a reload.
+#[tokio::test]
+async fn a_refused_write_is_nothing_to_commit() {
+    let mut device = Direct::new();
+    let (module, requests) = supply("limit", cell(1));
+    let api = tag_of(&module);
+    device.load(module);
+    // no value at all
+    let empty = RequestKindOwned::Write {
+        data: TailBytesOwned(vec![]),
+    };
+    let answer = device.api(&[LEVEL], empty.in_mount(api)).await;
+    assert!(
+        matches!(answer, Some(Err(_))) && !is_changed(&answer),
+        "{answer:?}"
+    );
+    assert_eq!(requests.load(Ordering::SeqCst), 1);
+    for commit in [
+        RequestKindOwned::Commit,
+        RequestKindOwned::Commit.in_load(LoadCount(1)),
+    ] {
+        let answer = device.api(&[], commit.in_mount(api)).await;
+        assert!(is_changed(&answer), "{answer:?}");
+    }
+    assert_eq!(requests.load(Ordering::SeqCst), 1);
+
+    device.api(&[LEVEL], write(5).in_mount(api)).await;
+    let answer = device
+        .api(&[], RequestKindOwned::Commit.in_mount(api))
+        .await;
+    assert!(!is_changed(&answer), "{answer:?}");
+    assert_eq!(requests.load(Ordering::SeqCst), 3);
+}
+
 /// The count starts again with the device: a commit from before a restart can name the load of now, and what it is for
 /// is gone all the same.
 #[tokio::test]
@@ -468,10 +502,9 @@ async fn a_commit_names_the_load_of_each_slot() {
     let (outer, inner) = (tag_of(&module), tag_of(&hub_module().0));
     device.load(module);
     let load = LoadCount(device.loads());
-    // the outer module has to have been written to
-    device
-        .api(&[HUB, API, 0], write(1).in_mount(inner).in_mount(outer))
-        .await;
+    // the outer module has to have been written to, and nobody hears whether it took the write
+    let write = write(1).in_mount(inner).in_mount(outer);
+    device.ask(0, &[HUB, API, HUB, API, LEVEL], write).await;
     assert_eq!(requests.load(Ordering::SeqCst), 1);
     let commit = |load: LoadCount| {
         let inside = RequestKindOwned::Commit

@@ -103,9 +103,13 @@ fn mount_reload() {
         seen.changed += one.changed;
         seen.lost_commits += one.lost_commits;
         seen.same_api += one.same_api;
+        seen.served_inside += one.served_inside;
+        seen.damaged += one.damaged;
     }
     assert!(seen.served > 0, "{seen:?}");
     assert!(seen.changed > 0, "{seen:?}");
     assert!(seen.lost_commits > 0, "{seen:?}");
     assert!(seen.same_api > 0, "{seen:?}");
+    assert!(seen.served_inside > 0, "{seen:?}");
+    assert!(seen.damaged > 0, "{seen:?}");
 }

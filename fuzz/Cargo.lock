@@ -402,14 +402,17 @@ version = "0.0.0"
 dependencies = [
  "arbitrary",
  "libfuzzer-sys",
+ "mounts_api",
  "wire_weaver",
  "ww_chorus",
  "ww_client_core",
  "ww_client_server",
  "ww_device",
  "ww_framer",
+ "ww_keyed",
  "ww_link",
  "ww_self",
+ "ww_si",
  "ww_stream",
  "ww_version",
 ]
@@ -542,6 +545,14 @@ name = "memchr"
 version = "2.8.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98"
+
+[[package]]
+name = "mounts_api"
+version = "0.1.0"
+dependencies = [
+ "ww_api",
+ "ww_keyed",
+]
 
 [[package]]
 name = "nb"
@@ -1139,6 +1150,14 @@ dependencies = [
  "convert_case",
  "serde_json",
  "ww_version",
+]
+
+[[package]]
+name = "ww_keyed"
+version = "0.1.0"
+source = "git+https://github.com/vhrdtech/ww_base#78e6c9cba69c9de2a71ea4dc39a751bd5a4c1fd3"
+dependencies = [
+ "shrink_wrap",
 ]
 
 [[package]]

@@ -11,7 +11,7 @@
 //! connection. Events going back to the client get the slot's path in front of theirs ([MountPrefix::event_out]).
 
 use wire_weaver::shrink_wrap::{DeserializeShrinkWrap, RefVec, SerializeShrinkWrap, UNib32};
-pub use wire_weaver::ww_api::mount::ApiTag;
+pub use wire_weaver::ww_api::mount::{ApiTag, LoadCount};
 
 use crate::{Event, EventKind, PathKind, Request, RequestKind, ResourceIndex, StreamSideband};
 
@@ -19,13 +19,14 @@ use crate::{Event, EventKind, PathKind, Request, RequestKind, ResourceIndex, Str
 pub const MOUNT_LAYERS_MAX: usize = 8;
 
 impl<'i> RequestKind<'i> {
-    /// What the request does in the innermost mount slot it goes into: the kind inside every `ExtendedKind::InMount`,
-    /// the kind itself for any other. Who decides on a request by its kind looks at this one. A [RequestKind::At] is
-    /// not opened: it is around the wrappers. Without the feature `mounts` always the kind itself.
+    /// What the request does in the innermost mount slot it goes into: the kind inside every `ExtendedKind::InMount`
+    /// and the `ExtendedKind::InLoad` directly in it, the kind itself for any other. Who decides on a request by its
+    /// kind looks at this one. A [RequestKind::At] is not opened: it is around the wrappers. Without the feature
+    /// `mounts` always the kind itself.
     ///
     /// # Errors
     ///
-    /// `NestingTooDeep` for more than [MOUNT_LAYERS_MAX] wrappers, any other when one doesn't decode.
+    /// `NestingTooDeep` for more than [MOUNT_LAYERS_MAX] slots, any other when one doesn't decode.
     pub fn innermost(&self) -> Result<RequestKind<'i>, wire_weaver::shrink_wrap::Error> {
         #[cfg(not(feature = "mounts"))]
         return Ok(self.clone());
@@ -39,10 +40,34 @@ impl<'i> RequestKind<'i> {
                 let crate::extended::ExtendedKind::InMount { kind: inner, .. } = op.read()? else {
                     return Ok(kind);
                 };
-                kind = inner.read()?;
+                let inner = inner.read()?;
+                kind = match inner.in_load()? {
+                    Some((_, inside)) => inside,
+                    None => inner,
+                };
             }
             Err(wire_weaver::shrink_wrap::Error::NestingTooDeep)
         }
+    }
+
+    /// The load a slot has to be in for this request, and what the request does there; `None` for one that names none.
+    /// For the slot, about the kind inside of its own `ExtendedKind::InMount` (SRV-129): it runs a commit only when its
+    /// count is that load, else it answers `ErrorKind::MountChanged`.
+    ///
+    /// # Errors
+    ///
+    /// When the wrapper or the kind in it doesn't decode.
+    #[cfg(feature = "mounts")]
+    pub fn in_load(
+        &self,
+    ) -> Result<Option<(LoadCount, RequestKind<'i>)>, wire_weaver::shrink_wrap::Error> {
+        let RequestKind::Extended { op } = self else {
+            return Ok(None);
+        };
+        Ok(match op.read()? {
+            crate::extended::ExtendedKind::InLoad { load, kind } => Some((load, kind.read()?)),
+            _ => None,
+        })
     }
 }
 

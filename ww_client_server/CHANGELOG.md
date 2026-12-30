@@ -23,6 +23,7 @@
 ### Features
 
 - `ExtendedKind::InMount`, `mount::ApiTag`, wire version w3.3: a request names the API of its mount slot; feature `mounts` (SRV-129).
+- `ExtendedKind::InLoad` and `RequestKind::in_load`: a commit names the load of the slot that its values were staged in (SRV-129).
 - `mount::ApiTag` is `ww_api::mount::ApiTag`, exported again: `wire_weaver` can name it too (SRV-129).
 - `MountRequest::path_op` and `RequestKind::path_op` turn a wire request into a `PathOp`, keeping the APIs it names (SRV-129).
 - `path_op::slot_failure_error` answers a slot's `MountChanged` to clients as `ErrorKind::MountChanged` (SRV-129).

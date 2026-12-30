@@ -53,7 +53,10 @@ impl RequestKind<'_> {
         };
         match op.read()? {
             ExtendedKind::InMount { api, kind } => Ok(Some((api, kind.read()?))),
-            ExtendedKind::Hold { .. } | ExtendedKind::Unknown(_) => Ok(None),
+            // only a commit is in a load, and a commit has no form by path
+            ExtendedKind::Hold { .. } | ExtendedKind::InLoad { .. } | ExtendedKind::Unknown(_) => {
+                Ok(None)
+            }
         }
     }
 

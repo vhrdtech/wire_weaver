@@ -165,7 +165,8 @@ pub const GENERATION: u8 = wire_weaver::shrink_wrap::generation_from_manifest!()
 pub const WIRE_VERSION: WireVersion = WireVersion::new(GENERATION as u32, 3);
 
 /// The wire version that added requests naming the API mounted in a slot (SRV-129): [RequestKind::Extended] with
-/// `ExtendedKind::InMount` and the error kind `MountChanged`.
+/// `ExtendedKind::InMount`, commits that name the load of their values with `ExtendedKind::InLoad`, and the error kind
+/// `MountChanged`.
 pub const MOUNT_TAGS_SINCE: WireVersion = WireVersion::new(3, 3);
 
 /// The wire version that added holds on trait levels (SRV-118): [RequestKind::Extended] with `ExtendedKind::Hold`.

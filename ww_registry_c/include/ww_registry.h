@@ -41,7 +41,8 @@ extern "C" {
 #define WW_DUPLICATE_NAME 2    /* another item has the name */
 #define WW_BAD_NAME 3          /* not a-z, 0-9 and _, a letter first, 32 characters at most; of an enum see
                                 * ww_property_choice */
-#define WW_BAD_RANGE 4         /* empty, not of the number's type, or an end of more than 9 decimals */
+#define WW_BAD_RANGE 4         /* empty, not of the number's type, an end of more than 9 decimals, or an
+                                * integer end above INT64_MAX */
 #define WW_BAD_ARGUMENTS 5     /* names that don't match the arguments, or an argument without a type */
 #define WW_UNKNOWN_UNIT 6      /* a unit the library doesn't know */
 #define WW_MODEL_TOO_LONG 7    /* more bytes of model than the storage has, found by ww_start */
@@ -241,7 +242,9 @@ uint8_t ww_push_f64(void *stream, double value);
 uint32_t ww_dropped(void *stream);
 
 /* More about the item registered last: a line of text, no writes by clients, the values clients may write. A range of
- * floating point is for `float` and `double`, one of integers for any integer type that has both ends. */
+ * floating point is for `float` and `double`, one of integers for any integer type that has both ends. The
+ * description that clients get holds the ends as int64_t, so ww_range_u64 takes ends up to INT64_MAX and gives
+ * WW_BAD_RANGE above it. A number without a range takes every value of its type. */
 uint8_t ww_doc(ww_app *app, const char *doc);
 uint8_t ww_read_only(ww_app *app);
 uint8_t ww_range_f32(ww_app *app, float min, float max);

@@ -24,7 +24,7 @@ There is one call for each type, from `ww_property_bool` to `ww_property_f64`. T
 
 Three kinds of property need more than a pointer and a unit:
 
-- **A range.** `ww_range_i64(app, -10, 10)` limits the number registered last. The device refuses other values, and clients refuse them before they send.
+- **A range.** `ww_range_i64(app, -10, 10)` limits the number registered last. The device refuses other values, and clients refuse them before they send. An end of `ww_range_u64` is `INT64_MAX` at most, because the model holds the ends as signed numbers.
 - **A text.** `ww_property_text` takes an array of `char` and its size, 200 bytes at most.
 - **An enum.** `ww_property_choice(app, "mode", &mode, "Mode", "Off, Heat, Hold")` gives names to the values 0, 1, and 2 of a `uint8_t`.
 

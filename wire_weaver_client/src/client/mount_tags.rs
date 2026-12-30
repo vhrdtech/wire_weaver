@@ -278,6 +278,11 @@ impl ViewState {
         self.status.get()?.upgrade()
     }
 
+    /// The view's own facts, see [Self::facts].
+    pub(crate) fn facts(&self) -> &FactsCell {
+        &self.facts
+    }
+
     fn live(&self) -> Arc<DeviceFacts> {
         self.facts.read_locked().clone()
     }

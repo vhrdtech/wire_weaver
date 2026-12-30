@@ -37,8 +37,6 @@ const LEARN_TRIES_MAX: usize = 4;
 pub struct MountSlot<'c> {
     /// Knows the API that [Self::slot] is a path in.
     cmd: Cow<'c, Commander>,
-    /// The same, following the API the slot is in: for a view, which outlives this.
-    link: &'c Commander,
     /// Path of the slot's level as the client names it, before the Commander resolves it.
     slot: PathKindOwned,
 }
@@ -46,11 +44,7 @@ pub struct MountSlot<'c> {
 impl Commander {
     /// The mount slot whose level is at `slot`.
     pub fn mount_slot(&self, slot: PathKind<'_>) -> Result<MountSlot<'_>, Error> {
-        Ok(MountSlot {
-            cmd: Cow::Borrowed(self),
-            link: self,
-            slot: to_owned(slot)?,
-        })
+        MountSlot::in_api(Cow::Borrowed(self), slot)
     }
 }
 
@@ -61,9 +55,14 @@ impl<'c> MountSlot<'c> {
         found: Option<&MountTags>,
         slot: PathKind<'_>,
     ) -> Result<Self, Error> {
+        Self::in_api(cmd.as_found(found)?, slot)
+    }
+
+    /// The slot at `slot` in the API `cmd` knows, for generated code.
+    #[doc(hidden)]
+    pub fn in_api(cmd: Cow<'c, Commander>, slot: PathKind<'_>) -> Result<Self, Error> {
         Ok(MountSlot {
-            cmd: cmd.as_found(found)?,
-            link: cmd,
+            cmd,
             slot: to_owned(slot)?,
         })
     }
@@ -177,7 +176,8 @@ impl MountSlot<'_> {
         api.push(ResourceIndex::new(UNib32(API)));
         let view = self.cmd.mount_view(api, outer.clone());
         Ok(Parts {
-            link: self.link.clone(),
+            // the view outlives this: its link follows the API the slot is in
+            link: self.cmd.live(),
             view,
             slot,
             outer,

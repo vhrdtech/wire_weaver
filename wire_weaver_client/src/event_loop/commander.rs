@@ -1813,6 +1813,33 @@ impl Commander {
         fixed
     }
 
+    /// A clone that follows what the view learns, also where this one is [fixed](Self::fixed).
+    pub(crate) fn live(&self) -> Commander {
+        let mut live = self.clone();
+        if let Some(view) = &self.view {
+            live.facts = view.facts().clone();
+        }
+        live
+    }
+
+    /// This Commander for the client of a level below, for generated code and a level's client made by hand.
+    #[doc(hidden)]
+    pub fn for_level(&self) -> Cow<'_, Commander> {
+        Cow::Borrowed(self)
+    }
+
+    /// This Commander for what is looked up now and used later (the element with a key), for generated code. In a mount
+    /// view whose slot tells its APIs apart it stays with the API of now: an index of another one is never sent.
+    #[doc(hidden)]
+    pub fn for_found(&self) -> Cow<'_, Commander> {
+        let facts = self.facts();
+        if facts.mount.tags.is_tagged() {
+            Cow::Owned(self.fixed_at(facts))
+        } else {
+            Cow::Borrowed(self)
+        }
+    }
+
     /// This Commander for a resource found in the API with the tags `found`: [fixed](Self::fixed) to them, an error
     /// where the view knows another API by now. As it is for the device's own API, and where nothing tells the tags.
     pub(crate) fn as_found(&self, found: Option<&MountTags>) -> Result<Cow<'_, Commander>, Error> {

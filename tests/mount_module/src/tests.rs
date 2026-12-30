@@ -16,7 +16,7 @@ use ww_client_server::{
     ErrorKindOwned, ErrorOwned, PathKindOwned, RequestKindOwned, RequestOwned, ResourceIndex,
 };
 
-use crate::modules::{Broken, HubControl, HubModule, Loaded, TvModule, hub_impl, tv_impl};
+use crate::modules::{Broken, Flows, HubControl, HubModule, Loaded, TvModule, hub_impl, tv_impl};
 use crate::tv::{Control, start};
 
 mod model;
@@ -60,6 +60,11 @@ mod clients {
         hub,
         mount_backend_api::Hub,
         "../../target/tests_mount_module_hub_client.rs"
+    );
+    client!(
+        flows,
+        keyed_api::Dissector,
+        "../../target/tests_mount_module_flows_client.rs"
     );
 }
 
@@ -321,6 +326,49 @@ async fn presence_follows_load_and_unload() {
     );
     let gone = raw(&cmd, &[HUB, API, ADD], add_args(1, 1)).await;
     assert!(matches!(kind_of(gone), Some(ErrorKindOwned::Unavailable)));
+}
+
+/// An element a generated client found by its key is one of the API mounted then: its index is never sent to another one,
+/// also once the view learned that.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_element_stays_with_its_api() {
+    let control = Arc::new(Mutex::new(Control::default()));
+    let device = start("mount_module/element", control.clone());
+    let tv = connect(&device).await;
+    control.lock().unwrap().next = Some(Some(Loaded::Flows(Flows)));
+    wait_presence(&tv, true).await;
+    // a view of no client: it learns any API that comes
+    let view = tv.hub().unwrap().view().await.unwrap();
+    let flows = clients::flows::Client {
+        cmd: view.commander().clone(),
+    };
+    let endpoint = keyed_api::Endpoint {
+        addr: [10, 0, 0, 1],
+        port: keyed_api::Port(443),
+    };
+    let key = keyed_api::FlowKey {
+        proto: keyed_api::Proto::Tcp,
+        src: endpoint,
+        dst: endpoint,
+        first_seen: ww_si::origins::DeviceMicros::from_raw(1),
+    };
+    let flow = flows.flow_by(&key).await.unwrap().expect("the one flow");
+    assert_eq!(flow.read_bytes().read().await.unwrap().get(), Flows::SEEN);
+
+    control.lock().unwrap().next = Some(Some(hub_module().0));
+    let hub = Some(hub_impl::API_HASH_NO_DOCS.to_vec());
+    let mut status = view.status();
+    status.wait_for(|p| hash_of(p) == hub).await.unwrap();
+    match flow.read_bytes().read().await {
+        Err(Error::MountChanged { now: Some(now), .. }) => {
+            assert_eq!(now.crate_id, "mount_backend_api");
+        }
+        other => panic!("an index of the dissector went to the hub: {other:?}"),
+    }
+    let hub = clients::hub::Client {
+        cmd: view.commander().clone(),
+    };
+    assert_eq!(hub.add(2, 3).call().await.unwrap(), 5, "the view goes on");
 }
 
 /// A reload with another API makes the client relearn that slot only: the view learns the new model through the

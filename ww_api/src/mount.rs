@@ -29,6 +29,44 @@ impl LoadCount {
     }
 }
 
+/// Which API a request into a mount slot was built for (SRV-129): the first 4 bytes of the mounted API's hash without
+/// docs, as the slot's `presence` names it. [of](Self::of) and [of_owned](Self::of_owned) make it, nothing else does.
+///
+/// It tells a request that comes after the module was replaced from one built for the module there now. It guards
+/// against that accident, not against a module that lies about its API.
+#[derive_shrink_wrap(
+    borrowed,
+    owned(feature = "std"),
+    derive(Clone, Copy, PartialEq, Eq, Hash),
+    transparent
+)]
+pub struct ApiTag([u8; 4]);
+
+impl ApiTag {
+    /// The tag of the API with this hash, `None` for a hash of fewer than 4 bytes: such an API can't be told from
+    /// another one.
+    pub fn of(hash: &ApiHashPair<'_>) -> Option<Self> {
+        let mut bytes = hash.no_docs.hash.iter();
+        let mut tag = [0; 4];
+        for byte in &mut tag {
+            *byte = bytes.next()?.ok()?;
+        }
+        Some(ApiTag(tag))
+    }
+
+    /// [of](Self::of) for the owned form of a hash.
+    #[cfg(feature = "std")]
+    pub fn of_owned(hash: &ApiHashPairOwned) -> Option<Self> {
+        hash.no_docs.hash.first_chunk().copied().map(ApiTag)
+    }
+}
+
+impl core::fmt::Debug for ApiTag {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(f, "ApiTag({:08x})", u32::from_be_bytes(self.0))
+    }
+}
+
 /// Whether a mount slot has a backend, and which API it serves.
 #[derive_shrink_wrap(owned(feature = "std"), derive(Clone, Debug), ww_repr = nib)]
 pub enum MountPresence<'i> {

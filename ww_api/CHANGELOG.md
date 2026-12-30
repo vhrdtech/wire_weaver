@@ -2,6 +2,7 @@
 
 ### Features
 
+- `mount::ApiTag`: which API a request into a mount slot was built for, the start of its hash (SRV-129).
 - `full_enum`, also in the prelude: marks an enum that never needs another variant, with the reason (EVO-115).
 - `type_bundle!(crate::path::Type)`, also in the prelude: the bundle of one struct or enum, all in-line (EVO-114).
 

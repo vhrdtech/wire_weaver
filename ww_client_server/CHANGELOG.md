@@ -23,6 +23,7 @@
 ### Features
 
 - `ExtendedKind::InMount`, `mount::ApiTag`, wire version w3.3: a request names the API of its mount slot; feature `mounts` (SRV-129).
+- `mount::ApiTag` is `ww_api::mount::ApiTag`, exported again: `wire_weaver` can name it too (SRV-129).
 - `ErrorKind::MountChanged` and `dispatch::mount_changed`: the refusal of a request built for another API (SRV-129).
 - `RequestKind::innermost` finds what a request does through up to 8 mount slots; `target` uses it (SRV-129).
 - `err_seq::ARM_AT_ONCE` and `dispatch::write_arming_refused` answer a call of `Arming` that would run later (SRV-122).

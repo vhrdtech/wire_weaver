@@ -128,15 +128,22 @@ fn traits<'b>(printer: &mut Printer<'b>, root: &mut Module) -> Result<()> {
     root.add_trait(&bundle.root)?;
     root.text
         .push_str(&printer.level(&bundle.root, &head, &tail)?);
+    // the model has a trait once for each `ww_impl!` of it
+    let mut printed = BTreeMap::new();
     for location in &bundle.traits {
         let ApiLevelLocationOwned::InLine { level, .. } = location else {
             continue;
         };
-        if level.crate_idx.0 == printer.root {
-            root.add_trait(level)?;
-            let text = printer.level(level, "#[ww_trait]", "")?;
-            write!(root.text, "\n{text}")?;
+        if level.crate_idx.0 != printer.root {
+            continue;
         }
+        let text = printer.level(level, "#[ww_trait]", "")?;
+        if printed.get(&level.trait_name) == Some(&text) {
+            continue;
+        }
+        root.add_trait(level)?;
+        write!(root.text, "\n{text}")?;
+        printed.insert(level.trait_name.clone(), text);
     }
     Ok(())
 }
@@ -231,7 +238,7 @@ impl Module {
         let name = types::own_name(&level.trait_name)?;
         if !self.own.taken.insert(name.clone()) {
             return Err(anyhow!(
-                "the API has two traits named {name}, and doesn't say in which modules they are"
+                "the API has two different traits named {name}, and doesn't say in which modules they are"
             ));
         }
         Ok(())
@@ -278,6 +285,6 @@ mod tests {
             meta: None,
         };
         let error = module.add_trait(&level).unwrap_err().to_string();
-        assert!(error.contains("two traits named Flow"), "{error}");
+        assert!(error.contains("two different traits named Flow"), "{error}");
     }
 }

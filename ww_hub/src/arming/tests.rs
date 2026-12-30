@@ -426,6 +426,41 @@ fn a_repeated_arm_that_is_refused_loses_no_level() {
     assert_eq!(left(&mut holds, 1).len(), 1);
 }
 
+/// The device ended the level while the repeated arm was on its way, and refuses it: there is no level to go back to.
+#[test]
+fn a_level_that_ended_before_a_refused_arm_is_over() {
+    for is_stopped in [false, true] {
+        let mut holds = armed(1);
+        let over = if is_stopped {
+            let id = holds.open(Listed::Armed)[0].id;
+            let (_, protocol) = holds.end(Listed::Armed, id).unwrap();
+            let (done, _ended) = tokio::sync::oneshot::channel();
+            let done = crate::holds::Done::Arming(done);
+            Asked::ByHub { id, protocol, done }
+        } else {
+            holds.sent(1, &ping(2)).unwrap()
+        };
+        let again = holds.sent(1, &arm(3)).unwrap();
+        holds.answered(over, &not_armed(2, NotArmed::UnknownId), true);
+        holds.answered(again, &refused(), true);
+        assert!(!is_armed(&holds), "stopped by a person: {is_stopped}");
+        assert!(holds.standing(path_of).is_empty());
+        assert!(left(&mut holds, 1).is_empty());
+    }
+}
+
+/// The device refuses the disarm and the arm behind it: the level is armed as before.
+#[test]
+fn a_refused_disarm_and_a_refused_arm_lose_no_level() {
+    let mut holds = armed(1);
+    let ended = holds.sent(1, &disarm(2, End::Leave)).unwrap();
+    let again = holds.sent(1, &arm(3)).unwrap();
+    holds.answered(ended, &refused(), true);
+    holds.answered(again, &refused(), true);
+    assert!(is_armed(&holds));
+    assert_eq!(left(&mut holds, 1).len(), 1);
+}
+
 /// The device may serve its queue by priority: the end must not pass a request of the program, also not one from
 /// before the arm.
 #[test]

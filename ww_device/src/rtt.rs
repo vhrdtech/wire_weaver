@@ -11,16 +11,48 @@
 //! [rtt_server]. Channels must be in `NoBlockSkip` or `NoBlockTrim` mode: `BlockIfFull` spins
 //! forever without a host. With `NoBlockSkip` the up channel must be at least as large as the
 //! tx chunk buffer, otherwise a chunk that does not fit in one go is never written.
+//!
+//! The blocking [Server](crate::blocking::Server) runs on RTT too, over a [BlockingRttSink] and what a
+//! [BlockingRttSource] reads.
 
 use core::time::Duration;
 
 use rtt_target::{ChannelMode, DownChannel, UpChannel};
-use ww_link::{RttChecksum, RttHead, RttTail};
+use ww_framer::prefix::NopPrefix;
+use ww_link::{Framing, Hello, RttChecksum, RttHead, RttTail, hello};
 
 use crate::fmt::warn;
 use crate::server::Clock;
 use crate::transport::{StreamRx, StreamSink, StreamSource, StreamTx, stream_overhead};
 use crate::{LinkConfig, Server};
+
+mod blocking;
+
+pub use blocking::{BLOCKING_WRITE_TIMEOUT, BlockingRttSink, BlockingRttSource};
+
+/// How messages are packed on RTT, for what is generic over a medium's [Framing]: whole messages one after another,
+/// each behind an [RttHead]. The hello goes outside the framer, in its frozen frame ([hello::rtt]).
+pub struct RttFraming;
+
+impl Framing for RttFraming {
+    type Head = RttHead;
+    type Checksum = RttChecksum;
+    type Tail = RttTail;
+    type Prefix = NopPrefix;
+
+    fn hello_frame(hello: &Hello, buf: &mut [u8; hello::HELLO_FRAME_MAX]) -> Option<usize> {
+        let (frame, _) = buf.split_first_chunk_mut::<{ hello::rtt::FRAME_LEN }>()?;
+        *frame = hello::rtt::frame(hello);
+        Some(frame.len())
+    }
+
+    /// The host's hello that `frame` is, nothing else in it: a [BlockingRttSource] finds it in the stream and hands it
+    /// out like this.
+    fn find_hello(frame: &[u8]) -> Option<Hello> {
+        let (hello, at) = hello::rtt::find(frame, ww_link::Role::Host)?;
+        (at == (0..frame.len())).then_some(hello)
+    }
+}
 
 /// Timings of [RttSink] and [RttSource].
 #[derive(Copy, Clone, Debug)]
@@ -256,15 +288,18 @@ impl<const MAX_MESSAGE_LEN: usize> RttBuffers<MAX_MESSAGE_LEN> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    extern crate std;
+
+    use std::boxed::Box;
+
     use rtt_target::rtt::RttChannel;
+
+    use super::*;
 
     const RING_LEN: usize = 16;
 
     /// An up channel over a ring of [RING_LEN] bytes, 15 of which can be in use, that lives as long as the test process.
     fn up_channel(mode: ChannelMode) -> UpChannel {
-        extern crate std;
-        use std::boxed::Box;
         let ring: &'static mut [u8] = Box::leak(Box::new([0u8; RING_LEN]));
         // SAFETY: a channel is plain integers and pointers, for which zeros are valid, as `rtt_init!` starts them
         let channel: &'static mut RttChannel =

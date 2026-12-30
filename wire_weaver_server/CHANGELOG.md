@@ -2,8 +2,18 @@
 
 ## Unreleased
 
+### Breaking
+
+- `mount::MountedTraits::mount` takes the tag of the mounted API: pass `ApiTag::of_owned` of the hash its presence announces (SRV-129).
+- `mount::Forwarder` refuses requests without the mounted API's tag with `MountChanged`: rebuild programs that use mount slots (SRV-129).
+- `mount::LinkDown` has a variant `OtherApi`: add it where you match every variant (SRV-129).
+
 ### Features
 
+- `Forwarder` answers `MountChanged` to requests built for another API, also those that waited for the link (SRV-129).
+- Mount slots announce how often a backend came up, and a random hash for a backend without one (SRV-129).
+- Requests rerouted from a global path into a mount slot carry the mounted API's tag (SRV-129).
+- A request built for another API than its slot's is refused before the authorization hook is asked (SRV-129).
 - `Server::on_end` tells the host why each connection ended (SRV-120).
 - `Pumps` and `LocalPumps`: `add_reliable`, `add_reliable_batched`, `on_sideband` and `status` serve reliable streams with their window (SRV-115).
 - A mount forwarder's replies carry the caller's connection in their `Route` (TR-28).
@@ -29,6 +39,7 @@
 
 ### Fixes
 
+- `Forwarder` closes streams and levels of a lost link also when the next request finds it down first (SRV-78).
 - A long message over a slow byte stream no longer ends its connection or mount link after 10 s (SRV-120).
 - An observed value longer than the link takes is dropped and counted as missed; one a busy link refuses goes later (SRV-118).
 - Credit sink items and a stream's Ack, Query and Resend no longer wait behind a running call (SRV-116).

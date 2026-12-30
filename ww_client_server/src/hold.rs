@@ -13,33 +13,26 @@
 use wire_weaver::Priority;
 use wire_weaver::prelude::*;
 #[cfg(feature = "lifecycle")]
-use wire_weaver::shrink_wrap::RefBox;
-use wire_weaver::shrink_wrap::{BufWriter, UNib32, UVlq32};
-use ww_error::{CommonError, Detail};
-pub use ww_si::Millis;
+use wire_weaver::shrink_wrap::{BufWriter, RefBox};
+use wire_weaver::shrink_wrap::{UNib32, UVlq32};
+use ww_si::Index;
 use ww_si::units::Item;
-use ww_si::{Fixed, Index, prefix::One};
 
 #[cfg(feature = "std")]
 use crate::ErrorOwned;
 #[cfg(feature = "lifecycle")]
 use crate::builder::write_head;
-use crate::builder::{EventBuilder, EventKindBuilder};
 #[cfg(feature = "lifecycle")]
 use crate::extended::{EXTENDED_DISCRIMINANT, ExtendedKind};
-use crate::{Error, ErrorKind, EventKindDiscriminants, ResourceIndex, err_seq};
+use crate::{Error, ResourceIndex};
 
-/// Bytes a device keeps of a holder's name, a longer one is cut at a character.
-pub const HOLDER_NAME_LEN_MAX: usize = 16;
+pub use crate::terms::{
+    HOLD_TIME_MIN, HOLDER_NAME_LEN_MAX, HoldRefusal, ItemCount, Millis, WithoutHost, holder_name,
+    ser_answer,
+};
 
 /// Entries of [ValuesKept::refused] and of [HoldRecord::failed], each at most. `more` counts the ones past it.
 pub const HELD_ERRORS_MAX: usize = 8;
-
-/// The shortest hold time a device grants: a shorter one asked for becomes this one.
-pub const HOLD_TIME_MIN: Millis<u32> = Millis::new(10);
-
-/// A count of writes or errors.
-pub type ItemCount = Fixed<Item, One, UNib32>;
 
 /// The secret of one program for all its holds on a device: 64 random bits it drew. Who has it can feed and end them.
 ///
@@ -239,20 +232,6 @@ pub struct FailedWrite<'i> {
     pub error: Error<'i>,
 }
 
-/// Whether a level goes to its safe state when its holder is lost.
-#[derive_shrink_wrap(
-    borrowed,
-    owned(feature = "std"),
-    derive(Debug, Clone, Copy, PartialEq, Eq),
-    ww_repr = nib
-)]
-pub enum WithoutHost {
-    /// It goes to its safe state.
-    Stop,
-    /// It keeps its outputs: a person chose so, where the author allows it.
-    KeepGoing,
-}
-
 /// The terms of a hold on a level.
 #[derive_shrink_wrap(
     borrowed,
@@ -296,50 +275,6 @@ pub struct HoldDescription<'i> {
     pub values: RefVec<'i, SafeWrite<'i>>,
 }
 
-/// Why a device refuses a [HoldOp], or a request for a level that is held or must be.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum HoldRefusal<'i> {
-    /// The level declares no hold, or the operation is one this device doesn't know.
-    NotSupported,
-    /// Another program has the hold, or the level is on its way to its safe state after this one.
-    InUse { by: &'i str },
-    /// [HoldEnd::Leave] where the level must not run without a host.
-    LeaveNotAllowed,
-    /// The level needs a hold for this request and has none.
-    Required,
-}
-
-impl<'i> HoldRefusal<'i> {
-    /// The error of the answer.
-    pub fn error(self) -> Error<'i> {
-        let common = |site, e| Error::new(site, ErrorKind::Common(e));
-        match self {
-            HoldRefusal::NotSupported => Error::not_supported(err_seq::HOLD_LEVEL),
-            HoldRefusal::InUse { by } => {
-                let by = Detail::text(by);
-                common(err_seq::HOLD_IN_USE, CommonError::InUse { by })
-            }
-            HoldRefusal::LeaveNotAllowed => {
-                let reason = Detail::text("must not run without a host");
-                common(err_seq::HOLD_LEAVE, CommonError::Refused { reason })
-            }
-            HoldRefusal::Required => crate::needs_hold(),
-        }
-    }
-}
-
-/// `who` cut to [HOLDER_NAME_LEN_MAX] bytes, at a character.
-pub fn holder_name(who: &str) -> &str {
-    let mut len = who.len().min(HOLDER_NAME_LEN_MAX);
-    // `get` and not an index: the panic of a string slice links `core::fmt` and its Unicode tables
-    loop {
-        match who.get(..len) {
-            Some(name) => return name,
-            None => len = len.saturating_sub(1),
-        }
-    }
-}
-
 /// Writes a [ExtendedKind::Hold] for the level at the absolute `path` into `buf`: the bytes
 /// of the [Request](crate::Request), without linking its serializer.
 ///
@@ -358,34 +293,6 @@ pub fn write_hold<'b>(
     write_head(&mut wr, seq, priority, path, EXTENDED_DISCRIMINANT as u8)?;
     let op = ExtendedKind::Hold { op: op.clone() };
     wr.write(&RefBox::new(&op))?;
-    wr.finish_and_take()
-}
-
-/// The answer of a [HoldOp]: an [EventKind::Value](crate::EventKind::Value) with `answer`, nothing when `seq` is 0.
-///
-/// # Errors
-///
-/// When it doesn't fit `scratch`.
-pub fn ser_answer<'a, T: SerializeShrinkWrap>(
-    scratch: &'a mut [u8],
-    seq: u32,
-    answer: &T,
-) -> Result<&'a [u8], ShrinkWrapError> {
-    if seq == 0 {
-        return Ok(&[]);
-    }
-    let mut wr = BufWriter::new(scratch);
-    let event_builder = EventBuilder::new(seq, &mut wr)?;
-    let kind_builder = EventKindBuilder::new(&mut wr)?;
-    wr.align_byte();
-    let data_at = wr.rev_len_pos();
-    answer.ser_shrink_wrap(&mut wr)?;
-    // the lengths inside the answer end it
-    let newest = wr.rev_len_pos();
-    wr.encode_len_fifo(newest, data_at)?;
-    wr.align_byte();
-    kind_builder.finish_with_kind(EventKindDiscriminants::Value, &mut wr);
-    event_builder.finish(true, &mut wr);
     wr.finish_and_take()
 }
 

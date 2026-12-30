@@ -14,7 +14,7 @@ use std::{
 
 use shrink_wrap::DeserializeShrinkWrapOwned;
 use toml_edit::{Array, DocumentMut, InlineTable, Item, Value};
-use wire_weaver_cli::cmd::api::trait_print::{self, PrintedCrate};
+use wire_weaver_cli::cmd::api::trait_print::{self, Dependency, PrintedCrate};
 use wire_weaver_client::ww_self::{
     ApiBundleOwned, ApiItemKindOwned, ApiLevelLocationOwned, ApiLevelOwned, TypeLocationOwned,
     order::canonical_order,
@@ -221,6 +221,30 @@ fn walk(test: &str, printed: &PrintedCrate, source: Option<&Path>, root: &str) -
     let bundle = wire_weaver_core::load(&dir, Some(root.to_owned()), true);
     fs::remove_dir_all(&dir).unwrap();
     bundle.unwrap_or_else(|e| panic!("walking the printed crate: {e:#}\n{}", printed.lib_rs))
+}
+
+/// An API crate `name` with the source `lib_rs`, which is this test's own.
+fn fixture(name: &str, lib_rs: &str) -> PrintedCrate {
+    let dependency = |name: &str, features: &[&'static str]| Dependency {
+        name: name.to_owned(),
+        version: None,
+        git: Some("https://github.com/vhrdtech"),
+        features: features.to_vec(),
+    };
+    PrintedCrate {
+        name: name.to_owned(),
+        manifest: format!(
+            "[package]\nname = {name:?}\nversion = \"0.1.0\"\nedition = \"2024\"\npublish = false\n\n\
+             [package.metadata.wire_weaver]\nwire = \"w0.1\"\n\n\
+             [features]\ndefault = [\"std\"]\nstd = [\"ww_api/std\", \"ww_si/std\"]\n\n[dependencies]\n"
+        ),
+        lib_rs: lib_rs.to_owned(),
+        dependencies: vec![
+            dependency("ww_api", &[]),
+            dependency("ww_si", &["quantities"]),
+        ],
+        notes: vec![],
+    }
 }
 
 /// The features of the dependency `name` in `manifest`, `None` when it doesn't list the dependency.
@@ -497,6 +521,76 @@ fn a_prototypes_own_units_are_printed() {
         without_meta(&mut bundle.root);
     }
     assert_same_text(&expected.root, &again.root, &printed);
+}
+
+/// An API with a unit of its own, defaults and bounds that leave out zero.
+const SHOP: &str = r#"//! A shop
+#![cfg_attr(not(feature = "std"), no_std)]
+
+use ww_api::prelude::*;
+use ww_si::origins::Celsius;
+use ww_si::prefix::{Milli, One};
+use ww_si::units::{Item, Kelvin, Ratio, Volt};
+use ww_si::{Fixed, Index, IndexFrom1, Millis, Point, Range, RangeDec};
+
+ww_si::unit! {
+    /// A widget on the shelf.
+    pub struct Widget = "widget", base;
+}
+
+/// A shop.
+#[ww_api_root]
+#[effect(edit)]
+pub trait Shop {
+    /// On the shelf.
+    property!(rw stock: Fixed<Widget, One, u32, Range<0, 100>>);
+    property!(rw limits: Limits);
+    fn raise(#[default = Level::new(7)] level: Fixed<Volt, Milli, u16>);
+    fn pause(#[default = Pause::new(9)] pause: Millis<u32>);
+}
+
+#[derive_shrink_wrap(borrowed, owned(feature = "std"))]
+pub struct Limits {
+    pub count: u8,
+    #[default = <Fixed<Volt, Milli, u16, Range<5, 90>>>::bounded(6)]
+    pub supply: Fixed<Volt, Milli, u16, Range<5, 90>>,
+    #[default = <Fixed<Ratio, One, f32, RangeDec<50, 225, -2>>>::bounded(1.0)]
+    pub gain: Fixed<Ratio, One, f32, RangeDec<50, 225, -2>>,
+    #[default = Point::new(<Fixed<Kelvin, One, f64, RangeDec<10, 40, 0>>>::bounded(20.0))]
+    pub ambient: Point<Celsius, Fixed<Kelvin, One, f64, RangeDec<10, 40, 0>>>,
+    #[default = <IndexFrom1<Item, u8>>::bounded(3)]
+    pub channel: IndexFrom1<Item, u8>,
+    #[default = <IndexFrom1<Item, u8, Range<2, 4>>>::bounded(3)]
+    pub motor: IndexFrom1<Item, u8, Range<2, 4>>,
+    #[default = Index::at(<Fixed<Item, One, u8, Range<3, 7>>>::bounded(3))]
+    pub slot: Index<Item, u8, Range<3, 7>>,
+    #[default = Fixed::new(1)]
+    pub spare: Fixed<Item, One, u8>,
+}
+"#;
+
+/// A device doesn't say the value of a field's default. A type whose bounds may leave out zero has no `Default`, so
+/// its printed value is one within the bounds.
+#[test]
+fn a_bounded_fields_default_is_within_its_bounds() {
+    let bundle = walk("limits_source", &fixture("shop", SHOP), None, "Shop");
+    let printed = trait_print::print(&bundle).unwrap_or_else(|e| panic!("printing: {e:#}"));
+    let source: String = printed.lib_rs.split_whitespace().collect();
+    for default in [
+        "<Fixed<Volt,Milli,u16,Range<5,90>>>::bounded(5)",
+        "<Fixed<Ratio,One,f32,RangeDec<50,225,-2>>>::bounded(1.375)",
+        "<Point<Celsius,Fixed<Kelvin,One,f64,RangeDec<10,40,0>>>>::new(\
+         <Fixed<Kelvin,One,f64,RangeDec<10,40,0>>>::bounded(25.0))",
+        "<IndexFrom1<Item,u8>>::bounded(1)",
+        "<IndexFrom1<Item,u8,Range<2,4>>>::bounded(2)",
+        "<Index<Item,u8,Range<3,7>>>::at(Fixed::<_,_,u8,Range<3,7>>::bounded(3))",
+        "Default::default()",
+    ] {
+        let attribute = format!("#[default={default}]");
+        assert!(source.contains(&attribute), "{default}: {}", printed.lib_rs);
+    }
+    let again = walk("limits", &printed, None, "Shop");
+    assert_same(bundle, again, &printed);
 }
 
 fn without_meta(level: &mut ApiLevelOwned) {

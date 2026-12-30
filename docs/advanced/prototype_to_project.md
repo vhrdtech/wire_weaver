@@ -49,7 +49,7 @@ These are the gaps to expect:
 | Missing in the model | What the command prints | What you do |
 |---|---|---|
 | The [[effect]] of an item, when the API was built at start. | `#[effect(edit)]` on the trait. | Give a method that moves something `#[effect(actuate)]`, and one that only reads `#[effect(read)]`. |
-| The value of a field's `#[default]`. | The zero of the field's type. | Write the value that an older peer should be read with. |
+| The value of a field's `#[default]`. | The zero of the field's type, or a value within its bounds. | Write the value that an older peer should be read with. |
 | The name of a type alias. | The type itself. | Add an alias where a type repeats. |
 | The version that renamed an item. | `#[moved_from]` with the previous wire line. | Correct the version. |
 | Where a crate of your own comes from. | Its version only. | Write its path or its Git address in `Cargo.toml`. |

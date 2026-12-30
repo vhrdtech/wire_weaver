@@ -1,5 +1,6 @@
 //! Tests of `ww_registry`, one file per feature.
 
+pub mod app_handle;
 #[cfg(test)]
 mod c_interface;
 #[cfg(test)]

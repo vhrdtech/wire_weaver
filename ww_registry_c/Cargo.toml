@@ -13,8 +13,12 @@ homepage.workspace = true
 default = []
 # build against std instead of no_std: tests
 std = ["critical-section/std", "ww_registry/std"]
-# the critical section of the static library is the firmware's `ww_port_lock` and `ww_port_unlock`
-port-lock = ["critical-section/restore-state-u32"]
+# the critical section of the static library is the firmware's `ww_port_lock` and `ww_port_unlock`; nothing on a PC
+port-lock = []
+
+[target.'cfg(target_os = "none")'.dependencies]
+# the state of the firmware's lock. Only without an OS: beside `std` it would be a second kind of state
+critical-section = { workspace = true, features = ["restore-state-u32"] }
 
 [dependencies]
 critical-section.workspace = true

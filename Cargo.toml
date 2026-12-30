@@ -263,9 +263,9 @@ ww_hub_api = { version = "0.1.0", path = "./ww_hub_api", default-features = fals
 ww_json = { version = "0.1.0", path = "./ww_json" }
 ww_lz4 = { version = "0.1.0", path = "./ww_lz4" }
 ww_plugin = { version = "0.1.0", path = "./ww_plugin" }
-ww_registry_c = { version = "0.28.1", path = "./ww_registry_c", default-features = false }
 ww_quantity = { version = "0.1.0", path = "./ww_quantity" }
 ww_registry = { version = "0.28.1", path = "./ww_registry", default-features = false }
+ww_registry_c = { version = "0.28.1", path = "./ww_registry_c", default-features = false }
 ww_self = { version = "0.3.0", path = "./ww_self", default-features = false }
 ww_sketch = { version = "0.28.1", path = "./ww_sketch", default-features = false }
 ww_tap = { version = "0.1.0", path = "./ww_tap", default-features = false }

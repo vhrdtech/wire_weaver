@@ -171,7 +171,7 @@ impl<'a> Wanted<'a> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use wire_weaver::shrink_wrap::{RefVec, SerializeShrinkWrapOwned, UVlq32Backfill};
     use wire_weaver::ww_version::{CompactVersion, FullVersion, GlobalTypeId, Version};
     use ww_client_server::{PathKindOwned, RequestKindOwned, RequestOwned, resource_path};
@@ -255,7 +255,7 @@ mod tests {
     }
 
     /// `Tv`: `mount!(hub)` at 0, `mounts!(ext)` at 1, `info: Info` at 2.
-    fn tv() -> Arc<ApiBundleOwned> {
+    pub(in crate::mount) fn tv() -> Arc<ApiBundleOwned> {
         let mount = || ApiItemKindOwned::Mount {
             expects: None,
             presence_ty: TypeOwned::OutOfLine {

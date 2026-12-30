@@ -24,6 +24,8 @@
 
 ### Features
 
+- After `SlotView::api`, requests are for that API: another one mounted refuses them with `slot::MountChanged`, nothing runs (SRV-129).
+- `SlotView::for_api` names the API by its hash; `MountBackend::request_for` compares and serves in one step (SRV-129).
 - `api_id::encode_into` writes the API id string at run time, for an API built at start (SRV-125).
 - `Encoded<T>`: a handler returns an answer's bytes made at build time, without the encoder of `T` (SRV-121).
 - `lifecycle::ArmTable` and `Level::element_at`: which levels of an API programs arm (SRV-122).

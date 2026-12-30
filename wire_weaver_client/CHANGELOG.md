@@ -164,6 +164,7 @@
 
 ### Features
 
+- `Commander` and `MountView` in a local slot refuse requests built for another API with `slot::MountChanged` (SRV-129).
 - Recordings leave out hold tokens and arming ids inside a mount slot too; a capture titles such requests `InMount` (SRV-129).
 - `DynResource::arming` and `prepare_arm`: arm a level of an API known only at run time (SRV-122).
 - `DynResource::can_arm`: whether programs arm a level, also where its API only names the trait (SRV-122).

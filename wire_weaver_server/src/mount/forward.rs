@@ -664,8 +664,7 @@ mod waiting_tests;
 mod tests {
     use super::*;
     use crate::mount::global_paths::tests::{tags, tv};
-    use std::future::Pending;
-    use std::io;
+    use crate::mount::link::tests::Silent;
     use std::net::SocketAddr;
     use wire_weaver::shrink_wrap::UNib32;
     use wire_weaver::{
@@ -676,18 +675,6 @@ mod tests {
     use ww_client_server::forwarded::{ForwardedPeer, ForwardedPrincipal};
     use ww_client_server::ww_si::Millis;
     use ww_device::PeerMeta;
-
-    /// A backend whose link never opens.
-    struct Silent;
-
-    impl Connect for Silent {
-        type Stream = futures_util::io::Cursor<Vec<u8>>;
-        type Opening = Pending<io::Result<Self::Stream>>;
-
-        fn connect(&self) -> Self::Opening {
-            std::future::pending()
-        }
-    }
 
     struct Stopped;
 

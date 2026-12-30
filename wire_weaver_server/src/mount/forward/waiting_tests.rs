@@ -1,11 +1,7 @@
 //! Requests that wait for the link to their backend: it never opens here, so nothing reaches a backend.
 
-use std::future::Pending;
-use std::io;
-
 use futures_util::FutureExt;
 use wire_weaver::shrink_wrap::UNib32;
-use wire_weaver::ww_version::{ApiHashOwned, ApiHashPairOwned, FullVersionOwned, VersionOwned};
 use wire_weaver::{ConnectionId, Peer, SerializedEvent, ServerTag};
 use ww_device::PeerMeta;
 use ww_link::DeviceInfoOwned;
@@ -13,21 +9,10 @@ use ww_link::DeviceInfoOwned;
 use super::*;
 use crate::mount::MountOptions;
 use crate::mount::global_paths::tests::tv;
+use crate::mount::link::tests::{Silent, device_info};
 
 /// The path of the slot's `api`.
 const HUB: [u32; 2] = [0, 1];
-
-/// A backend whose link never opens.
-struct Silent;
-
-impl Connect for Silent {
-    type Stream = futures_util::io::Cursor<Vec<u8>>;
-    type Opening = Pending<io::Result<Self::Stream>>;
-
-    fn connect(&self) -> Self::Opening {
-        std::future::pending()
-    }
-}
 
 /// A clock that stands still.
 struct StoppedAt(Instant);
@@ -48,23 +33,9 @@ fn path(ids: &[u32]) -> Vec<ResourceIndex> {
         .collect()
 }
 
+/// The facts of the hub.
 fn info() -> DeviceInfoOwned {
-    DeviceInfoOwned {
-        dev_link_version: ww_link::LINK_VERSION,
-        api_model_version: ww_link::LINK_VERSION,
-        user_api_version: FullVersionOwned::new("hub_api".to_owned(), VersionOwned::new(0, 1, 0)),
-        hash: ApiHashPairOwned {
-            no_docs: ApiHashOwned { hash: vec![1; 8] },
-            with_docs: ApiHashOwned { hash: vec![2; 8] },
-        },
-        dev_max_message_len: 512,
-        packet_accumulation_time_us: 0,
-        token: 0,
-        image_facts: ww_link::ImageFacts::default(),
-        user_api_wire: None,
-        request_context: true,
-        rx_frames: 0,
-    }
+    device_info(&[1; 8], 1)
 }
 
 /// The forwarder of one connection, with a hub up at its slot whose link to this connection never opens.

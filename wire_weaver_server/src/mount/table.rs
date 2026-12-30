@@ -156,6 +156,9 @@ struct Table<C> {
     version: u64,
     /// How often a backend came up, in any slot: [Up::id] of the last one.
     ups: u64,
+    /// The load each slot announced last. Kept when nothing is mounted there any more: the next backend counts on. One
+    /// entry for each path the program ever mounted at and that had a backend up.
+    loads: BTreeMap<Vec<u32>, LoadCount>,
     /// [Mounts::run] waits on this for a change.
     waker: Option<Waker>,
 }
@@ -181,6 +184,7 @@ impl<C: Connect> Mounts<C> {
                 slots: BTreeMap::new(),
                 version: 0,
                 ups: 0,
+                loads: BTreeMap::new(),
                 waker: None,
             })),
             events: Fanout::new(EVENTS_QUEUED_MAX),
@@ -441,21 +445,26 @@ impl<C: Connect> Mounts<C> {
             }
         }
         {
-            let mut table = locked(&self.table);
+            let mut guard = locked(&self.table);
+            let table = &mut *guard;
             table.ups += 1;
             let id = table.ups;
             let Some(slot) = table.slots.get_mut(key).filter(|slot| slot.epoch == epoch) else {
-                drop(table);
+                drop(guard);
                 // mounted again or unmounted meanwhile; only `run` learns, so nothing newer is undone
                 locked(&self.routes.0).unmount(api_path);
                 return;
             };
+            let load = table
+                .loads
+                .entry(key.to_vec())
+                .and_modify(|load| *load = load.next())
+                .or_insert(LoadCount(1));
             slot.presence = MountPresenceOwned::Up {
                 api: info.user_api_version.clone(),
                 hash,
                 wire: info.user_api_wire,
-                // it wraps, as the counter of the wire form does
-                load: Some(LoadCount(id.to_le_bytes()[0])),
+                load: Some(*load),
             };
             slot.up = Some(Up {
                 id,
@@ -655,6 +664,8 @@ fn paths(key: &[u32]) -> Vec<ResourceIndex> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::mount::global_paths::tests::tv;
+    use crate::mount::link::tests::{Silent, device_info};
 
     /// A backend that tells no hash can't be told from another one: each time it comes up it has another tag.
     #[test]
@@ -676,5 +687,31 @@ mod tests {
             assert_ne!(first.no_docs, second.no_docs);
             assert_ne!(first_tag, second_tag);
         }
+    }
+
+    /// Each slot counts its own loads: another slot's leave its count alone, and mounting anew goes on from it.
+    #[test]
+    fn a_slot_counts_its_own_loads() {
+        let mounts = Mounts::new(tv());
+        let [hub, ext] = [paths(&[0, 1]), paths(&[1, 2, 1])];
+        let up = |slot: &[ResourceIndex]| {
+            mounts.mount(slot, Silent, MountOptions::default());
+            mounts.came_up(slot, device_info(&[1; 8], 1));
+        };
+        let load = |slot: &[ResourceIndex]| match mounts.presence(slot) {
+            MountPresenceOwned::Up { load, .. } => load,
+            MountPresenceOwned::Absent => None,
+        };
+        up(&hub);
+        assert_eq!(load(&hub), Some(LoadCount(1)));
+        // as often as the count takes to wrap
+        for _ in 0..256 {
+            up(&ext);
+        }
+        assert_eq!(load(&ext), Some(LoadCount(0)));
+        assert_eq!(load(&hub), Some(LoadCount(1)));
+        assert!(mounts.unmount(&hub));
+        up(&hub);
+        assert_eq!(load(&hub), Some(LoadCount(2)));
     }
 }

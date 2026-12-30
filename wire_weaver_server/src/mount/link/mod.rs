@@ -647,4 +647,4 @@ pub(crate) fn random_nonzero() -> u64 {
 }
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;

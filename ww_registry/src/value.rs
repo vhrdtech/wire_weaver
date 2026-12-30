@@ -183,6 +183,7 @@ numbers!(u8 u16 u32 u64 i8 i16 i32 i64 f32 f64);
 const fn named_unit<U: Unit>() -> &'static UnitDef<'static> {
     match U::EXPR {
         UnitExpr::Named(def) => def,
+        // spirit-level: allow(C0005) evaluated when the crate is built
         _ => panic!(
             "a registry's unit has a name: declare `V/s` with `exact_units::unit!`, not as `Per<Volt, Second>`"
         ),

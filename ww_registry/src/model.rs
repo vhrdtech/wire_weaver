@@ -17,7 +17,7 @@ use ww_self::{NumericBaseType, PropertyAccess};
 
 use crate::error::SetupErrorKind;
 use crate::range::{Limits, NumberType};
-use crate::registry::{Entry, Kind, Place, Table};
+use crate::registry::{Entry, Kind, Slot, Table};
 use crate::value::{ChoiceDef, NumberShape, Quantity, Shape};
 
 /// Different units, scales, origins, enums and generic types of one registry.
@@ -40,6 +40,7 @@ const EXACT_UNITS: FullVersion<'static> = FullVersion::new("exact_units", Versio
 const PLAIN: Quantity = Quantity {
     unit: match <exact_units::units::Ratio as Unit>::EXPR {
         UnitExpr::Named(def) => def,
+        // spirit-level: allow(C0005) evaluated when the crate is built
         _ => panic!("a ratio is a named unit"),
     },
     is_base: false,
@@ -99,7 +100,7 @@ impl Definitions {
             list: [None; TYPES_MAX],
             is_full: false,
         };
-        for entry in entries.iter().filter_map(Place::entry) {
+        for entry in entries.iter().filter_map(Slot::entry) {
             match entry.kind {
                 Kind::Property { source, limits, .. } => all.add_shape(source.shape(), &limits),
                 Kind::Method { callee, .. } => {
@@ -345,7 +346,7 @@ impl Items<'_> {
 impl BundleSource for Items<'_> {
     fn items(&self, list: &mut ItemList<'_, '_>) -> Result<(), ShrinkWrapError> {
         (0..)
-            .zip(self.entries.iter().filter_map(Place::entry))
+            .zip(self.entries.iter().filter_map(Slot::entry))
             .try_for_each(|(id, entry)| self.item(list, id, entry))
     }
 
@@ -436,7 +437,7 @@ pub(crate) fn has_docs(doc: &str, entries: &Table) -> bool {
     !doc.is_empty()
         || entries
             .iter()
-            .filter_map(Place::entry)
+            .filter_map(Slot::entry)
             .any(|entry| !entry.doc.is_empty())
 }
 

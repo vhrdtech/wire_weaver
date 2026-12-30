@@ -5,7 +5,7 @@ use ww_device::mount::flat::Refusal;
 
 use crate::cell::Source;
 use crate::range::Limits;
-use crate::registry::{Entry, Kind, NAME_LEN_MAX, Place, Table};
+use crate::registry::{Entry, Kind, NAME_LEN_MAX, Place, Slot, Table};
 use crate::value::Shape;
 
 /// The first mistake of a [Registry](crate::Registry), with the item it is about.
@@ -112,7 +112,7 @@ impl core::error::Error for SetupError {}
 const TEXT_LEN_MAX: u32 = 160;
 
 /// The table served after a mistake.
-pub(crate) const SETUP_ERROR: &Table = &[Place::Used(Entry {
+pub(crate) const SETUP_ERROR: &Table = &[Slot(Place::Used(Entry {
     name: "setup_error",
     doc: "",
     kind: Kind::Property {
@@ -120,7 +120,7 @@ pub(crate) const SETUP_ERROR: &Table = &[Place::Used(Entry {
         limits: Limits::None,
         writable: false,
     },
-})];
+}))];
 
 /// The shape of `setup_error`. Its text is the frozen registry's error, which answers the read itself.
 struct ErrorText;

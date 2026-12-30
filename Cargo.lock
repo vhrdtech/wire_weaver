@@ -4507,6 +4507,7 @@ dependencies = [
 name = "run_time_registry"
 version = "0.28.1"
 dependencies = [
+ "cc",
  "exact_units",
  "futures-util",
  "mount_model_api",
@@ -4520,6 +4521,7 @@ dependencies = [
  "ww_link",
  "ww_quantity",
  "ww_registry",
+ "ww_registry_c",
  "ww_self",
  "ww_sketch",
 ]
@@ -7241,6 +7243,18 @@ dependencies = [
  "ww_device",
  "ww_numeric",
  "ww_self",
+]
+
+[[package]]
+name = "ww_registry_c"
+version = "0.28.1"
+dependencies = [
+ "critical-section",
+ "exact_units",
+ "shrink_wrap",
+ "ww_device",
+ "ww_link",
+ "ww_registry",
 ]
 
 [[package]]

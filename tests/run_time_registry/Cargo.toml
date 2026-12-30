@@ -10,6 +10,9 @@ description = "Tests of ww_registry: an API built at start, served as the whole 
 
 [dependencies]
 
+[build-dependencies]
+cc.workspace = true
+
 [dev-dependencies]
 exact_units = { workspace = true, features = ["electrical", "shrink_wrap", "std", "thermal"] }
 futures-util.workspace = true
@@ -24,8 +27,15 @@ ww_device.workspace = true
 ww_link.workspace = true
 ww_quantity.workspace = true
 ww_registry = { workspace = true, features = ["std"] }
+ww_registry_c = { workspace = true, features = ["std"] }
 ww_self = { workspace = true, features = ["std"] }
 ww_sketch = { workspace = true, features = ["std"] }
 
-[lints]
-workspace = true
+# The workspace lints, copied: this crate holds unsafe code (`unsafe = true` in layers.toml), which the workspace
+# forbids. Every unsafe block has a `// SAFETY:` comment.
+[lints.cargo]
+unused_workspace_dependencies = "deny"
+
+[lints.rust]
+unsafe_code = "allow" # unsafe = true in layers.toml: the workspace forbids it elsewhere
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(fuzzing)'] }

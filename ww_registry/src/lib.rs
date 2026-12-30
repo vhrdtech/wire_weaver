@@ -52,7 +52,7 @@ pub use error::{SetupError, SetupErrorKind};
 pub use frozen::{Frozen, FrozenModule};
 pub use model::TYPES_MAX;
 pub use range::{Limits, Number, NumberType};
-pub use registry::{Item, Method, NAME_LEN_MAX, Property, Registry, Storage};
+pub use registry::{Item, Method, NAME_LEN_MAX, Property, Registry, Slot, Storage};
 pub use value::{ChoiceDef, NumberShape, Quantity, Shape, Text, Value};
 pub use wire_weaver::CommonError;
 pub use ww_device::mount::flat::Refusal;

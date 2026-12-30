@@ -244,6 +244,7 @@ This page lists the crates of the root workspace. The first table links each pub
 | [`recursive`](tests/recursive) | runtime | Tests of self-referential user types in an API (RefBox, RefVec of the type itself) |
 | [`recursive_api`](tests/recursive_api) | runtime | API with self-referential user types: an expression tree through RefBox and a tree through RefVec |
 | [`redundant_can`](tests/redundant_can) | runtime | Tests redundant CAN (TR-49): nodes on two and three simulated buses that break, stall and come back |
+| [`run_time_registry`](tests/run_time_registry) | runtime | Tests of ww_registry: an API built at start, served as the whole device and in a mount slot |
 | [`sensor_packet`](examples/sensor_packet) | runtime | A sensor node's radio packet on the wire with shrink_wrap alone: no API, no framework |
 | [`series`](tests/series) | runtime | Tests of Series<T> (SW-60) in every position of an API, through generated server and client code |
 | [`series_api`](tests/series_api) | runtime | Series<T> (SW-60) of numbers in every position of an API: arguments, returns, fields, properties, streams |
@@ -344,8 +345,11 @@ This page lists the crates of the root workspace. The first table links each pub
 | [`ww_local_socket`](ww_local_socket) | runtime | WireWeaver over local sockets: user-only Unix sockets and named pipes, the holders handover |
 | [`ww_plugin`](ww_plugin) | runtime | Device arguments and the protocol an executable ww plugin (ww-NAME) needs, without the ww hub |
 | [`ww_quantity`](ww_quantity) | runtime | ww_si quantities known only from introspection data: units, values, text input and conversion for dynamic WireWeaver clients |
+| [`ww_registry`](ww_registry) | runtime | A device API built at start with a few calls, no macro and no heap: properties on static cells, methods as functions, units from the types |
+| [`ww_registry_c`](ww_registry_c) | runtime | The C interface of ww_registry: a device API built at start from C variables and functions |
 | [`ww_settings`](ww_settings/ww_settings) | runtime | Power-cut safe settings store for devices: a struct of fields with defaults, kept as an evolvable shrink_wrap record in NOR flash |
 | [`ww_settings_derive`](ww_settings/ww_settings_derive) | runtime | #[derive(Settings)] for ww_settings groups |
+| [`ww_sketch`](ww_sketch) | runtime | Prototypes in a few lines: cells, methods and plots of a sketch, served beside its blocking loop |
 | [`ww_stream`](ww_stream) | runtime | Counted and reliable WireWeaver streams: positions, loss accounting, acknowledgements, stores, backfill |
 | [`ww_tap`](ww_tap) | runtime | Link tap: the hook a transport reports frames, messages and link events of a WireWeaver link to |
 | [`ww_timebase`](ww_timebase) | runtime | Device clock and time synchronisation data types and API |

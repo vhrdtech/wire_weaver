@@ -33,6 +33,7 @@ crates = [
     "ww_link",
     "ww_lz4",
     "ww_registry",
+    "ww_registry_c",
     "ww_self",
     "ww_settings",
     "ww_sketch",
@@ -81,6 +82,7 @@ published = [
     "ww_plugin",
     "ww_quantity",
     "ww_registry",
+    "ww_registry_c",
     "ww_self",
     "ww_settings",
     "ww_settings_derive",
@@ -745,6 +747,7 @@ lint = "tier-clippy-set"
 crates = [
     "connection_memory",
     "observe_batched",
+    "run_time_registry",
     "shrink_wrap_c",
     "wire_weaver_client",
     "ww_client_server",
@@ -752,6 +755,8 @@ crates = [
     "ww_framer",
     "ww_local_socket",
     "ww_lz4",
+    "ww_registry",
+    "ww_registry_c",
     "ww_settings",
     "ww_stream",
 ]

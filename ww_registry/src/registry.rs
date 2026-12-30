@@ -28,7 +28,7 @@ const MODEL_LEN_MIN: usize = 256;
 /// to 550 bytes, another unit about 170. [Frozen::model_len] is what an API took. A model that doesn't fit is a
 /// [SetupErrorKind::ModelTooLong].
 pub struct Storage<const ITEMS: usize, const MODEL: usize> {
-    entries: [Place; ITEMS],
+    entries: [Slot; ITEMS],
     model: [u8; MODEL],
 }
 
@@ -39,7 +39,7 @@ impl<const ITEMS: usize, const MODEL: usize> Storage<ITEMS, MODEL> {
             assert!(MODEL >= MODEL_LEN_MIN, "a model of 256 bytes at least");
         };
         Storage {
-            entries: [const { Place::Free }; ITEMS],
+            entries: [const { Slot::FREE }; ITEMS],
             model: [0; MODEL],
         }
     }
@@ -99,8 +99,21 @@ impl Place {
     }
 }
 
+/// Room for one item, for memory that isn't a [Storage]: see [Registry::in_parts].
+#[repr(transparent)]
+pub struct Slot(pub(crate) Place);
+
+impl Slot {
+    /// Without an item.
+    pub const FREE: Slot = Slot(Place::Free);
+
+    pub(crate) fn entry(&self) -> Option<&Entry> {
+        self.0.entry()
+    }
+}
+
 /// The items by id.
-pub(crate) type Table = [Place];
+pub(crate) type Table = [Slot];
 
 /// An API while it is put together, see the [crate docs](crate).
 ///
@@ -123,9 +136,19 @@ impl Registry {
         storage: &'static mut Storage<ITEMS, MODEL>,
         name: &'static str,
     ) -> Self {
+        Self::in_parts(&mut storage.entries, &mut storage.model, name)
+    }
+
+    /// [new](Self::new) in memory whose size is known only at start, as the C interface gets it: a slot for each item,
+    /// and the buffer of the model, 256 bytes at least. In a shorter one the device can't even tell a mistake.
+    pub fn in_parts(
+        slots: &'static mut [Slot],
+        model: &'static mut [u8],
+        name: &'static str,
+    ) -> Self {
         let mut registry = Registry {
-            entries: &mut storage.entries,
-            model: &mut storage.model,
+            entries: slots,
+            model,
             len: 0,
             name,
             doc: "",
@@ -220,6 +243,18 @@ impl Registry {
         }
     }
 
+    /// The item registered last, to say more about it in a later call. After a mistake its calls do nothing.
+    pub fn last_item(&mut self) -> Item<'_> {
+        let index = match self.error {
+            Some(_) => None,
+            None => self.len.checked_sub(1),
+        };
+        Item {
+            registry: self,
+            index,
+        }
+    }
+
     /// The first mistake so far. The length of the model shows only at [freeze](Self::freeze).
     pub fn error(&self) -> Option<SetupError> {
         self.error
@@ -257,16 +292,16 @@ impl Registry {
             self.fail(SetupErrorKind::BadName, name);
         } else if used
             .iter()
-            .filter_map(Place::entry)
+            .filter_map(Slot::entry)
             .any(|entry| entry.name == name)
         {
             self.fail(SetupErrorKind::DuplicateName, name);
         } else if let Some(entry) = self.entries.get_mut(self.len) {
-            *entry = Place::Used(Entry {
+            *entry = Slot(Place::Used(Entry {
                 name,
                 doc: "",
                 kind,
-            });
+            }));
             index = Some(self.len);
             self.len += 1;
         } else {
@@ -348,7 +383,7 @@ impl Item<'_> {
     }
 
     fn entry(&mut self) -> Option<&mut Entry> {
-        self.registry.entries.get_mut(self.index?)?.entry_mut()
+        self.registry.entries.get_mut(self.index?)?.0.entry_mut()
     }
 }
 

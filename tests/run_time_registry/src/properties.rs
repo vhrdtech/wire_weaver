@@ -6,13 +6,15 @@ use exact_units::prefix::{Centi, Milli};
 use exact_units::units::{Ratio, Second, Volt};
 use exact_units::{Fixed, Range};
 use wire_weaver::prelude::*;
+use wire_weaver::shrink_wrap::BufWriter;
 use wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned;
 use wire_weaver_client::Error;
 use wire_weaver_client::ww_numeric::NumericValue;
 use wire_weaver_client::ww_self::{ApiBundleOwned, ValueOwned};
 use ww_client_server::RequestKindOwned;
 use ww_registry::{
-    Cell, Celsius, CommonError, SetupError, SetupErrorKind, Text, Trigger, Value, choice,
+    Cell, Celsius, ChoiceDef, CommonError, Limits, Refusal, SetupError, SetupErrorKind, Shape,
+    Source, Text, Trigger, Value, choice,
 };
 
 use crate::device::{Bench, refusal, registry, storage, value_type, write_of};
@@ -338,6 +340,63 @@ fn every_mistake_names_its_item() {
         nameless.introspection().len() > 32,
         "the error itself is served"
     );
+}
+
+/// The text of every mistake is served from the shortest storage, whatever the length of the name.
+#[test]
+fn the_shortest_storage_tells_a_mistake() {
+    let name = "a_name_as_long_as_a_name_can_be_";
+    assert_eq!(name.len(), ww_registry::NAME_LEN_MAX);
+    static A: Cell<bool> = Cell::new(false);
+    let mut app = ww_registry::Registry::new(storage::<1, 256>(), name);
+    app.property(name, &A).doc("Said twice.");
+    app.property(name, &A);
+    let app = app.freeze();
+    let error = app.error().expect("a mistake");
+    assert_eq!(error.kind, SetupErrorKind::DuplicateName);
+    let bundle = ApiBundleOwned::from_ww_bytes_owned(app.introspection()).expect("a model");
+    assert_eq!(bundle.root.items[0].ident, "setup_error");
+}
+
+/// More types than the model's tables hold are a mistake found at the end.
+#[test]
+fn too_many_types_are_a_mistake() {
+    const NAMES: [&str; ww_registry::TYPES_MAX + 1] = [
+        "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r",
+        "s", "t", "u", "v", "w", "x", "y", "z", "a1", "b1", "c1", "d1", "e1", "f1", "g1",
+    ];
+    for count in [ww_registry::TYPES_MAX, ww_registry::TYPES_MAX + 1] {
+        let mut app = ww_registry::Registry::new(storage::<40, 8192>(), "oven");
+        for name in &NAMES[..count] {
+            let variants = &["Off"];
+            let choice = Choice(Box::leak(Box::new(ChoiceDef { name, variants })));
+            app.source(name, Box::leak(Box::new(choice)));
+        }
+        let too_many = count > ww_registry::TYPES_MAX;
+        let kind = app.freeze().error().map(|e| e.kind);
+        assert_eq!(kind, too_many.then_some(SetupErrorKind::TooManyTypes));
+    }
+}
+
+/// A source whose enum is made for the test.
+struct Choice(&'static ChoiceDef);
+
+impl Source for Choice {
+    fn shape(&self) -> Shape {
+        Shape::Choice(self.0)
+    }
+    fn limits(&self) -> Limits {
+        Limits::None
+    }
+    fn read(&self, _: &mut BufWriter<'_>) -> Result<(), Refusal> {
+        Err(Refusal::TooLong)
+    }
+    fn write(&self, _: &[u8], _: &Limits) -> Result<(), Refusal> {
+        Err(Refusal::Undecodable)
+    }
+    fn revision(&self) -> u16 {
+        0
+    }
 }
 
 /// The definitions of a quantity are those the macros write for the same type: every host tool that knows one knows

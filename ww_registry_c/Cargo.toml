@@ -1,0 +1,34 @@
+[package]
+name = "ww_registry_c"
+version.workspace = true
+authors.workspace = true
+description = "The C interface of ww_registry: a device API built at start from C variables and functions"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[features]
+default = []
+# build against std instead of no_std: tests
+std = ["critical-section/std", "ww_registry/std"]
+# the critical section of the static library is the firmware's `ww_port_lock` and `ww_port_unlock`
+port-lock = ["critical-section/restore-state-u32"]
+
+[dependencies]
+critical-section.workspace = true
+exact_units = { workspace = true, features = ["dimensionless", "electrical", "shrink_wrap"] }
+shrink_wrap.workspace = true
+ww_device.workspace = true
+ww_link.workspace = true
+ww_registry.workspace = true
+
+# The workspace lints, copied: this crate holds unsafe code (`unsafe = true` in layers.toml), which the workspace
+# forbids. Every unsafe block has a `// SAFETY:` comment.
+[lints.cargo]
+unused_workspace_dependencies = "deny"
+
+[lints.rust]
+unsafe_code = "allow" # unsafe = true in layers.toml: the workspace forbids it elsewhere
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(fuzzing)'] }

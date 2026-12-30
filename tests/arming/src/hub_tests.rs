@@ -312,3 +312,5 @@ async fn a_program_arms_behind_an_older_hub() {
     assert_eq!(bench.call().await, "disarm Closed");
     bench.stop().await;
 }
+
+mod blocking_tests;

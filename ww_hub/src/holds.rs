@@ -58,6 +58,9 @@ pub(crate) struct Holds {
     /// What a request replaced that takes a level again, until its answer: one of [Holds::taken] goes on as this when
     /// the device refuses
     replaced: Vec<Replaced>,
+    /// Levels whose programs left before the device answered their disarm, with the priority of their loss: it is told
+    /// when the device doesn't disarm them
+    leaving: Vec<(Taken, Priority)>,
     /// The lowest priority each connected program used: its loss is told with this one, so it overtakes none of its
     /// requests on the way
     lowest: BTreeMap<u32, Priority>,
@@ -203,7 +206,8 @@ pub(crate) enum Asked {
     Feed(u32, Instant, Protocol),
     /// The program ends it: forgotten already, and back when the device refuses
     End(Option<Box<Taken>>),
-    /// The program disarms it: free once the device says so, armed as before when it refuses
+    /// The program disarms it: free once the device says so, armed as before when it refuses, and lost when the program
+    /// is gone by then
     Disarm(u32),
     /// The hub asks for the longest hold time of the level
     Terms(u32),
@@ -327,6 +331,9 @@ impl Holds {
             ending: false,
         };
         taken.tunnel = self.moved(secret, tunnel);
+        // it is back
+        self.leaving
+            .retain(|(held, _)| !held.is(secret, &taken.level));
         match act {
             Act::Take(who) => {
                 taken.who = holder_name(who).to_string();
@@ -360,13 +367,14 @@ impl Holds {
             // without a seq no answer comes
             Act::End if secret.is_arming() && request.seq.0 != 0 => {
                 let mut known = self.taken.iter_mut();
-                match known.find(|held| held.is(secret, &taken.level)) {
-                    Some(held) => {
-                        held.ending = true;
-                        Some(Asked::Disarm(held.id))
-                    }
-                    None => Some(Asked::End(None)),
+                let known = known.find(|held| held.is(secret, &taken.level));
+                if let Some(held) = known {
+                    held.ending = true;
+                    return Some(Asked::Disarm(held.id));
                 }
+                // armed before this hub, or over already: the answer tells
+                taken.ending = true;
+                Some(Asked::Disarm(self.note(taken)))
             }
             Act::End => Some(Asked::End(
                 self.take_out(secret, &taken.level).map(Box::new),
@@ -457,10 +465,11 @@ impl Holds {
             }
             Asked::Disarm(id) => {
                 let protocol = Protocol::Arming { mount: 0 };
-                match value.is_ok_and(|answer| protocol.is_ended(answer)) {
-                    true => self.forget(id),
-                    false => self.goes_on(id),
+                if !value.is_ok_and(|answer| protocol.is_ended(answer)) {
+                    return self.goes_on(id);
                 }
+                self.forget(id);
+                _ = self.left_behind(id);
             }
             Asked::ByHub { id, protocol, done } => {
                 let ended = value.as_ref().is_ok_and(|answer| protocol.is_ended(answer));
@@ -478,8 +487,9 @@ impl Holds {
         None
     }
 
-    /// No answer comes: the request never went out, or the device said nothing for long.
-    pub(crate) fn unanswered(&mut self, asked: Asked, here: bool) {
+    /// No answer comes: the request never went out, or the device said nothing for long. Returns a request as
+    /// [Holds::answered] does.
+    pub(crate) fn unanswered(&mut self, asked: Asked, here: bool) -> Option<(Vec<u8>, Asked)> {
         match asked {
             Asked::Take(id, ..) => _ = self.replaced_by(id),
             Asked::Feed(..) => {}
@@ -489,9 +499,10 @@ impl Holds {
                     self.taken.extend(taken.map(|taken| *taken));
                 }
             }
-            Asked::Disarm(id) => self.goes_on(id),
+            Asked::Disarm(id) => return self.goes_on(id),
             Asked::ByHub { done, .. } => done.tell(Err(NotEnded::NoAnswer)),
         }
+        None
     }
 
     /// `tunnel` is gone: the requests that tell the device its holds are lost, a level before the ones above it. All
@@ -509,7 +520,9 @@ impl Holds {
         let mut gone: Vec<Taken> = gone.collect();
         self.replaced.retain(|before| before.held.tunnel != tunnel);
         if gone.iter().all(|held| held.ending) {
-            // the disarms the program asked for go out by themselves
+            // the disarms the program asked for go out by themselves, and their answers decide
+            self.leaving
+                .extend(gone.into_iter().map(|held| (held, lowest)));
             return vec![];
         }
         // else they are dropped with all it had queued, so their levels are disarmed here too
@@ -658,11 +671,20 @@ impl Holds {
         }
     }
 
-    /// The device didn't disarm `id`.
-    fn goes_on(&mut self, id: u32) {
+    /// The device didn't disarm `id`, as far as the hub knows. Returns what tells it that the program is gone, when it is.
+    fn goes_on(&mut self, id: u32) -> Option<(Vec<u8>, Asked)> {
         if let Some(held) = self.known(id) {
             held.ending = false;
+            return None;
         }
+        let (held, lowest) = self.left_behind(id)?;
+        Some((held.lost(lowest)?, Asked::End(None)))
+    }
+
+    /// Takes out the level `id` of a program that left while it was disarmed.
+    fn left_behind(&mut self, id: u32) -> Option<(Taken, Priority)> {
+        let at = self.leaving.iter().position(|(held, _)| held.id == id)?;
+        Some(self.leaving.remove(at))
     }
 
     /// The device ended the hold `id`.

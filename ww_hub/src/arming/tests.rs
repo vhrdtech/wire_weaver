@@ -126,7 +126,7 @@ pub(crate) fn not_armed(seq: u32, why: NotArmed) -> Vec<u8> {
 }
 
 /// An answer with an error: the device didn't run the call.
-fn refused() -> Vec<u8> {
+pub(crate) fn refused() -> Vec<u8> {
     late_reply(1)
 }
 
@@ -296,6 +296,57 @@ fn a_level_the_program_disarmed_is_not_lost() {
     let asked = holds.sent(1, &disarm(2, End::Closed)).unwrap();
     holds.unanswered(asked, true);
     assert_eq!(left(&mut holds, 1).len(), 1, "nobody knows");
+}
+
+/// The device refuses a disarm, or never answers it, once its program is gone: the level is lost, with a word to the
+/// device that passes no request of the program.
+#[test]
+fn a_disarm_that_failed_behind_its_program_is_a_loss() {
+    for is_answered in [false, true] {
+        let mut holds = armed(1);
+        holds.sent(1, &write_to(2, &MOTOR, Priority::LOWEST));
+        let asked = holds.sent(1, &disarm(3, End::Leave)).unwrap();
+        assert!(left(&mut holds, 1).is_empty(), "the device decides");
+        let more = if is_answered {
+            holds.answered(asked, &refused(), false)
+        } else {
+            holds.unanswered(asked, false)
+        };
+        let (end, asked) = more.expect("nobody else ends it");
+        assert!(disarmed(&end) == (MOTOR.to_vec(), ID, End::Lost));
+        assert_eq!(priority(&end), Priority::LOWEST);
+        assert!(holds.answered(asked, &refused(), false).is_none(), "once");
+    }
+}
+
+/// After a handover the first call the hub sees can be the disarm.
+#[test]
+fn a_refused_disarm_of_a_level_the_hub_never_saw_is_a_loss() {
+    let mut holds = Holds::default();
+    holds.tell(1, told());
+    let asked = holds.sent(1, &disarm(1, End::Leave)).unwrap();
+    assert!(!is_armed(&holds));
+    assert!(holds.standing(path_of).is_empty(), "anybody can say so");
+    assert!(left(&mut holds, 1).is_empty());
+    let (end, _) = holds.answered(asked, &refused(), false).unwrap();
+    assert!(disarmed(&end) == (MOTOR.to_vec(), ID, End::Lost));
+}
+
+#[test]
+fn a_disarm_behind_its_program_is_no_loss_when_it_worked_or_the_program_is_back() {
+    let mut holds = armed(1);
+    let asked = holds.sent(1, &disarm(2, End::Closed)).unwrap();
+    left(&mut holds, 1);
+    assert!(holds.answered(asked, &kept(2), false).is_none());
+
+    let mut holds = armed(1);
+    let asked = holds.sent(1, &disarm(2, End::Leave)).unwrap();
+    left(&mut holds, 1);
+    holds.tell(2, told());
+    let pinged = holds.sent(2, &ping(1)).unwrap();
+    assert!(holds.answered(asked, &refused(), false).is_none());
+    holds.answered(pinged, &kept(1), true);
+    assert!(is_armed(&holds));
 }
 
 /// What the program had queued is dropped when one of its levels is lost, the disarm of another one with it.

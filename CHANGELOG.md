@@ -11,6 +11,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+## [0.29.0] - 2026-12-31
+
 - `ww call` into a mount slot reached the device's own item with the same id (TOOL-41). See `wire_weaver_cli`.
 - Redundant CAN takes less CPU time to receive: an empty bus costs one short look (TR-49). See `ww_device`.
 - A ping of an armed level needs less stack; the book has what arming costs (SRV-122). See `ww_device`.

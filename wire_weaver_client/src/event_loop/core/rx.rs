@@ -126,8 +126,8 @@ pub(crate) struct TakenBack {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct RxPart {
     pub last_rx_ago: Duration,
-    /// Streams open on the device, by path
-    pub streams: Vec<Vec<u32>>,
+    /// Streams open on the device: path, and the tags of its mount slots, see [RxDispatcher::open_streams]
+    pub streams: Vec<(Vec<u32>, Vec<ww_client_server::mount::ApiTag>)>,
     /// The `Observe` request of each observed level, as last sent
     pub observed: Vec<Vec<u8>>,
     /// Forwarded requests waiting for their answer: seq and tag (CLT-98)
@@ -166,7 +166,7 @@ impl RxCore {
     pub fn link_part(&self, now: Instant) -> RxPart {
         RxPart {
             last_rx_ago: self.link.last_rx_ago(now),
-            streams: self.dispatcher.open_stream_paths(),
+            streams: self.dispatcher.open_streams(),
             observed: self.dispatcher.observe_requests(),
             forwards: self.dispatcher.forward_tags(),
         }

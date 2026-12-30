@@ -13,6 +13,13 @@ use crate::envelope;
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Tags(Vec<ApiTag>);
 
+impl From<Vec<ApiTag>> for Tags {
+    /// `tags` with the outermost first.
+    fn from(tags: Vec<ApiTag>) -> Self {
+        Tags(tags)
+    }
+}
+
 impl Tags {
     /// The tags around `kind`. Whatever else it does is [RequestKind::innermost], which refuses one with more layers.
     pub(crate) fn of(kind: &RequestKind<'_>) -> Self {
@@ -96,6 +103,11 @@ pub(crate) mod tests {
             ApiTag::of_owned(&pair).unwrap()
         };
         Tags(apis.iter().map(tag).collect())
+    }
+
+    /// The tags as a handover lists them.
+    pub(crate) fn listed(tags: Tags) -> Vec<ApiTag> {
+        tags.0
     }
 
     /// `request` as a program sends it that built it for `tags`.

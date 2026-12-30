@@ -26,6 +26,7 @@
 
 - Programs share a stream or an observed level in a mount slot only when built for the same API (SRV-129).
 - Holds, armed levels and claims work through a mount slot that checks which API a request was built for (SRV-129).
+- After a live handover the hub closes and shares streams in a mount slot with the API they were opened for (SRV-129).
 - `Armed::tell` answers `NoSuchLevel` where the hub has the device's API and no `Arming` is there (SRV-122).
 - An `arm` is refused by another program's claim at, above or under the level; pings and disarms pass it (SRV-122).
 - `arm`, `ping` and `disarm` at a shared time or in a multi request are refused at once (SRV-122).

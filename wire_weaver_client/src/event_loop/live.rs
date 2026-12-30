@@ -132,7 +132,9 @@ mod with_hub {
     use ww_tap::{Dir, Tap};
 
     use super::{Outcome, RxCtl};
-    use crate::adopt::{HandoverOwned, LinkResidualOwned, MediumResidualOwned, TraitIdOwned};
+    use crate::adopt::{
+        HandoverOwned, LinkResidualOwned, MediumResidualOwned, TraitIdOwned, split_streams,
+    };
     use crate::event_loop::core::{RxPart, ToRx, TxCore, TxOutput, TxPart, now};
     use crate::event_loop::medium::{self, MediumRx, MediumTx};
     use crate::event_loop::transport::MessageTx;
@@ -322,6 +324,7 @@ mod with_hub {
     /// The link's residual, from the parts of the paused cores: nothing of the medium.
     pub(crate) fn link_residual(tx: TxPart, rx: RxPart) -> LinkResidualOwned {
         let ms = |d: std::time::Duration| d.as_millis().min(u32::MAX as u128) as u32;
+        let (streams, streams_in_slots) = split_streams(rx.streams);
         LinkResidualOwned {
             token: tx.token,
             device_info: tx.device_info,
@@ -335,8 +338,9 @@ mod with_hub {
                 .into_iter()
                 .map(|(id, major, minor)| TraitIdOwned { id, major, minor })
                 .collect(),
-            streams: rx.streams,
+            streams,
             observed: rx.observed,
+            streams_in_slots,
         }
     }
 

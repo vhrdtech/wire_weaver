@@ -17,7 +17,7 @@ use tokio::sync::{mpsc, oneshot};
 use tokio::time::Instant;
 use tracing::{debug, info, warn};
 use wire_weaver::shrink_wrap::UNib32;
-use wire_weaver_client::adopt::{HandoverOwned, LinkResidualOwned};
+use wire_weaver_client::adopt::HandoverOwned;
 use wire_weaver_client::internal::{Adopted, Command, ForwardCheck, ForwardTag, Forwarded};
 use wire_weaver_client::ww_client_server::{Priority, RequestKindOwned};
 use wire_weaver_client::ww_self::ApiBundleOwned;
@@ -388,26 +388,10 @@ pub(crate) async fn adopt(
             return Err(e);
         }
     };
-    let LinkResidualOwned {
-        streams, observed, ..
-    } = link;
     start(hub, key, slot, cmd, routes, sink, move |state| {
         state.set_capture(capture);
         state.tunnels.insert(tunnel, queue);
-        for path in streams {
-            state.streams.insert(
-                path,
-                Stream {
-                    subs: vec![tunnel],
-                    ..Default::default()
-                },
-            );
-        }
-        for request in observed {
-            if let Op::Observe(spot, cfg) = envelope::classify(&request) {
-                state.observes(tunnel, &spot, &cfg);
-            }
-        }
+        state.goes_on_with(tunnel, link);
     })
     .await
     .ok_or_else(|| "the device's event loop is gone".to_string())
@@ -1414,10 +1398,7 @@ impl State {
             stream.waiting.retain(|(t, _)| *t != id);
             let last = stream.subs.is_empty() && !stream.opening && stream.waiting.is_empty();
             if last {
-                close.push(Spot {
-                    path: path.clone(),
-                    tags: stream.tags.clone().unwrap_or_default(),
-                });
+                close.extend(stream.spots(path));
             }
             !last
         });

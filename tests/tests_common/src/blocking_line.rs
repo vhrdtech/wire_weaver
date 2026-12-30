@@ -14,6 +14,7 @@ use wire_weaver::ww_version::FullVersion;
 use wire_weaver::{BlockingEventQueue, CallContext, WireWeaverApiBackend};
 use ww_client_server::ww_si::Millis;
 use ww_client_server::{Event, EventKind};
+use ww_device::arming::{Arms, WithArms};
 use ww_device::blocking::{LimitWait, PacketSink, Server};
 use ww_device::client::blocking::{Clock, Duplex, Line, PacketSource};
 use ww_device::lifecycle::{HoldTable, WithHolds};
@@ -435,6 +436,21 @@ impl<M: Medium, B: WireWeaverApiBackend<Medium = ()>> Sim<M, B, WithHolds<NoTime
     ) -> Self {
         let (to_device, to_host) = (Wire::default(), Wire::default());
         let server = server::<M>(config, to_host.clone()).with_lifecycle(holds);
+        Self::start(server, backend, to_device, to_host)
+    }
+}
+
+impl<M: Medium, B: WireWeaverApiBackend<Medium = ()>, const PLACES: usize>
+    Sim<M, B, WithArms<NoTimed, PLACES>>
+{
+    /// A device with power that serves `backend` and lets programs arm its levels with `arms`.
+    pub fn with_arming(
+        config: LinkConfig<'static>,
+        backend: B,
+        arms: &'static Arms<PLACES>,
+    ) -> Self {
+        let (to_device, to_host) = (Wire::default(), Wire::default());
+        let server = server::<M>(config, to_host.clone()).with_arming(arms);
         Self::start(server, backend, to_device, to_host)
     }
 }

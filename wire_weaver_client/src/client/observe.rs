@@ -921,7 +921,7 @@ fn level_of(
     let tags = mount.tags();
     if let Some(level) = levels.get(path).filter(|l| !l.is_ended()) {
         let level = level.clone().level();
-        // spirit-level: allow(nested-locks) lock order: the observe registry, then a level; no path takes a level first
+        // lock order: the observe registry, then a level; no path takes a level first
         let is_same = level.lock().tags.is_same(&tags);
         return match is_same {
             true => Ok(level),

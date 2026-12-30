@@ -7,7 +7,7 @@ use arming_api::{MACHINE_FULL_GID, MACHINE_WIRE_VERSION};
 use board_sim::line::{End as LineEnd, Line};
 use board_sim::tasks::{Mailbox, SimClock, World};
 use embassy_futures::select::{Either, Either3, select, select3};
-use tests_common::blocking_line::{Packets, Sim};
+use tests_common::blocking_line::{Medium, Packets, Sim};
 use wire_weaver::lifecycle::{
     ArmTable, CheckError, Event, GoingDown, HoldRule, Level, LevelKey, Levels, Place, SafeValue,
     Step,
@@ -47,6 +47,63 @@ mod remote_blocking {
         client = "embedded", use_async = false, slot_len = 64,
     );
 }
+
+/// Why the motor didn't run to the end of its work.
+#[derive(Debug, PartialEq)]
+enum MotorError {
+    /// The level is not armed, or its arming not ended: refused, or no answer.
+    Refused,
+    /// The other board ended the arming, or doesn't answer.
+    Lost(ArmingLost),
+}
+
+impl From<ArmingLost> for MotorError {
+    fn from(lost: ArmingLost) -> Self {
+        Self::Lost(lost)
+    }
+}
+
+impl<E> From<CallError<'_, E>> for MotorError {
+    fn from(_: CallError<'_, E>) -> Self {
+        Self::Refused
+    }
+}
+
+// --8<-- [start:arm_async]
+/// Does `work` with the motor armed.
+async fn with_motor_armed(
+    remote: &remote::Remote<'_, SimClock>,
+    me: &Program<'_>,
+    work: impl Future<Output = ()>,
+) -> Result<(), MotorError> {
+    let link = remote.link();
+    let motor = remote.motor().arm_path();
+    let mut armed = link.arm(me, &motor, None).await?;
+    match select(link.ping_while_armed(&mut armed), work).await {
+        Either::First(lost) => Err(lost.into()),
+        Either::Second(()) => Ok(link.disarm(armed, End::Closed).await?),
+    }
+}
+// --8<-- [end:arm_async]
+
+/// The blocking client on the simulated line.
+type Remote<'b> = remote_blocking::Remote<'b, <Packets as Medium>::Host, Machines>;
+
+// --8<-- [start:arm_blocking]
+/// Calls `step` with the motor armed until it returns `false`.
+fn step_motor(
+    remote: &mut Remote<'_>,
+    me: &Program<'_>,
+    mut step: impl FnMut(&mut Remote<'_>) -> bool,
+) -> Result<(), MotorError> {
+    let motor = remote.motor().arm_path();
+    let mut armed = remote.link().arm(me, &motor, None)?;
+    while step(remote) {
+        remote.link().ping(&mut armed)?;
+    }
+    Ok(remote.link().disarm(armed, End::Closed)?)
+}
+// --8<-- [end:arm_blocking]
 
 /// The motor, two axes, the laser and the fan.
 const PLACES: usize = 5;
@@ -425,6 +482,64 @@ fn a_blocking_client_arms_a_level() {
     assert_eq!(disarmed, Ok(()));
     world.pass(Duration::from_millis(1));
     assert_eq!(end_of(arms, MOTOR).why, Ended::Closed);
+}
+
+/// The code of the book's page: the motor stays armed while the work goes on, and is closed after it.
+#[test]
+fn the_motor_is_armed_for_its_work() {
+    let arms = new_arms();
+    let clock = SimClock::default();
+    let peer: Peer<2, ARMING_SLOT_LEN, SimClock> = Peer::with_clock(clock.clone());
+    let (mut world, line, remote) = connected(&clock, &peer, arms, 2);
+    let me = Program::new(7, "remote");
+    let work = async {
+        clock.wait_until(clock.now() + Duration::from_secs(2)).await;
+        assert_eq!(armed_by(arms, MOTOR), "remote", "for four times the time");
+    };
+    assert_eq!(world.run(with_motor_armed(&remote, &me, work)), Ok(()));
+    world.pass(Duration::from_millis(1));
+    assert_eq!(end_of(arms, MOTOR).why, Ended::Closed);
+
+    let work = async {
+        line.set_lost(true);
+        std::future::pending().await
+    };
+    let lost = Err(MotorError::Lost(ArmingLost::Silent));
+    assert_eq!(world.run(with_motor_armed(&remote, &me, work)), lost);
+}
+
+/// The same with a loop that blocks.
+#[test]
+fn the_motor_is_armed_for_its_steps() {
+    let arms = new_arms();
+    let world = Machines::with_arming(device_config(), Machine, arms);
+    let mut buffers = Buffers::<{ remote_blocking::MESSAGE_LEN }>::new();
+    let mut remote = remote_blocking::Remote::connect(
+        world.line(),
+        world.clone(),
+        remote_blocking::link_config(token),
+        &mut buffers,
+    )
+    .expect("connect");
+    let me = Program::new(7, "remote");
+    let mut left = 20;
+    let ran = step_motor(&mut remote, &me, |_| {
+        world.pass(Duration::from_millis(100));
+        assert_eq!(armed_by(arms, MOTOR), "remote");
+        left -= 1;
+        left > 0
+    });
+    assert_eq!(ran, Ok(()));
+    world.pass(Duration::from_millis(1));
+    assert_eq!(end_of(arms, MOTOR).why, Ended::Closed);
+
+    // a step that hangs loses the level
+    let hung = step_motor(&mut remote, &me, |_| {
+        world.pass(Duration::from_millis(600));
+        true
+    });
+    assert_eq!(hung, Err(MotorError::Lost(ArmingLost::Silent)));
+    assert_eq!(end_of(arms, MOTOR).why, Ended::TimeOver);
 }
 
 /// A program that stops pinging, as one whose board resets, loses its level and is told so.

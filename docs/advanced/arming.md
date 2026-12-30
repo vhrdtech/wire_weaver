@@ -124,6 +124,7 @@ which level it arms. The hub then does three things:
 
 The hub never pings for a program, so a hub that hangs cannot hide a crash. An older hub does not know this call. It
 passes the pings on, and the library writes one warning. The device alone then ends the arming, after the time in force.
+On such a hub, another program's claim on the level keeps the pings out, and the arming is lost.
 
 ## Levels that keep going
 
@@ -143,7 +144,7 @@ that is armed refuses a hold. The simulated bench supply serves holds with `--ho
 cargo run -p bench_supply --example bench_supply_sim -- --holds
 ```
 
-## Python, `ww`, and firmware
+## Python and `ww`
 
 In Python, `level.arm("name")` is a `with` block. A normal end of the block disarms the level, and an exception counts
 as a loss. A script that pings from its own loop says `auto_ping=False`, and `ping()` raises `wire_weaver.ArmingLost` once
@@ -163,8 +164,46 @@ A script with no such loop lets the library ping:
 and counts as lost otherwise. `ww lifecycle show` prints the values that a level declares, and `ww lifecycle test`
 tries them on a device.
 
-Firmware that arms a level of another board uses the embedded client, with the same three steps. It makes a `Program`
-from random bits, arms with `arm` and the level's `arm_path()`, and pings with `ping_while_armed` or `ping`.
+## From the firmware of another board
+
+A controller can arm a level of the board that it drives. When the controller resets or its cable breaks, the other
+board writes the safe values. The [client for firmware](board_calls_board.md) does this with the feature `arming` of
+`ww_device`.
+
+The firmware makes one `Program` at its start, from 64 random bits and a name. Take new bits after every reset, for
+example from the random number generator of the chip. With the same bits after a reset, the board would continue the
+arming from before it. The generated client of a level that mounts the trait has the method `arm_path`, which says where
+the level is.
+
+In async firmware, one task pings while another future does the work:
+
+```rust
+--8<-- "tests/board_peers/src/arming_tests.rs:arm_async"
+```
+
+The pings are sent ahead of calls that wait for their answers. Each ping needs a free slot, so give the `Peer` one slot
+more than the number of calls that run at once. A slot of `ARMING_SLOT_LEN` bytes, which is 64, is long enough for the
+calls of the trait.
+
+This task keeps pinging when another task hangs. To cover that case, let the loop that does the work call `ping`
+instead of `ping_while_armed`. Blocking firmware always works this way:
+
+```rust
+--8<-- "tests/board_peers/src/arming_tests.rs:arm_blocking"
+```
+
+`ping` sends nothing until a ping is due, so the loop can call it on every pass. It has to do so more often than every
+quarter of the time in force. A blocking call sends no pings while it waits, so its timeout has to be shorter than that
+too.
+
+The rules after a loss differ from those of the client library on a PC:
+
+- `ping` returns `ArmingLost`, which says that the other board ended the arming, or that no ping was answered in time.
+  The loss is final for this `Armed`.
+- The client does not refuse later calls to the level. Where a program is optional, the other board takes such a write,
+  so the firmware itself has to stop writing.
+- A dropped `Armed` sends nothing. The level stays armed until the time in force is over. Call `disarm` to end the
+  arming at once.
 
 ## In the API
 

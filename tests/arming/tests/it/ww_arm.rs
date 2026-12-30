@@ -11,8 +11,6 @@ use tests_common::TestDevice;
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, BufReader};
 use tokio::process::{Child, Command};
 use wire_weaver::lifecycle::Place;
-use wire_weaver_client::cache_introspection;
-use wire_weaver_client::snapshots::Resolver;
 use ww_arming::{ArmState, EndRecord, Ended};
 
 /// The laser, after the motor and the two axes with a place.
@@ -40,10 +38,6 @@ fn device() -> (TestDevice, &'static MachineArms, String) {
 /// `ww arm laser -- sh -c SCRIPT` on the device at `url`, with a home of its own and without a hub.
 fn ww_arm(name: &str, url: &str, script: &str) -> Child {
     let home = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("ww_arm_{name}"));
-    // the machine sends no introspection data: `ww` knows its API from before
-    let known = Resolver::offline(&tests_common::test_workspace()).with_cache(&home);
-    let hash = async_impl::api_hash().make_owned();
-    cache_introspection(&known, &async_impl::WW_SELF_BYTES, &hash).expect("a cache of its own");
     let mut command = Command::new(env!("CARGO_BIN_EXE_ww_arming"));
     for (key, _) in std::env::vars_os() {
         if key.to_string_lossy().starts_with("WW_") {

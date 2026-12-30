@@ -407,6 +407,7 @@ pub mod async_impl {
         property_model = "_=get_set",
         hold_elements = 2,
         multi_req = true,
+        introspect = "with_docs",
     );
 }
 

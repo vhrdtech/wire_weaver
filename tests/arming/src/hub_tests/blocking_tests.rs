@@ -68,7 +68,7 @@ async fn the_hub_disarms_for_a_killed_blocking_program() {
 /// The motor has `#[claim]`: nobody else writes to it while the program has it armed.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_blocking_program_arms_with_the_claim() {
-    let mut bench = Bench::start("blocking-claim");
+    let mut bench = Bench::start_described("blocking-claim");
     let (socket, key) = (bench.socket(), bench.key.clone());
     let (armed_tx, armed_rx) = tokio::sync::oneshot::channel();
     let (done, wait) = std::sync::mpsc::channel::<()>();

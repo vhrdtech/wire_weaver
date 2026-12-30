@@ -1,7 +1,7 @@
 //! Programs behind a ww hub. The device writes down each call of the trait `Arming` it gets, and waits [PATIENCE] for a
 //! ping: no time runs out in a test, so no test asks the clock whether the hub or the time ended an arming.
 
-use crate::live::{Client, PATIENCE, start_for_hub};
+use crate::live::{Client, PATIENCE, Undescribed, start_described, start_for_hub};
 use futures_util::io::{AsyncReadExt, AsyncWriteExt};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -81,8 +81,17 @@ fn hub_config(dir: &Path, version: &str) -> HubConfig {
 
 impl Bench {
     fn start(name: &str) -> Self {
+        Self::start_with(name, start_for_hub)
+    }
+
+    /// The hub knows the API of the device.
+    fn start_described(name: &str) -> Self {
+        Self::start_with(name, start_described)
+    }
+
+    fn start_with(name: &str, start: impl FnOnce(&str) -> TestDevice) -> Self {
         let path = format!("arming/hub-{name}");
-        let device = start_for_hub(&path);
+        let device = start(&path);
         let (tx, calls) = mpsc::unbounded_channel();
         device.filter_requests(move |bytes| {
             if let Some(call) = arming_call(bytes) {
@@ -588,7 +597,7 @@ fn older_hub(bench: &Bench) -> (String, TestDevice, mpsc::UnboundedReceiver<Vec<
     // another server with the name of the hub's API: no call of a newer hub is there
     let server = tests_common::start_device_async_ipc(
         &api,
-        crate::live::machine(),
+        Undescribed(crate::live::machine()),
         ww_hub_api::HUB_FULL_GID,
         ww_hub_api::HUB_WIRE_VERSION,
         tests_common::api!(crate::machine::async_impl),

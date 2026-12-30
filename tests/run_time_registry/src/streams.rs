@@ -2,6 +2,7 @@
 //! real clients.
 
 use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicU32, Ordering};
 
 use wire_weaver::prelude::*;
 use wire_weaver::shrink_wrap::option_any_vec::OptionAnyVec;
@@ -25,7 +26,8 @@ use ww_client_server::{
 use ww_quantity::DynQuantity;
 use ww_registry::stream::{Stream, StreamSource};
 use ww_registry::{
-    CLIENTS_MAX, Cell, Celsius, Frozen, Instant, Millis, SetupErrorKind, Shape, Text, choice,
+    CLIENTS_MAX, Cell, Celsius, Frozen, Instant, Limits, Millis, Refusal, SetupErrorKind, Shape,
+    Source, Text, choice,
 };
 use ww_sketch::Sketch;
 
@@ -43,9 +45,10 @@ enum Sent {
 
 /// A link that keeps what it is given.
 #[derive(Default)]
-struct Link {
-    messages: Vec<Vec<u8>>,
-    is_full: bool,
+pub struct Link {
+    pub messages: Vec<Vec<u8>>,
+    /// It refuses every message.
+    pub is_full: bool,
 }
 
 impl BlockingEventOut for Link {
@@ -68,6 +71,8 @@ impl BlockingEventOut for Link {
 struct Server {
     app: Frozen,
     link: Link,
+    /// Bytes an answer may have.
+    reply_len: usize,
 }
 
 impl Server {
@@ -76,6 +81,7 @@ impl Server {
         Server {
             app,
             link: Link::default(),
+            reply_len: 256,
         }
     }
 
@@ -95,7 +101,12 @@ impl Server {
         let mut scratch = [0; 256];
         let reply = self
             .app
-            .process_request(&origin, bytes, &mut scratch, &mut self.link)
+            .process_request(
+                &origin,
+                bytes,
+                &mut scratch[..self.reply_len],
+                &mut self.link,
+            )
             .map_err(|error| format!("{error:?}"))?;
         match Event::from_ww_bytes(reply).expect("an event").result {
             Ok(EventKind::Value { data }) => Ok(data.as_slice().to_vec()),
@@ -198,7 +209,7 @@ fn sent(message: &[u8]) -> Sent {
     }
 }
 
-fn on_change(ms: u32) -> ObserveMode {
+pub fn on_change(ms: u32) -> ObserveMode {
     ObserveMode::OnChange {
         min: Micros::new(UNib32(ms * 1000)),
     }
@@ -428,6 +439,103 @@ fn what_cannot_be_observed_is_refused() {
     assert_eq!(server.poll(1), [Sent::Value(0, 5)], "still observed");
 }
 
+/// A property is asked for its revision only when an update may be due: a source may need its whole value for it.
+#[test]
+fn a_revision_is_asked_when_it_decides() {
+    struct Counted {
+        value: Cell<u16>,
+        asked: AtomicU32,
+    }
+    impl Source for Counted {
+        fn shape(&self) -> Shape {
+            self.value.shape()
+        }
+        fn limits(&self) -> Limits {
+            Source::limits(&self.value)
+        }
+        fn read(&self, value: &mut BufWriter<'_>) -> Result<(), Refusal> {
+            self.value.read(value)
+        }
+        fn write(&self, value: &[u8], limits: &Limits) -> Result<(), Refusal> {
+            self.value.write(value, limits)
+        }
+        fn revision(&self) -> u16 {
+            self.asked.fetch_add(1, Ordering::Relaxed);
+            self.value.revision()
+        }
+    }
+    static LIMIT: Counted = Counted {
+        value: Cell::new(5),
+        asked: AtomicU32::new(0),
+    };
+    let asked = || LIMIT.asked.swap(0, Ordering::Relaxed);
+    let mut app = registry("tank");
+    app.source("limit", &LIMIT);
+    let mut server = Server::new(app.freeze());
+
+    server.observe(1, &[(0, on_change(100))], None);
+    assert_eq!(server.poll(1), [Sent::Value(0, 5)]);
+    asked();
+    LIMIT.value.set(6);
+    for ms in 2..=100 {
+        assert_eq!(server.poll(ms), []);
+    }
+    assert_eq!(asked(), 0, "nothing was due");
+    assert_eq!(server.poll(101), [Sent::Value(0, 6)]);
+    assert!(asked() > 0);
+
+    let every = Micros::new(UNib32(5_000));
+    server.observe(1, &[(0, ObserveMode::Periodic { every })], None);
+    assert_eq!(server.poll(200), [Sent::Value(0, 6)]);
+    asked();
+    assert_eq!(server.poll(201), []);
+    assert_eq!(asked(), 0, "a period doesn't look at changes");
+}
+
+/// When the answer to a request doesn't fit, nothing of it is done: what was observed before stays.
+#[test]
+fn an_answer_too_long_changes_nothing() {
+    static A: Cell<u16> = Cell::new(1);
+    static B: Cell<u16> = Cell::new(2);
+    let mut app = registry("tank");
+    app.property("a", &A);
+    for name in ["b", "c", "d", "e", "f", "g", "h"] {
+        app.property(name, &B);
+    }
+    let mut server = Server::new(app.freeze());
+    server.observe(1, &[(0, on_change(1))], None);
+    assert_eq!(server.poll(1), [Sent::Value(0, 1)]);
+
+    let entries = Vec::from_iter((1..8).map(|id| ObserveEntry {
+        index: ResourceIndex::new(UNib32(id)),
+        mode: on_change(1_000),
+    }));
+    let request = ObserveRequest {
+        entries: RefVec::Slice { slice: &entries },
+        patch: false,
+        budget: Some(Fixed::new(UNib32(64))),
+    };
+    let ask = |server: &mut Server| {
+        let cfg = RefBox::new(&request);
+        server.ask(1, &[], RequestKind::Observe { cfg })
+    };
+    server.reply_len = 16;
+    assert_eq!(ask(&mut server), Err("ResponseSerFailed".to_owned()));
+    assert_eq!(server.poll(10), [], "nothing new is observed");
+    A.set(3);
+    assert_eq!(server.poll(20), [Sent::Value(0, 3)], "still observed");
+
+    server.reply_len = 256;
+    ask(&mut server).expect("it fits");
+    let ids = Vec::from_iter(server.poll(30).into_iter().map(|sent| match sent {
+        Sent::Value(id, 2) => id,
+        other => panic!("another value: {other:?}"),
+    }));
+    assert_eq!(ids[0], 1, "the others are observed now");
+    A.set(4);
+    assert!(!server.poll(40).contains(&Sent::Value(0, 4)), "no longer");
+}
+
 /// Two properties that change all the time share the budget evenly, and both end with their last value.
 #[test]
 fn updates_keep_to_the_budget() {
@@ -464,6 +572,23 @@ fn updates_keep_to_the_budget() {
     let sent = counts[0] + counts[1];
     assert!((20..BUDGET / 4).contains(&sent), "{counts:?}");
     assert!(counts[0].abs_diff(counts[1]) <= 2, "{counts:?}");
+}
+
+/// One stream under two names is a mistake of the registration: its items would be shared out among the two.
+#[test]
+fn a_stream_has_one_name() {
+    static LEVEL: Stream<u16, 8> = Stream::new();
+    static OTHER: Stream<u16, 8> = Stream::new();
+    let mut app = registry("tank");
+    app.stream("level", &LEVEL);
+    app.stream("other", &OTHER);
+    assert_eq!(app.error(), None);
+    app.stream("height", &LEVEL);
+    let error = app.error().expect("a mistake");
+    let expected = (SetupErrorKind::DuplicateStream, "height");
+    assert_eq!((error.kind, error.item), expected);
+    let text = "the stream of `height` has another name already";
+    assert_eq!(error.to_string(), text);
 }
 
 /// A stream of texts or enums is a mistake of the registration.
@@ -626,6 +751,30 @@ async fn a_client_observes_cells() {
     let limit = bench.root().child("limit").expect("a known property");
     let written = limit.read(bench.cmd()).await.expect("a read");
     until(&mut observer, "limit", &written).await;
+}
+
+/// Clients of an async server that leave without a word are forgotten once the next one is there: more of them come
+/// and go than there is room for at once.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn lost_clients_make_room() {
+    static LEVEL: Stream<u16, 8> = Stream::new();
+    static LIMIT: Cell<u16> = Cell::new(5);
+    let mut app = registry("tank");
+    app.stream("level", &LEVEL).batched(Millis::new(1));
+    app.property("limit", &LIMIT);
+    let mut bench = Bench::start("streams_lost", app.freeze()).await;
+    for client in 0..=CLIENTS_MAX {
+        let value = u16::try_from(client).expect("a few");
+        let mut level = stream(&bench, "level", None).await;
+        assert!(LEVEL.push(value), "there is room");
+        // a poll sent it, and with that forgot the client before
+        while level.recv().await.expect("an item") != number(value) {}
+        let mut observer = observe(&bench).await;
+        until(&mut observer, "limit", &number(5)).await;
+        bench = bench.reconnect().await;
+        // only now: with the link up they would tell the device
+        drop((level, observer));
+    }
 }
 
 /// On a sketch: a stream opened twice goes on in the newer handle, and a client that comes back with its position gets

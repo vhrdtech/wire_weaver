@@ -398,7 +398,8 @@ impl Frozen {
     }
 
     /// The events of [poll](Self::poll) for a slot, whose buffer takes a few at a time: the others wait for its next
-    /// turn. The slot forgets clients itself.
+    /// turn. All clients of the slot are one here, which stays until its last one closed everything or the firmware
+    /// said [link_lost](ww_device::mount::ModuleSlot::link_lost).
     fn send_watched(&mut self, now: Instant, events: &mut Outbox<'_>) {
         let mut turn = self.watches.start(self.entries, now, |_| true);
         while let Some(item) = self.watches.next(self.entries, &mut turn) {
@@ -558,7 +559,8 @@ impl Module for FrozenModule {
         while let Some((_, len)) = self.api.calls.reply(&mut buf) {
             let reply = buf.get(..len).unwrap_or_default();
             // the others wait for the slot's next turn
-            if !reply.is_empty() && (len > events.room() || events.push(reply).is_err()) {
+            let room = len.min(events.max_message_len());
+            if !reply.is_empty() && (room > events.room() || events.push(reply).is_err()) {
                 return Ok(());
             }
             self.api.calls.remove_reply();
@@ -566,5 +568,10 @@ impl Module for FrozenModule {
         self.introspections.send(self.api.model, events);
         self.api.send_watched((self.clock)(), events);
         Ok(())
+    }
+
+    /// Every observed property is sent again. The items of a lost batch are gone: clients see the gap in its position.
+    fn unsent(&mut self) {
+        self.api.watches.send_again(self.api.entries);
     }
 }

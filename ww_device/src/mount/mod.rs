@@ -23,7 +23,8 @@ use core::mem::MaybeUninit;
 use core::ptr::addr_of_mut;
 
 use shrink_wrap::prelude::{DeserializeShrinkWrap, ShrinkWrapError};
-use shrink_wrap::{BufReader, RefVec};
+use shrink_wrap::ref_box::RefBox;
+use shrink_wrap::{BufReader, RefVec, UVlq32Backfill};
 use wire_weaver::ww_api::mount::MountPresence;
 use wire_weaver::ww_version::{ApiHash, ApiHashPair, FullVersion, Version, WireVersion};
 use wire_weaver::{
@@ -33,7 +34,10 @@ use wire_weaver::{
 use ww_client_server::mount::{
     MountAnswer, MountPrefix, MountRequest, PathArray, PathStore, RewriteError, request_at,
 };
-use ww_client_server::{Error, ErrorKind, RequestKind, ResourceIndex, StreamSideband, err_seq};
+use ww_client_server::observe::ObserveRequest;
+use ww_client_server::{
+    Error, ErrorKind, PathKind, Request, RequestKind, ResourceIndex, StreamSideband, err_seq,
+};
 use ww_self::hash::{SIGNATURE_LEN, api_hash};
 
 use crate::sub_range;
@@ -56,6 +60,9 @@ pub const PATH_IDS_MAX: usize = 16;
 pub const IN_FLIGHT_MAX: usize = 8;
 /// Streams opened and trait levels observed under a slot, closed when the module goes.
 pub const CLOSABLE_MAX: usize = 8;
+/// Bytes the slot's path in front of a module's own takes beyond its ids, at most: a longer count of ids, a longer
+/// length around them, and the alignment before and behind.
+const PATH_EXTRA_MAX: usize = 3;
 /// Answers of the slot's own (refusals, requests a gone module left) waiting to be sent.
 const ANSWERS_MAX: usize = 2 * IN_FLIGHT_MAX + 2;
 /// Bytes of a module's crate name, pre-release and build metadata together, kept by the slot for its `presence`.
@@ -100,6 +107,10 @@ pub trait Module {
         _ = events;
         Ok(())
     }
+
+    /// The parent refused an event of the module that the slot had taken: called once before the next
+    /// [poll](Self::poll). A module that sends the last value of something sends it again. Nothing by default.
+    fn unsent(&mut self) {}
 }
 
 /// Why a [Module] couldn't serve a request.
@@ -144,8 +155,13 @@ impl<S: WireWeaverApiBackend<Medium = ()>> Module for Linked<S> {
 /// ([wire_weaver::EventBuffer::in_band]), sent through a [wire_weaver::EventQueue], the one type a linked server's
 /// dispatcher takes ([Outbox::with_queue]). A message that doesn't fit is dropped and counted
 /// ([ModuleCounters::dropped]).
+///
+/// An event with a path gets the slot's path in front, so the longest one is that much shorter than the slot's `MSG`:
+/// [room](Self::room) and `max_message_len` count with it.
 pub struct Outbox<'b> {
     buf: &'b mut [u8],
+    /// The longest event the slot passes on.
+    len_max: usize,
     written: usize,
     dropped: u32,
 }
@@ -154,19 +170,26 @@ impl<'b> Outbox<'b> {
     fn new(buf: &'b mut [u8]) -> Self {
         Outbox {
             buf,
+            len_max: usize::MAX,
             written: 0,
             dropped: 0,
         }
     }
 
+    /// For a slot that passes on events of `len_max` bytes at most.
+    fn limited_to(mut self, len_max: usize) -> Self {
+        self.len_max = len_max;
+        self
+    }
+
     /// Queue `message`, an encoded `Event`: what a wasm interpreter's host call does with the bytes the module
-    /// hands it.
+    /// hands it. One without a path may be as long as the slot's `MSG`: whether the slot can pass it on shows later.
     ///
     /// # Errors
     ///
     /// [OutboxFull] when it doesn't fit; it is counted as dropped.
     pub fn push(&mut self, message: &[u8]) -> Result<(), OutboxFull> {
-        self.with_queue(|queue| {
+        self.with_limit(usize::MAX, |queue| {
             queue.send_with_blocking(|free| {
                 let to = free
                     .get_mut(..message.len())
@@ -180,17 +203,28 @@ impl<'b> Outbox<'b> {
 
     /// Run `f` with a queue over what is left of the buffer, for a server's dispatcher.
     pub fn with_queue<R>(&mut self, f: impl FnOnce(&mut BlockingEventQueue<'_>) -> R) -> R {
+        self.with_limit(self.max_message_len(), f)
+    }
+
+    /// [with_queue](Self::with_queue) for messages of `len_max` bytes at most.
+    fn with_limit<R>(
+        &mut self,
+        len_max: usize,
+        f: impl FnOnce(&mut BlockingEventQueue<'_>) -> R,
+    ) -> R {
         let free = self.buf.get_mut(self.written..).unwrap_or_default();
-        let buffer = BlockingEventBuffer::in_band_blocking(free);
+        let buffer = BlockingEventBuffer::in_band_blocking(free).max_message_len(len_max);
         let result = f(&mut buffer.queue());
         self.written += buffer.queued_bytes();
-        self.dropped = self.dropped.saturating_add(buffer.dropped());
+        let dropped = buffer.dropped().saturating_add(buffer.refused());
+        self.dropped = self.dropped.saturating_add(dropped);
         result
     }
 
-    /// Bytes a message may have to fit what is left.
+    /// Bytes an event may have to fit what is left, and to be passed on by the slot.
     pub fn room(&mut self) -> usize {
-        self.with_queue(|queue| queue.buffer().room())
+        let len_max = self.len_max;
+        self.with_queue(|queue| queue.buffer().room()).min(len_max)
     }
 }
 
@@ -200,11 +234,18 @@ impl<'b> Outbox<'b> {
 pub struct OutboxFull;
 
 impl BlockingEventOut for Outbox<'_> {
-    fn send_with_blocking<F>(&mut self, ser: F) -> Result<(), wire_weaver::SendError>
+    /// `ser` gets no more bytes than the slot passes on, so a batch it fills them with arrives.
+    fn send_with_blocking<F>(&mut self, mut ser: F) -> Result<(), wire_weaver::SendError>
     where
         F: FnMut(&mut [u8]) -> Result<usize, ShrinkWrapError>,
     {
-        self.with_queue(|queue| queue.send_with_blocking(ser))
+        let len_max = self.len_max;
+        self.with_queue(|queue| {
+            queue.send_with_blocking(|free| {
+                let len = free.len().min(len_max);
+                ser(free.get_mut(..len).unwrap_or_default())
+            })
+        })
     }
 
     fn send_reply_with_blocking<F>(
@@ -215,11 +256,14 @@ impl BlockingEventOut for Outbox<'_> {
     where
         F: FnMut(&mut [u8]) -> Result<usize, ShrinkWrapError>,
     {
-        self.with_queue(|queue| queue.send_reply_with_blocking(route, ser))
+        // no path goes in front of a reply
+        self.with_limit(usize::MAX, |queue| {
+            queue.send_reply_with_blocking(route, ser)
+        })
     }
 
     fn max_message_len(&self) -> usize {
-        wire_weaver::in_band_capacity(self.buf.len())
+        wire_weaver::in_band_capacity(self.buf.len()).min(self.len_max)
     }
 }
 
@@ -319,6 +363,20 @@ impl From<MountAnswer<'static>> for Forwarding {
     }
 }
 
+/// What a client left open under a slot, by its front path.
+struct Closable {
+    path: PathArray<PATH_IDS_MAX>,
+    /// An observed trait level, not a stream.
+    is_level: bool,
+}
+
+impl Closable {
+    const EMPTY: Closable = Closable {
+        path: PathArray::new(),
+        is_level: false,
+    };
+}
+
 /// A [Module] at one mount slot, for one front connection, with every buffer it needs: set it up in place in a
 /// `static` with [ModuleSlot::init]. `MSG` is the longest message in and out (the front link's message limit), `OUT`
 /// the bytes of the module's events per turn.
@@ -343,8 +401,8 @@ pub struct ModuleSlot<M, const MSG: usize, const OUT: usize> {
     prefix: Option<MountPrefix<PathArray<PATH_IDS_MAX>>>,
     in_flight: [(u32, Route); IN_FLIGHT_MAX],
     in_flight_len: usize,
-    /// Front paths of the streams open and the trait levels observed under the slot.
-    closable: [PathArray<PATH_IDS_MAX>; CLOSABLE_MAX],
+    /// The streams open and the trait levels observed under the slot.
+    closable: [Closable; CLOSABLE_MAX],
     closable_len: usize,
     /// Front paths a gone module left open: each is sent a `Close` sideband.
     closing: [PathArray<PATH_IDS_MAX>; CLOSABLE_MAX],
@@ -366,6 +424,8 @@ pub struct ModuleSlot<M, const MSG: usize, const OUT: usize> {
     out_len: usize,
     out_read: usize,
     changed: bool,
+    /// The parent refused an event, and the module doesn't know yet.
+    has_unsent: bool,
     counters: ModuleCounters,
 }
 
@@ -407,6 +467,7 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
                 out_len: _,
                 out_read: _,
                 changed: _,
+                has_unsent: _,
                 counters: _,
             } = s;
         };
@@ -426,10 +487,10 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
                 in_flight.add(i).write((0, Route::EVENT));
             }
             addr_of_mut!((*at).in_flight_len).write(0);
-            let closable = addr_of_mut!((*at).closable).cast::<PathArray<PATH_IDS_MAX>>();
+            let closable = addr_of_mut!((*at).closable).cast::<Closable>();
             let closing = addr_of_mut!((*at).closing).cast::<PathArray<PATH_IDS_MAX>>();
             for i in 0..CLOSABLE_MAX {
-                closable.add(i).write(PathArray::new());
+                closable.add(i).write(Closable::EMPTY);
                 closing.add(i).write(PathArray::new());
             }
             addr_of_mut!((*at).closable_len).write(0);
@@ -456,6 +517,7 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
             addr_of_mut!((*at).out_len).write(0);
             addr_of_mut!((*at).out_read).write(0);
             addr_of_mut!((*at).changed).write(false);
+            addr_of_mut!((*at).has_unsent).write(false);
             addr_of_mut!((*at).counters).write(ModuleCounters::default());
             slot.assume_init_mut()
         }
@@ -471,7 +533,7 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
             prefix: None,
             in_flight: [(0, Route::EVENT); IN_FLIGHT_MAX],
             in_flight_len: 0,
-            closable: [const { PathArray::new() }; CLOSABLE_MAX],
+            closable: [const { Closable::EMPTY }; CLOSABLE_MAX],
             closable_len: 0,
             closing: [const { PathArray::new() }; CLOSABLE_MAX],
             closing_len: 0,
@@ -488,6 +550,7 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
             out_len: 0,
             out_read: 0,
             changed: false,
+            has_unsent: false,
             counters: ModuleCounters {
                 malformed: 0,
                 stray: 0,
@@ -541,7 +604,7 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
         for i in 0..self.closable_len {
             match self.closing.get_mut(self.closing_len) {
                 Some(slot) => {
-                    slot.clone_from(&self.closable[i]);
+                    slot.clone_from(&self.closable[i].path);
                     self.closing_len += 1;
                 }
                 None => self.counters.lost_answers = self.counters.lost_answers.saturating_add(1),
@@ -552,7 +615,60 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
         self.out_len = 0;
         self.out_read = 0;
         self.reply = (0, 0);
+        self.has_unsent = false;
         Some(module)
+    }
+
+    /// No client is left: the module closes its streams and stops what is observed, as when each client had said so.
+    /// For the firmware to call once its last session is down; a module can't see that itself.
+    ///
+    /// It gets a `Close` for each stream and an empty `Observe` for each trait level, without a seq. What it sends
+    /// meanwhile goes out at the next [poll](Self::poll).
+    pub fn link_lost(&mut self) {
+        // a module that fails here is unloaded, with everything that is open
+        while let Some(last) = self.closable_len.checked_sub(1) {
+            self.closable_len = last;
+            let Some(range) = self.closing_request(last) else {
+                // can't happen: the request that opened it fitted, and this one is no longer
+                self.counters.refused = self.counters.refused.saturating_add(1);
+                continue;
+            };
+            self.reply_seq = 0;
+            // nobody waits for an answer, whatever the module says to it
+            _ = self.call_module(range);
+            self.reply = (0, 0);
+        }
+    }
+
+    /// Write the request that ends `closable[at]` into `request_buf`, for the module: its place there.
+    fn closing_request(&mut self, at: usize) -> Option<(usize, usize)> {
+        let closable = self.closable.get(at)?;
+        let slot_ids = self.prefix.as_ref()?.path().len();
+        let below = PathStore::as_slice(&closable.path).get(slot_ids..)?;
+        let nothing = ObserveRequest {
+            entries: RefVec::Slice { slice: &[] },
+            patch: false,
+            budget: None,
+        };
+        let kind = if closable.is_level {
+            RequestKind::Observe {
+                cfg: RefBox::new(&nothing),
+            }
+        } else {
+            RequestKind::StreamSideband {
+                sideband: StreamSideband::Close,
+            }
+        };
+        let request = Request {
+            seq: UVlq32Backfill(0),
+            priority: Priority::NORMAL.to_wire(),
+            context: None,
+            path_kind: PathKind::absolute(below),
+            kind,
+        };
+        let base = self.request_buf.as_ptr() as usize;
+        let bytes = request_at(&request, below, &mut self.request_buf).ok()?;
+        sub_range(base, MSG, bytes)
     }
 
     /// Whether a module is loaded.
@@ -769,8 +885,16 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
         MountAnswer::Forwarded
     }
 
+    /// The longest event of the module that fits `MSG` bytes with the slot's path in front of its own.
+    fn event_len_max(&self) -> usize {
+        let ids = self.prefix.as_ref().map_or(&[][..], MountPrefix::path);
+        let nibbles: usize = ids.iter().map(|id| id.get().len_nibbles()).sum();
+        MSG.saturating_sub(nibbles.div_ceil(2) + PATH_EXTRA_MAX)
+    }
+
     /// Call the module with the request at `range` of `request_buf`; its events land after those not sent yet.
     fn call_module(&mut self, range: (usize, usize)) -> Result<(), ModuleError> {
+        let len_max = self.event_len_max();
         let Some(module) = self.module.as_mut() else {
             return Err(ModuleError::Fault);
         };
@@ -779,7 +903,7 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
             .get(range.0..range.0 + range.1)
             .unwrap_or_default();
         let free = self.out_buf.get_mut(self.out_len..).unwrap_or_default();
-        let mut outbox = Outbox::new(free);
+        let mut outbox = Outbox::new(free).limited_to(len_max);
         let base = self.reply_buf.as_ptr() as usize;
         let result = module.process(request, &mut outbox, &mut self.reply_buf);
         let (written, dropped) = (outbox.written, outbox.dropped);
@@ -807,11 +931,15 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
     }
 
     fn poll_module(&mut self) {
+        let len_max = self.event_len_max();
         let Some(module) = self.module.as_mut() else {
             return;
         };
         let free = self.out_buf.get_mut(self.out_len..).unwrap_or_default();
-        let mut outbox = Outbox::new(free);
+        let mut outbox = Outbox::new(free).limited_to(len_max);
+        if core::mem::take(&mut self.has_unsent) {
+            module.unsent();
+        }
         let result = module.poll(&mut outbox);
         let (written, dropped) = (outbox.written, outbox.dropped);
         self.counters.dropped = self.counters.dropped.saturating_add(dropped);
@@ -850,11 +978,12 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
         };
         let known = self.closable[..self.closable_len]
             .iter()
-            .position(|p| PathStore::as_slice(p) == path);
+            .position(|c| PathStore::as_slice(&c.path) == path);
         match (opens, known) {
             (true, None) if self.closable_len < CLOSABLE_MAX => {
                 let slot = &mut self.closable[self.closable_len];
-                if fill(slot, path).is_ok() {
+                if fill(&mut slot.path, path).is_ok() {
+                    slot.is_level = matches!(kind, RequestKind::Observe { .. });
                     self.closable_len += 1;
                 }
             }
@@ -873,7 +1002,7 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
         let path = prefix.joined();
         if let Some(i) = self.closable[..self.closable_len]
             .iter()
-            .position(|p| PathStore::as_slice(p) == path)
+            .position(|c| PathStore::as_slice(&c.path) == path)
         {
             self.closable.swap(i, self.closable_len - 1);
             self.closable_len -= 1;
@@ -947,9 +1076,10 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
     }
 
     /// The parent refused a message: a request it ended is answered `ResponseSerFailed`, unless that is what was
-    /// refused.
+    /// refused. The module is told of an event at its next turn.
     fn unsent(&mut self, reply: Option<Answering>) {
         self.counters.unsent = self.counters.unsent.saturating_add(1);
+        self.has_unsent |= reply.is_none();
         if let Some(answering) = reply.filter(|a| a.ends) {
             self.answer_refused(answering.seq, answering.route, Refusal::TooLong);
         }

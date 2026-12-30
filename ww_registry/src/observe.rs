@@ -77,7 +77,7 @@ pub(crate) enum Watch {
 pub(crate) struct Observed {
     /// A bit for each client.
     clients: u8,
-    /// Nothing sent since the last request.
+    /// The value goes out whether it changed or not: after a request, and when an update got lost.
     is_new: bool,
     /// The revision of the value sent last.
     revision: u16,
@@ -119,16 +119,17 @@ impl Watch {
 }
 
 impl Observed {
-    /// Whether an update is due at `now`, the property being at `revision`.
-    fn is_due(&self, now: u32, revision: u16) -> bool {
+    /// Whether an update is due at `now`. The property is asked for its `revision` only when that decides, as a source
+    /// may read its whole value for it.
+    fn is_due(&self, now: u32, revision: impl FnOnce() -> u16) -> bool {
         let waited = now.wrapping_sub(self.sent_at);
-        let has_changed = revision != self.revision;
+        let has_changed = || revision() != self.revision;
         self.is_new
             || match self.mode {
-                ObserveMode::OnChange { min } => has_changed && waited >= min.get().0,
+                ObserveMode::OnChange { min } => waited >= min.get().0 && has_changed(),
                 ObserveMode::Periodic { every } => waited >= every.get().0,
                 ObserveMode::OnChangeOrBeat { min, max } => {
-                    (has_changed && waited >= min.get().0) || waited >= max.get().0
+                    waited >= max.get().0 || (waited >= min.get().0 && has_changed())
                 }
                 _ => false,
             }
@@ -330,13 +331,8 @@ impl Watches {
             }
             Ask::Observe(None) => (err_seq::OBSERVE_MALFORMED, ErrorKind::ArgsDesFailed),
             Ask::Observe(Some(request)) => {
-                match self.observe(entries, &request, connection, can_observe) {
-                    Ok(()) => {
-                        let budget = self.budget;
-                        return event(reply, seq, err_seq::OBSERVE_SER, Value, |wr| {
-                            write_granted(entries, &request, can_observe, budget, wr)
-                        });
-                    }
+                match self.wish(entries, request, connection, can_observe) {
+                    Ok(wish) => return self.grant(entries, &wish, seq, reply),
                     Err(refused) => refused,
                 }
             }
@@ -403,14 +399,14 @@ impl Watches {
         }
     }
 
-    /// Set what a client observes. A request that is refused changes nothing.
-    fn observe(
+    /// Check what a client wants to observe. Nothing changes yet.
+    fn wish<'r>(
         &mut self,
         entries: &Table,
-        request: &ObserveRequest<'_>,
+        request: ObserveRequest<'r>,
         connection: ConnectionId,
         can_observe: bool,
-    ) -> Answer<()> {
+    ) -> Answer<Wish<'r>> {
         if request.entries.iter().any(|entry| entry.is_err()) {
             return Err((err_seq::OBSERVE_MALFORMED, ErrorKind::ArgsDesFailed));
         }
@@ -421,34 +417,36 @@ impl Watches {
         let client = self
             .client(entries, connection)
             .ok_or((err_seq::OBSERVE_REFUSED, ErrorKind::Overloaded))?;
-        if !request.patch {
-            for slot in entries {
-                if let watch @ Watch::Observed(_) = slot.watch() {
-                    slot.set_watch(watch.without(client));
-                }
-            }
+        let budget = request.budget.map_or(self.budget, |budget| {
+            budget.get().0.clamp(BURST_MIN, BUDGET_MAX)
+        });
+        Ok(Wish {
+            request,
+            client,
+            can_observe,
+            budget,
+            now: self.now,
+        })
+    }
+
+    /// Answer `wish` with what is observed after it, then do it: an answer that doesn't fit changes nothing.
+    fn grant<'a>(
+        &mut self,
+        entries: &Table,
+        wish: &Wish<'_>,
+        seq: u32,
+        reply: &'a mut [u8],
+    ) -> Result<&'a [u8], Error> {
+        let write = |wr: &mut BufWriter<'_>| wish.write_granted(entries, wr);
+        let Ok(len) = write_event(reply, seq, EventKindDiscriminants::Value, write) else {
+            let error = Refused::new(err_seq::OBSERVE_SER, ErrorKind::ResponseSerFailed);
+            return ser_err_event(reply, seq, error);
+        };
+        for (id, slot) in (0..).zip(entries) {
+            slot.set_watch(wish.after(entries, id, slot));
         }
-        if let Some(budget) = request.budget {
-            self.budget = budget.get().0.clamp(BURST_MIN, BUDGET_MAX);
-        }
-        for (at, entry) in request.entries.iter().flatten().enumerate() {
-            let Ok((slot, source)) = observed_item(entries, request, at, &entry, can_observe)
-            else {
-                continue;
-            };
-            let before = slot.watch();
-            slot.set_watch(match granted_mode(entry.mode) {
-                Some(mode) => Watch::Observed(Observed {
-                    clients: before.clients() | client,
-                    is_new: true,
-                    revision: source.revision(),
-                    sent_at: self.now,
-                    mode,
-                }),
-                None => before.without(client),
-            });
-        }
-        Ok(())
+        self.budget = wish.budget;
+        Ok(reply.get(..len).unwrap_or_default())
     }
 
     /// The bit of the client on `connection`.
@@ -530,7 +528,7 @@ impl Watches {
         };
         match (slot.watch(), kind(entries, turn.at)) {
             (Watch::Observed(watch), Some(Kind::Property { source, .. })) => {
-                let is_due = watch.is_due(self.now, source.revision());
+                let is_due = watch.is_due(self.now, || source.revision());
                 if is_due && self.credit <= 0 {
                     if !turn.is_short {
                         turn.is_short = true;
@@ -632,6 +630,16 @@ impl Watches {
                 self.pass(entries, turn);
             }
             _ => self.pass(entries, turn),
+        }
+    }
+
+    /// An update that counted as sent got lost, whichever it was: each observed property is due again.
+    pub fn send_again(&mut self, entries: &Table) {
+        for slot in entries {
+            if let Watch::Observed(watch) = slot.watch() {
+                let is_new = true;
+                slot.set_watch(Watch::Observed(Observed { is_new, ..watch }));
+            }
         }
     }
 
@@ -737,52 +745,122 @@ fn event(
     kind: EventKindDiscriminants,
     write: impl FnOnce(&mut BufWriter<'_>) -> Result<(), Error>,
 ) -> Result<&[u8], Error> {
-    if seq == 0 {
-        return Ok(&[]);
-    }
-    let write_event = |reply: &mut [u8]| {
-        let mut wr = BufWriter::new(reply);
-        let event = EventBuilder::new(seq, &mut wr)?;
-        let event_kind = EventKindBuilder::new(&mut wr)?;
-        write(&mut wr)?;
-        event_kind.finish_with_kind(kind, &mut wr);
-        event.finish(true, &mut wr);
-        wr.finish_and_take().map(<[u8]>::len)
-    };
-    let len: Result<usize, Error> = write_event(&mut *reply);
-    match len {
+    match write_event(reply, seq, kind, write) {
         Ok(len) => Ok(reply.get(..len).unwrap_or_default()),
         Err(_) => ser_err_event(reply, seq, Refused::new(es, ErrorKind::ResponseSerFailed)),
     }
 }
 
-/// The property an entry of a request is about, or why it isn't observed. `at` is the entry's place in the request.
-fn observed_item<'t>(
-    entries: &'t Table,
-    request: &ObserveRequest<'_>,
-    at: usize,
-    entry: &ObserveEntry,
-    can_observe: bool,
-) -> Result<(&'t Slot, &'static dyn Source), ObserveRefusal> {
-    let index = usize::try_from(entry.index.get().0).unwrap_or(usize::MAX);
-    let slot = entries.get(index).ok_or(ObserveRefusal::NoSuchIndex)?;
-    let source = match slot.entry() {
-        Some(Entry {
-            kind: Kind::Property { source, .. },
-            ..
-        }) if can_observe => *source,
-        _ => return Err(ObserveRefusal::NotObservable),
-    };
-    if matches!(
-        entry.mode,
-        ObserveMode::Samples { .. } | ObserveMode::Unknown(_)
-    ) {
-        return Err(ObserveRefusal::ModeNotSupported);
+/// Write the event `kind` under `seq` with what `write` writes: its length, 0 for the seq 0.
+fn write_event(
+    reply: &mut [u8],
+    seq: u32,
+    kind: EventKindDiscriminants,
+    write: impl FnOnce(&mut BufWriter<'_>) -> Result<(), Error>,
+) -> Result<usize, Error> {
+    if seq == 0 {
+        return Ok(0);
     }
-    let mut earlier = request.entries.iter().flatten().take(at);
-    match earlier.any(|earlier| earlier.index == entry.index) {
-        true => Err(ObserveRefusal::Duplicate),
-        false => Ok((slot, source)),
+    let mut wr = BufWriter::new(reply);
+    let event = EventBuilder::new(seq, &mut wr)?;
+    let event_kind = EventKindBuilder::new(&mut wr)?;
+    write(&mut wr)?;
+    event_kind.finish_with_kind(kind, &mut wr);
+    event.finish(true, &mut wr);
+    wr.finish_and_take().map(<[u8]>::len)
+}
+
+/// A checked request to observe.
+struct Wish<'r> {
+    request: ObserveRequest<'r>,
+    /// The bit of the client.
+    client: u8,
+    /// The properties can be observed.
+    can_observe: bool,
+    /// Bytes per second.
+    budget: u32,
+    now: u32,
+}
+
+impl Wish<'_> {
+    /// The watch of `slot`, the item `id`, once this is done.
+    fn after(&self, entries: &Table, id: u32, slot: &Slot) -> Watch {
+        let before = match slot.watch() {
+            watch @ Watch::Observed(_) if !self.request.patch => watch.without(self.client),
+            watch => watch,
+        };
+        // a second entry of an item is refused
+        let mut asked = self.request.entries.iter().flatten().enumerate();
+        let Some((at, entry)) = asked.find(|(_, entry)| entry.index.get().0 == id) else {
+            return before;
+        };
+        if self.refusal(entries, at, &entry).is_some() {
+            return before;
+        }
+        match granted_mode(entry.mode) {
+            Some(mode) => Watch::Observed(Observed {
+                clients: before.clients() | self.client,
+                is_new: true,
+                // the first update sets it
+                revision: 0,
+                sent_at: self.now,
+                mode,
+            }),
+            None => before.without(self.client),
+        }
+    }
+
+    /// Why the entry at the place `at` of the request isn't observed, `None` when it is.
+    fn refusal(&self, entries: &Table, at: usize, entry: &ObserveEntry) -> Option<ObserveRefusal> {
+        let index = usize::try_from(entry.index.get().0).unwrap_or(usize::MAX);
+        let Some(slot) = entries.get(index) else {
+            return Some(ObserveRefusal::NoSuchIndex);
+        };
+        let is_property = matches!(
+            slot.entry(),
+            Some(Entry {
+                kind: Kind::Property { .. },
+                ..
+            })
+        );
+        if !is_property || !self.can_observe {
+            return Some(ObserveRefusal::NotObservable);
+        }
+        if matches!(
+            entry.mode,
+            ObserveMode::Samples { .. } | ObserveMode::Unknown(_)
+        ) {
+            return Some(ObserveRefusal::ModeNotSupported);
+        }
+        let mut earlier = self.request.entries.iter().flatten().take(at);
+        earlier
+            .any(|earlier| earlier.index == entry.index)
+            .then_some(ObserveRefusal::Duplicate)
+    }
+
+    /// Write the `ObserveGranted`: every property observed after this, in order, and the entries refused.
+    fn write_granted(&self, entries: &Table, wr: &mut BufWriter<'_>) -> Result<(), Error> {
+        wr.align_byte();
+        let mut granted = RefVecBuilder::<ObserveEntry>::new(wr)?;
+        for (id, slot) in (0..).zip(entries) {
+            if let Watch::Observed(watch) = self.after(entries, id, slot) {
+                let entry = ObserveEntry {
+                    index: ResourceIndex::new(UNib32(id)),
+                    mode: watch.mode,
+                };
+                granted.push(wr, &entry)?;
+            }
+        }
+        granted.finish(wr)?;
+        let mut refused = RefVecBuilder::<ObserveRefused>::new(wr)?;
+        for (at, entry) in self.request.entries.iter().flatten().enumerate() {
+            if let Some(reason) = self.refusal(entries, at, &entry) {
+                let index = entry.index;
+                refused.push(wr, &ObserveRefused { index, reason })?;
+            }
+        }
+        refused.finish(wr)?;
+        wr.write(&Budget::new(UNib32(self.budget)))
     }
 }
 
@@ -801,35 +879,4 @@ fn granted_mode(mode: ObserveMode) -> Option<ObserveMode> {
         }),
         _ => None,
     }
-}
-
-/// Write the `ObserveGranted` after `request`: every property observed now, in order, and the entries refused.
-fn write_granted(
-    entries: &Table,
-    request: &ObserveRequest<'_>,
-    can_observe: bool,
-    budget: u32,
-    wr: &mut BufWriter<'_>,
-) -> Result<(), Error> {
-    wr.align_byte();
-    let mut granted = RefVecBuilder::<ObserveEntry>::new(wr)?;
-    for (id, slot) in (0..).zip(entries) {
-        if let Watch::Observed(watch) = slot.watch() {
-            let entry = ObserveEntry {
-                index: ResourceIndex::new(UNib32(id)),
-                mode: watch.mode,
-            };
-            granted.push(wr, &entry)?;
-        }
-    }
-    granted.finish(wr)?;
-    let mut refused = RefVecBuilder::<ObserveRefused>::new(wr)?;
-    for (at, entry) in request.entries.iter().flatten().enumerate() {
-        if let Err(reason) = observed_item(entries, request, at, &entry, can_observe) {
-            let index = entry.index;
-            refused.push(wr, &ObserveRefused { index, reason })?;
-        }
-    }
-    refused.finish(wr)?;
-    wr.write(&Budget::new(UNib32(budget)))
 }

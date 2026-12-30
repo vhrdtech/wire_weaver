@@ -34,7 +34,7 @@
 extern "C" {
 #endif
 
-/* Errors. The numbers don't change. 1 to 10 are mistakes of the registration, and how often to blink an LED. Those
+/* Errors. The numbers don't change. 1 to 11 are mistakes of the registration, and how often to blink an LED. Those
  * from 100 on are about the one call that returns them: it did nothing. */
 #define WW_OK 0
 #define WW_TABLE_FULL 1        /* more items than the storage has room for */
@@ -49,6 +49,7 @@ extern "C" {
 #define WW_TOO_MANY_TYPES 8    /* too many different units */
 #define WW_UNSUPPORTED 9       /* this library doesn't serve such an item */
 #define WW_CALL_TOO_LONG 10    /* a method with more than 64 bytes of arguments or of return value */
+#define WW_DUPLICATE_STREAM 11 /* another item has the same stream */
 #define WW_NULL 100            /* a null pointer where none may be */
 #define WW_BAD_TEXT 101        /* a string that is not UTF-8 */
 #define WW_BUSY 102            /* another call for this app is running */

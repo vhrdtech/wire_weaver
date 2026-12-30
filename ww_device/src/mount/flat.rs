@@ -7,6 +7,7 @@
 
 use shrink_wrap::BufWriter;
 use shrink_wrap::prelude::{DeserializeShrinkWrap, ShrinkWrapError};
+use wire_weaver::BlockingEventOut;
 use wire_weaver::CommonError;
 use wire_weaver::ww_api::ww_error::RawCommonError;
 use ww_client_server::builder::{EventBuilder, EventKindBuilder};
@@ -290,7 +291,9 @@ impl Introspections {
                 self.remove_first();
                 continue;
             };
-            if event.len() > events.room() || events.push(event).is_err() {
+            // one the slot never passes on goes to it all the same: it answers the request with an error
+            let event_len = event.len().min(events.max_message_len());
+            if event_len > events.room() || events.push(event).is_err() {
                 return;
             }
             *sent += len;

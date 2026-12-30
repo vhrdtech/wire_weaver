@@ -21,6 +21,10 @@ impl<const N: usize> Memory<N> {
     }
 
     /// The words, all 0.
+    #[expect(
+        clippy::mut_from_ref,
+        reason = "`is_taken` lets one call through, as `static_cell` does"
+    )]
     pub fn take(&'static self) -> &'static mut [u64; N] {
         let was_taken = self.is_taken.swap(true, Ordering::Relaxed);
         assert!(!was_taken, "each test has memory of its own");

@@ -76,10 +76,6 @@ pub(crate) struct Inner {
 }
 
 /// Where an app is.
-#[expect(
-    clippy::large_enum_variant,
-    reason = "the app stays in the caller's memory, which has room for the largest"
-)]
 enum Stage {
     Setup(Registry),
     Served {

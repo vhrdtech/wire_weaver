@@ -169,7 +169,7 @@ fn definitions<'b>(printer: &mut Printer<'b>, root: &mut Module) -> Result<()> {
             } else {
                 ""
             };
-            write!(text, "api_error!({ident}{lifetime});\n")?;
+            writeln!(text, "api_error!({ident}{lifetime});")?;
         }
         let mut module = &mut *root;
         for name in def.modules() {

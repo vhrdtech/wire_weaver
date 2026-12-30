@@ -730,13 +730,13 @@ fn read(source: &dyn Source, wr: &mut BufWriter<'_>) -> Result<(), Error> {
 
 /// The event `kind` under `seq` with what `write` writes, or `ResponseSerFailed` at `es` when it doesn't fit; nothing
 /// for the seq 0.
-fn event<'a>(
-    reply: &'a mut [u8],
+fn event(
+    reply: &mut [u8],
     seq: u32,
     es: u32,
     kind: EventKindDiscriminants,
     write: impl FnOnce(&mut BufWriter<'_>) -> Result<(), Error>,
-) -> Result<&'a [u8], Error> {
+) -> Result<&[u8], Error> {
     if seq == 0 {
         return Ok(&[]);
     }

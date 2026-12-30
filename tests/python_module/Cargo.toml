@@ -19,5 +19,18 @@ doctest = false
 pyo3.workspace = true
 wire_weaver_py.workspace = true
 
+# `examples/arming_pytest_device.rs`, the device of `tests/test_arming.py`
+[dev-dependencies]
+python_arming_api = { version = "0.1.0", path = "arming_api", features = ["std"] }
+tests_common = { workspace = true, features = ["local_socket"] }
+wire_weaver = { workspace = true, features = ["std"] }
+ww_arming = { workspace = true, features = ["std"] }
+ww_client_server = { workspace = true, features = ["std"] }
+ww_device = { workspace = true, features = ["arming"] }
+
+[package.metadata.cargo-machete]
+# the code ww_codegen! generates names them
+ignored = ["ww_arming", "ww_client_server"]
+
 [lints]
 workspace = true

@@ -91,12 +91,20 @@ create_exception!(
 
 create_exception!(
     wire_weaver,
+    ArmingLost,
+    WireWeaverError,
+    "The level this program armed is lost: the message says when and why, `level` names the level, `ago` is the time since in seconds, `why` is `closed`, `time_over`, `lost`, `stopped`, `left`, `going_down`, `start`, `unknown_id`, `silent` or `other`, `failed` counts the safe values the device could not write, `None` where it doesn't say. Calls and writes there raise it until the level is armed again."
+);
+
+create_exception!(
+    wire_weaver,
     SlotEmpty,
     WireWeaverError,
     "Nothing is mounted in the slot, or what was mounted there is gone: nothing ran. The slot's `presence` says when something is there again."
 );
 
-/// The Python exception for a client's error: `TimeoutError`, `Disconnected`, `HoldLost`, `SlotEmpty`, `RemoteError`
+/// The Python exception for a client's error: `TimeoutError`, `Disconnected`, `HoldLost`, `ArmingLost`, `SlotEmpty`,
+/// `RemoteError`
 /// for a common error, `WireWeaverError` for the rest.
 pub fn client_err(e: Error) -> PyErr {
     match e {
@@ -105,6 +113,7 @@ pub fn client_err(e: Error) -> PyErr {
             Disconnected::new_err(format!("the connection is closed ({e})"))
         }
         Error::HoldLost(lost) => Python::attach(|py| hold::lost_error(py, &lost)),
+        Error::ArmingLost(lost) => Python::attach(|py| arming::lost_error(py, &lost)),
         e if mount::is_empty(&e) => SlotEmpty::new_err(err_msg(e)),
         Error::Common(reply) => Python::attach(|py| common_error(py, &reply)),
         e => match e.common() {
@@ -580,11 +589,13 @@ pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<Sink>()?;
     m.add_class::<observe::Observer>()?;
     m.add_class::<hold::Hold>()?;
+    m.add_class::<arming::Armed>()?;
     m.add("WireWeaverError", m.py().get_type::<WireWeaverError>())?;
     m.add("RemoteError", m.py().get_type::<RemoteError>())?;
     m.add("Disconnected", m.py().get_type::<Disconnected>())?;
     m.add("SessionLost", m.py().get_type::<SessionLost>())?;
     m.add("HoldLost", m.py().get_type::<HoldLost>())?;
+    m.add("ArmingLost", m.py().get_type::<ArmingLost>())?;
     m.add("SlotEmpty", m.py().get_type::<SlotEmpty>())?;
     Ok(())
 }

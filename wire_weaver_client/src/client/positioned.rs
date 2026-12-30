@@ -20,6 +20,7 @@ use ww_stream::rx::{Gaps, Receiver, Verdict};
 use ww_stream::{Opened, StreamCursor, StreamHead};
 
 use crate::client::batch::{Batch, BatchItem, ItemTime, Unpacker};
+use crate::client::mount_tags::MountBinding;
 use crate::client::run_queue::{Entry, RunQueue};
 use crate::event_loop::commander::TransportCommander;
 use crate::event_loop::event_queue::events_max;
@@ -157,6 +158,8 @@ pub(crate) struct Shared {
     inner: Mutex<Inner>,
     notify: tokio::sync::Notify,
     cond: Condvar,
+    /// What the stream's requests are built for, shared with its handles (SRV-129)
+    pub(crate) mount: MountBinding,
 }
 
 pub(crate) struct Inner {
@@ -195,7 +198,17 @@ pub(crate) struct Inner {
 }
 
 impl Shared {
+    #[cfg(test)]
     pub(crate) fn new(path: Vec<ResourceIndex>, config: PositionedConfig) -> Arc<Self> {
+        Shared::in_mount(path, config, MountBinding::default())
+    }
+
+    /// The state of a stream whose requests are built for the API of `mount`.
+    pub(crate) fn in_mount(
+        path: Vec<ResourceIndex>,
+        config: PositionedConfig,
+        mount: MountBinding,
+    ) -> Arc<Self> {
         let delivery = match config.delivery {
             ww_self::Delivery::Counted => ww_stream::rx::Delivery::Counted,
             ww_self::Delivery::Reliable => ww_stream::rx::Delivery::Reliable,
@@ -229,6 +242,7 @@ impl Shared {
             }),
             notify: tokio::sync::Notify::new(),
             cond: Condvar::new(),
+            mount,
         })
     }
 

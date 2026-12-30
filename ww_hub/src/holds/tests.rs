@@ -6,6 +6,7 @@ use ww_client_server::{Error, resource_path};
 use ww_si::Millis;
 
 use super::*;
+use crate::in_slot::tests::{changed, tagged, tags};
 
 /// The secret of the hold tests.
 pub(crate) const TOKEN: HoldToken = HoldToken::from_random(7_340_912_655_113);
@@ -87,7 +88,8 @@ fn refused() -> Vec<u8> {
 pub(crate) fn lost(request: &[u8]) -> (HoldToken, Priority) {
     let priority = Request::peek_priority(request).unwrap();
     let request = Request::from_ww_bytes(request).unwrap();
-    match request.kind.hold().expect("about a hold") {
+    let kind = request.kind.innermost().unwrap();
+    match kind.hold().expect("about a hold") {
         HoldOp::End {
             token,
             how: HoldEnd::Lost,
@@ -408,4 +410,81 @@ fn the_end_passes_no_request_from_before_the_take() {
     holds.sent(1, &hold(2, 4, take(TOKEN)));
     let ends = left(&mut holds, 1);
     assert!(lost(&ends[0]) == (TOKEN, Priority::LOWEST));
+}
+
+/// What a program sends that has level 4 in a mount slot.
+fn in_slot(request: &[u8]) -> Vec<u8> {
+    tagged(request, &tags(&[1]))
+}
+
+/// `tunnel` holds level 4 in a mount slot.
+fn holding_in_slot(tunnel: u32) -> Holds {
+    let mut holds = Holds::default();
+    let asked = holds.sent(tunnel, &in_slot(&hold(1, 4, take(TOKEN))));
+    holds.answered(asked.unwrap(), &granted(1), true);
+    holds
+}
+
+#[test]
+fn a_hold_in_a_mount_slot_is_one_as_any_other() {
+    let mut holds = holding_in_slot(1);
+    assert_eq!(holds.list()[0].path, Some(vec![4]));
+    assert_eq!(holds.standing(|_| None).len(), 1, "in the way of claims");
+    let feed = in_slot(&hold(2, 4, HoldOpOwned::Feed { token: TOKEN }));
+    assert!(is_holders_own(&feed));
+    assert!(!is_holders_own(&in_slot(&hold(2, 4, take(TOKEN)))));
+    let asked = holds.sent(1, &feed).unwrap();
+    holds.answered(asked, &answer(2, &HoldState::Held), true);
+    assert_eq!(holds.list().len(), 1, "the same hold");
+    let ends = left(&mut holds, 1);
+    assert_eq!(ends.len(), 1);
+    assert!(lost(&ends[0]).0 == TOKEN);
+    assert_eq!(Tags::of_request(&ends[0]), tags(&[1]));
+}
+
+/// The hub asks for the time of a hold it only saw a sign of life of: in the slot too.
+#[test]
+fn the_time_of_a_hold_in_a_mount_slot_is_asked_there() {
+    let mut holds = Holds::default();
+    let feed = in_slot(&hold(1, 4, HoldOpOwned::Feed { token: TOKEN }));
+    let asked = holds.sent(1, &feed).unwrap();
+    let held = answer(1, &HoldState::Held);
+    let (describe, _) = holds.answered(asked, &held, true).unwrap();
+    assert_eq!(Tags::of_request(&describe), tags(&[1]));
+}
+
+#[test]
+fn a_hold_ends_with_its_module() {
+    let how = HoldEnd::Closed;
+    let end = HoldOpOwned::End { token: TOKEN, how };
+    for op in [take(TOKEN), HoldOpOwned::Feed { token: TOKEN }, end] {
+        let mut holds = holding_in_slot(1);
+        let asked = holds.sent(1, &in_slot(&hold(2, 4, op))).unwrap();
+        holds.answered(asked, &changed(2), true);
+        assert!(holds.list().is_empty());
+        assert!(left(&mut holds, 1).is_empty());
+    }
+}
+
+/// What a request in a mount slot acts on, plain and for later.
+#[test]
+fn acts_are_the_ones_inside_the_slot() {
+    let slot = tags(&[1, 2]);
+    let act = |kind| {
+        let request = send(1, Priority::NORMAL, under([4, 1]), kind);
+        Acts::of(&request, Some(vec![4, 1]))
+    };
+    let write = || {
+        let data = TailBytesOwned(vec![1]);
+        slot.wrap(RequestKindOwned::Write { data })
+    };
+    let later = RequestKindOwned::At {
+        t: ww_client_server::timed::AT_ONCE,
+        kind: Box::new(write()),
+    };
+    for acts in [act(write()), act(later)] {
+        assert!(acts.reaches(&[4]), "in the level");
+        assert!(!acts.reaches(&[5]), "beside it");
+        assert!(!acts.reaches(&[4, 2]), "beside it");
+    }
 }

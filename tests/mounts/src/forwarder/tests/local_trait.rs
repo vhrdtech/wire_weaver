@@ -9,7 +9,7 @@ use wire_weaver::ValidIndicesOwned;
 use wire_weaver::authorize::{Authorized, PayloadKind};
 use wire_weaver::by_path::{ByPath, PathAnswer, PathOp};
 use wire_weaver::call::{self, ErrorKind, ItemStream};
-use wire_weaver::slot::{MountBackend, MountCell, SlotView};
+use wire_weaver::slot::{MountBackend, MountCell, MountChanged, SlotView};
 use wire_weaver::ww_api::mount::MountNameOwned;
 use ww_keyed::KeyEvent;
 
@@ -218,6 +218,64 @@ async fn an_authorized_local_slot_asks_the_hook() {
     cell.unmount();
     let gone = soon("the empty slot", changes.next()).await;
     assert!(!is_up(&gone.unwrap().unwrap()));
+    hub.stop().await;
+    std::fs::remove_dir_all(socket.parent().unwrap()).unwrap();
+}
+
+/// A slot's view and what fills the slot refuse a request built for another API (SRV-129): the TV's own connection
+/// replaces the hub in a cell, and the hub's paths reach neither.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_request_for_the_api_before_is_refused() {
+    let socket = socket_path("local-changed");
+    let hub = HubProcess::start(&socket);
+    let tv = TvProcess::start("mounts/forwarder/local-changed");
+    tv.mount_hub(&socket);
+    tv.hub_up(true).await;
+    let client = client(&tv).await;
+    let mounted = client.hub().unwrap().view().await.expect("the view");
+    let mounted: Arc<dyn MountBackend> = Arc::new(mounted);
+    let connection: Arc<dyn MountBackend> = Arc::new(client.cmd.clone());
+    let hub_api = mounted.api_hash().expect("the hub's hash");
+    let tv_api = connection.api_hash().expect("the TV's hash");
+    assert_ne!(hub_api, tv_api);
+    let cx = CallContext::default();
+
+    let cell = Arc::new(MountCell::new());
+    cell.mount(mounted.clone());
+    let view = SlotView::new(cell.clone());
+    assert!(view.api(&cx).await.unwrap().is_some());
+    let on = view.read(&cx, &[LAMP, ON]).await.unwrap();
+    assert!(!bool::from_ww_bytes(&on).unwrap());
+
+    cell.mount(connection.clone());
+    let changed = |error: &call::Error| MountChanged::of(error).cloned();
+    let late = view.call(&cx, &[ADD], add_args(1, 2)).await.unwrap_err();
+    assert_eq!(late.kind(), ErrorKind::Unavailable);
+    let now = MountChanged::new(Some(hub_api.clone()), Some(tv_api.clone()));
+    assert_eq!(changed(&late), Some(now));
+
+    // the TV's API is read: its paths work
+    assert!(view.api(&cx).await.unwrap().is_some());
+    let presence = view.read(&cx, &[HUB, PRESENCE]).await.unwrap();
+    assert!(is_up(
+        &MountPresenceOwned::from_ww_bytes_owned(&presence).unwrap()
+    ));
+
+    // the view of the device's slot compares too
+    let add = || PathOp::Call(add_args(1, 2));
+    let other = mounted.request_for(&cx, Some(&tv_api), &[ADD], add()).await;
+    let now = MountChanged::new(Some(tv_api), Some(hub_api.clone()));
+    assert_eq!(changed(&other.unwrap_err()), Some(now));
+    assert!(
+        hub.hung.2.lock().unwrap().is_empty(),
+        "no refused add reached the hub"
+    );
+    let sum = mounted
+        .request_for(&cx, Some(&hub_api), &[ADD], add())
+        .await;
+    let sum = sum.unwrap().into_bytes().unwrap();
+    assert_eq!(u32::from_ww_bytes(&sum).unwrap(), 3);
+
     hub.stop().await;
     std::fs::remove_dir_all(socket.parent().unwrap()).unwrap();
 }

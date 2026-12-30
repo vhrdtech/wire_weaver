@@ -12,6 +12,9 @@
 
 use wire_weaver::prelude::*;
 use wire_weaver::shrink_wrap::{DeserializeShrinkWrapOwned, SerializeShrinkWrapOwned};
+use ww_client_server::extended::ExtendedKindOwned;
+use ww_client_server::mount::{ApiTag, MOUNT_LAYERS_MAX};
+use ww_client_server::{RequestKindOwned, RequestOwned};
 
 /// This crate's version: a handover is adopted by the same major.minor ([same_minor]).
 pub const CLIENT_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -67,10 +70,24 @@ pub struct LinkResidualOwned {
     pub in_flight: Vec<u32>,
     /// Traits the device only takes with a `GlobalFull` path (API-20): `ww_global` id, major, minor
     pub full_only: Vec<TraitIdOwned>,
-    /// Streams the holder has open on the device, by path
+    /// Streams the holder has open on the device, by path, without the ones in [Self::streams_in_slots]
     pub streams: Vec<Vec<u32>>,
     /// Observed trait levels: the `Observe` request (seq 0) as last sent for each
     pub observed: Vec<Vec<u8>>,
+    /// Streams the holder has open in mount slots that check which API a request was built for (SRV-129): a request
+    /// about one without its tags is refused. A hub that doesn't know the field skips it, so a link that needs it is
+    /// handed over with `Adopt::prepare_in_slots`, see [HandoverOwned::is_in_slots]
+    #[default = Default::default()]
+    pub streams_in_slots: Vec<SlotStreamOwned>,
+}
+
+/// A stream open in a mount slot, see [LinkResidualOwned::streams_in_slots].
+#[derive_shrink_wrap(owned, derive(Clone, Debug, PartialEq))]
+pub struct SlotStreamOwned {
+    pub path: Vec<u32>,
+    /// The API of each slot on the way, the outermost first. A path is listed once per API it was opened for: a handle
+    /// of a module that is gone may still be around
+    pub tags: Vec<ApiTag>,
 }
 
 /// What the medium the link ran on leaves for the medium that takes it over: only a medium of `kind` reads `bytes`.
@@ -140,11 +157,46 @@ impl HandoverOwned {
         Ok(h)
     }
 
+    /// Whether the link has streams or observed levels in mount slots that check which API a request was built for: a
+    /// hub that doesn't know them would lose them, so only one that does may take the link (SRV-129).
+    pub fn is_in_slots(&self) -> bool {
+        !self.link.streams_in_slots.is_empty()
+            || self.link.observed.iter().any(|request| is_in_slot(request))
+    }
+
     /// Bounds both residuals, see [LinkResidualOwned::check] and [MediumResidualOwned::check].
     pub fn check(&self) -> Result<(), String> {
         self.link.check()?;
         self.medium.check()
     }
+}
+
+/// Whether `request` says for which API in a mount slot it was built.
+fn is_in_slot(request: &[u8]) -> bool {
+    let Ok(request) = RequestOwned::from_ww_bytes_owned(request) else {
+        return false;
+    };
+    matches!(&request.kind, RequestKindOwned::Extended { op }
+        if matches!(**op, ExtendedKindOwned::InMount { .. }))
+}
+
+/// Open streams as [LinkResidualOwned::streams] and [LinkResidualOwned::streams_in_slots] list them, from their paths
+/// and tags.
+#[cfg_attr(
+    not(feature = "hub"),
+    allow(dead_code, reason = "only used with the `hub` feature")
+)]
+pub(crate) fn split_streams(
+    open: Vec<(Vec<u32>, Vec<ApiTag>)>,
+) -> (Vec<Vec<u32>>, Vec<SlotStreamOwned>) {
+    let (mut streams, mut in_slots) = (vec![], vec![]);
+    for (path, tags) in open {
+        match tags.is_empty() {
+            true => streams.push(path),
+            false => in_slots.push(SlotStreamOwned { path, tags }),
+        }
+    }
+    (streams, in_slots)
 }
 
 impl LinkResidualOwned {
@@ -179,8 +231,22 @@ impl LinkResidualOwned {
         if self.full_only.len() > MAX_FULL_ONLY {
             return Err(format!("{} full-path traits", self.full_only.len()));
         }
-        if self.streams.len() > MAX_STREAMS || self.streams.iter().any(|p| p.len() > MAX_PATH_LEN) {
+        let in_slots = &self.streams_in_slots;
+        let mut paths = self.streams.iter().chain(in_slots.iter().map(|s| &s.path));
+        if self.streams.len().saturating_add(in_slots.len()) > MAX_STREAMS
+            || paths.any(|p| p.len() > MAX_PATH_LEN)
+        {
             return Err("too many streams, or a path too long".into());
+        }
+        if let Some(stream) = in_slots
+            .iter()
+            .find(|s| s.tags.is_empty() || s.tags.len() > MOUNT_LAYERS_MAX)
+        {
+            return Err(format!(
+                "a stream in {} mount slots at {:?}",
+                stream.tags.len(),
+                stream.path
+            ));
         }
         if self.observed.len() > MAX_LEVELS
             || self
@@ -239,6 +305,7 @@ impl MediumResidualOwned {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    use crate::client::mount_tags::tests::tag;
     use ww_version::{ApiHashPair, CompactVersion, FullVersion, GlobalTypeId, Version};
 
     pub(crate) fn link() -> LinkResidualOwned {
@@ -266,7 +333,122 @@ pub(crate) mod tests {
             full_only: vec![],
             streams: vec![vec![1, 2]],
             observed: vec![],
+            streams_in_slots: vec![],
         }
+    }
+
+    /// The link residual as builds before SRV-129 have it.
+    #[derive_shrink_wrap(owned, derive(Clone, Debug, PartialEq))]
+    struct LinkResidualBeforeOwned {
+        token: u64,
+        device_info: Vec<u8>,
+        ping_in_ms: u32,
+        last_rx_ms_ago: u32,
+        next_seq: u32,
+        max_seq: u32,
+        in_flight: Vec<u32>,
+        full_only: Vec<TraitIdOwned>,
+        streams: Vec<Vec<u32>>,
+        observed: Vec<Vec<u8>>,
+    }
+
+    fn before() -> LinkResidualBeforeOwned {
+        let l = link();
+        LinkResidualBeforeOwned {
+            token: l.token,
+            device_info: l.device_info,
+            ping_in_ms: l.ping_in_ms,
+            last_rx_ms_ago: l.last_rx_ms_ago,
+            next_seq: l.next_seq,
+            max_seq: l.max_seq,
+            in_flight: l.in_flight,
+            full_only: l.full_only,
+            streams: l.streams,
+            observed: l.observed,
+        }
+    }
+
+    pub(crate) fn handover(link: LinkResidualOwned) -> HandoverOwned {
+        HandoverOwned {
+            client_version: CLIENT_VERSION.into(),
+            key: "usbsim:/tmp/dev.sock".into(),
+            link,
+            medium: MediumResidualOwned {
+                kind: MediumKindOwned::UsbSim,
+                bytes: vec![],
+            },
+        }
+    }
+
+    /// An `Observe` request as [LinkResidualOwned::observed] keeps it, in the slots with `tags`.
+    pub(crate) fn observe(tags: &[ApiTag]) -> Vec<u8> {
+        let cfg = Box::new(ww_client_server::observe::ObserveRequestOwned {
+            entries: vec![],
+            patch: false,
+            budget: None,
+        });
+        let kind = RequestKindOwned::Observe { cfg };
+        let request = RequestOwned {
+            seq: wire_weaver::shrink_wrap::UVlq32Backfill(0),
+            priority: ww_client_server::Priority::NORMAL.to_wire(),
+            context: None,
+            path_kind: ww_client_server::PathKindOwned::Absolute { path: vec![] },
+            kind: tags
+                .iter()
+                .rev()
+                .fold(kind, |kind, tag| kind.in_mount(*tag)),
+        };
+        request.to_ww_bytes_owned().unwrap()
+    }
+
+    /// Without slots a holder and a hub meet as before, whichever of the two is the older build.
+    #[test]
+    fn a_link_without_slots_is_read_by_builds_before_and_after() {
+        let new = LinkResidualOwned::from_ww_bytes_owned(&before().to_ww_bytes_owned().unwrap());
+        assert_eq!(new.unwrap(), link());
+        let old =
+            LinkResidualBeforeOwned::from_ww_bytes_owned(&link().to_ww_bytes_owned().unwrap());
+        assert_eq!(old.unwrap(), before());
+        assert!(!handover(link()).is_in_slots());
+    }
+
+    #[test]
+    fn streams_in_slots_are_listed_with_their_tags() {
+        let (one, two) = (tag(1), tag(2));
+        let open = vec![
+            (vec![7], vec![]),
+            (vec![0, 1, 2], vec![one]),
+            (vec![0, 1, 2], vec![two]),
+        ];
+        let (streams, streams_in_slots) = split_streams(open);
+        let in_slot = |tag| SlotStreamOwned {
+            path: vec![0, 1, 2],
+            tags: vec![tag],
+        };
+        assert_eq!(streams, [vec![7]]);
+        assert_eq!(streams_in_slots, [in_slot(one), in_slot(two)]);
+
+        let l = LinkResidualOwned {
+            streams,
+            streams_in_slots,
+            ..link()
+        };
+        l.check().unwrap();
+        let read = LinkResidualOwned::from_ww_bytes_owned(&l.to_ww_bytes_owned().unwrap());
+        assert_eq!(read.unwrap(), l);
+        assert!(handover(l).is_in_slots());
+    }
+
+    #[test]
+    fn an_observed_level_in_a_slot_needs_a_hub_that_knows_slots() {
+        let observes = |request| {
+            handover(LinkResidualOwned {
+                observed: vec![request],
+                ..link()
+            })
+        };
+        assert!(!observes(observe(&[])).is_in_slots());
+        assert!(observes(observe(&[tag(1)])).is_in_slots());
     }
 
     #[test]
@@ -287,6 +469,11 @@ pub(crate) mod tests {
         bad(&|l| l.next_seq = 0);
         bad(&|l| l.token = 8);
         bad(&|l| l.streams.push(vec![0; 65]));
+        let in_slot = |path: Vec<u32>, tags| SlotStreamOwned { path, tags };
+        bad(&|l| l.streams_in_slots = vec![in_slot(vec![0; 65], vec![tag(1)])]);
+        bad(&|l| l.streams_in_slots = vec![in_slot(vec![1], vec![])]);
+        bad(&|l| l.streams_in_slots = vec![in_slot(vec![1], vec![tag(1); MOUNT_LAYERS_MAX + 1])]);
+        bad(&|l| l.streams_in_slots = vec![in_slot(vec![1], vec![tag(1)]); MAX_STREAMS]);
         bad(&|l| l.device_info.truncate(3));
         bad(&|l| l.max_seq = u32::MAX);
         assert!(same_minor("0.5.1", "0.5.7"));

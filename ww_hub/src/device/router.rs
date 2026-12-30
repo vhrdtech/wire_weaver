@@ -23,7 +23,8 @@ pub(super) fn direct_tag(tunnel: u32, seq: u32) -> u64 {
     DIRECT | (u64::from(tunnel & 0x7FFF_FFFF) << 32) | u64::from(seq)
 }
 
-/// The tags of a client's own requests: seq 0 for the ones without an answer.
+/// The tags of a client's own requests: seq 0 for the ones without an answer, and for introspection of a mount slot,
+/// whose data the client takes without a seq.
 pub(super) fn direct_tags(tunnel: u32) -> std::ops::RangeInclusive<u64> {
     direct_tag(tunnel, 0)..=direct_tag(tunnel, u32::MAX)
 }
@@ -127,7 +128,10 @@ impl ForwardSink for Router {
         match forwarded {
             Forwarded::Reply { tag, event, .. } if tag & DIRECT != 0 => {
                 let (tunnel, seq) = (((tag >> 32) as u32) & 0x7FFF_FFFF, tag as u32);
-                if let Some(queue) = self.routes.queue(tunnel)
+                // a client that gave no seq expects no refusal: it would read as an event of nobody's request
+                let is_expected = seq != 0 || envelope::is_ok(&event);
+                if is_expected
+                    && let Some(queue) = self.routes.queue(tunnel)
                     && let Some((_, rest)) = envelope::split_seq(&event)
                 {
                     queue.push(Kind::Data2, envelope::with_seq(seq, rest));

@@ -32,6 +32,7 @@ use crate::Hub;
 use crate::arming::{self, ArmingCall, Told, ToldLevel};
 use crate::device::ToDevice;
 use crate::envelope;
+use crate::in_slot::{Spot, Tags};
 use crate::locked::Locked;
 use crate::tunnel::TunnelQueue;
 pub(crate) use acts::Acts;
@@ -168,6 +169,8 @@ pub(crate) struct Taken {
     path: PathKindOwned,
     /// `path` as on the wire, to compare it
     level: Vec<u8>,
+    /// The APIs its program has it in, where it is in a mount slot: once another module is there, it is another level
+    tags: Tags,
     secret: Secret,
     protocol: Protocol,
     /// Empty when the hub saw only signs of life: the hold is older than the hub or the program's way through it
@@ -217,6 +220,20 @@ pub(crate) enum Asked {
         protocol: Protocol,
         done: Done,
     },
+}
+
+impl Asked {
+    /// The level it is about, `None` for one that is forgotten already.
+    fn level(&self) -> Option<u32> {
+        match self {
+            Asked::Take(id, ..)
+            | Asked::Feed(id, ..)
+            | Asked::Disarm(id)
+            | Asked::Terms(id)
+            | Asked::ByHub { id, .. } => Some(*id),
+            Asked::End(_) => None,
+        }
+    }
 }
 
 /// Which levels a list of the hub's API has.
@@ -316,6 +333,7 @@ impl Holds {
             tunnel,
             path,
             level,
+            tags: Tags::of(&request.kind),
             secret,
             protocol,
             who: told.map(|told| told.who.clone()).unwrap_or_default(),
@@ -332,15 +350,14 @@ impl Holds {
         };
         taken.tunnel = self.moved(secret, tunnel);
         // it is back
-        self.leaving
-            .retain(|(held, _)| !held.is(secret, &taken.level));
+        self.leaving.retain(|(held, _)| !held.is(&taken));
         match act {
             Act::Take(who) => {
                 taken.who = holder_name(who).to_string();
                 taken.standing = true;
                 taken.time = Some(Duration::ZERO);
                 taken.life = Arc::default();
-                let before = self.take_out(secret, &taken.level);
+                let before = self.take_out(&taken);
                 // else armed anew behind its end
                 if let Some(before) = before.as_ref().filter(|before| !before.ending) {
                     taken.since = before.since;
@@ -356,7 +373,7 @@ impl Holds {
             }
             Act::Sign => {
                 let mut known = self.taken.iter_mut();
-                let known = known.find(|held| held.is(secret, &taken.level));
+                let known = known.find(|held| held.is(&taken));
                 if let Some(held) = known {
                     held.fed = now();
                     held.fed_at = asked_at;
@@ -367,7 +384,7 @@ impl Holds {
             // without a seq no answer comes
             Act::End if secret.is_arming() && request.seq.0 != 0 => {
                 let mut known = self.taken.iter_mut();
-                let known = known.find(|held| held.is(secret, &taken.level));
+                let known = known.find(|held| held.is(&taken));
                 if let Some(held) = known {
                     held.ending = true;
                     return Some(Asked::Disarm(held.id));
@@ -376,9 +393,7 @@ impl Holds {
                 taken.ending = true;
                 Some(Asked::Disarm(self.note(taken)))
             }
-            Act::End => Some(Asked::End(
-                self.take_out(secret, &taken.level).map(Box::new),
-            )),
+            Act::End => Some(Asked::End(self.take_out(&taken).map(Box::new))),
             Act::Else => None,
         }
     }
@@ -422,6 +437,8 @@ impl Holds {
         event: &[u8],
         here: bool,
     ) -> Option<(Vec<u8>, Asked)> {
+        // the module with the level is gone, and nothing ran
+        let is_changed = envelope::is_mount_changed(event);
         let event = Event::from_ww_bytes(event);
         let value = match event.as_ref().map(|event| &event.result) {
             Ok(Ok(EventKind::Value { data })) => Ok(data.0),
@@ -429,7 +446,17 @@ impl Holds {
             Ok(Err(e)) => Err(format!("{:?}", e.kind)),
             Err(e) => Err(format!("unreadable: {e:?}")),
         };
+        if value.is_ok()
+            && let Some(id) = asked.level()
+        {
+            self.outlived(id);
+        }
         match asked {
+            Asked::Take(id, ..) if is_changed => {
+                _ = self.replaced_by(id);
+                self.lost(id);
+            }
+            Asked::Feed(id, ..) if is_changed => self.lost(id),
             Asked::Take(id, asked_at, protocol) => match value {
                 Ok(granted) => {
                     _ = self.replaced_by(id);
@@ -459,13 +486,14 @@ impl Holds {
                 self.timed(id, time);
             }
             Asked::End(taken) => {
-                if value.is_err() && here {
+                if value.is_err() && !is_changed && here {
                     self.taken.extend(taken.map(|taken| *taken));
                 }
             }
             Asked::Disarm(id) => {
                 let protocol = Protocol::Arming { mount: 0 };
-                if !value.is_ok_and(|answer| protocol.is_ended(answer)) {
+                let is_ended = value.is_ok_and(|answer| protocol.is_ended(answer));
+                if !is_ended && !is_changed {
                     return self.goes_on(id);
                 }
                 self.forget(id);
@@ -473,11 +501,12 @@ impl Holds {
             }
             Asked::ByHub { id, protocol, done } => {
                 let ended = value.as_ref().is_ok_and(|answer| protocol.is_ended(answer));
+                let ended = ended || is_changed;
                 if ended {
                     self.lost(id);
                 }
                 let result = match value {
-                    Ok(_) if ended => Ok(()),
+                    _ if ended => Ok(()),
                     Ok(_) => Err("the device goes on for the program".to_string()),
                     Err(why) => Err(why),
                 };
@@ -695,14 +724,31 @@ impl Holds {
         self.forget(id);
     }
 
-    /// What a call or write of `tunnel` with `seq` has to be asked as it goes out: whether the innermost hold of its
-    /// program over each thing it `acts` on still lives. `None`: there is no hold over them. One that is over already
-    /// isn't asked about, for what the program sends after a loss is a new command. `path_of`: where a level is.
+    /// The device answered for the level `id`, so its API is the one mounted now: what the program had there before in
+    /// another API went with that module.
+    fn outlived(&mut self, id: u32) {
+        let Some(at) = self.taken.iter().position(|held| held.id == id) else {
+            return;
+        };
+        let now = &self.taken[at];
+        // the ones after it can be of a module that came since
+        let before = self.taken[..at].iter();
+        let before = before.filter(|held| held.is_at(now) && held.tags != now.tags);
+        let gone: Vec<u32> = before.map(|held| held.id).collect();
+        for id in gone {
+            self.lost(id);
+        }
+    }
+
+    /// What a call or write of `tunnel` with `seq`, built for `tags`, has to be asked as it goes out: whether the
+    /// innermost hold of its program over each thing it `acts` on still lives. `None`: there is no hold over them. One
+    /// that is over already isn't asked about, for what the program sends after a loss is a new command. `path_of`:
+    /// where a level is.
     pub(crate) fn check(
         &self,
         (tunnel, seq): (u32, u32),
         queue: &Arc<TunnelQueue>,
-        acts: Acts,
+        (acts, tags): (Acts, &Tags),
         path_of: impl Fn(&Place) -> Option<Vec<u32>>,
     ) -> Option<ForwardCheck> {
         let now = self.clock.now();
@@ -710,7 +756,8 @@ impl Holds {
             .taken
             .iter()
             .filter(|held| held.tunnel == tunnel || self.past.contains(&(held.secret, tunnel)));
-        let lives = |held: &&Taken| !held.ending && !held.life.is_over(now);
+        let lives =
+            |held: &&Taken| !held.ending && !held.life.is_over(now) && held.tags.agrees(tags);
         let over = own.filter(lives).map(|held| Over {
             level: held.place.as_ref().and_then(&path_of),
             life: held.life.clone(),
@@ -766,8 +813,8 @@ impl Holds {
         self.replaced.retain(|before| before.held.id != id);
     }
 
-    fn take_out(&mut self, secret: Secret, level: &[u8]) -> Option<Taken> {
-        let at = self.taken.iter().position(|held| held.is(secret, level))?;
+    fn take_out(&mut self, same: &Taken) -> Option<Taken> {
+        let at = self.taken.iter().position(|held| held.is(same))?;
         Some(self.taken.remove(at))
     }
 
@@ -803,8 +850,14 @@ impl Taken {
         matches!(self.protocol, Protocol::Arming { .. }) == (of == Listed::Armed)
     }
 
-    fn is(&self, secret: Secret, level: &[u8]) -> bool {
-        self.secret == secret && self.level == level
+    /// Whether it is the same level of the same program.
+    fn is(&self, other: &Taken) -> bool {
+        self.is_at(other) && self.tags == other.tags
+    }
+
+    /// Whether the same program has it at the same path, maybe in another API.
+    fn is_at(&self, other: &Taken) -> bool {
+        self.secret == other.secret && self.level == other.level
     }
 
     /// Tells the device that the program is gone. Seq placeholder in front.
@@ -827,8 +880,11 @@ impl Taken {
         };
         let args = DisarmArgs { id, how }.to_ww_bytes_owned().ok()?;
         let args = TailBytesOwned(args);
-        let path = arming::call_path(level, mount, calls::DISARM);
-        envelope::request(&path, priority, RequestKindOwned::Call { args })
+        let disarm = Spot {
+            path: arming::call_path(level, mount, calls::DISARM),
+            tags: self.tags.clone(),
+        };
+        disarm.request(priority, RequestKindOwned::Call { args })
     }
 
     /// Asks the device about this level. Seq placeholder in front.
@@ -838,7 +894,7 @@ impl Taken {
             priority: priority.to_wire(),
             context: None,
             path_kind: self.path.clone(),
-            kind: RequestKindOwned::from_hold(op),
+            kind: self.tags.wrap(RequestKindOwned::from_hold(op)),
         }
         .to_ww_bytes_owned()
         .ok()
@@ -879,7 +935,7 @@ fn said<'t, 'r>(
             act,
         });
     }
-    let (token, act) = match request.kind.hold()? {
+    let (token, act) = match request.kind.innermost().ok()?.hold()? {
         HoldOp::Take { token, who, .. } => (token, Act::Take(who)),
         HoldOp::Feed { token } => (token, Act::Sign),
         HoldOp::End { token, .. } => (token, Act::End),
@@ -902,8 +958,9 @@ pub(crate) fn is_holders_own(request: &[u8]) -> bool {
     let Ok(request) = Request::from_ww_bytes(request) else {
         return false;
     };
+    let kind = request.kind.innermost().ok();
     matches!(
-        request.kind.hold(),
+        kind.and_then(|kind| kind.hold()),
         Some(HoldOp::Feed { .. } | HoldOp::Values { .. } | HoldOp::End { .. })
     )
 }

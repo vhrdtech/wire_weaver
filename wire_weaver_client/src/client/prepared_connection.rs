@@ -5,6 +5,7 @@ use crate::blocking::off_runtime;
 #[cfg(feature = "hub")]
 use crate::client::arming::tell::{ConnectedOnce, HubLink};
 use crate::client::introspect::ApiOf;
+use crate::client::mount_tags::MountFacts;
 use crate::compat::{ApiCompat, ApiMatch};
 use crate::config::InterfaceKind;
 use crate::event_loop::command::EventLoopExitReason;
@@ -183,6 +184,7 @@ impl<T: WwClient> PreparedConnection<T> {
                     via_hub,
                 } => {
                     let key = device_key(&iface_kind, &info, &config);
+                    note_hub(&config, &*handle, via_hub, None);
                     let device_api_info = debug_span!(spans::LINK)
                         .in_scope(|| {
                             try_connect_blocking(&cmd_tx, handle, &info.to_string(), &config)
@@ -602,6 +604,12 @@ async fn connect_one(
                 // before the event loop runs, which moves it on a live handover; a failed attempt leaves it as it was
                 let route_before = channel.route.as_ref().map(|r| r.send_replace(via_hub));
                 let key = device_key(&iface_kind, &info, config);
+                note_hub(
+                    config,
+                    &*handle,
+                    via_hub,
+                    channel.route.as_ref().map(|r| r.subscribe()),
+                );
                 let result = try_connect(cmd_tx, handle, &info.to_string(), config, channel, keep)
                     .instrument(debug_span!(spans::LINK))
                     .await;
@@ -632,6 +640,27 @@ async fn connect_one(
         }
     }
     Attempt::failed(not_found(config, unmatched))
+}
+
+/// Notes the version of the ww hub that the link on `handle` goes through, if any, before the event loop takes it; a
+/// live move changes `route`.
+fn note_hub(
+    config: &ValidatedConfig,
+    handle: &(dyn Any + Send),
+    via_hub: bool,
+    route: Option<watch::Receiver<bool>>,
+) {
+    #[cfg(feature = "byte_stream")]
+    let version = handle
+        .downcast_ref::<crate::byte_stream::Tunnel>()
+        .filter(|_| via_hub)
+        .map(|tunnel| tunnel.hub_version.clone());
+    #[cfg(not(feature = "byte_stream"))]
+    let version = {
+        _ = (handle, via_hub);
+        None
+    };
+    config.through_hub.set(version, route);
 }
 
 /// What [Commander::reconnect] needs: the configuration the Commander was connected with, and the keeper of the
@@ -1455,15 +1484,15 @@ pub(crate) async fn learn_again(
 /// another hash, that API again as [learn_again] learns a device's (CLT-81 per mount), and the view's kept streams,
 /// sinks and observers whose resource doesn't hold on it end. Nothing on the API it learned already. A view of a
 /// generated client refuses another wire line than the one it learned ([crate::Error::ReconnectedOnAnotherLine]); a
-/// dynamic one learns any. True when the facts changed.
+/// dynamic one learns any. The facts for [publish_mounted], `None` when they are known already.
 pub(crate) async fn learn_mounted(
     view: &Commander,
     info: DeviceApiInfo,
-) -> Result<bool, crate::Error> {
+) -> Result<Option<DeviceFacts>, crate::Error> {
     let before = view.facts();
     if before.learned {
         if info.user_api_hash.no_docs == before.connected_device.user_api_hash.no_docs {
-            return Ok(false);
+            return Ok(None);
         }
         if view.client_introspect().is_some() && other_line(&before.connected_device, &info) {
             return Err(view.reconnected_elsewhere_error(info));
@@ -1475,14 +1504,21 @@ pub(crate) async fn learn_mounted(
             info.user_api_hash.no_docs,
         );
     }
-    let facts = learn_facts(view, info).await?;
-    view.clear_const_cache();
-    view.keys.clear();
+    learn_facts(view, info).await.map(Some)
+}
+
+/// Makes `facts`, which [learn_mounted] learned, those of `view`, with the tags and the load the slot's presence
+/// tells.
+pub(crate) fn publish_mounted(view: &Commander, mut facts: DeviceFacts, mount: MountFacts) {
+    let before = view.facts();
+    facts.mount = mount;
+    view.forget_instance();
     view.publish(facts);
+    // again: an answer of the API before may have come until then (SRV-129)
+    view.forget_instance();
     if before.learned {
         view.end_shifted(&before);
     }
-    Ok(true)
 }
 
 async fn try_select_rtt_routed(
@@ -1729,6 +1765,7 @@ fn create_commander_inner(
     commander.global_paths = config.global_paths.clone();
     commander.detail_renderers = config.detail_renderers.clone();
     commander.set_holds(config.holds.clone());
+    commander.set_through_hub(config.through_hub.clone());
     commander.resolver = config.resolver;
     commander.set_stream_queue_bytes(config.stream_queue_bytes);
     commander.set_stream_compression(config.stream_compression);
@@ -1787,8 +1824,8 @@ fn create_commander_blocking(
 }
 
 /// What `commander` learns of the device `info` describes, as a connect does, without publishing it: its
-/// introspection data unless the client has it, the global trait paths, how the client's resources match the
-/// device's. A reconnect onto another revision of the device's API learns it the same way (CLT-81). What reads files
+/// introspection data unless the client has it, how the client's resources match the device's. A reconnect onto another
+/// revision of the device's API learns it the same way (CLT-81). What reads files
 /// runs on the blocking pool, so the runtime's other tasks go on meanwhile.
 async fn learn_facts(
     commander: &Commander,
@@ -1848,8 +1885,8 @@ fn learn_sent(
     let Learning {
         mut facts, checked, ..
     } = learning;
-    let no_introspection = sent.is_some_and(|sent| take_sent(commander, &mut facts, sent));
-    finish_learning(commander, facts, no_introspection, checked)
+    facts.no_introspection = sent.is_some_and(|sent| take_sent(commander, &mut facts, sent));
+    finish_learning(commander, facts, checked)
 }
 
 /// What a connect learned before of the device's API with this client, kept in the cache ([crate::learned]).
@@ -1912,15 +1949,14 @@ fn take_sent(
     }
 }
 
-/// The global trait paths and the API match of `facts`, now that its introspection data is known; `checked`: the
-/// comparison a learned record kept. A fresh put-back is kept as a learned record.
+/// The API match of `facts`, now that its introspection data is known; `checked`: the comparison a learned record kept.
+/// A fresh put-back is kept as a learned record. Changes nothing of `commander`: facts that are refused or dropped
+/// leave it as it was, [Commander::publish] takes them.
 fn finish_learning(
     commander: &Commander,
     mut facts: DeviceFacts,
-    no_introspection: bool,
     checked: Option<ApiCompat>,
 ) -> Result<DeviceFacts, crate::Error> {
-    attach_global_paths(commander, &facts, no_introspection);
     facts.resolve_api_match_with(commander.client_introspect(), checked, commander.resolver)?;
     if let Some(device) = &mut facts.device_introspect {
         let compat = match &facts.api_match {
@@ -1931,21 +1967,6 @@ fn finish_learning(
     }
     facts.learned = true;
     Ok(facts)
-}
-
-/// Tell the connection's global trait paths (SRV-53) how to reach the device, and its API if the connection has it.
-fn attach_global_paths(commander: &Commander, facts: &DeviceFacts, no_introspection: bool) {
-    let api = match &facts.device_introspect {
-        Some(bundle) => Some(Some(bundle)),
-        None if no_introspection => Some(None),
-        None => None,
-    };
-    commander.global_paths.attach(
-        commander.transport().downgrade(),
-        facts.connected_device.user_api_version.clone(),
-        facts.connected_device.user_api_hash.clone(),
-        api,
-    );
 }
 
 fn check_interfaces(config: &ValidatedConfig) -> Result<Vec<InterfaceKind>> {

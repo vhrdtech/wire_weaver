@@ -2,6 +2,8 @@
 
 ### Breaking
 
+- `adopt::LinkResidualOwned` has a field `streams_in_slots`: set it to `vec![]` where you build one (SRV-129).
+- `Error` has the variants `MountChanged`, `NeedsMountView` and `StagedLost`: add them where you match every variant (SRV-129).
 - `internal::Command::Forward` has a `check`, asked when the request goes out: add `check: None` (SRV-118).
 - The tag of `internal::Command::Forward` is a `ForwardTag`: `Some(n)` is `Answered(n)`, a request without an answer `Unanswered(n)` (SRV-118).
 - `BusTime::is_leader` and `leader` were `is_master` and `master` (STD-51).
@@ -48,6 +50,14 @@
 
 ### Added
 
+- Requests of a mount view name the API they were built for; after a module change they fail with `Error::MountChanged` (SRV-129).
+- A raw path into a slot that needs a view fails with `Error::NeedsMountView`, naming that slot (SRV-129).
+- A commit in a mount view fails with `Error::StagedLost`, naming the values, when a reload lost some (SRV-129).
+- A resource found by `DynResource::walk_mounted` fails with `Error::MountChanged` once another API is mounted: walk again (SRV-129).
+- A mount view through a `ww` hub older than its slot's API tags is refused with the way out (SRV-129).
+- A mount view opens its streams again when its slot counts a reload that never left it empty (SRV-129).
+- A live handover keeps streams in mount slots; an older hub of the same minor refuses, and the device is released (SRV-129).
+- A live handover without such streams works between older and newer builds of one minor, in both directions (SRV-129).
 - `ClientConfig::peer_timeout` sets how long a device may be silent, or turns that limit off (CLT-123).
 - `DynResource::stream_with` opens a plain stream function with arguments and gives its result (CLT-23).
 - `DynResource::property_error` decodes an API's own error from a refused property read or write (TOOL-27).
@@ -90,6 +100,10 @@
 
 ### Fixes
 
+- Global trait paths stay those of the API in use when another one was learned and refused (SRV-129).
+- A mount view made through another mount view works, and goes on when the outer module is replaced (SRV-129).
+- Observing a mount slot's `presence` ends when the API around it loses the slot (SRV-129).
+- An observe request that can't be built returns its error, it no longer blocks the caller for good (SRV-129).
 - `disarm` and `Hold::end` of a lost level send nothing and fail with the loss (SRV-122).
 - `alive` counts answers slower than a quarter of the time; after a known loss it ends the level (SRV-122).
 - Programs connected with `connect_blocking()` through the ww hub take the claim with a hold or an arming (SRV-122).
@@ -164,6 +178,7 @@
 
 ### Features
 
+- `Commander` and `MountView` in a local slot refuse requests built for another API with `slot::MountChanged` (SRV-129).
 - Recordings leave out hold tokens and arming ids inside a mount slot too; a capture titles such requests `InMount` (SRV-129).
 - `DynResource::arming` and `prepare_arm`: arm a level of an API known only at run time (SRV-122).
 - `DynResource::can_arm`: whether programs arm a level, also where its API only names the trait (SRV-122).

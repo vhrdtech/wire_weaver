@@ -253,6 +253,12 @@ pub trait Adopt {
     /// gone.
     #[effect(edit)]
     fn commit(id: u64) -> Result<(), AdoptError<'i>>;
+
+    /// [Adopt::prepare] for a link with streams or observed levels in mount slots that check which API a request was
+    /// built for (SRV-129). A hub without this method would lose them, so it must not be asked to prepare such a link:
+    /// it answers that it has no such method, and the program still has the device.
+    #[effect(edit)]
+    fn prepare_in_slots(snapshot: RefVec<'i, u8>) -> Result<u64, AdoptError<'i>>;
 }
 
 /// Devices the hub knows and the programs connected to it.

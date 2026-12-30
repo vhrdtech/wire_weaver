@@ -3,6 +3,7 @@ use std::sync::{Arc, Mutex};
 use wire_weaver::shrink_wrap::{RefVec, UNib32};
 
 use super::*;
+use crate::client::arming::paths::MOUNTS_MAX;
 
 /// What a fake tap was told, as text.
 #[derive(Clone, Default)]
@@ -332,6 +333,19 @@ mod tokens {
         let mut expected = sent.to_vec();
         expected[at.expect("it has the secret")..][..len].fill(0);
         expected
+    }
+
+    #[test]
+    fn past_the_limit_of_mounts_a_recording_has_no_arguments() {
+        let armings = ArmingPaths::default();
+        let sent = arming(1);
+        let kept = |armings: &ArmingPaths| without_secret(REQUESTS, &sent, armings).to_vec();
+        for id in 0..MOUNTS_MAX as u32 {
+            armings.note(resource_path([2, id]).to_vec());
+        }
+        assert_eq!(kept(&armings), sent, "every mount is known, and it is none");
+        armings.note(resource_path([1, 20]).to_vec());
+        assert_eq!(kept(&armings), zeros(&sent, 11));
     }
 
     #[test]

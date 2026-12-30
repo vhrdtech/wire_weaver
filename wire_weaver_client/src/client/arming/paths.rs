@@ -9,11 +9,21 @@ use ww_arming::calls;
 use ww_client_server::{PathKindOwned, RequestKindOwned, ResourceIndex};
 
 /// More levels than a device has: a hub notes what programs name, also where it can't look into the device's API.
-const MOUNTS_MAX: usize = 4096;
+pub(crate) const MOUNTS_MAX: usize = 4096;
 
 /// The mounts a connection knows of, shared by its commanders, its event loop and its recordings: [MOUNTS_MAX] at most.
+///
+/// Beyond the limit a mount is not remembered. Its level can still be armed, but its calls count as any other call. As one
+/// of them may have an id in front, recordings and logs then leave out the arguments of every call to an unknown mount.
 #[derive(Clone, Default)]
-pub(crate) struct ArmingPaths(Arc<Mutex<Vec<Vec<ResourceIndex>>>>);
+pub(crate) struct ArmingPaths(Arc<Mutex<Mounts>>);
+
+#[derive(Default)]
+struct Mounts {
+    known: Vec<Vec<ResourceIndex>>,
+    /// At least one was not remembered.
+    is_cut: bool,
+}
 
 /// Which calls of the trait are meant.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -34,22 +44,32 @@ impl ArmingPaths {
     /// The trait is mounted at `mount`.
     pub(crate) fn note(&self, mount: Vec<ResourceIndex>) {
         let mut mounts = self.0.locked();
-        if mounts.contains(&mount) {
+        if mounts.known.contains(&mount) {
             return;
         }
-        if mounts.len() == MOUNTS_MAX {
-            tracing::warn!("too many levels to arm: recordings show the arming id of further ones");
+        if mounts.known.len() == MOUNTS_MAX {
+            if !mounts.is_cut {
+                tracing::warn!(
+                    "more than {MOUNTS_MAX} levels to arm: recordings leave out the arguments of calls from now on"
+                );
+            }
+            mounts.is_cut = true;
             return;
         }
-        mounts.push(mount);
+        mounts.known.push(mount);
     }
 
     pub(crate) fn has(&self, mount: &[ResourceIndex]) -> bool {
-        self.0.locked().iter().any(|known| known == mount)
+        self.0.locked().known.iter().any(|known| known == mount)
     }
 
     pub(crate) fn is_empty(&self) -> bool {
-        self.0.locked().is_empty()
+        self.0.locked().known.is_empty()
+    }
+
+    /// Whether the trait may be mounted where this list doesn't say so: more than [MOUNTS_MAX] were noted.
+    pub(crate) fn is_cut(&self) -> bool {
+        self.0.locked().is_cut
     }
 
     /// Whether a request of `kind` to `path_kind` makes one of `which`, now or later, alone or among others.
@@ -63,6 +83,7 @@ impl ArmingPaths {
             PathKindOwned::Absolute { path } => {
                 let mounts = self.0.locked();
                 mounts
+                    .known
                     .iter()
                     .any(|mount| calls_at(mount, path, kind, which))
             }
@@ -123,12 +144,14 @@ mod tests {
     fn the_mounts_have_a_limit() {
         let paths = ArmingPaths::default();
         let mount = |id| vec![ResourceIndex::new(UNib32(id))];
+        assert!(!paths.is_cut());
         // each of them twice
         for id in (0..MOUNTS_MAX as u32 + 1).chain(0..MOUNTS_MAX as u32) {
             paths.note(mount(id));
         }
-        assert_eq!(paths.0.locked().len(), MOUNTS_MAX);
+        assert_eq!(paths.0.locked().known.len(), MOUNTS_MAX);
         assert!(paths.has(&mount(0)));
         assert!(!paths.has(&mount(MOUNTS_MAX as u32)));
+        assert!(paths.is_cut());
     }
 }

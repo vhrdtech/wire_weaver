@@ -81,7 +81,8 @@ fn secret(request: &[u8], armings: &ArmingPaths) -> Option<Range<usize>> {
 }
 
 /// Where the id is in the arguments of a call of the trait `Arming`: in front. All arguments of a multi request, which no
-/// device runs, and of a call that this client doesn't know: the id may be anywhere in them.
+/// device runs, and of a call that this client doesn't know: the id may be anywhere in them. So it is with every call once
+/// `armings` no longer has all mounts.
 fn arming_id(
     request: &[u8],
     path_kind: &PathKind<'_>,
@@ -100,7 +101,7 @@ fn arming_id(
         return None;
     }
     let (path_kind, kind) = (path_kind.make_owned().ok()?, kind.make_owned().ok()?);
-    if !armings.are_called(&path_kind, &kind, Calls::Any) {
+    if !armings.are_called(&path_kind, &kind, Calls::Any) && !armings.is_cut() {
         return None;
     }
     // the arguments were read from the request, they are a part of it

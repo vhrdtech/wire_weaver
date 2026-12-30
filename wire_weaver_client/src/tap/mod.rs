@@ -3,8 +3,11 @@
 //! `Command::RegisterTracer`'s [TraceEvent]s come from the same place. `ww_tap_decoder` (in the ww_tools repository)
 //! reads the tap's records back: it links frames to messages, pairs replies with requests and counts statistics.
 //!
-//! Messages come without the token of a hold (SRV-118), [Tap::frame]s are as they are on the wire.
+//! Messages come without the token of a hold (SRV-118) and without the id of a program that arms a level (SRV-122): zeros
+//! are in their place. [Tap::frame]s are as they are on the wire, both secrets in them: who gets a recording of frames can
+//! ping and disarm for that program while it runs. A program draws new ones for each connection it makes.
 
+use std::borrow::Cow;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
@@ -12,13 +15,22 @@ use tokio::sync::mpsc;
 use wire_weaver::shrink_wrap::{RefVec, UNib32};
 pub use ww_tap::{Dir, LinkEvent, Session, Tap};
 
+use crate::client::arming::paths::ArmingPaths;
 use crate::tracing::TraceEvent;
 
 mod blank;
 #[cfg(test)]
 mod tests;
 
-pub(crate) use blank::without_token;
+use blank::without_secret;
+
+/// The message `bytes` of `kind` of the link that `tap` is of, as a log may have it.
+pub(crate) fn shown<'b>(tap: Option<&ClientTap>, kind: u8, bytes: &'b [u8]) -> Cow<'b, [u8]> {
+    match tap {
+        Some(tap) => tap.without_secret(kind, bytes),
+        None => without_secret(kind, bytes, &ArmingPaths::default()),
+    }
+}
 
 /// Makes the [Tap] of each link a client opens, [ClientConfig::tap](crate::ClientConfig::tap).
 #[derive(Clone)]
@@ -104,6 +116,9 @@ struct State {
     session: Option<SessionHead>,
     /// The device's `DeviceInfo` bytes once the link is set up, for a tap set later.
     device_info: Option<Vec<u8>>,
+    /// Where the calls with a program's id go. The connection may learn it while the tap runs, always before such a call
+    /// is sent.
+    armings: ArmingPaths,
 }
 
 /// A [Session] without its `device_info`, owned.
@@ -150,6 +165,17 @@ impl ClientTap {
             .state
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// Blanks the calls of the trait `Arming` at `armings` from now on.
+    pub(crate) fn know_armings(&self, armings: &ArmingPaths) {
+        self.state().armings = armings.clone();
+    }
+
+    /// The message `bytes` of `kind` as a recording or a log may have it.
+    pub(crate) fn without_secret<'b>(&self, kind: u8, bytes: &'b [u8]) -> Cow<'b, [u8]> {
+        let armings = self.state().armings.clone();
+        without_secret(kind, bytes, &armings)
     }
 
     /// `Command::RegisterTracer`: requests, events and link changes go to `tx` until its receiver is gone.
@@ -263,7 +289,7 @@ impl Tap for ClientTap {
     }
 
     fn message(&mut self, dir: Dir, kind: u8, bytes: &[u8]) {
-        let bytes = &*without_token(kind, bytes);
+        let bytes = &*self.without_secret(kind, bytes);
         let mut st = self.state();
         st.call(&self.0, |tap| {
             if tap.wants_messages() {

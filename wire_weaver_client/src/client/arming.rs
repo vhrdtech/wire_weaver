@@ -11,8 +11,10 @@ use wire_weaver::shrink_wrap::{DeserializeShrinkWrapOwned, SerializeShrinkWrapOw
 use ww_arming::calls::{self, ArmArgsOwned, DisarmArgs, PingArgs};
 use ww_arming::{ArmId, End, EndRecord, Ended, Granted, NotArmed, TakeOwned};
 use ww_client_server::{PathKindOwned, RequestKindOwned, ResourceIndex};
+use ww_self::{ApiBundleOwned, ApiItemKindOwned, ApiItemOwned, ApiLevelLocationOwned};
 use ww_si::Millis;
 
+pub(crate) mod paths;
 #[cfg(feature = "hub")]
 pub(crate) mod tell;
 
@@ -74,6 +76,25 @@ impl Loss for ArmingLoss {
     fn into_error(lost: ArmingLost) -> Error {
         Error::ArmingLost(Box::new(lost))
     }
+}
+
+/// Whether `item` of an API is the trait `Arming`, also where `bundle` only names it. The trait arms one level, so an array
+/// of it is none.
+pub(crate) fn is_arming(bundle: &ApiBundleOwned, item: &ApiItemOwned) -> bool {
+    let ApiItemKindOwned::Trait { trait_idx, .. } = &item.kind else {
+        return false;
+    };
+    let (crate_idx, name) = match bundle.traits.get(trait_idx.0 as usize) {
+        Some(ApiLevelLocationOwned::InLine { level, .. }) => (level.crate_idx, &level.trait_name),
+        Some(ApiLevelLocationOwned::SkippedFullVersion {
+            crate_idx,
+            trait_name,
+            ..
+        }) => (*crate_idx, trait_name),
+        _ => return false,
+    };
+    let its_crate = bundle.crate_name(crate_idx.0);
+    name == "Arming" && !item.is_array() && its_crate.is_ok_and(|name| name == "ww_arming")
 }
 
 /// Where the trait is mounted in the level at `level`: the place of [Commander::prepare_arm].
@@ -235,6 +256,17 @@ impl PreparedArm {
         let kept = self.asking.blocking_take(calls)?;
         Ok(Armed { kept })
     }
+
+    /// [send](Self::send) as a promise named `name`, for an immediate mode UI. Such a program usually asks for
+    /// [auto_ping](Self::auto_ping) too, as it may not draw for longer than the time.
+    #[must_use = "dropping a Promise cancels its arming"]
+    pub fn promise(self, name: &'static str) -> Promise<Armed> {
+        match self.asking.transport_cmd_tx.promises.get() {
+            // sent once: trying again is the program's decision
+            Ok(runtime) => Promise::spawn(&runtime, name, self.send()),
+            Err(e) => Promise::error(e, name),
+        }
+    }
 }
 
 /// A level this program has armed.
@@ -256,17 +288,6 @@ pub struct Armed {
 impl Debug for Armed {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Armed")
-
-    /// [send](Self::send) as a promise named `name`, for an immediate mode UI. Such a program usually asks for
-    /// [auto_ping](Self::auto_ping) too, as it may not draw for longer than the time.
-    #[must_use = "dropping a Promise cancels its arming"]
-    pub fn promise(self, name: &'static str) -> Promise<Armed> {
-        match self.asking.transport_cmd_tx.promises.get() {
-            // sent once: trying again is the program's decision
-            Ok(runtime) => Promise::spawn(&runtime, name, self.send()),
-            Err(e) => Promise::error(e, name),
-        }
-    }
             .field("level", &self.kept.name())
             .field("time", &self.time())
             .finish_non_exhaustive()

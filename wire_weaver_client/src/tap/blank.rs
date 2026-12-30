@@ -1,23 +1,30 @@
-//! Recordings and logs without the tokens of holds (SRV-118): who has one can feed and end the hold.
+//! Recordings and logs without the secrets of programs: the token of a hold (SRV-118) and the id of a program that arms a
+//! level (SRV-122). Who has one can sign for the program and end what it has.
 
 use std::borrow::Cow;
 use std::ops::Range;
 
+use crate::client::arming::paths::{ArmingPaths, Calls};
 use wire_weaver::prelude::DeserializeShrinkWrap;
 use wire_weaver::shrink_wrap::RefBox;
 use ww_client_server::extended::ExtendedKind;
 use ww_client_server::hold::{HoldOp, HoldToken};
-use ww_client_server::{Request, RequestKind};
+use ww_client_server::{MultiArgs, PathKind, Request, RequestKind};
 
-const TOKEN_LEN: usize = size_of::<u64>();
+/// Of a token, and of an id.
+const SECRET_LEN: usize = size_of::<u64>();
 
-/// The message `bytes` of `kind` as a recording or a log may have it: the token of a hold is zeros,
-/// the rest is as it was. Only such a request is copied.
-pub(crate) fn without_token(kind: u8, bytes: &[u8]) -> Cow<'_, [u8]> {
+/// The message `bytes` of `kind` as a recording or a log may have it: the token of a hold is zeros, and so is the
+/// id in a call of a trait at `armings`; the rest is as it was. Only such a request is copied.
+pub(crate) fn without_secret<'b>(
+    kind: u8,
+    bytes: &'b [u8],
+    armings: &ArmingPaths,
+) -> Cow<'b, [u8]> {
     if kind != ww_link::Kind::Data0 as u8 {
         return Cow::Borrowed(bytes);
     }
-    let Some(secret) = secret(bytes) else {
+    let Some(secret) = secret(bytes, armings) else {
         return Cow::Borrowed(bytes);
     };
     let mut blanked = bytes.to_vec();
@@ -27,17 +34,18 @@ pub(crate) fn without_token(kind: u8, bytes: &[u8]) -> Cow<'_, [u8]> {
     Cow::Owned(blanked)
 }
 
-/// Where the token is in `request`. For a kind or an operation this client can't read, a newer one or a damaged one,
-/// everything it says: a token may be anywhere in it.
-fn secret(request: &[u8]) -> Option<Range<usize>> {
-    let mut kind = Request::from_ww_bytes(request).ok()?.kind;
-    // the multi requests carry calls, reads and writes only
+/// Where the token or the id is in `request`. For a kind or an operation this client can't read, a newer one or a
+/// damaged one, everything it says: a token may be anywhere in it.
+fn secret(request: &[u8], armings: &ArmingPaths) -> Option<Range<usize>> {
+    let read = Request::from_ww_bytes(request).ok()?;
+    let mut kind = read.kind;
+    // a multi request has no hold in it, only calls, reads and writes
     while let RequestKind::At { kind: later, .. } = &kind {
         let later = later.read().ok()?;
         kind = later;
     }
-    let RequestKind::Extended { op } = kind else {
-        return None;
+    let RequestKind::Extended { op } = &kind else {
+        return arming_id(request, &read.path_kind, &kind, armings);
     };
     let token = match op.read() {
         Ok(ExtendedKind::Hold { op }) => match op {
@@ -66,8 +74,41 @@ fn secret(request: &[u8]) -> Option<Range<usize>> {
     };
     let at = request
         .get(first..end)?
-        .windows(TOKEN_LEN)
+        .windows(SECRET_LEN)
         .position(is_token);
     // it was read from there, so it is there
-    Some(at.map_or(all, |at| first + at..first + at + TOKEN_LEN))
+    Some(at.map_or(all, |at| first + at..first + at + SECRET_LEN))
+}
+
+/// Where the id is in the arguments of a call of the trait `Arming`: in front. All arguments of a multi request, which no
+/// device runs, and of a call that this client doesn't know: the id may be anywhere in them.
+fn arming_id(
+    request: &[u8],
+    path_kind: &PathKind<'_>,
+    kind: &RequestKind<'_>,
+    armings: &ArmingPaths,
+) -> Option<Range<usize>> {
+    let (args, is_alone) = match kind {
+        RequestKind::Call { args } => (args.0, true),
+        RequestKind::MultiCall {
+            multi_args: MultiArgs::Same(args) | MultiArgs::Different(args),
+            ..
+        } => (args.as_slice(), false),
+        _ => return None,
+    };
+    if armings.is_empty() && matches!(path_kind, PathKind::Absolute { .. }) {
+        return None;
+    }
+    let (path_kind, kind) = (path_kind.make_owned().ok()?, kind.make_owned().ok()?);
+    if !armings.are_called(&path_kind, &kind, Calls::Any) {
+        return None;
+    }
+    // the arguments were read from the request, they are a part of it
+    let start = args.as_ptr().addr().checked_sub(request.as_ptr().addr())?;
+    let is_known = is_alone && armings.are_called(&path_kind, &kind, Calls::Known);
+    let len = match is_known && args.len() >= SECRET_LEN {
+        true => SECRET_LEN,
+        false => args.len(),
+    };
+    Some(start..start + len)
 }

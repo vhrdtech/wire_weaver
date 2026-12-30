@@ -840,6 +840,7 @@ impl TxCore {
                 self.phase = Phase::Connecting;
                 let tap = self.pending_tap.take().unwrap_or(tap);
                 let link = ClientTap::new(tap.as_ref());
+                link.know_armings(self.holds.arming_paths());
                 for tx in self.pending_tracers.drain(..) {
                     link.add_tracer(tx);
                 }

@@ -17,6 +17,7 @@
 //! # }
 //! ```
 
+use crate::client::arming::is_arming;
 use crate::client::dyn_observe::{DynConfig, DynObserver, DynUpdate, LevelSchema};
 use crate::client::dyn_positioned::{DynPositionedStream, DynStreamOpen};
 use crate::client::keyed::KeyNotes;
@@ -43,9 +44,8 @@ use ww_client_server::{
 use ww_numeric::NumericValue;
 use ww_self::errors::{error_list_contains, error_value_name, fmt_error_list};
 use ww_self::{
-    ApiBundleOwned, ApiItemKindOwned, ApiItemOwned, ApiLevelLocationOwned, ApiLevelOwned,
-    ArgumentOwned, Delivery, ErrorVariantOwned, FlowControl, Multiplicity, PropertyAccess,
-    TypeOwned, ValueOwned,
+    ApiBundleOwned, ApiItemKindOwned, ApiItemOwned, ApiLevelOwned, ArgumentOwned, Delivery,
+    ErrorVariantOwned, FlowControl, Multiplicity, PropertyAccess, TypeOwned, ValueOwned,
 };
 
 /// API root, trait, method, property, stream or an array of them, found by walking an [ApiBundleOwned].
@@ -614,29 +614,12 @@ impl DynResource {
     /// itself, and where the device leaves the trait out.
     pub fn arming(&self) -> Option<DynResource> {
         let level = self.level().ok()?;
-        let mount = level.items.iter().find(|item| self.is_arming(item))?;
+        let mount = level
+            .items
+            .iter()
+            .find(|item| is_arming(&self.bundle, item))?;
         let mount = self.child(&mount.ident).ok()?;
         (!mount.is_omitted()).then_some(mount)
-    }
-
-    /// Whether `item` is the trait `ww_arming::Arming`, also where the bundle only names it.
-    fn is_arming(&self, item: &ApiItemOwned) -> bool {
-        let ApiItemKindOwned::Trait { trait_idx, .. } = &item.kind else {
-            return false;
-        };
-        let (crate_idx, name) = match self.bundle.traits.get(trait_idx.0 as usize) {
-            Some(ApiLevelLocationOwned::InLine { level, .. }) => {
-                (level.crate_idx, &level.trait_name)
-            }
-            Some(ApiLevelLocationOwned::SkippedFullVersion {
-                crate_idx,
-                trait_name,
-                ..
-            }) => (*crate_idx, trait_name),
-            _ => return false,
-        };
-        let its_crate = self.bundle.crate_name(crate_idx.0);
-        name == "Arming" && !item.is_array() && its_crate.is_ok_and(|name| name == "ww_arming")
     }
 
     /// Arms this level (SRV-122), see [Commander::prepare_arm].

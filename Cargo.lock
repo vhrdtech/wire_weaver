@@ -140,6 +140,7 @@ dependencies = [
 name = "arming"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
  "arming_api",
  "futures-util",
  "lifecycle_api",

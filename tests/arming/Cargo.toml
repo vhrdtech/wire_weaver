@@ -14,14 +14,17 @@ default = ["std"]
 # default, unused here: this crate has no no_std gate and no owned/borrowed derive choice
 std = []
 
+[dependencies]
+anyhow.workspace = true
+wire_weaver_cli.workspace = true
+
 [dev-dependencies]
 arming_api = { workspace = true, features = ["std"] }
 futures-util.workspace = true
 lifecycle_api = { workspace = true, features = ["std"] }
-tests_common = { workspace = true, features = ["local_socket"] }
-tokio = { workspace = true, features = ["sync", "rt-multi-thread", "rt", "macros", "test-util"] }
+tests_common = { workspace = true, features = ["local_socket", "ws"] }
+tokio = { workspace = true, features = ["io-util", "macros", "process", "rt", "rt-multi-thread", "sync", "test-util"] }
 wire_weaver.workspace = true
-wire_weaver_cli.workspace = true
 wire_weaver_client = { workspace = true, features = ["hub", "in_process", "local_socket"] }
 wire_weaver_core.workspace = true
 ww_arming = { workspace = true, features = ["std"] }

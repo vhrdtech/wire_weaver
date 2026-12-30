@@ -2,6 +2,7 @@
 
 ### Fixes
 
+- `ww hold` no longer logs how it connects into the output of the program it runs (SRV-118).
 - `ww lifecycle show` says that a device without holds refuses what needs one (SRV-118).
 - `ww lifecycle test` fails on failed writes a device only counts, and stops before one that describes no values (SRV-118).
 - `ww bus watch` shows a node that joins right after the start; it could miss it on a busy PC (CBUS-10).

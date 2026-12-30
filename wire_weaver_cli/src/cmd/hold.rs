@@ -9,6 +9,7 @@ use clap::{Args, FromArgMatches, ValueHint};
 use clap_complete::ArgValueCandidates;
 use std::future::Future;
 use std::path::Path;
+use tracing::level_filters::LevelFilter;
 use wire_weaver_client::ww_client_server::hold::Millis;
 use wire_weaver_client::{DynResource, Hold};
 
@@ -168,6 +169,8 @@ inventory::submit! {
     CommandDef::new("hold", 66, command, run)
         .globals(&[("", GlobalFlags::Device)])
         .connection(|_| Ok(Connection::SELECTION))
+        // the output is the program's, not a place for how `ww` connects
+        .log_level(|_| LevelFilter::WARN)
 }
 
 #[cfg(test)]

@@ -82,7 +82,7 @@ pub fn machine() -> AsyncMachine {
 pub const PATIENCE: Millis<u32> = Millis::new(600_000);
 
 /// A machine at rest that waits [PATIENCE] for a ping of a program that asks for no time.
-fn patient_machine() -> AsyncMachine {
+pub fn patient_machine() -> AsyncMachine {
     let mut levels = AsyncMachine::TABLE.levels.to_vec();
     for rule in levels.iter_mut().filter_map(|level| level.hold.as_mut()) {
         (rule.time, rule.time_max) = (PATIENCE, PATIENCE);

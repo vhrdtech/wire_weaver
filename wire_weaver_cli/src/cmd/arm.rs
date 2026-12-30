@@ -8,6 +8,7 @@ use crate::util::display_path;
 use anyhow::{Context, Result, bail};
 use clap::{Args, FromArgMatches, ValueHint};
 use clap_complete::ArgValueCandidates;
+use tracing::level_filters::LevelFilter;
 use wire_weaver_client::ww_client_server::hold::Millis;
 use wire_weaver_client::{Commander, DynResource};
 
@@ -92,4 +93,6 @@ inventory::submit! {
     CommandDef::new("arm", 66, command, run)
         .globals(&[("", GlobalFlags::Device)])
         .connection(|_| Ok(Connection::SELECTION))
+        // the output is the program's, not a place for how `ww` connects
+        .log_level(|_| LevelFilter::WARN)
 }

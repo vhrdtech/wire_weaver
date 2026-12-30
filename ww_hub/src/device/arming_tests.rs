@@ -9,7 +9,7 @@ use wire_weaver::shrink_wrap::DeserializeShrinkWrap;
 use wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned;
 use wire_weaver_client::internal::LoopbackParams;
 use ww_arming::{End, NotArmed};
-use ww_client_server::{Event, RequestKind};
+use ww_client_server::{Event, RequestKind, StreamSideband};
 use ww_hub_api::{ClientEntryOwned, DisarmErrorOwned, TellError, TraitIdOwned};
 
 use super::bounds_tests::{Bench, IDS, two_clients};

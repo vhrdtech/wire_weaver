@@ -3,7 +3,7 @@
 use wire_weaver::shrink_wrap::tail_bytes::TailBytes;
 use wire_weaver::shrink_wrap::{DeserializeShrinkWrap, RefVec, SerializeShrinkWrap, UVlq32};
 use wire_weaver_client::internal::ForwardSink;
-use ww_client_server::{Error, Event, EventKind, resource_path};
+use ww_client_server::{Error, Event, EventKind, StreamSideband, resource_path};
 
 use super::bounds_tests::two_clients;
 use super::*;

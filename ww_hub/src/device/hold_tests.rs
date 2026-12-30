@@ -3,6 +3,7 @@
 
 use wire_weaver::shrink_wrap::DeserializeShrinkWrap;
 use wire_weaver_client::internal::LoopbackParams;
+use ww_client_server::StreamSideband;
 use ww_client_server::hold::{HoldEnd, HoldOpOwned, HoldState};
 use ww_hub_api::EndHoldErrorOwned;
 

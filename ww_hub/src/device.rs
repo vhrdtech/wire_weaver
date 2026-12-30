@@ -19,10 +19,7 @@ use tracing::{debug, info, warn};
 use wire_weaver::shrink_wrap::UNib32;
 use wire_weaver_client::adopt::{HandoverOwned, LinkResidualOwned};
 use wire_weaver_client::internal::{Adopted, Command, ForwardCheck, ForwardTag, Forwarded};
-use wire_weaver_client::ww_client_server::observe::{
-    Budget, ObserveEntry, ObserveMode, ObserveRequestOwned,
-};
-use wire_weaver_client::ww_client_server::{Priority, Request, RequestKindOwned, StreamSideband};
+use wire_weaver_client::ww_client_server::{Priority, Request, RequestKindOwned};
 use wire_weaver_client::ww_self::ApiBundleOwned;
 use wire_weaver_client::{
     ClientConfig, ClientKind, ClientMeta, Commander, Overrun, UsbDevice, WwClient,
@@ -40,11 +37,13 @@ use crate::holds::{Acts, Asked, Done, Held, Holds, Listed, NotEnded, Standing};
 use crate::in_slot::Tags;
 use crate::tunnel::{Closing, DeviceLinkInfo, TunnelQueue};
 use router::{DIRECT, Routes, direct_tag, direct_tags, wiring};
+use shared::{Level, Stream};
 use ww_client_server::target::{self, Access, Place, Unplaced};
 
 pub(crate) use router::is_current;
 
 mod router;
+mod shared;
 
 /// A forwarded request whose answer doesn't come for this long is given up (its seq freed on the device): longer
 /// than any client waits, as the hub doesn't know a call's own timeout.
@@ -493,78 +492,6 @@ enum Purpose {
     /// Opens the stream at the path: the first client's, others are answered with its answer
     StreamOpen(Vec<u32>),
     Introspect,
-}
-
-/// A stream at one path, opened on the device.
-#[derive(Default)]
-struct Stream {
-    /// Clients that opened it, in order: the first one's acknowledgements and resend requests go to the device
-    subs: Vec<u32>,
-    /// The device's answer to the open (after its seq), for the clients that open it later
-    opened: Option<Vec<u8>>,
-    /// An open is on its way to the device
-    opening: bool,
-    /// Opens that wait for its answer: client and request
-    waiting: Vec<(u32, Vec<u8>)>,
-}
-
-/// Observed properties of one trait level: what each client asked for.
-#[derive(Default)]
-struct Level {
-    /// Per client: settings by resource index, with when they were set (the later setting of a property wins)
-    entries: BTreeMap<u32, BTreeMap<u32, (u64, ObserveEntry)>>,
-    budgets: BTreeMap<u32, Option<Budget>>,
-}
-
-impl Level {
-    fn apply(&mut self, tunnel: u32, cfg: &ObserveRequestOwned, stamp: u64) {
-        let own = self.entries.entry(tunnel).or_default();
-        if !cfg.patch {
-            own.clear();
-        }
-        for e in &cfg.entries {
-            if matches!(e.mode, ObserveMode::Off) {
-                own.remove(&e.index.get().0);
-            } else {
-                own.insert(e.index.get().0, (stamp, *e));
-            }
-        }
-        if own.is_empty() {
-            self.entries.remove(&tunnel);
-            self.budgets.remove(&tunnel);
-        } else {
-            self.budgets.insert(tunnel, cfg.budget);
-        }
-    }
-
-    fn remove(&mut self, tunnel: u32) -> bool {
-        self.budgets.remove(&tunnel);
-        self.entries.remove(&tunnel).is_some()
-    }
-
-    /// Every client's properties, each with its latest setting, the largest budget asked for.
-    fn merged(&self) -> ObserveRequestOwned {
-        let mut merged: BTreeMap<u32, (u64, ObserveEntry)> = BTreeMap::new();
-        for own in self.entries.values() {
-            for (index, (stamp, e)) in own {
-                match merged.get(index) {
-                    Some((s, _)) if s > stamp => {}
-                    _ => {
-                        merged.insert(*index, (*stamp, *e));
-                    }
-                }
-            }
-        }
-        ObserveRequestOwned {
-            entries: merged.into_values().map(|(_, e)| e).collect(),
-            patch: false,
-            budget: self.budgets.values().flatten().copied().max(),
-        }
-    }
-
-    fn tunnels(&self) -> impl Iterator<Item = u32> + '_ {
-        self.entries.keys().copied()
-    }
 }
 
 /// The device's API, see [State::api].
@@ -1378,42 +1305,6 @@ impl State {
         })
     }
 
-    fn stream_open(&mut self, id: u32, seq: u32, bytes: Vec<u8>, path: Vec<u32>) -> Result<(), ()> {
-        let stream = self.streams.entry(path.clone()).or_default();
-        let alone = stream.subs.iter().all(|t| *t == id);
-        if alone || (stream.opened.is_none() && !stream.opening) {
-            // the first, or the only one (a reopen, a resume): the device's own
-            if !stream.subs.contains(&id) {
-                stream.subs.push(id);
-            }
-            stream.opening = true;
-            let rest = envelope::split_seq(&bytes).map(|(_, r)| r.to_vec());
-            return self.forward(
-                id,
-                seq,
-                &rest.unwrap_or_default(),
-                Purpose::StreamOpen(path),
-            );
-        }
-        if stream.opening {
-            if stream.waiting.iter().filter(|(t, _)| *t == id).count() < WAITING_MAX {
-                stream.waiting.push((id, bytes));
-            } else {
-                self.cut(id);
-            }
-            return Ok(());
-        }
-        if !stream.subs.contains(&id) {
-            stream.subs.push(id);
-        }
-        if let (Some(opened), Some(queue)) = (&stream.opened, self.tunnels.get(&id))
-            && seq != 0
-        {
-            queue.push(Kind::Data2, envelope::with_seq(seq, opened));
-        }
-        Ok(())
-    }
-
     /// The device's API, decoded from the cached introspection data on first use. The decode reads snapshots
     /// (files, a scan of `CARGO_HOME`), so it runs on a blocking thread: the hub's thread goes on with every device
     /// meanwhile. It runs once, for everyone who asks while it runs.
@@ -1716,48 +1607,6 @@ impl State {
             let rest = rest.unwrap_or_default();
             // only queued here: an event loop that is gone is noticed when it is sent
             _ = self.forward(HUB_ITSELF, 1, &rest, Purpose::Hold(asked));
-        }
-    }
-
-    /// The device answered a stream open of `tunnel` (`None`: with an error, or not at all).
-    fn opened(&mut self, tunnel: u32, path: Vec<u32>, opened: Option<Vec<u8>>) {
-        let Some(stream) = self.streams.get_mut(&path) else {
-            return;
-        };
-        stream.opening = false;
-        let waiting = std::mem::take(&mut stream.waiting);
-        match opened {
-            Some(opened) => stream.opened = Some(opened),
-            None => {
-                stream.subs.retain(|t| *t != tunnel);
-                if stream.subs.is_empty() {
-                    stream.opened = None;
-                }
-            }
-        }
-        if stream.subs.is_empty() && waiting.is_empty() {
-            let is_open = stream.opened.is_some();
-            self.streams.remove(&path);
-            if is_open {
-                // its client left before the answer
-                self.close_stream(&path);
-            }
-        }
-        // answered from the cache, or the next one opens it
-        for (t, bytes) in waiting {
-            if self.request(t, bytes).is_err() {
-                return;
-            }
-        }
-    }
-
-    /// Closes a stream on the device that nobody reads any more, as its client would have.
-    fn close_stream(&mut self, path: &[u32]) {
-        let sideband = StreamSideband::Close;
-        let kind = RequestKindOwned::StreamSideband { sideband };
-        if let Some(close) = envelope::request(path, Priority::NORMAL, kind) {
-            // only queued here: an event loop that is gone is noticed when it is sent
-            _ = self.send_own(close);
         }
     }
 

@@ -86,6 +86,8 @@ client-calls16 = []
 client-async = ["dep:critical-section"]
 # qemu-registry and qemu-flash-registry (SRV-123): only for thumbv6m too
 registry = ["dep:critical-section", "dep:ww_registry"]
+# the same with a stream and observed properties (SRV-124), for what they cost
+registry-live = ["registry", "ww_registry/live"]
 # qemu-flash-async-client as a client of client_routes_api, and one kind of route on top (CLT-127 to CLT-129)
 client-routes = ["client-async", "dep:client_routes_api"]
 client-route = ["client-routes", "ww_device/client-streams"]
@@ -135,7 +137,7 @@ boot_api = { path = "../../examples/boot_api", default-features = false }
 # the board that qemu-flash-async-client follows (CLT-127)
 client_routes_api = { path = "../../tests/client_routes_api", default-features = false, optional = true }
 boot_loader = { path = "../../examples/boot_loader" }
-ww_registry = { path = "../../ww_registry", optional = true }
+ww_registry = { path = "../../ww_registry", default-features = false, optional = true }
 mount_backend_api = { path = "../../tests/mount_backend_api", default-features = false }
 # the server of qemu-staged and qemu-flash-staged-link (API-66)
 staged_api = { path = "../../tests/staged_api", default-features = false }
@@ -270,7 +272,7 @@ bench = false
 [[bin]]
 name = "qemu-registry"
 path = "src/bin/registry.rs"
-required-features = ["registry"]
+required-features = ["registry-live"]
 test = false
 doctest = false
 bench = false

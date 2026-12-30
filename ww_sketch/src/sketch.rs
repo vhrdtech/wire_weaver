@@ -1,9 +1,11 @@
 //! The API of a sketch.
 
 use static_cell::ConstStaticCell;
-use ww_registry::stream::{Stream, StreamSource};
+use ww_registry::{Cell, Frozen, Handler, Method, Property, Registry, Storage, Trigger, Value};
+#[cfg(feature = "live")]
 use ww_registry::{
-    Cell, Frozen, Handler, Item, Method, Property, Registry, Storage, Trigger, Value,
+    Item,
+    stream::{Stream, StreamSource},
 };
 
 use crate::app::App;
@@ -89,6 +91,7 @@ impl Sketch {
     /// app.plot("temperature", &TEMPERATURE).batched(Millis::new(20));
     /// TEMPERATURE.push(21.5);
     /// ```
+    #[cfg(feature = "live")]
     pub fn plot<T: Value, const N: usize>(
         &mut self,
         name: &'static str,
@@ -102,6 +105,7 @@ impl Sketch {
 
     /// Numbers clients plot, pushed into `stream` by the loop or an interrupt and sent in batches, every 50 ms unless
     /// [Item::batched] says otherwise.
+    #[cfg(feature = "live")]
     pub fn stream(&mut self, name: &'static str, stream: &'static dyn StreamSource) -> Item<'_> {
         self.registry.stream(name, stream)
     }

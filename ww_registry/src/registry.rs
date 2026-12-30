@@ -1,10 +1,8 @@
 //! The table of an API while it is put together.
 
-use core::cell;
 use core::marker::PhantomData;
 use core::ops::RangeInclusive;
 
-use critical_section::Mutex;
 use wire_weaver::ww_version::Version;
 use ww_client_server::ww_si::Millis;
 use ww_device::Instant;
@@ -13,20 +11,17 @@ use crate::call::{Callee, Function, Handler, Trigger};
 use crate::cell::{Cell, Source};
 use crate::error::{SetupError, SetupErrorKind};
 use crate::frozen::{Finished, Frozen, FrozenModule};
-use crate::observe::Watch;
+use crate::observe::{Watch, WatchPlace};
 use crate::queue::{CALL_LEN_MAX, CallPlace, CallQueue};
 use crate::range::{Limits, Number};
 use crate::stream::StreamSource;
-use crate::value::{Shape, Value};
+use crate::value::Value;
 
 /// Bytes of the longest name.
 pub const NAME_LEN_MAX: usize = 32;
 
 /// Bytes a storage's model buffer has at least: the model of a registry with an error fits.
 const MODEL_LEN_MIN: usize = 256;
-
-/// Microseconds between two batches of a stream, unless [Item::batched] says otherwise.
-const BATCH_INTERVAL: u32 = 50_000;
 
 /// Calls that wait for the loop at once, unless a [Storage] says otherwise.
 pub const CALLS: usize = 4;
@@ -91,6 +86,13 @@ pub(crate) enum Kind {
         arguments: &'static [&'static str],
         runs: Runs,
     },
+    #[cfg_attr(
+        not(feature = "live"),
+        expect(
+            dead_code,
+            reason = "no stream is registered without the feature `live`"
+        )
+    )]
     Stream {
         source: &'static dyn StreamSource,
         /// Microseconds between two batches, at least.
@@ -136,14 +138,17 @@ impl Place {
 /// Room for one item and for who watches it, for memory that isn't a [Storage]: see [Registry::in_parts].
 pub struct Slot {
     place: Place,
-    watch: Mutex<cell::Cell<Watch>>,
+    watch: WatchPlace,
 }
 
 impl Slot {
     /// Without an item.
-    #[expect(
-        clippy::declare_interior_mutable_const,
-        reason = "each use is a slot of its own, written into the table"
+    #[cfg_attr(
+        feature = "live",
+        expect(
+            clippy::declare_interior_mutable_const,
+            reason = "each use is a slot of its own, written into the table"
+        )
     )]
     pub const FREE: Slot = Slot::with(Place::Free);
 
@@ -155,7 +160,7 @@ impl Slot {
     const fn with(place: Place) -> Self {
         Slot {
             place,
-            watch: Mutex::new(cell::Cell::new(Watch::Idle)),
+            watch: WatchPlace::IDLE,
         }
     }
 
@@ -165,11 +170,11 @@ impl Slot {
 
     /// Who watches the item: only the server's poll changes it.
     pub(crate) fn watch(&self) -> Watch {
-        critical_section::with(|cs| self.watch.borrow(cs).get())
+        self.watch.get()
     }
 
     pub(crate) fn set_watch(&self, watch: Watch) {
-        critical_section::with(|cs| self.watch.borrow(cs).set(watch));
+        self.watch.set(watch);
     }
 }
 
@@ -292,35 +297,6 @@ impl Registry {
         self.callee_in_interrupt(name, trigger)
     }
 
-    /// Numbers clients plot, pushed into `stream` by the firmware and sent in batches: every 50 ms, or as
-    /// [Item::batched] says. A stream of texts or enums is [SetupErrorKind::Unsupported], and one stream under two
-    /// names [SetupErrorKind::DuplicateStream].
-    ///
-    /// ```
-    /// # use ww_registry::{Celsius, Millis, Registry, Storage, stream::Stream};
-    /// # let storage: &'static mut Storage<8, 1024> = Box::leak(Box::new(Storage::new()));
-    /// # let mut app = Registry::new(storage, "oven");
-    /// static TEMPERATURE: Stream<Celsius, 100> = Stream::new();
-    ///
-    /// app.stream("temperature", &TEMPERATURE).batched(Millis::new(20));
-    /// # assert_eq!(app.error(), None);
-    /// TEMPERATURE.push(21.5);
-    /// ```
-    pub fn stream(&mut self, name: &'static str, stream: &'static dyn StreamSource) -> Item<'_> {
-        let kind = Kind::Stream {
-            source: stream,
-            interval: BATCH_INTERVAL,
-        };
-        let is_known = self.has_stream(stream);
-        let mut item = self.add(name, kind);
-        if !matches!(stream.shape(), Shape::Bool | Shape::Number(_)) {
-            item.fail(SetupErrorKind::Unsupported);
-        } else if is_known {
-            item.fail(SetupErrorKind::DuplicateStream);
-        }
-        item
-    }
-
     /// [property](Self::property) for a value known without its type.
     pub fn source(&mut self, name: &'static str, source: &'static dyn Source) -> Item<'_> {
         let limits = source.limits();
@@ -417,17 +393,6 @@ impl Registry {
         }
     }
 
-    /// Whether an item has this very `stream`. One without a size has no address of its own to tell it by.
-    fn has_stream(&self, stream: &'static dyn StreamSource) -> bool {
-        let used = self.entries.get(..self.len).unwrap_or_default();
-        let mut items = used.iter().filter_map(Slot::entry);
-        size_of_val(stream) != 0
-            && items.any(|entry| match entry.kind {
-                Kind::Stream { source, .. } => core::ptr::addr_eq(source, stream),
-                _ => false,
-            })
-    }
-
     fn add(&mut self, name: &'static str, kind: Kind) -> Item<'_> {
         let mut index = None;
         let used = self.entries.get(..self.len).unwrap_or_default();
@@ -458,6 +423,55 @@ impl Registry {
 
     pub(crate) fn fail(&mut self, kind: SetupErrorKind, item: &'static str) {
         self.error.get_or_insert(SetupError { kind, item });
+    }
+}
+
+#[cfg(feature = "live")]
+impl Registry {
+    /// Microseconds between two batches of a stream, unless [Item::batched] says otherwise.
+    const BATCH_INTERVAL: u32 = 50_000;
+
+    /// Numbers clients plot, pushed into `stream` by the firmware and sent in batches: every 50 ms, or as
+    /// [Item::batched] says. A stream of texts or enums is [SetupErrorKind::Unsupported], and one stream under two
+    /// names [SetupErrorKind::DuplicateStream].
+    ///
+    /// ```
+    /// # use ww_registry::{Celsius, Millis, Registry, Storage, stream::Stream};
+    /// # let storage: &'static mut Storage<8, 1024> = Box::leak(Box::new(Storage::new()));
+    /// # let mut app = Registry::new(storage, "oven");
+    /// static TEMPERATURE: Stream<Celsius, 100> = Stream::new();
+    ///
+    /// app.stream("temperature", &TEMPERATURE).batched(Millis::new(20));
+    /// # assert_eq!(app.error(), None);
+    /// TEMPERATURE.push(21.5);
+    /// ```
+    pub fn stream(&mut self, name: &'static str, stream: &'static dyn StreamSource) -> Item<'_> {
+        let kind = Kind::Stream {
+            source: stream,
+            interval: Self::BATCH_INTERVAL,
+        };
+        let is_known = self.has_stream(stream);
+        let mut item = self.add(name, kind);
+        if !matches!(
+            stream.shape(),
+            crate::value::Shape::Bool | crate::value::Shape::Number(_)
+        ) {
+            item.fail(SetupErrorKind::Unsupported);
+        } else if is_known {
+            item.fail(SetupErrorKind::DuplicateStream);
+        }
+        item
+    }
+
+    /// Whether an item has this very `stream`. One without a size has no address of its own to tell it by.
+    fn has_stream(&self, stream: &'static dyn StreamSource) -> bool {
+        let used = self.entries.get(..self.len).unwrap_or_default();
+        let mut items = used.iter().filter_map(Slot::entry);
+        size_of_val(stream) != 0
+            && items.any(|entry| match entry.kind {
+                Kind::Stream { source, .. } => core::ptr::addr_eq(source, stream),
+                _ => false,
+            })
     }
 }
 

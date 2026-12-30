@@ -17,6 +17,7 @@ use crate::method::Signature;
 use crate::raw::Plain;
 use crate::room::Room;
 use crate::server::{Serve, ServerBuffers, ServerRoom};
+#[cfg(feature = "live")]
 use crate::stream::WwStream;
 
 /// Bytes of the longest packet either way.
@@ -41,9 +42,9 @@ const fn padded<T>() -> usize {
 }
 
 /// Whether `len` wastes at most an eighth of the bytes `used`. The header's formulas are made for 32-bit cores, so
-/// others pass.
+/// others pass, and so does a build without `live`, whose slots are shorter.
 pub(crate) const fn is_close(len: usize, used: usize) -> bool {
-    size_of::<usize>() != 4 || len <= used + used / 8
+    size_of::<usize>() != 4 || cfg!(not(feature = "live")) || len <= used + used / 8
 }
 
 const _: () = {
@@ -428,6 +429,7 @@ impl Inner {
     }
 
     /// Register the stream that `make` makes.
+    #[cfg(feature = "live")]
     pub fn add_stream(
         &mut self,
         name: &'static str,

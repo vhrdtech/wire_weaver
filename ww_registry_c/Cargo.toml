@@ -10,7 +10,10 @@ repository.workspace = true
 homepage.workspace = true
 
 [features]
-default = []
+default = ["live"]
+# live values: clients observe properties and open streams (SRV-124). Without it a poll only sends the replies of
+# methods, 10 KB of flash less on a Cortex-M0+
+live = ["ww_registry/live"]
 # build against std instead of no_std: tests
 std = ["critical-section/std", "ww_registry/std"]
 # the critical section of the static library is the firmware's `ww_port_lock` and `ww_port_unlock`; nothing on a PC

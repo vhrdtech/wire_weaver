@@ -10,7 +10,7 @@ repository.workspace = true
 description = "Tests of ww_registry: an API built at start, served as the whole device and in a mount slot"
 
 [dependencies]
-ww_registry_c = { workspace = true, features = ["std"] }
+ww_registry_c = { workspace = true, features = ["live", "std"] }
 
 [build-dependencies]
 cc.workspace = true
@@ -31,9 +31,9 @@ ww_client_server.workspace = true
 ww_device = { workspace = true, features = ["udp"] }
 ww_link.workspace = true
 ww_quantity.workspace = true
-ww_registry = { workspace = true, features = ["std"] }
+ww_registry = { workspace = true, features = ["live", "std"] }
 ww_self = { workspace = true, features = ["std"] }
-ww_sketch = { workspace = true, features = ["rtt", "std"] }
+ww_sketch = { workspace = true, features = ["live", "rtt", "std"] }
 
 # The workspace lints, copied: this crate holds unsafe code (`unsafe = true` in layers.toml), which the workspace
 # forbids. Every unsafe block has a `// SAFETY:` comment.

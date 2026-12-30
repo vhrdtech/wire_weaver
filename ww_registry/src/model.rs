@@ -481,7 +481,7 @@ pub(crate) fn write_model(
         entries,
         definitions: &definitions,
         with_docs: doc.is_some(),
-        observe: !is_setup_error(entries),
+        observe: cfg!(feature = "live") && !is_setup_error(entries),
     };
     write_bundle(buf, &head, &source)
         .map(<[u8]>::len)

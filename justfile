@@ -72,6 +72,8 @@ test-all:
     just test-shared-ui
     # what wire_version!, source_bundle! and own_snapshot! refuse at compile time (EVO-91): trybuild, as above
     just test-derive-ui
+    # the crates `ww api trait` prints compile (SRV-128)
+    just test-printed-crates
     # no f32, f64 or 128-bit code from ww_si's device operations where a firmware didn't opt into floats (TEST-33)
     just no-float-guard
     # an async server's event queue carries no part it doesn't use (SRV-66)
@@ -171,6 +173,10 @@ test-shared-ui:
 # TRYBUILD=overwrite to update
 test-derive-ui:
     cargo test -q -p derive_compile_fail --test derive_ui -- --ignored
+
+# cargo check of crates that `ww api trait` prints (SRV-128): too slow for nextest's hang limit
+test-printed-crates:
+    cargo test -q -p wire_weaver_cli --test it -- --ignored trait_print::printed_crates_compile
 
 # ww_lz4's blocks of a few streams decoded by C liblz4 (python-lz4 with the earlier bytes as dictionary)
 test-lz4-c:
@@ -333,6 +339,7 @@ check-core:
     # an API built at start: the registry, the sketch over it, and the C interface as its static library is built (SRV-123)
     @cargo check -p ww_registry -p ww_sketch --features ww_registry/defmt,ww_sketch/no-cas --target thumbv6m-none-eabi
     @cargo check -p ww_registry_c --features port-lock,panic-handler --target thumbv6m-none-eabi
+    @cargo check -p ww_registry -p ww_sketch -p ww_registry_c --no-default-features --features ww_sketch/no-cas --target thumbv6m-none-eabi
     @cargo check -p ww_device --features rtt-init --target thumbv6m-none-eabi
     @cargo check -p ww_sketch --features rtt-init,no-cas --target thumbv6m-none-eabi
     # the sensor packet example as the node's firmware builds it: no_std, no allocator
@@ -403,7 +410,7 @@ check-examples-mcu-qemu:
     @cargo check --features framer-keyed
     @cargo check --features timed
     @cargo check --target thumbv6m-none-eabi --features client-async
-    @cargo check --target thumbv6m-none-eabi --features registry
+    @cargo check --target thumbv6m-none-eabi --features registry-live
 
 [working-directory('examples_mcu/nucleo_h743zi2')]
 check-examples-mcu-nucleo-h743zi2:
@@ -633,11 +640,13 @@ flash-budget *args:
 # stack of each step. The second build has the short SHA-256
 [working-directory('examples_mcu/mcu_qemu')]
 registry-budget profile='fw-z':
-    cargo build -q --profile {{ profile }} --target thumbv6m-none-eabi --features registry --bin qemu-registry --bin qemu-flash-registry --bin qemu-flash-floor
+    cargo build -q --profile {{ profile }} --target thumbv6m-none-eabi --features registry-live --bin qemu-registry --bin qemu-flash-registry --bin qemu-flash-floor
     size target/thumbv6m-none-eabi/{{ profile }}/qemu-flash-registry target/thumbv6m-none-eabi/{{ profile }}/qemu-flash-floor
     timeout 20 qemu-system-arm -cpu cortex-m3 -machine lm3s6965evb -nographic -semihosting-config enable=on,target=native -kernel target/thumbv6m-none-eabi/{{ profile }}/qemu-registry
-    CARGO_TARGET_DIR=target/compact CARGO_TARGET_THUMBV6M_NONE_EABI_RUSTFLAGS='--cfg sha2_backend_soft="compact"' cargo build -q --profile {{ profile }} --target thumbv6m-none-eabi --features registry --bin qemu-flash-registry
+    CARGO_TARGET_DIR=target/compact CARGO_TARGET_THUMBV6M_NONE_EABI_RUSTFLAGS='--cfg sha2_backend_soft="compact"' cargo build -q --profile {{ profile }} --target thumbv6m-none-eabi --features registry-live --bin qemu-flash-registry
     size target/compact/thumbv6m-none-eabi/{{ profile }}/qemu-flash-registry
+    cargo build -q --profile {{ profile }} --target thumbv6m-none-eabi --features registry --bin qemu-flash-registry
+    size target/thumbv6m-none-eabi/{{ profile }}/qemu-flash-registry
 
 # The no-float guard (TEST-33): a fixture firmware calling every device-relevant ww_si operation, built on Cortex-M0 and
 # M4F at `fw-z` and `fw-3` with each number-feature set firmware uses; fails on code its group forbids

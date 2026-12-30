@@ -32,6 +32,7 @@ mod property;
 mod raw;
 mod room;
 mod server;
+#[cfg(feature = "live")]
 mod stream;
 mod text;
 mod units;
@@ -42,5 +43,6 @@ pub use error::*;
 pub use method::*;
 pub use property::*;
 pub use server::*;
+#[cfg(feature = "live")]
 pub use stream::*;
 pub use text::{WW_TEXT_SIZE_MAX, ww_property_text};

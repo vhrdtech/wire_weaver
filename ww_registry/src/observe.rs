@@ -95,6 +95,42 @@ pub(crate) struct Streamed {
     next: u64,
 }
 
+/// Room for the [Watch] of an item. It has no bytes without the feature `live`, when nobody watches anything.
+pub(crate) struct WatchPlace {
+    #[cfg(feature = "live")]
+    watch: critical_section::Mutex<core::cell::Cell<Watch>>,
+}
+
+#[cfg(feature = "live")]
+impl WatchPlace {
+    #[expect(
+        clippy::declare_interior_mutable_const,
+        reason = "each use is the place of another item"
+    )]
+    pub const IDLE: Self = WatchPlace {
+        watch: critical_section::Mutex::new(core::cell::Cell::new(Watch::Idle)),
+    };
+
+    pub fn get(&self) -> Watch {
+        critical_section::with(|cs| self.watch.borrow(cs).get())
+    }
+
+    pub fn set(&self, watch: Watch) {
+        critical_section::with(|cs| self.watch.borrow(cs).set(watch));
+    }
+}
+
+#[cfg(not(feature = "live"))]
+impl WatchPlace {
+    pub const IDLE: Self = WatchPlace {};
+
+    pub fn get(&self) -> Watch {
+        Watch::Idle
+    }
+
+    pub fn set(&self, _watch: Watch) {}
+}
+
 impl Watch {
     fn clients(&self) -> u8 {
         match self {
@@ -222,6 +258,9 @@ pub(crate) enum Ask<'r> {
 impl<'r> Ask<'r> {
     /// `None` for a request about something else, wrong ones included: the flat API answers them.
     pub fn of(request: &Request<'r>, entries: &Table) -> Option<Self> {
+        if cfg!(not(feature = "live")) {
+            return None;
+        }
         let PathKind::Absolute { path } = &request.path_kind else {
             return None;
         };
@@ -287,7 +326,7 @@ impl Watches {
 
     /// Whether a client has something open: only then a poll without a call or a request before it does anything.
     pub fn is_any(&self, entries: &Table) -> bool {
-        entries.iter().any(|slot| slot.watch().clients() != 0)
+        cfg!(feature = "live") && entries.iter().any(|slot| slot.watch().clients() != 0)
     }
 
     /// Answer `ask`, which came on `connection`; nothing for the seq 0. `can_observe`: the properties can be observed.
@@ -503,6 +542,10 @@ impl Watches {
 
     /// The next item with something to send, `None` at the end of the turn.
     pub fn next(&mut self, entries: &Table, turn: &mut Turn) -> Option<usize> {
+        // all that sends live values is behind this and `Ask::of`: the linker leaves it out
+        if cfg!(not(feature = "live")) {
+            return None;
+        }
         while turn.left > 0 {
             if self.is_due(entries, turn) {
                 return Some(turn.at);

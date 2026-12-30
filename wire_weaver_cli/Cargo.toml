@@ -65,7 +65,7 @@ book_outputs.workspace = true
 # wraps the help the book shows at a fixed width (tests/it/book_help.rs)
 clap = { workspace = true, features = ["derive", "env", "wrap_help"] }
 # the API built at start that `ww api trait` prints (tests/it/trait_print.rs)
-ww_registry = { workspace = true, features = ["std"] }
+ww_registry = { workspace = true, features = ["live", "std"] }
 
 [lints]
 workspace = true

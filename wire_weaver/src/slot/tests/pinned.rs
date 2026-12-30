@@ -1,5 +1,6 @@
 //! Requests of a view are for the API it handed out (SRV-129): with another one mounted, nothing of them runs.
 
+mod passed_on;
 mod reload;
 
 use std::borrow::ToOwned;

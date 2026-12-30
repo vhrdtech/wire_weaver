@@ -54,9 +54,12 @@ impl MountChanged {
         MountChanged { built_for, now }
     }
 
-    /// The refusal `error` was made from, `None` for any other error.
+    /// The refusal `error` was made from, `None` for any other error: also for one of a method that ran and passes on
+    /// what another slot answered it.
     pub fn of(error: &Error) -> Option<&Self> {
-        error.cause()?.downcast_ref()
+        let cause = error.cause()?;
+        let routed = || Some(&cause.downcast_ref::<Routed>()?.0);
+        cause.downcast_ref().or_else(routed)
     }
 }
 
@@ -85,6 +88,48 @@ impl From<MountChanged> for Error {
     fn from(changed: MountChanged) -> Self {
         Error::unavailable(changed)
     }
+}
+
+/// The refusal of a slot that the request itself went into ([SlotView::route]), on its way through the API that the slot
+/// is in.
+#[derive(Debug)]
+struct Routed(MountChanged);
+
+impl fmt::Display for Routed {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(&self.0, f)
+    }
+}
+
+impl std::error::Error for Routed {}
+
+/// The error of a method that ran, from a slot that the method uses itself: its caller's API is still the right one.
+#[derive(Debug)]
+struct PassedOn(Error);
+
+impl fmt::Display for PassedOn {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "a slot used on the way refused: {}", self.0)
+    }
+}
+
+impl std::error::Error for PassedOn {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        let cause = self.0.cause()?;
+        Some(cause)
+    }
+}
+
+/// `error` of an API that its slot let the request into, for the slot's caller: a [MountChanged] only when nothing ran,
+/// as a slot further in refused the request.
+fn from_inside(error: Error) -> Error {
+    if let Some(Routed(changed)) = error.cause().and_then(|cause| cause.downcast_ref()) {
+        return changed.clone().into();
+    }
+    if MountChanged::of(&error).is_some() {
+        return Error::new(error.kind(), PassedOn(error));
+    }
+    error
 }
 
 /// Which API a request into a slot was built for, as far as its caller said (SRV-129).
@@ -168,6 +213,9 @@ pub trait MountBackend: ByPath {
     /// By default it asks [BuiltFor::check] with [Self::api_tag] and the count of [Self::presence], then calls
     /// [ByPath::request]. That is right for a backend that serves one API for as long as it lives. One whose API can
     /// change between the two steps overrides this, so that the API it compared is the API that serves.
+    ///
+    /// A [MountChanged] answer says that nothing ran. The default keeps that promise for a method that ran and passes on
+    /// the [MountChanged] of a slot it uses itself: the caller gets another error, with that one as its source.
     fn request_for<'a>(
         &'a self,
         cx: &'a CallContext,
@@ -177,7 +225,7 @@ pub trait MountBackend: ByPath {
     ) -> BoxFuture<'a, Result<PathAnswer, Error>> {
         Box::pin(async move {
             built_for.check(self.api_tag(), load_of(&self.presence()))?;
-            self.request(cx, path, op).await
+            self.request(cx, path, op).await.map_err(from_inside)
         })
     }
 
@@ -658,6 +706,26 @@ impl<'a> SlotView<'a> {
             PathOp::InMount { api, op } => self.clone().for_tag(api).request(cx, path, *op).await,
             op => self.request(cx, path, op).await,
         }
+    }
+
+    /// [Self::enter] for the API that the slot is in, when a request to that API goes on into the slot: what an
+    /// implementor of [ByPath] calls with the rest of the path. A refusal then reaches the request's caller as this
+    /// slot's [MountChanged]. One that a method gets from any other function of a view, and passes on, doesn't.
+    ///
+    /// # Errors
+    ///
+    /// As [Self::request].
+    pub async fn route(
+        &self,
+        cx: &CallContext,
+        path: &[u32],
+        op: PathOp,
+    ) -> Result<PathAnswer, Error> {
+        let answer = self.enter(cx, path, op).await;
+        answer.map_err(|error| match MountChanged::of(&error) {
+            Some(changed) => Error::unavailable(Routed(changed.clone())),
+            None => error,
+        })
     }
 
     /// Does `op` at `path` in the mounted API. A hook sees the mounted API's items with their effects when its

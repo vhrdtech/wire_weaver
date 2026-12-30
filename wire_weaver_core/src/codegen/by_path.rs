@@ -506,7 +506,7 @@ impl Gen<'_> {
                             op => Err(bp::not_done(&op, path)),
                         },
                         // the caller may name the API its path below the slot is of: the view takes that off
-                        Some((&wire_weaver::ww_self::mount::API, rest)) => view.enter(cx, rest, op).await,
+                        Some((&wire_weaver::ww_self::mount::API, rest)) => view.route(cx, rest, op).await,
                         _ => Err(bp::no_item(path)),
                     }
                 }

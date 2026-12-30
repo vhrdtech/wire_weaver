@@ -100,7 +100,7 @@ impl MountRoutes {
         locked(&self.0).mount(&paths(api_path), api, tag);
     }
 
-    /// Whether `request` goes into a slot whose learned API isn't the one it was built for, or doesn't say for which
+    /// Whether `request` goes into a slot whose API isn't the one it was built for, or doesn't say for which
     /// ([MountedTraits::is_for_other_api]): refused before the server's hook would judge it by the wrong API.
     pub(crate) fn is_for_other_api(&self, request: &[u8]) -> bool {
         locked(&self.0).is_for_other_api(request)
@@ -437,7 +437,7 @@ impl<C: Connect> Mounts<C> {
             let mut routes = locked(&self.routes.0);
             match api {
                 Some(api) => routes.mount(api_path, Arc::new(api), tag),
-                None => routes.unmount(api_path),
+                None => routes.mount_unlearned(api_path, tag),
             }
         }
         {

@@ -91,7 +91,10 @@ pub trait Source: Sync {
     /// source's own.
     fn write(&self, value: &[u8], limits: &Limits) -> Result<(), Refusal>;
 
-    /// A number that differs after a write, for observers. It wraps.
+    /// A number that differs after a write, for observers. The server's poll asks for it when an update may be due.
+    ///
+    /// It wraps: after exactly 65,536 writes between two updates it is the same again, and observers get the value
+    /// with the next write.
     fn revision(&self) -> u16;
 }
 

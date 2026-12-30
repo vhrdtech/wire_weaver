@@ -2,6 +2,7 @@
 //! real clients.
 
 use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicU32, Ordering};
 
 use wire_weaver::prelude::*;
 use wire_weaver::shrink_wrap::option_any_vec::OptionAnyVec;
@@ -25,7 +26,8 @@ use ww_client_server::{
 use ww_quantity::DynQuantity;
 use ww_registry::stream::{Stream, StreamSource};
 use ww_registry::{
-    CLIENTS_MAX, Cell, Celsius, Frozen, Instant, Millis, SetupErrorKind, Shape, Text, choice,
+    CLIENTS_MAX, Cell, Celsius, Frozen, Instant, Limits, Millis, Refusal, SetupErrorKind, Shape,
+    Source, Text, choice,
 };
 use ww_sketch::Sketch;
 
@@ -435,6 +437,59 @@ fn what_cannot_be_observed_is_refused() {
     let below = server.ask(1, &[0], RequestKind::Observe { cfg });
     assert_eq!(below, Err("BadPath".to_owned()));
     assert_eq!(server.poll(1), [Sent::Value(0, 5)], "still observed");
+}
+
+/// A property is asked for its revision only when an update may be due: a source may need its whole value for it.
+#[test]
+fn a_revision_is_asked_when_it_decides() {
+    struct Counted {
+        value: Cell<u16>,
+        asked: AtomicU32,
+    }
+    impl Source for Counted {
+        fn shape(&self) -> Shape {
+            self.value.shape()
+        }
+        fn limits(&self) -> Limits {
+            Source::limits(&self.value)
+        }
+        fn read(&self, value: &mut BufWriter<'_>) -> Result<(), Refusal> {
+            self.value.read(value)
+        }
+        fn write(&self, value: &[u8], limits: &Limits) -> Result<(), Refusal> {
+            self.value.write(value, limits)
+        }
+        fn revision(&self) -> u16 {
+            self.asked.fetch_add(1, Ordering::Relaxed);
+            self.value.revision()
+        }
+    }
+    static LIMIT: Counted = Counted {
+        value: Cell::new(5),
+        asked: AtomicU32::new(0),
+    };
+    let asked = || LIMIT.asked.swap(0, Ordering::Relaxed);
+    let mut app = registry("tank");
+    app.source("limit", &LIMIT);
+    let mut server = Server::new(app.freeze());
+
+    server.observe(1, &[(0, on_change(100))], None);
+    assert_eq!(server.poll(1), [Sent::Value(0, 5)]);
+    asked();
+    LIMIT.value.set(6);
+    for ms in 2..=100 {
+        assert_eq!(server.poll(ms), []);
+    }
+    assert_eq!(asked(), 0, "nothing was due");
+    assert_eq!(server.poll(101), [Sent::Value(0, 6)]);
+    assert!(asked() > 0);
+
+    let every = Micros::new(UNib32(5_000));
+    server.observe(1, &[(0, ObserveMode::Periodic { every })], None);
+    assert_eq!(server.poll(200), [Sent::Value(0, 6)]);
+    asked();
+    assert_eq!(server.poll(201), []);
+    assert_eq!(asked(), 0, "a period doesn't look at changes");
 }
 
 /// When the answer to a request doesn't fit, nothing of it is done: what was observed before stays.

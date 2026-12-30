@@ -119,16 +119,17 @@ impl Watch {
 }
 
 impl Observed {
-    /// Whether an update is due at `now`, the property being at `revision`.
-    fn is_due(&self, now: u32, revision: u16) -> bool {
+    /// Whether an update is due at `now`. The property is asked for its `revision` only when that decides, as a source
+    /// may read its whole value for it.
+    fn is_due(&self, now: u32, revision: impl FnOnce() -> u16) -> bool {
         let waited = now.wrapping_sub(self.sent_at);
-        let has_changed = revision != self.revision;
+        let has_changed = || revision() != self.revision;
         self.is_new
             || match self.mode {
-                ObserveMode::OnChange { min } => has_changed && waited >= min.get().0,
+                ObserveMode::OnChange { min } => waited >= min.get().0 && has_changed(),
                 ObserveMode::Periodic { every } => waited >= every.get().0,
                 ObserveMode::OnChangeOrBeat { min, max } => {
-                    (has_changed && waited >= min.get().0) || waited >= max.get().0
+                    waited >= max.get().0 || (waited >= min.get().0 && has_changed())
                 }
                 _ => false,
             }
@@ -527,7 +528,7 @@ impl Watches {
         };
         match (slot.watch(), kind(entries, turn.at)) {
             (Watch::Observed(watch), Some(Kind::Property { source, .. })) => {
-                let is_due = watch.is_due(self.now, source.revision());
+                let is_due = watch.is_due(self.now, || source.revision());
                 if is_due && self.credit <= 0 {
                     if !turn.is_short {
                         turn.is_short = true;

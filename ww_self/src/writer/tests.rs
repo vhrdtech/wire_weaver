@@ -3,8 +3,9 @@ use super::parts::{
 };
 use super::*;
 use crate::{
-    ApiBundle, ApiItemKind, Field, Fields, FutureVersion, GenericParam, GenericParamKind, ItemEnum,
-    ItemStruct, ItemStructExtra, Multiplicity, PropertyAccess, Repr, Type, Variant,
+    ApiBundle, ApiItemKind, Batching, Delivery, Field, Fields, FutureVersion, GenericParam,
+    GenericParamKind, ItemEnum, ItemStruct, ItemStructExtra, Multiplicity, PropertyAccess, Repr,
+    Type, Variant,
 };
 use shrink_wrap::ref_box::RefBox;
 use ww_numeric::{NumericAnyType, NumericBaseType};
@@ -34,10 +35,25 @@ fn item(id: u32, ident: &'static str, docs: &'static [&'static str]) -> ApiItem<
     }
 }
 
-fn items() -> [ApiItem<'static>; 2] {
+fn items() -> [ApiItem<'static>; 3] {
+    let level = ApiItem {
+        kind: ApiItemKind::StreamFn {
+            ty: Type::OutOfLine {
+                type_idx: UNib32(1),
+            },
+            delivery: Delivery::Counted,
+            args: RefVec::Slice { slice: &[] },
+            return_ty: None,
+            errors: None,
+            batched: Some(Batching::Untimed),
+            batch_item_ty: None,
+        },
+        ..item(2, "level", &["Of the tank."])
+    };
     [
         item(0, "led", &[]),
         item(1, "setpoint", &["Target.", "Of the oven."]),
+        level,
     ]
 }
 
@@ -64,6 +80,12 @@ fn types() -> [TypeLocation<'static>; 2] {
                     ident: "MIN",
                     kind: GenericParamKind::Const {
                         ty: Type::NumericAny(NumericAnyType::Base(NumericBaseType::I64)),
+                    },
+                },
+                GenericParam {
+                    ident: "EXP",
+                    kind: GenericParamKind::Const {
+                        ty: Type::NumericAny(NumericAnyType::Base(NumericBaseType::I8)),
                     },
                 },
             ])),
@@ -118,7 +140,13 @@ impl BundleSource for Two {
             )
         };
         property(0, "led", &[])?;
-        property(1, "setpoint", &["Target.", "Of the oven."])
+        property(1, "setpoint", &["Target.", "Of the oven."])?;
+        let level = ItemHead {
+            id: 2,
+            ident: "level",
+            docs: &["Of the tank."],
+        };
+        list.batched_stream(&level, &TypeRef::OutOfLine(1))
     }
 
     fn types(&self, list: &mut TypeList<'_, '_>) -> Result<(), ShrinkWrapError> {
@@ -126,7 +154,11 @@ impl BundleSource for Two {
             crate_idx: 0,
             ident: "Limited",
             module: Some("parts"),
-            generics: &[ParamRef::Type("T"), ParamRef::Int("MIN")],
+            generics: &[
+                ParamRef::Type("T"),
+                ParamRef::Int("MIN"),
+                ParamRef::Int8("EXP"),
+            ],
             kind: StructKind::Wrapper {
                 field: "value",
                 ty: TypeRef::Param(0),
@@ -156,6 +188,7 @@ impl BundleSource for Everything {
             let args = [
                 ArgRef::Type(TypeRef::Number(&NumericBaseType::F32)),
                 ArgRef::Int(-5),
+                ArgRef::Int8(-2),
             ];
             list.push(
                 "limit",

@@ -34,7 +34,7 @@ ww_arming = { workspace = true, features = ["std"] }
 ww_client_server.workspace = true
 ww_device = { workspace = true, features = ["model"] }
 ww_keyed = { workspace = true, features = ["std"] }
-ww_registry = { workspace = true, features = ["std"] }
+ww_registry = { workspace = true, features = ["live", "std"] }
 ww_self = { workspace = true, features = ["std"] }
 ww_si = { workspace = true, features = ["std"] }
 ww_stream.workspace = true

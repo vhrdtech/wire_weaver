@@ -78,6 +78,10 @@ impl<M: Module> Module for Timed<M> {
     fn poll(&mut self, events: &mut Outbox<'_>) -> Result<(), ModuleError> {
         self.module.poll(events)
     }
+
+    fn unsent(&mut self) {
+        self.module.unsent();
+    }
 }
 
 /// What was measured last on a slot, in cycles and bytes.

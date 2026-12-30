@@ -1,10 +1,14 @@
 //! Values and calls written as Rust expressions (TOOL-9), [ww_self::expr] with `ww_si` quantities: `q!(3300 mV)`,
 //! `q!(3.3 V)`, `q!(1.2e-4 N*m/(rad/s))`, `q!("20 °C")` (a string for symbols Rust can't read), or a plain number in
-//! the unit itself, wherever the type is a `Quantity<U>` or an `AnyQuantity`. Into an `exact_units::Fixed` (CLT-54)
+//! the unit itself, wherever the type is a `Quantity<U>` or an `AnyQuantity`. A string alone, `"3.3 V"`, is the same as
+//! in `q!(..)`, and a `Point` takes both forms: `"25 °C"`, or `"298.15 K"` from the zero of its unit. Into an `exact_units::Fixed` (CLT-54)
 //! `q!(5 ms)` is converted exactly into its scale and storage, a plain number is the stored number (`5000` into a
 //! `Fixed<Second, Micro, u32>` is 5 ms); an `Index`, `IndexFrom1` or `Seq` is written as its plain number.
 
-use crate::{DynQuantity, fixed_of, is_any_quantity, parse_quantity_in, stored_number, unit_of};
+use crate::{
+    DynQuantity, fixed_of, is_any_quantity, parse_point_in, parse_quantity_in, point_of,
+    stored_number, unit_of,
+};
 use anyhow::{Result, anyhow};
 use ww_self::expr::syn::{self, Expr, Lit};
 use ww_self::expr::{self, Hook};
@@ -74,17 +78,41 @@ fn print_quantity(
         .into_iter()
         .find(|written| {
             parse_value(written, ty, bundle).is_ok_and(|read| {
+                // a point's text goes through its origin, so the bytes decide too
+                if point_of(ty, bundle).is_some() && read != *value {
+                    return false;
+                }
                 DynQuantity::from_value(&read, ty, bundle).is_some_and(|r| r.to_string() == text)
             })
         })
         .map(Ok)
 }
 
-/// A `ww_si` quantity from `q!(..)` or a plain number, `None` for anything else (a struct literal of the quantity
-/// still works the usual way).
+/// A `ww_si` quantity or point from `q!(..)`, a string or a plain number, `None` for anything else (a struct literal
+/// of the quantity still works the usual way).
 fn quantity(expr: &Expr, ty: &TypeOwned, bundle: &ApiBundleOwned) -> Option<Result<ValueOwned>> {
+    let written = written_quantity(expr);
+    if let Some((origin, coord)) = point_of(ty, bundle) {
+        let value = match (&written, expr) {
+            (Some(text), _) => parse_point_in(text, ty, bundle)?,
+            (None, Expr::Lit(_) | Expr::Unary(_)) => {
+                let number = quote_text(expr).replace(' ', "");
+                let symbol = match origin.symbol.is_empty() {
+                    true => fixed_of(&coord, bundle)?.unit.symbol(),
+                    false => origin.symbol,
+                };
+                Err(format!(
+                    "`{number}` needs its unit, such as \"{number} {symbol}\""
+                ))
+            }
+            _ => return None,
+        };
+        return Some(value.map_err(|e| anyhow!(e)));
+    }
     // an exact_units wrapper: a plain number is what it stores
-    if let Expr::Lit(_) | Expr::Unary(_) | Expr::Path(_) = expr {
+    if written.is_none()
+        && let Expr::Lit(_) | Expr::Unary(_) | Expr::Path(_) = expr
+    {
         // a float without a literal (`f32::NAN`, `-f64::INFINITY`) as the text `NaN`, `-inf` that a float parses
         let text = match ww_self::expr::float_value(expr) {
             Some(f) if !f.is_finite() => Some(f.to_string()),
@@ -102,15 +130,10 @@ fn quantity(expr: &Expr, ty: &TypeOwned, bundle: &ApiBundleOwned) -> Option<Resu
     if unit.is_none() && !is_any_quantity(ty, bundle) {
         return None;
     }
-    let text = match expr {
-        Expr::Macro(m) if m.mac.path.is_ident("q") => {
-            match syn::parse2::<Lit>(m.mac.tokens.clone()) {
-                Ok(Lit::Str(s)) => s.value(),
-                _ => m.mac.tokens.to_string(),
-            }
-        }
+    let text = match (written, expr) {
+        (Some(text), _) => text,
         // a number alone is in the unit itself
-        Expr::Lit(_) | Expr::Unary(_) if unit.is_some() => quote_text(expr),
+        (None, Expr::Lit(_) | Expr::Unary(_)) if unit.is_some() => quote_text(expr),
         _ => return None,
     };
     Some(
@@ -118,6 +141,23 @@ fn quantity(expr: &Expr, ty: &TypeOwned, bundle: &ApiBundleOwned) -> Option<Resu
             .and_then(|q: DynQuantity| q.to_value(ty, bundle))
             .map_err(|e| anyhow!(e)),
     )
+}
+
+/// The text of `q!(3300 mV)`, `q!("20 °C")` or `"20 °C"`.
+fn written_quantity(expr: &Expr) -> Option<String> {
+    match expr {
+        Expr::Macro(m) if m.mac.path.is_ident("q") => {
+            Some(match syn::parse2::<Lit>(m.mac.tokens.clone()) {
+                Ok(Lit::Str(text)) => text.value(),
+                _ => m.mac.tokens.to_string(),
+            })
+        }
+        Expr::Lit(literal) => match &literal.lit {
+            Lit::Str(text) => Some(text.value()),
+            _ => None,
+        },
+        _ => None,
+    }
 }
 
 fn quote_text(expr: &Expr) -> String {

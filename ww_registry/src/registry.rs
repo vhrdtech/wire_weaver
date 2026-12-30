@@ -4,11 +4,14 @@ use core::marker::PhantomData;
 use core::ops::RangeInclusive;
 
 use wire_weaver::ww_version::Version;
+use ww_client_server::ww_si::{Micros, Millis};
+use ww_device::Instant;
 
 use crate::call::{Callee, Function, Handler, Trigger};
 use crate::cell::{Cell, Source};
 use crate::error::{SetupError, SetupErrorKind};
 use crate::frozen::{Finished, Frozen, FrozenModule};
+use crate::observe::{Watch, WatchPlace};
 use crate::queue::{CALL_LEN_MAX, CallPlace, CallQueue};
 use crate::range::{Limits, Number};
 use crate::stream::StreamSource;
@@ -83,6 +86,18 @@ pub(crate) enum Kind {
         arguments: &'static [&'static str],
         runs: Runs,
     },
+    #[cfg_attr(
+        not(feature = "live"),
+        expect(
+            dead_code,
+            reason = "no stream is registered without the feature `live`"
+        )
+    )]
+    Stream {
+        source: &'static dyn StreamSource,
+        /// The time between two batches, at least.
+        interval: Micros<u32>,
+    },
 }
 
 /// Where a method runs.
@@ -120,16 +135,46 @@ impl Place {
     }
 }
 
-/// Room for one item, for memory that isn't a [Storage]: see [Registry::in_parts].
-#[repr(transparent)]
-pub struct Slot(pub(crate) Place);
+/// Room for one item and for who watches it, for memory that isn't a [Storage]: see [Registry::in_parts].
+pub struct Slot {
+    place: Place,
+    watch: WatchPlace,
+}
 
 impl Slot {
     /// Without an item.
-    pub const FREE: Slot = Slot(Place::Free);
+    #[cfg_attr(
+        feature = "live",
+        expect(
+            clippy::declare_interior_mutable_const,
+            reason = "each use is a slot of its own, written into the table"
+        )
+    )]
+    pub const FREE: Slot = Slot::with(Place::Free);
+
+    /// With an item nobody watches.
+    pub(crate) const fn used(entry: Entry) -> Self {
+        Slot::with(Place::Used(entry))
+    }
+
+    const fn with(place: Place) -> Self {
+        Slot {
+            place,
+            watch: WatchPlace::IDLE,
+        }
+    }
 
     pub(crate) fn entry(&self) -> Option<&Entry> {
-        self.0.entry()
+        self.place.entry()
+    }
+
+    /// Who watches the item: only the server's poll changes it.
+    pub(crate) fn watch(&self) -> Watch {
+        self.watch.get()
+    }
+
+    pub(crate) fn set_watch(&self, watch: Watch) {
+        self.watch.set(watch);
     }
 }
 
@@ -252,14 +297,6 @@ impl Registry {
         self.callee_in_interrupt(name, trigger)
     }
 
-    /// A stream clients open, its items pushed into `stream`. Not served yet: [SetupErrorKind::Unsupported]
-    /// (SRV-124).
-    pub fn stream(&mut self, name: &'static str, stream: &'static dyn StreamSource) -> &mut Self {
-        _ = stream;
-        self.fail(SetupErrorKind::Unsupported, name);
-        self
-    }
-
     /// [property](Self::property) for a value known without its type.
     pub fn source(&mut self, name: &'static str, source: &'static dyn Source) -> Item<'_> {
         let limits = source.limits();
@@ -337,9 +374,10 @@ impl Registry {
 
     /// [freeze](Self::freeze) for a mount slot of a device with an API of its own.
     ///
-    /// When an item has a doc the model takes twice the room: the slot reads the one without docs too.
-    pub fn freeze_module(self) -> FrozenModule {
-        FrozenModule::new(self.finish())
+    /// When an item has a doc the model takes twice the room: the slot reads the one without docs too. `clock` gives
+    /// the time that batches and updates go by: a slot doesn't tell its module the time.
+    pub fn freeze_module(self, clock: fn() -> Instant) -> FrozenModule {
+        FrozenModule::new(self.finish(), clock)
     }
 
     fn finish(self) -> Finished {
@@ -367,11 +405,11 @@ impl Registry {
         {
             self.fail(SetupErrorKind::DuplicateName, name);
         } else if let Some(entry) = self.entries.get_mut(self.len) {
-            *entry = Slot(Place::Used(Entry {
+            *entry = Slot::used(Entry {
                 name,
                 doc: "",
                 kind,
-            }));
+            });
             index = Some(self.len);
             self.len += 1;
         } else {
@@ -385,6 +423,55 @@ impl Registry {
 
     pub(crate) fn fail(&mut self, kind: SetupErrorKind, item: &'static str) {
         self.error.get_or_insert(SetupError { kind, item });
+    }
+}
+
+#[cfg(feature = "live")]
+impl Registry {
+    /// The time between two batches of a stream, unless [Item::batched] says otherwise.
+    const BATCH_INTERVAL: Micros<u32> = Micros::new(50_000);
+
+    /// Numbers clients plot, pushed into `stream` by the firmware and sent in batches: every 50 ms, or as
+    /// [Item::batched] says. A stream of texts or enums is [SetupErrorKind::Unsupported], and one stream under two
+    /// names [SetupErrorKind::DuplicateStream].
+    ///
+    /// ```
+    /// # use ww_registry::{Celsius, Millis, Registry, Storage, stream::Stream};
+    /// # let storage: &'static mut Storage<8, 1024> = Box::leak(Box::new(Storage::new()));
+    /// # let mut app = Registry::new(storage, "oven");
+    /// static TEMPERATURE: Stream<Celsius, 100> = Stream::new();
+    ///
+    /// app.stream("temperature", &TEMPERATURE).batched(Millis::new(20));
+    /// # assert_eq!(app.error(), None);
+    /// TEMPERATURE.push(21.5);
+    /// ```
+    pub fn stream(&mut self, name: &'static str, stream: &'static dyn StreamSource) -> Item<'_> {
+        let kind = Kind::Stream {
+            source: stream,
+            interval: Self::BATCH_INTERVAL,
+        };
+        let is_known = self.has_stream(stream);
+        let mut item = self.add(name, kind);
+        if !matches!(
+            stream.shape(),
+            crate::value::Shape::Bool | crate::value::Shape::Number(_)
+        ) {
+            item.fail(SetupErrorKind::Unsupported);
+        } else if is_known {
+            item.fail(SetupErrorKind::DuplicateStream);
+        }
+        item
+    }
+
+    /// Whether an item has this very `stream`. One without a size has no address of its own to tell it by.
+    fn has_stream(&self, stream: &'static dyn StreamSource) -> bool {
+        let used = self.entries.get(..self.len).unwrap_or_default();
+        let mut items = used.iter().filter_map(Slot::entry);
+        size_of_val(stream) != 0
+            && items.any(|entry| match entry.kind {
+                Kind::Stream { source, .. } => core::ptr::addr_eq(source, stream),
+                _ => false,
+            })
     }
 }
 
@@ -412,7 +499,7 @@ impl Item<'_> {
         self
     }
 
-    /// Clients read it and can't write it. Nothing for a method.
+    /// Clients read it and can't write it. Nothing for a method or a stream.
     pub fn read_only(mut self) -> Self {
         if let Some(Entry {
             kind: Kind::Property { writable, .. },
@@ -424,7 +511,22 @@ impl Item<'_> {
         self
     }
 
-    /// The values clients may write. Nothing for a method.
+    /// The least time between two batches of a stream; a queue that is half full is sent earlier. 0 for a batch in
+    /// every poll. Nothing for another item.
+    pub fn batched(mut self, interval: Millis<u16>) -> Self {
+        if let Some(Entry {
+            kind: Kind::Stream {
+                interval: least, ..
+            },
+            ..
+        }) = self.entry()
+        {
+            *least = Micros::new(u32::from(interval.get()) * 1000);
+        }
+        self
+    }
+
+    /// The values clients may write. Nothing for a method or a stream.
     pub fn limits(mut self, range: Limits) -> Self {
         let Some(Entry {
             kind: Kind::Property { limits, .. },
@@ -453,7 +555,11 @@ impl Item<'_> {
     }
 
     fn entry(&mut self) -> Option<&mut Entry> {
-        self.registry.entries.get_mut(self.index?)?.0.entry_mut()
+        self.registry
+            .entries
+            .get_mut(self.index?)?
+            .place
+            .entry_mut()
     }
 }
 

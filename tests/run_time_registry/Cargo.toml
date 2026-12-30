@@ -10,7 +10,7 @@ repository.workspace = true
 description = "Tests of ww_registry: an API built at start, served as the whole device and in a mount slot"
 
 [dependencies]
-ww_registry_c = { workspace = true, features = ["std"] }
+ww_registry_c = { workspace = true, features = ["live", "std"] }
 
 [build-dependencies]
 cc.workspace = true
@@ -19,18 +19,21 @@ cc.workspace = true
 exact_units = { workspace = true, features = ["electrical", "shrink_wrap", "std", "thermal"] }
 futures-util.workspace = true
 mount_model_api.workspace = true
+# the channels of the simulated chip
+rtt-target.workspace = true
 tests_common.workspace = true
-tokio = { workspace = true, features = ["macros", "rt", "rt-multi-thread", "sync"] }
+tokio = { workspace = true, features = ["io-util", "macros", "rt", "rt-multi-thread", "sync"] }
+tokio-util.workspace = true
 tracing-subscriber.workspace = true
 wire_weaver.workspace = true
-wire_weaver_client = { workspace = true, features = ["in_process"] }
+wire_weaver_client = { workspace = true, features = ["in_process", "rtt", "uart"] }
 ww_client_server.workspace = true
-ww_device.workspace = true
+ww_device = { workspace = true, features = ["udp"] }
 ww_link.workspace = true
 ww_quantity.workspace = true
-ww_registry = { workspace = true, features = ["std"] }
+ww_registry = { workspace = true, features = ["live", "std"] }
 ww_self = { workspace = true, features = ["std"] }
-ww_sketch = { workspace = true, features = ["std"] }
+ww_sketch = { workspace = true, features = ["live", "rtt", "std"] }
 
 # The workspace lints, copied: this crate holds unsafe code (`unsafe = true` in layers.toml), which the workspace
 # forbids. Every unsafe block has a `// SAFETY:` comment.

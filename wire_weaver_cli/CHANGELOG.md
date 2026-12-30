@@ -21,6 +21,8 @@
 - `ww lifecycle show` and `test` work on levels that programs arm, and say what a device doesn't show (SRV-122).
 - `ww lifecycle test` prints "not checked" for a declared value it can't work out, and never passes then (SRV-122).
 - `ww hub armed` lists the armed levels, `ww hub disarm` stops a program on one after a yes (SRV-122).
+- `ww api trait` prints the API crate of a connected device or a saved bundle; `--out` writes it (SRV-128).
+- `ww call 'setpoint = "25 °C"'` writes a temperature or a timestamp as `ww` prints it (CLT-134).
 - `ww bus schedule` draws a bus's cycle and compares each node's table and slot counts (CBUS-23).
 - `ww bus budget` counts the schedule's publications without `--publish` (CBUS-23).
 - `ww api scaffold --no-holds` prints a server of a firmware that takes no holds (SRV-118).

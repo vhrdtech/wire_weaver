@@ -97,6 +97,12 @@ impl<S: PacketSink, R> PacketSink for Duplex<S, R> {
     ) -> Result<(), S::Error> {
         self.sink.write_frame(frame, meta)
     }
+
+    const WHOLE_MESSAGES: bool = S::WHOLE_MESSAGES;
+
+    fn write_message(&mut self, kind: u8, message: &[u8]) -> Result<bool, S::Error> {
+        self.sink.write_message(kind, message)
+    }
 }
 
 impl<S: LimitWait, R> LimitWait for Duplex<S, R> {

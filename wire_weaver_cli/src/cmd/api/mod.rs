@@ -6,13 +6,15 @@ mod line;
 mod save;
 pub mod scaffold;
 mod snapshots;
+pub mod trait_print;
 
 use anyhow::Result;
 use wire_weaver_core::ServerScaffoldConfig;
 
-use crate::registry::{BoxFuture, CommandDef, Ran, Run};
+use crate::registry::{BoxFuture, CommandDef, Connection, DeviceUse, GlobalFlags, Ran, Run};
 use clap::{FromArgMatches, Subcommand, ValueHint};
 use std::path::PathBuf;
+use tracing::level_filters::LevelFilter;
 
 // parsed once from the command line, its size doesn't matter
 #[allow(
@@ -38,6 +40,28 @@ pub enum ApiCommand {
         /// Also print all types the API refers to
         #[arg(short('t'), long)]
         types: bool,
+    },
+    /// Print the API crate of a device: its trait, types, units and docs as Rust source
+    ///
+    /// Connects to a device like every device command, or reads a saved bundle. Works for every device with
+    /// introspection, also for one that builds its API at start. What the device doesn't tell, such as the value of a
+    /// field's default, is a note on stderr; what a trait can't say is an error that names it.
+    ///
+    /// Examples:
+    ///
+    ///   ww api trait                      print the trait of the connected device
+    ///
+    ///   ww api trait --out oven_api       write a crate, for `ww api scaffold oven_api`
+    ///
+    ///   ww api trait api_snapshots/oven_api_0_1_0.ron
+    Trait {
+        /// A saved bundle instead of a device: a snapshot (`.ron`) or a cached bundle (`.ww`)
+        #[arg(value_hint = ValueHint::FilePath)]
+        bundle: Option<PathBuf>,
+
+        /// Write a crate with its Cargo.toml into this directory. Files that exist are not overwritten
+        #[arg(long, value_name = "DIR", value_hint = ValueHint::DirPath)]
+        out: Option<PathBuf>,
     },
     /// Generate server side scaffold: a server struct, a stub for every handler and a `ww_codegen!` invocation
     ///
@@ -346,6 +370,10 @@ pub(crate) fn api(cmd: ApiCommand) -> Result<()> {
             output,
             strict,
         ),
+        // answered by `run`, which has the device
+        ApiCommand::Trait { bundle, out } => {
+            trait_print::trait_command(bundle.as_deref(), out.as_deref(), None)
+        }
         ApiCommand::Save {
             path,
             force,
@@ -390,17 +418,44 @@ fn command() -> clap::Command {
     ApiCommand::augment_subcommands(clap::Command::new("api"))
         .subcommand_required(true)
         .arg_required_else_help(true)
-        .about("Work on the source of an API crate: tree, scaffold, snapshots, checks")
+        .about("Work on the source of an API crate: tree, trait, scaffold, snapshots, checks")
 }
 
 fn run(run: Run<'_>) -> BoxFuture<'_, Result<Ran>> {
     Box::pin(async move {
         let cmd = ApiCommand::from_arg_matches(&run.matches)?;
-        api(cmd)?;
+        match cmd {
+            ApiCommand::Trait { bundle: None, out } => {
+                trait_print::trait_command(None, out.as_deref(), Some(run.device()))?;
+            }
+            cmd => api(cmd)?,
+        }
         Ok(Ran::DONE)
     })
 }
 
+/// Whether the command line is `ww api trait` without a saved bundle, the one that needs a device.
+fn is_trait_of_device(matches: &clap::ArgMatches) -> bool {
+    matches
+        .subcommand_matches("trait")
+        .is_some_and(|matches| matches.get_one::<PathBuf>("bundle").is_none())
+}
+
 inventory::submit! {
     CommandDef::new("api", 30, command, run)
+        .globals(&[("", GlobalFlags::Neither), ("trait", GlobalFlags::Device)])
+        .connection(|matches| {
+            Ok(if is_trait_of_device(matches) {
+                Connection::Device(DeviceUse::FULL)
+            } else {
+                Connection::None
+            })
+        })
+        .log_level(|matches| {
+            if is_trait_of_device(matches) {
+                LevelFilter::WARN
+            } else {
+                LevelFilter::INFO
+            }
+        })
 }

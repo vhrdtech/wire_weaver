@@ -14,7 +14,10 @@ homepage.workspace = true
 ignored = ["ww_numeric"]
 
 [features]
-default = []
+default = ["live"]
+# live values: clients observe properties and open streams (SRV-124). Without it a poll only sends the replies of
+# methods, 10 KB of flash less on a Cortex-M0+
+live = []
 # build against std instead of no_std: a simulator, tests
 std = [
     "critical-section/std",
@@ -34,7 +37,8 @@ defmt = { workspace = true, optional = true }
 exact_units = { workspace = true, features = ["dimensionless", "shrink_wrap", "thermal"] }
 shrink_wrap.workspace = true
 wire_weaver.workspace = true
-ww_client_server.workspace = true
+# `streams`: heads with the position of each batch
+ww_client_server = { workspace = true, features = ["streams"] }
 ww_device.workspace = true
 # `i64`: the ends of a range in the model
 ww_numeric = { workspace = true, features = ["i64"] }

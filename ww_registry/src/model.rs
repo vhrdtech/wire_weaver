@@ -15,7 +15,7 @@ use ww_self::writer::parts::{
 use ww_self::writer::{BundleHead, BundleSource, ItemList, TypeList, write_bundle};
 use ww_self::{NumericBaseType, PropertyAccess};
 
-use crate::error::SetupErrorKind;
+use crate::error::{SetupErrorKind, is_setup_error};
 use crate::range::{Limits, NumberType};
 use crate::registry::{Entry, Kind, Slot, Table};
 use crate::value::{ChoiceDef, NumberShape, Quantity, Shape};
@@ -103,6 +103,7 @@ impl Definitions {
         for entry in entries.iter().filter_map(Slot::entry) {
             match entry.kind {
                 Kind::Property { source, limits, .. } => all.add_shape(source.shape(), &limits),
+                Kind::Stream { source, .. } => all.add_shape(source.shape(), &Limits::None),
                 Kind::Method { callee, .. } => {
                     for shape in (0..ARGUMENTS_MAX).map_while(|at| callee.argument(at)) {
                         all.add_shape(shape, &Limits::None);
@@ -238,11 +239,17 @@ fn with_number(
         return write(&base);
     };
     let ends = match *limits {
-        Limits::Int { min, max } => [min, max, 0],
-        Limits::Decimal { min, max, decimals } => [min, max, -i64::from(decimals)],
-        Limits::None | Limits::Invalid => [0; 3],
-    }
-    .map(ArgRef::Int);
+        Limits::Int { min, max } => (min, max, 0),
+        Limits::Decimal { min, max, decimals } => {
+            (min, max, 0_i8.saturating_sub_unsigned(decimals))
+        }
+        Limits::None | Limits::Invalid => (0, 0, 0),
+    };
+    let ends = [
+        ArgRef::Int(ends.0),
+        ArgRef::Int(ends.1),
+        ArgRef::Int8(ends.2),
+    ];
     let bounds = bounds_definition(limits);
     let type_idx = definitions.index(&bounds);
     let bounds = match bounds {
@@ -286,6 +293,8 @@ struct Items<'a> {
     entries: &'a Table,
     definitions: &'a Definitions,
     with_docs: bool,
+    /// The properties can be observed: all but the text of a mistake.
+    observe: bool,
 }
 
 impl Items<'_> {
@@ -311,12 +320,18 @@ impl Items<'_> {
                 limits,
                 writable,
             } => {
+                let observe = self.observe;
                 let access = match writable {
-                    true => PropertyAccess::ReadWrite { observe: false },
-                    false => PropertyAccess::ReadOnly { observe: false },
+                    true => PropertyAccess::ReadWrite { observe },
+                    false => PropertyAccess::ReadOnly { observe },
                 };
                 with_type(self.definitions, source.shape(), &limits, &mut |ty| {
                     list.property(&head, ty, access)
+                })
+            }
+            Kind::Stream { source, .. } => {
+                with_type(self.definitions, source.shape(), &none, &mut |ty| {
+                    list.batched_stream(&head, ty)
                 })
             }
             Kind::Method {
@@ -365,7 +380,7 @@ fn push_definition(
     list: &mut TypeList<'_, '_>,
     definition: &Definition,
 ) -> Result<(), ShrinkWrapError> {
-    use ParamRef::{Int, Type};
+    use ParamRef::{Int, Int8, Type};
     let of_exact_units = |ident, generics, kind| StructRef {
         crate_idx: UNITS_CRATE,
         ident,
@@ -394,7 +409,7 @@ fn push_definition(
         ),
         Definition::RangeDec => of_exact_units(
             "RangeDec",
-            &[Int("MIN"), Int("MAX"), Int("EXP")],
+            &[Int("MIN"), Int("MAX"), Int8("EXP")],
             StructKind::Marker(MarkerRef::RangeDec),
         ),
         Definition::Unit { def, is_base } => {
@@ -466,6 +481,7 @@ pub(crate) fn write_model(
         entries,
         definitions: &definitions,
         with_docs: doc.is_some(),
+        observe: cfg!(feature = "live") && !is_setup_error(entries),
     };
     write_bundle(buf, &head, &source)
         .map(<[u8]>::len)

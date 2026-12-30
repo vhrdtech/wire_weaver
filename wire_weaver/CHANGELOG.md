@@ -24,6 +24,7 @@
 
 ### Features
 
+- `api_id::encode_into` writes the API id string at run time, for an API built at start (SRV-125).
 - `Encoded<T>`: a handler returns an answer's bytes made at build time, without the encoder of `T` (SRV-121).
 - `lifecycle::ArmTable` and `Level::element_at`: which levels of an API programs arm (SRV-122).
 - `lifecycle::Gate::set_places` says at once which places are held and which act (SRV-118).

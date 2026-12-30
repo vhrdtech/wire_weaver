@@ -11,6 +11,7 @@
 
 ### Fixes
 
+- `expr` reads a `Point` from `"25 °C"` or `q!("25 °C")` and prints it so; strings work for every quantity (CLT-134).
 - Text writes a whole number in the narrowest type that holds it (`whole_number`), not `i32`; `float_number` (INT-30).
 - `DynQuantity` shows a unit refusing its prefix as `Fixed` does: `90 °`, not `9000 c°` (CLT-54).
 - `parse_quantity` without a unit reads `5`, `5 %` or `3 ppm` as a ratio, the form a ratio is written in (INT-21).

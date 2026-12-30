@@ -634,30 +634,38 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   and functions as methods with a few calls, `no_std` and without a heap, and serves the result as the whole device or
   in a mount slot (SRV-81). Clients see units, ranges, enums and docs as of any API. After a mistake the device serves
   the property `setup_error`, which names the item in words. A method waits in a queue and runs in the firmware's loop;
-  `method_in_interrupt` runs one where the server is polled. 8 properties and 2 methods on a Cortex-M0+ at `fw-z`:
-  51.1 KB of flash for the whole image, 3.2 KB of RAM, 2.2 KB of stack once at start, 0.7 KB at most later.
+  `method_in_interrupt` runs one where the server is polled. 8 properties and 2 methods on a Cortex-M0+ at `fw-z`,
+  without live values (SRV-124): 53.3 KB of flash for the whole image, 3.3 KB of RAM, 2.3 KB of stack once at start,
+  0.7 KB at most later.
   Pointers: [Docs](docs/advanced/run_time_registry.md), `ww_registry`, `ww_self::writer`, `ww_device::mount::flat`,
   `tests/run_time_registry`, `tests/mount_module` `tests::registry`, `just registry-budget`.
-- 📋 **SRV-124 Streams and observed properties of a registry** — numbers pushed into a `ww_registry::stream::Stream` reach
-  clients in batches at a set rate, and a changed cell reaches observing clients without code in the firmware. Done: a
-  test streams and observes a registry as a whole device and through a slot, a full queue drops items and counts them,
-  unloading the module closes both, and the costs on a Cortex-M0+ are known. The queue and the traits are there;
-  `Registry::stream` refuses the item.
+- ✅ **SRV-124 Streams and observed properties of a registry** — numbers pushed into a `ww_registry::stream::Stream` reach
+  clients in batches at a set rate (`Item::batched`, 50 ms by default), and a changed cell reaches observing clients
+  without code in the firmware: `Frozen::poll`, or the slot's polls. A full queue drops items and counts them, and
+  unloading a module closes both. 4 clients at once (`CLIENTS_MAX`); one more is refused with `Overloaded`. On a
+  Cortex-M0+ at `fw-z`: 10.2 KB of flash, which the feature `live` leaves out, 1.05 KB of stack for a poll with a batch,
+  47 instructions for a push and 4,279 for an update (counted on a Cortex-M3). Pointers:
+  [Docs](docs/advanced/run_time_registry.md#live-values-and-plots), `ww_registry::stream`, `ww_registry` `observe.rs`,
+  `tests/run_time_registry` `streams`, `tests/mount_module` `tests::registry`. Not run on a board.
 - 🚧 **SRV-125 Prototype layer over the registry** — `ww_sketch`: cells, methods and plots beside a blocking loop, the
-  server started in one call. Works: `Sketch`, `App::run` and `App::delay_ms`, `poll` from an interrupt, `Port` for a medium of one's own. Missing: RTT
-  first, then USB on RP2040 and RP2350, plots (SRV-124), blinks for a mistake. Done: a sketch runs on a board, its loop
-  blocks in `delay_ms` and the link stays up. Pointers: `ww_sketch`, `tests/run_time_registry` `sketch`.
+  server started in one call. Works, in tests on a PC: `Sketch` with `plot`, `App::run`, `App::delay_ms`,
+  `App::blink_error`, `poll` from an interrupt, `RttPort`, and `Port` for a medium of one's own. Compiled only: USB on
+  RP2040 and RP2350 in the example. Missing: a run on a board, nothing ran on one. Done: a sketch runs on a board, its
+  loop blocks in `delay_ms` and the link stays up. Pointers: [Docs](docs/basic/sketch.md), `ww_sketch`,
+  `ww_device::rtt`, `examples_mcu/sketch_rp2`, `tests/run_time_registry` `sketch`.
 - 🚧 **SRV-126 C interface of the registry** — a static library with a header, no heap: properties on C variables, methods
-  as C callbacks, bytes in and out. Works: `ww_registry.h` with `bool` and `float` properties, methods without
-  arguments, run by `ww_run`, USB packets, a C program built in the tests and used by a client. Missing: the other types and units,
-  arguments and returns, streams, UART and UDP framing, the static library per chip family, a check of the header
-  against the Rust code, the unsafe code under Miri. Pointers: `ww_registry_c`, `tests/run_time_registry` `c_interface`.
+  as C callbacks, bytes in and out. `ww_registry.h` has every number type, texts, enums, units by symbol, methods with
+  arguments and a return value, streams, and USB, serial and UDP framing. A test holds header and Rust together, Miri
+  runs the unit tests, `just registry-c` builds the library for five cores. Missing: a run on a board, nothing ran on
+  one; Xtensa. Pointers: [Docs](docs/advanced/registry_c.md), `ww_registry_c`, `tests/run_time_registry` `c_interface`.
 - 🚧 **SRV-127 Arduino library** — `WireWeaver.h`, a thin C++ layer over SRV-126 with a static library for each chip
   family. Works: the header, compiled and served on a PC by a test. Missing: transports, the compiled library. Done: a
   sketch builds in the Arduino IDE for an RP2040 and a client uses it. Pointers: `arduino/WireWeaver`.
-- 📋 **SRV-128 A trait printed from a device** — `ww api trait` prints the API crate of a connected device or a saved
+- ✅ **SRV-128 A trait printed from a device** — `ww api trait` prints the API crate of a connected device or a saved
   bundle: the `#[ww_api_root]` trait with its docs, units, enums and types, so that a prototype built at start becomes a
-  project. Done: the printed crate's own model equals the device's but for the crate's name.
+  project. What the model lacks is a note, what a trait can't say an error. The printed crate's own model equals the
+  device's but for the crate's name. Pointers: [Docs](docs/advanced/prototype_to_project.md), `wire_weaver_cli`
+  `trait_print`, `just test-printed-crates`.
 - ✅ **SRV-83 Two borrowed observable slot presences** — An async `no_alloc` server whose observed getters return values
   borrowed from the server (two slots' `MountPresence<'_>`) compiles, as each getter is read where its value is used. It
   costs 0.4 KiB of flash for 4 observed properties on a Cortex-M0+ at `fw-z`. Pointers:
@@ -1798,6 +1806,10 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   `reconnect()` picks the new line's client; kept streams end, because their paths assumed the old line. The
   hub-supervised reconnect (CLT-40) gives up with the same message. See `docs/evolution/multi_line_host.md`; test
   `tests/thermo` `lines::reconnect_after_a_dfu_to_another_line`.
+- ✅ **CLT-134 Points written as they are read** — `ww` and `wire_weaver_client::expr` take a `Point` as `"25 °C"`,
+  `q!("25 °C")` or `q!(298.15 K)`, and print it as `q!("25 °C")`. A plain number is refused, as it could be either; a
+  string alone works for every quantity. Pointers: [Docs](docs/reference/cli/explain.md#writing-values), `ww_quantity`
+  `expr.rs`, `tests/quantities` `points_written_as_they_are_read`.
 - 💡 **CLT-69 Write of a `Point` into a different origin through `DynQuantity::to_value`** — CLT-65's `to_value`
   writes a `Point<O, Fixed<U, P, T, B>>` back only when the `DynQuantity`'s own origin is the same `O`, so the offset
   cancels. A point of a different origin (°F into a °C field) needs the full affine between them (both origins'

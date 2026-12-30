@@ -48,6 +48,13 @@
 //! the `ws` transport's own client (handshake, one binary message per link message) and the device serves the returned
 //! `WsPort` with `ww_device::ws::IoSocket`, as it would a TCP listener. As with simulated UDP, nothing waits in a kernel, so the
 //! paused clock decides the order in which both ends' frames go out.
+//!
+//! # Simulated RTT
+//!
+//! With the `rtt` feature, a device registered with `rtt_device` is reached through a simulated debug probe, an
+//! `RttProbe` that reads and writes the rings of the device's RTT channels in memory. The host runs the `rtt`
+//! transport's own stream over it: its thread that polls the probe, its framing, its search for the hello. Only
+//! probe-rs is left out. It is meant for tests of a device's RTT code.
 
 use crate::locked::Locked;
 use std::collections::HashMap;
@@ -94,6 +101,9 @@ enum Medium {
     /// [ws_device]: each connection is a new in-memory pipe, the device's end goes here
     #[cfg(feature = "ws")]
     Ws(mpsc::UnboundedSender<tokio::io::DuplexStream>),
+    /// [rtt_device]: the rings of its channels, which the host reads and writes itself
+    #[cfg(feature = "rtt")]
+    Rtt(SharedProbe),
 }
 
 /// Where the hosts of a [udp_device] send datagrams, and where the device's replies to each go
@@ -639,6 +649,91 @@ impl Drop for WsPort {
     }
 }
 
+/// A simulated debug probe on a device's RTT channels, see [rtt_device]: the host's end of their rings. For tests.
+#[cfg(feature = "rtt")]
+pub trait RttProbe: Send + 'static {
+    /// Take what is in the up channel's ring, as much as fits `buf`, and give the number of bytes; 0 when there are none.
+    fn read(&mut self, buf: &mut [u8]) -> usize;
+
+    /// Put as much of `bytes` into the down channel's ring as it has room for, and give their number.
+    fn write(&mut self, bytes: &[u8]) -> usize;
+}
+
+/// The probe, locked for each read and write.
+#[cfg(feature = "rtt")]
+type SharedProbe = Arc<Mutex<Box<dyn RttProbe>>>;
+
+/// Register a device under `path` that hosts reach through `probe`, see [Simulated RTT](self#simulated-rtt). For
+/// tests: the device itself serves the RTT channels whose rings `probe` reads, and doesn't notice a host that comes or
+/// goes. A device already registered under the same path is replaced.
+#[cfg(feature = "rtt")]
+pub fn rtt_device(path: &str, probe: impl RttProbe) -> RttDevice {
+    let probe: SharedProbe = Arc::new(Mutex::new(Box::new(probe)));
+    let (connections_tx, _) = register(path, Medium::Rtt(probe));
+    RttDevice {
+        path: path.to_string(),
+        connections_tx,
+    }
+}
+
+/// The registration of a simulated RTT device, see [rtt_device]. Dropping it unregisters the device.
+#[cfg(feature = "rtt")]
+pub struct RttDevice {
+    path: String,
+    /// To tell whether the registry entry is still this device's on drop
+    connections_tx: mpsc::UnboundedSender<Connection>,
+}
+
+#[cfg(feature = "rtt")]
+impl Drop for RttDevice {
+    fn drop(&mut self) {
+        unregister(&self.path, &self.connections_tx);
+    }
+}
+
+/// The simulated probe as the `rtt` transport's stream sees one.
+#[cfg(feature = "rtt")]
+struct ProbeIo(SharedProbe);
+
+#[cfg(feature = "rtt")]
+impl crate::event_loop::stream::BlockingStreamIo for ProbeIo {
+    fn read(&mut self, buf: &mut [u8]) -> Result<usize, String> {
+        Ok(self.0.locked().read(buf))
+    }
+
+    fn write(&mut self, bytes: &[u8]) -> Result<usize, String> {
+        Ok(self.0.locked().write(bytes))
+    }
+}
+
+/// Attach to the simulated probe as the `rtt` transport does to a real one.
+#[cfg(feature = "rtt")]
+async fn open_rtt(
+    probe: &SharedProbe,
+    mut tap: crate::tap::ClientTap,
+    max_message_len: usize,
+    path: &str,
+) -> Result<Opened<HostTx, HostRx>, String> {
+    use crate::event_loop::stream::{self, BlockingStreamIo as _};
+
+    tap.session(&crate::tap::host_session(
+        ww_tap::Medium::Rtt,
+        crate::tap::STREAM_PLAIN,
+        max_message_len,
+        path,
+    ));
+    let mut io = ProbeIo(probe.clone());
+    let opened = stream::open(crate::rtt::CONFIG, tap, max_message_len, move || {
+        crate::rtt::drain_stale(|buf| io.read(buf))?;
+        Ok(io)
+    })
+    .await?;
+    Ok(Opened {
+        tx: HostTx::Rtt(opened.tx),
+        rx: HostRx::Rtt(Box::new(opened.rx)),
+    })
+}
+
 /// [ww_device::Clock] on top of tokio's timer, for devices running on the host.
 #[derive(Copy, Clone)]
 pub struct TokioClock(tokio::time::Instant);
@@ -773,6 +868,10 @@ impl Transport for InProcessTransport {
                 rx: HostRx::Ws(opened.rx),
             });
         }
+        #[cfg(feature = "rtt")]
+        if let Medium::Rtt(probe) = &medium {
+            return open_rtt(probe, tap, max_message_len, &path).await;
+        }
         let (to_host, to_host_rx) = mpsc::unbounded_channel();
         let to_device = match &medium {
             Medium::Udp(hosts) => {
@@ -784,6 +883,8 @@ impl Transport for InProcessTransport {
             }
             #[cfg(feature = "ws")]
             Medium::Ws(_) => unreachable!("connected above"),
+            #[cfg(feature = "rtt")]
+            Medium::Rtt(_) => unreachable!("connected above"),
             Medium::Messages | Medium::Usb(_) => {
                 let (to_device_tx, to_device) = mpsc::unbounded_channel();
                 device
@@ -811,11 +912,15 @@ impl Transport for InProcessTransport {
             }
             #[cfg(feature = "ws")]
             Medium::Ws(_) => unreachable!("connected above"),
+            #[cfg(feature = "rtt")]
+            Medium::Rtt(_) => unreachable!("connected above"),
         });
         let (tx_framer, rx_framer) = match &medium {
             Medium::Messages => (None, None),
             #[cfg(feature = "ws")]
             Medium::Ws(_) => unreachable!("connected above"),
+            #[cfg(feature = "rtt")]
+            Medium::Rtt(_) => unreachable!("connected above"),
             Medium::Usb(p) => (
                 Some(TxFramer::Usb(UsbTxFramer::new(p.seq_prefix, p.max_size))),
                 Some(RxFramer::Usb(UsbRxFramer::new(
@@ -859,6 +964,8 @@ pub(crate) enum HostTx {
     Channel(ChannelTx),
     #[cfg(feature = "ws")]
     Ws(crate::ws::WsTx<tokio::io::DuplexStream>),
+    #[cfg(feature = "rtt")]
+    Rtt(crate::rtt::RttTx),
 }
 
 impl MessageTx for HostTx {
@@ -872,6 +979,8 @@ impl MessageTx for HostTx {
             HostTx::Channel(tx) => tx.write_message(kind, priority, message).await,
             #[cfg(feature = "ws")]
             HostTx::Ws(tx) => tx.write_message(kind, priority, message).await,
+            #[cfg(feature = "rtt")]
+            HostTx::Rtt(tx) => tx.write_message(kind, priority, message).await,
         }
     }
 
@@ -880,6 +989,8 @@ impl MessageTx for HostTx {
             HostTx::Channel(tx) => tx.flush().await,
             #[cfg(feature = "ws")]
             HostTx::Ws(tx) => tx.flush().await,
+            #[cfg(feature = "rtt")]
+            HostTx::Rtt(tx) => tx.flush().await,
         }
     }
 
@@ -888,6 +999,8 @@ impl MessageTx for HostTx {
             HostTx::Channel(tx) => tx.close().await,
             #[cfg(feature = "ws")]
             HostTx::Ws(tx) => tx.close().await,
+            #[cfg(feature = "rtt")]
+            HostTx::Rtt(tx) => tx.close().await,
         }
     }
 }
@@ -897,6 +1010,8 @@ pub(crate) enum HostRx {
     Channel(Box<ChannelRx>),
     #[cfg(feature = "ws")]
     Ws(crate::ws::WsRx<tokio::io::DuplexStream>),
+    #[cfg(feature = "rtt")]
+    Rtt(Box<crate::rtt::RttRx>),
 }
 
 impl MessageRx for HostRx {
@@ -905,6 +1020,8 @@ impl MessageRx for HostRx {
             HostRx::Channel(rx) => rx.read_message().await,
             #[cfg(feature = "ws")]
             HostRx::Ws(rx) => rx.read_message().await,
+            #[cfg(feature = "rtt")]
+            HostRx::Rtt(rx) => rx.read_message().await,
         }
     }
 
@@ -913,6 +1030,8 @@ impl MessageRx for HostRx {
             HostRx::Channel(rx) => rx.close().await,
             #[cfg(feature = "ws")]
             HostRx::Ws(rx) => rx.close().await,
+            #[cfg(feature = "rtt")]
+            HostRx::Rtt(rx) => rx.close().await,
         }
     }
 }

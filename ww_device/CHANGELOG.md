@@ -4,6 +4,9 @@
 
 ### Fixes
 
+- A module's `Outbox` takes only events the slot can pass on, `ModuleSlot::event_len_max` long (SRV-124).
+- A slot refuses more than `CLOSABLE_MAX` (8) open streams and observed levels with `Overloaded`, and closes every one (SRV-124).
+- An RTT write that a full channel skipped counts as nothing written, so no bytes are lost (SRV-125).
 - `Schedule::is_joining` also holds when the clock takes a node out of its slots, 5 s at most (TR-51).
 - A node with a better time of its own keeps its slots until it becomes the time leader (TR-51).
 - A node that starts keeps its scheduled values back until it has the bus's time, 2 s at most: `Schedule::is_joining` (TR-51).
@@ -20,6 +23,12 @@
 
 ### Features
 
+- `mount::flat::answer_request` answers a request that is already decoded (SRV-124).
+- `ModuleSlot::link_lost` closes a module's streams and observed levels once no client is left (SRV-124).
+- `Module::unsent` tells a module that the parent refused events it had counted as sent (SRV-124).
+- `rtt::BlockingRttSink` and `BlockingRttSource`: the blocking server on RTT channels (SRV-125).
+- `blocking::PacketSink` has `WHOLE_MESSAGES` and `write_message`, for a medium that is a byte stream (SRV-125).
+- `rtt::init_channels`, with the feature `rtt-init`, makes WireWeaver's two RTT channels (SRV-125).
 - `mount::flat`: the answers of an API without a generated server, for a `Module` of one's own; `Outbox::room` is public (SRV-123).
 - `mount::flat::late_reply`: a `FlatApi` answers a call later (SRV-123).
 

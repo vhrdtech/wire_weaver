@@ -13,7 +13,11 @@ fn main() {
         .warnings_into_errors(true)
         .flag("-pedantic")
         .flag("-Wconversion");
-    c.clone().std("c99").file("c/oven.c").compile("oven");
+    c.clone()
+        .std("c99")
+        .file("c/oven.c")
+        .file("c/lab.c")
+        .compile("oven");
     // no C++ standard library: a board may have none
     c.cpp(true)
         .cpp_link_stdlib(None)

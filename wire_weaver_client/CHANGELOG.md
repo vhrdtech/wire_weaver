@@ -172,6 +172,8 @@
 - `arm`, `ping` and `disarm` at a shared time or in a multi request are refused before they are sent (SRV-122).
 - Recorded, traced and logged messages have zeros in place of an arming id; raw frames keep it (SRV-122).
 - `Commander::note_arming`: name a level whose arming calls others send through this connection (SRV-122).
+- `in_process::rtt_device` connects a test's simulated RTT rings through the real RTT transport (SRV-125).
+- `expr::parse_value` takes a `Point` as `"25 °C"`, and `to_expr` prints it as `q!("25 °C")` (CLT-134).
 - `DynResource::mount_slot` and `mounted_root` are public, for a program that keeps its `MountView`; `MountPresenceOwned` is re-exported (TOOL-49).
 - `Commander::prepare_arm`, `PreparedArm`, `Armed`: arm a level through the trait `Arming`, with pings, claim and `disarm` (SRV-122).
 - `ww_arming` is exported: the types a program disarms with and reads (SRV-122).

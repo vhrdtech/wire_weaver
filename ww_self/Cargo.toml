@@ -33,7 +33,7 @@ std = [
 # the API hash of a serialized bundle (`hash::api_hash`), without std: a firmware hashes a module's model (SRV-81)
 hash = ["dep:sha2"]
 # a bundle written into a fixed buffer without a heap (`writer`), for an API built at start (SRV-123)
-writer = ["ww_numeric/i64"]
+writer = ["ww_numeric/i64", "ww_numeric/i8"]
 # serde for the AST's types
 serde = [
     "dep:serde",

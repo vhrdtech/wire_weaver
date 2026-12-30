@@ -397,4 +397,14 @@ impl Module for Loaded {
             Loaded::Rig(m) => m.poll(events),
         }
     }
+
+    fn unsent(&mut self) {
+        match self {
+            Loaded::Hub(m) => m.unsent(),
+            Loaded::Tv(m) => m.unsent(),
+            Loaded::Broken(m) => m.unsent(),
+            Loaded::Model(m) => m.unsent(),
+            Loaded::Registry(m) => m.unsent(),
+        }
+    }
 }

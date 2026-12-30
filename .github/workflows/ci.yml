@@ -96,6 +96,7 @@ jobs:
           - examples-mcu-nucleo-g0b1re
           - examples-mcu-stm32h725ig
           - examples-mcu-rp2
+          - examples-mcu-sketch-rp2
           - examples-mcu-ecc-flash-g0b1
           - examples-mcu-ecc-flash-h7
           - examples-mcu-size-bench-reply

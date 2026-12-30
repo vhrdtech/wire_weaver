@@ -414,6 +414,14 @@ wire_line_old_api = { version = "0.3.0", path = "./tests/wire_line_old_api" }
 wire_weaver = { path = "./wire_weaver" }
 wire_weaver_core = { path = "./wire_weaver_core" }
 
+# the static library of the registry's C interface (`just registry-c`)
+[profile.registry-c]
+inherits = "release"
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+
 [profile.deploy]
 inherits = "release"
 incremental = true

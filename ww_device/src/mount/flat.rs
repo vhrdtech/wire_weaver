@@ -7,6 +7,7 @@
 
 use shrink_wrap::BufWriter;
 use shrink_wrap::prelude::{DeserializeShrinkWrap, ShrinkWrapError};
+use wire_weaver::BlockingEventOut;
 use wire_weaver::CommonError;
 use wire_weaver::ww_api::ww_error::RawCommonError;
 use ww_client_server::builder::{EventBuilder, EventKindBuilder};
@@ -159,18 +160,30 @@ pub fn answer<'r, A: FlatApi>(
     request: &[u8],
     reply: &'r mut [u8],
 ) -> Result<Answered<'r>, ShrinkWrapError> {
-    let request = Request::from_ww_bytes(request)?;
+    answer_request(api, &Request::from_ww_bytes(request)?, reply)
+}
+
+/// [answer] for a request that is decoded already: an API that takes some of the kinds itself looks at them first.
+///
+/// # Errors
+///
+/// When not even an error fits `reply`.
+pub fn answer_request<'r, A: FlatApi>(
+    api: &mut A,
+    request: &Request<'_>,
+    reply: &'r mut [u8],
+) -> Result<Answered<'r>, ShrinkWrapError> {
     let seq = request.seq.0;
-    let id = match route(&request) {
+    let id = match route(request) {
         Ok(Some(id)) => id,
-        Ok(None) => return at_root(&request, api.can_introspect(), reply),
+        Ok(None) => return at_root(request, api.can_introspect(), reply),
         Err((es, kind)) => return refuse(reply, seq, es, kind),
     };
     let item = match api.item(id) {
         Some(FlatItem::Omitted) => {
             return refuse(reply, seq, err_seq::LEVEL_OMITTED, ErrorKind::Unimplemented);
         }
-        Some(item) if is_leaf(&request) => item,
+        Some(item) if is_leaf(request) => item,
         // an item has nothing below it
         Some(_) | None => return refuse(reply, seq, err_seq::LEVEL_BAD_PATH, ErrorKind::BadPath),
     };
@@ -278,7 +291,9 @@ impl Introspections {
                 self.remove_first();
                 continue;
             };
-            if event.len() > events.room() || events.push(event).is_err() {
+            // one the slot never passes on goes to it all the same: it answers the request with an error
+            let event_len = event.len().min(events.max_message_len());
+            if event_len > events.room() || events.push(event).is_err() {
                 return;
             }
             *sent += len;

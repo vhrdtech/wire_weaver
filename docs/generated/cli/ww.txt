@@ -5,7 +5,7 @@ Usage: ww [OPTIONS] <COMMAND>
 Commands:
   list          List connected devices implementing a WireWeaver API, without opening them
   usb-loopback  Test the link to a device: round trips, then host → device and device → host speed
-  api           Work on the source of an API crate: tree, scaffold, snapshots, checks
+  api           Work on the source of an API crate: tree, trait, scaffold, snapshots, checks
   bus           Buses of nodes that serve a bus API: who is on one, requests to all of them, node ids, the load before
                 any board exists, the cycle of the schedule, and a capture by name
   introspect    Print the resource tree of the selected device's API, using its introspection data

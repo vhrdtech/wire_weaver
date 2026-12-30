@@ -25,6 +25,7 @@
 | [Link layer and framer by hand](advanced.md#link-layer-and-framer-by-hand) | Link messages packed into packets and read back, the hello of each medium and the UDP frame prefix, with no device. |
 | [Nucleo G0B1RE](boards.md#nucleo-g0b1re) | Blinky and the thermometer over USB, blinky over RTT, and settings kept in the flash of an STM32G0B1. |
 | [Raspberry Pi Pico 2](boards.md#raspberry-pi-pico-2) | Blinky and the thermometer on the RP2350 over USB, RTT, and UDP or WebSocket on a network over USB. |
+| [A sketch on a Raspberry Pi Pico](boards.md#a-sketch-on-a-raspberry-pi-pico) | A thermostat prototype in one file, with its API built at start, on an RP2040 or an RP2350 over USB or RTT. |
 | [Nucleo H743ZI2](boards.md#nucleo-h743zi2) | Blinky over USB, a variant without introspection data, and settings in flash on an STM32H743. |
 | [STM32H725IG with high-speed USB](boards.md#stm32h725ig-with-high-speed-usb) | Blinky over USB high speed with an external PHY, the wasm slot firmware, and cycle counts measured on the chip. |
 | [ECC flash on STM32G0B1](boards.md#ecc-flash-on-stm32g0b1) | A store in flash that survives resets in the middle of programming and erasing, on `ww_ecc_flash`. |

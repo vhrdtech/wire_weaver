@@ -43,6 +43,7 @@ nav = [
                     "basic/methods.md",
                     "basic/board.md",
                     "basic/pico2.md",
+                    "basic/sketch.md",
                     "basic/command_line.md",
                     "basic/python.md",
                     "api/overview.md",
@@ -255,6 +256,8 @@ nav = [
                         ]
                     },
                     "advanced/run_time_registry.md",
+                    "advanced/registry_c.md",
+                    "advanced/prototype_to_project.md",
                     { "Wasm modules" = [
                             "advanced/modules.md",
                             "advanced/module_slot.md",

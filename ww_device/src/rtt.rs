@@ -11,16 +11,50 @@
 //! [rtt_server]. Channels must be in `NoBlockSkip` or `NoBlockTrim` mode: `BlockIfFull` spins
 //! forever without a host. With `NoBlockSkip` the up channel must be at least as large as the
 //! tx chunk buffer, otherwise a chunk that does not fit in one go is never written.
+//!
+//! The blocking [Server](crate::blocking::Server) runs on RTT too, over a [BlockingRttSink] and what a
+//! [BlockingRttSource] reads.
 
 use core::time::Duration;
 
-use rtt_target::{DownChannel, UpChannel};
-use ww_link::{RttChecksum, RttHead, RttTail};
+use rtt_target::{ChannelMode, DownChannel, UpChannel};
+use ww_framer::prefix::NopPrefix;
+use ww_link::{Framing, Hello, RttChecksum, RttHead, RttTail, hello};
 
 use crate::fmt::warn;
 use crate::server::Clock;
 use crate::transport::{StreamRx, StreamSink, StreamSource, StreamTx, stream_overhead};
 use crate::{LinkConfig, Server};
+
+mod blocking;
+
+#[cfg(feature = "rtt-init")]
+pub use blocking::init_channels;
+pub use blocking::{BLOCKING_WRITE_TIMEOUT, BlockingRttSink, BlockingRttSource};
+
+/// How messages are packed on RTT, for what is generic over a medium's [Framing]: whole messages one after another,
+/// each behind an [RttHead]. The hello goes outside the framer, in its frozen frame ([hello::rtt]).
+pub struct RttFraming;
+
+impl Framing for RttFraming {
+    type Head = RttHead;
+    type Checksum = RttChecksum;
+    type Tail = RttTail;
+    type Prefix = NopPrefix;
+
+    fn hello_frame(hello: &Hello, buf: &mut [u8; hello::HELLO_FRAME_MAX]) -> Option<usize> {
+        let (frame, _) = buf.split_first_chunk_mut::<{ hello::rtt::FRAME_LEN }>()?;
+        *frame = hello::rtt::frame(hello);
+        Some(frame.len())
+    }
+
+    /// The host's hello that `frame` is, nothing else in it: a [BlockingRttSource] finds it in the stream and hands it
+    /// out like this.
+    fn find_hello(frame: &[u8]) -> Option<Hello> {
+        let (hello, at) = hello::rtt::find(frame, ww_link::Role::Host)?;
+        (at == (0..frame.len())).then_some(hello)
+    }
+}
 
 /// Timings of [RttSink] and [RttSource].
 #[derive(Copy, Clone, Debug)]
@@ -47,6 +81,18 @@ impl Default for RttConfig {
 pub enum RttError {
     /// Up channel was full for [RttConfig::write_timeout], nobody reads it.
     WriteTimeout,
+}
+
+/// Write as much of `bytes` as the channel takes now, and give their number: all or nothing in `NoBlockSkip` mode.
+///
+/// [UpChannel::write] can't be asked: for a write it skipped in that mode it still gives the number of bytes that there
+/// was room for.
+fn write_some(channel: &mut UpChannel, bytes: &[u8]) -> usize {
+    let written = channel.write(bytes);
+    if written < bytes.len() && channel.mode() == ChannelMode::NoBlockSkip {
+        return 0;
+    }
+    written
 }
 
 /// [StreamSink] over an RTT up channel.
@@ -76,7 +122,7 @@ impl<C: Clock> StreamSink for RttSink<C> {
     async fn write_all(&mut self, mut bytes: &[u8]) -> Result<(), RttError> {
         let mut full_since = None;
         while !bytes.is_empty() {
-            let written = self.channel.write(bytes);
+            let written = write_some(&mut self.channel, bytes);
             bytes = &bytes[written..];
             if bytes.is_empty() {
                 break;
@@ -239,5 +285,45 @@ impl<const MAX_MESSAGE_LEN: usize> RttBuffers<MAX_MESSAGE_LEN> {
                 &mut self.event_scratch,
             )
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    extern crate std;
+
+    use std::boxed::Box;
+
+    use rtt_target::rtt::RttChannel;
+
+    use super::*;
+
+    pub(super) const RING_LEN: usize = 16;
+
+    /// An up channel over a ring of [RING_LEN] bytes, 15 of which can be in use, that lives as long as the test process.
+    pub(super) fn up_channel(mode: ChannelMode) -> UpChannel {
+        let ring: &'static mut [u8] = Box::leak(Box::new([0u8; RING_LEN]));
+        // SAFETY: a channel is plain integers and pointers, for which zeros are valid, as `rtt_init!` starts them
+        let channel: &'static mut RttChannel =
+            Box::leak(Box::new(unsafe { core::mem::zeroed::<RttChannel>() }));
+        // SAFETY: the name ends with a zero, the ring is writable, and both live as long as the process
+        unsafe { channel.init(c"ww_up".as_ptr().cast(), mode, ring) };
+        // SAFETY: the channel is initialized, leaked, and nothing else has it
+        unsafe { UpChannel::new(channel) }
+    }
+
+    /// A write that the full ring skipped counts as nothing, so that the sink tries it again. In the other mode, what
+    /// there was room for is in the ring.
+    #[test]
+    fn a_skipped_write_counts_as_nothing() {
+        let mut skips = up_channel(ChannelMode::NoBlockSkip);
+        assert_eq!(write_some(&mut skips, &[1; 10]), 10);
+        assert_eq!(write_some(&mut skips, &[2; 10]), 0);
+        assert_eq!(write_some(&mut skips, &[2; 5]), 5);
+
+        let mut trims = up_channel(ChannelMode::NoBlockTrim);
+        assert_eq!(write_some(&mut trims, &[1; 10]), 10);
+        assert_eq!(write_some(&mut trims, &[2; 10]), 5);
+        assert_eq!(write_some(&mut trims, &[2; 5]), 0);
     }
 }

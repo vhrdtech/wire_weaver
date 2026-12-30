@@ -6,6 +6,7 @@ use crate::{ArmingLost, Conn, WireWeaverError, client_err};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::PyTuple;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use wire_weaver_client::ww_arming::{End, Ended};
 use wire_weaver_client::ww_client_server::ErrorKindOwned;
@@ -108,6 +109,8 @@ pub struct Armed {
     level: String,
     who: String,
     armed: Mutex<Option<Arc<wire_weaver_client::Armed>>>,
+    /// A `with` block is open
+    entered: AtomicBool,
     /// Keeps the link for as long as this lives; after `armed`, whose drop still has to send over it
     _conn: Arc<Conn>,
 }
@@ -150,6 +153,7 @@ impl Armed {
             level: name(res).to_owned(),
             who: who.to_owned(),
             armed: Mutex::new(Some(Arc::new(armed))),
+            entered: AtomicBool::new(false),
             _conn: conn.clone(),
         })
     }
@@ -228,7 +232,14 @@ impl Armed {
     }
 
     fn __enter__(slf: Py<Self>, py: Python<'_>) -> PyResult<Py<Self>> {
-        slf.get().get(py)?;
+        let this = slf.get();
+        this.get(py)?;
+        if this.entered.swap(true, Ordering::Relaxed) {
+            return Err(WireWeaverError::new_err(format!(
+                "'{}' is armed in a `with` block already",
+                this.level
+            )));
+        }
         Ok(slf)
     }
 

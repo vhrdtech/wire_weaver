@@ -167,6 +167,15 @@ with dev.motor.arm("bench") as armed:
     subprocess.run([sys.executable, "-c", script, str(arming_server.socket)], cwd=tmp_path, env=env, check=True)
 
 
+def test_a_second_block_on_an_arming_is_refused(rig):
+    with rig.motor.arm("bench") as armed:
+        with pytest.raises(ww.WireWeaverError, match="block already"):
+            with armed:
+                pass
+        armed.ping()
+    assert ended(rig.motor) == ("Closed", "bench")
+
+
 def test_a_level_that_is_armed_takes_no_hold(rig):
     with pytest.raises(ww.WireWeaverError, match=r"use arm\(who\)"):
         rig.motor.hold("bench")

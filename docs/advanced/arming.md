@@ -18,15 +18,15 @@ and uses it for every level that it arms. The id is a secret: whoever knows it c
 
 | Call | What it does |
 |---|---|
-| `arm(id, take)` | Takes the level for the program. `take` has the program's name and the time it asks for. The answer is the time in force. |
+| `arm(id, take)` | Takes the level for the program. `take` has the program's name and the time it asks for. The answer has the time in force, and whether the outputs stay on without the program. |
 | `ping(id)` | A sign of life. The device waits for the next one for the time in force. |
-| `disarm(id, how)` | Ends the arming. `how` says whether the program is done, is gone, or leaves the outputs on. |
+| `disarm(id, how)` | Ends the arming. `how` says whether the program is done, is gone, leaves the outputs on, or was stopped by a person. |
 
 A program pings every quarter of the time in force, so two pings in a row may get lost. It has to ping every level that
 it armed, because each level has a deadline of its own.
 
 A ping never arms a level. When the time is over, the end is final, and a late ping is answered with the error
-`NotArmed`. The error says how the arming ended and whether the safe values are written. The program then has to arm the
+`NotArmed`. The error says why the arming ended and whether the safe values are written. The program then has to arm the
 level again, so it can't miss that the outputs were off meanwhile. After a restart of the device the answer is
 `NotArmed::UnknownId`.
 
@@ -54,7 +54,8 @@ level until a program has armed it. With `hold = optional`, the level works with
 The code generator binds the trait to the level around it, so the firmware has no [[handler]] for the three calls. It
 refuses an API where that can't work:
 
-- A level has the trait and no `hold = ..`. Once one level has the trait, every level with a `hold = ..` needs it too.
+- A level has the trait and no `hold = ..`. When the trait is mounted with `#[optional]`, the server leaves it out
+  there instead. A reusable trait can offer the arming this way, and each API that mounts it decides. Once one level has the trait, every level with a `hold = ..` needs it too.
 - A level with a declaration is inside another one. Both would write the same outputs, with two programs in charge.
 - The trait is mounted twice in one level, or in an array.
 
@@ -62,8 +63,21 @@ A level without the trait generates nothing and costs 0 bytes.
 
 ### Showing who has a level
 
-The trait has a fourth, optional item: the property `state`. It names the program that has the level and tells how the
-last arming ended. Viewers can [[observed|observe]] it. A small firmware leaves it out with
+The trait has a fourth, optional item: the property `state`. For an armed level it has the program's name, the time in
+force, and how long ago the program took the level. After an arming it says how long ago and why that ended:
+
+| Reason | What happened | Values written |
+|---|---|---|
+| `Closed` | The program was done. | `closed` |
+| `TimeOver` | No ping came in time. | `lost` |
+| `Lost` | A hub said that the program is gone, or its link went down. | `lost` |
+| `Stopped` | A person ended it. | `lost` |
+| `Left` | The program left the outputs on. | none |
+| `GoingDown`, `Start` | The device was about to restart, or started. | `going_down`, `start` |
+
+It also says how the driver's steps went, how many safe values failed, and whether the outputs stayed on (`kept`).
+
+Viewers can [[observed|observe]] it. A ping sends them no update, so an age counts from when its value was sent. A small firmware leaves it out with
 `omit = ["motor.arming.state"]` in its `ww_codegen!` call.
 
 ## When an arming ends
@@ -136,12 +150,25 @@ The protection holds under these conditions:
 - A server that armed a level keeps running, because it ends the arming. The levels of a dropped server go to the
   others.
 
+### Showing all levels in one place
+
+The table also answers for the whole device, without the property `state`. A firmware can build a property of its own
+from these:
+
+- `armed` lists the armed levels, each with the program, the time in force and its age.
+- `last_end` has the last arming that ended, also when a program has the level again. After a restart it is the start.
+- `changes` counts when one of the two changes.
+
 ### What a person can choose
 
 The firmware can offer two settings for each level, and keep them in its [settings](../basic/settings.md):
 
 - `set_time` changes the time that a program gets when it asks for none.
-- `set_without_host` lets the level go on without a program. The API has to allow it with `keep_going = allowed`.
+- `set_without_host` lets the level go on without a program. The API has to allow it with `keep_going = allowed`. A
+  program that arms the level hears of it in `keeps_going` of the answer.
+
+The link sessions of armed programs are safe from other hosts: when a new host finds every session taken, it never
+gets the one of a program that has a level.
 
 ## What it costs
 

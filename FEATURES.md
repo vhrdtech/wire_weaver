@@ -864,8 +864,8 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   disarmed with ordinary calls, and the device writes its safe values when the pings stop, with about half the flash of
   a hold. `ww_device::arming` has the table, one deadline for each level, for async and blocking servers; `send-limit`
   gives up a write to a host that no longer reads. A level without the trait costs nothing.
-  Missing: arming from the client library, the hub, a firmware client, `ww` and Python; a session kept for an armed
-  program (a hold keeps its one); a snapshot of `ww_arming`, whose wire format is still `w0`.
+  `Arms::armed` and `last_end` show the whole device. `ww_arming` is on `w1`.
+  Missing: arming from the client library, the hub, a firmware client, `ww` and Python.
   Pointers: `ww_arming`, `ww_device/src/arming.rs`, `wire_weaver_core/src/codegen/server/arming.rs`, `tests/arming`,
   `docs/advanced/arming.md`.
 - 📋 **SRV-119 Holds into a mounted module** — a hold on a level of a module in a mount slot is refused as not
@@ -2335,6 +2335,10 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   `ww_client_server` stays on `w3`: its bytes don't change. No conformance case changes. Tests `wire_weaver_client`
   `can::tests::both_ways`, `ww_device` `what_a_device_sends_touches_no_session`. See
   [Who sent a message](docs/advanced/link_layer.md#who-sent-a-message).
+- ✅ **EVO-116 `ww_arming` on `w1`** · `v0.5.x` — Wire break of the trait `Arming`, which no device uses yet: `arm`
+  returns `Granted`, a missed ping, a lost program and a person's stop are three reasons, `EndRecord` has the steps and
+  whether the outputs were kept, and `ArmState` has the time in force and ages. Wire line `w1.0` with a snapshot, checked
+  by `tests/stdlib_evolution`. Conformance cases `arming.*`.
 - ✅ **EVO-74 Root items for traits in a `pub mod`** · `v0.5` — A `#[ww_trait]` in a `pub mod` at any depth gets its own
   root item in a whole-crate snapshot, as types do (API-46), so other crates can name it (`a_crate::SubTrait`, as in
   `tests/io_can_group_api`'s `ww_impl!(can: ww_can_bus::CanGroup)`). Test `wire_weaver_core`

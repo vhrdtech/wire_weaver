@@ -317,8 +317,8 @@ struct Session<K> {
     /// Set when data was written but not yet flushed, waiting for more messages to fill the frame.
     unflushed_since: Option<Instant>,
     next_ping_at: Option<Instant>,
-    /// A program holds a level on this session, see [LinkTable::set_holds].
-    #[cfg(feature = "lifecycle")]
+    /// A program is in charge of a level on this session, see [LinkTable::set_holds].
+    #[cfg(feature = "safe-levels")]
     holds: bool,
 }
 
@@ -338,7 +338,7 @@ impl<K> Session<K> {
             last_rx_at: None,
             unflushed_since: None,
             next_ping_at: None,
-            #[cfg(feature = "lifecycle")]
+            #[cfg(feature = "safe-levels")]
             holds: false,
         }
     }
@@ -347,12 +347,12 @@ impl<K> Session<K> {
         self.phase == Phase::Up
     }
 
-    /// Up, and a program holds a level on it (SRV-118): no other host takes its slot.
+    /// Up, and a program is in charge of a level on it (SRV-118, SRV-122): no other host takes its slot.
     #[inline(always)]
     fn is_kept(&self) -> bool {
-        #[cfg(feature = "lifecycle")]
+        #[cfg(feature = "safe-levels")]
         let holds = self.holds;
-        #[cfg(not(feature = "lifecycle"))]
+        #[cfg(not(feature = "safe-levels"))]
         let holds = false;
         holds && self.is_up()
     }
@@ -949,9 +949,9 @@ impl<'a, K: Copy + PartialEq, const N: usize> LinkTable<'a, K, N> {
             .map(|received| (slot, received))
     }
 
-    /// Says whether a program holds a level on the session in `slot`: a new host never takes the place of one that is
+    /// Says whether a program is in charge of a level on the session in `slot`: a new host never takes the place of one that is
     /// up then.
-    #[cfg(feature = "lifecycle")]
+    #[cfg(feature = "safe-levels")]
     pub(crate) fn set_holds(&mut self, slot: usize, holds: bool) {
         self.sessions[Self::idx(slot)].holds = holds;
     }
@@ -1197,7 +1197,7 @@ impl<'a, K: SessionKey> DeviceLink<'a, K> {
     }
 
     /// See [LinkTable::set_holds].
-    #[cfg(feature = "lifecycle")]
+    #[cfg(feature = "safe-levels")]
     pub(crate) fn set_holds(&mut self, holds: bool) {
         self.0.set_holds(0, holds);
     }

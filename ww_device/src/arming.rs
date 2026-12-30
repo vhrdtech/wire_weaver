@@ -53,9 +53,11 @@ use wire_weaver::shrink_wrap::{
     ArrayString, DeserializeShrinkWrap, Error as ShrinkWrapError, UNib32,
 };
 use wire_weaver::ww_version::Version;
-use ww_arming::{ArmId, ArmState, End, EndRecord, Ended, NAME_LEN_MAX, NotArmed, Take};
+use ww_arming::{
+    ArmId, ArmState, End, EndRecord, Ended, Granted, NAME_LEN_MAX, NotArmed, Steps, Take,
+};
 use ww_client_server::builder::{PlainKind, write_request};
-use ww_client_server::hold::{
+use ww_client_server::terms::{
     HOLD_TIME_MIN, HOLDER_NAME_LEN_MAX, HoldRefusal, ItemCount, Millis, WithoutHost, holder_name,
     ser_answer,
 };
@@ -64,7 +66,14 @@ use ww_client_server::{ErrorKind, PathKind, Request, RequestKind, ResourceIndex,
 
 use crate::fmt::{error, warn};
 use crate::link::earliest;
-use crate::timed::{ForgetIf, Next, OwnGate, OwnWrite, TimedRequests, Unanswered, sealed};
+use crate::timed::{
+    ForgetIf, Next, OwnGate, OwnWrite, TimedRequests, Unanswered, after, ago, sealed,
+};
+
+mod shown;
+
+use shown::Last;
+pub use shown::{ArmedLevel, LastEnd};
 
 /// Servers one table can have.
 pub const SERVERS_MAX: usize = 4;
@@ -133,6 +142,11 @@ struct Table<const PLACES: usize> {
     closed: bool,
     /// Places whose state changed since the last [Arms::take_changed]
     changed: u32,
+    /// The latest time a server gave: the property `state` is read without a clock
+    now: Instant,
+    /// Counts what [Arms::armed] and [Arms::last_end] show
+    changes: u32,
+    last: Last,
     /// What the whole device acts for, in the places with [Ended::GoingDown] and [Ended::Start]
     device: Option<Event>,
 }
@@ -142,6 +156,8 @@ struct Slot {
     id: ArmId,
     /// The last sign of life, or when the arming ended
     at: Instant,
+    /// When the program took the level, or when its arming ended
+    since: Instant,
     /// When the way to the safe values goes on. While armed: when a server first saw that the time is over
     wake: Instant,
     time: Millis<u32>,
@@ -151,17 +167,68 @@ struct Slot {
     end: u32,
     by: ArrayString<NAME_LEN_MAX>,
     phase: Phase,
-    why: Ended,
+    ending: Ending,
+    /// The connection of the last sign of life
+    connection: ConnectionId,
     /// The server that ends the arming and writes the safe values
     server: u8,
     /// Messages that were read since its deadline
     late: u8,
     /// What comes next on the way to the safe values
     next: Way,
-    /// Safe values that were not written
-    failed: u8,
     /// A person chose that the level keeps its outputs without a program
     keeps_going: bool,
+}
+
+/// How an arming ended, and what came of it.
+#[derive(Clone, Copy)]
+struct Ending {
+    why: Ended,
+    steps: Steps,
+    /// The outputs stayed as they were
+    kept: bool,
+    /// Safe values that were not written
+    failed: u8,
+}
+
+impl Ending {
+    const fn new(why: Ended, kept: bool) -> Self {
+        Ending {
+            why,
+            steps: Steps::Fine,
+            kept,
+            failed: 0,
+        }
+    }
+
+    fn record(&self, done: bool) -> EndRecord {
+        EndRecord {
+            why: self.why,
+            done,
+            kept: self.kept,
+            steps: self.steps,
+            failed: ItemCount::new(UNib32(self.failed.into())),
+        }
+    }
+}
+
+/// Where and when something came from.
+#[derive(Clone, Copy)]
+struct Origin {
+    now: Instant,
+    server: u8,
+    connection: ConnectionId,
+}
+
+impl Origin {
+    /// The server itself, or a connection that is gone.
+    const fn server(now: Instant, server: u8) -> Self {
+        Origin {
+            now,
+            server,
+            connection: ConnectionId::LOCAL,
+        }
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -205,7 +272,7 @@ enum Asked<'r> {
 
 /// What a call is answered with.
 enum Answer {
-    Granted(Millis<u32>),
+    Granted(Granted),
     Done(Result<(), NotArmed>),
     /// By the program in the slot
     InUse,
@@ -218,17 +285,18 @@ impl Slot {
     const FREE: Self = Slot {
         id: ArmId::from_random(0),
         at: Instant::from_micros(0),
+        since: Instant::from_micros(0),
         wake: Instant::from_micros(0),
         time: Millis::new(0),
         time_chosen: Millis::new(0),
         end: 0,
         by: ArrayString::new(),
         phase: Phase::Free,
-        why: Ended::Closed,
+        ending: Ending::new(Ended::Closed, false),
+        connection: ConnectionId::LOCAL,
         server: 0,
         late: 0,
         next: Way::First,
-        failed: 0,
         keeps_going: false,
     };
 
@@ -246,18 +314,20 @@ impl Slot {
         }
     }
 
-    fn is_alive(&mut self, now: Instant, server: u8) {
-        self.at = now;
-        self.server = server;
+    fn is_alive(&mut self, from: Origin) {
+        self.at = from.now;
+        self.server = from.server;
+        self.connection = from.connection;
         self.late = 0;
     }
 
     fn record(&self) -> EndRecord {
-        EndRecord {
-            why: self.why,
-            done: self.phase == Phase::Ended,
-            failed: ItemCount::new(UNib32(self.failed.into())),
-        }
+        self.ending.record(self.phase == Phase::Ended)
+    }
+
+    /// Whether the outputs stay on when the program is gone.
+    fn keeps(&self, rule: &HoldRule) -> bool {
+        rule.keep_going && self.keeps_going
     }
 
     /// Why the program `id` doesn't have the level.
@@ -267,11 +337,6 @@ impl Slot {
             _ => NotArmed::UnknownId,
         }
     }
-}
-
-#[inline(never)]
-fn after(at: Instant, time: Millis<u32>) -> Instant {
-    Instant::from_micros(at.as_micros() + u64::from(time.get()) * 1000)
 }
 
 const fn bit(number: usize) -> u32 {
@@ -290,10 +355,20 @@ impl<const PLACES: usize> Table<PLACES> {
     }
 
     fn event_of(&self, slot: &Slot) -> Event {
-        match (slot.why, self.device) {
+        match (slot.ending.why, self.device) {
             (Ended::GoingDown | Ended::Start, Some(event)) => event,
             (Ended::Closed, _) => Event::Closed,
             _ => Event::Lost,
+        }
+    }
+
+    /// Notes something about the end a place acts for.
+    fn note(&mut self, number: usize, note: impl Fn(&mut Ending)) {
+        if let Some(slot) = self.slots.get_mut(number) {
+            note(&mut slot.ending);
+        }
+        if self.last.is_of(number) {
+            note(&mut self.last.ending);
         }
     }
 }
@@ -323,6 +398,9 @@ impl<const PLACES: usize> Arms<PLACES> {
                 ends: 0,
                 closed: false,
                 changed: 0,
+                now: Instant::from_micros(0),
+                changes: 0,
+                last: Last::NONE,
                 device: None,
             })),
         }
@@ -354,21 +432,30 @@ impl<const PLACES: usize> Arms<PLACES> {
     }
 
     /// Who has `place`, and how its last arming ended: the property `state`. An element without a place is free.
+    ///
+    /// Its ages count to the latest time a server looked at its clock, which is before each request it handles.
     pub fn state(&self, place: impl Into<Option<Place>>) -> ArmState {
         let place = place.into();
-        self.lock(
-            |table| match place.and_then(|place| table.slots.get(place.number())) {
-                Some(slot) => match slot.phase {
-                    Phase::Free => ArmState::Free,
-                    Phase::Armed => ArmState::Armed { by: slot.by },
-                    Phase::Acting | Phase::Ended => ArmState::Ended {
-                        by: slot.by,
-                        end: slot.record(),
-                    },
+        self.lock(|table| {
+            let Some(slot) = place.and_then(|place| table.slots.get(place.number())) else {
+                return ArmState::Free;
+            };
+            let on_wire = |time: Millis<u32>| Millis::new(UNib32(time.get()));
+            let (by, ago) = (slot.by, on_wire(ago(slot.since, table.now)));
+            match slot.phase {
+                Phase::Free => ArmState::Free,
+                Phase::Armed => ArmState::Armed {
+                    by,
+                    time: on_wire(slot.time),
+                    ago,
                 },
-                None => ArmState::Free,
-            },
-        )
+                Phase::Acting | Phase::Ended => ArmState::Ended {
+                    by,
+                    ago,
+                    end: slot.record(),
+                },
+            }
+        })
     }
 
     /// The places whose [state](Self::state) changed since the last call, a bit each by its number. The generated
@@ -393,6 +480,7 @@ impl<const PLACES: usize> Arms<PLACES> {
     /// that would reset the device waits for them.
     fn mark(&self, table: &mut Table<PLACES>, number: usize) {
         table.changed |= bit(number);
+        table.changes = table.changes.wrapping_add(1);
         let (mut held, mut acting) = (0, 0);
         for (number, slot) in table.slots.iter().enumerate() {
             match slot.phase {
@@ -408,25 +496,28 @@ impl<const PLACES: usize> Arms<PLACES> {
 
     /// Ends the arming of a place, on `server`.
     #[inline(never)]
-    fn end(
-        &self,
-        table: &mut Table<PLACES>,
-        number: usize,
-        why: Ended,
-        (now, server): (Instant, u8),
-    ) {
+    fn end(&self, table: &mut Table<PLACES>, number: usize, why: Ended, from: Origin) {
         table.ends = table.ends.wrapping_add(1);
         let Some(slot) = table.slots.get_mut(number) else {
             return;
         };
-        slot.why = why;
-        slot.at = now;
-        slot.wake = now;
-        slot.server = server;
+        let kept = match why {
+            Ended::Left => true,
+            Ended::TimeOver | Ended::Lost => {
+                let rule = self.level_of(number).and_then(|level| level.hold.as_ref());
+                rule.is_some_and(|rule| slot.keeps(rule))
+            }
+            _ => false,
+        };
+        slot.ending = Ending::new(why, kept);
+        slot.at = from.now;
+        slot.since = from.now;
+        slot.wake = from.now;
+        slot.server = from.server;
         slot.next = Way::First;
-        slot.failed = 0;
         slot.end = table.ends;
-        if why == Ended::Left {
+        table.last.ended(number, slot);
+        if kept {
             slot.phase = Phase::Ended;
         } else {
             slot.phase = Phase::Acting;
@@ -438,7 +529,7 @@ impl<const PLACES: usize> Arms<PLACES> {
     }
 
     /// `arm`: takes the place for a program, or changes the terms of its arming.
-    fn arm(&self, call: &Call<'_>, args: &ArmArgs<'_>, (now, server): (Instant, u8)) -> Answer {
+    fn arm(&self, call: &Call<'_>, args: &ArmArgs<'_>, from: Origin) -> Answer {
         let (number, rule, take) = (call.place.number(), call.rule, &args.take);
         self.lock(|table| {
             let closed = table.closed;
@@ -457,20 +548,26 @@ impl<const PLACES: usize> Arms<PLACES> {
             slot.time = time.min(rule.time_max).max(HOLD_TIME_MIN);
             slot.id = args.id;
             slot.by = ArrayString::try_from(holder_name(take.who)).unwrap_or_default();
-            slot.phase = Phase::Armed;
-            slot.is_alive(now, server);
-            let time = slot.time;
+            if slot.phase != Phase::Armed {
+                slot.phase = Phase::Armed;
+                slot.since = from.now;
+            }
+            slot.is_alive(from);
+            let granted = Granted {
+                time: Millis::new(UNib32(slot.time.get())),
+                keeps_going: slot.keeps(rule),
+            };
             self.mark(table, number);
-            Answer::Granted(time)
+            Answer::Granted(granted)
         })
     }
 
     /// `ping`: a sign of life of the program that has the place.
-    fn ping(&self, call: &Call<'_>, id: ArmId, (now, server): (Instant, u8)) -> Answer {
+    fn ping(&self, call: &Call<'_>, id: ArmId, from: Origin) -> Answer {
         self.lock(|table| {
             Answer::Done(match table.slots.get_mut(call.place.number()) {
                 Some(slot) if slot.phase == Phase::Armed && slot.id == id => {
-                    slot.is_alive(now, server);
+                    slot.is_alive(from);
                     Ok(())
                 }
                 Some(slot) => Err(slot.refusal(id)),
@@ -480,12 +577,13 @@ impl<const PLACES: usize> Arms<PLACES> {
     }
 
     /// `disarm`: ends the arming of a program.
-    fn disarm(&self, call: &Call<'_>, id: ArmId, how: End, at: (Instant, u8)) -> Answer {
+    fn disarm(&self, call: &Call<'_>, id: ArmId, how: End, from: Origin) -> Answer {
         let (number, rule) = (call.place.number(), call.rule);
         let why = match how {
             End::Closed => Ended::Closed,
             End::Lost => Ended::Lost,
             End::Leave => Ended::Left,
+            End::Stopped => Ended::Stopped,
             End::Unknown(_) => return Answer::Refused(HoldRefusal::NotSupported),
         };
         self.lock(|table| {
@@ -494,17 +592,18 @@ impl<const PLACES: usize> Arms<PLACES> {
             };
             if slot.phase != Phase::Armed || slot.id != id {
                 // sent again after a lost answer
-                let is_repeated = slot.phase != Phase::Free && slot.id == id && slot.why == why;
+                let is_repeated =
+                    slot.phase != Phase::Free && slot.id == id && slot.ending.why == why;
                 return Answer::Done(match slot.phase {
                     Phase::Acting | Phase::Ended if is_repeated => Ok(()),
                     _ => Err(slot.refusal(id)),
                 });
             }
-            let may_leave = !rule.required || (rule.keep_going && slot.keeps_going);
+            let may_leave = !rule.required || slot.keeps(rule);
             if why == Ended::Left && !may_leave {
                 return Answer::Refused(HoldRefusal::LeaveNotAllowed);
             }
-            self.end(table, number, why, at);
+            self.end(table, number, why, from);
             Answer::Done(Ok(()))
         })
     }
@@ -546,10 +645,11 @@ impl<const PLACES: usize> Arms<PLACES> {
     fn arrived<'s>(
         &self,
         request: &[u8],
-        at: (Instant, u8),
+        from: Origin,
         has_levels: bool,
         scratch: &'s mut [u8],
     ) -> Option<&'s [u8]> {
+        self.lock(|table| table.now = from.now);
         // the dispatcher answers what doesn't decode
         let request = Request::from_ww_bytes(request).ok()?;
         let seq = request.seq.0;
@@ -558,7 +658,7 @@ impl<const PLACES: usize> Arms<PLACES> {
             #[cfg(feature = "timed")]
             Asked::Later => ser_refusal(scratch, seq, ww_client_server::dispatch::arming_refusal()),
             Asked::NoPlace => ser_err_event_of(scratch, seq, HoldRefusal::NotSupported),
-            Asked::Now(call) => match self.run(&call, at) {
+            Asked::Now(call) => match self.run(&call, from) {
                 Ok(answer) => self.ser(&answer, call.place, seq, scratch),
                 Err(_) => ser_refusal(scratch, seq, bad_arguments()),
             },
@@ -570,13 +670,13 @@ impl<const PLACES: usize> Arms<PLACES> {
         }))
     }
 
-    fn run(&self, call: &Call<'_>, at: (Instant, u8)) -> Result<Answer, ShrinkWrapError> {
+    fn run(&self, call: &Call<'_>, from: Origin) -> Result<Answer, ShrinkWrapError> {
         Ok(match call.method {
-            ARM => self.arm(call, &ArmArgs::from_ww_bytes(call.args)?, at),
-            PING => self.ping(call, PingArgs::from_ww_bytes(call.args)?.id, at),
+            ARM => self.arm(call, &ArmArgs::from_ww_bytes(call.args)?, from),
+            PING => self.ping(call, PingArgs::from_ww_bytes(call.args)?.id, from),
             _ => {
                 let DisarmArgs { id, how } = DisarmArgs::from_ww_bytes(call.args)?;
-                self.disarm(call, id, how, at)
+                self.disarm(call, id, how, from)
             }
         })
     }
@@ -589,9 +689,7 @@ impl<const PLACES: usize> Arms<PLACES> {
         scratch: &'s mut [u8],
     ) -> Result<&'s [u8], ShrinkWrapError> {
         match answer {
-            Answer::Granted(time) => {
-                ser_answer(scratch, seq, &Millis::<UNib32>::new(UNib32(time.get())))
-            }
+            Answer::Granted(granted) => ser_answer(scratch, seq, granted),
             Answer::Done(done) => ser_answer(scratch, seq, done),
             Answer::InUse => {
                 let by = self.lock(|table| table.slots.get(place.number()).map(|slot| slot.by));
@@ -604,17 +702,22 @@ impl<const PLACES: usize> Arms<PLACES> {
 
     /// Takes a ping or the end of an arming out of a message, after the link it came on went down.
     ///
-    /// The requests its program sent before are not run any more, so every end counts as a loss, and nothing is armed
+    /// The requests its program sent before are not run any more, so its end counts as a loss, and nothing is armed
     /// for a program that gets no answer.
-    fn sign(&self, message: &[u8], at: (Instant, u8)) {
+    fn sign(&self, message: &[u8], from: Origin) {
         let Ok(request) = Request::from_ww_bytes(message) else {
             return;
         };
         if let Some(Asked::Now(call)) = self.asked(&request) {
             let answer = match call.method {
-                PING => self.run(&call, at),
-                DISARM => DisarmArgs::from_ww_bytes(call.args)
-                    .map(|args| self.disarm(&call, args.id, End::Lost, at)),
+                PING => self.run(&call, from),
+                DISARM => DisarmArgs::from_ww_bytes(call.args).map(|args| {
+                    let how = match args.how {
+                        End::Stopped => End::Stopped,
+                        _ => End::Lost,
+                    };
+                    self.disarm(&call, args.id, how, from)
+                }),
                 _ => return,
             };
             if answer.is_err() {
@@ -625,6 +728,7 @@ impl<const PLACES: usize> Arms<PLACES> {
 
     fn expire(&self, now: Instant, server: u8, received: bool) {
         self.lock(|table| {
+            table.now = now;
             for number in 0..PLACES {
                 let Some(slot) = table.slots.get_mut(number) else {
                     return;
@@ -645,20 +749,14 @@ impl<const PLACES: usize> Arms<PLACES> {
                     slot.late += 1;
                     continue;
                 }
-                warn!("no ping of a program, its level goes to the safe values");
-                let keeps = slot.keeps_going
-                    && self
-                        .level_of(number)
-                        .and_then(|level| level.hold.as_ref())
-                        .is_some_and(|rule| rule.keep_going);
-                let why = if keeps { Ended::Left } else { Ended::Lost };
-                self.end(table, number, why, (now, server));
+                warn!("no ping of a program: its arming ends");
+                self.end(table, number, Ended::TimeOver, Origin::server(now, server));
             }
         });
     }
 
     /// Brings every place to its values for `event`, on `server`, in place of anything under way.
-    fn begin(&self, event: Event, at: (Instant, u8)) {
+    fn begin(&self, event: Event, from: Origin) {
         self.lock(|table| {
             table.closed = matches!(event, Event::GoingDown(_));
             table.device = Some(event);
@@ -672,8 +770,9 @@ impl<const PLACES: usize> Arms<PLACES> {
                 {
                     slot.by = ArrayString::new();
                 }
-                self.end(table, number, why, at);
+                self.end(table, number, why, from);
             }
+            table.last.is_of_device();
         });
     }
 
@@ -706,6 +805,7 @@ impl<const PLACES: usize> Arms<PLACES> {
                         warn!(
                             "the steps of a level took too long, its safe values are written now"
                         );
+                        self.lock(|table| table.note(number, |end| end.steps = Steps::Late));
                         Step::Done
                     } else {
                         levels.step(place, event, now)
@@ -740,6 +840,10 @@ impl<const PLACES: usize> Arms<PLACES> {
     /// A step of a place ran: the next one comes after the time it asked for, `until` at the latest, or the values.
     fn stepped(&self, number: usize, step: Step, event: Event, (now, until): (Instant, Instant)) {
         self.lock(|table| {
+            if step == Step::Failed {
+                warn!("a step of a level failed, its safe values are written now");
+                table.note(number, |end| end.steps = Steps::Failed);
+            }
             let Some(slot) = table.slots.get_mut(number) else {
                 return;
             };
@@ -749,11 +853,7 @@ impl<const PLACES: usize> Arms<PLACES> {
                     slot.wake = after(now, Millis::new(time.get().into())).min(until);
                     Way::Again
                 }
-                Step::Failed => {
-                    warn!("a step of a level failed, its safe values are written now");
-                    Way::Value(0)
-                }
-                Step::Again(_) | Step::Done => Way::Value(0),
+                Step::Again(_) | Step::Failed | Step::Done => Way::Value(0),
             };
         });
     }
@@ -767,7 +867,9 @@ impl<const PLACES: usize> Arms<PLACES> {
                 && let Way::Value(index) = slot.next
             {
                 slot.next = Way::Value(index.saturating_add(1));
-                slot.failed = slot.failed.saturating_add(failed.into());
+                if failed {
+                    table.note(number, |end| end.failed = end.failed.saturating_add(1));
+                }
             }
         });
     }
@@ -1024,13 +1126,17 @@ impl<Q: TimedRequests, const PLACES: usize> TimedRequests for WithArms<Q, PLACES
     fn hold_arrived<'s>(
         &mut self,
         request: &[u8],
-        _connection: ConnectionId,
+        connection: ConnectionId,
         now: Instant,
         levels: Option<&mut dyn Levels>,
         scratch: &'s mut [u8],
     ) -> Option<&'s [u8]> {
-        self.arms
-            .arrived(request, (now, self.server), levels.is_some(), scratch)
+        let from = Origin {
+            now,
+            server: self.server,
+            connection,
+        };
+        self.arms.arrived(request, from, levels.is_some(), scratch)
     }
 
     fn sign(
@@ -1042,7 +1148,7 @@ impl<Q: TimedRequests, const PLACES: usize> TimedRequests for WithArms<Q, PLACES
         _scratch: &mut [u8],
     ) {
         if kind == ww_link::Kind::Data0 as u8 {
-            self.arms.sign(message, (now, self.server));
+            self.arms.sign(message, Origin::server(now, self.server));
         }
     }
 
@@ -1083,7 +1189,7 @@ impl<Q: TimedRequests, const PLACES: usize> TimedRequests for WithArms<Q, PLACES
 
     fn begin(&mut self, event: Event, now: Instant, levels: Option<&mut dyn Levels>) {
         if levels.is_some() {
-            self.arms.begin(event, (now, self.server));
+            self.arms.begin(event, Origin::server(now, self.server));
         }
     }
 
@@ -1111,5 +1217,15 @@ impl<Q: TimedRequests, const PLACES: usize> TimedRequests for WithArms<Q, PLACES
 
     fn gate(&self) -> OwnGate {
         OwnGate(Some(self.arms.gate()))
+    }
+
+    fn holds_on(&self, connection: ConnectionId) -> bool {
+        self.arms.lock(|table| {
+            table.slots.iter().any(|slot| {
+                slot.phase == Phase::Armed
+                    && slot.server == self.server
+                    && slot.connection == connection
+            })
+        })
     }
 }

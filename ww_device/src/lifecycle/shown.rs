@@ -8,7 +8,8 @@ use ww_client_server::hold::{
     HOLDER_NAME_LEN_MAX, HoldEvent, HoldProgress, ItemCount, holder_name,
 };
 
-use super::{DEVICE, Holds, Millis, ago};
+use super::{DEVICE, Holds, Millis};
+use crate::timed::ago;
 
 /// Name of a program that holds a level, as far as the device keeps it.
 #[derive(Clone, Copy, PartialEq, Eq)]

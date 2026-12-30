@@ -33,12 +33,12 @@ pub const NAME_LEN_MAX: usize = 16;
 #[ww_trait]
 pub trait Arming {
     /// Takes the level for the program `id`, or changes the time and the name of its arming. Sent again after a lost
-    /// answer it does the same. Returns the time in force: a program pings every quarter of it.
+    /// answer it does the same. Returns the terms in force: a program pings every quarter of the time.
     ///
     /// `InUse` with the program's name while another one has the level, and while the level is on its way to its safe
     /// values.
     #[effect(edit)]
-    fn arm(id: ArmId, take: Take<'i>) -> Millis<UNib32>;
+    fn arm(id: ArmId, take: Take<'i>) -> Granted;
 
     /// A sign of life. It never takes the level: a program that was gone for too long has to arm it again.
     #[effect(edit)]
@@ -51,7 +51,8 @@ pub trait Arming {
     #[effect(edit)]
     fn disarm(id: ArmId, how: End) -> Result<(), NotArmed>;
 
-    /// Who has the level, and how the last arming ended.
+    /// Who has the level, and how the last arming ended. A ping doesn't change it, so observers hear only of a program
+    /// that comes or goes.
     #[optional]
     property!(ro+observe state: ArmState);
 }
@@ -90,6 +91,20 @@ pub struct Take<'i> {
     pub who: &'i str,
 }
 
+/// The terms a device gives a program.
+#[derive_shrink_wrap(
+    borrowed,
+    owned(feature = "std"),
+    derive(Clone, Copy, Debug, PartialEq, Eq)
+)]
+pub struct Granted {
+    /// How long the device waits for a ping.
+    pub time: Millis<UNib32>,
+    /// The outputs stay as they are when the program is gone: a person chose so, where the API's author allows it. A
+    /// program that relies on the safe values looks at this first.
+    pub keeps_going: bool,
+}
+
 /// How a program ends an arming.
 #[derive_shrink_wrap(
     borrowed,
@@ -104,6 +119,8 @@ pub enum End {
     Lost,
     /// The outputs stay as they are, nobody watches from here on.
     Leave,
+    /// A person ended it over the program's head: said by a hub.
+    Stopped,
 }
 
 /// Why an arming ended.
@@ -116,14 +133,34 @@ pub enum End {
 pub enum Ended {
     /// The program was done.
     Closed,
-    /// No ping came in time, or a hub said that the program is gone.
+    /// No ping came in time.
+    TimeOver,
+    /// A hub said that the program is gone, or its end came after its connection was lost.
     Lost,
-    /// The outputs stayed as they were: the program left them on, or a person chose that they stay without one.
+    /// A person ended it.
+    Stopped,
+    /// The program left the outputs on.
     Left,
     /// The device was about to restart, to take an update or to lose its power.
     GoingDown,
     /// The device started.
     Start,
+}
+
+/// How the steps before the safe values went, such as a ramp down.
+#[derive_shrink_wrap(
+    borrowed,
+    owned(feature = "std"),
+    derive(Clone, Copy, Debug, PartialEq, Eq),
+    ww_repr = nib
+)]
+pub enum Steps {
+    /// Nothing went wrong, also while they still run or when the level has none.
+    Fine,
+    /// One failed: the safe values were written without the ones after it.
+    Failed,
+    /// They took longer than their limit: the safe values were written then.
+    Late,
 }
 
 /// The end of an arming, and how far the device came with the safe values.
@@ -137,6 +174,10 @@ pub struct EndRecord {
     pub why: Ended,
     /// The device is through with the safe values. Until then the level refuses every write.
     pub done: bool,
+    /// The outputs stayed as they were: the program left them on, or a person chose that they stay without one.
+    pub kept: bool,
+    /// What came of the steps before the safe values.
+    pub steps: Steps,
     /// Safe values the device could not write: an output may still be on.
     pub failed: Fixed<Item, One, UNib32>,
 }
@@ -170,10 +211,18 @@ pub enum ArmState {
     /// Nobody had it, and nothing was written since the device started.
     Free,
     /// The program `by` has it.
-    Armed { by: ArrayString<NAME_LEN_MAX> },
+    Armed {
+        by: ArrayString<NAME_LEN_MAX>,
+        /// How long the device waits for a ping.
+        time: Millis<UNib32>,
+        /// How long ago it took the level, when this value was sent.
+        ago: Millis<UNib32>,
+    },
     /// Nobody has it any more. `by` is empty when no program had it.
     Ended {
         by: ArrayString<NAME_LEN_MAX>,
+        /// How long ago the arming ended, when this value was sent.
+        ago: Millis<UNib32>,
         end: EndRecord,
     },
 }

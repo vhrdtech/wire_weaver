@@ -147,6 +147,7 @@ trait Conformance {
     // what a program arms a level with, and who has it (SRV-122)
     property!(rw arm_id: ww_arming::ArmId);
     property!(rw arm_take: ww_arming::Take<'i>);
+    property!(rw arm_granted: ww_arming::Granted);
     property!(rw arm_end: ww_arming::End);
     property!(rw arm_refusal: ww_arming::NotArmed);
     property!(rw arm_state: ww_arming::ArmState);

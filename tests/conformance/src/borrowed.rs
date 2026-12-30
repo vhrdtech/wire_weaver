@@ -229,6 +229,7 @@ borrowed_types! {
         sync_status => ww_timebase::SyncStatus<'_>,
         arm_id => ww_arming::ArmId,
         arm_take => ww_arming::Take<'_>,
+        arm_granted => ww_arming::Granted,
         arm_end => ww_arming::End,
         arm_refusal => ww_arming::NotArmed,
         arm_state => ww_arming::ArmState,

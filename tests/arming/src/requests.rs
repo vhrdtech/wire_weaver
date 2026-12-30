@@ -6,7 +6,7 @@ use wire_weaver::shrink_wrap::{
     BufReader, BufWriter, DeserializeShrinkWrap, RefBox, RefVec, SerializeShrinkWrap, UNib32,
     UVlq32Backfill,
 };
-use ww_arming::{ArmId, ArmState, End, EndRecord, Ended, NotArmed, Take};
+use ww_arming::{ArmId, ArmState, End, EndRecord, Ended, Granted, NotArmed, Take};
 use ww_client_server::builder::{PlainKind, RequestWriter, StreamKind, write_request};
 use ww_client_server::observe::{ObserveEntry, ObserveMode, ObserveRequest};
 use ww_client_server::util::{Reply, read_reply};
@@ -231,8 +231,13 @@ impl Answer {
     /// The time in force of an `arm`, in ms.
     #[track_caller]
     pub fn granted(self) -> u32 {
-        let time = Millis::<UNib32>::from_ww_bytes(&self.ran()).unwrap();
-        time.get().0
+        self.terms().time.get().0
+    }
+
+    /// What an `arm` returned.
+    #[track_caller]
+    pub fn terms(self) -> Granted {
+        Granted::from_ww_bytes(&self.ran()).unwrap()
     }
 
     /// What a `ping` or `disarm` returned.

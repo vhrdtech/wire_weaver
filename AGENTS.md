@@ -120,7 +120,7 @@ just test --changed   # nextest of the crates changed against main and their dep
 just test             # everything (test-all: nextest, feature-set runs, C and docs checks); the landing gate runs it
 just lint             # what CI checks besides tests: fmt, cargo sort -w -g, typos, clippy and rustdoc -D warnings, C
 just build-docs       # build the docs site and check its links
-just save-snapshots   # API snapshots of ww_tap, ww_link, ww_timebase, ww_client_server and test fixtures into api_snapshots/
+just save-snapshots   # API snapshots of ww_tap, ww_link, ww_timebase, ww_client_server, ww_arming and test fixtures into api_snapshots/
 just conformance-update   # fill in golden bytes of new conformance cases
 just jobs=4 test --changed   # caps CARGO_BUILD_JOBS / NEXTEST_TEST_THREADS at 4 for that run (also test-all, lint, check); unset leaves them inherited
 ```
@@ -261,7 +261,7 @@ The codegen pipeline (read `wire_weaver_derive`, then `wire_weaver_core`):
   build time (`ww`, the Python wheel), `~/.wire_weaver/snapshots/`, Cargo's sources on disk, then crates.io or the
   crate's repository (`ureq` with `rustls`; its provider `ring` is C and assembly, see "Native code"). Every crate
   keeps its own `api_snapshots/`; codegen leaves types known from a dependency's out of a device's introspection data
-  and the client puts them back. After changing a type in `ww_tap`, `ww_link`, `ww_timebase`, `ww_trace_context` or
+  and the client puts them back. After changing a type in `ww_tap`, `ww_link`, `ww_timebase`, `ww_trace_context`, `ww_arming` or
   `ww_client_server`, run `just save-snapshots` (a test fails otherwise). It refreshes the crate's current version,
   right only for a version never published (`cargo info --registry crates-io <crate>`): bump a published one first.
 - **`examples/`**: paired `<name>_api` (trait and types, `no_std`) and `<name>` (server and client) crates, the

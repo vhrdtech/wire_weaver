@@ -5,7 +5,8 @@ use crate::machine::Machine as _;
 use crate::requests::*;
 use wire_weaver::Priority;
 use wire_weaver::lifecycle::Place;
-use ww_arming::{ArmState, End, Ended};
+use wire_weaver::shrink_wrap::UNib32;
+use ww_arming::{ArmState, End, EndRecord, Ended, Granted, Steps};
 use ww_client_server::builder::PlainKind;
 use ww_client_server::err_seq;
 use ww_client_server::hold::WithoutHost;
@@ -74,7 +75,7 @@ fn a_killed_program_leaves_its_level_safe() {
     assert!(device.ran().is_empty(), "once");
 
     // back too late: nothing goes on by itself
-    let end = device.ping(HOST_A, AXIS_0, A).ended(Ended::Lost);
+    let end = device.ping(HOST_A, AXIS_0, A).ended(Ended::TimeOver);
     assert!(end.done);
     assert_eq!(end.failed.get().0, 0);
     device
@@ -110,7 +111,7 @@ fn a_busy_host_does_not_put_off_the_end() {
     let late = device.queue(HOST_A, |seq| ping(seq, LASER, A));
     device.advance(1000);
     assert_eq!(device.ran(), ["laser.power 0"]);
-    device.answer(HOST_A, late).ended(Ended::Lost);
+    device.answer(HOST_A, late).ended(Ended::TimeOver);
 }
 
 #[test]
@@ -338,7 +339,7 @@ fn a_reset_is_refused_until_the_outputs_are_safe() {
     device.ask(HOST_B, restart).refused(err_seq::HOLD_IN_USE);
     device.advance(500);
     assert!(device.ran().is_empty(), "the brake is on its way");
-    let end = device.ping(HOST_A, MOTOR, A).ended(Ended::Lost);
+    let end = device.ping(HOST_A, MOTOR, A).ended(Ended::TimeOver);
     assert!(!end.done);
     device.ask(HOST_B, restart).refused(err_seq::HOLD_IN_USE);
     device
@@ -352,7 +353,9 @@ fn a_reset_is_refused_until_the_outputs_are_safe() {
     assert_eq!(device.ran(), ["motor.enabled false"], "at its limit");
     device.ask(HOST_B, restart).ran();
     assert_eq!(device.ran(), ["restart"]);
-    assert!(device.ping(HOST_A, MOTOR, A).ended(Ended::Lost).done);
+    let end = device.ping(HOST_A, MOTOR, A).ended(Ended::TimeOver);
+    assert!(end.done);
+    assert_eq!(end.steps, Steps::Late, "the brake never came to an end");
 }
 
 #[test]
@@ -389,9 +392,11 @@ fn what_fails_is_counted_and_the_rest_goes_on() {
     }
     device.advance(1000);
     assert_eq!(device.sorted(), ["laser.power 0", "motor.enabled false"]);
-    let end = device.ping(HOST_A, LASER, A).ended(Ended::Lost);
+    let end = device.ping(HOST_A, LASER, A).ended(Ended::TimeOver);
     assert!(end.done);
-    assert_eq!(end.failed.get().0, 1);
+    assert_eq!((end.failed.get().0, end.steps), (1, Steps::Fine));
+    let end = device.ping(HOST_A, MOTOR, A).ended(Ended::TimeOver);
+    assert_eq!((end.failed.get().0, end.steps), (0, Steps::Failed));
 }
 
 #[test]
@@ -511,7 +516,7 @@ fn the_state_is_shown_to_anybody() {
     let mut device = Device::connected();
     device.arms.take_changed();
     match device.state(LASER) {
-        ArmState::Ended { by, end } => {
+        ArmState::Ended { by, end, .. } => {
             assert_eq!((by.as_str(), end.why), ("", Ended::Start));
         }
         other => panic!("{other:?}"),
@@ -521,11 +526,134 @@ fn the_state_is_shown_to_anybody() {
     device.ping(HOST_A, LASER, A).done().unwrap();
     assert_eq!(device.arms.take_changed(), 0, "a ping changes nothing");
     let by = "bench".try_into().unwrap();
-    assert_eq!(device.state(LASER), ArmState::Armed { by });
+    let ms = |ms| Millis::new(UNib32(ms));
+    let armed = |ago| ArmState::Armed {
+        by,
+        time: ms(1000),
+        ago: ms(ago),
+    };
+    assert_eq!(device.state(LASER), armed(0));
+    device.advance(700);
+    device.ping(HOST_A, LASER, A).done().unwrap();
+    device.advance(200);
+    // the age is that of the arming: neither a ping nor other terms begin it again
+    device.arm(HOST_A, LASER, A, "bench");
+    assert_eq!(device.state(LASER), armed(900));
     device.advance(1000);
     assert_eq!(device.arms.take_changed(), 1 << 3);
-    let ended = device.state(LASER);
-    assert!(matches!(ended, ArmState::Ended { by: of, end } if of == by && end.done));
+    device.advance(30);
+    let end = EndRecord {
+        why: Ended::TimeOver,
+        done: true,
+        kept: false,
+        steps: Steps::Fine,
+        failed: ww_si::Fixed::new(UNib32(0)),
+    };
+    let ago = ms(30);
+    assert_eq!(device.state(LASER), ArmState::Ended { by, ago, end });
+}
+
+/// Time ran out, a hub lost the program, a person ended it: all three write the values for a loss.
+#[test]
+fn three_losses_are_told_apart() {
+    let ends = [
+        (None, Ended::TimeOver),
+        (Some(End::Lost), Ended::Lost),
+        (Some(End::Stopped), Ended::Stopped),
+    ];
+    for (how, why) in ends {
+        let mut device = Device::connected();
+        device.arm(HOST_A, LASER, A, "bench");
+        match how {
+            Some(how) => device.disarm(HOST_A, LASER, A, how).done().unwrap(),
+            None => device.advance(1000),
+        }
+        assert_eq!(device.ran(), ["laser.power 0"], "{why:?}");
+        assert!(!device.ping(HOST_A, LASER, A).ended(why).kept);
+        // each is final and can be sent again
+        if let Some(how) = how {
+            device.disarm(HOST_A, LASER, A, how).done().unwrap();
+            assert!(device.ran().is_empty());
+        }
+    }
+}
+
+/// A new host finds every session taken, and the one of the program is the one heard from longest ago.
+#[test]
+fn a_new_host_never_takes_the_session_of_an_armed_program() {
+    const THIRD: Host = Host(0, 3);
+    let mut device = Device::connected();
+    device.arm(HOST_A, LASER, A, "bench");
+    device.advance(500);
+    device.ask(VIEWER, |seq| read(seq, AXIS_0_SPEED)).ran();
+    device.connect(THIRD);
+    device.ping(HOST_A, LASER, A).done().unwrap();
+    // without the arming it is a session as any other
+    device.disarm(HOST_A, LASER, A, End::Closed).done().unwrap();
+    device.advance(500);
+    device.ask(THIRD, |seq| read(seq, AXIS_0_SPEED)).ran();
+    device.connect(VIEWER);
+    let late = device.queue(HOST_A, |seq| read(seq, AXIS_0_SPEED));
+    device.run();
+    assert!(!device.is_answered(HOST_A, late), "its session is gone");
+}
+
+/// A device with a property for all its levels reads the table itself.
+#[test]
+fn the_firmware_reads_what_is_armed_and_what_ended_last() {
+    let mut device = Device::connected();
+    let laser = Place::new(3);
+    let last = |device: &Device| device.arms.last_end(device.now()).unwrap();
+    let start = last(&device);
+    assert_eq!((start.place, start.end.why), (None, Ended::Start));
+    assert!(start.end.done);
+    assert_eq!(device.arms.armed(device.now()).count(), 0);
+
+    device.arm(HOST_B, AXIS_0, B, "other");
+    device.advance(300);
+    device.arm(HOST_A, LASER, A, "bench");
+    let armed: Vec<_> = device.arms.armed(device.now()).collect();
+    let shown = armed.iter().map(|level| {
+        let numbers = (level.place.number(), level.time.get(), level.ago.get());
+        (level.by.as_str(), numbers)
+    });
+    let expected = [("other", (1, 1000, 300)), ("bench", (3, 1000, 0))];
+    assert_eq!(shown.collect::<Vec<_>>(), expected);
+
+    let changes = device.arms.changes();
+    device.ping(HOST_A, LASER, A).done().unwrap();
+    assert_eq!(device.arms.changes(), changes, "a ping changes nothing");
+    device.machine.fail();
+    device.advance(700);
+    device.advance(300);
+    assert_ne!(device.arms.changes(), changes);
+    device.advance(50);
+    // it stays when the program is back
+    device.arm(HOST_A, LASER, A, "bench");
+    let end = last(&device);
+    assert_eq!((end.place, end.by.as_str()), (laser, "bench"));
+    assert_eq!((end.end.why, end.ago.get()), (Ended::TimeOver, 50));
+    assert_eq!((end.end.failed.get().0, end.end.done), (1, true));
+
+    // the ramp of the motor fails
+    device.arm(HOST_A, MOTOR, A, "bench");
+    device.disarm(HOST_A, MOTOR, A, End::Lost).done().unwrap();
+    assert_eq!(last(&device).end.steps, Steps::Failed);
+}
+
+/// The last end of the device is over when its steps and values are.
+#[test]
+fn the_last_end_says_when_the_outputs_are_safe() {
+    let mut device = Device::connected();
+    device.arm(HOST_A, MOTOR, A, "bench");
+    device.disarm(HOST_A, MOTOR, A, End::Lost).done().unwrap();
+    let last = |device: &Device| device.arms.last_end(device.now()).unwrap().end;
+    assert!(!last(&device).done);
+    let changes = device.arms.changes();
+    device.advance(800);
+    assert!(last(&device).done);
+    assert_eq!(last(&device).steps, Steps::Late);
+    assert_ne!(device.arms.changes(), changes);
 }
 
 #[test]
@@ -557,7 +685,8 @@ fn an_optional_level_can_be_left_on() {
     device.disarm(HOST_A, FAN, A, End::Leave).done().unwrap();
     device.advance(5000);
     assert!(device.ran().is_empty());
-    assert!(device.ping(HOST_A, FAN, A).ended(Ended::Left).done);
+    let end = device.ping(HOST_A, FAN, A).ended(Ended::Left);
+    assert!((end.done, end.kept) == (true, true), "{end:?}");
 }
 
 #[test]
@@ -569,9 +698,23 @@ fn a_level_goes_on_without_a_program_when_a_person_chose_so() {
     device.arms.set_without_host(fan, WithoutHost::KeepGoing);
     device.advance(2000);
     assert!(device.ran().is_empty());
-    device.ping(HOST_A, FAN, A).ended(Ended::Left);
-    device.arms.set_without_host(fan, WithoutHost::Stop);
+    let end = device.ping(HOST_A, FAN, A).ended(Ended::TimeOver);
+    assert!(end.kept);
+    // the program hears of it when it arms the level
+    let arm_fan = |seq| arm_for(seq, FAN, A, "bench", None);
+    let terms = |keeps_going| Granted {
+        time: Millis::new(UNib32(2000)),
+        keeps_going,
+    };
+    assert_eq!(device.ask(HOST_A, arm_fan).terms(), terms(true));
+    // a hub that lost the program ends it the same way, and a person who ends it means it
+    device.disarm(HOST_A, FAN, A, End::Lost).done().unwrap();
+    assert!(device.ran().is_empty());
     device.arm(HOST_A, FAN, A, "bench");
+    device.disarm(HOST_A, FAN, A, End::Stopped).done().unwrap();
+    assert_eq!(device.ran(), ["fan.on false"]);
+    device.arms.set_without_host(fan, WithoutHost::Stop);
+    assert_eq!(device.ask(HOST_A, arm_fan).terms(), terms(false));
     device.advance(2000);
     assert_eq!(device.ran(), ["fan.on false"]);
 }
@@ -634,7 +777,7 @@ fn a_generated_client_is_understood() {
     let mut device = Device::connected();
     let id = ww_arming::ArmId::from_random(A);
     let take = ww_arming::Take {
-        time: Some(Millis::new(wire_weaver::shrink_wrap::UNib32(700))),
+        time: Some(Millis::new(UNib32(700))),
         who: "bench",
     };
     let arm = request::arm::ArmArgs { id, take };

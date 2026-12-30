@@ -385,14 +385,25 @@ impl Device {
     }
 
     #[track_caller]
-    pub fn answer(&self, Host(server, host): Host, seq: u32) -> Answer {
+    pub fn answer(&self, host: Host, seq: u32) -> Answer {
+        self.find_answer(host, seq).expect("an answer")
+    }
+
+    pub fn is_answered(&self, host: Host, seq: u32) -> bool {
+        self.find_answer(host, seq).is_some()
+    }
+
+    pub fn now(&self) -> Instant {
+        self.clock.now()
+    }
+
+    fn find_answer(&self, Host(server, host): Host, seq: u32) -> Option<Answer> {
         let wire = self.wires[server].borrow();
         let mut events = wire.to_hosts.iter().rev();
-        let answer = events.find_map(|(to, kind, bytes)| {
+        events.find_map(|(to, kind, bytes)| {
             let is_event = *to == host && *kind == Kind::Data2 as u8;
             is_event.then(|| Answer::read(bytes, seq))?
-        });
-        answer.expect("an answer")
+        })
     }
 
     /// What the handlers did since the last call.

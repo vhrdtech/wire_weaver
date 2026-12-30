@@ -4,6 +4,7 @@
 
 ### Fixes
 
+- A hub's `disarm` of a lost program leaves the outputs on where a person chose `KeepGoing`, as a missed ping does (SRV-122).
 - The interrupt of a `Schedule` reads every waiting received frame, also after its counts: controllers with room for 3 lose fewer (TR-51).
 - `RedundantCan` keeps the order when frames reach two buses' queues while it looks at them; it dropped one as late (TR-49).
 - `RedundantCan` passes the older frame first when two buses bring different ones: a split message stays in one piece (TR-49).
@@ -74,6 +75,9 @@
 
 ### Features
 
+- `Arms::armed`, `last_end` and `changes`: a firmware shows all armed levels in one property (SRV-122).
+- The link session of an armed program is never given to a new host (SRV-122).
+- `Arming` tells a missed ping, a lost program and a person's stop apart, and reports steps, ages and kept outputs (SRV-122).
 - `can::CanFilters`, from `ww_link`: the filters of a node and its groups (CBUS-24).
 - `CanHold::arm_slot` and `is_slot_started`: hardware starts the frame of a slot on time. By default nothing changes (TR-55).
 - `Arming` is the answer of `arm_slot`: a frame behind another one is armed when that one has ended (TR-55).

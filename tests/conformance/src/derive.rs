@@ -1190,24 +1190,38 @@ pub fn table() -> Vec<Typed> {
         ),
         case("arming.take", arm_take(Some(500), "bench")),
         case("arming.take.default", arm_take(None, "")),
+        case("arming.granted", arm_granted(500, false)),
+        case("arming.granted.keeps_going", arm_granted(2000, true)),
         case("arming.end.closed", ww_arming::End::Closed),
         case("arming.end.leave", ww_arming::End::Leave),
+        case("arming.end.stopped", ww_arming::End::Stopped),
         case("arming.refusal.unknown_id", ww_arming::NotArmed::UnknownId),
         case(
             "arming.refusal.ended",
             ww_arming::NotArmed::Ended(arm_end(ww_arming::Ended::Lost, false, 0)),
+        ),
+        case(
+            "arming.refusal.kept",
+            ww_arming::NotArmed::Ended(ww_arming::EndRecord {
+                kept: true,
+                steps: ww_arming::Steps::Fine,
+                ..arm_end(ww_arming::Ended::TimeOver, true, 0)
+            }),
         ),
         case("arming.state.free", ww_arming::ArmState::Free),
         case(
             "arming.state.armed",
             ww_arming::ArmState::Armed {
                 by: "bench".try_into().unwrap(),
+                time: hold_ms(500),
+                ago: hold_ms(180_000),
             },
         ),
         case(
             "arming.state.ended",
             ww_arming::ArmState::Ended {
                 by: "bench".try_into().unwrap(),
+                ago: hold_ms(1_250),
                 end: arm_end(ww_arming::Ended::GoingDown, true, 2),
             },
         ),
@@ -2306,10 +2320,20 @@ fn arm_take(time: Option<u32>, who: &str) -> ww_arming::TakeOwned {
     }
 }
 
+fn arm_granted(time: u32, keeps_going: bool) -> ww_arming::Granted {
+    ww_arming::Granted {
+        time: hold_ms(time),
+        keeps_going,
+    }
+}
+
+/// An end after steps that took too long.
 fn arm_end(why: ww_arming::Ended, done: bool, failed: u32) -> ww_arming::EndRecord {
     ww_arming::EndRecord {
         why,
         done,
+        kept: false,
+        steps: ww_arming::Steps::Late,
         failed: ww_si::Fixed::new(UNib32(failed)),
     }
 }

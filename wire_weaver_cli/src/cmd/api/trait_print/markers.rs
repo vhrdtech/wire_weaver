@@ -143,9 +143,9 @@ impl<'b> Printer<'b> {
             && dim.exps().iter().all(|e| e.is_zero())
         {
             let own = names::crate_ident(self.bundle.crate_name(self.root)?)?;
-            if names::crate_ident(&base.base.crate_name)? != own {
+            if self.crate_of(&base.base)? != own {
                 bail!(
-                    "its base {}::{} is another crate's",
+                    "its base {}::{} is another crate's, or not in the model",
                     base.base.crate_name,
                     base.base.name
                 );
@@ -329,9 +329,33 @@ impl<'b> Printer<'b> {
         in_model.chain(built_in).collect()
     }
 
+    /// The crate of the marker `id`, as the model names it. An API built at start has the name its registry was given,
+    /// while the ids of its own markers name the firmware's crate, which the model doesn't list.
+    fn crate_of(&self, id: &MarkerIdOwned) -> Result<String> {
+        let krate = names::crate_ident(&id.crate_name)?;
+        let own = names::crate_ident(self.bundle.crate_name(self.root)?)?;
+        let is_listed = krate == own
+            || krate == "exact_units"
+            || self
+                .bundle
+                .ext_crates
+                .iter()
+                .any(|listed| listed.crate_id.replace('-', "_") == krate);
+        if is_listed {
+            return Ok(krate);
+        }
+        let is_defined = self.own_definitions().iter().any(|(_, def)| {
+            let Def::Struct(item) = def else {
+                return false;
+            };
+            item.marker().and_then(marker_id) == Some(id)
+        });
+        Ok(if is_defined { own } else { krate })
+    }
+
     /// The path of the marker `id`: a definition of the model, else one of exact_units in `modules`.
     fn marker_path(&mut self, id: &MarkerIdOwned, modules: &[&str]) -> Result<String> {
-        let krate = names::crate_ident(&id.crate_name)?;
+        let krate = self.crate_of(id)?;
         let bundle = self.bundle;
         for (idx, _) in (0u32..).zip(&bundle.types) {
             let Ok(Def::Struct(def)) = self.definition(idx) else {
@@ -363,6 +387,17 @@ impl<'b> Printer<'b> {
             modules.join("::")
         };
         Ok(names::path(&format!("ww_si::{modules}::{name}")))
+    }
+}
+
+/// Who the marker is, for one that a `unit!`, `quantity!`, `origin!` or a `Reference` declares.
+fn marker_id(marker: &MarkerDefOwned) -> Option<&MarkerIdOwned> {
+    match marker {
+        MarkerDefOwned::Unit(def) | MarkerDefOwned::Base(def) => Some(&def.id),
+        MarkerDefOwned::Quantity(def) => Some(&def.id),
+        MarkerDefOwned::Origin(def) => Some(&def.id),
+        MarkerDefOwned::Reference(def) => Some(&def.id),
+        _ => None,
     }
 }
 

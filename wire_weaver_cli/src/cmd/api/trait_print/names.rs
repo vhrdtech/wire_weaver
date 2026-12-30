@@ -138,13 +138,14 @@ pub(super) fn crate_ident(name: &str) -> Result<String> {
 }
 
 /// `lines` as doc comments, one per line. A line with control characters, a line break among them, is written as
-/// an escaped string, so that a device's text never becomes code.
+/// an escaped string, so that a device's text never becomes code. It starts with the space that a `/// line` has: the
+/// macros take the indent that all lines share off each of them.
 pub(super) fn docs(lines: &[String]) -> String {
     lines
         .iter()
         .map(|line| {
             if line.chars().any(char::is_control) {
-                format!("#[doc = {line:?}]\n")
+                format!("#[doc = {:?}]\n", format!(" {line}"))
             } else if line.is_empty() {
                 "///\n".to_owned()
             } else {
@@ -199,13 +200,20 @@ pub(super) fn expression(text: &str) -> Result<String> {
     Ok(text.trim().to_owned())
 }
 
-/// The type an expression starts with by a name alone: `Voltage` of `Voltage :: bounded (0)`.
-pub(super) fn leading_type(text: &str) -> Option<&str> {
-    let (first, _) = text.split_once("::")?;
+/// The type an expression starts with by a name alone, and what follows its `::`: `Voltage` and ` bounded (0)` of
+/// `Voltage :: bounded (0)`.
+pub(super) fn leading_type(text: &str) -> Option<(&str, &str)> {
+    let (first, rest) = text.split_once("::")?;
     let first = first.trim();
     let is_type =
         first.starts_with(|c: char| c.is_uppercase()) && ident(first).is_ok_and(|i| i == first);
-    is_type.then_some(first)
+    is_type.then_some((first, rest))
+}
+
+/// The path that a type starts with, when it starts with a mark: `ww_si::Fixed` of a `Fixed<Volt, Milli, u16>`.
+pub(super) fn leading_path(ty: &str) -> Option<&str> {
+    let (path, _) = ty.strip_prefix(PATH.0)?.split_once(PATH.1)?;
+    Some(path)
 }
 
 /// What a module defines itself.
@@ -233,12 +241,17 @@ pub(super) fn finish(text: &str, own: &Own) -> Result<(String, String)> {
         }
     }
     let mut names: BTreeMap<&str, String> = BTreeMap::new();
+    let is_own_or_std = |name: &str| {
+        own.taken.contains(name)
+            || own.paths.values().any(|own| own == name)
+            || is_wire_name(name)
+            || STD_NAMES.contains(&name)
+    };
+    // what a renamed type must not be called: the types above, and the ones renamed before it
+    let mut in_use: BTreeSet<String> = by_ident.keys().map(|&ident| ident.to_owned()).collect();
     let mut uses: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for (ident, paths) in by_ident {
-        let is_taken = own.taken.contains(ident)
-            || own.paths.values().any(|name| name == ident)
-            || is_wire_name(ident)
-            || STD_NAMES.contains(&ident);
+        let is_taken = is_own_or_std(ident);
         let first_must = paths.iter().find(|p| must.contains(**p)).copied();
         let short =
             first_must.or_else(|| (paths.len() == 1).then(|| paths.first().copied()).flatten());
@@ -257,7 +270,12 @@ pub(super) fn finish(text: &str, own: &Own) -> Result<(String, String)> {
                         "the API has a type named `{ident}` of its own beside `{path}`, which a trait can't name both"
                     );
                 }
-                let renamed = format!("{ident}Type");
+                let mut renamed = format!("{ident}Type");
+                let mut number = 1u32;
+                while is_own_or_std(&renamed) || !in_use.insert(renamed.clone()) {
+                    number += 1;
+                    renamed = format!("{ident}Type{number}");
+                }
                 uses.entry(module.to_owned())
                     .or_default()
                     .push(format!("{ident} as {renamed}"));
@@ -287,7 +305,8 @@ pub(super) fn finish(text: &str, own: &Own) -> Result<(String, String)> {
     Ok((lines, out))
 }
 
-fn last(path: &str) -> &str {
+/// `Volt` of `ww_si::units::Volt`.
+pub(super) fn last(path: &str) -> &str {
     path.rsplit_once("::").map_or(path, |(_, ident)| ident)
 }
 
@@ -358,10 +377,33 @@ mod tests {
     }
 
     #[test]
+    fn the_lines_of_a_doc_share_their_indent() {
+        assert_eq!(
+            docs(&["plain".into(), "a\tb".into()]),
+            "/// plain\n#[doc = \" a\\tb\"]\n"
+        );
+    }
+
+    #[test]
+    fn index_types_of_one_name_are_numbered() {
+        let own = Own {
+            paths: [("crate::Slot".to_owned(), "Slot".to_owned())].into(),
+            taken: ["SlotType2".to_owned()].into(),
+        };
+        let text = [segment("a::Slot"), segment("b::Slot"), segment("c::Slot")].join(" ");
+        let (uses, text) = finish(&text, &own).unwrap();
+        assert_eq!(
+            uses,
+            "use a::{Slot as SlotType};\nuse b::{Slot as SlotType3};\nuse c::{Slot as SlotType4};\n"
+        );
+        assert_eq!(text, "SlotType SlotType3 SlotType4");
+    }
+
+    #[test]
     fn a_devices_text_never_becomes_code() {
         assert_eq!(
             docs(&["a\nfn evil() {}".into()]),
-            "#[doc = \"a\\nfn evil() {}\"]\n"
+            "#[doc = \" a\\nfn evil() {}\"]\n"
         );
         assert_eq!(docs(&["plain".into(), String::new()]), "/// plain\n///\n");
         for text in [
@@ -390,7 +432,10 @@ mod tests {
         }
         assert_eq!(ident("type").unwrap(), "r#type");
         assert_eq!(ident("r#type").unwrap(), "r#type");
-        assert_eq!(leading_type("Voltage :: bounded (0)"), Some("Voltage"));
+        assert_eq!(
+            leading_type("Voltage :: bounded (0)"),
+            Some(("Voltage", " bounded (0)"))
+        );
         assert_eq!(leading_type("i8::MIN"), None);
     }
 }

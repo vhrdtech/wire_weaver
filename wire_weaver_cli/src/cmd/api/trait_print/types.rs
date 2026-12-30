@@ -714,45 +714,102 @@ impl<'b> Printer<'b> {
                 }
             }
             TypeOwned::Instance { type_idx, args } => self
-                .bounded_zero(type_idx.0, args)?
+                .quantity_zero(ty, type_idx.0, args)?
                 .unwrap_or_else(fallback),
             _ => fallback(),
         })
     }
 
-    /// `Fixed::bounded(5)`, the value nearest to zero of a `Fixed` whose bounds are a `Range`: it has no `Default`.
-    fn bounded_zero(
+    /// `<Fixed<..>>::bounded(5)`: the value nearest to zero of a type of exact_units that has no `Default`, because its
+    /// bounds may leave out zero. `None` for a type that has one. The type is written whole: `bounded` is a function
+    /// of each number type, so `Fixed::bounded` alone names none of them.
+    fn quantity_zero(
         &mut self,
+        ty: &'b TypeOwned,
         type_idx: u32,
         args: &'b [GenericArgOwned],
     ) -> Result<Option<String>> {
         let def = self.definition(type_idx)?;
-        let path = self.def_path(&def)?;
-        let Some(GenericArgOwned::Type(TypeOwned::Instance {
-            type_idx,
-            args: limits,
-        })) = args.last()
-        else {
-            return Ok(None);
-        };
-        let bounds = self.definition(type_idx.0)?;
-        let bounds = self.def_path(&bounds)?;
-        if path != "ww_si::Fixed" || !matches!(bounds.as_str(), "ww_si::Range" | "ww_si::RangeU64")
-        {
+        if self.bundle.crate_name(def.crate_idx())? != "exact_units" {
             return Ok(None);
         }
-        let limit = |arg: &GenericArgOwned| match arg {
-            GenericArgOwned::Const(ValueOwned::Numeric(value)) => value.to_i128(),
-            _ => None,
+        let zero = match (def.ident(), args) {
+            ("Fixed", [_, _, GenericArgOwned::Type(number), bounds]) => {
+                let Some(value) = self.nearest(number, bounds, 0)? else {
+                    return Ok(None);
+                };
+                format!("<{}>::bounded({value})", self.ty(ty, &[])?)
+            }
+            ("IndexFrom1", [_, GenericArgOwned::Type(number), bounds]) => {
+                let value = match self.nearest(number, bounds, 1)? {
+                    Some(value) => value,
+                    None => number_literal(number, 1)?,
+                };
+                format!("<{}>::bounded({value})", self.ty(ty, &[])?)
+            }
+            ("Index", [_, GenericArgOwned::Type(number), bounds]) => {
+                let Some(value) = self.nearest(number, bounds, 0)? else {
+                    return Ok(None);
+                };
+                let GenericArgOwned::Type(bounds) = bounds else {
+                    bail!("the bounds of an index are not a type");
+                };
+                let fixed = names::path("ww_si::Fixed");
+                let (number, bounds) = (self.ty(number, &[])?, self.ty(bounds, &[])?);
+                format!(
+                    "<{}>::at({fixed}::<_, _, {number}, {bounds}>::bounded({value}))",
+                    self.ty(ty, &[])?
+                )
+            }
+            ("Point", [_, GenericArgOwned::Type(coord)]) => {
+                let TypeOwned::Instance { type_idx, args } = coord else {
+                    return Ok(None);
+                };
+                let Some(value) = self.quantity_zero(coord, type_idx.0, args)? else {
+                    return Ok(None);
+                };
+                format!("<{}>::new({value})", self.ty(ty, &[])?)
+            }
+            _ => return Ok(None),
         };
-        let [Some(min), Some(max)] = [
-            limits.first().and_then(limit),
-            limits.get(1).and_then(limit),
-        ] else {
-            return Ok(None);
+        Ok(Some(zero))
+    }
+
+    /// The value of type `number` within `bounds` that is nearest to `wanted`, `None` for bounds without limits.
+    fn nearest(
+        &mut self,
+        number: &TypeOwned,
+        bounds: &'b GenericArgOwned,
+        wanted: i128,
+    ) -> Result<Option<String>> {
+        let (type_idx, args) = match bounds {
+            GenericArgOwned::Type(TypeOwned::OutOfLine { type_idx }) => (type_idx.0, &[][..]),
+            GenericArgOwned::Type(TypeOwned::Instance { type_idx, args }) => {
+                (type_idx.0, args.as_slice())
+            }
+            _ => bail!("its default is unknown, and so is a value within its bounds"),
         };
-        Ok((min <= max)
-            .then(|| format!("{}::bounded({})", names::path(&path), 0i128.clamp(min, max))))
+        let def = self.definition(type_idx)?;
+        let is_exact = self.bundle.crate_name(def.crate_idx())? == "exact_units";
+        let limits: Vec<_> = args.iter().map(limit).collect();
+        match (def.ident(), limits.as_slice()) {
+            ("Unbounded" | "Wrapping" | "Saturating" | "MaybeNan", []) if is_exact => Ok(None),
+            ("Finite", []) if is_exact => Ok(Some("0.0".to_owned())),
+            ("Range" | "RangeU64", [Some(min), Some(max)]) if is_exact && min <= max => {
+                let value = wanted.clamp(*min, *max);
+                if value == 0 && wanted != 0 {
+                    bail!("its default is unknown, and its bounds leave only 0, which it can't be");
+                }
+                number_literal(number, value).map(Some)
+            }
+            ("RangeDec", [Some(min), Some(max), Some(exp)]) if is_exact && min <= max => {
+                float_within(number, [*min, *max, *exp]).map(Some)
+            }
+            _ => bail!(
+                "its default is unknown, and its bounds {} name no value to stand for it",
+                def.qualified()
+            ),
+        }
     }
 
     fn generics(
@@ -853,6 +910,78 @@ pub(super) fn own_name(ident: &str) -> Result<String> {
         bail!("the API has a type named `{ident}`, which a trait takes for the wire format's own");
     }
     names::ident(ident)
+}
+
+/// Whether the type at `path` is an alias of `Fixed` that [Printer::ty] writes.
+pub(super) fn is_fixed_alias(path: &str) -> bool {
+    path.strip_prefix("ww_si::")
+        .is_some_and(|name| FIXED_ALIASES.iter().any(|(_, _, alias, _)| *alias == name))
+}
+
+/// The number of a const argument.
+fn limit(arg: &GenericArgOwned) -> Option<i128> {
+    match arg {
+        GenericArgOwned::Const(ValueOwned::Numeric(value)) => value.to_i128(),
+        _ => None,
+    }
+}
+
+/// `value` as an expression of the integer type `ty`.
+fn number_literal(ty: &TypeOwned, value: i128) -> Result<String> {
+    use NumericBaseType::{
+        I8, I16, I32, I64, Nibble, U8, U16, U32, U64, UB, UNib32, UVlq32, UVlq64,
+    };
+    let TypeOwned::NumericAny(NumericAnyTypeOwned::Base(base)) = ty else {
+        bail!("its default is unknown, and its number has no type of its own");
+    };
+    Ok(match base {
+        U8 | U16 | U32 | U64 | I8 | I16 | I32 | I64 => value.to_string(),
+        UNib32 | UVlq32 | UVlq64 => format!("{}({value})", numeric(base)?),
+        Nibble | UB(_) => format!("{}::new({value}).unwrap()", numeric(base)?),
+        _ => bail!(
+            "its default is unknown, and {} has no value to stand for it",
+            numeric(base)?
+        ),
+    })
+}
+
+/// A float within `min · 10^exp ..= max · 10^exp`: zero, else the middle. An end is no choice, as the float nearest to
+/// it can be just outside.
+fn float_within(ty: &TypeOwned, [min, max, exp]: [i128; 3]) -> Result<String> {
+    if min <= 0 && 0 <= max {
+        return Ok("0.0".to_owned());
+    }
+    // the ends are `i64`s, whose sums and shifts below stay within an `i128`
+    let is_i64 = |end: i128| i64::try_from(end).is_ok();
+    let TypeOwned::NumericAny(NumericAnyTypeOwned::Base(base)) = ty else {
+        bail!("its default is unknown, and its number has no type of its own");
+    };
+    let fraction_bits = match base {
+        NumericBaseType::F32 => f32::MANTISSA_DIGITS - 1,
+        NumericBaseType::F64 => f64::MANTISSA_DIGITS - 1,
+        _ => bail!("its default is unknown, and its decimal bounds are not of a float"),
+    };
+    // half the range is then more than the distance from the middle to the nearest float
+    let is_wide = [min, max, exp].into_iter().all(is_i64)
+        && ((max - min) << (fraction_bits - 1)) >= min.abs().max(max.abs());
+    if is_wide {
+        // in tenths of a step the middle is a whole number
+        let middle = format!("{}e{}", (min + max) * 5, exp - 1);
+        let text = match base {
+            NumericBaseType::F32 => Some(middle.parse::<f32>()?)
+                .filter(|middle| middle.is_normal())
+                .map(|middle| format!("{middle:?}")),
+            _ => Some(middle.parse::<f64>()?)
+                .filter(|middle| middle.is_normal())
+                .map(|middle| format!("{middle:?}")),
+        };
+        if let Some(text) = text {
+            return Ok(text);
+        }
+    }
+    bail!(
+        "its default is unknown, and its bounds {min}e{exp}..={max}e{exp} are too narrow to name a float in them"
+    )
 }
 
 fn numeric(base: &NumericBaseType) -> Result<String> {
@@ -1009,5 +1138,27 @@ fn used_params(ty: &TypeOwned, used: &mut HashSet<u32>) {
             }
         }
         _ => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_float_is_within_its_bounds_or_refused() {
+        let float = |base| TypeOwned::NumericAny(NumericAnyTypeOwned::Base(base));
+        let (single, double) = (float(NumericBaseType::F32), float(NumericBaseType::F64));
+        assert_eq!(float_within(&single, [-5, 25, -1]).unwrap(), "0.0");
+        assert_eq!(float_within(&single, [50, 225, -2]).unwrap(), "1.375");
+        assert_eq!(float_within(&double, [-3, -1, 2]).unwrap(), "-200.0");
+        // the float nearest to 0.1 is above it
+        assert!(float_within(&double, [1, 1, -1]).is_err());
+        // steps of 1 that an f32 can't tell apart there
+        let steps = [1_000_000_000, 1_000_000_001, 0];
+        assert!(float_within(&single, steps).is_err());
+        assert_eq!(float_within(&double, steps).unwrap(), "1000000000.5");
+        assert!(float_within(&single, [1, 2, 99]).is_err());
+        assert!(float_within(&double, [i128::MAX - 1, i128::MAX, 0]).is_err());
     }
 }

@@ -5,12 +5,12 @@ use shrink_wrap::UNib32;
 use wire_weaver_client::ww_self::{
     ApiItemKindOwned, ApiItemOwned, ApiLevelLocationOwned, ApiLevelOwned, ArgumentOwned, Batching,
     ClaimMode, Delivery, Effects, ErrorVariantOwned, GenericArgOwned, MetaOwned, Multiplicity,
-    PropertyAccess, TrackOwned, TypeOwned, errors, mount,
+    PropertyAccess, SafeDeclOwned, TrackOwned, TypeOwned, errors, mount,
 };
 
 use super::{
     names,
-    types::{Printer, device_time, own_name},
+    types::{Def, Printer, device_time, is_fixed_alias, own_name},
 };
 
 /// What the items of a trait take from it.
@@ -58,6 +58,9 @@ impl<'b> Printer<'b> {
         }
         if let Some(meta) = meta {
             attrs.push_str(&meta_attrs(meta)?);
+            if let Some(safe) = &meta.safe {
+                attrs.push_str(&safe_attr(&checked(safe)?));
+            }
             if let Some(decl) = &meta.track {
                 attrs.push_str(&track(decl)?);
             }
@@ -160,7 +163,6 @@ impl<'b> Printer<'b> {
             } => {
                 let errors = self.error_list(errors.as_deref())?;
                 let ty_text = self.ty(ty, &[])?;
-                self.name_aliases(item, &ty_text)?;
                 let batched = match batched {
                     None => "",
                     Some(Batching::SharedClock) => "+batched",
@@ -325,8 +327,7 @@ impl<'b> Printer<'b> {
                 .default()
                 .filter(|default| !is_natural_default(&arg.ty, default))
             {
-                let default = names::expression(default)?;
-                self.name_alias(&default, &ty, false);
+                let default = self.name_type(names::expression(default)?, &ty, false);
                 text.push_str(&format!("#[default = {default}] "));
             }
             if arg.is_flatten() {
@@ -449,6 +450,16 @@ impl<'b> Printer<'b> {
             return Ok(String::new());
         };
         let mut out = meta_attrs(meta)?;
+        if let Some(safe) = &meta.safe {
+            let mut safe = checked(safe)?;
+            if let ApiItemKindOwned::Property { ty, .. } = &item.kind {
+                let ty = self.ty(ty, &[])?;
+                for value in values_mut(&mut safe) {
+                    *value = self.name_type(std::mem::take(value), &ty, true);
+                }
+            }
+            out.push_str(&safe_attr(&safe));
+        }
         let is_own = if needs_effect(item) {
             meta.effects != defaults.effects && !meta.effects.is_empty()
         } else {
@@ -467,53 +478,34 @@ impl<'b> Printer<'b> {
         Ok(out)
     }
 
-    /// Aliases for the types that the values of an item's `#[safe(..)]` start with.
-    fn name_aliases(&mut self, item: &ApiItemOwned, ty: &str) -> Result<()> {
-        let Some(safe) = item.safe() else {
-            return Ok(());
-        };
-        for value in [&safe.lost, &safe.closed, &safe.going_down, &safe.start]
-            .into_iter()
-            .flatten()
-        {
-            let value = names::expression(value)?;
-            self.name_alias(&value, ty, true);
-        }
-        Ok(())
-    }
-
-    /// An alias for the type that `value` of type `ty` starts with, when nothing else has that name: the source of
-    /// the device named one, which its model doesn't tell.
-    fn name_alias(&mut self, value: &str, ty: &str, is_safe: bool) {
-        let Some(name) = names::leading_type(value) else {
-            if value.contains(|c: char| c.is_uppercase())
-                && !matches!(value, "None")
-                && !value.contains('"')
+    /// `value` of type `ty`, with a name for the type it starts with that the printed source has: the path of `ty`
+    /// itself, or an alias of it, as the device's source named one that its model doesn't tell.
+    fn name_type(&mut self, value: String, ty: &str, is_safe: bool) -> String {
+        let Some((name, rest)) = names::leading_type(&value) else {
+            if value.contains(|c: char| c.is_uppercase()) && value != "None" && !value.contains('"')
             {
                 self.note(format!(
                     "`{value}` is a value of the device's source: define the names in it"
                 ));
             }
-            return;
+            return value;
         };
+        if let Some(path) = names::leading_path(ty) {
+            if names::last(path) == name {
+                return format!("{} ::{rest}", names::path(path));
+            }
+            // `Fixed::new(5)` of a `Millis<u16>`, which is a `Fixed`
+            if name == "Fixed" && is_fixed_alias(path) {
+                return format!("{} ::{rest}", names::path("ww_si::Fixed"));
+            }
+        }
         let is_known = names::is_wire_name(name)
             || matches!(name, "Default" | "Some" | "Ok" | "Err")
-            || self
-                .own_definitions()
-                .iter()
-                .any(|(_, def)| def.modules().is_empty() && def.ident() == name)
-            || ty
-                .split('\u{2}')
-                .next()
-                .is_some_and(|path| path.ends_with(&format!("::{name}")));
+            || self.is_root_definition(name);
         if is_known {
-            return;
+            return value;
         }
-        let known = self.aliases.get(name);
-        if known.is_some_and(|known| known == ty) {
-            return;
-        }
-        if ty.contains("'i") || known.is_some() {
+        if ty.contains("'i") {
             let attribute = if is_safe {
                 "#[safe(..)]"
             } else {
@@ -522,13 +514,83 @@ impl<'b> Printer<'b> {
             self.note(format!(
                 "`{value}` of a {attribute} names a type of the device's source: define `{name}`"
             ));
-            return;
+            return value;
         }
-        self.aliases.insert(name.to_owned(), ty.to_owned());
-        self.note(format!(
-            "`{name}` is an alias in the device's source: its definition here is made from its use"
-        ));
+        let alias = self.alias(name, ty);
+        self.note(if alias == name {
+            format!("`{name}` is an alias in the device's source: its definition here is made from its use")
+        } else {
+            format!(
+                "`{name}` stands for several types in the device's source: one of them is `{alias}` here, made from its use"
+            )
+        });
+        format!("{alias} ::{rest}")
     }
+
+    /// The alias of `ty`: `name`, or `name` with a number when the crate's root has something else of that name.
+    fn alias(&mut self, name: &str, ty: &str) -> String {
+        let mut alias = name.to_owned();
+        let mut number = 1u32;
+        loop {
+            match self.aliases.get(&alias) {
+                Some(known) if known == ty => return alias,
+                None if !self.is_root_name(&alias) => {
+                    self.aliases.insert(alias.clone(), ty.to_owned());
+                    return alias;
+                }
+                _ => {}
+            }
+            number += 1;
+            alias = format!("{name}{number}");
+        }
+    }
+
+    /// Whether an own type at the crate's root has this name.
+    fn is_root_definition(&self, name: &str) -> bool {
+        self.own_definitions()
+            .iter()
+            .any(|(_, def)| def.modules().is_empty() && def.ident() == name)
+    }
+
+    /// Whether the crate's root has an own type, a trait or a module of this name.
+    fn is_root_name(&self, name: &str) -> bool {
+        let bundle = self.bundle;
+        let mut traits = bundle.traits.iter().filter_map(|location| match location {
+            ApiLevelLocationOwned::InLine { level, .. } => Some(level),
+            _ => None,
+        });
+        let is_module =
+            |(_, def): &(u32, Def<'_>)| def.modules().first().is_some_and(|m| m == name);
+        self.is_root_definition(name)
+            || bundle.root.trait_name == name
+            || traits.any(|level| level.trait_name == name)
+            || self.own_definitions().iter().any(is_module)
+    }
+}
+
+/// The values of a `#[safe(..)]`.
+fn values_mut(safe: &mut SafeDeclOwned) -> impl Iterator<Item = &mut String> {
+    let SafeDeclOwned {
+        lost,
+        closed,
+        going_down,
+        start,
+    } = safe;
+    [lost, closed, going_down, start].into_iter().flatten()
+}
+
+/// `safe` with each value one Rust expression, or an error.
+fn checked(safe: &SafeDeclOwned) -> Result<SafeDeclOwned> {
+    let mut safe = safe.clone();
+    for value in values_mut(&mut safe) {
+        *value = names::expression(value)?;
+    }
+    Ok(safe)
+}
+
+/// The attribute of a [checked] declaration.
+fn safe_attr(safe: &SafeDeclOwned) -> String {
+    format!("#[safe({safe})]\n")
 }
 
 /// The `keys` of a `mounts!` array, which the macro adds by itself.
@@ -590,7 +652,8 @@ fn track(track: &TrackOwned) -> Result<String> {
     Ok(format!("#[track({})]\n", args.join(", ")))
 }
 
-/// The attributes of a trait or an item but for its effects and its track, which depend on where they are.
+/// The attributes of a trait or an item but for its safe values, its effects and its track, which depend on where they
+/// are.
 fn meta_attrs(meta: &MetaOwned) -> Result<String> {
     let mut out = String::new();
     match meta.claim {
@@ -624,15 +687,6 @@ fn meta_attrs(meta: &MetaOwned) -> Result<String> {
     }
     if let Some(lifecycle) = &meta.lifecycle {
         out.push_str(&format!("#[lifecycle({lifecycle})]\n"));
-    }
-    if let Some(safe) = &meta.safe {
-        for value in [&safe.lost, &safe.closed, &safe.going_down, &safe.start]
-            .into_iter()
-            .flatten()
-        {
-            names::expression(value)?;
-        }
-        out.push_str(&format!("#[safe({safe})]\n"));
     }
     Ok(out)
 }

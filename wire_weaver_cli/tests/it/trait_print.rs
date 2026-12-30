@@ -3,23 +3,25 @@
 //! One test per API root of `tests/*_api` and `examples/*_api`. [LEFT_OUT] names those without one, and
 //! `every_api_crate_has_a_test` fails for a new root in neither.
 //!
-//! Not covered here: whether rustc takes the printed source, whose macros read the same syntax as the walker, and
+//! rustc compiles three printed crates (`printed_crates_compile`). Not covered here: whether it takes the others, and
 //! what the model leaves out (the value of a field's `#[default]`, derives, `#[cfg]`s, a trait's module).
 
 use std::{
     fmt::Debug,
     fs,
     path::{Path, PathBuf},
+    process::Command,
 };
 
 use shrink_wrap::DeserializeShrinkWrapOwned;
 use toml_edit::{Array, DocumentMut, InlineTable, Item, Value};
-use wire_weaver_cli::cmd::api::trait_print::{self, PrintedCrate};
+use wire_weaver_cli::cmd::api::trait_print::{self, Dependency, PrintedCrate};
 use wire_weaver_client::ww_self::{
     ApiBundleOwned, ApiItemKindOwned, ApiLevelLocationOwned, ApiLevelOwned, TypeLocationOwned,
     order::canonical_order,
 };
 use ww_registry::{Cell, Celsius, Registry, Storage, choice};
+use ww_si::{Fixed, Range, prefix::One};
 use ww_snapshots::cargo::CargoSources;
 
 /// API roots without a test, and why.
@@ -222,6 +224,30 @@ fn walk(test: &str, printed: &PrintedCrate, source: Option<&Path>, root: &str) -
     bundle.unwrap_or_else(|e| panic!("walking the printed crate: {e:#}\n{}", printed.lib_rs))
 }
 
+/// An API crate `name` with the source `lib_rs`, which is this test's own.
+fn fixture(name: &str, lib_rs: &str) -> PrintedCrate {
+    let dependency = |name: &str, features: &[&'static str]| Dependency {
+        name: name.to_owned(),
+        version: None,
+        git: Some("https://github.com/vhrdtech"),
+        features: features.to_vec(),
+    };
+    PrintedCrate {
+        name: name.to_owned(),
+        manifest: format!(
+            "[package]\nname = {name:?}\nversion = \"0.1.0\"\nedition = \"2024\"\npublish = false\n\n\
+             [package.metadata.wire_weaver]\nwire = \"w0.1\"\n\n\
+             [features]\ndefault = [\"std\"]\nstd = [\"ww_api/std\", \"ww_si/std\"]\n\n[dependencies]\n"
+        ),
+        lib_rs: lib_rs.to_owned(),
+        dependencies: vec![
+            dependency("ww_api", &[]),
+            dependency("ww_si", &["quantities"]),
+        ],
+        notes: vec![],
+    }
+}
+
 /// The features of the dependency `name` in `manifest`, `None` when it doesn't list the dependency.
 fn listed_features(manifest: &DocumentMut, name: &str) -> Option<Array> {
     let line = manifest.get("dependencies")?.get(name)?;
@@ -391,10 +417,8 @@ choice! {
     pub enum Mode { Off, Heat, Hold }
 }
 
-/// The API of a prototype that no source declares: `ww_registry` wrote its model at start. The book shows it and the
-/// crate printed from it (`docs/advanced/prototype_to_project.md`).
-#[test]
-fn book_output_registry_as_a_crate() {
+/// The API of a prototype that no source declares: `ww_registry` wrote its model at start.
+fn oven() -> ApiBundleOwned {
     static SETPOINT: Cell<Celsius> = Cell::new(20.0);
     static LED: Cell<bool> = Cell::new(false);
     static MODE: Cell<Mode> = Cell::new(Mode::Off);
@@ -416,9 +440,13 @@ fn book_output_registry_as_a_crate() {
     // --8<-- [end:prototype]
     let app = app.freeze();
     assert_eq!(app.error(), None);
+    ApiBundleOwned::from_ww_bytes_owned(app.introspection()).expect("the model decodes")
+}
 
-    let bundle =
-        ApiBundleOwned::from_ww_bytes_owned(app.introspection()).expect("the model decodes");
+/// The book shows the prototype and the crate printed from it (`docs/advanced/prototype_to_project.md`).
+#[test]
+fn book_output_registry_as_a_crate() {
+    let bundle = oven();
     let printed = trait_print::print(&bundle).unwrap_or_else(|e| panic!("printing: {e:#}"));
     assert_eq!(printed.name, "oven");
     assert!(
@@ -456,11 +484,220 @@ fn book_output_registry_as_a_crate() {
     assert_same_text(&own_types(&expected), &own_types(&again), &printed);
 }
 
+ww_si::unit! {
+    /// A widget on the shelf.
+    pub struct Widget = "widget", base;
+    /// Twelve widgets.
+    pub struct Box12 = "box", base(Widget), Exact(12 / 1);
+}
+
+/// The model that `ww_registry` writes for a prototype with units of its own.
+fn shelf() -> ApiBundleOwned {
+    static STOCK: Cell<Fixed<Widget, One, u16, Range<5, 90>>> = Cell::new(5);
+    static BOXES: Cell<Fixed<Box12, One, u8>> = Cell::new(0);
+
+    let storage: &'static mut Storage<8, 4096> = Box::leak(Box::new(Storage::new()));
+    let mut app = Registry::new(storage, "shelf");
+    app.property("stock", &STOCK);
+    app.property("boxes", &BOXES);
+    let app = app.freeze();
+    assert_eq!(app.error(), None);
+    ApiBundleOwned::from_ww_bytes_owned(app.introspection()).expect("the model decodes")
+}
+
+/// The ids of a prototype's own units name the firmware's crate, here this test's, and the model lists only the
+/// registry's name: the units are still the printed crate's own.
+#[test]
+fn a_prototypes_own_units_are_printed() {
+    let bundle = shelf();
+    let printed = trait_print::print(&bundle).unwrap_or_else(|e| panic!("printing: {e:#}"));
+    for line in [
+        "pub struct Widget = \"widget\", base;",
+        "pub struct Box12 = \"box\", base(Widget), ",
+    ] {
+        assert!(printed.lib_rs.contains(line), "{}", printed.lib_rs);
+    }
+    let mut again = walk("shelf", &printed, None, &bundle.root.trait_name);
+    let mut expected = bundle;
+    for bundle in [&mut expected, &mut again] {
+        canonical_order(bundle);
+        without_meta(&mut bundle.root);
+    }
+    assert_same_text(&expected.root, &again.root, &printed);
+}
+
+/// An API with a unit of its own, defaults and bounds that leave out zero.
+const SHOP: &str = r#"//! A shop
+#![cfg_attr(not(feature = "std"), no_std)]
+
+use ww_api::prelude::*;
+use ww_si::origins::Celsius;
+use ww_si::prefix::{Milli, One};
+use ww_si::units::{Item, Kelvin, Ratio, Volt};
+use ww_si::{Fixed, Index, IndexFrom1, Millis, Point, Range, RangeDec};
+
+ww_si::unit! {
+    /// A widget on the shelf.
+    pub struct Widget = "widget", base;
+}
+
+/// A shop.
+#[ww_api_root]
+#[effect(edit)]
+pub trait Shop {
+    /// On the shelf.
+    property!(rw stock: Fixed<Widget, One, u32, Range<0, 100>>);
+    property!(rw limits: Limits);
+    fn wait(#[default = Fixed::new(5)] timeout: Millis<u16>);
+    fn raise(#[default = Level::new(7)] level: Fixed<Volt, Milli, u16>);
+    fn pause(#[default = Pause::new(9)] pause: Millis<u32>);
+}
+
+#[derive_shrink_wrap(borrowed, owned(feature = "std"))]
+pub struct Limits {
+    pub count: u8,
+    #[default = <Fixed<Volt, Milli, u16, Range<5, 90>>>::bounded(6)]
+    pub supply: Fixed<Volt, Milli, u16, Range<5, 90>>,
+    #[default = <Fixed<Ratio, One, f32, RangeDec<50, 225, -2>>>::bounded(1.0)]
+    pub gain: Fixed<Ratio, One, f32, RangeDec<50, 225, -2>>,
+    #[default = Point::new(<Fixed<Kelvin, One, f64, RangeDec<10, 40, 0>>>::bounded(20.0))]
+    pub ambient: Point<Celsius, Fixed<Kelvin, One, f64, RangeDec<10, 40, 0>>>,
+    #[default = <IndexFrom1<Item, u8>>::bounded(3)]
+    pub channel: IndexFrom1<Item, u8>,
+    #[default = <IndexFrom1<Item, u8, Range<2, 4>>>::bounded(3)]
+    pub motor: IndexFrom1<Item, u8, Range<2, 4>>,
+    #[default = Index::at(<Fixed<Item, One, u8, Range<3, 7>>>::bounded(3))]
+    pub slot: Index<Item, u8, Range<3, 7>>,
+    #[default = Fixed::new(1)]
+    pub spare: Fixed<Item, One, u8>,
+}
+"#;
+
+/// A device doesn't say the value of a field's default. A type whose bounds may leave out zero has no `Default`, so
+/// its printed value is one within the bounds.
+#[test]
+fn a_bounded_fields_default_is_within_its_bounds() {
+    let bundle = walk("limits_source", &fixture("shop", SHOP), None, "Shop");
+    let printed = trait_print::print(&bundle).unwrap_or_else(|e| panic!("printing: {e:#}"));
+    let source: String = printed.lib_rs.split_whitespace().collect();
+    for default in [
+        "<Fixed<Volt,Milli,u16,Range<5,90>>>::bounded(5)",
+        "<Fixed<Ratio,One,f32,RangeDec<50,225,-2>>>::bounded(1.375)",
+        "<Point<Celsius,Fixed<Kelvin,One,f64,RangeDec<10,40,0>>>>::new(\
+         <Fixed<Kelvin,One,f64,RangeDec<10,40,0>>>::bounded(25.0))",
+        "<IndexFrom1<Item,u8>>::bounded(1)",
+        "<IndexFrom1<Item,u8,Range<2,4>>>::bounded(2)",
+        "<Index<Item,u8,Range<3,7>>>::at(Fixed::<_,_,u8,Range<3,7>>::bounded(3))",
+        "Default::default()",
+    ] {
+        let attribute = format!("#[default={default}]");
+        assert!(source.contains(&attribute), "{default}: {}", printed.lib_rs);
+    }
+    let again = walk("limits", &printed, None, "Shop");
+    assert_same(bundle, again, &printed);
+}
+
+/// The values of two types can start with one name, `Fixed` among them: each is printed with a name of its own.
+#[test]
+fn defaults_of_several_types_have_several_names() {
+    let mut bundle = walk("names_source", &fixture("shop", SHOP), None, "Shop");
+    // two modules of a device's source can have an alias of one name
+    let pause = bundle.root.items.iter_mut().find(|i| i.ident == "pause");
+    let ApiItemKindOwned::Method { args, .. } = &mut pause.expect("the method pause").kind else {
+        panic!("pause is a method");
+    };
+    args[0].default = Some("Level :: new (9)".to_owned());
+
+    let printed = trait_print::print(&bundle).unwrap_or_else(|e| panic!("printing: {e:#}"));
+    let source: String = printed.lib_rs.split_whitespace().collect();
+    for text in [
+        "fnwait(#[default=Fixed::new(5)]timeout:Millis<u16>);",
+        "fnraise(#[default=Level::new(7)]level:Fixed<Volt,Milli,u16>);",
+        "fnpause(#[default=Level2::new(9)]pause:Millis<u32>);",
+        "pubtypeLevel=Fixed<Volt,Milli,u16>;",
+        "pubtypeLevel2=Millis<u32>;",
+    ] {
+        assert!(source.contains(text), "{text}: {}", printed.lib_rs);
+    }
+    assert!(!source.contains("pubtypeFixed"), "{}", printed.lib_rs);
+}
+
 fn without_meta(level: &mut ApiLevelOwned) {
     level.meta = None;
     for item in &mut level.items {
         item.meta = None;
     }
+}
+
+/// The printed manifest with the crates of this repository by path. Those of other repositories stay as printed: the
+/// copied `Cargo.lock` pins them to the commits this repository uses.
+fn checkable_manifest(printed: &PrintedCrate) -> String {
+    let text = fs::read_to_string(repository().join("Cargo.toml")).unwrap();
+    let workspace: DocumentMut = text.parse().unwrap();
+    let mut manifest: DocumentMut = printed.manifest.parse().unwrap();
+    for dependency in &printed.dependencies {
+        let name = dependency.name.as_str();
+        let known = &workspace["workspace"]["dependencies"][name];
+        let Some(path) = known.get("path").and_then(Item::as_str) else {
+            continue;
+        };
+        let path = repository().join(path);
+        let line = manifest["dependencies"][name]
+            .as_inline_table_mut()
+            .expect("a printed dependency is an inline table");
+        line.remove("git");
+        line.insert("path", path.to_str().expect("a UTF-8 path").into());
+    }
+    manifest.to_string()
+}
+
+/// rustc takes the printed crates, macros expanded: the oven, a prototype with units of its own, and an API with a
+/// unit, defaults and bounds.
+///
+/// Cargo builds `ww_api` and its macros again in a target directory of its own, longer than nextest's hang limit on a
+/// clean checkout, so `just test-printed-crates` runs this one.
+#[test]
+#[ignore = "run by `just test-printed-crates`"]
+fn printed_crates_compile() {
+    let shop = walk("check_source", &fixture("shop", SHOP), None, "Shop");
+    let bundles = [oven(), shelf(), shop];
+    // the same directory each time: only the first run builds the dependencies
+    let dir = repository().join("target/ww_trait_print/check");
+    let mut members = Array::new();
+    for bundle in &bundles {
+        let printed = trait_print::print(bundle).unwrap_or_else(|e| panic!("printing: {e:#}"));
+        let member = dir.join(&printed.name);
+        fs::create_dir_all(member.join("src")).unwrap();
+        fs::write(member.join("Cargo.toml"), checkable_manifest(&printed)).unwrap();
+        fs::write(member.join("src/lib.rs"), &printed.lib_rs).unwrap();
+        members.push(printed.name);
+    }
+    let workspace = format!("[workspace]\nresolver = \"3\"\nmembers = {members}\n");
+    fs::write(dir.join("Cargo.toml"), workspace).unwrap();
+    fs::copy(repository().join("Cargo.lock"), dir.join("Cargo.lock")).unwrap();
+
+    let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
+    let mut command = Command::new(cargo);
+    // what the cargo that runs this test says about this crate
+    for (key, _) in std::env::vars_os() {
+        let key = key.to_string_lossy();
+        if (key.starts_with("CARGO_") && key != "CARGO_HOME") || key.starts_with("RUSTFLAGS") {
+            command.env_remove(key.as_ref());
+        }
+    }
+    let output = command
+        .args(["check", "--workspace", "--offline", "--target-dir"])
+        .arg(dir.join("target"))
+        .env("CARGO_BUILD_BUILD_DIR", dir.join("target"))
+        .current_dir(&dir)
+        .output()
+        .expect("running cargo check");
+    assert!(
+        output.status.success(),
+        "cargo check of the printed crates in {}:\n{}",
+        dir.display(),
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 /// The definitions of the API's own crate. Those of exact_units come from its source for the printed crate, and from

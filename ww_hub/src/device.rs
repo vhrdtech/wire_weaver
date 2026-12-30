@@ -1623,7 +1623,8 @@ impl State {
                     Purpose::Plain | Purpose::Shared => {}
                     Purpose::Hold(asked) => {
                         let here = self.tunnels.contains_key(&pending.tunnel);
-                        self.holds.locked().unanswered(asked, here);
+                        let more = self.holds.locked().unanswered(asked, here);
+                        self.ask_more(more);
                     }
                     Purpose::StreamOpen(path) => self.opened(pending.tunnel, path, None),
                     Purpose::Introspect => self.introspected(None),
@@ -1700,6 +1701,11 @@ impl State {
             // decoded by the time a program leaves, which can't wait for it
             drop(self.api());
         }
+        self.ask_more(more);
+    }
+
+    /// Asks the device what the hub itself wants to know or to end, see [Holds::answered].
+    fn ask_more(&mut self, more: Option<(Vec<u8>, Asked)>) {
         if let Some((request, asked)) = more {
             let rest = envelope::split_seq(&request).map(|(_, rest)| rest.to_vec());
             let rest = rest.unwrap_or_default();

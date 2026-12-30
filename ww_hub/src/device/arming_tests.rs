@@ -16,7 +16,7 @@ use super::bounds_tests::{Bench, IDS, two_clients};
 use super::*;
 use crate::arming::tests::{
     ID, ID_BYTES, ID_TEXT, MOTOR, MOUNT, all_calls, api, arm, at_time, disarm, disarmed, granted,
-    kept, not_armed, ping, request, told, write_to,
+    kept, not_armed, ping, refused, request, told, write_to,
 };
 use crate::claims::{Instance, NewClaim, Owner, Principal, Resource};
 
@@ -228,6 +228,31 @@ fn a_program_that_disarmed_leaves_without_a_word() {
         assert!(!direct_tags(1).contains(&tag), "it goes out all the same");
         state.leave(1).unwrap();
         assert!(state.out.is_empty());
+    }
+}
+
+/// The device keeps the level armed, or says nothing, and its program is gone: the hub tells the loss.
+#[test]
+fn a_disarm_that_failed_behind_its_program_is_followed_by_the_loss() {
+    for is_answered in [false, true] {
+        let (mut state, _queues) = one_armed();
+        state.request(1, disarm(2, End::Leave)).unwrap();
+        let tag = answered_tag(&sent(&mut state)[0]);
+        state.leave(1).unwrap();
+        assert!(state.out.is_empty(), "the device decides");
+        if is_answered {
+            reply(&mut state, tag, refused());
+        } else {
+            let error = wire_weaver_client::Error::Timeout;
+            let failed = Forwarded::Failed { tag, error };
+            state.on_forwarded(failed).unwrap();
+        }
+        let out = sent(&mut state);
+        assert_eq!(out.len(), 1);
+        let end = disarmed(forwarded(&out[0]).0);
+        assert!(end == (MOTOR.to_vec(), ID, End::Lost));
+        reply(&mut state, answered_tag(&out[0]), kept(1));
+        assert!(state.out.is_empty(), "told once");
     }
 }
 

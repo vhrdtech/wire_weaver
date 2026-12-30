@@ -7,7 +7,7 @@
 //! the last sign of life itself.
 //!
 //! Every answer is an [EventKind::Value](crate::EventKind::Value) holding the type its [HoldOp] names, or an error
-//! at one of the `HOLD_*` sites of [err_seq].
+//! at one of the `HOLD_*` sites of [err_seq](crate::err_seq).
 
 #[cfg(feature = "lifecycle")]
 use wire_weaver::Priority;

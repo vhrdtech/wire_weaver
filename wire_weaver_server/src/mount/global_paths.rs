@@ -553,7 +553,10 @@ pub(super) mod tests {
             let absolute = PathKindOwned::Absolute {
                 path: resource_path([0, 1, 3]).to_vec(),
             };
-            assert_eq!(bytes, request(absolute, expected));
+            let mut expected = request(absolute, expected);
+            // the rewritten request has its seq in the shortest form
+            let expected = Request::set_seq(&mut expected, 9).expect("room for the seq");
+            assert_eq!(bytes, expected);
             assert!(!traits.is_for_other_api(bytes));
         }
     }

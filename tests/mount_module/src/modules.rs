@@ -348,6 +348,7 @@ pub enum Loaded {
     Tv(Box<Linked<TvModule>>),
     Broken(Broken),
     Model(Box<ModelModule<SettingsTable>>),
+    Registry(Box<ww_registry::FrozenModule>),
 }
 
 impl Module for Loaded {
@@ -357,6 +358,7 @@ impl Module for Loaded {
             Loaded::Tv(m) => m.model(),
             Loaded::Broken(m) => m.model(),
             Loaded::Model(m) => m.model(),
+            Loaded::Registry(m) => Module::model(&**m),
         }
     }
 
@@ -371,6 +373,7 @@ impl Module for Loaded {
             Loaded::Tv(m) => m.process(request, events, reply),
             Loaded::Broken(m) => m.process(request, events, reply),
             Loaded::Model(m) => m.process(request, events, reply),
+            Loaded::Registry(m) => m.process(request, events, reply),
         }
     }
 
@@ -380,6 +383,7 @@ impl Module for Loaded {
             Loaded::Tv(m) => m.poll(events),
             Loaded::Broken(m) => m.poll(events),
             Loaded::Model(m) => m.poll(events),
+            Loaded::Registry(m) => m.poll(events),
         }
     }
 }

@@ -180,6 +180,7 @@ motor_demo = { layer = "runtime" }
 motor_demo_api = { layer = "runtime", no_std = true }
 mount_model_api = { layer = "runtime", no_std = true }
 mount_module = { layer = "runtime" }
+run_time_registry = { layer = "runtime" }
 mounts = { layer = "runtime" }
 mounts_api = { layer = "runtime", no_std = true }
 multi_req = { layer = "runtime" }
@@ -319,6 +320,7 @@ ww_framer = { layer = "runtime", no_std = true, unsafe = true }
 ww_hub = { layer = "runtime" }
 ww_json = { layer = "runtime" }
 ww_quantity = { layer = "runtime" }
+ww_registry = { layer = "runtime", no_std = true, unsafe = true }
 ww_hub_api = { layer = "runtime", no_std = true }
 ww_link = { layer = "runtime", no_std = true }
 ww_local_socket = { layer = "runtime", unsafe = true }

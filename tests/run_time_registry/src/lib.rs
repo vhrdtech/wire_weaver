@@ -1,0 +1,6 @@
+//! Tests of `ww_registry`, one file per feature.
+
+#[cfg(test)]
+mod device;
+#[cfg(test)]
+mod properties;

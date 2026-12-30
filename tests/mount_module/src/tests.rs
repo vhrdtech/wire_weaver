@@ -20,6 +20,7 @@ use crate::modules::{Broken, HubControl, HubModule, Loaded, TvModule, hub_impl, 
 use crate::tv::{Control, start};
 
 mod model;
+mod registry;
 
 mod clients {
     use wire_weaver_client::{ClientConfig, Commander, WwClient};

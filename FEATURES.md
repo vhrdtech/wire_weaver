@@ -628,6 +628,25 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   server's answers, the slot's presence carries the model's hash, and the model with docs goes out in chunks over the
   slot's polls. Pointers: [Docs](docs/advanced/model_module.md), `tests/mount_module` `tests::model`, `ww_device`
   `mount::model::tests`.
+- 🚧 **SRV-123 API built at start, without a macro** — `ww_registry`: a firmware registers `static` cells as properties
+  and functions as methods with a few calls, `no_std` and without a heap, and serves the result as the whole device or
+  in a mount slot (SRV-81). Clients see units, ranges, enums and docs as of any API. After a mistake the device serves
+  the property `setup_error`, which names the item in words.
+  Missing: its costs measured on a Cortex-M0+, a page in the book.
+  Pointers: `ww_registry`, `ww_self::writer`, `ww_device::mount::flat`, `tests/run_time_registry`,
+  `tests/mount_module` `tests::registry`.
+- 📋 **SRV-124 Streams and observed properties of a registry** — numbers pushed into a `ww_registry::stream::Stream` reach
+  clients in batches at a set rate, and a changed cell reaches observing clients without code in the firmware. Done: a
+  test streams and observes a registry as a whole device and through a slot, a full queue drops items and counts them,
+  unloading the module closes both, and the costs on a Cortex-M0+ are known.
+- 📋 **SRV-125 Prototype layer over the registry** — `ww_sketch`: cells, methods and plots beside a blocking loop, the
+  server started in one call. RTT first, then USB on RP2040 and RP2350. Done: a sketch runs on a board, its loop blocks
+  in `delay_ms` and the link stays up.
+- 📋 **SRV-126 C interface of the registry** — a static library with a header, no heap: properties on C variables, methods
+  as C callbacks, bytes in and out. Done: a C program built in the tests is used by a client from end to end, and every
+  misuse gives an error code.
+- 📋 **SRV-127 Arduino library** — `WireWeaver.h`, a thin C++ layer over SRV-126 with a static library for each chip
+  family. Done: a sketch builds in the Arduino IDE for an RP2040 and a client uses it.
 - ✅ **SRV-83 Two borrowed observable slot presences** — An async `no_alloc` server whose observed getters return values
   borrowed from the server (two slots' `MountPresence<'_>`) compiles, as each getter is read where its value is used. It
   costs 0.4 KiB of flash for 4 observed properties on a Cortex-M0+ at `fw-z`. Pointers:

@@ -166,9 +166,9 @@ fn a_reload_further_in_counts_too() {
     assert_ne!(load(outer.presence()), before);
 }
 
-/// The first module counts two loads of its own, the next one a single one: the sums must differ all the same.
+/// Whatever the modules count themselves, each load of the cell gets a count of its own, and a stream tells the same.
 #[test]
-fn a_module_with_a_lower_count_is_another_load() {
+fn no_two_loads_have_the_same_count() {
     let nested = |loads: u8| {
         let inner = Arc::new(MountCell::new());
         for _ in 0..loads {
@@ -177,10 +177,45 @@ fn a_module_with_a_lower_count_is_another_load() {
         inner
     };
     let cell = MountCell::new();
-    cell.mount(nested(2));
-    let before = load(cell.presence());
-    cell.mount(nested(1));
-    assert_ne!(load(cell.presence()), before);
+    let mut changes = cell.presence_changes();
+    assert!(now(&mut changes).is_some(), "absent");
+    let mut told = |cell: &MountCell| {
+        let count = load(cell.presence()).expect("a cell counts");
+        let Some(Some(Ok(change))) = now(&mut changes) else {
+            panic!("a load is told");
+        };
+        assert_eq!(load(change), Some(count));
+        assert!(now(&mut changes).is_none(), "once");
+        count.0
+    };
+    let mut loads = Vec::new();
+    // the counts in the modules go down from one to the next, and up while one is there
+    for first in [3, 1, 2, 1] {
+        let inner = nested(first);
+        cell.mount(inner.clone());
+        loads.push(told(&cell));
+        for _ in 0..2 {
+            inner.mount(Module::new(1));
+            loads.push(told(&cell));
+        }
+    }
+    assert_eq!(loads, Vec::from_iter(1..=12));
+}
+
+/// A module that counts nothing, as a connection to a device, has another API: that is another load too.
+#[test]
+fn another_api_in_the_same_backend_is_another_load() {
+    let backend = Arc::new(Arrives {
+        before: Some(Module::new(1)),
+        module: Module::new(2),
+        is_there: Mutex::new(false),
+    });
+    let cell = MountCell::new();
+    cell.mount(backend.clone());
+    assert_eq!(load(cell.presence()), Some(LoadCount(1)));
+    assert_eq!(load(cell.presence()), Some(LoadCount(1)), "the same load");
+    backend.api();
+    assert_eq!(load(cell.presence()), Some(LoadCount(2)));
 }
 
 /// Its presence tells clients to name nothing, so it takes what they send.
@@ -261,6 +296,66 @@ fn an_observation_ends_when_its_module_is_replaced() {
         Some(Some(Ok(Observed::Ended(ObserveEnd::LevelGone))))
     ));
     assert!(matches!(now(&mut observation.updates), Some(None)), "ended");
+}
+
+/// What came and went while nobody read a stream isn't kept alive by it: it tells the newest load, once.
+#[test]
+fn unread_streams_keep_no_module_that_left() {
+    let cell = Arc::new(MountCell::new());
+    let mut changes = cell.presence_changes();
+    let first = Endless::new(1);
+    cell.mount(first.clone());
+    let mut unread_from_first = cell.presence_changes();
+    let mut items = open(&SlotView::new(cell.clone()).for_tag(tag(1)));
+    let modules = [2, 3, 4].map(Module::new);
+    for module in &modules {
+        cell.mount(module.clone());
+    }
+    assert_eq!(Arc::strong_count(&first), 1, "only the test has it");
+    for left in &modules[..2] {
+        assert_eq!(Arc::strong_count(left), 1, "only the test has it");
+    }
+    for changes in [&mut changes, &mut unread_from_first] {
+        let Some(Some(Ok(told))) = now(changes) else {
+            panic!("the newest load is told");
+        };
+        assert_eq!(load(told), Some(LoadCount(4)));
+        assert!(now(changes).is_none(), "once");
+    }
+    let last = now(&mut items).flatten().expect("it tells why it ends");
+    assert_eq!(refused(last), MountChanged::new(Some(tag(1)), Some(tag(4))));
+
+    drop(cell);
+    assert!(matches!(now(&mut changes), Some(None)), "the cell is gone");
+}
+
+/// Who waits for a change is woken by it, and by the end of the cell.
+#[test]
+fn a_change_wakes_who_waits_for_it() {
+    #[derive(Default)]
+    struct Woken(Mutex<usize>);
+    impl std::task::Wake for Woken {
+        fn wake(self: Arc<Self>) {
+            *self.0.lock().expect("not poisoned") += 1;
+        }
+    }
+    let woken = Arc::new(Woken::default());
+    let waker = core::task::Waker::from(woken.clone());
+    let cell = MountCell::new();
+    let mut changes = cell.presence_changes();
+    let mut poll = || {
+        let mut cx = Context::from_waker(&waker);
+        changes.as_mut().poll_next(&mut cx).map(drop)
+    };
+    assert_eq!(poll(), Poll::Ready(()), "absent");
+    assert_eq!(poll(), Poll::Pending);
+    cell.mount(Module::new(1));
+    assert_eq!(*woken.0.lock().expect("not poisoned"), 1);
+    assert_eq!(poll(), Poll::Ready(()), "the load");
+    assert_eq!(poll(), Poll::Pending);
+    drop(cell);
+    assert_eq!(*woken.0.lock().expect("not poisoned"), 2);
+    assert_eq!(poll(), Poll::Ready(()), "the end");
 }
 
 /// A stream goes on when the program drops the cell and keeps the stream.

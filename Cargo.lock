@@ -6592,7 +6592,6 @@ dependencies = [
  "defmt 1.1.1",
  "embassy-sync",
  "exact_units",
- "futures-channel",
  "futures-core",
  "futures-lite",
  "im_promise",

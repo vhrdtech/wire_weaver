@@ -11,13 +11,15 @@ use std::task::{Context, Poll, Waker};
 use std::time::Duration;
 
 use tokio::sync::{mpsc, oneshot, watch};
-use wire_weaver::WireWeaverAsyncApiBackend;
+use wire_weaver::by_path::{ByPath, PathAnswer, PathOp};
 use wire_weaver::shrink_wrap::tail_bytes::TailBytes;
 use wire_weaver::shrink_wrap::{
     DeserializeShrinkWrapOwned, Error as ShrinkWrapError, RefVec, SerializeShrinkWrap,
     SerializeShrinkWrapOwned, UNib32, UVlq32,
 };
+use wire_weaver::slot::MountChanged;
 use wire_weaver::ww_api::mount::{LoadCount, MountPresence, MountPresenceOwned};
+use wire_weaver::{CallContext, WireWeaverAsyncApiBackend};
 use ww_client_server::extended::ExtendedKindOwned;
 use ww_client_server::mount::ApiTag;
 use ww_client_server::observe::{Budget, ObserveGranted, ObserveRefused};
@@ -40,6 +42,7 @@ use super::device_e2e_tests::{
     DevSink, DevSource, HostRx, HostTx, PACKET, Packet, PipeTransport, RxFramer, TokioClock,
     TxFramer, WIRE,
 };
+use crate::client::inner_views::InnerViews;
 use crate::client::introspect::ApiOf;
 use crate::client::prepared_connection::learn_mounted;
 use crate::config::IntrospectBundle;
@@ -540,6 +543,15 @@ impl Bench {
         self.cmd.mount_slot(PathKind::absolute(&slot))?.view().await
     }
 
+    /// The client knows the device's own API from now on.
+    fn know_front(&self) {
+        let front = Module::with_slots("front", FRONT);
+        let sent = ApiBundleOwned::from_ww_bytes_owned(&front.introspection).unwrap();
+        let whose = ApiOf::Device { client: None };
+        let api = IntrospectBundle::from_sent(sent, front.hash, 0, crate::test_resolver(), whose);
+        self.cmd.set_device_introspect(api.unwrap());
+    }
+
     /// Another module, of the same API or another one, without a word to observers.
     fn load(&self, module: Module) {
         let mut slot = self.slot.locked();
@@ -826,16 +838,40 @@ async fn a_slot_asked_without_a_view_is_named() {
         "{unknown:?}"
     );
 
-    let front = Module::with_slots("front", FRONT);
-    let sent = ApiBundleOwned::from_ww_bytes_owned(&front.introspection).unwrap();
-    let whose = ApiOf::Device { client: None };
-    let api = IntrospectBundle::from_sent(sent, front.hash, 0, crate::test_resolver(), whose);
-    b.cmd.set_device_introspect(api.unwrap());
+    b.know_front();
     assert_eq!(needs_view(call_at(&b.cmd, &into_slot, 2).await), [SLOT]);
 
     // a slot that doesn't count its loads takes it, as ever
     b.slot.locked().load = None;
     assert_eq!(call_at(&b.cmd, &into_slot, 3).await.unwrap(), 3);
+}
+
+/// Requests by path share the kept view of a slot. One for an API that isn't there leaves it to the others; one for an
+/// API that the kept view hasn't learned yet puts a new view in its place.
+#[tokio::test]
+async fn a_request_for_an_absent_api_leaves_the_kept_view() {
+    let (lamp, disk) = (Module::lamp(), Module::disk());
+    let b = bench(lamp.clone(), Some(1), crate::DEFAULT_MAX_SEQ).await;
+    b.know_front();
+    let ask = async |module: &Module, arg: u8| {
+        let op = PathOp::Call(vec![arg]).in_mount(module.tag());
+        let cx = CallContext::default();
+        b.cmd.request(&cx, &[SLOT, API, FIRST], op).await
+    };
+    let kept = async || InnerViews::view(&b.cmd, &[SLOT]).await.unwrap().status();
+    let answer = ask(&lamp, 1).await.unwrap();
+    assert!(matches!(answer, PathAnswer::Bytes(bytes) if bytes == [1]));
+    let first = kept().await;
+
+    let refused = ask(&disk, 2).await.unwrap_err();
+    let changed = MountChanged::new(Some(disk.tag()), Some(lamp.tag()));
+    assert_eq!(MountChanged::of(&refused), Some(&changed));
+    assert!(first.same_channel(&kept().await), "the same view");
+
+    b.load(disk.clone());
+    let answer = ask(&disk, 3).await.unwrap();
+    assert!(matches!(answer, PathAnswer::Bytes(bytes) if bytes == [3]));
+    assert!(!first.same_channel(&kept().await), "the one that knows it");
 }
 
 /// From a refusal until the new API is known, the view refuses calls itself.

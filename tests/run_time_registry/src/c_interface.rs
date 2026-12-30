@@ -2,18 +2,29 @@
 
 use std::ffi::{c_ulong, c_void};
 use std::ptr::null_mut;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
+use futures_util::FutureExt;
+use tokio::io::{AsyncReadExt, AsyncWriteExt, DuplexStream, duplex};
+use tokio_util::compat::TokioAsyncReadCompatExt;
+use wire_weaver_client::in_process::{UdpAddr, UdpPort, udp_device};
+use wire_weaver_client::ww_numeric::NumericValue;
+use wire_weaver_client::ww_self::ValueOwned;
+use wire_weaver_client::{ClientConfig, StreamOpener};
 use ww_device::blocking::PacketSink;
+use ww_device::udp::DatagramSocket;
+use ww_quantity::DynQuantity;
 use ww_registry_c::{
-    WW_BAD_LENGTH, WW_BAD_TEXT, WW_BUSY, WW_NULL, WW_OK, WW_PACKET_LEN_MAX, WW_WRONG_TIME, WwApp,
-    WwSend, ww_doc, ww_method, ww_method_in_interrupt, ww_new, ww_poll, ww_property_bool,
-    ww_property_f32, ww_range_f32, ww_received, ww_run, ww_start,
+    WW_BAD_LENGTH, WW_BAD_TEXT, WW_BUSY, WW_DATAGRAM_LEN_MAX, WW_NULL, WW_OK, WW_PACKET_LEN_MAX,
+    WW_WRONG_TIME, WwApp, WwSend, ww_doc, ww_is_connected, ww_method, ww_method_in_interrupt,
+    ww_new, ww_poll, ww_property_bool, ww_property_f32, ww_range_f32, ww_received, ww_run,
+    ww_start,
 };
 use ww_sketch::Port;
 
 use crate::device::Bench;
 use crate::sim_port::{Interrupt, SimPort};
+use crate::streams::{observe, stream, until};
 
 #[expect(
     improper_ctypes,
@@ -26,6 +37,11 @@ unsafe extern "C" {
     fn oven_set_heater(is_on: bool);
     fn oven_polled_inside() -> u8;
     fn oven_run_inside() -> u8;
+    // c/lab.c
+    fn lab_start(medium: u8, send: WwSend, context: *mut c_void, error: *mut u8) -> *mut WwApp;
+    fn lab_measured(celsius: f32);
+    fn lab_dropped() -> u32;
+    fn lab_misuse(send: WwSend) -> u32;
     // c/sketch.cpp
     fn sketch_setup();
     fn sketch_loop();
@@ -257,4 +273,202 @@ fn misuse_gives_an_error() {
 
 extern "C" fn never_sent(_context: *mut c_void, _packet: *const u8, _len: usize) -> bool {
     false
+}
+
+/// The firmware's end of the medium of `lab.c`.
+trait Wire: Send {
+    /// What the client sent since the last call, at most one packet of a medium that has them.
+    fn receive(&mut self, is_connected: bool) -> Option<Vec<u8>>;
+
+    fn send(&mut self, bytes: &[u8]) -> bool;
+}
+
+impl Wire for SimPort {
+    fn receive(&mut self, _is_connected: bool) -> Option<Vec<u8>> {
+        let mut packet = [0; WW_PACKET_LEN_MAX];
+        let len = self
+            .is_connected()
+            .then(|| self.read_packet(&mut packet))??;
+        Some(packet[..len].to_vec())
+    }
+
+    fn send(&mut self, bytes: &[u8]) -> bool {
+        self.write_packet(bytes).is_ok()
+    }
+}
+
+/// A serial line, connected when the client opens it. Its reads end in the middle of packets.
+#[derive(Clone, Default)]
+struct SerialLine(Arc<Mutex<Option<DuplexStream>>>);
+
+impl Wire for SerialLine {
+    fn receive(&mut self, _is_connected: bool) -> Option<Vec<u8>> {
+        let mut line = self.0.lock().expect("nothing panics with it");
+        let mut piece = [0; 7];
+        let read = line.as_mut()?.read(&mut piece).now_or_never()?;
+        match read.expect("a pipe") {
+            0 => None,
+            len => Some(piece[..len].to_vec()),
+        }
+    }
+
+    fn send(&mut self, bytes: &[u8]) -> bool {
+        let mut line = self.0.lock().expect("nothing panics with it");
+        let written = line
+            .as_mut()
+            .and_then(|line| line.write_all(bytes).now_or_never());
+        matches!(written, Some(Ok(())))
+    }
+}
+
+/// A UDP socket, used as the header asks for.
+struct Socket {
+    port: UdpPort,
+    client: Option<UdpAddr>,
+}
+
+impl Wire for Socket {
+    fn receive(&mut self, is_connected: bool) -> Option<Vec<u8>> {
+        let mut datagram = vec![0; WW_DATAGRAM_LEN_MAX];
+        loop {
+            let received = self.port.recv_from(&mut datagram).now_or_never()?;
+            let (len, from) = received.expect("the socket is open");
+            if !is_connected || self.client == Some(from) {
+                self.client = Some(from);
+                datagram.truncate(len);
+                return Some(datagram);
+            }
+        }
+    }
+
+    fn send(&mut self, bytes: &[u8]) -> bool {
+        let sent = self
+            .client
+            .and_then(|client| self.port.send_to(bytes, client).now_or_never());
+        // with nobody to send to it is lost, as over UDP
+        !matches!(sent, Some(Err(_)))
+    }
+}
+
+/// The medium of `lab.c`. It is one per test process.
+static WIRE: Mutex<Option<Box<dyn Wire>>> = Mutex::new(None);
+
+fn wire<R>(with: impl FnOnce(&mut dyn Wire) -> R) -> R {
+    let mut wire = WIRE.lock().expect("no test panics with it");
+    with(wire.as_mut().expect("the test put it there").as_mut())
+}
+
+extern "C" fn wire_send(_context: *mut c_void, bytes: *const u8, len: usize) -> bool {
+    // SAFETY: the header says that `bytes` has `len` bytes
+    let bytes = unsafe { core::slice::from_raw_parts(bytes, len) };
+    wire(|wire| wire.send(bytes))
+}
+
+/// Every kind of item of `lab.c`, used by a client of `config` over `medium`, the number of a start call.
+async fn a_client_uses_the_lab(medium: u8, end: impl Wire + 'static, config: ClientConfig) {
+    *WIRE.lock().expect("no test panics with it") = Some(Box::new(end));
+    let mut error = u8::MAX;
+    // SAFETY: a function of the test's C code; the app it gives is only used through the C interface
+    let app = Handle(unsafe { lab_start(medium, wire_send, null_mut(), &mut error) });
+    assert_eq!(error, WW_OK);
+    let since = std::time::Instant::now();
+    let now_us = move || u64::try_from(since.elapsed().as_micros()).expect("a test is short");
+    let _interrupt = Interrupt::start(move || {
+        let app = app.pointer();
+        // SAFETY: the app of `ww_new`, and bytes with their length
+        unsafe {
+            while let Some(bytes) = wire(|wire| wire.receive(ww_is_connected(app))) {
+                assert_eq!(ww_received(app, bytes.as_ptr(), bytes.len(), now_us()), WW_OK);
+            }
+            assert_eq!(ww_poll(app, now_us()), WW_OK);
+        }
+    });
+    // SAFETY: the app of `ww_new`
+    let _loop = Interrupt::start(move || assert_eq!(unsafe { ww_run(app.pointer()) }, WW_OK));
+
+    let bench = Bench::connect_with(config).await;
+    for (name, before, text, after) in [
+        ("period", "500 ms", "q!(20 ms)", "20 ms"),
+        ("count", "Numeric(U32(7))", "4000000000", "Numeric(U32(4000000000))"),
+        ("trim", "-3", "q!(-10)", "-10"),
+        ("offset", "Numeric(I64(-5000000000))", "1", "Numeric(I64(1))"),
+        ("gain", "1.5", "q!(2.25)", "2.25"),
+        ("label", "String(\"bench\")", "\"seven.7\"", "String(\"seven.7\")"),
+    ] {
+        assert_eq!(bench.read(name).await, before, "{name}");
+        bench.write(name, text).await.expect("a value in its range");
+        assert_eq!(bench.read(name).await, after, "{name}");
+    }
+    // SAFETY: the app of `ww_new`
+    assert!(unsafe { ww_is_connected(app.pointer()) });
+    assert_eq!(bench.read("uptime").await, "Numeric(U64(1099511627776))");
+    bench.write("mode", "Mode::Hold").await.expect("a mode");
+
+    let step = bench.call("move_to", &["q!(10 mm)", "4"]).await;
+    let step = format!("{:?}", step.expect("in range"));
+    assert!(step.contains("2.5"), "{step}");
+    let refused = format!("{:?}", bench.call("move_to", &["q!(101 mm)", "4"]).await);
+    assert!(refused.contains("the axis ends at 100 mm"), "{refused}");
+    let greeting = bench.call("greet", &["\"Ann\""]).await.expect("it runs");
+    assert_eq!(format!("{greeting:?}"), "Some(String(\"hello Ann\"))");
+    let mode = bench.call("next_mode", &["Mode::Heat"]).await;
+    let mode = mode.expect("it runs").expect("a mode");
+    assert_eq!(format!("{mode:?}"), bench.read("mode").await);
+
+    let mut temperature = stream(&bench, "temperature", None).await;
+    for (celsius, expected) in [(21.5, "21.5 °C"), (22.0, "22 °C")] {
+        // SAFETY: a function of the test's C code without conditions
+        unsafe { lab_measured(celsius) };
+        let item = temperature.recv().await.expect("an item");
+        let item = DynQuantity::from_value(&item, temperature.ty(), bench.root().bundle());
+        assert_eq!(item.expect("a unit").to_string(), expected);
+    }
+    // SAFETY: as above
+    assert_eq!(unsafe { lab_dropped() }, 0);
+
+    // what the firmware or another client changes reaches an observer
+    let mut observer = observe(&bench).await;
+    bench.write("count", "8").await.expect("no range");
+    until(&mut observer, "count", &ValueOwned::Numeric(NumericValue::U32(8))).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_client_uses_every_type_over_usb() {
+    let path = "run_time_registry/lab_usb";
+    let config = ClientConfig::new().in_process_path(path.to_owned());
+    a_client_uses_the_lab(0, SimPort::new(path), config).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_client_uses_every_type_over_a_serial_line() {
+    let line = SerialLine::default();
+    let opened = line.clone();
+    let opener = StreamOpener::new("lab", move || {
+        let opened = opened.clone();
+        async move {
+            let (client, device) = duplex(4096);
+            *opened.0.lock().expect("nothing panics with it") = Some(device);
+            Ok(client.compat())
+        }
+    });
+    a_client_uses_the_lab(1, line, ClientConfig::new().uart_stream(opener)).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_client_uses_every_type_over_udp() {
+    let path = "run_time_registry/lab_udp";
+    let socket = Socket {
+        port: udp_device(path),
+        client: None,
+    };
+    let config = ClientConfig::new().in_process_path(path.to_owned());
+    a_client_uses_the_lab(2, socket, config).await;
+}
+
+/// Every misuse from C gives its number: `lab.c` lists them.
+#[test]
+fn misuse_from_c_gives_an_error() {
+    // SAFETY: a function of the test's C code
+    let line = unsafe { lab_misuse(never_sent) };
+    assert_eq!(line, 0, "c/lab.c:{line} got another number");
 }

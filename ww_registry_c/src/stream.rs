@@ -314,7 +314,7 @@ pub unsafe extern "C" fn ww_dropped(stream: *mut c_void) -> u32 {
 
 #[cfg(test)]
 mod tests {
-    use shrink_wrap::DeserializeShrinkWrap;
+    use shrink_wrap::prelude::DeserializeShrinkWrap;
     use shrink_wrap::series::Series;
 
     use super::*;

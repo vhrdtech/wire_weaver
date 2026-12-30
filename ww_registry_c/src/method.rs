@@ -929,9 +929,10 @@ mod tests {
         assert_eq!(signature.declare_return(number(u32::PLAIN)), Ok(()));
 
         let mut seen = Seen::default();
+        let context = (&raw mut seen).cast::<c_void>();
         let function = |run| Function {
             run: Run::Call(run, signature),
-            context: (&raw mut seen).cast(),
+            context,
         };
         let mut buf = [0; 32];
         let mut args = BufWriter::new(&mut buf);

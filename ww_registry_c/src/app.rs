@@ -531,7 +531,7 @@ mod tests {
     /// pieces the storage is cut into.
     #[test]
     fn a_storage_holds_every_kind_of_item() {
-        static STORAGES: [memory::Memory<1024>; 3] = [const { memory::Memory::new() }; 3];
+        static STORAGES: [memory::Memory<1536>; 3] = [const { memory::Memory::new() }; 3];
         static STREAMS: [memory::Memory<32>; 3] = [const { memory::Memory::new() }; 3];
         static VALUES: [memory::Memory<4>; 3] = [const { memory::Memory::new() }; 3];
         static UDP: memory::Memory<{ crate::server::UDP_BUFFERS_LEN / 8 }> = memory::Memory::new();

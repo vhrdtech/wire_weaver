@@ -62,7 +62,10 @@ fn secret(request: &[u8], armings: &ArmingPaths) -> Option<Range<usize>> {
             HoldOp::Describe => return None,
             HoldOp::Unknown(_) => None,
         },
-        Ok(ExtendedKind::InMount { .. } | ExtendedKind::Unknown(_)) | Err(_) => None,
+        Ok(
+            ExtendedKind::InMount { .. } | ExtendedKind::InLoad { .. } | ExtendedKind::Unknown(_),
+        )
+        | Err(_) => None,
     };
     let RefBox::Buf { buf } = op else {
         return None;

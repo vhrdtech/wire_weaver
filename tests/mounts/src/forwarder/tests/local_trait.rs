@@ -9,7 +9,7 @@ use wire_weaver::ValidIndicesOwned;
 use wire_weaver::authorize::{Authorized, PayloadKind};
 use wire_weaver::by_path::{ByPath, PathAnswer, PathOp};
 use wire_weaver::call::{self, ErrorKind, ItemStream};
-use wire_weaver::slot::{MountBackend, MountCell, MountChanged, SlotView};
+use wire_weaver::slot::{BuiltFor, MountBackend, MountCell, MountChanged, SlotView};
 use wire_weaver::ww_api::mount::MountNameOwned;
 use ww_keyed::KeyEvent;
 
@@ -60,8 +60,13 @@ impl LocalTv for LocalTvImpl {
 }
 
 pub(super) async fn client(tv: &TvProcess) -> Client {
+    client_at(&tv.path).await
+}
+
+/// A client of the TV that serves at `path`.
+pub(super) async fn client_at(path: &str) -> Client {
     Client::config(|c| {
-        c.in_process_path(tv.path.clone())
+        c.in_process_path(path.to_owned())
             .resolver(tests_common::resolver())
     })
     .connect()
@@ -167,6 +172,13 @@ async fn an_authorized_local_slot_asks_the_hook() {
     // --8<-- [end:slot_mount]
     let up = soon("the hub's presence", changes.next()).await;
     assert!(is_up(&up.unwrap().unwrap()));
+    // --8<-- [start:slot_named]
+    let read = view.api_with_tag(&cx).await.unwrap();
+    let read = read.expect("the hub's model");
+    // `read.model` tells the paths, `hub_api` which API they are of
+    let hub_api = read.tag.expect("the hub has a hash");
+    let view = view.for_tag(hub_api);
+    // --8<-- [end:slot_named]
 
     seen.lock().unwrap().clear();
     let denied = view.call(&cx, &[ADD], add_args(1, 2)).await.unwrap_err();
@@ -199,12 +211,14 @@ async fn an_authorized_local_slot_asks_the_hook() {
     let up = MountPresenceOwned::from_ww_bytes_owned(&up.into_bytes().unwrap()).unwrap();
     assert!(is_up(&up));
     let lamp_on = [HUB_API.as_slice(), &[LAMP, ON]].concat();
-    let on = by_path.request(&cx, &lamp_on, PathOp::Read).await.unwrap();
+    // --8<-- [start:in_mount]
+    let read = PathOp::Read.in_mount(hub_api);
+    let on = by_path.request(&cx, &lamp_on, read).await.unwrap();
+    // --8<-- [end:in_mount]
     assert!(!bool::from_ww_bytes(&on.into_bytes().unwrap()).unwrap());
     let add = [HUB_API.as_slice(), &[ADD]].concat();
-    let denied = by_path
-        .request(&cx, &add, PathOp::Call(add_args(1, 2)))
-        .await;
+    let call = PathOp::Call(add_args(1, 2)).in_mount(hub_api);
+    let denied = by_path.request(&cx, &add, call).await;
     assert_eq!(denied.err().map(|e| e.kind()), Some(ErrorKind::Denied));
     assert_eq!(
         *seen.lock().unwrap(),
@@ -235,8 +249,8 @@ async fn a_request_for_the_api_before_is_refused() {
     let mounted = client.hub().unwrap().view().await.expect("the view");
     let mounted: Arc<dyn MountBackend> = Arc::new(mounted);
     let connection: Arc<dyn MountBackend> = Arc::new(client.cmd.clone());
-    let hub_api = mounted.api_hash().expect("the hub's hash");
-    let tv_api = connection.api_hash().expect("the TV's hash");
+    let hub_api = mounted.api_tag().expect("the hub's tag");
+    let tv_api = connection.api_tag().expect("the TV's tag");
     assert_ne!(hub_api, tv_api);
     let cx = CallContext::default();
 
@@ -251,7 +265,7 @@ async fn a_request_for_the_api_before_is_refused() {
     let changed = |error: &call::Error| MountChanged::of(error).cloned();
     let late = view.call(&cx, &[ADD], add_args(1, 2)).await.unwrap_err();
     assert_eq!(late.kind(), ErrorKind::Unavailable);
-    let now = MountChanged::new(Some(hub_api.clone()), Some(tv_api.clone()));
+    let now = MountChanged::new(Some(hub_api), Some(tv_api));
     assert_eq!(changed(&late), Some(now));
 
     // the TV's API is read: its paths work
@@ -263,14 +277,18 @@ async fn a_request_for_the_api_before_is_refused() {
 
     // the view of the device's slot compares too
     let add = || PathOp::Call(add_args(1, 2));
-    let other = mounted.request_for(&cx, &tv_api, &[ADD], add()).await;
-    let now = MountChanged::new(Some(tv_api), Some(hub_api.clone()));
+    let other = mounted
+        .request_for(&cx, BuiltFor::Api(tv_api), &[ADD], add())
+        .await;
+    let now = MountChanged::new(Some(tv_api), Some(hub_api));
     assert_eq!(changed(&other.unwrap_err()), Some(now));
     assert!(
         hub.hung.2.lock().unwrap().is_empty(),
         "no refused add reached the hub"
     );
-    let sum = mounted.request_for(&cx, &hub_api, &[ADD], add()).await;
+    let sum = mounted
+        .request_for(&cx, BuiltFor::Api(hub_api), &[ADD], add())
+        .await;
     let sum = sum.unwrap().into_bytes().unwrap();
     assert_eq!(u32::from_ww_bytes(&sum).unwrap(), 3);
 

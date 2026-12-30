@@ -28,7 +28,12 @@ a device has. It never links the device's [[API crate]]: it reads only a [[reque
 - **[[Observed|observe]] [[properties|property]].** The hub merges every program's observe settings per [[trait level]].
   The latest setting of a property wins, and the budget is the largest asked for. Updates go to every program that
   observes the level.
+- **[[Mount slot|mount slot]].** Requests into a slot can name the API they were built for. Only programs that name the
+  same API share a stream or an observed level there. The hub sends one that names another API to the device on its
+  own, and the device refuses it unless that API is mounted now. The hub's own requests into the slot, such as the last
+  close, name the API of the program they are for.
 - **[[Introspection|introspection]]** is fetched from the device once and answered from the hub's copy afterwards.
+  That of a [[mount slot]] is fetched each time, as another module can be mounted there.
 - **Queues.** What goes to a program waits in its queue. Stream data and property updates beyond 1 MiB are dropped
   and counted. A program that doesn't read thus can't hold up the device or the others. Answers and stream sidebands
   are never dropped.

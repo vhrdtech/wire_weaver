@@ -217,6 +217,39 @@ pub enum Error {
     /// safe values, or is about to. Arm the level again to go on.
     #[error("{0}")]
     ArmingLost(Box<crate::ArmingLost>),
+    /// The request was built for another API than the one mounted in the slot now (SRV-129): it did nothing, and it is
+    /// not sent again. The [MountView](crate::MountView) learns the new API by itself, its
+    /// [status](crate::MountView::status) tells when it is known: make the request again from there.
+    #[error("{}", describe_mount_changed(.slot, .now.as_deref()))]
+    MountChanged {
+        /// Path of the slot's level, as the device names it.
+        slot: Vec<u32>,
+        /// The API mounted there now, `None` while the view learns it.
+        now: Option<Box<FullVersionOwned>>,
+    },
+    /// The request went by its path through a mount slot that runs only what names the API it was built for
+    /// (SRV-129), and it named none: nothing was done. Requests of a view of that slot name it, see
+    /// [Commander::mount_slot](crate::Commander::mount_slot).
+    #[error(
+        "mount slot {slot:?} takes only requests that name the API they were built for, nothing was done: make a \
+         view of that slot and send the request through it"
+    )]
+    NeedsMountView {
+        /// Path of the slot's level, as the device names it.
+        slot: Vec<u32>,
+    },
+    /// A commit of `#[staged]` values, some written to a module that was replaced since: they went with it, and
+    /// nothing was committed (SRV-129). Write them again, then commit.
+    #[error(
+        "nothing committed: the module at mount slot {slot:?} was loaded again and lost the staged values {}",
+        .values.join(", ")
+    )]
+    StagedLost {
+        /// Path of the slot's level, as the device names it.
+        slot: Vec<u32>,
+        /// Names of the lost values in the mounted API, `others` for those past 256.
+        values: Vec<String>,
+    },
     #[error("Transport specific error: {}", .0)]
     Transport(String),
     #[error("User error: '{}'", .0)]
@@ -400,6 +433,16 @@ fn describe_no_client_line(line: Option<WireVersion>) -> String {
     }
 }
 
+fn describe_mount_changed(slot: &[u32], now: Option<&FullVersionOwned>) -> String {
+    let now = match now {
+        Some(now) => format!("{now:?} is mounted there now"),
+        None => "the client learns the one mounted there now".into(),
+    };
+    format!(
+        "the request was for another API than the one at mount slot {slot:?}, nothing was done: {now}"
+    )
+}
+
 fn describe_choice(devices: &[DeviceInfo]) -> String {
     crate::choice_lines(devices)
         .iter()
@@ -520,9 +563,9 @@ impl Error {
     pub fn call_kind(&self) -> CallErrorKind {
         use ErrorKindOwned as Remote;
         match self {
-            Error::NotImplementedByDevice { .. } | Error::Unsupported { .. } => {
-                CallErrorKind::Unimplemented
-            }
+            Error::NotImplementedByDevice { .. }
+            | Error::Unsupported { .. }
+            | Error::NeedsMountView { .. } => CallErrorKind::Unimplemented,
             Error::RemoteError(e) => match &e.kind {
                 Remote::Unimplemented
                 | Remote::TraitNotFound
@@ -549,7 +592,7 @@ impl Error {
                 Remote::Internal => CallErrorKind::Internal,
                 Remote::Unavailable | Remote::ClockNotLocked | Remote::MountChanged => {
                     CallErrorKind::Unavailable
-                },
+                }
                 Remote::Common(c) => CallErrorKind::of_common(c),
             },
             Error::Common(c) => CallErrorKind::of_common(c.common()),
@@ -566,6 +609,7 @@ impl Error {
             | Error::NoPingFromDevice
             | Error::DeviceOverrun(_)
             | Error::Transport(_)
+            | Error::MountChanged { .. }
             | Error::HubRefused { .. } => CallErrorKind::Unavailable,
             Error::NoTransportSelected
             | Error::ShrinkWrap(_)
@@ -587,6 +631,7 @@ impl Error {
             // what a device without the hold answers is a common error of a wrong state
             | Error::HoldLost(_)
             | Error::ArmingLost(_)
+            | Error::StagedLost { .. }
             | Error::NoPromiseRuntime => CallErrorKind::Internal,
             Error::MessageTooBig { what, len, limit } => {
                 let bytes = |n: usize| Bytes::new(u32::try_from(n).unwrap_or(u32::MAX));

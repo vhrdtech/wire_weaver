@@ -505,7 +505,8 @@ impl Gen<'_> {
                             PathOp::Read => Ok(PathAnswer::Bytes(bp::encode(&view.presence(cx).await?)?)),
                             op => Err(bp::not_done(&op, path)),
                         },
-                        Some((&wire_weaver::ww_self::mount::API, rest)) => view.request(cx, rest, op).await,
+                        // the caller may name the API its path below the slot is of: the view takes that off
+                        Some((&wire_weaver::ww_self::mount::API, rest)) => view.enter(cx, rest, op).await,
                         _ => Err(bp::no_item(path)),
                     }
                 }

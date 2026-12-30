@@ -16,6 +16,7 @@
 use crate::Error;
 use crate::StreamError;
 use crate::client::device_time::DeviceTime;
+use crate::client::mount_tags::{MountBinding, MountTags};
 use crate::event_loop::command::Command;
 use crate::event_loop::commander::TransportCommander;
 use crate::event_loop::event_queue::events_max;
@@ -478,8 +479,13 @@ pub(crate) trait LevelRoute: Send + Sync + 'static {
     fn is_ended(&self) -> bool;
     /// The level itself.
     fn level(self: Arc<Self>) -> Arc<Level>;
-    /// Commands that subscribe again on a new connection, None without observers.
-    fn resume(self: Arc<Self>, timeout: Duration) -> Result<Option<Pending>, Error>;
+    /// Commands that subscribe again on a new connection, None without observers. The level holds in the API `now` is
+    /// for.
+    fn resume(
+        self: Arc<Self>,
+        now: &MountBinding,
+        timeout: Duration,
+    ) -> Result<Option<Pending>, Error>;
     /// The answer to a request [Self::resume] built.
     fn resumed(&self, generation: u64, answer: Result<Vec<u8>, Error>) -> Result<(), Error>;
     /// The `Observe` request (seq 0) with the settings last sent to the device, None if nothing was (CLT-44).
@@ -556,6 +562,9 @@ impl<U: LevelUpdate> LatestCache for Latest<U> {
 }
 
 struct LevelState {
+    /// The tags of its requests: every observer's are built for the same API, though the views they are of may differ
+    /// (SRV-129)
+    tags: MountTags,
     observers: BTreeMap<u64, (ObserveConfig, Arc<Queue>)>,
     next_id: u64,
     /// By update type of the observers so far
@@ -708,13 +717,19 @@ impl LevelRoute for Level {
         self
     }
 
-    fn resume(self: Arc<Self>, timeout: Duration) -> Result<Option<Pending>, Error> {
+    fn resume(
+        self: Arc<Self>,
+        now: &MountBinding,
+        timeout: Duration,
+    ) -> Result<Option<Pending>, Error> {
+        let tags = now.tags();
         let mut state = self.lock();
         if state.observers.is_empty() {
             return Ok(None);
         }
+        state.tags = tags;
         state.resuming = true;
-        self.pending(&mut state, timeout, true).map(Some)
+        self.pending(&mut state, now, timeout, true).map(Some)
     }
 
     fn resumed(&self, generation: u64, answer: Result<Vec<u8>, Error>) -> Result<(), Error> {
@@ -723,7 +738,7 @@ impl LevelRoute for Level {
 
     fn sent_request(&self) -> Option<Vec<u8>> {
         let state = self.lock();
-        request_bytes(&self.path, state.sent.as_ref()?).ok()
+        request_bytes(&state.tags, &self.path, state.sent.as_ref()?).ok()
     }
 }
 
@@ -738,10 +753,11 @@ pub(crate) struct Pending {
 
 impl Level {
     /// Commands that bring the device in line with the observers: the route if not registered on this connection,
-    /// and the merged settings if they changed (or `force`).
+    /// and the merged settings if they changed (or `force`). `mount` is of the view that asks: it is told of a refusal.
     fn pending(
         self: &Arc<Self>,
         state: &mut LevelState,
+        mount: &MountBinding,
         timeout: Duration,
         force: bool,
     ) -> Result<Pending, Error> {
@@ -763,7 +779,8 @@ impl Level {
                 request: None,
             });
         }
-        let bytes = request_bytes(&self.path, &merged)?;
+        let bytes = request_bytes(&state.tags, &self.path, &merged)?;
+        let mount = mount.with_tags(state.tags.clone());
         let (done_tx, done_rx) = oneshot::channel();
         state
             .last
@@ -774,8 +791,8 @@ impl Level {
             route,
             request: Some((
                 Command::SendMessage {
+                    done_tx: Some((mount.watch(done_tx, &bytes), timeout)),
                     bytes,
-                    done_tx: Some((done_tx.into(), timeout)),
                     trace: None,
                 },
                 done_rx,
@@ -815,7 +832,11 @@ impl Level {
     }
 }
 
-fn request_bytes(path: &[ResourceIndex], cfg: &ObserveConfig) -> Result<Vec<u8>, Error> {
+fn request_bytes(
+    tags: &MountTags,
+    path: &[ResourceIndex],
+    cfg: &ObserveConfig,
+) -> Result<Vec<u8>, Error> {
     let entries = cfg
         .entries
         .iter()
@@ -831,13 +852,13 @@ fn request_bytes(path: &[ResourceIndex], cfg: &ObserveConfig) -> Result<Vec<u8>,
         path_kind: PathKindOwned::Absolute {
             path: path.to_vec(),
         },
-        kind: RequestKindOwned::Observe {
+        kind: tags.wrap(RequestKindOwned::Observe {
             cfg: Box::new(ObserveRequestOwned {
                 entries,
                 patch: false,
                 budget: cfg.budget.map(|b| Budget::new(UNib32(b))),
             }),
-        },
+        }),
     };
     Ok(req.to_ww_bytes_owned()?)
 }
@@ -890,17 +911,27 @@ pub(crate) fn check_samples_taken(
     Ok(())
 }
 
-/// The level at `path`, a new one if it isn't observed yet.
+/// The level at `path`, a new one with requests for the API of `mount` if it isn't observed yet. An error where it is
+/// observed for another API than that.
 fn level_of(
     levels: &mut HashMap<Vec<ResourceIndex>, Arc<dyn LevelRoute>>,
     path: &[ResourceIndex],
-) -> Arc<Level> {
+    mount: &MountBinding,
+) -> Result<Arc<Level>, Error> {
+    let tags = mount.tags();
     if let Some(level) = levels.get(path).filter(|l| !l.is_ended()) {
-        return level.clone().level();
+        let level = level.clone().level();
+        // spirit-level: allow(nested-locks) lock order: the observe registry, then a level; no path takes a level first
+        let is_same = level.lock().tags.is_same(&tags);
+        return match is_same {
+            true => Ok(level),
+            false => Err(mount.changed()),
+        };
     }
     let level = Arc::new(Level {
         path: path.to_vec(),
         state: Mutex::new(LevelState {
+            tags,
             observers: BTreeMap::new(),
             next_id: 0,
             latest: HashMap::new(),
@@ -917,7 +948,7 @@ fn level_of(
         }),
     });
     levels.insert(path.to_vec(), level.clone());
-    level
+    Ok(level)
 }
 
 /// Observes a trait level's properties: every update of the level (`T` = `<Trait>Update`), or the values of one
@@ -1006,13 +1037,14 @@ impl<U: LevelUpdate, T> PreparedObserve<U, T> {
         &self,
         permits: tokio::sync::mpsc::PermitIterator<'_, Command>,
     ) -> Result<(Observer<U, T>, Wait), Error> {
+        self.transport.mount.check()?;
         // held until the observer is in, so that the last observer going doesn't remove the level meanwhile
         let mut levels = self
             .transport
             .observes
             .lock()
             .unwrap_or_else(|e| e.into_inner());
-        let level = level_of(&mut levels, &self.path);
+        let level = level_of(&mut levels, &self.path, &self.transport.mount)?;
         // spirit-level: allow(nested-locks) lock order: the observe registry, then a level; no path takes a level first
         let mut state = level.lock();
         let id = state.next_id;
@@ -1032,7 +1064,7 @@ impl<U: LevelUpdate, T> PreparedObserve<U, T> {
         let timeout = self
             .timeout
             .unwrap_or_else(|| self.transport.default_timeout());
-        let pending = level.pending(&mut state, timeout, force);
+        let pending = level.pending(&mut state, &self.transport.mount, timeout, force);
         drop(state);
         let observer = Observer {
             level: level.clone(),
@@ -1046,7 +1078,15 @@ impl<U: LevelUpdate, T> PreparedObserve<U, T> {
             missed: 0,
             _phantom: PhantomData,
         };
-        Ok((observer, send_pending(permits, pending?)))
+        let pending = match pending {
+            Ok(pending) => pending,
+            Err(e) => {
+                // the observer takes the lock when it goes
+                drop(levels);
+                return Err(e);
+            }
+        };
+        Ok((observer, send_pending(permits, pending)))
     }
 
     /// Subscribe: returns once the device answered with what it applies.
@@ -1077,6 +1117,12 @@ impl<U: LevelUpdate, T> PreparedObserve<U, T> {
 }
 
 impl<U: LevelUpdate, T> Observer<U, T> {
+    /// What this observer's requests are built for now: the level's API, asked for by its own view.
+    pub(crate) fn mount(&self) -> MountBinding {
+        let tags = self.level.lock().tags.clone();
+        self.transport.mount.with_tags(tags)
+    }
+
     /// The update each of its properties' values was last in when it came, by resource index: older than everything
     /// it receives. Empty unless prepared with [PreparedObserve::with_last].
     pub(crate) fn take_seed(&mut self) -> Vec<(u32, Arc<RawUpdate>)> {
@@ -1247,6 +1293,7 @@ impl<U: LevelUpdate, T> Observer<U, T> {
     ) -> Result<Wait, Error> {
         let entries = cfg.to_entries();
         check_samples_taken(self.image_facts, &entries)?;
+        self.mount().check()?;
         let mut state = self.level.lock();
         if state.ended {
             return Err(Error::User(format!(
@@ -1260,9 +1307,12 @@ impl<U: LevelUpdate, T> Observer<U, T> {
                 own.budget = budget;
             }
         }
-        let pending = self
-            .level
-            .pending(&mut state, self.transport.default_timeout(), false)?;
+        let pending = self.level.pending(
+            &mut state,
+            &self.transport.mount,
+            self.transport.default_timeout(),
+            false,
+        )?;
         Ok(send_pending(permits, pending))
     }
 
@@ -1340,10 +1390,12 @@ impl<U: LevelUpdate, T> Drop for Observer<U, T> {
             );
             return;
         };
-        match self
-            .level
-            .pending(&mut state, self.transport.default_timeout(), false)
-        {
+        match self.level.pending(
+            &mut state,
+            &self.transport.mount,
+            self.transport.default_timeout(),
+            false,
+        ) {
             // nobody waits for the answer
             Ok(pending) => _ = send_pending(permits, pending),
             Err(e) => debug!("observe request not built: {e:?}"),

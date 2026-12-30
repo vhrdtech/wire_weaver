@@ -13,11 +13,10 @@ use futures_util::pin_mut;
 use wire_weaver::shrink_wrap::{
     DeserializeShrinkWrap, DeserializeShrinkWrapOwned, SerializeShrinkWrap, UNib32, UVlq32Backfill,
 };
-use wire_weaver::ww_api::mount::MountPresenceOwned;
+use wire_weaver::ww_api::mount::{LoadCount, MountPresenceOwned};
 use wire_weaver::ww_version::{ApiHashOwned, ApiHashPairOwned};
 use ww_byte_stream::Target;
 use ww_client_server::mount::ApiTag;
-use ww_client_server::ww_si::Seq;
 use ww_client_server::{
     Event, EventKind, PathKind, Priority, Request, RequestKind, ResourceIndex, StreamSideband,
 };
@@ -101,7 +100,7 @@ impl MountRoutes {
         locked(&self.0).mount(&paths(api_path), api, tag);
     }
 
-    /// Whether `request` goes into a slot whose learned API isn't the one it was built for, or doesn't say for which
+    /// Whether `request` goes into a slot whose API isn't the one it was built for, or doesn't say for which
     /// ([MountedTraits::is_for_other_api]): refused before the server's hook would judge it by the wrong API.
     pub(crate) fn is_for_other_api(&self, request: &[u8]) -> bool {
         locked(&self.0).is_for_other_api(request)
@@ -157,6 +156,9 @@ struct Table<C> {
     version: u64,
     /// How often a backend came up, in any slot: [Up::id] of the last one.
     ups: u64,
+    /// The load each slot announced last. Kept when nothing is mounted there any more: the next backend counts on. One
+    /// entry for each path the program ever mounted at and that had a backend up.
+    loads: BTreeMap<Vec<u32>, LoadCount>,
     /// [Mounts::run] waits on this for a change.
     waker: Option<Waker>,
 }
@@ -182,6 +184,7 @@ impl<C: Connect> Mounts<C> {
                 slots: BTreeMap::new(),
                 version: 0,
                 ups: 0,
+                loads: BTreeMap::new(),
                 waker: None,
             })),
             events: Fanout::new(EVENTS_QUEUED_MAX),
@@ -438,29 +441,35 @@ impl<C: Connect> Mounts<C> {
             let mut routes = locked(&self.routes.0);
             match api {
                 Some(api) => routes.mount(api_path, Arc::new(api), tag),
-                None => routes.unmount(api_path),
+                None => routes.mount_unlearned(api_path, tag),
             }
         }
         {
-            let mut table = locked(&self.table);
+            let mut guard = locked(&self.table);
+            let table = &mut *guard;
             table.ups += 1;
             let id = table.ups;
             let Some(slot) = table.slots.get_mut(key).filter(|slot| slot.epoch == epoch) else {
-                drop(table);
+                drop(guard);
                 // mounted again or unmounted meanwhile; only `run` learns, so nothing newer is undone
                 locked(&self.routes.0).unmount(api_path);
                 return;
             };
+            let load = *table
+                .loads
+                .entry(key.to_vec())
+                .and_modify(|load| *load = load.next())
+                .or_insert(LoadCount(1));
             slot.presence = MountPresenceOwned::Up {
                 api: info.user_api_version.clone(),
                 hash,
                 wire: info.user_api_wire,
-                // it wraps, as the counter of the wire form does
-                load: Some(Seq::new(id.to_le_bytes()[0])),
+                load: Some(load),
             };
             slot.up = Some(Up {
                 id,
                 tag,
+                load,
                 api: ServedApi::of(&info),
                 request_context: info.request_context,
                 dev_max_message_len: info.dev_max_message_len,
@@ -469,6 +478,14 @@ impl<C: Connect> Mounts<C> {
         self.events.send(MountEvent::Presence {
             api_path: api_path.to_vec(),
         });
+    }
+
+    /// The backend mounted at `api_path` came up with `info` and introspection off, as [run](Self::run) finds it.
+    #[cfg(test)]
+    pub(crate) fn came_up(&self, api_path: &[ResourceIndex], info: DeviceInfoOwned) {
+        let key = ids(api_path);
+        let epoch = locked(&self.table).slots[&key].epoch;
+        self.up(&key, api_path, epoch, info, None);
     }
 
     /// The slot's backend went away, or never came up.
@@ -539,6 +556,8 @@ pub(crate) struct Up {
     pub id: u64,
     /// The tag a request into the slot must carry: of the hash the slot's presence announces (SRV-129).
     pub tag: ApiTag,
+    /// The load the slot's presence announces: a commit that names another one is refused (SRV-129).
+    pub load: LoadCount,
     /// The API a front link must find at the backend.
     pub api: ServedApi,
     /// The backend reads request contexts and cancels.
@@ -648,6 +667,8 @@ fn paths(key: &[u32]) -> Vec<ResourceIndex> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::mount::global_paths::tests::tv;
+    use crate::mount::link::tests::{Silent, device_info};
 
     /// A backend that tells no hash can't be told from another one: each time it comes up it has another tag.
     #[test]
@@ -669,5 +690,31 @@ mod tests {
             assert_ne!(first.no_docs, second.no_docs);
             assert_ne!(first_tag, second_tag);
         }
+    }
+
+    /// Each slot counts its own loads: another slot's leave its count alone, and mounting anew goes on from it.
+    #[test]
+    fn a_slot_counts_its_own_loads() {
+        let mounts = Mounts::new(tv());
+        let [hub, ext] = [paths(&[0, 1]), paths(&[1, 2, 1])];
+        let up = |slot: &[ResourceIndex]| {
+            mounts.mount(slot, Silent, MountOptions::default());
+            mounts.came_up(slot, device_info(&[1; 8], 1));
+        };
+        let load = |slot: &[ResourceIndex]| match mounts.presence(slot) {
+            MountPresenceOwned::Up { load, .. } => load,
+            MountPresenceOwned::Absent => None,
+        };
+        up(&hub);
+        assert_eq!(load(&hub), Some(LoadCount(1)));
+        // as often as the count takes to wrap
+        for _ in 0..256 {
+            up(&ext);
+        }
+        assert_eq!(load(&ext), Some(LoadCount(0)));
+        assert_eq!(load(&hub), Some(LoadCount(1)));
+        assert!(mounts.unmount(&hub));
+        up(&hub);
+        assert_eq!(load(&hub), Some(LoadCount(2)));
     }
 }

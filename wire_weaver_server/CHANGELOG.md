@@ -11,6 +11,7 @@
 ### Features
 
 - `Forwarder` answers `MountChanged` to requests built for another API, also those that waited for the link (SRV-129).
+- `Forwarder` answers `MountChanged` to a commit for another load of its slot than the one there (SRV-129).
 - Mount slots announce how often a backend came up, and a random hash for a backend without one (SRV-129).
 - Requests rerouted from a global path into a mount slot carry the mounted API's tag (SRV-129).
 - A request built for another API than its slot's is refused before the authorization hook is asked (SRV-129).
@@ -40,6 +41,8 @@
 ### Fixes
 
 - `Forwarder` closes streams and levels of a lost link also when the next request finds it down first (SRV-78).
+- A cancel of a request that waits for a mounted backend's link answers it `Cancelled`; such cancels piled up (SRV-78).
+- A stream open that never reached a mounted backend is answered with its error alone, no `Close` before it (SRV-78).
 - A long message over a slow byte stream no longer ends its connection or mount link after 10 s (SRV-120).
 - An observed value longer than the link takes is dropped and counted as missed; one a busy link refuses goes later (SRV-118).
 - Credit sink items and a stream's Ack, Query and Resend no longer wait behind a running call (SRV-116).

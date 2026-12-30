@@ -8,6 +8,9 @@
 
 ### Breaking
 
+- A `SlotView` that names no API gets `MountChanged` from a slot that counts loads: call `api` or `for_api` first (SRV-129).
+- Streams and observations opened through a `MountCell` end when its backend leaves or is replaced: open them again (SRV-129).
+- `PathOp::InMount` is a new variant: write `op.in_mount(tag)` for paths into a slot, extend exhaustive matches (SRV-129).
 - `lifecycle::Level` has a new field `key`: add it where you write one by hand (SRV-118).
 - `api_id::ApiId` has a `board` field: add it where you build one by hand (SRV-112).
 - `SlotView::write` returns `Written`: a typed refusal is `Ok(Written::Refused)`, no longer an `Err` (CLT-114).
@@ -24,8 +27,12 @@
 
 ### Features
 
+- `SlotView::api_with_tag` answers the model and its API's tag together; `for_tag` names that API in requests (SRV-129).
+- `MountCell` counts its loads in its presence, so clients name the API of their requests (SRV-129).
+- `SlotView::enter` takes a request that names the slot's own API, as from a client; `PathOp::innermost` sees through (SRV-129).
 - After `SlotView::api`, requests are for that API: another one mounted refuses them with `slot::MountChanged`, nothing runs (SRV-129).
 - `SlotView::for_api` names the API by its hash; `MountBackend::request_for` compares and serves in one step (SRV-129).
+- `MountBackend::serving` names what serves now: a request a hook allowed never runs in a module mounted meanwhile (SRV-129).
 - `api_id::encode_into` writes the API id string at run time, for an API built at start (SRV-125).
 - `Encoded<T>`: a handler returns an answer's bytes made at build time, without the encoder of `T` (SRV-121).
 - `lifecycle::ArmTable` and `Level::element_at`: which levels of an API programs arm (SRV-122).

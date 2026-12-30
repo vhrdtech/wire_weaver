@@ -2,10 +2,12 @@
 
 ### Breaking
 
+- `cmd` of a generated level's client is a `Cow<Commander>`: fill it with `cmd.for_level()` where you build one (SRV-129).
 - `GenServerConfig` and `ServerScaffoldConfig` have a field `holds`; `true` keeps what they did (SRV-118).
 
 ### Features
 
+- `<Root>ByPath` passes a request with `PathOp::in_mount` to the slot's view for that API (SRV-129).
 - Servers answer `MountAnswer::Changed` of a slot's handler with `MountChanged`, or `Unavailable` without the feature `mounts` (SRV-129).
 - Clients get `arm(who)` for a level that mounts `ww_arming::Arming`, unless an item has that name (SRV-122).
 - Clients of firmware get `arm_path()` for such a level: the path of the trait in it (SRV-122).
@@ -35,6 +37,7 @@
 
 ### Fixes
 
+- An element from `<array>_by(key)` in a mount view fails with `MountChanged` once another API is mounted (SRV-129).
 - Generated code names a trait of a private module by its `pub use inner::*` re-export; it did not compile (API-88).
 - `commit_staged()` of async firmware clients compiles: its path had one element too many (CLT-14).
 - An API crate nested inside another crate's directory finds its workspace.

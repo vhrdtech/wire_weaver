@@ -19,8 +19,10 @@ use futures_util::future::{Either, select};
 use futures_util::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, ReadHalf, WriteHalf};
 use futures_util::pin_mut;
 use wire_weaver::DisconnectReason;
+use wire_weaver::shrink_wrap::DeserializeShrinkWrap;
 use wire_weaver::ww_version::{ApiHashOwned, FullVersion, FullVersionOwned, Version, WireVersion};
 use ww_byte_stream::{Answer, AnswerError, MessageReader, MessageWriter, Preamble, Status, Target};
+use ww_client_server::Request;
 use ww_device::Instant;
 use ww_link::hello::{Generations, Hello, Mismatch, Role};
 use ww_link::{DeviceInfoOwned, Kind, LinkSetup, Message, PEER_TIMEOUT_MS, PING_INTERVAL_MS};
@@ -52,7 +54,7 @@ pub(crate) struct LinkParams {
     /// sends are ones that client reads. `None` reads none of those added since `w2.0`.
     pub model_wire: Option<WireVersion>,
     /// The API the backend must serve, else the link ends with [LinkDown::OtherApi] before any request goes out on
-    /// it (SRV-129). `None` takes any.
+    /// it (SRV-129). `None` takes any. One without a hash is told from another by crate and version alone.
     pub api: Option<ServedApi>,
 }
 
@@ -440,6 +442,21 @@ impl<C: Connect> BackendLink<C> {
         self.early.len()
     }
 
+    /// The requests waiting for the link to come up, in the order they go out.
+    #[cfg(test)]
+    pub fn waits(&self) -> impl Iterator<Item = &[u8]> {
+        self.early.iter().map(Vec::as_slice)
+    }
+
+    /// Takes the request `seq` out of those waiting for the link to come up: it is never sent. False when it doesn't
+    /// wait.
+    pub fn take_waiting(&mut self, seq: u32) -> bool {
+        let at = self.early.iter().position(|bytes| {
+            Request::from_ww_bytes(bytes).is_ok_and(|request| request.seq.0 == seq)
+        });
+        at.is_some_and(|at| self.early.remove(at).is_some())
+    }
+
     /// Writes what was pushed. Cancel-safe.
     pub async fn flush(&mut self) {
         if let Io::Framed { writer, dirty, .. } = &mut self.io
@@ -636,4 +653,4 @@ pub(crate) fn random_nonzero() -> u64 {
 }
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;

@@ -2,6 +2,7 @@
 //! any other call on the wire: only its path tells that it has the program's secret id in front.
 
 use crate::client::hold::state::holds_index;
+use crate::client::mount_tags::innermost;
 use crate::locked::Locked;
 use std::sync::{Arc, Mutex};
 use wire_weaver::shrink_wrap::UNib32;
@@ -136,7 +137,7 @@ fn calls_at(
     kind: &RequestKindOwned,
     which: Calls,
 ) -> bool {
-    match kind {
+    match innermost(kind) {
         RequestKindOwned::Call { .. } => {
             matches!(path.strip_prefix(mount), Some([id]) if which.has(id.get().0))
         }

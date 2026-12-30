@@ -26,6 +26,8 @@ pub(crate) mod device_e2e_tests;
 #[cfg(test)]
 mod flush_e2e_tests;
 #[cfg(test)]
+mod mount_e2e_tests;
+#[cfg(test)]
 mod observe_e2e_tests;
 #[cfg(test)]
 mod sink_e2e_tests;

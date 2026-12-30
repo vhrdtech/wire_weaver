@@ -3538,6 +3538,7 @@ dependencies = [
 name = "mount_module"
 version = "0.1.0"
 dependencies = [
+ "keyed_api",
  "mount_backend_api",
  "mount_model_api",
  "mounts_api",

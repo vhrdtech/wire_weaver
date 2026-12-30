@@ -10,63 +10,23 @@
 //! decoded with the mounted API's types. Seqs pass through unchanged, since one front connection owns its backend
 //! connection. Events going back to the client get the slot's path in front of theirs ([MountPrefix::event_out]).
 
-use wire_weaver::prelude::derive_shrink_wrap;
 use wire_weaver::shrink_wrap::{DeserializeShrinkWrap, RefVec, SerializeShrinkWrap, UNib32};
-use wire_weaver::ww_version::ApiHashPair;
-#[cfg(feature = "std")]
-use wire_weaver::ww_version::ApiHashPairOwned;
+pub use wire_weaver::ww_api::mount::{ApiTag, LoadCount};
 
 use crate::{Event, EventKind, PathKind, Request, RequestKind, ResourceIndex, StreamSideband};
 
 /// Slots a request may go through, one inside the other: `RequestKind::innermost` reads no more layers.
 pub const MOUNT_LAYERS_MAX: usize = 8;
 
-/// Which API a request into a mount slot was built for (SRV-129): the first 4 bytes of the mounted API's hash without
-/// docs, as the slot's `presence` names it. [of](Self::of) and [of_owned](Self::of_owned) make it, nothing else does.
-///
-/// It tells a request that comes after the module was replaced from one built for the module there now. It guards
-/// against that accident, not against a module that lies about its API.
-#[derive_shrink_wrap(
-    borrowed,
-    owned(feature = "std"),
-    derive(Clone, Copy, PartialEq, Eq, Hash),
-    transparent
-)]
-pub struct ApiTag([u8; 4]);
-
-impl ApiTag {
-    /// The tag of the API with this hash, `None` for a hash of fewer than 4 bytes: such an API can't be told from
-    /// another one.
-    pub fn of(hash: &ApiHashPair<'_>) -> Option<Self> {
-        let mut bytes = hash.no_docs.hash.iter();
-        let mut tag = [0; 4];
-        for byte in &mut tag {
-            *byte = bytes.next()?.ok()?;
-        }
-        Some(ApiTag(tag))
-    }
-
-    /// [of](Self::of) for the owned form of a hash.
-    #[cfg(feature = "std")]
-    pub fn of_owned(hash: &ApiHashPairOwned) -> Option<Self> {
-        hash.no_docs.hash.first_chunk().copied().map(ApiTag)
-    }
-}
-
-impl core::fmt::Debug for ApiTag {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        write!(f, "ApiTag({:08x})", u32::from_be_bytes(self.0))
-    }
-}
-
 impl<'i> RequestKind<'i> {
-    /// What the request does in the innermost mount slot it goes into: the kind inside every `ExtendedKind::InMount`,
-    /// the kind itself for any other. Who decides on a request by its kind looks at this one. A [RequestKind::At] is
-    /// not opened: it is around the wrappers. Without the feature `mounts` always the kind itself.
+    /// What the request does in the innermost mount slot it goes into: the kind inside every `ExtendedKind::InMount`
+    /// and the `ExtendedKind::InLoad` directly in it, the kind itself for any other. Who decides on a request by its
+    /// kind looks at this one. A [RequestKind::At] is not opened: it is around the wrappers. Without the feature
+    /// `mounts` always the kind itself.
     ///
     /// # Errors
     ///
-    /// `NestingTooDeep` for more than [MOUNT_LAYERS_MAX] wrappers, any other when one doesn't decode.
+    /// `NestingTooDeep` for more than [MOUNT_LAYERS_MAX] slots, any other when one doesn't decode.
     pub fn innermost(&self) -> Result<RequestKind<'i>, wire_weaver::shrink_wrap::Error> {
         #[cfg(not(feature = "mounts"))]
         return Ok(self.clone());
@@ -80,10 +40,34 @@ impl<'i> RequestKind<'i> {
                 let crate::extended::ExtendedKind::InMount { kind: inner, .. } = op.read()? else {
                     return Ok(kind);
                 };
-                kind = inner.read()?;
+                let inner = inner.read()?;
+                kind = match inner.in_load()? {
+                    Some((_, inside)) => inside,
+                    None => inner,
+                };
             }
             Err(wire_weaver::shrink_wrap::Error::NestingTooDeep)
         }
+    }
+
+    /// The load a slot has to be in for this request, and what the request does there; `None` for one that names none.
+    /// For the slot, about the kind inside of its own `ExtendedKind::InMount` (SRV-129): it runs a commit only when its
+    /// count is that load, else it answers `ErrorKind::MountChanged`.
+    ///
+    /// # Errors
+    ///
+    /// When the wrapper or the kind in it doesn't decode.
+    #[cfg(feature = "mounts")]
+    pub fn in_load(
+        &self,
+    ) -> Result<Option<(LoadCount, RequestKind<'i>)>, wire_weaver::shrink_wrap::Error> {
+        let RequestKind::Extended { op } = self else {
+            return Ok(None);
+        };
+        Ok(match op.read()? {
+            crate::extended::ExtendedKind::InLoad { load, kind } => Some((load, kind.read()?)),
+            _ => None,
+        })
     }
 }
 

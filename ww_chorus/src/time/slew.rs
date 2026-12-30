@@ -67,6 +67,8 @@ impl SlewClock {
 
     /// A point of the time of `source`. False when a better source keeps it out. Its `local` is about now: from there on
     /// the clock goes to the new line.
+    // some times a second, from several places: once in the flash
+    #[inline(never)]
     pub fn steer_from(&mut self, source: TimeSource, steer: Steer) -> bool {
         if let Some((current, line)) = &self.line
             && source != *current

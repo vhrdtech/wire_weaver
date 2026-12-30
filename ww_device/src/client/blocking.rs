@@ -336,9 +336,8 @@ impl<'b, L: Line, C: Clock> Client<'b, L, C> {
         timeout: Option<Millis<u32>>,
     ) -> Result<Returned<'_>, Failure> {
         let timeout = timeout.unwrap_or(self.port.session.call_timeout());
-        let prepared = self.prepare_with(|buf, seq, max| {
-            super::hold::write_request(buf, seq, path, op, max)
-        });
+        let prepared =
+            self.prepare_with(|buf, seq, max| super::hold::write_request(buf, seq, path, op, max));
         self.call(prepared, timeout)
     }
 
@@ -355,8 +354,8 @@ impl<'b, L: Line, C: Clock> Client<'b, L, C> {
         self.call(prepared, timeout)
     }
 
-    /// [Self::prepare] for a request of a hold or an arming, which `write` puts into the buffer: under the number and at
-    /// most as long as it is told.
+    /// [Self::prepare] for a request of a hold or an arming, which `write` puts into the buffer: under the number and
+    /// at most as long as it is told.
     #[cfg(feature = "safe-levels")]
     fn prepare_with(
         &mut self,

@@ -1,8 +1,8 @@
 //! A level of another board that this one arms through the trait `ww_arming::Arming` (SRV-122): it takes the level,
 //! pings, and the other board writes the level's safe values when the pings stop.
 //!
-//! The generated client of a level that mounts the trait has an `arm_path()`. The firmware makes one [Program], gives it
-//! and the path to `arm`, and keeps the [Armed] it gets:
+//! The generated client of a level that mounts the trait has an `arm_path()`. The firmware makes one [Program], gives
+//! it and the path to `arm`, and keeps the [Armed] it gets:
 //!
 //! ```ignore
 //! let program = Program::new(random_u64(), "conveyor");
@@ -191,8 +191,8 @@ impl Kept {
 
 /// A level this board has armed. `N` ids lead from the root to the trait in it.
 ///
-/// It needs a ping every quarter of [time](Self::time). Dropping it sends nothing: the other board writes the safe values
-/// once the time is over.
+/// It needs a ping every quarter of [time](Self::time). Dropping it sends nothing: the other board writes the safe
+/// values once the time is over.
 #[derive(Debug)]
 #[must_use = "dropping it tells the other board nothing: the level stays armed until the time is over"]
 pub struct Armed<const N: usize> {
@@ -216,8 +216,8 @@ impl<const N: usize> Armed<N> {
         self.kept.time
     }
 
-    /// Whether the outputs stay on when this board is gone, as a person chose on the other one. A program that relies on
-    /// the safe values looks at this first.
+    /// Whether the outputs stay on when this board is gone, as a person chose on the other one. A program that relies
+    /// on the safe values looks at this first.
     pub fn keeps_going(&self) -> bool {
         self.kept.keeps_going
     }
@@ -331,8 +331,8 @@ impl<C: Clock> Caller<'_, C> {
         Ok(Kept::new(program.id, &granted, taken))
     }
 
-    /// Pings when it is time, at [Armed::next], and waits for the answer. A ping without one is no error while the level
-    /// may still be armed.
+    /// Pings when it is time, at [Armed::next], and waits for the answer. A ping without one is no error while the
+    /// level may still be armed.
     ///
     /// # Errors
     ///
@@ -381,11 +381,12 @@ impl<C: Clock> Caller<'_, C> {
     ///
     /// # Errors
     ///
-    /// [CallError::Api] with [NotArmed] when the arming was over before. `Refused` for [End::Leave] on a level that must
-    /// not run without a program.
+    /// [CallError::Api] with [NotArmed] when the arming was over before. `Refused` for [End::Leave] on a level that
+    /// must not run without a program.
     ///
-    /// After a refusal or without an answer the level may still be armed, with nobody pinging: it goes to its safe values
-    /// when the time is over. To go on, or to end it in another way, arm it again with the same [Program] before that.
+    /// After a refusal or without an answer the level may still be armed, with nobody pinging: it goes to its safe
+    /// values when the time is over. To go on, or to end it in another way, arm it again with the same [Program] before
+    /// that.
     pub async fn disarm<const N: usize>(
         self,
         armed: Armed<N>,
@@ -483,11 +484,12 @@ impl<L: blocking::Line, C: blocking::Clock> blocking::Client<'_, L, C> {
     ///
     /// # Errors
     ///
-    /// [CallError::Api] with [NotArmed] when the arming was over before. `Refused` for [End::Leave] on a level that must
-    /// not run without a program.
+    /// [CallError::Api] with [NotArmed] when the arming was over before. `Refused` for [End::Leave] on a level that
+    /// must not run without a program.
     ///
-    /// After a refusal or without an answer the level may still be armed, with nobody pinging: it goes to its safe values
-    /// when the time is over. To go on, or to end it in another way, arm it again with the same [Program] before that.
+    /// After a refusal or without an answer the level may still be armed, with nobody pinging: it goes to its safe
+    /// values when the time is over. To go on, or to end it in another way, arm it again with the same [Program] before
+    /// that.
     pub fn disarm<const N: usize>(
         &mut self,
         armed: Armed<N>,

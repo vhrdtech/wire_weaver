@@ -5,7 +5,7 @@ use ww_device::mount::flat::Refusal;
 
 use crate::cell::Source;
 use crate::range::Limits;
-use crate::registry::{Entry, Kind, NAME_LEN_MAX, Place, Slot, Table};
+use crate::registry::{Entry, Kind, NAME_LEN_MAX, Slot, Table};
 use crate::value::Shape;
 
 /// The first mistake of a [Registry](crate::Registry), with the item it is about.
@@ -39,7 +39,7 @@ pub enum SetupErrorKind {
     ModelTooLong = 7,
     /// The items use more different units, scales and enums than [TYPES_MAX](crate::TYPES_MAX).
     TooManyTypes = 8,
-    /// This build of the registry doesn't serve such an item.
+    /// A stream of texts or enums.
     Unsupported = 9,
     /// The arguments or the return value of a method that waits for the loop take more than
     /// [CALL_LEN_MAX](crate::CALL_LEN_MAX) bytes.
@@ -67,7 +67,7 @@ impl SetupErrorKind {
                 "` has too few bytes for its model: make it larger",
             ),
             Self::TooManyTypes => ("`", "` has too many different units, scales and enums"),
-            Self::Unsupported => ("`", "` is of a kind this firmware can't serve"),
+            Self::Unsupported => ("`", "` streams texts or enums: only numbers and `bool` are"),
             Self::CallTooLong => (
                 "`",
                 "` takes or returns more than 64 bytes: use a property for long values",
@@ -119,7 +119,7 @@ impl core::error::Error for SetupError {}
 const TEXT_LEN_MAX: u32 = 160;
 
 /// The table served after a mistake.
-pub(crate) const SETUP_ERROR: &Table = &[Slot(Place::Used(Entry {
+pub(crate) static SETUP_ERROR: [Slot; 1] = [Slot::used(Entry {
     name: "setup_error",
     doc: "",
     kind: Kind::Property {
@@ -127,7 +127,12 @@ pub(crate) const SETUP_ERROR: &Table = &[Slot(Place::Used(Entry {
         limits: Limits::None,
         writable: false,
     },
-}))];
+})];
+
+/// Whether `entries` are the table of a mistake: its text never changes, so nobody observes it.
+pub(crate) fn is_setup_error(entries: &Table) -> bool {
+    core::ptr::eq(entries, SETUP_ERROR.as_slice())
+}
 
 /// The shape of `setup_error`. Its text is the frozen registry's error, which answers the read itself.
 struct ErrorText;

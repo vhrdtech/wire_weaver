@@ -2,7 +2,7 @@
 
 use static_cell::ConstStaticCell;
 use ww_registry::stream::StreamSource;
-use ww_registry::{Cell, Frozen, Handler, Method, Property, Registry, Storage, Trigger, Value};
+use ww_registry::{Cell, Frozen, Handler, Item, Method, Property, Registry, Storage, Trigger, Value};
 
 use crate::app::App;
 use crate::beside::{Running, start};
@@ -73,10 +73,10 @@ impl Sketch {
         self.registry.trigger(name, trigger)
     }
 
-    /// Numbers clients plot, pushed by the loop. Served with SRV-124; a mistake before.
-    pub fn stream(&mut self, name: &'static str, stream: &'static dyn StreamSource) -> &mut Self {
-        self.registry.stream(name, stream);
-        self
+    /// Numbers clients plot, pushed into `stream` by the loop or an interrupt and sent in batches, every 50 ms unless
+    /// [Item::batched] says otherwise.
+    pub fn stream(&mut self, name: &'static str, stream: &'static dyn StreamSource) -> Item<'_> {
+        self.registry.stream(name, stream)
     }
 
     /// The registry itself, for what a sketch has no short form of.

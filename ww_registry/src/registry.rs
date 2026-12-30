@@ -1,24 +1,32 @@
 //! The table of an API while it is put together.
 
+use core::cell;
 use core::marker::PhantomData;
 use core::ops::RangeInclusive;
 
+use critical_section::Mutex;
 use wire_weaver::ww_version::Version;
+use ww_client_server::ww_si::Millis;
+use ww_device::Instant;
 
 use crate::call::{Callee, Function, Handler, Trigger};
 use crate::cell::{Cell, Source};
 use crate::error::{SetupError, SetupErrorKind};
 use crate::frozen::{Finished, Frozen, FrozenModule};
+use crate::observe::Watch;
 use crate::queue::{CALL_LEN_MAX, CallPlace, CallQueue};
 use crate::range::{Limits, Number};
 use crate::stream::StreamSource;
-use crate::value::Value;
+use crate::value::{Shape, Value};
 
 /// Bytes of the longest name.
 pub const NAME_LEN_MAX: usize = 32;
 
 /// Bytes a storage's model buffer has at least: the model of a registry with an error fits.
 const MODEL_LEN_MIN: usize = 256;
+
+/// Microseconds between two batches of a stream, unless [Item::batched] says otherwise.
+const BATCH_INTERVAL: u32 = 50_000;
 
 /// Calls that wait for the loop at once, unless a [Storage] says otherwise.
 pub const CALLS: usize = 4;
@@ -83,6 +91,11 @@ pub(crate) enum Kind {
         arguments: &'static [&'static str],
         runs: Runs,
     },
+    Stream {
+        source: &'static dyn StreamSource,
+        /// Microseconds between two batches, at least.
+        interval: u32,
+    },
 }
 
 /// Where a method runs.
@@ -120,16 +133,43 @@ impl Place {
     }
 }
 
-/// Room for one item, for memory that isn't a [Storage]: see [Registry::in_parts].
-#[repr(transparent)]
-pub struct Slot(pub(crate) Place);
+/// Room for one item and for who watches it, for memory that isn't a [Storage]: see [Registry::in_parts].
+pub struct Slot {
+    place: Place,
+    watch: Mutex<cell::Cell<Watch>>,
+}
 
 impl Slot {
     /// Without an item.
-    pub const FREE: Slot = Slot(Place::Free);
+    #[expect(
+        clippy::declare_interior_mutable_const,
+        reason = "each use is a slot of its own, written into the table"
+    )]
+    pub const FREE: Slot = Slot::with(Place::Free);
+
+    /// With an item nobody watches.
+    pub(crate) const fn used(entry: Entry) -> Self {
+        Slot::with(Place::Used(entry))
+    }
+
+    const fn with(place: Place) -> Self {
+        Slot {
+            place,
+            watch: Mutex::new(cell::Cell::new(Watch::Idle)),
+        }
+    }
 
     pub(crate) fn entry(&self) -> Option<&Entry> {
-        self.0.entry()
+        self.place.entry()
+    }
+
+    /// Who watches the item: only the server's poll changes it.
+    pub(crate) fn watch(&self) -> Watch {
+        critical_section::with(|cs| self.watch.borrow(cs).get())
+    }
+
+    pub(crate) fn set_watch(&self, watch: Watch) {
+        critical_section::with(|cs| self.watch.borrow(cs).set(watch));
     }
 }
 
@@ -252,12 +292,29 @@ impl Registry {
         self.callee_in_interrupt(name, trigger)
     }
 
-    /// A stream clients open, its items pushed into `stream`. Not served yet: [SetupErrorKind::Unsupported]
-    /// (SRV-124).
-    pub fn stream(&mut self, name: &'static str, stream: &'static dyn StreamSource) -> &mut Self {
-        _ = stream;
-        self.fail(SetupErrorKind::Unsupported, name);
-        self
+    /// Numbers clients plot, pushed into `stream` by the firmware and sent in batches: every 50 ms, or as
+    /// [Item::batched] says. A stream of texts or enums is [SetupErrorKind::Unsupported].
+    ///
+    /// ```
+    /// # use ww_registry::{Celsius, Millis, Registry, Storage, stream::Stream};
+    /// # let storage: &'static mut Storage<8, 1024> = Box::leak(Box::new(Storage::new()));
+    /// # let mut app = Registry::new(storage, "oven");
+    /// static TEMPERATURE: Stream<Celsius, 100> = Stream::new();
+    ///
+    /// app.stream("temperature", &TEMPERATURE).batched(Millis::new(20));
+    /// # assert_eq!(app.error(), None);
+    /// TEMPERATURE.push(21.5);
+    /// ```
+    pub fn stream(&mut self, name: &'static str, stream: &'static dyn StreamSource) -> Item<'_> {
+        let kind = Kind::Stream {
+            source: stream,
+            interval: BATCH_INTERVAL,
+        };
+        let mut item = self.add(name, kind);
+        if !matches!(stream.shape(), Shape::Bool | Shape::Number(_)) {
+            item.fail(SetupErrorKind::Unsupported);
+        }
+        item
     }
 
     /// [property](Self::property) for a value known without its type.
@@ -337,9 +394,10 @@ impl Registry {
 
     /// [freeze](Self::freeze) for a mount slot of a device with an API of its own.
     ///
-    /// When an item has a doc the model takes twice the room: the slot reads the one without docs too.
-    pub fn freeze_module(self) -> FrozenModule {
-        FrozenModule::new(self.finish())
+    /// When an item has a doc the model takes twice the room: the slot reads the one without docs too. `clock` gives
+    /// the time that batches and updates go by: a slot doesn't tell its module the time.
+    pub fn freeze_module(self, clock: fn() -> Instant) -> FrozenModule {
+        FrozenModule::new(self.finish(), clock)
     }
 
     fn finish(self) -> Finished {
@@ -367,11 +425,11 @@ impl Registry {
         {
             self.fail(SetupErrorKind::DuplicateName, name);
         } else if let Some(entry) = self.entries.get_mut(self.len) {
-            *entry = Slot(Place::Used(Entry {
+            *entry = Slot::used(Entry {
                 name,
                 doc: "",
                 kind,
-            }));
+            });
             index = Some(self.len);
             self.len += 1;
         } else {
@@ -412,7 +470,7 @@ impl Item<'_> {
         self
     }
 
-    /// Clients read it and can't write it. Nothing for a method.
+    /// Clients read it and can't write it. Nothing for a method or a stream.
     pub fn read_only(mut self) -> Self {
         if let Some(Entry {
             kind: Kind::Property { writable, .. },
@@ -424,7 +482,20 @@ impl Item<'_> {
         self
     }
 
-    /// The values clients may write. Nothing for a method.
+    /// The least time between two batches of a stream; a queue that is half full is sent earlier. 0 for a batch in
+    /// every poll. Nothing for another item.
+    pub fn batched(mut self, interval: Millis<u16>) -> Self {
+        if let Some(Entry {
+            kind: Kind::Stream { interval: us, .. },
+            ..
+        }) = self.entry()
+        {
+            *us = u32::from(interval.get()) * 1000;
+        }
+        self
+    }
+
+    /// The values clients may write. Nothing for a method or a stream.
     pub fn limits(mut self, range: Limits) -> Self {
         let Some(Entry {
             kind: Kind::Property { limits, .. },
@@ -453,7 +524,7 @@ impl Item<'_> {
     }
 
     fn entry(&mut self) -> Option<&mut Entry> {
-        self.registry.entries.get_mut(self.index?)?.0.entry_mut()
+        self.registry.entries.get_mut(self.index?)?.place.entry_mut()
     }
 }
 

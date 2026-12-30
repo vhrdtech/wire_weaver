@@ -30,7 +30,8 @@ defmt = { workspace = true, optional = true }
 exact_units = { workspace = true, features = ["dimensionless", "shrink_wrap", "thermal"] }
 shrink_wrap.workspace = true
 wire_weaver.workspace = true
-ww_client_server.workspace = true
+# `streams`: heads with the position of each batch
+ww_client_server = { workspace = true, features = ["streams"] }
 ww_device.workspace = true
 # `i64`: the ends of a range in the model
 ww_numeric = { workspace = true, features = ["i64"] }

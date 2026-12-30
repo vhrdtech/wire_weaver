@@ -40,7 +40,14 @@
 //! - [Registry::method_in_interrupt] is for the few short things that can't wait, such as a stop. A [Trigger] answers at
 //!   once and leaves the work to the loop.
 //!
-//! The only lock is a critical section around the copy of one value or call.
+//! The only lock is a critical section around the copy of one value, call or stream item.
+//!
+//! # Live values
+//!
+//! A client observes any property: when its [Cell] changes, the next poll sends the value. The firmware does nothing for
+//! it, and a burst of changes ends with the last value. A [Stream](stream::Stream) is for every number of a signal: the
+//! firmware pushes them, clients get them in batches, and what was dropped is counted. [CLIENTS_MAX] clients may do
+//! both at once.
 #![cfg_attr(not(feature = "std"), no_std)]
 
 mod call;
@@ -49,6 +56,7 @@ mod choice;
 mod error;
 mod frozen;
 mod model;
+mod observe;
 mod queue;
 mod range;
 mod registry;
@@ -60,11 +68,14 @@ pub use cell::{Cell, Source};
 pub use error::{SetupError, SetupErrorKind};
 pub use frozen::{Frozen, FrozenModule};
 pub use model::TYPES_MAX;
+pub use observe::CLIENTS_MAX;
 pub use queue::{CALL_LEN_MAX, CallPlace, CallQueue, Runner};
 pub use range::{Limits, Number, NumberType};
 pub use registry::{CALLS, Item, Method, NAME_LEN_MAX, Property, Registry, Slot, Storage};
 pub use value::{ChoiceDef, NumberShape, Quantity, Shape, Text, Value};
 pub use wire_weaver::CommonError;
+pub use ww_client_server::ww_si::Millis;
+pub use ww_device::Instant;
 pub use ww_device::mount::flat::Refusal;
 
 /// A temperature in °C, an `f32`.

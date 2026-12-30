@@ -29,11 +29,24 @@ pub(crate) enum HubLink {
     Once(Arc<ConnectedOnce>),
 }
 
+impl From<Weak<Reconnect>> for HubLink {
+    fn from(reconnect: Weak<Reconnect>) -> Self {
+        HubLink::Kept(reconnect)
+    }
+}
+
 /// What a connection that is made once was made with.
 pub(crate) struct ConnectedOnce {
     pub(crate) config: ValidatedConfig,
     /// The device's key as the hub names it
     pub(crate) key: Option<String>,
+}
+
+impl ConnectedOnce {
+    /// The key to name the device to the hub with.
+    pub(crate) fn hub_key(&self) -> Option<String> {
+        asked_key(&self.config).or_else(|| self.key.clone())
+    }
 }
 
 /// What to tell the hub of a level.

@@ -2,12 +2,11 @@
 //! what happens when this program is gone. Claims live in the ww hub, so a direct link takes none.
 
 use super::run_on_loop;
-use crate::client::prepared_connection::Reconnect;
+use crate::client::arming::tell::HubLink;
 use crate::connection_event::is_through_hub;
 use crate::event_loop::command::Command;
 use crate::hub::HubClient;
 use crate::{CallError, Error};
-use std::sync::Weak;
 use tokio::sync::oneshot;
 use tracing::{debug, warn};
 use wire_weaver::shrink_wrap::UNib32;
@@ -17,7 +16,7 @@ use ww_hub_api::ClaimErrorOwned;
 
 /// The claim to take with a hold, at the level's place in the device's own API.
 pub(crate) struct ClaimTarget {
-    reconnect: Weak<Reconnect>,
+    link: HubLink,
     path: Vec<UNib32>,
 }
 
@@ -32,9 +31,9 @@ pub(super) struct Claiming {
 }
 
 impl ClaimTarget {
-    pub(crate) fn new(reconnect: Weak<Reconnect>, path: &[ResourceIndex]) -> Self {
+    pub(crate) fn new(link: impl Into<HubLink>, path: &[ResourceIndex]) -> Self {
         ClaimTarget {
-            reconnect,
+            link: link.into(),
             path: path.iter().map(|n| n.get()).collect(),
         }
     }
@@ -58,7 +57,11 @@ impl ClaimTarget {
         taken: oneshot::Sender<Result<(), Error>>,
         mut released: oneshot::Receiver<()>,
     ) {
-        let Some(mut state) = self.reconnect.upgrade().map(|r| r.state.clone()) else {
+        let kept = match &self.link {
+            HubLink::Kept(reconnect) => reconnect.upgrade().map(|r| r.state.clone()),
+            HubLink::Once(_) => return self.keep_once(&who, taken, released).await,
+        };
+        let Some(mut state) = kept else {
             _ = taken.send(Err(Error::Disconnected));
             return;
         };
@@ -99,15 +102,43 @@ impl ClaimTarget {
         }
     }
 
+    /// Holds the claim until `released` closes, on a link through the hub that nothing connects again.
+    async fn keep_once(
+        &self,
+        who: &str,
+        taken: oneshot::Sender<Result<(), Error>>,
+        released: oneshot::Receiver<()>,
+    ) {
+        let held = match self.claim(who).await {
+            Ok(claimed) => claimed,
+            Err(e) => {
+                // whoever asked may be gone
+                _ = taken.send(Err(e));
+                return;
+            }
+        };
+        _ = taken.send(Ok(()));
+        // it closes, nothing is sent on it
+        _ = released.await;
+        if let Some(claimed) = held {
+            claimed.release().await;
+        }
+    }
+
     /// `Ok(None)`: the hub can't give one out, but nobody else has one either.
     async fn claim(&self, who: &str) -> Result<Option<Claimed>, Error> {
-        let Some(reconnect) = self.reconnect.upgrade() else {
-            return Err(Error::Disconnected);
+        let reconnect;
+        let (config, key) = match &self.link {
+            HubLink::Kept(kept) => {
+                reconnect = kept.upgrade().ok_or(Error::Disconnected)?;
+                (reconnect.config(), reconnect.device_key())
+            }
+            HubLink::Once(link) => (&link.config, link.hub_key()),
         };
-        let Some(key) = reconnect.device_key() else {
+        let Some(key) = key else {
             return Ok(None);
         };
-        let hub = match crate::device_move::connect_hub(reconnect.config()).await {
+        let hub = match crate::device_move::connect_hub(config).await {
             Ok(hub) => hub,
             Err(e) => {
                 warn!("no claim with the hold: {e}");
@@ -153,6 +184,7 @@ impl Claimed {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::Weak;
     use ww_client_server::PathKind;
     use ww_client_server::resource_path;
 

@@ -746,15 +746,18 @@ impl Commander {
     }
 
     /// The claim to take with a hold on the level at `path_kind`: where the level has `#[claim]`, for a connection that
-    /// may go through the ww hub.
+    /// may go through the ww hub. None for a view of a mounted API.
     #[cfg(feature = "hub")]
     fn claim_target(&self, path_kind: &PathKindOwned) -> Option<ClaimTarget> {
-        self.reconnect.as_ref()?;
+        if !self.prefix.is_empty() {
+            return None;
+        }
+        let link = self.hub_link.clone()?;
         let PathKindOwned::Absolute { path } = path_kind else {
             return None;
         };
         self.on_the_way(path_kind, |api, chain| chain.last()?.0.claim_mode(api))??;
-        Some(ClaimTarget::new(self.retry_handle(), path))
+        Some(ClaimTarget::new(link, path))
     }
 
     /// What to tell the ww hub of a level this program arms, for a connection that may go through one.

@@ -695,16 +695,13 @@ impl RxDispatcher {
                         shared.wake();
                         return;
                     }
-                    // an observed level whose element of a resource array was removed (API-63)
-                    if let RawStreamEvent::Sideband(ww_client_server::StreamSideband::Close) = &ev
-                        && let Some(route) = self.observe_routes.remove(&path)
-                    {
-                        route.on_ended();
-                        return;
-                    }
+                    let mut is_taken = false;
                     if let Some(listeners) = self.stream_handlers.get_mut(&path) {
                         listeners.retain(|l| match l.events.send(ev.clone()) {
-                            Ok(()) => true,
+                            Ok(()) => {
+                                is_taken = true;
+                                true
+                            }
                             Err(SendError::Gone) => {
                                 debug!("dropped subscriber for stream at {:?}", path);
                                 false
@@ -715,12 +712,22 @@ impl RxDispatcher {
                                     limit,
                                 });
                                 // it hears that the link went
+                                is_taken = true;
                                 true
                             }
                         });
                         if listeners.is_empty() {
                             self.stream_handlers.remove(&path);
                         }
+                    }
+                    // an observed level whose element of a resource array was removed (API-63). Who listens at a
+                    // level's path reads the introspection data of the API there, and the `Close` ends that data
+                    if !is_taken
+                        && let RawStreamEvent::Sideband(ww_client_server::StreamSideband::Close) =
+                            ev
+                        && let Some(route) = self.observe_routes.remove(&path)
+                    {
+                        route.on_ended();
                     }
                 }
                 EventKind::StreamItem { path, head, data } => {
@@ -1052,6 +1059,52 @@ mod tests {
                 mount,
             },
         );
+    }
+
+    /// A `Close` at `path` as a device sends it on its own.
+    fn close(rx: &mut RxDispatcher, path: &[ResourceIndex]) {
+        let mut buf = [0u8; 32];
+        let sideband = ww_client_server::StreamSideband::Close;
+        let event = ww_client_server::util::ser_stream_sideband_event(&mut buf, 0, path, sideband);
+        rx.handle_msg(DispatcherMessage::MessageBytes(event.unwrap()));
+    }
+
+    /// The introspection data of a mounted API comes at the path of its root level, and a `Close` ends the data: the
+    /// observed level goes on. Once nobody reads such data, a `Close` ends the level (API-63).
+    #[test]
+    fn the_end_of_introspection_data_ends_no_observed_level() {
+        let mut rx = RxDispatcher::default();
+        let api = resource_path([0, 1]).to_vec();
+        let level = crate::client::observe::tests::level(&api);
+        rx.handle_cmd(
+            Instant::now(),
+            DispatcherCommand::ObserveRoute {
+                hook: Box::new(ObserveRouteHook {
+                    path: api.clone(),
+                    route: level.clone(),
+                }),
+            },
+        );
+        let (stream_event_tx, mut data) = event_queue(DEFAULT_STREAM_QUEUE_BYTES);
+        rx.handle_cmd(
+            Instant::now(),
+            DispatcherCommand::OnStreamEvent {
+                path_kind: PathKindOwned::Absolute { path: api.clone() },
+                stream_event_tx,
+                registered_tx: oneshot::channel().0,
+                sink: None,
+                mount: MountBinding::default(),
+            },
+        );
+        close(&mut rx, &api);
+        assert!(!level.is_ended());
+        let mut heard = std::iter::from_fn(|| data.try_recv().ok());
+        let end = RawStreamEvent::Sideband(ww_client_server::StreamSideband::Close);
+        assert!(heard.any(|event| event == end), "the reader hears the end");
+
+        drop(data);
+        close(&mut rx, &api);
+        assert!(level.is_ended());
     }
 
     /// Plain streams, sinks and counted streams are known with the tags they were opened with; a resume that moves a

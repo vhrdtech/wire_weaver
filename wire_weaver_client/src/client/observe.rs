@@ -1404,8 +1404,14 @@ impl<U: LevelUpdate, T> Drop for Observer<U, T> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
+
+    /// A level at `path` that nobody observes yet.
+    pub(crate) fn level(path: &[ResourceIndex]) -> Arc<dyn LevelRoute> {
+        let mount = MountBinding::default();
+        level_of(&mut HashMap::new(), path, &mount).expect("no other level is there")
+    }
 
     fn cfg(entries: &[(u32, ObserveMode)], budget: Option<u32>) -> ObserveConfig {
         ObserveConfig {

@@ -339,4 +339,4 @@ pub(crate) fn call_path(level: &[u32], mount: u32, method: u32) -> Vec<u32> {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

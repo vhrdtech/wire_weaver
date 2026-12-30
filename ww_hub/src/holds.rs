@@ -349,9 +349,13 @@ impl Holds {
             // without a seq no answer comes
             Act::End if secret.is_arming() && request.seq.0 != 0 => {
                 let mut known = self.taken.iter_mut();
-                let held = known.find(|held| held.is(secret, &taken.level))?;
-                held.ending = true;
-                Some(Asked::Disarm(held.id))
+                match known.find(|held| held.is(secret, &taken.level)) {
+                    Some(held) => {
+                        held.ending = true;
+                        Some(Asked::Disarm(held.id))
+                    }
+                    None => Some(Asked::End(None)),
+                }
             }
             Act::End => Some(Asked::End(
                 self.take_out(secret, &taken.level).map(Box::new),

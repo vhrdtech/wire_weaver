@@ -3,12 +3,12 @@
 
 use crate::client::hold::run_on_loop;
 use crate::client::prepared_connection::Reconnect;
-use crate::config::ConfigPiece;
+use crate::config::{ConfigPiece, ValidatedConfig};
 use crate::connection_event::is_through_hub;
 use crate::event_loop::command::Command;
 use crate::hub::HubClient;
 use crate::{CallError, Error};
-use std::sync::Weak;
+use std::sync::{Arc, Weak};
 use tokio::sync::{oneshot, watch};
 use tracing::{debug, warn};
 use wire_weaver::call::ErrorKind as CallErrorKind;
@@ -20,9 +20,25 @@ use ww_si::Millis;
 /// The time in force, once the device granted one. The hub is told until this is dropped.
 pub(crate) type Telling = watch::Sender<Option<Millis<u32>>>;
 
+/// How a connection reaches the hub it may go through.
+#[derive(Clone)]
+pub(crate) enum HubLink {
+    /// The link may go to the hub, away from it and to a new one.
+    Kept(Weak<Reconnect>),
+    /// Made by `connect_blocking()` through the hub: nothing connects it again.
+    Once(Arc<ConnectedOnce>),
+}
+
+/// What a connection that is made once was made with.
+pub(crate) struct ConnectedOnce {
+    pub(crate) config: ValidatedConfig,
+    /// The device's key as the hub names it
+    pub(crate) key: Option<String>,
+}
+
 /// What to tell the hub of a level.
 pub(crate) struct TellTarget {
-    reconnect: Weak<Reconnect>,
+    link: HubLink,
     /// The level's place in the device's own API
     level: Vec<UNib32>,
     /// The item id of the trait's mount in the level
@@ -42,14 +58,9 @@ pub(crate) struct Starting {
 }
 
 impl TellTarget {
-    pub(crate) fn new(
-        reconnect: Weak<Reconnect>,
-        level: &[ResourceIndex],
-        mount: UNib32,
-        who: String,
-    ) -> Self {
+    pub(crate) fn new(link: HubLink, level: &[ResourceIndex], mount: UNib32, who: String) -> Self {
         TellTarget {
-            reconnect,
+            link,
             level: level.iter().map(|n| n.get()).collect(),
             mount,
             who,
@@ -73,7 +84,15 @@ impl TellTarget {
         told: oneshot::Sender<()>,
         mut time: watch::Receiver<Option<Millis<u32>>>,
     ) {
-        let Some(mut state) = self.reconnect.upgrade().map(|r| r.state.clone()) else {
+        let kept = match &self.link {
+            HubLink::Kept(reconnect) => reconnect.upgrade().map(|r| r.state.clone()),
+            HubLink::Once(_) => {
+                self.tell(None).await;
+                _ = told.send(());
+                return;
+            }
+        };
+        let Some(mut state) = kept else {
             return;
         };
         if is_through_hub(&state.borrow_and_update()) {
@@ -98,19 +117,36 @@ impl TellTarget {
 
     /// The level is armed with or without the hub's help, so nothing here is an error of the program.
     async fn tell(&mut self, time: Option<Millis<u32>>) {
-        let Some(reconnect) = self.reconnect.upgrade() else {
-            return;
+        let told = match &self.link {
+            HubLink::Kept(reconnect) => {
+                let Some(reconnect) = reconnect.upgrade() else {
+                    return;
+                };
+                let key = reconnect.device_key();
+                self.tell_through(reconnect.config(), key, time).await
+            }
+            HubLink::Once(link) => {
+                self.tell_through(&link.config, link.key.clone(), time)
+                    .await
+            }
         };
-        let Some(key) = hub_key(&reconnect) else {
-            return;
-        };
-        let told = match crate::device_move::connect_hub(reconnect.config()).await {
-            Ok(hub) => self.tell_hub(&hub, key, time).await,
-            Err(e) => Err(CallError::Client(Error::Other(e.to_string()))),
-        };
-        if let Some(warning) = self.warning(told) {
+        if let Some(warning) = told.and_then(|told| self.warning(told)) {
             warn!("{warning}");
         }
+    }
+
+    /// Tells the hub that `config` leads to. `None` for a device without a key: no hub knows it.
+    async fn tell_through(
+        &self,
+        config: &ValidatedConfig,
+        device_key: Option<String>,
+        time: Option<Millis<u32>>,
+    ) -> Option<Result<(), CallError<TellError>>> {
+        let key = asked_key(config).or(device_key)?;
+        Some(match crate::device_move::connect_hub(config).await {
+            Ok(hub) => self.tell_hub(&hub, key, time).await,
+            Err(e) => Err(CallError::Client(Error::Other(e.to_string()))),
+        })
     }
 
     async fn tell_hub(
@@ -165,14 +201,13 @@ impl TellTarget {
     }
 }
 
-/// The key the hub names the device by: the one it was asked for with, or the one the device has.
-fn hub_key(reconnect: &Reconnect) -> Option<String> {
-    let mut pieces = reconnect.config().pieces.iter().rev();
-    let asked = pieces.find_map(|piece| match piece {
+/// The key that `config` asks the hub for the device with.
+fn asked_key(config: &ValidatedConfig) -> Option<String> {
+    let mut pieces = config.pieces.iter().rev();
+    pieces.find_map(|piece| match piece {
         ConfigPiece::HubDevice { key, .. } => Some(key.clone()),
         _ => None,
-    });
-    asked.or_else(|| reconnect.device_key())
+    })
 }
 
 /// Whether the hub has no `Hub::armed`: one from before it answers that there is no such path.

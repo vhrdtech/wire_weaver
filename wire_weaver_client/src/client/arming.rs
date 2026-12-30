@@ -3,7 +3,7 @@
 
 use crate::client::hold::kept::{Ask, Asking, Ending, KeptLevel, Protocol, Terms};
 use crate::client::hold::state::{HoldRegistry, LevelLost, Loss, Sign};
-use crate::{CallError, DecodeReply, Error};
+use crate::{CallError, DecodeReply, Error, Promise};
 use std::fmt::{Debug, Formatter};
 use std::time::Duration;
 use wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned;
@@ -174,7 +174,7 @@ impl Protocol for ArmingCalls {
 }
 
 /// A level to arm, see [Commander::prepare_arm](crate::Commander::prepare_arm).
-#[must_use = "PreparedArm does nothing, unless send() or blocking_send() is used"]
+#[must_use = "PreparedArm does nothing, unless send(), blocking_send() or promise() is used"]
 pub struct PreparedArm {
     pub(crate) asking: Asking,
     /// The item id of the trait's mount in the level
@@ -256,6 +256,17 @@ pub struct Armed {
 impl Debug for Armed {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Armed")
+
+    /// [send](Self::send) as a promise named `name`, for an immediate mode UI. Such a program usually asks for
+    /// [auto_ping](Self::auto_ping) too, as it may not draw for longer than the time.
+    #[must_use = "dropping a Promise cancels its arming"]
+    pub fn promise(self, name: &'static str) -> Promise<Armed> {
+        match self.asking.transport_cmd_tx.promises.get() {
+            // sent once: trying again is the program's decision
+            Ok(runtime) => Promise::spawn(&runtime, name, self.send()),
+            Err(e) => Promise::error(e, name),
+        }
+    }
             .field("level", &self.kept.name())
             .field("time", &self.time())
             .finish_non_exhaustive()

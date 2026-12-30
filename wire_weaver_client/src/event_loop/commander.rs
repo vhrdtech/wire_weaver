@@ -7,7 +7,7 @@ use crate::PreparedDisconnect;
 use crate::PreparedHold;
 use crate::Stream;
 #[cfg(feature = "hub")]
-use crate::client::arming::tell::TellTarget;
+use crate::client::arming::tell::{HubLink, TellTarget};
 #[cfg(feature = "hub")]
 use crate::client::hold::claim::ClaimTarget;
 use crate::client::hold::kept::Asking;
@@ -118,6 +118,10 @@ pub struct Commander {
     /// Commander made by hand or connected with `connect_blocking`.
     reconnect: Option<Arc<Reconnect>>,
     /// Shared by all clones: the one that drops last disconnects, see the `Drop` impl, unless this is true: the event
+    /// The way to the ww hub, for what it has to know of an armed level (SRV-122); `None` where no hub is on the way,
+    /// and for a Commander made by hand.
+    #[cfg(feature = "hub")]
+    hub_link: Option<HubLink>,
     /// loop was stopped by [Commander::disconnect] (`asynch` or `blocking`) and has not run again since.
     clones: Arc<AtomicBool>,
     /// The thread of the current-thread tokio runtime the connect ran on, which runs its event loop: a drop
@@ -238,6 +242,8 @@ pub(crate) struct WeakCommander {
     downloads: Downloads,
     mounted_observes: MountedObserves,
     #[cfg(feature = "clock_sync")]
+    #[cfg(feature = "hub")]
+    hub_link: Option<HubLink>,
     clock_sync: Option<Weak<crate::clock_sync::auto::Shared>>,
 }
 
@@ -274,6 +280,8 @@ impl WeakCommander {
             // the keeper holds the Reconnect itself
             reconnect: None,
             #[cfg(feature = "clock_sync")]
+            #[cfg(feature = "hub")]
+            hub_link: self.hub_link.clone(),
             clock_sync: match &self.clock_sync {
                 Some(weak) => Some(weak.upgrade()?),
                 None => None,
@@ -432,6 +440,8 @@ impl Commander {
             mounted_observes: MountedObserves::default(),
             reconnect: None,
             clones: Arc::new(AtomicBool::new(false)),
+            #[cfg(feature = "hub")]
+            hub_link: None,
             loop_thread: current_thread_runtime(),
             #[cfg(feature = "clock_sync")]
             clock_sync: None,
@@ -725,10 +735,9 @@ impl Commander {
         mount: UNib32,
         who: &str,
     ) -> Option<TellTarget> {
-        self.reconnect.as_ref()?;
+        let link = self.hub_link.clone()?;
         let level = path_kind_path(path_kind.as_ref().ok()?)?;
-        let who = who.to_owned();
-        Some(TellTarget::new(self.retry_handle(), level, mount, who))
+        Some(TellTarget::new(link, level, mount, who.to_owned()))
     }
 
     pub(crate) fn transport(&self) -> TransportCommander {
@@ -1377,9 +1386,17 @@ impl Commander {
     ///   ([Pinged](crate::RetryNow::Pinged)).
     /// - A connection that doesn't reconnect by itself is left as it is ([NotTrying](crate::RetryNow::NotTrying)).
     pub async fn retry_now(&self) -> crate::RetryNow {
+        #[cfg(feature = "hub")]
+        self.set_hub_link(HubLink::Kept(Arc::downgrade(&reconnect)));
         match &self.reconnect {
             Some(r) => r.retry_now().await,
             None => crate::RetryNow::NotTrying,
+    /// The connection goes through the ww hub, or may.
+    #[cfg(feature = "hub")]
+    pub(crate) fn set_hub_link(&mut self, link: HubLink) {
+        self.hub_link = Some(link);
+    }
+
         }
     }
 
@@ -1462,6 +1479,9 @@ impl Commander {
             facts: self.facts.clone(),
             traits_only: self.traits_only,
             any_api: self.any_api,
+            // its levels are the device's, the hub names them by their whole path
+            #[cfg(feature = "hub")]
+            hub_link: self.hub_link.clone(),
             global_paths: self.global_paths.clone(),
             detail_renderers: self.detail_renderers.clone(),
             promises: self.promises.clone(),
@@ -1506,6 +1526,8 @@ impl Commander {
     #[cfg(feature = "clock_sync")]
     pub(crate) fn prepare_clock_sync(&mut self) -> Option<crate::clock_sync::auto::Senders> {
         if crate::rt::can_spawn().is_err() {
+            #[cfg(feature = "hub")]
+            hub_link: self.hub_link.clone(),
             debug!("no tokio runtime: the connection doesn't steer the device's clock");
             return None;
         }

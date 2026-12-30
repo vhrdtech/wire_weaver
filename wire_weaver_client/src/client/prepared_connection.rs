@@ -2,6 +2,8 @@ use std::collections::VecDeque;
 use std::{any::Any, marker::PhantomData};
 
 use crate::blocking::off_runtime;
+#[cfg(feature = "hub")]
+use crate::client::arming::tell::{ConnectedOnce, HubLink};
 use crate::client::introspect::ApiOf;
 use crate::compat::{ApiCompat, ApiMatch};
 use crate::config::InterfaceKind;
@@ -186,13 +188,28 @@ impl<T: WwClient> PreparedConnection<T> {
                             try_connect_blocking(&cmd_tx, handle, &info.to_string(), &config)
                         })
                         .map_err(|e| connect_failed(info, e))?;
+                    // for the levels it arms; a direct link has no hub to tell
+                    #[cfg(feature = "hub")]
+                    let hub_link = via_hub.then(|| {
+                        HubLink::Once(Arc::new(ConnectedOnce {
+                            config: config.clone(),
+                            key: key.clone(),
+                        }))
+                    });
                     #[cfg(feature = "clock_sync")]
                     let clock = ClockStart::new(&config, key, watch::channel(via_hub).1);
-                    #[cfg(not(feature = "clock_sync"))]
+                    #[cfg(not(any(feature = "clock_sync", feature = "hub")))]
                     let _ = (key, via_hub);
-                    #[allow(unused_mut, reason = "mutated only with the `clock_sync` feature")]
+                    #[allow(
+                        unused_mut,
+                        reason = "mutated only with the `clock_sync` and `hub` features"
+                    )]
                     let mut commander = debug_span!(spans::LEARN)
                         .in_scope(|| create_commander_blocking(config, cmd_tx, device_api_info))?;
+                    #[cfg(feature = "hub")]
+                    if let Some(link) = hub_link {
+                        commander.set_hub_link(link);
+                    }
                     #[cfg(feature = "clock_sync")]
                     clock.start(&mut commander);
                     return Ok(T::try_from_cmd(commander)?);

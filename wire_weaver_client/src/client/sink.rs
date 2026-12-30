@@ -1,3 +1,4 @@
+use crate::client::mount_tags::MountBinding;
 use crate::event_loop::command::Command;
 use crate::event_loop::commander::TransportCommander;
 use crate::event_loop::event_queue::{TryRecvError, events_max};
@@ -72,6 +73,8 @@ pub struct Sink<T> {
 pub struct SinkLink {
     path_kind: PathKindOwned,
     queue_bytes: usize,
+    /// What the sink's requests are built for, shared with its handle (SRV-129)
+    pub(crate) mount: MountBinding,
     state: Mutex<LinkState>,
     /// Wakes a handle waiting for the resume
     resumed: Notify,
@@ -106,10 +109,11 @@ impl std::fmt::Debug for SinkLink {
 }
 
 impl SinkLink {
-    pub(crate) fn new(path_kind: PathKindOwned, queue_bytes: usize) -> Self {
+    pub(crate) fn new(path_kind: PathKindOwned, queue_bytes: usize, mount: MountBinding) -> Self {
         SinkLink {
             path_kind,
             queue_bytes,
+            mount,
             state: Mutex::default(),
             resumed: Notify::new(),
         }

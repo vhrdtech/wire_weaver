@@ -10,6 +10,7 @@
 //! still leave a stale entry until a request under it is refused with `BadIndex`: a device that never reuses an
 //! index within a session closes that gap.
 
+use crate::client::mount_tags::MountBinding;
 use crate::locked::Locked;
 use crate::{Commander, Error, Stream, StreamError};
 use std::collections::{HashMap, VecDeque};
@@ -159,12 +160,16 @@ impl KeyCaches {
 pub(crate) struct KeyNotes {
     caches: KeyCaches,
     array: ArrayPath,
+    /// The API whose keys these are: an answer that comes after the view learned another one teaches nothing (SRV-129)
+    mount: MountBinding,
 }
 
 impl KeyNotes {
     pub(crate) fn learn(&self, index: u32, key: Vec<u8>) {
-        self.caches
-            .with(&self.array, |cache| cache.learn(index, key));
+        if self.mount.check().is_ok() {
+            self.caches
+                .with(&self.array, |cache| cache.learn(index, key));
+        }
     }
 
     pub(crate) fn forget(&self, index: u32) {
@@ -228,6 +233,7 @@ pub struct Keyed<'c> {
 impl Commander {
     /// The keyed array whose `keyed!` companion is at `keys`, `of` the array's id in the same level.
     pub fn keyed(&self, keys: PathKind<'_>, of: u32) -> Result<Keyed<'_>, Error> {
+        let mount = self.binding(&self.facts());
         let keys = to_owned(keys)?;
         let mut array = keys.clone();
         let path = path_mut(&mut array);
@@ -243,6 +249,7 @@ impl Commander {
             notes: array.map(|array| KeyNotes {
                 caches: self.keys.clone(),
                 array,
+                mount,
             }),
         })
     }

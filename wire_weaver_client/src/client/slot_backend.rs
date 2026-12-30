@@ -88,7 +88,8 @@ impl MountBackend for Commander {
     }
 }
 
-/// `op` at `path` through `cmd`, refused when `cmd` learned another API than `built_for`.
+/// `op` at `path` through `cmd`, refused when `cmd` learned another API than `built_for`. What is compared is what the
+/// request is sent with, also when the view learns another API meanwhile.
 async fn request_for(
     cmd: &Commander,
     cx: &CallContext,
@@ -96,6 +97,7 @@ async fn request_for(
     path: &[u32],
     op: PathOp,
 ) -> Result<PathAnswer, call::Error> {
+    let cmd = &cmd.fixed();
     let now = cmd.api_hash();
     if now.as_ref() != Some(built_for) {
         return Err(MountChanged::new(Some(built_for.clone()), now).into());
@@ -107,13 +109,11 @@ async fn request_for(
 
 /// `error` as [MountChanged] when the device's slot refused the request for its API, else as it is.
 fn changed(error: call::Error, built_for: Option<&ApiHashOwned>) -> call::Error {
-    let refused = error
-        .cause()
-        .and_then(|cause| cause.downcast_ref::<Error>());
-    let refused = matches!(
-        refused,
-        Some(Error::RemoteError(remote)) if matches!(remote.kind, ErrorKindOwned::MountChanged)
-    );
+    let refused = match error.cause().and_then(|cause| cause.downcast_ref()) {
+        Some(Error::RemoteError(remote)) => matches!(remote.kind, ErrorKindOwned::MountChanged),
+        Some(Error::MountChanged { .. }) => true,
+        _ => false,
+    };
     if refused {
         // the device doesn't say what it has now, and the view may not have learned it yet
         MountChanged::new(built_for.cloned(), None).into()
@@ -486,10 +486,16 @@ mod tests {
         let built_for = ApiHashOwned { hash: vec![7; 8] };
         let error = changed(answered(ErrorKindOwned::MountChanged), Some(&built_for));
         assert_eq!(error.kind(), call::ErrorKind::Unavailable);
-        assert_eq!(
-            MountChanged::of(&error),
-            Some(&MountChanged::new(Some(built_for.clone()), None))
-        );
+        let expected = MountChanged::new(Some(built_for.clone()), None);
+        assert_eq!(MountChanged::of(&error), Some(&expected));
+
+        let of_view = Error::MountChanged {
+            slot: vec![0],
+            now: None,
+        };
+        let error = changed(of_view.into(), Some(&built_for));
+        assert_eq!(error.kind(), call::ErrorKind::Unavailable);
+        assert_eq!(MountChanged::of(&error), Some(&expected));
 
         let other = changed(answered(ErrorKindOwned::Unavailable), Some(&built_for));
         assert_eq!(MountChanged::of(&other), None);

@@ -138,15 +138,18 @@ impl DynResource {
     /// error for any other resource.
     pub fn mount_slot<'c>(&self, cmd: &'c Commander) -> Result<MountSlot<'c>, Error> {
         match &self.node {
-            Node::Mount(_) => cmd.mount_slot(self.path_kind()?),
+            Node::Mount(_) => MountSlot::found(cmd, self.found.as_ref(), self.path_kind()?),
             _ => Err(self.not_a("mount slot")),
         }
     }
 
     /// The root of the API mounted at this slot, from `view`'s introspection data: an error while the slot is
-    /// empty, or when the backend has no introspection data.
+    /// empty, or when the backend has no introspection data. Requests to it and what is found under it fail with
+    /// [Error::MountChanged] once the view knows another API there: walk again.
     pub fn mounted_root(&self, view: &MountView) -> Result<DynResource, Error> {
-        let Some(bundle) = view.commander().device_introspect() else {
+        // the API and its tags, both of one moment
+        let facts = view.commander().facts();
+        let Some(bundle) = &facts.device_introspect else {
             let why = if view.has_learned() {
                 "its backend has no introspection data"
             } else {
@@ -157,8 +160,9 @@ impl DynResource {
                 self.display_path()
             )));
         };
-        let mut root = DynResource::root(bundle.api_bundle);
+        let mut root = DynResource::root(bundle.api_bundle.clone());
         root.path = self.path.clone();
+        root.found = Some(facts.mount.tags.clone());
         Ok(root)
     }
 }

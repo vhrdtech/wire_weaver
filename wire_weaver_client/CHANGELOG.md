@@ -2,6 +2,7 @@
 
 ### Breaking
 
+- `Error` has the variants `MountChanged` and `StagedLost`: add them where you match every variant (SRV-129).
 - `internal::Command::Forward` has a `check`, asked when the request goes out: add `check: None` (SRV-118).
 - The tag of `internal::Command::Forward` is a `ForwardTag`: `Some(n)` is `Answered(n)`, a request without an answer `Unanswered(n)` (SRV-118).
 - `BusTime::is_leader` and `leader` were `is_master` and `master` (STD-51).
@@ -48,6 +49,11 @@
 
 ### Added
 
+- Requests of a mount view name the API they were built for; after a module change they fail with `Error::MountChanged` (SRV-129).
+- A commit in a mount view fails with `Error::StagedLost`, naming the values, when a reload lost some (SRV-129).
+- A resource found by `DynResource::walk_mounted` fails with `Error::MountChanged` once another API is mounted: walk again (SRV-129).
+- A mount view through a `ww` hub older than its slot's API tags is refused with the way out (SRV-129).
+- A mount view opens its streams again when its slot counts a reload that never left it empty (SRV-129).
 - `ClientConfig::peer_timeout` sets how long a device may be silent, or turns that limit off (CLT-123).
 - `DynResource::stream_with` opens a plain stream function with arguments and gives its result (CLT-23).
 - `DynResource::property_error` decodes an API's own error from a refused property read or write (TOOL-27).
@@ -90,6 +96,7 @@
 
 ### Fixes
 
+- An observe request that can't be built returns its error, it no longer blocks the caller for good (SRV-129).
 - `disarm` and `Hold::end` of a lost level send nothing and fail with the loss (SRV-122).
 - `alive` counts answers slower than a quarter of the time; after a known loss it ends the level (SRV-122).
 - Programs connected with `connect_blocking()` through the ww hub take the claim with a hold or an arming (SRV-122).

@@ -251,6 +251,7 @@ impl DynResource {
         cmd: &Commander,
         key: &ValueOwned,
     ) -> Result<Option<DynResource>, Error> {
+        let cmd = &*self.on(cmd)?;
         let (companion, key_bytes, args) = self.index_of_request(key)?;
         let index = companion
             .keyed(cmd)?
@@ -265,6 +266,7 @@ impl DynResource {
         cmd: &Commander,
         key: &ValueOwned,
     ) -> Result<Option<DynResource>, Error> {
+        let cmd = &*self.on(cmd)?;
         let (companion, key_bytes, args) = self.index_of_request(key)?;
         let index = companion
             .keyed(cmd)?
@@ -344,7 +346,8 @@ impl DynResource {
         if self.item.as_ref()?.id.0 != id {
             return None;
         }
-        companion.keyed(cmd).ok()?.notes().cloned()
+        let cmd = self.on(cmd).ok()?;
+        companion.keyed(&cmd).ok()?.notes().cloned()
     }
 
     /// The cache follows a read of `key[i]`.

@@ -1,3 +1,4 @@
+use crate::client::mount_tags::Refusal;
 use crate::client::observe::{LevelRoute, ObserveRouteHook};
 use crate::client::positioned::Shared;
 use crate::client::prepared_stream_open::decode_opened;
@@ -29,8 +30,17 @@ pub(crate) type ResponseReceiver = oneshot::Receiver<Result<Vec<u8>, Error>>;
 #[derive(Debug)]
 pub struct ResponseSender {
     done: oneshot::Sender<Result<Vec<u8>, Error>>,
+    /// What few requests need: apart, to keep [Command] small.
+    more: Option<Box<More>>,
+}
+
+/// What a [ResponseSender] has for a timed request or one into a mount slot.
+#[derive(Debug, Default)]
+struct More {
     /// Told when the device keeps a timed request until its time (API-66), dropped with the answer otherwise.
     queued: Option<oneshot::Sender<()>>,
+    /// The request went into a mount slot (SRV-129): reads the slot's refusal.
+    refusal: Option<Refusal>,
 }
 
 impl ResponseSender {
@@ -38,15 +48,26 @@ impl ResponseSender {
     pub(crate) fn with_queued() -> (Self, ResponseReceiver, oneshot::Receiver<()>) {
         let (done, done_rx) = oneshot::channel();
         let (queued, queued_rx) = oneshot::channel();
-        let sender = ResponseSender {
-            done,
-            queued: Some(queued),
-        };
+        let mut sender = ResponseSender::from(done);
+        sender.more.get_or_insert_default().queued = Some(queued);
         (sender, done_rx, queued_rx)
     }
 
-    pub(crate) fn send(self, answer: Result<Vec<u8>, Error>) -> Result<(), Result<Vec<u8>, Error>> {
-        self.done.send(answer)
+    /// The answer passes `refusal` first, also when nobody waits for it anymore.
+    pub(crate) fn watched_by(mut self, refusal: Refusal) -> Self {
+        self.more.get_or_insert_default().refusal = Some(refusal);
+        self
+    }
+
+    pub(crate) fn send(
+        mut self,
+        answer: Result<Vec<u8>, Error>,
+    ) -> Result<(), Result<Vec<u8>, Error>> {
+        let refusal = self.more.as_mut().and_then(|more| more.refusal.take());
+        self.done.send(match refusal {
+            Some(refusal) => refusal.read(answer),
+            None => answer,
+        })
     }
 
     /// Nobody waits for the answer anymore.
@@ -55,7 +76,7 @@ impl ResponseSender {
     }
 
     fn queued(&mut self) {
-        if let Some(queued) = self.queued.take() {
+        if let Some(queued) = self.more.as_mut().and_then(|more| more.queued.take()) {
             // nobody asked whether the request waits
             _ = queued.send(());
         }
@@ -64,7 +85,7 @@ impl ResponseSender {
 
 impl From<oneshot::Sender<Result<Vec<u8>, Error>>> for ResponseSender {
     fn from(done: oneshot::Sender<Result<Vec<u8>, Error>>) -> Self {
-        ResponseSender { done, queued: None }
+        ResponseSender { done, more: None }
     }
 }
 
@@ -857,12 +878,13 @@ impl RxDispatcher {
                 return false;
             }
             while let Some(sideband) = inner.poll(now_ms) {
+                let kind = RequestKindOwned::StreamSideband { sideband };
                 let req = ww_client_server::RequestOwned {
                     seq: UVlq32Backfill(0),
                     priority: ww_client_server::Priority::NORMAL.to_wire(),
                     context: None,
                     path_kind: PathKindOwned::Absolute { path: path.clone() },
-                    kind: RequestKindOwned::StreamSideband { sideband },
+                    kind: shared.mount.wrap(kind),
                 };
                 match req.to_ww_bytes_owned() {
                     Ok(bytes) => out.push(bytes),

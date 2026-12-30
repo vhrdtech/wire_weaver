@@ -18,6 +18,7 @@ use ww_si::Micros;
 use ww_stream::{Opened, StreamCursor};
 
 use crate::client::batch::{ItemTime, Unpack, Unpacker};
+use crate::client::mount_tags::MountBinding;
 use crate::client::positioned::{AckMode, PositionedConfig, PositionedStream, Shared};
 use crate::error_list::{self, ErrorList};
 use crate::event_loop::command::{Command, RawReopen, StreamOpenHook};
@@ -427,8 +428,11 @@ impl<R: StreamOpenResult, S: StreamHandle> PreparedStreamOpen<R, S> {
         }
         let (done_tx, done_rx) = oneshot::channel();
         let priority = self.transport_cmd_tx.priority;
+        let mount = &self.transport_cmd_tx.mount;
+        mount.check()?;
         let open = |raw| {
             stream_open_request(
+                mount,
                 &self.path_kind,
                 priority,
                 self.resume,
@@ -444,7 +448,7 @@ impl<R: StreamOpenResult, S: StreamHandle> PreparedStreamOpen<R, S> {
         let Some(delivery) = self.delivery else {
             let cmd = Command::SendMessage {
                 bytes: request,
-                done_tx: Some((done_tx.into(), timeout)),
+                done_tx: Some((mount.watch(done_tx), timeout)),
                 trace: None,
             };
             let parts = Parts::Plain {
@@ -460,7 +464,7 @@ impl<R: StreamOpenResult, S: StreamHandle> PreparedStreamOpen<R, S> {
                 "counted and reliable streams can only be opened on an absolute path yet".into(),
             ));
         };
-        let shared = Shared::new(
+        let shared = Shared::in_mount(
             path.clone(),
             PositionedConfig {
                 delivery,
@@ -470,16 +474,18 @@ impl<R: StreamOpenResult, S: StreamHandle> PreparedStreamOpen<R, S> {
                 max_age_us: self.max_age_us,
                 compression: self.compression,
             },
+            mount.clone(),
         );
         let cmd = Command::OpenStream {
             bytes: request,
-            done_tx: done_tx.into(),
+            done_tx: mount.watch(done_tx),
             timeout,
             hook: Box::new(StreamOpenHook {
                 shared: shared.clone(),
                 resume: self.resume,
                 is_open: self.open_check(),
                 raw_reopen: raw_reopen(
+                    mount,
                     delivery,
                     self.compression,
                     path,
@@ -507,8 +513,9 @@ impl<R: StreamOpenResult, S: StreamHandle> PreparedStreamOpen<R, S> {
 }
 
 /// The request that opens the stream at `path_kind`, or resumes it from `resume`: `raw` asks for the items as they
-/// are, even when the device compresses the stream (API-55).
+/// are, even when the device compresses the stream (API-55). It carries the tags of `mount`.
 pub(crate) fn stream_open_request(
+    mount: &MountBinding,
     path_kind: &PathKindOwned,
     priority: wire_weaver::Priority,
     resume: Option<StreamCursor>,
@@ -521,12 +528,12 @@ pub(crate) fn stream_open_request(
         priority: priority.to_wire(),
         context: None,
         path_kind: path_kind.clone(),
-        kind: RequestKindOwned::StreamOpen {
+        kind: mount.wrap(RequestKindOwned::StreamOpen {
             resume,
             max_age: max_age_us.map(|us| Micros::new(UNib32(us))),
             raw,
             args: TailBytesOwned(args),
-        },
+        }),
     }
     .to_ww_bytes_owned()?)
 }
@@ -535,6 +542,7 @@ pub(crate) fn stream_open_request(
 /// close of the stream at `path`, then `open_raw()`. None for other streams and with compression off: their opens
 /// already ask for `raw`.
 pub(crate) fn raw_reopen(
+    mount: &MountBinding,
     delivery: ww_self::Delivery,
     compression: bool,
     path: &[ResourceIndex],
@@ -552,9 +560,9 @@ pub(crate) fn raw_reopen(
         path_kind: PathKindOwned::Absolute {
             path: path.to_vec(),
         },
-        kind: RequestKindOwned::StreamSideband {
+        kind: mount.wrap(RequestKindOwned::StreamSideband {
             sideband: ww_client_server::StreamSideband::Close,
-        },
+        }),
     }
     .to_ww_bytes_owned()?;
     Ok(Some(Box::new(RawReopen {

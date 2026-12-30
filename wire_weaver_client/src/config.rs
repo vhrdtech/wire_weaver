@@ -223,6 +223,8 @@ pub(crate) struct ValidatedConfig {
     /// The holds of the connection (SRV-118): one per validated config, the event loop asks it before it sends what
     /// waited.
     pub(crate) holds: crate::client::hold::state::HoldRegistry,
+    /// The ww hub the link goes through, for the mount views (SRV-129)
+    pub(crate) through_hub: crate::client::mount_tags::ThroughHub,
     /// [ClientConfig::tap], None: no tap
     pub(crate) tap: Option<crate::tap::TapSource>,
     /// [ClientConfig::client_meta], resolved; None for [ClientConfig::no_client_meta]
@@ -730,6 +732,7 @@ impl ClientConfig {
             global_paths: crate::global_paths::GlobalPaths::new(resolver),
             detail_renderers: Default::default(),
             holds: Default::default(),
+            through_hub: Default::default(),
             tap: s.tap,
             client_meta: match &s.client_meta {
                 ClientMetaSetting::On(meta) => Some(Box::new(meta.resolve())),

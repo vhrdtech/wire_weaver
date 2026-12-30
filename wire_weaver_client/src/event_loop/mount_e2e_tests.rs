@@ -1,0 +1,742 @@
+//! A view of a mount slot (SRV-129) through the host's event loop against a hand-written device whose slot counts its
+//! loads and refuses a request built for another API, as a slot does: what the tags of each request are, that a refused
+//! one is never sent again, that the view learns the API anew, and what becomes of staged values. The device logs every
+//! request below the slot's `api` and can hold one back, to take it later.
+
+use std::collections::{BTreeMap, VecDeque};
+use std::pin::pin;
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Arc, Mutex};
+use std::task::{Context, Poll, Waker};
+use std::time::Duration;
+
+use tokio::sync::{mpsc, oneshot, watch};
+use wire_weaver::WireWeaverAsyncApiBackend;
+use wire_weaver::shrink_wrap::tail_bytes::TailBytes;
+use wire_weaver::shrink_wrap::{
+    DeserializeShrinkWrapOwned, Error as ShrinkWrapError, RefVec, SerializeShrinkWrap,
+    SerializeShrinkWrapOwned, UNib32, UVlq32,
+};
+use wire_weaver::ww_api::mount::{MountPresence, MountPresenceOwned, units::Load};
+use ww_client_server::extended::ExtendedKindOwned;
+use ww_client_server::mount::ApiTag;
+use ww_client_server::observe::{Budget, ObserveGranted, ObserveRefused};
+use ww_client_server::util::{
+    ser_err_event, ser_stream_data_bytes_event, ser_stream_sideband_event, ser_value_event,
+};
+use ww_client_server::{
+    Error as WwError, ErrorKind, Event, EventKind, PathKind, PathKindOwned, RequestKindOwned,
+    RequestOwned, ResourceIndex, StreamSideband,
+};
+use ww_device::{LinkConfig, LinkEvent};
+use ww_numeric::NumericValue;
+use ww_self::ValueOwned;
+use ww_si::Seq;
+use ww_version::{
+    ApiHashOwned, ApiHashPair, ApiHashPairOwned, CompactVersion, FullVersion, FullVersionOwned,
+    GlobalTypeId, Version, VersionOwned,
+};
+
+use super::device_e2e_tests::{
+    DevSink, DevSource, HostRx, HostTx, PACKET, Packet, PipeTransport, RxFramer, TokioClock,
+    TxFramer, WIRE,
+};
+use crate::event_loop::command::Command;
+use crate::event_loop::transport::Opened as TransportOpened;
+use crate::locked::Locked;
+use crate::observe::on_change;
+use crate::{Commander, DynResource, Error, MountView, Priority};
+
+/// The slot in the device's API; its `presence` and `api` below it.
+const SLOT: u32 = 0;
+const PRESENCE: u32 = 0;
+const API: u32 = 1;
+
+/// `add` of the first module, `erase` of the second one: the same id.
+const FIRST: u32 = 0;
+/// `level` of the first module, staged.
+const LEVEL: u32 = 1;
+/// `on` of the first module, observed.
+const ON: u32 = 2;
+
+const LAMP: &str = "#[ww_api_root]\n#[effect(edit)]\npub trait Lamp {\n    fn add(a: u8) -> u8;\n    #[staged]\n    \
+                    property!(rw level: u8);\n    property!(ro+observe on: bool);\n}";
+const DISK: &str =
+    "#[ww_api_root]\n#[effect(edit)]\npub trait Disk {\n    fn erase(a: u8) -> u8;\n}";
+
+/// An API as the slot serves it.
+#[derive(Clone)]
+struct Module {
+    crate_id: &'static str,
+    introspection: Vec<u8>,
+    hash: ApiHashPairOwned,
+}
+
+impl Module {
+    fn new(crate_id: &'static str, source: &str) -> Self {
+        static MADE: AtomicU32 = AtomicU32::new(0);
+        // its own directory for each: the tests may share a process
+        let name = format!("mounted_{}", MADE.fetch_add(1, Ordering::Relaxed));
+        let bundle = crate::compat::tests::bundle(&name, "0.1.0", source);
+        let introspection = bundle.to_ww_bytes_owned().unwrap();
+        let hash = ApiHashOwned {
+            hash: ww_self::hash::api_hash(&introspection).to_vec(),
+        };
+        Module {
+            crate_id,
+            introspection,
+            hash: ApiHashPairOwned {
+                no_docs: hash.clone(),
+                with_docs: hash,
+            },
+        }
+    }
+
+    fn lamp() -> Self {
+        Self::new("lamp", LAMP)
+    }
+
+    fn disk() -> Self {
+        Self::new("disk", DISK)
+    }
+
+    fn tag(&self) -> ApiTag {
+        ApiTag::of_owned(&self.hash).unwrap()
+    }
+}
+
+/// A request below the slot's `api`.
+#[derive(Clone, Debug, PartialEq)]
+struct Seen {
+    path: Vec<u32>,
+    tags: Vec<ApiTag>,
+    /// The module ran it, else the slot refused it.
+    ran: bool,
+    /// The bytes of a call or a write.
+    data: Vec<u8>,
+}
+
+struct Slot {
+    module: Module,
+    /// `None`: a slot that doesn't count its loads, and takes no tags.
+    load: Option<u8>,
+    seen: Vec<Seen>,
+    /// Requests at this path are held back.
+    hold: Option<Vec<u32>>,
+    late: VecDeque<Vec<u8>>,
+}
+
+impl Slot {
+    fn presence(&self) -> MountPresenceOwned {
+        MountPresenceOwned::Up {
+            api: FullVersionOwned::new(self.module.crate_id.into(), VersionOwned::new(0, 1, 0)),
+            hash: self.module.hash.clone(),
+            wire: None,
+            load: self.load.map(Seq::<Load, u8>::new),
+        }
+    }
+
+    /// The events that answer the request in `data`, none for one held back.
+    fn take(&mut self, data: &[u8]) -> Vec<Vec<u8>> {
+        let request = RequestOwned::from_ww_bytes_owned(data).unwrap();
+        let PathKindOwned::Absolute { path } = &request.path_kind else {
+            panic!("a view's paths are absolute");
+        };
+        let ids: Vec<u32> = path.iter().map(|id| id.get().0).collect();
+        if self.hold.as_ref() == Some(&ids) {
+            self.late.push_back(data.to_vec());
+            return vec![];
+        }
+        let seq = request.seq.0;
+        let (tags, kind) = opened(request.kind);
+        match (&ids[..], kind) {
+            ([SLOT, PRESENCE], RequestKindOwned::Read) => {
+                assert!(tags.is_empty(), "the slot's own items carry no tag of it");
+                vec![value(seq, &self.presence().to_ww_bytes_owned().unwrap())]
+            }
+            ([SLOT], RequestKindOwned::Observe { cfg }) => {
+                assert!(tags.is_empty(), "the slot's own items carry no tag of it");
+                vec![granted(seq, &cfg.entries)]
+            }
+            ([SLOT, API], RequestKindOwned::Introspect) => {
+                assert!(tags.is_empty(), "an API is asked for without knowing it");
+                self.introspection(path)
+            }
+            ([SLOT, API, below @ ..], kind) => {
+                let expected = Vec::from_iter(self.load.map(|_| self.module.tag()));
+                let ran = tags == expected;
+                let data = match &kind {
+                    RequestKindOwned::Call { args } => args.0.clone(),
+                    RequestKindOwned::Write { data } => data.0.clone(),
+                    _ => vec![],
+                };
+                self.seen.push(Seen {
+                    path: below.to_vec(),
+                    tags,
+                    ran,
+                    data: data.clone(),
+                });
+                vec![match kind {
+                    _ if !ran => refused(seq),
+                    RequestKindOwned::Call { .. } => value(seq, &data),
+                    RequestKindOwned::Observe { cfg } => granted(seq, &cfg.entries),
+                    RequestKindOwned::Write { .. } | RequestKindOwned::Commit => written(seq),
+                    other => panic!("not asked by these tests: {other:?}"),
+                }]
+            }
+            (ids, kind) => panic!("nothing at {ids:?} for {kind:?}"),
+        }
+    }
+
+    fn introspection(&self, path: &[ResourceIndex]) -> Vec<Vec<u8>> {
+        let chunks = self.module.introspection.chunks(128);
+        let mut events: Vec<Vec<u8>> = chunks
+            .map(|chunk| {
+                let mut buf = [0u8; 256];
+                ser_stream_data_bytes_event(&mut buf, 0, path, chunk)
+                    .unwrap()
+                    .to_vec()
+            })
+            .collect();
+        let mut buf = [0u8; 64];
+        let close = ser_stream_sideband_event(&mut buf, 0, path, StreamSideband::Close).unwrap();
+        events.push(close.to_vec());
+        events
+    }
+}
+
+/// The tags around a request's kind, the outermost first, and the kind inside.
+fn opened(mut kind: RequestKindOwned) -> (Vec<ApiTag>, RequestKindOwned) {
+    let mut tags = vec![];
+    while let RequestKindOwned::Extended { op } = kind {
+        let ExtendedKindOwned::InMount { api, kind: inside } = *op else {
+            panic!("these tests hold nothing");
+        };
+        tags.push(api);
+        kind = *inside;
+    }
+    (tags, kind)
+}
+
+fn value(seq: u32, data: &[u8]) -> Vec<u8> {
+    let mut buf = [0u8; 256];
+    ser_value_event(&mut buf, seq, data).unwrap().to_vec()
+}
+
+fn refused(seq: u32) -> Vec<u8> {
+    let mut buf = [0u8; 64];
+    let error = WwError::new(0, ErrorKind::MountChanged);
+    ser_err_event(&mut buf, seq, error).unwrap().to_vec()
+}
+
+fn written(seq: u32) -> Vec<u8> {
+    let mut buf = [0u8; 64];
+    let event = Event {
+        seq: UVlq32(seq),
+        result: Ok(EventKind::Written),
+    };
+    event.to_ww_bytes(&mut buf).unwrap().to_vec()
+}
+
+fn granted(seq: u32, entries: &[ww_client_server::observe::ObserveEntry]) -> Vec<u8> {
+    let mut buf = [0u8; 128];
+    let granted = ObserveGranted {
+        entries: RefVec::Slice { slice: entries },
+        refused: RefVec::Slice {
+            slice: &[] as &[ObserveRefused],
+        },
+        budget: Budget::new(UNib32(1_000)),
+    };
+    value(seq, granted.to_ww_bytes(&mut buf).unwrap())
+}
+
+/// The slot's level in an update.
+#[wire_weaver::shrink_wrap::derive_shrink_wrap(sparse, owned, derive(Debug))]
+struct SlotLevel<'i> {
+    #[slot = 0]
+    presence: Option<MountPresence<'i>>,
+}
+
+/// The device's program: the slot, and the way out for its events.
+struct Dev {
+    slot: Arc<Mutex<Slot>>,
+    events: mpsc::UnboundedSender<Vec<u8>>,
+}
+
+impl WireWeaverAsyncApiBackend for Dev {
+    type Medium = ();
+    type Lock = wire_weaver::CriticalSectionRawMutex;
+
+    async fn process_bytes<'a>(
+        &mut self,
+        _origin: &wire_weaver::CallContext,
+        _out: &mut wire_weaver::EventQueue<'_, Self::Lock>,
+        _medium: (),
+        data: &[u8],
+        _scratch: &'a mut [u8],
+    ) -> Result<&'a [u8], ShrinkWrapError> {
+        for event in self.slot.locked().take(data) {
+            _ = self.events.send(event);
+        }
+        Ok(&[])
+    }
+
+    fn version(&self) -> FullVersion<'_> {
+        FullVersion::new("test_api", Version::new(0, 3, 1))
+    }
+}
+
+async fn run_device(
+    mut dev: Dev,
+    mut events: mpsc::UnboundedReceiver<Vec<u8>>,
+    to_host: mpsc::Sender<Packet>,
+    from_host: mpsc::Receiver<Packet>,
+) {
+    let mut tx_frame = [0u8; PACKET];
+    let mut rx = ww_device::RxBuffer::<{ 2 * PACKET }, 1024>::new();
+    let mut scratch = [0u8; 512];
+    let mut event_scratch = [0u8; 512];
+    let config = LinkConfig::new(
+        FullVersion::new("test_api", Version::new(0, 3, 1)),
+        WIRE,
+        ApiHashPair::empty(),
+        Default::default(),
+        CompactVersion::new(GlobalTypeId::new(513), 0, 2, 0),
+    );
+    let mut server = ww_device::Server::new(
+        config,
+        ww_device::FramedTx::new(DevSink(to_host), &mut tx_frame),
+        ww_device::FramedRx::new(DevSource(from_host), rx.assembly_buf(PACKET)),
+        TokioClock(tokio::time::Instant::now()),
+        &mut scratch,
+        &mut event_scratch,
+    );
+    loop {
+        tokio::select! {
+            ready = server.wait() => {
+                let done = server.handle(ready, &mut dev).await;
+                if let Some(LinkEvent::Down(_)) = done.map(|e| e.event) {
+                    return;
+                }
+            }
+            Some(event) = events.recv() => server.send(&event).await.unwrap(),
+        }
+    }
+}
+
+struct Bench {
+    cmd: Commander,
+    slot: Arc<Mutex<Slot>>,
+    events: mpsc::UnboundedSender<Vec<u8>>,
+}
+
+/// A device with `module` in its slot, whose client has `max_seq` requests in flight at most.
+async fn bench(module: Module, load: Option<u8>, max_seq: u32) -> Bench {
+    let slot = Arc::new(Mutex::new(Slot {
+        module,
+        load,
+        seen: vec![],
+        hold: None,
+        late: VecDeque::new(),
+    }));
+    let (events, events_rx) = mpsc::unbounded_channel();
+    let (host_to_dev_tx, host_to_dev_rx) = mpsc::channel::<Packet>(4);
+    let (dev_to_host_tx, dev_to_host_rx) = mpsc::channel::<Packet>(64);
+    let dev = Dev {
+        slot: slot.clone(),
+        events: events.clone(),
+    };
+    tokio::spawn(run_device(dev, events_rx, dev_to_host_tx, host_to_dev_rx));
+    let (cmd_tx, cmd_rx) = mpsc::channel::<Command>(64);
+    tokio::spawn(crate::event_loop::core::worker(
+        cmd_rx,
+        PipeTransport(Some(TransportOpened {
+            tx: HostTx {
+                framer: TxFramer::new(PACKET),
+                packets: host_to_dev_tx,
+            },
+            rx: HostRx {
+                framer: RxFramer::new(crate::DEFAULT_MAX_MESSAGE_LEN + PACKET),
+                packets: dev_to_host_rx,
+            },
+        })),
+    ));
+    let mut cmd = Commander::new(cmd_tx.clone());
+    cmd.resolver = crate::test_resolver();
+    let (connected_tx, connected_rx) = oneshot::channel();
+    cmd_tx
+        .send(Command::Connect {
+            handle: Box::new(()),
+            max_seq,
+            max_message_len: crate::DEFAULT_MAX_MESSAGE_LEN as u32,
+            link_setup_timeout_ms: None,
+            tap: None,
+            client_meta: None,
+            client_version: Box::new(crate::ClientApi::generated(
+                FullVersionOwned::new("test_api".into(), VersionOwned::new(0, 3, 0)),
+                WIRE,
+            )),
+            keep_streams_on_loss: false,
+            peer_timeout: Some(ww_client_core::PEER_TIMEOUT),
+            connected_tx: Some(connected_tx),
+            failed_tx: None,
+        })
+        .await
+        .unwrap();
+    let info = connected_rx.await.unwrap();
+    cmd.with_facts(|f| f.connected_device = info.result.expect("connected"));
+    Bench { cmd, slot, events }
+}
+
+impl Bench {
+    async fn view(&self) -> Result<MountView, Error> {
+        let slot = path(&[SLOT]);
+        self.cmd.mount_slot(PathKind::absolute(&slot))?.view().await
+    }
+
+    /// Another module, of the same API or another one, without a word to observers.
+    fn load(&self, module: Module) {
+        let mut slot = self.slot.locked();
+        slot.module = module;
+        slot.load = slot.load.map(|load| load.wrapping_add(1));
+    }
+
+    /// Observers of the slot get its presence.
+    fn announce(&self) {
+        let presence = Some(self.slot.locked().presence());
+        let data = SlotLevelOwned { presence }.to_ww_bytes_owned().unwrap();
+        let level = path(&[SLOT]);
+        let mut buf = [0u8; 256];
+        let update = Event {
+            seq: UVlq32(0),
+            result: Ok(EventKind::PropertyUpdate {
+                path: RefVec::Slice { slice: &level },
+                t: None,
+                missed: None,
+                sample_times: None,
+                data: TailBytes(&data),
+            }),
+        };
+        let update = update.to_ww_bytes(&mut buf).unwrap().to_vec();
+        self.events.send(update).unwrap();
+    }
+
+    fn hold(&self, ids: &[u32]) {
+        self.slot.locked().hold = Some(ids.to_vec());
+    }
+
+    /// Waits until the device got a request it holds back.
+    async fn held(&self) {
+        while self.slot.locked().late.is_empty() {
+            tokio::task::yield_now().await;
+        }
+    }
+
+    /// The device takes what it held back, and holds back nothing more.
+    fn release(&self) {
+        let mut slot = self.slot.locked();
+        slot.hold = None;
+        while let Some(request) = slot.late.pop_front() {
+            for event in slot.take(&request) {
+                self.events.send(event).unwrap();
+            }
+        }
+    }
+
+    fn seen(&self) -> Vec<Seen> {
+        self.slot.locked().seen.clone()
+    }
+
+    fn seen_at(&self, id: u32) -> Vec<Seen> {
+        let mut seen = self.seen();
+        seen.retain(|s| s.path == [id]);
+        seen
+    }
+}
+
+fn path(ids: &[u32]) -> Vec<ResourceIndex> {
+    ids.iter()
+        .map(|id| ResourceIndex::new(UNib32(*id)))
+        .collect()
+}
+
+/// Calls the method with id 0 of the mounted API, whichever that is.
+async fn call(cmd: &Commander, arg: u8) -> Result<u8, Error> {
+    let first = path(&[FIRST]);
+    cmd.prepare_call::<u8, Error>(PathKind::absolute(&first), Ok(vec![arg]), "first")
+        .call()
+        .await
+}
+
+async fn write_level(cmd: &Commander, level: u8) -> Result<(), Error> {
+    let id = path(&[LEVEL]);
+    cmd.prepare_write::<Error>(PathKind::absolute(&id), Ok(vec![level]), "level")
+        .write()
+        .await
+}
+
+async fn commit(cmd: &Commander) -> Result<(), Error> {
+    cmd.prepare_commit(PathKind::absolute(&[])).commit().await
+}
+
+/// Waits until the view handled the module `crate_id` of the slot's load `load`.
+async fn handled(view: &MountView, crate_id: &str, load: Option<u8>) {
+    let mut status: watch::Receiver<MountPresenceOwned> = view.status();
+    let is_it = |presence: &MountPresenceOwned| {
+        matches!(presence, MountPresenceOwned::Up { api, load: at, .. }
+            if api.crate_id == crate_id && *at == load.map(Seq::new))
+    };
+    tokio::time::timeout(Duration::from_secs(10), status.wait_for(is_it))
+        .await
+        .expect("the view handles the module")
+        .expect("the view follows its slot");
+}
+
+/// The API that [Error::MountChanged] of [SLOT] names, `None` for one not known yet.
+#[track_caller]
+fn changed<T: std::fmt::Debug>(result: Result<T, Error>) -> Option<String> {
+    match result {
+        Err(Error::MountChanged { slot, now }) => {
+            assert_eq!(slot, [SLOT]);
+            now.map(|now| now.crate_id.clone())
+        }
+        other => panic!("not refused: {other:?}"),
+    }
+}
+
+/// Requests carry the tag of the API they were built for. The slot refuses one after an unannounced change of its
+/// module: it is an error, never sent again, and the view learns the new API by itself.
+#[tokio::test]
+async fn a_refused_request_is_an_error_and_never_sent_again() {
+    let (lamp, disk) = (Module::lamp(), Module::disk());
+    let b = bench(lamp.clone(), Some(1), crate::DEFAULT_MAX_SEQ).await;
+    let view = b.view().await.unwrap();
+    assert_eq!(call(view.commander(), 1).await.unwrap(), 1);
+
+    b.load(disk.clone());
+    assert_eq!(changed(call(view.commander(), 2).await), None);
+    handled(&view, "disk", Some(2)).await;
+    assert_eq!(call(view.commander(), 3).await.unwrap(), 3);
+
+    let seen = |tag, ran, arg| Seen {
+        path: vec![FIRST],
+        tags: vec![tag],
+        ran,
+        data: vec![arg],
+    };
+    assert_eq!(
+        b.seen(),
+        [
+            seen(lamp.tag(), true, 1),
+            seen(lamp.tag(), false, 2),
+            seen(disk.tag(), true, 3),
+        ]
+    );
+}
+
+/// From a refusal until the new API is known, the view refuses calls itself.
+#[tokio::test]
+async fn calls_are_refused_here_while_the_view_learns() {
+    let b = bench(Module::lamp(), Some(1), crate::DEFAULT_MAX_SEQ).await;
+    let view = b.view().await.unwrap();
+    b.load(Module::disk());
+    b.hold(&[SLOT, PRESENCE]);
+    assert_eq!(changed(call(view.commander(), 1).await), None);
+    b.held().await;
+    let before = b.seen();
+    assert_eq!(changed(call(view.commander(), 2).await), None);
+    assert_eq!(changed(write_level(view.commander(), 2).await), None);
+    assert_eq!(b.seen(), before, "neither reached the device");
+
+    b.release();
+    handled(&view, "disk", Some(2)).await;
+    assert_eq!(call(view.commander(), 3).await.unwrap(), 3);
+}
+
+/// A request that arrives after the view learned the new API, and after a new request ran there, is refused all the
+/// same: `add` never becomes `erase`.
+#[tokio::test]
+async fn a_late_request_doesnt_run_in_the_new_module() {
+    let (lamp, disk) = (Module::lamp(), Module::disk());
+    let b = bench(lamp.clone(), Some(1), crate::DEFAULT_MAX_SEQ).await;
+    let view = b.view().await.unwrap();
+    b.hold(&[SLOT, API, FIRST]);
+    let cmd = view.commander().clone();
+    let old = tokio::spawn(async move { call(&cmd, 1).await });
+    b.held().await;
+    b.slot.locked().hold = None;
+
+    b.load(disk.clone());
+    b.announce();
+    handled(&view, "disk", Some(2)).await;
+    assert_eq!(call(view.commander(), 2).await.unwrap(), 2);
+    b.release();
+    assert_eq!(changed(old.await.unwrap()).as_deref(), Some("disk"));
+
+    // the view knew the new API already: the refusal of an old request stops nothing
+    assert_eq!(call(view.commander(), 3).await.unwrap(), 3);
+    let ran: Vec<(ApiTag, bool, u8)> = b
+        .seen()
+        .iter()
+        .map(|s| (s.tags[0], s.ran, s.data[0]))
+        .collect();
+    assert_eq!(
+        ran,
+        [
+            (disk.tag(), true, 2),
+            (lamp.tag(), false, 1),
+            (disk.tag(), true, 3),
+        ]
+    );
+}
+
+/// A request that waits in the client for a free seq keeps the tag it was built with, whenever it goes out.
+#[tokio::test]
+async fn a_queued_request_keeps_its_tag() {
+    let (lamp, disk) = (Module::lamp(), Module::disk());
+    let b = bench(lamp.clone(), Some(1), 1).await;
+    let view = b.view().await.unwrap();
+    let first = path(&[FIRST]);
+    b.hold(&[SLOT, API, FIRST]);
+    let cmd = view.commander().clone();
+    let busy = tokio::spawn(async move { call(&cmd, 1).await });
+    b.held().await;
+    let mut queued = pin!(
+        view.commander()
+            .prepare_call::<u8, Error>(PathKind::absolute(&first), Ok(vec![2]), "first")
+            .priority(Priority::LOWEST)
+            .call()
+    );
+    let mut context = Context::from_waker(Waker::noop());
+    assert!(matches!(queued.as_mut().poll(&mut context), Poll::Pending));
+
+    b.load(disk.clone());
+    b.announce();
+    b.release();
+    changed(busy.await.unwrap());
+    changed(queued.await);
+    handled(&view, "disk", Some(2)).await;
+    assert_eq!(call(view.commander(), 3).await.unwrap(), 3);
+    for seen in b.seen() {
+        let is_new = seen.data == [3];
+        assert_eq!(seen.ran, is_new, "{seen:?}");
+        assert_eq!(seen.tags, [if is_new { disk.tag() } else { lamp.tag() }]);
+    }
+}
+
+/// The same API loaded again: requests go on with the tag they have, observed levels are opened again, and values
+/// staged before are named by the commit that would miss them. That commit is not sent.
+#[tokio::test]
+async fn a_reload_of_the_same_api_loses_only_staged_values() {
+    let lamp = Module::lamp();
+    let b = bench(lamp.clone(), Some(255), crate::DEFAULT_MAX_SEQ).await;
+    let view = b.view().await.unwrap();
+    let cmd = view.commander();
+    let root = DynResource::root(cmd.device_introspect().unwrap().api_bundle);
+    let _on = root
+        .observe(cmd, BTreeMap::from([(ON, on_change(Duration::ZERO))]))
+        .await
+        .unwrap();
+    write_level(cmd, 5).await.unwrap();
+    let observed = |b: &Bench| b.seen().iter().filter(|s| s.path.is_empty()).count();
+    assert_eq!(observed(&b), 1);
+
+    b.load(lamp.clone());
+    b.announce();
+    handled(&view, "lamp", Some(0)).await;
+    assert_eq!(observed(&b), 2, "observed in the new module");
+    assert_eq!(call(cmd, 1).await.unwrap(), 1);
+    match commit(cmd).await {
+        Err(Error::StagedLost { slot, values }) => {
+            assert_eq!(slot, [SLOT]);
+            assert_eq!(values, ["level"]);
+        }
+        other => panic!("committed without the value: {other:?}"),
+    }
+    assert_eq!(observed(&b), 2, "no commit reached the device");
+
+    write_level(cmd, 6).await.unwrap();
+    commit(cmd).await.unwrap();
+    assert!(b.seen().iter().all(|s| s.ran && s.tags == [lamp.tag()]));
+}
+
+/// A value written again after the reload is there for the commit.
+#[tokio::test]
+async fn a_value_staged_again_is_not_lost() {
+    let lamp = Module::lamp();
+    let b = bench(lamp.clone(), Some(1), crate::DEFAULT_MAX_SEQ).await;
+    let view = b.view().await.unwrap();
+    write_level(view.commander(), 5).await.unwrap();
+    b.load(lamp);
+    b.announce();
+    handled(&view, "lamp", Some(2)).await;
+    write_level(view.commander(), 5).await.unwrap();
+    commit(view.commander()).await.unwrap();
+}
+
+/// A slot that doesn't count its loads gets the requests it always got, and its view learns another API as before.
+#[tokio::test]
+async fn a_slot_without_a_count_gets_no_tags() {
+    let b = bench(Module::lamp(), None, crate::DEFAULT_MAX_SEQ).await;
+    let view = b.view().await.unwrap();
+    write_level(view.commander(), 1).await.unwrap();
+    commit(view.commander()).await.unwrap();
+    b.load(Module::disk());
+    b.announce();
+    handled(&view, "disk", None).await;
+    assert_eq!(call(view.commander(), 2).await.unwrap(), 2);
+    assert!(b.seen().iter().all(|s| s.ran && s.tags.is_empty()));
+}
+
+/// A resource found in the mounted API is of that API: once the view knows another one it fails here, and is found
+/// again.
+#[tokio::test]
+async fn a_dynamic_resource_stays_with_its_api() {
+    let b = bench(Module::lamp(), Some(1), crate::DEFAULT_MAX_SEQ).await;
+    let view = b.view().await.unwrap();
+    let cmd = view.commander();
+    let slot = DynResource::root(cmd.device_introspect().unwrap().api_bundle);
+    let add = slot.mounted_root(&view).unwrap().child("add").unwrap();
+    let one = [ValueOwned::Numeric(NumericValue::U8(1))];
+    assert!(add.call(cmd, &one).await.unwrap().is_some());
+
+    b.load(Module::disk());
+    b.announce();
+    handled(&view, "disk", Some(2)).await;
+    assert_eq!(changed(add.call(cmd, &one).await).as_deref(), Some("disk"));
+    assert_eq!(b.seen_at(FIRST).len(), 1, "it wasn't sent");
+    let erase = slot.mounted_root(&view).unwrap().child("erase").unwrap();
+    assert!(erase.call(cmd, &one).await.unwrap().is_some());
+}
+
+/// A fixed clone stays with the API it was made in, while the view goes on.
+#[tokio::test]
+async fn a_fixed_commander_stays_with_its_api() {
+    let b = bench(Module::lamp(), Some(1), crate::DEFAULT_MAX_SEQ).await;
+    let view = b.view().await.unwrap();
+    let fixed = view.commander().fixed();
+    assert_eq!(call(&fixed, 1).await.unwrap(), 1);
+    b.load(Module::disk());
+    b.announce();
+    handled(&view, "disk", Some(2)).await;
+    assert_eq!(changed(call(&fixed, 2).await).as_deref(), Some("disk"));
+    assert_eq!(call(view.commander(), 3).await.unwrap(), 3);
+    assert_eq!(fixed.device_api_info().user_api_version.crate_id, "lamp");
+}
+
+/// Through a hub that doesn't know the tags, a view of a slot that asks for them is refused with the way out; one of
+/// a slot that doesn't works as before.
+#[tokio::test]
+async fn an_old_hub_refuses_a_view_with_tags() {
+    let b = bench(Module::lamp(), Some(1), crate::DEFAULT_MAX_SEQ).await;
+    b.cmd.through_hub.set(Some("0.1.0".into()), None);
+    match b.view().await.map(|_| ()) {
+        Err(Error::Unsupported { reason, .. }) => {
+            assert!(reason.contains("ww hub stop"), "{reason}");
+        }
+        other => panic!("a view through an old hub: {other:?}"),
+    }
+    b.slot.locked().load = None;
+    let view = b.view().await.unwrap();
+    assert_eq!(call(view.commander(), 1).await.unwrap(), 1);
+}

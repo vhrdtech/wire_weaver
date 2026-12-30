@@ -96,7 +96,7 @@ use core::time::Duration;
 
 use critical_section::Mutex;
 use ww_chorus::schedule::{CLOCK_LIMIT, GroupIndex, Micros, ScheduleTable, ScheduledItem, message};
-use ww_chorus::time::{Divisor, Reading};
+use ww_chorus::time::{Divisor, PERIOD, Reading};
 use ww_chorus::ww_chorus_api::{BusBitRates, GroupId};
 use ww_client_server::ww_si::exact_units::fixed;
 use ww_client_server::ww_si::{Count, units};
@@ -273,9 +273,13 @@ impl Facts {
 }
 
 /// How long a node that starts keeps its values back while it doesn't have the time of the bus, see
-/// [Schedule::is_joining]. A sync comes every 250 ms by default. On a bus without a time leader the values then go out as
-/// ordinary messages.
-pub const JOIN_MAX: Micros<u32> = fixed!(1 s);
+/// [Schedule::is_joining]. It learns the time from five syncs, within 1.25 s at the default [PERIOD], and this leaves room
+/// for three lost ones. On a bus without a time leader the values then go out as ordinary messages.
+pub const JOIN_MAX: Micros<u32> = fixed!(2 s);
+const _: () = assert!(
+    JOIN_MAX.get() >= 8 * PERIOD.get() as u32 * 1_000,
+    "a node that joins learns the time first"
+);
 
 /// How long a node whose clock took it out of its slots counts as [joining](Schedule::is_joining) again. A new time
 /// leader waits for 3.2 s until the others have its time.

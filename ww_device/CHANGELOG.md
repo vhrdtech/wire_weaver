@@ -6,10 +6,11 @@
 
 - `Schedule::is_joining` also holds when the clock takes a node out of its slots, 5 s at most (TR-51).
 - A node with a better time of its own keeps its slots until it becomes the time leader (TR-51).
-- A node that starts keeps its scheduled values back until it has the bus's time, 1 s at most: `Schedule::is_joining` (TR-51).
+- A node that starts keeps its scheduled values back until it has the bus's time, 2 s at most: `Schedule::is_joining` (TR-51).
 - The interrupt of a `Schedule` reads every waiting received frame, also after its counts: controllers with room for 3 lose fewer (TR-51).
 - `RedundantCan` keeps the order when frames reach two buses' queues while it looks at them; it dropped one as late (TR-49).
 - `RedundantCan` passes the older frame first when two buses bring different ones: a split message stays in one piece (TR-49).
+- `RedundantCan` also passes an older frame of another priority first when that one's predecessor is missing (TR-49).
 - `RedundantCan` keeps the frames that no bus sent when a bus leaves while the other one lags (TR-49).
 - `RedundantCan` delivers no frame twice that one bus sent right before its bus-off (TR-49).
 - A node on CAN loses no new frame whose count came round behind its filters (TR-57).

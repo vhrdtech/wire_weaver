@@ -208,7 +208,7 @@ ordinary messages, once in each period. `Schedule::sending` tells which of the t
   `Schedule::set_bus`, at the start and after each change of the bit rate;
 * the node has no node id, or more slots than its `Schedule` has room for.
 
-A node that just started keeps these values back until it has the bus's time, for 1 s at most. It doesn't know the blocks
+A node that just started keeps these values back until it has the bus's time, for 2 s at most. It doesn't know the blocks
 before that, and its messages would delay the slots of others and fill their controllers. A firmware that sends much by
 itself asks `Schedule::is_joining` and waits too. Stops, heartbeats, the time sync and answers go out at once. When the clock
 takes a node out of its slots later, no value is kept back. `is_joining` then tells the firmware to wait for 5 s at most.

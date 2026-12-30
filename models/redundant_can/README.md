@@ -89,4 +89,51 @@ just model-redundant-can-one large_slow
 A `fault_*` configuration has to break its property, so it needs the exit code 12 of TLC as a second argument. The
 counterexample is in `target/tla/<name>.log`.
 
-RESULTS
+TLC runs with two workers and 2 GB of memory, and keeps the rest of its states on disk. A larger share is a setting:
+`just tla_heap=4g model-redundant-can-one large_slow`.
+
+## Configurations and results
+
+The times are from a PC that other work used as well. The number of distinct states varies slightly between runs.
+
+The everyday configurations hold all four properties. Together with the faults below they take about 8 minutes.
+
+| Configuration | Frames sent | Faults and delays | Distinct states | Time |
+|---|---|---|---|---|
+| `two_buses_off` | 3 | One bus-off | 147,893 | 12 s |
+| `two_buses_split` | 4, two of them one split message | One bus-off, a receiver up to 3 ticks late | 703,871 | 55 s |
+| `two_buses_block` | 4, two of them one split message | One tick of delay, a block of 2 ticks | 1,104,833 | 1 min 48 s |
+| `two_buses_slow` | 2 | One bus-off, 6 ticks of delay | 1,144,684 | 1 min 14 s |
+| `two_buses_breaks` | 3 | One break, one frame that the receiver misses | 307,923 | 24 s |
+| `two_buses_wrap` | 7, so that a count comes again | None | 236,297 | 38 s |
+| `three_buses` | 2 | One bus-off | 422,454 | 52 s |
+
+A fault configuration ends at the first counterexample, and has one fix off.
+
+| Configuration | Property that breaks | Distinct states | Time |
+|---|---|---|---|
+| `fault_look_again` | `NothingLost` | 53,737 | 6 s |
+| `fault_older_first` | `SplitWhole` | 226,630 | 22 s |
+| `fault_by_clock` | `SplitWhole` | 200,742 | 22 s |
+| `fault_count_at_off` | `DeliveredOnce` | 49,936 | 5 s |
+| `fault_oldest_of_all` | `SplitWhole` | 259,744 | 25 s |
+| `fault_look_always` | `SplitWhole` | 293,614 | 29 s |
+
+The large configurations are for a change of the rules. They pass as well, but `just model-redundant-can` leaves them
+out.
+
+| Configuration | Frames sent | Faults and delays | Distinct states | Time |
+|---|---|---|---|---|
+| `large_split` | 4, two of them one split message, in two orders | One bus-off, 1 tick of delay, a receiver up to 3 ticks late | 9,143,773 | 18 min 12 s |
+| `large_three` | 4, two of them one split message, on 3 buses | One bus-off | 9,962,189 | 24 min 11 s |
+| `large_block` | 4, two of them one split message | One bus-off, a block of 2 ticks | 4,241,899 | 8 min 58 s |
+| `large_twice` | 2 | One bus-off, 5 ticks of delay, one frame that arrives twice | 3,064,764 | 4 min 43 s |
+| `large_all_fail` | 2 | One bus-off and one break on any bus, 1 tick of delay | 1,797,864 | 2 min 38 s |
+| `large_wrap` | 7, so that a count comes again | One bus-off | 3,280,317 | 8 min 32 s |
+| `large_slow` | 3 | One bus-off, 2 ticks of delay, one frame that the receiver misses | 5,203,890 | 9 min 8 s |
+
+`large_twice` checks `RepeatsAreSeen` instead of `DeliveredOnce`. `large_all_fail` has no bus that works all the time, so
+it leaves out `NothingLost`.
+
+One more run, with three workers and 6 GB of memory, sent 3 frames on 3 buses with one bus-off. It passed with 2,584,469
+distinct states.

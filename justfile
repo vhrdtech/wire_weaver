@@ -254,7 +254,7 @@ model-redundant-can-all: (model-redundant-can-one "two_buses_off") (model-redund
 model-redundant-can-one name expected="0":
     #!/usr/bin/env bash
     mkdir -p target/tla; log="$PWD/target/tla/{{name}}.log"; cd models/redundant_can
-    "{{tla}}/jre/bin/java" -Xmx{{tla_heap}} -XX:+UseParallelGC -cp "{{tla}}/tla2tools.jar" tlc2.TLC -workers 3 \
+    "{{tla}}/jre/bin/java" -Xmx{{tla_heap}} -XX:+UseParallelGC -cp "{{tla}}/tla2tools.jar" tlc2.TLC -workers 2 \
         -metadir "../../target/tla/{{name}}" -noGenerateSpecTE -config "{{name}}.cfg" MC.tla > "$log" 2>&1
     got=$?
     echo "{{name}}: $(grep -E 'is violated|distinct states found,|^Finished in' "$log" | tail -n 3 | tr '\n' ' ')"

@@ -257,6 +257,11 @@ impl<W: Loss> Shared<W> {
         self.tell(clock::now()).map_err(W::into_error)
     }
 
+    /// Whether the program knows that it lost the level: from then on nothing may keep the level on for it.
+    pub(crate) fn is_known_lost(&self) -> bool {
+        self.state.locked().lost.is_some()
+    }
+
     /// Whether another sign of life may go out.
     pub(crate) fn wants_signs(&self) -> bool {
         self.state.locked().signs == Signs::Wanted

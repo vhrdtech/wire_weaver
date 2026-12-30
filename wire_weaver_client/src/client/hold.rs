@@ -401,7 +401,10 @@ impl Hold {
     }
 
     /// A sign of life, for the program's own loop: call it every [feed_every](Self::feed_every). It waits as
-    /// long at most, and a lost message or link is no error while the hold may still be open.
+    /// long at most, and a lost message or link is no error while the hold may still be open. An answer that takes longer
+    /// than that still counts.
+    ///
+    /// Once the program knows that the hold is lost, this feeds no more: it ends what the device may hold still.
     ///
     /// # Errors
     ///

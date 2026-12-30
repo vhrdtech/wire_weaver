@@ -329,7 +329,9 @@ impl Armed {
 
     /// A ping, for the program's own loop: call it every [ping_every](Self::ping_every). It waits as long at most, and a
     /// lost message or link is no error while the level may still be armed, nor is a ping that another program's claim
-    /// keeps out at the ww hub.
+    /// keeps out at the ww hub. The answer of a ping that takes longer than that still counts.
+    ///
+    /// Once the program knows that the arming is lost, this pings no more: it ends what the device may have armed still.
     ///
     /// # Errors
     ///

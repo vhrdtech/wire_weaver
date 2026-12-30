@@ -1051,12 +1051,14 @@ impl TxCore {
                 stream_event_tx,
                 registered_tx,
                 sink,
+                mount,
             } => {
                 self.output.push_back(TxOutput::ToRx(ToRx::OnStreamEvent {
                     path_kind,
                     stream_event_tx,
                     registered_tx,
                     sink,
+                    mount,
                 }));
             }
             Command::ObserveRoute { hook } => {

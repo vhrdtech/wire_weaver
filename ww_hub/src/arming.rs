@@ -81,10 +81,10 @@ impl Told {
         let mut told = self.0.iter().filter(|(of, _)| *of == tunnel).peekable();
         told.peek()?;
         let request = Request::from_ww_bytes(bytes).ok()?;
-        if !matches!(
-            request.kind,
-            RequestKind::At { .. } | RequestKind::MultiCall { .. }
-        ) {
+        // a time is around the wrappers of mount slots, several items are inside
+        let waits = matches!(request.kind, RequestKind::At { .. });
+        let kind = request.kind.innermost();
+        if !waits && !matches!(kind, Ok(RequestKind::MultiCall { .. })) {
             return None;
         }
         let asked = target::target(bytes).ok()?;
@@ -101,20 +101,21 @@ impl Told {
     }
 
     /// The arming call `request` of `tunnel` is, with its level. `None` for any other request, also for one whose
-    /// arguments can't be read: the device refuses that.
+    /// arguments can't be read: the device refuses that. A level in a mount slot is one as any other.
     pub(crate) fn call<'s, 'r>(
         &'s self,
         tunnel: u32,
         request: &Request<'r>,
     ) -> Option<(&'s ToldLevel, ArmingCall<'r>)> {
-        let (PathKind::Absolute { path }, RequestKind::Call { args }) =
-            (&request.path_kind, &request.kind)
-        else {
-            return None;
-        };
         if self.0.is_empty() {
             return None;
         }
+        let PathKind::Absolute { path } = &request.path_kind else {
+            return None;
+        };
+        let RequestKind::Call { args } = request.kind.innermost().ok()? else {
+            return None;
+        };
         let path: Vec<u32> = path
             .iter()
             .map(|index| index.ok().map(|index| index.get().0))

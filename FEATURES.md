@@ -670,10 +670,12 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   slot was replaced can reach another item of the new module, whose ids start again. The request then carries the first
   4 bytes of the API's hash (`ExtendedKind::InMount`, `ApiTag`), and the slot refuses one for another API, or without a
   tag, with `MountChanged` before anything runs. `presence` has a load counter, so a reload of the same API shows too.
+  A commit names the load its values were staged in too (`ExtendedKind::InLoad`).
   Works: the types, their wire form (w3.3, feature `mounts`) and `RequestKind::innermost`. Missing: the clients, the
   hub, generated servers, `ModuleSlot` and the host's forwarder; until then nothing sends or checks a tag. Done: a
   request built for the module before is refused on every way into a slot, a timed one and one through the hub included.
-  Pointers: `ww_client_server` `extended`, `mount`, conformance cases `client_server.request.in_mount_*`.
+  Pointers: `ww_client_server` `extended`, `mount`, conformance cases `client_server.request.in_mount_*`
+  and `in_load_*`.
 - 📋 **SRV-130 Requests into a slot inside a mounted API are authorized** — the host server's walk to a request's items
   knows one mounted API, so a request through a second slot has no items and a hook refuses it. Done: the hook gets the
   items, effects and payload model of a request through two slots, tested over a forwarder and in process. After SRV-129.

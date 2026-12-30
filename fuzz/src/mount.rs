@@ -207,7 +207,7 @@ impl Run {
             panic!("it is loaded");
         };
         let load = load.expect("the slot counts its loads");
-        assert_eq!(u32::from(load.get()), self.loads % 256);
+        assert_eq!(u32::from(load.0), self.loads % 256);
     }
 
     /// A client builds a request for the module it sees now.

@@ -6,7 +6,7 @@ use core::ptr::addr_of_mut;
 use shrink_wrap::prelude::{DeserializeShrinkWrap, ShrinkWrapError};
 use shrink_wrap::ref_box::RefBox;
 use shrink_wrap::{BufReader, RefVec, UVlq32Backfill};
-use wire_weaver::ww_api::mount::{MountPresence, units::Load};
+use wire_weaver::ww_api::mount::{LoadCount, MountPresence};
 use wire_weaver::ww_version::{ApiHash, ApiHashPair, FullVersion, Version, WireVersion};
 use wire_weaver::{
     BlockingEventOut, ConnectionId, Context, EventBuffer, EventOut, Priority, Route,
@@ -15,7 +15,6 @@ use ww_client_server::mount::{
     ApiTag, MountAnswer, MountPrefix, MountRequest, PathArray, PathStore, RewriteError, request_at,
 };
 use ww_client_server::observe::ObserveRequest;
-use ww_client_server::ww_si::Seq;
 use ww_client_server::{
     Error, ErrorKind, PathKind, Request, RequestKind, ResourceIndex, StreamSideband, err_seq,
 };
@@ -182,7 +181,7 @@ pub struct ModuleSlot<M, const MSG: usize, const OUT: usize> {
     /// The hash of the loaded module's model.
     hash: [u8; SIGNATURE_LEN],
     /// The loads so far, for the presence: a client sees by it that a module with the same API is a new one.
-    loads: Seq<Load, u8>,
+    loads: LoadCount,
     /// A write reached the module since its load: only then can a commit have something to apply.
     is_written: bool,
     /// The loaded module's API, read from its model at load: the model is never decoded again.
@@ -273,7 +272,7 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
             addr_of_mut!((*at).hash)
                 .cast::<u8>()
                 .write_bytes(0, SIGNATURE_LEN);
-            addr_of_mut!((*at).loads).write(Seq::new(0));
+            addr_of_mut!((*at).loads).write(LoadCount(0));
             addr_of_mut!((*at).is_written).write(false);
             addr_of_mut!((*at).identity).write(Identity::EMPTY);
             addr_of_mut!((*at).traits).write(TraitTable::EMPTY);
@@ -324,7 +323,7 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
         ModuleSlot {
             module: None,
             hash: [0; SIGNATURE_LEN],
-            loads: Seq::new(0),
+            loads: LoadCount(0),
             is_written: false,
             identity: Identity::EMPTY,
             traits: TraitTable::EMPTY,

@@ -4,6 +4,7 @@
 use super::clock;
 use crate::Error;
 use crate::client::arming::paths::{ArmingPaths, Calls};
+use crate::client::mount_tags::innermost;
 use crate::locked::Locked;
 use crate::rt::StdInstant;
 use std::fmt::{Display, Formatter};
@@ -478,7 +479,7 @@ impl HoldRegistry {
         path_kind: &PathKindOwned,
         kind: &RequestKindOwned,
     ) -> Result<(), Error> {
-        let is_alone = matches!(kind, RequestKindOwned::Call { .. });
+        let is_alone = matches!(innermost(kind), RequestKindOwned::Call { .. });
         if is_alone || !self.0.armings.are_called(path_kind, kind, Calls::Known) {
             return Ok(());
         }
@@ -492,7 +493,7 @@ impl HoldRegistry {
         path: &[ResourceIndex],
         kind: &RequestKindOwned,
     ) -> Option<ArmingCall> {
-        let RequestKindOwned::Call { .. } = kind else {
+        let RequestKindOwned::Call { .. } = innermost(kind) else {
             return None;
         };
         let (method, mount) = path.split_last()?;
@@ -663,7 +664,7 @@ fn reaches(held: &[ResourceIndex], path: &[ResourceIndex], kind: &RequestKindOwn
                 _ => false,
             }
     };
-    match kind {
+    match innermost(kind) {
         RequestKindOwned::Call { .. }
         | RequestKindOwned::Write { .. }
         | RequestKindOwned::SinkWrite { .. }
@@ -693,7 +694,7 @@ fn all_targets(
     kind: &RequestKindOwned,
     is: impl Fn(&[ResourceIndex]) -> bool,
 ) -> bool {
-    match kind {
+    match innermost(kind) {
         // what holds for the path holds for all its items: a range may name billions of them
         RequestKindOwned::MultiCall { .. } | RequestKindOwned::MultiWrite { .. } if is(path) => {
             true

@@ -13,7 +13,7 @@ use crate::hold::HoldOp;
 #[cfg(feature = "std")]
 use crate::hold::HoldOpOwned;
 #[cfg(feature = "mounts")]
-use crate::mount::ApiTag;
+use crate::mount::{ApiTag, LoadCount};
 
 /// The wire discriminant of [RequestKind::Extended].
 pub(crate) const EXTENDED_DISCRIMINANT: u32 = 15;
@@ -43,6 +43,20 @@ pub enum ExtendedKind<'i> {
         /// What to do in the slot: the same bytes as a plain [RequestKind].
         kind: RefBox<'i, RequestKind<'i>>,
     } = 1,
+    /// `kind`, a [RequestKind::Commit], for what was staged in the load `load` of the slot (SRV-129). Directly inside
+    /// the [ExtendedKind::InMount] of that slot and nowhere else, and only where the slot's presence has a load. A
+    /// slot inside a mounted API has a load of its own, in its own `InMount` inside this one. Answered as the commit
+    /// is, or with `ErrorKind::MountChanged` when the slot counts another load by now: the module that held
+    /// the staged values is gone, and nothing is applied.
+    ///
+    /// The count wraps, so a slot that was loaded a multiple of 256 times while the commit was under way takes it.
+    #[cfg(feature = "mounts")]
+    InLoad {
+        /// The load the values were staged in.
+        load: LoadCount,
+        /// What to do in it: the same bytes as a plain [RequestKind].
+        kind: RefBox<'i, RequestKind<'i>>,
+    } = 2,
 }
 
 /// Written by hand, as a request kind and an extended one contain each other: the derived hashes would never end. A
@@ -59,6 +73,11 @@ impl<L> WireHash<L> for ExtendedKind<'_> {
         let hash = mix(
             mix(hash, named("InMount=1(kind:RequestKind)")),
             <ApiTag as WireHash<L>>::WIRE_HASH,
+        );
+        #[cfg(feature = "mounts")]
+        let hash = mix(
+            mix(hash, named("InLoad=2(kind:RequestKind)")),
+            <LoadCount as WireHash<L>>::WIRE_HASH,
         );
         hash
     };
@@ -81,11 +100,20 @@ impl<'i> RequestKind<'i> {
 
 #[cfg(feature = "std")]
 mod owned {
-    use super::{ExtendedKind, ExtendedKindOwned, shrink_wrap};
+    use super::{EXTENDED_DISCRIMINANT, ExtendedKind, ExtendedKindOwned, shrink_wrap};
     use crate::hold::HoldOpOwned;
-    use crate::mount::ApiTag;
+    use crate::mount::{ApiTag, LoadCount};
     use crate::{RequestKind, RequestKindOwned, timed};
     use std::boxed::Box;
+
+    /// Owned form of what a wrapper holds.
+    fn inside(kind: RequestKind<'_>) -> Result<Box<RequestKindOwned>, shrink_wrap::Error> {
+        Ok(Box::new(match kind {
+            // never valid, and not followed: a message could nest as deep as it is long
+            RequestKind::At { .. } => RequestKindOwned::Unknown(timed::AT_DISCRIMINANT),
+            kind => kind.make_owned()?,
+        }))
+    }
 
     impl ExtendedKind<'_> {
         /// Its owned form.
@@ -100,11 +128,17 @@ mod owned {
                 },
                 ExtendedKind::InMount { api, kind } => ExtendedKindOwned::InMount {
                     api: *api,
-                    kind: Box::new(match kind.read()? {
-                        // never valid, and not followed: a message could nest as deep as it is long
-                        RequestKind::At { .. } => RequestKindOwned::Unknown(timed::AT_DISCRIMINANT),
-                        kind => kind.make_owned()?,
-                    }),
+                    kind: inside(kind.read()?)?,
+                },
+                ExtendedKind::InLoad { load, kind } => ExtendedKindOwned::InLoad {
+                    load: *load,
+                    kind: match kind.read()? {
+                        // never valid, and not followed, as a time in a time
+                        kind if kind.in_load()?.is_some() => {
+                            Box::new(RequestKindOwned::Unknown(EXTENDED_DISCRIMINANT))
+                        }
+                        kind => inside(kind)?,
+                    },
                 },
                 ExtendedKind::Unknown(d) => ExtendedKindOwned::Unknown(*d),
             })
@@ -130,12 +164,25 @@ mod owned {
             }
         }
 
+        /// This commit, for what was staged in the load `load` of a slot. The slot's tag goes on right after it
+        /// ([in_mount](Self::in_mount)).
+        pub fn in_load(self, load: LoadCount) -> Self {
+            RequestKindOwned::Extended {
+                op: Box::new(ExtendedKindOwned::InLoad {
+                    load,
+                    kind: Box::new(self),
+                }),
+            }
+        }
+
         /// What a request about a hold asks, `None` for any other request.
         pub fn hold(&self) -> Option<&HoldOpOwned> {
             match self {
                 RequestKindOwned::Extended { op } => match &**op {
                     ExtendedKindOwned::Hold { op } => Some(op),
-                    ExtendedKindOwned::InMount { .. } | ExtendedKindOwned::Unknown(_) => None,
+                    ExtendedKindOwned::InMount { .. }
+                    | ExtendedKindOwned::InLoad { .. }
+                    | ExtendedKindOwned::Unknown(_) => None,
                 },
                 _ => None,
             }
@@ -197,6 +244,99 @@ mod tests {
             assert!(matches!(kind.innermost(), Err(Error::NestingTooDeep)));
             assert!(matches!(kind.make_owned(), Err(Error::NestingTooDeep)));
             assert!(!kind.can_wait());
+        }
+    }
+
+    /// The wrapper of a load takes no layer away from the slots.
+    #[test]
+    fn a_commit_is_found_inside_its_loads() {
+        for n in 0..=MOUNT_LAYERS_MAX {
+            let commit = (0..n).fold(RequestKindOwned::Commit, |kind, i| {
+                kind.in_load(LoadCount(i as u8)).in_mount(tag(i as u8))
+            });
+            let bytes = commit.to_ww_bytes_owned().unwrap();
+            let kind = RequestKind::from_ww_bytes(&bytes).unwrap();
+            assert!(
+                matches!(kind.innermost(), Ok(RequestKind::Commit)),
+                "{n} slots"
+            );
+            assert!(kind.can_wait(), "{n} slots");
+            let owned = kind.make_owned().unwrap();
+            assert_eq!(owned.to_ww_bytes_owned().unwrap(), bytes, "{n} slots");
+        }
+    }
+
+    #[test]
+    fn a_slot_reads_the_load_of_a_commit() {
+        let read = |kind: RequestKindOwned| {
+            let bytes = kind.to_ww_bytes_owned().unwrap();
+            let kind = RequestKind::from_ww_bytes(&bytes).unwrap();
+            let load = kind.in_load().unwrap();
+            load.map(|(load, kind)| (load, matches!(kind, RequestKind::Commit)))
+        };
+        let commit = || RequestKindOwned::Commit;
+        assert_eq!(read(commit()), None);
+        assert_eq!(read(commit().in_mount(tag(1))), None);
+        assert_eq!(
+            read(commit().in_load(LoadCount(7))),
+            Some((LoadCount(7), true))
+        );
+        assert_eq!(
+            read(write().in_load(LoadCount(7))),
+            Some((LoadCount(7), false))
+        );
+    }
+
+    /// Anywhere but right inside of its slot's wrapper it is a kind nobody knows: who decides by the kind refuses it.
+    #[test]
+    fn a_load_without_its_slot_is_not_opened() {
+        let commit = || RequestKindOwned::Commit.in_load(LoadCount(7));
+        for kind in [
+            commit(),
+            commit().in_load(LoadCount(7)),
+            commit().in_load(LoadCount(7)).in_mount(tag(1)),
+        ] {
+            let bytes = kind.to_ww_bytes_owned().unwrap();
+            let kind = RequestKind::from_ww_bytes(&bytes).unwrap();
+            let inside = kind.innermost().unwrap();
+            assert!(matches!(inside, RequestKind::Extended { .. }), "{inside:?}");
+            assert!(!kind.can_wait());
+        }
+        // not followed: a message could nest as deep as it is long
+        let deep = (0..30).fold(commit(), |kind, _| kind.in_load(LoadCount(7)));
+        let bytes = deep.to_ww_bytes_owned().unwrap();
+        let kind = RequestKind::from_ww_bytes(&bytes).unwrap();
+        let RequestKindOwned::Extended { op } = kind.make_owned().unwrap() else {
+            panic!("an extended request");
+        };
+        let ExtendedKindOwned::InLoad { kind, .. } = *op else {
+            panic!("a request in a load");
+        };
+        assert!(matches!(
+            *kind,
+            RequestKindOwned::Unknown(EXTENDED_DISCRIMINANT)
+        ));
+    }
+
+    /// A device that doesn't take the wrapper of a load gets a kind it doesn't know, never the commit in it: its
+    /// dispatcher answers `OperationNotSupported`.
+    #[test]
+    fn a_dispatcher_that_knows_no_loads_sees_no_commit() {
+        let commit = RequestKindOwned::Commit.in_load(LoadCount(7));
+        for kind in [commit.clone(), commit.in_mount(tag(1))] {
+            let request = crate::RequestOwned {
+                seq: wire_weaver::shrink_wrap::UVlq32Backfill(1),
+                priority: crate::Priority::NORMAL.to_wire(),
+                context: None,
+                path_kind: crate::PathKindOwned::Absolute { path: vec![] },
+                kind,
+            };
+            let bytes = request.to_ww_bytes_owned().unwrap();
+            let request = crate::Request::from_ww_bytes(&bytes).unwrap();
+            assert!(matches!(
+                request.at_once().unwrap().kind,
+                RequestKind::Unknown(EXTENDED_DISCRIMINANT)
+            ));
         }
     }
 

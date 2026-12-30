@@ -74,6 +74,8 @@ macro_rules! backend_entries {
     };
 }
 
+pub mod slot_tv;
+
 /// The hub process: adds, hangs, toggles its lamp.
 pub mod hub {
     use super::*;
@@ -354,9 +356,11 @@ pub fn hub_api_path() -> Vec<ResourceIndex> {
 mod tests {
     use super::*;
 
+    mod by_path_slots;
     mod local_trait;
     mod observe_path;
     mod refused_write;
+    mod slot_over_wire;
     use std::path::{Path, PathBuf};
     use std::time::Duration;
 

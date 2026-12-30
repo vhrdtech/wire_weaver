@@ -77,8 +77,11 @@ pub fn target(request: &[u8]) -> Result<Target<'_>, Unplaced> {
                 op: HoldOp::Describe,
             } => (Access::Read, true, None),
             ExtendedKind::Hold { .. } => (Access::Write, true, None),
-            // a kind of a newer version: nobody here knows what it reaches; `done` leaves no wrapper
-            ExtendedKind::InMount { .. } | ExtendedKind::Unknown(_) => {
+            // a kind of a newer version: nobody here knows what it reaches; `done` leaves no wrapper but the one of a
+            // load without its slot, which every slot refuses
+            ExtendedKind::InMount { .. }
+            | ExtendedKind::InLoad { .. }
+            | ExtendedKind::Unknown(_) => {
                 return Err(Unplaced::NoResource);
             }
         },

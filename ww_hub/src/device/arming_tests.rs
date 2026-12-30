@@ -9,7 +9,7 @@ use wire_weaver::shrink_wrap::DeserializeShrinkWrap;
 use wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned;
 use wire_weaver_client::internal::LoopbackParams;
 use ww_arming::{End, NotArmed};
-use ww_client_server::{Event, RequestKind};
+use ww_client_server::{Event, Request, RequestKind, StreamSideband};
 use ww_hub_api::{ClientEntryOwned, DisarmErrorOwned, TellError, TraitIdOwned};
 
 use super::bounds_tests::{Bench, IDS, two_clients};
@@ -19,6 +19,7 @@ use crate::arming::tests::{
     kept, not_armed, ping, refused, request, told, write_to,
 };
 use crate::claims::{Instance, NewClaim, Owner, Principal, Resource};
+use crate::in_slot::tests::{changed, tagged, tags};
 
 /// A property of the level, and ones beside it: of the program and of the viewer.
 const POWER: [u32; 3] = [4, 1, 0];
@@ -361,6 +362,22 @@ async fn a_write_that_waited_while_the_arming_ended_is_refused() {
     assert!(!on());
 }
 
+/// A write for the module that had the level ends with it, one for the next module is not held up by it.
+#[tokio::test(start_paused = true)]
+async fn a_write_that_waited_while_its_module_went_is_refused() {
+    let in_slot = |request: Vec<u8>, api| tagged(&request, &tags(&[api]));
+    let (mut state, _queues) = one_told();
+    asks(&mut state, in_slot(arm(1), 1), granted(1));
+    state.request(1, in_slot(write(7, &POWER), 1)).unwrap();
+    let on = goes_out(&mut state);
+    state.request(1, in_slot(write(8, &POWER), 2)).unwrap();
+    let next = goes_out(&mut state);
+    assert!(on() && next());
+    asks(&mut state, in_slot(ping(2), 1), changed(2));
+    assert!(!on());
+    assert!(next());
+}
+
 /// What a program wrote before it disarmed the level itself still goes out, and so does what it writes after.
 #[tokio::test(start_paused = true)]
 async fn a_write_around_a_disarm_goes_out() {
@@ -593,6 +610,30 @@ async fn a_claim_meets_the_armed_levels_of_a_device_that_takes_nothing() {
     let _stuck = device.state.lock().await;
     let seen = device.with_holds(None, |holds| holds.len());
     assert_eq!(seen, 1);
+}
+
+/// The same for a level in a mount slot: the arm and a write stop at a claim, a ping and a disarm pass.
+#[tokio::test]
+async fn claims_judge_requests_into_a_mount_slot_as_plain_ones() {
+    let (mut bench, _flood) = Bench::new("arming_slot").await;
+    let [program, _] = IDS;
+    let in_slot = |request: Vec<u8>| tagged(&request, &tags(&[1]));
+    api_is(&bench, Some(api(true))).await;
+    tell(&bench, program).await;
+    claim(&bench, &MOTOR);
+    for passes in [in_slot(ping(1)), in_slot(disarm(2, End::Closed))] {
+        asked(&bench, program, passes.clone()).await;
+        assert_same(&arrived(&mut bench).await, &passes);
+    }
+    asked(&bench, program, in_slot(arm(3))).await;
+    asked(&bench, program, in_slot(write(4, &POWER))).await;
+    let refused = refusals(&bench);
+    let seqs: Vec<u32> = refused.iter().map(|(seq, _)| *seq).collect();
+    assert_eq!(seqs, [3, 4]);
+    assert!(refused.iter().all(|(_, why)| why.contains("InUse")));
+    let beside = in_slot(write(5, &PROPERTY));
+    asked(&bench, program, beside.clone()).await;
+    assert_same(&arrived(&mut bench).await, &beside);
 }
 
 /// Another program's claim at, above or under the level: the arm would write there when it ends.

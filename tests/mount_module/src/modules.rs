@@ -9,6 +9,7 @@ use wire_weaver::ww_api::mount::{MountName, MountPresence};
 use wire_weaver::ww_api::ww_error::CommonErrorOwned;
 use ww_client_server::ResourceIndex;
 use ww_client_server::mount::{MountAnswer, MountRequest};
+use ww_device::mount::flat::Introspections;
 use ww_device::mount::{
     Linked, ModelModule, Module, ModuleError, Outbox, PropertyRefusal, PropertyTable,
 };
@@ -20,6 +21,9 @@ pub mod models {
     }
     pub mod tv {
         wire_weaver::ww_codegen!(mounts_api::Tv, bundle = "no_docs");
+    }
+    pub mod flows {
+        wire_weaver::ww_codegen!(keyed_api::Dissector, bundle = "no_docs");
     }
 }
 
@@ -288,6 +292,64 @@ impl Module for Broken {
     }
 }
 
+/// The dissector of `keyed_api` with one flow, at index 0 whatever key it is asked for: answers `flow_keys.index_of` and
+/// `flow[0].bytes`, and sends its model; fails at anything else.
+#[derive(Default)]
+pub struct Flows {
+    introspections: Introspections,
+}
+
+impl Flows {
+    /// Bytes of the flow.
+    pub const SEEN: u64 = 7;
+}
+
+impl Module for Flows {
+    fn model(&self) -> &[u8] {
+        &models::flows::DISSECTOR_BUNDLE
+    }
+
+    fn process<'r>(
+        &mut self,
+        request: &[u8],
+        events: &mut Outbox<'_>,
+        reply: &'r mut [u8],
+    ) -> Result<&'r [u8], ModuleError> {
+        let request =
+            ww_client_server::Request::from_ww_bytes(request).map_err(|_| ModuleError::Fault)?;
+        if let ww_client_server::RequestKind::Introspect = request.kind {
+            self.introspections.add(request.seq.0);
+            self.poll(events)?;
+            return Ok(&[]);
+        }
+        let ww_client_server::PathKind::Absolute { path } = &request.path_kind else {
+            return Err(ModuleError::Fault);
+        };
+        let ids: Vec<u32> = path
+            .iter()
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|_| ModuleError::Fault)?
+            .iter()
+            .map(|id| id.get().0)
+            .collect();
+        // ids in the API: `flow[]` 0 with `bytes` 0, `flow_keys` 1 with `index_of` 0
+        let value = match ids[..] {
+            [1, 0] => Some(UNib32(0)).to_ww_bytes_owned(),
+            [0, 0, 0] => Self::SEEN.to_ww_bytes_owned(),
+            _ => return Err(ModuleError::Fault),
+        };
+        let value = value.map_err(|_| ModuleError::Fault)?;
+        ww_client_server::util::ser_value_event(reply, request.seq.0, &value)
+            .map_err(|_| ModuleError::ReplyTooLong)
+    }
+
+    fn poll(&mut self, events: &mut Outbox<'_>) -> Result<(), ModuleError> {
+        self.introspections
+            .send(&models::flows::DISSECTOR_BUNDLE, events);
+        Ok(())
+    }
+}
+
 /// The values behind a model built at run time from `mount_model_api`'s template, shared with the test.
 #[derive(Default)]
 pub struct Settings {
@@ -358,6 +420,7 @@ pub enum Loaded {
     Model(Box<ModelModule<SettingsTable>>),
     Registry(Box<ww_registry::FrozenModule>),
     Rig(RigModule),
+    Flows(Flows),
     Counted(Box<Counted>),
 }
 
@@ -400,6 +463,7 @@ impl Module for Loaded {
             Loaded::Model(m) => m.model(),
             Loaded::Registry(m) => Module::model(&**m),
             Loaded::Rig(m) => m.model(),
+            Loaded::Flows(m) => m.model(),
             Loaded::Counted(m) => m.model(),
         }
     }
@@ -417,6 +481,7 @@ impl Module for Loaded {
             Loaded::Model(m) => m.process(request, events, reply),
             Loaded::Registry(m) => m.process(request, events, reply),
             Loaded::Rig(m) => m.process(request, events, reply),
+            Loaded::Flows(m) => m.process(request, events, reply),
             Loaded::Counted(m) => m.process(request, events, reply),
         }
     }
@@ -429,6 +494,7 @@ impl Module for Loaded {
             Loaded::Model(m) => m.poll(events),
             Loaded::Registry(m) => m.poll(events),
             Loaded::Rig(m) => m.poll(events),
+            Loaded::Flows(m) => m.poll(events),
             Loaded::Counted(m) => m.poll(events),
         }
     }
@@ -441,6 +507,7 @@ impl Module for Loaded {
             Loaded::Model(m) => m.unsent(),
             Loaded::Registry(m) => m.unsent(),
             Loaded::Rig(m) => m.unsent(),
+            Loaded::Flows(m) => m.unsent(),
             Loaded::Counted(m) => m.unsent(),
         }
     }

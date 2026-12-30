@@ -333,7 +333,7 @@ async fn paths(r: &mut Recorder) {
     let cmd = r.commander.clone();
     let client = channel::ChannelClient {
         index_chain: ww_client_server::resource_path([1, 200]).to_vec(),
-        cmd: &cmd,
+        cmd: cmd.for_level(),
     };
     record!(r, "channel", client.read().call());
 }

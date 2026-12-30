@@ -63,24 +63,27 @@ fn refused(e: CallError<AdoptErrorOwned>) -> Refused {
         CallError::Device(e) => Refused::ByHub(format!("{e:?}")),
         CallError::Common(c) => Refused::ByHub(c.to_string()),
         CallError::Unimplemented { .. } => {
-            Refused::ByHub("the hub is older than live link handover".into())
+            Refused::ByHub("the hub is too old to take this live link".into())
         }
+        // it answered, so it is there: one without the method says that its API has no such item
+        CallError::Client(e @ crate::Error::RemoteError(_)) => Refused::ByHub(e.to_string()),
         CallError::Client(e) => Refused::Gone(e.to_string()),
     }
 }
 
 impl HubSide {
-    /// `Adopt::prepare`: the id for [Self::commit] and [Self::tunnel].
+    /// `Adopt::prepare`: the id for [Self::commit] and [Self::tunnel]. A link with streams or observed levels in mount
+    /// slots goes to `Adopt::prepare_in_slots`: a hub before it refuses, instead of losing them.
     pub(crate) async fn prepare(&self, handover: &HandoverOwned) -> Result<u64, Refused> {
         let bytes = handover
             .encode()
             .map_err(|e| Refused::ByHub(format!("handover: {e}")))?;
-        self.hub
-            .adopt()
-            .prepare(bytes)
-            .call()
-            .await
-            .map_err(refused)
+        let adopt = self.hub.adopt();
+        let prepared = match handover.is_in_slots() {
+            true => adopt.prepare_in_slots(bytes).call().await,
+            false => adopt.prepare(bytes).call().await,
+        };
+        prepared.map_err(refused)
     }
 
     /// `Adopt::commit`, once this program let go of the device: the hub answers within
@@ -99,5 +102,76 @@ impl HubSide {
     pub(crate) async fn tunnel(&self, key: &str, id: u64) -> Result<Tunnel, OpenError> {
         let preamble = Preamble::new(Target::Device(key.to_string())).with_adopt(id);
         crate::local_socket::open_preamble(&self.socket, preamble).await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::adopt::LinkResidualOwned;
+    use crate::adopt::tests::{handover, link, observe};
+    use crate::client::mount_tags::tests::tag;
+    use crate::event_loop::command::Command;
+    use crate::{Commander, Error, WwClient as _};
+    use tokio::sync::mpsc;
+    use wire_weaver::shrink_wrap::{DeserializeShrinkWrapOwned, SerializeShrinkWrapOwned};
+    use ww_client_server::{ErrorKindOwned, ErrorOwned, PathKindOwned, RequestOwned};
+
+    /// Method ids in `ww_hub_api::Adopt`.
+    const PREPARE: u32 = 0;
+    const PREPARE_IN_SLOTS: u32 = 2;
+
+    /// What a hub from before `Adopt::prepare_in_slots` answers, and the method that was asked.
+    async fn ask_old_hub(link: LinkResidualOwned) -> (Result<u64, Refused>, u32) {
+        let (cmd_tx, mut cmd_rx) = mpsc::channel(4);
+        let side = HubSide {
+            hub: HubClient::try_from_cmd(Commander::new(cmd_tx)).unwrap(),
+            socket: PathBuf::new(),
+        };
+        let old_hub = async {
+            let Some(Command::SendMessage {
+                bytes,
+                done_tx: Some((done_tx, _)),
+                ..
+            }) = cmd_rx.recv().await
+            else {
+                panic!("no request");
+            };
+            let request = RequestOwned::from_ww_bytes_owned(&bytes).unwrap();
+            let PathKindOwned::Absolute { path } = &request.path_kind else {
+                panic!("the hub's API is asked by absolute paths");
+            };
+            let method = path.last().unwrap().get().0;
+            done_tx
+                .send(match method {
+                    PREPARE => Ok(Ok::<u64, AdoptErrorOwned>(5).to_ww_bytes_owned().unwrap()),
+                    _ => Err(Error::RemoteError(ErrorOwned::new(
+                        0,
+                        ErrorKindOwned::BadPath,
+                    ))),
+                })
+                .unwrap();
+            method
+        };
+        let handover = handover(link);
+        tokio::join!(side.prepare(&handover), old_hub)
+    }
+
+    #[tokio::test]
+    async fn an_old_hub_takes_a_link_without_slots() {
+        let (id, method) = ask_old_hub(link()).await;
+        assert_eq!((id.unwrap(), method), (5, PREPARE));
+    }
+
+    /// The holder still has the device then, and hands it over by releasing it.
+    #[tokio::test]
+    async fn an_old_hub_refuses_a_link_with_slots() {
+        let slots = LinkResidualOwned {
+            observed: vec![observe(&[tag(1)])],
+            ..link()
+        };
+        let (refused, method) = ask_old_hub(slots).await;
+        assert!(matches!(refused, Err(Refused::ByHub(_))), "{refused:?}");
+        assert_eq!(method, PREPARE_IN_SLOTS);
     }
 }

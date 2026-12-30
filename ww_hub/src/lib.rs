@@ -26,6 +26,7 @@ mod devices;
 mod envelope;
 mod forwards;
 mod holds;
+mod in_slot;
 mod locked;
 mod sync;
 mod tunnel;

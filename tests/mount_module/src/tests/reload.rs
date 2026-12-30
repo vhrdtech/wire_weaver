@@ -98,7 +98,7 @@ impl Direct {
         match self.tv.hub.presence() {
             MountPresence::Up {
                 load: Some(load), ..
-            } => load.get(),
+            } => load.0,
             other => panic!("counted: {other:?}"),
         }
     }

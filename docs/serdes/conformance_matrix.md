@@ -20,12 +20,12 @@ The tests fail when a mark is missing, and when a consumer passes a case that ca
 
 | Consumer | Cases run | Gaps |
 |---|---|---|
-| derive | 506 of 506 | 0 |
-| borrowed | 502 of 506 | 4 |
-| dynamic | 386 of 506 | 120 |
-| explain | 386 of 506 | 120 |
-| python | 384 of 506 | 122 |
-| c | 49 of 506 | 457 |
+| derive | 508 of 508 | 0 |
+| borrowed | 504 of 508 | 4 |
+| dynamic | 386 of 508 | 122 |
+| explain | 386 of 508 | 122 |
+| python | 384 of 508 | 124 |
+| c | 49 of 508 | 459 |
 
 | Case | Type | Direction | derive | borrowed | dynamic | explain | python | c |
 |---|---|---|---|---|---|---|---|---|
@@ -275,6 +275,8 @@ The tests fail when a mark is missing, and when a consumer passes a case that ca
 | `client_server.request.in_mount_write` | `Request` | both | ✅ | ✅ | gap TEST-49 | gap TEST-49 | gap TEST-49 | gap TEST-49 |
 | `client_server.request.in_two_mounts_write` | `Request` | both | ✅ | ✅ | gap TEST-49 | gap TEST-49 | gap TEST-49 | gap TEST-49 |
 | `client_server.request.at_in_mount_write` | `Request` | both | ✅ | ✅ | gap TEST-49 | gap TEST-49 | gap TEST-49 | gap TEST-49 |
+| `client_server.request.in_load_commit` | `Request` | both | ✅ | ✅ | gap TEST-49 | gap TEST-49 | gap TEST-49 | gap TEST-49 |
+| `client_server.request.in_two_loads_commit` | `Request` | both | ✅ | ✅ | gap TEST-49 | gap TEST-49 | gap TEST-49 | gap TEST-49 |
 | `client_server.request.extended_unknown` | `Request` | both | ✅ | ✅ | gap - | gap - | gap - | gap - |
 | `client_server.hold.granted` | `HoldGranted` | both | ✅ | ✅ | gap - | gap - | gap - | gap - |
 | `client_server.hold.held` | `HoldState` | both | ✅ | ✅ | gap - | gap - | gap - | gap - |
@@ -654,7 +656,7 @@ Each row is one reason that a consumer gives for its gap marks, with the cases t
 | c | ww_client_server's MultiIndex is a protocol message, not a type of an API in the model | `client_server.multi_index.list` |
 | c | ww_client_server's Request is a protocol message, not a type of an API in the model | `client_server.request.absolute_path`, `client_server.request.global_path`, `client_server.request.urgent`, `client_server.request.highest_reserved`, `client_server.request.context_deadline`, `client_server.request.context_trace`, `client_server.request.context_forwarded_unix`, `client_server.request.context_forwarded_addr`, `client_server.request.context_forwarded_unknown`, `client_server.request.context_principal`, `client_server.request.cancel`, `client_server.request.commit`, `client_server.request.at_write`, `client_server.request.at_commit` |
 | c | ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail) | `client_server.request.hold_take`, `client_server.request.hold_take_default`, `client_server.request.hold_feed`, `client_server.request.hold_values`, `client_server.request.hold_end_lost`, `client_server.request.hold_describe`, `client_server.request.extended_unknown` |
-| c | ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (TEST-49) | `client_server.request.in_mount_call`, `client_server.request.in_mount_write`, `client_server.request.in_two_mounts_write`, `client_server.request.at_in_mount_write` |
+| c | ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (TEST-49) | `client_server.request.in_mount_call`, `client_server.request.in_mount_write`, `client_server.request.in_two_mounts_write`, `client_server.request.at_in_mount_write`, `client_server.request.in_load_commit`, `client_server.request.in_two_loads_commit` |
 | c | ww_client_server's RequestKind is the request envelope, not a type of an API in the model | `client_server.stream_open.compressed`, `client_server.stream_open.raw` |
 | c | ww_client_server's StreamOpened is the answer envelope of a stream open, not a type of an API in the model | `client_server.stream_opened.lz4`, `client_server.stream_opened.unknown` |
 | c | ww_client_server's ValuesKept is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail) | `client_server.hold.values_kept` |
@@ -682,7 +684,7 @@ Each row is one reason that a consumer gives for its gap marks, with the cases t
 | dynamic | ww_client_server's HoldState is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail) | `client_server.hold.held`, `client_server.hold.ended` |
 | dynamic | ww_client_server's MultiIndex is a protocol message, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail) | `client_server.multi_index.list` |
 | dynamic | ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail) | `client_server.request.hold_take`, `client_server.request.hold_take_default`, `client_server.request.hold_feed`, `client_server.request.hold_values`, `client_server.request.hold_end_lost`, `client_server.request.hold_describe`, `client_server.request.extended_unknown` |
-| dynamic | ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (TEST-49) | `client_server.request.in_mount_call`, `client_server.request.in_mount_write`, `client_server.request.in_two_mounts_write`, `client_server.request.at_in_mount_write` |
+| dynamic | ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (TEST-49) | `client_server.request.in_mount_call`, `client_server.request.in_mount_write`, `client_server.request.in_two_mounts_write`, `client_server.request.at_in_mount_write`, `client_server.request.in_load_commit`, `client_server.request.in_two_loads_commit` |
 | dynamic | ww_client_server's Request is a protocol message, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail) | `client_server.request.absolute_path`, `client_server.request.global_path`, `client_server.request.urgent`, `client_server.request.highest_reserved`, `client_server.request.context_deadline`, `client_server.request.context_trace`, `client_server.request.context_forwarded_unix`, `client_server.request.context_forwarded_addr`, `client_server.request.context_forwarded_unknown`, `client_server.request.context_principal`, `client_server.request.cancel`, `client_server.request.commit`, `client_server.request.at_write`, `client_server.request.at_commit` |
 | dynamic | ww_client_server's RequestKind is the request envelope, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail) | `client_server.stream_open.compressed`, `client_server.stream_open.raw` |
 | dynamic | ww_client_server's StreamOpened is the answer envelope of a stream open, not a type of an API in the model; a dynamic consumer reads API types (SW-46 is the same for head_tail) | `client_server.stream_opened.lz4`, `client_server.stream_opened.unknown` |
@@ -712,7 +714,7 @@ Each row is one reason that a consumer gives for its gap marks, with the cases t
 | explain | ww_client_server's MultiIndex is a protocol message, not a type of an API in the model | `client_server.multi_index.list` |
 | explain | ww_client_server's Request is a protocol message, not a type of an API in the model | `client_server.request.absolute_path`, `client_server.request.global_path`, `client_server.request.urgent`, `client_server.request.highest_reserved`, `client_server.request.context_deadline`, `client_server.request.context_trace`, `client_server.request.context_forwarded_unix`, `client_server.request.context_forwarded_addr`, `client_server.request.context_forwarded_unknown`, `client_server.request.context_principal`, `client_server.request.cancel`, `client_server.request.commit`, `client_server.request.at_write`, `client_server.request.at_commit` |
 | explain | ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail) | `client_server.request.hold_take`, `client_server.request.hold_take_default`, `client_server.request.hold_feed`, `client_server.request.hold_values`, `client_server.request.hold_end_lost`, `client_server.request.hold_describe`, `client_server.request.extended_unknown` |
-| explain | ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (TEST-49) | `client_server.request.in_mount_call`, `client_server.request.in_mount_write`, `client_server.request.in_two_mounts_write`, `client_server.request.at_in_mount_write` |
+| explain | ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (TEST-49) | `client_server.request.in_mount_call`, `client_server.request.in_mount_write`, `client_server.request.in_two_mounts_write`, `client_server.request.at_in_mount_write`, `client_server.request.in_load_commit`, `client_server.request.in_two_loads_commit` |
 | explain | ww_client_server's RequestKind is the request envelope, not a type of an API in the model | `client_server.stream_open.compressed`, `client_server.stream_open.raw` |
 | explain | ww_client_server's StreamOpened is the answer envelope of a stream open, not a type of an API in the model | `client_server.stream_opened.lz4`, `client_server.stream_opened.unknown` |
 | explain | ww_client_server's ValuesKept is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail) | `client_server.hold.values_kept` |
@@ -741,7 +743,7 @@ Each row is one reason that a consumer gives for its gap marks, with the cases t
 | python | ww_client_server's MultiIndex is a protocol message, not a type of an API in the model | `client_server.multi_index.list` |
 | python | ww_client_server's Request is a protocol message, not a type of an API in the model | `client_server.request.absolute_path`, `client_server.request.global_path`, `client_server.request.urgent`, `client_server.request.highest_reserved`, `client_server.request.context_deadline`, `client_server.request.context_trace`, `client_server.request.context_forwarded_unix`, `client_server.request.context_forwarded_addr`, `client_server.request.context_forwarded_unknown`, `client_server.request.context_principal`, `client_server.request.cancel`, `client_server.request.commit`, `client_server.request.at_write`, `client_server.request.at_commit` |
 | python | ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail) | `client_server.request.hold_take`, `client_server.request.hold_take_default`, `client_server.request.hold_feed`, `client_server.request.hold_values`, `client_server.request.hold_end_lost`, `client_server.request.hold_describe`, `client_server.request.extended_unknown` |
-| python | ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (TEST-49) | `client_server.request.in_mount_call`, `client_server.request.in_mount_write`, `client_server.request.in_two_mounts_write`, `client_server.request.at_in_mount_write` |
+| python | ww_client_server's Request is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (TEST-49) | `client_server.request.in_mount_call`, `client_server.request.in_mount_write`, `client_server.request.in_two_mounts_write`, `client_server.request.at_in_mount_write`, `client_server.request.in_load_commit`, `client_server.request.in_two_loads_commit` |
 | python | ww_client_server's RequestKind is the request envelope, not a type of an API in the model | `client_server.stream_open.compressed`, `client_server.stream_open.raw` |
 | python | ww_client_server's StreamOpened is the answer envelope of a stream open, not a type of an API in the model | `client_server.stream_opened.lz4`, `client_server.stream_opened.unknown` |
 | python | ww_client_server's ValuesKept is a protocol message, not a type of an API in the model; a consumer built on the model reads API types (SW-46 is the same for head_tail) | `client_server.hold.values_kept` |

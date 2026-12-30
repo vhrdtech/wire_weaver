@@ -560,6 +560,7 @@ async fn a_prepared_adoption_goes_with_its_connection() {
             full_only: vec![],
             streams: vec![],
             observed: vec![],
+            streams_in_slots: vec![],
         },
         medium: UsbSimResidualOwned::between_frames(64, true)
             .encode()

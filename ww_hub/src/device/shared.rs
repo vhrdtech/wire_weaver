@@ -71,6 +71,8 @@ pub(super) struct Level {
     pub(super) tags: Tags,
     /// The stamp of the last request about it
     asked: u64,
+    /// The device said last that this API is mounted, or the level was handed over
+    is_mounted: bool,
 }
 
 impl Level {
@@ -140,6 +142,10 @@ impl State {
         for request in link.observed {
             if let Op::Observe(spot, cfg) = envelope::classify(&request) {
                 self.observes(tunnel, &spot, &cfg);
+                let levels = self.observed.get_mut(&spot.path);
+                for level in levels.into_iter().flatten() {
+                    level.is_mounted |= level.tags == spot.tags;
+                }
             }
         }
     }
@@ -155,9 +161,21 @@ impl State {
             return Ok(());
         };
         let known = self.streams.get(&spot.path);
-        if known.is_some_and(|stream| !stream.is_of(&spot.tags)) {
+        let is_other = known.is_some_and(|stream| !stream.is_of(&spot.tags));
+        if (is_other || known.is_none())
+            && let Some(waiting) = self.opens_alone(id, &spot)
+        {
+            // a second open would start the stream again for the client that is about to have it
+            if waiting.iter().filter(|(t, _)| *t == id).count() < WAITING_MAX {
+                waiting.push((id, bytes));
+            } else {
+                self.cut(id);
+            }
+            return Ok(());
+        }
+        if is_other {
             // the device knows which API is mounted now
-            return self.forward(id, seq, rest, Purpose::StreamAlone(spot));
+            return self.forward(id, seq, rest, Purpose::StreamAlone(spot, vec![]));
         }
         let new = || Stream {
             tags: vec![spot.tags.clone()],
@@ -188,6 +206,16 @@ impl State {
         Ok(())
     }
 
+    /// The opens that wait for another client than `id` to open the stream at `spot` alone, `None` when none does.
+    fn opens_alone(&mut self, id: u32, spot: &Spot) -> Option<&mut Vec<(u32, Vec<u8>)>> {
+        let others = self.pending.values_mut().filter(|p| p.tunnel != id);
+        let mut waiting = others.filter_map(|pending| match &mut pending.purpose {
+            Purpose::StreamAlone(to, waiting) if to == spot => Some(waiting),
+            _ => None,
+        });
+        waiting.next()
+    }
+
     /// Client `id` closes its stream: `rest`, after the seq, goes to the device when nobody else reads it.
     pub(super) fn stream_close(
         &mut self,
@@ -196,11 +224,27 @@ impl State {
         rest: &[u8],
         spot: &Spot,
     ) -> Result<(), ()> {
+        let mut waiting = vec![];
+        let mut unopened = vec![];
         for pending in self.pending.values_mut() {
-            let is_alone = matches!(&pending.purpose, Purpose::StreamAlone(to) if to == spot);
-            if is_alone && pending.tunnel == id {
+            let Purpose::StreamAlone(to, others) = &mut pending.purpose else {
+                continue;
+            };
+            if to != spot {
+                continue;
+            }
+            if pending.tunnel == id {
+                waiting.append(others);
                 // closed by the time the hub hears that it opened
                 pending.purpose = Purpose::Shared;
+            } else {
+                unopened.extend(others.extract_if(.., |(t, _)| *t == id));
+            }
+        }
+        for (_, open) in unopened {
+            // closed before it was asked for
+            if let Some((seq, _)) = envelope::split_seq(&open) {
+                self.answer_written(id, seq);
             }
         }
         let stream = self.streams.get_mut(&spot.path);
@@ -222,9 +266,12 @@ impl State {
             }
         };
         if forward {
-            return self.forward(id, seq, rest, Purpose::Shared);
+            self.forward(id, seq, rest, Purpose::Shared)?;
+        } else {
+            self.answer_written(id, seq);
         }
-        self.answer_written(id, seq);
+        // after the close: it would end theirs too
+        self.ask_again(waiting);
         Ok(())
     }
 
@@ -336,7 +383,7 @@ impl State {
     /// Whether a client is about to open the stream at `spot` alone: a close for another one would end it too.
     fn is_awaited(&self, spot: &Spot) -> bool {
         self.pending.values().any(|pending| {
-            matches!(&pending.purpose, Purpose::StreamAlone(to) if to == spot)
+            matches!(&pending.purpose, Purpose::StreamAlone(to, _) if to == spot)
                 && self.tunnels.contains_key(&pending.tunnel)
         })
     }
@@ -421,15 +468,26 @@ impl State {
             // one asked for since is answered later
             !is_over || level.asked > stamp
         });
+        for level in levels.iter_mut() {
+            match level.tags == spot.tags {
+                true if is_ok => level.is_mounted = true,
+                true if is_changed => level.is_mounted = false,
+                false if is_ok => level.is_mounted = false,
+                _ => {}
+            }
+        }
         if levels.is_empty() {
             self.observed.remove(&spot.path);
         }
     }
 
-    /// The clients that observe the level at `path`, each once. `None`: the hub knows of none.
+    /// The clients that observe the level at `path`, each once: those of the mounted API once the device said which one
+    /// that is. Its answer to an observe comes before the first update. `None`: the hub knows of none.
     pub(super) fn observers(&self, path: &[u32]) -> Option<Vec<u32>> {
         let levels = self.observed.get(path)?;
-        let mut tunnels: Vec<u32> = levels.iter().flat_map(Level::tunnels).collect();
+        let is_known = levels.iter().any(|level| level.is_mounted);
+        let levels = levels.iter().filter(|level| level.is_mounted || !is_known);
+        let mut tunnels: Vec<u32> = levels.flat_map(Level::tunnels).collect();
         tunnels.sort_unstable();
         tunnels.dedup();
         Some(tunnels)

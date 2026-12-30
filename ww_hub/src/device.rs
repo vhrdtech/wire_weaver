@@ -469,8 +469,9 @@ enum Purpose {
     Hold(Asked),
     /// Opens the stream there: the first client's, others are answered with its answer
     StreamOpen(Spot),
-    /// Opens the stream there in another API than the one of the stream the hub knows at that path (SRV-129)
-    StreamAlone(Spot),
+    /// Opens the stream there in another API than the one of the stream the hub knows at that path (SRV-129), with the
+    /// opens for the same API that wait for its answer: client and request
+    StreamAlone(Spot, Vec<(u32, Vec<u8>)>),
     /// Observes a level for all its clients, with its stamp: goes out even when its client left
     Observe(Spot, u64),
     Introspect,
@@ -1362,7 +1363,7 @@ impl State {
         })?;
         let goes = |p: &Pending| {
             let hold = matches!(p.purpose, Purpose::Hold(Asked::Take(..) | Asked::Feed(..)));
-            let open = matches!(p.purpose, Purpose::StreamOpen(_) | Purpose::StreamAlone(_));
+            let open = matches!(p.purpose, Purpose::StreamOpen(_) | Purpose::StreamAlone(..));
             p.tunnel == id && (hold || open)
         };
         let tags = self.pending.iter().filter(|(_, p)| goes(p));
@@ -1391,6 +1392,11 @@ impl State {
         }
         for end in lost {
             self.send_own(end)?;
+        }
+        for pending in self.pending.values_mut() {
+            if let Purpose::StreamAlone(_, waiting) = &mut pending.purpose {
+                waiting.retain(|(t, _)| *t != id);
+            }
         }
         let mut close = vec![];
         self.streams.retain(|path, stream| {
@@ -1458,10 +1464,9 @@ impl State {
                 );
                 // the client times out on its own; what waited on it is tried again
                 match pending.purpose {
-                    Purpose::Plain
-                    | Purpose::Shared
-                    | Purpose::StreamAlone(_)
-                    | Purpose::Observe(..) => {}
+                    // a level stays noted: the device may have taken the observe, only its answer is missing
+                    Purpose::Plain | Purpose::Shared | Purpose::Observe(..) => {}
+                    Purpose::StreamAlone(_, waiting) => self.ask_again(waiting),
                     Purpose::Hold(asked) => {
                         let here = self.tunnels.contains_key(&pending.tunnel);
                         let more = self.holds.locked().unanswered(asked, here);
@@ -1531,11 +1536,12 @@ impl State {
                 let opened = envelope::is_ok(&event).then(|| rest.to_vec());
                 self.opened(tunnel, spot, opened);
             }
-            Purpose::StreamAlone(spot) => {
+            Purpose::StreamAlone(spot, waiting) => {
                 // refused: the stream the hub knows goes on
                 if envelope::is_ok(&event) {
                     self.opened_alone(tunnel, spot, rest.to_vec());
                 }
+                self.ask_again(waiting);
             }
             Purpose::Observe(spot, stamp) => self.observe_answered(&spot, stamp, &event),
             Purpose::Introspect => self.introspected(Some(())),

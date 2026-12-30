@@ -53,7 +53,10 @@ fn forwarder() -> Forwarder<Silent, StoppedAt> {
     let mounts = Mounts::new(tv());
     mounts.mount(&path(&HUB), Silent, MountOptions::default());
     mounts.came_up(&path(&HUB), info());
-    Forwarder::new(&mounts, &connection, StoppedAt(Instant::from_millis(100)))
+    let mut forwarder = Forwarder::new(&mounts, &connection, StoppedAt(Instant::from_millis(100)));
+    // a client that reads every error kind: an older one gets the newer kinds as text
+    forwarder.model_wire = Some(ww_client_server::WIRE_VERSION);
+    forwarder
 }
 
 /// Forwards the request `seq` of `kind` to the item `item` of the hub.

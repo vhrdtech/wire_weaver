@@ -3,7 +3,16 @@
 import pytest
 import wire_weaver as ww
 
-from server import bench_exe, bench_server, server, server_exe, tv_exe, tv_server  # noqa: F401 (fixtures)
+from server import (  # noqa: F401 (fixtures)
+    arming_exe,
+    arming_server,
+    bench_exe,
+    bench_server,
+    server,
+    server_exe,
+    tv_exe,
+    tv_server,
+)
 
 
 @pytest.fixture
@@ -21,6 +30,13 @@ def scope(connect):
 @pytest.fixture
 def bench(bench_server):
     with ww.connect(local_socket=bench_server.socket, timeout=20.0) as dev:
+        yield dev
+
+
+@pytest.fixture
+def rig(arming_server):
+    """The bench whose levels are armed."""
+    with ww.connect(local_socket=arming_server.socket, timeout=20.0) as dev:
         yield dev
 
 

@@ -1,5 +1,6 @@
 """The program on the other side, a process of its own per test: `local_socket_server` of tests/local_socket, or the
-device with holds, `hold_pytest_device`, or the one with mount slots, `mount_pytest_device` of tests/mount_module."""
+device with holds, `hold_pytest_device`, the one whose levels are armed, `examples/arming_pytest_device.rs` here, or
+the one with mount slots, `mount_pytest_device` of tests/mount_module."""
 
 import json
 import subprocess
@@ -10,10 +11,10 @@ import pytest
 ROOT = Path(__file__).resolve().parents[3]
 
 
-def build(package, binary):
+def build(package, binary, kind="--bin"):
     """The path of `binary`, built from this checkout."""
     built = subprocess.run(
-        ["cargo", "build", "-q", "-p", package, "--bin", binary, "--message-format=json"],
+        ["cargo", "build", "-q", "-p", package, kind, binary, "--message-format=json"],
         cwd=ROOT,
         check=True,
         stdout=subprocess.PIPE,
@@ -30,6 +31,11 @@ def server_exe():
 @pytest.fixture(scope="session")
 def bench_exe():
     return build("hold_pytest_device", "hold_pytest_device")
+
+
+@pytest.fixture(scope="session")
+def arming_exe():
+    return build("python_module", "arming_pytest_device", "--example")
 
 
 @pytest.fixture(scope="session")
@@ -69,6 +75,13 @@ def server(server_exe, tmp_path):
 @pytest.fixture
 def bench_server(bench_exe, tmp_path):
     server = Server(bench_exe, tmp_path / "bench.sock")
+    yield server
+    server.kill()
+
+
+@pytest.fixture
+def arming_server(arming_exe, tmp_path):
+    server = Server(arming_exe, tmp_path / "arming.sock")
     yield server
     server.kill()
 

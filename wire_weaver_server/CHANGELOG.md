@@ -29,6 +29,7 @@
 
 ### Fixes
 
+- A cancel of a request that waits for a mounted backend's link answers it `Cancelled`; such cancels piled up (SRV-78).
 - A long message over a slow byte stream no longer ends its connection or mount link after 10 s (SRV-120).
 - An observed value longer than the link takes is dropped and counted as missed; one a busy link refuses goes later (SRV-118).
 - Credit sink items and a stream's Ack, Query and Resend no longer wait behind a running call (SRV-116).

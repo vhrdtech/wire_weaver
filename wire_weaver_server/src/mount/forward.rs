@@ -236,7 +236,8 @@ impl<C: Connect, K: Clock> Forwarder<C, K> {
     }
 
     /// The client cancelled its request `seq`, which the connection doesn't hold ([Backend::cancel](
-    /// crate::Backend::cancel)): sent on to the backend that has it, when it reads cancels.
+    /// crate::Backend::cancel)): sent on to the backend that has it, when it reads cancels. One that still waits for
+    /// the backend's link never runs: it is answered `Cancelled` in the next [poll](Self::poll).
     pub fn cancel(&mut self, seq: u32) {
         let now = self.clock.now();
         let Some(front) = self
@@ -246,6 +247,17 @@ impl<C: Connect, K: Clock> Forwarder<C, K> {
         else {
             return;
         };
+        if front.link.take_waiting(seq) {
+            if let Some(route) = front.in_flight.remove(&seq) {
+                self.answers.push_back((
+                    seq,
+                    route,
+                    err_seq::REQUEST_CANCELLED,
+                    ErrorKind::Cancelled,
+                ));
+            }
+            return;
+        }
         if !front.reads_context {
             return;
         }
@@ -532,6 +544,9 @@ async fn pass_on<C: Connect>(
     }
     false
 }
+
+#[cfg(test)]
+mod waiting_tests;
 
 #[cfg(test)]
 mod tests {

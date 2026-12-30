@@ -1,0 +1,170 @@
+//! Requests that wait for the link to their backend: it never opens here, so nothing reaches a backend.
+
+use std::future::Pending;
+use std::io;
+
+use futures_util::FutureExt;
+use wire_weaver::shrink_wrap::UNib32;
+use wire_weaver::ww_version::{ApiHashOwned, ApiHashPairOwned, FullVersionOwned, VersionOwned};
+use wire_weaver::{ConnectionId, Peer, SerializedEvent, ServerTag};
+use ww_device::PeerMeta;
+use ww_link::DeviceInfoOwned;
+
+use super::*;
+use crate::mount::MountOptions;
+use crate::mount::global_paths::tests::tv;
+
+/// The path of the slot's `api`.
+const HUB: [u32; 2] = [0, 1];
+
+/// A backend whose link never opens.
+struct Silent;
+
+impl Connect for Silent {
+    type Stream = futures_util::io::Cursor<Vec<u8>>;
+    type Opening = Pending<io::Result<Self::Stream>>;
+
+    fn connect(&self) -> Self::Opening {
+        std::future::pending()
+    }
+}
+
+/// A clock that stands still.
+struct StoppedAt(Instant);
+
+impl Clock for StoppedAt {
+    fn now(&self) -> Instant {
+        self.0
+    }
+
+    async fn wait_until(&self, _: Instant) {
+        std::future::pending().await
+    }
+}
+
+fn path(ids: &[u32]) -> Vec<ResourceIndex> {
+    ids.iter()
+        .map(|id| ResourceIndex::new(UNib32(*id)))
+        .collect()
+}
+
+fn info() -> DeviceInfoOwned {
+    DeviceInfoOwned {
+        dev_link_version: ww_link::LINK_VERSION,
+        api_model_version: ww_link::LINK_VERSION,
+        user_api_version: FullVersionOwned::new("hub_api".to_owned(), VersionOwned::new(0, 1, 0)),
+        hash: ApiHashPairOwned {
+            no_docs: ApiHashOwned { hash: vec![1; 8] },
+            with_docs: ApiHashOwned { hash: vec![2; 8] },
+        },
+        dev_max_message_len: 512,
+        packet_accumulation_time_us: 0,
+        token: 0,
+        image_facts: ww_link::ImageFacts::default(),
+        user_api_wire: None,
+        request_context: true,
+        rx_frames: 0,
+    }
+}
+
+/// The forwarder of one connection, with a hub up at its slot whose link to this connection never opens.
+fn forwarder() -> Forwarder<Silent, StoppedAt> {
+    let connection = Connection {
+        id: ConnectionId(1),
+        peer: Peer::Local,
+        server: ServerTag::NONE,
+        client: PeerMeta::default(),
+        client_version: None,
+        message_len_max: 512,
+        pumps: (),
+    };
+    let mounts = Mounts::new(tv());
+    mounts.mount(&path(&HUB), Silent, MountOptions::default());
+    mounts.came_up(&path(&HUB), info());
+    Forwarder::new(&mounts, &connection, StoppedAt(Instant::from_millis(100)))
+}
+
+/// Forwards the request `seq` of `kind` to the item `item` of the hub.
+fn forward(
+    forwarder: &mut Forwarder<Silent, StoppedAt>,
+    seq: u32,
+    item: u32,
+    kind: RequestKind<'_>,
+) {
+    let path = path(&[HUB[0], HUB[1], item]);
+    let request = Request {
+        seq: UVlq32Backfill(seq),
+        priority: Priority::NORMAL.to_wire(),
+        context: None,
+        path_kind: PathKind::absolute(&path),
+        kind,
+    };
+    let asked = MountRequest {
+        request: &request,
+        path: &path[HUB.len()..],
+        api: None,
+    };
+    let answer = forwarder.forward(&CallContext::new(seq), &asked);
+    assert_eq!(answer, MountAnswer::Forwarded);
+}
+
+/// What the client gets.
+#[derive(Default)]
+struct Client(Vec<Vec<u8>>);
+
+impl MessageSink for Client {
+    async fn send(&mut self, event: SerializedEvent<'_>) -> Result<(), ()> {
+        self.0.push(event.bytes().to_vec());
+        Ok(())
+    }
+}
+
+/// What the client gets from one poll: the seqs answered with an error of a kind `is_kind` takes. Any other event
+/// fails the test.
+fn answered(
+    forwarder: &mut Forwarder<Silent, StoppedAt>,
+    is_kind: impl Fn(&ErrorKind<'_>) -> bool,
+) -> Vec<u32> {
+    let mut scratch = [0; 256];
+    let mut out = EventWriter::new(Client::default(), &mut scratch);
+    forwarder
+        .poll(&mut out)
+        .now_or_never()
+        .expect("nothing to wait for");
+    out.sink
+        .0
+        .iter()
+        .map(|bytes| {
+            let event = Event::from_ww_bytes(bytes).expect("an event");
+            match &event.result {
+                Err(e) if is_kind(&e.kind) => event.seq.0,
+                other => panic!("{other:?}"),
+            }
+        })
+        .collect()
+}
+
+/// A cancelled request leaves the queue and is answered; the cancels themselves never wait, however many come.
+#[test]
+fn cancels_of_waiting_requests_take_no_room() {
+    let mut forwarder = forwarder();
+    let requests = u32::try_from(WAITING_MAX).expect("a small limit");
+    for seq in 1..=requests {
+        forward(&mut forwarder, seq, 4, RequestKind::Read);
+    }
+    let waiting = |forwarder: &Forwarder<Silent, StoppedAt>| {
+        let front = &forwarder.links[&HUB[..]];
+        front.link.waiting()
+    };
+    assert_eq!(waiting(&forwarder), WAITING_MAX);
+    for _ in 0..1000 {
+        forwarder.cancel(1);
+        forwarder.cancel(2);
+    }
+    assert_eq!(waiting(&forwarder), WAITING_MAX - 2);
+    let cancelled = answered(&mut forwarder, |kind| matches!(kind, ErrorKind::Cancelled));
+    assert_eq!(cancelled, [1, 2], "each answered once");
+    // their places are free again
+    forward(&mut forwarder, requests + 1, 4, RequestKind::Read);
+    assert_eq!(waiting(&forwarder), WAITING_MAX - 1);
+}

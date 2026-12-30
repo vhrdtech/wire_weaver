@@ -26,6 +26,21 @@ cd examples_mcu/rp2 && cargo run --release --bin rp2_usb_blinky --features usb
 
 Used in: [On a Pico 2](../basic/pico2.md), [USB](../basic/usb.md), [Your own project](../basic/your_own_project.md), [RTT in depth](../transport/rtt.md), [WebSocket in depth](../transport/websocket.md), [UDP in depth](../transport/udp.md), [Code a server leaves out](../nomicon/flash_left_out.md).
 
+## A sketch on a Raspberry Pi Pico
+
+A thermostat prototype in one file, with its API built at start, on an RP2040 or an RP2350 over USB or RTT.
+
+Code: [`examples_mcu/sketch_rp2`](https://github.com/vhrdtech/wire_weaver/tree/master/examples_mcu/sketch_rp2).
+
+Run it, from the repository root:
+
+```sh
+cd examples_mcu/sketch_rp2 && just run pico2
+cd examples_mcu/sketch_rp2 && just run pico
+```
+
+Used in: [A prototype in one file](../basic/sketch.md).
+
 ## Nucleo H743ZI2
 
 Blinky over USB, a variant without introspection data, and settings in flash on an STM32H743.

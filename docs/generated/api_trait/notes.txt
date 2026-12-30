@@ -1,0 +1,1 @@
+note: the device doesn't say what the items of Api change: the trait has #[effect(edit)], set each item's own where it does more or less

@@ -45,6 +45,7 @@
 
 ### Changed
 
+- `CanRx::has_frame`: a CAN driver with it makes empty redundant buses cheap; a wrapper passes it on (TR-49).
 - `CanQueue::cancel_all_but`: a CAN driver without it cancels all frames as before; a wrapper has to pass it on (TR-49).
 - `Hold::drop_all_but` drops the oldest frames that wait, and `TxWaits::cancelled_all_but` counts them as never sent (TR-49, TR-50).
 - `can::hold::Hold` reads outcomes, takes frames back and drops an old value in separate steps: shorter critical sections (TR-51).

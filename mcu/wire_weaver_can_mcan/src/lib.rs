@@ -537,6 +537,10 @@ impl McanCan {
         let Some(seen) = self.lock(|can| can.bus_off_state()) else {
             return;
         };
+        if self.bus_off.lock(|t| t.borrow().is_settled(seen)) {
+            // mostly, and the time takes long to read on an STM32G0
+            return;
+        }
         let now = embassy_time::Instant::now();
         match self.bus_off.lock(|t| t.borrow_mut().step(seen, now)) {
             Step::Nothing => {}
@@ -663,6 +667,16 @@ pub struct McanRx<'a> {
     can: &'a McanCan,
 }
 
+impl McanRx<'_> {
+    /// What each poll does before it looks for a frame.
+    fn tend(&self, cx: &mut Context<'_>) {
+        wakers(self.can.instance).rx.register(cx.waker());
+        self.can.keep_on_bus(cx);
+        #[cfg(feature = "hold")]
+        hold::tend(self.can.instance, cx);
+    }
+}
+
 impl CanRx for McanRx<'_> {
     type Error = Error;
 
@@ -673,10 +687,7 @@ impl CanRx for McanRx<'_> {
         let instance = self.can.instance;
         poll_fn(|cx| {
             // before the look, so that a frame that comes in between still wakes this task
-            wakers(instance).rx.register(cx.waker());
-            self.can.keep_on_bus(cx);
-            #[cfg(feature = "hold")]
-            hold::tend(instance, cx);
+            self.tend(cx);
             match received::take(instance, buf) {
                 Ok(Some(frame)) => Poll::Ready(Ok(frame)),
                 Ok(None) => Poll::Pending,
@@ -688,6 +699,14 @@ impl CanRx for McanRx<'_> {
 
     fn next_priority(&mut self) -> Option<Priority> {
         received::next_priority(self.can.instance)
+    }
+
+    fn has_frame(&mut self, upkeep: Option<&mut Context<'_>>) -> Option<bool> {
+        if let Some(cx) = upkeep {
+            // before the look, as in `receive`
+            self.tend(cx);
+        }
+        Some(received::has_frame(self.can.instance))
     }
 
     /// The frames lost since the last call, with a full queue ([McanCan::rx_lost] tells which). A full RX FIFO counts as

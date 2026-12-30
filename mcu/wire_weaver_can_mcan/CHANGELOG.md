@@ -13,6 +13,7 @@
 
 ### Changed
 
+- `McanRx` has `has_frame`: redundant buses look at an empty queue without the upkeep of the controller (TR-49).
 - `McanRedundantTx` and `McanHeldTx` tell whether the node is error passive, so a busy bus isn't taken for a broken one (TR-49).
 - `McanRedundantTx` and `McanHeldTx` cancel only the oldest frames when no other bus sent the later ones (TR-49).
 - `McanRedundantTx` and `McanHeldTx` tell how many frames were unsent at a bus-off, `CanQueueState::unsent_at_off` (TR-49).

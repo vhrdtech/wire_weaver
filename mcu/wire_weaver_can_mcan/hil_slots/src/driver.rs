@@ -8,7 +8,7 @@ use core::cell::{Cell, RefCell};
 use core::fmt;
 use core::ops::Range;
 use core::sync::atomic::{AtomicBool, Ordering::Relaxed};
-use core::task::Waker;
+use core::task::{Context, Waker};
 use core::time::Duration;
 
 use canzone::config::{FrameTransmissionConfig, TimestampSource};
@@ -723,6 +723,10 @@ impl<R: CanRx> CanRx for Watched<R> {
 
     fn next_priority(&mut self) -> Option<Priority> {
         self.half.next_priority()
+    }
+
+    fn has_frame(&mut self, upkeep: Option<&mut Context<'_>>) -> Option<bool> {
+        self.half.has_frame(upkeep)
     }
 
     fn take_rx_overflows(&mut self) -> u32 {

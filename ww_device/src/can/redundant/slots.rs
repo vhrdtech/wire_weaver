@@ -361,6 +361,10 @@ impl Sealed for Slots {
     type Given = Option<u32>;
 
     fn came(&self, at: CameAt, last: CameAt) -> CameAt {
+        if at.earliest == at.latest && last.earliest == last.latest {
+            // with timestamps: both ends are the same time
+            return CameAt::exact(self.free_after(at.latest, last.latest));
+        }
         CameAt {
             earliest: self.free_after(at.earliest, last.earliest),
             latest: self.free_after(at.latest, last.latest),

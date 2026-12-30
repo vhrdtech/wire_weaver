@@ -243,6 +243,8 @@ impl PreparedArm {
     ///
     /// Dropping the future ends an arming the device already gave.
     ///
+    /// No claim is taken for a level of an API mounted in a slot: claims are for the device's own API.
+    ///
     /// # Errors
     ///
     /// `InUse` with the other program's name while it has the level or its claim, [Error::User] while this program has

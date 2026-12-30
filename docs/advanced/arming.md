@@ -118,7 +118,8 @@ which level it arms. The hub then does three things:
 
 - When the program's process ends, the hub disarms the level at once and does not wait for the time to run out.
 - A level with `#[claim]` is claimed together with the arming, so other programs cannot write to it meanwhile.
-  `without_claim` arms the level alone. See [claims](hub_claims.md).
+  `without_claim` arms the level alone. A level of an API mounted in a slot takes no claim.
+  See [claims](hub_claims.md).
 - `ww hub armed` lists who has armed which level, and `ww hub disarm` ends an arming for a person. The device records
   that a person stopped it.
 

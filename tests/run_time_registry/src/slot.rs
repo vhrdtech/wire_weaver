@@ -166,3 +166,34 @@ fn a_refused_update_is_sent_again() {
     assert_eq!(values(&front.poll(21), 0), [9]);
     assert!(front.poll(100).is_empty(), "once");
 }
+
+/// The device lost its last client without a word: the registry stops watching for it, and the next client starts a
+/// stream from now.
+#[test]
+fn a_lost_link_ends_what_is_watched() {
+    static LEVEL: Stream<f32, 4> = Stream::new();
+    static LIMIT: Cell<u16> = Cell::new(5);
+    let mut app = registry("tank");
+    app.stream("level", &LEVEL).batched(Millis::new(0));
+    app.property("limit", &LIMIT);
+    let mut front = Front::new(app);
+
+    front.open(0);
+    front.observe(1);
+    let is_watched = |front: &mut Front| {
+        let module = front.slot.module().expect("it is loaded");
+        module.api().is_watched()
+    };
+    assert!(is_watched(&mut front));
+    assert_eq!(values(&front.poll(10), 1), [5]);
+    front.slot.link_lost();
+    assert!(!is_watched(&mut front));
+    LIMIT.set(6);
+    let queued = (0..6u8).filter(|x| LEVEL.push(f32::from(*x)));
+    assert_eq!(queued.count(), 4);
+    assert!(front.poll(20).is_empty(), "nobody is there");
+
+    front.open(0);
+    assert!(LEVEL.push(1.5), "the queue is empty again");
+    assert_eq!(front.poll(30).len(), 1);
+}

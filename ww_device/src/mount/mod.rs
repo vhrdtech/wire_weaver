@@ -23,7 +23,8 @@ use core::mem::MaybeUninit;
 use core::ptr::addr_of_mut;
 
 use shrink_wrap::prelude::{DeserializeShrinkWrap, ShrinkWrapError};
-use shrink_wrap::{BufReader, RefVec};
+use shrink_wrap::ref_box::RefBox;
+use shrink_wrap::{BufReader, RefVec, UVlq32Backfill};
 use wire_weaver::ww_api::mount::MountPresence;
 use wire_weaver::ww_version::{ApiHash, ApiHashPair, FullVersion, Version, WireVersion};
 use wire_weaver::{
@@ -33,7 +34,10 @@ use wire_weaver::{
 use ww_client_server::mount::{
     MountAnswer, MountPrefix, MountRequest, PathArray, PathStore, RewriteError, request_at,
 };
-use ww_client_server::{Error, ErrorKind, RequestKind, ResourceIndex, StreamSideband, err_seq};
+use ww_client_server::observe::ObserveRequest;
+use ww_client_server::{
+    Error, ErrorKind, PathKind, Request, RequestKind, ResourceIndex, StreamSideband, err_seq,
+};
 use ww_self::hash::{SIGNATURE_LEN, api_hash};
 
 use crate::sub_range;
@@ -359,6 +363,20 @@ impl From<MountAnswer<'static>> for Forwarding {
     }
 }
 
+/// What a client left open under a slot, by its front path.
+struct Closable {
+    path: PathArray<PATH_IDS_MAX>,
+    /// An observed trait level, not a stream.
+    is_level: bool,
+}
+
+impl Closable {
+    const EMPTY: Closable = Closable {
+        path: PathArray::new(),
+        is_level: false,
+    };
+}
+
 /// A [Module] at one mount slot, for one front connection, with every buffer it needs: set it up in place in a
 /// `static` with [ModuleSlot::init]. `MSG` is the longest message in and out (the front link's message limit), `OUT`
 /// the bytes of the module's events per turn.
@@ -383,8 +401,8 @@ pub struct ModuleSlot<M, const MSG: usize, const OUT: usize> {
     prefix: Option<MountPrefix<PathArray<PATH_IDS_MAX>>>,
     in_flight: [(u32, Route); IN_FLIGHT_MAX],
     in_flight_len: usize,
-    /// Front paths of the streams open and the trait levels observed under the slot.
-    closable: [PathArray<PATH_IDS_MAX>; CLOSABLE_MAX],
+    /// The streams open and the trait levels observed under the slot.
+    closable: [Closable; CLOSABLE_MAX],
     closable_len: usize,
     /// Front paths a gone module left open: each is sent a `Close` sideband.
     closing: [PathArray<PATH_IDS_MAX>; CLOSABLE_MAX],
@@ -469,10 +487,10 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
                 in_flight.add(i).write((0, Route::EVENT));
             }
             addr_of_mut!((*at).in_flight_len).write(0);
-            let closable = addr_of_mut!((*at).closable).cast::<PathArray<PATH_IDS_MAX>>();
+            let closable = addr_of_mut!((*at).closable).cast::<Closable>();
             let closing = addr_of_mut!((*at).closing).cast::<PathArray<PATH_IDS_MAX>>();
             for i in 0..CLOSABLE_MAX {
-                closable.add(i).write(PathArray::new());
+                closable.add(i).write(Closable::EMPTY);
                 closing.add(i).write(PathArray::new());
             }
             addr_of_mut!((*at).closable_len).write(0);
@@ -515,7 +533,7 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
             prefix: None,
             in_flight: [(0, Route::EVENT); IN_FLIGHT_MAX],
             in_flight_len: 0,
-            closable: [const { PathArray::new() }; CLOSABLE_MAX],
+            closable: [const { Closable::EMPTY }; CLOSABLE_MAX],
             closable_len: 0,
             closing: [const { PathArray::new() }; CLOSABLE_MAX],
             closing_len: 0,
@@ -586,7 +604,7 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
         for i in 0..self.closable_len {
             match self.closing.get_mut(self.closing_len) {
                 Some(slot) => {
-                    slot.clone_from(&self.closable[i]);
+                    slot.clone_from(&self.closable[i].path);
                     self.closing_len += 1;
                 }
                 None => self.counters.lost_answers = self.counters.lost_answers.saturating_add(1),
@@ -599,6 +617,58 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
         self.reply = (0, 0);
         self.has_unsent = false;
         Some(module)
+    }
+
+    /// No client is left: the module closes its streams and stops what is observed, as when each client had said so.
+    /// For the firmware to call once its last session is down; a module can't see that itself.
+    ///
+    /// It gets a `Close` for each stream and an empty `Observe` for each trait level, without a seq. What it sends
+    /// meanwhile goes out at the next [poll](Self::poll).
+    pub fn link_lost(&mut self) {
+        // a module that fails here is unloaded, with everything that is open
+        while let Some(last) = self.closable_len.checked_sub(1) {
+            self.closable_len = last;
+            let Some(range) = self.closing_request(last) else {
+                // can't happen: the request that opened it fitted, and this one is no longer
+                self.counters.refused = self.counters.refused.saturating_add(1);
+                continue;
+            };
+            self.reply_seq = 0;
+            // nobody waits for an answer, whatever the module says to it
+            _ = self.call_module(range);
+            self.reply = (0, 0);
+        }
+    }
+
+    /// Write the request that ends `closable[at]` into `request_buf`, for the module: its place there.
+    fn closing_request(&mut self, at: usize) -> Option<(usize, usize)> {
+        let closable = self.closable.get(at)?;
+        let slot_ids = self.prefix.as_ref()?.path().len();
+        let below = PathStore::as_slice(&closable.path).get(slot_ids..)?;
+        let nothing = ObserveRequest {
+            entries: RefVec::Slice { slice: &[] },
+            patch: false,
+            budget: None,
+        };
+        let kind = if closable.is_level {
+            RequestKind::Observe {
+                cfg: RefBox::new(&nothing),
+            }
+        } else {
+            RequestKind::StreamSideband {
+                sideband: StreamSideband::Close,
+            }
+        };
+        let request = Request {
+            seq: UVlq32Backfill(0),
+            priority: Priority::NORMAL.to_wire(),
+            context: None,
+            path_kind: PathKind::absolute(below),
+            kind,
+        };
+        let base = self.request_buf.as_ptr() as usize;
+        let bytes = request_at(&request, below, &mut self.request_buf).ok()?;
+        sub_range(base, MSG, bytes)
     }
 
     /// Whether a module is loaded.
@@ -908,11 +978,12 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
         };
         let known = self.closable[..self.closable_len]
             .iter()
-            .position(|p| PathStore::as_slice(p) == path);
+            .position(|c| PathStore::as_slice(&c.path) == path);
         match (opens, known) {
             (true, None) if self.closable_len < CLOSABLE_MAX => {
                 let slot = &mut self.closable[self.closable_len];
-                if fill(slot, path).is_ok() {
+                if fill(&mut slot.path, path).is_ok() {
+                    slot.is_level = matches!(kind, RequestKind::Observe { .. });
                     self.closable_len += 1;
                 }
             }
@@ -931,7 +1002,7 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
         let path = prefix.joined();
         if let Some(i) = self.closable[..self.closable_len]
             .iter()
-            .position(|p| PathStore::as_slice(p) == path)
+            .position(|c| PathStore::as_slice(&c.path) == path)
         {
             self.closable.swap(i, self.closable_len - 1);
             self.closable_len -= 1;

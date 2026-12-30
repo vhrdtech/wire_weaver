@@ -6,11 +6,13 @@ use std::vec;
 use std::vec::Vec;
 
 use shrink_wrap::prelude::{DeserializeShrinkWrap, SerializeShrinkWrap};
+use shrink_wrap::ref_box::RefBox;
 use shrink_wrap::tail_bytes::TailBytes;
 use shrink_wrap::{RefVec, UNib32, UVlq32, UVlq32Backfill};
 use wire_weaver::ww_version::{FullVersion, Version, WireVersion};
 use wire_weaver::{BlockingEventOut, Context, Priority, Route, SendError};
 use ww_client_server::mount::{MountAnswer, MountRequest};
+use ww_client_server::observe::{ObserveEntry, ObserveMode, ObserveRequest};
 use ww_client_server::{
     ErrorKind, Event, EventKind, PathKind, Request, RequestKind, ResourceIndex, StreamSideband,
     err_seq, resource_path,
@@ -87,6 +89,8 @@ struct Fake {
     seen: Vec<(u32, Vec<u32>)>,
     /// Events the module sends at its next poll.
     later: Vec<Vec<u8>>,
+    /// Streams closed and levels no longer observed, as the module was told.
+    ended: Vec<std::string::String>,
     /// Times the slot told of an event that got lost.
     unsent: u32,
 }
@@ -98,6 +102,7 @@ impl Fake {
             behave,
             seen: vec![],
             later: vec![],
+            ended: vec![],
             unsent: 0,
         }
     }
@@ -151,6 +156,15 @@ impl Module for Fake {
         let path: Vec<u32> = path.iter().map(|i| i.unwrap().get().0).collect();
         let seq = request.seq.0;
         self.seen.push((seq, path.clone()));
+        match &request.kind {
+            RequestKind::StreamSideband {
+                sideband: StreamSideband::Close,
+            } => self.ended.push(std::format!("stream {path:?}")),
+            RequestKind::Observe { cfg } if cfg.read().unwrap().entries.is_empty() => {
+                self.ended.push(std::format!("level {path:?}"));
+            }
+            _ => {}
+        }
         let path_bytes: Vec<u8> = path.iter().map(|i| *i as u8).collect();
         let answer = value(seq, &path_bytes);
         match self.behave {
@@ -495,6 +509,64 @@ fn a_module_hears_of_lost_events() {
     slot.poll_blocking(&mut out);
     slot.poll_blocking(&mut out);
     assert_eq!(slot.module().unwrap().unsent, 1);
+}
+
+/// Open the stream `[2]` and observe the level `[4]`.
+fn watch(slot: &mut Slot, out: &mut Collect) {
+    let sideband = StreamSideband::Open;
+    send(slot, out, 6, &[2], RequestKind::StreamSideband { sideband });
+    let entries = [ObserveEntry {
+        index: ResourceIndex::new(UNib32(0)),
+        mode: ObserveMode::Off,
+    }];
+    let request = ObserveRequest {
+        entries: RefVec::Slice { slice: &entries },
+        patch: true,
+        budget: None,
+    };
+    let cfg = RefBox::new(&request);
+    send(slot, out, 7, &[4], RequestKind::Observe { cfg });
+}
+
+/// With the last client gone the module is asked to close what that one left open, and nobody gets an answer.
+#[test]
+fn a_lost_link_closes_what_is_open() {
+    let mut slot = loaded(Behave::Echo);
+    let mut out = Collect::default();
+    watch(&mut slot, &mut out);
+    assert_eq!(slot.module().unwrap().ended, [""; 0]);
+    slot.link_lost();
+    let module = slot.module().unwrap();
+    assert_eq!(module.ended, ["level [4]", "stream [2]"]);
+    assert_eq!(module.seen[2..], [(0, vec![4]), (0, vec![2])]);
+    slot.link_lost();
+    assert_eq!(slot.module().unwrap().ended.len(), 2, "once");
+
+    out.0.clear();
+    slot.poll_blocking(&mut out);
+    let item = || Seen::Data(vec![3, 1, 2]);
+    assert_eq!(seen(&out), [item(), item()], "events, but no answers");
+    slot.unload();
+    out.0.clear();
+    slot.poll_blocking(&mut out);
+    assert!(out.0.is_empty(), "nothing was open");
+    assert_eq!(slot.counters(), ModuleCounters::default());
+}
+
+/// A module that fails when it is asked to close something is unloaded, once.
+#[test]
+fn a_module_may_fail_at_a_lost_link() {
+    let mut slot = loaded(Behave::Echo);
+    let mut out = Collect::default();
+    watch(&mut slot, &mut out);
+    slot.module().unwrap().behave = Behave::Trap;
+    slot.link_lost();
+    assert!(!slot.is_loaded());
+    assert_eq!(slot.counters().faults, 1);
+    slot.link_lost();
+    out.0.clear();
+    slot.poll_blocking(&mut out);
+    assert_eq!(seen(&out), [Seen::Close(vec![3, 1, 2])]);
 }
 
 /// Past `IN_FLIGHT_MAX` unanswered requests the slot refuses before the module sees one.

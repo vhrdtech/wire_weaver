@@ -398,7 +398,8 @@ impl Frozen {
     }
 
     /// The events of [poll](Self::poll) for a slot, whose buffer takes a few at a time: the others wait for its next
-    /// turn. The slot forgets clients itself.
+    /// turn. All clients of the slot are one here, which stays until its last one closed everything or the firmware
+    /// said [link_lost](ww_device::mount::ModuleSlot::link_lost).
     fn send_watched(&mut self, now: Instant, events: &mut Outbox<'_>) {
         let mut turn = self.watches.start(self.entries, now, |_| true);
         while let Some(item) = self.watches.next(self.entries, &mut turn) {

@@ -25,7 +25,7 @@ use ww_device::{Clock, Instant};
 
 use super::connect::Connect;
 use super::link::{BackendLink, LinkDown, LinkEvent, LinkParams};
-use super::table::{MountEvent, Mounts, ids};
+use super::table::{MountEvent, Mounts, UpNow, ids};
 use crate::Connection;
 use crate::fanout::Subscription;
 
@@ -77,6 +77,10 @@ const PATH_ID_LEN_MAX: usize = 6;
 ///
 /// A commit can name the load of the slot that its values were staged in. It goes to that load only, also when it waits
 /// for the link: once the table knows of another load, the commit is answered `MountChanged`.
+///
+/// Values staged through a link go with it when it fails: the backend may have started again, and one that lives on may
+/// keep them for each connection. A commit that names the load of that time is answered `MountChanged`, and the slot
+/// counts another load.
 pub struct Forwarder<C: Connect, K: Clock> {
     mounts: Mounts<C>,
     clock: K,
@@ -89,6 +93,9 @@ pub struct Forwarder<C: Connect, K: Clock> {
     message_len_max: usize,
     model_wire: Option<WireVersion>,
     links: BTreeMap<Vec<u32>, FrontLink<C>>,
+    /// The load of each slot when a link to it failed last: what this connection staged in it is lost. At most one
+    /// for each slot of the table that the connection used.
+    lost: BTreeMap<Vec<u32>, UpNow>,
     /// Errors this side answers with itself, sent in the next [poll](Self::poll).
     answers: VecDeque<(u32, Route, u32, ErrorKind<'static>)>,
     /// Paths (the front's) of streams and trait levels whose backend is gone, sent a `Close` in the next
@@ -229,6 +236,7 @@ impl<C: Connect, K: Clock> Forwarder<C, K> {
                 .as_ref()
                 .and_then(|version| version.model_wire),
             links: BTreeMap::new(),
+            lost: BTreeMap::new(),
             answers: VecDeque::new(),
             closes: Vec::new(),
             buf: GrowBuffer::new(connection.message_len_max),
@@ -238,8 +246,8 @@ impl<C: Connect, K: Clock> Forwarder<C, K> {
     /// Send `request` on to the backend mounted at its slot; for a slot's `<slot>_request` handler, with its
     /// `cx.call()`. `Unavailable` when nothing is up there; `Changed` when the request was built for another API than
     /// the one there, or doesn't say for which, except an `Introspect` of the whole API, and when it is a commit for
-    /// another load of the slot. Errors found on the way (too long, too many waiting) are answered in the next
-    /// [poll](Self::poll).
+    /// another load of the slot, or for values that went with a failed link. Errors found on the way (too
+    /// long, too many waiting) are answered in the next [poll](Self::poll).
     ///
     /// The request goes with `call.peer`, the client as this server sees it, in its context's `forwarded_for`
     /// (SRV-79): whatever the client put there is replaced. A backend that trusts this server's connections
@@ -270,7 +278,6 @@ impl<C: Connect, K: Clock> Forwarder<C, K> {
         if in_load.as_ref().is_some_and(|(load, _)| *load != up.load) {
             return MountAnswer::Changed;
         }
-        let now = self.clock.now();
         if self
             .links
             .get(&key)
@@ -278,6 +285,12 @@ impl<C: Connect, K: Clock> Forwarder<C, K> {
         {
             self.drop_link(&key);
         }
+        // after a failed link was dropped: that may be the one the values went with
+        if in_load.is_some() && self.lost.get(&key) == Some(&up.now()) {
+            self.mounts.count_again(&prefix, up.now());
+            return MountAnswer::Changed;
+        }
+        let now = self.clock.now();
         let front = self.links.entry(key).or_insert_with(|| FrontLink {
             link: BackendLink::open(
                 &*connector,
@@ -461,7 +474,7 @@ impl<C: Connect, K: Clock> Forwarder<C, K> {
                     && self
                         .mounts
                         .now_up(front.prefix.path())
-                        .is_none_or(|(id, _)| id != front.up)
+                        .is_none_or(|up| up.id != front.up)
             })
             .map(|(key, _)| key.clone())
             .collect();
@@ -476,7 +489,7 @@ impl<C: Connect, K: Clock> Forwarder<C, K> {
             // what waited for a load that is gone doesn't go to the next one: checked here, as the link may come up
             // before the table's change is received
             let up = self.mounts.now_up(front.prefix.path());
-            if !front.opened.was_up && up.is_none_or(|(id, _)| id != front.up) {
+            if !front.opened.was_up && up.is_none_or(|up| up.id != front.up) {
                 self.drop_link(&key);
                 self.send_closes(out).await;
                 continue;
@@ -523,8 +536,12 @@ impl<C: Connect, K: Clock> Forwarder<C, K> {
     fn gone(&mut self, front: FrontLink<C>, why: Option<&LinkDown>) {
         let up = self.mounts.now_up(front.prefix.path());
         let has_other_api =
-            matches!(why, Some(LinkDown::OtherApi)) || up.is_some_and(|(_, tag)| tag != front.tag);
-        let has_other_load = up.is_some_and(|(id, _)| id != front.up);
+            matches!(why, Some(LinkDown::OtherApi)) || up.is_some_and(|up| up.tag != front.tag);
+        let has_other_load = up.is_some_and(|up| up.id != front.up);
+        // the table knows of no other backend: the link failed by itself
+        if let Some(up) = up.filter(|up| up.id == front.up) {
+            self.lost.insert(ids(front.prefix.path()), up);
+        }
         for (seq, route) in front.in_flight {
             let is_for_the_old = has_other_api || (has_other_load && front.commits.contains(&seq));
             let (site, kind) = if is_for_the_old && !front.opened.was_up {

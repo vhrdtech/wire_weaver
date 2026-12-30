@@ -34,6 +34,7 @@ impl App {
     ///
     /// For the loop and the methods it runs, never for a
     /// [method in the interrupt](crate::Sketch::method_in_interrupt): the time stands still there.
+    // spirit-level: allow(C0033) a delay takes a plain number, as in Arduino and embedded-hal
     pub fn delay_ms(&self, ms: u32) {
         poll();
         let end = time().saturating_add(u64::from(ms) * 1000);

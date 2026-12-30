@@ -469,7 +469,9 @@ pub unsafe extern "C" fn ww_received(
     // SAFETY: not null and `len` bytes long by this function's own conditions
     unsafe {
         let packet = core::slice::from_raw_parts(packet, len);
-        with(app, |inner| inner.poll(now_us, Some(packet)))
+        with(app, |inner| {
+            inner.poll(Instant::from_micros(now_us), Some(packet))
+        })
     }
 }
 
@@ -481,7 +483,7 @@ pub unsafe extern "C" fn ww_received(
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn ww_poll(app: *mut WwApp, now_us: u64) -> u8 {
     // SAFETY: by this function's own condition
-    unsafe { with(app, |inner| inner.poll(now_us, None)) }
+    unsafe { with(app, |inner| inner.poll(Instant::from_micros(now_us), None)) }
 }
 
 /// The string at `pointer`, or the number of what is wrong with it.
@@ -575,11 +577,10 @@ impl Inner {
         code(error)
     }
 
-    fn poll(&mut self, now_us: u64, packet: Option<&[u8]>) -> u8 {
+    fn poll(&mut self, now: Instant, packet: Option<&[u8]>) -> u8 {
         let Stage::Served { server, api } = &mut self.stage else {
             return WW_WRONG_TIME;
         };
-        let now = Instant::from_micros(now_us);
         // from the start on, and again after a packet that was not sent
         if !server.is_transport_up() {
             server.on_transport_up(now);

@@ -39,16 +39,18 @@ struct PlaceCells {
 
 impl CallPlace {
     /// Without a call. All zeros, so that a `static` one takes no flash.
-    const FREE: CallPlace = CallPlace(Mutex::new(PlaceCells {
-        head: Cell::new(Head {
-            seq: 0,
-            connection: 0,
-            item: 0,
-            len: 0,
-            priority: 0,
-        }),
-        bytes: [const { Cell::new(0) }; REPLY_LEN_MAX],
-    }));
+    const fn new() -> Self {
+        CallPlace(Mutex::new(PlaceCells {
+            head: Cell::new(Head {
+                seq: 0,
+                connection: 0,
+                item: 0,
+                len: 0,
+                priority: 0,
+            }),
+            bytes: [const { Cell::new(0) }; REPLY_LEN_MAX],
+        }))
+    }
 }
 
 impl PlaceCells {
@@ -114,7 +116,7 @@ impl<const CALLS: usize> CallQueue<[CallPlace; CALLS]> {
             })),
             on_call: Mutex::new(Cell::new(None)),
             on_reply: Mutex::new(Cell::new(None)),
-            places: [const { CallPlace::FREE }; CALLS],
+            places: [const { CallPlace::new() }; CALLS],
         }
     }
 }
@@ -247,8 +249,9 @@ impl CallQueue {
         critical_section::with(|cs| {
             let ring = self.ring.borrow(cs);
             let mut now = ring.get();
-            let mut kept = now.finished + usize::from(now.is_running);
-            for at in kept..now.used {
+            let started = now.finished + usize::from(now.is_running);
+            let mut kept = started;
+            for at in started..now.used {
                 let (Some(from), Some(to)) = (self.place(cs, at), self.place(cs, kept)) else {
                     return;
                 };

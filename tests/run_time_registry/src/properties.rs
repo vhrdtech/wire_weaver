@@ -331,7 +331,7 @@ fn every_mistake_names_its_item() {
             "m",
         ),
         (
-            |r| _ = r.method("m", || Text::<61>::new()),
+            |r| _ = r.method("m", Text::<61>::new),
             SetupErrorKind::CallTooLong,
             "m",
         ),

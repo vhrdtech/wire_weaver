@@ -245,7 +245,13 @@ impl<'b> Printer<'b> {
                 let expects = expects
                     .map(|krate| format!(": {krate}"))
                     .unwrap_or_default();
-                let macro_name = if item.is_array() { "mounts" } else { "mount" };
+                let macro_name = if item.is_array() {
+                    // `mounts!` adds the array's keys, whose events are `ww_keyed`'s
+                    self.needs.ww_keyed = true;
+                    "mounts"
+                } else {
+                    "mount"
+                };
                 format!("{macro_name}!({name}{expects});\n")
             }
         };

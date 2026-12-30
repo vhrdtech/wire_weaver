@@ -20,6 +20,7 @@ use wire_weaver_client::ww_self::{
     order::canonical_order,
 };
 use ww_registry::{Cell, Celsius, Registry, Storage, choice};
+use ww_snapshots::cargo::CargoSources;
 
 /// API roots without a test, and why.
 const LEFT_OUT: &[(&str, &str, &str)] = &[(
@@ -221,8 +222,17 @@ fn walk(test: &str, printed: &PrintedCrate, source: Option<&Path>, root: &str) -
     bundle.unwrap_or_else(|e| panic!("walking the printed crate: {e:#}\n{}", printed.lib_rs))
 }
 
-/// The printed manifest with the dependencies of this repository taken from it: their paths instead of their Git
-/// address. A crate of the device's own project gets its line from the original manifest, as its owner would write it.
+/// The features of the dependency `name` in `manifest`, `None` when it doesn't list the dependency.
+fn listed_features(manifest: &DocumentMut, name: &str) -> Option<Array> {
+    let line = manifest.get("dependencies")?.get(name)?;
+    let features = line.get("features").and_then(Item::as_array);
+    Some(features.cloned().unwrap_or_default())
+}
+
+/// The printed manifest with paths instead of Git addresses: a crate of this repository, or Cargo's checkout of the
+/// commit that `Cargo.lock` pins. The lock lists the dependencies of the original crate, which may reach `ww_si` only
+/// through another one, so it can't resolve the printed crate's own. A crate of the device's own project gets its
+/// features from the original manifest, as its owner would write them.
 fn local_manifest(printed: &PrintedCrate, source: Option<&Path>) -> String {
     let read = |path: PathBuf| {
         let text = fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
@@ -231,6 +241,8 @@ fn local_manifest(printed: &PrintedCrate, source: Option<&Path>) -> String {
     };
     let workspace = read(repository().join("Cargo.toml"));
     let original = source.map(|dir| read(dir.join("Cargo.toml")));
+    let mut locked = CargoSources::default();
+    locked.entry_dir = Some(repository().join("wire_weaver_cli"));
     let mut manifest: DocumentMut = printed
         .manifest
         .parse()
@@ -238,24 +250,29 @@ fn local_manifest(printed: &PrintedCrate, source: Option<&Path>) -> String {
     for dependency in &printed.dependencies {
         let name = dependency.name.as_str();
         let known = &workspace["workspace"]["dependencies"][name];
+        let path = match known.get("path").and_then(Item::as_str) {
+            Some(path) => repository().join(path),
+            None => locked
+                .locked_package_dir(name)
+                .unwrap_or_else(|e| panic!("finding {name}: {e:#}")),
+        };
         let mut line = InlineTable::new();
-        if let Some(path) = known.get("path").and_then(Item::as_str) {
-            let path = repository().join(path);
-            line.insert("path", path.to_str().expect("a UTF-8 path").into());
-        } else {
-            let git = known.get("git").and_then(Item::as_str);
-            line.insert(
-                "git",
-                git.unwrap_or_else(|| panic!("{name} is no crate of the workspace"))
-                    .into(),
-            );
-        }
+        line.insert("path", path.to_str().expect("a UTF-8 path").into());
         let features = match (dependency.git, &original) {
-            (None, Some(original)) => original
-                .get("dependencies")
-                .and_then(|dependencies| dependencies.get(name)?.get("features")?.as_array())
-                .cloned()
-                .unwrap_or_default(),
+            (None, Some(original)) => {
+                // a crate that the original reaches through another one: the features which that one turns on
+                let through = |listed: (&str, &Item)| {
+                    let path = workspace["workspace"]["dependencies"].get(listed.0)?;
+                    let path = repository().join(path.get("path")?.as_str()?);
+                    listed_features(&read(path.join("Cargo.toml")), name)
+                };
+                listed_features(original, name)
+                    .or_else(|| {
+                        let listed = original.get("dependencies")?.as_table_like()?;
+                        listed.iter().find_map(through)
+                    })
+                    .unwrap_or_default()
+            }
             _ => {
                 line.insert("default-features", false.into());
                 dependency.features.iter().copied().collect::<Array>()

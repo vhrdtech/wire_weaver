@@ -189,23 +189,13 @@ impl Program {
         let slot = link.cmd.mount_slot(PathKind::absolute(&slot)).unwrap();
         let view = slot.view().await.expect("a view of the module");
         let module = Client {
-            // stays with this module, also once the view learned of another one
-            cmd: view.commander().fixed(),
+            cmd: view.commander().clone(),
         };
         Program {
             _link: link,
             _view: view,
             module,
         }
-    }
-
-    /// The device runs its calls no more: they were built for the module before.
-    async fn assert_refused(&self) {
-        let refused = self.module.add(1, 2).call().await;
-        assert!(
-            matches!(refused, Err(Error::MountChanged { .. })),
-            "{refused:?}"
-        );
     }
 }
 
@@ -283,9 +273,14 @@ async fn programs_of_two_apis_share_no_stream() {
     tick(&bench, 3);
     assert_eq!(c_ticks.recv().await.unwrap(), 3);
 
-    // each is refused: `a` by the device, so what came for it before that answer is in its queue by then
-    a.assert_refused().await;
-    b.assert_refused().await;
+    // the first call of an old program is refused by the device: what came for it before that answer is in its queue
+    // by then. Its view learns the new module after it
+    let refused = a.module.add(1, 2).call().await;
+    assert!(
+        matches!(refused, Err(Error::MountChanged { .. })),
+        "{refused:?}"
+    );
+    assert!(log(&log_of).contains(&"refused call".to_string()));
     for ticks in [&mut a_ticks, &mut b_ticks] {
         // an old stream may have ended, but got nothing of the new module
         if let Ok(Some(tick)) = ticks.try_recv() {

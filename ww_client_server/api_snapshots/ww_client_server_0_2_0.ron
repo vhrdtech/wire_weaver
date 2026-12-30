@@ -1,6 +1,6 @@
 // ww_client_server 0.2.0 traits and types, saved by `ww api save`.
 // Do not edit, bump the crate version and save a new snapshot instead.
-// shrink_wrap sha256: 766d0f6578d8030fd5761d7ca0efdf8b944fe71cfee09178282d275bd6fa0903
+// shrink_wrap sha256: a3a30725c4eb3ca8ec366761c06df75353994a643bce9e3f6c396427da3e275b
 (magic: 2837124336, ww_self_version: (major: 0, minor: 19, patch: 0), root: (docs: [
     "Client-server API model data types for both `no_std` and `std`: [`dispatch`]\'s request/response envelopes,",
     "[`observe`] for property change notifications, [`stream`] for reliable and counted streams, path and",
@@ -1547,7 +1547,7 @@
             "It keeps its outputs: a person chose so, where the author allows it.",
         ], ident: "KeepGoing", fields: Unit, discriminant: 1, since: None),
     ], path: Some([
-        "hold",
+        "terms",
     ]), instance_of: None, future_version: Some(Variant(ident: "Unknown", bits: None)))), crate_idx: 0),
     InLine(ty: Enum((size: Unsized, repr: Nibble, crate_idx: 0, docs: [
         "What brought a level to its safe state.",

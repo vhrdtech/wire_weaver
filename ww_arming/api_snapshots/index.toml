@@ -1,0 +1,9 @@
+# The files of this api_snapshots/ directory with their SHA-256, written by `ww api save`.
+# Codegen includes this file, so a snapshot added here rebuilds the crates that read the directory.
+# `ww api check` fails when it doesn't match the files: run `ww api save` again rather than editing it.
+index_format = 1
+
+[files]
+"superseded/ww_arming_0_1_0-trait-Arming-ffc520b73c6bd2aa.leftout" = "57f8a10ced02a9423fd10e46be1f769de8cbb49505ac4c45aff28eaf8569b709"
+"superseded/ww_arming_0_1_0-trait-Arming-ffc520b73c6bd2aa.ww" = "ffc520b73c6bd2aaa5c4258f4a2344895b9934ac498d356aa984205a21a78fa7"
+"ww_arming_0_1_0.ron" = "aad6f4f25bd796f9bfa8667f43ada717e6b818470ab90f911b39ab49db57498b"

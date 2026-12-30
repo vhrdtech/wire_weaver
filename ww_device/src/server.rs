@@ -1264,7 +1264,7 @@ impl<
                     // so that messages which don't wait can't hold back those that do
                     turn = kind != ww_link::Kind::Data0 as u8;
                     let addressed = self.rx.addressed();
-                    #[cfg(feature = "lifecycle")]
+                    #[cfg(feature = "safe-levels")]
                     if Q::HOLDS && kind == ww_link::Kind::Hello as u8 {
                         for slot in 0..N {
                             let holds = self.timed.holds_on(self.link.connection(slot));

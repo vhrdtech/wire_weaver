@@ -1,6 +1,7 @@
 //! The commands, one module each; every module registers its command with the [`crate::registry`].
 
 pub mod api;
+pub mod arm;
 pub mod bus;
 pub mod call;
 pub mod config;

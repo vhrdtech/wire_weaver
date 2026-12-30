@@ -98,7 +98,7 @@ use ww_client_server::{
 
 use crate::fmt::{error, warn};
 use crate::link::earliest;
-use crate::timed::OwnWrite;
+use crate::timed::{OwnWrite, after, ago};
 
 mod record;
 mod shown;
@@ -581,20 +581,8 @@ impl<const BYTES: usize, const REPORT: usize> Hold<BYTES, REPORT> {
     }
 }
 
-/// Milliseconds from `at` to `now`.
-fn ago(at: Instant, now: Instant) -> Millis<u32> {
-    let ago = now.as_micros().saturating_sub(at.as_micros()) / 1000;
-    Millis::new(u32::try_from(ago).unwrap_or(u32::MAX))
-}
-
 const fn micros(time: Duration) -> Micros {
     Micros::new(time.as_micros() as u32)
-}
-
-/// `time` after `at`.
-#[inline(never)]
-fn after(at: Instant, time: Millis<u32>) -> Instant {
-    Instant::from_micros(at.as_micros() + u64::from(time.get()) * 1000)
 }
 
 /// `time` after `at`.

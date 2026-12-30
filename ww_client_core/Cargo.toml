@@ -15,8 +15,10 @@ default = []
 std = ["ww_client_server/std", "ww_link/std"]
 # `web_time::Instant`, a browser page's clock, as the time of a link: on wasm32 only, elsewhere it is std's
 web = ["std", "dep:web-time"]
-# when a holder feeds its hold on a level (SRV-118)
-lifecycle = ["ww_client_server/lifecycle"]
+# when a program gives the next sign of life for a level it holds or has armed (SRV-118, SRV-122)
+signs = ["ww_client_server/hold-terms"]
+# hold requests beside them (SRV-118)
+lifecycle = ["signs", "ww_client_server/lifecycle"]
 # defmt formatting for what the halves of a link report
 defmt = ["dep:defmt", "ww_link/defmt"]
 

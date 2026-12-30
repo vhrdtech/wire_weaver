@@ -24,6 +24,8 @@ pub mod staged;
 pub mod stream;
 #[cfg(feature = "std")]
 pub mod target;
+#[cfg(feature = "hold-terms")]
+pub mod terms;
 #[cfg(feature = "timed")]
 pub mod timed;
 pub mod util;

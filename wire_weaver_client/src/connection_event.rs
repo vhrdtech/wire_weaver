@@ -192,3 +192,15 @@ mod same_numbers {
         assert_eq!(super::STATUS_LENT, ww_byte_stream::Status::Lent.to_u8());
     }
 }
+
+/// Whether the device is reached through the ww hub now.
+#[cfg(feature = "hub")]
+pub(crate) fn is_through_hub(state: &ConnectionState) -> bool {
+    matches!(
+        state,
+        ConnectionState::Connected {
+            route: Route::Hub,
+            ..
+        }
+    )
+}

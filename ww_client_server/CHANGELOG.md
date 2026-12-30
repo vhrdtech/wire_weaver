@@ -2,6 +2,7 @@
 
 ### Changed
 
+- Module `terms` has what holds and `Arming` share, such as `HoldRefusal`; `hold` still exports it (SRV-122).
 - `mount::request_at` passes boxed bodies and contexts on as they came: newer fields kept, unreadable ones reach the far end.
 
 ### Fixes

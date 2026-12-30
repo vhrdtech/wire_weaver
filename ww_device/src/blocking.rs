@@ -931,7 +931,7 @@ where
             debug!("a message of kind {} to a group, dropped", kind);
             Arrived::Nothing
         } else {
-            #[cfg(feature = "lifecycle")]
+            #[cfg(feature = "safe-levels")]
             if Q::HOLDS {
                 let holds = self.timed.holds_on(self.link.connection());
                 self.link.set_holds(holds);

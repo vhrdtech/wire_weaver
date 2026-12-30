@@ -1,7 +1,8 @@
 //! The signs of life the client gives by itself, on the event loop's runtime.
 
-use super::Level;
-use super::state::HoldShared;
+use super::kept::{Level, Protocol};
+use super::state::Shared;
+use crate::Error;
 use crate::connection_event::ConnectionState;
 use crate::event_loop::commander::WeakTransport;
 use crate::rt::StdInstant;
@@ -11,22 +12,21 @@ use tokio::sync::{oneshot, watch};
 use tracing::debug;
 use ww_client_core::Feeding;
 use ww_client_server::PathKindOwned;
-use ww_client_server::hold::HoldToken;
 
 /// Between two signs once the hold must be over: they still learn the device's record, or that it holds after all.
 const AFTER_LOSS: Duration = Duration::from_secs(1);
 
-pub(super) struct Feeder {
+pub(super) struct Feeder<P: Protocol> {
     /// Doesn't keep the connection open
     pub(super) transport: WeakTransport,
     pub(super) path_kind: PathKindOwned,
-    pub(super) token: HoldToken,
-    pub(super) shared: Arc<HoldShared>,
+    pub(super) speaks: P,
+    pub(super) shared: Arc<Shared<P::Loss>>,
     pub(super) connection: Option<watch::Receiver<ConnectionState>>,
 }
 
-impl Feeder {
-    /// Feeds the hold taken at `taken` until `stop` closes, the hold is lost for good, or the connection's
+impl<P: Protocol> Feeder<P> {
+    /// Signs for the level taken at `taken` until `stop` closes, the level is lost for good, or the connection's
     /// last handle is gone.
     pub(super) async fn run(mut self, taken: StdInstant, mut stop: oneshot::Receiver<()>) {
         let mut feeding = Feeding::new(self.shared.time(), taken);
@@ -64,14 +64,14 @@ impl Feeder {
         let level = Level {
             transport_cmd_tx,
             path_kind: self.path_kind.clone(),
+            speaks: self.speaks.clone(),
         };
-        let feed = level.urgent_feed(self.token, &self.shared);
-        let feed = feed.with_timeout(wait);
+        let shared = self.shared.clone();
         crate::rt::spawn(async move {
-            match crate::rt::timeout(wait, feed.send()).await {
-                Ok(Ok(_)) => {}
-                Ok(Err(e)) => debug!("a sign of life failed: {e}"),
-                Err(_) => debug!("a sign of life got no answer in {wait:?}"),
+            match level.sign(wait, &shared).await {
+                Ok(()) => {}
+                Err(Error::Timeout) => debug!("a sign of life got no answer in {wait:?}"),
+                Err(e) => debug!("a sign of life failed: {e}"),
             }
         });
         true

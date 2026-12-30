@@ -213,6 +213,10 @@ pub enum Error {
     /// to its safe state, or is about to. Take the level again to go on.
     #[error("{0}")]
     HoldLost(Box<crate::HoldLost>),
+    /// The program had armed the level of this call or write, and lost it (SRV-122): the device brought the level to its
+    /// safe values, or is about to. Arm the level again to go on.
+    #[error("{0}")]
+    ArmingLost(Box<crate::ArmingLost>),
     #[error("Transport specific error: {}", .0)]
     Transport(String),
     #[error("User error: '{}'", .0)]
@@ -580,6 +584,7 @@ impl Error {
             | Error::AbsolutePathInTraitsOnly(_)
             // what a device without the hold answers is a common error of a wrong state
             | Error::HoldLost(_)
+            | Error::ArmingLost(_)
             | Error::NoPromiseRuntime => CallErrorKind::Internal,
             Error::MessageTooBig { what, len, limit } => {
                 let bytes = |n: usize| Bytes::new(u32::try_from(n).unwrap_or(u32::MAX));

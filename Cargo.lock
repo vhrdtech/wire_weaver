@@ -141,12 +141,21 @@ name = "arming"
 version = "0.1.0"
 dependencies = [
  "arming_api",
+ "futures-util",
  "lifecycle_api",
+ "tests_common",
+ "tokio",
  "wire_weaver",
+ "wire_weaver_cli",
+ "wire_weaver_client",
  "wire_weaver_core",
  "ww_arming",
+ "ww_byte_stream",
  "ww_client_server",
  "ww_device",
+ "ww_hub",
+ "ww_hub_api",
+ "ww_local_socket",
  "ww_si",
  "ww_stream",
 ]
@@ -511,6 +520,7 @@ dependencies = [
 name = "board_peers"
 version = "0.1.0"
 dependencies = [
+ "arming_api",
  "board_peers_api",
  "board_sim",
  "book_outputs",
@@ -520,6 +530,7 @@ dependencies = [
  "tests_common",
  "tokio",
  "wire_weaver",
+ "ww_arming",
  "ww_can_sim",
  "ww_client_core",
  "ww_client_server",
@@ -6665,6 +6676,7 @@ dependencies = [
  "wire_weaver",
  "wire_weaver_core",
  "wire_weaver_evolution",
+ "ww_arming",
  "ww_byte_stream",
  "ww_can_schedule",
  "ww_can_sim",
@@ -7100,6 +7112,7 @@ dependencies = [
  "wire_weaver",
  "wire_weaver_client",
  "wire_weaver_server",
+ "ww_arming",
  "ww_byte_stream",
  "ww_chorus",
  "ww_client_server",

@@ -5,29 +5,28 @@
 pub(crate) mod claim;
 pub(crate) mod clock;
 mod feeder;
+pub(crate) mod kept;
 pub(crate) mod state;
 
 use crate::connection_event::ConnectionState;
 use crate::event_loop::command::Command;
 use crate::event_loop::commander::TransportCommander;
-use crate::locked::Locked;
 use crate::rt::StdInstant;
 use crate::{Error, PreparedWrite, Promise};
-use feeder::Feeder;
-use state::{HoldLost, HoldShared, Place};
+use kept::{Ask, Asking, Ending, KeptLevel, Level, Protocol, Terms};
+use state::{HoldLoss, HoldRegistry, HoldShared, Sign};
 use std::fmt::Debug;
 use std::marker::PhantomData;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::Duration;
-use tokio::sync::{oneshot, watch};
+use tokio::sync::watch;
 use wire_weaver::prelude::DeserializeShrinkWrapOwned;
 use wire_weaver::shrink_wrap::UNib32;
-use ww_client_core::FEEDS_PER_TIME;
 use ww_client_server::hold::{
     HeldWriteOwned, HoldDescriptionOwned, HoldEnd, HoldGranted, HoldOpOwned, HoldStateOwned,
     HoldToken, Millis, ValuesKeptOwned,
 };
-use ww_client_server::{PathKindOwned, Priority, RequestKindOwned};
+use ww_client_server::{PathKindOwned, RequestKindOwned};
 
 /// What an answer changes for the hold it is about; gets when the request was sent.
 type OnAnswer<T> = Box<dyn FnOnce(&T, StdInstant) + Send + Sync>;
@@ -111,7 +110,7 @@ fn is_refusal(e: &Error) -> bool {
 /// A command that runs `task` on the event loop's runtime: a feeder there goes on while the program's own threads are
 /// busy, and works for a program that has no runtime of its own.
 #[cfg(not(target_arch = "wasm32"))]
-fn run_on_loop<F>(task: impl FnOnce() -> F + Send + 'static) -> Command
+pub(crate) fn run_on_loop<F>(task: impl FnOnce() -> F + Send + 'static) -> Command
 where
     F: Future<Output = ()> + Send + 'static,
 {
@@ -122,7 +121,7 @@ where
 
 /// A command that runs `task` on the page's event loop.
 #[cfg(target_arch = "wasm32")]
-fn run_on_loop<F>(task: impl FnOnce() -> F + Send + 'static) -> Command
+pub(crate) fn run_on_loop<F>(task: impl FnOnce() -> F + Send + 'static) -> Command
 where
     F: Future<Output = ()> + 'static,
 {
@@ -148,17 +147,80 @@ pub struct PreparedHold {
     pub(crate) claim: Option<claim::ClaimTarget>,
 }
 
-/// What ends once it is dropped: a feeder, a claim.
-type Running = Option<oneshot::Sender<()>>;
-
-/// The level a hold is on, and how to reach it.
-#[derive(Clone)]
-struct Level {
-    transport_cmd_tx: TransportCommander,
-    path_kind: PathKindOwned,
+impl From<Asking> for PreparedHold {
+    fn from(asking: Asking) -> Self {
+        PreparedHold {
+            transport_cmd_tx: asking.transport_cmd_tx,
+            path_kind: asking.path_kind,
+            level: asking.level,
+            who: asking.who,
+            time: asking.time,
+            auto_feed: asking.signs_itself,
+            connection: asking.connection,
+            #[cfg(feature = "hub")]
+            claim: asking.claim,
+        }
+    }
 }
 
-impl Level {
+/// Hold requests of a program.
+#[derive(Clone)]
+pub(crate) struct HoldRequests {
+    token: HoldToken,
+}
+
+impl HoldRequests {
+    fn of(registry: &HoldRegistry, _level: &PathKindOwned) -> Result<Self, Error> {
+        let token = registry.token();
+        Ok(HoldRequests { token })
+    }
+}
+
+impl Protocol for HoldRequests {
+    type Loss = HoldLoss;
+
+    fn take(
+        &self,
+        level: &PathKindOwned,
+        time: Option<Millis<u32>>,
+        who: String,
+    ) -> Result<Ask, Error> {
+        let take = HoldOpOwned::Take {
+            token: self.token,
+            time: time.map(|time| Millis::new(UNib32(time.get()))),
+            who,
+        };
+        Ok((level.clone(), RequestKindOwned::from_hold(take)))
+    }
+
+    fn taken(answer: &[u8]) -> Result<Terms, Error> {
+        let granted = HoldGranted::from_ww_bytes_owned(answer)?;
+        Ok(Terms {
+            time: Millis::new(granted.time.get().0),
+            // a hold's description says it
+            keeps_going: false,
+        })
+    }
+
+    fn sign(&self, level: &PathKindOwned) -> Result<Ask, Error> {
+        let feed = HoldOpOwned::Feed { token: self.token };
+        Ok((level.clone(), RequestKindOwned::from_hold(feed)))
+    }
+
+    fn signed(answer: &[u8]) -> Result<Sign<HoldLoss>, Error> {
+        Ok(Sign::from(&HoldStateOwned::from_ww_bytes_owned(answer)?))
+    }
+
+    fn lost(&self, level: &PathKindOwned) -> Result<Ask, Error> {
+        let end = HoldOpOwned::End {
+            token: self.token,
+            how: HoldEnd::Lost,
+        };
+        Ok((level.clone(), RequestKindOwned::from_hold(end)))
+    }
+}
+
+impl Level<HoldRequests> {
     fn op<T>(&self, op: HoldOpOwned) -> PreparedHoldOp<T> {
         PreparedHoldOp {
             transport_cmd_tx: self.transport_cmd_tx.clone(),
@@ -171,100 +233,11 @@ impl Level {
     }
 
     /// A sign of life, whose answer `shared` learns from.
-    fn feed(&self, token: HoldToken, shared: &Arc<HoldShared>) -> PreparedHoldOp<HoldStateOwned> {
+    fn feed(&self, shared: &Arc<HoldShared>) -> PreparedHoldOp<HoldStateOwned> {
         let shared = shared.clone();
+        let token = self.speaks.token;
         self.op(HoldOpOwned::Feed { token })
             .on_answer(move |state, sent| shared.fed(sent, state))
-    }
-
-    /// A sign of life that passes what waits to be sent.
-    fn urgent_feed(
-        &self,
-        token: HoldToken,
-        shared: &Arc<HoldShared>,
-    ) -> PreparedHoldOp<HoldStateOwned> {
-        let mut feed = self.feed(token, shared);
-        feed.transport_cmd_tx.priority = Priority::URGENT;
-        feed
-    }
-}
-
-/// Tells the device that the program is gone, unless the hold ended before.
-struct EndOnDrop {
-    level: Level,
-    token: HoldToken,
-    /// The hold, once the device gave it
-    shared: Option<Arc<HoldShared>>,
-    armed: bool,
-}
-
-impl Drop for EndOnDrop {
-    fn drop(&mut self) {
-        let over = self.shared.as_ref().is_some_and(|hold| hold.is_over());
-        if !self.armed || over {
-            return;
-        }
-        let kind = RequestKindOwned::from_hold(HoldOpOwned::End {
-            token: self.token,
-            how: HoldEnd::Lost,
-        });
-        // it can't wait here; where it doesn't go out, the device takes the program for lost once the time is over
-        let path_kind = self.level.path_kind.clone();
-        let sent = self.level.transport_cmd_tx.try_send_forget(path_kind, kind);
-        if let Err(e) = sent {
-            tracing::debug!("the end of a hold is not sent, its time runs out: {e}");
-        }
-    }
-}
-
-/// A Take under way: dropped before its answer, it ends the hold the device may have given.
-struct Taking {
-    // dropped in this order: the level is free for another hold once the end of this one is on its way
-    ends: EndOnDrop,
-    place: Place,
-    name: String,
-    auto_feed: bool,
-    connection: Option<watch::Receiver<ConnectionState>>,
-    claim: Running,
-}
-
-impl Taking {
-    /// The hold the device gave for the Take sent at `sent`, and what starts its feeder.
-    fn granted(mut self, granted: HoldGranted, sent: StdInstant) -> (Hold, Option<Command>) {
-        let time = Millis::new(granted.time.get().0);
-        let path = self.ends.level.path_kind.clone();
-        let shared = Arc::new(HoldShared::new(path, self.name, time, sent));
-        self.place.taken(shared.clone());
-        self.ends.shared = Some(shared.clone());
-        let hold = Hold {
-            ends: self.ends,
-            shared,
-            place: self.place,
-            feeder: Mutex::new(None),
-            claim: self.claim,
-        };
-        if !self.auto_feed {
-            return (hold, None);
-        }
-        let (stop, stopped) = oneshot::channel();
-        *hold.feeder.locked() = Some(stop);
-        let feeder = Feeder {
-            transport: hold.ends.level.transport_cmd_tx.downgrade(),
-            path_kind: hold.ends.level.path_kind.clone(),
-            token: hold.ends.token,
-            shared: hold.shared.clone(),
-            connection: self.connection,
-        };
-        let start = run_on_loop(move || feeder.run(sent, stopped));
-        (hold, Some(start))
-    }
-
-    /// The Take failed: refused, there is nothing to end.
-    fn failed(mut self, e: Error) -> Error {
-        if is_refusal(&e) {
-            self.ends.armed = false;
-        }
-        e
     }
 }
 
@@ -306,70 +279,20 @@ impl PreparedHold {
         }
     }
 
-    /// A place for the hold among the ones of this program.
-    fn place(&mut self) -> Result<Place, Error> {
-        let path_kind = std::mem::replace(&mut self.path_kind, Err(Error::Disconnected))?;
-        self.path_kind = Ok(path_kind.clone());
-        self.transport_cmd_tx.holds.take(path_kind, &self.level)
-    }
-
-    /// The hold under way, with its `place` and `claim`, and the request that takes it.
-    fn request(
-        self,
-        place: Place,
-        claim: Running,
-    ) -> Result<(Taking, PreparedHoldOp<HoldGranted>), Error> {
-        let token = self.transport_cmd_tx.holds.token();
-        let level = Level {
+    fn asking(self) -> Asking {
+        Asking {
             transport_cmd_tx: self.transport_cmd_tx,
-            path_kind: self.path_kind?,
-        };
-        let take = level.op(HoldOpOwned::Take {
-            token,
-            time: self.time.map(|time| Millis::new(UNib32(time.get()))),
+            path_kind: self.path_kind,
+            level: self.level,
             who: self.who,
-        });
-        let taking = Taking {
-            ends: EndOnDrop {
-                level,
-                token,
-                shared: None,
-                armed: true,
-            },
-            place,
-            name: self.level,
-            auto_feed: self.auto_feed,
+            time: self.time,
+            signs_itself: self.auto_feed,
             connection: self.connection,
-            claim,
-        };
-        Ok((taking, take))
-    }
-
-    /// Takes the level's claim, where it has one and the ww hub gives claims out.
-    #[cfg(feature = "hub")]
-    async fn claim(&mut self) -> Result<Running, Error> {
-        let Some(target) = self.claim.take() else {
-            return Ok(None);
-        };
-        let claiming = target.take(self.who.clone());
-        self.transport_cmd_tx.send_command(claiming.start).await?;
-        let taken = claiming.taken.await;
-        taken.map_err(|_| Error::EventLoopNotRunning)??;
-        Ok(Some(claiming.held))
-    }
-
-    /// Blocking variant of [Self::claim].
-    #[cfg(feature = "hub")]
-    fn blocking_claim(&mut self) -> Result<Running, Error> {
-        let Some(target) = self.claim.take() else {
-            return Ok(None);
-        };
-        let claiming = target.take(self.who.clone());
-        self.transport_cmd_tx
-            .send_command_blocking(claiming.start)?;
-        let taken = claiming.taken.blocking_recv();
-        taken.map_err(|_| Error::EventLoopNotRunning)??;
-        Ok(Some(claiming.held))
+            #[cfg(feature = "hub")]
+            claim: self.claim,
+            #[cfg(feature = "hub")]
+            tell: None,
+        }
     }
 
     /// Take the hold. On a level with `#[claim]` the claim is taken first, when the connection goes through the ww
@@ -382,27 +305,9 @@ impl PreparedHold {
     /// `InUse` with the holder's name while another program has it, its claim, or a level above or under it,
     /// `OperationNotSupported` from a level without a hold and from a device that knows none, [Error::User] while this
     /// program has a hold on the same level already.
-    pub async fn take(mut self) -> Result<Hold, Error> {
-        let place = self.place()?;
-        #[cfg(feature = "hub")]
-        let claim = self.claim().await?;
-        #[cfg(not(feature = "hub"))]
-        let claim = None;
-        let (taking, take) = self.request(place, claim)?;
-        let sent = clock::now();
-        let granted = match take.send().await {
-            Ok(granted) => granted,
-            Err(e) => return Err(taking.failed(e)),
-        };
-        let (hold, feeder) = taking.granted(granted, sent);
-        if let Some(feeder) = feeder {
-            hold.ends
-                .level
-                .transport_cmd_tx
-                .send_command(feeder)
-                .await?;
-        }
-        Ok(hold)
+    pub async fn take(self) -> Result<Hold, Error> {
+        let kept = self.asking().take(HoldRequests::of).await?;
+        Ok(Hold { kept })
     }
 
     /// Take the hold, block the thread until the answer.
@@ -410,26 +315,9 @@ impl PreparedHold {
     /// # Errors
     ///
     /// As [take](Self::take).
-    pub fn blocking_take(mut self) -> Result<Hold, Error> {
-        let place = self.place()?;
-        #[cfg(feature = "hub")]
-        let claim = self.blocking_claim()?;
-        #[cfg(not(feature = "hub"))]
-        let claim = None;
-        let (taking, take) = self.request(place, claim)?;
-        let sent = clock::now();
-        let granted = match take.blocking_send() {
-            Ok(granted) => granted,
-            Err(e) => return Err(taking.failed(e)),
-        };
-        let (hold, feeder) = taking.granted(granted, sent);
-        if let Some(feeder) = feeder {
-            hold.ends
-                .level
-                .transport_cmd_tx
-                .send_command_blocking(feeder)?;
-        }
-        Ok(hold)
+    pub fn blocking_take(self) -> Result<Hold, Error> {
+        let kept = self.asking().blocking_take(HoldRequests::of)?;
+        Ok(Hold { kept })
     }
 
     /// [take](Self::take) as a promise named `name`, for an immediate mode UI. Such a program usually asks for
@@ -461,19 +349,14 @@ impl PreparedHold {
 /// Dropping it tells the device that the program is lost: the level goes to the safe state of a loss. Only
 /// [end](Self::end) says that the program is done.
 pub struct Hold {
-    // dropped in this order: the end goes out before the claim is released
-    ends: EndOnDrop,
-    place: Place,
-    shared: Arc<HoldShared>,
-    feeder: Mutex<Running>,
-    claim: Running,
+    kept: KeptLevel<HoldRequests>,
 }
 
 /// The level and the time, never the token.
 impl Debug for Hold {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Hold")
-            .field("level", &self.shared.level())
+            .field("level", &self.kept.name())
             .field("time", &self.time())
             .finish_non_exhaustive()
     }
@@ -482,13 +365,13 @@ impl Debug for Hold {
 impl Hold {
     /// The hold time in force.
     pub fn time(&self) -> Millis<u32> {
-        self.shared.time()
+        self.kept.terms().time
     }
 
     /// How often a program that feeds the hold itself gives a sign of life, with [alive](Self::alive): often enough that
     /// two in a row may be lost.
     pub fn feed_every(&self) -> Duration {
-        Duration::from_millis(self.time().get().into()) / FEEDS_PER_TIME
+        self.kept.sign_every()
     }
 
     /// Whether the hold is open, as far as this program knows. Sends nothing.
@@ -497,8 +380,7 @@ impl Hold {
     ///
     /// [Error::HoldLost] with when and why.
     pub fn check(&self) -> Result<(), Error> {
-        let checked = self.shared.tell(clock::now());
-        checked.map_err(|e: HoldLost| Error::HoldLost(Box::new(e)))
+        self.kept.check()
     }
 
     /// A sign of life, for the program's own loop: call it every [feed_every](Self::feed_every). It waits as
@@ -508,11 +390,7 @@ impl Hold {
     ///
     /// [Error::HoldLost] once the hold is lost, or the device's refusal.
     pub async fn alive(&self) -> Result<(), Error> {
-        if !self.shared.wants_signs() {
-            return self.check();
-        }
-        let answer = sign(&self.ends.level, self.ends.token, &self.shared).await;
-        self.after_sign(answer)
+        self.kept.alive().await
     }
 
     /// [alive](Self::alive), blocking the thread.
@@ -521,36 +399,13 @@ impl Hold {
     ///
     /// As [alive](Self::alive).
     pub fn blocking_alive(&self) -> Result<(), Error> {
-        if !self.shared.wants_signs() {
-            return self.check();
-        }
-        let (done, answer) = oneshot::channel();
-        let (level, token) = (self.ends.level.clone(), self.ends.token);
-        let shared = self.shared.clone();
-        // on the event loop's runtime, whose timer ends the wait
-        let command = run_on_loop(move || async move {
-            _ = done.send(sign(&level, token, &shared).await);
-        });
-        self.ends
-            .level
-            .transport_cmd_tx
-            .send_command_blocking(command)?;
-        self.after_sign(answer.blocking_recv().unwrap_or(Err(Error::Disconnected)))
-    }
-
-    fn after_sign(&self, answer: Result<HoldStateOwned, Error>) -> Result<(), Error> {
-        // no answer is no loss yet: what is known decides
-        self.check()?;
-        match answer {
-            Err(e) if is_refusal(&e) => Err(e),
-            _ => Ok(()),
-        }
+        self.kept.blocking_alive()
     }
 
     /// One sign of life as it is on the wire, with the device's answer whether the hold is still open.
     /// [alive](Self::alive) is the form for a loop.
     pub fn feed(&self) -> PreparedHoldOp<HoldStateOwned> {
-        self.ends.level.feed(self.ends.token, &self.shared)
+        self.kept.level().feed(self.kept.shared())
     }
 
     /// Replace this program's own values for its loss: the device writes them, in this order, when it takes the program
@@ -558,10 +413,9 @@ impl Hold {
     ///
     /// The answer lists the writes the device doesn't keep.
     pub fn values(&self, writes: Vec<HeldWriteOwned>) -> PreparedHoldOp<ValuesKeptOwned> {
-        self.ends.level.op(HoldOpOwned::Values {
-            token: self.ends.token,
-            writes,
-        })
+        let level = self.kept.level();
+        let token = level.speaks.token;
+        level.op(HoldOpOwned::Values { token, writes })
     }
 
     /// `write` as one for [values](Self::values), instead of sending it now:
@@ -578,11 +432,11 @@ impl Hold {
         let PathKindOwned::Absolute { path } = &write.path_kind else {
             return Err(Error::User("a held write needs an absolute path".into()));
         };
-        let level = self.shared.path();
+        let level = self.kept.shared().path();
         let Some(path) = level.and_then(|level| path.strip_prefix(level)) else {
             return Err(Error::User(format!(
                 "a held write must be under the held level, {}",
-                self.shared.level()
+                self.kept.name()
             )));
         };
         Ok(HeldWriteOwned {
@@ -594,7 +448,7 @@ impl Hold {
     /// Stop the signs of life the client gives with [auto_feed](PreparedHold::auto_feed). The hold runs out, unless the
     /// program feeds or ends it: for an owner that is done while another thread still uses the hold.
     pub fn stop_feeding(&self) {
-        *self.feeder.locked() = None;
+        self.kept.stop_signs();
     }
 
     /// End the hold: [HoldEnd::Closed] when the program is done, [HoldEnd::Leave] to keep the outputs as they are.
@@ -602,40 +456,14 @@ impl Hold {
     /// Dropped before it is sent, or not answered, or refused (a level that must not run without a host refuses
     /// [HoldEnd::Leave]), the hold ends as a dropped one does: lost.
     pub fn end(self, how: HoldEnd) -> PreparedHoldOp<HoldStateOwned> {
-        let Hold {
-            mut ends,
-            place,
-            feeder,
-            claim,
-            ..
-        } = self;
-        // a sign of life after the end would only be answered that it is over
-        drop(feeder);
-        let end = ends.level.op(HoldOpOwned::End {
-            token: ends.token,
-            how,
-        });
+        let ending: Ending<_> = self.kept.ending();
+        let token = ending.level().speaks.token;
+        let end = ending.level().op(HoldOpOwned::End { token, how });
         end.on_answer(move |state: &HoldStateOwned, _| {
-            let over = matches!(
+            ending.answered(matches!(
                 state,
                 HoldStateOwned::Ended { .. } | HoldStateOwned::NotHeld
-            );
-            ends.armed = !over;
-            drop((ends, place, claim));
+            ));
         })
     }
-}
-
-/// One sign of life and its answer. It waits until the next one is due, so that two may be lost.
-async fn sign(
-    level: &Level,
-    token: HoldToken,
-    shared: &Arc<HoldShared>,
-) -> Result<HoldStateOwned, Error> {
-    let wait = Duration::from_millis(shared.time().get().into()) / FEEDS_PER_TIME;
-    let feed = level.urgent_feed(token, shared).with_timeout(wait);
-    // the request's own timeout starts when it is sent, and it isn't while the link is set up
-    crate::rt::timeout(wait, feed.send())
-        .await
-        .unwrap_or(Err(Error::Timeout))
 }

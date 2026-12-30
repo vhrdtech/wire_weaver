@@ -15,6 +15,7 @@
 
 mod adopt;
 mod api;
+mod arming;
 mod bus;
 mod can_nodes;
 mod captures;

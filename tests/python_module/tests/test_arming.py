@@ -1,6 +1,7 @@
 """`with node.arm(who)` against a device in another process (SRV-122). Its times are an hour, so that no test depends on
 how fast the PC is; a test that loses a level asks for a short time and waits until it is lost."""
 
+import gc
 import os
 import signal
 import sys
@@ -139,6 +140,16 @@ def test_misuse_is_refused(rig):
         with armed:
             pass
     assert ended(rig.motor) == ("Closed", "bench")
+
+
+def test_the_arming_keeps_its_connection(arming_server):
+    def start():
+        return ww.connect(local_socket=arming_server.socket, timeout=20.0).motor.arm("bench")
+
+    armed = start()
+    gc.collect()
+    armed.ping()
+    armed.disarm()
 
 
 def test_a_level_that_is_armed_takes_no_hold(rig):

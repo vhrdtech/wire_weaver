@@ -119,6 +119,8 @@ pub struct Armed {
     level: String,
     who: String,
     armed: Mutex<Option<Arc<wire_weaver_client::Armed>>>,
+    /// Keeps the link for as long as this lives; after `armed`, whose drop still has to send over it
+    _conn: Arc<Conn>,
 }
 
 impl Armed {
@@ -126,7 +128,7 @@ impl Armed {
     pub(crate) fn arm(
         py: Python<'_>,
         res: &DynResource,
-        conn: &Conn,
+        conn: &Arc<Conn>,
         who: &str,
         time: Option<f64>,
         auto_ping: bool,
@@ -160,6 +162,7 @@ impl Armed {
             level: name(res).to_owned(),
             who: who.to_owned(),
             armed: Mutex::new(Some(Arc::new(armed))),
+            _conn: conn.clone(),
         })
     }
 

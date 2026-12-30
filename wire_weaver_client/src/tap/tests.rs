@@ -436,6 +436,34 @@ mod tokens {
         assert_eq!(recorded(&sent), zeros(&sent, 8), "no mount is known");
     }
 
+    /// `Arming` is mounted at /1/20: the trait at /1 has it at 20.
+    #[test]
+    fn an_arming_within_a_trait_called_by_its_name_shows_no_id() {
+        let args = SECRET.to_le_bytes();
+        let sent = |path: &[ResourceIndex]| {
+            bytes_of(Request {
+                seq: UVlq32Backfill(0),
+                priority: Priority::NORMAL.to_wire(),
+                context: None,
+                path_kind: PathKind::GlobalFull {
+                    gid: ww_version::FullVersion::new(
+                        "motor_api",
+                        ww_version::Version::new(1, 0, 0),
+                    ),
+                    trait_name: "Motor",
+                    path_from_trait: RefVec::Slice { slice: path },
+                },
+                kind: RequestKind::Call {
+                    args: TailBytes(&args),
+                },
+            })
+        };
+        let ping = sent(&resource_path([20, 1]));
+        assert_eq!(recorded_armed(&ping), zeros(&ping, 8));
+        let other = sent(&resource_path([21, 1]));
+        assert_eq!(recorded_armed(&other), other);
+    }
+
     #[test]
     fn no_other_message_is_copied() {
         let describe = hold(&HoldOp::Describe);

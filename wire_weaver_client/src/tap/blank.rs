@@ -101,12 +101,12 @@ fn arming_id(
         return None;
     }
     let (path_kind, kind) = (path_kind.make_owned().ok()?, kind.make_owned().ok()?);
-    if !armings.are_called(&path_kind, &kind, Calls::Any) && !armings.is_cut() {
+    if !armings.may_be_called(&path_kind, &kind, Calls::Any) && !armings.is_cut() {
         return None;
     }
     // the arguments were read from the request, they are a part of it
     let start = args.as_ptr().addr().checked_sub(request.as_ptr().addr())?;
-    let is_known = is_alone && armings.are_called(&path_kind, &kind, Calls::Known);
+    let is_known = is_alone && armings.may_be_called(&path_kind, &kind, Calls::Known);
     let len = match is_known && args.len() >= SECRET_LEN {
         true => SECRET_LEN,
         false => args.len(),

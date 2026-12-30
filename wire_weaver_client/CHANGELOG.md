@@ -90,6 +90,11 @@
 
 ### Fixes
 
+- `disarm` and `Hold::end` of a lost level send nothing and fail with the loss (SRV-122).
+- `alive` counts answers slower than a quarter of the time; after a known loss it ends the level (SRV-122).
+- Programs connected with `connect_blocking()` through the ww hub take the claim with a hold or an arming (SRV-122).
+- Recordings show no arming id in a call that names a trait around `Arming` by its global id (SRV-122).
+- A recording leaves out the arguments of calls to unknown mounts once a connection names over 4096 (SRV-122).
 - Introspection downloads that overlap each get a whole answer; the later one could fail or find none (CLT-84).
 - A `MountView` keeps the newest API after quick reloads: `learn()` and its follower take turns (CLT-84).
 - A host on CAN loses no message whose count came round after frames to other nodes (TR-57).

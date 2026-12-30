@@ -100,6 +100,33 @@ impl ArmingPaths {
             PathKindOwned::GlobalCompact { .. } => false,
         }
     }
+
+    /// As [Self::are_called], also where the path starts at a trait around the mount, named by its global id. That id
+    /// doesn't tell where the trait is: another call whose path ends as one of the mounts counts too, so this decides
+    /// only what a recording may show.
+    pub(crate) fn may_be_called(
+        &self,
+        path_kind: &PathKindOwned,
+        kind: &RequestKindOwned,
+        which: Calls,
+    ) -> bool {
+        let (PathKindOwned::GlobalFull {
+            path_from_trait, ..
+        }
+        | PathKindOwned::GlobalCompact {
+            path_from_trait, ..
+        }) = path_kind
+        else {
+            return self.are_called(path_kind, kind, which);
+        };
+        let mounts = self.0.locked();
+        let within = |mount: &Vec<ResourceIndex>| {
+            (0..mount.len()).any(|from| calls_at(&mount[from..], path_from_trait, kind, which))
+        };
+        let is_within = mounts.known.iter().any(within);
+        drop(mounts);
+        is_within || self.are_called(path_kind, kind, which)
+    }
 }
 
 /// [ArmingPaths::are_called] for the trait at `mount`.

@@ -29,14 +29,14 @@ const SCAN_RETRY_WINDOW: Duration = Duration::from_secs(2);
 /// for a failure is a firmware not matching the ELF file, and RAM is scanned after that.
 const EXACT_RETRY_WINDOW: Duration = Duration::from_millis(500);
 const MIN_ATTACH_ATTEMPTS: u32 = 2;
-const CONFIG: StreamConfig = StreamConfig {
+pub(crate) const CONFIG: StreamConfig = StreamConfig {
     name: "ww_rtt",
     poll_interval: Duration::from_millis(1),
     read_chunk: 4096,
 };
 
-type RttTx = stream::StreamTx<RttHead, RttChecksum, RttTail>;
-type RttRx = stream::StreamRx<RttHead, RttChecksum, RttTail>;
+pub(crate) type RttTx = stream::StreamTx<RttHead, RttChecksum, RttTail>;
+pub(crate) type RttRx = stream::StreamRx<RttHead, RttChecksum, RttTail>;
 /// The halves in the event loop's slot: the stream IO, and the device's claim
 pub(crate) type Tx = HeldTx<RttTx>;
 pub(crate) type Rx = HeldRx<RttRx>;
@@ -170,16 +170,7 @@ impl ProbeRtt {
         };
         let up = find(rtt.up_channels().iter().map(|c| c.name()), UP_CHANNEL)?;
         let down = find(rtt.down_channels().iter().map(|c| c.name()), DOWN_CHANNEL)?;
-        // A previous host could have stopped reading in the middle of a message and there is nothing to
-        // re-synchronize on in a stream, start clean. The device does not send anything until link setup.
-        let mut buf = [0u8; 1024];
-        loop {
-            let n = rtt.up_channels()[up].read(&mut core, &mut buf)?;
-            if n == 0 {
-                break;
-            }
-            trace!("dropped {n} stale bytes");
-        }
+        drain_stale(|buf| rtt.up_channels()[up].read(&mut core, buf))?;
         drop(core);
         Ok(ProbeRtt {
             session,
@@ -187,6 +178,23 @@ impl ProbeRtt {
             up,
             down,
         })
+    }
+}
+
+/// Read what is in the up channel when a host attaches, and drop it.
+///
+/// A previous host could have stopped reading in the middle of a message and there is nothing to re-synchronize on in a
+/// stream, start clean. The device does not send anything until link setup.
+pub(crate) fn drain_stale<E>(
+    mut read: impl FnMut(&mut [u8]) -> Result<usize, E>,
+) -> Result<(), E> {
+    let mut buf = [0u8; 1024];
+    loop {
+        let n = read(&mut buf)?;
+        if n == 0 {
+            return Ok(());
+        }
+        trace!("dropped {n} stale bytes");
     }
 }
 

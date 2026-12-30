@@ -1,6 +1,8 @@
 mod connect;
 mod event_loop;
 pub(crate) use event_loop::{RttTransport, Rx, Tx};
+#[cfg(feature = "in_process")]
+pub(crate) use event_loop::{CONFIG, RttRx, RttTx, drain_stale};
 
 pub(crate) use connect::{try_connect, try_connect_routed};
 

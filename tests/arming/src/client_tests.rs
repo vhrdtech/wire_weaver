@@ -13,7 +13,7 @@ use tokio::time::sleep;
 use wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned;
 use wire_weaver::shrink_wrap::{DeserializeShrinkWrapOwned, SerializeShrinkWrapOwned};
 use wire_weaver_client::tap::{Dir, LinkEvent, Session, Tap, TapSource};
-use wire_weaver_client::ww_self::{SafeEvent, ValueOwned};
+use wire_weaver_client::ww_self::{ApiLevelLocationOwned, SafeEvent, ValueOwned};
 use wire_weaver_client::{
     ArmingLoss, ArmingLost, ClientConfig, DynResource, Error, MultiCall, PreparedCall,
     PreparedConnection, declared_safe,
@@ -426,6 +426,34 @@ async fn the_dynamic_client_arms() {
         sleep(700 * MS).await;
         lost(enabled.write(&client.cmd, &off).await);
         lost(armed.check());
+    })
+    .await;
+}
+
+/// A client without the snapshot of `ww_arming` has the name of the trait and no definition.
+#[tokio::test(start_paused = true)]
+async fn a_level_whose_trait_is_only_named_is_armed() {
+    local(async {
+        let (device, _) = start("arming/named");
+        let client = Client::connect(&device).await;
+        let mut bundle = client.cmd.introspect().get().await.unwrap().unwrap();
+        for location in &mut bundle.traits {
+            if let ApiLevelLocationOwned::InLine { level, .. } = location
+                && level.trait_name == "Arming"
+            {
+                *location = ApiLevelLocationOwned::SkippedFullVersion {
+                    crate_idx: level.crate_idx,
+                    trait_name: "Arming".into(),
+                    signature: vec![],
+                };
+            }
+        }
+        let motor = DynResource::root(Arc::new(bundle)).child("motor").unwrap();
+        assert!(motor.arming().is_none(), "there is nothing to look into");
+        assert!(motor.can_arm());
+        let armed = motor.prepare_arm(&client.cmd, "bench").unwrap();
+        armed.send().await.unwrap().check().unwrap();
+        assert!(!motor.child("enabled").unwrap().can_arm());
     })
     .await;
 }

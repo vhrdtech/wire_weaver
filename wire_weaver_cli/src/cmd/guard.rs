@@ -178,7 +178,7 @@ pub(crate) async fn run(run: &Run<'_>, order: Order<'_>) -> Result<Ran> {
     let who = holder(program.first().map(String::as_str).unwrap_or_default());
     let guard = if command == "arm" {
         crate::cmd::arm::take(level, &cmd, who, time).await?
-    } else if level.arming().is_some() {
+    } else if level.can_arm() {
         bail!(
             "'{0}' is armed, not held, on this device: use `ww arm {0} -- ..`",
             display_path(path)

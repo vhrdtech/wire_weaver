@@ -41,7 +41,7 @@ pub async fn take(
     time: Option<u32>,
 ) -> Result<Guard> {
     let name = display_path(level.path());
-    if level.arming().is_none() {
+    if !level.can_arm() {
         if level_decl(level).is_none_or(|decl| decl.hold.is_none()) {
             bail!("'{name}' can't be armed: `ww lifecycle show` lists the levels that can");
         }

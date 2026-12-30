@@ -165,6 +165,7 @@
 ### Features
 
 - `DynResource::arming` and `prepare_arm`: arm a level of an API known only at run time (SRV-122).
+- `DynResource::can_arm`: whether programs arm a level, also where its API only names the trait (SRV-122).
 - `PreparedArm::promise`: arm a level from an immediate mode UI (SRV-122).
 - `declared_safe`: a level's declared safe values, as the bytes the device writes, or why they are not known (SRV-122).
 - Programs connected with `connect_blocking()` or arming a mounted API tell the ww hub too (SRV-122).

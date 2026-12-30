@@ -611,15 +611,23 @@ impl DynResource {
     }
 
     /// The trait `ww_arming::Arming` (SRV-122) in this level: who has it armed. `None` in a level that isn't armed by
-    /// itself, and where the device leaves the trait out.
+    /// itself, where the device leaves the trait out, and where the API only names the trait
+    /// ([can_arm](Self::can_arm) tells).
     pub fn arming(&self) -> Option<DynResource> {
-        let level = self.level().ok()?;
-        let mount = level
-            .items
-            .iter()
-            .find(|item| is_arming(&self.bundle, item))?;
-        let mount = self.child(&mount.ident).ok()?;
-        (!mount.is_omitted()).then_some(mount)
+        self.child(&self.arming_item()?.ident).ok()
+    }
+
+    /// Whether programs arm this level (SRV-122): it has the trait `ww_arming::Arming`. That takes no definition of the
+    /// trait, only its name in the API.
+    pub fn can_arm(&self) -> bool {
+        self.arming_item().is_some()
+    }
+
+    fn arming_item(&self) -> Option<&ApiItemOwned> {
+        let mut items = self.level().ok()?.items.iter();
+        let mount = items.find(|item| is_arming(&self.bundle, item))?;
+        let is_there = !self.is_omitted() && !self.omitted_ids().contains(&mount.id);
+        is_there.then_some(mount)
     }
 
     /// Arms this level (SRV-122), see [Commander::prepare_arm].
@@ -631,14 +639,13 @@ impl DynResource {
     pub fn prepare_arm(&self, cmd: &Commander, who: &str) -> Result<PreparedArm, Error> {
         self.level()?;
         let level = self.path_kind()?;
-        let mount = self.arming().ok_or_else(|| {
+        let mount = self.arming_item().ok_or_else(|| {
             Error::User(format!(
                 "'{}' can't be armed: the device has no ww_arming::Arming in it",
                 self.display_path()
             ))
         })?;
-        let item = mount.item.as_ref().expect("a child is an item");
-        Ok(cmd.prepare_arm(level, item.id, who))
+        Ok(cmd.prepare_arm(level, mount.id, who))
     }
 
     /// This property's `value` for [Hold::values], under the level that is held.

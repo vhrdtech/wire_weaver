@@ -100,6 +100,7 @@
 
 ### Fixes
 
+- Global trait paths stay those of the API in use when another one was learned and refused (SRV-129).
 - A mount view made through another mount view works, and goes on when the outer module is replaced (SRV-129).
 - Observing a mount slot's `presence` ends when the API around it loses the slot (SRV-129).
 - An observe request that can't be built returns its error, it no longer blocks the caller for good (SRV-129).

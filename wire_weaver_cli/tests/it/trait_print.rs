@@ -1,0 +1,480 @@
+//! `ww api trait` prints the crate an API came from (SRV-128): walked again, the printed source gives the same model.
+//!
+//! One test per API root of `tests/*_api` and `examples/*_api`. [LEFT_OUT] names those without one, and
+//! `every_api_crate_has_a_test` fails for a new root in neither.
+//!
+//! Not covered here: whether rustc takes the printed source, whose macros read the same syntax as the walker, and
+//! what the model leaves out (the value of a field's `#[default]`, derives, `#[cfg]`s, a trait's module).
+
+use std::{
+    fmt::Debug,
+    fs,
+    path::{Path, PathBuf},
+};
+
+use shrink_wrap::DeserializeShrinkWrapOwned;
+use toml_edit::{Array, DocumentMut, InlineTable, Item, Value};
+use wire_weaver_cli::cmd::api::trait_print::{self, PrintedCrate};
+use wire_weaver_client::ww_self::{
+    ApiBundleOwned, ApiItemKindOwned, ApiLevelLocationOwned, ApiLevelOwned, TypeLocationOwned,
+    order::canonical_order,
+};
+use ww_registry::{Cell, Celsius, Registry, Storage, choice};
+
+/// API roots without a test, and why.
+const LEFT_OUT: &[(&str, &str, &str)] = &[(
+    "tests/thermo_api",
+    "wire_v1::Thermo",
+    "a retired line, whose module is behind a feature that is off",
+)];
+
+/// One test for each `name: "directory", "root";`, and [CASES] with all of them.
+macro_rules! round_trips {
+    ($($name:ident: $dir:literal, $root:literal;)+) => {
+        const CASES: &[(&str, &str)] = &[$(($dir, $root)),+];
+
+        $(
+            #[test]
+            fn $name() {
+                round_trip(stringify!($name), $dir, $root);
+            }
+        )+
+    };
+}
+
+round_trips! {
+    bench_supply: "examples/bench_supply_api", "BenchSupply";
+    blinky: "examples/blinky_api", "BlinkyApi";
+    boot: "examples/boot_api", "Images";
+    capture: "examples/capture_api", "Capture";
+    console: "examples/console_api", "Console";
+    dissector: "examples/dissector_api", "Dissector";
+    door_lock: "examples/door_lock_api", "DoorLockApi";
+    foc_observe: "examples/foc_observe_api", "Foc";
+    job_queue: "examples/job_queue_api", "JobQueueApi";
+    media_box: "examples/media_box_api", "MediaBox";
+    media_hub: "examples/media_hub_api", "Hub";
+    motor_demo: "examples/motor_demo_api", "MotorDemo";
+    power_stage: "examples/power_stage_api", "PowerStage";
+    settings: "examples/settings_api", "SettingsDemo";
+    shared_bench: "examples/shared_bench_api", "Fixture";
+    thermometer: "examples/thermometer_api", "Thermo";
+    wasm_module: "examples/wasm_module_api", "Calc";
+    wasm_slot: "examples/wasm_slot_api", "WasmSlot";
+    alias_paths: "tests/alias_paths_api", "SessionsApi";
+    args_evolution: "tests/args_evolution_api", "ArgsEvolution";
+    arming: "tests/arming_api", "Machine";
+    array_vec: "tests/array_vec_api", "ArrayVecs";
+    board_peers: "tests/board_peers_api", "Node";
+    bounded: "tests/bounded_api", "Bounded";
+    can_schedule_tools_scheduled_node: "tests/can_schedule_tools_api", "ScheduledNode";
+    can_schedule_tools_plain_node: "tests/can_schedule_tools_api", "PlainNode";
+    cfg_variants: "tests/cfg_variants_api", "CfgVariants";
+    cfg_variants_narrow: "tests/cfg_variants_narrow_api", "CfgVariants";
+    chorus_bus: "tests/chorus_bus_api", "Robot";
+    chorus_node_joint_board_joint_board: "tests/chorus_node_api", "joint_board::JointBoard";
+    chorus_node_torso_torso: "tests/chorus_node_api", "torso::Torso";
+    client_docs: "tests/client_docs_api", "RootApi";
+    client_routes: "tests/client_routes_api", "Routes";
+    common_detail: "tests/common_detail_api", "Board";
+    common_error: "tests/common_error_api", "CommonErrors";
+    connection_memory: "tests/connection_memory_api", "Store";
+    consts: "tests/consts_api", "ConstsTest";
+    counted_stream: "tests/counted_stream_api", "CountedStreamBench";
+    credit_sink: "tests/credit_sink_api", "CreditSinks";
+    cross_version: "tests/cross_version_api", "CrossVersion";
+    cross_version_old: "tests/cross_version_old_api", "CrossVersion";
+    customary: "tests/customary_api", "SmallForces";
+    dev_dep_alias: "tests/dev_dep_alias_api", "Clock";
+    dispatch_golden: "tests/dispatch_golden_api", "DispatchGoldenTest";
+    dynamic: "tests/dynamic_api", "Dynamic";
+    embedded_client: "tests/embedded_client_api", "Board";
+    encoded_converter: "tests/encoded_api", "Converter";
+    encoded_board: "tests/encoded_api", "Board";
+    flash_budget_floor: "tests/flash_budget_api", "Floor";
+    flash_budget_base_only: "tests/flash_budget_api", "BaseOnly";
+    flash_budget_calls8: "tests/flash_budget_api", "Calls8";
+    flash_budget_calls16: "tests/flash_budget_api", "Calls16";
+    flash_budget_calls_args8: "tests/flash_budget_api", "CallsArgs8";
+    flash_budget_calls_args16: "tests/flash_budget_api", "CallsArgs16";
+    flash_budget_props8: "tests/flash_budget_api", "Props8";
+    flash_budget_props16: "tests/flash_budget_api", "Props16";
+    flash_budget_staged8: "tests/flash_budget_api", "Staged8";
+    flash_budget_staged16: "tests/flash_budget_api", "Staged16";
+    flash_budget_streams8: "tests/flash_budget_api", "Streams8";
+    flash_budget_streams16: "tests/flash_budget_api", "Streams16";
+    flash_budget_typed8: "tests/flash_budget_api", "Typed8";
+    flash_budget_typed16: "tests/flash_budget_api", "Typed16";
+    flash_budget_max_len_bounds8: "tests/flash_budget_api", "MaxLenBounds8";
+    flash_budget_max_len_bounds16: "tests/flash_budget_api", "MaxLenBounds16";
+    flash_budget_globals8: "tests/flash_budget_api", "Globals8";
+    flash_budget_globals16: "tests/flash_budget_api", "Globals16";
+    flash_budget_observed4: "tests/flash_budget_api", "Observed4";
+    flash_budget_batched4: "tests/flash_budget_api", "Batched4";
+    flash_budget_arrayed: "tests/flash_budget_api", "Arrayed";
+    flash_budget_keyed: "tests/flash_budget_api", "Keyed";
+    flash_budget_capable: "tests/flash_budget_api", "Capable";
+    flash_budget_refuse_text: "tests/flash_budget_api", "RefuseText";
+    flash_budget_refuse_typed: "tests/flash_budget_api", "RefuseTyped";
+    flash_budget_outputs1: "tests/flash_budget_api", "Outputs1";
+    flash_budget_outputs5: "tests/flash_budget_api", "Outputs5";
+    flash_budget_held1: "tests/flash_budget_api", "Held1";
+    flash_budget_held5: "tests/flash_budget_api", "Held5";
+    flash_budget_board3: "tests/flash_budget_api", "Board3";
+    flash_budget_held_board3: "tests/flash_budget_api", "HeldBoard3";
+    flash_budget_armed_board3: "tests/flash_budget_api", "ArmedBoard3";
+    follow_reboot: "tests/follow_reboot_api", "FollowRebootApp";
+    generics: "tests/generics_api", "Generics";
+    global_paths: "tests/global_paths_api", "PathBenchDevice";
+    hold_pytest_device: "tests/hold_pytest_device_api", "Bench";
+    host_server: "tests/host_server_api", "HostServer";
+    hub_hub_test: "tests/hub_api", "HubTest";
+    hub_clocked_test: "tests/hub_api", "ClockedTest";
+    hub_pytest_device: "tests/hub_pytest_device_api", "PytestDevice";
+    hub_reconnect: "tests/hub_reconnect_api", "HubReconnect";
+    introspect_compressed: "tests/introspect_compressed_api", "IntrospectCompressed";
+    io_timebase: "tests/io_timebase_api", "IoTimebaseTest";
+    keep_trying: "tests/keep_trying_api", "Counter";
+    keyed: "tests/keyed_api", "Dissector";
+    large_messages: "tests/large_messages_api", "Archive";
+    lifecycle_bench: "tests/lifecycle_api", "Bench";
+    lifecycle_machine: "tests/lifecycle_api", "Machine";
+    lifecycle_rack: "tests/lifecycle_api", "Rack";
+    lifecycle_shutter: "tests/lifecycle_api", "Shutter";
+    local_socket: "tests/local_socket_api", "ScopeApi";
+    methods: "tests/methods_api", "Methods";
+    module_paths: "tests/module_paths_api", "ModulePaths";
+    mount_backend: "tests/mount_backend_api", "Hub";
+    mount_model: "tests/mount_model_api", "Settings";
+    mounts: "tests/mounts_api", "Tv";
+    multi_req: "tests/multi_req_api", "MultiReq";
+    multi_root_wire_v1_thermo: "tests/multi_root_api", "wire_v1::Thermo";
+    multi_root_wire_v2_thermo: "tests/multi_root_api", "wire_v2::Thermo";
+    observe: "tests/observe_api", "Observe";
+    observe_arrays: "tests/observe_arrays_api", "Arrays";
+    observe_batched: "tests/observe_batched_api", "ObserveBatched";
+    own_tests: "tests/own_tests_api", "OwnTests";
+    properties: "tests/properties_api", "Properties";
+    quantities: "tests/quantities_api", "Quantities";
+    reconnect_revision_added: "tests/reconnect_revision_added_api", "Revision";
+    reconnect_revision: "tests/reconnect_revision_api", "Revision";
+    reconnect_revision_changed: "tests/reconnect_revision_changed_api", "Revision";
+    recursive: "tests/recursive_api", "Recursive";
+    series: "tests/series_api", "Sequences";
+    serve_trait: "tests/serve_trait_api", "ServeTrait";
+    serve_trait_feed_flood_flood_api: "tests/serve_trait_feed_api", "flood::FloodApi";
+    serve_trait_feed_feed_api: "tests/serve_trait_feed_api", "FeedApi";
+    serve_trait_levels: "tests/serve_trait_levels_api", "PlantApi";
+    settings_evolution: "tests/settings_evolution_api", "Panel";
+    shared_handlers: "tests/shared_handlers_api", "SharedHandlers";
+    shared_sub_level_wire_v1_thermo: "tests/shared_sub_level_api", "wire_v1::Thermo";
+    shared_sub_level_wire_v2_thermo: "tests/shared_sub_level_api", "wire_v2::Thermo";
+    short_name: "tests/short_name_api", "Portwright";
+    skipped_root: "tests/skipped_root_api", "SkippedRoot";
+    source_bundle_mount: "tests/source_bundle_mount_api", "Robot";
+    staged: "tests/staged_api", "Staged";
+    standalone: "tests/standalone_api", "Standalone";
+    streams: "tests/streams_api", "Streams";
+    streams_batched_streams_batched: "tests/streams_batched_api", "StreamsBatched";
+    streams_batched_batched_board: "tests/streams_batched_api", "BatchedBoard";
+    streams_borrowed_error_borrowed_error: "tests/streams_borrowed_error_api", "BorrowedError";
+    streams_borrowed_error_borrowed_error_reliable: "tests/streams_borrowed_error_api", "BorrowedErrorReliable";
+    streams_reliable: "tests/streams_reliable_api", "StreamsReliable";
+    thermo_wire_v2_thermo: "tests/thermo_api", "wire_v2::Thermo";
+    thermo_wire_v3_thermo: "tests/thermo_api", "wire_v3::Thermo";
+    toml_settings: "tests/toml_settings_api", "SettingsTest";
+    totals: "tests/totals_api", "Pointer";
+    track: "tests/track_api", "Track";
+    traits_traits: "tests/traits_api", "Traits";
+    traits_board: "tests/traits_api", "Board";
+    tx_waits: "tests/tx_waits_api", "CanNode";
+    wire_line: "tests/wire_line_api", "WireLine";
+    wire_line_old: "tests/wire_line_old_api", "WireLine";
+}
+
+fn repository() -> PathBuf {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    dir.canonicalize().expect("the crate is in a repository")
+}
+
+/// The model of `dir`'s root is the model of the crate printed from it.
+fn round_trip(test: &str, dir: &str, root: &str) {
+    let source = repository().join(dir);
+    let load = |path: &Path, root: &str| wire_weaver_core::load(path, Some(root.to_owned()), true);
+    let bundle = load(&source, root).unwrap_or_else(|e| panic!("walking {dir}: {e:#}"));
+    let printed = trait_print::print(&bundle).unwrap_or_else(|e| panic!("printing {dir}: {e:#}"));
+    let again = walk(test, &printed, Some(&source), &bundle.root.trait_name);
+    assert_same(bundle, again, &printed);
+}
+
+/// The model of the printed crate, written into the repository's target directory for the walk: the walker finds the
+/// `Cargo.lock` that pins the Git dependencies above it.
+fn walk(test: &str, printed: &PrintedCrate, source: Option<&Path>, root: &str) -> ApiBundleOwned {
+    let dir = repository()
+        .join("target/ww_trait_print")
+        .join(format!("{test}-{}", std::process::id()));
+    fs::create_dir_all(dir.join("src")).unwrap();
+    fs::write(dir.join("Cargo.toml"), local_manifest(printed, source)).unwrap();
+    fs::write(dir.join("src/lib.rs"), &printed.lib_rs).unwrap();
+    let bundle = wire_weaver_core::load(&dir, Some(root.to_owned()), true);
+    fs::remove_dir_all(&dir).unwrap();
+    bundle.unwrap_or_else(|e| panic!("walking the printed crate: {e:#}\n{}", printed.lib_rs))
+}
+
+/// The printed manifest with the dependencies of this repository taken from it: their paths instead of their Git
+/// address. A crate of the device's own project gets its line from the original manifest, as its owner would write it.
+fn local_manifest(printed: &PrintedCrate, source: Option<&Path>) -> String {
+    let read = |path: PathBuf| {
+        let text = fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        text.parse::<DocumentMut>()
+            .unwrap_or_else(|e| panic!("{}: {e}", path.display()))
+    };
+    let workspace = read(repository().join("Cargo.toml"));
+    let original = source.map(|dir| read(dir.join("Cargo.toml")));
+    let mut manifest: DocumentMut = printed
+        .manifest
+        .parse()
+        .unwrap_or_else(|e| panic!("the printed manifest: {e}\n{}", printed.manifest));
+    for dependency in &printed.dependencies {
+        let name = dependency.name.as_str();
+        let known = &workspace["workspace"]["dependencies"][name];
+        let mut line = InlineTable::new();
+        if let Some(path) = known.get("path").and_then(Item::as_str) {
+            let path = repository().join(path);
+            line.insert("path", path.to_str().expect("a UTF-8 path").into());
+        } else {
+            let git = known.get("git").and_then(Item::as_str);
+            line.insert(
+                "git",
+                git.unwrap_or_else(|| panic!("{name} is no crate of the workspace"))
+                    .into(),
+            );
+        }
+        let features = match (dependency.git, &original) {
+            (None, Some(original)) => original
+                .get("dependencies")
+                .and_then(|dependencies| dependencies.get(name)?.get("features")?.as_array())
+                .cloned()
+                .unwrap_or_default(),
+            _ => {
+                line.insert("default-features", false.into());
+                dependency.features.iter().copied().collect::<Array>()
+            }
+        };
+        line.insert("features", Value::Array(features));
+        manifest["dependencies"][name] = toml_edit::value(line);
+    }
+    manifest.to_string()
+}
+
+/// Both models have the same definitions, docs included, in whatever order.
+#[track_caller]
+fn assert_same(mut expected: ApiBundleOwned, mut printed: ApiBundleOwned, source: &PrintedCrate) {
+    canonical_order(&mut expected);
+    canonical_order(&mut printed);
+    assert_same_text(&expected, &printed, source);
+}
+
+/// Equal as `{:#?}` shows them, which has every field: the model's own types don't compare.
+#[track_caller]
+fn assert_same_text(expected: &impl Debug, printed: &impl Debug, source: &PrintedCrate) {
+    let (expected, printed) = (format!("{expected:#?}"), format!("{printed:#?}"));
+    if expected == printed {
+        return;
+    }
+    let (expected, printed): (Vec<_>, Vec<_>) =
+        (expected.lines().collect(), printed.lines().collect());
+    let same = expected
+        .iter()
+        .zip(&printed)
+        .take_while(|(a, b)| a == b)
+        .count();
+    let around = |lines: &[&str]| {
+        let from = same.saturating_sub(25);
+        let lines: Vec<_> = lines.iter().skip(from).take(35).copied().collect();
+        lines.join("\n")
+    };
+    panic!(
+        "the models differ from line {same}\n--- the API's\n{}\n--- the printed crate's\n{}\n--- the source\n{}",
+        around(&expected),
+        around(&printed),
+        source.lib_rs
+    );
+}
+
+/// The API roots in the source of the crate `dir`, by the name of the trait.
+fn roots_of(dir: &Path, found: &mut Vec<String>) {
+    for entry in fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            roots_of(&path, found);
+        } else if path.extension().is_some_and(|extension| extension == "rs") {
+            let text = fs::read_to_string(&path).unwrap();
+            let mut is_root = false;
+            for line in text.lines().map(str::trim_start) {
+                is_root |= line.starts_with("#[ww_api_root") || line.starts_with("#[chorus_bus");
+                let name = line
+                    .strip_prefix("pub ")
+                    .unwrap_or(line)
+                    .strip_prefix("trait ");
+                if let (true, Some(name)) = (is_root, name) {
+                    let end = name
+                        .find(|c: char| !c.is_alphanumeric())
+                        .unwrap_or(name.len());
+                    found.push(name[..end].to_owned());
+                    is_root = false;
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn every_api_crate_has_a_test() {
+    let mut in_source = vec![];
+    for group in ["examples", "tests"] {
+        for entry in fs::read_dir(repository().join(group)).unwrap() {
+            let entry = entry.unwrap();
+            let name = entry.file_name().into_string().unwrap();
+            let src = entry.path().join("src");
+            // a directory without a source is what a removed crate leaves behind
+            if name.ends_with("_api") && src.is_dir() {
+                let mut roots = vec![];
+                roots_of(&src, &mut roots);
+                in_source.extend(
+                    roots
+                        .into_iter()
+                        .map(|root| (format!("{group}/{name}"), root)),
+                );
+            }
+        }
+    }
+    let left_out = LEFT_OUT.iter().map(|(dir, root, _why)| (*dir, *root));
+    let mut tested: Vec<_> = CASES
+        .iter()
+        .copied()
+        .chain(left_out)
+        .map(|(dir, root)| {
+            (
+                dir.to_owned(),
+                root.rsplit("::").next().unwrap_or(root).to_owned(),
+            )
+        })
+        .collect();
+    in_source.sort();
+    tested.sort();
+    assert_eq!(
+        in_source, tested,
+        "a root without a round trip: add it to `round_trips!`"
+    );
+}
+
+choice! {
+    /// What the oven does.
+    pub enum Mode { Off, Heat, Hold }
+}
+
+/// The API of a prototype that no source declares: `ww_registry` wrote its model at start. The book shows it and the
+/// crate printed from it (`docs/advanced/prototype_to_project.md`).
+#[test]
+fn book_output_registry_as_a_crate() {
+    static SETPOINT: Cell<Celsius> = Cell::new(20.0);
+    static LED: Cell<bool> = Cell::new(false);
+    static MODE: Cell<Mode> = Cell::new(Mode::Off);
+    static GAIN: Cell<f32> = Cell::new(1.5);
+    static STEPS: Cell<u16> = Cell::new(0);
+
+    let storage: &'static mut Storage<8, 4096> = Box::leak(Box::new(Storage::new()));
+    let mut app = Registry::new(storage, "oven");
+    // --8<-- [start:prototype]
+    app.version(1, 2, 3).doc("A test oven.");
+    app.property("setpoint", &SETPOINT)
+        .range(0.0..=100.0)
+        .doc("Target.");
+    app.property("led", &LED);
+    app.property("mode", &MODE);
+    app.property("gain", &GAIN).range(0.5..=2.25);
+    app.property("steps", &STEPS).read_only();
+    app.method("reset", || SETPOINT.set(20.0));
+    // --8<-- [end:prototype]
+    let app = app.freeze();
+    assert_eq!(app.error(), None);
+
+    let bundle =
+        ApiBundleOwned::from_ww_bytes_owned(app.introspection()).expect("the model decodes");
+    let printed = trait_print::print(&bundle).unwrap_or_else(|e| panic!("printing: {e:#}"));
+    assert_eq!(printed.name, "oven");
+    assert!(
+        printed.lib_rs.contains("#[effect(edit)]"),
+        "{}",
+        printed.lib_rs
+    );
+    assert!(
+        printed
+            .notes
+            .iter()
+            .any(|note| note.contains("doesn't say what the items")),
+        "{:?}",
+        printed.notes
+    );
+    let notes: String = printed
+        .notes
+        .iter()
+        .map(|note| format!("note: {note}\n"))
+        .collect();
+    book_outputs::check("api_trait/oven.rs", &printed.lib_rs);
+    book_outputs::check("api_trait/oven.toml", &printed.manifest);
+    book_outputs::check("api_trait/notes.txt", &notes);
+    let mut again = walk("registry", &printed, None, &bundle.root.trait_name);
+
+    // the registry says no effects, a trait must
+    let mut expected = bundle;
+    for bundle in [&mut expected, &mut again] {
+        canonical_order(bundle);
+        without_meta(&mut bundle.root);
+    }
+    assert_eq!(expected.wire, again.wire);
+    assert_eq!(expected.ext_crates.first(), again.ext_crates.first());
+    assert_same_text(&expected.root, &again.root, &printed);
+    assert_same_text(&own_types(&expected), &own_types(&again), &printed);
+}
+
+fn without_meta(level: &mut ApiLevelOwned) {
+    level.meta = None;
+    for item in &mut level.items {
+        item.meta = None;
+    }
+}
+
+/// The definitions of the API's own crate. Those of exact_units come from its source for the printed crate, and from
+/// the registry's description for the device, which has no docs of theirs.
+fn own_types(bundle: &ApiBundleOwned) -> Vec<&TypeLocationOwned> {
+    let types = bundle.types.iter();
+    types
+        .filter(|ty| matches!(ty, TypeLocationOwned::InLine { crate_idx, .. } if crate_idx.0 == 0))
+        .collect()
+}
+
+/// A type that the device left out and no snapshot has is an error with its name, never a gap in the trait.
+#[test]
+fn a_trait_left_out_is_named() {
+    let source = repository().join("tests/skipped_root_api");
+    let mut bundle = wire_weaver_core::load(&source, Some("SkippedRoot".to_owned()), true).unwrap();
+    let ApiItemKindOwned::Trait { trait_idx, .. } = bundle.root.items[0].kind else {
+        panic!("the first item is a trait");
+    };
+    let location = &mut bundle.traits[trait_idx.0 as usize];
+    let ApiLevelLocationOwned::InLine { crate_idx, .. } = location else {
+        panic!("the walker gives every definition");
+    };
+    *location = ApiLevelLocationOwned::SkippedFullVersion {
+        crate_idx: *crate_idx,
+        trait_name: "Port".to_owned(),
+        signature: vec![0; 8],
+    };
+    let error = format!("{:#}", trait_print::print(&bundle).unwrap_err());
+    assert!(
+        error.contains("skipped_dep_api::Port") && error.contains("ww api fetch"),
+        "{error}"
+    );
+}

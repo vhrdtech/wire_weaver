@@ -57,7 +57,7 @@ pub fn render(
     Ok(Scaffold { code, hints })
 }
 
-fn rustfmt(code: String) -> Result<String> {
+pub(super) fn rustfmt(code: String) -> Result<String> {
     let mut child = Command::new("rustfmt")
         .args(["--edition", "2024"])
         .stdin(Stdio::piped())

@@ -916,10 +916,11 @@ impl<'a> SlotView<'a> {
 /// [ErrorKind::Unavailable](crate::call::ErrorKind::Unavailable); [MountBackend::presence_changes] follows the
 /// backend in it, `Absent` while there is none.
 ///
-/// Its presence counts the loads, those of a slot further in too, so that clients on the wire name the API of their requests, and those that name none
-/// are refused ([BuiltFor]). A request for one API ([MountBackend::request_for]) goes to the backend that was in the slot
-/// when it was compared, never to the next one. A stream or an observation ends when its backend leaves the slot, also
-/// when another one with the same API replaces it: a stream with an error, [MountChanged] when another API came.
+/// Its presence counts the loads, those of a slot further in too, so that clients on the wire name the API of their
+/// requests, and those that name none are refused ([BuiltFor]). A request for one API ([MountBackend::request_for])
+/// goes to the backend that was in the slot when it was compared, never to the next one. A stream or an observation
+/// ends when its backend leaves the slot, also when another one with the same API replaces it: a stream with an error,
+/// [MountChanged] when another API came.
 #[derive(Default)]
 pub struct MountCell {
     state: Mutex<CellState>,

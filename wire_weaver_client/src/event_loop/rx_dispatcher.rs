@@ -31,10 +31,16 @@ pub(crate) type ResponseReceiver = oneshot::Receiver<Result<Vec<u8>, Error>>;
 #[derive(Debug)]
 pub struct ResponseSender {
     done: oneshot::Sender<Result<Vec<u8>, Error>>,
+    /// What few requests have, in one box: every `Command` in the queue has room for a sender
+    rare: Option<Box<Rare>>,
+}
+
+#[derive(Debug, Default)]
+struct Rare {
     /// Told when the device keeps a timed request until its time (API-66), dropped with the answer otherwise.
     queued: Option<oneshot::Sender<()>>,
     /// The request went into a mount slot (SRV-129): reads the slot's refusal.
-    refusal: Option<Box<Refusal>>,
+    refusal: Option<Refusal>,
 }
 
 impl ResponseSender {
@@ -44,22 +50,26 @@ impl ResponseSender {
         let (queued, queued_rx) = oneshot::channel();
         let sender = ResponseSender {
             done,
-            queued: Some(queued),
-            refusal: None,
+            rare: Some(Box::new(Rare {
+                queued: Some(queued),
+                refusal: None,
+            })),
         };
         (sender, done_rx, queued_rx)
     }
 
     /// The answer passes `refusal` first, also when nobody waits for it anymore.
-    pub(crate) fn watched_by(self, refusal: Refusal) -> Self {
-        ResponseSender {
-            refusal: Some(Box::new(refusal)),
-            ..self
-        }
+    pub(crate) fn watched_by(mut self, refusal: Refusal) -> Self {
+        self.rare.get_or_insert_default().refusal = Some(refusal);
+        self
     }
 
-    pub(crate) fn send(self, answer: Result<Vec<u8>, Error>) -> Result<(), Result<Vec<u8>, Error>> {
-        self.done.send(match self.refusal {
+    pub(crate) fn send(
+        mut self,
+        answer: Result<Vec<u8>, Error>,
+    ) -> Result<(), Result<Vec<u8>, Error>> {
+        let refusal = self.rare.as_mut().and_then(|rare| rare.refusal.take());
+        self.done.send(match refusal {
             Some(refusal) => refusal.read(answer),
             None => answer,
         })
@@ -71,7 +81,7 @@ impl ResponseSender {
     }
 
     fn queued(&mut self) {
-        if let Some(queued) = self.queued.take() {
+        if let Some(queued) = self.rare.as_mut().and_then(|rare| rare.queued.take()) {
             // nobody asked whether the request waits
             _ = queued.send(());
         }
@@ -80,11 +90,7 @@ impl ResponseSender {
 
 impl From<oneshot::Sender<Result<Vec<u8>, Error>>> for ResponseSender {
     fn from(done: oneshot::Sender<Result<Vec<u8>, Error>>) -> Self {
-        ResponseSender {
-            done,
-            queued: None,
-            refusal: None,
-        }
+        ResponseSender { done, rare: None }
     }
 }
 

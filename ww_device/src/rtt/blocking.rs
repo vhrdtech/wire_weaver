@@ -103,6 +103,32 @@ impl<N: Fn() -> Instant> LimitWait for BlockingRttSink<N> {
     }
 }
 
+/// The RTT channels of a firmware that uses RTT for WireWeaver alone, named as the host looks for them: 1 KiB up and
+/// 256 bytes down. For a log beside them, run `rtt_target::rtt_init!` with all channels instead.
+///
+/// # Panics
+///
+/// The second time.
+#[cfg(feature = "rtt-init")]
+pub fn init_channels() -> (UpChannel, DownChannel) {
+    let channels = rtt_target::rtt_init! {
+        up: {
+            0: {
+                size: 1024,
+                mode: rtt_target::ChannelMode::NoBlockTrim,
+                name: "ww_up"
+            }
+        }
+        down: {
+            0: {
+                size: 256,
+                name: "ww_down"
+            }
+        }
+    };
+    (channels.up.0, channels.down.0)
+}
+
 /// Longest run of bytes a [BlockingRttSource] hands out at once.
 const CHUNK_LEN: usize = 64 - RTT_OVERHEAD;
 
@@ -182,11 +208,41 @@ impl Cutter {
 mod tests {
     extern crate std;
 
+    use core::cell::Cell;
     use std::vec::Vec;
 
+    use rtt_target::ChannelMode;
     use ww_link::{Framing, Hello};
 
     use super::*;
+    use crate::rtt::tests::{RING_LEN, up_channel};
+
+    /// A host that doesn't read: the write fails when its time is over, or earlier when the server needs it to. The
+    /// clock goes 1 ms with each look at it.
+    #[test]
+    fn a_write_that_nobody_reads_fails_in_time() {
+        let ms = Cell::new(0);
+        let clock = || {
+            ms.set(ms.get() + 1);
+            Instant::from_micros(ms.get() * 1000)
+        };
+        let mut sink = BlockingRttSink::new(up_channel(ChannelMode::NoBlockTrim), clock);
+        assert!(sink.is_drained());
+        assert_eq!(sink.write_message(0, &[7; 4]), Ok(true));
+        assert!(!sink.is_drained());
+
+        let too_long = [7; RING_LEN];
+        assert_eq!(
+            sink.write_message(0, &too_long),
+            Err(RttError::WriteTimeout)
+        );
+        // it looks at the clock first when the ring is full
+        assert_eq!(ms.get(), 1 + 50);
+
+        sink.limit_wait(Some(Instant::from_micros(60_000)));
+        assert_eq!(sink.write_message(0, &[7]), Err(RttError::WriteTimeout));
+        assert_eq!(ms.get(), 60);
+    }
 
     /// The packets of `stream` when each read gives at most `read_len` bytes.
     fn packets(mut stream: &[u8], read_len: usize) -> Vec<Vec<u8>> {

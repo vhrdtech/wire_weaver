@@ -185,9 +185,7 @@ impl ProbeRtt {
 ///
 /// A previous host could have stopped reading in the middle of a message and there is nothing to re-synchronize on in a
 /// stream, start clean. The device does not send anything until link setup.
-pub(crate) fn drain_stale<E>(
-    mut read: impl FnMut(&mut [u8]) -> Result<usize, E>,
-) -> Result<(), E> {
+pub(crate) fn drain_stale<E>(mut read: impl FnMut(&mut [u8]) -> Result<usize, E>) -> Result<(), E> {
     let mut buf = [0u8; 1024];
     loop {
         let n = read(&mut buf)?;

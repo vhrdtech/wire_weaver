@@ -28,6 +28,8 @@ use crate::{LinkConfig, Server};
 
 mod blocking;
 
+#[cfg(feature = "rtt-init")]
+pub use blocking::init_channels;
 pub use blocking::{BLOCKING_WRITE_TIMEOUT, BlockingRttSink, BlockingRttSource};
 
 /// How messages are packed on RTT, for what is generic over a medium's [Framing]: whole messages one after another,
@@ -296,10 +298,10 @@ mod tests {
 
     use super::*;
 
-    const RING_LEN: usize = 16;
+    pub(super) const RING_LEN: usize = 16;
 
     /// An up channel over a ring of [RING_LEN] bytes, 15 of which can be in use, that lives as long as the test process.
-    fn up_channel(mode: ChannelMode) -> UpChannel {
+    pub(super) fn up_channel(mode: ChannelMode) -> UpChannel {
         let ring: &'static mut [u8] = Box::leak(Box::new([0u8; RING_LEN]));
         // SAFETY: a channel is plain integers and pointers, for which zeros are valid, as `rtt_init!` starts them
         let channel: &'static mut RttChannel =

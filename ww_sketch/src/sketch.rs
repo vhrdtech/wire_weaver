@@ -1,7 +1,7 @@
 //! The API of a sketch.
 
 use static_cell::ConstStaticCell;
-use ww_registry::stream::StreamSource;
+use ww_registry::stream::{Stream, StreamSource};
 use ww_registry::{Cell, Frozen, Handler, Method, Property, Registry, Storage, Trigger, Value};
 
 use crate::app::App;
@@ -73,6 +73,25 @@ impl Sketch {
         self.registry.trigger(name, trigger)
     }
 
+    /// Numbers clients plot as a line, pushed by the loop: [Stream::push] takes a plain number and never waits. A `bool`
+    /// plots as 0 and 1. The unit comes from the type of the stream.
+    ///
+    /// ```
+    /// # let mut app = ww_sketch::Sketch::new("oven");
+    /// use ww_sketch::{Stream, units::Celsius};
+    ///
+    /// static TEMPERATURE: Stream<Celsius, 32> = Stream::new();
+    /// app.plot("temperature", &TEMPERATURE);
+    /// TEMPERATURE.push(21.5);
+    /// ```
+    pub fn plot<T: Value<Raw: Into<f64>>, const N: usize>(
+        &mut self,
+        name: &'static str,
+        stream: &'static Stream<T, N>,
+    ) -> &mut Self {
+        self.stream(name, stream)
+    }
+
     /// Numbers clients plot, pushed by the loop. Served with SRV-124; a mistake before.
     pub fn stream(&mut self, name: &'static str, stream: &'static dyn StreamSource) -> &mut Self {
         self.registry.stream(name, stream);
@@ -92,7 +111,7 @@ impl Sketch {
     /// The second time on one type of port.
     pub fn start<P: Port>(self, port: P) -> App {
         let api: Frozen = self.registry.freeze();
-        let app = App::new(api.runner(), api.error());
+        let app = App::new(api.runner(), api.error(), port.context());
         let home = P::home();
         let buffers = home.buffers.take();
         start(home.running.init_with(|| Running::new(port, api, buffers)));

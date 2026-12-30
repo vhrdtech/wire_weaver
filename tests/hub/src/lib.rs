@@ -237,7 +237,8 @@ mod tests {
 
         async fn client_with(&self, f: impl Fn(ClientConfig) -> ClientConfig) -> Client {
             let (socket, key) = (self.socket(), self.key.clone());
-            Client::config(|c| f(c.hub_device_at(socket.clone(), key.clone())))
+            let device = |c: ClientConfig| c.hub_device_at(socket.clone(), key.clone());
+            Client::config(|c| f(device(c).resolver(tests_common::resolver())))
                 .connect()
                 .await
                 .expect("connect through the hub")

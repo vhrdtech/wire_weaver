@@ -48,7 +48,7 @@
 //! it, and a burst of changes ends with the last value. A [Stream](stream::Stream) is for every number of a signal: the
 //! firmware pushes them, clients get them in batches, and what was dropped is counted. [CLIENTS_MAX] clients may do
 //! both at once.
-#![cfg_attr(not(feature = "std"), no_std)]
+#![cfg_attr(not(any(test, feature = "std")), no_std)]
 
 mod call;
 mod cell;

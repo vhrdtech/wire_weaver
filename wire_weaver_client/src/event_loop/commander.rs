@@ -1817,9 +1817,12 @@ impl Commander {
         fixed
     }
 
-    /// A clone that follows what the view learns, also where this one is [fixed](Self::fixed).
+    /// A clone for the slots in this API: it follows what the view learns, also where this one is [fixed](Self::fixed),
+    /// and takes absolute paths, also where this one is a trait client's or knows traits alone.
     pub(crate) fn live(&self) -> Commander {
         let mut live = self.clone();
+        live.base_path = None;
+        live.traits_only = false;
         if let Some(view) = &self.view {
             live.facts = view.facts().clone();
         }
@@ -2575,8 +2578,12 @@ impl TransportCommander {
         path_kind: PathKindOwned,
         kind: RequestKindOwned,
     ) -> Result<(), Error> {
-        self.send_command(self.forget_command(path_kind, self.timed(kind))?)
-            .await
+        let kind = self.timed(kind);
+        let commit = self.mount.commit_of(&path_kind, &kind);
+        self.send_command(self.forget_command(path_kind, kind)?)
+            .await?;
+        self.mount.committed(commit);
+        Ok(())
     }
 
     /// Blocking variant of [Self::send_request_forget].
@@ -2585,7 +2592,11 @@ impl TransportCommander {
         path_kind: PathKindOwned,
         kind: RequestKindOwned,
     ) -> Result<(), Error> {
-        self.send_command_blocking(self.forget_command(path_kind, self.timed(kind))?)
+        let kind = self.timed(kind);
+        let commit = self.mount.commit_of(&path_kind, &kind);
+        self.send_command_blocking(self.forget_command(path_kind, kind)?)?;
+        self.mount.committed(commit);
+        Ok(())
     }
 
     /// [Self::send_request], with what tells that the device keeps the request until its time.

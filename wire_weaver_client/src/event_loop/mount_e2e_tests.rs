@@ -73,6 +73,9 @@ const RACK: &str = "#[ww_api_root]\n#[effect(edit)]\npub trait Rack {\n    fn ad
 /// The same slot in another API.
 const WIDE_RACK: &str = "#[ww_api_root]\n#[effect(edit)]\npub trait Rack {\n    fn add(a: u8) -> u8;\n    mount!(bay);\n    \
                          fn more() -> u8;\n}";
+/// [LAMP] with one method more: what the lamp has holds in it.
+const WIDE_LAMP: &str = "#[ww_api_root]\n#[effect(edit)]\npub trait Lamp {\n    fn add(a: u8) -> u8;\n    #[staged]\n    \
+                         property!(rw level: u8);\n    property!(ro+observe on: bool);\n    fn more() -> u8;\n}";
 /// The device's own API, which it doesn't tell: a test that needs it gives it to the client.
 const FRONT: &str = "#[ww_api_root]\npub trait Front {\n    mount!(slot);\n}";
 
@@ -191,6 +194,8 @@ struct Slot {
     /// Requests at this path are held back.
     hold: Option<Vec<u32>>,
     late: VecDeque<Vec<u8>>,
+    /// The module can't commit: its handler fails.
+    commit_fails: bool,
 }
 
 impl Slot {
@@ -252,8 +257,13 @@ impl Slot {
                     ran,
                     data: data.clone(),
                 });
+                if seq == 0 {
+                    // nobody waits for an answer
+                    return vec![];
+                }
                 vec![match kind {
                     _ if !ran => refused(seq),
+                    RequestKindOwned::Commit if self.commit_fails => failed(seq),
                     RequestKindOwned::Call { .. } => value(seq, &data),
                     RequestKindOwned::Observe { cfg } => granted(seq, &cfg.entries),
                     RequestKindOwned::Write { .. } | RequestKindOwned::Commit => written(seq),
@@ -286,6 +296,12 @@ fn value(seq: u32, data: &[u8]) -> Vec<u8> {
 fn refused(seq: u32) -> Vec<u8> {
     let mut buf = [0u8; 64];
     let error = WwError::new(0, ErrorKind::MountChanged);
+    ser_err_event(&mut buf, seq, error).unwrap().to_vec()
+}
+
+fn failed(seq: u32) -> Vec<u8> {
+    let mut buf = [0u8; 64];
+    let error = WwError::new(0, ErrorKind::Unavailable);
     ser_err_event(&mut buf, seq, error).unwrap().to_vec()
 }
 
@@ -398,6 +414,7 @@ async fn bench(module: Module, load: Option<u8>, max_seq: u32) -> Bench {
         seen: vec![],
         hold: None,
         late: VecDeque::new(),
+        commit_fails: false,
     }));
     let (events, events_rx) = mpsc::unbounded_channel();
     let (host_to_dev_tx, host_to_dev_rx) = mpsc::channel::<Packet>(4);
@@ -839,18 +856,138 @@ async fn a_reload_of_the_same_api_loses_only_staged_values() {
     handled(&view, "lamp", Some(0)).await;
     assert_eq!(observed(&b), 2, "observed in the new module");
     assert_eq!(call(cmd, 1).await.unwrap(), 1);
-    match commit(cmd).await {
-        Err(Error::StagedLost { slot, values }) => {
-            assert_eq!(slot, [SLOT]);
-            assert_eq!(values, ["level"]);
-        }
-        other => panic!("committed without the value: {other:?}"),
-    }
+    lost_level(commit(cmd).await, &[SLOT]);
     assert_eq!(observed(&b), 2, "no commit reached the device");
 
     write_level(cmd, 6).await.unwrap();
     commit(cmd).await.unwrap();
     assert!(b.seen().iter().all(|s| s.ran && s.tags == [lamp.tag()]));
+}
+
+/// The commit told that the `level` staged at `slot` was lost.
+#[track_caller]
+fn lost_level(committed: Result<(), Error>, slot_path: &[u32]) {
+    match committed {
+        Err(Error::StagedLost { slot, values }) => {
+            assert_eq!(slot, slot_path);
+            assert_eq!(values, ["level"]);
+        }
+        other => panic!("committed without the value: {other:?}"),
+    }
+}
+
+/// A commit that failed leaves its values known: after a reload the next one names them. One that succeeded, or that
+/// asked for no answer, leaves nothing to lose.
+#[tokio::test]
+async fn a_failed_commit_keeps_the_staged_values_known() {
+    let lamp = Module::lamp();
+    let b = bench(lamp.clone(), Some(1), crate::DEFAULT_MAX_SEQ).await;
+    let view = b.view().await.unwrap();
+    let cmd = view.commander();
+    let reload = async |load| {
+        b.load(lamp.clone());
+        b.announce();
+        handled(&view, "lamp", Some(load)).await;
+    };
+    write_level(cmd, 5).await.unwrap();
+    b.slot.locked().commit_fails = true;
+    commit(cmd).await.unwrap_err();
+    b.slot.locked().commit_fails = false;
+    reload(2).await;
+    lost_level(commit(cmd).await, &[SLOT]);
+
+    write_level(cmd, 6).await.unwrap();
+    commit(cmd).await.unwrap();
+    reload(3).await;
+    commit(cmd).await.unwrap();
+
+    write_level(cmd, 7).await.unwrap();
+    let root = cmd.prepare_commit(PathKind::absolute(&[]));
+    root.commit_forget().await.unwrap();
+    reload(4).await;
+    commit(cmd).await.unwrap();
+}
+
+/// A value staged in a module of a module goes with the outer one too, though the inner slot counts the same load again.
+#[tokio::test]
+async fn a_reload_around_a_slot_loses_its_staged_values() {
+    let rack = Module::rack();
+    let b = bench(rack.clone(), Some(1), crate::DEFAULT_MAX_SEQ).await;
+    let around = b.view().await.unwrap();
+    let bay = path(&[BAY]);
+    let slot = around.commander().mount_slot(PathKind::absolute(&bay));
+    let view = slot.unwrap().view().await.unwrap();
+    write_level(view.commander(), 5).await.unwrap();
+    b.load(rack);
+    b.announce();
+    handled(&around, "rack", Some(2)).await;
+    lost_level(commit(view.commander()).await, &[SLOT, API, BAY]);
+}
+
+/// A slot found through a trait client, whose paths start at the trait: the view reads the slot by its absolute path.
+#[tokio::test]
+async fn a_view_of_a_slot_in_a_trait() {
+    let b = bench(Module::lamp(), Some(1), crate::DEFAULT_MAX_SEQ).await;
+    let mut front = b.cmd.clone();
+    front.set_base_path(vec![]);
+    let slot = path(&[SLOT]);
+    let in_trait = PathKind::GlobalFull {
+        gid: FullVersion::new("test_api", Version::new(0, 3, 1)),
+        trait_name: "Front",
+        path_from_trait: RefVec::Slice { slice: &slot },
+    };
+    let slot_in_trait = front.mount_slot(in_trait).unwrap();
+    let view = slot_in_trait.view().await.unwrap();
+    assert_eq!(view.slot_path(), slot);
+    assert_eq!(call(view.commander(), 1).await.unwrap(), 1);
+}
+
+/// Two views of a slot share an observed level. The one that observed it first may go: the other one's requests for the
+/// level go on in the next API, and it is the one that learns when the slot refuses them.
+#[tokio::test]
+async fn a_shared_level_outlives_the_view_that_was_first() {
+    let wide = Module::new("wide_lamp", WIDE_LAMP);
+    let b = bench(Module::lamp(), Some(1), crate::DEFAULT_MAX_SEQ).await;
+    let (first, second) = (b.view().await.unwrap(), b.view().await.unwrap());
+    let every = |ms| BTreeMap::from([(ON, on_change(Duration::from_millis(ms)))]);
+    let root = DynResource::root(second.commander().device_introspect().unwrap().api_bundle);
+    let on_first = root.observe(first.commander(), every(10)).await.unwrap();
+    let on = root.observe(second.commander(), every(10)).await.unwrap();
+    drop((on_first, first));
+
+    b.load(wide.clone());
+    b.announce();
+    handled(&second, "wide_lamp", Some(2)).await;
+    on.configure(every(20)).await.unwrap();
+    let last = b.seen().pop().unwrap();
+    assert!(last.ran && last.path.is_empty() && last.tags == [wide.tag()]);
+
+    b.load(Module::disk());
+    assert_eq!(changed(on.configure(every(30)).await), None);
+    handled(&second, "disk", Some(3)).await;
+}
+
+/// The keys learned of a module go as soon as the slot tells of the next one, before the view learned that one: the same
+/// key may have another index there.
+#[tokio::test]
+async fn a_reload_forgets_the_keys_at_once() {
+    let lamp = Module::lamp();
+    let b = bench(lamp.clone(), Some(1), crate::DEFAULT_MAX_SEQ).await;
+    let view = b.view().await.unwrap();
+    // the cache asks for no keyed array in the API
+    let keys = path(&[4]);
+    let keyed = view.commander().keyed(PathKind::absolute(&keys), 3);
+    let keyed = keyed.unwrap();
+    keyed.learn(5, vec![1]);
+    assert_eq!(keyed.cached_index(&[1]), Some(5));
+
+    b.hold(&[SLOT, PRESENCE]);
+    b.load(lamp);
+    b.announce();
+    b.held().await;
+    assert_eq!(keyed.cached_index(&[1]), None);
+    b.release();
+    handled(&view, "lamp", Some(2)).await;
 }
 
 /// A value written again after the reload is there for the commit.

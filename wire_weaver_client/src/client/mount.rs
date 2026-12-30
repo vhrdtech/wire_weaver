@@ -418,7 +418,7 @@ impl Follower {
             };
             if matches!(event, Ok(ObserveEvent::Resumed)) {
                 // the slot holds in the API it is in now, else observing it had ended
-                self.outer.move_to(observer.mount());
+                self.outer.move_to(&observer.mount());
                 // the module there is a new instance, though its API and its load may be the same
                 gap = true;
             }
@@ -440,8 +440,11 @@ impl Follower {
             }
             if let Some(fresh @ MountPresenceOwned::Up { .. }) = &fresh {
                 // before the API is read: a commit from now on knows what the module before took with it
-                self.state
-                    .note_load(&MountFacts::of(&self.outer.tags(), fresh));
+                let mount = MountFacts::of(&self.outer.tags(), fresh);
+                if self.state.note_load(&mount) {
+                    // learning compares with the load just noted, so it finds nothing new to forget
+                    parts.view.forget_instance();
+                }
             }
             let presence = match &fresh {
                 Some(MountPresenceOwned::Up { .. }) | None => match parts.learn().await {

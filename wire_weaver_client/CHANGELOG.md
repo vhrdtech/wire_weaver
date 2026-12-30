@@ -101,6 +101,11 @@
 
 ### Fixes
 
+- A mount view of a slot found through a trait client works: it failed on the slot's absolute path (CLT-84).
+- After a failed commit and a reload of the module, the next commit names the staged values that were lost (SRV-129).
+- A commit in a view inside another view names the values lost with a reload of the outer module (SRV-129).
+- An observed level shared by two views of a mount slot goes on when the first view is dropped (SRV-129).
+- A mount view forgets keys and `const` values as soon as its slot announces a reload of the same API (SRV-129).
 - Global trait paths stay those of the API in use when another one was learned and refused (SRV-129).
 - A mount view made through another mount view works, and goes on when the outer module is replaced (SRV-129).
 - Observing a mount slot's `presence` ends when the API around it loses the slot (SRV-129).

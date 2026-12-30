@@ -69,6 +69,8 @@ impl BlockingEventOut for Link {
 struct Server {
     app: Frozen,
     link: Link,
+    /// Bytes an answer may have.
+    reply_len: usize,
 }
 
 impl Server {
@@ -77,6 +79,7 @@ impl Server {
         Server {
             app,
             link: Link::default(),
+            reply_len: 256,
         }
     }
 
@@ -96,7 +99,12 @@ impl Server {
         let mut scratch = [0; 256];
         let reply = self
             .app
-            .process_request(&origin, bytes, &mut scratch, &mut self.link)
+            .process_request(
+                &origin,
+                bytes,
+                &mut scratch[..self.reply_len],
+                &mut self.link,
+            )
             .map_err(|error| format!("{error:?}"))?;
         match Event::from_ww_bytes(reply).expect("an event").result {
             Ok(EventKind::Value { data }) => Ok(data.as_slice().to_vec()),
@@ -427,6 +435,50 @@ fn what_cannot_be_observed_is_refused() {
     let below = server.ask(1, &[0], RequestKind::Observe { cfg });
     assert_eq!(below, Err("BadPath".to_owned()));
     assert_eq!(server.poll(1), [Sent::Value(0, 5)], "still observed");
+}
+
+/// When the answer to a request doesn't fit, nothing of it is done: what was observed before stays.
+#[test]
+fn an_answer_too_long_changes_nothing() {
+    static A: Cell<u16> = Cell::new(1);
+    static B: Cell<u16> = Cell::new(2);
+    let mut app = registry("tank");
+    app.property("a", &A);
+    for name in ["b", "c", "d", "e", "f", "g", "h"] {
+        app.property(name, &B);
+    }
+    let mut server = Server::new(app.freeze());
+    server.observe(1, &[(0, on_change(1))], None);
+    assert_eq!(server.poll(1), [Sent::Value(0, 1)]);
+
+    let entries = Vec::from_iter((1..8).map(|id| ObserveEntry {
+        index: ResourceIndex::new(UNib32(id)),
+        mode: on_change(1_000),
+    }));
+    let request = ObserveRequest {
+        entries: RefVec::Slice { slice: &entries },
+        patch: false,
+        budget: Some(Fixed::new(UNib32(64))),
+    };
+    let ask = |server: &mut Server| {
+        let cfg = RefBox::new(&request);
+        server.ask(1, &[], RequestKind::Observe { cfg })
+    };
+    server.reply_len = 16;
+    assert_eq!(ask(&mut server), Err("ResponseSerFailed".to_owned()));
+    assert_eq!(server.poll(10), [], "nothing new is observed");
+    A.set(3);
+    assert_eq!(server.poll(20), [Sent::Value(0, 3)], "still observed");
+
+    server.reply_len = 256;
+    ask(&mut server).expect("it fits");
+    let ids = Vec::from_iter(server.poll(30).into_iter().map(|sent| match sent {
+        Sent::Value(id, 2) => id,
+        other => panic!("another value: {other:?}"),
+    }));
+    assert_eq!(ids[0], 1, "the others are observed now");
+    A.set(4);
+    assert!(!server.poll(40).contains(&Sent::Value(0, 4)), "no longer");
 }
 
 /// Two properties that change all the time share the budget evenly, and both end with their last value.

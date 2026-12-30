@@ -6,6 +6,7 @@ use crate::convert::{prefix_err, to_py, to_value, type_name};
 use crate::ended::{self, Open, RecvError};
 use crate::hold::Hold;
 use crate::locked::Locked;
+use crate::mount;
 use crate::observe::Observer;
 use crate::positioned::PositionedStream;
 use crate::{Conn, RemoteError, WireWeaverError, client_err, err_msg, stream_err};
@@ -67,12 +68,14 @@ pub(crate) fn wrap(
 }
 
 pub(crate) fn conn<'a>(res: &DynResource, conn: &'a Option<Arc<Conn>>) -> PyResult<&'a Arc<Conn>> {
-    conn.as_ref().ok_or_else(|| {
+    let conn = conn.as_ref().ok_or_else(|| {
         WireWeaverError::new_err(format!(
             "'{}' belongs to an API loaded offline, connect to a device to use it",
             res.path()
         ))
-    })
+    })?;
+    conn.mounts.check(res)?;
+    Ok(conn)
 }
 
 pub(crate) fn timeout(t: Option<f64>) -> Option<Duration> {
@@ -209,6 +212,10 @@ pub(crate) fn repr_with_docs(kind: &str, res: &DynResource) -> String {
 
 /// API root or a trait, its resources are attributes: `dev.led_on()`, `dev.channel[0].gain.read()`.
 /// Use `node["name"]` for a resource whose name clashes with a Python attribute.
+///
+/// A mount slot has its `presence`, and the mounted API's resources once something is mounted (CLT-84):
+/// `dev.hub.lamp.toggle()`, or `dev.hub.api.lamp` for a name the slot has too. Each look into the slot follows a module
+/// that was loaded again; an empty slot raises `SlotEmpty`.
 #[pyclass(module = "wire_weaver", frozen)]
 pub struct Node {
     pub(crate) res: DynResource,
@@ -217,6 +224,9 @@ pub struct Node {
 
 impl Node {
     pub(crate) fn child(&self, py: Python<'_>, name: &str) -> PyResult<Py<PyAny>> {
+        if let Some(mounted) = mount::child(py, self, name)? {
+            return Ok(mounted);
+        }
         let child = self
             .res
             .child(name)
@@ -232,8 +242,8 @@ impl Node {
             .collect()
     }
 
-    /// Resource tree, one resource per line with its signature and first doc line.
-    pub(crate) fn tree(&self) -> String {
+    /// Resource tree, one resource per line with its signature and first doc line, and what is mounted in its slots.
+    pub(crate) fn tree(&self, py: Python<'_>) -> String {
         let mut out = String::new();
         let level = match self.res.kind() {
             Ok(DynResourceKind::Level(level)) => level,
@@ -251,11 +261,13 @@ impl Node {
             };
             out.push_str("\n  ");
             out.push_str(&signature(&child));
+            out.push_str(&mount::note(py, &child, self.conn.as_ref()));
             if let Some(first) = item.docs.first() {
                 out.push_str("  # ");
                 out.push_str(first.trim());
             }
         }
+        out.push_str(&mount::tree(py, self));
         out
     }
 }
@@ -267,16 +279,23 @@ impl Node {
     }
 
     fn __getitem__(&self, py: Python<'_>, name: &str) -> PyResult<Py<PyAny>> {
-        self.child(py, name)
-            .map_err(|e| PyKeyError::new_err(e.value(py).to_string()))
+        self.child(py, name).map_err(|e| {
+            if e.is_instance_of::<PyAttributeError>(py) {
+                PyKeyError::new_err(e.value(py).to_string())
+            } else {
+                e
+            }
+        })
     }
 
-    fn __dir__(&self) -> Vec<String> {
-        self.names()
+    fn __dir__(&self, py: Python<'_>) -> Vec<String> {
+        let mut names = self.names();
+        names.extend(mount::names(py, self));
+        names
     }
 
-    fn __repr__(&self) -> String {
-        self.tree()
+    fn __repr__(&self, py: Python<'_>) -> String {
+        self.tree(py)
     }
 
     /// Doc comment of this trait.
@@ -295,7 +314,7 @@ impl Node {
     /// as `.pyi` stubs: a `dict` of `trait`, `doc`, `path`, `items` and `types`, only of what `json.dumps` takes.
     /// Works on `load_api()`'s result without a device.
     fn describe<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
-        crate::describe::describe(py, &self.res)
+        crate::describe::describe(py, &self.res, self.conn.as_ref())
     }
 
     /// This level's `+observe` properties: name -> type name, e.g. `{"speed": "u16"}`.

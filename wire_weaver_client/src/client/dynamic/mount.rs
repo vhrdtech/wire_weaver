@@ -3,8 +3,7 @@
 
 use super::{DynResource, Node, parse_path};
 use crate::client::dynamic::PathStep;
-use crate::{Commander, Error, MountView};
-use ww_client_server::PathKind;
+use crate::{Commander, Error, MountSlot, MountView};
 
 /// A resource [DynResource::walk_mounted] found, and the view of the slot it is in.
 #[derive(Clone)]
@@ -54,7 +53,7 @@ impl DynResource {
                 }
                 PathStep::Name(name) => match res.enters(name) {
                     Ok(enter) => {
-                        let view = step_cmd.mount_slot(res.slot_path()?)?.view().await?;
+                        let view = res.mount_slot(&step_cmd)?.view().await?;
                         let root = res.mounted_root(&view)?;
                         walked.view = Some(view);
                         match enter {
@@ -94,7 +93,7 @@ impl DynResource {
                 }
                 PathStep::Name(name) => match res.enters(name) {
                     Ok(enter) => {
-                        let view = step_cmd.mount_slot(res.slot_path()?)?.view_blocking()?;
+                        let view = res.mount_slot(&step_cmd)?.view_blocking()?;
                         let root = res.mounted_root(&view)?;
                         walked.view = Some(view);
                         match enter {
@@ -135,14 +134,18 @@ impl DynResource {
         }
     }
 
-    /// Path of this slot's level in its API.
-    fn slot_path(&self) -> Result<PathKind<'_>, Error> {
-        self.path_kind()
+    /// This slot, a `mount!` or an element of `mounts!`, on `cmd`: what a view of the API mounted there is made of. An
+    /// error for any other resource.
+    pub fn mount_slot<'c>(&self, cmd: &'c Commander) -> Result<MountSlot<'c>, Error> {
+        match &self.node {
+            Node::Mount(_) => cmd.mount_slot(self.path_kind()?),
+            _ => Err(self.not_a("mount slot")),
+        }
     }
 
     /// The root of the API mounted at this slot, from `view`'s introspection data: an error while the slot is
     /// empty, or when the backend has no introspection data.
-    fn mounted_root(&self, view: &MountView) -> Result<DynResource, Error> {
+    pub fn mounted_root(&self, view: &MountView) -> Result<DynResource, Error> {
         let Some(bundle) = view.commander().device_introspect() else {
             let why = if view.has_learned() {
                 "its backend has no introspection data"

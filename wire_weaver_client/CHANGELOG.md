@@ -90,6 +90,8 @@
 
 ### Fixes
 
+- Introspection downloads that overlap each get a whole answer; the later one could fail or find none (CLT-84).
+- A `MountView` keeps the newest API after quick reloads: `learn()` and its follower take turns (CLT-84).
 - A host on CAN loses no message whose count came round after frames to other nodes (TR-57).
 - After a crash of the hub a client no longer waits up to 15 s for it before it starts a new one (CLT-40).
 - A bus budget counts a schedule's publications without a rate, and once with one (CBUS-23).
@@ -157,6 +159,7 @@
 
 ### Features
 
+- `DynResource::mount_slot` and `mounted_root` are public, for a program that keeps its `MountView`; `MountPresenceOwned` is re-exported (TOOL-49).
 - `PreparedHold::take` gives a `Hold`: fed by the client on request, kept over a reconnect, lost when dropped (SRV-118).
 - Recorded, traced and logged messages show a hold's token as zeros; raw frames still hold it (SRV-118).
 - `PreparedHold::without_claim` takes a hold without the claim of a level with `#[claim]` (SRV-118).

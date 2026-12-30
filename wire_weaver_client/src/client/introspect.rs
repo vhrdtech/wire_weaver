@@ -1,4 +1,5 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
+use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
 
 use crate::Promise;
@@ -10,9 +11,10 @@ use crate::learned;
 use crate::local_registry;
 use anyhow::{Context, Result, bail};
 use im_promise::{Spec, Unit};
+use tokio::sync::Semaphore;
 use tracing::{debug, warn};
 use wire_weaver::shrink_wrap::{DeserializeShrinkWrapOwned, SerializeShrinkWrapOwned};
-use ww_client_server::PathKindOwned;
+use ww_client_server::{PathKindOwned, ResourceIndex};
 use ww_self::ApiBundleOwned;
 use ww_self::inline::{FromCache, Inlined, NotInlined};
 use ww_self::signature::SIGNATURE_LEN;
@@ -21,6 +23,25 @@ use ww_version::{ApiHashPairOwned, FullVersionOwned};
 
 /// The name of an introspection download's promise.
 const INTROSPECT: &str = "introspect";
+
+/// The turns of a connection's introspection downloads, by the path of the API's root. A device sends the answer as
+/// stream data at that path without the request's seq, so two downloads at once would each get both answers mixed.
+#[derive(Clone, Default)]
+pub(crate) struct Downloads(Arc<Mutex<HashMap<Vec<ResourceIndex>, Weak<Semaphore>>>>);
+
+impl Downloads {
+    /// One permit for the root at `path`, shared for as long as a download holds or awaits it.
+    pub(crate) fn turn(&self, path: &[ResourceIndex]) -> Arc<Semaphore> {
+        let mut turns = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(turn) = turns.get(path).and_then(Weak::upgrade) {
+            return turn;
+        }
+        turns.retain(|_, turn| turn.strong_count() > 0);
+        let turn = Arc::new(Semaphore::new(1));
+        turns.insert(path.to_vec(), Arc::downgrade(&turn));
+        turn
+    }
+}
 
 #[derive(Clone)]
 pub struct Introspect {
@@ -178,6 +199,8 @@ impl Introspect {
         self,
         received: impl FnMut(usize),
     ) -> Result<Option<(ApiBundleOwned, usize)>> {
+        let turns = self.transport_cmd_tx.download_turn();
+        let turn = turns.acquire().await?;
         let rx = self.transport_cmd_tx.send_introspect(None).await?;
         let path = self.transport_cmd_tx.root.to_vec();
         let mut stream = Stream {
@@ -191,11 +214,14 @@ impl Introspect {
         let ww_self_bytes = stream
             .recv_all_bytes_counted(self.timeout, received)
             .await?;
+        drop(turn);
         let (hash, resolver) = (self.hash, self.resolver);
         off_runtime(move || decode_and_cache(&ww_self_bytes, &hash, resolver)).await
     }
 
     fn download_as_sent_blocking(self) -> Result<Option<(ApiBundleOwned, usize)>> {
+        let turns = self.transport_cmd_tx.download_turn();
+        let turn = futures_lite::future::block_on(turns.acquire())?;
         let rx = self.transport_cmd_tx.send_introspect_blocking(None)?;
         let path = self.transport_cmd_tx.root.to_vec();
         let mut stream = Stream {
@@ -207,6 +233,7 @@ impl Introspect {
             _phantom: Default::default(),
         };
         let ww_self_bytes = stream.recv_all_bytes_timeout_blocking(self.timeout)?;
+        drop(turn);
         decode_and_cache(&ww_self_bytes, &self.hash, self.resolver)
     }
 

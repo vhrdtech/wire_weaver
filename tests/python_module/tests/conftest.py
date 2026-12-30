@@ -3,7 +3,7 @@
 import pytest
 import wire_weaver as ww
 
-from server import bench_exe, bench_server, server, server_exe  # noqa: F401 (fixtures)
+from server import bench_exe, bench_server, server, server_exe, tv_exe, tv_server  # noqa: F401 (fixtures)
 
 
 @pytest.fixture
@@ -21,4 +21,11 @@ def scope(connect):
 @pytest.fixture
 def bench(bench_server):
     with ww.connect(local_socket=bench_server.socket, timeout=20.0) as dev:
+        yield dev
+
+
+@pytest.fixture
+def tv(tv_server):
+    """The TV with a `hub` slot, empty until `tv_server.tell("load ..")`."""
+    with ww.connect(local_socket=tv_server.socket, timeout=20.0) as dev:
         yield dev

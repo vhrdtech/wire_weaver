@@ -20,8 +20,10 @@ std = []
 
 [dependencies]
 mount_backend_api.workspace = true
+# the template the model tests and `mount_pytest_device` build their model from (SRV-92)
+mount_model_api.workspace = true
 mounts_api.workspace = true
-tests_common.workspace = true
+tests_common = { workspace = true, features = ["local_socket"] }
 tokio = { workspace = true, features = ["sync", "rt-multi-thread", "rt", "macros"] }
 tracing-subscriber.workspace = true
 wire_weaver.workspace = true
@@ -32,10 +34,6 @@ ww_keyed = { workspace = true, features = ["std"] }
 ww_self = { workspace = true, features = ["std"] }
 ww_si = { workspace = true, features = ["std"] }
 ww_stream.workspace = true
-
-[dev-dependencies]
-# the template the model tests build their model from (SRV-92)
-mount_model_api.workspace = true
 
 [lints]
 workspace = true

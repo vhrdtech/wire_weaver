@@ -14,8 +14,9 @@ use crate::event_loop::commander::WeakCommander;
 use crate::rt::StdInstant as Instant;
 use crate::{ClientLine, Commander, DynConfig, Error, PreparedRead, WwClient};
 use std::collections::BTreeMap;
+use std::sync::Arc;
 use std::time::Duration;
-use tokio::sync::watch;
+use tokio::sync::{AcquireError, Semaphore, watch};
 use tracing::{debug, warn};
 use wire_weaver::prelude::UNib32;
 use wire_weaver::shrink_wrap::option_any_vec::OptionAnyVec;
@@ -25,6 +26,7 @@ use wire_weaver::shrink_wrap::{
 use wire_weaver::ww_api::mount::MountPresenceOwned;
 use ww_client_server::{PathKind, PathKindOwned, ResourceIndex};
 use ww_self::mount::{API, PRESENCE};
+use ww_version::ApiHashOwned;
 
 /// A mount slot of the connected device: generated `<slot>()` and `<slots>_by(&name)` accessors hand one out.
 pub struct MountSlot<'c> {
@@ -83,13 +85,19 @@ pub struct MountView {
     slot: Vec<ResourceIndex>,
     /// The slot's presence as the view last handled it: `Up` once its API is learned.
     status: watch::Receiver<MountPresenceOwned>,
+    learning: Learning,
 }
+
+/// The turn of who learns for a view, one at a time: its follower and callers of [MountView::learn]. Each reads the
+/// presence in its turn, so an older one never puts back the facts of an API that is gone.
+type Learning = Arc<Semaphore>;
 
 /// The parts of a view before it follows its slot.
 struct Parts {
     link: Commander,
     view: Commander,
     slot: Vec<ResourceIndex>,
+    learning: Learning,
 }
 
 impl MountSlot<'_> {
@@ -137,6 +145,7 @@ impl MountSlot<'_> {
             link: self.cmd.clone(),
             view,
             slot,
+            learning: Arc::new(Semaphore::new(1)),
         })
     }
 }
@@ -187,6 +196,7 @@ impl Parts {
 
     /// Reads the slot's `presence` and learns the API mounted there, see [learn_mounted].
     async fn learn(&self) -> Result<MountPresenceOwned, Error> {
+        let _turn = self.learning.acquire().await.map_err(never_closed)?;
         let presence = self.presence_read().read().await?;
         if let Some(info) = self.mounted_info(&presence) {
             learn_mounted(&self.view, info).await?;
@@ -195,6 +205,8 @@ impl Parts {
     }
 
     fn learn_blocking(&self) -> Result<MountPresenceOwned, Error> {
+        let _turn =
+            futures_lite::future::block_on(self.learning.acquire()).map_err(never_closed)?;
         let presence = self.presence_read().blocking_read()?;
         if let Some(info) = self.mounted_info(&presence) {
             futures_lite::future::block_on(learn_mounted(&self.view, info))?;
@@ -229,6 +241,7 @@ impl Parts {
             link: self.link.downgrade(),
             view: self.view.downgrade(),
             slot: self.slot.clone(),
+            learning: self.learning.clone(),
         };
         crate::rt::spawn(follower.run(observer, tx));
         Ok(MountView {
@@ -236,6 +249,7 @@ impl Parts {
             view: self.view,
             slot: self.slot,
             status,
+            learning: self.learning,
         })
     }
 }
@@ -245,6 +259,20 @@ struct Follower {
     link: WeakCommander,
     view: WeakCommander,
     slot: Vec<ResourceIndex>,
+    learning: Learning,
+}
+
+/// The hash of the API mounted in a slot with this presence.
+fn mounted_hash(presence: &MountPresenceOwned) -> Option<&ApiHashOwned> {
+    match presence {
+        MountPresenceOwned::Up { hash, .. } => Some(&hash.no_docs),
+        _ => None,
+    }
+}
+
+/// The view's [Learning] is never closed; its error is passed on all the same.
+fn never_closed(e: AcquireError) -> Error {
+    Error::Other(format!("a mount view's turn to learn: {e}"))
 }
 
 impl Follower {
@@ -273,25 +301,23 @@ impl Follower {
             let Some(parts) = self.parts() else {
                 return;
             };
-            let presence = match fresh {
-                Some(presence) => presence,
-                None => match parts.presence_read().read().await {
+            let presence = match &fresh {
+                Some(MountPresenceOwned::Up { .. }) | None => match parts.learn().await {
                     Ok(presence) => presence,
                     Err(e) => {
-                        warn!("mount slot {:?}: presence not read: {e}", self.slot);
+                        warn!(
+                            "mount slot {:?}: the mounted API is not usable: {e}",
+                            self.slot
+                        );
                         continue;
                     }
                 },
+                Some(gone) => gone.clone(),
             };
+            // what the update told of went already: the streams at the module there now are to be opened again
+            gap |= fresh.is_some_and(|fresh| mounted_hash(&fresh) != mounted_hash(&presence));
             let was_up = !gap && matches!(*tx.borrow(), MountPresenceOwned::Up { .. });
-            if let Some(info) = parts.mounted_info(&presence) {
-                if let Err(e) = learn_mounted(&parts.view, info).await {
-                    warn!(
-                        "mount slot {:?}: the mounted API is not usable: {e}",
-                        self.slot
-                    );
-                    continue;
-                }
+            if matches!(presence, MountPresenceOwned::Up { .. }) {
                 if !was_up {
                     match parts.view.resume_streams().await {
                         Ok(n) if n > 0 => debug!("mount slot {:?}: {n} resumed", self.slot),
@@ -310,6 +336,7 @@ impl Follower {
             link: self.link.upgrade()?,
             view: self.view.upgrade()?,
             slot: self.slot.clone(),
+            learning: self.learning.clone(),
         })
     }
 }
@@ -374,6 +401,7 @@ impl MountView {
             link: self.link.clone(),
             view: self.view.clone(),
             slot: self.slot.clone(),
+            learning: self.learning.clone(),
         }
     }
 }

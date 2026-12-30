@@ -83,6 +83,7 @@ fn listen(p: &mut Pair, now: Instant, queue: (EventSender, EventReceiver)) -> Ev
         stream_event_tx: queue.0,
         registered_tx,
         sink: None,
+        mount: Default::default(),
     };
     p.cmd(now, listen);
     queue.1

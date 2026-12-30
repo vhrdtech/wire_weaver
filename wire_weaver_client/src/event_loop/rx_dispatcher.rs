@@ -1,4 +1,4 @@
-use crate::client::mount_tags::Refusal;
+use crate::client::mount_tags::{MountBinding, Refusal};
 use crate::client::observe::{LevelRoute, ObserveRouteHook};
 use crate::client::positioned::Shared;
 use crate::client::prepared_stream_open::decode_opened;
@@ -20,6 +20,7 @@ use wire_weaver::prelude::UVlq32Backfill;
 use wire_weaver::shrink_wrap::{DeserializeShrinkWrap, SerializeShrinkWrapOwned};
 use ww_client_core::{Answer, LATE_ANSWER, Maps, Queued, Requests, Time};
 use ww_client_server::ResourceIndex;
+use ww_client_server::mount::ApiTag;
 use ww_client_server::stream::StreamCodec;
 use ww_client_server::{ErrorKind, EventKind, PathKindOwned, RequestKindOwned};
 
@@ -30,13 +31,12 @@ pub(crate) type ResponseReceiver = oneshot::Receiver<Result<Vec<u8>, Error>>;
 #[derive(Debug)]
 pub struct ResponseSender {
     done: oneshot::Sender<Result<Vec<u8>, Error>>,
-    /// What few requests need: apart, to keep [Command] small.
-    more: Option<Box<More>>,
+    /// What few requests have, in one box: every `Command` in the queue has room for a sender
+    rare: Option<Box<Rare>>,
 }
 
-/// What a [ResponseSender] has for a timed request or one into a mount slot.
 #[derive(Debug, Default)]
-struct More {
+struct Rare {
     /// Told when the device keeps a timed request until its time (API-66), dropped with the answer otherwise.
     queued: Option<oneshot::Sender<()>>,
     /// The request went into a mount slot (SRV-129): reads the slot's refusal.
@@ -48,14 +48,19 @@ impl ResponseSender {
     pub(crate) fn with_queued() -> (Self, ResponseReceiver, oneshot::Receiver<()>) {
         let (done, done_rx) = oneshot::channel();
         let (queued, queued_rx) = oneshot::channel();
-        let mut sender = ResponseSender::from(done);
-        sender.more.get_or_insert_default().queued = Some(queued);
+        let sender = ResponseSender {
+            done,
+            rare: Some(Box::new(Rare {
+                queued: Some(queued),
+                refusal: None,
+            })),
+        };
         (sender, done_rx, queued_rx)
     }
 
     /// The answer passes `refusal` first, also when nobody waits for it anymore.
     pub(crate) fn watched_by(mut self, refusal: Refusal) -> Self {
-        self.more.get_or_insert_default().refusal = Some(refusal);
+        self.rare.get_or_insert_default().refusal = Some(refusal);
         self
     }
 
@@ -63,7 +68,7 @@ impl ResponseSender {
         mut self,
         answer: Result<Vec<u8>, Error>,
     ) -> Result<(), Result<Vec<u8>, Error>> {
-        let refusal = self.more.as_mut().and_then(|more| more.refusal.take());
+        let refusal = self.rare.as_mut().and_then(|rare| rare.refusal.take());
         self.done.send(match refusal {
             Some(refusal) => refusal.read(answer),
             None => answer,
@@ -76,7 +81,7 @@ impl ResponseSender {
     }
 
     fn queued(&mut self) {
-        if let Some(queued) = self.more.as_mut().and_then(|more| more.queued.take()) {
+        if let Some(queued) = self.rare.as_mut().and_then(|rare| rare.queued.take()) {
             // nobody asked whether the request waits
             _ = queued.send(());
         }
@@ -85,7 +90,7 @@ impl ResponseSender {
 
 impl From<oneshot::Sender<Result<Vec<u8>, Error>>> for ResponseSender {
     fn from(done: oneshot::Sender<Result<Vec<u8>, Error>>) -> Self {
-        ResponseSender { done, more: None }
+        ResponseSender { done, rare: None }
     }
 }
 
@@ -126,10 +131,18 @@ pub(crate) enum DispatcherCommand {
         stream_event_tx: StreamUpdateSender,
         registered_tx: oneshot::Sender<()>,
         sink: Option<Arc<SinkLink>>,
+        mount: MountBinding,
     },
     ObserveRoute {
         hook: Box<ObserveRouteHook>,
     },
+}
+
+/// Who gets the events of a stream.
+struct Listener {
+    events: StreamUpdateSender,
+    /// What the stream's requests are built for, shared with its handle: a resume moves both (SRV-129)
+    mount: MountBinding,
 }
 
 /// Who waits for the answer to a request.
@@ -190,7 +203,7 @@ pub(crate) struct RxDispatcher {
     last_stream_poll: Option<Instant>,
     /// Disconnecting with `keep_streams`: counted and reliable streams wait for a resume on the next connection
     pub(crate) keep_streams: bool,
-    stream_handlers: HashMap<Vec<ResourceIndex>, Vec<StreamUpdateSender>>,
+    stream_handlers: HashMap<Vec<ResourceIndex>, Vec<Listener>>,
     /// Sinks registered on this connection, told when it goes and whether they are kept
     sinks: Vec<Weak<SinkLink>>,
     /// Observed trait levels, by path (CLT-28)
@@ -256,6 +269,7 @@ impl RxDispatcher {
                 stream_event_tx,
                 registered_tx,
                 sink,
+                mount,
             } => {
                 if let Some(sink) = sink {
                     self.sinks.retain(|s| s.strong_count() > 0);
@@ -265,7 +279,10 @@ impl RxDispatcher {
                     // a listener also gets the connection state as its first event
                     _ = stream_event_tx.send(self.is_connected_as_stream_event());
                     let listeners = self.stream_handlers.entry(path).or_default();
-                    listeners.push(stream_event_tx);
+                    listeners.push(Listener {
+                        events: stream_event_tx,
+                        mount,
+                    });
                 }
                 _ = registered_tx.send(());
             }
@@ -343,17 +360,30 @@ impl RxDispatcher {
 
     /// Paths of the streams with a listener or open as counted / reliable ones, sorted (CLT-44 link residual).
     pub fn open_stream_paths(&self) -> Vec<Vec<u32>> {
-        let mut paths: Vec<Vec<u32>> = self
-            .stream_handlers
-            .iter()
-            .filter(|(_, l)| !l.is_empty())
-            .map(|(p, _)| p)
-            .chain(self.positioned.keys())
-            .map(|p| p.iter().map(|n| n.get().0).collect())
-            .collect();
-        paths.sort();
+        let mut paths: Vec<Vec<u32>> = self.open_streams().into_iter().map(|(p, _)| p).collect();
         paths.dedup();
         paths
+    }
+
+    /// The streams of [Self::open_stream_paths], each with the tags of the mount slots its requests carry now, the
+    /// outermost first (SRV-129). Sorted by path; a path is there once per API it was opened for: a handle of a
+    /// module that is gone may still be around.
+    pub fn open_streams(&self) -> Vec<(Vec<u32>, Vec<ApiTag>)> {
+        let plain = self
+            .stream_handlers
+            .iter()
+            .flat_map(|(path, listeners)| listeners.iter().map(move |l| (path, &l.mount)));
+        let positioned = self.positioned.iter().map(|(path, s)| (path, &s.mount));
+        let mut streams: Vec<(Vec<u32>, Vec<ApiTag>)> = vec![];
+        for (path, mount) in plain.chain(positioned) {
+            let path = path.iter().map(|n| n.get().0).collect();
+            let stream = (path, mount.tags().as_slice().to_vec());
+            if !streams.contains(&stream) {
+                streams.push(stream);
+            }
+        }
+        streams.sort_by(|a, b| a.0.cmp(&b.0));
+        streams
     }
 
     /// The `Observe` request each observed level last sent (CLT-44 link residual).
@@ -680,7 +710,7 @@ impl RxDispatcher {
                         return;
                     }
                     if let Some(listeners) = self.stream_handlers.get_mut(&path) {
-                        listeners.retain(|tx| match tx.send(ev.clone()) {
+                        listeners.retain(|l| match l.events.send(ev.clone()) {
                             Ok(()) => true,
                             Err(SendError::Gone) => {
                                 debug!("dropped subscriber for stream at {:?}", path);
@@ -970,8 +1000,8 @@ impl RxDispatcher {
         let event = self.is_connected_as_stream_event();
         trace!("notifying all streams: {event:?}");
         for (path, listeners) in &mut self.stream_handlers {
-            listeners.retain(|tx| {
-                let keep = tx.send(event.clone()).is_ok();
+            listeners.retain(|l| {
+                let keep = l.events.send(event.clone()).is_ok();
                 if !keep {
                     debug!("dropped subscriber for stream at {:?}", path);
                 }
@@ -991,5 +1021,95 @@ impl Drop for RxDispatcher {
         for route in self.observe_routes.values() {
             route.on_detached();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::client::mount_tags::tests::{tag, up};
+    use crate::client::mount_tags::{MountFacts, MountTags};
+    use crate::client::positioned::PositionedConfig;
+    use crate::event_loop::event_queue::event_queue;
+    use crate::{AckMode, Commander, DEFAULT_STREAM_QUEUE_BYTES, DEFAULT_WINDOW};
+    use tokio::sync::mpsc;
+    use ww_client_server::resource_path;
+
+    /// A view of slot 0, whose module `byte` is learned.
+    fn view(byte: u8) -> Commander {
+        let (cmd_tx, _) = mpsc::channel(1);
+        let api = resource_path([0, 1]).to_vec();
+        let view = Commander::new(cmd_tx).mount_view(api, MountBinding::default());
+        view.remount(MountFacts::of(&MountTags::default(), &up(byte, Some(0))));
+        view
+    }
+
+    fn binding(view: &Commander) -> MountBinding {
+        view.binding(&view.facts())
+    }
+
+    fn listen(rx: &mut RxDispatcher, path: Vec<ResourceIndex>, mount: MountBinding) {
+        rx.handle_cmd(
+            Instant::now(),
+            DispatcherCommand::OnStreamEvent {
+                path_kind: PathKindOwned::Absolute { path },
+                stream_event_tx: event_queue(DEFAULT_STREAM_QUEUE_BYTES).0,
+                registered_tx: oneshot::channel().0,
+                sink: None,
+                mount,
+            },
+        );
+    }
+
+    /// Plain streams, sinks and counted streams are known with the tags they were opened with; a resume that moves a
+    /// handle to another API moves them too (SRV-129).
+    #[test]
+    fn open_streams_name_the_api_they_are_of() {
+        let mut rx = RxDispatcher::default();
+        let old = binding(&view(1));
+        listen(
+            &mut rx,
+            resource_path([7]).to_vec(),
+            MountBinding::default(),
+        );
+        let plain = resource_path([0, 1, 2]).to_vec();
+        listen(&mut rx, plain.clone(), old.clone());
+        listen(&mut rx, plain, old.clone());
+        let counted = resource_path([0, 1, 3]).to_vec();
+        let config = PositionedConfig {
+            delivery: ww_self::Delivery::Counted,
+            ack_mode: AckMode::OnReceive,
+            window: DEFAULT_WINDOW,
+            queue_bytes: DEFAULT_STREAM_QUEUE_BYTES,
+            max_age_us: None,
+            compression: false,
+        };
+        let shared = Shared::in_mount(counted.clone(), config, old.clone());
+        rx.positioned.insert(counted, shared);
+        let streams = |byte| {
+            [
+                (vec![0, 1, 2], vec![tag(byte)]),
+                (vec![0, 1, 3], vec![tag(byte)]),
+                (vec![7], vec![]),
+            ]
+        };
+        assert_eq!(rx.open_streams(), streams(1));
+
+        old.move_to(&binding(&view(2)));
+        assert_eq!(rx.open_streams(), streams(2));
+    }
+
+    /// A handle of the module before is still around: the path is there with both tags, and once as a path.
+    #[test]
+    fn a_path_open_for_two_apis_is_there_with_both() {
+        let mut rx = RxDispatcher::default();
+        let path = resource_path([0, 1, 2]).to_vec();
+        listen(&mut rx, path.clone(), binding(&view(1)));
+        listen(&mut rx, path, binding(&view(2)));
+        assert_eq!(
+            rx.open_streams(),
+            [(vec![0, 1, 2], vec![tag(1)]), (vec![0, 1, 2], vec![tag(2)]),]
+        );
+        assert_eq!(rx.open_stream_paths(), [vec![0, 1, 2]]);
     }
 }

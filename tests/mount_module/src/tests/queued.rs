@@ -435,14 +435,20 @@ fn a_global_path_goes_into_the_module_of_its_turn() {
 }
 
 /// Calls by a global path, longer each time: with the path into the slot a long one no longer fits the device's
-/// buffer, and its answer says that it didn't run.
+/// buffer, and its answer says that it didn't run. One that fits runs once and is answered, however little room it leaves
+/// for the reply.
 #[test]
-fn a_global_path_too_long_for_the_slot_runs_nothing() {
+fn a_long_call_by_a_global_path_is_answered_or_runs_nothing() {
     let mut device = Device::with_scratch(MSG / 2);
     let (hub, requests) = counted(hub_module().0);
-    device.load(hub);
+    let Loaded::Counted(mut hub) = hub else {
+        panic!("counted");
+    };
+    // longer than what the longest calls leave, and shorter than the scratch buffer
+    hub.value_len = Some(MSG / 4);
+    device.load(Loaded::Counted(hub));
     let (mut ran, mut refused) = (0, 0);
-    for (seq, len) in (MSG / 2 - 40..MSG / 2).enumerate() {
+    for (seq, len) in (0..MSG / 2).enumerate() {
         let seq = seq as u32 + 1;
         let lamp = global(mount_backend_api::HUB_FULL_GID, "Lamp", &[TOGGLE]);
         let args = TailBytesOwned(vec![0; len]);
@@ -455,7 +461,8 @@ fn a_global_path_too_long_for_the_slot_runs_nothing() {
                 assert!(matches!(error.kind, ErrorKindOwned::ResponseSerFailed));
                 refused += 1;
             }
-            _ => ran += 1,
+            Ok(EventKindOwned::Value { .. }) => ran += 1,
+            other => panic!("{len} bytes: {other:?}"),
         }
         assert_eq!(requests.load(Ordering::SeqCst), ran, "{len} bytes");
     }

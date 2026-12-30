@@ -430,6 +430,8 @@ pub enum Loaded {
 pub struct Counted {
     pub module: Loaded,
     pub requests: Arc<AtomicU32>,
+    /// Every request is answered here, with a value this long, in place of the module.
+    pub value_len: Option<usize>,
 }
 
 impl Module for Counted {
@@ -444,6 +446,12 @@ impl Module for Counted {
         reply: &'r mut [u8],
     ) -> Result<&'r [u8], ModuleError> {
         self.requests.fetch_add(1, Ordering::SeqCst);
+        if let Some(len) = self.value_len {
+            let seq =
+                ww_client_server::Request::peek_seq(request).map_err(|_| ModuleError::Fault)?;
+            return ww_client_server::util::ser_value_event(reply, seq, &vec![0; len])
+                .map_err(|_| ModuleError::ReplyTooLong);
+        }
         self.module.process(request, events, reply)
     }
 

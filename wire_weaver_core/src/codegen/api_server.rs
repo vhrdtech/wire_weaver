@@ -2670,16 +2670,13 @@ fn handle_mount(
     let es_multi = item_err_seq("mount", "IN_MULTI");
     let es_reply = item_err_seq("mount", "REPLY");
     let es_changed = item_err_seq("mount", "CHANGED");
-    let reply_whole = if cx.no_alloc {
-        quote! { ww_client_server::dispatch::whole_event(wr, d, event, #es_reply) }
-    } else {
-        let send = cx.send_whole(quote! { event }, &es_reply);
-        quote! {
-            if ww_client_server::dispatch::write_whole(wr, event) {
-                return WrAction::Whole;
-            }
-            #send
+    // a request rewritten into the slot takes its room from the scratch buffer, so a reply may need an event's
+    let send = cx.send_whole(quote! { event }, &es_reply);
+    let reply_whole = quote! {
+        if ww_client_server::dispatch::write_whole(wr, event) {
+            return WrAction::Whole;
         }
+        #send
     };
     let es_path = fixed_err_seq("LEVEL_BAD_PATH");
     let es_level = fixed_err_seq("LEVEL_NOT_SUPPORTED");

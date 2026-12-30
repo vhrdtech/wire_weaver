@@ -40,6 +40,7 @@ pub(super) fn counted(module: Loaded) -> (Loaded, Arc<AtomicU32>) {
     let module = Counted {
         module,
         requests: requests.clone(),
+        value_len: None,
     };
     (Loaded::Counted(Box::new(module)), requests)
 }

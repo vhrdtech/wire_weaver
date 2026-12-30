@@ -62,7 +62,7 @@
 - `ErrorKind::ClockNotLocked` and `AtQueueFull`: an older client gets their text (API-66).
 - `dispatch::DetailType`; `reply_*` take any detail type, written through one `common_error` (SRV-98).
 - `StreamCursor` converts from and into `wire_weaver::stream::Cursor`; `StreamOpened::of_session` answers a local trait's session (CLT-77).
-- `dispatch::whole_event`, `WrAction::Whole`, `err_seq::mount::REPLY`: a mount slot's reply sent whole as the request's reply (SRV-66).
+- `dispatch::write_whole`, `WrAction::Whole`, `err_seq::mount::REPLY`: a mount slot's reply sent whole as the request's reply (SRV-66).
 - `dispatch::ObserveFailed`, `failure_error`, `err_seq::OBSERVE_WATCH`: an observe request refused by a local trait's error (CLT-58).
 - `RequestContext::principal`, `forwarded::ForwardedPrincipal`: a forwarder passes on whom its hook let a request run for (SRV-95).
 - `Request::peek_is_global`, `dispatch::version_compatible`: tell a global path without decoding the request (SRV-82).

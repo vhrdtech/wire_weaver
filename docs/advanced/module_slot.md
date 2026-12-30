@@ -49,7 +49,7 @@ The parent answers the slot's `presence` from the slot, and hands each [[request
 --8<-- "examples_mcu/usb_stm32h725ig/src/bin/wasm_slot/main.rs:handlers"
 ```
 
-`forward` sends the module's [[event]]s through `cx` and returns the module's reply as `MountAnswer::Replied`, the request's own reply. So a reply as long as the parent's message limit needs no room in `event_scratch`. The answer borrows the slot. A handler that uses the slot after the module's turn, as the wasm slot firmware does to mark the `presence` changed, calls `start_forward`, then returns `answer(forwarding)`.
+`forward` sends the module's [[event]]s through `cx` and returns the module's reply as `MountAnswer::Replied`, the request's own reply. So a reply as long as the parent's message limit needs no room in `event_scratch`. One case does: a [[request]] by a [[global trait path]] is rewritten at the end of `scratch`, and a reply longer than the rest goes out as an [[event]]. So make `event_scratch` as long as the longest reply to such a [[request]], or the client gets `ResponseSerFailed` for a call that ran. The answer borrows the slot. A handler that uses the slot after the module's turn, as the wasm slot firmware does to mark the `presence` changed, calls `start_forward`, then returns `answer(forwarding)`.
 
 A blocking parent calls `forward_blocking` and `poll_blocking` instead. The parent's [[event]] loop gives the slot its turn, and marks the slot's `presence` changed when `take_changed()` says so:
 

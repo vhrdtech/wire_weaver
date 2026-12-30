@@ -234,12 +234,17 @@ pub(super) fn finish(text: &str, own: &Own) -> Result<(String, String)> {
         }
     }
     let mut names: BTreeMap<&str, String> = BTreeMap::new();
+    let is_own_or_std = |name: &str| {
+        own.taken.contains(name)
+            || own.paths.values().any(|own| own == name)
+            || is_wire_name(name)
+            || STD_NAMES.contains(&name)
+    };
+    // what a renamed type must not be called: the types above, and the ones renamed before it
+    let mut in_use: BTreeSet<String> = by_ident.keys().map(|&ident| ident.to_owned()).collect();
     let mut uses: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for (ident, paths) in by_ident {
-        let is_taken = own.taken.contains(ident)
-            || own.paths.values().any(|name| name == ident)
-            || is_wire_name(ident)
-            || STD_NAMES.contains(&ident);
+        let is_taken = is_own_or_std(ident);
         let first_must = paths.iter().find(|p| must.contains(**p)).copied();
         let short =
             first_must.or_else(|| (paths.len() == 1).then(|| paths.first().copied()).flatten());
@@ -258,7 +263,12 @@ pub(super) fn finish(text: &str, own: &Own) -> Result<(String, String)> {
                         "the API has a type named `{ident}` of its own beside `{path}`, which a trait can't name both"
                     );
                 }
-                let renamed = format!("{ident}Type");
+                let mut renamed = format!("{ident}Type");
+                let mut number = 1u32;
+                while is_own_or_std(&renamed) || !in_use.insert(renamed.clone()) {
+                    number += 1;
+                    renamed = format!("{ident}Type{number}");
+                }
                 uses.entry(module.to_owned())
                     .or_default()
                     .push(format!("{ident} as {renamed}"));
@@ -364,6 +374,21 @@ mod tests {
             docs(&["plain".into(), "a\tb".into()]),
             "/// plain\n#[doc = \" a\\tb\"]\n"
         );
+    }
+
+    #[test]
+    fn index_types_of_one_name_are_numbered() {
+        let own = Own {
+            paths: [("crate::Slot".to_owned(), "Slot".to_owned())].into(),
+            taken: ["SlotType2".to_owned()].into(),
+        };
+        let text = [segment("a::Slot"), segment("b::Slot"), segment("c::Slot")].join(" ");
+        let (uses, text) = finish(&text, &own).unwrap();
+        assert_eq!(
+            uses,
+            "use a::{Slot as SlotType};\nuse b::{Slot as SlotType3};\nuse c::{Slot as SlotType4};\n"
+        );
+        assert_eq!(text, "SlotType SlotType3 SlotType4");
     }
 
     #[test]

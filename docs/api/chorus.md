@@ -441,7 +441,7 @@ or one node serves `Allocator` (id 57). A node serves them itself, without gener
 `ww_chorus::discovery::NodeDiscovery`, which the server takes with `with_discovery`.
 
 ```rust
---8<-- "ww_chorus_api/src/lib.rs:roles"
+--8<-- "ww_chorus_api/src/roles.rs:roles"
 ```
 
 A `Heartbeat` message is a node's sign of life, sent to All about once a second. Its bytes are in the table above.

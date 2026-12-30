@@ -323,7 +323,7 @@ address garble each other's split messages, whose CRC then fails, and both ask a
 A node with a node id sends a heartbeat to All once a period, which is usually a second. It is one classic frame of 8 bytes and holds:
 
 ```rust
---8<-- "ww_chorus_api/src/lib.rs:heartbeat"
+--8<-- "ww_chorus_api/src/heartbeat.rs:heartbeat"
 ```
 
 The host marks a node offline when it has heard no heartbeat from it for 3.5 periods, so after 3 missed heartbeats.
@@ -357,7 +357,7 @@ It never gives a node id on which it hears another board, nor its own.
 A node keeps its node id together with who gave it:
 
 ```rust
---8<-- "ww_chorus_api/src/lib.rs:id_origin"
+--8<-- "ww_chorus_api/src/node.rs:id_origin"
 ```
 
 An id that a person set is fixed: the node never leaves it by itself, because a person or a program counts on finding
@@ -438,7 +438,7 @@ nothing changes. The host takes the bus through these steps:
 4. **Keep.** Once every node answered at the new bit rates, the host sends `Keep`, and each node stores them.
 
 ```rust
---8<-- "ww_chorus_api/src/lib.rs:switch_step"
+--8<-- "ww_chorus_api/src/roles.rs:switch_step"
 ```
 
 The host repeats each step every 100 ms until every node answered. It counts on the nodes that its roster has online,

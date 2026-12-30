@@ -77,7 +77,7 @@ pub(crate) enum Watch {
 pub(crate) struct Observed {
     /// A bit for each client.
     clients: u8,
-    /// Nothing sent since the last request.
+    /// The value goes out whether it changed or not: after a request, and when an update got lost.
     is_new: bool,
     /// The revision of the value sent last.
     revision: u16,
@@ -632,6 +632,16 @@ impl Watches {
                 self.pass(entries, turn);
             }
             _ => self.pass(entries, turn),
+        }
+    }
+
+    /// An update that counted as sent got lost, whichever it was: each observed property is due again.
+    pub fn send_again(&mut self, entries: &Table) {
+        for slot in entries {
+            if let Watch::Observed(watch) = slot.watch() {
+                let is_new = true;
+                slot.set_watch(Watch::Observed(Observed { is_new, ..watch }));
+            }
         }
     }
 

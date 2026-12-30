@@ -2,18 +2,21 @@
 
 use wire_weaver::Context;
 use wire_weaver::prelude::*;
+use wire_weaver::shrink_wrap::option_any_vec::OptionAnyVec;
+use wire_weaver::shrink_wrap::ref_box::RefBox;
 use wire_weaver::shrink_wrap::series::Series;
 use wire_weaver::shrink_wrap::tail_bytes::TailBytes;
 use ww_client_server::mount::{MountAnswer, MountRequest};
+use ww_client_server::observe::{ObserveEntry, ObserveRequest};
 use ww_client_server::{
     Event, EventKind, PathKind, Priority, Request, RequestKind, ResourceIndex, resource_path,
 };
 use ww_device::mount::{ModuleCounters, ModuleSlot};
 use ww_registry::stream::Stream;
-use ww_registry::{FrozenModule, Instant, Millis, Registry};
+use ww_registry::{Cell, FrozenModule, Instant, Millis, Registry};
 
 use crate::device::registry;
-use crate::streams::Link;
+use crate::streams::{Link, on_change};
 
 /// Where the slot's `api` is on the device.
 const API: [ResourceIndex; 2] = resource_path([3, 1]);
@@ -78,6 +81,21 @@ impl Front {
         self.ask(Some(id), open);
     }
 
+    /// Observe the property `id`, an update every millisecond at most.
+    fn observe(&mut self, id: u32) {
+        let entries = [ObserveEntry {
+            index: ResourceIndex::new(UNib32(id)),
+            mode: on_change(1),
+        }];
+        let request = ObserveRequest {
+            entries: RefVec::Slice { slice: &entries },
+            patch: false,
+            budget: None,
+        };
+        let cfg = RefBox::new(&request);
+        self.ask(None, RequestKind::Observe { cfg });
+    }
+
     /// The slot's turn at `ms`: the messages the link got.
     fn poll(&mut self, ms: u64) -> Vec<Vec<u8>> {
         NOW.set(ms);
@@ -114,4 +132,37 @@ fn full_batches_pass_the_slot() {
     }
     assert_eq!(items, expected);
     assert_eq!(front.slot.counters(), ModuleCounters::default());
+}
+
+/// The values of the property `id` in updates of the registry's root.
+fn values(messages: &[Vec<u8>], id: u32) -> Vec<u16> {
+    let value = |message: &Vec<u8>| {
+        let event = Event::from_ww_bytes(message).expect("an event");
+        let Ok(EventKind::PropertyUpdate { data, .. }) = event.result else {
+            panic!("no update: {message:?}");
+        };
+        let update = OptionAnyVec::new(data.as_slice()).expect("an update");
+        let value = update.iter().read_slot::<u16>(id).expect("a `u16`");
+        value.expect("the property's value")
+    };
+    messages.iter().map(value).collect()
+}
+
+/// The slot took an update that the device's link then refused: the last value arrives all the same.
+#[test]
+fn a_refused_update_is_sent_again() {
+    static LIMIT: Cell<u16> = Cell::new(5);
+    let mut app = registry("tank");
+    app.property("limit", &LIMIT);
+    let mut front = Front::new(app);
+
+    front.observe(0);
+    assert_eq!(values(&front.poll(10), 0), [5]);
+    LIMIT.set(9);
+    front.link.is_full = true;
+    assert!(front.poll(20).is_empty(), "the link is full");
+    assert_eq!(front.slot.counters().unsent, 1);
+    front.link.is_full = false;
+    assert_eq!(values(&front.poll(21), 0), [9]);
+    assert!(front.poll(100).is_empty(), "once");
 }

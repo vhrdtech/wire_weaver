@@ -568,4 +568,9 @@ impl Module for FrozenModule {
         self.api.send_watched((self.clock)(), events);
         Ok(())
     }
+
+    /// Every observed property is sent again. The items of a lost batch are gone: clients see the gap in its position.
+    fn unsent(&mut self) {
+        self.api.watches.send_again(self.api.entries);
+    }
 }

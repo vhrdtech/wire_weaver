@@ -87,6 +87,8 @@ struct Fake {
     seen: Vec<(u32, Vec<u32>)>,
     /// Events the module sends at its next poll.
     later: Vec<Vec<u8>>,
+    /// Times the slot told of an event that got lost.
+    unsent: u32,
 }
 
 impl Fake {
@@ -96,6 +98,7 @@ impl Fake {
             behave,
             seen: vec![],
             later: vec![],
+            unsent: 0,
         }
     }
 }
@@ -194,11 +197,27 @@ impl Module for Fake {
         }
         Ok(())
     }
+
+    fn unsent(&mut self) {
+        self.unsent += 1;
+    }
 }
 
 /// What the parent sends: each message and whether it went as a reply.
 #[derive(Default)]
 struct Collect(Vec<(Vec<u8>, bool)>);
+
+/// A parent whose link is full.
+struct Full;
+
+impl BlockingEventOut for Full {
+    fn send_with_blocking<F>(&mut self, _ser: F) -> Result<(), SendError>
+    where
+        F: FnMut(&mut [u8]) -> Result<usize, ShrinkWrapError>,
+    {
+        Err(SendError::Sink)
+    }
+}
 
 impl BlockingEventOut for Collect {
     fn send_with_blocking<F>(&mut self, mut ser: F) -> Result<(), SendError>
@@ -450,6 +469,32 @@ fn deferred_replies_come_from_poll() {
     slot.poll_blocking(&mut out);
     assert_eq!(seen(&out), [Seen::Value(11, vec![1])]);
     assert_eq!(slot.counters().stray, 1);
+}
+
+/// The module hears of its events that the parent refused, once and at its next turn; a refused answer is the slot's
+/// matter.
+#[test]
+fn a_module_hears_of_lost_events() {
+    let mut slot = loaded(Behave::Defer);
+    let mut out = Collect::default();
+    let item = stream_data(&resource_path([2]));
+    slot.module().unwrap().later = vec![item.clone(), item];
+    slot.poll_blocking(&mut Full);
+    assert_eq!(slot.counters().unsent, 0, "no request gave the slot's path yet");
+    call(&mut slot, &mut out, 1, &[]);
+    slot.poll_blocking(&mut Full);
+    assert_eq!(slot.counters().unsent, 2, "the reply, then the error for it");
+    slot.poll_blocking(&mut out);
+    assert_eq!(slot.module().unwrap().unsent, 0, "not an event");
+
+    let item = stream_data(&resource_path([2]));
+    slot.module().unwrap().later = vec![item.clone(), item];
+    slot.poll_blocking(&mut Full);
+    assert_eq!(slot.counters().unsent, 4);
+    assert_eq!(slot.module().unwrap().unsent, 0, "not before its next turn");
+    slot.poll_blocking(&mut out);
+    slot.poll_blocking(&mut out);
+    assert_eq!(slot.module().unwrap().unsent, 1);
 }
 
 /// Past `IN_FLIGHT_MAX` unanswered requests the slot refuses before the module sees one.

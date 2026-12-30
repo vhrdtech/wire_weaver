@@ -103,6 +103,10 @@ pub trait Module {
         _ = events;
         Ok(())
     }
+
+    /// The parent refused an event of the module that the slot had taken: called once before the next
+    /// [poll](Self::poll). A module that sends the last value of something sends it again. Nothing by default.
+    fn unsent(&mut self) {}
 }
 
 /// Why a [Module] couldn't serve a request.
@@ -402,6 +406,8 @@ pub struct ModuleSlot<M, const MSG: usize, const OUT: usize> {
     out_len: usize,
     out_read: usize,
     changed: bool,
+    /// The parent refused an event, and the module doesn't know yet.
+    has_unsent: bool,
     counters: ModuleCounters,
 }
 
@@ -443,6 +449,7 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
                 out_len: _,
                 out_read: _,
                 changed: _,
+                has_unsent: _,
                 counters: _,
             } = s;
         };
@@ -492,6 +499,7 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
             addr_of_mut!((*at).out_len).write(0);
             addr_of_mut!((*at).out_read).write(0);
             addr_of_mut!((*at).changed).write(false);
+            addr_of_mut!((*at).has_unsent).write(false);
             addr_of_mut!((*at).counters).write(ModuleCounters::default());
             slot.assume_init_mut()
         }
@@ -524,6 +532,7 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
             out_len: 0,
             out_read: 0,
             changed: false,
+            has_unsent: false,
             counters: ModuleCounters {
                 malformed: 0,
                 stray: 0,
@@ -588,6 +597,7 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
         self.out_len = 0;
         self.out_read = 0;
         self.reply = (0, 0);
+        self.has_unsent = false;
         Some(module)
     }
 
@@ -857,6 +867,9 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
         };
         let free = self.out_buf.get_mut(self.out_len..).unwrap_or_default();
         let mut outbox = Outbox::new(free).limited_to(len_max);
+        if core::mem::take(&mut self.has_unsent) {
+            module.unsent();
+        }
         let result = module.poll(&mut outbox);
         let (written, dropped) = (outbox.written, outbox.dropped);
         self.counters.dropped = self.counters.dropped.saturating_add(dropped);
@@ -992,9 +1005,10 @@ impl<M: Module, const MSG: usize, const OUT: usize> ModuleSlot<M, MSG, OUT> {
     }
 
     /// The parent refused a message: a request it ended is answered `ResponseSerFailed`, unless that is what was
-    /// refused.
+    /// refused. The module is told of an event at its next turn.
     fn unsent(&mut self, reply: Option<Answering>) {
         self.counters.unsent = self.counters.unsent.saturating_add(1);
+        self.has_unsent |= reply.is_none();
         if let Some(answering) = reply.filter(|a| a.ends) {
             self.answer_refused(answering.seq, answering.route, Refusal::TooLong);
         }

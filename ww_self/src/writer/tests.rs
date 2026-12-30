@@ -82,6 +82,12 @@ fn types() -> [TypeLocation<'static>; 2] {
                         ty: Type::NumericAny(NumericAnyType::Base(NumericBaseType::I64)),
                     },
                 },
+                GenericParam {
+                    ident: "EXP",
+                    kind: GenericParamKind::Const {
+                        ty: Type::NumericAny(NumericAnyType::Base(NumericBaseType::I8)),
+                    },
+                },
             ])),
         },
         fields: Fields::Named(RefVec::Slice {
@@ -148,7 +154,11 @@ impl BundleSource for Two {
             crate_idx: 0,
             ident: "Limited",
             module: Some("parts"),
-            generics: &[ParamRef::Type("T"), ParamRef::Int("MIN")],
+            generics: &[
+                ParamRef::Type("T"),
+                ParamRef::Int("MIN"),
+                ParamRef::Int8("EXP"),
+            ],
             kind: StructKind::Wrapper {
                 field: "value",
                 ty: TypeRef::Param(0),
@@ -178,6 +188,7 @@ impl BundleSource for Everything {
             let args = [
                 ArgRef::Type(TypeRef::Number(&NumericBaseType::F32)),
                 ArgRef::Int(-5),
+                ArgRef::Int8(-2),
             ];
             list.push(
                 "limit",

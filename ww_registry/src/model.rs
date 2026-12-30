@@ -239,11 +239,17 @@ fn with_number(
         return write(&base);
     };
     let ends = match *limits {
-        Limits::Int { min, max } => [min, max, 0],
-        Limits::Decimal { min, max, decimals } => [min, max, -i64::from(decimals)],
-        Limits::None | Limits::Invalid => [0; 3],
-    }
-    .map(ArgRef::Int);
+        Limits::Int { min, max } => (min, max, 0),
+        Limits::Decimal { min, max, decimals } => {
+            (min, max, 0_i8.saturating_sub_unsigned(decimals))
+        }
+        Limits::None | Limits::Invalid => (0, 0, 0),
+    };
+    let ends = [
+        ArgRef::Int(ends.0),
+        ArgRef::Int(ends.1),
+        ArgRef::Int8(ends.2),
+    ];
     let bounds = bounds_definition(limits);
     let type_idx = definitions.index(&bounds);
     let bounds = match bounds {
@@ -374,7 +380,7 @@ fn push_definition(
     list: &mut TypeList<'_, '_>,
     definition: &Definition,
 ) -> Result<(), ShrinkWrapError> {
-    use ParamRef::{Int, Type};
+    use ParamRef::{Int, Int8, Type};
     let of_exact_units = |ident, generics, kind| StructRef {
         crate_idx: UNITS_CRATE,
         ident,
@@ -403,7 +409,7 @@ fn push_definition(
         ),
         Definition::RangeDec => of_exact_units(
             "RangeDec",
-            &[Int("MIN"), Int("MAX"), Int("EXP")],
+            &[Int("MIN"), Int("MAX"), Int8("EXP")],
             StructKind::Marker(MarkerRef::RangeDec),
         ),
         Definition::Unit { def, is_base } => {

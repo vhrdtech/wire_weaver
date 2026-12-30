@@ -100,6 +100,7 @@
 
 ### Fixes
 
+- A mount view forgets keys and `const` values as soon as its slot announces a reload of the same API (SRV-129).
 - Global trait paths stay those of the API in use when another one was learned and refused (SRV-129).
 - A mount view made through another mount view works, and goes on when the outer module is replaced (SRV-129).
 - Observing a mount slot's `presence` ends when the API around it loses the slot (SRV-129).

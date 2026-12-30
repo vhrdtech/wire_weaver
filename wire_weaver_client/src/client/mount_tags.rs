@@ -347,14 +347,16 @@ impl ViewState {
         }
     }
 
-    /// The slot counts another load of the API with the same tags: values staged before are lost from now on.
-    pub(crate) fn note_load(&self, mount: &MountFacts) {
+    /// Whether the slot counts another load of the API with the same tags: values staged before are lost from now on.
+    pub(crate) fn note_load(&self, mount: &MountFacts) -> bool {
         let mut facts = self.facts.write_locked();
-        if facts.mount.tags.is_same(&mount.tags) && facts.mount.load != mount.load {
+        let is_reloaded = facts.mount.tags.is_same(&mount.tags) && facts.mount.load != mount.load;
+        if is_reloaded {
             let mut reloaded = DeviceFacts::clone(&facts);
             reloaded.mount.load = mount.load;
             *facts = Arc::new(reloaded);
         }
+        is_reloaded
     }
 
     /// The name of the `#[staged]` property at `path`, `None` for anything else.

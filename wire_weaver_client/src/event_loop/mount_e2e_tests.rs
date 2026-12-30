@@ -853,6 +853,29 @@ async fn a_reload_of_the_same_api_loses_only_staged_values() {
     assert!(b.seen().iter().all(|s| s.ran && s.tags == [lamp.tag()]));
 }
 
+/// The keys learned of a module go as soon as the slot tells of the next one, before the view learned that one: the same
+/// key may have another index there.
+#[tokio::test]
+async fn a_reload_forgets_the_keys_at_once() {
+    let lamp = Module::lamp();
+    let b = bench(lamp.clone(), Some(1), crate::DEFAULT_MAX_SEQ).await;
+    let view = b.view().await.unwrap();
+    // the cache asks for no keyed array in the API
+    let keys = path(&[4]);
+    let keyed = view.commander().keyed(PathKind::absolute(&keys), 3);
+    let keyed = keyed.unwrap();
+    keyed.learn(5, vec![1]);
+    assert_eq!(keyed.cached_index(&[1]), Some(5));
+
+    b.hold(&[SLOT, PRESENCE]);
+    b.load(lamp);
+    b.announce();
+    b.held().await;
+    assert_eq!(keyed.cached_index(&[1]), None);
+    b.release();
+    handled(&view, "lamp", Some(2)).await;
+}
+
 /// A value written again after the reload is there for the commit.
 #[tokio::test]
 async fn a_value_staged_again_is_not_lost() {

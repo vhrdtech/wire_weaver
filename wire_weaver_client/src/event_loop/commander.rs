@@ -1524,7 +1524,12 @@ impl Commander {
         let view = Commander {
             transport_cmd_tx: self.transport_cmd_tx.clone(),
             base_path: None,
-            view: Some(ViewState::new(prefix.clone(), facts.clone(), outer)),
+            view: Some(ViewState::new(
+                prefix.clone(),
+                facts.clone(),
+                outer,
+                self.holds.clone(),
+            )),
             prefix,
             default_timeout: self.default_timeout,
             default_priority: self.default_priority,
@@ -2595,9 +2600,11 @@ impl TransportCommander {
     ) -> Result<(), Error> {
         let kind = self.timed(kind);
         let commit = self.mount.commit_of(&path_kind, &kind);
+        let writes = MountBinding::targets(&path_kind, &kind);
         self.send_command(self.forget_command(path_kind, kind)?)
             .await?;
         self.mount.committed(commit);
+        self.mount.wrote(writes);
         Ok(())
     }
 
@@ -2609,8 +2616,10 @@ impl TransportCommander {
     ) -> Result<(), Error> {
         let kind = self.timed(kind);
         let commit = self.mount.commit_of(&path_kind, &kind);
+        let writes = MountBinding::targets(&path_kind, &kind);
         self.send_command_blocking(self.forget_command(path_kind, kind)?)?;
         self.mount.committed(commit);
+        self.mount.wrote(writes);
         Ok(())
     }
 

@@ -75,6 +75,12 @@ impl ResponseSender {
         })
     }
 
+    /// Whether the request may still go out, see [Refusal::may_go].
+    pub(crate) fn may_go(&self) -> Result<(), Error> {
+        let refusal = self.rare.as_ref().and_then(|rare| rare.refusal.as_ref());
+        refusal.map_or(Ok(()), Refusal::may_go)
+    }
+
     /// Nobody waits for the answer anymore.
     pub(crate) fn is_closed(&self) -> bool {
         self.done.is_closed()

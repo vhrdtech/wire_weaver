@@ -13,7 +13,7 @@ use super::{
 };
 use anyhow::{Context, Result, anyhow};
 use shrink_wrap::UNib32;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use syn::{Attribute, Ident, Item, Visibility};
@@ -26,7 +26,7 @@ use ww_self::{
     TypeLocationOwned, TypeOwned,
 };
 use ww_snapshots::Resolver;
-use ww_version::WireVersion;
+use ww_version::{FullVersionOwned, WireVersion};
 
 /// Load all `#[ww_trait]`/`#[ww_api_root]` traits and all `#[derive_shrink_wrap]` types and unit marker structs
 /// (`pub struct Volt;`) defined in a crate's `src/lib.rs`, in its `pub mod`s at any depth, or re-exported with
@@ -48,7 +48,8 @@ use ww_version::WireVersion;
 ///   `ext_wire` has it for every crate in `ext_crates` that declares one.
 /// * Traits and types defined in this crate are in-line, traits and types from other crates are skipped
 ///   (their definitions belong to those crates' snapshots), with a signature of the left out definition
-///   (see [ww_self::signature]). Entries only needed by skipped definitions are dropped.
+///   (see [ww_self::signature]). Those of a crate that says it keeps no snapshots
+///   (`[package.metadata.wire_weaver] snapshots = false`) are in-line too. Entries only needed by skipped definitions are dropped.
 pub fn load_crate(crate_path: &Path) -> Result<ApiBundleOwned> {
     load_crate_with_notes(crate_path).map(|(bundle, _notes)| bundle)
 }
@@ -373,6 +374,7 @@ fn snapshot_bundle(
     });
     let trait_modules = scratch.trait_modules.clone();
     let crate_dirs = scratch.crate_dirs();
+    let without_snapshots = scratch.crates_without_snapshots()?;
     let scratch = std::mem::take(&mut scratch.root_bundle);
     let ext_wire = scratch.ext_wire(wire);
     let mut bundle = ApiBundleOwned {
@@ -415,7 +417,7 @@ fn snapshot_bundle(
             bundle.moved_types = None;
         }
     }
-    skip_foreign(&mut bundle)?;
+    skip_foreign(&mut bundle, &without_snapshots)?;
     drop_unused(&mut bundle, keep_own_types);
     ww_self::order::canonical_order(&mut bundle);
     Ok((bundle, notes))
@@ -641,8 +643,12 @@ fn convert_named_ty(
     Ok(())
 }
 
-/// Replace definitions of traits and types from other crates with references to them.
-fn skip_foreign(bundle: &mut ApiBundleOwned) -> Result<()> {
+/// Replace definitions of traits and types from other crates with references to them. Those of a crate in
+/// `without_snapshots` stay in-line, as a device sends them ([skip_known]): no reader could put them back.
+fn skip_foreign(
+    bundle: &mut ApiBundleOwned,
+    without_snapshots: &HashSet<FullVersionOwned>,
+) -> Result<()> {
     skip(bundle, |bundle, entry| {
         let (crate_idx, signature) = match entry {
             Entry::Type(idx) => (
@@ -654,12 +660,14 @@ fn skip_foreign(bundle: &mut ApiBundleOwned) -> Result<()> {
                 trait_signatures(bundle, idx, &no_resolve),
             ),
         };
+        if crate_idx == 0 {
+            return Ok(None);
+        }
+        if without_snapshots.contains(bundle.crate_version(crate_idx)?) {
+            return Ok(None);
+        }
         // shape and docs: the snapshot keeps the docs it was saved with (EVO-69)
-        Ok(if crate_idx == 0 {
-            None
-        } else {
-            Some(signature?.reference(true))
-        })
+        Ok(Some(signature?.reference(true)))
     })
 }
 
@@ -1880,6 +1888,43 @@ mod tests {
                 .unwrap()
                 .reference(true)
         );
+    }
+
+    /// `ww_api` says that it keeps no snapshots, so a snapshot that uses its types has them in-line; `ww_si`'s stay references.
+    #[test]
+    fn types_of_a_crate_without_snapshots_are_in_line() {
+        let bundle = load("../ww_client_server");
+        for name in ["mount::ApiTag", "mount::LoadCount"] {
+            let location = &bundle.types[type_idx_by_path(&bundle, name)];
+            let TypeLocationOwned::InLine { crate_idx, .. } = location else {
+                panic!("{name} is left out");
+            };
+            assert_eq!(
+                bundle.crate_version(crate_idx.0).unwrap().crate_id,
+                "ww_api"
+            );
+        }
+        for name in ["Quantity", "tail_bytes::TailBytes"] {
+            let location = &bundle.types[type_idx_by_path(&bundle, name)];
+            assert!(
+                matches!(location, TypeLocationOwned::SkippedFullVersion { .. }),
+                "{name} is in-line"
+            );
+        }
+    }
+
+    /// The place of the type with this path in its crate.
+    fn type_idx_by_path(bundle: &ApiBundleOwned, name: &str) -> usize {
+        let has_name = |l: &TypeLocationOwned| match l {
+            TypeLocationOwned::InLine { ty, .. } => match ty {
+                TypeOwned::Struct(s) => s.qualified_name() == name,
+                TypeOwned::Enum(e) => e.qualified_name() == name,
+                _ => false,
+            },
+            TypeLocationOwned::SkippedFullVersion { type_name, .. } => type_name == name,
+        };
+        let idx = bundle.types.iter().position(has_name);
+        idx.unwrap_or_else(|| panic!("no type {name}"))
     }
 
     #[test]

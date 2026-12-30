@@ -1080,6 +1080,17 @@ impl Scratch {
         dirs
     }
 
+    /// The crates loaded so far that say they keep no snapshots: [ManifestContext::keeps_snapshots].
+    pub(crate) fn crates_without_snapshots(&self) -> Result<HashSet<FullVersionOwned>> {
+        let mut crates = HashSet::new();
+        for (version, cx) in &self.crates {
+            if !cx.manifest.keeps_snapshots()? {
+                crates.insert(version.clone());
+            }
+        }
+        Ok(crates)
+    }
+
     /// The walk starts from the crate at `crate_path`: the `Cargo.lock` it is built with pins the git and registry
     /// dependencies, and what finding them reads counts as read by the walk ([stamps]).
     fn enter(&mut self, crate_path: &Path) {
@@ -2142,6 +2153,22 @@ impl ManifestContext {
                 )
             })?;
         Ok(Some(wire))
+    }
+
+    /// Whether the crate keeps API snapshots: `false` with `[package.metadata.wire_weaver] snapshots = false`. Snapshots
+    /// of other crates then have the definitions of its types and traits in-line, as nobody finds them elsewhere.
+    fn keeps_snapshots(&self) -> Result<bool> {
+        let package = self.manifest.package.as_ref();
+        let table = package.and_then(|p| p.metadata.as_ref()?.get("wire_weaver"));
+        let Some(value) = table.and_then(|t| t.get("snapshots")) else {
+            return Ok(true);
+        };
+        value.as_bool().ok_or_else(|| {
+            anyhow!(
+                "[package.metadata.wire_weaver] snapshots in {}/Cargo.toml: expected `false` or `true`",
+                self.crate_path.display()
+            )
+        })
     }
 
     /// The wire version of each API root in `[package.metadata.wire_weaver.roots]` (EVO-37), by its module path and

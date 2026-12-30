@@ -1,6 +1,6 @@
 // ww_client_server 0.2.0 traits and types, saved by `ww api save`.
 // Do not edit, bump the crate version and save a new snapshot instead.
-// shrink_wrap sha256: 1092059c206f89f294d25a96726596a3cc2234c985da081d148bcc8dd782f0fc
+// shrink_wrap sha256: 002626c004c4c13b46765b5b143cd6db74aec2d948d8e7e887b1eb170bc7e316
 (magic: 2837124336, ww_self_version: (major: 0, minor: 19, patch: 0), root: (docs: [
     "Client-server API model data types for both `no_std` and `std`: [`dispatch`]\'s request/response envelopes,",
     "[`observe`] for property change notifications, [`stream`] for reliable and counted streams, path and",
@@ -277,42 +277,24 @@
         195,
         115,
     ]),
-    SkippedFullVersion(crate_idx: 3, type_name: "mount::ApiTag", signature: [
-        235,
-        118,
-        200,
-        129,
-        153,
-        184,
-        140,
-        59,
-        184,
-        239,
-        34,
-        135,
-        210,
-        122,
-        192,
-        249,
-    ]),
-    SkippedFullVersion(crate_idx: 3, type_name: "mount::LoadCount", signature: [
-        107,
-        109,
-        170,
-        36,
-        225,
-        89,
-        122,
-        91,
-        83,
-        202,
-        249,
-        103,
-        136,
-        177,
-        48,
-        176,
-    ]),
+    InLine(ty: Struct((size: UnsizedFinalStructure, crate_idx: 3, docs: [
+        "Which API a request into a mount slot was built for (SRV-129): the first 4 bytes of the mounted API\'s hash without",
+        "docs, as the slot\'s `presence` names it. [of](Self::of) and [of_owned](Self::of_owned) make it, nothing else does.",
+        "",
+        "It tells a request that comes after the module was replaced from one built for the module there now. It guards",
+        "against that accident, not against a module that lies about its API.",
+    ], ident: "ApiTag", generics: [], fields: Unnamed([
+        (ident: None, default: None, since: None, ty: Array(len: Fixed(4), ty: NumericAny(Base(U8))), docs: [], slot: None, series_opaque: false),
+    ]), sparse: false, path: Some([
+        "mount",
+    ]), instance_of: None, extra: Some((transparent: true, marker: None)))), crate_idx: 3),
+    InLine(ty: Struct((size: UnsizedFinalStructure, crate_idx: 3, docs: [
+        "Which load of a mount slot is there, counted by the slot. It wraps, so only a difference says something.",
+    ], ident: "LoadCount", generics: [], fields: Unnamed([
+        (ident: None, default: None, since: None, ty: NumericAny(Base(U8)), docs: [], slot: None, series_opaque: false),
+    ]), sparse: false, path: Some([
+        "mount",
+    ]), instance_of: None, extra: Some((transparent: true, marker: None)))), crate_idx: 3),
     InLine(ty: Struct((size: UnsizedFinalStructure, crate_idx: 0, docs: [], ident: "Error", generics: [], fields: Named([
         (ident: Some("err_seq"), default: None, since: None, ty: NumericAny(Base(UNib32)), docs: [
             "Which site of the generated server raised it: with the firmware build, the request\'s path and the kind it",

@@ -32,6 +32,7 @@
 
 ### Fixes
 
+- `commit_staged()` of async firmware clients compiles: its path had one element too many (CLT-14).
 - An API crate nested inside another crate's directory finds its workspace.
 - A held level without a writable property no longer gives an `unreachable_code` warning in the generated server (SRV-118).
 - Generated `next_wake` pauses when the link did not take the end of a removed observed element (SRV-118).

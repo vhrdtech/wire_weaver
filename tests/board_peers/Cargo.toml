@@ -10,6 +10,7 @@ repository.workspace = true
 description = "Tests the async client of firmware (CLT-14): dropped calls, full slots, timeouts, lost links, and two boards that call each other on CAN"
 
 [dev-dependencies]
+arming_api = { workspace = true, features = ["std"] }
 board_peers_api = { workspace = true, features = ["std"] }
 board_sim.workspace = true
 book_outputs.workspace = true

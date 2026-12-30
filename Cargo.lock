@@ -511,6 +511,7 @@ dependencies = [
 name = "board_peers"
 version = "0.1.0"
 dependencies = [
+ "arming_api",
  "board_peers_api",
  "board_sim",
  "book_outputs",

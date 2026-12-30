@@ -230,7 +230,8 @@ fn level_client(
             name: &commit,
             params: quote! {},
             chain: path.call(&commit, "path", false),
-            path_len: path.of_id().chain().len(),
+            // of the level itself
+            path_len: path.chain().len(),
             ty: quote! { request::commit_staged::Commit },
             since,
             args: quote! { () },

@@ -207,6 +207,13 @@ names the API itself with `for_api`:
 --8<-- "tests/mounts/src/forwarder/tests/local_trait.rs:in_mount"
 ```
 
+A server can fill a slot from a program and serve it to clients on the wire. The slot's handler gets a `MountRequest`.
+Its `path_op()` answers the request as a `PathOp` with every API that the client named, and `SlotView::enter` takes the
+slot's own name off and compares it. `path_op()` answers `None` for a request that has no form by path, such as a
+commit or an `Introspect`. `path_op::slot_failure_error` tells the client that the module was replaced, so that it
+learns the new API. A handler that passes on the presence of a `MountCell` has a count of loads in it. A handler that
+sends a presence without a count gets requests without a name, and has to take them.
+
 A path through a slot in a slot takes a name for each, the innermost first: `op.in_mount(inner).in_mount(outer)`. A
 `Commander` takes one for each slot inside its device. It learns the slot's API for each such request, so a
 program with many of them uses a mount view of the slot.

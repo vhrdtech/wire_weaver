@@ -19,6 +19,8 @@ pub mod mount;
 #[cfg(feature = "multi")]
 pub mod multi_req;
 pub mod observe;
+#[cfg(feature = "std")]
+pub mod path_op;
 pub mod request;
 pub mod staged;
 pub mod stream;

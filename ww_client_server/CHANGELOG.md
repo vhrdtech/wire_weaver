@@ -24,6 +24,8 @@
 
 - `ExtendedKind::InMount`, `mount::ApiTag`, wire version w3.3: a request names the API of its mount slot; feature `mounts` (SRV-129).
 - `mount::ApiTag` is `ww_api::mount::ApiTag`, exported again: `wire_weaver` can name it too (SRV-129).
+- `MountRequest::path_op` and `RequestKind::path_op` turn a wire request into a `PathOp`, keeping the APIs it names (SRV-129).
+- `path_op::slot_failure_error` answers a slot's `MountChanged` to clients as `ErrorKind::MountChanged` (SRV-129).
 - `ErrorKind::MountChanged` and `dispatch::mount_changed`: the refusal of a request built for another API (SRV-129).
 - `RequestKind::innermost` finds what a request does through up to 8 mount slots; `target` uses it (SRV-129).
 - `err_seq::ARM_AT_ONCE` and `dispatch::write_arming_refused` answer a call of `Arming` that would run later (SRV-122).

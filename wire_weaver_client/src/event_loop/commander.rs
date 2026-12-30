@@ -2353,6 +2353,7 @@ impl TransportCommander {
                 stream_event_tx: tx,
                 registered_tx,
                 sink,
+                mount: self.mount.clone(),
             })
             .await
             .map_err(|_| Error::RxDispatcherNotRunning)?;
@@ -2386,6 +2387,7 @@ impl TransportCommander {
                 stream_event_tx: tx,
                 registered_tx,
                 sink,
+                mount: self.mount.clone(),
             })
             .map_err(|_| Error::RxDispatcherNotRunning)?;
         registered_rx
@@ -2740,6 +2742,7 @@ impl TransportCommander {
                 // the request is sent after this, its events can't overtake the registration
                 registered_tx: oneshot::channel().0,
                 sink: None,
+                mount: self.mount.outer(),
             })
             .await
             .map_err(|_| Error::EventLoopNotRunning)?;
@@ -2770,6 +2773,7 @@ impl TransportCommander {
                 // the request is sent after this, its events can't overtake the registration
                 registered_tx: oneshot::channel().0,
                 sink: None,
+                mount: self.mount.outer(),
             })
             .map_err(|_| Error::EventLoopNotRunning)?;
         self.cmd_tx

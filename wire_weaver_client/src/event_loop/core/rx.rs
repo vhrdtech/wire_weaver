@@ -286,6 +286,7 @@ impl RxCore {
                 stream_event_tx,
                 registered_tx,
                 sink,
+                mount,
             } => {
                 self.dispatcher.handle_cmd(
                     now,
@@ -294,6 +295,7 @@ impl RxCore {
                         stream_event_tx,
                         registered_tx,
                         sink,
+                        mount,
                     },
                 );
             }

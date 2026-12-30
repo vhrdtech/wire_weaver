@@ -68,6 +68,11 @@ impl MountTags {
         }
     }
 
+    /// The tags, the outermost slot's first.
+    pub(crate) fn as_slice(&self) -> &[ApiTag] {
+        &self.tags
+    }
+
     /// Whether requests carry a tag of the innermost slot.
     pub(crate) fn is_tagged(&self) -> bool {
         self.every && !self.tags.is_empty()
@@ -401,7 +406,7 @@ impl ViewState {
 /// What the requests of a handle and its clones are built for: the tags they carry, and the view to tell when the slot
 /// refuses one. Empty for the device's own API.
 #[derive(Clone, Debug, Default)]
-pub(crate) struct MountBinding(Option<Arc<Bound>>);
+pub struct MountBinding(Option<Arc<Bound>>);
 
 #[derive(Debug)]
 struct Bound {
@@ -534,7 +539,7 @@ impl Refusal {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned;
     use ww_si::origins::UnixMicros;
@@ -550,7 +555,7 @@ mod tests {
         }
     }
 
-    fn up(byte: u8, load: Option<u8>) -> MountPresenceOwned {
+    pub(crate) fn up(byte: u8, load: Option<u8>) -> MountPresenceOwned {
         MountPresenceOwned::Up {
             api: FullVersionOwned::new("mounted".into(), VersionOwned::new(0, 1, 0)),
             hash: hash(byte),
@@ -577,7 +582,7 @@ mod tests {
         tags
     }
 
-    fn tag(byte: u8) -> ApiTag {
+    pub(crate) fn tag(byte: u8) -> ApiTag {
         ApiTag::of_owned(&hash(byte)).unwrap()
     }
 

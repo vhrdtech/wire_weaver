@@ -239,9 +239,10 @@ pub enum Error {
         slot: Vec<u32>,
     },
     /// A commit of `#[staged]` values, some written to a module that was replaced since: they went with it, and
-    /// nothing was committed (SRV-129). Write them again, then commit.
+    /// nothing was committed (SRV-129). Also after a reconnect, as the device may have started again without them.
+    /// Write them again, then commit.
     #[error(
-        "nothing committed: the module at mount slot {slot:?} was loaded again and lost the staged values {}",
+        "nothing committed: the module at mount slot {slot:?} was loaded again, or its device connected again, without the staged values {}",
         .values.join(", ")
     )]
     StagedLost {

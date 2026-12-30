@@ -109,6 +109,10 @@ A path means something only in the API it was read from, so a view has to know t
 another API is mounted, a request fails with `ErrorKind::Unavailable` and the cause `slot::MountChanged`, and nothing
 runs. `MountChanged::of(&error)` finds that cause. Call `api(cx)` again and take the paths from the new model.
 
+A method of the mounted API can use a slot of its own and pass that slot's `MountChanged` on. The method ran, so its
+caller gets `ErrorKind::Unavailable` with another cause, and `MountChanged::of` answers `None`. A hand-written `ByPath`
+that passes a request on into a slot calls `SlotView::route`, which keeps the slot's refusal for the caller.
+
 A view remembers one API, so a program must not share one view between tasks that call `api(cx)`. A program that
 shares a view, or keeps paths longer than the view, asks for the model and its tag in one call. It keeps both
 together and names the tag in each request:

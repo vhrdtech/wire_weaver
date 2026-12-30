@@ -8,6 +8,7 @@ use crate::client::mount_tags::innermost;
 use crate::locked::Locked;
 use crate::rt::StdInstant;
 use std::fmt::{Display, Formatter};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use wire_weaver::Priority;
@@ -400,6 +401,8 @@ struct Program {
     armings: ArmingPaths,
     /// The lowest priority a call or write was sent with
     lowest: Mutex<Priority>,
+    /// Links to the device that were up and ended
+    links_ended: AtomicU64,
 }
 
 enum Entry {
@@ -417,6 +420,7 @@ impl Default for HoldRegistry {
             known: Mutex::default(),
             armings: ArmingPaths::default(),
             lowest: Mutex::new(Priority::HIGHEST),
+            links_ended: AtomicU64::new(0),
         }))
     }
 }
@@ -460,6 +464,17 @@ impl HoldRegistry {
     /// The program's id for the levels it arms on this device. Never logged.
     pub(crate) fn arm_id(&self) -> ArmId {
         self.0.arm_id
+    }
+
+    /// How many links to the device ended so far. Behind another link the device may have started again: link setup
+    /// doesn't tell. A link that moves to the ww hub or back goes on.
+    pub(crate) fn links_ended(&self) -> u64 {
+        self.0.links_ended.load(Ordering::Acquire)
+    }
+
+    /// The link went, told before anybody who waits for an answer hears of it.
+    pub(crate) fn link_ended(&self) {
+        self.0.links_ended.fetch_add(1, Ordering::AcqRel);
     }
 
     /// The trait `Arming` is mounted at `path`: its calls there pass a loss and keep their place among the writes.

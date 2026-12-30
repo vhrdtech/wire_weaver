@@ -205,11 +205,15 @@ impl Waiter {
 }
 
 /// Whether a request may still go out: a hold can be lost while it waits, one of this client's or one the sender of a
-/// [Command::Forward] knows of.
+/// [Command::Forward] knows of, and a commit can lose its staged values with the link.
 fn may_go_out(holds: &HoldRegistry, bytes: &[u8], waiter: &Waiter) -> Result<(), Error> {
     match waiter {
         Waiter::Forward(_, _, check) => check.as_ref().map_or(Ok(()), |check| check()),
-        Waiter::NoReply | Waiter::Response(..) => holds.allow_waiting(bytes),
+        Waiter::NoReply => holds.allow_waiting(bytes),
+        Waiter::Response(done_tx, ..) => {
+            holds.allow_waiting(bytes)?;
+            done_tx.may_go()
+        }
     }
 }
 
@@ -867,6 +871,7 @@ impl TxCore {
                     link,
                     keep_streams_on_loss,
                     peer_timeout,
+                    holds: self.holds.clone(),
                 }));
             }
             Command::RegisterTracer { trace_event_tx } => match self.events.link() {

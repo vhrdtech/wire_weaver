@@ -33,6 +33,16 @@ It keeps the crate's moved types too: each struct, enum or unit marker with a `#
 names. They are in the snapshot only, so a dependent's check finds them there ([Moving or renaming a
 type](rules_api.md#moving-or-renaming-a-type)).
 
+Definitions of other crates are references: the crate, its version, the name and a signature. A framework crate
+whose few wire types need no snapshots of their own says so in its `Cargo.toml`, as `ww_api` does:
+
+```toml
+[package.metadata.wire_weaver]
+snapshots = false
+```
+
+Snapshots of other crates then hold the full definitions of its types and traits, as a device sends them.
+
 ## File names
 
 A crate with one API root keeps one file per version, named after the crate and its version:

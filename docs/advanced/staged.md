@@ -93,9 +93,23 @@ counts its loads tells the two apart, and a [[client]] names the count in each c
 compares it before the commit runs. When the count is another one, the slot applies nothing and answers
 `MountChanged`.
 
-The client remembers which staged values it wrote. A commit that would miss some of them fails with
-`Error::StagedLost`, which lists their names. Write those values again and send the commit again. A commit that ran
-before the module was replaced succeeds as usual, also when its answer comes later.
+A slot that forwards to another process has a link to that [[backend]] for each client. When the link fails, the values
+that the client staged through it count as lost, even if the backend itself goes on: it may keep them for each
+connection. The next commit that names the count of that time is answered `MountChanged`, and the slot counts one more
+load.
+
+A commit by a [[global trait path]] names no count. The slot can't tell which load its values were staged in, so nothing
+protects it. After the module was replaced, such a commit applies what is staged in the new module, and it answers
+`Written` even when that is nothing. A slot in firmware refuses it only while no write has reached the module since its
+load. A slot that forwards to another process always passes it on. Open a view of the slot to commit there safely.
+
+The client's view of a slot remembers which staged values were written through it. A commit through the view that would
+miss some of them fails with `Error::StagedLost`, which lists their names. Write those values again and send the commit
+again. A commit that ran before the module was replaced succeeds as usual, also when its answer comes later.
+
+After a reconnect the client counts every staged value of a mounted API as lost. The device may have started again, and
+then its slot counts the first load again, with nothing staged. The link doesn't tell a start from a short gap, so a
+commit after a gap fails too.
 
 A device that counts loads but is too old to know them in a commit refuses the commit with `OperationNotSupported`.
 

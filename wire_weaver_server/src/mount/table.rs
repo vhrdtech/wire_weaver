@@ -301,11 +301,35 @@ impl<C: Connect> Mounts<C> {
         Some((slot.connector.clone(), slot.options.clone(), up))
     }
 
-    /// [Up::id] and [Up::tag] of the slot's backend while it is up: a front link of another id is stale.
-    pub(crate) fn now_up(&self, api_path: &[ResourceIndex]) -> Option<(u64, ApiTag)> {
+    /// The slot's backend while it is up: a front link of another id is stale.
+    pub(crate) fn now_up(&self, api_path: &[ResourceIndex]) -> Option<UpNow> {
         let table = locked(&self.table);
         let up = table.slots.get(&ids(api_path))?.up.as_ref()?;
-        Some((up.id, up.tag))
+        Some(up.now())
+    }
+
+    /// Values staged in the load `lost` went with a front link, and a client still counts on them: the slot counts
+    /// another load, unless it did since. The backend stays up, with every link to it.
+    pub(crate) fn count_again(&self, api_path: &[ResourceIndex], lost: UpNow) {
+        let key = ids(api_path);
+        {
+            let mut guard = locked(&self.table);
+            let table = &mut *guard;
+            let Some(slot) = table.slots.get_mut(&key) else {
+                return;
+            };
+            let Some(up) = slot.up.as_mut().filter(|up| up.now() == lost) else {
+                return;
+            };
+            up.load = up.load.next();
+            if let MountPresenceOwned::Up { load, .. } = &mut slot.presence {
+                *load = Some(up.load);
+            }
+            table.loads.insert(key, up.load);
+        }
+        self.events.send(MountEvent::Presence {
+            api_path: api_path.to_vec(),
+        });
     }
 
     /// Keeps a control link to each mounted backend: its presence follows the link, its API is learned for global
@@ -549,6 +573,17 @@ impl<C: Connect> Mounts<C> {
     }
 }
 
+/// What tells a backend that is up, and its load, from the ones before.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct UpNow {
+    /// [Up::id].
+    pub id: u64,
+    /// [Up::tag].
+    pub tag: ApiTag,
+    /// [Up::load].
+    pub load: LoadCount,
+}
+
 /// A backend that is up, as its slot's control link found it: what a front link needs of it.
 #[derive(Clone, Debug)]
 pub(crate) struct Up {
@@ -564,6 +599,16 @@ pub(crate) struct Up {
     pub request_context: bool,
     /// The longest request it takes.
     pub dev_max_message_len: u32,
+}
+
+impl Up {
+    pub fn now(&self) -> UpNow {
+        UpNow {
+            id: self.id,
+            tag: self.tag,
+            load: self.load,
+        }
+    }
 }
 
 /// The hash a slot announces for a backend that tells `hash`, and the tag of it. A backend without one gets a random

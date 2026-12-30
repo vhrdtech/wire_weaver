@@ -34,6 +34,7 @@
 - `client = "embedded_bus"`: the requests of a bus node to roles, groups and nodes, without an allocator (CLT-130).
 - An async `client = "embedded"` has methods that open streams, observe properties and open sinks (CLT-127, CLT-128, CLT-129).
 - Generated servers have `runs_beside`; a `serve_trait` one takes credit items, Ack, Query and Resend through `&self` (SRV-116).
+- `[package.metadata.wire_weaver] snapshots = false`: other crates' snapshots have this crate's definitions in-line (SRV-129).
 - `load_type_inlined`: the bundle of what one struct or enum reaches, every definition in-line (EVO-114).
 
 ### Fixes

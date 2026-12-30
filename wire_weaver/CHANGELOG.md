@@ -2,6 +2,11 @@
 
 ### Fixes
 
+- `MountChanged::of` finds no refusal in the error of a method that ran and passes another slot's on (SRV-129).
+- An unread stream of a `MountCell` tells the newest load only, and keeps no backend that left (SRV-129).
+- `MountCell` never tells two loads by the same count, whatever its backends count themselves (SRV-129).
+- A hook sees a request's items from the model of the API that serves it, also when modules change meanwhile (SRV-129).
+- A `SlotView` refuses a named API that isn't mounted before it asks a hook: nothing runs unseen (SRV-129).
 - `lifecycle::micros_of`, and `Instant` in times below 1 s: no 64-bit division, slow on small CPUs (CBUS-23).
 - `MountCell` drops ended `presence_changes` streams when a new one opens, not only at the next mount (SRV-114).
 - `api_id::with_label` leaves out a label without room for one character, and stays within 126 characters (SRV-112).
@@ -28,6 +33,7 @@
 
 ### Features
 
+- `SlotView::route` passes a request on into a slot for a hand-written `ByPath`, and keeps the slot's refusal (SRV-129).
 - `SlotView::api_with_tag` answers the model and its API's tag together; `for_tag` names that API in requests (SRV-129).
 - `MountCell` counts its loads in its presence, so clients name the API of their requests (SRV-129).
 - `SlotView::enter` takes a request that names the slot's own API, as from a client; `PathOp::innermost` sees through (SRV-129).

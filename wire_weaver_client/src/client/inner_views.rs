@@ -10,8 +10,10 @@ use crate::client::slot_backend::absolute;
 use crate::event_loop::commander::DeviceFacts;
 use crate::locked::Locked;
 use crate::{Commander, Error, MountView};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard};
 use tokio::sync::OnceCell;
+use wire_weaver::slot::MountBackend;
+use wire_weaver::ww_api::mount::ApiTag;
 
 /// How many slots a Commander keeps a view of: the one that wasn't used for the longest time goes first.
 const INNER_VIEWS_MAX: usize = 16;
@@ -52,10 +54,25 @@ impl InnerViews {
         Ok(view.clone())
     }
 
-    /// A new view of the slot, kept in place of the one before: that one hasn't learned what the slot has now.
-    pub(crate) async fn view_again(cmd: &Commander, slot: &[u32]) -> Result<MountView, Error> {
-        cmd.inner_views().forget(slot);
-        Self::view(cmd, slot).await
+    /// The view of the slot for a request built for the API `api`. When the kept one has another API, it may not have
+    /// learned yet what the slot has now, so a new one is made. That one is kept in its place only if it has `api`: a
+    /// request for an API that isn't there takes no view from the others.
+    pub(crate) async fn view_for(
+        cmd: &Commander,
+        slot: &[u32],
+        api: ApiTag,
+    ) -> Result<MountView, Error> {
+        let kept = Self::view(cmd, slot).await?;
+        if kept.api_tag() == Some(api) {
+            return Ok(kept);
+        }
+        let facts = cmd.facts();
+        let new = open(cmd, slot).await?;
+        if new.api_tag() == Some(api) {
+            let view = Arc::new(OnceCell::from(new.clone()));
+            put(cmd.inner_views().0.locked(), slot, facts, view);
+        }
+        Ok(new)
     }
 
     fn keep(&self, slot: &[u32], facts: Arc<DeviceFacts>) -> Making {
@@ -69,29 +86,31 @@ impl InnerViews {
             kept.push(used);
             return view;
         }
-        // what goes: the view of this slot in an API that isn't the one known now, or that follows it no more
-        let gone = kept.iter().position(|k| k.slot == slot);
-        let gone = gone.or((kept.len() >= INNER_VIEWS_MAX).then_some(0));
-        let gone = gone.map(|gone| kept.remove(gone));
         let view = Making::default();
-        kept.push(Kept {
-            slot: slot.to_vec(),
-            found_in: facts,
-            view: view.clone(),
-        });
-        drop(kept);
-        // a view takes locks of its own when it goes
-        drop(gone);
+        put(kept, slot, facts, view.clone());
         view
     }
+}
 
-    fn forget(&self, slot: &[u32]) {
-        let mut kept = self.0.locked();
-        let gone = kept.iter().position(|k| k.slot == slot);
-        let gone = gone.map(|gone| kept.remove(gone));
-        drop(kept);
-        drop(gone);
-    }
+/// Keeps `view` of the slot in place of the one there: that one is of an API that isn't the one known now, or it doesn't
+/// follow the slot any more, or it hasn't learned what the slot has now.
+fn put(
+    mut kept: MutexGuard<'_, Vec<Kept>>,
+    slot: &[u32],
+    found_in: Arc<DeviceFacts>,
+    view: Making,
+) {
+    let gone = kept.iter().position(|k| k.slot == slot);
+    let gone = gone.or((kept.len() >= INNER_VIEWS_MAX).then_some(0));
+    let gone = gone.map(|gone| kept.remove(gone));
+    kept.push(Kept {
+        slot: slot.to_vec(),
+        found_in,
+        view,
+    });
+    drop(kept);
+    // a view takes locks of its own when it goes
+    drop(gone);
 }
 
 async fn open(cmd: &Commander, slot: &[u32]) -> Result<MountView, Error> {

@@ -12,6 +12,7 @@
 
 - `Forwarder` answers `MountChanged` to requests built for another API, also those that waited for the link (SRV-129).
 - `Forwarder` answers `MountChanged` to a commit for another load of its slot than the one there (SRV-129).
+- `Forwarder` answers `MountChanged` to a commit of values staged through a link that failed since (SRV-129).
 - Mount slots announce how often a backend came up, and a random hash for a backend without one (SRV-129).
 - Requests rerouted from a global path into a mount slot carry the mounted API's tag (SRV-129).
 - A request built for another API than its slot's is refused before the authorization hook is asked (SRV-129).

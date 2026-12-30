@@ -11,13 +11,15 @@ use std::task::{Context, Poll, Waker};
 use std::time::Duration;
 
 use tokio::sync::{mpsc, oneshot, watch};
-use wire_weaver::WireWeaverAsyncApiBackend;
+use wire_weaver::by_path::{ByPath, PathAnswer, PathOp};
 use wire_weaver::shrink_wrap::tail_bytes::TailBytes;
 use wire_weaver::shrink_wrap::{
     DeserializeShrinkWrapOwned, Error as ShrinkWrapError, RefVec, SerializeShrinkWrap,
     SerializeShrinkWrapOwned, UNib32, UVlq32,
 };
+use wire_weaver::slot::MountChanged;
 use wire_weaver::ww_api::mount::{LoadCount, MountPresence, MountPresenceOwned};
+use wire_weaver::{CallContext, WireWeaverAsyncApiBackend};
 use ww_client_server::extended::ExtendedKindOwned;
 use ww_client_server::mount::ApiTag;
 use ww_client_server::observe::{Budget, ObserveGranted, ObserveRefused};
@@ -40,10 +42,11 @@ use super::device_e2e_tests::{
     DevSink, DevSource, HostRx, HostTx, PACKET, Packet, PipeTransport, RxFramer, TokioClock,
     TxFramer, WIRE,
 };
+use crate::client::inner_views::InnerViews;
 use crate::client::introspect::ApiOf;
 use crate::client::prepared_connection::learn_mounted;
 use crate::config::IntrospectBundle;
-use crate::event_loop::command::Command;
+use crate::event_loop::command::{Command, EventLoopResidual};
 use crate::event_loop::transport::Opened as TransportOpened;
 use crate::locked::Locked;
 use crate::observe::on_change;
@@ -196,6 +199,8 @@ struct Slot {
     late: VecDeque<Vec<u8>>,
     /// The module can't commit: its handler fails.
     commit_fails: bool,
+    /// The module refuses each write.
+    write_fails: bool,
     /// The device is of a build that doesn't know `ExtendedKind::InLoad`.
     knows_no_loads: bool,
 }
@@ -276,6 +281,9 @@ impl Slot {
                     _ if is_unknown => failed(seq, ErrorKind::OperationNotSupported),
                     _ if !ran => failed(seq, ErrorKind::MountChanged),
                     RequestKindOwned::Commit if self.commit_fails => {
+                        failed(seq, ErrorKind::Unavailable)
+                    }
+                    RequestKindOwned::Write { .. } if self.write_fails => {
                         failed(seq, ErrorKind::Unavailable)
                     }
                     RequestKindOwned::Call { .. } => value(seq, &data),
@@ -421,8 +429,10 @@ async fn run_device(
 
 struct Bench {
     cmd: Commander,
+    cmd_tx: mpsc::Sender<Command>,
     slot: Arc<Mutex<Slot>>,
     events: mpsc::UnboundedSender<Vec<u8>>,
+    residual: oneshot::Receiver<EventLoopResidual>,
 }
 
 /// A device with `module` in its slot, whose client has `max_seq` requests in flight at most.
@@ -434,8 +444,34 @@ async fn bench(module: Module, load: Option<u8>, max_seq: u32) -> Bench {
         hold: None,
         late: VecDeque::new(),
         commit_fails: false,
+        write_fails: false,
         knows_no_loads: false,
     }));
+    let (cmd_tx, cmd_rx) = mpsc::channel::<Command>(64);
+    let mut cmd = Commander::new(cmd_tx.clone());
+    cmd.resolver = crate::test_resolver();
+    let (events, residual) = connect(&slot, &cmd, &cmd_tx, cmd_rx, max_seq).await;
+    Bench {
+        cmd,
+        cmd_tx,
+        slot,
+        events,
+        residual,
+    }
+}
+
+/// Starts a device with `slot` and an event loop on `cmd_rx` that connects to it. The way out for the device's events,
+/// and what is left of the event loop once it ends.
+async fn connect(
+    slot: &Arc<Mutex<Slot>>,
+    cmd: &Commander,
+    cmd_tx: &mpsc::Sender<Command>,
+    cmd_rx: mpsc::Receiver<Command>,
+    max_seq: u32,
+) -> (
+    mpsc::UnboundedSender<Vec<u8>>,
+    oneshot::Receiver<EventLoopResidual>,
+) {
     let (events, events_rx) = mpsc::unbounded_channel();
     let (host_to_dev_tx, host_to_dev_rx) = mpsc::channel::<Packet>(4);
     let (dev_to_host_tx, dev_to_host_rx) = mpsc::channel::<Packet>(64);
@@ -444,7 +480,6 @@ async fn bench(module: Module, load: Option<u8>, max_seq: u32) -> Bench {
         events: events.clone(),
     };
     tokio::spawn(run_device(dev, events_rx, dev_to_host_tx, host_to_dev_rx));
-    let (cmd_tx, cmd_rx) = mpsc::channel::<Command>(64);
     tokio::spawn(crate::event_loop::core::worker(
         cmd_rx,
         PipeTransport(Some(TransportOpened {
@@ -458,9 +493,10 @@ async fn bench(module: Module, load: Option<u8>, max_seq: u32) -> Bench {
             },
         })),
     ));
-    let mut cmd = Commander::new(cmd_tx.clone());
-    cmd.resolver = crate::test_resolver();
     let (connected_tx, connected_rx) = oneshot::channel();
+    let (residual_tx, residual) = oneshot::channel();
+    let holds = Command::Holds(cmd.holds.clone());
+    cmd_tx.send(holds).await.unwrap();
     cmd_tx
         .send(Command::Connect {
             handle: Box::new(()),
@@ -476,19 +512,44 @@ async fn bench(module: Module, load: Option<u8>, max_seq: u32) -> Bench {
             keep_streams_on_loss: false,
             peer_timeout: Some(ww_client_core::PEER_TIMEOUT),
             connected_tx: Some(connected_tx),
-            failed_tx: None,
+            failed_tx: Some(residual_tx),
         })
         .await
         .unwrap();
     let info = connected_rx.await.unwrap();
     cmd.with_facts(|f| f.connected_device = info.result.expect("connected"));
-    Bench { cmd, slot, events }
+    (events, residual)
 }
 
 impl Bench {
+    /// The link goes and comes back, with the same slot behind it.
+    async fn reconnect(&mut self) {
+        self.cmd.disconnect().keep_streams().await.unwrap();
+        let residual = (&mut self.residual).await.unwrap();
+        let max_seq = crate::DEFAULT_MAX_SEQ;
+        let link = connect(
+            &self.slot,
+            &self.cmd,
+            &self.cmd_tx,
+            residual.cmd_rx,
+            max_seq,
+        );
+        (self.events, self.residual) = link.await;
+        self.cmd.resume_streams().await.unwrap();
+    }
+
     async fn view(&self) -> Result<MountView, Error> {
         let slot = path(&[SLOT]);
         self.cmd.mount_slot(PathKind::absolute(&slot))?.view().await
+    }
+
+    /// The client knows the device's own API from now on.
+    fn know_front(&self) {
+        let front = Module::with_slots("front", FRONT);
+        let sent = ApiBundleOwned::from_ww_bytes_owned(&front.introspection).unwrap();
+        let whose = ApiOf::Device { client: None };
+        let api = IntrospectBundle::from_sent(sent, front.hash, 0, crate::test_resolver(), whose);
+        self.cmd.set_device_introspect(api.unwrap());
     }
 
     /// Another module, of the same API or another one, without a word to observers.
@@ -777,16 +838,40 @@ async fn a_slot_asked_without_a_view_is_named() {
         "{unknown:?}"
     );
 
-    let front = Module::with_slots("front", FRONT);
-    let sent = ApiBundleOwned::from_ww_bytes_owned(&front.introspection).unwrap();
-    let whose = ApiOf::Device { client: None };
-    let api = IntrospectBundle::from_sent(sent, front.hash, 0, crate::test_resolver(), whose);
-    b.cmd.set_device_introspect(api.unwrap());
+    b.know_front();
     assert_eq!(needs_view(call_at(&b.cmd, &into_slot, 2).await), [SLOT]);
 
     // a slot that doesn't count its loads takes it, as ever
     b.slot.locked().load = None;
     assert_eq!(call_at(&b.cmd, &into_slot, 3).await.unwrap(), 3);
+}
+
+/// Requests by path share the kept view of a slot. One for an API that isn't there leaves it to the others; one for an
+/// API that the kept view hasn't learned yet puts a new view in its place.
+#[tokio::test]
+async fn a_request_for_an_absent_api_leaves_the_kept_view() {
+    let (lamp, disk) = (Module::lamp(), Module::disk());
+    let b = bench(lamp.clone(), Some(1), crate::DEFAULT_MAX_SEQ).await;
+    b.know_front();
+    let ask = async |module: &Module, arg: u8| {
+        let op = PathOp::Call(vec![arg]).in_mount(module.tag());
+        let cx = CallContext::default();
+        b.cmd.request(&cx, &[SLOT, API, FIRST], op).await
+    };
+    let kept = async || InnerViews::view(&b.cmd, &[SLOT]).await.unwrap().status();
+    let answer = ask(&lamp, 1).await.unwrap();
+    assert!(matches!(answer, PathAnswer::Bytes(bytes) if bytes == [1]));
+    let first = kept().await;
+
+    let refused = ask(&disk, 2).await.unwrap_err();
+    let changed = MountChanged::new(Some(disk.tag()), Some(lamp.tag()));
+    assert_eq!(MountChanged::of(&refused), Some(&changed));
+    assert!(first.same_channel(&kept().await), "the same view");
+
+    b.load(disk.clone());
+    let answer = ask(&disk, 3).await.unwrap();
+    assert!(matches!(answer, PathAnswer::Bytes(bytes) if bytes == [3]));
+    assert!(!first.same_channel(&kept().await), "the one that knows it");
 }
 
 /// From a refusal until the new API is known, the view refuses calls itself.
@@ -1164,6 +1249,49 @@ async fn a_value_staged_again_is_not_lost() {
     handled(&view, "lamp", Some(2)).await;
     write_level(view.commander(), 5).await.unwrap();
     commit(view.commander()).await.unwrap();
+}
+
+/// A device that starts again counts the first load again, with nothing staged. Link setup doesn't tell that from a gap,
+/// so after any reconnect the values count as lost.
+#[tokio::test]
+async fn a_reconnect_loses_the_staged_values() {
+    let lamp = Module::lamp();
+    let mut b = bench(lamp.clone(), Some(1), crate::DEFAULT_MAX_SEQ).await;
+    let view = b.view().await.unwrap();
+    let cmd = view.commander();
+    write_level(cmd, 5).await.unwrap();
+    b.reconnect().await;
+    lost_level(commit(cmd).await, &[SLOT]);
+
+    write_level(cmd, 6).await.unwrap();
+    commit(cmd).await.unwrap();
+    // the only commit that got there; the view may still ask for its slot's presence after it
+    let is_commit = |s: &Seen| s.ran && s.path.is_empty() && s.tags == [lamp.tag()];
+    assert!(b.seen().iter().any(is_commit));
+}
+
+/// A write that the module refused stages nothing: the value written before the reload is lost still, and one never
+/// taken isn't there to be lost.
+#[tokio::test]
+async fn a_refused_write_stages_nothing() {
+    let lamp = Module::lamp();
+    let b = bench(lamp.clone(), Some(1), crate::DEFAULT_MAX_SEQ).await;
+    let view = b.view().await.unwrap();
+    let cmd = view.commander();
+    let reload = async |load| {
+        b.load(lamp.clone());
+        b.announce();
+        handled(&view, "lamp", Some(load)).await;
+    };
+    write_level(cmd, 5).await.unwrap();
+    reload(2).await;
+    b.slot.locked().write_fails = true;
+    write_level(cmd, 6).await.unwrap_err();
+    lost_level(commit(cmd).await, &[SLOT]);
+
+    write_level(cmd, 7).await.unwrap_err();
+    reload(3).await;
+    commit(cmd).await.unwrap();
 }
 
 /// A slot that doesn't count its loads gets the requests it always got, and its view learns another API as before.

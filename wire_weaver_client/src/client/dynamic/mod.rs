@@ -24,9 +24,9 @@ use crate::client::prepared_stream_open::RawOpenResult;
 use crate::error_list;
 use crate::observe::{ObserveMode, PreparedObserve};
 use crate::{
-    AckMode, BatchItem, Commander, CreditConfig, Error, Hold, PositionedStream, PreparedCommit,
-    PreparedHold, PreparedRead, PreparedStreamOpen, RawStreamEvent, Sink, Stream, StreamCursor,
-    StreamError, TypedStreamEvent,
+    AckMode, BatchItem, Commander, CreditConfig, Error, Hold, PositionedStream, PreparedArm,
+    PreparedCommit, PreparedHold, PreparedRead, PreparedStreamOpen, RawStreamEvent, Sink, Stream,
+    StreamCursor, StreamError, TypedStreamEvent,
 };
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -43,8 +43,9 @@ use ww_client_server::{
 use ww_numeric::NumericValue;
 use ww_self::errors::{error_list_contains, error_value_name, fmt_error_list};
 use ww_self::{
-    ApiBundleOwned, ApiItemKindOwned, ApiItemOwned, ApiLevelOwned, ArgumentOwned, Delivery,
-    ErrorVariantOwned, FlowControl, Multiplicity, PropertyAccess, TypeOwned, ValueOwned,
+    ApiBundleOwned, ApiItemKindOwned, ApiItemOwned, ApiLevelLocationOwned, ApiLevelOwned,
+    ArgumentOwned, Delivery, ErrorVariantOwned, FlowControl, Multiplicity, PropertyAccess,
+    TypeOwned, ValueOwned,
 };
 
 /// API root, trait, method, property, stream or an array of them, found by walking an [ApiBundleOwned].
@@ -607,6 +608,54 @@ impl DynResource {
     pub fn prepare_hold(&self, cmd: &Commander, who: &str) -> Result<PreparedHold, Error> {
         self.level()?;
         Ok(cmd.prepare_hold(self.path_kind()?, who))
+    }
+
+    /// The trait `ww_arming::Arming` (SRV-122) in this level: who has it armed. `None` in a level that isn't armed by
+    /// itself, and where the device leaves the trait out.
+    pub fn arming(&self) -> Option<DynResource> {
+        let level = self.level().ok()?;
+        let mount = level.items.iter().find(|item| self.is_arming(item))?;
+        let mount = self.child(&mount.ident).ok()?;
+        (!mount.is_omitted()).then_some(mount)
+    }
+
+    /// Whether `item` is the trait `ww_arming::Arming`, also where the bundle only names it.
+    fn is_arming(&self, item: &ApiItemOwned) -> bool {
+        let ApiItemKindOwned::Trait { trait_idx, .. } = &item.kind else {
+            return false;
+        };
+        let (crate_idx, name) = match self.bundle.traits.get(trait_idx.0 as usize) {
+            Some(ApiLevelLocationOwned::InLine { level, .. }) => {
+                (level.crate_idx, &level.trait_name)
+            }
+            Some(ApiLevelLocationOwned::SkippedFullVersion {
+                crate_idx,
+                trait_name,
+                ..
+            }) => (*crate_idx, trait_name),
+            _ => return false,
+        };
+        let its_crate = self.bundle.crate_name(crate_idx.0);
+        name == "Arming" && !item.is_array() && its_crate.is_ok_and(|name| name == "ww_arming")
+    }
+
+    /// Arms this level (SRV-122), see [Commander::prepare_arm].
+    ///
+    /// # Errors
+    ///
+    /// [Error::User] for a level that no program arms: it has no `ww_arming::Arming`, or the device leaves the trait
+    /// out. [Error::NotImplementedByDevice] when the device leaves the level out, [Error::Other] when this is none.
+    pub fn prepare_arm(&self, cmd: &Commander, who: &str) -> Result<PreparedArm, Error> {
+        self.level()?;
+        let level = self.path_kind()?;
+        let mount = self.arming().ok_or_else(|| {
+            Error::User(format!(
+                "'{}' can't be armed: the device has no ww_arming::Arming in it",
+                self.display_path()
+            ))
+        })?;
+        let item = mount.item.as_ref().expect("a child is an item");
+        Ok(cmd.prepare_arm(level, item.id, who))
     }
 
     /// This property's `value` for [Hold::values], under the level that is held.

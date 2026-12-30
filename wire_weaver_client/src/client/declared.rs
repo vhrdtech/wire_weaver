@@ -4,6 +4,8 @@ use crate::{DynResource, Error};
 use std::fmt::{Display, Formatter};
 use ww_self::{SafeEvent, ValueOwned};
 
+mod text;
+
 /// A value the device writes to a property of a level by itself, as the API declares it. From [declared_safe].
 #[derive(Clone, Debug)]
 #[non_exhaustive]
@@ -83,18 +85,18 @@ pub fn declared_safe(level: &DynResource) -> Result<Vec<DeclaredSafe>, Error> {
 /// The value `text` says for `property`.
 fn work_out(property: &DynResource, text: &str) -> Result<SafeValue, NotKnown> {
     let (ty, _) = property.property().map_err(not_known)?;
-    let value = match text {
-        "true" => ValueOwned::Bool(true),
-        "false" => ValueOwned::Bool(false),
-        _ => return Err(not_known(format!("`{text}` is no value this client reads"))),
-    };
-    let bytes = value.ser_shrink_wrap_dyn(ty, property.bundle());
-    let bytes = bytes.map_err(not_known)?;
+    let bundle = property.bundle();
+    let value = text::value(text, ty, bundle).map_err(not_known)?;
+    let bytes = value.ser_shrink_wrap_dyn(ty, bundle).map_err(not_known)?;
     Ok(SafeValue { value, bytes })
 }
 
+/// With the causes of `why`, where it has some.
 fn not_known(why: impl Display) -> NotKnown {
     NotKnown {
         why: format!("{why:#}"),
     }
 }
+
+#[cfg(test)]
+mod tests;

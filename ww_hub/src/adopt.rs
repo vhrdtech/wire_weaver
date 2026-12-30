@@ -99,7 +99,9 @@ pub(crate) async fn commit(
     let key = handover.key.clone();
     let tunnel = hub.client_like(client);
     let queue = TunnelQueue::new();
-    let (in_flight, streams) = (handover.link.in_flight.len(), handover.link.streams.len());
+    let link = &handover.link;
+    let in_flight = link.in_flight.len();
+    let streams = link.streams.len() + link.streams_in_slots.len();
     let adopt = device::adopt(hub, handover, slot, tunnel, queue.clone());
     // the holder waits for this answer: give it before the holder gives up
     let adopted = tokio::time::timeout(ADOPT_COMMIT_TIMEOUT, adopt)

@@ -26,12 +26,13 @@ impl Acts {
         let (Some(path), Ok(request)) = (path, Request::from_ww_bytes(request)) else {
             return Acts::Anywhere;
         };
-        match &request.kind {
-            RequestKind::At { kind, .. } => match kind.read() {
-                Ok(timed) => Self::of_kind(&timed, path),
-                Err(_) => Acts::Anywhere,
-            },
-            kind => Self::of_kind(kind, path),
+        let done = match &request.kind {
+            RequestKind::At { kind, .. } => kind.read().and_then(|timed| timed.innermost()),
+            kind => kind.innermost(),
+        };
+        match done {
+            Ok(kind) => Self::of_kind(&kind, path),
+            Err(_) => Acts::Anywhere,
         }
     }
 

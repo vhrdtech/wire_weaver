@@ -11,6 +11,7 @@ pub mod hold;
 pub mod introspect;
 pub mod keyed;
 pub mod mount;
+pub(crate) mod mount_tags;
 pub mod multi;
 pub mod observe;
 pub(crate) mod observe_path;

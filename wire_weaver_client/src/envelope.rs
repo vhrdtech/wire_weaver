@@ -186,12 +186,19 @@ pub fn explain_request<'r>(
         let at = b.at(&rd);
         let kind: RequestKind = rd.read()?;
         let end = b.at(&rd);
+        let outer = request_variant(&kind);
+        // a request into a mount slot is what it does there (SRV-129)
+        let kind = kind.innermost()?;
         let variant = request_variant(&kind);
         title = match &resource {
             Some(r) => format!("Request {variant} {}", r.path()),
             None => format!("Request {variant}"),
         };
-        b.node(1, "kind", "RequestKind", at, end, Some(variant.to_string()));
+        let shown = match variant == outer {
+            true => variant.to_string(),
+            false => format!("{outer}, {variant} inside"),
+        };
+        b.node(1, "kind", "RequestKind", at, end, Some(shown));
         b.discriminant(2, at);
         let payload = match &kind {
             RequestKind::Call { args } => Some(("args", args.as_slice(), Payload::Args)),

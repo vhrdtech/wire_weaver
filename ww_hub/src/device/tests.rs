@@ -3,6 +3,9 @@
 use super::*;
 use wire_weaver::shrink_wrap::UNib32;
 use wire_weaver_client::ww_client_server::ResourceIndex;
+use wire_weaver_client::ww_client_server::observe::{
+    Budget, ObserveEntry, ObserveMode, ObserveRequestOwned,
+};
 use wire_weaver_client::ww_client_server::ww_si::Micros;
 
 fn entry(index: u32, mode: ObserveMode) -> ObserveEntry {

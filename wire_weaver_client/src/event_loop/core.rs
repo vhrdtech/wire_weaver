@@ -130,6 +130,7 @@ pub(crate) enum ToRx {
         stream_event_tx: StreamUpdateSender,
         registered_tx: oneshot::Sender<()>,
         sink: Option<std::sync::Arc<crate::client::sink::SinkLink>>,
+        mount: crate::client::mount_tags::MountBinding,
     },
     /// A forwarded request with this seq was sent ([Command::Forward]): its answers go to the forward sink.
     /// Delivered before the request frame leaves, as [ToRx::Expect].

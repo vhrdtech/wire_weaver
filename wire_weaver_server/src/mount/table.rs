@@ -455,6 +455,14 @@ impl<C: Connect> Mounts<C> {
         });
     }
 
+    /// The backend mounted at `api_path` came up with `info` and introspection off, as [run](Self::run) finds it.
+    #[cfg(test)]
+    pub(crate) fn came_up(&self, api_path: &[ResourceIndex], info: DeviceInfoOwned) {
+        let key = ids(api_path);
+        let epoch = locked(&self.table).slots[&key].epoch;
+        self.up(&key, api_path, epoch, info, None);
+    }
+
     /// The slot's backend went away, or never came up.
     fn absent(&self, key: &[u32], api_path: &[ResourceIndex], epoch: u64, why: &LinkDown) {
         {

@@ -1447,7 +1447,7 @@ pub fn table() -> Vec<Typed> {
         case_debug("api.mount.presence.up", || mount_up(None)),
         case_debug("api.mount.presence.up_no_load", || mount_up(None)),
         case_debug("api.mount.presence.up_loaded", || {
-            mount_up(Some(ww_si::Seq::new(200)))
+            mount_up(Some(wire_weaver::ww_api::mount::LoadCount(200)))
         }),
         case(
             "api.mount.name",
@@ -2537,7 +2537,7 @@ fn mount_tag(first: u8) -> ww_client_server::mount::ApiTag {
 
 /// A mount slot's presence with a backend mounted (SRV-76): crate, version, hashes, wire version and which load it is.
 fn mount_up(
-    load: Option<ww_si::Seq<wire_weaver::ww_api::mount::units::Load, u8>>,
+    load: Option<wire_weaver::ww_api::mount::LoadCount>,
 ) -> wire_weaver::ww_api::mount::MountPresenceOwned {
     use wire_weaver::ww_version::{
         ApiHashOwned, ApiHashPairOwned, FullVersionOwned, VersionOwned, WireVersion,

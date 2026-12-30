@@ -8,6 +8,7 @@ mod clock_sync;
 mod tests {
     mod can_adapter;
     mod captures;
+    mod slot;
     mod stall;
     use std::path::PathBuf;
     use std::sync::{Arc, Mutex};
@@ -309,6 +310,17 @@ mod tests {
             }
             false
         });
+        serve(name, device, seen, linger, captures)
+    }
+
+    /// A hub with `device`, the test device at `hub/<name>`.
+    fn serve(
+        name: &str,
+        device: TestDevice,
+        seen: Arc<Mutex<Seen>>,
+        linger: Duration,
+        captures: Option<Arc<dyn ww_hub::CaptureHost>>,
+    ) -> Bench {
         let dir = runtime_dir(name);
         let bound = Bound::bind(HubConfig {
             runtime_dir: dir.clone(),
@@ -332,7 +344,7 @@ mod tests {
             device,
             seen,
             dir,
-            key: format!("inproc:{path}"),
+            key: format!("inproc:hub/{name}"),
             hub: tokio::spawn(bound.run()),
             shutdown,
         }

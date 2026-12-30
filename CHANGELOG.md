@@ -12,6 +12,10 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 ## [Unreleased]
 
 - Redundant CAN takes less CPU time to receive: an empty bus costs one short look (TR-49). See `ww_device`.
+- Clients name the API a mount slot's requests were built for, once the slot counts its loads (SRV-129). See `wire_weaver_client`.
+- A mount view works inside another mount view and ends with the slot it is in (SRV-129). See `wire_weaver_client`.
+- A cancel of a request that waits for a mounted backend is answered at once (SRV-78). See `wire_weaver_server`.
+- The ww hub keeps programs built for different modules of a mount slot apart (SRV-129). See `ww_hub`.
 - Requests into a mount slot can name the API they were built for; nothing checks it yet (SRV-129). See `ww_client_server`.
 - The model of redundant CAN covers stops and slots, and found two faults in their order (TR-49). See `models/redundant_can`.
 - An API built at start streams numbers in batches, and clients observe its properties (SRV-124). See `ww_registry`.

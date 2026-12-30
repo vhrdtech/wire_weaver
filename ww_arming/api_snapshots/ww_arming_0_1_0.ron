@@ -1,6 +1,6 @@
 // ww_arming 0.1.0 traits and types, saved by `ww api save`.
 // Do not edit, bump the crate version and save a new snapshot instead.
-// shrink_wrap sha256: 481419e6172a1f6d2274f10c4fa53e4fc8e69a5e4b6dea12a5addd7c20749bef
+// shrink_wrap sha256: af633d70bca0b2d1cd5323821760535d2f02edc93b63223ca59f502c48526ce2
 (magic: 2837124336, ww_self_version: (major: 0, minor: 19, patch: 0), root: (docs: [
     "A program arms a level of a device\'s API, and the device writes the level\'s safe values when the program\'s pings",
     "stop (SRV-122).",
@@ -303,12 +303,48 @@
         220,
         190,
     ]),
+    InLine(ty: Struct((size: Unsized, crate_idx: 0, docs: [
+        "The arguments of [Arming::arm](crate::Arming::arm).",
+    ], ident: "ArmArgs", generics: [], fields: Named([
+        (ident: Some("id"), default: None, since: None, ty: OutOfLine(type_idx: 0), docs: [
+            "The secret of the program.",
+        ], slot: None, series_opaque: false),
+        (ident: Some("take"), default: None, since: None, ty: OutOfLine(type_idx: 1), docs: [
+            "Its terms.",
+        ], slot: None, series_opaque: false),
+    ]), sparse: false, path: Some([
+        "calls",
+    ]), instance_of: None, extra: None)), crate_idx: 0),
+    InLine(ty: Struct((size: Unsized, crate_idx: 0, docs: [
+        "The arguments of [Arming::disarm](crate::Arming::disarm).",
+    ], ident: "DisarmArgs", generics: [], fields: Named([
+        (ident: Some("id"), default: None, since: None, ty: OutOfLine(type_idx: 0), docs: [
+            "The secret of the program.",
+        ], slot: None, series_opaque: false),
+        (ident: Some("how"), default: None, since: None, ty: OutOfLine(type_idx: 4), docs: [
+            "How its arming ends.",
+        ], slot: None, series_opaque: false),
+    ]), sparse: false, path: Some([
+        "calls",
+    ]), instance_of: None, extra: None)), crate_idx: 0),
+    InLine(ty: Struct((size: Unsized, crate_idx: 0, docs: [
+        "The arguments of [Arming::ping](crate::Arming::ping).",
+    ], ident: "PingArgs", generics: [], fields: Named([
+        (ident: Some("id"), default: None, since: None, ty: OutOfLine(type_idx: 0), docs: [
+            "The secret of the program.",
+        ], slot: None, series_opaque: false),
+    ]), sparse: false, path: Some([
+        "calls",
+    ]), instance_of: None, extra: None)), crate_idx: 0),
 ], traits: [
     InLine(level: (docs: [
         "Who has the level it is mounted in, and until when.",
         "",
         "`arm`, `ping` and `disarm` run as they arrive. A device refuses them at a shared time, in a multi request and from",
         "the bus: one that waits in the device could outlive its program and keep an output on.",
+        "",
+        "A program uses `arm(who)` of its generated client. The calls here have nothing of what that adds: the pings, the claim",
+        "in the ww hub, and the refusal of the program\'s own writes once it lost the level.",
     ], crate_idx: 0, trait_name: "Arming", items: [
         (id: 0, kind: Method(args: [
             (ident: "id", ty: OutOfLine(type_idx: 0), default: None, flatten: false),

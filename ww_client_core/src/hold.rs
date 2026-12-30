@@ -1,6 +1,7 @@
-//! When a holder gives its next sign of life (SRV-118), and when it has to take its hold for lost.
+//! When a program gives the next sign of life for a level it holds (SRV-118) or has armed (SRV-122), and when it has to
+//! take the level for lost.
 
-use ww_client_server::hold::Millis;
+use ww_client_server::terms::Millis;
 
 use crate::time::{Span, Time};
 

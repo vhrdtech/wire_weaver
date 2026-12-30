@@ -48,14 +48,12 @@ use wire_weaver::lifecycle::{
     ArmTable, Event, Gate, HoldRule, Instant, Level, Levels, PLACES_MAX, Place, SAFE_PATH_LEN_MAX,
     Step,
 };
-use wire_weaver::prelude::derive_shrink_wrap;
 use wire_weaver::shrink_wrap::{
     ArrayString, DeserializeShrinkWrap, Error as ShrinkWrapError, UNib32,
 };
 use wire_weaver::ww_version::Version;
-use ww_arming::{
-    ArmId, ArmState, End, EndRecord, Ended, Granted, NAME_LEN_MAX, NotArmed, Steps, Take,
-};
+use ww_arming::calls::{ARM, ArmArgs, DISARM, DisarmArgs, PING, PingArgs};
+use ww_arming::{ArmId, ArmState, End, EndRecord, Ended, Granted, NAME_LEN_MAX, NotArmed, Steps};
 use ww_client_server::builder::{PlainKind, write_request};
 use ww_client_server::terms::{
     HOLD_TIME_MIN, HOLDER_NAME_LEN_MAX, HoldRefusal, ItemCount, Millis, WithoutHost, holder_name,
@@ -84,11 +82,6 @@ pub const LATE_MESSAGES_MAX: u8 = 64;
 /// How long a server reads such messages, from when it saw the deadline pass.
 pub const LATE_MAX: Millis<u32> = Millis::new(100);
 
-/// The resource ids of the trait's methods.
-const ARM: u32 = 0;
-const PING: u32 = 1;
-const DISARM: u32 = 2;
-
 /// The number of no server: any one ends the arming.
 const ANY_SERVER: u8 = u8::MAX;
 
@@ -102,26 +95,6 @@ const _: () = assert!(
     NAME_LEN_MAX == HOLDER_NAME_LEN_MAX,
     "a cut name has to fit a slot"
 );
-
-/// The arguments of `arm`, with the bytes of the generated client's.
-#[derive_shrink_wrap]
-struct ArmArgs<'i> {
-    id: ArmId,
-    take: Take<'i>,
-}
-
-/// The argument of `ping`.
-#[derive_shrink_wrap(borrowed)]
-struct PingArgs {
-    id: ArmId,
-}
-
-/// The arguments of `disarm`.
-#[derive_shrink_wrap(borrowed)]
-struct DisarmArgs {
-    id: ArmId,
-    how: End,
-}
 
 /// The armed levels of a device with `PLACES` places (`PLACES` of its generated server), a `static` of the firmware.
 pub struct Arms<const PLACES: usize> {

@@ -23,6 +23,11 @@ use ww_api::shrink_wrap::ArrayString;
 use ww_si::units::Item;
 use ww_si::{Fixed, Millis, prefix::One};
 
+pub mod calls;
+
+/// Wire version of the trait and its types: programs on its line understand the calls.
+pub const WIRE: ww_api::ww_version::WireVersion = ww_api::wire_version!();
+
 /// Bytes a device keeps of a program's name: a longer one is cut at a character.
 pub const NAME_LEN_MAX: usize = 16;
 
@@ -30,6 +35,9 @@ pub const NAME_LEN_MAX: usize = 16;
 ///
 /// `arm`, `ping` and `disarm` run as they arrive. A device refuses them at a shared time, in a multi request and from
 /// the bus: one that waits in the device could outlive its program and keep an output on.
+///
+/// A program uses `arm(who)` of its generated client. The calls here have nothing of what that adds: the pings, the claim
+/// in the ww hub, and the refusal of the program's own writes once it lost the level.
 #[ww_trait]
 pub trait Arming {
     /// Takes the level for the program `id`, or changes the time and the name of its arming. Sent again after a lost

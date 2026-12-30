@@ -20,7 +20,7 @@
 #[cfg(feature = "std")]
 extern crate std;
 
-#[cfg(feature = "lifecycle")]
+#[cfg(feature = "signs")]
 mod hold;
 mod requests;
 mod rx;
@@ -29,7 +29,7 @@ mod store;
 mod time;
 mod tx;
 
-#[cfg(feature = "lifecycle")]
+#[cfg(feature = "signs")]
 pub use hold::{FEEDS_PER_TIME, Feeding};
 pub use requests::{Answer, Expired, LATE_ANSWER, Queued, Requests, Waiting};
 pub use rx::{DeviceAnswer, Dropped, LinkRx, PEER_TIMEOUT, Received, Refused, same_line};

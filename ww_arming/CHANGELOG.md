@@ -8,5 +8,6 @@
 
 ### Features
 
+- Module `calls`: item ids and arguments of the trait's calls, for clients, hubs and devices (SRV-122).
 - Wire version w1.0, with a snapshot: from now on the trait only gets compatible additions (SRV-122, EVO-116).
 - New crate: the trait `Arming`, whose level goes to its safe values when a program's pings stop (SRV-122).

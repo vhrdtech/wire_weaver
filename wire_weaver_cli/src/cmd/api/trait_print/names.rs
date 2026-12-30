@@ -138,13 +138,14 @@ pub(super) fn crate_ident(name: &str) -> Result<String> {
 }
 
 /// `lines` as doc comments, one per line. A line with control characters, a line break among them, is written as
-/// an escaped string, so that a device's text never becomes code.
+/// an escaped string, so that a device's text never becomes code. It starts with the space that a `/// line` has: the
+/// macros take the indent that all lines share off each of them.
 pub(super) fn docs(lines: &[String]) -> String {
     lines
         .iter()
         .map(|line| {
             if line.chars().any(char::is_control) {
-                format!("#[doc = {line:?}]\n")
+                format!("#[doc = {:?}]\n", format!(" {line}"))
             } else if line.is_empty() {
                 "///\n".to_owned()
             } else {
@@ -358,10 +359,18 @@ mod tests {
     }
 
     #[test]
+    fn the_lines_of_a_doc_share_their_indent() {
+        assert_eq!(
+            docs(&["plain".into(), "a\tb".into()]),
+            "/// plain\n#[doc = \" a\\tb\"]\n"
+        );
+    }
+
+    #[test]
     fn a_devices_text_never_becomes_code() {
         assert_eq!(
             docs(&["a\nfn evil() {}".into()]),
-            "#[doc = \"a\\nfn evil() {}\"]\n"
+            "#[doc = \" a\\nfn evil() {}\"]\n"
         );
         assert_eq!(docs(&["plain".into(), String::new()]), "/// plain\n///\n");
         for text in [

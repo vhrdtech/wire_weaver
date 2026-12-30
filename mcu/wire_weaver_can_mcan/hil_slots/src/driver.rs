@@ -28,7 +28,7 @@ use ww_device::can::hold::{
 };
 use ww_device::can::schedule::{EachSlot, SlotInterrupt, SlotStart};
 use ww_device::can::{CanFilters, CanQueue, CanQueueState, CanRx, CanRxFrame, CanTx, TxStamp};
-use ww_device::{Clock, EmbassyClock, Instant};
+use ww_device::{Clock, EmbassyClock, Instant, Priority};
 use ww_link::CanId;
 use ww_link::can::{ALL, CanNodeId};
 use ww_si::Micros;
@@ -721,8 +721,8 @@ impl<R: CanRx> CanRx for Watched<R> {
         Ok(frame)
     }
 
-    fn has_urgent(&mut self) -> bool {
-        self.half.has_urgent()
+    fn next_priority(&mut self) -> Option<Priority> {
+        self.half.next_priority()
     }
 
     fn take_rx_overflows(&mut self) -> u32 {

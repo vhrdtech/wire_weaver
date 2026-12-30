@@ -1799,6 +1799,38 @@ async fn a_later_stop_is_not_given_up_with_an_earlier_one() {
     .await;
 }
 
+/// Two stops soon after each other are delivered while one bus is cut. That one gives up each a window after its own
+/// delivery. It would otherwise send the second one so late that a receiver takes it for a new stop.
+#[tokio::test(start_paused = true)]
+async fn each_stop_is_given_up_after_a_window_of_its_own() {
+    async fn on<const BUSES: usize>(second_after: Duration) {
+        let rig = StopRig::<BUSES>::new(false);
+        let test = async {
+            rig.connect(0, false);
+            rig.stop(7);
+            rig.world.sleep(second_after).await;
+            rig.stop(8);
+            // its frame, the look that finds it delivered, a window, and the look after that: one each quarter of a window
+            rig.world.sleep(us(3300)).await;
+            rig.connect(0, true);
+            rig.world.sleep(ms(5)).await;
+            assert_eq!(rig.state(), StopState::Idle);
+        };
+        rig.run(test).await;
+        assert_eq!(rig.rigs[0].frames(), [0; 0], "{second_after:?}");
+        for whole in &rig.rigs[1..] {
+            assert_eq!(whole.frames(), [7, 8]);
+        }
+    }
+    run(async {
+        for second_after in [us(600), us(900), us(1200)] {
+            on::<2>(second_after).await;
+            on::<3>(second_after).await;
+        }
+    })
+    .await;
+}
+
 /// One bus delivers a stop, and is cut before the firmware sends the same one again. No bus delivered that one, so the
 /// other bus keeps it past the window of the first, and sends it with its own count: a receiver takes it for a new one.
 #[tokio::test(start_paused = true)]

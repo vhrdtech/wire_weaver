@@ -591,6 +591,8 @@ struct Kept<D> {
     is_checked: bool,
     /// When it is too old, for a value with a limit
     due: Option<D>,
+    /// When a stop is given up, once another bus delivered it
+    give_up: Option<Instant>,
 }
 
 impl<D: Copy> Kept<D> {
@@ -606,6 +608,7 @@ impl<D: Copy> Kept<D> {
             has_data: false,
             is_checked: false,
             due: None,
+            give_up: None,
         }
     }
 }
@@ -715,8 +718,6 @@ pub struct Hold<const FRAMES: usize, const LEN: usize, A: Age = NoAge> {
     delivered: Option<StopCount>,
     /// The last stop known to be delivered on another bus, while one waits here
     elsewhere: Option<StopCount>,
-    /// The stops up to this one were delivered on another bus, and are given up then
-    give_up: Option<(StopCount, Instant)>,
     /// Every bus has to deliver a stop
     stops_on_every_bus: bool,
     age: A,
@@ -776,7 +777,6 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
             slots: SlotCounts::NEW,
             delivered: None,
             elsewhere: None,
-            give_up: None,
             stops_on_every_bus: false,
             age,
             offered: None,
@@ -965,7 +965,8 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
     }
 
     /// One of several buses: another one delivered the stops up to `delivered`. Those still wait here for `window` and are
-    /// given up then. Call it again and again while it is true: a stop waits.
+    /// given up then. The time of each one starts with the first call that knows of its delivery. Call it again and again
+    /// while it is true: a stop waits.
     pub fn limit_stops<C: TakeBack>(
         &mut self,
         can: &mut C,
@@ -977,24 +978,20 @@ impl<const FRAMES: usize, const LEN: usize, A: Age> Hold<FRAMES, LEN, A> {
         let stops = self.stops();
         if stops == 0 || self.stops_on_every_bus {
             self.elsewhere = None;
-            self.give_up = None;
             return stops > 0;
         }
         self.elsewhere = delivered.or(self.elsewhere);
-        if self.give_up.is_none()
-            && let Some(last) = self.elsewhere
-            && StopCount::of(self.kept[0].id).is_up_to(last)
-        {
-            self.give_up = Some((last, now + window));
+        let mut old = 0;
+        if let Some(last) = self.elsewhere {
+            let kept = self.kept[..stops].iter_mut();
+            for kept in kept.take_while(|kept| StopCount::of(kept.id).is_up_to(last)) {
+                let give_up = *kept.give_up.get_or_insert(now + window);
+                old += usize::from(now >= give_up);
+            }
         }
-        if let Some((last, at)) = self.give_up
-            && now >= at
-        {
-            self.give_up = None;
-            let old = self.kept[..stops].iter();
-            let old = old.take_while(|kept| StopCount::of(kept.id).is_up_to(last));
-            let count = old.count();
-            self.drop_stops(can, 0..count);
+        if old > 0 {
+            // the first ones: a later stop is never delivered before an earlier one
+            self.drop_stops(can, 0..old);
         }
         self.stops() > 0
     }

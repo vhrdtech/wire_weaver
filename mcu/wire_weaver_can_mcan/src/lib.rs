@@ -72,8 +72,8 @@ use embassy_sync::blocking_mutex::Mutex;
 use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
 use embassy_sync::waitqueue::AtomicWaker;
 use embassy_time::{Duration, Timer, with_timeout};
-use ww_device::Instant;
 use ww_device::can::{CanFilter, CanRx, CanRxFrame, CanTx, TxStamp};
+use ww_device::{Instant, Priority};
 
 use bus_off::Step;
 pub use bus_off::{BusOffRecovery, GOOD_AFTER};
@@ -686,8 +686,8 @@ impl CanRx for McanRx<'_> {
         .await
     }
 
-    fn has_urgent(&mut self) -> bool {
-        received::has_urgent(self.can.instance)
+    fn next_priority(&mut self) -> Option<Priority> {
+        received::next_priority(self.can.instance)
     }
 
     /// The frames lost since the last call, with a full queue ([McanCan::rx_lost] tells which). A full RX FIFO counts as

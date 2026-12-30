@@ -106,6 +106,7 @@
 - A commit under way while its module is loaded again fails with `Error::StagedLost`; a slot applies none of it (SRV-129).
 - A commit in a view inside another view names the values lost with a reload of the outer module (SRV-129).
 - Observing the root level of a mounted API goes on when the client reads the introspection data of that API (SRV-129).
+- With over 256 staged values in a mount view, a commit of one level tells when a reload lost the rest (SRV-129).
 - An observed level shared by two views of a mount slot goes on when the first view is dropped (SRV-129).
 - A mount view forgets keys and `const` values as soon as its slot announces a reload of the same API (SRV-129).
 - Global trait paths stay those of the API in use when another one was learned and refused (SRV-129).

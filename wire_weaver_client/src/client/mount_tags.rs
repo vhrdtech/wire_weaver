@@ -256,6 +256,17 @@ struct Staged {
     write: u64,
 }
 
+/// Values past [STAGED_MAX], not known by path: a commit of any level may miss some of them.
+#[derive(Debug)]
+struct Others {
+    loads: Loads,
+    /// The last write among them
+    write: u64,
+}
+
+/// Their name in [Error::StagedLost].
+const OTHERS: &str = "others";
+
 /// The loads of the slots on the way to an API, the innermost first: another one of any of them is another module.
 type Loads = Vec<Option<LoadCount>>;
 
@@ -263,8 +274,29 @@ type Loads = Vec<Option<LoadCount>>;
 #[derive(Debug, Default)]
 struct StagedValues {
     values: Vec<Staged>,
+    /// Two at most, the older first: of the loads now, and of any before
+    others: Vec<Others>,
     /// Staged values written so far
     writes: u64,
+}
+
+impl StagedValues {
+    fn is_empty(&self) -> bool {
+        self.values.is_empty() && self.others.is_empty()
+    }
+
+    /// A value past [STAGED_MAX] was written in `loads`.
+    fn add_other(&mut self, loads: Loads, write: u64) {
+        if let Some(others) = self.others.iter_mut().find(|o| o.loads == loads) {
+            others.write = write;
+            return;
+        }
+        // both are of loads before: lost all the same, and the later one tells of it
+        if self.others.len() == 2 {
+            self.others.remove(0);
+        }
+        self.others.push(Others { loads, write });
+    }
 }
 
 /// A commit on its way: once it succeeded, what was written before it isn't staged anymore, and once a slot refused it,
@@ -485,26 +517,15 @@ impl ViewState {
             known.write = write;
             return;
         }
-        match values.len() {
-            0..STAGED_MAX => values.push(Staged {
+        if values.len() < STAGED_MAX {
+            values.push(Staged {
                 path,
                 name,
                 loads,
                 write,
-            }),
-            // at the root: only a commit of the whole API ends it
-            STAGED_MAX => values.push(Staged {
-                path: self.api.to_vec(),
-                name: "others".into(),
-                loads,
-                write,
-            }),
-            _ => {
-                // the loads stay: what was written to an earlier one is lost all the same
-                if let Some(others) = values.iter_mut().find(|s| *s.path == *self.api) {
-                    others.write = write;
-                }
-            }
+            });
+        } else {
+            staged.add_other(loads, write);
         }
     }
 
@@ -513,14 +534,17 @@ impl ViewState {
     fn on_commit(&self, path: &[ResourceIndex], loads: &[Option<LoadCount>]) -> Result<(), Error> {
         let mut staged = self.staged.locked();
         let is_lost = |s: &Staged| s.loads != *loads && s.path.starts_with(path);
-        self.take_lost(&mut staged, is_lost).map_or(Ok(()), Err)
+        let are_lost = |o: &Others| o.loads != *loads;
+        self.take_lost(&mut staged, is_lost, are_lost)
+            .map_or(Ok(()), Err)
     }
 
     /// A slot refused `commit`: the module that held what was written before it is gone. The error that names those
     /// values, which are forgotten; `None` when the view knew of none.
     fn commit_refused(&self, commit: &Commit) -> Option<Error> {
         let mut staged = self.staged.locked();
-        self.take_lost(&mut staged, |s| commit.has(s))
+        let are_lost = |o: &Others| o.write <= commit.writes;
+        self.take_lost(&mut staged, |s| commit.has(s), are_lost)
     }
 
     /// Forgets the values that are lost: the error that names them, `None` without any.
@@ -528,9 +552,15 @@ impl ViewState {
         &self,
         staged: &mut StagedValues,
         is_lost: impl Fn(&Staged) -> bool,
+        are_lost: impl Fn(&Others) -> bool,
     ) -> Option<Error> {
         let lost = staged.values.extract_if(.., |s| is_lost(s));
-        let values: Vec<String> = lost.map(|s| s.name).collect();
+        let mut values: Vec<String> = lost.map(|s| s.name).collect();
+        let others = staged.others.len();
+        staged.others.retain(|o| !are_lost(o));
+        if staged.others.len() < others {
+            values.push(OTHERS.into());
+        }
         (!values.is_empty()).then(|| Error::StagedLost {
             slot: self.slot(),
             values,
@@ -542,6 +572,10 @@ impl ViewState {
     fn committed(&self, commit: &Commit) {
         let mut staged = self.staged.locked();
         staged.values.retain(|s| !commit.has(s));
+        // which level each of them is in isn't known: only a commit of the whole API has them all
+        if self.api.starts_with(&commit.path) {
+            staged.others.retain(|o| o.write > commit.writes);
+        }
     }
 }
 
@@ -743,7 +777,7 @@ impl MountBinding {
             return None;
         }
         let staged = bound.view.staged.locked();
-        (!staged.values.is_empty()).then(|| Commit {
+        (!staged.is_empty()).then(|| Commit {
             path: path.clone(),
             writes: staged.writes,
         })
@@ -759,7 +793,7 @@ impl MountBinding {
     /// [Self::commit_of] a request as it is sent.
     fn commit_in(&self, request: &[u8]) -> Option<Commit> {
         // few views have staged values: the others don't read each request again
-        if self.bound()?.view.staged.locked().values.is_empty() {
+        if self.bound()?.view.staged.locked().is_empty() {
             return None;
         }
         let request = RequestOwned::from_ww_bytes_owned(request).ok()?;
@@ -932,6 +966,60 @@ pub(crate) mod tests {
 
     fn bytes(kind: &RequestKindOwned) -> Vec<u8> {
         kind.to_ww_bytes_owned().unwrap()
+    }
+
+    /// A view of the API at 0.1, which learned nothing.
+    fn view_state() -> Arc<ViewState> {
+        let api = ww_client_server::resource_path([0, 1]);
+        let facts = crate::Commander::new(tokio::sync::mpsc::channel(1).0).facts();
+        let facts = Arc::new(RwLock::new(facts));
+        ViewState::new(Arc::new(api), facts, MountBinding::default())
+    }
+
+    fn lost(error: Error) -> Vec<String> {
+        match error {
+            Error::StagedLost { values, .. } => values,
+            other => panic!("nothing is lost: {other:?}"),
+        }
+    }
+
+    /// The values past the ones known by name may be anywhere: a commit of one level names them too once they are gone,
+    /// and only a commit of the whole API ends them.
+    #[test]
+    fn a_commit_of_a_level_names_the_values_past_the_known_ones() {
+        let view = view_state();
+        let at = |ids: &[u32]| -> Vec<ResourceIndex> {
+            let ids = ids.iter().map(|id| ResourceIndex::new(UNib32(*id)));
+            view.api.iter().copied().chain(ids).collect()
+        };
+        let loads = |load| vec![Some(LoadCount(load))];
+        let count = u32::try_from(STAGED_MAX).unwrap();
+        let fill = |load| {
+            for i in 0..count {
+                view.remember(at(&[1, i]), format!("known{i}"), loads(load));
+            }
+            view.remember(at(&[2, 0]), "past".into(), loads(load));
+        };
+        let commit = |path| Commit {
+            path,
+            writes: view.staged.locked().writes,
+        };
+
+        fill(1);
+        view.committed(&commit(at(&[2])));
+        view.on_commit(&at(&[2]), &loads(1)).unwrap();
+        // written after the reload, they don't hide the ones before
+        view.remember(at(&[2, 1]), "past too".into(), loads(2));
+        let error = view.on_commit(&at(&[2]), &loads(2)).unwrap_err();
+        assert_eq!(lost(error), ["others"]);
+        view.on_commit(&at(&[2]), &loads(2)).unwrap();
+        // the ones of this load are known still
+        let error = view.on_commit(&at(&[2]), &loads(3)).unwrap_err();
+        assert_eq!(lost(error), ["others"]);
+
+        fill(3);
+        view.committed(&commit(at(&[])));
+        view.on_commit(&at(&[]), &loads(4)).unwrap();
     }
 
     #[test]

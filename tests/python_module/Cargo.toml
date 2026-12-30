@@ -7,7 +7,7 @@ rust-version.workspace = true
 authors.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "Tests of the Python module (TOOL-27, TOOL-46, TOOL-47): wire_weaver_py as an extension module, built by maturin."
+description = "Tests of the Python module (TOOL-27, TOOL-46, TOOL-47, TOOL-49): wire_weaver_py as an extension module, built by maturin."
 
 [lib]
 crate-type = ["cdylib"]

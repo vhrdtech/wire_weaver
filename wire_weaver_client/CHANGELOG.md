@@ -159,6 +159,7 @@
 
 ### Features
 
+- `DynResource::mount_slot` and `mounted_root` are public, for a program that keeps its `MountView`; `MountPresenceOwned` is re-exported (TOOL-49).
 - `PreparedHold::take` gives a `Hold`: fed by the client on request, kept over a reconnect, lost when dropped (SRV-118).
 - Recorded, traced and logged messages show a hold's token as zeros; raw frames still hold it (SRV-118).
 - `PreparedHold::without_claim` takes a hold without the claim of a level with `#[claim]` (SRV-118).

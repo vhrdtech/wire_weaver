@@ -31,6 +31,7 @@ mod describe;
 mod ended;
 mod hold;
 mod locked;
+mod mount;
 mod observe;
 mod opaque;
 mod positioned;
@@ -87,8 +88,15 @@ create_exception!(
     "The hold on the level is lost: the message says when and why, `level` names the level, `ago` is the time since in seconds. Calls and writes there raise it until the level is taken again."
 );
 
-/// The Python exception for a client's error: `TimeoutError`, `Disconnected`, `HoldLost`, `RemoteError` for a common
-/// error, `WireWeaverError` for the rest.
+create_exception!(
+    wire_weaver,
+    SlotEmpty,
+    WireWeaverError,
+    "Nothing is mounted in the slot, or what was mounted there is gone: nothing ran. The slot's `presence` says when something is there again."
+);
+
+/// The Python exception for a client's error: `TimeoutError`, `Disconnected`, `HoldLost`, `SlotEmpty`, `RemoteError`
+/// for a common error, `WireWeaverError` for the rest.
 pub fn client_err(e: Error) -> PyErr {
     match e {
         Error::Timeout => PyTimeoutError::new_err("no response from device"),
@@ -96,6 +104,7 @@ pub fn client_err(e: Error) -> PyErr {
             Disconnected::new_err(format!("the connection is closed ({e})"))
         }
         Error::HoldLost(lost) => Python::attach(|py| hold::lost_error(py, &lost)),
+        e if mount::is_empty(&e) => SlotEmpty::new_err(err_msg(e)),
         Error::Common(reply) => Python::attach(|py| common_error(py, &reply)),
         e => match e.common() {
             Some(c) => Python::attach(|py| common_error(py, &c.clone().into())),
@@ -142,6 +151,8 @@ pub(crate) struct Conn {
     pub(crate) runtime: &'static tokio::runtime::Runtime,
     /// Request timeout, None for the client default.
     pub(crate) timeout: Option<Duration>,
+    /// The mount slots looked into, and the slot this is the inside of.
+    pub(crate) mounts: mount::Mounts,
 }
 
 /// Connected device, its API resources are attributes: `dev.led_on()`, `dev.channel[0].gain.read()`.
@@ -163,6 +174,7 @@ impl Device {
             client,
             runtime,
             timeout,
+            mounts: mount::Mounts::default(),
         });
         Device {
             root: Node {
@@ -202,8 +214,8 @@ impl Device {
         names
     }
 
-    fn __repr__(&self) -> String {
-        self.root.tree()
+    fn __repr__(&self, py: Python<'_>) -> String {
+        self.root.tree(py)
     }
 
     /// API root, same resources as the device itself.
@@ -217,7 +229,7 @@ impl Device {
 
     /// The calls and types of the API as plain data, see [Node.describe](Node::describe).
     fn describe<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, pyo3::types::PyDict>> {
-        describe::describe(py, &self.root.res)
+        describe::describe(py, &self.root.res, Some(&self.conn))
     }
 
     /// API, link and protocol versions reported by the device, its wire version (EVO-24) and the hello generations
@@ -572,5 +584,6 @@ pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("Disconnected", m.py().get_type::<Disconnected>())?;
     m.add("SessionLost", m.py().get_type::<SessionLost>())?;
     m.add("HoldLost", m.py().get_type::<HoldLost>())?;
+    m.add("SlotEmpty", m.py().get_type::<SlotEmpty>())?;
     Ok(())
 }

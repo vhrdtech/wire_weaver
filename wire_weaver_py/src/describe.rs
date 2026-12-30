@@ -9,11 +9,15 @@
 //! |---|---|
 //! | `level` | `trait`, `items`; for an array the items of one element |
 //! | `keys` | `trait`, `items`, `of`: the array whose elements it finds, `key`: the key's type |
-//! | `mount` | `trait`, `items`, `expects`: the crate of the API expected there |
+//! | `mount` | `trait`, `items`, `expects`: the crate of the API expected there, `mounted` |
 //! | `method` | `args`, `returns`, `error`, `errors` |
 //! | `property` | `type`, `access` (`const`, `ro`, `rw`, `wo`), `observe`, `error`, `errors` of a write |
 //! | `stream` | `type` of an item, `delivery` (`plain`, `counted`, `reliable`), `batched`, `args`, `returns`, `error`, `errors` |
 //! | `sink` | `type` of an item, `credit` |
+//!
+//! `mounted`, also of a slot described by itself, is the API mounted there now: its `crate` and `version`, and what
+//! `describe()` gives of its root, with `types` of its own. `None` for an empty slot, without a device, and for the
+//! elements of an array, which are described one by one: `dev.ext["name"].describe()`.
 //!
 //! A type has `kind` and `name`, its Rust name, and what its kind adds. How a value of it looks in Python is the
 //! table of [`convert`](crate::convert):
@@ -33,11 +37,12 @@
 //! | `ref` | `ref`: the key of its definition in `types` |
 //! | `opaque` | nothing: this host has no definition of it |
 
-use crate::client_err;
 use crate::convert::type_name;
+use crate::{Conn, client_err, mount};
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyList};
 use std::collections::HashMap;
+use std::sync::Arc;
 use wire_weaver_client::ww_numeric::NumericBaseType;
 use wire_weaver_client::ww_self::units::{Bound as End, NumBounds, Wrapper, wrapper_of};
 use wire_weaver_client::ww_self::{
@@ -51,10 +56,15 @@ use ww_quantity::{
 };
 
 /// `res`, the API root or a level, as data: `trait`, `doc`, `path`, `items` and `types`, the definitions its types
-/// refer to by key.
-pub(crate) fn describe<'py>(py: Python<'py>, res: &DynResource) -> PyResult<Bound<'py, PyDict>> {
+/// refer to by key. What is mounted in its slots is asked for on `conn`.
+pub(crate) fn describe<'py>(
+    py: Python<'py>,
+    res: &DynResource,
+    conn: Option<&Arc<Conn>>,
+) -> PyResult<Bound<'py, PyDict>> {
     let mut d = Describer {
         py,
+        conn,
         bundle: res.bundle(),
         types: PyDict::new(py),
         keys: HashMap::new(),
@@ -77,6 +87,8 @@ fn doc(lines: &[String]) -> String {
 
 struct Describer<'a, 'py> {
     py: Python<'py>,
+    /// To look into mount slots, `None` offline and inside an array, whose elements share one description.
+    conn: Option<&'a Arc<Conn>>,
     bundle: &'a ApiBundleOwned,
     /// Key -> definition.
     types: Bound<'py, PyDict>,
@@ -95,7 +107,36 @@ impl<'py> Describer<'_, 'py> {
         for item in &level.items {
             items.append(self.item(res, item)?)?;
         }
-        out.set_item("items", items)
+        out.set_item("items", items)?;
+        if mount::is_slot(res) {
+            out.set_item("mounted", self.mounted(res)?)?;
+        }
+        Ok(())
+    }
+
+    /// The API mounted in `slot` now, `None` when nothing is, or this can't be asked.
+    fn mounted(&mut self, slot: &DynResource) -> PyResult<Option<Bound<'py, PyDict>>> {
+        let Some(conn) = self.conn else {
+            return Ok(None);
+        };
+        let Some(mounted) = mount::enter(self.py, slot, conn)? else {
+            return Ok(None);
+        };
+        let out = match &mounted.root {
+            Ok(root) => describe(self.py, root, Some(&mounted.conn))?,
+            Err(_) => {
+                // a backend that sends no introspection data: only its presence is known
+                let out = PyDict::new(self.py);
+                out.set_item("path", slot.path())?;
+                out.set_item("doc", "")?;
+                out.set_item("types", PyDict::new(self.py))?;
+                self.nested(&out, None)?;
+                out
+            }
+        };
+        out.set_item("crate", &mounted.api.crate_id)?;
+        out.set_item("version", format!("{:?}", mounted.api.version))?;
+        Ok(Some(out))
     }
 
     /// `item` of the level `parent`.
@@ -200,7 +241,12 @@ impl<'py> Describer<'_, 'py> {
             return out.set_item("items", PyList::empty(self.py));
         };
         match child.kind().map_err(client_err)? {
-            DynResourceKind::Array(_) => self.level(out, &child.index(0).map_err(client_err)?),
+            DynResourceKind::Array(_) => {
+                let conn = self.conn.take();
+                let element = self.level(out, &child.index(0).map_err(client_err)?);
+                self.conn = conn;
+                element
+            }
             _ => self.level(out, &child),
         }
     }

@@ -66,7 +66,8 @@ The [[dynamic client]] reaches a [[mounted]] item by name with `DynResource::wal
 - `hub.presence` stays the slot's own item, and `hub.api.presence` reaches an item of the mounted API named so.
 - A name after a `mounts!` [[array]] picks a slot by name: `apps.lights.lamp` is `apps[MountName("lights")].lamp`.
 
-`ww observe` and `ww stream` walk this way.
+`ww observe` and `ww stream` walk this way. So does [Python](../python.md#what-is-mounted-in-a-slot), one attribute at
+a time.
 
 ## Where to go next
 

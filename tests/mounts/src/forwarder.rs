@@ -2,14 +2,16 @@
 //! the TV of `mounts_api` mounts it at its hub slot and forwards to it with `wire_weaver_server::mount`, a client
 //! reaches the hub through the TV.
 
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
+use tokio::sync::Semaphore;
 use wire_weaver::prelude::*;
 use wire_weaver::ww_api::mount::{MountNameOwned, MountPresenceOwned};
 use wire_weaver::{EventWriter, MessageSink};
 use wire_weaver_client::in_process::TokioClock;
 use wire_weaver_server::Connection;
-use wire_weaver_server::mount::{Forwarder, LocalSocket, MountEvent, Mounts};
+use wire_weaver_server::mount::{Connect, Forwarder, LocalSocket, MountEvent, Mounts};
 use ww_client_server::ResourceIndex;
 use ww_client_server::mount::{MountAnswer, MountRequest};
 use ww_device::Instant;
@@ -205,13 +207,61 @@ pub mod hub {
     }
 }
 
+/// The hub's local socket, which a test can move to another process and whose links it can hold back. Clones share
+/// both.
+#[derive(Clone)]
+pub struct HubSocket {
+    path: Arc<Mutex<PathBuf>>,
+    /// Each link opened takes one for good.
+    links: Arc<Semaphore>,
+}
+
+impl HubSocket {
+    /// The hub at `path`, every link opened at once.
+    pub fn new(path: impl Into<PathBuf>) -> Self {
+        Self::holding(path, Semaphore::MAX_PERMITS)
+    }
+
+    /// The hub at `path`: `links` links open, later ones wait for [let_open](Self::let_open).
+    pub fn holding(path: impl Into<PathBuf>, links: usize) -> Self {
+        HubSocket {
+            path: Arc::new(Mutex::new(path.into())),
+            links: Arc::new(Semaphore::new(links)),
+        }
+    }
+
+    /// `links` more links open.
+    pub fn let_open(&self, links: usize) {
+        self.links.add_permits(links);
+    }
+
+    /// Links that open from now on reach the process at `path`.
+    pub fn move_to(&self, path: impl Into<PathBuf>) {
+        *self.path.lock().unwrap() = path.into();
+    }
+}
+
+impl Connect for HubSocket {
+    type Stream = <LocalSocket as Connect>::Stream;
+    type Opening = <LocalSocket as Connect>::Opening;
+
+    fn connect(&self) -> Self::Opening {
+        let HubSocket { path, links } = self.clone();
+        Box::pin(async move {
+            links.acquire().await.expect("never closed").forget();
+            let path = path.lock().unwrap().clone();
+            LocalSocket::new(path).connect().await
+        })
+    }
+}
+
 /// The TV: its hub slot forwards to whatever the mount table has there; `ext` has no slots.
 pub mod tv {
     use super::*;
 
     pub struct Tv {
-        pub mounts: Mounts<LocalSocket>,
-        pub forwarder: Forwarder<LocalSocket, TokioClock>,
+        pub mounts: Mounts<HubSocket>,
+        pub forwarder: Forwarder<HubSocket, TokioClock>,
         pub valid: Vec<UNib32>,
         pub observe: api_impl::ObserveState,
         /// What `poll` got from the mount table, for the tests.
@@ -221,7 +271,7 @@ pub mod tv {
     impl Tv {
         /// The backend of `connection`; `clock` is the server's, which the forwarder's timers must share.
         pub fn new(
-            mounts: &Mounts<LocalSocket>,
+            mounts: &Mounts<HubSocket>,
             connection: &Connection,
             clock: TokioClock,
             seen: Arc<Mutex<Vec<MountEvent>>>,
@@ -356,15 +406,16 @@ mod tests {
 
     mod local_trait;
     mod observe_path;
+    mod other_api;
     mod refused_write;
-    use std::path::{Path, PathBuf};
+    use std::path::Path;
     use std::time::Duration;
 
     use std::collections::BTreeMap;
     use tokio::sync::oneshot;
     use tokio::task::JoinHandle;
     use wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned;
-    use wire_weaver::ww_version::FullVersionOwned;
+    use wire_weaver::ww_version::{ApiHashPair, FullVersionOwned};
 
     use std::net::SocketAddr;
     use tokio::sync::mpsc;
@@ -377,6 +428,7 @@ mod tests {
     use wire_weaver_server::in_process::InProcessListener;
     use wire_weaver_server::local_socket::LocalSocketIncoming;
     use wire_weaver_server::mount::MountOptions;
+    use ww_client_server::mount::ApiTag;
     use ww_client_server::observe::{ObserveEntry, ObserveMode, ObserveRequestOwned};
     use ww_client_server::ww_si::Micros;
     use ww_client_server::{
@@ -426,8 +478,17 @@ mod tests {
             Self::start_with(path, false)
         }
 
+        /// The hub serving what a client takes for another API: its hash is `hash`.
+        fn start_as(path: &Path, hash: ApiHashPair<'static>) -> Self {
+            Self::serve(path, false, hash)
+        }
+
         /// The hub, taking the word of a forwarder on its socket on who a request is from when `trust`.
         fn start_with(path: &Path, trust: bool) -> Self {
+            Self::serve(path, trust, hub::api_impl::api_hash())
+        }
+
+        fn serve(path: &Path, trust: bool, hash: ApiHashPair<'static>) -> Self {
             let socket = ww_local_socket::listen(path, true).expect("the hub listens");
             let listener = listen(
                 LocalSocketIncoming::new(socket),
@@ -441,7 +502,7 @@ mod tests {
             let link = ww_device::LinkConfig::new(
                 mount_backend_api::HUB_FULL_GID,
                 mount_backend_api::HUB_WIRE_VERSION,
-                hub::api_impl::api_hash(),
+                hash,
                 hub::api_impl::image_facts(),
                 ww_client_server::COMPACT_VERSION,
             );
@@ -485,7 +546,7 @@ mod tests {
 
     /// The TV, in process, with its mount table.
     struct TvProcess {
-        mounts: Mounts<LocalSocket>,
+        mounts: Mounts<HubSocket>,
         path: String,
         _served: JoinHandle<()>,
         _run: JoinHandle<()>,
@@ -501,7 +562,7 @@ mod tests {
             let clock = TokioClock::new();
             let own = ww_self::compressed::bundle_bytes(&tv::api_impl::WW_SELF_BYTES).unwrap();
             let own = Arc::new(ApiBundleOwned::from_ww_bytes_owned(&own).unwrap());
-            let mounts = Mounts::<LocalSocket>::new(own.clone());
+            let mounts = Mounts::<HubSocket>::new(own.clone());
             let link = ww_device::LinkConfig::new(
                 mounts_api::TV_FULL_GID,
                 mounts_api::TV_WIRE_VERSION,
@@ -536,12 +597,15 @@ mod tests {
         }
 
         fn mount_hub(&self, socket: &Path) {
+            self.mount_at(HubSocket::new(socket));
+        }
+
+        fn mount_at(&self, socket: HubSocket) {
             let options = MountOptions {
                 retry_after: Duration::from_millis(20),
                 ..MountOptions::default()
             };
-            self.mounts
-                .mount(&hub_api_path(), LocalSocket::new(socket), options);
+            self.mounts.mount(&hub_api_path(), socket, options);
         }
 
         /// Waits until the hub slot's presence is up (`true`) or absent.
@@ -601,6 +665,20 @@ mod tests {
         absolute(&full)
     }
 
+    /// The tag of the hub's API: what a request into its slot is built for (SRV-129).
+    fn hub_tag() -> ApiTag {
+        ApiTag::of(&hub::api_impl::api_hash()).expect("a generated hash")
+    }
+
+    /// [raw] of a request into the hub's slot, built for its API.
+    async fn raw_hub(
+        cmd: &Commander,
+        path: &[u32],
+        kind: RequestKindOwned,
+    ) -> Result<Vec<u8>, Error> {
+        raw(cmd, under_hub(path), kind.in_mount(hub_tag())).await
+    }
+
     fn call(args: Vec<u8>) -> RequestKindOwned {
         RequestKindOwned::Call {
             args: TailBytesOwned(args),
@@ -645,7 +723,7 @@ mod tests {
     }
 
     async fn add(cmd: &Commander, a: u32, b: u32) -> Result<u32, Error> {
-        let value = raw(cmd, under_hub(&[ADD]), call(add_args(a, b))).await?;
+        let value = raw_hub(cmd, &[ADD], call(add_args(a, b))).await?;
         Ok(u32::from_ww_bytes(&value).unwrap())
     }
 
@@ -660,9 +738,7 @@ mod tests {
         let client = tv.client().await;
         let cmd = client.cmd();
         assert_eq!(add(cmd, 2, 3).await.unwrap(), 5);
-        let toggled = raw(cmd, under_hub(&[LAMP, TOGGLE]), call(vec![]))
-            .await
-            .unwrap();
+        let toggled = raw_hub(cmd, &[LAMP, TOGGLE], call(vec![])).await.unwrap();
         assert!(bool::from_ww_bytes(&toggled).unwrap());
         // the TV has no `Lamp`: its global path reaches into the hub
         let (major, minor, patch) = mount_backend_api_version();
@@ -684,7 +760,7 @@ mod tests {
             MountPresenceOwned::from_ww_bytes_owned(&presence).unwrap(),
             MountPresenceOwned::Up { .. }
         ));
-        let missing = raw(cmd, under_hub(&[9]), call(vec![])).await;
+        let missing = raw_hub(cmd, &[9], call(vec![])).await;
         assert_refused(missing, ErrorKindOwned::BadPath);
         hub.stop().await;
         std::fs::remove_dir_all(socket.parent().unwrap()).unwrap();
@@ -709,7 +785,7 @@ mod tests {
         assert_eq!(add(&cmd, 1, 1).await.unwrap(), 2);
         let hanging = {
             let cmd = cmd.clone();
-            tokio::spawn(async move { raw(&cmd, under_hub(&[HANG]), call(vec![])).await })
+            tokio::spawn(async move { raw_hub(&cmd, &[HANG], call(vec![])).await })
         };
         soon("the hub holds the request", async {
             while hub.hung.0.lock().unwrap().is_empty() {
@@ -744,7 +820,7 @@ mod tests {
         let cmd = client.cmd().clone();
         let hanging = {
             let cmd = cmd.clone();
-            tokio::spawn(async move { raw(&cmd, under_hub(&[HANG]), call(vec![])).await })
+            tokio::spawn(async move { raw_hub(&cmd, &[HANG], call(vec![])).await })
         };
         soon("the hub holds the request", async {
             while hub.hung.0.lock().unwrap().is_empty() {
@@ -881,7 +957,13 @@ mod tests {
         let open = RequestKindOwned::StreamSideband {
             sideband: StreamSideband::Open,
         };
-        Front::send(cmd, Some(OPEN), under_hub(&[TICKS]), open).await;
+        Front::send(
+            cmd,
+            Some(OPEN),
+            under_hub(&[TICKS]),
+            open.in_mount(hub_tag()),
+        )
+        .await;
         let (tag, event) = front.next().await;
         assert_eq!(tag, Some(OPEN), "the hub answers the open with a sideband");
         assert!(matches!(
@@ -903,14 +985,26 @@ mod tests {
                 budget: None,
             }),
         };
-        Front::send(cmd, Some(OBSERVE), under_hub(&[LAMP]), observe).await;
+        Front::send(
+            cmd,
+            Some(OBSERVE),
+            under_hub(&[LAMP]),
+            observe.in_mount(hub_tag()),
+        )
+        .await;
         let (tag, event) = front.next().await;
         assert_eq!(tag, Some(OBSERVE));
         assert!(
             matches!(event.result, Ok(EventKindOwned::Value { .. })),
             "granted: {event:?}"
         );
-        Front::send(cmd, Some(HANGING), under_hub(&[HANG]), call(vec![])).await;
+        Front::send(
+            cmd,
+            Some(HANGING),
+            under_hub(&[HANG]),
+            call(vec![]).in_mount(hub_tag()),
+        )
+        .await;
         soon("the hub holds the request", async {
             while hub.hung.0.lock().unwrap().is_empty() {
                 tokio::time::sleep(Duration::from_millis(10)).await;
@@ -971,9 +1065,21 @@ mod tests {
         Front::send(cmd, Some(HELD), absolute(&[MUTE]), call(vec![])).await;
         let held = front.seq(HELD).await;
         let forged = StrayArgs { seq: held }.to_ww_bytes_owned().unwrap();
-        Front::send(cmd, Some(ASKED), under_hub(&[STRAY]), call(forged)).await;
+        Front::send(
+            cmd,
+            Some(ASKED),
+            under_hub(&[STRAY]),
+            call(forged).in_mount(hub_tag()),
+        )
+        .await;
         // the hub sends the forged reply before its own, on one link, and the add's after both
-        Front::send(cmd, Some(ADDED), under_hub(&[ADD]), call(add_args(2, 2))).await;
+        Front::send(
+            cmd,
+            Some(ADDED),
+            under_hub(&[ADD]),
+            call(add_args(2, 2)).in_mount(hub_tag()),
+        )
+        .await;
         let mut answered = Vec::new();
         while answered.len() < 2 {
             let (tag, event) = front.next().await;
@@ -1123,7 +1229,7 @@ mod tests {
         // the reason reaches the client through the mount (SRV-94)
         let denied = add(cmd, 1, 2).await.expect_err("edits are refused");
         assert_eq!(denied.deny_reason(), Some("edits need the owner"));
-        let on = raw(cmd, under_hub(&[LAMP, ON]), RequestKindOwned::Read)
+        let on = raw_hub(cmd, &[LAMP, ON], RequestKindOwned::Read)
             .await
             .expect("a read goes through");
         assert!(!bool::from_ww_bytes(&on).unwrap());

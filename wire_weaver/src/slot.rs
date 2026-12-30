@@ -12,6 +12,7 @@
 //! (SRV-129). A slot that counts its loads, as a [MountCell] does, refuses a view that names no API too.
 
 use core::pin::Pin;
+use core::sync::atomic::{AtomicU8, Ordering};
 use core::task::{Context, Poll};
 use std::fmt;
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -848,7 +849,7 @@ impl<'a> SlotView<'a> {
 /// [ErrorKind::Unavailable](crate::call::ErrorKind::Unavailable); [MountBackend::presence_changes] follows the
 /// backend in it, `Absent` while there is none.
 ///
-/// Its presence counts the loads, so that clients on the wire name the API of their requests, and those that name none
+/// Its presence counts the loads, those of a slot further in too, so that clients on the wire name the API of their requests, and those that name none
 /// are refused ([BuiltFor]). A request for one API ([MountBackend::request_for]) goes to the backend that was in the slot
 /// when it was compared, never to the next one. A stream or an observation ends when its backend leaves the slot, also
 /// when another one with the same API replaces it: a stream with an error, [MountChanged] when another API came.
@@ -857,59 +858,127 @@ pub struct MountCell {
     state: Mutex<CellState>,
 }
 
-/// A backend in a [MountCell], and which of its loads it is.
+/// A backend in a [MountCell], and which of the cell's loads it is.
 #[derive(Clone)]
 struct Loaded {
     backend: Arc<dyn MountBackend>,
-    load: LoadCount,
+    told: Arc<Mutex<Told>>,
+    counts: Arc<Counts>,
 }
 
-impl Loaded {
-    fn presence(&self) -> MountPresenceOwned {
-        counted(self.backend.presence(), self.load)
+/// What a cell tells of the backend in it.
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct Told {
+    load: LoadCount,
+    /// What the backend had when it was last seen `Up`: anything else is another load. `None`: it wasn't seen yet.
+    of: Option<Inside>,
+}
+
+/// What a backend has inside it: the tag of its API, and its own count, as of a slot in a device.
+type Inside = (Option<ApiTag>, Option<LoadCount>);
+
+/// The last count that a cell gave to a load. Each load gets the next one, so none is told for two of them until the
+/// count wraps.
+#[derive(Default)]
+struct Counts(AtomicU8);
+
+impl Counts {
+    fn next(&self) -> LoadCount {
+        LoadCount(self.0.fetch_add(1, Ordering::Relaxed)).next()
     }
 }
 
-/// The presence of a backend that is the `cell`'s load: a reload of a slot inside the backend counts too.
-fn counted(presence: MountPresenceOwned, cell: LoadCount) -> MountPresenceOwned {
+impl Loaded {
+    fn new(backend: Arc<dyn MountBackend>, counts: Arc<Counts>) -> Self {
+        let told = Told {
+            load: counts.next(),
+            of: None,
+        };
+        Loaded {
+            backend,
+            told: Arc::new(Mutex::new(told)),
+            counts,
+        }
+    }
+
+    fn told(&self) -> MutexGuard<'_, Told> {
+        // two values, replaced together: a panic can't leave them half written
+        self.told.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// The backend's presence with the cell's count, which goes up when the backend has something else in it.
+    fn presence(&self) -> MountPresenceOwned {
+        let mut before = *self.told();
+        loop {
+            let presence = self.backend.presence();
+            let Some(inside) = inside(&presence) else {
+                return presence;
+            };
+            let mut told = self.told();
+            if *told == before {
+                self.count(&mut told, inside);
+                return with_load(presence, told.load);
+            }
+            // somebody saw a change meanwhile: the presence read here may be older than that
+            before = *told;
+        }
+    }
+
+    /// `change`, which the backend told, with the cell's count.
+    fn counted(&self, change: MountPresenceOwned) -> MountPresenceOwned {
+        let Some(inside) = inside(&change) else {
+            return change;
+        };
+        // the change may be old: the count is of what is there now
+        let load = match load_of(&self.presence()) {
+            Some(load) => load,
+            None => {
+                let mut told = self.told();
+                self.count(&mut told, inside);
+                told.load
+            }
+        };
+        with_load(change, load)
+    }
+
+    fn count(&self, told: &mut Told, inside: Inside) {
+        if told.of.is_some_and(|of| of != inside) {
+            told.load = self.counts.next();
+        }
+        told.of = Some(inside);
+    }
+}
+
+/// What a backend with this presence has inside it, `None` for one that isn't `Up`.
+fn inside(presence: &MountPresenceOwned) -> Option<Inside> {
+    match presence {
+        MountPresenceOwned::Up { hash, load, .. } => Some((ApiTag::of_owned(hash), *load)),
+        _ => None,
+    }
+}
+
+/// `presence` with the count `told` in place of the backend's own.
+fn with_load(presence: MountPresenceOwned, told: LoadCount) -> MountPresenceOwned {
     match presence {
         MountPresenceOwned::Up {
-            api,
-            hash,
-            wire,
-            load,
+            api, hash, wire, ..
         } => MountPresenceOwned::Up {
             api,
             hash,
             wire,
-            load: Some(told_load(cell, load)),
+            load: Some(told),
         },
         other => other,
     }
 }
 
-/// The count a cell tells for its load `cell` of a backend that counts `inner` itself.
-fn told_load(cell: LoadCount, inner: Option<LoadCount>) -> LoadCount {
-    LoadCount(cell.0.wrapping_add(inner.map_or(0, |inner| inner.0)))
-}
-
+#[derive(Default)]
 struct CellState {
     loaded: Option<Loaded>,
-    /// The count of the last load, whether it is there or not.
-    last: LoadCount,
+    counts: Arc<Counts>,
     /// Sent each new load, `None` for an empty cell; the senders of dropped receivers go when one is added and on each
     /// change.
     watchers: Vec<UnboundedSender<Option<Loaded>>>,
-}
-
-impl Default for CellState {
-    fn default() -> Self {
-        CellState {
-            loaded: None,
-            last: LoadCount(0),
-            watchers: Vec::new(),
-        }
-    }
 }
 
 impl CellState {
@@ -949,19 +1018,8 @@ impl MountCell {
     }
 
     fn set(&self, backend: Option<Arc<dyn MountBackend>>) {
-        // asked before the lock: a backend's presence is its own code
-        let inner = backend.as_ref().map(|backend| load_of(&backend.presence()));
-        let told = load_of(&self.presence());
         let mut state = self.lock();
-        if let Some(inner) = inner {
-            state.last = state.last.next();
-            // the backends' own counts can make up for the step: this load has to differ from the one before
-            if told == Some(told_load(state.last, inner)) {
-                state.last = state.last.next();
-            }
-        }
-        let load = state.last;
-        let loaded = backend.map(|backend| Loaded { backend, load });
+        let loaded = backend.map(|backend| Loaded::new(backend, state.counts.clone()));
         state
             .watchers
             .retain(|watcher| watcher.unbounded_send(loaded.clone()).is_ok());
@@ -1210,8 +1268,8 @@ struct CellChanges {
 enum Inner {
     /// The load to follow from now on: `None` gives `Absent`.
     Now(Option<Loaded>),
-    /// The presence changes of the backend in the cell, and its load.
-    Following(ItemStream<MountPresenceOwned>, LoadCount),
+    /// The presence changes of the load in the cell.
+    Following(ItemStream<MountPresenceOwned>, Loaded),
 }
 
 impl futures_core::Stream for CellChanges {
@@ -1234,22 +1292,21 @@ impl futures_core::Stream for CellChanges {
                 Some(Inner::Now(None)) => {
                     return Poll::Ready(Some(Ok(MountPresenceOwned::Absent)));
                 }
-                Some(Inner::Now(Some(Loaded { backend, load }))) => {
-                    this.inner = Some(Inner::Following(backend.presence_changes(), load));
+                Some(Inner::Now(Some(loaded))) => {
+                    let changes = loaded.backend.presence_changes();
+                    this.inner = Some(Inner::Following(changes, loaded));
                 }
-                Some(Inner::Following(mut changes, load)) => {
-                    let next = changes.as_mut().poll_next(cx);
-                    this.inner = Some(Inner::Following(changes, load));
-                    match next {
+                Some(Inner::Following(mut changes, loaded)) => {
+                    let next = match changes.as_mut().poll_next(cx) {
                         Poll::Ready(Some(item)) => {
-                            let item = item.map(|presence| counted(presence, load));
-                            return Poll::Ready(Some(item));
+                            Poll::Ready(Some(item.map(|change| loaded.counted(change))))
                         }
                         // the backend's changes ended: wait for the cell to change
-                        Poll::Ready(None) => this.inner = None,
-                        Poll::Pending => {}
-                    }
-                    return Poll::Pending;
+                        Poll::Ready(None) => return Poll::Pending,
+                        Poll::Pending => Poll::Pending,
+                    };
+                    this.inner = Some(Inner::Following(changes, loaded));
+                    return next;
                 }
             }
         }

@@ -166,9 +166,9 @@ fn a_reload_further_in_counts_too() {
     assert_ne!(load(outer.presence()), before);
 }
 
-/// The first module counts two loads of its own, the next one a single one: the sums must differ all the same.
+/// Whatever the modules count themselves, each load of the cell gets a count of its own, and a stream tells the same.
 #[test]
-fn a_module_with_a_lower_count_is_another_load() {
+fn no_two_loads_have_the_same_count() {
     let nested = |loads: u8| {
         let inner = Arc::new(MountCell::new());
         for _ in 0..loads {
@@ -177,10 +177,45 @@ fn a_module_with_a_lower_count_is_another_load() {
         inner
     };
     let cell = MountCell::new();
-    cell.mount(nested(2));
-    let before = load(cell.presence());
-    cell.mount(nested(1));
-    assert_ne!(load(cell.presence()), before);
+    let mut changes = cell.presence_changes();
+    assert!(now(&mut changes).is_some(), "absent");
+    let mut told = |cell: &MountCell| {
+        let count = load(cell.presence()).expect("a cell counts");
+        let Some(Some(Ok(change))) = now(&mut changes) else {
+            panic!("a load is told");
+        };
+        assert_eq!(load(change), Some(count));
+        assert!(now(&mut changes).is_none(), "once");
+        count.0
+    };
+    let mut loads = Vec::new();
+    // the counts in the modules go down from one to the next, and up while one is there
+    for first in [3, 1, 2, 1] {
+        let inner = nested(first);
+        cell.mount(inner.clone());
+        loads.push(told(&cell));
+        for _ in 0..2 {
+            inner.mount(Module::new(1));
+            loads.push(told(&cell));
+        }
+    }
+    assert_eq!(loads, Vec::from_iter(1..=12));
+}
+
+/// A module that counts nothing, as a connection to a device, has another API: that is another load too.
+#[test]
+fn another_api_in_the_same_backend_is_another_load() {
+    let backend = Arc::new(Arrives {
+        before: Some(Module::new(1)),
+        module: Module::new(2),
+        is_there: Mutex::new(false),
+    });
+    let cell = MountCell::new();
+    cell.mount(backend.clone());
+    assert_eq!(load(cell.presence()), Some(LoadCount(1)));
+    assert_eq!(load(cell.presence()), Some(LoadCount(1)), "the same load");
+    backend.api();
+    assert_eq!(load(cell.presence()), Some(LoadCount(2)));
 }
 
 /// Its presence tells clients to name nothing, so it takes what they send.

@@ -1110,7 +1110,7 @@ impl<U: LevelUpdate, T> PreparedObserve<U, T> {
 }
 
 impl<U: LevelUpdate, T> Observer<U, T> {
-    /// What the level's requests are built for now.
+    /// What the level's requests are built for at this moment.
     pub(crate) fn mount(&self) -> &MountBinding {
         &self.level.mount
     }

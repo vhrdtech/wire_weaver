@@ -32,6 +32,7 @@ use crate::board::{self, DATA_RATE, NOMINAL_RATE};
 use crate::driver::Parts;
 use crate::load::{self, Checked, Load};
 use crate::stats::add;
+use crate::who::{self, Place};
 
 /// The longest message.
 const MESSAGE: usize = 256;
@@ -202,25 +203,34 @@ pub async fn serve(parts: Parts<impl CanTx, impl CanRx>, own: CanNodeId, run: u3
     loop {
         let is_loaded = load::IS_ON.load(core::sync::atomic::Ordering::Relaxed)
             && !SCHEDULE.is_joining(EmbassyClock.now());
+        let mut is_full = true;
         for _ in 0..RECEIVED_MAX {
             let mut until = EmbassyClock.now();
             if !is_loaded {
                 until = until + IDLE;
             }
-            let ready = server.wait_until(Some(until)).await;
+            let ready = who::at(Place::Waits, server.wait_until(Some(until))).await;
             let is_due = ready.is_due();
             // without sessions nothing changes for a host
-            _ = load::timed(&load::HANDLED, server.handle(ready, &mut board)).await;
+            let handled = load::timed(&load::HANDLED, server.handle(ready, &mut board));
+            _ = who::at(Place::Handles, handled).await;
             // the node keeps its id and its bit rates
             while server.bus_mut().take_event().is_some() {}
             if is_due {
+                is_full = false;
                 break;
             }
         }
-        if is_loaded {
-            load.send_next(server.tx_mut()).await;
+        if is_full {
+            who::ROUNDS_FULL.add();
         }
-        load::timed(&load::YIELDED, yield_now()).await;
+        if is_loaded {
+            who::ROUNDS_LOADED.add();
+            who::at(Place::Sends, load.send_next(server.tx_mut())).await;
+        } else {
+            who::ROUNDS_IDLE.add();
+        }
+        who::at(Place::Yields, load::timed(&load::YIELDED, yield_now())).await;
     }
 }
 

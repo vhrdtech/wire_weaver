@@ -39,7 +39,7 @@ use crate::masked::{Part, in_step};
 use crate::node::{EVERY, OWN_SLOTS, SCHEDULE};
 use crate::slot_dma::Starter;
 use crate::stats::add;
-use crate::{costs, cycles, slot_dma, slots, stops, trace, watch};
+use crate::{costs, cycles, slot_dma, slots, stops, trace, watch, who};
 
 /// The longest data.
 const LEN: usize = 64;
@@ -363,6 +363,7 @@ impl Line0Own {
 #[inline(always)]
 pub fn on_slot_timer(own: &mut TimerOwn) {
     latency::handler_runs();
+    who::SLOT_TIMER.add();
     if own.0.is_none() {
         own.0 = critical_section::with(|cs| INTERRUPT.borrow(cs).take());
     }
@@ -399,6 +400,13 @@ fn note_loss(buses: Range<usize>) {
 
 /// The stamps of slots are the bench's, those of other marks go to the server.
 fn line_0_of(bus: usize, held: &mut Option<HeldTx>) {
+    // before the driver clears it
+    let new = Interrupts::rx_fifo_new_message(RxFifo::Fifo0).bits();
+    if REGISTERS[bus].ir().read().0 & new != 0 {
+        who::WITH_FRAME.add();
+    } else {
+        who::WITHOUT_FRAME.add();
+    }
     wire_weaver_can_mcan::on_interrupt(INSTANCES[bus], InterruptLine::Line0);
     if held.is_none() {
         *held = critical_section::with(|cs| STAMPERS[bus].borrow(cs).take());
@@ -453,6 +461,7 @@ fn own_slot(bus: usize, stamp: TxStamp) {
 /// The handler of line 1 of the controllers of `buses`.
 #[inline(always)]
 pub fn on_line_1(buses: Range<usize>) {
+    who::STOP_LINE.add();
     let (next, at) = (trace::next(), cycles::now());
     trace::STOP.run(|| {
         for instance in &INSTANCES[buses] {
@@ -743,7 +752,7 @@ impl<R: CanRx> CanRx for Passed<R> {
     type Error = R::Error;
 
     async fn receive(&mut self, buf: &mut [u8]) -> Result<CanRxFrame, R::Error> {
-        let frame = self.0.receive(buf).await?;
+        let frame = who::received(self.0.receive(buf)).await?;
         if let Some(Noted::Slot(value)) = of_other(&frame, buf)
             && let Some(values) = slots::VALUES.get(slots::item_of(value))
         {

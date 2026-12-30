@@ -23,7 +23,7 @@ use crate::masked::{self, Part};
 use crate::node::{SCHEDULE, TABLE, TO_VALUES, VALUES_LATE};
 use crate::slots::{self, ITEMS, OTHER, OTHER_FIRST, OWN, OWN_FIRST, Offsets, VALUES};
 use crate::stats::{Range, Spread};
-use crate::{costs, slot_dma, stops, trace, watch};
+use crate::{costs, slot_dma, stops, trace, watch, who};
 
 /// The longest line.
 const LINE_MAX: usize = 160;
@@ -553,11 +553,79 @@ async fn totals(out: &mut Out) {
     for (name, turn) in TURNS {
         histogram(out, name, turn, MICROS).await;
     }
+    woken(out).await;
     if cfg!(feature = "b135b") {
         histogram(out, "end of a short to a slot", &watch::TO_SLOT, MILLIS).await;
     }
     if trace::IS_ON {
         traced(out).await;
+    }
+}
+
+/// Who woke the task of the server, counted from the start.
+async fn woken(out: &mut Out) {
+    use ww_device::wakes;
+
+    out.line(format_args!(
+        "  receive: frames {}, polls without one {}",
+        who::FRAMES.get(),
+        who::EMPTY.get()
+    ))
+    .await;
+    out.line(format_args!(
+        "  rounds of the server: loaded {}, idle {}, full {}",
+        who::ROUNDS_LOADED.get(),
+        who::ROUNDS_IDLE.get(),
+        who::ROUNDS_FULL.get()
+    ))
+    .await;
+    out.line(format_args!(
+        "  interrupts: with a frame {}, without {}, slot timer {}, stop {}",
+        who::WITH_FRAME.get(),
+        who::WITHOUT_FRAME.get(),
+        who::SLOT_TIMER.get(),
+        who::STOP_LINE.get()
+    ))
+    .await;
+    out.line(format_args!(
+        "  wait: slept {}, woken for nothing {}",
+        wakes::SLEEPS.get(),
+        wakes::FOR_NOTHING.get()
+    ))
+    .await;
+    let ends = wakes::ENDS.iter().zip(&wakes::AT_ONCE).zip(&wakes::WOKEN);
+    for ((name, at_once), woken) in ends {
+        let (at_once, woken) = (at_once.get(), woken.get());
+        if at_once != 0 || woken != 0 {
+            out.line(format_args!(
+                "  wait ended by {name}: at once {at_once}, after a wake {woken}"
+            ))
+            .await;
+        }
+    }
+    for (place, polls) in who::PLACES.iter().zip(&who::POLLS) {
+        for (causes, count) in polls
+            .iter()
+            .enumerate()
+            .filter(|(_, count)| count.get() != 0)
+        {
+            let mut names = String::<40>::new();
+            for (bit, name) in who::CAUSE_NAMES.iter().enumerate() {
+                if causes & 1 << bit != 0 {
+                    // all of them fit
+                    _ = write!(names, " {name}");
+                }
+            }
+            if names.is_empty() {
+                // it fits
+                _ = names.push_str(" no interrupt of CAN");
+            }
+            out.line(format_args!(
+                "  task polled while it {place}, after{names}: {}",
+                count.get()
+            ))
+            .await;
+        }
     }
 }
 

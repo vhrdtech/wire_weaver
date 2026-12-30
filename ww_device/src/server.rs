@@ -7,7 +7,6 @@ use core::mem::MaybeUninit;
 use core::ops::Range;
 use core::ptr::addr_of_mut;
 
-#[cfg(feature = "lifecycle")]
 use core::future::poll_fn;
 use embassy_futures::select::{Either, Either4, select, select4};
 
@@ -33,6 +32,7 @@ use crate::time::Instant;
 use crate::timed::Timed;
 use crate::timed::{Next, NoTimed, OwnGate, TimedRequests};
 use crate::transport::{Destination, MessageRx, MessageTx};
+use crate::wakes::{self, End};
 
 /// Time source and timer for [Server].
 pub trait Clock {
@@ -1172,7 +1172,28 @@ impl<
         let turn = self.bus.or_changed(self.peers.or_changed(turn));
         let turn = self.timed.or_changed(seen, turn);
         let urgent = self.out.tx.wait_urgent();
-        match select4(self.rx.wait_message(), timer, turn, urgent).await {
+        let mut each = core::pin::pin!(select4(self.rx.wait_message(), timer, turn, urgent));
+        let mut is_first = true;
+        let ended = poll_fn(|cx| {
+            let polled = each.as_mut().poll(cx);
+            let end = match &polled {
+                core::task::Poll::Pending => None,
+                core::task::Poll::Ready(Either4::First(Ok(()))) => Some(End::Message),
+                core::task::Poll::Ready(Either4::First(Err(_))) => Some(End::TransportDown),
+                core::task::Poll::Ready(Either4::Second(())) => Some(match kind {
+                    ReadyKind::Timed => End::Timed,
+                    ReadyKind::Due => End::Due,
+                    _ => End::Link,
+                }),
+                core::task::Poll::Ready(Either4::Third(())) => Some(End::Turn),
+                core::task::Poll::Ready(Either4::Fourth(())) => Some(End::Urgent),
+            };
+            wakes::polled(is_first, end);
+            is_first = false;
+            polled
+        })
+        .await;
+        match ended {
             Either4::First(Ok(())) => Ready(ReadyKind::Message),
             Either4::First(Err(_)) => Ready(ReadyKind::TransportDown),
             Either4::Second(()) => Ready(kind),

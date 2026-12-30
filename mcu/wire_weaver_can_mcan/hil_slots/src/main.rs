@@ -21,6 +21,7 @@ mod stats;
 mod stops;
 mod trace;
 mod watch;
+mod who;
 
 use embassy_executor::{InterruptExecutor, Spawner};
 use embassy_futures::yield_now;
@@ -104,7 +105,7 @@ async fn main(spawner: Spawner) {
     spawner.spawn(driver::take_back(parts.stopper).expect("spawned once"));
     #[cfg(feature = "b135b")]
     relay::start(relay);
-    node::serve(parts, own, run).await
+    who::noted(node::serve(parts, own, run)).await
 }
 
 /// A Cortex-M0+ keeps the upper two bits of a priority only, so P1 to P3 would all be P0 there.

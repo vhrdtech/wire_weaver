@@ -52,6 +52,10 @@ impl BusClock for Shared {
     fn doubt(&mut self, off: Micros<u32>) {
         self.0.doubt(off);
     }
+
+    fn overhear(&mut self, steer: Steer) {
+        self.0.overhear(steer);
+    }
 }
 
 struct Board {
@@ -913,7 +917,9 @@ fn check_bounds(bus: &mut Bus, seconds: u32) -> Option<u32> {
         let shown: Vec<_> = on
             .map(|board| {
                 let reading = board.clock.0.read(board.local(bus.t))?;
-                Some((board.id, board.off(bus.t), reading.bound.get()))
+                let utc = EPOCH + bus.t / 1000;
+                let off = reading.shared.raw().wrapping_sub(utc) as i64;
+                Some((board.id, off, reading.bound.get()))
             })
             .collect();
         let known = shown.iter().flatten();

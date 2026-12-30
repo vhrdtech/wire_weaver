@@ -70,9 +70,14 @@ impl Reading {
 /// The bound adds up the error of the last point of the bus's time, what is left of the slew, the drift since then, and
 /// what the node knows about a change of the leader. The time leader gives the bus its time, so its own error doesn't
 /// count, also when it runs free. It counts how far the others still are from its line.
+///
+/// A node with a better time of its own, from a sync line or a host, keeps the bus's time beside it until it is the
+/// leader: [Self::read] tells the bus's, [Self::shared_at] its own.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub struct BoundedClock {
     slew: SlewClock,
+    /// The bus's time alone, the same as `slew` in a node without a time of its own
+    bus: SlewClock,
     /// While the node is the time leader
     lead: Option<Lead>,
     /// How far the line of a new leader is from the one it follows still
@@ -84,6 +89,7 @@ impl BoundedClock {
     pub const fn new() -> Self {
         BoundedClock {
             slew: SlewClock::new(),
+            bus: SlewClock::new(),
             lead: None,
             doubt: Micros::new(0),
         }
@@ -101,11 +107,13 @@ impl BoundedClock {
     /// As [SlewClock::steer_from]. When the node is the time leader, a step of its line is one that the other nodes have
     /// to follow first.
     pub fn steer_from(&mut self, source: TimeSource, steer: Steer) -> bool {
+        if source == TimeSource::Bus {
+            self.overhear(steer);
+        }
         let before = self.slew.line_at(steer.local);
         if !self.slew.steer_from(source, steer) {
             return false;
         }
-        self.doubt = Micros::new(0);
         if let (Some(lead), Some(before)) = (&mut self.lead, before) {
             let step = saturated(before.raw().abs_diff(steer.shared.raw()));
             if step > SMALL_STEP {
@@ -122,7 +130,20 @@ impl BoundedClock {
 
     /// See [BusClock::lead](super::BusClock::lead).
     pub fn lead(&mut self, lead: Option<Lead>) {
+        if self.lead.is_some() && lead.is_none() {
+            // the bus had its line so far, which it goes on from only when that was the bus's before
+            self.bus = match self.slew.line() {
+                Some((TimeSource::Bus, _)) => self.slew,
+                _ => SlewClock::new(),
+            };
+        }
         self.lead = lead;
+    }
+
+    /// See [BusClock::overhear](super::BusClock::overhear).
+    pub fn overhear(&mut self, steer: Steer) {
+        self.bus.steer_from(TimeSource::Bus, steer);
+        self.doubt = Micros::new(0);
     }
 
     /// See [BusClock::doubt](super::BusClock::doubt).
@@ -145,16 +166,19 @@ impl BoundedClock {
         self.slew.line_at(local)
     }
 
-    /// The shared time at `local` with its bound. `None` without the bus's time: before the first point, once the last one
-    /// is [HOLDOVER](super::HOLDOVER) old, and for a node with a time of its own that isn't the leader.
+    /// The bus's time at `local` with its bound. `None` before the first point of it, and once the last one is
+    /// [HOLDOVER](super::HOLDOVER) old. The leader's own time is the bus's.
     pub fn read(&self, local: DeviceMicros<u64>) -> Option<Reading> {
-        let (source, line) = self.slew.line()?;
-        let left = self.slew.left_at(local);
+        let clock = match &self.lead {
+            Some(_) => &self.slew,
+            None => &self.bus,
+        };
+        let (_, line) = clock.line()?;
+        let left = clock.left_at(local);
         let of_bus = match &self.lead {
             Some(lead) if lead.is_settling(local) => lead.off.get(),
             Some(_) => 0,
-            None if self.source(local) == Some(TimeSource::Bus) => {
-                debug_assert!(source == TimeSource::Bus, "the source of its line");
+            None if clock.source(local) == Some(TimeSource::Bus) => {
                 let passed = local.raw().saturating_sub(line.local.raw());
                 let drift = DRIFT.divide_up(saturated(passed).get()) as u32; // below 2^13
                 let error = line.error.get().saturating_add(drift);
@@ -163,7 +187,7 @@ impl BoundedClock {
             None => return None,
         };
         Some(Reading {
-            shared: self.slew.shared_with(local, left)?,
+            shared: clock.shared_with(local, left)?,
             bound: Micros::new(of_bus.saturating_add(left.get().unsigned_abs())),
             rate: line.rate,
             left,
@@ -252,6 +276,49 @@ mod tests {
         assert_eq!(bound(&clock, 20_000_000), Some(0));
         clock.lead(None);
         assert_eq!(bound(&clock, 20_000_000), None);
+    }
+
+    #[test]
+    fn a_node_with_a_time_of_its_own_knows_the_bus_time_until_it_leads() {
+        let mut clock = BoundedClock::new();
+        clock.steer_from(TimeSource::Bus, point(0, 0));
+        clock.steer_from(TimeSource::Line, point(1_000, 500_000));
+        clock.overhear(point(2_000, 0));
+        // beside each other
+        let shown = |clock: &BoundedClock| clock.shared_at(at(2_000)).map(UnixMicros::raw);
+        let of_bus = |clock: &BoundedClock| clock.read(at(2_000)).map(|read| read.shared.raw());
+        assert_eq!(shown(&clock), Some(EPOCH + 502_000));
+        assert_eq!(of_bus(&clock), Some(EPOCH + 2_000));
+        assert_eq!(bound(&clock, 2_000), Some(3));
+        // a point of its own says nothing about another leader of the bus
+        clock.doubt(Micros::new(1_000));
+        clock.steer_from(TimeSource::Line, point(2_000, 500_000));
+        assert_eq!(bound(&clock, 2_000), Some(1_003));
+        // from the takeover on, its own time is the bus's
+        clock.lead(Some(Lead {
+            off: Micros::new(500_000),
+            since: at(2_000),
+            follow: Micros::new(2_000_000),
+        }));
+        assert_eq!(of_bus(&clock), shown(&clock));
+        assert_eq!(bound(&clock, 2_000), Some(500_000));
+        // the next leader may have any time
+        clock.lead(None);
+        assert_eq!(bound(&clock, 2_000), None);
+    }
+
+    #[test]
+    fn a_leader_that_carried_the_bus_time_on_keeps_it_when_it_gives_way() {
+        let mut clock = BoundedClock::new();
+        clock.steer_from(TimeSource::Bus, point(0, 0));
+        clock.lead(Some(Lead {
+            off: Micros::new(0),
+            since: at(0),
+            follow: Micros::new(2_000_000),
+        }));
+        clock.steer_from(TimeSource::Bus, point(9_000_000, 0));
+        clock.lead(None);
+        assert_eq!(bound(&clock, 9_000_000), Some(3));
     }
 
     #[test]

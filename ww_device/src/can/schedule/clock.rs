@@ -42,7 +42,7 @@ impl SlotClock {
         }
     }
 
-    /// The shared time at `now` and how far it may be off, `None` without the bus's time, see [BoundedClock::read].
+    /// The bus's time at `now` and how far it may be off, `None` without it, see [BoundedClock::read]. The slots go by it.
     pub fn read(&self, now: Instant) -> Option<Reading> {
         self.get().read(device(now))
     }
@@ -93,5 +93,9 @@ impl BusClock for &SlotClock {
 
     fn doubt(&mut self, off: Micros<u32>) {
         self.change(|clock| clock.doubt(off));
+    }
+
+    fn overhear(&mut self, steer: Steer) {
+        self.change(|clock| clock.overhear(steer));
     }
 }

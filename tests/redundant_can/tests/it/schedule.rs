@@ -1197,9 +1197,15 @@ async fn a_leader_with_another_time_takes_the_slots_along(buses: usize) {
         for board in &boards {
             assert_eq!(board.schedule.sending(), Sending::Slots);
         }
-        assert_ne!(other.schedule.sending(), Sending::Slots);
+        // in its slots by the bus's time, its own beside it
+        assert_eq!(other.schedule.sending(), Sending::Slots);
         rig.load(&boards);
         boards.push(other);
+        while boards[4].schedule.sending() == Sending::Slots {
+            assert!(passed < 20_000, "it doesn't take over");
+            seen.extend(rig.watch(ms(100)).await);
+            passed += 100;
+        }
         // until all have left their slots and are back in them with the new leader
         while !(boards.iter()).all(|board| board.schedule.sending() == Sending::Slots) {
             assert!(passed < 20_000, "not back in their slots");

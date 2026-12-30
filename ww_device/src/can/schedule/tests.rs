@@ -859,6 +859,24 @@ fn a_node_that_had_the_time_keeps_no_value() {
 }
 
 #[test]
+fn a_node_that_its_clock_takes_out_of_the_slots_waits_with_the_rest_only() {
+    let mut rig = Rig::new();
+    rig.steer(0, 0);
+    rig.run(2 * EVERY - 10, 0);
+    assert_eq!(rig.schedule.sending(), Sending::Slots);
+    let left = 2 * EVERY;
+    rig.schedule.leave(at(left));
+    assert!(rig.schedule.is_joining(at(left)));
+    rig.kept.set(0x0606, at(left));
+    let mut out = [0; 8];
+    let message = rig.schedule.ordinary(1, at(left), &mut out);
+    assert!(matches!(message, Ordinary::Message(..)), "a value goes out");
+    let max = u64::from(REJOIN_MAX.get());
+    assert!(rig.schedule.is_joining(at(left + max - 1)));
+    assert!(!rig.schedule.is_joining(at(left + max)));
+}
+
+#[test]
 fn a_node_that_can_have_no_slots_keeps_no_value() {
     let rig = Rig::new();
     rig.schedule.set_node(None, false);

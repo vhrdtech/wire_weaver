@@ -210,13 +210,16 @@ ordinary messages, once in each period. `Schedule::sending` tells which of the t
 
 A node that just started keeps these values back until it has the bus's time, for 1 s at most. It doesn't know the blocks
 before that, and its messages would delay the slots of others and fill their controllers. A firmware that sends much by
-itself asks `Schedule::is_joining` and waits too. Stops, heartbeats, the time sync and answers go out at once. When the time
-is lost later, for example with the time leader, no value is kept back.
+itself asks `Schedule::is_joining` and waits too. Stops, heartbeats, the time sync and answers go out at once. When the clock
+takes a node out of its slots later, no value is kept back. `is_joining` then tells the firmware to wait for 5 s at most.
 
 Without a time leader, the nodes stay in their slots by their own clocks for up to 10 s. A standby takes over within 3.3 s.
 
 The clock's bound also covers a change of the time leader. When the new leader has another time, all nodes leave their
 slots until they have followed it. A leader that restarts among running nodes also waits for them before it uses its slots.
+
+A node with a better time of its own, from a sync line or a host, sends in its slots by the bus's time until it takes over.
+Then it waits for 3.2 s until the others have its time, with the default period of the time sync.
 
 Receivers never see an older value of a property after a newer one. When a node changes to its slots, it drops the ordinary
 messages of scheduled properties that still wait in the controller. A dropped value is not sent again. All other messages

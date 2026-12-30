@@ -405,6 +405,7 @@ impl Module for Loaded {
             Loaded::Broken(m) => m.unsent(),
             Loaded::Model(m) => m.unsent(),
             Loaded::Registry(m) => m.unsent(),
+            Loaded::Rig(m) => m.unsent(),
         }
     }
 }

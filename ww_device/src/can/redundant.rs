@@ -1572,6 +1572,16 @@ impl<const LEN: usize, S: MaybeSlots> Slot<LEN, S> {
     }
 }
 
+/// The first frame of a rank that a bus has, for the choice between the buses.
+struct Shown<'a> {
+    /// In [Fronts::places] of the bus.
+    place: usize,
+    /// Without the blocks of a schedule.
+    at: CameAt,
+    /// The frame, and when it came by the clock.
+    on_clock: (CopyFrame<'a>, CameAt),
+}
+
 /// The first frame of each [rank](CopyFrame::rank) that a bus received and that was not passed on yet. A driver hands out
 /// stops and slots before older frames, so one frame alone would hide older ones of another rank.
 ///
@@ -1625,19 +1635,18 @@ impl<const LEN: usize, S: MaybeSlots> Fronts<LEN, S> {
         slot.read = Some(read);
     }
 
-    /// The frame at `place`, of `bus`.
+    /// The frame of `rank` that was read first, of `bus`.
     #[inline(always)]
-    fn copy(&self, bus: usize, place: usize) -> Option<(CopyFrame<'_>, CameAt)> {
-        let slot = self.places.get(place)?;
-        Some(slot.read.as_ref()?.copy(bus, &slot.data))
-    }
-
-    /// [Self::copy] with the time by the clock.
-    #[inline(always)]
-    fn on_clock(&self, bus: usize, place: usize) -> Option<(CopyFrame<'_>, CameAt)> {
+    fn shown(&self, bus: usize, rank: usize) -> Option<Shown<'_>> {
+        let place = self.first(rank)?;
         let slot = self.places.get(place)?;
         let read = slot.read.as_ref()?;
-        Some((read.copy(bus, &slot.data).0, read.at))
+        let (copy, at) = read.copy(bus, &slot.data);
+        Some(Shown {
+            place,
+            at,
+            on_clock: (copy, read.at),
+        })
     }
 
     /// When the oldest frame of `rank` came that may still wait on this bus. A driver that doesn't tell what is next may have
@@ -1826,27 +1835,35 @@ where
     /// A bus whose frame is far ahead of another one's waits until that got there, or the frames of the bus behind would
     /// come too late.
     fn choose(&self, rank: usize) -> Option<Next> {
-        let first = |bus: usize| {
-            let front = self.fronts.get(bus)?;
-            let place = front.first(rank)?;
-            front.copy(bus, place).map(|(copy, at)| (place, copy, at))
-        };
-        let oldest = (0..BUSES).filter_map(|bus| Some(first(bus)?.2.latest));
+        // once for each bus: they are compared several times
+        let shown: [_; BUSES] = core::array::from_fn(|bus| self.fronts[bus].shown(bus, rank));
+        let oldest = shown.iter().flatten().map(|shown| shown.at.latest);
         let oldest = oldest.min()?;
+        // see `goes_before`
+        let is_before = |this: &Next, first: &Next| {
+            let on_clock = |next: &Next| shown[next.bus].as_ref().map(|shown| &shown.on_clock);
+            on_clock(this)
+                .zip(on_clock(first))
+                .is_some_and(|(this, first)| goes_before(this, first))
+        };
         let mut next: Option<Next> = None;
         let mut after_gap: Option<Next> = None;
         let mut bus = self.turn;
         for _ in 0..BUSES {
-            if let Some((place, copy, at)) = first(bus)
-                && !self.copies.is_ahead(at, oldest)
+            if let Some(shown) = &shown[bus]
+                && !self.copies.is_ahead(shown.at, oldest)
             {
-                let found = self.copies.find_copy(&copy, at);
-                let this = Next { bus, place, found };
+                let found = self.copies.find_copy(&shown.on_clock.0, shown.at);
+                let this = Next {
+                    bus,
+                    place: shown.place,
+                    found,
+                };
                 let Arrival::First { gap } = found.arrival() else {
                     return Some(this);
                 };
                 let first = if gap { &mut after_gap } else { &mut next };
-                if first.is_none_or(|first| self.is_before(&this, &first)) {
+                if first.is_none_or(|first| is_before(&this, &first)) {
                     *first = Some(this);
                 }
             }
@@ -1854,19 +1871,11 @@ where
         }
         // a gap is one of its own priority: the frame may still be older than one that follows
         if let (Some(follows), Some(gap)) = (&next, &after_gap)
-            && self.is_before(gap, follows)
+            && is_before(gap, follows)
         {
             return after_gap;
         }
         next.or(after_gap)
-    }
-
-    /// See [goes_before].
-    fn is_before(&self, this: &Next, first: &Next) -> bool {
-        let on_clock = |next: &Next| self.fronts[next.bus].on_clock(next.bus, next.place);
-        on_clock(this)
-            .zip(on_clock(first))
-            .is_some_and(|(this, first)| goes_before(&this, &first))
     }
 
     /// Takes the frame out of its place, and into `buf` when it is to pass on.

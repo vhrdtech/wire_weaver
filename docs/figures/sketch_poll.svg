@@ -1,0 +1,45 @@
+<svg class="vz-svg" viewBox="0 0 680 196" width="680" height="196" role="img" xmlns="http://www.w3.org/2000/svg">
+  <title>A read and a method call beside the loop of a sketch</title>
+  <desc>Three lanes over time: the PC, the interrupt and the loop. The loop measures, waits in delay_ms, measures and waits again. The interrupt runs for a short moment every 2 ms. The PC reads the setpoint while the loop measures, and the next interrupt answers. The PC then calls the method reset. An interrupt takes the call, the loop runs reset inside its next delay_ms, and the interrupt after that sends the reply.</desc>
+  <!-- lanes -->
+  <text x="16" y="35" class="strong">PC</text>
+  <text x="16" y="95" class="strong">interrupt</text>
+  <text x="16" y="160" class="strong">loop</text>
+  <path d="M100 30.5 H664 M100 90.5 H664" class="thin"/>
+  <!-- the loop -->
+  <rect x="100.5" y="140" width="130" height="30" rx="4" class="tint-amber"/>
+  <text x="165.5" y="159" text-anchor="middle" class="small">measure</text>
+  <rect x="234.5" y="140" width="110" height="30" rx="4" class="faint"/>
+  <text x="289.5" y="159" text-anchor="middle" class="mono small">delay_ms</text>
+  <rect x="348.5" y="140" width="110" height="30" rx="4" class="tint-amber"/>
+  <text x="403.5" y="159" text-anchor="middle" class="small">measure</text>
+  <rect x="462.5" y="140" width="202" height="30" rx="4" class="faint"/>
+  <rect x="478.5" y="144" width="70" height="22" rx="4" class="tint-blue"/>
+  <text x="513.5" y="159" text-anchor="middle" class="mono small">reset</text>
+  <text x="606" y="159" text-anchor="middle" class="mono small">delay_ms</text>
+  <!-- the interrupt, every 2 ms -->
+  <rect x="116.5" y="80" width="14" height="21" rx="2" class="tint-blue"/>
+  <rect x="180.5" y="80" width="14" height="21" rx="2" class="tint-blue"/>
+  <rect x="244.5" y="80" width="14" height="21" rx="2" class="tint-blue"/>
+  <rect x="308.5" y="80" width="14" height="21" rx="2" class="tint-blue"/>
+  <rect x="372.5" y="80" width="14" height="21" rx="2" class="tint-blue"/>
+  <rect x="436.5" y="80" width="14" height="21" rx="2" class="tint-blue"/>
+  <rect x="500.5" y="80" width="14" height="21" rx="2" class="tint-blue"/>
+  <rect x="564.5" y="80" width="14" height="21" rx="2" class="tint-blue"/>
+  <rect x="628.5" y="80" width="14" height="21" rx="2" class="tint-blue"/>
+  <!-- a read: the next interrupt answers -->
+  <path d="M150 31 L179 73" class="line"/>
+  <path d="M184 80 l-8.4 -4.5 l6.6 -4.6 Z" class="line head"/>
+  <path d="M191 80 L220 38" class="line"/>
+  <path d="M225 31 l-1.8 9.2 l-6.6 -4.6 Z" class="line head"/>
+  <text x="187" y="20" text-anchor="middle" class="small">read setpoint</text>
+  <!-- a call: the loop runs it -->
+  <path d="M342 31 L371 73" class="accent-line"/>
+  <path d="M376 80 l-8.4 -4.5 l6.6 -4.6 Z" class="accent-line head"/>
+  <path d="M383 101 L478 141" class="accent-line dash"/>
+  <path d="M549 141 L564 109" class="accent-line dash"/>
+  <path d="M575 80 L604 38" class="accent-line"/>
+  <path d="M609 31 l-1.8 9.2 l-6.6 -4.6 Z" class="accent-line head"/>
+  <text x="476" y="20" text-anchor="middle" class="accent small">call reset: the loop runs it</text>
+  <text x="664" y="189" text-anchor="end" class="soft small">time</text>
+</svg>

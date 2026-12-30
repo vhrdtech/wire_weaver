@@ -1,0 +1,20 @@
+# The Pico 2 (RP2350, Cortex-M33). For a Pico (RP2040, Cortex-M0+) add
+# `--target thumbv6m-none-eabi --no-default-features --features pico,usb`, or use the justfile.
+[build]
+target = "thumbv8m.main-none-eabihf"
+
+[target.'cfg(all(target_arch = "arm", target_os = "none"))']
+# the short form of SHA-256, for the hash of the API: 9 KB less flash, and a slower start
+rustflags = ["--cfg", 'sha2_backend_soft="compact"']
+
+[target.thumbv8m.main-none-eabihf]
+runner = "probe-rs run --chip RP235x"
+# without a debug probe, for a board that was plugged in with BOOTSEL held down:
+#runner = "picotool load -u -v -x -t elf"
+
+[target.thumbv6m-none-eabi]
+runner = "probe-rs run --chip RP2040"
+#runner = "picotool load -u -v -x -t elf"
+
+[env]
+DEFMT_LOG = "info"

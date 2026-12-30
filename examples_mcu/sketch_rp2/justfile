@@ -1,0 +1,13 @@
+# List all available targets
+default:
+    @just --list
+
+# Flash the sketch through a debug probe. Board: pico or pico2; cable: usb or rtt
+run board="pico2" cable="usb" *args:
+    just "run-{{board}}" {{cable}} {{args}}
+
+run-pico cable="usb" *args:
+    cargo run --release --target thumbv6m-none-eabi --no-default-features --features pico,{{cable}} {{args}}
+
+run-pico2 cable="usb" *args:
+    cargo run --release --target thumbv8m.main-none-eabihf --no-default-features --features pico2,{{cable}} {{args}}

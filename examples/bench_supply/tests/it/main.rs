@@ -28,16 +28,11 @@ mod multi_example;
 #[expect(dead_code, reason = "main runs from cargo run, not here")]
 mod errors_example;
 
-#[path = "../../examples/hold.rs"]
-#[expect(dead_code, reason = "main runs from cargo run, not here")]
-mod hold_example;
-
 #[path = "../../examples/arm.rs"]
 #[expect(dead_code, reason = "main runs from cargo run, not here")]
 mod arm_example;
 
 mod arm;
-mod hold;
 
 use bench_supply::BenchSupply;
 use bench_supply_api::OutputError;
@@ -52,28 +47,6 @@ async fn with_device<F: Future<Output = ()>>(path: &str, test: impl FnOnce(Bench
     let serve = bench_supply::simulated(incoming, async {
         _ = stop_rx.await;
     });
-    run_with_device(path, serve, stop_tx, test).await;
-}
-
-/// [with_device] for a device that serves holds.
-async fn with_holds_device<F: Future<Output = ()>>(
-    path: &str,
-    test: impl FnOnce(BenchSupply) -> F,
-) {
-    let (stop_tx, stop_rx) = oneshot::channel::<()>();
-    let incoming = in_process::ws_device(path);
-    let serve = bench_supply::simulated_holds(incoming, async {
-        _ = stop_rx.await;
-    });
-    run_with_device(path, serve, stop_tx, test).await;
-}
-
-async fn run_with_device<F: Future<Output = ()>>(
-    path: &str,
-    serve: impl Future<Output = ()> + 'static,
-    stop_tx: oneshot::Sender<()>,
-    test: impl FnOnce(BenchSupply) -> F,
-) {
     let local = tokio::task::LocalSet::new();
     let device = local.spawn_local(serve);
     local

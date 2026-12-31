@@ -99,11 +99,10 @@ Run it, from the repository root:
 cargo run -p bench_supply --example bench_supply_sim
 cargo run -p bench_supply --example bench_supply_bench
 cargo run -p bench_supply --example bench_supply_arm
-cargo run -p bench_supply --example bench_supply_hold
 just test-bench-supply-py
 ```
 
-Used in: [Errors](../basic/errors.md), [What a call does](../basic/effects.md), [A test bench in Python](../basic/test_bench.md), [Python in full](../basic/python_in_full.md), [Arguments that evolve](../api/arguments.md), [Constants](../api/constants.md), [Errors in depth](../api/errors.md), [Multi requests](../api/multi_requests.md), [Arming a level](../advanced/arming.md), [When the host goes away](../advanced/lifecycle.md), [Holds, the older way](../advanced/holds.md), [Claims, pins and labels](../api/claims.md), [A tool that knows no API](../api/dynamic_client.md), [JSON and TOML for any API](../api/json.md).
+Used in: [Errors](../basic/errors.md), [What a call does](../basic/effects.md), [A test bench in Python](../basic/test_bench.md), [Python in full](../basic/python_in_full.md), [Arguments that evolve](../api/arguments.md), [Constants](../api/constants.md), [Errors in depth](../api/errors.md), [Multi requests](../api/multi_requests.md), [Arming a level](../advanced/arming.md), [When the host goes away](../advanced/lifecycle.md), [Claims, pins and labels](../api/claims.md), [A tool that knows no API](../api/dynamic_client.md), [JSON and TOML for any API](../api/json.md).
 
 ## Settings across a reboot
 

@@ -25,8 +25,8 @@ tokio = { workspace = true, features = ["sync", "rt", "time", "macros"] }
 wire_weaver.workspace = true
 wire_weaver_client = { workspace = true, features = ["hub", "in_process", "usb", "ws"] }
 ww_arming = { workspace = true, features = ["std"] }
-ww_client_server = { workspace = true, features = ["lifecycle", "std"] }
-ww_device = { workspace = true, features = ["arming", "futures-io", "lifecycle", "send-limit"] }
+ww_client_server = { workspace = true, features = ["std"] }
+ww_device = { workspace = true, features = ["arming", "futures-io", "send-limit"] }
 ww_hub.workspace = true
 ww_si = { workspace = true, features = ["std"] }
 ww_stream = { workspace = true, features = ["std"] }
@@ -66,10 +66,6 @@ path = "examples/dump.rs"
 [[example]]
 name = "bench_supply_json"
 path = "examples/json.rs"
-
-[[example]]
-name = "bench_supply_hold"
-path = "examples/hold.rs"
 
 [[example]]
 name = "bench_supply_arm"

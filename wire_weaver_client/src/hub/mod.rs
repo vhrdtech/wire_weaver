@@ -38,7 +38,7 @@ pub(crate) use route::{Route, ask_before_tunnel, holder_now, route};
 #[cfg(feature = "hub")]
 pub use start::{
     Candidate, HubUnavailable, candidates, ensure_running, hub_running, register_self_hosting,
-    register_self_hosting_with,
+    register_self_hosting_with, replace_running_older,
 };
 
 /// [HubMode] for programs whose config doesn't set one: `auto`, `prefer`, `required`, `off` (or `direct`).

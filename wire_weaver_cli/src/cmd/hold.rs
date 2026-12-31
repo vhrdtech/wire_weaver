@@ -15,7 +15,7 @@ use wire_weaver_client::{DynResource, Hold};
 
 #[derive(Args)]
 pub(crate) struct HoldArgs {
-    /// [DEVICE] LEVEL: the device's serial number or hub key (usb:VID:PID:SERIAL), left out when a flag, variable or
+    /// [DEVICE] LEVEL: the device's serial number or a key `ww list` shows, left out when a flag, variable or
     /// ww.toml selects it; then the path to a trait level that can be held, e.g. "motor" or "supply[0]"
     #[arg(value_name = "TARGET", required = true, num_args = 1..=2)]
     #[arg(add = ArgValueCandidates::new(crate::complete::device_keys))]

@@ -30,7 +30,7 @@ Options:
   -V, --version  Print version
 
 Device selection (flags > env variables > ww.toml):
-  -s, --serial <SERIAL>              Serial number or its part (case-insensitive) [env: WW_SERIAL]
+  -s, --serial <SERIAL>              Serial number or its part (case-insensitive), or a `ww list` key [env: WW_SERIAL]
   -l, --label <LABEL>                User label (case-insensitive) [env: WW_LABEL]
   -p, --product <PRODUCT>            Product description containing this substring (case-insensitive) [env: WW_PRODUCT]
       --manufacturer <MANUFACTURER>  Manufacturer containing this substring (case-insensitive) [env: WW_MANUFACTURER]

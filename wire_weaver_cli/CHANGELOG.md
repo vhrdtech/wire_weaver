@@ -2,6 +2,8 @@
 
 ### Fixes
 
+- `ww hub stop` reports a hub restarted meanwhile; looking commands warn of an older hub (SRV-30).
+- `ww` commands take every key `ww list` shows (`ipc:`, `usbsim:`, ..) as a device (TOOL-50).
 - `ww call` of an item in a mount slot reaches the mounted API, not the device's own item with that id (TOOL-41).
 - `ww hold` no longer logs how it connects into the output of the program it runs (SRV-118).
 - `ww lifecycle show` says that a device without holds refuses what needs one (SRV-118).
@@ -18,6 +20,7 @@
 
 ### Features
 
+- `ww hub replace` hands over to `ww`'s newer hub; refuses while a level is armed or held (SRV-30).
 - A command whose mount slot got another module meanwhile says so in one line, and that nothing ran (SRV-129).
 - `ww arm LEVEL -- PROGRAM` runs a program with a level armed, and disarms the level when it exits (SRV-122).
 - `ww lifecycle show` and `test` work on levels that programs arm, and say what a device doesn't show (SRV-122).

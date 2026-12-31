@@ -112,7 +112,8 @@ or a device by its [[device key]]. [Device tunnels](hub_tunnels.md) explains wha
   [Reaching devices through the hub](hub_reaching.md#starting-the-hub) describes. `ww hub serve` runs one in the
   foreground.
 - **Gone when idle.** The hub exits 5 minutes after its last connection closed. `WW_HUB_IDLE_EXIT` (seconds) or
-  `ww hub serve --idle-exit` changes that, `ww hub keep` holds it up for a while, and `ww hub stop` ends it.
+  `ww hub serve --idle-exit` changes that, `ww hub keep` holds it up for a while, and `ww hub stop` ends it. `ww hub replace` hands it over to a newer
+  one ([Handover](hub_handover.md#handover-to-a-newer-hub)).
 
 A program can serve as the hub itself, so that an app shipped alone needs no `ww` installed. `ww_hub::main_if_hub()`
 first in `main` makes the executable serve as the hub when it is started with `WW_HUB_SERVE` set, and registers it as

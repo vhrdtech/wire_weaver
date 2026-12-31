@@ -957,7 +957,10 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
       `DisconnectReason::HubHandover`, `Exit::Handover`);
     - `ww_hub::Bound::take_over` (own socket, then `hub.lock`, rename into place on Unix, the pipe anew on Windows), and
       `hub::ensure_running` replacing an older running hub with the program's own (`main_if_hub`, `WW_HUB_HANDOVER`,
-      under `hub.start.lock`).
+      under `hub.start.lock`);
+    - `ww hub replace` (`hub::replace_running_older`) hands over on request and refuses while a level is armed or held
+      unless `--force`; `ww list` and the looking `ww hub` commands only warn of an older hub; `ww hub stop` tells a
+      restarted hub from one that stayed.
 
     Docs: `docs/advanced/hub_handover.md#version-skew`, `docs/evolution/crate_layers.md#the-hub-and-version-skew`.
     Tested on Linux in `tests/hub_reconnect` (`versions.rs`, `handover.rs` with clients connected, `replace.rs` across
@@ -3013,6 +3016,9 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   to write one (Q37). This repository opts in (`strict(true)` in `tests/stdlib_evolution` and `tests/thermo_api`;
   `examples/blinky_api` keeps the template), and every use in it has a real reason. Docs
   `docs/evolution/checker_tool.md#unit-suffix-hints`.
+- ✅ **TOOL-50 Keys of `ww list` name a device** — `--serial`, `WW_SERIAL`, `ww.toml` and a command's `DEVICE`
+  argument take each key `ww list` shows; any but a `usb:` one goes through the hub. Docs
+  `docs/advanced/choosing_a_device.md`; test `tests/hub_reconnect/tests/ww_keys.rs`.
 - ✅ **TOOL-49 Mounted APIs in Python** — The API mounted in a slot (SRV-76) is reached by name, `dev.hub.lamp.toggle()`,
   with reads, writes, calls, streams, observers and holds. An empty slot raises `SlotEmpty`, another API in it `SlotChanged`,
   each look follows a reload,

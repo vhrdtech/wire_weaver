@@ -764,7 +764,14 @@ impl ClientConfig {
     /// Filters of the same kind are alternatives, filters of different kinds are all required. A device that reports
     /// another API than the config's generated client ([Self::client_version]) never matches.
     pub fn matches(&self, device: &DeviceInfo) -> bool {
-        device.is_matching(&self.pieces) && runs_client_api(self.client_version.as_deref(), device)
+        // a key other than a USB one names one device, whose listing is at the key: no other device fits
+        let is_other_device = self.pieces.iter().any(|p| {
+            matches!(p, ConfigPiece::HubDevice { key, .. }
+                if !key.starts_with("usb:") && *key != device.location)
+        });
+        !is_other_device
+            && device.is_matching(&self.pieces)
+            && runs_client_api(self.client_version.as_deref(), device)
     }
 
     /// Narrows this config to `device`, e.g. the one chosen from
@@ -2054,6 +2061,25 @@ mod tests {
             !ClientConfig::new()
                 .manufacturer_contains("acme".into())
                 .matches(&d)
+        );
+    }
+
+    /// A command that lists USB devices and filters them must not act on one when the config names another device.
+    #[test]
+    fn a_device_key_of_the_hub_matches_no_usb_device() {
+        let usb = device("ABC123", "", None);
+        let c = ClientConfig::new().hub_device("ipc:/a.sock");
+        assert!(!c.matches(&usb));
+        let listed = DeviceInfo {
+            location: "ipc:/a.sock".into(),
+            usb: None,
+            ..usb.clone()
+        };
+        assert!(c.matches(&listed));
+        assert!(
+            ClientConfig::new()
+                .hub_device("usb:c0de:cafe:ABC123")
+                .matches(&usb)
         );
     }
 }

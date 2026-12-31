@@ -13,6 +13,34 @@ use ww_hub_api::{
     ArmedEntryOwned, ArmedId, DisarmErrorOwned, EndHoldErrorOwned, HoldEntryOwned, HoldId,
 };
 
+/// A line per level a program has armed or holds through the hub: what replacing the hub would disturb.
+///
+/// # Errors
+///
+/// When the hub doesn't answer, or is too old to say.
+pub async fn in_charge(hub: &HubClient, config: &dyn Fn() -> ClientConfig) -> Result<Vec<String>> {
+    let mut lines = vec![];
+    for level in armed(hub, config, None).await? {
+        lines.push(format!(
+            "{} on {} is armed by {} (pid {})",
+            level.level,
+            escape(&level.key),
+            level.program(),
+            level.entry.client.pid
+        ));
+    }
+    for held in holds(hub, config, None).await? {
+        lines.push(format!(
+            "{} on {} is held by {} (pid {})",
+            held.level,
+            escape(&held.key),
+            held.holder(),
+            held.entry.client.pid
+        ));
+    }
+    Ok(lines)
+}
+
 /// One open hold, with its level by name.
 #[derive(Debug)]
 pub struct HeldLevel {

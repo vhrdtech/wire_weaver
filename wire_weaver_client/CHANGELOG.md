@@ -1,5 +1,9 @@
 ## Unreleased
 
+### Features
+
+- `hub::replace_running_older` replaces an older running hub on request, starting none (SRV-30).
+
 ### Breaking
 
 - `adopt::LinkResidualOwned` has a field `streams_in_slots`: set it to `vec![]` where you build one (SRV-129).
@@ -104,6 +108,7 @@
 - `link_setup_timeout` also limits how long a local socket and the ww hub may take to answer (CLT-30).
 - A connect asks the device for its API before scanning all of `CARGO_HOME` or fetching (INT-22).
 - Docs a device sends none of are searched in the background and used from the next connect (INT-22).
+- `ClientConfig::matches` refuses every other device when the config names a hub key (TOOL-50).
 - A program that ends while a connection is being set up no longer prints a panic or "rx task panicked" (CLT-104).
 - A `DynResource` of a mounted API used with the device's own `Commander` is an error, nothing is sent (SRV-129).
 - A request naming an absent API of an inner slot no longer drops the view that other requests share (SRV-129).

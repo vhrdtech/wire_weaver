@@ -64,6 +64,9 @@ pub(crate) async fn list(args: ListArgs, selection: &Selection) -> Result<()> {
     if args.probes || selection.rtt().is_some() {
         return list_probes(args.plain);
     }
+    if !args.direct {
+        crate::cmd::hub::warn_older_hub().await;
+    }
     // probes have their own view (`--probes`): no API before connecting
     let mut sources = DeviceList::new().no_rtt();
     if args.direct {
@@ -74,9 +77,10 @@ pub(crate) async fn list(args: ListArgs, selection: &Selection) -> Result<()> {
     }
     let config = selection.client_config();
     let mut devices = boards(sources.list().await?);
+    let key = selection.hub_only_key();
     devices.retain(|b| {
         let mut entries = std::iter::once(&b.device).chain(&b.also);
-        entries.any(|d| config.matches(&d.info))
+        entries.any(|d| key.is_none_or(|key| d.key == key) && config.matches(&d.info))
     });
     devices.sort_by(|a, b| a.device.info.location.cmp(&b.device.info.location));
 
@@ -84,7 +88,10 @@ pub(crate) async fn list(args: ListArgs, selection: &Selection) -> Result<()> {
         eprintln!("Filtering by {selection}, use --no-config to ignore ww.toml");
     }
     if devices.is_empty() {
-        eprintln!("No matching devices found");
+        match key {
+            Some(key) => eprintln!("No device with key {} found", escape(key)),
+            None => eprintln!("No matching devices found"),
+        }
         return Ok(());
     }
     if args.plain {

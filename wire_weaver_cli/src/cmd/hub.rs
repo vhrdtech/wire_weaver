@@ -42,6 +42,13 @@ pub(crate) enum HubCommand {
     Status,
     /// Stop the running hub: programs connected through it see their devices go, devices are released
     Stop,
+    /// Hand the running hub over to this `ww`'s newer one: programs connected through it lose their link for a moment
+    /// and connect again. A level armed or held through the hub stays so while its time lasts
+    Replace {
+        /// Replace even while a program has a level armed or holds one through the hub
+        #[arg(long)]
+        force: bool,
+    },
     /// Who holds each device: the hub, a ww program using it directly, or another program (Linux only, from /proc)
     Who {
         /// Only this device: its key, serial, label or product
@@ -141,6 +148,7 @@ pub(crate) async fn hub(cmd: HubCommand) -> Result<()> {
         }
         HubCommand::Status => return status().await,
         HubCommand::Stop => stop().await?,
+        HubCommand::Replace { force } => replace(force).await?,
         HubCommand::Who { device } => who(device.as_deref()).await?,
         HubCommand::Keep { duration } => keep(&duration).await?,
         HubCommand::Armed { device } => list_armed(device.as_deref()).await?,
@@ -299,7 +307,7 @@ where
             .enable_all()
             .build()
             .ok()?;
-        let listed = async { list(connect_hub().await.ok()??).await.ok() };
+        let listed = async { list(running_hub().await.ok()??).await.ok() };
         runtime.block_on(async {
             tokio::time::timeout(Duration::from_secs(2), listed)
                 .await
@@ -399,8 +407,49 @@ async fn device_key(device: &str) -> Result<String> {
     }
 }
 
-/// A client of the running hub's API, `None` when no hub runs.
+/// Says on stderr that the running hub is older than `ww`: a command that only looks leaves it, since a handover
+/// (SRV-30) takes every program's link for a moment.
+pub(crate) async fn warn_older_hub() {
+    let Ok(Some(hub)) = running_hub().await else {
+        return;
+    };
+    if let Ok(info) = hub.info().call().await {
+        warn_if_older(&info.hub_version);
+    }
+}
+
+fn warn_if_older(running: &str) {
+    if older_than_ww(running) {
+        eprintln!(
+            "{} the ww hub {} is older than this ww ({}): `ww hub replace` replaces it",
+            style("warning:").yellow(),
+            escape(running),
+            ww_hub::HUB_VERSION
+        );
+    }
+}
+
+fn older_than_ww(running: &str) -> bool {
+    let ours = semver::Version::parse(ww_hub::HUB_VERSION);
+    match (ours, semver::Version::parse(running)) {
+        (Ok(ours), Ok(running)) => running < ours,
+        _ => false,
+    }
+}
+
+/// A client of the running hub's API, `None` when no hub runs. Says so when the hub is older than `ww`.
 pub(crate) async fn connect_hub() -> Result<Option<HubClient>> {
+    let hub = running_hub().await?;
+    if let Some(hub) = &hub
+        && let Ok(info) = hub.info().call().await
+    {
+        warn_if_older(&info.hub_version);
+    }
+    Ok(hub)
+}
+
+/// [connect_hub] without the warning.
+async fn running_hub() -> Result<Option<HubClient>> {
     if !hub_running() {
         return Ok(None);
     }
@@ -574,22 +623,106 @@ fn print_clients(clients: &[ClientEntryOwned]) {
 }
 
 async fn stop() -> Result<()> {
-    let Some(hub) = connect_hub().await? else {
+    let Some(hub) = running_hub().await? else {
         println!("no hub running");
         return Ok(());
     };
+    let old_pid = hub.info().call().await?.pid;
     // the hub may close the connection before it answers
     let _ = hub.shutdown().call().await;
     // the hub waits for its connections to close before it lets go of hub.lock (500 ms at most): this one too
     drop(hub);
-    for _ in 0..60 {
-        if !hub_running() {
-            println!("{}", style("hub stopped").green());
-            return Ok(());
-        }
-        tokio::time::sleep(Duration::from_millis(50)).await;
+    let ask = async || {
+        let hub = running_hub().await.ok()??;
+        let info = hub.info().call().await.ok()?;
+        Some((info.hub_version, info.pid))
+    };
+    match wait_stopped(old_pid, hub_running, ask, Duration::from_millis(50)).await {
+        Stopped::Gone => println!("{}", style("hub stopped").green()),
+        Stopped::Replaced { version, pid } => println!(
+            "{}: a new hub ({version}, pid {pid}) runs, a program started it meanwhile",
+            style("hub stopped").green()
+        ),
+        Stopped::StillRuns => bail!("the hub was asked to stop but still runs after 3 s"),
     }
-    bail!("the hub was asked to stop but still runs after 3 s")
+    Ok(())
+}
+
+async fn replace(force: bool) -> Result<()> {
+    let Some(hub) = running_hub().await? else {
+        println!("no hub running");
+        return Ok(());
+    };
+    let info = hub.info().call().await?;
+    if !older_than_ww(&info.hub_version) {
+        println!(
+            "the ww hub {} (pid {}) is not older than this ww's {}: nothing to replace",
+            escape(&info.hub_version),
+            info.pid,
+            ww_hub::HUB_VERSION
+        );
+        return Ok(());
+    }
+    if !force {
+        let found = hub_holds::in_charge(&hub, &ClientConfig::new)
+            .await
+            .context(
+                "the hub can't say which levels are armed or held: --force replaces it anyway",
+            )?;
+        if !found.is_empty() {
+            bail!(
+                "a handover takes these programs' links for a moment, --force replaces the hub anyway:\n  {}",
+                found.join("\n  ")
+            );
+        }
+    }
+    drop(hub);
+    let Some((old, new)) = wire_weaver_client::hub::replace_running_older().await else {
+        bail!("the ww hub was not replaced, see hub.log in the runtime dir");
+    };
+    let new_pid = match running_hub().await? {
+        Some(hub) => hub.info().call().await?.pid,
+        None => bail!("the ww hub {new} took over from {old} and is gone"),
+    };
+    println!(
+        "{} ww hub {} (pid {}) with {new} (pid {new_pid})",
+        style("replaced").green(),
+        escape(&old),
+        info.pid
+    );
+    Ok(())
+}
+
+/// What came of asking the hub with `old_pid` to stop.
+#[derive(Debug, PartialEq)]
+enum Stopped {
+    /// No hub runs
+    Gone,
+    /// It ended, and another one runs already
+    Replaced { version: String, pid: u32 },
+    /// The same one still runs
+    StillRuns,
+}
+
+/// Waits 60 `poll`s for the hub to end. `running` says whether any holds `hub.lock`, `ask` who answers.
+async fn wait_stopped(
+    old_pid: u32,
+    running: impl Fn() -> bool,
+    mut ask: impl AsyncFnMut() -> Option<(String, u32)>,
+    poll: Duration,
+) -> Stopped {
+    for _ in 0..60 {
+        if !running() {
+            return Stopped::Gone;
+        }
+        if let Some((version, pid)) = ask().await
+            && pid != old_pid
+        {
+            return Stopped::Replaced { version, pid };
+        }
+        tokio::time::sleep(poll).await;
+    }
+    Stopped::StillRuns
 }
 
 async fn keep(duration: &str) -> Result<()> {
@@ -910,4 +1043,40 @@ fn run(run: Run<'_>) -> BoxFuture<'_, Result<Ran>> {
 
 inventory::submit! {
     CommandDef::new("hub", 130, command, run).log_level(log_level)
+}
+
+#[cfg(test)]
+mod stop_tests {
+    use super::{Stopped, wait_stopped};
+    use std::cell::Cell;
+    use std::time::Duration;
+
+    /// The hub ended and a client started a new one before the lock was looked at: that is no failure to stop.
+    #[tokio::test(start_paused = true)]
+    async fn a_hub_started_meanwhile_is_told() {
+        let answers = Cell::new(0);
+        let ask = async || {
+            answers.set(answers.get() + 1);
+            // the old one still closes its connections at first
+            Some(("9.0.0".to_owned(), if answers.get() < 3 { 1 } else { 2 }))
+        };
+        let stopped = wait_stopped(1, || true, ask, Duration::from_millis(50)).await;
+        assert_eq!(
+            stopped,
+            Stopped::Replaced {
+                version: "9.0.0".into(),
+                pid: 2
+            }
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_hub_that_stays_is_told_and_one_that_ends_is_gone() {
+        let same = async || Some(("9.0.0".to_owned(), 1));
+        let stays = wait_stopped(1, || true, same, Duration::from_millis(50)).await;
+        assert_eq!(stays, Stopped::StillRuns);
+        let none = async || None;
+        let gone = wait_stopped(1, || false, none, Duration::from_millis(50)).await;
+        assert_eq!(gone, Stopped::Gone);
+    }
 }

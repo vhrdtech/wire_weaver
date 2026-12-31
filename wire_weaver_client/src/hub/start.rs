@@ -145,7 +145,7 @@ pub async fn ensure_running(start: bool) -> Result<PathBuf, HubUnavailable> {
         let is_gone = || hub_is_gone(&dir);
         if let Some(running) = wait_running(&socket, is_gone).await? {
             if start {
-                replace_older(&dir, &socket, &running).await;
+                _ = replace_older(&dir, &socket, &running).await;
             }
             return Ok(socket);
         }
@@ -190,33 +190,41 @@ pub async fn ensure_running(start: bool) -> Result<PathBuf, HubUnavailable> {
     ready.map(|_| socket)
 }
 
+/// Replaces a running hub that is older than this program's own (SRV-30), starting none: what `ww hub replace` does,
+/// for [ensure_running] does it only when a program connects to a device. The old and new versions when it did.
+pub async fn replace_running_older() -> Option<(String, String)> {
+    if !hub_running() {
+        return None;
+    }
+    let dir = ww_local_socket::runtime_dir().ok()?;
+    let socket = dir.join(HUB_SOCKET);
+    let running = probe(&socket).await?;
+    replace_older(&dir, &socket, &running).await
+}
+
 /// Replaces the running hub of version `running` with this program's own when that is strictly newer (SRV-30): the
 /// new one takes over (`Hub::handover`) and the clients of the old one reconnect to it (CLT-40). Only this program's
 /// own hub is considered (registered by `ww_hub::main_if_hub()`): it costs no process to find out, so every connect
 /// can check. A failure leaves the running hub in place and is logged.
-async fn replace_older(dir: &Path, socket: &Path, running: &str) {
-    let Some(sh) = SELF_HOSTING.get() else {
-        return;
-    };
+async fn replace_older(dir: &Path, socket: &Path, running: &str) -> Option<(String, String)> {
+    let sh = SELF_HOSTING.get()?;
     let ours = sh.version.as_str();
     if !newer(ours, running) {
-        return;
+        return None;
     }
-    let Some(exe) = sh.exe.clone().or_else(|| std::env::current_exe().ok()) else {
-        return;
-    };
+    let exe = sh.exe.clone().or_else(|| std::env::current_exe().ok())?;
     // as for a start: one program at a time, and no client starts a hub in the gap
     let _start_lock = match start_lock(dir).await {
         Ok(lock) => lock,
         Err(e) => {
             debug!("ww hub: not replacing {running}: {e}");
-            return;
+            return None;
         }
     };
     // another program may have replaced it meanwhile
     match probe(socket).await {
         Some(v) if newer(ours, &v) => {}
-        _ => return,
+        _ => return None,
     }
     info!("ww hub {running} is older than this program's {ours}: replacing it");
     let candidate = Candidate {
@@ -229,13 +237,15 @@ async fn replace_older(dir: &Path, socket: &Path, running: &str) {
         Ok(child) => child,
         Err(e) => {
             info!("ww hub: replacing {running} failed: {e}");
-            return;
+            return None;
         }
     };
     let deadline = Instant::now() + START_LOCK_TIMEOUT;
+    let mut took_over = None;
     loop {
         if probe(socket).await.as_deref() == Some(ours) {
             info!("ww hub {ours} took over from {running}");
+            took_over = Some((running.to_owned(), ours.to_owned()));
             break;
         }
         if let Ok(Some(status)) = child.try_wait() {
@@ -252,6 +262,7 @@ async fn replace_older(dir: &Path, socket: &Path, running: &str) {
         tokio::time::sleep(POLL).await;
     }
     std::thread::spawn(move || child.wait());
+    took_over
 }
 
 /// `a` is a later version than `b`.

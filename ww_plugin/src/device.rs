@@ -20,7 +20,7 @@ use std::fmt::{Display, Formatter};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 use wire_weaver_client::untrusted::escape;
-use wire_weaver_client::{ClientConfig, UsbId};
+use wire_weaver_client::{ClientConfig, UsbDevice, UsbId};
 
 pub const CONFIG_FILE: &str = "ww.toml";
 /// Table in ww.toml holding device selection settings.
@@ -59,13 +59,35 @@ const USB_KEYS: [&str; 6] = [
     "usb_path",
 ];
 
+/// The schemes of the keys `ww list` shows (`<scheme>:..`), see `wire_weaver_client::device_list::ListedDevice::key`.
+const KEY_SCHEMES: [&str; 7] = ["usb", "usbsim", "ipc", "inproc", "rtt", "can", "lan"];
+
+/// Whether `device` is a key `ww list` shows, `ipc:..` or `usb:..`, rather than a serial number or its part.
+pub fn is_device_key(device: &str) -> bool {
+    device
+        .split_once(':')
+        .is_some_and(|(scheme, _)| KEY_SCHEMES.contains(&scheme))
+}
+
+/// A key the hub alone takes: any but a USB one, which is also found and opened directly.
+fn is_hub_only_key(device: &str) -> bool {
+    is_device_key(device) && !device.starts_with("usb:")
+}
+
+/// The `serial` setting that names a device by a key only the hub takes.
+fn hub_key_setting(settings: &[Setting]) -> Option<&Setting> {
+    settings
+        .iter()
+        .find(|s| s.key == "serial" && is_hub_only_key(&s.value))
+}
+
 /// Settings that only mean something with `rtt` (`elf` also names the ELF `counters` and `report` decode with).
 const PROBE_KEYS: [&str; 2] = ["probe", "probe_speed_khz"];
 
 #[derive(Args)]
 #[command(next_help_heading = "Device selection (flags > env variables > ww.toml)")]
 pub struct DeviceArgs {
-    /// Serial number or its part (case-insensitive)
+    /// Serial number or its part (case-insensitive), or a `ww list` key
     #[arg(short, long, env = "WW_SERIAL", global = true, add = ArgValueCandidates::new(complete::serials))]
     serial: Option<String>,
 
@@ -225,6 +247,31 @@ impl Selection {
         self.client_config.clone()
     }
 
+    /// The config for a command's DEVICE argument, a serial number or a key `ww list` shows, narrowed by the selection.
+    /// A serial number is matched exactly.
+    pub fn client_config_for(&self, device: &str) -> Result<ClientConfig> {
+        if !is_device_key(device) {
+            return Ok(self.client_config().serial_eq(device.to_owned()));
+        }
+        let mut settings = self.settings.clone();
+        settings.retain(|s| s.key != "serial");
+        settings.push(Setting {
+            key: "serial",
+            value: device.to_owned(),
+            source: Source::Flag,
+        });
+        let (used, _) = split_by_transport(&settings)?;
+        client_config(&used)
+    }
+
+    /// The key that selects the device through the hub alone (`ipc:`, `usbsim:`, `can:`, ..), from `--serial` or
+    /// ww.toml. `None` for a USB key, which also selects a device found on USB.
+    pub fn hub_only_key(&self) -> Option<&str> {
+        hub_key_setting(&self.settings)
+            .filter(|_| !self.unused.iter().any(|u| u.key == "serial"))
+            .map(|s| s.value.as_str())
+    }
+
     /// Refuses a selection that names no device to connect to: `--can` with a bus and no node, which only `ww list`
     /// takes; the error lists the buses. Called before connecting; [Selection::client_config] of such a selection
     /// finds nothing.
@@ -355,7 +402,11 @@ impl Selection {
         &self,
         api: &wire_weaver_client::ww_version::FullVersionOwned,
     ) -> Result<()> {
-        if self.rtt().is_none() && self.websocket().is_none() && self.can().is_none() {
+        if self.rtt().is_none()
+            && self.websocket().is_none()
+            && self.can().is_none()
+            && self.hub_only_key().is_none()
+        {
             return Ok(());
         }
         let Some(setting) = self.settings.iter().find(|s| s.key == "api") else {
@@ -373,7 +424,10 @@ impl Selection {
                 match (self.websocket(), self.can()) {
                     (Some(url), _) => format!("at {url}"),
                     (None, Some((bus, node))) => format!("{} on {bus}", node.get()),
-                    (None, None) => "behind the probe".to_owned(),
+                    (None, None) => match self.hub_only_key() {
+                        Some(key) => format!("{} through the ww hub", escape(key)),
+                        None => "behind the probe".to_owned(),
+                    },
                 },
                 api.crate_id,
                 setting.value,
@@ -408,7 +462,9 @@ impl Display for Selection {
         }
         if !self.unused.is_empty() {
             let keys: Vec<_> = self.unused.iter().map(|s| s.key).collect();
-            let over = if self.rtt().is_some() {
+            let over = if self.hub_only_key().is_some() {
+                "the ww hub"
+            } else if self.rtt().is_some() {
                 "RTT"
             } else if self.can().is_some() {
                 "CAN"
@@ -451,7 +507,8 @@ fn split_by_transport(settings: &[Setting]) -> Result<(Vec<Setting>, Vec<Setting
         );
     }
     let mut transports = settings.iter().filter(|s| TRANSPORT_KEYS.contains(&s.key));
-    let Some(transport) = transports.next() else {
+    // a key only the hub takes picks the way too, unless another setting does (then it is a USB filter there)
+    let Some(transport) = transports.next().or_else(|| hub_key_setting(settings)) else {
         return Ok((settings.to_vec(), vec![]));
     };
     if let Some(other) = transports.next() {
@@ -468,7 +525,7 @@ fn split_by_transport(settings: &[Setting]) -> Result<(Vec<Setting>, Vec<Setting
     let mut used = vec![];
     let mut unused = vec![];
     for s in settings {
-        if !USB_KEYS.contains(&s.key) {
+        if !USB_KEYS.contains(&s.key) || std::ptr::eq(s, transport) {
             used.push(s.clone());
         } else if s.source.rank() < transport.source.rank() {
             unused.push(s.clone());
@@ -478,6 +535,7 @@ fn split_by_transport(settings: &[Setting]) -> Result<(Vec<Setting>, Vec<Setting
                     "connects through a debug probe: pick the probe with --probe SERIAL or VID:PID"
                 }
                 "can" => "connects to that node alone",
+                "serial" => "names one device by its key",
                 _ => "connects to that address alone",
             };
             bail!(
@@ -509,7 +567,12 @@ fn client_config(settings: &[Setting]) -> Result<ClientConfig> {
     let rtt = settings.iter().find(|s| s.key == "rtt");
     let websocket = settings.iter().find(|s| s.key == "websocket");
     let can = settings.iter().find(|s| s.key == "can");
+    let hub_key = hub_key_setting(settings)
+        .filter(|_| !settings.iter().any(|s| TRANSPORT_KEYS.contains(&s.key)));
     let mut config = match (rtt, websocket, can) {
+        (None, None, None) if hub_key.is_some() => {
+            ClientConfig::new().hub_device(hub_key.map(|s| s.value.clone()).unwrap_or_default())
+        }
         (Some(_), _, _) => ClientConfig::new(),
         (None, Some(s), _) => {
             with_context(check_websocket_url(&s.value), s)?;
@@ -525,7 +588,10 @@ fn client_config(settings: &[Setting]) -> Result<ClientConfig> {
         (None, None, None) => ClientConfig::new().usb(),
     };
     for s in settings.iter().filter(|s| {
-        !TRANSPORT_KEYS.contains(&s.key) && s.key != "elf" && !PROBE_KEYS.contains(&s.key)
+        !TRANSPORT_KEYS.contains(&s.key)
+            && s.key != "elf"
+            && !PROBE_KEYS.contains(&s.key)
+            && !hub_key.is_some_and(|k| std::ptr::eq(k, *s))
     }) {
         config = with_context(apply(config, s.key, &s.value), s)?;
     }
@@ -717,6 +783,7 @@ pub fn env_var(key: &str) -> String {
 
 fn apply(config: ClientConfig, key: &str, value: &str) -> Result<ClientConfig> {
     Ok(match key {
+        "serial" if value.starts_with("usb:") => apply_usb_key(config, value)?,
         "serial" => config.serial_contains(value.into()),
         "label" => config.user_label_eq(value.into()),
         "product" => config.product_contains(value.into()),
@@ -733,6 +800,26 @@ fn apply(config: ClientConfig, key: &str, value: &str) -> Result<ClientConfig> {
         )),
         _ => unreachable!("unknown device selection key {key}"),
     })
+}
+
+/// The USB filters of a `usb:` key: its VID:PID, serial number or port. A lock file's key ends in `:<iface>`, which
+/// a port doesn't take and a serial number stops before.
+fn apply_usb_key(config: ClientConfig, key: &str) -> Result<ClientConfig> {
+    let device: UsbDevice = key
+        .parse()
+        .ok()
+        .or_else(|| key.rsplit_once(':')?.0.parse().ok())
+        .with_context(|| format!("'{}' isn't a USB device key", escape(key)))?;
+    let mut config = config.usb_id(device.id);
+    if let Some(serial) = &device.serial {
+        let serial = serial.as_str();
+        let serial = serial.split_once(':').map_or(serial, |(serial, _)| serial);
+        config = config.serial_eq(serial.to_owned());
+    }
+    if let Some(path) = device.path {
+        config = config.usb_path(path);
+    }
+    Ok(config)
 }
 
 pub fn parse_api(s: &str) -> Result<(String, VersionReq)> {

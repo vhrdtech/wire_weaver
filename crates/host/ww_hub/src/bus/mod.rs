@@ -154,6 +154,8 @@ struct Programs {
 
 struct Program {
     block: Block,
+    /// The hub's node id on the bus, as the program was told
+    own: NodeId,
     part: BusPart,
     items: mpsc::Sender<BusItemOwned>,
     /// Items it had no room for since the last one it got
@@ -184,6 +186,8 @@ pub(crate) struct Attachment {
     bus: Arc<Bus>,
     asker: Asker,
     block: Block,
+    /// The hub's node id on the bus, as the program was told
+    own: NodeId,
     /// Until the feed opens
     items: Option<mpsc::Receiver<BusItemOwned>>,
     port: ChorusPort,
@@ -207,8 +211,10 @@ pub(crate) async fn attach(
         Some(joined) => joined,
         None => open_and_join(hub, asker, name).await?,
     };
+    let own = bus.own_told(asker);
     let attachment = Attachment {
         hub: hub.clone(),
+        own,
         port: bus.can.chorus(),
         bus: bus.clone(),
         asker,
@@ -217,7 +223,7 @@ pub(crate) async fn attach(
     };
     bus.tell_known(asker);
     let attached = BusAttached {
-        own: bus.own(),
+        own,
         format: match bus.can.format() {
             CanFormat::Classic => BusFormat::Classic,
             CanFormat::Fd { rate_switch } => BusFormat::Fd { rate_switch },
@@ -334,17 +340,18 @@ impl Drop for NodeHold {
 }
 
 impl Attachment {
-    /// The items for `Buses::feed`, once. Its end is told as a closed bus, unless the hub exits: the program then
-    /// attaches through the next hub.
+    /// The items for `Buses::feed`, once. Its end is told as a closed bus, unless the hub exits or has another node
+    /// id on the bus: the program then attaches again, through the next hub or as part of the new node.
     pub(crate) fn feed(&mut self) -> Option<impl Stream<Item = BusItemOwned> + Send + 'static> {
         let items = self.items.take()?;
         let (can, exit) = (self.bus.can.clone(), self.hub.shutdown.subscribe());
+        let own = self.own;
         let state = Some((items, can, exit));
         Some(futures_util::stream::unfold(state, |state| async move {
             let (mut items, can, exit) = state?;
             Some(match items.recv().await {
                 Some(item) => (item, Some((items, can, exit))),
-                None if exit.borrow().is_some() => return None,
+                None if exit.borrow().is_some() || own_of(&can) != own => return None,
                 None => {
                     let why = can.closed().unwrap_or_else(|| "the bus closed".to_owned());
                     (BusItemOwned::Closed { why }, None)
@@ -456,7 +463,26 @@ impl Bus {
 
     /// The hub's node id on it.
     fn own(&self) -> NodeId {
-        NodeId(UNib32(u32::from(self.can.own().get())))
+        own_of(&self.can)
+    }
+
+    /// The hub's node id as the program `asker` was told when it joined.
+    fn own_told(&self, asker: Asker) -> NodeId {
+        let programs = self.programs.locked();
+        let program = programs.by_id.get(&asker);
+        program.map_or_else(|| self.own(), |program| program.own)
+    }
+
+    /// The hub has another node id: the feeds of the programs that know the last one end, so they attach again.
+    fn let_go_moved(&self) {
+        let own = self.own();
+        let mut programs = self.programs.locked();
+        for program in programs.by_id.values_mut() {
+            if program.own != own {
+                // dropping the queue's only sender ends the feed after what is in it
+                program.items = mpsc::channel(1).0;
+            }
+        }
     }
 
     fn closed(&self) -> Result<(), BusErrorOwned> {
@@ -476,6 +502,7 @@ impl Bus {
         let (items, receiver) = mpsc::channel(ITEMS_MAX);
         let program = Program {
             block,
+            own: self.own(),
             part: BusPart::default(),
             items,
             missed: 0,
@@ -600,6 +627,10 @@ impl Bus {
     }
 }
 
+fn own_of(can: &CanBus) -> NodeId {
+    NodeId(UNib32(u32::from(can.own().get())))
+}
+
 impl Programs {
     fn give_all(&mut self, item: &BusItemOwned) {
         for program in self.by_id.values_mut() {
@@ -654,9 +685,18 @@ async fn run(
             Ok(DiscoveryEvent::Allocated { unique_id, node }) => {
                 BusItemOwned::Allocated { unique_id, node }
             }
-            // programs hear the heartbeats and reports themselves
+            Ok(DiscoveryEvent::OwnNodeMoved { from, to }) => {
+                warn!(
+                    "ww hub: another host or board is node {} of CAN bus {}, the hub is node {} now",
+                    from.0.0, bus.name, to.0.0
+                );
+                bus.let_go_moved();
+                continue;
+            }
+            // programs hear the heartbeats, reports and other hosts themselves
             Ok(_) => continue,
             Err(broadcast::error::RecvError::Lagged(_)) => {
+                bus.let_go_moved();
                 for fact in bus.facts() {
                     bus.give_all(&fact);
                 }

@@ -38,7 +38,8 @@
 //!   [SWITCH_TRIAL] unless it is told to keep the new ones, so a node that switched alone comes back by itself.
 //!
 //! The host's side, also sans-IO: [roster::Roster] follows the nodes, [allocator::IdAllocator] serves the allocator
-//! role, [bit_rate::BitRateSwitch] changes the bit rate of the whole bus, [request] writes the other requests.
+//! role, [host::HostPresence] announces the host and leaves its node id and roles to another host that has them,
+//! [bit_rate::BitRateSwitch] changes the bit rate of the whole bus, [request] writes the other requests.
 //!
 //! Who may re-address a node: any sender on the bus. The checks a security pass looks at are listed in
 //! `docs/transport/can.md`.
@@ -67,6 +68,7 @@ use crate::wire::{self, Claim, Refusal, kind};
 
 pub mod allocator;
 pub mod bit_rate;
+pub mod host;
 pub mod request;
 pub mod roster;
 

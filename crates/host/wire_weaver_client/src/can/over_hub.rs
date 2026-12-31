@@ -147,7 +147,7 @@ impl Ids {
     }
 }
 
-/// The bus as the hub has it: what must not change while it is open.
+/// The bus as the hub has it. The format must not change while it is open, the hub's node id may.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 struct Terms {
     own: CanNodeId,
@@ -443,18 +443,20 @@ impl HubLink {
 
     /// Attaches to the bus again, for [GIVE_UP]: the new feed, or why the bus is over. It starts no hub: whoever
     /// stopped the last one meant it.
-    async fn attach_again(&self, terms: Terms) -> Result<Feed, String> {
+    async fn attach_again(&self, routes: &Routes, format: CanFormat) -> Result<Feed, String> {
         let deadline = Instant::now() + GIVE_UP;
         let mut wait = RETRY_FIRST;
         loop {
             let why = match timeout_at(deadline, attach(&self.at, false, &self.name)).await {
-                Ok(Ok(attached)) if attached.terms == terms => {
+                Ok(Ok(attached)) if attached.terms.format == format => {
+                    // the hub may be another node now: it leaves its id to a host or board that has it
+                    routes.move_to(attached.terms.own);
                     return Ok(self.take_up(attached));
                 }
                 Ok(Ok(attached)) => {
                     return Err(format!(
-                        "the ww hub came back with {:?}, it was {terms:?}",
-                        attached.terms
+                        "the ww hub came back with {:?} frames, they were {format:?}",
+                        attached.terms.format
                     ));
                 }
                 Ok(Err(
@@ -522,7 +524,7 @@ impl Control for HubLink {
 }
 
 /// The task of a bus through the hub: its feed, and the next hub's when one goes away.
-async fn run(link: Arc<HubLink>, routes: Arc<Routes>, mut feed: Feed, terms: Terms) {
+async fn run(link: Arc<HubLink>, routes: Arc<Routes>, mut feed: Feed, format: CanFormat) {
     loop {
         let ended = link.follow(&routes, &mut feed).await;
         // taken out first: it drops, maybe slowly, without the lock
@@ -535,7 +537,7 @@ async fn run(link: Arc<HubLink>, routes: Arc<Routes>, mut feed: Feed, terms: Ter
                 link.tell(Fact::Away);
             }
         }
-        feed = match link.attach_again(terms).await {
+        feed = match link.attach_again(&routes, format).await {
             Ok(feed) => feed,
             Err(why) => return routes.close(why),
         };
@@ -622,13 +624,13 @@ fn start(name: &str, at: At, attached: Attached) -> CanBus {
         wishes_changed: Notify::new(),
     });
     let feed = link.take_up(attached);
-    let routes = Arc::new(Routes::new());
-    let task = tokio::spawn(run(link.clone(), routes.clone(), feed, terms));
+    let routes = Arc::new(Routes::new(terms.own));
+    let task = tokio::spawn(run(link.clone(), routes.clone(), feed, terms.format));
     let shared = Shared {
         name: name.to_owned(),
-        own: terms.own,
         format: terms.format,
         routes,
+        presence: super::presence::Presence::new(None),
         // has no reader: what this program sends goes to `hub`
         to_bus: TxQueue::new().0,
         control: link.clone(),

@@ -5,7 +5,9 @@ use anyhow::{Result, anyhow, bail};
 use clap::{Args, FromArgMatches};
 use std::time::Duration;
 use tracing::level_filters::LevelFilter;
-use wire_weaver_client::can::discovery::{self, Heard, HeardNode, Member, NodeInfoOwned};
+use wire_weaver_client::can::discovery::{
+    self, Heard, HeardNode, Member, NodeId, NodeInfoOwned, OtherHost,
+};
 use wire_weaver_client::can::{
     AdapterList, AdapterRate, AdapterState, CanAdapter, CanBus, CanNodeId, UnknownBus,
 };
@@ -202,23 +204,81 @@ pub(crate) async fn open_can(bus: &str) -> Result<CanBus> {
     })
 }
 
-/// Warns on stderr of the node ids two boards answered as, and of the boards that are silent.
+/// Tells on stderr what doesn't fit on the bus, and the other hosts on it.
 pub(crate) fn warn_heard(heard: &Heard) {
+    for line in heard_lines(heard) {
+        eprintln!("{line}");
+    }
+}
+
+/// The node ids two of a bus have, the boards that are silent, and the other hosts with what they do.
+fn heard_lines(heard: &Heard) -> Vec<String> {
+    let mut lines = Vec::new();
     for (id, [a, b]) in &heard.conflicts {
-        eprintln!(
+        lines.push(format!(
             "warning: two boards answered as node {}: {} and {}",
             id.0.0,
             hex::encode(a.0),
             hex::encode(b.0)
-        );
+        ));
     }
     for board in &heard.silent {
-        eprintln!(
+        lines.push(format!(
             "warning: board {} is silent, another board uses its fixed node id {}",
             hex::encode(board.unique_id.0),
             board.node.0.0
-        );
+        ));
     }
+    let hosts = &heard.hosts;
+    for (index, host) in hosts.iter().enumerate() {
+        let node = host.node.0.0;
+        // each pair once
+        let mut before = hosts[..index].iter();
+        if before.any(|other| other.node == host.node) {
+            lines.push(format!("warning: two hosts have the node id {node}"));
+        }
+        let mut online = heard.nodes.iter().filter(|heard| heard.member.online);
+        if online.any(|heard| heard.member.node == host.node) {
+            lines.push(format!("warning: a host and a board have the node id {node}"));
+        }
+        lines.push(format!("note: {}", host_text(host)));
+    }
+    let allocators: Vec<String> = hosts
+        .iter()
+        .filter(|host| host.allocator)
+        .map(|host| host.node.0.0.to_string())
+        .collect();
+    if allocators.len() > 1 {
+        lines.push(format!(
+            "warning: {} hosts hand out node ids, one should: nodes {}",
+            allocators.len(),
+            allocators.join(", ")
+        ));
+    }
+    if let Some((from, to)) = heard.moved {
+        lines.push(format!("note: {}", moved_text(from, to)));
+    }
+    lines
+}
+
+/// `another host is on this bus as node 63: it hands out the node ids and gives the time`.
+pub(crate) fn host_text(host: &OtherHost) -> String {
+    let does = match (host.allocator, host.time_leader) {
+        (true, true) => "it hands out the node ids and gives the time",
+        (true, false) => "it hands out the node ids",
+        (false, true) => "it gives the time",
+        (false, false) if host.starting => "it has just started",
+        (false, false) => "it neither hands out node ids nor gives the time",
+    };
+    format!("another host is on this bus as node {}: {does}", host.node.0.0)
+}
+
+/// Why this PC has another node id on the bus than before.
+pub(crate) fn moved_text(from: NodeId, to: NodeId) -> String {
+    format!(
+        "node id {} is taken by another host or a board: this PC is node {} now",
+        from.0.0, to.0.0
+    )
 }
 
 /// Fails with the reason when the bus closed while it was listened to: call it once what was heard is printed.
@@ -527,6 +587,10 @@ fn device_row(d: &DeviceInfo) -> [String; 6] {
 
 #[cfg(test)]
 mod tests {
+    use shrink_wrap::UNib32;
+    use wire_weaver_client::can::discovery::HostId;
+    use wire_weaver_client::ww_si::origins::DeviceMicros;
+
     use super::*;
 
     #[test]
@@ -540,6 +604,54 @@ mod tests {
         for (seconds, text) in cases {
             assert_eq!(uptime_text(seconds), text);
         }
+    }
+
+    #[test]
+    fn hosts_that_get_in_each_other_s_way_are_told_in_plain_words() {
+        let node = |id| NodeId(UNib32(id));
+        let host = |id, number| OtherHost {
+            host: HostId(number),
+            node: node(id),
+            allocator: false,
+            time_leader: false,
+            starting: false,
+            heard_at: DeviceMicros::from_raw(0),
+        };
+        let alone = Heard {
+            hosts: vec![OtherHost {
+                allocator: true,
+                time_leader: true,
+                ..host(63, 1)
+            }],
+            moved: Some((node(63), node(62))),
+            ..Heard::default()
+        };
+        let expected = [
+            "note: another host is on this bus as node 63: it hands out the node ids and gives the time",
+            "note: node id 63 is taken by another host or a board: this PC is node 62 now",
+        ];
+        assert_eq!(heard_lines(&alone), expected);
+
+        let hosts = [host(63, 1), host(63, 2)];
+        let both = Heard {
+            hosts: hosts.map(|host| OtherHost {
+                allocator: true,
+                ..host
+            })
+            .to_vec(),
+            ..Heard::default()
+        };
+        let lines = heard_lines(&both);
+        let warnings: Vec<_> = lines
+            .iter()
+            .filter(|line| line.starts_with("warning"))
+            .collect();
+        let expected = [
+            "warning: two hosts have the node id 63",
+            "warning: 2 hosts hand out node ids, one should: nodes 63, 63",
+        ];
+        assert_eq!(warnings, expected);
+        assert!(heard_lines(&Heard::default()).is_empty());
     }
 
     fn buses() -> AdapterList {

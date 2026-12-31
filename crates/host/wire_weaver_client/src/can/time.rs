@@ -21,6 +21,7 @@ pub use ww_chorus::time::Leadership;
 
 #[cfg(doc)]
 use super::CanInterface;
+use super::presence::LeadsTime;
 use super::{ALL, CanBus, ChorusPort, ChorusRecvError, SourceId};
 
 /// Room for a sync, one classic frame.
@@ -134,11 +135,14 @@ impl BusTime {
 /// The task: other leaders' syncs in, the host's out.
 async fn run(mut port: ChorusPort, leader: Arc<Mutex<TimeLeader>>, quality: Option<TimeQuality>) {
     let bus = port.bus().clone();
-    // it sends no heartbeat: of two leaders as good, a board stays
-    let own = Some(Candidate {
-        node: NodeId(UNib32(u32::from(bus.own().get()))),
-        uid_hash: None,
-    });
+    // it sends no heartbeat: of two leaders as good, a board stays. The host's node id can change
+    let own = || {
+        Some(Candidate {
+            node: NodeId(UNib32(u32::from(bus.own().get()))),
+            uid_hash: None,
+        })
+    };
+    let leads = LeadsTime::new(bus.clone());
     let start = Instant::now();
     let now = || {
         let passed = start.elapsed().as_micros();
@@ -150,7 +154,8 @@ async fn run(mut port: ChorusPort, leader: Arc<Mutex<TimeLeader>>, quality: Opti
             while let Some(stamp) = bus.shared.control.take_tx_stamp() {
                 leader.started(stamp.mark, stamp.started);
             }
-            let sync = leader.poll(now(), own, quality);
+            let sync = leader.poll(now(), own(), quality);
+            leads.tell(leader.is_leader());
             (sync, leader.poll_at(now()))
         };
         if let Some(sync) = sync {
@@ -177,7 +182,7 @@ async fn run(mut port: ChorusPort, leader: Arc<Mutex<TimeLeader>>, quality: Opti
                 let mut leader = leader.lock().expect("not poisoned");
                 match ChorusMessage::from_ww_bytes(&message.bytes) {
                     Ok(ChorusMessage::TimeSync(sync)) => {
-                        leader.receive(now(), own, quality, from, &sync);
+                        leader.receive(now(), own(), quality, from, &sync);
                     }
                     Ok(ChorusMessage::Heartbeat(heartbeat)) => {
                         leader.heartbeat(from, heartbeat.uid_hash);

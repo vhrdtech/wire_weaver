@@ -6,6 +6,7 @@ mod bus;
 mod caller;
 mod client;
 mod decode;
+mod hosts;
 mod hub;
 mod message;
 mod node;

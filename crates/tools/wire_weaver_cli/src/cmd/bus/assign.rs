@@ -74,6 +74,10 @@ pub(super) async fn assign(args: AssignArgs, selection: &Selection) -> Result<Ra
         args.listen_ms
     );
     tokio::time::sleep(listen_time(args.listen_ms)).await;
+    // it may have left the id it had to another host
+    if bus.own().get() == args.node {
+        bail!("node id {} is this PC's own on the bus", args.node);
+    }
 
     let heard = boards(&discovery);
     let unique_id = resolve(&args.unique_id, &heard)?;

@@ -426,3 +426,41 @@ async fn a_program_that_dies_leaves_nothing_behind() {
     };
     LocalSet::new().run_until(test).await;
 }
+
+/// The programs of a hub are one host: when it leaves its node id to another PC, they go on with its new one.
+#[tokio::test(start_paused = true)]
+async fn the_programs_of_a_hub_follow_it_to_another_node_id() {
+    let test = async {
+        let lab = Lab::with_joints("hub moves");
+        let interface = lab.bus.attach(NodeConfig {
+            rx_fifo_len: 32,
+            ..NodeConfig::default()
+        });
+        let interface = HostInterface(interface, Switches::default());
+        let config = CanBusConfig::new();
+        let other = CanBus::attach("hub moves, other PC", interface, config).unwrap();
+        let config = DiscoveryConfig::new().allocator(true);
+        let other_discovery = BusDiscovery::start(&other, config);
+        lab.sleep(Duration::from_secs(3)).await;
+        assert!(other_discovery.allocates());
+
+        let _hub = lab.hub().await;
+        let a = lab.program(config).await;
+        let b = lab.program(config).await;
+        lab.sleep(Duration::from_secs(6)).await;
+        assert_eq!(other.own().get(), 63);
+        assert!(other_discovery.allocates());
+        for (program, joint, angle) in [(&a, 4, 10), (&b, 5, 11)] {
+            assert_eq!(program.can.closed(), None);
+            assert_eq!(program.can.own().get(), 62);
+            assert_eq!(program.angle(joint).await.unwrap(), Some(angle));
+            let hosts = program.discovery().hosts();
+            assert_eq!(hosts.len(), 1, "the other PC, not each other");
+            assert_eq!(hosts[0].node, node(63));
+        }
+        let hosts = other_discovery.hosts();
+        assert_eq!(hosts.len(), 1, "one host for both programs");
+        assert_eq!(hosts[0].node, node(62));
+    };
+    LocalSet::new().run_until(test).await;
+}

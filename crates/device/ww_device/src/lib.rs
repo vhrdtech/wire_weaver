@@ -55,6 +55,8 @@ pub mod uart;
 pub mod udp;
 #[cfg(feature = "waiting")]
 pub mod waiting;
+#[doc(hidden)]
+pub mod wakers;
 #[cfg(feature = "ws")]
 pub mod ws;
 

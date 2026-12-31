@@ -5,10 +5,11 @@ use core::convert::Infallible;
 use core::future::pending;
 use core::num::NonZeroU32;
 use core::pin::pin;
-use core::task::{Context, Poll, RawWaker, RawWakerVTable, Waker};
+use core::task::{Context, Poll, Waker};
 use std::vec::Vec;
 
 use super::*;
+use crate::wakers::tests::first_waker;
 
 struct Stopped;
 
@@ -282,30 +283,6 @@ fn a_frame_is_tried_again_while_its_driver_has_work() {
     assert_eq!(sent, Poll::Ready(Ok(())), "it doesn't wait");
     assert_eq!(*calls[0].borrow(), [true, false, true, false, true]);
     assert_eq!(*calls[1].borrow(), [true], "no other bus is asked again");
-}
-
-/// The clones of [first_waker] have this other vtable, as they can in an optimized build.
-static CLONED: RawWakerVTable =
-    RawWakerVTable::new(|data| RawWaker::new(data, &CLONED), woken, woken, |_| ());
-
-/// Counts a wake-up of the task.
-///
-/// # Safety
-///
-/// `data` points to a living counter.
-unsafe fn woken(data: *const ()) {
-    // SAFETY: the caller's promise
-    let count = unsafe { &*data.cast::<Cell<u32>>() };
-    count.set(count.get() + 1);
-}
-
-/// A waker of the task with this counter. It and its clones stay in the thread and are gone before the counter is.
-fn first_waker(count: &Cell<u32>) -> Waker {
-    static FIRST: RawWakerVTable =
-        RawWakerVTable::new(|data| RawWaker::new(data, &CLONED), woken, woken, |_| ());
-    let data = core::ptr::from_ref(count).cast();
-    // SAFETY: the functions only use the counter, which lives long enough
-    unsafe { Waker::from_raw(RawWaker::new(data, &FIRST)) }
 }
 
 #[test]

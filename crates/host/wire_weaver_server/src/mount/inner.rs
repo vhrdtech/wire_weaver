@@ -23,6 +23,7 @@ use ww_client_server::{
     StreamSideband,
 };
 use ww_device::Instant;
+use ww_device::wakers::is_same_task;
 use ww_self::ApiBundleOwned;
 use ww_self::mount::PRESENCE;
 
@@ -135,7 +136,7 @@ impl InnerApis {
     pub fn poll_answered(&mut self, path: &[u32], question: u64, cx: &mut Context<'_>) -> Poll<()> {
         match self.slots.get_mut(path) {
             Some(slot) if slot.answered < question => {
-                if !slot.waiting.iter().any(|waker| waker.will_wake(cx.waker())) {
+                if !(slot.waiting.iter()).any(|waiting| is_same_task(waiting, cx.waker())) {
                     slot.waiting.push(cx.waker().clone());
                 }
                 Poll::Pending

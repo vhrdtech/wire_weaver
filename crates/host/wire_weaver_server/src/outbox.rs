@@ -8,6 +8,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::task::{Context, Poll, Waker};
 
 use wire_weaver::{MessageSink, Priority, SerializedEvent};
+use ww_device::wakers::is_same_task;
 
 /// A bounded queue of serialized events. A handler that fills it waits until the connection wrote some out, so a
 /// client that reads slowly slows its own handlers down and takes no memory beyond the bound.
@@ -57,7 +58,7 @@ impl Outbox {
     fn poll_push(&self, cx: &mut Context<'_>, event: &[u8], priority: Priority) -> Poll<()> {
         let mut inner = locked(&self.inner);
         if inner.events.len() >= self.events_max {
-            if !inner.waiting.iter().any(|w| w.will_wake(cx.waker())) {
+            if !(inner.waiting.iter()).any(|waiting| is_same_task(waiting, cx.waker())) {
                 inner.waiting.push(cx.waker().clone());
             }
             return Poll::Pending;

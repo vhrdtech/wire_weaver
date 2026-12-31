@@ -56,6 +56,7 @@ pub use ww_link::can::redundant::{
 use super::hold::{Arming, CanHold, CanStop, SlotCounts, StopCount, StopState, TxFrame, is_stop};
 use super::{CanQueue, CanQueueState, CanRx, CanRxFrame, CanTx, TxStamp};
 use crate::time::Instant;
+use crate::wakers::is_same_task;
 use crate::{Clock, Priority};
 
 pub use slots::Slots;
@@ -269,14 +270,13 @@ impl LookWaker {
 
     /// Keeps `waker`, and wakes another task that it replaces, which can register again.
     ///
-    /// `will_wake` compares the vtables too, and an optimized build can have two of them for one task. Such a task is not
-    /// woken here: it would be polled without end.
+    /// The task of `waker` is not woken here: it would be polled without end.
     fn register(&mut self, waker: &Waker) {
         if self.0.as_ref().is_some_and(|kept| kept.will_wake(waker)) {
             return;
         }
         if let Some(replaced) = self.0.replace(waker.clone())
-            && replaced.data() != waker.data()
+            && !is_same_task(&replaced, waker)
         {
             replaced.wake();
         }

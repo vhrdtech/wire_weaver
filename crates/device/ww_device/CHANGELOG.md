@@ -11,6 +11,7 @@
 
 ### Fixes
 
+- A task that waits for a call or a bus takes one place, also where an optimized build has two vtables for its waker (CLT-130).
 - `RedundantCan` without the schedule takes no copy that a long block held back for a new frame (CBUS-23).
 - A task waiting on `RedundantCan` no longer wakes itself without end in some optimized builds (TR-49).
 - The firmware client connects when a late hello restarts the device's session: it greets again, five times at most (CLT-124).

@@ -43,6 +43,7 @@
 
 ### Fixes
 
+- A waiting task is listed once, also where an optimized build has two vtables for its waker.
 - `Forwarder` closes streams and levels of a lost link also when the next request finds it down first (SRV-78).
 - A cancel of a request that waits for a mounted backend's link answers it `Cancelled`; such cancels piled up (SRV-78).
 - A stream open that never reached a mounted backend is answered with its error alone, no `Close` before it (SRV-78).

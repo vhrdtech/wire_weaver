@@ -9,6 +9,7 @@ use std::task::Wake;
 use std::vec::Vec;
 
 use super::*;
+use crate::wakers::tests::first_waker;
 
 /// Counts how often it was woken.
 struct Count(AtomicU32);
@@ -214,15 +215,30 @@ fn tasks_that_wait_for_a_slot() {
         let cx = Context::from_waker(waker);
         assert_eq!(wakers.park(&cx), at < PARKED_MAX);
     }
-    // the same task takes no second place; miri gives a waker's clone another vtable, and `will_wake` compares them
-    if !cfg!(miri) {
-        assert!(wakers.park(&Context::from_waker(&tasks[0].1)));
-    }
+    // the same task takes no second place
+    assert!(wakers.park(&Context::from_waker(&tasks[0].1)));
     wakers.wake_parked();
     for (at, (count, _)) in tasks.iter().enumerate() {
         let woken = count.0.load(Ordering::Relaxed);
         assert_eq!(woken, u32::from(at < PARKED_MAX));
     }
+}
+
+/// An optimized build can have two vtables for one task: it is polled often here and leaves room for the others.
+#[test]
+fn a_task_with_two_vtables_waits_in_one_place() {
+    let wakers = Wakers::new();
+    let count = core::cell::Cell::new(0);
+    let task = first_waker(&count);
+    for _ in 0..=PARKED_MAX {
+        assert!(wakers.park(&Context::from_waker(&task)));
+    }
+    let others: Vec<_> = (1..PARKED_MAX).map(|_| counted()).collect();
+    for (_, waker) in &others {
+        assert!(wakers.park(&Context::from_waker(waker)));
+    }
+    wakers.wake_parked();
+    assert_eq!(count.get(), 1);
 }
 
 /// The call and the loop on two threads, the call given up at any moment.

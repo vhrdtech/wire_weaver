@@ -24,6 +24,7 @@ use critical_section::Mutex;
 
 use super::DisconnectCause;
 use super::error::Failure;
+use crate::wakers::is_same_task;
 
 /// Tasks that can wait for a free slot, or for the link, without looking again by themselves.
 const PARKED_MAX: usize = 4;
@@ -48,7 +49,7 @@ impl WakerCell {
         critical_section::with(|cs| {
             let cell = self.0.borrow(cs);
             let old = cell.take();
-            let is_ours = old.as_ref().is_none_or(|old| old.will_wake(cx.waker()));
+            let is_ours = old.as_ref().is_none_or(|old| is_same_task(old, cx.waker()));
             cell.set(old.or_else(|| Some(cx.waker().clone())));
             is_ours
         })

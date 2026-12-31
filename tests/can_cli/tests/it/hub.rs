@@ -13,8 +13,8 @@ use crate::{marks, node, scratch, ww};
 const HANG: Duration = Duration::from_secs(10);
 
 /// A hub process with a runtime dir of its own.
-struct Hub {
-    scratch: PathBuf,
+pub(crate) struct Hub {
+    pub(crate) scratch: PathBuf,
     /// Short, as a socket's path must be
     runtime: PathBuf,
     process: Child,
@@ -25,11 +25,13 @@ impl Drop for Hub {
         // still there only after a failed test
         let _ = self.process.kill();
         let _ = self.process.wait();
-        let _ = std::fs::remove_dir_all(&self.runtime);
+        if !self.runtime.as_os_str().is_empty() {
+            let _ = std::fs::remove_dir_all(&self.runtime);
+        }
     }
 }
 
-fn wait_until(what: &str, mut is_so: impl FnMut() -> bool) {
+pub(crate) fn wait_until(what: &str, mut is_so: impl FnMut() -> bool) {
     let deadline = Instant::now() + HANG;
     while !is_so() {
         assert!(Instant::now() < deadline, "{what}: not within {HANG:?}");
@@ -37,7 +39,11 @@ fn wait_until(what: &str, mut is_so: impl FnMut() -> bool) {
     }
 }
 
-fn through_hub(scratch: &std::path::Path, runtime: &std::path::Path, args: &[&str]) -> Command {
+pub(crate) fn through_hub(
+    scratch: &std::path::Path,
+    runtime: &std::path::Path,
+    args: &[&str],
+) -> Command {
     let mut command = ww(scratch, args);
     command.env("WW_HUB", "auto").env("WW_RUNTIME_DIR", runtime);
     command
@@ -49,9 +55,13 @@ impl Hub {
     }
 
     fn start_with(name: &str, env: &[(&str, &str)]) -> Hub {
-        let scratch = scratch(name);
         let runtime = std::env::temp_dir().join(format!("ww-{name}-{}", std::process::id()));
         std::fs::create_dir_all(&runtime).expect("a runtime dir");
+        Hub::start_in(scratch(name), runtime, env)
+    }
+
+    /// A hub whose runtime dir `runtime` is there already, and is removed with it.
+    pub(crate) fn start_in(scratch: PathBuf, runtime: PathBuf, env: &[(&str, &str)]) -> Hub {
         let process = through_hub(&scratch, &runtime, &["hub", "serve"])
             .envs(env.iter().copied())
             .stdin(Stdio::null())
@@ -68,12 +78,31 @@ impl Hub {
         }
     }
 
-    fn ww(&self, args: &[&str]) -> Command {
+    /// Kills the hub, as a crash would end it, and waits until it is gone. Its socket file is removed, so the next
+    /// hub's is not taken for it.
+    pub(crate) fn kill(mut self) {
+        self.process.kill().expect("killed");
+        self.process.wait().expect("a child");
+        let socket = self.runtime.join("ww").join("hub.sock");
+        std::fs::remove_file(socket).expect("the killed hub's socket");
+        // the next hub's
+        self.runtime = PathBuf::new();
+    }
+
+    /// Waits for the end of a hub that was stopped; its runtime dir stays.
+    pub(crate) fn gone(mut self) {
+        wait_until("the hub ends", || {
+            self.process.try_wait().expect("a child").is_some()
+        });
+        self.runtime = PathBuf::new();
+    }
+
+    pub(crate) fn ww(&self, args: &[&str]) -> Command {
         through_hub(&self.scratch, &self.runtime, args)
     }
 
     /// What `ww` with `args` prints.
-    fn run(&self, args: &[&str]) -> String {
+    pub(crate) fn run(&self, args: &[&str]) -> String {
         let output = self.ww(args).output().expect("ww_loop runs");
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(output.status.success(), "{args:?}: {stderr}");
@@ -85,19 +114,19 @@ impl Hub {
         assert!(out.starts_with(&format!("{BOARD_NODE} state=")), "{out}");
     }
 
-    fn call(&self) {
+    pub(crate) fn call(&self) {
         let out = self.run(&["--can", &node(), "call", "brake"]);
         assert_eq!(out.trim(), "false");
     }
 
     /// Stops the hub: what the interface marked in its life.
-    fn stop(self) -> String {
+    pub(crate) fn stop(self) -> String {
         self.run(&["hub", "stop"]);
         self.ended()
     }
 
     /// Waits for the hub's end: what the interface marked in its life.
-    fn ended(mut self) -> String {
+    pub(crate) fn ended(mut self) -> String {
         wait_until("the hub ends", || {
             self.process.try_wait().expect("a child").is_some()
         });

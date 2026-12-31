@@ -99,7 +99,7 @@ impl<T: WwClient> PreparedConnection<T> {
     }
 
     async fn connect_steps(self, first: Vec<Command>) -> Result<T> {
-        let (prepared, span) = (self.config, debug_span!(spans::VALIDATE));
+        let (prepared, span) = (self.config.named_for_bus(), debug_span!(spans::VALIDATE));
         let config = off_runtime(move || span.in_scope(|| prepared.validate())).await?;
         let (cmd_tx, cmd_rx) = mpsc::channel::<Command>(config.cmd_queue_size);
         for cmd in first {
@@ -141,7 +141,8 @@ impl<T: WwClient> PreparedConnection<T> {
 
     fn connect_blocking_steps(self) -> Result<T> {
         crate::rt::can_block()?;
-        let validated = debug_span!(spans::VALIDATE).in_scope(|| self.config.validate())?;
+        let validated =
+            debug_span!(spans::VALIDATE).in_scope(|| self.config.named_for_bus().validate())?;
         let config = validated.with_urls_resolved().unwrap_or(validated);
         let (cmd_tx, cmd_rx) = mpsc::channel::<Command>(config.cmd_queue_size);
         let mut cmd_rx = Some(cmd_rx);
@@ -245,7 +246,7 @@ impl<T: WwClient> PreparedConnection<T> {
                 "connect_keep_trying() runs on a tokio runtime"
             ));
         }
-        let config = self.config.validate()?;
+        let config = self.config.named_for_bus().validate()?;
         let (cmd_tx, cmd_rx) = mpsc::channel::<Command>(config.cmd_queue_size);
         let expected = expected_device(&config);
         let mut commander = create_commander_inner(config.clone(), cmd_tx, expected)?;
@@ -253,7 +254,7 @@ impl<T: WwClient> PreparedConnection<T> {
         commander.expect_learned();
         let mut config = config;
         config.keeps_trying = true;
-        let reconnect = Reconnect::keep_trying(config.clone(), cmd_rx);
+        let (reconnect, keeper) = Reconnect::keep_trying(config.clone(), cmd_rx);
         #[cfg(feature = "clock_sync")]
         if let Some(clock) =
             ClockStart::new(&config, None, reconnect.via_hub.clone()).prepare(&mut commander)
@@ -261,6 +262,8 @@ impl<T: WwClient> PreparedConnection<T> {
             _ = reconnect.ctl.send(Ctl::Clock(Box::new(clock)));
         }
         reconnect.supervise(&commander);
+        // not before: without a Commander to connect, its first attempt would be its last
+        crate::rt::spawn(keeper);
         commander.set_reconnect(reconnect);
         Ok(T::try_from_cmd(commander)?)
     }
@@ -764,19 +767,25 @@ impl Reconnect {
         key: Option<String>,
     ) -> Arc<Self> {
         let route = Route::via_hub(*via_hub.borrow());
-        Self::start(
+        let (reconnect, keeper) = Self::with_keeper(
             config,
             Keeping::Running(residual),
             via_hub,
             (ConnectionState::Connected { address, route }, key),
             None,
-        )
+        );
+        crate::rt::spawn(keeper);
+        reconnect
     }
 
-    /// Starts the [Keeper] of a keep-trying connection (CLT-75), which makes its first connect.
-    fn keep_trying(config: ValidatedConfig, cmd_rx: mpsc::Receiver<Command>) -> Arc<Self> {
+    /// The [Keeper] of a keep-trying connection (CLT-75), which makes its first connect: to be spawned once the
+    /// Commander it connects is known ([Self::supervise]).
+    fn keep_trying(
+        config: ValidatedConfig,
+        cmd_rx: mpsc::Receiver<Command>,
+    ) -> (Arc<Self>, impl Future<Output = ()> + use<>) {
         let gap = Gap::new(config.keep_trying.backoff, config.keep_trying.give_up);
-        Self::start(
+        Self::with_keeper(
             config,
             Keeping::Stopped(cmd_rx),
             Arc::new(watch::channel(false).0),
@@ -785,13 +794,13 @@ impl Reconnect {
         )
     }
 
-    fn start(
+    fn with_keeper(
         config: ValidatedConfig,
         keeping: Keeping,
         via_hub: Arc<watch::Sender<bool>>,
         (state, key): (ConnectionState, Option<String>),
         gap: Option<Gap>,
-    ) -> Arc<Self> {
+    ) -> (Arc<Self>, impl Future<Output = ()> + use<>) {
         let (ctl, ctl_rx) = mpsc::unbounded_channel();
         let (events, _) = broadcast::channel(EVENTS_QUEUE_LEN);
         let via_hub_rx = via_hub.subscribe();
@@ -812,8 +821,7 @@ impl Reconnect {
             #[cfg(feature = "clock_sync")]
             clock: None,
         };
-        crate::rt::spawn(keeper.run(keeping));
-        Arc::new(Reconnect {
+        let reconnect = Arc::new(Reconnect {
             config,
             ctl,
             events,
@@ -822,7 +830,8 @@ impl Reconnect {
             route: via_hub,
             key: key_rx,
             supervised,
-        })
+        });
+        (reconnect, keeper.run(keeping))
     }
 
     /// The device's key as the hub names it, as of the last connect; `None` on transports without one.
@@ -2287,6 +2296,49 @@ mod tests {
         );
         tokio::spawn(crate::event_loop::core::worker(cmd_rx, NeverOpens));
         assert!(channel.stop(&cmd_tx).await.is_some(), "the channel is back");
+    }
+
+    /// The first attempt starts however soon another thread runs the keeper: connections made outside the runtime's
+    /// own threads, whose workers take what is spawned there at once.
+    #[test]
+    fn a_keep_trying_connection_always_starts_to_connect() {
+        struct Client(Commander);
+        impl crate::WwClient for Client {
+            fn default_config() -> ClientConfig {
+                ClientConfig::default()
+            }
+            fn try_from_cmd(cmd: Commander) -> Result<Self, crate::Error> {
+                Ok(Client(cmd))
+            }
+        }
+        let runtime = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(4)
+            .enable_all()
+            .build()
+            .expect("a runtime");
+        let connect = || {
+            let _guard = runtime.enter();
+            for _ in 0..500 {
+                let nobody = ClientConfig::new().in_process_path("keeper_starts/nobody".to_owned());
+                let Client(commander) = PreparedConnection::<Client>::new(nobody)
+                    .connect_keep_trying()
+                    .expect("the handle is made at once");
+                let mut state = commander.connection_state().expect("a keeper");
+                let tries = state
+                    .wait_for(|state| !matches!(state, ConnectionState::Connecting { attempt: 0 }));
+                let tries = async {
+                    tokio::time::timeout(Duration::from_secs(10), tries)
+                        .await
+                        .is_ok()
+                };
+                assert!(runtime.handle().block_on(tries), "no attempt");
+            }
+        };
+        std::thread::scope(|scope| {
+            for _ in 0..4 {
+                scope.spawn(connect);
+            }
+        });
     }
 
     /// A link through the hub that goes right after the connect, before the keeper's task ran once: the Commander

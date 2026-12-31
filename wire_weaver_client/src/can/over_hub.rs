@@ -27,7 +27,7 @@ use super::{
     BusMessage, CanBus, CanFormat, CanNodeId, Control, Routes, Shared, SourceId, TxQueue, TxStamp,
     random_below,
 };
-use crate::hub::{HubClient, HubMode, ensure_running, hub_running};
+use crate::hub::{HubClient, HubMode, ensure_running, hub_running, served_here};
 use crate::local_socket::{OpenError, Tunnel, open, refusal};
 use crate::{CallError, ClientConfig, Stream, StreamError};
 
@@ -649,6 +649,17 @@ fn uses_hub(mode: HubMode) -> Option<bool> {
     }
 }
 
+/// Refuses the bus `name` to the adapter of a bus that the hub in this process opens: the hub opens one bus at a time,
+/// so it would wait for itself.
+fn check_not_nested(name: &str) -> anyhow::Result<()> {
+    match super::opening() {
+        Some(outer) if served_here().is_some() => anyhow::bail!(
+            "the ww hub can't open CAN bus {outer}: its adapter is a node of CAN bus {name}"
+        ),
+        _ => Ok(()),
+    }
+}
+
 /// A connection to the node `node` of the bus `name` through the user's hub, which has or opens the interface, by the
 /// same rules as [open_shared]. `None` when this process has the bus or opens the interface itself.
 ///
@@ -666,6 +677,7 @@ pub(super) async fn open_node(
     let Some(starts) = uses_hub(mode) else {
         return Ok(None);
     };
+    check_not_nested(name)?;
     // attached until the node's tunnel holds the bus: the hub opens the interface, or says why it can't
     let attached = match attach(&At::User, starts, name).await {
         Ok(attached) => attached,
@@ -698,6 +710,7 @@ pub(super) async fn open_shared(name: &str) -> Result<CanBus, anyhow::Error> {
     let Some(starts) = uses_hub(mode) else {
         return CanBus::open_named(name).await;
     };
+    check_not_nested(name)?;
     match attach(&At::User, starts, name).await {
         Ok(attached) => Ok(start(name, At::User, attached)),
         Err(e) if mode != HubMode::Required && e.leaves_the_interface() => {

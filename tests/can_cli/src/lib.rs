@@ -2,6 +2,12 @@
 //! the prefix [PREFIX] puts a joint board of `chorus_node_api` behind an in-process wire. Unlike `ww_can_sim`, the
 //! wire runs on the real clock, as the `ww` binary's runtime does.
 
+mod adapter;
+
+pub use adapter::{
+    ADAPTER_BOARD, ADAPTER_ENV, BUS_ARG, BUS_CLOSED, BUS_OPENED, HANDOVER_ENV, board_socket,
+};
+
 use std::collections::VecDeque;
 use std::fs::{File, TryLockError};
 use std::io::{self, Write as _};
@@ -10,6 +16,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
 
+use adapter::Adapter;
 use chorus::joint_board::JointBoard;
 use chorus_node_api::joint_board as board_api;
 use tokio::sync::{Notify, mpsc};
@@ -66,6 +73,8 @@ pub fn open(name: String) -> OpenFuture {
         AdapterName::parse(PREFIX, &name)?;
         let marks = std::env::var_os(MARKS_ENV).map(PathBuf::from);
         let held = marks.as_deref().map(hold).transpose()?;
+        // boxed: a connect is a big future
+        let adapter = Box::pin(Adapter::from_env()).await?;
         let (to_board, board_rx) = mpsc::channel(WIRE_FRAMES_MAX);
         let to_host = Arc::new(ToHost::default());
         let board_lost = Arc::new(AtomicU32::new(0));
@@ -79,6 +88,7 @@ pub fn open(name: String) -> OpenFuture {
             board_lost,
             marks,
             held,
+            adapter,
             frames_left: frames_left()?.map(AtomicU32::new),
         };
         std::thread::Builder::new()
@@ -164,6 +174,8 @@ struct HostInterface {
     marks: Option<PathBuf>,
     /// What keeps other processes from opening the interface, see [hold]
     held: Option<File>,
+    /// The board whose adapter it is, `None` when it is no device's
+    adapter: Option<Adapter>,
     /// Frames to receive until it is unplugged, `None` when it never is
     frames_left: Option<AtomicU32>,
 }
@@ -203,7 +215,14 @@ impl CanInterface for HostInterface {
         {
             return Err(io::Error::other("unplugged"));
         }
-        let frame = self.to_host.pop().await;
+        let frame = match &self.adapter {
+            None => self.to_host.pop().await,
+            Some(adapter) => tokio::select! {
+                biased;
+                gone = adapter.lost() => return Err(gone),
+                frame = self.to_host.pop() => frame,
+            },
+        };
         if let Some(left) = &self.frames_left {
             left.fetch_sub(1, Ordering::Relaxed);
         }
@@ -220,6 +239,12 @@ impl CanInterface for HostInterface {
     }
 
     async fn close(&self) -> io::Result<()> {
+        // a board that is gone has nothing to put back
+        if let Some(adapter) = &self.adapter
+            && let Err(e) = adapter.close().await
+        {
+            self.mark(&format!("not put back: {e}"))?;
+        }
         self.mark("closed")?;
         self.held.as_ref().map_or(Ok(()), File::unlock)
     }

@@ -13,21 +13,28 @@ repository.workspace = true
 anyhow.workspace = true
 chorus.workspace = true
 chorus_node_api.workspace = true
+hub_reconnect.workspace = true
 inventory.workspace = true
+tests_common = { workspace = true, features = ["local_socket"] }
 tokio = { workspace = true, features = ["rt", "sync", "time"] }
 wire_weaver = { workspace = true, features = ["std"] }
 wire_weaver_cli.workspace = true
-wire_weaver_client = { workspace = true, features = ["can"] }
+wire_weaver_client = { workspace = true, features = ["can", "hub", "local_socket"] }
 ww_chorus = { workspace = true, features = ["std"] }
 ww_client_server = { workspace = true, features = ["std"] }
 ww_device = { workspace = true, features = ["chorus", "std"] }
 ww_link.workspace = true
+ww_local_socket.workspace = true
 ww_si.workspace = true
 ww_tap.workspace = true
 ww_version.workspace = true
 
 [target.'cfg(unix)'.dev-dependencies]
 rustix = { workspace = true, features = ["process"] }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
+ww_hub.workspace = true
 
 [lints]
 workspace = true

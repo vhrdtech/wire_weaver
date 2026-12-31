@@ -8,6 +8,9 @@
 //! Direct and hub runs alternate for `rounds` (3) each, the medians are compared: a busy PC moves single runs by
 //! more than the hub costs.
 //!
+//! `CLIENT_RT=hub` runs the client of the hub runs on the hub's own thread, as the adapter of a CAN bus is one
+//! (CBUS-22).
+//!
 //! The hub runs in this process, on a socket in a temporary runtime dir, so it doesn't meet the user's own hub.
 
 use std::time::Duration;
@@ -217,11 +220,16 @@ async fn main() {
             let bound = ww_hub::Bound::bind(config)
                 .unwrap()
                 .expect("a hub of its own");
-            shutdown_tx.send(bound.shutdown_handle()).unwrap();
+            let here = tokio::runtime::Handle::current();
+            shutdown_tx.send((bound.shutdown_handle(), here)).unwrap();
             bound.run().await
         })
     });
-    let shutdown = shutdown_rx.recv().unwrap();
+    let (shutdown, hub_runtime) = shutdown_rx.recv().unwrap();
+    let client_runtime = match std::env::var("CLIENT_RT").as_deref() {
+        Ok("hub") => hub_runtime,
+        _ => tokio::runtime::Handle::current(),
+    };
     let socket = dir
         .join(ww_local_socket::files::HUB_SOCKET)
         .display()
@@ -232,7 +240,8 @@ async fn main() {
     for _ in 0..rounds {
         // direct first: the hub opens the device afterwards, it is closed for the next direct run
         ds.push(run(direct.clone(), seconds, packet_size).await);
-        hs.push(run(through_hub.clone(), seconds, packet_size).await);
+        let hub_run = client_runtime.spawn(run(through_hub.clone(), seconds, packet_size));
+        hs.push(hub_run.await.unwrap());
         hub_closed().await;
     }
     let (d, h) = (median(ds), median(hs));

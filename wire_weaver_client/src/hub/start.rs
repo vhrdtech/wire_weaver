@@ -11,7 +11,7 @@ use std::fs::{File, OpenOptions, TryLockError};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
 
 use semver::Version;
@@ -65,6 +65,44 @@ pub fn register_self_hosting_with(version: &str, exe: PathBuf, args: Vec<String>
         exe: Some(exe),
         args,
     });
+}
+
+/// The sockets of the hubs this process serves, see [serving].
+// spirit-level: allow(T0004) which hubs a process serves is a fact of the process, asked for by every connect in it
+static SERVING: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+
+/// This process serves the hub on a socket, until it is dropped: see [serving].
+#[derive(Debug)]
+pub struct Serving(PathBuf);
+
+/// Says that this process serves the hub on `socket` until the answer is dropped. Its own connections in
+/// [HubMode::Auto](super::HubMode::Auto) then go through that hub, as every other program's do: opened directly, a
+/// device would be taken from the hub's clients. `ww_hub` calls it.
+///
+/// # Panics
+///
+/// Never: nothing panics while it holds the list's lock.
+pub fn serving(socket: &Path) -> Serving {
+    let mut serving = SERVING.lock().expect("nothing panics holding it");
+    serving.push(socket.to_owned());
+    Serving(socket.to_owned())
+}
+
+impl Drop for Serving {
+    fn drop(&mut self) {
+        // also while unwinding: a poisoned lock must not abort the process
+        let mut serving = SERVING.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(at) = serving.iter().position(|socket| *socket == self.0) {
+            serving.swap_remove(at);
+        }
+    }
+}
+
+/// The socket of the user's hub, when this process serves it.
+pub(crate) fn served_here() -> Option<PathBuf> {
+    let socket = ww_local_socket::runtime_dir().ok()?.join(HUB_SOCKET);
+    let serving = SERVING.lock().expect("nothing panics holding it");
+    serving.contains(&socket).then_some(socket)
 }
 
 /// Why no hub is there to use.
@@ -138,6 +176,10 @@ fn lock_held(path: &Path) -> bool {
 /// The socket of the user's hub once it answers there. With `start`, a hub is started when none runs; without, an
 /// absent hub is [HubUnavailable::NotRunning].
 pub async fn ensure_running(start: bool) -> Result<PathBuf, HubUnavailable> {
+    // this process is the hub: it neither waits for itself while it exits nor replaces itself
+    if let Some(socket) = served_here() {
+        return Ok(socket);
+    }
     let dir = ww_local_socket::runtime_dir()?;
     let socket = dir.join(HUB_SOCKET);
     if lock_held(&dir.join(HUB_LOCK)) {

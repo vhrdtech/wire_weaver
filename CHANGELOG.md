@@ -13,7 +13,9 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 - A type that leaves with a removed enum variant needs no new wire line any more (EVO-120). See `wire_weaver_evolution`.
 - The hold requests are gone: programs arm a level through `ww_arming::Arming` (SRV-118, EVO-119). See `ww_device`, `ww_client_server`, `wire_weaver_client`.
+- A board stays free for USB programs while the hub has its CAN bus open (CBUS-22). See `ww_hub`.
 - `ww hub` commands no longer print log lines; `-v` or `RUST_LOG` shows them. See `wire_weaver_cli`.
+- `connect_keep_trying()` could stay at `Connecting` for ever on a multi-threaded runtime (CLT-75). See `wire_weaver_client`.
 - After a reconnect to other firmware, requests wait until the client knows its API (CLT-81). See `wire_weaver_client`.
 - Streams and sinks wait for the next reconnect when the link goes while they reopen (CLT-23). See `wire_weaver_client`.
 - Closing a link while a mount view learns its API no longer warns of an unusable API (SRV-129). See `wire_weaver_client`.

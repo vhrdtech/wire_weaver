@@ -4,6 +4,8 @@
 
 ### Fixes
 
+- A board whose CAN bus the hub has open stays free for other programs: both share the hub's connection (CBUS-22).
+- A CAN bus whose adapter is a node of another bus is refused; the hub waited for itself (CBUS-22).
 - A program that observes a replaced module again gets no values of the new one before it is refused (SRV-129).
 - Programs that open a stream of a newly mounted API at once share it; each restarted it for the other (SRV-129).
 - A stream the device ends while a client opens it again still opens, also for the clients that waited (SRV-29).

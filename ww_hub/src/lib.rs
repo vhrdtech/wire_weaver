@@ -431,6 +431,8 @@ impl Bound {
             self.hub.version,
             self.socket.display()
         );
+        // kept until the hub ended: a bus that opens meanwhile doesn't wait for this hub to answer
+        let _serving = wire_weaver_client::hub::serving(&self.socket);
         let mut shutdown = self.hub.shutdown.subscribe();
         let watcher = tokio::spawn(devices::watch(self.hub.clone()));
         let (stop, stopped) = tokio::sync::oneshot::channel();

@@ -11,6 +11,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- A board stays free for USB programs while the hub has its CAN bus open (CBUS-22). See `ww_hub`.
 - Closing a link while a mount view learns its API no longer warns of an unusable API (SRV-129). See `wire_weaver_client`.
 
 ## [0.30.0] - 2026-12-31

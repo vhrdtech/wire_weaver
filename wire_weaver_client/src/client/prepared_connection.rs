@@ -99,7 +99,7 @@ impl<T: WwClient> PreparedConnection<T> {
     }
 
     async fn connect_steps(self, first: Vec<Command>) -> Result<T> {
-        let (prepared, span) = (self.config, debug_span!(spans::VALIDATE));
+        let (prepared, span) = (self.config.named_for_bus(), debug_span!(spans::VALIDATE));
         let config = off_runtime(move || span.in_scope(|| prepared.validate())).await?;
         let (cmd_tx, cmd_rx) = mpsc::channel::<Command>(config.cmd_queue_size);
         for cmd in first {
@@ -141,7 +141,8 @@ impl<T: WwClient> PreparedConnection<T> {
 
     fn connect_blocking_steps(self) -> Result<T> {
         crate::rt::can_block()?;
-        let validated = debug_span!(spans::VALIDATE).in_scope(|| self.config.validate())?;
+        let validated =
+            debug_span!(spans::VALIDATE).in_scope(|| self.config.named_for_bus().validate())?;
         let config = validated.with_urls_resolved().unwrap_or(validated);
         let (cmd_tx, cmd_rx) = mpsc::channel::<Command>(config.cmd_queue_size);
         let mut cmd_rx = Some(cmd_rx);
@@ -245,7 +246,7 @@ impl<T: WwClient> PreparedConnection<T> {
                 "connect_keep_trying() runs on a tokio runtime"
             ));
         }
-        let config = self.config.validate()?;
+        let config = self.config.named_for_bus().validate()?;
         let (cmd_tx, cmd_rx) = mpsc::channel::<Command>(config.cmd_queue_size);
         let expected = expected_device(&config);
         let mut commander = create_commander_inner(config.clone(), cmd_tx, expected)?;

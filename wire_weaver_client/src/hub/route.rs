@@ -3,7 +3,7 @@
 use tracing::{Instrument, debug, debug_span, info};
 use ww_byte_stream::Target;
 
-use super::{HubMode, MODE_ENV, ensure_running, handover, record_open};
+use super::{HubMode, MODE_ENV, ensure_running, handover, record_open, served_here};
 use crate::ClientKind;
 use crate::client::prepared_connection::spans;
 use crate::config::ValidatedConfig;
@@ -31,7 +31,8 @@ impl std::fmt::Debug for Route {
 /// Picks the way to the device `key` (`usb:<vid>:<pid>:<serial>`, as the hub's registry names it) by
 /// [ValidatedConfig::hub_mode]:
 /// - `Direct`: directly, with a note when the hub holds it (the open then fails as busy, naming the hub).
-/// - `Auto`: through the hub when it holds the device (its lock file, `mode = hub`, held by a live hub), or when this
+/// - `Auto`: through the hub when it holds the device (its lock file, `mode = hub`, held by a live hub), when this
+///   process is the hub ([serving](super::serving)), or when this
 ///   open trips the open counter (then a hub is started if none runs); directly otherwise, and when the hub can't be
 ///   had.
 /// - `Prefer`: through the hub, started if needed; directly when none can start or it can't serve the device.
@@ -79,6 +80,9 @@ async fn pick_route(
         HubMode::Auto => {
             if hub_holds {
                 via_hub(config, key, HubMode::Auto, "the ww hub holds it").await?
+            } else if served_here().is_some() {
+                // the adapter of a CAN bus: held directly, the hub would refuse the board to its own clients
+                via_hub(config, key, HubMode::Auto, "this process is the ww hub").await?
             } else if !count_opens {
                 Route::Direct { note: None }
             } else {

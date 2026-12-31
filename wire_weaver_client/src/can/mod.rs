@@ -1289,18 +1289,34 @@ pub async fn close_all() -> std::io::Result<()> {
 /// What a gs_usb adapter's bus name starts with ([gs_usb]).
 const GS_USB_PREFIX: &str = "gs_usb";
 
+tokio::task_local! {
+    /// The buses whose [CanOpener] runs in this task, the innermost last.
+    static OPENING: Vec<String>;
+}
+
+/// The bus whose [CanOpener] runs in this task.
+#[cfg(feature = "hub")]
+pub(crate) fn opening() -> Option<String> {
+    OPENING.try_with(|buses| buses.last().cloned()).ok()?
+}
+
 /// The bus attached as `name`, or else the interface `name` names, opened and attached: the next connection to a
 /// node of that bus shares it.
 async fn find_or_open(name: &str) -> Result<CanBus, anyhow::Error> {
     if let Some(bus) = CanBus::find(name) {
         return Ok(bus);
     }
+    let mut opening = OPENING.try_with(Clone::clone).unwrap_or_default();
+    if opening.iter().any(|outer| outer == name) {
+        bail!("the adapter of CAN bus {name} is a node of the same bus");
+    }
+    opening.push(name.to_owned());
     // a bus of this name dropped a moment ago puts its interface back before it is opened again
     if let Err(e) = await_closing(|bus| bus == name).await {
         debug!("CAN bus {name}: closing its last opening failed: {e}");
     }
     let opened = match opener(name)? {
-        Some(opener) => opener.open(name).await,
+        Some(opener) => OPENING.scope(opening, opener.open(name)).await,
         None => open_builtin(name),
     };
     match found_or(name, opened) {

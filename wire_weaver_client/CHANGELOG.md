@@ -2,6 +2,7 @@
 
 ### Features
 
+- `hub::serving` marks this process as the user's hub, for programs that serve one without `ww_hub` (CBUS-22).
 - `Observer::refusals` and `DynObserver::refusals` give the properties the device refused to observe, by name (EVO-118).
 - `observe::LevelConfig` has `names`, empty by default (EVO-118).
 - `hub::replace_running_older` replaces an older running hub on request, starting none (SRV-30).
@@ -9,6 +10,7 @@
 
 ### Fixes
 
+- Connections made in the hub's own process go through that hub, so its CAN adapters are shared (CBUS-22).
 - A link that closes while a mount view learns its API or resumes streams logs no warning any more (SRV-129).
 - A mount view whose link went during the download learns the API's introspection data after the reconnect (SRV-129).
 - A client whose property is `+observe` uses an older device where it is not: reads and writes work (EVO-118).

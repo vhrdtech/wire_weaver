@@ -36,9 +36,11 @@ pub use opens::{Opens, record_open};
 #[cfg(feature = "hub")]
 pub(crate) use route::{Route, ask_before_tunnel, holder_now, route};
 #[cfg(feature = "hub")]
+pub(crate) use start::served_here;
+#[cfg(feature = "hub")]
 pub use start::{
-    Candidate, HubUnavailable, candidates, ensure_running, hub_running, register_self_hosting,
-    register_self_hosting_with, replace_running_older,
+    Candidate, HubUnavailable, Serving, candidates, ensure_running, hub_running,
+    register_self_hosting, register_self_hosting_with, replace_running_older, serving,
 };
 
 /// [HubMode] for programs whose config doesn't set one: `auto`, `prefer`, `required`, `off` (or `direct`).

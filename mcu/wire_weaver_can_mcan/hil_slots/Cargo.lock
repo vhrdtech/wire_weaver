@@ -701,8 +701,8 @@ checksum = "00d174d5400e5e8fd687ad1049e2f578285fa914201b1af7e8b112a4546bd826"
 
 [[package]]
 name = "exact_units"
-version = "0.3.1"
-source = "git+https://github.com/romixlab/exact_units#2f58c00103f91404724a47e54812498aabd316bf"
+version = "0.3.4"
+source = "git+https://github.com/romixlab/exact_units#b1b94be5cca1e55122fae1b7168eac23d03a5307"
 dependencies = [
  "exact_units_macros",
  "libm",
@@ -713,7 +713,7 @@ dependencies = [
 [[package]]
 name = "exact_units_macros"
 version = "0.1.0"
-source = "git+https://github.com/romixlab/exact_units#2f58c00103f91404724a47e54812498aabd316bf"
+source = "git+https://github.com/romixlab/exact_units#b1b94be5cca1e55122fae1b7168eac23d03a5307"
 
 [[package]]
 name = "fnv"
@@ -1510,7 +1510,7 @@ dependencies = [
 
 [[package]]
 name = "wire_weaver"
-version = "0.32.0"
+version = "0.32.1"
 dependencies = [
  "critical-section",
  "embassy-sync",
@@ -1537,7 +1537,7 @@ dependencies = [
 
 [[package]]
 name = "wire_weaver_core"
-version = "0.32.0"
+version = "0.32.1"
 dependencies = [
  "anyhow",
  "cargo_toml",
@@ -1560,7 +1560,7 @@ dependencies = [
 
 [[package]]
 name = "wire_weaver_derive"
-version = "0.32.0"
+version = "0.32.1"
 dependencies = [
  "anyhow",
  "cargo_toml",
@@ -1578,7 +1578,7 @@ dependencies = [
 
 [[package]]
 name = "ww_api"
-version = "0.32.0"
+version = "0.32.1"
 dependencies = [
  "exact_units",
  "shrink_wrap",
@@ -1637,14 +1637,14 @@ dependencies = [
 [[package]]
 name = "ww_crc"
 version = "0.5.0"
-source = "git+https://github.com/vhrdtech/ww_base#78e6c9cba69c9de2a71ea4dc39a751bd5a4c1fd3"
+source = "git+https://github.com/vhrdtech/ww_base#818ca9306c84fd36f1ad9f4008e1edf713bef57d"
 dependencies = [
  "crc",
 ]
 
 [[package]]
 name = "ww_device"
-version = "0.32.0"
+version = "0.32.1"
 dependencies = [
  "critical-section",
  "embassy-futures",
@@ -1664,7 +1664,7 @@ dependencies = [
 [[package]]
 name = "ww_error"
 version = "0.1.0"
-source = "git+https://github.com/vhrdtech/ww_base#78e6c9cba69c9de2a71ea4dc39a751bd5a4c1fd3"
+source = "git+https://github.com/vhrdtech/ww_base#818ca9306c84fd36f1ad9f4008e1edf713bef57d"
 dependencies = [
  "shrink_wrap",
  "ww_si",
@@ -1672,7 +1672,7 @@ dependencies = [
 
 [[package]]
 name = "ww_framer"
-version = "0.32.0"
+version = "0.32.1"
 dependencies = [
  "shrink_wrap",
  "ww_crc",
@@ -1681,7 +1681,7 @@ dependencies = [
 [[package]]
 name = "ww_global"
 version = "0.2.0"
-source = "git+https://github.com/vhrdtech/ww_base#78e6c9cba69c9de2a71ea4dc39a751bd5a4c1fd3"
+source = "git+https://github.com/vhrdtech/ww_base#818ca9306c84fd36f1ad9f4008e1edf713bef57d"
 dependencies = [
  "convert_case",
  "serde_json",
@@ -1690,7 +1690,7 @@ dependencies = [
 
 [[package]]
 name = "ww_link"
-version = "0.32.0"
+version = "0.32.1"
 dependencies = [
  "shrink_wrap",
  "wire_weaver",
@@ -1709,7 +1709,7 @@ dependencies = [
 [[package]]
 name = "ww_numeric"
 version = "0.3.0"
-source = "git+https://github.com/vhrdtech/ww_base#78e6c9cba69c9de2a71ea4dc39a751bd5a4c1fd3"
+source = "git+https://github.com/vhrdtech/ww_base#818ca9306c84fd36f1ad9f4008e1edf713bef57d"
 dependencies = [
  "serde",
  "shrink_wrap",
@@ -1734,7 +1734,7 @@ dependencies = [
 [[package]]
 name = "ww_si"
 version = "0.5.0"
-source = "git+https://github.com/vhrdtech/ww_base#78e6c9cba69c9de2a71ea4dc39a751bd5a4c1fd3"
+source = "git+https://github.com/vhrdtech/ww_base#818ca9306c84fd36f1ad9f4008e1edf713bef57d"
 dependencies = [
  "exact_units",
  "shrink_wrap",
@@ -1743,7 +1743,7 @@ dependencies = [
 
 [[package]]
 name = "ww_snapshots"
-version = "0.32.0"
+version = "0.32.1"
 dependencies = [
  "anyhow",
  "elsa",
@@ -1776,7 +1776,7 @@ dependencies = [
 [[package]]
 name = "ww_version"
 version = "0.2.0"
-source = "git+https://github.com/vhrdtech/ww_base#78e6c9cba69c9de2a71ea4dc39a751bd5a4c1fd3"
+source = "git+https://github.com/vhrdtech/ww_base#818ca9306c84fd36f1ad9f4008e1edf713bef57d"
 dependencies = [
  "hex",
  "semver 1.0.28",

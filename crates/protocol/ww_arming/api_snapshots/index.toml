@@ -4,6 +4,20 @@
 index_format = 1
 
 [files]
+"superseded/ww_arming_0_1_0-trait-Arming-6aca36b9e5c474c9.leftout" = "57f8a10ced02a9423fd10e46be1f769de8cbb49505ac4c45aff28eaf8569b709"
+"superseded/ww_arming_0_1_0-trait-Arming-6aca36b9e5c474c9.ww" = "6aca36b9e5c474c988204aa2c94dc25820f8e077d004da1311ada94223257398"
 "superseded/ww_arming_0_1_0-trait-Arming-ffc520b73c6bd2aa.leftout" = "57f8a10ced02a9423fd10e46be1f769de8cbb49505ac4c45aff28eaf8569b709"
 "superseded/ww_arming_0_1_0-trait-Arming-ffc520b73c6bd2aa.ww" = "ffc520b73c6bd2aaa5c4258f4a2344895b9934ac498d356aa984205a21a78fa7"
-"ww_arming_0_1_0.ron" = "aad6f4f25bd796f9bfa8667f43ada717e6b818470ab90f911b39ab49db57498b"
+"superseded/ww_arming_0_1_0-type-ArmState-b8409afaf50a45a6.leftout" = "36e062bae86d242021fb01e0c2947a37d3760e3457ca7ff6e1aa14277a2d7b13"
+"superseded/ww_arming_0_1_0-type-ArmState-b8409afaf50a45a6.ww" = "b8409afaf50a45a625fa3d466b6827f45d00e0160c5f436951d9b5933aa9854e"
+"superseded/ww_arming_0_1_0-type-EndRecord-baf96b59f3bf2bc6.leftout" = "a4f8f00aedb6be284bf6bd60e5f0ee57070d5dd2ef8a698eed92df9546a9796d"
+"superseded/ww_arming_0_1_0-type-EndRecord-baf96b59f3bf2bc6.ww" = "baf96b59f3bf2bc66ef61f2d450921ddefa3f50c1a0797291627e34ef123f2b8"
+"superseded/ww_arming_0_1_0-type-Granted-40ef51cdc158bac1.leftout" = "f25bc30a61a59be077175b6290a929f87a88caa5058c607e8fe553d2a2d0136f"
+"superseded/ww_arming_0_1_0-type-Granted-40ef51cdc158bac1.ww" = "40ef51cdc158bac1cba578b5a32bce8a498d7a5a396ee990dffd18ff9a874dfb"
+"superseded/ww_arming_0_1_0-type-NotArmed-bdc758abd37a3508.leftout" = "4bfceac430b3b85eafca0b639249014dd447c264de6b94095d757ed2c283dfc4"
+"superseded/ww_arming_0_1_0-type-NotArmed-bdc758abd37a3508.ww" = "bdc758abd37a3508d240dce4c3072907b37af5aad864bed76faf69d546fd5ebb"
+"superseded/ww_arming_0_1_0-type-Take-5fb9eb07a6f584ca.leftout" = "89ef3fd981d41b07c2bdbae12d449c92c891e32610629442f989c3d8f2b7f659"
+"superseded/ww_arming_0_1_0-type-Take-5fb9eb07a6f584ca.ww" = "5fb9eb07a6f584ca3472b75f92a7303e717f3627e3b4e1536e14563d909b13b5"
+"superseded/ww_arming_0_1_0-type-calls.ArmArgs-be78db1fd959d377.leftout" = "586301af1bbd692593fd942f9faac757bf8a6d3881db5ce0d9089762bd9fa822"
+"superseded/ww_arming_0_1_0-type-calls.ArmArgs-be78db1fd959d377.ww" = "be78db1fd959d377df4c2415f31ab867f38beeb0166eb40438c06d1ee7763f59"
+"ww_arming_0_1_0.ron" = "9f2fa01adef2c7ff6af0fc45e61200633794f5c58770106057af8225e6f556fb"

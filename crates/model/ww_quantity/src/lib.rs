@@ -33,7 +33,7 @@ use ww_self::{
 };
 use ww_si::exact_units::codec::CodecDefOwned;
 use ww_si::exact_units::{
-    BaseSource, MarkerId, MarkerIdOwned, QuantityExpr, Rounding, UnitDefOwned,
+    BaseSource, MarkerId, MarkerIdOwned, QuantityExpr, Registry, Rounding, UnitDefOwned,
 };
 use ww_si::tree::{self, Tree};
 use ww_si::{AnyQuantity, AnyQuantityOwned, Magnitude, Offset, SIExpr, SIExprOwned, UnitTable};
@@ -1074,16 +1074,12 @@ fn kind<'a>(unit: &'a DynUnit, dim: &'a DimOwned) -> QuantityExpr<'a> {
 }
 
 /// The prefix a ratio's `symbol` stands for: a ratio has no symbol of its own, its prefixes are written as `%`, `‰`,
-/// `ppm`, `ppb` (as `exact_units` writes them).
+/// `ppm`, `ppb`. `exact_units` reads these words with any table, so the empty one leaves nothing else.
 fn ratio_prefix(symbol: &str) -> Option<DynPrefix> {
-    let prefix = match symbol {
-        "%" => Prefix::Centi,
-        "‰" | "permille" => Prefix::Milli,
-        "ppm" => Prefix::Micro,
-        "ppb" => Prefix::Nano,
-        _ => return None,
-    };
-    Some(prefix.into())
+    let unit = Registry::new(&[]).parse_unit(symbol, None).ok()?;
+    let mut factors = unit.factors();
+    let word = factors.next()?;
+    (factors.next().is_none() && word.exp == 1).then(|| word.reading.prefix.into())
 }
 
 /// The prefix `symbol` has in front of `unit`'s symbol: `Unit` when it is that symbol (or empty). An SI or binary

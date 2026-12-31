@@ -2256,8 +2256,9 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   `tests/redundant_can` (`schedule`), on the simulated bus with one to
   three buses. `wire_weaver_can_mcan::McanSlotTimer` is the timer on an STM32. `ww bus schedule`,
   `ww_chorus_api::SlotSchedule` and `ww bus budget` show the cycle, the counts and the load; tests:
-  `tests/can_schedule_tools`, [book](docs/transport/time_triggered.md). Limit: on redundant buses a receiver without the
-  schedule or without any clock may take a copy that a block held back for a new frame. Measured on an
+  `tests/can_schedule_tools`, [book](docs/transport/time_triggered.md). On redundant buses a receiver without the schedule
+  learns the length of the blocks from the bus, so it takes no copy that a block held back for a new frame. Limit: one that
+  votes doesn't ([bounds](docs/transport/redundant_can.md#copies-that-a-schedule-holds-back)). Measured on an
   STM32G0B1 and an STM32H725 with one and two buses (`mcu/wire_weaver_can_mcan/hil_slots`). Missing: loading a table at
   run time.
   [Docs](docs/api/chorus.md#a-schedule-of-slots).

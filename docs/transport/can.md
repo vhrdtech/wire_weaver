@@ -303,7 +303,8 @@ send fails.
 When one of two redundant buses goes bus-off, late frames do harm instead. The other bus delivered them already, and a
 receiver would take a late copy for a new frame. `McanCan::split_redundant`, behind the crate's `redundant` feature,
 therefore gives halves for that use: the interrupt drops all waiting frames as soon as the controller goes bus-off.
-[Redundant CAN](redundant_can.md) explains the whole setup.
+[Redundant CAN](redundant_can.md) explains the whole setup, also for a receiver on a bus with a
+[schedule that it doesn't know](redundant_can.md#copies-that-a-schedule-holds-back).
 
 ## Discovery
 

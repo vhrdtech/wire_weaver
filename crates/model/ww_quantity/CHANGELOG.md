@@ -4,6 +4,7 @@
 
 ### Features
 
+- The words of a ratio (`%`, `ppm`, `[ppm]`, ...) are read by the `Registry` of `exact_units` 0.3.4 (INT-21).
 - `DynQuantity` calculates and compares with its unit: `checked_add`, `checked_mul`, `checked_cmp` and more (TOOL-46).
 - `Plain`, `DynQuantity::to_plain` and `from_plain`: a quantity as numbers and names, for another copy of the crate (TOOL-48).
 - `expr`: values as Rust expressions with quantities, `parse_value` and `to_expr` (`q!(120 Ω)`), moved from `wire_weaver_client` (CLT-103).

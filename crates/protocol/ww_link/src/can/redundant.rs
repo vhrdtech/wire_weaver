@@ -22,6 +22,21 @@
 //! same count and came less than two windows before: 4.2 ms at 1 Mbit/s, 33 ms at 125 kbit/s. With a [Majority] an earlier
 //! one within that time is enough.
 //!
+//! # Copies that a schedule holds back
+//!
+//! A time-triggered schedule holds ordinary frames back during its blocks, on each bus by itself. The copy on the second
+//! bus can then come a window and a block after the first one. A node with the schedule gives times without the blocks. Any
+//! other receiver learns the blocks from the bus: two frames of priority 6 within a window are slots, and no node with the
+//! schedule sends an ordinary frame around them. The time between the ordinary frames before and after them is at least the
+//! block.
+//!
+//! For twice that time more than two windows, an ordinary frame with the count and the content of an earlier one is a copy
+//! when its bus did not bring the earlier one yet. On a bus that did, it is new after two windows, as always. So a new
+//! frame is lost by this only when no bus brings it that brought the earlier one.
+//!
+//! A longer window for every frame would be wrong: 64 frames can take little more than two windows, and a receiver with
+//! filters doesn't see those to other nodes. The next one may be a new frame with the same count and content.
+//!
 //! # Order
 //!
 //! A receiver holds no frame back for a time, so no bus may overtake frames that only the others have. The sender sees
@@ -60,6 +75,10 @@ const FD_DATA_BITS_MIN: u32 = 32;
 /// Frames a copy may be behind: half of what the 6-bit count tells apart.
 const FRAMES_BEHIND_MAX: u64 = 31;
 const COUNTS: u8 = 64;
+/// Windows that a block of a schedule is taken to last at most: 16 ms at 1 Mbit/s, 28 ms at 500 kbit/s and 2 Mbit/s.
+const HELD_WINDOWS_MAX: u32 = 8;
+/// Blocks that a copy may wait for. It is taken back after a window of the time between them.
+const HELD_BLOCKS_MAX: u32 = 2;
 
 /// How long a copy may be behind the first one, see the [module docs](self#times). It holds the one bit rate of all
 /// buses, and all nodes use the same.
@@ -97,7 +116,8 @@ impl CopyWindow {
         Duration::from_micros(self.micros as u64)
     }
 
-    /// How long a receiver knows a frame: a copy exactly this late is still one.
+    /// How long a receiver knows a frame: a copy exactly this late is still one. Longer when
+    /// [a schedule holds it back](self#copies-that-a-schedule-holds-back).
     pub const fn receiver(self) -> Duration {
         Duration::from_micros(self.micros as u64 * 2)
     }
@@ -481,11 +501,71 @@ impl FoundCopy {
     }
 }
 
+/// The last copy that a bus brought after more than two windows.
+#[derive(Copy, Clone)]
+struct HeldCopy {
+    key: Key,
+    /// The low 32 bits of its time, in microseconds.
+    at: u32,
+}
+
+/// What the frames of one bus tell of the blocks of a schedule. Times are the low 32 bits, in microseconds.
+#[derive(Copy, Clone)]
+struct Quiet {
+    /// The last ordinary frame, or the first frame at all.
+    since: u32,
+    /// The last frame of priority 6.
+    slot: Option<u32>,
+    /// Two frames of priority 6 came within a window since then. The time sync alone comes far more rarely.
+    has_block: bool,
+}
+
+impl Quiet {
+    const fn new(at: u32) -> Self {
+        Quiet {
+            since: at,
+            slot: None,
+            has_block: false,
+        }
+    }
+
+    /// How long no ordinary frame came until `at`, when a block was in that time.
+    fn block_until(&self, at: u32) -> Option<u32> {
+        let slot = self.slot.filter(|_| self.has_block)?;
+        (at.wrapping_sub(slot) as i32 >= 0).then(|| at.wrapping_sub(self.since))
+    }
+
+    /// A frame of priority 6 came. `block_max` is the longest time that counts.
+    fn slot_came(&mut self, at: u32, window: u32, block_max: u32) {
+        self.has_block |= self
+            .slot
+            .is_some_and(|slot| at.wrapping_sub(slot) <= window);
+        self.slot = Some(at);
+        // so that a long silence passes no 32 bits
+        if at.wrapping_sub(self.since) > block_max {
+            self.since = at.wrapping_sub(block_max);
+        }
+    }
+
+    /// An ordinary frame came. A slot that was read before it may be a later one: the queue hands it out first.
+    fn ordinary_came(&mut self, at: u32) {
+        self.since = at;
+        if self
+            .slot
+            .is_some_and(|slot| at.wrapping_sub(slot) as i32 >= 0)
+        {
+            self.slot = None;
+            self.has_block = false;
+        }
+    }
+}
+
 /// The receiving side of redundant buses: finds the copies among the frames of all.
 ///
 /// It keeps the last `FRAMES` frames it passed on, 7 bytes and one per bus each. 32 cover one sender window of the
 /// shortest frames, and more than two of 8-byte ones. With fewer than the bus carries in two windows, a very late copy
-/// may pass as a new frame. Frames of other protocols (Cyphal, 11-bit identifiers) are passed on from every bus.
+/// may pass as a new frame. On a bus with a schedule, the slots of a block need room too. Frames of other
+/// protocols (Cyphal, 11-bit identifiers) are passed on from every bus.
 ///
 /// Give it the frames of a bus in the order the bus brought them, and those of all buses in turn.
 ///
@@ -518,6 +598,12 @@ pub struct CopyMatcher<const BUSES: usize, const FRAMES: usize, V: PassRule = Fi
     gone: u8,
     /// Frames passed on, wrapping. Only with a [Majority].
     passed: u16,
+    /// How long the blocks of a schedule hold ordinary frames, in microseconds: the longest of the last ones. 0 without a
+    /// schedule, with the times of a node that leaves the blocks out, and with a [Majority].
+    held: u32,
+    /// By bus, None before its first frame.
+    quiet: [Option<Quiet>; BUSES],
+    held_copies: [Option<HeldCopy>; BUSES],
 }
 
 impl<const BUSES: usize, const FRAMES: usize> CopyMatcher<BUSES, FRAMES> {
@@ -557,6 +643,9 @@ impl<const BUSES: usize, const FRAMES: usize, V: PassRule> CopyMatcher<BUSES, FR
             changed: 0,
             gone: 0,
             passed: 0,
+            held: 0,
+            quiet: [None; BUSES],
+            held_copies: [None; BUSES],
         }
     }
 
@@ -586,7 +675,7 @@ impl<const BUSES: usize, const FRAMES: usize, V: PassRule> CopyMatcher<BUSES, FR
         let key = frame.key();
         let found = match key {
             None => Found::First { gap: false },
-            Some(key) => self.find(key, frame.bus, at),
+            Some(key) => self.find(key, frame, at),
         };
         FoundCopy { key, found }
     }
@@ -630,6 +719,15 @@ impl<const BUSES: usize, const FRAMES: usize, V: PassRule> CopyMatcher<BUSES, FR
         } else {
             None
         };
+        if !V::VOTES && found.key.is_some() {
+            self.learn_block(frame, at.latest);
+        }
+        if let (Some(index), Some(key)) = (copy_of, found.key)
+            && !self.knows(index, at.earliest)
+        {
+            let at = at.latest.as_micros() as u32;
+            self.held_copies[frame.bus] = Some(HeldCopy { key, at });
+        }
         self.forget(frame.rank(), at.earliest.min(oldest), copy_of);
         self.is_exact &= at.earliest == at.latest;
         self.newest = self.newest.max(at.latest);
@@ -704,12 +802,59 @@ impl<const BUSES: usize, const FRAMES: usize, V: PassRule> CopyMatcher<BUSES, FR
     /// rate: the caller drops the frames that came before it. True when it knew any.
     pub fn restart(&mut self, window: CopyWindow) -> bool {
         self.window = window;
+        self.held = 0;
+        self.quiet = [None; BUSES];
+        self.held_copies = [None; BUSES];
         core::mem::take(&mut self.len) != 0
+    }
+
+    /// The longest time between two ordinary frames that counts as a block.
+    fn block_max(&self) -> u32 {
+        self.window.micros * HELD_WINDOWS_MAX
+    }
+
+    /// Takes in what a frame tells of the blocks of a schedule.
+    fn learn_block(&mut self, frame: &CopyFrame<'_>, at: Instant) {
+        const ORDINARY: usize = RANKS - 1;
+        let at = at.as_micros() as u32;
+        let (window, block_max) = (self.window.micros, self.block_max());
+        let quiet = self.quiet[frame.bus].get_or_insert(Quiet::new(at));
+        match frame.rank() {
+            1 => {
+                quiet.slot_came(at, window, block_max);
+                // the block goes on
+                let block = quiet.block_until(at).unwrap_or(0);
+                self.held = self.held.max(block.min(block_max));
+            }
+            ORDINARY => {
+                let block = quiet.block_until(at);
+                quiet.ordinary_came(at);
+                if let Some(block) = block {
+                    // A node without the schedule may send in a block, which then looks shorter: the ones before still
+                    // count. One that looked too long, on a bus with few frames, is forgotten in the same way.
+                    let before = self.held - self.held / 8;
+                    self.held = before.max(block.min(block_max));
+                }
+            }
+            // no block holds a stop
+            _ => {}
+        }
+    }
+
+    /// How much longer than two windows a copy of `frame` may take, in microseconds, by the blocks up to `at`.
+    fn held_until(&self, frame: &CopyFrame<'_>, at: Instant) -> u32 {
+        if V::VOTES || frame.rank() != RANKS - 1 {
+            return 0;
+        }
+        let quiet = self.quiet[frame.bus];
+        let block = quiet.and_then(|quiet| quiet.block_until(at.as_micros() as u32));
+        let block = block.unwrap_or(0).min(self.block_max());
+        self.held.max(block) * HELD_BLOCKS_MAX
     }
 
     /// Forgets the frames older than two windows at `now`, and counts the copies that did not come.
     pub fn expire(&mut self, now: Instant) {
-        let all = self.is_stale(now);
+        let all = self.is_stale(now, self.held * HELD_BLOCKS_MAX);
         self.read_to = self.read_to.map(|to| to.max(now));
         self.drop_old(all, None);
     }
@@ -718,7 +863,7 @@ impl<const BUSES: usize, const FRAMES: usize, V: PassRule> CopyMatcher<BUSES, FR
     fn forget(&mut self, rank: usize, to: Instant, copy_of: Option<usize>) {
         // frames of a higher rank wait behind the others, so their copies may still come
         let silence_max = match rank + 1 {
-            RANKS => u64::from(self.window.micros * 2),
+            RANKS => u64::from(self.window.micros * 2 + self.held * HELD_BLOCKS_MAX),
             _ => OLD_US,
         };
         let silent = to.as_micros().saturating_sub(self.newest.as_micros());
@@ -732,7 +877,7 @@ impl<const BUSES: usize, const FRAMES: usize, V: PassRule> CopyMatcher<BUSES, FR
         while self.len > 0 {
             let oldest = self.index(0);
             let read_to = self.read_before(self.keys[oldest].rank());
-            if !all && (copy_of == Some(oldest) || self.knows(oldest, read_to)) {
+            if !all && (copy_of == Some(oldest) || self.keeps(oldest, read_to)) {
                 break;
             }
             self.drop_oldest();
@@ -757,10 +902,10 @@ impl<const BUSES: usize, const FRAMES: usize, V: PassRule> CopyMatcher<BUSES, FR
             && self.age(index, at) < -((self.window.micros * 2) as i32)
     }
 
-    /// Every frame is older than two windows. Ages are compared in 32 bits, which a long silence passes.
-    fn is_stale(&self, now: Instant) -> bool {
+    /// Every frame is older than two windows and `held`. Ages are compared in 32 bits, which a long silence passes.
+    fn is_stale(&self, now: Instant, held: u32) -> bool {
         let silent = now.as_micros().saturating_sub(self.newest.as_micros());
-        silent > u64::from(self.window.micros * 2)
+        silent > u64::from(self.window.micros * 2 + held)
     }
 
     /// The ring's index of the frame `age` places after the oldest.
@@ -779,6 +924,50 @@ impl<const BUSES: usize, const FRAMES: usize, V: PassRule> CopyMatcher<BUSES, FR
     #[inline(always)]
     fn knows(&self, index: usize, now: Instant) -> bool {
         self.age(index, now) <= (self.window.micros * 2) as i32
+    }
+
+    /// The frame at `index` is [known](Self::knows), or a bus may still bring its copy after a block.
+    fn keeps(&self, index: usize, now: Instant) -> bool {
+        self.knows(index, now)
+            || (self.held > 0
+                && self.keys[index].rank() == RANKS - 1
+                && !self.votes[index].is_complete()
+                && self.is_within(index, now, self.held * HELD_BLOCKS_MAX))
+    }
+
+    /// The frame at `index` is at most two windows and `held` old.
+    fn is_within(&self, index: usize, now: Instant, held: u32) -> bool {
+        self.age(index, now) <= (self.window.micros * 2 + held) as i32
+    }
+
+    /// Whether `frame` is the copy of the one at `index`, which came more than two windows ago: its bus didn't bring that
+    /// yet, and the bytes are equal. One whose bytes differ from bus to bus has no late copies.
+    fn is_held_copy(
+        &self,
+        index: usize,
+        key: Key,
+        frame: &CopyFrame<'_>,
+        at: Instant,
+        held: u32,
+    ) -> bool {
+        let votes = &self.votes[index];
+        if held == 0
+            || self.keys[index] != key
+            || votes.has(frame.bus)
+            || !self.is_within(index, at, held)
+        {
+            return false;
+        }
+        let check = V::Check::of(frame.check());
+        (0..BUSES).any(|bus| votes.has(bus) && votes.checks[bus] == check)
+    }
+
+    /// The bus brought this frame a moment ago, more than two windows after another one.
+    fn is_held_repeat(&self, key: Key, bus: usize, at: Instant) -> bool {
+        self.held_copies[bus].is_some_and(|copy| {
+            let since = (at.as_micros() as u32).wrapping_sub(copy.at);
+            copy.key == key && since <= self.window.micros * 2
+        })
     }
 
     #[inline(always)]
@@ -803,7 +992,8 @@ impl<const BUSES: usize, const FRAMES: usize, V: PassRule> CopyMatcher<BUSES, FR
     }
 
     /// From the newest frame to the oldest: a copy is mostly one of the last.
-    fn find(&self, key: Key, bus: usize, came: CameAt) -> Found {
+    fn find(&self, key: Key, frame: &CopyFrame<'_>, came: CameAt) -> Found {
+        let bus = frame.bus;
         let before_newest = self
             .newest
             .as_micros()
@@ -815,20 +1005,34 @@ impl<const BUSES: usize, const FRAMES: usize, V: PassRule> CopyMatcher<BUSES, FR
             return self.find_voted(key, bus, came);
         }
         let at = came.earliest;
+        if self.is_held_repeat(key, bus, came.latest) {
+            return Found::Repeat;
+        }
+        // 0 once the bus is past the frames that it may still have held back
+        let mut held = self.held_until(frame, came.latest);
         // the last frame of the stream, and the last one this bus brought
         let mut newest = None;
         let mut newest_here = None;
         // a later one with the same count was passed on
         let mut is_passed = false;
         let mut index = self.next;
-        let len = if self.is_stale(at) { 0 } else { self.len };
+        let len = if self.is_stale(at, held) { 0 } else { self.len };
         for _ in 0..len {
             index = if index == 0 { FRAMES } else { index } - 1;
             let seen = self.keys[index];
-            if seen.stream() != key.stream() || !self.knows(index, at) {
+            if seen.stream() != key.stream() {
                 continue;
             }
             let is_here = self.votes[index].has(bus);
+            if !self.knows(index, at) {
+                if self.is_held_copy(index, key, frame, at, held) {
+                    return Found::Copy(index);
+                }
+                if is_here {
+                    held = 0;
+                }
+                continue;
+            }
             if seen == key {
                 is_passed = self.is_after(index, came.latest);
                 if !is_passed {
@@ -873,7 +1077,7 @@ impl<const BUSES: usize, const FRAMES: usize, V: PassRule> CopyMatcher<BUSES, FR
 
     /// The frames known at `at` of the stream of `key`, from the last that began to come to the first.
     fn stream_of(&self, key: Key, at: Instant) -> impl Iterator<Item = usize> + '_ {
-        let len = if self.is_stale(at) { 0 } else { self.len };
+        let len = if self.is_stale(at, 0) { 0 } else { self.len };
         (0..len)
             .rev()
             .map(|place| self.index(place))

@@ -4,11 +4,13 @@
 index_format = 1
 
 [files]
-"settings_evolution_api_0_1_0.ron" = "f5261b422dab063e5340a128b024353015f5f0be6c10b306ed86619d8f610e0f"
+"settings_evolution_api_0_1_0.ron" = "3f68f1e3d798ecb93ad165b00eacd38ce4e168c0695a7423b9260da570886a6d"
 "superseded/settings_evolution_api_0_1_0-trait-Panel-9920bd60a33cc254.leftout" = "ad0a04abd47aecf2d0b3d4398f219e8f2b4b78ff37e71b839618b714e68a6a6f"
 "superseded/settings_evolution_api_0_1_0-trait-Panel-9920bd60a33cc254.ww" = "9920bd60a33cc2546c0aa9980d20a011f5d8dc77aa3387e907e53321917374de"
 "superseded/settings_evolution_api_0_1_0-trait-Panel-9d3b38edc6d8af78.leftout" = "f25b1ebc518470aea6c641448a82a14fc6d3b4171bedb9f66ea119b736ba6b9c"
 "superseded/settings_evolution_api_0_1_0-trait-Panel-9d3b38edc6d8af78.ww" = "9d3b38edc6d8af78d1ccacce7ff32fa9c69fbcb4bccd202fe828b862b52000ba"
+"superseded/settings_evolution_api_0_1_0-trait-Panel-b775df1dc25f166f.leftout" = "10e5e4d46e64795f3c4e20124bce1bc8ededfb4c287cf25a670ea4ad6361dec3"
+"superseded/settings_evolution_api_0_1_0-trait-Panel-b775df1dc25f166f.ww" = "b775df1dc25f166f01201630a862fa43bf182c712ce1643808033ffe9656470a"
 "superseded/settings_evolution_api_0_1_0-trait-Panel-d33515222c94ee05.leftout" = "35bf240e6f005060c0d7c66de9194888277b100ed75829de849a38ea00aed886"
 "superseded/settings_evolution_api_0_1_0-trait-Panel-d33515222c94ee05.ww" = "d33515222c94ee05fef72026ea422e8451576f1937fa7b23addfa62254122bc4"
 "superseded/settings_evolution_api_0_1_0-trait-Panel-e74784241280ea81.leftout" = "5302205965e63d7d906216919c74f221b77a9c836ca0ba6835a2839155c97f23"

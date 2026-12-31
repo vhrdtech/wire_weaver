@@ -191,8 +191,9 @@ A block can be longer than the [copy window](redundant_can.md#how-copies-are-tol
 count the time of a block when it decides that a bus is stuck or that a copy is too old. It does so also while it doesn't
 use its slots, as long as its clock has the bus's time.
 
-Every receiver needs the schedule and the bus's time for that. A receiver without the schedule or without any clock may
-take a late copy for a new frame.
+A receiver without the schedule or without a clock, such as a PC, learns the length of the blocks from the bus. It then takes
+no copy that a block held back for a new frame. See
+[Copies that a schedule holds back](redundant_can.md#copies-that-a-schedule-holds-back) for the limits.
 
 After a restart, the first frame of a node can be lost when one with the same transfer count came less than two copy
 windows before. The time of a block doesn't count there either, so by the clock this lasts longer by each block. It

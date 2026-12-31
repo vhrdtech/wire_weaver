@@ -1018,3 +1018,137 @@ fn a_frame_sent_right_before_a_bus_off_counts_as_sent() {
         }
     }
 }
+
+/// The frames of four slots on each bus, the first one at `from`, 250 µs apart. The caller reads all queues after each.
+fn slots<const N: usize>(copies: &mut CopyMatcher<2, N>, from: u64) {
+    for slot in 0..4u8 {
+        let at = from + 250 * u64::from(slot);
+        for bus in [A, B] {
+            let frame = CopyFrame {
+                bus,
+                id: id_of(20 + slot, Priority::saturating(6), (from / 10_000) as u8),
+                extended: true,
+                data: &[slot],
+            };
+            copies.take(&frame, came(at));
+        }
+        copies.all_read();
+    }
+}
+
+/// Bus A sends two frames right before a block that is longer than a frame is known, and bus B sends them after it. No bus
+/// brought an ordinary frame before that.
+#[test]
+fn copies_held_back_by_a_block_are_no_new_frames() {
+    let mut copies = CopyMatcher::<2, 32>::new(WINDOW);
+    assert_eq!(take(&mut copies, A, 7, 1, 1000), AFTER_GAP);
+    assert_eq!(take(&mut copies, A, 8, 1, 1080), FIRST);
+    slots(&mut copies, 1700);
+    assert_eq!(take(&mut copies, B, 7, 1, 7600), Arrival::Copy);
+    assert_eq!(take(&mut copies, B, 7, 1, 7680), Arrival::Repeat);
+    assert_eq!(take(&mut copies, B, 8, 1, 7760), Arrival::Copy);
+    let next = take(&mut copies, B, 9, 1, 7840);
+    assert!(matches!(next, Arrival::First { .. }), "{next:?}");
+    assert_eq!(take(&mut copies, A, 9, 1, 7841), Arrival::Copy);
+    let health = copies.health();
+    assert!(health.iter().all(|bus| (bus.late, bus.missing) == (0, 0)));
+}
+
+/// The same when bus A already brings later frames, and in every cycle.
+#[test]
+fn held_copies_behind_later_frames_are_no_new_ones() {
+    let mut copies = CopyMatcher::<2, 32>::new(WINDOW);
+    for cycle in 0..100u64 {
+        let (start, count) = (cycle * 10_000, (cycle * 2 % 64) as u8);
+        let first = take(&mut copies, A, count, 1, start + 1000);
+        assert!(matches!(first, Arrival::First { .. }), "{cycle}: {first:?}");
+        slots(&mut copies, start + 1700);
+        let later = take(&mut copies, A, count + 1, 1, start + 7000);
+        assert!(matches!(later, Arrival::First { .. }), "{cycle}: {later:?}");
+        for (count, at) in [(count, 7100), (count + 1, 7200)] {
+            let copy = take(&mut copies, B, count, 1, start + at);
+            assert_eq!(copy, Arrival::Copy, "{cycle}");
+        }
+    }
+    let health = copies.health();
+    assert!(health.iter().all(|bus| (bus.late, bus.missing) == (0, 0)));
+}
+
+/// Just after two windows, with the blocks of a schedule: the count and the content are those of a frame before.
+#[test]
+fn a_new_frame_equal_to_one_before_a_block_passes() {
+    let after = |brought: &[usize]| {
+        let mut copies = CopyMatcher::<2, 32>::new(WINDOW);
+        for bus in brought {
+            take(&mut copies, *bus, 7, 1, 1000);
+        }
+        slots(&mut copies, 1700);
+        assert!(copies.held > 0, "it saw the block");
+        copies
+    };
+    let is_first = |arrival| matches!(arrival, Arrival::First { .. });
+    const NEW: u64 = 1000 + 4155;
+    for order in [[A, B], [B, A]] {
+        // both buses brought the one before
+        let mut copies = after(&[A, B]);
+        assert!(is_first(take(&mut copies, order[0], 7, 1, NEW)));
+        assert_eq!(take(&mut copies, order[1], 7, 1, NEW + 1), Arrival::Copy);
+        // bus B missed it: the new one passes once, whichever bus is first
+        let mut copies = after(&[A]);
+        let taken = order.map(|bus| is_first(take(&mut copies, bus, 7, 1, NEW)));
+        assert_eq!(taken, order.map(|bus| bus == A));
+    }
+    // other content
+    assert!(is_first(take(&mut after(&[A]), B, 7, 2, NEW)));
+    // the one case where it is lost: only the bus brings it that missed the one before
+    assert_eq!(take(&mut after(&[A]), B, 7, 1, NEW), Arrival::Copy);
+}
+
+/// Time syncs have the priority of slots. A receiver of a bus with nothing else of that priority knows a frame for two
+/// windows, as before.
+#[test]
+fn without_a_schedule_a_frame_is_known_for_two_windows() {
+    let mut copies = CopyMatcher::<2, 32>::new(WINDOW);
+    for n in 0..50u64 {
+        let (start, count) = (n * 100_000, n as u8);
+        assert!(matches!(
+            take(&mut copies, A, count, 1, start),
+            Arrival::First { .. }
+        ));
+        for bus in [A, B] {
+            let sync = CopyFrame {
+                bus,
+                id: id_of(1, Priority::saturating(6), count),
+                extended: true,
+                data: &[],
+            };
+            copies.take(&sync, came(start + 1000));
+        }
+        copies.all_read();
+        let (after, wanted) = match n % 2 {
+            0 => (4154, Arrival::Copy),
+            _ => (4155, AFTER_GAP),
+        };
+        assert_eq!(take(&mut copies, B, count, 1, start + after), wanted, "{n}");
+        assert_eq!(copies.held, 0);
+    }
+}
+
+/// Nothing but slots for a second: the time without ordinary frames is no block that long.
+#[test]
+fn a_bus_with_slots_alone_has_no_endless_block() {
+    let window = u64::from(WINDOW.micros);
+    let known = 2 * window + 2 * 8 * window;
+    for (after, is_copy) in [(known, true), (known + 1, false)] {
+        let mut copies = CopyMatcher::<2, 63>::new(WINDOW);
+        let last = 1_000_000;
+        take_of(&mut copies, B, Priority::NORMAL, 6, 0);
+        for cycle in 0..100 {
+            slots(&mut copies, cycle * 10_000 + 700);
+        }
+        assert_eq!(copies.held, WINDOW.micros * HELD_WINDOWS_MAX);
+        take_of(&mut copies, A, Priority::NORMAL, 7, last);
+        let arrival = take_of(&mut copies, B, Priority::NORMAL, 7, last + after);
+        assert_eq!(arrival == Arrival::Copy, is_copy, "{after}: {arrival:?}");
+    }
+}

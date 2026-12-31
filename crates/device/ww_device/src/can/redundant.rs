@@ -38,13 +38,12 @@
 use core::cell::{Cell, RefCell};
 use core::future::{Future, poll_fn};
 use core::pin::pin;
-use core::task::{Context, Poll};
+use core::task::{Context, Poll, Waker};
 use core::time::Duration;
 
 use embassy_futures::select::{Either, select, select_array};
 use embassy_sync::blocking_mutex::Mutex;
 use embassy_sync::blocking_mutex::raw::{CriticalSectionRawMutex, NoopRawMutex, RawMutex};
-use embassy_sync::waitqueue::WakerRegistration;
 use ww_client_server::ww_si::Micros;
 use ww_link::can::FD_FRAME_LEN;
 use ww_link::can::redundant::{
@@ -260,6 +259,36 @@ impl<P: OwnBytes<BUSES>, const BUSES: usize> Carried for Marked<'_, P, BUSES> {
 /// The longest frame, of CAN FD.
 const FRAME_LEN_MAX: usize = 64;
 
+/// The task that takes frames back, while it waits for a time to look.
+struct LookWaker(Option<Waker>);
+
+impl LookWaker {
+    const fn new() -> Self {
+        LookWaker(None)
+    }
+
+    /// Keeps `waker`, and wakes another task that it replaces, which can register again.
+    ///
+    /// `will_wake` compares the vtables too, and an optimized build can have two of them for one task. Such a task is not
+    /// woken here: it would be polled without end.
+    fn register(&mut self, waker: &Waker) {
+        if self.0.as_ref().is_some_and(|kept| kept.will_wake(waker)) {
+            return;
+        }
+        if let Some(replaced) = self.0.replace(waker.clone())
+            && replaced.data() != waker.data()
+        {
+            replaced.wake();
+        }
+    }
+
+    fn wake(&mut self) {
+        if let Some(waker) = self.0.take() {
+            waker.wake();
+        }
+    }
+}
+
 /// What both halves share.
 struct Shared<T, const BUSES: usize, S> {
     drivers: [T; BUSES],
@@ -269,7 +298,7 @@ struct Shared<T, const BUSES: usize, S> {
     /// When to look at the queues next, None while no frame waits.
     look_at: Option<Instant>,
     /// Wakes the task that takes frames back when there is a time to look again.
-    waker: WakerRegistration,
+    waker: LookWaker,
     /// How often the window changed, and when it last did.
     changes: u16,
     changed_at: Instant,
@@ -549,7 +578,7 @@ impl<M: RawMutex, T: CanQueue, C: Clock, const BUSES: usize> RedundantCan<M, T, 
                     late: 0,
                 }; BUSES],
                 look_at: None,
-                waker: WakerRegistration::new(),
+                waker: LookWaker::new(),
                 changes: 0,
                 changed_at: Instant::from_micros(0),
                 looks: 0,

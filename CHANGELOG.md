@@ -12,6 +12,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 ## [Unreleased]
 
 - Receivers without the schedule drop copies that a block held back on redundant CAN (CBUS-23). See `ww_link`, `ww_device`.
+- Redundant CAN no longer keeps a CPU core busy in some optimized builds (TR-49). See `ww_device`.
 
 ## [0.31.1] - 2026-12-31
 

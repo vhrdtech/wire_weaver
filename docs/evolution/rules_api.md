@@ -60,7 +60,8 @@ The attribute has a few more rules:
 * An attribute that doesn't hold fails the check. It may name a place the old line doesn't have, or a revision
   newer than that line's latest [[snapshot]]. It may also name a resource that is still there on the new line.
 * A renamed resource keeps its **[[identity name]]**, the name on the oldest line of its chain, in the [[API model]].
-  [[Recorders|recorder]] use it, so a renamed resource's recorded [[tracks]] keep their ids.
+  [[Recorders|recorder]] use it, so a renamed resource's recorded [[tracks]] keep their ids. The [[dynamic client]], `ww` and Python find the
+  resource by its identity name too, in the trait it is in now. A resource that has the name now comes first.
 
 ## Moving or renaming a type
 

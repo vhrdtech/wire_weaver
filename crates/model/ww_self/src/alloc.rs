@@ -19,6 +19,21 @@ impl ApiLevelOwned {
         bundle.crate_name(self.crate_idx.0)
     }
 
+    /// The item named `name`, else the renamed one whose [identity name](ApiItemOwned::identity_name) is `name`.
+    ///
+    /// The identity name is the only older name a model has. `None` also when several items had it.
+    pub fn item_named(&self, name: &str) -> Option<&ApiItemOwned> {
+        if let Some(item) = self.items.iter().find(|i| i.ident == name) {
+            return Some(item);
+        }
+        let mut renamed = self
+            .items
+            .iter()
+            .filter(|i| i.identity.as_deref() == Some(name));
+        let item = renamed.next()?;
+        renamed.next().is_none().then_some(item)
+    }
+
     fn get_item<'i>(
         &'i self,
         id_chain: &[u32],

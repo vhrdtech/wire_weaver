@@ -2,6 +2,7 @@
 
 ### Features
 
+- `DynResource::child` finds a renamed resource by its oldest name (CLT-137).
 - Feature `byte_stream` builds for `wasm32-unknown-unknown`: `ClientConfig::stream` connects a browser page (CLT-56).
 - `BusDiscovery::expect_allocation` reserves an id for a board until the board is heard on it (CBUS-27).
 - `BusDiscovery::hosts` and `allocates` tell of other hosts and who hands out node ids (CBUS-27).

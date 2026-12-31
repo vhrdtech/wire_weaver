@@ -6,6 +6,7 @@
 
 ### Features
 
+- `ApiLevelOwned::item_named` finds an item by its name, or a renamed one by its oldest name (CLT-137).
 - Exports `NumericValue`, the number `ValueOwned::Numeric` holds.
 - `writer::ItemList::batched_stream` writes a batched stream into a model (SRV-124).
 - `writer::write_bundle`: writes introspection data into a fixed buffer without a heap, with the feature `writer` (SRV-123).

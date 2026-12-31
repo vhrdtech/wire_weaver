@@ -408,6 +408,22 @@ async fn exercise(d: &Device, shared: &devices::Shared, wire: WireVersion) {
         );
     }
 
+    // on line 3 a renamed resource is found by its oldest name in the level it is in, its path has the current one
+    if line == 3 {
+        for (old, new) in [
+            ("gain", "amp_gain"),
+            ("health.self_test", "health.check_sensor"),
+        ] {
+            let (by_old, by_new) = (d.get(old), d.get(new));
+            assert_eq!(by_old.path(), new);
+            assert_eq!(by_old.index_chain(), by_new.index_chain());
+        }
+        let gain = d.get("gain").read(cmd).await.unwrap();
+        assert_eq!(gain, d.get("amp_gain").read(cmd).await.unwrap());
+        // a move to another level is no rename: the old place has nothing
+        assert!(d.find(&["self_test"]).is_none());
+    }
+
     // a ww_stdlib trait, the same path and types on every line
     let indication = d.get("indication.mode");
     indication

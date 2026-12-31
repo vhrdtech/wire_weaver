@@ -11,6 +11,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- The dynamic client, `ww` and Python find a renamed resource by its oldest name too (CLT-137). See `wire_weaver_client`.
+
 ## [0.33.1] - 2027-01-01
 
 - The text of an approval shows the bytes sent to a sink of bytes, not "not readable" (SRV-93). See `wire_weaver`.

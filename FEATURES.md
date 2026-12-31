@@ -1460,6 +1460,10 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   `Close` after the data from one that ends an observed level at the same path. A program that gives up a slow download
   can lose the level it observes there. Done: the request has a seq, each chunk extends its timeout, and a `Close` with
   that seq ends no level. Pointers: `send_introspect`, `event_loop/rx_dispatcher.rs`, API-63.
+- ✅ **CLT-137 A renamed resource found by its oldest name** · `v0.5.x` — `DynResource::child` takes the current name
+  first, then the identity name of a `#[moved_from]` rename (INT-17) in the same trait, so names stored in files, such
+  as panels, still work. Names in between are not in the model. Also in `ww` and Python. Pointers:
+  `ApiLevelOwned::item_named`, `tests/thermo` `every_line_dynamically`.
 - 🚧 **CLT-14 `no_std` client** · `v0.5.x` — A client for firmware, without `std` or an allocator, that writes into
   buffers the caller gives. First users: a bootloader, and nodes on a CAN bus that call each other (TR-6, TR-28). Done:
   the description of the requests it is built on (CLT-117), the host side of a link and the request table, shared with

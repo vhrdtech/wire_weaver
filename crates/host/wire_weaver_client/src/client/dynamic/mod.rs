@@ -241,7 +241,8 @@ impl DynResource {
         }
     }
 
-    /// Resource named `name` in the API root or a trait.
+    /// Resource named `name` in the API root or a trait. A renamed one is also found by its oldest name, unless
+    /// another resource has that name now; its [path](Self::path) has the current name.
     pub fn child(&self, name: &str) -> Result<DynResource, Error> {
         if let Node::Mount(_) = self.node
             && ww_self::mount::item_name(ww_self::mount::API) == Some(name)
@@ -253,7 +254,7 @@ impl DynResource {
             )));
         }
         let level = self.level()?;
-        let Some(item) = level.items.iter().find(|i| i.ident == name) else {
+        let Some(item) = level.item_named(name) else {
             let names: Vec<_> = level.items.iter().map(|i| i.ident.as_str()).collect();
             return Err(Error::Other(format!(
                 "'{}' has no resource '{name}', available: {}",
@@ -264,9 +265,9 @@ impl DynResource {
         let mut index_chain = self.index_chain.clone();
         index_chain.push(ResourceIndex::new(item.id));
         let path = if self.path.is_empty() {
-            name.to_string()
+            item.ident.clone()
         } else {
-            format!("{}.{name}", self.path)
+            format!("{}.{}", self.path, item.ident)
         };
         let node = self.resolve(item)?;
         let node = if matches!(item.multiplicity, Multiplicity::Array { .. }) {
@@ -1023,18 +1024,14 @@ impl DynResource {
                     )));
                 };
                 let level = self.bundle.get_trait(trait_idx.0).map_err(other)?;
-                let found = level
-                    .items
-                    .iter()
-                    .find(|i| i.ident == name)
-                    .ok_or_else(|| {
-                        let names: Vec<_> = level.items.iter().map(|i| i.ident.as_str()).collect();
-                        Error::Other(format!(
-                            "'{}' has no resource '{name}', available: {}",
-                            self.display_path(),
-                            names.join(", ")
-                        ))
-                    })?;
+                let found = level.item_named(name).ok_or_else(|| {
+                    let names: Vec<_> = level.items.iter().map(|i| i.ident.as_str()).collect();
+                    Error::Other(format!(
+                        "'{}' has no resource '{name}', available: {}",
+                        self.display_path(),
+                        names.join(", ")
+                    ))
+                })?;
                 Ok((Some(ResourceIndex::new(found.id)), &found.kind))
             }
         }

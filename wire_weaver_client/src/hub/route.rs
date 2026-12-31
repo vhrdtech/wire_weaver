@@ -34,7 +34,7 @@ impl std::fmt::Debug for Route {
 /// - `Auto`: through the hub when it holds the device (its lock file, `mode = hub`, held by a live hub), when this
 ///   process is the hub ([serving](super::serving)), or when this
 ///   open trips the open counter (then a hub is started if none runs); directly otherwise, and when the hub can't be
-///   had.
+///   had. When this process is the hub, a device it can't serve is an error.
 /// - `Prefer`: through the hub, started if needed; directly when none can start or it can't serve the device.
 /// - `Required`: through the hub, started if needed, or an error.
 ///
@@ -208,6 +208,11 @@ async fn via_hub(
     mode: HubMode,
     why: &str,
 ) -> anyhow::Result<Route> {
+    // the hub's own connection never opens a device beside the hub: it would keep it from the hub's clients
+    let mode = match served_here() {
+        Some(_) => HubMode::Required,
+        None => mode,
+    };
     let socket = match ensure_running(true).await {
         Ok(socket) => socket,
         Err(e) if mode == HubMode::Required => {
@@ -275,6 +280,7 @@ mod tests {
 mod route_tests {
     use super::*;
     use crate::ClientConfig;
+    use crate::hub::serving;
     use crate::hub::start::tests::with_runtime_dir;
 
     fn config(mode: HubMode) -> ValidatedConfig {
@@ -369,6 +375,20 @@ mod route_tests {
             let _direct = holders::claim("usb:c0de:cafe:6:0", Mode::Direct).unwrap();
             let r = block_on(route(&c, "usb:c0de:cafe:6", false)).unwrap();
             assert!(matches!(r, Route::Direct { note: None }), "{r:?}");
+        });
+    }
+
+    /// A board that restarts: the hub can't open it for a moment, and its own connection must not take it either.
+    #[test]
+    fn the_hub_itself_never_opens_a_device_beside_the_hub() {
+        with_runtime_dir(|dir| {
+            // nobody answers on the socket: a hub that can't serve the device
+            let _serving = serving(&dir.join(ww_local_socket::files::HUB_SOCKET));
+            for mode in [HubMode::Auto, HubMode::Prefer] {
+                let route = block_on(route(&config(mode), "usb:c0de:cafe:7", true));
+                let error = route.expect_err("no direct open").to_string();
+                assert!(error.contains("through the ww hub"), "{mode}: {error}");
+            }
         });
     }
 

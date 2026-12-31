@@ -180,6 +180,14 @@ fn a_node_is_reached_while_a_program_watches_the_bus() {
     assert_eq!(hub.stop(), "opened\nclosed\n");
 }
 
+/// A program waits for a bus the hub needs a while to open, and doesn't open it beside the hub.
+#[test]
+fn a_bus_that_opens_slowly_is_waited_for() {
+    let hub = Hub::start_with("hub-slow", &[(can_cli::SLOW_OPEN_ENV, "1")]);
+    hub.call();
+    assert_eq!(hub.stop(), "opened\nclosed\n");
+}
+
 /// The hub's word on a node that isn't there, not that the interface is held by another program.
 #[test]
 fn a_silent_node_is_not_looked_for_past_the_hub() {

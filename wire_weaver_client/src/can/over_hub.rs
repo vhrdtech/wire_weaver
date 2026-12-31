@@ -29,10 +29,14 @@ use super::{
 };
 use crate::hub::{HubClient, HubMode, ensure_running, hub_running, served_here};
 use crate::local_socket::{OpenError, Tunnel, open, refusal};
-use crate::{CallError, ClientConfig, Stream, StreamError};
+use crate::{CallError, ClientConfig, Error, Stream, StreamError};
 
 /// How long a bus whose hub went away waits for the next one before it closes.
 const GIVE_UP: Duration = Duration::from_secs(10);
+
+/// How long a program waits for the hub to open a bus. The hub may first ask another program for the board of its
+/// adapter, which has 8 s to let it go. A hub that dies ends the wait at once.
+const ATTACH_TIMEOUT: Duration = Duration::from_secs(15);
 
 /// The wait before the hub is asked again, doubled each time.
 const RETRY_FIRST: Duration = Duration::from_millis(100);
@@ -62,6 +66,8 @@ enum At {
 enum AttachError {
     #[error("the ww hub can't be reached: {0:#}")]
     Unreachable(anyhow::Error),
+    #[error("CAN bus {bus}: the ww hub opens it, but not within {ATTACH_TIMEOUT:?}")]
+    NoAnswer { bus: String },
     #[error("the running ww hub is too old to share a CAN bus")]
     TooOld,
     #[error("CAN bus {bus} through the ww hub: {why}")]
@@ -80,7 +86,8 @@ impl AttachError {
         match self {
             AttachError::Unreachable(_) | AttachError::TooOld => true,
             AttachError::Refused { why, .. } => matches!(why, BusErrorOwned::Open { .. }),
-            AttachError::BadAnswer { .. } => false,
+            // the hub may still open it, and has the interface then
+            AttachError::NoAnswer { .. } | AttachError::BadAnswer { .. } => false,
         }
     }
 }
@@ -567,8 +574,11 @@ async fn attach(at: &At, starts: bool, bus: &str) -> Result<Attached, AttachErro
             why: format!("a name of {} bytes: {e:?}", bus.len()),
         })
     })?;
-    let attached = client.buses().attach(name).call().await;
-    let attached = attached.map_err(|e| match e {
+    let attach = client.buses().attach(name).with_timeout(ATTACH_TIMEOUT);
+    let attached = attach.call().await.map_err(|e| match e {
+        CallError::Client(Error::Timeout) => AttachError::NoAnswer {
+            bus: bus.to_owned(),
+        },
         CallError::Device(why) => refused(why),
         CallError::Unimplemented { .. } => AttachError::TooOld,
         CallError::Common(e) => AttachError::Unreachable(anyhow::anyhow!("{e}")),
@@ -755,5 +765,7 @@ mod tests {
         assert!(!refused(BusErrorOwned::NotAllowed { why: why() }).leaves_the_interface());
         assert!(!refused(BusErrorOwned::TooManyPrograms).leaves_the_interface());
         assert!(AttachError::TooOld.leaves_the_interface());
+        let bus = "can0".to_owned();
+        assert!(!AttachError::NoAnswer { bus }.leaves_the_interface());
     }
 }

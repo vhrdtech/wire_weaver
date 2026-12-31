@@ -67,12 +67,20 @@ struct WireFrame {
     data: Vec<u8>,
 }
 
+/// Set for an interface that takes [SLOW_OPEN] to open, as a board another program has to let go of first.
+pub const SLOW_OPEN_ENV: &str = "WW_LOOP_SLOW_OPEN";
+/// Longer than the timeout of a request, 1 s.
+const SLOW_OPEN: Duration = Duration::from_millis(1200);
+
 /// Opens a bus of this crate: a wire with a board serving on it, its own thread, and the host's interface.
 pub fn open(name: String) -> OpenFuture {
     Box::pin(async move {
         AdapterName::parse(PREFIX, &name)?;
         let marks = std::env::var_os(MARKS_ENV).map(PathBuf::from);
         let held = marks.as_deref().map(hold).transpose()?;
+        if std::env::var_os(SLOW_OPEN_ENV).is_some() {
+            tokio::time::sleep(SLOW_OPEN).await;
+        }
         // boxed: a connect is a big future
         let adapter = Box::pin(Adapter::from_env()).await?;
         let (to_board, board_rx) = mpsc::channel(WIRE_FRAMES_MAX);

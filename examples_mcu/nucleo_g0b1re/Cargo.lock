@@ -2128,6 +2128,7 @@ name = "ww_settings"
 version = "0.33.2"
 dependencies = [
  "defmt 1.1.1",
+ "embedded-storage",
  "embedded-storage-async",
  "shrink_wrap",
  "ww_crc",

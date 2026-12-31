@@ -58,7 +58,7 @@ pub(crate) const PAGE_HEADER_LEN: usize = 12;
 pub(crate) const ITEM_TAG: u8 = 0xa5;
 pub(crate) const ITEM_HEADER_LEN: usize = 12;
 /// Largest flash word supported (STM32H7: 32 bytes).
-const MAX_WORD: usize = 32;
+pub(crate) const MAX_WORD: usize = 32;
 
 /// Key of a settings group in the [Store]: one record per key.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]

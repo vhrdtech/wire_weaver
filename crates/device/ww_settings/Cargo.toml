@@ -28,6 +28,7 @@ dump = ["fake-flash", "dep:embassy-futures"]
 [dependencies]
 defmt = { workspace = true, optional = true }
 embassy-futures = { workspace = true, optional = true }
+embedded-storage.workspace = true
 embedded-storage-async.workspace = true
 shrink_wrap.workspace = true
 ww_crc.workspace = true

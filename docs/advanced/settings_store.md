@@ -127,6 +127,10 @@ The three numbers are yours to choose:
 end on a page boundary, or that holds fewer than 2 pages, with a [`ww_settings::ConfigError`]. It reads nothing yet: the first
 load does.
 
+A program that only reads a group, such as a bootloader that needs the node id of the application, takes no store. It
+calls [`ww_settings::reader::read`] with a blocking flash driver, the same range and the key. The function gives the
+values that a load gives, and `None` when nothing is stored.
+
 ## What a load reports
 
 `Settings::load` reads the group's current record from the store. Every field the record doesn't hold is at its

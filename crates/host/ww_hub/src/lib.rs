@@ -28,6 +28,7 @@ mod forwards;
 mod in_slot;
 mod levels;
 mod locked;
+mod log;
 mod sync;
 mod tunnel;
 mod window;
@@ -55,6 +56,7 @@ use ww_local_socket::WriteHalf;
 use ww_local_socket::files::{HUB_LOCK, HUB_SOCKET};
 
 pub use captures::{CaptureHost, HostCapture, HostWatch, HubHost, SavePath, Saved};
+pub use log::{LOG_ENV, log_to_file};
 
 /// `ww_hub` version: a newer hub replaces an older one (SRV-30).
 pub const HUB_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -198,7 +200,8 @@ impl Shutdown {
 /// started with `--hub-version` (a client choosing the newest hub executable asks so), prints [HUB_VERSION] and
 /// exits; returns otherwise, after telling `wire_weaver_client` that this executable can serve as the hub. Put it
 /// first in `main` of an app that should be able to host the hub itself, so a user who has only that app installed
-/// still gets one (CLT-39). A hub served so records nothing: [main_if_hub_with] gives it a [CaptureHost].
+/// still gets one (CLT-39). It logs to `hub.log` ([log_to_file]). A hub served so records nothing: [main_if_hub_with]
+/// gives it a [CaptureHost].
 pub fn main_if_hub() {
     main_if_hub_with(HubHost::default())
 }
@@ -215,6 +218,9 @@ pub fn main_if_hub_with(host: HubHost) {
     if std::env::var_os(SERVE_ENV).is_none() {
         wire_weaver_client::hub::register_self_hosting(HUB_VERSION);
         return;
+    }
+    if let Err(e) = log_to_file() {
+        eprintln!("ww hub: no log: {e}");
     }
     let code = match HubConfig::from_env().and_then(|config| {
         run_blocking_with(HubConfig {
@@ -901,11 +907,10 @@ impl Hub {
                 };
                 let left = ClientLeft(&self, w.tunnel);
                 if answer(&mut tx, &self.version, Status::Ok).await.is_ok() {
-                    debug!(
-                        "ww hub: client {} ({peer:?}) goes on with its adopted link to {key}",
-                        w.tunnel
-                    );
-                    tunnel::serve(self.clone(), w.tunnel, w.device, w.queue, rx, tx, peer).await;
+                    let id = w.tunnel;
+                    info!("ww hub: client {id} ({peer:?}) goes on with its adopted link to {key}");
+                    tunnel::serve(self.clone(), id, w.device, w.queue, rx, tx, peer).await;
+                    info!("ww hub: client {id} left {key}");
                 } else {
                     let _ = w.device.tx.send(device::ToDevice::Leave { id: w.tunnel });
                 }
@@ -919,8 +924,9 @@ impl Hub {
                 match device::join(&self, &key, id, &queue).await {
                     Ok(handle) => {
                         if answer(&mut tx, &self.version, Status::Ok).await.is_ok() {
-                            debug!("ww hub: client {id} ({peer:?}) tunnel to {key}");
+                            info!("ww hub: client {id} ({peer:?}) uses {key}");
                             tunnel::serve(self.clone(), id, handle, queue, rx, tx, peer).await;
+                            info!("ww hub: client {id} left {key}");
                         } else {
                             let _ = handle.tx.send(device::ToDevice::Leave { id });
                         }

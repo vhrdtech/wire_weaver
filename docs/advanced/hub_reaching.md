@@ -86,11 +86,21 @@ Other [[transports|transport]] connect directly, unless the program names the de
    starting a hub at once get one hub.
 3. Remove a socket file that a hub that is gone left behind.
 4. Start the newest hub executable, detached, with `WW_HUB_SERVE=1` and its stderr in `<runtime dir>/ww/hub.log`.
+   The hub logs there too, see [the hub's log](#the-hubs-log).
 5. Connect to the socket every 20 ms until the hub answers, for 2 s at most. A hub that exits before it answers fails
    the start with its exit status.
 
 In `Auto` and `Prefer`, a hub that can't be had means a direct [[connection]], with a log line saying why. In `Required`
 it is the connect error.
+
+### The hub's log
+
+A hub that a client started logs to `<runtime dir>/ww/hub.log`: devices and CAN buses opened and closed, programs that
+come and go, handovers, and every warning. The next hub appends to the same file. At 1 MiB the older half goes.
+`WW_HUB_LOG` sets another filter in the syntax of `RUST_LOG`, for example `ww_hub=debug,warn`; the program that starts
+the hub passes it on. `ww hub serve` in a terminal logs to stderr instead.
+
+### The executable
 
 The executable is `WW_HUB_EXE` when that is set. Otherwise it is the newest of these that answers `--hub-version`:
 

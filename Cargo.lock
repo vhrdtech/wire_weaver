@@ -7165,6 +7165,7 @@ dependencies = [
  "semver",
  "tokio",
  "tracing",
+ "tracing-subscriber",
  "wire_weaver",
  "wire_weaver_client",
  "wire_weaver_server",

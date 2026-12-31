@@ -111,3 +111,23 @@ fn hub_version_is_answered() {
         ww_hub::HUB_VERSION
     );
 }
+
+#[test]
+fn a_started_hub_logs_and_the_next_one_goes_on() {
+    let dir = runtime_dir("log");
+    let mut pids = vec![];
+    for _ in 0..2 {
+        pids.push(pid_of(&hub_host(&dir, "ensure").output().unwrap()));
+        stop(&dir);
+    }
+    assert_ne!(pids[0], pids[1], "two hubs, one after the other");
+    let log = std::fs::read_to_string(dir.join("ww").join("hub.log")).unwrap();
+    let steps: Vec<&str> = (log.lines())
+        .filter_map(|line| line.split_once(" INFO ww_hub: ").map(|(_, step)| step))
+        .collect();
+    let listening = format!("ww hub {} listening on ", ww_hub::HUB_VERSION);
+    let count = |start: &str| steps.iter().filter(|s| s.starts_with(start)).count();
+    assert_eq!(count(&listening), 2, "{log}");
+    assert_eq!(count("ww hub exits: Shutdown"), 2, "{log}");
+    let _ = std::fs::remove_dir_all(&dir);
+}

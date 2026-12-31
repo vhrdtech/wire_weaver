@@ -20,6 +20,7 @@ nusb.workspace = true
 semver.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread", "macros", "sync", "time", "io-util"] }
 tracing.workspace = true
+tracing-subscriber.workspace = true
 wire_weaver = { workspace = true, features = ["std"] }
 wire_weaver_client = { workspace = true, features = ["can", "clock_sync", "hub", "in_process", "usb"] }
 wire_weaver_server = { workspace = true, features = ["in_process", "local_socket"] }

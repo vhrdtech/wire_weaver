@@ -855,7 +855,7 @@ impl Task {
                     }
                     rx.close();
                     released = true;
-                    debug!("ww hub: closing {} after {linger:?} without clients", self.key);
+                    info!("ww hub: closing {} after {linger:?} without clients", self.key);
                     // the slot is free once the device is: an open before that meets the hub's own hold on it
                     self.let_go().await;
                     // told while the slot is taken: after it, this would strike out the next open

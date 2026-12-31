@@ -4,6 +4,7 @@
 
 ### Fixes
 
+- A hub that a program started logs to `hub.log`, at most 1 MiB, filter `WW_HUB_LOG`; the file stayed empty (SRV-13).
 - A program attaches to its CAN bus again when the hub gets another node id there; it kept the old one (CBUS-27).
 - The table of node ids follows a program's `set_node_id` only once the board is heard there (CBUS-27).
 - A board whose CAN bus the hub has open stays free for other programs: both share the hub's connection (CBUS-22).

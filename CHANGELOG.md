@@ -11,6 +11,8 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- A hub that a program started logs to `hub.log`, held to 1 MiB (SRV-13). See `ww_hub`.
+
 ## [0.33.2] - 2027-01-01
 
 - `ww api check` compares a transparent generic of a third crate across its versions (EVO-67). See `wire_weaver_evolution`.

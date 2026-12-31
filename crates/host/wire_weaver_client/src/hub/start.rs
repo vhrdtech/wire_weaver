@@ -540,10 +540,11 @@ fn hub_version(exe: &Path, args: &[String]) -> Option<Version> {
 }
 
 /// Starts `candidate` as the hub, detached: its own process group (a Ctrl-C in the terminal doesn't reach it), no
-/// console window on Windows, stdin and stdout closed, stderr into `hub.log` in the runtime dir.
+/// console window on Windows, stdin and stdout closed, stderr appended to `hub.log` in the runtime dir.
 /// With `handover`, it takes over from the running hub ([HANDOVER_ENV], SRV-30).
 fn spawn(dir: &Path, candidate: &Candidate, handover: bool) -> Result<Child, HubUnavailable> {
-    let log = File::create(dir.join(HUB_LOG))?;
+    // kept from the hub before, which may still run and write (a handover); the hub holds the file to a size
+    let log = (File::options().create(true).append(true)).open(dir.join(HUB_LOG))?;
     let mut cmd = Command::new(&candidate.exe);
     if handover {
         cmd.env(HANDOVER_ENV, "1");

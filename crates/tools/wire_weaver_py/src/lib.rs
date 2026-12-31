@@ -484,6 +484,7 @@ pub fn set_hub_host(host: ww_hub::HubHost) {
 fn run_hub(py: Python<'_>) -> PyResult<i32> {
     let captures = HUB_HOST.get().and_then(|h| h.captures);
     py.detach(|| {
+        ww_hub::log_to_file()?;
         ww_hub::run_blocking_with(ww_hub::HubConfig {
             captures: captures.map(|make| make()),
             ..ww_hub::HubConfig::from_env()?

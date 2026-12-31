@@ -20,6 +20,12 @@
 [![docs.rs](https://img.shields.io/docsrs/ww_arming)](https://docs.rs/ww_arming)
 [![docs.rs](https://img.shields.io/docsrs/ww_client_core)](https://docs.rs/ww_client_core)
 [![docs.rs](https://img.shields.io/docsrs/ww_clock_fit)](https://docs.rs/ww_clock_fit)
+[![crates.io](https://img.shields.io/crates/v/ww_registry)](https://crates.io/crates/ww_registry)
+[![crates.io](https://img.shields.io/crates/v/ww_registry_c)](https://crates.io/crates/ww_registry_c)
+[![crates.io](https://img.shields.io/crates/v/ww_sketch)](https://crates.io/crates/ww_sketch)
+[![docs.rs](https://img.shields.io/docsrs/ww_registry)](https://docs.rs/ww_registry)
+[![docs.rs](https://img.shields.io/docsrs/ww_registry_c)](https://docs.rs/ww_registry_c)
+[![docs.rs](https://img.shields.io/docsrs/ww_sketch)](https://docs.rs/ww_sketch)
 
 This page lists the crates of the root workspace. The first table links each published crate to crates.io and docs.rs. The second gives every crate's layer from `layers.toml` and the description from its `Cargo.toml`. spirit_level checks both: a published crate without a badge, or a row that differs from the manifests, fails `spl check`. [Architecture](https://ww.vhrd.tech/architecture/) groups the crates by what they do.
 
@@ -194,8 +200,8 @@ This page lists the crates of the root workspace. The first table links each pub
 | [`large_messages_api`](tests/large_messages_api) | runtime | API of the large message tests (CLT-55): a result set as one reply, as a stream function and as pages |
 | [`layers_lint`](tests/layers_lint) | runtime | Layer lint: every workspace crate has a layer in layers.toml, no crate takes one above its own layer unless layers.toml allow-lists the edge (TEST-36), no API crate reaches the runtime (API-68), and every crate has a [lints] table. |
 | [`lean_server`](tests/lean_server) | runtime | SRV-60: a server built as a firmware is, ww_client_server without `multi` and `streams`, refusing those requests. |
-| [`lifecycle`](tests/lifecycle) | runtime | Tests of holds on trait levels and their safe values (API-85, SRV-118) over the simulated link |
-| [`lifecycle_api`](tests/lifecycle_api) | runtime | Test API of tests/lifecycle: levels that can be held, with safe values and steps (API-85, SRV-118) |
+| [`lifecycle`](tests/lifecycle) | runtime | Tests of the code generated for trait levels with a lifecycle and safe values (API-85) |
+| [`lifecycle_api`](tests/lifecycle_api) | runtime | Test API of tests/lifecycle: levels a program must or may arm, with safe values and steps (API-85) |
 | [`link_tour`](examples/link_tour) | runtime | The link layer and the framer by hand, with no device: packing, hellos, the UDP frame prefix |
 | [`local_socket`](tests/local_socket) | runtime | A program served on a local socket and its generated client in another process, through one local trait (CLT-57) |
 | [`local_socket_api`](tests/local_socket_api) | runtime | Test API of a program served on a local socket (CLT-57, TOOL-27), used by tests/local_socket and tests/python_module |

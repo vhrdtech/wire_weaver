@@ -653,6 +653,7 @@ still does what discovery needs:
 - It asks the allocator for an id and takes the answer.
 - It gives its id up in a conflict, and reports the conflict if the id is fixed.
 - It returns from a bit rate switch that failed.
+- It keeps the bit rates of a [trial](#the-bit-rate-of-one-node) that began while the lock was open.
 
 A silent board without a node id can't send the refusal of a new id. Open its lock before you give it one.
 

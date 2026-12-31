@@ -392,7 +392,8 @@ impl<'a> NodeDiscovery<'a> {
 
     /// The node with the lock of its device (CBUS-26): while that is locked and closed, the node refuses another node
     /// id, another bit rate and a bit-rate switch of the bus. It still takes the id it asked the allocator for, gives
-    /// way in an id conflict and returns from a switch that failed.
+    /// way in an id conflict, returns from a switch that failed and keeps the bit rates of a trial that began while the
+    /// lock was open.
     #[cfg(feature = "lock")]
     #[must_use]
     pub const fn with_lock(mut self, lock: &'a wire_weaver::lock::NodeLock) -> Self {
@@ -412,10 +413,25 @@ impl<'a> NodeDiscovery<'a> {
         None
     }
 
+    /// Whether the sender of a request learns what became of it: it has a node id and waits for the reply.
+    const fn can_be_told(source: Source, seq: u32) -> bool {
+        matches!(source, Source::Node(_)) && seq != 0
+    }
+
+    /// Whether the node has `rates` on trial alone, or was told to keep them after that.
+    fn took_alone(&self, rates: BusBitRates) -> bool {
+        match self.switch {
+            Switch::TrialAlone { rates: taken, .. } | Switch::KeptAlone { rates: taken } => {
+                taken == rates
+            }
+            _ => false,
+        }
+    }
+
     /// Whether the node alone may be changed by this request: its sender has a node id and waits for the reply, and the
     /// node is not locked, which the sender is told.
     fn may_change(&mut self, now: DeviceMicros<u64>, source: Source, seq: u32) -> bool {
-        if matches!(source, Source::Anonymous(_)) || seq == 0 {
+        if !Self::can_be_told(source, seq) {
             return false;
         }
         match self.locked() {
@@ -866,7 +882,11 @@ impl<'a> NodeDiscovery<'a> {
                 if args.unique_id != self.config.unique_id {
                     return None;
                 }
-                if !self.may_change(now, source, seq) {
+                // a lock that closed since the trial began doesn't end it: its start was permitted
+                let is_permitted = item == bus_node::KEEP_BIT_RATE
+                    && self.took_alone(args.rates)
+                    && Self::can_be_told(source, seq);
+                if !is_permitted && !self.may_change(now, source, seq) {
                     return None;
                 }
                 let (answer, event) = match item {

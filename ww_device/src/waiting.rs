@@ -185,7 +185,7 @@ impl<'a, Q: TimedRequests, const SLOTS: usize, const BYTES: usize> Waiting<'a, Q
     /// without any.
     pub fn new(queue: &'a mut RequestQueue<SLOTS, BYTES>, timed: Q) -> Self {
         const { assert!(SLOTS > 0 && BYTES > 0, "a queue that holds a request") };
-        const { assert!(!Q::HOLDS, "with_lifecycle comes after with_waiting") };
+        const { assert!(!Q::HOLDS, "with_arming comes after with_waiting") };
         queue.clear();
         Waiting { queue, timed }
     }

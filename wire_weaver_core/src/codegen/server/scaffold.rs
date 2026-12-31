@@ -52,7 +52,7 @@ pub struct ServerScaffoldConfig {
     pub observe_cells: Vec<String>,
     /// `false`: `ww_codegen!(.., observe_samples = false)` (SRV-56), no samples of `+batched` properties taken.
     pub observe_samples: bool,
-    /// `false`: `ww_codegen!(.., holds = false)` (SRV-118), no level of this server can be held.
+    /// `false`: `ww_codegen!(.., holds = false)` (SRV-122), no level of this server can be armed.
     pub holds: bool,
     /// `ww_codegen!(.., introspect = "..")`: `"no_docs"`, `"with_docs"`; empty leaves it out (disabled).
     pub introspect: String,
@@ -292,23 +292,14 @@ pub fn gen_server_scaffold(
     let holds = if config.holds { "" } else { "holds = false,\n" };
     // a static ring per cells level: the control loop or interrupt keeps its writer
     let mut statics = String::new();
-    if lifecycle.has_arming() {
+    if lifecycle.is_enabled() {
         writeln!(
             statics,
-            "/// Who has the device's levels (SRV-122), one table for all its servers: give it to each\n\
+            "/// Who armed the device's levels (SRV-122), one table for all its servers: give it to each\n\
              /// `ww_device::Server` with `with_arming(&ARMS)`, and answer `levels()` of the backend with this\n\
              /// server. An array of levels has 4 places, `hold_elements = N` in `ww_codegen!` says otherwise.\n\
              pub static ARMS: ww_device::arming::Arms<{{ api_impl::PLACES }}> =\n\
              ww_device::arming::Arms::new(&api_impl::ARMING);\n"
-        )?;
-    } else if lifecycle.is_enabled() {
-        writeln!(
-            statics,
-            "/// Holds of the device's levels (SRV-118), one table for all its servers: give it to each\n\
-             /// `ww_device::Server` with `with_lifecycle(&HOLDS)`, and answer `levels()` of the backend with this\n\
-             /// server. An array of levels has 4 places, `hold_elements = N` in `ww_codegen!` says otherwise.\n\
-             pub static HOLDS: ww_device::lifecycle::Holds<{{ api_impl::PLACES }}> =\n\
-             ww_device::lifecycle::Holds::new();\n"
         )?;
     }
     if lifecycle.is_enabled() {
@@ -456,17 +447,12 @@ fn lifecycle_accessors(lifecycle: &Lifecycle, s: &mut Scaffold<'_>) -> Result<()
         if lifecycle.has_start_values() {
             writeln!(
                 s.fields,
-                "// TODO: no table of holds writes the start values of the API: call the generated\n\
+                "// TODO: no table of armed levels writes the start values of the API: call the generated\n\
                  // `write_start_values` once when the device starts, before a host can reach it"
             )?;
         }
         return Ok(());
     }
-    let table = if lifecycle.has_arming() {
-        "ARMS"
-    } else {
-        "HOLDS"
-    };
     if lifecycle.shows_arming() {
         writeln!(
             s.handlers,
@@ -483,7 +469,7 @@ fn lifecycle_accessors(lifecycle: &Lifecycle, s: &mut Scaffold<'_>) -> Result<()
          /// The end of a hold drops staged values and closes credit sinks. What a handler keeps itself, such as\n\
          /// items of a sink or a stream it started, is for the level's steps or the safe value's handler to stop.\n\
          fn lifecycle_gate(&self) -> &wire_weaver::lifecycle::Gate {{\n\
-         {table}.gate()\n\
+         ARMS.gate()\n\
          }}\n"
     )?;
     for (name, in_array) in lifecycle.accessors() {
@@ -1337,8 +1323,8 @@ mod tests {
         }
     }
 
-    /// A level with a declaration (SRV-118) brings the table of holds, the gate and a driver for its steps; an API
-    /// without one gets none of it.
+    /// A level with a declaration (SRV-122) brings the table of armed levels, the gate and a driver for its steps, also
+    /// without the trait `Arming`; an API without a declaration gets none of it.
     #[test]
     fn lifecycle_accessors() {
         let load = |api: &str, root: &str, holds: bool| {
@@ -1354,13 +1340,13 @@ mod tests {
         };
         let without = load("lifecycle_api", "Bench", false);
         assert!(without.contains("holds = false,"), "{without}");
-        for absent in ["HOLDS", "lifecycle_gate", "motor_steps"] {
+        for absent in ["ARMS", "lifecycle_gate", "motor_steps"] {
             assert!(!without.contains(absent), "{absent}: {without}");
         }
         let code = load("lifecycle_api", "Bench", true);
         for expected in [
-            "pub static HOLDS: ww_device::lifecycle::Holds<{ api_impl::PLACES }>",
-            "fn lifecycle_gate(&self) -> &wire_weaver::lifecycle::Gate {\nHOLDS.gate()",
+            "pub static ARMS: ww_device::arming::Arms<{ api_impl::PLACES }>",
+            "fn lifecycle_gate(&self) -> &wire_weaver::lifecycle::Gate {\nARMS.gate()",
             "is for the level's steps or the safe value's handler to stop.",
             "pub motor_steps: MotorSteps,",
             "fn motor_lifecycle(&mut self) -> &mut MotorSteps {\n&mut self.motor_steps",
@@ -1368,7 +1354,7 @@ mod tests {
         ] {
             assert!(code.contains(expected), "{expected}: {code}");
         }
-        // the supply has a hold and no steps
+        // the supply has a declaration and no steps
         assert!(!code.contains("supply_lifecycle"), "{code}");
         assert!(!code.contains("holds ="), "{code}");
         syn::parse_file(&code).unwrap();

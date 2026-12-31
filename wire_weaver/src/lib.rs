@@ -136,8 +136,8 @@ pub trait WireWeaverAsyncApiBackend {
     }
 
     /// The generated server, when its API declares a `#[lifecycle(..)]` or `#[safe(..)]` (SRV-118): `Some(&mut
-    /// self.server)`. `None`, the default: nothing can be held. Only a server with holds asks
-    /// (`ww_device::lifecycle`).
+    /// self.server)`. `None`, the default: nothing can be armed. Only a server with a table of armed levels asks
+    /// (`ww_device::arming`).
     fn levels(&mut self) -> Option<&mut dyn lifecycle::Levels> {
         None
     }
@@ -237,8 +237,8 @@ pub trait WireWeaverApiBackend {
     }
 
     /// The generated server, when its API declares a `#[lifecycle(..)]` or `#[safe(..)]` (SRV-118): `Some(&mut
-    /// self.server)`. `None`, the default: nothing can be held. Only a server with holds asks
-    /// (`ww_device::lifecycle`).
+    /// self.server)`. `None`, the default: nothing can be armed. Only a server with a table of armed levels asks
+    /// (`ww_device::arming`).
     fn levels(&mut self) -> Option<&mut dyn lifecycle::Levels> {
         None
     }

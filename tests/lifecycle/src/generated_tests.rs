@@ -4,8 +4,7 @@
 use crate::generated_server::{Machine, Rack, Shutter, api_impl, rack_impl, shutter_impl};
 use lifecycle_api::Percent;
 use wire_weaver::lifecycle::{
-    CheckError, Event, GoingDown, HoldRule, Instant, LevelKey, Levels, Place, ResetCause, Start,
-    Step,
+    Event, GoingDown, HoldRule, Instant, LevelKey, Levels, Place, ResetCause, Start, Step,
 };
 use wire_weaver::prelude::*;
 use wire_weaver::shrink_wrap::either_any_vec::EitherAnyVec;
@@ -501,29 +500,6 @@ fn a_buffer_too_small_for_a_safe_value_is_an_error() {
 }
 
 #[test]
-fn a_holders_own_value_is_checked_before_it_is_kept() {
-    let m = Machine::new();
-    let check = |path: &[u32], value: &[u8]| {
-        let path: Vec<UNib32> = path.iter().map(|id| UNib32(*id)).collect();
-        m.check(&path, value)
-    };
-    check(&[MOTOR, ENABLED], &bytes(&true)).unwrap();
-    // a staged property too: the holds' write goes past the commit
-    check(&[AXIS, 1, SPEED], &bytes(&percent(20))).unwrap();
-    check(&[AXIS, 1, BRAKE, 0], &bytes(&true)).unwrap();
-    // out of its bounds, cut off
-    for value in [&[101][..], &[]] {
-        let refused = check(&[LASER, POWER], value);
-        assert!(matches!(refused, Err(CheckError::Malformed(_))));
-    }
-    // a method, a level, and a level the holds have nothing to do with
-    for path in [&[AXIS, 0, JOG][..], &[AXIS, 0], &[AXIS, 0, LAMP, 0]] {
-        let refused = check(path, &bytes(&true));
-        assert!(matches!(refused, Err(CheckError::NotWritable)), "{path:?}");
-    }
-}
-
-#[test]
 fn a_step_runs_the_driver_of_its_level() {
     let mut m = Machine::new();
     m.ramp.speed = 10;
@@ -547,8 +523,6 @@ const DOOR: u32 = 1;
 const HEATER: u32 = 0;
 /// Of the door.
 const OPENED: u32 = 0;
-const BYPASS: u32 = 1;
-const SEALED: u32 = 2;
 
 /// Steps on a level say nothing of a hold, so the one its parent requires is required there too.
 #[test]
@@ -567,17 +541,6 @@ fn a_level_with_steps_keeps_its_parents_terms() {
     rack.lifecycle_gate().set_held(place(2), true);
     open(&mut rack).unwrap();
     assert!(rack.door_open);
-}
-
-/// The device writes a holder's value by itself, so it can't be one a person has to agree to.
-#[test]
-fn a_holders_own_value_lifts_no_protection() {
-    let rack = Rack::new(percent(0));
-    let check = |id| rack.check(&[BAY, DOOR, id].map(UNib32), &bytes(&true));
-    check(OPENED).unwrap();
-    for id in [BYPASS, SEALED] {
-        assert!(matches!(check(id), Err(CheckError::NotByItself)), "{id}");
-    }
 }
 
 /// The hold on the bay covers its slots with a place. The one without takes no write, so it needs no safe value.
@@ -606,13 +569,12 @@ fn a_hold_over_an_array_leaves_out_elements_without_a_place() {
     assert_eq!(rack.power, [percent(50), percent(50), percent(1)]);
 }
 
-/// Also that the server of such a level compiles without a warning.
+/// The server of such a level compiles without a warning.
 #[test]
-fn a_level_without_properties_takes_no_value() {
+fn a_level_without_properties_has_no_safe_value() {
     assert_eq!(shutter_impl::PLACES, 1);
-    let shutter = Shutter::default();
-    for path in [&[UNib32(0)][..], &[UNib32(0), UNib32(0)]] {
-        let checked = shutter.check(path, &[1]);
-        assert!(matches!(checked, Err(CheckError::NotWritable)), "{path:?}");
-    }
+    let mut shutter = Shutter::default();
+    let (mut path, mut value) = ([UNib32(0); 8], [0; 16]);
+    let safe = shutter.safe_value(place(0), Event::Lost, 0, &mut path, &mut value);
+    assert!(safe.unwrap().is_none());
 }

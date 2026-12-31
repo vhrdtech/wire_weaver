@@ -359,10 +359,12 @@ impl<const PLACES: usize> Arms<PLACES> {
         const {
             assert!(PLACES <= PLACES_MAX, "a gate has a bit for each place");
         }
-        assert!(
-            is_compatible(&of_api.version, &ww_arming::ARMING_FULL_GID.version),
-            "the API and ww_device have versions of ww_arming that don't fit together"
-        );
+        if let Some(version) = &of_api.version {
+            assert!(
+                is_compatible(version, &ww_arming::ARMING_FULL_GID.version),
+                "the API and ww_device have versions of ww_arming that don't fit together"
+            );
+        }
         Arms {
             gate: Gate::new(),
             of_api,

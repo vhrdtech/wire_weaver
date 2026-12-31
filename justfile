@@ -316,14 +316,14 @@ check-core:
     # check ww_device with features used on embedded targets
     @cargo check -p ww_device --features=defmt,embassy-time,timed
     @cargo check -p ww_device --features=defmt,embassy-time,timed,chorus
-    @cargo check -p ww_device --features=defmt,embassy-time,timed,chorus,urgent,waiting,lifecycle
+    @cargo check -p ww_device --features=defmt,embassy-time,timed,chorus,urgent,waiting,arming,send-limit
     @cargo check -p ww_device --features=defmt,embassy-time,arming
     @cargo check -p ww_device --features=defmt,mounts --target thumbv6m-none-eabi
     @cargo check -p ww_device --features=defmt,embassy-time,timed,waiting,arming,send-limit
     @cargo check -p ww_device --features=defmt,embassy-net,ws,udp
     # firmware's client: its routes, and a bus node that asks others, on a core without compare-and-swap (CLT-127, CLT-130)
     @cargo check -p ww_device -p ww_stream --features ww_device/client-streams,ww_device/embassy-time,ww_device/defmt,portable-atomic/critical-section --target thumbv6m-none-eabi
-    @cargo check -p ww_device --features client,chorus,lifecycle,embassy-time,defmt --target thumbv6m-none-eabi
+    @cargo check -p ww_device --features client,chorus,arming,embassy-time,defmt --target thumbv6m-none-eabi
     # a board that arms levels of others and has none of its own (SRV-122)
     @cargo check -p ww_device --features client,arming,embassy-time,defmt --target thumbv6m-none-eabi
     @cargo check -p ww_device --features redundant,defmt --target thumbv6m-none-eabi
@@ -685,8 +685,8 @@ answers-budget *args:
 staged-budget *args:
     cargo run -q --release -- --staged {{ args }}
 
-# Holds on trait levels (SRV-118) on Cortex-M0+ at `fw-z` and `fw-3`: flash and static memory of a level that can be held,
-# and of the feature `lifecycle` without a declaration
+# Levels armed through the trait `Arming` (SRV-122) at `fw-z` and `fw-3`: flash and static memory of a board on
+# Cortex-M0+, then the same on Cortex-M7 too with the instructions and stack of each step, under QEMU
 [working-directory('examples_mcu/fw_budget')]
 holds-budget *args:
     cargo run -q --release -- --holds {{ args }}

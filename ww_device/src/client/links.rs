@@ -360,9 +360,9 @@ impl<'p, K, const SLOTS: usize, R: RouteList<'p>> PeerLink<'p, K, SLOTS, R> {
             let Seen::Ready(turn) = slot.look() else {
                 return None;
             };
-            #[cfg(feature = "safe-levels")]
+            #[cfg(feature = "arming")]
             let goes = has_number || slot.jumps_queue();
-            #[cfg(not(feature = "safe-levels"))]
+            #[cfg(not(feature = "arming"))]
             let goes = has_number;
             goes.then_some((at, turn))
         });

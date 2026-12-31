@@ -75,7 +75,7 @@ impl<'p, C> Caller<'p, C> {
         }
     }
 
-    #[cfg(feature = "safe-levels")]
+    #[cfg(feature = "arming")]
     pub(super) fn clock(&self) -> &'p C {
         self.clock
     }
@@ -269,7 +269,7 @@ fn submit<'p>(
 }
 
 /// [submit] for a request of an arming, which `write` puts into the slot, at most as long as it is told.
-#[cfg(feature = "safe-levels")]
+#[cfg(feature = "arming")]
 fn submit_ahead<'p>(
     mut room: Room<'p>,
     deadline: u64,

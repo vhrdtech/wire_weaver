@@ -346,7 +346,7 @@ impl<'b, L: Line, C: Clock> Client<'b, L, C> {
 
     /// [Self::prepare] for a request of an arming, which `write` puts into the buffer: under the number and
     /// at most as long as it is told.
-    #[cfg(feature = "safe-levels")]
+    #[cfg(feature = "arming")]
     fn prepare_with(
         &mut self,
         write: impl FnOnce(&mut [u8], u32, u32) -> Result<usize, Failure>,
@@ -362,7 +362,7 @@ impl<'b, L: Line, C: Clock> Client<'b, L, C> {
     }
 
     /// Now, by the client's clock.
-    #[cfg(feature = "safe-levels")]
+    #[cfg(feature = "arming")]
     pub(super) fn time(&self) -> Instant {
         self.port.clock.now()
     }

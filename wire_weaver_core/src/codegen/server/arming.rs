@@ -157,24 +157,26 @@ pub(crate) struct Armed<'a> {
     pub(crate) cfg_attrs: &'a TokenStream,
 }
 
-/// `ARMING`, the getters of `state` and what tells its observers of a change. Nothing for an API without the trait.
+/// `ARMING`, the getters of `state` and what tells its observers of a change. An API without the trait has the first
+/// alone: its safe values are written when the device starts and goes down.
 pub(crate) fn items(
     api_bundle: &CodegenBundle,
     cx: &ApiServerCGContext<'_>,
     server: &syn::Path,
     levels: &[Armed<'_>],
 ) -> TokenStream {
-    let Some((crate_idx, state_ty)) = arming_trait(api_bundle, cx) else {
-        return quote! {};
-    };
-    if levels.iter().all(|level| level.mount.is_none()) {
-        return quote! {};
-    }
-    let version = &api_bundle
-        .crate_version(crate_idx)
-        .expect("a trait of the API is of one of its crates")
-        .version;
-    let (major, minor, patch) = (version.major.0, version.minor.0, version.patch.0);
+    let is_mounted = levels.iter().any(|level| level.mount.is_some());
+    let of_trait = arming_trait(api_bundle, cx).filter(|_| is_mounted);
+    let version = of_trait.as_ref().map(|(crate_idx, _)| {
+        let version = &api_bundle
+            .crate_version(*crate_idx)
+            .expect("a trait of the API is of one of its crates")
+            .version;
+        let (major, minor, patch) = (version.major.0, version.minor.0, version.patch.0);
+        quote! { Some(wire_weaver::ww_version::Version::new(#major, #minor, #patch)) }
+    });
+    let version = version.unwrap_or_else(|| quote! { None });
+    let state_ty = of_trait.map(|(_, state_ty)| state_ty);
     let table = levels.iter().map(|level| {
         let cfg_attrs = level.cfg_attrs;
         let item = level
@@ -286,7 +288,7 @@ pub(crate) fn items(
         pub static ARMING: wire_weaver::lifecycle::ArmTable = wire_weaver::lifecycle::ArmTable {
             levels: WW_LEVELS,
             items: &[#(#table),*],
-            version: wire_weaver::ww_version::Version::new(#major, #minor, #patch),
+            version: #version,
         };
 
         #accessor

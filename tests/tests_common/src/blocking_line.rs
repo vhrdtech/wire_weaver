@@ -17,7 +17,6 @@ use ww_client_server::{Event, EventKind};
 use ww_device::arming::{Arms, WithArms};
 use ww_device::blocking::{LimitWait, PacketSink, Server};
 use ww_device::client::blocking::{Clock, Duplex, Line, PacketSource};
-use ww_device::lifecycle::{HoldTable, WithHolds};
 use ww_device::timed::{NoTimed, TimedRequests};
 use ww_device::uart::{
     BlockingRead, BlockingUartSink, BlockingUartSource, BlockingWrite, blocking_line,
@@ -273,7 +272,7 @@ struct Held {
     event: Vec<u8>,
 }
 
-/// The device: the generated server `B` on the medium `M`, with holds when `Q` says so.
+/// The device: the generated server `B` on the medium `M`, with armed levels when `Q` says so.
 pub struct Device<M: Medium, B, Q = NoTimed> {
     now: Instant,
     server: Server<'static, M::Sink, (), Q>,
@@ -336,7 +335,7 @@ impl<M: Medium, B: WireWeaverApiBackend<Medium = ()>, Q: TimedRequests> Device<M
             }
         }
         self.links.extend(self.server.poll(now));
-        // the holds whose time is over; it does not flush what `poll` does
+        // the armings whose time is over; it does not flush what `poll` does
         self.links
             .extend(self.server.poll_timed(now, &mut self.backend));
     }
@@ -346,17 +345,6 @@ impl<M: Medium, B: WireWeaverApiBackend<Medium = ()>, Q: TimedRequests> Device<M
 fn tick(now: &Cell<Instant>) -> Instant {
     now.set(now.get() + IDLE);
     now.get()
-}
-
-impl<M: Medium, B: WireWeaverApiBackend<Medium = ()>> Device<M, B, WithHolds<NoTimed>> {
-    /// The device is about to restart or lose power: it ends every hold and writes the safe values. Time passes
-    /// while the levels' steps wait.
-    pub fn go_down(&mut self, why: GoingDown) {
-        let now = Cell::new(self.now);
-        self.server
-            .on_going_down(why, || tick(&now), &mut self.backend);
-        self.now = now.get();
-    }
 }
 
 impl<M: Medium, B: WireWeaverApiBackend<Medium = ()>, const PLACES: usize>
@@ -453,19 +441,6 @@ impl<M: Medium, B: WireWeaverApiBackend<Medium = ()>> Sim<M, B> {
     pub fn new(config: LinkConfig<'static>, backend: B) -> Self {
         let (to_device, to_host) = (Wire::default(), Wire::default());
         let server = server::<M>(config, to_host.clone());
-        Self::start(server, backend, to_device, to_host)
-    }
-}
-
-impl<M: Medium, B: WireWeaverApiBackend<Medium = ()>> Sim<M, B, WithHolds<NoTimed>> {
-    /// A device with power that serves `backend` and lets programs hold its levels with `holds`.
-    pub fn with_lifecycle(
-        config: LinkConfig<'static>,
-        backend: B,
-        holds: &'static dyn HoldTable,
-    ) -> Self {
-        let (to_device, to_host) = (Wire::default(), Wire::default());
-        let server = server::<M>(config, to_host.clone()).with_lifecycle(holds);
         Self::start(server, backend, to_device, to_host)
     }
 }

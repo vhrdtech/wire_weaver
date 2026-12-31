@@ -6,3 +6,5 @@ mod generated_server;
 mod generated_tests;
 #[cfg(test)]
 mod no_holds_tests;
+#[cfg(test)]
+mod table_tests;

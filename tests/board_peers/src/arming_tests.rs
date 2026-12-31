@@ -9,8 +9,7 @@ use board_sim::tasks::{Mailbox, SimClock, World};
 use embassy_futures::select::{Either, Either3, select, select3};
 use tests_common::blocking_line::{Medium, Packets, Sim};
 use wire_weaver::lifecycle::{
-    ArmTable, CheckError, Event, GoingDown, HoldRule, Level, LevelKey, Levels, Place, SafeValue,
-    Step,
+    ArmTable, Event, GoingDown, HoldRule, Level, LevelKey, Levels, Place, SafeValue, Step,
 };
 use wire_weaver::prelude::*;
 use wire_weaver::shrink_wrap::{Error as ShrinkWrapError, UNib32};
@@ -169,7 +168,7 @@ static LEVELS: [Level; 4] = [
 static TABLE: ArmTable = ArmTable {
     levels: &LEVELS,
     items: &[Some(0), Some(0), Some(1), Some(0)],
-    version: ww_arming::ARMING_FULL_GID.version,
+    version: Some(ww_arming::ARMING_FULL_GID.version),
 };
 
 /// The board that is armed: its server answers the calls of the trait, nothing else is asked of it.
@@ -195,10 +194,6 @@ impl Levels for Machine {
         _value: &'b mut [u8],
     ) -> Result<Option<SafeValue<'b>>, ShrinkWrapError> {
         Ok(None)
-    }
-
-    fn check(&self, _path: &[UNib32], _value: &[u8]) -> Result<(), CheckError> {
-        Err(CheckError::NotWritable)
     }
 }
 

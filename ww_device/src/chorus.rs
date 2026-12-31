@@ -159,7 +159,7 @@ pub trait BusRequests<K>: sealed::Sealed {
     fn clear(&mut self);
 
     /// Takes out one request that waits for its time and that `gone` names by its bytes, `None` once none is left
-    /// (SRV-118).
+    /// (SRV-122).
     #[inline(always)]
     fn forget_if(&mut self, _gone: &dyn Fn(&[u8]) -> bool) -> Option<Unanswered> {
         None

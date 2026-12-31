@@ -168,12 +168,6 @@ pub trait TestProcessEventsAsync {
         None
     }
 
-    /// The device's holds (SRV-118): with them, its link answers a program that takes one. `None`, the default: it
-    /// refuses them, as a device without does.
-    fn holds(&self) -> Option<&'static dyn ww_device::lifecycle::HoldTable> {
-        None
-    }
-
     /// The levels programs arm through the trait `Arming` (SRV-122), [ARM_PLACES] of them. `None`, the default: every
     /// arming is refused, as by a device without a table.
     fn arms(&self) -> Option<&'static Arms<ARM_PLACES>> {
@@ -583,10 +577,6 @@ trait Process {
         None
     }
 
-    fn holds(&self) -> Option<&'static dyn ww_device::lifecycle::HoldTable> {
-        None
-    }
-
     fn arms(&self) -> Option<&'static Arms<ARM_PLACES>> {
         None
     }
@@ -662,10 +652,6 @@ impl<S: TestProcessEventsAsync> Process for AsyncServer<S> {
 
     fn shared_clock(&self) -> Option<SharedClock> {
         self.0.shared_clock()
-    }
-
-    fn holds(&self) -> Option<&'static dyn ww_device::lifecycle::HoldTable> {
-        self.0.holds()
     }
 
     fn arms(&self) -> Option<&'static Arms<ARM_PLACES>> {
@@ -1119,22 +1105,12 @@ async fn serve<S: Process, Rx: ww_device::MessageRx<Key: ww_device::SessionKey>>
     if let Some(arms) = backend.server.arms() {
         return run(server.with_arming(arms), backend, from_test, links).await;
     }
-    match (backend.server.shared_clock(), backend.server.holds()) {
-        (None, Some(holds)) => {
-            run(server.with_lifecycle(holds), backend, from_test, links).await;
-        }
-        (Some(shared), Some(holds)) => {
-            let mut queue = AtQueue::<AT_SLOTS>::new();
-            let server = server.with_timed(&mut queue, || shared());
-            run(server.with_lifecycle(holds), backend, from_test, links).await;
-        }
-        (Some(shared), None) => {
-            let mut queue = AtQueue::<AT_SLOTS>::new();
-            let server = server.with_timed(&mut queue, || shared());
-            run(server, backend, from_test, links).await;
-        }
-        (None, None) => run(server, backend, from_test, links).await,
-    }
+    let Some(shared) = backend.server.shared_clock() else {
+        return run(server, backend, from_test, links).await;
+    };
+    let mut queue = AtQueue::<AT_SLOTS>::new();
+    let server = server.with_timed(&mut queue, || shared());
+    run(server, backend, from_test, links).await;
 }
 
 /// Links that went up and down.

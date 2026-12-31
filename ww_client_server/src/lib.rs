@@ -194,8 +194,8 @@ macro_rules! __ww_require_lifecycle {
 macro_rules! __ww_require_lifecycle {
     () => {
         compile_error!(
-            "this API has `#[lifecycle(..)]` or `#[safe(..)]`, which needs the `lifecycle` feature of ww_client_server \
-             and ww_device: add `features = [\"lifecycle\"]` to the firmware's ww_device dependency (it turns on the \
+            "this API has `#[lifecycle(..)]` or `#[safe(..)]`, which needs the `hold-terms` feature of ww_client_server: \
+             add `features = [\"arming\"]` to the firmware's ww_device dependency (it turns on the \
              other; hosts have it through `std`)"
         );
     };

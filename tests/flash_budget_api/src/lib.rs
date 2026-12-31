@@ -22,11 +22,10 @@
 //!   `keyed!`, its `index_of` and `key[]` dispatch (the `keys` stream's send helper is linked only where used).
 //! - [Observed4] / [Batched4]: [Base] and 4 observed properties, plain or `+batched`. [Batched4] is built twice, with
 //!   samples and with `observe_samples = false` (SRV-56), what that switch saves and what the `Batched` slots cost.
-//! - [Outputs1] / [Outputs5] and [Held1] / [Held5] (SRV-118): levels with one output, without a declaration and with a
-//!   hold and a safe value: what holds cost once, what each level adds, and that no declaration costs nothing.
 //! - [Capable] (SRV-121): [Base] and a call that answers a list of structs with quantities, encoded on every call and from
 //!   bytes made at build time.
-//! - [Board3] / [HeldBoard3] (SRV-118): three such levels in an API that also observes and streams, for two servers.
+//! - [Board3] / [HeldBoard3] (SRV-122): three levels with one output in an API that also observes and streams, for two
+//!   servers, without a declaration and with one and a safe value.
 //! - [ArmedBoard3] (SRV-122): [HeldBoard3] with the trait `ww_arming::Arming` in each level.
 //!
 //! Every resource of the first four kinds uses the same types, so their serdes is paid once, in [BaseOnly]: the
@@ -838,7 +837,7 @@ pub trait RefuseTyped {
 }
 // --8<-- [end:detail_roots]
 
-/// One output that declares nothing, what [Held1] is compared with (SRV-118).
+/// One output that declares nothing, what [ArmedOutput] is compared with (SRV-122).
 #[ww_trait]
 #[effect(actuate)]
 pub trait Output {
@@ -846,7 +845,7 @@ pub trait Output {
     property!(rw on: bool);
 }
 
-/// [Output] with a hold and a safe value.
+/// [Output] with a declaration and a safe value.
 #[ww_trait]
 #[lifecycle(hold = required, time = "500 ms")]
 #[effect(actuate)]
@@ -856,39 +855,7 @@ pub trait HeldOutput {
     property!(rw on: bool);
 }
 
-/// One level without a declaration.
-#[ww_api_root]
-pub trait Outputs1 {
-    ww_impl!(o0: Output);
-}
-
-/// Five levels without a declaration.
-#[ww_api_root]
-pub trait Outputs5 {
-    ww_impl!(o0: Output);
-    ww_impl!(o1: Output);
-    ww_impl!(o2: Output);
-    ww_impl!(o3: Output);
-    ww_impl!(o4: Output);
-}
-
-/// One level that can be held.
-#[ww_api_root]
-pub trait Held1 {
-    ww_impl!(o0: HeldOutput);
-}
-
-/// Five levels that can be held.
-#[ww_api_root]
-pub trait Held5 {
-    ww_impl!(o0: HeldOutput);
-    ww_impl!(o1: HeldOutput);
-    ww_impl!(o2: HeldOutput);
-    ww_impl!(o3: HeldOutput);
-    ww_impl!(o4: HeldOutput);
-}
-
-/// Three levels without a declaration, an observed property and a stream: the device [HeldBoard3] is compared with.
+/// Three levels without a declaration, an observed property and a stream: the device [ArmedBoard3] is compared with.
 #[ww_api_root]
 pub trait Board3 {
     ww_impl!(o0: Output);
@@ -898,7 +865,7 @@ pub trait Board3 {
     stream!(readings: Reading);
 }
 
-/// [Board3] whose levels can be held.
+/// [Board3] whose levels are declared, for a server without arming.
 #[ww_api_root]
 pub trait HeldBoard3 {
     ww_impl!(o0: HeldOutput);

@@ -119,10 +119,6 @@ round_trips! {
     flash_budget_capable: "tests/flash_budget_api", "Capable";
     flash_budget_refuse_text: "tests/flash_budget_api", "RefuseText";
     flash_budget_refuse_typed: "tests/flash_budget_api", "RefuseTyped";
-    flash_budget_outputs1: "tests/flash_budget_api", "Outputs1";
-    flash_budget_outputs5: "tests/flash_budget_api", "Outputs5";
-    flash_budget_held1: "tests/flash_budget_api", "Held1";
-    flash_budget_held5: "tests/flash_budget_api", "Held5";
     flash_budget_board3: "tests/flash_budget_api", "Board3";
     flash_budget_held_board3: "tests/flash_budget_api", "HeldBoard3";
     flash_budget_armed_board3: "tests/flash_budget_api", "ArmedBoard3";
@@ -134,6 +130,7 @@ round_trips! {
     hub_clocked_test: "tests/hub_api", "ClockedTest";
     hub_pytest_device: "tests/hub_pytest_device_api", "PytestDevice";
     hub_reconnect: "tests/hub_reconnect_api", "HubReconnect";
+    older_hub: "tests/hub_reconnect_api", "OlderHub";
     introspect_compressed: "tests/introspect_compressed_api", "IntrospectCompressed";
     io_timebase: "tests/io_timebase_api", "IoTimebaseTest";
     keep_trying: "tests/keep_trying_api", "Counter";

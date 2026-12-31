@@ -19,6 +19,7 @@ lifecycle_api = { workspace = true, features = ["std"] }
 tokio = { workspace = true, features = ["macros", "rt"] }
 wire_weaver.workspace = true
 ww_client_server = { workspace = true, features = ["hold-terms", "timed"] }
+ww_device = { workspace = true, features = ["arming"] }
 ww_si.workspace = true
 ww_stream = { workspace = true, features = ["std"] }
 

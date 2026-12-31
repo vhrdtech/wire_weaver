@@ -78,5 +78,5 @@ opt-level = 3
 unsafe_code = "allow"
 # features of mcu_qemu that the boards' sources ask for
 unexpected_cfgs = { level = "warn", check-cfg = [
-    'cfg(feature, values("arming-send-limit", "holds-choices", "holds-declared", "holds-false", "holds-no-report", "holds-no-values", "holds-shown"))',
+    'cfg(feature, values("arming-send-limit", "holds-false"))',
 ] }

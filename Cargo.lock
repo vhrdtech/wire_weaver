@@ -3216,6 +3216,7 @@ dependencies = [
  "tokio",
  "wire_weaver",
  "ww_client_server",
+ "ww_device",
  "ww_si",
  "ww_stream",
 ]

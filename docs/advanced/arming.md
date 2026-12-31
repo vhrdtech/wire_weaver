@@ -251,7 +251,9 @@ refuses an API where that cannot work:
 - A level with a declaration is inside another one. Both would write the same outputs, with two deadlines.
 - The trait is mounted twice in one level, or as an array.
 
-A level without the trait generates nothing and costs 0 bytes.
+A level without the trait gets no calls, and nobody can arm it. Its safe values still work: the firmware uses the same
+table, which writes them when the device starts and before it restarts. An API without any declaration generates nothing
+and costs 0 bytes.
 
 ### Showing who has a level
 
@@ -338,8 +340,7 @@ A blocking server cannot give up a write by itself, so its `with_send_limit` com
 
 - `limit_wait` tells the driver the moment when a write that still waits has to fail. That moment counts for all packets
   together, until the server gives a new one.
-- `now` returns the time on the driver's clock. The server asks for it before and after a write, to count what the write
-  took.
+- `now` returns the time on the driver's clock. The server asks for it before a write, and adds the limit to it.
 
 A driver that never waits leaves `limit_wait` empty and returns `None` from `now`.
 

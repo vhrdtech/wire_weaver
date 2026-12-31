@@ -37,7 +37,7 @@ impl Lifecycle for Ramp {
 // --8<-- [end:steps]
 
 pub struct Machine {
-    gate: Gate,
+    gate: &'static Gate,
     pub ramp: Ramp,
     staged: api_impl::StagedState,
     /// Of the presence of the laser's head, which is observable as every slot's.
@@ -56,8 +56,14 @@ fn axis(index_chain: [ResourceIndex; 1]) -> u32 {
 impl Machine {
     /// A machine at rest, with a gate of its own.
     pub fn new() -> Self {
+        // a test's process is short
+        Self::with_gate(Box::leak(Box::new(Gate::new())))
+    }
+
+    /// A machine at rest whose levels `gate` closes.
+    pub fn with_gate(gate: &'static Gate) -> Self {
         Machine {
-            gate: Gate::new(),
+            gate,
             ramp: Ramp::default(),
             staged: api_impl::StagedState::new(),
             observe: api_impl::ObserveState::new(Default::default()),
@@ -78,7 +84,7 @@ impl Machine {
 
     // --8<-- [start:accessor]
     pub fn lifecycle_gate(&self) -> &Gate {
-        &self.gate
+        self.gate
     }
 
     fn motor_lifecycle(&mut self) -> &mut impl Lifecycle {

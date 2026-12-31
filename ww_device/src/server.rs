@@ -7,14 +7,10 @@ use core::mem::MaybeUninit;
 use core::ops::Range;
 use core::ptr::addr_of_mut;
 
-#[cfg(feature = "lifecycle")]
-use core::future::poll_fn;
 use embassy_futures::select::{Either, Either4, select, select4};
 
-#[cfg(feature = "safe-levels")]
+#[cfg(feature = "arming")]
 use crate::link::earliest;
-#[cfg(feature = "lifecycle")]
-use core::task::Poll;
 use wire_weaver::{
     CallContext, ConnectionId, EventBuffer, EventWriter, MessageSink, Peer, Priority,
     SerializedEvent, WireWeaverAsyncApiBackend,
@@ -68,90 +64,16 @@ async fn wait_until<C: Clock>(clock: &C, at: Instant) {
 /// turn costs some 0.2 ms on a Cortex-M0+ at 64 MHz: 2 % of this.
 const LOOPBACK_TURN: core::time::Duration = core::time::Duration::from_millis(10);
 
-/// Messages looked at for a sign of life after a write was given up (SRV-118).
-#[cfg(feature = "safe-levels")]
+/// Messages looked at for a sign of life after a write was given up (SRV-122).
+#[cfg(feature = "arming")]
 const SIGNS_MAX: u8 = 64;
 
-/// The medium didn't take a write: it failed, took too long, or a hold needed the server first.
-#[cfg(any(feature = "lifecycle", feature = "send-limit"))]
+/// The medium didn't take a write: it failed or took too long.
+#[cfg(feature = "send-limit")]
 struct NotWritten;
 
-/// A `write` to the medium. It fails when a hold needs the server before the medium took it (SRV-118): a host that no
-/// longer reads can't hold up the safe state. There is one of these for each kind of write, so all it decides is in
-/// [over_time].
-#[cfg(feature = "lifecycle")]
-async fn before_holds<K: Copy + PartialEq, C: Clock, E, const N: usize>(
-    link: &LinkTable<'_, K, N>,
-    clock: &C,
-    write: impl Future<Output = Result<(), E>>,
-) -> Result<(), NotWritten> {
-    let limit = link.holds().map(|(holds, link)| WriteLimit {
-        holds,
-        link,
-        start: clock.now(),
-    });
-    let mut write = core::pin::pin!(write);
-    let mut over = core::pin::pin!(PollOutOfLine(over_time(limit, clock)));
-    let is_written = poll_fn(|cx| match write.as_mut().poll(cx) {
-        Poll::Ready(written) => Poll::Ready(written.is_ok()),
-        Poll::Pending => over.as_mut().poll(cx).map(|()| false),
-    })
-    .await;
-    if let Some(limit) = limit {
-        limit.holds.sent(limit.link, limit.start, clock.now());
-    }
-    if is_written { Ok(()) } else { Err(NotWritten) }
-}
-
-/// The holds that limit a write, and when it began.
-#[cfg(feature = "lifecycle")]
-#[derive(Clone, Copy)]
-struct WriteLimit {
-    holds: &'static dyn crate::lifecycle::HoldTable,
-    link: u32,
-    start: Instant,
-}
-
-/// Ends when a write has to be given up. One for all kinds of writes and all servers with the same clock.
-#[cfg(feature = "lifecycle")]
-async fn over_time<C: Clock>(limit: Option<WriteLimit>, clock: &C) {
-    let Some(WriteLimit { holds, link, start }) = limit else {
-        return pending().await;
-    };
-    loop {
-        let seen = holds.changes();
-        // asked again after a change: another server can have got a sign of life since
-        let end = holds.write_end(link, start).at;
-        if end.is_some_and(|end| end <= clock.now()) {
-            return;
-        }
-        let timer = async {
-            match end {
-                Some(end) => clock.wait_until(end).await,
-                None => pending().await,
-            }
-        };
-        let changed = poll_fn(|cx| holds.poll_changed(link, seen, cx));
-        select(timer, changed).await;
-    }
-}
-
-/// A `write` to the medium, which no hold ends.
-#[cfg(not(feature = "lifecycle"))]
-#[inline(always)]
-fn before_holds<K, C, W: Future, const N: usize>(
-    _link: &LinkTable<'_, K, N>,
-    _clock: &C,
-    write: W,
-) -> W {
-    write
-}
-
-#[cfg(not(feature = "send-limit"))]
-use before_holds as in_time;
-
-/// A `write` to the medium. It fails when it takes longer than the limit of the server (SRV-122), or when a hold needs
-/// the server first.
+/// A `write` to the medium. It fails when it takes longer than the limit of the server (SRV-122): a host that no
+/// longer reads can't hold up the safe values of an armed level.
 #[cfg(feature = "send-limit")]
 #[inline(always)]
 fn in_time<K: Copy + PartialEq, C: Clock, E, const N: usize>(
@@ -160,7 +82,7 @@ fn in_time<K: Copy + PartialEq, C: Clock, E, const N: usize>(
     write: impl Future<Output = Result<(), E>>,
 ) -> impl Future<Output = Result<(), NotWritten>> {
     let limit = link.send_limit();
-    let write = async move {
+    async move {
         let over = async {
             match limit {
                 Some(limit) => clock.wait_until(clock.now() + limit).await,
@@ -171,8 +93,18 @@ fn in_time<K: Copy + PartialEq, C: Clock, E, const N: usize>(
             Either::First(Ok(())) => Ok(()),
             Either::First(Err(_)) | Either::Second(()) => Err(NotWritten),
         }
-    };
-    before_holds(link, clock, write)
+    }
+}
+
+/// A `write` to the medium, for as long as it takes.
+#[cfg(not(feature = "send-limit"))]
+#[inline(always)]
+fn in_time<K, C, W: Future, const N: usize>(
+    _link: &LinkTable<'_, K, N>,
+    _clock: &C,
+    write: W,
+) -> W {
+    write
 }
 
 /// What [Server::wait] observed, to be passed to [Server::handle].
@@ -208,8 +140,8 @@ enum ReadyKind {
     /// An event waits that goes out ahead (TR-35)
     Urgent,
     Due,
-    /// The action of the whole device goes on (SRV-118)
-    #[cfg_attr(not(feature = "safe-levels"), expect(dead_code, reason = "made by it"))]
+    /// The action of the whole device goes on (SRV-122)
+    #[cfg_attr(not(feature = "arming"), expect(dead_code, reason = "made by it"))]
     Device,
 }
 
@@ -241,8 +173,8 @@ enum ReadyKind {
 ///
 /// A device with several media (e.g., USB and CAN) runs one server per medium, each tagged with
 /// [with_medium](Self::with_medium), and selects on all of their `wait()`s, passing the same backend to `handle()`.
-/// While a handler waits there, no server of the task goes on. Where levels can be held, [the safe state waits for it
-/// too](Self::with_lifecycle).
+/// While a handler waits there, no server of the task goes on. Where levels can be armed, [their safe values wait for it
+/// too](crate::arming).
 ///
 /// On a medium several hosts share (a bus, UDP), one server serves up to `N` of them at once, see
 /// [with_sessions](Self::with_sessions) and [LinkTable]: a request's reply goes only to the session it came on (and
@@ -862,50 +794,6 @@ impl<
         }
     }
 
-    /// Lets programs hold levels of the API (SRV-118) with `holds`, a `static` of the firmware that every server of
-    /// the device gets. Comes after [with_timed](Server::with_timed) and `with_waiting`. The backend's
-    /// `levels()` has to hand out the generated server; without it every hold is refused.
-    ///
-    /// The host of a session that has a hold is never put out for another one: with every session held, a new host
-    /// isn't served. The safe state needs only the loop of [wait](Server::wait) and [handle](Server::handle), no
-    /// session and no medium.
-    ///
-    /// Every server with `holds` runs at one priority on one core: while a safe value is written the
-    /// [gate](crate::lifecycle::Holds::gate) is open for this write, and a server that preempts it there passes too.
-    ///
-    /// A handler that waits holds up the safe state. Another server ends the hold instead, but only one in a task of
-    /// its own, with a backend of its own. Servers in one task, or that share a backend behind a lock, wait with it:
-    /// see "When a server is stuck" of [lifecycle](crate::lifecycle), also for the code.
-    ///
-    /// Call [on_device_start](Server::on_device_start) before the loop.
-    ///
-    /// # Panics
-    ///
-    /// When more async servers have `holds` than its `SERVERS`, 4 unless [Holds](crate::lifecycle::Holds) says
-    /// otherwise: one too many would never be woken for a hold.
-    #[cfg(feature = "lifecycle")]
-    pub fn with_lifecycle(
-        self,
-        holds: &'static dyn crate::lifecycle::HoldTable,
-    ) -> Server<'a, Tx, Rx, C, M, N, crate::lifecycle::WithHolds<Q>, H> {
-        let timed = crate::lifecycle::WithHolds::new(holds, self.timed);
-        holds.wake_task_of(timed.link());
-        let mut link = self.link;
-        link.use_holds(holds, timed.link());
-        Server {
-            link,
-            out: self.out,
-            rx: self.rx,
-            clock: self.clock,
-            scratch: self.scratch,
-            event_scratch: self.event_scratch,
-            medium: self.medium,
-            timed,
-            bus: self.bus,
-            peers: self.peers,
-        }
-    }
-
     /// Lets programs arm levels of the API through `ww_arming::Arming` (SRV-122), with `arms`, a `static` of the
     /// firmware that every server of the device gets. Comes after [with_timed](Server::with_timed) and `with_waiting`.
     /// The backend's `levels()` has to hand out the generated server; without it every arming is refused.
@@ -1094,19 +982,17 @@ impl<
             return Ready(ReadyKind::Timeout);
         }
         let clock = &self.clock;
-        // read before the time of the next one: a change in between is not missed
-        let seen = self.timed.changes();
         if !self.link.is_transport_up() {
             // a write outside of `handle` can have found out
             if P::CALLS {
                 self.peers.transport_down(clock.now());
             }
-            // a hold ends without the medium too (SRV-118)
-            #[cfg(feature = "safe-levels")]
+            // an arming ends without the medium too (SRV-122)
+            #[cfg(feature = "arming")]
             let holds = if Q::HOLDS { self.timed.wake() } else { None };
-            #[cfg(feature = "safe-levels")]
+            #[cfg(feature = "arming")]
             let first = earliest(at, holds);
-            #[cfg(not(feature = "safe-levels"))]
+            #[cfg(not(feature = "arming"))]
             let first = at;
             let due = async {
                 match first {
@@ -1114,16 +1000,11 @@ impl<
                     None => pending().await,
                 }
             };
-            let due = self.timed.or_changed(seen, due);
             return match select(self.rx.wait_connected(), due).await {
                 Either::First(()) => Ready(ReadyKind::TransportUp),
-                // one of the holds, or a change of them before `at` came
-                #[cfg(feature = "safe-levels")]
+                #[cfg(feature = "arming")]
                 Either::Second(())
-                    if Q::HOLDS
-                        && at.is_none_or(|at| {
-                            holds.is_some_and(|holds| holds <= at) || clock.now() < at
-                        }) =>
+                    if holds.is_some_and(|holds| at.is_none_or(|at| holds <= at)) =>
                 {
                     Ready(ReadyKind::Timed)
                 }
@@ -1171,7 +1052,6 @@ impl<
         };
         // a call that a task made is sent in the same round
         let turn = self.bus.or_changed(self.peers.or_changed(turn));
-        let turn = self.timed.or_changed(seen, turn);
         let urgent = self.out.tx.wait_urgent();
         match select4(self.rx.wait_message(), timer, turn, urgent).await {
             Either4::First(Ok(())) => Ready(ReadyKind::Message),
@@ -1218,7 +1098,7 @@ impl<
         backend: &mut B,
     ) -> Option<SessionEvent> {
         let now = self.clock.now();
-        #[cfg(feature = "safe-levels")]
+        #[cfg(feature = "arming")]
         let was_up = self.link.is_transport_up();
         let mut request = None;
         // the bus's reply to send next, in `event_scratch`: one place sends them all, for its code is inlined
@@ -1265,7 +1145,7 @@ impl<
                     // so that messages which don't wait can't hold back those that do
                     turn = kind != ww_link::Kind::Data0 as u8;
                     let addressed = self.rx.addressed();
-                    #[cfg(feature = "safe-levels")]
+                    #[cfg(feature = "arming")]
                     if Q::HOLDS && kind == ww_link::Kind::Hello as u8 {
                         for slot in 0..N {
                             let holds = self.timed.holds_on(self.link.connection(slot));
@@ -1309,13 +1189,13 @@ impl<
         }
         // the request that arrived, those of the bus, then the ones whose shared time came (API-66): through one
         // call of `process_request`, which this future then holds once
-        #[cfg(feature = "safe-levels")]
+        #[cfg(feature = "arming")]
         let mut up = (was_up || self.link.is_transport_up())
             && !matches!(ready.0, ReadyKind::TransportDown | ReadyKind::Device);
         loop {
-            #[cfg(feature = "safe-levels")]
+            #[cfg(feature = "arming")]
             if Q::HOLDS && up && !self.link.is_transport_up() {
-                // a write was given up, maybe for a hold whose sign of life is here already: look before it ends
+                // a write was given up, maybe of an armed level whose sign of life is here already: look before it ends
                 up = false;
                 (request, bus_reply) = (None, None);
                 if core::mem::take(&mut received) {
@@ -1348,7 +1228,7 @@ impl<
                     .timed
                     .next_dropped(&mut |gone| self.bus.forget_if(gone), self.scratch)
             {
-                // it waited for a level whose hold ended: before anything else is kept or runs
+                // it waited for a level whose arming ended: before anything else is kept or runs
                 match self.link.slot_of(dropped.connection) {
                     Some(slot) => Step::Answer(slot, dropped.priority, answer),
                     None => {
@@ -1528,7 +1408,7 @@ impl<
     }
 
     /// Takes the signs of life that the receive side still has, after the link went down.
-    #[cfg(feature = "safe-levels")]
+    #[cfg(feature = "arming")]
     fn take_signs<B: WireWeaverAsyncApiBackend>(&mut self, backend: &mut B) {
         for _ in 0..SIGNS_MAX {
             let mut cx = core::task::Context::from_waker(core::task::Waker::noop());
@@ -1821,8 +1701,7 @@ impl<Tx: MessageTx<Key = K>, C: Clock, K: Copy + PartialEq, const N: usize, L>
                 continue;
             }
             let now = self.clock.now();
-            let checked = self.link.check_send(slot, message.len());
-            if let Err(e) = checked.and_then(|()| self.link.check_time(now)) {
+            if let Err(e) = self.link.check_send(slot, message.len()) {
                 // sent to one at least, or why not
                 if result.is_err() {
                     result = Err(e);
@@ -1979,10 +1858,6 @@ async fn send_reply<Tx: MessageTx<Key = K>, C: Clock, K: Copy + PartialEq, const
     clock: &C,
     reply: BusReply<'_, K>,
 ) {
-    #[cfg(feature = "lifecycle")]
-    if link.check_time(clock.now()).is_err() {
-        return;
-    }
     let mut written = Ok(());
     if let Some((slot, _)) = out.to {
         written = in_time(link, clock, out.tx.flush()).await;
@@ -2009,50 +1884,6 @@ async fn send_reply<Tx: MessageTx<Key = K>, C: Clock, K: Copy + PartialEq, const
     if written.is_err() {
         warn!("write failed, transport down");
         link.on_transport_down();
-    }
-}
-
-/// What happens to the whole device (SRV-118).
-#[cfg(feature = "lifecycle")]
-impl<
-    'a,
-    Tx: MessageTx<Key = Rx::Key>,
-    Rx: MessageRx<Key: SessionKey>,
-    C: Clock,
-    M: Copy,
-    const N: usize,
-    Q: TimedRequests,
-    H: BusRequests<Rx::Key> + BusMedium<Rx::Key, Tx, Rx>,
-    P: PeerCalls<Tx::Key, Tx::PeerState>,
-> Server<'a, Tx, Rx, C, M, N, crate::lifecycle::WithHolds<Q>, H, P>
-{
-    /// The device started: writes the `start` values of every level, a parent's before its children's, and returns
-    /// when they are written. Call it on one of the device's servers, before the loop and before any medium is up.
-    ///
-    /// Until then the levels are open. After [on_going_down](Self::on_going_down) without a restart (an update that
-    /// failed) it opens them again.
-    pub async fn on_device_start<B: WireWeaverAsyncApiBackend<Medium = M>>(
-        &mut self,
-        start: wire_weaver::lifecycle::Start,
-        backend: &mut B,
-    ) {
-        let event = wire_weaver::lifecycle::Event::Start(start);
-        self.device_action(event, backend).await;
-    }
-
-    /// The device is about to restart or lose power: ends every hold, brings every level to its safe state, and
-    /// returns when that is done, at the latest at the limits of their steps. Call it on one of the device's servers,
-    /// before [disconnect](Self::disconnect) and the reset.
-    ///
-    /// Nothing is received meanwhile, and the levels stay closed until
-    /// [on_device_start](Self::on_device_start).
-    pub async fn on_going_down<B: WireWeaverAsyncApiBackend<Medium = M>>(
-        &mut self,
-        why: wire_weaver::lifecycle::GoingDown,
-        backend: &mut B,
-    ) {
-        let event = wire_weaver::lifecycle::Event::GoingDown(why);
-        self.device_action(event, backend).await;
     }
 }
 
@@ -2101,7 +1932,7 @@ impl<
     }
 }
 
-#[cfg(feature = "safe-levels")]
+#[cfg(feature = "arming")]
 impl<
     'a,
     Tx: MessageTx<Key = Rx::Key>,
@@ -2174,8 +2005,8 @@ impl<F: Future> Future for PollOutOfLine<F> {
     }
 }
 
-/// A request that is served, a write of the holds themselves with `gate`: closed levels take it (SRV-118). The gate is
-/// told at each poll and never in between, for other tasks run then.
+/// A request that is served, a write of the armed levels themselves with `gate`: closed levels take it (SRV-122). The
+/// gate is /// told at each poll and never in between, for other tasks run then.
 struct Own<Q, F> {
     gate: OwnGate,
     served: F,

@@ -28,7 +28,7 @@ use wire_weaver::observe::Observation;
 use wire_weaver::prelude::UNib32;
 use wire_weaver::shrink_wrap::BufReader;
 use wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned;
-use wire_weaver::slot::{BuiltFor, MountBackend, MountChanged};
+use wire_weaver::slot::{BuiltFor, MountBackend, MountChanged, TaggedApi};
 use wire_weaver::ww_api::mount::{ApiTag, LoadCount, MountPresenceOwned};
 use ww_client_server::{ErrorKindOwned, PathKind, PathKindOwned, ResourceIndex};
 use ww_self::{ApiBundleOwned, ApiItemKindOwned, Delivery, TypeOwned};
@@ -102,13 +102,20 @@ async fn request_for(
     op: PathOp,
 ) -> Result<PathAnswer, call::Error> {
     let cmd = &cmd.fixed();
-    built_for.check(cmd.api_tag(), load)?;
+    // who asks which API is there names none
+    let asks_which = path.is_empty() && matches!(op, PathOp::Introspect);
+    if !(asks_which && built_for == BuiltFor::Unsaid) {
+        built_for.check(cmd.api_tag(), load)?;
+    }
     let api = built_for.tag();
     let answer = request(cmd, cx, path, op)
         .await
         .map_err(|e| changed(e, api))?;
     Ok(match answer {
         PathAnswer::Bytes(bytes) => PathAnswer::Bytes(bytes),
+        PathAnswer::Api(found) if asks_which => PathAnswer::Api(TaggedApi { load, ..found }),
+        // of a slot further in, with that one's load
+        PathAnswer::Api(found) => PathAnswer::Api(found),
         PathAnswer::Stream { opened, items } => PathAnswer::Stream {
             opened,
             items: ends_changed(items, api),
@@ -345,6 +352,7 @@ async fn request(
         PathOp::Observe(properties) => {
             PathAnswer::Observed(observe_path::observe(cmd, cx, path, properties).await?)
         }
+        PathOp::Introspect => PathAnswer::Api(introspected(cmd, cx, path).await?),
         PathOp::InMount { api, op } => in_slot(cmd, cx, path, api, *op).await?,
     })
 }
@@ -356,6 +364,42 @@ pub(crate) fn absolute(path: &[u32]) -> PathKindOwned {
             .map(|&id| ResourceIndex::new(UNib32(id)))
             .collect(),
     }
+}
+
+/// The API that `cmd` knows for the empty path, else the one in the mount slot whose `api` is at `path`.
+async fn introspected(
+    cmd: &Commander,
+    cx: &CallContext,
+    path: &[u32],
+) -> Result<TaggedApi, call::Error> {
+    let model = cmd
+        .api()
+        .ok_or_else(|| call::Error::unavailable("the API there isn't known"))?;
+    if path.is_empty() {
+        return Ok(TaggedApi {
+            model,
+            tag: cmd.api_tag(),
+            load: None,
+        });
+    }
+    let Some(below) = first_slot(&model, path) else {
+        return Err(call::Error::unimplemented(format!(
+            "no mount slot has its `api` at the path {path:?}"
+        )));
+    };
+    let view = InnerViews::view(cmd, &path[..below - 1]).await?;
+    let op = PathOp::Introspect;
+    view.request_for(cx, BuiltFor::Unsaid, &path[below..], op)
+        .await?
+        .into_api()
+}
+
+/// The length of the path to the `api` of the first mount slot of `api` that `path` goes into, the root of the mounted
+/// API included.
+fn first_slot(api: &ApiBundleOwned, path: &[u32]) -> Option<usize> {
+    let below = [path, &[0]].concat();
+    let slot = *walk(api, &below, |_| None).slots.first()?;
+    Some(slot.at)
 }
 
 /// `op` in the first mount slot that `path` goes into, built for the API `built_for` there. A view of the
@@ -374,7 +418,7 @@ async fn in_slot(
         ));
     };
     // the length of the path to the slot's `api`, whose id is the last
-    let Some(below) = walk(&api, path, None).mount_at else {
+    let Some(below) = first_slot(&api, path) else {
         return Err(call::Error::unimplemented(format!(
             "the path {path:?} goes into no mount slot, and the request names the API of one"
         )));
@@ -384,7 +428,7 @@ async fn in_slot(
     let built_for = BuiltFor::Api(built_for);
     let answer = view.request_for(cx, built_for, &path[below..], op).await?;
     Ok(match answer {
-        PathAnswer::Bytes(bytes) => PathAnswer::Bytes(bytes),
+        answer @ (PathAnswer::Bytes(_) | PathAnswer::Api(_)) => answer,
         PathAnswer::Stream { opened, items } => PathAnswer::Stream {
             opened,
             items: keeping(items, view),

@@ -24,20 +24,21 @@ use ww_device::{Clock, Instant};
 use ww_link::DeviceInfoOwned;
 use ww_self::ApiBundleOwned;
 
-use super::MountedTraits;
 use super::connect::Connect;
+use super::inner::{InnerApis, Learner};
 use super::link::{BackendLink, LinkDown, LinkEvent, LinkParams, ServedApi, random_nonzero};
+use super::routes::{InnerPath, Placed, Routes};
 use crate::fanout::{Fanout, Subscription};
 use crate::sync::locked;
 
 /// The longest message a control link takes: introspection comes in small chunks.
 const CONTROL_MESSAGE_LEN_MAX: usize = 64 * 1024;
 /// The longest introspection data learned from a backend; a longer one is not learned.
-const INTROSPECTION_LEN_MAX: usize = 4 * 1024 * 1024;
+pub(super) const INTROSPECTION_LEN_MAX: usize = 4 * 1024 * 1024;
 /// Events a front connection may fall behind on before it is told it lagged.
 const EVENTS_QUEUED_MAX: usize = 64;
-/// The seq of a control link's introspection request: the only request it sends.
-const INTROSPECT_SEQ: u32 = 1;
+/// The seq of a control link's introspection request, its first one. Those of the [Learner] come after it.
+pub(super) const INTROSPECT_SEQ: u32 = 1;
 
 /// How a slot reaches its backend, beside its [Connect]. Every effect of the mounted API passes the slot: the
 /// server's `Authorize` hook limits its calls, seeing their effects (SRV-79).
@@ -80,12 +81,12 @@ pub type Learn = dyn Fn(&[u8]) -> Option<ApiBundleOwned> + Send + Sync;
 /// The global trait paths into the mounted APIs, for [Server::mounts](crate::Server::mounts): every request whose
 /// global path reaches into a slot goes on with the front's absolute path into it.
 #[derive(Clone, Debug)]
-pub struct MountRoutes(Arc<Mutex<MountedTraits>>);
+pub struct MountRoutes(Arc<Mutex<Routes>>);
 
 impl MountRoutes {
     /// The routes of a server whose own API is `own`, with nothing mounted.
     pub(crate) fn new(own: Arc<ApiBundleOwned>) -> Self {
-        MountRoutes(Arc::new(Mutex::new(MountedTraits::new(own))))
+        MountRoutes(Arc::new(Mutex::new(Routes::new(own))))
     }
 
     /// A backend at the slot whose `api` is at `api_path` came up serving `api`, whose tag is a made up one.
@@ -97,24 +98,47 @@ impl MountRoutes {
             },
             with_docs: ApiHashOwned { hash: Vec::new() },
         });
-        locked(&self.0).mount(&paths(api_path), api, tag);
+        locked(&self.0).traits.mount(&paths(api_path), api, tag);
     }
 
-    /// Whether `request` goes into a slot whose API isn't the one it was built for, or doesn't say for which
-    /// ([MountedTraits::is_for_other_api]): refused before the server's hook would judge it by the wrong API.
-    pub(crate) fn is_for_other_api(&self, request: &[u8]) -> bool {
-        locked(&self.0).is_for_other_api(request)
+    /// The tag of what [learned](Self::learned) mounts.
+    #[cfg(test)]
+    pub(crate) fn learned_tag() -> ApiTag {
+        let hash = ApiHashOwned {
+            hash: vec![1, 2, 3, 4],
+        };
+        ApiTag::of_owned(&ApiHashPairOwned {
+            no_docs: hash.clone(),
+            with_docs: hash,
+        })
+        .expect("4 bytes")
     }
 
-    /// The API learned from the backend of the slot `path` goes into, with the path of the slot's `api`.
-    pub(crate) fn mounted(&self, path: &[u32]) -> Option<(Vec<u32>, Arc<ApiBundleOwned>)> {
-        locked(&self.0).mounted(path)
+    /// Which slots `request` goes through, and which API each has ([Routes::place]).
+    pub(crate) fn place(&self, request: &[u8], asked: &[InnerPath]) -> Placed {
+        locked(&self.0).place(request, asked)
     }
 
-    /// [MountedTraits::request_into_mount] of the current table; `None` when the request stays as it is, also when
+    /// Asks the backend what its slot at `slot` has now, and waits until that is known, or known not to be told: never
+    /// longer than the backend may take. At once when [Mounts::run] doesn't run.
+    pub(crate) async fn learn(&self, slot: &InnerPath) {
+        let question = locked(&self.0).ask(slot);
+        let Some(question) = question else {
+            return;
+        };
+        poll_fn(|cx| self.with_inner(|inner| inner.poll_answered(&slot.path, question, cx))).await;
+    }
+
+    /// Does `f` with what is known of the slots inside the backends' APIs.
+    pub(super) fn with_inner<T>(&self, f: impl FnOnce(&mut InnerApis) -> T) -> T {
+        f(&mut locked(&self.0).inner)
+    }
+
+    /// [MountedTraits::request_into_mount](super::MountedTraits::request_into_mount) of the current table; `None` when the request stays as it is, also when
     /// it doesn't decode (the dispatcher answers it).
     pub fn request_into_mount<'b>(&self, request: &[u8], buf: &'b mut [u8]) -> Option<&'b [u8]> {
         locked(&self.0)
+            .traits
             .request_into_mount(request, buf)
             .ok()
             .flatten()
@@ -335,6 +359,7 @@ impl<C: Connect> Mounts<C> {
     /// Keeps a control link to each mounted backend: its presence follows the link, its API is learned for global
     /// paths when it comes up. Never ends; drop it to stop. Run it beside the server, on the same executor.
     pub async fn run(&self, clock: impl Clock) {
+        let _learning = Learning::start(&self.routes);
         let mut controls: BTreeMap<Vec<u32>, Control<C>> = BTreeMap::new();
         let mut seen_version = None;
         loop {
@@ -344,6 +369,7 @@ impl<C: Connect> Mounts<C> {
                 seen_version = Some(version);
                 self.sync(&mut controls, now);
             }
+            self.routes.with_inner(InnerApis::take_news);
             for (key, control) in &mut controls {
                 self.step(key, control, now);
             }
@@ -376,6 +402,7 @@ impl<C: Connect> Mounts<C> {
                 retry_at: Some(now),
                 introspection: Vec::new(),
                 too_big: false,
+                learner: Learner::new(key),
             });
         }
     }
@@ -386,6 +413,7 @@ impl<C: Connect> Mounts<C> {
             control.retry_at = None;
             control.introspection.clear();
             control.too_big = false;
+            control.learner = Learner::new(key);
             let params = LinkParams {
                 target: control.target.clone(),
                 message_len_max: CONTROL_MESSAGE_LEN_MAX,
@@ -399,6 +427,7 @@ impl<C: Connect> Mounts<C> {
         };
         let mut learned = None;
         let mut down = None;
+        let mut others = Vec::new();
         while let Some(event) = link.next_event(now) {
             match event {
                 LinkEvent::Up => {
@@ -406,7 +435,7 @@ impl<C: Connect> Mounts<C> {
                     let bytes = introspect_request(&mut buf);
                     link.send(bytes, now);
                 }
-                LinkEvent::Data(bytes) => match introspection_part(bytes) {
+                LinkEvent::Data(bytes) => match introspection_part(bytes, INTROSPECT_SEQ) {
                     Part::Chunk(chunk) => {
                         if control.introspection.len() + chunk.len() <= INTROSPECTION_LEN_MAX {
                             control.introspection.extend_from_slice(chunk);
@@ -418,7 +447,7 @@ impl<C: Connect> Mounts<C> {
                         let bytes = std::mem::take(&mut control.introspection);
                         learned = Some((!std::mem::take(&mut control.too_big)).then_some(bytes));
                     }
-                    Part::Other => {}
+                    Part::Other => others.push(bytes.to_vec()),
                 },
                 LinkEvent::Down(why) => {
                     down = Some(why);
@@ -437,6 +466,13 @@ impl<C: Connect> Mounts<C> {
                 .filter(|b| !b.is_empty())
                 .and_then(|b| (self.learn)(&b));
             self.up(key, &api_path, control.epoch, info, api);
+        }
+        for bytes in others {
+            let (routes, learn) = (&self.routes, &*self.learn);
+            control.learner.on_message(&bytes, routes, learn, link, now);
+        }
+        if down.is_none() {
+            control.learner.step(&self.routes, link, now);
         }
         if let Some(why) = down {
             control.link = None;
@@ -461,13 +497,7 @@ impl<C: Connect> Mounts<C> {
         }
         let (hash, tag) = announced(&info.hash);
         // learned before the slot is up: no request reaches the backend before the hook can see its effects
-        {
-            let mut routes = locked(&self.routes.0);
-            match api {
-                Some(api) => routes.mount(api_path, Arc::new(api), tag),
-                None => routes.mount_unlearned(api_path, tag),
-            }
-        }
+        locked(&self.routes.0).mount(api_path, api, tag);
         {
             let mut guard = locked(&self.table);
             let table = &mut *guard;
@@ -484,6 +514,7 @@ impl<C: Connect> Mounts<C> {
                 .entry(key.to_vec())
                 .and_modify(|load| *load = load.next())
                 .or_insert(LoadCount(1));
+            locked(&self.routes.0).traits.set_load(api_path, load);
             slot.presence = MountPresenceOwned::Up {
                 api: info.user_api_version.clone(),
                 hash,
@@ -558,8 +589,11 @@ impl<C: Connect> Mounts<C> {
                 None => pending().await,
             }
         };
-        let table = &self.table;
+        let (table, routes) = (&self.table, &self.routes);
         let changed = poll_fn(move |cx| {
+            if routes.with_inner(|inner| inner.poll_news(cx)).is_ready() {
+                return Poll::Ready(());
+            }
             let mut table = locked(table);
             if table.version == version {
                 table.waker = Some(cx.waker().clone());
@@ -570,6 +604,22 @@ impl<C: Connect> Mounts<C> {
         });
         pin_mut!(links, timer, changed);
         select(select(links, timer), changed).await;
+    }
+}
+
+/// While it lives, [Mounts::run] answers what the connections ask about the slots inside the backends' APIs.
+struct Learning<'r>(&'r MountRoutes);
+
+impl<'r> Learning<'r> {
+    fn start(routes: &'r MountRoutes) -> Self {
+        routes.with_inner(|inner| inner.set_learning(true));
+        Learning(routes)
+    }
+}
+
+impl Drop for Learning<'_> {
+    fn drop(&mut self) {
+        self.0.with_inner(|inner| inner.set_learning(false));
     }
 }
 
@@ -640,29 +690,36 @@ struct Control<C: Connect> {
     introspection: Vec<u8>,
     /// The introspection data is longer than [INTROSPECTION_LEN_MAX]: not learned.
     too_big: bool,
+    /// What the slots inside the backend's API have.
+    learner: Learner,
 }
 
 impl<C: Connect> Control<C> {
     fn next_wake(&self) -> Option<Instant> {
         match &self.link {
-            Some(link) => link.next_wake(),
+            Some(link) => link
+                .next_wake()
+                .into_iter()
+                .chain(self.learner.next_wake())
+                .min(),
             None => self.retry_at,
         }
     }
 }
 
 /// What an event of a control link is to the introspection it asked for.
-enum Part<'a> {
+pub(super) enum Part<'a> {
     Chunk(&'a [u8]),
     End,
     Other,
 }
 
-fn introspection_part(bytes: &[u8]) -> Part<'_> {
+/// `bytes` as an event of the introspection asked for under `asked`.
+pub(super) fn introspection_part(bytes: &[u8], asked: u32) -> Part<'_> {
     let Ok(Event { seq, result }) = Event::from_ww_bytes(bytes) else {
         return Part::Other;
     };
-    if seq.0 != INTROSPECT_SEQ {
+    if seq.0 != asked {
         return Part::Other;
     }
     match result {
@@ -677,7 +734,7 @@ fn introspection_part(bytes: &[u8]) -> Part<'_> {
     }
 }
 
-/// The control link's only request: the backend's introspection data, at its root.
+/// The control link's first request: the backend's introspection data, at its root.
 fn introspect_request(buf: &mut [u8]) -> &[u8] {
     let request = Request {
         seq: UVlq32Backfill(INTROSPECT_SEQ),
@@ -703,7 +760,7 @@ pub(crate) fn ids(path: &[ResourceIndex]) -> Vec<u32> {
     path.iter().map(|id| id.get().0).collect()
 }
 
-fn paths(key: &[u32]) -> Vec<ResourceIndex> {
+pub(super) fn paths(key: &[u32]) -> Vec<ResourceIndex> {
     key.iter()
         .map(|id| ResourceIndex::new(UNib32(*id)))
         .collect()

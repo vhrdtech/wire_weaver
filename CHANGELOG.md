@@ -15,6 +15,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 - A connect no longer searches all of Cargo's folders for a device's bundle first (INT-22). See `wire_weaver_client`.
 - `ww hub replace` hands over to a newer hub; other commands only warn (SRV-30). See `wire_weaver_cli`.
 - `ww` takes every key `ww list` shows as a device (TOOL-50). See `wire_weaver_cli`.
+- An authorization hook sees through a slot inside a mounted API: items, effects, arguments and modules (SRV-130). See `wire_weaver`.
 
 ## [0.29.0] - 2026-12-31
 

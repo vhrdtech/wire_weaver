@@ -678,9 +678,11 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   `docs/advanced/mounts.md#which-api-a-request-is-for`.
   Pointers: `ww_client_server` `extended`, `mount`, conformance cases `client_server.request.in_mount_*`
   and `in_load_*`.
-- 📋 **SRV-130 Requests into a slot inside a mounted API are authorized** — the host server's walk to a request's items
-  knows one mounted API, so a request through a second slot has no items and a hook refuses it. Done: the hook gets the
-  items, effects and payload model of a request through two slots, tested over a forwarder and in process. After SRV-129.
+- ✅ **SRV-130 Requests into a slot inside a mounted API are authorized** — the hook gets the items, effects and payload
+  model of a request through every slot on its way, over a forwarder and in process. `Resource::mounts` tells each slot's
+  path, API, tag and load. An inner API that isn't known is shown as unknown, and one that was replaced answers
+  `MountChanged`. Docs `docs/advanced/mount_access.md#a-slot-inside-a-mounted-api`.
+  Pointers: `wire_weaver_server` `mount/inner.rs`, `mount/routes.rs`, `wire_weaver` `slot`, `tests/mounts` `inner_slots`.
 - ✅ **SRV-83 Two borrowed observable slot presences** — An async `no_alloc` server whose observed getters return values
   borrowed from the server (two slots' `MountPresence<'_>`) compiles, as each getter is read where its value is used. It
   costs 0.4 KiB of flash for 4 observed properties on a Cortex-M0+ at `fw-z`. Pointers:

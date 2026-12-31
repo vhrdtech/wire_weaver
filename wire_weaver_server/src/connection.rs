@@ -23,7 +23,7 @@ use ww_device::{
     PeerVersion, SendError,
 };
 
-use crate::authorize::Authorization;
+use crate::authorize::{Admitted, Authorization, OtherApi};
 use crate::backend::Backend;
 use crate::lifecycle::{Lifecycle, Running, Stage, Watch};
 use crate::mount::MountRoutes;
@@ -670,33 +670,33 @@ impl<Tx: MessageTx, Rx: MessageRx, C: Clock, S: PumpSetOps> Conn<'_, Tx, Rx, C, 
     /// Whether `queued` may run, as the server's hook says: `None` when it was denied, answered `Denied` here;
     /// `Some` with the verdict to run it by, pending or allowed ([approved]). A request into a mount slot built for
     /// another API than the hook would judge it by is answered `MountChanged`, and the hook isn't asked; the slot
-    /// checks again when the request runs, since an approval can take long.
-    async fn admit(
+    /// checks again when the request runs, since an approval can take long. One into a slot inside a mounted API waits
+    /// first until that slot's API is known, if it isn't, as part of the request ([Admitted::Later]).
+    async fn admit<'a>(
         &mut self,
         queued: &Queued,
         origin: &CallContext,
-        authorization: Option<&Authorization>,
-    ) -> Option<Verdict> {
+        authorization: Option<&'a Authorization>,
+    ) -> Option<Admitted<'a>> {
         let Some(authorization) = authorization else {
-            return Some(Verdict::Allow);
+            return Some(Admitted::Asked(Verdict::Allow));
         };
         let priority = Request::peek_priority(&queued.request).unwrap_or_default();
-        let routes = self.checks.routes.as_ref();
-        if routes.is_some_and(|routes| routes.is_for_other_api(&queued.request)) {
-            self.answer_error(queued.seq, priority, &Why::OtherApi)
-                .await;
-            return None;
-        }
         let mut call = queued.call(origin, self.clock.now());
         call.seq = queued.seq;
         call.priority = priority;
         match authorization.admits(&call, &queued.request, self.checks.routes.as_ref()) {
-            Verdict::Deny(denied) => {
+            Admitted::OtherApi => {
+                self.answer_error(queued.seq, priority, &Why::OtherApi)
+                    .await;
+                None
+            }
+            Admitted::Asked(Verdict::Deny(denied)) => {
                 self.answer_error(queued.seq, priority, &Why::Denied(denied))
                     .await;
                 None
             }
-            verdict => Some(verdict),
+            admitted => Some(admitted),
         }
     }
 
@@ -876,24 +876,33 @@ async fn bounded<C: Clock>(work: impl Future<Output = Finished>, bounds: Bounds<
 /// request it denies is answered `Denied` and never runs. A pending verdict's wait is part of the request: its
 /// deadline and a cancel end it, and drop the question.
 async fn approved<F: Future<Output = Finished>>(
-    verdict: Verdict,
+    admitted: Admitted<'_>,
     mut work: Work,
     run: impl FnOnce(Work) -> F,
     bounds: (u32, Priority),
 ) -> Finished {
-    match verdict.resolve().await {
-        Ok(principal) => {
-            if principal.is_some() {
-                work.call.principal = principal;
+    let verdict = match admitted {
+        Admitted::Asked(verdict) => Ok(verdict),
+        Admitted::OtherApi => Err(OtherApi),
+        Admitted::Later(asked) => asked.await,
+    };
+    let why = match verdict {
+        Ok(verdict) => match verdict.resolve().await {
+            Ok(principal) => {
+                if principal.is_some() {
+                    work.call.principal = principal;
+                }
+                return run(work).await;
             }
-            run(work).await
-        }
-        Err(denied) => Finished::Dropped(Dropped {
-            seq: bounds.0,
-            priority: bounds.1,
-            why: Why::Denied(denied),
-        }),
-    }
+            Err(denied) => Why::Denied(denied),
+        },
+        Err(OtherApi) => Why::OtherApi,
+    };
+    Finished::Dropped(Dropped {
+        seq: bounds.0,
+        priority: bounds.1,
+        why,
+    })
 }
 
 /// Run one request alone, through the backend's `&mut self` entry.

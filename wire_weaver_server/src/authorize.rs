@@ -1,21 +1,38 @@
 //! Who may do what (SRV-46): the server's side of `wire_weaver::authorize`, asked before any handler runs.
 
+use std::future::Future;
+use std::pin::Pin;
 use std::sync::Arc;
 
 use wire_weaver::CallContext;
 use wire_weaver::authorize::{
-    Access, Authorize, Denied, Mounted, Payload, PayloadKind, Place, Resource, Verdict, walk,
+    Access, Authorize, Denied, Passed, Payload, PayloadKind, Place, Resource, Verdict, mounts_on,
+    walk,
 };
 use ww_client_server::target::Target;
 use ww_self::{ApiBundleOwned, ApiLevelOwned};
 
-use crate::mount::MountRoutes;
+use crate::mount::{MountRoutes, Placed};
 
 /// The hook and the API's model, as a server keeps them.
 pub(crate) struct Authorization {
     hook: Box<dyn Authorize + Send + Sync>,
     api: Option<Arc<ApiBundleOwned>>,
 }
+
+/// What becomes of a request, as far as it is known when it comes.
+pub(crate) enum Admitted<'a> {
+    /// The hook was asked.
+    Asked(Verdict),
+    /// It goes into a mount slot and was built for another API than the one there (SRV-129): the hook isn't asked.
+    OtherApi,
+    /// The hook is asked once it is known what a slot inside a mounted API has. Dropping it asks nothing.
+    Later(Pin<Box<dyn Future<Output = Result<Verdict, OtherApi>> + Send + 'a>>),
+}
+
+/// [Admitted::OtherApi], found later.
+#[derive(Debug)]
+pub(crate) struct OtherApi;
 
 impl Authorization {
     pub(crate) fn new(
@@ -29,14 +46,44 @@ impl Authorization {
     }
 
     /// Whether the request in `request` may run for `call`: a request that can't be placed is denied without
-    /// asking. `routes` has the APIs learned from the backends of the server's mount slots. An `Observe` is asked at
-    /// its level, then as the read of each property it observes (SRV-108): one denial denies it.
+    /// asking. `routes` has the APIs learned from the backends of the server's mount slots, and learns those of the slots
+    /// inside them when a request goes there (SRV-130). An `Observe` is asked at its level, then as the read of each
+    /// property it observes (SRV-108): one denial denies it.
     pub(crate) fn admits(
         &self,
         call: &CallContext,
         request: &[u8],
         routes: Option<&MountRoutes>,
-    ) -> Verdict {
+    ) -> Admitted<'_> {
+        let Some(routes) = routes else {
+            return Admitted::Asked(self.verdict(call, request, &[]));
+        };
+        let mut slot = match routes.place(request, &[]) {
+            Placed::Fits(passed) => return Admitted::Asked(self.verdict(call, request, &passed)),
+            Placed::OtherApi => return Admitted::OtherApi,
+            Placed::Unlearned(slot) => slot,
+        };
+        if ww_client_server::target::target(request).is_err() {
+            return Admitted::Asked(Verdict::Deny(Denied::new()));
+        }
+        let (call, request, routes) = (*call, request.to_vec(), routes.clone());
+        Admitted::Later(Box::pin(async move {
+            // each slot on the way is asked for once
+            let mut asked = Vec::new();
+            loop {
+                routes.learn(&slot).await;
+                asked.push(slot);
+                slot = match routes.place(&request, &asked) {
+                    Placed::Fits(passed) => return Ok(self.verdict(&call, &request, &passed)),
+                    Placed::OtherApi => return Err(OtherApi),
+                    Placed::Unlearned(next) => next,
+                };
+            }
+        }))
+    }
+
+    /// The hook's verdict on `request`, which goes through the slots `passed`.
+    fn verdict(&self, call: &CallContext, request: &[u8], passed: &[Passed]) -> Verdict {
         let Ok(Target {
             access,
             place,
@@ -46,7 +93,7 @@ impl Authorization {
         else {
             return Verdict::Deny(Denied::new());
         };
-        let verdict = self.ask(call, access, &place, multi, payload, routes);
+        let verdict = self.ask(call, access, &place, multi, payload, passed);
         if access != Access::Observe {
             return verdict;
         }
@@ -59,12 +106,12 @@ impl Authorization {
                 match &mut place {
                     Place::Absolute(path) | Place::Trait(_, path) => path.push(index),
                 }
-                self.ask(call, Access::Read, &place, false, None, routes)
+                self.ask(call, Access::Read, &place, false, None, passed)
             })
         })
     }
 
-    /// The hook's verdict on `access` at `place`.
+    /// The hook's verdict on `access` at `place`, through the slots `passed`.
     fn ask(
         &self,
         call: &CallContext,
@@ -72,7 +119,7 @@ impl Authorization {
         place: &Place,
         multi: bool,
         payload: Option<(PayloadKind, &[u8])>,
-        routes: Option<&MountRoutes>,
+        passed: &[Passed],
     ) -> Verdict {
         let api = self.api.as_deref();
         let path = match (place, api) {
@@ -91,32 +138,23 @@ impl Authorization {
                 }),
             (Place::Trait(..), None) => None,
         };
-        // the API learned at the slot the path goes into: held here, for the steps that borrow from it
-        let learned = match (&path, routes) {
-            (Some(path), Some(routes)) => routes.mounted(path),
-            _ => None,
+        let known = |to: &[u32]| {
+            let slot = passed.iter().find(|slot| slot.at == to.len())?;
+            slot.api.as_deref()
         };
-        let walked = match (&path, api) {
-            (Some(path), Some(api)) => Some(walk(
-                api,
-                path,
-                learned
-                    .as_ref()
-                    .map(|(api_path, api)| (api_path.as_slice(), &**api)),
-            )),
-            _ => None,
-        };
-        let mount = match (&path, &walked) {
-            (Some(path), Some(walked)) => walked
-                .mount_at
-                .map(|at| Mounted::new(&path[..at], walked.mounted)),
-            _ => None,
+        let walked = path
+            .as_deref()
+            .zip(api)
+            .map(|(path, api)| walk(api, path, known));
+        let mounts = match (&path, &walked) {
+            (Some(path), Some(walked)) => mounts_on(path, &walked.slots, passed),
+            _ => Vec::new(),
         };
         let items = walked.as_ref().and_then(|walked| walked.items.as_deref());
         self.hook.check(
             call,
             &Resource::new(access, place, path.as_deref(), multi, items, api)
-                .with_mount(mount)
+                .with_mounts(&mounts)
                 .with_payload(payload.map(|(kind, bytes)| Payload::wire(kind, bytes))),
         )
     }
@@ -130,13 +168,16 @@ mod tests {
     use ww_client_server::target::TraitRef;
     use ww_client_server::{PathKindOwned, RequestKindOwned, RequestOwned, ResourceIndex};
 
-    use wire_weaver::authorize::{Step, from_fn};
+    use wire_weaver::authorize::{Step, Walk, from_fn};
     use ww_self::{ApiItemKindOwned, Effects, mount};
 
     use super::*;
 
     /// Whether a verdict that isn't pending allows.
-    fn allows(verdict: Verdict) -> bool {
+    fn allows(admitted: Admitted<'_>) -> bool {
+        let Admitted::Asked(verdict) = admitted else {
+            panic!("the hook is asked at once");
+        };
         match verdict {
             Verdict::Allow | Verdict::AllowFor(_) => true,
             Verdict::Deny(_) => false,
@@ -369,7 +410,7 @@ mod tests {
     }
 
     fn steps<'a>(api: &'a ApiBundleOwned, path: &[u32]) -> Option<Vec<Step<'a>>> {
-        walk(api, path, None).items
+        walk(api, path, |_| None).items
     }
 
     fn idents_and_effects(steps: &[Step<'_>]) -> Vec<(String, Effects)> {
@@ -404,9 +445,16 @@ mod tests {
     fn steps_go_on_in_the_mounted_api() {
         let (tv, hub) = (tv(), hub());
         let slot = [0, mount::API];
-        let walked = walk(&tv, &[0, mount::API, 0], Some((&slot, &hub)));
-        assert_eq!(walked.mount_at, Some(2));
-        assert!(walked.mounted.is_some());
+        let below = [0, mount::API, 1, mount::API];
+        let in_slot = |to: &[u32]| (to == slot).then_some(&hub);
+        let found = |walked: &Walk<'_>| {
+            let slots = walked.slots.iter();
+            slots
+                .map(|slot| (slot.at, slot.api.is_some()))
+                .collect::<Vec<_>>()
+        };
+        let walked = walk(&tv, &[0, mount::API, 0], in_slot);
+        assert_eq!(found(&walked), [(2, true)]);
         assert_eq!(
             idents_and_effects(&walked.items.expect("in the hub's model")),
             [
@@ -415,28 +463,32 @@ mod tests {
                 ("add".to_owned(), Effects::EDIT),
             ]
         );
-        let unknown = walk(&tv, &[0, mount::API, 0], None);
-        assert_eq!(unknown.mount_at, Some(2));
-        assert!(unknown.items.is_none() && unknown.mounted.is_none());
+        let unknown = walk(&tv, &[0, mount::API, 0], |_| None);
+        assert_eq!(found(&unknown), [(2, false)]);
+        assert!(unknown.items.is_none());
         // the API learned at another slot is not this one's
         let other = [3, mount::API];
         assert!(
-            walk(&tv, &[0, mount::API, 0], Some((&other, &hub)))
+            walk(&tv, &[0, mount::API, 0], |to| (to == other).then_some(&hub))
                 .items
                 .is_none()
         );
         // an id the hub hasn't names nothing
-        assert!(
-            walk(&tv, &[0, mount::API, 7], Some((&slot, &hub)))
-                .items
-                .is_none()
-        );
+        assert!(walk(&tv, &[0, mount::API, 7], in_slot).items.is_none());
         // a slot of the mounted API: its own `api` is a step, below it is its own backend's
-        let inner = walk(&tv, &[0, mount::API, 1, mount::API], Some((&slot, &hub)));
+        let inner = walk(&tv, &below, in_slot);
         assert_eq!(inner.items.expect("the inner slot's api").len(), 4);
-        let below_inner = walk(&tv, &[0, mount::API, 1, mount::API, 0], Some((&slot, &hub)));
+        let into_inner = [&below[..], &[0]].concat();
+        let below_inner = walk(&tv, &into_inner, in_slot);
         assert!(below_inner.items.is_none());
-        assert_eq!(below_inner.mount_at, Some(2));
+        assert_eq!(found(&below_inner), [(2, true), (4, false)]);
+        // and the walk goes on in that one's API when it is known (SRV-130)
+        let both = walk(&tv, &into_inner, |to| {
+            (to == slot || to == below).then_some(&hub)
+        });
+        assert_eq!(found(&both), [(2, true), (4, true)]);
+        let items = idents_and_effects(&both.items.expect("in the inner API"));
+        assert_eq!(items.last(), Some(&("add".to_owned(), Effects::EDIT)));
     }
 
     /// The hook sees a mounted call's effects and the slot it goes into, from the API the routes learned.
@@ -464,7 +516,8 @@ mod tests {
         );
         let routes = MountRoutes::new(Arc::new(tv()));
         let call = CallContext::local();
-        let add = request(absolute(&[0, mount::API, 0]), RequestKindOwned::Read);
+        let read = RequestKindOwned::Read.in_mount(MountRoutes::learned_tag());
+        let add = request(absolute(&[0, mount::API, 0]), read);
         // nothing learned yet: the hook sees the slot, and no items
         assert!(allows(auth.admits(&call, &add, Some(&routes))));
         routes.learned(&[0, mount::API], Arc::new(hub()));

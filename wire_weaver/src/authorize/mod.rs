@@ -16,6 +16,7 @@ use std::sync::Arc;
 use std::task::{Context, Poll};
 use std::vec::Vec;
 
+use ww_api::mount::{ApiTag, LoadCount};
 use ww_self::{ApiBundleOwned, ApiItemKindOwned, ApiItemOwned, Effects, MetaOwned, keys, mount};
 
 use crate::{CallContext, Principal};
@@ -149,8 +150,12 @@ pub struct Resource<'a> {
     /// [with_api](Authorized::with_api). `None` without one.
     pub api: Option<&'a ApiBundleOwned>,
     /// The mount slot (SRV-76) the request goes into, when [path](Self::path) goes below a slot's `api`: the request
-    /// is sent on to the slot's backend. `None` for every other request.
+    /// is sent on to the slot's backend. The innermost one that is known, the last of [mounts](Self::mounts), for a
+    /// request into a slot of a mounted API. `None` for every other request.
     pub mount: Option<Mounted<'a>>,
+    /// Every mount slot the request passes, the outermost first (SRV-130). A slot whose API isn't known is the last
+    /// one, with [Mounted::api] `None`: whether the request passes others behind it isn't known either.
+    pub mounts: &'a [Mounted<'a>],
     /// What the request carries to its item (SRV-93): a call's arguments, a property write's value, a sink's item.
     /// Borrowed from the request a server received; for a call through [Authorized], encoded only when the hook
     /// asks for its [bytes](Payload::bytes). [item_model](Self::item_model) has the types to read it with, and
@@ -159,23 +164,79 @@ pub struct Resource<'a> {
     pub payload: Option<Payload<'a>>,
 }
 
-/// Where a request goes into a mount slot, see [Resource::mount].
+/// Where a request goes into a mount slot, see [Resource::mount] and [Resource::mounts].
 #[derive(Clone, Copy, Debug)]
 #[non_exhaustive]
 pub struct Mounted<'a> {
     /// The path of the slot's `api` from the API's root: [Resource::path] goes on from there in the mounted API.
     pub api_path: &'a [u32],
+    /// The path of the slot's `api` in the API around the slot: the end of [api_path](Self::api_path), all of it for
+    /// the outermost slot.
+    pub path_around: &'a [u32],
     /// The mounted API's model, learned from its backend when it came up (SRV-79): the [Resource::items] below the
     /// slot's `api` are its items, with the effects the backend declares. `None` while none is learned; the items
     /// are `None` then, since nothing is known of what the request does.
     pub api: Option<&'a ApiBundleOwned>,
+    /// What names the mounted API (SRV-129). The slot refuses the request once it has an API with another tag, also
+    /// while a [Pending] verdict is waited for. `None` when it isn't known.
+    pub tag: Option<ApiTag>,
+    /// Which load of the slot the module is. The same API loaded again has the same tag and another count: an approval
+    /// to be kept for one module remembers both. A slot's presence may tell a client a higher count, after a link to
+    /// the same module failed. `None` when it isn't known, and for a slot that counts none.
+    pub load: Option<LoadCount>,
 }
 
 impl<'a> Mounted<'a> {
-    /// The slot whose `api` is at `api_path`, serving the API `api` describes.
+    /// The slot whose `api` is at `api_path`, serving the API `api` describes, in the API of the hook's root.
     pub fn new(api_path: &'a [u32], api: Option<&'a ApiBundleOwned>) -> Self {
-        Mounted { api_path, api }
+        Mounted {
+            api_path,
+            path_around: api_path,
+            api,
+            tag: None,
+            load: None,
+        }
     }
+
+    /// The same slot, its module named by `tag` and `load`.
+    #[must_use]
+    pub fn with_module(mut self, tag: Option<ApiTag>, load: Option<LoadCount>) -> Self {
+        self.tag = tag;
+        self.load = load;
+        self
+    }
+}
+
+/// The API known behind one mount slot of a request's path, for [mounts_on].
+#[derive(Clone, Debug)]
+pub struct Passed {
+    /// The length of the path to the slot's `api`.
+    pub at: usize,
+    /// The model of the API there, `None` when it isn't known.
+    pub api: Option<Arc<ApiBundleOwned>>,
+    /// [Mounted::tag].
+    pub tag: Option<ApiTag>,
+    /// [Mounted::load].
+    pub load: Option<LoadCount>,
+}
+
+/// The mount slots that `path` goes into as the hook sees them ([Resource::mounts]): `slots` as [walk] found them,
+/// with what is known of the modules `passed`.
+pub fn mounts_on<'a>(path: &'a [u32], slots: &[Slot<'a>], passed: &[Passed]) -> Vec<Mounted<'a>> {
+    let mut around = 0;
+    slots
+        .iter()
+        .map(|slot| {
+            let module = passed.iter().find(|passed| passed.at == slot.at);
+            let mut mounted = Mounted::new(&path[..slot.at], slot.api).with_module(
+                module.and_then(|module| module.tag),
+                module.and_then(|module| module.load),
+            );
+            mounted.path_around = &path[around..slot.at];
+            around = slot.at;
+            mounted
+        })
+        .collect()
 }
 
 impl<'a> Resource<'a> {
@@ -196,14 +257,16 @@ impl<'a> Resource<'a> {
             items,
             api,
             mount: None,
+            mounts: &[],
             payload: None,
         }
     }
 
-    /// The same resource, going into the mount slot `mount`.
+    /// The same resource, going through the mount slots `mounts`, the outermost first.
     #[must_use]
-    pub fn with_mount(mut self, mount: Option<Mounted<'a>>) -> Self {
-        self.mount = mount;
+    pub fn with_mounts(mut self, mounts: &'a [Mounted<'a>]) -> Self {
+        self.mounts = mounts;
+        self.mount = mounts.last().copied();
         self
     }
 
@@ -647,27 +710,42 @@ impl<T, A: Authorize> Authorized<T, A> {
 #[non_exhaustive]
 pub struct Walk<'a> {
     /// The items on the way ([Resource::items]); `None` when the path names nothing in the model, or goes below a
-    /// mount slot whose API isn't learned.
+    /// mount slot whose API isn't known.
     pub items: Option<Vec<Step<'a>>>,
-    /// The length of the path to the `api` of the mount slot it goes below.
-    pub mount_at: Option<usize>,
+    /// The mount slots it goes below, the outermost first. One whose API isn't known ends the walk.
+    pub slots: Vec<Slot<'a>>,
+}
+
+/// A mount slot that a [walk] went below.
+#[derive(Clone, Copy, Debug)]
+#[non_exhaustive]
+pub struct Slot<'a> {
+    /// The length of the path to the slot's `api`.
+    pub at: usize,
     /// The mounted API the items below the slot are from.
-    pub mounted: Option<&'a ApiBundleOwned>,
+    pub api: Option<&'a ApiBundleOwned>,
+}
+
+impl<'a> Slot<'a> {
+    /// The slot whose `api` is at a path of the length `at`, with the API `api` when it is known.
+    pub fn new(at: usize, api: Option<&'a ApiBundleOwned>) -> Self {
+        Slot { at, api }
+    }
 }
 
 /// The items `path` goes through in `api`, as the hook sees them ([Resource::items]): a keyed array's companion
 /// (`index_of`, `key[]`, `keys`) is a step of its own, `read` like every one of its items, and so is a mount slot's
-/// `presence` or `api`. Below a slot's `api` the walk goes on in `mounted`, the API learned from the backend at the
-/// slot whose `api` is at that path, with the effects it declares (SRV-79); without it the items are `None`.
+/// `presence` or `api`. Below a slot's `api` the walk goes on in the API that `mounted` answers for the path to it,
+/// with the effects its backend declares (SRV-79), and so on in the slots of that one (SRV-130). For `None` the items
+/// are `None`.
 pub fn walk<'a>(
     api: &'a ApiBundleOwned,
     path: &[u32],
-    mounted: Option<(&[u32], &'a ApiBundleOwned)>,
+    mounted: impl Fn(&[u32]) -> Option<&'a ApiBundleOwned>,
 ) -> Walk<'a> {
     let mut walk = Walk {
         items: None,
-        mount_at: None,
-        mounted: None,
+        slots: Vec::new(),
     };
     let mut steps = Vec::new();
     let mut bundle = api;
@@ -719,21 +797,15 @@ pub fn walk<'a>(
             if rest.is_empty() {
                 break;
             }
-            if walk.mount_at.is_some() {
-                // a slot of the mounted API: what is below it is only its own backend's to know
-                return walk;
-            }
             let at = path.len() - rest.len();
-            walk.mount_at = Some(at);
-            match mounted {
-                Some((api_path, mounted)) if api_path == &path[..at] => {
-                    walk.mounted = Some(mounted);
-                    bundle = mounted;
-                    level = &mounted.root;
-                    continue;
-                }
-                _ => return walk,
-            }
+            let api = mounted(&path[..at]);
+            walk.slots.push(Slot { at, api });
+            let Some(api) = api else {
+                return walk;
+            };
+            bundle = api;
+            level = &api.root;
+            continue;
         }
         let Ok(next) = item.get_as_level(bundle) else {
             return walk;

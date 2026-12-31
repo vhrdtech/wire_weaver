@@ -266,6 +266,8 @@ pub mod tv {
         pub forwarder: Forwarder<HubSocket, TokioClock>,
         pub valid: Vec<UNib32>,
         pub observe: api_impl::ObserveState,
+        /// Where updates to observers are built, as a TV that is a backend itself needs; `None` sends none.
+        pub update_buf: Option<Vec<u8>>,
         /// What `poll` got from the mount table, for the tests.
         pub seen: Arc<Mutex<Vec<MountEvent>>>,
     }
@@ -283,6 +285,7 @@ pub mod tv {
                 forwarder: Forwarder::new(mounts, connection, clock),
                 valid: vec![],
                 observe: api_impl::ObserveState::new(Default::default()),
+                update_buf: None,
                 seen,
             }
         }
@@ -358,15 +361,19 @@ pub mod tv {
             self.forwarder.wait().await;
         }
 
-        fn next_wake(&mut self, _now: Instant) -> Option<Instant> {
-            self.forwarder.next_wake()
+        fn next_wake(&mut self, now: Instant) -> Option<Instant> {
+            let observed = self.update_buf.is_some().then_some(&mut self.observe);
+            let update = observed
+                .and_then(|observe| observe.next_wake(now.as_micros()))
+                .map(Instant::from_micros);
+            self.forwarder.next_wake().into_iter().chain(update).min()
         }
 
         async fn poll(
             &mut self,
             out: &mut EventWriter<'_, impl MessageSink>,
-            _medium: (),
-            _now: Instant,
+            medium: (),
+            now: Instant,
         ) {
             let changes = self.forwarder.poll(out).await;
             for change in changes {
@@ -374,6 +381,12 @@ pub mod tv {
                     self.mark_changed_hub_presence();
                 }
                 self.seen.lock().unwrap().push(change);
+            }
+            if let Some(mut buf) = self.update_buf.take() {
+                let _ = self
+                    .poll_properties(out, medium, now.as_micros(), &mut buf)
+                    .await;
+                self.update_buf = Some(buf);
             }
         }
 
@@ -407,6 +420,7 @@ mod tests {
     use super::*;
 
     mod by_path_slots;
+    mod inner_slots;
     mod local_trait;
     mod observe_path;
     mod other_api;
@@ -549,7 +563,14 @@ mod tests {
         }
     }
 
-    /// The TV, in process, with its mount table.
+    /// Where a TV serves.
+    enum At {
+        /// At the path.
+        InProcess(String, InProcessListener),
+        Socket(PathBuf),
+    }
+
+    /// The TV with its mount table.
     struct TvProcess {
         mounts: Mounts<HubSocket>,
         path: String,
@@ -564,6 +585,16 @@ mod tests {
 
         /// The TV whose clients are `peer` as its transport sees them, asking `hook` before every request.
         fn start_with(path: &str, peer: Peer, hook: Option<Hook>) -> Self {
+            let listener = InProcessListener::new(path, MESSAGE_LEN_MAX).with_peer(peer);
+            Self::serve(At::InProcess(path.to_owned(), listener), hook)
+        }
+
+        /// A TV that is a backend itself, on the local socket at `path`.
+        fn start_backend(path: &Path) -> Self {
+            Self::serve(At::Socket(path.to_owned()), None)
+        }
+
+        fn serve(at: At, hook: Option<Hook>) -> Self {
             let clock = TokioClock::new();
             let own = ww_self::compressed::bundle_bytes(&tv::api_impl::WW_SELF_BYTES).unwrap();
             let own = Arc::new(ApiBundleOwned::from_ww_bytes_owned(&own).unwrap());
@@ -575,27 +606,43 @@ mod tests {
                 tv::api_impl::image_facts(),
                 ww_client_server::COMPACT_VERSION,
             );
-            let listener = InProcessListener::new(path, MESSAGE_LEN_MAX).with_peer(peer);
             let for_backends = mounts.clone();
             let seen = Arc::new(Mutex::new(Vec::new()));
             let mut server = Server::new(clock).mounts(mounts.routes());
             if let Some(hook) = hook {
                 server = server.authorize(hook, Some(own.clone()));
             }
+            let is_backend = matches!(at, At::Socket(_));
+            let path = match &at {
+                At::InProcess(path, _) => path.clone(),
+                At::Socket(_) => String::new(),
+            };
             let served = tokio::spawn(async move {
                 let make = move |connection: &Connection| {
-                    tv::Tv::new(&for_backends, connection, clock, seen.clone())
+                    let mut tv = tv::Tv::new(&for_backends, connection, clock, seen.clone());
+                    tv.update_buf = is_backend.then(|| vec![0; MESSAGE_LEN_MAX]);
+                    tv
                 };
-                server
-                    .serve(link, listener, make, std::future::pending::<()>())
-                    .await
-                    .expect("the TV serves");
+                let forever = std::future::pending::<()>();
+                match at {
+                    At::InProcess(_, listener) => {
+                        let served = server.serve(link, listener, make, forever);
+                        served.await.expect("the TV serves");
+                    }
+                    At::Socket(path) => {
+                        let socket = ww_local_socket::listen(&path, true).expect("the TV listens");
+                        let framing = PreambleFraming::new("tv 0.1.0", MESSAGE_LEN_MAX);
+                        let listener = listen(LocalSocketIncoming::new(socket), framing, clock);
+                        let served = server.serve(link, listener, make, forever);
+                        served.await.expect("the TV serves");
+                    }
+                }
             });
             let table = mounts.clone();
             let run = tokio::spawn(async move { table.run(clock).await });
             TvProcess {
                 mounts,
-                path: path.to_owned(),
+                path,
                 _served: served,
                 _run: run,
             }

@@ -10,6 +10,7 @@
 
 ### Features
 
+- The hook sees items, effects and arguments of requests into a slot inside a mounted API (SRV-130).
 - `Forwarder` answers `MountChanged` to requests built for another API, also those that waited for the link (SRV-129).
 - `Forwarder` answers `MountChanged` to a commit for another load of its slot than the one there (SRV-129).
 - `Forwarder` answers `MountChanged` to a commit of values staged through a link that failed since (SRV-129).

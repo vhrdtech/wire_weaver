@@ -9,7 +9,9 @@
 mod connect;
 mod forward;
 mod global_paths;
+mod inner;
 mod link;
+mod routes;
 mod table;
 
 pub use connect::Connect;
@@ -20,3 +22,4 @@ pub use link::LinkDown;
 pub use table::{Learn, MountEvent, MountOptions, MountRoutes, Mounts};
 
 pub use global_paths::MountedTraits;
+pub(crate) use routes::Placed;

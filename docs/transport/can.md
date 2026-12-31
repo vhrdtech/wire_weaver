@@ -212,6 +212,12 @@ The hub divides the work like this:
   program thus finds the bus open and its nodes known. A connection to a node counts as a program here. The hub also
   closes its buses before it exits. To free the adapter at once, stop the hub with `ww hub stop`.
 
+The adapter of a bus can be a WireWeaver device itself, such as a `ww_can` board with a USB side. The hub's bus is then
+one more program of that device: other programs use the board while its bus is open, and `ww hub status` lists the bus as
+`CAN bus <name>`. When the hub lends the board to another program, the bus closes, and its programs get an error with the
+reason. A bus can't go through a node of another CAN bus in the hub. With `WW_HUB=off`, a program holds the board alone,
+for its bus as for anything else.
+
 When the hub restarts, a program attaches again by itself. A request that is sent in between fails at once. The bus
 closes when no hub is there for 10 s.
 

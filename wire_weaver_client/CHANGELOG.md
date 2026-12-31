@@ -2,6 +2,7 @@
 
 ### Features
 
+- `hub::serving` marks this process as the user's hub, for programs that serve one without `ww_hub` (CBUS-22).
 - `Observer::refusals` and `DynObserver::refusals` give the properties the device refused to observe, by name (EVO-118).
 - `observe::LevelConfig` has `names`, empty by default (EVO-118).
 - `hub::replace_running_older` replaces an older running hub on request, starting none (SRV-30).
@@ -9,6 +10,7 @@
 
 ### Fixes
 
+- Connections made in the hub's own process go through that hub, so its CAN adapters are shared (CBUS-22).
 - After a reconnect to a changed API, requests wait until it is learned, and those that no longer fit fail (CLT-81).
 - A stream or credit sink whose reopen loses the link waits for the next reconnect instead of ending (CLT-23).
 - `connect_keep_trying()` always starts to connect; on a multi-threaded runtime it could stay at `Connecting` for ever (CLT-75).

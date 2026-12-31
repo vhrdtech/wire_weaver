@@ -60,6 +60,15 @@ impl ClientMeta {
         self
     }
 
+    /// The same client, named `program` and of kind [ClientKind::Service] where it says neither itself.
+    #[cfg(all(feature = "can", feature = "hub"))]
+    pub(crate) fn or_program(&self, program: String) -> Self {
+        let mut meta = self.clone();
+        meta.program.get_or_insert(program);
+        meta.kind.get_or_insert(ClientKind::Service);
+        meta
+    }
+
     /// Version of the program (free text), default: empty.
     pub fn app_version(mut self, version: impl Into<String>) -> Self {
         self.app_version = Some(version.into());

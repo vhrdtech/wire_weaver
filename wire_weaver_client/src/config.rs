@@ -626,6 +626,20 @@ impl ClientConfig {
         Default::default()
     }
 
+    /// This config, its client named after the CAN bus whose adapter the hub in this process connects to unless it has
+    /// a name: the hub's clients see which bus uses their board. Call it in the task that connects, which knows the bus.
+    pub(crate) fn named_for_bus(self) -> Self {
+        #[cfg(all(feature = "can", feature = "hub"))]
+        if let ClientMetaSetting::On(meta) = &self.client_meta
+            && let Some(bus) = crate::can::opening()
+            && crate::hub::served_here().is_some()
+        {
+            let named = meta.or_program(format!("CAN bus {bus}"));
+            return self.client_meta(named);
+        }
+        self
+    }
+
     pub(crate) fn validate(self) -> Result<ValidatedConfig> {
         let s = self;
         let resolver = s.resolver.unwrap_or_else(Resolver::global);

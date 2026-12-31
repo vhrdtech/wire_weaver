@@ -35,7 +35,8 @@ pub(crate) unsafe fn read_word(addr: u32, out: &mut [u8]) -> bool {
     } else {
         (FLASH_SR1, FLASH_CCR1)
     };
-    let was_masked = cortex_m::register::faultmask::read().is_active();
+    // `is_inactive` is about the exceptions: the mask is set
+    let was_masked = cortex_m::register::faultmask::read().is_inactive();
     unsafe {
         faultmask_set();
         let scb_ccr = read_volatile(SCB_CCR);

@@ -549,11 +549,9 @@ there, each with a pointer under [Dropped and superseded](#dropped-and-supersede
   of zeros. chunky's feature `ww-ecc-flash` implements `chunky::ecc::EccError` for it (chunky ECC-2), for the B135
   bootloader and app. Both modes are host-tested on a simulated flash (`just test-ecc-flash`). Docs:
   `docs/advanced/ecc_flash.md`, `ecc_flash_hardware.md`. On hardware, a G0B1 (B153A) store survives 3000 resets in the
-  middle of its programs and erases (TEST-21). To check:
-
-    - the zeros path itself, which needs a real power cut, as a reset never tears a G0 flash word (TEST-21);
-    - H7: `examples_mcu/ecc_flash_h7` is built and makes real ECC errors by programming a scratch flash word twice, to
-      check both modes, but has not run on a board.
+  middle of its programs and erases (TEST-21). On an STM32H725 (B135B) `examples_mcu/ecc_flash_h7` passes: both modes on
+  real ECC errors, made by programming a flash word twice. To check: the zeros path on the G0, which needs a real power
+  cut, as a reset never tears a G0 flash word (TEST-21).
 
 - ⛔ **SRV-8 One crate per role for firmware and host** · `v0.5` — Blocked on generated code using absolute paths. The
   agreed direction, instead of putting everything into `wire_weaver` behind features or splitting by std/no_std:

@@ -26,8 +26,9 @@
 //! - **What a node refuses (CBUS-25, feature `time-limits`):** the syncs of a node that isn't in its list
 //!   (`NodeTime::set_leaders`), as if they never came, and a step of the leader's time over its limit
 //!   (`NodeTime::set_step_max`). It then keeps its own time. Both allow all by default. After a silence of about
-//!   [SILENCE] the leader before went, or the node was away: it takes any time then. So it does from the first clock
-//!   with a source after the time lost its own.
+//!   [SILENCE] the leader before went, or the node was away: it takes any time then, also from a leader it refused. So
+//!   it does from the first clock with a source after a node carried the time on, or after the leader lost its source
+//!   and another one took over.
 //!
 //! # Several buses
 //!
@@ -1073,8 +1074,10 @@ impl<const BUSES: usize> NodeTime<BUSES> {
     /// Over it the node keeps its own time and says so ([NodeTime::refused_step]), and a [BoundedClock] leaves its slots,
     /// for the others may have taken the step.
     ///
-    /// It takes any time after a silence of the leader of about [SILENCE], as at a takeover or after the node was away,
-    /// when it was the leader itself, and when a clock with a source comes after the one before lost its own. What its
+    /// It takes any time after a silence of the leader of about [SILENCE], as at a takeover or after the node was away:
+    /// so silence ends a refusal too, or a bus could stay without the time for good. It also takes any time when it was
+    /// the leader itself, when a node that carried the time on gives that of its own source, and when another leader
+    /// takes over from one that lost its source. A leader that gets its own source back is no such case. What its
     /// crystal may have run off since it refuses, 50 ppm, comes on top of the limit. Set it above what the clocks of two
     /// good leaders differ by.
     #[cfg(feature = "time-limits")]
@@ -1178,14 +1181,15 @@ impl<const BUSES: usize> NodeTime<BUSES> {
             return true;
         }
         self.tell_lead(led, now, clock);
-        if before != Some(from) {
+        let is_another = before != Some(from);
+        if is_another {
             self.follower.restart();
         }
         // a leader that gives way had its own time, not that of a leader
         let silence = (!led).then(|| now.raw().saturating_sub(self.synced_at));
         self.follower
             .limits
-            .heard_after(now, silence, self.followed, sync.quality);
+            .heard_after(now, silence, is_another, self.followed, sync.quality);
         self.followed = sync.quality;
         self.synced_at = now.raw();
         if let Some(stamp) = stamp {

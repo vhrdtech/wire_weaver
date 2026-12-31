@@ -24,6 +24,7 @@
 
 ### Features
 
+- `keep_bit_rate` passes a lock that closed since its trial began (CBUS-25, CBUS-26).
 - `Node::receive_anonymous` takes a message whose sender has no node id (CBUS-26).
 - `NodeDiscovery::with_lock`, feature `lock`: a locked node keeps its node id and bit rate (CBUS-26).
 - `NodeTime::set_leaders` lists the time leaders a node may follow; feature `time-limits` (CBUS-25).

@@ -29,6 +29,10 @@ pub struct BusBitRates {
 /// [BusNode::set_bit_rate] without [BusNode::keep_bit_rate], on its own clock from the moment it switched. Then it returns to the bit rates it keeps over reboots.
 pub const SWITCH_TRIAL: Millis<u16> = Millis::new(4000);
 
+/// How long a node refuses [BusNode::keep_bit_rate] after [BusNode::set_bit_rate]: one that came at the old bit rates
+/// and waited in the node's queue is no proof that the new ones work. Send the first one later than this.
+pub const KEEP_WAIT: Millis<u16> = Millis::new(50);
+
 /// A step of a bit-rate switch of the whole bus, after every node staged it with [BusNode::switch_bit_rate].
 // --8<-- [start:switch_step]
 #[derive_shrink_wrap(
@@ -88,7 +92,7 @@ pub trait BusNode {
 
     /// The node with `unique_id` keeps the bit rates `rates` over reboots, which it has on trial since
     /// [BusNode::set_bit_rate]. Sent at the new bit rates: that it arrives is the proof that they work. A node that
-    /// doesn't have them on trial refuses it.
+    /// doesn't have them on trial, or has them for less than [KEEP_WAIT], refuses it.
     #[effect(edit, persist, reset)]
     fn keep_bit_rate(unique_id: UniqueId, rates: BusBitRates);
 }

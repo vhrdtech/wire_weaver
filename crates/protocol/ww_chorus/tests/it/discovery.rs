@@ -376,6 +376,39 @@ fn bit_rates_set_alone_are_kept_only_when_confirmed() {
     assert_eq!(d.due(ms(27_000), free), Some(Event::ReturnBitRate));
 }
 
+/// Both came at the old bit rates, back to back: the keep proves nothing about the new ones.
+#[test]
+fn a_keep_that_waited_in_the_queue_with_its_set_keeps_nothing() {
+    let uid = unique_id(7);
+    let mut d = NodeDiscovery::new(config(uid), Some(KeptId::allocated(node(5))), None, 7);
+    all_sent(&mut d, ms(0));
+    let host = Source::Node(HOST);
+    let keep = |seq| {
+        let mut buf = [0u8; 96];
+        let keep = request::keep_bit_rate(UNib32(seq), uid, rates(), &mut buf);
+        keep.unwrap().to_vec()
+    };
+    let queue = [set_bit_rate(3, uid), keep(4)];
+    let events = queue.map(|message| handle(&mut d, ms(10), host, &message));
+    assert_eq!(events, [Some(Event::TryBitRate(rates())), None]);
+    let answers = all_sent(&mut d, ms(10));
+    let refused = |bytes: &[u8]| {
+        let message = ChorusMessage::from_ww_bytes(bytes).unwrap();
+        matches!(message, ChorusMessage::Refused { seq, .. } if seq == UNib32(4))
+    };
+    assert!(answers.iter().any(|(.., bytes)| refused(bytes)));
+    // the trial goes on, and nobody confirms it
+    assert_eq!(handle(&mut d, ms(59), host, &keep(5)), None);
+    let free = SharedTime::Free;
+    assert_eq!(d.due(ms(4_010), free), Some(Event::ReturnBitRate));
+
+    // the first one that counts
+    let tried = handle(&mut d, ms(5_000), host, &set_bit_rate(6, uid));
+    assert_eq!(tried, Some(Event::TryBitRate(rates())));
+    let kept = handle(&mut d, ms(5_050), host, &keep(7));
+    assert_eq!(kept, Some(Event::SetBitRate(rates())));
+}
+
 #[test]
 fn bit_rates_set_alone_and_a_switch_of_the_bus_exclude_each_other() {
     let uid = unique_id(7);
@@ -1127,6 +1160,61 @@ fn a_locked_node_without_an_id_goes_along_with_a_switch() {
     assert_eq!(d.node(), None);
     assert_eq!(d.due(ms(3), before), None);
     assert_eq!(d.due(ms(4), after), Some(Event::TryBitRate(rates())));
+}
+
+/// The start of the trial was permitted, so its end is too. Nothing else passes the closed lock.
+#[test]
+fn a_lock_that_closes_in_a_trial_lets_its_keep_through() {
+    let uid = unique_id(26);
+    let (d, now) = settled(uid);
+    let lock = lock(AccessMode::Locked);
+    let mut d = d.with_lock(lock);
+    let host = Source::Node(HOST);
+    let other = BusBitRates {
+        nominal: BitRate::new(250_000),
+        ..rates()
+    };
+    let keep = |seq, rates| {
+        let mut buf = [0u8; 96];
+        let keep = request::keep_bit_rate(UNib32(seq), uid, rates, &mut buf);
+        keep.unwrap().to_vec()
+    };
+    let refused = |d: &mut NodeDiscovery<'_>, now, message: &[u8]| {
+        assert_eq!(handle(d, now, host, message), None);
+        let (_, _, bytes) = sent(d, now).expect("a reply");
+        let why = reply_of(&bytes).1.expect_err("refused");
+        assert!(why.contains("Denied"), "{why}");
+    };
+
+    // no trial runs
+    refused(&mut d, now, &keep(3, rates()));
+
+    lock.open_for(BUTTON_WINDOW_DEFAULT);
+    let tried = handle(&mut d, now, host, &set_bit_rate(4, uid));
+    assert_eq!(tried, Some(Event::TryBitRate(rates())));
+    all_sent(&mut d, now);
+    lock.close();
+    let now = DeviceMicros::from_raw(now.raw() + 50_000);
+
+    // other bit rates, another trial, and a sender that can't be told
+    refused(&mut d, now, &keep(5, other));
+    refused(&mut d, now, &set_bit_rate(6, uid));
+    let anonymous = Source::Anonymous(PseudoId(3));
+    for (source, seq) in [(anonymous, 7), (host, 0)] {
+        assert_eq!(handle(&mut d, now, source, &keep(seq, rates())), None);
+        assert!(all_sent(&mut d, now).is_empty(), "no reply");
+    }
+
+    let kept = handle(&mut d, now, host, &keep(8, rates()));
+    assert_eq!(kept, Some(Event::SetBitRate(rates())));
+    let (_, _, bytes) = sent(&mut d, now).expect("a reply");
+    assert_eq!(reply_of(&bytes), (UNib32(8), Ok(vec![])));
+    // the next copy changes nothing, and gets the same answer
+    assert_eq!(handle(&mut d, now, host, &keep(9, rates())), None);
+    let (_, _, bytes) = sent(&mut d, now).expect("a reply");
+    assert_eq!(reply_of(&bytes), (UNib32(9), Ok(vec![])));
+    let later = DeviceMicros::from_raw(now.raw() + 5_000_000);
+    assert_eq!(d.due(later, SharedTime::Free), None, "the trial is over");
 }
 
 /// A new board joins a bus with its lock closed: it takes the id it asked for, once.

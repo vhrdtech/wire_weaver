@@ -19,6 +19,7 @@ impl Limits {
         &mut self,
         _now: DeviceMicros<u64>,
         _silence: Option<u64>,
+        _is_another: bool,
         _before: TimeQuality,
         _quality: TimeQuality,
     ) {

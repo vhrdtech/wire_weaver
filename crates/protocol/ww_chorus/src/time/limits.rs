@@ -65,6 +65,16 @@ pub struct RefusedStep {
     pub off: Micros<u32>,
 }
 
+/// Where the leader has its time from, as far as its quality tells.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+enum Origin {
+    Own,
+    /// It took over with a worse quality: it carries on the time of the leader before, until it gives its own
+    Before,
+    /// Its own quality got worse. When it gets better again, its time has no reason to be another one
+    Worse,
+}
+
 /// The settings, and what the node refuses by them.
 pub(super) struct Limits {
     pub(super) leaders: Leaders,
@@ -75,8 +85,7 @@ pub(super) struct Limits {
     line: Option<Fit>,
     /// Any time is taken until there is a new `line`, and up to this at least, in raw µs
     open_until: Option<u64>,
-    /// The source of the time went, and a node carries it on
-    is_carried: bool,
+    origin: Origin,
     /// How far the leader's time is off, while it is refused
     pub(super) step: Option<Micros<u32>>,
 }
@@ -89,7 +98,7 @@ impl Limits {
             step_max: None,
             line: None,
             open_until: None,
-            is_carried: false,
+            origin: Origin::Own,
             step: None,
         }
     }
@@ -109,22 +118,32 @@ impl Limits {
     }
 
     /// A sync of `quality` comes from the leader, `silence` µs after the last one that the node followed, which was of
-    /// `before`. No `silence` when this node was the leader.
+    /// `before`, and of another leader if `is_another`. No `silence` when this node was the leader.
     pub(super) fn heard_after(
         &mut self,
         now: DeviceMicros<u64>,
         silence: Option<u64>,
+        is_another: bool,
         before: TimeQuality,
         quality: TimeQuality,
     ) {
-        // a time that lost its source gives way to the first one with a source
-        let has_source_again = self.is_carried && quality < before;
+        // a time that lost its source gives way to the first one with a source, but a leader whose step is refused
+        // doesn't get it through by a worse quality in between
+        let has_source_again = quality < before
+            && match self.origin {
+                Origin::Own => false,
+                Origin::Before => true,
+                Origin::Worse => is_another,
+            };
         if has_source_again || silence.is_none_or(|silence| silence >= GONE) {
             self.open(now);
         }
-        self.is_carried = match silence {
-            Some(_) => quality > before || (self.is_carried && quality == before),
-            None => false,
+        self.origin = match self.origin {
+            _ if silence.is_none() || quality < before => Origin::Own,
+            Origin::Own if quality == before => Origin::Own,
+            _ if is_another => Origin::Before,
+            Origin::Own => Origin::Worse,
+            origin => origin,
         };
     }
 

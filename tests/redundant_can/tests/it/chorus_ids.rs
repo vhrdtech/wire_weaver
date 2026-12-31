@@ -120,6 +120,8 @@ async fn a_bit_rate_is_for_all_buses_or_refused() {
                     "{replies:?}"
                 );
                 assert_eq!(node.events()[before..], [Event::TryBitRate(rates)]);
+                // a keep right after the set is no proof of the new bit rates
+                world.sleep(ms(60)).await;
                 let mut buf = [0; 64];
                 let uid = UniqueId([board.uid; 16]);
                 let keep = request::keep_bit_rate(UNib32(8), uid, rates, &mut buf);

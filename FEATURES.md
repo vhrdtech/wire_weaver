@@ -2199,13 +2199,15 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   generated bus client, `ww bus watch --api`; tests in `wire_weaver_client` (`can::tests::discovery`). Missing: the
   first check of the workspace, and a run on boards. Left out: a node outside the role's groups that never published is
   not known to have the role. [Docs](docs/api/chorus.md#nodes-that-stop-publishing).
-- 🚧 **CBUS-25 Limits on the bus's time and trials of a node's bit rate** — `NodeTime::set_leaders` lists the time leaders
-  a node may follow, and `set_step_max` limits the step it takes while it follows one (feature `time-limits` of
-  `ww_device`, both allow all by default). A refused leader or step is told by `refused_leader` and `refused_step`. After
-  a real takeover, or when the node was away, any time is taken. `BusNode::set_bit_rate` is on trial like a switch of the
-  whole bus: without `keep_bit_rate`, or after a restart, the node is back at its old bit rates (EVO-121). Missing: the check
-  of the workspace, the measured flash. Left out: a list for the host (`BusTime`), a refusal that the node reports on
-  the bus by itself. Tests: `ww_chorus` (`time`, `bit_rate`, `discovery`), `tests/chorus` (`time`, `bus`).
+- 🚧 **CBUS-25 Limits on the bus's time and trials of a node's bit rate** — `NodeTime::set_leaders` lists the time
+  leaders a node may follow, and `set_step_max` limits the step it takes while it follows one (feature `time-limits` of
+  `ww_device`, both allow all by default). A refused leader or step is told by `refused_leader` and `refused_step`.
+  After a real takeover, or when the node was away, any time is taken. `BusNode::set_bit_rate` is on trial like a
+  switch of the whole bus: without `keep_bit_rate`, or after a restart, the node is back at its old bit rates
+  (EVO-121). Flash of the limits on a Cortex-M0+: 1120 B at `fw-z`, 1672 B at `fw-3`, and 136 B of static memory. The
+  trial of a node's bit rate is in every node with discovery: about 0.3 KB at `fw-z`. Missing: the check of the
+  workspace. Left out: a list for the host (`BusTime`), a refusal that the node reports on the bus by itself. Tests:
+  `ww_chorus` (`time`, `bit_rate`, `discovery`), `tests/chorus` (`time`, `bus`).
   [Docs](docs/transport/can.md#whose-time-a-node-takes).
 - 🧪 **CBUS-27 One owner per role and node id** — A host announces itself once a second with its roles, allocator and time
   leader (`HostHeartbeat`); a second host takes neither the roles nor the node id, and the programs of a hub are one
@@ -2227,7 +2229,9 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
   default. `wire_weaver::lock::NodeLock`, `ww_codegen!(.., lock = true)`, `NodeDiscovery::with_lock`, `ww api scaffold
   --lock`; tests in `tests/chorus` (`lock`), `tests/arming` (`lock_tests`) and `ww_chorus` (`discovery`). In both modes a
   lasting change to one node needs a sender with an id that waits for the reply. A credit sink asks the lock at its open
-  only. Missing: flash and RAM measured.
+  only. On a Cortex-M0+ at `fw-z` the lock takes 764 B of flash and 28 B of static memory in a node with discovery
+  (1016 B of flash at `fw-3`), and 764 B and 32 B in a server with six guarded items. A node without the lock pays about
+  0.2 KB for the check that somebody waits for the answer to a lasting change.
   [Docs](docs/advanced/lock.md).
 - ✅ **CBUS-13 Chorus on the blocking server** — `ww_device`'s `blocking::Server::on_bus` serves Data1 with the code of
   the async server: `with_chorus`, `with_discovery`, `with_time`, groups, staged steps and bit-rate trials, no heap.

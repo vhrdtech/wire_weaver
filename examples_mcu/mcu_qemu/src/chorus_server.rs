@@ -17,6 +17,8 @@ use ww_tap::NoTap;
 #[path = "../../../tests/chorus/src/joint_board.rs"]
 #[expect(dead_code, reason = "the tests use more of the board")]
 mod joint_board;
+#[cfg(feature = "chorus-lock")]
+pub use joint_board::LOCK;
 pub use joint_board::{JointBoard, api_impl};
 
 /// The longest message in either direction.
@@ -206,8 +208,8 @@ pub fn discovery() -> &'static mut ww_chorus::discovery::NodeDiscovery<'static> 
     use wire_weaver::ww_version::{Version, WireVersion};
     use ww_chorus::discovery::{IdPolicy, KeptId, NodeConfig, NodeDiscovery};
     use ww_chorus::ww_chorus_api::{GroupId, Membership, NodeId, Rank, UniqueId};
-    static DISCOVERY: ConstStaticCell<NodeDiscovery<'static>> =
-        ConstStaticCell::new(NodeDiscovery::new(
+    static DISCOVERY: ConstStaticCell<NodeDiscovery<'static>> = {
+        let part = NodeDiscovery::new(
             NodeConfig {
                 unique_id: UniqueId([0x5a; 16]),
                 api_hash: &[0xcd, 0xab, 0x12, 0x34],
@@ -228,7 +230,11 @@ pub fn discovery() -> &'static mut ww_chorus::discovery::NodeDiscovery<'static> 
             )))),
             None,
             1,
-        ));
+        );
+        #[cfg(feature = "chorus-lock")]
+        let part = part.with_lock(&LOCK);
+        ConstStaticCell::new(part)
+    };
     DISCOVERY.take()
 }
 
@@ -247,5 +253,15 @@ pub fn bus_time() -> (
     static TIME: ConstStaticCell<NodeTime> = ConstStaticCell::new(NodeTime::new(PERIOD));
     static CLOCK: ConstStaticCell<Cell<SlewClock>> =
         ConstStaticCell::new(Cell::new(SlewClock::new()));
-    (TIME.take(), CLOCK.take())
+    let time = TIME.take();
+    #[cfg(feature = "chorus-time-limits")]
+    {
+        use core::hint::black_box;
+        use wire_weaver::shrink_wrap::UNib32;
+        use ww_chorus::{time::Leaders, ww_chorus_api::NodeId};
+        let nodes = black_box([NodeId(UNib32(1)), NodeId(UNib32(2))]);
+        time.set_leaders(Leaders::only(&nodes).expect("node ids of CAN"));
+        time.set_step_max(Some(ww_si::Micros::new(black_box(1000))));
+    }
+    (time, CLOCK.take())
 }

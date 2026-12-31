@@ -333,17 +333,17 @@ them.
 --8<-- "docs/generated/measured/chorus_commit.txt"
 
 ```console
---8<-- "docs/generated/measured/chorus.txt:2:27"
+--8<-- "docs/generated/measured/chorus.txt:2:44"
 ```
 
 ??? note "At `fw-3`"
 
     ```console
-    --8<-- "docs/generated/measured/chorus.txt:69:94"
+    --8<-- "docs/generated/measured/chorus.txt:86:128"
     ```
 
-At `fw-z`, the node adds about 3.6 KB of flash to a device that already serves link sessions. A device that serves
-the bus only is about 4.2 KB smaller than one that serves sessions only. A request for a role that the node lacks
+At `fw-z`, the node adds about 3.8 KB of flash to a device that already serves link sessions. A device that serves
+the bus only is about 4.9 KB smaller than one that serves sessions only. A request for a role that the node lacks
 costs a third of one that runs.
 
 The stack figures include the future of the async server, about 1.2 KB, because the measured program polls it from

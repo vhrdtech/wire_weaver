@@ -25,6 +25,7 @@ pub struct JointBoard {
     pub stopping: Option<ReplyTo>,
 }
 
+#[cfg(not(feature = "chorus-lock"))]
 // --8<-- [start:codegen]
 /// The generated server.
 pub mod api_impl {
@@ -37,6 +38,25 @@ pub mod api_impl {
     );
 }
 // --8<-- [end:codegen]
+
+/// The generated server of a board with a lock (CBUS-26).
+#[cfg(feature = "chorus-lock")]
+pub mod api_impl {
+    wire_weaver::ww_codegen!(
+        chorus_node_api :: joint_board :: JointBoard for super::JointBoard,
+        server = true, no_alloc = true, use_async = true,
+        method_model = "joint.freeze=deferred, _=immediate",
+        lock = true,
+        introspect = "no_docs",
+        chorus = chorus_bus_api::Robot,
+    );
+}
+
+/// The lock of the board, on a clock that the compiler can't see through.
+#[cfg(feature = "chorus-lock")]
+pub static LOCK: wire_weaver::lock::NodeLock = wire_weaver::lock::NodeLock::new(|| {
+    wire_weaver::lifecycle::Instant::from_millis(core::hint::black_box(0))
+});
 
 impl JointBoard {
     /// At rest.
@@ -55,6 +75,11 @@ impl JointBoard {
 
     fn staged_state(&mut self) -> &mut api_impl::StagedState {
         &mut self.staged
+    }
+
+    #[cfg(feature = "chorus-lock")]
+    fn node_lock(&self) -> &wire_weaver::lock::NodeLock {
+        &LOCK
     }
 
     async fn identify(&mut self, _cx: &mut Context<'_, impl EventOut>) -> RpcResult<()> {

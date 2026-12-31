@@ -13,6 +13,8 @@ description = "Tests of the Chorus node runtime (CBUS-3): the generated table, a
 default = ["std"]
 # default, unused here: this crate has no no_std gate and no owned/borrowed derive choice
 std = []
+# the joint board with the lock of a node (CBUS-26), only for its flash budget: mcu_qemu includes the file of the board
+chorus-lock = []
 
 [dependencies]
 chorus_bus_api = { workspace = true, features = ["std"] }

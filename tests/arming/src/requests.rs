@@ -177,6 +177,27 @@ pub fn observe_state(seq: u32, level: &[u32]) -> Vec<u8> {
     request.finish().unwrap().to_vec()
 }
 
+/// The requests `take`, `take` without a time, `feed`, `values`, `end` and `describe` of a hold on the first level, as
+/// wire_weaver 0.30 wrote them. `ExtendedKind` had them under the number 0, which stays reserved.
+pub fn old_hold_requests() -> Vec<Vec<u8>> {
+    let requests = [
+        "8080808000400f0088776655443322118ce762656e63680501a1",
+        "8080808000400f00887766554433221100000391",
+        "8080808000400f0188776655443322110191",
+        "8080808000400f0288776655443322110001111cd4881322053203a1",
+        "8080808000400f03887766554433221110010391",
+        "8080808000400f0411",
+    ];
+    let byte = |hex: &[u8]| {
+        let hex = str::from_utf8(hex).expect("hex digits");
+        u8::from_str_radix(hex, 16).expect("hex digits")
+    };
+    let requests = requests.into_iter();
+    requests
+        .map(|hex| hex.as_bytes().chunks(2).map(byte).collect())
+        .collect()
+}
+
 /// Any request to an item.
 pub fn of_kind(seq: u32, path: &[u32], kind: RequestKind<'_>) -> Vec<u8> {
     let path = indices(path);

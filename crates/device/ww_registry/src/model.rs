@@ -34,7 +34,7 @@ const OWN_CRATE: u32 = 0;
 const UNITS_CRATE: u32 = 1;
 
 /// The version of the `exact_units` this crate is built with; a test compares it with `Cargo.lock`.
-const EXACT_UNITS: FullVersion<'static> = FullVersion::new("exact_units", Version::new(0, 3, 1));
+const EXACT_UNITS: FullVersion<'static> = FullVersion::new("exact_units", Version::new(0, 3, 4));
 
 /// The unit and step of a plain number with a range: only a `Fixed` carries bounds that clients check.
 const PLAIN: Quantity = Quantity {

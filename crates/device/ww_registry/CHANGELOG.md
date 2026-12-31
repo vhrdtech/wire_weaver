@@ -18,4 +18,5 @@
 
 ### Fixes
 
+- The model names exact_units 0.3.4, which the crate is built from.
 - A range of decimal numbers has its exponent as `i8` in the model, as a generated server's (SRV-123).

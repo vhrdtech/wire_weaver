@@ -30,19 +30,19 @@ use wire_weaver::shrink_wrap::tail_bytes::TailBytes;
 use wire_weaver::shrink_wrap::{
     self, BufReader, BufWriter, DeserializeShrinkWrap, RefVec, SerializeShrinkWrap,
 };
-use ww_client_server::ResourceIndex;
 use ww_client_server::builder::{RequestWriter, StreamKind};
 use ww_client_server::observe::{
     Batched, ObserveEntry, ObserveGranted, ObserveMode, ObserveRefusal, ObserveRequest,
 };
 use ww_client_server::util::{Routed, RoutedKind};
 use ww_client_server::ww_si::{Bytes, Count, Micros, Second, units};
+use ww_client_server::{ResourceIndex, err_seq};
 use ww_link::WireVersion;
 
 use super::error::Failure;
 use super::ring::{Pushed, RECORD_HEAD_LEN, Reader, RecordRing, Writer};
 use super::route::{Door, End, RouteEnd, RouteMessage, RoutePath, Ticket, sealed};
-use super::{Caller, Route, RouteError};
+use super::{CallError, Caller, Route, RouteError};
 
 /// Passes the slots of a level's update in front of the one with this index. The generator makes one per level: it
 /// knows the types.
@@ -253,6 +253,12 @@ fn ended(end: RouteError, refused: &Mutex<Cell<Option<ObserveRefused>>>) -> Obse
     let refused = critical_section::with(|cs| refused.borrow(cs).get());
     match (end, refused) {
         (RouteError::Own, Some(refused)) => ObserveError::Refused(refused),
+        // a board without any observable property has nothing to refuse them one by one
+        (RouteError::Refused(CallError::Refused(refusal)), _)
+            if refusal.err_seq == err_seq::OBSERVE_PATH =>
+        {
+            ObserveError::Refused(ObserveRefused::NotObservable)
+        }
         (end, _) => ObserveError::Ended(end),
     }
 }

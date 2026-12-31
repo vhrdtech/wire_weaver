@@ -1149,6 +1149,37 @@ pub(crate) mod tests {
         assert!(compat.mismatches().is_empty());
     }
 
+    /// A property with `+observe` on the client only (EVO-118) is used: the device, which can only be the older one on a
+    /// wire line, refuses to observe it. Another `+batched` is refused here, as by `ww api check`.
+    #[test]
+    fn observable_on_the_client_only() {
+        let api = |status: &str| {
+            format!(
+                r#"
+                #[ww_api_root(wire = "w1.0")]
+                #[effect(edit)]
+                pub trait Api {{
+                    property!({status} status: u8);
+                }}
+            "#
+            )
+        };
+        let of = |client: &str, device: &str| compat(&api(client), &api(device));
+        for (client, device) in [
+            ("ro+observe", "ro"),
+            ("ro", "ro+observe"),
+            ("rw+observe+batched", "rw"),
+        ] {
+            let compat = of(client, device);
+            assert_eq!(verdict(&compat, &[0]), Verdict::Compatible, "{client}");
+            assert!(compat.mismatches().is_empty(), "{client}");
+        }
+        let batched = of("ro+observe+batched", "ro+observe");
+        assert_incompatible(&batched, &[0], "on the client");
+        let written = of("rw+observe", "ro+observe");
+        assert_incompatible(&written, &[0], "on the client");
+    }
+
     #[test]
     fn method_signatures() {
         let client = r#"

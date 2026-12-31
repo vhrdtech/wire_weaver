@@ -35,7 +35,7 @@ use ww_version::{ApiHashPairOwned, FullVersionOwned, WireVersion};
 
 /// The record format. Bump it when the record, the put-back ([ww_self::inline]) or the resource comparison
 /// ([crate::compat]) change what they produce: records of another format are learned again.
-const FORMAT: u16 = 1;
+const FORMAT: u16 = 2;
 
 /// First bytes of a record file.
 const MAGIC: [u8; 8] = *b"wwlearn\0";

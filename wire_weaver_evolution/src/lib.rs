@@ -948,6 +948,9 @@ impl<'a> Checker<'a> {
         if let Some(unwrapped) = bounds.unwrapped.first() {
             return Err(unwrapped.describe(OLD));
         }
+        if let Some(gained) = bounds.observe_gained.first() {
+            return Err(format!("{gained} gained +observe"));
+        }
         Ok(())
     }
 
@@ -1270,6 +1273,7 @@ impl<'a> Checker<'a> {
         }
         self.bounds_raised(path, bounds.narrower);
         self.unwrapped(path, &bounds.unwrapped);
+        self.observe_gained(path, new_item, &bounds.observe_gained);
         self.compare_error_lists(path, old_item, new_item);
         self.compare_optional(path, old_item, new_item);
         self.compare_meta(path, old_item.meta.as_ref(), new_item.meta.as_ref());
@@ -1538,6 +1542,20 @@ impl<'a> Checker<'a> {
     fn bounds_raised(&mut self, path: &str, narrower: Vec<String>) {
         for msg in narrower {
             self.adds(format!("{path}: max length raised ({msg})"));
+        }
+    }
+
+    /// Properties that gained `+observe` (EVO-118): `item` itself, or ones in the trait it implements. Compatible, a
+    /// device of the old version refuses to observe them and does the rest.
+    fn observe_gained(&mut self, path: &str, item: &ApiItemOwned, gained: &[String]) {
+        for property in gained {
+            let place = match &item.kind {
+                ApiItemKindOwned::Property { .. } => path.to_string(),
+                _ => format!("{path}::{property}"),
+            };
+            self.adds(format!(
+                "{place}: +observe added (an older device refuses to observe it, reading it works)"
+            ));
         }
     }
 
@@ -2161,6 +2179,7 @@ mod tests {
     mod mount;
     mod moved_from;
     mod moved_type;
+    mod observe_gained;
     mod older_format;
     mod root_cause;
     mod settings;

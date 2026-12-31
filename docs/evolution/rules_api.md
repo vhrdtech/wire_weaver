@@ -125,6 +125,14 @@ Making a [[property]] `+batched`, or taking that away, changes the slot that [[o
 API crate. [Streams that lose nothing](../advanced/lossless.md) and [Batching streams](../advanced/batched_streams.md) describe these
 kinds.
 
+A property that gains `+observe` is an addition: a new revision of the [[wire version]]. The slots of an update are
+[[resource]] indices, so no other property moves. A client of the new version reads and writes the property on an older
+device as before. The older device refuses to observe that property alone, with `NotObservable`, and sends the others of
+the [[trait level]]. A client that asks only for refused properties gets `Error::Unsupported`, which names them; an
+[[observer]] kept over a reconnect onto such a device ends. `ww api check` reports the addition with this consequence,
+and link setup accepts the device. Taking `+observe` away breaks the API crate, because clients of the old version
+observe the property.
+
 Making a property `#[staged]`, or taking that away, also breaks the API crate. The bytes of a write stay the same, but
 the write takes effect at another moment: a client of the other version would not send the commit, or would expect a
 write to apply at once. [Staged and timed writes](../advanced/staged.md) describes staged properties.

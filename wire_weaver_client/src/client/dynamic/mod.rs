@@ -726,7 +726,8 @@ impl DynResource {
 
     /// Observe this trait level's `+observe` properties without generated code (TOOL-11): one device subscription
     /// for the whole level, decoded from introspection alone. `entries` is the mode to request per resource index
-    /// (see [Self::observable_properties]); an index that isn't `+observe` is refused by the device.
+    /// (see [Self::observable_properties]); an index that isn't `+observe` is refused by the device,
+    /// and one that observes none of them gives [Error::Unsupported].
     pub async fn observe(
         &self,
         cmd: &Commander,
@@ -734,7 +735,7 @@ impl DynResource {
     ) -> Result<DynObserver, Error> {
         let cmd = &*self.on(cmd)?;
         let schema = Arc::new(self.observe_schema()?);
-        let prepared = observe_prepared(cmd, self.path_kind()?, entries);
+        let prepared = observe_prepared(cmd, self.path_kind()?, entries, &schema);
         Ok(DynObserver::new(prepared.subscribe().await?, schema))
     }
 
@@ -746,7 +747,7 @@ impl DynResource {
     ) -> Result<DynObserver, Error> {
         let cmd = &*self.on(cmd)?;
         let schema = Arc::new(self.observe_schema()?);
-        let prepared = observe_prepared(cmd, self.path_kind()?, entries);
+        let prepared = observe_prepared(cmd, self.path_kind()?, entries, &schema);
         Ok(DynObserver::new(prepared.subscribe_blocking()?, schema))
     }
 
@@ -1668,6 +1669,10 @@ fn observe_prepared(
     cmd: &Commander,
     path: PathKind<'_>,
     entries: BTreeMap<u32, ObserveMode>,
+    schema: &LevelSchema,
 ) -> PreparedObserve<DynUpdate, DynUpdate> {
-    cmd.prepare_observe::<DynUpdate, DynUpdate>(path, DynConfig(entries), Some)
+    let mut prepared = cmd.prepare_observe::<DynUpdate, DynUpdate>(path, DynConfig(entries), Some);
+    let names = schema.props().iter();
+    prepared.names = Arc::new(names.map(|(i, name, _)| (*i, name.clone())).collect());
+    prepared
 }

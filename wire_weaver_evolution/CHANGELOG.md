@@ -1,5 +1,9 @@
 ## Unreleased
 
+### Features
+
+- A property that gains `+observe` is an addition, a new wire revision; losing it stays a break (EVO-118).
+
 ### Fixes
 
 - The value type of a `Niched` is compared by meaning: a unit's or scale's new path is no longer a break (EVO-17).

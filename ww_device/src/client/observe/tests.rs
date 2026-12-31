@@ -7,8 +7,8 @@ use std::vec::Vec;
 use wire_weaver::shrink_wrap::UVlq32;
 use wire_weaver::shrink_wrap::option_any_vec::OptionAnyVecWriter;
 use ww_client_server::observe::{Budget, ObserveRefused as WireRefused};
-use ww_client_server::util::ser_value_event;
-use ww_client_server::{Event, EventKind, resource_path};
+use ww_client_server::util::{ser_err_event, ser_value_event};
+use ww_client_server::{Error, Event, EventKind, resource_path};
 
 use super::*;
 use crate::client::pool::Pool;
@@ -60,6 +60,11 @@ fn answer(list: &[&dyn Route], refused: &[WireRefused]) {
     let (mut value, mut event) = ([0; 64], [0; 64]);
     let value = granted.to_ww_bytes(&mut value).unwrap();
     let event = ser_value_event(&mut event, SEQ, value).unwrap();
+    answer_with(list, event);
+}
+
+/// Sends what is due; the board answers an open with `event`.
+fn answer_with(list: &[&dyn Route], event: &[u8]) {
     loop {
         run::advance(list, 0, true, &|_| Ok(()));
         let mut scratch = [0; 64];
@@ -407,4 +412,20 @@ fn a_value_for_the_task_before_is_not_given_to_the_next_one() {
 #[test]
 fn a_batch_is_as_long_as_a_board_makes_it() {
     assert_eq!(BATCH_LEN_MAX, ww_stream::batch::MAX_BATCH);
+}
+
+/// A board without any observable property answers `Observe` itself with an error: the same end as a refused property.
+#[test]
+fn a_board_that_observes_nothing_refuses_the_property() {
+    let (pool, observed) = (Pool1::with_clock(NoClock), Observed::new());
+    let list: [&dyn Route; 1] = [&observed];
+    let _routes = Routes::new(pool.shared(), &list);
+    let mut watch = watch(&pool, &observed);
+    let mut event = [0; 64];
+    let error = Error::bad_path(err_seq::OBSERVE_PATH);
+    let event = ser_err_event(&mut event, SEQ, error).unwrap();
+    answer_with(&list, event);
+    let why = ObserveError::Refused(ObserveRefused::NotObservable);
+    assert_eq!(now(watch.changed()), Some(Err(why)));
+    assert!(!watch.is_open());
 }

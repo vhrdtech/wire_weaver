@@ -38,7 +38,10 @@ use wire_weaver::shrink_wrap::{
 };
 pub use ww_client_server::observe::{BatchedOwned, ObserveMode, ObserveRefusal, ObserveRefused};
 use ww_client_server::observe::{Budget, ObserveEntry, ObserveGrantedOwned, ObserveRequestOwned};
-use ww_client_server::{PathKindOwned, RequestKindOwned, RequestOwned, ResourceIndex};
+use ww_client_server::{
+    ErrorKindOwned, ErrorOwned, PathKindOwned, RequestKindOwned, RequestOwned, ResourceIndex,
+    err_seq,
+};
 use ww_si::Micros;
 pub use ww_si::Second;
 use ww_version::ImageFacts;
@@ -110,6 +113,36 @@ pub trait LevelConfig: Default + Clone + Debug + PartialEq + Send + Sync + 'stat
     /// Modes by resource index
     fn to_entries(&self) -> BTreeMap<u32, ObserveMode>;
     fn from_entries(entries: &BTreeMap<u32, ObserveMode>) -> Self;
+    /// Names of the level's observable properties by resource index, for messages; empty when unknown.
+    fn names() -> &'static [(u32, &'static str)] {
+        &[]
+    }
+}
+
+/// Names of a level's observable properties, by resource index.
+pub(crate) type PropertyNames = Arc<BTreeMap<u32, String>>;
+
+/// The names `C` has.
+pub(crate) fn names_of<C: LevelConfig>() -> PropertyNames {
+    let names = C::names().iter();
+    Arc::new(names.map(|(i, name)| (*i, name.to_string())).collect())
+}
+
+/// The name of the property at `index`, `#index` without one.
+fn name_of(names: &BTreeMap<u32, String>, index: u32) -> String {
+    names
+        .get(&index)
+        .cloned()
+        .unwrap_or_else(|| format!("#{index}"))
+}
+
+/// Whether the device never sends the property, whatever the mode: an older one than its `+observe` (EVO-118), or one
+/// built without it.
+fn is_unobservable(reason: ObserveRefusal) -> bool {
+    matches!(
+        reason,
+        ObserveRefusal::NotObservable | ObserveRefusal::NoSuchIndex
+    )
 }
 
 /// Settings of a level by resource index, what [LevelConfig] converts to and from.
@@ -139,6 +172,22 @@ impl ObserveConfig {
         }
         merged.entries.retain(|_, m| !matches!(m, ObserveMode::Off));
         merged
+    }
+
+    /// The properties observed when `refused` says that the device observes none of them; `None` when at least one
+    /// may come, or none was asked for.
+    fn all_unobservable(&self, refused: &[ObserveRefused]) -> Option<Vec<u32>> {
+        let is_refused = |index: u32| {
+            let mut refused = refused.iter().filter(|r| r.index.get().0 == index);
+            refused.any(|r| is_unobservable(r.reason))
+        };
+        let asked = self.entries.iter();
+        let asked: Vec<u32> = asked
+            .filter(|(_, mode)| !matches!(mode, ObserveMode::Off))
+            .map(|(index, _)| *index)
+            .collect();
+        let is_none = !asked.is_empty() && asked.iter().all(|index| is_refused(*index));
+        is_none.then_some(asked)
     }
 }
 
@@ -306,8 +355,9 @@ pub enum ObserveEvent<T> {
     Dropped {
         events: u64,
     },
-    /// The element of a resource array the level belongs to was removed on the device (API-63): nothing more
-    /// comes, the next `recv` returns [StreamError::Closed]. Observing the same index again later starts anew.
+    /// The element of a resource array the level belongs to was removed on the device (API-63), or the device
+    /// after a reconnect observes none of this observer's properties (EVO-118): nothing more comes, the next `recv`
+    /// returns [StreamError::Closed]. Observing again later starts anew.
     Ended,
 }
 
@@ -364,6 +414,8 @@ struct QueueInner {
     dropped_total: u64,
     /// Nothing more will come
     closed: bool,
+    /// Because the device ended it, see [ObserveEvent::Ended]
+    ended: bool,
 }
 
 impl Queue {
@@ -376,6 +428,7 @@ impl Queue {
                 unreported: 0,
                 dropped_total: 0,
                 closed: false,
+                ended: false,
             }),
             notify: tokio::sync::Notify::new(),
             cond: Condvar::new(),
@@ -410,6 +463,13 @@ impl Queue {
     fn close(&self) {
         self.lock().closed = true;
         self.wake();
+    }
+
+    /// Nothing more comes from the device, the connection stays.
+    fn end(&self) {
+        self.push(QueueItem::Ended);
+        self.lock().ended = true;
+        self.close();
     }
 
     fn wake(&self) {
@@ -561,11 +621,20 @@ impl<U: LevelUpdate> LatestCache for Latest<U> {
     }
 }
 
+/// One observer as its level keeps it.
+struct LevelObserver {
+    /// What it asks for
+    cfg: ObserveConfig,
+    queue: Arc<Queue>,
+    /// The request whose answer is the first one for it, see [LevelState::sent_gen]
+    first_gen: u64,
+}
+
 struct LevelState {
     /// The tags of its requests: every observer's are built for the same API, though the views they are of may differ
     /// (SRV-129)
     tags: MountTags,
-    observers: BTreeMap<u64, (ObserveConfig, Arc<Queue>)>,
+    observers: BTreeMap<u64, LevelObserver>,
     next_id: u64,
     /// By update type of the observers so far
     latest: HashMap<TypeId, Box<dyn LatestCache>>,
@@ -622,6 +691,20 @@ impl LevelState {
         });
     }
 
+    /// The answer of a device that observes nothing: every property asked for refused.
+    fn all_refused(&self) -> Granted<BTreeMap<u32, ObserveMode>> {
+        let asked = ObserveConfig::merge(self.observers.values().map(|o| &o.cfg));
+        let refused = asked.entries.keys().map(|&index| ObserveRefused {
+            index: ResourceIndex::new(UNib32(index)),
+            reason: ObserveRefusal::NotObservable,
+        });
+        Granted {
+            modes: BTreeMap::new(),
+            budget: 0,
+            refused: refused.collect(),
+        }
+    }
+
     /// The device answered the newest request: [Self::granted] is what it applies now.
     fn is_granted_current(&self) -> bool {
         self.sent.is_some() && self.granted_gen == self.sent_gen
@@ -631,6 +714,13 @@ impl LevelState {
 impl Level {
     fn lock(&self) -> MutexGuard<'_, LevelState> {
         self.state.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// What the device applies now, `None` while its answer is on the way.
+    fn current(&self) -> Option<Granted<BTreeMap<u32, ObserveMode>>> {
+        let state = self.lock();
+        let granted = state.granted.clone();
+        granted.filter(|_| state.is_granted_current())
     }
 }
 
@@ -668,7 +758,7 @@ impl LevelRoute for Level {
                 warn!("property update of {:?} not decoded: {e:?}", self.path);
             }
         }
-        for (_, queue) in state.observers.values() {
+        for LevelObserver { queue, .. } in state.observers.values() {
             queue.push(QueueItem::Update(raw.clone()));
         }
     }
@@ -681,7 +771,7 @@ impl LevelRoute for Level {
         state.last.clear();
         // the device may have restarted its clock
         state.time.restart();
-        for (_, queue) in state.observers.values() {
+        for LevelObserver { queue, .. } in state.observers.values() {
             queue.push(QueueItem::Disconnected);
             if !keep {
                 queue.close();
@@ -692,7 +782,7 @@ impl LevelRoute for Level {
     fn on_detached(&self) {
         let state = self.lock();
         if state.routed {
-            for (_, queue) in state.observers.values() {
+            for LevelObserver { queue, .. } in state.observers.values() {
                 queue.close();
             }
         }
@@ -703,9 +793,8 @@ impl LevelRoute for Level {
         state.ended = true;
         state.routed = false;
         state.sent = None;
-        for (_, queue) in state.observers.values() {
-            queue.push(QueueItem::Ended);
-            queue.close();
+        for observer in state.observers.values() {
+            observer.queue.end();
         }
     }
 
@@ -772,7 +861,7 @@ impl Level {
                 }),
             })
         };
-        let merged = ObserveConfig::merge(state.observers.values().map(|(cfg, _)| cfg));
+        let merged = ObserveConfig::merge(state.observers.values().map(|o| &o.cfg));
         if !force && state.sent.as_ref() == Some(&merged) {
             return Ok(Pending {
                 route,
@@ -808,7 +897,11 @@ impl Level {
         answer: Result<Vec<u8>, Error>,
     ) -> Result<Granted<BTreeMap<u32, ObserveMode>>, Error> {
         let mut state = self.lock();
-        let granted = answer.and_then(|bytes| parse_granted(&bytes));
+        let granted = match answer {
+            // no observable property anywhere, so nothing in the device to refuse them one by one (SRV-54)
+            Err(Error::RemoteError(e)) if observes_nothing(&e) => Ok(state.all_refused()),
+            answer => answer.and_then(|bytes| parse_granted(&bytes)),
+        };
         let granted = match granted {
             Ok(granted) => granted,
             Err(e) => {
@@ -822,9 +915,14 @@ impl Level {
         if generation >= state.granted_gen {
             state.granted_gen = generation;
             state.granted = Some(granted.clone());
-            if std::mem::take(&mut state.resuming) {
-                for (_, queue) in state.observers.values() {
-                    queue.push(QueueItem::Resumed);
+            let is_resumed = std::mem::take(&mut state.resuming);
+            for observer in state.observers.values() {
+                let is_first = observer.first_gen == generation;
+                let gets_none = || observer.cfg.all_unobservable(&granted.refused).is_some();
+                if (is_resumed || is_first) && gets_none() {
+                    observer.queue.end();
+                } else if is_resumed {
+                    observer.queue.push(QueueItem::Resumed);
                 }
             }
         }
@@ -861,6 +959,11 @@ fn request_bytes(
         }),
     };
     Ok(req.to_ww_bytes_owned()?)
+}
+
+/// The answer of a device to any `Observe` when it has no observable property at the path, or none at all.
+fn observes_nothing(e: &ErrorOwned) -> bool {
+    e.err_seq.0 == err_seq::OBSERVE_PATH && matches!(e.kind, ErrorKindOwned::BadPath)
 }
 
 fn parse_granted(bytes: &[u8]) -> Result<Granted<BTreeMap<u32, ObserveMode>>, Error> {
@@ -959,6 +1062,7 @@ pub struct Observer<U: LevelUpdate, T = U> {
     queue: Arc<Queue>,
     transport: TransportCommander,
     image_facts: ImageFacts,
+    names: PropertyNames,
     extract: Extract<U, T>,
     /// The updates its properties' values were last in when it came, see [PreparedObserve::with_last].
     seed: Vec<(u32, Arc<RawUpdate>)>,
@@ -993,6 +1097,7 @@ pub struct PreparedObserve<U: LevelUpdate, T> {
     pub(crate) postpone_err: Result<(), Error>,
     pub(crate) transport: TransportCommander,
     pub(crate) image_facts: ImageFacts,
+    pub(crate) names: PropertyNames,
     pub(crate) path: Vec<ResourceIndex>,
     pub(crate) cfg: ObserveConfig,
     pub(crate) queue_bytes: usize,
@@ -1050,9 +1155,12 @@ impl<U: LevelUpdate, T> PreparedObserve<U, T> {
         let id = state.next_id;
         state.next_id += 1;
         let queue = Queue::new(self.queue_bytes);
-        state
-            .observers
-            .insert(id, (self.cfg.clone(), queue.clone()));
+        let observer = LevelObserver {
+            cfg: self.cfg.clone(),
+            queue: queue.clone(),
+            first_gen: 0,
+        };
+        state.observers.insert(id, observer);
         state.add_latest::<U>();
         let seed = match self.with_last {
             true => (self.cfg.entries.keys())
@@ -1065,6 +1173,10 @@ impl<U: LevelUpdate, T> PreparedObserve<U, T> {
             .timeout
             .unwrap_or_else(|| self.transport.default_timeout());
         let pending = level.pending(&mut state, &self.transport.mount, timeout, force);
+        let generation = state.sent_gen;
+        if let Some(observer) = state.observers.get_mut(&id) {
+            observer.first_gen = generation;
+        }
         drop(state);
         let observer = Observer {
             level: level.clone(),
@@ -1072,6 +1184,7 @@ impl<U: LevelUpdate, T> PreparedObserve<U, T> {
             queue,
             transport: self.transport.clone(),
             image_facts: self.image_facts,
+            names: self.names.clone(),
             extract: self.extract,
             seed,
             pending: VecDeque::new(),
@@ -1089,16 +1202,48 @@ impl<U: LevelUpdate, T> PreparedObserve<U, T> {
         Ok((observer, send_pending(permits, pending)))
     }
 
-    /// Subscribe: returns once the device answered with what it applies.
+    /// The observer once what the device applies is known: an error when the device observes none of the properties
+    /// asked for (EVO-118), as nothing would ever come.
+    fn subscribed(
+        self,
+        observer: Observer<U, T>,
+        answer: Option<(u64, Result<Vec<u8>, Error>)>,
+    ) -> Result<Observer<U, T>, Error> {
+        let granted = match answer {
+            Some((generation, answer)) => Some(observer.level.answered(generation, answer)?),
+            None => observer.level.current(),
+        };
+        let refused = granted.map_or(vec![], |granted| granted.refused);
+        // one by path gives each refusal with its reason
+        if !self.with_last
+            && let Some(refused) = self.cfg.all_unobservable(&refused)
+        {
+            let names: Vec<_> = refused.iter().map(|i| name_of(&self.names, *i)).collect();
+            return Err(Error::Unsupported {
+                what: "observing properties",
+                reason: format!(
+                    "it doesn't observe {} (an older device, or one built without it), read instead",
+                    names.join(", ")
+                ),
+            });
+        }
+        Ok(observer)
+    }
+
+    /// Subscribe: returns once the device answered with what it applies. [Error::Unsupported] when it observes none of
+    /// the properties asked for; [Observer::refusals] has the ones it refused when it observes others.
     pub async fn subscribe(mut self) -> Result<Observer<U, T>, Error> {
         std::mem::replace(&mut self.postpone_err, Ok(()))?;
         let permits = self.transport.reserve(2).await?;
         let (observer, wait) = self.start(permits)?;
-        if let Some((done_rx, generation)) = wait {
-            let answer = done_rx.await.unwrap_or(Err(Error::EventLoopNotRunning));
-            observer.level.answered(generation, answer)?;
-        }
-        Ok(observer)
+        let answer = match wait {
+            Some((done_rx, generation)) => {
+                let answer = done_rx.await.unwrap_or(Err(Error::EventLoopNotRunning));
+                Some((generation, answer))
+            }
+            None => None,
+        };
+        self.subscribed(observer, answer)
     }
 
     /// Blocking variant of [Self::subscribe].
@@ -1106,13 +1251,13 @@ impl<U: LevelUpdate, T> PreparedObserve<U, T> {
         std::mem::replace(&mut self.postpone_err, Ok(()))?;
         let permits = futures_lite::future::block_on(self.transport.reserve(2))?;
         let (observer, wait) = self.start(permits)?;
-        if let Some((done_rx, generation)) = wait {
+        let answer = wait.map(|(done_rx, generation)| {
             let answer = done_rx
                 .blocking_recv()
                 .unwrap_or(Err(Error::EventLoopNotRunning));
-            observer.level.answered(generation, answer)?;
-        }
-        Ok(observer)
+            (generation, answer)
+        });
+        self.subscribed(observer, answer)
     }
 }
 
@@ -1253,10 +1398,20 @@ impl<U: LevelUpdate, T> Observer<U, T> {
         self.queue.lock().dropped_total
     }
 
-    /// Whether the device ended the level (API-63, its element of a resource array was removed): no update comes
-    /// after the queued ones, and the connection stays.
+    /// Whether the device ended it (its element of a resource array was removed, API-63, or the device after a
+    /// reconnect observes none of its properties, EVO-118): no update comes after the queued ones, and the connection
+    /// stays.
     pub fn is_ended(&self) -> bool {
-        self.level.is_ended()
+        self.level.is_ended() || self.queue.lock().ended
+    }
+
+    /// The entries of the level's last request that the device did not apply ([Granted::refused]), by property name.
+    pub fn refusals(&self) -> Vec<(String, ObserveRefusal)> {
+        let state = self.level.lock();
+        let refused = state.granted.iter().flat_map(|g| &g.refused);
+        refused
+            .map(|r| (name_of(&self.names, r.index.get().0), r.reason))
+            .collect()
     }
 
     /// What the device applies to the level (for all its observers), None before it answered: as of the last
@@ -1301,10 +1456,16 @@ impl<U: LevelUpdate, T> Observer<U, T> {
                 self.level.path
             )));
         }
-        if let Some((own, _)) = state.observers.get_mut(&self.id) {
-            own.entries = entries;
+        if self.queue.lock().ended {
+            return Err(Error::User(format!(
+                "observing level {:?} ended, the device observes none of its properties; observe it again",
+                self.level.path
+            )));
+        }
+        if let Some(own) = state.observers.get_mut(&self.id) {
+            own.cfg.entries = entries;
             if let Some(budget) = budget {
-                own.budget = budget;
+                own.cfg.budget = budget;
             }
         }
         let pending = self.level.pending(

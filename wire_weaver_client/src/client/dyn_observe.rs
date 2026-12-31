@@ -13,7 +13,9 @@
 //! series (`Samples`). The samples' device times are the event's `sample_times`, shared by every `Samples` slot of
 //! the update and unwrapped by the level, as for a generated observer.
 
-use crate::observe::{Granted, LevelConfig, LevelUpdate, ObserveMode, Observed, Observer, Second};
+use crate::observe::{
+    Granted, LevelConfig, LevelUpdate, ObserveMode, ObserveRefusal, Observed, Observer, Second,
+};
 use crate::rt::StdInstant as Instant;
 use crate::{Error, StreamError};
 use std::collections::BTreeMap;
@@ -467,8 +469,8 @@ impl DynObserver {
         }
     }
 
-    /// Whether the device ended the level (API-63, its element of a resource array was removed): no update comes
-    /// after the queued ones, and the connection stays.
+    /// Whether the device ended it, see [Observer::is_ended]: no update comes after the queued ones, and the
+    /// connection stays.
     pub fn is_ended(&self) -> bool {
         self.inner.is_ended()
     }
@@ -476,6 +478,11 @@ impl DynObserver {
     /// What the device applies to the level (for all its observers), `None` before it answered.
     pub fn granted(&self) -> Option<Granted<DynConfig>> {
         self.inner.granted()
+    }
+
+    /// The entries that the device did not apply, by property name, see [Observer::refusals].
+    pub fn refusals(&self) -> Vec<(String, ObserveRefusal)> {
+        self.inner.refusals()
     }
 
     /// Change what this observer asks for, its budget stays.

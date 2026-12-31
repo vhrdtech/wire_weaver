@@ -2437,6 +2437,12 @@ Data0. Unicast Data0 to one node over the same bus is TR-6.
 - ✅ **EVO-117 A mount slot counts its loads** · `v0.5.x` — `MountPresence::Up` gets `load` at its end, a counter that
   wraps, `None` for a slot that doesn't count. An older device's presence reads as `None`, and an older client skips the
   field; its Rust variant has a field more. Conformance cases `api.mount.presence.up_*`.
+- ✅ **EVO-118 A property gains `+observe` as an addition** · `v0.5.x` — A new wire revision, not a break: the slots of
+  an update are item indices, and an older device refuses only that property. `ww api check` says so in words, link
+  setup accepts the device. Clients name the refused properties (`Observer::refusals`), and observing nothing else is
+  `Error::Unsupported` instead of silence. Losing `+observe` and another `+batched` stay breaks.
+  [Streams and properties](docs/evolution/rules_api.md#streams-and-properties), tests `tests/observe_gained`,
+  `wire_weaver_evolution` `tests::observe_gained`.
 - ✅ **EVO-74 Root items for traits in a `pub mod`** · `v0.5` — A `#[ww_trait]` in a `pub mod` at any depth gets its own
   root item in a whole-crate snapshot, as types do (API-46), so other crates can name it (`a_crate::SubTrait`, as in
   `tests/io_can_group_api`'s `ww_impl!(can: ww_can_bus::CanGroup)`). Test `wire_weaver_core`

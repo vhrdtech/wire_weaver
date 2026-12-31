@@ -12,6 +12,7 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 ## [Unreleased]
 
 - `WW_HUB=off` now keeps `ww dfu` and rework commands away from the hub (SRV-32). See `ww_plugin`.
+- A property that gains `+observe` is a new wire revision, not a break (EVO-118). See `wire_weaver_evolution`, `wire_weaver_client`.
 - `link_setup_timeout` covers local sockets and the ww hub too (CLT-30). See `wire_weaver_client`.
 - A connect no longer searches all of Cargo's folders for a device's bundle first (INT-22). See `wire_weaver_client`.
 - `ww hub replace` hands over to a newer hub; other commands only warn (SRV-30). See `wire_weaver_cli`.

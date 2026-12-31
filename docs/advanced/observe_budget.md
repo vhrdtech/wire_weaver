@@ -58,7 +58,13 @@ The device raised the period to 40 µs and lowered the budget to `max_level_budg
 - the request lists it twice.
 
 A request that can't be decoded at all changes nothing and fails with an error. So does one with more than 16
-refused entries. A device without any `+observe` property answers every [[observe]] request with `BadPath`.
+refused entries. A device without any `+observe` property answers every [[observe]] request with `BadPath`, which a
+client reads as every entry refused.
+
+An [[observer]] has the refused entries by name in `refusals()`. When the device observes none of the [[properties]] asked
+for, `subscribe()` fails with `Error::Unsupported`, which names them, instead of returning an observer that never gets an
+update. That happens with a device older than the [`+observe`](../evolution/rules_api.md#streams-and-properties) of a
+property. Reading the property still works.
 
 ## How a level keeps to its budget
 

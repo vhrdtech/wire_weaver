@@ -1217,6 +1217,7 @@ impl Commander {
             postpone_err,
             transport: self.transport_for(&facts),
             image_facts,
+            names: crate::client::observe::names_of::<U::Config>(),
             path,
             cfg: ObserveConfig {
                 entries,

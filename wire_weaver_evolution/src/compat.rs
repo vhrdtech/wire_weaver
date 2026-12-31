@@ -50,6 +50,8 @@ pub struct Bounds<'a> {
     pub rule: Option<Rule>,
     /// Transparent wrappers on one side only, see [TypeCheck::unwrapped].
     pub unwrapped: Vec<Unwrapped>,
+    /// Properties observable on the client only, which is not the old side, see [TypeCheck::observe_gained].
+    pub observe_gained: Vec<String>,
     /// The deepest named cause found, see [TypeCheck::root].
     pub root: Option<RootCause>,
     /// Signatures of skipped definitions are not compared, see [TypeCheck::compare_signatures].
@@ -73,6 +75,7 @@ impl Default for Bounds<'_> {
             lowered: false,
             rule: None,
             unwrapped: vec![],
+            observe_gained: vec![],
             root: None,
             skip_signatures: false,
             own_types_by_name: false,
@@ -197,6 +200,7 @@ pub fn compare_items<'a>(
     bounds.rule = bounds.rule.or(to_device.rule).or(to_client.rule);
     bounds.unwrapped.append(&mut to_device.unwrapped);
     bounds.unwrapped.append(&mut to_client.unwrapped);
+    bounds.observe_gained.append(&mut to_device.observe_gained);
     bounds.missing.append(&mut to_device.missing);
     bounds.missing.append(&mut to_client.missing);
     bounds.root = bounds
@@ -252,15 +256,21 @@ fn compare_kinds<'a>(
             let (device_readable, device_writable, device_observable) = capabilities(device_access);
             if (readable && !device_readable)
                 || (writable && !device_writable)
-                || (observable && !device_observable)
+                // an old client's `+observe` is gone
+                || (observable && !device_observable && to_device.strict_bounds)
                 // a `+batched` property's observe slot is a `Batched<T>` (API-39): both sides must agree, on
                 // the form too
-                || (observable && batched != device_batched)
+                || (observable && device_observable && batched != device_batched)
             {
                 return Err(format!(
                     "{access:?} {batched:?} on the {client_name}, {device_access:?} {device_batched:?} on the \
                      {device_name}"
                 ));
+            }
+            if observable && !device_observable {
+                // the slots of an update are resource indices: no other one moves, and the device refuses to
+                // observe this property alone (EVO-118)
+                to_device.observe_gained.push(client_item.ident.clone());
             }
             if readable {
                 to_client.check(device_ty, ty)?;
@@ -1075,6 +1085,9 @@ pub struct TypeCheck<'a> {
     pub rule: Option<Rule>,
     /// Transparent wrappers on one side only, with their plain field on the other: compatible.
     pub unwrapped: Vec<Unwrapped>,
+    /// Properties that the writer, a client, observes and the reader, its device, doesn't: compatible unless the
+    /// client is the old side, the device refuses to observe them and answers reads (EVO-118).
+    pub observe_gained: Vec<String>,
     /// The deepest trait, type or marker whose own identity a failed check found to differ (EVO-21), set once, on
     /// the way out of the check that found it; an outer wrap (a struct or trait containing it) leaves it alone.
     pub root: Option<RootCause>,
@@ -1128,6 +1141,7 @@ impl<'a> TypeCheck<'a> {
             lowered: false,
             rule: None,
             unwrapped: vec![],
+            observe_gained: vec![],
             root: None,
             path: vec![],
             defs: Default::default(),

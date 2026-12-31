@@ -77,6 +77,7 @@ pub(crate) fn level_types(api_bundle: &CodegenBundle, api_level: &ApiLevelOwned)
         .map(|p| Ident::new(p.name, Span::call_site()))
         .collect();
     let indices: Vec<u32> = props.iter().map(|p| p.index).collect();
+    let names = props.iter().map(|p| p.name);
     let tys: Vec<TokenStream> = props
         .iter()
         .map(|p| ty_def(api_bundle, p.ty, true, TyPos::Def).unwrap())
@@ -191,6 +192,10 @@ pub(crate) fn level_types(api_bundle: &CodegenBundle, api_level: &ApiLevelOwned)
                 Self {
                     #(#idents: entries.get(&#indices).copied(),)*
                 }
+            }
+
+            fn names() -> &'static [(u32, &'static str)] {
+                &[#((#indices, #names)),*]
             }
         }
 

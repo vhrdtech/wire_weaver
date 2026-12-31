@@ -2,8 +2,16 @@
 
 ### Features
 
+- `Observer::refusals` and `DynObserver::refusals` give the properties the device refused to observe, by name (EVO-118).
+- `observe::LevelConfig` has `names`, empty by default (EVO-118).
 - `hub::replace_running_older` replaces an older running hub on request, starting none (SRV-30).
 - `ClientConfig::hub_mode` says which hub mode `connect()` takes (SRV-32).
+
+### Fixes
+
+- A client whose property is `+observe` uses an older device where it is not: reads and writes work (EVO-118).
+- Observing only properties the device doesn't observe fails with `Error::Unsupported` naming them, instead of waiting forever (EVO-118).
+- A kept observer ends after a reconnect onto a device that observes none of its properties (EVO-118).
 
 ### Breaking
 

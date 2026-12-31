@@ -1,0 +1,23 @@
+[package]
+name = "observe_gained_api"
+version = "0.1.1"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "API of the tests of a property that gains +observe on its wire line (EVO-118), at three revisions of it"
+
+# The three revisions of one line are modules here, so their wire versions are at the roots
+[features]
+default = ["std"]
+# forwards std to ww_api and ww_si, used either way
+std = ["ww_api/std", "ww_si/std"]
+
+[dependencies]
+ww_api.workspace = true
+ww_si = { workspace = true, features = ["counting"] }
+
+[lints]
+workspace = true

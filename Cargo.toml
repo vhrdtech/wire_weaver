@@ -355,6 +355,7 @@ multi_root_api = { version = "0.1.0", path = "./tests/multi_root_api" }
 observe_api = { version = "0.1.0", path = "./tests/observe_api" }
 observe_arrays_api = { version = "0.1.0", path = "./tests/observe_arrays_api" }
 observe_batched_api = { version = "0.1.0", path = "./tests/observe_batched_api" }
+observe_gained_api = { version = "0.1.1", path = "./tests/observe_gained_api" }
 own_snapshot_api = { version = "0.1.0", path = "./tests/own_snapshot_api", default-features = false }
 properties_api = { version = "0.1.0", path = "./tests/properties_api" }
 python_arming_api = { version = "0.1.0", path = "./tests/python_module/arming_api" }

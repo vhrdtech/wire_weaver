@@ -226,6 +226,8 @@ This page lists the crates of the root workspace. The first table links each pub
 | [`observe_arrays_api`](tests/observe_arrays_api) | runtime | API of the resource-array observe tests (API-63): browser slots, players that come and go, Playback |
 | [`observe_batched`](tests/observe_batched) | runtime | End-to-end tests of batched observe (API-39): Samples mode, Batched::One, and a shared sample_times column |
 | [`observe_batched_api`](tests/observe_batched_api) | runtime | API of the batched observe tests (API-39): +observe+batched properties next to a plain one |
+| [`observe_gained`](tests/observe_gained) | runtime | End-to-end tests of a property that gains +observe on its wire line (EVO-118): old and new clients and devices |
+| [`observe_gained_api`](tests/observe_gained_api) | runtime | API of the tests of a property that gains +observe on its wire line (EVO-118), at three revisions of it |
 | [`own_snapshot`](tests/own_snapshot) | runtime | Tests own_snapshot! (EVO-86): a crate's embedded snapshot equals what ww_snapshots encodes from its saved file. |
 | [`own_snapshot_api`](tests/own_snapshot_api) | runtime | Plain wire types on w0, with no API root, that embed their own saved snapshot (EVO-86). |
 | [`own_tests_api`](tests/own_tests_api) | runtime | An API whose own integration test generates its bundle with ww_codegen!, naming the package's library. |

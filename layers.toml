@@ -193,6 +193,8 @@ observe_arrays = { layer = "runtime" }
 observe_arrays_api = { layer = "runtime" }
 observe_batched = { layer = "runtime", unsafe = true }
 observe_batched_api = { layer = "runtime", no_std = true }
+observe_gained = { layer = "runtime" }
+observe_gained_api = { layer = "runtime", no_std = true }
 own_snapshot = { layer = "runtime" }
 own_snapshot_api = { layer = "runtime", no_std = true }
 own_tests_api = { layer = "runtime", no_std = true }

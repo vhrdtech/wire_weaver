@@ -89,7 +89,7 @@ fn one_armed() -> (State, [Arc<TunnelQueue>; 2]) {
 }
 
 fn listed(state: &State) -> Vec<Held> {
-    state.holds.locked().open(Listed::Armed)
+    state.levels.locked().open()
 }
 
 #[test]
@@ -399,7 +399,7 @@ async fn a_write_around_a_disarm_goes_out() {
 async fn a_write_that_waited_while_the_pc_slept_is_refused() {
     let (mut state, _queues) = one_told();
     let slept = Arc::new(Mutex::new(Duration::ZERO));
-    state.holds.locked().sleep_for_test(slept.clone());
+    state.levels.locked().sleep_for_test(slept.clone());
     asks(&mut state, arm(1), granted(1));
     state.request(1, write(7, &POWER)).unwrap();
     let on = goes_out(&mut state);
@@ -577,7 +577,7 @@ async fn a_waiting_write_of_a_lost_level_never_reaches_the_device() {
     tokio::time::pause();
     {
         let mut state = bench.device.device.state.lock().await;
-        let arms = |p: &Pending| matches!(p.purpose, Purpose::Hold(Asked::Take(..)));
+        let arms = |p: &Pending| matches!(p.purpose, Purpose::Level(Asked::Arm(..)));
         let waits = state.pending.iter().find(|(_, p)| arms(p));
         let tag = *waits.expect("an arm on its way").0;
         reply(&mut state, tag, granted(1));
@@ -595,7 +595,7 @@ async fn a_waiting_write_of_a_lost_level_never_reaches_the_device() {
     let told = refusals(&bench);
     assert_eq!(told.len(), 1, "the one that waits for an answer");
     assert_eq!(told[0].0, 7);
-    assert!(told[0].1.contains("its hold ended"), "{}", told[0].1);
+    assert!(told[0].1.contains("its arming ended"), "{}", told[0].1);
 }
 
 /// A request keeps the state while the device takes nothing: a claim or a lend doesn't wait for it.
@@ -608,7 +608,7 @@ async fn a_claim_meets_the_armed_levels_of_a_device_that_takes_nothing() {
     arrived(&mut bench).await;
     let device = &bench.device.device;
     let _stuck = device.state.lock().await;
-    let seen = device.with_holds(None, |holds| holds.len());
+    let seen = device.with_levels(<[_]>::len);
     assert_eq!(seen, 1);
 }
 
@@ -658,8 +658,8 @@ async fn an_arm_stops_at_a_claim() {
             assert!(refused[0].1.contains("InUse"), "{}", refused[0].1);
             release(&bench, id);
         }
-        let holds = &bench.device.device.holds;
-        assert!(holds.locked().is_empty(), "a refused arm is none");
+        let levels = &bench.device.device.levels;
+        assert!(levels.locked().is_empty(), "a refused arm is none");
         let beside: [&[u32]; 2] = [&[4, 2], &[5]];
         for path in beside {
             let id = claim(&bench, path);
@@ -737,7 +737,7 @@ async fn a_call_for_later_is_refused_at_once() {
             assert!(why.contains("run only as they arrive"), "{why}");
         }
     }
-    assert!(bench.device.device.holds.locked().is_empty());
+    assert!(bench.device.device.levels.locked().is_empty());
     asked(&bench, viewer, write(1, &VIEWERS)).await;
     let first = arrived(&mut bench).await;
     assert_same(&first, &write(1, &VIEWERS));
@@ -893,4 +893,58 @@ async fn no_log_line_has_the_id() {
     let log = log.0.locked().clone();
     assert!(log.contains("refused for client"), "{log}");
     assert!(!log.contains(ID_TEXT), "{log}");
+}
+
+/// The hub keeps count of the streams for all clients: a close it decided on reaches the device.
+#[test]
+fn a_stream_close_is_not_the_clients_own() {
+    let (mut state, _queues) = two_clients();
+    let sideband = StreamSideband::Close;
+    let kind = RequestKindOwned::StreamSideband { sideband };
+    let close = envelope::request(&PROPERTY, Priority::NORMAL, kind).unwrap();
+    let (_, rest) = envelope::split_seq(&close).unwrap();
+    for seq in [0, 3] {
+        state.request(1, envelope::with_seq(seq, rest)).unwrap();
+        let (ForwardTag::Answered(tag) | ForwardTag::Unanswered(tag)) =
+            forwarded(&sent(&mut state)[0]).1;
+        assert!(!direct_tags(1).contains(&tag));
+    }
+}
+
+/// Its client left, or closed it, before the device answered the open: nobody would close it later.
+#[test]
+fn a_stream_that_opens_for_nobody_is_closed() {
+    let kind = RequestKindOwned::StreamOpen {
+        resume: None,
+        max_age: None,
+        raw: false,
+        args: wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned(vec![]),
+    };
+    let open = envelope::request(&PROPERTY, Priority::NORMAL, kind).unwrap();
+    let (_, rest) = envelope::split_seq(&open).unwrap();
+    for is_open in [true, false] {
+        let (mut state, _queues) = two_clients();
+        state.request(1, envelope::with_seq(1, rest)).unwrap();
+        let tag = answered_tag(&sent(&mut state)[0]);
+        state.leave(1).unwrap();
+        assert!(sent(&mut state).is_empty(), "not known yet");
+        if is_open {
+            let event = envelope::written(1);
+            let last = true;
+            let reply = Forwarded::Reply { tag, event, last };
+            state.on_forwarded(reply).unwrap();
+        } else {
+            let error = wire_weaver_client::Error::Timeout;
+            let failed = Forwarded::Failed { tag, error };
+            state.on_forwarded(failed).unwrap();
+        }
+        assert!(state.streams.is_empty());
+        let out = sent(&mut state);
+        assert_eq!(out.len(), usize::from(is_open));
+        if let Some(close) = out.first() {
+            let (bytes, tag) = forwarded(close);
+            assert!(matches!(envelope::classify(bytes), Op::StreamClose(s) if s.path == PROPERTY));
+            assert_eq!(tag, HUB_OWN);
+        }
+    }
 }

@@ -1051,8 +1051,8 @@ impl Hub {
             ttl_s,
             lend: true,
         };
-        // the root: any hold is under it, wherever its level is
-        let claim_id = self.claim_past_holds(id, &key, None, asked).await?;
+        // the root: any armed level is under it
+        let claim_id = self.claim_past_levels(id, &key, asked).await?;
         self.claims_changed();
         // tunnels that come now are answered `Lent`: the claim is in
         let slot = self.device_slot(&key);
@@ -1259,26 +1259,25 @@ impl Hub {
         self.state.locked().claims.root_held(key)
     }
 
-    /// Takes a claim for client `id`, unless another program has a hold at, above or under its path (SRV-118):
+    /// Takes a claim for client `id`, unless another program has armed a level at, above or under its path (SRV-122):
     /// a claim would keep that program's calls out while it is answerable for the level.
-    async fn claim_past_holds(
+    async fn claim_past_levels(
         self: &Arc<Self>,
         id: u32,
         key: &str,
-        bundle: Option<&wire_weaver_client::ww_self::ApiBundleOwned>,
         asked: Asked,
     ) -> Result<u32, Box<ww_hub_api::ClaimErrorOwned>> {
-        let claim = |holds: &[holds::Standing]| {
+        let claim = |levels: &[holds::Standing]| {
             let mut state = self.state.locked();
             let expired = state.claims.expire(Instant::now());
             let owner = owner_of(&state, id);
-            let held = holds
+            let held = levels
                 .iter()
                 .filter(|held| owner_of(&state, held.tunnel) != owner)
                 .find(|held| claims::meets(held, &asked.path));
             if let Some(held) = held {
                 let holder = client_entry(&state, held.tunnel);
-                let claim = claims::hold_entry(held, key, holder);
+                let claim = claims::armed_entry(held, key, holder);
                 return (
                     Err(ww_hub_api::ClaimErrorOwned::InUse { claim }.into()),
                     expired,
@@ -1306,8 +1305,8 @@ impl Hub {
             None => None,
         };
         let (claimed, expired) = match device {
-            Some(device) => device.with_holds(bundle, claim),
-            // not open: nobody holds anything through the hub
+            Some(device) => device.with_levels(claim),
+            // not open: nobody has a level armed through the hub
             None => claim(&[]),
         };
         self.claims_released(&expired);
@@ -1363,9 +1362,7 @@ impl Hub {
             ttl_s,
             lend: false,
         };
-        let claimed = self
-            .claim_past_holds(id, &key, bundle.as_deref(), asked)
-            .await;
+        let claimed = self.claim_past_levels(id, &key, asked).await;
         if let Ok(claim_id) = claimed {
             self.claims_changed();
             debug!("ww hub: client {id} claimed {claim_id} on {key}");

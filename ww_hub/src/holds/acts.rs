@@ -1,4 +1,4 @@
-//! What a call or write acts on, item by item: the innermost hold over each of them decides whether it may go out, as
+//! What a call or write acts on, item by item: the innermost armed level over each of them decides whether it may go out, as
 //! in the client.
 
 use wire_weaver::shrink_wrap::DeserializeShrinkWrap;
@@ -103,7 +103,7 @@ impl Acts {
                 match level.get(path.len()) {
                     // the level is one of the items
                     Some(item) => is_in(*item),
-                    // the path first: a range can have 2^32 items. Else each item needs a hold of its own, so this
+                    // the path first: a range can have 2^32 items. Else each item needs an armed level of its own, so this
                     // ends after as many steps as there are holds
                     None => inside(path) || items.iter_u32().all(is_in),
                 }

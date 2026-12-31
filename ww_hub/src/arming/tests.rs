@@ -3,22 +3,21 @@
 use std::sync::Mutex;
 
 use wire_weaver::shrink_wrap::SerializeShrinkWrapOwned;
-use wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned;
+use wire_weaver::shrink_wrap::tail_bytes::{TailBytes, TailBytesOwned};
 use wire_weaver::ww_version::{FullVersion, Version};
 use wire_weaver_client::ww_self::{MAGIC, Multiplicity, TypeOwned, VERSION};
 use ww_arming::calls::ArmArgsOwned;
 use ww_arming::{End, EndRecord, Ended, Granted, NotArmed, Steps, TakeOwned};
 use ww_client_server::timed::AT_ONCE;
 use ww_client_server::{
-    MultiArgsOwned, MultiIndexOwned, PathKindOwned, Priority, RequestKindOwned, err_seq,
+    EventKind, MultiArgsOwned, MultiIndexOwned, PathKindOwned, Priority, RequestKindOwned, err_seq,
 };
 use ww_si::Fixed;
 
 use super::*;
 use crate::claims;
 use crate::envelope;
-use crate::holds::tests::answer;
-use crate::holds::{Asked, Holds, NotEnded};
+use crate::holds::{Asked, Levels, NotEnded};
 use crate::in_slot::Tags;
 use crate::in_slot::tests::{changed, tagged, tags};
 
@@ -106,6 +105,18 @@ pub(crate) fn write_to(seq: u32, path: &[u32], priority: Priority) -> Vec<u8> {
     request(seq, priority, path, RequestKindOwned::Write { data })
 }
 
+/// The device's answer with this value.
+fn answer(seq: u32, value: &impl SerializeShrinkWrap) -> Vec<u8> {
+    let mut value_buf = [0; 64];
+    let data = TailBytes(value.to_ww_bytes(&mut value_buf).unwrap());
+    let event = Event {
+        seq: UVlq32(seq),
+        result: Ok(EventKind::Value { data }),
+    };
+    let mut buf = [0; 80];
+    event.to_ww_bytes(&mut buf).unwrap().to_vec()
+}
+
 /// The device's answer to an `arm`.
 pub(crate) fn granted(seq: u32) -> Vec<u8> {
     let granted = Granted {
@@ -155,63 +166,59 @@ fn priority(request: &[u8]) -> Priority {
 }
 
 /// The ends of `tunnel`'s levels.
-fn left(holds: &mut Holds, tunnel: u32) -> Vec<Vec<u8>> {
-    holds.left(tunnel, path_of)
+fn left(levels: &mut Levels, tunnel: u32) -> Vec<Vec<u8>> {
+    levels.left(tunnel)
 }
 
-fn path_of(place: &Place) -> Option<Vec<u32>> {
-    match place {
-        Place::Absolute(path) => Some(path.clone()),
-        Place::Trait(..) => None,
-    }
-}
-
-fn is_armed(holds: &Holds) -> bool {
-    !holds.open(Listed::Armed).is_empty()
+fn is_armed(levels: &Levels) -> bool {
+    !levels.open().is_empty()
 }
 
 /// `tunnel` told the hub of [MOTOR], armed it, and the device said yes.
-fn armed(tunnel: u32) -> Holds {
-    let mut holds = Holds::default();
-    holds.tell(tunnel, told());
-    let asked = holds.sent(tunnel, &arm(1)).expect("a call the hub knows");
-    assert!(!is_armed(&holds), "the device didn't answer");
-    holds.answered(asked, &granted(1), true);
-    assert!(is_armed(&holds));
-    holds
+fn armed(tunnel: u32) -> Levels {
+    let mut levels = Levels::default();
+    levels.tell(tunnel, told());
+    let asked = levels.sent(tunnel, &arm(1)).expect("a call the hub knows");
+    assert!(!is_armed(&levels), "the device didn't answer");
+    levels.answered(asked, &granted(1));
+    assert!(is_armed(&levels));
+    levels
 }
 
 /// How many levels stand in the way of a claim once the PC slept for `slept`.
-fn standing_after(holds: &mut Holds, slept: Duration) -> usize {
-    holds.sleep_for_test(Arc::new(Mutex::new(slept)));
-    holds.standing(path_of).len()
+fn standing_after(levels: &mut Levels, slept: Duration) -> usize {
+    levels.sleep_for_test(Arc::new(Mutex::new(slept)));
+    levels.standing().len()
 }
 
 #[test]
 fn a_program_that_left_is_disarmed_as_lost() {
-    let mut holds = armed(1);
-    holds.sent(1, &arm(2));
-    holds.tell(2, told_of(&FAN));
-    holds.sent(2, &arm_level(1, &FAN, OTHER_ID));
-    let ends = left(&mut holds, 1);
+    let mut levels = armed(1);
+    levels.sent(1, &arm(2));
+    levels.tell(2, told_of(&FAN));
+    levels.sent(2, &arm_level(1, &FAN, OTHER_ID));
+    let ends = left(&mut levels, 1);
     assert_eq!(ends.len(), 1, "an arm sent again is one level");
     assert!(disarmed(&ends[0]) == (MOTOR.to_vec(), ID, End::Lost));
-    let ends = left(&mut holds, 2);
+    let ends = left(&mut levels, 2);
     assert!(disarmed(&ends[0]) == (FAN.to_vec(), OTHER_ID, End::Lost));
-    assert!(left(&mut holds, 2).is_empty());
-    assert!(!is_armed(&holds));
+    assert!(left(&mut levels, 2).is_empty());
+    assert!(!is_armed(&levels));
 }
 
 #[test]
 fn a_level_stays_armed_through_a_new_connection() {
-    let mut holds = armed(1);
-    holds.tell(2, told());
-    let asked = holds.sent(2, &ping(1)).unwrap();
-    holds.answered(asked, &kept(1), true);
-    assert!(left(&mut holds, 1).is_empty(), "the program is still there");
-    let listed = holds.open(Listed::Armed);
+    let mut levels = armed(1);
+    levels.tell(2, told());
+    let asked = levels.sent(2, &ping(1)).unwrap();
+    levels.answered(asked, &kept(1));
+    assert!(
+        left(&mut levels, 1).is_empty(),
+        "the program is still there"
+    );
+    let listed = levels.open();
     assert_eq!((listed[0].tunnel, listed[0].who.as_str()), (2, "bench"));
-    assert_eq!(left(&mut holds, 2).len(), 1);
+    assert_eq!(left(&mut levels, 2).len(), 1);
 }
 
 /// One id for all levels of a program: one it pings through a new connection takes the others along, and each ends by
@@ -219,18 +226,18 @@ fn a_level_stays_armed_through_a_new_connection() {
 #[test]
 fn a_program_loses_all_its_levels_children_first() {
     let child = [4, 1, 7, 2];
-    let mut holds = armed(1);
+    let mut levels = armed(1);
     for level in [&child[..], &FAN] {
-        holds.tell(1, told_of(level));
-        holds.sent(1, &arm_level(2, level, ID));
+        levels.tell(1, told_of(level));
+        levels.sent(1, &arm_level(2, level, ID));
     }
-    holds.sent(1, &write_to(3, &[9], Priority::LOWEST));
-    let asked = holds.sent(1, &disarm_level(4, &FAN, ID, End::Closed));
-    holds.answered(asked.unwrap(), &kept(4), true);
-    holds.tell(2, told());
-    holds.sent(2, &ping(1));
-    assert!(left(&mut holds, 1).is_empty(), "all of them moved");
-    let ends = left(&mut holds, 2);
+    levels.sent(1, &write_to(3, &[9], Priority::LOWEST));
+    let asked = levels.sent(1, &disarm_level(4, &FAN, ID, End::Closed));
+    levels.answered(asked.unwrap(), &kept(4));
+    levels.tell(2, told());
+    levels.sent(2, &ping(1));
+    assert!(left(&mut levels, 1).is_empty(), "all of them moved");
+    let ends = left(&mut levels, 2);
     let levels = ends.iter().map(|end| {
         let (level, id, how) = disarmed(end);
         assert!((id, how) == (ID, End::Lost));
@@ -244,16 +251,16 @@ fn a_program_loses_all_its_levels_children_first() {
 /// After a handover the next hub never saw the arm.
 #[test]
 fn a_ping_tells_whose_level_it_is() {
-    let mut holds = Holds::default();
-    assert!(holds.sent(1, &ping(1)).is_none(), "an ordinary call");
-    holds.tell(1, told());
-    assert!(holds.sent(2, &ping(1)).is_none(), "tunnel 2 told nothing");
-    let asked = holds.sent(1, &ping(1)).unwrap();
-    assert!(!is_armed(&holds), "the device didn't say so yet");
-    holds.answered(asked, &kept(1), true);
-    let list = holds.open(Listed::Armed);
+    let mut levels = Levels::default();
+    assert!(levels.sent(1, &ping(1)).is_none(), "an ordinary call");
+    levels.tell(1, told());
+    assert!(levels.sent(2, &ping(1)).is_none(), "tunnel 2 told nothing");
+    let asked = levels.sent(1, &ping(1)).unwrap();
+    assert!(!is_armed(&levels), "the device didn't say so yet");
+    levels.answered(asked, &kept(1));
+    let list = levels.open();
     assert_eq!(list.len(), 1);
-    assert_eq!(list[0].path, Some(MOTOR.to_vec()));
+    assert_eq!(list[0].path, MOTOR);
     assert_eq!(list[0].who, "bench");
     assert_eq!(list[0].time, Some(Duration::from_millis(500)));
 }
@@ -268,36 +275,36 @@ fn a_ping_the_device_refused_ends_it() {
         failed: Fixed::new(UNib32(0)),
     };
     for why in [NotArmed::UnknownId, NotArmed::Ended(end)] {
-        let mut holds = armed(1);
-        let asked = holds.sent(1, &ping(2)).unwrap();
-        holds.answered(asked, &not_armed(2, why), true);
-        assert!(!is_armed(&holds));
-        assert!(left(&mut holds, 1).is_empty());
+        let mut levels = armed(1);
+        let asked = levels.sent(1, &ping(2)).unwrap();
+        levels.answered(asked, &not_armed(2, why));
+        assert!(!is_armed(&levels));
+        assert!(left(&mut levels, 1).is_empty());
     }
 }
 
 #[test]
 fn a_level_the_program_disarmed_is_not_lost() {
-    let mut holds = armed(1);
-    let asked = holds.sent(1, &disarm(2, End::Closed)).unwrap();
+    let mut levels = armed(1);
+    let asked = levels.sent(1, &disarm(2, End::Closed)).unwrap();
     // it leaves before the answer
-    assert!(left(&mut holds, 1).is_empty());
-    holds.answered(asked, &refused(), false);
-    assert!(left(&mut holds, 1).is_empty());
+    assert!(left(&mut levels, 1).is_empty());
+    levels.answered(asked, &refused());
+    assert!(left(&mut levels, 1).is_empty());
 
-    let mut holds = armed(1);
-    let asked = holds.sent(1, &disarm(2, End::Leave)).unwrap();
-    holds.answered(asked, &refused(), true);
+    let mut levels = armed(1);
+    let asked = levels.sent(1, &disarm(2, End::Leave)).unwrap();
+    levels.answered(asked, &refused());
     assert_eq!(
-        left(&mut holds, 1).len(),
+        left(&mut levels, 1).len(),
         1,
         "the device keeps a level armed that it didn't disarm"
     );
 
-    let mut holds = armed(1);
-    let asked = holds.sent(1, &disarm(2, End::Closed)).unwrap();
-    holds.unanswered(asked, true);
-    assert_eq!(left(&mut holds, 1).len(), 1, "nobody knows");
+    let mut levels = armed(1);
+    let asked = levels.sent(1, &disarm(2, End::Closed)).unwrap();
+    levels.unanswered(asked);
+    assert_eq!(left(&mut levels, 1).len(), 1, "nobody knows");
 }
 
 /// The device refuses a disarm, or never answers it, once its program is gone: the level is lost, with a word to the
@@ -305,60 +312,60 @@ fn a_level_the_program_disarmed_is_not_lost() {
 #[test]
 fn a_disarm_that_failed_behind_its_program_is_a_loss() {
     for is_answered in [false, true] {
-        let mut holds = armed(1);
-        holds.sent(1, &write_to(2, &MOTOR, Priority::LOWEST));
-        let asked = holds.sent(1, &disarm(3, End::Leave)).unwrap();
-        assert!(left(&mut holds, 1).is_empty(), "the device decides");
+        let mut levels = armed(1);
+        levels.sent(1, &write_to(2, &MOTOR, Priority::LOWEST));
+        let asked = levels.sent(1, &disarm(3, End::Leave)).unwrap();
+        assert!(left(&mut levels, 1).is_empty(), "the device decides");
         let more = if is_answered {
-            holds.answered(asked, &refused(), false)
+            levels.answered(asked, &refused())
         } else {
-            holds.unanswered(asked, false)
+            levels.unanswered(asked)
         };
         let (end, asked) = more.expect("nobody else ends it");
         assert!(disarmed(&end) == (MOTOR.to_vec(), ID, End::Lost));
         assert_eq!(priority(&end), Priority::LOWEST);
-        assert!(holds.answered(asked, &refused(), false).is_none(), "once");
+        assert!(levels.answered(asked, &refused()).is_none(), "once");
     }
 }
 
 /// After a handover the first call the hub sees can be the disarm.
 #[test]
 fn a_refused_disarm_of_a_level_the_hub_never_saw_is_a_loss() {
-    let mut holds = Holds::default();
-    holds.tell(1, told());
-    let asked = holds.sent(1, &disarm(1, End::Leave)).unwrap();
-    assert!(!is_armed(&holds));
-    assert!(holds.standing(path_of).is_empty(), "anybody can say so");
-    assert!(left(&mut holds, 1).is_empty());
-    let (end, _) = holds.answered(asked, &refused(), false).unwrap();
+    let mut levels = Levels::default();
+    levels.tell(1, told());
+    let asked = levels.sent(1, &disarm(1, End::Leave)).unwrap();
+    assert!(!is_armed(&levels));
+    assert!(levels.standing().is_empty(), "anybody can say so");
+    assert!(left(&mut levels, 1).is_empty());
+    let (end, _) = levels.answered(asked, &refused()).unwrap();
     assert!(disarmed(&end) == (MOTOR.to_vec(), ID, End::Lost));
 }
 
 #[test]
 fn a_disarm_behind_its_program_is_no_loss_when_it_worked_or_the_program_is_back() {
-    let mut holds = armed(1);
-    let asked = holds.sent(1, &disarm(2, End::Closed)).unwrap();
-    left(&mut holds, 1);
-    assert!(holds.answered(asked, &kept(2), false).is_none());
+    let mut levels = armed(1);
+    let asked = levels.sent(1, &disarm(2, End::Closed)).unwrap();
+    left(&mut levels, 1);
+    assert!(levels.answered(asked, &kept(2)).is_none());
 
-    let mut holds = armed(1);
-    let asked = holds.sent(1, &disarm(2, End::Leave)).unwrap();
-    left(&mut holds, 1);
-    holds.tell(2, told());
-    let pinged = holds.sent(2, &ping(1)).unwrap();
-    assert!(holds.answered(asked, &refused(), false).is_none());
-    holds.answered(pinged, &kept(1), true);
-    assert!(is_armed(&holds));
+    let mut levels = armed(1);
+    let asked = levels.sent(1, &disarm(2, End::Leave)).unwrap();
+    left(&mut levels, 1);
+    levels.tell(2, told());
+    let pinged = levels.sent(2, &ping(1)).unwrap();
+    assert!(levels.answered(asked, &refused()).is_none());
+    levels.answered(pinged, &kept(1));
+    assert!(is_armed(&levels));
 }
 
 /// What the program had queued is dropped when one of its levels is lost, the disarm of another one with it.
 #[test]
 fn a_disarm_that_waits_is_made_up_for() {
-    let mut holds = armed(1);
-    holds.tell(1, told_of(&FAN));
-    holds.sent(1, &arm_level(2, &FAN, ID));
-    holds.sent(1, &disarm_level(3, &FAN, ID, End::Closed));
-    let ends = left(&mut holds, 1);
+    let mut levels = armed(1);
+    levels.tell(1, told_of(&FAN));
+    levels.sent(1, &arm_level(2, &FAN, ID));
+    levels.sent(1, &disarm_level(3, &FAN, ID, End::Closed));
+    let ends = left(&mut levels, 1);
     let mut levels: Vec<Vec<u32>> = ends.iter().map(|end| disarmed(end).0).collect();
     levels.sort();
     let mut both = [MOTOR.to_vec(), FAN.to_vec()];
@@ -370,52 +377,52 @@ fn a_disarm_that_waits_is_made_up_for() {
 #[test]
 fn a_disarmed_level_is_free_once_the_device_answered() {
     for answer in [kept(2), not_armed(2, NotArmed::UnknownId)] {
-        let mut holds = armed(1);
-        let asked = holds.sent(1, &disarm(2, End::Closed)).unwrap();
-        assert!(is_armed(&holds));
-        assert_eq!(holds.standing(path_of).len(), 1);
-        holds.answered(asked, &answer, true);
-        assert!(!is_armed(&holds));
-        assert!(holds.standing(path_of).is_empty());
+        let mut levels = armed(1);
+        let asked = levels.sent(1, &disarm(2, End::Closed)).unwrap();
+        assert!(is_armed(&levels));
+        assert_eq!(levels.standing().len(), 1);
+        levels.answered(asked, &answer);
+        assert!(!is_armed(&levels));
+        assert!(levels.standing().is_empty());
     }
     // nobody answers a request without a seq
-    let mut holds = armed(1);
+    let mut levels = armed(1);
     assert!(matches!(
-        holds.sent(1, &disarm(0, End::Closed)),
-        Some(Asked::End(Some(_)))
+        levels.sent(1, &disarm(0, End::Closed)),
+        Some(Asked::Gone)
     ));
-    assert!(!is_armed(&holds));
+    assert!(!is_armed(&levels));
 }
 
 /// The answer to the disarm comes after the next arm went out.
 #[test]
 fn a_level_armed_again_behind_its_end_is_a_new_one() {
-    let mut holds = armed(1);
-    let before = holds.open(Listed::Armed)[0].id;
-    let ended = holds.sent(1, &disarm(2, End::Closed)).unwrap();
-    let again = holds.sent(1, &arm(3)).unwrap();
-    holds.answered(ended, &kept(2), true);
-    holds.answered(again, &granted(3), true);
-    let list = holds.open(Listed::Armed);
+    let mut levels = armed(1);
+    let before = levels.open()[0].id;
+    let ended = levels.sent(1, &disarm(2, End::Closed)).unwrap();
+    let again = levels.sent(1, &arm(3)).unwrap();
+    levels.answered(ended, &kept(2));
+    levels.answered(again, &granted(3));
+    let list = levels.open();
     assert_eq!(list.len(), 1);
     assert_ne!(list[0].id, before);
-    assert_eq!(left(&mut holds, 1).len(), 1);
+    assert_eq!(left(&mut levels, 1).len(), 1);
 }
 
 /// A claim of another program goes over no armed level: not over one just asked for, nor over one only pinged through
 /// this hub.
 #[test]
 fn claims_see_the_armed_levels() {
-    let mut holds = Holds::default();
-    holds.tell(1, told());
-    let pinged = holds.sent(1, &ping(1)).unwrap();
-    assert!(holds.standing(path_of).is_empty(), "anybody can say so");
-    holds.tell(2, told_of(&FAN));
-    holds.sent(2, &arm_level(1, &FAN, OTHER_ID));
-    holds.answered(pinged, &kept(1), true);
-    let standing = holds.standing(path_of);
+    let mut levels = Levels::default();
+    levels.tell(1, told());
+    let pinged = levels.sent(1, &ping(1)).unwrap();
+    assert!(levels.standing().is_empty(), "anybody can say so");
+    levels.tell(2, told_of(&FAN));
+    levels.sent(2, &arm_level(1, &FAN, OTHER_ID));
+    levels.answered(pinged, &kept(1));
+    let standing = levels.standing();
     let seen: Vec<_> = standing.iter().map(|h| (h.tunnel, &h.path)).collect();
-    assert_eq!(seen, [(1, &Some(MOTOR.to_vec())), (2, &Some(FAN.to_vec()))]);
+    assert_eq!(seen, [(1, &MOTOR.to_vec()), (2, &FAN.to_vec())]);
     let meets = |path: &[u32]| claims::meets(&standing[0], path);
     assert!(meets(&[]) && meets(&[4]), "above it");
     assert!(meets(&MOTOR) && meets(&[4, 1, 7]), "at and under it");
@@ -425,8 +432,8 @@ fn claims_see_the_armed_levels() {
 /// A program that stopped its pings but stays connected doesn't keep the level from the others for good.
 #[test]
 fn a_level_whose_time_ran_out_is_in_no_ones_way() {
-    let mut holds = armed(1);
-    let mut after = |s| standing_after(&mut holds, Duration::from_secs(s));
+    let mut levels = armed(1);
+    let mut after = |s| standing_after(&mut levels, Duration::from_secs(s));
     assert_eq!((after(0), after(10)), (1, 0));
 }
 
@@ -434,161 +441,155 @@ fn a_level_whose_time_ran_out_is_in_no_ones_way() {
 /// silence that ends an arming for claims.
 #[test]
 fn a_level_with_a_long_time_stands_between_its_pings() {
-    let mut holds = Holds::default();
+    let mut levels = Levels::default();
     let time = Some(Duration::from_secs(60));
-    holds.tell(1, ToldLevel { time, ..told() });
-    let asked = holds.sent(1, &ping(1)).unwrap();
-    let more = holds.answered(asked, &kept(1), true);
+    levels.tell(1, ToldLevel { time, ..told() });
+    let asked = levels.sent(1, &ping(1)).unwrap();
+    let more = levels.answered(asked, &kept(1));
     assert!(more.is_none(), "nothing left to ask the device");
-    let mut after = |s| standing_after(&mut holds, Duration::from_secs(s));
+    let mut after = |s| standing_after(&mut levels, Duration::from_secs(s));
     assert_eq!((after(100), after(121)), (1, 0));
 }
 
 #[test]
 fn pings_and_ends_are_the_programs_own() {
-    let holds = armed(1);
-    assert!(holds.is_pinging(1, &ping(2)));
-    assert!(holds.is_pinging(1, &disarm(2, End::Closed)));
+    let levels = armed(1);
+    assert!(levels.is_pinging(1, &ping(2)));
+    assert!(levels.is_pinging(1, &disarm(2, End::Closed)));
     assert!(
-        !holds.is_pinging(1, &arm(2)),
+        !levels.is_pinging(1, &arm(2)),
         "a claim refuses it as a write"
     );
-    assert_eq!(holds.arms(1, &arm(2)), Some(&MOTOR[..]));
-    assert_eq!(holds.arms(1, &ping(2)), None);
-    assert!(!holds.is_pinging(2, &ping(2)));
-    assert!(!holds.is_pinging(1, &write_to(2, &MOTOR, Priority::NORMAL)));
+    assert_eq!(levels.arms(1, &arm(2)), Some(&MOTOR[..]));
+    assert_eq!(levels.arms(1, &ping(2)), None);
+    assert!(!levels.is_pinging(2, &ping(2)));
+    assert!(!levels.is_pinging(1, &write_to(2, &MOTOR, Priority::NORMAL)));
 }
 
 #[test]
 fn a_refused_arm_is_no_armed_level() {
-    let mut holds = Holds::default();
-    holds.tell(1, told());
-    let asked = holds.sent(1, &arm(1)).unwrap();
-    holds.answered(asked, &refused(), true);
-    assert!(left(&mut holds, 1).is_empty());
+    let mut levels = Levels::default();
+    levels.tell(1, told());
+    let asked = levels.sent(1, &arm(1)).unwrap();
+    levels.answered(asked, &refused());
+    assert!(left(&mut levels, 1).is_empty());
 }
 
 /// Another program's disarm is still running: the device refuses the repeated arm, and the level stays armed.
 #[test]
 fn a_repeated_arm_that_is_refused_loses_no_level() {
-    let mut holds = armed(1);
-    let asked = holds.sent(1, &arm(2)).unwrap();
-    holds.answered(asked, &refused(), true);
-    assert_eq!(holds.open(Listed::Armed).len(), 1);
-    assert_eq!(holds.standing(path_of).len(), 1);
-    assert_eq!(left(&mut holds, 1).len(), 1);
+    let mut levels = armed(1);
+    let asked = levels.sent(1, &arm(2)).unwrap();
+    levels.answered(asked, &refused());
+    assert_eq!(levels.open().len(), 1);
+    assert_eq!(levels.standing().len(), 1);
+    assert_eq!(left(&mut levels, 1).len(), 1);
 }
 
 /// The device ended the level while the repeated arm was on its way, and refuses it: there is no level to go back to.
 #[test]
 fn a_level_that_ended_before_a_refused_arm_is_over() {
     for is_stopped in [false, true] {
-        let mut holds = armed(1);
+        let mut levels = armed(1);
         let over = if is_stopped {
-            let id = holds.open(Listed::Armed)[0].id;
-            let (_, protocol) = holds.end(Listed::Armed, id).unwrap();
+            let id = levels.open()[0].id;
+            assert!(levels.end(id).is_some());
             let (done, _ended) = tokio::sync::oneshot::channel();
-            let done = crate::holds::Done::Arming(done);
-            Asked::ByHub { id, protocol, done }
+            Asked::ByHub { id, done }
         } else {
-            holds.sent(1, &ping(2)).unwrap()
+            levels.sent(1, &ping(2)).unwrap()
         };
-        let again = holds.sent(1, &arm(3)).unwrap();
-        holds.answered(over, &not_armed(2, NotArmed::UnknownId), true);
-        holds.answered(again, &refused(), true);
-        assert!(!is_armed(&holds), "stopped by a person: {is_stopped}");
-        assert!(holds.standing(path_of).is_empty());
-        assert!(left(&mut holds, 1).is_empty());
+        let again = levels.sent(1, &arm(3)).unwrap();
+        levels.answered(over, &not_armed(2, NotArmed::UnknownId));
+        levels.answered(again, &refused());
+        assert!(!is_armed(&levels), "stopped by a person: {is_stopped}");
+        assert!(levels.standing().is_empty());
+        assert!(left(&mut levels, 1).is_empty());
     }
 }
 
 /// The device refuses the disarm and the arm behind it: the level is armed as before.
 #[test]
 fn a_refused_disarm_and_a_refused_arm_lose_no_level() {
-    let mut holds = armed(1);
-    let ended = holds.sent(1, &disarm(2, End::Leave)).unwrap();
-    let again = holds.sent(1, &arm(3)).unwrap();
-    holds.answered(ended, &refused(), true);
-    holds.answered(again, &refused(), true);
-    assert!(is_armed(&holds));
-    assert_eq!(left(&mut holds, 1).len(), 1);
+    let mut levels = armed(1);
+    let ended = levels.sent(1, &disarm(2, End::Leave)).unwrap();
+    let again = levels.sent(1, &arm(3)).unwrap();
+    levels.answered(ended, &refused());
+    levels.answered(again, &refused());
+    assert!(is_armed(&levels));
+    assert_eq!(left(&mut levels, 1).len(), 1);
 }
 
 /// The device may serve its queue by priority: the end must not pass a request of the program, also not one from
 /// before the arm.
 #[test]
 fn the_end_passes_no_request_of_the_program() {
-    let mut holds = armed(1);
-    holds.sent(1, &write_to(2, &MOTOR, Priority::LOWEST));
-    holds.sent(1, &write_to(3, &MOTOR, Priority::HIGHEST));
-    let ends = left(&mut holds, 1);
+    let mut levels = armed(1);
+    levels.sent(1, &write_to(2, &MOTOR, Priority::LOWEST));
+    levels.sent(1, &write_to(3, &MOTOR, Priority::HIGHEST));
+    let ends = left(&mut levels, 1);
     assert_eq!(priority(&ends[0]), Priority::LOWEST);
 
-    let mut holds = Holds::default();
-    holds.sent(1, &write_to(1, &MOTOR, Priority::LOWEST));
-    holds.tell(1, told());
-    holds.sent(1, &arm(2));
-    let ends = left(&mut holds, 1);
+    let mut levels = Levels::default();
+    levels.sent(1, &write_to(1, &MOTOR, Priority::LOWEST));
+    levels.tell(1, told());
+    levels.sent(1, &arm(2));
+    let ends = left(&mut levels, 1);
     assert_eq!(priority(&ends[0]), Priority::LOWEST);
 }
 
 /// The old connection is read to its end after the new one has begun.
 #[test]
 fn a_late_request_takes_no_level_back() {
-    let mut holds = armed(1);
-    holds.tell(1, told_of(&FAN));
-    holds.tell(2, told());
-    holds.sent(2, &ping(1));
-    holds.sent(1, &ping(2));
-    holds.sent(1, &arm_level(3, &FAN, ID));
-    assert!(left(&mut holds, 1).is_empty(), "the program lives");
-    assert_eq!(left(&mut holds, 2).len(), 2);
+    let mut levels = armed(1);
+    levels.tell(1, told_of(&FAN));
+    levels.tell(2, told());
+    levels.sent(2, &ping(1));
+    levels.sent(1, &ping(2));
+    levels.sent(1, &arm_level(3, &FAN, ID));
+    assert!(left(&mut levels, 1).is_empty(), "the program lives");
+    assert_eq!(left(&mut levels, 2).len(), 2);
 }
 
-/// What a person stops is in the list it came from, and a hold's number stops no program that armed a level.
 #[test]
 fn a_person_stops_the_program_of_the_list() {
-    let mut holds = armed(1);
-    assert!(holds.list().is_empty(), "it is no hold");
-    let id = holds.open(Listed::Armed)[0].id;
-    assert!(holds.end(Listed::Held, id).is_none());
-    let (request, protocol) = holds.end(Listed::Armed, id).unwrap();
+    let mut levels = armed(1);
+    let id = levels.open()[0].id;
+    let request = levels.end(id).unwrap();
     assert!(disarmed(&request) == (MOTOR.to_vec(), ID, End::Stopped));
 
     let (done, mut ended) = tokio::sync::oneshot::channel();
-    let done = crate::holds::Done::Arming(done);
-    let asked = Asked::ByHub { id, protocol, done };
-    holds.answered(asked, &kept(1), true);
+    let asked = Asked::ByHub { id, done };
+    levels.answered(asked, &kept(1));
     assert_eq!(ended.try_recv().unwrap(), Ok(()));
-    assert!(!is_armed(&holds));
-    assert!(left(&mut holds, 1).is_empty());
+    assert!(!is_armed(&levels));
+    assert!(left(&mut levels, 1).is_empty());
 }
 
 #[test]
 fn a_program_can_not_fill_the_hub() {
-    let mut holds = Holds::default();
-    let mut levels = Told::default();
+    let mut levels = Levels::default();
+    let mut told_of_all = Told::default();
     for n in 0..100 {
+        told_of_all.tell(1, told_of(&[n]));
         levels.tell(1, told_of(&[n]));
-        holds.tell(1, told_of(&[n]));
-        holds.sent(1, &arm_level(1, &[n], ID));
+        levels.sent(1, &arm_level(1, &[n], ID));
     }
-    levels.tell(2, told());
-    assert_eq!(levels.0.len(), LEVELS_PER_TUNNEL_MAX + 1);
-    assert_eq!(left(&mut holds, 1).len(), LEVELS_PER_TUNNEL_MAX);
+    told_of_all.tell(2, told());
+    assert_eq!(told_of_all.0.len(), LEVELS_PER_TUNNEL_MAX + 1);
+    assert_eq!(left(&mut levels, 1).len(), LEVELS_PER_TUNNEL_MAX);
 }
 
 #[test]
 fn no_text_has_the_id() {
-    let mut holds = armed(1);
-    let list = format!("{:?}", holds.open(Listed::Armed));
+    let mut levels = armed(1);
+    let list = format!("{:?}", levels.open());
     assert!(list.contains("bench"), "{list}");
-    let id = holds.open(Listed::Armed)[0].id;
+    let id = levels.open()[0].id;
     let (done, mut ended) = tokio::sync::oneshot::channel();
-    let (_, protocol) = holds.end(Listed::Armed, id).unwrap();
-    let done = crate::holds::Done::Arming(done);
-    let asked = Asked::ByHub { id, protocol, done };
-    holds.answered(asked, &refused(), true);
+    assert!(levels.end(id).is_some());
+    let asked = Asked::ByHub { id, done };
+    levels.answered(asked, &refused());
     let error = format!("{:?}", ended.try_recv().unwrap());
     assert!(error.contains("Refused"), "{error}");
     let told = format!("{:?} {:?}", told(), NotEnded::UnknownId);
@@ -812,31 +813,31 @@ fn in_slot(request: &[u8]) -> Vec<u8> {
 }
 
 /// `tunnel` armed [MOTOR] in a mount slot.
-fn armed_in_slot(tunnel: u32) -> Holds {
-    let mut holds = Holds::default();
-    holds.tell(tunnel, told());
-    let asked = holds.sent(tunnel, &in_slot(&arm(1)));
-    holds.answered(asked.expect("a call the hub knows"), &granted(1), true);
-    assert!(is_armed(&holds));
-    holds
+fn armed_in_slot(tunnel: u32) -> Levels {
+    let mut levels = Levels::default();
+    levels.tell(tunnel, told());
+    let asked = levels.sent(tunnel, &in_slot(&arm(1)));
+    levels.answered(asked.expect("a call the hub knows"), &granted(1));
+    assert!(is_armed(&levels));
+    levels
 }
 
 /// Claims let the pings pass and stop the arm, and what the hub sends for the program or a person reaches the slot.
 #[test]
 fn a_level_in_a_mount_slot_is_one_as_any_other() {
-    let mut holds = armed_in_slot(1);
-    assert!(holds.is_pinging(1, &in_slot(&ping(2))));
-    assert!(holds.is_pinging(1, &in_slot(&disarm(2, End::Closed))));
-    assert!(!holds.is_pinging(1, &in_slot(&arm(2))));
-    assert_eq!(holds.arms(1, &in_slot(&arm(2))), Some(&MOTOR[..]));
-    assert_eq!(holds.standing(path_of).len(), 1, "in the way of claims");
-    let asked = holds.sent(1, &in_slot(&ping(2))).unwrap();
-    holds.answered(asked, &kept(2), true);
-    assert_eq!(holds.open(Listed::Armed).len(), 1, "the same level");
+    let mut levels = armed_in_slot(1);
+    assert!(levels.is_pinging(1, &in_slot(&ping(2))));
+    assert!(levels.is_pinging(1, &in_slot(&disarm(2, End::Closed))));
+    assert!(!levels.is_pinging(1, &in_slot(&arm(2))));
+    assert_eq!(levels.arms(1, &in_slot(&arm(2))), Some(&MOTOR[..]));
+    assert_eq!(levels.standing().len(), 1, "in the way of claims");
+    let asked = levels.sent(1, &in_slot(&ping(2))).unwrap();
+    levels.answered(asked, &kept(2));
+    assert_eq!(levels.open().len(), 1, "the same level");
 
-    let id = holds.open(Listed::Armed)[0].id;
-    let (stop, _) = holds.end(Listed::Armed, id).unwrap();
-    let lost = left(&mut holds, 1);
+    let id = levels.open()[0].id;
+    let stop = levels.end(id).unwrap();
+    let lost = left(&mut levels, 1);
     assert_eq!(lost.len(), 1);
     for (end, how) in [(&stop, End::Stopped), (&lost[0], End::Lost)] {
         assert!(disarmed(end) == (MOTOR.to_vec(), ID, how));
@@ -866,33 +867,56 @@ fn a_call_for_later_in_a_mount_slot_is_known() {
 #[test]
 fn a_level_ends_with_its_module() {
     for asks in [arm(2), ping(2), disarm(2, End::Closed)] {
-        let mut holds = armed_in_slot(1);
-        let asked = holds.sent(1, &in_slot(&asks)).unwrap();
-        holds.answered(asked, &changed(2), true);
-        assert!(!is_armed(&holds));
-        assert!(holds.standing(path_of).is_empty());
-        assert!(left(&mut holds, 1).is_empty());
+        let mut levels = armed_in_slot(1);
+        let asked = levels.sent(1, &in_slot(&asks)).unwrap();
+        levels.answered(asked, &changed(2));
+        assert!(!is_armed(&levels));
+        assert!(levels.standing().is_empty());
+        assert!(left(&mut levels, 1).is_empty());
     }
 }
 
 /// The program goes on with the next module of the slot. A late answer about the one before changes nothing there.
 #[test]
 fn a_level_of_the_next_module_is_another_one() {
-    let mut holds = armed_in_slot(1);
-    let late = holds.sent(1, &in_slot(&ping(2))).unwrap();
+    let mut levels = armed_in_slot(1);
+    let late = levels.sent(1, &in_slot(&ping(2))).unwrap();
     let next = tags(&[1, 3]);
-    let asked = holds.sent(1, &tagged(&arm(3), &next)).unwrap();
-    holds.answered(late, &changed(2), true);
-    holds.answered(asked, &granted(3), true);
-    assert_eq!(holds.open(Listed::Armed).len(), 1);
-    let lost = left(&mut holds, 1);
+    let asked = levels.sent(1, &tagged(&arm(3), &next)).unwrap();
+    levels.answered(late, &changed(2));
+    levels.answered(asked, &granted(3));
+    assert_eq!(levels.open().len(), 1);
+    let lost = left(&mut levels, 1);
     assert_eq!(lost.len(), 1);
     assert_eq!(Tags::of_request(&lost[0]), next);
 
     // granted before the hub heard that the first one is gone
-    let mut holds = armed_in_slot(1);
-    let asked = holds.sent(1, &tagged(&arm(2), &next)).unwrap();
-    holds.answered(asked, &granted(2), true);
-    assert_eq!(holds.open(Listed::Armed).len(), 1);
-    assert_eq!(left(&mut holds, 1).len(), 1);
+    let mut levels = armed_in_slot(1);
+    let asked = levels.sent(1, &tagged(&arm(2), &next)).unwrap();
+    levels.answered(asked, &granted(2));
+    assert_eq!(levels.open().len(), 1);
+    assert_eq!(left(&mut levels, 1).len(), 1);
+}
+
+/// What a request in a mount slot acts on, plain and for later.
+#[test]
+fn acts_are_the_ones_inside_the_slot() {
+    let slot = tags(&[1, 2]);
+    let act = |kind| {
+        let sent = request(1, Priority::NORMAL, &[4, 1], kind);
+        Acts::of(&sent, Some(vec![4, 1]))
+    };
+    let write = || {
+        let data = TailBytesOwned(vec![1]);
+        slot.wrap(RequestKindOwned::Write { data })
+    };
+    let later = RequestKindOwned::At {
+        t: AT_ONCE,
+        kind: Box::new(write()),
+    };
+    for acts in [act(write()), act(later)] {
+        assert!(acts.reaches(&[4]), "in the level");
+        assert!(!acts.reaches(&[5]), "beside it");
+        assert!(!acts.reaches(&[4, 2]), "beside it");
+    }
 }

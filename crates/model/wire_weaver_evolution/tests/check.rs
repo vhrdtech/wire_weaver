@@ -2364,7 +2364,8 @@ fn pins_fixture_snapshot(crate_dir: &Path) -> PathBuf {
 
 fn repo() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
+        .ancestors()
+        .nth(3)
         .unwrap()
         .to_path_buf()
 }
@@ -2376,8 +2377,12 @@ fn copy_pins_fixture(c: &TestCrate, dep_dir: Option<&Path>) {
     let mut cargo_toml = std::fs::read_to_string(fixture.join("Cargo.toml"))
         .unwrap()
         .replace(
-            "path = \"../../../../",
+            "path = \"../../../../../../",
             &format!("path = \"{}/", repo().display()),
+        )
+        .replace(
+            "path = \"../../../../",
+            &format!("path = \"{}/crates/model/", repo().display()),
         );
     if let Some(dep_dir) = dep_dir {
         let real = format!("path = \"{}/tests/pins_dep\"", repo().display());
@@ -2410,7 +2415,7 @@ fn changed_pins_dep(c: &TestCrate, edit: impl Fn(String) -> String) -> PathBuf {
         format!(
             "[package]\nname = \"pins_dep\"\nversion = \"0.1.0\"\nedition = \"2024\"\npublish = false\n\n\
              [package.metadata.wire_weaver]\nwire = \"w1.0\"\n\n[dependencies]\n\
-             ww_api = {{ path = \"{}/ww_api\", default-features = false }}\n",
+             ww_api = {{ path = \"{}/crates/model/ww_api\", default-features = false }}\n",
             repo().display()
         ),
     )

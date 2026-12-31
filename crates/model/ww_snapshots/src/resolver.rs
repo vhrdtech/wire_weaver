@@ -1484,7 +1484,7 @@ mod tests {
         )
         .unwrap();
         write_snapshot(&crate_dir, &bundle);
-        let cache_root = root.join("wire_weaver");
+        let cache_root = root.join("crates/protocol/wire_weaver");
         let version = bundle.ext_crates[0].clone();
         let resolver = Resolver::new()
             .with_cache(&cache_root)
@@ -1553,7 +1553,7 @@ mod tests {
         .unwrap();
         write_snapshot(&crate_dir, &bundle);
         let version = bundle.ext_crates[0].clone();
-        let cache_root = root.join("wire_weaver");
+        let cache_root = root.join("crates/protocol/wire_weaver");
         let cache = cache::snapshots_dir(&cache_root);
         let good = file::render_binary(&checked(&bundle));
         fs::create_dir_all(cache.path()).unwrap();
@@ -1676,7 +1676,7 @@ mod tests {
         let home = root.join("cargo_home");
         let (cached, other) = (dep_with("cached"), dep_with("other"));
         checkout(&home, "fffffff", &[&other]);
-        let cache = cache::snapshots_dir(&root.join("wire_weaver"));
+        let cache = cache::snapshots_dir(&root.join("crates/protocol/wire_weaver"));
         fs::create_dir_all(cache.path()).unwrap();
         let version = cached.ext_crates[0].clone();
         let file = cache.binary_path(&version);
@@ -1684,7 +1684,7 @@ mod tests {
         let before = fs::read(&file).unwrap();
 
         let resolver = Resolver::new()
-            .with_cache(&root.join("wire_weaver"))
+            .with_cache(&root.join("crates/protocol/wire_weaver"))
             .with_cargo_scan(scan(&home));
         let unknown = resolver.by_signature(Kind::Type, &version, "Dep", &[7; 16]);
         assert!(unknown.unwrap().is_none());
@@ -1712,14 +1712,14 @@ mod tests {
         };
         let (cached, other) = (dep_with("cached"), dep_with("other"));
         checkout(&home, "fffffff", &[&wanted, &other]);
-        let cache = cache::snapshots_dir(&root.join("wire_weaver"));
+        let cache = cache::snapshots_dir(&root.join("crates/protocol/wire_weaver"));
         fs::create_dir_all(cache.path()).unwrap();
         let file = cache.binary_path(&cached.ext_crates[0]);
         cache::store_snapshot(&cache, &checked(&cached)).unwrap();
         let before = fs::read(&file).unwrap();
 
         let resolver = Resolver::new()
-            .with_cache(&root.join("wire_weaver"))
+            .with_cache(&root.join("crates/protocol/wire_weaver"))
             .with_cargo_scan(scan(&home));
         assert!(resolver.snapshot(&wanted.ext_crates[0]).is_some());
         assert!(cache.binary_path(&wanted.ext_crates[0]).is_file());
@@ -2006,13 +2006,13 @@ mod tests {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
         let resolver = Resolver::new();
         let scan = CargoScan {
-            workspace: Some(root.join("ww_timebase")),
+            workspace: Some(root.join("crates/protocol/ww_timebase")),
             cargo_home: cargo::default_cargo_home().ok(),
             unlocked: true,
         };
         let version = FullVersionOwned::new("ww_timebase".into(), VersionOwned::new(99, 0, 0));
         let dirs = resolver.find_cargo_dirs(0, &scan, &version, Reach::Unlocked);
-        assert_eq!(dirs, vec![root.join("ww_timebase")]);
+        assert_eq!(dirs, vec![root.join("crates/protocol/ww_timebase")]);
         assert!(
             resolver.fetched.locked().is_empty(),
             "the lock already found ww_timebase: the unlocked CARGO_HOME scan must not have run"

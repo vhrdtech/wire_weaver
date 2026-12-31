@@ -2278,8 +2278,8 @@ mod tests {
     fn snapshots_are_up_to_date() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
         let mut crate_paths = vec![
-            root.join("ww_tap"),
-            root.join("ww_timebase"),
+            root.join("crates/protocol/ww_tap"),
+            root.join("crates/protocol/ww_timebase"),
             exact_units_dir(),
         ];
         crate_paths.extend(

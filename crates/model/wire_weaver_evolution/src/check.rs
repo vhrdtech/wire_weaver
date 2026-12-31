@@ -1582,13 +1582,13 @@ mod hint_tests {
     #[test]
     fn where_the_version_is_declared() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
-        let ww_link = version_declared_at(Some(&root.join("ww_link")));
+        let ww_link = version_declared_at(Some(&root.join("crates/protocol/ww_link")));
         assert!(
             ww_link.starts_with("`[workspace.package] version` in ")
                 && ww_link.contains("(inherited by "),
             "{ww_link}"
         );
-        let own = version_declared_at(Some(&root.join("ww_self")));
+        let own = version_declared_at(Some(&root.join("crates/model/ww_self")));
         assert!(own.starts_with("`version` in "), "{own}");
     }
 }

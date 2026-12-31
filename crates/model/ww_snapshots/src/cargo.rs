@@ -1579,7 +1579,8 @@ mod tests {
 
     fn ws_version(name: &str) -> semver::Version {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
-        let manifest = fs::read_to_string(root.join(name).join("Cargo.toml")).unwrap();
+        let manifest =
+            fs::read_to_string(root.join("crates/model").join(name).join("Cargo.toml")).unwrap();
         let head: ManifestHead = toml::from_str(&manifest).unwrap();
         let ws: ManifestHead =
             toml::from_str(&fs::read_to_string(root.join("Cargo.toml")).unwrap()).unwrap();
@@ -1601,7 +1602,7 @@ mod tests {
         );
         let own = packages.iter().find(|p| p.name == "ww_snapshots").unwrap();
         assert_eq!(own.version, Some(ws_version("ww_snapshots")));
-        assert_eq!(own.dir, root.join("ww_snapshots"));
+        assert_eq!(own.dir, root.join("crates/model/ww_snapshots"));
         let plain = packages.iter().find(|p| p.name == "ww_self").unwrap();
         assert_eq!(plain.version, Some(ws_version("ww_self")));
         let mut spent = 1;
@@ -1615,13 +1616,13 @@ mod tests {
     fn locate_version_through_the_lock_finds_path_and_git_crates() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
         let mut sources = CargoSources {
-            entry_dir: Some(root.join("ww_snapshots")),
+            entry_dir: Some(root.join("crates/model/ww_snapshots")),
             ..Default::default()
         };
         let own = ws_version("ww_snapshots");
         assert_eq!(
             sources.locate_version("ww_snapshots", &own).unwrap(),
-            vec![root.join("ww_snapshots")]
+            vec![root.join("crates/model/ww_snapshots")]
         );
         assert!(
             sources
@@ -1632,7 +1633,7 @@ mod tests {
         // any locked version: the same directory, where the crate's earlier snapshots are kept
         assert_eq!(
             sources.locate_crate("ww_snapshots").unwrap(),
-            vec![root.join("ww_snapshots")]
+            vec![root.join("crates/model/ww_snapshots")]
         );
         assert!(sources.locate_crate("no_such_crate").unwrap().is_empty());
         // exact_units comes by git: its checkout under CARGO_HOME, fetched for this workspace to build

@@ -270,7 +270,7 @@ fn local_manifest(printed: &PrintedCrate, source: Option<&Path>) -> String {
     let workspace = read(repository().join("Cargo.toml"));
     let original = source.map(|dir| read(dir.join("Cargo.toml")));
     let mut locked = CargoSources::default();
-    locked.entry_dir = Some(repository().join("wire_weaver_cli"));
+    locked.entry_dir = Some(repository().join("crates/tools/wire_weaver_cli"));
     let mut manifest: DocumentMut = printed
         .manifest
         .parse()

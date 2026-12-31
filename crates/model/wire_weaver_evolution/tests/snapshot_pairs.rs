@@ -10,9 +10,9 @@ use wire_weaver_evolution::{Check, Outcome};
 /// The crate directories `just save-snapshots` saves snapshots of, then the ww_base crates with snapshots.
 fn snapshot_crates(root: &Path) -> Vec<PathBuf> {
     let mut crates = vec![
-        root.join("ww_tap"),
-        root.join("ww_client_server"),
-        root.join("ww_timebase"),
+        root.join("crates/protocol/ww_tap"),
+        root.join("crates/protocol/ww_client_server"),
+        root.join("crates/protocol/ww_timebase"),
     ];
     let mut sources = ww_snapshots::cargo::CargoSources::default();
     sources.entry_dir = Some(root.to_path_buf());

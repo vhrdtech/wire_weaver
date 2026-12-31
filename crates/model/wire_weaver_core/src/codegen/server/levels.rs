@@ -1337,8 +1337,7 @@ mod tests {
              #[ww_api_root] #[effect(edit)] pub trait Api {{ {root} }}\n\
              #[ww_trait] #[effect(actuate)] pub trait Motor {{ {motor} }}"
         );
-        let deps =
-            "publish = false\n[dependencies]\nww_arming = { path = \"../../../ww_arming\" }\n";
+        let deps = "publish = false\n[dependencies]\nww_arming = { path = \"../../../crates/protocol/ww_arming\" }\n";
         server_code_of(&load_src_with(name, deps, &src).unwrap(), None)
     }
 

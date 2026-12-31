@@ -306,7 +306,7 @@ pub(crate) mod tests {
         };
         let mut deps = format!(
             "publish = false\n[dependencies]\n{}",
-            dep("ww_api", "ww_api")
+            dep("ww_api", "crates/model/ww_api")
         );
         if keyed {
             let mut sources = ww_snapshots::cargo::CargoSources::default();

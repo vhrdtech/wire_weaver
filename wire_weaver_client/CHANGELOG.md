@@ -10,6 +10,7 @@
 
 ### Fixes
 
+- Ending an old arming never ends a new one of the same level that another thread takes meanwhile (SRV-122).
 - Connections made in the hub's own process go through that hub, so its CAN adapters are shared (CBUS-22).
 - A program waits up to 15 s for the hub to open a CAN bus, instead of opening it itself after 1 s (CBUS-22).
 - While a CAN adapter restarts, the hub no longer opens it past itself, which could keep it from other programs (CBUS-22).

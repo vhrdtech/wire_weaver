@@ -143,6 +143,21 @@ impl Shared {
         self.tell(clock::now()).map_err(Error::from)
     }
 
+    /// Runs `queue`, which queues a sign of life or an end of this arming, unless it is over for good. Another thread that
+    /// arms the level anew waits meanwhile, in [HoldRegistry::place]: its `arm` is queued behind.
+    ///
+    /// # Errors
+    ///
+    /// The loss, when it is over, or what `queue` failed with.
+    pub(crate) fn queue_own(&self, queue: impl FnOnce() -> Result<(), Error>) -> Result<(), Error> {
+        let state = self.state.locked();
+        if state.signs != Signs::Gone {
+            return queue();
+        }
+        drop(state);
+        self.may_end()
+    }
+
     /// Whether the program knows that it lost the level: from then on nothing may keep the level on for it.
     pub(crate) fn is_known_lost(&self) -> bool {
         self.state.locked().lost.is_some()
@@ -218,7 +233,7 @@ struct Program {
     known: Mutex<Vec<Entry>>,
     /// Where the trait `Arming` is mounted: its calls there are no commands, and have a secret in them
     armings: ArmingPaths,
-    /// The lowest priority a call or write was sent with
+    /// The lowest priority a call, a write or a `disarm` was sent with
     lowest: Mutex<Priority>,
     /// Links to the device that were up and ended
     links_ended: AtomicU64,
@@ -383,11 +398,14 @@ impl HoldRegistry {
     ) -> Priority {
         let arming = path.and_then(|path| self.arming_call(path, kind));
         let mut lowest = self.0.lowest.locked();
-        if matches!(arming, Some(ArmingCall::Arm | ArmingCall::Disarm)) {
-            return asked.min(*lowest);
-        }
-        if arming.is_some() {
-            return asked;
+        match arming {
+            Some(ArmingCall::Arm) => return asked.min(*lowest),
+            Some(ArmingCall::Disarm) => {
+                *lowest = asked.min(*lowest);
+                return *lowest;
+            }
+            Some(ArmingCall::Ping) => return asked,
+            None => {}
         }
         // whatever acts on a level acts at or under the root
         if reaches(&[], &[], kind) {
@@ -561,7 +579,7 @@ mod tests {
     use crate::event_loop::command::Command;
     use std::time::Duration;
     use wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned;
-    use ww_arming::calls::{ARM, DISARM};
+    use ww_arming::calls::{ARM, DISARM, PING};
     use ww_client_server::{MultiArgsOwned, resource_path};
 
     const TIME: Millis<u32> = Millis::new(500);
@@ -807,6 +825,74 @@ mod tests {
         assert_eq!(queued(&mut commands), (Priority::LOWEST, Some(ARM)));
         handle.try_send_forget(at(&[0, 0]), write()).unwrap();
         assert_eq!(queued(&mut commands), (normal, None));
+    }
+
+    /// The end is made with a low priority and waits in the event loop: a new arming of a handle with a higher one passed
+    /// it, although the program wrote nothing.
+    #[test]
+    fn an_arm_passes_no_end_sent_before_it() {
+        let registry = HoldRegistry::default();
+        registry.note_arming(resource_path_of(&[0, 9]));
+        let priority = |asked, method| {
+            let args = TailBytesOwned(vec![0; 9]);
+            let path = resource_path_of(&[0, 9, method]);
+            registry.priority(asked, Some(&path), &RequestKindOwned::Call { args })
+        };
+        assert_eq!(priority(Priority::LOWEST, DISARM), Priority::LOWEST);
+        assert_eq!(priority(Priority::NORMAL, ARM), Priority::LOWEST);
+        assert_eq!(priority(Priority::URGENT, PING), Priority::URGENT);
+    }
+
+    /// One thread is about to send the end of a lost arming, and looked already whether it may. Another one arms the level
+    /// anew before it is sent: the end would reach the new arming, which has the same id.
+    #[tokio::test(start_paused = true)]
+    async fn an_end_that_was_allowed_before_the_level_is_armed_anew_stays_here() {
+        let (tx, mut commands) = tokio::sync::mpsc::channel(8);
+        let commander = crate::Commander::new(tx);
+        let registry = commander.transport().holds.clone();
+        let level = resource_path([0]);
+        let arm = commander.prepare_arm(
+            ww_client_server::PathKind::absolute(&level),
+            UNib32(9),
+            "bench",
+        );
+        let device = async {
+            let Some(Command::SendMessage { done_tx, .. }) = commands.recv().await else {
+                panic!("no arm is queued");
+            };
+            let granted = ww_arming::Granted {
+                time: Millis::new(UNib32(TIME.get())),
+                keeps_going: false,
+            };
+            let (done, _) = done_tx.expect("it waits for an answer");
+            _ = done.send(Ok(granted.to_ww_bytes_owned().unwrap()));
+        };
+        let (old, ()) = tokio::join!(arm.send(), device);
+        let old = old.expect("granted");
+        tokio::time::sleep(Duration::from_millis(600)).await;
+        old.check().expect_err("its time is over");
+
+        // a request needs this lock for its priority: the end stops there
+        let lowest = registry.0.lowest.locked();
+        let handles = Arc::strong_count(&registry.0);
+        let runtime = tokio::runtime::Handle::current();
+        let ending = std::thread::spawn(move || {
+            let _runtime = runtime.enter();
+            futures_lite::future::block_on(old.disarm(ww_arming::End::Closed).send())
+        });
+        // it takes a handle of its own once it looked
+        while Arc::strong_count(&registry.0) == handles && !ending.is_finished() {
+            std::thread::yield_now();
+        }
+        let _new = registry.place(at(&[0]), "motor").expect("the old is lost");
+        drop(lowest);
+        // an end that is sent is never answered
+        while !ending.is_finished() && commands.is_empty() {
+            std::thread::yield_now();
+        }
+        assert!(commands.is_empty(), "the end of the old arming is sent");
+        let ended = ending.join().expect("no panic");
+        assert!(matches!(ended, Err(Error::ArmingLost(_))), "{ended:?}");
     }
 
     #[tokio::test(start_paused = true)]

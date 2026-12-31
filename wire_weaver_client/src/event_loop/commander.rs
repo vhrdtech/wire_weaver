@@ -10,8 +10,8 @@ use crate::client::arming::is_arming;
 use crate::client::arming::tell::{HubLink, TellTarget};
 #[cfg(feature = "hub")]
 use crate::client::hold::claim::ClaimTarget;
-use crate::client::hold::kept::Asking;
-use crate::client::hold::state::HoldRegistry;
+use crate::client::hold::kept::{Ask, Asking};
+use crate::client::hold::state::{HoldRegistry, Shared as Arming};
 use crate::client::inner_views::InnerViews;
 use crate::client::introspect::Downloads;
 use crate::client::kept::Kept;
@@ -2706,6 +2706,39 @@ impl TransportCommander {
         Ok(done_rx)
     }
 
+    /// [Self::send_request] for a sign of life or an end of `level`: not sent once that arming is over, also when another
+    /// thread arms the level anew at this moment.
+    pub(crate) async fn send_request_of(
+        &self,
+        level: &Arming,
+        (path_kind, kind): Ask,
+        timeout: Option<Duration>,
+    ) -> Result<ResponseReceiver, Error> {
+        let bytes = self.request(path_kind, self.timed(kind))?;
+        let (done_tx, done_rx) = oneshot::channel();
+        let done_tx = self.mount.watch(done_tx, &bytes);
+        let command = Command::SendMessage {
+            bytes,
+            done_tx: Some((done_tx, timeout.unwrap_or(self.default_timeout))),
+            trace: self.trace,
+        };
+        let permit = self.cmd_tx.reserve().await;
+        let permit = permit.map_err(|_| Error::EventLoopNotRunning)?;
+        level.queue_own(|| self.mount.send(permit, command))?;
+        Ok(done_rx)
+    }
+
+    /// Blocking variant of [Self::send_request_of].
+    pub(crate) fn send_request_of_blocking(
+        &self,
+        level: &Arming,
+        ask: Ask,
+        timeout: Option<Duration>,
+    ) -> Result<ResponseReceiver, Error> {
+        refuse_async_context();
+        futures_lite::future::block_on(self.send_request_of(level, ask, timeout))
+    }
+
     /// [Self::send_request] without an answer (seq 0).
     pub(crate) async fn send_request_forget(
         &self,
@@ -2773,6 +2806,20 @@ impl TransportCommander {
         let command = self.forget_command(path_kind, kind)?;
         match self.try_reserve()? {
             Some(place) => place.send(command),
+            None => Err(Error::Other("the command queue is full".into())),
+        }
+    }
+
+    /// [Self::try_send_forget] for the end of `level`, see [Self::send_request_of].
+    pub(crate) fn try_send_forget_of(
+        &self,
+        level: &Arming,
+        path_kind: PathKindOwned,
+        kind: RequestKindOwned,
+    ) -> Result<(), Error> {
+        let command = self.forget_command(path_kind, kind)?;
+        match self.try_reserve()? {
+            Some(place) => level.queue_own(|| place.send(command)),
             None => Err(Error::Other("the command queue is full".into())),
         }
     }

@@ -102,14 +102,14 @@ impl Level {
         }
         let mut transport = self.transport_cmd_tx.clone();
         transport.priority = Priority::URGENT;
-        let (path, kind) = if shared.is_known_lost() {
+        let ask = if shared.is_known_lost() {
             self.speaks.lost(&self.path_kind)?
         } else {
             self.speaks.sign(&self.path_kind)?
         };
         let sent = clock::now();
         let answered = async {
-            let answer = transport.send_request(path, kind, Some(wait)).await?;
+            let answer = transport.send_request_of(shared, ask, Some(wait)).await?;
             transport.answer(answer).await?
         };
         // the request's own timeout starts when it is sent, and it isn't while the link is set up
@@ -146,14 +146,17 @@ struct EndOnDrop {
 
 impl Drop for EndOnDrop {
     fn drop(&mut self) {
-        let over = self.shared.as_ref().is_some_and(|level| level.is_over());
-        if !self.armed || over {
+        if !self.armed {
             return;
         }
         let transport = &self.level.transport_cmd_tx;
         let end = self.level.speaks.lost(&self.level.path_kind);
         // it can't wait here; where it doesn't go out, the device takes the program for lost once the time is over
-        let sent = end.and_then(|(path_kind, kind)| transport.try_send_forget(path_kind, kind));
+        let sent = end.and_then(|(path_kind, kind)| match &self.shared {
+            Some(level) if level.is_over() => Ok(()),
+            Some(level) => transport.try_send_forget_of(level, path_kind, kind),
+            None => transport.try_send_forget(path_kind, kind),
+        });
         if let Err(e) = sent {
             tracing::debug!("the end of a level is not sent, its time runs out: {e}");
         }

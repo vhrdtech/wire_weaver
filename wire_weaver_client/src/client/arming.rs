@@ -422,10 +422,10 @@ impl PreparedDisarm {
     pub async fn send(self) -> Result<(), Error> {
         self.ending.shared.may_end()?;
         let level = self.ending.level();
-        let (path_kind, kind) = level.speaks.disarm(&level.path_kind, self.how)?;
+        let ask = level.speaks.disarm(&level.path_kind, self.how)?;
         let transport = level.transport_cmd_tx.clone();
         let answer = transport
-            .send_request(path_kind, kind, self.timeout_override)
+            .send_request_of(&self.ending.shared, ask, self.timeout_override)
             .await?;
         let answer = transport.answer(answer).await??;
         self.ending.ended(&answer)
@@ -439,11 +439,10 @@ impl PreparedDisarm {
     pub fn blocking_send(self) -> Result<(), Error> {
         self.ending.shared.may_end()?;
         let level = self.ending.level();
-        let (path_kind, kind) = level.speaks.disarm(&level.path_kind, self.how)?;
+        let ask = level.speaks.disarm(&level.path_kind, self.how)?;
+        let transport = &level.transport_cmd_tx;
         let answer =
-            level
-                .transport_cmd_tx
-                .send_request_blocking(path_kind, kind, self.timeout_override)?;
+            transport.send_request_of_blocking(&self.ending.shared, ask, self.timeout_override)?;
         let answer = answer
             .blocking_recv()
             .map_err(|_| Error::RxDispatcherNotRunning)??;

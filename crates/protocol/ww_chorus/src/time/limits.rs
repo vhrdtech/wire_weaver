@@ -172,8 +172,8 @@ mod tests {
 
     #[test]
     fn a_list_has_its_nodes_only() {
-        const LIST: Leaders = Leaders::only(&[NodeId(UNib32(0)), NodeId(UNib32(33))])
-            .expect("node ids of CAN");
+        const LIST: Leaders =
+            Leaders::only(&[NodeId(UNib32(0)), NodeId(UNib32(33))]).expect("node ids of CAN");
         let listed: Vec<u32> = (0..100).filter(|id| LIST.contains(node(*id))).collect();
         assert_eq!(listed, [0, 33]);
         assert!((0..100).all(|id| Leaders::ALL.contains(node(id))));

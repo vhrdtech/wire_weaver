@@ -62,6 +62,12 @@ const ROLL_CALL_ANSWERS_WAIT: Duration = Duration::from_millis(1500);
 /// The priority of discovery's messages.
 const PRIORITY: Priority = Priority::NORMAL;
 
+/// How often [BusDiscovery::keep_bit_rate] sends its message: a lost copy costs nothing.
+pub const KEEP_COPIES: u32 = 3;
+
+/// The time between two copies of [BusDiscovery::keep_bit_rate].
+pub const KEEP_EVERY: Duration = Duration::from_millis(100);
+
 /// How [BusDiscovery] takes part in discovery.
 #[derive(Copy, Clone, Debug)]
 pub struct DiscoveryConfig {
@@ -604,7 +610,9 @@ impl BusDiscovery {
 
     /// Tells the board `unique_id` to take the bit rates `rates` ([BusNode::set_bit_rate](ww_chorus::ww_chorus_api::BusNode)
     /// to All), from the end of this message on: a board alone with the host on a bench, or one left behind by a
-    /// switch of the bus.
+    /// switch of the bus. It takes them on trial: switch the host's interface too
+    /// ([CanBus::set_bit_rates]), and confirm them with [BusDiscovery::keep_bit_rate] within
+    /// [SWITCH_TRIAL](ww_chorus::ww_chorus_api::SWITCH_TRIAL), 4 s. Else the board returns to its old bit rates.
     ///
     /// # Errors
     ///
@@ -623,6 +631,36 @@ impl BusDiscovery {
                 .to_vec()
         };
         self.bus.chorus().send(ALL, PRIORITY, &bytes).await
+    }
+
+    /// Tells the board `unique_id` to keep the bit rates `rates` over reboots, which it tries since
+    /// [BusDiscovery::set_bit_rate]. Call it once the host's interface is at them too. It is sent [KEEP_COPIES] times,
+    /// [KEEP_EVERY] apart: a board that gets one copy keeps them, and one that gets none returns to its old bit rates,
+    /// so the roster has it offline.
+    ///
+    /// # Errors
+    ///
+    /// The bus is closed.
+    pub async fn keep_bit_rate(
+        &self,
+        unique_id: UniqueId,
+        rates: BusBitRates,
+    ) -> Result<(), String> {
+        for copy in 0..KEEP_COPIES {
+            if copy > 0 {
+                tokio::time::sleep(KEEP_EVERY).await;
+            }
+            let mut buf = [0u8; MESSAGE_MAX];
+            let bytes = {
+                let mut state = self.shared.state.lock().expect("not poisoned");
+                let seq = state.roster.next_seq();
+                request::keep_bit_rate(seq, unique_id, rates, &mut buf)
+                    .expect("room for keep_bit_rate")
+                    .to_vec()
+            };
+            self.bus.chorus().send(ALL, PRIORITY, &bytes).await?;
+        }
+        Ok(())
     }
 
     /// Switches the whole bus to `rates` at its shared time `t` ([DiscoveryConfig::clock]), a second ahead or more:

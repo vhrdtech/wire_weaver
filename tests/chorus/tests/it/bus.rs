@@ -959,6 +959,37 @@ async fn boards_get_their_ids_and_switch_bit_rates_with_the_bus() {
                 [Event::TryBitRate(rates), Event::SetBitRate(rates)]
             );
         }
+
+        // one board alone, by its unique id: on trial, and back by itself without a confirmation
+        let wrong = BusBitRates {
+            nominal: ww_chorus::ww_chorus_api::BitRate::new(250_000),
+            data: None,
+        };
+        discovery
+            .set_bit_rate(discovery_uid(2), wrong)
+            .await
+            .unwrap();
+        bus.sleep(Duration::from_millis(3_900)).await;
+        assert_eq!(events[1].borrow()[3..], [Event::TryBitRate(wrong)]);
+        bus.sleep(Duration::from_millis(200)).await;
+        assert_eq!(events[1].borrow()[4..], [Event::ReturnBitRate]);
+        discovery
+            .set_bit_rate(discovery_uid(2), rates)
+            .await
+            .unwrap();
+        bus.sleep(Duration::from_millis(100)).await;
+        discovery
+            .keep_bit_rate(discovery_uid(2), rates)
+            .await
+            .unwrap();
+        bus.sleep(Duration::from_secs(5)).await;
+        let kept = [Event::TryBitRate(rates), Event::SetBitRate(rates)];
+        assert_eq!(events[1].borrow()[5..], kept);
+        assert_eq!(
+            events[0].borrow().len(),
+            3,
+            "the other board hears no word of it"
+        );
     })
     .await;
 }

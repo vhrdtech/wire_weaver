@@ -1,10 +1,10 @@
 //! A bit-rate switch of a whole bus with messages and nodes lost: at its end the nodes and the host are on one bit
-//! rate, or the outcome names a node that may not be.
+//! rate, or the outcome names a node that may not be. One node that is told other bit rates alone returns by itself.
 
-use wire_weaver::shrink_wrap::prelude::*;
+use wire_weaver::shrink_wrap::{UNib32, prelude::*};
 use ww_chorus::discovery::bit_rate::{BitRateSwitch, CallOff, HostStep, LEAD_MIN, SwitchOutcome};
 use ww_chorus::discovery::roster::Roster;
-use ww_chorus::discovery::{Destination, Event, KeptId, NodeDiscovery, Source, Taken};
+use ww_chorus::discovery::{Destination, Event, KeptId, NodeDiscovery, Source, Taken, request};
 use ww_chorus::ww_chorus_api::args::{SwitchStepArgs, bus_node};
 use ww_chorus::ww_chorus_api::{BitRate, BusBitRates, NodeId, SwitchStep};
 use ww_chorus::{ChorusMessage, ChorusTarget};
@@ -430,4 +430,107 @@ fn random_losses_never_leave_a_node_behind_unnoticed() {
         }
     }
     assert!(ends[0] > 10 && ends[1] > 10, "both ends seen: {ends:?}");
+}
+
+impl<F: FnMut(Hop) -> bool> Bus<F> {
+    /// The host tells board 0 alone to take [new].
+    fn set_alone(&mut self) {
+        let mut buf = [0u8; 64];
+        let message = request::set_bit_rate(UNib32(77), unique_id(1), new(), &mut buf).unwrap();
+        let bytes = message.to_vec();
+        self.deliver(
+            None,
+            self.host_at,
+            Source::Node(HOST),
+            Destination::All,
+            &bytes,
+        );
+    }
+
+    fn keep_alone(&mut self) {
+        let mut buf = [0u8; 64];
+        let message = request::keep_bit_rate(UNib32(78), unique_id(1), new(), &mut buf).unwrap();
+        let bytes = message.to_vec();
+        self.deliver(
+            None,
+            self.host_at,
+            Source::Node(HOST),
+            Destination::All,
+            &bytes,
+        );
+    }
+
+    /// Whether the host hears board 0 at its own bit rates.
+    fn is_heard(&self) -> bool {
+        self.roster.online().any(|member| member.node == node(1))
+    }
+}
+
+#[test]
+fn a_node_set_to_a_wrong_bit_rate_comes_back_by_itself() {
+    let mut bus = Bus::new(3, |_| false);
+    bus.run_until(START_MS);
+    bus.set_alone();
+    assert_eq!(bus.boards[0].runs_at, new());
+    // the host stays, and can't reach it: its keep doesn't arrive
+    bus.keep_alone();
+    bus.run_until(START_MS + 3_900);
+    assert_eq!(bus.boards[0].runs_at, new());
+    assert!(!bus.is_heard());
+    bus.run_until(START_MS + 6_000);
+    assert!(bus.is_heard());
+    bus.assert_boards_at(old());
+    let returned = [Event::TryBitRate(new()), Event::ReturnBitRate];
+    assert_eq!(bus.boards[0].events, returned);
+    assert!(bus.boards[1].events.is_empty());
+    assert!(bus.boards[2].events.is_empty());
+}
+
+#[test]
+fn a_node_set_alone_and_confirmed_stays() {
+    let mut bus = Bus::new(1, |_| false);
+    bus.run_until(START_MS);
+    bus.set_alone();
+    bus.host_at = new();
+    bus.run_until(START_MS + 1_000);
+    bus.keep_alone();
+    bus.run_until(START_MS + 10_000);
+    assert!(bus.is_heard());
+    bus.assert_all_at(new(), None);
+    let kept = [Event::TryBitRate(new()), Event::SetBitRate(new())];
+    assert_eq!(bus.boards[0].events, kept);
+}
+
+#[test]
+fn a_node_that_restarts_in_its_trial_is_at_the_old_bit_rates() {
+    // alone, and in a switch of the whole bus
+    for alone in [true, false] {
+        let mut bus = Bus::new(2, |hop| hop.kind == KEEP);
+        let tried_ms = match alone {
+            true => {
+                bus.run_until(START_MS);
+                bus.set_alone();
+                START_MS
+            }
+            false => {
+                bus.run_until(START_MS);
+                let t = UnixMicros::from_raw(EPOCH + SWITCH_MS * 1000);
+                bus.switch = BitRateSwitch::new(new(), t, ms(START_MS), ms(SWITCH_MS));
+                SWITCH_MS
+            }
+        };
+        bus.run_until(tried_ms + 1_000);
+        let board = &mut bus.boards[0];
+        assert_eq!((board.runs_at, board.keeps), (new(), old()));
+        // a firmware starts with what its settings keep, and a new state of discovery
+        board.runs_at = board.keeps;
+        board.events.clear();
+        let kept = Some(KeptId::allocated(node(1)));
+        board.discovery = NodeDiscovery::new(config(unique_id(1)), kept, None, 1);
+        bus.run_until(tried_ms + 10_000);
+        assert!(bus.boards[0].events.is_empty());
+        bus.assert_boards_at(old());
+        // a host that lost every answer to its keep stays at the new ones
+        assert_eq!(bus.is_heard(), alone);
+    }
 }

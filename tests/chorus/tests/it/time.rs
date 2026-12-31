@@ -20,8 +20,8 @@ use ww_can_sim::{
 };
 use ww_chorus::discovery::{Event, KeptId, NodeDiscovery};
 use ww_chorus::time::{
-    BusClock, Candidate, Leaders, Leadership, NodeTime, PERIOD, RefusedStep, SYNC_PRIORITY, SlewClock,
-    Steer, TimeLeader, TimeSource,
+    BusClock, Candidate, Leaders, Leadership, NodeTime, PERIOD, RefusedStep, SYNC_PRIORITY,
+    SlewClock, Steer, TimeLeader, TimeSource,
 };
 use ww_chorus::ww_chorus_api::{BusBitRates, NodeId, TimeQuality};
 use ww_chorus::{ChorusMessage, Node};
@@ -549,11 +549,14 @@ async fn boards_follow_a_leader_at_the_old_and_at_the_new_level() {
     .await;
 }
 
-/// The listed leaders of the boards below.
-fn list_one_and_two(time: &mut NodeTime) {
+// --8<-- [start:leaders]
+/// Takes the time of nodes 1 and 2 only, and no step over 1 ms.
+fn limit_time(time: &mut NodeTime) {
     let nodes = [NodeId(UNib32(1)), NodeId(UNib32(2))];
     time.set_leaders(Leaders::only(&nodes).expect("node ids of CAN"));
+    time.set_step_max(Some(Micros::new(1000)));
 }
+// --8<-- [end:leaders]
 
 #[tokio::test(start_paused = true)]
 async fn a_wrong_leader_moves_no_board_with_a_list_of_leaders() {
@@ -561,8 +564,8 @@ async fn a_wrong_leader_moves_no_board_with_a_list_of_leaders() {
         let bus = classic_bus();
         let explicit = |time: &mut NodeTime| time.set_leadership(Leadership::Explicit);
         let zero = Duration::ZERO;
-        let right = plug_with(served, &bus, 1, 0, zero, false, list_one_and_two);
-        let listed = plug_with(served, &bus, 2, 30_000, zero, false, list_one_and_two);
+        let right = plug_with(served, &bus, 1, 0, zero, false, limit_time);
+        let listed = plug_with(served, &bus, 2, 30_000, zero, false, limit_time);
         let free = plug(served, &bus, 3, -30_000, zero, false);
         let wrong = plug_with(served, &bus, 4, 0, zero, false, explicit);
         for second in 0..20 {
@@ -589,8 +592,8 @@ async fn a_board_refuses_a_step_over_its_limit_and_takes_the_time_back() {
     on_each(async |served| {
         let bus = classic_bus();
         let limited = |time: &mut NodeTime| {
+            limit_time(time);
             time.set_leadership(Leadership::Never);
-            time.set_step_max(Some(Micros::new(1000)));
         };
         let zero = Duration::ZERO;
         let leader = plug(served, &bus, 1, 0, zero, false);

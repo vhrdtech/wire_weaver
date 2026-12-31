@@ -25,8 +25,8 @@ pub struct BusBitRates {
     pub data: Option<BitRate>,
 }
 
-/// How long a node stays at the bit rates of a switch without [SwitchStep::Keep], on its own clock from the moment
-/// it switched. Then it returns to the bit rates it keeps over reboots.
+/// How long a node stays at the bit rates of a switch without [SwitchStep::Keep], or at those of
+/// [BusNode::set_bit_rate] without [BusNode::keep_bit_rate], on its own clock from the moment it switched. Then it returns to the bit rates it keeps over reboots.
 pub const SWITCH_TRIAL: Millis<u16> = Millis::new(4000);
 
 /// A step of a bit-rate switch of the whole bus, after every node staged it with [BusNode::switch_bit_rate].
@@ -68,8 +68,9 @@ pub trait BusNode {
     #[effect(edit, persist, reset)]
     fn set_node_id(unique_id: UniqueId, node: NodeId, origin: IdOrigin);
 
-    /// The node with `unique_id` takes the bit rates `rates` and keeps them over reboots, from the end of this
-    /// message on.
+    /// The node with `unique_id` takes the bit rates `rates` on trial, from the end of this message on: without
+    /// [BusNode::keep_bit_rate] it returns to those it keeps over reboots after [SWITCH_TRIAL], and at once when it
+    /// restarts. It refuses this while it is committed to a switch of the whole bus.
     #[effect(edit, persist, reset)]
     fn set_bit_rate(unique_id: UniqueId, rates: BusBitRates);
 
@@ -84,6 +85,12 @@ pub trait BusNode {
     /// have that switch refuses [SwitchStep::Commit] and [SwitchStep::Keep].
     #[effect(edit, persist, reset)]
     fn switch_step(t: UnixMicros<u64>, step: SwitchStep);
+
+    /// The node with `unique_id` keeps the bit rates `rates` over reboots, which it has on trial since
+    /// [BusNode::set_bit_rate]. Sent at the new bit rates: that it arrives is the proof that they work. A node that
+    /// doesn't have them on trial refuses it.
+    #[effect(edit, persist, reset)]
+    fn keep_bit_rate(unique_id: UniqueId, rates: BusBitRates);
 }
 
 /// The role that hands out node ids to the nodes of a bus that have none, served by the host or by one node.

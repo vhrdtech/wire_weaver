@@ -1074,8 +1074,9 @@ impl<const BUSES: usize> NodeTime<BUSES> {
     /// for the others may have taken the step.
     ///
     /// It takes any time after a silence of the leader of about [SILENCE], as at a takeover or after the node was away,
-    /// when it was the leader itself, and when a clock with a source comes after the one before lost its own. What its crystal may have run off since it refuses, 50 ppm, comes on top of the limit. Set it above what
-    /// the clocks of two good leaders differ by.
+    /// when it was the leader itself, and when a clock with a source comes after the one before lost its own. What its
+    /// crystal may have run off since it refuses, 50 ppm, comes on top of the limit. Set it above what the clocks of two
+    /// good leaders differ by.
     #[cfg(feature = "time-limits")]
     pub fn set_step_max(&mut self, step_max: Option<Micros<u32>>) {
         self.follower.limits.step_max = step_max;

@@ -119,7 +119,16 @@ async fn a_bit_rate_is_for_all_buses_or_refused() {
                     matches!(replies[..], [ChorusMessageOwned::Value { .. }]),
                     "{replies:?}"
                 );
-                assert_eq!(node.events()[before..], [Event::SetBitRate(rates)]);
+                assert_eq!(node.events()[before..], [Event::TryBitRate(rates)]);
+                let mut buf = [0; 64];
+                let uid = UniqueId([board.uid; 16]);
+                let keep = request::keep_bit_rate(UNib32(8), uid, rates, &mut buf);
+                let replies = ask(bus, keep.expect("it fits")).await;
+                assert!(
+                    matches!(replies[..], [ChorusMessageOwned::Value { .. }]),
+                    "{replies:?}"
+                );
+                assert_eq!(node.events()[before + 1..], [Event::SetBitRate(rates)]);
             }
         }
     })

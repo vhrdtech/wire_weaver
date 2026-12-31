@@ -286,7 +286,7 @@ fn bit_rates_by_unique_id_and_for_the_whole_bus() {
     let call = bus_node_call(0, bus_node::SET_BIT_RATE, &set);
     assert_eq!(
         handle(&mut d, ms(0), Source::Node(HOST), &call),
-        Some(Event::SetBitRate(rates()))
+        Some(Event::TryBitRate(rates()))
     );
     let other = SetBitRateArgs {
         unique_id: unique_id(8),
@@ -308,6 +308,113 @@ fn bit_rates_by_unique_id_and_for_the_whole_bus() {
     assert_eq!(handle(&mut d, ms(0), Source::Node(HOST), &call), None);
     let (_, _, bytes) = sent(&mut d, ms(0)).unwrap();
     assert_eq!(reply_of(&bytes), (UNib32(2), Err("NotTimed".into())));
+}
+
+#[test]
+fn bit_rates_set_alone_are_kept_only_when_confirmed() {
+    let uid = unique_id(7);
+    let mut d = NodeDiscovery::new(config(uid), Some(KeptId::allocated(node(5))), None, 7);
+    all_sent(&mut d, ms(0));
+    let free = SharedTime::Free;
+    let other = BusBitRates {
+        nominal: BitRate::new(250_000),
+        ..rates()
+    };
+    // the event, and whether the node said yes
+    let ask = |d: &mut NodeDiscovery<'_>, now, unique_id, rates, keep: bool| {
+        let mut buf = [0u8; 64];
+        let write = match keep {
+            true => request::keep_bit_rate,
+            false => request::set_bit_rate,
+        };
+        let message = write(UNib32(6), unique_id, rates, &mut buf).unwrap();
+        let event = handle(d, now, Source::Node(HOST), message);
+        let answer = all_sent(d, now).iter().find_map(|(.., bytes)| {
+            match ChorusMessage::from_ww_bytes(bytes).unwrap() {
+                ChorusMessage::Value { .. } => Some(true),
+                ChorusMessage::Refused { .. } => Some(false),
+                _ => None,
+            }
+        });
+        (event, answer)
+    };
+    let (yes, no) = (Some(true), Some(false));
+    let tries = |rates| (Some(Event::TryBitRate(rates)), yes);
+
+    // nothing to keep
+    assert_eq!(ask(&mut d, ms(1), uid, rates(), true), (None, no));
+    // on trial, without a shared time; a repeated request doesn't lengthen it
+    assert_eq!(ask(&mut d, ms(10), uid, rates(), false), tries(rates()));
+    assert_eq!(d.sleep(ms(10), free).unwrap().get(), 4_000_000);
+    assert_eq!(ask(&mut d, ms(1_000), uid, rates(), false), (None, yes));
+    assert_eq!(d.sleep(ms(1_010), free).unwrap().get(), 3_000_000);
+    // others are kept by neither the node nor another one
+    assert_eq!(ask(&mut d, ms(1_020), uid, other, true), (None, no));
+    let stranger = unique_id(8);
+    assert_eq!(
+        ask(&mut d, ms(1_030), stranger, rates(), true),
+        (None, None)
+    );
+    assert_eq!(d.due(ms(4_009), free), None);
+    assert_eq!(d.due(ms(4_010), free), Some(Event::ReturnBitRate));
+    assert_eq!(d.sleep(ms(4_010), free), None);
+    assert_eq!(ask(&mut d, ms(4_020), uid, rates(), true), (None, no));
+
+    // confirmed, and again because the answer was lost
+    assert_eq!(ask(&mut d, ms(5_000), uid, rates(), false), tries(rates()));
+    let kept = (Some(Event::SetBitRate(rates())), yes);
+    assert_eq!(ask(&mut d, ms(6_000), uid, rates(), true), kept);
+    assert_eq!(ask(&mut d, ms(6_100), uid, rates(), true), (None, yes));
+    assert_eq!(d.due(ms(20_000), free), None);
+
+    // other bit rates in the middle of a trial start one of their own
+    assert_eq!(ask(&mut d, ms(21_000), uid, rates(), false), tries(rates()));
+    assert_eq!(ask(&mut d, ms(23_000), uid, other, false), tries(other));
+    assert_eq!(d.due(ms(26_999), free), None);
+    assert_eq!(d.due(ms(27_000), free), Some(Event::ReturnBitRate));
+}
+
+#[test]
+fn bit_rates_set_alone_and_a_switch_of_the_bus_exclude_each_other() {
+    let uid = unique_id(7);
+    let mut d = NodeDiscovery::new(config(uid), Some(KeptId::allocated(node(5))), None, 7);
+    all_sent(&mut d, ms(0));
+    let host = Source::Node(HOST);
+    let t = UnixMicros::from_raw(10_000_000);
+    let before = SharedTime::Locked(UnixMicros::from_raw(9_000_000));
+    let after = SharedTime::Locked(t);
+    let mut buf = [0u8; 96];
+    let stage = request::switch_bit_rate_at(UNib32(4), t, rates(), &mut buf).unwrap();
+    let stage = stage.to_vec();
+    let mut buf = [0u8; 64];
+    let alone = request::set_bit_rate(UNib32(5), uid, rates(), &mut buf).unwrap();
+    let alone = alone.to_vec();
+    let refused = |d: &mut NodeDiscovery<'_>, now| {
+        let (_, _, bytes) = sent(d, now).unwrap();
+        let error = reply_of(&bytes).1.expect_err("refused");
+        assert!(error.contains("another bit-rate switch runs"), "{error}");
+    };
+
+    // committed, and on trial with the bus: no trial alone
+    d.receive(ms(1), host, &stage, || before);
+    all_sent(&mut d, ms(1));
+    let committed = switch_step(&mut d, ms(2), t, SwitchStep::Commit);
+    assert_eq!(committed, (Ok(vec![]), None));
+    assert_eq!(handle(&mut d, ms(3), host, &alone), None);
+    refused(&mut d, ms(3));
+    assert_eq!(d.due(ms(4), after), Some(Event::TryBitRate(rates())));
+    assert_eq!(handle(&mut d, ms(5), host, &alone), None);
+    refused(&mut d, ms(5));
+    assert_eq!(d.due(ms(4_004), after), Some(Event::ReturnBitRate));
+
+    // on trial alone: no switch of the bus
+    all_sent(&mut d, ms(4_005));
+    let tried = handle(&mut d, ms(4_005), host, &alone);
+    assert_eq!(tried, Some(Event::TryBitRate(rates())));
+    all_sent(&mut d, ms(4_005));
+    d.receive(ms(4_006), host, &stage, || before);
+    refused(&mut d, ms(4_006));
+    assert_eq!(d.due(ms(8_005), before), Some(Event::ReturnBitRate));
 }
 
 /// Bit rates the node's controller can't run at ([config]).

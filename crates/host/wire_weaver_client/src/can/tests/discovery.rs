@@ -680,7 +680,21 @@ async fn a_bit_rate_switch_waits_for_every_board_and_reaches_one_by_its_unique_i
             discovery.set_bit_rate(uid(2), rates).await.unwrap();
             sleep(Duration::from_millis(10)).await;
             assert_eq!(boards[0].events().len(), 2);
-            assert_eq!(boards[1].events()[2..], [Event::SetBitRate(rates)]);
+            assert_eq!(boards[1].events()[2..], [Event::TryBitRate(rates)]);
+            discovery.keep_bit_rate(uid(2), rates).await.unwrap();
+            sleep(Duration::from_millis(10)).await;
+            assert_eq!(boards[1].events()[3..], [Event::SetBitRate(rates)]);
+            assert_eq!(boards[0].events().len(), 2);
+            // not confirmed: the board returns by itself
+            let wrong = BusBitRates {
+                nominal: BitRate::new(125_000),
+                data: None,
+            };
+            discovery.set_bit_rate(uid(2), wrong).await.unwrap();
+            sleep(Duration::from_millis(3_900)).await;
+            assert_eq!(boards[1].events()[4..], [Event::TryBitRate(wrong)]);
+            sleep(Duration::from_millis(200)).await;
+            assert_eq!(boards[1].events()[5..], [Event::ReturnBitRate]);
 
             // re-addressed by its unique id: heard on its new id once it listened, offline on the old one
             discovery.set_node_id(uid(1), id(40)).await.unwrap();

@@ -622,6 +622,7 @@ pub fn gen_server(
     let server_struct_path = config.server_struct_path;
     let lifecycle_items = lifecycle.items(api_bundle, &cx, &server_struct_path);
     let lock_items = lock.items();
+    let lock_methods = lock.methods();
     let multi = cx.multi_req;
     let maybe_multi_req = maybe_quote_cl(cx.multi_req, || {
         multi_req_handlers(&root_await, &cx.process_fn("root"), mounts)
@@ -753,6 +754,8 @@ pub fn gen_server(
             #observe_methods
 
             #chorus_items
+
+            #lock_methods
         }
 
         #observe_items

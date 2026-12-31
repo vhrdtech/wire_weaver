@@ -98,6 +98,20 @@ impl Lock {
         }
         quote! { ww_client_server::__ww_require_lock!(); }
     }
+
+    /// Names the server's `node_lock` in its `impl`: without an item that leaves a lasting change nothing else does, and
+    /// the compiler would warn of a method that `lock = true` asks for.
+    pub(crate) fn methods(&self) -> TokenStream {
+        if !self.enabled {
+            return quote! {};
+        }
+        quote! {
+            #[allow(dead_code)]
+            fn __ww_names_node_lock(&self) {
+                let _ = self.node_lock();
+            }
+        }
+    }
 }
 
 fn find_updates(
@@ -248,6 +262,8 @@ mod tests {
     fn a_firmware_update_trait_is_checked_whole() {
         let mut board = load("chorus_node_api", "joint_board::JointBoard");
         assert_eq!(checks(&board), 0, "daily control only");
+        let code = server_code_locked(&board, true);
+        assert!(code.contains("self . node_lock ()"), "no unused method");
         let mut crates = board.ext_crates.iter_mut();
         let joint = crates.find(|version| version.crate_id == "chorus_bus_api");
         joint.expect("the crate of the joint").crate_id = UPDATE_CRATE.into();

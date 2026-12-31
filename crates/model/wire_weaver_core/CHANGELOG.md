@@ -50,6 +50,7 @@
 
 ### Fixes
 
+- `lock = true` on a device without a lasting change no longer warns that `node_lock` is unused (CBUS-26).
 - A slot's reply that a long global-path call leaves no room for goes out as an event, and is not lost (SRV-129).
 - An element from `<array>_by(key)` in a mount view fails with `MountChanged` once another API is mounted (SRV-129).
 - Generated code names a trait of a private module by its `pub use inner::*` re-export; it did not compile (API-88).

@@ -267,13 +267,16 @@ pub(crate) struct Claim {
     pub(crate) uid_hash: UidHash,
 }
 
-/// The claim of a heartbeat to its node id, `None` for another message or a short one.
-pub(crate) fn heartbeat_claim(message: &[u8]) -> Option<Claim> {
+/// The claim of a heartbeat to its node id with the low byte of its uptime, `None` for another message or a short one.
+pub(crate) fn heartbeat_claim(message: &[u8]) -> Option<(Claim, u8)> {
     match message {
-        [head, _, _, _, lo, hi, _, _, ..] if head >> 4 == kind::HEARTBEAT => Some(Claim {
-            fixed: head & 8 != 0,
-            uid_hash: UidHash(u16::from_le_bytes([*lo, *hi])),
-        }),
+        [head, _, mid, low, lo, hi, _, _, ..] if head >> 4 == kind::HEARTBEAT => {
+            let claim = Claim {
+                fixed: head & 8 != 0,
+                uid_hash: UidHash(u16::from_le_bytes([*lo, *hi])),
+            };
+            Some((claim, mid << 4 | low >> 4))
+        }
         _ => None,
     }
 }
@@ -645,7 +648,8 @@ mod tests {
                     let bytes = bytes(&ChorusMessage::Heartbeat(heartbeat));
                     assert_eq!(super::heartbeat(&heartbeat)[..], bytes, "{heartbeat:?}");
                     let uid_hash = UidHash(uid);
-                    assert_eq!(heartbeat_claim(&bytes), Some(Claim { fixed, uid_hash }));
+                    let claim = (Claim { fixed, uid_hash }, uptime as u8);
+                    assert_eq!(heartbeat_claim(&bytes), Some(claim));
                     assert_eq!(request_head(&mut BufReader::new(&bytes)), Ok(None));
                 }
             }

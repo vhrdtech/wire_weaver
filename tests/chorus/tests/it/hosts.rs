@@ -91,11 +91,11 @@ fn classic_bus() -> Bus {
     Bus::new(BusConfig::classic(BitRate::M1))
 }
 
-/// A heartbeat with the unique-id hash that wins against every other.
-fn false_heartbeat() -> ChorusMessage<'static> {
+/// A heartbeat with the unique-id hash that wins against every other, sent at `uptime` seconds of its board.
+fn false_heartbeat(uptime: u32) -> ChorusMessage<'static> {
     ChorusMessage::Heartbeat(Heartbeat {
         fixed: true,
-        uptime: Uptime::new(U23::new(9).unwrap()),
+        uptime: Uptime::new(U23::new(uptime).unwrap()),
         health: Health::Nominal,
         mode: Mode::Operational,
         uid_hash: UidHash(0),
@@ -224,7 +224,7 @@ async fn one_false_heartbeat_moves_neither_a_host_nor_a_board() {
         let id = u8::try_from(kept.node.0.0).unwrap();
         for id in [program.own(), id] {
             let mut attacker = Host::new(&bus, id);
-            attacker.send(ALL, false_heartbeat()).await;
+            attacker.send(ALL, false_heartbeat(9)).await;
             bus.sleep(Duration::from_secs(5)).await;
         }
         let told = [Event::NodeId(Some(kept)), Event::OwnIdHeard(kept.node)];
@@ -256,8 +256,8 @@ async fn a_host_that_hears_a_board_on_its_id_twice_moves() {
         let board = plug_board(served, &bus, 1);
         bus.sleep(Duration::from_secs(5)).await;
         let mut other = Host::new(&bus, 63);
-        for _ in 0..2 {
-            other.send(ALL, false_heartbeat()).await;
+        for uptime in 9..11 {
+            other.send(ALL, false_heartbeat(uptime)).await;
             bus.sleep(Duration::from_secs(1)).await;
         }
         let taken = given(&board).node;

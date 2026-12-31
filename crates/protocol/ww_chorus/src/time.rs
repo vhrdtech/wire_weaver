@@ -1162,7 +1162,7 @@ impl<const BUSES: usize> NodeTime<BUSES> {
         self.others_heard |= matches!(from, Source::Node(_));
         let Some(sync) = wire::read_time_sync(message) else {
             if let Source::Node(from) = from
-                && let Some(claim) = wire::heartbeat_claim(message)
+                && let Some((claim, _)) = wire::heartbeat_claim(message)
             {
                 self.leader.heartbeat(from, claim.uid_hash);
             }

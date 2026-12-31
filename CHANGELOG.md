@@ -11,6 +11,9 @@ from `Cargo.toml` at the time; only 0.4.0 was published to crates.io.
 
 ## [Unreleased]
 
+- A type that leaves with a removed enum variant needs no new wire line any more (EVO-120). See `wire_weaver_evolution`.
+- The hold requests are gone: programs arm a level through `ww_arming::Arming` (SRV-118, EVO-119). See `ww_device`, `ww_client_server`, `wire_weaver_client`.
+
 ## [0.30.1] - 2026-12-31
 
 - A board stays free for USB programs while the hub has its CAN bus open (CBUS-22). See `ww_hub`.

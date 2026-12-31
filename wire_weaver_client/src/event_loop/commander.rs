@@ -4,7 +4,6 @@ use crate::PreparedArm;
 use crate::PreparedCall;
 use crate::PreparedCommit;
 use crate::PreparedDisconnect;
-use crate::PreparedHold;
 use crate::Stream;
 use crate::client::arming::is_arming;
 #[cfg(feature = "hub")]
@@ -712,12 +711,6 @@ impl Commander {
             error_list: None,
             _phantom_err: PhantomData,
         })
-    }
-
-    /// A hold (SRV-118) on the level at `path`, for the program named `who`: once taken, the device brings the level
-    /// to its safe state when the signs of life stop.
-    pub fn prepare_hold(&self, path: PathKind<'_>, who: &str) -> PreparedHold {
-        self.asking(path, who).into()
     }
 
     /// Arms (SRV-122) the level at `path` for the program named `who`: from then on the device writes the level's safe

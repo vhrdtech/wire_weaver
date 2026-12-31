@@ -181,8 +181,8 @@ struct Meta {
     deadline: Cell<u64>,
     /// The task that waits for the answer.
     waker: Cell<Option<Waker>>,
-    /// A request of a hold or an arming: it doesn't wait for calls that wait for their answers.
-    #[cfg(feature = "safe-levels")]
+    /// A request of an arming: it doesn't wait for calls that wait for their answers.
+    #[cfg(feature = "arming")]
     jumps_queue: Cell<bool>,
 }
 
@@ -208,7 +208,7 @@ impl<const N: usize> Slot<[u8; N]> {
                 end: Cell::new(0),
                 deadline: Cell::new(0),
                 waker: Cell::new(None),
-                #[cfg(feature = "safe-levels")]
+                #[cfg(feature = "arming")]
                 jumps_queue: Cell::new(false),
             }),
             bytes: UnsafeCell::new([0; N]),
@@ -311,7 +311,7 @@ impl Slot {
             if is_free {
                 meta.state.set(State::Caller);
                 meta.turn.set(turn);
-                #[cfg(feature = "safe-levels")]
+                #[cfg(feature = "arming")]
                 meta.jumps_queue.set(false);
             }
             is_free
@@ -332,7 +332,7 @@ impl Slot {
     }
 
     /// Whether its request goes out also when no other may wait for an answer.
-    #[cfg(feature = "safe-levels")]
+    #[cfg(feature = "arming")]
     pub(super) fn jumps_queue(&self) -> bool {
         self.with(|meta| meta.jumps_queue.get())
     }
@@ -445,7 +445,7 @@ impl<'p> Claimed<'p> {
     }
 
     /// Lets the request go out ahead of the limit of requests that wait for an answer. Before [Self::submit].
-    #[cfg(feature = "safe-levels")]
+    #[cfg(feature = "arming")]
     pub(super) fn jump_queue(&self) {
         self.place.slot.with(|meta| meta.jumps_queue.set(true));
     }

@@ -16,7 +16,6 @@ const PAGES: &[(&str, &str)] = &[
     ("explain", "reference/cli/explain.md"),
     ("lifecycle", "reference/cli/devices.md#ww-lifecycle"),
     ("arm", "reference/cli/devices.md#ww-arm"),
-    ("hold", "reference/cli/devices.md#ww-hold"),
     ("observe", "reference/cli/watching.md#ww-observe"),
     ("stream", "reference/cli/watching.md#ww-stream"),
     ("sync", "reference/cli/sync.md"),

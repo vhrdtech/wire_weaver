@@ -2,7 +2,7 @@
 //! `dev.hub.lamp` and `dev.hub.api.lamp` are the lamp of the API mounted at `hub`, `dev.hub.presence` is the slot's own.
 //!
 //! Each look into a slot reads its presence first, so it finds the module that is there now. The resources it gives use
-//! a [`Conn`] of their own, on the slot's [`MountView`]: calls, streams, observers and holds take it as any other.
+//! a [`Conn`] of their own, on the slot's [`MountView`]: calls, streams, observers and armings take it as any other.
 
 use crate::locked::Locked;
 use crate::tree::{Node, conn as connected, wrap};

@@ -8,7 +8,7 @@
 //! cargo run --release -- --attribute ELF [--gen GENERATED.rs] [--top N] [--sites PATTERN]   # bytes by inlined frame, see attribute.rs
 //! cargo run --release -- --detail [--qemu-host HOST]   # a refusal with a text detail against a typed one (API-80)
 //! cargo run --release -- --answers                       # a constant answer encoded per call against ready bytes (SRV-121)
-//! cargo run --release -- --holds                         # holds on trait levels, and a device without a declaration (SRV-118)
+//! cargo run --release -- --holds                         # a board with armed levels, and without (SRV-122)
 //! cargo run --release -- --arming [--qemu-host HOST]   # levels armed through the trait Arming (SRV-122), after --holds too
 //! cargo run --release -- --staged [--qemu-host HOST]   # staged properties, a commit and the queue of requests at a time (API-66)
 //! cargo run --release -- --chorus [--qemu-host HOST]   # a Chorus node on CAN (CBUS-3)
@@ -91,7 +91,7 @@ struct Args {
     detail: bool,
     /// A constant answer, encoded per call and made at build time (SRV-121, `answers.rs`).
     answers: bool,
-    /// Holds on trait levels (SRV-118, `holds.rs`).
+    /// A board with armed levels (SRV-122, `holds.rs`).
     holds: bool,
     /// Levels armed through the trait `Arming` (SRV-122, `arming.rs`).
     arming: bool,

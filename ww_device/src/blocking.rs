@@ -106,20 +106,20 @@ pub trait PacketSink {
     }
 }
 
-/// A medium whose writes end in time, which `with_lifecycle` of the blocking [Server] asks for: a host that no longer
-/// reads must not hold up the safe state (SRV-118).
+/// A medium whose writes end in time, which `with_send_limit` of the blocking [Server] asks for: a host that no longer
+/// reads must not hold up the safe values of an armed level (SRV-122).
 ///
 /// Implement it for the [PacketSink], or for the driver under a [CanSink](crate::can::CanSink) or
 /// [BlockingUartSink](crate::uart::BlockingUartSink). It has no default on purpose: a driver that can wait keeps the
 /// limit and fails a write that takes longer, one that never waits has an empty body and says why.
 pub trait LimitWait {
     /// When a write that still waits has to fail, on the clock that the server's `now` is of, `None` for as long as the
-    /// driver likes. It counts for all packets that follow, until the server calls it again: before each of them, for
-    /// a hold can end sooner by then. A packet that needs no wait still goes out after `until`.
+    /// driver likes. It counts for all packets that follow, until the server calls it again: before each of them. A
+    /// packet that needs no wait still goes out after `until`.
     fn limit_wait(&mut self, until: Option<Instant>);
 
-    /// The time now on the same clock, asked before and after a write: what the writes take counts against
-    /// [SENDS_MAX](crate::lifecycle::SENDS_MAX). `None` for a driver that never waits.
+    /// The time now on the same clock, asked before a write. `None` for a driver that has no clock of its own: the time
+    /// counts from the server's `now` then.
     fn now(&self) -> Option<Instant>;
 }
 
@@ -270,42 +270,6 @@ impl<'a, P: PacketSink, M: Copy, Q, H, S: Senders, const N: usize> Server<'a, P,
         Q: TimedRequests,
     {
         self.change(|medium, timed, bus| (medium, crate::waiting::Waiting::new(queue, timed), bus))
-    }
-
-    /// Lets programs hold levels of the API (SRV-118) with `holds`, a `static` of the firmware that every server of
-    /// the device gets, as `Server::with_lifecycle` of the async server does. Comes after
-    /// [with_timed](Server::with_timed) and `with_waiting`.
-    ///
-    /// Every server with `holds` runs at one priority on one core: while a safe value is written the
-    /// [gate](crate::lifecycle::Holds::gate) is open for this write, and a server that preempts it there passes too.
-    ///
-    /// The safe state needs [poll_timed](Self::poll_timed) at [timed_timeout](Self::timed_timeout), also while the
-    /// medium is down. Call it only after everything that was received is fed in: a hold whose time is over ends
-    /// there, and a sign of life that still waits would come too late.
-    ///
-    /// A handler that blocks holds up the safe state. Ask for [timed_timeout](Self::timed_timeout) again whenever the
-    /// loop comes around: another server of the device can have got a hold since.
-    ///
-    /// The sink says how it keeps a write from waiting too long, see [LimitWait].
-    #[cfg(feature = "lifecycle")]
-    pub fn with_lifecycle(
-        self,
-        holds: &'static dyn crate::lifecycle::HoldTable,
-    ) -> Server<'a, P, M, crate::lifecycle::WithHolds<Q>, H, S, N>
-    where
-        P: LimitWait,
-        Q: TimedRequests,
-    {
-        let mut server = self.change(|medium, timed, bus| {
-            (medium, crate::lifecycle::WithHolds::new(holds, timed), bus)
-        });
-        let link = server.core.timed.link();
-        server.core.link.use_holds(holds, link);
-        server.core.out.limit = Some(Limit {
-            wait: P::limit_wait,
-            now: P::now,
-        });
-        server
     }
 
     /// Lets programs arm levels of the API through `ww_arming::Arming` (SRV-122), with `arms`, a `static` of the
@@ -708,7 +672,7 @@ where
     /// (`with_waiting`), and sends what a Chorus node has to say by itself: call it next to [Self::poll], and at
     /// [Self::timed_timeout]. A server without `with_timed`, `with_waiting` and `with_chorus` has nothing of these.
     ///
-    /// With `with_lifecycle` it also ends the holds whose time is over, and goes on with the safe states.
+    /// With `with_arming` it also ends the armings whose time is over, and goes on with the safe states.
     pub fn poll_timed<B: WireWeaverApiBackend<Medium = M>>(
         &mut self,
         now: Instant,
@@ -772,47 +736,6 @@ where
     }
 }
 
-/// What happens to the whole device (SRV-118).
-#[cfg(feature = "lifecycle")]
-impl<'a, P, M, Q, H, S, const N: usize> Server<'a, P, M, crate::lifecycle::WithHolds<Q>, H, S, N>
-where
-    P: SwitchTo<S::Host>,
-    M: Copy,
-    Q: TimedRequests,
-    H: BusRequests<S::Host> + BusMedium<S::Host, P, S>,
-    S: Senders,
-{
-    /// The device started: writes the `start` values of every level, a parent's before its children's. Call it on one
-    /// of the device's servers, before the loop and before any medium is up.
-    ///
-    /// Until then the levels are open. After [on_going_down](Self::on_going_down) without a restart (an update that
-    /// failed) it opens them again.
-    pub fn on_device_start<B: WireWeaverApiBackend<Medium = M>>(
-        &mut self,
-        now: Instant,
-        start: wire_weaver::lifecycle::Start,
-        backend: &mut B,
-    ) {
-        let event = wire_weaver::lifecycle::Event::Start(start);
-        self.device_action(event, || now, backend);
-    }
-
-    /// The device is about to restart or lose power: ends every hold, brings every level to its safe state, and
-    /// returns when that is done, at the latest at the limits of their steps, which it spins for on `now`, the
-    /// device's clock. Call it on one of the device's servers, before [disconnect](Self::disconnect) and the reset.
-    ///
-    /// The levels stay closed until [on_device_start](Self::on_device_start).
-    pub fn on_going_down<B: WireWeaverApiBackend<Medium = M>>(
-        &mut self,
-        why: wire_weaver::lifecycle::GoingDown,
-        now: impl Fn() -> Instant,
-        backend: &mut B,
-    ) {
-        let event = wire_weaver::lifecycle::Event::GoingDown(why);
-        self.device_action(event, now, backend);
-    }
-}
-
 /// What happens to the whole device, with armed levels (SRV-122).
 #[cfg(feature = "arming")]
 impl<'a, P, M, Q, H, S, const N: usize, const PLACES: usize>
@@ -855,7 +778,7 @@ where
     }
 }
 
-#[cfg(feature = "safe-levels")]
+#[cfg(feature = "arming")]
 impl<'a, P, M, Q, H, S, const N: usize> Server<'a, P, M, Q, H, S, N>
 where
     P: SwitchTo<S::Host>,
@@ -940,7 +863,7 @@ where
             debug!("a message of kind {} to a group, dropped", kind);
             Arrived::Nothing
         } else {
-            #[cfg(feature = "safe-levels")]
+            #[cfg(feature = "arming")]
             if Q::HOLDS {
                 let holds = self.timed.holds_on(self.link.connection());
                 self.link.set_holds(holds);
@@ -971,7 +894,7 @@ where
         Q::HOLDS && is_over(self.timed.wake()) || self.timed.due() || is_over(self.bus_wake())
     }
 
-    /// Answers the requests that waited for a level whose hold ended: they never run (SRV-118).
+    /// Answers the requests that waited for a level whose arming ended: they never run (SRV-122).
     fn answer_dropped(&mut self, now: Instant) {
         let mut ctx = Ctx {
             link: &mut self.link,
@@ -1099,8 +1022,8 @@ where
     }
 }
 
-/// The methods of [LimitWait], for a server whose sink need not have them without holds.
-#[cfg(any(feature = "lifecycle", feature = "send-limit"))]
+/// The methods of [LimitWait], for a server whose sink need not have them without a limit.
+#[cfg(feature = "send-limit")]
 struct Limit<P> {
     wait: fn(&mut P, Option<Instant>),
     now: fn(&P) -> Option<Instant>,
@@ -1117,8 +1040,8 @@ struct Out<'a, P: PacketSink, K> {
     to: Option<K>,
     /// The frame count of the session, while packets go elsewhere.
     host: FrameCtx,
-    /// [LimitWait] of the sink, once the server has holds or a limit of its own.
-    #[cfg(any(feature = "lifecycle", feature = "send-limit"))]
+    /// [LimitWait] of the sink, once the server has a limit.
+    #[cfg(feature = "send-limit")]
     limit: Option<Limit<P>>,
 }
 
@@ -1130,7 +1053,7 @@ impl<'a, P: PacketSink, K> Out<'a, P, K> {
             sink,
             to: None,
             host: FrameCtx::default(),
-            #[cfg(any(feature = "lifecycle", feature = "send-limit"))]
+            #[cfg(feature = "send-limit")]
             limit: None,
         }
     }
@@ -1145,10 +1068,10 @@ struct Scratch<'s> {
 /// What a received message left to do.
 enum Arrived<'m, K> {
     Nothing,
-    /// Nothing, and only the action of the whole device goes on (SRV-118).
+    /// Nothing, and only the action of the whole device goes on (SRV-122).
     #[cfg_attr(
-        not(feature = "safe-levels"),
-        expect(dead_code, reason = "of the holds")
+        not(feature = "arming"),
+        expect(dead_code, reason = "of the armed levels")
     )]
     Device,
     /// A request of the session.
@@ -1163,7 +1086,7 @@ enum Arrived<'m, K> {
 struct Call<'r> {
     origin: CallContext,
     request: &'r [u8],
-    /// Its reply stays in the scratch: of the bus (CBUS-3), whose node takes it, or a write of the holds.
+    /// Its reply stays in the scratch: of the bus (CBUS-3), whose node takes it, or a write of the armed levels.
     reply_stays: bool,
 }
 
@@ -1239,7 +1162,7 @@ impl<'a, P: SwitchTo<K>, K: SessionKey> Ctx<'_, 'a, P, K> {
         let answers = bus.answers();
         let of_device = Q::HOLDS && matches!(arrived, Arrived::Device);
         loop {
-            // a write of the holds, whose request is at the start of the reply scratch
+            // a write of the armed levels, whose request is at the start of the reply scratch
             let mut own = None;
             let call = match core::mem::replace(&mut arrived, Arrived::Nothing) {
                 Arrived::Reply(reply) => {
@@ -1328,7 +1251,7 @@ impl<'a, P: SwitchTo<K>, K: SessionKey> Ctx<'_, 'a, P, K> {
                 reply,
                 event: &mut *scratch.event,
             };
-            // closed levels take the holds' own writes, and nothing else runs in between
+            // closed levels take the safe values, and nothing else runs in between
             if let Some((_, gate)) = own {
                 gate.set_own(true);
             }
@@ -1350,7 +1273,7 @@ impl<'a, P: SwitchTo<K>, K: SessionKey> Ctx<'_, 'a, P, K> {
         }
     }
 
-    /// Answers the requests that waited for a level whose hold ended, those of the bus too: they never run (SRV-118).
+    /// Answers the requests that waited for a level whose arming ended, those of the bus too: they never run (SRV-122).
     fn answer_dropped<Q: TimedRequests, H: BusRequests<K>>(
         &mut self,
         timed: &mut Q,
@@ -1392,7 +1315,7 @@ impl<'a, P: SwitchTo<K>, K: SessionKey> Ctx<'_, 'a, P, K> {
     }
 
     /// Serve one request: the events the backend's handlers send, then the reply. Returns where the reply to a
-    /// request of the bus, or to a write of the holds, is in the reply scratch. `answers` is [BusRequests::answers].
+    /// request of the bus, or to a write of the armed levels, is in the reply scratch. `answers` is [BusRequests::answers].
     fn serve<B: WireWeaverApiBackend, Q: TimedRequests, H: BusRequests<K>>(
         &mut self,
         call: Call<'_>,
@@ -1475,7 +1398,6 @@ impl<'a, P: SwitchTo<K>, K: SessionKey> Ctx<'_, 'a, P, K> {
 
     fn send_message(&mut self, priority: Priority, message: &[u8]) -> Result<(), SendError> {
         self.link.check_send(message.len())?;
-        self.link.check_time(self.now)?;
         self.write_to_host(DeviceLink::data_kind(), priority, message)?;
         self.link.on_data_written(self.now);
         Ok(())
@@ -1484,7 +1406,7 @@ impl<'a, P: SwitchTo<K>, K: SessionKey> Ctx<'_, 'a, P, K> {
     /// Sends a node its reply at once, after flushing what the session's host is still to get. The bus has no
     /// session, so packets then go to none.
     fn send_reply(&mut self, reply: BusReply<'_, K>) {
-        if self.link.is_transport_up() && self.link.check_time(self.now).is_ok() {
+        if self.link.is_transport_up() {
             // a write that failed took the transport down
             _ = self.write_reply(reply);
         }
@@ -1573,9 +1495,8 @@ impl<'a, P: SwitchTo<K>, K: SessionKey> Ctx<'_, 'a, P, K> {
     /// A message to a medium that takes it as it is, past the framer.
     #[inline(always)]
     fn write_whole(&mut self, kind: u8, message: &[u8]) -> Result<(), SendError> {
-        let start = self.limit_wait();
+        self.limit_wait();
         let written = self.out.sink.write_message(kind, message);
-        self.waited(start);
         match written {
             Ok(true) => Ok(()),
             Ok(false) => {
@@ -1607,9 +1528,8 @@ impl<'a, P: SwitchTo<K>, K: SessionKey> Ctx<'_, 'a, P, K> {
             }
         };
         self.send_frame()?;
-        let start = self.limit_wait();
+        self.limit_wait();
         let written = self.out.sink.write_packet(&buf[..len]);
-        self.waited(start);
         if written.is_err() {
             warn!("write failed, transport down");
             self.link.on_transport_down();
@@ -1618,53 +1538,21 @@ impl<'a, P: SwitchTo<K>, K: SessionKey> Ctx<'_, 'a, P, K> {
         Ok(())
     }
 
-    /// Tells the medium until when it may block before a hold needs the server (SRV-118). What it returns goes to
-    /// [waited](Self::waited) after the write.
+    /// Tells the medium until when it may block (SRV-122).
     #[inline(always)]
-    fn limit_wait(&mut self) -> Option<Instant> {
+    fn limit_wait(&mut self) {
         #[cfg(feature = "send-limit")]
         if let Some(limit) = &self.out.limit
             && let Some(time) = self.link.send_limit()
         {
-            let start = (limit.now)(&self.out.sink);
-            let now = start.unwrap_or(self.now);
-            let end = Some(now + time);
-            #[cfg(feature = "lifecycle")]
-            let end = match self.link.holds() {
-                Some((holds, link)) => crate::link::earliest(end, holds.write_end(link, now).at),
-                None => end,
-            };
-            (limit.wait)(&mut self.out.sink, end);
-            return start;
-        }
-        #[cfg(feature = "lifecycle")]
-        if let Some(limit) = &self.out.limit
-            && let Some((holds, link)) = self.link.holds()
-        {
-            let start = (limit.now)(&self.out.sink);
-            let end = holds.write_end(link, start.unwrap_or(self.now));
-            (limit.wait)(&mut self.out.sink, end.at);
-            return start;
-        }
-        None
-    }
-
-    /// The write that began at `_start` is over.
-    #[inline(always)]
-    fn waited(&mut self, _start: Option<Instant>) {
-        #[cfg(feature = "lifecycle")]
-        if let Some(start) = _start
-            && let Some(limit) = &self.out.limit
-            && let Some(end) = (limit.now)(&self.out.sink)
-            && let Some((holds, link)) = self.link.holds()
-        {
-            holds.sent(link, start, end);
+            let start = (limit.now)(&self.out.sink).unwrap_or(self.now);
+            (limit.wait)(&mut self.out.sink, Some(start + time));
         }
     }
 
     /// Returns false if there was nothing to send.
     fn send_frame(&mut self) -> Result<bool, SendError> {
-        let start = self.limit_wait();
+        self.limit_wait();
         let out = &mut *self.out;
         let Some((len, out_of_band)) = out.framer.flush_frame() else {
             return Ok(false);
@@ -1686,7 +1574,6 @@ impl<'a, P: SwitchTo<K>, K: SessionKey> Ctx<'_, 'a, P, K> {
             Ok(())
         };
         let written = ahead.and_then(|()| out.sink.write_frame(frame, meta));
-        self.waited(start);
         if written.is_err() {
             warn!("write failed, transport down");
             self.link.on_transport_down();
@@ -1706,9 +1593,8 @@ impl<'a, P: SwitchTo<K>, K: SessionKey> Ctx<'_, 'a, P, K> {
             if !self.link.is_transport_up() {
                 return;
             }
-            let start = self.limit_wait();
+            self.limit_wait();
             let written = self.out.sink.write_urgent(None);
-            self.waited(start);
             match written {
                 Ok(true) => {}
                 Ok(false) => return,

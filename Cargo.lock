@@ -152,6 +152,7 @@ dependencies = [
  "wire_weaver_core",
  "ww_arming",
  "ww_byte_stream",
+ "ww_chorus",
  "ww_client_server",
  "ww_device",
  "ww_hub",
@@ -159,6 +160,7 @@ dependencies = [
  "ww_local_socket",
  "ww_si",
  "ww_stream",
+ "ww_tap",
 ]
 
 [[package]]
@@ -528,7 +530,6 @@ dependencies = [
  "book_outputs",
  "critical-section",
  "embassy-futures",
- "lifecycle_api",
  "tests_common",
  "tokio",
  "wire_weaver",
@@ -2596,24 +2597,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e712f64ec3850b98572bffac52e2c6f282b29fe6c5fa6d42334b30be438d95c1"
 
 [[package]]
-name = "hold_pytest_device"
-version = "0.1.0"
-dependencies = [
- "hold_pytest_device_api",
- "tests_common",
- "wire_weaver",
- "ww_client_server",
- "ww_device",
-]
-
-[[package]]
-name = "hold_pytest_device_api"
-version = "0.1.0"
-dependencies = [
- "ww_api",
-]
-
-[[package]]
 name = "host_server"
 version = "0.1.0"
 dependencies = [
@@ -3234,17 +3217,10 @@ name = "lifecycle"
 version = "0.1.0"
 dependencies = [
  "lifecycle_api",
- "tests_common",
  "tokio",
  "wire_weaver",
- "wire_weaver_cli",
- "wire_weaver_client",
- "ww_chorus",
  "ww_client_server",
  "ww_device",
- "ww_hub",
- "ww_hub_api",
- "ww_local_socket",
  "ww_si",
  "ww_stream",
 ]
@@ -7036,7 +7012,7 @@ dependencies = [
 
 [[package]]
 name = "ww_client_server"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "wire_weaver",
  "ww_error",

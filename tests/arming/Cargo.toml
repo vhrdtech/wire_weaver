@@ -29,13 +29,15 @@ wire_weaver_client = { workspace = true, features = ["hub", "in_process", "local
 wire_weaver_core.workspace = true
 ww_arming = { workspace = true, features = ["std"] }
 ww_byte_stream.workspace = true
+ww_chorus = { workspace = true, features = ["std"] }
 ww_client_server = { workspace = true, features = ["hold-terms", "mounts", "multi", "timed"] }
-ww_device = { workspace = true, features = ["arming", "send-limit", "timed", "waiting"] }
+ww_device = { workspace = true, features = ["arming", "chorus", "send-limit", "timed", "waiting"] }
 ww_hub.workspace = true
 ww_hub_api = { workspace = true, features = ["std"] }
 ww_local_socket = { workspace = true, features = ["socket"] }
 ww_si.workspace = true
 ww_stream = { workspace = true, features = ["std"] }
+ww_tap.workspace = true
 
 [lints]
 workspace = true

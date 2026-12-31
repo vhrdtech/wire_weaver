@@ -458,7 +458,7 @@ async fn a_level_whose_trait_is_only_named_is_armed() {
     .await;
 }
 
-/// In place of a device without holds: here the level lacks the trait.
+/// A device may have levels that no program arms: here the level lacks the trait.
 #[tokio::test(start_paused = true)]
 async fn a_level_without_the_trait_is_not_armed() {
     local(async {
@@ -492,7 +492,13 @@ async fn a_level_is_armed_by_a_promise() {
 
 /// The messages of a link, as a recording has them.
 #[derive(Clone, Default)]
-struct Recording(Arc<Mutex<Vec<Vec<u8>>>>);
+pub(crate) struct Recording(Arc<Mutex<Vec<Vec<u8>>>>);
+
+impl Recording {
+    pub(crate) fn messages(&self) -> Vec<Vec<u8>> {
+        self.0.lock().unwrap().clone()
+    }
+}
 
 impl Tap for Recording {
     fn wants_frames(&self) -> bool {
@@ -511,7 +517,7 @@ impl Tap for Recording {
 }
 
 /// The arguments of `request`, when it is call `item` of the trait in the motor.
-fn motor_call(request: &[u8], item: u32) -> Option<Vec<u8>> {
+pub(crate) fn motor_call(request: &[u8], item: u32) -> Option<Vec<u8>> {
     let request = RequestOwned::from_ww_bytes_owned(request).ok()?;
     match (request.path_kind, request.kind) {
         (PathKindOwned::Absolute { path }, RequestKindOwned::Call { args })

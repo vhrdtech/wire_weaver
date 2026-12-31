@@ -1,12 +1,10 @@
-//! What `ww_codegen!` generates for levels with a declaration. Most tests have the server alone and set the gate as
-//! `ww_device::lifecycle` does; the last ones put it behind a device's link and holds, on a clock set by hand.
+//! What `ww_codegen!` generates for levels with a declaration. They have the server alone and set the gate as
+//! `ww_device::arming` does. A device that serves such levels is in `tests/arming`.
 
-use crate::engine_tests::{BlockingServer, blocking_link_up, blocking_server, hold, receive, take};
 use crate::generated_server::{Machine, Rack, Shutter, api_impl, rack_impl, shutter_impl};
 use lifecycle_api::Percent;
 use wire_weaver::lifecycle::{
-    CheckError, Event, GoingDown, HoldRule, Instant, LevelKey, Levels, Place, ResetCause, Start,
-    Step,
+    Event, GoingDown, HoldRule, Instant, LevelKey, Levels, Place, ResetCause, Start, Step,
 };
 use wire_weaver::prelude::*;
 use wire_weaver::shrink_wrap::either_any_vec::EitherAnyVec;
@@ -21,7 +19,6 @@ use ww_client_server::{
     ErrorOwned, EventKindOwned, EventOwned, MultiArgs, MultiIndex, PathKind, Priority, Request,
     RequestKind, StreamSideband, err_seq, resource_path,
 };
-use ww_device::ww_link::Message;
 use ww_si::Millis;
 
 const MOTOR: u32 = 0;
@@ -246,7 +243,7 @@ fn the_refusal_says_that_a_hold_is_missing() {
     let mut m = Machine::new();
     let refusal = event(&mut m, &request([AXIS, 0, JOG], CALL)).unwrap();
     let e = format!("{:?}", refusal.result.unwrap_err());
-    assert!(e.contains("needs a hold"), "{e}");
+    assert!(e.contains("not armed"), "{e}");
 }
 
 #[test]
@@ -503,29 +500,6 @@ fn a_buffer_too_small_for_a_safe_value_is_an_error() {
 }
 
 #[test]
-fn a_holders_own_value_is_checked_before_it_is_kept() {
-    let m = Machine::new();
-    let check = |path: &[u32], value: &[u8]| {
-        let path: Vec<UNib32> = path.iter().map(|id| UNib32(*id)).collect();
-        m.check(&path, value)
-    };
-    check(&[MOTOR, ENABLED], &bytes(&true)).unwrap();
-    // a staged property too: the holds' write goes past the commit
-    check(&[AXIS, 1, SPEED], &bytes(&percent(20))).unwrap();
-    check(&[AXIS, 1, BRAKE, 0], &bytes(&true)).unwrap();
-    // out of its bounds, cut off
-    for value in [&[101][..], &[]] {
-        let refused = check(&[LASER, POWER], value);
-        assert!(matches!(refused, Err(CheckError::Malformed(_))));
-    }
-    // a method, a level, and a level the holds have nothing to do with
-    for path in [&[AXIS, 0, JOG][..], &[AXIS, 0], &[AXIS, 0, LAMP, 0]] {
-        let refused = check(path, &bytes(&true));
-        assert!(matches!(refused, Err(CheckError::NotWritable)), "{path:?}");
-    }
-}
-
-#[test]
 fn a_step_runs_the_driver_of_its_level() {
     let mut m = Machine::new();
     m.ramp.speed = 10;
@@ -542,89 +516,6 @@ fn a_step_runs_the_driver_of_its_level() {
     assert_eq!(m.ramp.speed, 10);
 }
 
-/// The machine behind a device's link and holds. The clock moves only when a test says so.
-struct Device {
-    server: BlockingServer,
-    machine: Machine,
-    now: u64,
-}
-
-impl Device {
-    fn new() -> Self {
-        let mut machine = Machine::new();
-        let mut server = blocking_server(machine.holds());
-        blocking_link_up(&mut server, &mut machine, 100);
-        Device {
-            server,
-            machine,
-            now: 100,
-        }
-    }
-
-    fn send(&mut self, bytes: &[u8]) {
-        let message = Message::Data { channel: 0, bytes };
-        receive(&mut self.server, &mut self.machine, self.now, &message);
-    }
-
-    fn take_axis(&mut self, index: u32, token: u64, who: &str) {
-        self.send(&hold(1, &[AXIS, index], &take(token, who)));
-        let place = place(AXIS_0_PLACE + index as u8);
-        assert!(self.machine.lifecycle_gate().is_held(place), "{who}");
-    }
-
-    /// Lets the hold time of the axes run out, without a sign of life.
-    fn lose_the_holder(&mut self) {
-        self.now += 1000;
-        let now = Instant::from_millis(self.now);
-        self.server.poll_timed(now, &mut self.machine);
-        assert!(!self.machine.lifecycle_gate().any_held());
-    }
-}
-
-/// The declared safe value goes to the handler of the staged property at once, what the lost program staged never.
-#[test]
-fn a_lost_holds_staged_value_is_never_applied() {
-    let mut d = Device::new();
-    d.take_axis(0, 1, "first");
-    let write = |value| {
-        let data = bytes(&percent(value));
-        let data = TailBytes(&data);
-        request([AXIS, 0, SPEED], RequestKind::Write { data })
-    };
-    let commit = request([], RequestKind::Commit);
-    // a commit under the hold does apply
-    d.send(&write(30));
-    d.send(&commit);
-    assert_eq!(d.machine.ran(), ["axis[0].speed 30"]);
-
-    d.send(&write(40));
-    d.lose_the_holder();
-    assert_eq!(d.machine.ran(), ["axis[0].speed 0"]);
-    d.send(&commit);
-    // the gate is open again for the next program: only the value's absence keeps the axis still
-    d.take_axis(0, 2, "second");
-    d.send(&commit);
-    assert!(d.machine.ran().is_empty());
-}
-
-#[test]
-fn a_lost_holds_late_sink_item_is_not_taken() {
-    let mut d = Device::new();
-    d.take_axis(0, 1, "first");
-    d.send(&request([AXIS, 0, PLAN], open_sink()));
-    let item = |pos, data| request([AXIS, 0, PLAN], RequestKind::sink_write(1, pos, data));
-    d.send(&item(0, &[5]));
-    assert_eq!(d.machine.ran(), ["axis[0].plan Open", "axis[0].plan [5]"]);
-
-    d.lose_the_holder();
-    assert_eq!(d.machine.ran(), ["axis[0].speed 0"]);
-    assert!(!d.machine.plan[0].is_open());
-    d.send(&item(1, &[6]));
-    d.take_axis(0, 2, "second");
-    d.send(&item(1, &[6]));
-    assert!(d.machine.ran().is_empty());
-}
-
 const BAY: u32 = 0;
 const SLOT: u32 = 0;
 const DOOR: u32 = 1;
@@ -632,8 +523,6 @@ const DOOR: u32 = 1;
 const HEATER: u32 = 0;
 /// Of the door.
 const OPENED: u32 = 0;
-const BYPASS: u32 = 1;
-const SEALED: u32 = 2;
 
 /// Steps on a level say nothing of a hold, so the one its parent requires is required there too.
 #[test]
@@ -654,132 +543,38 @@ fn a_level_with_steps_keeps_its_parents_terms() {
     assert!(rack.door_open);
 }
 
-/// The device writes a holder's value by itself, so it can't be one a person has to agree to.
-#[test]
-fn a_holders_own_value_lifts_no_protection() {
-    let rack = Rack::new(percent(0));
-    let check = |id| rack.check(&[BAY, DOOR, id].map(UNib32), &bytes(&true));
-    check(OPENED).unwrap();
-    for id in [BYPASS, SEALED] {
-        assert!(matches!(check(id), Err(CheckError::NotByItself)), "{id}");
-    }
-}
-
-/// A start brings every element with a place to its safe value. The one without can't be switched on afterwards.
-#[test]
-fn an_element_a_start_leaves_out_cannot_be_switched_on() {
-    let mut machine = Machine::new();
-    let mut server = blocking_server(machine.holds());
-    let Event::Start(start) = START else {
-        panic!("{START:?}");
-    };
-    server.on_device_start(Instant::from_millis(1), start, &mut machine);
-    let ran = machine.ran();
-    let is_set = |axis| ran.contains(&format!("axis[{axis}].speed 0"));
-    assert_eq!([0, 1, 2].map(is_set), [true, true, false], "{ran:?}");
-
-    let data = bytes(&percent(5));
-    let speed = RequestKind::Write {
-        data: TailBytes(&data),
-    };
-    for on in [
-        request([AXIS, 2, SPEED], speed),
-        request([AXIS, 2, JOG], CALL),
-    ] {
-        let refusal = event(&mut machine, &on).unwrap().result.unwrap_err();
-        assert_eq!(refusal.err_seq.0, err_seq::HOLD_LEVEL);
-        let e = format!("{refusal:?}");
-        let reason = "element 2 has no place, raise `hold_elements`";
-        assert!(e.contains(reason), "{e}");
-    }
-    assert!(machine.ran().is_empty());
-}
-
 /// The hold on the bay covers its slots with a place. The one without takes no write, so it needs no safe value.
 #[test]
 fn a_hold_over_an_array_leaves_out_elements_without_a_place() {
     // two slots, the door, then the bay over them
     assert_eq!(rack_impl::PLACES, 4);
     let mut rack = Rack::new(percent(1));
-    let mut server = blocking_server(rack.holds);
-    blocking_link_up(&mut server, &mut rack, 100);
-    let set_all = |server: &mut BlockingServer, rack: &mut Rack| {
+    let set = |rack: &mut Rack, slot| {
         let data = bytes(&percent(50));
-        for slot in 0..3 {
-            let kind = RequestKind::Write {
-                data: TailBytes(&data),
-            };
-            let bytes = &request([BAY, SLOT, slot, HEATER], kind);
-            receive(server, rack, 100, &Message::Data { channel: 0, bytes });
-        }
+        let kind = RequestKind::Write {
+            data: TailBytes(&data),
+        };
+        answer(event(rack, &request([BAY, SLOT, slot, HEATER], kind)))
     };
-    set_all(&mut server, &mut rack);
+    let needs_hold = Err(err_seq::HOLD_REQUIRED);
+    assert_eq!([0, 1].map(|slot| set(&mut rack, slot)), [needs_hold; 2]);
+    assert_eq!(set(&mut rack, 2), Err(err_seq::HOLD_LEVEL));
     assert_eq!(rack.power, [percent(1); 3], "nobody holds the bay");
 
-    let bytes = &hold(1, &[BAY], &take(1, "first"));
-    let message = Message::Data { channel: 0, bytes };
-    receive(&mut server, &mut rack, 100, &message);
-    set_all(&mut server, &mut rack);
-    assert_eq!(rack.power, [percent(50), percent(50), percent(1)]);
-
-    server.poll_timed(Instant::from_millis(1100), &mut rack);
-    assert_eq!(rack.power, [percent(0), percent(0), percent(1)]);
-    assert!(!rack.lifecycle_gate().any_held());
-}
-
-/// A restart in the middle of the ramp would leave the motor as it is: refused until the last step is done.
-#[test]
-fn a_reset_waits_for_the_last_step_of_the_safe_state() {
-    let mut d = Device::new();
-    let restart = request([RESTART], CALL);
-    d.machine.ramp.speed = 10;
-    d.send(&hold(1, &[MOTOR], &take(1, "first")));
-    assert!(d.machine.lifecycle_gate().is_held(place(MOTOR_PLACE)));
-
-    let poll = |d: &mut Device, ms| {
-        d.now += ms;
-        let now = Instant::from_millis(d.now);
-        d.server.poll_timed(now, &mut d.machine);
-    };
-    poll(&mut d, 500);
-    assert_eq!(d.machine.ramp.speed, 5, "one step done, one to go");
-    d.send(&restart);
-    assert!(d.machine.ran().is_empty());
-
-    poll(&mut d, 100);
-    assert_eq!(d.machine.ran(), ["motor.enabled false"]);
-    d.send(&restart);
-    assert_eq!(d.machine.ran(), ["restart"]);
-}
-
-/// The levels stay closed after the device said that it goes down, and the host of an update can still restart it.
-#[test]
-fn a_device_that_went_down_can_be_restarted() {
-    let mut d = Device::new();
-    let clock = std::cell::Cell::new(d.now);
-    let now = || Instant::from_millis(clock.replace(clock.get() + 1));
-    d.server
-        .on_going_down(GoingDown::Update, now, &mut d.machine);
-    d.now = clock.get();
-    d.machine.ran();
-    d.send(&request(
-        [MOTOR, ENABLED],
-        RequestKind::Write {
-            data: TailBytes(&[0x80]),
-        },
-    ));
-    assert!(d.machine.ran().is_empty(), "closed");
-    d.send(&request([RESTART], CALL));
-    assert_eq!(d.machine.ran(), ["restart"]);
-}
-
-/// Also that the server of such a level compiles without a warning.
-#[test]
-fn a_level_without_properties_takes_no_value() {
-    assert_eq!(shutter_impl::PLACES, 1);
-    let shutter = Shutter::default();
-    for path in [&[UNib32(0)][..], &[UNib32(0), UNib32(0)]] {
-        let checked = shutter.check(path, &[1]);
-        assert!(matches!(checked, Err(CheckError::NotWritable)), "{path:?}");
+    for number in 0..4 {
+        rack.lifecycle_gate().set_held(place(number), true);
     }
+    assert_eq!([0, 1].map(|slot| set(&mut rack, slot)), [Ok(()); 2]);
+    assert_eq!(set(&mut rack, 2), Err(err_seq::HOLD_LEVEL));
+    assert_eq!(rack.power, [percent(50), percent(50), percent(1)]);
+}
+
+/// The server of such a level compiles without a warning.
+#[test]
+fn a_level_without_properties_has_no_safe_value() {
+    assert_eq!(shutter_impl::PLACES, 1);
+    let mut shutter = Shutter::default();
+    let (mut path, mut value) = ([UNib32(0); 8], [0; 16]);
+    let safe = shutter.safe_value(place(0), Event::Lost, 0, &mut path, &mut value);
+    assert!(safe.unwrap().is_none());
 }

@@ -253,12 +253,11 @@ between two. It happens in two cases:
 - `ww hub replace` is run. It names the old and the new version and process id. While a program has a level armed or
   holds one through the hub, it refuses and names that program, unless `--force` is given.
 
-Commands that only look (`ww list`, `ww hub status`, `who`, `armed`, `holds`) never replace the hub. They warn that it
+Commands that only look (`ww list`, `ww hub status`, `who`, `armed`) never replace the hub. They warn that it
 is older and name `ww hub replace`. `ww hub stop` stops the hub that runs. When a program starts a new hub while
 `ww hub stop` waits, it says that the old one stopped and which one runs now.
 
-What survives a handover: every arming and hold ([Arming](arming.md), [Holds](holds.md)), for the hub tells the
-device nothing and each program reconnects by itself and goes on. What goes safe: a level whose time is shorter than
+What survives a handover: every [arming](arming.md), for the hub tells the device nothing and each program reconnects by itself and goes on. What goes safe: a level whose time is shorter than
 the gap, since the device's deadline runs on meanwhile, and every level of a program that doesn't reconnect
 (`connect_blocking`), at its deadline.
 

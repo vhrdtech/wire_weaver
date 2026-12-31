@@ -20,7 +20,7 @@ impl RequestKind<'_> {
     /// [PathOp::InMount], the outermost slot's outside.
     ///
     /// `None` for a request that has no form by path: of several resources at once, an `Introspect`, a write to a credit
-    /// sink, a stream's sideband (a plain sink's open and close too), a commit, a cancel, a hold, a timed request, an
+    /// sink, a stream's sideband (a plain sink's open and close too), a commit, a cancel, a timed request, an
     /// observe that stops one of its properties or names none, and a kind this version doesn't know.
     ///
     /// How a stream or an observe travels is not part of what it does, and stays with who answers: `max_age`, `raw`,
@@ -54,9 +54,7 @@ impl RequestKind<'_> {
         match op.read()? {
             ExtendedKind::InMount { api, kind } => Ok(Some((api, kind.read()?))),
             // only a commit is in a load, and a commit has no form by path
-            ExtendedKind::Hold { .. } | ExtendedKind::InLoad { .. } | ExtendedKind::Unknown(_) => {
-                Ok(None)
-            }
+            ExtendedKind::InLoad { .. } | ExtendedKind::Unknown(_) => Ok(None),
         }
     }
 

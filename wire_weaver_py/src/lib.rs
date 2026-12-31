@@ -30,7 +30,6 @@ mod columns;
 mod convert;
 mod describe;
 mod ended;
-mod hold;
 mod locked;
 mod mount;
 mod observe;
@@ -84,13 +83,6 @@ create_exception!(
 
 create_exception!(
     wire_weaver,
-    HoldLost,
-    WireWeaverError,
-    "The hold on the level is lost: the message says when and why, `level` names the level, `ago` is the time since in seconds. Calls and writes there raise it until the level is taken again."
-);
-
-create_exception!(
-    wire_weaver,
     ArmingLost,
     WireWeaverError,
     "The level this program armed is lost: the message says when and why, `level` names the level, `ago` is the time since in seconds, `why` is `closed`, `time_over`, `lost`, `stopped`, `left`, `going_down`, `start`, `unknown_id`, `silent` or `other`, `failed` counts the safe values the device could not write, `None` where it doesn't say. Calls and writes there raise it until the level is armed again."
@@ -110,7 +102,7 @@ create_exception!(
     "Another API was mounted in the slot since the resource was taken from it: nothing ran. Take the resource from the device again, `dev.hub.lamp`: it is looked up in what is mounted now."
 );
 
-/// The Python exception for a client's error: `TimeoutError`, `Disconnected`, `HoldLost`, `ArmingLost`, `SlotEmpty`,
+/// The Python exception for a client's error: `TimeoutError`, `Disconnected`, `ArmingLost`, `SlotEmpty`,
 /// `SlotChanged`, `RemoteError` for a common error, `WireWeaverError` for the rest.
 pub fn client_err(e: Error) -> PyErr {
     match e {
@@ -118,7 +110,6 @@ pub fn client_err(e: Error) -> PyErr {
         e if ended::is_link_gone(&e) => {
             Disconnected::new_err(format!("the connection is closed ({e})"))
         }
-        Error::HoldLost(lost) => Python::attach(|py| hold::lost_error(py, &lost)),
         Error::ArmingLost(lost) => Python::attach(|py| arming::lost_error(py, &lost)),
         e if mount::is_empty(&e) => SlotEmpty::new_err(err_msg(e)),
         e @ Error::MountChanged { .. } => SlotChanged::new_err(err_msg(e)),
@@ -595,13 +586,11 @@ pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<positioned::PositionedStream>()?;
     m.add_class::<Sink>()?;
     m.add_class::<observe::Observer>()?;
-    m.add_class::<hold::Hold>()?;
     m.add_class::<arming::Armed>()?;
     m.add("WireWeaverError", m.py().get_type::<WireWeaverError>())?;
     m.add("RemoteError", m.py().get_type::<RemoteError>())?;
     m.add("Disconnected", m.py().get_type::<Disconnected>())?;
     m.add("SessionLost", m.py().get_type::<SessionLost>())?;
-    m.add("HoldLost", m.py().get_type::<HoldLost>())?;
     m.add("ArmingLost", m.py().get_type::<ArmingLost>())?;
     m.add("SlotEmpty", m.py().get_type::<SlotEmpty>())?;
     m.add("SlotChanged", m.py().get_type::<SlotChanged>())?;

@@ -33,8 +33,8 @@ use crate::bus::NodeHold;
 use crate::claims::{self, Target};
 use crate::envelope::{self, Op, Unsolicited};
 use crate::forwards::{Fetched, ForwardRx};
-use crate::holds::{Acts, Asked, Done, Held, Holds, Listed, NotEnded, Standing};
 use crate::in_slot::{Spot, Tags};
+use crate::levels::{Acts, Asked, Held, Levels, NotEnded, Standing};
 use crate::tunnel::{Closing, DeviceLinkInfo, TunnelQueue};
 use router::{DIRECT, Routes, direct_tag, direct_tags, wiring};
 use shared::{Level, Stream};
@@ -113,15 +113,9 @@ pub(crate) enum ToDevice {
     Tunnels {
         reply: oneshot::Sender<Vec<u32>>,
     },
-    /// The levels of the device that programs hold (SRV-118) or have armed (SRV-122)
+    /// The levels of the device that programs have armed (SRV-122)
     Levels {
-        of: Listed,
         reply: oneshot::Sender<Vec<Held>>,
-    },
-    /// A person ends the hold `id`: the device hears that its holder is lost
-    EndHold {
-        id: u32,
-        done: oneshot::Sender<Result<(), ww_hub_api::EndHoldErrorOwned>>,
     },
     /// A person stops the program that has armed the level `id`: the device hears it
     Disarm {
@@ -420,7 +414,7 @@ async fn start(
         next_tag: 1,
         pending: HashMap::new(),
         streams: HashMap::new(),
-        holds: Arc::default(),
+        levels: Arc::default(),
         observed: HashMap::new(),
         introspect: Introspect::None,
         api: Arc::default(),
@@ -435,7 +429,7 @@ async fn start(
     };
     init(&mut state);
     let device = Arc::new(Device {
-        holds: state.holds.clone(),
+        levels: state.levels.clone(),
         state: tokio::sync::Mutex::new(state),
         cmd,
         key: key.to_string(),
@@ -461,12 +455,12 @@ struct Pending {
 }
 
 enum Purpose {
-    /// The client's own: dropped when it leaves with a hold open and the request still waits
+    /// The client's own: dropped when it leaves with a level armed and the request still waits
     Plain,
     /// Changes what the device sends to all clients: goes out even when its client left
     Shared,
-    /// About a hold: the answer says whether it is open
-    Hold(Asked),
+    /// About an armed level: the answer says whether it still is
+    Level(Asked),
     /// Opens the stream there: the first client's, others are answered with its answer
     StreamOpen(Spot),
     /// Opens the stream there in another API than the one of the stream the hub knows at that path (SRV-129), with the
@@ -515,7 +509,7 @@ struct State {
     pending: HashMap<u64, Pending>,
     streams: HashMap<Vec<u32>, Stream>,
     /// Taken through the hub, ended when their program is gone. Shared with [Device]
-    holds: Arc<Mutex<Holds>>,
+    levels: Arc<Mutex<Levels>>,
     /// At each path one level per API that clients observe it in: more than one only until the device says which is
     /// mounted
     observed: HashMap<Vec<u32>, Vec<Level>>,
@@ -547,7 +541,7 @@ pub(crate) struct Device {
     state: tokio::sync::Mutex<State>,
     /// The state's, for a claim: it must not wait for the state, which a request keeps while the device takes nothing.
     /// Taken before the hub's state
-    holds: Arc<Mutex<Holds>>,
+    levels: Arc<Mutex<Levels>>,
     pub(crate) cmd: Commander,
     key: String,
     hub: Arc<Hub>,
@@ -581,15 +575,11 @@ fn claims_target(place: &Place, multi: bool, bundle: Option<&ApiBundleOwned>) ->
 }
 
 impl Device {
-    /// Runs `claim` with the holds a claim has to respect (SRV-118). No request passes meanwhile, so a hold asked for
+    /// Runs `claim` with the armed levels a claim has to respect (SRV-122). No request passes meanwhile, so an `arm`
     /// at the same time comes before the claim or is refused by it.
-    pub(crate) fn with_holds<R>(
-        &self,
-        bundle: Option<&ApiBundleOwned>,
-        claim: impl FnOnce(&[Standing]) -> R,
-    ) -> R {
-        let holds = self.holds.locked();
-        claim(&holds.standing(|place| path_of(place, bundle)))
+    pub(crate) fn with_levels<R>(&self, claim: impl FnOnce(&[Standing]) -> R) -> R {
+        let levels = self.levels.locked();
+        claim(&levels.standing())
     }
 
     // spirit-level: allow(lock-held-across) the async state lock keeps requests in seq order into the event loop: seq is assigned and the request sent under one guard
@@ -601,18 +591,18 @@ impl Device {
         let mut decoded = None;
         let mut asked = None;
         loop {
-            // no claim comes between the look at the claims and the note of a hold
+            // no claim comes between the look at the claims and the note of an armed level
             let verdict = {
-                let mut holds = self.holds.locked();
-                let verdict = if let Some(seq) = holds.late_arming(id, &bytes) {
+                let mut levels = self.levels.locked();
+                let verdict = if let Some(seq) = levels.late_arming(id, &bytes) {
                     Verdict::Refused(seq, arming::late_reply(seq))
-                } else if holds.is_pinging(id, &bytes) {
+                } else if levels.is_pinging(id, &bytes) {
                     Verdict::Go
                 } else {
-                    self.refused(&state, id, &bytes, holds.arms(id, &bytes), decoded.take())
+                    self.refused(&state, id, &bytes, levels.arms(id, &bytes), decoded.take())
                 };
                 if matches!(verdict, Verdict::Go) {
-                    asked = holds.sent(id, &bytes);
+                    asked = levels.sent(id, &bytes);
                 }
                 verdict
             };
@@ -652,7 +642,7 @@ impl Device {
     ) -> Verdict {
         let owner = {
             let hub = self.hub.state.locked();
-            if !hub.claims.any_on(&self.key) || crate::holds::is_holders_own(bytes) {
+            if !hub.claims.any_on(&self.key) {
                 return Verdict::Go;
             }
             crate::owner_of(&hub, id)
@@ -823,8 +813,8 @@ impl Task {
                     if let ToDevice::Leave { id } = &msg
                         && self.hub.is_exiting()
                     {
-                        // its program goes on through the next hub: a restart or a handover ends no hold
-                        state.holds.locked().handed_on(*id);
+                        // its program goes on through the next hub: a restart or a handover ends no arming
+                        state.levels.locked().handed_on(*id);
                     }
                     let r = state.on_message(msg);
                     if self.device.send_out(&mut state, true).await.is_err() || r.is_err() {
@@ -1079,12 +1069,9 @@ impl State {
                     self.forward(HUB_ITSELF, 0, &request, Purpose::Introspect)?;
                 }
             },
-            ToDevice::Levels { of, reply } => _ = reply.send(self.holds.locked().open(of)),
-            ToDevice::EndHold { id, done } => {
-                self.end_level(Listed::Held, id, Done::Hold(done))?;
-            }
+            ToDevice::Levels { reply } => _ = reply.send(self.levels.locked().open()),
             ToDevice::Disarm { id, done } => {
-                self.end_level(Listed::Armed, id, Done::Arming(done))?;
+                self.end_level(id, done)?;
             }
             ToDevice::Tell {
                 tunnels,
@@ -1093,9 +1080,9 @@ impl State {
             } => {
                 let open = tunnels.into_iter();
                 let open: Vec<u32> = open.filter(|id| self.tunnels.contains_key(id)).collect();
-                let mut holds = self.holds.locked();
+                let mut levels = self.levels.locked();
                 for tunnel in &open {
-                    holds.tell(*tunnel, level.clone());
+                    levels.tell(*tunnel, level.clone());
                 }
                 _ = reply.send(!open.is_empty());
             }
@@ -1142,26 +1129,31 @@ impl State {
         Ok(())
     }
 
-    /// A person ends the level `id` of a list, see [Holds::end].
-    fn end_level(&mut self, of: Listed, id: u32, done: Done) -> Result<(), ()> {
-        let end = self.holds.locked().end(of, id);
-        let Some((end, protocol)) = end else {
-            done.tell(Err(NotEnded::UnknownId));
+    /// A person disarms the level `id` of a list, see [Levels::end].
+    fn end_level(
+        &mut self,
+        id: u32,
+        done: oneshot::Sender<Result<(), ww_hub_api::DisarmErrorOwned>>,
+    ) -> Result<(), ()> {
+        let end = self.levels.locked().end(id);
+        let Some(end) = end else {
+            // they may be gone
+            _ = done.send(Err(NotEnded::UnknownId.into()));
             return Ok(());
         };
         // in line with the program's requests: it lives, and they are not dropped
         let rest = envelope::split_seq(&end).map(|(_, rest)| rest.to_vec());
-        let asked = Purpose::Hold(Asked::ByHub { id, protocol, done });
+        let asked = Purpose::Level(Asked::ByHub { id, done });
         self.forward(HUB_ITSELF, 1, &rest.unwrap_or_default(), asked)
     }
 
     /// A client's request that no claim has to be asked about.
     fn request(&mut self, id: u32, bytes: Vec<u8>) -> Result<(), ()> {
-        let asked = self.holds.locked().sent(id, &bytes);
+        let asked = self.levels.locked().sent(id, &bytes);
         self.noted_request(id, bytes, asked)
     }
 
-    /// A client's request: forwarded with a seq of the device's, or answered by the hub. `asked`: what [Holds::sent]
+    /// A client's request: forwarded with a seq of the device's, or answered by the hub. `asked`: what [Levels::sent]
     /// said of it.
     fn noted_request(&mut self, id: u32, bytes: Vec<u8>, asked: Option<Asked>) -> Result<(), ()> {
         let Some((seq, rest)) = envelope::split_seq(&bytes) else {
@@ -1169,10 +1161,10 @@ impl State {
         };
         let check = match &asked {
             Some(_) => None,
-            None => self.hold_check(id, seq, &bytes),
+            None => self.level_check(id, seq, &bytes),
         };
         let own = match asked {
-            Some(asked) => Purpose::Hold(asked),
+            Some(asked) => Purpose::Level(asked),
             None => Purpose::Plain,
         };
         match envelope::classify(&bytes) {
@@ -1225,10 +1217,10 @@ impl State {
         }
     }
 
-    /// Whether a call or write of client `id` may still go out when its turn comes, see [Holds::check].
-    fn hold_check(&self, id: u32, seq: u32, bytes: &[u8]) -> Option<ForwardCheck> {
-        let holds = self.holds.locked();
-        if holds.is_empty() {
+    /// Whether a call or write of client `id` may still go out when its turn comes, see [Levels::check].
+    fn level_check(&self, id: u32, seq: u32, bytes: &[u8]) -> Option<ForwardCheck> {
+        let levels = self.levels.locked();
+        if levels.is_empty() {
             return None;
         }
         let queue = self.tunnels.get(&id)?;
@@ -1242,9 +1234,7 @@ impl State {
         }
         let acts = Acts::of(bytes, path_of(&asked.place, bundle));
         let tags = Tags::of_request(bytes);
-        holds.check((id, seq), queue, (acts, &tags), |level| {
-            path_of(level, bundle)
-        })
+        levels.check((id, seq), queue, (acts, &tags))
     }
 
     /// The device's API, decoded from the cached introspection data on first use. The decode reads snapshots
@@ -1315,8 +1305,8 @@ impl State {
         check: Option<ForwardCheck>,
     ) -> Result<(), ()> {
         let tag = match (seq, purpose) {
-            // a hold its program ended is ended, also when the program leaves right after
-            (0, Purpose::Shared | Purpose::Observe(..) | Purpose::Hold(Asked::End(_))) => HUB_OWN,
+            // a level its program disarmed is disarmed, also when the program leaves right after
+            (0, Purpose::Shared | Purpose::Observe(..) | Purpose::Level(Asked::Gone)) => HUB_OWN,
             (0, _) if id == HUB_ITSELF => HUB_OWN,
             (0, _) => ForwardTag::Unanswered(direct_tag(id, 0)),
             (_, Purpose::Plain) => ForwardTag::Answered(direct_tag(id, seq)),
@@ -1355,16 +1345,16 @@ impl State {
         })
     }
 
-    /// Drops the requests of client `id` that didn't go out yet, except the ones that end a hold. A stream it was to
+    /// Drops the requests of client `id` that didn't go out yet, except the ones that disarm a level. A stream it was to
     /// open is opened for the next one that waits for it.
     fn drop_queued(&mut self, id: u32) -> Result<(), ()> {
         self.send(Command::ForwardGone {
             tags: direct_tags(id),
         })?;
         let goes = |p: &Pending| {
-            let hold = matches!(p.purpose, Purpose::Hold(Asked::Take(..) | Asked::Feed(..)));
+            let level = matches!(p.purpose, Purpose::Level(Asked::Arm(..) | Asked::Ping(..)));
             let open = matches!(p.purpose, Purpose::StreamOpen(_) | Purpose::StreamAlone(..));
-            p.tunnel == id && (hold || open)
+            p.tunnel == id && (level || open)
         };
         let tags = self.pending.iter().filter(|(_, p)| goes(p));
         let tags: Vec<u64> = tags.map(|(tag, _)| *tag).collect();
@@ -1383,9 +1373,7 @@ impl State {
             Ordering::Relaxed,
             Ordering::Relaxed,
         );
-        let bundle = self.api.get().cloned().flatten();
-        let path_of = |place: &Place| path_of(place, bundle.as_deref());
-        let lost = self.holds.locked().left(id, path_of);
+        let lost = self.levels.locked().left(id);
         if !lost.is_empty() {
             // first: a queued "on" would run after the safe state
             self.drop_queued(id)?;
@@ -1467,9 +1455,8 @@ impl State {
                     // a level stays noted: the device may have taken the observe, only its answer is missing
                     Purpose::Plain | Purpose::Shared | Purpose::Observe(..) => {}
                     Purpose::StreamAlone(_, waiting) => self.ask_again(waiting),
-                    Purpose::Hold(asked) => {
-                        let here = self.tunnels.contains_key(&pending.tunnel);
-                        let more = self.holds.locked().unanswered(asked, here);
+                    Purpose::Level(asked) => {
+                        let more = self.levels.locked().unanswered(asked);
                         self.ask_more(more);
                     }
                     Purpose::StreamOpen(spot) => self.opened(pending.tunnel, spot, None),
@@ -1528,9 +1515,9 @@ impl State {
         };
         match pending.purpose {
             Purpose::Plain | Purpose::Shared => {}
-            Purpose::Hold(asked) => {
-                let here = self.tunnels.contains_key(&tunnel);
-                self.hold_answered(asked, &event, here);
+            Purpose::Level(asked) => {
+                let more = self.levels.locked().answered(asked, &event);
+                self.ask_more(more);
             }
             Purpose::StreamOpen(spot) => {
                 let opened = envelope::is_ok(&event).then(|| rest.to_vec());
@@ -1549,25 +1536,13 @@ impl State {
         Ok(())
     }
 
-    fn hold_answered(&mut self, asked: Asked, event: &[u8], here: bool) {
-        let mut holds = self.holds.locked();
-        let more = holds.answered(asked, event, here);
-        let needs_api = holds.needs_api();
-        drop(holds);
-        if needs_api {
-            // decoded by the time a program leaves, which can't wait for it
-            drop(self.api());
-        }
-        self.ask_more(more);
-    }
-
-    /// Asks the device what the hub itself wants to know or to end, see [Holds::answered].
+    /// Tells the device what the hub itself has to, see [Levels::answered].
     fn ask_more(&mut self, more: Option<(Vec<u8>, Asked)>) {
         if let Some((request, asked)) = more {
             let rest = envelope::split_seq(&request).map(|(_, rest)| rest.to_vec());
             let rest = rest.unwrap_or_default();
             // only queued here: an event loop that is gone is noticed when it is sent
-            _ = self.forward(HUB_ITSELF, 1, &rest, Purpose::Hold(asked));
+            _ = self.forward(HUB_ITSELF, 1, &rest, Purpose::Level(asked));
         }
     }
 
@@ -1693,9 +1668,6 @@ mod bounds_tests;
 
 #[cfg(test)]
 mod capture_tests;
-
-#[cfg(test)]
-mod hold_tests;
 
 #[cfg(test)]
 mod key_tests;

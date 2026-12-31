@@ -1,5 +1,5 @@
 //! A channel of the bench supply armed by a program (SRV-122): what its output does when the program hangs, goes away,
-//! disarms or leaves the output on. The counterpart of [hold](crate::hold). On tokio's paused clock.
+//! disarms or leaves the output on. On tokio's paused clock.
 
 use std::time::Duration;
 
@@ -9,7 +9,7 @@ use tokio::time::{sleep, timeout};
 use wire_weaver_client::{ArmingLoss, Error};
 use ww_arming::{ArmState, End, Ended};
 
-use crate::{arm_example, with_device, with_holds_device};
+use crate::{arm_example, with_device};
 
 /// The author's time of a channel.
 const ARM_TIME: Duration = Duration::from_secs(2);
@@ -157,21 +157,13 @@ async fn a_program_pings_from_its_own_loop() {
     .await;
 }
 
-/// A device answers one of the two ways.
 #[tokio::test(start_paused = true)]
-async fn a_hold_is_refused_by_a_device_that_is_armed() {
-    with_device("bench_supply/arm_no_hold", |b| async move {
-        let taken = b.channel(0).hold("older").take().await;
-        assert!(taken.is_err(), "{taken:?}");
-    })
-    .await;
-}
-
-#[tokio::test(start_paused = true)]
-async fn arming_is_refused_by_a_device_that_serves_holds() {
-    with_holds_device("bench_supply/arm_on_holds", |b| async move {
-        let armed = b.channel(0).arm("newer").send().await;
-        assert!(armed.is_err(), "{armed:?}");
+async fn the_output_property_refuses_as_the_call_does() {
+    with_device("bench_supply/output_property", |b| async move {
+        let refused = b.channel(0).write_output_on(true).write().await;
+        let refused = refused.expect_err("no voltage set");
+        assert!(refused.common().is_some(), "{refused:?}");
+        assert!(!is_on(&b).await);
     })
     .await;
 }

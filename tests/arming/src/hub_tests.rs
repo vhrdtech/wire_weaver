@@ -4,6 +4,7 @@
 use crate::live::{Client, PATIENCE, Undescribed, start_described, start_for_hub};
 use futures_util::io::{AsyncReadExt, AsyncWriteExt};
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tests_common::TestDevice;
 use tokio::sync::{broadcast, mpsc};
@@ -17,7 +18,7 @@ use ww_arming::calls::{self, DisarmArgs};
 use ww_arming::{ArmState, End, EndRecord, Ended};
 use ww_byte_stream::{Preamble, Target};
 use ww_client_server::{PathKindOwned, RequestKindOwned, RequestOwned};
-use ww_hub::{Bound, Exit, HubConfig, Shutdown};
+use ww_hub::{Bound, CaptureHost, Exit, HubConfig, Shutdown};
 use ww_hub_api::{ArmedEntryOwned, ArmedId, TellError, TraitIdOwned};
 
 /// Longer than anything here takes: only a test that hangs meets it.
@@ -29,12 +30,12 @@ const ARMING: u32 = 0;
 /// Its bridge.
 const ENABLED: u32 = 1;
 
-struct Bench {
+pub(crate) struct Bench {
     _device: TestDevice,
     /// The calls of the trait in the motor and the writes to its bridge that reached the device, as they came
     calls: mpsc::UnboundedReceiver<String>,
     dir: PathBuf,
-    key: String,
+    pub(crate) key: String,
     hub: tokio::task::JoinHandle<Exit>,
     shutdown: Shutdown,
 }
@@ -89,11 +90,32 @@ impl Bench {
         Self::start_with(name, start_described)
     }
 
+    /// The hub records with `captures`, and `sent` gets the messages that reach the device.
+    pub(crate) fn start_recorded(
+        name: &str,
+        captures: Arc<dyn CaptureHost>,
+        sent: Arc<Mutex<Vec<Vec<u8>>>>,
+    ) -> Self {
+        Self::start_hub(name, start_for_hub, Some(captures), move |bytes| {
+            sent.lock().unwrap().push(bytes.to_vec());
+        })
+    }
+
     fn start_with(name: &str, start: impl FnOnce(&str) -> TestDevice) -> Self {
+        Self::start_hub(name, start, None, |_| {})
+    }
+
+    fn start_hub(
+        name: &str,
+        start: impl FnOnce(&str) -> TestDevice,
+        captures: Option<Arc<dyn CaptureHost>>,
+        seen: impl Fn(&[u8]) + Send + Sync + 'static,
+    ) -> Self {
         let path = format!("arming/hub-{name}");
         let device = start(&path);
         let (tx, calls) = mpsc::unbounded_channel();
         device.filter_requests(move |bytes| {
+            seen(bytes);
             if let Some(call) = arming_call(bytes) {
                 // a test that is over doesn't look any more
                 _ = tx.send(call);
@@ -104,7 +126,11 @@ impl Bench {
         let dir = std::env::temp_dir().join(dir);
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        let bound = Bound::bind(hub_config(&dir, "0.0.1")).unwrap();
+        let config = HubConfig {
+            captures,
+            ..hub_config(&dir, "0.0.1")
+        };
+        let bound = Bound::bind(config).unwrap();
         let bound = bound.expect("no other hub in this dir");
         Bench {
             _device: device,
@@ -116,12 +142,12 @@ impl Bench {
         }
     }
 
-    fn socket(&self) -> String {
+    pub(crate) fn socket(&self) -> String {
         let socket = self.dir.join(ww_local_socket::files::HUB_SOCKET);
         socket.display().to_string()
     }
 
-    async fn call(&mut self) -> String {
+    pub(crate) async fn call(&mut self) -> String {
         let call = tokio::time::timeout(HANG, self.calls.recv()).await;
         call.expect("a call in time").expect("the device runs")
     }
@@ -136,7 +162,7 @@ impl Bench {
         }
     }
 
-    async fn program(&self, name: &str) -> Client {
+    pub(crate) async fn program(&self, name: &str) -> Client {
         connect(self.socket(), self.key.clone(), name).await
     }
 
@@ -156,7 +182,7 @@ impl Bench {
     }
 
     /// The program pings until one of its pings is on the device.
-    async fn ping(&mut self, armed: &Armed) {
+    pub(crate) async fn ping(&mut self, armed: &Armed) {
         let mut call = std::pin::pin!(self.call());
         let call = loop {
             tokio::select! {
@@ -176,7 +202,7 @@ impl Bench {
         assert_eq!(old.await.unwrap(), Exit::Handover);
     }
 
-    async fn stop(self) {
+    pub(crate) async fn stop(self) {
         self.shutdown.shutdown();
         self.hub.await.unwrap();
         let _ = std::fs::remove_dir_all(&self.dir);
@@ -195,7 +221,7 @@ async fn connect(socket: String, key: String, name: &str) -> Client {
 }
 
 /// The hub's own API.
-async fn hub(socket: String) -> HubClient {
+pub(crate) async fn hub(socket: String) -> HubClient {
     HubClient::config(|c| c.hub_api_at(socket.clone()))
         .connect()
         .await
@@ -537,7 +563,7 @@ async fn a_claim_stops_the_arm_of_another_program() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn ww_hub_disarms_only_after_a_yes() {
-    use wire_weaver_cli::cmd::hub_holds::{armed, disarm};
+    use wire_weaver_cli::cmd::hub_armed::{armed, disarm};
     let mut bench = Bench::start("ww-disarm");
     let program = bench.program("bench").await;
     let hub = hub(bench.socket()).await;
@@ -571,7 +597,7 @@ async fn ww_hub_disarms_only_after_a_yes() {
 /// What `ww hub replace` refuses over, naming who has the level.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn ww_names_who_a_replaced_hub_would_disturb() {
-    use wire_weaver_cli::cmd::hub_holds::in_charge;
+    use wire_weaver_cli::cmd::hub_armed::in_charge;
     let mut bench = Bench::start("ww-replace");
     let program = bench.program("bench").await;
     let hub = hub(bench.socket()).await;
@@ -604,11 +630,15 @@ async fn the_program_under_ww_arm_writes_a_claimed_level() {
         .walk_mounted(ww.cmd(), "motor")
         .await
         .expect("motor");
-    let guard = wire_weaver_cli::cmd::arm::take(&walked.resource, ww.cmd(), "program", None);
-    let guard = guard.await.expect("arm it");
+    let armed = wire_weaver_cli::cmd::arm::take(&walked.resource, ww.cmd(), "program", None);
+    let armed = armed.await.expect("arm it");
     let written = program.motor().write_enabled(true).write().await;
     written.expect("no claim is in the way");
-    guard.end(true).await.expect("disarmed");
+    armed
+        .disarm(ww_arming::End::Closed)
+        .send()
+        .await
+        .expect("disarmed");
     assert_eq!(bench.call().await, "arm");
     assert_eq!(bench.call_but_pings().await, "write");
     assert_eq!(bench.call_but_pings().await, "disarm Closed");

@@ -1,11 +1,11 @@
 //! What a device does with a trait level when the program in charge of it goes away, the device is about to restart,
-//! or it starts (SRV-118): the contract between a driver, the generated server and the device's event loop.
+//! or it starts (API-85): the contract between a driver, the generated server and the device's event loop.
 //!
 //! - A driver whose level has `steps = ".."` in its `#[lifecycle(..)]` implements [Lifecycle].
 //! - The generated server of an API with a declaration implements [Levels]: which levels there are, what their steps
 //!   and declared safe values are.
-//! - `ww_device::lifecycle` keeps the holds and their times, and runs a level's action through [Levels].
-//! - [Gate] is what the two share: which places are held or on their way to the safe state.
+//! - `ww_device::arming` keeps who armed a level and until when, and runs a level's action through [Levels].
+//! - [Gate] is what the two share: which places are armed or on their way to the safe state.
 //!
 //! An API without a declaration generates nothing of this.
 
@@ -229,16 +229,16 @@ pub struct Level {
     pub limit: Option<Millis<u32>>,
 }
 
-/// The levels of an API whose programs arm them through `ww_arming::Arming` (SRV-122): `ARMING` of the generated
-/// server, which `ww_device::arming::Arms` works from.
+/// The levels of an API that programs arm through `ww_arming::Arming`, or that only have safe values (SRV-122):
+/// `ARMING` of the generated server, which `ww_device::arming::Arms` works from.
 #[derive(Copy, Clone, Debug)]
 pub struct ArmTable {
     /// Every level with a declaration, as [Levels::levels].
     pub levels: &'static [Level],
     /// For each of them the item the trait is mounted at, `None` for a level that only has safe values.
     pub items: &'static [Option<u32>],
-    /// The version of the `ww_arming` the API has.
-    pub version: ww_version::Version<'static>,
+    /// The version of the `ww_arming` the API has, `None` when none of its levels has the trait.
+    pub version: Option<ww_version::Version<'static>>,
 }
 
 /// The author's terms of a hold.
@@ -295,17 +295,6 @@ pub struct SafeValue<'b> {
     pub value: &'b [u8],
 }
 
-/// Why a value a holder sent can't be kept.
-#[derive(Clone, Debug)]
-pub enum CheckError {
-    /// No writable property at this path.
-    NotWritable,
-    /// The write has an effect the device must not cause by itself: `reset`, `unprotect` or `permanent`.
-    NotByItself,
-    /// The bytes aren't a value of the property.
-    Malformed(ShrinkWrapError),
-}
-
 /// The levels of a server with their steps and safe values, implemented by the generated server of an API with
 /// `#[lifecycle(..)]` or `#[safe(..)]`. A backend hands it out with `levels()`.
 ///
@@ -335,32 +324,26 @@ pub trait Levels {
         path: &'b mut [UNib32],
         value: &'b mut [u8],
     ) -> Result<Option<SafeValue<'b>>, ShrinkWrapError>;
-
-    /// Whether a write of `value` to the property at the absolute `path` would reach its handler.
-    ///
-    /// # Errors
-    ///
-    /// When it would not, and why.
-    fn check(&self, path: &[UNib32], value: &[u8]) -> Result<(), CheckError>;
 }
 
-/// Which places are held and which are on their way to the safe state. A `static` of the firmware holds it, inside
-/// `ww_device::lifecycle::Holds`: the holds write it, the generated server reads it before it runs a handler.
+/// Which places are armed (here also: held) and which are on their way to the safe state. A `static` of the firmware
+/// has it, inside `ww_device::arming::Arms`: the table writes it, the generated server reads it before it runs a
+/// handler.
 ///
-/// All servers of one hold table run at one priority on one core: the mark of the holds' own write is one for the
-/// device, so a server that interrupts that write would pass as the holds too.
+/// All servers of one table run at one priority on one core: the mark of the write of a safe value is one for the
+/// device, so a server that interrupts that write would pass too.
 #[derive(Debug)]
 pub struct Gate {
     held: AtomicU32,
     acting: AtomicU32,
-    /// The request being served is one of the holds' own writes.
+    /// The request being served is the write of a safe value.
     own: AtomicU32,
 }
 
 /// Why [Gate::check] refuses a request.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum Closed {
-    /// The place needs a hold and has none.
+    /// The place has to be armed and is not.
     NeedsHold,
     /// It is on its way to its safe state.
     Acting,
@@ -373,7 +356,7 @@ impl Default for Gate {
 }
 
 impl Gate {
-    /// Nothing held.
+    /// Nothing armed.
     pub const fn new() -> Self {
         Gate {
             held: AtomicU32::new(0),
@@ -400,39 +383,39 @@ impl Gate {
         Ok(())
     }
 
-    /// Whether a program holds `place`.
+    /// Whether a program armed `place`.
     pub fn is_held(&self, place: Place) -> bool {
         self.held.load(Ordering::Relaxed) & place.bit() != 0
     }
 
-    /// Whether any place is held: a call with the `reset` effect is refused to others then.
+    /// Whether any place is armed: a call with the `reset` effect is refused to others then.
     pub fn any_held(&self) -> bool {
         self.held.load(Ordering::Relaxed) != 0
     }
 
-    /// Says whether `place` is held. Only the holds call it, one at a time.
+    /// Says whether `place` is armed. Only the table calls it, one at a time.
     pub fn set_held(&self, place: Place, held: bool) {
         Self::set(&self.held, place, held);
     }
 
-    /// Says whether `place` is on its way to its safe state. Only the holds call it, one at a time.
+    /// Says whether `place` is on its way to its safe state. Only the table calls it, one at a time.
     pub fn set_acting(&self, place: Place, acting: bool) {
         Self::set(&self.acting, place, acting);
     }
 
-    /// Says which places are held and which are on their way to their safe state, a bit for each by its
-    /// [number](Place::number). Only the holds call it, one at a time.
+    /// Says which places are armed and which are on their way to their safe state, a bit for each by its
+    /// [number](Place::number). Only the table calls it, one at a time.
     pub fn set_places(&self, held: u32, acting: u32) {
         self.held.store(held, Ordering::Relaxed);
         self.acting.store(acting, Ordering::Relaxed);
     }
 
-    /// Whether the request being served is one of the holds' own writes.
+    /// Whether the request being served is the write of a safe value.
     pub fn is_own(&self) -> bool {
         self.own.load(Ordering::Relaxed) != 0
     }
 
-    /// Says whether what is served next is a write of the holds themselves.
+    /// Says whether what is served next is the write of a safe value.
     pub fn set_own(&self, own: bool) {
         self.own.store(u32::from(own), Ordering::Relaxed);
     }

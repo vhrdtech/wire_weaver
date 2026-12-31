@@ -18,7 +18,6 @@ use crate::codegen::api_server::ApiServerCGContext;
 use crate::codegen::omit::{Omission, Omissions};
 use crate::codegen::server::arming::{self, Armed, Mount};
 use crate::codegen::server::start_values::{StartLevel, StartValue, write_start_values};
-use crate::codegen::ty_def::TyPos;
 use crate::codegen::util::{dotted, maybe_quote};
 use convert_case::{Case, Casing};
 use proc_macro2::{Ident, Span, TokenStream};
@@ -26,7 +25,7 @@ use quote::{format_ident, quote};
 use shrink_wrap::UNib32;
 use ww_self::{
     ApiItemKindOwned, ApiItemOwned, ApiLevelOwned, Effects, FlowControl, HoldDecl,
-    LifecycleDeclOwned, PropertyAccess, SafeDeclOwned, SafeEvent, TypeOwned,
+    LifecycleDeclOwned, PropertyAccess, SafeDeclOwned, SafeEvent,
 };
 
 /// Elements of an array of levels that can be held or brought to their safe state, unless `hold_elements = K` says
@@ -56,8 +55,6 @@ pub(crate) struct Lifecycle {
     levels: Vec<Level>,
     /// By the names of the trait items on the way. A level without an entry isn't guarded.
     guards: BTreeMap<Vec<String>, Guard>,
-    /// Properties a write reaches, those a holder can't send a value for included.
-    writable: Vec<Writable>,
     /// Whether the server can have a table of holds, `holds = false` in `ww_codegen!`.
     holds: bool,
 }
@@ -112,14 +109,6 @@ struct Staged {
     cfg_attrs: TokenStream,
 }
 
-struct Writable {
-    /// The device may write it by itself, so a holder can send a value for it.
-    by_itself: bool,
-    path: Vec<Option<u32>>,
-    ty: TypeOwned,
-    cfg_attrs: TokenStream,
-}
-
 /// What stands in front of the handlers of a level: the place of the nearest declared level.
 #[derive(Clone, Copy)]
 struct Guard {
@@ -151,7 +140,6 @@ struct Walk<'a> {
     levels: Vec<Level>,
     order: Vec<usize>,
     guards: BTreeMap<Vec<String>, Guard>,
-    writable: Vec<Writable>,
 }
 
 impl Lifecycle {
@@ -171,7 +159,6 @@ impl Lifecycle {
             levels: vec![],
             order: vec![],
             guards: BTreeMap::new(),
-            writable: vec![],
         };
         let root = &api_bundle.root;
         let decl = root.meta.as_ref().and_then(|m| m.lifecycle.as_ref());
@@ -203,7 +190,7 @@ impl Lifecycle {
         // an undeclared effect is the most restrictive case
         let actuates = effects.is_empty() || effects.contains(Effects::ACTUATE);
         if !self.holds {
-            // nobody can take the hold the level requires: it stays closed
+            // nobody can arm the level that requires it: it stays closed
             let is_closed = actuates && self.guards.get(names).is_some_and(|guard| guard.required);
             return maybe_quote(
                 is_closed,
@@ -218,7 +205,7 @@ impl Lifecycle {
         if effects.contains(Effects::RESET) {
             gate.extend(quote! {
                 if self.lifecycle_gate().any_held() {
-                    let refusal = ww_client_server::terms::HoldRefusal::InUse { by: "a hold" };
+                    let refusal = ww_client_server::terms::HoldRefusal::InUse { by: "an armed level" };
                     return ww_hold_refused(wr, d, WwClosed::Hold(refusal));
                 }
             });
@@ -238,11 +225,6 @@ impl Lifecycle {
             });
         }
         gate
-    }
-
-    /// Whether programs arm its levels through `ww_arming::Arming` (SRV-122).
-    pub(crate) fn has_arming(&self) -> bool {
-        self.levels.iter().any(|level| level.arming.is_some())
     }
 
     /// Whether a host can read who armed one of them.
@@ -279,7 +261,7 @@ impl Lifecycle {
             let start_values = self.start_values(api_bundle, cx, server);
             let nth_index = nth_index_fn();
             return quote! {
-                /// `holds = false`: no level of this server can be held (SRV-118).
+                /// `holds = false`: no level of this server can be armed (SRV-122).
                 #[allow(dead_code)]
                 const WW_HOLDS: bool = false;
 
@@ -305,14 +287,13 @@ impl Lifecycle {
             .levels
             .iter()
             .map(|level| safe_arm(level, cx.async_valid_indices));
-        let checks = self.check_arms(api_bundle, cx);
         let nth_index = nth_index_fn();
         let arming = arming::items(api_bundle, cx, server, &self.armed());
         quote! {
             ww_client_server::__ww_require_lifecycle!();
 
-            /// Places of this server that can be held or have safe values (SRV-118), for the firmware's one
-            /// `static HOLDS: ww_device::lifecycle::Holds<{ PLACES }>`. The server struct hands out its gate with
+            /// Places of this server that can be armed or have safe values (SRV-122), for the firmware's one
+            /// `static ARMS: ww_device::arming::Arms<{ PLACES }>`. The server struct hands out its gate with
             /// `fn lifecycle_gate(&self) -> &wire_weaver::lifecycle::Gate`.
             pub const PLACES: usize = #places;
 
@@ -484,20 +465,6 @@ impl Lifecycle {
                     }
                     Ok(None)
                 }
-
-                // without a property to decode every arm returns
-                #[allow(unused_variables, unreachable_code)]
-                fn check(
-                    &self,
-                    path: &[UNib32],
-                    value: &[u8],
-                ) -> Result<(), wire_weaver::lifecycle::CheckError> {
-                    let decoded: Result<(), ShrinkWrapError> = match path {
-                        #(#checks)*
-                        _ => return Err(wire_weaver::lifecycle::CheckError::NotWritable),
-                    };
-                    decoded.map_err(wire_weaver::lifecycle::CheckError::Malformed)
-                }
             }
         }
     }
@@ -534,57 +501,6 @@ impl Lifecycle {
             .filter(|level| !level.values.is_empty())
             .collect();
         write_start_values(api_bundle, cx, server, &levels)
-    }
-
-    /// One arm for each type of the writable properties, so that a firmware decodes each type in one place.
-    fn check_arms(
-        &self,
-        api_bundle: &CodegenBundle,
-        cx: &ApiServerCGContext<'_>,
-    ) -> Vec<TokenStream> {
-        type Arm<'a> = (
-            String,
-            &'a TokenStream,
-            Option<TokenStream>,
-            Vec<TokenStream>,
-        );
-        let mut by_type: Vec<Arm<'_>> = vec![];
-        for property in &self.writable {
-            // the type of a value that is refused unread doesn't matter
-            let ty = property
-                .by_itself
-                .then(|| cx.value_ty(api_bundle, &property.ty, TyPos::Expr));
-            let ids = property.path.iter().map(|id| match id {
-                Some(id) => quote! { UNib32(#id) },
-                None => quote! { _ },
-            });
-            let pattern = quote! { [#(#ids),*] };
-            let of = ty.as_ref().map(TokenStream::to_string);
-            let key = format!("{} {}", property.cfg_attrs, of.unwrap_or_default());
-            match by_type.iter_mut().find(|(other, ..)| *other == key) {
-                Some((.., patterns)) => patterns.push(pattern),
-                None => by_type.push((key, &property.cfg_attrs, ty, vec![pattern])),
-            }
-        }
-        by_type
-            .iter()
-            .map(|(_, cfg_attrs, ty, patterns)| {
-                let Some(ty) = ty else {
-                    return quote! {
-                        #cfg_attrs
-                        #(#patterns)|* => return Err(wire_weaver::lifecycle::CheckError::NotByItself),
-                    };
-                };
-                let des_value = cx.des_value(ty);
-                quote! {
-                    #cfg_attrs
-                    #(#patterns)|* => {
-                        let mut rd = BufReader::new(value);
-                        #des_value(&mut rd).map(|_| ())
-                    }
-                }
-            })
-            .collect()
     }
 }
 
@@ -838,7 +754,7 @@ impl Walk<'_> {
         Ok(values)
     }
 
-    /// Notes what a guarded item adds: a holder's own value for a property, what the level's action forgets.
+    /// Notes what a guarded item adds: what the level's action forgets.
     fn item(&mut self, item: &ApiItemOwned, at: &At) {
         let Some(guard) = at.guard else { return };
         let prefix: String = at.names.iter().map(|name| format!("{name}_")).collect();
@@ -846,7 +762,6 @@ impl Walk<'_> {
         let cfg_attrs = at.cfg_attrs.clone();
         match &item.kind {
             ApiItemKindOwned::Property {
-                ty,
                 access: PropertyAccess::ReadWrite { .. } | PropertyAccess::WriteOnly,
                 ..
             } => {
@@ -857,15 +772,6 @@ impl Walk<'_> {
                         cfg_attrs: cfg_attrs.clone(),
                     });
                 }
-                // the device writes a holder's value by itself, past the person a tool would ask
-                let not_by_itself = [Effects::RESET, Effects::UNPROTECT, Effects::PERMANENT];
-                let effects = item.effects();
-                self.writable.push(Writable {
-                    by_itself: !not_by_itself.iter().any(|effect| effects.contains(*effect)),
-                    path: at.path.clone(),
-                    ty: ty.clone(),
-                    cfg_attrs,
-                });
             }
             ApiItemKindOwned::FlowSink {
                 flow: FlowControl::Credit,
@@ -885,7 +791,6 @@ impl Walk<'_> {
             levels,
             order,
             mut guards,
-            writable,
             elements,
             holds,
             ..
@@ -916,7 +821,6 @@ impl Walk<'_> {
         Ok(Lifecycle {
             levels,
             guards,
-            writable,
             holds,
         })
     }
@@ -1442,7 +1346,7 @@ mod tests {
         "ww_impl!(arming: ww_arming::Arming); #[safe(false)] property!(rw on: bool);";
 
     #[test]
-    fn a_level_without_the_trait_generates_nothing_of_it() {
+    fn a_level_without_the_trait_has_only_its_safe_values() {
         let root = format!("{HELD} ww_impl!(motor: Motor);");
         let armed = arming_code("arming_on", &root, ARMED);
         assert!(armed.contains("ARMING"), "{armed}");
@@ -1451,8 +1355,10 @@ mod tests {
             &root,
             "#[safe(false)] property!(rw on: bool);",
         );
-        assert!(held.contains("PLACES"), "{held}");
-        for absent in ["ARMING", "ww_arming", "arming"] {
+        // its safe values are written when the device starts and goes down
+        assert!(held.contains("ARMING"), "{held}");
+        assert!(held.contains("items : & [None] , version : None"), "{held}");
+        for absent in ["self . arming ()", "ww_take_armed", "ww_arming :: Arm"] {
             assert!(!held.contains(absent), "{absent}: {held}");
         }
     }

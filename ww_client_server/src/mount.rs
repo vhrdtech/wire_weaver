@@ -506,7 +506,6 @@ pub struct Rewritten<'b> {
 mod tests {
     use super::*;
     use crate::extended::ExtendedKind;
-    use crate::hold::HoldOp;
     use crate::observe::{ObserveEntry, ObserveMode, ObserveRequest};
     use crate::stream::StreamHead;
     use crate::{
@@ -589,9 +588,7 @@ mod tests {
         let later_observe = RequestKind::Observe {
             cfg: RefBox::new(&observe),
         };
-        let describe = ExtendedKind::Hold {
-            op: HoldOp::Describe,
-        };
+        let newer = ExtendedKind::Unknown(1000);
         let kinds = [
             RequestKind::Observe {
                 cfg: RefBox::new(&observe),
@@ -606,7 +603,7 @@ mod tests {
                 kind: RefBox::new(&later_observe),
             },
             RequestKind::Extended {
-                op: RefBox::new(&describe),
+                op: RefBox::new(&newer),
             },
             RequestKind::Read,
             RequestKind::Introspect,

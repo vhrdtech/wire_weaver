@@ -5,7 +5,7 @@ use crate::machine::{BlockingMachine, Machine, MachineArms, PLACES};
 use crate::requests::*;
 use std::cell::RefCell;
 use std::rc::Rc;
-use wire_weaver::lifecycle::Instant;
+use wire_weaver::lifecycle::{GoingDown, Instant, ResetCause, Start};
 use ww_client_server::timed::{AtQueue, SharedTime};
 use ww_device::arming::WithArms;
 use ww_device::blocking::{LimitWait, PacketSink, Server};
@@ -248,6 +248,53 @@ fn a_limit_on_a_send_reaches_the_driver() {
     assert!(!device.server.is_transport_up());
     device.advance(1000);
     assert_eq!(device.machine.ran(), ["laser.power 0"]);
+}
+
+/// Before the medium is up, and closed from the end of a device on until it starts again.
+#[test]
+fn a_blocking_server_starts_and_goes_down() {
+    let mut device = Device::with_timed();
+    let start = Start {
+        cause: ResetCause::PowerOn,
+        was_held: false,
+    };
+    let now = device.now();
+    device
+        .server
+        .on_device_start(now, start, &mut device.machine);
+    let mut ran = device.machine.ran();
+    ran.sort();
+    let all = [
+        "axis[0].speed 0",
+        "axis[1].speed 0",
+        "fan.on false",
+        "motor.enabled false",
+    ];
+    assert_eq!(ran, all);
+
+    device.arm(MOTOR);
+    // due between two steps of the motor
+    device.send(&at_time(device.clock.ms() + 20, &write(2, AXIS_0_LAMP, ON)));
+    let clock = device.clock.clone();
+    let before = clock.ms();
+    let ticks = || {
+        clock.advance(1);
+        Instant::from_millis(clock.ms())
+    };
+    device
+        .server
+        .on_going_down(GoingDown::Reboot, ticks, &mut device.machine);
+    let took = clock.ms() - before;
+    assert!((800..=810).contains(&took), "{took} ms: the motor's limit");
+    let ran = device.machine.ran();
+    assert!(ran.contains(&"motor.enabled false".into()), "{ran:?}");
+    let runs_else = ran.iter().any(|line| line.contains("lamp"));
+    assert!(!runs_else, "nothing else runs between the steps: {ran:?}");
+
+    device.send(&write(3, FAN_ON, ON));
+    assert!(!device.machine.ran().contains(&"fan.on true".into()));
+    device.send(&call(4, RESTART));
+    assert!(device.machine.ran().contains(&"restart".into()));
 }
 
 /// Of a server that leaves the property `state` out.

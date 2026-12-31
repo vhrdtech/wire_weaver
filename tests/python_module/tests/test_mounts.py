@@ -154,12 +154,12 @@ def test_an_unload_while_armed_is_a_loss(tv, tv_server):
         motor.enabled.write(True)
 
 
-def test_a_hold_in_an_empty_slot_says_so(tv, tv_server):
+def test_arming_in_an_empty_slot_says_so(tv, tv_server):
     tv_server.tell("load rig")
     motor = tv.hub.motor
     tv_server.tell("unload")
     with pytest.raises(ww.SlotEmpty):
-        motor.hold("bench")
+        motor.arm("bench")
 
 
 def test_slots_by_name_and_index(tv):

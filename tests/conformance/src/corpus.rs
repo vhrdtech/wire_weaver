@@ -21,8 +21,8 @@ pub struct Corpus {
     /// Signatures of definitions (EVO-69), checked by [crate::signature].
     #[serde(default)]
     pub signatures: Vec<SignatureCase>,
-    /// Cases removed together with the wire feature they covered, before it reached a release: the frozen golden
-    /// bytes guard (TEST-24) lets a sealed case disappear only when it is named here. Its name stays taken.
+    /// Cases removed together with the wire feature they covered: the frozen golden bytes guard (TEST-24) lets a sealed
+    /// case disappear only when it is named here. Its name stays taken.
     #[serde(default)]
     pub withdrawn: Vec<Withdrawn>,
 }
@@ -35,6 +35,9 @@ pub struct Withdrawn {
     pub name: String,
     /// `"ID / reason"`: the `FEATURES.md` item that went and why its bytes never need decoding.
     pub reason: String,
+    /// The feature was in a release, so its removal is a wire break: `reason` names the `EVO-n` item of it.
+    #[serde(default)]
+    pub released: bool,
 }
 
 /// A number in one scale and storage converted to another with a named rounding and overflow policy: every consumer

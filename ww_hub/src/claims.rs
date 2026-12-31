@@ -16,7 +16,7 @@ use ww_client_server::{Error, ErrorKind, Event};
 use ww_error::{CommonError, DETAIL_TEXT_BYTES_MAX, Detail};
 use ww_hub_api::{ClaimEntryOwned, ClaimErrorOwned, ClaimKind, ClientEntryOwned, ReleaseError};
 
-use crate::holds::Standing;
+use crate::levels::Standing;
 
 /// Who a connection acts for. Today every connection is the local OS user the hub runs as (the socket lets no one
 /// else in); remote peers (SRV-33) and their rights (SRV-37) get their own principals.
@@ -247,26 +247,22 @@ impl Claim {
     }
 }
 
-/// Whether a claim at `path` would be at, above or under the level of a hold (SRV-118).
+/// Whether a claim at `path` would be at, above or under an armed level (SRV-122).
 pub(crate) fn meets(held: &Standing, path: &[u32]) -> bool {
-    let Some(level) = &held.path else {
-        return true;
-    };
-    level.starts_with(path) || path.starts_with(level)
+    held.path.starts_with(path) || path.starts_with(&held.path)
 }
 
-/// The hold of another program in the form a refused claim names: id 0, which no claim has.
-pub(crate) fn hold_entry(held: &Standing, key: &str, holder: ClientEntryOwned) -> ClaimEntryOwned {
-    let level = held.path.iter().flatten();
+/// The armed level of another program in the form a refused claim names: id 0, which no claim has.
+pub(crate) fn armed_entry(held: &Standing, key: &str, holder: ClientEntryOwned) -> ClaimEntryOwned {
     ClaimEntryOwned {
         id: 0,
         key: key.to_owned(),
-        path: level.map(|n| UNib32(*n)).collect(),
+        path: held.path.iter().map(|n| UNib32(*n)).collect(),
         kind: ClaimKind::Exclusive,
         label: String::new(),
         purpose: match held.who.as_str() {
-            "" => "a hold".into(),
-            who => format!("a hold of {who}"),
+            "" => "armed".into(),
+            who => format!("armed by {who}"),
         },
         holder,
         since_ms: held.since.raw(),
@@ -655,52 +651,23 @@ mod tests {
         assert_eq!(claim.by().len(), DETAIL_TEXT_BYTES_MAX);
     }
 
-    /// A hold and a claim meet at one level, above and under it.
+    /// An armed level and a claim meet at it, above and under it.
     #[test]
-    fn a_claim_meets_a_hold() {
-        let hold = |path: Option<Vec<u32>>| Standing {
+    fn a_claim_meets_an_armed_level() {
+        let held = Standing {
             tunnel: 1,
-            path,
+            path: vec![1, 2],
             who: "bench".into(),
             since: ww_si::origins::UnixMillis::from_raw(7),
         };
-        let held = hold(Some(vec![1, 2]));
         for path in [&[][..], &[1], &[1, 2], &[1, 2, 0]] {
             assert!(meets(&held, path), "{path:?}");
         }
         assert!(!meets(&held, &[1, 3]));
         assert!(!meets(&held, &[2]));
-        assert!(meets(&hold(None), &[2]), "it can be any level");
         let holder = new(2, &[], Resource::root(), None).holder;
-        let entry = hold_entry(&held, "dev", holder);
+        let entry = armed_entry(&held, "dev", holder);
         assert_eq!((entry.id, entry.since_ms), (0, 7));
-        assert_eq!(entry.purpose, "a hold of bench");
-    }
-
-    /// Taking a hold is a write at, above and under its level (SRV-118).
-    #[test]
-    fn taking_a_hold_is_a_write() {
-        use crate::holds::tests::{TOKEN, hold, take as take_op};
-        use ww_client_server::hold::HoldOpOwned;
-        use ww_client_server::target::{Place, target};
-
-        let mut c = Claims::default();
-        let claimed = new(1, &[3, 0], res(ClaimKind::Exclusive, &[]), None);
-        take(&mut c, claimed).unwrap();
-        let refused = |by: u64, level: u32, op: HoldOpOwned| {
-            let request = hold(1, level, op);
-            let target = target(&request).unwrap();
-            assert!(target.multi);
-            let Place::Absolute(path) = target.place else {
-                panic!("not an absolute path");
-            };
-            let place = Target::Under(path);
-            c.refusing("dev", &owner(by), &place, target.access)
-                .is_some()
-        };
-        assert!(refused(2, 3, take_op(TOKEN)));
-        assert!(!refused(2, 4, take_op(TOKEN)), "another level");
-        assert!(!refused(1, 3, take_op(TOKEN)), "its own claim");
-        assert!(!refused(2, 3, HoldOpOwned::Describe), "only a question");
+        assert_eq!(entry.purpose, "armed by bench");
     }
 }

@@ -4,6 +4,9 @@
 
 ### Breaking
 
+- The module `lifecycle` and `with_lifecycle` are gone: use `arming::Arms` with `with_arming`, feature `arming` instead of `lifecycle` (SRV-118).
+- `SendError::NoTime` is gone: `with_send_limit`, feature `send-limit`, ends a write to a host that no longer reads (SRV-118).
+- `client::hold` with `take_hold`, `feed_hold` and `end_hold` is gone: use `client::arming` with `arm`, `ping` and `disarm` (SRV-118).
 - `ModuleTraits::request_into_mount` returns a `Result`: hand it on as `global_into_mount`'s answer (SRV-129).
 
 ### Fixes
@@ -35,6 +38,7 @@
 
 ### Features
 
+- `with_arming` serves an API without `ww_arming::Arming` too: its safe values are written at the start and before a restart (SRV-122).
 - `LinkTable::is_gone` and `ModuleSlot::connection_lost`: tell and end what a gone client left open (SRV-81).
 - `ModuleSlot` counts its loads in its presence, and refused requests in `ModuleCounters::stale` (SRV-129).
 - `ModuleSlot` runs a commit that names its load only in that load, else it answers `MountChanged` (SRV-129).

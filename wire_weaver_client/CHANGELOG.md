@@ -24,6 +24,9 @@
 
 ### Breaking
 
+- `prepare_hold`, `Hold`, `PreparedHold` and `DynResource::held_write` are gone: arm the level with `prepare_arm` (SRV-118).
+- `Error::HoldLost` is gone: match `Error::ArmingLost`, whose `why()` is an `ArmingLoss` (SRV-118).
+- `LevelLost`, `Loss`, `HoldLost` and `HoldLoss` are gone: `ArmingLost` and `ArmingLoss` replace them (SRV-118).
 - `adopt::LinkResidualOwned` has a field `streams_in_slots`: set it to `vec![]` where you build one (SRV-129).
 - `Error` has the variants `MountChanged`, `NeedsMountView` and `StagedLost`: add them where you match every variant (SRV-129).
 - `internal::Command::Forward` has a `check`, asked when the request goes out: add `check: None` (SRV-118).

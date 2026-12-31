@@ -1,8 +1,6 @@
-//! `ww lifecycle`: what a device does with a level when its host is gone, who holds it, and whether the protection
-//! works, for levels under a hold (SRV-118) and for levels armed through the trait `Arming` (SRV-122). The level's API
-//! decides which of the two it is.
+//! `ww lifecycle`: what a device does with a level when its host is gone, who has it armed, and whether the protection
+//! works (SRV-122).
 
-use crate::cmd::guard::Guard;
 use crate::registry::{BoxFuture, CommandDef, Connection, DeviceUse, GlobalFlags, Ran, Run};
 use crate::slot::explain_changed;
 use crate::untrusted::escape;
@@ -18,30 +16,27 @@ use std::time::Duration;
 use wire_weaver::shrink_wrap::tail_bytes::TailBytesOwned;
 use wire_weaver_client::expr::{self, Call};
 use wire_weaver_client::ww_arming::End;
-use wire_weaver_client::ww_client_server::hold::{
-    HoldDescriptionOwned, HoldEvent, HoldProgress, HoldRecordOwned, WithoutHost,
-};
-use wire_weaver_client::ww_client_server::{ErrorKindOwned, PathKind};
+use wire_weaver_client::ww_client_server::PathKind;
 use wire_weaver_client::ww_self::{
     ApiBundleOwned, ApiItemKindOwned, Effects, LifecycleDeclOwned, SafeEvent, ValueOwned,
 };
-use wire_weaver_client::{Commander, DynClient, DynResource, DynResourceKind, Error};
+use wire_weaver_client::{Armed, Commander, DynClient, DynResource, DynResourceKind, Error};
 use ww_plugin::{Setting, device::is_device_key};
 
 mod armed;
 
-/// The name `ww lifecycle` takes a hold by, and arms a level by.
-const TEST_HOLDER: &str = "ww test";
+/// The name `ww lifecycle test` arms a level by.
+const TEST_PROGRAM: &str = "ww test";
 
-/// How often a level's action is asked about while it runs.
-const ACTION_POLL: Duration = Duration::from_millis(100);
+/// How much longer than its time the device gets to end an arming.
+const LATE_MAX: Duration = Duration::from_millis(100);
 
 /// The events a level can write values at, with the name the output gives them.
-const EVENTS: [(HoldEvent, SafeEvent, &str); 4] = [
-    (HoldEvent::Closed, SafeEvent::Closed, "closed"),
-    (HoldEvent::Lost, SafeEvent::Lost, "lost"),
-    (HoldEvent::GoingDown, SafeEvent::GoingDown, "going down"),
-    (HoldEvent::Start, SafeEvent::Start, "start"),
+const EVENTS: [(SafeEvent, &str); 4] = [
+    (SafeEvent::Closed, "closed"),
+    (SafeEvent::Lost, "lost"),
+    (SafeEvent::GoingDown, "going down"),
+    (SafeEvent::Start, "start"),
 ];
 
 #[derive(Subcommand)]
@@ -49,8 +44,8 @@ pub(crate) enum LifecycleCommand {
     /// Show what each level does at each event, who has it and how that last ended
     ///
     /// Without LEVEL every level of the API that declares something, is covered by another level or drives something
-    /// without a declaration. With LEVEL that one and what is under it. For a level that programs arm (`ww arm`) the
-    /// values come from the API; what the device doesn't show is listed as such.
+    /// without a declaration. With LEVEL that one and what is under it. The values come from the API; what the device
+    /// doesn't show is listed as such.
     ///
     /// Examples:
     ///
@@ -65,7 +60,7 @@ pub(crate) enum LifecycleCommand {
         #[arg(long)]
         json: bool,
     },
-    /// Try a level's protection: arm or hold it, drive its outputs, stop the signs of life, compare with the promise
+    /// Try a level's protection: arm it, drive its outputs, stop the pings, compare with the promise
     ///
     /// It drives outputs, so it asks at a terminal first and refuses without one unless --yes. Outputs that already
     /// have their safe value are moved away from it: a bool is inverted, anything else needs --set. The outputs are
@@ -80,11 +75,11 @@ pub(crate) enum LifecycleCommand {
     #[command(override_usage = "ww lifecycle test [OPTIONS] [DEVICE] LEVEL")]
     Test {
         /// [DEVICE] LEVEL: the device's serial number or a key `ww list` shows, left out when a flag, variable
-        /// or ww.toml selects it; then the path to a trait level that can be armed or held, e.g. "motor"
+        /// or ww.toml selects it; then the path to a trait level that can be armed, e.g. "motor"
         #[arg(value_name = "TARGET", required = true, num_args = 1..=2)]
         #[arg(add = ArgValueCandidates::new(crate::complete::device_keys))]
         target: Vec<String>,
-        /// Write this value before the signs of life stop, as PROPERTY=VALUE from the level
+        /// Write this value before the pings stop, as PROPERTY=VALUE from the level
         #[arg(long, value_name = "PROPERTY=VALUE")]
         set: Vec<String>,
         /// Don't ask before driving the outputs
@@ -101,27 +96,27 @@ pub(crate) enum LifecycleCommand {
 pub struct LevelView {
     /// Path of the level, empty for the API root.
     pub path: String,
-    /// The terms of its hold, `None` when it can't be held.
+    /// The terms it is armed on, `None` when it can't be armed.
     pub terms: Option<TermsView>,
-    /// Name of the program that holds it.
+    /// Name of the program that has it armed.
     pub holder: Option<String>,
     /// What is written at each event: closed, lost, going down, start.
     pub events: Vec<EventView>,
     /// What the steps do and their limit, as the API says it.
     pub steps: Option<String>,
-    /// How the last hold ended.
+    /// How its last arming ended.
     pub last: Option<LastView>,
-    /// The level above whose hold or arming covers this one, which has no declaration of its own.
+    /// The level above whose arming covers this one, which has no declaration of its own.
     pub covered_by: Option<String>,
-    /// Whether programs arm the level in [LevelView::covered_by] through the trait `Arming`.
+    /// Whether programs can arm the level in [LevelView::covered_by] on this device.
     pub covered_by_arming: bool,
     /// Anything else to know: why nothing is shown.
     pub note: Option<String>,
-    /// For a level that programs arm through the trait `Arming`; `holder` and `last` are then of its armings.
+    /// What is known only of a level that programs can arm on this device.
     pub arming: Option<ArmingView>,
 }
 
-/// What is known only of a level that programs arm.
+/// What is known only of a level that programs can arm.
 #[derive(Debug, Default, Serialize)]
 pub struct ArmingView {
     /// How long ago the program in [LevelView::holder] armed it.
@@ -134,19 +129,17 @@ pub struct ArmingView {
     pub not_shown: Vec<&'static str>,
 }
 
-/// The terms of a hold.
+/// The terms a level is armed on.
 #[derive(Debug, Serialize)]
 pub struct TermsView {
-    /// Whether the level refuses to work without a hold.
+    /// Whether the level refuses to work without a program.
     pub required: bool,
-    /// The author's hold time.
+    /// The author's time.
     pub time_ms: u32,
     /// The longest one a program can ask for.
     pub time_max_ms: u32,
     /// Whether a person may choose to keep the outputs without a host.
     pub keep_going_allowed: bool,
-    /// Whether that was chosen. `false` for an armed level, whose device doesn't show it: see [ArmingView].
-    pub keeps_going: bool,
 }
 
 /// The values written at one event.
@@ -156,8 +149,6 @@ pub struct EventView {
     pub event: &'static str,
     /// `name = value`, nothing is written when empty.
     pub writes: Vec<String>,
-    /// The device didn't describe the values: these are the ones the API declares.
-    pub from_api: bool,
 }
 
 /// The last action of a level.
@@ -165,45 +156,22 @@ pub struct EventView {
 pub struct LastView {
     /// What happened.
     pub event: &'static str,
-    /// Who held it.
+    /// The program that had it.
     pub who: String,
     /// How long ago.
     pub ago_ms: u32,
     /// How far the device came.
     pub progress: &'static str,
-    /// The writes that failed.
-    pub failed: Vec<String>,
-    /// Failed writes the device did not keep.
-    pub failed_more: u32,
+    /// How many writes failed. The device doesn't name them.
+    pub failed: u32,
 }
 
-fn event_word(event: HoldEvent) -> &'static str {
-    match event {
-        HoldEvent::Closed => "closed",
-        HoldEvent::Lost => "lost",
-        HoldEvent::Left => "left on",
-        HoldEvent::GoingDown => "going down",
-        HoldEvent::Start => "start",
-        _ => "an event this ww does not know",
-    }
-}
-
-fn progress_word(progress: HoldProgress) -> &'static str {
-    match progress {
-        HoldProgress::Acting => "still acting",
-        HoldProgress::Done => "done",
-        HoldProgress::StepFailed => "a step failed",
-        HoldProgress::StepLate => "the steps took too long",
-        _ => "unknown",
-    }
-}
-
-/// A level whose hold or arming covers what is under it.
+/// A level whose arming covers what is under it.
 #[derive(Clone)]
 struct Cover {
     /// Its path, as people read it
     path: String,
-    /// Programs arm it through the trait `Arming`
+    /// Programs can arm it on this device
     is_armed: bool,
 }
 
@@ -223,13 +191,9 @@ impl Node {
     fn declares(&self) -> bool {
         self.decl.is_some() || self.has_safe
     }
-
-    fn label(&self) -> &str {
-        display_path(self.resource.path())
-    }
 }
 
-pub(crate) fn level_decl(resource: &DynResource) -> Option<LifecycleDeclOwned> {
+fn level_decl(resource: &DynResource) -> Option<LifecycleDeclOwned> {
     let bundle = resource.bundle();
     match resource.item() {
         Some(item) => item.lifecycle(bundle).cloned(),
@@ -261,7 +225,7 @@ fn covered_above(root: DynResource, path: &str) -> Option<Cover> {
             Some((name, index)) => (name, index.strip_suffix(']')?.parse().ok()),
             None => (segment, None),
         };
-        // a hold of the outer API doesn't reach into a mounted one
+        // an arming of the outer API doesn't reach into a mounted one
         resource = resource.child(name).ok()?;
         if let Some(index) = index {
             resource = resource.index(index).ok()?;
@@ -332,18 +296,6 @@ async fn levels_under(
     Ok(found)
 }
 
-/// What the device says about the level, `None` when it refuses holds there.
-async fn describe(resource: &DynResource, cmd: &Commander) -> Result<Option<HoldDescriptionOwned>> {
-    let hold = resource.prepare_hold(cmd, TEST_HOLDER)?;
-    match hold.describe().send().await {
-        Ok(about) => Ok(Some(about)),
-        Err(Error::RemoteError(e)) if matches!(e.kind, ErrorKindOwned::OperationNotSupported) => {
-            Ok(None)
-        }
-        Err(e) => Err(e).with_context(|| format!("asking about '{}'", resource.path())),
-    }
-}
-
 /// A property under a level, and its value as text.
 fn value_text(resource: &DynResource, bytes: &[u8]) -> String {
     let bundle: &ApiBundleOwned = resource.bundle();
@@ -360,61 +312,6 @@ fn name_from(level: &DynResource, property: &DynResource) -> String {
     let full = property.path();
     let cut = full.strip_prefix(level.path()).unwrap_or(full);
     cut.trim_start_matches('.').to_owned()
-}
-
-/// The values the device (or, when it names none, the API) writes at each event.
-fn events(level: &DynResource, about: Option<&HoldDescriptionOwned>) -> Result<Vec<EventView>> {
-    let described = about
-        .map(|about| about.values.as_slice())
-        .unwrap_or_default();
-    let mut views = vec![];
-    for (event, safe_event, name) in EVENTS {
-        let mut writes = vec![];
-        if described.is_empty() {
-            for item in level.children() {
-                if let Some(value) = item.safe().and_then(|safe| safe.at(safe_event)) {
-                    writes.push(format!("{} = {value}", item.ident));
-                }
-            }
-        } else {
-            for write in described.iter().filter(|w| w.event == event) {
-                let ids: Vec<u32> = write.path.iter().map(|i| i.get().0).collect();
-                let property = level.descend(&ids)?;
-                let value = value_text(&property, &write.value);
-                writes.push(format!("{} = {value}", name_from(level, &property)));
-            }
-        }
-        views.push(EventView {
-            event: name,
-            writes,
-            from_api: described.is_empty(),
-        });
-    }
-    Ok(views)
-}
-
-fn last_view(level: &DynResource, record: &HoldRecordOwned) -> LastView {
-    let failed = record.failed.iter().map(|write| {
-        let ids: Vec<u32> = write.path.iter().map(|i| i.get().0).collect();
-        let name = match level.descend(&ids) {
-            Ok(property) => name_from(level, &property),
-            Err(_) => format!("{ids:?}"),
-        };
-        let whose = if write.declared {
-            "declared"
-        } else {
-            "the holder's"
-        };
-        format!("{name} ({whose}): {:?}", write.error.kind)
-    });
-    LastView {
-        event: event_word(record.event),
-        who: record.who.clone(),
-        ago_ms: record.ago.get().0,
-        progress: progress_word(record.progress),
-        failed: failed.collect(),
-        failed_more: record.more.get().0,
-    }
 }
 
 async fn view(node: &Node, cmd: &Commander) -> Result<Option<LevelView>> {
@@ -452,34 +349,15 @@ async fn view(node: &Node, cmd: &Commander) -> Result<Option<LevelView>> {
         armed::fill(&mut view, node, &arming, cmd).await?;
         return Ok(Some(view));
     }
-    let about = describe(&node.resource, cmd).await?;
-    view.events = events(&node.resource, about.as_ref())?;
-    let Some(about) = about else {
-        let hold = node.decl.as_ref().and_then(|d| d.hold);
-        view.note = Some(match hold {
-            Some(hold) if hold.required => {
-                "the device knows no holds here: it refuses what needs one".into()
-            }
-            Some(_) => "the device knows no holds here: it does nothing by itself".into(),
-            None => "can't be held".into(),
-        });
-        return Ok(Some(view));
-    };
-    view.terms = about.terms.as_ref().map(|terms| TermsView {
-        required: terms.required,
-        time_ms: terms.time.get().0,
-        time_max_ms: terms.time_max.get().0,
-        keep_going_allowed: terms.keep_going,
-        keeps_going: matches!(terms.without_host, WithoutHost::KeepGoing),
+    view.events = armed::events(&node.resource)?;
+    let hold = node.decl.as_ref().and_then(|d| d.hold);
+    view.note = Some(match hold {
+        Some(hold) if hold.required => {
+            "can't be armed on this device: it refuses what needs a program".into()
+        }
+        Some(_) => "can't be armed on this device: it does nothing by itself".into(),
+        None => "can't be armed".into(),
     });
-    if view.terms.is_none() {
-        view.note = Some("can't be held".into());
-    }
-    view.holder = about.holder.clone();
-    view.last = about
-        .last
-        .as_ref()
-        .map(|record| last_view(&node.resource, record));
     Ok(Some(view))
 }
 
@@ -527,16 +405,11 @@ pub fn text(views: &[LevelView]) -> Vec<String> {
 fn level_lines(view: &LevelView) -> Vec<String> {
     let mut lines = vec![];
     let path = escape(display_path(&view.path)).to_string();
-    let way = if view.arming.is_some() {
-        "arming"
-    } else {
-        "hold"
-    };
     let terms = match &view.terms {
         Some(t) => {
             let rule = if t.required { "required" } else { "optional" };
             format!(
-                ": {way} {rule}, {} ms, at most {} ms",
+                ": arming {rule}, {} ms, at most {} ms",
                 t.time_ms, t.time_max_ms
             )
         }
@@ -547,27 +420,18 @@ fn level_lines(view: &LevelView) -> Vec<String> {
         lines.push(format!("  {}", escape(note)));
     }
     if let Some(by) = &view.covered_by {
-        let way = if view.covered_by_arming {
-            "arming of"
+        let by = escape(by);
+        lines.push(if view.covered_by_arming {
+            format!("  covered by the arming of {by}, no safe values of its own")
         } else {
-            "hold on"
-        };
-        lines.push(format!(
-            "  covered by the {way} {}, no safe values of its own",
-            escape(by)
-        ));
-    }
-    match (&view.arming, &view.terms) {
-        (Some(arming), _) => lines.extend(arming_lines(view, arming)),
-        (None, Some(terms)) => lines.extend(hold_lines(view, terms)),
-        (None, None) => {}
-    }
-    let from_api = view.events.iter().find(|e| e.from_api);
-    if from_api.is_some() && view.events.iter().any(|e| !e.writes.is_empty()) {
-        lines.push(match view.arming {
-            Some(_) => "  values as the API declares them:".into(),
-            None => "  values as the API declares them, the device describes none:".into(),
+            format!("  under {by}, which can't be armed on this device, no safe values of its own")
         });
+    }
+    if let Some(arming) = &view.arming {
+        lines.extend(arming_lines(view, arming));
+    }
+    if view.events.iter().any(|e| !e.writes.is_empty()) {
+        lines.push("  values as the API declares them:".into());
     }
     for event in &view.events {
         let writes = if event.writes.is_empty() {
@@ -584,21 +448,6 @@ fn level_lines(view: &LevelView) -> Vec<String> {
     if let Some(last) = &view.last {
         lines.extend(last_lines(last, view.arming.as_ref()));
     }
-    lines
-}
-
-/// Whether the level goes on without a host, and who holds it.
-fn hold_lines(view: &LevelView, terms: &TermsView) -> Vec<String> {
-    let mut lines = vec![];
-    if terms.keeps_going {
-        lines.push("  without a host: keeps going (a person chose so)".into());
-    } else if terms.keep_going_allowed {
-        lines.push("  without a host: stops (keeping going is allowed)".into());
-    }
-    lines.push(match &view.holder {
-        Some(who) => format!("  held by {}", escape(who)),
-        None => "  not held".into(),
-    });
     lines
 }
 
@@ -621,38 +470,28 @@ fn arming_lines(view: &LevelView, arming: &ArmingView) -> Vec<String> {
     lines
 }
 
-/// How the last hold or arming ended.
+/// How the last arming ended.
 fn last_lines(last: &LastView, arming: Option<&ArmingView>) -> Vec<String> {
     let who = if last.who.is_empty() {
         "nobody".into()
     } else {
         escape(&last.who).to_string()
     };
-    let by = if arming.is_some() { "armed" } else { "held" };
     let kept = match arming {
         Some(arming) if arming.last_kept => ", the outputs stayed as they were",
         _ => "",
     };
     let mut lines = vec![format!(
-        "  last: {} {} ms ago, {by} by {who}, {}{kept}",
+        "  last: {} {} ms ago, armed by {who}, {}{kept}",
         last.event, last.ago_ms, last.progress
     )];
-    for failed in &last.failed {
-        lines.push(format!("    could not write {}", escape(failed)));
-    }
-    if last.failed_more > 0 {
-        lines.push(format!("    {}", unnamed_failures(last)));
+    if last.failed > 0 {
+        lines.push(format!(
+            "    {} failed writes, which the device does not name",
+            last.failed
+        ));
     }
     lines
-}
-
-/// The failed writes the device only counts: for want of room, or because its firmware has no report of them.
-fn unnamed_failures(last: &LastView) -> String {
-    let other = if last.failed.is_empty() { "" } else { "other " };
-    format!(
-        "{} {other}failed writes, which the device does not name",
-        last.failed_more
-    )
 }
 
 /// One value the device promises for `lost`, and how it went.
@@ -675,7 +514,7 @@ pub struct CheckView {
 /// What `ww lifecycle test` found.
 #[derive(Debug, Serialize)]
 pub struct TestReport {
-    /// Path of the level that was armed or held.
+    /// Path of the level that was armed.
     pub level: String,
     /// Each value promised for `lost`.
     pub checks: Vec<CheckView>,
@@ -746,40 +585,6 @@ struct Promise {
     value: Promised,
 }
 
-/// The values promised for `lost` under `nodes`, and the declared ones the device doesn't describe.
-async fn held_promises(nodes: &[Node], cmd: &Commander) -> Result<(Vec<Promise>, Vec<String>)> {
-    let mut promised = vec![];
-    let mut problems = vec![];
-    for node in nodes.iter().filter(|n| n.declares()) {
-        let about = describe(&node.resource, cmd).await?;
-        let mut described = vec![];
-        for write in about.iter().flat_map(|a| &a.values) {
-            if write.event != HoldEvent::Lost {
-                continue;
-            }
-            let ids: Vec<u32> = write.path.iter().map(|i| i.get().0).collect();
-            let property = node.resource.descend(&ids)?;
-            described.push(property.path().to_owned());
-            promised.push(Promise {
-                property,
-                value: Promised::Known(write.value.clone()),
-            });
-        }
-        for item in node.resource.children() {
-            if item.safe().is_some_and(|s| s.at(SafeEvent::Lost).is_some()) {
-                let property = node.resource.child(&item.ident)?;
-                if !property.is_omitted() && !described.iter().any(|p| p == property.path()) {
-                    problems.push(format!(
-                        "{}: the API declares a value for lost, the device describes none",
-                        property.path()
-                    ));
-                }
-            }
-        }
-    }
-    Ok((promised, problems))
-}
-
 async fn read_bytes(property: &DynResource, cmd: &Commander) -> Result<Vec<u8>, Error> {
     let path = PathKind::absolute(property.index_chain());
     Ok(cmd.prepare_read::<TailBytesOwned>(path).read().await?.0)
@@ -805,46 +610,26 @@ async fn resolve_set(
     Ok((property, value))
 }
 
-/// The values a level promises for `lost`, and what is wrong with them already.
+/// The values a level promises for `lost`.
 ///
 /// # Errors
 ///
-/// When the level can't be armed or held, or nothing can be compared.
-async fn promised(
-    level: &DynResource,
-    nodes: &[Node],
-    cmd: &Commander,
-) -> Result<(Vec<Promise>, Vec<String>)> {
+/// When the level can't be armed, or nothing is promised.
+fn promised(level: &DynResource, nodes: &[Node]) -> Result<Vec<Promise>> {
     let name = display_path(level.path());
-    let (promised, problems) = if level.arming().is_some() {
-        (armed::promises(nodes)?, vec![])
-    } else {
-        let about = describe(level, cmd).await?;
-        if about.and_then(|about| about.terms).is_none() {
-            bail!("'{name}' can't be armed or held: there is no protection to test");
-        }
-        held_promises(nodes, cmd).await?
-    };
-    if promised.is_empty() && problems.is_empty() {
+    if !level.can_arm() {
+        bail!("'{name}' can't be armed: there is no protection to test");
+    }
+    let promised = armed::promises(nodes)?;
+    if promised.is_empty() {
         bail!("'{name}': nothing to test, no value is declared for lost");
     }
-    if promised.is_empty() {
-        bail!(
-            "'{name}': the device does not describe the values it writes, so nothing can be compared and nothing was \
-             changed. Its firmware may leave the report out to save flash (`REPORT` of `Holds` is 0). {}",
-            problems.join("; ")
-        );
-    }
-    Ok((promised, problems))
+    Ok(promised)
 }
 
-/// Arms the level or takes its hold, as its API says, with the claim that belongs to it: this program writes there.
-async fn guard(level: &DynResource, cmd: &Commander) -> Result<Guard> {
-    if level.arming().is_none() {
-        let hold = level.prepare_hold(cmd, TEST_HOLDER)?.take().await?;
-        return Ok(Guard::Held(hold));
-    }
-    let armed = level.prepare_arm(cmd, TEST_HOLDER)?.send().await?;
+/// Arms the level with the claim that belongs to it: this program writes there.
+async fn arm(level: &DynResource, cmd: &Commander) -> Result<Armed> {
+    let armed = level.prepare_arm(cmd, TEST_PROGRAM)?.send().await?;
     if armed.keeps_going() {
         let name = display_path(level.path());
         // nothing was written yet, so the outputs stay as they are
@@ -855,11 +640,11 @@ async fn guard(level: &DynResource, cmd: &Commander) -> Result<Guard> {
              nothing was changed"
         );
     }
-    Ok(Guard::Armed(armed))
+    Ok(armed)
 }
 
 /// Moves the outputs that have their safe value away from it, a bool by itself. Gives those that still have it.
-async fn move_away(promised: &[Promise], guard: &Guard, cmd: &Commander) -> Result<Vec<String>> {
+async fn move_away(promised: &[Promise], armed: &Armed, cmd: &Commander) -> Result<Vec<String>> {
     let mut not_moved = vec![];
     for promise in promised {
         let property = &promise.property;
@@ -887,7 +672,7 @@ async fn move_away(promised: &[Promise], guard: &Guard, cmd: &Commander) -> Resu
                             property.path()
                         )
                     })?;
-                guard.sign().await?;
+                armed.alive().await?;
                 if read_bytes(property, cmd).await? == *safe {
                     not_moved.push(property.path().to_owned());
                 }
@@ -896,56 +681,6 @@ async fn move_away(promised: &[Promise], guard: &Guard, cmd: &Commander) -> Resu
         }
     }
     Ok(not_moved)
-}
-
-/// Waits until the device ended the hold of `level` and wrote its values, for `limit` of its steps at most. Gives what
-/// went wrong.
-async fn held_problems(
-    level: &DynResource,
-    nodes: &[Node],
-    cmd: &Commander,
-    time: Duration,
-    limit: Duration,
-) -> Result<Vec<String>> {
-    let mut problems = vec![];
-    let polls_max = (limit + Duration::from_secs(1)).as_millis() / ACTION_POLL.as_millis();
-    let mut after = describe(level, cmd).await?;
-    for _ in 0..polls_max {
-        let acting = after
-            .as_ref()
-            .and_then(|a| a.last.as_ref())
-            .is_some_and(|r| matches!(r.progress, HoldProgress::Acting));
-        if !acting {
-            break;
-        }
-        tokio::time::sleep(ACTION_POLL).await;
-        after = describe(level, cmd).await?;
-    }
-    let ended = after.as_ref().is_some_and(|a| {
-        a.holder.is_none() && a.last.as_ref().is_some_and(|r| r.event == HoldEvent::Lost)
-    });
-    if !ended {
-        problems.push(format!(
-            "the device did not end the hold after {} ms without a sign of life",
-            time.as_millis()
-        ));
-    }
-    for node in nodes.iter().filter(|n| n.declares()) {
-        let Some(record) = describe(&node.resource, cmd).await?.and_then(|a| a.last) else {
-            continue;
-        };
-        let last = last_view(&node.resource, &record);
-        if !matches!(record.progress, HoldProgress::Done) {
-            problems.push(format!("{}: {}", node.label(), last.progress));
-        }
-        for failed in &last.failed {
-            problems.push(format!("{}: could not write {failed}", node.label()));
-        }
-        if last.failed_more > 0 {
-            problems.push(format!("{}: {}", node.label(), unnamed_failures(&last)));
-        }
-    }
-    Ok(problems)
 }
 
 /// Reads a property back and compares it with its promise. `is_moved` is false when it had its safe value before the
@@ -969,12 +704,7 @@ async fn check(
             Some("the promise is broken".to_owned())
         }
         (Ok(_), Promised::Known(_)) if !is_moved => Some(format!(
-            "not proven: it had this value before the {} ended, give --set {}=VALUE",
-            if level.arming().is_some() {
-                "arming"
-            } else {
-                "hold"
-            },
+            "not proven: it had this value before the arming ended, give --set {}=VALUE",
             name_from(level, property)
         )),
         (Ok(_), Promised::Known(_)) => None,
@@ -992,13 +722,13 @@ async fn check(
     }
 }
 
-/// Arms the level at `path` or takes its hold, moves its outputs away from their safe values (`set`, a bool by itself),
-/// stops the signs of life and compares what the device did with what it promised. `confirm` is asked with what will
+/// Arms the level at `path`, moves its outputs away from their safe values (`set`, a bool by itself), stops the pings
+/// and compares what the device did with what it promised. `confirm` is asked with what will
 /// be driven before anything changes, `progress` hears about the waiting.
 ///
 /// # Errors
 ///
-/// When the level can't be armed or held, nothing is promised for `lost`, `confirm` says no or a request fails.
+/// When the level can't be armed, nothing is promised for `lost`, `confirm` says no or a request fails.
 pub async fn test_level(
     device: &DynClient,
     path: &str,
@@ -1009,7 +739,7 @@ pub async fn test_level(
     let (level, cmd) = walk(device, path).await?;
     let name = display_path(level.path()).to_owned();
     let nodes = levels_under(level.clone(), &cmd, None).await?;
-    let (promised, mut problems) = promised(&level, &nodes, &cmd).await?;
+    let promised = promised(&level, &nodes)?;
     let mut sets = vec![];
     for one in set {
         sets.push(resolve_set(&level, &cmd, one).await?);
@@ -1027,38 +757,32 @@ pub async fn test_level(
         bail!("not confirmed: nothing was changed");
     }
 
-    let guard = guard(&level, &cmd).await?;
-    let time = Duration::from_millis(guard.time().get().into());
+    let armed = arm(&level, &cmd).await?;
+    let time = Duration::from_millis(armed.time().get().into());
     for (property, value) in &sets {
         property
             .write(&cmd, value)
             .await
             .with_context(|| format!("writing {}", property.path()))?;
-        guard.sign().await?;
+        armed.alive().await?;
     }
-    let not_moved = move_away(&promised, &guard, &cmd).await?;
+    let not_moved = move_away(&promised, &armed, &cmd).await?;
 
-    // the last sign of life: the device counts from here
-    guard.sign().await?;
+    // the last ping: the device counts from here
+    armed.alive().await?;
     progress(&format!(
-        "no more signs of life: waiting {} ms for the device to act",
+        "no more pings: waiting {} ms for the device to act",
         time.as_millis()
     ));
-    tokio::time::sleep(time + time / 2 + ACTION_POLL).await;
+    tokio::time::sleep(time + time / 2 + LATE_MAX).await;
     let limit = nodes
         .iter()
         .filter_map(|n| n.decl.as_ref()?.steps.as_ref())
         .map(|s| Duration::from_millis(s.limit.get().0.into()))
         .sum::<Duration>();
-    let went_wrong = match &guard {
-        Guard::Held(_) => held_problems(&level, &nodes, &cmd, time, limit).await?,
-        Guard::Armed(_) => {
-            // the answer to one ping is all the device says, so the steps have to be over by then
-            tokio::time::sleep(limit).await;
-            armed::problems(&guard, &name).await?
-        }
-    };
-    problems.extend(went_wrong);
+    // the answer to one ping is all the device says, so the steps have to be over by then
+    tokio::time::sleep(limit).await;
+    let problems = armed::problems(&armed, &name).await?;
 
     let mut checks = vec![];
     for promise in &promised {
@@ -1105,7 +829,7 @@ pub(crate) fn terminal() -> Option<(std::io::BufReader<std::fs::File>, std::fs::
     Some((std::io::BufReader::new(input), output))
 }
 
-/// Settings that say which device is meant: a `ww` without DEVICE needs one of them, as it drives or holds it.
+/// Settings that say which device is meant: a `ww` without DEVICE needs one of them, as it drives it.
 const SELECTING: [&str; 10] = [
     "serial",
     "label",
@@ -1191,7 +915,7 @@ pub(crate) async fn connect(run: &Run<'_>, device: Option<&str>) -> Result<DynCl
 /// `ww lifecycle`.
 fn command() -> clap::Command {
     let command = clap::Command::new("lifecycle")
-        .about("What a device does with a level when its host is gone (SRV-118, SRV-122)")
+        .about("What a device does with a level when its host is gone (SRV-122)")
         .subcommand_required(true)
         .arg_required_else_help(true);
     LifecycleCommand::augment_subcommands(command)
@@ -1277,7 +1001,7 @@ mod tests {
     }
 
     #[test]
-    fn shows_terms_holder_and_failures() {
+    fn shows_terms_program_and_failures() {
         let view = LevelView {
             path: "motor".into(),
             terms: Some(TermsView {
@@ -1285,13 +1009,11 @@ mod tests {
                 time_ms: 500,
                 time_max_ms: 1000,
                 keep_going_allowed: false,
-                keeps_going: false,
             }),
             holder: Some("bench\u{1b}[2J".into()),
             events: vec![EventView {
                 event: "lost",
                 writes: vec!["enabled = false".into()],
-                from_api: false,
             }],
             steps: None,
             last: Some(LastView {
@@ -1299,22 +1021,20 @@ mod tests {
                 who: "bench".into(),
                 ago_ms: 1200,
                 progress: "done",
-                failed: vec!["speed (declared): OperationNotSupported".into()],
-                failed_more: 2,
+                failed: 2,
             }),
             covered_by: None,
             covered_by_arming: false,
             note: None,
-            arming: None,
+            arming: Some(ArmingView::default()),
         };
         let shown = text(&[view]).join("\n");
         for expected in [
-            "hold required, 500 ms, at most 1000 ms",
-            "held by bench",
+            "arming required, 500 ms, at most 1000 ms",
+            "armed by bench",
             "on lost: enabled = false",
-            "last: lost 1200 ms ago, held by bench, done",
-            "could not write speed (declared)",
-            "2 other failed writes",
+            "last: lost 1200 ms ago, armed by bench, done",
+            "2 failed writes, which the device does not name",
         ] {
             assert!(shown.contains(expected), "{expected}: {shown}");
         }

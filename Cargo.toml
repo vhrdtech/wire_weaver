@@ -257,7 +257,7 @@ ww_chorus = { version = "0.1.0", path = "./ww_chorus", default-features = false 
 ww_chorus_api = { version = "0.1.0", path = "./ww_chorus_api", default-features = false }
 ww_chorus_decode = { version = "0.1.0", path = "./ww_chorus_decode" }
 ww_client_core = { version = "0.30.1", path = "./ww_client_core", default-features = false }
-ww_client_server = { version = "0.2.0", path = "./ww_client_server", default-features = false }
+ww_client_server = { version = "0.3.0", path = "./ww_client_server", default-features = false }
 ww_clock_fit = { version = "0.1.0", path = "./ww_clock_fit" }
 ww_hub_api = { version = "0.1.0", path = "./ww_hub_api", default-features = false }
 ww_json = { version = "0.1.0", path = "./ww_json" }
@@ -325,7 +325,6 @@ generics_api = { version = "0.1.0", path = "./tests/generics_api" }
 global_boot_api = { version = "0.1.0", path = "./tests/global_boot_api", default-features = false }
 global_fixture_api = { version = "0.1.0", path = "./tests/global_fixture_api", default-features = false }
 global_paths_api = { version = "0.1.0", path = "./tests/global_paths_api", default-features = false }
-hold_pytest_device_api = { version = "0.1.0", path = "./tests/hold_pytest_device_api" }
 host_server = { version = "0.1.0", path = "./tests/host_server" }
 host_server_api = { version = "0.1.0", path = "./tests/host_server_api" }
 hub_api = { version = "0.1.0", path = "./tests/hub_api" }

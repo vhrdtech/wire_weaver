@@ -10,7 +10,6 @@ use wire_weaver::ww_version::FullVersion;
 use wire_weaver::{BlockingEventQueue, CallContext, WireWeaverApiBackend};
 use ww_client_server::mount::{MountAnswer, MountRequest};
 use ww_client_server::{ResourceIndex, StreamSideband};
-use ww_device::lifecycle::Holds;
 use ww_si::Millis;
 use ww_stream::sink::SinkCredit;
 
@@ -38,7 +37,7 @@ impl Lifecycle for Ramp {
 // --8<-- [end:steps]
 
 pub struct Machine {
-    holds: &'static Holds<{ api_impl::PLACES }>,
+    gate: &'static Gate,
     pub ramp: Ramp,
     staged: api_impl::StagedState,
     /// Of the presence of the laser's head, which is observable as every slot's.
@@ -55,10 +54,16 @@ fn axis(index_chain: [ResourceIndex; 1]) -> u32 {
 }
 
 impl Machine {
-    /// A machine at rest, with a table of holds of its own.
+    /// A machine at rest, with a gate of its own.
     pub fn new() -> Self {
+        // a test's process is short
+        Self::with_gate(Box::leak(Box::new(Gate::new())))
+    }
+
+    /// A machine at rest whose levels `gate` closes.
+    pub fn with_gate(gate: &'static Gate) -> Self {
         Machine {
-            holds: Box::leak(Box::new(Holds::new())),
+            gate,
             ramp: Ramp::default(),
             staged: api_impl::StagedState::new(),
             observe: api_impl::ObserveState::new(Default::default()),
@@ -66,11 +71,6 @@ impl Machine {
             axes: AXES,
             log: RefCell::default(),
         }
-    }
-
-    /// The table of holds, for a `ww_device` server.
-    pub fn holds(&self) -> &'static Holds<{ api_impl::PLACES }> {
-        self.holds
     }
 
     /// What ran since the last call.
@@ -84,7 +84,7 @@ impl Machine {
 
     // --8<-- [start:accessor]
     pub fn lifecycle_gate(&self) -> &Gate {
-        self.holds.gate()
+        self.gate
     }
 
     fn motor_lifecycle(&mut self) -> &mut impl Lifecycle {
@@ -343,7 +343,7 @@ pub const SLOTS: usize = 3;
 
 /// A server of `lifecycle_api::Rack`.
 pub struct Rack {
-    pub holds: &'static Holds<{ rack_impl::PLACES }>,
+    gate: Gate,
     pub power: [Percent; SLOTS],
     pub door_open: bool,
     door_steps: Ramp,
@@ -353,7 +353,7 @@ impl Rack {
     /// Every slot at `power`.
     pub fn new(power: Percent) -> Self {
         Rack {
-            holds: Box::leak(Box::new(Holds::new())),
+            gate: Gate::new(),
             power: [power; SLOTS],
             door_open: false,
             door_steps: Ramp::default(),
@@ -361,7 +361,7 @@ impl Rack {
     }
 
     pub fn lifecycle_gate(&self) -> &Gate {
-        self.holds.gate()
+        &self.gate
     }
 
     fn valid_indices_root_bay_slot(&self) -> ValidIndices<'_> {

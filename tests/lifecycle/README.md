@@ -1,4 +1,4 @@
 # lifecycle
 
-Holds on trait levels (SRV-118), end to end: a server driven through `ww_device` and the real host event loop
-(`tests_common`), on a paused clock.
+The generated side of `#[lifecycle(..)]` and `#[safe(..)]` (API-85): places, safe values, the checks in front of the
+handlers, and a server without any of it (`holds = false`). Devices whose levels a program arms are in `tests/arming`.

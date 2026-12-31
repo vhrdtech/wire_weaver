@@ -229,20 +229,20 @@ pub const COMMIT_PATH: u32 = 75;
 /// A bus request (Chorus, CBUS-3) longer than the buffer of the node that got it, once it holds the item's path in
 /// the node's API. Answered with [OperationNotSupported](crate::ErrorKind::OperationNotSupported).
 pub const BUS_TOO_LONG: u32 = 76;
-/// A hold (SRV-118) on a level that declares none, or an operation the device doesn't know. Answered with
+/// An arm of a level no program can be in charge of (SRV-122). Answered with
 /// [OperationNotSupported](crate::ErrorKind::OperationNotSupported).
 pub const HOLD_LEVEL: u32 = 77;
-/// A hold on a level another program holds, or a write to a level on its way to its safe state. Answered with
-/// `InUse` and the holder's name.
+/// An arm of a level another program has, or a write to a level on its way to its safe state. Answered with `InUse` and
+/// the name of the program.
 pub const HOLD_IN_USE: u32 = 78;
-/// The end of a hold with `Leave` on a level that must not run without a host. Answered with `Refused`.
+/// The end of an arming that leaves the outputs on, at a level that must not run without a host. Answered with
+/// `Refused`.
 pub const HOLD_LEAVE: u32 = 79;
-/// A call or write that needs a hold on its level, while nobody has it. Answered with `WrongState`.
+/// A call or write to a level that must be armed for it and is not. Answered with `WrongState`.
 pub const HOLD_REQUIRED: u32 = 80;
-/// A holder's own value for which the device has no room. Told with [Overloaded](crate::ErrorKind::Overloaded).
+/// Reserved: a device up to 0.30 had no room for a holder's own value (SRV-118).
 pub const HOLD_VALUES_FULL: u32 = 81;
-/// A holder's own value that names no property at or under the level, or one of a level with a declaration of its
-/// own. Told with [BadPath](crate::ErrorKind::BadPath).
+/// Reserved: a holder's own value named no property of the level, on a device up to 0.30 (SRV-118).
 pub const HOLD_VALUES_PATH: u32 = 82;
 /// A call of `ww_arming::Arming` (SRV-122) that would run later than it arrives, or not through the armed levels of the
 /// device: at a shared time, in a multi request, from the bus. Answered with `Refused`.
@@ -353,10 +353,10 @@ impl Site {
             AT_KIND => "timed request: kind not taken",
             COMMIT_PATH => "commit: nothing staged can be there",
             BUS_TOO_LONG => "bus request: longer than the node's buffer",
-            HOLD_LEVEL => "hold: the level can't be held",
-            HOLD_IN_USE => "hold: another program has the level",
-            HOLD_LEAVE => "hold: the level must not run without a host",
-            HOLD_REQUIRED => "the level needs a hold",
+            HOLD_LEVEL => "arm: no program can arm the level",
+            HOLD_IN_USE => "arm: another program has the level",
+            HOLD_LEAVE => "arm: the level must not run without a host",
+            HOLD_REQUIRED => "the level is not armed",
             HOLD_VALUES_FULL => "hold: no room for the value",
             HOLD_VALUES_PATH => "hold: no property of the level",
             ARM_AT_ONCE => "arming: runs only as it arrives",

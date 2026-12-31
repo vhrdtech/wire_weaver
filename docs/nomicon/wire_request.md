@@ -15,7 +15,7 @@ A few of its types, such as `StreamCursor` and `SinkCredit`, are meant for user 
 
 ```toml title="sketch: Cargo.toml of a firmware"
 [dependencies]
-ww_client_server = { version = "0.2", default-features = false }
+ww_client_server = { version = "0.3", default-features = false }
 ```
 
 ## What a request holds

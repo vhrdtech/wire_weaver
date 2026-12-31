@@ -13,6 +13,8 @@
 
 ### Breaking
 
+- `lifecycle::Levels::check` and `CheckError` are gone: delete `check` from a `Levels` of your own (SRV-118).
+- `lifecycle::ArmTable::version` is an `Option`: write `Some(..)` in a table of your own (SRV-122).
 - `Resource::with_mount` is `with_mounts` with every slot passed; `Resource::mount` is the innermost one (SRV-130).
 - `authorize::walk` takes a lookup of the mounted APIs, `Walk::slots` replaces `mount_at` and `mounted` (SRV-130).
 - `PathOp::Introspect` and `PathAnswer::Api` are new variants: add arms to exhaustive matches (SRV-130).

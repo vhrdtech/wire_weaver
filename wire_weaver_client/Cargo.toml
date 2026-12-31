@@ -85,7 +85,7 @@ ww_client_core = { workspace = true, features = ["web"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 libc = { workspace = true, optional = true }
-rustix = { workspace = true, features = ["time"] } # the time a PC slept, for its holds
+rustix = { workspace = true, features = ["time"] } # the time a PC slept, for its armed levels
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { workspace = true, features = ["Win32_Foundation", "Win32_System_Diagnostics_ToolHelp"] }
@@ -96,7 +96,7 @@ either.workspace = true
 exact_units = { workspace = true, features = ["information"] }
 futures-lite.workspace = true
 futures-util = { workspace = true, features = ["sink", "std"], optional = true }
-getrandom.workspace = true # the token of a program's holds
+getrandom.workspace = true # the id of a program that arms levels
 hex = { workspace = true, features = ["std"] }
 im_promise.workspace = true
 # the CAN interfaces other crates register (TR-38)
@@ -117,7 +117,7 @@ ww_byte_stream = { workspace = true, optional = true }
 # the sans-IO parts of discovery on a CAN bus
 ww_can_schedule = { workspace = true, optional = true }
 ww_chorus = { workspace = true, features = ["std"], optional = true }
-ww_client_core = { workspace = true, features = ["lifecycle", "std"] }
+ww_client_core = { workspace = true, features = ["signs", "std"] }
 ww_client_server = { workspace = true, features = ["std"] }
 ww_clock_fit = { workspace = true, optional = true }
 # the checksum of a bulk transfer on a CAN bus

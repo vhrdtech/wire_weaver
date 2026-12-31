@@ -170,8 +170,6 @@ pub enum SendError {
     TooBig,
     /// Write failed, link is going down.
     Transport,
-    /// Dropped: the device brings a level to its safe state, and its messages took their time already (SRV-118).
-    NoTime,
 }
 
 /// Control messages waiting for [DeviceLink::poll_transmit]. A handful of flags instead of a queue,
@@ -318,7 +316,7 @@ struct Session<K> {
     unflushed_since: Option<Instant>,
     next_ping_at: Option<Instant>,
     /// A program is in charge of a level on this session, see [LinkTable::set_holds].
-    #[cfg(feature = "safe-levels")]
+    #[cfg(feature = "arming")]
     holds: bool,
 }
 
@@ -338,7 +336,7 @@ impl<K> Session<K> {
             last_rx_at: None,
             unflushed_since: None,
             next_ping_at: None,
-            #[cfg(feature = "safe-levels")]
+            #[cfg(feature = "arming")]
             holds: false,
         }
     }
@@ -347,12 +345,12 @@ impl<K> Session<K> {
         self.phase == Phase::Up
     }
 
-    /// Up, and a program is in charge of a level on it (SRV-118, SRV-122): no other host takes its slot.
+    /// Up, and a program is in charge of a level on it (SRV-122): no other host takes its slot.
     #[inline(always)]
     fn is_kept(&self) -> bool {
-        #[cfg(feature = "safe-levels")]
+        #[cfg(feature = "arming")]
         let holds = self.holds;
-        #[cfg(not(feature = "safe-levels"))]
+        #[cfg(not(feature = "arming"))]
         let holds = false;
         holds && self.is_up()
     }
@@ -709,7 +707,7 @@ pub struct SessionEvent {
 /// - a message from a new sender takes a free slot;
 /// - else a host's hello takes the idle session heard from longest ago that has nothing left to send, and when
 ///   every session is up, the up one heard from longest ago, which goes down with [DownReason::Evicted]. A session
-///   on which a program holds a level (SRV-118) stays, and the new host isn't served. Anything else from a new
+///   on which a program armed a level (SRV-122) stays, and the new host isn't served. Anything else from a new
 ///   sender is dropped.
 ///
 /// A table of no sessions (`N = 0`) is for a device that only serves Chorus: hosts can't connect to it, and the code
@@ -723,9 +721,6 @@ pub struct LinkTable<'a, K, const N: usize> {
     transport_up: bool,
     /// The last [ConnectionId] given, see [LinkTable::connection].
     next_connection: u32,
-    /// The device's holds (SRV-118) and the server's number there, see [LinkTable::write_end].
-    #[cfg(feature = "lifecycle")]
-    holds: Option<(&'static dyn crate::lifecycle::HoldTable, u32)>,
     /// See [LinkTable::set_send_limit].
     #[cfg(feature = "send-limit")]
     send_limit: Option<core::time::Duration>,
@@ -745,8 +740,6 @@ impl<'a, K: Copy + PartialEq, const N: usize> LinkTable<'a, K, N> {
             },
             transport_up: false,
             next_connection: 0,
-            #[cfg(feature = "lifecycle")]
-            holds: None,
             #[cfg(feature = "send-limit")]
             send_limit: None,
             sessions: [const { Session::new() }; N],
@@ -767,8 +760,6 @@ impl<'a, K: Copy + PartialEq, const N: usize> LinkTable<'a, K, N> {
                 max_message_len: _,
                 transport_up: _,
                 next_connection: _,
-                #[cfg(feature = "lifecycle")]
-                    holds: _,
                 #[cfg(feature = "send-limit")]
                     send_limit: _,
                 sessions: _,
@@ -783,8 +774,6 @@ impl<'a, K: Copy + PartialEq, const N: usize> LinkTable<'a, K, N> {
                 .write(max_message_len.min(u32::MAX as usize) as u32);
             addr_of_mut!((*at).transport_up).write(false);
             addr_of_mut!((*at).next_connection).write(0);
-            #[cfg(feature = "lifecycle")]
-            addr_of_mut!((*at).holds).write(None);
             #[cfg(feature = "send-limit")]
             addr_of_mut!((*at).send_limit).write(None);
             let sessions = addr_of_mut!((*at).sessions).cast::<Session<K>>();
@@ -798,8 +787,6 @@ impl<'a, K: Copy + PartialEq, const N: usize> LinkTable<'a, K, N> {
     /// A table of `N2` sessions with this one's config and message limit, its sessions left behind.
     pub(crate) fn with_sessions<const N2: usize>(self) -> LinkTable<'a, K, N2> {
         LinkTable {
-            #[cfg(feature = "lifecycle")]
-            holds: self.holds,
             #[cfg(feature = "send-limit")]
             send_limit: self.send_limit,
             ..LinkTable::new(self.config, self.max_message_len as usize)
@@ -958,21 +945,9 @@ impl<'a, K: Copy + PartialEq, const N: usize> LinkTable<'a, K, N> {
 
     /// Says whether a program is in charge of a level on the session in `slot`: a new host never takes the place of one that is
     /// up then.
-    #[cfg(feature = "safe-levels")]
+    #[cfg(feature = "arming")]
     pub(crate) fn set_holds(&mut self, slot: usize, holds: bool) {
         self.sessions[Self::idx(slot)].holds = holds;
-    }
-
-    /// From now on `holds` limit how long a write to the medium takes, `link` being the server's number there.
-    #[cfg(feature = "lifecycle")]
-    pub(crate) fn use_holds(&mut self, holds: &'static dyn crate::lifecycle::HoldTable, link: u32) {
-        self.holds = Some((holds, link));
-    }
-
-    /// The holds that limit how long a write to the medium takes, and the server's number there.
-    #[cfg(feature = "lifecycle")]
-    pub(crate) fn holds(&self) -> Option<(&'static dyn crate::lifecycle::HoldTable, u32)> {
-        self.holds
     }
 
     /// From now on a write to the medium is given up when it takes longer than `limit` (SRV-122).
@@ -985,18 +960,6 @@ impl<'a, K: Copy + PartialEq, const N: usize> LinkTable<'a, K, N> {
     #[cfg(feature = "send-limit")]
     pub(crate) fn send_limit(&self) -> Option<core::time::Duration> {
         self.send_limit
-    }
-
-    /// Refuses a message that would hold up the safe state (SRV-118).
-    #[inline(always)]
-    pub(crate) fn check_time(&self, _now: Instant) -> Result<(), SendError> {
-        #[cfg(feature = "lifecycle")]
-        if let Some((holds, link)) = self.holds
-            && holds.write_end(link, _now).is_late
-        {
-            return Err(SendError::NoTime);
-        }
-        Ok(())
     }
 
     /// The slot for a message from `key`, see the [type docs](Self).
@@ -1204,21 +1167,9 @@ impl<'a, K: SessionKey> DeviceLink<'a, K> {
     }
 
     /// See [LinkTable::set_holds].
-    #[cfg(feature = "safe-levels")]
+    #[cfg(feature = "arming")]
     pub(crate) fn set_holds(&mut self, holds: bool) {
         self.0.set_holds(0, holds);
-    }
-
-    /// See [LinkTable::use_holds].
-    #[cfg(feature = "lifecycle")]
-    pub(crate) fn use_holds(&mut self, holds: &'static dyn crate::lifecycle::HoldTable, link: u32) {
-        self.0.use_holds(holds, link);
-    }
-
-    /// See [LinkTable::holds].
-    #[cfg(feature = "lifecycle")]
-    pub(crate) fn holds(&self) -> Option<(&'static dyn crate::lifecycle::HoldTable, u32)> {
-        self.0.holds()
     }
 
     /// See [LinkTable::set_send_limit].
@@ -1231,12 +1182,6 @@ impl<'a, K: SessionKey> DeviceLink<'a, K> {
     #[cfg(feature = "send-limit")]
     pub(crate) fn send_limit(&self) -> Option<core::time::Duration> {
         self.0.send_limit()
-    }
-
-    /// See [LinkTable::check_time].
-    #[inline(always)]
-    pub(crate) fn check_time(&self, now: Instant) -> Result<(), SendError> {
-        self.0.check_time(now)
     }
 
     /// The table of one session underneath.

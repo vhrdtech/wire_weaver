@@ -4,8 +4,6 @@ Run a program with a trait level armed for it (SRV-122).
 0, lost otherwise. The device then writes the level's safe values. `ww` exits with the program's exit code. When `ww`
 itself dies, the device acts once the time is over, and at once behind the ww hub.
 
-A device that takes holds instead gets one, as with `ww hold`.
-
 Examples:
 
   ww arm 0B135A01 motor -- ./sweep.sh

@@ -2,6 +2,11 @@
 
 ### Breaking
 
+- The hold requests are gone, `ExtendedKind::Hold` with `HoldOp` and its types: arm levels through `ww_arming::Arming` (SRV-118, EVO-119).
+- `hold::write_hold`, `RequestKind::hold`, `from_hold` and `request::hold` are gone with them; `hold::WithoutHost` and `HoldRefusal` stay (SRV-118).
+- The feature `lifecycle` is gone: use `hold-terms`, which `ww_device`'s `arming` turns on (SRV-118).
+- `HOLD_SINCE` is gone: compare with `WireVersion::new(3, 2)` (SRV-118).
+- `WrongState` at a level that must be armed says "not armed", not "needs a hold": change tests of that text (SRV-122).
 - `mount::MountRequest` has a field `api`: set it to `None` where you build one (SRV-129).
 - `dispatch::Dispatch` is built with `Dispatch::new`: it also carries the API a request names (SRV-129).
 - `mount::MountAnswer` has a variant `Changed`: add it where you match every variant (SRV-129).

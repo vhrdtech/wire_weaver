@@ -8,8 +8,8 @@ use wire_weaver::lifecycle::Place;
 use wire_weaver::shrink_wrap::UNib32;
 use ww_arming::{ArmState, End, EndRecord, Ended, Granted, Steps};
 use ww_client_server::builder::PlainKind;
-use ww_client_server::err_seq;
 use ww_client_server::hold::WithoutHost;
+use ww_client_server::{Request, err_seq};
 use ww_device::arming::LATE_MESSAGES_MAX;
 use ww_si::Millis;
 
@@ -455,6 +455,24 @@ fn a_device_that_goes_down_ends_every_arming() {
     device
         .ask(HOST_A, |seq| call(seq, AXIS_0_JOG))
         .refused(err_seq::HOLD_IN_USE);
+}
+
+/// A host from before the trait asks for a hold. It is refused, and the program that has the level keeps it.
+#[test]
+fn the_hold_requests_of_an_older_host_are_not_supported() {
+    let mut device = Device::connected();
+    device.arm(HOST_A, MOTOR, A, "bench");
+    for request in old_hold_requests() {
+        let seq = device.queue(HOST_B, |seq| {
+            let mut request = request.clone();
+            Request::set_seq(&mut request, seq).unwrap().to_vec()
+        });
+        device.run();
+        let refused = format!("{:?}", device.answer(HOST_B, seq));
+        assert!(refused.contains("OperationNotSupported"), "{refused}");
+    }
+    device.ping(HOST_A, MOTOR, A).done().expect("still armed");
+    assert!(device.ran().is_empty());
 }
 
 #[test]

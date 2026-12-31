@@ -8,7 +8,7 @@ use std::time::Duration;
 use crate::Hub;
 use crate::claims::Target;
 use crate::device::{Device, ToDevice};
-use crate::holds::{Acts, Listed, NotEnded};
+use crate::levels::{Acts, NotEnded};
 use crate::locked::Locked;
 
 use wire_weaver::shrink_wrap::{DeserializeShrinkWrap, SerializeShrinkWrap, UNib32, UVlq32};
@@ -306,17 +306,11 @@ impl Hub {
 
     /// `Armed::list`: the ones on `key`.
     pub(crate) async fn armed_on(&self, key: &str) -> Vec<ArmedEntryOwned> {
-        let armed = self.levels_of(key, Listed::Armed).await;
+        let armed = self.levels_of(key).await;
         let state = self.state.locked();
         let armed = armed.into_iter().map(|armed| ArmedEntryOwned {
             id: ArmedId(armed.id),
-            // an armed level is always known by its path
-            path: armed
-                .path
-                .unwrap_or_default()
-                .into_iter()
-                .map(UNib32)
-                .collect(),
+            path: armed.path.into_iter().map(UNib32).collect(),
             who: armed.who,
             time: armed.time.map(millis),
             client: crate::client_entry(&state, armed.tunnel),

@@ -42,6 +42,9 @@ pub enum Rule {
     /// An enum variant is never removed: Rust code using it breaks. The wire keeps with a catch-all (a reader of the
     /// new version takes an old writer's value as it), the type check finds the break of an enum without one.
     VariantRemoved,
+    /// A type that only a removed variant used goes with it (EVO-120): Rust code naming it breaks, the wire keeps as
+    /// it does without the variant.
+    TypeOfRemovedVariant,
     /// How a recorder lays a stream out (`#[track]`, API-71) is the identity of its tracks: another layout, flags
     /// word or fewer dimensions is another track, which tapes of the two versions don't share.
     Track,
@@ -101,6 +104,10 @@ impl Rule {
                 "an enum variant is never removed: Rust code using it breaks, and a newer reader takes an older \
                  writer's value as the catch-all"
             }
+            Rule::TypeOfRemovedVariant => {
+                "a type is never removed: Rust code using it breaks, but only the removed variant brought it onto \
+                 the wire"
+            }
             Rule::Track => {
                 "a stream's #[track] layout and flags never change and its dims are only added: recorders of the two \
                  versions would write tracks a reader can't put together"
@@ -144,7 +151,9 @@ impl Rule {
             Rule::Meaning => "docs/evolution/units_by_meaning.md",
             Rule::Bound => "docs/evolution/rules.md#bounds",
             Rule::Signature => "docs/evolution/rules_api.md#arguments",
-            Rule::VariantRemoved => "docs/evolution/rules.md#unsized-types",
+            Rule::VariantRemoved | Rule::TypeOfRemovedVariant => {
+                "docs/evolution/rules.md#unsized-types"
+            }
             Rule::Track => "docs/evolution/rules_api.md#attributes-that-only-describe",
             Rule::SettingSlot => "docs/evolution/rules_settings.md#adding-and-removing-fields",
             Rule::SettingType => "docs/evolution/rules_settings.md#changing-a-field-s-type",
@@ -164,6 +173,7 @@ impl Rule {
                 | Rule::CatchAll
                 | Rule::Signature
                 | Rule::VariantRemoved
+                | Rule::TypeOfRemovedVariant
                 | Rule::Track
                 | Rule::SettingSlot
                 | Rule::SettingType

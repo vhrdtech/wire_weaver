@@ -40,27 +40,13 @@ timed = ["ww_device/timed"]
 # a mount slot (SRV-81): qemu-mount-module and qemu-mount-prefix; every other bin builds without, as a firmware with no
 # slot does
 mounts = ["ww_device/mounts"]
-# holds on trait levels (SRV-118): qemu-flash-holds is weighed without the feature, with it and no declaration, and with
-# levels that can be held; `holds-five` has five levels instead of one,
-# `holds-no-values` no room for the holder's own values
-holds = ["ww_device/lifecycle"]
-holds-declared = ["holds"]
-holds-five = []
-holds-no-values = []
-# a table without the detailed report, one without the holder's own values either, and levels in a firmware that takes no
-# holds; what a firmware adds that applies the choices of a person it stores, and one that shows its holds
-holds-no-report = []
-holds-small = ["holds-declared", "holds-no-values", "holds-no-report"]
+# levels that are declared in a firmware without arming: `holds = false` in its `ww_codegen!`
 holds-false = []
-# the board with levels armed through `ww_arming::Arming` (SRV-122) instead; without the property `state`; with a limit
+# the board with levels armed through `ww_arming::Arming` (SRV-122); without the property `state`; with a limit
 # on a write to a host that no longer reads
 arming = ["ww_device/arming", "dep:ww_arming"]
 arming-no-state = ["arming"]
 arming-send-limit = ["arming", "ww_device/send-limit"]
-holds-choices = []
-holds-shown = []
-# the async server instead of the blocking one
-holds-async = []
 # a Chorus node (CBUS-3): qemu-chorus needs it, qemu-flash-chorus-link is weighed without it and with it
 chorus = ["ww_device/chorus"]
 # qemu-flash-chorus-link without link sessions: a device that serves Chorus only
@@ -638,15 +624,7 @@ test = false
 doctest = false
 bench = false
 
-# holds on trait levels (SRV-118): `fw_budget --holds` (`just holds-budget`)
-[[bin]]
-name = "qemu-flash-holds"
-path = "src/bin/flash_holds.rs"
-test = false
-doctest = false
-bench = false
-
-# the same in a whole board: three levels, observed and streamed, two async servers
+# armed levels (SRV-122) in a whole board: three levels, observed and streamed, two async servers
 [[bin]]
 name = "qemu-flash-holds-board"
 path = "src/bin/flash_holds_board.rs"

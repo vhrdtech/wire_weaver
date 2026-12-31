@@ -1,0 +1,10 @@
+                                   ping  answer
+message, bytes                       13       3
+in a USB packet, bytes               15       4
+classic CAN, frames                   3       1
+
+both on CAN at 1 Mbit/s: 445 us
+bus load with 4 pings in the time in force
+  100 ms  1.78 %
+  500 ms  0.36 %
+     2 s  0.09 %

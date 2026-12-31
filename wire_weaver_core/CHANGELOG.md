@@ -2,12 +2,17 @@
 
 ### Breaking
 
+- The scaffold prints `ARMS` with `with_arming` for every API with a `#[lifecycle(..)]`, no `HOLDS` any more (SRV-118).
+- Clients of firmware have no `hold_path()` any more: `arm_path()` is the path that arms the level (SRV-118).
+- Clients have no `hold(who)` any more: mount `ww_arming::Arming` in the level and call `arm(who)` (SRV-118).
 - `cmd` of a generated level's client is a `Cow<Commander>`: fill it with `cmd.for_level()` where you build one (SRV-129).
 - `GenServerConfig` and `ServerScaffoldConfig` have a field `not_observed`; `vec![]` keeps what they did (SRV-132).
 - `GenServerConfig` and `ServerScaffoldConfig` have a field `holds`; `true` keeps what they did (SRV-118).
 
 ### Features
 
+- `removed_with` reads the types that a crate says left with a removed variant (EVO-120).
+- Servers have `ARMING` for an API with safe values and without `ww_arming::Arming`: nobody can arm its levels (SRV-122).
 - `not_observed` in `GenServerConfig` and `ServerScaffoldConfig` leaves `+observe` properties out of a server (SRV-132).
 - A server without `observe_state()` gets a compile error that names the fixes (SRV-132).
 - Servers take the API's tag off a request into a mount slot: `MountRequest::api`; a tag elsewhere is refused (SRV-129).

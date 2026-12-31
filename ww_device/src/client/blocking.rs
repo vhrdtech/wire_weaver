@@ -47,8 +47,6 @@ use crate::blocking::{LimitWait, PacketSink};
 use crate::fmt::{debug, warn};
 use crate::transport::{RxFramer, TxFramer};
 use crate::{FrameMeta, Instant, Priority, RxBuffer};
-#[cfg(feature = "lifecycle")]
-use ww_client_server::hold::HoldOp;
 
 /// Messages taken from the line before a call is sent, so that a device that never stops can't hold it up.
 const PENDING_MAX: usize = 16;
@@ -333,20 +331,6 @@ impl<'b, L: Line, C: Clock> Client<'b, L, C> {
         port.session.prepare(now, request, port.scratch)
     }
 
-    /// Sends a hold operation and runs the loop until its answer is there; `timeout` in place of the call timeout.
-    #[cfg(feature = "lifecycle")]
-    pub(super) fn hold_exchange(
-        &mut self,
-        path: &[ResourceIndex],
-        op: &HoldOp<'_>,
-        timeout: Option<Millis<u32>>,
-    ) -> Result<Returned<'_>, Failure> {
-        let timeout = timeout.unwrap_or(self.port.session.call_timeout());
-        let prepared =
-            self.prepare_with(|buf, seq, max| super::hold::write_request(buf, seq, path, op, max));
-        self.call(prepared, timeout)
-    }
-
     /// Sends a call of the trait `Arming` and runs the loop until its answer is there; `timeout` in place of the call
     /// timeout.
     #[cfg(feature = "arming")]
@@ -360,9 +344,9 @@ impl<'b, L: Line, C: Clock> Client<'b, L, C> {
         self.call(prepared, timeout)
     }
 
-    /// [Self::prepare] for a request of a hold or an arming, which `write` puts into the buffer: under the number and
+    /// [Self::prepare] for a request of an arming, which `write` puts into the buffer: under the number and
     /// at most as long as it is told.
-    #[cfg(feature = "safe-levels")]
+    #[cfg(feature = "arming")]
     fn prepare_with(
         &mut self,
         write: impl FnOnce(&mut [u8], u32, u32) -> Result<usize, Failure>,
@@ -378,7 +362,7 @@ impl<'b, L: Line, C: Clock> Client<'b, L, C> {
     }
 
     /// Now, by the client's clock.
-    #[cfg(feature = "safe-levels")]
+    #[cfg(feature = "arming")]
     pub(super) fn time(&self) -> Instant {
         self.port.clock.now()
     }

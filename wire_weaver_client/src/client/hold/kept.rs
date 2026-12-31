@@ -1,13 +1,13 @@
-//! Taking a level, signing for it and ending it, for a hold (SRV-118) and for the trait `Arming` (SRV-122) alike. What
-//! differs, which requests say so, is a [Protocol].
+//! Taking a level, signing for it and ending it, with calls of the trait `Arming` (SRV-122).
 
 #[cfg(feature = "hub")]
 use super::claim::ClaimTarget;
 use super::clock;
 use super::feeder::Feeder;
-use super::state::{HoldRegistry, LevelLost, Loss, Place, Shared, Sign};
+use super::state::{Place, Shared, Sign};
 use super::{is_refusal, run_on_loop};
 use crate::Error;
+use crate::client::arming::ArmingCalls;
 #[cfg(feature = "hub")]
 use crate::client::arming::tell::{TellTarget, Telling};
 use crate::connection_event::ConnectionState;
@@ -18,6 +18,7 @@ use crate::rt::StdInstant;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::sync::{oneshot, watch};
+use wire_weaver::shrink_wrap::UNib32;
 use ww_client_core::FEEDS_PER_TIME;
 use ww_client_server::{PathKindOwned, Priority, RequestKindOwned};
 use ww_si::Millis;
@@ -25,50 +26,11 @@ use ww_si::Millis;
 /// What to send, and where to.
 pub(crate) type Ask = (PathKindOwned, RequestKindOwned);
 
-/// How a program says that it has a level: by hold requests, or by calls of the trait `Arming` in the level.
-pub(crate) trait Protocol: Clone + Send + Sync + 'static {
-    type Loss: Loss;
-
-    /// Takes `level` for the program named `who`.
-    fn take(
-        &self,
-        level: &PathKindOwned,
-        time: Option<Millis<u32>>,
-        who: String,
-    ) -> Result<Ask, Error>;
-
-    /// The device's answer to it.
-    fn taken(answer: &[u8]) -> Result<Terms, Error>;
-
-    /// A sign of life for `level`.
-    fn sign(&self, level: &PathKindOwned) -> Result<Ask, Error>;
-
-    /// What the device's answer to it says.
-    fn signed(answer: &[u8]) -> Result<Sign<Self::Loss>, Error>;
-
-    /// Whether a sign that failed with this error never reached the device, so that it says nothing about the level.
-    fn is_kept_out(_: &Error) -> bool {
-        false
-    }
-
-    /// The program is gone.
-    fn lost(&self, level: &PathKindOwned) -> Result<Ask, Error>;
-}
-
-/// What gives the protocol of the program whose levels the registry knows, for the level at a path. An error for a level
-/// that it can't name.
-pub(crate) trait Speaks<P>:
-    FnOnce(&HoldRegistry, &PathKindOwned) -> Result<P, Error>
-{
-}
-
-impl<P, F: FnOnce(&HoldRegistry, &PathKindOwned) -> Result<P, Error>> Speaks<P> for F {}
-
 /// The terms the device gave the program.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Terms {
     pub(crate) time: Millis<u32>,
-    /// The outputs stay on without the program, as a person chose; `false` where the device doesn't say
+    /// The outputs stay on without the program, as a person chose
     pub(crate) keeps_going: bool,
 }
 
@@ -122,18 +84,18 @@ impl Beside {
 
 /// The level a program has, and how to reach it.
 #[derive(Clone)]
-pub(crate) struct Level<P> {
+pub(crate) struct Level {
     pub(crate) transport_cmd_tx: TransportCommander,
     pub(crate) path_kind: PathKindOwned,
-    pub(crate) speaks: P,
+    pub(crate) speaks: ArmingCalls,
 }
 
-impl<P: Protocol> Level<P> {
+impl Level {
     /// One sign of life that passes what waits to be sent; `shared` learns from its answer, which it waits `wait` for.
     ///
     /// Once the program knows of the loss, the end goes out in its place: the device may have the level on still, and
     /// a sign would keep it on. The answer has the device's record of a level that was over before.
-    pub(crate) async fn sign(&self, wait: Duration, shared: &Shared<P::Loss>) -> Result<(), Error> {
+    pub(crate) async fn sign(&self, wait: Duration, shared: &Shared) -> Result<(), Error> {
         // the program may have asked for the level anew since: this end would reach the new one
         if !shared.wants_signs() {
             return Ok(());
@@ -154,13 +116,13 @@ impl<P: Protocol> Level<P> {
         let answer = crate::rt::timeout(wait, answered)
             .await
             .unwrap_or(Err(Error::Timeout))?;
-        shared.signed(sent, P::signed(&answer)?);
+        shared.signed(sent, ArmingCalls::signed(&answer)?);
         Ok(())
     }
 
     /// [sign](Self::sign), waited for until the `next` one is due, so that two may be lost. An answer that takes longer
     /// still counts, for as long as it can keep the level: on a slow link all of them do.
-    async fn sign_until(self, next: Duration, shared: Arc<Shared<P::Loss>>) -> Result<(), Error> {
+    async fn sign_until(self, next: Duration, shared: Arc<Shared>) -> Result<(), Error> {
         let (done, answer) = oneshot::channel();
         crate::rt::spawn(async move {
             let time = Duration::from_millis(shared.time().get().into());
@@ -175,14 +137,14 @@ impl<P: Protocol> Level<P> {
 }
 
 /// Tells the device that the program is gone, unless it ended the level before.
-struct EndOnDrop<P: Protocol> {
-    level: Level<P>,
+struct EndOnDrop {
+    level: Level,
     /// The level, once the device gave it
-    shared: Option<Arc<Shared<P::Loss>>>,
+    shared: Option<Arc<Shared>>,
     armed: bool,
 }
 
-impl<P: Protocol> Drop for EndOnDrop<P> {
+impl Drop for EndOnDrop {
     fn drop(&mut self) {
         let over = self.shared.as_ref().is_some_and(|level| level.is_over());
         if !self.armed || over {
@@ -199,19 +161,19 @@ impl<P: Protocol> Drop for EndOnDrop<P> {
 }
 
 /// A level being taken: dropped before the answer, it ends what the device may have given.
-struct Taking<P: Protocol> {
+struct Taking {
     // dropped in this order: the level is free for another one once the end of this one is on its way
-    ends: EndOnDrop<P>,
-    place: Place<P::Loss>,
+    ends: EndOnDrop,
+    place: Place,
     name: String,
     signs_itself: bool,
     connection: Option<watch::Receiver<ConnectionState>>,
     beside: Beside,
 }
 
-impl<P: Protocol> Taking<P> {
+impl Taking {
     /// The level the device gave for the request sent at `sent`, and what starts its signs of life.
-    fn granted(mut self, terms: Terms, sent: StdInstant) -> (KeptLevel<P>, Option<Command>) {
+    fn granted(mut self, terms: Terms, sent: StdInstant) -> (KeptLevel, Option<Command>) {
         let path = self.ends.level.path_kind.clone();
         let shared = Arc::new(Shared::new(path, self.name, terms.time, sent));
         self.place.taken(shared.clone());
@@ -253,21 +215,16 @@ impl<P: Protocol> Taking<P> {
 
 impl Asking {
     /// A place for the level among the ones of this program.
-    fn place<W: Loss>(&mut self) -> Result<Place<W>, Error> {
+    fn place(&mut self) -> Result<Place, Error> {
         let path_kind = std::mem::replace(&mut self.path_kind, Err(Error::Disconnected))?;
         self.path_kind = Ok(path_kind.clone());
         self.transport_cmd_tx.holds.place(path_kind, &self.level)
     }
 
     /// The level under way, with its `place` and what is `beside` it, and the request that takes it.
-    fn request<P: Protocol>(
-        self,
-        place: Place<P::Loss>,
-        beside: Beside,
-        speaks: impl Speaks<P>,
-    ) -> Result<(Taking<P>, Ask), Error> {
+    fn request(self, place: Place, beside: Beside, mount: UNib32) -> Result<(Taking, Ask), Error> {
         let path_kind = self.path_kind?;
-        let speaks = speaks(&self.transport_cmd_tx.holds, &path_kind)?;
+        let speaks = ArmingCalls::mounted_at(mount, &self.transport_cmd_tx.holds, &path_kind)?;
         let take = speaks.take(&path_kind, self.time, self.who)?;
         let taking = Taking {
             ends: EndOnDrop {
@@ -342,10 +299,7 @@ impl Asking {
     }
 
     /// Takes the level's claim, then the level. Dropping the future ends a level the device already gave.
-    pub(crate) async fn take<P: Protocol>(
-        mut self,
-        speaks: impl Speaks<P>,
-    ) -> Result<KeptLevel<P>, Error> {
+    pub(crate) async fn take(mut self, mount: UNib32) -> Result<KeptLevel, Error> {
         let place = self.place()?;
         #[cfg(feature = "hub")]
         let beside = Beside {
@@ -354,12 +308,12 @@ impl Asking {
         };
         #[cfg(not(feature = "hub"))]
         let beside = Beside::default();
-        let (taking, (path_kind, kind)) = self.request(place, beside, speaks)?;
+        let (taking, (path_kind, kind)) = self.request(place, beside, mount)?;
         let transport = taking.ends.level.transport_cmd_tx.clone();
         let sent = clock::now();
         let answered = async {
             let answer = transport.send_request(path_kind, kind, None).await?;
-            P::taken(&transport.answer(answer).await??)
+            ArmingCalls::taken(&transport.answer(answer).await??)
         };
         let terms = match answered.await {
             Ok(terms) => terms,
@@ -373,10 +327,7 @@ impl Asking {
     }
 
     /// Blocking variant of [Self::take].
-    pub(crate) fn blocking_take<P: Protocol>(
-        mut self,
-        speaks: impl Speaks<P>,
-    ) -> Result<KeptLevel<P>, Error> {
+    pub(crate) fn blocking_take(mut self, mount: UNib32) -> Result<KeptLevel, Error> {
         let place = self.place()?;
         #[cfg(feature = "hub")]
         let beside = Beside {
@@ -385,13 +336,13 @@ impl Asking {
         };
         #[cfg(not(feature = "hub"))]
         let beside = Beside::default();
-        let (taking, (path_kind, kind)) = self.request(place, beside, speaks)?;
+        let (taking, (path_kind, kind)) = self.request(place, beside, mount)?;
         let transport = taking.ends.level.transport_cmd_tx.clone();
         let sent = clock::now();
         let answered = || {
             let answer = transport.send_request_blocking(path_kind, kind, None)?;
             let answer = answer.blocking_recv();
-            P::taken(&answer.map_err(|_| Error::RxDispatcherNotRunning)??)
+            ArmingCalls::taken(&answer.map_err(|_| Error::RxDispatcherNotRunning)??)
         };
         let terms = match answered() {
             Ok(terms) => terms,
@@ -406,23 +357,19 @@ impl Asking {
 }
 
 /// A level this program has. Dropped, it tells the device that the program is lost.
-pub(crate) struct KeptLevel<P: Protocol> {
+pub(crate) struct KeptLevel {
     // dropped in this order: the end goes out before the claim is released
-    ends: EndOnDrop<P>,
-    place: Place<P::Loss>,
-    shared: Arc<Shared<P::Loss>>,
+    ends: EndOnDrop,
+    place: Place,
+    shared: Arc<Shared>,
     terms: Terms,
     signs: Mutex<Running>,
     beside: Beside,
 }
 
-impl<P: Protocol> KeptLevel<P> {
-    pub(crate) fn level(&self) -> &Level<P> {
+impl KeptLevel {
+    pub(crate) fn level(&self) -> &Level {
         &self.ends.level
-    }
-
-    pub(crate) fn shared(&self) -> &Arc<Shared<P::Loss>> {
-        &self.shared
     }
 
     /// Its level for people.
@@ -441,8 +388,7 @@ impl<P: Protocol> KeptLevel<P> {
 
     /// Whether the program has the level, as far as it knows. Sends nothing.
     pub(crate) fn check(&self) -> Result<(), Error> {
-        let checked = self.shared.tell(clock::now());
-        checked.map_err(|lost: LevelLost<_>| P::Loss::into_error(lost))
+        self.shared.tell(clock::now()).map_err(Error::from)
     }
 
     /// A sign of life, and what is known after it.
@@ -475,7 +421,7 @@ impl<P: Protocol> KeptLevel<P> {
         // no answer is no loss yet: what is known decides
         self.check()?;
         match answer {
-            Err(e) if P::is_kept_out(&e) => {
+            Err(e) if ArmingCalls::is_kept_out(&e) => {
                 tracing::debug!("a sign of life did not reach the device: {e}");
                 Ok(())
             }
@@ -491,7 +437,7 @@ impl<P: Protocol> KeptLevel<P> {
 
     /// The program is about to end it: no sign of life goes out any more, for it would only be answered that the level
     /// is over.
-    pub(crate) fn ending(self) -> Ending<P> {
+    pub(crate) fn ending(self) -> Ending {
         let KeptLevel {
             ends,
             place,
@@ -511,18 +457,18 @@ impl<P: Protocol> KeptLevel<P> {
 }
 
 /// A level its program ends. Dropped before the device said that it is over, it ends as a dropped one does: lost.
-pub(crate) struct Ending<P: Protocol> {
+pub(crate) struct Ending {
     // dropped in this order: the end goes out before the claim is released
-    ends: EndOnDrop<P>,
+    ends: EndOnDrop,
     #[expect(dead_code, reason = "its drop frees the level for another one")]
-    place: Place<P::Loss>,
-    pub(crate) shared: Arc<Shared<P::Loss>>,
+    place: Place,
+    pub(crate) shared: Arc<Shared>,
     #[expect(dead_code, reason = "its drop ends what the hub does for the level")]
     beside: Beside,
 }
 
-impl<P: Protocol> Ending<P> {
-    pub(crate) fn level(&self) -> &Level<P> {
+impl Ending {
+    pub(crate) fn level(&self) -> &Level {
         &self.ends.level
     }
 
@@ -532,12 +478,12 @@ impl<P: Protocol> Ending<P> {
     ///
     /// When the level was over before, with why.
     pub(crate) fn ended(self, answer: &[u8]) -> Result<(), Error> {
-        let sign = P::signed(answer)?;
-        let was_over = matches!(sign, Sign::Over { .. });
+        let sign = ArmingCalls::signed(answer)?;
+        let was_over = matches!(sign, Sign::Over(_));
         let is_known = !matches!(sign, Sign::Unclear);
         self.shared.signed(clock::now(), sign);
         let told = if was_over {
-            self.shared.tell(clock::now()).map_err(P::Loss::into_error)
+            self.shared.tell(clock::now()).map_err(Error::from)
         } else {
             Ok(())
         };

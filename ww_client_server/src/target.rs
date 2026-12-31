@@ -10,7 +10,6 @@ use wire_weaver::shrink_wrap::{DeserializeShrinkWrap, RefVec};
 pub use wire_weaver::authorize::{Access, PayloadKind, Place, TraitRef};
 
 use crate::extended::ExtendedKind;
-use crate::hold::HoldOp;
 use crate::observe::ObserveMode;
 use crate::{PathKind, Request, RequestKind, ResourceIndex};
 
@@ -71,12 +70,7 @@ pub fn target(request: &[u8]) -> Result<Target<'_>, Unplaced> {
         RequestKind::Observe { .. } => (Access::Observe, false, None),
         // writes whatever was staged at or under the path
         RequestKind::Commit => (Access::Write, true, None),
-        // a hold decides what is written at or under its level; what the level does is only a question
         RequestKind::Extended { op } => match op.read().map_err(|_| Unplaced::Unreadable)? {
-            ExtendedKind::Hold {
-                op: HoldOp::Describe,
-            } => (Access::Read, true, None),
-            ExtendedKind::Hold { .. } => (Access::Write, true, None),
             // a kind of a newer version: nobody here knows what it reaches; `done` leaves no wrapper but the one of a
             // load without its slot, which every slot refuses
             ExtendedKind::InMount { .. }
@@ -233,7 +227,6 @@ mod tests {
     /// Who decides on a request sees what one into a mount slot does there, through every layer.
     #[test]
     fn a_request_into_a_slot_is_placed_as_its_kind() {
-        use crate::hold::HoldOpOwned;
         use crate::mount::{ApiTag, MOUNT_LAYERS_MAX};
         use wire_weaver::ww_version::{ApiHashOwned, ApiHashPairOwned};
         let tag = ApiTag::of_owned(&ApiHashPairOwned {
@@ -253,7 +246,6 @@ mod tests {
             RequestKindOwned::Commit,
             RequestKindOwned::Call { args: bytes(&[7]) },
             RequestKindOwned::Write { data: bytes(&[9]) },
-            RequestKindOwned::from_hold(HoldOpOwned::Describe),
         ] {
             let plain = request(&[2, 1, 4], kind.clone());
             let one = request(&[2, 1, 4], kind.clone().in_mount(tag));
@@ -271,23 +263,6 @@ mod tests {
         );
         let deep = (0..=MOUNT_LAYERS_MAX).fold(read(), |kind, _| kind.in_mount(tag));
         assert_eq!(target(&request(&[2], deep)), Err(Unplaced::Unreadable));
-    }
-
-    #[test]
-    fn a_hold_is_a_write_under_its_level() {
-        use crate::hold::{HoldOpOwned, HoldToken};
-        let hold = |op| request(&[2], RequestKindOwned::from_hold(op));
-        let feed = HoldOpOwned::Feed {
-            token: HoldToken::from_random(1),
-        };
-        assert_eq!(
-            target(&hold(feed)).map(|t| (t.access, t.multi)),
-            Ok((Access::Write, true))
-        );
-        assert_eq!(
-            target(&hold(HoldOpOwned::Describe)).map(|t| (t.access, t.multi)),
-            Ok((Access::Read, true))
-        );
     }
 
     #[test]

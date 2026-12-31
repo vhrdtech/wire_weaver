@@ -24,7 +24,7 @@ trait Bench {
 }
 
 // --8<-- [start:motor]
-/// Moves by itself, so it needs a hold.
+/// Moves by itself, so a program must arm it.
 #[ww_trait]
 #[lifecycle(hold = required, time = "500 ms", time_max = "1 s", steps = "ramps the speed down", limit = "800 ms")]
 #[effect(actuate)]

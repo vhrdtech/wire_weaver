@@ -1,6 +1,6 @@
 [package]
 name = "ww_client_server"
-version = "0.2.0"
+version = "0.3.0"
 authors.workspace = true
 description = "Client-server API model data types for both no_std and std."
 edition.workspace = true
@@ -13,6 +13,10 @@ homepage.workspace = true
 # its line is the GENERATION in the link setup hello (EVO-23): a wire break bumps it
 wire = "w3.3"
 
+[package.metadata.wire_weaver.removed_with]
+# the answers to the hold requests, which nothing but their documentation named (EVO-119)
+"ExtendedKind::Hold" = ["HoldDescription", "HoldGranted", "HoldState", "ValuesKept"]
+
 [features]
 default = ["std"]
 # hosts read and send everything; a firmware turns on only the parts it serves
@@ -23,7 +27,7 @@ std = [
     "multi",
     "streams",
     "timed",
-    "lifecycle",
+    "hold-terms",
     "mounts",
 ]
 # MultiCall, MultiRead, MultiWrite (MultiIndex, MultiArgs): needed by a server generated with `multi_req = true`
@@ -33,9 +37,7 @@ multi = []
 streams = []
 # requests that run at a shared time (RequestKind::At) and the device's queue of them, `timed::AtQueue`
 timed = []
-# holds on trait levels (RequestKind::Hold): what a program tells a device it is in charge of
-lifecycle = ["hold-terms"]
-# the types and refusals of holds without that request kind: levels armed through a trait (SRV-122)
+# the types and refusals of levels that programs arm through a trait (SRV-122)
 hold-terms = []
 # requests into a mount slot that name the API they were built for (ExtendedKind::InMount) and the refusal of one built
 # for another API: a firmware with a slot

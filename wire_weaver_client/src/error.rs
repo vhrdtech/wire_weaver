@@ -209,10 +209,6 @@ pub enum Error {
         "No runtime for promises: the connection was made outside tokio and given none with set_promise_runtime"
     )]
     NoPromiseRuntime,
-    /// The program had a hold on the level of this call or write, and lost it (SRV-118): the device brought the level
-    /// to its safe state, or is about to. Take the level again to go on.
-    #[error("{0}")]
-    HoldLost(Box<crate::HoldLost>),
     /// The program had armed the level of this call or write, and lost it (SRV-122): the device brought the level to its
     /// safe values, or is about to. Arm the level again to go on.
     #[error("{0}")]
@@ -662,8 +658,7 @@ impl Error {
             | Error::AmbiguousDeviceChoice(_)
             | Error::MultiReq(_)
             | Error::AbsolutePathInTraitsOnly(_)
-            // what a device without the hold answers is a common error of a wrong state
-            | Error::HoldLost(_)
+            // what a device answers whose level isn't armed is a common error of a wrong state
             | Error::ArmingLost(_)
             | Error::StagedLost { .. }
             | Error::NoPromiseRuntime => CallErrorKind::Internal,

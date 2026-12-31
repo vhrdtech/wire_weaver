@@ -5,10 +5,10 @@
 
 use crate::time::Instant;
 use wire_weaver::lifecycle::{Event, Levels};
-#[cfg(feature = "safe-levels")]
+#[cfg(feature = "arming")]
 use wire_weaver::lifecycle::{Gate, Place};
 use wire_weaver::{ConnectionId, Priority};
-#[cfg(feature = "safe-levels")]
+#[cfg(feature = "arming")]
 use ww_client_server::terms::Millis;
 
 /// What a server asks about requests that run later. Implemented by [NoTimed] and [Timed], sealed.
@@ -67,7 +67,7 @@ pub trait TimedRequests: sealed::Sealed {
         false
     }
 
-    /// Whether levels can be held (SRV-118, `lifecycle::WithHolds`): without, the server leaves out the code for it.
+    /// Whether levels can be armed (SRV-122, `arming::WithArms`): without, the server leaves out the code for it.
     const HOLDS: bool = false;
 
     /// Takes out one request that `gone` names by its bytes, `None` once none is left.
@@ -75,7 +75,7 @@ pub trait TimedRequests: sealed::Sealed {
         None
     }
 
-    /// Answers a request for a hold that came on `connection`, `None` for any other one. An answer is empty when none
+    /// Answers a request of an arming that came on `connection`, `None` for any other one. An answer is empty when none
     /// is expected.
     fn hold_arrived<'s>(
         &mut self,
@@ -88,10 +88,10 @@ pub trait TimedRequests: sealed::Sealed {
         None
     }
 
-    /// Ends the holds whose time is over. `received`: a message arrived, so a sign of life can still wait behind it.
+    /// Ends the armings whose time is over. `received`: a message arrived, so a sign of life can still wait behind it.
     fn expire(&mut self, _now: Instant, _received: bool) {}
 
-    /// Takes a sign of life, or the end of a hold, out of a `message` of `kind` that arrived on a link that is down
+    /// Takes a sign of life, or the end of an arming, out of a `message` of `kind` that arrived on a link that is down
     /// since: a write was given up. The requests before it are not run, so every end counts as a loss.
     fn sign(
         &mut self,
@@ -103,19 +103,7 @@ pub trait TimedRequests: sealed::Sealed {
     ) {
     }
 
-    /// What [or_changed](Self::or_changed) compares with, read before [wake](Self::wake).
-    #[inline(always)]
-    fn changes(&self) -> u32 {
-        0
-    }
-
-    /// Ends with `other`, or once a hold changed on another server since `seen` was read.
-    #[inline(always)]
-    fn or_changed(&self, _seen: u32, other: impl Future<Output = ()>) -> impl Future<Output = ()> {
-        other
-    }
-
-    /// Takes out one request that waited for a level whose hold ended, with its answer, `None` once none is left.
+    /// Takes out one request that waited for a level whose arming ended, with its answer, `None` once none is left.
     /// Asked before anything that waits runs or a new request is kept. `bus` takes one out of those of the bus, as
     /// [forget_if](Self::forget_if) does of its own.
     fn next_dropped<'s>(
@@ -147,7 +135,7 @@ pub trait TimedRequests: sealed::Sealed {
     /// `write` ran: its `request`, and the event that answers it.
     fn written(&mut self, _write: OwnWrite, _request: &[u8], _reply: &[u8]) {}
 
-    /// What the generated server asks before a handler, open for the holds' own writes while they run.
+    /// What the generated server asks before a handler, open for safe values while they are written.
     fn gate(&self) -> OwnGate {
         OwnGate::default()
     }
@@ -159,14 +147,14 @@ pub trait TimedRequests: sealed::Sealed {
 }
 
 /// Milliseconds from `at` to `now`.
-#[cfg(feature = "safe-levels")]
+#[cfg(feature = "arming")]
 pub(crate) fn ago(at: Instant, now: Instant) -> Millis<u32> {
     let ago = now.as_micros().saturating_sub(at.as_micros()) / 1000;
     Millis::new(u32::try_from(ago).unwrap_or(u32::MAX))
 }
 
 /// `time` after `at`.
-#[cfg(feature = "safe-levels")]
+#[cfg(feature = "arming")]
 #[inline(never)]
 pub(crate) fn after(at: Instant, time: Millis<u32>) -> Instant {
     Instant::from_micros(at.as_micros() + u64::from(time.get()) * 1000)
@@ -186,8 +174,8 @@ pub struct Unanswered {
     pub priority: Priority,
 }
 
-/// A write of the holds themselves, for the dispatcher.
-#[cfg(feature = "safe-levels")]
+/// A write of a safe value, for the dispatcher.
+#[cfg(feature = "arming")]
 #[derive(Clone, Copy, Debug)]
 pub struct OwnWrite {
     /// The place whose value it is.
@@ -198,31 +186,31 @@ pub struct OwnWrite {
     pub(crate) len: usize,
 }
 
-/// There is none without the feature `lifecycle` or `arming`: an `Option` of it takes no space in the future of a server.
-#[cfg(not(feature = "safe-levels"))]
+/// There is none without the feature `arming`: an `Option` of it takes no space in the future of a server.
+#[cfg(not(feature = "arming"))]
 #[derive(Clone, Copy, Debug)]
 pub enum OwnWrite {}
 
 impl OwnWrite {
     /// Length of the request.
     pub(crate) fn request_len(self) -> usize {
-        #[cfg(feature = "safe-levels")]
+        #[cfg(feature = "arming")]
         return self.len;
-        #[cfg(not(feature = "safe-levels"))]
+        #[cfg(not(feature = "arming"))]
         match self {}
     }
 }
 
-/// What the generated server asks before a handler, for the holds' own writes to open. Nothing without the feature
-/// `lifecycle` or `arming`.
+/// What the generated server asks before a handler, for safe values to open. Nothing without the feature
+/// `arming`.
 #[derive(Clone, Copy, Default)]
-pub struct OwnGate(#[cfg(feature = "safe-levels")] pub(crate) Option<&'static Gate>);
+pub struct OwnGate(#[cfg(feature = "arming")] pub(crate) Option<&'static Gate>);
 
 impl OwnGate {
     /// Whether an own write runs from now on.
     #[inline(always)]
     pub(crate) fn set_own(self, _on: bool) {
-        #[cfg(feature = "safe-levels")]
+        #[cfg(feature = "arming")]
         if let Some(gate) = self.0 {
             gate.set_own(_on);
         }

@@ -192,6 +192,16 @@ pub fn baseline() -> Baseline {
     }
 }
 
+/// The item and the text of `"ID / reason"`, `None` when either is missing.
+fn named_item(reason: &str) -> Option<(&str, &str)> {
+    let (id, text) = reason.split_once(" / ")?;
+    let (area, number) = id.split_once('-')?;
+    let is_id = !area.is_empty()
+        && area.bytes().all(|b| b.is_ascii_uppercase())
+        && number.parse::<u32>().is_ok();
+    (is_id && !text.trim().is_empty()).then_some((id, text))
+}
+
 /// One failure line per sealed case that changed or disappeared since `old` (the baseline) in `now` (the corpus
 /// on disk), empty when the guard is satisfied.
 pub fn check(old: &LenientCorpus, now: &Corpus, sha: &str) -> Vec<String> {
@@ -256,8 +266,19 @@ pub fn check(old: &LenientCorpus, now: &Corpus, sha: &str) -> Vec<String> {
                 w.name
             ));
         }
-        if w.reason.trim().is_empty() {
-            failures.push(format!("withdrawn case '{}' has no reason", w.name));
+        let Some((id, _)) = named_item(&w.reason) else {
+            failures.push(format!(
+                "withdrawn case '{}' needs a reason \"ID / reason\" with the FEATURES.md item, not '{}'",
+                w.name, w.reason
+            ));
+            continue;
+        };
+        if w.released && !id.starts_with("EVO-") {
+            failures.push(format!(
+                "withdrawn case '{}' covered a released feature: its reason names the EVO item of the wire break, \
+                 not {id}",
+                w.name
+            ));
         }
     }
     for was in &old.requantize {
@@ -443,6 +464,7 @@ mod tests {
         let withdrawn = |reason: &str| crate::corpus::Withdrawn {
             name: "gone".into(),
             reason: reason.into(),
+            released: false,
         };
         let mut now = Corpus {
             about: vec![],
@@ -452,13 +474,49 @@ mod tests {
             withdrawn: vec![withdrawn("SRV-1 / removed before any release")],
         };
         assert!(check(&old, &now, "deadbeef").is_empty());
-        now.withdrawn = vec![withdrawn(" ")];
-        assert_eq!(check(&old, &now, "deadbeef").len(), 1);
+        for reason in [
+            " ",
+            "removed",
+            "SRV-1 / ",
+            "srv-1 / removed",
+            "SRV / removed",
+        ] {
+            now.withdrawn = vec![withdrawn(reason)];
+            assert_eq!(check(&old, &now, "deadbeef").len(), 1, "{reason}");
+        }
         now.withdrawn = vec![withdrawn("SRV-1 / removed")];
         now.cases = vec![case("gone", "00", None)];
         let failures = check(&old, &now, "deadbeef");
         assert_eq!(failures.len(), 1, "{failures:?}");
         assert!(failures[0].contains("stays taken"));
+    }
+
+    /// The removal of a released feature is a wire break, so it needs the item of one.
+    #[test]
+    fn a_released_case_is_withdrawn_by_a_wire_break_only() {
+        let old = LenientCorpus {
+            requantize: vec![],
+            signatures: vec![],
+            cases: vec![lenient("gone", "00", None)],
+        };
+        let failures = |reason: &str| {
+            let now = Corpus {
+                about: vec![],
+                cases: vec![],
+                requantize: vec![],
+                signatures: vec![],
+                withdrawn: vec![crate::corpus::Withdrawn {
+                    name: "gone".into(),
+                    reason: reason.into(),
+                    released: true,
+                }],
+            };
+            check(&old, &now, "deadbeef")
+        };
+        assert!(failures("EVO-1 / replaced").is_empty());
+        let failures = failures("SRV-1 / replaced");
+        assert_eq!(failures.len(), 1, "{failures:?}");
+        assert!(failures[0].contains("released feature"));
     }
 
     #[test]

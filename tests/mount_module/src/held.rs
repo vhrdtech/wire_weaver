@@ -1,5 +1,5 @@
-//! A module with a level that programs hold (SRV-118): the bench of `lifecycle_api`. The device answers holds in its
-//! link, which knows nothing of the levels in a module, so it takes none for them (SRV-119).
+//! A module with a level that has safe values and that no program can arm: the bench of `lifecycle_api`, which doesn't
+//! mount `ww_arming::Arming` (SRV-122).
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};

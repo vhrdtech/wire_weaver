@@ -92,7 +92,6 @@ run = [
     "cargo run -p bench_supply --example bench_supply_sim",
     "cargo run -p bench_supply --example bench_supply_bench",
     "cargo run -p bench_supply --example bench_supply_arm",
-    "cargo run -p bench_supply --example bench_supply_hold",
     "just test-bench-supply-py",
 ]
 outputs = ["bench_supply"]

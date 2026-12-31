@@ -1,5 +1,5 @@
-//! The clock of the holds. The device's hold time goes on while this PC sleeps, the PC's own clock may not: a hold
-//! that ended meanwhile would look open until the next sign of life is answered.
+//! The clock of the armed levels. The device's time goes on while this PC sleeps, the PC's own clock may not: a level
+//! that ended meanwhile would look armed until the next sign of life is answered.
 
 use crate::rt::StdInstant;
 
@@ -25,7 +25,7 @@ mod sleep {
 
     /// How long the PC slept since the first call.
     pub(super) fn slept() -> Duration {
-        // written once: the sleep before the first hold of the process
+        // written once: the sleep before the first arming of the process
         static BEFORE: OnceLock<Duration> = OnceLock::new();
         // the two clocks are read one after the other: never more than it slept, whatever comes between
         let before = *BEFORE.get_or_init(|| {

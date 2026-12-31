@@ -2,8 +2,7 @@
 //! serves it over WebSocket for [BenchSupply] to connect to; `bench_supply_hub_device` (`src/bin/hub_device.rs`)
 //! hosts the same server and the ww hub in one process, for the pytest bench (EX-19, `examples/bench_supply_py`).
 //!
-//! A program arms a channel, so that its output goes off when the program is gone (SRV-122). [simulated_holds] serves
-//! the older way instead, holds (SRV-118): one device answers one of the two.
+//! A program arms a channel, so that its output goes off when the program is gone (SRV-122).
 //!
 //! Each channel loads its output with a fixed resistance (`LOAD_OHM`): `set_output(true)` refuses instead of
 //! letting the load draw more than `current_limit`.
@@ -26,7 +25,6 @@ pub use wire_weaver_client::ClientConfig;
 use wire_weaver_client::in_process::TokioClock;
 use wire_weaver_client::{Commander, DeviceApiInfo, WwClient};
 use ww_device::arming::Arms;
-use ww_device::lifecycle::Holds;
 use ww_device::ws::{IoSocket, WsBuffers, WsConnection, ws_server};
 
 /// URL path the simulated device serves the API at.
@@ -117,17 +115,10 @@ impl Channel {
 pub type ChannelArms = Arms<{ api_impl::PLACES }>;
 // --8<-- [end:arms]
 
-// --8<-- [start:holds]
-/// Who holds which channel, for a device that serves holds instead.
-pub type ChannelHolds = Holds<{ api_impl::PLACES }>;
-// --8<-- [end:holds]
-
 /// The bench supply: the server state the generated code dispatches to.
 pub struct Server {
     serial: &'static str,
     arms: &'static ChannelArms,
-    /// Set on a device that serves holds: then `arms` stays empty.
-    holds: Option<&'static ChannelHolds>,
     channels: [Channel; CHANNELS],
     observe: api_impl::ObserveState,
 }
@@ -144,17 +135,8 @@ impl Server {
         Server {
             serial: "BS-0042",
             arms,
-            holds: None,
             channels: [Channel::default(); CHANNELS],
             observe: api_impl::ObserveState::new(Default::default()),
-        }
-    }
-
-    /// [new](Self::new) for a device that serves holds, and refuses every arming.
-    pub fn with_holds(holds: &'static ChannelHolds) -> Self {
-        Server {
-            holds: Some(holds),
-            ..Self::new()
         }
     }
 }
@@ -329,7 +311,7 @@ impl Server {
     }
 
     // --8<-- [start:set_output_on]
-    /// The device itself writes `false` here when the program that armed or holds the channel is gone.
+    /// The device itself writes `false` here when the program that armed the channel is gone.
     async fn set_channel_output_on(
         &mut self,
         _cx: &mut Context<'_, impl EventOut>,
@@ -349,10 +331,7 @@ impl Server {
 
     // --8<-- [start:gate]
     fn lifecycle_gate(&self) -> &Gate {
-        match self.holds {
-            Some(holds) => holds.gate(),
-            None => self.arms.gate(),
-        }
+        self.arms.gate()
     }
     // --8<-- [end:gate]
 
@@ -441,30 +420,6 @@ pub const DEVICE_KEY: &str = "inproc:bench-supply";
 /// [DEVICE_KEY] without its `inproc:` scheme, what `tests_common::start_device_async` takes.
 pub const DEVICE_PATH: &str = "bench-supply";
 
-/// The loop of a server, with a WebSocket server `$server` that has its table already.
-macro_rules! serve {
-    ($ws_server:ident, $server:ident, $stop:ident) => {{
-        let start = Start {
-            cause: ResetCause::PowerOn,
-            was_held: false,
-        };
-        $ws_server.on_device_start(start, &mut $server).await;
-        let mut stop = core::pin::pin!($stop);
-        loop {
-            let ready = match select($ws_server.wait(), &mut stop).await {
-                Either::First(ready) => ready,
-                Either::Second(()) => return,
-            };
-            $ws_server.handle(ready, &mut $server).await;
-            let mut buf = [0u8; 64];
-            let now_us = $ws_server.now().as_micros();
-            _ = $server
-                .poll_properties(&mut $ws_server.sink(), (), now_us, &mut buf)
-                .await;
-        }
-    }};
-}
-
 /// Serves a bench supply to the WebSocket clients `incoming` yields, one at a time, until `stop` resolves. Programs
 /// arm its channels. The device's futures are not `Send`: run it on a current-thread runtime or in a `LocalSet`.
 pub async fn simulated<I, S>(incoming: I, stop: impl Future<Output = ()>)
@@ -488,22 +443,22 @@ where
         .with_arming(server.arms)
         .with_send_limit(SEND_LIMIT);
     // --8<-- [end:serve]
-    serve!(ww_server, server, stop)
-}
-
-/// [simulated] for programs that take holds (SRV-118): the device refuses every arming.
-pub async fn simulated_holds<I, S>(incoming: I, stop: impl Future<Output = ()>)
-where
-    I: Stream<Item = S> + Unpin,
-    S: AsyncRead + AsyncWrite + Unpin,
-{
-    let holds: &'static ChannelHolds = Box::leak(Box::new(ChannelHolds::new()));
-    let mut server = Server::with_holds(holds);
-    let conn = WsConnection::new(IoSocket::new(incoming));
-    let mut buffers = Box::new(WsBuffers::<MAX_MESSAGE_LEN>::new());
-    // --8<-- [start:serve_holds]
-    let mut ww_server =
-        ws_server(link_config(), &conn, TokioClock::new(), &mut buffers).with_lifecycle(holds);
-    // --8<-- [end:serve_holds]
-    serve!(ww_server, server, stop)
+    let start = Start {
+        cause: ResetCause::PowerOn,
+        was_held: false,
+    };
+    ww_server.on_device_start(start, &mut server).await;
+    let mut stop = core::pin::pin!(stop);
+    loop {
+        let ready = match select(ww_server.wait(), &mut stop).await {
+            Either::First(ready) => ready,
+            Either::Second(()) => return,
+        };
+        ww_server.handle(ready, &mut server).await;
+        let mut buf = [0u8; 64];
+        let now_us = ww_server.now().as_micros();
+        _ = server
+            .poll_properties(&mut ww_server.sink(), (), now_us, &mut buf)
+            .await;
+    }
 }

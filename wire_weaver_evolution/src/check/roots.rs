@@ -17,7 +17,7 @@ use crate::snapshot_files::{
     CrateFile, NamedFile, RootFileName, RootSnapshot, crate_files, read, removed_file_name,
     root_of_file_name, root_snapshots, triplet,
 };
-use crate::{Bump, Change, Move, Report, own_traits, own_type_paths, suggest};
+use crate::{Bump, Change, Declared, Move, Report, own_traits, own_type_paths, suggest};
 use wire_weaver_core::CrateCache;
 use ww_snapshots::Resolver;
 
@@ -255,7 +255,7 @@ impl Check {
             &self.crate_snapshots_dir(),
             (&old.bundle, &old.recorded),
             (&bundle, &Recorded::default()),
-            moves,
+            Declared::moves(moves),
             definitions,
         )?;
         let outcome = Outcome::Compared(Box::new(Comparison {
@@ -343,7 +343,7 @@ impl Check {
             dir,
             (&old.bundle, &old.recorded),
             (&source, &Recorded::default()),
-            moves,
+            Declared::moves(moves),
             definitions,
         )?;
         let compared = |old: super::Snapshot,
@@ -393,7 +393,7 @@ impl Check {
                 dir,
                 (&previous.snapshot.bundle, &previous.snapshot.recorded),
                 (&old.bundle, &old.recorded),
-                moves,
+                Declared::moves(moves),
                 definitions,
             )?;
             let label = old.path.display().to_string();
@@ -839,7 +839,7 @@ fn previous_line(
         dir,
         (&old.bundle, &old.recorded),
         (source, &Recorded::default()),
-        moves,
+        Declared::moves(moves),
         definitions,
     )?;
     Ok(Some((file.path.clone(), Box::new(report))))

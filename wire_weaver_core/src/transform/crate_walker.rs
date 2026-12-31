@@ -657,6 +657,39 @@ pub fn declared_wire(crate_path: &Path, root: Option<&str>) -> Result<Option<Wir
     }
 }
 
+/// `[package.metadata.wire_weaver.removed_with]` of the crate at `crate_path` (EVO-120): for a removed enum variant,
+/// `ExtendedKind::Hold`, the removed types that only it brought onto the wire though no definition says so, such as
+/// the answer to a request it carried. Empty without the table. Reads the manifest only, no source.
+pub fn removed_with(crate_path: &Path) -> Result<BTreeMap<String, Vec<String>>> {
+    let manifest = ManifestContext::load(crate_path)?;
+    let context = || {
+        format!(
+            "[package.metadata.wire_weaver.removed_with] in {}/Cargo.toml",
+            manifest.crate_path.display()
+        )
+    };
+    let package = manifest.manifest.package.as_ref();
+    let metadata = package.and_then(|p| p.metadata.as_ref()?.get("wire_weaver"));
+    let Some(table) = metadata.and_then(|m| m.get("removed_with")) else {
+        return Ok(BTreeMap::new());
+    };
+    let names = |types: &cargo_toml::Value| -> Option<Vec<String>> {
+        let types = types.as_array()?.iter();
+        types.map(|t| t.as_str().map(str::to_owned)).collect()
+    };
+    let entries = table.as_table().into_iter().flatten();
+    let entries: Option<BTreeMap<String, Vec<String>>> = entries
+        .map(|(variant, types)| Some((variant.clone(), names(types)?)))
+        .collect();
+    match entries {
+        Some(entries) if table.is_table() && entries.keys().all(|v| v.contains("::")) => Ok(entries),
+        _ => Err(anyhow!(
+            "expected the removed types of each removed variant: `\"Kind::Hold\" = [\"HoldGranted\"]`"
+        ))
+        .with_context(context),
+    }
+}
+
 /// Whether the crate at `crate_path` can be published: not `publish = false` (or `publish = []`, also through
 /// `publish.workspace = true`), which marks test, bench and example crates. `ww api check` warns on a w0 root in
 /// one (EVO-41).

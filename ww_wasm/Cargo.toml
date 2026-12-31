@@ -36,7 +36,7 @@ ww_device = { version = "0.30.1", path = "../ww_device", optional = true }
 [dev-dependencies]
 wat = "1"
 wire_weaver = { version = "0.30.1", path = "../wire_weaver", features = ["std"] }
-ww_client_server = { version = "0.2.0", path = "../ww_client_server" }
+ww_client_server = { version = "0.3.0", path = "../ww_client_server" }
 ww_device = { version = "0.30.1", path = "../ww_device", features = ["mounts"] }
 
 # The guest's exports are unsafe code (`unsafe = true` in layers.toml); every unsafe block has a `// SAFETY:` comment.

@@ -229,7 +229,7 @@ impl Waiter {
     }
 }
 
-/// Whether a request may still go out: a hold can be lost while it waits, one of this client's or one the sender of a
+/// Whether a request may still go out: a level can be lost while it waits, one this client armed or one the sender of a
 /// [Command::Forward] knows of, and a commit can lose its staged values with the link.
 fn may_go_out(holds: &HoldRegistry, bytes: &[u8], waiter: &Waiter) -> Result<(), Error> {
     match waiter {

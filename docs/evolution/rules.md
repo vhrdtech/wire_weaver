@@ -46,6 +46,23 @@ Renaming still breaks Rust code, and Python and `ww` scripts that name it change
 catch-all the wire stays readable: a reader of the new version takes an older writer's value as the catch-all. So
 the [[wire version]] needs no bump of its own. Without a catch-all the removal also breaks the wire.
 
+A type that only the removed variant used can leave with it, on the same terms: a new reader takes the variant as the
+catch-all and never reads what was in it. A removed type with any other way onto the wire breaks the wire. That is one
+that a trait, a settings group, or a type that stays uses, and one that nothing in the crate uses, since other crates
+may.
+
+The answer to a removed request is such a type: only its documentation says that it belongs to the variant. The crate
+says it in its `Cargo.toml` instead:
+
+```toml title="sketch: Cargo.toml of a crate without ExtendedKind::Hold"
+[package.metadata.wire_weaver.removed_with]
+"ExtendedKind::Hold" = ["HoldGranted", "HoldState"]
+```
+
+`ww api check` refuses an entry whose variant or type is still there, that no saved snapshot knows, or whose type
+something else used too. The enum needs its catch-all. Keep the entry as long as a saved snapshot has the variant,
+because checking the snapshots against each other reads it. A crate with several API roots has no such entries.
+
 ### The last number of an enum
 
 Every variant of an enum has a number on the wire, its [[discriminant]]. The width of `ww_repr` decides how many numbers

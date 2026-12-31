@@ -78,13 +78,11 @@ async fn ww_takes_the_keys_the_hub_holds_devices_under() {
         let shown = ww(&["lifecycle", "show", "-s", key]).await;
         assert!(shown.status.success(), "{key}: {}", text(&shown).1);
         // the device has no level to arm: the refusal shows that `ww` reached it and read its API
-        for command in ["arm", "hold"] {
-            let refused = ww(&[command, key, "add", "--", "true"]).await;
-            let err = text(&refused).1;
-            assert!(!refused.status.success(), "{command} {key}");
-            assert!(!err.contains("No devices found"), "{command} {key}: {err}");
-            assert!(err.contains("'add'"), "{command} {key}: {err}");
-        }
+        let refused = ww(&["arm", key, "add", "--", "true"]).await;
+        let err = text(&refused).1;
+        assert!(!refused.status.success(), "{key}");
+        assert!(!err.contains("No devices found"), "{key}: {err}");
+        assert!(err.contains("'add'"), "{key}: {err}");
         let tried = ww(&["lifecycle", "test", key, "add", "--yes"]).await;
         let err = text(&tried).1;
         assert!(!err.contains("No devices found"), "{key}: {err}");
@@ -127,7 +125,7 @@ async fn ww_replaces_an_older_hub_only_when_told() {
         return;
     };
     let older = older_hub(&dir).await;
-    for command in [&["hub", "status"][..], &["list"], &["hub", "holds"]] {
+    for command in [&["hub", "status"][..], &["list"], &["hub", "armed"]] {
         let out = ww(command).await;
         let (_, err) = text(&out);
         assert!(out.status.success(), "{command:?}: {err}");
@@ -183,10 +181,7 @@ async fn ww_hub_commands_print_no_log_lines() {
         &["keep", "1m"],
         &["armed"],
         &["armed", &key],
-        &["holds"],
-        &["holds", &key],
         &["disarm", &key, "1", "--yes"],
-        &["end-hold", &key, "1", "--yes"],
         &["lend", &key, "--", "true"],
         &["stop"],
     ];
@@ -214,8 +209,8 @@ async fn ww_hub_commands_print_no_log_lines() {
     for command in commands {
         let out = ww(&[&["hub"], *command].concat()).await;
         let (out_text, err) = text(&out);
-        // nothing is armed or held: these two have nothing to end
-        let ends = ["disarm", "end-hold"].contains(&command[0]);
+        // nothing is armed: this one has nothing to end
+        let ends = command[0] == "disarm";
         assert_eq!(out.status.success(), !ends, "{command:?}: {out_text}{err}");
         let lines = out_text.lines().chain(err.lines());
         logged.extend(
@@ -229,9 +224,9 @@ async fn ww_hub_commands_print_no_log_lines() {
 
     hub::take(&key).await.expect("a new hub opens the device");
     for (args, rust_log) in [
-        (&["hub", "-v", "holds"][..], None),
-        (&["hub", "holds", "--verbose"], None),
-        (&["hub", "holds"], Some("info")),
+        (&["hub", "-v", "armed"][..], None),
+        (&["hub", "armed", "--verbose"], None),
+        (&["hub", "armed"], Some("info")),
     ] {
         let out = ww_logging(args, rust_log).await;
         let (out, err) = text(&out);

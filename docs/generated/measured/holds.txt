@@ -1,208 +1,180 @@
 
 thumbv6m-none-eabi (Cortex-M0+), fw-z, sync
-  no declaration, with the feature lifecycle           564 B       0 B
-  one level that can be held                         21168 B     400 B
-  each level more                                      418 B     228 B
-  room for 64 bytes of the holder's values            2612 B      64 B
-  a board: 3 levels, observes, streams               22604 B     816 B
-    the board with SmallHolds                        16992 B     480 B
-    the board with the trait Arming instead           9720 B     416 B
-      more for its observed property state            3532 B     288 B
-      more for a limit on a stuck send                 488 B       0 B
+  a board: observes, streams
+  3 levels with the trait Arming                      9728 B     416 B
+    more for its observed property state              3760 B     288 B
+    more for a limit on a stuck send                   512 B       0 B
 
 thumbv6m-none-eabi (Cortex-M0+), fw-z, use_async
-  no declaration, with the feature lifecycle          1320 B       0 B
-  one level that can be held                         21768 B     392 B
-  each level more                                      337 B     228 B
-  room for 64 bytes of the holder's values            2608 B      64 B
-  a board: 3 levels, 2 servers, observes, streams    27060 B     824 B
-    of it, a holder's own values                      2700 B     192 B
-    of it, the detailed report                        2972 B     144 B
-    the board with SmallHolds, without both          21440 B     488 B
-    more for choices of a person, stored               152 B      44 B
-    more to show open holds and the last action        344 B       0 B
-    the levels declared, with holds = false           -344 B       0 B
-    the board with the trait Arming instead          11896 B     416 B
-      more for its observed property state            4248 B     288 B
-      more for a limit on a stuck send                2320 B       0 B
+  a board: 2 servers, observes, streams
+  3 levels with the trait Arming                     12400 B     416 B
+    more for its observed property state              4208 B     288 B
+    more for a limit on a stuck send                  2152 B       0 B
+  3 levels declared, with holds = false               -344 B       0 B
 
 thumbv6m-none-eabi (Cortex-M0+), fw-3, sync
-  no declaration, with the feature lifecycle           884 B       0 B
-  one level that can be held                         30708 B     400 B
-  each level more                                     2857 B     228 B
-  room for 64 bytes of the holder's values            4752 B      64 B
-  a board: 3 levels, observes, streams               37692 B     816 B
-    the board with SmallHolds                        27900 B     480 B
-    the board with the trait Arming instead          15824 B     416 B
-      more for its observed property state            6672 B     288 B
-      more for a limit on a stuck send                 100 B       0 B
+  a board: observes, streams
+  3 levels with the trait Arming                     15844 B     416 B
+    more for its observed property state              6700 B     288 B
+    more for a limit on a stuck send                   196 B       0 B
 
 thumbv6m-none-eabi (Cortex-M0+), fw-3, use_async
-  no declaration, with the feature lifecycle          1144 B       0 B
-  one level that can be held                         30660 B     392 B
-  each level more                                     2673 B     228 B
-  room for 64 bytes of the holder's values            4732 B      64 B
-  a board: 3 levels, 2 servers, observes, streams    42248 B     824 B
-    of it, a holder's own values                      4840 B     192 B
-    of it, the detailed report                        4796 B     144 B
-    the board with SmallHolds, without both          32532 B     488 B
-    more for choices of a person, stored               752 B      44 B
-    more to show open holds and the last action        360 B       0 B
-    the levels declared, with holds = false           -848 B       0 B
-    the board with the trait Arming instead          17040 B     416 B
-      more for its observed property state            7996 B     288 B
-      more for a limit on a stuck send                2260 B       0 B
+  a board: 2 servers, observes, streams
+  3 levels with the trait Arming                     17092 B     416 B
+    more for its observed property state              8020 B     288 B
+    more for a limit on a stuck send                  2112 B       0 B
+  3 levels declared, with holds = false               -848 B       0 B
 
   first column flash, second static memory
 
 armed levels, thumbv6m-none-eabi (Cortex-M0+), fw-z, sync
   a board that observes and streams:                 flash     static memory
-  without arming                                   37506 B            1048 B
-  3 levels armed                                   50762 B            1752 B
-    more than without                              13256 B             704 B
-    of it, the property state                       3532 B             288 B
+  without arming                                   37558 B            1048 B
+  3 levels armed                                   51066 B            1752 B
+    more than without                              13508 B             704 B
+    of it, the property state                       3768 B             288 B
   through the link:                               instr.    stack largest frame
   arm                                               7306   1488 B    696 B  blocking::Core::receive
-  a write to an armed level                         7838   2448 B   1248 B  blocking::Core::run
+  a write to an armed level                         7842   2448 B   1248 B  blocking::Core::run
   ping                                              6670   1488 B    696 B  blocking::Core::receive
   the deadline check, 3 levels armed                1183    516 B    368 B  link::Session::poll_transmit
-  a deadline is over, its safe value is written     7416   1624 B   1248 B  blocking::Core::run
-  disarm                                           12701   2448 B   1248 B  blocking::Core::run
+  a deadline is over, its safe value is written     7421   1624 B   1248 B  blocking::Core::run
+  disarm                                           12705   2448 B   1248 B  blocking::Core::run
   one level pinged once a second                    7853 instructions a second
   3 levels, 8 pings a second each                 188472 instructions a second
   without arming:
-  a write                                           4429   1816 B   1016 B  blocking::Core::receive
+  a write                                           4429   1808 B   1008 B  blocking::Core::receive
   a look at the clock, nothing due                   143    516 B    368 B  link::Session::poll_transmit
 
 armed levels, thumbv6m-none-eabi (Cortex-M0+), fw-z, use_async
   a board that observes and streams:                 flash     static memory
   without arming                                   53214 B            1944 B
-  3 levels armed                                   69366 B            2648 B
-    more than without                              16152 B             704 B
-    of it, the property state                       4248 B             288 B
+  3 levels armed                                   69822 B            2648 B
+    more than without                              16608 B             704 B
+    of it, the property state                       4200 B             288 B
   through the link:                               instr.    stack largest frame
-  arm                                               9222   1696 B    760 B  server::PollOutOfLine::poll
-  a write to an armed level                        10774   2280 B    784 B  server::PollOutOfLine::poll
-  ping                                              8600   1696 B    760 B  server::PollOutOfLine::poll
-  the deadline check, 3 levels armed                 460    472 B    344 B  arming_steps::device::serve
-  a deadline is over, its safe value is written     9439   2280 B    784 B  server::PollOutOfLine::poll
-  disarm                                           15358   2280 B    784 B  server::PollOutOfLine::poll
-  one level pinged once a second                    8600 instructions a second
-  3 levels, 8 pings a second each                 206400 instructions a second
+  arm                                               9226   1696 B    760 B  server::PollOutOfLine::poll
+  a write to an armed level                        10777   2280 B    784 B  server::PollOutOfLine::poll
+  ping                                              8604   1696 B    760 B  server::PollOutOfLine::poll
+  the deadline check, 3 levels armed                 462    472 B    344 B  arming_steps::device::serve
+  a deadline is over, its safe value is written     9443   2280 B    784 B  server::PollOutOfLine::poll
+  disarm                                           15363   2280 B    784 B  server::PollOutOfLine::poll
+  one level pinged once a second                    8604 instructions a second
+  3 levels, 8 pings a second each                 206496 instructions a second
   without arming:
   a write                                           7761   1632 B    800 B  server::PollOutOfLine::poll
   a look at the clock, nothing due                   388    416 B    408 B  arming_steps::device::serve
 
 armed levels, thumbv6m-none-eabi (Cortex-M0+), fw-3, sync
   a board that observes and streams:                 flash     static memory
-  without arming                                   48650 B            1048 B
-  3 levels armed                                   71146 B            1752 B
-    more than without                              22496 B             704 B
-    of it, the property state                       6672 B             288 B
+  without arming                                   48710 B            1048 B
+  3 levels armed                                   71254 B            1752 B
+    more than without                              22544 B             704 B
+    of it, the property state                       6700 B             288 B
   through the link:                               instr.    stack largest frame
   arm                                               4928   1344 B    688 B  blocking::Core::receive
-  a write to an armed level                         5294   2520 B   1344 B  blocking::Ctx::dispatch
+  a write to an armed level                         5305   2528 B   1352 B  blocking::Ctx::dispatch
   ping                                              4438   1344 B    688 B  blocking::Core::receive
   the deadline check, 3 levels armed                1017    492 B    344 B  link::Session::poll_transmit
-  a deadline is over, its safe value is written     5022   1744 B   1344 B  blocking::Ctx::dispatch
-  disarm                                            8315   2520 B   1344 B  blocking::Ctx::dispatch
+  a deadline is over, its safe value is written     5033   1752 B   1352 B  blocking::Ctx::dispatch
+  disarm                                            8326   2528 B   1352 B  blocking::Ctx::dispatch
   one level pinged once a second                    5455 instructions a second
   3 levels, 8 pings a second each                 130920 instructions a second
   without arming:
-  a write                                           3004   1392 B    728 B  blocking::Core::receive
+  a write                                           3012   1392 B    728 B  blocking::Core::receive
   a look at the clock, nothing due                   105    492 B    344 B  link::Session::poll_transmit
 
 armed levels, thumbv6m-none-eabi (Cortex-M0+), fw-3, use_async
   a board that observes and streams:                 flash     static memory
-  without arming                                   70998 B            1944 B
-  3 levels armed                                   96034 B            2648 B
-    more than without                              25036 B             704 B
-    of it, the property state                       7996 B             288 B
+  without arming                                   71002 B            1944 B
+  3 levels armed                                   96114 B            2648 B
+    more than without                              25112 B             704 B
+    of it, the property state                       8020 B             288 B
   through the link:                               instr.    stack largest frame
-  arm                                               6580   1628 B    840 B  server::PollOutOfLine::poll
-  a write to an armed level                         7686   2376 B    840 B  server::PollOutOfLine::poll
-  ping                                              6104   1628 B    840 B  server::PollOutOfLine::poll
-  the deadline check, 3 levels armed                 446    436 B    384 B  arming_steps::device::serve
-  a deadline is over, its safe value is written     6749   2376 B    840 B  server::PollOutOfLine::poll
-  disarm                                           10500   2376 B    840 B  server::PollOutOfLine::poll
-  one level pinged once a second                    6104 instructions a second
-  3 levels, 8 pings a second each                 146496 instructions a second
+  arm                                               6583   1620 B    840 B  server::PollOutOfLine::poll
+  a write to an armed level                         7689   2368 B    840 B  server::PollOutOfLine::poll
+  ping                                              6107   1620 B    840 B  server::PollOutOfLine::poll
+  the deadline check, 3 levels armed                 445    428 B    376 B  arming_steps::device::serve
+  a deadline is over, its safe value is written     6751   2368 B    840 B  server::PollOutOfLine::poll
+  disarm                                           10503   2368 B    840 B  server::PollOutOfLine::poll
+  one level pinged once a second                    6107 instructions a second
+  3 levels, 8 pings a second each                 146568 instructions a second
   without arming:
   a write                                           5539   1604 B    800 B  server::PollOutOfLine::poll
   a look at the clock, nothing due                   393    388 B    432 B  arming_steps::device::serve
 
 armed levels, thumbv7em-none-eabihf (Cortex-M7), fw-z, sync
   a board that observes and streams:                 flash     static memory
-  without arming                                   36158 B            1048 B
-  3 levels armed                                   48302 B            1752 B
-    more than without                              12144 B             704 B
-    of it, the property state                       2428 B             288 B
+  without arming                                   36194 B            1048 B
+  3 levels armed                                   48254 B            1752 B
+    more than without                              12060 B             704 B
+    of it, the property state                       2240 B             288 B
   through the link:                               instr.    stack largest frame
   arm                                               5416   1344 B    672 B  blocking::Core::receive
-  a write to an armed level                         5523   2240 B   1104 B  blocking::Core::run
+  a write to an armed level                         5530   2240 B   1104 B  blocking::Core::run
   ping                                              4799   1344 B    672 B  blocking::Core::receive
   the deadline check, 3 levels armed                 584    220 B    352 B  link::Session::poll_transmit
-  a deadline is over, its safe value is written     5110   1456 B   1104 B  blocking::Core::run
-  disarm                                            9245   2240 B   1104 B  blocking::Core::run
+  a deadline is over, its safe value is written     5119   1456 B   1104 B  blocking::Core::run
+  disarm                                            9254   2240 B   1104 B  blocking::Core::run
   one level pinged once a second                    5383 instructions a second
   3 levels, 8 pings a second each                 129192 instructions a second
   without arming:
-  a write                                           3063   1672 B   1000 B  blocking::Core::receive
+  a write                                           3059   1664 B    992 B  blocking::Core::receive
   a look at the clock, nothing due                   103    220 B    352 B  link::Session::poll_transmit
 
 armed levels, thumbv7em-none-eabihf (Cortex-M7), fw-z, use_async
   a board that observes and streams:                 flash     static memory
   without arming                                   49778 B            1944 B
-  3 levels armed                                   63878 B            2648 B
-    more than without                              14100 B             704 B
-    of it, the property state                       3400 B             288 B
+  3 levels armed                                   64402 B            2648 B
+    more than without                              14624 B             704 B
+    of it, the property state                       3412 B             288 B
   through the link:                               instr.    stack largest frame
-  arm                                               6643   1480 B    672 B  server::PollOutOfLine::poll
-  a write to an armed level                         7266   2000 B    712 B  server::PollOutOfLine::poll
-  ping                                              6049   1480 B    672 B  server::PollOutOfLine::poll
+  arm                                               6641   1480 B    672 B  server::PollOutOfLine::poll
+  a write to an armed level                         7264   2000 B    712 B  server::PollOutOfLine::poll
+  ping                                              6047   1480 B    672 B  server::PollOutOfLine::poll
   the deadline check, 3 levels armed                 286    328 B    248 B  arming_steps::device::serve
-  a deadline is over, its safe value is written     6331   2000 B    712 B  server::PollOutOfLine::poll
-  disarm                                           10881   2000 B    712 B  server::PollOutOfLine::poll
-  one level pinged once a second                    6049 instructions a second
-  3 levels, 8 pings a second each                 145176 instructions a second
+  a deadline is over, its safe value is written     6329   2000 B    712 B  server::PollOutOfLine::poll
+  disarm                                           10879   2000 B    712 B  server::PollOutOfLine::poll
+  one level pinged once a second                    6047 instructions a second
+  3 levels, 8 pings a second each                 145128 instructions a second
   without arming:
   a write                                           5033   1376 B    736 B  server::PollOutOfLine::poll
   a look at the clock, nothing due                   265    292 B    320 B  arming_steps::device::serve
 
 armed levels, thumbv7em-none-eabihf (Cortex-M7), fw-3, sync
   a board that observes and streams:                 flash     static memory
-  without arming                                   47854 B            1048 B
-  3 levels armed                                   69350 B            1752 B
-    more than without                              21496 B             704 B
+  without arming                                   47890 B            1048 B
+  3 levels armed                                   69398 B            1752 B
+    more than without                              21508 B             704 B
     of it, the property state                       6216 B             288 B
   through the link:                               instr.    stack largest frame
-  arm                                               3778   1024 B    648 B  blocking::Core::receive
-  a write to an armed level                         3964   2216 B   1128 B  blocking::Ctx::dispatch
-  ping                                              3224   1024 B    648 B  blocking::Core::receive
+  arm                                               3779   1024 B    648 B  blocking::Core::receive
+  a write to an armed level                         3965   2216 B   1128 B  blocking::Ctx::dispatch
+  ping                                              3225   1024 B    648 B  blocking::Core::receive
   the deadline check, 3 levels armed                 399    188 B    336 B  link::Session::poll_transmit
   a deadline is over, its safe value is written     3405   1488 B   1128 B  blocking::Ctx::dispatch
-  disarm                                            6254   2216 B   1128 B  blocking::Ctx::dispatch
-  one level pinged once a second                    3623 instructions a second
-  3 levels, 8 pings a second each                  86952 instructions a second
+  disarm                                            6255   2216 B   1128 B  blocking::Ctx::dispatch
+  one level pinged once a second                    3624 instructions a second
+  3 levels, 8 pings a second each                  86976 instructions a second
   without arming:
   a write                                           2340    984 B    696 B  blocking::Core::receive
   a look at the clock, nothing due                    67    188 B    336 B  link::Session::poll_transmit
 
 armed levels, thumbv7em-none-eabihf (Cortex-M7), fw-3, use_async
   a board that observes and streams:                 flash     static memory
-  without arming                                   72402 B            1944 B
-  3 levels armed                                   93314 B            2648 B
-    more than without                              20912 B             704 B
-    of it, the property state                       4144 B             288 B
+  without arming                                   72398 B            1944 B
+  3 levels armed                                   93262 B            2648 B
+    more than without                              20864 B             704 B
+    of it, the property state                       3776 B             288 B
   through the link:                               instr.    stack largest frame
-  arm                                               4631   1272 B    696 B  server::PollOutOfLine::poll
-  a write to an armed level                         5239   2000 B    728 B  ww_device::server::process_request
-  ping                                              4077   1272 B    696 B  server::PollOutOfLine::poll
-  the deadline check, 3 levels armed                 257    332 B    280 B  arming_steps::device::serve
-  a deadline is over, its safe value is written     4412   2016 B    728 B  ww_device::server::process_request
-  disarm                                            7423   2016 B    728 B  ww_device::server::process_request
-  one level pinged once a second                    4077 instructions a second
-  3 levels, 8 pings a second each                  97848 instructions a second
+  arm                                               4630   1264 B    696 B  server::PollOutOfLine::poll
+  a write to an armed level                         5238   1992 B    728 B  ww_device::server::process_request
+  ping                                              4076   1264 B    696 B  server::PollOutOfLine::poll
+  the deadline check, 3 levels armed                 257    324 B    272 B  arming_steps::device::serve
+  a deadline is over, its safe value is written     4410   2008 B    728 B  ww_device::server::process_request
+  disarm                                            7422   2008 B    728 B  ww_device::server::process_request
+  one level pinged once a second                    4076 instructions a second
+  3 levels, 8 pings a second each                  97824 instructions a second
   without arming:
   a write                                           3636   1288 B    704 B  server::PollOutOfLine::poll
   a look at the clock, nothing due                   231    308 B    312 B  arming_steps::device::serve

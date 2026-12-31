@@ -26,8 +26,6 @@ use super::slot::{Claimed, Ended, Submitted};
 use crate::fmt::warn;
 use crate::server::Clock;
 use crate::time::Instant;
-#[cfg(feature = "lifecycle")]
-use ww_client_server::hold::HoldOp;
 
 /// Bytes a request leaves free in front: its number is written when it is sent, and takes one to three bytes.
 pub(super) const SEQ_ROOM: usize = 2;
@@ -77,7 +75,7 @@ impl<'p, C> Caller<'p, C> {
         }
     }
 
-    #[cfg(feature = "safe-levels")]
+    #[cfg(feature = "arming")]
     pub(super) fn clock(&self) -> &'p C {
         self.clock
     }
@@ -193,23 +191,6 @@ impl<'p, C: Clock> Caller<'p, C> {
         self.answer(call).await
     }
 
-    /// Waits for a slot, sends a hold operation and waits for its answer. Apart from [Self::exchange]: a client that
-    /// takes no hold links none of it.
-    #[cfg(feature = "lifecycle")]
-    pub(super) async fn hold_exchange<R: RequestInfo>(
-        &self,
-        path: &[ResourceIndex],
-        op: &HoldOp<'_>,
-        timeout: Option<Millis<u32>>,
-    ) -> Result<Reply<'p, R>, Failure> {
-        let deadline = self.deadline(timeout);
-        let room = self.claim(None, deadline).await?;
-        let call = submit_ahead(room, deadline, |buf, max| {
-            super::hold::write_request(buf, 1, path, op, max)
-        })?;
-        self.answer(call).await.map(Reply::new)
-    }
-
     /// Waits for a slot, sends a call of the trait `Arming` and waits for its answer. Apart from [Self::exchange]: a
     /// client that arms nothing links none of it.
     #[cfg(feature = "arming")]
@@ -287,8 +268,8 @@ fn submit<'p>(
     Ok(room.slot.submit(&range, deadline))
 }
 
-/// [submit] for a request of a hold or an arming, which `write` puts into the slot, at most as long as it is told.
-#[cfg(feature = "safe-levels")]
+/// [submit] for a request of an arming, which `write` puts into the slot, at most as long as it is told.
+#[cfg(feature = "arming")]
 fn submit_ahead<'p>(
     mut room: Room<'p>,
     deadline: u64,
